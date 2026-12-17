@@ -126,7 +126,9 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
   - `Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
   - These three also check that each raised bearer carries at least its new rung's count of modifiers.
   - `Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers`: the same floor of
-    the same seed, built twice, gives each of the four bearers the same modifiers.
+    the same seed, built twice, gives each of the four bearers the same modifiers, and each bearer's drawn row is the
+    one the test works out from the floor plan's seed, the bearer's place and `RaisedBearerModifiersSalt`. Each pool
+    held 18 rows in the measured run, so a draw seeded another way matches all four by chance once in about 105,000.
   - `Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`: a Succubus
     wounded to half its health and two fifths of its energy shield keeps both shares.
   - `Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` (tier 2): the
@@ -142,6 +144,26 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
   `RaiseAtItsNewRungsStrength` and not `SetRarityStep`; and that the two raises during a fight read the pool shares
   before the raise and put them back after it; and that each of the three bearers draws its new rung's modifiers after
   the raise.
+
+**Measured**, on commit 459407800 of `fix/summons-built-at-their-own-rarity`, with `python tools/unreal_build.py`:
+
+- The two groups: `Tests: 962 tests performed, 962 succeeded, 0 failed`; `Cataclysm.DungeonModifierEffects.` 850,
+  `Cataclysm.SaveLoad.` 112; `Test saves: 1125 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7702 tests performed, 7702 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left
+  behind`. The run before this branch wrote 1462; the twelve new tests wrote the other nine, counted from the running
+  total each test logs at its end.
+- Seven guard proofs (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`). Each failed exactly the tests
+  named below with the break in, and with the line restored the group ran 850 tests and all 850 passed:
+
+  | Break | Tests that failed with it in |
+  |---|---|
+  | Royal Guard's guard spawned at rung 0 | `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore`, `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`, `NoGuardArrivesAboveHerald` |
+  | Demon Prince spawned at rung 0 | `ADemonPrinceIsBuiltFromTheHeraldRungsScore`, `AKillDealtByAMinionUnderConduitBringsOne`, `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`, `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+  | Plague Lord spawned at rung 0 | `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord`, `APlagueLordIsBuiltFromTheHeraldRungsScore` |
+  | A raise built its new figures at the old rung | `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore` |
+  | A raise during a fight put health back full | `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`, `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad` |
+  | The Plaguebearer's draw was given no creature | `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore` |
+  | Raised bearers' draws seeded from the clock | `SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers` |
 
 **Judgements.** Three, all mine, labelled as such:
 
