@@ -65802,7 +65802,7 @@ namespace CataclysmDungeonModifierEffectsTest
 	{
 		return FString::JoinBy(Marks, TEXT(";"), [](const FVector& Mark)
 		{
-			return FString::Printf(TEXT("%d,%d"), FMath::RoundToInt(Mark.X), FMath::RoundToInt(Mark.Y));
+			return FString::Printf(TEXT("%d,%d"), static_cast<int32>(FMath::RoundToInt(Mark.X)), static_cast<int32>(FMath::RoundToInt(Mark.Y)));
 		});
 	}
 }

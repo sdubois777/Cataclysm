@@ -127,7 +127,7 @@ EDITOR_CMD = ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.e
 #: `mcp_server_line` reads whether a run's editor started the server anyway, and `mcp_failure` fails the `tests`
 #: command when it did.
 MCP_SERVER_OFF = ("-ini:EditorPerProjectUserSettings:"
-                  "[/Script/ModelContextProtocolEngine.ModelContextProtocolSettings]:bAutoStartServer=False")
+                  "[/Script/ModelContextProtocol.ModelContextProtocolSettings]:bAutoStartServer=False")
 
 DEFAULT_TARGET = "CataclysmEditor"
 DEFAULT_PLATFORM = "Win64"
