@@ -137,8 +137,10 @@ def import_font(weight):
     NOT REBUILT ON EVERY RUN, unlike the screens: a font asset holds the file's bytes and nothing this script decides,
     so importing it again would only rewrite the same asset. Delete `/Game/Interface/Fonts` to import a changed file.
 
-    THE FACTORY MAKES TWO ASSETS: the font face, named as asked, and a font that uses it, named by the engine. The font
-    is found as the one new asset of its class in the folder and renamed to the specification's name."""
+    MADE BY `UCataclysmWidgetAuthoring.create_font_from_file`, NOT BY AN IMPORT TASK. The engine's TrueType import
+    factory reaches Slate, which this commandlet does not have: the first window's import stopped the editor with
+    "Assertion failed: CurrentApplication.IsValid()". The helper makes the font face and a runtime font that uses it,
+    and saves both."""
     file_name, asset = spec.FONTS[weight]
     path = "{}/{}".format(spec.FONT_DIR, asset)
     if editor_assets.does_asset_exist(path):
@@ -153,35 +155,9 @@ def import_font(weight):
         raise SystemExit("The font file {} does not exist.".format(source))
     face_name = "FF_" + asset[len("F_"):]
     delete_if_present_at(spec.FONT_DIR, face_name)
-
-    def assets_in_folder():
-        if not editor_assets.does_directory_exist(spec.FONT_DIR):
-            return set()
-        return set(editor_assets.list_assets(spec.FONT_DIR, recursive=False))
-
-    before = assets_in_folder()
-    factory = unreal.FontFileImportFactory()
-    factory.set_editor_property("batch_create_font_asset", unreal.BatchCreateFontAsset.YES)
-    task = unreal.AssetImportTask()
-    task.set_editor_property("filename", source)
-    task.set_editor_property("destination_path", spec.FONT_DIR)
-    task.set_editor_property("destination_name", face_name)
-    task.set_editor_property("automated", True)
-    task.set_editor_property("replace_existing", True)
-    task.set_editor_property("save", True)
-    task.set_editor_property("factory", factory)
-    unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([task])
-
-    made = sorted(assets_in_folder() - before)
-    fonts = [found for found in made if isinstance(unreal.load_asset(found), unreal.Font)]
-    if len(fonts) != 1:
-        raise SystemExit("Importing {} made {}, not one font. The editor log says why.".format(source, made or "nothing"))
-    made_path = fonts[0].split(".")[0]
-    if made_path != path and not editor_assets.rename_asset(made_path, path):
-        raise SystemExit("Could not rename {} to {}.".format(made_path, path))
-    font = unreal.load_asset(path)
+    font = authoring.create_font_from_file(spec.FONT_DIR, asset, face_name, source)
     if font is None:
-        raise SystemExit("{} was imported but does not load.".format(path))
+        raise SystemExit("Could not make {} from {}. The editor log says why.".format(path, source))
     log("font: imported {} from {}".format(path, file_name))
     return font
 

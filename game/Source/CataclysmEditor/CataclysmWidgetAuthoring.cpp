@@ -7,7 +7,13 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/Widget.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Editor.h"
+#include "Engine/Font.h"
+#include "Engine/FontFace.h"
+#include "Fonts/CompositeFont.h"
+#include "Misc/FileHelper.h"
+#include "Misc/PackageName.h"
 #include "IAssetTools.h"
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
@@ -274,4 +280,62 @@ bool UCataclysmWidgetAuthoring::CompileAndSave(UWidgetBlueprint* Blueprint)
 	Args.TopLevelFlags = RF_Public | RF_Standalone;
 	Args.SaveFlags = SAVE_NoError;
 	return UPackage::SavePackage(Package, nullptr, *FileName, Args);
+}
+
+namespace CataclysmWidgetAuthoringFonts
+{
+	/** Register a new asset and write its package to disk. */
+	bool SaveNewAsset(UObject* Asset)
+	{
+		UPackage* Package = Asset->GetOutermost();
+		FAssetRegistryModule::AssetCreated(Asset);
+		Package->MarkPackageDirty();
+		const FString FileName = FPackageName::LongPackageNameToFilename(
+			Package->GetName(), FPackageName::GetAssetPackageExtension());
+		FSavePackageArgs Args;
+		Args.TopLevelFlags = RF_Public | RF_Standalone;
+		Args.SaveFlags = SAVE_NoError;
+		if (!UPackage::SavePackage(Package, Asset, *FileName, Args))
+		{
+			UE_LOG(LogCataclysmWidgetAuthoring, Error, TEXT("Could not save %s to %s."), *Asset->GetPathName(),
+				   *FileName);
+			return false;
+		}
+		return true;
+	}
+}
+
+UFont* UCataclysmWidgetAuthoring::CreateFontFromFile(const FString& PackagePath, const FString& FontName,
+													  const FString& FaceName, const FString& FontFile)
+{
+	TArray<uint8> Bytes;
+	if (!FFileHelper::LoadFileToArray(Bytes, *FontFile) || Bytes.Num() == 0)
+	{
+		UE_LOG(LogCataclysmWidgetAuthoring, Error, TEXT("Could not read the font file %s."), *FontFile);
+		return nullptr;
+	}
+
+	UPackage* FacePackage = CreatePackage(*(PackagePath / FaceName));
+	UFontFace* Face = NewObject<UFontFace>(FacePackage, FName(*FaceName), RF_Public | RF_Standalone);
+	Face->LoadingPolicy = EFontLoadingPolicy::LazyLoad;
+	// THE SAME CALL THE IMPORT FACTORY MAKES with the file's bytes: it keeps the file name, the hinting and the data,
+	// and reads the faces the file holds.
+	static_cast<IFontFaceInterface*>(Face)->InitializeFromBulkData(FontFile, EFontHinting::Default, Bytes.GetData(),
+																	Bytes.Num());
+	if (!CataclysmWidgetAuthoringFonts::SaveNewAsset(Face))
+	{
+		return nullptr;
+	}
+
+	UPackage* FontPackage = CreatePackage(*(PackagePath / FontName));
+	UFont* Font = NewObject<UFont>(FontPackage, FName(*FontName), RF_Public | RF_Standalone);
+	Font->FontCacheType = EFontCacheType::Runtime;
+	FTypefaceEntry& Entry = Font->GetMutableInternalCompositeFont().DefaultTypeface.Fonts.AddDefaulted_GetRef();
+	Entry.Name = FName(TEXT("Regular"));
+	Entry.Font = FFontData(Face);
+	if (!CataclysmWidgetAuthoringFonts::SaveNewAsset(Font))
+	{
+		return nullptr;
+	}
+	return Font;
 }
