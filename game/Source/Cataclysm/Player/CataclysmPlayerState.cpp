@@ -239,10 +239,12 @@ int64 ACataclysmPlayerState::ExperienceAfterGain(int32 KillScore) const
 		return KillScore;
 	}
 	// ROUNDED DOWN, BUT NOT BELOW A WHOLE FIGURE THE FLOAT MISSED BY A HAIR. The
-	// stat pipeline works in float, so +260% comes back as 2.59999... and a kill
-	// worth 100 would grant 359 rather than 360 (found by the empire tree's
-	// experience nodes, 2026-12-17). A millionth of the figure is far above that
-	// error and far below a real fraction of a point.
+	// share was divided by 100 in float until 2026-12-17, so +260% came out as
+	// 3.5999999 and a kill worth 100 granted 359 rather than 360 (found by the
+	// empire tree's experience nodes). The division is in double now, which is
+	// what fixed that case; the millionth of the figure added before rounding
+	// down covers a stat figure the float pipeline itself leaves a hair short,
+	// and is far below a real fraction of a point.
 	const double Raw = static_cast<double>(KillScore) * Share;
 	return static_cast<int64>(FMath::FloorToDouble(Raw + FMath::Abs(Raw) * ExperienceFloorTolerance));
 }

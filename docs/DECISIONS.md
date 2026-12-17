@@ -22,10 +22,12 @@ loot quantity, and `UCataclysmEmpireTree::ExperienceFor` gives its figure.
   add in the increased bucket with any other `experience_gain` increase.
 - **The skills' share rises too (Q4).** A kill's experience to the character and its share to the skills are both
   multiplied by `experience_gain` in `ACataclysmPlayerState::ExperienceAfterGain`, so no code was needed for it.
-- **Every experience gain now rounds down within a millionth of the figure.** `ExperienceAfterGain` rounded the kill's
-  experience down after a float calculation, so +260% of a kill worth 100 granted 359: the float sum is 2.59999...
-  It now works in double and rounds down after adding a millionth of the figure (`ExperienceFloorTolerance`), which
-  is above float's error and below any real fraction of a point. The whole Unreal run of this branch found it.
+- **Every experience gain now rounds down within a millionth of the figure.** `ExperienceAfterGain` divided the
+  stat's figure by 100 in float and then rounded down, so +260% of a kill worth 100 granted 359: 3.6 in float is
+  3.5999999. It now divides in double, which fixes that case, and rounds down after adding a millionth of the figure
+  (`ExperienceFloorTolerance`), for a stat figure the float pipeline itself leaves a hair short. The whole Unreal run
+  of this branch found it. The Unreal test catches the float division; only the Python source check holds the
+  millionth, because no test reaches a stat figure left short.
 
 The simulation has no character experience, so no number in it moves; its comments now say the game builds the two.
 

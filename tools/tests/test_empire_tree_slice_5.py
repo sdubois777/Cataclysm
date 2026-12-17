@@ -83,10 +83,11 @@ def test_the_figure_is_an_increase_to_experience_gain_which_the_kill_and_the_ski
     assert re.search(r'Add\(TEXT\("experience_gain"\),\s*ECataclysmStatBucket::Increased,\s*'
                      r"ExperienceFor\(Bonuses,\s*State\)\)", lines), lines
     # Q4: the character's grant and the skills' grant both go through ExperienceAfterGain.
-    # AND A KILL'S EXPERIENCE IS ROUNDED DOWN WITHIN A MILLIONTH, so +260% of 100 is 360 and not the 359 the float
-    # pipeline's 2.59999... floors to: the whole Unreal run of 2026-12-17 failed on it.
+    # AND A KILL'S EXPERIENCE IS DIVIDED IN DOUBLE AND ROUNDED DOWN WITHIN A MILLIONTH, so +260% of 100 is 360 and not
+    # the 359 that 3.6 divided in float (3.5999999) floors to: the whole Unreal run of 2026-12-17 failed on it.
     state = code(STATE_CPP)
     gain = body(state, "int64 ACataclysmPlayerState::ExperienceAfterGain(", "CataclysmPlayerState.cpp")
+    assert re.search(r"100\.0f\)\)\s*/\s*100\.0\);", gain), "the share is divided by 100 in float again"
     assert re.search(r"FloorToDouble\(Raw\s*\+\s*FMath::Abs\(Raw\)\s*\*\s*ExperienceFloorTolerance\)", gain), gain
     assert re.search(r"ExperienceFloorTolerance\s*=\s*1\.0e-6;", code(STATE_H))
     enemy = code(ENEMY_CPP)
