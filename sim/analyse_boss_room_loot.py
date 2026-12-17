@@ -27,7 +27,9 @@ WHAT IS MEASURED, AND FROM WHAT:
 
 WHAT IS A JUDGEMENT (the proposal's, carried here unchanged):
 
-  - value is compared by the merchant's price ladder, on which one item of a rung is worth two of the rung below; the
+  - value is compared by the merchant's price ladder of 2026-11-22 (replaced on 2026-12-17 by a price per affix tier,
+    enchantment and upgrade level; the ladder is kept here as the comparison these counts were set on), on which one
+    item of a rung is worth two of the rung below; the
     floors' items of the tier's two highest droppable rarities are counted in items of the best (`best_rarity_value`).
     The rungs below those are what a player sells;
   - the hoard holds that many items of the best rarity, rounded, at least 1 and at most `HOARD_CAP`
@@ -90,7 +92,7 @@ def floor_materials(spawn: dict[str, float], kill_share: float = 1.0) -> float:
 
 def best_rarity_value(tier: int, gear: dict[str, float]) -> float:
     """The floors' two highest droppable rarities, in items of the best: one of the rung below is worth a half."""
-    best = loot.rarity_index(loot.highest_droppable_rarity(tier))
+    best = loot.rarity_index(loot.tier_best_rarity(tier))
     return gear[loot.rarity_at_index(best)] + 0.5 * gear[loot.rarity_at_index(best - 1)]
 
 
@@ -101,7 +103,7 @@ def hoard_size(value: float) -> int:
 
 def the_bosses_own_best(tier: int) -> float:
     """Of the Cataclysm Boss's own ordinary drops, how many are of the tier's best droppable rarity."""
-    best = loot.highest_droppable_rarity(tier)
+    best = loot.tier_best_rarity(tier)
     return (loot.expected_gear_drops("Cataclysm Boss")
             * loot.rarity_distribution(tier, loot.magic_find_from("Cataclysm Boss"))[best])
 
@@ -115,8 +117,8 @@ def report() -> dict[int, dict[str, float]]:
         value = best_rarity_value(tier, killed)
         rows[tier] = {
             "gear_every": sum(every.values()),
-            "best_every": every[loot.highest_droppable_rarity(tier)],
-            "best_killed": killed[loot.highest_droppable_rarity(tier)],
+            "best_every": every[loot.tier_best_rarity(tier)],
+            "best_killed": killed[loot.tier_best_rarity(tier)],
             "value": value,
             "value_before": best_rarity_value(tier, before),
             "hoard": hoard_size(value),
@@ -135,7 +137,7 @@ print(f"  kill share {KILL_SHARE:.0%}; loot quantity 100, no player magic find")
 print("\n   tier  best rarity   gear, all killed   best, all killed   best, at the kill share   "
       "boss's own 6, best")
 for tier, r in ROWS.items():
-    print(f"   {tier:4}  {loot.highest_droppable_rarity(tier):11}   {r['gear_every']:16,.0f}   "
+    print(f"   {tier:4}  {loot.tier_best_rarity(tier):11}   {r['gear_every']:16,.0f}   "
           f"{r['best_every']:16.1f}   {r['best_killed']:23.1f}   {r['boss_best']:18.2f}")
 print(f"\n  materials: {MATERIALS_EVERY:,.0f} with every creature killed, {MATERIALS_KILLED:,.0f} at the kill share")
 print("\n  the floors' two top rarities at the kill share, in items of the best, and the hoard:")

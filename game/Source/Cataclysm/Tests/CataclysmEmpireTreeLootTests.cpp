@@ -28,7 +28,7 @@
  * The empire upgrade tree's player nodes. Issue #2741 slice 5a: the fifteen the coordinating session's D1 to D4 of
  * 2026-11-19 put in this slice, each reading a judgement --
  *
- *   magic find      flat percentage points: Eyes of the Empire, The Hoarder, Quality over Quantity per floor removed,
+ *   magic find      flat percentage points: Eyes of the Empire, The Hoarder, Quality over Quantity per floor added,
  *                   Dungeon Expertise per distinct modifier on the floor, Manifest Wealth per floor cleared, Dungeon
  *                   Legend per whole five clears, The Cartographer's Blessing per Explorer city
  *   loot quantity   an increase: Bounty, The Hoarder, Spoils of War per active type, Speed Runner per whole two days
@@ -49,7 +49,7 @@ namespace CataclysmEmpireTreeLootTest
 	const FName SpoilsOfWar(TEXT("basic_expl_t3f"));		// +2% loot quantity a point per active type, 8 points
 	const FName SpeedRunner(TEXT("basic_expl_t4d"));		// +5% a point per 2 full days removed, to 100%, 10 points
 	const FName EfficiencyPremium(TEXT("keystone_0000002i"));	// +5% per day removed, to 50%
-	const FName QualityOverQuantity(TEXT("keystone_0000002j"));	// +2% magic find per floor removed
+	const FName QualityOverQuantity(TEXT("keystone_0000002j"));	// +2% magic find per floor added
 	const FName DungeonExpertise(TEXT("basic_expl_t3d"));	// +4% magic find a point per modifier, 10 points
 	const FName ManifestWealth(TEXT("basic_0000002s"));		// +1% magic find a point per floor cleared, 25 points
 	const FName DungeonLegend(TEXT("basic_expl_t4e"));		// +1% magic find a point per 5 clears, 10 points
@@ -195,14 +195,14 @@ bool FCataclysmEmpireTreeLootTableTest::RunTest(const FString&)
 	const FCataclysmEmpireTreePlayerBonuses Held = PlayerBonusesOf(Tree);
 
 	AddInfo(FString::Printf(TEXT("LOOT TABLE: MF %.2f + Explorer %.2f, LQ %.2f + Explorer %.2f, speed %.2f, per type %.2f, "
-								 "per 2 days %.2f to %.2f, per day %.2f to %.2f, per floor removed %.2f, per modifier %.2f, "
+								 "per 2 days %.2f to %.2f, per day %.2f to %.2f, per floor added %.2f, per modifier %.2f, "
 								 "per floor cleared %.2f, per 5 clears %.2f, per city %.2f / %.2f, doubled at %d, damage %.2f"),
 							Held.MagicFind, Held.ExplorerMagicFind, Held.LootQuantity, Held.ExplorerLootQuantity,
 							Held.MovementSpeed, Held.LootQuantityPerActiveType, Held.LootQuantityPerTwoDaysRemoved,
 							Held.TwoDaysRemovedCap, Held.LootQuantityPerDayRemoved, Held.DayRemovedCap,
-							Held.MagicFindPerFloorRemoved, Held.MagicFindPerModifierActive, Held.MagicFindPerFloorCleared,
+							Held.MagicFindPerFloorAdded, Held.MagicFindPerModifierActive, Held.MagicFindPerFloorCleared,
 							Held.MagicFindPerFiveClears, Held.LootQuantityPerExplorerCity, Held.MagicFindPerExplorerCity,
-							Held.ExplorerLootDoubledAtWalkDays, Held.DamagePerKindDefeated));
+							Held.ExplorerLootDoubledAtMinimumWalk, Held.DamagePerKindDefeated));
 	TestEqual(TEXT("The Hoarder's magic find, outside the Explorer branch"), Held.MagicFind, 0.25f, 0.0001f);
 	TestEqual(TEXT("Eyes of the Empire at 10 points, in it"), Held.ExplorerMagicFind, 0.50f, 0.0001f);
 	TestEqual(TEXT("The Hoarder's loot quantity, outside it"), Held.LootQuantity, 1.00f, 0.0001f);
@@ -214,13 +214,13 @@ bool FCataclysmEmpireTreeLootTableTest::RunTest(const FString&)
 	TestEqual(TEXT("to 100%"), Held.TwoDaysRemovedCap, 1.00f, 0.0001f);
 	TestEqual(TEXT("Efficiency Premium: 5% a day"), Held.LootQuantityPerDayRemoved, 0.05f, 0.0001f);
 	TestEqual(TEXT("to 50%"), Held.DayRemovedCap, 0.50f, 0.0001f);
-	TestEqual(TEXT("Quality over Quantity: 2% a floor"), Held.MagicFindPerFloorRemoved, 0.02f, 0.0001f);
+	TestEqual(TEXT("Quality over Quantity: 2% a floor"), Held.MagicFindPerFloorAdded, 0.02f, 0.0001f);
 	TestEqual(TEXT("Dungeon Expertise at 10 points: 40% a modifier"), Held.MagicFindPerModifierActive, 0.40f, 0.0001f);
 	TestEqual(TEXT("Manifest Wealth at 25 points: 25% a floor"), Held.MagicFindPerFloorCleared, 0.25f, 0.0001f);
 	TestEqual(TEXT("Dungeon Legend at 10 points: 10% a step"), Held.MagicFindPerFiveClears, 0.10f, 0.0001f);
 	TestEqual(TEXT("The Cartographer's Blessing: 5% quantity a city"), Held.LootQuantityPerExplorerCity, 0.05f, 0.0001f);
 	TestEqual(TEXT("and 5% magic find a city"), Held.MagicFindPerExplorerCity, 0.05f, 0.0001f);
-	TestEqual(TEXT("One-Day Specialist at a walk of one day"), Held.ExplorerLootDoubledAtWalkDays, 1);
+	TestEqual(TEXT("One-Day Specialist, at a walk at its minimum"), Held.ExplorerLootDoubledAtMinimumWalk, 1);
 	TestEqual(TEXT("Dungeon Mastery at 10 points: 30% a kind"), Held.DamagePerKindDefeated, 0.30f, 0.0001f);
 
 	// THE OTHER WAY: no slice 5a row reaches the cities, and no slice 4 row reaches the player.
@@ -276,7 +276,8 @@ bool FCataclysmEmpireTreeLootTemporalTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * Magic find grows with what the dungeon and the run say: 2% a floor removed, 40% a modifier, 25% a floor cleared, 10%
+ * Magic find grows with what the dungeon and the run say: 2% a floor added (Quality over Quantity, the owner's text of
+ * 2026-12-17; a floor removed counts nothing, which the control at the end shows), 40% a modifier, 25% a floor cleared, 10%
  * a whole five clears (C3: 9 clears are one step, 10 two), 5% an Explorer city; in percentage points of flat magic find.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeLootMagicFindTest,
@@ -288,14 +289,14 @@ bool FCataclysmEmpireTreeLootMagicFindTest::RunTest(const FString&)
 	using namespace CataclysmEmpireTreeLootTest;
 
 	FCataclysmEmpireTreePlayerBonuses Bonuses;
-	Bonuses.MagicFindPerFloorRemoved = 0.02f;
+	Bonuses.MagicFindPerFloorAdded = 0.02f;
 	Bonuses.MagicFindPerModifierActive = 0.40f;
 	Bonuses.MagicFindPerFloorCleared = 0.25f;
 	Bonuses.MagicFindPerFiveClears = 0.10f;
 	Bonuses.MagicFindPerExplorerCity = 0.05f;
 
 	FCataclysmEmpireTreeDungeonState State = WalkOf(20.0f, 20.0f);
-	State.FloorsRemoved = 5;
+	State.FloorsAdded = 5;
 	State.ModifiersActive = 3;
 	State.FloorsCleared = 4;
 	State.DungeonsCleared = 9;
@@ -308,6 +309,14 @@ bool FCataclysmEmpireTreeLootMagicFindTest::RunTest(const FString&)
 			  260.0f, 0.01f);
 	State.DungeonsCleared = 4;
 	TestEqual(TEXT("four clears are none"), UCataclysmEmpireTree::MagicFindFor(Bonuses, State), 240.0f, 0.01f);
+
+	// CONTROL: floors REMOVED give Quality over Quantity nothing since 2026-12-17, and the added ones are counted.
+	State.FloorsRemoved = 9;
+	TestEqual(TEXT("nine floors removed as well: unchanged"), UCataclysmEmpireTree::MagicFindFor(Bonuses, State), 240.0f,
+			  0.01f);
+	State.FloorsAdded = 0;
+	TestEqual(TEXT("and no floor added: the 10 from five floors goes"), UCataclysmEmpireTree::MagicFindFor(Bonuses, State),
+			  230.0f, 0.01f);
 
 	TestEqual(TEXT("and an empty state gives nothing"),
 			  UCataclysmEmpireTree::MagicFindFor(Bonuses, WalkOf(20.0f, 20.0f)), 0.0f, 0.0001f);
@@ -355,8 +364,10 @@ bool FCataclysmEmpireTreeLootDaysTest::RunTest(const FString&)
 
 /**
  * One-Day Specialist doubles the Explorer branch's magic find and loot quantity, and not The Hoarder's, when the walk
- * is one day and was longer: 125 magic find and +250% at a one-day walk of a 20-day dungeon; 75 and +175% for a dungeon
- * that was one day anyway, for a walk of two days, and without the node.
+ * is at its minimum and was longer: 125 magic find and +250% at a one-day walk of a 20-day dungeon whose minimum is a
+ * day; 75 and +175% for a dungeon that was one day anyway, for a walk of two days, and without the node. SINCE THE
+ * OWNER'S TEXT OF 2026-12-17 THE MINIMUM IS HALF THE BASE DEPTH: a 20-floor dungeon's is 10 days, so a walk of 10
+ * doubles and one of 11 does not.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeLootOneDayTest,
 	"Cataclysm.EmpireTreeLoot.OneDaySpecialistDoublesOnlyTheExplorerLoot",
@@ -371,7 +382,7 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 	Bonuses.ExplorerMagicFind = 0.50f;
 	Bonuses.LootQuantity = 1.00f;
 	Bonuses.ExplorerLootQuantity = 0.75f;
-	Bonuses.ExplorerLootDoubledAtWalkDays = 1;
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 1;
 
 	const FCataclysmEmpireTreeDungeonState OneDay = WalkOf(20.0f, 1.0f);
 	TestTrue(TEXT("a one-day walk of a 20-day dungeon doubles"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, OneDay));
@@ -386,7 +397,15 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 		TestEqual(TEXT("+175%"), UCataclysmEmpireTree::LootQuantityFor(Bonuses, Plain), 175.0f, 0.01f);
 	}
 
-	Bonuses.ExplorerLootDoubledAtWalkDays = 0;
+	FCataclysmEmpireTreeDungeonState AtHalf = WalkOf(20.0f, 10.0f);
+	AtHalf.MinimumWalkDays = 10.0f;
+	FCataclysmEmpireTreeDungeonState AboveHalf = WalkOf(20.0f, 11.0f);
+	AboveHalf.MinimumWalkDays = 10.0f;
+	TestTrue(TEXT("**a 20-floor walk at its 10-day minimum doubles**"),
+			 UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, AtHalf));
+	TestFalse(TEXT("**and at 11 days it does not**"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, AboveHalf));
+
+	Bonuses.ExplorerLootDoubledAtMinimumWalk = 0;
 	TestFalse(TEXT("and without the node nothing doubles"), UCataclysmEmpireTree::DoublesExplorerLoot(Bonuses, OneDay));
 	return true;
 }
@@ -397,8 +416,9 @@ bool FCataclysmEmpireTreeLootOneDayTest::RunTest(const FString&)
 
 /**
  * The state of each dungeon kind, read from the run: a Basic dungeon's default depth is its floors less its upgrade
- * floors, so -5 of them are 5 removed and +5 none; a Fallen City's is the more of its bosses and its tier's least
- * floors; the boss dungeon's its base and the Basic clears. A Cow Level's default walk is two days a floor. Floors
+ * floors, so -5 of them are 5 removed and +5 none; a Fallen City's the same since 2026-12-17, when
+ * `MakeFallenCityDungeon` began keeping the tree's floors in `UpgradeFloors` (until then the more of its bosses and its
+ * tier's least floors, which would count Tactical Entry's halving as floors removed); the boss dungeon's its base and the Basic clears. A Cow Level's default walk is two days a floor. Floors
  * cleared are the floor number less one; modifiers are counted once each; the kinds defeated are three counts and the
  * Fallen City clears left over, and the boss's when the run is won.
  */
@@ -428,8 +448,12 @@ bool FCataclysmEmpireTreeLootStateTest::RunTest(const FString&)
 
 	const int32 Least = UCataclysmSurgeScheduler::SpecFor(ECataclysmDungeonType::FallenCity,
 														  ECataclysmCityTier::Outpost).LeastFloors;
-	TestEqual(TEXT("Fallen City one floor below its tier's least: 1 removed"), UCataclysmEmpireTree::DungeonStateFor(
-		*Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least - 1, 0.0f), {}, 1).FloorsRemoved, 1);
+	TestEqual(TEXT("Fallen City made one floor below its tier's least by the tree: 1 removed"),
+			  UCataclysmEmpireTree::DungeonStateFor(
+				  *Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least - 1, 0.0f, -1), {}, 1).FloorsRemoved, 1);
+	TestEqual(TEXT("**a Fallen City halved by Tactical Entry, nothing added: none removed**"),
+			  UCataclysmEmpireTree::DungeonStateFor(
+				  *Run, LootDungeon(ECataclysmDungeonType::FallenCity, Least / 2, 0.0f), {}, 1).FloorsRemoved, 0);
 
 	// A BOSS DUNGEON'S DEFAULT DEPTH IS ITS OWN FLOORS since per-Cataclysm bosses (2026-12-09): nothing deepens it and no
 	// node reaches it, so it has none removed and none added, whatever the run's base and clears. Until then its default
@@ -701,7 +725,7 @@ bool FCataclysmEmpireTreeLootBoundTest::RunTest(const FString&)
 	TestEqual(TEXT("no dungeon bound: no line"), Mode->EmpireTreeStatModifiersHere().Num(), 0);
 
 	const FCataclysmCity& City = Run->Map->Cities[0];
-	FCataclysmDungeon Dungeon = LootDungeon(ECataclysmDungeonType::Basic, 20, 0.0f, -7);
+	FCataclysmDungeon Dungeon = LootDungeon(ECataclysmDungeonType::Basic, 20, 0.0f, 7);
 	Dungeon.DungeonId = Run->NextDungeonId;
 	Dungeon.CityId = City.CityId;
 	Dungeon.CityTier = City.Tier;
@@ -717,13 +741,13 @@ bool FCataclysmEmpireTreeLootBoundTest::RunTest(const FString&)
 	}
 
 	FCataclysmEmpireTreePlayerBonuses Bonuses;
-	Bonuses.MagicFindPerFloorRemoved = 0.02f;
+	Bonuses.MagicFindPerFloorAdded = 0.02f;
 	Bonuses.DamagePerKindDefeated = 0.30f;
 	Mode->SetEmpireTreePlayerBonusesForTests(Bonuses);
 	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = Mode->EmpireTreeStatModifiersHere();
 	const TArray<FCataclysmStatModifier>* MagicFind = Lines.Find(FName(TEXT("magic_find")));
 	const TArray<FCataclysmStatModifier>* Attack = Lines.Find(FName(TEXT("attack_damage")));
-	if (TestTrue(TEXT("magic find from 7 floors removed"), MagicFind && MagicFind->Num() == 1))
+	if (TestTrue(TEXT("magic find from 7 floors added"), MagicFind && MagicFind->Num() == 1))
 	{
 		TestEqual(TEXT("14 magic find"), (*MagicFind)[0].Value, 14.0f, 0.01f);
 	}

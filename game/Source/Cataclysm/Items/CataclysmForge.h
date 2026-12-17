@@ -586,7 +586,7 @@ struct FCataclysmForgeCosts
  * What the empire tree's roll nodes do to an affix roll the forge draws. #2741's crafting group, slice C3, ruled by the
  * coordinating session on 2026-11-25: a reroll's roll (`UCataclysmForge::RerolledAffixRoll`), a Deterministic Affix's
  * (`DeterministicAffixOf`) and Rough Draft's affix's are drawn from `Floor` up to 1 (Master's Workshop, 0.02 a point),
- * and from `UCataclysmForge::TopQuarterFloor` up when Precision Crafting's own draw lands (3% a point), the higher of the
+ * and from `UCataclysmForge::TopTenthFloor` up when Precision Crafting's own draw lands (3% a point), the higher of the
  * two. A shift and a tier upgrade keep the roll (F1 Q12), so neither reaches it. The default changes nothing.
  */
 struct FCataclysmForgeRolls
@@ -594,14 +594,14 @@ struct FCataclysmForgeRolls
 	/** Master's Workshop: a roll is drawn from this up to 1. */
 	float Floor = 0.0f;
 
-	/** Precision Crafting: the chance a roll is drawn from `UCataclysmForge::TopQuarterFloor` up. */
-	float TopQuarterChance = 0.0f;
+	/** Precision Crafting: the chance a roll is drawn from `UCataclysmForge::TopTenthFloor` up. */
+	float TopTenthChance = 0.0f;
 
 	/** Whether Precision Crafting's draw lands for a roll drawn on `Seed`: its chance above nought and a draw on `Seed`
 	 *  mixed with `UCataclysmForge::PrecisionCraftingSalt` below it, so the roll's own draws are untouched. */
-	bool TopQuarterLands(int32 Seed) const;
+	bool TopTenthLands(int32 Seed) const;
 
-	/** The roll for `Draw` (0 up to but not 1) drawn on `Seed`: `Low + (1 - Low) x Draw`, `Low` the floor, or 0.75 when
+	/** The roll for `Draw` (0 up to but not 1) drawn on `Seed`: `Low + (1 - Low) x Draw`, `Low` the floor, or 0.90 when
 	 *  Precision Crafting's draw lands and that is higher. With neither node, `Draw` itself. */
 	float Shape(float Draw, int32 Seed) const;
 };
@@ -1419,8 +1419,9 @@ public:
 	// `FCataclysmForgeAffixNodes`). Each drawn as F6b's are, from the item and the day on a salt of its own, so a reload
 	// cannot draw again; what they did is not shown before the press, only their chances (G3, as F6's R8).
 
-	/** Precision Crafting's "top 25% of their range": a roll on its draw is drawn from this up. */
-	static constexpr float TopQuarterFloor = 0.75f;
+	/** Precision Crafting's "top 10% of their range" (the owner's text of 2026-12-17; the top 25%, 0.75, until then): a
+	 *  roll on its draw is drawn from this up. */
+	static constexpr float TopTenthFloor = 0.90f;
 
 	/** The salts of the four draws: "FPRC" (Precision Crafting), "FRDR" (Rough Draft), "FAPS" (Apprentice Smith) and
 	 *  "FQMT" (Quality Materials). */
@@ -1449,7 +1450,7 @@ public:
 	static FString AffixNodesChanceText(const FCataclysmForgeAffixNodes& Nodes);
 
 	/** The same for the roll nodes, after the question of a craft that draws a roll: "" with neither; otherwise " Its
-	 *  roll is drawn from 30 percent up, with a 45% chance from 75 percent up." */
+	 *  roll is drawn from 30 percent up, with a 45% chance from 90 percent up." */
 	static FString RollsText(const FCataclysmForgeRolls& Rolls);
 
 	/** What the affix nodes did, in their order, for the play loop line: "added Flat armor at tier 5; raised Flat evasion
@@ -1600,18 +1601,19 @@ public:
 	/** N6: Salvage Protocol's increase a point on the drawn yields, 25% at its 10 points. */
 	static constexpr float SalvageProtocolIncreasePerPoint = 0.025f;
 
-	/** N7: Disassembly Expert's increase on the drawn yields of a piece of Superb or above (O4: this game has no Rare). */
+	/** N7: Disassembly Expert's increase on the drawn yields of a piece of Masterful or above. */
 	static constexpr float DisassemblyExpertIncrease = 0.20f;
 
-	/** The lowest rarity Disassembly Expert raises: Superb (O4). */
-	static constexpr ECataclysmRarity DisassemblyExpertLowestRarity = ECataclysmRarity::Superb;
+	/** The lowest rarity Disassembly Expert raises: Masterful, "Masterful and above" in the owner's text of 2026-12-17.
+	 *  Superb until then, O4's reading of the old text's "Rare", which this game does not have. */
+	static constexpr ECataclysmRarity DisassemblyExpertLowestRarity = ECataclysmRarity::Masterful;
 
 	/** The salt a dismantle's draw mixes into the run's seed through `AffixCraftSeed`: "DISM" (D5). */
 	static constexpr int32 DismantleSalt = 0x4449534D;
 
 	/**
 	 * The two nodes' increase on a piece of `Rarity`: `SalvageIncrease` (Salvage Protocol's, its points times
-	 * `SalvageProtocolIncreasePerPoint`) and, from Superb up, `DisassemblyIncrease`. ADDED, as increases are in the
+	 * `SalvageProtocolIncreasePerPoint`) and, from Masterful up, `DisassemblyIncrease`. ADDED, as increases are in the
 	 * damage pipeline's one bucket: both nodes say "more crafting materials" of one yield, and neither is a "more".
 	 */
 	static float DismantleIncreaseFor(ECataclysmRarity Rarity, float SalvageIncrease, float DisassemblyIncrease);

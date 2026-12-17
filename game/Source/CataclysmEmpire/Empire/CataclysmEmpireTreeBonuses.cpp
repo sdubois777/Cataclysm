@@ -132,24 +132,27 @@ float FCataclysmEmpireTreeBonuses::PopulationRestoredShare(float Share) const
 	return FMath::Max(0.0f, Share) * (1.0f + FMath::Max(0.0f, PopulationRestoreIncrease));
 }
 
-float FCataclysmEmpireTreeBonuses::GoldDamageFactorFor(double GoldHeldAtTierOne) const
+float FCataclysmEmpireTreeBonuses::GoldDamageFactorFor(double GoldHeldAtTierOne, ECataclysmCityTier Tier) const
 {
 	// IMPERIAL RESERVE'S WHOLE STEPS OF 100,000 TIER 1 GOLD, compounded per point and held at its 25% (B7), and
-	// TREASURY GUARD'S OF 50,000, held at its own 20% (slice 6d, D9); the two then multiplied, as its text's
+	// THE GILDED PATH'S OF 50,000 (Treasury Guard's until the owner's text of 2026-12-17), held at its own 20% (D9); the two then multiplied, as its text's
 	// "(multiplicative)" says and as every other reduction multiplies (S5).
 	const double Held = FMath::Max(0.0, GoldHeldAtTierOne);
-	const int32 ReserveSteps = static_cast<int32>(FMath::Min(Held / static_cast<double>(ImperialReserveGoldAStep),
-															 1000000.0));
-	const int32 GuardSteps = static_cast<int32>(FMath::Min(Held / static_cast<double>(TreasuryGuardGoldAStep),
-														   1000000.0));
+	// IMPERIAL RESERVE REACHES AN OUTPOST ALONE: "for Outposts", the owner's text of 2026-12-17. No step anywhere else.
+	const int32 ReserveSteps = Tier != ECataclysmCityTier::Outpost
+		? 0
+		: static_cast<int32>(FMath::Min(Held / static_cast<double>(ImperialReserveGoldAStep), 1000000.0));
+	const int32 GildedSteps = static_cast<int32>(FMath::Min(Held / static_cast<double>(GildedPathGoldAStep),
+															1000000.0));
 	return CataclysmEmpireTreeBonuses::KeptAfter(ReductionPerGoldStep, GoldStepPoints, ReserveSteps, GoldReductionCap)
-		* CataclysmEmpireTreeBonuses::KeptAfter(ReductionPerHeldGoldStep, HeldGoldStepPoints, GuardSteps,
+		* CataclysmEmpireTreeBonuses::KeptAfter(ReductionPerHeldGoldStep, HeldGoldStepPoints, GildedSteps,
 												HeldGoldReductionCap);
 }
 
 bool FCataclysmEmpireTreeBonuses::ReachesTheWalk() const
 {
-	return WalkTimeFactor != 1.0f || HalveWalkAboveFloors > 0 || WalkDaysFewer > 0.0f || WalkDaysFewerWhenAlone > 0.0f
+	// NOT TACTICAL ENTRY SINCE 2026-12-17: it halves a dungeon's floors where the dungeon is made, not its walk.
+	return WalkTimeFactor != 1.0f || WalkDaysFewer > 0.0f || WalkDaysFewerWhenAlone > 0.0f
 		|| WalkDaysFewerPerActiveType > 0.0f || WalkDaysFewerOnFallenCities > 0.0f
 		|| OneDayWalkWithinDaysOfFalling > 0;
 }

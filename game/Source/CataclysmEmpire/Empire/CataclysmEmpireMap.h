@@ -163,7 +163,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 LivingSharePoints = 0;
 
-	/** Cities holding `UpgradesForImperialCommand` or more upgrades: Imperial Command. */
+	/** Cities holding `UpgradesForImperialCommand` or more upgrades: Imperial Command's until the owner's text of
+	 *  2026-12-17, which gave it upgrade slots instead; refused until those exist, so no node sets it now. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float DamageTakenWithUpgrades = 1.0f;
 
@@ -281,8 +282,9 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/** Imperial Reserve's "per 100,000 Gold in Treasury", in tier 1 gold (R10). */
 	static constexpr int32 ImperialReserveGoldAStep = 100000;
 
-	/** Treasury Guard: the same, for each whole 50,000 tier 1 gold held, with its own cap, 20% (its text). Issue #2741
-	 *  slice 6d, the owner's ruling of 2026-11-20 ("to your cities"); held apart from Imperial Reserve's (D9). */
+	/** The Gilded Path: the same, for each whole 50,000 tier 1 gold held, with its own cap, 20% (its text), every city.
+	 *  Treasury Guard's until the owner's text of 2026-12-17 moved these words to The Gilded Path. Issue #2741 slice 6d,
+	 *  the owner's ruling of 2026-11-20 ("to your cities"); held apart from Imperial Reserve's (D9). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float ReductionPerHeldGoldStep = 0.0f;
 
@@ -292,8 +294,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float HeldGoldReductionCap = 0.0f;
 
-	/** Treasury Guard's "per 50,000 Gold currently held", in tier 1 gold (R10). */
-	static constexpr int32 TreasuryGuardGoldAStep = 50000;
+	/** The Gilded Path's "per 50,000 Gold currently held", in tier 1 gold (R10); Treasury Guard's until 2026-12-17. */
+	static constexpr int32 GildedPathGoldAStep = 50000;
 
 	/**
 	 * The defence a Sanctuary is left at by the run's first ordinary resolve or Quest timer hit that would fell one: Last
@@ -313,16 +315,20 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	// Slice 4: a dungeon's walk and depth, and what a clear brings. Each reading is a judgement of the coordinating
 	// session's W1 to W9 of 2026-11-19, recorded in `docs/DECISIONS.md`. THE WALK IS READ WHERE IT IS CHARGED
 	// (`UCataclysmEmpireRun::EffectiveWalkDaysFor`): the stored walk days, less the flat days, times `WalkTimeFactor`,
-	// halved by Tactical Entry, and never below one day (W1). THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
+	// and never below half the dungeon's base depth (the owner, 2026-12-17; one day until then, W1). Tactical Entry
+	// halves the floors when a dungeon is made, not the walk. THE FLOORS ARE ADDED WHEN A DUNGEON IS MADE (W3).
 	// ---------------------------------------------------------------------
 
-	/** The share of a walk left, compounded per point: Pacing, Overclock, Temporal Mastery (2.5% each), Fleet Footed (12%). */
+	/** The share of a walk left, compounded per point: Pacing (1% since the owner's text of 2026-12-17), Rapid Descent
+	 *  (2.5%), Fleet Footed (12%). */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkTimeFactor = 1.0f;
 
-	/** Tactical Entry: a dungeon of more than this many floors walks in half the days. 0 is no node. */
+	/** Tactical Entry: a dungeon rolled with this many floors or more is made with half of them, before every floor
+	 *  modifier, the Cataclysm boss dungeon excepted (the owner, 2026-12-17: "50 and above"). 0 is no node. It is read
+	 *  where a dungeon is made (`UCataclysmSurgeScheduler::HalveFloorsFrom`), not by the walk. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
-	int32 HalveWalkAboveFloors = 0;
+	int32 HalveFloorsFrom = 0;
 
 	/** Days off every walk: The Delver, 5. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
@@ -332,7 +338,8 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDaysFewerWhenAlone = 0.0f;
 
-	/** Days off every walk for each active Cataclysm type, and the most it may take: Sovereign's Haste, 1 a point, 30 (W8). */
+	/** Days off every walk for each active Cataclysm type, and the most it may take. Sovereign's Haste's, 1 a point, 30
+	 *  (W8), until the owner's text of 2026-12-17 made it an experience node; no node sets it now. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	float WalkDaysFewerPerActiveType = 0.0f;
 
@@ -351,8 +358,9 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	int32 OneDayWalkWithinDaysOfFalling = 0;
 
 	/**
-	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, Exclusionary Mapping
-	 * (less), The Collector's Decree, and Architectural Insight to its cap of +10 (W3, W4). Never below one floor.
+	 * Floors added to every dungeon made, the boss's count too: Deep Boring, Architect of Greed, The Collector's Decree,
+	 * and Architectural Insight to its cap of +10 (W3, W4); Exclusionary Mapping took floors off until the owner's text
+	 * of 2026-12-17. Never below one floor.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Empire")
 	int32 FloorsAdded = 0;
@@ -388,7 +396,7 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	/** "adjacent to the Pillar": ring 1 (S5). */
 	static constexpr int32 AdjacentToPillarRing = 1;
 
-	/** Imperial Command's "Cities with 2+ upgrades". */
+	/** Imperial Command's "Cities with 2+ upgrades", its text until 2026-12-17. */
 	static constexpr int32 UpgradesForImperialCommand = 2;
 
 	/** Martial Law's "At <10% City Health". */
@@ -435,12 +443,13 @@ struct CATACLYSMEMPIRE_API FCataclysmEmpireTreeBonuses
 	float EventDamageFactorFor(int32 ClearsSinceLastSurge, int32 CitiesReclaimed) const;
 
 	/**
-	 * The factor Imperial Reserve and Treasury Guard put on every city's damage, defence and population alike, from the
-	 * gold held, in tier 1 gold (R10): each compounded per point for each whole step of its own (100,000 and 50,000) and
+	 * The factor the gold held puts on a city's damage, defence and population alike, in tier 1 gold (R10): Imperial
+	 * Reserve's for an Outpost alone ("for Outposts", the owner's text of 2026-12-17; every city until then) and the
+	 * 50,000 step's for every city, each compounded per point for each whole step of its own (100,000 and 50,000) and
 	 * held at its own cap, as Reclaimer's Resolve is, and the two then multiplied. Issue #2741 slices 6c (B7) and 6d
 	 * (D9). Exactly 1 with no point or under one step of either.
 	 */
-	float GoldDamageFactorFor(double GoldHeldAtTierOne) const;
+	float GoldDamageFactorFor(double GoldHeldAtTierOne, ECataclysmCityTier Tier) const;
 
 	/**
 	 * The share of its maximum population a population restore gives back: the restore's own share made larger by Civic

@@ -3068,10 +3068,10 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 | Quality | 0 | 2 | Slightly improved base stats |
 | Superb | 0 | 3 | Better affix rolls |
 | Masterful | 0 | 4 | Strong affixes, good base |
-| Legendary | 1 | 4 | Requires gear level 4+. |
-| Mythical | 2 | 4 | Requires gear level 6+. |
-| Ascendant | 3 | 4 | Requires gear level 8+. |
-| Cataclysmic | 4 | 4 | Requires gear level 10. |
+| Legendary | 1 | 4 | Requires gear level 4+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Mythical | 2 | 4 | Requires gear level 6+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Ascendant | 3 | 4 | Requires gear level 8+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Cataclysmic | 4 | 4 | Requires gear level 10 to be imprinted to; a drop above its tier's reach can arrive below it. |
 | Sets | — | — | Legendary and above can be part of a named set with 2/6/10 piece bonuses. |
 
   
@@ -3385,25 +3385,29 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 *Upgrade level is the reference progression stated in section IV.*
 
-**The gear rarity column is not a cap. Every gear rarity can drop at every difficulty tier up to the cap below.** It says how far up the ladder a drop rolls at full weight. Above that, a rarity is halved once for each further rung, up to two rungs above the column, and nothing higher can drop.
+**The gear rarity column is not a cap. Every gear rarity can drop at every difficulty tier.** It says how far up the ladder a drop rolls at full weight. Above that, a rarity is halved once for each further rung, all the way to Cataclysmic.
 
 **It was a hard cap until the project owner played it.** Nothing above the column could drop at all, which left difficulty tier 1 producing only Everyday and Quality items. Issues #870 and #886. Diablo II has no hard gate on item quality either: a shallow monster can produce a high-level unique at a much reduced chance rather than never.
 
-**The cap: at most two rarities above the column.** The project owner ruled it on 2026-11-24 (issue #2853, "Hard cap by tier"), after Cataclysmic pieces dropped at tier 1. With no cap, a Cataclysmic there was about one drop in 1.5 million, and one in 38,000 from a Boss, and it arrives at +10. The highest rarity a drop can roll at all is rarity number tier + 3:
+**A drop's rarity is not capped; its upgrade level follows the tier.** The project owner ruled it on 2026-12-16, chosen option verbatim "Rarity drops, strength by tier (Recommended)": any rarity can drop at any tier, and the upgrade level it arrives at follows the tier, not the rarity. It reverses a hard cap of 2026-11-24 (issue #2853, "Hard cap by tier"), under which nothing rarer than rarity number tier + 3 could drop at all. The owner on why the cap had to go: it "kinda ruins the loot chase and dopamine hits and makes grinding the dungeons boring". So a tier 1 Cataclysmic can drop and carries its four enchantment slots; what it does not bring is the +10 its rarity would otherwise force.
 
-| Difficulty tier | Highest gear rarity a drop can roll at all |
-| :-: | :-: |
-| 1 | Masterful |
-| 2 | Legendary |
-| 3 | Mythical |
-| 4 | Ascendant |
-| 5 to 8 | Cataclysmic |
+**A rarity above the tier's best is divided again, by 5 a rung.** The owner asked the same day for a tier 1 Legendary in about one dungeon in 8 to 10, and said "I want mythical and above to be extremely rare in t1. It's ok if players almost never see them". The owner chose "Keep tiers 2-4, cut above (Recommended)": every rarity at or below the tier's best keeps the chance it had under the cap, and each rung above it is divided by 5 on top of the halving. With no magic find a tier 1 Legendary is about one gear item in 7,500, about one in 9 Outposts in play, and a tier 1 Cataclysmic about one in 935 million.
 
-Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is below Masterful, and the halving per rung still applies below the cap. Magic find cannot lift a drop past the cap. A gem's rarity is rolled the same way as gear's, so the same cap holds for gems. Two exceptions. The first, which the project owner ruled the same day: the High Roller's extra item, which its node promises at Legendary or rarer, is exactly Legendary at tiers 1 and 2, one rung above tier 1's cap; at tier 3 and up it rolls from Legendary to the cap.
+**The tier's best rarity** is rarity number tier + 3, stopping at Cataclysmic: the old cap, kept as a figure. A drop arrives at the smaller of its rarity's upgrade gate and the gate of the tier's best rarity:
 
-**The second: a Cow Level rolls under the next tier's cap, so in a tier 1 Cow Level a Legendary can drop.** Since 2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances (the Cow Level row under Dungeon Sub-Types), and the cap goes with those chances: a tier 1 Cow Level can drop up to Legendary, a tier 2 one up to Mythical, a tier 3 one up to Ascendant, and from tier 4 up to Cataclysmic. At tier 8, the last, it rolls at its own tier. The project owner, 2026-12-13, after seeing Legendary items drop at tier 1, verbatim: "oh ok, if it's just from the cow levels then that's fine. The bonus quantity and rarity from those + my tree makes it make sense".
+| Difficulty tier | Tier's best rarity | Legendary arrives at | Mythical arrives at | Ascendant arrives at | Cataclysmic arrives at |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 1 | Masterful | +0 | +0 | +0 | +0 |
+| 2 | Legendary | +4 | +4 | +4 | +4 |
+| 3 | Mythical | +4 | +6 | +6 | +6 |
+| 4 | Ascendant | +4 | +6 | +8 | +8 |
+| 5 to 8 | Cataclysmic | +4 | +6 | +8 | +10 |
 
-**THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF THE NEXT TIER'S BEST, beside its ordinary drops.** Ruled by the project owner on 2026-11-24 (issue #2853): "always drop a single piece of loot that is 3 tiers above the current tier when possible ... show them what they have to look forward to getting in the next tier", and the chosen option "The next tier's best (Recommended)". The Gatekeeper, placed at the Cataclysm Boss rung on the last floor of the Cataclysm boss dungeon once a run, drops exactly one piece of gear at the rarest rarity the next tier can roll, rarity number tier + 4, stopping at Cataclysmic: one rung above the tier's own cap. It arrives at its rarity's upgrade gate, as every drop does, and it is one piece whatever the loot quantity. Every other roll keeps the cap, apart from the two exceptions above.
+Everyday, Quality, Superb and Masterful arrive at +0 at every tier, as they always did. Magic find moves a drop's chances and not its arrival level. A gem's rarity is rolled the same way as gear's, so every gem rarity can drop at every tier too; a gem has no upgrade level. The High Roller's extra item, which its node promises at Legendary or rarer, rolls from Legendary up at every tier. (Under the cap it was exactly Legendary at tiers 1 and 2, an exception the owner ruled on 2026-11-24 that went with the cap.)
+
+**A Cow Level rolls at the next tier's chances, and its drops arrive at the next tier's levels.** Since 2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances (the Cow Level row under Dungeon Sub-Types), and the arrival level is read at that same tier: a Legendary from a tier 1 Cow Level arrives at +4, where one from an ordinary tier 1 floor arrives at +0, and an Ascendant from a tier 3 Cow Level at +8 against +6. At tier 8, the last, it rolls at its own tier.
+
+**THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF THE NEXT TIER'S BEST, beside its ordinary drops.** Ruled by the project owner on 2026-11-24 (issue #2853): "always drop a single piece of loot that is 3 tiers above the current tier when possible ... show them what they have to look forward to getting in the next tier", and the chosen option "The next tier's best (Recommended)". The Gatekeeper, placed at the Cataclysm Boss rung on the last floor of the Cataclysm boss dungeon once a run, drops exactly one piece of gear of the next tier's best rarity, rarity number tier + 4, stopping at Cataclysmic: one rung above the tier's own best. Its rarity is given, not rolled, so it arrives at its rarity's own upgrade gate: a tier 1 piece is a Legendary at +4, where a rolled tier 1 Legendary arrives at +0. It is one piece whatever the loot quantity.
 
 | Difficulty tier | The Cataclysm Boss's piece |
 | :-: | :-: |
@@ -3412,9 +3416,9 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
 
-**Ruled 2026-12-02 and 2026-12-04, and built (#3037, slice S6): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best droppable rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
+**Ruled 2026-12-02 and 2026-12-04, and built (#3037, slice S6): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
 
-**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
+**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
 
 | Floors in the dungeon | Guaranteed items | Of them at the tier's best |
 | :-: | :-: | :-: |
@@ -5387,7 +5391,7 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 | Stash | Shared storage. One stash per lethality mode per population, offline and online never sharing one. A Solo Self-Found character opens a private one of its own instead |
 | Merchant | Buys a carried piece of gear for gold. Costs no day |
 
-**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for a number of the tier's gold piles: Everyday 1/16, doubling a rarity rung to Cataclysmic 8, and 10% more for each upgrade level. Affixes and enchantments do not change the price. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings and the simulation sweep the numbers were chosen on.
+**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for 100 gold for each tier of each affix (a tier 7 affix adds 700), 500 for each enchantment and 200 for each upgrade level, at least 1 gold, and the same at every difficulty tier: a Cataclysmic +10 with four tier 7 affixes sells for 6,800. The owner's ruling of 2026-12-17, which replaced a price counted in the tier's gold piles by rarity. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings.
 
 **A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the empire upgrade tree's respec, the two services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
 
@@ -8172,11 +8176,11 @@ Deliberate" once the arenas are built.
 ### **What the bosses drop in place of the floors**
 
 On 2026-12-02 the project owner chose "Bosses drop more (Rec.)", then "Fewer, better items". **The last arena's
-boss drops a hoard of items of the tier's best droppable rarity, some of them guaranteed upgrades, on top of its
+boss drops a hoard of items of the tier's best rarity, some of them guaranteed upgrades, on top of its
 ordinary drops and its next-tier piece, and 1,685 crafting materials.** No gold: the run ends at the fight (ruled by
 the coordinating session).
 
-| Difficulty tier | Hoard: items of the tier's best droppable rarity | Of which guaranteed upgrades |
+| Difficulty tier | Hoard: items of the tier's best rarity | Of which guaranteed upgrades |
 | :-: | :-: | :-: |
 | 1 | 8 | 3 |
 | 2 | 8 | 3 |
@@ -8187,8 +8191,8 @@ the coordinating session).
 | 7 | 2 | 1 |
 | 8 | 2 | 1 |
 
-- **How the counts were set.** By the merchant's price ladder, on which one item of a rung is worth two of the rung
-  below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
+- **How the counts were set.** By the merchant's price ladder of 2026-11-22 (replaced on 2026-12-17 by a price per
+  affix tier, enchantment and upgrade level), on which one item of a rung is worth two of the rung below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
   killed, counted in items of the best rarity, rounded, at least 1 and at most 8. `sim/analyse_boss_room_loot.py`
   computes it. At tiers 1 to 3 the cap of 8 holds the count well below the floors' value, and the guaranteed upgrades
   stand in for the rest. 1,685 materials is what the floors drop at that kill share.
@@ -8201,7 +8205,7 @@ the coordinating session).
   gave until then**, "rolled until it beats that piece's Power Score, at most ten rolls", which could not work: what a
   piece rolled does not enter its Power Score, and every drop arrives at its rarity's gate, so every roll scores the
   same.
-- **Rarity stays at the tier's best droppable rung.** Only the next-tier piece goes above it.
+- **Rarity stays at the tier's best rung.** Only the next-tier piece goes above it.
 - **Contributions add items.** Each contribution the last arena holds adds 2% to the hoard's item count and each Cow
   Level contribution a further 10%, added and not compounded, the count rounded down once after adding. The cap of 8
   holds the base count only; the extra items are ordinary hoard items. At tier 1, 9 contributions with no sub-type give

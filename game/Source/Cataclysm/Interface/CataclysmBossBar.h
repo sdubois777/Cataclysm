@@ -60,9 +60,10 @@ public:
 
 	/**
 	 * Where the bar's panel is: centred, `WidthShare` of the screen wide (never wider than the screen), `TopMarginPx`
-	 * down, and as tall as its contents and padding.
+	 * down, and as tall as its contents and padding. The margin and the padding are multiplied by `Scale`, the heads-up
+	 * display's scale; the width is a share of the screen and keeps it.
 	 */
-	static FBox2D BoxFor(const FVector2D& Viewport, float ContentHeight);
+	static FBox2D BoxFor(const FVector2D& Viewport, float ContentHeight, float Scale = 1.0f);
 
 	/** Where on the screen the mark for `Fraction` is, across a bar running from `BarLeft` for `BarWidth`. */
 	static float MarkXFor(float BarLeft, float BarWidth, float Fraction);
@@ -73,9 +74,10 @@ public:
 	/**
 	 * How tall the strip's contents are, without its padding, for a line of text `TextHeight` tall at `StripTextScale`: the
 	 * line, `LineGapPx`, then the bar. Hand it to `BoxFor`. The bar's phase marks stand `MarkOverhangPx` into the gap
-	 * above and the padding below, so they add nothing.
+	 * above and the padding below, so they add nothing. The gap and the bar are multiplied by `Scale`, the heads-up
+	 * display's scale; `TextHeight` is measured at it already.
 	 */
-	static float ContentHeightFor(float TextHeight);
+	static float ContentHeightFor(float TextHeight, float Scale = 1.0f);
 
 	/**
 	 * Whether a creature is one a boss fight raised: a Soul Anchor, a Psychic Conduit, one of the Psyker's split

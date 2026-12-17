@@ -230,10 +230,10 @@ FString UCataclysmCreaturePanel::TitleFor(const FString& ArchetypeName,
 
 FBox2D UCataclysmCreaturePanel::PanelBoxFor(const FVector2D& Viewport,
 											float ContentWidth,
-											float ContentHeight, float TopPx)
+											float ContentHeight, float TopPx, float Scale)
 {
 	const float Floor = static_cast<float>(Viewport.X) * MinimumWidthShare;
-	float Width = FMath::Max(ContentWidth + PaddingPx * 2.0f, Floor);
+	float Width = FMath::Max(ContentWidth + PaddingPx * 2.0f * Scale, Floor);
 
 	// NEVER WIDER THAN THE SCREEN. A modifier name long enough to overflow would
 	// otherwise put the panel's left edge off the left of the viewport, and the
@@ -241,7 +241,7 @@ FBox2D UCataclysmCreaturePanel::PanelBoxFor(const FVector2D& Viewport,
 	// with it.
 	Width = FMath::Min(Width, static_cast<float>(Viewport.X));
 
-	const float Height = ContentHeight + PaddingPx * 2.0f;
+	const float Height = ContentHeight + PaddingPx * 2.0f * Scale;
 	const float Left = FMath::Max((static_cast<float>(Viewport.X) - Width) * 0.5f,
 								  0.0f);
 

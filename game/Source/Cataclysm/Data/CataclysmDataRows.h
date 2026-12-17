@@ -2474,8 +2474,10 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** A share off a dungeon's walk, compounded per point. */
 	WalkTimeCompounded,
 
-	/** A dungeon of more than this many floors walks in half the days. */
-	WalkTimeHalvedAboveFloors,
+	/** A dungeon rolled with this many floors or more is made with half of them, before every floor modifier; never the
+	 *  Cataclysm boss dungeon (Tactical Entry, the owner's text and answer "50 and above" of 2026-12-17). Until then a
+	 *  dungeon of more than this many floors walked in half the days. */
+	FloorsHalvedFrom,
 
 	/** Days off a dungeon's walk: every dungeon; one alone on its city; per active Cataclysm type, to a cap; on Fallen City
 	 *  dungeons. Rapid Descent was a fifth, days off for each floor cleared, until the owner ruled it a share off on
@@ -2514,9 +2516,10 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	LootQuantityPerTwoDaysRemoved,
 	LootQuantityPerDayRemoved,
 
-	/** Magic find per point: for each floor removed from a dungeon's default depth; each distinct modifier on the floor
-	 *  being walked; each floor cleared in this dungeon; each whole five dungeons cleared this run. */
-	MagicFindPerFloorRemoved,
+	/** Magic find per point: for each floor added to a dungeon's default depth (Quality over Quantity, the owner's text
+	 *  of 2026-12-17; until then each floor removed); each distinct modifier on the floor being walked; each floor
+	 *  cleared in this dungeon; each whole five dungeons cleared this run. */
+	MagicFindPerFloorAdded,
 	MagicFindPerModifierActive,
 	MagicFindPerFloorCleared,
 	MagicFindPerFiveClears,
@@ -2528,8 +2531,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Loot quantity for whole steps of a branch's points, to a cap. */
 	LootQuantityPerBranchStep,
 
-	/** The Explorer branch's loot figures doubled while a dungeon's walk is this many days and was longer by default. */
-	ExplorerLootDoubledAtOneDay,
+	/** The Explorer branch's loot figures doubled while a dungeon's walk is at its minimum, half its base depth, and was
+	 *  longer by default (One-Day Specialist, the owner's text of 2026-12-17; a walk of one day until then). */
+	ExplorerLootDoubledAtMinimumWalk,
 
 	/** Attack and spell damage inside a dungeon, an increase, per point for each dungeon kind defeated this run. */
 	DamagePerKindDefeated,
@@ -2600,11 +2604,8 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	// ---- Slice 6c: the gold held and the day's income. The coordinating session's B6 to B8 of 2026-11-20.
 
-	/** Magic find a kill gets, per point, for each whole 10,000 tier 1 gold held (The Gilded Path, B6): uncapped, by its
-	 *  text. */
-	MagicFindPerTenThousandGoldHeld,
-
-	/** The same for each whole 50,000, to a cap (Venture Capital, B6). */
+	/** Magic find a kill gets, per point, for each whole 50,000 tier 1 gold held, to a cap (Venture Capital, B6). The
+	 *  Gilded Path's 10,000 step went with the owner's text of 2026-12-17, which gave it the 50,000 damage reduction. */
 	MagicFindPerFiftyThousandGoldHeld,
 
 	/** Every city's damage reduced, per point, for each whole 100,000 tier 1 gold held, compounded, to a cap (Imperial
@@ -2620,12 +2621,13 @@ enum class ECataclysmEmpireTreeEffect : uint8
 
 	// ---- Slice 6d: the owner's rulings of 2026-11-20 on Treasury Guard and Tax Collection.
 
-	/** Every city's damage reduced, per point, for each whole 50,000 tier 1 gold held, compounded, to its own cap
-	 *  (Treasury Guard, D9). */
+	/** Every city's damage reduced, per point, for each whole 50,000 tier 1 gold held, compounded, to its own cap: The
+	 *  Gilded Path since the owner's text of 2026-12-17, which moved Treasury Guard's old words to it (D9). */
 	DamageTakenPerFiftyThousandGold,
 
-	/** The share of the standing cities' citizens paid as tier 1 gold every 10th day, per point (Tax Collection, D8). */
-	GoldShareOfPopulationEveryTenDays,
+	/** The share of the standing cities' citizens paid as tier 1 gold every 20th day, per point (Tax Collection, D8;
+	 *  every 10th day until the owner's text of 2026-12-17). */
+	GoldShareOfPopulationEveryTwentyDays,
 
 	// ---- Slice 6e: the gold debt the owner allowed through the tree's own options for one, 2026-11-20.
 
@@ -2668,11 +2670,10 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Rapid Renovation's days fewer to build a city upgrade, per point, to at least 1. */
 	UpgradeBuildDaysFewer,
 
-	/** Rapid Funding's Rush: its price, as a share of the price after every discount. */
+	/** Rapid Funding's Rush: its price, as a share of the price after every discount. A Rush is finished at once ("to
+	 *  instantly complete it", the owner's text of 2026-12-17; until then 2 days fewer, the removed
+	 *  `UpgradeRushDaysFewer`). */
 	UpgradeRushPriceShare,
-
-	/** Rapid Funding's Rush: the days fewer it takes to build, to at least 1. */
-	UpgradeRushDaysFewer,
 
 	// ---- Slice 9: the five nodes the coordinating session ruled under the owner's delegation on 2026-11-21, and V1 to
 	// V19 of 2026-11-22.
@@ -2701,8 +2702,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	 *  point, N6). Issue #2848, slice S2. */
 	DismantleMaterialsIncreased,
 
-	/** The same, for a piece of Superb or above (Disassembly Expert, 20%, N7 and O4). Issue #2848, slice S2. */
-	DismantleMaterialsIncreasedSuperbAndAbove,
+	/** The same, for a piece of Masterful or above (Disassembly Expert, 20%, N7; "Masterful and above", the owner's
+	 *  text of 2026-12-17, which replaced O4's reading of "Rare" as Superb). Issue #2848, slice S2. */
+	DismantleMaterialsIncreasedMasterfulAndAbove,
 
 	/** The chance an item's upgrade adds two levels instead of one, up to +10 (The Soul Forge, 15%). #47 slice F6, read
 	 *  by `UCataclysmForge::SoulForgeLevels` through `UCataclysmEmpireTree::PlayerBonusesFor`. */
@@ -2768,9 +2770,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Off a forge item craft's days again, multiplied with the above, 50% (Sovereign's Assembly). Slice C2. */
 	CraftDaysReducedMore,
 
-	/** The chance an affix roll the forge draws is drawn from the top quarter of its band, 3% a point (Precision
+	/** The chance an affix roll the forge draws is drawn from the top tenth of its band, 3% a point (Precision
 	 *  Crafting). #2741's crafting group, slice C3. */
-	AffixRollTopQuarterChance,
+	AffixRollTopTenthChance,
 
 	/** The floor of an affix roll the forge draws, 0.02 a point (Master's Workshop). Slice C3. */
 	AffixRollFloor,

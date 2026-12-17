@@ -255,6 +255,57 @@ struct CATACLYSM_API FCataclysmSkillBarSlot
 };
 
 /**
+ * MEASURES A PIECE OF TEXT: its width and height in pixels when drawn at a relative scale. The heads-up display passes
+ * `ACataclysmHUD::MeasureTextCentred`, which measures the font it draws with; a headless test passes the same font
+ * measured without a canvas. Every placement below is worked out from what this answers and from nothing guessed.
+ */
+using FCataclysmMeasureText = TFunctionRef<FVector2D(const FString& Text, float Scale)>;
+
+/** How a placed piece of text sits across the place it is given. */
+enum class ECataclysmTextAlign : uint8
+{
+	Left,
+	Centre,
+	Right,
+};
+
+/** A piece of text placed on the screen: what it says, its top left corner, its measured size, and its scale. */
+struct CATACLYSM_API FCataclysmPlacedText
+{
+	FString Text;
+	FVector2D TopLeft = FVector2D::ZeroVector;
+	FVector2D Size = FVector2D::ZeroVector;
+	float Scale = 0.0f;
+
+	/** Whether there is anything to draw. */
+	bool IsShown() const { return !Text.IsEmpty(); }
+
+	/** The rectangle the text fills. */
+	FBox2D Box() const { return FBox2D(TopLeft, TopLeft + Size); }
+};
+
+/**
+ * THE TEXT ON AND UNDER ONE SKILL BOX, each piece in a place of its own (2026-12-16): the key along the top, the
+ * seconds left in the middle, the skill's level in the bottom left corner, the uses held in the bottom right, and the
+ * skill's name in up to two lines under the box.
+ */
+struct CATACLYSM_API FCataclysmSkillBoxText
+{
+	FCataclysmPlacedText Key;
+	FCataclysmPlacedText Wait;
+	FCataclysmPlacedText Level;
+	FCataclysmPlacedText Uses;
+	TArray<FCataclysmPlacedText> Name;
+};
+
+/** The text on one potion box: its key small in the top left corner, the drinks it holds larger below. */
+struct CATACLYSM_API FCataclysmPotionBoxText
+{
+	FCataclysmPlacedText Key;
+	FCataclysmPlacedText Drinks;
+};
+
+/**
  * The player's skill bar: which abilities are in which slots, and whether each
  * one can be used right now.
  *
@@ -307,8 +358,14 @@ public:
 	/** How much space between two boxes, in pixels. */
 	static constexpr float BoxGapPx = 8.0f;
 
-	/** How far the bottom of the bar sits above the bottom of the screen. */
-	static constexpr float BottomMarginPx = 26.0f;
+	/**
+	 * How far the bottom of the bar sits above the bottom of the screen.
+	 *
+	 * 44 AND NOT 26, SINCE 2026-12-16: the skill's name is drawn in up to two lines under its box, and at 26 one line
+	 * of it already ran off the bottom of a 1080 pixel screen. `Cataclysm.SkillBar.NothingOnTheBarIsDrawnOffTheScreen`
+	 * measures the two lines against it.
+	 */
+	static constexpr float BottomMarginPx = 44.0f;
 
 	/**
 	 * The narrowest viewport the layout is checked against.
@@ -332,12 +389,23 @@ public:
 	 * @param Count          how many boxes there are altogether
 	 * @param ViewportWidth  how wide the screen is, in pixels
 	 * @param ViewportHeight how tall
+	 * @param Scale          how much larger than designed the bar is drawn: see `ScaleFor`
 	 */
 	static FVector2D BoxOriginFor(int32 Index, int32 Count,
-								  float ViewportWidth, float ViewportHeight);
+								  float ViewportWidth, float ViewportHeight, float Scale = 1.0f);
 
-	/** How wide the whole bar is, in pixels, for a given number of boxes. */
-	static float BarWidthFor(int32 Count);
+	/** How wide the whole bar is, in pixels, for a given number of boxes, at `Scale`. */
+	static float BarWidthFor(int32 Count, float Scale = 1.0f);
+
+	/**
+	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: the heads-up display's scale,
+	 * `UCataclysmHudScale::For`, which is the screen's shorter side over 1080 times the player's Interface size. Every
+	 * size on the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click
+	 * on a box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It
+	 * returned 1 on every screen until the heads-up display scaling's second slice (the coordinating session,
+	 * 2026-12-16).
+	 */
+	static float ScaleFor(float ViewportWidth, float ViewportHeight);
 
 	// ----------------------------------------------------------------------
 	// The pop-up over a box. Issue #1193.
@@ -350,7 +418,8 @@ public:
 	 * between two touching boxes would belong to exactly one. The boxes have a gap between them, so a point on a right
 	 * edge lies in no box.
 	 */
-	static int32 BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight);
+	static int32 BoxUnder(const FVector2D& Point, int32 Count, float ViewportWidth, float ViewportHeight,
+						  float Scale = 1.0f);
 
 	/**
 	 * The key of the box a point lies in, `BasicAttack` included, or `None` for a point in no box. Issue #837 slice 2,
@@ -358,7 +427,7 @@ public:
 	 * and Last Epoch open their choice from the bar. `BoxUnder` decides which box.
 	 */
 	static ECataclysmAbilitySlot KeyUnder(const TArray<FCataclysmSkillBarSlot>& Slots, const FVector2D& Point,
-										  float ViewportWidth, float ViewportHeight);
+										  float ViewportWidth, float ViewportHeight, float Scale = 1.0f);
 
 	/**
 	 * The line drawn beside the bar naming the key that opens the skill screen. Issue #837 slice 2 (the owner's Q3):
@@ -673,28 +742,173 @@ public:
 	/** What a slot with nothing granted into it is called. */
 	static FString NameForEmptySlot(ECataclysmAbilitySlot Slot);
 
-	/**
-	 * The most characters of a name that fit under one box.
-	 *
-	 * ELEVEN, WORKED OUT FROM THE BOX AND NOT CHOSEN. A box is 56 pixels wide
-	 * and the next one starts 64 pixels along, and the name is drawn at a scale
-	 * where a character is about five pixels wide, so about twelve fit in the
-	 * pitch before two names touch. Eleven leaves a gap.
-	 *
-	 * IT MATTERS BECAUSE DESIGNED NAMES ARE LONG. The weapon skill matrix holds
-	 * names such as "Devastating Cleave", which is eighteen characters and would
-	 * run under the boxes on either side of its own.
-	 */
-	static constexpr int32 MostNameCharacters = 11;
+	// ----------------------------------------------------------------------
+	// Where each piece of text on and around the bar goes. 2026-12-16.
+	//
+	// ONE RULE FOR ALL OF IT: every piece of text has a place of its own, and is drawn at its designed size or, when
+	// its measured text would not fit that place, at the largest size that does. Nothing is placed by a pixel offset
+	// guessed against the font. Until this, every piece was: a name under each box allowed eleven characters, which
+	// measure about 115 pixels against boxes 64 pixels apart; the skill's level was drawn on the key's line; and
+	// "Ultimate needs 50 Fervour" sat 14 pixels above a box, less than one line of text, over the keys. The heads-up
+	// display draws in screen pixels and nothing in it scales with the resolution, so these places are the same at
+	// 1280x720, 1920x1080 and 2560x1440; only the screen's width differs, and the tests check the narrowest.
+	// ----------------------------------------------------------------------
+
+	/** How far every piece of text on a box is kept inside the box's edge. */
+	static constexpr float TextInsetPx = 2.0f;
+
+	/** How tall the skill's level bar along a box's foot is. Issue #2764. Text on the box stays above it. */
+	static constexpr float LevelBarPx = 3.0f;
 
 	/**
-	 * A name shortened to fit under a box.
-	 *
-	 * CUT AND MARKED, rather than cut silently. A name that stops mid-word with
-	 * nothing to say so reads as the skill's actual name, and a player would
-	 * have no way to tell "Devastati" from a skill really called that.
+	 * The share of a box's height, above its level bar, that its top line (the key) and its bottom line (the level
+	 * and the uses held) each take. The seconds left have the middle. A judgement, for play to settle.
 	 */
-	static FString ShortNameFor(const FString& Name);
+	static constexpr float EdgeLineShare = 0.3f;
+
+	/** The largest the key, the level and the uses are drawn. */
+	static constexpr float EdgeScaleMost = 1.0f;
+
+	/**
+	 * THE SECONDS LEFT ARE DRAWN AS LARGE AS THE MIDDLE OF THE BOX ALLOWS, its full inner width and the height between
+	 * the key and the corners: the coordinating session's ruling of 2026-12-16, because they are read in a fight. This
+	 * cap is far above anything a box's middle allows, so the middle decides the size and the cap never does.
+	 */
+	static constexpr float WaitScaleMost = 8.0f;
+
+	/**
+	 * THE TEXT EACH KIND OF FIGURE IS SIZED BY, so every box draws its key, its level and its seconds at one size
+	 * rather than "Q" larger than "Space": the widest key the game binds, the highest skill level, the widest wait and
+	 * the widest count of uses.
+	 */
+	static const TCHAR* KeyReference;
+	static const TCHAR* LevelReference;
+	static const TCHAR* WaitReference;
+	static const TCHAR* UsesReference;
+
+	/** The largest a skill's name under its box is drawn, and the gap between the box and the name. */
+	static constexpr float NameScaleMost = 0.7f;
+	static constexpr float NameGapPx = 4.0f;
+
+	/** Kept clear between the names of two neighbouring boxes, on each side. */
+	static constexpr float NameSideClearPx = 2.0f;
+
+	/** The most lines a name is drawn in. A name that needs more is shortened, with a full stop to say so. */
+	static constexpr int32 NameLinesMost = 2;
+
+	/**
+	 * THE TEXT A NAME'S SIZE IS SET BY: nine characters, the first nine of a real skill's name. Names are drawn at the
+	 * largest size, up to `NameScaleMost`, at which this fits one box's share of the bar. The coordinating session's
+	 * ruling of 2026-12-16: about eight to ten characters a line.
+	 */
+	static const TCHAR* NameReference;
+
+	/** How wide one line of a name may be at `Scale`: a box and its gap, less the clear space on both sides. */
+	static float NameWidthPx(float Scale = 1.0f);
+
+	/** The size names are drawn at on a bar drawn at `Scale`, measured: see `NameReference`. */
+	static float NameScaleFor(FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/**
+	 * A NAME IN UP TO `NameLinesMost` LINES, EACH NO WIDER THAN `Width` at `Scale`: broken at spaces, as many words to
+	 * a line as fit. A word too wide for a line on its own, or the words left over when the lines run out, are cut and
+	 * marked with a full stop. Cut and marked rather than cut silently, because a name that stops mid-word with nothing
+	 * to say so reads as the skill's actual name. The whole name is in the pop-up over the box.
+	 */
+	static TArray<FString> NameLinesFor(const FString& Name, float Width, float Scale, FCataclysmMeasureText Measure);
+
+	/** `Text` cut and ended with a full stop until it is no wider than `Width` at `Scale`; unchanged when it fits. */
+	static FString ShortenToFit(const FString& Text, float Width, float Scale, FCataclysmMeasureText Measure);
+
+	/**
+	 * `Text` placed in `Place`, centred down it and aligned across it as `Across` says, at `ScaleMost` or at the
+	 * largest size at which both `Text` and `Reference` fit. Empty text is placed nowhere.
+	 */
+	static FCataclysmPlacedText PlaceIn(const FString& Text, const FString& Reference, float ScaleMost,
+										const FBox2D& Place, ECataclysmTextAlign Across, FCataclysmMeasureText Measure);
+
+	/** Everything written on and under the box at `Origin`, on a bar drawn at `Scale`. */
+	static FCataclysmSkillBoxText BoxTextFor(const FCataclysmSkillBarSlot& Box, const FVector2D& Origin,
+											 FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/**
+	 * WHAT THE BOXES NEED, IN ONE LINE: each box's "needs Fervour", skill gadget and skill trap words, each after its
+	 * box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"), so that one line can say which box it is about. Until
+	 * 2026-12-16 each was centred over its own box and spread over the boxes beside it. Empty when no box needs
+	 * anything.
+	 */
+	static FString BoxNoticesLine(const TArray<FCataclysmSkillBarSlot>& Slots);
+
+	/**
+	 * The space between two lines stacked above the bar, and between the lowest line and the top of the boxes: more
+	 * than the 2 pixels the boxes' dark edge is drawn wider than them (`ACataclysmHUD::BarBackingInsetPx`).
+	 */
+	static constexpr float StackGapPx = 4.0f;
+
+	/**
+	 * LINES STACKED ABOVE THE BAR, the first nearest the boxes, each one its own measured height above the one below
+	 * it, centred on `CentreX`. An empty line takes no room; its entry is returned empty so the caller's colours stay
+	 * matched to its lines. Each line's own scale, and the gap, are multiplied by `Scale`.
+	 */
+	static TArray<FCataclysmPlacedText> StackAbove(const TArray<TPair<FString, float>>& LinesFromTheBarUp, float CentreX,
+												   float BarTop, FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/**
+	 * NOTHING IS STACKED ABOVE THE BAR WHILE THE TAB FLOOR MAP IS DRAWN: what the boxes need, the locked notice and the
+	 * next-use line are left out, and `StackAbove`'s lines return when the map closes. The coordinating session's
+	 * ruling of 2026-12-16: the player is reading the map, the owner wants the overlay uncluttered, and at 1080 pixels
+	 * high two or three of these lines reach into the bottom of the map's square. The boxes, their keys, seconds and
+	 * names are still drawn.
+	 */
+	static TArray<FCataclysmPlacedText> StackAboveUnlessTheMapIsDrawn(bool bTheFloorMapIsDrawn,
+																	  const TArray<TPair<FString, float>>& LinesFromTheBarUp,
+																	  float CentreX, float BarTop,
+																	  FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/** The size "K: skills" is drawn at, and the gap between it and the last box's dark edge. */
+	static constexpr float ScreenHintScale = 1.0f;
+	static constexpr float ScreenHintGapPx = 8.0f;
+
+	/**
+	 * WHERE "K: skills" GOES: to the right of the bar, centred on the boxes' height, since 2026-12-16. Above the bar
+	 * it sat among the lines stacked there. Not to the left: at the narrowest width checked, 1024 pixels, the bar
+	 * starts 16 pixels to the right of the health and mana bars, and there is about 100 pixels between it and the
+	 * potion boxes on the right.
+	 */
+	static FCataclysmPlacedText ScreenHintFor(int32 Count, float ViewportWidth, float ViewportHeight,
+											  FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/** The share of a potion box's height its key takes along the top; the drinks held have the rest. */
+	static constexpr float PotionKeyShare = 0.3f;
+
+	/** The largest the drinks held are drawn. */
+	static constexpr float PotionDrinksScaleMost = 1.4f;
+
+	/**
+	 * The text on the potion box at `Origin`, `Size` wide: its key small in the top left corner, and the drinks it
+	 * holds centred below. Until 2026-12-16 both were the same size, one above the other, touching, and read as a
+	 * fraction.
+	 */
+	static FCataclysmPotionBoxText PotionTextFor(const FString& KeyText, const FString& DrinksText, const FVector2D& Origin,
+												 float Size, FCataclysmMeasureText Measure, float Scale = 1.0f);
+
+	/**
+	 * The least room left between the bar's right end -- "K: skills", or the last box's dark edge when the hint is not
+	 * shown -- and the first potion box's dark edge, in pixels at the scale. A judgement, the same 4 as the floor map's
+	 * `UCataclysmFloorMap::ClearOfTheBarPx`.
+	 */
+	static constexpr float PotionsClearOfTheBarPx = 4.0f;
+
+	/**
+	 * THE SCALE THE POTION ROW IS DRAWN AT: the heads-up display's `Scale`, unless at it the row would meet the bar of
+	 * `Count` boxes, and then the largest scale that keeps `PotionsClearOfTheBarPx` between them. The bar sits in the
+	 * middle and the row in the bottom-right corner, and both grow with the scale, so only a narrow screen at a large
+	 * Interface size reaches this: 1024x768 at 150%, where the row at the display's scale overlapped "K: skills" by 18
+	 * pixels (2026-12-17, the coordinator's ruling under the floor map's). No 16:9 screen at 150% or less is shrunk.
+	 * A `Count` of 0, no bar drawn, gives `Scale`.
+	 */
+	static float PotionScaleFor(int32 Count, float ViewportWidth, float ViewportHeight, FCataclysmMeasureText Measure,
+								float Scale = 1.0f);
 
 	// ----------------------------------------------------------------------
 	// Colours

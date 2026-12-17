@@ -23,7 +23,7 @@ bool UCataclysmOffScreenArrow::Enabled()
 	return CVarShowHeadstoneArrows.GetValueOnAnyThread() != 0;
 }
 
-FCataclysmEdgeArrow UCataclysmOffScreenArrow::ArrowFor(const FVector& Projected, const FVector2D& ScreenSize)
+FCataclysmEdgeArrow UCataclysmOffScreenArrow::ArrowFor(const FVector& Projected, const FVector2D& ScreenSize, float Scale)
 {
 	FCataclysmEdgeArrow Arrow;
 	const bool bBehind = Projected.Z <= 0.0;
@@ -46,8 +46,8 @@ FCataclysmEdgeArrow UCataclysmOffScreenArrow::ArrowFor(const FVector& Projected,
 	}
 
 	// WHERE THE LINE FROM THE CENTRE CROSSES THE RECTANGLE `InsetPx` INSIDE THE EDGE: the nearer of the two crossings.
-	const double HalfX = FMath::Max(ScreenSize.X * 0.5 - InsetPx, 1.0);
-	const double HalfY = FMath::Max(ScreenSize.Y * 0.5 - InsetPx, 1.0);
+	const double HalfX = FMath::Max(ScreenSize.X * 0.5 - InsetPx * Scale, 1.0);
+	const double HalfY = FMath::Max(ScreenSize.Y * 0.5 - InsetPx * Scale, 1.0);
 	const double ScaleX = FMath::IsNearlyZero(Out.X) ? TNumericLimits<double>::Max() : HalfX / FMath::Abs(Out.X);
 	const double ScaleY = FMath::IsNearlyZero(Out.Y) ? TNumericLimits<double>::Max() : HalfY / FMath::Abs(Out.Y);
 	Arrow.bShown = true;
@@ -57,13 +57,13 @@ FCataclysmEdgeArrow UCataclysmOffScreenArrow::ArrowFor(const FVector& Projected,
 }
 
 void UCataclysmOffScreenArrow::CornersOf(const FCataclysmEdgeArrow& Arrow, FVector2D& Point, FVector2D& BaseLeft,
-										 FVector2D& BaseRight)
+										 FVector2D& BaseRight, float Scale)
 {
 	const FVector2D Across(-Arrow.Direction.Y, Arrow.Direction.X);
-	const FVector2D Base = Arrow.Tip - Arrow.Direction * LengthPx;
+	const FVector2D Base = Arrow.Tip - Arrow.Direction * (LengthPx * Scale);
 	Point = Arrow.Tip;
-	BaseLeft = Base - Across * (WidthPx * 0.5);
-	BaseRight = Base + Across * (WidthPx * 0.5);
+	BaseLeft = Base - Across * (WidthPx * Scale * 0.5);
+	BaseRight = Base + Across * (WidthPx * Scale * 0.5);
 }
 
 TArray<ACataclysmHeadstoneCharacter*> UCataclysmOffScreenArrow::HeadstonesToPointAt(const ACataclysmDungeonGameMode* Mode)
