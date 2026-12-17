@@ -2,6 +2,82 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
+
+**The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
+and skills set it off. Auras, burns, poison and other damage-over-time effects don't. Matches the genre, and the rule
+reads the same everywhere: thorns answer a hit." The rulings of 2026-11-18 and 2026-11-19 (#2749, #2772) stand: the
+strike back is the creature's own attack damage, at most once per its own attack interval. This narrows only what sets
+it off.
+
+**The coordinating session's ruling** (2026-12-16), under the owner's consistency rule ("Players shouldn't have to
+test and figure out every little thing"): **an effect that answers being struck answers hits only, not damage over
+time ticks and not aura pulses.** It binds Thorns of Glass, a defender's retaliation, Beguiling's charm and Funeral
+Pyre now, and binds the four "when hit" enemy modifiers that have no code yet when they are built:
+`Pestilence_Virulent_Blood`, `Chaos_Warp_Reflex`, `Void_Echoes_of_the_Void` and `Void_All_Consuming`.
+
+**The evidence**, from the simulation session's read of the owner's logs at levels 1-10: 31% of all damage taken was
+reflected (19,908 of 65,122), 97% of that came from `Generic_Thorns_of_Glass`, and Conflagration, the starting class's
+ring aura (10% of weapon damage a second to everything within 4 m), set off 52% of it. The genre research is the
+2026-11-24 entry's (#2854): Path of Exile 2's inherent Thorns answers hits only, and Diablo IV's fires "on any direct
+attack, melee or ranged, and never on damage over time".
+
+**What was found.** Ticks were already refused: the retaliation branch in `UCataclysmVitalAttributeSet` was entered
+only for a blow without the `Keyword.DoT` mark (`FCataclysmIncomingHit::bIsDamageOverTime`), the game's one test of a
+hit against a tick, which crits, evasion and every "not a tick" rule read. **An aura's pulse passed that test.**
+`UCataclysmAuraSkill::Pulse` deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area
+damage, which a point-blank skill's blow is too. So the tick test alone could not deliver the ruling, and that is why
+Conflagration set off half of the reflected damage.
+
+**What changes.**
+
+- `UCataclysmSkillEffects::IsAnAurasPulse(Context)`: whether the skill on the blow's effect context is a
+  `UCataclysmAuraSkill`. **No new mark was invented:** `HitTargets` already puts the dealing skill on
+  `FCataclysmHitDelivery::Skill` and `ApplyHit` already writes it to the context with the engine's `SetAbility`.
+- **By the skill's shape and not its `Type.AOE.Aura` tag**, a judgement: Whirlwind of Steel (`War_Whip_Ultimate`) is
+  a Strike that carries the tag, and it is a skill the player swings. Every Aura-shaped row is a `UCataclysmAuraSkill`;
+  two deal damage today, Conflagration and Living Pyre.
+- The branch that retaliation and the strike back share asks it, so **one condition reads the same for both**. No
+  aura deals a hit to a player today (enemy damaging auras, such as Hellfire Aura, deal burns), so retaliation changes
+  nothing in play.
+- **Beguiling** is asked under its own condition, not a tick and not a pulse, where it was in the order. Until now
+  `CharmWhoeverStruck` ran for every blow that took health, so **a burn ticking on a Beguiling creature charmed the
+  player**.
+- **Funeral Pyre** was already inside the branch a tick never enters; it now also refuses a pulse.
+- **The descriptions** (Enemy Modifiers sheet, `tools/apply_answers_hits_only_2026_12_16.py`) each end with the same
+  sentence, "Auras and damage over time do not set it off.":
+  - Thorns of Glass: "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+    interval, for its own attack damage. Auras and damage over time do not set it off." (approved by the coordinating
+    session).
+  - Beguiling: "When taking damage from a player" became "When hit by a player's attack or skill", because a tick is
+    damage taken from a player.
+  - Funeral Pyre: it already said "when hit"; only the closing sentence is added.
+
+**What is a hit, stated for every source** (the simulation models Thorns on this line):
+
+| Source | Sets it off? | Why |
+| :-- | :-- | :-- |
+| An attack, a skill's blow, a projectile | Yes | A hit |
+| A Strike row's repeated blow, such as Pyroclasm's spin ("dealing rapid hits") | **Yes, each blow** | Dealt by `HitTargets` with the strike on its context and no damage over time mark |
+| A triggered copy (Chorus, Echo Chamber, a row's answer to an event) | Yes | A hit |
+| A minion's or a gadget's blow | Yes, struck back at the minion or gadget | Its own hit, as the design's Retaliation section says |
+| An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
+| A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
+| A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+
+**Rejected:** marking an aura's pulse as damage over time. Path of Exile's damaging auras, such as Righteous Fire, are
+damage over time, so the genre would support it (stated from knowledge; not checked against a source for this entry).
+But it would also change crits, evasion, leech, ailment chance and every other rule that reads the tick mark for every
+aura, a much wider ruling than this one.
+
+**Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
+granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
+`Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack` holds the spin-blow line. The two cadence tests
+of issue #2854 were renamed for an area hit every second, because an aura's pulse is no longer struck back; what they
+measure, the cadence against the creature's own interval, is unchanged.
+
+---
+
 ## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
 
 **What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
