@@ -121,7 +121,7 @@ namespace CataclysmDurableSaveTest
 		return Record;
 	}
 
-	UCataclysmCharacterSave* ACharacter(const TCHAR* Name)
+	UCataclysmCharacterSave* ACharacterRecord(const TCHAR* Name)
 	{
 		UCataclysmCharacterSave* Record = NewObject<UCataclysmCharacterSave>(GetTransientPackage());
 		Record->SchemaVersion = UCataclysmCharacterSave::SchemaVersionNow;
@@ -425,8 +425,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDurableSaveZeroFilledCharacterTest,
 bool FCataclysmDurableSaveZeroFilledCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmDurableSaveTest;
-	return ZeroFilledSlotReadsItsPreviousCopy(*this, Slot(TEXT("ZeroCharacter")), ACharacter(TEXT("Before")),
-											  ACharacter(TEXT("After")));
+	return ZeroFilledSlotReadsItsPreviousCopy(*this, Slot(TEXT("ZeroCharacter")), ACharacterRecord(TEXT("Before")),
+											  ACharacterRecord(TEXT("After")));
 }
 
 /** A run, as the power cut left it. Prints "ZERO-FILLED". */
@@ -462,7 +462,7 @@ bool FCataclysmDurableSaveBothBadTest::RunTest(const FString&)
 	};
 	const FCase Cases[] = {
 		{TEXT("BothBadAccount"), AnAccount(1.0), AnAccount(2.0)},
-		{TEXT("BothBadCharacter"), ACharacter(TEXT("One")), ACharacter(TEXT("Two"))},
+		{TEXT("BothBadCharacter"), ACharacterRecord(TEXT("One")), ACharacterRecord(TEXT("Two"))},
 		{TEXT("BothBadRun"), ARun(1), ARun(2)},
 	};
 
