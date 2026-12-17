@@ -8,6 +8,8 @@
 
 class ACataclysmPlayerController;
 class UButton;
+class UCataclysmGameUserSettings;
+class UTextBlock;
 
 /**
  * The pause screen: "Paused", a Resume button, and a line saying Esc resumes as well. The project owner, 2026-11-24:
@@ -48,6 +50,32 @@ public:
 	/** The names the two buttons are built under, so a test finds them in the widget tree. */
 	static const FName ResumeButtonName;
 	static const FName QuitButtonName;
+
+	/**
+	 * THE INTERFACE SIZE ROW, under Quit to Desktop: a Smaller button, the line saying the size, a Larger button. Each
+	 * press moves the size one step (`UCataclysmGameUserSettings::StepInterfaceSize`), applies it at once and saves it
+	 * for this machine. Owner, 2026-12-16, asked for the HUD to scale with the screen; the row is how a 2560x1080 screen,
+	 * which the resolution rule leaves at 1.0, gets a larger one. Ruled by the coordinating session, 2026-12-16.
+	 */
+	static const TCHAR* SmallerText;
+	static const TCHAR* LargerText;
+	static const FName InterfaceSmallerButtonName;
+	static const FName InterfaceLargerButtonName;
+	static const FName InterfaceSizeLineName;
+
+	/** The row's line for a size in percent: "Interface size 100%". */
+	static FString InterfaceSizeLine(int32 Percent);
+
+	/** The settings the row changes: the engine's own unless a test gave the screen another. */
+	void SetInterfaceSettings(UCataclysmGameUserSettings* InSettings);
+
+	/**
+	 * What the Smaller and Larger buttons do, separated from the click for `PressResume`'s reason. Moves the size one
+	 * step, applies it, saves it and updates the line. Returns the size in percent afterwards, or -1, with nothing done,
+	 * when there are no settings to change.
+	 */
+	int32 PressInterfaceSmaller();
+	int32 PressInterfaceLarger();
 
 	/**
 	 * How long Quit to Desktop waits for a save write already running before it closes the game anyway, and logs that
@@ -110,6 +138,18 @@ private:
 	UFUNCTION()
 	void HandleQuitClicked();
 
+	/** Bound to the Interface size row's buttons. Forward to `PressInterfaceSmaller` and `PressInterfaceLarger`. */
+	UFUNCTION()
+	void HandleInterfaceSmallerClicked();
+	UFUNCTION()
+	void HandleInterfaceLargerClicked();
+
+	/** One step either way: the body of both presses. */
+	int32 StepInterfaceSize(int32 Direction);
+
+	/** The settings the row changes, `InterfaceSettings` or else the engine's own. */
+	UCataclysmGameUserSettings* ResolveInterfaceSettings() const;
+
 	/** The Resume button, kept so `NativeConstruct` can bind it. */
 	UPROPERTY()
 	TObjectPtr<UButton> ResumeButton = nullptr;
@@ -117,6 +157,18 @@ private:
 	/** The Quit to Desktop button, kept so `NativeConstruct` can bind it. */
 	UPROPERTY()
 	TObjectPtr<UButton> QuitButton = nullptr;
+
+	/** The Interface size row's two buttons and its line, kept so `NativeConstruct` can bind them. */
+	UPROPERTY()
+	TObjectPtr<UButton> InterfaceSmallerButton = nullptr;
+	UPROPERTY()
+	TObjectPtr<UButton> InterfaceLargerButton = nullptr;
+	UPROPERTY()
+	TObjectPtr<UTextBlock> InterfaceSizeText = nullptr;
+
+	/** The settings a test gave the screen. Null in the game, where the engine's own are used. */
+	UPROPERTY()
+	TObjectPtr<UCataclysmGameUserSettings> InterfaceSettings = nullptr;
 
 	/** Weak: the screen can outlive its controller across a level change, and a click then does nothing. */
 	TWeakObjectPtr<ACataclysmPlayerController> Resumer;

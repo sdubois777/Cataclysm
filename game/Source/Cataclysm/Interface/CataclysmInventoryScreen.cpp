@@ -116,6 +116,14 @@ float UCataclysmInventoryScreen::CellSizeFor(float ViewportWidth,
 	return FMath::Clamp(Fits, SmallestCellPx, MaxCellPx);
 }
 
+float UCataclysmInventoryScreen::CellSizeForViewport(const float ViewportWidthPx, const float ViewportHeightPx,
+													 const float ViewportScale)
+{
+	// A SCALE OF NOTHING IS TREATED AS 1.0, which is what a viewport the engine has not measured yet reports.
+	const float Scale = ViewportScale > UE_KINDA_SMALL_NUMBER ? ViewportScale : 1.0f;
+	return CellSizeFor(ViewportWidthPx / Scale, ViewportHeightPx / Scale);
+}
+
 int32 UCataclysmInventoryScreen::LabelFontSizeFor(float CellPx)
 {
 	// ROUNDED TO A WHOLE POINT, because a font size is a point size and Slate

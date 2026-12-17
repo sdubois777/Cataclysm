@@ -127,6 +127,19 @@ public:
 	static float CellSizeFor(float ViewportWidth, float ViewportHeight);
 
 	/**
+	 * How big one cell is, in Slate units, for a viewport measured in PHYSICAL PIXELS whose interface scale is
+	 * `ViewportScale` (`UWidgetLayoutLibrary::GetViewportScale`, or `UCataclysmHudScale::For`).
+	 *
+	 * CellSizeFor WORKS IN SLATE UNITS, because every figure in it -- the padding, the gaps, the header, the ceiling --
+	 * is applied as one. The viewport is therefore turned into Slate units before it is asked. Until 2026-12-16 the
+	 * widget asked it with physical pixels, and the engine multiplied the answer by the scale again, so the panel took a
+	 * smaller share of the screen below 1080 and a larger one above it. At 1920x1080, and on any screen whose scale is
+	 * 1.0, the two readings agree, so nothing changed there.
+	 * `Cataclysm.HudScale.TheInventoryTakesTheSameShareOfTheScreenAtEveryHeight` checks it.
+	 */
+	static float CellSizeForViewport(float ViewportWidthPx, float ViewportHeightPx, float ViewportScale);
+
+	/**
 	 * How many further columns of cells sit beside the carried grid.
 	 *
 	 * THE PANEL OF WORN GEAR, issue #831, which is three columns: the
