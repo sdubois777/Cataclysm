@@ -2,6 +2,48 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The crafting screen is built as styled Widget Blueprints that a script rebuilds from the approved mocks' numbers, with the Learned tab as its fifth (crafting screen slice 1)
+
+**Affects:** the new `tools/generate_crafting_screen_assets.py`, `tools/crafting_screen_spec.py` and `tools/compare_crafting_mocks.py`; the new `UCataclysmCraftTab` (`CataclysmCraftTab.h`, `.cpp`); `CataclysmForgeWidget`, `CataclysmForgeLayout`, `CataclysmCraftingLook.h`, `CataclysmChoiceButton.h`, `CataclysmPlayerController.h` and the development-only `Cataclysm.ForgeShots` command; `tools/generate_interface_assets.py`, which no longer makes `WBP_Forge`; `tools/requirements.txt`, which gains Pillow. The design document's "Learning Recipes by Dismantling" section gains a paragraph, "Built as styled screens".
+
+**Files deleted:** `tools/tests/test_the_forge_screen_is_generated_with_its_bindings.py` and `tools/tests/test_the_crafting_screen_takes_its_colours_from_the_inventory_screen.py`, replaced by `test_the_crafting_screen_is_generated_with_its_bindings.py` and `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`.
+
+### Why
+
+The owner, on 2026-12-17, after seeing the crafting screen that slice 1 of issue #2919 built: "I want the crafting screens to look like the mock ups. Right now the way we're building screens is the stand in primitive way. I want these ones to be built the correct fancy way so they look good." The screen worked, but it was laid out in C++ at run time around an unstyled `WBP_Forge`, with flat colours and the engine's default font sizes, and it did not look like the five mocks the owner approved on 2026-12-16.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Where the crafting screen's layout and style are written | In `tools/generate_crafting_screen_assets.py`, which builds `WBP_CraftingScreen` and `WBP_CraftTab`, styles every widget from `tools/crafting_screen_spec.py`, and deletes and rebuilds both on every run. An edit made in the designer is overwritten by the next run | The coordinating session, 2026-12-17 (answer A), on the owner's words above |
+| Whether that changes the rule for other screens | No. `tools/generate_interface_assets.py` still makes a screen once, never styles it and never rebuilds it. **The crafting screens are a recorded exception**, stated in both generators' header comments | The coordinating session, 2026-12-17 (answer A) |
+| Common UI | Not used for now. The screen is a plain `UUserWidget` with BindWidget, as every other screen is | The coordinating session, 2026-12-17 (answer C) |
+| The order of the work | Slice 1 is the frame: the panel, title, tabs, gold, columns, rules, card frame and the two buttons. Slice 2 is the pieces column's rows and the card's lines; slice 3 the action rows with their material, gold and days columns. Each slice ends with captures set beside the mocks and every difference listed, and the coordinating session sends slice 1's to the owner before slice 2 starts | The coordinating session, 2026-12-17 (answer D) |
+| The palette | The mocks' thirteen colours, in `tools/crafting_screen_spec.py`. The four the mocks took from the inventory screen (panel, edge, ink, the empty cell's grey) must still equal its constants; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py` checks it. **This replaces the slice 1 entry's rule** that the screen takes every colour from the inventory screen and has none of its own | This session, following the approved mocks |
+| The colours of a hovered button and a hovered tab | `262E36` for a plain button, `44372A` for the confirm, `12181C` for a tab: each a step lighter than its face. The mocks are still pictures and show no hover. **A judgement** | This session |
+| The fifth tab, Learned | Shown now, empty: its heading and the reason "Nothing is learned yet. Learning by dismantling is not in the game yet.", greyed, whatever piece is chosen | The coordinating session's acceptance of the plan, 2026-12-17 |
+| The font | Selawik, Microsoft's font made to match Segoe UI, which the mocks name and which a game may not ship. Its licence file opens "Copyright 2015, Microsoft Corporation (www.microsoft.com), with Reserved Font Name Selawik." and "This Font Software is licensed under the SIL Open Font License, Version 1.1." Its regular and semibold files have a glyph for every character the screen prints: printable ASCII, the em dash, the right single quotation mark and the mocks' middle dot. It has no arrow (U+2192), which appears only in `ForgeOperations.csv`'s `Note` column, which no C++ reads; the engine's Roboto has no arrow either. `test_the_crafting_font_ships_with_its_licence_and_covers_the_screen.py` checks all of this. The two files, `selawk.ttf` and `selawksb.ttf`, are in `game/SourceArt/Fonts/Selawik/` with the licence as `OFL.txt`, from release 1.01 (`Selawik_Release.zip`, 530,652 bytes), downloaded with the user's permission | The coordinating session, 2026-12-17 (answer B), on that check |
+| How the fonts become assets | One font asset per weight, `F_Selawik_Regular` and `F_Selawik_Semibold`, each holding one face, imported by the generator the first time it runs. A text block names the asset and leaves the typeface name empty, which Slate reads as the font's first entry, so no script edits a composite font | This session |
+| Font size | The mocks' CSS pixels times 0.75, because Slate sizes a font in points at 96 dots per inch. To be checked against the captures | This session |
+| Pillow | Added to `tools/requirements.txt` for `tools/compare_crafting_mocks.py`, which reads and writes PNG images. The standard library has no image decoder. Not in `sim/` | The coordinating session, 2026-12-17 |
+
+### The merchant and a Rough Draft fifth affix: confirmed by the owner
+
+The 2026-12-17 entry on crafting slice 0 recorded a ruling by the coordinating session, "to confirm with the owner": the merchant prices a Rough Draft fifth affix like any other affix, at 100 gold times its tier, and the merchant's four-affix limit ([#3393](https://github.com/sdubois777/Cataclysm/issues/3393)), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's". **The owner confirmed it on 2026-12-17**, answering "yes" to the coordinating session's question "does the merchant ruling stand as built?". The merged slice 0 entry is not edited; this records the confirmation. Nothing in this slice changes the merchant: the limit changes with the slice that builds Rough Draft.
+
+### What is not like the mocks yet
+
+- **The rows.** The pieces and the actions are still `WBP_ChoiceButton` rows made at run time, as before. Slices 2 and 3 replace them.
+- **The Close button.** The mocks draw none. It stays so a mouse can close the screen; Escape and the forge's key close it too.
+- **The stones line** under the pieces column, which says how many upgrade stones are carried. The mocks show stones in the action rows instead; it moves there in slice 3.
+
+### The captures beside the mocks
+
+The editor run that builds the assets and takes the five captures has not run yet. Its difference table is added to this entry when it has.
+
+---
+
 ## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
 
 **Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
