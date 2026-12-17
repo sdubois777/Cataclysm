@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Dismantling teaches enchantments by their benefit rows, and the Enchanter imprints a chosen learned enchantment with a drawback drawn as a drop draws it (issue #2919, crafting slice 4)
+
+**Affects:** `UCataclysmForge` (the new `IsLearnableEnchantment`, `EnchantmentsTaughtByDismantling`, `EnchantmentTextOf`, `ChosenEnchantmentCandidatesFor`, `ChosenEnchantmentOf` and `DrawChosenEnchantment`; `TaughtText` gains an overload; `ImprintOf` now shares `CataclysmForgeImprintPieces::PieceTakesAnImprint`), `UCataclysmDropRoll` (the new `DrawNegativeFor` and `DrawChosenPair`; `DrawReplacementNegative` calls the first), `UCataclysmForgeCraft` (the dismantle; the new `LearnedEnchantmentsFor`, `LearnedEnchantmentListFor`, `ChosenEnchantmentsFor`, `ChosenEnchantmentPlanFor` and `ImprintChosen`), `UCataclysmGameInstance::LearnedEnchantmentsBy` and `LearnEnchantmentFor`, `LearnedEnchantments` on the account and character records, the player state, the save gather and apply, the Enchanter's chooser (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`), and the Crafting sheet's operations table (the new Chosen Enchantment row).
+
+The owner's rulings of 2026-12-16 and the coordinating session's on how an enchantment is learned and what the chosen craft costs are in the crafting slice 0 entry below ("How an enchantment is learned", "The chosen-enchantment craft's cost"). This slice builds them, as slice 3 (the entry above) built learned affixes, and stores the record the same way.
+
+**NOT RUN IN THE ENGINE WHEN WRITTEN.** Nothing in this slice had been compiled or run in the engine when this was written. Its 11 automation tests (`Cataclysm.LearnedEnchantments.`) and 7 C++ guard proofs are registered for one Unreal run, in this order: the build, then the editor step that rebuilds `DT_ForgeOperations`, then the tests.
+
+### What the game does now
+
+- **Dismantling a carried piece teaches every enchantment on it, by its benefit row.** The drawback is never learned. A set's enchantment teaches nothing: set enchantments come only from drops. Each row is learned once and stays learned. The dismantle's plan lists what it will teach, and the play loop's learned line names each as `the enchantment "<its effect>"`, after the affixes, joined with "; ".
+- **The Enchanter offers a chosen enchantment beside the random Imprint.** It offers every learned row that the piece can take: one not already on the piece, and one whose weight on the piece's slot is above zero (`EnchantmentRowWeightOn`). So a generic row fits every slot; a weapon is offered its own skills' rows (its type and its damage types); a ring any skill's row; other slots no skill rows. Its chooser steps through them with "Previous enchantment" and "Next enchantment" and imprints the one shown, and the note under the card reads "Enchantment to imprint: <effect>, 2 of 5". With nothing learned that fits, it reads "No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it."
+- **The chosen craft takes what the random Imprint takes and refuses what it refuses**: the same pieces (Masterful and up, four affixes, fewer than four enchantments, at the gear level the rarity it becomes needs), and like Imprint it gives up nothing. It costs one Aetherial Shard, 10 residue, 4 base days and 1,000 base gold. Its question names the enchantment: `Press again to imprint "<effect>": one Aetherial Shard, ...; the drawback is drawn at random.` An enchantment not learned is refused: "That enchantment is not learned. Dismantle a piece that has it."
+- **The drawback is drawn as a drop draws it**: by `DrawNegativeFor`, the one rule `DrawReplacementNegative` (the Change Enchantment Negative craft) now calls too, so it is never milder than the benefit it is paired with. Both rolls are drawn from a stream of their own.
+- **The random Imprint is unchanged** and is not gated by learning.
+- **The Learned tab's enchantment list** (`LearnedEnchantmentListFor`) holds every learnable row in the table's order, 498 of the 540 benefit rows (the 42 set rows are left out), each with a learned flag, so the screen can show what is missing greyed.
+- **The record is kept per lethality mode beside the gold**, in the account record, and a Solo Self-Found character keeps its own in its character record, as learned affixes are.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| R1. The chosen craft's gold | **1,000 base gold**: its 4 base days at the Crafting sheet's 250 a day, as every forge row is priced. This replaced the first ruling, 500 (Imprint's), on 2026-12-17, because the generator refuses a row whose gold is not its days' price and one exception would be a rule players had to find by testing. At difficulty tier 1 with no residue it costs more than the merchant pays for one enchantment (500), so it cannot make gold | The coordinating session. **A judgement, to tune** |
+| R2. Which pieces take it | Exactly the random Imprint's, by one shared check (`PieceTakesAnImprint`) | The coordinating session |
+| R3. Where its chooser goes | The Enchanter's rows on the crafting screen (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`) | The coordinating session |
+| R4. What is offered | Every learned row whose `EnchantmentRowWeightOn` for the piece's slot is above zero | The coordinating session |
+| R5. What the record holds | The benefit row's name | The coordinating session |
+| R6. Set enchantments | Teach nothing | The coordinating session |
+| R7. The Learned tab's list | Every learnable row, in table order, with a learned flag | The coordinating session |
+| The workbook | The Crafting sheet's operations table gains a Chosen Enchantment row, written by `tools/apply_chosen_enchantment_operation_2026_12_17.py`, and `ForgeOperations.csv` and `DT_ForgeOperations` are regenerated | The coordinating session |
+
+### No save version is raised
+
+`LearnedEnchantments` is a new field on records that already exist, as `LearnedAffixTiers` was. A file without it loads with nothing learned, so the account and character versions stay where they are (`docs/Save_System_Design.md` section 5). `Cataclysm.LearnedEnchantments.TheRecordIsSavedAndLoadedAndAnOlderFileWithoutItLoadsWithNothingLearned` loads the committed `Account_v8.json` and `Character_v19.json` with the field taken out.
+
+### The account save after a dismantle, and why a Solo Self-Found character is not in its test
+
+The coordinating session asked for a test that a real dismantle raises the account-changed save once, for affixes and enchantments both, **if that save trigger is a delegate a test can bind to**. It is not: triggers go through `UCataclysmSaveWriter::NoteTriggerIn`, and no delegate is declared for them. The test was written through the save writer's counters instead, which the coordinating session accepted: a writer that has begun no run writes nothing and counts each trigger in `TriggersWithNowhereToWrite()`. `ADismantleThatTeachesRaisesTheAccountSaveOnceForAffixesAndForEnchantments` dismantles the same helm four times for a Standard character, changing only what its account already knows, and each dismantle that teaches must count exactly one trigger more than one that teaches nothing.
+
+**A Solo Self-Found character is left out of that test on purpose.** `LearnWhatTheForgeTaught` raises the account-changed save only when something went into the account. A Solo Self-Found character's learning goes into its own character record, which the craft's own `ForgeCrafted` save writes.
+
+### Two orderings that a later change must keep
+
+- **The workbook row before any Unreal run.** `UCataclysmForge::BaseGoldOf` logs an error, not a warning, when the operations table has no row for a craft, and an automation test that logs an error fails. So the Crafting sheet's row, `ForgeOperations.csv` and the editor step that rebuilds `DT_ForgeOperations` come before the tests.
+- **The chooser's note goes into `CardNote`.** The crafting screen (slice 2a, the entry below) draws `CardNote` under the card, not `Detail`. Written before that slice landed, the chooser's line went into `Detail` only and the screen would never have shown it. `tools/tests/test_dismantling_teaches_enchantments.py::test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` holds it.
+
+### Evidence
+
+**Python guard proofs**, with `tools/prove_guard.py` in a `git archive` copy, each failing with the break in and passing with it restored (`proved`):
+
+| Break | The check that failed |
+| :-- | :-- |
+| A set's row made learnable | `test_a_set_row_is_never_learnable` |
+| The dismantle learns no enchantments | `test_the_dismantle_plans_the_enchantments_it_teaches_and_learns_them_once_done` |
+| The random Imprint reads the learned record | `test_the_chosen_craft_reads_the_record_and_the_random_imprint_does_not` |
+| A weight of zero offered (`<= 0` to `< 0`) | the same check |
+| The drawback's band limit moved by one (`Band <= PositiveBand` to `Band <= PositiveBand + 1`) | `test_the_chosen_drawback_and_the_changed_drawback_are_drawn_by_one_rule` |
+| The chosen craft's base days 4 made 2 | `test_the_chosen_craft_costs_what_the_ruling_says` |
+| The chooser's line put into `Detail` alone | `test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` |
+
+**The whole Python suite**: not yet run when this entry was first committed.
+
+**Unreal**: not run yet.
+
+### Not decided here
+
+How the Learned tab draws the enchantment list (the crafting screen's slice 2b), and the fifth affix (empire tree slice 7). The chosen craft's cost stays a judgement to tune.
+
+---
+
 ## 2026-12-17 — Dismantling teaches affixes, the chosen-affix craft adds only a learned affix at tier 1, and Raise Tier stops at the tier learned and takes the tier it reaches in days (issue #2919, crafting slice 3)
 
 **Affects:** `UCataclysmForge` (`AffixWorkOf`, `DeterministicAffixOf`, the new `TierTaughtByDismantling`, `TaughtByDismantling`, `KnownTierIn` and `TaughtText`), `UCataclysmForgeCraft` (the dismantle, the craft sequence, the new `LearnedAffixTiersFor`, `KnownAffixTierFor`, `LearnedAffixesFor` and `LearnedAddableAffixesFor`), `UCataclysmGameInstance::LearnedAffixTiersBy` and `LearnAffixTierFor`, `LearnedAffixTiers` on the account and character records, the player state, the save gather and apply, `FCataclysmPlayLoopLog::ForgeLearnedLine`, the forge screen's chosen-affix rows, and the empire tree tables (Apprentice Smith).
