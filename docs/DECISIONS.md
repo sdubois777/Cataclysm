@@ -75,6 +75,62 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
 
 ---
 
+## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
+
+**Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How the three columns are built | In C++ when the screen is first shown, around `WBP_Forge`'s seven bound widgets; the Blueprint is not generated again and no editor step is needed | The coordinating session, 2026-12-17 (option a) |
+| Where the actions of the tabs not yet built go | The Enchanter and Dismantle tabs exist now, holding Imprint, Change Drawback, the damage-type crafts and the dismantle unchanged; Learned waits for learning (crafting slice 2) | The coordinating session, 2026-12-17 (option a) |
+| Confirmation | The first press on a row asks, as it did; the confirm button sends that row's own button name again, so it is exactly the second press, the worn-piece third press included. Pressing a row twice still works | The coordinating session, 2026-12-17 (option a) |
+| The confirm button's words | Name the action and what the craft will charge before it is pressed: "Upgrade to +1: 500 gold, 1 day". The gold is the craft's plan plus its options' and the days are after the options, the sums `UCataclysmForgeCraft` charges | The coordinating session's addition, 2026-12-17 |
+| A family with nothing to offer | Shows its heading and the reason, greyed; never an empty column | The coordinating session's addition, 2026-12-17 |
+| Damage types on the Enchanter tab | No mock placed them; they change what a weapon deals as an enchantment does. **A judgement** | This session |
+| The screen's colours | One place, `CataclysmCraftingLook.h`, taking every colour from the inventory screen's constants; no colour of its own | This session, following the approved mocks' palette |
+
+**A tab only chooses what is shown.** Every press still goes to `HandleActionClicked`, whose order and pinned statements are unchanged, so every message and every craft is what it was before tabs. A tab's press and Cancel each cancel a craft waiting on its confirm, as any other press does (ruling h of 2026-11-19).
+
+### Imprint on a piece with five affixes: the owner's ruling
+
+The 2026-12-17 entry on crafting slice 0 left one question open for the owner: what Imprint does with a piece that has a Rough Draft fifth affix, since Imprint asks for a piece with four affixes. It named three choices: "Imprint refuses a five-affix piece", "copies all five", or "copies the four it can modify". **The owner answered on 2026-12-17:** "Imprint does the same thing with a 5 affix item as it does with 4."
+
+So Imprint accepts a piece with five affixes and does to it what it does to a piece with four: it adds one enchantment in a slot of its own and gives up nothing (the ruling of 2026-12-09). This replaces the open question and the three choices. The merged slice 0 entry is not edited. The slice that builds Rough Draft changes Imprint's four-affix requirement to match, as it changes the merchant's limit to "four, or five when the fifth is Rough Draft's" (the coordinating session's ruling of 2026-12-17, still to confirm with the owner).
+
+### What the screen does not do yet
+
+- **A row's own material, gold and days columns,** which the mocks show. They need a cost for every row, and computing it on the screen would add `OptionsFor` calls whose count the Python tests pin. Until a later slice, the preview and the confirm button say the cost.
+- **The mocks' look in two places**, seen in the captures: the screen's background is the Blueprint's backdrop, lighter than the mocks' panel, and each action row is the existing choice button, centred and full width, not a left-aligned table row.
+
+### Evidence
+
+Window 1, at the merge of development c56fc2801 (`e8d098766`):
+
+| Run | Printed |
+| :-- | :-- |
+| Build | `Succeeded - 114 actions, 104 files compiled` |
+| `Cataclysm.ForgeScreen.` | `8 tests performed, 8 succeeded, 0 failed`; saves `0 written and deleted, 0 left behind` |
+| `Cataclysm.Forge` | `107 tests performed, 107 succeeded, 0 failed`; saves `2 written and deleted, 0 left behind` |
+| `Cataclysm.Dismantl` | `10 tests performed, 10 succeeded, 0 failed` |
+| Whole run, registered as 7679 + 3 | `7682 tests performed, 7682 succeeded, 0 failed. 104 skipped part of what they check`; saves `1462 written and deleted, 0 left behind` |
+| Captures | **none**: the forge's screen pauses the game, and the command's steps were world timers, which do not run while it is paused |
+
+Window 2, after the command moved to the real-time ticker (`49e2557d5`):
+
+| Run | Printed |
+| :-- | :-- |
+| Build | `Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.15.cpp` |
+| Captures at 1920 by 1080 | Four, `FORGE SHOT 1` to `4` naming Forge, Enchanter, Jeweler and Dismantle. Shot 1's upgrade was refused, "Raising it to +4 takes two +4 upgrade stones; 0 held.", because the command gives +1 stones to a +3 helm, so its confirm shows the idle words. Neither outcome the registration named; the screen did what it should |
+| P1: Combine added to the Forge tab's families | `PROVED`; named failure exactly `TheFourTabsShowEveryActionOnceAndWhereTheMocksPutIt` |
+| P2: the reason row's `== Before` made `< Before` | `PROVED`; exactly `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed` |
+| P3: `PendingDays = Days;` made `Days + 1` | `PROVED`; exactly `TheConfirmButtonNamesTheCostAndIsTheSecondPress` |
+
+Python: the whole suite once on `780dc0a63`, `1 failed, 12457 passed, 11 skipped`; the failure, a lambda parameter `Padding` hiding `UUserWidget::Padding`, was renamed, and the tests that read the changed files then passed.
+
+---
+
 ## 2026-12-17 — Exclusionary Mapping and Sovereign's Haste raise the character's experience inside a dungeon
 
 **What happened.** The owner's edit of 2026-12-17 made these two Explorer nodes grant character experience, which the

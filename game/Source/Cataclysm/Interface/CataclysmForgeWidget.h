@@ -11,6 +11,7 @@ class UButton;
 class UCataclysmChoiceButton;
 class UPanelWidget;
 class UTextBlock;
+class UVerticalBox;
 
 /**
  * The Cataclysmic Forge's screen: every worn and carried piece of gear, the piece chosen and what raising it takes, an
@@ -33,6 +34,14 @@ class UTextBlock;
  * its first press ends with the dungeons whose timers run out within its days, the city each would hit and the day; the
  * press that does it ends with what the days did when they did anything -- the dungeons resolved, the cities hit and by
  * how much, the cities fallen, any surge. Nothing is added when there is nothing to say.
+ *
+ * TABS, CRAFTING SLICE 1 (issue #2919, the coordinating session's rulings of 2026-12-17): Forge, Enchanter, Jeweler and
+ * Dismantle, each showing only its families of action (`UCataclysmForgeLayout::FamiliesOn`), in three columns -- the
+ * pieces, the item card, the actions -- with a preview and Cancel and confirm buttons under the actions. A tab only
+ * chooses what is shown: every press still goes to `HandleActionClicked`, unchanged. The confirm button is the second
+ * press, and names the action and what it will charge before it is pressed. A family with nothing to offer shows its
+ * heading and the reason, greyed. The columns are built here at run time around `WBP_Forge`'s bound widgets, so the
+ * Blueprint is not generated again.
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -116,6 +125,20 @@ public:
 	const TArray<FCataclysmForgeGemCombineAction>& GemCombinesShown() const { return ShownGemCombines; }
 	void ClickGemCombineForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
+	/** The tab shown, the rows it shows, and a press of a tab. Crafting slice 1, issue #2919. */
+	ECataclysmCraftTab Tab() const { return ShownTab; }
+	const TArray<FCataclysmCraftRow>& RowsShown() const { return ShownRows; }
+	void SelectTabForTests(ECataclysmCraftTab InTab) { HandleTabClicked(UCataclysmForgeLayout::TabButtonNameFor(InTab)); }
+
+	/** The confirm button's words, whether a craft waits on it, and a press of it or of Cancel. Crafting slice 1. */
+	FString ConfirmText() const { return ConfirmWords; }
+	bool IsConfirmWaiting() const { return bUpgradeAsked || !PendingSocketAction.IsNone(); }
+	void ConfirmForTests() { HandleConfirmClicked(); }
+	void CancelForTests() { HandleCancelClicked(); }
+
+	/** The gold held, as the screen's top line shows it. */
+	FString GoldText() const { return GoldWords; }
+
 protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> TitleLabel;
@@ -158,6 +181,30 @@ private:
 
 	UFUNCTION()
 	void HandleCloseClicked();
+
+	/** A tab's press: shows its rows, and cancels a press waiting on its confirm. Crafting slice 1. */
+	UFUNCTION()
+	void HandleTabClicked(FName ButtonName);
+
+	/** The confirm button: the second press of the craft waiting on it, or nothing when none waits. Crafting slice 1. */
+	UFUNCTION()
+	void HandleConfirmClicked();
+
+	/** The cancel button: any other press cancels, and this one does nothing else. Crafting slice 1. */
+	UFUNCTION()
+	void HandleCancelClicked();
+
+	/**
+	 * What the craft whose first press was just made will charge, kept for the confirm button's words: the craft's gold
+	 * and the options', and its days after them, as `UCataclysmForgeCraft` charges them. Crafting slice 1.
+	 */
+	void SetPendingCost(int64 Gold, int32 Days);
+
+	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
+	void ComposeRows();
+
+	/** The three columns, the tabs and the confirm, built once around the Blueprint's bound widgets. Crafting slice 1. */
+	void BuildCraftLayout();
 
 	/** The press that would do the upgrade, after the first asked; any other press cancels it. */
 	void CancelThePendingUpgrade();
@@ -219,6 +266,30 @@ private:
 	FString Detail;
 	FString Message;
 	FString UpgradeWords;
+
+	/** The tab shown, its rows, and the confirm's cost and words. Crafting slice 1, issue #2919. */
+	ECataclysmCraftTab ShownTab = ECataclysmCraftTab::Forge;
+	TArray<FCataclysmCraftRow> ShownRows;
+	int64 PendingGold = 0;
+	int32 PendingDays = 0;
+	FString ConfirmWords;
+	FString GoldWords;
+	bool bCraftLayoutBuilt = false;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UPanelWidget> TabRow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GoldLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> ConfirmButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ConfirmLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> CancelButton;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UObject> WorldContextForTests;
