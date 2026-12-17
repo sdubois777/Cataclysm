@@ -155,7 +155,7 @@
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
       "rows": 16,
-      "csv_sha256": "2daf74877f02574cdfd0ad1a8d861b3c9ef20aa002cf439dd57f4e772b1dd300"
+      "csv_sha256": "3ade3cdec1214324cf24b8ff3cde9eb6cabe8c15dce114de56e7cad496c20634"
     },
     {
       "asset": "DT_MaterialTiers",
