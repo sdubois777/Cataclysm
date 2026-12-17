@@ -25,6 +25,160 @@ FString UCataclysmForgeLayout::Title()
 	return TEXT("Cataclysmic Forge");
 }
 
+/**
+ * The crafting screen's tab and reason-row button prefixes. A NAMED NAMESPACE: the module is a unity build
+ * (`tools/tests/test_no_two_files_share_an_anonymous_helper.py`). Crafting slice 1, issue #2919.
+ */
+namespace CataclysmCraftTabNames
+{
+	const TCHAR* const TabPrefix = TEXT("CraftTab_");
+	const TCHAR* const UnavailablePrefix = TEXT("CraftUnavailable_");
+}
+
+const TCHAR* UCataclysmForgeLayout::ConfirmIdleText = TEXT("Choose an action to see what it costs");
+const TCHAR* UCataclysmForgeLayout::CancelText = TEXT("Cancel");
+
+TArray<ECataclysmCraftTab> UCataclysmForgeLayout::CraftTabs()
+{
+	return {ECataclysmCraftTab::Forge, ECataclysmCraftTab::Enchanter, ECataclysmCraftTab::Jeweler,
+			ECataclysmCraftTab::Dismantle};
+}
+
+FString UCataclysmForgeLayout::TabName(ECataclysmCraftTab Tab)
+{
+	switch (Tab)
+	{
+	case ECataclysmCraftTab::Enchanter:
+		return TEXT("Enchanter");
+	case ECataclysmCraftTab::Jeweler:
+		return TEXT("Jeweler");
+	case ECataclysmCraftTab::Dismantle:
+		return TEXT("Dismantle");
+	case ECataclysmCraftTab::Forge:
+	default:
+		return TEXT("Forge");
+	}
+}
+
+FName UCataclysmForgeLayout::TabButtonNameFor(ECataclysmCraftTab Tab)
+{
+	return FName(*(FString(CataclysmCraftTabNames::TabPrefix) + TabName(Tab)));
+}
+
+bool UCataclysmForgeLayout::TabForButton(FName ButtonName, ECataclysmCraftTab& OutTab)
+{
+	for (const ECataclysmCraftTab Tab : CraftTabs())
+	{
+		if (ButtonName == TabButtonNameFor(Tab))
+		{
+			OutTab = Tab;
+			return true;
+		}
+	}
+	return false;
+}
+
+TArray<ECataclysmCraftFamily> UCataclysmForgeLayout::FamiliesOn(ECataclysmCraftTab Tab)
+{
+	// THE MOCKS' GROUPING: the item's level, its affixes and its residue on the Forge; enchantments on the Enchanter, with
+	// damage types, which no mock placed and which change what a weapon deals as an enchantment does (a judgement);
+	// sockets and every combine, stones and gems, on the Jeweler; the dismantle on its own tab.
+	switch (Tab)
+	{
+	case ECataclysmCraftTab::Enchanter:
+		return {ECataclysmCraftFamily::Enchantments, ECataclysmCraftFamily::DamageTypes};
+	case ECataclysmCraftTab::Jeweler:
+		return {ECataclysmCraftFamily::Sockets, ECataclysmCraftFamily::Combine};
+	case ECataclysmCraftTab::Dismantle:
+		return {ECataclysmCraftFamily::Dismantle};
+	case ECataclysmCraftTab::Forge:
+	default:
+		return {ECataclysmCraftFamily::ItemLevel, ECataclysmCraftFamily::Affixes, ECataclysmCraftFamily::Residue};
+	}
+}
+
+ECataclysmCraftTab UCataclysmForgeLayout::TabOf(ECataclysmCraftFamily Family)
+{
+	for (const ECataclysmCraftTab Tab : CraftTabs())
+	{
+		if (FamiliesOn(Tab).Contains(Family))
+		{
+			return Tab;
+		}
+	}
+	return ECataclysmCraftTab::Forge;
+}
+
+FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
+{
+	switch (Family)
+	{
+	case ECataclysmCraftFamily::Affixes:
+		return TEXT("AFFIXES");
+	case ECataclysmCraftFamily::Residue:
+		return TEXT("RESIDUE");
+	case ECataclysmCraftFamily::Enchantments:
+		return TEXT("ENCHANTMENTS");
+	case ECataclysmCraftFamily::DamageTypes:
+		return TEXT("DAMAGE TYPES");
+	case ECataclysmCraftFamily::Sockets:
+		return TEXT("SOCKETS ON THIS PIECE");
+	case ECataclysmCraftFamily::Combine:
+		return TEXT("COMBINE (NO PIECE NEEDED)");
+	case ECataclysmCraftFamily::Dismantle:
+		return TEXT("DISMANTLE");
+	case ECataclysmCraftFamily::ItemLevel:
+	default:
+		return TEXT("ITEM LEVEL");
+	}
+}
+
+FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family, bool bHasChosen, bool bWorn)
+{
+	// A COMBINE NEEDS NO PIECE; every other family works on the piece chosen.
+	if (Family == ECataclysmCraftFamily::Combine)
+	{
+		return TEXT("You hold no upgrade stones or gems the forge can combine.");
+	}
+	if (!bHasChosen)
+	{
+		return TEXT("Choose a piece on the left first.");
+	}
+	switch (Family)
+	{
+	case ECataclysmCraftFamily::Affixes:
+		return TEXT("The forge offers no affix craft for this piece.");
+	case ECataclysmCraftFamily::Residue:
+		return TEXT("No residue tool applies to this piece.");
+	case ECataclysmCraftFamily::Enchantments:
+		return TEXT("The forge offers no enchantment craft for this piece.");
+	case ECataclysmCraftFamily::DamageTypes:
+		return TEXT("No damage-type craft is open to this piece.");
+	case ECataclysmCraftFamily::Sockets:
+		return TEXT("The forge offers no socket craft for this piece.");
+	case ECataclysmCraftFamily::Dismantle:
+		// `DismantleLabelFor`'s two refusals: a worn piece, and a piece that is not dismantled at all.
+		return bWorn ? TEXT("A worn piece is not dismantled: take it off first.")
+					 : TEXT("This piece cannot be dismantled.");
+	case ECataclysmCraftFamily::ItemLevel:
+	default:
+		return TEXT("The forge offers no upgrade for this piece.");
+	}
+}
+
+FName UCataclysmForgeLayout::UnavailableButtonNameFor(int32 Index)
+{
+	return FName(*FString::Printf(TEXT("%s%d"), CataclysmCraftTabNames::UnavailablePrefix, Index));
+}
+
+FString UCataclysmForgeLayout::ConfirmButtonText(const FString& Action, int64 Gold, int32 Days)
+{
+	const FString Cost = Gold > 0 || Days > 0
+		? FString::Printf(TEXT("%s, %d day%s"), *ACataclysmDroppedItem::GoldName(Gold), Days, Days == 1 ? TEXT("") : TEXT("s"))
+		: FString(TEXT("no gold, no days"));
+	return FString::Printf(TEXT("%s: %s"), *Action, *Cost);
+}
+
 TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmEquipmentComponent* Equipment,
 															   const UCataclysmInventoryComponent* Inventory)
 {
