@@ -300,6 +300,15 @@ FBox2D ACataclysmHUD::MeasureTextCentred(const FString& Text, float CentreX,
 	return FBox2D(FVector2D(Left, TopY), FVector2D(Left + Width, TopY + Height));
 }
 
+void ACataclysmHUD::DrawPlaced(const FCataclysmPlacedText& Placed, const FLinearColor& Colour)
+{
+	if (Placed.IsShown())
+	{
+		DrawOutlinedText(Placed.Text, Colour, static_cast<float>(Placed.TopLeft.X), static_cast<float>(Placed.TopLeft.Y),
+						 Placed.Scale);
+	}
+}
+
 FBox2D ACataclysmHUD::DrawTextCentred(const FString& Text,
 									  const FLinearColor& Colour, float CentreX,
 									  float TopY, float Scale)
@@ -562,6 +571,8 @@ void ACataclysmHUD::DrawPotions()
 	const FLinearColor Dimmed =
 		UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::CoolingHex);
 	const bool bForbidden = UCataclysmPotions::AreForbiddenFor(Pawn);
+	const auto Measure = [this](const FString& Text, float Scale)
+	{ return FVector2D(MeasureTextCentred(Text, 0.0f, 0.0f, Scale).GetSize()); };
 
 	for (int32 Slot = 0; Slot < UCataclysmPotions::SlotCount; ++Slot)
 	{
@@ -591,25 +602,40 @@ void ACataclysmHUD::DrawPotions()
 			DrawLine(At.X + Size, At.Y, At.X, At.Y + Size, FLinearColor::Red, 2.0f);
 		}
 
-		const float Centre = At.X + Size * 0.5f;
-		// The key is the slot's number plus one: slot 0 is on the 2 key.
-		DrawTextCentred(FString::FromInt(Slot + 2), FLinearColor::White, Centre,
-						At.Y + SkillBarKeyInsetPx, SkillBarKeyScale);
-		DrawTextCentred(FString::FromInt(Drinks), FLinearColor::White, Centre,
-						At.Y + Size * 0.5f, SkillBarKeyScale);
+		// The key is the slot's number plus one: slot 0 is on the 2 key. Each in a measured place of its own: see
+		// `UCataclysmSkillBar::PotionTextFor`.
+		const FCataclysmPotionBoxText Text = UCataclysmSkillBar::PotionTextFor(
+			FString::FromInt(Slot + 2), FString::FromInt(Drinks), At, Size, Measure);
+		DrawPlaced(Text.Key, FLinearColor::White);
+		DrawPlaced(Text.Drinks, FLinearColor::White);
 	}
+}
+
+bool ACataclysmHUD::IsTheFloorMapDrawn() const
+{
+	const ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(GetOwningPlayerController());
+	const APawn* Body = Controller ? Controller->GetPawn() : nullptr;
+	const ACataclysmDungeonGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
+	const ACataclysmDungeonFloor* Floor = Mode ? Mode->CurrentFloor.Get() : nullptr;
+	const bool bHasFloor = Body && Floor && Floor->IsBuilt();
+	return Controller
+		&& UCataclysmFloorMap::ShouldDraw(Controller->IsFloorMapShown(), bHasFloor, Controller->IsAFullScreenOpen());
 }
 
 void ACataclysmHUD::DrawFloorMap()
 {
 	using Map = UCataclysmFloorMap;
 
+	if (!IsTheFloorMapDrawn())
+	{
+		return;
+	}
+	// IsTheFloorMapDrawn has found each of these; they are looked up again here to be used.
 	const ACataclysmPlayerController* Controller = Cast<ACataclysmPlayerController>(GetOwningPlayerController());
 	const APawn* Body = Controller ? Controller->GetPawn() : nullptr;
 	const ACataclysmDungeonGameMode* Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
 	ACataclysmDungeonFloor* Floor = Mode ? Mode->CurrentFloor.Get() : nullptr;
-	const bool bHasFloor = Body && Floor && Floor->IsBuilt();
-	if (!Controller || !Map::ShouldDraw(Controller->IsFloorMapShown(), bHasFloor, Controller->IsAFullScreenOpen()))
+	if (!Body || !Floor)
 	{
 		return;
 	}
@@ -838,15 +864,19 @@ void ACataclysmHUD::DrawSkillBar()
 		return;
 	}
 
-	const float Size = UCataclysmSkillBar::BoxSizePx;
+	// ONE SCALE FOR EVERY SIZE ON THE BAR, the one the click on a box asks too: see `UCataclysmSkillBar::ScaleFor`.
+	const float Scale = UCataclysmSkillBar::ScaleFor(Canvas->SizeX, Canvas->SizeY);
+	const float Size = UCataclysmSkillBar::BoxSizePx * Scale;
 	const FLinearColor Edge =
 		UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::BoxEdgeHex);
+	const auto Measure = [this](const FString& Text, float Scale)
+	{ return FVector2D(MeasureTextCentred(Text, 0.0f, 0.0f, Scale).GetSize()); };
 
 	for (int32 Index = 0; Index < Slots.Num(); ++Index)
 	{
 		const FCataclysmSkillBarSlot& Box = Slots[Index];
 		const FVector2D At = UCataclysmSkillBar::BoxOriginFor(
-			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
+			Index, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
 
 		// THE DARK EDGE IS DRAWN WIDER THAN THE BOX ON EVERY SIDE, the same trick
 		// the health bars use and for the reason recorded on `DrawBar`: the
@@ -871,92 +901,30 @@ void ACataclysmHUD::DrawSkillBar()
 					 At.X, At.Y, Size, Size * Waiting);
 		}
 
-		const float Centre = At.X + Size * 0.5f;
 		const FLinearColor Ink = FLinearColor::White;
 
-		// THE KEY IN THE TOP CORNER, the skill's name across the bottom, and the
-		// seconds left in the middle where the eye already is while waiting.
-		if (!Box.Key.IsEmpty())
-		{
-			DrawTextCentred(Box.Key, Ink, Centre, At.Y + SkillBarKeyInsetPx,
-							SkillBarKeyScale);
-		}
-
-		const FString Waited = UCataclysmSkillBar::CooldownTextFor(Box.CooldownRemaining);
-		if (!Waited.IsEmpty())
-		{
-			DrawTextCentred(Waited, Ink, Centre,
-							At.Y + Size * 0.5f - SkillBarWaitInsetPx,
-							SkillBarWaitScale);
-		}
-
-		// THE USES HELD, IN THE BOTTOM OF THE BOX, for a skill that holds more
-		// than one. Issue #1833, skill charges.
-		const FString Held = UCataclysmSkillBar::ChargesTextFor(Box.Charges, Box.MaxCharges);
-		if (!Held.IsEmpty())
-		{
-			DrawTextCentred(Held, Ink, Centre,
-							At.Y + Size - SkillBarChargesInsetPx, SkillBarKeyScale);
-		}
-
-		// AND THE WISPS A SOUL SNARE HOLDS, IN THE TOP RIGHT CORNER, for a skill whose rows bank them (DTH-WND-P-7):
-		// the count the ruling requires beside the icon. Opposite the level in the top left.
-		const FString Banked = UCataclysmSkillBar::BankedTextFor(Box.Banked, Box.BankedMost);
-		if (!Banked.IsEmpty())
-		{
-			DrawTextCentred(Banked, Ink, At.X + Size - SkillBarBankedInsetPx, At.Y + SkillBarKeyInsetPx,
-							SkillBarKeyScale);
-		}
-
-		// THE SKILL'S LEVEL IN THE TOP LEFT CORNER, AND A THIN BAR OF THE EXPERIENCE INTO IT ALONG THE FOOT, for a skill
-		// that levels. Issue #2764. The bar is the character's own experience bar's colour, so the two read as one kind
-		// of thing; the pop-up says the level in words.
+		// THE SKILL'S LEVEL BAR ALONG THE FOOT, for a skill that levels. Issue #2764. The bar is the character's own
+		// experience bar's colour, so the two read as one kind of thing; the pop-up says the level in words.
 		if (Box.SkillLevel > 0)
 		{
-			DrawTextCentred(FString::FromInt(Box.SkillLevel), Ink, At.X + SkillBarLevelInsetPx,
-							At.Y + SkillBarKeyInsetPx, SkillBarKeyScale);
 			DrawRect(UCataclysmCombatOverlay::ColourFromHex(UCataclysmExperienceBar::FillHex), At.X,
-					 At.Y + Size - SkillBarLevelBarPx, Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f),
-					 SkillBarLevelBarPx);
+					 At.Y + Size - UCataclysmSkillBar::LevelBarPx * Scale,
+					 Size * FMath::Clamp(Box.SkillLevelFraction, 0.0f, 1.0f), UCataclysmSkillBar::LevelBarPx * Scale);
 		}
 
-		const FString Name = UCataclysmSkillBar::ShortNameFor(Box.Name);
-		if (!Name.IsEmpty())
+		// EVERY PIECE OF TEXT IN A MEASURED PLACE OF ITS OWN, 2026-12-16: the key along the top, the seconds left in
+		// the middle where the eye already is while waiting, the skill's level (issue #2764) in the bottom left corner,
+		// the uses held (issue #1833) and the wisps a Soul Snare banks (DTH-WND-P-7) in the bottom right, and the
+		// skill's name in up to two lines under the box. See `UCataclysmSkillBar::BoxTextFor`. Until then each was
+		// placed by a pixel offset, and the level was drawn on the key's line, reading "1RMB".
+		const FCataclysmSkillBoxText Text = UCataclysmSkillBar::BoxTextFor(Box, At, Measure, Scale);
+		for (const FCataclysmPlacedText* Piece : {&Text.Key, &Text.Wait, &Text.Level, &Text.Uses})
 		{
-			DrawTextCentred(Name, Ink, Centre, At.Y + Size + SkillBarNameGapPx,
-							SkillBarNameScale);
+			DrawPlaced(*Piece, Ink);
 		}
-
-		// AND, ABOVE A BOX SHORT OF FERVOUR, WHAT IT NEEDS. Issue #1478. Grey
-		// alone reads as "no mana", and a War character has no Fervour bar to
-		// look at. Above the box, where the name below it cannot collide.
-		const FString Fervour = UCataclysmSkillBar::FervourTextFor(Box);
-		if (!Fervour.IsEmpty())
+		for (const FCataclysmPlacedText& Line : Text.Name)
 		{
-			DrawTextCentred(Fervour, Ink, Centre, At.Y - SkillBarFervourGapPx,
-							SkillBarKeyScale);
-		}
-
-		// AND, ABOVE A SKILL GADGET'S BOX THAT CAN NEVER CAST ITS SKILL, SO.
-		// Ruled 2026-10-16 (S10). Where the Fervour line goes, which a gadget's
-		// box never shows: `UCataclysmSkillBar::Read` counts it affordable.
-		const FString Idle = UCataclysmSkillBar::SkillGadgetTextFor(Box);
-		if (!Idle.IsEmpty())
-		{
-			DrawTextCentred(Idle, Ink, Centre, At.Y - SkillBarFervourGapPx,
-							SkillBarKeyScale);
-		}
-
-		// AND, ABOVE A SKILL TRAP'S BOX, ITS TRAPS STANDING OVER THE MOST, OR
-		// THAT IT CAN NEVER CAST ITS SKILL. Ruled 2026-10-19 (M7, T8). Where the
-		// Fervour line goes, and one line higher when that is drawn too: a
-		// trap's press pays the skill's Fervour, so its box may be short of it.
-		const FString Traps = UCataclysmSkillBar::SkillTrapTextFor(Box);
-		if (!Traps.IsEmpty())
-		{
-			DrawTextCentred(Traps, Ink, Centre,
-							At.Y - SkillBarFervourGapPx * (Fervour.IsEmpty() ? 1.0f : 2.0f),
-							SkillBarKeyScale);
+			DrawPlaced(Line, Ink);
 		}
 	}
 
@@ -971,23 +939,13 @@ void ACataclysmHUD::DrawSkillBar()
 	// module and this change does not start one.
 	//
 	// ABOVE THE BAR AND CENTRED ON IT, so it sits where the boxes it explains
-	// are and not over the middle of the fight.
-	if (UCataclysmSkillBar::EverySkillIsLocked(Slots))
-	{
-		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(
-			0, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
-
-		DrawTextCentred(UCataclysmSkillBar::LockedNotice(),
-						UCataclysmCombatOverlay::ColourFromHex(
-							UCataclysmSkillBar::LockedNoticeInkHex),
-						Canvas->SizeX * 0.5f,
-						First.Y - SkillBarLockedNoticeGapPx,
-						SkillBarLockedNoticeScale);
-	}
+	// are and not over the middle of the fight. Drawn in the stack below.
+	const FString Locked =
+		UCataclysmSkillBar::EverySkillIsLocked(Slots) ? UCataclysmSkillBar::LockedNotice() : FString();
 
 	// AND THE NEXT-USE CHARGES HELD, ABOVE THE BAR. Issue #1833, phase 2: a
-	// held charge nothing shows cannot be judged in play. Another caller of
-	// `DrawTextCentred`, for the reason the notice above gives.
+	// held charge nothing shows cannot be judged in play. Drawn in the stack below.
+	FString NextUse;
 	if (const UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<const UCataclysmAbilitySystemComponent>(
 				UCataclysmTargeting::AbilitySystemOf(Pawn)))
@@ -1047,31 +1005,33 @@ void ACataclysmHUD::DrawSkillBar()
 				Parts.Add(Part);
 			}
 		}
-		const FString Line = FString::Join(Parts, TEXT("   "));
-		if (!Line.IsEmpty())
+		NextUse = FString::Join(Parts, TEXT("   "));
+	}
+
+	// THE LINES ABOVE THE BAR, ONE STACK, each its own measured height above the one below it (2026-12-16): what the
+	// boxes need nearest the boxes ("R: Ultimate needs 50 Fervour", issue #1478; a skill gadget's or trap's words,
+	// rulings S10, M7 and T8), then the locked notice, then the next-use line. Until then each sat a fixed number of
+	// pixels above the bar, fewer than one line of text, and the "needs Fervour" words were drawn over the keys.
+	{
+		const FVector2D First = UCataclysmSkillBar::BoxOriginFor(0, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale);
+		const FLinearColor Notice = UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::LockedNoticeInkHex);
+		const TArray<FCataclysmPlacedText> Stack = UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn(
+			IsTheFloorMapDrawn(),
+			{MakeTuple(UCataclysmSkillBar::BoxNoticesLine(Slots), UCataclysmSkillBar::EdgeScaleMost),
+			 MakeTuple(Locked, SkillBarLockedNoticeScale), MakeTuple(NextUse, SkillBarNextUseScale)},
+			Canvas->SizeX * 0.5f, static_cast<float>(First.Y), Measure, Scale);
+		const FLinearColor Inks[] = {FLinearColor::White, Notice, Notice};
+		for (int32 Line = 0; Line < Stack.Num() && Line < UE_ARRAY_COUNT(Inks); ++Line)
 		{
-			const FVector2D First = UCataclysmSkillBar::BoxOriginFor(
-				0, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
-			const float Gaps =
-				UCataclysmSkillBar::EverySkillIsLocked(Slots) ? 2.0f : 1.0f;
-			DrawTextCentred(Line,
-							UCataclysmCombatOverlay::ColourFromHex(
-								UCataclysmSkillBar::LockedNoticeInkHex),
-							Canvas->SizeX * 0.5f,
-							First.Y - SkillBarLockedNoticeGapPx * Gaps,
-							SkillBarNextUseScale);
+			DrawPlaced(Stack[Line], Inks[Line]);
 		}
 	}
 
-	// AND THE KEY THAT OPENS THE SKILL SCREEN, above the first box and level with the bar's left edge. Issue #837 slice
-	// 2, the owner's Q3. Above, because each box's name is drawn under it; at the left edge, because the locked notice
-	// is centred above the bar.
-	{
-		const FVector2D FirstBox = UCataclysmSkillBar::BoxOriginFor(0, Slots.Num(), Canvas->SizeX, Canvas->SizeY);
-		const FBox2D Hint = MeasureTextCentred(UCataclysmSkillBar::OpenScreenHint, 0.0f, 0.0f, SkillBarNameScale);
-		DrawOutlinedText(UCataclysmSkillBar::OpenScreenHint, FLinearColor::White, FirstBox.X,
-						 FirstBox.Y - BarBackingInsetPx - SkillBarHintGapPx - Hint.GetSize().Y, SkillBarNameScale);
-	}
+	// AND THE KEY THAT OPENS THE SKILL SCREEN, to the right of the bar and centred on the boxes' height. Issue #837
+	// slice 2, the owner's Q3. Moved there from above the first box on 2026-12-16, out of the lines stacked above the
+	// bar: see `UCataclysmSkillBar::ScreenHintFor`.
+	DrawPlaced(UCataclysmSkillBar::ScreenHintFor(Slots.Num(), Canvas->SizeX, Canvas->SizeY, Measure, Scale),
+			   FLinearColor::White);
 
 	// AND, WHILE THE CURSOR IS OVER A BOX, WHAT THAT SKILL IS AND DOES. Issue #1193. The cursor is shown throughout
 	// play (`ACataclysmPlayerController` sets `bShowMouseCursor`, and click-to-move reads `GetMousePosition` the same
@@ -1082,11 +1042,11 @@ void ACataclysmHUD::DrawSkillBar()
 	if (Viewer && Viewer->GetMousePosition(MouseX, MouseY))
 	{
 		const int32 Hovered = UCataclysmSkillBar::BoxUnder(FVector2D(MouseX, MouseY), Slots.Num(), Canvas->SizeX,
-														   Canvas->SizeY);
+														   Canvas->SizeY, Scale);
 		if (Slots.IsValidIndex(Hovered))
 		{
 			DrawSkillPopup(Slots[Hovered],
-						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY));
+						   UCataclysmSkillBar::BoxOriginFor(Hovered, Slots.Num(), Canvas->SizeX, Canvas->SizeY, Scale));
 		}
 	}
 }
