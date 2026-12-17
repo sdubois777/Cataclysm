@@ -652,9 +652,11 @@ void ACataclysmHUD::DrawFloorMap()
 	const FVector2D PlayerCell = Floor->CellPositionOfWorld(Body->GetActorLocation());
 	const float Scale = static_cast<float>(Canvas->SizeY) / Map::ReferenceHeightPx;
 
-	// NO BACKDROP UNDER THE SQUARE: the owner, 2026-12-16, "That's too much on an overlay map. remove the dark tint
-	// background and the legend." Only the square's thin edge is drawn, below.
-	const FBox2D MapArea = Layout.Area();
+	// NOTHING MARKS THE SQUARE ITSELF: no backdrop and no edge line. The owner, 2026-12-16, "That's too much on an
+	// overlay map. remove the dark tint background and the legend.", and 2026-12-17, "remove that square border for the
+	// overlay map, that should have been removed with the background and legend". The square still sets where the
+	// seen floor is clipped and where a mark is held at the edge (`UCataclysmFloorMap::LayoutFor`); only no line is
+	// drawn along it.
 
 	FLinearColor FloorColour = UCataclysmCombatOverlay::ColourFromHex(Map::FloorHex);
 	FloorColour.A = Map::FloorOpacity;
@@ -665,21 +667,6 @@ void ACataclysmHUD::DrawFloorMap()
 		{
 			DrawRect(FloorColour, static_cast<float>(Box.Min.X), static_cast<float>(Box.Min.Y),
 				static_cast<float>(Box.Max.X - Box.Min.X), static_cast<float>(Box.Max.Y - Box.Min.Y));
-		}
-	}
-
-	// THE SQUARE'S EDGE, over the seen floor, so a mark held on it reads as on the edge.
-	{
-		FLinearColor Border = FLinearColor::White;
-		Border.A = Map::BorderOpacity;
-		const FVector2D Corners[4] = {MapArea.Min, FVector2D(MapArea.Max.X, MapArea.Min.Y), MapArea.Max,
-									  FVector2D(MapArea.Min.X, MapArea.Max.Y)};
-		for (int32 Edge = 0; Edge < 4; ++Edge)
-		{
-			const FVector2D& From = Corners[Edge];
-			const FVector2D& To = Corners[(Edge + 1) % 4];
-			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
-				static_cast<float>(To.Y), Border, Map::BorderPxAt1080 * Scale);
 		}
 	}
 
