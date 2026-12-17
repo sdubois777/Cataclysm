@@ -145,7 +145,14 @@ height as the bag.
 
 ## Crafting materials share the bag
 
-**They do, and this does not change.** The Storage section already decided it and
+**Replaced on 2026-11-22: materials are carried in a tab of their own, one cell per
+kind, with no limit,** and gems in another. The project owner: "I think we need to add
+tabs to the inventory. One for crafting materials and one for gems. Otherwise you wont
+be able to carry any loot". The Storage section of `docs/Cataclysm_GDD_v2.md` states
+the rule as it stands. The rest of this section is the reasoning as it was before that
+ruling, kept as the record of why the bag was shared at first.
+
+**They did, at first.** The Storage section had decided it and
 gave the reason: the choice about what to leave behind "only exists if everything
 competes for the same" bag.
 

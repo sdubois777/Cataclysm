@@ -66,6 +66,110 @@ by 5% of it's max defense per point."**
 
 ---
 
+## 2026-12-17 — Crafting is learned by dismantling, tiers are crafted in order up to the tier learned, a craft takes days equal to the tier it reaches, and one crafting screen has five tabs (issue #2919, crafting slice 0)
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("What Tier an Affix Can Roll At", "What a Player Can Do at the Forge", the new "Learning Recipes by Dismantling", the material table), `docs/Inventory_Screen_Design.md` (the shared-bag section marked as replaced) and `tools/tests/test_affix_tier_gate_is_stated_everywhere.py`. No code changes: this is the rulings and documentation slice of the final crafting work, and crafting slices 1 to 5 build it.
+
+### What happened
+
+**The owner ruled on 2026-11-25 (issue #2919) that crafting needs recipes learned by dismantling**, replacing the design's "any affix, any tier". The issue body holds the ruling and this log had no entry for it. A read-only report compared the design with the forge as built (at `156aeb050`) and asked eight questions; the owner and the coordinating session answered them on 2026-12-16, the owner sent an edited empire tree on 2026-12-17 that changes five crafting nodes, and the merchant's price changed the same day. This entry records all of it in one place.
+
+**The owner, verbatim, on the order of tiers (2026-12-16):** "you can't just go from t1 to t7. You should always have to go from t1 in order all the way up. This also ensure some of the nodes in the empire tree remain useful", and "if I want to put on health on an item. I have to put on t1 health, then increase it to t2, then t3, etc. Instead of just being able to slam t7 on it. The recipes allow you to craft up to whatever tier you've unlocked."
+
+**The owner, verbatim, on craft days (2026-12-16):** "should crafting an affix cost the same amount of days as tier of the affix? That makes crafting an item take a long time, but, that can be significantly reduced and sped up through the tree." The coordinating session answered yes, counting the tier reached.
+
+### Genre research
+
+Every page below was fetched and read again on 2026-12-17 by a research helper; a claim with no fetched page is marked.
+
+- **Last Epoch** ([maxroll beginner crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide), [maxroll gear walkthrough](https://maxroll.gg/last-epoch/resources/gear-walkthrough)). The item sits in one centre slot; each affix has an up arrow and an empty slot a plus sign, and one large craft button lights up when a choice is made. Each tier step needs its own shard, one press at a time. The up arrow is shown only on affixes "below tier 5": "Only Exalted items can have tier 6 and 7", though runes can reach T7 and T8.
+- **Diablo IV** ([fextralife Codex of Power](https://diablo4.wiki.fextralife.com/Codex+of+Power), [maxroll Occultist](https://maxroll.gg/d4/resources/occultist-enchanting-legendary-aspects), [fextralife Blacksmith](https://diablo4.wiki.fextralife.com/Blacksmith)). "Legendary Aspects are learned by salvaging Legendary items at the Blacksmith", into an account-wide collection that keeps the stronger roll; imprinting draws from that collection. The Occultist's enchant offers "two new stats or to keep the current stat roll". The Blacksmith screen has tabs. **Corrections to the 2026-12-16 report:** current pages describe one salvage-all, not salvage-by-rarity buttons; and no fetched page says the enchant's cost is shown or that the aspect list is filtered by slot.
+- **Path of Exile 1** ([poedb crafting bench](https://poedb.tw/us/Crafting_Bench), [forum thread 3793572](https://www.pathofexile.com/forum/view-thread/3793572)). Every bench recipe shows its cost and where it is unlocked, in one table, without group headings. Players asked for the bench to show where a missing recipe is found: "I was having a hard time finding an actual list of where to find them online."
+- **Path of Exile 2** ([poe2db Exalted Orb](https://poe2db.tw/us/Exalted_Orb)). Currency is applied from the inventory: "Right click this item then left click a rare item to apply it." That there is no confirmation step is inferred from the page saying none, not stated.
+- **Grim Dawn** ([crafting guide](https://www.grimdawn.com/guide/items/crafting), [forum](https://forums.crateentertainment.com/t/offline-list-of-known-blueprints/47267)). A blueprint is learned permanently and "any recipe you learn is automatically unlocked across all characters you create", with Normal and Hardcore kept apart; the blacksmith lists the blueprints learned. **Correction:** no fetched page says unlearned blueprints are hidden.
+
+**What the research settles:** learning a recipe by salvaging an item that has it has a shipped precedent (Diablo IV's aspects); learning is kept for the account or the mode, never per character (Diablo IV, Grim Dawn, the latter split by mode as this game's gold is); and a crafting screen shows one item with a button per affix and a single confirm (Last Epoch), with each row's cost visible (Path of Exile's bench). The loudest complaint is not being able to see what is missing, which is why the Learned tab lists unlearned entries greyed out.
+
+**What it does not settle, and is this game's own:** tiers crafted strictly in order up to a learned tier (Last Epoch climbs one tier a press but caps at T5 for everyone, with no learning); days as the price of a craft; and the chosen-enchantment's cost. Those are the owner's rulings and the judgements in the table below.
+
+### The rulings
+
+| Question | Ruling | Who |
+|---|---|---|
+| What learning gates | The chosen-affix craft offers learned affixes only, and adds them at tier 1. Raise Tier moves one tier at a time and never past the tier learned for that affix. | Owner, 2026-12-16 (this reversed the coordinating session's first answer, which gated only the chosen-affix craft) |
+| A dropped affix above its learned tier | It keeps its tier and cannot be raised until that tier is learned ("Keeps it, can't raise (Recommended)") | Owner, 2026-12-16 |
+| What dismantling teaches | Every affix on the piece, dropped or crafted: known tier = max(known + 1, the affix's tier), at most 7. Every enchantment on the piece | Owner (#2919); crafted affixes too, coordinating session, under the rule that players must not have to discover exceptions by testing |
+| Where learning is kept | Per lethality mode, beside gold ("Per mode, like gold"); a Solo Self-Found character keeps its own | Owner, 2026-12-16 |
+| Old saves | Start with nothing learned ("Start empty") | Owner, 2026-12-16 |
+| How an enchantment is learned | By its benefit row. Chosen, the drawback is drawn as a drop draws it. Set enchantments are random only. Skill enchantments can be learned | Coordinating session |
+| The chosen-enchantment craft's cost | One Aetherial Shard, 10 CR, 4 base days. *A judgement, to tune* | Coordinating session |
+| Craft days | Days equal the tier reached: adding at tier 1 takes 1 day, raising to tier N takes N days, 28 base days for one affix from nothing to T7, the same shape as the item level's 55 (owner, 2026-11-21) | Coordinating session, answering the owner |
+| Where the crafts are done | One crafting screen with five tabs: Forge, Enchanter, Jeweler, Dismantle, Learned. The owner approved mock images of the five on 2026-12-16 ("those crafting screens look incredible. I approve") | Coordinating session; the screens approved by the owner |
+| Rough Draft | A fifth affix, at the best tier a drop can roll for the run, that no craft can modify | Owner's tree text, 2026-12-17; the tier as the coordinating session read it |
+| Apprentice Smith | Raises a random affix one tier after a craft, and if the next tier is not learned, learns it. This replaces the coordinating session's 2026-12-16 answer (only affixes below their learned tier) | Owner's tree text, 2026-12-17; the coordinating session ruled that it replaces the earlier answer |
+
+### How the empire tree cuts craft days, at the owner's tree of 2026-12-17
+
+The four day nodes are unchanged by the owner's edit: `docs/Empire_Development_Tree_Final.json` at `0e4025d17` gives each the same text and points as at `156aeb050`, and `tools/generate_datatables.py` the same values. `UCataclysmForge::TreeDaysFor` applies them.
+
+| Node | Effect per point | Points | Field |
+|---|---|---|---|
+| Industrial Speed | days × (1 − 0.10 a point) | 5 | `CraftDaysReduced` |
+| Sovereign's Assembly (keystone) | days × 0.5 | 1 | `CraftDaysReducedMore` |
+| Master Craftsman | −1 day | 10 | `CraftDaysOff` |
+| Ancient Techniques | −1 day, only on an item with 4 or more affixes before the craft | 10 | `CraftDaysOffOnFullItems` |
+
+Craft days = max(1, round(days × factor − days off)), where days are the base days plus the residue's penalty days, floor(CR / 100), less any Tainted Shards.
+
+**A full item, by arithmetic, base days only, not measured.** Four affixes each from nothing to T7 (4 × 28 = 112 days) and the item level from +0 to +10 (55 days), all four affixes added first:
+
+| Nodes taken | One affix to T7 | Four affixes | Levels to +10 | Full item |
+|---|---|---|---|---|
+| None | 28 | 112 | 55 | **167** |
+| Industrial Speed 5 | 16 | 64 | 30 | **94** |
+| Industrial Speed 5 + Sovereign's Assembly | 9 | 36 | 16 | **52** |
+| Industrial Speed 3 + Master Craftsman 3 | 8 | 32 | 18 | **50** |
+| Industrial Speed 3 + Master Craftsman 3 + Ancient Techniques 3 | 8 | 28 | 10 | **38** |
+| All four at their maximum | 7 | 28 | 10 | **38** |
+
+**Every craft takes at least one day**, so a full item's 38 crafts take at least 38 days, and middling points already reach that floor on base days. The residue's penalty days come on top, and more points keep removing those. Going below 38 days would need a ruling on the one-day floor.
+
+**What the climb costs, from the built prices:** one affix from tier 1 to tier 7 is 6 Potency Crystals and 10 + 20 + ... + 60 = 210 CR for the raises, plus 5 CR to add it: 215 CR and 28 base days, against 35 CR and 7 days to add it at T7 directly as the forge is built today.
+
+### The crafting nodes the owner's edit changed
+
+| Node | Before | The owner's text of 2026-12-17 | State |
+|---|---|---|---|
+| Apprentice Smith | "upgrade a random affix to next tier" | adds "If you don't know the next tier, this trigger learns it for you." | Parked, "learned affix tier": built with crafting slice 3 |
+| Rough Draft | +5% a point, "one additional affix" | +2% a point, "(This is a 5th affix and cannot be modified)" | Parked, "fifth affix": built with the crafting work |
+| Precision Crafting | top 25% of the range | top 10% | Built (`AffixRollTopTenthChance`) |
+| Disassembly Expert | Rare and above | Masterful and above | Built (`DismantleMaterialsIncreasedMasterfulAndAbove`) |
+| Flawless Production | "become Exalted" | Exalted defined as every roll 50% above its maximum | Parked: built with the crafting work |
+
+**Rough Draft's fifth affix meets three built rules, and the slice that builds it follows these.**
+
+- **The merchant: ruled by the coordinating session on 2026-12-17, to confirm with the owner.** The merchant counts the fifth affix like any other, since the owner's formula is per affix (100 gold times its tier), so a piece with a Rough Draft fifth affix sells. The merchant's four-affix limit (#3393), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's".
+- **Imprint: not ruled; an open question for the owner.** Imprint asks for a piece with four affixes. The choices, as the coordinating session named them: "Imprint refuses a five-affix piece", "copies all five", or "copies the four it can modify".
+- **Dismantling: a judgement of the coordinating session, to confirm with the owner.** A fifth affix is dismantled like any other and teaches, by the rule that players must not have to discover exceptions by testing.
+
+### Crafting and the merchant
+
+The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level (owner, 2026-12-17, #3393). The chosen-affix craft costs a flat 250 base gold at any tier as built, so at difficulty tier 1, no residue and no forge nodes it gains 50 to 450 gold at affix tiers 3 to 7. Once crafting slice 3 adds every chosen affix at tier 1, the same craft adds 100 to the price for 250 gold.
+
+### What this slice corrects
+
+In `docs/Cataclysm_GDD_v2.md`: the gate sentence "Crafting has no tier gate at all"; the paragraph saying the Potency Crystal "may take it to T7 at any difficulty tier"; the Deterministic Affix and Upgrade Affix Tier rows; "Eighteen operations" (Combine is the nineteenth row); "The last three" residue tools (Combine is now last); the Chaos Stabilizer's "next craft" in two places (it is chosen on a craft's own press and spent by it); Disassembly Expert's "Superb and above". In `docs/Inventory_Screen_Design.md`: "Crafting materials share the bag", replaced on 2026-11-22. The 2026-11-22 entry headed "giving up the affix the player chooses" below stays as written, since a merged entry is not edited; its replacement is the 2026-12-09 entry.
+
+**Not corrected here, because they are in generated data or code:**
+- The design workbook's Crafting and Forge sheets, which `game/Data/CraftingMaterials.csv` and `game/Data/ForgeOperations.csv` are generated from: the Chaos Stabilizer's "next craft", the Deterministic Affix's "5 CR per tier of affix" and "1 day per tier of affix", Upgrade Affix Tier's "1(current affix tier)" days, and the Potency Crystal's "No difficulty tier gate; cost is the limit". The workbook is held by another branch; crafting slice 3 changes these with the rules they describe.
+- `UCataclysmEmpireMapLayout::ForgeButtonBrief`, which names only upgrade and combine, and the J4 comment in `CataclysmEmpireTree.h`: crafting slice 1, with the screen.
+
+### Not decided here
+
+Bulk dismantling ("all carried of rarity X or lower"), the stash screen, the walkable capital and its NPCs, and the unbuilt crafting nodes parked on #2897.
+
+---
+
 ## 2026-12-17 — The owner's edit of the empire upgrade tree: a reduced walk never goes below half the dungeon's base depth, Tactical Entry halves the floors of a dungeon of 50 or more, and seven nodes wait for systems the game does not have
 
 **What happened.** The owner rewrote 25 node texts in `docs/Empire_Development_Tree_Final.json` and asked for the
