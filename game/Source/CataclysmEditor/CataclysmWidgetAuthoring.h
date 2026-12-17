@@ -7,6 +7,7 @@
 #include "Templates/SubclassOf.h"
 #include "CataclysmWidgetAuthoring.generated.h"
 
+class UFont;
 class UWidget;
 class UWidgetBlueprint;
 
@@ -132,4 +133,22 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Widget Authoring")
 	static bool CompileAndSave(UWidgetBlueprint* Blueprint);
+
+	/**
+	 * Make a font from a TrueType file, and save it: a font face holding the file's bytes, named `FaceName`, and a
+	 * runtime font named `FontName` whose default typeface has that face as its one entry, named "Regular". A text
+	 * block that names the font and no typeface draws with that entry.
+	 *
+	 * NOT THROUGH THE IMPORT FACTORY. `UFontFileImportFactory` reaches Slate while it imports, and the commandlet
+	 * `tools/run_editor_python.py` starts has no Slate application: an import of a TrueType file from
+	 * `tools/generate_crafting_screen_assets.py` stopped the editor with "Assertion failed:
+	 * CurrentApplication.IsValid()" (crafting screen slice 1's first window, 2026-12-17). This does what that factory
+	 * does for one file, without asking anything.
+	 *
+	 * @return the font, or null when the file could not be read or either asset could not be saved; the editor log
+	 *         says which
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Widget Authoring")
+	static UFont* CreateFontFromFile(const FString& PackagePath, const FString& FontName, const FString& FaceName,
+									 const FString& FontFile);
 };

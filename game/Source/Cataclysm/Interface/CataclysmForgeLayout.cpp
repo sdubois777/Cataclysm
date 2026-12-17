@@ -41,7 +41,7 @@ const TCHAR* UCataclysmForgeLayout::CancelText = TEXT("Cancel");
 TArray<ECataclysmCraftTab> UCataclysmForgeLayout::CraftTabs()
 {
 	return {ECataclysmCraftTab::Forge, ECataclysmCraftTab::Enchanter, ECataclysmCraftTab::Jeweler,
-			ECataclysmCraftTab::Dismantle};
+			ECataclysmCraftTab::Dismantle, ECataclysmCraftTab::Learned};
 }
 
 FString UCataclysmForgeLayout::TabName(ECataclysmCraftTab Tab)
@@ -54,6 +54,8 @@ FString UCataclysmForgeLayout::TabName(ECataclysmCraftTab Tab)
 		return TEXT("Jeweler");
 	case ECataclysmCraftTab::Dismantle:
 		return TEXT("Dismantle");
+	case ECataclysmCraftTab::Learned:
+		return TEXT("Learned");
 	case ECataclysmCraftTab::Forge:
 	default:
 		return TEXT("Forge");
@@ -91,6 +93,8 @@ TArray<ECataclysmCraftFamily> UCataclysmForgeLayout::FamiliesOn(ECataclysmCraftT
 		return {ECataclysmCraftFamily::Sockets, ECataclysmCraftFamily::Combine};
 	case ECataclysmCraftTab::Dismantle:
 		return {ECataclysmCraftFamily::Dismantle};
+	case ECataclysmCraftTab::Learned:
+		return {ECataclysmCraftFamily::Learned};
 	case ECataclysmCraftTab::Forge:
 	default:
 		return {ECataclysmCraftFamily::ItemLevel, ECataclysmCraftFamily::Affixes, ECataclysmCraftFamily::Residue};
@@ -127,6 +131,8 @@ FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
 		return TEXT("COMBINE (NO PIECE NEEDED)");
 	case ECataclysmCraftFamily::Dismantle:
 		return TEXT("DISMANTLE");
+	case ECataclysmCraftFamily::Learned:
+		return TEXT("LEARNED");
 	case ECataclysmCraftFamily::ItemLevel:
 	default:
 		return TEXT("ITEM LEVEL");
@@ -139,6 +145,11 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	if (Family == ECataclysmCraftFamily::Combine)
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
+	}
+	// LEARNED NEEDS NO PIECE EITHER, and is empty whatever is chosen, because learning is not built yet.
+	if (Family == ECataclysmCraftFamily::Learned)
+	{
+		return TEXT("Nothing is learned yet. Learning by dismantling is not in the game yet.");
 	}
 	if (!bHasChosen)
 	{

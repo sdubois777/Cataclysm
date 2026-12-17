@@ -115,9 +115,10 @@ struct FCataclysmForgeGemCombineAction
 };
 
 /**
- * The crafting screen's tabs, in the order they are shown. Crafting slice 1, issue #2919: the approved mocks' five tabs
- * less Learned, which waits for learning (crafting slice 2). A tab only chooses which actions are shown; every action is
- * handled as it was before tabs existed.
+ * The crafting screen's tabs, in the order they are shown: the approved mocks' five. A tab only chooses which actions are
+ * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until learning exists: its one
+ * family offers no action, so it shows its heading and the reason (the coordinating session, 2026-12-17, the plan for
+ * the properly built screens).
  */
 enum class ECataclysmCraftTab : uint8
 {
@@ -125,6 +126,7 @@ enum class ECataclysmCraftTab : uint8
 	Enchanter,
 	Jeweler,
 	Dismantle,
+	Learned,
 };
 
 /** The kinds of action the screen groups under a heading, each on one tab. Crafting slice 1, issue #2919. */
@@ -138,6 +140,8 @@ enum class ECataclysmCraftFamily : uint8
 	Sockets,
 	Combine,
 	Dismantle,
+	/** What dismantling has taught. No action yet: learning is not built. */
+	Learned,
 };
 
 /**

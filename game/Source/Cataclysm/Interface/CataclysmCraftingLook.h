@@ -7,63 +7,48 @@
 #include "Interface/CataclysmInventoryScreen.h"
 
 /**
- * How the crafting screen looks: one place for its colours and sizes, so its tabs read alike and the merchant can take
- * the same look later. Crafting slice 1, issue #2919; the five mock images the coordinating session approved on
- * 2026-12-16 are the target.
+ * The colours and sizes the crafting screen's C++ sets while it runs: a tab's two colours, a heading's and a greyed
+ * row's words, and their sizes. Everything else about how the screen looks is in its Widget Blueprints, written by
+ * `tools/generate_crafting_screen_assets.py` from `tools/crafting_screen_spec.py`.
  *
- * EVERY COLOUR COMES FROM THE INVENTORY SCREEN'S CONSTANTS (`UCataclysmInventoryScreen`): its panel, its edge and its
- * ink. Nothing here writes a colour of its own as a hex string, so the two screens cannot drift apart
- * (`tools/tests/test_the_crafting_screen_takes_its_colours_from_the_inventory_screen.py`). The shades below are those
- * colours at a lower opacity, or mixed with each other.
+ * THE MOCKS' PALETTE (`docs/DECISIONS.md`, 2026-12-17, the crafting screen built to match the approved mocks). Its
+ * panel, edge, ink and greyed grey are the inventory screen's (`UCataclysmInventoryScreen`), read from there. The
+ * mocks add a grey for headings and the tabs not shown; it is written here once, and
+ * `tools/tests/test_the_crafting_screen_takes_its_colours_from_the_mocks.py` checks every colour here against the
+ * specification's.
+ *
+ * SIZES ARE THE MOCKS' PIXELS, turned into Slate font points by `PxToPoints`. A Slate font size is in points at 96 dots
+ * an inch, so one point is 4/3 of a pixel and a 16 px line is 12 points. That is read from the engine's convention and
+ * measured from a capture in crafting screen slice 1, not assumed to be exact.
  *
  * A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: the module is built as a unity build, which joins its .cpp files, and two
- * anonymous namespaces holding one name collide (`tools/tests/test_no_two_files_share_an_anonymous_helper.py`). Every
- * size here is a look, and a judgement, read off the mocks at 1920 by 1080.
+ * anonymous namespaces holding one name collide (`tools/tests/test_no_two_files_share_an_anonymous_helper.py`).
  */
 namespace CataclysmCraftingLook
 {
-	constexpr float TitleFontPx = 26.0f;
-	constexpr float TabFontPx = 18.0f;
-	constexpr float HeadingFontPx = 12.0f;
-	constexpr float RowFontPx = 16.0f;
+	/** Slate points per CSS pixel: 72 / 96. */
+	constexpr float PxToPoints = 0.75f;
+
+	/** The mocks' `.head`, `.why` and `.row` text, in pixels. */
+	constexpr float HeadingFontPx = 13.0f;
 	constexpr float ReasonFontPx = 13.0f;
-	constexpr float PreviewFontPx = 15.0f;
-	constexpr float ButtonFontPx = 18.0f;
-	constexpr float GoldFontPx = 18.0f;
+	constexpr float RowFontPx = 16.0f;
 
-	constexpr float ColumnGapPx = 24.0f;
-	constexpr float CardPaddingPx = 18.0f;
+	/** The space above a heading and under a row, in pixels: the mocks' `.head` margin and a row's gap. */
+	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;
-	constexpr float HeadingGapPx = 12.0f;
-	constexpr float ButtonPaddingPx = 10.0f;
-	constexpr float RulePx = 1.0f;
 
-	/** What share of the screen's width each column takes: the pieces, the item card, the actions. */
-	constexpr float PiecesShare = 0.22f;
-	constexpr float CardShare = 0.32f;
-	constexpr float ActionsShare = 0.46f;
-
-	/** The opacity of a heading and of a row that cannot be pressed, over the ink. */
-	constexpr float HeadingOpacity = 0.6f;
-	constexpr float GreyedOpacity = 0.42f;
+	/** The mocks' grey: headings, a tab not shown, a piece's slot and level. */
+	inline const TCHAR* GreyHex = TEXT("8A949F");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
 	inline FLinearColor Ink() { return UCataclysmInventoryScreen::InkColour(); }
+	inline FLinearColor Grey() { return UCataclysmCombatOverlay::ColourFromHex(GreyHex); }
 
-	inline FLinearColor InkAt(float Opacity)
-	{
-		FLinearColor Out = Ink();
-		Out.A = Opacity;
-		return Out;
-	}
+	/** A row that cannot be pressed, and its reason: the inventory's empty-cell grey, the mocks' `.off`. */
+	inline FLinearColor Greyed() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::EmptyCellHex); }
+	inline FLinearColor Heading() { return Grey(); }
 
-	inline FLinearColor Heading() { return InkAt(HeadingOpacity); }
-	inline FLinearColor Greyed() { return InkAt(GreyedOpacity); }
-
-	/** A button's face: the panel lifted towards the edge by `Share`, so it is one of the two colours and no third. */
-	inline FLinearColor Face(float Share) { return FLinearColor::LerpUsingHSV(Panel(), Edge(), Share); }
-	inline FLinearColor ButtonNormal() { return Face(0.35f); }
-	inline FLinearColor ButtonHovered() { return Face(0.6f); }
-	inline FLinearColor ButtonPressed() { return Face(0.15f); }
+	inline float Points(float Px) { return Px * PxToPoints; }
 }

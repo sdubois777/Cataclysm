@@ -222,8 +222,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Creation")
 	FLinearColor UnavailableColour = FLinearColor(0.44f, 0.47f, 0.51f, 1.0f);
 
-	/** Writes the current state into the two bound widgets, if they exist. */
-	void RefreshDisplay();
+	/** Writes the current state into the two bound widgets, if they exist. Virtual so the crafting screen's tab
+	 *  (`UCataclysmCraftTab`) can also show its underline. */
+	virtual void RefreshDisplay();
 
 private:
 	/** Bound to the button's click. Forwards to `Press`. */

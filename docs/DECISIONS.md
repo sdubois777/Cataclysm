@@ -75,6 +75,257 @@ shrinking Hollow's walk minimum, half its base depth, falls with it, and that no
 
 ---
 
+## 2026-12-17 — A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's
+
+**What happened.** The entry "At tier 1, Legendary and Herald enemies have half their health and energy shield and
+deal half their damage" (2026-12-16, below) recorded a finding for the owner: a summoned guard is weaker than a
+creature placed at its rung. The owner answered on 2026-12-17, verbatim: "Raise them at their own rarities strength".
+The coordinating session then asked whether creatures raised in place, not summoned, should be built the same way, and
+the owner answered "yes" the same day. The owner also said the player's minions feel almost too strong early. Nothing
+here touches the player's minions.
+
+**A correction to that finding.** It said a summoned guard "is built as a Common of its kind". That was true of the
+guard it measured and is not true of every summon. Royal Guard, the Demon Prince and Epidemic's Plague Lord called
+`SpawnPlacedCreature` without a rung, so `ApplyDesignedStats` built the creature at its kind's own setting, which in a
+dungeon is a fresh rarity roll. The creature was built from the rolled rung's score and then raised to its summon rung,
+which multiplied those figures by the summon rung's ratio. The roll is usually Common. When it landed above the summon
+rung, the creature was built from a higher score than its own, so this change also lowers a summon of that kind.
+
+**What changed: the three summons.** Each passes its summon rung as `SpawnPlacedCreature`'s third argument:
+
+- Royal Guard's guards: the summoner's rung plus one, at most Herald (3).
+- The Demon Prince: Herald (3).
+- Epidemic's Plague Lord: Herald (3).
+
+`ApplyDesignedStats` sets the rung before it builds, so the creature is built from its own rung's score on the floor,
+draws that rung's modifiers, and arrives whole. The `SetRarityStep` and `DrawModifiersForRarity` calls after the spawn
+are removed. A summon no longer makes a rarity roll, so a test that seeds the rarity roll (`RarityRollSeed`) draws its
+later rolls in a different order; no test on these three rules seeds it.
+
+**What changed: the six raises.** Six rules raise a creature that is already on the floor. Each called `SetRarityStep`
+alone, which kept the figures its old rung's score built and multiplied them by the new rung's ratio. Each now calls
+`ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength`, which sets the rung and multiplies the creature's starting
+health, attack damage and armour by what the score builds at the new rung over what it builds at the old one, on the
+same floor:
+
+- At the start of a floor: Those in the Dark's dark floor, the Plaguebearer, Soul Chains' bearers and Infernal Seals'
+  bearers.
+- During a fight: Volatile Evolution and Blood-Forged Champions.
+
+When the score cannot build the creature (a table is missing, or the creature has no archetype row), only the rung
+changes, which is what every one of these did before. A figure the score builds as nought at the old rung (an Imp's
+armour) is left as it is.
+
+**The three bearers draw their new rung's modifiers.** The Plaguebearer, Soul Chains' bearers and Infernal Seals'
+bearers were raised with no modifier draw, so a Common raised to Elite carried none of an Elite's modifiers, while the
+dark floor, Volatile Evolution and Blood-Forged Champions drew theirs. The coordinating session asked the owner on
+2026-12-17, verbatim: "Should those three raises also draw the new rarity's modifiers? And should a creature affected
+by Nothing Is Forgotten keep its share of health when raised mid-fight?" The owner answered, verbatim: "yes and yes".
+Each of the three
+now calls `ACataclysmDungeonGameMode::DrawABearersNewModifiers` after the raise.
+
+The draw is SEEDED from the floor, as the floor-start draw for placed creatures is (#2669): the floor plan's seed
+mixed with the bearer's place in the floor's creature list (`FloorEnemies`) and a salt of its own,
+`RaisedBearerModifiersSalt` ("mb"). The same dungeon seed gives the same bearer the same modifiers. A bearer that is
+not in that list draws from its identity and the clock, as every creature made during play does. A bearer that was
+already at its rung is not raised and gains nothing, because the draw fills only the shortfall.
+
+**The two raises during a fight keep each pool's share, not its amount.** Ruled by the owner, relayed by the
+coordinating session on 2026-12-17: a creature at 40% health stays at 40% when its maximum changes. Until now
+Volatile Evolution and Blood-Forged Champions kept the amount of health and energy shield, held to the new maximum, so a
+raised creature was proportionally more wounded than before it rose. Now a creature at 40% of its old maximum is at
+40% of its new one, which is more health than it had. `DungeonGameModePoolSharesOf` reads both shares before the raise,
+which refills both pools, and `DungeonGameModePutPoolSharesBack` sets each pool to its share of the new maximum
+afterwards. Blood-Forged Champions puts Carrion Feast's and Famished Beasts' health shares back before the pool shares,
+in the same order as before.
+
+**Nothing Is Forgotten: the owner's second "yes" changes no code, because the case cannot happen in shipped play.**
+Nothing Is Forgotten feeds only the final floor's Gatekeeper (`FeedTheFinalBoss`; "THE FINAL BOSS ONLY" in the row's
+ruling), and a floor's boss Gatekeeper stands at rung 4, `ACataclysmEnemyCharacter::FirstBossRarityStep` (issue #3047).
+Volatile Evolution and Blood-Forged Champions both stop at Herald, rung 3 (`VolatileEvolutionRungAfter`,
+`BloodForgedChampionsRungAfter`), so neither raises that Gatekeeper. The only way to reach the case is a Gatekeeper
+rung set by hand (`GatekeeperRarityStep` of 0 or more; it ships as -1), a test or play-test setting. There, after
+either raise, `ApplyNothingIsForgottenFigures` adds the void's health to the new maximum and fills health, as it does
+when it first feeds the boss. The question presented the case as reachable; that was the coordinating session's error,
+not the owner's. THE OWNER'S ANSWER STANDS FOR THE CASE: if a later change lets a raise during a fight reach the
+creature Nothing Is Forgotten fed, that creature keeps its share of health rather than being filled. No test is added.
+
+**How much it changes.** The score rises by about the same amount at each rung, so the change is largest on the first
+floors. From `game/Tests/EnemyStrength/ExpectedFigures.csv`, an Imp at tier 1 in a 12-floor Basic dungeon:
+
+| Floor | Common score | Elite score | Legendary score | Herald score |
+|---|---|---|---|---|
+| 1 | 24 | 43 | 62 | 82 |
+| 12 | 365 | 384 | 403 | 422 |
+
+A Herald summon built from a Common roll has 82 / 24 = 3.42 times the health and damage on floor 1 after this change,
+and 422 / 365 = 1.16 times on floor 12. A Common raised to Elite has 43 / 24 = 1.79 times on floor 1 and
+384 / 365 = 1.05 times on floor 12.
+
+**With the tier-1 cut.** All three summons are Legendary or Herald, on the Monsters team. At tier 1 they are halved
+once, as a creature placed at their rung is. A raised creature that reaches Legendary or Herald is halved once in the
+same way. This change moves only what the cut is applied to.
+
+The test that a Royal Guard's guard has a larger pool than its Elite summoner
+(`AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`) stays pinned at tier 2, ruled by the coordinating session on
+2026-12-17. At tier 1 a halved Legendary can be smaller than an Elite: an Imp on floor 12 has 120.69 maximum health at
+Legendary against 124.32 at Elite. Its comment now gives that reason.
+
+**Not changed here.**
+
+- The Gatekeeper's Imps are spawned as Commons with the Imp class's fixed figures, not the floor's score. A finding for
+  the owner.
+- These summons were already built at their own rung, and are unchanged: The Reaper, the War squads, Pandora's Box and
+  War Banner waves, Echoes of the Past, Obsidian Sarcophagi's guards and lord, Luxury Hoarders' guards, the Unstable
+  Portal's mini-boss, Warzone allies, Cryptquake, Grave Tide, Vengeful Wraiths, the Haunting copy and Divine
+  Resurgence.
+- A creature saved before this change keeps its saved health and energy shield until it dies, because a load writes
+  the saved maximums back.
+
+**Tests.**
+
+- Unreal, new, in `CataclysmDungeonModifierEffectsTests.cpp`. Each checks that a creature's stored starting health and
+  attack damage are what its rung's score builds on its floor, with a control that the Common score's figures differ
+  from those by a hundred times the tolerance.
+  - `Cataclysm.DungeonModifierEffects.ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ADemonPrinceIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.APlagueLordIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`: a Demon Prince at tier 1.
+    Its maximum health is its own rung's score times its ratio, its modifiers and its commander's multiplier, halved
+    once.
+  - `Cataclysm.DungeonModifierEffects.ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore`
+  - `Cataclysm.DungeonModifierEffects.APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - These three also check that each raised bearer carries at least its new rung's count of modifiers.
+  - `Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers`: the same floor of
+    the same seed, built twice, gives each of the four bearers the same modifiers, and each bearer's drawn row is the
+    one the test works out from the floor plan's seed, the bearer's place and `RaisedBearerModifiersSalt`. Each pool
+    held 18 rows in the measured run, so a draw seeded another way matches all four by chance once in about 105,000.
+  - `Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`: a Succubus
+    wounded to half its health and two fifths of its energy shield keeps both shares.
+  - `Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` (tier 2): the
+    same, at two fifths of each pool.
+  - `Cataclysm.DungeonModifierEffects.ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`: an Imp whose starting
+    health was doubled is twice the Elite score's after it mutates.
+- Unreal, changed and renamed, because they asserted the amount was kept:
+  - `AWoundedCreatureRisesARungAndKeepsTheHealthAndShieldItHad` is now
+    `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad`.
+  - `ARisingChampionKeepsTheHealthAndShieldItHad` is now `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`.
+- Python, new: `tools/tests/test_summons_are_built_at_their_own_rung.py` checks that each of the three spawns passes
+  its rung and is not raised with `SetRarityStep` afterwards; that each of the six raises calls
+  `RaiseAtItsNewRungsStrength` and not `SetRarityStep`; and that the two raises during a fight read the pool shares
+  before the raise and put them back after it; and that each of the three bearers draws its new rung's modifiers after
+  the raise.
+
+**Measured**, on commit 459407800 of `fix/summons-built-at-their-own-rarity`, with `python tools/unreal_build.py`:
+
+- The two groups: `Tests: 962 tests performed, 962 succeeded, 0 failed`; `Cataclysm.DungeonModifierEffects.` 850,
+  `Cataclysm.SaveLoad.` 112; `Test saves: 1125 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7702 tests performed, 7702 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left
+  behind`. The run before this branch wrote 1462; the twelve new tests wrote the other nine, counted from the running
+  total each test logs at its end.
+- Seven guard proofs (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`). Each failed exactly the tests
+  named below with the break in, and with the line restored the group ran 850 tests and all 850 passed:
+
+  | Break | Tests that failed with it in |
+  |---|---|
+  | Royal Guard's guard spawned at rung 0 | `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore`, `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`, `NoGuardArrivesAboveHerald` |
+  | Demon Prince spawned at rung 0 | `ADemonPrinceIsBuiltFromTheHeraldRungsScore`, `AKillDealtByAMinionUnderConduitBringsOne`, `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`, `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+  | Plague Lord spawned at rung 0 | `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord`, `APlagueLordIsBuiltFromTheHeraldRungsScore` |
+  | A raise built its new figures at the old rung | `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore` |
+  | A raise during a fight put health back full | `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`, `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad` |
+  | The Plaguebearer's draw was given no creature | `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore` |
+  | Raised bearers' draws seeded from the clock | `SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers` |
+
+**Judgements.** Three, all mine, labelled as such:
+
+- A raise multiplies the starting figures by the ratio of the two rungs' scores rather than writing the new rung's
+  figures over them. A creature the floor built at its rung ends on exactly the new rung's figures either way. The
+  difference is a creature whose starting figures a rule has multiplied (an Abyssal Rift hunter, a boss arena's
+  creatures): the ratio keeps that multiplier, and an overwrite would drop it.
+- When the score cannot build the creature, the raise changes only its rung, as before.
+- A raised bearer's modifier seed uses its place in the floor's creature list (`FloorEnemies`), because a bearer is
+  chosen after the floor is placed and no placement index is kept on the creature. The same dungeon seed builds the
+  same list in the same order, so the draw repeats; the coordinating session asked only that the draw be seeded as the
+  floor-start draw is.
+
+The owner ruled the summons, the raises, the pool-share rule and the bearers' modifier draw. The coordinating session
+ruled the tier-2 pin and recording Nothing Is Forgotten as unreachable.
+
+---
+
+## 2026-12-17 — The crafting screen is built as styled Widget Blueprints that a script rebuilds from the approved mocks' numbers, with the Learned tab as its fifth (crafting screen slice 1)
+
+**Affects:** the new `tools/generate_crafting_screen_assets.py`, `tools/crafting_screen_spec.py` and `tools/compare_crafting_mocks.py`; the new `UCataclysmCraftTab` (`CataclysmCraftTab.h`, `.cpp`); `CataclysmForgeWidget`, `CataclysmForgeLayout`, `CataclysmCraftingLook.h`, `CataclysmChoiceButton.h`, `CataclysmPlayerController.h` and the development-only `Cataclysm.ForgeShots` command; `tools/generate_interface_assets.py`, which no longer makes `WBP_Forge`; `tools/requirements.txt`, which gains Pillow. The design document's "Learning Recipes by Dismantling" section gains a paragraph, "Built as styled screens".
+
+**Files deleted:** `tools/tests/test_the_forge_screen_is_generated_with_its_bindings.py` and `tools/tests/test_the_crafting_screen_takes_its_colours_from_the_inventory_screen.py`, replaced by `test_the_crafting_screen_is_generated_with_its_bindings.py` and `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`.
+
+### Why
+
+The owner, on 2026-12-17, after seeing the crafting screen that slice 1 of issue #2919 built: "I want the crafting screens to look like the mock ups. Right now the way we're building screens is the stand in primitive way. I want these ones to be built the correct fancy way so they look good." The screen worked, but it was laid out in C++ at run time around an unstyled `WBP_Forge`, with flat colours and the engine's default font sizes, and it did not look like the five mocks the owner approved on 2026-12-16.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Where the crafting screen's layout and style are written | In `tools/generate_crafting_screen_assets.py`, which builds `WBP_CraftingScreen` and `WBP_CraftTab`, styles every widget from `tools/crafting_screen_spec.py`, and deletes and rebuilds both on every run. An edit made in the designer is overwritten by the next run | The coordinating session, 2026-12-17 (answer A), on the owner's words above |
+| Whether that changes the rule for other screens | No. `tools/generate_interface_assets.py` still makes a screen once, never styles it and never rebuilds it. **The crafting screens are a recorded exception**, stated in both generators' header comments | The coordinating session, 2026-12-17 (answer A) |
+| Common UI | Not used for now. The screen is a plain `UUserWidget` with BindWidget, as every other screen is | The coordinating session, 2026-12-17 (answer C) |
+| The order of the work | Slice 1 is the frame: the panel, title, tabs, gold, columns, rules, card frame and the two buttons. Slice 2 is the pieces column's rows and the card's lines; slice 3 the action rows with their material, gold and days columns. Each slice ends with captures set beside the mocks and every difference listed, and the coordinating session sends slice 1's to the owner before slice 2 starts | The coordinating session, 2026-12-17 (answer D) |
+| The palette | The mocks' thirteen colours, in `tools/crafting_screen_spec.py`. The four the mocks took from the inventory screen (panel, edge, ink, the empty cell's grey) must still equal its constants; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py` checks it. **This replaces the slice 1 entry's rule** that the screen takes every colour from the inventory screen and has none of its own | This session, following the approved mocks |
+| The colours of a hovered button and a hovered tab | `262E36` for a plain button, `44372A` for the confirm, `12181C` for a tab: each a step lighter than its face. The mocks are still pictures and show no hover. **A judgement** | This session |
+| The fifth tab, Learned | Shown now, empty: its heading and the reason "Nothing is learned yet. Learning by dismantling is not in the game yet.", greyed, whatever piece is chosen | The coordinating session's acceptance of the plan, 2026-12-17 |
+| The font | Selawik, Microsoft's font made to match Segoe UI, which the mocks name and which a game may not ship. Its licence file opens "Copyright 2015, Microsoft Corporation (www.microsoft.com), with Reserved Font Name Selawik." and "This Font Software is licensed under the SIL Open Font License, Version 1.1." Its regular and semibold files have a glyph for every character the screen prints: printable ASCII, the em dash, the right single quotation mark and the mocks' middle dot. It has no arrow (U+2192), which appears only in `ForgeOperations.csv`'s `Note` column, which no C++ reads; the engine's Roboto has no arrow either. `test_the_crafting_font_ships_with_its_licence_and_covers_the_screen.py` checks all of this. The two files, `selawk.ttf` and `selawksb.ttf`, are in `game/SourceArt/Fonts/Selawik/` with the licence as `OFL.txt`, from release 1.01 (`Selawik_Release.zip`, 530,652 bytes), downloaded with the user's permission | The coordinating session, 2026-12-17 (answer B), on that check |
+| How the fonts become assets | One font asset per weight, `F_Selawik_Regular` and `F_Selawik_Semibold`, each holding one face, made by the generator the first time it runs through a new editor function, `UCataclysmWidgetAuthoring::CreateFontFromFile`. Not through the engine's TrueType import factory: it reaches Slate, which the commandlet the generator runs in does not have, and the first window's import stopped the editor with "Assertion failed: CurrentApplication.IsValid()". A text block names the asset and leaves the typeface name empty, which Slate reads as the font's first entry, so no script edits a composite font | This session |
+| Font size | The mocks' CSS pixels times 0.75, because Slate sizes a font in points at 96 dots per inch. To be checked against the captures | This session |
+| Pillow | Added to `tools/requirements.txt` for `tools/compare_crafting_mocks.py`, which reads and writes PNG images. The standard library has no image decoder. Not in `sim/` | The coordinating session, 2026-12-17 |
+
+### The merchant and a Rough Draft fifth affix: confirmed by the owner
+
+The 2026-12-17 entry on crafting slice 0 recorded a ruling by the coordinating session, "to confirm with the owner": the merchant prices a Rough Draft fifth affix like any other affix, at 100 gold times its tier, and the merchant's four-affix limit ([#3393](https://github.com/sdubois777/Cataclysm/issues/3393)), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's". **The owner confirmed it on 2026-12-17**, answering "yes" to the coordinating session's question "does the merchant ruling stand as built?". The merged slice 0 entry is not edited; this records the confirmation. Nothing in this slice changes the merchant: the limit changes with the slice that builds Rough Draft.
+
+### What is not like the mocks yet
+
+- **The rows.** The pieces and the actions are still `WBP_ChoiceButton` rows made at run time, as before. Slices 2 and 3 replace them.
+- **The Close button.** The mocks draw none. It stays so a mouse can close the screen; Escape and the forge's key close it too.
+- **The stones line** under the pieces column, which says how many upgrade stones are carried. The mocks show stones in the action rows instead; it moves there in slice 3.
+
+### The captures beside the mocks
+
+Taken in the editor window on `3be0fea5a` at 1920 by 1080, one per tab, and set beside the mocks by `tools/compare_crafting_mocks.py`. Its measurements, the same on all five tabs unless stated:
+
+| What | Mock | Capture | Why, and what happens to it |
+| :-- | :-- | :-- | :-- |
+| The panel's frame, left, top, right, bottom | 80, 60, 1839, 1019 | 81, 61, 1838, 1018 | One pixel inside on each side: the brush draws its two-pixel outline inside its box, and the mock's border sits outside the panel's box. Kept; it is one pixel |
+| The columns' top rules | y 151 | y 154 | The top row is three pixels taller, because of the Close button, which the mocks do not have |
+| The rule over the preview | moves with the rows, y 812 to 989 | y 892 on every tab | The preview sits at the foot of the actions column whatever the rows above it. Slice 3, which builds the action rows, decides whether it follows them |
+| The card's frame | x 522, on the line y 400 | not found | The capture's card is sized to its one block of text and ends above y 400, so the probe's line misses it. Slice 2 gives the card its lines |
+| The confirm button's right edge | x 1805 | x 1805, read from the pixels | The same place. The probe missed it because the one-pixel frame is drawn blended with the button's face, `#564A37` where the mock has `#6B5A42`: the frame is fainter than the mock's. Slice 2 or 3 decides whether to draw it two pixels wide |
+| The panel's colour | `#090E11` | `#0A0E11` | One step in one channel |
+| The colour behind the panel | `#05080A` | `#05080A` | None |
+
+**The font is Selawik.** The capture's title, "Cataclysmic Forge", is 233 by 28 pixels of ink; Selawik Semibold drawn at 28 pixels by the same rasteriser (FreeType, through Pillow) is 233 by 28 and correlates 1.000 with it, against 0.790 for Roboto Bold. So the font asset made from the file's bytes is the one drawn, and 28 pixels times 0.75 gives 21 points, which Slate draws at 28 pixels: the conversion holds.
+
+**What the eye finds that the table does not.** The frame, the title, the five tabs with the shown one underlined, the gold, the columns' rules, the card's frame, the preview's rule and the two buttons are where the mocks put them and in their colours. Not yet like the mocks, as planned: the pieces and the actions are still `WBP_ChoiceButton` rows, plain grey bars, until slices 2 and 3; the card holds one block of text rather than the mock's lines; the Learned tab shows its heading and reason, not the mock's lists, until learning exists; Close and the stones line are there and the mocks have neither.
+
+### Evidence
+
+| What | Result |
+| :-- | :-- |
+| The Python suite, once, on `4a67cfb67` | "12481 passed, 11 skipped in 1261.11s"; the JUnit file 12,492 tests, 0 failures, 0 errors, 11 skipped |
+| The readers of development `2f63a2faa`, merged as `18a3ac602` | 366 files: "7962 passed, 6 skipped" |
+| The crafting screen tests, `Cataclysm.ForgeScreen.` | "Tests: 10 tests performed, 10 succeeded, 0 failed" |
+| The whole Unreal run | "Tests: 7692 tests performed, 7692 succeeded, 0 failed"; "Test saves: 1462 written and deleted, 0 left behind" |
+| C1, Python: `CataclysmCraftingLook.h`'s grey one step from the mocks' | PROVED, exactly `test_every_colour_the_look_writes_is_the_mocks` and `test_the_look_says_the_mocks_grey_and_the_pixel_to_point_scale` |
+| C2, Python: the specification's grey one step from the look's | PROVED, the same two |
+| P1, C++: the Learned tab's reason changed | PROVED: "10 tests performed, 9 succeeded, 1 failed: TheLearnedTabIsShownEmptyWithItsReason", restored 10 of 10 |
+| P2, C++: the confirm button's bound label given the message's words | PROVED: "10 tests performed, 9 succeeded, 1 failed: TheGeneratedScreenFillsItsBoundWidgets", restored 10 of 10 |
+
+The first editor window, on `9769cb568`, stopped at the generator: the TrueType import crashed the commandlet, as "How the fonts become assets" above says. Nothing it ran is counted here.
+
+---
+
 ## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
 
 **Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
@@ -1109,6 +1360,8 @@ A summoned guard is built as a Common of its kind from the floor's Common score 
 
 - Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
 - Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+**Answered for the three summons on 2026-12-17.** The owner ruled "Raise them at their own rarities strength"; see the entry "A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's", above. That entry also corrects "built as a Common": a summon was built from a fresh roll's rung, usually Common. The owner then ruled the same for creatures raised in place, and that entry covers them too.
 
 ### Judgements
 
