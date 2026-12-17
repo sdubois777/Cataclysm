@@ -778,6 +778,59 @@ bool UCataclysmGameInstance::LearnAffixTierFor(const UObject* WorldContext, FNam
 	return true;
 }
 
+bool UCataclysmGameInstance::LearnedEnchantmentsBy(const UObject* WorldContext, TArray<FName>& OutLearned)
+{
+	OutLearned.Reset();
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		OutLearned = State->GetOwnLearnedEnchantments();
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	OutLearned = Account->LearnedEnchantments;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnEnchantmentFor(const UObject* WorldContext, FName Positive, bool& bOutIntoTheAccount)
+{
+	bOutIntoTheAccount = false;
+	ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr || Positive.IsNone())
+	{
+		return false;
+	}
+	// Each row once, and the record sorted by its text so a save writes it the same way whatever order it was learned in.
+	auto Learn = [Positive](TArray<FName>& Record)
+	{
+		Record.AddUnique(Positive);
+		Record.Sort(FNameLexicalLess());
+	};
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		Learn(State->EditOwnLearnedEnchantments());
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	Learn(Account->LearnedEnchantments);
+	bOutIntoTheAccount = true;
+	return true;
+}
+
 bool UCataclysmGameInstance::SpendGoldOnCreditFor(const UObject* WorldContext, int64 Price, int64 Allowance,
 												  bool bRepaidDaily, bool& bOutFromTheCharacter, int64& OutOwed)
 {

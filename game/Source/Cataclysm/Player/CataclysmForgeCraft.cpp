@@ -110,15 +110,23 @@ namespace
 	 * LEARNS WHAT THE FORGE TAUGHT (crafting slice 3, issue #2919): each affix's known tier raised to what it was taught,
 	 * into the record `UCataclysmGameInstance::LearnAffixTierFor` keeps. The account record is saved when it changed; a
 	 * Solo Self-Found character's is in its character record, which the craft's own `ForgeCrafted` saves. Called once the
-	 * craft can no longer fail, so a refused craft teaches nothing.
+	 * craft can no longer fail, so a refused craft teaches nothing. And each enchantment taught, by its benefit row, into
+	 * the record `UCataclysmGameInstance::LearnEnchantmentFor` keeps (crafting slice 4); the account is saved once.
 	 */
-	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught)
+	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
+								 const TArray<FName>& Enchantments = TArray<FName>())
 	{
 		bool bIntoTheAccount = false;
 		for (const FCataclysmAffixTaught& Each : Taught)
 		{
 			bool bIntoTheAccountThisTime = false;
 			UCataclysmGameInstance::LearnAffixTierFor(WorldContext, Each.Affix, Each.ToTier, bIntoTheAccountThisTime);
+			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
+		}
+		for (const FName Positive : Enchantments)
+		{
+			bool bIntoTheAccountThisTime = false;
+			UCataclysmGameInstance::LearnEnchantmentFor(WorldContext, Positive, bIntoTheAccountThisTime);
 			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
 		}
 		if (bIntoTheAccount)
@@ -1737,6 +1745,9 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	if (Plan.bPossible && Item != nullptr)
 	{
 		Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));
+		// AND ITS ENCHANTMENTS, by their benefit rows, a set's never (crafting slice 4, issue #2919).
+		Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(
+			*Item, LearnedEnchantmentsFor(WorldContext), UCataclysmDropRoll::LoadPositiveEnchantmentTable());
 	}
 	return Plan;
 }
@@ -1905,7 +1916,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 		}
 		// AND WHAT IT TEACHES IS LEARNED, every affix on the piece (crafting slice 3, issue #2919). Last, once nothing above
 		// can put the piece back, and nothing after this hook can fail.
-		LearnWhatTheForgeTaught(WorldContext, Done.Teaches);
+		LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);
 		return true;
 	};
 
@@ -1929,10 +1940,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 			UE_LOG(LogCataclysm, Log, TEXT("The forge dismantled %s into %s; day %d to day %d."), *Name, *Given, DayFrom, DayTo);
 			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeDismantleLine(Name, Given, DayFrom));
 			// AND WHAT IT TAUGHT, only when it taught anything (crafting slice 3, issue #2919).
-			if (!Done.Teaches.IsEmpty())
+			if (!Done.Teaches.IsEmpty() || !Done.TeachesEnchantments.IsEmpty())
 			{
 				FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeLearnedLine(
-					Name, UCataclysmForge::TaughtText(Done.Teaches, UCataclysmDropRoll::LoadAffixTable())));
+					Name, UCataclysmForge::TaughtText(Done.Teaches, UCataclysmDropRoll::LoadAffixTable(),
+													  Done.TeachesEnchantments,
+													  UCataclysmDropRoll::LoadPositiveEnchantmentTable())));
 			}
 		},
 		Hooks, OutMessage);

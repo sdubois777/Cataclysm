@@ -579,6 +579,23 @@ public:
 	static bool LearnAffixTierFor(const UObject* WorldContext, FName Affix, int32 Tier, bool& bOutIntoTheAccount);
 
 	/**
+	 * The enchantments the character playing has learned by dismantling, each a benefit row (crafting slice 4, issue
+	 * #2919): kept where `LearnedAffixTiersBy` keeps the affixes, a Solo Self-Found character's its own.
+	 *
+	 * @return false, with nothing learned, where `GoldHeld` has no balance
+	 */
+	static bool LearnedEnchantmentsBy(const UObject* WorldContext, TArray<FName>& OutLearned);
+
+	/**
+	 * Learns the enchantment whose benefit row is `Positive`; one already learned stays as it is. The record is kept
+	 * sorted. IT DOES NOT WRITE THE RECORD, as `LearnAffixTierFor` does not: `bOutIntoTheAccount` says whether the account
+	 * record changed, so the caller raises `AccountChanged`.
+	 *
+	 * @return false where there is no record to learn into
+	 */
+	static bool LearnEnchantmentFor(const UObject* WorldContext, FName Positive, bool& bOutIntoTheAccount);
+
+	/**
 	 * Takes a price the balance cannot cover on credit (D2): THE WHOLE BALANCE, AND THE REST OWED. Only while nothing is
 	 * owed, and only when the rest is no more than `Allowance`. With `bRepaidDaily` -- Sovereign Loans held at the
 	 * purchase (D4) -- a tenth of the debt, rounded up, is saved as the part taken each day. A price the balance covers
