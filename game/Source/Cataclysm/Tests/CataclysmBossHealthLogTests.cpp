@@ -321,7 +321,7 @@ bool FCataclysmRelentlessBossSaysWhatItRestored::RunTest(const FString&)
 	Boss->ApplyStartingAttributes(TEXT("the test's set-up"));
 	const float MaxHealth = Read(Boss, UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 	const float Designed = MaxHealth * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare;
-	TestEqual(TEXT("set-up: Relentless gives it 2% of its maximum a second"),
+	TestEqual(TEXT("set-up: Relentless gives it 0.5% of its maximum a second"),
 			  Read(Boss, UCataclysmVitalAttributeSet::GetHealthRegenAttribute()), Designed, 0.01f);
 
 	// HALF ITS HEALTH, SO THERE IS ROOM TO REGENERATE, then a window of 5 s of its own regeneration timer.
@@ -334,7 +334,7 @@ bool FCataclysmRelentlessBossSaysWhatItRestored::RunTest(const FString&)
 	const float HealthBefore = Read(Boss, UCataclysmVitalAttributeSet::GetHealthAttribute());
 	CataclysmTestWorld::RunClock(World, ACataclysmEnemyCharacter::BossHealthLineIntervalSeconds);
 	const float Restored = Read(Boss, UCataclysmVitalAttributeSet::GetHealthAttribute()) - HealthBefore;
-	AddInfo(FString::Printf(TEXT("its regeneration timer restored %.1f health in 5 s; 2%% of its maximum for 5 s is %.1f"),
+	AddInfo(FString::Printf(TEXT("its regeneration timer restored %.1f health in 5 s; 0.5%% of its maximum for 5 s is %.1f"),
 							Restored, Designed * ACataclysmEnemyCharacter::BossHealthLineIntervalSeconds));
 
 	TestTrue(TEXT("**the next health line, 5 s on, is written**"),
@@ -350,6 +350,9 @@ bool FCataclysmRelentlessBossSaysWhatItRestored::RunTest(const FString&)
 			 Lines[0].Contains(FString::Printf(TEXT("regenerated %.0f health in the last 5.0 s"), Restored)));
 	TestTrue(TEXT("**and what it is meant to restore a second**"),
 			 Lines[0].Contains(FString::Printf(TEXT("of its maximum health a second is %.0f"), Designed)));
+	// THE SHARE TO ONE DECIMAL PLACE, since the owner's 0.5% of 2026-12-16: a whole number would print 0% or 1%.
+	TestTrue(TEXT("**and the share it is meant to restore, as 0.5%**"),
+			 Lines[0].Contains(TEXT("0.5% of its maximum health a second")));
 	return true;
 }
 

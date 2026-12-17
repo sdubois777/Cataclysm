@@ -76,6 +76,129 @@ measure, the cadence against the creature's own interval, is unchanged.
 
 ---
 
+## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
+
+### What happened
+
+The owner reached the gatekeeper at the end of a dungeon and could not kill it. The owner's words: "I reached the boss at the end of a dungeon, and I couldn't even kill it because it regenerated it's health faster than I could do damage so I had to just let it kill me to get out."
+
+The owner's log of 2026-12-16 (`Cataclysm-backup-2026.12.16-20.03.23.log`, the packaged game) shows why:
+
+- 19:18:33: `CataclysmGatekeeperCharacter_2147402200` (Death, rarity step 4) drew Death_Lingering_Decay, Generic_Titanic_Resolve, Generic_Relentless and Death_Mortal_Reminder.
+- Its maximum health was 24,247. Titanic Resolve gives 50% more health, and Relentless is a share of the maximum, so the regeneration grew with it.
+- The `RELENTLESS:` lines give 2,425 health restored in each 5 s window, 485 a second.
+- The player landed 147 hits for 33,430 damage between 19:19:44 and 19:21:00, about 440 a second, less than the 485 restored.
+- The boss's health went 100% -> 93.4% (19:19:59) -> 97.6% (19:21:00). The fight could not be won.
+- A second gatekeeper later in the same log, `CataclysmGatekeeperCharacter_2147205906`, with 26,140 health and no Relentless, went from 100% to 21.6% between 19:58:06 and 19:59:06.
+
+With a creature regenerating a share r of its maximum health H each second, a player dealing D a second kills it only when D is above r x H, and takes H / (D - r x H) seconds. At 2% the owner needed more than 485 a second.
+
+Earlier rulings this changes or builds on:
+
+- 2026-09-05: the row read "unless damaged in the past 2 seconds"; the owner chose to correct the description rather than build a delay, and 2% was recorded as a judgement: "slow enough never to win a fight the player is engaged in, fast enough that disengaging is punished". The first half was false for any character dealing less than 2% of the creature's maximum a second.
+- 2026-12-06: after a Psyker fight the owner won (251,814 health, 5,036 a second), the owner chose "Leave it as it is". This fight is new evidence from play.
+
+### The owner's requirement and choice
+
+The owner, 2026-12-16: "I mean it's fine as it is, you do have to die or win to get out. However, winning should be possible. That boss just happened to have a lot of health and relentless and my character is pretty weak".
+
+Leaving a fight stays as designed: there is no way out of a dungeon except clearing it or dying.
+
+The coordinating session asked the owner, verbatim: "Relentless makes a creature regenerate 2% of its maximum health every second, without ever stopping. Your gatekeeper healed 485 a second against your 440, so it couldn't be killed. Which rule should Relentless follow?"
+
+1. "Pauses when damaged (Recommended)": "Regeneration stops while the creature has been damaged in the last 3 seconds, including by burns and poison. The 3 seconds is the same wait your energy shield already uses. Any character that keeps hitting it can win. Leaving the fight lets it heal. Diablo II works this way. Your fight would have ended in about 55 seconds."
+2. "Lower the rate": "Keeps regenerating without stopping, at 0.5% of maximum health a second instead of 2%. Simple, but a character dealing less than 0.5% of the creature's health per second still can't win." **The owner chose this one.**
+3. "Bosses never get it": "Bosses and gatekeepers can't roll Relentless; everything else keeps it as it is. Adds an exception players have to learn, which goes against your consistency rule."
+4. "Your hits stop it": "A new rule for every player and minion hit: each hit stops the target's regeneration for a time. Close to Option 1, but it's a new player-side rule, and it makes the existing enchantments that reduce healing worth less."
+
+The writing session had recommended option 1. **After the choice, the coordinating session showed the owner the table below and offered 0.25%.** The owner did not ask for 0.25%, so 0.5% stands.
+
+### What it costs a player, on the owner's gatekeeper (24,247 health)
+
+| Rate | Slowest damage a second that wins | At 440 a second (the owner) | At 150 a second |
+|---|---|---|---|
+| 2% (before) | above 485 | never | never |
+| 0.5% (chosen) | above 121 | about 76 s | about 843 s (14 minutes) |
+| 0.25% | above 61 | about 64 s | about 271 s (4.5 minutes) |
+| none | above 0 | about 55 s | about 162 s |
+
+The slowest damage that wins is per creature: on the 251,814-health Psyker, 0.5% is 1,259 a second.
+
+### The genre research
+
+What the research settles: regenerating a share of maximum life each second is a normal monster modifier in shipped games, at rates of 1.5% to 2%, and Diablo II gives players a way to stop it.
+
+- Path of Exile, the Archnemesis rare-monster modifiers (Chris Wilson's 2022 staff post, read on devtrackers.gg): "Rejuvenating" reads "Regenerate 2% of Life per second." "Drought Bringer" regenerates 1.5% a second.
+- Diablo II, Prevent Monster Heal (theamazonbasin.com/wiki, "PMH"): "Prevent Monster Heal stops unit damage regeneration for 120,000 frames". It comes from the Mal rune and several uniques and runewords.
+
+What it does not settle: the rate for this game. Path of Exile's characters kill far faster than this game's tier 1 characters, so its 2% is not evidence for this game's 2%. **0.5% is the owner's choice**, made from the table above.
+
+Gaps: poewiki.net and poe2wiki.net refused automated reading. The Diablo IV Vampiric affix article (Wowhead) loaded as a title only. The Grim Dawn thread on monster regeneration (Crate forums 132472) and the Last Epoch thread on boss health (forum 68585) have no developer reply.
+
+### What the change is
+
+- `RelentlessHealthPerSecondShare` is 0.005 rather than 0.02. It applies to every creature carrying Relentless, Elite and up. No pause, no exceptions.
+- The row's description reads "Regenerates 0.5% of its maximum health every second, which no other creature does." It changed in the Enemy Modifiers sheet of the workbook, through `tools/apply_relentless_rate_2026_12_16.py`, and the table was regenerated.
+- The `RELENTLESS:` log line printed the share with no decimal places, which would have printed 0.5% as "0%" or "1%". It prints one decimal place now.
+- **Not changed here, and found wrong:** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger creature gives you its modifiers for 20 seconds") lends Relentless through `SoulCollector_capstone_200#7` in `game/Data/PassiveEffects.csv`, `health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT PER SECOND"), so the player has been given 2 health a second, not the 2% of maximum health a second that the 2026-11-25 entry's table and a comment in `tools/tests/test_passive_effects_match_the_node_text.py` say. **Ruled by the coordinating session on 2026-12-16 under the owner's consistency rule:** "gives you its modifiers" means the player gets what the creature had, so a borrowed Relentless regenerates 0.5% of the player's own maximum health a second. That is its own small change after this one; its first step is finding whether the player has a percent-of-maximum health regeneration stat.
+
+### Tests
+
+Unreal:
+
+- `Cataclysm.EnemyModifiers.ARelentlessCreatureRestoresHalfAPercentOfItsMaximumEachSecond`, new: a Relentless creature at half its health runs 4 s of its own regeneration timer, and the health restored is 0.5% of its maximum a second, within one regeneration step.
+- `Cataclysm.EnemyModifiers.TheRemainingGenericModifiersAnswerTheirOwnNumbers` and `Cataclysm.EnemyModifiers.RelentlessAndShielderReachTheCreaturesStats`, re-pinned from 0.02 to 0.005.
+- `Cataclysm.BossHealthLog.ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow` reads the constant already, and now also asserts that the line says "0.5% of its maximum health a second".
+
+Python, new:
+
+- `tools/tests/test_relentless_regenerates_half_a_percent.py`: the engine's constant, the table's description and the log line's format.
+- `tools/tests/test_apply_relentless_rate.py`: the workbook script on copies of the workbook.
+
+The runs and the guard proofs, with their named failures, are recorded in the pull request that lands this change.
+
+---
+
+## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
+
+**What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
+Skeletal Mages struck at once: the mage's attack was a blow with no bolt. The Death enchantment row that depends on the
+bolt (DTH-STF-U-2) was deferred for that reason. The mage's Minion Types row now states a bolt speed of 1400 cm/s, so
+the attack its brain chooses throws a bolt that travels, as the Ballista's and the Bolt Turret's do, and the blow, the
+damage and the Cripple (20% for 2 seconds) land when the bolt arrives. The bolt lands through the same function an
+instant blow uses (`ACataclysmMinion::DeliverBlowTo`), so it deals the same blow.
+
+**One rule for every minion.** `tools/generate_datatables.py` refused a bolt speed on any minion that was not a
+Machine, while the game already fired a bolt for any minion whose speed is above 0. The coordinating session ruled on
+2026-12-16 to lift the Machine-only refusal and keep the refusal of a speed below 0, under the owner's consistency
+direction of the same day: "Players shouldn't have to test and figure out every little thing." The extra-bolt rows
+(`machine_extra_bolts` and `machine_every_bolt_less_percent`) still reach only a machine a deployable skill places;
+a test shows Bone Choir's row cannot be given them.
+
+**The speed is a judgement, not derived.** 1400 cm/s is the speed of the Psyker's psychic bolt and the Corrupted
+Sentinel's siege bolt; the Lich's grave bolt is 1200. At 1400 a bolt crosses the mage's 9 m reach in 0.64 s. The
+coordinating session approved it on 2026-12-16 as a judgement, to be tuned in play.
+
+**What the genre research settles, and what it does not.** It settles that a skeleton mage's attack is a projectile.
+It does not settle any speed: neither source gives one.
+
+- Diablo IV, `diablo4.wiki.fextralife.com/Skeletal+Mages`: "Shadow Mages wield power from the beyond, firing bursting
+  shadow bolts." The page does not say whether the bolts travel or how fast.
+- Path of Exile, `poedb.tw/us/Summon_Skeletons`, the community wiki section: "Skeleton Mages cast ranged fire, cold, or
+  lightning spell projectiles." Its version history for 3.13.0 says "their projectile speed has been doubled", which
+  shows the projectiles travel at a speed.
+
+**What the change is.** The workbook's Minion Types sheet holds 1400 in the Skeletal Mage's "Bolt Speed Cm Per Second"
+cell, written by `tools/apply_skeletal_mage_bolts_2026_12_16.py`, and `game/Data/MinionTypes.csv` carries it. The
+Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndItsCrippleWhenItArrives` shows the bolt
+leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
+Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
+it reads the Cripple.
+
+---
+
 ## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
 
 **What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
@@ -140,6 +263,65 @@ Each of the tests they describe now pins the roll.
 
 No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
 and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll` through `CataclysmTestWorld::FScopedEvasionRoll`, both added by the evasion cap (#3380), so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
 
 ---
 
@@ -310,6 +492,35 @@ Special.
 **Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
 row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
 typical weapon's 1.3 attacks a second.
+
+---
+
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
 
 ---
 
