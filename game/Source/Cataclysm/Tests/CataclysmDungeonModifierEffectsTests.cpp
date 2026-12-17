@@ -1906,22 +1906,25 @@ namespace CataclysmDungeonModifierEffectsTest
 	}
 
 	/**
-	 * WHETHER A SUMMON IS BUILT FROM ITS OWN RUNG'S SCORE ON THIS FLOOR, for the summon tests of 2026-12-17. The owner:
-	 * "Raise them at their own rarities strength". Until then Royal Guard, Demon Prince and Epidemic's Plague Lord
+	 * WHETHER A CREATURE IS BUILT FROM ITS RUNG'S SCORE ON THIS FLOOR, for the tests of the owner's two rulings of
+	 * 2026-12-17: a summon is built at its own rung ("Raise them at their own rarities strength"), and a creature raised
+	 * in place is rebuilt at its new rung ("yes"). Until then Royal Guard, Demon Prince and Epidemic's Plague Lord
 	 * spawned a creature at its kind's own setting -- a fresh rarity roll, usually Common -- built it from that rung's
-	 * score, and only then raised it, so it carried a lower rung's figures times its own rung's ratio.
+	 * score, and only then raised it; and every rule that raised a creature in place left it on its old rung's figures.
+	 * Either way it carried a lower rung's figures times its own rung's ratio.
 	 *
 	 * IT READS THE STORED STARTING FIGURES, which are what the score built before any rung ratio, cut or modifier is
 	 * applied. The maximum a test sees is those times the rest, so comparing the maximum would test the multipliers too;
 	 * `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce` does that on purpose.
 	 *
 	 * AND A CONTROL THAT THE TWO CAN BE TOLD APART: the Common score's figures, which a summon was most often built from
-	 * before, must differ from its own rung's by a hundred times the tolerance, or a match would prove nothing.
+	 * before and which every raised creature in these tests started on, must differ from its own rung's by a hundred
+	 * times the tolerance, or a match would prove nothing.
 	 */
-	bool SummonIsBuiltFromItsOwnRungsScore(FAutomationTestBase& Test, const ACataclysmDungeonGameMode* Mode,
+	bool CreatureIsBuiltFromItsRungsScore(FAutomationTestBase& Test, const ACataclysmDungeonGameMode* Mode,
 										   const ACataclysmEnemyCharacter* Summon, int32 Rung, const TCHAR* Who)
 	{
-		if (!Test.TestNotNull(*FString::Printf(TEXT("%s: there is a summon"), Who), Summon)
+		if (!Test.TestNotNull(*FString::Printf(TEXT("%s: there is a creature"), Who), Summon)
 			|| !Test.TestNotNull(*FString::Printf(TEXT("%s: there is a game mode"), Who), Mode))
 		{
 			return false;
@@ -14381,7 +14384,7 @@ bool FCataclysmGraveTideFloorChangeTest::RunTest(const FString& Parameters)
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVolatileEvolutionMutationTest,
-	"Cataclysm.DungeonModifierEffects.AWoundedCreatureRisesARungAndKeepsTheHealthAndShieldItHad",
+	"Cataclysm.DungeonModifierEffects.AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmVolatileEvolutionMutationTest::RunTest(const FString& Parameters)
@@ -14390,10 +14393,11 @@ bool FCataclysmVolatileEvolutionMutationTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	// THE ROW, AND THE RULING THAT A MUTATION MUST NOT HEAL. Both routes into a new rung
-	// end by refilling health and energy shield, so the rule reads both pools first and
-	// writes both back. The figures are asserted with no tolerance at all: a preserved
-	// number is the same number, and a tolerance would also accept a refill that landed
-	// nearby.
+	// end by refilling health and energy shield, so the rule reads both pools' shares first
+	// and writes them back. THE SHARE AND NOT THE AMOUNT since the owner's ruling of
+	// 2026-12-17: a creature at 60% health stays at 60% of its new maximum. Until then the
+	// amount was kept, held to the new maximum. The tolerance is a ten-thousandth of the
+	// maximum, a hundredth of what a refill or a kept amount would miss by.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -14450,17 +14454,20 @@ bool FCataclysmVolatileEvolutionMutationTest::RunTest(const FString& Parameters)
 	TestTrue(FString::Printf(TEXT("its maximum health rose from %.2f to %.2f"),
 							 MaxHealthBefore, MaxHealthOf(Creature)),
 			 MaxHealthOf(Creature) > MaxHealthBefore);
-	TestEqual(TEXT("and it kept the health it had, to the last decimal"),
-			  HealthOf(Creature), 60.0f, 0.0f);
+	TestEqual(TEXT("and it kept the share of health it had, sixty of a hundred"),
+			  HealthOf(Creature), 0.6f * MaxHealthOf(Creature), MaxHealthOf(Creature) * 0.0001f);
 	TestTrue(FString::Printf(TEXT("which is under the new maximum, so it is a kept "
-								  "figure and not a refilled pool: %.2f of %.2f"),
+								  "share and not a refilled pool: %.2f of %.2f"),
 							 HealthOf(Creature), MaxHealthOf(Creature)),
 			 HealthOf(Creature) < MaxHealthOf(Creature));
+	TestTrue(FString::Printf(TEXT("CONTROL: a kept amount, 60, is told apart from the kept share, %.2f"),
+							 0.6f * MaxHealthOf(Creature)),
+			 FMath::Abs(0.6f * MaxHealthOf(Creature) - 60.0f) > MaxHealthOf(Creature) * 0.01f);
 	TestTrue(FString::Printf(TEXT("its maximum shield rose from %.2f to %.2f"),
 							 MaxShieldBefore, MaxShieldOf(Creature)),
 			 MaxShieldOf(Creature) > MaxShieldBefore);
-	TestEqual(TEXT("and it kept the energy shield it had, to the last decimal"),
-			  ShieldOf(Creature), 20.0f, 0.0f);
+	TestEqual(TEXT("and it kept the share of energy shield it had, twenty of fifty"),
+			  ShieldOf(Creature), 0.4f * MaxShieldOf(Creature), MaxShieldOf(Creature) * 0.0001f);
 	TestTrue(FString::Printf(TEXT("which is under the new maximum too: %.2f of %.2f"),
 							 ShieldOf(Creature), MaxShieldOf(Creature)),
 			 ShieldOf(Creature) < MaxShieldOf(Creature));
@@ -15273,7 +15280,7 @@ bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	const int32 Rung = Effects::RoyalGuardRungForGuards(Summoner->RarityStep);
 	for (const ACataclysmEnemyCharacter* Guard : Arrived)
 	{
-		SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Guard, Rung, TEXT("a Royal Guard's guard"));
+		CreatureIsBuiltFromItsRungsScore(*this, Mode, Guard, Rung, TEXT("a Royal Guard's guard"));
 	}
 
 	return true;
@@ -16120,7 +16127,7 @@ bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	}
 
 	const ACataclysmEnemyCharacter* Prince = ADemonPrinceRisenOnFloorOne(*this, World, Mode, Player.Character);
-	SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung, TEXT("a Demon Prince"));
+	CreatureIsBuiltFromItsRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung, TEXT("a Demon Prince"));
 	return true;
 }
 
@@ -16160,7 +16167,7 @@ bool FCataclysmDemonPrinceTierOneTest::RunTest(const FString& Parameters)
 	}
 
 	const ACataclysmEnemyCharacter* Prince = ADemonPrinceRisenOnFloorOne(*this, World, Mode, Player.Character);
-	if (!SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung,
+	if (!CreatureIsBuiltFromItsRungsScore(*this, Mode, Prince, Effects::DemonPrinceRung,
 										   TEXT("a Demon Prince at tier 1")))
 	{
 		return false;
@@ -17937,7 +17944,7 @@ bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	SummonIsBuiltFromItsOwnRungsScore(*this, Mode, Risen[0], Effects::EpidemicPlagueLordRung, TEXT("a Plague Lord"));
+	CreatureIsBuiltFromItsRungsScore(*this, Mode, Risen[0], Effects::EpidemicPlagueLordRung, TEXT("a Plague Lord"));
 	return true;
 }
 
@@ -18702,7 +18709,7 @@ bool FCataclysmChampionsCeilingTest::RunTest(const FString& Parameters)
 // return to full in front of the player every third death. The same decision
 // `StepVolatileEvolution` makes, for the reason its header gives.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChampionsPoolsTest,
-	"Cataclysm.DungeonModifierEffects.ARisingChampionKeepsTheHealthAndShieldItHad",
+	"Cataclysm.DungeonModifierEffects.ARisingChampionKeepsTheShareOfHealthAndShieldItHad",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmChampionsPoolsTest::RunTest(const FString& Parameters)
@@ -18774,9 +18781,15 @@ bool FCataclysmChampionsPoolsTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	TestEqual(TEXT("it kept the health it had"), HealthOf(Champion), HealthBefore, 0.01f);
-	TestEqual(TEXT("and the energy shield it had"), ShieldOf(Champion), ShieldBefore,
-			  0.01f);
+	// THE SHARE AND NOT THE AMOUNT, since the owner's ruling of 2026-12-17: a champion at a quarter of each pool stays at
+	// a quarter of each new maximum. Until then it kept the amounts, `HealthBefore` and `ShieldBefore`.
+	TestEqual(TEXT("it kept the share of health it had, a quarter"), HealthOf(Champion),
+			  0.25f * MaxHealthOf(Champion), 0.01f);
+	TestEqual(TEXT("and the share of energy shield it had, a quarter"), ShieldOf(Champion),
+			  0.25f * MaxShieldOf(Champion), 0.01f);
+	TestTrue(FString::Printf(TEXT("CONTROL: the amount it had, %.2f, is told apart from the share, %.2f"),
+							 HealthBefore, 0.25f * MaxHealthOf(Champion)),
+			 FMath::Abs(HealthBefore - 0.25f * MaxHealthOf(Champion)) > 1.0f);
 	return true;
 }
 
@@ -72990,6 +73003,421 @@ bool FCataclysmFallingLeadWingsTest::RunTest(const FString& Parameters)
 		TestFalse(TEXT("A FLOOR LEFT TAKES ITS FALLING ORBS AWAY"), Orb.IsValid());
 	}
 	TestEqual(TEXT("and holds none"), Mode->WingsOfTheHostOrbs.Num(), 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// A CREATURE RAISED IN PLACE IS REBUILT AT ITS NEW RUNG'S STRENGTH. The owner, 2026-12-17: "yes" to building creatures
+// raised in place at their new rarity's strength, and a creature raised during a fight keeps the share of each pool it
+// had. `ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength`. Each test starts its creatures on figures the floor's
+// score built at Common, and checks a raised one against what the score builds at its new rung.
+// ---------------------------------------------------------------------------
+
+namespace CataclysmDungeonModifierEffectsTest
+{
+	/**
+	 * A creature of `Kind` built the way the floor builds one, at `Rung`, standing at `Where` and counted on the floor.
+	 * `SpawnImpWithHealth`'s Imp, or a Succubus, whose energy shield the pool tests need; `ApplyDesignedStats` then gives
+	 * it its figures from the floor's score.
+	 */
+	ACataclysmEnemyCharacter* AScoredCreatureAtRung(UWorld* World, ACataclysmDungeonGameMode* Mode, const FVector& Where,
+													ECataclysmDungeonCreature Kind, int32 Rung)
+	{
+		ACataclysmEnemyCharacter* Creature = nullptr;
+		if (Kind == ECataclysmDungeonCreature::Succubus)
+		{
+			FActorSpawnParameters Spawn;
+			Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+			Creature = World->SpawnActor<ACataclysmSuccubusCharacter>(ACataclysmSuccubusCharacter::StaticClass(), Where,
+																	   FRotator::ZeroRotator, Spawn);
+		}
+		else
+		{
+			Creature = SpawnImpWithHealth(World, Where, 100.0f);
+		}
+		if (!Creature || !Mode)
+		{
+			return nullptr;
+		}
+		Mode->ApplyDesignedStats(Creature, Kind, Rung);
+		Mode->FloorEnemies.Add(Creature);
+		return Creature;
+	}
+
+	/** Whether each pool's share is what it was, within a ten-thousandth, and the maximum moved so that matters. */
+	void KeptItsPoolShares(FAutomationTestBase& Test, const ACataclysmEnemyCharacter* Creature, float HealthShare,
+						   float ShieldShare, float MaxHealthBefore, const TCHAR* Who)
+	{
+		const float MaxHealth = MaxHealthOf(Creature);
+		const float MaxShield = MaxShieldOf(Creature);
+		Test.AddInfo(FString::Printf(TEXT("%s: health %.4f of %.4f (was a share of %.4f of %.4f), shield %.4f of %.4f "
+										  "(was a share of %.4f)"),
+									 Who, HealthOf(Creature), MaxHealth, HealthShare, MaxHealthBefore,
+									 ShieldOf(Creature), MaxShield, ShieldShare));
+		Test.TestTrue(*FString::Printf(TEXT("%s: set-up: it has an energy shield to keep a share of"), Who),
+					  MaxShield > 0.0f);
+		Test.TestEqual(*FString::Printf(TEXT("%s: it kept its share of health"), Who), HealthOf(Creature),
+					   HealthShare * MaxHealth, FMath::Max(0.0001f, MaxHealth * 0.0001f));
+		Test.TestEqual(*FString::Printf(TEXT("%s: and its share of energy shield"), Who), ShieldOf(Creature),
+					   ShieldShare * MaxShield, FMath::Max(0.0001f, MaxShield * 0.0001f));
+		Test.TestTrue(*FString::Printf(TEXT("%s: CONTROL: its maximum moved, %.4f to %.4f, so a kept amount is told apart"),
+									   Who, MaxHealthBefore, MaxHealth),
+					  FMath::Abs(MaxHealth - MaxHealthBefore) > MaxHealth * 0.01f);
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDarkFloorRaiseBuiltTest,
+	"Cataclysm.DungeonModifierEffects.ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmDarkFloorRaiseBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+
+	// EVERY KIND DRAWN AT COMMON, AND THE DARK FLOOR RAISES EACH TO ELITE: set up as
+	// `ThoseInTheDarkTheDarkFloorsCreaturesAreOneRungHigherAndNeverAboveHerald` is.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->TotalFloors = 40;
+	Mode->DungeonModifiers = {ThoseInTheDarkRow};
+	DarkFloorPinEveryRung(Mode, 0);
+	int32 Seed = 0;
+	if (!AFloorWithChasms(*this, Mode, Player, DarkFloorFallsFrom, 1, Seed) || !FallIntoAChasm(*this, Mode, Player))
+	{
+		return false;
+	}
+
+	int32 Checked = 0;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : Mode->FloorEnemies)
+	{
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !Enemy->IsBoss() && Enemy->RarityStep == 1)
+		{
+			++Checked;
+			CreatureIsBuiltFromItsRungsScore(*this, Mode, Enemy, 1, TEXT("a creature the dark floor raised"));
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: the dark floor raised creatures to Elite: %d"), Checked), Checked > 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlaguebearerRaiseBuiltTest,
+	"Cataclysm.DungeonModifierEffects.APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlaguebearerRaiseBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// EVERY KIND DRAWN AT COMMON, so the floor has no Elite and the Plaguebearer is a Common raised to Elite.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {PlaguebearerRow};
+	DarkFloorPinEveryRung(Mode, 0);
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2))
+		|| !TestNotNull(TEXT("the floor has a Plaguebearer"), Mode->PlaguebearerOnTheFloor()))
+	{
+		return false;
+	}
+	CreatureIsBuiltFromItsRungsScore(*this, Mode, Mode->PlaguebearerOnTheFloor(), Effects::PlaguebearerRung,
+									 TEXT("a Plaguebearer raised to Elite"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulChainsRaiseBuiltTest,
+	"Cataclysm.DungeonModifierEffects.ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSoulChainsRaiseBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// EVERY KIND DRAWN AT COMMON, so every bearer is a Common raised to Elite. The floor is found by seed as
+	// `SoulChainsAGateOpensWhenBothItsBearersDieAndGivesOneDropRoll` finds it; the pins hold across every floor tried.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AGateFloor(*this, World, Player, {SoulChainsRow});
+	if (!Mode)
+	{
+		return false;
+	}
+	DarkFloorPinEveryRung(Mode, 0);
+	if (!AGateFloorWhere(*this, Mode, TEXT("two chained gates, each with two bearers"), []() {},
+						 [Mode]() { return SoulChainsFloorIsWhole(Mode); }))
+	{
+		return false;
+	}
+
+	int32 Checked = 0;
+	for (int32 Gate = 0; Gate < Effects::SoulChainsGates; ++Gate)
+	{
+		for (const ACataclysmEnemyCharacter* Bearer : Mode->SoulChainBearersNow(Gate))
+		{
+			++Checked;
+			CreatureIsBuiltFromItsRungsScore(*this, Mode, Bearer, Effects::SoulChainsBearerRung,
+											 TEXT("a Soul Chains bearer raised to Elite"));
+		}
+	}
+	TestEqual(TEXT("set-up: every bearer was checked"), Checked,
+			  Effects::SoulChainsGates * Effects::SoulChainsBearersPerGate);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSealsRaiseBuiltTest,
+	"Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSealsRaiseBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// FOUR IMPS THE FLOOR'S SCORE BUILT AT COMMON, so all four bear a seal and each is raised to Elite.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ASealsFloor(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	for (int32 Index = 0; Index < Effects::InfernalSealsPieces; ++Index)
+	{
+		if (!TestNotNull(TEXT("set-up: a creature built at Common was placed"),
+						 AScoredCreatureAtRung(World, Mode, FVector(400.0f * (Index + 1), 0.0f, 0.0f),
+											   ECataclysmDungeonCreature::Imp, 0)))
+		{
+			return false;
+		}
+	}
+	Mode->ChooseTheSealBearers();
+	if (!TestEqual(TEXT("set-up: every creature bears a seal"), Mode->InfernalSealBearersNow().Num(),
+				   Effects::InfernalSealsPieces))
+	{
+		return false;
+	}
+	for (const ACataclysmEnemyCharacter* Bearer : Mode->InfernalSealBearersNow())
+	{
+		CreatureIsBuiltFromItsRungsScore(*this, Mode, Bearer, Effects::InfernalSealsBearerRung,
+										 TEXT("an Infernal Seals bearer raised to Elite"));
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmVolatileEvolutionBuiltTest,
+	"Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmVolatileEvolutionBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A SUCCUBUS THE SCORE BUILT AT COMMON, WOUNDED TO HALF ITS HEALTH AND TWO FIFTHS OF ITS SHIELD, MUTATES TO ELITE: its
+	// figures are the Elite rung's score's and it keeps both shares. Set up as
+	// `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad` is.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FScopedConsoleString Roll(TEXT("Cataclysm.VolatileEvolutionRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the mutation roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {VolatileEvolution};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Creature = AScoredCreatureAtRung(World, Mode, FVector(50000.0f, 0.0f, 0.0f),
+															   ECataclysmDungeonCreature::Succubus, 0);
+	if (!TestNotNull(TEXT("a Succubus built at Common"), Creature))
+	{
+		return false;
+	}
+	const float MaxHealthBefore = MaxHealthOf(Creature);
+	WoundCreatureTo(Creature, MaxHealthBefore * 0.5f, MaxShieldOf(Creature) * 0.4f);
+
+	Beat(Mode, 1);
+
+	if (!TestEqual(TEXT("one beat raised it one rung"), Creature->RarityStep, Effects::VolatileEvolutionRungsGained))
+	{
+		return false;
+	}
+	CreatureIsBuiltFromItsRungsScore(*this, Mode, Creature, Effects::VolatileEvolutionRungsGained,
+									 TEXT("a mutated Succubus"));
+	KeptItsPoolShares(*this, Creature, 0.5f, 0.4f, MaxHealthBefore, TEXT("a mutated Succubus"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChampionsBuiltTest,
+	"Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A SUCCUBUS THE SCORE BUILT AT ELITE, AT TWO FIFTHS OF EACH POOL, FED THREE DEATHS: Legendary, on the Legendary
+	// rung's score, at two fifths of each new maximum. Set up as `ARisingChampionKeepsTheShareOfHealthAndShieldItHad` is.
+	// At tier 2, so the maximum the shares are read against is not also halved by tier 1's cut.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = AFloorCarryingTheChampionsRow(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Champion = AScoredCreatureAtRung(World, Mode, FVector(600.0f, 0.0f, 0.0f),
+															   ECataclysmDungeonCreature::Succubus,
+															   Effects::BloodForgedChampionsLowestRung);
+	if (!TestNotNull(TEXT("a Succubus built at Elite"), Champion))
+	{
+		return false;
+	}
+	const float MaxHealthBefore = MaxHealthOf(Champion);
+	WoundCreatureTo(Champion, MaxHealthBefore * 0.4f, MaxShieldOf(Champion) * 0.4f);
+
+	if (!ThePlayerKillsAlliesAt(*this, World, Player, 700.0f, Effects::BloodForgedChampionsDeathsPerRung)
+		|| !TestEqual(TEXT("the champion rose a rung"), Champion->RarityStep,
+					  Effects::BloodForgedChampionsLowestRung + 1))
+	{
+		return false;
+	}
+	CreatureIsBuiltFromItsRungsScore(*this, Mode, Champion, Effects::BloodForgedChampionsLowestRung + 1,
+									 TEXT("a risen champion"));
+	KeptItsPoolShares(*this, Champion, 0.4f, 0.4f, MaxHealthBefore, TEXT("a risen champion"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRaiseKeepsAMultiplierTest,
+	"Cataclysm.DungeonModifierEffects.ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmRaiseKeepsAMultiplierTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A RAISE MULTIPLIES THE STARTING FIGURES BY THE NEW RUNG'S SCORE OVER THE OLD ONE'S RATHER THAN WRITING THE NEW
+	// ONE'S OVER THEM, so a figure a rule multiplied keeps the multiplier: `RaiseAtItsNewRungsStrength`. An Imp built at
+	// Common has its starting health doubled, as an Abyssal Rift's hunter's is multiplied, and then mutates to Elite.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	const FPossessedPlayer Player(World);
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	FScopedConsoleString Roll(TEXT("Cataclysm.VolatileEvolutionRoll"), TEXT("0"));
+	if (!TestNotNull(TEXT("the mutation roll can be pinned"), Roll.Variable))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {VolatileEvolution};
+	Mode->FloorNumber = 1;
+	if (!TestNotNull(TEXT("the floor was built"), Mode->BuildFloor()))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Imp = AScoredCreatureAtRung(World, Mode, FVector(50000.0f, 0.0f, 0.0f),
+														  ECataclysmDungeonCreature::Imp, 0);
+	if (!TestNotNull(TEXT("an Imp built at Common"), Imp))
+	{
+		return false;
+	}
+	Imp->SetHealth(Imp->GetStartingMaxHealth() * 2.0f);
+	WoundCreatureTo(Imp, MaxHealthOf(Imp) * 0.5f, 0.0f);
+	Beat(Mode, 1);
+	if (!TestEqual(TEXT("one beat raised it one rung"), Imp->RarityStep, Effects::VolatileEvolutionRungsGained))
+	{
+		return false;
+	}
+
+	const FCataclysmScoredFloor Scored = UCataclysmEnemyScore::FloorFor(Mode, ACataclysmGameMode::DifficultyTierIn(Mode));
+	FCataclysmStartingFigures Elite;
+	if (!TestTrue(TEXT("the score builds an Imp at Elite"),
+				  UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+															  UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+															  Imp->ArchetypeRow, Scored,
+															  Effects::VolatileEvolutionRungsGained, Elite)))
+	{
+		return false;
+	}
+	const float Tolerance = FMath::Max(0.0001f, Elite.Health * 0.0001f);
+	AddInfo(FString::Printf(TEXT("a doubled Imp raised to Elite: starting maximum %.4f; the Elite score builds %.4f"),
+							Imp->GetStartingMaxHealth(), Elite.Health));
+	TestEqual(TEXT("its starting maximum is twice what the Elite rung's score builds"), Imp->GetStartingMaxHealth(),
+			  2.0f * Elite.Health, Tolerance);
+	TestTrue(TEXT("CONTROL: once what it builds is told apart from twice"), Elite.Health > 100.0f * Tolerance);
 	return true;
 }
 

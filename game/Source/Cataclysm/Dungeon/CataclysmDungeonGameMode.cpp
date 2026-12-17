@@ -3124,6 +3124,44 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	return Spawned;
 }
 
+void ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const
+{
+	if (!IsValid(Creature))
+	{
+		return;
+	}
+
+	// WHAT THE SCORE BUILDS AT THE OLD RUNG AND AT THE NEW ONE, on this floor, read before the rung moves. See the header.
+	const int32 From = Creature->RarityStep;
+	const FCataclysmScoredFloor Floor = UCataclysmEnemyScore::FloorFor(this, DifficultyTierIn(this));
+	FCataclysmStartingFigures Old;
+	FCataclysmStartingFigures New;
+	const bool bScored =
+		UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													Creature->ArchetypeRow, Floor, From, Old)
+		&& UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+													   UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+													   Creature->ArchetypeRow, Floor, Rung, New);
+
+	Creature->SetRarityStep(Rung);
+	if (!bScored)
+	{
+		return;
+	}
+
+	const auto Rebuilt = [](float Figure, float OldBuilt, float NewBuilt)
+	{
+		return OldBuilt > 0.0f ? Figure * NewBuilt / OldBuilt : Figure;
+	};
+	Creature->SetHealth(Rebuilt(Creature->GetStartingMaxHealth(), Old.Health, New.Health));
+	Creature->SetAttackDamage(Rebuilt(Creature->GetStartingAttackDamage(), Old.AttackDamage, New.AttackDamage));
+	if (Old.Armour > 0.0f)
+	{
+		Creature->SetArmour(Rebuilt(Creature->GetStartingArmour(), Old.Armour, New.Armour));
+	}
+}
+
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
 	const FCataclysmEnemyPlacement& Placement, float SightRadiusMultiplier,
 	int32 FixedRung)
@@ -3261,11 +3299,12 @@ void ACataclysmDungeonGameMode::RaiseForTheDarkFloor(ACataclysmEnemyCharacter* E
 		return;
 	}
 
-	// THE TWO CALLS VOLATILE EVOLUTION MAKES WHEN IT RAISES A RUNG: the rung, which computes every figure afresh
-	// and fills both pools, and then the modifiers the new rung carries, which draws only the shortfall.
+	// THE TWO CALLS VOLATILE EVOLUTION MAKES WHEN IT RAISES A RUNG: the rung, at its strength -- the figures rebuilt for
+	// the new rung's score, as the owner ruled on 2026-12-17 (`RaiseAtItsNewRungsStrength`) -- which fills both pools,
+	// and then the modifiers the new rung carries, which draws only the shortfall.
 	// THE ADDED MODIFIERS FROM THE FLOOR TOO, under their own salt, as the rest of the creature's placement is (#2669,
 	// ruled 2026-11-01): the raise is fixed by the rung the floor's seed drew, so this draw can be as well.
-	Enemy->SetRarityStep(Rung);
+	RaiseAtItsNewRungsStrength(Enemy, Rung);
 	const int32 ModifiersBefore = Enemy->ModifierRows.Num();
 	Enemy->DrawModifiersForRarity(ModifierSeedForPlacement(PlacementIndex, DarkFloorModifiersSalt)); // A dark floor's: its raise's modifiers from the floor.
 	DarkFloorRaisesThatDrew += Enemy->ModifierRows.Num() > ModifiersBefore ? 1 : 0;
@@ -8702,7 +8741,8 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	const bool bRaised = Elites.IsEmpty();
 	if (bRaised)
 	{
-		Chosen->SetRarityStep(Effects::PlaguebearerRung);
+		// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+		RaiseAtItsNewRungsStrength(Chosen, Effects::PlaguebearerRung);
 	}
 	Chosen->bIsPlaguebearer = true;
 	Plaguebearer = Chosen;
@@ -11072,7 +11112,8 @@ void ACataclysmDungeonGameMode::ChooseTheSoulChainBearers()
 			ACataclysmEnemyCharacter* Bearer = Candidates[Next];
 			if (Bearer->RarityStep < Effects::SoulChainsBearerRung)
 			{
-				Bearer->SetRarityStep(Effects::SoulChainsBearerRung);
+				// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+				RaiseAtItsNewRungsStrength(Bearer, Effects::SoulChainsBearerRung);
 			}
 			One->Bearers.Add(Bearer);
 			One->bHadBearers = true;
@@ -18009,7 +18050,8 @@ void ACataclysmDungeonGameMode::ChooseTheSealBearers()
 		// RAISED TO ELITE WHEN BELOW IT; ONE ABOVE, A BOSS, KEEPS ITS RUNG.
 		if (Bearer->RarityStep < Effects::InfernalSealsBearerRung)
 		{
-			Bearer->SetRarityStep(Effects::InfernalSealsBearerRung);
+			// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+			RaiseAtItsNewRungsStrength(Bearer, Effects::InfernalSealsBearerRung);
 		}
 		Bearer->bIsASealBearer = true;
 		InfernalSealBearers.Add(Bearer);
@@ -24682,6 +24724,52 @@ void ACataclysmDungeonGameMode::NoteDeathForMarchOfProgress(
 	RefreshFloorModifierPanel();
 }
 
+namespace
+{
+	/**
+	 * WHAT SHARE OF EACH POOL A CREATURE HAS: its health of its maximum health and its energy shield of its maximum
+	 * energy shield, read before a rung change refills both. One where a maximum is nought, so a pool a creature did not
+	 * have comes back whole. Volatile Evolution and Blood-Forged Champions, which raise a creature during a fight, read
+	 * these first and put them back with `DungeonGameModePutPoolSharesBack`. The owner, 2026-12-17: a creature at 40%
+	 * health stays at 40% when its maximum changes. Until then both rules kept the AMOUNT, held to the new maximum.
+	 */
+	struct FDungeonGameModePoolShares
+	{
+		float Health = 1.0f;
+		float Shield = 1.0f;
+	};
+
+	FDungeonGameModePoolShares DungeonGameModePoolSharesOf(const UAbilitySystemComponent& Abilities)
+	{
+		using Vitals = UCataclysmVitalAttributeSet;
+		FDungeonGameModePoolShares Shares;
+		const float MaxHealth = Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute());
+		const float MaxShield = Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute());
+		if (MaxHealth > 0.0f)
+		{
+			Shares.Health = Abilities.GetNumericAttribute(Vitals::GetHealthAttribute()) / MaxHealth;
+		}
+		if (MaxShield > 0.0f)
+		{
+			Shares.Shield = Abilities.GetNumericAttribute(Vitals::GetEnergyShieldAttribute()) / MaxShield;
+		}
+		return Shares;
+	}
+
+	/** Each pool set to its share of its maximum as the maximum stands now, a share held between nought and one. */
+	void DungeonGameModePutPoolSharesBack(UAbilitySystemComponent& Abilities, const FDungeonGameModePoolShares& Shares)
+	{
+		using Vitals = UCataclysmVitalAttributeSet;
+		Abilities.SetNumericAttributeBase(
+			Vitals::GetHealthAttribute(),
+			FMath::Clamp(Shares.Health, 0.0f, 1.0f) * Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute()));
+		Abilities.SetNumericAttributeBase(
+			Vitals::GetEnergyShieldAttribute(),
+			FMath::Clamp(Shares.Shield, 0.0f, 1.0f)
+				* Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute()));
+	}
+}
+
 void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 	const FCataclysmDeathNotice& Notice)
 {
@@ -24788,15 +24876,16 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 
 	const int32 Rung = Effects::BloodForgedChampionsRungAfter(Champion->RarityStep);
 
-	// WHAT IT HAD IN BOTH POOLS, READ BEFORE ANYTHING IS WRITTEN. `SetRarityStep` and
+	// WHAT SHARE OF BOTH POOLS IT HAD, READ BEFORE ANYTHING IS WRITTEN. The raise and
 	// `DrawModifiersForRarity` both end in `ApplyStartingAttributes`, which refills health
 	// and energy shield to the new maximums. THE SAME DECISION `StepVolatileEvolution`
 	// MAKES, and for the same reason its header gives: a champion that healed itself every
-	// third death would undo the work the player had already done on it.
-	const float Health = Abilities->GetNumericAttribute(Vitals::GetHealthAttribute());
-	const float Shield = Abilities->GetNumericAttribute(Vitals::GetEnergyShieldAttribute());
+	// third death would undo the work the player had already done on it. THE SHARE AND NOT THE
+	// AMOUNT since the owner's ruling of 2026-12-17: a champion at 40% health stays at 40%.
+	const FDungeonGameModePoolShares Shares = DungeonGameModePoolSharesOf(*Abilities);
 
-	Champion->SetRarityStep(Rung);
+	// AT THE NEW RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+	RaiseAtItsNewRungsStrength(Champion, Rung);
 
 	// AND THE MODIFIERS THE NEW RUNG CARRIES. `DrawModifiersForRarity` draws only the
 	// shortfall and never draws one the creature already holds.
@@ -24806,18 +24895,9 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 	// Feast's and Famished Beasts'. Issues #1820 and #41.
 	PutTheHealthSharesBack(Champion);
 
-	// NOW PUT BOTH POOLS BACK, HELD TO THE NEW MAXIMUMS, which are read again because the
-	// rung is what moved them. A champion is therefore proportionally MORE wounded at its
-	// new rung than it was at its old one, which is what keeping the amount means.
-	Abilities->SetNumericAttributeBase(
-		Vitals::GetHealthAttribute(),
-		FMath::Min(Health,
-				   Abilities->GetNumericAttribute(Vitals::GetMaxHealthAttribute())));
-	Abilities->SetNumericAttributeBase(
-		Vitals::GetEnergyShieldAttribute(),
-		FMath::Min(Shield,
-				   Abilities->GetNumericAttribute(
-					   Vitals::GetMaxEnergyShieldAttribute())));
+	// NOW PUT BOTH POOLS' SHARES BACK, OF THE NEW MAXIMUMS, which are read again because the
+	// rung is what moved them.
+	DungeonGameModePutPoolSharesBack(*Abilities, Shares);
 
 	// AND IF IT IS A WRAITH, THE FIGURES THAT MAKE IT ONE GO BACK ON. The two calls above
 	// end in `ApplyStartingAttributes`, which has just written this creature's whole stat
@@ -27988,13 +28068,14 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 			continue;
 		}
 
-		// WHAT IT HAD IN BOTH POOLS, READ BEFORE ANYTHING IS WRITTEN. The two calls
+		// WHAT SHARE OF BOTH POOLS IT HAD, READ BEFORE ANYTHING IS WRITTEN. The two calls
 		// below each end in `ApplyStartingAttributes`, which refills health and energy
-		// shield to the new maximums.
-		const float Shield =
-			Abilities->GetNumericAttribute(Vitals::GetEnergyShieldAttribute());
+		// shield to the new maximums. THE SHARE AND NOT THE AMOUNT since the owner's ruling
+		// of 2026-12-17: a creature at 40% health stays at 40%.
+		const FDungeonGameModePoolShares Shares = DungeonGameModePoolSharesOf(*Abilities);
 
-		Creature->SetRarityStep(Rung);
+		// AT THE NEW RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+		RaiseAtItsNewRungsStrength(Creature, Rung);
 
 		// AND THE MODIFIERS THE NEW RUNG CARRIES. `DrawModifiersForRarity` draws only the
 		// shortfall and never draws one the creature already holds, so a creature that
@@ -28005,17 +28086,9 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 		// to it: Carrion Feast's and Famished Beasts'. Issues #1820 and #41.
 		PutTheHealthSharesBack(Creature);
 
-		// NOW PUT BOTH POOLS BACK, HELD TO THE NEW MAXIMUMS. The maximums are read again
+		// NOW PUT BOTH POOLS' SHARES BACK, OF THE NEW MAXIMUMS. The maximums are read again
 		// because the rung is what moved them.
-		Abilities->SetNumericAttributeBase(
-			Vitals::GetHealthAttribute(),
-			FMath::Min(Health,
-					   Abilities->GetNumericAttribute(Vitals::GetMaxHealthAttribute())));
-		Abilities->SetNumericAttributeBase(
-			Vitals::GetEnergyShieldAttribute(),
-			FMath::Min(Shield,
-					   Abilities->GetNumericAttribute(
-						   Vitals::GetMaxEnergyShieldAttribute())));
+		DungeonGameModePutPoolSharesBack(*Abilities, Shares);
 
 		// AND IF IT IS A WRAITH, THE FIGURES THAT MAKE IT ONE GO BACK ON, for the reason
 		// written where Blood-Forged Champions does the same: the two calls above have

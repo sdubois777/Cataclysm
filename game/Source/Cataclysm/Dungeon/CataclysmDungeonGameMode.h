@@ -1649,6 +1649,27 @@ public:
 							int32 FixedRung = -1) const;
 
 	/**
+	 * Raises a creature already on the floor to `Rung` at that rung's strength: its rung, and its starting health,
+	 * attack damage and armour rebuilt for the new rung's score on this floor. The owner, 2026-12-17, "yes" to building
+	 * a creature raised in place at its new rarity's strength. Used by every rule that raises a creature it did not just
+	 * spawn: Those in the Dark, the Plaguebearer, Soul Chains' and Infernal Seals' bearers, Volatile Evolution and
+	 * Blood-Forged Champions. Until then each called `SetRarityStep` alone, which multiplied the figures its OLD rung's
+	 * score built by its new rung's ratio.
+	 *
+	 * REBUILT AS A RATIO, NOT REWRITTEN: each starting figure is multiplied by what the score builds at the new rung over
+	 * what it builds at the old one. A creature the floor built at its rung ends on exactly the new rung's figures, and a
+	 * figure a rule has multiplied since keeps that multiplier. A figure the score builds as nought at the old rung (an
+	 * Imp's armour) is left as it is.
+	 *
+	 * ONLY THE RUNG WHEN THE SCORE CANNOT BUILD THE CREATURE -- a table missing, or a creature with no archetype row,
+	 * which is a floor source or a test's plain creature -- which is what every one of these raises did before.
+	 *
+	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. The two rules that raise a creature during a fight put each
+	 * pool's share back afterwards, as the owner ruled the same day: a creature at 40% health stays at 40%.
+	 */
+	void RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const;
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools

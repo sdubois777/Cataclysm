@@ -1,4 +1,5 @@
-"""A creature summoned during a fight is built from its own rung's score.
+"""A creature summoned during a fight is built from its own rung's score, and one raised in place is
+rebuilt at its new rung's.
 
 The owner, 2026-12-17: "Raise them at their own rarities strength". Until then Royal
 Guard, Demon Prince and Epidemic's Plague Lord called `SpawnPlacedCreature` without a
@@ -12,6 +13,13 @@ three functions in `CataclysmDungeonGameMode.cpp`. The Unreal tests in
 `CataclysmDungeonModifierEffectsTests.cpp` (`...IsBuiltFromItsOwnRungsScore`,
 `...HalvedOnce`) measure the built figures; this file catches a call that goes back to
 the old shape without a build.
+
+The owner, the same day, answered "yes" to building creatures raised in place at their
+new rarity's strength. Six rules raise a creature they did not just spawn, and each called
+`SetRarityStep` alone, which left the creature on its old rung's figures times its new
+rung's ratio. Each now calls `RaiseAtItsNewRungsStrength`. The two that raise a creature
+during a fight keep each pool's share, not its amount (`DungeonGameModePoolSharesOf` and
+`DungeonGameModePutPoolSharesBack`), as the owner ruled.
 """
 
 from __future__ import annotations
@@ -80,3 +88,43 @@ def test_a_summon_is_not_raised_after_it_is_built(function):
         f"{function} sets a rung with SetRarityStep. A summon's rung is passed to SpawnPlacedCreature so it is "
         "built at that rung; raising it afterwards multiplies another rung's figures by this rung's ratio, which "
         "is what the owner's ruling of 2026-12-17 removed.")
+
+
+#: Each rule that raises a creature already standing, by the function that does it.
+RAISED_IN_PLACE = (
+    "RaiseForTheDarkFloor",
+    "ChooseThePlaguebearer",
+    "ChooseTheSoulChainBearers",
+    "ChooseTheSealBearers",
+    "StepVolatileEvolution",
+    "NoteDeathForBloodForgedChampions",
+)
+
+#: The two of them that raise a creature during a fight, which keep each pool's share.
+RAISED_DURING_A_FIGHT = ("StepVolatileEvolution", "NoteDeathForBloodForgedChampions")
+
+
+@pytest.mark.parametrize("function", RAISED_IN_PLACE)
+def test_a_creature_raised_in_place_is_raised_at_its_new_rungs_strength(function):
+    code = _code_of(function)
+    assert re.search(r"\bRaiseAtItsNewRungsStrength\s*\(", code), (
+        f"{function} raises a creature already standing and does not call RaiseAtItsNewRungsStrength. "
+        "The owner, 2026-12-17, ruled a creature raised in place is rebuilt at its new rung's strength; "
+        "SetRarityStep alone leaves it on its old rung's figures.")
+    assert not re.search(r"->\s*SetRarityStep\s*\(", code), (
+        f"{function} sets a rung with SetRarityStep, which leaves the creature on its old rung's figures. "
+        "Call RaiseAtItsNewRungsStrength instead.")
+
+
+@pytest.mark.parametrize("function", RAISED_DURING_A_FIGHT)
+def test_a_creature_raised_during_a_fight_keeps_each_pools_share(function):
+    code = _code_of(function)
+    read = code.find("DungeonGameModePoolSharesOf(")
+    raised = code.find("RaiseAtItsNewRungsStrength(")
+    put = code.find("DungeonGameModePutPoolSharesBack(")
+    assert read >= 0 and put >= 0, (
+        f"{function} does not read the pools' shares and put them back. The owner, 2026-12-17: a creature at "
+        "40% health stays at 40% when its maximum changes.")
+    assert read < raised < put, (
+        f"{function} must read the shares before the raise, which refills both pools, and put them back after "
+        f"it: read at {read}, raised at {raised}, put back at {put}.")
