@@ -377,7 +377,9 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # Death's batch 4 (#3374): Gravebell's throw comes back, and Hungering Soul's soul returns.
               "strike_thrown_returns", "projectile_soul_returns",
               # "Your hits cannot be evaded" (2026-12-16): every hit asks whether it is above nought; the row states 1.
-              "hit_evasion_suppressed"}
+              "hit_evasion_suppressed",
+              # Demonic's first delivery batch (2026-12-16): every throw of Emberhurl carries its thrower.
+              "projectile_carries_you"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1325,8 +1327,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: built in code in #3374.
 #: AND 920 OVER 728 SINCE "YOUR HITS CANNOT BE EVADED" OF 2026-12-16, written by
 #: the same script: one row, `hit_evasion_suppressed`, on one new enchantment.
-AUTHORED_ROWS = 920
-AUTHORED_ENCHANTMENTS = 728
+#: AND 926 OVER 733 SINCE DEMONIC'S FIRST DELIVERY BATCH OF 2026-12-17
+#: (`tools/apply_code_built_rows_batch6_2026_12_17.py`): two rows on Ashwalk,
+#: one on each of Pyroclasm, Unbroken, Emberhurl and Living Pyre, built in code
+#: on 2026-12-16.
+AUTHORED_ROWS = 926
+AUTHORED_ENCHANTMENTS = 733
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

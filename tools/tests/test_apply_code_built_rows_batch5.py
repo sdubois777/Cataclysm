@@ -1,5 +1,13 @@
 """`tools/apply_code_built_rows_batch5_2026_12_16.py`, run on copies of the real workbook.
 
+SINCE 2026-12-17 ONLY THE TESTS THAT NEED NO COPY OF THE WORKBOOK ARE KEPT HERE, among them the check that the
+repository's own workbook already holds what this script writes. That one still fails if a later edit changes a
+row or cell this script wrote. The script's pull request has merged and nothing runs the script again, so the tests
+that ran it on a copy were removed, by the owner's choice recorded in `docs/DECISIONS.md` (2026-12-11, the
+workbook-script tests). THE PARAGRAPHS BELOW DESCRIBE THIS FILE AS IT WAS BEFORE THAT; the removed tests are in
+git history. They were removed when `apply_code_built_rows_batch6_2026_12_17` became the newest script in
+`tools/tests/enchantment_scripts_in_order.py`, so this one is no longer the newest.
+
 WHAT IS HELD, as `test_apply_code_built_rows_batch4.py` held its ten. The repository's workbook holds the four skill
 enchantments of Death's batch 4, built in code in #3374, and the generic "Your hits cannot be evaded" for weapons and
 gloves (2026-12-16). Taken out by the script's own `take_out`, `--check` reports
@@ -25,133 +33,20 @@ from __future__ import annotations
 import csv
 import pathlib
 import re
-import shutil
 import sys
 
-import openpyxl
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
-sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 
 import apply_code_built_rows_batch5_2026_12_16 as script  # noqa: E402
-from apply_skill_enchantments_2026_12_04 import POSITIVES, WEIGHT  # noqa: E402
-from enchantment_scripts_in_order import take_out_after, take_out_once  # noqa: E402
 
-SHEETS = ("Enchantments", "Enchantment Effects")
 SKILLS = ("Gravebell", "Grim Swath", "Hungering Soul", "Mercy Stroke")
-
-
-@pytest.fixture(scope="module")
-def repository(tmp_path_factory) -> pathlib.Path:
-    """The repository's workbook with every enchantment script that wrote after this one taken out, the latest
-    first (`enchantment_scripts_in_order.py`): what this one was written against."""
-    workbook = tmp_path_factory.mktemp("as_this_script_found_it") / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(script.WORKBOOK, workbook)
-    take_out_after(script.__name__, workbook)
-    return workbook
-
-
-@pytest.fixture
-def taken_out(tmp_path, repository) -> pathlib.Path:
-    workbook = tmp_path / "All_Things_Cataclysm.xlsx"
-    shutil.copyfile(repository, workbook)
-    take_out_once(script, workbook)
-    return workbook
-
-
-def _values(path: pathlib.Path, name: str) -> list[tuple]:
-    """A sheet's rows, trailing empty cells and trailing empty rows dropped."""
-    book = openpyxl.load_workbook(path, read_only=True)
-    rows = []
-    for row in book[name].iter_rows(values_only=True):
-        row = list(row)
-        while row and row[-1] is None:
-            row.pop()
-        rows.append(tuple(row))
-    while rows and not rows[-1]:
-        rows.pop()
-    return rows
 
 
 def test_the_repository_holds_the_five():
     assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
-
-
-def test_check_reports_work_pending_on_a_copy_without_them_and_writes_nothing(taken_out):
-    before = taken_out.read_bytes()
-    assert script.main(["--check", "--workbook", str(taken_out)]) == 1
-    assert taken_out.read_bytes() == before
-
-
-def test_a_run_reproduces_the_repository_reads_it_back_and_a_second_run_writes_nothing(taken_out, repository):
-    report = script.apply(taken_out)
-    assert report[-1] == "68 cell(s) written, and read back", report
-    for name in SHEETS:
-        assert _values(taken_out, name) == _values(repository, name), name
-    after_first = taken_out.read_bytes()
-    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
-    assert taken_out.read_bytes() == after_first
-
-
-def test_a_cell_holding_a_third_value_is_refused_and_nothing_is_saved(taken_out):
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out)
-    sheet = book["Enchantments"]
-    (row,) = [r for r in range(2, sheet.max_row + 1)
-              if sheet.cell(r, POSITIVES).value == script.SKILL_ENCHANTMENTS[2].sentence]
-    sheet.cell(row, WEIGHT).value = 3
-    book.save(taken_out)
-    before = taken_out.read_bytes()
-    assert script.main(["--workbook", str(taken_out)]) == 2
-    assert taken_out.read_bytes() == before
-    with pytest.raises(script.RulingError, match="DTH-WND-H-4 weight is 3"):
-        script.apply(taken_out)
-
-
-def test_rows_moved_by_another_branch_are_still_found_by_their_keys(taken_out):
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out)
-    for name in SHEETS:
-        book[name].insert_rows(2, amount=2)
-    book.save(taken_out)
-    assert script.apply(taken_out)[-1] == "everything is already written; nothing written"
-
-
-def test_take_out_refuses_a_copy_that_does_not_hold_them(taken_out):
-    with pytest.raises(script.RulingError, match="cannot take them out"):
-        script.take_out(taken_out)
-
-
-def test_the_seven_effect_rows_are_written_as_ruled(taken_out):
-    """Written out, so a change to a stat, a figure, the kind or a tag shows here. The first six are the ones the
-    2026-12-14 entry "Death skill enchantments batch 4" of `docs/DECISIONS.md` lists for session A to write; the last
-    is "Your hits cannot be evaded", whose Required Tags are EMPTY so it reaches every hit. No range, no action, no
-    condition, no tag row."""
-    assert script.main(["--workbook", str(taken_out)]) == 0
-    book = openpyxl.load_workbook(taken_out, read_only=True)
-    rows = list(book["Enchantment Effects"].iter_rows(values_only=True))
-    headers = {name: index for index, name in enumerate(rows[0]) if name}
-    keys = [each.key for each in script.ALL_ENCHANTMENTS]
-    columns = ("Stat", "Value Kind", "Value Low", "Value High", "Required Tags", "Action", "Action Event",
-               "Condition", "Trigger Cooldown", "Adds Tags", "Removes Tags")
-    written = [(keys.index(row[headers["Enchantment"]]),) + tuple(row[headers[name]] for name in columns)
-               for row in rows[1:] if row[headers["Enchantment"]] in keys]
-    no = None
-    gravebell = "Item.Weapon.Greatsword, Element.Death, Slot.Heavy"
-    grim_swath = "Item.Weapon.Greataxe, Element.Death, Slot.Heavy"
-    hungering_soul = "Item.Weapon.Wand, Element.Death, Slot.Heavy"
-    mercy_stroke = "Item.Weapon.Sword, Element.Death, Slot.Heavy"
-    assert written == [
-        (0, "strike_thrown_metres", "flat", 10, 10, gravebell, no, no, no, no, no, no),
-        (0, "strike_thrown_returns", "flat", 1, 1, gravebell, no, no, no, no, no, no),
-        (1, "strike_wave_metres", "flat", 10, 10, grim_swath, no, no, no, no, no, no),
-        (1, "strike_wave_damage_percent", "flat", 50, 50, grim_swath, no, no, no, no, no, no),
-        (2, "projectile_soul_returns", "flat", 1, 1, hungering_soul, no, no, no, no, no, no),
-        (3, "strike_dealt_by_minion_metres", "flat", 10, 10, mercy_stroke, no, no, no, no, no, no),
-        (4, "hit_evasion_suppressed", "flat", 1, 1, no, no, no, no, no, no, no),
-    ]
 
 
 def test_gravebell_carries_no_necrosis_chance_row():
