@@ -36,7 +36,10 @@ and showed nothing of what seals them.
   `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
   it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
   Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
-  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`).
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`). **Each thing is marked once though
+  two rules name it**: Infernal Seals choose their bearers from the highest rungs first, so on an Elite floor the boss
+  is a bearer and also the boss that seals the stairs. A Rift's last-floor boss is not named twice:
+  `FloorBossGuardsTheStairsHere` is false on a Rift's last floor, whose boss seals under the Rift boss's key.
 - **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
   (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
   "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no

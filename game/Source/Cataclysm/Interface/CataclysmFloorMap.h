@@ -310,7 +310,8 @@ public:
 	 * What the map marks of what still holds the stairs, read from the game mode each frame. AN X FOR EACH THING NAMED
 	 * that must be slain or destroyed, only while its rule is among `StairsSealedBy`: Infernal Seals' bearers, the
 	 * Divine Gate, the Heavenly Core, the Cataclysm Boss, a Rift's altars, a Rift's boss and a boss floor's placed Boss.
-	 * AND THE ARROW for the rules that wait on a count (`ACataclysmDungeonGameMode::KillsStillNeededForTheStairs`),
+	 * EACH THING ONCE, though two rules name it: Infernal Seals choose the highest rungs first, so an Elite floor's boss
+	 * is a bearer as well as the boss that seals the stairs. AND THE ARROW for the rules that wait on a count (`ACataclysmDungeonGameMode::KillsStillNeededForTheStairs`),
 	 * pointing towards the counted creature nearest the player, when `ShowsTheArrow`. Seen or not: the owner asked for
 	 * where they are or their direction.
 	 */

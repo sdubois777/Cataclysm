@@ -1489,4 +1489,63 @@ bool FCataclysmFloorMapHordeStairwell::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmFloorMapMarkedOnce,
+	"Cataclysm.FloorMap.ACreatureTwoRulesNameIsMarkedOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorMapMarkedOnce::RunTest(const FString&)
+{
+	// AN ELITE DUNGEON'S SECOND FLOOR OF THREE, CARRYING INFERNAL SEALS, its boss the only creature placed. The seals
+	// choose the highest rungs first, so the boss is a bearer; it is also the boss that seals the stairs. Two rules name
+	// it, and it is marked once.
+	using namespace CataclysmFloorMapObjectivesTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FMapPlayer Player(World);
+	FEmpireScene Scene = MakeEmpireScene(World, 1, 0.0f);
+	GameMode* Mode = Scene.Mode;
+	if (!TestNotNull(TEXT("set-up: the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !EnterADungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic, ECataclysmType::Demonic,
+						  ECataclysmDungeonSubType::Elite))
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {FName(Effects::InfernalSealsKey)};
+	if (!TestTrue(TEXT("set-up: floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	ACataclysmEnemyCharacter* Boss = Mode->FloorBossNow();
+	const TArray<ACataclysmEnemyCharacter*> Bearers = Mode->InfernalSealBearersNow();
+	const TArray<FName> Sealing = Mode->StairsSealedBy();
+	AddInfo(FString::Printf(TEXT("MARKED ONCE: %d bearer(s); sealed by %s"), Bearers.Num(),
+							*FString::JoinBy(Sealing, TEXT(", "), [](const FName& Key) { return Key.ToString(); })));
+	if (!TestNotNull(TEXT("set-up: floor 2's boss stands"), Boss)
+		|| !TestTrue(TEXT("set-up: it is an Infernal Seals bearer"), Bearers.Contains(Boss))
+		|| !TestTrue(TEXT("set-up: the seals hold the stairs"), Sealing.Contains(FName(Effects::InfernalSealsKey)))
+		|| !TestTrue(TEXT("set-up: and so does the boss"), Sealing.Contains(FName(GameMode::FloorBossSealKey))))
+	{
+		return false;
+	}
+	TArray<const ACataclysmEnemyCharacter*> Named;
+	for (const ACataclysmEnemyCharacter* Bearer : Bearers)
+	{
+		Named.AddUnique(Bearer);
+	}
+	Named.AddUnique(Boss);
+	const FCataclysmFloorMapObjectives Objectives = Map::ObjectivesToMark(*Mode, CellPositionOf(Mode, Player.Character));
+	AddInfo(FString::Printf(TEXT("MARKED ONCE: %d creature(s) named, %d mark(s): %s"), Named.Num(),
+							Objectives.Marks.Num(), *MarksLine(Objectives.Marks)));
+	TestEqual(TEXT("**one mark for each creature named, the boss once**"), Objectives.Marks.Num(), Named.Num());
+	TestTrue(TEXT("and the boss is marked where it stands"), HasMarkAt(Objectives.Marks, CellPositionOf(Mode, Boss)));
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

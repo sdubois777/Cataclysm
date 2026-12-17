@@ -292,10 +292,14 @@ FCataclysmFloorMapObjectives UCataclysmFloorMap::ObjectivesToMark(const ACatacly
 	// Horde arena's boss, whose arena has no stairs to seal (`FloorBossGuardsTheStairsHere`) -- is not marked.
 	const TArray<FName> Sealing = Mode.StairsSealedBy();
 	const auto Seals = [&Sealing](const TCHAR* Key) { return Sealing.Contains(FName(Key)); };
-	const auto Mark = [&Objectives, Floor](const AActor* Thing)
+	// EACH THING ONCE, though two rules name it: an Elite floor's boss is chosen first as an Infernal Seals bearer
+	// (`ChooseTheSealBearers` takes the highest rungs first) and also seals the stairs as the floor's boss.
+	TSet<const AActor*> Marked;
+	const auto Mark = [&Objectives, &Marked, Floor](const AActor* Thing)
 	{
-		if (IsValid(Thing))
+		if (IsValid(Thing) && !Marked.Contains(Thing))
 		{
+			Marked.Add(Thing);
 			Objectives.Marks.Add(Floor->CellPositionOfWorld(Thing->GetActorLocation()));
 		}
 	};
