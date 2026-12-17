@@ -617,7 +617,10 @@ bool FCataclysmHudScaleSkillBarTest::RunTest(const FString& Parameters)
 /**
  * THE POTION ROW AND THE SKILL BAR NEVER MEET, their dark edges and the bar's key hint included, at the four screens at
  * 100% and 150%; the plan named 1280x720 at 150%, where the two are widest against the screen. And every potion box is
- * on the screen. Prints "POTIONS" with the room left between the hint and the first potion.
+ * on the screen. The row is placed at its own scale, `UCataclysmSkillBar::PotionScaleFor`: at 1024x768 and 150% the
+ * display's scale put it 18 pixels over "K: skills" (2026-12-17), and the row is shrunk there. NO 16:9 SCREEN IS
+ * SHRUNK, 1920x1080 at 150% named among them, which the coordinator's ruling asked to be held. Prints "POTIONS" with
+ * the row's scale and the room left between the hint and the first potion.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScalePotionsTest,
 	"Cataclysm.HudScale.ThePotionsAndTheSkillBarNeverMeet",
@@ -656,15 +659,24 @@ bool FCataclysmHudScalePotionsTest::RunTest(const FString& Parameters)
 				Bar.Add(Hint.Box());
 			}
 
-			const float PotionSize = UCataclysmPotions::BoxSizePx * Scale;
-			const FBox2D FirstPotion = WithEdge(UCataclysmPotions::BoxOriginFor(0, Width, Height, Scale), PotionSize, Scale);
-			AddInfo(FString::Printf(TEXT("POTIONS %s: scale %.3f, the bar and its hint end at x %.1f, the first potion's "
-										 "edge starts at %.1f"),
-									*Where, Scale, Bar.Last().Max.X, FirstPotion.Min.X));
+			const float RowScale = UCataclysmSkillBar::PotionScaleFor(Count, Width, Height, Measure, Scale);
+			if (Width / Height > 1.7f)
+			{
+				TestEqual(FString::Printf(TEXT("%s, a 16:9 screen%s: the potion row is not shrunk"), *Where,
+										  Width == 1920.0f && Setting == 1.5f ? TEXT(", 1920x1080 at 150% among them")
+																			  : TEXT("")),
+						  RowScale, Scale);
+			}
+			const float PotionSize = UCataclysmPotions::BoxSizePx * RowScale;
+			const FBox2D FirstPotion =
+				WithEdge(UCataclysmPotions::BoxOriginFor(0, Width, Height, RowScale), PotionSize, RowScale);
+			AddInfo(FString::Printf(TEXT("POTIONS %s: scale %.3f, the potion row's %.3f, the bar and its hint end at x "
+										 "%.1f, the first potion's edge starts at %.1f"),
+									*Where, Scale, RowScale, Bar.Last().Max.X, FirstPotion.Min.X));
 			for (int32 Slot = 0; Slot < UCataclysmPotions::SlotCount; ++Slot)
 			{
 				const FBox2D Potion =
-					WithEdge(UCataclysmPotions::BoxOriginFor(Slot, Width, Height, Scale), PotionSize, Scale);
+					WithEdge(UCataclysmPotions::BoxOriginFor(Slot, Width, Height, RowScale), PotionSize, RowScale);
 				TestTrue(FString::Printf(TEXT("%s: potion %d is on the screen"), *Where, Slot),
 						 Potion.Min.X >= 0.0 && Potion.Min.Y >= 0.0 && Potion.Max.X <= Width && Potion.Max.Y <= Height);
 				for (int32 Piece = 0; Piece < Bar.Num(); ++Piece)

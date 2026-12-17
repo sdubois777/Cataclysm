@@ -638,7 +638,6 @@ void ACataclysmHUD::DrawPotions()
 		return;
 	}
 
-	const float Size = Px(UCataclysmPotions::BoxSizePx);
 	const FLinearColor Edge =
 		UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::BoxEdgeHex);
 	const FLinearColor Backing =
@@ -649,15 +648,21 @@ void ACataclysmHUD::DrawPotions()
 		UCataclysmCombatOverlay::ColourFromHex(UCataclysmSkillBar::CoolingHex);
 	const bool bForbidden = UCataclysmPotions::AreForbiddenFor(Pawn);
 	const auto Measure = [this](const FString& Text, float Sized) { return MeasureAtSize(Text, Sized); };
+	// THE ROW'S OWN SCALE: the display's, unless at it the row would meet the skill bar and its "K: skills", which a
+	// narrow screen at a large Interface size reaches. See `UCataclysmSkillBar::PotionScaleFor`.
+	const int32 BarBoxes = UCataclysmSkillBar::Enabled() ? UCataclysmSkillBar::Read(Pawn).Num() : 0;
+	const float RowScale = UCataclysmSkillBar::PotionScaleFor(BarBoxes, Canvas->SizeX, Canvas->SizeY, Measure, HudScale);
+	const float Size = UCataclysmPotions::BoxSizePx * RowScale;
+	const float Inset = BarBackingInsetPx * RowScale;
 
 	for (int32 Slot = 0; Slot < UCataclysmPotions::SlotCount; ++Slot)
 	{
 		const float Charges = UCataclysmPotions::ChargesIn(Pawn, Slot);
 		const FVector2D At =
-			UCataclysmPotions::BoxOriginFor(Slot, Canvas->SizeX, Canvas->SizeY, HudScale);
+			UCataclysmPotions::BoxOriginFor(Slot, Canvas->SizeX, Canvas->SizeY, RowScale);
 
-		DrawRect(Edge, At.X - Px(BarBackingInsetPx), At.Y - Px(BarBackingInsetPx),
-				 Size + Px(BarBackingInsetPx) * 2.0f, Size + Px(BarBackingInsetPx) * 2.0f);
+		DrawRect(Edge, At.X - Inset, At.Y - Inset,
+				 Size + Inset * 2.0f, Size + Inset * 2.0f);
 		DrawRect(Backing, At.X, At.Y, Size, Size);
 
 		// THE CHARGES, FILLED FROM THE BOTTOM, the way a flask is drawn.
@@ -674,14 +679,14 @@ void ACataclysmHUD::DrawPotions()
 		// Mode, so a refused key is explained before it is pressed.
 		if (bForbidden)
 		{
-			DrawLine(At.X, At.Y, At.X + Size, At.Y + Size, FLinearColor::Red, Px(2.0f));
-			DrawLine(At.X + Size, At.Y, At.X, At.Y + Size, FLinearColor::Red, Px(2.0f));
+			DrawLine(At.X, At.Y, At.X + Size, At.Y + Size, FLinearColor::Red, 2.0f * RowScale);
+			DrawLine(At.X + Size, At.Y, At.X, At.Y + Size, FLinearColor::Red, 2.0f * RowScale);
 		}
 
 		// The key is the slot's number plus one: slot 0 is on the 2 key. Each in a measured place of its own: see
 		// `UCataclysmSkillBar::PotionTextFor`.
 		const FCataclysmPotionBoxText Text = UCataclysmSkillBar::PotionTextFor(
-			FString::FromInt(Slot + 2), FString::FromInt(Drinks), At, Size, Measure, HudScale);
+			FString::FromInt(Slot + 2), FString::FromInt(Drinks), At, Size, Measure, RowScale);
 		DrawPlaced(Text.Key, FLinearColor::White);
 		DrawPlaced(Text.Drinks, FLinearColor::White);
 	}

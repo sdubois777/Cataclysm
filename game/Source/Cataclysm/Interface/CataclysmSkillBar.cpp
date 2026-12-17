@@ -6,6 +6,7 @@
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 // The summon skill, whose reserve the pop-up's cost line names. Issue #2802.
@@ -578,6 +579,30 @@ FCataclysmPotionBoxText UCataclysmSkillBar::PotionTextFor(const FString& KeyText
 	Text.Drinks = PlaceIn(DrinksText, TEXT("9"), PotionDrinksScaleMost * Scale,
 						  FBox2D(FVector2D(Left, KeyBottom), FVector2D(Right, Bottom)), ECataclysmTextAlign::Centre, Measure);
 	return Text;
+}
+
+float UCataclysmSkillBar::PotionScaleFor(int32 Count, float ViewportWidth, float ViewportHeight,
+										 FCataclysmMeasureText Measure, float Scale)
+{
+	if (Count <= 0)
+	{
+		return Scale;
+	}
+	// The dark edge drawn round every box, skill and potion alike: `ACataclysmHUD::BarBackingInsetPx`.
+	const float EdgePx = 2.0f;
+	const FVector2D Last = BoxOriginFor(Count - 1, Count, ViewportWidth, ViewportHeight, Scale);
+	double BarRight = Last.X + (BoxSizePx + EdgePx) * Scale;
+	const FCataclysmPlacedText Hint = ScreenHintFor(Count, ViewportWidth, ViewportHeight, Measure, Scale);
+	if (Hint.IsShown())
+	{
+		BarRight = FMath::Max(BarRight, Hint.Box().Max.X);
+	}
+	// From the screen's right edge to the first potion's dark edge, in pixels at a scale of 1: see
+	// `UCataclysmPotions::BoxOriginFor`.
+	const float RowPx = UCataclysmPotions::MarginPx + UCataclysmPotions::SlotCount * UCataclysmPotions::BoxSizePx
+		+ (UCataclysmPotions::SlotCount - 1) * UCataclysmPotions::BoxGapPx + EdgePx;
+	const double Room = ViewportWidth - BarRight - PotionsClearOfTheBarPx * Scale;
+	return FMath::Clamp(static_cast<float>(Room / RowPx), 0.0f, Scale);
 }
 
 bool UCataclysmSkillBar::IsLocked(float LockValue)
