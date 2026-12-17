@@ -256,10 +256,12 @@ public:
 	 * @param ContentWidth   the widest thing that has to fit, without padding
 	 * @param ContentHeight  everything stacked up, without padding
 	 * @param TopPx          where its top is: `TopMarginPx`, or under the boss bar while that shows
-	 *                       (`UCataclysmBossBar::CreaturePanelTopBelow`, issue #3037)
+	 *                       (`UCataclysmBossBar::CreaturePanelTopBelow`, issue #3037), already scaled
+	 * @param Scale          the heads-up display's scale, which the padding is multiplied by; the width's floor is a
+	 *                       share of the screen and keeps it
 	 */
 	static FBox2D PanelBoxFor(const FVector2D& Viewport, float ContentWidth,
-							  float ContentHeight, float TopPx = TopMarginPx);
+							  float ContentHeight, float TopPx = TopMarginPx, float Scale = 1.0f);
 
 	//~ Layout, in pixels at an unscaled viewport. None of this can be seen by a
 	//~ test; every figure is a starting point and only play settles it.

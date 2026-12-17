@@ -5,6 +5,8 @@
 #include "Player/CataclysmPlayerState.h"
 // For `EmpireRunFor`, which `ToggleEmpireMap` asks to start a run when there is none.
 #include "Player/CataclysmGameInstance.h"
+#include "Player/CataclysmGameUserSettings.h"
+#include "Interface/CataclysmHudScale.h"
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmCharacterCreationWidget.h"
 #include "Interface/CataclysmCharacterSheetWidget.h"
@@ -152,6 +154,62 @@ void ACataclysmPlayerController::BeginPlay()
 	// something nothing had chosen. Setting it here means the mode a screen
 	// restores IS the mode the game started in, because they are one function.
 	ApplyPlayingInputMode();
+
+	// THE PLAYER'S INTERFACE SIZE, from this machine's settings file, handed to the engine's interface scale before
+	// anything is drawn. Only a local player has a screen to draw on. Owner, 2026-12-16; `UCataclysmGameUserSettings`.
+	// NOT WHILE AUTOMATION TESTS RUN: see `ShouldApplySavedInterfaceSize`.
+	if (ShouldApplySavedInterfaceSize(IsLocalController(), GIsAutomationTesting && !bTreatTestsAsTheGameForTest))
+	{
+		ApplySavedInterfaceSize();
+	}
+}
+
+bool ACataclysmPlayerController::bTreatTestsAsTheGameForTest = false;
+
+void ACataclysmPlayerController::SetPlayer(UPlayer* InPlayer)
+{
+	Super::SetPlayer(InPlayer);
+
+	// THE SECOND ROUTE TO THE SAVED SIZE: see the declaration.
+	if (ShouldApplySavedInterfaceSize(Cast<ULocalPlayer>(InPlayer) != nullptr,
+									  GIsAutomationTesting && !bTreatTestsAsTheGameForTest))
+	{
+		ApplySavedInterfaceSize();
+	}
+}
+
+bool ACataclysmPlayerController::ShouldApplySavedInterfaceSize(const bool bLocal, const bool bAutomationTesting)
+{
+	return bLocal && !bAutomationTesting;
+}
+
+bool ACataclysmPlayerController::ApplySavedInterfaceSize()
+{
+	const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get();
+	if (!Settings)
+	{
+		return false;
+	}
+	// ONCE PER CONTROLLER: already applied, by BeginPlay or an earlier SetPlayer.
+	if (InterfaceScaleBeforePlay >= 0.0f)
+	{
+		return true;
+	}
+	InterfaceScaleBeforePlay = UCataclysmHudScale::PlayerScale();
+	Settings->ApplyInterfaceSize();
+	return true;
+}
+
+void ACataclysmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// THE EDITOR'S SCALE PUT BACK, whatever the play session or the pause screen's row set: see
+	// `InterfaceScaleBeforePlay`. The size the player chose is still in the settings file for the next session.
+	if (GIsEditor && InterfaceScaleBeforePlay > 0.0f)
+	{
+		UCataclysmHudScale::SetPlayerScale(InterfaceScaleBeforePlay);
+		InterfaceScaleBeforePlay = -1.0f;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACataclysmPlayerController::ApplyPlayingInputModeTo(APlayerController& Controller, UUserWidget* MenuToFocus,

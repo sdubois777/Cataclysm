@@ -93,8 +93,7 @@ bool UCataclysmMerchantWidget::Press(const FString& Command)
 			bAsked = true;
 			bDone = true;
 			Message = FString::Printf(TEXT("Sell %s for %s? Press Sell again to sell it."), *MerchantScreenPieceName(*Item),
-									  *ACataclysmDroppedItem::GoldName(
-										  UCataclysmMerchant::SellValueAt(*Item, UCataclysmMerchant::TierIn(World))));
+									  *ACataclysmDroppedItem::GoldName(UCataclysmMerchant::SellValueOf(*Item)));
 		}
 		else
 		{
@@ -127,7 +126,6 @@ void UCataclysmMerchantWidget::Refresh()
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(World);
 	const UCataclysmInventoryComponent* Bag = Character != nullptr ? Character->GetInventory() : nullptr;
 	const TArray<int32> Cells = UCataclysmMerchant::CarriedPiecesOf(Character);
-	const int32 Tier = UCataclysmMerchant::TierIn(World);
 	if (!Cells.Contains(Chosen))
 	{
 		Chosen = INDEX_NONE;
@@ -141,7 +139,7 @@ void UCataclysmMerchantWidget::Refresh()
 	const FCataclysmItem* ChosenItem = Bag != nullptr && Chosen != INDEX_NONE ? Bag->ItemAt(Chosen) : nullptr;
 	Detail = ChosenItem != nullptr
 		? FString::Printf(TEXT("%s, +%d: sells for %s"), *MerchantScreenPieceName(*ChosenItem), ChosenItem->GearLevel,
-						  *ACataclysmDroppedItem::GoldName(UCataclysmMerchant::SellValueAt(*ChosenItem, Tier)))
+						  *ACataclysmDroppedItem::GoldName(UCataclysmMerchant::SellValueOf(*ChosenItem)))
 		: (Cells.Num() > 0 ? FString(ChooseFirstText) : FString(TEXT("You carry no gear to sell.")));
 	if (GoldLabel)
 	{
@@ -174,7 +172,7 @@ void UCataclysmMerchantWidget::Refresh()
 		const FCataclysmItem* Item = Bag->ItemAt(Cell);
 		AddButton(PieceBox, ButtonClass, FString::Printf(TEXT("Cell:%d"), Cell),
 				  FString::Printf(TEXT("%s, +%d: %s"), *MerchantScreenPieceName(*Item), Item->GearLevel,
-								  *ACataclysmDroppedItem::GoldName(UCataclysmMerchant::SellValueAt(*Item, Tier))),
+								  *ACataclysmDroppedItem::GoldName(UCataclysmMerchant::SellValueOf(*Item))),
 				  Cell == Chosen);
 	}
 	AddButton(ActionBox, ButtonClass, TEXT("Sell"), bAsked ? FString(TEXT("Sell: press again to confirm")) : FString(SellText),

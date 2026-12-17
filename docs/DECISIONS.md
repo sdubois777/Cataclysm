@@ -127,6 +127,188 @@ the experience slice.
 
 ---
 
+## 2026-12-17 — The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level, the same at every difficulty tier
+
+**NOT COMPILED, AND NO UNREAL TEST HAS RUN.** Written on `feat/sell-price-by-affix-tier`, cut from development
+`340724d69`, by the coordinating session's instruction of 2026-12-17.
+
+**The owner's ruling** (2026-12-17). The owner first proposed: "5 gold here and there isn't even worth picking them
+up. So, let's create a simple formula to calculate gold value of items. I'm thinking something like 100 gold per
+affix, 500 per enchantment, and 200 per level", then "maybe something per tier of affix as well". The coordinating
+session recommended the formula below, and the owner approved it: "Yeah I like that sell formula. Go ahead and have
+it built".
+
+**Sell price = 100 gold x each affix's tier, added over the affixes, + 500 for each enchantment + 200 for each upgrade
+level.** It is the same at every difficulty tier. It replaces the 2026-11-22 entry's O1, N1 and N2, which priced a
+piece by its rarity in the tier's gold piles (Everyday 1/16 of a pile, doubling a rung to Cataclysmic 8, 10% more an
+upgrade level). That entry's O2 (a sale costs no day) and O5 (the screen opens from the empire map) stand.
+
+**The coordinating session's rulings** for what the owner did not say:
+
+- **At least 1 gold**, as before: a piece with no affix, no enchantment and +0 sells for 1.
+- **Every enchantment counts 500**, whatever kind it is, set enchantments included.
+- **The empire tree's selling nodes and the Auto-Seller apply on top of this price, unchanged.** Master Trader (+5% a
+  point) and Merchant Guild (+8% a point) multiply it, and the Auto-Seller pays 25% of it. **None of the three is
+  built**: both nodes wait on "a market, which the game does not have" in `game/Data/EmpireTreeNodes.csv`, and the
+  Auto-Loot keystone's options are not carried. So this ruling changes no code today; it is the rule for when they are
+  built.
+- **Old saves need no change**: the price is computed when it is shown, not stored.
+
+**This session's judgements:**
+
+- **A piece the game does not make sells for nothing**, so a sale of it is refused, as a piece that was no rarity was
+  before: more than four affixes, or more than four enchantments.
+- **The enchantment count is read, not the enchantment list.** The count is the rarity authority, and a piece loaded
+  from a save made before the list existed has a count and an empty list.
+- **A hybrid affix counts its one tier** (3 to 7), as any affix does.
+- **The difficulty tier is no longer read at all.** `PileGoldAt`, `SellValueAt` and `TierIn` are deleted, and
+  `SellValueOf` takes only the piece. `tools/tests/test_the_merchant_is_wired_in.py` fails if the price, the sale or
+  the screen reads a difficulty tier or a gold pile again.
+
+**What the price comes to, measured with the simulation's drop model** (`sim/cataclysm_sim/loot.py`), one drop at a
+time, `loot.roll_item(loot.roll_slot(rng), tier, magic_find, rng)`, each drop priced by the formula above. Two
+measurements: this session's with no magic find (40,000 drops a tier, seed 17 + the tier), and the coordinating
+session's method with magic find 100 (20,000 drops a tier, seed 7), which this session ran again and which gave 238 at
+tier 1 and 677 at tier 8 when the coordinating session ran it. Every figure below was measured again after every
+rarity could drop at every tier (#3391): the means did not move, and the best drop at tiers 1 and 2 rose from 1,100
+and 2,300 with no magic find, and from 1,000 and 2,400 with magic find 100, to the figures shown:
+
+| Difficulty tier | Mean, no magic find | Best, no magic find | Mean, magic find 100 | Best, magic find 100 |
+| --: | --: | --: | --: | --: |
+| 1 | 213 gold | 1,300 | 238 | 1,400 |
+| 2 | 281 | 2,700 | 329 | 2,700 |
+| 3 | 348 | 3,300 | 421 | 3,300 |
+| 4 | 405 | 3,800 | 500 | 4,200 |
+| 5 | 456 | 4,200 | 557 | 4,400 |
+| 6 | 503 | 4,500 | 606 | 5,400 |
+| 7 | 546 | 4,500 | 644 | 5,400 |
+| 8 | 587 | 4,000 | 675 | 5,300 |
+
+A tier's gold pile is 10 gold at tier 1 and 300 at tier 8 (`game/Data/Gold.csv`), so at magic find 100 the mean drop
+is worth about 24 piles at tier 1 and about 2 at tier 8. The best piece a drop can be, a Cataclysmic +10 with four tier 7 affixes, sells for 6,800.
+
+**The genre research** is the 2026-11-22 entry's: no sell price could be read for Diablo IV, Last Epoch, Path of
+Exile 2 or Torchlight II, and Path of Exile 1's vendor recipes pay for what an item carries. A price that counts what
+the piece carries is in that direction. The numbers are the owner's.
+
+### The forge and the price
+
+**Crafting at the forge and then selling does not make gold, with these exceptions.** The forge's prices are not
+changed. Measured by `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice`, at difficulty
+tier 1, on a piece with no residue and with none of the empire tree's forge gold nodes:
+
+| Craft | Gold it costs | Gold it adds to the price | Result |
+| :-- | --: | --: | :-- |
+| Upgrade Item Level, to +L | 250 x L | 200 | loses gold at every level |
+| Upgrade Affix Tier | 250 | 100 | loses 150 |
+| Imprint Enchantment | 500 | 500 | breaks even |
+| Deterministic Affix, at affix tier T | 250 at any tier | 100 x T | loses at tiers 1 and 2; **gains 50 to 450 at tiers 3 to 7** |
+
+**The Deterministic Affix exception ends with crafting slice 3**, which is not built. The owner ruled on 2026-12-16
+that the chosen-affix craft always adds an affix at tier 1 ("you can't just go from t1 to t7"; the crafting gap report,
+`.claude/windows/crafting_plan/crafting_gap_report.md`). When it lands, that craft costs 250 and adds 100, and loses
+150 like an affix tier. The test's comment names this.
+
+**Three things move the figures**, computed from the stated rules and not measured:
+
+- **Residue raises every craft's cost**, by `(residue / 50) + 1`. A tier 7 added affix stops paying at 90 residue.
+- **The empire tree's five forge gold nodes lower craft gold**, by up to 75% together (Workshop Upgrades, Apprentice
+  Oversight, Architectural Synergy and Treasury Synergy, added and held at 75%). At that cap, at tier 1, a level to +1,
+  +2 or +3 costs about 63, 125 or 188 and adds 200; an affix tier costs about 63 and adds 100; an imprint costs about
+  125 and adds 500. So with the nodes bought, those crafts make small profits at tier 1, each also costing its material
+  and its days.
+- **From tier 2 the forge's gold scales with the difficulty tier** (3 times at tier 2, 30 times at tier 8, the gold
+  table's piles) **and the price does not**, so without the nodes no craft above makes gold there.
+
+### Tests
+
+- `Cataclysm.Merchant.ThePriceIsAHundredAnAffixTierFiveHundredAnEnchantmentAndTwoHundredALevel` and
+  `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice` replace the two tests that pinned
+  the old price (`ThePriceDoublesByRarityAndRisesTenPercentALevel`, `ThePriceIsCountedInTheTiersGoldPile`). The group
+  keeps seven tests.
+- `ASaleBanksThePriceAndEmptiesTheCell` and `TheScreenListsCarriedPiecesAndAsksBeforeItSells` carry the new figures:
+  a +3 piece with four tier 1 affixes sells for 1,000, and a +0 one for 400.
+- `tools/tests/test_the_merchant_is_wired_in.py::test_the_price_is_the_same_at_every_difficulty_tier` replaces the
+  check that the price read the tier's pile. Guard-proven: with the sale's price multiplied by
+  `GoldScaleFor(TierIn(WorldContext))` it failed, and it passed with the file restored.
+
+---
+
+## 2026-12-17 — The interface scales with the screen's height against 1080, the pause screen has an Interface size row from 80% to 150%, and the canvas heads-up display is drawn at that scale
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHudScale.h` (one scale for the canvas HUD and the widgets), `game/Source/Cataclysm/Player/CataclysmGameUserSettings.h` (the Interface size, saved per machine), `game/Config/DefaultEngine.ini` (`GameUserSettingsClassName`), `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.cpp` (the row), `game/Source/Cataclysm/Interface/CataclysmInventoryScreen.h` (`CellSizeForViewport`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (applies the size at the start), `game/Source/Cataclysm/Interface/CataclysmHUD.cpp` (every canvas size drawn at the scale; a player bar's words fitted inside it), `game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp` (`ScaleFor` returns the scale; `PotionScaleFor`), `game/Source/Cataclysm/Interface/CataclysmFloorMap.cpp` (the square cut to clear the bar), `game/Source/Cataclysm/AbilitySystem/CataclysmPotions.cpp`, `CataclysmBossBar.cpp`, `CataclysmCreaturePanel.cpp`, `CataclysmOffScreenArrow.cpp`, `CataclysmEmpireStatusBar.cpp` (each layout takes the scale), and `game/Source/Cataclysm/Tests/CataclysmHudScaleTests.cpp`.
+
+### What happened
+
+The coordinating session asked the owner whether the HUD should scale with the screen's resolution. The owner's answer: "Yes probably".
+
+What the interface did before this change:
+
+- **The widgets already scaled.** The inventory, the character sheet, the empire screens and the pause screen are laid out in Slate units. The project set no rule, so the engine's default applied: the screen's shortest side against 1080 (`BaseEngine.ini`, `UIScaleRule=ShortestSide`; the curve is 720 -> 0.666, 1080 -> 1.0, 8640 -> 8.0, straight lines between).
+- **The canvas HUD did not.** The bars, the skill bar, the potions, the labels, the damage numbers and the boss strip drew at fixed pixel sizes. Only the Tab map scaled, by its own `SizeY / 1080`.
+- **The inventory scaled twice.** Its cell size was worked out from the viewport in physical pixels and applied in Slate units, which the engine multiplies by its scale again.
+- **The owner's screen is 2560x1080**, windowed fullscreen. The coordinating session read it in the owner's packaged game log. Any rule based on height gives exactly 1.0 there, so the resolution rule alone changes nothing for the owner. That is why the Interface size option is in this change.
+- **The skill bar's screenshots of 2026-12-16 showed the vitals' words drawn over the bars' edges**: "63 / 116 reserved" and "510 / 510" were taller than the health and mana bars, and their outline read as a second copy of the text. The coordinating session added that to this change.
+
+### Genre research
+
+Pages a research helper opened on 2026-12-16. "Summary" marks a fact taken from a search result's summary only, where the page itself could not be read.
+
+- **Last Epoch** added UI scaling in its 17 September 2024 patch ([patch notes](https://forum.lastepoch.com/t/last-epoch-the-imperial-uprising-event-patch-notes/73753)). It can scale tooltips, skill panels, map panels and the game HUD separately. Summary only: presets Small / Standard / Large / Extra Large and Custom. Before that, a player wrote that at 4K the HUD was "blocking the entire right side of my screen" ([forum](https://forum.lastepoch.com/t/the-game-desprately-needs-hud-scaling/57107)).
+- **Grim Dawn** has a "UI Scale" slider, stored as `uiScale` in `options.txt`. Summary only: 0.7x to 2.0x ([Nexus](https://www.nexusmods.com/grimdawn/mods/157)). Players complained that the main menu, options menu and cursor did not scale ([forum](https://forums.crateentertainment.com/t/ui-scaling-doesnt-apply-to-cursor-and-main-menu/145300)).
+- **Path of Exile 2** has a UI scale option, but a player writes that it "only affects main HUD with HP/MP" ([forum](https://pathofexile.com/forum/view-thread/3623746)).
+- **Diablo IV**: no HUD scale option was found. Text has three sizes ([Blizzard](https://news.blizzard.com/en-us/article/23954932/combatting-demons-with-accessibility-in-diablo-iv)).
+
+**What the research settles:** scale with resolution by default, and put a player scale on top that applies to every screen, menus included. **What it does not settle:** the range and steps for this game, and what the HUD does when its parts meet at a large size. Those are judgements, labelled below.
+
+### The decision
+
+1. **One scale for the canvas HUD and the widgets: the engine's own DPI scale for the viewport** (`UUserInterfaceSettings::GetDPIScaleBasedOnSize`). For a landscape screen it is the height against 1080. *Judgement*: reading the engine's number rather than writing `SizeY / 1080` means the canvas and the widgets cannot drift apart if the curve is ever changed. At 720 the engine's curve gives 0.666, not 0.6667.
+2. **The player's Interface size is the engine's application scale** (`UUserInterfaceSettings::ApplicationScale`), which the engine documents as a scale on top of the custom scaling rules, for a game to expose. The canvas and the widgets therefore get it from the same function.
+3. **Six steps: 80, 90, 100, 115, 130 and 150%, default 100%. A judgement.** The coordinating session added 150% because the owner's wide screen can take a larger bar.
+4. **Saved per machine**, in `GameUserSettings.ini`, through `UCataclysmGameUserSettings`. An interface size suits a screen, not a character.
+5. **A row on the pause screen**, under Quit to Desktop: Smaller, "Interface size 100%", Larger. Each press applies the size at once and saves it.
+6. **The inventory's cells are worked out in Slate units** against the viewport in Slate units (`CellSizeForViewport`).
+7. **Text size stays out.** One scale moves text with its boxes.
+8. **Positions that are shares of the screen keep their shares**; only their pixel parts scale.
+9. **Every canvas size goes through one helper**, `ACataclysmHUD::Px`, at the scale set once a frame; the skill bar's click test asks the same scale (`UCataclysmSkillBar::ScaleFor`).
+10. **A player bar's words are placed inside it, outline included.** The figures go in the filled part and "N reserved" in the reserved band; when either would be drawn smaller than 0.6 of the size the words get across the whole bar, they are joined on one line, "63 / 116, 53 reserved". *Judgement*: the 0.6.
+11. **The Tab map's square is cut when the skill bar would reach its edge marks** (the coordinating session's ruling (a), 2026-12-17). At 1080 the marks meet the bar above an Interface size of about 127.6%; the square's half side becomes the smaller of 0.35 of the shorter side and the room down to 4 pixels above the bar's dark edge, less the marks' reach. The cell size is not changed, so a cut square shows less floor. *Judgement*: the 4 pixels.
+12. **The potion row shrinks only where it would meet the skill bar's "K: skills"** (the coordinating session's judgement under ruling 11, 2026-12-17). At 1024x768 and 150% the row at the display's scale, 1.066, overlapped the hint by 18 pixels; it is drawn at 0.966 there, 4.3 pixels clear. No 16:9 screen at 150% or less is shrunk. *Judgement*: the 4 pixels, the same as the map's.
+
+### What was measured
+
+Two Unreal windows, one per slice. The lines are quoted as the runs printed them.
+
+**First slice, at `fbc95244c`, 2026-12-16:** `Build: Succeeded - 35 actions, 32 files compiled`; `Cataclysm.HudScale.` 10 tests performed, 10 succeeded, 0 failed; the whole run `7613 tests performed, 7613 succeeded, 0 failed`, 104 skipped part of what they check, `Test saves: 1040 written and deleted, 0 left behind`.
+
+- `HUD SCALE: 1280x720 0.6660; 1920x1080 1.0000; 2560x1440 1.3333; 2560x1080 1.0000; 3840x2160 2.0000`
+- `OWNER SCALE: 2560x1080 at 100% is 1.000000`
+- `PLAYER SCALE: 80% 0.8000/1.0667; 90% 0.9000/1.2000; 100% 1.0000/1.3333; 115% 1.1500/1.5333; 130% 1.3000/1.7333; 150% 1.5000/2.0000`
+- `SIZE STEPS: up 115 130 150 150; down 130 115 100 90 80 80`
+- `SIZE ROW: Larger 150, Larger 150 (scale 1.500, 'Interface size 150%'), Smaller 130; 3 saves`
+- `SETTINGS CLASS: CataclysmGameUserSettings`
+- `INVENTORY SHARE: 1280x720 cell 102.2, share 0.863 (old reading 0.576); 1920x1080 cell 102.1, share 0.863 (old reading 0.863); 2560x1440 cell 102.1, share 0.863 (old reading 0.941)`
+- Guard proofs H1 to H7 each `PROVED AS PREDICTED`.
+
+**Second slice, at `8b67956b0`, 2026-12-17:** `Build: Succeeded - 26 actions, 23 files compiled`; `Cataclysm.HudScale.` 14/14/0, `Cataclysm.SkillBar.` 34/34/0, `Cataclysm.Potions.` 8/8/0; the whole run `7645 tests performed, 7645 succeeded, 0 failed`, 104 skipped part of what they check, `Test saves: 1046 written and deleted, 0 left behind`.
+
+- `MAP AT 1080 at 100%: scale 1.000, 24.00 px a cell, a 756.0 px square`; at 115% 27.60 px a cell, 756.0 px; at 150% 36.00 px a cell, **687.0 px**, the cut.
+- `POTIONS 1024x768 at 150%: scale 1.066, the potion row's 0.966, the bar and its hint end at x 805.3, the first potion's edge starts at 809.6`. In the seven other cases the row's scale equals the display's, 1920x1080 at 150% among them (1.500, 1.500).
+- In play, at a saved Interface size of 130%: `HUD IN PLAY 1: viewport 1920x1080, saved Interface size 130%, scale drawn 1.3000 (the rule says 1.3000); health bar 26.0 px tall; "510 / 510" at 0.817, 22.0 px tall, outline 1 px; inside the bar yes`, and at 1280x720 `scale drawn 0.8658 (the rule says 0.8658); health bar 17.3 px tall; "510 / 510" at 0.501, 13.0 px tall, outline 1 px; inside the bar yes`, each with the map closed and open. 2560x1440 was not captured in play: the desktop the runs used is 2560x1080, and Windows shrank that window to 1707x1066. It is covered by the unit tests only.
+- Guard proofs, each a C++ break that changes one value, each `PROVED AS PREDICTED`, failing only the named test:
+
+| Break | Test that failed |
+|---|---|
+| P1: the skill bar's scale reads the width twice | `TheSkillBarIsDrawnAndClickedAtTheDisplaysScale` |
+| P2: the map's square never cut for the bar | `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks` |
+| P3: a bar's words placed with no room for their outline | `APlayerBarsWordsAreDrawnInsideIt` |
+| P4: the potion row never shrunk for the bar | `ThePotionsAndTheSkillBarNeverMeet` |
+
+The second slice's window stopped four times before it finished, and each stop is recorded in the pull request: the potion row met "K: skills" at 1024x768 and 150% (the finding that produced decision 12); the 2560x1440 game window was shrunk by the 2560x1080 desktop; the registered 1280x720 scale was written as 0.8667 when the engine's rule gives 0.666 x 1.3 = 0.8658; and a game process still closing after the last capture was seen by the check that follows it.
+
+---
+
 ## 2026-12-16 — Every rarity drops at every tier again, and a drop's upgrade level follows the tier, not its rarity
 
 Reverses "2026-11-24 — A hard cap on how rare a drop can roll: rarity number tier + 3, so tier 1 drops nothing above
@@ -46324,6 +46506,9 @@ and the finished item is RC5's to see, and RC5 saw it.
 ---
 
 ## 2026-11-22 — The merchant buys a carried piece of gear for the tier's gold piles by rarity and upgrade level, at no day's cost, from a screen on the empire map (#48, slice S1)
+
+**THE PRICE BELOW (O1, N1 AND N2) WAS REPLACED ON 2026-12-17** by the owner's price of 100 gold an affix tier, 500 an
+enchantment and 200 an upgrade level, the same at every difficulty tier; that entry has it. O2 and O5 stand.
 
 **WRITTEN AND NOT COMPILED, AND IT HAS NO WINDOW YET.** Phase 1 on `feat/selling-48-s1`, cut from development
 `5ba9eb311`, by the coordinating session's instruction of 2026-11-22. It is windowed after lf-w1. Issue

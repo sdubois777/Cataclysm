@@ -13,15 +13,15 @@ class ACataclysmPlayerCharacter;
  * The merchant at the capital: what a carried piece of gear sells for, and selling it. Issue #48, slice S1, which the
  * Auto-Loot keystone's Auto-Seller then applies (#2846, slice LF3).
  *
- * THE RULINGS OF 2026-11-22 (`.claude/windows/plan_selling_and_dismantling.md`, sections 5 and 6, recorded in
- * docs/DECISIONS.md):
- *   - the owner's O1, "Rarity and upgrade level (Recommended)": the price doubles for each rarity rung, rises 10% for
- *     each upgrade level, and is counted in the tier's gold pile size; affixes and enchantments do not count;
+ * THE PRICE, THE OWNER'S RULING OF 2026-12-17 (docs/DECISIONS.md): 100 gold for each tier of each affix, 500 for each
+ * enchantment and 200 for each upgrade level, the same at every difficulty tier. It replaced the rulings of 2026-11-22
+ * that priced a piece by its rarity in the tier's gold piles (the owner's O1 and the coordinating session's N1 and N2),
+ * after the owner found "5 gold here and there isn't even worth picking them up".
+ *
+ * THE RULINGS OF 2026-11-22 THAT STAND (`.claude/windows/plan_selling_and_dismantling.md`, sections 5 and 6):
  *   - the owner's O2, "No days (Recommended)": selling costs no day, a departure from #48's "Every service costs time";
  *   - the owner's O5, "Screen from the empire map (Recommended)": the Merchant screen opens from a button beside the
- *     Forge's;
- *   - the coordinating session's N1, a judgement on a simulation sweep: Everyday 0.0625 piles, doubling to Cataclysmic
- *     8. If every gear drop were sold that adds 13%, 27% and 39% to a run's gold at tiers 1, 4 and 8.
+ *     Forge's.
  *
  * ONLY A CARRIED PIECE IS SOLD. A worn piece is never offered and cannot be named: `Sell` takes a cell of the bag. A
  * material, a gem or an empty cell is refused.
@@ -35,12 +35,14 @@ class CATACLYSM_API UCataclysmMerchant : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	/** Gold piles a piece of each rarity sells for, Everyday to Cataclysmic: N1, doubling a rung. */
-	static constexpr int32 RarityCount = 8;
-	static const double SellPiles[RarityCount];
+	/** The gold each tier of each affix adds: a tier 7 affix adds 700. The owner's ruling of 2026-12-17. */
+	static constexpr int64 GoldPerAffixTier = 100;
 
-	/** How much each upgrade level adds: N2, 10% of the rarity's price a level. */
-	static constexpr double UpgradeStep = 0.1;
+	/** The gold each enchantment adds, whatever kind it is. The owner's ruling of 2026-12-17. */
+	static constexpr int64 GoldPerEnchantment = 500;
+
+	/** The gold each upgrade level adds: +10 adds 2,000. The owner's ruling of 2026-12-17. */
+	static constexpr int64 GoldPerGearLevel = 200;
 
 	/** The sentences the merchant says. */
 	static const TCHAR* WalkRefusal;
@@ -49,23 +51,14 @@ public:
 	static const TCHAR* NoCharacterRefusal;
 
 	/**
-	 * What a piece sells for, against one gold pile of `PileGold`: `PileGold x SellPiles[rarity] x (1 + 0.1 x gear
-	 * level)`, rounded half up, and at least 1 gold. 0 for a piece that is no rarity (its affixes and enchantments make
-	 * no rarity) or a pile of no gold.
+	 * What a piece sells for: `GoldPerAffixTier` times the tiers of its affixes added together, plus
+	 * `GoldPerEnchantment` for each enchantment and `GoldPerGearLevel` for each upgrade level. At least 1 gold, so a
+	 * piece with no affix, no enchantment and +0 sells for 1. THE SAME AT EVERY DIFFICULTY TIER, by the ruling.
+	 *
+	 * 0, so that a sale of it is refused, only for a piece the game does not make: more affixes or enchantments than a
+	 * piece has places for (`UCataclysmItemValues::AffixSlotsPerPiece`, `EnchantmentSlotsPerPiece`).
 	 */
-	static int64 SellValueOf(const FCataclysmItem& Item, double PileGold);
-
-	/**
-	 * The gold one pile holds at a difficulty tier, with no floor's bonus: the gold table's GoldPerPile (10 at tier 1,
-	 * 300 at tier 8, R10's scale). The owner's O1: "counted in the tier's gold pile size". 0 when the table is missing.
-	 */
-	static double PileGoldAt(int32 DifficultyTier);
-
-	/** `SellValueOf` at a difficulty tier's pile. */
-	static int64 SellValueAt(const FCataclysmItem& Item, int32 DifficultyTier);
-
-	/** The difficulty tier the merchant prices at: the empire run's, or the lowest when there is no run. */
-	static int32 TierIn(const UObject* WorldContext);
+	static int64 SellValueOf(const FCataclysmItem& Item);
 
 	/** The cells of the bag that hold a piece of gear, in order, read with `ItemAt`. Empty with no character. */
 	static TArray<int32> CarriedPiecesOf(const ACataclysmPlayerCharacter* Character);

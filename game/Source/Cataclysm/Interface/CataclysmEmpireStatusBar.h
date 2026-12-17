@@ -177,7 +177,7 @@ public:
 	 * The width the line may take: from `LeftPx` to `GapToPanelPx` short of where the creature panel's left edge is at
 	 * its narrowest (`UCataclysmCreaturePanel::MinimumWidthShare`, centred).
 	 */
-	static float RoomBesideThePanel(float ViewportWidth);
+	static float RoomBesideThePanel(float ViewportWidth, float Scale = 1.0f);
 
 	/**
 	 * The scale to draw the line at, given how wide it measures at `BaseScale`: `BaseScale` when it fits
@@ -185,6 +185,10 @@ public:
 	 *
 	 * A CREATURE PANEL WIDER THAN ITS NARROWEST can still reach the line, and so can a screen narrow enough to reach the
 	 * floor. Both are drawn over each other rather than moved; the creature panel is drawn last, on top.
+	 *
+	 * AT THE HEADS-UP DISPLAY'S SCALE `Scale`: `WidthAtBaseScale` is the line's width in pixels at `BaseScale` on a
+	 * display drawn at `Scale`, the margins of `RoomBesideThePanel` are multiplied by it, and the answer is still between
+	 * `SmallestScale` and `BaseScale`, which the display multiplies by its scale as it multiplies every text size.
 	 */
-	static float ScaleToFit(float WidthAtBaseScale, float ViewportWidth);
+	static float ScaleToFit(float WidthAtBaseScale, float ViewportWidth, float Scale = 1.0f);
 };

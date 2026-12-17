@@ -14,49 +14,35 @@
 #include "Items/CataclysmInventoryComponent.h"
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
-#include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
 #include "Save/CataclysmSaveTriggers.h"
 #include "Save/CataclysmSaveWriter.h"
-
-const double UCataclysmMerchant::SellPiles[UCataclysmMerchant::RarityCount] = {
-	0.0625, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0,
-};
 
 const TCHAR* UCataclysmMerchant::WalkRefusal = TEXT("The merchant trades in the capital, not during a walk.");
 const TCHAR* UCataclysmMerchant::NoItemRefusal = TEXT("There is no piece of gear in that cell to sell.");
 const TCHAR* UCataclysmMerchant::NoBalanceRefusal = TEXT("There is no gold balance to pay the sale into.");
 const TCHAR* UCataclysmMerchant::NoCharacterRefusal = TEXT("No character is playing, so there is nothing to sell.");
 
-int64 UCataclysmMerchant::SellValueOf(const FCataclysmItem& Item, double PileGold)
+int64 UCataclysmMerchant::SellValueOf(const FCataclysmItem& Item)
 {
-	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
-	if (PileGold <= 0.0 || !UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity))
+	// NOT A PIECE THE GAME MAKES: more affixes or enchantments than a piece has places for. Nothing, so it is refused.
+	if (Item.Affixes.Num() > UCataclysmItemValues::AffixSlotsPerPiece || Item.EnchantmentCount < 0
+		|| Item.EnchantmentCount > UCataclysmItemValues::EnchantmentSlotsPerPiece)
 	{
 		return 0;
 	}
-	const int32 Rung = FMath::Clamp(static_cast<int32>(Rarity), 0, RarityCount - 1);
-	const double Price = PileGold * SellPiles[Rung] * (1.0 + UpgradeStep * FMath::Max(0, Item.GearLevel));
-	// ROUNDED HALF UP, AND AT LEAST ONE GOLD: an Everyday +0 piece at tier 1 is 0.625 gold, and a sale of nothing
-	// would read as a refusal.
-	return FMath::Max<int64>(1, static_cast<int64>(FMath::FloorToDouble(Price + 0.5)));
-}
-
-double UCataclysmMerchant::PileGoldAt(int32 DifficultyTier)
-{
-	// FLOOR 1, so no floor's bonus: the owner's "the tier's gold pile size".
-	return UCataclysmDropRoll::GoldPileMean(UCataclysmDropRoll::LoadGoldTable(), DifficultyTier, 1);
-}
-
-int64 UCataclysmMerchant::SellValueAt(const FCataclysmItem& Item, int32 DifficultyTier)
-{
-	return SellValueOf(Item, PileGoldAt(DifficultyTier));
-}
-
-int32 UCataclysmMerchant::TierIn(const UObject* WorldContext)
-{
-	const UCataclysmEmpireRun* Run = UCataclysmGameInstance::EmpireRunFor(WorldContext, /*bStartIfNone*/ false);
-	return Run != nullptr ? Run->DifficultyTier : ACataclysmGameMode::LowestDifficultyTier;
+	// EACH AFFIX AT ITS OWN TIER, a hybrid included: a hybrid is one affix at its one tier (3 to 7).
+	int64 Tiers = 0;
+	for (const FCataclysmRolledAffix& Affix : Item.Affixes)
+	{
+		Tiers += FMath::Max(0, Affix.Tier);
+	}
+	// THE ENCHANTMENT COUNT, not the enchantment list: the count is the rarity authority, and a piece loaded from a save
+	// made before the list existed has a count and an empty list.
+	const int64 Price = GoldPerAffixTier * Tiers + GoldPerEnchantment * Item.EnchantmentCount
+		+ GoldPerGearLevel * FMath::Max(0, Item.GearLevel);
+	// AT LEAST ONE GOLD: a sale of nothing would read as a refusal.
+	return FMath::Max<int64>(1, Price);
 }
 
 TArray<int32> UCataclysmMerchant::CarriedPiecesOf(const ACataclysmPlayerCharacter* Character)
@@ -111,7 +97,7 @@ bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, in
 		return false;
 	}
 	const FCataclysmItem Item = *Found;
-	const int64 Price = SellValueAt(Item, TierIn(WorldContext));
+	const int64 Price = SellValueOf(Item);
 	if (Price <= 0)
 	{
 		OutMessage = NoItemRefusal;

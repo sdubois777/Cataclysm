@@ -27,7 +27,9 @@ WHAT IS MEASURED, AND FROM WHAT:
 
 WHAT IS A JUDGEMENT (the proposal's, carried here unchanged):
 
-  - value is compared by the merchant's price ladder, on which one item of a rung is worth two of the rung below; the
+  - value is compared by the merchant's price ladder of 2026-11-22 (replaced on 2026-12-17 by a price per affix tier,
+    enchantment and upgrade level; the ladder is kept here as the comparison these counts were set on), on which one
+    item of a rung is worth two of the rung below; the
     floors' items of the tier's two highest droppable rarities are counted in items of the best (`best_rarity_value`).
     The rungs below those are what a player sells;
   - the hoard holds that many items of the best rarity, rounded, at least 1 and at most `HOARD_CAP`
