@@ -136,6 +136,23 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		// AND THE CHOOSER FOR A CHOSEN ENCHANTMENT, the choice kept within what the piece can take and the character has
+		// learned. Crafting slice 4, issue #2919.
+		{
+			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+			OfferedEnchantments = UCataclysmForgeCraft::ChosenEnchantmentsFor(Context(), *Item);
+			ChosenEnchantmentIndex = OfferedEnchantments.IsEmpty()
+				? 0
+				: FMath::Clamp(ChosenEnchantmentIndex, 0, OfferedEnchantments.Num() - 1);
+			ShownEnchantmentActions.Append(UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives));
+			const FString Choosing = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives);
+			if (!Choosing.IsEmpty())
+			{
+				Detail += TEXT("\n") + Choosing;
+			}
+		}
 		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
 		// the character has learned, always at tier 1. Issue #47, slice F2; crafting slice 3, issue #2919.
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
@@ -188,6 +205,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownSocketWorkActions.Reset();
 		ShownAffixActions.Reset();
 		ShownEnchantmentActions.Reset();
+		OfferedEnchantments.Reset();
 		ShownAffixChangeActions.Reset();
 		AddableAffixes.Reset();
 		ShownDamageTypeActions.Reset();
@@ -575,6 +593,8 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 		if (!(bHasChosen && Target == ChosenTarget))
 		{
 			AddAffixChosen = 0;
+			// AND THE ENCHANTER'S CHOOSER, at its first enchantment (crafting slice 4, issue #2919).
+			ChosenEnchantmentIndex = 0;
 			// AND THE OPTIONS, which belong to the piece they were asked for (slice F5).
 			Options = FCataclysmForgeCraftOptions();
 		}
@@ -1146,12 +1166,34 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	if (bHasChosen
 		&& UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
 	{
+		// THE CHOOSER'S STEPS ARE ONE PRESS EACH and change nothing but what the chooser shows, as the affix chooser's
+		// are. Crafting slice 4, issue #2919.
+		if (ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
+			|| ButtonName == UCataclysmForgeLayout::ChosenEnchantmentNextButtonName())
+		{
+			CancelThePendingUpgrade();
+			Message.Reset();
+			const int32 Count = OfferedEnchantments.Num();
+			if (Count > 0 && ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName())
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + Count - 1) % Count;
+			}
+			else if (Count > 0)
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + 1) % Count;
+			}
+			RefreshDisplay();
+			return;
+		}
+
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
 		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bImprint
+		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bChosen
+			? UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Context(), ChosenTarget, EnchantmentWork.Positive)
+			: EnchantmentWork.bImprint
 			? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget)
 			: UCataclysmForgeCraft::ChangeNegativePlanFor(Context(), ChosenTarget, EnchantmentWork.Index);
 		if (Refusal.IsEmpty() && !Plan.bPossible)
@@ -1193,7 +1235,10 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 
 		FCataclysmForgeEnchantmentWork Done;
 		FString Said;
-		const ECataclysmForgeResult Result = EnchantmentWork.bImprint
+		const ECataclysmForgeResult Result = EnchantmentWork.bChosen
+			? UCataclysmForgeCraft::ImprintChosen(Context(), ChosenTarget, EnchantmentWork.Positive, bThresholdWasAsked,
+												  Done, Said, Options)
+			: EnchantmentWork.bImprint
 			? UCataclysmForgeCraft::Imprint(Context(), ChosenTarget, bThresholdWasAsked, Done, Said, Options)
 			: UCataclysmForgeCraft::ChangeNegative(Context(), ChosenTarget, EnchantmentWork.Index, bThresholdWasAsked,
 												   Done, Said, Options);

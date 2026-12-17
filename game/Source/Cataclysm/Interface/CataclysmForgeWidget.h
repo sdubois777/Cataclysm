@@ -113,6 +113,9 @@ public:
 	/** The affix the chooser shows, by its place among those the piece can take. It is added at tier 1 (#2919). */
 	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
 
+	/** The enchantment the Enchanter's chooser shows, by its place among those offered. Crafting slice 4, issue #2919. */
+	int32 ChosenEnchantmentIndexForTests() const { return ChosenEnchantmentIndex; }
+
 	/** The damage-type crafts shown for the weapon chosen, and a press of one. Issue #47, slice F4. */
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
 	void ClickDamageTypeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
@@ -329,6 +332,13 @@ private:
 	 */
 	TArray<FName> AddableAffixes;
 	int32 AddAffixChosen = 0;
+
+	/**
+	 * The enchantments the chosen piece can take that the character has learned, and the one the chooser shows among
+	 * them. Crafting slice 4, issue #2919.
+	 */
+	TArray<FName> OfferedEnchantments;
+	int32 ChosenEnchantmentIndex = 0;
 
 	/** The socket action whose first press was made; its second press does it. None for none. Issue #46, slice G4. */
 	FName PendingSocketAction;
