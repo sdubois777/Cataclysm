@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
@@ -195,6 +196,21 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownDismantleActions.Reset();
 	}
 
+	// THE LEARNED TAB (`5_learned.png`): every affix with its known tier, the item slots they name, and the chosen slot's
+	// affixes in the card's place. A slot no longer named, or none chosen yet, gives the first.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		ShownLearned = UCataclysmForgeCraft::LearnedAffixesFor(Context());
+		ShownSlots = UCataclysmForgeLayout::LearnedSlotsFor(ShownLearned);
+		if (!ShownSlots.Contains(ChosenSlot))
+		{
+			ChosenSlot = ShownSlots.IsEmpty() ? FString() : ShownSlots[0];
+		}
+		ShownCard = FCataclysmCraftCard();
+		ShownCard.Lines = UCataclysmForgeLayout::LearnedAffixLinesFor(ShownLearned, ChosenSlot);
+		CardNote.Reset();
+	}
+
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
 	ComposeRows();
 	BuildPieceButtons();
@@ -214,6 +230,33 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
 	if (!PieceWidgetClass || !LineWidgetClass)
 	{
+		return;
+	}
+	// ON THE LEARNED TAB, THE ITEM SLOTS, not the pieces: "SHOW AFFIXES FOR", then one row per slot, the chosen one on
+	// its ground, as `5_learned.png` draws them.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			FCataclysmCraftLine Words;
+			Words.Kind = ECataclysmCraftLineKind::Heading;
+			Words.Left = UCataclysmForgeLayout::LearnedSlotsHeading();
+			Heading->SetLine(Words);
+			PieceBox->AddChild(Heading);
+		}
+		for (const FString& Slot : ShownSlots)
+		{
+			if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+			{
+				FCataclysmForgeEntry Entry;
+				Entry.ButtonName = UCataclysmForgeLayout::LearnedSlotButtonNameFor(Slot);
+				Entry.Name = Slot;
+				Entry.Colour = CataclysmCraftingLook::Ink();
+				Piece->SetPiece(Entry, /*bChosen*/ Slot == ChosenSlot);
+				Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+				PieceBox->AddChild(Piece);
+			}
+		}
 		return;
 	}
 	// A HEADING BEFORE WHAT IS WORN AND BEFORE WHAT IS CARRIED, the mocks' "WORN" and "CARRIED" (crafting screen slice
@@ -245,14 +288,29 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 
 void UCataclysmForgeWidget::BuildCard()
 {
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line.
+	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
+	if (CardFrame)
+	{
+		if (!bCardFramePaddingKept)
+		{
+			CardFramePadding = CardFrame->GetPadding();
+			bCardFramePaddingKept = true;
+		}
+		CardFrame->SetBrushColor(bLearned ? FLinearColor::Transparent : FLinearColor::White);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+	}
+	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 	if (CardName)
 	{
 		CardName->SetText(FText::FromString(ShownCard.Name));
 		CardName->SetColorAndOpacity(FSlateColor(ShownCard.NameColour));
+		CardName->SetVisibility(NameShown);
 	}
 	if (CardSub)
 	{
 		CardSub->SetText(FText::FromString(ShownCard.Sub));
+		CardSub->SetVisibility(NameShown);
 	}
 	if (CardLines == nullptr)
 	{
@@ -527,6 +585,9 @@ void UCataclysmForgeWidget::WriteLines()
 	if (StonesLabel)
 	{
 		StonesLabel->SetText(FText::FromString(Stones));
+		// NOT ON THE LEARNED TAB, which `5_learned.png` draws without the stones held.
+		StonesLabel->SetVisibility(ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed
+																		   : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (DetailLabel)
 	{
@@ -534,7 +595,9 @@ void UCataclysmForgeWidget::WriteLines()
 	}
 	if (MessageLabel)
 	{
-		MessageLabel->SetText(FText::FromString(Message));
+		// ON THE LEARNED TAB, where what is learned is kept, under the columns as `5_learned.png` has it.
+		const bool bFooter = ShownTab == ECataclysmCraftTab::Learned && Message.IsEmpty();
+		MessageLabel->SetText(FText::FromString(bFooter ? UCataclysmForgeLayout::LearnedFooter() : Message));
 	}
 	// AND THE GOLD, AND THE CONFIRM'S WORDS, pressable only while a craft waits on it (crafting slice 1).
 	if (GoldLabel)
@@ -553,6 +616,17 @@ void UCataclysmForgeWidget::WriteLines()
 	{
 		CancelButton->SetIsEnabled(IsConfirmWaiting());
 	}
+	// AND NEITHER ON THE LEARNED TAB, which offers nothing to confirm (`5_learned.png` draws no buttons).
+	const ESlateVisibility ButtonsShown =
+		ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+	if (ConfirmButton)
+	{
+		ConfirmButton->SetVisibility(ButtonsShown);
+	}
+	if (CancelButton)
+	{
+		CancelButton->SetVisibility(ButtonsShown);
+	}
 }
 
 void UCataclysmForgeWidget::CancelThePendingUpgrade()
@@ -567,6 +641,15 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	// ANY OTHER PRESS CANCELS THE UPGRADE ASKED FOR (ruling h).
 	CancelThePendingUpgrade();
 	Message.Reset();
+
+	// AN ITEM SLOT ON THE LEARNED TAB chooses whose affixes are listed. It chooses no piece.
+	FString Slot;
+	if (UCataclysmForgeLayout::LearnedSlotForButton(ButtonName, Slot))
+	{
+		ChosenSlot = Slot;
+		RefreshDisplay();
+		return;
+	}
 
 	FCataclysmForgeTarget Target;
 	if (UCataclysmForgeLayout::TargetForButton(ButtonName, Target))
@@ -1411,4 +1494,31 @@ TArray<FCataclysmCraftLine> UCataclysmForgeWidget::CardLinesForTests() const
 		}
 	}
 	return Out;
+}
+
+// ---- The Learned tab, read back from its widgets for a test.
+
+FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) const
+{
+	const UCataclysmCraftLine* Line = CardLines != nullptr && Index >= 0 && Index < CardLines->GetChildrenCount()
+		? Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index))
+		: nullptr;
+	return Line != nullptr ? Line->LeftColourShown() : FLinearColor::Transparent;
+}
+
+bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
+{
+	return CardFrame != nullptr && CardFrame->GetBrushColor().A > 0.0f;
+}
+
+bool UCataclysmForgeWidget::AreConfirmButtonsShownForTests() const
+{
+	return ConfirmButton != nullptr && CancelButton != nullptr
+		&& ConfirmButton->GetVisibility() != ESlateVisibility::Collapsed
+		&& CancelButton->GetVisibility() != ESlateVisibility::Collapsed;
+}
+
+FString UCataclysmForgeWidget::MessageShownForTests() const
+{
+	return MessageLabel ? MessageLabel->GetText().ToString() : FString();
 }

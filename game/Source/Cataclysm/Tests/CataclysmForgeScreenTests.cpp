@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
+#include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
 #include "Items/CataclysmEquipmentComponent.h"
@@ -749,18 +750,29 @@ bool FCataclysmForgeScreenConfirmTest::RunTest(const FString&)
 }
 
 /**
- * The Learned tab, the approved mocks' fifth, is there and empty until the screen lists what has been learned: whatever
- * piece is chosen, it
- * shows its one heading and the reason, greyed, and offers nothing to press. The coordinating session's acceptance of
- * the plan for the properly built crafting screens, 2026-12-17. Prints "LEARNED".
+ * THE LEARNED TAB, FILLED (`5_learned.png`), read back from the generated `WBP_CraftingScreen` after the Solo Self-Found
+ * character is taught two affixes: the item slots in the pieces column, the first chosen; the chosen slot's affixes in
+ * the card's place, a learned one with its known tier as seven pips and one not learned greyed with how it is learned;
+ * the enchantments learned at the right as a heading and one true line until the game can teach them; where what is
+ * learned is kept, under the columns; and no card frame, confirm or Cancel. Pressing another slot lists its affixes,
+ * and the Forge tab gets its card and buttons back. Replaces `TheLearnedTabIsShownEmptyWithItsReason`, the empty tab's
+ * test. The coordinating session's acceptance of the plan, 2026-12-17. Prints "LEARNED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenLearnedTabTest,
-	"Cataclysm.ForgeScreen.TheLearnedTabIsShownEmptyWithItsReason",
+	"Cataclysm.ForgeScreen.TheLearnedTabListsTheAffixesWithTheirKnownTiers",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeScreenTest;
+
+	const TSubclassOf<UCataclysmForgeWidget> ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	if (!TestNotNull(TEXT("set-up: WBP_CraftingScreen loads; tools/generate_crafting_screen_assets.py makes it"),
+					 ScreenClass.Get()))
+	{
+		return false;
+	}
 
 	FScreenScene Scene = MakeScene();
 	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
@@ -773,42 +785,143 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
-	const int32 Cell = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
-
-	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
-	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	ACataclysmPlayerState* State = Scene.Character->GetPlayerState<ACataclysmPlayerState>();
+	if (!TestNotNull(TEXT("set-up: the character's player state"), State)
+		|| !TestTrue(TEXT("set-up: a Solo Self-Found character, which keeps what it learns in its own record"),
+					 State->GetPartition().bSoloSelfFound))
 	{
 		return false;
 	}
-	const TArray<ECataclysmCraftTab> Tabs = UCataclysmForgeLayout::CraftTabs();
-	TestEqual(TEXT("the mocks' five tabs"), Tabs.Num(), 5);
-	TestEqual(TEXT("Learned is the last"), Tabs.Last(), ECataclysmCraftTab::Learned);
-	TestEqual(TEXT("its name"), UCataclysmForgeLayout::TabName(ECataclysmCraftTab::Learned), FString(TEXT("Learned")));
 
-	FString Seen;
-	for (const bool bChoose : {false, true})
+	// THE FIRST SLOT'S FIRST TWO AFFIXES TAUGHT, AT TIERS 4 AND 1; every other affix on that slot not learned.
+	const TArray<FCataclysmLearnedAffix> Every = UCataclysmForgeCraft::LearnedAffixesFor(Scene.World);
+	const TArray<FString> Slots = UCataclysmForgeLayout::LearnedSlotsFor(Every);
+	if (!TestTrue(TEXT("set-up: the affix table names at least two item slots"), Slots.Num() >= 2))
 	{
-		if (bChoose)
-		{
-			Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
-			TestTrue(TEXT("set-up: the gloves are chosen"), Screen->HasChosen());
-		}
-		Screen->SelectTabForTests(ECataclysmCraftTab::Learned);
-		const TArray<FCataclysmCraftRow>& Rows = Screen->RowsShown();
-		const FString When = bChoose ? TEXT("with a piece chosen") : TEXT("with none chosen");
-		if (!TestEqual(FString::Printf(TEXT("a heading and a reason %s"), *When), Rows.Num(), 2))
-		{
-			continue;
-		}
-		TestTrue(FString::Printf(TEXT("the heading %s"), *When), Rows[0].bHeading);
-		TestEqual(FString::Printf(TEXT("its words %s"), *When), Rows[0].Label, FString(TEXT("LEARNED")));
-		TestFalse(FString::Printf(TEXT("the reason is greyed %s"), *When), Rows[1].bAvailable);
-		TestEqual(FString::Printf(TEXT("the reason %s"), *When), Rows[1].Label,
-				  FString(TEXT("Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet.")));
-		Seen += FString::Printf(TEXT(" [%s: %s]"), *When, *Rows[1].Label);
+		return false;
 	}
-	AddInfo(FString::Printf(TEXT("LEARNED:%s"), *Seen));
+	TArray<FName> OnFirst;
+	for (const FCataclysmLearnedAffix& Each : Every)
+	{
+		if (Each.Slots.Contains(Slots[0]))
+		{
+			OnFirst.Add(Each.Affix);
+		}
+	}
+	if (!TestTrue(TEXT("set-up: at least three affixes may appear on the first slot"), OnFirst.Num() >= 3))
+	{
+		return false;
+	}
+	TMap<FName, int32> Taught;
+	Taught.Add(OnFirst[0], 4);
+	Taught.Add(OnFirst[1], 1);
+	State->SetOwnLearnedAffixTiers(Taught);
+
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	if (!TestNotNull(TEXT("set-up: the screen was made from the asset"), Screen))
+	{
+		return false;
+	}
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	TestTrue(TEXT("on the Forge tab the card is drawn in its frame"), Screen->IsCardFrameShownForTests());
+	TestTrue(TEXT("and the confirm and Cancel are shown"), Screen->AreConfirmButtonsShownForTests());
+
+	// WHAT A SLOT'S AFFIXES MUST READ, from the table and what was taught: the heading, then each affix on the slot in
+	// the table's order, a learned one with its tier's pips filled, one not learned greyed with how it is learned.
+	const auto CheckTheAffixesOf = [this, &Every, &Taught, Screen](const FString& Slot)
+	{
+		const TArray<FCataclysmCraftLine> Drawn = Screen->CardLinesForTests();
+		TArray<const FCataclysmLearnedAffix*> OnSlot;
+		for (const FCataclysmLearnedAffix& Each : Every)
+		{
+			if (Each.Slots.Contains(Slot))
+			{
+				OnSlot.Add(&Each);
+			}
+		}
+		if (!TestEqual(FString::Printf(TEXT("%s: a heading and one line per affix on it"), *Slot), Drawn.Num(),
+					   1 + OnSlot.Num()))
+		{
+			return;
+		}
+		TestEqual(TEXT("the heading's kind"), static_cast<int32>(Drawn[0].Kind),
+				  static_cast<int32>(ECataclysmCraftLineKind::Heading));
+		TestEqual(TEXT("the heading's words"), Drawn[0].Left, FString(TEXT("AFFIXES (KNOWN TIER OF 7)")));
+		for (int32 Index = 0; Index < OnSlot.Num(); ++Index)
+		{
+			const FCataclysmCraftLine& Line = Drawn[Index + 1];
+			const int32 Known = Taught.FindRef(OnSlot[Index]->Affix);
+			const FString What = FString::Printf(TEXT("%s, %s"), *Slot, *OnSlot[Index]->Name);
+			TestEqual(What + TEXT(": its name"), Line.Left, OnSlot[Index]->Name);
+			TestEqual(What + TEXT(": its pips filled, its known tier"), Line.Tier, Known);
+			TestEqual(What + TEXT(": its kind"), static_cast<int32>(Line.Kind),
+					  static_cast<int32>(Known > 0 ? ECataclysmCraftLineKind::Tier : ECataclysmCraftLineKind::Unlearned));
+			TestEqual(What + TEXT(": its note"), Line.Right, Known > 0 ? FString() : FString(TEXT("dismantle a piece that has it")));
+			TestEqual(What + TEXT(": its words' colour"), Screen->CardLineLeftColourForTests(Index + 1),
+					  Known > 0 ? CataclysmCraftingLook::Ink() : CataclysmCraftingLook::Greyed());
+		}
+	};
+
+	Screen->SelectTabForTests(ECataclysmCraftTab::Learned);
+
+	// THE ITEM SLOTS AT THE LEFT, under their heading, the first chosen.
+	const auto ExpectedList = [&Slots](int32 Chosen)
+	{
+		TArray<FString> Out = {TEXT("SHOW AFFIXES FOR")};
+		for (int32 Index = 0; Index < Slots.Num(); ++Index)
+		{
+			Out.Add(FString::Printf(TEXT("%s | %s"), *Slots[Index], Index == Chosen ? TEXT(" | chosen") : TEXT("")));
+		}
+		return FString::Join(Out, TEXT(" / "));
+	};
+	TestEqual(TEXT("the item slots, the first chosen"), FString::Join(Screen->PieceListForTests(), TEXT(" / ")),
+			  ExpectedList(0));
+	TestEqual(TEXT("the slot listed"), Screen->LearnedSlot(), Slots[0]);
+
+	// ITS AFFIXES IN THE CARD'S PLACE, AND THE TWO TAUGHT BY NAME: four pips, then one, then a greyed line.
+	CheckTheAffixesOf(Slots[0]);
+	const TArray<FCataclysmCraftLine> First = Screen->CardLinesForTests();
+	if (TestTrue(TEXT("set-up: three affix lines to read"), First.Num() >= 4))
+	{
+		TestEqual(TEXT("**the affix taught at tier 4 shows four pips filled**"), First[1].Tier, 4);
+		TestEqual(TEXT("**the affix taught at tier 1 shows one**"), First[2].Tier, 1);
+		TestEqual(TEXT("**the next is not learned**"), static_cast<int32>(First[3].Kind),
+				  static_cast<int32>(ECataclysmCraftLineKind::Unlearned));
+	}
+	TestFalse(TEXT("no card frame on the Learned tab"), Screen->IsCardFrameShownForTests());
+	TestEqual(TEXT("and no card name"), Screen->CardNameForTests(), FString());
+	TestFalse(TEXT("no confirm or Cancel on the Learned tab"), Screen->AreConfirmButtonsShownForTests());
+	TestEqual(TEXT("where what is learned is kept, under the columns"), Screen->MessageShownForTests(),
+			  FString(TEXT("What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own.")));
+
+	// THE ENCHANTMENTS LEARNED AT THE RIGHT: a heading and one true line, greyed.
+	const TArray<FCataclysmCraftRow> Rows = Screen->RowsShown();
+	if (TestEqual(TEXT("the right column: a heading and one line"), Rows.Num(), 2))
+	{
+		TestTrue(TEXT("a heading"), Rows[0].bHeading);
+		TestEqual(TEXT("its words"), Rows[0].Label, FString(TEXT("ENCHANTMENTS LEARNED")));
+		TestFalse(TEXT("the line is greyed"), Rows[1].bAvailable);
+		TestEqual(TEXT("and true"), Rows[1].Label,
+				  FString(TEXT("Learned enchantments are listed here once the game can teach them.")));
+	}
+
+	// ANOTHER SLOT PRESSED: its affixes listed, and it chosen.
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::LearnedSlotButtonNameFor(Slots[1]));
+	TestEqual(TEXT("the second slot is listed"), Screen->LearnedSlot(), Slots[1]);
+	TestEqual(TEXT("and chosen at the left"), FString::Join(Screen->PieceListForTests(), TEXT(" / ")), ExpectedList(1));
+	CheckTheAffixesOf(Slots[1]);
+	TestFalse(TEXT("a slot is not a piece: none chosen"), Screen->HasChosen());
+
+	// THE FORGE TAB GETS ITS CARD AND BUTTONS BACK.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	TestTrue(TEXT("the card's frame is back"), Screen->IsCardFrameShownForTests());
+	TestTrue(TEXT("and the confirm and Cancel"), Screen->AreConfirmButtonsShownForTests());
+	TestNotEqual(TEXT("and the words under the columns are not the Learned tab's"), Screen->MessageShownForTests(),
+				 UCataclysmForgeLayout::LearnedFooter());
+
+	AddInfo(FString::Printf(TEXT("LEARNED: %d slots, %s first with %d affixes (tiers 4, 1, then not learned); %s second"),
+							Slots.Num(), *Slots[0], OnFirst.Num(), *Slots[1]));
 	return true;
 }
 

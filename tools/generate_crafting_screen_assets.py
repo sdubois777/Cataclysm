@@ -372,6 +372,22 @@ def make_craft_line():
     style_text(right, "", spec.FONT_PX["note"], "grey")
     pad(right, left=12.0)
     align(right, vertical=V_CENTRE)
+    # A LEARNED AFFIX'S KNOWN TIER, the Learned tab's seven square pips (`5_learned.png`). Squares, not a character: the
+    # font has no square glyph. The C++ colours them and collapses them on every other kind of line.
+    pips = add(blueprint, unreal.HorizontalBox, "TierPips", "LineRow")
+    pad(pips, left=12.0)
+    align(pips, vertical=V_CENTRE)
+    # EACH PIP IS AN IMAGE IN A SIZE BOX of the pip's size, as a rule is a border in one, rather than a brush's own
+    # image size, whose Python type differs between engine versions. The C++ finds the images inside the boxes.
+    for number in range(1, spec.PIP_COUNT + 1):
+        box = add(blueprint, unreal.SizeBox, f"PipBox{number}", "TierPips")
+        box.set_width_override(float(spec.PIP_SIZE))
+        box.set_height_override(float(spec.PIP_SIZE))
+        align(box, vertical=V_CENTRE)
+        if number > 1:
+            pad(box, left=spec.PIP_GAP)
+        pip = add(blueprint, unreal.Image, f"Pip{number}", f"PipBox{number}")
+        pip.set_editor_property("brush", solid(colour("pip_empty")))
     align(rule(blueprint, "LineRule", "LineStack", spec.LINE_RULE, "lift"), horizontal=H_FILL)
 
     finish(blueprint, parent, LINE_ASSET)
@@ -460,14 +476,14 @@ def make_crafting_screen():
     align(card_column, vertical=V_FILL)
     add(blueprint, unreal.VerticalBox, "CardStack", "CardColumn")
     align(rule(blueprint, "CardRule", "CardStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
-    card = add(blueprint, unreal.Border, "Card", "CardStack")
+    card = add(blueprint, unreal.Border, "CardFrame", "CardStack")
     card.set_editor_property("background", framed(colour("card"), colour("edge"), spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
     pad(card, top=spec.COLUMN_PADDING_TOP)
     # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
     # the sections do not show.
-    add(blueprint, unreal.VerticalBox, "CardBody", "Card")
+    add(blueprint, unreal.VerticalBox, "CardBody", "CardFrame")
     card_name = add(blueprint, unreal.TextBlock, "CardName", "CardBody")
     style_text(card_name, "", spec.FONT_PX["card_name"], "ink", semibold=True, wrap=True)
     card_sub = add(blueprint, unreal.TextBlock, "CardSub", "CardBody")

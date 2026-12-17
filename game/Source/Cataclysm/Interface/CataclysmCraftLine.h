@@ -7,6 +7,8 @@
 #include "Interface/CataclysmForgeLayout.h"
 #include "CataclysmCraftLine.generated.h"
 
+class UImage;
+class UPanelWidget;
 class UTextBlock;
 class UWidget;
 
@@ -31,6 +33,9 @@ public:
 	/** The colour the words at the left are drawn in, for a test. */
 	FLinearColor LeftColourShown() const;
 
+	/** Whether the seven tier pips are shown, for a test: only on a `Tier` line. */
+	bool ArePipsShown() const;
+
 protected:
 	virtual void NativeConstruct() override;
 
@@ -44,8 +49,19 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> LineRule;
 
+	/**
+	 * The seven pips of a learned affix's known tier, the Learned tab's (`5_learned.png`): seven small squares, filled in
+	 * the ink up to the tier and the empty pip's grey after it. Squares, not a character: the screen's font, Selawik,
+	 * has no square glyph. Collapsed on every other kind of line.
+	 */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> TierPips;
+
 private:
 	void RefreshDisplay();
+
+	/** The pip at `Index` of `TierPips`: the image inside its size box. */
+	UImage* PipAt(int32 Index) const;
 
 	FCataclysmCraftLine Line;
 };
