@@ -953,10 +953,10 @@ namespace CataclysmBossFloorTest
 		return Sum;
 	}
 
-	/** The difficulty tier's best droppable rarity and the one below it, as the guaranteed items are rolled at. */
+	/** The difficulty tier's best rarity and the one below it, as the guaranteed items are rolled at. */
 	void BestAndBelow(UWorld* World, ECataclysmRarity& OutBest, ECataclysmRarity& OutBelow)
 	{
-		OutBest = UCataclysmDropRoll::HighestDroppableRarity(ACataclysmGameMode::DifficultyTierIn(World));
+		OutBest = UCataclysmDropRoll::TierBestRarity(ACataclysmGameMode::DifficultyTierIn(World));
 		OutBelow = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(OutBest) - 1));
 	}
 }
