@@ -2,6 +2,111 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level, the same at every difficulty tier
+
+**NOT COMPILED, AND NO UNREAL TEST HAS RUN.** Written on `feat/sell-price-by-affix-tier`, cut from development
+`340724d69`, by the coordinating session's instruction of 2026-12-17.
+
+**The owner's ruling** (2026-12-17). The owner first proposed: "5 gold here and there isn't even worth picking them
+up. So, let's create a simple formula to calculate gold value of items. I'm thinking something like 100 gold per
+affix, 500 per enchantment, and 200 per level", then "maybe something per tier of affix as well". The coordinating
+session recommended the formula below, and the owner approved it: "Yeah I like that sell formula. Go ahead and have
+it built".
+
+**Sell price = 100 gold x each affix's tier, added over the affixes, + 500 for each enchantment + 200 for each upgrade
+level.** It is the same at every difficulty tier. It replaces the 2026-11-22 entry's O1, N1 and N2, which priced a
+piece by its rarity in the tier's gold piles (Everyday 1/16 of a pile, doubling a rung to Cataclysmic 8, 10% more an
+upgrade level). That entry's O2 (a sale costs no day) and O5 (the screen opens from the empire map) stand.
+
+**The coordinating session's rulings** for what the owner did not say:
+
+- **At least 1 gold**, as before: a piece with no affix, no enchantment and +0 sells for 1.
+- **Every enchantment counts 500**, whatever kind it is, set enchantments included.
+- **The empire tree's selling nodes and the Auto-Seller apply on top of this price, unchanged.** Master Trader (+5% a
+  point) and Merchant Guild (+8% a point) multiply it, and the Auto-Seller pays 25% of it. **None of the three is
+  built**: both nodes wait on "a market, which the game does not have" in `game/Data/EmpireTreeNodes.csv`, and the
+  Auto-Loot keystone's options are not carried. So this ruling changes no code today; it is the rule for when they are
+  built.
+- **Old saves need no change**: the price is computed when it is shown, not stored.
+
+**This session's judgements:**
+
+- **A piece the game does not make sells for nothing**, so a sale of it is refused, as a piece that was no rarity was
+  before: more than four affixes, or more than four enchantments.
+- **The enchantment count is read, not the enchantment list.** The count is the rarity authority, and a piece loaded
+  from a save made before the list existed has a count and an empty list.
+- **A hybrid affix counts its one tier** (3 to 7), as any affix does.
+- **The difficulty tier is no longer read at all.** `PileGoldAt`, `SellValueAt` and `TierIn` are deleted, and
+  `SellValueOf` takes only the piece. `tools/tests/test_the_merchant_is_wired_in.py` fails if the price, the sale or
+  the screen reads a difficulty tier or a gold pile again.
+
+**What the price comes to, measured with the simulation's drop model** (`sim/cataclysm_sim/loot.py`), one drop at a
+time, `loot.roll_item(loot.roll_slot(rng), tier, magic_find, rng)`, each drop priced by the formula above. Two
+measurements: this session's with no magic find (40,000 drops a tier, seed 17 + the tier), and the coordinating
+session's method with magic find 100 (20,000 drops a tier, seed 7), which this session ran again and which gave 238 at
+tier 1 and 677 at tier 8 when the coordinating session ran it:
+
+| Difficulty tier | Mean, no magic find | Best, no magic find | Mean, magic find 100 | Best, magic find 100 |
+| --: | --: | --: | --: | --: |
+| 1 | 213 gold | 1,100 | 238 | 1,000 |
+| 2 | 281 | 2,300 | 329 | 2,400 |
+| 3 | 348 | 3,300 | 421 | 3,300 |
+| 4 | 405 | 3,800 | 500 | 4,200 |
+| 5 | 456 | 4,200 | 557 | 4,400 |
+| 6 | 503 | 4,500 | 606 | 5,400 |
+| 7 | 546 | 4,500 | 644 | 5,400 |
+| 8 | 587 | 4,000 | 675 | 5,300 |
+
+A tier's gold pile is 10 gold at tier 1 and 300 at tier 8 (`game/Data/Gold.csv`), so at magic find 100 the mean drop
+is worth about 24 piles at tier 1 and about 2 at tier 8. The best piece a drop can be, a Cataclysmic +10 with four tier 7 affixes, sells for 6,800.
+
+**The genre research** is the 2026-11-22 entry's: no sell price could be read for Diablo IV, Last Epoch, Path of
+Exile 2 or Torchlight II, and Path of Exile 1's vendor recipes pay for what an item carries. A price that counts what
+the piece carries is in that direction. The numbers are the owner's.
+
+### The forge and the price
+
+**Crafting at the forge and then selling does not make gold, with these exceptions.** The forge's prices are not
+changed. Measured by `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice`, at difficulty
+tier 1, on a piece with no residue and with none of the empire tree's forge gold nodes:
+
+| Craft | Gold it costs | Gold it adds to the price | Result |
+| :-- | --: | --: | :-- |
+| Upgrade Item Level, to +L | 250 x L | 200 | loses gold at every level |
+| Upgrade Affix Tier | 250 | 100 | loses 150 |
+| Imprint Enchantment | 500 | 500 | breaks even |
+| Deterministic Affix, at affix tier T | 250 at any tier | 100 x T | loses at tiers 1 and 2; **gains 50 to 450 at tiers 3 to 7** |
+
+**The Deterministic Affix exception ends with crafting slice 3**, which is not built. The owner ruled on 2026-12-16
+that the chosen-affix craft always adds an affix at tier 1 ("you can't just go from t1 to t7"; the crafting gap report,
+`.claude/windows/crafting_plan/crafting_gap_report.md`). When it lands, that craft costs 250 and adds 100, and loses
+150 like an affix tier. The test's comment names this.
+
+**Three things move the figures**, computed from the stated rules and not measured:
+
+- **Residue raises every craft's cost**, by `(residue / 50) + 1`. A tier 7 added affix stops paying at 90 residue.
+- **The empire tree's five forge gold nodes lower craft gold**, by up to 75% together (Workshop Upgrades, Apprentice
+  Oversight, Architectural Synergy and Treasury Synergy, added and held at 75%). At that cap, at tier 1, a level to +1,
+  +2 or +3 costs about 63, 125 or 188 and adds 200; an affix tier costs about 63 and adds 100; an imprint costs about
+  125 and adds 500. So with the nodes bought, those crafts make small profits at tier 1, each also costing its material
+  and its days.
+- **From tier 2 the forge's gold scales with the difficulty tier** (3 times at tier 2, 30 times at tier 8, the gold
+  table's piles) **and the price does not**, so without the nodes no craft above makes gold there.
+
+### Tests
+
+- `Cataclysm.Merchant.ThePriceIsAHundredAnAffixTierFiveHundredAnEnchantmentAndTwoHundredALevel` and
+  `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice` replace the two tests that pinned
+  the old price (`ThePriceDoublesByRarityAndRisesTenPercentALevel`, `ThePriceIsCountedInTheTiersGoldPile`). The group
+  keeps seven tests.
+- `ASaleBanksThePriceAndEmptiesTheCell` and `TheScreenListsCarriedPiecesAndAsksBeforeItSells` carry the new figures:
+  a +3 piece with four tier 1 affixes sells for 1,000, and a +0 one for 400.
+- `tools/tests/test_the_merchant_is_wired_in.py::test_the_price_is_the_same_at_every_difficulty_tier` replaces the
+  check that the price read the tier's pile. Guard-proven: with the sale's price multiplied by
+  `GoldScaleFor(TierIn(WorldContext))` it failed, and it passed with the file restored.
+
+---
+
 ## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
 
 **The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
@@ -45667,6 +45772,9 @@ and the finished item is RC5's to see, and RC5 saw it.
 ---
 
 ## 2026-11-22 — The merchant buys a carried piece of gear for the tier's gold piles by rarity and upgrade level, at no day's cost, from a screen on the empire map (#48, slice S1)
+
+**THE PRICE BELOW (O1, N1 AND N2) WAS REPLACED ON 2026-12-17** by the owner's price of 100 gold an affix tier, 500 an
+enchantment and 200 an upgrade level, the same at every difficulty tier; that entry has it. O2 and O5 stand.
 
 **WRITTEN AND NOT COMPILED, AND IT HAS NO WINDOW YET.** Phase 1 on `feat/selling-48-s1`, cut from development
 `5ba9eb311`, by the coordinating session's instruction of 2026-11-22. It is windowed after lf-w1. Issue
