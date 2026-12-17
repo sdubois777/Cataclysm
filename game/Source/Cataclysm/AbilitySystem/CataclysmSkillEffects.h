@@ -1659,6 +1659,30 @@ public:
 	static bool IsAreaDamage(const FGameplayTagContainer& SkillTags);
 
 	/**
+	 * Whether a blow is an aura's pulse: the skill on its effect context is a `UCataclysmAuraSkill`.
+	 *
+	 * WHY IT EXISTS. The owner's ruling of 2026-12-16 for Thorns of Glass, chosen as "Hits only": "Your attacks and
+	 * skills set it off. Auras, burns, poison and other damage-over-time effects don't." The coordinating session ruled
+	 * the same day, under the owner's consistency rule, that every effect answering being struck answers hits only:
+	 * the strike back, a defender's retaliation, Beguiling's charm and Funeral Pyre. A tick was already told apart by
+	 * `Keyword.DoT` (`FCataclysmIncomingHit::bIsDamageOverTime`). AN AURA'S PULSE WAS NOT: `UCataclysmAuraSkill::Pulse`
+	 * deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area damage, which a point-blank
+	 * skill's blow is too. Conflagration's pulses set off 52% of the Thorns of Glass damage in the owner's log.
+	 *
+	 * READ OFF WHAT EVERY PLAYER BLOW ALREADY CARRIES: `HitTargets` puts the dealing skill on `FCataclysmHitDelivery::
+	 * Skill`, and `ApplyHit` writes it to the context with the engine's `SetAbility`. So no new mark was invented.
+	 *
+	 * BY THE SKILL'S SHAPE AND NOT ITS `Type.AOE.Aura` TAG, deliberately: Whirlwind of Steel is a Strike that carries
+	 * the tag, and it is a skill the player swings. Every row of the Aura shape is a `UCataclysmAuraSkill`; two deal
+	 * damage today, Conflagration and Living Pyre.
+	 *
+	 * NOT A TICK TEST: an aura's burn carries the aura too, and is told apart as a tick, as every tick is.
+	 *
+	 * @return false for a blow no skill dealt -- a creature's attack, a minion's blow, a returned blow
+	 */
+	static bool IsAnAurasPulse(const FGameplayEffectContextHandle& Context);
+
+	/**
 	 * Whether this skill is a spell, which decides whether spell damage applies.
 	 *
 	 * BY THE TAG ON THE SKILL, which is how Path of Exile scopes the same stat:
