@@ -560,16 +560,6 @@ FName UCataclysmForgeLayout::AddAffixNextButtonName()
 	return FName(TEXT("AddAffixNext"));
 }
 
-FName UCataclysmForgeLayout::AddAffixTierDownButtonName()
-{
-	return FName(TEXT("AddAffixTierDown"));
-}
-
-FName UCataclysmForgeLayout::AddAffixTierUpButtonName()
-{
-	return FName(TEXT("AddAffixTierUp"));
-}
-
 FName UCataclysmForgeLayout::AddAffixButtonName()
 {
 	return FName(TEXT("AddAffix"));
@@ -591,7 +581,7 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::ShiftActionsFor(
 
 TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsFor(const FCataclysmItem& Item,
 																					const TArray<FName>& Addable,
-																					int32 Chosen, int32 Tier,
+																					int32 Chosen,
 																					const UDataTable* AffixTable)
 {
 	TArray<FCataclysmForgeAffixChangeAction> Out;
@@ -611,17 +601,14 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 	};
 	Add(AddAffixPreviousButtonName(), TEXT("Previous affix"));
 	Add(AddAffixNextButtonName(), TEXT("Next affix"));
-	Add(AddAffixTierDownButtonName(), TEXT("Lower tier"));
-	Add(AddAffixTierUpButtonName(), TEXT("Raise tier"));
-	FCataclysmForgeAffixChangeAction* Adding = Add(
-		AddAffixButtonName(),
-		FString::Printf(TEXT("Add %s at tier %d"), *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable), Tier));
+	FCataclysmForgeAffixChangeAction* Adding =
+		Add(AddAffixButtonName(), FString::Printf(TEXT("Add %s"), *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable)));
 	Adding->Affix = Item.Affixes.Num();
 	return Out;
 }
 
 FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen,
-												 int32 Tier, const UDataTable* AffixTable)
+												 const UDataTable* AffixTable)
 {
 	if (Item.Base.IsNone())
 	{
@@ -633,15 +620,16 @@ FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, con
 	}
 	if (!Addable.IsValidIndex(Chosen))
 	{
-		return FString();
+		// SAID, so a player who has learned nothing is not left to find out why nothing is offered (#2919).
+		return TEXT("No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it.");
 	}
 	const FCataclysmAffixRow* Row = AffixTable != nullptr
 		? AffixTable->FindRow<FCataclysmAffixRow>(Addable[Chosen], TEXT("UCataclysmForgeLayout::AddAffixDetailFor"),
 												  /*bWarnIfMissing=*/false)
 		: nullptr;
-	return FString::Printf(TEXT("Affix to add: %s (%s), %d of %d, at tier %d"),
+	return FString::Printf(TEXT("Affix to add: %s (%s), %d of %d"),
 						   *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable),
-						   Row != nullptr ? *Row->Position : TEXT("?"), Chosen + 1, Addable.Num(), Tier);
+						   Row != nullptr ? *Row->Position : TEXT("?"), Chosen + 1, Addable.Num());
 }
 
 bool UCataclysmForgeLayout::AffixChangeActionForButton(FName ButtonName,

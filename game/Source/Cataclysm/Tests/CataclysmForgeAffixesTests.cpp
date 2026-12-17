@@ -29,7 +29,7 @@
  *
  * The Crafting sheet's rows: Reroll Affix Value, a Corrupted Mote, 2 residue, 0 base days, Base Gold 250; Perfect Roll
  * Attempt, a Primal Spark, 50 residue, 5 base days, Base Gold 1,250; Upgrade Affix Tier, a Potency Crystal, 10 residue
- * and one base day for each tier the affix has, Base Gold 250; the residue's time penalty and the gold formula on all
+ * for each tier the affix has and base days the tier it reaches (crafting slice 3, issue #2919), Base Gold 250; the residue's time penalty and the gold formula on all
  * three. Each acts on one affix the player chooses. A reroll draws the roll again evenly, from the item's saved contents,
  * the run's mask and the day; a perfecting makes it 1, certainly; an upgrade raises the tier by one, to 7, and keeps the
  * roll. The scene is the one `CataclysmForgeSocketsTests.cpp` builds, copied into this file's namespace because the
@@ -340,7 +340,8 @@ bool FCataclysmForgeAffixesPerfectTest::RunTest(const FString&)
 
 // --------------------------------------------------------------------------------------------------------------------
 // FA4. Raising an affix's tier: the rule's figures at tiers 4 and 6, the time penalty, the refusal at tier 7, and the
-// craft on a carried helm, which keeps the roll.
+// craft on a carried helm, which keeps the roll. Its days are the tier it reaches (crafting slice 3, issue #2919); the
+// pure rule is read with its default known tier, everything learned, and the world's craft with tier 5 learned.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeAffixesRaiseTest,
 	"Cataclysm.ForgeAffixes.RaisingAnAffixsTierTakesAPotencyCrystalTenResidueATierAndKeepsTheRoll",
@@ -358,20 +359,20 @@ bool FCataclysmForgeAffixesRaiseTest::RunTest(const FString&)
 	TestEqual(TEXT("to tier 5"), Plan.ToTier, 5);
 	TestEqual(TEXT("its roll kept"), Plan.ToRoll, 0.25f, 0.0f);
 	TestEqual(TEXT("10 residue a tier: 40 becomes 80"), Plan.ResidueAfter, 80.0f, 0.001f);
-	TestEqual(TEXT("a day a tier: 4"), Plan.Days, 4);
+	TestEqual(TEXT("the tier it reaches in days: 5 (#2919)"), Plan.Days, 5);
 	TestEqual(TEXT("250 gold flat, at 40 residue 450"), Plan.Gold, static_cast<int64>(450));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::AffixWorkQuestion(Plan),
 			  FString(TEXT("Press again to raise affix 2 from tier 4 to tier 5, its roll kept at 25 percent: one Potency "
-						   "Crystal, 450 gold, residue 40 to 80, 4 days of the run.")));
+						   "Crystal, 450 gold, residue 40 to 80, 5 days of the run.")));
 
 	FCataclysmItem AtSix = Helm();
 	AtSix.Affixes[1].Tier = 6;
 	const FCataclysmForgeAffixWork SixToSeven = UCataclysmForge::AffixWorkOf(AtSix, Raise, 1, 1, 1, 1000000);
 	TestTrue(TEXT("tier 6 can be raised to 7"), SixToSeven.bPossible && SixToSeven.ToTier == 7);
 	TestEqual(TEXT("for 60 residue"), SixToSeven.ResidueAfter - SixToSeven.ResidueBefore, 60.0f, 0.001f);
-	TestEqual(TEXT("and 6 days"), SixToSeven.Days, 6);
+	TestEqual(TEXT("and 7 days, the tier it reaches"), SixToSeven.Days, 7);
 	const FCataclysmForgeAffixWork Penalised = UCataclysmForge::AffixWorkOf(Helm(0.5f, 150.0f), Raise, 1, 1, 1, 1000000);
-	TestEqual(TEXT("at 150 residue the penalty adds a day: 5"), Penalised.Days, 5);
+	TestEqual(TEXT("at 150 residue the penalty adds a day: 6"), Penalised.Days, 6);
 	TestEqual(TEXT("and the gold is 250 x 4, 1,000"), Penalised.Gold, static_cast<int64>(1000));
 	FCataclysmItem AtSeven = Helm();
 	AtSeven.Affixes[1].Tier = 7;
@@ -393,6 +394,8 @@ bool FCataclysmForgeAffixesRaiseTest::RunTest(const FString&)
 
 	const int32 Cell = Scene.Bag()->AddItem(Item);
 	Scene.Bag()->AddMaterial(Crystal, 1);
+	// TIER 5 OF FLAT ARMOR LEARNED, which the raise reaches (crafting slice 3, issue #2919).
+	Scene.State->SetOwnLearnedAffixTiers({{FName(TEXT("Stat_Flat_armor")), 5}});
 	const int32 DayBefore = Scene.Run->Day();
 	const int64 GoldBefore = Scene.State->GetOwnGold();
 	FCataclysmForgeAffixWork Done;
@@ -413,7 +416,7 @@ bool FCataclysmForgeAffixesRaiseTest::RunTest(const FString&)
 	TestTrue(TEXT("affix 1 is untouched"), After->Affixes[0].Tier == 2 && After->Affixes[0].Roll == 0.5f);
 	TestEqual(TEXT("residue 40 becomes 80"), After->Residue, 80.0f, 0.001f);
 	TestEqual(TEXT("the Potency Crystal is used"), Scene.Bag()->CountOfMaterial(Crystal), 0);
-	TestEqual(TEXT("four days passed"), Scene.Run->Day(), DayBefore + 4);
+	TestEqual(TEXT("five days passed, the tier it reached"), Scene.Run->Day(), DayBefore + 5);
 	TestEqual(TEXT("450 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(450));
 	return true;
 }
@@ -522,6 +525,8 @@ bool FCataclysmForgeAffixesThresholdTest::RunTest(const FString&)
 	}
 	Scene.Bag()->AddMaterial(Mote, 1);
 	Scene.Bag()->AddMaterial(Crystal, 1);
+	// TIER 3 OF FLAT EVASION LEARNED, which the raise reaches (crafting slice 3, issue #2919).
+	Scene.State->SetOwnLearnedAffixTiers({{FName(TEXT("Stat_Flat_evasion")), 3}});
 
 	FCataclysmForgeAffixWork Done;
 	FString Message;

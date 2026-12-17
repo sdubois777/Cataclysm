@@ -186,8 +186,9 @@ SLICE_F6B = {"Material Conservation", "Resource Management", "Tempting Fate"}
 SLICE_C12 = {"Tool Maintenance", "Limited Knowledge", "Heat Shielding", "Stable Compounds", "Master's Touch",
              "Master Craftsman", "Industrial Speed", "Sovereign's Assembly"}
 #: #2741's crafting group, slices C3 and C4: a forge craft's affixes (2026-11-25, D1 to D4), numbered 14.
-#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them.
-SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials"}
+#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them; Apprentice Smith is
+#: back since crafting slice 3 (issue #2919) built the learned affix tiers its text needs.
+SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials", "Apprentice Smith"}
 #: #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols (2026-11-25, R1 and R2), numbered 15.
 SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
 
@@ -276,7 +277,7 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_141_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
     assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
@@ -287,7 +288,7 @@ def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert len(SLICE_F6A) == 5
     assert len(SLICE_F6B) == 3
     assert len(SLICE_C12) == 8
-    assert len(SLICE_C34) == 3
+    assert len(SLICE_C34) == 4
     assert len(SLICE_C6) == 2
     assert len(SLICE_5_EXPERIENCE) == 2
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D

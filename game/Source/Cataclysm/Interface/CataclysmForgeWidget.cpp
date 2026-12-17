@@ -129,17 +129,15 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
-		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take.
-		// Issue #47, slice F2.
+		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
+		// the character has learned, always at tier 1. Issue #47, slice F2; crafting slice 3, issue #2919.
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
-		AddableAffixes = UCataclysmForge::AddableAffixesFor(*Item, AffixTable, UCataclysmItemModifiers::LoadBaseTable());
+		AddableAffixes = UCataclysmForgeCraft::LearnedAddableAffixesFor(Context(), *Item);
 		AddAffixChosen = AddableAffixes.IsEmpty() ? 0 : FMath::Clamp(AddAffixChosen, 0, AddableAffixes.Num() - 1);
-		AddAffixTier = FMath::Clamp(AddAffixTier, 1, UCataclysmItemValues::MaxAffixTier);
 		ShownAffixChangeActions = UCataclysmForgeLayout::ShiftActionsFor(*Item);
 		ShownAffixChangeActions.Append(
-			UCataclysmForgeLayout::AddAffixActionsFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable));
-		const FString Adding =
-			UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable);
+			UCataclysmForgeLayout::AddAffixActionsFor(*Item, AddableAffixes, AddAffixChosen, AffixTable));
+		const FString Adding = UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AffixTable);
 		if (!Adding.IsEmpty())
 		{
 			Detail += TEXT("\n") + Adding;
@@ -710,11 +708,10 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	FCataclysmForgeTarget Target;
 	if (UCataclysmForgeLayout::TargetForButton(ButtonName, Target))
 	{
-		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix and tier 1. Issue #47, slice F2.
+		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix. Issue #47, slice F2.
 		if (!(bHasChosen && Target == ChosenTarget))
 		{
 			AddAffixChosen = 0;
-			AddAffixTier = 1;
 			// AND THE OPTIONS, which belong to the piece they were asked for (slice F5).
 			Options = FCataclysmForgeCraftOptions();
 		}
@@ -1000,9 +997,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	{
 		const int32 Count = AddableAffixes.Num();
 		if (ButtonName == UCataclysmForgeLayout::AddAffixPreviousButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
+			|| ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName())
 		{
 			CancelThePendingUpgrade();
 			Message.Reset();
@@ -1013,14 +1008,6 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 			else if (Count > 0 && ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName())
 			{
 				AddAffixChosen = (AddAffixChosen + 1) % Count;
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName())
-			{
-				AddAffixTier = FMath::Max(1, AddAffixTier - 1);
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
-			{
-				AddAffixTier = FMath::Min(UCataclysmItemValues::MaxAffixTier, AddAffixTier + 1);
 			}
 			RefreshDisplay();
 			return;
@@ -1036,7 +1023,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
 		const FCataclysmForgeAffixChange Plan = AffixChange.bShift
 			? UCataclysmForgeCraft::ShiftAffixPlanFor(Context(), ChosenTarget, AffixChange.Affix)
-			: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding, AddAffixTier);
+			: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding);
 		if (Refusal.IsEmpty() && !Plan.bPossible)
 		{
 			Refusal = Plan.Refusal;
@@ -1076,7 +1063,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FString Said;
 		const ECataclysmForgeResult Result = AffixChange.bShift
 			? UCataclysmForgeCraft::ShiftAffix(Context(), ChosenTarget, AffixChange.Affix, bThresholdWasAsked, Done, Said, Options)
-			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, AddAffixTier, bThresholdWasAsked, Done, Said, Options);
+			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, bThresholdWasAsked, Done, Said, Options);
 		switch (Result)
 		{
 		case ECataclysmForgeResult::AsksAboutTheThreshold:

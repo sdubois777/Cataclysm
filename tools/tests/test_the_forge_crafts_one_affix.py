@@ -136,8 +136,10 @@ def test_a_perfecting_makes_the_roll_one_and_an_upgrade_raises_the_tier_and_keep
     assert "Out.ToRoll = 1.0f;" in perfect, "a perfecting no longer makes the roll the top (Q6, certain)"
     assert "Out.ToTier = Rolled.Tier + 1;" in upgrade, "an upgrade no longer raises the tier by one"
     assert "ToRoll" not in upgrade, "an upgrade changes the roll; Q12 keeps it"
-    assert "UpgradeAffixTierResiduePerTier * static_cast<float>(Rolled.Tier)" in upgrade and "BaseDays = Rolled.Tier;" in upgrade, (
-        "an upgrade's residue and days are no longer the affix's tier before it")
+    assert "UpgradeAffixTierResiduePerTier * static_cast<float>(Rolled.Tier)" in upgrade, (
+        "an upgrade's residue is no longer the affix's tier before it")
+    # ITS DAYS ARE THE TIER IT REACHES since crafting slice 3 (issue #2919), "1(current affix tier)" until then.
+    assert "BaseDays = Rolled.Tier + 1;" in upgrade, "an upgrade's days are no longer the tier it reaches"
     assert "Rolled.Tier >= UCataclysmItemValues::MaxAffixTier" in rule, "an upgrade is no longer refused at tier 7"
     assert "Rolled.Roll >= 1.0f" in rule, "a perfecting of a roll at the top is no longer refused"
 

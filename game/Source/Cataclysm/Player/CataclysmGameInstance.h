@@ -561,6 +561,24 @@ public:
 	static bool AddGoldSpentAtTheForgeFor(const UObject* WorldContext, double SpentAtTierOne);
 
 	/**
+	 * What the character playing has learned by dismantling, each affix row's known tier (crafting slice 3, issue
+	 * #2919): a Solo Self-Found character's own, on its player state and in its character record, every other
+	 * character's its lethality mode's account record's, as its gold is.
+	 *
+	 * @return false, with nothing learned, where `GoldHeldBy` has no balance
+	 */
+	static bool LearnedAffixTiersBy(const UObject* WorldContext, TMap<FName, int32>& OutLearned);
+
+	/**
+	 * Raises the known tier of the affix row `Affix` to `Tier`, held to 1 to 7; a known tier already as high stays. IT
+	 * DOES NOT WRITE THE RECORD: `bOutIntoTheAccount` says whether the account record changed, so the caller raises
+	 * `AccountChanged`; a Solo Self-Found character's is written with its character record.
+	 *
+	 * @return false where there is no record to learn into
+	 */
+	static bool LearnAffixTierFor(const UObject* WorldContext, FName Affix, int32 Tier, bool& bOutIntoTheAccount);
+
+	/**
 	 * Takes a price the balance cannot cover on credit (D2): THE WHOLE BALANCE, AND THE REST OWED. Only while nothing is
 	 * owed, and only when the rest is no more than `Allowance`. With `bRepaidDaily` -- Sovereign Loans held at the
 	 * purchase (D4) -- a tenth of the debt, rounded up, is saved as the part taken each day. A price the balance covers

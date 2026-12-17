@@ -2,6 +2,54 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Dismantling teaches affixes, the chosen-affix craft adds only a learned affix at tier 1, and Raise Tier stops at the tier learned and takes the tier it reaches in days (issue #2919, crafting slice 3)
+
+**Affects:** `UCataclysmForge` (`AffixWorkOf`, `DeterministicAffixOf`, the new `TierTaughtByDismantling`, `TaughtByDismantling`, `KnownTierIn` and `TaughtText`), `UCataclysmForgeCraft` (the dismantle, the craft sequence, the new `LearnedAffixTiersFor`, `KnownAffixTierFor`, `LearnedAffixesFor` and `LearnedAddableAffixesFor`), `UCataclysmGameInstance::LearnedAffixTiersBy` and `LearnAffixTierFor`, `LearnedAffixTiers` on the account and character records, the player state, the save gather and apply, `FCataclysmPlayLoopLog::ForgeLearnedLine`, the forge screen's chosen-affix rows, and the empire tree tables (Apprentice Smith).
+
+The owner's rulings of 2026-12-16 are in the crafting slice 0 entry below ("What learning gates", "A dropped affix above its learned tier", "What dismantling teaches", "Where learning is kept", "Old saves", "Craft days"). This slice builds them. The genre research is recorded there too.
+
+### What the game does now
+
+- **Dismantling a carried piece teaches every affix on it**, dropped or crafted: known tier = max(known + 1, the affix's tier on the piece), at most 7. The same row twice on one piece is taught from where the first left it. The dismantle's plan lists what it will teach, and the play loop logs a second line, `learned at the forge from <piece>: Flat life to tier 3, Flat armor to tier 1`.
+- **The chosen-affix craft offers learned affixes only, and always adds at tier 1**: 5 residue, 1 base day, 250 base gold. An affix not learned is refused: "You have not learned Flat retaliation. Dismantling a piece that has it teaches it." The screen's chooser lists only learned affixes the piece can take; with none it says "No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it."
+- **Raise Tier moves one tier and never past the tier learned.** It takes as many base days as the tier it reaches (it took the tier it started from). Refused, it names both tiers: "Raising that affix to tier 5 needs tier 5 learned; you know it to tier 4. Dismantling a piece that has it teaches one more tier."
+- **A dropped affix above its learned tier keeps its tier** and cannot be raised until that tier is learned.
+- **Apprentice Smith is built again** (slice 14, `AffixTierRaisedChance`, 1% a point). When its raise reaches a tier not learned, that tier is learned and the play loop says so on the same line as above.
+- **The record is kept per lethality mode beside the gold**, in the account record, and a Solo Self-Found character keeps its own in its character record.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Raise Tier's residue | Stays 10 × the tier it starts from; only its days changed | The coordinating session |
+| The chosen-affix craft's tier argument | Removed: the craft is always tier 1. The 13 tests that passed a tier were rewritten | The coordinating session |
+| The screen's tier chooser | Its two rows ("Lower tier", "Higher tier") and the tier in two labels are removed; the styled crafting screen does not build them | The coordinating session (option a) |
+| Affix Shifting | Not gated by learning. A shifted-in affix is then treated like a dropped one: it keeps its tier and cannot be raised past the tier learned. **A judgement of the coordinating session** | The coordinating session |
+| Apprentice Smith's teaching | It teaches the tier its raise reaches | The coordinating session, reading the owner's tree text |
+| The simulation | No learning in the model: the docstring of `max_affix_tier_by_crafting` only | The coordinating session |
+| The workbook | The Forge and Crafting sheets' cells, the Chaos Stabilizer's included, are brought to these rules and the two CSVs regenerated | The coordinating session. **Not yet done in this change**: the workbook is held by another session |
+
+### No save version is raised
+
+`LearnedAffixTiers` is a new field on records that already exist. A file without it loads with nothing learned, which is the owner's "Start empty", so the account and character versions stay where they are (`docs/Save_System_Design.md` section 5: a field added with an empty default needs no version). `Cataclysm.LearnedAffixes.TheRecordIsSavedAndLoadedAndAnOlderFileWithoutItLoadsWithNothingLearned` loads the committed `Account_v8.json` and `Character_v19.json` with the field taken out.
+
+### What moved
+
+- **The merchant.** The chosen-affix craft now costs 250 and adds 100 to the price, so it loses 150 like an affix tier. The "Crafting at the forge and then selling" table in the owner's tree entry below is corrected.
+- **The climb's cost**, in the crafting slice 0 entry below: one affix from nothing to tier 7 is now 5 + 210 CR and 1 + 2 + ... + 7 = 28 base days, and adding it at tier 7 directly is no longer possible.
+- **Renamed tests:**
+
+| Old name | New name |
+| :-- | :-- |
+| `Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesAnAffixAndTierToAdd` | `Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesALearnedAffixToAdd` |
+| `Cataclysm.ForgeAffixNodes.TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone` | `Cataclysm.ForgeAffixNodes.TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone` |
+
+### Not decided here
+
+The Learned tab's layout (the styled crafting screen's slice uses `UCataclysmForgeCraft::LearnedAffixesFor`), learning enchantments (a later slice), and Rough Draft's fifth affix.
+
+---
+
 ## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
 
 **Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
@@ -236,13 +284,13 @@ Craft days = max(1, round(days × factor − days off)), where days are the base
 
 **Every craft takes at least one day**, so a full item's 38 crafts take at least 38 days, and middling points already reach that floor on base days. The residue's penalty days come on top, and more points keep removing those. Going below 38 days would need a ruling on the one-day floor.
 
-**What the climb costs, from the built prices:** one affix from tier 1 to tier 7 is 6 Potency Crystals and 10 + 20 + ... + 60 = 210 CR for the raises, plus 5 CR to add it: 215 CR and 28 base days, against 35 CR and 7 days to add it at T7 directly as the forge is built today.
+**What the climb costs, from the built prices:** one affix from tier 1 to tier 7 is 6 Potency Crystals and 10 + 20 + ... + 60 = 210 CR for the raises, plus 5 CR to add it: 215 CR and 28 base days, against 35 CR and 7 days to add it at T7 directly as the forge was built until crafting slice 3, which removed that (the entry above).
 
 ### The crafting nodes the owner's edit changed
 
 | Node | Before | The owner's text of 2026-12-17 | State |
 |---|---|---|---|
-| Apprentice Smith | "upgrade a random affix to next tier" | adds "If you don't know the next tier, this trigger learns it for you." | Parked, "learned affix tier": built with crafting slice 3 |
+| Apprentice Smith | "upgrade a random affix to next tier" | adds "If you don't know the next tier, this trigger learns it for you." | Built by crafting slice 3 (`AffixTierRaisedChance`), the entry above |
 | Rough Draft | +5% a point, "one additional affix" | +2% a point, "(This is a 5th affix and cannot be modified)" | Parked, "fifth affix": built with the crafting work |
 | Precision Crafting | top 25% of the range | top 10% | Built (`AffixRollTopTenthChance`) |
 | Disassembly Expert | Rare and above | Masterful and above | Built (`DismantleMaterialsIncreasedMasterfulAndAbove`) |
@@ -343,7 +391,7 @@ and that dungeon's default walk was longer. Until now it fired at a walk of one 
 | Imperial Command | city upgrade slots, 2 more than normal (F10) | `upgrade slots` |
 | Reclaimer's Resolve | counting distinct cities reclaimed | `distinct reclaims` |
 | Treasury Guard | a defence restore every 30 days, paid with 100k tier-1 gold (F6) | `defence restore` |
-| Apprentice Smith | learned affix tiers (F7) | `learned affix tier` |
+| Apprentice Smith | learned affix tiers (F7) | `learned affix tier`; built the same day by crafting slice 3, so six remain |
 | Rough Draft | a fifth affix that no craft can change (F8) | `fifth affix` |
 | Sovereign's Haste | character experience from the tree | `tree experience` |
 | Exclusionary Mapping | character experience from the tree | `tree experience` |
@@ -472,9 +520,9 @@ tier 1, on a piece with no residue and with none of the empire tree's forge gold
 | Upgrade Item Level, to +L | 250 x L | 200 | loses gold at every level |
 | Upgrade Affix Tier | 250 | 100 | loses 150 |
 | Imprint Enchantment | 500 | 500 | breaks even |
-| Deterministic Affix, at affix tier T | 250 at any tier | 100 x T | loses at tiers 1 and 2; **gains 50 to 450 at tiers 3 to 7** |
+| Deterministic Affix, always at affix tier 1 since crafting slice 3 | 250 | 100 | loses 150 (it gained 50 to 450 at tiers 3 to 7 before that slice) |
 
-**The Deterministic Affix exception ends with crafting slice 3**, which is not built. The owner ruled on 2026-12-16
+**The Deterministic Affix exception ended with crafting slice 3** (the 2026-12-17 entry on it, above). The owner ruled on 2026-12-16
 that the chosen-affix craft always adds an affix at tier 1 ("you can't just go from t1 to t7"; the crafting gap report,
 `.claude/windows/crafting_plan/crafting_gap_report.md`). When it lands, that craft costs 250 and adds 100, and loses
 150 like an affix tier. The test's comment names this.

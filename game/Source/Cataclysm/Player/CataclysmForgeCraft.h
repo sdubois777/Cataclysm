@@ -263,26 +263,48 @@ public:
 	//~ Adding a chosen affix, and shifting an affix to another stat. Issue #47, slice F2.
 
 	/**
-	 * What adding the affix `AffixRow` at `Tier` to the item at a target would take now, its roll drawn for the run's day
-	 * (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the affix's place). With no run the draw is
-	 * for day 0 of no mask; the craft itself is then refused.
+	 * What adding the affix `AffixRow` to the item at a target would take now, always at tier 1, its roll drawn for the
+	 * run's day (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the affix's place), against the known
+	 * tier the character playing has learned for it. With no run the draw is for day 0 of no mask; the craft itself is
+	 * then refused.
 	 */
 	static FCataclysmForgeAffixChange AddAffixPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
-													  FName AffixRow, int32 Tier);
+													  FName AffixRow);
 
 	/** What shifting the affix `Affix` of the item at a target would take now, its new stat drawn for the run's day. */
 	static FCataclysmForgeAffixChange ShiftAffixPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
 														int32 Affix);
 
 	/**
-	 * Add the affix `AffixRow` at `Tier` to the item at a target, carried or worn: Schematic Fragments leave the bag,
-	 * the item gains the affix with the roll drawn for the run's day and is one rarity higher, it carries 5 residue a
-	 * tier, and the days pass. Asks about the threshold as `SocketGem` does.
+	 * Add the learned affix `AffixRow` to the item at a target at tier 1, carried or worn: Schematic Fragments leave the
+	 * bag, the item gains the affix with the roll drawn for the run's day and is one rarity higher, it carries 5 residue,
+	 * and the day passes. Refused for an affix not learned. Asks about the threshold as `SocketGem` does.
 	 */
 	static ECataclysmForgeResult AddAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target, FName AffixRow,
-										  int32 Tier, bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,
+										  bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,
 										  FString& OutMessage,
 		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
+
+	//~ What the character playing has learned by dismantling. Crafting slice 3, issue #2919. Plain functions for the
+	//  forge screen's Learned tab, which shows every affix with its known tier, and for the Forge tab's chosen affix.
+
+	/** Every affix row the character playing has learned, with its known tier; empty with no character. */
+	static TMap<FName, int32> LearnedAffixTiersFor(const UObject* WorldContext);
+
+	/** The known tier of the affix row `AffixRow` for the character playing, 0 to 7; 0 when it is not learned. */
+	static int32 KnownAffixTierFor(const UObject* WorldContext, FName AffixRow);
+
+	/**
+	 * Every affix in `game/Data/Affixes.csv`, in the table's order, each with its name, the item slots it may appear on
+	 * and the known tier the character playing has learned for it, 0 for not learned: what the Learned tab lists.
+	 */
+	static TArray<FCataclysmLearnedAffix> LearnedAffixesFor(const UObject* WorldContext);
+
+	/**
+	 * The affixes the chosen-affix craft may add to `Item`: `UCataclysmForge::AddableAffixesFor`, in its order, only those
+	 * the character playing has learned. What the Forge tab offers.
+	 */
+	static TArray<FName> LearnedAddableAffixesFor(const UObject* WorldContext, const FCataclysmItem& Item);
 
 	/**
 	 * Shift the affix `Affix` of the item at a target to the stat drawn for the run's day, keeping its tier and roll: a

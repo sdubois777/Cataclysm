@@ -15,6 +15,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/DateTime.h"
 #include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
@@ -720,6 +721,60 @@ bool UCataclysmGameInstance::AddGoldSpentAtTheForgeFor(const UObject* WorldConte
 		return false;
 	}
 	Account->GoldSpentAtTheForge = FMath::Max(0.0, Account->GoldSpentAtTheForge) + Added;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnedAffixTiersBy(const UObject* WorldContext, TMap<FName, int32>& OutLearned)
+{
+	OutLearned.Reset();
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		OutLearned = State->GetOwnLearnedAffixTiers();
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	OutLearned = Account->LearnedAffixTiers;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnAffixTierFor(const UObject* WorldContext, FName Affix, int32 Tier,
+											   bool& bOutIntoTheAccount)
+{
+	bOutIntoTheAccount = false;
+	ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr || Affix.IsNone())
+	{
+		return false;
+	}
+	const int32 Learned = FMath::Clamp(Tier, 1, UCataclysmItemValues::MaxAffixTier);
+	auto Raise = [Affix, Learned](TMap<FName, int32>& Record)
+	{
+		int32& Known = Record.FindOrAdd(Affix, 0);
+		Known = FMath::Max(Known, Learned);
+	};
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		Raise(State->EditOwnLearnedAffixTiers());
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	Raise(Account->LearnedAffixTiers);
+	bOutIntoTheAccount = true;
 	return true;
 }
 

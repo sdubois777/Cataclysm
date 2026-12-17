@@ -105,6 +105,9 @@
 	"GoldOwedEachDay": 150,
 	"GoldSpentOnCityUpgrades": 50000.25,
 	"GoldSpentAtTheForge": 41250.75,
+	"LearnedAffixTiers": {
+		"stat_Flat_maximum_health": 2
+	},
 	"Level": 42,
 	"Experience": 12884901888,
 	"LifetimeKills": 335500,

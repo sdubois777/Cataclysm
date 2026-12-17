@@ -8,6 +8,10 @@
 	"GoldOwedEachDay": 250,
 	"GoldSpentOnCityUpgrades": 75000.5,
 	"GoldSpentAtTheForge": 62500.25,
+	"LearnedAffixTiers": {
+		"stat_Flat_armor": 4,
+		"stat_Flat_evasion": 7
+	},
 	"EmpireTree": {
 		"Nodes": [
 			{

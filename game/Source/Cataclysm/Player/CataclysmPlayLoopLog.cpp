@@ -606,6 +606,11 @@ FString FCataclysmPlayLoopLog::ForgeDismantleLine(const FString& ItemName, const
 	return FString::Printf(TEXT("dismantled %s into %s; no gold and no days, day %d"), *ItemName, *Given, Day);
 }
 
+FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const FString& Taught)
+{
+	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
+}
+
 FString FCataclysmPlayLoopLog::ForgeSoulForgeLine(const FString& ItemName, int32 FromLevel, int32 ToLevel)
 {
 	return FString::Printf(TEXT("The Soul Forge raised %s two levels, +%d to +%d"), *ItemName, FromLevel, ToLevel);

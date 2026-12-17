@@ -174,10 +174,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantCraftTest,
  *   - raising a piece a level costs 250 x the level reached and adds 200: it loses gold at every level;
  *   - raising an affix a tier costs 250 and adds 100: it loses 150;
  *   - imprinting an enchantment costs 500 and adds 500: it breaks even;
- *   - adding an affix (Deterministic Affix) costs 250 at any affix tier and adds 100 a tier: it loses at tiers 1 and 2
- *     and GAINS 50 to 450 at tiers 3 to 7.
- * THE LAST CASE CHANGES WITH CRAFTING SLICE 3, which is not built: the owner ruled on 2026-12-16 that the chosen-affix
- * craft always adds at tier 1, so it will cost 250 and add 100, and this case will then lose 150 like an affix tier.
+ *   - adding an affix (Deterministic Affix) costs 250 and adds 100: it loses 150, like an affix tier. CRAFTING SLICE 3
+ *     (issue #2919) made it so: the owner ruled on 2026-12-16 that the chosen-affix craft always adds at tier 1. Until
+ *     then it could add at any tier for the same 250, and gained 50 to 450 gold at tiers 3 to 7.
  * Residue raises every cost, the empire tree's forge nodes lower it (by up to 75%), and from tier 2 the forge's gold
  * scales with the tier while the price does not. docs/DECISIONS.md, 2026-12-17, records those cases.
  */
@@ -253,20 +252,18 @@ bool FCataclysmMerchantCraftTest::RunTest(const FString&)
 		TestEqual(TEXT("**and adds 500: it breaks even**"), Added, Plan.Gold);
 	}
 
-	// AN ADDED AFFIX, flat retaliation on the helm, at each tier. Slice 3 changes this case (see above).
-	for (int32 Tier = 1; Tier <= UCataclysmItemValues::MaxAffixTier; ++Tier)
+	// AN ADDED AFFIX, flat retaliation on the helm, at tier 1, the only tier it is added at (crafting slice 3, #2919).
 	{
-		FCataclysmItem After = Helm;
-		After.Affixes.Add(Affix(TEXT("Stat_Flat_retaliation"), Tier));
 		const FCataclysmForgeAffixChange Plan = UCataclysmForge::DeterministicAffixOf(
-			Helm, FName(TEXT("Stat_Flat_retaliation")), Tier, 1, Affixes, Bases, 1, 1, Plenty);
+			Helm, FName(TEXT("Stat_Flat_retaliation")), 1, Affixes, Bases, 1, 1, Plenty, /*KnownTier=*/1);
+		FCataclysmItem After = Helm;
+		After.Affixes.Add(Affix(TEXT("Stat_Flat_retaliation"), Plan.Tier));
 		const int64 Added = FMerchant::SellValueOf(After) - FMerchant::SellValueOf(Helm);
-		AddInfo(FString::Printf(TEXT("ADDED AFFIX at tier %d: costs %lld, adds %lld"), Tier, Plan.Gold, Added));
-		TestTrue(FString::Printf(TEXT("set-up: a tier %d affix can be added"), Tier), Plan.bPossible);
-		TestEqual(FString::Printf(TEXT("**an added tier %d affix costs 250**"), Tier), Plan.Gold, static_cast<int64>(250));
-		TestEqual(FString::Printf(TEXT("**and adds %d**"), 100 * Tier), Added, static_cast<int64>(100 * Tier));
-		TestEqual(FString::Printf(TEXT("**tier %d %s**"), Tier, Tier >= 3 ? TEXT("gains gold") : TEXT("loses gold")),
-				  Added > Plan.Gold, Tier >= 3);
+		AddInfo(FString::Printf(TEXT("ADDED AFFIX at tier %d: costs %lld, adds %lld"), Plan.Tier, Plan.Gold, Added));
+		TestTrue(TEXT("set-up: the affix can be added"), Plan.bPossible);
+		TestEqual(TEXT("**it is added at tier 1**"), Plan.Tier, 1);
+		TestEqual(TEXT("**an added affix costs 250**"), Plan.Gold, static_cast<int64>(250));
+		TestEqual(TEXT("**and adds 100: it loses 150**"), Added, static_cast<int64>(100));
 	}
 	return true;
 }

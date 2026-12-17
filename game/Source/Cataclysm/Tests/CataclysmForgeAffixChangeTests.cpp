@@ -175,27 +175,30 @@ bool FCataclysmForgeAffixChangeAddTest::RunTest(const FString&)
 	const FCataclysmItem Item = Helm();
 
 	const FCataclysmForgeAffixChange Plan =
-		UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 3, 1655429928, Affixes, Bases, 1, 1, 1000000);
-	TestTrue(TEXT("flat retaliation can be added to the helm at tier 3"), Plan.bPossible);
+		UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 1655429928, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1);
+	TestTrue(TEXT("flat retaliation, learned, can be added to the helm"), Plan.bPossible);
+	TestEqual(TEXT("at tier 1, always (crafting slice 3, issue #2919)"), Plan.Tier, 1);
 	TestEqual(TEXT("as affix 3"), Plan.Affix, 2);
 	TestEqual(TEXT("with Schematic Fragments"), Plan.Material, Fragments);
-	TestEqual(TEXT("5 residue a tier: 40 becomes 55"), Plan.ResidueAfter, 55.0f, 0.001f);
-	TestEqual(TEXT("a day a tier: 3"), Plan.Days, 3);
+	TestEqual(TEXT("5 residue a tier: 40 becomes 45"), Plan.ResidueAfter, 45.0f, 0.001f);
+	TestEqual(TEXT("a day a tier: 1"), Plan.Days, 1);
 	TestEqual(TEXT("250 gold flat, at 40 residue 450"), Plan.Gold, static_cast<int64>(450));
 	TestTrue(TEXT("the helm was Quality and becomes Superb"),
 			 Plan.bHadRarity && Plan.FromRarity == ECataclysmRarity::Quality && Plan.ToRarity == ECataclysmRarity::Superb);
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::AffixChangeQuestion(Plan, Affixes),
-			  FString(TEXT("Press again to add Flat retaliation at tier 3 as affix 3, making the piece Superb: Schematic "
-						   "Fragments, 450 gold, residue 40 to 55, 3 days of the run; its roll is drawn in the tier.")));
-	TestEqual(TEXT("its tier 7 base days are 7"),
-			  UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 7, 1, Affixes, Bases, 1, 1, 1000000).Days, 7);
+			  FString(TEXT("Press again to add Flat retaliation at tier 1 as affix 3, making the piece Superb: Schematic "
+						   "Fragments, 450 gold, residue 40 to 45, 1 day of the run; its roll is drawn in the tier.")));
+	TestEqual(TEXT("learned to tier 7, it is still added at tier 1"),
+			  UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 1, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/7).Tier,
+			  1);
 
-	const auto Refusal = [&](const FCataclysmItem& On, FName Row, int32 Tier, int32 Held, int64 Gold)
+	// `Known` is the tier learned for the affix (crafting slice 3, issue #2919); the refusals below learned it to tier 3.
+	const auto Refusal = [&](const FCataclysmItem& On, FName Row, int32 Known, int32 Held, int64 Gold)
 	{
-		return UCataclysmForge::DeterministicAffixOf(On, Row, Tier, 1, Affixes, Bases, Held, 1, Gold).Refusal;
+		return UCataclysmForge::DeterministicAffixOf(On, Row, 1, Affixes, Bases, Held, 1, Gold, Known).Refusal;
 	};
-	TestEqual(TEXT("tier 0"), Refusal(Item, Retaliation, 0, 1, 1000000), FString(TEXT("An affix can be added at tier 1 to 7.")));
-	TestEqual(TEXT("tier 8"), Refusal(Item, Retaliation, 8, 1, 1000000), FString(TEXT("An affix can be added at tier 1 to 7.")));
+	TestEqual(TEXT("not learned"), Refusal(Item, Retaliation, 0, 1, 1000000),
+			  FString(TEXT("You have not learned Flat retaliation. Dismantling a piece that has it teaches it.")));
 	TestEqual(TEXT("a stat group the helm holds"), Refusal(Item, FlatArmor, 3, 1, 1000000),
 			  FString(TEXT("Flat armor cannot be added to that piece.")));
 	TestEqual(TEXT("an affix no helm can roll"), Refusal(Item, FName(TEXT("Stat_Flat_damage")), 3, 1, 1000000),
@@ -211,7 +214,7 @@ bool FCataclysmForgeAffixChangeAddTest::RunTest(const FString&)
 	Enchanted.Affixes.Add(MakeAffix(TEXT("Stat_Flat_maximum_health"), 1, 0.5f));
 	Enchanted.EnchantmentCount = 1;
 	const FCataclysmForgeAffixChange OnEnchanted =
-		UCataclysmForge::DeterministicAffixOf(Enchanted, Retaliation, 3, 1, Affixes, Bases, 1, 1, 1000000);
+		UCataclysmForge::DeterministicAffixOf(Enchanted, Retaliation, 1, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1);
 	TestTrue(TEXT("a Legendary of three affixes takes a fourth"), OnEnchanted.bPossible);
 	TestTrue(TEXT("and stays Legendary"), OnEnchanted.bHadRarity && OnEnchanted.FromRarity == ECataclysmRarity::Legendary
 											  && OnEnchanted.ToRarity == ECataclysmRarity::Legendary);
@@ -238,18 +241,19 @@ bool FCataclysmForgeAffixChangeAddTest::RunTest(const FString&)
 
 	const int32 Cell = Scene.Bag()->AddItem(Item);
 	Scene.Bag()->AddMaterial(Fragments, 1);
+	Scene.State->SetOwnLearnedAffixTiers({{Retaliation, 1}}); // Learned, which the craft needs (#2919).
 	const FCataclysmItem Before = *Scene.Bag()->ItemAt(Cell);
 	const int32 DayBefore = Scene.Run->Day();
 	const int64 GoldBefore = Scene.State->GetOwnGold();
 	const float Expected = UCataclysmForge::DeterministicAffixOf(
-		Before, Retaliation, 3,
+		Before, Retaliation,
 		UCataclysmForge::AffixCraftSeed(Before, UCataclysmForge::DeterministicAffixSalt, 2, Scene.Run->WalkSeedMask, DayBefore),
-		Affixes, Bases, 1, 1, 1000000).Roll;
+		Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1).Roll;
 
 	FCataclysmForgeAffixChange Done;
 	FString Message;
 	const ECataclysmForgeResult Result = UCataclysmForgeCraft::AddAffix(
-		Scene.World, FCataclysmForgeTarget::Carried(Cell), Retaliation, 3, false, Done, Message);
+		Scene.World, FCataclysmForgeTarget::Carried(Cell), Retaliation, false, Done, Message);
 	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
 	TestEqual(TEXT("the affix is added"), static_cast<int32>(Result), static_cast<int32>(ECataclysmForgeResult::Done));
 	if (!TestNotNull(TEXT("the helm is still in its cell"), After) || !TestEqual(TEXT("with 3 affixes"), After->Affixes.Num(), 3))
@@ -259,16 +263,16 @@ bool FCataclysmForgeAffixChangeAddTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("ADDED: %s tier %d roll %.6f (expected %.6f), residue %.0f, day %d to %d, gold %lld"),
 							*After->Affixes[2].Affix.ToString(), After->Affixes[2].Tier, After->Affixes[2].Roll, Expected,
 							After->Residue, DayBefore, Scene.Run->Day(), GoldBefore - Scene.State->GetOwnGold()));
-	TestTrue(TEXT("affix 3 is flat retaliation at tier 3"), After->Affixes[2].Affix == Retaliation && After->Affixes[2].Tier == 3);
+	TestTrue(TEXT("affix 3 is flat retaliation at tier 1"), After->Affixes[2].Affix == Retaliation && After->Affixes[2].Tier == 1);
 	TestEqual(TEXT("its roll is the one drawn for this item, run and day"), After->Affixes[2].Roll, Expected, 0.000001f);
 	TestTrue(TEXT("affixes 1 and 2 are untouched"),
 			 After->Affixes[0].Affix == FlatEvasion && After->Affixes[0].Roll == 0.5f && After->Affixes[1].Affix == FlatArmor
 				 && After->Affixes[1].Tier == 4);
 	ECataclysmRarity Now = ECataclysmRarity::Everyday;
 	TestTrue(TEXT("the helm is Superb"), UCataclysmItemModifiers::RarityOfItem(*After, Now) && Now == ECataclysmRarity::Superb);
-	TestEqual(TEXT("residue 40 becomes 55"), After->Residue, 55.0f, 0.001f);
+	TestEqual(TEXT("residue 40 becomes 45"), After->Residue, 45.0f, 0.001f);
 	TestEqual(TEXT("the Schematic Fragments are used"), Scene.Bag()->CountOfMaterial(Fragments), 0);
-	TestEqual(TEXT("three days passed"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("one day passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("450 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(450));
 	return true;
 }
@@ -313,18 +317,18 @@ bool FCataclysmForgeAffixChangeDrawTest::RunTest(const FString&)
 	const int32 Seed = UCataclysmForge::AffixCraftSeed(Item, UCataclysmForge::DeterministicAffixSalt, 2, Mask, Day);
 	TestEqual(TEXT("the addition's seed on day 7 of mask 12345"), Seed, 1655429928);
 	const FCataclysmForgeAffixChange Block =
-		UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 3, Seed, Affixes, Bases, 1, 1, 1000000);
+		UCataclysmForge::DeterministicAffixOf(Item, Retaliation, Seed, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1);
 	TestEqual(TEXT("flat retaliation draws 0.209570"), Block.Roll, 0.209570050239563f, 0.000001f);
 	TestTrue(TEXT("and no damage types"), Block.ToDamageTypes.IsEmpty());
 	TestEqual(TEXT("again the same"),
-			  UCataclysmForge::DeterministicAffixOf(Item, Retaliation, 3, Seed, Affixes, Bases, 1, 1, 1000000).Roll,
+			  UCataclysmForge::DeterministicAffixOf(Item, Retaliation, Seed, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1).Roll,
 			  Block.Roll, 0.0f);
 
 	const int32 ResistantSeed =
 		UCataclysmForge::AffixCraftSeed(Resistant, UCataclysmForge::DeterministicAffixSalt, 2, Mask, Day);
 	TestEqual(TEXT("the War helm's seed"), ResistantSeed, 2086854589);
 	const FCataclysmForgeAffixChange Two =
-		UCataclysmForge::DeterministicAffixOf(Resistant, TwoResistances, 3, ResistantSeed, Affixes, Bases, 1, 1, 1000000);
+		UCataclysmForge::DeterministicAffixOf(Resistant, TwoResistances, ResistantSeed, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1);
 	AddInfo(FString::Printf(TEXT("TWO RESISTANCES: %s, roll %.6f"),
 							*FString::JoinBy(Two.ToDamageTypes, TEXT("+"), [](const FName& Type) { return Type.ToString(); }),
 							Two.Roll));
@@ -338,9 +342,9 @@ bool FCataclysmForgeAffixChangeDrawTest::RunTest(const FString&)
 	for (int32 Each = 1; Each <= 300; ++Each)
 	{
 		const FCataclysmForgeAffixChange Drawn = UCataclysmForge::DeterministicAffixOf(
-			Resistant, TwoResistances, 3,
+			Resistant, TwoResistances,
 			UCataclysmForge::AffixCraftSeed(Resistant, UCataclysmForge::DeterministicAffixSalt, 2, Mask, Each), Affixes,
-			Bases, 1, 1, 1000000);
+			Bases, 1, 1, 1000000, /*KnownTier=*/1);
 		bEverWar |= Drawn.ToDamageTypes.Contains(FName(TEXT("War"))) || Drawn.ToDamageTypes.Num() != 2;
 	}
 	TestFalse(TEXT("over days 1 to 300 two resistances never cover War, which the helm holds, and always cover two"), bEverWar);
@@ -458,11 +462,13 @@ bool FCataclysmForgeAffixChangeShiftTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FC4. The screen: a shift for each affix, the chooser stepping through what the piece can take and its tier, two
-// presses adding the affix shown, and no chooser on a piece holding four affixes.
+// FC4. The screen: a shift for each affix, the chooser stepping through what the piece can take and the character has
+// learned, two presses adding the affix shown at tier 1, no chooser on a piece holding four affixes, and none, with the
+// reason, when nothing learned fits. Its tier chooser went with crafting slice 3 (issue #2919), and its name with it:
+// "...ChoosesAnAffixAndTierToAdd" until then.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeAffixChangeScreenTest,
-	"Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesAnAffixAndTierToAdd",
+	"Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesALearnedAffixToAdd",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
@@ -476,9 +482,9 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	const TArray<FName> FullAddable = UCataclysmForge::AddableAffixesFor(Full, Affixes, Bases);
 	TestEqual(TEXT("a full piece: a shift for each of its four, no chooser"),
 			  Labels(UCataclysmForgeLayout::ShiftActionsFor(Full))
-				  + Labels(UCataclysmForgeLayout::AddAffixActionsFor(Full, FullAddable, 0, 1, Affixes)),
+				  + Labels(UCataclysmForgeLayout::AddAffixActionsFor(Full, FullAddable, 0, Affixes)),
 			  FString(TEXT("Shift affix 1 | Shift affix 2 | Shift affix 3 | Shift affix 4")));
-	TestEqual(TEXT("and the detail says why"), UCataclysmForgeLayout::AddAffixDetailFor(Full, FullAddable, 0, 1, Affixes),
+	TestEqual(TEXT("and the detail says why"), UCataclysmForgeLayout::AddAffixDetailFor(Full, FullAddable, 0, Affixes),
 			  FString(TEXT("No affix can be added: that piece holds four affixes.")));
 
 	FAffixChangeScene Scene = MakeScene();
@@ -502,30 +508,34 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	Screen->SetWorldContextForTests(Scene.World);
 	Screen->RefreshDisplay();
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	AddInfo(FString::Printf(TEXT("NOTHING LEARNED: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
+							*Screen->DetailText()));
+	TestEqual(TEXT("CONTROL: nothing learned, the helm's shifts and no chooser"), Labels(Screen->AffixChangeActionsShown()),
+			  FString(TEXT("Shift affix 1 | Shift affix 2")));
+	TestTrue(TEXT("and the detail says why"),
+			 Screen->DetailText().Contains(
+				 TEXT("No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it.")));
+
+	// THREE OF THE HELM'S 23 LEARNED, two at tiers above 1, which change nothing: each is added at tier 1 (#2919).
+	Scene.State->SetOwnLearnedAffixTiers({{FName(TEXT("Stat_Flat_maximum_health")), 1},
+										  {FName(TEXT("Stat_Increased_maximum_health")), 4},
+										  {FName(TEXT("Stat_Flat_energy_shield_regeneration")), 7}});
+	Screen->RefreshDisplay();
 	AddInfo(FString::Printf(TEXT("CHANGE BUTTONS: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
 	TestEqual(TEXT("the helm's shifts and chooser"), Labels(Screen->AffixChangeActionsShown()),
-			  FString(TEXT("Shift affix 1 | Shift affix 2 | Previous affix | Next affix | Lower tier | Raise tier | Add Flat "
-						   "maximum health at tier 1")));
-	TestTrue(TEXT("the detail names the affix to add"),
-			 Screen->DetailText().Contains(TEXT("Affix to add: Flat maximum health (prefix), 1 of 23, at tier 1")));
+			  FString(TEXT("Shift affix 1 | Shift affix 2 | Previous affix | Next affix | Add Flat maximum health")));
+	TestTrue(TEXT("the detail names the affix to add, among the three learned"),
+			 Screen->DetailText().Contains(TEXT("Affix to add: Flat maximum health (prefix), 1 of 3")));
 
 	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixNextButtonName());
 	TestTrue(TEXT("next: increased maximum health"),
-			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Increased maximum health at tier 1")));
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixTierUpButtonName());
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixTierUpButtonName());
-	TestEqual(TEXT("raised twice: tier 3"), Screen->AddAffixTierForTests(), 3);
-	for (int32 Press = 0; Press < 3; ++Press)
-	{
-		Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixTierDownButtonName());
-	}
-	TestEqual(TEXT("lowered three times: tier 1, not 0"), Screen->AddAffixTierForTests(), 1);
+			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Increased maximum health")));
 	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixPreviousButtonName());
 	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixPreviousButtonName());
-	TestEqual(TEXT("back twice from the second: the last of 23 (27 before issue #2883)"), Screen->AddAffixChosenForTests(), 22);
+	TestEqual(TEXT("back twice from the second: the last of 3"), Screen->AddAffixChosenForTests(), 2);
 	TestTrue(TEXT("flat energy shield regeneration"),
-			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Flat energy shield regeneration at tier 1")));
+			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Flat energy shield regeneration")));
 
 	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixButtonName());
 	TestTrue(TEXT("the first press asks"),
@@ -575,11 +585,12 @@ bool FCataclysmForgeAffixChangeThresholdTest::RunTest(const FString&)
 	}
 	Scene.Bag()->AddMaterial(Fragments, 1);
 	Scene.Bag()->AddMaterial(Crystal, 1);
+	Scene.State->SetOwnLearnedAffixTiers({{Retaliation, 1}}); // Learned, which the addition needs (#2919).
 
 	FCataclysmForgeAffixChange Done;
 	FString Message;
 	const ECataclysmForgeResult Below = UCataclysmForgeCraft::AddAffix(Scene.World, FCataclysmForgeTarget::Worn(Head),
-																	   Retaliation, 1, false, Done, Message);
+																	   Retaliation, false, Done, Message);
 	TestEqual(TEXT("CONTROL: a tier 1 addition that stays below is done at once"), static_cast<int32>(Below),
 			  static_cast<int32>(ECataclysmForgeResult::Done));
 	TestFalse(TEXT("CONTROL: and does not mark the character"), Scene.State->IsMarkedByConsumption());
@@ -679,7 +690,7 @@ bool FCataclysmForgeAffixChangeOldLegendaryTest::RunTest(const FString&)
 			 UCataclysmItemModifiers::RarityOfItem(Loaded, Rarity) && Rarity == ECataclysmRarity::Legendary);
 
 	const FCataclysmForgeAffixChange Plan =
-		UCataclysmForge::DeterministicAffixOf(Loaded, Retaliation, 3, 1, Affixes, Bases, 1, 1, 1000000);
+		UCataclysmForge::DeterministicAffixOf(Loaded, Retaliation, 1, Affixes, Bases, 1, 1, 1000000, /*KnownTier=*/1);
 	TestTrue(FString::Printf(TEXT("the forge can add its fourth affix ('%s')"), *Plan.Refusal), Plan.bPossible);
 	TestEqual(TEXT("as affix 4"), Plan.Affix, 3);
 	TestTrue(TEXT("and it stays Legendary"), Plan.ToRarity == ECataclysmRarity::Legendary);
@@ -688,11 +699,11 @@ bool FCataclysmForgeAffixChangeOldLegendaryTest::RunTest(const FString&)
 	const int32 Chosen = Addable.IndexOfByKey(Retaliation);
 	TestTrue(TEXT("flat retaliation is among what it can take"), Chosen != INDEX_NONE);
 	const TArray<FCataclysmForgeAffixChangeAction> Offered =
-		UCataclysmForgeLayout::AddAffixActionsFor(Loaded, Addable, FMath::Max(Chosen, 0), 3, Affixes);
+		UCataclysmForgeLayout::AddAffixActionsFor(Loaded, Addable, FMath::Max(Chosen, 0), Affixes);
 	TestTrue(TEXT("the screen shows the chooser with its add button"),
 			 Offered.ContainsByPredicate([](const FCataclysmForgeAffixChangeAction& Each)
 				 { return Each.ButtonName == UCataclysmForgeLayout::AddAffixButtonName(); }));
-	const FString Detail = UCataclysmForgeLayout::AddAffixDetailFor(Loaded, Addable, FMath::Max(Chosen, 0), 3, Affixes);
+	const FString Detail = UCataclysmForgeLayout::AddAffixDetailFor(Loaded, Addable, FMath::Max(Chosen, 0), Affixes);
 	TestFalse(TEXT("and the detail does not refuse it"), Detail.StartsWith(TEXT("No affix can be added")));
 	AddInfo(FString::Printf(TEXT("OLD LEGENDARY: %d affixes, %d enchantment, rarity %d; add plan %s to rarity %d; %d "
 								 "screen actions; detail '%s'"),

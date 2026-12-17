@@ -5590,8 +5590,8 @@ EMPIRE_TREE_SYSTEMS = {
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
     # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
     # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day, and slice 5
-    # Exclusionary Mapping's and Sovereign's Haste's character experience.
-    "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
+    # Exclusionary Mapping's and Sovereign's Haste's character experience, and crafting slice 3 (issue #2919) Apprentice
+    # Smith's learned affix tiers.
     "fifth affix": "a fifth affix that no craft can change, which the game does not have",
 }
 
@@ -5641,6 +5641,10 @@ EMPIRE_TREE_BUILT = {
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes, ruled
     # by the coordinating session on 2026-11-25 (D1 to D4). Numbered 14.
     "Precision Crafting": 14, "Master's Workshop": 14, "Quality Materials": 14,
+    # Apprentice Smith was refused from the owner's edit of 2026-12-17 until
+    # learned affix tiers existed; crafting slice 3 (issue #2919) built them, and
+    # the tier its raise reaches is learned when it was not.
+    "Apprentice Smith": 14,
     # #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols,
     # ruled by the coordinating session on 2026-11-25 (R1, R2). Numbered 15.
     "Ancient Techniques": 15, "Residue Protocols": 15,
@@ -5757,7 +5761,7 @@ EMPIRE_TREE_REFUSED = {
     # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
     "Surplus Storage": "gold cap", "War Chest": "gold cap",
     # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
-    "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
+    "Rough Draft": "fifth affix",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
@@ -6284,6 +6288,7 @@ EMPIRE_TREE_EFFECTS = {
     "Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
     "Master's Workshop": [("AffixRollFloor", 0.02)],
     "Quality Materials": [("AffixRollMaxedChance", 0.05)],
+    "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
     # #2741's crafting group, slice C6 (2026-11-25). "-1 Day crafting time per
     # point for crafts with 4 or more affixes" (the owner's question 1, ruled:
     # 4, a full item); "Ignore 5% of Worn Residue per point when it is measured
