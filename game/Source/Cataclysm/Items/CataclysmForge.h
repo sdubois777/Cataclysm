@@ -1344,8 +1344,6 @@ public:
 	static constexpr float ChosenEnchantmentResidue = 10.0f;
 	static constexpr int32 ChosenEnchantmentBaseDays = 4;
 
-	/** Its base gold when the operations table has no row for it: Imprint's 500, the ruled figure. */
-	static constexpr int32 ChosenEnchantmentBaseGold = 500;
 
 	/** The salt its draw mixes into the run's seed: "CENC". */
 	static constexpr int32 ChosenEnchantmentSalt = 0x43454E43;

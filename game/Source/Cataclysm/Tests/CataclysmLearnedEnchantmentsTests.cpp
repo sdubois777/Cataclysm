@@ -45,7 +45,7 @@
  * - Dismantling a piece teaches every enchantment on it but a set's, keyed by its benefit row alone; the drawback is not
  *   taught (the coordinating session, 2026-12-17).
  * - The chosen-enchantment craft, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR and 4
- *   base days, Imprint's 500 base gold. The benefit is chosen and the drawback is drawn as a drop draws it. It takes
+ *   base days, so 1,000 base gold at the sheet's 250 a day. The benefit is chosen and the drawback is drawn as a drop draws it. It takes
  *   exactly the pieces Imprint takes. A piece is offered any learned row a drop on it could roll. The random Imprint stays.
  * - The record is kept per lethality mode beside the gold, a Solo Self-Found character's its own; old saves start empty,
  *   with no version raised, as slice 3's affix record.

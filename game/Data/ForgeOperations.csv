@@ -18,3 +18,4 @@ Operation_Infuse_Specific_Damage_Type,Infuse Specific Damage Type,Sovereign Ingo
 Operation_Upgrade_Affix_Tier,Upgrade Affix Tier,Potency Crystal,10 CR*(Current affix tier),The tier reached,250.0,"Increases affix tier by 1, up to 7, never past the tier learned for that affix."
 Operation_Change_Enchantment_Negative,Change Enchantment Negative,Regret Essence,100 CR,7,1750.0,Uses Regret Essence
 Operation_Combine,Combine,"Two stones of a level, or two gems of a kind and rarity",0 CR,0,50.0,"Gold only: 50 gold for the lowest rung, a +1 stone or an Everyday gem, doubled for each rung above (the owner, 2026-11-21). No day: it changes no item."
+Operation_Chosen_Enchantment,Chosen Enchantment,Aetherial Shard,10 CR,4,1000.0,The benefit is one the player has learned by dismantling; the drawback is drawn as a drop draws it.

@@ -2080,7 +2080,7 @@ FCataclysmForgeEnchantmentWork UCataclysmForge::ChosenEnchantmentOf(const FCatac
 	Out.ResidueBefore = Item.Residue;
 	Out.ResidueAfter = Item.Residue + ChosenEnchantmentResidue;
 	Out.Days = DaysFor(Item.Residue, ChosenEnchantmentBaseDays);
-	Out.Gold = GoldFor(BaseGoldOf(ChosenEnchantmentOperationRow, ChosenEnchantmentBaseGold), Item.Residue,
+	Out.Gold = GoldFor(BaseGoldOf(ChosenEnchantmentOperationRow, BaseGoldFor(ChosenEnchantmentBaseDays)), Item.Residue,
 					   DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 	Out.GoldHeld = FMath::Max<int64>(0, GoldHeld);

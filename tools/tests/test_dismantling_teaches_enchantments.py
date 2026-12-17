@@ -87,10 +87,12 @@ def test_the_chosen_drawback_and_the_changed_drawback_are_drawn_by_one_rule() ->
 def test_the_chosen_craft_costs_what_the_ruling_says() -> None:
     header = code(FORGE_H)
     for line in ("static constexpr float ChosenEnchantmentResidue = 10.0f;",
-                 "static constexpr int32 ChosenEnchantmentBaseDays = 4;",
-                 "static constexpr int32 ChosenEnchantmentBaseGold = 500;"):
+                 "static constexpr int32 ChosenEnchantmentBaseDays = 4;"):
         assert line in header, f"{line} is gone; the slice 4 ruling sets it"
+    assert "ChosenEnchantmentBaseGold" not in header, "the chosen craft has a gold of its own again, apart from its days"
     assert 'TEXT("Operation_Chosen_Enchantment")' in code(FORGE_CPP)
+    assert "BaseGoldOf(ChosenEnchantmentOperationRow, BaseGoldFor(ChosenEnchantmentBaseDays))" in code(FORGE_CPP), (
+        "the chosen craft's gold no longer falls back on its days' price, as every craft's does")
 
 
 def test_the_enchanter_offers_what_is_learned_and_does_the_chosen_craft() -> None:
