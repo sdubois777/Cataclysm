@@ -43,6 +43,20 @@ When the score cannot build the creature (a table is missing, or the creature ha
 changes, which is what every one of these did before. A figure the score builds as nought at the old rung (an Imp's
 armour) is left as it is.
 
+**The three bearers draw their new rung's modifiers.** The Plaguebearer, Soul Chains' bearers and Infernal Seals'
+bearers were raised with no modifier draw, so a Common raised to Elite carried none of an Elite's modifiers, while the
+dark floor, Volatile Evolution and Blood-Forged Champions drew theirs. The coordinating session asked the owner on
+2026-12-17, verbatim: "Should those three raises also draw the new rarity's modifiers? And should a creature affected
+by Nothing Is Forgotten keep its share of health when raised mid-fight?" The owner answered, verbatim: "yes and yes".
+Each of the three
+now calls `ACataclysmDungeonGameMode::DrawABearersNewModifiers` after the raise.
+
+The draw is SEEDED from the floor, as the floor-start draw for placed creatures is (#2669): the floor plan's seed
+mixed with the bearer's place in the floor's creature list (`FloorEnemies`) and a salt of its own,
+`RaisedBearerModifiersSalt` ("mb"). The same dungeon seed gives the same bearer the same modifiers. A bearer that is
+not in that list draws from its identity and the clock, as every creature made during play does. A bearer that was
+already at its rung is not raised and gains nothing, because the draw fills only the shortfall.
+
 **The two raises during a fight keep each pool's share, not its amount.** Ruled by the owner, relayed by the
 coordinating session on 2026-12-17: a creature at 40% health stays at 40% when its maximum changes. Until now
 Volatile Evolution and Blood-Forged Champions kept the amount of health and energy shield, held to the new maximum, so a
@@ -51,6 +65,17 @@ raised creature was proportionally more wounded than before it rose. Now a creat
 which refills both pools, and `DungeonGameModePutPoolSharesBack` sets each pool to its share of the new maximum
 afterwards. Blood-Forged Champions puts Carrion Feast's and Famished Beasts' health shares back before the pool shares,
 in the same order as before.
+
+**Nothing Is Forgotten: the owner's second "yes" changes no code, because the case cannot happen in shipped play.**
+Nothing Is Forgotten feeds only the final floor's Gatekeeper (`FeedTheFinalBoss`; "THE FINAL BOSS ONLY" in the row's
+ruling), and a floor's boss Gatekeeper stands at rung 4, `ACataclysmEnemyCharacter::FirstBossRarityStep` (issue #3047).
+Volatile Evolution and Blood-Forged Champions both stop at Herald, rung 3 (`VolatileEvolutionRungAfter`,
+`BloodForgedChampionsRungAfter`), so neither raises that Gatekeeper. The only way to reach the case is a Gatekeeper
+rung set by hand (`GatekeeperRarityStep` of 0 or more; it ships as -1), a test or play-test setting. There, after
+either raise, `ApplyNothingIsForgottenFigures` adds the void's health to the new maximum and fills health, as it does
+when it first feeds the boss. The question presented the case as reachable; that was the coordinating session's error,
+not the owner's. THE OWNER'S ANSWER STANDS FOR THE CASE: if a later change lets a raise during a fight reach the
+creature Nothing Is Forgotten fed, that creature keeps its share of health rather than being filled. No test is added.
 
 **How much it changes.** The score rises by about the same amount at each rung, so the change is largest on the first
 floors. From `game/Tests/EnemyStrength/ExpectedFigures.csv`, an Imp at tier 1 in a 12-floor Basic dungeon:
@@ -75,9 +100,6 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
 
 **Not changed here.**
 
-- Soul Chains' bearers, Infernal Seals' bearers and the Plaguebearer are raised without drawing the new rung's
-  modifiers; the dark floor and the two raises during a fight do draw them. That was so before this change and is
-  unchanged. A finding for the owner.
 - The Gatekeeper's Imps are spawned as Commons with the Imp class's fixed figures, not the floor's score. A finding for
   the owner.
 - These summons were already built at their own rung, and are unchanged: The Reaper, the War squads, Pandora's Box and
@@ -102,6 +124,9 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
   - `Cataclysm.DungeonModifierEffects.APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
   - `Cataclysm.DungeonModifierEffects.ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
   - `Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - These three also check that each raised bearer carries at least its new rung's count of modifiers.
+  - `Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers`: the same floor of
+    the same seed, built twice, gives each of the four bearers the same modifiers.
   - `Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`: a Succubus
     wounded to half its health and two fifths of its energy shield keeps both shares.
   - `Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` (tier 2): the
@@ -115,17 +140,24 @@ Legendary against 124.32 at Elite. Its comment now gives that reason.
 - Python, new: `tools/tests/test_summons_are_built_at_their_own_rung.py` checks that each of the three spawns passes
   its rung and is not raised with `SetRarityStep` afterwards; that each of the six raises calls
   `RaiseAtItsNewRungsStrength` and not `SetRarityStep`; and that the two raises during a fight read the pool shares
-  before the raise and put them back after it.
+  before the raise and put them back after it; and that each of the three bearers draws its new rung's modifiers after
+  the raise.
 
-**Judgements.** Two, both mine, labelled as such:
+**Judgements.** Three, all mine, labelled as such:
 
 - A raise multiplies the starting figures by the ratio of the two rungs' scores rather than writing the new rung's
   figures over them. A creature the floor built at its rung ends on exactly the new rung's figures either way. The
   difference is a creature whose starting figures a rule has multiplied (an Abyssal Rift hunter, a boss arena's
   creatures): the ratio keeps that multiplier, and an overwrite would drop it.
 - When the score cannot build the creature, the raise changes only its rung, as before.
+- A raised bearer's modifier seed uses its place in the floor's creature list (`FloorEnemies`), because a bearer is
+  chosen after the floor is placed and no placement index is kept on the creature. The same dungeon seed builds the
+  same list in the same order, so the draw repeats; the coordinating session asked only that the draw be seeded as the
+  floor-start draw is.
 
-The owner ruled both changes and the pool-share rule, and the coordinating session ruled the tier-2 pin.
+The owner ruled the summons, the raises, the pool-share rule and the bearers' modifier draw. The coordinating session
+ruled the tier-2 pin and recording Nothing Is Forgotten as unreachable.
+
 ---
 
 ## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
