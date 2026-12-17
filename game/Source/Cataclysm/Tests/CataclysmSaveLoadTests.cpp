@@ -7168,7 +7168,10 @@ bool FCataclysmSaveLoadRungSharesTest::RunTest(const FString&)
 		float ArmourScale = 1.0f;
 		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Creature.RarityStep,
 												 HealthScale, DamageScale, ArmourScale);
-		return Starting * HealthScale * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
+		// AND THE TIER-1 HERALD AND LEGENDARY CUT, a test world being tier 1 (2026-12-16): half for rungs 2 and 3.
+		// Written out; `Cataclysm.EnemyStrength.` tests the cut.
+		const float TierOneCut = (Creature.RarityStep == 2 || Creature.RarityStep == 3) ? 0.5f : 1.0f;
+		return Starting * HealthScale * TierOneCut * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
 			* Creature.GetCommanderHealthMultiplier();
 	};
 	// AND ITS MAXIMUM WITH EACH SHARE ON IT ONCE: Famished Beasts' multiplier on its own, Soul Harvest's health on that.
