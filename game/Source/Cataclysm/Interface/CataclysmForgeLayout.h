@@ -115,6 +115,51 @@ struct FCataclysmForgeGemCombineAction
 };
 
 /**
+ * The crafting screen's tabs, in the order they are shown. Crafting slice 1, issue #2919: the approved mocks' five tabs
+ * less Learned, which waits for learning (crafting slice 2). A tab only chooses which actions are shown; every action is
+ * handled as it was before tabs existed.
+ */
+enum class ECataclysmCraftTab : uint8
+{
+	Forge,
+	Enchanter,
+	Jeweler,
+	Dismantle,
+};
+
+/** The kinds of action the screen groups under a heading, each on one tab. Crafting slice 1, issue #2919. */
+enum class ECataclysmCraftFamily : uint8
+{
+	ItemLevel,
+	Affixes,
+	Residue,
+	Enchantments,
+	DamageTypes,
+	Sockets,
+	Combine,
+	Dismantle,
+};
+
+/**
+ * One row of a tab: a heading, an action to press, or the reason a family offers nothing, greyed. Crafting slice 1: a
+ * tab with nothing to offer still shows its headings, each with its reason, and never an empty column (the coordinating
+ * session, 2026-12-17).
+ */
+struct FCataclysmCraftRow
+{
+	FName ButtonName;
+	FString Label;
+	ECataclysmCraftFamily Family = ECataclysmCraftFamily::ItemLevel;
+	bool bHeading = false;
+
+	/** False for a reason row: shown greyed, and no press reaches it. */
+	bool bAvailable = true;
+
+	/** The row waiting on its confirm, or an option that is on. */
+	bool bChosen = false;
+};
+
+/**
  * Every word and every list the forge's screen shows, as pure functions of the character's gear and stones, so a test
  * reads them with no widget at all. The screen, `UCataclysmForgeWidget`, lays them out. The owner's ruling of
  * 2026-11-19.
@@ -127,6 +172,42 @@ class CATACLYSM_API UCataclysmForgeLayout : public UBlueprintFunctionLibrary
 public:
 	/** The screen's title. */
 	static FString Title();
+
+	// ---- Crafting slice 1, issue #2919: the tabs, their headings, the reason a family offers nothing, the confirm.
+
+	/** The tabs in the order shown, and each one's name and button. */
+	static TArray<ECataclysmCraftTab> CraftTabs();
+	static FString TabName(ECataclysmCraftTab Tab);
+	static FName TabButtonNameFor(ECataclysmCraftTab Tab);
+	static bool TabForButton(FName ButtonName, ECataclysmCraftTab& OutTab);
+
+	/** The families on a tab, in the order shown, and the tab each is on. */
+	static TArray<ECataclysmCraftFamily> FamiliesOn(ECataclysmCraftTab Tab);
+	static ECataclysmCraftTab TabOf(ECataclysmCraftFamily Family);
+
+	/** A family's heading, as the mocks write it. */
+	static FString FamilyHeading(ECataclysmCraftFamily Family);
+
+	/**
+	 * Why a family offers nothing for the piece chosen, or with none chosen: what the greyed row says. `bWorn` says the
+	 * piece chosen is worn, which is why a dismantle is not offered.
+	 */
+	static FString UnavailableReasonFor(ECataclysmCraftFamily Family, bool bHasChosen, bool bWorn);
+
+	/** A reason row's button name: no press handler answers it. */
+	static FName UnavailableButtonNameFor(int32 Index);
+
+	/**
+	 * The confirm button's words while a craft waits on it: the action and what the craft will charge, so a player never
+	 * presses to find out (the coordinating session, 2026-12-17). "Upgrade to +1: 500 gold, 1 day".
+	 */
+	static FString ConfirmButtonText(const FString& Action, int64 Gold, int32 Days);
+
+	/** The confirm button's words with nothing waiting on it. */
+	static const TCHAR* ConfirmIdleText;
+
+	/** The cancel button's words. */
+	static const TCHAR* CancelText;
 
 	/**
 	 * Every piece the forge can raise, in the order the screen lists them: what is worn, in gear slot order, then what
