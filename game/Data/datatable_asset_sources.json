@@ -113,7 +113,7 @@
       "asset": "DT_EnemyModifiers",
       "csv": "EnemyModifiers.csv",
       "rows": 80,
-      "csv_sha256": "e7f8d51b345b89694b00fb48bac2af50fcfd6dc5665a059d120e8dd1389a0cbd"
+      "csv_sha256": "53d39ddbbbfb123e32b620206af4bd08223d34845475a6cd7ae827f85e8ffa7a"
     },
     {
       "asset": "DT_EnemyRarities",
@@ -155,7 +155,7 @@
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
       "rows": 16,
-      "csv_sha256": "2daf74877f02574cdfd0ad1a8d861b3c9ef20aa002cf439dd57f4e772b1dd300"
+      "csv_sha256": "3ade3cdec1214324cf24b8ff3cde9eb6cabe8c15dce114de56e7cad496c20634"
     },
     {
       "asset": "DT_MaterialTiers",
