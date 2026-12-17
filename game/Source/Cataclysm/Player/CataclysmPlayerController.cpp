@@ -6,6 +6,7 @@
 // For `EmpireRunFor`, which `ToggleEmpireMap` asks to start a run when there is none.
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmGameUserSettings.h"
+#include "Interface/CataclysmHudScale.h"
 #include "Interface/CataclysmHUD.h"
 #include "Interface/CataclysmCharacterCreationWidget.h"
 #include "Interface/CataclysmCharacterSheetWidget.h"
@@ -160,9 +161,22 @@ void ACataclysmPlayerController::BeginPlay()
 	{
 		if (const UCataclysmGameUserSettings* Settings = UCataclysmGameUserSettings::Get())
 		{
+			InterfaceScaleBeforePlay = UCataclysmHudScale::PlayerScale();
 			Settings->ApplyInterfaceSize();
 		}
 	}
+}
+
+void ACataclysmPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// THE EDITOR'S SCALE PUT BACK, whatever the play session or the pause screen's row set: see
+	// `InterfaceScaleBeforePlay`. The size the player chose is still in the settings file for the next session.
+	if (GIsEditor && InterfaceScaleBeforePlay > 0.0f)
+	{
+		UCataclysmHudScale::SetPlayerScale(InterfaceScaleBeforePlay);
+		InterfaceScaleBeforePlay = -1.0f;
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ACataclysmPlayerController::ApplyPlayingInputModeTo(APlayerController& Controller, UUserWidget* MenuToFocus,

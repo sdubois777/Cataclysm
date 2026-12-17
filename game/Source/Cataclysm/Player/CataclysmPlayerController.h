@@ -106,6 +106,7 @@ public:
 	ACataclysmPlayerController();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupInputComponent() override;
 	virtual void OnUnPossess() override;
 
@@ -1548,4 +1549,12 @@ private:
 
 	/** Counts `Action` in `ScreenTogglesSeen`; true when the toggle is to do nothing else (a test's stand-in). */
 	bool CountAScreenToggle(const FName& Action);
+
+	/**
+	 * The engine's interface scale as it was before `BeginPlay` applied the player's Interface size, put back by
+	 * `EndPlay` IN THE EDITOR ONLY. The scale is one value for the whole process: without this, a play session or a
+	 * test world that applied 130% would leave the editor's later play sessions, its widget previews and every later
+	 * test at 130%. A packaged game keeps the size it applied. Negative when nothing was applied.
+	 */
+	float InterfaceScaleBeforePlay = -1.0f;
 };

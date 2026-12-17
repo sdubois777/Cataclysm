@@ -6,6 +6,8 @@
 #include "Interface/CataclysmPauseScreenWidget.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Player/CataclysmGameUserSettings.h"
+#include "Player/CataclysmPlayerController.h"
+#include "Tests/CataclysmTestWorld.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
@@ -358,5 +360,56 @@ bool FCataclysmHudScaleInventoryTest::RunTest(const FString&)
 	AddInfo(TEXT("INVENTORY SHARE:") + Line);
 	TestTrue(TEXT("at 2560x1080, 150% draws larger cells than 100%"), Cell150 * 1.5f > Cell100);
 	TestTrue(TEXT("and the panel still fits"), PanelWidthShare(Cell150, 1.5f, 2560.0f) <= 1.0f);
+	return true;
+}
+
+/**
+ * THE SCALE IS ONE VALUE FOR THE WHOLE PROCESS, so in the editor a play session puts it back when it ends. A player
+ * controller's BeginPlay applies the saved Interface size; its EndPlay, in the editor, restores the scale it found. With
+ * the scale at 0.77 (not a step, so not a figure the settings could give), a controller is spawned and the scale is the
+ * engine's settings size; it is destroyed and the scale is 0.77 again. Ruled by the coordinating session, 2026-12-16:
+ * otherwise a play session at 130% leaves the editor's later sessions, its widget previews and every later test at
+ * 130%. Prints "EDITOR SCALE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleEditorRestoreTest,
+	"Cataclysm.HudScale.AnEditorPlaySessionPutsTheInterfaceScaleBack",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScaleEditorRestoreTest::RunTest(const FString&)
+{
+	using namespace CataclysmHudScaleTest;
+	FKeepPlayerScale Keep;
+
+	const UCataclysmGameUserSettings* Engines = UCataclysmGameUserSettings::Get();
+	if (!TestNotNull(TEXT("set-up: the engine's settings are the game's class"), Engines))
+	{
+		return false;
+	}
+	const float Saved = static_cast<float>(Engines->GetInterfaceSizePercent()) / 100.0f;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	constexpr float Before = 0.77f;
+	UCataclysmHudScale::SetPlayerScale(Before);
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	if (!TestNotNull(TEXT("set-up: a player controller"), Controller))
+	{
+		return false;
+	}
+	const bool bLocal = Controller->IsLocalController();
+	const float During = UCataclysmHudScale::PlayerScale();
+	Controller->Destroy();
+	const float After = UCataclysmHudScale::PlayerScale();
+
+	AddInfo(FString::Printf(TEXT("EDITOR SCALE: local %s; before %.3f, during play %.3f (saved size %.3f), after %.3f"),
+							bLocal ? TEXT("yes") : TEXT("no"), Before, During, Saved, After));
+	TestTrue(TEXT("set-up: the controller is local, so it applies the size"), bLocal);
+	TestEqual(TEXT("during play the scale is the saved Interface size"), During, Saved, Tolerance);
+	TestEqual(TEXT("after play the scale is what it was before"), After, Before, Tolerance);
 	return true;
 }
