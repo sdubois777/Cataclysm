@@ -2265,7 +2265,7 @@ void ACataclysmEnemyCharacter::RarityScaling(float& OutHealth, float& OutDamage,
 {
 	UCataclysmEnemyRarity::ScalingFromCommon(
 		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep, OutHealth, OutDamage, OutArmour);
-	if (GetGenericTeamId() == UCataclysmTeams::IdFor(ECataclysmTeam::Players))
+	if (GetGenericTeamId() != UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
 	{
 		return;
 	}

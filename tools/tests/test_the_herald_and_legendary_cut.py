@@ -9,8 +9,8 @@ armour and body size are not moved. `docs/DECISIONS.md`, 2026-12-16.
 WHERE THE GAME APPLIES IT. Not where it builds a creature's starting figures (`StartingFiguresFor`), unlike the Cataclysm
 Boss damage cut, but where the creature applies its rung's ratio over Common (`ACataclysmEnemyCharacter::RarityScaling`),
 so a creature raised to Legendary or Herald after it was built is halved like any other. The coordinating session ruled
-that on 2026-12-16 for the owner's rule that players should not have to find exceptions by testing. A creature on the
-players' side, a Psyker's thrall, takes no cut.
+that on 2026-12-16 for the owner's rule that players should not have to find exceptions by testing. Only a creature on
+the monsters' team takes the cut, so a Psyker's thrall, which takes its commander's team, takes none (2026-12-17).
 
 The cut is written twice, `UCataclysmEnemyScore::HeraldAndLegendaryCutByTier` in the game and
 `enemy_stats.HERALD_AND_LEGENDARY_CUT_BY_TIER` in the simulation. Continuous integration compiles no C++, so this holds
@@ -78,7 +78,7 @@ def test_the_game_reads_the_table_for_those_rungs_alone():
     assert "HeraldAndLegendaryCutByTier[Held - LowestDifficultyTier]" in body
 
 
-def test_the_creature_cuts_health_and_damage_but_not_armour_and_not_on_the_players_side():
+def test_the_creature_cuts_health_and_damage_but_not_armour_and_only_on_the_monsters_team():
     body = _body(_code(ENEMY), "void ACataclysmEnemyCharacter::RarityScaling(")
     assert "UCataclysmEnemyRarity::ScalingFromCommon(" in body
     assert ("UCataclysmEnemyScore::HeraldAndLegendaryCut(ACataclysmGameMode::DifficultyTierIn(this), RarityStep)"
@@ -86,10 +86,14 @@ def test_the_creature_cuts_health_and_damage_but_not_armour_and_not_on_the_playe
     assert "OutHealth *= Cut;" in body
     assert "OutDamage *= Cut;" in body
     assert "OutArmour" not in body[body.index("HeraldAndLegendaryCut("):]
-    # The players' side returns before the cut is read.
-    players = body.index("ECataclysmTeam::Players")
-    assert players < body.index("HeraldAndLegendaryCut(")
-    assert "return;" in body[players:body.index("HeraldAndLegendaryCut(")]
+    # A creature off the monsters' team returns before the cut is read. Not "on the players' team": a thrall of a
+    # commander with no team has none, and was halved when the condition read the players' team (2026-12-17).
+    assert "ECataclysmTeam::Players" not in body
+    condition = "GetGenericTeamId() != UCataclysmTeams::IdFor(ECataclysmTeam::Monsters)"
+    assert body.count(condition) == 1
+    monsters = body.index(condition)
+    assert monsters < body.index("HeraldAndLegendaryCut(")
+    assert "return;" in body[monsters:body.index("HeraldAndLegendaryCut(")]
 
 
 def test_every_writer_of_a_creatures_rung_figures_asks_the_one_helper():

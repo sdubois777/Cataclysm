@@ -23,7 +23,8 @@
  * THE HERALD AND LEGENDARY CUT: at tier 1 a Legendary or Herald enemy has half its health, half the energy shield that
  * is a share of it, and deals half its damage. The project owner, 2026-12-16, chose "Halve Herald/Legendary
  * (Recommended)". Applied where the creature applies its rung's ratio (`ACataclysmEnemyCharacter::RarityScaling`), so a
- * creature raised to Herald after it was built is halved too, and a creature on the players' side is not.
+ * creature raised to Herald after it was built is halved too. Only a creature on the monsters' team is cut, so a thrall,
+ * which takes its commander's team, is not (2026-12-17).
  * `docs/DECISIONS.md`, 2026-12-16, and `tools/tests/test_the_herald_and_legendary_cut.py` for the table.
  *
  * THE EXPECTED FIGURES ARE THE RUNG'S RATIO FROM THE TABLE TIMES 0.5, WRITTEN OUT, not read from the cut under test, so
@@ -238,16 +239,26 @@ CATACLYSM_HERALD_CUT_TEST(FCataclysmHeraldAndLegendaryPlayersSideTest,
 	ACataclysmEnemyCharacter* Ally = Spawn(World, FVector(0.0f, 0.0f, 100.0f), 3, ECataclysmTeam::Players);
 	// THE CONTROL: the same Herald on the monsters' side, in the same world, is halved.
 	ACataclysmEnemyCharacter* Enemy = Spawn(World, FVector(400.0f, 0.0f, 100.0f), 3, ECataclysmTeam::Monsters);
+	// AND ONE ON NO TEAM, AS A THRALL OF A COMMANDER WITH NO TEAM IS: `Cataclysm.Command.ATakenHerald...` takes one, and
+	// it was halved while the cut was skipped only for the players' team (2026-12-17).
+	ACataclysmEnemyCharacter* Teamless = Spawn(World, FVector(800.0f, 0.0f, 100.0f), 3, ECataclysmTeam::Monsters);
 	if (!TestNotNull(TEXT("set-up: a Herald on the players' side"), Ally)
-		|| !TestNotNull(TEXT("set-up: a Herald on the monsters' side"), Enemy))
+		|| !TestNotNull(TEXT("set-up: a Herald on the monsters' side"), Enemy)
+		|| !TestNotNull(TEXT("set-up: a Herald to put on no team"), Teamless))
 	{
 		return false;
 	}
+	Teamless->SetGenericTeamId(FGenericTeamId::NoTeam);
+	Teamless->SetHealth(DesignedHealth);
+	Teamless->SetAttackDamage(DesignedDamage);
 	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	const FGameplayAttribute Damage = UCataclysmCombatAttributeSet::GetAttackDamageAttribute();
 	TestEqual(TEXT("the players' Herald has the whole health ratio"), Held(Ally, MaxHealth),
 			  DesignedHealth * HealthScale, 0.5f);
 	TestEqual(TEXT("and the whole damage ratio"), Held(Ally, Damage), DesignedDamage * DamageScale, 0.01f);
+	TestEqual(TEXT("a Herald on no team has the whole health ratio"), Held(Teamless, MaxHealth),
+			  DesignedHealth * HealthScale, 0.5f);
+	TestEqual(TEXT("and the whole damage ratio"), Held(Teamless, Damage), DesignedDamage * DamageScale, 0.01f);
 	TestEqual(TEXT("the monsters' Herald has half the health"), Held(Enemy, MaxHealth),
 			  DesignedHealth * HealthScale * TheHalf, 0.5f);
 	TestEqual(TEXT("and half the damage"), Held(Enemy, Damage), DesignedDamage * DamageScale * TheHalf, 0.01f);
