@@ -649,7 +649,9 @@ NODES: tuple[Node, ...] = (
           R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
           R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
           R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
-          R("health_regen", "flat", 2, cond="wearing_enemy_modifier", cond_value=5)),
+          # Relentless, place 5: a flag since 2026-12-16, so a borrowed Relentless regenerates the creature's
+          # share of maximum health (apply_borrowed_relentless_2026_12_16.py). It was health_regen flat 2.
+          R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5)),
          option=1),
 
     # ---- SLICE C6a (2026-11-25): EVASIONS AND A FULL BAR THAT SPEED THE NEXT

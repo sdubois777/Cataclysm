@@ -57,6 +57,7 @@
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Misc/FileHelper.h"
 #include "Misc/ScopeExit.h"
 // For `CapitalMap`, the level a walk's end travels to. Issue #2733 slice 3.
 #include "Interface/CataclysmCharacterSelectWidget.h"
@@ -77,6 +78,7 @@
 // For the run record's version 6 migration, and its fixtures. Issue #2733 slice 3.
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "PlatformFeatures.h"
 #include "SaveGameSystem.h"
@@ -7166,7 +7168,10 @@ bool FCataclysmSaveLoadRungSharesTest::RunTest(const FString&)
 		float ArmourScale = 1.0f;
 		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Creature.RarityStep,
 												 HealthScale, DamageScale, ArmourScale);
-		return Starting * HealthScale * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
+		// AND THE TIER-1 HERALD AND LEGENDARY CUT, a test world being tier 1 (2026-12-16): half for rungs 2 and 3.
+		// Written out; `Cataclysm.EnemyStrength.` tests the cut.
+		const float TierOneCut = (Creature.RarityStep == 2 || Creature.RarityStep == 3) ? 0.5f : 1.0f;
+		return Starting * HealthScale * TierOneCut * UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature.ModifierRows)
 			* Creature.GetCommanderHealthMultiplier();
 	};
 	// AND ITS MAXIMUM WITH EACH SHARE ON IT ONCE: Famished Beasts' multiplier on its own, Soul Harvest's health on that.
@@ -14975,6 +14980,324 @@ bool FCataclysmSaveLoadForgeTypeOnTheCreationWeaponTest::RunTest(const FString&)
 							*Possessed));
 	TestEqual(TEXT("after the possession the Dagger made at creation still carries War, then Death"), Possessed,
 			  FString(TEXT("Weapon_Dagger made at creation: War, Death")));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Save files that survive a power cut (docs/DECISIONS.md, 2026-12-16)
+// ---------------------------------------------------------------------------
+
+/**
+ * The load, the select screen, the delete and the hand-over, each with the records as the power cut of 2026-12-15 left
+ * them: the slot zero-filled at its own size, the record before it in `<slot>_Previous`. The storage itself is tested in
+ * `CataclysmDurableSaveTests.cpp`; these check that every reader and every delete of a character goes through it.
+ */
+namespace CataclysmSaveLoadDurableTest
+{
+	using CataclysmSaveLoadTest::UserIndex;
+
+	FString TextIn(const FString& SlotName)
+	{
+		TArray<uint8> Bytes;
+		if (UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex))
+		{
+			UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UserIndex);
+		}
+		FString Text;
+		FFileHelper::BufferToString(Text, Bytes.GetData(), Bytes.Num());
+		return Text;
+	}
+
+	bool Put(const FString& SlotName, const FString& Text)
+	{
+		const FTCHARToUTF8 Converted(*Text);
+		TArray<uint8> Bytes;
+		Bytes.Append(reinterpret_cast<const uint8*>(Converted.Get()), Converted.Length());
+		return UGameplayStatics::SaveDataToSlot(Bytes, SlotName, UserIndex);
+	}
+
+	/** The slot's record copied to `<slot>_Previous`, then the slot zero-filled at its own size, with the engine's write. */
+	bool ZeroFillKeepingAPreviousCopy(const FString& SlotName)
+	{
+		TArray<uint8> Bytes;
+		if (!UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex)
+			|| !UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UserIndex) || Bytes.IsEmpty()
+			|| !UGameplayStatics::SaveDataToSlot(Bytes, FCataclysmSaveStorage::PreviousSlotOf(SlotName), UserIndex))
+		{
+			return false;
+		}
+		TArray<uint8> Zeros;
+		Zeros.SetNumZeroed(Bytes.Num());
+		return UGameplayStatics::SaveDataToSlot(Zeros, SlotName, UserIndex);
+	}
+
+	/** Both records and both copies of each, once nothing is writing them. */
+	void ForgetWithCopies(const CataclysmSaveLoadTest::FSaved& Saved)
+	{
+		for (const FString& SlotName : {Saved.RunSlot(), Saved.CharacterSlot()})
+		{
+			const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+			while (FCataclysmSaveStorage::HasAWriteInFlight(SlotName) && FPlatformTime::Seconds() < GiveUpAt)
+			{
+				FPlatformProcess::Sleep(0.01f);
+			}
+			FCataclysmSaveStorage::DeleteSlot(SlotName, UserIndex);
+		}
+	}
+
+	FString FallBackLine(const FString& SlotName)
+	{
+		return FString::Printf(TEXT("The record in slot '%s'"), *SlotName);
+	}
+}
+
+/**
+ * A character and its run, both zero-filled with good previous copies, load whole -- the character with every value it
+ * saved and its own run, not a new one. On 2026-12-15 the character could not be loaded at all. Prints "ZERO-FILLED LOAD".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadZeroFilledTest,
+	"Cataclysm.SaveLoad.AZeroFilledCharacterAndRunLoadFromTheirPreviousCopies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadZeroFilledTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmSaveLoadDurableTest;
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { ForgetWithCopies(Saved); };
+	if (!SaveACharacter(*this, /*bDies=*/false, Saved))
+	{
+		return false;
+	}
+	if (!TestTrue(TEXT("set-up: the character and run slots were zero-filled, each kept in its previous copy"),
+				  ZeroFillKeepingAPreviousCopy(Saved.CharacterSlot()) && ZeroFillKeepingAPreviousCopy(Saved.RunSlot())))
+	{
+		return false;
+	}
+	// ONE OR MORE EACH: the load reads each record once, and what the writer does after a load is not this test's.
+	AddExpectedMessagePlain(FallBackLine(Saved.CharacterSlot()), ELogVerbosity::Warning,
+							EAutomationExpectedMessageFlags::Contains, 0);
+	AddExpectedMessagePlain(FallBackLine(Saved.RunSlot()), ELogVerbosity::Warning,
+							EAutomationExpectedMessageFlags::Contains, 0);
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the loading world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+	const FCataclysmLoadReport Report = FCataclysmSaveLoad::CharacterAndRun(*Scene.World, *Scene.Character,
+																			 Saved.CharacterId);
+	const FString After = Held(Scene);
+	AddInfo(FString::Printf(TEXT("ZERO-FILLED LOAD: %s (%s); held '%s', saved '%s'"),
+							FCataclysmSaveLoad::Describe(Report.Outcome), *Report.Why, *After, *Saved.Held));
+
+	TestEqual(TEXT("the zero-filled character and run load, with the character's own run"),
+			  static_cast<int32>(Report.Outcome), static_cast<int32>(ECataclysmLoadOutcome::Loaded));
+	TestEqual(TEXT("and every value saved came back"), After, Saved.Held);
+	return true;
+}
+
+/**
+ * The character select screen lists a zero-filled character from its previous copy, with its name and its run's day, and
+ * lists no previous copy as a character of its own. Prints "ZERO-FILLED LIST".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadZeroFilledListTest,
+	"Cataclysm.SaveLoad.TheSelectScreenReadsAPreviousCopyAndListsNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadZeroFilledListTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmSaveLoadDurableTest;
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { ForgetWithCopies(Saved); };
+	if (!SaveACharacter(*this, /*bDies=*/false, Saved))
+	{
+		return false;
+	}
+	const UCataclysmRunSave* Run = Read<UCataclysmRunSave>(Saved.RunSlot());
+	const int32 SavedDay = Run ? Run->Day : INDEX_NONE;
+	if (!TestNotNull(TEXT("set-up: the run record reads"), Run)
+		|| !TestTrue(TEXT("set-up: the character and run slots were zero-filled, each kept in its previous copy"),
+					 ZeroFillKeepingAPreviousCopy(Saved.CharacterSlot()) && ZeroFillKeepingAPreviousCopy(Saved.RunSlot())))
+	{
+		return false;
+	}
+	AddExpectedMessagePlain(FallBackLine(Saved.CharacterSlot()), ELogVerbosity::Warning,
+							EAutomationExpectedMessageFlags::Contains, 1);
+	AddExpectedMessagePlain(FallBackLine(Saved.RunSlot()), ELogVerbosity::Warning,
+							EAutomationExpectedMessageFlags::Contains, 1);
+
+	const TArray<FCataclysmCharacterSummary> Rows = FCataclysmSaveLoad::SavedCharacters(UserIndex);
+	const FCataclysmCharacterSummary* Row = Rows.FindByPredicate(
+		[&Saved](const FCataclysmCharacterSummary& Each) { return Each.CharacterId == Saved.CharacterId; });
+	int32 CopiesListed = 0;
+	for (const FCataclysmCharacterSummary& Each : Rows)
+	{
+		const bool bACopy = Each.SlotName.EndsWith(FCataclysmDurableFile::PreviousSuffix)
+			|| Each.SlotName.EndsWith(FCataclysmDurableFile::WritingSuffix);
+		CopiesListed += bACopy ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("ZERO-FILLED LIST: %s; %d rows, %d of them copies"),
+							Row ? *FString::Printf(TEXT("'%s' readable %s, run readable %s, day %d (saved %d) -- %s"),
+												   *Row->Name, Row->bReadable ? TEXT("yes") : TEXT("NO"),
+												   Row->bRunReadable ? TEXT("yes") : TEXT("NO"), Row->Day, SavedDay,
+												   *Row->Why)
+								: TEXT("NOT LISTED"),
+							Rows.Num(), CopiesListed));
+
+	if (!TestNotNull(TEXT("the zero-filled character is listed"), Row))
+	{
+		return false;
+	}
+	TestTrue(TEXT("and listed as readable"), Row->bReadable);
+	TestEqual(TEXT("with its saved name"), Row->Name, FString(SavedName));
+	TestTrue(TEXT("and its run read"), Row->bRunReadable);
+	TestEqual(TEXT("on the day it was saved on"), Row->Day, SavedDay);
+	TestEqual(TEXT("and no previous copy or copy being written is listed as a character"), CopiesListed, 0);
+	return true;
+}
+
+/**
+ * Deleting a character deletes the copies the durable write keeps beside its records, `<slot>_Previous` and
+ * `<slot>_Writing`, with the records, so none is left in the folder that nothing lists. Prints "DELETE COPIES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadDeleteCopiesTest,
+	"Cataclysm.SaveLoad.DeletingACharacterDeletesItsCopies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadDeleteCopiesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmSaveLoadDurableTest;
+
+	FSaved Saved;
+	ON_SCOPE_EXIT { ForgetWithCopies(Saved); };
+	if (!SaveACharacter(*this, /*bDies=*/false, Saved))
+	{
+		return false;
+	}
+	TArray<FString> Copies;
+	bool bPut = true;
+	for (const FString& Record : {Saved.CharacterSlot(), Saved.RunSlot()})
+	{
+		Copies.Add(FCataclysmSaveStorage::PreviousSlotOf(Record));
+		Copies.Add(FCataclysmSaveStorage::WritingSlotOf(Record));
+		bPut = bPut && Put(FCataclysmSaveStorage::PreviousSlotOf(Record), TextIn(Record))
+			&& Put(FCataclysmSaveStorage::WritingSlotOf(Record), TEXT("{\"cut off"));
+	}
+	if (!TestTrue(TEXT("set-up: both records have both copies beside them"), bPut))
+	{
+		return false;
+	}
+
+	const TArray<FCataclysmCharacterSummary> Rows = FCataclysmSaveLoad::SavedCharacters(UserIndex);
+	const FCataclysmCharacterSummary* Row = Rows.FindByPredicate(
+		[&Saved](const FCataclysmCharacterSummary& Each) { return Each.CharacterId == Saved.CharacterId; });
+	if (!TestNotNull(TEXT("set-up: the character is listed"), Row))
+	{
+		return false;
+	}
+	const TArray<FString> Named = FCataclysmSaveLoad::SlotsToDelete(*Row, EverySaveName(), Rows);
+	TArray<FString> Deleted;
+	FString Why;
+	const bool bDeleted = FCataclysmSaveLoad::DeleteCharacter(*Row, Rows, UserIndex, nullptr, Deleted, Why);
+	int32 CopiesNamed = 0;
+	int32 CopiesLeft = 0;
+	for (const FString& Copy : Copies)
+	{
+		CopiesNamed += Named.Contains(Copy) ? 1 : 0;
+		CopiesLeft += UGameplayStatics::DoesSaveGameExist(Copy, UserIndex) ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("DELETE COPIES: named [%s]; deleted %s (%s); %d of 4 copies named, %d left"),
+							*FString::Join(Named, TEXT(" | ")), bDeleted ? TEXT("yes") : TEXT("NO"), *Why, CopiesNamed,
+							CopiesLeft));
+	TestEqual(TEXT("the delete names both copies of both records"), CopiesNamed, 4);
+	TestTrue(TEXT("the character is deleted"), bDeleted);
+	TestEqual(TEXT("and no copy is left"), CopiesLeft, 0);
+	TestFalse(TEXT("and neither is its character slot"),
+			  UGameplayStatics::DoesSaveGameExist(Saved.CharacterSlot(), UserIndex));
+	return true;
+}
+
+/**
+ * The hand-over on a level change, capital to dungeon and back, writes both records at once; each keeps the record it
+ * replaced as its previous copy, and leaves no copy being written. Prints "HAND-OVER COPIES".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSaveLoadHandOverCopiesTest,
+	"Cataclysm.SaveLoad.AHandOverLeavesBothRecordsAndTheirPreviousCopies",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmSaveLoadHandOverCopiesTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveLoadTest;
+	using namespace CataclysmSaveLoadDurableTest;
+
+	FLoadScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the world was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FSaved Ids;
+	Ids.RunId = FGuid::NewGuid();
+	Ids.CharacterId = FGuid::NewGuid();
+	ON_SCOPE_EXIT { ForgetWithCopies(Ids); };
+	Scene.Writer->BeginRun(Ids.RunId, Ids.CharacterId, FName(TEXT("Sandbox")), 1);
+	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten; // Issue #2928: the Cataclysms this run faces are named.
+	if (!TestNotNull(TEXT("set-up: an empire run was begun"), Scene.Instance->BeginEmpireRun(7)))
+	{
+		return false;
+	}
+
+	// BOTH RECORDS WRITTEN ONCE BEFORE THE HAND-OVER, by the trigger that writes both before it returns.
+	Scene.Writer->NoteTrigger(ECataclysmSaveTrigger::CharacterDied);
+	if (!TestTrue(TEXT("set-up: both records reached the disk"),
+				  WaitForSlot(Ids.RunSlot()) && WaitForSlot(Ids.CharacterSlot())))
+	{
+		return false;
+	}
+	const FString RunBefore = TextIn(Ids.RunSlot());
+	const FString CharacterBefore = TextIn(Ids.CharacterSlot());
+
+	const FGuid HandedOver = Scene.Writer->HandOver();
+	const UCataclysmRunSave* Run = Read<UCataclysmRunSave>(Ids.RunSlot());
+	const UCataclysmCharacterSave* Character = Read<UCataclysmCharacterSave>(Ids.CharacterSlot());
+	const FString RunPrevious = TextIn(FCataclysmSaveStorage::PreviousSlotOf(Ids.RunSlot()));
+	const FString CharacterPrevious = TextIn(FCataclysmSaveStorage::PreviousSlotOf(Ids.CharacterSlot()));
+	const bool bWritingLeft =
+		UGameplayStatics::DoesSaveGameExist(FCataclysmSaveStorage::WritingSlotOf(Ids.RunSlot()), UserIndex)
+		|| UGameplayStatics::DoesSaveGameExist(FCataclysmSaveStorage::WritingSlotOf(Ids.CharacterSlot()), UserIndex);
+	AddInfo(FString::Printf(TEXT("HAND-OVER COPIES: handed over %s; run %s, character %s; previous copies hold the "
+								 "records before: run %s, character %s; a copy being written left %s"),
+							HandedOver == Ids.CharacterId ? TEXT("yes") : TEXT("NO"), Run ? TEXT("reads") : TEXT("DOES NOT READ"),
+							Character ? TEXT("reads") : TEXT("DOES NOT READ"),
+							RunPrevious == RunBefore ? TEXT("yes") : TEXT("NO"),
+							CharacterPrevious == CharacterBefore ? TEXT("yes") : TEXT("NO"),
+							bWritingLeft ? TEXT("YES") : TEXT("no")));
+
+	TestEqual(TEXT("the writer handed the character over"), HandedOver, Ids.CharacterId);
+	TestNotNull(TEXT("the run record reads after the hand-over"), Run);
+	TestNotNull(TEXT("and so does the character record"), Character);
+	TestFalse(TEXT("control: the records before the hand-over were not empty"),
+			  RunBefore.IsEmpty() || CharacterBefore.IsEmpty());
+	TestEqual(TEXT("the run's previous copy holds the run record the hand-over replaced"), RunPrevious, RunBefore);
+	TestEqual(TEXT("and the character's holds the character record it replaced"), CharacterPrevious, CharacterBefore);
+	TestFalse(TEXT("and no copy being written is left"), bWritingLeft);
 	return true;
 }
 

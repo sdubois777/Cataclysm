@@ -29,6 +29,7 @@
 #include "AbilitySystem/CataclysmGroundPound.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
+#include "Character/CataclysmEnemyModifiers.h"
 #include "AbilitySystem/CataclysmReaperSoul.h"
 #include "AbilitySystem/CataclysmBoneGiants.h"
 #include "AbilitySystem/CataclysmRemains.h"
@@ -3175,6 +3176,49 @@ namespace CataclysmStatExemptionTest
 								 "what a step restores: %.3f against %.3f"),
 							Carrying, Clean),
 			Carrying > Clean + 0.0001f);
+	}
+
+	/**
+	 * `relentless_regeneration_held`, the flag a borrowed Relentless holds (2026-12-16), read by
+	 * `UCataclysmRegeneration::WornRelentlessRatePerSecond` inside `ApplyStep`: a hurt character with no regeneration of
+	 * its own gains nothing in a second, and with the flag at 1 gains its maximum health times
+	 * `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`.
+	 *
+	 * A FLAT 1, as the real row holds, and not `Grant`'s increase on a base of nothing: a flag is read by its value.
+	 */
+	void ProbeRelentlessRegenerationHeld(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Hurt(World, /*AttackDamage=*/0.0f);
+		Hurt.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 0.0f);
+		Hurt.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), TargetHealthPool / 2.0f);
+
+		float Before = Hurt.Health();
+		UCataclysmRegeneration::ApplyStep(Hurt.Actor, 1.0f, 100.0f);
+		const float Without = Hurt.Health() - Before;
+
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatModifier Flag;
+		Flag.Bucket = ECataclysmStatBucket::Flat;
+		Flag.Source = ECataclysmModifierSource::PassiveKeystone;
+		Flag.Value = 1.0f;
+		Lines.Add(FName(UCataclysmRegeneration::RelentlessRegenerationHeldStat)).Modifiers = {Flag};
+		Hurt.AbilitySystem->SetStatInputs(MoveTemp(Lines));
+		Before = Hurt.Health();
+		UCataclysmRegeneration::ApplyStep(Hurt.Actor, 1.0f, 100.0f);
+		const float With = Hurt.Health() - Before;
+
+		Test.TestEqual(TEXT("relentless_regeneration_held: without it a second restores nothing"), Without, 0.0f, 0.001f);
+		Test.TestEqual(
+			FString::Printf(TEXT("relentless_regeneration_held is read, so a second restores the creature's share of "
+								 "the maximum: %.3f"), With),
+			With, TargetHealthPool * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare, 0.01f);
 	}
 
 	/**
@@ -20686,6 +20730,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lone_revenant_held"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 11); }},
 			{TEXT("minion_reserve"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 12); }},
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
+			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
+			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

@@ -249,6 +249,190 @@ tells a Cow Level apart by its arrival levels and its rarer share, where it used
 
 ---
 
+## 2026-12-16 — Save files are written so that a power cut leaves a whole file, and a bad file is read from its previous copy
+
+**What happened.** On 2026-12-15 at 14:30 local time the power went out while the packaged game was saving. Three save
+files kept their sizes but held only zero bytes: `Account_Offline_Standard.sav`, one `Character_<id>.sav` and that
+character's `Run_<id>.sav`. On the next launch the account was refused ("what is in the slot is not a JSON object"), so
+every character showed 0 gold and 0 empire tree points, and the zeroed character could not be loaded. The coordinating
+session restored the three files from a backup a day and a half old, and that much play was lost.
+
+**Why the files were zero-filled.** Both save routes in `FCataclysmSaveStorage` wrote through the engine's
+`FGenericSaveGameSystem::SaveGame`, which is `FFileHelper::SaveArrayToFile` straight onto the slot's file: no temporary
+file, no flush, no copy of what it replaced (`SaveGameSystem.h`, UE 5.8). A file that keeps its new size but holds zeros
+is consistent with the file system recording the size before the data reached the disk. That is an inference from the
+symptom; nothing measured it.
+
+**The write, on Windows** (`FCataclysmDurableFile::Write`, `game/Source/Cataclysm/Save/CataclysmDurableFile.cpp`):
+
+1. If the slot's file holds a JSON object, its bytes are copied to `<slot>_Previous.sav`, written and flushed with
+   `FlushFileBuffers`. If it does not -- zero-filled by a build before this one, or anything else -- `_Previous` is left
+   as it is, so the first write after a file went bad cannot replace the last good copy with the bad one.
+2. The new bytes are written to `<slot>_Writing.sav` and flushed.
+3. `MoveFileExW(_Writing, slot, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` renames the new file over the slot.
+   A first write, with no slot yet, is the same call.
+
+Any step that fails fails the write and leaves the slot as it was. The loot filter file
+(`Saved/Preferences/LootFilters.json`) is written and read the same way. Every other platform writes as before.
+
+**The path is still the engine's.** The durable write reaches the slot's file through the engine's own
+`FGenericSaveGameSystem::GetSaveGamePath`, from a subclass that exists only to call that protected function. That
+assumes Windows uses the generic save system. The engine install has headers only, so this is not read from source: no
+engine or project `.ini` sets the `SaveGameSystemModule` key the Windows platform module reads, and the engine library
+holds the generic system's `%sSaveGames/%s.sav` format. `Cataclysm.DurableSave.TheDurableWriteUsesTheFileTheEngineReads`
+checks on the machine it runs on that each side reads the file the other writes.
+
+**The read.** All three readers -- `ReadFromSlot`, the select screen's list and the check for another build's version --
+read through `FCataclysmSaveStorage::ReadRecordText`. It reads `<slot>_Previous` when the slot is present but cannot be
+read, is empty, or is not a JSON object, and logs a Warning naming both files. It never does so for a record that parsed
+and was then refused, by its version or by its fields: a record of another build's version is refused from the slot it
+is in, and a record whose fields will not read is a fault in the code that falling back would hide (coordinator,
+2026-12-16). Both copies bad is refused as one bad slot was before, so the account is still "refused, not replaced".
+
+**A missing slot is read as empty, with one exception.** Because the new file is renamed over the slot in one call, the
+slot is never missing while a record exists, so a missing slot means a record never written or deleted, and a
+`_Previous` left beside a deleted slot cannot bring its record back. The exception: a missing slot beside a
+`<slot>_Writing` file, which only a cut-off write leaves, is read from `_Previous`. That guards the case where the
+inference below is wrong. Deleting a character and the game mode's clean-up of an abandoned new character's slots delete
+the copies too, and the copies a test's writes make are noted with its slots so a run leaves none behind.
+
+**What is not proven.** No Microsoft page read for this on 2026-12-16 -- `ReplaceFileW`, `MoveFileExW`,
+`FlushFileBuffers` and "Alternatives to using Transactional NTFS" -- calls a rename atomic. That the slot is never
+missing rests on an inference: NTFS records a same-volume rename that replaces a file as one journaled change. Nothing
+here can test it without cutting the power. The `FlushFileBuffers` page says it writes buffered data to the device, and
+says nothing about the drive's own cache, which is outside what this change controls. No automation test can see a
+missing flush; `tools/tests/test_durable_save_write_order.py` checks that the flush calls are there and come before the
+rename, and only that.
+
+**Rejected: `ReplaceFileW`**, which swaps a new file in and keeps the old one as a backup in one call. Its page documents
+an error, `ERROR_UNABLE_TO_MOVE_REPLACEMENT_2`, after which the replaced file has been renamed and the replacement is
+still under its own name: no file under the slot's name. Its write-through flag, `REPLACEFILE_WRITE_THROUGH`, is
+documented as "This value is not supported." The "Alternatives to using Transactional NTFS" page names `ReplaceFile` as
+one way to write a new file and replace the original, without calling it atomic.
+
+**Rejected: renaming the slot to `_Previous` and then the new file to the slot**, the first plan. It leaves a moment with
+no slot, so a missing slot would have had to fall back to `_Previous`, and then every delete of a record -- 24 calls in
+21 test files, besides the game's -- would have had to delete the copies first or bring a deleted record back.
+
+**Accepted cost.** Each write now reads the old file, parses it, and writes and flushes two files instead of writing
+one. How long that takes was not measured; the one save file in the main checkout, an account, is 1,150 bytes, and
+character and run files were not measured. Asynchronous writes do this on the save pipe's thread; the synchronous
+ones, the death write and the hand-over on a level change, do it on the game thread.
+
+---
+
+## 2026-12-16 — At tier 1, Legendary and Herald enemies have half their health and energy shield and deal half their damage
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h` (`HeraldAndLegendaryCutByTier`, `HeraldAndLegendaryCut`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (`RarityScaling`), `sim/cataclysm_sim/enemy_stats.py` (`HERALD_AND_LEGENDARY_CUT_BY_TIER`), `game/Tests/EnemyStrength/ExpectedFigures.csv`.
+
+### What happened
+
+The owner reported that a fresh character finds tier 1 too hard. The simulation, checked against the owner's packaged-game logs, agreed with those logs at character levels 3 to 8 within the logs' 95% ranges; levels 1 and 2 have too few logged floors to check, and at level 9 the model is gentler than the logs.
+
+The coordinating session put options to the owner. Each option's deaths per floor walked, relative to today, measured in the simulation (gear 0 at levels 1-5 and 6-10; dropped gear at levels 1-5 and 6-10):
+
+| Option | Gear 0 | Dropped gear |
+|---|---|---|
+| A, halve Herald and Legendary | 0.48 / 0.44 | 0.37 / 0.29 |
+| C | 0.40 / 0.35 | 0.28 / 0.19 |
+| F | 0.34 / 0.38 | 0.25 / 0.28 |
+
+These are relative figures only; the model's absolute death rate is not claimed to match play.
+
+### The owner's choice
+
+The owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)", from options A, C, F and a milder one.
+
+### The rule
+
+At difficulty tier 1 only, an enemy at rarity rung 2 (Legendary) or 3 (Herald) has half its health, half its energy shield (which is a share of its maximum health), and deals half its damage. Armour, spawn weights, drops, experience, score, body size and potions are unchanged. Tiers 2 to 8 are unchanged.
+
+Coordinator rulings, 2026-12-16 and 2026-12-17:
+
+- It applies where the creature applies its rung's ratio, in one function the three places that write a creature's figures call (`ACataclysmEnemyCharacter::RarityScaling`), so a creature raised to Herald after it was built is halved too.
+- It is never applied twice: the ratio always multiplies the creature's stored starting figures, and a save stores the halved maximums. A test saves a tier-1 Herald and loads it twice; another raises a creature to Herald twice and rewrites its damage.
+- Only a creature on the monsters' team is cut. Every enemy starts on that team. A creature taken as a thrall gets its commander's team, so a Psyker's thrall, or one taken by a commander with no team, is not cut. A creature that a monster commander takes stays on the monsters' team and is cut, because it is still the player's enemy. (On 2026-12-16 the rule read "not on the players' team"; the whole Unreal run found a thrall of a commander with no team halved, and the coordinating session ruled the monsters'-team form on 2026-12-17.)
+- War squad leaders take it. The Grave Risen take it. Rung-3 creatures that behave like bosses take it.
+- Rung 4 and above (gatekeepers and Cataclysm bosses) take none. The Bone Colossus takes none.
+
+### What it does that was not asked for
+
+- At tier 1 a halved Legendary has about an Elite's health and less damage, and a halved Herald is about what a Legendary was. On designed figures an Elite raised to Legendary drops from 1.85 to 1.71 times a Common's maximum health. On the tier-1 floor figures an Imp at floor 6 has 64.98 health as a halved Legendary against 64.10 as an Elite, and 120.69 against 124.32 at floor 12. The coordinating session took this to the owner on 2026-12-16; the value stays 0.5 unless the owner says otherwise.
+- A tier-1 Herald or Legendary saved before this change keeps its full health and energy shield until it dies, because a load writes the saved maximums back. Its damage is rebuilt on load and is halved.
+- At tier 1 a Royal Guard's guard can have less health than the Elite that called it, from floor 1. Measured 2026-12-17 on floor 1: each Legendary Hellhound guard had 19.89 maximum health against its Elite summoner's 34.69. The cut is applied once; the guard is small because of how it is built, below.
+
+### A finding for the owner, not changed here
+
+A summoned guard is built as a Common of its kind from the floor's Common score and then raised to its rung, which rescales those Common figures. A creature placed at that rung is built from its own rung's score. On the measured floor the guard's stored starting maximum was 11.625 against a placed Legendary's 25.875, so a summoned Legendary had about 45% of a placed Legendary's health. The coordinating session took this to the owner on 2026-12-17 with every place that raises a creature's rung after it has figures:
+
+- Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
+- Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+### Judgements
+
+- Halving health and damage together, rather than one of them, is the option the owner chose.
+- The test that a Royal Guard's guard has a larger pool than its summoner now runs at tier 2, where it still holds (ruled 2026-12-17).
+
+---
+
+## 2026-12-16 — A borrowed Relentless regenerates the creature's share of the player's maximum health, 0.5% a second, read from the creature's own constant
+
+**What was wrong.** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger
+creature gives you its modifiers for 20 seconds") lent Relentless through `SoulCollector_capstone_200#7` as
+`health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT
+PER SECOND"), so the player was given 2 health a second. The creature with Relentless regenerates a share of its
+maximum health a second, `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`. The table in the entry
+"2026-11-25 — Wearer of the Dead lends an Elite's modifiers for 20 seconds (Death trees, slice C4d3)" reads
+"Generic_Relentless, 2% of maximum health a second | health_regen, flat, 2": it called the row 2% of maximum health
+while the row gave 2 health. A comment in `tools/tests/test_passive_effects_match_the_node_text.py` said 2% as well.
+
+**The ruling.** The coordinating session, 2026-12-16, under the owner's consistency rule of the same day ("Players
+shouldn't have to test and figure out every little thing"): "a borrowed modifier does for the player what it did for
+the creature. A borrowed Relentless regenerates 0.5% of the PLAYER's maximum health a second, reading the same
+constant as the creature's, so the two can never drift apart."
+
+The 0.5% is the owner's rate of the same day: the entry "Relentless regenerates 0.5% of maximum health a second rather
+than 2%" (#3383). This change does not restate it. It reads the constant, so a later change to the creature's rate
+changes the borrowed one with it.
+
+**What changes.**
+- `relentless_regeneration_held` is a new flag stat with no attribute. Wearer of the Dead's row at place 5 now lends
+  it, flat 1, instead of `health_regen` flat 2. The workbook's Passive Effects row 823 was changed by
+  `tools/apply_borrowed_relentless_2026_12_16.py`, and `game/Data/PassiveEffects.csv` was regenerated from it.
+- `UCataclysmRegeneration::WornRelentlessRatePerSecond` answers the wearer's live maximum health times
+  `RelentlessHealthPerSecondShare` while the flag is held, and nought otherwise. `ApplyStep` adds it to the health
+  rate. A creature carrying Relentless is not paid it a second time through the flag.
+- **A judgement, under the same rule: the character sheet's health regeneration line adds it.** That line counted the
+  lent 2 a second, so it goes on counting what is lent now. The sheet is not ruled anywhere else.
+
+**The other four modifiers the vow lends were checked, and each already does for the player what it does for the
+creature:**
+
+| Place | Modifier | The creature | The player |
+|---|---|---|---|
+| 1 | Titanic Resolve | 50% more maximum health | `max_health` more 50 |
+| 2 | Overpowered | always strikes critically | `crit_chance` flat 100 |
+| 3 | Bloodthirsty | heals 10% of the damage it deals | `life_leech` flat 10, through the same `UCataclysmLeech` |
+| 4 | Unyielding | immune to crowd control | `crowd_control_resistance` flat 100, which is immunity |
+
+**Tests.**
+- Unreal, new in `Cataclysm.WornModifiers.`:
+  - `AWornRelentlessRegeneratesTheCreaturesShareOfThePlayersMaximumHealth`: 1,000 times the share, then 1,500 times
+    it with Titanic Resolve worn; nothing before a kill or 20.5 seconds after the last; a creature carrying Relentless
+    is not paid it again through the flag.
+  - `TheSheetCountsAWornRelentlessInHealthRegeneration`.
+- The real-rows test, the node-text entry and `tools/reapply_death_trees_workbook.py` hold the flag; a probe is in the
+  table of stats with no attribute; the generator lists the flag as a conditioned stat with an asker.
+- Python: `tools/tests/test_apply_borrowed_relentless.py` holds the workbook script.
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.h` and `.cpp`,
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp`,
+`game/Source/Cataclysm/Interface/CataclysmCharacterSheetLayout.cpp`, the Passive Effects sheet of
+`docs/All_Things_Cataclysm.xlsx`, `game/Data/PassiveEffects.csv`, `tools/generate_datatables.py`,
+`tools/reapply_death_trees_workbook.py`, `tools/apply_borrowed_relentless_2026_12_16.py`, and the tests named above.
+
+---
+
 ## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
 
 **What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner
@@ -593,11 +777,13 @@ and showed nothing of what seals them.
   on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
 - **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
   stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
-- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
-  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
-  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
-  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
-  be held on, and the coordinating session keeps it and tells the owner so.
+- **No legend, no dark tint behind the square, and no line along its edge.** The owner, 2026-12-16, after the
+  screenshots: "That's too much on an overlay map. remove the dark tint background and the legend." This reverses
+  judgement D1 (a legend under the square of drawn shapes with plain words, accepted earlier that day), and the visual
+  pass's backdrop below. The coordinating session kept the square's thin white edge, because the ruling did not name
+  it; the owner, 2026-12-17: "remove that square border for the overlay map, that should have been removed with the
+  background and legend". So nothing marks the square itself. The square still sets where the seen floor is cut off
+  and where a mark is held at the edge, and a held mark is told apart by its chevron.
 
 **Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
 the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
@@ -606,14 +792,14 @@ marking them shows the stairs' area before five minutes, accepted.
 
 **The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
 after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
-invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
-square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
-own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
-is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
-white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
-size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
-pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
-height, as the map's shapes already did; the map's words did not scale before, and now do.
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the pass
+gave the square a white edge at 50%, a black backdrop at 40%, and the legend a backdrop of its own; the owner removed
+the backdrop and the legend on 2026-12-16 and the edge on 2026-12-17 (above). Every mark is drawn with 3-pixel lines and
+a dark rim. The X is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and
+the arrow's count is white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7
+of the HUD's text size, which matches the floor panel's body text: measured on the first screenshots, the map's words at
+0.6 were about 11 pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with
+the screen's height, as the map's shapes already did; the map's words did not scale before, and now do.
 
 **Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
 
