@@ -1020,6 +1020,39 @@ void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext,
 		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::BailoutLine(&BailRun, CityId, Fee, After, true));
 		return true;
 	};
+
+	// AND TREASURY GUARD'S FEE, the same way: all or nothing, no credit, the log saying why when it is not paid. The owner's
+	// text of 2026-12-17, "spend 100k gold if you can" (F6, R4).
+	Run->PayTheTreasuryGuard = [Weak](UCataclysmEmpireRun& GuardRun, int32 CityId) -> bool
+	{
+		UCataclysmGameInstance* Paying = Weak.Get();
+		if (Paying == nullptr)
+		{
+			return false;
+		}
+		const int64 Fee = static_cast<int64>(FMath::RoundToDouble(
+			static_cast<double>(FCataclysmEmpireTreeBonuses::TreasuryGuardFeeAtTierOne)
+			* UCataclysmDropRoll::GoldScaleFor(GuardRun.DifficultyTier)));
+		int64 Held = 0;
+		const bool bBalance = GoldHeldBy(Paying, Held);
+		bool bFromTheCharacter = false;
+		if (!bBalance || Held < Fee || !SpendGoldFor(Paying, Fee, bFromTheCharacter))
+		{
+			FCataclysmPlayLoopLog::Say(
+				FCataclysmPlayLoopLog::TreasuryGuardLine(&GuardRun, CityId, Fee, bBalance ? Held : -1, false));
+			return false;
+		}
+		UWorld* World = Paying->GetWorld();
+		if (!bFromTheCharacter)
+		{
+			UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::AccountChanged);
+		}
+		UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::InventoryChanged);
+		int64 After = 0;
+		GoldHeldBy(Paying, After);
+		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::TreasuryGuardLine(&GuardRun, CityId, Fee, After, true));
+		return true;
+	};
 }
 
 void UCataclysmGameInstance::RefreshEmpireTreeBonuses(const UObject* WorldContext)

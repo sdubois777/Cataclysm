@@ -350,7 +350,9 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
     8 (a fifth affix) out of slice 14. War Chest's 20 lost their gold loss on
     death and now wait on the gold cap alone. The same edit made Sovereign's
     Haste's 10 and Exclusionary Mapping's 10 character experience nodes, which
-    the game does not have: 20 out of slice 4."""
+    the game does not have: 20 out of slice 4. That edit's slice 3 (the same
+    day) built three of the five back: Imperial Command's 1 and Reclaimer's
+    Resolve's 10 into slice 3, Treasury Guard's 10 into slice 6."""
     points = collections.Counter()
     options = collections.Counter()
     for row in node_rows.values():
@@ -365,18 +367,17 @@ def test_the_points_that_can_be_bought_and_the_points_that_wait(node_rows) -> No
                or f"slice {gen.EMPIRE_TREE_BUILT[name]}"] += int(row["MaxPoints"])
 
     assert dict(points) == {
-        "slice 3": 304, "slice 4": 142, "slice 5": 152, "slice 6": 204,
+        "slice 3": 315, "slice 4": 142, "slice 5": 152, "slice 6": 214,
         "slice 7": 17, "slice 9": 21, "slice 2848": 11, "slice 11": 25, "slice 12": 31, "slice 13": 50,
         "slice 14": 40, "slice 15": 20,
         "market": 44, "gold cap": 25,
-        "upgrade slots": 1, "distinct reclaims": 10, "defence restore": 10,
         "learned affix tier": 10, "fifth affix": 8, "tree experience": 20,
         "crafting station": 11, "double craft": 10, "exalted item": 35, "item tier": 25,
         "crafted-affix mark": 1, "held-over residue": 1, "loot chest": 8,
         "stash": 3, "modifier reroll": 3, "loot filter": 1,
         "destroy upgrade": 1,
     }
-    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 840
+    assert sum(points[f"slice {n}"] for n in (3, 4, 5, 6, 7, 9)) == 861
     # Imperial Prowess waited on a ruling until the project owner's of 2026-11-21; slice 8 builds it. The Soul Forge and
     # The Master Tinkerer waited on crafting until #47 slice F6 (2026-11-22), numbered 10.
     assert dict(options) == {"slice 3": 3, "slice 4": 4, "slice 5": 1,

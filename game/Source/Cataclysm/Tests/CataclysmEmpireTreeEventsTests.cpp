@@ -13,6 +13,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Engine/DataTable.h"
 #include "Player/CataclysmEmpireTree.h"
+#include "Player/CataclysmPlayLoopLog.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -30,11 +31,13 @@
  *   The Mason's Guild        on run days 20, 40, ... the living Outpost or Bulwark with the lowest share of its
  *                            maximum defence regains 20% of it and 15% of its maximum population
  *   Global Vigilance         every city takes 1% a point less for each dungeon cleared since the last surge, to 15%
- *   Reclaimer's Resolve      every city takes 1% a point less for each city reclaimed in the run, to 15%
+ *   Reclaimer's Resolve      every city takes 1% a point less for each distinct city reclaimed in the run, to 15%
  *   Last Stand Protocols     the run's first ordinary resolve or Quest timer hit that would fell a Sanctuary leaves it at 1
  *   Enduring Foundations     a city upgrade held 10 days or more is 2% a point stronger, for its percentage effects
  *
- * -- and the run record's version 9, which saves what they count.
+ * -- and the run record's version 9, which saves what they count. And Treasury Guard, the owner's edit of 2026-12-17:
+ * every 30 days, 100,000 tier 1 gold if paid restores 5% a point of its maximum defence to the living city with the
+ * lowest defence below its maximum (F6, R4).
  *
  * `Cataclysm.EmpireTreeEvents.` IS A NEW GROUP and selects these and nothing else. A RUN MADE BY HAND, handed bonuses
  * through `UCataclysmEmpireRun::SetTreeBonuses`, the one door the game uses; the first test adds the seven nodes up
@@ -49,7 +52,8 @@ namespace CataclysmEmpireTreeEventsTest
 	const FName LastStandProtocols(TEXT("keystone_0000001f"));	// a Sanctuary survives at 1, once
 	const FName EnduringFoundations(TEXT("basic_arch_t1e"));	// +2% an upgrade's effect a point after 10 days, 10 points
 	const FName GlobalVigilance(TEXT("basic_00000015"));		// -1% a clear a point, reset by a surge, 15% cap, 10 points
-	const FName ReclaimersResolve(TEXT("basic_arch_t4g"));		// -1% a reclaimed city a point, 10 points
+	const FName ReclaimersResolve(TEXT("basic_arch_t4g"));		// -1% a distinct reclaimed city a point, 10 points
+	const FName TreasuryGuard(TEXT("basic_tres_t4e"));		// every 30 days, 5% of maximum defence a point
 
 	/** A run begun with these bonuses, its first day spent and its board emptied, as slice 3a's tests leave one. */
 	UCataclysmEmpireRun* QuietRun(int32 Seed, const FCataclysmEmpireTreeBonuses& Bonuses = FCataclysmEmpireTreeBonuses())
@@ -158,15 +162,14 @@ namespace CataclysmEmpireTreeEventsTest
 // ---------------------------------------------------------------------------
 
 /**
- * The six nodes add up through the generated tables into what the run reads: The Architect's Legacy 0.75; Civil Order
- * at 8 points 0.24; The Mason's Guild 0.20 and 0.15; Global Vigilance 1% a point at 10 points with a 15% cap; Last
- * Stand Protocols 1; Enduring Foundations at 10 points 0.2. Reclaimer's Resolve was the seventh until the owner's edit
- * of 2026-12-17 gave it a text that counts each city once ("Only once per unique city reclaimed"), which the run does
- * not count yet, so it is refused: held at 10 points, it gives nothing. CONTROL: a tree holding none holds none of
- * them.
+ * The seven nodes add up through the generated tables into what the run reads: The Architect's Legacy 0.75; Civil Order
+ * at 8 points 0.24; The Mason's Guild 0.20 and 0.15; Global Vigilance and Reclaimer's Resolve each 1% a point at 10
+ * points with a 15% cap; Last Stand Protocols 1; Enduring Foundations at 10 points 0.2. And Treasury Guard at 2 points,
+ * 0.10. Reclaimer's Resolve was refused from the owner's edit of 2026-12-17 until the run counted each reclaimed city
+ * once, the same day. CONTROL: a tree holding none holds none of them.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsTableTest,
-	"Cataclysm.EmpireTreeEvents.TheSixNodesAddUpFromTheirRows",
+	"Cataclysm.EmpireTreeEvents.TheSevenNodesAddUpFromTheirRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEmpireTreeEventsTableTest::RunTest(const FString&)
@@ -188,6 +191,7 @@ bool FCataclysmEmpireTreeEventsTableTest::RunTest(const FString&)
 	Tree.Add(EnduringFoundations, 10);
 	Tree.Add(GlobalVigilance, 10);
 	Tree.Add(ReclaimersResolve, 10);
+	Tree.Add(TreasuryGuard, 2);
 	const FCataclysmEmpireTreeBonuses Held = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects, Tree);
 	const FCataclysmEmpireTreeBonuses None = UCataclysmEmpireTree::CityBonusesFor(Nodes, Effects,
 																				  FCataclysmPassiveAllocation());
@@ -205,14 +209,17 @@ bool FCataclysmEmpireTreeEventsTableTest::RunTest(const FString&)
 	TestEqual(TEXT("Global Vigilance: 1% a clear a point"), Held.ReductionPerClear, 0.01f, 0.0001f);
 	TestEqual(TEXT("at 10 points"), Held.ClearPoints, 10);
 	TestEqual(TEXT("to 15%"), Held.ClearReductionCap, 0.15f, 0.0001f);
-	TestTrue(TEXT("**Reclaimer's Resolve, refused since 2026-12-17: nothing at 10 points**"),
-			 Held.ReductionPerReclaim == 0.0f && Held.ReclaimPoints == 0 && Held.ReclaimReductionCap == 0.0f);
+	TestEqual(TEXT("Reclaimer's Resolve: 1% a distinct city a point"), Held.ReductionPerReclaim, 0.01f, 0.0001f);
+	TestEqual(TEXT("at 10 points"), Held.ReclaimPoints, 10);
+	TestEqual(TEXT("to 15%, kept (R2)"), Held.ReclaimReductionCap, 0.15f, 0.0001f);
+	TestEqual(TEXT("Treasury Guard at 2 points: 10% of maximum defence"), Held.TreasuryGuardDefenceRestored, 0.10f,
+			  0.0001f);
 	TestEqual(TEXT("Last Stand Protocols: at 1"), Held.SanctuarySurvivesAt, 1.0f, 0.0001f);
 	TestEqual(TEXT("Enduring Foundations at 10 points: 20%"), Held.UpgradeStrengthAfterDays, 0.2f, 0.0001f);
 	TestTrue(TEXT("CONTROL: a tree holding none holds none of them"),
 			 None.RetakeFraction == 0.0f && None.OutpostRegeneration == 0.0f && None.LowestCityDefenceRestored == 0.0f
 			 && None.ClearPoints == 0 && None.ReclaimPoints == 0 && None.SanctuarySurvivesAt == 0.0f
-			 && None.UpgradeStrengthAfterDays == 0.0f);
+			 && None.UpgradeStrengthAfterDays == 0.0f && None.TreasuryGuardDefenceRestored == 0.0f);
 	return true;
 }
 
@@ -581,6 +588,219 @@ bool FCataclysmEmpireTreeEventsReclaimerTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * "Only once per unique city reclaimed", the owner's text of 2026-12-17: an Outpost reclaimed, lost again and reclaimed
+ * again counts once; a second Outpost reclaimed counts a second, so at 5 points every city takes 0.99^10, below the
+ * 15% cap; at 10 points the same two cities reach the cap, 0.85. A RUN LOADED FROM A SAVE MADE BEFORE, holding a count and no
+ * list of cities, keeps its count, and a city it reclaims counts once more on top (R5).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsReclaimedOnceTest,
+	"Cataclysm.EmpireTreeEvents.ReclaimersResolveCountsEachCityOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeEventsReclaimedOnceTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeEventsTest;
+
+	FCataclysmEmpireTreeBonuses Reclaimer;
+	Reclaimer.ReductionPerReclaim = 0.01f;
+	Reclaimer.ReclaimPoints = 5;
+	Reclaimer.ReclaimReductionCap = 0.15f;
+	UCataclysmEmpireRun* Run = QuietRun(2741, Reclaimer);
+	const TArray<FCataclysmCity*> Outposts = AllOf(*Run, ECataclysmCityTier::Outpost);
+	if (!TestTrue(TEXT("set-up: two Outposts"), Outposts.Num() >= 2))
+	{
+		return false;
+	}
+	const int32 First = Outposts[0]->CityId;
+	const int32 Second = Outposts[1]->CityId;
+	int32 NextDungeon = 9400;
+	auto Reclaim = [&Run, &NextDungeon](int32 CityId)
+	{
+		Run->Map->Fall(CityId);
+		const int32 DungeonId = NextDungeon++;
+		Place(*Run, DungeonId, ECataclysmDungeonType::FallenCity, ECataclysmDungeonSubType::None, *Run->Map->Find(CityId),
+			  50.0f);
+		Run->ClearDungeon(DungeonId);
+		return !Run->Map->Find(CityId)->bFallen;
+	};
+
+	const bool bFirstBack = Reclaim(First);
+	const int32 AfterFirst = Run->CitiesReclaimed;
+	const bool bFirstBackAgain = Reclaim(First);
+	const int32 AfterTheSameAgain = Run->CitiesReclaimed;
+	const bool bSecondBack = Reclaim(Second);
+	const int32 AfterSecond = Run->CitiesReclaimed;
+	const float TwoCities = Run->TreeDamageFactorsFor(Second, ECataclysmType::None).Defence;
+	FCataclysmEmpireTreeBonuses AtTen = Reclaimer;
+	AtTen.ReclaimPoints = 10;
+	Run->SetTreeBonuses(AtTen);
+	const float TwoCitiesAtTen = Run->TreeDamageFactorsFor(Second, ECataclysmType::None).Defence;
+
+	// A SAVE FROM BEFORE: three counted and no list.
+	UCataclysmEmpireRun* Old = QuietRun(2741, Reclaimer);
+	Old->CitiesReclaimed = 3;
+	Old->ReclaimedCityIds.Reset();
+	Run = Old;
+	NextDungeon = 9500;
+	Reclaim(First);
+	const int32 OldAfterOne = Old->CitiesReclaimed;
+	Reclaim(First);
+	const int32 OldAfterTheSame = Old->CitiesReclaimed;
+
+	AddInfo(FString::Printf(TEXT("RECLAIMED ONCE: back %s/%s/%s; %d, the same again %d, a second %d, factor %.4f; a save "
+								 "from before at 3: %d, the same again %d; two cities at 10 points %.4f"),
+							bFirstBack ? TEXT("yes") : TEXT("NO"), bFirstBackAgain ? TEXT("yes") : TEXT("NO"),
+							bSecondBack ? TEXT("yes") : TEXT("NO"), AfterFirst, AfterTheSameAgain, AfterSecond, TwoCities,
+							OldAfterOne, OldAfterTheSame, TwoCitiesAtTen));
+	TestTrue(TEXT("set-up: each reclaim retook the city"), bFirstBack && bFirstBackAgain && bSecondBack);
+	TestEqual(TEXT("one city reclaimed"), AfterFirst, 1);
+	TestEqual(TEXT("**the same city again counts nothing more**"), AfterTheSameAgain, 1);
+	TestEqual(TEXT("a second city counts"), AfterSecond, 2);
+	TestEqual(TEXT("two cities at 5 points: 0.99^10"), TwoCities, FMath::Pow(0.99f, 10.0f), 0.0001f);
+	TestEqual(TEXT("and at 10 points they reach the 15% cap, 0.85"), TwoCitiesAtTen, 0.85f, 0.0001f);
+	TestEqual(TEXT("a save from before keeps its 3 and counts a city once more"), OldAfterOne, 4);
+	TestEqual(TEXT("and that city only once"), OldAfterTheSame, 4);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Treasury Guard, the owner's edit of 2026-12-17
+// ---------------------------------------------------------------------------
+
+/**
+ * Treasury Guard at 2 points, 10%: on day 30, and not 29, the living city with the LOWEST ABSOLUTE DEFENCE below its
+ * maximum is paid for and regains 10% of its maximum defence: an Outpost at half, not a Sanctuary holding a smaller share
+ * but more defence, and not a fallen Outpost at nothing (R4). On a tie the lower id. A restore stops at the maximum.
+ * Every city full: nothing is asked. An unpaid fee, or no payer at all, restores nothing.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsTreasuryGuardTest,
+	"Cataclysm.EmpireTreeEvents.TreasuryGuardRestoresTheLowestDefenceBelowFullEveryThirtyDaysWhenPaid",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeEventsTreasuryGuardTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeEventsTest;
+
+	FCataclysmEmpireTreeBonuses Guard;
+	Guard.TreasuryGuardDefenceRestored = 0.10f;
+	UCataclysmEmpireRun* Run = QuietRun(2741, Guard);
+	const TArray<FCataclysmCity*> Outposts = AllOf(*Run, ECataclysmCityTier::Outpost);
+	FCataclysmCity* Sanctuary = FirstOf(*Run, ECataclysmCityTier::Sanctuary);
+	if (!TestTrue(TEXT("set-up: three Outposts and a Sanctuary"), Outposts.Num() >= 3 && Sanctuary != nullptr))
+	{
+		return false;
+	}
+	UCataclysmEmpireMap& Map = *Run->Map;
+	TArray<int32> Asked;
+	bool bPay = true;
+	Run->PayTheTreasuryGuard = [&Asked, &bPay](UCataclysmEmpireRun&, int32 CityId)
+	{
+		Asked.Add(CityId);
+		return bPay;
+	};
+	auto FillEveryCity = [&Map]()
+	{
+		for (FCataclysmCity& City : Map.Cities)
+		{
+			City.Defence = Map.EffectiveMaxDefence(City);
+		}
+	};
+
+	FillEveryCity();
+	FCataclysmCity& Outpost = *Outposts[0];
+	const float OutpostMax = Map.EffectiveMaxDefence(Outpost);
+	Outpost.Defence = 0.5f * OutpostMax;
+	// MORE DEFENCE THAN THE OUTPOST, A SMALLER SHARE OF ITS MAXIMUM: the absolute reading picks the Outpost.
+	Sanctuary->Defence = Outpost.Defence * 1.01f;
+	const bool bSanctuaryLowerShare = Map.DefenceFractionOf(*Sanctuary) < Map.DefenceFractionOf(Outpost);
+	const int32 FallenId = Outposts[2]->CityId;
+	Map.Fall(FallenId);
+
+	Run->RunTreeIntervals(29);
+	const int32 AskedOn29 = Asked.Num();
+	Run->RunTreeIntervals(30);
+	const int32 PaidFor = Asked.Num() == 1 ? Asked[0] : INDEX_NONE;
+	const float OutpostAfter = Map.DefenceFractionOf(Outpost);
+	const float SanctuaryAfter = Map.DefenceOf(*Sanctuary);
+
+	// A TIE: two Outposts at one absolute defence, both below their maxima.
+	FillEveryCity();
+	FCataclysmCity& Other = *Outposts[1];
+	Outpost.Defence = 10.0f;
+	Other.Defence = 10.0f;
+	const int32 LowerId = FMath::Min(Outpost.CityId, Other.CityId);
+	Asked.Reset();
+	Run->RunTreeIntervals(60);
+	const int32 TieWent = Asked.Num() == 1 ? Asked[0] : INDEX_NONE;
+
+	// A RESTORE STOPS AT THE MAXIMUM.
+	FillEveryCity();
+	Outpost.Defence = 0.95f * OutpostMax;
+	Run->RunTreeIntervals(90);
+	const float Capped = Map.DefenceFractionOf(Outpost);
+
+	// EVERY CITY FULL: nothing is asked.
+	FillEveryCity();
+	Asked.Reset();
+	Run->RunTreeIntervals(120);
+	const int32 AskedWhenFull = Asked.Num();
+
+	// UNPAID, AND NO PAYER.
+	Outpost.Defence = 0.5f * OutpostMax;
+	bPay = false;
+	Run->RunTreeIntervals(150);
+	const float Unpaid = Map.DefenceFractionOf(Outpost);
+	Run->PayTheTreasuryGuard = nullptr;
+	Run->RunTreeIntervals(180);
+	const float NoPayer = Map.DefenceFractionOf(Outpost);
+
+	AddInfo(FString::Printf(TEXT("TREASURY GUARD: the Sanctuary's share lower %s; day 29 asked %d; day 30 paid for city %d "
+								 "(the Outpost %d, fallen %d), the Outpost %.3f, the Sanctuary %.1f; a tie went to %d (lower "
+								 "%d); from 0.95 it reached %.3f; every city full asked %d; unpaid %.3f, no payer %.3f"),
+							bSanctuaryLowerShare ? TEXT("yes") : TEXT("NO"), AskedOn29, PaidFor, Outpost.CityId, FallenId,
+							OutpostAfter, SanctuaryAfter, TieWent, LowerId, Capped, AskedWhenFull, Unpaid, NoPayer));
+	TestTrue(TEXT("set-up: the Sanctuary holds the lower share and the higher defence"), bSanctuaryLowerShare);
+	TestEqual(TEXT("nothing on day 29"), AskedOn29, 0);
+	TestEqual(TEXT("**day 30: the lowest absolute defence, the Outpost, is paid for**"), PaidFor, Outpost.CityId);
+	TestEqual(TEXT("and regains 10% of its maximum"), OutpostAfter, 0.6f, 0.0001f);
+	TestEqual(TEXT("the Sanctuary regains nothing"), SanctuaryAfter, 0.5f * OutpostMax * 1.01f, 0.01f);
+	TestEqual(TEXT("a tie goes to the lower id"), TieWent, LowerId);
+	TestEqual(TEXT("a restore stops at the maximum"), Capped, 1.0f, 0.0001f);
+	TestEqual(TEXT("every city full: nothing asked"), AskedWhenFull, 0);
+	TestEqual(TEXT("an unpaid fee restores nothing"), Unpaid, 0.5f, 0.0001f);
+	TestEqual(TEXT("nor does no payer"), NoPayer, 0.5f, 0.0001f);
+	return true;
+}
+
+/** Treasury Guard's log lines: paid, too little held, and nothing holding a balance. */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsTreasuryGuardLineTest,
+	"Cataclysm.EmpireTreeEvents.TreasuryGuardSaysWhatItPaidOrWhyNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmEmpireTreeEventsTreasuryGuardLineTest::RunTest(const FString&)
+{
+	using namespace CataclysmEmpireTreeEventsTest;
+
+	UCataclysmEmpireRun* Run = QuietRun(2741);
+	const FCataclysmCity* Outpost = FirstOf(*Run, ECataclysmCityTier::Outpost);
+	if (!TestNotNull(TEXT("set-up: an Outpost"), Outpost))
+	{
+		return false;
+	}
+	const FString Paid = FCataclysmPlayLoopLog::TreasuryGuardLine(Run, Outpost->CityId, 100000, 12345, true);
+	const FString Short = FCataclysmPlayLoopLog::TreasuryGuardLine(Run, Outpost->CityId, 100000, 40000, false);
+	const FString NoBalance = FCataclysmPlayLoopLog::TreasuryGuardLine(Run, Outpost->CityId, 100000, -1, false);
+	AddInfo(FString::Printf(TEXT("LINES: %s | %s | %s"), *Paid, *Short, *NoBalance));
+	TestTrue(TEXT("paid"), Paid.StartsWith(TEXT("Treasury Guard paid 100,000 gold to restore "))
+							   && Paid.EndsWith(TEXT("'s defence; 12,345 gold held")));
+	TestTrue(TEXT("too little held"), Short.StartsWith(TEXT("Treasury Guard did not restore "))
+										  && Short.EndsWith(TEXT(": its fee is 100,000 gold and 40,000 is held")));
+	TestTrue(TEXT("no balance"), NoBalance.EndsWith(TEXT(": its fee is 100,000 gold and nothing holds a balance to pay "
+														 "it from")));
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Last Stand Protocols
 // ---------------------------------------------------------------------------
@@ -874,8 +1094,8 @@ bool FCataclysmEmpireTreeEventsBoughtDayTest::RunTest(const FString&)
 // ---------------------------------------------------------------------------
 
 /**
- * A saved run keeps what the tree's event rules count: 3 clears since the last surge, 2 cities reclaimed, the Last
- * Stand spent, and an upgrade bought on day 7, written out and read back into a fresh run.
+ * A saved run keeps what the tree's event rules count: 3 clears since the last surge, 2 cities reclaimed and which two,
+ * the Last Stand spent, and an upgrade bought on day 7, written out and read back into a fresh run.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeEventsSavedTest,
 	"Cataclysm.EmpireTreeEvents.ASavedRunKeepsItsEventCountsAndBoughtDays",
@@ -894,6 +1114,7 @@ bool FCataclysmEmpireTreeEventsSavedTest::RunTest(const FString&)
 	const int32 Id = Bulwark->CityId;
 	Run->ClearsSinceLastSurge = 3;
 	Run->CitiesReclaimed = 2;
+	Run->ReclaimedCityIds = {Id, Id + 1};
 	Run->bSanctuaryLastStandSpent = true;
 	Run->Map->AddUpgrade(Id, AnUpgrade(TEXT("Test_Resist"), ECataclysmCityUpgradeEffect::ResistDefenceLoss, 0.25f, 7));
 
@@ -930,6 +1151,8 @@ bool FCataclysmEmpireTreeEventsSavedTest::RunTest(const FString&)
 	TestTrue(TEXT("the file holds the count"), Json.Contains(TEXT("\"ClearsSinceLastSurge\": 3")));
 	TestEqual(TEXT("3 clears since the last surge"), Loaded->ClearsSinceLastSurge, 3);
 	TestEqual(TEXT("2 cities reclaimed"), Loaded->CitiesReclaimed, 2);
+	TestTrue(TEXT("and which two, since the owner's edit of 2026-12-17"),
+			 Loaded->ReclaimedCityIds == TArray<int32>({Id, Id + 1}));
 	TestTrue(TEXT("the Last Stand spent"), Loaded->bSanctuaryLastStandSpent);
 	TestEqual(TEXT("the upgrade bought on day 7"), Day, 7);
 	return true;
@@ -950,6 +1173,7 @@ bool FCataclysmEmpireTreeEventsBeginTest::RunTest(const FString&)
 	UCataclysmEmpireRun* Run = QuietRun(2741, CountingBoth());
 	Run->ClearsSinceLastSurge = 4;
 	Run->CitiesReclaimed = 2;
+	Run->ReclaimedCityIds = {1, 2};
 	Run->bSanctuaryLastStandSpent = true;
 	const bool bCountedBefore = Run->ClearsSinceLastSurge == 4 && Run->CitiesReclaimed == 2 && Run->bSanctuaryLastStandSpent;
 	const CataclysmTestRun::FBuiltAsWritten BuiltAsWritten2; // Issue #2928: the Cataclysms this run faces are named.
@@ -960,6 +1184,7 @@ bool FCataclysmEmpireTreeEventsBeginTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: the run had counted"), bCountedBefore);
 	TestEqual(TEXT("no clear since a surge"), Run->ClearsSinceLastSurge, 0);
 	TestEqual(TEXT("no city reclaimed"), Run->CitiesReclaimed, 0);
+	TestEqual(TEXT("and none listed"), Run->ReclaimedCityIds.Num(), 0);
 	TestFalse(TEXT("the Last Stand not spent"), Run->bSanctuaryLastStandSpent);
 	return true;
 }

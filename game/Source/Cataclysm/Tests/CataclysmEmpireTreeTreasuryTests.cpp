@@ -19,7 +19,8 @@
  *   The Gilded Path  every city's damage -1% for each whole 50,000 gold held, compounded, to its text's 20%, held apart
  *                    from Imperial Reserve's 25% and multiplied with it (D9). Treasury Guard's, at 1% a point and 10
  *                    points, until the owner's text of 2026-12-17 moved these words to The Gilded Path, a keystone of
- *                    one point; Treasury Guard waits on a rule of its own
+ *                    one point; Treasury Guard's own rule since then, a defence restore every 30 days, is tested in
+ *                    `CataclysmEmpireTreeEventsTests.cpp`
  *   Tax Collection   every 20th day, 0.1% a point of the standing cities' citizens as gold, raised as Pax Imperialis
  *                    is (D8; every 10th day and 2% a point until the owner's text of 2026-12-17)
  *

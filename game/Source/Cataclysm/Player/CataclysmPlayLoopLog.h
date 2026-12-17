@@ -159,6 +159,13 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString BailoutLine(const UCataclysmEmpireRun* Run, int32 CityId, int64 Fee, int64 Held, bool bPaid);
 
 	/**
+	 * Treasury Guard's restore every 30 days (the owner's text of 2026-12-17). Paid: "Treasury Guard paid 100,000 gold to
+	 * restore Outpost (-3,0)'s defence; 12,345 gold held". Not paid: "Treasury Guard did not restore Outpost (-3,0): its
+	 * fee is 100,000 gold and 40,000 is held", or "and nothing holds a balance to pay it from" when `Held` is below zero.
+	 */
+	static FString TreasuryGuardLine(const UCataclysmEmpireRun* Run, int32 CityId, int64 Fee, int64 Held, bool bPaid);
+
+	/**
 	 * Bribery reset a dungeon's timer (issue #2741 slice 9, V12 to V14): "Bribery reset dungeon 7's timer for 20,000
 	 * gold; 342 gold held".
 	 */

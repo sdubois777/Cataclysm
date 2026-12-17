@@ -2892,6 +2892,11 @@ public:
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 CitiesReclaimed = 0;
 
+	/** `UCataclysmEmpireRun::ReclaimedCityIds`: each reclaimed city once, the owner's text of 2026-12-17. Empty in a
+	 *  save from before, which keeps `CitiesReclaimed` (R5); so a field with a default and no schema version bump. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<int32> ReclaimedCityIds;
+
 	/** `UCataclysmEmpireRun::bSanctuaryLastStandSpent`: whether Last Stand Protocols has held in this run. */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	bool bSanctuaryLastStandSpent = false;

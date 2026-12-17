@@ -57,8 +57,9 @@ sys.path.insert(0, str(REPO_ROOT / "sim"))
 import generate_datatables as gen  # noqa: E402
 from cataclysm_sim.config import TREE_ARCHITECT_AS_DESIGNED  # noqa: E402
 
-#: THE 30 THAT ACT IN SLICE 3A, by name: 31 until the owner's edit of 2026-12-17
-#: refused Imperial Command. The coordinating session's S2 of
+#: THE 31 THAT ACT IN SLICE 3A, by name. The owner's edit of 2026-12-17 refused
+#: Imperial Command, and that edit's slice 3 built its two more upgrade slots
+#: the same day. The coordinating session's S2 of
 #: 2026-11-18 split slice 3: these, which act through numbers the run already
 #: saves, and seven event rules that need run state (slice 3b).
 SLICE_3A = {
@@ -73,16 +74,20 @@ SLICE_3A = {
     "Structural Integrity", "Urban Fortification", "Civil Defense", "Supply Lines",
     "Siege Resistance", "Sovereign's Might", "Unyielding Defense", "Fortified Pillar",
     "Iron Will", "The Sentinel",
+    # Upgrade slots, since the owner's edit of 2026-12-17.
+    "Imperial Command",
     # Days.
     "Border Patrol", "Emergency Shelters", "Strategic Reserve", "Bastion Spirit",
     "Martial Law", "The Flood Barrier",
 }
 
-#: SLICE 3B'S SIX, which act at an event and need run state: the
-#: coordinating session's Q1 to Q8 of 2026-11-19. Seven until the owner's edit
-#: of 2026-12-17 refused Reclaimer's Resolve (distinct cities reclaimed).
+#: SLICE 3B'S SEVEN, which act at an event and need run state: the
+#: coordinating session's Q1 to Q8 of 2026-11-19. The owner's edit of
+#: 2026-12-17 refused Reclaimer's Resolve until the run counted distinct cities
+#: reclaimed, which that edit's slice 3 built the same day.
 SLICE_3B = {"Civil Order", "The Mason's Guild", "The Architect's Legacy",
-            "Last Stand Protocols", "Enduring Foundations", "Global Vigilance"}
+            "Last Stand Protocols", "Enduring Foundations", "Global Vigilance",
+            "Reclaimer's Resolve"}
 
 #: GLOBAL VIGILANCE AT ITS 15% CAP, as the simulation's damage product counts it
 #: (config.py, the derivation above `TREE_ARCHITECT_AS_DESIGNED`). The game
@@ -133,10 +138,11 @@ SLICE_6B = {"Price Controls", "Stimulus Package", "Cleanup Crew", "Salvage Right
 SLICE_6C = {"The Gilded Path", "Venture Capital", "Imperial Reserve", "Pax Imperialis",
             "Wealth Interest"}
 
-#: SLICE 6D'S ONE, the owner's rulings of 2026-11-20 relayed by the coordinating
-#: session (D8, D9). Treasury Guard was the other until the owner's edit of
-#: 2026-12-17 moved its words to The Gilded Path (slice 6c's) and refused it.
-SLICE_6D = {"Tax Collection"}
+#: SLICE 6D'S TWO, the owner's rulings of 2026-11-20 relayed by the coordinating
+#: session (D8, D9). The owner's edit of 2026-12-17 moved Treasury Guard's words
+#: to The Gilded Path (slice 6c's) and gave it a defence restore every 30 days,
+#: which that edit's slice 3 built the same day.
+SLICE_6D = {"Tax Collection", "Treasury Guard"}
 
 #: SLICE 6E'S TWO, the gold debt the owner allowed through them the same day
 #: (D1 to D7), on account record version 5 and character record version 11.
@@ -213,7 +219,10 @@ OTHER_WORDS = {"WalkDaysFewer": "by {:g}", "FloorsHalvedFrom": "{:g} or more flo
                # Slice 9: Economic Bailout's and Bribery's 1 is that each is held; their fees are the
                # coordinating session's rulings, in C++, and no text states a figure.
                "CityBailout": "prevent it becoming a Fallen City",
-               "DungeonBribe": "reset a single dungeon resolution timer"}
+               "DungeonBribe": "reset a single dungeon resolution timer",
+               # The owner's edit of 2026-12-17: Imperial Command's 2 is two more
+               # than the design's 3 slots, its "up to 5 upgrades" (F10).
+               "UpgradeSlotsMore": "up to 5 upgrades"}
 
 #: AN EFFECT WHOSE VALUE IS A DEFENCE, found in its text as "at <value>": Last
 #: Stand Protocols' "survive at 1".
@@ -261,11 +270,11 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_135_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_138_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
-    assert len(SLICE_3A) == 30 and len(SLICE_3B) == 6 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
+    assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
-    assert len(SLICE_6D) == 1 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
+    assert len(SLICE_6D) == 2 and len(SLICE_6E) == 2 and len(SLICE_7) == 4 and len(SLICE_8) == 1
     assert len(SLICE_BUILD_DAYS) == 3
     assert len(SLICE_9) == 5 and len(DISMANTLE_NODES) == 2
     assert len(SLICE_F6) == 2
@@ -389,7 +398,7 @@ def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
             for name, effects in gen.EMPIRE_TREE_EFFECTS.items()
             for effect in effects if len(effect) > 4 and effect[4]}
     # S4: Golden Age +40% in total; S3: Bastion Spirit +15 days in total; Global
-    # Vigilance's own "15% cap"; Q2 of 2026-11-19 gave Reclaimer's Resolve 15%, refused since 2026-12-17.
+    # Vigilance's own "15% cap"; Q2 of 2026-11-19 gave Reclaimer's Resolve 15%, kept with its text of 2026-12-17 (R2).
     # W4 of 2026-11-19: Architectural Insight +10 floors in total; Sovereign's
     # Haste's own "(Max of -30 floors)", read as 30 days (W8), until the owner's
     # edit of 2026-12-17 made it an experience node, refused. Slice 5a: Speed
@@ -397,7 +406,7 @@ def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
     # 2026-11-19: Temporal Efficiency +50% in total, Efficiency Premium's figure.
     # Slice 5b, D5 of 2026-11-19: Relentless Pursuit +100% in total.
     assert caps == {"Golden Age": 0.40, "Bastion Spirit": 15.0,
-                    "Global Vigilance": 0.15,
+                    "Global Vigilance": 0.15, "Reclaimer's Resolve": 0.15,
                     "Architectural Insight": 10.0,
                     "Speed Runner": 1.00, "Efficiency Premium": 0.50,
                     "Temporal Efficiency": 0.50, "Relentless Pursuit": 1.00,
@@ -453,15 +462,15 @@ def test_the_city_health_nodes_give_the_simulations_preset(max_points) -> None:
 def test_the_damage_nodes_give_the_simulations_preset(max_points) -> None:
     """The ten damage nodes the preset multiplies, at full points, for the same Sanctuary.
 
-    Each at full points; Iron Will at a full empire; Imperial Command for a city
-    holding two upgrades; Global Vigilance, slice 3b's, at its cap. The Sentinel
+    Each at full points; Iron Will at a full empire; Global Vigilance, slice
+    3b's, at its cap. Imperial Command left the product on 2026-12-17, when the
+    owner's edit made it two more upgrade slots. The Sentinel
     is a capstone option the preset leaves out. Unyielding Defense is the
     preset's per-type field.
     """
     in_the_product = {"DamageTakenCompounded", "PopulationDamageTakenCompounded",
                       "DamageTakenAdjacentToPillarCompounded",
-                      "PopulationDamageTakenNearPillarCompounded", "DamageTakenByLivingShare",
-                      "DamageTakenWithUpgrades"}
+                      "PopulationDamageTakenNearPillarCompounded", "DamageTakenByLivingShare"}
     product = GLOBAL_VIGILANCE_AT_ITS_CAP
     per_type = 1.0
     for name, effects in gen.EMPIRE_TREE_EFFECTS.items():

@@ -257,8 +257,9 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			Bonuses.LivingShareReductionPerPoint = Row->PerPoint;
 			Bonuses.LivingSharePoints += Points;
 			break;
-		case ECataclysmEmpireTreeEffect::DamageTakenWithUpgrades:
-			Bonuses.DamageTakenWithUpgrades *= Kept;
+		// IMPERIAL COMMAND'S TWO MORE UPGRADE SLOTS, the owner's text of 2026-12-17 (F10).
+		case ECataclysmEmpireTreeEffect::UpgradeSlotsMore:
+			Bonuses.UpgradeSlotsMore += FMath::RoundToInt(Total);
 			break;
 		case ECataclysmEmpireTreeEffect::DamageTakenFromCommonestType:
 			Bonuses.DamageTakenFromCommonestType *= Kept;
@@ -291,6 +292,10 @@ FCataclysmEmpireTreeBonuses UCataclysmEmpireTree::CityBonusesFor(const UDataTabl
 			break;
 		case ECataclysmEmpireTreeEffect::LowestCityRestoresPopulation:
 			Bonuses.LowestCityPopulationRestored += Total;
+			break;
+		// TREASURY GUARD'S RESTORE, the owner's text of 2026-12-17 (R4).
+		case ECataclysmEmpireTreeEffect::LowestDefenceRestoredEveryThirtyDays:
+			Bonuses.TreasuryGuardDefenceRestored += Total;
 			break;
 		// SLICE 9: Civic Pride, each population restore 5% larger a point (V11).
 		case ECataclysmEmpireTreeEffect::PopulationRestoreIncrease:

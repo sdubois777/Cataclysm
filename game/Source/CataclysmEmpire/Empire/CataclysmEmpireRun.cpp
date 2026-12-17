@@ -181,6 +181,7 @@ void UCataclysmEmpireRun::BeginForCharacterFacing(int32 InSeed, int32 InCataclys
 	// Stand not yet spent, which is how it "Resets every tier" (Q3). Issue #2741 slice 3b.
 	ClearsSinceLastSurge = 0;
 	CitiesReclaimed = 0;
+	ReclaimedCityIds.Reset();
 	bSanctuaryLastStandSpent = false;
 
 	// AND RELENTLESS PURSUIT'S CLEARS IN A ROW: a new run has cleared nothing yet. Issue #2741 slice 5b (D5).
@@ -2166,7 +2167,13 @@ bool UCataclysmEmpireRun::ClearDungeon(int32 DungeonId)
 		Map->Retake(CityId);
 		if (bCanBeReclaimed)
 		{
-			++CitiesReclaimed;
+			// ONCE FOR EACH CITY: "Only once per unique city reclaimed", the owner's text of 2026-12-17. A city that falls
+			// and comes back again is retaken again and counts nothing more (R5: a save from before keeps its count).
+			if (!ReclaimedCityIds.Contains(CityId))
+			{
+				ReclaimedCityIds.Add(CityId);
+				++CitiesReclaimed;
+			}
 
 			// STIMULUS PACKAGE'S "UNTIL YOU RECLAIM A CITY" (issue #2741 slice 6b, B2): the next check sets it again if
 			// the population is still below half.
@@ -2393,7 +2400,6 @@ FCataclysmTreeDamageFactors UCataclysmEmpireRun::TreeDamageFactorsFor(int32 City
 	}
 	FCataclysmTreeDamageFactors Taken = TreeBonuses.DamageFactorsFor(City->Ring(), ActiveCataclysms.Num(),
 																	  static_cast<float>(LivingPopulationShare()),
-																	  City->Upgrades.Num(),
 																	  IsTheCommonestTypeOn(CityId, Sender));
 
 	// AND GLOBAL VIGILANCE AND RECLAIMER'S RESOLVE, which read what this run has done: the clears since the last surge
@@ -2877,6 +2883,58 @@ void UCataclysmEmpireRun::RunTreeIntervals(int32 Today)
 												+ MaxPopulation * TreeBonuses.PopulationRestoredShare(
 													TreeBonuses.LowestCityPopulationRestored));
 		}
+	}
+
+	RunTreasuryGuard(Today);
+}
+
+void UCataclysmEmpireRun::RunTreasuryGuard(int32 Today)
+{
+	// TREASURY GUARD, the owner's text of 2026-12-17: "Every 30 days, spend 100k gold if you can to restore the defense
+	// of the city with the lowest amount by 5% of it's max defense per point." THE LOWEST AMOUNT IS READ LITERALLY: the
+	// lowest current defence, not the lowest share, among the living cities below their maximum, the lowest id on a tie
+	// (R4). No city below its maximum: nothing is paid. The fee, in tier 1 gold, is paid all or nothing through
+	// `PayTheTreasuryGuard`, and the restore happens only when it was paid.
+	if (Map == nullptr || Today <= 0 || TreeBonuses.TreasuryGuardDefenceRestored <= 0.0f
+		|| Today % FCataclysmEmpireTreeBonuses::TreasuryGuardIntervalDays != 0)
+	{
+		return;
+	}
+	FCataclysmCity* Lowest = nullptr;
+	float LowestDefence = 0.0f;
+	for (FCataclysmCity& City : Map->Cities)
+	{
+		if (!City.IsAlive())
+		{
+			continue;
+		}
+		const float Defence = Map->DefenceOf(City);
+		if (Defence >= Map->EffectiveMaxDefence(City))
+		{
+			continue;
+		}
+		if (Lowest == nullptr || Defence < LowestDefence || (Defence == LowestDefence && City.CityId < Lowest->CityId))
+		{
+			Lowest = &City;
+			LowestDefence = Defence;
+		}
+	}
+	if (Lowest == nullptr)
+	{
+		return;
+	}
+	const int32 CityId = Lowest->CityId;
+	if (!PayTheTreasuryGuard || !PayTheTreasuryGuard(*this, CityId))
+	{
+		return;
+	}
+	// FOUND AGAIN AFTER THE PAYMENT, which runs the game's code and may have touched the list.
+	FCataclysmCity* Paid = Map->FindMutable(CityId);
+	if (Paid != nullptr)
+	{
+		const float MaxDefence = Map->EffectiveMaxDefence(*Paid);
+		Paid->Defence = FMath::Min(MaxDefence,
+								   Map->DefenceOf(*Paid) + MaxDefence * TreeBonuses.TreasuryGuardDefenceRestored);
 	}
 }
 
