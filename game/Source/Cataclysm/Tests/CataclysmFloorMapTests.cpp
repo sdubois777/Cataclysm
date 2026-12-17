@@ -24,6 +24,7 @@
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Interface/CataclysmFloorMapShots.h"
+#include "Misc/StringOutputDevice.h"
 #include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
 #include "Player/CataclysmPlayerState.h"
