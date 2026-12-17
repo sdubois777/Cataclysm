@@ -2,6 +2,211 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The owner confirmed six empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, what Exclusionary Mapping and Sovereign's Haste count, and a Hollow's walk minimum falling as it shrinks
+
+**What happened.** The coordinating session asked the owner, "do my five empire tree rulings and the merchant ruling
+stand as built?". The owner answered "yes to both". The five are the ones listed under "Rulings to confirm" in the
+entries below for slice 3 (Imperial Command) and slice 5 (Exclusionary Mapping), and they now stand as the owner's:
+
+- **Reclaimer's Resolve keeps its 15% cap (R2).**
+- **Reclaimer's Resolve gives 1% a point for each distinct city reclaimed (R3)**, so at 10 points a reclaimed city
+  gives 10%.
+- **Treasury Guard picks the city with the lowest absolute defence among the living cities below their maximum
+  (R4).** A full city is never picked.
+- **Exclusionary Mapping counts the floors added to the dungeon being walked (Q1).** At 10 points, two added floors
+  reach its +100% cap.
+- **Sovereign's Haste has no cap (Q2).** At 10 points and 8 active Cataclysms it gives +160%.
+
+Nothing in the game changes: each was built this way. The entries below are left as they were written. The same
+answer covers the merchant ruling, which this entry does not restate.
+
+**And the Hollow.** The owner's edit of the tree (the entry "The owner's edit of the empire upgrade tree" below) says
+a Hollow's base falls as it shrinks. The coordinating session asked the owner, "the Hollow's half-depth run-time
+minimum goes down as the dungeon shrinks, which I accepted", and the owner answered "Yeah that's fine". So a
+shrinking Hollow's walk minimum, half its base depth, falls with it, and that now stands as the owner's too.
+
+---
+
+## 2026-12-17 — A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's
+
+**What happened.** The entry "At tier 1, Legendary and Herald enemies have half their health and energy shield and
+deal half their damage" (2026-12-16, below) recorded a finding for the owner: a summoned guard is weaker than a
+creature placed at its rung. The owner answered on 2026-12-17, verbatim: "Raise them at their own rarities strength".
+The coordinating session then asked whether creatures raised in place, not summoned, should be built the same way, and
+the owner answered "yes" the same day. The owner also said the player's minions feel almost too strong early. Nothing
+here touches the player's minions.
+
+**A correction to that finding.** It said a summoned guard "is built as a Common of its kind". That was true of the
+guard it measured and is not true of every summon. Royal Guard, the Demon Prince and Epidemic's Plague Lord called
+`SpawnPlacedCreature` without a rung, so `ApplyDesignedStats` built the creature at its kind's own setting, which in a
+dungeon is a fresh rarity roll. The creature was built from the rolled rung's score and then raised to its summon rung,
+which multiplied those figures by the summon rung's ratio. The roll is usually Common. When it landed above the summon
+rung, the creature was built from a higher score than its own, so this change also lowers a summon of that kind.
+
+**What changed: the three summons.** Each passes its summon rung as `SpawnPlacedCreature`'s third argument:
+
+- Royal Guard's guards: the summoner's rung plus one, at most Herald (3).
+- The Demon Prince: Herald (3).
+- Epidemic's Plague Lord: Herald (3).
+
+`ApplyDesignedStats` sets the rung before it builds, so the creature is built from its own rung's score on the floor,
+draws that rung's modifiers, and arrives whole. The `SetRarityStep` and `DrawModifiersForRarity` calls after the spawn
+are removed. A summon no longer makes a rarity roll, so a test that seeds the rarity roll (`RarityRollSeed`) draws its
+later rolls in a different order; no test on these three rules seeds it.
+
+**What changed: the six raises.** Six rules raise a creature that is already on the floor. Each called `SetRarityStep`
+alone, which kept the figures its old rung's score built and multiplied them by the new rung's ratio. Each now calls
+`ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength`, which sets the rung and multiplies the creature's starting
+health, attack damage and armour by what the score builds at the new rung over what it builds at the old one, on the
+same floor:
+
+- At the start of a floor: Those in the Dark's dark floor, the Plaguebearer, Soul Chains' bearers and Infernal Seals'
+  bearers.
+- During a fight: Volatile Evolution and Blood-Forged Champions.
+
+When the score cannot build the creature (a table is missing, or the creature has no archetype row), only the rung
+changes, which is what every one of these did before. A figure the score builds as nought at the old rung (an Imp's
+armour) is left as it is.
+
+**The three bearers draw their new rung's modifiers.** The Plaguebearer, Soul Chains' bearers and Infernal Seals'
+bearers were raised with no modifier draw, so a Common raised to Elite carried none of an Elite's modifiers, while the
+dark floor, Volatile Evolution and Blood-Forged Champions drew theirs. The coordinating session asked the owner on
+2026-12-17, verbatim: "Should those three raises also draw the new rarity's modifiers? And should a creature affected
+by Nothing Is Forgotten keep its share of health when raised mid-fight?" The owner answered, verbatim: "yes and yes".
+Each of the three
+now calls `ACataclysmDungeonGameMode::DrawABearersNewModifiers` after the raise.
+
+The draw is SEEDED from the floor, as the floor-start draw for placed creatures is (#2669): the floor plan's seed
+mixed with the bearer's place in the floor's creature list (`FloorEnemies`) and a salt of its own,
+`RaisedBearerModifiersSalt` ("mb"). The same dungeon seed gives the same bearer the same modifiers. A bearer that is
+not in that list draws from its identity and the clock, as every creature made during play does. A bearer that was
+already at its rung is not raised and gains nothing, because the draw fills only the shortfall.
+
+**The two raises during a fight keep each pool's share, not its amount.** Ruled by the owner, relayed by the
+coordinating session on 2026-12-17: a creature at 40% health stays at 40% when its maximum changes. Until now
+Volatile Evolution and Blood-Forged Champions kept the amount of health and energy shield, held to the new maximum, so a
+raised creature was proportionally more wounded than before it rose. Now a creature at 40% of its old maximum is at
+40% of its new one, which is more health than it had. `DungeonGameModePoolSharesOf` reads both shares before the raise,
+which refills both pools, and `DungeonGameModePutPoolSharesBack` sets each pool to its share of the new maximum
+afterwards. Blood-Forged Champions puts Carrion Feast's and Famished Beasts' health shares back before the pool shares,
+in the same order as before.
+
+**Nothing Is Forgotten: the owner's second "yes" changes no code, because the case cannot happen in shipped play.**
+Nothing Is Forgotten feeds only the final floor's Gatekeeper (`FeedTheFinalBoss`; "THE FINAL BOSS ONLY" in the row's
+ruling), and a floor's boss Gatekeeper stands at rung 4, `ACataclysmEnemyCharacter::FirstBossRarityStep` (issue #3047).
+Volatile Evolution and Blood-Forged Champions both stop at Herald, rung 3 (`VolatileEvolutionRungAfter`,
+`BloodForgedChampionsRungAfter`), so neither raises that Gatekeeper. The only way to reach the case is a Gatekeeper
+rung set by hand (`GatekeeperRarityStep` of 0 or more; it ships as -1), a test or play-test setting. There, after
+either raise, `ApplyNothingIsForgottenFigures` adds the void's health to the new maximum and fills health, as it does
+when it first feeds the boss. The question presented the case as reachable; that was the coordinating session's error,
+not the owner's. THE OWNER'S ANSWER STANDS FOR THE CASE: if a later change lets a raise during a fight reach the
+creature Nothing Is Forgotten fed, that creature keeps its share of health rather than being filled. No test is added.
+
+**How much it changes.** The score rises by about the same amount at each rung, so the change is largest on the first
+floors. From `game/Tests/EnemyStrength/ExpectedFigures.csv`, an Imp at tier 1 in a 12-floor Basic dungeon:
+
+| Floor | Common score | Elite score | Legendary score | Herald score |
+|---|---|---|---|---|
+| 1 | 24 | 43 | 62 | 82 |
+| 12 | 365 | 384 | 403 | 422 |
+
+A Herald summon built from a Common roll has 82 / 24 = 3.42 times the health and damage on floor 1 after this change,
+and 422 / 365 = 1.16 times on floor 12. A Common raised to Elite has 43 / 24 = 1.79 times on floor 1 and
+384 / 365 = 1.05 times on floor 12.
+
+**With the tier-1 cut.** All three summons are Legendary or Herald, on the Monsters team. At tier 1 they are halved
+once, as a creature placed at their rung is. A raised creature that reaches Legendary or Herald is halved once in the
+same way. This change moves only what the cut is applied to.
+
+The test that a Royal Guard's guard has a larger pool than its Elite summoner
+(`AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`) stays pinned at tier 2, ruled by the coordinating session on
+2026-12-17. At tier 1 a halved Legendary can be smaller than an Elite: an Imp on floor 12 has 120.69 maximum health at
+Legendary against 124.32 at Elite. Its comment now gives that reason.
+
+**Not changed here.**
+
+- The Gatekeeper's Imps are spawned as Commons with the Imp class's fixed figures, not the floor's score. A finding for
+  the owner.
+- These summons were already built at their own rung, and are unchanged: The Reaper, the War squads, Pandora's Box and
+  War Banner waves, Echoes of the Past, Obsidian Sarcophagi's guards and lord, Luxury Hoarders' guards, the Unstable
+  Portal's mini-boss, Warzone allies, Cryptquake, Grave Tide, Vengeful Wraiths, the Haunting copy and Divine
+  Resurgence.
+- A creature saved before this change keeps its saved health and energy shield until it dies, because a load writes
+  the saved maximums back.
+
+**Tests.**
+
+- Unreal, new, in `CataclysmDungeonModifierEffectsTests.cpp`. Each checks that a creature's stored starting health and
+  attack damage are what its rung's score builds on its floor, with a control that the Common score's figures differ
+  from those by a hundred times the tolerance.
+  - `Cataclysm.DungeonModifierEffects.ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ADemonPrinceIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.APlagueLordIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`: a Demon Prince at tier 1.
+    Its maximum health is its own rung's score times its ratio, its modifiers and its commander's multiplier, halved
+    once.
+  - `Cataclysm.DungeonModifierEffects.ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore`
+  - `Cataclysm.DungeonModifierEffects.APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - These three also check that each raised bearer carries at least its new rung's count of modifiers.
+  - `Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers`: the same floor of
+    the same seed, built twice, gives each of the four bearers the same modifiers, and each bearer's drawn row is the
+    one the test works out from the floor plan's seed, the bearer's place and `RaisedBearerModifiersSalt`. Each pool
+    held 18 rows in the measured run, so a draw seeded another way matches all four by chance once in about 105,000.
+  - `Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`: a Succubus
+    wounded to half its health and two fifths of its energy shield keeps both shares.
+  - `Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` (tier 2): the
+    same, at two fifths of each pool.
+  - `Cataclysm.DungeonModifierEffects.ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`: an Imp whose starting
+    health was doubled is twice the Elite score's after it mutates.
+- Unreal, changed and renamed, because they asserted the amount was kept:
+  - `AWoundedCreatureRisesARungAndKeepsTheHealthAndShieldItHad` is now
+    `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad`.
+  - `ARisingChampionKeepsTheHealthAndShieldItHad` is now `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`.
+- Python, new: `tools/tests/test_summons_are_built_at_their_own_rung.py` checks that each of the three spawns passes
+  its rung and is not raised with `SetRarityStep` afterwards; that each of the six raises calls
+  `RaiseAtItsNewRungsStrength` and not `SetRarityStep`; and that the two raises during a fight read the pool shares
+  before the raise and put them back after it; and that each of the three bearers draws its new rung's modifiers after
+  the raise.
+
+**Measured**, on commit 459407800 of `fix/summons-built-at-their-own-rarity`, with `python tools/unreal_build.py`:
+
+- The two groups: `Tests: 962 tests performed, 962 succeeded, 0 failed`; `Cataclysm.DungeonModifierEffects.` 850,
+  `Cataclysm.SaveLoad.` 112; `Test saves: 1125 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7702 tests performed, 7702 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left
+  behind`. The run before this branch wrote 1462; the twelve new tests wrote the other nine, counted from the running
+  total each test logs at its end.
+- Seven guard proofs (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`). Each failed exactly the tests
+  named below with the break in, and with the line restored the group ran 850 tests and all 850 passed:
+
+  | Break | Tests that failed with it in |
+  |---|---|
+  | Royal Guard's guard spawned at rung 0 | `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore`, `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`, `NoGuardArrivesAboveHerald` |
+  | Demon Prince spawned at rung 0 | `ADemonPrinceIsBuiltFromTheHeraldRungsScore`, `AKillDealtByAMinionUnderConduitBringsOne`, `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`, `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+  | Plague Lord spawned at rung 0 | `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord`, `APlagueLordIsBuiltFromTheHeraldRungsScore` |
+  | A raise built its new figures at the old rung | `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore` |
+  | A raise during a fight put health back full | `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`, `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad` |
+  | The Plaguebearer's draw was given no creature | `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore` |
+  | Raised bearers' draws seeded from the clock | `SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers` |
+
+**Judgements.** Three, all mine, labelled as such:
+
+- A raise multiplies the starting figures by the ratio of the two rungs' scores rather than writing the new rung's
+  figures over them. A creature the floor built at its rung ends on exactly the new rung's figures either way. The
+  difference is a creature whose starting figures a rule has multiplied (an Abyssal Rift hunter, a boss arena's
+  creatures): the ratio keeps that multiplier, and an overwrite would drop it.
+- When the score cannot build the creature, the raise changes only its rung, as before.
+- A raised bearer's modifier seed uses its place in the floor's creature list (`FloorEnemies`), because a bearer is
+  chosen after the floor is placed and no placement index is kept on the creature. The same dungeon seed builds the
+  same list in the same order, so the draw repeats; the coordinating session asked only that the draw be seeded as the
+  floor-start draw is.
+
+The owner ruled the summons, the raises, the pool-share rule and the bearers' modifier draw. The coordinating session
+ruled the tier-2 pin and recording Nothing Is Forgotten as unreachable.
+
+---
+
 ## 2026-12-17 — The crafting screen is built as styled Widget Blueprints that a script rebuilds from the approved mocks' numbers, with the Learned tab as its fifth (crafting screen slice 1)
 
 **Affects:** the new `tools/generate_crafting_screen_assets.py`, `tools/crafting_screen_spec.py` and `tools/compare_crafting_mocks.py`; the new `UCataclysmCraftTab` (`CataclysmCraftTab.h`, `.cpp`); `CataclysmForgeWidget`, `CataclysmForgeLayout`, `CataclysmCraftingLook.h`, `CataclysmChoiceButton.h`, `CataclysmPlayerController.h` and the development-only `Cataclysm.ForgeShots` command; `tools/generate_interface_assets.py`, which no longer makes `WBP_Forge`; `tools/requirements.txt`, which gains Pillow. The design document's "Learning Recipes by Dismantling" section gains a paragraph, "Built as styled screens".
@@ -1107,6 +1312,8 @@ A summoned guard is built as a Common of its kind from the floor's Common score 
 
 - Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
 - Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+**Answered for the three summons on 2026-12-17.** The owner ruled "Raise them at their own rarities strength"; see the entry "A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's", above. That entry also corrects "built as a Common": a summon was built from a fresh roll's rung, usually Common. The owner then ruled the same for creatures raised in place, and that entry covers them too.
 
 ### Judgements
 

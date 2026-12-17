@@ -7295,9 +7295,11 @@ bool FCataclysmSaveLoadRungSharesTest::RunTest(const FString&)
 					BeatOnce(Mode);
 				}
 
-				// WHAT THE NEW RUNG'S OWN MAXIMUM IS, from the starting maximum the save held and the rows the creature
-				// carries AFTER the rise, because a rung-up draws the new rung's modifiers.
-				const float Own = OwnMaximum(*Eater, StartingSaved);
+				// WHAT THE NEW RUNG'S OWN MAXIMUM IS, from the starting maximum and the rows the creature carries AFTER the
+				// rise, because a rung-up draws the new rung's modifiers and, since the owner's ruling of 2026-12-17,
+				// rebuilds the starting maximum for the new rung's score (`RaiseAtItsNewRungsStrength`). Until then this
+				// read the starting maximum the save held, which the rise left as it was.
+				const float Own = OwnMaximum(*Eater, Eater->GetStartingMaxHealth());
 				const float WithFamished = Own * Effects::FamishedBeastsMultiplier(DropsToEat);
 				const float Expected = WithFamished + Effects::SoulHarvestHealthAdded(WithFamished, SoulsToHold);
 				const float Maximum = MaximumHealthOf(*Eater);

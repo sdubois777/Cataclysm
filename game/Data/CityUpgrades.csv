@@ -10,7 +10,7 @@ Architect_Every_20_days_this_city_s_defenses_heal,Architect,False,False,Every 20
 Architect_Every_20_days_this_city_s_population_rec,Architect,False,False,Every 20 days this city’s population recovers 5%.,IntervalPercent,0.05,20.0,10/10%,IntervalPercent,0.1,10.0,5/15%,IntervalPercent,0.15,5.0,10000,20000,40000
 Architect_When_you_clear_a_dungeon_the_city_s_Def,Architect,False,False,"When you clear a dungeon, the city’s Defense restores by 5%.",Percent,0.05,0.0,0.1,Percent,0.1,0.0,0.15,Percent,0.15,0.0,10000,20000,40000
 Explorer_There_can_be_no_more_than_15_dungeons_on,Explorer,False,False,There can be no more than 15 dungeons on this city,Flat,15.0,0.0,10,Flat,10.0,0.0,5,Flat,5.0,0.0,10000,20000,40000
-Explorer_Dungeons_here_take_4_less_days_to_beat,Explorer,False,False,"Dungeons here take 4 less days to beat, to a minimum of 1",Flat,4.0,0.0,8,Flat,8.0,0.0,12,Flat,12.0,0.0,10000,20000,40000
+Explorer_Dungeons_here_take_4_less_days_to_beat,Explorer,False,False,"Dungeons here take 4 less days to beat, to a minimum of half the dungeon's starting depth",Flat,4.0,0.0,8,Flat,8.0,0.0,12,Flat,12.0,0.0,10000,20000,40000
 Explorer_Dungeons_here_have_5_more_floors,Explorer,False,False,Dungeons here have 5 more floors.,Flat,5.0,0.0,10,Flat,10.0,0.0,15,Flat,15.0,0.0,10000,20000,40000
 Explorer_Dungeons_here_have_5_fewer_floors_to_a,Explorer,False,False,"Dungeons here have 5 fewer floors, to a minimum of 1.",Flat,5.0,0.0,10,Flat,10.0,0.0,15,Flat,15.0,0.0,10000,20000,40000
 Explorer_Increases_the_chance_of_dungeons_on_this,Explorer,False,False,Increases the chance of dungeons on this city being Horde Dungeons by 25%,Percent,0.25,0.0,0.5,Percent,0.5,0.0,1,Percent,1.0,0.0,10000,20000,40000
