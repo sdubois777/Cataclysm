@@ -113,7 +113,7 @@
       "asset": "DT_EnemyModifiers",
       "csv": "EnemyModifiers.csv",
       "rows": 80,
-      "csv_sha256": "e7f8d51b345b89694b00fb48bac2af50fcfd6dc5665a059d120e8dd1389a0cbd"
+      "csv_sha256": "53d39ddbbbfb123e32b620206af4bd08223d34845475a6cd7ae827f85e8ffa7a"
     },
     {
       "asset": "DT_EnemyRarities",

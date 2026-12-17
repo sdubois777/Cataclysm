@@ -2,6 +2,91 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
+
+### What happened
+
+The owner reached the gatekeeper at the end of a dungeon and could not kill it. The owner's words: "I reached the boss at the end of a dungeon, and I couldn't even kill it because it regenerated it's health faster than I could do damage so I had to just let it kill me to get out."
+
+The owner's log of 2026-12-16 (`Cataclysm-backup-2026.12.16-20.03.23.log`, the packaged game) shows why:
+
+- 19:18:33: `CataclysmGatekeeperCharacter_2147402200` (Death, rarity step 4) drew Death_Lingering_Decay, Generic_Titanic_Resolve, Generic_Relentless and Death_Mortal_Reminder.
+- Its maximum health was 24,247. Titanic Resolve gives 50% more health, and Relentless is a share of the maximum, so the regeneration grew with it.
+- The `RELENTLESS:` lines give 2,425 health restored in each 5 s window, 485 a second.
+- The player landed 147 hits for 33,430 damage between 19:19:44 and 19:21:00, about 440 a second, less than the 485 restored.
+- The boss's health went 100% -> 93.4% (19:19:59) -> 97.6% (19:21:00). The fight could not be won.
+- A second gatekeeper later in the same log, `CataclysmGatekeeperCharacter_2147205906`, with 26,140 health and no Relentless, went from 100% to 21.6% between 19:58:06 and 19:59:06.
+
+With a creature regenerating a share r of its maximum health H each second, a player dealing D a second kills it only when D is above r x H, and takes H / (D - r x H) seconds. At 2% the owner needed more than 485 a second.
+
+Earlier rulings this changes or builds on:
+
+- 2026-09-05: the row read "unless damaged in the past 2 seconds"; the owner chose to correct the description rather than build a delay, and 2% was recorded as a judgement: "slow enough never to win a fight the player is engaged in, fast enough that disengaging is punished". The first half was false for any character dealing less than 2% of the creature's maximum a second.
+- 2026-12-06: after a Psyker fight the owner won (251,814 health, 5,036 a second), the owner chose "Leave it as it is". This fight is new evidence from play.
+
+### The owner's requirement and choice
+
+The owner, 2026-12-16: "I mean it's fine as it is, you do have to die or win to get out. However, winning should be possible. That boss just happened to have a lot of health and relentless and my character is pretty weak".
+
+Leaving a fight stays as designed: there is no way out of a dungeon except clearing it or dying.
+
+The coordinating session asked the owner, verbatim: "Relentless makes a creature regenerate 2% of its maximum health every second, without ever stopping. Your gatekeeper healed 485 a second against your 440, so it couldn't be killed. Which rule should Relentless follow?"
+
+1. "Pauses when damaged (Recommended)": "Regeneration stops while the creature has been damaged in the last 3 seconds, including by burns and poison. The 3 seconds is the same wait your energy shield already uses. Any character that keeps hitting it can win. Leaving the fight lets it heal. Diablo II works this way. Your fight would have ended in about 55 seconds."
+2. "Lower the rate": "Keeps regenerating without stopping, at 0.5% of maximum health a second instead of 2%. Simple, but a character dealing less than 0.5% of the creature's health per second still can't win." **The owner chose this one.**
+3. "Bosses never get it": "Bosses and gatekeepers can't roll Relentless; everything else keeps it as it is. Adds an exception players have to learn, which goes against your consistency rule."
+4. "Your hits stop it": "A new rule for every player and minion hit: each hit stops the target's regeneration for a time. Close to Option 1, but it's a new player-side rule, and it makes the existing enchantments that reduce healing worth less."
+
+The writing session had recommended option 1. **After the choice, the coordinating session showed the owner the table below and offered 0.25%.** The owner did not ask for 0.25%, so 0.5% stands.
+
+### What it costs a player, on the owner's gatekeeper (24,247 health)
+
+| Rate | Slowest damage a second that wins | At 440 a second (the owner) | At 150 a second |
+|---|---|---|---|
+| 2% (before) | above 485 | never | never |
+| 0.5% (chosen) | above 121 | about 76 s | about 843 s (14 minutes) |
+| 0.25% | above 61 | about 64 s | about 271 s (4.5 minutes) |
+| none | above 0 | about 55 s | about 162 s |
+
+The slowest damage that wins is per creature: on the 251,814-health Psyker, 0.5% is 1,259 a second.
+
+### The genre research
+
+What the research settles: regenerating a share of maximum life each second is a normal monster modifier in shipped games, at rates of 1.5% to 2%, and Diablo II gives players a way to stop it.
+
+- Path of Exile, the Archnemesis rare-monster modifiers (Chris Wilson's 2022 staff post, read on devtrackers.gg): "Rejuvenating" reads "Regenerate 2% of Life per second." "Drought Bringer" regenerates 1.5% a second.
+- Diablo II, Prevent Monster Heal (theamazonbasin.com/wiki, "PMH"): "Prevent Monster Heal stops unit damage regeneration for 120,000 frames". It comes from the Mal rune and several uniques and runewords.
+
+What it does not settle: the rate for this game. Path of Exile's characters kill far faster than this game's tier 1 characters, so its 2% is not evidence for this game's 2%. **0.5% is the owner's choice**, made from the table above.
+
+Gaps: poewiki.net and poe2wiki.net refused automated reading. The Diablo IV Vampiric affix article (Wowhead) loaded as a title only. The Grim Dawn thread on monster regeneration (Crate forums 132472) and the Last Epoch thread on boss health (forum 68585) have no developer reply.
+
+### What the change is
+
+- `RelentlessHealthPerSecondShare` is 0.005 rather than 0.02. It applies to every creature carrying Relentless, Elite and up. No pause, no exceptions.
+- The row's description reads "Regenerates 0.5% of its maximum health every second, which no other creature does." It changed in the Enemy Modifiers sheet of the workbook, through `tools/apply_relentless_rate_2026_12_16.py`, and the table was regenerated.
+- The `RELENTLESS:` log line printed the share with no decimal places, which would have printed 0.5% as "0%" or "1%". It prints one decimal place now.
+- **Not changed here, and found wrong:** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger creature gives you its modifiers for 20 seconds") lends Relentless through `SoulCollector_capstone_200#7` in `game/Data/PassiveEffects.csv`, `health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT PER SECOND"), so the player has been given 2 health a second, not the 2% of maximum health a second that the 2026-11-25 entry's table and a comment in `tools/tests/test_passive_effects_match_the_node_text.py` say. **Ruled by the coordinating session on 2026-12-16 under the owner's consistency rule:** "gives you its modifiers" means the player gets what the creature had, so a borrowed Relentless regenerates 0.5% of the player's own maximum health a second. That is its own small change after this one; its first step is finding whether the player has a percent-of-maximum health regeneration stat.
+
+### Tests
+
+Unreal:
+
+- `Cataclysm.EnemyModifiers.ARelentlessCreatureRestoresHalfAPercentOfItsMaximumEachSecond`, new: a Relentless creature at half its health runs 4 s of its own regeneration timer, and the health restored is 0.5% of its maximum a second, within one regeneration step.
+- `Cataclysm.EnemyModifiers.TheRemainingGenericModifiersAnswerTheirOwnNumbers` and `Cataclysm.EnemyModifiers.RelentlessAndShielderReachTheCreaturesStats`, re-pinned from 0.02 to 0.005.
+- `Cataclysm.BossHealthLog.ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow` reads the constant already, and now also asserts that the line says "0.5% of its maximum health a second".
+
+Python, new:
+
+- `tools/tests/test_relentless_regenerates_half_a_percent.py`: the engine's constant, the table's description and the log line's format.
+- `tools/tests/test_apply_relentless_rate.py`: the workbook script on copies of the workbook.
+
+The runs and the guard proofs, with their named failures, are recorded in the pull request that lands this change.
+
+---
+
 ## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
 
 **What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its

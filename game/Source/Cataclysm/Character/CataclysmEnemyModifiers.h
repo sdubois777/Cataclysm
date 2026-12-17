@@ -271,26 +271,29 @@ public:
 	static constexpr float UnyieldingCrowdControlResistance = 100.0f;
 
 	/**
-	 * Relentless: "Regenerates health over time, which no other creature
-	 * does."
+	 * Relentless: "Regenerates 0.5% of its maximum health every second, which
+	 * no other creature does."
 	 *
 	 * A SHARE OF THE CREATURE'S OWN MAXIMUM HEALTH PER SECOND, not a flat
 	 * figure. A creature's health grows about twentyfold across the eight
 	 * difficulty tiers and again with its rarity, so any flat number would be
 	 * a real heal on a tier 1 Common and nothing at all on a tier 8 Herald.
 	 *
-	 * TWO PER CENT IS A JUDGEMENT. The row states no rate. Two per cent a
-	 * second is fifty seconds to heal from nothing to full, which is slow
-	 * enough that it never wins a fight the player is engaged in and fast
-	 * enough that disengaging and coming back is punished. It is a constant to
-	 * tune against real play rather than an argued figure.
+	 * HALF A PER CENT, THE PROJECT OWNER'S CHOICE OF 2026-12-16, so that
+	 * winning is possible for a weak character. It was 2%, a judgement, until
+	 * the owner's gatekeeper of that day regenerated 485 a second (2% of 24,247)
+	 * against the 440 a second the owner dealt, and could not be killed. A
+	 * creature regenerating a share r of its maximum H dies only to more than
+	 * r x H a second, in H / (damage - r x H) seconds: at 0.5% that is more
+	 * than 121 a second on that gatekeeper. Chosen from four options, a pause
+	 * after damage among them; `docs/DECISIONS.md`, 2026-12-16.
 	 *
 	 * NO DELAY AFTER DAMAGE, which the row used to state and the game does not
 	 * have: health regeneration here is continuous, unlike the energy shield.
 	 * The project owner chose on 2026-09-05 to correct the row rather than
 	 * build a delay for one modifier.
 	 */
-	static constexpr float RelentlessHealthPerSecondShare = 0.02f;
+	static constexpr float RelentlessHealthPerSecondShare = 0.005f;
 
 	/**
 	 * Shielder: "an additional shield equal to 50% of maximum health".
