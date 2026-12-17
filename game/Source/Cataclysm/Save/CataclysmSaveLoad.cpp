@@ -43,19 +43,18 @@ namespace CataclysmSaveLoad
 	 */
 	bool IsAnotherBuildsVersion(const FString& SlotName, int32 ThisBuildReads, int32& OutVersion)
 	{
-		// ASKED WHETHER IT EXISTS FIRST. Reading a file that is not there logs a warning from the engine, and a warning
-		// fails whichever automation test is running.
-		TArray<uint8> Bytes;
+		// THROUGH THE SAME READ AS THE RECORD, so a slot that went bad is judged by its previous copy's version, the
+		// copy the read refused. Not logged a second time: the read that came first logged any fallback.
+		FString Json;
+		FString SlotRead;
+		FString Why;
 		if (SlotName.IsEmpty()
-			|| !UGameplayStatics::DoesSaveGameExist(SlotName, UCataclysmSaveWriter::UserIndex)
-			|| !UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UCataclysmSaveWriter::UserIndex)
-			|| Bytes.Num() == 0)
+			|| FCataclysmSaveStorage::ReadRecordText(SlotName, UCataclysmSaveWriter::UserIndex, Json, SlotRead, Why,
+													 /*bLogAFallBack=*/false)
+				   != ECataclysmSaveLoadResult::Loaded)
 		{
 			return false;
 		}
-
-		FString Json;
-		FFileHelper::BufferToString(Json, Bytes.GetData(), Bytes.Num());
 		return FCataclysmSaveStorage::ReadSchemaVersion(Json, OutVersion)
 			&& OutVersion >= UCataclysmSaveRecord::FirstSchemaVersion && OutVersion != ThisBuildReads;
 	}
@@ -539,17 +538,19 @@ namespace
 	template <typename TRecord>
 	TRecord* ReadForAList(const FString& SlotName, int32 UserIndex, FString& OutWhy)
 	{
-		TArray<uint8> Bytes;
-		if (!UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex)
-			|| !UGameplayStatics::LoadDataFromSlot(Bytes, SlotName, UserIndex) || Bytes.Num() == 0)
+		// THROUGH THE SAME READ AS A LOAD'S, so a slot that went bad is listed from its previous copy, as the load
+		// will read it.
+		FString Json;
+		FString SlotRead;
+		FString Message;
+		ECataclysmSaveLoadResult Result = FCataclysmSaveStorage::ReadRecordText(SlotName, UserIndex, Json, SlotRead,
+																				Message);
+		if (Result != ECataclysmSaveLoadResult::Loaded)
 		{
-			OutWhy = TEXT("the slot could not be read");
+			OutWhy = FString::Printf(TEXT("%s%s%s"), FCataclysmSaveStorage::Describe(Result),
+									 Message.IsEmpty() ? TEXT("") : TEXT(": "), *Message);
 			return nullptr;
 		}
-		FString Json;
-		FFileHelper::BufferToString(Json, Bytes.GetData(), Bytes.Num());
-		ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::SlotIsEmpty;
-		FString Message;
 		TRecord* Record = Cast<TRecord>(FCataclysmSaveStorage::FromJson(Json, TRecord::StaticClass(),
 																		GetTransientPackage(), Result, Message));
 		if (!Record)
@@ -705,6 +706,20 @@ TArray<FString> FCataclysmSaveLoad::SlotsToDelete(const FCataclysmCharacterSumma
 		{
 			Out.Add(RunSlot);
 			Records.Add(RunSlot);
+		}
+	}
+
+	// THE COPIES THE DURABLE WRITE KEEPS BESIDE THOSE SLOTS, `<slot>_Previous` and `<slot>_Writing`, when they are
+	// there. Added after their slots, so the delete, which runs this list from the end, removes them first.
+	for (const FString& Record : Records)
+	{
+		for (const FString& Copy :
+			 {FCataclysmSaveStorage::PreviousSlotOf(Record), FCataclysmSaveStorage::WritingSlotOf(Record)})
+		{
+			if (AllSlotNames.Contains(Copy)) // A delete's: the record's own copies.
+			{
+				Out.Add(Copy);
+			}
 		}
 	}
 

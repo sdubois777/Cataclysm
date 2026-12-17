@@ -2,9 +2,10 @@
 
 #include "Items/CataclysmLootFilterPreferences.h"
 
+#include "Cataclysm.h"
 #include "JsonObjectConverter.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Save/CataclysmDurableFile.h"
 
 const TCHAR* UCataclysmLootFilterStore::BuiltInRefusal =
 	TEXT("The built-in filters cannot be changed. Copy one to make a filter of your own.");
@@ -351,8 +352,10 @@ FString UCataclysmLootFilterStore::FilePath()
 
 bool UCataclysmLootFilterStore::Load(const FString& Path, FCataclysmLootFilterPreferences& Out)
 {
+	// FROM ITS PREVIOUS COPY WHEN THE FILE WENT BAD, as a save record is read (2026-12-16).
 	FString Json;
-	if (!FFileHelper::LoadFileToString(Json, *Path))
+	FString PathRead;
+	if (!FCataclysmDurableFile::ReadText(Path, Json, PathRead))
 	{
 		Out = NewPlayer();
 		return false;
@@ -362,7 +365,19 @@ bool UCataclysmLootFilterStore::Load(const FString& Path, FCataclysmLootFilterPr
 
 bool UCataclysmLootFilterStore::Save(const FString& Path, const FCataclysmLootFilterPreferences& Preferences)
 {
-	return FFileHelper::SaveStringToFile(ToJson(Preferences), *Path);
+	// THE DURABLE WRITE, so a power cut while it is written leaves this file or its previous copy whole (2026-12-16).
+	// Written as UTF-8 without a byte order mark; `LoadFileToString` reads that, and still reads a file an older build
+	// wrote with `SaveStringToFile`.
+	const FTCHARToUTF8 Converted(*ToJson(Preferences));
+	TArray<uint8> Bytes;
+	Bytes.Append(reinterpret_cast<const uint8*>(Converted.Get()), Converted.Length());
+	FString Error;
+	if (!FCataclysmDurableFile::Write(Path, Bytes, Error))
+	{
+		UE_LOG(LogCataclysm, Warning, TEXT("The loot filters could not be written: %s"), *Error);
+		return false;
+	}
+	return true;
 }
 
 FCataclysmLootFilterPreferences UCataclysmLootFilterStore::NewPlayer()

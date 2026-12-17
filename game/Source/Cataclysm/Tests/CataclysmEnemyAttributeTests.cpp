@@ -372,10 +372,13 @@ bool FCataclysmRarityScalesTheStatBlock::RunTest(const FString&)
 		return false;
 	}
 
-	TestEqual(TEXT("a Legendary's health is the table's multiple of Common's"),
-		Held(Legendary, MaxHealth), DesignedHealth * HealthScale, 0.05f);
+	// HALVED IN HEALTH AND DAMAGE, NOT ARMOUR, because a test world is tier 1: the Herald and Legendary cut of
+	// 2026-12-16. Written out rather than read from `UCataclysmEnemyScore`; `Cataclysm.EnemyStrength.` tests the cut.
+	constexpr float TierOneLegendaryCut = 0.5f;
+	TestEqual(TEXT("a Legendary's health is the table's multiple of Common's, halved at tier 1"),
+		Held(Legendary, MaxHealth), DesignedHealth * HealthScale * TierOneLegendaryCut, 0.05f);
 	TestEqual(TEXT("and so is its damage"),
-		Held(Legendary, Damage), DesignedDamage * DamageScale, 0.05f);
+		Held(Legendary, Damage), DesignedDamage * DamageScale * TierOneLegendaryCut, 0.05f);
 	TestEqual(TEXT("and its armour"),
 		Held(Legendary, Armour), DesignedArmour * ArmourScale, 0.05f);
 
@@ -383,7 +386,7 @@ bool FCataclysmRarityScalesTheStatBlock::RunTest(const FString&)
 	// of its health would die to the first hit whatever its rarity said.
 	TestEqual(TEXT("and it spawns on full health rather than on Common's"),
 		Held(Legendary, UCataclysmVitalAttributeSet::GetHealthAttribute()),
-		DesignedHealth * HealthScale, 0.05f);
+		DesignedHealth * HealthScale * TierOneLegendaryCut, 0.05f);
 
 	// -- THE PART THAT MATTERS IN PLAY ---------------------------------------
 	// A rarer enemy has to be harder to kill, not merely different. Asserted

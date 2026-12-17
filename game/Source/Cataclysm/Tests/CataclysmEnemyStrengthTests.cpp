@@ -166,10 +166,12 @@ bool FCataclysmEnemyStrengthEveryFigureIsTheModels::RunTest(const FString& Param
 		UCataclysmEnemyRarity::ScalingFromCommon(Rarities, Step, HealthScale, DamageScale, ArmourScale);
 
 		// THE CREATURE AS IT STANDS: its Starting figures times its rarity's ratio, which is what
-		// `ApplyStartingAttributes` applies and what the fixture holds.
+		// `ApplyStartingAttributes` applies and what the fixture holds. AND THE HERALD AND LEGENDARY CUT on health and
+		// damage, which `ACataclysmEnemyCharacter::RarityScaling` applies with the ratio (2026-12-16).
+		const double Cut = UCataclysmEnemyScore::HeraldAndLegendaryCut(Where.DifficultyTier, Step);
 		const double Strength = UCataclysmEnemyScore::StrengthScoreFor(Where, Step);
-		const double Health = static_cast<double>(Built.Health) * HealthScale;
-		const double Damage = static_cast<double>(Built.AttackDamage) * DamageScale;
+		const double Health = static_cast<double>(Built.Health) * HealthScale * Cut;
+		const double Damage = static_cast<double>(Built.AttackDamage) * DamageScale * Cut;
 		const double Armour = static_cast<double>(Built.Armour) * ArmourScale;
 		const bool bRight = bBuilt
 			&& Near(Strength, FCString::Atod(*Cells[8])) && Near(Health, FCString::Atod(*Cells[9]))

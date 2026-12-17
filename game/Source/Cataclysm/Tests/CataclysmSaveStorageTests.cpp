@@ -51,7 +51,7 @@ namespace CataclysmSaveStorageTest
 		return FString::Printf(TEXT("%s%s%d"), *SlotName, FCataclysmSaveStorage::BackupInfix, Version);
 	}
 
-	/** Delete a slot and any backup beside it, whether or not they are there. */
+	/** Delete a slot, its two copies and any backup beside it, whether or not they are there. */
 	static void Cleanup(const FString& SlotName)
 	{
 		for (int32 Version = 0; Version <= 4; ++Version)
@@ -63,10 +63,8 @@ namespace CataclysmSaveStorageTest
 			}
 		}
 
-		if (UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex))
-		{
-			UGameplayStatics::DeleteGameInSlot(SlotName, UserIndex);
-		}
+		// AND THE TWO COPIES THE DURABLE WRITE KEEPS BESIDE IT (2026-12-16).
+		FCataclysmSaveStorage::DeleteSlot(SlotName, UserIndex);
 	}
 
 	/** Put text into a slot without going through the storage layer at all. */
