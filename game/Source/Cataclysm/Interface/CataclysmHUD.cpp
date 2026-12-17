@@ -626,12 +626,9 @@ void ACataclysmHUD::DrawFloorMap()
 	const FVector2D PlayerCell = Floor->CellPositionOfWorld(Body->GetActorLocation());
 	const float Scale = static_cast<float>(Canvas->SizeY) / Map::ReferenceHeightPx;
 
-	// THE SQUARE'S BACKDROP, under everything the map draws, so the square and its edge show on any floor.
+	// NO BACKDROP UNDER THE SQUARE: the owner, 2026-12-16, "That's too much on an overlay map. remove the dark tint
+	// background and the legend." Only the square's thin edge is drawn, below.
 	const FBox2D MapArea = Layout.Area();
-	FLinearColor Backdrop = FLinearColor::Black;
-	Backdrop.A = Map::BackdropOpacity;
-	DrawRect(Backdrop, static_cast<float>(MapArea.Min.X), static_cast<float>(MapArea.Min.Y),
-		static_cast<float>(MapArea.Max.X - MapArea.Min.X), static_cast<float>(MapArea.Max.Y - MapArea.Min.Y));
 
 	FLinearColor FloorColour = UCataclysmCombatOverlay::ColourFromHex(Map::FloorHex);
 	FloorColour.A = Map::FloorOpacity;
@@ -733,9 +730,9 @@ void ACataclysmHUD::DrawFloorMap()
 		ChevronEnds(Tip, Size, Ends);
 		Lines(MakeArrayView(Ends), Colour);
 	};
-	// THE MAP'S WORDS, at the floor panel's body size and scaled with the screen's height as the shapes are, outlined
-	// as every HUD word is and with a shadow under the outline.
-	const float MapTextScale = Map::LegendTextScale * Scale;
+	// THE ARROW'S COUNT, the map's only words: at the floor panel's body size and scaled with the screen's height as the
+	// shapes are, outlined as every HUD word is and with a shadow under the outline.
+	const float MapTextScale = Map::CountTextScale * Scale;
 	const auto MapText = [this, Scale](const FString& Text, const FLinearColor& Colour, float Left, float Top,
 									   float WordScale)
 	{
@@ -797,7 +794,7 @@ void ACataclysmHUD::DrawFloorMap()
 		const FVector2D Label = Tip - Out * (Size * 2.5f);
 		const FString Count = FString::Printf(TEXT("%d left"), Objectives.StillNeeded);
 		const FBox2D Measured = MeasureTextCentred(Count, static_cast<float>(Label.X), 0.0f, MapTextScale);
-		// THE COUNT IN WHITE, the arrow in red: red on the dark backdrop was the weakest thing on the map (2026-12-16).
+		// THE COUNT IN WHITE, the arrow in red: red was the weakest thing on the map (2026-12-16).
 		MapText(Count, UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex), static_cast<float>(Measured.Min.X),
 				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
 	}
@@ -811,43 +808,6 @@ void ACataclysmHUD::DrawFloorMap()
 		const float Size = Map::DropMarkerPxAt1080 * Scale;
 		Diamond(At, Size, Mark.Colour);
 		EdgeChevron(At, bOnTheEdge, Size, Mark.Colour);
-	}
-
-	// THE LEGEND, under the square's left corner: each shape, then its word, on a backdrop of its own as wide as the row.
-	{
-		const float Gap = Map::LegendGapPxAt1080 * Scale;
-		const float Size = Map::ExitMarkerPxAt1080 * Scale;
-		const FString DropsWord = UCataclysmFloorMap::LegendWordForDrops();
-		const FString RowWords[3] = {TEXT("Stairs"), TEXT("Objective"), DropsWord};
-		float TextHeight = 0.0f;
-		float RowWidth = 0.0f;
-		for (const FString& Word : RowWords)
-		{
-			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, MapTextScale);
-			TextHeight = FMath::Max(TextHeight, static_cast<float>(Measured.Max.Y - Measured.Min.Y));
-			RowWidth += Size + Gap + static_cast<float>(Measured.Max.X - Measured.Min.X) + Gap * 3.0f;
-		}
-		RowWidth -= Gap * 3.0f;
-		const float Top = static_cast<float>(MapArea.Max.Y) + Gap * 1.5f;
-		const float Middle = Top + TextHeight * 0.5f;
-		float Left = static_cast<float>(MapArea.Min.X) + Gap;
-		DrawRect(Backdrop, Left - Gap, Top - Gap * 0.5f, RowWidth + Gap * 2.0f, TextHeight + Gap);
-		const FLinearColor Words = UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex);
-		const auto Entry = [&](const FString& Word, TFunctionRef<void(const FVector2D&)> DrawShape)
-		{
-			DrawShape(FVector2D(Left + Size * 0.5f, Middle));
-			Left += Size + Gap;
-			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, MapTextScale);
-			MapText(Word, Words, Left, Top, MapTextScale);
-			Left += static_cast<float>(Measured.Max.X - Measured.Min.X) + Gap * 3.0f;
-		};
-		Entry(RowWords[0], [&](const FVector2D& At) { Square(At, Size, true, ExitColour); });
-		Entry(RowWords[1], [&](const FVector2D& At) { Cross(At, Size, ObjectiveColour); });
-		Entry(RowWords[2], [&](const FVector2D& At)
-		{
-			Diamond(At, Size, UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
-															  Map::LowestMarkedRarity));
-		});
 	}
 
 	// THE PLAYER, AT THE CENTRE, pointing the way they face: the triangle's three edges, with `AHUD::DrawLine`, which

@@ -352,23 +352,22 @@ public:
 	static constexpr float EdgeChevronPxAt1080 = 12.0f;
 
 	/**
-	 * The legend under the map's square: each mark's shape drawn, then its word. SHAPES DRAWN AND NOT TYPED, a
-	 * judgement the coordinating session accepted on 2026-12-16: the HUD font is the engine's, and whether it holds a
-	 * square, a cross or a diamond character could not be checked before the map was seen.
+	 * The size of the arrow's count ("4 left"), as a share of the HUD's text scale: the floor panel's body size,
+	 * measured on the screenshots of 2026-12-16 (the panel's body text about 13 pixels tall at 1080; 0.6 gave about 11).
+	 * NO LEGEND: the owner, 2026-12-16, "That's too much on an overlay map. remove the dark tint background and the
+	 * legend."
 	 */
-	static constexpr float LegendTextScale = 0.7f;
-
-	/** The gap between the square and the legend, and between a shape and its word, in pixels on a screen 1080 high. */
-	static constexpr float LegendGapPxAt1080 = 8.0f;
+	static constexpr float CountTextScale = 0.7f;
 
 	// ------------------------------------------------------------------
 	// So the map can be read on any floor: the visual pass of 2026-12-16
 	// ------------------------------------------------------------------
 	//
 	// A JUDGEMENT WITHIN THE OWNER'S "make sure it looks good", asked for by the coordinating session after the first
-	// screenshots: the marks were small and low-contrast on a light floor, and with nothing behind the square a mark
-	// held on its edge read as floating in the world. Every pixel figure here is at a screen 1080 high and is scaled
-	// with the screen's height, as the map's shapes always were.
+	// screenshots: the marks were small and low-contrast on a light floor, and with nothing to show the square's edge a
+	// mark held on it read as floating in the world. The pass also gave the square a dark backdrop and the map a legend;
+	// the owner removed both on 2026-12-16 ("That's too much on an overlay map."). Every pixel figure here is at a screen
+	// 1080 high and is scaled with the screen's height, as the map's shapes always were.
 
 	/** The width of every line a mark is drawn with: the X, a sealed stairs' outline, a diamond, a chevron. */
 	static constexpr float MarkLinePxAt1080 = 3.0f;
@@ -379,20 +378,14 @@ public:
 	/** How dark that rim is: black at this opacity. */
 	static constexpr float MarkOutlineOpacity = 0.85f;
 
-	/** The backdrop under the map's square and its legend: black at this opacity, so the square shows on any floor. */
-	static constexpr float BackdropOpacity = 0.4f;
-
-	/** The square's edge: a white line this wide, at `BorderOpacity`. */
+	/**
+	 * The square's edge: a white line this wide, at `BorderOpacity`. KEPT WHEN THE OWNER REMOVED THE BACKDROP: the
+	 * ruling named the tint and the legend, and a mark held on the edge with its chevron needs an edge to be held on.
+	 */
 	static constexpr float BorderPxAt1080 = 1.5f;
 	static constexpr float BorderOpacity = 0.5f;
 
-	/** The map's words -- the legend and the arrow's count -- carry a black shadow this far down and right. */
+	/** The arrow's count carries a black shadow this far down and right, under its outline. */
 	static constexpr float TextShadowPxAt1080 = 2.0f;
 	static constexpr float TextShadowOpacity = 0.8f;
-
-	/**
-	 * The legend's word for the drop marker: the name of `LowestMarkedRarity` as the game shows it, read from the
-	 * rarity's own name and not written here, so it follows the rung the map marks from.
-	 */
-	static FString LegendWordForDrops();
 };

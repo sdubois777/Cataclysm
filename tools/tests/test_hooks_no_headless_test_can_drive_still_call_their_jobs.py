@@ -524,15 +524,10 @@ HOOKS = {
                 "2026-12-16)",
             "UCataclysmFloorMap::ObjectivesToMark":
                 "what still holds the stairs, marked with an X, and the direction arrow (the owner, 2026-12-16)",
-            "UCataclysmFloorMap::LegendWordForDrops":
-                "the legend's word for the drop marker, the lowest rarity the map marks",
         },
-        # The colours the map is drawn in: from their hex, and the drop marker's in the legend from the gear rarity
-        # table, as `DropsToMark` colours each drop.
+        # The colours the map is drawn in, from their hex.
         "questions": {
             "UCataclysmCombatOverlay::ColourFromHex",
-            "UCataclysmDropRoll::LoadGearRarityTable",
-            "UCataclysmDropSpawner::ColourFor",
         },
     },
 }
