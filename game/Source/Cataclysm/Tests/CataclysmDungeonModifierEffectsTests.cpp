@@ -13649,6 +13649,9 @@ bool FCataclysmRavenousCombinationTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
+	// AND THE TIER-1 HERALD AND LEGENDARY CUT, a test world being tier 1: the Legendary's damage is halved with its
+	// rung's scale (2026-12-16). Written out; `Cataclysm.EnemyStrength.` tests the cut.
+	DamageScale *= 0.5f;
 
 	ACataclysmEnemyCharacter* Creature =
 		SpawnCreatureWithHealth(World, FVector(500.0f, 0.0f, 0.0f), 1000.0f);
@@ -14930,6 +14933,17 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL. At tier 1 the Herald and Legendary cut of
+	// 2026-12-16 halves a Legendary guard, and a summoned guard is its kind's Common figures raised to its rung rather
+	// than built from its rung's score, so on floor 1 it had 19.89 against the Elite's 34.69 (measured 2026-12-17, the
+	// PARTS lines below). The coordinator ruled the pin on 2026-12-17; the summoned guard's Common base went to the
+	// owner as a finding. `Cataclysm.EnemyStrength.` tests the cut itself.
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
 	const auto CreaturesNow = [World]()
 	{
 		TArray<ACataclysmEnemyCharacter*> Found;
@@ -14982,6 +14996,57 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		TEXT("Royal Guard: a creature at rarity step %d on %.2f of %.2f health called %d "
 			 "guard(s)"),
 		Summoner->RarityStep, SummonerHealth, SummonerMaximum, Arrived.Num()));
+
+	// WHAT EACH MAXIMUM IS MADE OF, a diagnostic of 2026-12-17: at tier 1 a guard here had 19.89 against the Elite's
+	// 34.69, exactly half of a natively placed tier-1 Legendary Hellhound's 39.79 on floor 1, which looked like the
+	// Herald and Legendary cut applied twice. `ACataclysmEnemyCharacter::ApplyStartingAttributes` makes the maximum
+	// from these: the stored starting maximum times the rung's ratio and its cut, the modifiers' multiplier and the
+	// commander's.
+	const int32 TierNow = ACataclysmGameMode::DifficultyTierIn(World);
+	const auto Parts = [this, TierNow](const TCHAR* Who, const ACataclysmEnemyCharacter* Creature)
+	{
+		float HealthScale = 1.0f;
+		float DamageScale = 1.0f;
+		float ArmourScale = 1.0f;
+		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Creature->RarityStep,
+												 HealthScale, DamageScale, ArmourScale);
+		AddInfo(FString::Printf(
+			TEXT("PARTS %s: kind %s, rung %d, team %d, starting maximum %.4f, rung ratio %.4f, cut %.2f at tier %d, "
+				 "modifiers x%.4f (%d rows: %s), commander x%.4f, maximum %.4f"),
+			Who, *Creature->ArchetypeRow.ToString(), Creature->RarityStep, Creature->GetGenericTeamId().GetId(),
+			Creature->GetStartingMaxHealth(), HealthScale,
+			UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Creature->RarityStep), TierNow,
+			UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature->ModifierRows), Creature->ModifierRows.Num(),
+			*FString::JoinBy(Creature->ModifierRows, TEXT(" "), [](const FName& Row) { return Row.ToString(); }),
+			Creature->GetCommanderHealthMultiplier(), MaxHealthOf(Creature)));
+	};
+	Parts(TEXT("summoner"), Summoner);
+	for (const ACataclysmEnemyCharacter* Guard : Arrived)
+	{
+		Parts(TEXT("guard"), Guard);
+	}
+	// AND WHAT A CREATURE OF THE SUMMONER'S KIND PLACED ON THIS FLOOR IS BUILT FROM AT EACH RUNG: the score's starting
+	// maximum, which `ACataclysmDungeonGameMode::ApplyDesignedStats` gives a creature placed at that rung.
+	const FCataclysmScoredFloor Scored = UCataclysmEnemyScore::FloorFor(Mode, TierNow);
+	for (int32 Rung = 0; Rung <= 3; ++Rung)
+	{
+		FCataclysmStartingFigures Built;
+		float HealthScale = 1.0f;
+		float DamageScale = 1.0f;
+		float ArmourScale = 1.0f;
+		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Rung, HealthScale,
+												 DamageScale, ArmourScale);
+		if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+														 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+														 Summoner->ArchetypeRow, Scored, Rung, Built))
+		{
+			AddInfo(FString::Printf(
+				TEXT("PARTS placed %s at rung %d: starting maximum %.4f, times ratio %.4f and cut %.2f = %.4f"),
+				*Summoner->ArchetypeRow.ToString(), Rung, Built.Health, HealthScale,
+				UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Rung),
+				Built.Health * HealthScale * UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Rung)));
+		}
+	}
 
 	if (!TestEqual(TEXT("two guards arrived"), Arrived.Num(),
 				   Effects::RoyalGuardGuardsSummoned))
@@ -18299,12 +18364,16 @@ bool FCataclysmChampionsPoolsTest::RunTest(const FString& Parameters)
 
 	// THE MAXIMUM HAS TO HAVE MOVED, OR THIS TEST SHOWS NOTHING. A pool that was never
 	// refilled would keep its amount whatever the rule did.
+	//
+	// MOVED, NOT RAISED: a test world is tier 1, where the Herald and Legendary cut of 2026-12-16 halves a Legendary's
+	// health, so an Elite risen to Legendary there has the smaller maximum, 1.71 of Common's against 1.85. Either way
+	// the rung rebuilt the maximum, which is what this needs.
 	if (!TestEqual(TEXT("the champion rose a rung"), Champion->RarityStep,
 				   Effects::BloodForgedChampionsLowestRung + 1)
 		|| !TestTrue(FString::Printf(TEXT("and the rung really moved its maximum health: "
 										  "%.1f, was %.1f"),
 									 MaxHealthOf(Champion), MaxHealthBefore),
-					 MaxHealthOf(Champion) > MaxHealthBefore))
+					 !FMath::IsNearlyEqual(MaxHealthOf(Champion), MaxHealthBefore, 1.0f)))
 	{
 		return false;
 	}
