@@ -334,7 +334,10 @@ def make_craft_piece():
     button = add(blueprint, unreal.Button, "ChoiceButton")
     style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
                  unreal.Margin(0.0, 0.0, 0.0, 0.0))
-    add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
+    # FILLING THE BUTTON: a button centres its content and sizes it to the words unless told otherwise, and the first
+    # slice 2a capture showed each piece as a short box in the middle of the column.
+    stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
     ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
     ground.set_editor_property("background", framed(colour("lift"), colour("edge"), spec.PIECE_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
