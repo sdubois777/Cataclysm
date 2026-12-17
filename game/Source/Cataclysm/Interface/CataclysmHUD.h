@@ -7,6 +7,7 @@
 #include "Interface/CataclysmCombatOverlay.h"
 #include "Interface/CataclysmEmpireStatusBar.h"
 #include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmSkillBar.h"
 #include "Math/Box2D.h"
 #include "CataclysmHUD.generated.h"
 
@@ -14,7 +15,6 @@ class ACataclysmDroppedItem;
 class ACataclysmFloorObject;
 class ACataclysmEnemyCharacter;
 class UFont;
-struct FCataclysmPlacedText;
 
 /**
  * Everything the player can see about a fight while it is happening.
@@ -54,6 +54,46 @@ public:
 	ACataclysmHUD();
 
 	virtual void DrawHUD() override;
+
+	/**
+	 * THE HEADS-UP DISPLAY'S SCALE ON THE LAST FRAME DRAWN: `UCataclysmHudScale::For` of the canvas, which is the
+	 * screen's shorter side over 1080 times the player's Interface size. Every size, gap, margin and text size this
+	 * class draws is multiplied by it (`Px`, and inside `MeasureTextCentred` and `DrawOutlinedText`); a position given
+	 * as a share of the screen keeps its share. 1 before the first frame. The heads-up display scaling's second slice,
+	 * 2026-12-17; the play-in-editor window reads it during play.
+	 */
+	float HudScaleDrawn() const { return HudScale; }
+
+	/** The health bar as last drawn, and the text placed on it: for the window that measures them with the real font. */
+	const FBox2D& HealthBarDrawn() const { return HealthBarLast; }
+	const TArray<FCataclysmPlacedText>& HealthTextDrawn() const { return HealthTextLast; }
+
+	/**
+	 * WHERE A PLAYER BAR'S WORDS GO, EACH INSIDE ITS BAR WITH ITS OUTLINE. The heads-up display scaling's second slice,
+	 * from the skill bar's screenshots of 2026-12-16: the figures were drawn at one size two pixels below the bar's top,
+	 * taller than the bar, so they ran over its edges and their outline read as a second copy.
+	 *
+	 * The figures go in the part of the bar the fill can reach and the reserved label in the dark band (`BandShare`
+	 * of the bar, at its right-hand end), each shrunk to fit its part (`UCataclysmSkillBar::PlaceIn`) inside an inset
+	 * of the outline's spread at the largest size, `OutlineSpreadFor`. When either would be drawn below
+	 * `PoolTextSplitLeast` of the size the figures get across the whole bar, the two are joined into one line across the
+	 * whole bar instead. With no label, the figures take the whole bar.
+	 *
+	 * @param ScaleMost the largest the words may be: `PoolTextScaleMost` times the display's scale, a size as
+	 *                  `UCataclysmSkillBar::PlaceIn` takes one
+	 * @param Measure   the size of a text at a size, as `MeasureTextCentred` gives it at a display scale of 1
+	 */
+	static TArray<FCataclysmPlacedText> PoolTextOnBar(const FString& Figures, const FString& Reserved, const FBox2D& Bar,
+													  float BandShare, float ScaleMost, FCataclysmMeasureText Measure);
+
+	/** How far `DrawOutlinedText` spreads the outline around text drawn at this size times `TextScale`, in pixels. */
+	static float OutlineSpreadFor(float Sized);
+
+	/** The largest a player bar's words are drawn, before the display's scale: the size they were drawn at until 2026-12-17. */
+	static constexpr float PoolTextScaleMost = 1.0f;
+
+	/** Below this share of their whole-bar size, a bar's figures and its reserved label are joined into one line. A judgement. */
+	static constexpr float PoolTextSplitLeast = 0.6f;
 
 	/**
 	 * Takes a number to draw. Called from the attribute set that resolved the
@@ -153,8 +193,8 @@ private:
 	 * The map of the current floor, when the player has it shown. Issue #2805. Every judgement is a static on
 	 * `UCataclysmFloorMap`; this draws: the seen floor as one rectangle a run, clipped to the map's square, the stairs
 	 * once seen or after five minutes on the floor, what still holds them and the direction arrow (the owner's request
-	 * of 2026-12-16), Legendary drops, the player at the centre, and a legend under the square. Nothing is drawn while
-	 * a full screen is open.
+	 * of 2026-12-16), Legendary drops and the player at the centre. Nothing marks the square itself: no backdrop, no
+	 * edge line and no legend (the owner, 2026-12-16 and 2026-12-17). Nothing is drawn while a full screen is open.
 	 */
 	void DrawFloorMap();
 
@@ -397,6 +437,15 @@ private:
 	void DrawPlaced(const FCataclysmPlacedText& Placed, const FLinearColor& Colour);
 
 	/**
+	 * A text's size at a size that already carries the display's scale, as `UCataclysmSkillBar`'s measured layouts
+	 * take one: their sizes are their own times the scale they are handed, which is `HudScale`.
+	 */
+	FVector2D MeasureAtSize(const FString& Text, float Sized);
+
+	/** A player bar's words, placed by `PoolTextOnBar` and drawn, and kept as `PoolBarLast` and `PoolTextLast`. */
+	void DrawPoolText(const FString& Figures, const FString& Reserved, const FBox2D& Bar, float BandShare);
+
+	/**
 	 * Draws a hollow rectangle of a given thickness, inside a box.
 	 *
 	 * FOUR FILLED RECTANGLES, because the canvas has no outline primitive. The
@@ -467,6 +516,22 @@ private:
 	FString EmpireStatusLine;
 	FCataclysmEmpireStatusFacts EmpireStatusFactsDrawn;
 	float EmpireStatusWidthAtBase = 0.0f;
+
+	/** The display's scale the empire line and the death-cost notice were last measured at: a new one measures again. */
+	float EmpireStatusMeasuredAtHudScale = 0.0f;
+	float DeathCostNoticeMeasuredAtHudScale = 0.0f;
+
+	/** `HudScaleDrawn`: set at the top of every `DrawHUD`. */
+	float HudScale = 1.0f;
+
+	/** A size in pixels at a display scale of 1, at this frame's scale. THE ONE HELPER every canvas size goes through. */
+	float Px(float Size) const { return Size * HudScale; }
+
+	/** The last player bar `DrawPlayerPool` drew and its words, and the health bar's, kept for `HealthBarDrawn`. */
+	FBox2D PoolBarLast = FBox2D(ForceInit);
+	TArray<FCataclysmPlacedText> PoolTextLast;
+	FBox2D HealthBarLast = FBox2D(ForceInit);
+	TArray<FCataclysmPlacedText> HealthTextLast;
 
 	/**
 	 * The death-cost notice as last laid out: its lines, the world's time the notice was posted at, and the widest

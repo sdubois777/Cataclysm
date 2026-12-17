@@ -2,6 +2,12 @@
 
 #include "Misc/AutomationTest.h"
 #include "Interface/CataclysmHudScale.h"
+#include "Interface/CataclysmFloorMap.h"
+#include "Interface/CataclysmHUD.h"
+#include "Interface/CataclysmSkillBar.h"
+#include "AbilitySystem/CataclysmPotions.h"
+#include "Engine/Engine.h"
+#include "Engine/Font.h"
 #include "Interface/CataclysmInventoryScreen.h"
 #include "Interface/CataclysmPauseScreenWidget.h"
 #include "Items/CataclysmInventoryComponent.h"
@@ -497,5 +503,294 @@ bool FCataclysmHudScaleTestsApplyNothingTest::RunTest(const FString&)
 	TestTrue(TEXT("set-up: automation tests are running"), GIsAutomationTesting);
 	TestEqual(TEXT("control: a test world's controller leaves the scale alone"), During, Before, Tolerance);
 	TestEqual(TEXT("and after it"), After, Before, Tolerance);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The second slice: the canvas heads-up display is drawn at the scale. The coordinating session, 2026-12-16 and -17.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A NAMED NAMESPACE OF ITS OWN, for the reason the first one gives. The text is measured with the font the heads-up
+ * display draws with and at the size it draws at, as `CataclysmSkillBarTests.cpp` measures it: a second opinion on
+ * `ACataclysmHUD::MeasureTextCentred`, not a copy of it.
+ */
+namespace CataclysmHudScaleDrawnTest
+{
+	const UFont* Font()
+	{
+		return GEngine ? GEngine->GetLargeFont() : nullptr;
+	}
+
+	/** A text's size at a size that carries the display's scale already, as `ACataclysmHUD::MeasureAtSize` gives it. */
+	FVector2D Measure(const FString& Text, float Sized)
+	{
+		const UFont* Large = Font();
+		if (!Large || Text.IsEmpty())
+		{
+			return FVector2D::ZeroVector;
+		}
+		const float Drawn = Sized * ACataclysmHUD::TextScale;
+		return FVector2D(Large->GetStringSize(*Text) * Drawn, Large->GetMaxCharHeight() * Drawn);
+	}
+
+	/** The four screens the plan checks: 720, 768 (a 4:3 screen), 1080 and 1440 high. */
+	const FVector2D Screens[] = {FVector2D(1280.0, 720.0), FVector2D(1024.0, 768.0), FVector2D(1920.0, 1080.0),
+								 FVector2D(2560.0, 1440.0)};
+
+	/** A box grown by the dark edge drawn round it, `ACataclysmHUD::BarBackingInsetPx` (2) at the scale. */
+	FBox2D WithEdge(const FVector2D& Origin, float Size, float Scale)
+	{
+		const FVector2D Edge(2.0 * Scale, 2.0 * Scale);
+		return FBox2D(Origin - Edge, Origin + FVector2D(Size, Size) + Edge);
+	}
+
+	/** Whether two boxes cover any of the same pixels. Touching edges do not count. */
+	bool Meet(const FBox2D& One, const FBox2D& Two)
+	{
+		const double Slack = 0.01;
+		return One.Max.X > Two.Min.X + Slack && Two.Max.X > One.Min.X + Slack && One.Max.Y > Two.Min.Y + Slack
+			&& Two.Max.Y > One.Min.Y + Slack;
+	}
+}
+
+/**
+ * THE SKILL BAR'S SCALE IS THE DISPLAY'S, and a click at the middle of a box finds that box at it. `ScaleFor` returned 1
+ * on every screen until this slice. Checked at the four screens at 100% and 150%, so at 0.666 (1280x720, 100%) as well
+ * as above 1. CONTROL: the middle of the gap after a box finds no box, which a bar drawn at one size and clicked at
+ * another would not give at every one of these scales. Prints "BAR SCALE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleSkillBarTest,
+	"Cataclysm.HudScale.TheSkillBarIsDrawnAndClickedAtTheDisplaysScale",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScaleSkillBarTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHudScaleTest;
+	using namespace CataclysmHudScaleDrawnTest;
+	FKeepPlayerScale Keep;
+
+	TArray<FCataclysmSkillBarSlot> Slots;
+	for (const ECataclysmAbilitySlot Slot : UCataclysmSkillBar::SlotsShown())
+	{
+		FCataclysmSkillBarSlot Box;
+		Box.Slot = Slot;
+		Slots.Add(Box);
+	}
+	const int32 Count = Slots.Num();
+	for (const float Setting : {1.0f, 1.5f})
+	{
+		UCataclysmHudScale::SetPlayerScale(Setting);
+		for (const FVector2D& Screen : Screens)
+		{
+			const float Width = static_cast<float>(Screen.X);
+			const float Height = static_cast<float>(Screen.Y);
+			const float Scale = UCataclysmSkillBar::ScaleFor(Width, Height);
+			AddInfo(FString::Printf(TEXT("BAR SCALE: %.0fx%.0f at %.0f%%: %.4f"), Width, Height, Setting * 100.0f, Scale));
+			TestEqual(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: the bar's scale is the display's"), Width, Height,
+									  Setting * 100.0f),
+					  Scale, UCataclysmHudScale::For(Width, Height), Tolerance);
+
+			const float Size = UCataclysmSkillBar::BoxSizePx * Scale;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				const FVector2D Origin = UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height, Scale);
+				TestEqual(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: a click at box %d's middle finds its key"), Width,
+										  Height, Setting * 100.0f, Index),
+						  static_cast<int32>(UCataclysmSkillBar::KeyUnder(
+							  Slots, Origin + FVector2D(Size * 0.5f, Size * 0.5f), Width, Height, Scale)),
+						  static_cast<int32>(Slots[Index].Slot));
+				if (Index + 1 < Count)
+				{
+					const FVector2D Gap = Origin + FVector2D(Size + UCataclysmSkillBar::BoxGapPx * Scale * 0.5f, Size * 0.5f);
+					TestEqual(FString::Printf(TEXT("%.0fx%.0f at %.0f%%: control, the gap after box %d is no box"), Width,
+											  Height, Setting * 100.0f, Index),
+							  static_cast<int32>(UCataclysmSkillBar::KeyUnder(Slots, Gap, Width, Height, Scale)),
+							  static_cast<int32>(ECataclysmAbilitySlot::None));
+				}
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * THE POTION ROW AND THE SKILL BAR NEVER MEET, their dark edges and the bar's key hint included, at the four screens at
+ * 100% and 150%; the plan named 1280x720 at 150%, where the two are widest against the screen. And every potion box is
+ * on the screen. Prints "POTIONS" with the room left between the hint and the first potion.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScalePotionsTest,
+	"Cataclysm.HudScale.ThePotionsAndTheSkillBarNeverMeet",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScalePotionsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHudScaleTest;
+	using namespace CataclysmHudScaleDrawnTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	FKeepPlayerScale Keep;
+
+	const int32 Count = UCataclysmSkillBar::SlotsShown().Num();
+	for (const float Setting : {1.0f, 1.5f})
+	{
+		UCataclysmHudScale::SetPlayerScale(Setting);
+		for (const FVector2D& Screen : Screens)
+		{
+			const float Width = static_cast<float>(Screen.X);
+			const float Height = static_cast<float>(Screen.Y);
+			const float Scale = UCataclysmHudScale::For(Width, Height);
+			const FString Where = FString::Printf(TEXT("%.0fx%.0f at %.0f%%"), Width, Height, Setting * 100.0f);
+
+			TArray<FBox2D> Bar;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				Bar.Add(WithEdge(UCataclysmSkillBar::BoxOriginFor(Index, Count, Width, Height, Scale),
+								 UCataclysmSkillBar::BoxSizePx * Scale, Scale));
+			}
+			const FCataclysmPlacedText Hint = UCataclysmSkillBar::ScreenHintFor(Count, Width, Height, Measure, Scale);
+			if (Hint.IsShown())
+			{
+				Bar.Add(Hint.Box());
+			}
+
+			const float PotionSize = UCataclysmPotions::BoxSizePx * Scale;
+			const FBox2D FirstPotion = WithEdge(UCataclysmPotions::BoxOriginFor(0, Width, Height, Scale), PotionSize, Scale);
+			AddInfo(FString::Printf(TEXT("POTIONS %s: scale %.3f, the bar and its hint end at x %.1f, the first potion's "
+										 "edge starts at %.1f"),
+									*Where, Scale, Bar.Last().Max.X, FirstPotion.Min.X));
+			for (int32 Slot = 0; Slot < UCataclysmPotions::SlotCount; ++Slot)
+			{
+				const FBox2D Potion =
+					WithEdge(UCataclysmPotions::BoxOriginFor(Slot, Width, Height, Scale), PotionSize, Scale);
+				TestTrue(FString::Printf(TEXT("%s: potion %d is on the screen"), *Where, Slot),
+						 Potion.Min.X >= 0.0 && Potion.Min.Y >= 0.0 && Potion.Max.X <= Width && Potion.Max.Y <= Height);
+				for (int32 Piece = 0; Piece < Bar.Num(); ++Piece)
+				{
+					TestFalse(FString::Printf(TEXT("%s: potion %d meets the bar's %s %d"), *Where, Slot,
+											  Piece < Count ? TEXT("box") : TEXT("key hint"), Piece),
+							  Meet(Potion, Bar[Piece]));
+				}
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * A PLAYER BAR'S WORDS ARE DRAWN INSIDE IT, OUTLINE AND ALL, from the skill bar's screenshots of 2026-12-16: "510 / 510"
+ * and "63 / 116" with "53 reserved" ran over the health and mana bars' edges. At display scales 0.666, 1, 1.333, 1.5
+ * and 2: the figures alone; the figures and a label on a band of 0.46 of the bar, each in its own part and not meeting;
+ * and on a band of 0.05, where the label cannot be read in its part, one joined line. CONTROL: at a scale of 1 the
+ * figures' size at the largest is taller than the bar, so the old drawing could not have fitted. Prints "BAR WORDS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleBarWordsTest,
+	"Cataclysm.HudScale.APlayerBarsWordsAreDrawnInsideIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScaleBarWordsTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHudScaleDrawnTest;
+	if (!TestNotNull(TEXT("set-up: the engine's large font, which the heads-up display draws with"), Font()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("control: at a scale of 1 the words at their old size are taller than the bar"),
+			 Measure(TEXT("510 / 510"), ACataclysmHUD::PoolTextScaleMost).Y > 20.0);
+
+	struct FCase
+	{
+		const TCHAR* Figures;
+		const TCHAR* Reserved;
+		float Band;
+		int32 Pieces;
+	};
+	const FCase Cases[] = {
+		{TEXT("510 / 510"), TEXT(""), 0.0f, 1},
+		{TEXT("63 / 116"), TEXT("53 reserved"), 0.457f, 2},
+		{TEXT("110 / 116"), TEXT("6 reserved"), 0.05f, 1},
+	};
+	for (const float Scale : {0.666f, 1.0f, 1.0f + 360.0f * 7.0f / 7560.0f, 1.5f, 2.0f})
+	{
+		const FBox2D Bar(FVector2D(28.0f * Scale, 900.0f), FVector2D(308.0f * Scale, 900.0f + 20.0f * Scale));
+		for (const FCase& Case : Cases)
+		{
+			const TArray<FCataclysmPlacedText> Placed = ACataclysmHUD::PoolTextOnBar(
+				Case.Figures, Case.Reserved, Bar, Case.Band, ACataclysmHUD::PoolTextScaleMost * Scale, Measure);
+			const FString Where = FString::Printf(TEXT("scale %.3f, \"%s\" + \"%s\" on a band of %.2f"), Scale,
+												  Case.Figures, Case.Reserved, Case.Band);
+			TestEqual(FString::Printf(TEXT("%s: in %d pieces"), *Where, Case.Pieces), Placed.Num(), Case.Pieces);
+			for (const FCataclysmPlacedText& Piece : Placed)
+			{
+				const double Spread = ACataclysmHUD::OutlineSpreadFor(Piece.Scale * ACataclysmHUD::TextScale);
+				const FBox2D Drawn(Piece.Box().Min - FVector2D(Spread, Spread), Piece.Box().Max + FVector2D(Spread, Spread));
+				AddInfo(FString::Printf(TEXT("BAR WORDS %s: \"%s\" at %.3f, %.1f px tall with a %.0f px outline, in a bar "
+											 "%.1f px tall"),
+										*Where, *Piece.Text, Piece.Scale, Piece.Size.Y, Spread, Bar.GetSize().Y));
+				TestTrue(FString::Printf(TEXT("%s: \"%s\" is drawn"), *Where, *Piece.Text), Piece.IsShown() && Piece.Scale > 0.0f);
+				TestTrue(FString::Printf(TEXT("%s: \"%s\" and its outline are inside the bar"), *Where, *Piece.Text),
+						 Drawn.Min.X >= Bar.Min.X - 0.01 && Drawn.Min.Y >= Bar.Min.Y - 0.01 && Drawn.Max.X <= Bar.Max.X + 0.01
+							 && Drawn.Max.Y <= Bar.Max.Y + 0.01);
+			}
+			if (Placed.Num() == 2)
+			{
+				TestFalse(FString::Printf(TEXT("%s: the figures and the label do not meet"), *Where),
+						  Meet(Placed[0].Box(), Placed[1].Box()));
+				TestTrue(FString::Printf(TEXT("%s: the label is in the band"), *Where),
+						 Placed[1].Box().Min.X >= Bar.Min.X + Bar.GetSize().X * (1.0 - Case.Band) - 0.01);
+			}
+			else if (FCString::Strlen(Case.Reserved) > 0)
+			{
+				TestTrue(FString::Printf(TEXT("%s: one line says both"), *Where),
+						 Placed[0].Text.Contains(Case.Figures) && Placed[0].Text.Contains(Case.Reserved));
+			}
+		}
+	}
+	return true;
+}
+
+/**
+ * THE FLOOR MAP AT 1920x1080 AND 100% IS WHAT IT WAS: a 756 pixel square, 24 pixels a cell, at a scale of 1. At 150%
+ * its marks are larger (36 a cell) and its square is cut to stay clear of the skill bar, which grew. CONTROL: at 115%
+ * nothing is cut, so the cut is not a constant smaller square. Prints "MAP AT 1080".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHudScaleMapTest,
+	"Cataclysm.HudScale.TheFloorMapAt1080IsTodaysAndIsCutOnlyWhenTheBarReachesIt",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmHudScaleMapTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmHudScaleTest;
+	FKeepPlayerScale Keep;
+	const FVector2D Screen(1920.0, 1080.0);
+	for (const float Setting : {1.0f, 1.15f, 1.5f})
+	{
+		UCataclysmHudScale::SetPlayerScale(Setting);
+		const FCataclysmFloorMapLayout Layout = UCataclysmFloorMap::LayoutFor(Screen);
+		AddInfo(FString::Printf(TEXT("MAP AT 1080 at %.0f%%: scale %.3f, %.2f px a cell, a %.1f px square"),
+								Setting * 100.0f, Layout.Scale, Layout.PxPerCell, Layout.HalfSide * 2.0f));
+		TestEqual(FString::Printf(TEXT("at %.0f%%: drawn at the display's scale"), Setting * 100.0f), Layout.Scale,
+				  Setting, Tolerance);
+		TestEqual(FString::Printf(TEXT("at %.0f%%: a cell is 24 pixels times it"), Setting * 100.0f), Layout.PxPerCell,
+				  24.0f * Setting, Tolerance);
+		if (Setting < 1.3f)
+		{
+			TestEqual(FString::Printf(TEXT("at %.0f%%: the square is today's 756"), Setting * 100.0f),
+					  Layout.HalfSide * 2.0f, 756.0f, 0.01f);
+		}
+		else
+		{
+			TestTrue(TEXT("at 150%: the square is cut below 756"), Layout.HalfSide * 2.0f < 756.0f);
+			const float BarTop = static_cast<float>(
+				UCataclysmSkillBar::BoxOriginFor(0, 1, 1920.0f, 1080.0f, Layout.Scale).Y);
+			TestEqual(TEXT("at 150%: to end its marks and the room kept clear of the bar's edge"),
+					  static_cast<float>(Layout.Centre.Y) + Layout.HalfSide
+						  + (UCataclysmFloorMap::EdgeMarkReachPx() + UCataclysmFloorMap::ClearOfTheBarPx
+							 + UCataclysmFloorMap::SkillBarEdgePx) * Layout.Scale,
+					  BarTop, 0.01f);
+		}
+	}
 	return true;
 }

@@ -171,20 +171,20 @@ FString UCataclysmEmpireStatusBar::LineForWorld(const UObject* WorldContext)
 // Where it goes
 // ---------------------------------------------------------------------------
 
-float UCataclysmEmpireStatusBar::RoomBesideThePanel(float ViewportWidth)
+float UCataclysmEmpireStatusBar::RoomBesideThePanel(float ViewportWidth, float Scale)
 {
 	const float PanelLeft = ViewportWidth * (1.0f - UCataclysmCreaturePanel::MinimumWidthShare) * 0.5f;
-	return PanelLeft - GapToPanelPx - LeftPx;
+	return PanelLeft - (GapToPanelPx + LeftPx) * Scale;
 }
 
-float UCataclysmEmpireStatusBar::ScaleToFit(float WidthAtBaseScale, float ViewportWidth)
+float UCataclysmEmpireStatusBar::ScaleToFit(float WidthAtBaseScale, float ViewportWidth, float Scale)
 {
 	if (WidthAtBaseScale <= 0.0f)
 	{
 		return BaseScale;
 	}
 
-	const float Room = RoomBesideThePanel(ViewportWidth);
+	const float Room = RoomBesideThePanel(ViewportWidth, Scale);
 	if (Room <= 0.0f)
 	{
 		return SmallestScale;

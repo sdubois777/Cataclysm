@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "Interface/CataclysmSkillBar.h"
+#include "Interface/CataclysmHudScale.h"
 
 #include "AbilitySystemComponent.h"
 #include "AbilitySystemGlobals.h"
@@ -210,9 +211,9 @@ float UCataclysmSkillBar::BarWidthFor(int32 Count, float Scale)
 	return (Count * BoxSizePx + (Count - 1) * BoxGapPx) * Scale;
 }
 
-float UCataclysmSkillBar::ScaleFor(float /*ViewportWidth*/, float /*ViewportHeight*/)
+float UCataclysmSkillBar::ScaleFor(float ViewportWidth, float ViewportHeight)
 {
-	return 1.0f;
+	return UCataclysmHudScale::For(ViewportWidth, ViewportHeight);
 }
 
 FVector2D UCataclysmSkillBar::BoxOriginFor(int32 Index, int32 Count,

@@ -398,11 +398,12 @@ public:
 	static float BarWidthFor(int32 Count, float Scale = 1.0f);
 
 	/**
-	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: 1 on every screen for now. Every size on
-	 * the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click on a
-	 * box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It exists
-	 * so the heads-up display can later be drawn larger on a larger screen by changing this one answer (the coordinating
-	 * session, 2026-12-16).
+	 * HOW MUCH LARGER THAN DESIGNED THE BAR IS DRAWN ON A SCREEN OF THIS SIZE: the heads-up display's scale,
+	 * `UCataclysmHudScale::For`, which is the screen's shorter side over 1080 times the player's Interface size. Every
+	 * size on the bar -- a box, the gap, the margin below, the text -- is multiplied by it, and the drawing and the click
+	 * on a box (`ACataclysmPlayerController::SkillBoxKeyAt`) both ask it, so they always agree on where a box is. It
+	 * returned 1 on every screen until the heads-up display scaling's second slice (the coordinating session,
+	 * 2026-12-16).
 	 */
 	static float ScaleFor(float ViewportWidth, float ViewportHeight);
 
