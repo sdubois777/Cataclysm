@@ -27,12 +27,28 @@ dungeons, whose arenas hold no packs, so it has none to walk (issue #3037, S3). 
 tests is still fought at `DefaultLevel`, which stays the level of a character
 nothing made or loaded.
 
-WHAT IS MEASURED. Ten Imps against one character, both dealing damage until one
+WHAT IS MEASURED. A pack against one character, both dealing damage until one
 side is gone, at difficulty tier 1. Modelled as a fight rather than compared as
-two rates, because incoming damage falls as Imps die -- a rate comparison says
-the character loses when they may out-kill the pack.
+two rates, because incoming damage falls as creatures die -- a rate comparison
+says the character loses when they may out-kill the pack.
 
-WHAT IS DELIBERATELY PESSIMISTIC, so that passing means something:
+TWO FIGHTS, AND THE GUARDS USE THE OLDER ONE. `CORRECTIONS` lists what the
+corrected fight (`CORRECTED_MODEL`, the coordinating session's rulings of
+2026-12-16) changes: one action at a time, area skills reaching what their
+shapes reach, the starting character's own skill rows and aura, critical
+strikes, creature evasion, one potion, the game's groups and rarities in place
+of ten Common Imps, creature shields refilling, and creature modifiers. The
+guards in this file still fight the parallel fight described below, because the
+game's tier 1 figures were set under it; `sim/analyse_opening.py` measures the
+corrected one. THE CORRECTED FIGHT'S OWN LIMITS: a creature uses only its basic
+attack, never its kind's skills; every creature stands in contact, a ranged one
+too; a War dungeon's floor fights the Demonic groups until War's squads are
+modelled; the modifiers `MODELLED_MODIFIERS` leaves out do nothing; the timed
+modifiers' clocks start with the fight; and each floor is one pack fought from
+full health and full mana, while the floor's experience is banked as half of
+all its creatures.
+
+THE PARALLEL FIGHT IS DELIBERATELY PESSIMISTIC, so that passing means something:
 
 * All ten Imps are in contact from the first second and the character stands
   still and trades. A real pack arrives over time.
@@ -61,6 +77,7 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import functools
 import io
 import math
 import pathlib
@@ -187,7 +204,13 @@ HEALTH_SUBTYPE = "Slashing"
 #:   drawn rarity and with its own kind's figures (`draw_pack`), and no longer ten Common Imps. The coordinating
 #:   session's ruling of 2026-12-16 (step A1), after the owner's logs showed Herald and Legendary creatures dealing most
 #:   of the damage a tier 1 character takes and Common creatures 13% of it.
-CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds")
+#: * "refill": a creature's energy shield refills as the game refills every creature's, a fifth of its maximum a second
+#:   once three seconds pass without damage (`ACataclysmEnemyCharacter::EnergyShieldRegenShareOfMaximum`,
+#:   `UCataclysmRegeneration::ShieldRefillDelaySeconds`). Step A1 missed it; found while reading Shielder for step A2.
+#: * "modifiers": each creature draws its rarity step's count of modifiers from its Cataclysm's rows and the Generic
+#:   rows (`draw_modifiers`, `UCataclysmEnemyModifiers::Draw`), and the fight plays the ones `MODELLED_MODIFIERS`
+#:   names. The coordinating session's ruling of 2026-12-16 (step A2).
+CORRECTIONS = ("hold", "area", "rows", "aura", "crit", "evasion", "potion", "kinds", "refill", "modifiers")
 #: A QUESTION THE CORRECTED FIGHT RAISED, NOT YET RULED (2026-12-16), so in no named model: "ultimate-spent" starts the
 #: fight with the Ultimate's cooldown running, as if it were used on an earlier pack of the floor. A walk fights one
 #: pack a floor from full mana with every skill ready, and with "area" an Ultimate ready at every pack wins most fights
@@ -203,11 +226,14 @@ CORRECTED_MODEL = frozenset(CORRECTIONS)
 #: The corrected fight with no potion, for a player who cannot lean on one (hardcore).
 CORRECTED_WITHOUT_POTION = CORRECTED_MODEL - {"potion"}
 #: The corrected fight against ten Common Imps, as it was measured before "kinds" (2026-12-16).
-CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds"}
+CORRECTED_AGAINST_IMPS = CORRECTED_MODEL - {"kinds", "refill", "modifiers"}
+#: The corrected fight as step A1 left it: the game's groups and rarities, no modifiers and no shield refill.
+CORRECTED_WITHOUT_MODIFIERS = CORRECTED_MODEL - {"refill", "modifiers"}
 #: The fights `sim/analyse_opening.py` and `sim/analyse_enemy_burn_and_thorns.py` can be told to run, by name.
 NAMED_MODELS = {"parallel": PARALLEL_MODEL, "corrected": CORRECTED_MODEL,
                 "corrected-without-potion": CORRECTED_WITHOUT_POTION,
-                "corrected-against-imps": CORRECTED_AGAINST_IMPS}
+                "corrected-against-imps": CORRECTED_AGAINST_IMPS,
+                "corrected-without-modifiers": CORRECTED_WITHOUT_MODIFIERS}
 #: The fight `fight` runs when it is not told: read when it is called, so a script may set it.
 FIGHT_MODEL = PARALLEL_MODEL
 #: The share of health below which the corrected fight drinks its potion. A judgement (2026-12-16): a player drinks when
@@ -222,6 +248,22 @@ FLOOR_POPULATION = SOURCE / "Dungeon" / "CataclysmFloorPopulation.cpp"
 #: session's plan, 2026-12-16): the Demonic groups, which is also what the game places for a dungeon sent by no
 #: Cataclysm. A stand-in, and the measurement says so.
 WAR_STAND_IN = "Demonic"
+#: WHERE EACH MODIFIER'S ROW AND CATACLYSM ARE LISTED: `game/Data/EnemyModifiers.csv`.
+ENEMY_MODIFIERS = DATA / "EnemyModifiers.csv"
+#: THE MODIFIERS THE FIGHT PLAYS, the coordinating session's list of 2026-12-16 (step A2), each as the game builds it
+#: (`fight` says how, beside each). A creature still draws the others, as the game draws them, and they do nothing
+#: here: Unyielding (the model has no crowd control); Phasewalker and Shadow Step (movement and sight, and the model
+#: has no space); Perfect Aim (it answers the character's evasion, which the starting character has none of); Soul
+#: Eater (the starting character has no energy shield); Abyssal Aura (it cuts a resistance the starting character
+#: does not have); Lingering Decay and Funeral Pyre (ground the character walks out of or breaks).
+MODELLED_MODIFIERS = frozenset({
+    "Generic_Titanic_Resolve", "Generic_Overpowered", "Generic_Bloodthirsty", "Generic_Relentless",
+    "Generic_Shielder", "Generic_Horde_Leader", "Generic_Thorns_of_Glass",
+    "Demonic_Hellfire_Aura", "Demonic_Infernal_Brand", "Demonic_Inferno_Charge", "Demonic_Sacrificial_Bond",
+    "Demonic_Infernal_Sacrifice", "Demonic_Beguiling", "Demonic_Unholy_Sigils",
+    "Death_Grave_Touch", "Death_Undying_Will", "Death_Haunting", "Death_Soul_Tether", "Death_Final_Curse",
+    "Death_Spectral_Shift", "Death_Mortal_Reminder",
+})
 
 
 # ---------------------------------------------------------------------------
@@ -539,9 +581,97 @@ def rarity_draw() -> list[tuple[str, float]]:
     return [(rarity, es.spawn_weight(rarity)) for rarity in es.RARITY_ORDER if es.spawn_weight(rarity) > 0.0]
 
 
+#: RELENTLESS AT HALF A PERCENT OF MAXIMUM HEALTH A SECOND, the project owner's ruling of 2026-12-16. The game's
+#: `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare` is still 0.02 on `development`: the branch that sets it to
+#: 0.005, `fix/relentless-half-percent`, had not merged when this was written. Read the header again once it has.
+RELENTLESS_HEALTH_PER_SECOND_SHARE = 0.005
+#: The game's files a modifier's figures are read from, beside the header itself.
+REGENERATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRegeneration.h"
+LEECH_HEADER = SOURCE / "AbilitySystem" / "CataclysmLeech.h"
+STACKS_SOURCE = SOURCE / "AbilitySystem" / "CataclysmStacks.cpp"
+ENEMY_HEADER = SOURCE / "Character" / "CataclysmEnemyCharacter.h"
+MODIFIERS_HEADER = SOURCE / "Character" / "CataclysmEnemyModifiers.h"
+
+
+@functools.lru_cache(maxsize=None)
+def modifier_figures() -> dict[str, float]:
+    """Every `static constexpr float` in `CataclysmEnemyModifiers.h`, by name, and the few figures a modifier reads from
+    elsewhere: a creature's shield refill (`EnergyShieldRegenShareOfMaximum`, `ShieldRefillDelaySeconds`), Commander's
+    20% (`CommanderIncreasePercent`), leech's three-second payout (`PayoutSeconds`) and Infernal Brand's eight-second
+    window and five-stack cap (`UCataclysmStacks::WindowSecondsFor`, `CapFor`)."""
+    figures: dict[str, float] = {}
+    pattern = re.compile(r"static constexpr float (\w+)\s*=\s*(-?[\d.]+)f")
+    for path in (MODIFIERS_HEADER, REGENERATION_HEADER, LEECH_HEADER, ENEMY_HEADER):
+        for name, value in pattern.findall(path.read_text(encoding="utf-8")):
+            figures.setdefault(name, float(value))
+    stacks = STACKS_SOURCE.read_text(encoding="utf-8")
+    window = re.search(r"case ECataclysmStackKind::InfernalBrand:\s*return ([\d.]+)f", stacks)
+    cap = re.search(r"case ECataclysmStackKind::InfernalBrand:\s*return (\d+);", stacks)
+    if window is None or cap is None:
+        raise AssertionError(f"Infernal Brand's window or cap is not where {STACKS_SOURCE.name} kept it")
+    figures["InfernalBrandWindowSeconds"] = float(window.group(1))
+    figures["InfernalBrandCap"] = float(cap.group(1))
+    return figures
+
+
+def modifier_pool(cataclysm: str) -> list[str]:
+    """The rows a creature of `cataclysm` draws its modifiers from: its own Cataclysm's and the Generic ones, sorted
+    (`UCataclysmEnemyModifiers::PoolFor`, `IsDrawableBy`). A War creature draws `WAR_STAND_IN`'s until War's squads
+    are modelled."""
+    if cataclysm not in ("Death", "Demonic"):
+        cataclysm = WAR_STAND_IN
+    with ENEMY_MODIFIERS.open(encoding="utf-8-sig", newline="") as handle:
+        return sorted(row["Name"] for row in csv.DictReader(handle) if row["CataclysmType"] in (cataclysm, "Generic"))
+
+
+def draw_modifiers(rng: random.Random, cataclysm: str, rarity: str) -> list[str]:
+    """A creature's modifiers: as many as its rarity's step (Common none, Elite one, Legendary two, Herald three;
+    `UCataclysmEnemyModifiers::CountForRarityStep`), drawn evenly and without repeats from `modifier_pool`
+    (`UCataclysmEnemyModifiers::Draw`). No kind the floor places has an innate effect that closes a row."""
+    from cataclysm_sim import enemy_stats as es
+
+    pool = modifier_pool(cataclysm)
+    return rng.sample(pool, min(len(pool), es.rarity_step(rarity)))
+
+
+def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) -> dict:
+    """One creature as `fight` takes it, at `context` = (tier, dungeon type, sub-type, floors, floor, modifier score,
+    ring, first tier scale, cataclysm) and carrying `modifiers`. Titanic Resolve's half again of maximum health and
+    Shielder's half of it as energy shield are built in here, as the game builds them at spawn
+    (`UCataclysmEnemyModifiers::MaxHealthMultiplier`, `EnergyShieldShareOfHealth`); Overpowered's certain critical
+    strike too (`ApplyModifierAttributes`), at the kind's own multiplier."""
+    from cataclysm_sim import damage as dm
+    from cataclysm_sim import enemy_stats as es
+
+    tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, _ = context
+    stats = es.strength_on_floor(rarity, tier, dungeon_type, subtype, floors, floor, modifier_score, kind=kind,
+                                 ring=ring)
+    damage = stats.damage_per_hit
+    if first_tier_scale is not None:
+        damage = damage / es.damage_scale(tier, ring) * first_tier_scale
+    resisted = dm.effective_resistance(stats.archetype.resistance, 0.0)
+    figures = modifier_figures()
+    health, shield = stats.health, stats.energy_shield
+    if "Generic_Titanic_Resolve" in modifiers:
+        fraction = shield / health if health > 0.0 else 0.0
+        health *= figures["TitanicResolveHealthMultiplier"]
+        shield = health * fraction
+    if "Generic_Shielder" in modifiers:
+        shield += health * figures["ShielderShareOfHealth"]
+    chance = 100.0 if "Generic_Overpowered" in modifiers else stats.crit_chance
+    return {
+        "kind": kind, "rarity": rarity, "health": health, "shield": shield,
+        "damage": damage, "interval": stats.attack_interval,
+        "crit": 1.0 + chance / 100.0 * (stats.crit_multiplier / 100.0 - 1.0),
+        "evasion": stats.archetype.evasion, "body": stats.archetype.body_radius,
+        "mitigation": (1.0 - dm.armor_reduction(stats.armor, tier) / 100.0) * (1.0 - resisted / 100.0),
+        "mods": tuple(modifiers), "context": context,
+    }
+
+
 def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type: str = "Basic",
               subtype: str = "None", modifier_score: float = 0.0, ring: str = "Outpost", tier: int = 1,
-              first_tier_scale: float | None = None) -> list[dict]:
+              first_tier_scale: float | None = None, modifiers: bool = False) -> list[dict]:
     """The group one floor's fight is against: a kind drawn at the game's weights from `cataclysm`'s groups, then each
     of its creatures' rarity drawn on its own at the spawn weights, as the game draws it
     (`ACataclysmGameMode`'s "EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY"). Seeded by `key`, so the same floor of the
@@ -553,30 +683,21 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
     armour and resistance let through (`damage.armor_reduction`, `damage.effective_resistance`, the order
     `damage.resolve` takes). ONLY ITS BASIC ATTACK: a kind's own skills (the Brute's rock, the Warden's roar, the
     Hellhound's charge, the Sentinel's bolts from range) are a limit of this model, as is where a creature stands --
-    every one of them stands in contact, the Sentinel too."""
-    from cataclysm_sim import damage as dm
-    from cataclysm_sim import enemy_stats as es
+    every one of them stands in contact, the Sentinel too.
 
+    `modifiers` DRAWS EACH CREATURE'S MODIFIERS (`draw_modifiers`) from a stream of its own, seeded by `key`, so the
+    group and its rarities are the same with and without them."""
     rng = random.Random(key)
+    mod_rng = random.Random(f"{key}/modifiers")
     groups = read_pack_kinds()[cataclysm if cataclysm in ("Death", "War") else "Demonic"]
     kind, count, _ = rng.choices(groups, weights=[weight for _, _, weight in groups])[0]
     rarities = rarity_draw()
+    context = (tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, cataclysm)
     pack = []
     for _ in range(count):
         rarity = rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
-        stats = es.strength_on_floor(rarity, tier, dungeon_type, subtype, floors, floor, modifier_score, kind=kind,
-                                     ring=ring)
-        damage = stats.damage_per_hit
-        if first_tier_scale is not None:
-            damage = damage / es.damage_scale(tier, ring) * first_tier_scale
-        resisted = dm.effective_resistance(stats.archetype.resistance, 0.0)
-        pack.append({
-            "kind": kind, "rarity": rarity, "health": stats.health, "shield": stats.energy_shield,
-            "damage": damage, "interval": stats.attack_interval,
-            "crit": 1.0 + stats.crit_chance / 100.0 * (stats.crit_multiplier / 100.0 - 1.0),
-            "evasion": stats.archetype.evasion, "body": stats.archetype.body_radius,
-            "mitigation": (1.0 - dm.armor_reduction(stats.armor, tier) / 100.0) * (1.0 - resisted / 100.0),
-        })
+        drawn = draw_modifiers(mod_rng, cataclysm, rarity) if modifiers else []
+        pack.append(make_creature(kind, rarity, context, drawn))
     return pack
 
 
@@ -687,13 +808,18 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
           tier: int = 1, use_skills: bool = True, burn_per_second: float = 0.0,
           slot_factor: dict | None = None, dealt: dict | None = None, fight_model=None,
           counted: dict | None = None, pack: list[dict] | None = None,
-          gear: tuple[float, float] | None = None) -> dict:
+          gear: tuple[float, float] | None = None, watch: list | None = None) -> dict:
     """A pack against one character, ten Imps when no `pack` is given. Returns who won, how long it took and the
     lowest share of health the character fell to (`lowest`).
 
     `pack` IS THE CREATURES, as `draw_pack` and `imp_pack` build them: each with its own health, energy shield, damage,
     attack interval, critical strikes, evasion, body and the share of the character's blows its defences let through.
-    Each swings on its own clock from the fight's start, and one killed in a step does not swing in it.
+    Each swings on its own clock from the fight's start, and one killed in a step still swings in it. A creature's
+    modifiers (its "mods", which `draw_pack` draws under "modifiers") act as the game's code does, each described where
+    it acts; one `MODELLED_MODIFIERS` does not name does nothing.
+
+    `watch`, WHEN GIVEN, RECEIVES THE CREATURES AS THE FIGHT LEFT THEM, those that rose or were copied too, for the
+    tests that ask what a modifier did to a creature.
 
     `gear` IS (HEALTH, DAMAGE) MULTIPLIERS on the class line's maximum health and the weapon's damage, for a character
     whose gear is not the starting weapon at gear level 0: the coordinating session's ruling of 2026-12-16 measures the
@@ -732,6 +858,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     skills = slots_at_level(skills_for_the_fight(slots, constants, weapon, rules), lines, constants, level)
     weapon = weapon_against_health(weapon, constants)
 
+    figures = modifier_figures()
     health_gear, damage_gear = gear if gear is not None else (1.0, 1.0)
     max_health, max_shield = line("max_health") * health_gear, line("max_energy_shield")
     max_mana = line("max_mana")
@@ -739,7 +866,34 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     leech = line("life_leech") / 100.0
     through = share_of_a_hit_taken(lines, constants, class_name, level, tier)
 
-    foes = [dict(foe, since=0.0) for foe in (imp_pack(constants, rules) if pack is None else pack)]
+    # A CREATURE'S MODIFIERS, AS THE GAME PLAYS THEM (step A2, the coordinating session's ruling of 2026-12-16). Each
+    # is read from `UCataclysmEnemyModifiers` and named beside where it acts below. THE TIMED ONES RUN FROM THE FIGHT'S
+    # START: the game runs them on a clock from the creature's spawn, which nothing ties to when the character arrives,
+    # so starting them with the fight is a judgement. Infernal Sacrifice first acts at 6 s, Spectral Shift first goes
+    # out at 15 s, Unholy Sigils first at 20 s and Inferno Charge first lands at 12 s.
+    def born(foe: dict, at: float) -> dict:
+        mods = frozenset(foe.get("mods", ())) & MODELLED_MODIFIERS
+        return dict(foe, since=0.0, max=foe.get("max", foe["health"]), max_shield=foe.get("max_shield", foe["shield"]),
+                    m=mods, quiet_since=-1.0e9,
+                    out_until=-1.0, sigil_until=-1.0, fast_until=-1.0, charm_ready=at, thorns_ready=at,
+                    clocks={}, leech=[], done=False, increased=foe.get("increased", 1.0))
+
+    foes = [born(foe, 0.0) for foe in (imp_pack(constants, rules) if pack is None else pack)]
+    modded = any(foe["m"] for foe in foes)
+    commander = 1.0 + figures["CommanderIncreasePercent"] / 100.0
+    tick_share = share_of_a_tick_taken(lines, constants, class_name, level)
+    # What the character's side holds against it: Infernal Brand's shared stacks, Mortal Reminder's healing ceiling,
+    # Beguiling's charm, Final Curse, Soul Tether's degeneration, and the burns of Hellfire Aura and Inferno Charge's
+    # path.
+    brand = 0
+    brand_until = ceiling = ceiling_until = charmed_until = cursed_until = -1.0
+    hellfire = hellfire_until = 0.0
+    hellfire_leech: dict | None = None
+    paths: list[list[float]] = []
+    tether_left = tether_per_tick = 0.0
+    since_mod_tick = 0.0
+    reflected = 0.0
+    rise_count = 0
     ranks = imp_ranks(constants, len(foes), foes[0]["body"]) if "area" in rules and foes else []
     body = foes[0]["body"] if "area" in rules and foes else 0.0
     # THE SUB-TYPE BONUS MEETS HEALTH AND NOT AN ENERGY SHIELD (`damage.resolve`): the weapon's damage already carries
@@ -768,28 +922,117 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     swing_gap = 1.0 / weapon["speed"]
     tick = burn_per_second * share_of_a_tick_taken(lines, constants, class_name, level)
 
-    def strike(amount: float, slot: str = "Basic", targets: int = 1, area: bool = False) -> None:
+    def heal(amount: float) -> None:
+        """Every heal of the character's health, under Mortal Reminder's ceiling while it lasts: the health just after
+        the carrier's last hit (`UCataclysmRegeneration::HealthHealingCeiling`, which `TopUp` consults for
+        regeneration, leech and a potion alike)."""
         nonlocal health
+        if elapsed < ceiling_until:
+            health = max(health, min(max_health, ceiling, health + amount))
+        else:
+            health = min(max_health, health + amount)
+
+    def protected(foe: dict) -> bool:
+        """Unholy Sigils: a blow that would kill a creature standing in another's sigil holds it at 1 health
+        (`UCataclysmEnemyModifiers::IsProtectedBySigil`). The caster's own sigil does not cover it; every creature
+        here stands inside the 12 m circle."""
+        return any(other is not foe and other["sigil_until"] > elapsed for other in foes)
+
+    def lose(foe: dict, amount: float) -> float:
+        """Take `amount` from a creature's health, under the sigil's hold; what it lost."""
+        remaining = foe["health"]
+        after = remaining - amount
+        if after <= 0.0 and modded and protected(foe):
+            after = min(remaining, 1.0)
+        foe["health"] = max(0.0, after)
+        return remaining - foe["health"]
+
+    def tether(amount: float) -> None:
+        """Soul Tether: a tenth of the health the carrier lost, added to what the last tether still had to deal and
+        spread over a fresh four seconds, a tick a second (`UCataclysmEnemyModifiers::TetherOnHealthLost`)."""
+        nonlocal tether_left, tether_per_tick
+        tether_left += amount * figures["SoulTetherShareOfHealthLost"]
+        tether_per_tick = tether_left / figures["SoulTetherSeconds"]
+
+    def strike(amount: float, slot: str = "Basic", targets: int = 1, area: bool = False) -> None:
+        nonlocal charmed_until, reflected
         struck = 0
         for foe in foes:
             if struck >= targets:
                 return
             remaining = foe["health"]
             if remaining > 0.0:
+                struck += 1
+                # SPECTRAL SHIFT EMPTIES EVERY BLOW while the creature is out (`UCataclysmVitalAttributeSet`).
+                if foe["out_until"] > elapsed:
+                    continue
                 hit = amount * foe["mitigation"]
                 if not area:
                     hit *= 1.0 - foe["evasion"] / 100.0
+                # BEGUILING: while charmed, a blow without the area tag deals nothing to any creature carrying it.
+                if elapsed < charmed_until and not area and "Demonic_Beguiling" in foe["m"]:
+                    hit = 0.0
+                absorbed = 0.0
                 if foe["shield"] > 0.0:
                     taken = min(foe["shield"], hit / bonus)
                     foe["shield"] -= taken
                     hit = (hit / bonus - taken) * bonus
+                    absorbed = taken
                 if dealt is not None:
                     dealt[slot] = dealt.get(slot, 0.0) + min(remaining, hit)
                 if counted is not None:
                     counted[slot] = counted.get(slot, 0) + 1
-                foe["health"] = max(0.0, remaining - hit)
-                health = min(max_health, health + hit * leech)
-                struck += 1
+                kept = hit
+                # SACRIFICIAL BOND: the carrier keeps its share of what reached its health, and each ally within 6 m
+                # takes an even part of the rest straight off its health (`ShareOfDamageKept`).
+                if "Demonic_Sacrificial_Bond" in foe["m"] and hit > 0.0:
+                    allies = [o for o in foes if o is not foe and o["health"] > 0.0 and o["out_until"] <= elapsed]
+                    if allies:
+                        kept = hit / (len(allies) + 1)
+                        for ally in allies:
+                            lose(ally, (hit - kept) / len(allies))
+                lost = lose(foe, kept) if modded else remaining - max(0.0, remaining - hit)
+                if not modded:
+                    foe["health"] = max(0.0, remaining - hit)
+                if lost > 0.0 or absorbed > 0.0:
+                    foe["quiet_since"] = elapsed
+                if lost > 0.0 and foe["m"]:
+                    if "Death_Soul_Tether" in foe["m"]:
+                        tether(lost)
+                    # BEGUILING'S CHARM: any blow that reached the carrier's health, two seconds, then ten before the
+                    # same carrier charms again (`CharmWhoeverStruck`).
+                    if "Demonic_Beguiling" in foe["m"] and elapsed >= foe["charm_ready"]:
+                        charmed_until = max(charmed_until, elapsed + figures["BeguilingSeconds"])
+                        foe["charm_ready"] = elapsed + figures["BeguilingCooldownSeconds"]
+                # THORNS OF GLASS, HITS ONLY: the project owner's ruling of 2026-12-16, "Your attacks and skills set it
+                # off. Auras, burns, poison and other damage-over-time effects don't." Once per the carrier's attack
+                # interval, the first at once, for its attack damage through the character's defences
+                # (`UCataclysmRetaliation::StrikeBack`, `TakeAStrikeBackIfDue`). THE AURA'S PULSE IS A HIT IN THE GAME,
+                # refused because an aura skill dealt it (`UCataclysmSkillEffects::IsAnAurasPulse`); a blow marked as
+                # damage over time is refused as well, and this fight deals none. As built on the branch
+                # fix/thorns-answer-hits-only, confirmed by the session building it on 2026-12-16; that branch had not
+                # been compiled or merged when this was written.
+                if ("Generic_Thorns_of_Glass" in foe["m"] and slot != "Aura" and (lost > 0.0 or absorbed > 0.0)
+                        and elapsed >= foe["thorns_ready"]):
+                    reflected += foe["damage"]
+                    foe["thorns_ready"] = elapsed + gap_of(foe)
+                heal(hit * leech)
+
+    def gap_of(foe: dict) -> float:
+        """A creature's seconds between attacks, a fifth faster under Commander (Horde Leader's rage, Infernal
+        Sacrifice's buff; `ACataclysmEnemyCharacter::SecondsBetweenAttacks`)."""
+        return foe["interval"] / commander if foe["fast_until"] > elapsed else foe["interval"]
+
+    def swing(foe: dict) -> float:
+        """One creature's hit before the character's defences. GRAVE TOUCH: half again while the character is below
+        half health (`GraveTouchMultiplier`, which reads the defender's health). UNDYING WILL'S RISEN creature: 50%
+        increased damage."""
+        return foe["damage"] * foe["crit"] * raised(foe)
+
+    def raised(foe: dict) -> float:
+        """What Grave Touch and Undying Will multiply a creature's hit by: 1.0 for every other creature."""
+        touched = "Death_Grave_Touch" in foe["m"] and health < figures["GraveTouchBelowHealthShare"] * max_health
+        return (figures["GraveTouchDamageMultiplier"] if touched else 1.0) * foe["increased"]
 
     def blow(slot: str, percent: float) -> None:
         spec = skills[slot]
@@ -800,12 +1043,118 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         targets = imps_reached(alive_now, spec["shape"], ranks, body) if "area" in rules else 1
         strike(amount, slot, targets, spec["area_damage"])
 
+    def curse(slot: str) -> None:
+        """Final Curse: each skill but the basic attack used while cursed costs 5% of maximum health, an area hit the
+        character's defences meet (`FinalCurseOnSkillUse`)."""
+        nonlocal self_hit
+        if slot != "Basic" and elapsed < cursed_until:
+            self_hit += figures["FinalCurseMaximumHealthPercentPerUse"] / 100.0 * max_health * through
+
+    def settle_deaths() -> None:
+        """What a creature's death sets off (`ACataclysmDungeonGameMode`'s death notice, `RallyAlliesOnDeath`,
+        `NoteDeathOfACarrier`), whoever killed it: Horde Leader's rage on the others, Final Curse on the character,
+        Undying Will's rising and Haunting's copy."""
+        nonlocal cursed_until, rise_count
+        for foe in list(foes):
+            if foe["health"] > 0.0 or foe["done"]:
+                continue
+            foe["done"] = True
+            if not foe["m"]:
+                continue
+            if "Generic_Horde_Leader" in foe["m"]:
+                for other in foes:
+                    if other is not foe and other["health"] > 0.0:
+                        other["fast_until"] = max(other["fast_until"], elapsed + figures["HordeLeaderSeconds"])
+            if "Death_Final_Curse" in foe["m"]:
+                cursed_until = max(cursed_until, elapsed + figures["FinalCurseSeconds"])
+            context = foe.get("context")
+            if context is None:
+                continue
+            # UNDYING WILL: at once, a new creature of its kind and rung with modifiers drawn afresh, at half its
+            # maximum health and 50% increased damage, which never rises again (`MakeUndyingWillRisen`).
+            if "Death_Undying_Will" in foe["m"] and not foe.get("risen"):
+                rise_count += 1
+                fresh = draw_modifiers(random.Random(f"{context}/{rise_count}/risen"), context[8], foe["rarity"])
+                risen = born(make_creature(foe["kind"], foe["rarity"], context, fresh), elapsed)
+                risen.update(risen=True, health=risen["max"] * figures["UndyingWillHealthShare"],
+                             increased=1.0 + figures["UndyingWillDamageIncreasedPercent"] / 100.0)
+                foes.append(risen)
+            # HAUNTING: a Common of its kind with no modifiers at half its health, which leaves no copy
+            # (`MakeSpectralCopy`). Its hits cut the character's resistances, which a starting character has none of.
+            if "Death_Haunting" in foe["m"] and not foe.get("copy"):
+                copy = born(make_creature(foe["kind"], "Common", context, []), elapsed)
+                copy.update(copy=True, health=copy["max"] * figures["HauntingCopyHealthShare"])
+                foes.append(copy)
+
     while elapsed < FIGHT_LIMIT_SECONDS:
         living = [foe for foe in foes if foe["health"] > 0.0]
         alive = len(living)
         if alive == 0:
+            if watch is not None:
+                watch.extend(foes)
             return {"won": True, "seconds": round(elapsed, 2),
                     "health_left": round(health, 1), "max_health": max_health, "lowest": lowest}
+        self_hit = 0.0
+        charges: list[dict] = []
+
+        if modded or "refill" in rules:
+            hellfire_now = 0.0
+            for foe in living:
+                m = foe["m"]
+                clocks = foe["clocks"]
+                # A CREATURE'S SHIELD REFILLS a fifth of its maximum a second once three seconds pass without damage.
+                if "refill" in rules and foe["max_shield"] > 0.0 and foe["shield"] < foe["max_shield"] and \
+                        elapsed - foe["quiet_since"] >= figures["ShieldRefillDelaySeconds"]:
+                    foe["shield"] = min(foe["max_shield"], foe["shield"] + figures["EnergyShieldRegenShareOfMaximum"]
+                                        * foe["max_shield"] * STEP_SECONDS)
+                if not m:
+                    continue
+                if "Generic_Relentless" in m:
+                    foe["health"] = min(foe["max"], foe["health"]
+                                        + RELENTLESS_HEALTH_PER_SECOND_SHARE * foe["max"] * STEP_SECONDS)
+                # BLOODTHIRSTY'S LEECH is paid in a straight line over three seconds (`UCataclysmLeech::PaidInStep`).
+                for owed in foe["leech"]:
+                    paid = min(owed[0], owed[1] * STEP_SECONDS)
+                    owed[0] -= paid
+                    foe["health"] = min(foe["max"], foe["health"] + paid)
+                foe["leech"] = [owed for owed in foe["leech"] if owed[0] > 1e-12]
+                for row, period in (("Death_Spectral_Shift", "SpectralShiftIntervalSeconds"),
+                                    ("Demonic_Unholy_Sigils", "SigilIntervalSeconds"),
+                                    ("Demonic_Infernal_Sacrifice", "SacrificeIntervalSeconds"),
+                                    ("Demonic_Inferno_Charge", "InfernoChargeIntervalSeconds")):
+                    if row not in m:
+                        continue
+                    clocks[row] = clocks.get(row, 0.0) + STEP_SECONDS
+                    if clocks[row] < figures[period] - 1e-9:
+                        continue
+                    clocks[row] = 0.0
+                    if row == "Death_Spectral_Shift":
+                        foe["out_until"] = elapsed + figures["SpectralShiftOutSeconds"]
+                    elif row == "Demonic_Unholy_Sigils":
+                        foe["sigil_until"] = elapsed + figures["SigilSeconds"]
+                    elif row == "Demonic_Infernal_Sacrifice":
+                        # THE NEAREST ALLY, killed outright, and a quarter of the CARRIER's maximum health healed, with
+                        # Commander on itself for eight seconds; with no ally, nothing for another six. The first ally
+                        # in the list stands nearest.
+                        victims = [o for o in foes if o is not foe and o["health"] > 0.0 and o["out_until"] <= elapsed]
+                        if victims:
+                            victims[0]["health"] = 0.0
+                            foe["health"] = min(foe["max"],
+                                                foe["health"] + figures["SacrificeHealShareOfHealth"] * foe["max"])
+                            foe["fast_until"] = max(foe["fast_until"], elapsed + figures["SacrificeBuffSeconds"])
+                    else:
+                        charges.append(foe)
+                # HELLFIRE AURA: a burn of 9% of the carrier's attack damage a tick, one stack, the strongest wins,
+                # renewed each pulse while the character stands within 6 m and lasting four seconds after.
+                if "Demonic_Hellfire_Aura" in m:
+                    burn = foe["damage"] * figures["HellfireAuraBurnShareOfWeaponDamage"]
+                    if burn > hellfire_now:
+                        hellfire_now = burn
+                        hellfire_leech = foe if "Generic_Bloodthirsty" in m else None
+            if hellfire_now > 0.0:
+                hellfire = hellfire_now
+                hellfire_until = elapsed + 4.0
+            settle_deaths()
 
         if "hold" not in rules:
             since_basic += STEP_SECONDS
@@ -818,6 +1167,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 for slot in ROTATION:
                     spec = skills.get(slot)
                     if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
+                        curse(slot)
                         for _ in range(spec["hits"]):
                             blow(slot, spec["damage"])
                         mana -= spec["mana"]
@@ -836,6 +1186,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                         if spec and elapsed >= ready[slot] and mana >= spec["mana"]:
                             mana -= spec["mana"]
                             ready[slot] = elapsed + seconds_until_ready(spec, swing_gap)
+                            curse(slot)
                             run = spec["use_time"] * swing_gap
                             if spec["spin"]:
                                 duration, interval, final = spec["spin"]
@@ -864,23 +1215,66 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
             if since_aura >= interval:
                 since_aura -= interval
                 blow("Aura", skills["Aura"]["damage"])
+        if modded:
+            settle_deaths()
 
         # EVERY CREATURE STANDING AT THE STEP'S START SWINGS ON ITS OWN CLOCK, so one killed in this step still swings.
         incoming = 0.0
         swung = 0
+        hitters: list[tuple[dict, float]] = []
         for foe in living:
             foe["since"] += STEP_SECONDS
-            if foe["since"] >= foe["interval"]:
-                foe["since"] -= foe["interval"]
-                incoming += foe["damage"] * foe["crit"]
+            gap = gap_of(foe) if modded else foe["interval"]
+            if foe["since"] >= gap:
+                foe["since"] -= gap
+                incoming += swing(foe)
                 swung += 1
+                if foe["m"]:
+                    hitters.append((foe, swing(foe)))
+        # INFERNO CHARGE: 150% of the carrier's hit through the character's defences, and its burning path, a quarter
+        # of its attack damage a second for four seconds, which a character who stands still stands in.
+        for foe in charges:
+            hit = swing(foe) * figures["InfernoChargeDamagePercent"] / 100.0
+            self_hit += hit * through
+            hitters.append((foe, hit))
+            paths.append([foe["damage"] * figures["InfernoPathPercent"] / 100.0,
+                          elapsed + figures["InfernoPathSeconds"]])
+        remind = False
+        for foe, hit in hitters:
+            m = foe["m"]
+            taken = hit * through
+            # INFERNAL BRAND: a stack a hit, shared by every carrier, gone eight seconds after the last; the fifth
+            # explodes for five of the carrier's hits, through the character's defences and never critical.
+            if "Demonic_Infernal_Brand" in m:
+                if elapsed >= brand_until:
+                    brand = 0
+                brand += 1
+                brand_until = elapsed + figures["InfernalBrandWindowSeconds"]
+                if brand >= figures["InfernalBrandCap"]:
+                    brand = 0
+                    self_hit += figures["InfernalBrandExplosionHits"] * foe["damage"] * through
+            if "Death_Mortal_Reminder" in m:
+                remind = True
+            # BLOODTHIRSTY: a tenth of what it dealt, after the character's defences, paid over three seconds.
+            if "Generic_Bloodthirsty" in m:
+                owed = figures["BloodthirstyLeechPercent"] / 100.0 * taken
+                foe["leech"].append([owed, owed / figures["PayoutSeconds"]])
         if swung:
             # ONE PRODUCT FOR A PACK THAT IS ALL ONE CREATURE, so ten Imps take the arithmetic they took before "kinds".
-            same = all(foe["damage"] * foe["crit"] == living[0]["damage"] * living[0]["crit"] for foe in living)
-            incoming = (swung * living[0]["damage"] * living[0]["crit"] if same else incoming) * through
+            same = all(swing(foe) == swing(living[0]) for foe in living)
+            # (Grouped as it was, count by damage then by critical strikes, so the arithmetic is the same to the bit.)
+            first = living[0]
+            incoming = (swung * first["damage"] * first["crit"] * raised(first) if same else incoming) * through
+        incoming += self_hit + reflected * through
+        reflected = 0.0
+        if incoming > 0.0:
             absorbed = min(shield, incoming)
             shield -= absorbed
             health -= incoming - absorbed
+        # MORTAL REMINDER: no healing above the health just after the carrier's hit, for four seconds.
+        if remind:
+            ceiling = health
+            ceiling_until = elapsed + figures["MortalReminderSeconds"]
 
         if tick > 0.0:
             since_tick += STEP_SECONDS
@@ -890,7 +1284,29 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 shield -= absorbed
                 health -= tick - absorbed
 
-        health = min(max_health, health + line("health_regen") * STEP_SECONDS)
+        # THE MODIFIERS' DAMAGE OVER TIME, a tick a second through the character's flat reduction: Hellfire Aura's
+        # burn, Inferno Charge's path and Soul Tether.
+        if modded:
+            since_mod_tick += STEP_SECONDS
+            if since_mod_tick >= 1.0:
+                since_mod_tick -= 1.0
+                ticked = hellfire if elapsed < hellfire_until else 0.0
+                paths = [path for path in paths if path[1] > elapsed]
+                ticked += sum(path[0] for path in paths)
+                if tether_left > 0.0:
+                    paid = min(tether_left, tether_per_tick)
+                    tether_left -= paid
+                    ticked += paid
+                ticked *= tick_share
+                if ticked > 0.0:
+                    absorbed = min(shield, ticked)
+                    shield -= absorbed
+                    health -= ticked - absorbed
+                    if hellfire_leech is not None and elapsed < hellfire_until and hellfire_leech["health"] > 0.0:
+                        owed = figures["BloodthirstyLeechPercent"] / 100.0 * hellfire * tick_share
+                        hellfire_leech["leech"].append([owed, owed / figures["PayoutSeconds"]])
+
+        heal(line("health_regen") * STEP_SECONDS)
         shield = min(max_shield, shield + line("energy_shield_regen") * STEP_SECONDS)
         mana = min(max_mana, mana + line("mana_regen") * STEP_SECONDS)
 
@@ -903,14 +1319,18 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
         if potion_left > 0.0 and health > 0.0:
             gained = min(potion_left, potion_rate * STEP_SECONDS)
             potion_left -= gained
-            health = min(max_health, health + gained)
+            heal(gained)
 
         lowest = min(lowest, max(0.0, health) / max_health)
         if health <= 0.0:
+            if watch is not None:
+                watch.extend(foes)
             return {"won": False, "seconds": round(elapsed, 2),
                     "imps_left": alive, "max_health": max_health, "lowest": 0.0}
         elapsed += STEP_SECONDS
 
+    if watch is not None:
+        watch.extend(foes)
     return {"won": None, "seconds": FIGHT_LIMIT_SECONDS,
             "imps_left": sum(1 for foe in foes if foe["health"] > 0.0),
             "max_health": max_health, "lowest": lowest}
@@ -1285,6 +1705,320 @@ def test_with_no_pack_given_a_fight_is_against_the_imps_it_always_was(constants,
 
 
 # ---------------------------------------------------------------------------
+# STEP A2: A CREATURE'S MODIFIERS (the coordinating session's ruling of 2026-12-16). Each test hands the fight a
+# creature carrying one modifier and asks what the game's code says it does.
+
+#: A creature that never swings, for a test where only its modifier may hurt the character.
+NEVER = 1.0e9
+#: A Death dungeon's floor, for a creature a test builds with `make_creature`.
+TEST_CONTEXT = (1, "Basic", "None", 8, 3, 0.0, "Outpost", None, "Death")
+
+
+def against(pack, constants, class_lines, slots, weapon, *, rules=CORRECTED_WITHOUT_POTION, level=5,
+            use_skills=False, gear=None) -> tuple[dict, list]:
+    """One fight of the starting character against `pack`, and the creatures as it left them. No potion unless the
+    rules say, so a test reads one modifier's arithmetic."""
+    watch: list = []
+    result = fight(constants["starting_class"], level, lines=class_lines, constants=constants, slots=slots,
+                   weapon=weapon, fight_model=rules, pack=pack, use_skills=use_skills, gear=gear, watch=watch)
+    return result, watch
+
+
+def hit_taken(constants, class_lines) -> float:
+    """What of a creature's hit the level 5 starting character takes."""
+    return share_of_a_hit_taken(class_lines, constants, constants["starting_class"], 5, 1)
+
+
+def most_health(constants, class_lines) -> float:
+    return stat(class_lines, constants, constants["starting_class"], "max_health", 5)
+
+
+def test_a_creature_draws_its_rarity_steps_count_of_modifiers_from_its_cataclysm_and_the_generic_rows() -> None:
+    """`modifier_pool` and `draw_modifiers`: a Death creature draws from the Death and Generic rows, a War one from the
+    stand-in's; a rarity draws its step's count, never one twice, each row about as often; and drawing them leaves
+    a floor's kinds and rarities as they were."""
+    from cataclysm_sim import enemy_stats as es
+
+    with ENEMY_MODIFIERS.open(encoding="utf-8-sig", newline="") as handle:
+        rows = {row["Name"]: row["CataclysmType"] for row in csv.DictReader(handle)}
+    for cataclysm in ("Death", "Demonic"):
+        assert set(modifier_pool(cataclysm)) == {name for name, of in rows.items() if of in (cataclysm, "Generic")}
+    assert modifier_pool("War") == modifier_pool(WAR_STAND_IN)
+    assert MODELLED_MODIFIERS <= set(modifier_pool("Death")) | set(modifier_pool("Demonic"))
+    rng = random.Random("draws")
+    for rarity, count in (("Common", 0), ("Elite", 1), ("Legendary", 2), ("Herald", 3)):
+        for _ in range(50):
+            drawn = draw_modifiers(rng, "Death", rarity)
+            assert len(drawn) == len(set(drawn)) == count
+    tally: dict[str, int] = {}
+    for _ in range(4000):
+        for row in draw_modifiers(rng, "Death", "Herald"):
+            tally[row] = tally.get(row, 0) + 1
+    pool = modifier_pool("Death")
+    assert set(tally) == set(pool)
+    assert all(abs(times / (4000 * 3 / len(pool)) - 1.0) < 0.15 for times in tally.values()), tally
+    for n in range(100):
+        plain = draw_pack(f"same/{n}", "Death", floors=8, floor=4)
+        drawn = draw_pack(f"same/{n}", "Death", floors=8, floor=4, modifiers=True)
+        assert [(c["kind"], c["rarity"]) for c in plain] == [(c["kind"], c["rarity"]) for c in drawn]
+        assert all(len(c["mods"]) == es.rarity_step(c["rarity"]) for c in drawn)
+        assert not any(c["mods"] for c in plain)
+
+
+def test_titanic_resolve_shielder_and_overpowered_are_built_at_spawn() -> None:
+    """Titanic Resolve: half again of maximum health, the kind's shield share kept. Shielder: half of maximum health
+    more energy shield. Overpowered: every hit critical, at the kind's own multiplier."""
+    from cataclysm_sim import enemy_stats as es
+
+    figures = modifier_figures()
+    plain = make_creature("Corrupted Sentinel", "Elite", TEST_CONTEXT, [])
+    assert plain["shield"] > 0.0
+    titanic = make_creature("Corrupted Sentinel", "Elite", TEST_CONTEXT, ["Generic_Titanic_Resolve"])
+    assert figures["TitanicResolveHealthMultiplier"] == 1.5
+    assert titanic["health"] == pytest.approx(1.5 * plain["health"])
+    assert titanic["shield"] == pytest.approx(1.5 * plain["shield"])
+    shielder = make_creature("Corrupted Sentinel", "Elite", TEST_CONTEXT, ["Generic_Shielder"])
+    assert shielder["shield"] == pytest.approx(plain["shield"] + 0.5 * plain["health"])
+    over = make_creature("Corrupted Sentinel", "Elite", TEST_CONTEXT, ["Generic_Overpowered"])
+    stats = es.strength_on_floor("Elite", 1, "Basic", "None", 8, 3, 0.0, kind="Corrupted Sentinel", ring="Outpost")
+    assert plain["crit"] < over["crit"] == pytest.approx(stats.crit_multiplier / 100.0)
+
+
+def test_a_creatures_energy_shield_refills_once_three_seconds_pass_without_damage(
+        constants, class_lines, slots, weapon) -> None:
+    """Unstruck, an empty shield refills to full; without "refill" it stays empty; and struck every swing, it never
+    starts refilling."""
+    empty = [one_creature(shield=0.0, max_shield=1000.0, interval=NEVER)]
+    _, left = against(empty, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[0]["shield"] == pytest.approx(1000.0)
+    _, left = against(empty, constants, class_lines, slots, weapon, gear=(1.0, 0.0),
+                      rules=CORRECTED_WITHOUT_POTION - {"refill"})
+    assert left[0]["shield"] == 0.0
+    _, left = against([one_creature(shield=500.0, max_shield=1000.0, interval=NEVER)], constants, class_lines, slots,
+                      weapon)
+    assert left[0]["shield"] == 0.0
+
+
+def test_relentless_heals_half_a_percent_of_maximum_health_a_second(constants, class_lines, slots, weapon) -> None:
+    """The project owner's 0.5% a second, never paused by damage."""
+    pack = [one_creature(health=1.0e4, max=1.0e6, interval=NEVER, mods=("Generic_Relentless",))]
+    _, left = against(pack, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[0]["health"] - 1.0e4 == pytest.approx(0.005 * 1.0e6 * FIGHT_LIMIT_SECONDS, rel=0.01)
+    _, left = against([dict(pack[0], mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[0]["health"] == 1.0e4
+
+
+def test_bloodthirsty_heals_a_tenth_of_what_it_dealt(constants, class_lines, slots, weapon) -> None:
+    """Healed and still owed together come to a tenth of the hits the character took, after its defences: one hit a
+    second, the first at the end of the first second, until the character fell."""
+    pack = [one_creature(health=1.0e5, max=1.0e6, damage=10.0, mods=("Generic_Bloodthirsty",))]
+    result, left = against(pack, constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert result["won"] is False
+    owed = left[0]["health"] - 1.0e5 + sum(owing for owing, _ in left[0]["leech"])
+    swings = int(result["seconds"] - (1.0 - STEP_SECONDS) + 1e-6) + 1
+    assert owed == pytest.approx(0.1 * 10.0 * hit_taken(constants, class_lines) * swings), (owed, swings)
+    _, left = against([dict(pack[0], mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[0]["health"] == 1.0e5
+
+
+def test_horde_leaders_death_hastens_the_others_for_five_seconds(constants, class_lines, slots, weapon) -> None:
+    """The rage from the leader's death, and a fifth off the others' seconds between attacks while it lasts."""
+    leader = one_creature(health=1.0e-9, interval=NEVER, mods=("Generic_Horde_Leader",))
+    other = one_creature(interval=NEVER)
+    _, left = against([leader, other], constants, class_lines, slots, weapon)
+    assert 5.0 <= left[1]["fast_until"] <= 6.0
+    _, left = against([dict(leader, mods=()), other], constants, class_lines, slots, weapon)
+    assert left[1]["fast_until"] < 0.0
+    assert modifier_figures()["CommanderIncreasePercent"] == 20.0
+
+
+def test_thorns_of_glass_answers_hits_and_not_the_aura(constants, class_lines, slots, weapon) -> None:
+    """Once per its attack interval for its attack damage: a creature that never swings answers once. A creature
+    that evades every blow but the aura's answers nothing, under the owner's ruling that auras do not set it off."""
+    thorns = one_creature(damage=20.0, interval=NEVER, mods=("Generic_Thorns_of_Glass",))
+    result, _ = against([thorns], constants, class_lines, slots, weapon)
+    assert result["lowest"] == pytest.approx(1.0 - 20.0 * hit_taken(constants, class_lines)
+                                             / most_health(constants, class_lines), abs=0.01)
+    assert result["lowest"] < 1.0
+    result, left = against([dict(thorns, evasion=100.0)], constants, class_lines, slots, weapon)
+    assert left[0]["health"] < 1.0e9 and result["lowest"] == 1.0
+    result, _ = against([dict(thorns, mods=())], constants, class_lines, slots, weapon)
+    assert result["lowest"] == 1.0
+
+
+def test_hellfire_aura_burns_the_character_a_tick_a_second(constants, class_lines, slots, weapon) -> None:
+    """Nine percent of the carrier's attack damage a tick: a carrier hitting for ten times the character's health
+    loses 90% of its health a tick, before its flat reduction, so it falls on the second tick, at about two seconds
+    and not one; with no aura it never hurts the character."""
+    carrier = one_creature(damage=10.0 * most_health(constants, class_lines), interval=NEVER,
+                           mods=("Demonic_Hellfire_Aura",))
+    assert modifier_figures()["HellfireAuraBurnShareOfWeaponDamage"] == 0.09
+    result, _ = against([carrier], constants, class_lines, slots, weapon)
+    assert result["won"] is False and 1.5 < result["seconds"] < 2.5
+    result, _ = against([dict(carrier, mods=())], constants, class_lines, slots, weapon)
+    assert result["lowest"] == 1.0
+
+
+def test_infernal_brand_explodes_on_the_fifth_hit_for_five_hits(constants, class_lines, slots, weapon) -> None:
+    """Every fifth hit brings five more: the character falls in about half the hits."""
+    damage = most_health(constants, class_lines) / (20.5 * hit_taken(constants, class_lines))
+    branded = one_creature(damage=damage, mods=("Demonic_Infernal_Brand",))
+    with_brand, _ = against([branded], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    without, _ = against([dict(branded, mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert 0.4 < with_brand["seconds"] / without["seconds"] < 0.65, (with_brand["seconds"], without["seconds"])
+
+
+def test_grave_touch_hits_half_again_below_half_health(constants, class_lines, slots, weapon) -> None:
+    """The second half of the character's health goes in two thirds of the hits."""
+    damage = most_health(constants, class_lines) / (20.5 * hit_taken(constants, class_lines))
+    touch = one_creature(damage=damage, mods=("Death_Grave_Touch",))
+    with_touch, _ = against([touch], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    without, _ = against([dict(touch, mods=())], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert 0.75 * without["seconds"] < with_touch["seconds"] < without["seconds"] - 2.0
+
+
+def test_undying_will_rises_once_at_half_health_with_half_again_the_damage(constants, class_lines, slots,
+                                                                          weapon) -> None:
+    """A Common Imp that falls rises as a new one at half its maximum health and 50% increased damage, carrying no
+    modifier, so it does not rise again."""
+    imp = dict(make_creature("Imp", "Common", TEST_CONTEXT, ["Death_Undying_Will"]), health=1.0e-9, interval=NEVER)
+    _, left = against([imp], constants, class_lines, slots, weapon, gear=(1.0, 1.0e-9))
+    assert len(left) == 2 and left[1]["risen"] is True and left[1]["kind"] == "Imp"
+    assert left[1]["health"] == pytest.approx(0.5 * left[1]["max"], rel=1e-3)
+    assert left[1]["increased"] == 1.5
+    _, left = against([dict(imp, mods=())], constants, class_lines, slots, weapon, gear=(1.0, 1.0e-9))
+    assert len(left) == 1
+
+
+def test_haunting_leaves_a_common_copy_at_half_health(constants, class_lines, slots, weapon) -> None:
+    """An Elite Imp that falls leaves a Common Imp with no modifiers, at half the Common's maximum health."""
+    imp = dict(make_creature("Imp", "Elite", TEST_CONTEXT, ["Death_Haunting"]), health=1.0e-9, interval=NEVER)
+    _, left = against([imp], constants, class_lines, slots, weapon, gear=(1.0, 1.0e-9))
+    assert len(left) == 2 and left[1]["copy"] is True
+    assert left[1]["rarity"] == "Common" and not left[1]["m"]
+    assert left[1]["health"] == pytest.approx(0.5 * left[1]["max"], rel=1e-3)
+    assert left[1]["max"] == pytest.approx(make_creature("Imp", "Common", TEST_CONTEXT, [])["health"])
+
+
+def test_inferno_charge_lands_at_twelve_seconds_and_leaves_a_burning_path(constants, class_lines, slots,
+                                                                          weapon) -> None:
+    """A charge of 150% that kills lands at twelve seconds. One that takes 40%, from a carrier the character kills at
+    about twenty seconds, before a second charge, leaves a path that burns about a quarter more over its four
+    seconds."""
+    most, taken = most_health(constants, class_lines), hit_taken(constants, class_lines)
+    charger = one_creature(damage=2.0 * most / (1.5 * taken), interval=NEVER, mods=("Demonic_Inferno_Charge",))
+    result, _ = against([charger], constants, class_lines, slots, weapon)
+    assert result["won"] is False and 11.5 < result["seconds"] < 12.5
+    pace = 1000.0 / seconds_to_kill(1000.0, (), constants, class_lines, slots, weapon, rules=CORRECTED_WITHOUT_POTION)
+    result, _ = against([dict(charger, damage=0.4 * most / (1.5 * taken), health=20.0 * pace)], constants,
+                        class_lines, slots, weapon)
+    assert result["won"] is True and result["lowest"] < 0.5
+    result, _ = against([dict(charger, mods=())], constants, class_lines, slots, weapon)
+    assert result["lowest"] == 1.0
+
+
+def test_soul_tether_sends_back_a_tenth_of_the_health_lost(constants, class_lines, slots, weapon) -> None:
+    """A tethered creature that never swings still hurts the character the character hits it."""
+    tethered = one_creature(interval=NEVER, mods=("Death_Soul_Tether",))
+    result, _ = against([tethered], constants, class_lines, slots, weapon)
+    assert result["lowest"] < 0.9
+    result, _ = against([dict(tethered, mods=())], constants, class_lines, slots, weapon)
+    assert result["lowest"] == 1.0
+
+
+def test_final_curse_costs_health_for_each_skill_used_for_five_seconds(constants, class_lines, slots,
+                                                                       weapon) -> None:
+    """The cursed carrier falls to the first blow; each skill the character uses in the next five seconds costs it 5%
+    of its maximum health, and nothing else hurts it."""
+    cursed = one_creature(health=1.0e-9, interval=NEVER, mods=("Death_Final_Curse",))
+    result, _ = against([cursed, one_creature(interval=NEVER)], constants, class_lines, slots, weapon,
+                        use_skills=True)
+    share = 0.05 * hit_taken(constants, class_lines)
+    assert 1.0 - 10 * share < result["lowest"] < 1.0 - 0.9 * share
+    result, _ = against([dict(cursed, mods=()), one_creature(interval=NEVER)], constants, class_lines, slots, weapon,
+                        use_skills=True)
+    assert result["lowest"] == 1.0
+
+
+def test_sacrificial_bond_shares_the_carriers_damage_with_its_ally(constants, class_lines, slots, weapon) -> None:
+    """Every blow strikes the carrier alone; the ally loses as much as the carrier keeps."""
+    rules = CORRECTED_WITHOUT_POTION - {"area", "aura"}
+    carrier = one_creature(health=1.0e6, interval=NEVER, mods=("Demonic_Sacrificial_Bond",))
+    ally = one_creature(health=1.0e6, interval=NEVER)
+    _, left = against([carrier, ally], constants, class_lines, slots, weapon, rules=rules)
+    assert 1.0e6 - left[0]["health"] > 0.0
+    assert 1.0e6 - left[1]["health"] == pytest.approx(1.0e6 - left[0]["health"])
+    _, left = against([dict(carrier, mods=()), ally], constants, class_lines, slots, weapon, rules=rules)
+    assert left[1]["health"] == 1.0e6
+
+
+def test_infernal_sacrifice_eats_an_ally_at_six_seconds(constants, class_lines, slots, weapon) -> None:
+    """The ally dies, the carrier heals a quarter of its own maximum health and is hastened for eight seconds."""
+    carrier = one_creature(health=100.0, max=1000.0, interval=NEVER, mods=("Demonic_Infernal_Sacrifice",))
+    ally = one_creature(interval=NEVER)
+    _, left = against([carrier, ally], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[1]["health"] == 0.0
+    assert left[0]["health"] == pytest.approx(100.0 + 0.25 * 1000.0)
+    assert 13.5 < left[0]["fast_until"] < 14.5
+    _, left = against([dict(carrier, mods=()), ally], constants, class_lines, slots, weapon, gear=(1.0, 0.0))
+    assert left[1]["health"] > 0.0
+
+
+def seconds_to_kill(health: float, pack_mods: tuple, constants, class_lines, slots, weapon, *, rules,
+                    second: dict | None = None) -> float:
+    """How long the character takes to kill a creature of `health` carrying `pack_mods`, by basic swings."""
+    pack = [one_creature(health=health, interval=NEVER, mods=pack_mods)] + ([second] if second else [])
+    result, _ = against(pack, constants, class_lines, slots, weapon, rules=rules)
+    assert result["won"] is True
+    return result["seconds"]
+
+
+def test_spectral_shift_empties_every_blow_from_fifteen_to_twenty_seconds(constants, class_lines, slots,
+                                                                          weapon) -> None:
+    """A creature that takes 22 seconds to kill takes about five more when it shifts out at fifteen."""
+    rules = CORRECTED_WITHOUT_POTION
+    pace = 1000.0 / seconds_to_kill(1000.0, (), constants, class_lines, slots, weapon, rules=rules)
+    plain = seconds_to_kill(22.0 * pace, (), constants, class_lines, slots, weapon, rules=rules)
+    shifting = seconds_to_kill(22.0 * pace, ("Death_Spectral_Shift",), constants, class_lines, slots, weapon,
+                               rules=rules)
+    assert 4.0 < shifting - plain < 6.5, (plain, shifting)
+
+
+def test_beguiling_stops_the_characters_direct_blows_two_seconds_in_ten(constants, class_lines, slots,
+                                                                         weapon) -> None:
+    """Basic swings are direct; a creature that charms whoever strikes it takes longer to kill by them."""
+    rules = CORRECTED_WITHOUT_POTION - {"aura"}
+    pace = 1000.0 / seconds_to_kill(1000.0, (), constants, class_lines, slots, weapon, rules=rules)
+    plain = seconds_to_kill(30.0 * pace, (), constants, class_lines, slots, weapon, rules=rules)
+    charming = seconds_to_kill(30.0 * pace, ("Demonic_Beguiling",), constants, class_lines, slots, weapon,
+                               rules=rules)
+    assert 1.15 * plain < charming < 1.35 * plain, (plain, charming)
+
+
+def test_unholy_sigils_hold_an_ally_at_one_health_from_twenty_to_twenty_eight_seconds(
+        constants, class_lines, slots, weapon) -> None:
+    """The ally that would fall at 24 seconds stands until the sigil ends at 28; the caster's own does not cover it."""
+    rules = CORRECTED_WITHOUT_POTION - {"area", "aura"}
+    pace = 1000.0 / seconds_to_kill(1000.0, (), constants, class_lines, slots, weapon, rules=rules)
+    caster = one_creature(health=2.0 * pace, interval=NEVER, mods=("Demonic_Unholy_Sigils",))
+    plain = seconds_to_kill(24.0 * pace, (), constants, class_lines, slots, weapon, rules=rules,
+                            second=dict(caster, mods=()))
+    held = seconds_to_kill(24.0 * pace, (), constants, class_lines, slots, weapon, rules=rules, second=caster)
+    assert 2.5 < held - plain < 5.0, (plain, held)
+
+
+def test_mortal_reminder_stops_the_characters_healing_after_each_hit(constants, class_lines, slots, weapon) -> None:
+    """Hit every two seconds, a character that cannot heal for four after each hit falls sooner, its potion
+    included."""
+    damage = most_health(constants, class_lines) / (12.0 * hit_taken(constants, class_lines))
+    reminder = one_creature(damage=damage, interval=2.0, mods=("Death_Mortal_Reminder",))
+    held, _ = against([reminder], constants, class_lines, slots, weapon, rules=CORRECTED_MODEL, gear=(1.0, 0.0))
+    healed, _ = against([dict(reminder, mods=())], constants, class_lines, slots, weapon, rules=CORRECTED_MODEL,
+                        gear=(1.0, 0.0))
+    assert held["won"] is False and held["seconds"] < healed["seconds"] - 4.0, (held["seconds"], healed["seconds"])
+
+
+# ---------------------------------------------------------------------------
 # THE GUARD ON TIER 1'S CREATURE DAMAGE, since issue #2749.
 #
 # The owner ruled on 2026-11-18 to "make the first levels much cheaper ... Then re-set tier 1 enemy damage so a
@@ -1385,7 +2119,7 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
     dungeon (`source`, which the simulation draws as the game does: one of the run's living Cataclysms, evenly,
     `UCataclysmEmpireRun`), seeded by the dungeon's `pack_key`. `sender_weights`, when given, draws the sender instead,
     at those weights, for a sensitivity measurement. Otherwise each floor fights ten Common Imps. `gear` passes to
-    `fight`."""
+    `fight`; when it is callable it is asked for the floor's level's, since a played character's gear grows with it."""
     from cataclysm_sim import enemy_stats as es
 
     rules = FIGHT_MODEL if fight_model is None else frozenset(fight_model)
@@ -1402,9 +2136,9 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
         if "kinds" in rules:
             pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                              subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
-                             first_tier_scale=first_tier_scale)
+                             first_tier_scale=first_tier_scale, modifiers="modifiers" in rules)
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
-                           constants=constants, pack=pack, gear=gear)
+                           constants=constants, pack=pack, gear=gear(level) if callable(gear) else gear)
         else:
             imp = es.strength_on_floor("Common", 1, dungeon_type, dungeon.subtype, dungeon.floors, floor,
                                        dungeon.modifier_score, kind="Imp", ring=ring)
@@ -1412,7 +2146,8 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
             if first_tier_scale is not None:
                 damage = damage / es.damage_scale(1, ring) * first_tier_scale
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=fight_model,
-                           constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)), gear=gear)
+                           constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)),
+                           gear=gear(level) if callable(gear) else gear)
         lows.append((level, result["lowest"]))
         if result["won"] is not True:
             return {"won": False, "lost_on": floor, "left": 0.0, "level": level, "lows": lows}
