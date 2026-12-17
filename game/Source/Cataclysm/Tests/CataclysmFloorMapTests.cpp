@@ -18,8 +18,14 @@
 #include "Empire/CataclysmDungeonKind.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Empire/CataclysmRoster.h"
+#include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/GameModeBase.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Interface/CataclysmFloorMapShots.h"
+#include "Player/CataclysmPlayerController.h"
+#include "TimerManager.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestRun.h"
 #include "Framework/Application/NavigationConfig.h"
@@ -1545,6 +1551,59 @@ bool FCataclysmFloorMapMarkedOnce::RunTest(const FString&)
 							Objectives.Marks.Num(), *MarksLine(Objectives.Marks)));
 	TestEqual(TEXT("**one mark for each creature named, the boss once**"), Objectives.Marks.Num(), Named.Num());
 	TestTrue(TEXT("and the boss is marked where it stands"), HasMarkAt(Objectives.Marks, CellPositionOf(Mode, Boss)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmFloorMapShotsCommand,
+	"Cataclysm.FloorMap.TheShotsCommandOpensTheMapAndSetsATimerPerShot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmFloorMapShotsCommand::RunTest(const FString&)
+{
+	// THE DEVELOPMENT COMMAND THE SCREENSHOT WINDOW DRIVES, typed as the console types it: two numbers open the map and
+	// set two timers; a nought is refused whole, setting none and leaving the map as it was. NO TIMER IS LET FIRE, so
+	// no capture is asked for under -nullrhi.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	World->SetGameInstance(NewObject<UGameInstance>(GEngine));
+	FURL WithTheGameMode;
+	WithTheGameMode.AddOption(TEXT("game=/Script/Engine.GameModeBase"));
+	World->SetGameMode(WithTheGameMode);
+	ACataclysmPlayerController* Controller = World->SpawnActor<ACataclysmPlayerController>();
+	if (!TestNotNull(TEXT("set-up: a Cataclysm player controller"), Controller)
+		|| !TestTrue(TEXT("set-up: it is the world's first"), World->GetFirstPlayerController() == Controller)
+		|| !TestFalse(TEXT("set-up: its map starts hidden"), Controller->IsFloorMapShown()))
+	{
+		return false;
+	}
+	Controller->SetActorTickEnabled(false);
+
+	FStringOutputDevice Output;
+	IConsoleManager::Get().ProcessUserConsoleInput(TEXT("Cataclysm.FloorMapShots 0"), Output, World);
+	TestFalse(TEXT("CONTROL: a nought is refused, and the map is left hidden"), Controller->IsFloorMapShown());
+	TestEqual(TEXT("CONTROL: and no timer is set"), CataclysmFloorMapShots::LastTimersForTests().Num(), 0);
+
+	IConsoleManager::Get().ProcessUserConsoleInput(TEXT("Cataclysm.FloorMapShots 5 10"), Output, World);
+	AddInfo(FString::Printf(TEXT("SHOTS COMMAND: %s"), *Output.Replace(TEXT("\n"), TEXT(" | "))));
+	TestTrue(TEXT("**the map is shown**"), Controller->IsFloorMapShown());
+	const TArray<FTimerHandle>& Timers = CataclysmFloorMapShots::LastTimersForTests();
+	if (!TestEqual(TEXT("**two timers, one for each number**"), Timers.Num(), 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the first is pending"), World->GetTimerManager().IsTimerActive(Timers[0]));
+	TestTrue(TEXT("and the second"), World->GetTimerManager().IsTimerActive(Timers[1]));
+	TestEqual(TEXT("the first fires in five seconds"), World->GetTimerManager().GetTimerRemaining(Timers[0]), 5.0f, 0.01f);
+	TestEqual(TEXT("the second in ten"), World->GetTimerManager().GetTimerRemaining(Timers[1]), 10.0f, 0.01f);
+	for (FTimerHandle Handle : Timers)
+	{
+		World->GetTimerManager().ClearTimer(Handle);
+	}
 	return true;
 }
 
