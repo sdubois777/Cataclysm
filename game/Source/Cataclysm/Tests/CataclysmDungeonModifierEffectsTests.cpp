@@ -14933,6 +14933,17 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
+	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL. At tier 1 the Herald and Legendary cut of
+	// 2026-12-16 halves a Legendary guard, and a summoned guard is its kind's Common figures raised to its rung rather
+	// than built from its rung's score, so on floor 1 it had 19.89 against the Elite's 34.69 (measured 2026-12-17, the
+	// PARTS lines below). The coordinator ruled the pin on 2026-12-17; the summoned guard's Common base went to the
+	// owner as a finding. `Cataclysm.EnemyStrength.` tests the cut itself.
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+
 	const auto CreaturesNow = [World]()
 	{
 		TArray<ACataclysmEnemyCharacter*> Found;
