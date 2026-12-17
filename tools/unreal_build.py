@@ -101,7 +101,10 @@ GAME_DIR = REPO_ROOT / "game"
 PROJECT_FILE = GAME_DIR / "Cataclysm.uproject"
 TEST_LOG = GAME_DIR / "Saved" / "Logs" / "Cataclysm.log"
 
-ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.9"))
+#: THE ONE PLACE THE ENGINE'S LOCATION IS SET. Every tool and test that reads the installed engine takes it from here,
+#: so a move of the install changes one line. `UE_ROOT` overrides it. The default is where the owner installed 5.9.0 on
+#: 2026-12-17: under the user folder, not under Program Files.
+ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Users\iamst\Epic Games\UE_5.9"))
 BUILD_BATCH_FILE = ENGINE_ROOT / "Engine" / "Build" / "BatchFiles" / "Build.bat"
 EDITOR_CMD = ENGINE_ROOT / "Engine" / "Binaries" / "Win64" / "UnrealEditor-Cmd.exe"
 

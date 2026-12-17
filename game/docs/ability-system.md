@@ -123,7 +123,7 @@ Four automation tests cover the attribute defaults, damage routing through the
 meta attribute, health clamping at both ends, and the max health floor:
 
 ```
-"C:\Program Files\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" ^
+"C:\Users\iamst\Epic Games\UE_5.9\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" ^
   <path>\Cataclysm.uproject ^
   -ExecCmds="Automation RunTests Cataclysm.AbilitySystem" ^
   -unattended -nopause -nosplash -nullrhi ^

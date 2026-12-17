@@ -21,14 +21,15 @@ configparser keeps one value per key.
 
 from __future__ import annotations
 
-import os
 import pathlib
+import sys
 
 import pytest
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENGINE_INI = REPO_ROOT / "game" / "Config" / "DefaultEngine.ini"
-ENGINE_ROOT = pathlib.Path(os.environ.get("UE_ROOT", r"C:\Program Files\Epic Games\UE_5.9"))
+sys.path.insert(0, str(REPO_ROOT / "tools"))
+from unreal_build import ENGINE_ROOT  # noqa: E402
 BASE_ENGINE_INI = ENGINE_ROOT / "Engine" / "Config" / "BaseEngine.ini"
 
 SECTION = "[/Script/WindowsTargetPlatform.WindowsTargetSettings]"
