@@ -2,7 +2,12 @@
 
 #include "Interface/CataclysmFloorMap.h"
 
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonModifierEffects.h"
+#include "Dungeon/CataclysmDungeonStairs.h"
+#include "Dungeon/CataclysmFloorObject.h"
 #include "Dungeon/CataclysmFloorPlan.h"
 #include "EngineUtils.h"
 #include "Items/CataclysmDropRoll.h"
@@ -12,6 +17,7 @@
 const TCHAR* UCataclysmFloorMap::FloorHex = TEXT("D8D2C4");
 const TCHAR* UCataclysmFloorMap::PlayerHex = TEXT("FFFFFF");
 const TCHAR* UCataclysmFloorMap::ExitHex = TEXT("F0B040");
+const TCHAR* UCataclysmFloorMap::ObjectiveHex = TEXT("E05050");
 
 bool UCataclysmFloorMap::LineOfSight(const FCataclysmFloorPlan& Plan, FIntPoint From, FIntPoint To)
 {
@@ -234,4 +240,139 @@ void UCataclysmFloorMap::DiamondCorners(const FVector2D& Centre, float SizePx, F
 	OutCorners[1] = Centre + FVector2D(Half, 0.0f);
 	OutCorners[2] = Centre + FVector2D(0.0f, Half);
 	OutCorners[3] = Centre + FVector2D(-Half, 0.0f);
+}
+
+bool UCataclysmFloorMap::ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor)
+{
+	return bStairsStand && (bCellSeen || SecondsOnTheFloor >= StairsRevealSeconds);
+}
+
+FCataclysmFloorMapStairs UCataclysmFloorMap::StairsToMark(const ACataclysmDungeonGameMode& Mode)
+{
+	FCataclysmFloorMapStairs Marked;
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	const ACataclysmDungeonStairs* Standing = Mode.Stairs.Get();
+	if (!Floor || !Floor->IsBuilt() || !IsValid(Standing))
+	{
+		return Marked;
+	}
+	// FROM THE STAIRS ACTOR, NOT THE PLAN'S EXIT: the two are the same cell on an ordinary floor, and a cleared Horde
+	// arena's stairwell stands in its middle (`ClearedArenasStairwellCell`), where the plan's exit is not.
+	Marked.CellPosition = Floor->CellPositionOfWorld(Standing->GetActorLocation());
+	const FIntPoint Cell(FMath::RoundToInt(Marked.CellPosition.X), FMath::RoundToInt(Marked.CellPosition.Y));
+	Marked.bShown = ShowsTheStairs(true, IsSeen(Floor->GetPlan(), Floor->SeenCells(), Cell), Mode.SecondsOnThisFloor());
+	Marked.bSealed = Mode.StairsSealedBy().Num() > 0;
+	return Marked;
+}
+
+bool UCataclysmFloorMap::ShowsTheArrow(int32 StillNeeded)
+{
+	return StillNeeded > 0 && StillNeeded <= ArrowAtOrBelow;
+}
+
+FCataclysmFloorMapObjectives UCataclysmFloorMap::ObjectivesToMark(const ACataclysmDungeonGameMode& Mode,
+																 const FVector2D& PlayerCell)
+{
+	using Effects = UCataclysmDungeonModifierEffects;
+	using GameMode = ACataclysmDungeonGameMode;
+
+	FCataclysmFloorMapObjectives Objectives;
+	const ACataclysmDungeonFloor* Floor = Mode.CurrentFloor.Get();
+	if (!Floor || !Floor->IsBuilt())
+	{
+		return Objectives;
+	}
+
+	// ONLY WHILE ITS RULE HOLDS THE STAIRS, so a creature that is a boss or a bearer by its kind but holds nothing -- a
+	// Horde arena's boss, whose arena has no stairs to seal (`FloorBossGuardsTheStairsHere`) -- is not marked.
+	const TArray<FName> Sealing = Mode.StairsSealedBy();
+	const auto Seals = [&Sealing](const TCHAR* Key) { return Sealing.Contains(FName(Key)); };
+	const auto Mark = [&Objectives, Floor](const AActor* Thing)
+	{
+		if (IsValid(Thing))
+		{
+			Objectives.Marks.Add(Floor->CellPositionOfWorld(Thing->GetActorLocation()));
+		}
+	};
+	if (Seals(Effects::InfernalSealsKey))
+	{
+		for (const ACataclysmEnemyCharacter* Bearer : Mode.InfernalSealBearersNow())
+		{
+			Mark(Bearer);
+		}
+	}
+	if (Seals(Effects::SanctionedPassageKey))
+	{
+		Mark(Mode.DivineGateNow());
+	}
+	if (Seals(GameMode::HeavenlyCoreSealKey))
+	{
+		Mark(Mode.HeavenlyCoreNow());
+	}
+	if (Seals(GameMode::CataclysmBossSealKey))
+	{
+		Mark(Mode.CataclysmBossNow());
+	}
+	if (Seals(GameMode::RiftAltarsSealKey))
+	{
+		for (const ACataclysmEnemyCharacter* Altar : Mode.RiftAltarsStandingNow())
+		{
+			Mark(Altar);
+		}
+	}
+	if (Seals(GameMode::RiftBossSealKey))
+	{
+		Mark(Mode.RiftBossNow());
+	}
+	if (Seals(GameMode::FloorBossSealKey))
+	{
+		Mark(Mode.FloorBossNow());
+	}
+
+	// THE ARROW, towards the counted creature nearest the player, once few enough are left.
+	TArray<ACataclysmEnemyCharacter*> Counted;
+	Objectives.StillNeeded = Mode.KillsStillNeededForTheStairs(Counted);
+	if (!ShowsTheArrow(Objectives.StillNeeded))
+	{
+		return Objectives;
+	}
+	double Nearest = TNumericLimits<double>::Max();
+	for (const ACataclysmEnemyCharacter* Creature : Counted)
+	{
+		if (!IsValid(Creature))
+		{
+			continue;
+		}
+		const FVector2D At = Floor->CellPositionOfWorld(Creature->GetActorLocation());
+		const double Distance = FVector2D::DistSquared(At, PlayerCell);
+		if (Distance < Nearest)
+		{
+			Nearest = Distance;
+			Objectives.bArrow = true;
+			Objectives.ArrowToward = At;
+		}
+	}
+	return Objectives;
+}
+
+FVector2D UCataclysmFloorMap::EdgePointToward(const FVector2D& CellPosition, const FVector2D& PlayerCell,
+											  const FCataclysmFloorMapLayout& Layout)
+{
+	const FVector2D Offset = ScreenOf(CellPosition, PlayerCell, Layout) - Layout.Centre;
+	const double Furthest = FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y));
+	if (Furthest <= UE_KINDA_SMALL_NUMBER)
+	{
+		return Layout.Centre;
+	}
+	return Layout.Centre + Offset * (Layout.HalfSide / Furthest);
+}
+
+void UCataclysmFloorMap::ChevronCorners(const FVector2D& Tip, const FVector2D& Centre, float SizePx,
+										FVector2D OutCorners[3])
+{
+	const FVector2D Out = (Tip - Centre).GetSafeNormal();
+	const FVector2D Side(-Out.Y, Out.X);
+	OutCorners[0] = Tip;
+	OutCorners[1] = Tip - Out * SizePx + Side * (SizePx * 0.6f);
+	OutCorners[2] = Tip - Out * SizePx - Side * (SizePx * 0.6f);
 }

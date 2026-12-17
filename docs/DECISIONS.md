@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — The floor map shows the stairs after five minutes, and marks what still holds them
+
+**What happened.** The owner, 2026-12-16: "I think after 5 minutes on a floor we should show where the stairs are. And
+for other mandatory things like killing altars in rift dungeons or seal bearers etc we should show where they are or the
+general direction on the map. I'll leave the implementation to you, just make sure it looks good and works." Until then
+the Tab map (`UCataclysmFloorMap`, `ACataclysmHUD::DrawFloorMap`) showed the stairs only once their cell had been seen,
+and showed nothing of what seals them.
+
+**The rulings.**
+
+- **Direction only, for the rules that wait on a count** (the owner, asked through the coordinating session,
+  2026-12-16): "When 5 or fewer remain, an arrow at the map's edge points towards the nearest one, without marking exact
+  spots." The rules that wait on a count are Blood Gates, Lightforged Walls, the dark floor, and a Horde arena's last
+  wave, which holds its stairwell shut.
+- **The floor's clock is saved** (the coordinating session, 2026-12-16), for the reason issue #3242 gave for the three
+  hunters' waits: a load that started it again would hide the stairs for a second five minutes. One float,
+  `FCataclysmSavedFloorRuleState::FloorSecondsOnThisFloor`, default nought, no save-version bump. **Rule of Chaos's
+  60-second seal reads the same clock, so a load no longer starts that seal again either. Ruled correct.**
+- **When two count rules hold the stairs at once** (judgement D2, the coordinating session, 2026-12-16): one arrow,
+  shown only when every count rule still holding the stairs is within five, pointing at the nearest creature any of them
+  counts. `ACataclysmDungeonGameMode::KillsStillNeededForTheStairs` answers the largest figure, not the sum.
+
+**What the map does now.**
+
+- **The stairs** are shown once their cell has been seen, or once the floor's own clock (`SecondsOnThisFloor`) reaches
+  300 seconds (`StairsRevealSeconds`), seen or not. The clock is counted in the game mode's `Tick`, which does not run
+  while the game is paused, so the five minutes are five minutes of play. The stairs are read from the stairs actor, not
+  the plan's exit, so a cleared Horde arena's stairwell is shown in the arena's middle where it stands, and no stairs are
+  shown while none stand. **An outline square while something seals them** (`StairsSealedBy` is not empty), the filled
+  square once they are open.
+- **An X, colour E05050, where each named thing that must be slain or destroyed stands**, only while its rule is among
+  `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
+  it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
+  Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`).
+- **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
+  (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
+  "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no
+  creature's place. Blood Gates' figure is the kills still needed, `BloodGatesOpenAt(placed) - slain`, and its creatures
+  are those `CountsTowardsTheBloodGates`; Lightforged Walls' and the dark floor's are the floor's own standing
+  (`IsOneOfTheFloorsOwnStanding`); a Horde last wave's are its creatures alive and still to arrive.
+- **The Death Lair's Cursed Abomination** stands in the lair's last Horde wave (`MakeTheCursedAbomination` is called only
+  on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
+- **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
+  stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
+- **A legend under the square**: a filled square "Stairs", an X "Objective", a diamond "Legendary". THE SHAPES ARE DRAWN,
+  NOT TYPED (judgement D1, accepted 2026-12-16): the HUD uses the engine's font, and whether it holds those characters
+  could not be checked before the map was seen.
+
+**Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
+the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
+and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
+marking them shows the stairs' area before five minutes, accepted.
+
+**Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
+
+- **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit
+  icon" (maxroll.gg/d4/news/diablo-4-patch-1-3-4-notes). A tracked objective gets "a path or direction marker on the
+  minimap to guide you to the objective" (diamondlobby.com/diablo/diablo-4/how-to-track-objectives-diablo-4/).
+- **Path of Exile 2** revealed rares by a count: 0.1.0c, "when there are 200 Monsters remaining (previously 50)"
+  (maxroll.gg/poe2/news/early-access-post-launch-feedback). Its director later: "Finding straggling rares turns into
+  chasing minimap icons around" (pcgamesn.com, 2025-09-26), and of rare icons, "That is a feature I highly regret ever
+  having had" (frvr.com, 2025-12-10).
+- **Last Epoch** directs the player to rares hunted as an objective as they move: "they are now a moving target"
+  (forum.lastepoch.com/t/monolith-overhaul/37245, 2021).
+- **Grim Dawn** (a player's reply, not the developer): near a quest location "a star will appear on the mini-map"
+  (forums.crateentertainment.com, 2020).
+- **CORRECTIONS TO THE PLAN'S RESEARCH**, found on the re-read: the plan said Path of Exile 2's 0.3.1 notes show icons
+  held on the minimap's edge; they do not, and their one related line removes it for one icon ("Icons for Abyss cracks
+  no longer display on the edge"). The plan said Last Epoch's other objectives use the quest arrow; the page says that
+  of the objectives before the change. Neither changes a ruling.
+- **What the research settles**: the exit as an exact icon, and a mark that follows a moving target. **What it does
+  not**: no game found shows the exit on a timer, so the five minutes are the owner's own rule; and holding a mark at the
+  map's edge was already this map's rule (2026-11-21) and is not taken from a source. Path of Exile 2's reveal by
+  monsters remaining is the nearest precedent for the arrow, and its director's regret about chasing many moving icons
+  supports the owner's "Direction only".
+
+---
+
 ## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
 
 **What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's

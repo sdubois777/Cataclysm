@@ -151,7 +151,9 @@ private:
 	/**
 	 * The map of the current floor, when the player has it shown. Issue #2805. Every judgement is a static on
 	 * `UCataclysmFloorMap`; this draws: the seen floor as one rectangle a run, clipped to the map's square, the stairs
-	 * once seen, and the player at the centre. Nothing is drawn while a full screen is open.
+	 * once seen or after five minutes on the floor, what still holds them and the direction arrow (the owner's request
+	 * of 2026-12-16), Legendary drops, the player at the centre, and a legend under the square. Nothing is drawn while
+	 * a full screen is open.
 	 */
 	void DrawFloorMap();
 

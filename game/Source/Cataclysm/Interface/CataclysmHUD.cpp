@@ -638,14 +638,101 @@ void ACataclysmHUD::DrawFloorMap()
 		}
 	}
 
-	// THE STAIRS, ONCE THEIR CELL HAS BEEN SEEN, at the map's edge when they lie beyond it.
-	if (Map::IsSeen(Plan, Floor->SeenCells(), Plan.Exit))
+	// THE SHAPES, each drawn with `AHUD::DrawLine` or `AHUD::DrawRect`, which need no texture.
+	const auto Line = [this, Scale](const FVector2D& From, const FVector2D& To, const FLinearColor& Colour)
+	{
+		DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
+			static_cast<float>(To.Y), Colour, 2.0f * Scale);
+	};
+	const auto Square = [this, &Line](const FVector2D& At, float Size, bool bFilled, const FLinearColor& Colour)
+	{
+		const float Half = Size * 0.5f;
+		if (bFilled)
+		{
+			DrawRect(Colour, static_cast<float>(At.X) - Half, static_cast<float>(At.Y) - Half, Size, Size);
+			return;
+		}
+		const FVector2D Corners[4] = {At + FVector2D(-Half, -Half), At + FVector2D(Half, -Half),
+									  At + FVector2D(Half, Half), At + FVector2D(-Half, Half)};
+		for (int32 Edge = 0; Edge < 4; ++Edge)
+		{
+			Line(Corners[Edge], Corners[(Edge + 1) % 4], Colour);
+		}
+	};
+	const auto Cross = [&Line](const FVector2D& At, float Size, const FLinearColor& Colour)
+	{
+		const float Half = Size * 0.5f;
+		Line(At + FVector2D(-Half, -Half), At + FVector2D(Half, Half), Colour);
+		Line(At + FVector2D(-Half, Half), At + FVector2D(Half, -Half), Colour);
+	};
+	const auto Diamond = [&Line](const FVector2D& At, float Size, const FLinearColor& Colour)
+	{
+		FVector2D Corners[4];
+		Map::DiamondCorners(At, Size, Corners);
+		for (int32 Edge = 0; Edge < 4; ++Edge)
+		{
+			Line(Corners[Edge], Corners[(Edge + 1) % 4], Colour);
+		}
+	};
+	const auto Chevron = [&Line, &Layout](const FVector2D& Tip, float Size, const FLinearColor& Colour)
+	{
+		FVector2D Corners[3];
+		Map::ChevronCorners(Tip, Layout.Centre, Size, Corners);
+		Line(Corners[1], Corners[0], Colour);
+		Line(Corners[0], Corners[2], Colour);
+	};
+	// A MARK HELD AT THE EDGE CARRIES A CHEVRON JUST OUTSIDE IT, pointing away from the player, so it reads as "that
+	// way" and not as "here".
+	const auto EdgeChevron = [&Chevron, &Layout, Scale](const FVector2D& At, bool bOnTheEdge, float MarkSize,
+														const FLinearColor& Colour)
+	{
+		if (!bOnTheEdge)
+		{
+			return;
+		}
+		const float Size = Map::EdgeChevronPxAt1080 * Scale;
+		const FVector2D Out = (At - Layout.Centre).GetSafeNormal();
+		Chevron(At + Out * (MarkSize * 0.5f + Size + 2.0f * Scale), Size, Colour);
+	};
+
+	// THE STAIRS, once their cell has been seen or after five minutes on the floor: an outline while something seals
+	// them and filled once they are open, at the map's edge when they lie beyond it.
+	const FLinearColor ExitColour = UCataclysmCombatOverlay::ColourFromHex(Map::ExitHex);
+	const FCataclysmFloorMapStairs StairsMark = Map::StairsToMark(*Mode);
+	if (StairsMark.bShown)
 	{
 		bool bOnTheEdge = false;
-		const FVector2D At = Map::MarkerAt(FVector2D(Plan.Exit.X, Plan.Exit.Y), PlayerCell, Layout, bOnTheEdge);
+		const FVector2D At = Map::MarkerAt(StairsMark.CellPosition, PlayerCell, Layout, bOnTheEdge);
 		const float Size = Map::ExitMarkerPxAt1080 * Scale;
-		DrawRect(UCataclysmCombatOverlay::ColourFromHex(Map::ExitHex), static_cast<float>(At.X) - Size * 0.5f,
-			static_cast<float>(At.Y) - Size * 0.5f, Size, Size);
+		Square(At, Size, !StairsMark.bSealed, ExitColour);
+		EdgeChevron(At, bOnTheEdge, Size, ExitColour);
+	}
+
+	// WHAT STILL HOLDS THE STAIRS, the owner's request of 2026-12-16: an X where each named thing stands, and the arrow
+	// towards the nearest counted creature once few are left, with how many.
+	const FLinearColor ObjectiveColour = UCataclysmCombatOverlay::ColourFromHex(Map::ObjectiveHex);
+	const FCataclysmFloorMapObjectives Objectives = Map::ObjectivesToMark(*Mode, PlayerCell);
+	for (const FVector2D& Where : Objectives.Marks)
+	{
+		bool bOnTheEdge = false;
+		const FVector2D At = Map::MarkerAt(Where, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::ObjectiveMarkerPxAt1080 * Scale;
+		Cross(At, Size, ObjectiveColour);
+		EdgeChevron(At, bOnTheEdge, Size, ObjectiveColour);
+	}
+	if (Objectives.bArrow)
+	{
+		const FVector2D Tip = Map::EdgePointToward(Objectives.ArrowToward, PlayerCell, Layout);
+		const FVector2D Out = (Tip - Layout.Centre).GetSafeNormal();
+		const float Size = Map::ArrowPxAt1080 * Scale;
+		Chevron(Tip, Size, ObjectiveColour);
+		Chevron(Tip - Out * (Size * 0.5f), Size, ObjectiveColour);
+		const FVector2D Label = Tip - Out * (Size * 2.5f);
+		const FBox2D Measured =
+			MeasureTextCentred(TEXT("0"), static_cast<float>(Label.X), 0.0f, Map::LegendTextScale);
+		DrawTextCentred(FString::Printf(TEXT("%d left"), Objectives.StillNeeded), ObjectiveColour,
+						static_cast<float>(Label.X),
+						static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), Map::LegendTextScale);
 	}
 
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
@@ -653,16 +740,38 @@ void ACataclysmHUD::DrawFloorMap()
 	for (const FCataclysmFloorMapDrop& Mark : UCataclysmFloorMap::DropsToMark(GetWorld(), *Floor))
 	{
 		bool bOnTheEdge = false;
-		FVector2D Diamond[4];
-		Map::DiamondCorners(Map::MarkerAt(Mark.CellPosition, PlayerCell, Layout, bOnTheEdge),
-							Map::DropMarkerPxAt1080 * Scale, Diamond);
-		for (int32 Edge = 0; Edge < 4; ++Edge)
+		const FVector2D At = Map::MarkerAt(Mark.CellPosition, PlayerCell, Layout, bOnTheEdge);
+		const float Size = Map::DropMarkerPxAt1080 * Scale;
+		Diamond(At, Size, Mark.Colour);
+		EdgeChevron(At, bOnTheEdge, Size, Mark.Colour);
+	}
+
+	// THE LEGEND, under the square's left corner: each shape, then its word.
+	{
+		const FBox2D Area = Layout.Area();
+		const float Gap = Map::LegendGapPxAt1080 * Scale;
+		const float Size = Map::ExitMarkerPxAt1080 * Scale;
+		const FBox2D Line0 = MeasureTextCentred(TEXT("Stairs"), 0.0f, 0.0f, Map::LegendTextScale);
+		const float TextHeight = static_cast<float>(Line0.Max.Y - Line0.Min.Y);
+		const float Top = static_cast<float>(Area.Max.Y) + Gap;
+		const float Middle = Top + TextHeight * 0.5f;
+		float Left = static_cast<float>(Area.Min.X);
+		const FLinearColor Words = UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex);
+		const auto Entry = [&](const TCHAR* Word, TFunctionRef<void(const FVector2D&)> DrawShape)
 		{
-			const FVector2D& From = Diamond[Edge];
-			const FVector2D& To = Diamond[(Edge + 1) % 4];
-			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
-				static_cast<float>(To.Y), Mark.Colour, 2.0f * Scale);
-		}
+			DrawShape(FVector2D(Left + Size * 0.5f, Middle));
+			Left += Size + Gap;
+			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, Map::LegendTextScale);
+			DrawOutlinedText(Word, Words, Left, Top, Map::LegendTextScale);
+			Left += static_cast<float>(Measured.Max.X - Measured.Min.X) + Gap * 3.0f;
+		};
+		Entry(TEXT("Stairs"), [&](const FVector2D& At) { Square(At, Size, true, ExitColour); });
+		Entry(TEXT("Objective"), [&](const FVector2D& At) { Cross(At, Size, ObjectiveColour); });
+		Entry(TEXT("Legendary"), [&](const FVector2D& At)
+		{
+			Diamond(At, Size, UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
+															  ECataclysmRarity::Legendary));
+		});
 	}
 
 	// THE PLAYER, AT THE CENTRE, pointing the way they face: the triangle's three edges, with `AHUD::DrawLine`, which
