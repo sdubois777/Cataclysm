@@ -645,10 +645,10 @@ namespace CataclysmBossOnTheMapArenaTest
 		return FMath::RoundToInt((Multiplier - 1.0f) * 100.0f);
 	}
 
-	/** The word for the tier's best droppable rarity, which every hoard item is (slice S6). */
+	/** The word for the tier's best rarity, which every hoard item is (slice S6). */
 	FString BestRarityWord(int32 DifficultyTier)
 	{
-		return UCataclysmItemName::RarityWord(UCataclysmDropRoll::HighestDroppableRarity(DifficultyTier));
+		return UCataclysmItemName::RarityWord(UCataclysmDropRoll::TierBestRarity(DifficultyTier));
 	}
 }
 
@@ -886,7 +886,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapHoardTest,
 /**
  * The last arena's sentence ends with what its boss's hoard will hold (ruling R6 of 2026-12-05), and its figures are
  * slice S6's: the items are `FCataclysmHoard::ItemsAt` of the tier and that arena's contributions, all of the tier's
- * best droppable rarity, and the upgrades are given as a maximum, `FCataclysmHoard::UpgradesAt` and no more than the
+ * best rarity, and the upgrades are given as a maximum, `FCataclysmHoard::UpgradesAt` and no more than the
  * items, since how many the hoard gives is decided against what is worn when it drops. Two arenas, Death then Demonic,
  * at tier 1: Death's 5 Elite and Demonic's 3 Sacrificial. Demonic's 3 are 8 x 1.06 = 8.48, 8 items, up to 3 upgrades,
  * and Death's arena, not the last, names no hoard.

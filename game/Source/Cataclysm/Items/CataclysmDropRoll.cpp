@@ -274,18 +274,26 @@ ECataclysmRarity UCataclysmDropRoll::HighestUnpenalisedRarity(
 	return RarityAt(Tier - 1 + RaritiesAboveDifficulty);
 }
 
-ECataclysmRarity UCataclysmDropRoll::HighestDroppableRarity(int32 DifficultyTier)
+ECataclysmRarity UCataclysmDropRoll::TierBestRarity(int32 DifficultyTier)
 {
-	// TWO RUNGS ABOVE THE TIER'S OWN REACH, STOPPING AT THE TOP. Issue #2853.
+	// TWO RUNGS ABOVE THE TIER'S OWN REACH, STOPPING AT THE TOP. The cap of issue #2853 until 2026-12-16.
 	const int32 Reach = LadderIndex(HighestUnpenalisedRarity(DifficultyTier));
-	return RarityAt(FMath::Min(RarityCount - 1, Reach + RaritiesAboveTheReachThatDrop));
+	return RarityAt(FMath::Min(RarityCount - 1, Reach + BestRarityAboveTheReach));
+}
+
+int32 UCataclysmDropRoll::ArrivalGearLevel(const UDataTable* GearRarityTable, ECataclysmRarity Rarity,
+										   int32 RarityTier)
+{
+	// THE SMALLER OF THE RARITY'S GATE AND THE TIER'S BEST RARITY'S GATE. The owner's ruling of 2026-12-16, rule C.
+	return FMath::Min(GearLevelGateFor(GearRarityTable, Rarity),
+					  GearLevelGateFor(GearRarityTable, TierBestRarity(RarityTier)));
 }
 
 ECataclysmRarity UCataclysmDropRoll::CataclysmBossPieceRarity(int32 DifficultyTier)
 {
-	// THE NEXT TIER'S CAP, the owner's own words for it, and the last tier's own at the last tier. Issue #2853.
+	// THE NEXT TIER'S BEST, the owner's own words for it, and the last tier's own at the last tier. Issue #2853.
 	const int32 Tier = FMath::Clamp(DifficultyTier, 1, DifficultyTiers);
-	return HighestDroppableRarity(FMath::Min(Tier + 1, DifficultyTiers));
+	return TierBestRarity(FMath::Min(Tier + 1, DifficultyTiers));
 }
 
 int32 UCataclysmDropRoll::RarityTierFor(int32 DifficultyTier, ECataclysmDungeonSubType SubType)
@@ -311,8 +319,12 @@ float UCataclysmDropRoll::PenaltyAboveTheTier(ECataclysmRarity Rarity,
 		return 1.0f;
 	}
 
-	return FMath::Pow(RarityPenaltyAboveTheTier,
-					  static_cast<float>(Above));
+	// AND ONCE MORE PER RUNG ABOVE THE TIER'S BEST, the owner's choice of 2026-12-16 ("Keep tiers 2-4, cut above
+	// (Recommended)"). Zero rungs at or below the best, so nothing the cap of 2026-11-24 allowed moves.
+	const int32 AboveTheBest =
+		FMath::Max(0, LadderIndex(Rarity) - LadderIndex(TierBestRarity(DifficultyTier)));
+	return FMath::Pow(RarityPenaltyAboveTheTier, static_cast<float>(Above))
+		* FMath::Pow(RarityPenaltyAboveTheTiersBest, static_cast<float>(AboveTheBest));
 }
 
 int32 UCataclysmDropRoll::GearLevelGateFor(const UDataTable* GearRarityTable,
@@ -401,15 +413,7 @@ float UCataclysmDropRoll::DropWeightAt(const UDataTable* GearRarityTable,
 		return 0.0f;
 	}
 
-	// ABOVE THE CAP, NOTHING (issue #2853). On the weight, so every roll that
-	// reads weights follows it: the cascade stops on a rung with chance weight
-	// over the weight at or below it, and a weight of 0 is never stopped on.
 	const int32 Rung = LadderIndex(Rarity);
-	if (Rung > LadderIndex(HighestDroppableRarity(DifficultyTier)))
-	{
-		return 0.0f;
-	}
-
 	const float Change = OrdinaryFallAt(DifficultyTier) / OrdinaryFallAtTierOne;
 	// MAGIC FIND MULTIPLIES AND THE ABOVE-THE-TIER PENALTY DIVIDES. Neither
 	// touches OrdinaryWeightTotal below, which is the shaped weight only, so
@@ -876,8 +880,9 @@ void UCataclysmDropRoll::RarityDistribution(const UDataTable* GearRarityTable,
 {
 	OutShares.Init(0.0f, RarityCount);
 
-	// THE WHOLE LADDER. A rung above HighestDroppableRarity has a step chance of
-	// 0 (issue #2853), so its share is 0 and everything passes through it.
+	// THE WHOLE LADDER, every rung above 0 at every tier. The hard cap of issue
+	// #2853 gave the rungs above it a step chance of 0; the owner reversed it on
+	// 2026-12-16.
 	float Left = 1.0f;
 	for (int32 Rung = RarityCount - 1; Rung >= 1; --Rung)
 	{
@@ -897,9 +902,10 @@ ECataclysmRarity UCataclysmDropRoll::RollRarity(const UDataTable* GearRarityTabl
 												float MagicFind,
 												FRandomStream& Stream)
 {
-	// THE WHOLE LADDER, ONE DRAW A RUNG. A rung above HighestDroppableRarity has
-	// a step chance of 0 (issue #2853): its draw is still taken and always fails,
-	// so a seed whose drop was at or below the cap rolls what it rolled before.
+	// THE WHOLE LADDER, ONE DRAW A RUNG. Under the hard cap of issue #2853 a rung
+	// above it had a step chance of 0 and its draw always failed; since the cap
+	// was reversed on 2026-12-16 every rung can succeed. No draw was added or
+	// removed by either change.
 	for (int32 Rung = RarityCount - 1; Rung >= 1; --Rung)
 	{
 		if (Stream.FRand() < RarityStepChance(GearRarityTable, RarityAt(Rung),
@@ -936,16 +942,10 @@ ECataclysmRarity UCataclysmDropRoll::RollRarityAtLeast(const UDataTable* GearRar
 	{
 		Reachable += Shares[Rung];
 	}
-	if (Reachable <= 0.0f)
-	{
-		// `Lowest` IS ABOVE THE TIER'S CAP: the High Roller's Legendary at tier 1,
-		// whose cap is Masterful. The node's own minimum is given, and nothing
-		// rarer: the owner's ruling of 2026-11-24 on issue #2853, "Exception:
-		// exactly Legendary (Recommended)". Drawn once all the same, so the
-		// stream moves as it does on every other path here.
-		Stream.FRand();
-		return Lowest;
-	}
+	// EVERY RUNG HAS A SHARE ABOVE 0, so `Reachable` does too. Under the hard cap of issue #2853 a `Lowest` above the
+	// tier's cap had none, and the High Roller's Legendary at tiers 1 and 2 was given exactly, the owner's exception of
+	// 2026-11-24 "Exception: exactly Legendary (Recommended)". That exception lapsed with the cap on 2026-12-16 (the
+	// coordinating session's ruling): the node rolls Legendary or rarer at every tier.
 
 	// ONE DRAW, rarest last: the rung whose running share first passes it.
 	const float Draw = Stream.FRand() * Reachable;
@@ -2611,7 +2611,13 @@ bool UCataclysmDropRoll::RollItem(const UDataTable* BaseTable,
 		: RollRarityAtLeast(GearRarityTable, RollsRarityAt, MagicFind, LowestRarity, Stream, HighestRarity);
 
 	OutItem.Base = Base;
-	OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity);
+	// THE ARRIVAL LEVEL FOLLOWS THE TIER THE RARITY WAS ROLLED AT, not the rarity: the owner's ruling of 2026-12-16
+	// (`ArrivalGearLevel`). A RARITY GIVEN EXACTLY ARRIVES AT ITS OWN GATE, as `loot.roll_item` does with a rarity
+	// given: that is the Cataclysm Boss's piece, left as ruled on 2026-11-24 when the cap went, and a placed Boss's
+	// guaranteed items and the hoard, which are never above the tier's best and so arrive at their gate either way.
+	OutItem.GearLevel = LowestRarity == HighestRarity
+		? GearLevelGateFor(GearRarityTable, Rarity)
+		: ArrivalGearLevel(GearRarityTable, Rarity, RollsRarityAt);
 	// WHERE IT ARRIVED, for a dismantle's refund and its base stone's cap (#2848, slice S2): no draw, so no seeded drop
 	// moves.
 	OutItem.GearLevelAtDrop = OutItem.GearLevel;

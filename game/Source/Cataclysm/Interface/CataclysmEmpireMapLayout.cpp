@@ -1114,11 +1114,11 @@ FString UCataclysmEmpireMapLayout::HoardSentence(int32 DifficultyTier, const FCa
 	using namespace CataclysmArenaBossLineText;
 
 	// WHAT THE FIGHT DROPS, ASKED AS THE FIGHT ASKS IT (`ACataclysmDungeonGameMode`'s hoard, slice S6): the items, all
-	// of the tier's best droppable rarity, and of them at most the tier's guaranteed upgrades. How many ARE upgrades is
+	// of the tier's best rarity, and of them at most the tier's guaranteed upgrades. How many ARE upgrades is
 	// decided against what the player wears when the boss dies, so it is given as a maximum (ruling R6 of 2026-12-05).
 	const int32 Items = FCataclysmHoard::ItemsAt(DifficultyTier, Held);
 	const int32 Upgrades = FMath::Min(FCataclysmHoard::UpgradesAt(DifficultyTier), Items);
-	const FString Rarity = UCataclysmItemName::RarityWord(UCataclysmDropRoll::HighestDroppableRarity(DifficultyTier));
+	const FString Rarity = UCataclysmItemName::RarityWord(UCataclysmDropRoll::TierBestRarity(DifficultyTier));
 	const FString UpTo = Upgrades == 1
 		? FString(TEXT("up to 1 of them an upgrade"))
 		: FString::Printf(TEXT("up to %d of them upgrades"), Upgrades);

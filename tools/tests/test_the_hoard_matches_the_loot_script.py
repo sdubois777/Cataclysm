@@ -1,7 +1,7 @@
 """The game's hoard holds the figures `sim/analyse_boss_room_loot.py` measured. Issue #3037, slice S6.
 
 The script measures what the Cataclysm dungeon's floors drop today and sizes the hoard the last arena's boss drops in
-their place: `ROWS[tier]["hoard"]` items of the tier's best droppable rarity, `PROPOSED_UPGRADES[tier]` of them guaranteed
+their place: `ROWS[tier]["hoard"]` items of the tier's best rarity, `PROPOSED_UPGRADES[tier]` of them guaranteed
 upgrades, and `MATERIALS_KILLED` crafting materials. `FCataclysmHoard` in `game/Source/Cataclysm/Items/CataclysmHoard.h`
 holds the same figures as literals, the materials split by the creature rarity that would have dropped them. If either
 side moves alone the game drops a hoard the script did not measure.

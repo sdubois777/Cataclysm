@@ -59,7 +59,7 @@ struct CATACLYSM_API FCataclysmHoardUpgrade
  */
 struct CATACLYSM_API FCataclysmHoard
 {
-	/** The hoard's items of the tier's best droppable rarity before contributions, tiers 1 to 8. */
+	/** The hoard's items of the tier's best rarity (`UCataclysmDropRoll::TierBestRarity`) before contributions, tiers 1 to 8. */
 	static constexpr int32 ItemsByTier[8] = {8, 8, 8, 3, 1, 2, 2, 2};
 
 	/** Of those, how many are guaranteed upgrades, tiers 1 to 8. */
@@ -111,7 +111,7 @@ struct CATACLYSM_API FCataclysmHoard
 	 *
 	 * @param Worn        every slot's item, indexed by `ECataclysmGearSlot` as `UCataclysmEquipmentComponent::GetSlots`
 	 *                    holds it; a shorter array counts the missing slots as empty
-	 * @param Rarity      the hoard's rarity, the tier's best droppable
+	 * @param Rarity      the hoard's rarity, the tier's best (`TierBestRarity`)
 	 * @param Gate        that rarity's upgrade level gate (`UCataclysmDropRoll::GearLevelGateFor`)
 	 * @param Upgrades    how many guaranteed upgrades the tier gives
 	 * @param BaseTable   the item bases, for a worn weapon's type and hands; null reads every weapon as one-handed of

@@ -107,6 +107,253 @@ that the chosen-affix craft always adds an affix at tier 1 ("you can't just go f
 
 ---
 
+## 2026-12-16 — Every rarity drops at every tier again, and a drop's upgrade level follows the tier, not its rarity
+
+Reverses "2026-11-24 — A hard cap on how rare a drop can roll: rarity number tier + 3, so tier 1 drops nothing above
+Masterful (#2853)" below. That entry replaced "2026-08-23 — Every gear rarity drops at every difficulty tier; the cap
+becomes a penalty", whose rule for which rarities drop comes back here; what a drop arrives at is new.
+
+### The ruling
+
+**The project owner, 2026-12-16, chosen option verbatim: "Rarity drops, strength by tier (Recommended)".** Any rarity
+can drop at any tier. The upgrade level a drop arrives at follows the tier, not the rarity. The owner on the cap:
+"kinda ruins the loot chase and dopamine hits and makes grinding the dungeons boring since you're just trying to run
+through them to fight the boss", and on the shape wanted: "base drop rates across all rarities, and then scale them by
+tier towards the more rare end".
+
+### What the genre does (read 2026-12-16)
+
+- **Path of Exile** (poedb.tw, Item_Level): an item's level comes from the monster that dropped it, "Normal monsters drop
+  items with a level equal to the monster level of the area", and its affixes are gated by item level. Rarity is not
+  gated; "The item level does not affect the possible unique items". So a shallow rare is a real rare with shallow
+  affixes.
+- **Last Epoch** (maxroll.gg, gear walkthrough): rarity is how many affixes an item has ("Rare has 3-4 affixes"), and
+  strength is in the affixes' tiers ("Each affix has a tier attached to it that determines how powerful it is").
+- **Diablo IV** (news.blizzard.com, Season 4 patch notes): item power follows the monster's level, "Legendary items
+  dropped from enemies over Level 95 ... 925 Item Power", and some uniques "have a chance to appear starting in World
+  Tier I and II".
+
+**What the research settles:** in all three, rarity and strength are separate axes, and the area's level sets strength.
+**What it does not settle, and is a judgement:** this game's strength axis for a drop is its upgrade level, which the
+genre does not have in this form. How far a tier lets a drop arrive is rule C below, the coordinating session's
+judgement on 2026-12-16, not something read off another game. A PC Gamer article on Diablo IV could not be read, so it
+is not cited.
+
+### Rule C: the arrival level
+
+**A drop arrives at the smaller of its rarity's upgrade gate and the gate of the tier's best rarity**, read at the tier
+its rarity was rolled at. The tier's best rarity is rarity number tier + 3, stopping at Cataclysmic: the old cap, kept as
+a figure (`tier_best_rarity` / `TierBestRarity`, `BEST_RARITY_ABOVE_THE_REACH` / `BestRarityAboveTheReach` = 2 rungs
+above the reach).
+
+| Difficulty tier | Tier's best | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 1 | Masterful | +0 | +0 | +0 | +0 |
+| 2 | Legendary | +4 | +4 | +4 | +4 |
+| 3 | Mythical | +4 | +6 | +6 | +6 |
+| 4 | Ascendant | +4 | +6 | +8 | +8 |
+| 5 to 8 | Cataclysmic | +4 | +6 | +8 | +10 |
+
+Everyday to Masterful arrive at +0 everywhere, as before. A drop at or below its tier's best arrives where it always did.
+In the Power Score the gear term is 2 x rarity number x (1 + upgrade level); a tier 1 Cataclysmic at +0 is 16 against
+the tier 1 reference piece's 8, where at +10 it was 176. **The owner's two tier 1 Cataclysmic pieces of 2026-11-23 and
+2026-11-24 would now arrive at +0.**
+
+**A rarity given exactly arrives at its own gate** (lowest and highest rarity the same in `RollItem`; `rarity=` given to
+`loot.roll_item`). That is how **the Cataclysm Boss's piece** arrives, unchanged: the next tier's best, Legendary at +4 at
+tier 1. `SpawnTheCataclysmBossesPieceFor` now passes the piece as both its lowest and its highest rarity, because with no
+cap a roll from the piece up could otherwise give a rarer item. A placed Boss's guaranteed items and the hoard are never
+above the tier's best, so they arrive at their gate either way.
+
+**A Cow Level** rolls at the next tier's chances (2026-12-04, #3153) and its arrival is read at that tier too: a tier 1
+Cow Level's Legendary arrives at +4, an ordinary tier 1 floor's at +0.
+
+### How rare: the halving stays, and a divisor of 5 per rung above the tier's best
+
+**The project owner, 2026-12-16, verbatim**, after seeing how often a tier 1 Legendary would drop with no cap: "we
+shouldn't be giving them a legendary in most dungeons on t1. I was thinking maybe 1 in every 8-10 dungeons for
+legendary", and "I want mythical and above to be extremely rare in t1. It's ok if players almost never see them". Shown
+the two shapes below, the owner chose, option verbatim: **"Keep tiers 2-4, cut above (Recommended)".** The coordinating
+session had first kept the penalty at 2.0 alone, and withdrew that after the first of those sentences.
+
+**What was built.** `RARITY_PENALTY_ABOVE_THE_TIER` / `RarityPenaltyAboveTheTier` stays 2.0 per rung above the tier's
+reach (rarity number tier + 1). A new constant, `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` / `RarityPenaltyAboveTheTiersBest`
+= 5, divides a rarity once more for each rung it sits above the tier's best (rarity number tier + 3, the old cap). It
+touches no weight at or below the best, so every rarity the cap allowed keeps the cascade step chance it had under the
+cap, exactly; its share is the capped share times one minus the small share above the best (0.0136% at tier 1 with no
+magic find). Tiers 5 to 8 have nothing above their best and do not move at all. **5 is the rounded solve of 5.17**, the
+value that put a tier 1 Legendary at exactly one in 9.0 Outposts in play; 5 gives one in 8.7.
+
+**The other shape, not chosen: one penalty for every rung, solved to 3.52.** It also gives a tier 1 Legendary every 9.0
+Outposts, but it makes drops the cap allowed rarer at tiers 2 to 4: a tier 2 Legendary from every 1.0 Outposts to every
+3.0, a tier 3 Mythical from every 4.1 to 12.6, and tier 2's Masterful share from 2.99% to 1.72%.
+
+**How the figures were made.** The model's expected values from `loot.py`: an Outpost is 7.5 floors and a 50-floor
+dungeon 50, 257.5 creatures a floor, every creature killed, loot quantity 100, no magic find of the player's own, Power
+Score gap factor 1, the last floor's Boss's ordinary drop counted. That is 451 gear items an Outpost and 2,992 in 50
+floors. Then corrected for play: the game logs no drop lines, so two of the owner's packaged logs were read for kills
+(copied out of the owner's logs folder first, which was not written to). Kills a floor were 107 to 178 against the
+model's 257.5; one dungeon spawned 272 a floor and the owner killed about 62%. Gear drops worked out from those kills,
+divided by the model's, were 0.66, 0.69 (a 7-floor dungeon), 0.44 (5 floors), 0.53 (25) and 0.41 (23). **An Outpost's
+figures are multiplied by 1.5 and a 50-floor dungeon's by 2.13** (one over the mean of 0.53 and 0.41).
+
+**Its limits.** Five dungeons in two logs. The three short dungeons alone give factors from 1.45 to 2.3 (mean 1.68): at
+1.68 every Outpost figure below is 12% longer, and a tier 1 Legendary is one in 9.8 Outposts. No drop line exists in the
+log, so drops are worked from kills, not counted; the difficulty tier of those dungeons was not read; and the loot
+quantity the character carried was not applied. These are estimates for the owner's choice, not measurements.
+
+**Outposts per one item, play-corrected (x1.5).** "Never" is a rarity the cap forbade.
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped, before this change | never | never | never | never |
+| 1 | no cap, 2.0 alone | 1.7 | 12.5 | 88 | 616 |
+| 1 | one penalty, 3.52 | 9.0 | 113 | 1,408 | 17,337 |
+| 1 | **built: 2.0, and 5 above the best** | **8.7** | **311** | **10,987** | **384,052** |
+| 2 | capped | 1.0 | never | never | never |
+| 2 | no cap, 2.0 alone | 1.0 | 7.2 | 51 | 358 |
+| 2 | one penalty, 3.52 | 3.0 | 38 | 476 | 5,881 |
+| 2 | **built** | **1.0** | **36** | **1,274** | **44,666** |
+| 3 | capped | 0.6 | 4.1 | never | never |
+| 3 | no cap, 2.0 alone | 0.6 | 4.1 | 29 | 204 |
+| 3 | one penalty, 3.52 | 1.0 | 12.6 | 158 | 1,956 |
+| 3 | **built** | **0.6** | **4.1** | **145** | **5,087** |
+| 4 | capped | 0.3 | 2.2 | 15.5 | never |
+| 4 | no cap, 2.0 alone | 0.3 | 2.2 | 15.5 | 109 |
+| 4 | one penalty, 3.52 | 0.3 | 3.8 | 48 | 599 |
+| 4 | **built** | **0.3** | **2.2** | **15.5** | **547** |
+
+**50-floor dungeons per one item, play-corrected (x2.13).**
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped | never | never | never | never |
+| 1 | no cap, 2.0 alone | 0.4 | 2.7 | 19 | 134 |
+| 1 | one penalty, 3.52 | 1.9 | 24.5 | 306 | 3,782 |
+| 1 | **built** | **1.9** | **67** | **2,385** | **83,734** |
+| 2 | capped | 0.2 | never | never | never |
+| 2 | **built** | **0.2** | **7.8** | **276** | **9,722** |
+| 3 | capped | 0.1 | 0.9 | never | never |
+| 3 | **built** | **0.1** | **0.9** | **31** | **1,106** |
+| 4 | capped | 0.1 | 0.5 | 3.4 | never |
+| 4 | **built** | **0.1** | **0.5** | **3.4** | **119** |
+
+The owner was shown the figures for 5.17: at tier 1, Legendary 9.0 and Mythical 333 Outposts against the built 8.7 and
+311. The built table was printed twice and agreed exactly: once by the changed `loot.py`, and once by the
+unchanged model with the divisor patched in memory.
+
+**A Boss's 300% magic find at tier 1** raises a gear item's chance of being Legendary about 7.2 times, from 0.0134% to
+0.0957% (`loot.rarity_distribution`). A Boss drops 2.5 gear items on average, so one Boss kill gives a Legendary about
+0.24% of the time, one kill in about 420. The per-dungeon figures above already count the last floor's Boss.
+
+### Cases the ruling did not name, answered by the coordinating session on 2026-12-16
+
+- **The High Roller's extra item rolls from Legendary up at every tier.** The owner's exception of 2026-11-24, chosen
+  option verbatim "Exception: exactly Legendary (Recommended)", made it exactly Legendary at tiers 1 and 2, where the cap
+  was below Legendary. With no cap it has nothing to except, so it lapses, and the fallback in `RollRarityAtLeast` that
+  gave the minimum when nothing at or above it could drop is removed.
+- **Gems drop uncapped.** A gem's rarity is rolled by the same `RollRarity` as gear's, so it follows with no separate
+  code. A gem has no upgrade level.
+- **The forge's imprint check is unchanged.** Imprinting an enchantment still needs the gear level its new rarity needs
+  (`UCataclysmForge::ImprintOf`). The design document's rarity table now reads "Requires gear level N+ to be imprinted
+  to; a drop above its tier's reach can arrive below it".
+- **A known side effect, left as it is: Limited Knowledge now applies to dropped high rarities.** The empire tree node
+  lowers the residue a craft adds to an item below +6 (`ForgeCostsOf` in `CataclysmForgeCraft.cpp`). A rolled
+  Legendary or rarer at tier 1 or 2 arrives at +0 or +4, so it now gets the discount, which it never could when every
+  such drop arrived at its gate. Recorded, not changed.
+
+### What changed
+
+- **The simulation** (`sim/cataclysm_sim/loot.py`): `DROP_RARITIES_ABOVE_THE_REACH` is `BEST_RARITY_ABOVE_THE_REACH`,
+  `highest_droppable_rarity` is `tier_best_rarity`, the zero above the cap in `drop_weight` is gone, and
+  `arrival_gear_level` is new; `roll_item` uses it unless a rarity is given. Its import-time checks say every rarity
+  drops at every tier at magic find up to 1,000,000, and no drop arrives stronger than its tier allows.
+  `measure_drop_supply.py` and `analyse_boss_room_loot.py` follow the rename. `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` and
+  `rungs_above_the_tiers_best` are new, and `penalty_above_the_tier` multiplies by the one per rung of the other.
+- **The game** (`Items/CataclysmDropRoll.h` and `.cpp`): the same renames (`TierBestRarity`, `BestRarityAboveTheReach`),
+  `DropWeightAt`'s zero removed, `ArrivalGearLevel` new, `RollItem` arriving by it, the High Roller fallback removed,
+  and `RarityPenaltyAboveTheTiersBest` new, applied in `PenaltyAboveTheTier`.
+  `CataclysmDroppedItem.cpp` gives the Cataclysm Boss's piece its rarity exactly. Renames and comments in the hoard,
+  dropped item, item, empire map layout and dungeon game mode files.
+- **The design document**, section VII: the cap paragraph and its table are replaced by the arrival table; the High
+  Roller, Cow Level and Cataclysm Boss's piece paragraphs and the rarity table's notes follow it, and a paragraph states
+  the divisor of 5 above the tier's best.
+
+**SEEDS.** The cascade still takes one draw per rung from the top. A rung above the tier's best had a step chance of 0,
+so its draw always failed; it now has its own chance, so a seed whose draw there now succeeds rolls a rarer item than
+before. The step chances at or below the best are unchanged: `loot.rarity_step_chance` for every rung at tiers 1, 2 and
+3, with no magic find and with 300%, was compared before and after this change and is identical up to the best. So every
+other seed rolls the same rarity in the model. The engine's cascade was not compared seed by seed. The High Roller's item at tiers 1 and 2 rolls
+differently from before, its fallback being gone.
+
+### Tests
+
+**Python:** `sim/tests/test_loot.py` replaces the cap tests with: every rarity at every tier at any magic find, the
+tier's best written out, a tier 1 roll reaching Legendary above the old cap (20,000 rolls), the two penalties at named
+rungs, **every rarity the cap allowed at tiers 1 to 4 keeping its capped step chance and capped share, written out from
+the capped model** (`test_what_the_cap_allowed_keeps_its_capped_chances`), the arrival table at every tier, a drop at or below the best arriving where it did, rolled tier 1 items above
+Masterful arriving at +0, and a distribution with every rarity above 0. `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py`
+now pins the engine's `BestRarityAboveTheReach` and `RarityPenaltyAboveTheTiersBest`, the document's arrival table against `arrival_gear_level`, the cap's
+table being gone, the Cow Level's arrival in the document and in `RollItem`, and `ArrivalGearLevel`'s body.
+`tools/tests/test_dismantling.py` reads the new arrival line in `RollItem`.
+
+**Unreal:** the group `Cataclysm.RarityCap.` (9 tests, `CataclysmRarityCapTests.cpp`) becomes `Cataclysm.RarityByTier.`
+(11 tests, `CataclysmRarityByTierTests.cpp`): the old nine rewritten for no cap, and two new ones, the arrival table at
+every tier and `RollItem`'s arrival for a rolled and a given rarity. `Cataclysm.Drop.TheRarityCascadeMatchesTheModel`
+checks every rung at tier 1 with the uncapped shares, and `Cataclysm.CowLevelDrops.ACowLevelKillDropsTwiceTheGearAtTheNextTiersRarity`
+tells a Cow Level apart by its arrival levels and its rarer share, where it used to by crossing the cap.
+
+**Runs.** Each run and guard proof is added here as it is made.
+
+- **The whole Python suite, on the first commit of this branch (no cap, the halving alone, before the divisor of 5):**
+  `1 failed, 12321 passed, 11 skipped in 1185.04s`; its JUnit file agrees (12,333 tests, 1 failure, 0 errors, 11
+  skipped). The failure was `sim/tests/test_analysis_scripts.py::test_the_boss_room_loot_script_repeats_the_figures_the_proposal_published`:
+  `analyse_boss_room_loot.py` gave 206.94 tier 1 Masterful items' worth against the 207.5 published on 2026-12-02 under
+  the cap, because removing the cap lowered tier 1's Masterful share from 1.0695% to 1.0687%. The divisor of 5 restores
+  that share to 1.0694%, and the test passes on the commit that adds it.
+- **The 363 test files that read the files the divisor changed** (a list from searching `sim/tests` and `tools/tests`
+  for the loot model, the drop roll, the changed test files and the two documents), on the commit that adds it: `7235
+  passed, 9 skipped in 631.79s`; JUnit 7,244 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks
+  passed!".
+- **Python guard proofs** (`tools/prove_guard.py`, in a `git archive` copy of the commit that adds the divisor, over
+  `test_loot.py`, `test_measure_drop_supply.py`, `test_guaranteed_boss_drops.py`, `test_gem_drops.py`,
+  `test_gear_rarity_gate_is_stated_everywhere.py`, `test_bosses_placed_and_paid.py` and
+  `test_the_hoard_matches_the_loot_script.py`, 353 tests). Every one PROVED: the named tests failed with the break in,
+  and all 353 passed with it out.
+
+  | Break in `loot.py` | Failed with it in |
+  | :-- | :-- |
+  | a drop above the tier's best arrives at +0, not at the best's gate | 4: the arrival table at tiers 2, 3 and 4, and the document's arrival table |
+  | `BEST_RARITY_ABOVE_THE_REACH` 2 to 3 | 22, among them the tier's best written out, the capped-chances pin at tiers 1 to 4, and the engine's copy |
+  | `roll_item` puts a rolled drop at its rarity's gate | 1: `test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero` |
+  | `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` 5 to 4 | 2: the divisor's own value test and the engine's copy. **The capped-chances pin did not fail, as predicted**: nothing the cap allowed depends on the divisor |
+  | `RARITY_PENALTY_ABOVE_THE_TIER` 2 to 3 | 7: the capped-chances pin at tiers 1 to 4, the divisor's value test, the engine's copy and the hoard script |
+- **After merging `development` at `0a2a5fd86`** (merge commit `1ce9709f1`; one conflict, this file, where both sides
+  had added entries at the top): the 632 test files that read any of the 225 files the merge changed, `11412 passed, 9
+  skipped in 1133.23s`; JUnit 11,421 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks passed!".
+  `tools/check_resolved_cpp.py --changed`: "125 files read, 0 with complaints".
+- **Unreal, on `1ce9709f1`**, run 2026-12-17:
+  - `python tools/unreal_build.py build`: "Build: Succeeded - 114 actions, 104 files compiled".
+  - The four groups this branch changed, `Cataclysm.RarityByTier.`, `Cataclysm.Drop.`, `Cataclysm.CowLevelDrops.` and
+    `Cataclysm.ExtraDamageTypes.`: "54 tests performed, 54 succeeded, 0 failed" (11, 32, 5 and 6); "Test saves: 0
+    written and deleted, 0 left behind".
+  - The whole run: "7633 tests performed, 7633 succeeded, 0 failed. 104 skipped part of what they check"; "Test saves:
+    1046 written and deleted, 0 left behind". 7,633 was registered beforehand as `development`'s 7,631 plus this
+    branch's 2 (11 `Cataclysm.RarityByTier.` tests added, 9 `Cataclysm.RarityCap.` tests removed).
+- **C++ guard proofs** (`prove_cpp_guard`, `test_prefix="Cataclysm.RarityByTier."`). Every one PROVED, failing exactly
+  the tests predicted for it, with all 11 passing once the file was restored and rebuilt.
+
+  | Break | Failed with it in |
+  | :-- | :-- |
+  | `RollItem` works out a rolled drop's arrival from the dungeon's tier, not the tier its rarity was rolled at | 1: `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `RollItem` gives a rarity given exactly the tier's arrival level, not its own gate | 3: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `CataclysmDroppedItem.cpp` rolls a Cataclysm Boss piece with Cataclysmic as its highest rarity, not the piece's own | 2: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero` |
+  | `ArrivalGearLevel` stops at rarity number tier + 1, not the tier's best | 4: `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate`, `ATierOneItemRollCountsTheModelsSharesAndArrivesAtPlusZero`, `TheArrivalLevelFollowsTheTier` |
+  | `RarityPenaltyAboveTheTiersBest` 5 to 4 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
+  | `RarityPenaltyAboveTheTier` 2 to 3 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
+
+---
+
 ## 2026-12-16 — Save files are written so that a power cut leaves a whole file, and a bad file is read from its previous copy
 
 **What happened.** On 2026-12-15 at 14:30 local time the power went out while the packaged game was saving. Three save

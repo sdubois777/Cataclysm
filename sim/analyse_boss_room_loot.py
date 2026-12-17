@@ -92,7 +92,7 @@ def floor_materials(spawn: dict[str, float], kill_share: float = 1.0) -> float:
 
 def best_rarity_value(tier: int, gear: dict[str, float]) -> float:
     """The floors' two highest droppable rarities, in items of the best: one of the rung below is worth a half."""
-    best = loot.rarity_index(loot.highest_droppable_rarity(tier))
+    best = loot.rarity_index(loot.tier_best_rarity(tier))
     return gear[loot.rarity_at_index(best)] + 0.5 * gear[loot.rarity_at_index(best - 1)]
 
 
@@ -103,7 +103,7 @@ def hoard_size(value: float) -> int:
 
 def the_bosses_own_best(tier: int) -> float:
     """Of the Cataclysm Boss's own ordinary drops, how many are of the tier's best droppable rarity."""
-    best = loot.highest_droppable_rarity(tier)
+    best = loot.tier_best_rarity(tier)
     return (loot.expected_gear_drops("Cataclysm Boss")
             * loot.rarity_distribution(tier, loot.magic_find_from("Cataclysm Boss"))[best])
 
@@ -117,8 +117,8 @@ def report() -> dict[int, dict[str, float]]:
         value = best_rarity_value(tier, killed)
         rows[tier] = {
             "gear_every": sum(every.values()),
-            "best_every": every[loot.highest_droppable_rarity(tier)],
-            "best_killed": killed[loot.highest_droppable_rarity(tier)],
+            "best_every": every[loot.tier_best_rarity(tier)],
+            "best_killed": killed[loot.tier_best_rarity(tier)],
             "value": value,
             "value_before": best_rarity_value(tier, before),
             "hoard": hoard_size(value),
@@ -137,7 +137,7 @@ print(f"  kill share {KILL_SHARE:.0%}; loot quantity 100, no player magic find")
 print("\n   tier  best rarity   gear, all killed   best, all killed   best, at the kill share   "
       "boss's own 6, best")
 for tier, r in ROWS.items():
-    print(f"   {tier:4}  {loot.highest_droppable_rarity(tier):11}   {r['gear_every']:16,.0f}   "
+    print(f"   {tier:4}  {loot.tier_best_rarity(tier):11}   {r['gear_every']:16,.0f}   "
           f"{r['best_every']:16.1f}   {r['best_killed']:23.1f}   {r['boss_best']:18.2f}")
 print(f"\n  materials: {MATERIALS_EVERY:,.0f} with every creature killed, {MATERIALS_KILLED:,.0f} at the kill share")
 print("\n  the floors' two top rarities at the kill share, in items of the best, and the hoard:")
