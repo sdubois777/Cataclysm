@@ -1770,7 +1770,10 @@ ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxKeyAt(const FVector2D&
 	{
 		return ECataclysmAbilitySlot::None;
 	}
-	return UCataclysmSkillBar::KeyUnder(UCataclysmSkillBar::Read(GetPawn()), Point, Viewport.X, Viewport.Y);
+	// THE SCALE THE BAR IS DRAWN AT, asked of the same function `ACataclysmHUD::DrawSkillBar` asks, so a click finds the
+	// box the player sees.
+	return UCataclysmSkillBar::KeyUnder(UCataclysmSkillBar::Read(GetPawn()), Point, Viewport.X, Viewport.Y,
+										UCataclysmSkillBar::ScaleFor(Viewport.X, Viewport.Y));
 }
 
 bool ACataclysmPlayerController::OpenSkillAssignmentOn(ECataclysmAbilitySlot Key)

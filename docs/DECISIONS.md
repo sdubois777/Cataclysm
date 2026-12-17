@@ -2,6 +2,179 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
+
+**What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner
+asked for it fixed ("Yeah fix it"):
+- the names under the boxes cut off and run together;
+- a stray "1" before each key ("1RMB", "1 1");
+- "Ultimate needs 50 Fervour" over the key labels;
+- each potion box's key and drink count touching, reading as a fraction.
+
+**One cause.** Every piece of text was placed by a fixed pixel offset that was never compared with the text's
+measured size. The font is the engine's large font at `ACataclysmHUD::TextScale` 1.8. A line of 37 characters measured
+390.6 pixels in a headless run on 2026-12-12, about 10.6 pixels a character.
+- **Names:** allowed 11 characters (about 115 pixels) under boxes 64 pixels apart, and drawn so low that they ran off
+  the bottom of a 1080-pixel screen.
+- **Stray "1":** the skill's level (issue #2764), drawn on the key's line.
+- **"Needs Fervour":** drawn 14 pixels above its box, less than one line of text.
+- **Potions:** two lines of about 25 pixels at offsets of 3 and 22 in a 44-pixel box.
+- **Why no test caught it:** the tests counted characters ("five or fewer", "eleven"). None measured pixels.
+
+**What changes (`UCataclysmSkillBar`, drawn by `ACataclysmHUD`).**
+
+The rule: every piece of text has a place of its own, and is drawn at its designed size, or at the largest size that
+fits its place when its measured text would not otherwise fit. The places and sizes:
+
+- **On each box:**
+  - the key along the top;
+  - the seconds left in the middle, at the largest size that fits the middle's full inner width and its height
+    between the key and the corners (the coordinating session, 2026-12-16: they are read in a fight). They still
+    read to a tenth below 100 seconds, the owner's play-test fix of 2026-12-02 (#3011);
+  - the level in the bottom left corner;
+  - the charges and wisps held in the bottom right corner, joined when a box holds both.
+
+  Each kind is sized by its widest text ("Space", "20", "99.9", "9/9"), so every box draws its key at one size.
+- **The skill's name stays under its box,** in up to two lines broken at a space. It is drawn at the size at which
+  nine characters ("Pyroclasm") fit one box's share of the bar, at most 0.7. It is shortened and marked with a full
+  stop only when measurement still requires it. The whole name is in the pop-up over the box, as before. The bar sits
+  44 pixels above the bottom of the screen instead of 26, so two lines of name fit.
+- **Above the bar, one stack,** each line its own measured height above the one below. Nearest the boxes is one line
+  of what the boxes need, each part after its box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"). Above it is
+  the locked notice, then the next-use line. **While Tab's floor map is drawn, none of these lines is drawn**, and they
+  return when it closes (the coordinating session, 2026-12-16). The player is reading the map, the owner wants the
+  overlay uncluttered, and at 1080 pixels high two or three of these lines reach into the bottom of the map's square.
+  The boxes, their keys, seconds and names are still drawn. The bar and the map ask one function,
+  `ACataclysmHUD::IsTheFloorMapDrawn`.
+- **"K: skills" moves to the right of the bar,** centred on the boxes' height. It does not go to the left: at the
+  narrowest width checked, 1024 pixels, the bar starts 16 pixels from the health and mana bars. On the right there
+  are about 100 pixels before the potion boxes.
+- **Potion boxes:** the key goes small in the top left corner, and the drinks held are drawn larger below it.
+- **Resolution:** the heads-up display draws in screen pixels and does not scale with resolution. So these places
+  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Every size on the bar
+  is multiplied by one scale, `UCataclysmSkillBar::ScaleFor`, which the drawing and the click on a box both ask. It
+  answers 1 on every screen in this change. The heads-up display scaling branch, which follows this one, changes
+  that answer.
+- **Known, until that branch merges: the bar and the floor map's edge marks touch at 1280x720 and 1024x768.** A mark
+  beyond the bottom of the map's square draws a chevron just outside it. Raising the bar 18 pixels for two lines of
+  name puts the lowest chevron's tip 8.7 pixels into the boxes at 1280x720 and 2.6 pixels at 1024x768; at 26 pixels
+  it was clear. It happens only while Tab is held. The coordinating session ruled on 2026-12-16 (option B) to leave
+  it to the scaling branch, which makes the bar scale with the screen's height and checks all four sizes; this
+  change checks 1920x1080 and 2560x1440.
+
+**Kept, not removed: the names.** The coordinating session ruled on 2026-12-16 to keep the names because this game's
+boxes carry no icon. In the genre, a bar can go without names because each box shows a distinct icon. Without icons,
+a row of boxes with no names would make the player hover over each one to learn what it holds. The owner's
+consistency direction of the same day rules that out: "Players shouldn't have to test and figure out every little
+thing."
+
+**What the genre research settles, and what it does not. The research is thin, and this says so.**
+
+| Game | Source | What the source says |
+|---|---|---|
+| Path of Exile and Path of Exile 2 | https://poedb.tw/Skill_bar | The bar is icons. Hovering a skill icon shows a tooltip, and the tooltip begins with the name. The page does not say a name is never printed on the slot: implied, not stated. |
+| Diablo IV | https://www.gamepressure.com/diablo-iv/interface/z0109a5 (a guide last updated March 2023) | Describes the bar only as icons that show the cooldown, and names skills only in the separate skill window. Implied, not stated. |
+| Last Epoch | none | Not verified: the wiki refused the fetch (HTTP 403), and searches said nothing about the bar's labels. |
+
+None of the sources says where a key label sits or how a skill the player cannot afford is marked.
+
+| Choice | Settled by research, or a judgement? |
+|---|---|
+| Names shown in a tooltip | Settled, partly, for two of the three games. |
+| Keeping names under the boxes here | This game's own case: its boxes have no icons. |
+| Text sizes | Judgements, for play to settle: the share of a box each line takes (0.3), the largest name size (0.7) and the nine-character reference. |
+
+**Tests (Unreal).**
+- New in `Cataclysm.SkillBar.`:
+  - `EveryPieceOfTextOnABoxFitsInsideItAndNoTwoOverlap`
+  - `NothingOnTheBarIsDrawnOffTheScreen`, at 1024x768, 1280x720, 1920x1080 and 2560x1440
+  - `TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes`
+  - `WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey`
+  - `KSkillsSitsBesideTheBarClearOfThePotions`
+  - `AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey`
+  - `WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar`
+  - `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks`, at 1920x1080 and 2560x1440 only, for the reason above
+- New in `Cataclysm.Potions.`: `TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap`.
+- Rewritten to measure pixels: `ALongSkillNameIsShortenedToFitAndSaysSo` and `EveryKeyTheGameBindsFitsInABox`.
+- How text is measured: in the heads-up display's own font without a canvas, as `CataclysmShieldBarAbsorbTests.cpp`
+  already does.
+
+---
+
+## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
+
+**The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
+and skills set it off. Auras, burns, poison and other damage-over-time effects don't. Matches the genre, and the rule
+reads the same everywhere: thorns answer a hit." The rulings of 2026-11-18 and 2026-11-19 (#2749, #2772) stand: the
+strike back is the creature's own attack damage, at most once per its own attack interval. This narrows only what sets
+it off.
+
+**The coordinating session's ruling** (2026-12-16), under the owner's consistency rule ("Players shouldn't have to
+test and figure out every little thing"): **an effect that answers being struck answers hits only, not damage over
+time ticks and not aura pulses.** It binds Thorns of Glass, a defender's retaliation, Beguiling's charm and Funeral
+Pyre now, and binds the four "when hit" enemy modifiers that have no code yet when they are built:
+`Pestilence_Virulent_Blood`, `Chaos_Warp_Reflex`, `Void_Echoes_of_the_Void` and `Void_All_Consuming`.
+
+**The evidence**, from the simulation session's read of the owner's logs at levels 1-10: 31% of all damage taken was
+reflected (19,908 of 65,122), 97% of that came from `Generic_Thorns_of_Glass`, and Conflagration, the starting class's
+ring aura (10% of weapon damage a second to everything within 4 m), set off 52% of it. The genre research is the
+2026-11-24 entry's (#2854): Path of Exile 2's inherent Thorns answers hits only, and Diablo IV's fires "on any direct
+attack, melee or ranged, and never on damage over time".
+
+**What was found.** Ticks were already refused: the retaliation branch in `UCataclysmVitalAttributeSet` was entered
+only for a blow without the `Keyword.DoT` mark (`FCataclysmIncomingHit::bIsDamageOverTime`), the game's one test of a
+hit against a tick, which crits, evasion and every "not a tick" rule read. **An aura's pulse passed that test.**
+`UCataclysmAuraSkill::Pulse` deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area
+damage, which a point-blank skill's blow is too. So the tick test alone could not deliver the ruling, and that is why
+Conflagration set off half of the reflected damage.
+
+**What changes.**
+
+- `UCataclysmSkillEffects::IsAnAurasPulse(Context)`: whether the skill on the blow's effect context is a
+  `UCataclysmAuraSkill`. **No new mark was invented:** `HitTargets` already puts the dealing skill on
+  `FCataclysmHitDelivery::Skill` and `ApplyHit` already writes it to the context with the engine's `SetAbility`.
+- **By the skill's shape and not its `Type.AOE.Aura` tag**, a judgement: Whirlwind of Steel (`War_Whip_Ultimate`) is
+  a Strike that carries the tag, and it is a skill the player swings. Every Aura-shaped row is a `UCataclysmAuraSkill`;
+  two deal damage today, Conflagration and Living Pyre.
+- The branch that retaliation and the strike back share asks it, so **one condition reads the same for both**. No
+  aura deals a hit to a player today (enemy damaging auras, such as Hellfire Aura, deal burns), so retaliation changes
+  nothing in play.
+- **Beguiling** is asked under its own condition, not a tick and not a pulse, where it was in the order. Until now
+  `CharmWhoeverStruck` ran for every blow that took health, so **a burn ticking on a Beguiling creature charmed the
+  player**.
+- **Funeral Pyre** was already inside the branch a tick never enters; it now also refuses a pulse.
+- **The descriptions** (Enemy Modifiers sheet, `tools/apply_answers_hits_only_2026_12_16.py`) each end with the same
+  sentence, "Auras and damage over time do not set it off.":
+  - Thorns of Glass: "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+    interval, for its own attack damage. Auras and damage over time do not set it off." (approved by the coordinating
+    session).
+  - Beguiling: "When taking damage from a player" became "When hit by a player's attack or skill", because a tick is
+    damage taken from a player.
+  - Funeral Pyre: it already said "when hit"; only the closing sentence is added.
+
+**What is a hit, stated for every source** (the simulation models Thorns on this line):
+
+| Source | Sets it off? | Why |
+| :-- | :-- | :-- |
+| An attack, a skill's blow, a projectile | Yes | A hit |
+| A Strike row's repeated blow, such as Pyroclasm's spin ("dealing rapid hits") | **Yes, each blow** | Dealt by `HitTargets` with the strike on its context and no damage over time mark |
+| A triggered copy (Chorus, Echo Chamber, a row's answer to an event) | Yes | A hit |
+| A minion's or a gadget's blow | Yes, struck back at the minion or gadget | Its own hit, as the design's Retaliation section says |
+| An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
+| A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
+| A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+
+**Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
+and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
+
+**Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
+granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
+`Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack` holds the spin-blow line. The two cadence tests
+of issue #2854 were renamed for an area hit every second, because an aura's pulse is no longer struck back; what they
+measure, the cadence against the creature's own interval, is unchanged.
+
+---
+
 ## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
 
 **Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
@@ -122,6 +295,101 @@ Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndIts
 leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
 Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
 it reads the Cripple.
+
+---
+
+## 2026-12-16 — The floor map shows the stairs after five minutes, and marks what still holds them
+
+**What happened.** The owner, 2026-12-16: "I think after 5 minutes on a floor we should show where the stairs are. And
+for other mandatory things like killing altars in rift dungeons or seal bearers etc we should show where they are or the
+general direction on the map. I'll leave the implementation to you, just make sure it looks good and works." Until then
+the Tab map (`UCataclysmFloorMap`, `ACataclysmHUD::DrawFloorMap`) showed the stairs only once their cell had been seen,
+and showed nothing of what seals them.
+
+**The rulings.**
+
+- **Direction only, for the rules that wait on a count** (the owner, asked through the coordinating session,
+  2026-12-16): "When 5 or fewer remain, an arrow at the map's edge points towards the nearest one, without marking exact
+  spots." The rules that wait on a count are Blood Gates, Lightforged Walls, the dark floor, and a Horde arena's last
+  wave, which holds its stairwell shut.
+- **The floor's clock is saved** (the coordinating session, 2026-12-16), for the reason issue #3242 gave for the three
+  hunters' waits: a load that started it again would hide the stairs for a second five minutes. One float,
+  `FCataclysmSavedFloorRuleState::FloorSecondsOnThisFloor`, default nought, no save-version bump. **Rule of Chaos's
+  60-second seal reads the same clock, so a load no longer starts that seal again either. Ruled correct.**
+- **When two count rules hold the stairs at once** (judgement D2, the coordinating session, 2026-12-16): one arrow,
+  shown only when every count rule still holding the stairs is within five, pointing at the nearest creature any of them
+  counts. `ACataclysmDungeonGameMode::KillsStillNeededForTheStairs` answers the largest figure, not the sum.
+
+**What the map does now.**
+
+- **The stairs** are shown once their cell has been seen, or once the floor's own clock (`SecondsOnThisFloor`) reaches
+  300 seconds (`StairsRevealSeconds`), seen or not. The clock is counted in the game mode's `Tick`, which does not run
+  while the game is paused, so the five minutes are five minutes of play. The stairs are read from the stairs actor, not
+  the plan's exit, so a cleared Horde arena's stairwell is shown in the arena's middle where it stands, and no stairs are
+  shown while none stand. **An outline square while something seals them** (`StairsSealedBy` is not empty), the filled
+  square once they are open.
+- **An X, colour E05050, where each named thing that must be slain or destroyed stands**, only while its rule is among
+  `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
+  it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
+  Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`). **Each thing is marked once though
+  two rules name it**: Infernal Seals choose their bearers from the highest rungs first, so on an Elite floor the boss
+  is a bearer and also the boss that seals the stairs. A Rift's last-floor boss is not named twice:
+  `FloorBossGuardsTheStairsHere` is false on a Rift's last floor, whose boss seals under the Rift boss's key.
+- **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
+  (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
+  "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no
+  creature's place. Blood Gates' figure is the kills still needed, `BloodGatesOpenAt(placed) - slain`, and its creatures
+  are those `CountsTowardsTheBloodGates`; Lightforged Walls' and the dark floor's are the floor's own standing
+  (`IsOneOfTheFloorsOwnStanding`); a Horde last wave's are its creatures alive and still to arrive.
+- **The Death Lair's Cursed Abomination** stands in the lair's last Horde wave (`MakeTheCursedAbomination` is called only
+  on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
+- **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
+  stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
+- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
+  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
+  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
+  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
+  be held on, and the coordinating session keeps it and tells the owner so.
+
+**Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
+the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
+and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
+marking them shows the stairs' area before five minutes, accepted.
+
+**The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
+after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
+square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
+own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
+is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
+white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
+size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
+pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
+height, as the map's shapes already did; the map's words did not scale before, and now do.
+
+**Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
+
+- **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit
+  icon" (maxroll.gg/d4/news/diablo-4-patch-1-3-4-notes). A tracked objective gets "a path or direction marker on the
+  minimap to guide you to the objective" (diamondlobby.com/diablo/diablo-4/how-to-track-objectives-diablo-4/).
+- **Path of Exile 2** revealed rares by a count: 0.1.0c, "when there are 200 Monsters remaining (previously 50)"
+  (maxroll.gg/poe2/news/early-access-post-launch-feedback). Its director later: "Finding straggling rares turns into
+  chasing minimap icons around" (pcgamesn.com, 2025-09-26), and of rare icons, "That is a feature I highly regret ever
+  having had" (frvr.com, 2025-12-10).
+- **Last Epoch** directs the player to rares hunted as an objective as they move: "they are now a moving target"
+  (forum.lastepoch.com/t/monolith-overhaul/37245, 2021).
+- **Grim Dawn** (a player's reply, not the developer): near a quest location "a star will appear on the mini-map"
+  (forums.crateentertainment.com, 2020).
+- **CORRECTIONS TO THE PLAN'S RESEARCH**, found on the re-read: the plan said Path of Exile 2's 0.3.1 notes show icons
+  held on the minimap's edge; they do not, and their one related line removes it for one icon ("Icons for Abyss cracks
+  no longer display on the edge"). The plan said Last Epoch's other objectives use the quest arrow; the page says that
+  of the objectives before the change. Neither changes a ruling.
+- **What the research settles**: the exit as an exact icon, and a mark that follows a moving target. **What it does
+  not**: no game found shows the exit on a timer, so the five minutes are the owner's own rule; and holding a mark at the
+  map's edge was already this map's rule (2026-11-21) and is not taken from a source. Path of Exile 2's reveal by
+  monsters remaining is the nearest precedent for the arrow, and its director's regret about chasing many moving icons
+  supports the owner's "Direction only".
 
 ---
 
