@@ -10791,6 +10791,31 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_carries_you`, read by `UCataclysmProjectileSkill::CarriesYouWithRows` where the skill fires, with the
+	 * skill's tags. Emberhurl's skill enchantment, DEM-GAX-S-1, 2026-12-14. Asked with nothing granted it answers no;
+	 * granted 1 flat it answers yes. What the shot does is `Cataclysm.DemonicDelivery.Emberhurl`'s.
+	 */
+	void ProbeProjectileCarriesYou(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		const UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: its shot carries nobody"), Skill->CarriesYouWithRows());
+		GrantFlat(Holder.Actor, UCataclysmProjectileSkill::ProjectileCarriesYouStat, 1.0f);
+		Test.TestTrue(TEXT("projectile_carries_you is read: 1 granted makes its shot carry its caster"),
+					  Skill->CarriesYouWithRows());
+	}
+
+	/**
 	 * `can_shotgun`, asked by `UCataclysmSkillTemplate::CanShotgun` with the skill's own tags, wherever a group's record
 	 * is made (`NewGroupRecord`). The shotgun stat, ruled 2026-12-05. Two fighters, each with the same swing; one holds
 	 * the flag scoped to `Type.Trap`, as the trap row grants it. Its swing tagged `Type.Trap` can shotgun and makes no
@@ -11570,6 +11595,36 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_turns_carry_you_metres`, read by `UCataclysmStrikeSkill::TurnCarriesYouCm` where each swing is made, with
+	 * the skill's tags. Pyroclasm's skill enchantment, DEM-GAX-U-5, 2026-12-14. Asked with nothing granted it answers
+	 * nought; granted 1.5 on a line requiring `Slot.Heavy` it answers 150 cm, and nought once the strike is retagged off
+	 * that slot. What the carry does is `Cataclysm.DemonicDelivery.Pyroclasm`'s.
+	 */
+	void ProbeStrikeTurnsCarryYouMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(Holder, TEXT("Radius=3.5; Angle=360"),
+													 TEXT("Item.Weapon.Greataxe, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no swing carries its user"), Skill->TurnCarriesYouCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeTurnsCarryYouMetresStat, 1.5f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_turns_carry_you_metres is read: 1.5 granted on the heavy slot gives 150 cm"),
+					   Skill->TurnCarriesYouCm(), 150.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greataxe"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot gives nought"), Skill->TurnCarriesYouCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
 	 * `strike_thrown_lodges_seconds`, asked by `UCataclysmStrikeSkill::ThrownLodgesSeconds` with the skill's tags.
 	 * Gravepoint's skill enchantment, DTH-DAG-H-6, ruled 2026-12-12. TWO CHARACTERS A HUNDRED METRES APART, each with the
 	 * same strike tagged as the heavy attack; the second carries the stat at 4 on a line requiring `Slot.Heavy`. Then the
@@ -12078,6 +12133,36 @@ namespace CataclysmStatExemptionTest
 					  Skill->LeapsBackward());
 		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Blink; Range=10; Radius=10"));
 		Test.TestFalse(TEXT("and a blink holding the same line does not"), Skill->LeapsBackward());
+	}
+
+	/**
+	 * `movement_blink_flies_seconds`, read by `UCataclysmMovementSkill::FliesForSecondsWithRows` where a blink's landing
+	 * point is final, with the skill's tags. Ashwalk's skill enchantment, DEM-DAG-M-5, 2026-12-14. Asked of a blink with
+	 * nothing granted it answers nought; granted 1 on a line requiring `Slot.Movement` it answers 1; and a leap holding the
+	 * same line answers nought. What the flight does is `Cataclysm.DemonicDelivery.Ashwalk`'s.
+	 */
+	void ProbeMovementBlinkFliesSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Blink; Range=9; Radius=2"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a blink arrives at once"), Skill->FliesForSecondsWithRows(), 0.0f, 0.001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementBlinkFliesSecondsStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_blink_flies_seconds is read: 1 granted on the movement slot flies for 1 second"),
+					   Skill->FliesForSecondsWithRows(), 1.0f, 0.001f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=9; Radius=2"));
+		Test.TestEqual(TEXT("and a leap holding the same line does not fly"), Skill->FliesForSecondsWithRows(), 0.0f,
+					   0.001f);
 	}
 
 	/**
@@ -12618,6 +12703,37 @@ namespace CataclysmStatExemptionTest
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
 		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
 					   Skill->RingOnAimedEnemyCmWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_leaps_metres`, read by `UCataclysmSelfBuffSkill::LeapsCmWithRows` with the skill's tags as the buff is cast.
+	 * Unbroken's skill enchantment, DEM-GS-P-6, accepted 2026-12-14. Nought with nothing granted; granted 8 on a line
+	 * requiring `Slot.Support`, 800 cm; nought once retagged off that slot. What the leap does is
+	 * `Cataclysm.DemonicDelivery.Unbroken`'s.
+	 */
+	void ProbeBuffLeapsMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; MoreDamagePer=5; ScalingSource=Second"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the buff leaps nobody"), Skill->LeapsCmWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffLeapsMetresStat, 8.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_leaps_metres is read: 8 granted gives 800 cm"), Skill->LeapsCmWithRows(), 800.0f,
+					   0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"), Skill->LeapsCmWithRows(),
+					   0.0f, 0.01f);
 	}
 
 	/**
@@ -14371,6 +14487,37 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Holder.Actor, UCataclysmAuraSkill::BurnPassesOnDeathCountStat, 3.0f);
 		Test.TestEqual(TEXT("burn_passes_on_death_count is read: 3 granted gives 3, the total"),
 					   Aura->BurnPassesOnDeathCount(), 3);
+	}
+
+	/**
+	 * `aura_set_on_enemy_within_metres`, read by `UCataclysmAuraSkill::SetOnEnemyWithinCm` with the skill's tags as the
+	 * aura goes up. Living Pyre's skill enchantment, DEM-FST-U-4, 2026-12-14. With nothing granted the reach is nought;
+	 * granted 8 it is 800 cm. The aura is granted and never switched on; what the reach does is
+	 * `Cataclysm.DemonicDelivery.LivingPyre`'s.
+	 */
+	void ProbeAuraSetOnEnemyWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Holder(World, /*AttackDamage=*/0.0f);
+		const FGameplayAbilitySpecHandle Handle = Holder.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura, /*Level=*/1, Holder.Actor);
+		FGameplayAbilitySpec* Spec = Holder.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		const UCataclysmAuraSkill* Aura = Spec ? Cast<UCataclysmAuraSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("an aura"), Aura))
+		{
+			return;
+		}
+
+		Test.TestEqual(TEXT("control: nothing granted, it is set on nobody"), Aura->SetOnEnemyWithinCm(), 0.0f, 0.01f);
+		GrantFlat(Holder.Actor, UCataclysmAuraSkill::AuraSetOnEnemyWithinMetresStat, 8.0f);
+		Test.TestEqual(TEXT("aura_set_on_enemy_within_metres is read: 8 granted reaches 800 cm"),
+					   Aura->SetOnEnemyWithinCm(), 800.0f, 0.01f);
 	}
 
 	/**
@@ -20311,6 +20458,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("taunt_cone_degrees"), &ProbeTauntConeDegrees},
 			{TEXT("projectile_hooks_furthest"), &ProbeProjectileHooksFurthest},
 			{TEXT("projectile_glances_between_first_two"), &ProbeProjectileGlancesBetweenFirstTwo},
+			{TEXT("projectile_carries_you"), &ProbeProjectileCarriesYou},
 			{TEXT("strike_thrown_drops_the_weapon"), &ProbeStrikeThrownDropsTheWeapon},
 			{TEXT("movement_sends_a_wave"), &ProbeMovementSendsAWave},
 			{TEXT("flicker_chain_reach_metres"), &ProbeFlickerChainReachMetres},
@@ -20326,6 +20474,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_cast_at_aim_metres"), &ProbeStrikeCastAtAimMetres},
 			{TEXT("strike_knockback_toward_aim_degrees"), &ProbeStrikeKnockbackTowardAimDegrees},
 			{TEXT("buff_ring_on_aimed_enemy_metres"), &ProbeBuffRingOnAimedEnemyMetres},
+			{TEXT("buff_leaps_metres"), &ProbeBuffLeapsMetres},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
 			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},
@@ -20349,6 +20498,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_drifts_back"), &ProbeMovementDriftsBack},
 			{TEXT("movement_returns_within_seconds"), &ProbeMovementReturnsWithinSeconds},
 			{TEXT("movement_leaps_backward"), &ProbeMovementLeapsBackward},
+			{TEXT("movement_blink_flies_seconds"), &ProbeMovementBlinkFliesSeconds},
 			{TEXT("movement_rushes_while_held"), &ProbeMovementRushesWhileHeld},
 			{TEXT("movement_rush_metres"), &ProbeMovementRushMetres},
 			{TEXT("projectile_recast_goes_to_it"), &ProbeProjectileRecastGoesToIt},
@@ -20377,6 +20527,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_wave_metres"), &ProbeStrikeWaveMetres},
 			{TEXT("strike_wave_damage_percent"), &ProbeStrikeWaveDamagePercent},
 			{TEXT("strike_dealt_by_minion_metres"), &ProbeStrikeDealtByMinionMetres},
+			{TEXT("strike_turns_carry_you_metres"), &ProbeStrikeTurnsCarryYouMetres},
 			{TEXT("strike_rear_metres"), &ProbeStrikeRearMetres},
 			{TEXT("strike_rear_damage_percent"), &ProbeStrikeRearDamagePercent},
 			{TEXT("movement_forward_through_enemies"), &ProbeMovementForwardThroughEnemies},
@@ -20439,6 +20590,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("damage_taken_delayed_seconds"), &ProbeDamageTakenDelayedSeconds},
 			{TEXT("aura_effect"), &ProbeAuraEffect},
 			{TEXT("burn_passes_on_death_count"), &ProbeBurnPassesOnDeathCount},
+			{TEXT("aura_set_on_enemy_within_metres"), &ProbeAuraSetOnEnemyWithinMetres},
 			{TEXT("rack_throws_added_by_kills"), &ProbeRackThrowsAddedByKills},
 			{TEXT("buff_potency"), &ProbeBuffPotency},
 			{TEXT("debuffed_enemies_deal_less_percent"), &ProbeDebuffedEnemiesDealLessPercent},

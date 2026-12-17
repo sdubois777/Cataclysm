@@ -40,8 +40,10 @@ SITES = (
     # AND WRAITH KNIFE'S PRESS THAT GOES TO THE KNIFE (DTH-DAG-S-2, 2026-12-14). Its Unreal test checks where the
     # thrower ends (Cataclysm.DeathDelivery.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "bool UCataclysmProjectileSkill::GoToTheShot(", 1),
-    # AND SMOKE BOMB'S BLINK INTO ITS THROWN CLOUD (WAR-DAG-P-4, 2026-12-10).
-    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmSelfBuffSkill::ActivateAbility(", 1),
+    # AND SMOKE BOMB'S BLINK INTO ITS THROWN CLOUD (WAR-DAG-P-4, 2026-12-10), AND UNBROKEN'S LEAP (DEM-GS-P-6,
+    # 2026-12-16): both go through the one helper `ActivateAbility` calls, which moved the call out of `ActivateAbility`.
+    # Its Unreal test checks where Unbroken ends (Cataclysm.DemonicDelivery.).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "void UCataclysmSelfBuffSkill::BlinkTheCasterTo(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
     # MOVED FROM BringFollowersTo, WHICH NOW CALLS IT, by issue #3024 (2026-12-03): the placement is its own function so
     # a test on a floor with a navigation mesh can call it.
