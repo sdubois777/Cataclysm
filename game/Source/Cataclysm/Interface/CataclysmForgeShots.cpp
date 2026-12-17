@@ -5,6 +5,8 @@
 #if !UE_BUILD_SHIPPING
 
 #include "Cataclysm.h"
+// Real-time steps, which run while the forge's screen pauses the game.
+#include "Containers/Ticker.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
@@ -24,11 +26,17 @@
  * and chooses the helm; then, two seconds apart, shows the Forge tab with its upgrade pressed once, so the preview and
  * the confirm's words show, then the Enchanter, the Jeweler and the Dismantle tabs, capturing each a second after it
  * is shown. Each capture writes a "FORGE SHOT n" line saying the tab, its rows, how many are greyed, and the confirm's
- * words, so an image can be checked against what the screen says it shows. It has no automated test: it is a camera,
+ * words, so an image can be checked against what the screen says it shows. THE STEPS AFTER THE OPENING RUN ON THE
+ * ENGINE'S REAL-TIME TICKER, not on world timers: the forge's screen pauses the game
+ * (`ACataclysmPlayerController::IsAFullScreenOpen`), and a world timer does not run while it is paused, which is why the
+ * first window's captures never came. It has no automated test: it is a camera,
  * and its captures are its check. A NAMED NAMESPACE: the module is a unity build.
  */
 namespace CataclysmForgeShots
 {
+	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex);
+	void Capture(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
+
 	UCataclysmForgeWidget* ScreenIn(UWorld* World)
 	{
 		ACataclysmPlayerController* Controller =
@@ -79,6 +87,26 @@ namespace CataclysmForgeShots
 		Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
 		UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOTS: the helm is in cell %d and chosen: %s"), Cell,
 			   Screen->HasChosen() ? TEXT("yes") : TEXT("no"));
+
+		// EACH TAB SHOWN, THEN CAPTURED A SECOND LATER, two seconds apart, in real seconds.
+		const int32 Count = UCataclysmForgeLayout::CraftTabs().Num();
+		for (int32 Index = 0; Index < Count; ++Index)
+		{
+			FTSTicker::GetCoreTicker().AddTicker(
+				FTickerDelegate::CreateLambda([WeakWorld, Index](float)
+				{
+					Show(WeakWorld, Index);
+					return false;
+				}),
+				1.0f + 2.0f * Index);
+			FTSTicker::GetCoreTicker().AddTicker(
+				FTickerDelegate::CreateLambda([WeakWorld, Index](float)
+				{
+					Capture(WeakWorld, Index + 1);
+					return false;
+				}),
+				2.0f + 2.0f * Index);
+		}
 	}
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex)
@@ -136,19 +164,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 			FTimerHandle Opening;
 			World->GetTimerManager().SetTimer(Opening, FTimerDelegate::CreateStatic(&CataclysmForgeShots::Open, WeakWorld),
 											  Start, false);
-			const int32 Count = UCataclysmForgeLayout::CraftTabs().Num();
-			for (int32 Index = 0; Index < Count; ++Index)
-			{
-				FTimerHandle Showing;
-				World->GetTimerManager().SetTimer(
-					Showing, FTimerDelegate::CreateStatic(&CataclysmForgeShots::Show, WeakWorld, Index),
-					Start + 1.0f + 2.0f * Index, false);
-				FTimerHandle Shot;
-				World->GetTimerManager().SetTimer(
-					Shot, FTimerDelegate::CreateStatic(&CataclysmForgeShots::Capture, WeakWorld, Index + 1),
-					Start + 2.0f + 2.0f * Index, false);
-			}
-			Ar.Logf(TEXT("Forge shots: the screen opens at %.1f s; %d capture(s) set."), Start, Count);
+			Ar.Logf(TEXT("Forge shots: the screen opens at %.1f s; %d capture(s) follow it in real seconds."), Start,
+					UCataclysmForgeLayout::CraftTabs().Num());
 		}));
 
 #endif // !UE_BUILD_SHIPPING
