@@ -14986,6 +14986,57 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 			 "guard(s)"),
 		Summoner->RarityStep, SummonerHealth, SummonerMaximum, Arrived.Num()));
 
+	// WHAT EACH MAXIMUM IS MADE OF, a diagnostic of 2026-12-17: at tier 1 a guard here had 19.89 against the Elite's
+	// 34.69, exactly half of a natively placed tier-1 Legendary Hellhound's 39.79 on floor 1, which looked like the
+	// Herald and Legendary cut applied twice. `ACataclysmEnemyCharacter::ApplyStartingAttributes` makes the maximum
+	// from these: the stored starting maximum times the rung's ratio and its cut, the modifiers' multiplier and the
+	// commander's.
+	const int32 TierNow = ACataclysmGameMode::DifficultyTierIn(World);
+	const auto Parts = [this, TierNow](const TCHAR* Who, const ACataclysmEnemyCharacter* Creature)
+	{
+		float HealthScale = 1.0f;
+		float DamageScale = 1.0f;
+		float ArmourScale = 1.0f;
+		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Creature->RarityStep,
+												 HealthScale, DamageScale, ArmourScale);
+		AddInfo(FString::Printf(
+			TEXT("PARTS %s: kind %s, rung %d, team %d, starting maximum %.4f, rung ratio %.4f, cut %.2f at tier %d, "
+				 "modifiers x%.4f (%d rows: %s), commander x%.4f, maximum %.4f"),
+			Who, *Creature->ArchetypeRow.ToString(), Creature->RarityStep, Creature->GetGenericTeamId().GetId(),
+			Creature->GetStartingMaxHealth(), HealthScale,
+			UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Creature->RarityStep), TierNow,
+			UCataclysmEnemyModifiers::MaxHealthMultiplier(Creature->ModifierRows), Creature->ModifierRows.Num(),
+			*FString::JoinBy(Creature->ModifierRows, TEXT(" "), [](const FName& Row) { return Row.ToString(); }),
+			Creature->GetCommanderHealthMultiplier(), MaxHealthOf(Creature)));
+	};
+	Parts(TEXT("summoner"), Summoner);
+	for (const ACataclysmEnemyCharacter* Guard : Arrived)
+	{
+		Parts(TEXT("guard"), Guard);
+	}
+	// AND WHAT A CREATURE OF THE SUMMONER'S KIND PLACED ON THIS FLOOR IS BUILT FROM AT EACH RUNG: the score's starting
+	// maximum, which `ACataclysmDungeonGameMode::ApplyDesignedStats` gives a creature placed at that rung.
+	const FCataclysmScoredFloor Scored = UCataclysmEnemyScore::FloorFor(Mode, TierNow);
+	for (int32 Rung = 0; Rung <= 3; ++Rung)
+	{
+		FCataclysmStartingFigures Built;
+		float HealthScale = 1.0f;
+		float DamageScale = 1.0f;
+		float ArmourScale = 1.0f;
+		UCataclysmEnemyRarity::ScalingFromCommon(UCataclysmEnemyRarity::LoadEnemyRarityTable(), Rung, HealthScale,
+												 DamageScale, ArmourScale);
+		if (UCataclysmEnemyStrength::StartingFiguresFor(UCataclysmEnemyRarity::LoadEnemyRarityTable(),
+														 UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+														 Summoner->ArchetypeRow, Scored, Rung, Built))
+		{
+			AddInfo(FString::Printf(
+				TEXT("PARTS placed %s at rung %d: starting maximum %.4f, times ratio %.4f and cut %.2f = %.4f"),
+				*Summoner->ArchetypeRow.ToString(), Rung, Built.Health, HealthScale,
+				UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Rung),
+				Built.Health * HealthScale * UCataclysmEnemyScore::HeraldAndLegendaryCut(TierNow, Rung)));
+		}
+	}
+
 	if (!TestEqual(TEXT("two guards arrived"), Arrived.Num(),
 				   Effects::RoyalGuardGuardsSummoned))
 	{
