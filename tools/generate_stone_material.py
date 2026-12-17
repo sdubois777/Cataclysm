@@ -1,7 +1,10 @@
 """Build the material the Warlord wears while he is stone: opaque, grey, and drawn on a skeletal mesh.
 
     rm game/Content/Effects/M_WarlordStone.uasset
-    python tools/run_editor_python.py tools/generate_stone_material.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_stone_material.py
+
+**`--allow-rendering` is required from Unreal 5.9.** It gives the editor a renderer, without which 5.9's
+`recompile_material` refuses to compile a material in a commandlet. See `run_editor_python.ALLOW_RENDERING`.
 
 **Remove the asset first.** Like `tools/generate_ghost_material.py`, this only builds from nothing and refuses to
 run over an existing asset; `tools/generate_telegraph_material.py`'s `build()` records why a delete or an in-place

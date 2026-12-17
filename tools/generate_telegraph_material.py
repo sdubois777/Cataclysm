@@ -1,7 +1,10 @@
 """Build the material an enemy attack's warning shape is drawn with.
 
     rm game/Content/Effects/M_TelegraphMarker.uasset
-    python tools/run_editor_python.py tools/generate_telegraph_material.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_telegraph_material.py
+
+**`--allow-rendering` is required from Unreal 5.9.** It gives the editor a renderer, without which 5.9's
+`recompile_material` refuses to compile a material in a commandlet. See `run_editor_python.ALLOW_RENDERING`.
 
 **Remove the asset first.** This only builds from nothing, and refuses to run
 over an existing one. `build()` explains why, and why the two obvious ways of

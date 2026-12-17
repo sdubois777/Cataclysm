@@ -427,3 +427,71 @@ class TestTheEditorConfigFileIsNotCommitted:
             f"{self.CONFIG} is not covered by .gitignore, so the next person to "
             f"run the editor and type `git add -A` commits it. Issues #414 and "
             f"#427.")
+
+
+# ---------------------------------------------------------------------------
+# A renderer only when asked: the material generators under Unreal 5.9
+# ---------------------------------------------------------------------------
+
+MATERIAL_GENERATORS = ("generate_ghost_material.py", "generate_stone_material.py",
+                       "generate_telegraph_material.py", "generate_hazard_ground_material.py")
+
+
+class _EditorStarted(Exception):
+    """Raised by the stand-in for `subprocess.run` once it has recorded the editor's command."""
+
+
+def _editor_command(monkeypatch, tmp_path, allow_rendering: bool) -> list[str]:
+    """The command `run` starts the editor with, recorded instead of run."""
+    import run_editor_python
+
+    script = tmp_path / "script.py"
+    script.write_text("", encoding="utf-8")
+    monkeypatch.setattr(run_editor_python, "check_preconditions", lambda: None)
+    monkeypatch.setattr(run_editor_python, "working_tree_state", lambda: {})
+    monkeypatch.setattr(run_editor_python, "RUN_LOG", tmp_path / "run.log")
+    commands: list[list[str]] = []
+
+    def editor(command, *args, **kwargs):
+        commands.append(list(command))
+        raise _EditorStarted
+
+    monkeypatch.setattr(run_editor_python.subprocess, "run", editor)
+    with pytest.raises(_EditorStarted):
+        run_editor_python.run(script, allow_rendering=allow_rendering)
+    assert len(commands) == 1, commands
+    return commands[0]
+
+
+def test_the_editor_gets_a_renderer_only_when_the_run_asks(monkeypatch, tmp_path):
+    """Unreal 5.9 compiles no material in a commandlet without `-AllowCommandletRendering`; every other generator
+    stays renderer-free."""
+    import run_editor_python
+
+    assert run_editor_python.ALLOW_RENDERING == "-AllowCommandletRendering"
+    assert run_editor_python.ALLOW_RENDERING not in _editor_command(monkeypatch, tmp_path, allow_rendering=False)
+    assert run_editor_python.ALLOW_RENDERING in _editor_command(monkeypatch, tmp_path, allow_rendering=True)
+
+
+def test_the_command_line_flag_reaches_the_run(monkeypatch):
+    """`--allow-rendering` on the command line is what turns it on."""
+    import run_editor_python
+
+    seen: list[bool] = []
+
+    def fake_run(script, timeout=1800.0, changes=None, allow_rendering=False):
+        seen.append(allow_rendering)
+        return ""
+
+    monkeypatch.setattr(run_editor_python, "run", fake_run)
+    run_editor_python.main(["--allow-rendering", "tools/generate_ghost_material.py"])
+    run_editor_python.main(["tools/generate_datatable_assets.py"])
+    assert seen == [True, False]
+
+
+@pytest.mark.parametrize("generator", MATERIAL_GENERATORS)
+def test_each_material_generator_says_to_run_it_with_a_renderer(generator):
+    """A material generator's own usage line carries the flag, so nobody copies a command that 5.9 refuses."""
+    text = (REPO_ROOT / "tools" / generator).read_text(encoding="utf-8")
+    assert f"python tools/run_editor_python.py --allow-rendering tools/{generator}" in text, generator
+    assert f"python tools/run_editor_python.py tools/{generator}" not in text, generator

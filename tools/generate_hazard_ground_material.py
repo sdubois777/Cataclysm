@@ -1,6 +1,9 @@
 """Build the material ground that can hurt the player is drawn with.
 
-    python tools/run_editor_python.py tools/generate_hazard_ground_material.py
+    python tools/run_editor_python.py --allow-rendering tools/generate_hazard_ground_material.py
+
+**`--allow-rendering` is required from Unreal 5.9.** It gives the editor a renderer, without which 5.9's
+`recompile_material` refuses to compile a material in a commandlet. See `run_editor_python.ALLOW_RENDERING`.
 
 **It builds from nothing and refuses to run over an existing asset.** Remove
 `game/Content/Effects/M_HazardGround.uasset` first. `generate_telegraph_material.py`
