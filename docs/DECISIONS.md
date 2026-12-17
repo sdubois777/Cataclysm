@@ -60,6 +60,105 @@ creature:**
 
 ---
 
+## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
+
+**What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner
+asked for it fixed ("Yeah fix it"):
+- the names under the boxes cut off and run together;
+- a stray "1" before each key ("1RMB", "1 1");
+- "Ultimate needs 50 Fervour" over the key labels;
+- each potion box's key and drink count touching, reading as a fraction.
+
+**One cause.** Every piece of text was placed by a fixed pixel offset that was never compared with the text's
+measured size. The font is the engine's large font at `ACataclysmHUD::TextScale` 1.8. A line of 37 characters measured
+390.6 pixels in a headless run on 2026-12-12, about 10.6 pixels a character.
+- **Names:** allowed 11 characters (about 115 pixels) under boxes 64 pixels apart, and drawn so low that they ran off
+  the bottom of a 1080-pixel screen.
+- **Stray "1":** the skill's level (issue #2764), drawn on the key's line.
+- **"Needs Fervour":** drawn 14 pixels above its box, less than one line of text.
+- **Potions:** two lines of about 25 pixels at offsets of 3 and 22 in a 44-pixel box.
+- **Why no test caught it:** the tests counted characters ("five or fewer", "eleven"). None measured pixels.
+
+**What changes (`UCataclysmSkillBar`, drawn by `ACataclysmHUD`).**
+
+The rule: every piece of text has a place of its own, and is drawn at its designed size, or at the largest size that
+fits its place when its measured text would not otherwise fit. The places and sizes:
+
+- **On each box:**
+  - the key along the top;
+  - the seconds left in the middle, at the largest size that fits the middle's full inner width and its height
+    between the key and the corners (the coordinating session, 2026-12-16: they are read in a fight). They still
+    read to a tenth below 100 seconds, the owner's play-test fix of 2026-12-02 (#3011);
+  - the level in the bottom left corner;
+  - the charges and wisps held in the bottom right corner, joined when a box holds both.
+
+  Each kind is sized by its widest text ("Space", "20", "99.9", "9/9"), so every box draws its key at one size.
+- **The skill's name stays under its box,** in up to two lines broken at a space. It is drawn at the size at which
+  nine characters ("Pyroclasm") fit one box's share of the bar, at most 0.7. It is shortened and marked with a full
+  stop only when measurement still requires it. The whole name is in the pop-up over the box, as before. The bar sits
+  44 pixels above the bottom of the screen instead of 26, so two lines of name fit.
+- **Above the bar, one stack,** each line its own measured height above the one below. Nearest the boxes is one line
+  of what the boxes need, each part after its box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"). Above it is
+  the locked notice, then the next-use line. **While Tab's floor map is drawn, none of these lines is drawn**, and they
+  return when it closes (the coordinating session, 2026-12-16). The player is reading the map, the owner wants the
+  overlay uncluttered, and at 1080 pixels high two or three of these lines reach into the bottom of the map's square.
+  The boxes, their keys, seconds and names are still drawn. The bar and the map ask one function,
+  `ACataclysmHUD::IsTheFloorMapDrawn`.
+- **"K: skills" moves to the right of the bar,** centred on the boxes' height. It does not go to the left: at the
+  narrowest width checked, 1024 pixels, the bar starts 16 pixels from the health and mana bars. On the right there
+  are about 100 pixels before the potion boxes.
+- **Potion boxes:** the key goes small in the top left corner, and the drinks held are drawn larger below it.
+- **Resolution:** the heads-up display draws in screen pixels and does not scale with resolution. So these places
+  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Every size on the bar
+  is multiplied by one scale, `UCataclysmSkillBar::ScaleFor`, which the drawing and the click on a box both ask. It
+  answers 1 on every screen in this change. The heads-up display scaling branch, which follows this one, changes
+  that answer.
+- **Known, until that branch merges: the bar and the floor map's edge marks touch at 1280x720 and 1024x768.** A mark
+  beyond the bottom of the map's square draws a chevron just outside it. Raising the bar 18 pixels for two lines of
+  name puts the lowest chevron's tip 8.7 pixels into the boxes at 1280x720 and 2.6 pixels at 1024x768; at 26 pixels
+  it was clear. It happens only while Tab is held. The coordinating session ruled on 2026-12-16 (option B) to leave
+  it to the scaling branch, which makes the bar scale with the screen's height and checks all four sizes; this
+  change checks 1920x1080 and 2560x1440.
+
+**Kept, not removed: the names.** The coordinating session ruled on 2026-12-16 to keep the names because this game's
+boxes carry no icon. In the genre, a bar can go without names because each box shows a distinct icon. Without icons,
+a row of boxes with no names would make the player hover over each one to learn what it holds. The owner's
+consistency direction of the same day rules that out: "Players shouldn't have to test and figure out every little
+thing."
+
+**What the genre research settles, and what it does not. The research is thin, and this says so.**
+
+| Game | Source | What the source says |
+|---|---|---|
+| Path of Exile and Path of Exile 2 | https://poedb.tw/Skill_bar | The bar is icons. Hovering a skill icon shows a tooltip, and the tooltip begins with the name. The page does not say a name is never printed on the slot: implied, not stated. |
+| Diablo IV | https://www.gamepressure.com/diablo-iv/interface/z0109a5 (a guide last updated March 2023) | Describes the bar only as icons that show the cooldown, and names skills only in the separate skill window. Implied, not stated. |
+| Last Epoch | none | Not verified: the wiki refused the fetch (HTTP 403), and searches said nothing about the bar's labels. |
+
+None of the sources says where a key label sits or how a skill the player cannot afford is marked.
+
+| Choice | Settled by research, or a judgement? |
+|---|---|
+| Names shown in a tooltip | Settled, partly, for two of the three games. |
+| Keeping names under the boxes here | This game's own case: its boxes have no icons. |
+| Text sizes | Judgements, for play to settle: the share of a box each line takes (0.3), the largest name size (0.7) and the nine-character reference. |
+
+**Tests (Unreal).**
+- New in `Cataclysm.SkillBar.`:
+  - `EveryPieceOfTextOnABoxFitsInsideItAndNoTwoOverlap`
+  - `NothingOnTheBarIsDrawnOffTheScreen`, at 1024x768, 1280x720, 1920x1080 and 2560x1440
+  - `TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes`
+  - `WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey`
+  - `KSkillsSitsBesideTheBarClearOfThePotions`
+  - `AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey`
+  - `WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar`
+  - `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks`, at 1920x1080 and 2560x1440 only, for the reason above
+- New in `Cataclysm.Potions.`: `TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap`.
+- Rewritten to measure pixels: `ALongSkillNameIsShortenedToFitAndSaysSo` and `EveryKeyTheGameBindsFitsInABox`.
+- How text is measured: in the heads-up display's own font without a canvas, as `CataclysmShieldBarAbsorbTests.cpp`
+  already does.
+
+---
+
 ## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
 
 **The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
@@ -305,11 +404,13 @@ and showed nothing of what seals them.
   on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
 - **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
   stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
-- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
-  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
-  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
-  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
-  be held on, and the coordinating session keeps it and tells the owner so.
+- **No legend, no dark tint behind the square, and no line along its edge.** The owner, 2026-12-16, after the
+  screenshots: "That's too much on an overlay map. remove the dark tint background and the legend." This reverses
+  judgement D1 (a legend under the square of drawn shapes with plain words, accepted earlier that day), and the visual
+  pass's backdrop below. The coordinating session kept the square's thin white edge, because the ruling did not name
+  it; the owner, 2026-12-17: "remove that square border for the overlay map, that should have been removed with the
+  background and legend". So nothing marks the square itself. The square still sets where the seen floor is cut off
+  and where a mark is held at the edge, and a held mark is told apart by its chevron.
 
 **Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
 the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
@@ -318,14 +419,14 @@ marking them shows the stairs' area before five minutes, accepted.
 
 **The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
 after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
-invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
-square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
-own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
-is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
-white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
-size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
-pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
-height, as the map's shapes already did; the map's words did not scale before, and now do.
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the pass
+gave the square a white edge at 50%, a black backdrop at 40%, and the legend a backdrop of its own; the owner removed
+the backdrop and the legend on 2026-12-16 and the edge on 2026-12-17 (above). Every mark is drawn with 3-pixel lines and
+a dark rim. The X is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and
+the arrow's count is white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7
+of the HUD's text size, which matches the floor panel's body text: measured on the first screenshots, the map's words at
+0.6 were about 11 pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with
+the screen's height, as the map's shapes already did; the map's words did not scale before, and now do.
 
 **Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
 
