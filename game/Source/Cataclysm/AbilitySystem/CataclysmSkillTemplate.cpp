@@ -2183,12 +2183,12 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		// is the same one -- which of this character's running abilities cares
 		// that it was just struck -- and the answer is read off the same list.
 		//
-		// EVERY BLOW, INCLUDING ONE OVER TIME. The row says "every hit you take"
-		// with no qualification, and a burn ticking on somebody who has raised a
-		// greatsword over their head is a hit they took. Burning Wrath above
-		// makes the opposite choice for its own sentence, "any enemy that
-		// strikes you in MELEE", which is why the two arguments are handed on to
-		// it and ignored here.
+		// EVERY HIT, BUT NOT A TICK OF DAMAGE OVER TIME (ruled 2026-12-17, reversing
+		// #1141's reading). "Every hit you take" is read as the owner's
+		// consistency rule of 2026-12-16 reads Thorns, and as Living Pyre reads the
+		// same words below. Burning Wrath above makes its own choice for its own
+		// sentence, "any enemy that strikes you in MELEE", which is why the two
+		// arguments are handed on to it.
 		//
 		// `NoteBlowTakenWhileHolding` IS WHAT DECIDES, not this loop: a Strike
 		// that is not being held counts nothing, which is every Strike in the
@@ -2196,7 +2196,7 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		if (UCataclysmStrikeSkill* Swing =
 				Cast<UCataclysmStrikeSkill>(Spec.GetPrimaryInstance()))
 		{
-			if (Swing->IsHoldingASwing())
+			if (Swing->IsHoldingASwing() && !bWasDamageOverTime)
 			{
 				Swing->NoteBlowTakenWhileHolding();
 				++Told;
@@ -2211,11 +2211,18 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		// THE AURA DECIDES WHAT TO DO WITH IT, not this loop. An aura whose row
 		// names neither `ScalingSource=HitTaken` nor `HealthFromHitTaken` counts
 		// the blow and does nothing with the count, which is Conflagration.
+		//
+		// HITS ONLY, NOT A TICK OF DAMAGE OVER TIME (ruled 2026-12-17): "every hit you take", read as the owner's
+		// consistency rule of 2026-12-16 reads Thorns, so a burn ticking on the caster neither grows the pyre nor gives
+		// health back. The same on the enemy a row sets it on, below.
 		if (UCataclysmAuraSkill* Ring =
 				Cast<UCataclysmAuraSkill>(Spec.GetPrimaryInstance()))
 		{
-			Ring->NoteBlowTaken(DealtToHealth);
-			++Told;
+			if (!bWasDamageOverTime)
+			{
+				Ring->NoteBlowTaken(DealtToHealth);
+				++Told;
+			}
 		}
 	}
 
@@ -2224,7 +2231,7 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 	for (const TWeakObjectPtr<UCataclysmAuraSkill>& Weak : UCataclysmAuraSkill::SetOnEnemies)
 	{
 		UCataclysmAuraSkill* Pyre = Weak.Get();
-		if (Pyre && Pyre->Host.Get() == Defender)
+		if (Pyre && Pyre->Host.Get() == Defender && !bWasDamageOverTime)
 		{
 			Pyre->NoteBlowTakenByItsHost();
 			++Told;

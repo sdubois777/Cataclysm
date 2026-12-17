@@ -782,6 +782,10 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 		UCataclysmSkillTemplate::NoteBlowTaken(User, Behind, /*bWasMelee=*/true, /*bWasDamageOverTime=*/false, 200.0f);
 		const int32 CountedAfterTheUsersBlow = Pyre->BlowsTaken;
 		const float Returned = Pyre->HealthReturned;
+		// AND A TICK OF DAMAGE OVER TIME ON THE USER, which is not a hit (ruled 2026-12-17).
+		UCataclysmSkillTemplate::NoteBlowTaken(User, Behind, /*bWasMelee=*/false, /*bWasDamageOverTime=*/true, 200.0f);
+		const int32 CountedAfterATickOnTheUser = Pyre->BlowsTaken;
+		const float ReturnedAfterATick = Pyre->HealthReturned;
 		const bool bImmuneToStun = UCataclysmSkillTemplate::IsImmuneTo(User, TEXT("Stun"));
 
 		AddInfo(FString::Printf(TEXT("LIVING PYRE %s: set on an enemy %s; the first pulse took %.2f from the enemy aimed "
@@ -797,6 +801,9 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 					 FirstBehind > 0.0f && FirstAimed == 0.0f && FirstBeyond == 0.0f);
 			TestEqual(TEXT("control: a blow on the user counts one"), CountedAfterTheUsersBlow, 1);
 			TestTrue(TEXT("control: and gives back health"), Returned > 0.0f);
+			TestEqual(TEXT("CONTROL: A TICK OF DAMAGE OVER TIME ON THE USER IS NOT A HIT: IT COUNTS NOTHING"),
+					  CountedAfterATickOnTheUser, 1);
+			TestEqual(TEXT("CONTROL: AND GIVES NO HEALTH BACK"), ReturnedAfterATick, Returned, 0.001f);
 			TestTrue(TEXT("control: the user is immune to a stun"), bImmuneToStun);
 			continue;
 		}
@@ -812,6 +819,9 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 		// A BLOW ON THE ENEMY IT IS SET ON.
 		UCataclysmSkillTemplate::NoteBlowTaken(Aimed, User, /*bWasMelee=*/true, /*bWasDamageOverTime=*/false, 50.0f);
 		const int32 CountedAfterItsBlow = Pyre->BlowsTaken;
+		// AND A TICK OF DAMAGE OVER TIME ON THAT ENEMY, which is not a hit (ruled 2026-12-17).
+		UCataclysmSkillTemplate::NoteBlowTaken(Aimed, User, /*bWasMelee=*/false, /*bWasDamageOverTime=*/true, 50.0f);
+		const int32 CountedAfterATickOnIt = Pyre->BlowsTaken;
 		float SecondAimed = 0.0f, SecondBeyond = 0.0f, SecondBehind = 0.0f;
 		PulseOnce(SecondAimed, SecondBeyond, SecondBehind);
 
@@ -830,6 +840,7 @@ bool FCataclysmLivingPyreSetOnAnEnemyTest::RunTest(const FString&)
 								FirstBeyond > 0.0f ? SecondBeyond / FirstBeyond : 0.0f, CountedAfterItDied, ThirdBeyond,
 								ThirdBehind));
 		TestEqual(TEXT("A BLOW ON THE ENEMY IT IS SET ON COUNTS ONE"), CountedAfterItsBlow, 1);
+		TestEqual(TEXT("A TICK OF DAMAGE OVER TIME ON IT IS NOT A HIT: IT COUNTS NOTHING"), CountedAfterATickOnIt, 1);
 		TestEqual(TEXT("AND THE NEXT PULSE IS 8% HOTTER"), SecondBeyond, FirstBeyond * 1.08f, FirstBeyond * 0.01f);
 		TestEqual(TEXT("ONCE THAT ENEMY IS DEAD, A BLOW ON IT COUNTS NOTHING MORE"), CountedAfterItDied, 1);
 		TestEqual(TEXT("AND THE PYRE STAYS WHERE IT DIED, STILL 8% HOTTER: THE ONE BEYOND IS STRUCK"), ThirdBeyond,

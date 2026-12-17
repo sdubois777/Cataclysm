@@ -11325,18 +11325,18 @@ bool FCataclysmHeldSwingCountsBlowsTest::RunTest(const FString&)
 	TestEqual(TEXT("but the swing is capped at the 500% its row states"),
 		Swing->ChargedDamagePercent(3.0f), 500.0f, 0.01f);
 
-	// AND A BURN TICKING COUNTS TOO. The row says "every hit you take" with no
-	// qualification, unlike Burning Wrath's "strikes you in melee", so the melee
-	// and over-time arguments are deliberately not read by a held swing. Nor is
-	// how much the blow dealt: The Whole Weight's 8% is per HIT, not per point,
-	// so all five of these carry the same 40 and each is worth exactly one step.
+	// BUT A BURN TICKING DOES NOT (ruled 2026-12-17, reversing #1141's reading):
+	// "every hit you take" counts hits, as Thorns and Living Pyre read the same
+	// words. Nor is how much the blow dealt read: The Whole Weight's 8% is per
+	// HIT, not per point, so all of these carry the same 40 and each is worth
+	// exactly one step.
 	UCataclysmSkillTemplate::NoteBlowTaken(Caster.Actor, Striker.Actor,
 										   /*bWasMelee=*/false,
 										   /*bWasDamageOverTime=*/true,
 										   /*DealtToHealth=*/40.0f);
 
-	TestEqual(TEXT("and a tick of a burn is a hit taken as well"),
-		Swing->BlowsTakenWhileHolding, 7);
+	TestEqual(TEXT("and a tick of a burn is not a hit taken"),
+		Swing->BlowsTakenWhileHolding, 6);
 
 	// AND THE SWING IS NOT HELD ANY MORE ONCE IT GOES, so a blow landing after
 	// the release cannot raise a swing that has already happened.
@@ -11347,7 +11347,7 @@ bool FCataclysmHeldSwingCountsBlowsTest::RunTest(const FString&)
 										   /*DealtToHealth=*/40.0f);
 
 	TestEqual(TEXT("and a blow after the swing counts for nothing"),
-		Swing->BlowsTakenWhileHolding, 7);
+		Swing->BlowsTakenWhileHolding, 6);
 
 	return true;
 }
