@@ -59,6 +59,16 @@ the objectives shown from the floor's first moment, seen or not, because the own
 and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
 marking them shows the stairs' area before five minutes, accepted.
 
+**The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
+after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
+invisible, and with nothing behind the map's square a mark held on its edge read as floating in the world. So the square
+has a black backdrop at 40% and a white edge at 50%, and the legend has a backdrop of its own. Every mark is drawn with
+3-pixel lines and a dark rim. The X is 22 pixels across, the stairs and a drop's diamond 15, the edge chevrons 12 and the
+arrow 28. The map's words carry a shadow and are drawn at 0.7 of the HUD's text size, which matches the floor panel's
+body text: measured on the first screenshots, the legend's words were about 11 pixels tall and the panel's body text
+about 13. All of these are at a screen 1080 high and scale with the screen's height, as the map's shapes already did;
+the map's words did not scale before, and now do.
+
 **Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
 
 - **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit

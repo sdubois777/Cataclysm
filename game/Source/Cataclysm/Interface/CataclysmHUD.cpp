@@ -626,6 +626,13 @@ void ACataclysmHUD::DrawFloorMap()
 	const FVector2D PlayerCell = Floor->CellPositionOfWorld(Body->GetActorLocation());
 	const float Scale = static_cast<float>(Canvas->SizeY) / Map::ReferenceHeightPx;
 
+	// THE SQUARE'S BACKDROP, under everything the map draws, so the square and its edge show on any floor.
+	const FBox2D MapArea = Layout.Area();
+	FLinearColor Backdrop = FLinearColor::Black;
+	Backdrop.A = Map::BackdropOpacity;
+	DrawRect(Backdrop, static_cast<float>(MapArea.Min.X), static_cast<float>(MapArea.Min.Y),
+		static_cast<float>(MapArea.Max.X - MapArea.Min.X), static_cast<float>(MapArea.Max.Y - MapArea.Min.Y));
+
 	FLinearColor FloorColour = UCataclysmCombatOverlay::ColourFromHex(Map::FloorHex);
 	FloorColour.A = Map::FloorOpacity;
 	for (const FCataclysmFloorMapRun& Run : FloorMapRuns)
@@ -638,48 +645,105 @@ void ACataclysmHUD::DrawFloorMap()
 		}
 	}
 
-	// THE SHAPES, each drawn with `AHUD::DrawLine` or `AHUD::DrawRect`, which need no texture.
-	const auto Line = [this, Scale](const FVector2D& From, const FVector2D& To, const FLinearColor& Colour)
+	// THE SQUARE'S EDGE, over the seen floor, so a mark held on it reads as on the edge.
 	{
-		DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
-			static_cast<float>(To.Y), Colour, 2.0f * Scale);
+		FLinearColor Border = FLinearColor::White;
+		Border.A = Map::BorderOpacity;
+		const FVector2D Corners[4] = {MapArea.Min, FVector2D(MapArea.Max.X, MapArea.Min.Y), MapArea.Max,
+									  FVector2D(MapArea.Min.X, MapArea.Max.Y)};
+		for (int32 Edge = 0; Edge < 4; ++Edge)
+		{
+			const FVector2D& From = Corners[Edge];
+			const FVector2D& To = Corners[(Edge + 1) % 4];
+			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
+				static_cast<float>(To.Y), Border, Map::BorderPxAt1080 * Scale);
+		}
+	}
+
+	// THE SHAPES, each drawn with `AHUD::DrawLine` or `AHUD::DrawRect`, which need no texture. EVERY LINE OF A SHAPE IS
+	// DRAWN DARK AND WIDE FIRST AND IN ITS COLOUR SECOND, so the shape carries a dark rim on any floor, and one line's
+	// rim never cuts across another's colour where the two cross, as the X's do.
+	const float MarkLine = Map::MarkLinePxAt1080 * Scale;
+	const float Rim = Map::MarkOutlinePxAt1080 * Scale;
+	FLinearColor RimColour = FLinearColor::Black;
+	RimColour.A = Map::MarkOutlineOpacity;
+	const auto Lines = [this, MarkLine, Rim, &RimColour](TArrayView<const FVector2D> Ends, const FLinearColor& Colour)
+	{
+		for (int32 Index = 0; Index + 1 < Ends.Num(); Index += 2)
+		{
+			// LENGTHENED BY THE RIM AT EACH END, so the line's ends are rimmed as its sides are.
+			const FVector2D Along = (Ends[Index + 1] - Ends[Index]).GetSafeNormal() * Rim;
+			const FVector2D From = Ends[Index] - Along;
+			const FVector2D To = Ends[Index + 1] + Along;
+			DrawLine(static_cast<float>(From.X), static_cast<float>(From.Y), static_cast<float>(To.X),
+				static_cast<float>(To.Y), RimColour, MarkLine + 2.0f * Rim);
+		}
+		for (int32 Index = 0; Index + 1 < Ends.Num(); Index += 2)
+		{
+			DrawLine(static_cast<float>(Ends[Index].X), static_cast<float>(Ends[Index].Y),
+				static_cast<float>(Ends[Index + 1].X), static_cast<float>(Ends[Index + 1].Y), Colour, MarkLine);
+		}
 	};
-	const auto Square = [this, &Line](const FVector2D& At, float Size, bool bFilled, const FLinearColor& Colour)
+	const auto Square = [this, &Lines, Rim, &RimColour](const FVector2D& At, float Size, bool bFilled,
+														const FLinearColor& Colour)
 	{
 		const float Half = Size * 0.5f;
 		if (bFilled)
 		{
+			DrawRect(RimColour, static_cast<float>(At.X) - Half - Rim, static_cast<float>(At.Y) - Half - Rim,
+				Size + 2.0f * Rim, Size + 2.0f * Rim);
 			DrawRect(Colour, static_cast<float>(At.X) - Half, static_cast<float>(At.Y) - Half, Size, Size);
 			return;
 		}
-		const FVector2D Corners[4] = {At + FVector2D(-Half, -Half), At + FVector2D(Half, -Half),
-									  At + FVector2D(Half, Half), At + FVector2D(-Half, Half)};
-		for (int32 Edge = 0; Edge < 4; ++Edge)
-		{
-			Line(Corners[Edge], Corners[(Edge + 1) % 4], Colour);
-		}
+		const FVector2D A = At + FVector2D(-Half, -Half);
+		const FVector2D B = At + FVector2D(Half, -Half);
+		const FVector2D C = At + FVector2D(Half, Half);
+		const FVector2D D = At + FVector2D(-Half, Half);
+		const FVector2D Ends[8] = {A, B, B, C, C, D, D, A};
+		Lines(MakeArrayView(Ends), Colour);
 	};
-	const auto Cross = [&Line](const FVector2D& At, float Size, const FLinearColor& Colour)
+	const auto Cross = [&Lines](const FVector2D& At, float Size, const FLinearColor& Colour)
 	{
 		const float Half = Size * 0.5f;
-		Line(At + FVector2D(-Half, -Half), At + FVector2D(Half, Half), Colour);
-		Line(At + FVector2D(-Half, Half), At + FVector2D(Half, -Half), Colour);
+		const FVector2D Ends[4] = {At + FVector2D(-Half, -Half), At + FVector2D(Half, Half),
+								   At + FVector2D(-Half, Half), At + FVector2D(Half, -Half)};
+		Lines(MakeArrayView(Ends), Colour);
 	};
-	const auto Diamond = [&Line](const FVector2D& At, float Size, const FLinearColor& Colour)
+	const auto Diamond = [&Lines](const FVector2D& At, float Size, const FLinearColor& Colour)
 	{
 		FVector2D Corners[4];
 		Map::DiamondCorners(At, Size, Corners);
-		for (int32 Edge = 0; Edge < 4; ++Edge)
-		{
-			Line(Corners[Edge], Corners[(Edge + 1) % 4], Colour);
-		}
+		const FVector2D Ends[8] = {Corners[0], Corners[1], Corners[1], Corners[2],
+								   Corners[2], Corners[3], Corners[3], Corners[0]};
+		Lines(MakeArrayView(Ends), Colour);
 	};
-	const auto Chevron = [&Line, &Layout](const FVector2D& Tip, float Size, const FLinearColor& Colour)
+	// A CHEVRON'S TWO LINES, from one arm's end to the tip and from the tip to the other's, as four line ends.
+	const auto ChevronEnds = [&Layout](const FVector2D& Tip, float Size, FVector2D OutEnds[4])
 	{
 		FVector2D Corners[3];
 		Map::ChevronCorners(Tip, Layout.Centre, Size, Corners);
-		Line(Corners[1], Corners[0], Colour);
-		Line(Corners[0], Corners[2], Colour);
+		OutEnds[0] = Corners[1];
+		OutEnds[1] = Corners[0];
+		OutEnds[2] = Corners[0];
+		OutEnds[3] = Corners[2];
+	};
+	const auto Chevron = [&Lines, &ChevronEnds](const FVector2D& Tip, float Size, const FLinearColor& Colour)
+	{
+		FVector2D Ends[4];
+		ChevronEnds(Tip, Size, Ends);
+		Lines(MakeArrayView(Ends), Colour);
+	};
+	// THE MAP'S WORDS, at the floor panel's body size and scaled with the screen's height as the shapes are, outlined
+	// as every HUD word is and with a shadow under the outline.
+	const float MapTextScale = Map::LegendTextScale * Scale;
+	const auto MapText = [this, Scale](const FString& Text, const FLinearColor& Colour, float Left, float Top,
+									   float WordScale)
+	{
+		FLinearColor Shadow = FLinearColor::Black;
+		Shadow.A = Map::TextShadowOpacity;
+		const float Drop = Map::TextShadowPxAt1080 * Scale;
+		DrawText(Text, Shadow, Left + Drop, Top + Drop, OverlayFont(), WordScale * TextScale);
+		DrawOutlinedText(Text, Colour, Left, Top, WordScale);
 	};
 	// A MARK HELD AT THE EDGE CARRIES A CHEVRON JUST OUTSIDE IT, pointing away from the player, so it reads as "that
 	// way" and not as "here".
@@ -725,14 +789,16 @@ void ACataclysmHUD::DrawFloorMap()
 		const FVector2D Tip = Map::EdgePointToward(Objectives.ArrowToward, PlayerCell, Layout);
 		const FVector2D Out = (Tip - Layout.Centre).GetSafeNormal();
 		const float Size = Map::ArrowPxAt1080 * Scale;
-		Chevron(Tip, Size, ObjectiveColour);
-		Chevron(Tip - Out * (Size * 0.5f), Size, ObjectiveColour);
+		// BOTH CHEVRONS IN ONE CALL, so the second's rim does not cut across the first's colour.
+		FVector2D Ends[8];
+		ChevronEnds(Tip, Size, Ends);
+		ChevronEnds(Tip - Out * (Size * 0.5f), Size, Ends + 4);
+		Lines(MakeArrayView(Ends), ObjectiveColour);
 		const FVector2D Label = Tip - Out * (Size * 2.5f);
-		const FBox2D Measured =
-			MeasureTextCentred(TEXT("0"), static_cast<float>(Label.X), 0.0f, Map::LegendTextScale);
-		DrawTextCentred(FString::Printf(TEXT("%d left"), Objectives.StillNeeded), ObjectiveColour,
-						static_cast<float>(Label.X),
-						static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), Map::LegendTextScale);
+		const FString Count = FString::Printf(TEXT("%d left"), Objectives.StillNeeded);
+		const FBox2D Measured = MeasureTextCentred(Count, static_cast<float>(Label.X), 0.0f, MapTextScale);
+		MapText(Count, ObjectiveColour, static_cast<float>(Measured.Min.X),
+				static_cast<float>(Label.Y - (Measured.Max.Y - Measured.Min.Y) * 0.5), MapTextScale);
 	}
 
 	// DROPS OF LEGENDARY RARITY AND ABOVE, issue #3031: a diamond in its rarity's colour, over the floor and the stairs
@@ -746,29 +812,37 @@ void ACataclysmHUD::DrawFloorMap()
 		EdgeChevron(At, bOnTheEdge, Size, Mark.Colour);
 	}
 
-	// THE LEGEND, under the square's left corner: each shape, then its word.
+	// THE LEGEND, under the square's left corner: each shape, then its word, on a backdrop of its own as wide as the row.
 	{
-		const FBox2D Area = Layout.Area();
 		const float Gap = Map::LegendGapPxAt1080 * Scale;
 		const float Size = Map::ExitMarkerPxAt1080 * Scale;
-		const FBox2D Line0 = MeasureTextCentred(TEXT("Stairs"), 0.0f, 0.0f, Map::LegendTextScale);
-		const float TextHeight = static_cast<float>(Line0.Max.Y - Line0.Min.Y);
-		const float Top = static_cast<float>(Area.Max.Y) + Gap;
+		const FString DropsWord = UCataclysmFloorMap::LegendWordForDrops();
+		const FString RowWords[3] = {TEXT("Stairs"), TEXT("Objective"), DropsWord};
+		float TextHeight = 0.0f;
+		float RowWidth = 0.0f;
+		for (const FString& Word : RowWords)
+		{
+			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, MapTextScale);
+			TextHeight = FMath::Max(TextHeight, static_cast<float>(Measured.Max.Y - Measured.Min.Y));
+			RowWidth += Size + Gap + static_cast<float>(Measured.Max.X - Measured.Min.X) + Gap * 3.0f;
+		}
+		RowWidth -= Gap * 3.0f;
+		const float Top = static_cast<float>(MapArea.Max.Y) + Gap * 1.5f;
 		const float Middle = Top + TextHeight * 0.5f;
-		float Left = static_cast<float>(Area.Min.X);
+		float Left = static_cast<float>(MapArea.Min.X) + Gap;
+		DrawRect(Backdrop, Left - Gap, Top - Gap * 0.5f, RowWidth + Gap * 2.0f, TextHeight + Gap);
 		const FLinearColor Words = UCataclysmCombatOverlay::ColourFromHex(Map::PlayerHex);
-		const auto Entry = [&](const TCHAR* Word, TFunctionRef<void(const FVector2D&)> DrawShape)
+		const auto Entry = [&](const FString& Word, TFunctionRef<void(const FVector2D&)> DrawShape)
 		{
 			DrawShape(FVector2D(Left + Size * 0.5f, Middle));
 			Left += Size + Gap;
-			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, Map::LegendTextScale);
-			DrawOutlinedText(Word, Words, Left, Top, Map::LegendTextScale);
+			const FBox2D Measured = MeasureTextCentred(Word, 0.0f, 0.0f, MapTextScale);
+			MapText(Word, Words, Left, Top, MapTextScale);
 			Left += static_cast<float>(Measured.Max.X - Measured.Min.X) + Gap * 3.0f;
 		};
-		Entry(TEXT("Stairs"), [&](const FVector2D& At) { Square(At, Size, true, ExitColour); });
-		Entry(TEXT("Objective"), [&](const FVector2D& At) { Cross(At, Size, ObjectiveColour); });
-		const FString DropsWord = UCataclysmFloorMap::LegendWordForDrops();
-		Entry(*DropsWord, [&](const FVector2D& At)
+		Entry(RowWords[0], [&](const FVector2D& At) { Square(At, Size, true, ExitColour); });
+		Entry(RowWords[1], [&](const FVector2D& At) { Cross(At, Size, ObjectiveColour); });
+		Entry(RowWords[2], [&](const FVector2D& At)
 		{
 			Diamond(At, Size, UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(),
 															  Map::LowestMarkedRarity));

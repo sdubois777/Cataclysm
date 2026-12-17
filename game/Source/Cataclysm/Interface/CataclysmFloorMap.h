@@ -221,8 +221,11 @@ public:
 	/** How large the player's marker is, in pixels on a screen 1080 high. */
 	static constexpr float PlayerMarkerPxAt1080 = 12.0f;
 
-	/** How large the stairs' marker is, in pixels on a screen 1080 high. */
-	static constexpr float ExitMarkerPxAt1080 = 10.0f;
+	/**
+	 * How large the stairs' marker is, in pixels on a screen 1080 high. 15 since the visual pass of 2026-12-16, a
+	 * judgement within the owner's "make sure it looks good": at 10 the stairs were hard to find on a light floor.
+	 */
+	static constexpr float ExitMarkerPxAt1080 = 15.0f;
 
 	// ------------------------------------------------------------------
 	// When it is drawn, and in what colours
@@ -272,8 +275,8 @@ public:
 	 */
 	static void DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4]);
 
-	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement. */
-	static constexpr float DropMarkerPxAt1080 = 10.0f;
+	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement: the stairs' size, since 2026-12-16. */
+	static constexpr float DropMarkerPxAt1080 = 15.0f;
 
 	// ------------------------------------------------------------------
 	// The stairs and what holds them. The owner's request of 2026-12-16
@@ -335,24 +338,56 @@ public:
 	/** The colour of an objective's X and of the direction arrow. A judgement: a red apart from every rarity's. */
 	static const TCHAR* ObjectiveHex;
 
-	/** How large an objective's X is, in pixels on a screen 1080 high: the stairs' size, so neither outweighs the other. */
-	static constexpr float ObjectiveMarkerPxAt1080 = 10.0f;
+	/**
+	 * How large an objective's X is across, in pixels on a screen 1080 high. 22 since the visual pass of 2026-12-16:
+	 * an X is two lines and reads lighter than the stairs' filled square, so it is drawn larger.
+	 */
+	static constexpr float ObjectiveMarkerPxAt1080 = 22.0f;
 
 	/** How large the direction arrow is, in pixels on a screen 1080 high. A judgement: larger than a mark. */
-	static constexpr float ArrowPxAt1080 = 18.0f;
+	static constexpr float ArrowPxAt1080 = 28.0f;
 
 	/** How large a chevron beside a mark held at the edge is, in pixels on a screen 1080 high. A judgement. */
-	static constexpr float EdgeChevronPxAt1080 = 7.0f;
+	static constexpr float EdgeChevronPxAt1080 = 12.0f;
 
 	/**
 	 * The legend under the map's square: each mark's shape drawn, then its word. SHAPES DRAWN AND NOT TYPED, a
 	 * judgement the coordinating session accepted on 2026-12-16: the HUD font is the engine's, and whether it holds a
 	 * square, a cross or a diamond character could not be checked before the map was seen.
 	 */
-	static constexpr float LegendTextScale = 0.6f;
+	static constexpr float LegendTextScale = 0.7f;
 
 	/** The gap between the square and the legend, and between a shape and its word, in pixels on a screen 1080 high. */
 	static constexpr float LegendGapPxAt1080 = 8.0f;
+
+	// ------------------------------------------------------------------
+	// So the map can be read on any floor: the visual pass of 2026-12-16
+	// ------------------------------------------------------------------
+	//
+	// A JUDGEMENT WITHIN THE OWNER'S "make sure it looks good", asked for by the coordinating session after the first
+	// screenshots: the marks were small and low-contrast on a light floor, and with nothing behind the square a mark
+	// held on its edge read as floating in the world. Every pixel figure here is at a screen 1080 high and is scaled
+	// with the screen's height, as the map's shapes always were.
+
+	/** The width of every line a mark is drawn with: the X, a sealed stairs' outline, a diamond, a chevron. */
+	static constexpr float MarkLinePxAt1080 = 3.0f;
+
+	/** The dark rim around every mark, added on each side of its lines and around a filled square. */
+	static constexpr float MarkOutlinePxAt1080 = 1.5f;
+
+	/** How dark that rim is: black at this opacity. */
+	static constexpr float MarkOutlineOpacity = 0.85f;
+
+	/** The backdrop under the map's square and its legend: black at this opacity, so the square shows on any floor. */
+	static constexpr float BackdropOpacity = 0.4f;
+
+	/** The square's edge: a white line this wide, at `BorderOpacity`. */
+	static constexpr float BorderPxAt1080 = 1.5f;
+	static constexpr float BorderOpacity = 0.5f;
+
+	/** The map's words -- the legend and the arrow's count -- carry a black shadow this far down and right. */
+	static constexpr float TextShadowPxAt1080 = 2.0f;
+	static constexpr float TextShadowOpacity = 0.8f;
 
 	/**
 	 * The legend's word for the drop marker: the name of `LowestMarkedRarity` as the game shows it, read from the
