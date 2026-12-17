@@ -1095,6 +1095,28 @@ public:
 	static const TCHAR* MeleeEvasionSuppressedStat;
 
 	/**
+	 * The stat saying none of this character's hits can be evaded, melee or not: the enchantment "Your hits cannot be
+	 * evaded", allowed on weapons and gloves. Ruled by the coordinating session 2026-12-16 on the owner's "Let's do an
+	 * enchantment for it that drops on weapons and gloves. Something like, your hits can't be evaded".
+	 *
+	 * A SECOND STAT BESIDE `MeleeEvasionSuppressedStat`, NOT A WIDENING OF IT, so the Ravager keystone keeps its
+	 * melee-only meaning. Read where that one is, in `UCataclysmVitalAttributeSet`, on the INSTIGATOR, for every hit
+	 * that is not a tick of damage over time, and it sets `bCannotBeEvaded` the same way. A minion is the instigator of
+	 * its own blow, so a wearer's row never reaches it; a gadget's copy of the wearer's skill and a skill a minion deals
+	 * for the wearer have the wearer as instigator, so they are the wearer's hits and are reached. No gameplay
+	 * attribute and no base: `UCataclysmPlayerClassStats::StatsWithNoAttribute()` lists it.
+	 */
+	static const TCHAR* HitEvasionSuppressedStat;
+
+	/**
+	 * Whether the instigator of a hit holds `HitEvasionSuppressedStat` above nought, asked with the hit's tags. The one
+	 * read of it: `UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every
+	 * hit that is not a tick, and the stat-exemption probe asks it directly. False for an instigator that is not this
+	 * project's ability system, and for one with no row, which is every minion: a minion instigates its own blow.
+	 */
+	static bool HitsCannotBeEvadedFor(const UAbilitySystemComponent* Instigator, const FGameplayTagContainer& HitTags);
+
+	/**
 	 * The share, in per cent, of the defender's evasion chance that area damage meets: Ever Moving's, 50 while moving
 	 * (the Death line's finishing slice E, 2026-11-26). Nought, every defender without the row, leaves area damage
 	 * unevadable as it has always been. Read on the defender, with the blow, at the evasion step of `Resolve`.

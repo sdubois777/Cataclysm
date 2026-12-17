@@ -909,6 +909,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float ConsumptionDoubleSecondsOnFloor = 0.0f;
 
+	/**
+	 * THE FLOOR'S OWN CLOCK, the seconds since the floor or Horde wave was placed (`SecondsOnThisFloor`). The floor map
+	 * shows the stairs once it reaches five minutes (`UCataclysmFloorMap::StairsRevealSeconds`, the owner's request of
+	 * 2026-12-16), and Rule of Chaos opens the stairs by it. Saved FOR ISSUE #3242'S REASON: a load that started it
+	 * again would hide the stairs a second five minutes. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP:
+	 * nought is the clock every load started from before this field, so a file written before it loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float FloorSecondsOnThisFloor = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 

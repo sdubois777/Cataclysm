@@ -7299,6 +7299,28 @@ namespace CataclysmStatExemptionTest
 		Test.TestTrue(TEXT("projectile_soul_returns is read: 1 granted sends it back"), Skill->SoulReturnsWithRows());
 	}
 
+	/**
+	 * `hit_evasion_suppressed`, read by `UCataclysmDamageCalculation::HitsCannotBeEvadedFor` where an incoming hit is
+	 * assembled, off the hit's instigator with the hit's tags: "Your hits cannot be evaded", the enchantment for weapons
+	 * and gloves ruled 2026-12-16. Nothing granted answers no; 1 granted answers yes. What it does to a hit is the
+	 * `Cataclysm.HitsCannotBeEvaded.` group's.
+	 */
+	void ProbeHitEvasionSuppressed(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		Test.TestFalse(TEXT("nothing granted: the holder's hits may be evaded"),
+					   UCataclysmDamageCalculation::HitsCannotBeEvadedFor(Holder.AbilitySystem, FGameplayTagContainer()));
+		GrantFlat(Holder.Actor, UCataclysmDamageCalculation::HitEvasionSuppressedStat, 1.0f);
+		Test.TestTrue(TEXT("hit_evasion_suppressed is read: 1 granted makes the holder's hits unevadable"),
+					  UCataclysmDamageCalculation::HitsCannotBeEvadedFor(Holder.AbilitySystem, FGameplayTagContainer()));
+	}
+
 	/** `projectile_break_bounce_metres`, as `ProbeProjectileBreakBounces` above: nought with nothing; 4 m gives 400 cm. */
 	void ProbeProjectileBreakBounceMetres(FAutomationTestBase& Test)
 	{
@@ -20274,6 +20296,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_break_bounces"), &ProbeProjectileBreakBounces},
 			{TEXT("projectile_break_bounce_metres"), &ProbeProjectileBreakBounceMetres},
 			{TEXT("projectile_soul_returns"), &ProbeProjectileSoulReturns},
+			{TEXT("hit_evasion_suppressed"), &ProbeHitEvasionSuppressed},
 			{TEXT("buried_weapon_split_hosts"), &ProbeBuriedWeaponSplitHosts},
 			{TEXT("buried_weapon_split_less_percent"), &ProbeBuriedWeaponSplitLessPercent},
 			{TEXT("buried_weapon_most_at_once"), &ProbeBuriedWeaponMostAtOnce},

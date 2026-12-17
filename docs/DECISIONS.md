@@ -2,6 +2,298 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
+
+**The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
+and skills set it off. Auras, burns, poison and other damage-over-time effects don't. Matches the genre, and the rule
+reads the same everywhere: thorns answer a hit." The rulings of 2026-11-18 and 2026-11-19 (#2749, #2772) stand: the
+strike back is the creature's own attack damage, at most once per its own attack interval. This narrows only what sets
+it off.
+
+**The coordinating session's ruling** (2026-12-16), under the owner's consistency rule ("Players shouldn't have to
+test and figure out every little thing"): **an effect that answers being struck answers hits only, not damage over
+time ticks and not aura pulses.** It binds Thorns of Glass, a defender's retaliation, Beguiling's charm and Funeral
+Pyre now, and binds the four "when hit" enemy modifiers that have no code yet when they are built:
+`Pestilence_Virulent_Blood`, `Chaos_Warp_Reflex`, `Void_Echoes_of_the_Void` and `Void_All_Consuming`.
+
+**The evidence**, from the simulation session's read of the owner's logs at levels 1-10: 31% of all damage taken was
+reflected (19,908 of 65,122), 97% of that came from `Generic_Thorns_of_Glass`, and Conflagration, the starting class's
+ring aura (10% of weapon damage a second to everything within 4 m), set off 52% of it. The genre research is the
+2026-11-24 entry's (#2854): Path of Exile 2's inherent Thorns answers hits only, and Diablo IV's fires "on any direct
+attack, melee or ranged, and never on damage over time".
+
+**What was found.** Ticks were already refused: the retaliation branch in `UCataclysmVitalAttributeSet` was entered
+only for a blow without the `Keyword.DoT` mark (`FCataclysmIncomingHit::bIsDamageOverTime`), the game's one test of a
+hit against a tick, which crits, evasion and every "not a tick" rule read. **An aura's pulse passed that test.**
+`UCataclysmAuraSkill::Pulse` deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area
+damage, which a point-blank skill's blow is too. So the tick test alone could not deliver the ruling, and that is why
+Conflagration set off half of the reflected damage.
+
+**What changes.**
+
+- `UCataclysmSkillEffects::IsAnAurasPulse(Context)`: whether the skill on the blow's effect context is a
+  `UCataclysmAuraSkill`. **No new mark was invented:** `HitTargets` already puts the dealing skill on
+  `FCataclysmHitDelivery::Skill` and `ApplyHit` already writes it to the context with the engine's `SetAbility`.
+- **By the skill's shape and not its `Type.AOE.Aura` tag**, a judgement: Whirlwind of Steel (`War_Whip_Ultimate`) is
+  a Strike that carries the tag, and it is a skill the player swings. Every Aura-shaped row is a `UCataclysmAuraSkill`;
+  two deal damage today, Conflagration and Living Pyre.
+- The branch that retaliation and the strike back share asks it, so **one condition reads the same for both**. No
+  aura deals a hit to a player today (enemy damaging auras, such as Hellfire Aura, deal burns), so retaliation changes
+  nothing in play.
+- **Beguiling** is asked under its own condition, not a tick and not a pulse, where it was in the order. Until now
+  `CharmWhoeverStruck` ran for every blow that took health, so **a burn ticking on a Beguiling creature charmed the
+  player**.
+- **Funeral Pyre** was already inside the branch a tick never enters; it now also refuses a pulse.
+- **The descriptions** (Enemy Modifiers sheet, `tools/apply_answers_hits_only_2026_12_16.py`) each end with the same
+  sentence, "Auras and damage over time do not set it off.":
+  - Thorns of Glass: "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+    interval, for its own attack damage. Auras and damage over time do not set it off." (approved by the coordinating
+    session).
+  - Beguiling: "When taking damage from a player" became "When hit by a player's attack or skill", because a tick is
+    damage taken from a player.
+  - Funeral Pyre: it already said "when hit"; only the closing sentence is added.
+
+**What is a hit, stated for every source** (the simulation models Thorns on this line):
+
+| Source | Sets it off? | Why |
+| :-- | :-- | :-- |
+| An attack, a skill's blow, a projectile | Yes | A hit |
+| A Strike row's repeated blow, such as Pyroclasm's spin ("dealing rapid hits") | **Yes, each blow** | Dealt by `HitTargets` with the strike on its context and no damage over time mark |
+| A triggered copy (Chorus, Echo Chamber, a row's answer to an event) | Yes | A hit |
+| A minion's or a gadget's blow | Yes, struck back at the minion or gadget | Its own hit, as the design's Retaliation section says |
+| An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
+| A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
+| A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+
+**Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
+and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
+
+**Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
+granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
+`Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack` holds the spin-blow line. The two cadence tests
+of issue #2854 were renamed for an area hit every second, because an aura's pulse is no longer struck back; what they
+measure, the cadence against the creature's own interval, is unchanged.
+
+---
+
+## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
+
+### What happened
+
+The owner reached the gatekeeper at the end of a dungeon and could not kill it. The owner's words: "I reached the boss at the end of a dungeon, and I couldn't even kill it because it regenerated it's health faster than I could do damage so I had to just let it kill me to get out."
+
+The owner's log of 2026-12-16 (`Cataclysm-backup-2026.12.16-20.03.23.log`, the packaged game) shows why:
+
+- 19:18:33: `CataclysmGatekeeperCharacter_2147402200` (Death, rarity step 4) drew Death_Lingering_Decay, Generic_Titanic_Resolve, Generic_Relentless and Death_Mortal_Reminder.
+- Its maximum health was 24,247. Titanic Resolve gives 50% more health, and Relentless is a share of the maximum, so the regeneration grew with it.
+- The `RELENTLESS:` lines give 2,425 health restored in each 5 s window, 485 a second.
+- The player landed 147 hits for 33,430 damage between 19:19:44 and 19:21:00, about 440 a second, less than the 485 restored.
+- The boss's health went 100% -> 93.4% (19:19:59) -> 97.6% (19:21:00). The fight could not be won.
+- A second gatekeeper later in the same log, `CataclysmGatekeeperCharacter_2147205906`, with 26,140 health and no Relentless, went from 100% to 21.6% between 19:58:06 and 19:59:06.
+
+With a creature regenerating a share r of its maximum health H each second, a player dealing D a second kills it only when D is above r x H, and takes H / (D - r x H) seconds. At 2% the owner needed more than 485 a second.
+
+Earlier rulings this changes or builds on:
+
+- 2026-09-05: the row read "unless damaged in the past 2 seconds"; the owner chose to correct the description rather than build a delay, and 2% was recorded as a judgement: "slow enough never to win a fight the player is engaged in, fast enough that disengaging is punished". The first half was false for any character dealing less than 2% of the creature's maximum a second.
+- 2026-12-06: after a Psyker fight the owner won (251,814 health, 5,036 a second), the owner chose "Leave it as it is". This fight is new evidence from play.
+
+### The owner's requirement and choice
+
+The owner, 2026-12-16: "I mean it's fine as it is, you do have to die or win to get out. However, winning should be possible. That boss just happened to have a lot of health and relentless and my character is pretty weak".
+
+Leaving a fight stays as designed: there is no way out of a dungeon except clearing it or dying.
+
+The coordinating session asked the owner, verbatim: "Relentless makes a creature regenerate 2% of its maximum health every second, without ever stopping. Your gatekeeper healed 485 a second against your 440, so it couldn't be killed. Which rule should Relentless follow?"
+
+1. "Pauses when damaged (Recommended)": "Regeneration stops while the creature has been damaged in the last 3 seconds, including by burns and poison. The 3 seconds is the same wait your energy shield already uses. Any character that keeps hitting it can win. Leaving the fight lets it heal. Diablo II works this way. Your fight would have ended in about 55 seconds."
+2. "Lower the rate": "Keeps regenerating without stopping, at 0.5% of maximum health a second instead of 2%. Simple, but a character dealing less than 0.5% of the creature's health per second still can't win." **The owner chose this one.**
+3. "Bosses never get it": "Bosses and gatekeepers can't roll Relentless; everything else keeps it as it is. Adds an exception players have to learn, which goes against your consistency rule."
+4. "Your hits stop it": "A new rule for every player and minion hit: each hit stops the target's regeneration for a time. Close to Option 1, but it's a new player-side rule, and it makes the existing enchantments that reduce healing worth less."
+
+The writing session had recommended option 1. **After the choice, the coordinating session showed the owner the table below and offered 0.25%.** The owner did not ask for 0.25%, so 0.5% stands.
+
+### What it costs a player, on the owner's gatekeeper (24,247 health)
+
+| Rate | Slowest damage a second that wins | At 440 a second (the owner) | At 150 a second |
+|---|---|---|---|
+| 2% (before) | above 485 | never | never |
+| 0.5% (chosen) | above 121 | about 76 s | about 843 s (14 minutes) |
+| 0.25% | above 61 | about 64 s | about 271 s (4.5 minutes) |
+| none | above 0 | about 55 s | about 162 s |
+
+The slowest damage that wins is per creature: on the 251,814-health Psyker, 0.5% is 1,259 a second.
+
+### The genre research
+
+What the research settles: regenerating a share of maximum life each second is a normal monster modifier in shipped games, at rates of 1.5% to 2%, and Diablo II gives players a way to stop it.
+
+- Path of Exile, the Archnemesis rare-monster modifiers (Chris Wilson's 2022 staff post, read on devtrackers.gg): "Rejuvenating" reads "Regenerate 2% of Life per second." "Drought Bringer" regenerates 1.5% a second.
+- Diablo II, Prevent Monster Heal (theamazonbasin.com/wiki, "PMH"): "Prevent Monster Heal stops unit damage regeneration for 120,000 frames". It comes from the Mal rune and several uniques and runewords.
+
+What it does not settle: the rate for this game. Path of Exile's characters kill far faster than this game's tier 1 characters, so its 2% is not evidence for this game's 2%. **0.5% is the owner's choice**, made from the table above.
+
+Gaps: poewiki.net and poe2wiki.net refused automated reading. The Diablo IV Vampiric affix article (Wowhead) loaded as a title only. The Grim Dawn thread on monster regeneration (Crate forums 132472) and the Last Epoch thread on boss health (forum 68585) have no developer reply.
+
+### What the change is
+
+- `RelentlessHealthPerSecondShare` is 0.005 rather than 0.02. It applies to every creature carrying Relentless, Elite and up. No pause, no exceptions.
+- The row's description reads "Regenerates 0.5% of its maximum health every second, which no other creature does." It changed in the Enemy Modifiers sheet of the workbook, through `tools/apply_relentless_rate_2026_12_16.py`, and the table was regenerated.
+- The `RELENTLESS:` log line printed the share with no decimal places, which would have printed 0.5% as "0%" or "1%". It prints one decimal place now.
+- **Not changed here, and found wrong:** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger creature gives you its modifiers for 20 seconds") lends Relentless through `SoulCollector_capstone_200#7` in `game/Data/PassiveEffects.csv`, `health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT PER SECOND"), so the player has been given 2 health a second, not the 2% of maximum health a second that the 2026-11-25 entry's table and a comment in `tools/tests/test_passive_effects_match_the_node_text.py` say. **Ruled by the coordinating session on 2026-12-16 under the owner's consistency rule:** "gives you its modifiers" means the player gets what the creature had, so a borrowed Relentless regenerates 0.5% of the player's own maximum health a second. That is its own small change after this one; its first step is finding whether the player has a percent-of-maximum health regeneration stat.
+
+### Tests
+
+Unreal:
+
+- `Cataclysm.EnemyModifiers.ARelentlessCreatureRestoresHalfAPercentOfItsMaximumEachSecond`, new: a Relentless creature at half its health runs 4 s of its own regeneration timer, and the health restored is 0.5% of its maximum a second, within one regeneration step.
+- `Cataclysm.EnemyModifiers.TheRemainingGenericModifiersAnswerTheirOwnNumbers` and `Cataclysm.EnemyModifiers.RelentlessAndShielderReachTheCreaturesStats`, re-pinned from 0.02 to 0.005.
+- `Cataclysm.BossHealthLog.ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow` reads the constant already, and now also asserts that the line says "0.5% of its maximum health a second".
+
+Python, new:
+
+- `tools/tests/test_relentless_regenerates_half_a_percent.py`: the engine's constant, the table's description and the log line's format.
+- `tools/tests/test_apply_relentless_rate.py`: the workbook script on copies of the workbook.
+
+The runs and the guard proofs, with their named failures, are recorded in the pull request that lands this change.
+
+---
+
+## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
+
+**What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
+Skeletal Mages struck at once: the mage's attack was a blow with no bolt. The Death enchantment row that depends on the
+bolt (DTH-STF-U-2) was deferred for that reason. The mage's Minion Types row now states a bolt speed of 1400 cm/s, so
+the attack its brain chooses throws a bolt that travels, as the Ballista's and the Bolt Turret's do, and the blow, the
+damage and the Cripple (20% for 2 seconds) land when the bolt arrives. The bolt lands through the same function an
+instant blow uses (`ACataclysmMinion::DeliverBlowTo`), so it deals the same blow.
+
+**One rule for every minion.** `tools/generate_datatables.py` refused a bolt speed on any minion that was not a
+Machine, while the game already fired a bolt for any minion whose speed is above 0. The coordinating session ruled on
+2026-12-16 to lift the Machine-only refusal and keep the refusal of a speed below 0, under the owner's consistency
+direction of the same day: "Players shouldn't have to test and figure out every little thing." The extra-bolt rows
+(`machine_extra_bolts` and `machine_every_bolt_less_percent`) still reach only a machine a deployable skill places;
+a test shows Bone Choir's row cannot be given them.
+
+**The speed is a judgement, not derived.** 1400 cm/s is the speed of the Psyker's psychic bolt and the Corrupted
+Sentinel's siege bolt; the Lich's grave bolt is 1200. At 1400 a bolt crosses the mage's 9 m reach in 0.64 s. The
+coordinating session approved it on 2026-12-16 as a judgement, to be tuned in play.
+
+**What the genre research settles, and what it does not.** It settles that a skeleton mage's attack is a projectile.
+It does not settle any speed: neither source gives one.
+
+- Diablo IV, `diablo4.wiki.fextralife.com/Skeletal+Mages`: "Shadow Mages wield power from the beyond, firing bursting
+  shadow bolts." The page does not say whether the bolts travel or how fast.
+- Path of Exile, `poedb.tw/us/Summon_Skeletons`, the community wiki section: "Skeleton Mages cast ranged fire, cold, or
+  lightning spell projectiles." Its version history for 3.13.0 says "their projectile speed has been doubled", which
+  shows the projectiles travel at a speed.
+
+**What the change is.** The workbook's Minion Types sheet holds 1400 in the Skeletal Mage's "Bolt Speed Cm Per Second"
+cell, written by `tools/apply_skeletal_mage_bolts_2026_12_16.py`, and `game/Data/MinionTypes.csv` carries it. The
+Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndItsCrippleWhenItArrives` shows the bolt
+leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
+Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
+it reads the Cripple.
+
+---
+
+## 2026-12-16 — The floor map shows the stairs after five minutes, and marks what still holds them
+
+**What happened.** The owner, 2026-12-16: "I think after 5 minutes on a floor we should show where the stairs are. And
+for other mandatory things like killing altars in rift dungeons or seal bearers etc we should show where they are or the
+general direction on the map. I'll leave the implementation to you, just make sure it looks good and works." Until then
+the Tab map (`UCataclysmFloorMap`, `ACataclysmHUD::DrawFloorMap`) showed the stairs only once their cell had been seen,
+and showed nothing of what seals them.
+
+**The rulings.**
+
+- **Direction only, for the rules that wait on a count** (the owner, asked through the coordinating session,
+  2026-12-16): "When 5 or fewer remain, an arrow at the map's edge points towards the nearest one, without marking exact
+  spots." The rules that wait on a count are Blood Gates, Lightforged Walls, the dark floor, and a Horde arena's last
+  wave, which holds its stairwell shut.
+- **The floor's clock is saved** (the coordinating session, 2026-12-16), for the reason issue #3242 gave for the three
+  hunters' waits: a load that started it again would hide the stairs for a second five minutes. One float,
+  `FCataclysmSavedFloorRuleState::FloorSecondsOnThisFloor`, default nought, no save-version bump. **Rule of Chaos's
+  60-second seal reads the same clock, so a load no longer starts that seal again either. Ruled correct.**
+- **When two count rules hold the stairs at once** (judgement D2, the coordinating session, 2026-12-16): one arrow,
+  shown only when every count rule still holding the stairs is within five, pointing at the nearest creature any of them
+  counts. `ACataclysmDungeonGameMode::KillsStillNeededForTheStairs` answers the largest figure, not the sum.
+
+**What the map does now.**
+
+- **The stairs** are shown once their cell has been seen, or once the floor's own clock (`SecondsOnThisFloor`) reaches
+  300 seconds (`StairsRevealSeconds`), seen or not. The clock is counted in the game mode's `Tick`, which does not run
+  while the game is paused, so the five minutes are five minutes of play. The stairs are read from the stairs actor, not
+  the plan's exit, so a cleared Horde arena's stairwell is shown in the arena's middle where it stands, and no stairs are
+  shown while none stand. **An outline square while something seals them** (`StairsSealedBy` is not empty), the filled
+  square once they are open.
+- **An X, colour E05050, where each named thing that must be slain or destroyed stands**, only while its rule is among
+  `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
+  it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
+  Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`). **Each thing is marked once though
+  two rules name it**: Infernal Seals choose their bearers from the highest rungs first, so on an Elite floor the boss
+  is a bearer and also the boss that seals the stairs. A Rift's last-floor boss is not named twice:
+  `FloorBossGuardsTheStairsHere` is false on a Rift's last floor, whose boss seals under the Rift boss's key.
+- **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
+  (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
+  "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no
+  creature's place. Blood Gates' figure is the kills still needed, `BloodGatesOpenAt(placed) - slain`, and its creatures
+  are those `CountsTowardsTheBloodGates`; Lightforged Walls' and the dark floor's are the floor's own standing
+  (`IsOneOfTheFloorsOwnStanding`); a Horde last wave's are its creatures alive and still to arrive.
+- **The Death Lair's Cursed Abomination** stands in the lair's last Horde wave (`MakeTheCursedAbomination` is called only
+  on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
+- **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
+  stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
+- **No legend, and no dark tint behind the square.** The owner, 2026-12-16, after the screenshots: "That's too much on
+  an overlay map. remove the dark tint background and the legend." This reverses judgement D1 (a legend under the
+  square of drawn shapes with plain words, accepted earlier that day), and the visual pass's backdrop below. The
+  square's thin white edge stays: the ruling did not name it, a mark held on the edge with its chevron needs an edge to
+  be held on, and the coordinating session keeps it and tells the owner so.
+
+**Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
+the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
+and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
+marking them shows the stairs' area before five minutes, accepted.
+
+**The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
+after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the
+square has a white edge at 50%. The pass also gave the square a black backdrop at 40% and the legend a backdrop of its
+own; the owner removed the backdrop and the legend (above). Every mark is drawn with 3-pixel lines and a dark rim. The X
+is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and the arrow's count is
+white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7 of the HUD's text
+size, which matches the floor panel's body text: measured on the first screenshots, the map's words at 0.6 were about 11
+pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with the screen's
+height, as the map's shapes already did; the map's words did not scale before, and now do.
+
+**Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
+
+- **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit
+  icon" (maxroll.gg/d4/news/diablo-4-patch-1-3-4-notes). A tracked objective gets "a path or direction marker on the
+  minimap to guide you to the objective" (diamondlobby.com/diablo/diablo-4/how-to-track-objectives-diablo-4/).
+- **Path of Exile 2** revealed rares by a count: 0.1.0c, "when there are 200 Monsters remaining (previously 50)"
+  (maxroll.gg/poe2/news/early-access-post-launch-feedback). Its director later: "Finding straggling rares turns into
+  chasing minimap icons around" (pcgamesn.com, 2025-09-26), and of rare icons, "That is a feature I highly regret ever
+  having had" (frvr.com, 2025-12-10).
+- **Last Epoch** directs the player to rares hunted as an objective as they move: "they are now a moving target"
+  (forum.lastepoch.com/t/monolith-overhaul/37245, 2021).
+- **Grim Dawn** (a player's reply, not the developer): near a quest location "a star will appear on the mini-map"
+  (forums.crateentertainment.com, 2020).
+- **CORRECTIONS TO THE PLAN'S RESEARCH**, found on the re-read: the plan said Path of Exile 2's 0.3.1 notes show icons
+  held on the minimap's edge; they do not, and their one related line removes it for one icon ("Icons for Abyss cracks
+  no longer display on the edge"). The plan said Last Epoch's other objectives use the quest arrow; the page says that
+  of the objectives before the change. Neither changes a ruling.
+- **What the research settles**: the exit as an exact icon, and a mark that follows a moving target. **What it does
+  not**: no game found shows the exit on a timer, so the five minutes are the owner's own rule; and holding a mark at the
+  map's edge was already this map's rule (2026-11-21) and is not taken from a source. Path of Exile 2's reveal by
+  monsters remaining is the nearest precedent for the arrow, and its director's regret about chasing many moving icons
+  supports the owner's "Direction only".
+
+---
+
 ## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
 
 **What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
@@ -66,6 +358,65 @@ Each of the tests they describe now pins the roll.
 
 No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
 and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll` through `CataclysmTestWorld::FScopedEvasionRoll`, both added by the evasion cap (#3380), so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
 
 ---
 
@@ -236,6 +587,35 @@ Special.
 **Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
 row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
 typical weapon's 1.3 attacks a second.
+
+---
+
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
 
 ---
 

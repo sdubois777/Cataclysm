@@ -271,26 +271,29 @@ public:
 	static constexpr float UnyieldingCrowdControlResistance = 100.0f;
 
 	/**
-	 * Relentless: "Regenerates health over time, which no other creature
-	 * does."
+	 * Relentless: "Regenerates 0.5% of its maximum health every second, which
+	 * no other creature does."
 	 *
 	 * A SHARE OF THE CREATURE'S OWN MAXIMUM HEALTH PER SECOND, not a flat
 	 * figure. A creature's health grows about twentyfold across the eight
 	 * difficulty tiers and again with its rarity, so any flat number would be
 	 * a real heal on a tier 1 Common and nothing at all on a tier 8 Herald.
 	 *
-	 * TWO PER CENT IS A JUDGEMENT. The row states no rate. Two per cent a
-	 * second is fifty seconds to heal from nothing to full, which is slow
-	 * enough that it never wins a fight the player is engaged in and fast
-	 * enough that disengaging and coming back is punished. It is a constant to
-	 * tune against real play rather than an argued figure.
+	 * HALF A PER CENT, THE PROJECT OWNER'S CHOICE OF 2026-12-16, so that
+	 * winning is possible for a weak character. It was 2%, a judgement, until
+	 * the owner's gatekeeper of that day regenerated 485 a second (2% of 24,247)
+	 * against the 440 a second the owner dealt, and could not be killed. A
+	 * creature regenerating a share r of its maximum H dies only to more than
+	 * r x H a second, in H / (damage - r x H) seconds: at 0.5% that is more
+	 * than 121 a second on that gatekeeper. Chosen from four options, a pause
+	 * after damage among them; `docs/DECISIONS.md`, 2026-12-16.
 	 *
 	 * NO DELAY AFTER DAMAGE, which the row used to state and the game does not
 	 * have: health regeneration here is continuous, unlike the energy shield.
 	 * The project owner chose on 2026-09-05 to correct the row rather than
 	 * build a delay for one modifier.
 	 */
-	static constexpr float RelentlessHealthPerSecondShare = 0.02f;
+	static constexpr float RelentlessHealthPerSecondShare = 0.005f;
 
 	/**
 	 * Shielder: "an additional shield equal to 50% of maximum health".
@@ -620,6 +623,9 @@ public:
 	/**
 	 * Funeral Pyre: "Summon deadly bone pyres when hit that explode if not destroyed quickly."
 	 *
+	 * A HIT ONLY, NOT A TICK AND NOT AN AURA'S PULSE, ruled by the coordinating session on 2026-12-16 under the owner's
+	 * consistency rule: an effect that answers being struck answers hits only. `UCataclysmVitalAttributeSet` decides it.
+	 *
 	 * ONE PYRE AT THE FEET OF WHOEVER STRUCK, AT MOST ONE EVERY EIGHT SECONDS, EXPLODING THREE SECONDS LATER for three
 	 * of the creature's hits on everyone of the player's side within three metres, unless it is destroyed first. It
 	 * holds a tenth of the creature's maximum health. Path of Exile's Crystal-skinned "fires crystals under players when
@@ -828,8 +834,12 @@ public:
 	static float LifeLeechPercent(const TArray<FName>& Rows);
 
 	/**
-	 * Whether the modifiers make the creature strike back at whatever hits it, once per hit, for its own attack damage:
-	 * Thorns of Glass, "Strikes back at whatever hits it, once per hit, for its own attack damage." Issue #2749 (B2).
+	 * Whether the modifiers make the creature strike back at whatever hits it, for its own attack damage: Thorns of
+	 * Glass. Issue #2749 (B2). Its sentence was "Strikes back at whatever hits it, once per hit, for its own attack
+	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
+	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
+	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`).
 	 *
 	 * THE OWNER'S RULING OF 2026-11-18, the option chosen: "When struck, a reflecting creature hits back for its own
 	 * attack damage, sized by its strength like any other hit and reduced by your defences. Your own damage no longer
@@ -919,6 +929,11 @@ public:
 	/**
 	 * Charms whoever just damaged this creature, if it carries Beguiling and
 	 * the charm is off cooldown.
+	 *
+	 * CALLED FOR A HIT ONLY, not a damage over time tick and not an aura's
+	 * pulse, since 2026-12-16 (the coordinating session's ruling under the
+	 * owner's consistency rule). `UCataclysmVitalAttributeSet` decides it; this
+	 * function does not ask.
 	 *
 	 * @return whether a charm was applied
 	 */
@@ -1183,7 +1198,10 @@ public:
 	// Battle Cry and Artillery Barrage run on `TimedStep`; Armored Juggernaut and
 	// Battle Scarred are figures `ACataclysmEnemyCharacter::
 	// ApplyStartingAttributes` writes; Shield Wall is asked where a projectile
-	// lands. 1 On 1 is not built (see `CommanderRow`).
+	// lands. 1 On 1 runs on `TimedStep` too: the carrier calls a player within
+	// reach, warns, then forms the arena, and `EndOneOnOne` ends it (see
+	// `OneOnOneRow`). This line said "1 On 1 is not built" until 2026-12-16,
+	// long after it was.
 	// ----------------------------------------------------------------------
 
 	/** Armored Juggernaut: what the modifiers multiply a creature's armour by, applied to the freshly computed base. */

@@ -4858,9 +4858,16 @@ def minion_types(book) -> list[dict]:
 
         # HOW FAST ITS ORDINARY SHOT FLIES AS A BOLT, in centimetres a second.
         # Ballista's fan (WAR-SPR-S-1), 2026-12-10. AN EMPTY CELL OR NOUGHT IS A
-        # BLOW THAT LANDS AT ONCE, as every minion's did before; only a machine
-        # fires a bolt, so a creature stating one is refused, as is a speed below
-        # nought. `ACataclysmMinion::Spawn` reads it.
+        # BLOW THAT LANDS AT ONCE, as every minion's did before. A speed below
+        # nought is refused. `ACataclysmMinion::Spawn` reads it.
+        #
+        # ANY FAMILY MAY STATE ONE, since 2026-12-16: the Skeletal Mage, a
+        # creature, throws its bolts at 1400 cm/s. This refused every family but
+        # a machine while the game
+        # fired a bolt for any minion with a speed above nought; the coordinating
+        # session ruled one rule for every minion. The extra-bolt rows
+        # (`refuse_a_machine_bolt_row_the_game_cannot_read`) still reach only a
+        # machine a deployable skill places.
         bolt_text = _cell(raw, headers, MINION_BOLT_SPEED_COLUMN)
         bolt_speed = (number(bolt_text, MINION_BOLT_SPEED_COLUMN, index)
                       if bolt_text else 0.0)
@@ -4868,11 +4875,6 @@ def minion_types(book) -> list[dict]:
             raise DataError(
                 f"Minion Types row {index}: {name} fires its bolt at "
                 f"{bolt_speed:g} cm/s, which is less than nothing")
-        if bolt_speed > 0 and family != "Machine":
-            raise DataError(
-                f"Minion Types row {index}: {name} is a {family} and states a "
-                f"bolt speed; only a machine fires its shot as a bolt")
-
         out.append({
             "Name": name,
             "Family": family,
@@ -17268,6 +17270,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "strike_knockback_toward_aim_degrees": CodeBuiltStat(above=0.0),
     "buff_ring_on_aimed_enemy_metres": CodeBuiltStat(above=0.0),
     "strike_cast_at_aim_metres": CodeBuiltStat(above=0.0),
+    # Death's skill enchantments batch 4, #3374 (DTH-GS-H-2, DTH-GAX-H-3, DTH-WND-H-4, DTH-SW-H-3). Gravebell's second
+    # row, on `strike_thrown_metres`, is a stat Shield Bash's throw added before this table and is not here.
+    "strike_thrown_returns": CodeBuiltStat(exactly=1.0),
+    "strike_wave_metres": CodeBuiltStat(above=0.0),
+    "strike_wave_damage_percent": CodeBuiltStat(above=0.0),
+    "projectile_soul_returns": CodeBuiltStat(exactly=1.0),
+    "strike_dealt_by_minion_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
