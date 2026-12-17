@@ -50,6 +50,31 @@ The Learned tab's layout (the styled crafting screen's slice uses `UCataclysmFor
 
 ---
 
+## 2026-12-17 — The owner confirmed six empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, what Exclusionary Mapping and Sovereign's Haste count, and a Hollow's walk minimum falling as it shrinks
+
+**What happened.** The coordinating session asked the owner, "do my five empire tree rulings and the merchant ruling
+stand as built?". The owner answered "yes to both". The five are the ones listed under "Rulings to confirm" in the
+entries below for slice 3 (Imperial Command) and slice 5 (Exclusionary Mapping), and they now stand as the owner's:
+
+- **Reclaimer's Resolve keeps its 15% cap (R2).**
+- **Reclaimer's Resolve gives 1% a point for each distinct city reclaimed (R3)**, so at 10 points a reclaimed city
+  gives 10%.
+- **Treasury Guard picks the city with the lowest absolute defence among the living cities below their maximum
+  (R4).** A full city is never picked.
+- **Exclusionary Mapping counts the floors added to the dungeon being walked (Q1).** At 10 points, two added floors
+  reach its +100% cap.
+- **Sovereign's Haste has no cap (Q2).** At 10 points and 8 active Cataclysms it gives +160%.
+
+Nothing in the game changes: each was built this way. The entries below are left as they were written. The same
+answer covers the merchant ruling, which this entry does not restate.
+
+**And the Hollow.** The owner's edit of the tree (the entry "The owner's edit of the empire upgrade tree" below) says
+a Hollow's base falls as it shrinks. The coordinating session asked the owner, "the Hollow's half-depth run-time
+minimum goes down as the dungeon shrinks, which I accepted", and the owner answered "Yeah that's fine". So a
+shrinking Hollow's walk minimum, half its base depth, falls with it, and that now stands as the owner's too.
+
+---
+
 ## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
 
 **Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
