@@ -1023,8 +1023,11 @@ CATACLYSM_MODIFIER_TEST(FCataclysmRelentlessRestoresHalfAPercentTest,
 
 	const float Expected = MaxHealth * 0.005f * Seconds;
 	const float OneStep = MaxHealth * 0.005f * UCataclysmRegeneration::StepSeconds;
-	AddInfo(FString::Printf(TEXT("RELENTLESS RATE: maximum %.1f, restored %.2f in %.1f s, expected %.2f, one step %.2f"),
-							MaxHealth, Restored, Seconds, Expected, OneStep));
+	// THE STEPS THAT FIRED IN THE MEASURED SECONDS, restored divided by one step: 16 in 4 s when the warm-up above holds.
+	AddInfo(FString::Printf(TEXT("RELENTLESS RATE: maximum %.1f, restored %.2f in %.1f s, expected %.2f, one step %.2f, "
+								 "steps fired %.2f of %d"),
+							MaxHealth, Restored, Seconds, Expected, OneStep, Restored / OneStep,
+							FMath::RoundToInt(Seconds / UCataclysmRegeneration::StepSeconds)));
 	TestEqual(TEXT("**its regeneration restored 0.5% of its maximum a second, within one step**"),
 			  Restored, Expected, OneStep + 0.01f);
 	return true;
