@@ -82,7 +82,11 @@ Craft days = max(1, round(days × factor − days off)), where days are the base
 | Disassembly Expert | Rare and above | Masterful and above | Built (`DismantleMaterialsIncreasedMasterfulAndAbove`) |
 | Flawless Production | "become Exalted" | Exalted defined as every roll 50% above its maximum | Parked: built with the crafting work |
 
-**Two consequences of Rough Draft's fifth affix for the slice that builds it.** The merchant refuses a piece with more than four affixes and pays nothing for it (#3393), and Imprint asks for a piece with four affixes. Both need a ruling before the fifth affix can appear, or a Rough Draft piece could not be sold. A fifth affix is dismantled like any other and teaches, by the same consistency rule.
+**Rough Draft's fifth affix meets three built rules, and the slice that builds it follows these.**
+
+- **The merchant: ruled by the coordinating session on 2026-12-17, to confirm with the owner.** The merchant counts the fifth affix like any other, since the owner's formula is per affix (100 gold times its tier), so a piece with a Rough Draft fifth affix sells. The merchant's four-affix limit (#3393), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's".
+- **Imprint: not ruled; an open question for the owner.** Imprint asks for a piece with four affixes. The choices, as the coordinating session named them: "Imprint refuses a five-affix piece", "copies all five", or "copies the four it can modify".
+- **Dismantling: a judgement of the coordinating session, to confirm with the owner.** A fifth affix is dismantled like any other and teaches, by the rule that players must not have to discover exceptions by testing.
 
 ### Crafting and the merchant
 
