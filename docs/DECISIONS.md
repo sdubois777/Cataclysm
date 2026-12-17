@@ -898,6 +898,98 @@ ones, the death write and the hand-over on a level change, do it on the game thr
 
 ---
 
+## 2026-12-16 — Demonic skill enchantments, the first delivery batch: Pyroclasm, Unbroken, Ashwalk, Emberhurl and Living Pyre change how they reach enemies, built in code, with their workbook rows written 2026-12-17
+
+### SAID FIRST
+
+- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
+  Unreal window; their figures go in the pull request, not here.
+- **The code was written on 2026-12-16 and the workbook rows on 2026-12-17, in the same branch.** The rows waited for
+  the design workbook, which another branch held until #3389 merged. `tools/apply_code_built_rows_batch6_2026_12_17.py`
+  writes them (62 cells, read back), and each Status cell in `docs/Skill_Enchantments.md` says "BUILT 2026-12-17 as
+  `<stat>` ... (the code 2026-12-16)". Until the rows were written each cell said "CODE BUILT 2026-12-16".
+  The coordinating session's instruction gave 2026-12-14 as the date in those cells; 2026-12-16 is the day the code was
+  written, which is what the Status key says the date is.
+- **Emberhurl's sentence changed.** The pool line began "Holding Emberhurl as you throw". The coordinating session
+  ruled on 2026-12-14 that every throw carries you, with no key held, and gave the new sentence verbatim; the pool line
+  now carries it.
+- **Living Pyre's death rule is a judgement, and the reason first given for it was wider than its source.** The
+  judgement was proposed with "as Path of Exile's brands stay where their target fell". Armageddon Brand's page says
+  only "The brand will detach if the enemy dies." It does not say where the brand goes then. The judgement stands on
+  its own, accepted by the coordinating session.
+
+**What this is.** The first batch of Demonic skill enchantments, under the owner's instruction of 2026-12-13, verbatim:
+"once the attack speed stuff is done, just have the child sessions focus on the skill enchantments for
+war/death/demonic". The building session proposed four rows and the coordinating session accepted them on 2026-12-14,
+named Unbroken's DEM-GS-P-6 as the fifth, and left Carom's DEM-AXE-H-6 unbuilt because Carom's DEM-AXE-H-3 is built.
+The tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+**The rows, as `tools/apply_code_built_rows_batch6_2026_12_17.py` writes them.** Every row is one or two effects,
+bucket Flat, scoped by the three tags named. Ashwalk's `burn_chance` row is not a code-built stat: it is the attribute
+every landed hit rolls for Burn, and this is the first enchantment row on it.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-GAX-U-5 | Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | `strike_turns_carry_you_metres` | 1.5 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Ultimate` | 3 |
+| DEM-GS-P-6 | Unbroken leaps you to a point within 8 meters and plants you there | `buff_leaps_metres` | 8 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Support` | 3 |
+| DEM-DAG-M-5 | Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you cross | `movement_blink_flies_seconds`; `burn_chance` | 1; 100 | `Item.Weapon.Dagger, Element.Demonic, Slot.Movement` | 3 |
+| DEM-GAX-S-1 | Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | `projectile_carries_you` | 1 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Special` | 2 |
+| DEM-FST-U-4 | Living Pyre can be set on an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each hit it takes adds 8%, but you gain none of its immunities or healing | `aura_set_on_enemy_within_metres` | 8 | `Item.Weapon.Fist, Element.Demonic, Slot.Ultimate` | 2 |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it.
+
+- **A spin that travels (DEM-GAX-U-5).** At the end of each of Pyroclasm's turns, the user moves along the ground toward
+  the nearest living enemy within 10 metres, by 1.5 metres or by the distance to that enemy's centre, whichever is
+  shorter, through bodies, and is then stepped out of any body it stands in. With no enemy within 10 metres it does not
+  move. The 10 metres is a judgement: Infernal Plunge's own range.
+- **A buff that leaps first (DEM-GS-P-6).** As Unbroken goes up, the caster is moved at once to the aimed point, held
+  within 8 metres, through bodies, by the same move Smoke Bomb's blink makes. **Ruled: one shared helper and one reach
+  stat, with the test that a leapt Unbroken still counts its first second.** The move is instant, so the stand-still
+  rule that counts Unbroken's seconds sees no movement.
+- **A blink that flies (DEM-DAG-M-5).** The blink becomes a flight of the row's seconds to the aimed point, moved by
+  the game's root motion: the flier is untargetable for those seconds and passes through enemies. Each enemy the flight
+  crosses takes one hit. **Ruled: "the burn comes from the row's own burn_chance on the line hit, and the test proves
+  it".** That hit is a landed blow, so it rolls the wearer's `burn_chance` for Ashwalk's tags; it does not carry
+  Ashwalk's own `Burn=1`, which the test's flight-only lane shows. When the flight ends the blink lands as it always
+  did, where the flier is.
+- **A throw that carries its thrower (DEM-GAX-S-1).** **Ruled: every throw carries you, with no hold.** The first shot
+  of a use carries its caster: each step of the axe's flight out moves the caster the same distance along the ground,
+  swept, so a wall stops the caster, and through enemy bodies. The axe does not come back; it ends where it would have
+  turned. When it ends, however it ends, the caster's bodies are solid again and it is stepped out of any body it
+  stands in. A second shot of the same use does not carry while the first still does, and a gadget's free repeat
+  carries nobody (judgement: one caster can be carried once).
+- **A pyre set on an enemy (DEM-FST-U-4).** **Ruled: size M-L, built from four pieces: the immunity condition, healing
+  off when set on an enemy, the defender relay, and the pulse centre.** As Living Pyre goes up it is set on the enemy
+  within 8 metres nearest the aim, as Unbroken's ring chooses its enemy. Its pulses are centred on that enemy. A blow
+  that enemy takes counts one hit for the 8%, through the same entry point every blow taken goes through; the caster's
+  own blows count nothing. **Ruled 2026-12-17: the pyre's own pulse on that enemy never counts**, or every pulse would
+  make the next 8% hotter with nobody else striking; the first Unreal run showed exactly that (1.16 and 1.24 times).
+  **Ruled by the owner 2026-12-17: "Damage over time isn't a hit, go with hits only."** So a tick of damage over
+  time counts nothing: not on the enemy a row sets the pyre on, and not on the caster with no row, where it also
+  gives no health back. The ruling covers The Whole Weight as well. Its held swing had counted burn ticks as hits
+  taken, on purpose (#1141); it now counts hits only, and its test's tick lane now expects no step. The caster is immune to nothing by it, shares no immunity, and is given no health back.
+  **Judgement, accepted: when that enemy dies, the pyre stays burning where it died for the rest of its 6 seconds, and
+  with no host left it counts no further hits.** Judgement: with no enemy within 8 metres it goes up on its caster,
+  as it does with no row.
+
+**What the genre does with these shapes.** Fetched 2026-12-16 through the web-fetch agent; what each page says. Last
+Epoch's pages refused every fetch.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A spin that moves (Pyroclasm) | `poedb.tw/us/Cyclone` | "Channel this skill to move towards a targeted location while spinning constantly attacking enemies in an area around you." |
+| A projectile that moves its user (Emberhurl) | `poedb.tw/us/Blink_Arrow` | "When the arrow lands, you are teleported to it and a clone is summoned at your old location." A teleport where it lands, not a ride; no shipped skill found that carries its user along a projectile's flight, so the ride is this game's own |
+| A move that burns what it passes (Ashwalk) | `poedb.tw/us/Flame_Dash` | "Teleport to a location, damaging enemies and leaving a trail of burning ground." |
+| A fire set on an enemy (Living Pyre) | `poedb.tw/us/Armageddon_Brand` | "Creates a magical brand which can attach to a nearby enemy." and "The brand will detach if the enemy dies." |
+| A leap with a buff (Unbroken) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/leap` | the Iron Impact rune: "Gain 150% additional Armor for 4 seconds after landing." The reverse order of Unbroken's, where the buff gains the leap |
+
+**What the research settles and what it does not.** The shapes of Pyroclasm's moving spin, Ashwalk's burning path and
+Living Pyre's attaching to an enemy are in shipped games. Riding a thrown weapon, leaping as a buff goes up, and what
+an attached fire does when its enemy dies are this game's own, decided by the rulings and judgements above.
+
+---
+
 ## 2026-12-16 — At tier 1, Legendary and Herald enemies have half their health and energy shield and deal half their damage
 
 **Affects:** `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h` (`HeraldAndLegendaryCutByTier`, `HeraldAndLegendaryCut`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (`RarityScaling`), `sim/cataclysm_sim/enemy_stats.py` (`HERALD_AND_LEGENDARY_CUT_BY_TIER`), `game/Tests/EnemyStrength/ExpectedFigures.csv`.
