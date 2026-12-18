@@ -818,9 +818,13 @@ bool FCataclysmMerchantBuyBackRoughDraftTest::RunTest(const FString&)
 		return false;
 	}
 	FCataclysmItem Piece = PieceAt(4, 3);
+	// A COPY OF THE FIRST AFFIX, not `Piece.Affixes[0]` itself: adding an element of an array to that array asserts in
+	// `TArray` ("Attempting to use a container element ... which already comes from the container being modified"),
+	// which stopped the merchant window of 2026-12-18.
+	const FCataclysmRolledAffix First = Piece.Affixes[0];
 	while (Piece.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
 	{
-		Piece.Affixes.Add(Piece.Affixes[0]);
+		Piece.Affixes.Add(First);
 	}
 	FCataclysmItem WithoutTheFifth = Piece;
 	Piece.bExalted = true;
