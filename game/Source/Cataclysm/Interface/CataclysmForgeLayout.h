@@ -473,6 +473,11 @@ public:
 	 */
 	static TArray<FCataclysmForgeAffixAction> AffixActionsFor(const FCataclysmItem& Item);
 
+	/** The same, with each affix's known tier, one per affix in the item's order (`UCataclysmForgeCraft::
+	 *  KnownAffixTierFor`): a raise row then ends "(learned up to N)", or "(not learned)", the tier a raise may not
+	 *  pass (crafting screen slice 2b, the mocks' words). */
+	static TArray<FCataclysmForgeAffixAction> AffixActionsFor(const FCataclysmItem& Item, const TArray<int32>& KnownTiers);
+
 	/** Affix `Index` of `Item` in the words the item card and the action rows use, "+64 to armour", read from the
 	 *  shipped tables; empty for no such affix. Crafting screen slice 2b. */
 	static FString AffixWordsFor(const FCataclysmItem& Item, int32 Index);

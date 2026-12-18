@@ -583,7 +583,8 @@ FString UCataclysmForgeLayout::EnchantmentsDetailFor(const FCataclysmItem& Item,
 	return Lines.IsEmpty() ? Heading : FString::Printf(TEXT("%s: %s"), *Heading, *FString::Join(Lines, TEXT("; ")));
 }
 
-TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const FCataclysmItem& Item)
+TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const FCataclysmItem& Item,
+																		   const TArray<int32>& KnownTiers)
 {
 	TArray<FCataclysmForgeAffixAction> Out;
 	if (Item.Base.IsNone())
@@ -618,9 +619,22 @@ TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const 
 			Raise.Affix = Index;
 			Raise.ButtonName = FName(*FString::Printf(TEXT("RaiseAffix_%d"), Index));
 			Raise.Label = FString::Printf(TEXT("Raise tier: %s, %d to %d"), *Words, Rolled.Tier, Rolled.Tier + 1);
+			// THE TIER LEARNED, which a raise may not pass (#2919), so the limit is read before the press.
+			if (KnownTiers.IsValidIndex(Index))
+			{
+				Raise.Label += KnownTiers[Index] > 0 ? FString::Printf(TEXT(" (learned up to %d)"), KnownTiers[Index])
+													 : FString(TEXT(" (not learned)"));
+			}
 		}
 	}
 	return Out;
+}
+
+// THE ONE-ARGUMENT FORM AFTER THE FULL ONE, so a reader of the first `AffixActionsFor` body reads the rule itself
+// (tools/tests/test_the_forge_crafts_one_affix.py).
+TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const FCataclysmItem& Item)
+{
+	return AffixActionsFor(Item, TArray<int32>());
 }
 
 FString UCataclysmForgeLayout::AffixWordsFor(const FCataclysmItem& Item, int32 Index)

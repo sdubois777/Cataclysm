@@ -501,7 +501,8 @@ crafting material drop in 8), a Potency Crystal uncommon (about 1 in 27) and a P
 - **The piece's detail lists its affixes**, numbered from 1, each as its tool tip reads it, with its tier and its roll:
   "Affixes: 1. +3 to evasion (tier 2), roll 50 percent; 2. +40 to armor (tier 4), roll 25 percent".
 - **Each affix has up to three buttons, each naming the affix as the card does**: "Reroll: +3 to evasion", "Perfect:
-  +3 to evasion" while its roll is below 100 percent, and "Raise tier: +3 to evasion, 2 to 3" while its tier is below 7.
+  +3 to evasion" while its roll is below 100 percent, and "Raise tier: +3 to evasion, 2 to 3" while its tier is below 7, ending with the tier learned, "(learned up to
+  N)" or "(not learned)": a raise past it is refused.
 - **Click "Reroll: +3 to evasion"**, twice. The first press asks: "Press again to reroll affix 1: one Corrupted Mote, 450 gold,
   residue 40 to 42, 0 days of the run; its roll, now 50 percent of tier 2's range, is drawn again and can fall." The
   roll is drawn again anywhere in the tier's range, and the tier stays. Below 100 residue no day passes. **The roll is

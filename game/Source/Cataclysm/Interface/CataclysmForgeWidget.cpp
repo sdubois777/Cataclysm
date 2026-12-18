@@ -128,7 +128,12 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		{
 			Detail += TEXT("\n") + Affixes;
 		}
-		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item);
+		TArray<int32> KnownTiers;
+		for (const FCataclysmRolledAffix& Rolled : Item->Affixes)
+		{
+			KnownTiers.Add(UCataclysmForgeCraft::KnownAffixTierFor(Context(), Rolled.Affix));
+		}
+		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item, KnownTiers);
 		// AND ITS ENCHANTMENTS, under the tool tip's heading, four slots of their own since 2026-12-09.
 		const FString Enchantments = UCataclysmForgeLayout::EnchantmentsDetailFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());

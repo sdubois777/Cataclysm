@@ -492,10 +492,12 @@ bool FCataclysmForgeAffixesScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("the crystal is used"), Scene.Bag()->CountOfMaterial(Crystal), 0);
 	const FString RaisedOne = UCataclysmForgeLayout::AffixWordsFor(*Scene.Bag()->ItemAt(Cell), 0);
 	const FString RaisedTwo = UCataclysmForgeLayout::AffixWordsFor(*Scene.Bag()->ItemAt(Cell), 1);
+	// EACH RAISE SAYS THE TIER LEARNED, which it may not pass (crafting screen slice 2b): flat evasion is not learned,
+	// flat armor is learned to tier 6.
 	TestEqual(TEXT("the button now offers tier 6"), Labels(Screen->AffixActionsShown()),
-			  FString::Printf(TEXT("Reroll: %s | Perfect: %s | Raise tier: %s, 2 to 3 | Reroll: %s | Perfect: %s | "
-								   "Raise tier: %s, 5 to 6"), *RaisedOne, *RaisedOne, *RaisedOne, *RaisedTwo, *RaisedTwo,
-							  *RaisedTwo));
+			  FString::Printf(TEXT("Reroll: %s | Perfect: %s | Raise tier: %s, 2 to 3 (not learned) | Reroll: %s | "
+								   "Perfect: %s | Raise tier: %s, 5 to 6 (learned up to 6)"),
+							  *RaisedOne, *RaisedOne, *RaisedOne, *RaisedTwo, *RaisedTwo, *RaisedTwo));
 
 	// WITH NO CRYSTAL, THE FIRST PRESS SAYS WHY AND ASKS FOR NO SECOND.
 	Screen->ClickAffixActionForTests(FName(TEXT("RaiseAffix_1")));
