@@ -66,6 +66,114 @@ D2-3, D2-8, D3-1 and D3-3 have no game-code proof: no code was written for them,
 
 ---
 
+## 2026-12-18 — Health only from leech, heals spread over 4 seconds, and an energy shield that guards mana instead of health (new-code drawbacks slice 4: D1-3, D3-5, D1-5)
+
+**Affects:**
+- Three new stats with no gameplay attribute: `health_recovered_only_from_leech`, `healing_received_over_time` and `energy_shield_protects_mana` (`Character/CataclysmPlayerClassStats.cpp`).
+- Healing: `UCataclysmRegeneration::TopUp`, with a new last parameter `bDelayedPayment`, and the new `PayDelayedHealsStep` (`AbilitySystem/CataclysmRegeneration.h`, `AbilitySystem/CataclysmRegeneration.cpp`).
+- Losing mana: the new `LoseMana`, which takes from the shield first for a holder of the third row.
+- The new list of heals still owed, `FCataclysmDelayedHeal`, kept on the ability system component, together with its reset at death and the mana branch of a row's pool action (`AbilitySystem/CataclysmAbilitySystemComponent.h`, `AbilitySystem/CataclysmAbilitySystemComponent.cpp`).
+- The shield's share of a blow (`AbilitySystem/CataclysmDamageCalculation.cpp`, step 8).
+- A skill's mana cost (`PoolPaying` and `ApplyCost` in `AbilitySystem/CataclysmGameplayAbility.cpp`).
+- The regeneration timer (`Character/CataclysmCharacterBase.cpp`).
+- The Suffering Aura's mana loss (`Dungeon/CataclysmDungeonGameMode.cpp`).
+
+### Why
+
+The owner approved 22 new drawback rows on 2026-12-18 ("They all seem good to me"). Three of them need code the game did not have:
+
+| Row | Words |
+| :-- | :-- |
+| D1-3 | "You recover health only through leech" |
+| D3-5 | "Healing you receive arrives over 4 seconds instead of at once" |
+| D1-5 | "Your energy shield protects your mana instead of your health" |
+
+Every heal of a player's health already passes through `TopUp`, and that function already tells leech, a regeneration step and a potion's step apart. So the first two rows are each one check at the top of its health branch. Mana was lowered in four places that knew nothing of the shield: a skill's cost, a row's pool action, the Suffering Aura, and the cost check before a cast. A blow's share for the shield also asked nothing of the defender's rows.
+
+The rows themselves come later, in the one workbook slice that adds every new-code drawback row. Only one branch at a time can edit the workbook (the coordinating session's build rule, 2026-12-18). Until then the tests set each stat's line by hand, as the gold slice did.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| Q8 | D1-3: do the two saves from death (Phylactery, Undying Will) count as recovery? | No. They replace a death and are not healing. Every heal, potions included, is stopped. Neither save goes through `TopUp` (Undying Will calls `SetHealth`), so no extra code is needed | The coordinating session accepted the plan's recommendation, 2026-12-18 |
+| Q9 | D3-5: which heals change? | Only heals that arrive at once. Leech, regeneration and potions keep their own timing | The same |
+| Q10 | D1-5: are drains covered as well as costs, and does a hit still restart the shield's wait? | Costs and drains, not reservations: every loss of mana is taken from the energy shield first. The 3-second wait is unchanged, so a hit still restarts it | The same |
+| Q14 | D3-5's slots | The regeneration slots (Chest, Boots, Belt, Ring, Necklace), named outright. These apply when the workbook row is written | The same |
+| H1 | D1-5: a skill's mana cost larger than the shield holds | **Split.** The shield pays what it holds and mana pays the rest. The cast is allowed when the two together cover the cost. Cast from Ward, which makes one pool pay the whole cost, is unchanged for characters without the row | The coordinating session, 2026-12-18 |
+| H2 | D1-5: drains | One helper, `LoseMana`, for costs and both drains. A row's pool action that removes mana and the Suffering Aura's step both go through it | The same |
+| H3 | D1-5: "Damage over time is taken from mana first" | Unchanged. That is damage, not a cost or a drain, so mana still takes it and the shield is not asked | The same |
+| H4 | D3-5 worn twice | The stat is a flag, so the time is a fixed 4 seconds. A second row adds nothing, as with the other flag rows | The same |
+| H5 | D3-5: heals still owed at death | Dropped at death, as unpaid leech and a potion's unpaid heal already are (`ClearWhatDeathEnds`) | The same |
+
+**How the code applies these rulings:**
+- **D1-3** stops a heal before the healing multipliers, so nothing counts as overheal and no Fervour moves. Mana and the shield recover as before.
+- **D3-5:**
+  - A held heal is stored before the multipliers. They therefore apply as each part arrives.
+  - It is paid in sixteen parts of 0.25 seconds. The last part pays whatever is left, so rounding loses nothing.
+  - When D1-3 and D3-5 are both held, D1-3 is checked first. A heal it stops is never stored.
+- **D1-5:**
+  - "Mana actually taken", which the Edict of Abstinence reads, counts only the mana part of a cost.
+  - A cost paid from the shield is still not damage. It does not restart the shield's wait and does not trigger Sacrificial Ward.
+
+### Sources
+
+The coordinating session asked for Eldritch Battery's game text to be re-read before coding, and for this entry to record what it says about a cost larger than the shield. It was fetched from https://poedb.tw/us/Eldritch_Battery on 2026-12-18. Its three lines:
+- "Spend Energy Shield before Mana for Skill Mana Costs";
+- "Energy Shield protects Mana instead of Life";
+- "50% less Energy Shield Recharge Rate".
+
+The page's notes say a cost reduces the shield instead of mana, and that spending the shield on a cost does not interrupt its recharge.
+
+**What it settles, and what it does not:**
+- **Settled by it:**
+  - the shape of the row: the shield is spent before mana, and it protects mana rather than life;
+  - that a cost paid from the shield does not restart the shield's wait.
+- **Not settled by it:** the page says nothing about a cost larger than the shield holds, so it neither supports nor contradicts the split. The split (H1) is this game's own judgement. It was chosen because it is the plainest reading of Q10's "every loss of mana is taken from the energy shield first", and because it makes costs and drains follow one rule.
+- **Not adopted:** the third line, Eldritch Battery's slower recharge. This row's words say nothing about recharge, and Q10 ruled the wait unchanged.
+
+### Evidence
+
+**The Unreal window on df5446fbc, 2026-12-18:**
+- The build succeeded, with 117 actions and 107 files compiled.
+- The new group and the stat-exemption tests:
+
+  | Prefix | Printed |
+  | :-- | :-- |
+  | `Cataclysm.HealingShieldDrawbacks.` | "8 tests performed, 8 succeeded, 0 failed", and "0 written and deleted, 0 left behind" |
+  | `Cataclysm.StatExemption.` | "37 tests performed, 37 succeeded, 0 failed". The three new probes run inside its existing test `EveryStatWithNoAttributeIsActuallyRead` |
+
+- The whole run printed "7807 tests performed, 7807 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind". Both figures had been registered beforehand, derived from development's 7799 plus this slice's 8 tests.
+
+**Four C++ proofs in the same window.** Each break changes one condition. Every failure matched its registered prediction, and every restored run passed:
+
+| Break | Prefix | With the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| In `TopUp`, `if (!bIsLeech` becomes `if (bIsLeech` | `Cataclysm.HealingShieldDrawbacks.+Cataclysm.StatExemption.` | 4 failed: `OnlyLeechRestoresHealthToAHolderOfTheLeechOnlyRow`, `TheLeechOnlyRowLeavesManaAndTheShieldRecovering`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst`, `EveryStatWithNoAttributeIsActuallyRead` | 45 of 45 |
+| `const bool bArrivesAtOnce = !bDelayedPayment` loses its `!` | `Cataclysm.HealingShieldDrawbacks.` | 3 failed: `AHealArrivesInSixteenEqualStepsOverFourSeconds`, `TheOverTimeRowLeavesLeechPotionsAndRegenerationAlone`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst` | 8 of 8 |
+| In damage step 8, `&& !UCataclysmRegeneration::EnergyShieldProtectsMana(Defender)` loses its `!` | the same | 1 failed: `AShieldThatProtectsManaTakesNoShareOfABlow` | 8 of 8 |
+| In `LoseMana`, `if (EnergyShieldProtectsMana(&AbilitySystem) && ...` gains a `!` | the same | 2 failed: `AShieldThatProtectsManaPaysAManaDrainFirst`, `AShieldThatProtectsManaPaysASkillCostFirst` | 8 of 8 |
+
+**The Python suite:**
+- **Whole suite, slice's tree, before the inventory updates:** "4 failed, 12682 passed, 11 skipped in 1247.85s". The JUnit XML gives tests=12697, failures=4, errors=0, skipped=11.
+  - All four failures were inventories of call sites the new code adds to: the gains to a pool, the regeneration timer's jobs, and the stat lookups.
+  - After those were updated, the three files plus the new source check `tools/tests/test_healing_shield_drawbacks_are_wired.py` gave "102 passed in 5.52s".
+- **The tests that read the files development's merges changed:**
+
+  | Commit | Files | Printed | JUnit XML |
+  | :-- | :-- | :-- | :-- |
+  | 493a2a35b (f36c77945 merged) | 289 | "6981 passed, 2 skipped in 809.56s" | tests=6983, failures=0, errors=0, skipped=2 |
+  | df5446fbc (786cd6dec merged) | 287 | "6167 passed, 4 skipped in 775.43s" | tests=6171, failures=0, errors=0, skipped=4 |
+
+### Not proved
+
+- **The real rows worn through equipment.** They wait for the workbook slice. Every test here sets the stat's line by hand.
+- **The Suffering Aura's step.** It needs a dungeon, and it is protected, so no headless test drives it. `tools/tests/test_healing_shield_drawbacks_are_wired.py` checks by reading the source that it lowers mana through `LoseMana`. The helper itself is tested directly.
+- **The Python guard on that source check.** It was not broken and run with `break_and_run`.
+- **Play.** Nobody has played with any of the three rows.
+
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).

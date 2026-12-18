@@ -4329,6 +4329,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LeechPayments.Reset();
 	NoteLeechPaymentsChanged();
 
+	// AND A HEAL HELD BACK BY "Healing you receive arrives over 4 seconds", for the same reason (H5, ruled 2026-12-18).
+	DelayedHeals.Reset();
+
 	// AND A POTION HEAL NOT YET PAID, for the same reason: `UCataclysmPotions::
 	// HealStep` skips a corpse, so a drink taken just before the death would
 	// finish healing after the respawn. The slots' charges are kept; a death
@@ -13607,6 +13610,15 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	// AND IT CANNOT KILL. Health floors at one and every other pool at zero. A
 	// percentage of what is currently held cannot reach zero by itself anyway,
 	// which is why the two bases are not the same question.
+	// A DRAIN OF MANA FROM A CHARACTER WHOSE SHIELD PROTECTS ITS MANA comes from the shield first, through the one
+	// helper a cost uses (D1-5 and H2, the new-code drawbacks' slice 4, 2026-12-18). The whole drain is offered, so
+	// the shield is not limited to the mana held; neither pool goes below nought.
+	if (Action.Pool == ManaPoolName && Amount < 0.0f && UCataclysmRegeneration::EnergyShieldProtectsMana(this))
+	{
+		UCataclysmRegeneration::LoseMana(*this, -Amount);
+		return;
+	}
+
 	const float Floor = (Action.Pool == HealthPoolName) ? 1.0f : 0.0f;
 	const float Current = GetNumericAttribute(Held);
 	const float Change = FMath::Max(Floor, Current + Amount) - Current;
