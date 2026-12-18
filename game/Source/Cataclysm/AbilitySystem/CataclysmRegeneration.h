@@ -12,6 +12,31 @@ class AActor;
 class UAbilitySystemComponent;
 
 /**
+ * One heal held back by the drawback "Healing you receive arrives over 4 seconds instead of at once" (D3-5, the
+ * new-code drawbacks' slice 4, 2026-12-18) and paid out evenly over `UCataclysmRegeneration::DelayedHealSeconds`.
+ *
+ * ITS OWN LIST AND NOT THE LEECH LIST. Every entry in `UCataclysmAbilitySystemComponent::LeechPayments` counts as
+ * leeching for the conditions that ask it, and a delayed heal is not leech.
+ */
+USTRUCT()
+struct CATACLYSM_API FCataclysmDelayedHeal
+{
+	GENERATED_BODY()
+
+	/** What is still to be offered, before the healing multipliers, which apply as each share arrives. */
+	UPROPERTY()
+	float Remaining = 0.0f;
+
+	/** The seconds of the payout still to run. */
+	UPROPERTY()
+	float SecondsLeft = 0.0f;
+
+	/** The tags the heal carried, handed back to `UCataclysmRegeneration::TopUp` with each share. */
+	UPROPERTY()
+	FGameplayTagContainer Healing;
+};
+
+/**
  * Health, mana and energy shield coming back over time.
  *
  * THE THREE ATTRIBUTES ALREADY EXISTED AND NOTHING READ THEM. HealthRegen,
@@ -144,6 +169,63 @@ public:
 	 * the reduction is; and only what passes through `TopUp`.
 	 */
 	static const TCHAR* HealingReceivedStat;
+
+	/**
+	 * The drawback "You recover health only through leech" (D1-3), a flag read in `TopUp`. The new-code drawbacks'
+	 * slice 4, 2026-12-18. A character holding it above nought gains health only from a payment that carries the
+	 * leech tag. Regeneration, potions, kill heals and every other restore of health give nothing. Health only: mana
+	 * and the energy shield recover as before.
+	 *
+	 * NOT THE LETHAL SAVES, ruled (Q8): Undying Will and Phylactery set health directly and do not come through
+	 * `TopUp`, and neither do a respawn, a first fill, a save load or a floor change. No gameplay attribute.
+	 */
+	static const TCHAR* HealthRecoveredOnlyFromLeechStat;
+
+	/**
+	 * The drawback "Healing you receive arrives over 4 seconds instead of at once" (D3-5), a flag read in `TopUp`.
+	 * The new-code drawbacks' slice 4, 2026-12-18. For a character holding it above nought, a heal of health that
+	 * would arrive at once is held back and paid evenly over `DelayedHealSeconds` by `PayDelayedHealsStep`.
+	 *
+	 * "AT ONCE" IS EVERYTHING BUT THREE (Q9): a regeneration step, a leech payment and a potion's step already arrive
+	 * over time and are left alone. A flag: a second row adds nothing, and the time stays 4 seconds. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* HealingReceivedOverTimeStat;
+
+	/** How long a heal held back by `HealingReceivedOverTimeStat` takes to arrive: the row's "over 4 seconds". */
+	static constexpr float DelayedHealSeconds = 4.0f;
+
+	/**
+	 * The drawback "Your energy shield protects your mana instead of your health" (D1-5), a flag. The new-code
+	 * drawbacks' slice 4, 2026-12-18; the shape of Path of Exile's Eldritch Battery.
+	 *
+	 * READ IN THREE PLACES. `UCataclysmDamageCalculation::Resolve` gives the shield no share of a blow, so health takes
+	 * it all. `UCataclysmGameplayAbility::PoolPaying` and `ApplyCost` let the shield pay a mana cost first, and mana
+	 * the rest. `LoseMana` takes a drain from the shield first, and mana the rest (Q10: costs and drains, not
+	 * reservations). The shield's wait after damage is unchanged. No gameplay attribute.
+	 */
+	static const TCHAR* EnergyShieldProtectsManaStat;
+
+	/** Whether this character holds `EnergyShieldProtectsManaStat` above nought. False for anything with no stat line. */
+	static bool EnergyShieldProtectsMana(const UAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Takes `Loss` of mana, from the energy shield first for a character holding `EnergyShieldProtectsManaStat`, and
+	 * from mana for the rest. Neither pool goes below nought. Returns the mana taken, and sets `OutFromShield` to
+	 * what the shield paid when given.
+	 *
+	 * ONE HELPER FOR A COST AND A DRAIN (H2), so the two cannot come to split a loss differently. NOT DAMAGE: it
+	 * writes the pools and nothing else, as a cost paid from the shield always has (issue #1515), so the shield's
+	 * wait does not restart and nothing that answers a broken shield hears of it.
+	 */
+	static float LoseMana(UAbilitySystemComponent& AbilitySystem, float Loss, float* OutFromShield = nullptr);
+
+	/**
+	 * Pays one step of every heal held back by `HealingReceivedOverTimeStat`: each its share of `SecondsInStep`,
+	 * through `TopUp` marked as a delayed payment so it is not held back again. Drops a heal whose time is paid.
+	 * Nothing for a corpse, as `UCataclysmLeech::PayOutStep` does nothing for one.
+	 */
+	static void PayDelayedHealsStep(AActor* Character, float SecondsInStep);
 
 	/**
 	 * `healing_skill_health_restored`: what a row does to the health a healing
@@ -439,6 +521,9 @@ public:
 	 * @param bFromAPotion  whether this is a potion's heal, which a Corrupted
 	 *                 Stalker's Necrosis does not deny. `UCataclysmPotions::
 	 *                 HealStep` alone passes true. See `NecrosisSparesPotions`
+	 * @param bDelayedPayment  whether this is a share of a heal held back by
+	 *                 `HealingReceivedOverTimeStat`, which is not held back a
+	 *                 second time. `PayDelayedHealsStep` alone passes true
 	 */
 	static void TopUp(UAbilitySystemComponent& AbilitySystem,
 					  const FGameplayAttribute& Pool,
@@ -446,7 +531,8 @@ public:
 					  const FGameplayTagContainer& Healing =
 						  FGameplayTagContainer(),
 					  float CeilingShare = 1.0f,
-					  bool bFromAPotion = false);
+					  bool bFromAPotion = false,
+					  bool bDelayedPayment = false);
 
 	/**
 	 * Whether the Necrosis this character carries lets a potion's heal through. The owner, 2026-11-17, issue #2580:
