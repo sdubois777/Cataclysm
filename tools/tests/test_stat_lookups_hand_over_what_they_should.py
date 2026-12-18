@@ -1340,6 +1340,11 @@ INVENTORY = {
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(Flag), FGameplayTagContainer(), 0.0f'):
+        'the flags that make the movement skill or the ultimate use itself when '
+        'ready, asked once a frame by the controller about the character and '
+        'not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
         "Cast from Ward's flag, asked when a cost is weighed against the pools, "
