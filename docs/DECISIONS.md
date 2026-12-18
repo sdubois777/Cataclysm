@@ -37,6 +37,33 @@ The owner approved 22 new drawbacks on 2026-12-18. Those the game can already de
 
 **This is specific to this game.** The sentences are the owner's; no other game's values were read for them.
 
+### Evidence
+
+Eight Unreal tests, `Cataclysm.DataOnlyDrawbacks.`, one for each row. Each wears the real row by name, read from the generated tables through `UCataclysmItemModifiers::AccumulateEnchantmentsInto`, and each has a control: the same scene with the row not worn, or before its trigger. One more, `Cataclysm.CriticalCap.AMinionsBlowAloneLeavesAHeldChargeInPlace`, proves the minion half of the critical-cap entry below.
+
+The window, 2026-12-18, on this branch:
+
+| Step | What it printed |
+| :-- | :-- |
+| Build | "Succeeded - 117 actions, 107 files compiled" |
+| Assets | `DT_EnchantmentEffects` and `DT_EnchantmentsNegative` rebuilt, and `datatable_asset_sources.json` updated, nothing else: 926 to 935 rows and 196 to 204 |
+| Narrow run, first | "442 tests performed, 441 succeeded, 1 failed": the seeded draws, whose pairs 3, 11, 21 and 27 drew another drawback because the new rows joined the chest, weapon and belt pools. They were re-recorded from that run's draws |
+| Narrow run, again | "442 tests performed, 442 succeeded, 0 failed" (DataOnlyDrawbacks 8, CriticalCap 7, Enchantments 371, SkillEnchantmentRoll 12, Data 7, Drop 32, EnchantmentAliases 5); "Test saves: 0 written and deleted, 0 left behind" |
+| Whole run | "7802 tests performed, 7802 succeeded, 0 failed"; "Test saves: 1473 written and deleted, 0 left behind". 104 skipped part of what they check: the worktree has no Paragon art |
+
+Guard proofs. Each changes a value or a condition and failed the named tests with the break in and nothing with it out.
+
+| Proof | The break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| Python 1 | D2-7's trigger cooldown in the generated `EnchantmentEffects.csv`, 0.0 to 0.25 | `test_the_generated_effect_table_holds_each_row_as_ruled` | 21 passed |
+| Python 2 | D1-7's `RULED_NUMBERS` line removed | `test_a_negative_value_is_on_words_that_take_something_away`, `test_a_single_value_appears_in_its_words_outside_any_range` | 44 passed |
+| C3 | The skill lock in `CanActivateAbility` reads the negated stat | `FallingBelowHalfHealthLocksSkillsForTheRolledSecondsAtMostOnceInTen` | 8 of 8 |
+| C4 | `WithinSecondsOfHitTaken` holds only after its seconds (`> Value`) | `AHitTakenRaisesDamageTakenForFourSeconds` | 8 of 8 |
+| C5 | A share of the current pool is taken of the maximum (`ApplyPoolAction`) | `AHitTakenDrainsAShareOfCurrentManaNotOfMaximum` | 8 of 8 |
+| P8 | A blow unable to crit may spend a held charge | `AMinionsBlowAloneLeavesAHeldChargeInPlace`, `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace` | 7 of 7 |
+
+D2-3, D2-8, D3-1 and D3-3 have no game-code proof: no code was written for them, and each test reads the real row, so a wrong cell fails it.
+
 ---
 
 ## 2026-12-18 — Each use of a skill is numbered: a drawback can hold a use to one enemy, refuse the skill used last, and turn its aim by a drawn angle (new-code drawbacks slice 1)
@@ -218,7 +245,7 @@ Six tests in `Cataclysm.CriticalCap.` (`CataclysmCriticalCapTests.cpp`). The cap
 | P8: the spend's able-to-crit term becomes `(Hit.bAbleToCriticallyStrike \|\| Hit.bNextHitCriticalChargeHeld)` | 1 failed: `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace`, at "the tick left the charge in place" | 6 of 6 |
 | P9: an echo is certain only while `Ceiling >= CritChanceCap` | 1 failed: `AnEchoOfACriticalHitStaysCriticalUnderACap` | 6 of 6 |
 
-**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half is not proved yet.** A separate test, a minion's blow alone with no tick before it, comes with the data-only drawback rows and is proved there with the same break; the coordinating session ruled on 2026-12-18 that it goes in that branch, where it is built and run, rather than ship here unbuilt.
+**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half was not proved when this entry was written, and was proved later the same day.** A separate test, a minion's blow alone with no tick before it (`AMinionsBlowAloneLeavesAHeldChargeInPlace`), came with the data-only drawback rows, as the coordinating session ruled on 2026-12-18, and was proved there with the same break: "7 tests performed, 5 succeeded, 2 failed: AMinionsBlowAloneLeavesAHeldChargeInPlace, ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace | restored: 7 tests performed, 7 succeeded, 0 failed". The entry above this one has that window.
 
 ---
 
