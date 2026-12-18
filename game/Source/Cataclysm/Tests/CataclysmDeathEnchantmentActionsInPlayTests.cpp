@@ -599,9 +599,15 @@ namespace CataclysmFirstHitOfAnAttackTest
 	 * a 3 metre melee strike `Swings` times over a creature beside the line (two, one each side, with `bTwoBeside`), with
 	 * the Fervour pool set full or half before each swing. One creature stands on the line 6 metres ahead, past the swing.
 	 * No workbook row is read, so this measures the event and not the data.
+	 *
+	 * WITH `bAnswerHitDealtWithABlow`, A SECOND HAND-BUILT ROW answers `hit_dealt` with a blow of its own on the struck
+	 * creature (`strike_target`, 50% of attack damage), which comes back through `OnSomethingWasHit` while `hit_dealt` is
+	 * still being acted on. And with no swings at all (`Swings` 0), one such blow is dealt to the creature beside the line
+	 * outside any attack, as the row deals it, AND THE LINE ROW THEN HAS NO CONDITION: "the attack began at full Fervour"
+	 * is false outside any attack, so with it the line could not fire whether or not the event was raised.
 	 */
 	FLineWaves SwingBesideTheLine(FAutomationTestBase& Test, const TCHAR* Event, bool bAtFullFervour, int32 Swings,
-								  bool bTwoBeside)
+								  bool bTwoBeside, bool bAnswerHitDealtWithABlow = false)
 	{
 		FLineWaves Out;
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -625,10 +631,22 @@ namespace CataclysmFirstHitOfAnAttackTest
 		Line.Nearby = ECataclysmNearbyAction::SmiteLineByHit;
 		Line.Percent = 30.0f;
 		Line.EventValue = 8.0f;
-		Line.Condition = ECataclysmStatCondition::AttackAtFullFervour;
+		Line.Condition = Swings == 0 ? ECataclysmStatCondition::Always : ECataclysmStatCondition::AttackAtFullFervour;
 		Line.TriggerCooldownSeconds = 0.0f;
 		Line.TriggerKey = FName(*FString::Printf(TEXT("Test_line_by_hit:%s"), Event));
-		Berserker.System->SetPoolActions(TArray<FCataclysmPoolAction>{Line});
+		TArray<FCataclysmPoolAction> Rows{Line};
+		if (bAnswerHitDealtWithABlow)
+		{
+			FCataclysmPoolAction Answer;
+			Answer.Event = FName(TEXT("hit_dealt"));
+			Answer.Pool = FName(UCataclysmAbilitySystemComponent::StrikeTargetAction);
+			Answer.bStrikeTarget = true;
+			Answer.Percent = 50.0f;
+			Answer.TriggerCooldownSeconds = 0.0f;
+			Answer.TriggerKey = FName(TEXT("Test_strike_target:hit_dealt"));
+			Rows.Add(Answer);
+		}
+		Berserker.System->SetPoolActions(MoveTemp(Rows));
 
 		const float Most = Berserker.System->GetNumericAttribute(
 			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
@@ -656,6 +674,17 @@ namespace CataclysmFirstHitOfAnAttackTest
 		if (!Test.TestTrue(TEXT("set-up: the creatures stand"), Beside && OnTheLine && (OtherSide || !bTwoBeside)))
 		{
 			return Out;
+		}
+		if (Swings == 0)
+		{
+			// THE ROW'S OWN BLOW, OUTSIDE ANY ATTACK, delivered as `strike_target` delivers it.
+			FCataclysmHitDelivery AsTheRowDealsIt;
+			AsTheRowDealsIt.bCannotBeEvaded = true;
+			AsTheRowDealsIt.bIsARowsAnswerToAnEvent = true;
+			Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+													  bAtFullFervour ? Most : 0.5f * Most);
+			UCataclysmSkillEffects::ApplyHit(Berserker.Character, Beside, 50.0f, FGameplayTagContainer(),
+											 AsTheRowDealsIt);
 		}
 		for (int32 Swing = 0; Swing < Swings; ++Swing)
 		{
@@ -744,6 +773,47 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackSweepTest,
 	{
 		TestEqual(TEXT("control: on hit_dealt with no wait the same sweep sends two waves"), EveryHit.LineAfterAllSwings,
 				  0.6f * EveryHit.FirstSwingsHit, 0.5f);
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackAnswerBlowTest,
+	"Cataclysm.FirstHitOfAnAttack.ARowsBlowAnsweringTheHitLeavesTheAttacksOneWaveSizedByTheAttacksOwnBlow")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// THE FLAG IS TAKEN BEFORE `hit_dealt` IS RAISED. A row answering `hit_dealt` with a blow of its own on the struck
+	// creature deals that blow while `hit_dealt` is still being acted on, and the blow comes back through
+	// `OnSomethingWasHit`. Taken after `hit_dealt`, that blow would take the attack's flag first, and the event it would
+	// then raise is dropped (`ActOnEvent` acts at depth one), so the attack would send no wave at all. So: with the
+	// answering row worn, one swing sends ONE wave, sized by the attack's own blow, which is the same world's swing without
+	// the row. THE CONTROLS: the answering row's blow did land; and that blow alone, outside any attack, sends no wave.
+	const FLineWaves Plain = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												/*Swings=*/1, /*bTwoBeside=*/false);
+	if (!TestTrue(TEXT("set-up: the swing without the answering row ran"), Plain.bUsable)
+		|| !TestEqual(TEXT("set-up: it strikes the creature beside the line"), Plain.StruckByTheFirstSwing, 1)
+		|| !TestTrue(TEXT("set-up: and takes health from it"), Plain.FirstSwingsHit > 0.0f))
+	{
+		return false;
+	}
+	const FLineWaves Answered = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												   /*Swings=*/1, /*bTwoBeside=*/false,
+												   /*bAnswerHitDealtWithABlow=*/true);
+	if (!TestTrue(TEXT("set-up: the swing with the answering row ran"), Answered.bUsable)
+		|| !TestTrue(TEXT("control: the answering row's blow landed on the struck creature as well"),
+					 Answered.FirstSwingsHit > Plain.FirstSwingsHit + 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one wave, of 30% of the attack's own blow and not of the row's"), Answered.LineAfterAllSwings,
+			  0.3f * Plain.FirstSwingsHit, 0.5f);
+
+	const FLineWaves Lone = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+											   /*Swings=*/0, /*bTwoBeside=*/false, /*bAnswerHitDealtWithABlow=*/true);
+	if (TestTrue(TEXT("set-up: the lone blow ran"), Lone.bUsable)
+		&& TestTrue(TEXT("set-up: and took health from the creature beside the line"), Lone.AllSwingsHit > 0.0f))
+	{
+		TestEqual(TEXT("control: the row's blow alone, outside any attack, sends no wave"), Lone.LineAfterAllSwings,
+				  0.0f, 0.01f);
 	}
 	return true;
 }

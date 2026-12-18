@@ -56,6 +56,7 @@ The scripts that first wrote the five rows only append, and refuse a row that ho
 - The rewrite script's dry run named exactly the seven cells, and the generated tables changed in exactly five rows, each in its event and its wait only.
 - `tools/tests/test_apply_first_hit_of_an_attack_rows.py`: the round trip on a copy, a refused third value, each generated row on the new event with no wait, and the War script stating the new event.
 - The four scripts' own tests, the script-order chain and the enchantment wording tests: "90 passed in 74.77s".
+- `Cataclysm.FirstHitOfAnAttack.ARowsBlowAnsweringTheHitLeavesTheAttacksOneWaveSizedByTheAttacksOwnBlow`, added at the coordinating session's request: a hand-built row answers `hit_dealt` with a blow of its own on the struck creature, and the attack still sends one wave, of 30% of its own blow. The control: that row's blow alone, outside any attack and with the line row given no condition, sends none. The guard proof S4 takes the flag after `hit_dealt` instead of before, and is predicted to fail that test only.
 - The Unreal build, the tests in `Cataclysm.FirstHitOfAnAttack.` and the moved tests, the whole Unreal suite and the C++ guard proofs have NOT run yet; they run in this branch's window.
 
 ### Not proved
