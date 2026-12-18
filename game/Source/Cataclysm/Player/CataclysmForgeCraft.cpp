@@ -1897,6 +1897,7 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentLis
 		FCataclysmLearnedEnchantment& Line = Out.AddDefaulted_GetRef();
 		Line.Positive = Row;
 		Line.Text = Enchantment->Effect;
+		Line.Tags = Enchantment->Tags;
 		TArray<FString> Tags;
 		Enchantment->Tags.ParseIntoArray(Tags, TEXT(","), true);
 		for (FString Tag : Tags)

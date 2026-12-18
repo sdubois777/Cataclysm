@@ -1651,10 +1651,27 @@ ECataclysmEnchantmentScope UCataclysmDropRoll::EnchantmentScopeOf(const FCatacly
 	return ECataclysmEnchantmentScope::Generic;
 }
 
+bool UCataclysmDropRoll::EnchantmentCanBeOnSlot(const FCataclysmEnchantmentRow& Row, const FString& Slot)
+{
+	if (!EnchantmentSuitsSlot(Row, Slot))
+	{
+		return false;
+	}
+	FString WeaponTag;
+	FString DamageType;
+	if (EnchantmentScopeOf(Row, WeaponTag, DamageType) == ECataclysmEnchantmentScope::Generic)
+	{
+		return true;
+	}
+	// ON WEAPONS AND RINGS AND ON NOTHING ELSE: "skill specific enchantments on weapons and rings" (the owner,
+	// 2026-12-03).
+	return Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase) || Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase);
+}
+
 float UCataclysmDropRoll::EnchantmentRowWeightOn(const FCataclysmEnchantmentRow& Row, const FString& Slot,
 												 const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
-	if (!EnchantmentSuitsSlot(Row, Slot))
+	if (!EnchantmentCanBeOnSlot(Row, Slot))
 	{
 		return 0.0f;
 	}
@@ -1666,15 +1683,7 @@ float UCataclysmDropRoll::EnchantmentRowWeightOn(const FCataclysmEnchantmentRow&
 	{
 		return 1.0f;
 	}
-
-	// ON WEAPONS AND RINGS AND ON NOTHING ELSE: "skill specific enchantments on weapons and rings" (the owner,
-	// 2026-12-03).
-	const bool bWeapon = Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase);
 	const bool bRing = Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase);
-	if (!bWeapon && !bRing)
-	{
-		return 0.0f;
-	}
 
 	if (Favoured)
 	{

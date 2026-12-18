@@ -1000,6 +1000,15 @@ public:
 	static bool EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Row,
 									 const FString& Slot);
 
+	/**
+	 * Whether `Row` can ever be on a piece of `Slot`: the one answer to that question, for the drop and for every screen
+	 * that lists enchantments by slot. Its `Item.Slot.` tags must allow the slot (`EnchantmentSuitsSlot`), and a skill or
+	 * aura row is held to weapons and rings ("skill specific enchantments on weapons and rings", the owner, 2026-12-03).
+	 * Which weapon's skill rows a given weapon or ring favours is the item's, not the slot's (`EnchantmentRowWeightOn`).
+	 * The Learned tab asked a copy of the first half alone until 2026-12-17, and so listed skill rows under Chest.
+	 */
+	static bool EnchantmentCanBeOnSlot(const FCataclysmEnchantmentRow& Row, const FString& Slot);
+
 	// -----------------------------------------------------------------------
 	// Skill-specific enchantments. Issue #2882.
 	// -----------------------------------------------------------------------
@@ -1067,7 +1076,8 @@ public:
 	 * at the lower chance, and every one equal to every other, so nothing is favoured ("no weapon held means no skill
 	 * bias"): the coordinating session's reading of the two rulings together, 2026-12-04.
 	 *
-	 * THE SLOT'S OWN RULE COMES FIRST: a row whose `Item.Slot.` tag refuses this slot is 0 whatever it is.
+	 * THE SLOT'S OWN RULE COMES FIRST (`EnchantmentCanBeOnSlot`): a row that can never be on this slot is 0 whatever it
+	 * is.
 	 *
 	 * @param Favoured  for a weapon, that weapon; for a ring, the weapons held when it is made; null is none. A weapon
 	 *        type as the item bases table spells it ("2H Crossbow") and damage types by name ("War").

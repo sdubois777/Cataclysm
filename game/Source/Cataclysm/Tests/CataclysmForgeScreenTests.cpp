@@ -825,12 +825,15 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 	State->SetOwnLearnedAffixTiers(Taught);
 
 	// TWO ENCHANTMENTS THAT MAY BE ON ONE SLOT TAUGHT, AND ONE THAT NAMES ONLY OTHER SLOTS: the right-hand column lists
-	// the first two for that slot and never the third. THE SLOT IS THE FIRST THAT SOME ENCHANTMENT DOES NOT NAME: the few
-	// that name slots all name Weapon, so a slot list that began with Weapon would have no third to teach.
+	// the first two for that slot and never the third. THE SLOT IS THE FIRST THAT SOME ENCHANTMENT CANNOT BE ON, so the
+	// test holds whatever the slot order: since slot-specific enchantments (2026-12-17) almost every row names its slots,
+	// and on 2026-12-17 the first was Belt, with 226 of 498 rows on it.
 	const TArray<FCataclysmLearnedEnchantment> EveryEnchantment = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
+	// ON A SLOT BY THE DROP'S OWN RULE, as the tab lists it (`LearnedEnchantmentsOn`, since 2026-12-17): its slot tags,
+	// and a skill or aura row on weapons and rings only.
 	const auto IsOn = [](const FCataclysmLearnedEnchantment& Each, const FString& Slot)
 	{
-		return Each.SlotTags.IsEmpty() || Each.SlotTags.Contains(Slot);
+		return UCataclysmForgeLayout::LearnedEnchantmentsOn({Each}, Slot).Num() == 1;
 	};
 	// WHAT THE RUN SAW, printed before any set-up check can stop the test: the slots in their order, and every
 	// enchantment that names slots.

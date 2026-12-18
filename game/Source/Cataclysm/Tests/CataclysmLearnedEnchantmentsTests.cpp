@@ -57,9 +57,12 @@ namespace CataclysmLearnedEnchantmentsTest
 	const FName Shard(UCataclysmForge::AetherialShardRow);
 
 	/** Rows as `tools/generate_datatables.py` names them. */
-	const FName MoreHealth(TEXT("Positive_Gain_10_30_increased_health"));							// weight 3, any slot
-	const FName DoubleShield(TEXT("Positive_Double_your_energy_shield"));							// weight 1, any slot
-	const FName FitsAny(TEXT("Positive_Sockets_on_this_equipment_fit_any_gem_type"));				// weight 3, weapons
+	// THE SLOTS IN THESE COMMENTS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17), which `tools/enchantment_slots.py`
+	// derives: until then the health and shield rows named no slot and the socket row named Weapon alone.
+	const FName MoreHealth(TEXT("Positive_Gain_10_30_increased_health"));		// weight 3, the armour slots and Ring
+	const FName DoubleShield(TEXT("Positive_Double_your_energy_shield"));		// weight 1, the energy shield slots
+	const FName FitsAny(TEXT("Positive_Sockets_on_this_equipment_fit_any_gem_type"));				// weight 3, every slot
+	const FName LeechMore(TEXT("Positive_Leech_50_100_more"));										// weight 3, Weapon only
 	const FName ArchonsAegis(TEXT("Positive_Archon_s_Aegis_2_Piece_Bonus_Your_block_chanc"));		// a set's row
 	const FName SwordSkill(TEXT("Positive_When_Combat_Stance_ends_you_sweep_your_sword_ar"));		// Sword, War, weight 3
 	const FName AxeSkill(TEXT("Positive_Your_Thrown_Axe_returns_to_your_hand_after_its_l"));		// Axe, War, weight 3
@@ -501,10 +504,12 @@ bool FCataclysmLearnedEnchantmentsSaveTest::RunTest(const FString&)
 // LE5. What a piece is offered: what is learned that a drop on it could roll.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * With the health row, the weapons-only socket row, the War Sword's Combat Stance row and the War Axe's Thrown Axe row
- * learned: a War sword is offered the health row, the socket row and its own skill's row, not the axe's; a ring with no
- * weapon held is offered the health row and both skill rows, not the weapons-only row; a chest is offered the health row
- * only. A row the sword already carries is not offered, and nothing learned offers nothing. Prints "OFFERED".
+ * With the health row, the any-slot socket row, the weapons-only leech row, the War Sword's Combat Stance row and the War
+ * Axe's Thrown Axe row learned: a War sword is offered the socket row, the leech row and its own skill's row, not the
+ * axe's and not the health row, which rolls on no weapon; a ring with no weapon held is offered the health row, the
+ * socket row and both skill rows, not the weapons-only row; a chest is offered the health and socket rows only. A row
+ * the sword already carries is not offered, and nothing learned offers nothing. Prints "OFFERED". The slots are those of
+ * slot-specific enchantments (2026-12-17); until then the health row named no slot and the socket row named Weapon.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsOfferedTest,
 	"Cataclysm.LearnedEnchantments.AWeaponIsOfferedItsOwnSkillsARingAnySkillAndOtherSlotsNone",
@@ -519,30 +524,33 @@ bool FCataclysmLearnedEnchantmentsOfferedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const TArray<FName> Learned = {MoreHealth, FitsAny, SwordSkill, AxeSkill, ArchonsAegis};
+	const TArray<FName> Learned = {MoreHealth, FitsAny, LeechMore, SwordSkill, AxeSkill, ArchonsAegis};
 	const TArray<FName> Sword = UCataclysmForge::ChosenEnchantmentCandidatesFor(MasterfulSword(), Learned, Bases, Positives);
 	const TArray<FName> Ring = UCataclysmForge::ChosenEnchantmentCandidatesFor(PieceOf(TEXT("Ring_Band")), Learned, Bases,
 																			   Positives);
 	const TArray<FName> Chest = UCataclysmForge::ChosenEnchantmentCandidatesFor(PieceOf(TEXT("Chest_Cuirass")), Learned,
 																				Bases, Positives);
 	FCataclysmItem Carrying = MasterfulSword();
-	Carrying.Enchantments = {Pair(MoreHealth, NoArmour)};
+	Carrying.Enchantments = {Pair(FitsAny, NoArmour)};
 	Carrying.EnchantmentCount = 1;
 	const TArray<FName> Already = UCataclysmForge::ChosenEnchantmentCandidatesFor(Carrying, Learned, Bases, Positives);
 	const TArray<FName> NothingLearned = UCataclysmForge::ChosenEnchantmentCandidatesFor(MasterfulSword(), {}, Bases, Positives);
-	AddInfo(FString::Printf(TEXT("OFFERED: sword %s; ring %s; chest %s; sword carrying the health row %s"),
+	AddInfo(FString::Printf(TEXT("OFFERED: sword %s; ring %s; chest %s; sword carrying the socket row %s"),
 							*Describe(Sword), *Describe(Ring), *Describe(Chest), *Describe(Already)));
 
-	TestTrue(TEXT("**the sword: the health row, the socket row and its own skill's row**"),
-			 Sword.Num() == 3 && Sword.Contains(MoreHealth) && Sword.Contains(FitsAny) && Sword.Contains(SwordSkill));
+	TestTrue(TEXT("**the sword: the socket row, the leech row and its own skill's row**"),
+			 Sword.Num() == 3 && Sword.Contains(FitsAny) && Sword.Contains(LeechMore) && Sword.Contains(SwordSkill));
 	TestFalse(TEXT("**not the axe's**"), Sword.Contains(AxeSkill));
-	TestTrue(TEXT("**the ring: the health row and both skills' rows**"),
-			 Ring.Num() == 3 && Ring.Contains(MoreHealth) && Ring.Contains(SwordSkill) && Ring.Contains(AxeSkill));
-	TestFalse(TEXT("**not the weapons-only row**"), Ring.Contains(FitsAny));
-	TestTrue(TEXT("**the chest: the health row only**"), Chest.Num() == 1 && Chest[0] == MoreHealth);
+	TestFalse(TEXT("**not the health row, which rolls on no weapon**"), Sword.Contains(MoreHealth));
+	TestTrue(TEXT("**the ring: the health row, the socket row and both skills' rows**"),
+			 Ring.Num() == 4 && Ring.Contains(MoreHealth) && Ring.Contains(FitsAny) && Ring.Contains(SwordSkill)
+				 && Ring.Contains(AxeSkill));
+	TestFalse(TEXT("**not the weapons-only row**"), Ring.Contains(LeechMore));
+	TestTrue(TEXT("**the chest: the health and socket rows only**"),
+			 Chest.Num() == 2 && Chest.Contains(MoreHealth) && Chest.Contains(FitsAny));
 	TestFalse(TEXT("**a set's row is never offered, learned or not**"),
 			  Sword.Contains(ArchonsAegis) || Ring.Contains(ArchonsAegis) || Chest.Contains(ArchonsAegis));
-	TestFalse(TEXT("**a row the piece carries is not offered again**"), Already.Contains(MoreHealth));
+	TestFalse(TEXT("**a row the piece carries is not offered again**"), Already.Contains(FitsAny));
 	TestEqual(TEXT("CONTROL: nothing learned offers nothing"), NothingLearned.Num(), 0);
 	TestTrue(TEXT("sorted by row name"), Algo::IsSorted(Sword, FNameLexicalLess()));
 	return true;
@@ -777,9 +785,9 @@ bool FCataclysmLearnedEnchantmentsRandomTest::RunTest(const FString&)
 /**
  * With the health row and the War Sword's Combat Stance row learned: the list holds every row of the positive table but
  * the sets' (540 rows, 42 of them sets', measured 2026-12-17 in `game/Data/EnchantmentsPositive.csv`), in the table's
- * order; the health row is marked learned, Generic and of no slot tag; Combat Stance is learned, a skill's, of the
- * Sword and War; the socket row is not learned and carries the Weapon slot tag; no set's row is listed. Prints "LEARNED
- * LIST".
+ * order; the health row is marked learned, Generic and tagged for its seven slots; Combat Stance is learned, a skill's,
+ * of the Sword and War, and names no slot; the socket row is not learned and carries all eleven slot tags; no set's row
+ * is listed. Prints "LEARNED LIST". The slot tags are those of slot-specific enchantments (2026-12-17).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsListTest,
 	"Cataclysm.LearnedEnchantments.TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked",
@@ -818,16 +826,93 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	TestEqual(TEXT("**every row but the sets'**"), List.Num(), Positives->GetRowNames().Num() - Sets);
 	TestEqual(TEXT("as measured: 498"), List.Num(), 498);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
-	TestTrue(TEXT("**the health row: learned, Generic, no slot tag, its sentence**"),
-			 Health != nullptr && Health->bLearned && !Health->bSkill && !Health->bAura && Health->SlotTags.IsEmpty()
+	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
+	// socket row named Weapon alone.
+	TestTrue(TEXT("**the health row: learned, Generic, its seven slots, its sentence**"),
+			 Health != nullptr && Health->bLearned && !Health->bSkill && !Health->bAura
+				 && Health->SlotTags == TArray<FString>({TEXT("Head"), TEXT("Chest"), TEXT("Shoulders"), TEXT("Pants"),
+														 TEXT("Boots"), TEXT("Belt"), TEXT("Ring")})
 				 && Health->Text == TEXT("Gain 10%-30% increased health"));
 	TestTrue(TEXT("**Combat Stance: learned, a skill's, the Sword and War**"),
 			 Stance != nullptr && Stance->bLearned && Stance->bSkill && Stance->WeaponTag == TEXT("Item.Weapon.Sword")
 				 && Stance->DamageType == TEXT("War"));
-	TestTrue(TEXT("**the socket row: not learned, the Weapon slot tag**"),
-			 Sockets != nullptr && !Sockets->bLearned && Sockets->SlotTags.Num() == 1 && Sockets->SlotTags[0] == TEXT("Weapon"));
+	TestTrue(TEXT("**the socket row: not learned, all eleven slot tags**"),
+			 Sockets != nullptr && !Sockets->bLearned && Sockets->SlotTags.Num() == 11);
+	TestTrue(TEXT("**Combat Stance names no slot: the scope rule holds it to weapons and rings**"),
+			 Stance != nullptr && Stance->SlotTags.IsEmpty());
 	TestNull(TEXT("**no set's row is listed**"), Find(ArchonsAegis));
 	TestTrue(TEXT("in the table's order"), List.Num() > 1 && List[0].Positive == Positives->GetRowNames()[0]);
+	return true;
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// LE9b. The Learned tab lists an enchantment only under a slot it can roll on.
+// --------------------------------------------------------------------------------------------------------------------
+/**
+ * The Learned tab asks the drop's own rule (`UCataclysmDropRoll::EnchantmentCanBeOnSlot`, through
+ * `UCataclysmForgeLayout::LearnedEnchantmentsOn`), the coordinating session's ruling of 2026-12-17. The War Sword's
+ * Combat Stance row names no slot and is a skill's, so it is listed under Weapon and Ring and not under Chest, where no
+ * drop can roll it; until that day the tab listed it under every slot. CONTROLS, generic rows by their slot tags: the
+ * health row is listed under Chest and Ring and not Weapon; the weapons-only leech row under Weapon alone. And every row
+ * listed under a slot is one the drop's rule allows there, on all eleven. Prints "LEARNED TAB SLOTS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedEnchantmentsTabSlotsTest,
+	"Cataclysm.LearnedEnchantments.TheLearnedTabListsAnEnchantmentOnlyUnderTheSlotsItCanRollOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmLearnedEnchantmentsTabSlotsTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentsTest;
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	FLearnedScene Scene = MakeScene(ECataclysmLethality::Standard, /*bSoloSelfFound*/ true);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene and the table"), Scene.IsUsable() && Positives))
+	{
+		return false;
+	}
+	const TArray<FCataclysmLearnedEnchantment> List = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
+	auto ListedOn = [&List](FName Row, const TCHAR* Slot)
+	{
+		return UCataclysmForgeLayout::LearnedEnchantmentsOn(List, Slot).ContainsByPredicate(
+			[Row](const FCataclysmLearnedEnchantment& Line) { return Line.Positive == Row; });
+	};
+	AddInfo(FString::Printf(TEXT("LEARNED TAB SLOTS: Combat Stance under Weapon %d, Ring %d, Chest %d; the health row "
+								 "under Weapon %d, Chest %d; the leech row under Weapon %d, Chest %d"),
+							static_cast<int32>(ListedOn(SwordSkill, TEXT("Weapon"))),
+							static_cast<int32>(ListedOn(SwordSkill, TEXT("Ring"))),
+							static_cast<int32>(ListedOn(SwordSkill, TEXT("Chest"))),
+							static_cast<int32>(ListedOn(MoreHealth, TEXT("Weapon"))),
+							static_cast<int32>(ListedOn(MoreHealth, TEXT("Chest"))),
+							static_cast<int32>(ListedOn(LeechMore, TEXT("Weapon"))),
+							static_cast<int32>(ListedOn(LeechMore, TEXT("Chest")))));
+	TestTrue(TEXT("**Combat Stance is listed under Weapon**"), ListedOn(SwordSkill, TEXT("Weapon")));
+	TestTrue(TEXT("**and under Ring**"), ListedOn(SwordSkill, TEXT("Ring")));
+	TestFalse(TEXT("**and not under Chest, where no drop rolls it**"), ListedOn(SwordSkill, TEXT("Chest")));
+	TestTrue(TEXT("CONTROL: the health row is listed under Chest"), ListedOn(MoreHealth, TEXT("Chest")));
+	TestTrue(TEXT("CONTROL: and under Ring"), ListedOn(MoreHealth, TEXT("Ring")));
+	TestFalse(TEXT("CONTROL: and not under Weapon"), ListedOn(MoreHealth, TEXT("Weapon")));
+	TestTrue(TEXT("CONTROL: the leech row is listed under Weapon"), ListedOn(LeechMore, TEXT("Weapon")));
+	TestFalse(TEXT("CONTROL: and not under Chest"), ListedOn(LeechMore, TEXT("Chest")));
+
+	// EVERY LINE LISTED UNDER EVERY SLOT IS ONE THE DROP'S RULE ALLOWS THERE, read from the table's own row.
+	const TCHAR* Slots[] = {TEXT("Weapon"), TEXT("Head"), TEXT("Chest"), TEXT("Shoulders"), TEXT("Gloves"), TEXT("Pants"),
+							TEXT("Boots"), TEXT("Belt"), TEXT("Ring"), TEXT("Necklace"), TEXT("Relic")};
+	int32 Listed = 0;
+	int32 Refused = 0;
+	for (const TCHAR* Slot : Slots)
+	{
+		for (const FCataclysmLearnedEnchantment& Line : UCataclysmForgeLayout::LearnedEnchantmentsOn(List, Slot))
+		{
+			const FCataclysmEnchantmentRow* Row =
+				Positives->FindRow<FCataclysmEnchantmentRow>(Line.Positive, TEXT("LE9b"), /*bWarnIfMissing=*/false);
+			++Listed;
+			Refused += Row == nullptr || !UCataclysmDropRoll::EnchantmentCanBeOnSlot(*Row, Slot) ? 1 : 0;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("LEARNED TAB SLOTS: %d lines listed over eleven slots, %d the drop's rule refuses"),
+							Listed, Refused));
+	TestTrue(TEXT("lines were listed"), Listed > 0);
+	TestEqual(TEXT("**no line is listed under a slot the drop's rule refuses**"), Refused, 0);
 	return true;
 }
 
