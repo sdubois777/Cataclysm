@@ -1355,6 +1355,13 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
+	// THE ATTACK'S FIRST LANDED BLOW, TAKEN BEFORE `hit_dealt` IS RAISED. Seismic Slam, ruled 2026-12-18: "yes, every
+	// attack at max fervour". A row answering `hit_dealt` may deal a blow of its own, which comes back through here
+	// while that event is being acted on; taking the flag first means that blow finds it cleared, and cannot use the
+	// attack's one event up while the event it would raise is dropped (`ActOnEvent` acts at depth one). Never for a
+	// minion's blow or a retaliation, which are not the attack's own.
+	const bool bFirstOfTheAttack = !Notice.bRetaliation && !Cast<ACataclysmMinion>(Notice.DealtBy)
+		&& Acting->TakeAttacksFirstHit();
 	Acting->ActOnEvent(FName(TEXT("hit_dealt")), Notice.SkillTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
@@ -1384,6 +1391,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	if (Notice.bFirstFromAttacker)
 	{
 		Acting->ActOnEvent(FName(TEXT("first_hit_dealt")), Notice.SkillTags,
+						   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
+						   Notice.Target);
+	}
+	// ONCE PER ATTACK, ON ITS FIRST LANDED BLOW, whatever was struck before: Seismic Slam's shockwave and the four line
+	// enchantments' "the swing's first hit". With the same tags, amount and target as `first_hit_dealt`.
+	if (bFirstOfTheAttack)
+	{
+		Acting->ActOnEvent(FName(TEXT("first_hit_of_an_attack")), Notice.SkillTags,
 						   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 						   Notice.Target);
 	}
