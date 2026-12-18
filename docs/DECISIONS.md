@@ -2,6 +2,78 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — A hit's chance rolls can be made twice with the worse kept, and a non-critical hit can be refused every ailment (new-code drawbacks slice 5)
+
+**Affects:** the new `CataclysmChanceRolls` (`HitMayInflictAilments`, `RollsTwiceWorseKept`, `WorseOfTwo`, the console
+variable `Cataclysm.SecondRoll`), the critical roll, bleed on a critical and `HitOfItsInstigator` in
+`CataclysmVitalAttributeSet.cpp`, `UCataclysmAilments::RollOnLandedBlow`, `RollChancesOn` and `AilmentRoll`,
+`UCataclysmSkillTemplate` (`ApplyStatedAilmentTo`, `StatedAilmentChanceLands`, `ApplyStunTo`, `NoteBlowLanded`,
+`LayTheLandedBlowsHolds`, `LayWhatALandedShotCarries`, `ApplyNamedEffectsTo`), `UCataclysmSelfBuffSkill::NoteBlowLanded`,
+`UCataclysmBuriedWeapon` (`LodgeOnBlow` and the leap), `ACataclysmProjectile`'s landing, `UCataclysmAbilitySystemComponent`
+(`ActOnEvent`'s chance rolls and statuses, `ChancePercentComesUp`, `PoolActionChanceComesUp`, `RollAndResetCooldowns`,
+`SetHitBeingAnnouncedAsTheWearers`, `HitOfTheWearerFor`, `NoteBlowOfAUse`, `BlowOfUseWasCritical`),
+`UCataclysmSkillEffects::ApplyDirectDamage`, `ACataclysmPlayerCharacter::OnSomethingWasHit`, and two stats with no
+attribute: `non_critical_hits_inflict_no_ailments` and `hit_chance_rolls_twice_worse_kept`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal, the ones needing new code built in slices after the data-only rows. This slice is two of them:
+- D2-4 "Non-critical hits cannot inflict ailments";
+- D2-5 "Chance rolls on your hits are made twice and the worse result kept".
+
+**No workbook rows in this slice**, as for slices 1 to 3: the tests give the character each stat by hand, and the rows
+of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "a hit of yours" is | A blow you dealt that is not damage over time, not a minion's blow, not retaliation, and not a consequence of a death. Of the events an enchantment row can name, `hit_dealt`, `first_hit_dealt`, `critical_strike` and `striking_a_boss`, and only when you dealt the blow; not `minion_hit`, `deployable_hit`, `remains_detonation_hit` or `retaliation_dealt` | The coordinating session's rulings Q6, Q7 and R3 |
+| Which ailments D2-4 refuses | Every ailment of the table -- bleed, poison, disease, void splinter, necrosis, burn, madness, cripple, weaken, shred and stun -- put on an enemy by a non-critical hit of yours: the hit's own ailment chances, a skill row's stated ailment, burn and stun, an enchantment row's status on the other character, a random damage over time, a buried weapon's lodging and its leap, and a skill's named effects. A tick, a ground zone and a minion's blow are not your hits and are not refused | Ruling Q6; the leap and the skill's own stun were found during the build and ruled in |
+| A skill's named effects | Laid after the blow, without its result. The striker records, per use, whether each target's last resolved blow was critical; a named ailment is laid by a holder only when that record matches this use and this target and says critical. A record of another use, or of no blow on this target, counts as not critical, so the drawback errs against its wearer and never for them. A fired shot hands its own blow's result over | Ruling, option A with the coordinating session's requirement |
+| Which rolls D2-5 makes twice | Every chance roll made because a hit of yours landed: the critical strike, each ailment chance, a skill's stated ailment chance, bleed on a critical, and an enchantment row's chance on a hit of yours (status, execute, repeat, held-skill trigger, cooldown reset, class resource, use outcome). Not the enemy's evasion or block | Ruling Q7 |
+| What "worse" means | Worse for you. A roll whose success helps you keeps the higher draw; one whose success hurts you -- an ailment laid on yourself, a use outcome that deals no damage or hits its user -- keeps the lower | Ruling R1 |
+| Holy Repercussions | Left out | Ruling R2 |
+| A pinned critical roll | `Cataclysm.CritRoll` keeps exactly its meaning for a character without D2-5, and the critical strike cap still lowers the chance the kept draw is compared with | The coordinating session's caution |
+
+### Evidence
+
+Run on 2026-12-18 in one Unreal window, on head `06b722351` (development `d91c6cd50` merged in). Every figure below is
+copied from what the run printed.
+
+**The first build failed, on a fault of this slice's own.** `Build: Failed - 117 actions, 107 files compiled`: the new
+leap test had been appended after `CataclysmHarrowerLeapsTests.cpp`'s `#undef` of its test macro and its closing
+`#endif`, so its class name was undeclared (C2065 and five errors following from it, all at line 445). The Python
+checks that read the file had passed, because they read it as text. Moving those two lines to the file's end
+(`06b722351`) gave `Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.42.cpp`.
+
+**Narrow run**, prefix `Cataclysm.ChanceRolls.+Cataclysm.HarrowerLeaps.+Cataclysm.StatExemption.`: `49 tests performed,
+49 succeeded, 0 failed` (9, 3 and 37), `Test saves: 0 written and deleted, 0 left behind`. One leap test,
+`AThrownAxeLeapsToASecondEnemyThenAThirdAndStopsWhenNoneIsInReach`, checked part of what it is named for, because a
+worktree has no Paragon art.
+
+**Guard proofs**, with `prove_cpp_guard`; every one printed PROVED, named exactly the registered number of failures,
+and passed every test with the line restored:
+
+| | Break | Prefix | Failed with the break in | Restored |
+|---|---|---|---|---|
+| P1 | `return bCritical \|\|` -> `return !bCritical \|\|` in `HitMayInflictAilments` | all three | 7 of 49: four D2-4 holder tests (`ANamedCrippleFollows...`, `AnEnchantmentStatusOnAHitNeedsACritical...`, `ANonCriticalHitOfAHolder...`, `ASkillsStatedAilmentNeedsACritical...`), `TheWorseOfTwoIs...`, the leap test and `EveryStatWithNoAttributeIsActuallyRead` | 49 of 49 |
+| P2 | `bSuccessIsGoodForTheRoller ? FMath::Max` negated in `WorseOfTwo` | ChanceRolls, StatExemption | 5 of 46: the three twice-rolled tests, `TheWorseOfTwoIs...` and `EveryStatWithNoAttributeIsActuallyRead` | 46 of 46 |
+| P3 | `UseNumber != CriticalRecordUse` -> `UseNumber == -1` in `BlowOfUseWasCritical` | ChanceRolls | 1 of 9: `TheCriticalRecordAnswersOnlyForItsOwnUseAndTarget` | 9 of 9 |
+| P4 | `if (Event == Each)` also taking `hit_taken`, in `ActOnEvent`'s hit test | ChanceRolls | 2 of 9: the two enchantment-on-a-hit tests | 9 of 9 |
+| P5 | `RollsTwiceWorseKept(CritRolledFor)` -> `(nullptr)` at the critical roll | ChanceRolls | 1 of 9: `TheCriticalStrikeIsRolledTwiceForAHolderAndAPinnedRollKeepsItsMeaningWithoutTheStat` | 9 of 9 |
+| P6 | the leap's `bMayInflictAilments` made always true | HarrowerLeaps | 1 of 3: `ANonCriticalLeapOfAHolderOfNonCriticalHitsInflictNoAilmentsSetsNothingAlight` | 3 of 3 |
+
+**Whole run**: `Tests: 7825 tests performed, 7825 succeeded, 0 failed`, against 7825 registered (development's 7815
+and this slice's 10); `Test saves: 1473 written and deleted, 0 left behind`.
+
+**Python**: on `3087142c2`, before the window, `10201 passed, 9 skipped` (JUnit tests="10210" failures="0" errors="0");
+ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f22`), the 405 test files that read what
+it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
+Neither merge has run in Unreal with this slice.
+
+
+---
+
 ## 2026-12-18 — The Wraith evades 13% of direct attacks, not 30%
 
 **Affects:** `evasion` of the Wraith in `ARCHETYPES` (`sim/cataclysm_sim/enemy_stats.py`), the generated row of `game/Data/EnemyArchetypes.csv` and its DataTable asset `game/Content/Data/DT_EnemyArchetypes.uasset`, `ACataclysmWraithCharacter::DesignedEvasionPercent` (`Character/CataclysmWraithCharacter.h`), and the Wraith paragraph of `docs/Cataclysm_GDD_v2.md`.
