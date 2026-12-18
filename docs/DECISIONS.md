@@ -76,7 +76,30 @@ Python: `test_forge_affix_nodes.py`, `test_empire_tree_effects_match_their_texts
 
 ### Evidence
 
-Recorded from the runs once they are made. At the time of writing nothing is built and no Unreal test has run.
+All on the merge with development at `e8c183743` and its two commits after, `6142a929f` (the assets) and `a346f952a` (the test correction below).
+
+| Check | What it printed |
+| :-- | :-- |
+| Python, the whole suite before the merge, `04a95ee2e` | 1 failed, 12532 passed, 11 skipped; the one was the asset record, which the asset step clears |
+| Python, the readers of every file the merge changed, `e8c183743` | 1 failed, 7840 passed, 8 skipped; the same one |
+| Python guard proof: Rough Draft's 0.02 made 0.05 in the generator | PROVED: 3 failed, 9 passed; restored, 12 passed |
+| Asset step | Changed only `DT_EmpireTreeEffects`, `DT_EmpireTreeNodes` and the record; effects 146 rows to 149 |
+| Narrow run 1, thirteen groups | 221 performed, 220 succeeded, 1 failed: `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll` |
+| Narrow run 2, after the correction | 221 performed, 221 succeeded; test saves 340 written and deleted, 0 left behind |
+| Whole Unreal run, `a346f952a` | 7732 performed, 7732 succeeded, 0 failed (registered 7732); test saves 1471 written and deleted, 0 left behind (registered 1471 and 0) |
+
+The narrow run's failure was the test's, not the game's: it took a helm's whole armor for the affix's and read 169 and 133 where it expected 89 and 53. The helm base gives 80 armor of its own. The test now measures the affix above a bare helm, and a new control checks that Exalted leaves the base's own armor alone.
+
+C++ guard proofs, each in `Cataclysm.ExaltedRoughDraft.` and each failing exactly the set registered before the window, then 9 of 9 restored:
+
+| Break | Failed with the break in |
+| :-- | :-- |
+| `ExaltedHalves` 3 made 2 | `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll`, `ACraftsExaltedDrawMakesAPieceExaltedAndQualityMaterialsLeavesAnExaltedPieceAlone`, `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot`, `TheToolTipAndTheForgeCardSayExaltedAndShowTheRoughDraftAffix` |
+| Residue Mastery's step 500 made 1,000 | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures`, `TheForgeReadsFlawlessProductionAndTheResidueWornAndSaysTheChance` |
+| Residue Mastery's cap never applied | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures` |
+| The stat sum leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| The merchant leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| Reroll and Perfect allowed and Raise Tier refused on an Exalted piece | `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot` |
 
 ### Not decided here
 
