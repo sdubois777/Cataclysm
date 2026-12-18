@@ -14,6 +14,9 @@
 #include "Interface/CataclysmItemTooltip.h"
 // The Learned tab's column widths, the owner's of 2026-12-18.
 #include "Interface/CataclysmCraftingLook.h"
+// The inset every scrolling list takes from its bar, 2026-12-18.
+#include "Components/ScrollBoxSlot.h"
+#include "Components/Widget.h"
 
 namespace
 {
@@ -328,6 +331,19 @@ float UCataclysmForgeLayout::CardColumnWidthFor(ECataclysmCraftTab Tab)
 float UCataclysmForgeLayout::ActionsColumnWidthFor(ECataclysmCraftTab Tab)
 {
 	return Tab == ECataclysmCraftTab::Learned ? CataclysmCraftingLook::LearnedActionsColumnPx : 0.0f;
+}
+
+void UCataclysmForgeLayout::InsetFromScrollBar(UWidget* ScrollChild, float OwnRightPx)
+{
+	UScrollBoxSlot* InScroll = ScrollChild != nullptr ? Cast<UScrollBoxSlot>(ScrollChild->Slot) : nullptr;
+	if (InScroll == nullptr)
+	{
+		return;
+	}
+	// SET, NOT ADDED: called on every refresh, and the generated slot may already hold the inset.
+	FMargin Padding = InScroll->GetPadding();
+	Padding.Right = CataclysmCraftingLook::ScrollTextInsetPx + OwnRightPx;
+	InScroll->SetPadding(Padding);
 }
 
 FString UCataclysmForgeLayout::LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target)

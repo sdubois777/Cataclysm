@@ -67,6 +67,17 @@ namespace CataclysmCraftingLook
 	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;
 
+	/** THE RIGHT INSET OF EVERY SCROLLING LIST on the forge's and the merchant's screens (`SCROLL_TEXT_INSET` in the
+	 *  specification), ruled by the coordinating session on 2026-12-18 after the owner's capture of the Learned tab: its
+	 *  note "dismantle a piece that has it" ended six pixels before the scroll bar and read as cut. Each scroll box's
+	 *  content takes it as the right padding of its slot, so every row a list holds, made at run time or not, ends this
+	 *  far before the bar (`UCataclysmForgeLayout::InsetFromScrollBar`). */
+	constexpr float ScrollTextInsetPx = 24.0f;
+
+	/** A grey note's own padding at each side (`.quiet`, `QUIET_PADDING_X`): the merchant's two notes in a scroll box
+	 *  keep it inside the inset above. */
+	constexpr float QuietPaddingXPx = 10.0f;
+
 	/** The mocks' grey: headings, a tab not shown, a piece's slot and level. */
 	inline const TCHAR* GreyHex = TEXT("8A949F");
 

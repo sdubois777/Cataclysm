@@ -606,6 +606,9 @@ def card_column(blueprint):
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
+    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`), on the slot, so it holds on the Learned tab too, where the
+    # C++ takes the card's own padding away. Every list in a scroll box below takes it the same way.
+    pad(card, right=spec.SCROLL_TEXT_INSET)
     card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
@@ -637,13 +640,14 @@ def cancel_and_confirm(blueprint, parent, confirm_words):
     style_text(confirm_label, confirm_words, spec.FONT_PX["button"], "ink")
 
 
-def quiet(blueprint, name, parent, left=True, right=True):
+def quiet(blueprint, name, parent, left=True, right=True, inset=0.0):
     """A grey note, the mocks' `.quiet`: 14 px, the `off` colour, 8 px by 10 px of padding; the mocks take away the
-    padding on the side that meets a column's edge."""
+    padding on the side that meets a column's edge. `inset` is added at the right: a note in a scroll box takes
+    `spec.SCROLL_TEXT_INSET` there, as every list in one does."""
     note = add(blueprint, unreal.TextBlock, name, parent)
     style_text(note, "", spec.FONT_PX["quiet"], "off", wrap=True)
     pad(note, spec.QUIET_PADDING_X if left else 0.0, spec.QUIET_PADDING_Y,
-        spec.QUIET_PADDING_X if right else 0.0, spec.QUIET_PADDING_Y)
+        (spec.QUIET_PADDING_X if right else 0.0) + inset, spec.QUIET_PADDING_Y)
     return note
 
 
@@ -676,7 +680,7 @@ def make_crafting_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
-    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
+    pad(add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll"), right=spec.SCROLL_TEXT_INSET)
     stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
     pad(stones, top=spec.HEADING_MARGIN_TOP)
@@ -720,7 +724,7 @@ def make_crafting_screen():
                head_px, right=True, letter_spacing=spacing)
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
-    add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
+    pad(add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll"), right=spec.SCROLL_TEXT_INSET)
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     # THE PREVIEW (`.preview`), as the merchant's: the chosen action and what it does, its residue and its cost, a grey
@@ -760,8 +764,8 @@ def make_merchant_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
-    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
-    quiet(blueprint, "ListNote", "PieceScroll")
+    pad(add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll"), right=spec.SCROLL_TEXT_INSET)
+    quiet(blueprint, "ListNote", "PieceScroll", inset=spec.SCROLL_TEXT_INSET)
 
     # 2. THE CARD, as the forge's.
     card_column(blueprint)
@@ -775,9 +779,9 @@ def make_merchant_screen():
     info_scroll = add(blueprint, unreal.ScrollBox, "InfoScroll", "InfoColumn")
     fill(info_scroll)
     pad(info_scroll, top=spec.COLUMN_PADDING_TOP)
-    add(blueprint, unreal.VerticalBox, "InfoBox", "InfoScroll")
+    pad(add(blueprint, unreal.VerticalBox, "InfoBox", "InfoScroll"), right=spec.SCROLL_TEXT_INSET)
     # `style="padding-left:0"` in the mocks: the note starts at the column's edge, as the lines above it do.
-    quiet(blueprint, "ColumnNote", "InfoScroll", left=False)
+    quiet(blueprint, "ColumnNote", "InfoScroll", left=False, inset=spec.SCROLL_TEXT_INSET)
 
     align(rule(blueprint, "ResultRule", "InfoColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     rows = add(blueprint, unreal.VerticalBox, "PreviewRows", "InfoColumn")

@@ -14,6 +14,7 @@
 #include "Interface/CataclysmCraftLine.h"
 #include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
+#include "Interface/CataclysmForgeLayout.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmMerchant.h"
 #include "Player/CataclysmForgeCraft.h"
@@ -189,6 +190,14 @@ int64 UCataclysmMerchantWidget::PriceAt(int32 Index) const
 
 void UCataclysmMerchantWidget::Refresh()
 {
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18): what each of the three scroll boxes holds, the two grey notes
+	// keeping their own padding inside it. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	UCataclysmForgeLayout::InsetFromScrollBar(PieceBox);
+	UCataclysmForgeLayout::InsetFromScrollBar(ListNote, CataclysmCraftingLook::QuietPaddingXPx);
+	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::InsetFromScrollBar(InfoBox);
+	UCataclysmForgeLayout::InsetFromScrollBar(ColumnNote, CataclysmCraftingLook::QuietPaddingXPx);
+
 	const UObject* World = Context();
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(World);
 	const UCataclysmInventoryComponent* Bag = Character != nullptr ? Character->GetInventory() : nullptr;

@@ -82,6 +82,12 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18): the pieces, the card and the actions, each its scroll box's one
+	// child. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	UCataclysmForgeLayout::InsetFromScrollBar(PieceBox);
+	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::InsetFromScrollBar(ActionBox);
+
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
 	const UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
 	const UCataclysmInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
