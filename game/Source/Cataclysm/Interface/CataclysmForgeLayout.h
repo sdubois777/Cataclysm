@@ -10,6 +10,7 @@
 
 class UCataclysmInventoryComponent;
 class UCataclysmEquipmentComponent;
+class UWidget;
 
 /** One piece of gear the forge lists: where it is, the name of its button, and its words. */
 struct FCataclysmForgeEntry
@@ -412,6 +413,18 @@ public:
 
 	/** The actions column's width on `Tab`, in pixels; 0 for a column that fills the rest, as it does off Learned. */
 	static float ActionsColumnWidthFor(ECataclysmCraftTab Tab);
+
+	/**
+	 * THE INSET FROM THE SCROLL BAR (`CataclysmCraftingLook::ScrollTextInsetPx`, 2026-12-18): sets the right padding of
+	 * `Widget`'s slot to the inset plus `OwnRightPx`, the widget's own padding at that side, and keeps its other three
+	 * sides (`SetRightPadding`). The screens and the rows call it every refresh, so the inset holds on a screen whose
+	 * Blueprints were generated before it.
+	 */
+	static void InsetFromScrollBar(UWidget* Widget, float OwnRightPx = 0.0f);
+
+	/** Sets the right padding of `Widget`'s slot, in a scroll box, a vertical or horizontal box or an overlay, and keeps
+	 *  the other three sides. Nothing for a widget in any other slot, or in none. */
+	static void SetRightPadding(UWidget* Widget, float RightPx);
 
 	/**
 	 * A WEAPON'S DAMAGE TYPES FOR THE ITEM CARD, the one part of the forge's old sentence under the card that nothing

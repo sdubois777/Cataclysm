@@ -14,6 +14,13 @@
 #include "Interface/CataclysmItemTooltip.h"
 // The Learned tab's column widths, the owner's of 2026-12-18.
 #include "Interface/CataclysmCraftingLook.h"
+// The inset every scrolling list takes from its bar, 2026-12-18.
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/OverlaySlot.h"
+#include "Components/PanelSlot.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/Widget.h"
 
 namespace
 {
@@ -328,6 +335,47 @@ float UCataclysmForgeLayout::CardColumnWidthFor(ECataclysmCraftTab Tab)
 float UCataclysmForgeLayout::ActionsColumnWidthFor(ECataclysmCraftTab Tab)
 {
 	return Tab == ECataclysmCraftTab::Learned ? CataclysmCraftingLook::LearnedActionsColumnPx : 0.0f;
+}
+
+void UCataclysmForgeLayout::InsetFromScrollBar(UWidget* Widget, float OwnRightPx)
+{
+	// SET, NOT ADDED: called on every refresh, and the generated slot may already hold the inset.
+	SetRightPadding(Widget, CataclysmCraftingLook::ScrollTextInsetPx + OwnRightPx);
+}
+
+namespace CataclysmForgeLayoutPadding
+{
+	template <typename SlotType>
+	bool SetRightOf(UPanelSlot* Placed, float RightPx)
+	{
+		SlotType* Typed = Cast<SlotType>(Placed);
+		if (Typed == nullptr)
+		{
+			return false;
+		}
+		FMargin Padding = Typed->GetPadding();
+		Padding.Right = RightPx;
+		Typed->SetPadding(Padding);
+		return true;
+	}
+}
+
+void UCataclysmForgeLayout::SetRightPadding(UWidget* Widget, float RightPx)
+{
+	using namespace CataclysmForgeLayoutPadding;
+	UPanelSlot* Placed = Widget != nullptr ? Widget->Slot.Get() : nullptr;
+	if (Placed == nullptr)
+	{
+		return;
+	}
+	if (SetRightOf<UScrollBoxSlot>(Placed, RightPx) || SetRightOf<UVerticalBoxSlot>(Placed, RightPx))
+	{
+		return;
+	}
+	if (!SetRightOf<UHorizontalBoxSlot>(Placed, RightPx))
+	{
+		SetRightOf<UOverlaySlot>(Placed, RightPx);
+	}
 }
 
 FString UCataclysmForgeLayout::LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target)

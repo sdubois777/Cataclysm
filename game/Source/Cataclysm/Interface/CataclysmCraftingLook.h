@@ -67,6 +67,24 @@ namespace CataclysmCraftingLook
 	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;
 
+	/** THE RIGHT INSET OF EVERY SCROLLING LIST on the forge's and the merchant's screens (`SCROLL_TEXT_INSET` in the
+	 *  specification), ruled by the coordinating session on 2026-12-18 after the owner's capture of the Learned tab: its
+	 *  note "dismantle a piece that has it" ended six pixels before the scroll bar and read as cut. IT IS TAKEN INSIDE A
+	 *  ROW'S GROUND, not around it (the same session, after the mock comparison of run 4 found the chosen piece's ground
+	 *  24 px narrower): a piece's and an action row's words take it inside their ground, a line and a text row as
+	 *  their own right padding, and the card, the merchant's lines and the grey notes, which have no ground, on their
+	 *  scroll-box slot (`UCataclysmForgeLayout::InsetFromScrollBar`). */
+	constexpr float ScrollTextInsetPx = 24.0f;
+
+	/** A grey note's own padding at each side (`.quiet`, `QUIET_PADDING_X`): the merchant's two notes in a scroll box
+	 *  keep it inside the inset above. */
+	constexpr float QuietPaddingXPx = 10.0f;
+
+	/** A piece's and an action row's own padding at each side, inside their ground (`PIECE_PADDING_X`,
+	 *  `ACTION_PADDING_X`), which the inset above is added to at the right; the action column header's too. */
+	constexpr float PiecePaddingXPx = 10.0f;
+	constexpr float ActionPaddingXPx = 10.0f;
+
 	/** The mocks' grey: headings, a tab not shown, a piece's slot and level. */
 	inline const TCHAR* GreyHex = TEXT("8A949F");
 

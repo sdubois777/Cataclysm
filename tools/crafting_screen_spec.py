@@ -140,6 +140,14 @@ TOP_ROW_HEIGHT = 43
 CLOSE_PADDING_X, CLOSE_PADDING_Y = 16, 4
 # The grey notes under the list and under the right column's lines, and the hint over the buttons (`.quiet`).
 QUIET_PADDING_X, QUIET_PADDING_Y = 10, 8
+# THE RIGHT INSET OF EVERY SCROLLING LIST, the forge's and the merchant's: every row's words end this far before the
+# scroll bar. Ruled by the coordinating session on 2026-12-18 after the owner's capture of the Learned tab, whose note
+# ended six pixels before the bar and read as cut. A piece and an action row take it INSIDE their ground, after their
+# own padding, so a chosen row's ground still reaches the bar (ruled the same day, after run 4's comparison found the
+# chosen piece's ground 24 px narrower); the card, the lines, the headings and the grey notes, which have no ground,
+# take it on their slot. The C++ sets the same padding on every refresh (`CataclysmCraftingLook::ScrollTextInsetPx`),
+# so it holds before the Blueprints are generated again.
+SCROLL_TEXT_INSET = 24
 # A rarity chance (`.odds .row`) and the Sell tab's sum (`.sum`), with the sum's margin over its rule.
 ODDS_PADDING_Y = 4
 SUM_PADDING_Y = 8

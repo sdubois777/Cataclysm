@@ -609,9 +609,11 @@ ARCHETYPES: dict[str, Archetype] = {
             # away from, not that each swing is large. The design stated 1.20 a swing every 1.6 seconds; this is
             # the same 0.75 a second at 1.25 seconds, 0.9375 a swing. See `attack_interval` below.
             damage_share=0.9375,
-            # NO ARMOUR AND THE HIGHEST EVASION IN THE GAME, so area damage is the answer, as the design says for
-            # evasive creatures. The Imp's 25 was the highest until now.
-            armor_share=0.0, evasion=30.0,
+            # NO ARMOUR, AND 13% EVASION. It was 30, the highest in the game, until the project owner said on
+            # 2026-12-18 that "wraiths are evading attacks way too often, need to cut their dodge chance by 50-60%";
+            # the coordinating session ruled 13, a 57% cut. The Imp's 25 is the highest again, and the Hellhound,
+            # Diver, Archer and Legionary all have more than this. Area damage still lands on it every time.
+            armor_share=0.0, evasion=13.0,
             # 1.25 SECONDS, NOT THE DESIGN'S 1.6, SO ITS 1.6 METRE SWING STAYS UNMARKED (a judgement, 2026-11-26).
             # By the Attack Telegraphs rules a 1.6 second cycle allows a 1.4 metre marker, so a 1.6 metre swing on
             # it would have to be marked; the design meant it unmarked, and measured the wind-up its own reach would

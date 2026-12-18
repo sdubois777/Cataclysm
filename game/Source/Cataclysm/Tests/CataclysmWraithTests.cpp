@@ -99,7 +99,7 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithProfileTest, "Cataclysm.Wraith.ItCarriesIt
 	TestEqual(TEXT("its scythe reaches 1.6 metres"), Wraith->AttackReachCm(), Wraith_t::DesignedMeleeReachCm, 0.01f);
 	TestEqual(TEXT("it swings every 1.25 seconds"), Wraith->DesignedSecondsBetweenAttacks(),
 			  Wraith_t::DesignedAttackIntervalSeconds, 0.001f);
-	TestEqual(TEXT("with 30% evasion"), Wraith->EvasionPercent, Wraith_t::DesignedEvasionPercent, 0.001f);
+	TestEqual(TEXT("with 13% evasion"), Wraith->EvasionPercent, Wraith_t::DesignedEvasionPercent, 0.001f);
 	const UCharacterMovementComponent* Movement = Wraith->GetCharacterMovement();
 	if (!TestNotNull(TEXT("a movement component"), Movement))
 	{

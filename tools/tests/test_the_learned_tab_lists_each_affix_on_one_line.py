@@ -5,8 +5,11 @@ enchantment list, 560 px; every other tab keeps 380 / 560 / the rest. The owner 
 2026-12-18, which outranks `5_learned.png`'s 560: at 560 the longest names wrapped beside their pips.
 
 A line of the list (`WBP_CraftLine`) is the name at the row size, then 12 px, then either the known tier's seven pips or
-the grey note "dismantle a piece that has it" at the note size. It sits inside the card's frame and padding, and beside
-the card scroll box's bar. Measured with the font the screen ships, Selawik, through Pillow's `getlength`.
+the grey note "dismantle a piece that has it" at the note size. ON THE LEARNED TAB THE CARD HAS NO FRAME AND NO PADDING
+(`UCataclysmForgeWidget::BuildCard` sets `FMargin(0.0f)` there); until 2026-12-18 this test took the other tabs' 21 px
+each side off as well. The list's content keeps `spec.SCROLL_TEXT_INSET` clear of the scroll box's bar, and the bar has
+its allowance. Measured with the font the screen ships, Selawik, through Pillow's `getlength`. The Unreal test
+`Cataclysm.ForgeMockMatch.EveryAffixNameFitsOnOneLineOfTheLearnedList` measures the same lines through Slate.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ FONT = REPO / spec.FONT_SOURCE_DIR / "selawk.ttf"
 AFFIXES = REPO / "game" / "Data" / "Affixes.csv"
 LOOK_H = REPO / "game" / "Source" / "Cataclysm" / "Interface" / "CataclysmCraftingLook.h"
 LAYOUT_CPP = REPO / "game" / "Source" / "Cataclysm" / "Interface" / "CataclysmForgeLayout.cpp"
+WIDGET_CPP = REPO / "game" / "Source" / "Cataclysm" / "Interface" / "CataclysmForgeWidget.cpp"
 LFS_POINTER_START = b"version https://git-lfs.github.com/spec/"
 
 # THE NOTE, `UCataclysmForgeLayout::LearnedNote`, and the gap before it or the pips (`pad(right, left=12.0)`).
@@ -38,9 +42,14 @@ GAP_BEFORE_RIGHT = 12
 SCROLL_BAR_ALLOWANCE = 16
 
 
+# THE LEARNED TAB'S CARD PADDING, each side: none (`BuildCard`); checked against the C++ below.
+LEARNED_CARD_PADDING = 0
+
+
 def inside_width(column: int) -> int:
-    """What a card line has in a card column `column` px wide: less the frame and padding each side, and the bar."""
-    return column - 2 * (spec.CARD_PADDING_X + spec.CARD_FRAME) - SCROLL_BAR_ALLOWANCE
+    """What a line of the Learned tab's affix list has in a column `column` px wide: less the card's padding there,
+    which is none, the list's inset from its scroll bar, and the bar."""
+    return column - 2 * LEARNED_CARD_PADDING - spec.SCROLL_TEXT_INSET - SCROLL_BAR_ALLOWANCE
 
 
 def right_part_width(note_font: ImageFont.FreeTypeFont) -> float:
@@ -76,6 +85,17 @@ def test_the_cpp_holds_the_specifications_widths() -> None:
     assert float(widths["CardColumnPx"]) == spec.COLUMN_WIDTHS[1], widths
     assert float(widths["LearnedCardColumnPx"]) == spec.LEARNED_CARD_COLUMN_WIDTH, widths
     assert float(widths["LearnedActionsColumnPx"]) == spec.LEARNED_ACTIONS_COLUMN_WIDTH, widths
+    # AND THE INSET EVERY SCROLLING LIST TAKES FROM ITS BAR, with the grey notes' own padding the merchant keeps inside
+    # it (2026-12-18).
+    insets = dict(re.findall(r"constexpr float (ScrollTextInsetPx|QuietPaddingXPx) = ([0-9.]+)f;", look))
+    assert float(insets["ScrollTextInsetPx"]) == spec.SCROLL_TEXT_INSET, insets
+    assert float(insets["QuietPaddingXPx"]) == spec.QUIET_PADDING_X, insets
+
+
+def test_the_learned_tab_takes_the_cards_padding_away() -> None:
+    """`LEARNED_CARD_PADDING` is the code's: the Learned tab's card has no padding."""
+    assert "CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);" in WIDGET_CPP.read_text(encoding="utf-8")
+    assert LEARNED_CARD_PADDING == 0
 
 
 def test_the_layout_gives_the_learned_widths_on_the_learned_tab_only() -> None:
@@ -98,8 +118,14 @@ def test_every_affix_name_fits_on_one_line_at_696() -> None:
     assert width <= room, f"{name!r} needs {width:.0f} px of a line {room} px wide on the Learned tab."
 
 
-def test_the_check_would_fail_at_the_old_560() -> None:
-    """The same measure at the card's 560 does not fit, so the check above measures something."""
+# A COLUMN THE WIDEST LINE CANNOT FIT, for the control below: the width the Unreal test's guard proof narrows the column
+# to. Not the old 560: with the Learned tab's real padding, none, the widest line, about 516 px, fits in 560's 520.
+NARROW_CONTROL_WIDTH = 480
+
+
+def test_the_check_would_fail_at_a_narrow_column() -> None:
+    """The same measure at 480 does not fit, so the check above measures something."""
     row_font, note_font = fonts()
     width, name = widest_line(row_font, note_font)
-    assert width > inside_width(spec.COLUMN_WIDTHS[1]), f"{name!r} fits at 560 too; the check could not fail."
+    room = inside_width(NARROW_CONTROL_WIDTH)
+    assert width > room, f"{name!r} needs {width:.0f} px and fits in {room} too; the check could not fail."

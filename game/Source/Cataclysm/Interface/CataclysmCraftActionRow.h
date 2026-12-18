@@ -61,6 +61,11 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> RowGround;
 
+	/** The words and columns over the ground, whose right padding keeps them `CataclysmCraftingLook::ScrollTextInsetPx`
+	 *  from the scroll bar while the ground keeps the list's whole width (2026-12-18). Optional: an older row lacks it. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> RowLines;
+
 private:
 	FString Material;
 	FString Gold;
