@@ -8,7 +8,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 The owner's rulings of 2026-12-16 and the coordinating session's on how an enchantment is learned and what the chosen craft costs are in the crafting slice 0 entry below ("How an enchantment is learned", "The chosen-enchantment craft's cost"). This slice builds them, as slice 3 (the entry above) built learned affixes, and stores the record the same way.
 
-**NOT RUN IN THE ENGINE WHEN WRITTEN.** Nothing in this slice had been compiled or run in the engine when this was written. Its 11 automation tests (`Cataclysm.LearnedEnchantments.`) and 7 C++ guard proofs are registered for one Unreal run, in this order: the build, then the editor step that rebuilds `DT_ForgeOperations`, then the tests.
+**RUN IN THE ENGINE ON 2026-12-17, WITH ONE TEST CHANGED AFTER THE WHOLE RUN.** The whole Unreal run and six of the seven guard proofs ran on `cef692b79`. The seventh proof then showed that one test stopped the run instead of failing, and that test was changed (`dd496d719`); on that commit only the `Cataclysm.LearnedEnchantments.` group has run again, 11 of 11. The whole run was not repeated on it, since it changes only that test file, which the coordinating session accepted. Evidence below. Nobody has played it.
 
 ### What the game does now
 
@@ -62,9 +62,30 @@ The coordinating session asked for a test that a real dismantle raises the accou
 | The chosen craft's base days 4 made 2 | `test_the_chosen_craft_costs_what_the_ruling_says` |
 | The chooser's line put into `Detail` alone | `test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` |
 
-**The whole Python suite**, once, on `2ebd42e6c`: `3 failed, 12543 passed, 11 skipped in 1109.78s`; the `--junit-xml` count gave tests 12557, failures 3, errors 0, skipped 11. Two failures counted the workbook's rows (`test_crafting_section_matches_the_sheet.py`, 19 operations, and `docs/README.md`'s table, 47 Crafting rows); both were brought to 20 and 48. The third, `test_datatable_assets_are_current.py`, waits for the editor step that rebuilds `DT_ForgeOperations`. Then 184 test files that read the Unreal tests' sources or the files changed after the run: `1 failed, 2869 passed, 7 skipped`, the one being that same asset check. `python -m ruff check .`: All checks passed!
+**The whole Python suite**, once, on `2ebd42e6c`: `3 failed, 12543 passed, 11 skipped in 1109.78s`; the `--junit-xml` count gave tests 12557, failures 3, errors 0, skipped 11. Two failures counted the workbook's rows (`test_crafting_section_matches_the_sheet.py`, 19 operations, and `docs/README.md`'s table, 47 Crafting rows); both were brought to 20 and 48. The third, `test_datatable_assets_are_current.py`, waits for the editor step that rebuilds `DT_ForgeOperations`. Then 184 test files that read the Unreal tests' sources or the files changed after the run: `1 failed, 2869 passed, 7 skipped`, the one being that same asset check. `python -m ruff check .`: All checks passed! After the window, on `dd496d719` with the entry's evidence written: the 332 test files that read the Unreal tests' sources or `docs/DECISIONS.md`, `7009 passed, 8 skipped`; the `--junit-xml` count gave tests 7017, failures 0, errors 0, skipped 8.
 
-**Unreal**: not run yet.
+**Unreal**, one window on 2026-12-17:
+
+- **Build**: the first build stopped on one include of a header that does not exist (`Items/CataclysmItemModifiers.h`; the class is in `Items/CataclysmItem.h`), removed in `5bf78b21d`. Then `Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.44.cpp`, the unity file holding the new tests.
+- **Editor step**: `generate_datatable_assets.py` changed only `DT_ForgeOperations` and `datatable_asset_sources.json` (`cef692b79`); then `test_datatable_assets_are_current.py`: `18 passed`.
+- **The new group**: `11 tests performed, 11 succeeded, 0 failed`, `0 written and deleted, 0 left behind`.
+- **Neighbouring groups**, one start, every forge group, `LearnedAffixes.`, `Dismantle.`, `Merchant.`, `DropRoll.`, `EnchantmentSets.`, `SaveLoad.` and `SaveRecords.`: `271 tests performed, 271 succeeded, 0 failed`, `342 written and deleted, 0 left behind`.
+- **Whole run**, on `cef692b79`: `7723 tests performed, 7723 succeeded, 0 failed` (development's 7712 and these 11) and `1471 written and deleted, 0 left behind` (development's figure: these tests write no save). 104 tests skipped part of what they check for want of the Paragon art; none is in the groups above.
+- **What the tests printed**: `CHOSEN COST: possible; Material_Aetherial_Shard, residue 0 to 10, 4 days, 1000 gold (Imprint 500 gold, 2 days)`; `CHOSEN IMPRINT: weight 1 benefit, 60 days: 60 drawn, 0 above weight 1`; `LEARNED LIST: 498 rows of 540, 42 sets' left out; 2 learned`; `ACCOUNT SAVED: triggers counted: both 7, an enchantment only 7, affixes only 7, nothing taught 6`.
+
+**C++ guard proofs** (`prove_cpp_guard`, prefix `Cataclysm.LearnedEnchantments.`), each a changed value or condition; every one failed exactly the tests named before the run and passed 11 of 11 restored:
+
+| Break | Failed with the break in |
+| :-- | :-- |
+| Set rows learnable (`EnchantmentSetId(*Row) == 0` to `<= 100`) | `ADismantleTeachesEveryBenefitButASetsOnceAndNeverTheDrawback`, `ADismantleInTheWorldTeachesTheEnchantmentsOnThePieceAndSaysSo`, `AWeaponIsOfferedItsOwnSkillsARingAnySkillAndOtherSlotsNone`, `TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked` |
+| The learned check inverted | `TheChosenCraftTakesAShardTenResidueFourDaysAndRefusesWhatImprintRefuses`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight`, `TheRandomImprintStaysAndLearningDoesNotGateIt` (on `dd496d719`; see below) |
+| A row of weight 0 offered (`<= 0.0f` to `< 0.0f`) | `AWeaponIsOfferedItsOwnSkillsARingAnySkillAndOtherSlotsNone`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| The drawback's band limit one higher | `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| Base days 4 to 2 | `TheChosenCraftTakesAShardTenResidueFourDaysAndRefusesWhatImprintRefuses`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| A Solo Self-Found character learns into the account | `ADismantleInTheWorldTeachesTheEnchantmentsOnThePieceAndSaysSo`, `EachLethalityModeKeepsItsOwnAndASoloSelfFoundCharacterItsOwn` |
+| An enchantment learned into the account raises no account save (the second `\|\|` to `&&`) | `ADismantleThatTeachesRaisesTheAccountSaveOnceForAffixesAndForEnchantments` |
+
+**The learned-check proof's first run measured nothing**: with the craft refused, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` read the first pair of an empty array (`Array index out of bounds: 0 into an array of size 0`) and the editor stopped. That test now reads the pair only when there is one (`dd496d719`), and the proof was run again on that commit with the result above.
 
 ### Not decided here
 
