@@ -832,6 +832,21 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 	{
 		return Each.SlotTags.IsEmpty() || Each.SlotTags.Contains(Slot);
 	};
+	// WHAT THE RUN SAW, printed before any set-up check can stop the test: the slots in their order, and every
+	// enchantment that names slots.
+	{
+		TArray<FString> Naming;
+		for (const FCataclysmLearnedEnchantment& Each : EveryEnchantment)
+		{
+			if (!Each.SlotTags.IsEmpty())
+			{
+				Naming.Add(FString::Printf(TEXT("%s (%s)"), *Each.Positive.ToString(), *FString::Join(Each.SlotTags, TEXT("+"))));
+			}
+		}
+		AddInfo(FString::Printf(TEXT("LEARNED SLOTS IN ORDER: %s; ENCHANTMENTS THAT NAME SLOTS (%d of %d): %s"),
+								*FString::Join(Slots, TEXT(", ")), Naming.Num(), EveryEnchantment.Num(),
+								*FString::Join(Naming, TEXT(", "))));
+	}
 	const FString* Found = Slots.FindByPredicate([&EveryEnchantment, &IsOn](const FString& Slot)
 		{
 			return EveryEnchantment.ContainsByPredicate(
