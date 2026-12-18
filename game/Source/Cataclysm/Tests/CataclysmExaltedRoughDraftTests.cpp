@@ -165,11 +165,17 @@ CATACLYSM_EXALTED_TEST(FCataclysmExaltedValueTest,
 	const FName ArmorStat(*Armor->Stat);
 	const float PlainSum = SumOn(Plain, ArmorStat, BaseTable, AffixTable);
 	const float ExaltedSum = SumOn(Exalted, ArmorStat, BaseTable, AffixTable);
+	// THE HELM BASE GIVES ARMOR OF ITS OWN, with no affix on it, so the affix's share is the sum less the bare helm's.
+	// The first run of this test expected the whole sum to be the affix and read 169 and 133: 80 of each is the base.
+	FCataclysmItem BareExalted = Helm(3, {}, 0);
+	BareExalted.bExalted = true;
+	const float BareSum = SumOn(Helm(3, {}, 0), ArmorStat, BaseTable, AffixTable);
+	const float BareExaltedSum = SumOn(BareExalted, ArmorStat, BaseTable, AffixTable);
 	AddInfo(FString::Printf(TEXT("EXALTED VALUE: Flat armor tier 5 is %d to %d; rolled 0 %.0f, rolled 1 %.0f; Exalted "
 								 "%.0f and %.0f; two-handed %.0f; +10 %.0f; a hybrid's half %.0f; the helm's sum %.0f, "
-								 "Exalted %.0f"),
+								 "Exalted %.0f; the bare helm %.0f, Exalted %.0f"),
 							Low, High, AtNought, AtOne, ExaltedAtNought, ExaltedAtOne, TwoHanded, AtTen, HybridHalf,
-							PlainSum, ExaltedSum));
+							PlainSum, ExaltedSum, BareSum, BareExaltedSum));
 
 	TestTrue(TEXT("set-up: the tier 5 range is 50 to 59"), Low == 50 && High == 59);
 	TestEqual(TEXT("CONTROL: rolled 0, the floor"), AtNought, 50.0f);
@@ -179,8 +185,10 @@ CATACLYSM_EXALTED_TEST(FCataclysmExaltedValueTest,
 	TestEqual(TEXT("**two-handed: 118 x 1.5 = 177**"), TwoHanded, 177.0f);
 	TestEqual(TEXT("**at +10: 148 x 1.5 = 222**"), AtTen, 222.0f);
 	TestEqual(TEXT("**a hybrid's half, read at tier 5: 89**"), HybridHalf, 89.0f);
-	TestEqual(TEXT("**the stat sum reads it: 89 armor**"), ExaltedSum, 89.0f);
-	TestEqual(TEXT("CONTROL: not Exalted, the roll's 53"), PlainSum, 53.0f);
+	TestTrue(TEXT("set-up: the bare helm gives armor of its own"), BareSum > 0.0f);
+	TestEqual(TEXT("CONTROL: Exalted does not touch the base's own armor"), BareExaltedSum, BareSum);
+	TestEqual(TEXT("**the stat sum reads it: 89 armor above the bare helm**"), ExaltedSum - BareSum, 89.0f);
+	TestEqual(TEXT("CONTROL: not Exalted, the roll's 53 above the bare helm"), PlainSum - BareSum, 53.0f);
 	return true;
 }
 
