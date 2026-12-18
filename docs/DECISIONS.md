@@ -40,6 +40,8 @@ None outside the project. This is build tooling, not a game mechanic.
 | `package_game.main` no longer calls it | `test_a_package_on_another_engine_is_refused` |
 | An unreadable engine version is allowed | `test_an_engine_whose_version_cannot_be_read_is_refused_when_there_is_a_marker` |
 
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).
