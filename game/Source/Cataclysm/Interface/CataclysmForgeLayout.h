@@ -217,6 +217,12 @@ struct FCataclysmCraftRow
 
 	/** The row waiting on its confirm, or an option that is on. */
 	bool bChosen = false;
+
+	/**
+	 * A listed line, not an action: an enchantment learned, on the Learned tab. Drawn as text in the enchantment colour
+	 * the item card uses, at the card line's size; `bAvailable` is false with it, so no press reaches it.
+	 */
+	bool bListed = false;
 };
 
 /**
@@ -318,6 +324,20 @@ public:
 	 * and a Solo Self-Found character's own record (`UCataclysmGameInstance::LearnedAffixTiersBy`).
 	 */
 	static FString LearnedFooter();
+
+	/**
+	 * The enchantments the Learned tab lists for the item slot `Slot`: every one of `All` that names no slot, and every
+	 * one whose slot tags name `Slot` (case ignored), in `All`'s order. `All` is
+	 * `UCataclysmForgeCraft::LearnedEnchantmentListFor`.
+	 */
+	static TArray<FCataclysmLearnedEnchantment> LearnedEnchantmentsOn(const TArray<FCataclysmLearnedEnchantment>& All,
+																	  const FString& Slot);
+
+	/** The Learned tab's right-hand heading with its count, as `5_learned.png` draws it: "ENCHANTMENTS LEARNED (3 OF 41)". */
+	static FString LearnedEnchantmentsHeading(int32 Learned, int32 Of);
+
+	/** The one greyed line for the enchantments not learned: "38 not learned: dismantle a piece that has one". */
+	static FString UnlearnedEnchantmentsLine(int32 Count);
 
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);

@@ -4,6 +4,7 @@
 
 // The damage types designed for each weapon type, issue #47 slice F4.
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Algo/Count.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -228,6 +229,9 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownCard = FCataclysmCraftCard();
 		ShownCard.Lines = UCataclysmForgeLayout::LearnedAffixLinesFor(ShownLearned, ChosenSlot);
 		CardNote.Reset();
+		// THE ENCHANTMENTS FOR THE SAME SLOT, at the right (crafting slice 4's list).
+		ShownEnchantments = UCataclysmForgeLayout::LearnedEnchantmentsOn(
+			UCataclysmForgeCraft::LearnedEnchantmentListFor(Context()), ChosenSlot);
 	}
 
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
@@ -381,6 +385,13 @@ void UCataclysmForgeWidget::ComposeRows()
 		Heading.Family = Family;
 		Heading.bHeading = true;
 		Heading.bAvailable = false;
+		// THE LEARNED TAB'S HEADING CARRIES ITS COUNT for the chosen slot, as the mock's "(3 OF 41)" does.
+		if (Family == ECataclysmCraftFamily::Learned && !ShownEnchantments.IsEmpty())
+		{
+			const int32 Learned = static_cast<int32>(
+				Algo::CountIf(ShownEnchantments, [](const FCataclysmLearnedEnchantment& Each) { return Each.bLearned; }));
+			Heading.Label = UCataclysmForgeLayout::LearnedEnchantmentsHeading(Learned, ShownEnchantments.Num());
+		}
 		ShownRows.Add(Heading);
 		const int32 Before = ShownRows.Num();
 
@@ -451,6 +462,35 @@ void UCataclysmForgeWidget::ComposeRows()
 				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
 			}
 			break;
+		case ECataclysmCraftFamily::Learned:
+		{
+			// EACH ENCHANTMENT LEARNED, listed in the table's order; THEN ONE GREYED LINE for the rest, as the mock draws
+			// them, rather than some five hundred greyed rows.
+			int32 NotLearned = 0;
+			for (const FCataclysmLearnedEnchantment& Each : ShownEnchantments)
+			{
+				if (!Each.bLearned)
+				{
+					++NotLearned;
+					continue;
+				}
+				FCataclysmCraftRow Line;
+				Line.Label = Each.Text;
+				Line.Family = Family;
+				Line.bAvailable = false;
+				Line.bListed = true;
+				ShownRows.Add(Line);
+			}
+			if (NotLearned > 0)
+			{
+				FCataclysmCraftRow Rest;
+				Rest.Label = UCataclysmForgeLayout::UnlearnedEnchantmentsLine(NotLearned);
+				Rest.Family = Family;
+				Rest.bAvailable = false;
+				ShownRows.Add(Rest);
+			}
+			break;
+		}
 		default:
 			break;
 		}
@@ -544,8 +584,12 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			}
 			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 			Text->SetText(FText::FromString(Row.Label));
-			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx : Look::ReasonFontPx));
-			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading() : Look::Greyed()));
+			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx
+										  : Row.bListed ? Look::RowFontPx
+										  : Look::ReasonFontPx));
+			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading()
+												 : Row.bListed ? Look::Enchantment()
+												 : Look::Greyed()));
 			Text->SetAutoWrapText(true);
 			Made = Text;
 		}
@@ -1555,6 +1599,14 @@ FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) cons
 		? Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index))
 		: nullptr;
 	return Line != nullptr ? Line->LeftColourShown() : FLinearColor::Transparent;
+}
+
+FLinearColor UCataclysmForgeWidget::ActionTextColourForTests(int32 Index) const
+{
+	const UTextBlock* Text = ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
+		? Cast<UTextBlock>(ActionBox->GetChildAt(Index))
+		: nullptr;
+	return Text != nullptr ? Text->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
 }
 
 bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
