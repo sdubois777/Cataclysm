@@ -306,8 +306,8 @@ bool FCataclysmForgeGemsScreenTest::RunTest(const FString&)
 	{
 		Labels.Add(Action.Label);
 	}
-	const TArray<FString> Expected = {TEXT("Socket Of Life (Superb) into socket 1 (Defense)"),
-									  TEXT("Unsocket Of The Viper (Superb) from socket 2")};
+	// THE MOCKS' WORDS (crafting screen slice 2b): the socket's number and type, and no rarity for what is taken out.
+	const TArray<FString> Expected = {TEXT("Socket Of Life (Superb) into 1 Defense"), TEXT("Unsocket Of The Viper from 2")};
 	TestEqual(TEXT("two actions"), Labels.Num(), Expected.Num());
 	for (int32 Index = 0; Index < FMath::Min(Labels.Num(), Expected.Num()); ++Index)
 	{

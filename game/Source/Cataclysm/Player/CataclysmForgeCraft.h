@@ -168,6 +168,11 @@ public:
 	 */
 	static bool Combine(const UObject* WorldContext, int32 Level, FCataclysmForgeCombine& OutDone, FString& OutReason);
 
+	/** What combining two stones of `Level` would take now, the plan `Combine` runs; and the gem combine's, the plan
+	 *  `CombineGems` runs. Empty plans with no character. Read by the crafting screen's rows (slice 2b). */
+	static FCataclysmForgeCombine CombinePlanFor(const UObject* WorldContext, int32 Level);
+	static FCataclysmForgeGemCombine GemCombinePlanFor(const UObject* WorldContext, FName Gem, ECataclysmRarity Rarity);
+
 	/**
 	 * Combine two carried gems of `Gem` at `Rarity` into one of the next rarity. No cap, no days, no residue, no gold,
 	 * as a stone combine (the owner's ruling of 2026-11-21). Issue #46, slice G6.
@@ -417,6 +422,14 @@ public:
 												  int32 Days, int64 CraftGold, const FCataclysmForgeCraftOptions& Options,
 												  const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(),
 												  const FCataclysmForgeCosts& Costs = FCataclysmForgeCosts());
+
+	/**
+	 * The gold a Chaos Stabilizer adds to a craft on the item at `Target`, as the crafting screen's option row shows it
+	 * ("+870"): `UCataclysmForge::OptionsOn` with the Stabilizer alone on, for a craft that adds residue, at the
+	 * piece's residue, with the piece's pricing. Whether the gold is held is not asked: this is the price. None with no
+	 * item there. Crafting screen slice 2b.
+	 */
+	static int64 StabilizerGoldFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
 
 	/**
 	 * The empire tree's crafting nodes for a craft on the item at a target whose own material is `CraftMaterial`

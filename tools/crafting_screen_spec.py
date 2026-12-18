@@ -115,6 +115,14 @@ CARD_SUB_MARGIN_TOP, CARD_SUB_MARGIN_BOTTOM = 4, 12
 PIP_COUNT = 7
 PIP_SIZE = 10
 PIP_GAP = 5
+# An action row (`.act`, `.act.sel`, `.why`) and the column header over them (`.colhead`). Crafting screen slice 2b.
+# The three cost columns' widths, `grid-template-columns: 1fr 170px 110px 70px`: the action's words take the rest.
+ACTION_COLUMN_WIDTHS = (170, 110, 70)
+ACTION_PADDING_X, ACTION_PADDING_Y = 10, 7
+ACTION_FRAME = 1
+REASON_PADDING_BOTTOM = 4
+ACTION_HEADER_PADDING_BOTTOM = 4
+ACTION_HEADER_WORDS = ("ACTION", "MATERIAL (HELD)", "GOLD", "DAYS")
 
 # FONT SIZES, in pixels (`.title`, `.tab`, `.gold`, `.head`, `.piece`, `.row`, `.btn`, `.preview`, `.warn`).
 FONT_PX = {
@@ -131,10 +139,16 @@ FONT_PX = {
     "card_name": 22,
     "card_sub": 14,
     "note": 14,
+    # An action row's material, gold and days (`.act .m`), and the column header (`.colhead`). Slice 2b.
+    "action_cost": 15,
+    "action_header": 12,
 }
 
 # A HEADING'S LETTER SPACING, `.head`'s 1px at 13px, in the thousandths of an em Slate counts in.
 HEADING_LETTER_SPACING = round(1000 * 1 / 13)
+
+# THE ACTION COLUMN HEADER'S LETTER SPACING, `.colhead`'s 1px at 12px. Slice 2b.
+ACTION_HEADER_LETTER_SPACING = round(1000 * 1 / 12)
 
 
 def srgb_to_linear(channel):

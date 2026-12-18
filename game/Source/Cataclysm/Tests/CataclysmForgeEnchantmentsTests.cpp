@@ -68,6 +68,11 @@ namespace CataclysmForgeEnchantmentsTest
 	const FName ArchonsAegis(TEXT("Positive_Archon_s_Aegis_2_Piece_Bonus_Your_block_chanc"));		// a set's row
 	const FName NoArmour(TEXT("Negative_You_have_no_armor"));										// weight 1
 	const FName HealthReserved(TEXT("Negative_80_99_of_your_health_is_reserved"));					// weight 1
+	// A PAIR A WEAPON CAN DRAW, for the draw test's held pair. Since slot-specific enchantments (2026-12-17) More health
+	// and No armour roll on armour pieces and never on a weapon, so a sword holding them would make "no half the sword
+	// holds is drawn again" a check that cannot fail.
+	const FName BossDamage(TEXT("Positive_Deal_40_80_increased_damage_to_Boss_enemies"));			// weight 3, offence slots
+	const FName OldEnemiesImmune(TEXT("Negative_Enemies_that_have_been_alive_for_more_than_15_se"));	// weight 1, offence slots
 
 	const FName OfLife(TEXT("Gem_Of_Life"));	// Defense; max_health increased, 25 at Superb
 
@@ -338,7 +343,7 @@ bool FCataclysmForgeEnchantmentsImprintDrawTest::RunTest(const FString&)
 	const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
 	FCataclysmItem Sword = MasterfulSword(6);
 	Sword.Affixes.SetNum(3);
-	Sword.Enchantments = {Pair(MoreHealth, NoArmour)};
+	Sword.Enchantments = {Pair(BossDamage, OldEnemiesImmune)};
 	Sword.EnchantmentCount = 1;
 	constexpr int32 Mask = 12345;
 
@@ -369,7 +374,7 @@ bool FCataclysmForgeEnchantmentsImprintDrawTest::RunTest(const FString&)
 		const bool bSet = Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) > 0;
 		// A SET BRINGS ITS OWN NEGATIVE, "paired and guaranteed", so the floor is the ordinary pairs'.
 		Milder += (!bSet && NegativeWeight > PositiveWeight) ? 1 : 0;
-		Repeated += (First.Positive == MoreHealth || First.Negative == NoArmour) ? 1 : 0;
+		Repeated += (First.Positive == BossDamage || First.Negative == OldEnemiesImmune) ? 1 : 0;
 		NotForAWeapon += (Row == nullptr || !UCataclysmDropRoll::EnchantmentSuitsSlot(*Row, TEXT("Weapon"))) ? 1 : 0;
 		DistinctPositives.Add(First.Positive);
 		ByWeight[FMath::Clamp(FMath::RoundToInt(PositiveWeight), 0, 4)] += 1;
@@ -1030,7 +1035,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsScreenTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Masterful sword is offered one imprint, "Imprint an enchantment", which gives nothing up since 2026-12-09 (option
+ * A Masterful sword is offered one imprint, "Imprint a random enchantment", which gives nothing up since 2026-12-09 (option
  * D2; until then one for each affix), and no drawback change; the screen's detail states its empty enchantment slots,
  * "Enchantments (0 of 4)". A Mythical helm with four affixes, holding a set's pair and an ordinary pair, is offered one
  * imprint and one drawback change, the ordinary pair's, and its detail lists both pairs. THE SAME HELM MADE BEFORE 4+4,
@@ -1055,7 +1060,7 @@ bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("it is an imprint, of no affix"), OnSword[0].bImprint && OnSword[0].Index == INDEX_NONE);
 		TestEqual(TEXT("its button"), OnSword[0].ButtonName, FName(TEXT("Imprint")));
-		TestEqual(TEXT("its label"), OnSword[0].Label, FString(TEXT("Imprint an enchantment")));
+		TestEqual(TEXT("its label"), OnSword[0].Label, FString(TEXT("Imprint a random enchantment")));
 		TestTrue(TEXT("and its question names nothing given up"), OnSword[0].Named.IsEmpty());
 	}
 	TestTrue(TEXT("slice F1's detail still lists the affixes by number"),
@@ -1079,8 +1084,12 @@ bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 		TestTrue(TEXT("the imprint first"), OnHelm[0].bImprint);
 		TestTrue(TEXT("the change is the ordinary pair's, the second"), !OnHelm[1].bImprint && OnHelm[1].Index == 1);
 		TestEqual(TEXT("its button"), OnHelm[1].ButtonName, FName(TEXT("ChangeDrawback_1")));
+		// THE DRAWBACK'S OWN WORDS, "Change -5% armour", as the mocks name it (crafting screen slice 2b).
+		const FString Prefix = UCataclysmItemTooltip::DrawbackPrefix;
+		TestTrue(TEXT("set-up: the pair has a drawback line"),
+				 HealthLines.Num() > 1 && HealthLines[1].StartsWith(Prefix));
 		TestEqual(TEXT("its label"), OnHelm[1].Label,
-				  FString(TEXT("Change the drawback of ")) + (HealthLines.Num() > 0 ? HealthLines[0] : FString()));
+				  TEXT("Change ") + (HealthLines.Num() > 1 ? HealthLines[1].RightChop(Prefix.Len()) : FString()));
 	}
 	TestEqual(TEXT("the helm's detail lists both pairs under the tool tip's heading"),
 			  UCataclysmForgeLayout::EnchantmentsDetailFor(Helm, Positives, Negatives),

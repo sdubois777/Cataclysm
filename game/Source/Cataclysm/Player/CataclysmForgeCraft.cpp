@@ -335,6 +335,36 @@ ECataclysmForgeResult UCataclysmForgeCraft::Upgrade(const UObject* WorldContext,
 	return Result;
 }
 
+FCataclysmForgeCombine UCataclysmForgeCraft::CombinePlanFor(const UObject* WorldContext, int32 Level)
+{
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const UCataclysmInventoryComponent* Inventory = Character != nullptr ? Character->GetInventory() : nullptr;
+	if (Inventory == nullptr)
+	{
+		return FCataclysmForgeCombine();
+	}
+	// THE CRAFT'S OWN PLAN, MOVED HERE UNCHANGED so the crafting screen's row reads the price the press pays (slice 2b).
+	const FCataclysmForgeCombine Plan = UCataclysmForge::CombineOf(
+		Level, Inventory->CountOfMaterial(UCataclysmForge::StoneFor(Level)), GoldTierOf(WorldContext),
+		GoldHeldIn(WorldContext), CombinePricingFor(WorldContext, Level - 1));
+	return Plan;
+}
+
+FCataclysmForgeGemCombine UCataclysmForgeCraft::GemCombinePlanFor(const UObject* WorldContext, FName Gem,
+																  ECataclysmRarity Rarity)
+{
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const UCataclysmInventoryComponent* Inventory = Character != nullptr ? Character->GetInventory() : nullptr;
+	if (Inventory == nullptr)
+	{
+		return FCataclysmForgeGemCombine();
+	}
+	// THE CRAFT'S OWN PLAN, MOVED HERE UNCHANGED, as the stone combine's.
+	const FCataclysmForgeGemCombine Plan = UCataclysmForge::GemCombineOf(
+		Gem, Rarity, Inventory->CountOfGems(Gem, Rarity), GoldTierOf(WorldContext), GoldHeldIn(WorldContext), CombinePricingFor(WorldContext, static_cast<int32>(Rarity)));
+	return Plan;
+}
+
 bool UCataclysmForgeCraft::Combine(const UObject* WorldContext, int32 Level, FCataclysmForgeCombine& OutDone,
 								   FString& OutReason)
 {
@@ -348,9 +378,7 @@ bool UCataclysmForgeCraft::Combine(const UObject* WorldContext, int32 Level, FCa
 	ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
 	UCataclysmInventoryComponent* Inventory = Character->GetInventory();
 
-	const FCataclysmForgeCombine Plan = UCataclysmForge::CombineOf(
-		Level, Inventory->CountOfMaterial(UCataclysmForge::StoneFor(Level)), GoldTierOf(WorldContext),
-		GoldHeldIn(WorldContext), CombinePricingFor(WorldContext, Level - 1));
+	const FCataclysmForgeCombine Plan = CombinePlanFor(WorldContext, Level);
 	if (!Plan.bPossible)
 	{
 		OutReason = Plan.Refusal;
@@ -410,8 +438,7 @@ bool UCataclysmForgeCraft::CombineGems(const UObject* WorldContext, FName Gem, E
 	ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
 	UCataclysmInventoryComponent* Inventory = Character->GetInventory();
 
-	const FCataclysmForgeGemCombine Plan = UCataclysmForge::GemCombineOf(
-		Gem, Rarity, Inventory->CountOfGems(Gem, Rarity), GoldTierOf(WorldContext), GoldHeldIn(WorldContext), CombinePricingFor(WorldContext, static_cast<int32>(Rarity)));
+	const FCataclysmForgeGemCombine Plan = GemCombinePlanFor(WorldContext, Gem, Rarity);
 	if (!Plan.bPossible)
 	{
 		OutReason = Plan.Refusal;
@@ -1650,6 +1677,25 @@ FCataclysmForgeOptionEffect UCataclysmForgeCraft::OptionsFor(const UObject* Worl
 		GoldTierOf(WorldContext), GoldHeldIn(WorldContext), Pricing, Costs);
 }
 
+int64 UCataclysmForgeCraft::StabilizerGoldFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target)
+{
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const FCataclysmItem* Item = Character != nullptr ? ItemAt(*Character, Target) : nullptr;
+	if (Item == nullptr)
+	{
+		return 0;
+	}
+	// THE STABILIZER ALONE, ON A CRAFT THAT ADDS ONE POINT OF RESIDUE AND COSTS NOTHING ELSE, with one held and gold
+	// enough: what `OptionsOn` then charges is the Stabilizer's own price on this piece.
+	FCataclysmForgeCraftOptions Stabilized;
+	Stabilized.bChaosStabilizer = true;
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForge::OptionsOn(
+		Item->Residue, Item->Residue + 1.0f, /*Days*/ 0, /*CraftGold*/ 0, Stabilized, /*StabilizersHeld*/ 1,
+		/*ShardsHeld*/ 0, GoldTierOf(WorldContext), /*GoldHeld*/ MAX_int64, PricingFor(WorldContext, Target),
+		CostsFor(WorldContext, Target, NAME_None));
+	return Effect.Gold;
+}
+
 FCataclysmForgePricing UCataclysmForgeCraft::PricingFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target)
 {
 	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
@@ -1897,6 +1943,7 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentLis
 		FCataclysmLearnedEnchantment& Line = Out.AddDefaulted_GetRef();
 		Line.Positive = Row;
 		Line.Text = Enchantment->Effect;
+		Line.Tags = Enchantment->Tags;
 		TArray<FString> Tags;
 		Enchantment->Tags.ParseIntoArray(Tags, TEXT(","), true);
 		for (FString Tag : Tags)

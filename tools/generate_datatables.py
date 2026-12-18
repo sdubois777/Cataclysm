@@ -57,6 +57,8 @@ import pathlib
 import re
 import sys
 
+import enchantment_slots
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 OUTPUT_DIR = REPO_ROOT / "game" / "Data"
@@ -22126,7 +22128,13 @@ def main(argv: list[str] | None = None) -> int:
         for line in notes:
             print(f"  {line}", file=sys.stderr)
 
-    problems = (validate_tags(tables, known_tags(book))
+    # THE GEAR SLOTS EACH ENCHANTMENT ROLLS ON, derived and appended to its tags before any check reads them, so
+    # `validate_tags` checks the derived tags too. A row no rule places is refused here and nothing is written.
+    # `tools/enchantment_slots.py` has the rules; the owner's request of 2026-12-17 is the reason.
+    slot_problems = enchantment_slots.place_enchantment_slots(tables)
+
+    problems = (slot_problems
+                + validate_tags(tables, known_tags(book))
                 + validate_grant_scopes(tables, known_tags(book))
                 + validate_weights(tables)
                 + validate_enchantment_types(tables)

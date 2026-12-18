@@ -51,6 +51,17 @@ FLinearColor UCataclysmCraftLine::LeftColourShown() const
 	return LeftLabel ? LeftLabel->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
 }
 
+bool UCataclysmCraftLine::IsRuleShown() const
+{
+	return LineRule != nullptr && LineRule->GetVisibility() != ESlateVisibility::Collapsed
+		&& LineRule->GetVisibility() != ESlateVisibility::Hidden;
+}
+
+float UCataclysmCraftLine::LeftFontPointsShown() const
+{
+	return LeftLabel ? static_cast<float>(LeftLabel->GetFont().Size) : 0.0f;
+}
+
 void UCataclysmCraftLine::NativeConstruct()
 {
 	Super::NativeConstruct();

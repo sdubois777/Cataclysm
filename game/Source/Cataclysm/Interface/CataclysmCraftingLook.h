@@ -52,6 +52,8 @@ namespace CataclysmCraftingLook
 	inline const TCHAR* DrawbackHex = TEXT("C98A80");
 	// An empty pip of a learned affix's known tier, the Learned tab's (`5_learned.png`), measured from the mock.
 	inline const TCHAR* PipEmptyHex = TEXT("3A424C");
+	// An action row's material, gold and days (`.act .m`). Slice 2b.
+	inline const TCHAR* MaterialHex = TEXT("B8BEC6");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
@@ -64,6 +66,7 @@ namespace CataclysmCraftingLook
 	inline FLinearColor Enchantment() { return UCataclysmCombatOverlay::ColourFromHex(EnchantmentHex); }
 	inline FLinearColor Drawback() { return UCataclysmCombatOverlay::ColourFromHex(DrawbackHex); }
 	inline FLinearColor PipEmpty() { return UCataclysmCombatOverlay::ColourFromHex(PipEmptyHex); }
+	inline FLinearColor Material() { return UCataclysmCombatOverlay::ColourFromHex(MaterialHex); }
 
 	inline float Points(float Px) { return Px * PxToPoints; }
 }
