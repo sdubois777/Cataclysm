@@ -2,6 +2,31 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — A critical strike cap caps the hit a "next hit is a critical strike" charge makes, and the first landed blow able to crit spends the charge
+
+**Affects:** `UCataclysmVitalAttributeSet` where a blow takes its critical strike chance and where a charge is spent; two new fields on `FCataclysmIncomingHit` (`bAbleToCriticallyStrike`, `bNextHitCriticalChargeHeld`); the four rows that grant a charge (Chain Execution, Slip, Brim, Twice Answered); the two caps ("Your critical strike chance cannot exceed 30%-50%", and "You never deal critical strikes", which this slice adds).
+
+### Why
+
+The owner approved 22 new drawbacks on 2026-12-18, one of them "You never deal critical strikes". Reading the code for it found that a held charge made its hit certain, and a certain hit is critical whatever the cap: under that drawback, Chain Execution's next hit would still be critical. The owner's rule of 2026-12-16 is that the game has no exceptions players must find by testing, so the coordinating session ruled that a cap caps every critical.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| A charge's hit under a cap | The charge raises the hit's chance to the attacker's ceiling. Under a cap of C it is a C% roll; under a cap of 0 it is never critical. Not a special case for 0 | The coordinating session, 2026-12-18 |
+| A charge's hit with no cap | Certain, as before, rather than a chance of 100. In play the two are the same: a real roll never reaches 100 (`CataclysmPercentDraw::HighestDraw` is 99.99999). Tests pin the roll at 100 to mean "every chance misses", in 525 places, and every charge test was written that way; as a chance of 100 they would fail for a reason play never meets | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| An echo of a critical hit (Flaying Lash's second crack, Shield Bash's second strike) | Stays critical under any cap: it copies a hit that already rolled under the ceiling | The coordinating session, 2026-12-18 (question A) |
+| What spends a charge | The first blow able to crit that lands (not evaded, with damage above 0), critical or not. Until now the charge was spent by "the hit it made critical", which was the same hit while the charge was certain. Under a cap a kept charge would be rolled again on every hit, and Brim's, which lasts until used, would never be spent under "You never deal critical strikes", leaving its 5% increased damage on for good | The coordinating session, 2026-12-18 (question B) |
+| A tick or a minion's blow | Never spends a charge. Neither can crit, and without this limit a tick could spend a charge with no cap worn, which would change play for every character without a cap | The coordinating session, 2026-12-18 |
+| Opening Strike, Wearer of the Dead, Demon King's Regalia (10 pieces) | Unchanged. They state a chance of 100, which the ceiling already holds under a cap | Read 2026-12-18 |
+
+**What changes in play.** With no cap, nothing: a charged hit is critical and spends the charge, an evaded blow or a tick does not spend it, as before. Under "cannot exceed 30%-50%", a charged hit is critical on a 30-50% roll and spends the charge either way, and Brim's 5% ends with it. Under "You never deal critical strikes", a charged hit is never critical and spends the charge.
+
+**This is specific to this game.** No other game's rules were read for it; it follows from the owner's consistency rule.
+
+---
+
 ## 2026-12-18 — Every player-visible "class resource" says Fervour, and a new affix raises maximum Fervour by a percentage (Fervour slice A)
 
 **Affects:** the 19 enchantment rows that said "class resource" (14 benefits, 5 drawbacks) and their 20 effect rows; the new affix `Stat_Increased_maximum_Fervour`; `FCataclysmEnchantmentRenames::Aliases()` (19 new lines, 1 repointed) and `NameListFields()`; the character sheet's name for `class_resource`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`.
