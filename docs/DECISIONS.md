@@ -145,6 +145,62 @@ through, not in the mouse handler.
 
 ---
 
+## 2026-12-18 — Every player-visible "class resource" says Fervour, and a new affix raises maximum Fervour by a percentage (Fervour slice A)
+
+**Affects:** the 19 enchantment rows that said "class resource" (14 benefits, 5 drawbacks) and their 20 effect rows; the new affix `Stat_Increased_maximum_Fervour`; `FCataclysmEnchantmentRenames::Aliases()` (19 new lines, 1 repointed) and `NameListFields()`; the character sheet's name for `class_resource`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`.
+
+### Why
+
+The owner, verbatim: "let's add an affix for increased fervour and a negative enchantment for reduced fervour". The coordinating session read this as MAXIMUM Fervour by a percentage, the partner of the flat affix, as health, mana and energy shield each have a flat and an increased affix. The game calls the resource Fervour on its bar and in the design document, so the coordinating session ruled on 2026-12-17 that every player-visible "class resource" says Fervour, without losing what saves hold.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| A new drawback for reduced Fervour | None added. "Your maximum Fervour is reduced by 20%-40%" (weight 4) already is that drawback; a second row would double how often it is drawn | The plan, accepted by the coordinating session, 2026-12-17 |
+| The new affix | A copy of "Increased maximum mana": prefix, `class_resource`, `increased`, tiers 8-9 to 20-21, on Necklace and Relic (the flat affix's slots). A judgement made by copying this game's neighbours; no other game's values were read for it | The same |
+| How the 19 sentences change | "class resource" becomes "Fervour" and nothing else. "of your Fervour" and "of your maximum Fervour" accepted | The coordinating session, 2026-12-18 |
+| Saved items | Each renamed row has an alias line, so an item saved under the old name loads under the new one. One older line that pointed at a renamed row ("critical hits" to the class-resource-is-full critical strike row) now points at its newest name, so nothing chains | The table's existing rule |
+| The flat affix | Keeps "Flat maximum class resource" until slice B adds an affix rename table, because its key is made from its name and saved items store the key | The coordinating session, 2026-12-17 |
+| Comments | Comments quoting a row's current words are updated; a dated ruling's quoted words are kept as ruled (`CataclysmAbilitySystemComponent.h`, the 2026-10-07 ruling) | The coordinating session, 2026-12-18 |
+| The character sheet | The `class_resource` line reads "Fervour" | The 2026-12-17 ruling; no guard proof asked for |
+| Learned enchantments | A save stores them as a list of benefit row names (`LearnedEnchantments`, in the account record and a Solo Self-Found character's record), which the rename walk skipped: it renamed only names inside structs. The walk now also renames that list by its field name, then sorts it and keeps each name once. A field name, not a property meta tag, because meta data is not compiled into a packaged game. A sweep test fails on any saved field holding enchantment names that the walk does not rename, saying "add it to the rename walk or rename the field". **No saved game was affected: no rename landed between learning (#3408, 8cd2264f6, 2026-12-17) and this slice** | Found 2026-12-18; accepted by the coordinating session the same day |
+
+### The workbook
+
+`tools/reapply_fervour_words_workbook_edit.py` made the edit, keyed on the old sentences and row names, never on row numbers, and refuses to write unless each cell holds its value before or after the edit. 59 cells changed and one row was appended, and no other cell: the 19 sentences on the Enchantments sheet, the row name and sentence of each of the 20 Enchantment Effects rows, and the new affix after the last row of the Affixes sheet. The generated tables keep every row in place: 14 benefit rows, 5 drawback rows and 20 effect rows changed their name and words and nothing else.
+
+### Sources
+
+- Inside the project: health, mana and energy shield each have a flat and an increased maximum affix.
+- Path of Exile, poedb.tw/us/Amulets, fetched 2026-12-17: amulets carry both "+(20—40) to maximum Mana" and "(10—20)% increased maximum Mana". That page covered unique items only. It settles that the genre pairs a flat and a percentage modifier for a maximum pool; it does not settle the slots or the tiers.
+
+### Evidence
+
+**The affix test wears the flat Fervour affix in both measurements, and has to.** Every class starts at a maximum of 100, and on a base of exactly 100 a value added flat and the same value added as a percentage give the same number, so without it a percentage affix read as a flat one would pass.
+
+**Proved on 2026-12-18:**
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| "Your Fervour generates 20%-40% faster" put back to "class resource" in the generated `EnchantmentsPositive.csv` (`break_and_run`) | 2 named tests failed: `test_no_visible_sentence_or_affix_name_says_class_resource` and `test_each_of_the_nineteen_rows_reads_fervour_under_its_new_name` | 4 passed |
+| The walk's `NameListFields().Contains(Array->GetFName())` asks `Contains(NAME_None)`, prefix `Cataclysm.EnchantmentAliases.`, on 80b1ba2ee | "4 tests performed, 2 succeeded, 2 failed": `AnAccountsLearnedEnchantmentsSavedUnderOldNamesLoadUnderTheirNewRowsOnce` and `ASoloSelfFoundCharactersLearnedEnchantmentsSavedUnderOldNamesLoadUnderTheirNewRowsOnce`. **Three were predicted; the sweep test did not fail.** It asks `NameListFields()` itself, which the break did not touch, so it guards a field missing from that list and not the walk acting on it. The two record tests guard that, and failed. Accepted as measured by the coordinating session | 4 of 4 |
+| `NameListFields()`'s entry `LearnedEnchantments` becomes `LearnedEnchantmentsX`, prefix `Cataclysm.EnchantmentAliases.`, on af4fe3ea5 | "5 tests performed, 1 succeeded, 4 failed", as predicted: the account and character learned tests, `EveryClassResourceRowSavedUnderItsOldNameLoadsAsItsFervourRowAndReadsFervour`, and the sweep, which named both fields with "add it to the rename walk or rename the field". Three were predicted at first; the prediction was raised to four before the run, because the Fervour test also reads a learned list | 5 of 5 |
+| In `BucketFromKind` (`CataclysmItem.cpp`) the `increased` branch sets `ECataclysmStatBucket::Flat`, prefix `Cataclysm.Equipment.TheIncreasedMaximumFervour`, on af4fe3ea5 | "1 tests performed, 0 succeeded, 1 failed", as predicted: the maximum was 241, which is 188 + 53, the flat reading, where 287.64 was expected | 1 of 1 |
+
+**The Unreal window of 2026-12-18** (build, asset step, tests and both proofs, in one hold):
+
+- The asset step rebuilt the four predicted assets and nothing else; `test_datatable_assets_are_current.py` then printed "18 passed".
+- The whole run, on 1680e5566: "Tests: 7745 tests performed, 7744 succeeded, 1 failed", the count predicted; "Test saves: 1473 written and deleted, 0 left behind". The failure was `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel`, a pin of 76 ranged affixes that the new affix makes 77. It is the C++ twin of the Python pin already moved; the search for other pins had covered Python and the docs but not C++. Moved in af4fe3ea5, after which `Cataclysm.Item.` printed "12 tests performed, 12 succeeded, 0 failed".
+- The lines the tests print: "FERVOUR RENAMES: 19 of 19 items load under their new rows and read Fervour; 14 of 14 learned names renamed"; "INCREASED FERVOUR: 188.00 without, 287.64 with; the affix's own value 53.00%, the necklace grants 53.00% (expected 287.64)"; and "ENCHANTMENT NAME FIELDS: 4 records read; renamed name lists: CataclysmAccountSave.LearnedEnchantments, CataclysmCharacterSave.LearnedEnchantments; rolled enchantments reached (8): ...". The eight are the account's stash, the character's carried slots, carried materials, carried gems, private stash, worn gear and Consumption build, and the run's ground items.
+
+**Two predictions in the window were wrong:**
+
+- **A seeded draw moved.** Pair 6 of `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore` was predicted to change its name only. The draw sorts its candidates by name (`OutCandidates.Sort(FNameLexicalLess())`), and "When your Fervour is above 75%" sorts after "When your energy shield fully recharges", where the class resource name sorted before it, so the same seed now draws the energy shield row. Only that pair moved, and it was re-recorded with the reason beside it. So a row rename can change what a seed draws; play is unseeded and is not affected.
+- **The affix test's first run read freed memory.** It kept a pointer into the map `ModifiersFor` returns, a temporary, and read 0.00%; the character's own maximum was already right. The test now holds the map, and checks the value against `UCataclysmItemValues::AffixValue` for the item's tier, roll and level: tier 7's top, 21, at gear level 10 is 21 x 2.5 = 52.5, rounded half up to 53. The Ritualist starts at 150, and the flat affix's 38 makes 188.
+
+---
+
 ## 2026-12-17 — Each enchantment rolls only on the gear slots of the affix that changes the same thing, and each row is drawn by its own weight (slot-specific enchantments, slices 1 and 2)
 
 **Affects:** `tools/enchantment_slots.py` (new), `tools/generate_datatables.py`, `tools/reapply_slot_enchantments_workbook_edit.py` (new), the Enchantments sheet of `docs/All_Things_Cataclysm.xlsx` (three tag cells), `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv`, `UCataclysmDropRoll` (`EnchantmentRowsPerBand`, `EnchantmentRowDrawWeight`, `DrawDrawbackFor`, `RollEnchantments`, `DrawNegativeFor`; `DrawEnchantmentWeight` and `DrawEnchantmentInBand` removed), `sim/cataclysm_sim/enchantment_power.py`, `tools/tests/test_enchantment_slots.py` (new), `tools/tests/test_enchantment_weight_row_counts.py`, `docs/Cataclysm_GDD_v2.md` (the Enchantment System section).

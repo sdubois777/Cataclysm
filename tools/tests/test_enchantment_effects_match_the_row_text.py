@@ -112,7 +112,7 @@ INCREASE = re.compile(
 #: only one with an effect row -- "Using your ultimate ability drains 20%-40%
 #: of your maximum HP" -- is written as a POSITIVE added_health_cost, so it
 #: never reaches this pattern and nothing could notice the word missing.
-#: "Dodging an attack drains 5%-10% of your class resource" is the first row
+#: "Dodging an attack drains 5%-10% of your Fervour" is the first row
 #: that will be negative on a sentence using it.
 #:
 #: `minus` ADDED ON 2026-09-25, a labelled judgement recorded in
@@ -2435,7 +2435,7 @@ def test_a_sentence_that_drains_takes_something_away():
     be the whole word."""
     assert takes_something_away(
         "class_resource",
-        "Dodging an attack drains 5%-10% of your class resource")
+        "Dodging an attack drains 5%-10% of your Fervour")
     assert takes_something_away(
         "health", "Channel skills drain 8%-15% of your maximum HP per second")
     assert takes_something_away(
