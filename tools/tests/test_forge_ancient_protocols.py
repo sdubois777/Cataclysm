@@ -6,7 +6,8 @@ Protocols ignores 5% a point of the Worn Residue the Consumption Threshold count
 tests in `CataclysmForgeAncientProtocolsTests.cpp` check the figures; these check what a test of figures cannot see:
 
   1. the two nodes are built in slice 15 with their rows and their reworded sentences;
-  2. every comparison of Worn Residue with the threshold reads the one function, and nothing else reads a raw sum;
+  2. every comparison of Worn Residue with the threshold reads the one function, and nothing else reads a raw sum but
+     Residue Mastery's chance, which counts "total CR on your equipment" and is no comparison with the threshold;
   3. Ancient Techniques reads the item before the craft, at four affixes, into the days off.
 """
 
@@ -77,14 +78,21 @@ def test_every_comparison_with_the_threshold_reads_the_one_function() -> None:
     counted = flat(body(code(WEARING_CPP), "float UCataclysmWearing::CountedWornResidueOf("))
     assert "return WornResidue * (1.0f - FMath::Clamp(IgnoredShare, 0.0f, 1.0f));" in counted
     # NO OTHER RAW SUM MEETS THE THRESHOLD: every `WornResidue()` outside the equipment component is one of the four above
-    # (the equip crossing's, the forge's two and the sheet's), each inside `CountedWornResidue`.
+    # (the equip crossing's, the forge's two and the sheet's), each inside `CountedWornResidue`, or Residue Mastery's
+    # (empire tree slices 6 and 7, 2026-12-17), which reads the raw total into the Exalted chance and no threshold: its
+    # text is "Every 500 total CR on your equipment", and Residue Protocols ignores a share only "when it is measured
+    # against the Consumption Threshold".
+    nodes = flat(body(code(CRAFT_CPP), "FCataclysmForgeAffixNodes UCataclysmForgeCraft::AffixNodesFor("))
+    assert ("UCataclysmEmpireTree::ExaltedChanceFromResidueFor(Tree, Equipment != nullptr ? Equipment->WornResidue() "
+            ": 0.0f);") in nodes, "Residue Mastery's chance does not read the raw total worn"
+    assert "CountedWornResidue" not in nodes, "Residue Mastery's chance reads what the threshold counts, not the total"
     raw = []
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmEquipmentComponent.cpp":
             continue
         raw += [path.name for _ in re.finditer(r"->WornResidue\(\)", code(path))]
     assert sorted(raw) == sorted(["CataclysmWearing.cpp", "CataclysmForgeCraft.cpp", "CataclysmForgeCraft.cpp",
-                                  "CataclysmCharacterSheetWidget.cpp"]), raw
+                                  "CataclysmForgeCraft.cpp", "CataclysmCharacterSheetWidget.cpp"]), raw
 
 
 def test_ancient_techniques_reads_the_item_before_the_craft_at_four_affixes() -> None:

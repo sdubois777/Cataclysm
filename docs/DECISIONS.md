@@ -41,6 +41,111 @@ The Learned capture shows "ENCHANTMENTS LEARNED (0 OF 494)" and "494 not learned
 
 ---
 
+## 2026-12-17 — A crafted piece can become Exalted, every affix on it at its tier's maximum times 1.5, and Rough Draft gives a crafted piece a fifth affix in a slot of its own that no craft can change (empire tree slices 6 and 7)
+
+**Affects:** `FCataclysmItem` (`bExalted`, `RoughDraftAffix`, `HasRoughDraftAffix`, `AffixesThatCount`), `UCataclysmItemValues` (`AffixValue`, `HybridHalfValue`, `ExaltedWhole`, `ExaltedHalves`), `UCataclysmItemModifiers::AccumulateInto`, `UCataclysmForge` (`AffixNodesOn`, `AffixNodesChanceText`, `AffixNodesDoneText`, `AffixWorkOf`, `HeldGroupsOf`, `ItemSeedText`, `TaughtByDismantling`), `UCataclysmMerchant::SellValueOf`, `UCataclysmEmpireTree` (`ExaltedChanceFromResidueFor`, two new effect kinds), `UCataclysmForgeCraft::AffixNodesFor`, the item tool tip and the forge card, `tools/generate_datatables.py`, `EmpireTreeEffects.csv`, `EmpireTreeNodes.csv`, the two save fixtures.
+
+The owner's texts of 2026-12-17 (`docs/Empire_Development_Tree_Final.json`):
+
+- **Flawless Production** (25 points): "+1% chance per point for a crafted item to become Exalted(all rolls to +50 of their max values)."
+- **Residue Mastery** (10 points): "Every 500 total CR on your equipment grants a permanent +0.5% Exalted chance (Cap 20%)."
+- **Rough Draft** (8 points): "+2% chance per point for a crafted item to roll one additional affix. (This is a 5th affix and cannot be modified)"
+
+The owner's edit entry of the same day (below) parked Flawless Production until "the Exalted state exists, which the owner set at each affix's maximum plus 50%", and Rough Draft as "fifth affix". The coordinating session's brief named the work "Flawless Production and Exalted Production"; no node is called Exalted Production, and the coordinating session confirmed the two nodes built are Flawless Production and Residue Mastery.
+
+### What the game does now
+
+- **A forge item craft can make the piece Exalted.** After the craft, and after Rough Draft, Apprentice Smith and Quality Materials, one more draw on a salt of its own makes a piece that is not Exalted Exalted. The chance is Flawless Production's 1% a point plus Residue Mastery's share. A dismantle never draws it.
+- **An Exalted piece reads every affix at its tier's maximum times 1.5**, after the gear level and two-handed scaling, rounded once with a half going up, whatever the roll: Flat armor at tier 5 (50 to 59 at +0) reads 89. Hybrids read both halves the same way. The stat sum and the tool tip read the same value; the forge card's note says "Exalted" where it would say the roll.
+- **Reroll and Perfect are refused on an Exalted piece**: "An Exalted piece shows every affix at 50% above its maximum; rerolling it would change nothing." (or "perfecting"). Raise Tier, Affix Shifting and the chosen-affix craft are not refused; a raised or added affix is Exalted too. Quality Materials does nothing on an Exalted piece, so its line never claims a change nobody can see.
+- **Rough Draft is built again**, 2% a point (16% at 8). A forge item craft can give a piece with no Rough Draft affix one, in a slot of its own beside the four, on a side drawn at random, of no stat group the piece holds, at the best tier a drop rolls for the run (difficulty tier + 1, at most 7), its roll a plain draw that Master's Workshop and Precision Crafting do not shape.
+- **No craft can change the Rough Draft affix.** No forge button offers it, Apprentice Smith and Quality Materials act on the four only, and the chosen-affix craft and Affix Shifting count its stat group as held.
+- **It counts like any other affix** for the stats, the merchant's price (100 gold a tier), dismantling (taught last) and the Exalted value. It does not change the rarity or the name, and "Affixes (n of 4)" does not count it. The tool tip and the forge card show it under "Rough Draft affix (no craft can change it)".
+- **Imprint accepts a piece with a Rough Draft affix** as it accepts the same piece without one, since the four are what Imprint reads.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | The owner's text it rests on |
+| :-- | :-- | :-- |
+| Fixed or random above the maximum | Fixed: 1.5 × the tier's maximum | "all rolls to +50 of their max values"; the owner chose "50% above max" |
+| One mark or one per affix | One flag on the item; Reroll and Perfect refused on an Exalted piece with words that say why | The same text; no exception a player must find by testing (the owner, 2026-12-16) |
+| What Residue Mastery reads | The residue worn as the craft begins; "permanent" read as a standing bonus, not a saved highest figure | "Every 500 total CR on your equipment grants a permanent +0.5%" |
+| Which pieces can gain the Rough Draft affix | Any crafted piece, in its own slot, however many of the four are filled; "5th" names the slot | "(This is a 5th affix and cannot be modified)" |
+| Its tier | The best a drop can roll for the run, as before | Rough Draft's earlier slice C4 rule (D2) |
+| The workbook | Regenerated from this worktree's copy, which is unchanged; only the two empire tree CSVs moved | — |
+| Imprint | Accepts a piece with a Rough Draft affix | "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17) |
+| The merchant | Pays 100 × the Rough Draft affix's tier | The owner confirmed on 2026-12-17 (the entry below) |
+| The tool tip | Shows the Rough Draft affix marked as one no craft can change | "cannot be modified" |
+
+### Judgements of this change, confirmed by the coordinating session
+
+The first two were made in this change and confirmed by the coordinating session on 2026-12-17, as judgements: per point on the tree's precedent, and the raw residue worn because the text says "total CR on your equipment".
+
+- **Residue Mastery is generated per point**: 0.5% a point for each whole 500 residue worn, 5% a step at 10 points, so its 20% cap is reached at 2,000 worn residue. Its text names no "per point"; the empire tree's precedent is that a multi-point node whose text names none is still generated per point (Reclaimer's Resolve, "Each reclaimed city permanently grants +1%", is 0.01 a point with a 0.15 cap). At one point, 20% needs 20,000 residue.
+- **Residue Mastery reads the raw total worn**, not what the Consumption Threshold counts after Residue Protocols' share: its text says "total CR on your equipment", and Residue Protocols ignores a share only "when it is measured against the Consumption Threshold". `tools/tests/test_forge_ancient_protocols.py` now names this one raw read.
+- **The two Exalted nodes are numbered 2897 in `EMPIRE_TREE_BUILT`**, for issue [#2897](https://github.com/sdubois777/Cataclysm/issues/2897), which held them, as the dismantle nodes are numbered 2848. Slice number 15 was already Ancient Techniques'. Rough Draft returns to slice 14 beside the other affix nodes.
+- **Power Score is not changed.** It scores rarity and upgrade level, and it is a port of the power model; an Exalted piece or a Rough Draft affix does not move it.
+
+### A balance note
+
+At full points a craft has 25% from Flawless Production and up to 20% from Residue Mastery, 45% in all, and an Exalted piece's affixes are worth 1.5 times their tier's maximum. The coordinating session is telling the owner the 45% figure.
+
+### Research
+
+- **Diablo IV, Greater Affixes** ([Charlie INTEL](https://charlieintel.com/diablo/diablo-4-greater-affixes-explained-how-to-farm-upgrade-more-325239)): a Greater Affix "will have the maximum possible value for it" "along with a 50% bonus"; a 20% maximum becomes 30%. Enchanting it "will remove the Greater Affix permanently". The same shape as the owner's: the maximum, then 50% on top. This game refuses the reroll rather than letting it remove the mark, so no player loses one by surprise.
+- **Last Epoch, sealed affixes** ([Maxroll beginner crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide)): "Sealing an affix moves it to a 5th affix slot"; "Sealed affixes cannot be crafted on." The same shape as the Rough Draft affix: a fifth slot of its own that no craft reaches.
+- **Specific to this game, a judgement:** the Exalted mark is one per item rather than one per affix as Diablo IV's is, because the owner's text makes the item Exalted ("all rolls").
+
+### No save version is raised
+
+`bExalted` and `RoughDraftAffix` are new fields with defaults on `FCataclysmItem`, as `bMadeAtCreation`, `GearLevelAtDrop` and `TierAtDrop` were. A file without them loads with no piece Exalted and no Rough Draft affix. `Character_v19.json` and `Run_v23.json` carry both on every item; the character's worn greatsword is Exalted with a Rough Draft affix. `ItemSeedText` adds them only when set, so no pinned forge draw moves.
+
+### Tests
+
+New: `CataclysmExaltedRoughDraftTests.cpp`, group `Cataclysm.ExaltedRoughDraft.`, nine tests. Rewritten in `CataclysmForgeAffixNodesTests.cpp`, with their old names:
+
+| Now | Was |
+| :-- | :-- |
+| `TheFiveNodesGiveTheirFigures` | `TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone` |
+| `RoughDraftGivesAnAffixInItsOwnSlotAtTheDropsBestTierAndLeavesTheRarity` | `RoughDraftAddsOneAffixOnAFreeSlotAtTheDropsBestTier` |
+| `TheFourActInOrderEachOnTheAffixesAsTheyStand` | `TheThreeActInOrderEachOnTheAffixesAsTheyStand` |
+| `TheWordsSayTheChancesTheRollsAndWhatWasDone` | (same name, new words) |
+
+Python: `test_forge_affix_nodes.py`, `test_empire_tree_effects_match_their_texts.py` (144 nodes, Residue Mastery's cap), `test_empire_tree_tables_match_the_tree_file.py`, `test_dismantling.py`, `test_dismantling_teaches_affixes.py`, `test_forge_ancient_protocols.py`. Checklist step 32 is reworded and step 35 is new.
+
+### Evidence
+
+All on the merge with development at `e8c183743` and its two commits after, `6142a929f` (the assets) and `a346f952a` (the test correction below).
+
+| Check | What it printed |
+| :-- | :-- |
+| Python, the whole suite before the merge, `04a95ee2e` | 1 failed, 12532 passed, 11 skipped; the one was the asset record, which the asset step clears |
+| Python, the readers of every file the merge changed, `e8c183743` | 1 failed, 7840 passed, 8 skipped; the same one |
+| Python guard proof: Rough Draft's 0.02 made 0.05 in the generator | PROVED: 3 failed, 9 passed; restored, 12 passed |
+| Asset step | Changed only `DT_EmpireTreeEffects`, `DT_EmpireTreeNodes` and the record; effects 146 rows to 149 |
+| Narrow run 1, thirteen groups | 221 performed, 220 succeeded, 1 failed: `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll` |
+| Narrow run 2, after the correction | 221 performed, 221 succeeded; test saves 340 written and deleted, 0 left behind |
+| Whole Unreal run, `a346f952a` | 7732 performed, 7732 succeeded, 0 failed (registered 7732); test saves 1471 written and deleted, 0 left behind (registered 1471 and 0) |
+
+The narrow run's failure was the test's, not the game's: it took a helm's whole armor for the affix's and read 169 and 133 where it expected 89 and 53. The helm base gives 80 armor of its own. The test now measures the affix above a bare helm, and a new control checks that Exalted leaves the base's own armor alone.
+
+C++ guard proofs, each in `Cataclysm.ExaltedRoughDraft.` and each failing exactly the set registered before the window, then 9 of 9 restored:
+
+| Break | Failed with the break in |
+| :-- | :-- |
+| `ExaltedHalves` 3 made 2 | `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll`, `ACraftsExaltedDrawMakesAPieceExaltedAndQualityMaterialsLeavesAnExaltedPieceAlone`, `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot`, `TheToolTipAndTheForgeCardSayExaltedAndShowTheRoughDraftAffix` |
+| Residue Mastery's step 500 made 1,000 | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures`, `TheForgeReadsFlawlessProductionAndTheResidueWornAndSaysTheChance` |
+| Residue Mastery's cap never applied | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures` |
+| The stat sum leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| The merchant leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| Reroll and Perfect allowed and Raise Tier refused on an Exalted piece | `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot` |
+
+### Not decided here
+
+Issue #2897's other eight nodes (the crafting stations, Explorer Synergy, the item tier nodes) stay refused.
+
+---
+
 ## 2026-12-17 — The simulation's pack fight gains a corrected fight beside the guards' parallel one: one action at a time, the game's own groups, rarities, modifiers and squads, and a floor walked as a sequence of fights
 
 **Simulation only. No game figure changes here.** The guards that hold the game's tier 1 figures (the Outpost's,

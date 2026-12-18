@@ -784,15 +784,19 @@ none held, note an upgrade's question at the forge: for a +2 helm carrying 250 r
 The five affix nodes of the empire tree's Artisan branch (issue #2741, crafting slices C3 and C4).
 
 - **Buy Rough Draft to 8 points and Quality Materials to 10.** Every priced question at the forge now ends: "The
-  empire tree's affix nodes: a 40% chance of one more affix; a 50% chance one affix's roll is made its best." Upgrade a
-  Quality Helm with a free slot. After the craft one of its affixes may read 100 percent of its tier's range, a new
-  affix may have joined it at the run's best drop tier (tier 2 on a tier 1 run), and after the craft's own line:
+  empire tree's affix nodes: a 16% chance of a Rough Draft affix, which no craft can change; a 50% chance one affix's
+  roll is made its best." Upgrade a Quality Helm. After the craft one of its affixes may read 100 percent of its tier's
+  range, the helm may have gained a Rough Draft affix at the run's best drop tier (tier 2 on a tier 1 run), and after
+  the craft's own line:
 
-  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: added Flat armor at tier 2; made Flat evasion's roll its best, 37 to 100 percent`
+  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: added Flat armor at tier 2 as its Rough Draft affix, which no craft can change; made Flat evasion's roll its best, 37 to 100 percent`
 
-- **A piece holding four affixes** gets no added affix (one with an enchantment and fewer affixes, made before
-  2026-12-09, does, and keeps its rarity), and a piece whose rolls are all at the
-  top has none made its best: the line names only what happened, and no line is said when nothing did.
+- **The Rough Draft affix sits under its own heading,** "Rough Draft affix (no craft can change it)", below the four in
+  the tool tip and on the forge card, and "Affixes (n of 4)" does not count it. The rarity does not change. A piece
+  with four affixes can gain one too (empire tree slices 6 and 7, 2026-12-17); a piece that has one gains no other. No
+  forge button offers a craft on it. The merchant pays for it like any other affix, and a dismantle teaches it.
+- **A piece whose rolls are all at the top** has none made its best: the line names only what happened, and no line is
+  said when nothing did.
 - **Apprentice Smith** (1% a point) raises one affix below tier 7 a tier and keeps its roll; the line says "raised
   Flat armor from tier 2 to tier 3".
 - **Master's Workshop and Precision Crafting** act on a roll the forge draws: a reroll's and an added affix's. The
@@ -826,6 +830,24 @@ The project owner, 2026-11-24: "Offline and online, pause is a must". Anywhere i
 - **In a dungeon, with a floor object's choice panel open,** Esc closes it as its leave button does, choosing nothing.
 - **Shift+Esc stops Play,** and plain Esc no longer does. If plain Esc still stops Play, the editor did not take the
   project's setting: say so, and use `Cataclysm.PauseGame` in the console to pause meanwhile.
+
+### 35. Take Flawless Production and Residue Mastery, and make an Exalted piece
+
+Two crafting nodes of the empire tree's Artisan branch (empire tree slices 6 and 7, 2026-12-17).
+
+- **Buy Flawless Production to 25 points.** Every priced question at the forge ends "...a 25% chance the piece becomes
+  Exalted." Craft on a piece until one says, after the craft's own line,
+  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: made the piece Exalted, every affix 50% above its maximum`.
+- **Hover the piece.** Under its name: "Exalted: every affix 50% above its maximum". Each affix's value is its tier's
+  highest value times 1.5: Flat armor at tier 5 on a +0 helm reads 89 (its range is 50 to 59). The forge card shows
+  "Exalted" beside the rarity and "tier 5, Exalted" where the roll would be. The character sheet's armor rises by the
+  same amount when it is worn.
+- **Try to reroll or perfect an affix on it.** Both are refused: "An Exalted piece shows every affix at 50% above its
+  maximum; rerolling it would change nothing." Raising a tier still works, and the value rises to the new tier's
+  maximum times 1.5.
+- **Buy Residue Mastery to 10 points** and wear pieces totalling 1,000 residue. The question's chance rises by 10%
+  (5% for each whole 500 worn), to at most 20% from this node however much is worn.
+- **Save, quit and load.** The piece is still Exalted, and a Rough Draft affix is still there.
 
 ## If a step does not show what it should
 

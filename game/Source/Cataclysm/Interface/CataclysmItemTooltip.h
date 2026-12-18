@@ -237,6 +237,13 @@ public:
 	 */
 	static FString AffixHeading(const FCataclysmItem& Item);
 
+	/** "Exalted: every affix 50% above its maximum", said under an Exalted piece's name. Empire tree slices 6 and 7. */
+	static FString ExaltedLine();
+
+	/** "Rough Draft affix (no craft can change it)", said above the piece's Rough Draft affix, under the four. Empire
+	 *  tree slices 6 and 7: the owner's "5th affix" that "cannot be modified". */
+	static FString RoughDraftHeading();
+
 	/**
 	 * "Enchantments (1 of 4)", or empty for a piece that carries none and has
 	 * fewer than four affixes: one with four affixes is Masterful or better and
