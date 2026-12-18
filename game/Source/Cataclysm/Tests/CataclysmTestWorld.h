@@ -136,6 +136,35 @@ namespace CataclysmTestWorld
 	 * or 1000 evasion and leaving the roll to chance; after it that evades about 60%
 	 * of the time, so a test that needs an evade pins this as well.
 	 */
+	/**
+	 * Pins the draw of a use's aim offset for as long as it is in scope, `Cataclysm.AimOffsetRoll`: "Your skills fire up
+	 * to 15-30 degrees away from where you aim, at random" (D3-4, the new-code drawbacks' slice 1, 2026-12-18). The same
+	 * shape as `FScopedCritRoll`. 0 turns the aim by the whole angle one way, 100 the other, 50 not at all.
+	 */
+	struct FScopedAimOffsetRoll
+	{
+		explicit FScopedAimOffsetRoll(float Roll)
+		{
+			Variable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.AimOffsetRoll"));
+			if (Variable)
+			{
+				Previous = Variable->GetFloat();
+				Variable->Set(Roll, ECVF_SetByConsole);
+			}
+		}
+
+		~FScopedAimOffsetRoll()
+		{
+			if (Variable)
+			{
+				Variable->Set(Previous, ECVF_SetByConsole);
+			}
+		}
+
+		IConsoleVariable* Variable = nullptr;
+		float Previous = -1.0f;
+	};
+
 	struct FScopedEvasionRoll
 	{
 		explicit FScopedEvasionRoll(float Roll)

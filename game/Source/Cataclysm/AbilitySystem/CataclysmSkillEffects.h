@@ -56,6 +56,19 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsDamageOverTime = false;
 
 	/**
+	 * The use of a skill this blow belongs to, as `UCataclysmAbilitySystemComponent::BeginAUse` numbered it, or 0 for a
+	 * blow of no use. For "Each of your skills hits at most one enemy per use" (D1-1, the new-code drawbacks' slice 1,
+	 * 2026-12-18), which `UCataclysmSkillEffects::ApplyHit` asks through
+	 * `UCataclysmAbilitySystemComponent::MayStrikeInThisUse`.
+	 *
+	 * SET BY THE BLOWS A USE DEALS ITSELF: a sweep's (`UCataclysmSkillTemplate::HitEveryTarget`), a wall impact's, a
+	 * movement skill's path and its blasts, and a fired projectile's (`ACataclysmProjectile::UseNumber`). 0 for every
+	 * other blow -- a ground zone's tick, a minion's, a trap's, an echo, a share on an ally, a creature's -- so the row
+	 * does not reach those.
+	 */
+	int32 UseNumber = 0;
+
+	/**
 	 * Whether this is damage a character converted and has not yet taken: the bleed the Masochist's damage
 	 * conversion lays on its own character. Ruled 2026-10-06. The effect is stamped with
 	 * `UCataclysmSkillEffects::ConvertedDamageDataName`, and `UCataclysmDebuffs::Cleanse` keeps an effect that
