@@ -24,6 +24,11 @@ Nothing else about the Wraith changes. It still has no armour, and area damage, 
 
 None outside the project. This is a tuning constant moved by the owner's play, not a new formula or mechanic.
 
+### Evidence
+
+- `tools/tests/test_wraith_matches_the_model.py` guards the constant. With the header broken back to 30.0f in a copy, `tools/prove_guard.py` printed "PROVED: 1 failed, 21 passed | restored: 22 passed", the failure being `test_a_stat_is_the_models[DesignedEvasionPercent-evasion]`.
+- The Unreal window on 7c1bcd4b7, 2026-12-18, on 5.8: the build succeeded; `generate_datatable_assets.py` changed only `DT_EnemyArchetypes.uasset` and its record; `Cataclysm.Wraith.` printed "8 tests performed, 8 succeeded, 0 failed"; the whole run printed "7799 tests performed, 7799 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind", the figures registered beforehand.
+
 ---
 
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
