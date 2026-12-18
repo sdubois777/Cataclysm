@@ -731,9 +731,11 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 				!Row.EnchantmentType.Equals(TEXT("Set"),
 											ESearchCase::IgnoreCase)
 				&& FDrop::EnchantmentDrawWeight(Row.Weight) > 0.0f;
+			// NAMING THE WEAPON AND NOT THE BELT. Since slot-specific enchantments (2026-12-17) every ordinary row
+			// names its slots, and a row such as the any-gem socket names all eleven, the belt among them.
 			if (bDrawable
-				&& Row.Tags.Contains(TEXT("Item.Slot.Weapon"),
-									 ESearchCase::IgnoreCase))
+				&& Row.Tags.Contains(TEXT("Item.Slot.Weapon"), ESearchCase::IgnoreCase)
+				&& !Row.Tags.Contains(TEXT("Item.Slot.Belt"), ESearchCase::IgnoreCase))
 			{
 				WeaponOnly.Add(Key);
 			}
@@ -761,11 +763,30 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 				  OnABelt.Contains(Row));
 	}
 
-	// AND THE REST OF THE POOL IS NOT RESTRICTED BY THIS. Almost every row carries
-	// no slot tag, so a belt has nearly as much to draw from as a weapon; if
-	// this read every tag as a slot restriction the belt's pool would collapse.
-	TestTrue(TEXT("a belt still draws from nearly the whole pool"),
-			 OnABelt.Num() == OnAWeapon.Num() - WeaponOnly.Num());
+	// AND A BELT DRAWS EXACTLY WHAT NAMES IT. Since slot-specific enchantments (2026-12-17) every ordinary row names
+	// the slots it rolls on, read here as text rather than through `EnchantmentSuitsSlot`, so the two readers are not
+	// one. Every row a belt draws names `Item.Slot.Belt`; every drawable row naming it is drawn. Until that change this
+	// said a belt draws from nearly the whole pool, which was true while almost no row named a slot.
+	int32 NamingTheBelt = 0;
+	Positive->ForeachRow<FCataclysmEnchantmentRow>(TEXT("Test"),
+		[&](const FName& Key, const FCataclysmEnchantmentRow& Row)
+		{
+			const bool bDrawable = !Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase)
+				&& FDrop::EnchantmentDrawWeight(Row.Weight) > 0.0f;
+			const bool bNamesTheBelt = Row.Tags.Contains(TEXT("Item.Slot.Belt"), ESearchCase::IgnoreCase);
+			if (bDrawable && bNamesTheBelt)
+			{
+				++NamingTheBelt;
+				TestTrue(FString::Printf(TEXT("'%s' names the belt and a belt draws it"), *Key.ToString()),
+						 OnABelt.Contains(Key));
+			}
+			if (OnABelt.Contains(Key))
+			{
+				TestTrue(FString::Printf(TEXT("'%s' is drawn on a belt and names it"), *Key.ToString()), bNamesTheBelt);
+			}
+		});
+	TestTrue(TEXT("control: rows name the belt"), NamingTheBelt > 0);
+	TestTrue(TEXT("control: a belt draws fewer rows than a weapon"), OnABelt.Num() < OnAWeapon.Num());
 
 	return true;
 }

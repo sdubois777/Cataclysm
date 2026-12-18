@@ -68,6 +68,11 @@ namespace CataclysmForgeEnchantmentsTest
 	const FName ArchonsAegis(TEXT("Positive_Archon_s_Aegis_2_Piece_Bonus_Your_block_chanc"));		// a set's row
 	const FName NoArmour(TEXT("Negative_You_have_no_armor"));										// weight 1
 	const FName HealthReserved(TEXT("Negative_80_99_of_your_health_is_reserved"));					// weight 1
+	// A PAIR A WEAPON CAN DRAW, for the draw test's held pair. Since slot-specific enchantments (2026-12-17) More health
+	// and No armour roll on armour pieces and never on a weapon, so a sword holding them would make "no half the sword
+	// holds is drawn again" a check that cannot fail.
+	const FName BossDamage(TEXT("Positive_Deal_40_80_increased_damage_to_Boss_enemies"));			// weight 3, offence slots
+	const FName OldEnemiesImmune(TEXT("Negative_Enemies_that_have_been_alive_for_more_than_15_se"));	// weight 1, offence slots
 
 	const FName OfLife(TEXT("Gem_Of_Life"));	// Defense; max_health increased, 25 at Superb
 
@@ -338,7 +343,7 @@ bool FCataclysmForgeEnchantmentsImprintDrawTest::RunTest(const FString&)
 	const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
 	FCataclysmItem Sword = MasterfulSword(6);
 	Sword.Affixes.SetNum(3);
-	Sword.Enchantments = {Pair(MoreHealth, NoArmour)};
+	Sword.Enchantments = {Pair(BossDamage, OldEnemiesImmune)};
 	Sword.EnchantmentCount = 1;
 	constexpr int32 Mask = 12345;
 
@@ -369,7 +374,7 @@ bool FCataclysmForgeEnchantmentsImprintDrawTest::RunTest(const FString&)
 		const bool bSet = Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) > 0;
 		// A SET BRINGS ITS OWN NEGATIVE, "paired and guaranteed", so the floor is the ordinary pairs'.
 		Milder += (!bSet && NegativeWeight > PositiveWeight) ? 1 : 0;
-		Repeated += (First.Positive == MoreHealth || First.Negative == NoArmour) ? 1 : 0;
+		Repeated += (First.Positive == BossDamage || First.Negative == OldEnemiesImmune) ? 1 : 0;
 		NotForAWeapon += (Row == nullptr || !UCataclysmDropRoll::EnchantmentSuitsSlot(*Row, TEXT("Weapon"))) ? 1 : 0;
 		DistinctPositives.Add(First.Positive);
 		ByWeight[FMath::Clamp(FMath::RoundToInt(PositiveWeight), 0, 4)] += 1;

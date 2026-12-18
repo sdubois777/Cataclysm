@@ -11410,8 +11410,14 @@ class TestASlotIsConvertedIntoATrap(GadgetRowsOnAMadeUpSheet):
     def test_the_support_and_basic_names_are_the_shipped_sentences(self):
         """THE NAMES ARE DERIVED, never typed: each of layer 2's sentences by
         the generator's `row_name`, found in the shipped Positive sheet with
-        those words and those tags. THE CONTROL is a sentence no sheet has."""
+        those words and those tags. THE CONTROL is a sentence no sheet has.
+
+        THE GEAR SLOT TAGS ARE SET ASIDE. Since 2026-12-17 the generator appends the `Item.Slot.*` tags
+        `tools/enchantment_slots.py` derives (slot-specific enchantments), so the shipped tags are the authored ones
+        followed by those. The authored ones are what this test is about."""
         import csv
+
+        import enchantment_slots
         path = (gen.PLAYER_CLASS_STATS_CPP.parents[3] / "Data"
                 / "EnchantmentsPositive.csv")
         with path.open(encoding="utf-8") as handle:
@@ -11420,7 +11426,9 @@ class TestASlotIsConvertedIntoATrap(GadgetRowsOnAMadeUpSheet):
             name = gen.row_name("Positive", words[:48])
             assert name in shipped, slot
             assert shipped[name]["Effect"] == words, slot
-            assert shipped[name]["Tags"] == tags, slot
+            authored = [t for t in enchantment_slots.tags_of(shipped[name])
+                        if not t.startswith(enchantment_slots.SLOT_TAG_PREFIX)]
+            assert ", ".join(authored) == tags, slot
         assert gen.row_name("Positive", "Your aura is converted into a placeable trap"[:48]) \
             not in shipped
 

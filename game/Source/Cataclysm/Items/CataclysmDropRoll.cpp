@@ -1561,9 +1561,11 @@ bool UCataclysmDropRoll::EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Ro
 	// weapons only would bind. None carries one today.
 
 	// A SLOT TAG BINDS; EVERY OTHER TAG DESCRIBES WHAT THE ENCHANTMENT AFFECTS.
-	// A few rows carry one: three `Item.Slot.Weapon`, and since 2026-12-16 "Your hits cannot be evaded", which carries
-	// `Item.Slot.Weapon` and `Item.Slot.Gloves`. A row with none may appear anywhere, which is
-	// the other 571.
+	// Since slot-specific enchantments (the owner's request of 2026-12-17) every ordinary row carries them:
+	// `tools/enchantment_slots.py` derives each row's slots from the affix that changes the same thing, and the
+	// generator appends them. A few rows name their own in the workbook ("Your hits cannot be evaded": the weapon and
+	// the gloves). A row with none may appear anywhere: a set row, and a skill or aura row, which
+	// `EnchantmentRowWeightOn` holds to weapons and rings on its own. The generator refuses any other row it cannot place.
 	static const FString SlotTagPrefix = TEXT("Item.Slot.");
 
 	TArray<FString> Tags;
