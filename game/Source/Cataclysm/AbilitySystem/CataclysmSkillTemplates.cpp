@@ -333,14 +333,14 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		AActor* Self = Avatar();
 		if (Self)
 		{
-			// Under the caster's own feet. Molten Cleave drags its slag from
-			// where the swing started; Pyroclasm leaves "the ground within 5
-			// meters".
+			// Under the caster's own feet: Pyroclasm leaves "the ground within 5 meters". MOLTEN CLEAVE'S LIES ACROSS
+			// ITS ARC (`GroundAcrossArc=1`, 2026-12-18). See `LeaveStrikeGround`.
 			//
 			// "THE CASTER'S FEET" ARE WHERE THE USE IS CAST FROM, here and for the
 			// zone and the terrain below: a gadget's copy leaves them at the
 			// gadget. Ruled 2026-10-14; see `CastOrigin`.
-			ACataclysmGroundZone* const CentreGround = LeaveGroundAt(CastOrigin());
+			ACataclysmGroundZone* const CentreGround = LeaveStrikeGround(
+				CastOrigin(), bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector());
 
 			// AND THE FISSURES A ROW OPENS FROM THAT GROUND IN A STAR, the first along the facing the ridge below takes:
 			// the swing's own, or the aim for a use cast from another place. Earthquake's star (WAR-HAM-H-1), accepted
@@ -530,6 +530,28 @@ float UCataclysmStrikeSkill::LineReachCm() const
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeLineMetresStat), SkillTags, 0.0f)) * 100.0f
 				: 0.0f;
+}
+
+ACataclysmGroundZone* UCataclysmStrikeSkill::LeaveStrikeGround(const FVector& Feet, const FVector& Ahead)
+{
+	FVector Way = Ahead;
+	Way.Z = 0.0f;
+	Way = Way.GetSafeNormal();
+	const float HalfWidthCm = ScaledGroundRadiusCm();
+
+	// THE ROW'S OWN LINE ACROSS ITS ARC (`GroundAcrossArc`, Molten Cleave, 2026-12-18): from one end of the swing's
+	// arc to the other, at its reach. READING A, a judgement of the building session: "across the ground behind it" read
+	// as behind the arc as it sweeps, where the blade has just passed, rather than behind the player.
+	if (Params.bGroundAcrossArc && !Way.IsNearlyZero() && Params.LeavesGround())
+	{
+		const float ReachCm = ScaledRadiusCm();
+		const float HalfAngle = Params.AngleDegrees * 0.5f;
+		const FVector OneEnd = Feet + Way.RotateAngleAxis(-HalfAngle, FVector::UpVector) * ReachCm;
+		const FVector OtherEnd = Feet + Way.RotateAngleAxis(HalfAngle, FVector::UpVector) * ReachCm;
+		return LeaveGroundAlong(OneEnd, OtherEnd);
+	}
+
+	return LeaveGroundAt(Feet);
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeRollsOutAsARingStat = TEXT("strike_rolls_out_as_a_ring");

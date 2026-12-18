@@ -240,6 +240,14 @@ SHAPE_RIDERS = {
                         "Absent or 0 means it burns only the caster's enemies, "
                         "which is what every player skill wants. The Hellhound's "
                         "fire trail is the only thing that sets it",
+    # MOLTEN CLEAVE'S LINE OF SLAG, 2026-12-18. Its sentence is "The arc drags a
+    # line of molten slag across the ground behind it", and the skill left a
+    # round patch at the caster's feet; the coordinating session ruled that the
+    # description wins.
+    "GroundAcrossArc": "1 if a Strike lays its burning ground as a line from one "
+                       "end of its arc to the other, at its reach, GroundRadius "
+                       "either side of the line, rather than a patch at the "
+                       "caster's feet. Molten Cleave's",
     "StunSeconds": "how long the target is stunned, if the skill stuns. The "
                    "anti-stun-lock rule in section VI still applies: it is the "
                    "duration, not a promise that a stun lands",

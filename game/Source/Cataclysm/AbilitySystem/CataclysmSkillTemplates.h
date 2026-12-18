@@ -296,6 +296,9 @@ public:
 	/** What `StrikeLineMetresStat` comes to for this skill, in centimetres; nought for a strike with no line. */
 	float LineReachCm() const;
 
+	/** Where a strike's burning ground goes: a patch at `Feet`, or a line across its arc (`GroundAcrossArc`). */
+	ACataclysmGroundZone* LeaveStrikeGround(const FVector& Feet, const FVector& Ahead);
+
 	/**
 	 * `strike_rolls_out_as_a_ring`: "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each
 	 * enemy once as it passes" (Requiem's skill enchantment, DTH-WND-U-2, accepted by the coordinating session
