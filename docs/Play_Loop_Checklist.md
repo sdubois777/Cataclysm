@@ -706,6 +706,14 @@ In the capital, between walks (issue #48, slice S1). Open the empire map (M) and
 
   `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 1,000 gold; 1,100 gold held`
 
+- **Buying from the merchant's stock and buying back a sale** (crafting slice 5). The rules and their saving are in
+  the game; the Buy and Buy back tabs are not on the screen yet, so these lines cannot be reached from Play until the
+  screen part of the slice lands. When they can, a purchase and a buy back each say one line:
+
+  `PLAY LOOP: bought Superb Greatsword of Ruin, +0, for 1,050 gold; 150 gold held`
+
+  `PLAY LOOP: bought back Masterful Handwraps of Warding, +3, for 1,000 gold; 100 gold held`
+
 ### 28. Choose The Soul Forge or The Master Tinkerer in the empire tree, and craft until it fires
 
 The two crafting options of the empire tree's centre milestones (issue #47, slice F6). The Soul Forge is the third

@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
+#include "Items/CataclysmMerchant.h"
 #include "CataclysmPlayerState.generated.h"
 
 class UDataTable;
@@ -478,6 +479,46 @@ public:
 
 	/** Them, to change, as a dismantle does. */
 	TArray<FName>& EditOwnLearnedEnchantments() { return OwnLearnedEnchantments; }
+
+	/**
+	 * The merchant's stock for this character: one piece for each gear slot and four weapons, rolled when a walk ends
+	 * (crafting slice 5). EVERY CHARACTER'S OWN, whatever its lethality mode: a stock follows the character's own
+	 * walks.
+	 * Only `UCataclysmMerchant` should change it.
+	 */
+	const TArray<FCataclysmMerchantStockPiece>& GetMerchantStock() const { return MerchantStock; }
+
+	/** The tier the stock was rolled at, 1 to 8, and what each piece costs; 0 when the character has never had one. */
+	int32 GetMerchantStockTier() const { return MerchantStockTier; }
+
+	/**
+	 * The seed the stock was rolled from. `UCataclysmMerchant::RollStock(Tier, FRandomStream(Seed), ...)` rolls the
+	 * same pieces again while the item tables are unchanged, for a test or a reported bug.
+	 */
+	int32 GetMerchantStockSeed() const { return MerchantStockSeed; }
+
+	/** Set them, as a restock and a load do. */
+	void SetMerchantStock(const TArray<FCataclysmMerchantStockPiece>& Stock, int32 Tier, int32 Seed)
+	{
+		MerchantStock = Stock;
+		MerchantStockTier = Tier;
+		MerchantStockSeed = Seed;
+	}
+
+	/** The stock, to mark a piece bought. */
+	TArray<FCataclysmMerchantStockPiece>& EditMerchantStock() { return MerchantStock; }
+
+	/**
+	 * The character's recent sales the merchant can sell back, newest first, at most `UCataclysmMerchant::BuyBackKept`
+	 * (crafting slice 5). Emptied when a walk begins. Only `UCataclysmMerchant` and the walk's start should change it.
+	 */
+	const TArray<FCataclysmMerchantSale>& GetMerchantBuyBack() const { return MerchantBuyBack; }
+
+	/** Set it, as a load does. */
+	void SetMerchantBuyBack(const TArray<FCataclysmMerchantSale>& Sales) { MerchantBuyBack = Sales; }
+
+	/** It, to change, as a sale, a buy back and a walk's start do. */
+	TArray<FCataclysmMerchantSale>& EditMerchantBuyBack() { return MerchantBuyBack; }
 
 	/**
 	 * A Solo Self-Found character's own empire upgrade points, banked and not yet spent, and what its own empire upgrade
@@ -1228,6 +1269,22 @@ protected:
 	/** See `GetOwnLearnedEnchantments`. Crafting slice 4, issue #2919. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
 	TArray<FName> OwnLearnedEnchantments;
+
+	/** See `GetMerchantStock`. Crafting slice 5. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
+	TArray<FCataclysmMerchantStockPiece> MerchantStock;
+
+	/** See `GetMerchantStockTier`. Crafting slice 5. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
+	int32 MerchantStockTier = 0;
+
+	/** See `GetMerchantStockSeed`. Crafting slice 5. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
+	int32 MerchantStockSeed = 0;
+
+	/** See `GetMerchantBuyBack`. Crafting slice 5. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
+	TArray<FCataclysmMerchantSale> MerchantBuyBack;
 
 	/** See `GetOwnEmpireUpgradePoints`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

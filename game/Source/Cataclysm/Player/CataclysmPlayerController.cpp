@@ -2067,6 +2067,11 @@ bool ACataclysmPlayerController::IsMerchantOpen() const
 	return MerchantScreen != nullptr && MerchantScreen->IsInViewport();
 }
 
+UCataclysmMerchantWidget* ACataclysmPlayerController::GetMerchantScreen() const
+{
+	return MerchantScreen;
+}
+
 const UCataclysmInputConfig* ACataclysmPlayerController::HoldTheInputConfig()
 {
 	HeldInputConfig = InputConfig.LoadSynchronous();

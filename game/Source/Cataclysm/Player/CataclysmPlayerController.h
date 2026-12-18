@@ -821,6 +821,9 @@ public:
 	/** Whether the merchant's screen is open. For tests. */
 	bool IsMerchantOpen() const;
 
+	/** The merchant's screen, or null before it is first opened. For `Cataclysm.MerchantShots`, crafting slice 5. */
+	class UCataclysmMerchantWidget* GetMerchantScreen() const;
+
 	/**
 	 * Open the choice panel for this floor object, or show its choices on the panel already open. Called when the
 	 * player clicks the object's name in reach, or arrives at it after a click from further off. Issues #1820 and

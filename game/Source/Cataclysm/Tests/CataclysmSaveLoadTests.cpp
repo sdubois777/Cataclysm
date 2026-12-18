@@ -14,6 +14,8 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "JsonObjectConverter.h"
+#include "Dom/JsonObject.h"
+#include "Serialization/JsonSerializer.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -34,6 +36,7 @@
 #include "DayClock/CataclysmDayClock.h"
 #include "Dungeon/CataclysmDungeonFloor.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Items/CataclysmMerchant.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmDungeonStairs.h"
 #include "Dungeon/CataclysmFloorBrief.h"
@@ -12552,6 +12555,36 @@ namespace CataclysmTravelTest
 		return Json;
 	}
 
+	/**
+	 * A character's JSON from `CharacterJsonOf` without the merchant's stock, its tier and its seed, which a walk's end
+	 * rolls anew (crafting slice 5, `UCataclysmMerchant::RestockAfterAWalk`); and that stock's tier and piece count, or
+	 * -1 when the JSON does not hold them. Empty when the JSON does not read.
+	 */
+	FString WithoutTheMerchantsStock(const FString& Json, int32& OutTier, int32& OutPieces)
+	{
+		OutTier = -1;
+		OutPieces = -1;
+		TSharedPtr<FJsonObject> Object;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+		if (!FJsonSerializer::Deserialize(Reader, Object) || !Object.IsValid())
+		{
+			return FString();
+		}
+		Object->TryGetNumberField(TEXT("MerchantStockTier"), OutTier);
+		const TArray<TSharedPtr<FJsonValue>>* Stock = nullptr;
+		if (Object->TryGetArrayField(TEXT("MerchantStock"), Stock) && Stock != nullptr)
+		{
+			OutPieces = Stock->Num();
+		}
+		Object->RemoveField(TEXT("MerchantStock"));
+		Object->RemoveField(TEXT("MerchantStockTier"));
+		Object->RemoveField(TEXT("MerchantStockSeed"));
+		FString Out;
+		const TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&Out);
+		FJsonSerializer::Serialize(Object.ToSharedRef(), Writer);
+		return Out;
+	}
+
 	/** The four potion slots' charges and the drinks taken, as one line. */
 	FString PotionsOf(const ACataclysmPlayerCharacter& Character)
 	{
@@ -13109,6 +13142,11 @@ bool FCataclysmTravelStairsTest::RunTest(const FString&)
 	const int32 DayBefore = Walking.Run->Day();
 	const int32 Owed = Walking.Run->DaysOwed();
 	const int32 ClearedBefore = Walking.Run->DungeonsCleared;
+	// THE MERCHANT RESTOCKS AT A WALK'S END, one tier above the walk's (crafting slice 5): the stock the capital loads.
+	const int32 StockTierExpected = UCataclysmMerchant::StockTierAfter(ACataclysmGameMode::DifficultyTierIn(Mode));
+	int32 StockTierBefore = -1;
+	int32 StockPiecesBefore = -1;
+	const FString JsonButTheStock = WithoutTheMerchantsStock(Json, StockTierBefore, StockPiecesBefore);
 
 	const bool bWentDown = Mode->GoDownOneFloor();
 	const double Awarded = Walking.Run->LastEmpirePointsAwarded;
@@ -13164,7 +13202,20 @@ bool FCataclysmTravelStairsTest::RunTest(const FString&)
 	TestTrue(TEXT("then opens"), Arrived.bMapOpened);
 	TestEqual(TEXT("on the day the walk reached"), Arrived.Day, DayBefore + Owed);
 	TestEqual(TEXT("with the clear counted"), Arrived.Cleared, ClearedBefore + 1);
-	TestEqual(TEXT("the character exactly as it left"), Arrived.Json, Json);
+	// EXACTLY AS IT LEFT BUT THE MERCHANT'S STOCK, which the walk's end rolled anew (crafting slice 5). Until that slice
+	// this compared the whole character; the stock is checked on its own below.
+	int32 StockTierArrived = -1;
+	int32 StockPiecesArrived = -1;
+	const FString ArrivedButTheStock = WithoutTheMerchantsStock(Arrived.Json, StockTierArrived, StockPiecesArrived);
+	AddInfo(FString::Printf(TEXT("TRAVEL STAIRS STOCK: before the stairs tier %d with %d pieces; the capital loaded tier "
+								 "%d with %d pieces; expected tier %d"),
+							StockTierBefore, StockPiecesBefore, StockTierArrived, StockPiecesArrived, StockTierExpected));
+	TestFalse(TEXT("set-up: both characters' JSON read"), JsonButTheStock.IsEmpty() || ArrivedButTheStock.IsEmpty());
+	TestEqual(TEXT("the character exactly as it left, but the merchant's stock"), ArrivedButTheStock, JsonButTheStock);
+	TestEqual(TEXT("CONTROL: before the stairs the character had no stock"), StockTierBefore, 0);
+	TestEqual(TEXT("**the walk's end restocked the merchant one tier above the walk's**"), StockTierArrived,
+			  StockTierExpected);
+	TestEqual(TEXT("**with fourteen pieces, in the record the capital loaded**"), StockPiecesArrived, 14);
 	TestEqual(TEXT("its potions as they were: nothing refills them on the way back"), Arrived.Potions, Potions);
 	TestEqual(TEXT("its health as it was"), Arrived.Health, 37.0f);
 	TestTrue(TEXT("and not at the dungeon's place"), FVector::Dist2D(Arrived.At, PlacedAt) > 1.0f);

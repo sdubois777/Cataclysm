@@ -124,6 +124,28 @@ REASON_PADDING_BOTTOM = 4
 ACTION_HEADER_PADDING_BOTTOM = 4
 ACTION_HEADER_WORDS = ("ACTION", "MATERIAL (HELD)", "GOLD", "DAYS")
 
+# THE MERCHANT'S SCREEN (`6_merchant.png`, `6_merchant_buy.png`, `6_merchant_buyback.png`), crafting slice 5, and the
+# top row both screens share since then.
+# The top row's height, fixed: both the forge's mock and the merchant's put the columns' rule at y = 151, which is the
+# panel's inside top (90), then 43, then TOP_MARGIN_BOTTOM. Measured from the mock images on 2026-12-17.
+TOP_ROW_HEIGHT = 43
+# Close (`.close`), which the merchant's mock draws: the plain button's face and frame, 4 px by 16 px of padding.
+CLOSE_PADDING_X, CLOSE_PADDING_Y = 16, 4
+# The grey notes under the list and under the right column's lines, and the hint over the buttons (`.quiet`).
+QUIET_PADDING_X, QUIET_PADDING_Y = 10, 8
+# A rarity chance (`.odds .row`) and the Sell tab's sum (`.sum`), with the sum's margin over its rule.
+ODDS_PADDING_Y = 4
+SUM_PADDING_Y = 8
+SUM_MARGIN_TOP = 6
+# The preview (`.preview`, `.preview .k`): a grey key in a 150 px column, then its value. Five rows, the Sell tab's.
+PREVIEW_KEY_WIDTH = 150
+PREVIEW_ROWS = 5
+# `.preview`'s line height is 1.6, 25.6 px at 16 px. A JUDGEMENT, NOT MEASURED: a text block's own line is about
+# 21 px, so 2 px above and below each row. The window's comparison with the mocks checks it.
+PREVIEW_ROW_PADDING_Y = 2
+# A refusal or what a trade did, where the forge's mocks draw `.warn`.
+WARN_MARGIN_TOP = 6
+
 # FONT SIZES, in pixels (`.title`, `.tab`, `.gold`, `.head`, `.piece`, `.row`, `.btn`, `.preview`, `.warn`).
 FONT_PX = {
     "title": 28,
@@ -142,6 +164,11 @@ FONT_PX = {
     # An action row's material, gold and days (`.act .m`), and the column header (`.colhead`). Slice 2b.
     "action_cost": 15,
     "action_header": 12,
+    # The merchant's screen (`.close`, `.quiet`, `.odds .row`, `.sum .price`). Crafting slice 5.
+    "close": 16,
+    "quiet": 14,
+    "odds": 15,
+    "sum_price": 18,
 }
 
 # A HEADING'S LETTER SPACING, `.head`'s 1px at 13px, in the thousandths of an em Slate counts in.
