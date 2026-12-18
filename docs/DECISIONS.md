@@ -2,6 +2,44 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The crafting screen's Learned tab lists every affix by item slot with its known tier as seven pips, the enchantments learned as a heading and one line until the game can teach them
+
+**Affects:** `CataclysmForgeWidget` (the Learned tab's three columns, the card's border bound as `CardFrame`), `CataclysmForgeLayout` (`LearnedSlotsFor`, `LearnedSlotButtonNameFor`, `LearnedSlotForButton`, `LearnedSlotsHeading`, `LearnedAffixLinesFor`, `LearnedNote`, `LearnedFooter`; the Learned family's heading and reason), `CataclysmCraftLine` (two new kinds, `Tier` and `Unlearned`, and the bound `TierPips`), `CataclysmCraftingLook.h` (`PipEmpty`), `tools/crafting_screen_spec.py` and `tools/generate_crafting_screen_assets.py` (the pips, the card in a scroll box), and the four regenerated crafting Blueprints. The test `Cataclysm.ForgeScreen.TheLearnedTabIsShownEmptyWithItsReason` is replaced by `TheLearnedTabListsTheAffixesWithTheirKnownTiers`.
+
+### Why
+
+The owner's rule that every system needs a basic screen. Dismantling teaches affixes since crafting slice 3 (#3406), and the Learned tab still said the list was not shown. The coordinating session queued this slice before crafting screen slice 2b, from the plan it accepted on 2026-12-17.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What the tab draws | `5_learned.png`: the item slots at the left under "SHOW AFFIXES FOR", the first chosen; the chosen slot's affixes in the card's place under "AFFIXES (KNOWN TIER OF 7)"; "ENCHANTMENTS LEARNED" at the right; where learning is kept under the columns. Pressing a slot lists its affixes and chooses no piece | The coordinating session's acceptance of the plan, 2026-12-17 |
+| Where the data comes from | `UCataclysmForgeCraft::LearnedAffixesFor`: every affix row in `Affixes.csv`'s order with its name, its allowed slots and the known tier of the character playing | The plan, on the merged learned-affixes code |
+| The item slots and their order | The affix table's own slot names (Belt, Boots, Chest, Head, Pants, Ring, Shoulders, Necklace, Relic, Gloves, Weapon), in the order the table first names them. The mock's "Chest armour" and "One-handed weapon" are its example words. **A judgement**, accepted by the coordinating session "for now" | This session |
+| A learned affix's known tier | Seven square pips, 10 pixels square and 5 apart, measured from the mock: filled in the ink up to the tier, `3A424C` after it, also measured from the mock. **Squares drawn as widgets, not a "■" character: Selawik has no glyph for U+25A0** (crafting screen slice 1's font check) | The plan, accepted; the colour a judgement accepted by the coordinating session |
+| An affix not learned | Its name greyed, and "dismantle a piece that has it" at its right, the mock's words | The mock |
+| The enchantments learned | A heading and one true line, "Learned enchantments are listed here once the game can teach them.", greyed. Learning enchantments had not merged; once it does, the column lists them, filtered to the chosen slot where an enchantment names slots, before slice 2b | The coordinating session, 2026-12-17 |
+| The words under the columns | "What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own." Checked against `UCataclysmGameInstance::LearnedAffixTiersBy`, which reads a Solo Self-Found character's own record and every other character's lethality mode's account record | The coordinating session, 2026-12-17, checked against the merged code |
+| What the tab does not draw | The card's frame, ground, name and grey line; the confirm and Cancel; the upgrade stones line. The mock draws none of them | The mock |
+| How the card's frame is hidden | Its brush is swapped for an empty one and put back on the other tabs. **A transparent tint was tried first and left the rounded box's outline drawn**; the first window's capture showed it, while the test, which read the tint, passed | This session, from the captures |
+| The card column scrolls | Its card sits in a scroll box filling the column. A belt can take about thirty affixes, and the first capture showed them running past the panel's foot | This session, from the captures |
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Whole Python suite, at `116aa3cf2` | `1 failed, 12531 passed, 12 skipped`; the failure, `test_no_local_hides_a_class_member.py`, named two locals called `Slot` that hide `UWidget::Slot`. Renamed `ItemSlot` in `6479069e4`; that file and the screen's ten readers then passed |
+| Window 1, at `6479069e4` | `Build: Succeeded - 72 actions, 69 files compiled`; `WBP_CraftLine` binds 4 with `TierPips`, `WBP_CraftingScreen` 16 with `CardFrame`; `Cataclysm.ForgeScreen.` 11 of 11; five captures; `Tests: 7712 tests performed, 7712 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind` |
+| Guard proof: one fewer pip filled | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+| Guard proof: every affix drawn as learned | Fails only that test; restored, 11 of 11 |
+| Window 2, at `9187b3215`, after the frame and scroll changes | `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared, the chosen ground 370 wide against the mock's 380 on every tab; in the Learned capture the card's outline is gone and the list ends inside the panel with a scroll bar. These Blueprints are the ones committed |
+| Guard proof: the card's empty brush on every tab but the Learned tab, on the brush swap | Fails only that test; restored, 11 of 11 |
+
+The captures show no pips: the game's character has learned nothing, and teaching it for the capture would need game code that writes its record. The test teaches the Solo Self-Found character two affixes, at tiers 4 and 1, and reads their pips back from the generated screen.
+
+---
+
 ## 2026-12-17 — Dismantling teaches affixes, the chosen-affix craft adds only a learned affix at tier 1, and Raise Tier stops at the tier learned and takes the tier it reaches in days (issue #2919, crafting slice 3)
 
 **Affects:** `UCataclysmForge` (`AffixWorkOf`, `DeterministicAffixOf`, the new `TierTaughtByDismantling`, `TaughtByDismantling`, `KnownTierIn` and `TaughtText`), `UCataclysmForgeCraft` (the dismantle, the craft sequence, the new `LearnedAffixTiersFor`, `KnownAffixTierFor`, `LearnedAffixesFor` and `LearnedAddableAffixesFor`), `UCataclysmGameInstance::LearnedAffixTiersBy` and `LearnAffixTierFor`, `LearnedAffixTiers` on the account and character records, the player state, the save gather and apply, `FCataclysmPlayLoopLog::ForgeLearnedLine`, the forge screen's chosen-affix rows, and the empire tree tables (Apprentice Smith).
