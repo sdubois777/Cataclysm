@@ -459,6 +459,90 @@ bool FCataclysmTestSavesDeletedTest::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * A slot still being written when a test ends is not deleted under its write and not forgotten: it stays noted, and the
+ * next clean-up deletes it once the write has landed. The slot-enchantments whole run of 2026-12-17 left four test saves
+ * because the clean-up then waited two seconds, deleted what existed, and forgot the rest; writes queued behind a slow
+ * disk landed afterwards.
+ *
+ * THE SLOW DISK IS MADE BY HOLDING THE SAVE PIPE (`HoldTheWritesForATest`), so the write is in flight for as long as the
+ * test says, on any machine. The slot is written once before the hold, so it exists while the queued write waits: a
+ * clean-up that does not wait for it deletes it there, and the write then lands and leaves it.
+ *
+ * Prints "STILL WRITING".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTestSavesStillWritingTest,
+	"Cataclysm.SaveStorage.ASlotStillBeingWrittenWhenATestEndsIsDeletedOnceItLands",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTestSavesStillWritingTest::RunTest(const FString&)
+{
+	using namespace CataclysmSaveStorageTest;
+
+	const FString Writing = Slot(TEXT("TestSavesStillWriting"));
+	Cleanup(Writing);
+	ON_SCOPE_EXIT
+	{
+		FCataclysmSaveStorage::ReleaseTheWritesForATest();
+		Cleanup(Writing);
+	};
+	// WHATEVER EARLIER STEPS OF THIS TEST NOTED, forgotten, so only what follows is measured.
+	FCataclysmTestSaves::DeleteWhatTheTestWrote(UserIndex);
+
+	UCataclysmSaveExampleRecord* Record = NewObject<UCataclysmSaveExampleRecord>();
+	Record->SchemaVersion = UCataclysmSaveExampleRecord::SchemaVersionNow;
+	Record->Label = TEXT("A test's record, written behind a slow disk");
+	auto Exists = [](const FString& Name) { return UGameplayStatics::DoesSaveGameExist(Name, UserIndex); };
+
+	// WRITTEN ONCE, THEN A SECOND WRITE QUEUED BEHIND THE HOLD.
+	FString Error;
+	const bool bFirst = FCataclysmSaveStorage::WriteToSlot(Record, Writing, UserIndex, Error);
+	FCataclysmSaveStorage::HoldTheWritesForATest();
+	const bool bQueued = FCataclysmSaveStorage::WriteToSlotAsync(Record, Writing, UserIndex, nullptr, Error);
+	const bool bInFlight = FCataclysmSaveStorage::HasAWriteInFlight(Writing);
+
+	// A TEST'S END WHILE IT IS STILL IN FLIGHT, with a short wait so the test does not take the ten seconds.
+	const TArray<FString> DeletedWhileWriting = FCataclysmTestSaves::DeleteWhatTheTestWrote(UserIndex, 0.2);
+	const bool bKeptWhileWriting = Exists(Writing);
+	const bool bNotedWhileWriting = FCataclysmTestSaves::IsNoted(Writing);
+	const bool bCopyNotedWhileWriting = FCataclysmTestSaves::IsNoted(FCataclysmSaveStorage::PreviousSlotOf(Writing));
+
+	// THE DISK CATCHES UP: the queued write lands.
+	FCataclysmSaveStorage::ReleaseTheWritesForATest();
+	const double GiveUpAt = FPlatformTime::Seconds() + 10.0;
+	while (FCataclysmSaveStorage::HasAWriteInFlight(Writing) && FPlatformTime::Seconds() < GiveUpAt)
+	{
+		FPlatformProcess::Sleep(0.01f);
+	}
+	const bool bLanded = !FCataclysmSaveStorage::HasAWriteInFlight(Writing);
+
+	// THE NEXT TEST'S END.
+	const TArray<FString> DeletedAfter = FCataclysmTestSaves::DeleteWhatTheTestWrote(UserIndex);
+	const bool bGoneAfter = !Exists(Writing) && !Exists(FCataclysmSaveStorage::PreviousSlotOf(Writing))
+		&& !Exists(FCataclysmSaveStorage::WritingSlotOf(Writing));
+
+	AddInfo(FString::Printf(TEXT("STILL WRITING: in flight %s; first clean-up deleted [%s], slot %s, noted %s; landed %s; ")
+							TEXT("second clean-up deleted [%s], slot and copies %s"),
+							bInFlight ? TEXT("yes") : TEXT("NO"), *FString::Join(DeletedWhileWriting, TEXT(" | ")),
+							bKeptWhileWriting ? TEXT("kept") : TEXT("DELETED"), bNotedWhileWriting ? TEXT("yes") : TEXT("NO"),
+							bLanded ? TEXT("yes") : TEXT("NO"), *FString::Join(DeletedAfter, TEXT(" | ")),
+							bGoneAfter ? TEXT("gone") : TEXT("LEFT")));
+
+	if (!TestTrue(TEXT("set-up: the slot was written, and a second write queued behind the hold is in flight"),
+				  bFirst && bQueued && bInFlight))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: the queued write landed once the hold was released"), bLanded);
+	TestTrue(TEXT("**a test's end does not delete a slot while a write to it is in flight**"),
+			 bKeptWhileWriting && DeletedWhileWriting.IsEmpty());
+	TestTrue(TEXT("**the slot stays noted**"), bNotedWhileWriting);
+	TestTrue(TEXT("**and so does its previous copy, which the queued write makes**"), bCopyNotedWhileWriting);
+	TestTrue(TEXT("**the next test's end deletes the slot and both copies once the write has landed**"), bGoneAfter);
+	TestFalse(TEXT("and forgets it"), FCataclysmTestSaves::IsNoted(Writing));
+	return true;
+}
+
 namespace CataclysmSaveStorageTest
 {
 	/** Every `LogCataclysm` line logged while it lives that begins "Test saves: ". */
