@@ -58,7 +58,7 @@ namespace CataclysmMerchantScreenTest
 	/** The mock's Band of Ash: tiers 2, 3 and 2, one enchantment, +0. 700 + 500 = 1,200 gold. */
 	FCataclysmItem TwelveHundred() { return PieceAt({2, 3, 2}, 1, 0); }
 
-	struct FScene
+	struct FMerchantScreenScene
 	{
 		UWorld* World = nullptr;
 		UCataclysmGameInstance* Instance = nullptr;
@@ -76,9 +76,9 @@ namespace CataclysmMerchantScreenTest
 
 	/** A world with a possessed Solo Self-Found player holding `Gold` of its own and a run; nothing carried. The same
 	 *  scene `CataclysmMerchantTests.cpp` builds. */
-	FScene MakeScene(int64 Gold)
+	FMerchantScreenScene MakeScene(int64 Gold)
 	{
-		FScene Out;
+		FMerchantScreenScene Out;
 		Out.World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Out.World)
 		{
@@ -113,7 +113,7 @@ namespace CataclysmMerchantScreenTest
 	}
 
 	/** A screen made with `NewObject`, which has no bound widgets, acting in the scene's world. */
-	UCataclysmMerchantWidget* ScreenIn(const FScene& Scene)
+	UCataclysmMerchantWidget* ScreenIn(const FMerchantScreenScene& Scene)
 	{
 		UCataclysmMerchantWidget* Screen = NewObject<UCataclysmMerchantWidget>(GetTransientPackage());
 		if (Screen)
@@ -142,7 +142,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenTabsTest,
 bool FCataclysmMerchantScreenTabsTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(0);
+	FMerchantScreenScene Scene = MakeScene(0);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -198,7 +198,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenPlainClickTest,
 bool FCataclysmMerchantScreenPlainClickTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(5000);
+	FMerchantScreenScene Scene = MakeScene(5000);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -255,7 +255,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenShiftConfirmTest,
 bool FCataclysmMerchantScreenShiftConfirmTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(400);
+	FMerchantScreenScene Scene = MakeScene(400);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -302,7 +302,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenShiftPieceTest,
 bool FCataclysmMerchantScreenShiftPieceTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(5000);
+	FMerchantScreenScene Scene = MakeScene(5000);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -353,7 +353,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenConfirmWordsTest,
 bool FCataclysmMerchantScreenConfirmWordsTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(0);
+	FMerchantScreenScene Scene = MakeScene(0);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -399,7 +399,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenSellPreviewTest,
 bool FCataclysmMerchantScreenSellPreviewTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(48250);
+	FMerchantScreenScene Scene = MakeScene(48250);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -465,7 +465,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenBuyTabTest,
 bool FCataclysmMerchantScreenBuyTabTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(0);
+	FMerchantScreenScene Scene = MakeScene(0);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -541,7 +541,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenBuyBackTest,
 bool FCataclysmMerchantScreenBuyBackTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantScreenTest;
-	FScene Scene = MakeScene(0);
+	FMerchantScreenScene Scene = MakeScene(0);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{
@@ -602,7 +602,7 @@ bool FCataclysmMerchantScreenGeneratedAssetTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FScene Scene = MakeScene(5000);
+	FMerchantScreenScene Scene = MakeScene(5000);
 	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
 	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
 	{

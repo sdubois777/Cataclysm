@@ -117,8 +117,8 @@ void UCataclysmCraftLine::RefreshDisplay()
 	}
 	if (UVerticalBoxSlot* RowSlot = LineRow ? Cast<UVerticalBoxSlot>(LineRow->Slot) : nullptr)
 	{
-		const float Padding = bOdds ? Look::OddsPaddingPx : bSum ? Look::SumPaddingPx : Look::LinePaddingPx;
-		RowSlot->SetPadding(FMargin(0.0f, Padding, 0.0f, Padding));
+		const float RowPadding = bOdds ? Look::OddsPaddingPx : bSum ? Look::SumPaddingPx : Look::LinePaddingPx;
+		RowSlot->SetPadding(FMargin(0.0f, RowPadding, 0.0f, RowPadding));
 	}
 	// THE KNOWN TIER'S PIPS, on a learned affix's line only: the first `Tier` in the ink, the rest the empty pip's grey.
 	if (TierPips)
