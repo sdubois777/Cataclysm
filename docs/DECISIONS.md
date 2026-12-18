@@ -2,6 +2,270 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The crafting screen's Learned tab lists the enchantments for the chosen item slot: a counted heading, each one learned, and one line for the rest
+
+**Affects:** `CataclysmForgeWidget` (the Learned family's rows), `CataclysmForgeLayout` (`LearnedEnchantmentsOn`, `LearnedEnchantmentsHeading`, `UnlearnedEnchantmentsLine`), the four regenerated crafting Blueprints, and two tests in `CataclysmForgeScreenTests.cpp`: `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`.
+
+### Why
+
+The Learned tab's entry below left its enchantment column as a heading and one sentence until the game could teach enchantments. Dismantling teaches them since crafting slice 4 (the entry above that one), so the column now lists them, as the coordinating session queued before crafting screen slice 2b.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What the column draws | `5_learned.png`: "ENCHANTMENTS LEARNED (N OF M)", where M counts the enchantments that may be on the chosen slot and N those learned; each learned one in the table's order, in the enchantment colour; then one greyed line, "K not learned: dismantle a piece that has one", rather than some five hundred greyed rows | The coordinating session's acceptance of the plan, 2026-12-17 |
+| Which enchantments a slot shows | One whose tags name no `Item.Slot.` is listed for every slot; one that names slots only for those. In the table today 4 of the 498 learnable rows name slots, and all 4 name Weapon (one also Gloves) | The plan, accepted |
+| The "not learned" line's size | Drawn in the reason text size, straight under the heading. The mock draws it at the row size under a rule. **Left for crafting screen slice 2b, which rebuilds these rows** | The coordinating session, 2026-12-17 |
+| A slot with nothing to learn | The Learned family's own reason, as before | The plan |
+
+### Two test mistakes, found by the first two windows
+
+The first window, on `d2c88a925`, failed two tests that this branch's test code had wrong; the game code was not changed for either.
+
+- `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed` still expected the Learned family's reason, written before the column existed. It now expects the "not learned" line when the slot listed has enchantments to learn (`17aa711c4`).
+- `TheLearnedTabListsTheAffixesWithTheirKnownTiers` teaches two enchantments on a slot and one that names only other slots. Its limit of two counted every row it taught, and the table's first row names only Weapon, so that row took one of the two places and only one row on the slot was taught. **`17aa711c4`'s message gave a different cause, that the slot list began with Weapon; that was a guess and it was wrong.** The second window printed the slot order, Belt first, and the four rows that name slots (`877f8360f`), and `40d76ee39` counts the slot's two apart.
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window 1, at `d2c88a925` | `Build: Succeeded - 73 actions, 70 files compiled`; `Cataclysm.ForgeScreen.` 9 of 11, the two failures above |
+| Window 2, at `877f8360f` | `Cataclysm.ForgeScreen.` 10 of 11; the test printed "LEARNED SLOTS IN ORDER: Belt, Boots, Chest, Head, Pants, Ring, Shoulders, Necklace, Relic, Gloves, Weapon" and the four rows that name slots |
+| Window 3, at `40d76ee39` | `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared; `Tests: 7723 tests performed, 7723 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind`. The Blueprints it generated are the ones committed, `55a81eb60` |
+| Guard proof: an enchantment that names no slot dropped from every slot's list (`LearnedEnchantmentsOn`) | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+| Guard proof: the ones not learned listed instead of the learned | Fails `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`; restored, 11 of 11. **Predicted one, named two**: the prediction was registered before `17aa711c4` made the second test read the "not learned" line, whose count the break changes |
+| Guard proof, in a proof-only window at `55a81eb60`: a learned enchantment drawn greyed rather than in the enchantment colour | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+
+The Learned capture shows "ENCHANTMENTS LEARNED (0 OF 494)" and "494 not learned: dismantle a piece that has one": the game's character has learned nothing. The test teaches the Solo Self-Found character three enchantments and reads the rows back from the generated screen.
+
+---
+
+## 2026-12-17 — A crafted piece can become Exalted, every affix on it at its tier's maximum times 1.5, and Rough Draft gives a crafted piece a fifth affix in a slot of its own that no craft can change (empire tree slices 6 and 7)
+
+**Affects:** `FCataclysmItem` (`bExalted`, `RoughDraftAffix`, `HasRoughDraftAffix`, `AffixesThatCount`), `UCataclysmItemValues` (`AffixValue`, `HybridHalfValue`, `ExaltedWhole`, `ExaltedHalves`), `UCataclysmItemModifiers::AccumulateInto`, `UCataclysmForge` (`AffixNodesOn`, `AffixNodesChanceText`, `AffixNodesDoneText`, `AffixWorkOf`, `HeldGroupsOf`, `ItemSeedText`, `TaughtByDismantling`), `UCataclysmMerchant::SellValueOf`, `UCataclysmEmpireTree` (`ExaltedChanceFromResidueFor`, two new effect kinds), `UCataclysmForgeCraft::AffixNodesFor`, the item tool tip and the forge card, `tools/generate_datatables.py`, `EmpireTreeEffects.csv`, `EmpireTreeNodes.csv`, the two save fixtures.
+
+The owner's texts of 2026-12-17 (`docs/Empire_Development_Tree_Final.json`):
+
+- **Flawless Production** (25 points): "+1% chance per point for a crafted item to become Exalted(all rolls to +50 of their max values)."
+- **Residue Mastery** (10 points): "Every 500 total CR on your equipment grants a permanent +0.5% Exalted chance (Cap 20%)."
+- **Rough Draft** (8 points): "+2% chance per point for a crafted item to roll one additional affix. (This is a 5th affix and cannot be modified)"
+
+The owner's edit entry of the same day (below) parked Flawless Production until "the Exalted state exists, which the owner set at each affix's maximum plus 50%", and Rough Draft as "fifth affix". The coordinating session's brief named the work "Flawless Production and Exalted Production"; no node is called Exalted Production, and the coordinating session confirmed the two nodes built are Flawless Production and Residue Mastery.
+
+### What the game does now
+
+- **A forge item craft can make the piece Exalted.** After the craft, and after Rough Draft, Apprentice Smith and Quality Materials, one more draw on a salt of its own makes a piece that is not Exalted Exalted. The chance is Flawless Production's 1% a point plus Residue Mastery's share. A dismantle never draws it.
+- **An Exalted piece reads every affix at its tier's maximum times 1.5**, after the gear level and two-handed scaling, rounded once with a half going up, whatever the roll: Flat armor at tier 5 (50 to 59 at +0) reads 89. Hybrids read both halves the same way. The stat sum and the tool tip read the same value; the forge card's note says "Exalted" where it would say the roll.
+- **Reroll and Perfect are refused on an Exalted piece**: "An Exalted piece shows every affix at 50% above its maximum; rerolling it would change nothing." (or "perfecting"). Raise Tier, Affix Shifting and the chosen-affix craft are not refused; a raised or added affix is Exalted too. Quality Materials does nothing on an Exalted piece, so its line never claims a change nobody can see.
+- **Rough Draft is built again**, 2% a point (16% at 8). A forge item craft can give a piece with no Rough Draft affix one, in a slot of its own beside the four, on a side drawn at random, of no stat group the piece holds, at the best tier a drop rolls for the run (difficulty tier + 1, at most 7), its roll a plain draw that Master's Workshop and Precision Crafting do not shape.
+- **No craft can change the Rough Draft affix.** No forge button offers it, Apprentice Smith and Quality Materials act on the four only, and the chosen-affix craft and Affix Shifting count its stat group as held.
+- **It counts like any other affix** for the stats, the merchant's price (100 gold a tier), dismantling (taught last) and the Exalted value. It does not change the rarity or the name, and "Affixes (n of 4)" does not count it. The tool tip and the forge card show it under "Rough Draft affix (no craft can change it)".
+- **Imprint accepts a piece with a Rough Draft affix** as it accepts the same piece without one, since the four are what Imprint reads.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | The owner's text it rests on |
+| :-- | :-- | :-- |
+| Fixed or random above the maximum | Fixed: 1.5 × the tier's maximum | "all rolls to +50 of their max values"; the owner chose "50% above max" |
+| One mark or one per affix | One flag on the item; Reroll and Perfect refused on an Exalted piece with words that say why | The same text; no exception a player must find by testing (the owner, 2026-12-16) |
+| What Residue Mastery reads | The residue worn as the craft begins; "permanent" read as a standing bonus, not a saved highest figure | "Every 500 total CR on your equipment grants a permanent +0.5%" |
+| Which pieces can gain the Rough Draft affix | Any crafted piece, in its own slot, however many of the four are filled; "5th" names the slot | "(This is a 5th affix and cannot be modified)" |
+| Its tier | The best a drop can roll for the run, as before | Rough Draft's earlier slice C4 rule (D2) |
+| The workbook | Regenerated from this worktree's copy, which is unchanged; only the two empire tree CSVs moved | — |
+| Imprint | Accepts a piece with a Rough Draft affix | "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17) |
+| The merchant | Pays 100 × the Rough Draft affix's tier | The owner confirmed on 2026-12-17 (the entry below) |
+| The tool tip | Shows the Rough Draft affix marked as one no craft can change | "cannot be modified" |
+
+### Judgements of this change, confirmed by the coordinating session
+
+The first two were made in this change and confirmed by the coordinating session on 2026-12-17, as judgements: per point on the tree's precedent, and the raw residue worn because the text says "total CR on your equipment".
+
+- **Residue Mastery is generated per point**: 0.5% a point for each whole 500 residue worn, 5% a step at 10 points, so its 20% cap is reached at 2,000 worn residue. Its text names no "per point"; the empire tree's precedent is that a multi-point node whose text names none is still generated per point (Reclaimer's Resolve, "Each reclaimed city permanently grants +1%", is 0.01 a point with a 0.15 cap). At one point, 20% needs 20,000 residue.
+- **Residue Mastery reads the raw total worn**, not what the Consumption Threshold counts after Residue Protocols' share: its text says "total CR on your equipment", and Residue Protocols ignores a share only "when it is measured against the Consumption Threshold". `tools/tests/test_forge_ancient_protocols.py` now names this one raw read.
+- **The two Exalted nodes are numbered 2897 in `EMPIRE_TREE_BUILT`**, for issue [#2897](https://github.com/sdubois777/Cataclysm/issues/2897), which held them, as the dismantle nodes are numbered 2848. Slice number 15 was already Ancient Techniques'. Rough Draft returns to slice 14 beside the other affix nodes.
+- **Power Score is not changed.** It scores rarity and upgrade level, and it is a port of the power model; an Exalted piece or a Rough Draft affix does not move it.
+
+### A balance note
+
+At full points a craft has 25% from Flawless Production and up to 20% from Residue Mastery, 45% in all, and an Exalted piece's affixes are worth 1.5 times their tier's maximum. The coordinating session is telling the owner the 45% figure.
+
+### Research
+
+- **Diablo IV, Greater Affixes** ([Charlie INTEL](https://charlieintel.com/diablo/diablo-4-greater-affixes-explained-how-to-farm-upgrade-more-325239)): a Greater Affix "will have the maximum possible value for it" "along with a 50% bonus"; a 20% maximum becomes 30%. Enchanting it "will remove the Greater Affix permanently". The same shape as the owner's: the maximum, then 50% on top. This game refuses the reroll rather than letting it remove the mark, so no player loses one by surprise.
+- **Last Epoch, sealed affixes** ([Maxroll beginner crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide)): "Sealing an affix moves it to a 5th affix slot"; "Sealed affixes cannot be crafted on." The same shape as the Rough Draft affix: a fifth slot of its own that no craft reaches.
+- **Specific to this game, a judgement:** the Exalted mark is one per item rather than one per affix as Diablo IV's is, because the owner's text makes the item Exalted ("all rolls").
+
+### No save version is raised
+
+`bExalted` and `RoughDraftAffix` are new fields with defaults on `FCataclysmItem`, as `bMadeAtCreation`, `GearLevelAtDrop` and `TierAtDrop` were. A file without them loads with no piece Exalted and no Rough Draft affix. `Character_v19.json` and `Run_v23.json` carry both on every item; the character's worn greatsword is Exalted with a Rough Draft affix. `ItemSeedText` adds them only when set, so no pinned forge draw moves.
+
+### Tests
+
+New: `CataclysmExaltedRoughDraftTests.cpp`, group `Cataclysm.ExaltedRoughDraft.`, nine tests. Rewritten in `CataclysmForgeAffixNodesTests.cpp`, with their old names:
+
+| Now | Was |
+| :-- | :-- |
+| `TheFiveNodesGiveTheirFigures` | `TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone` |
+| `RoughDraftGivesAnAffixInItsOwnSlotAtTheDropsBestTierAndLeavesTheRarity` | `RoughDraftAddsOneAffixOnAFreeSlotAtTheDropsBestTier` |
+| `TheFourActInOrderEachOnTheAffixesAsTheyStand` | `TheThreeActInOrderEachOnTheAffixesAsTheyStand` |
+| `TheWordsSayTheChancesTheRollsAndWhatWasDone` | (same name, new words) |
+
+Python: `test_forge_affix_nodes.py`, `test_empire_tree_effects_match_their_texts.py` (144 nodes, Residue Mastery's cap), `test_empire_tree_tables_match_the_tree_file.py`, `test_dismantling.py`, `test_dismantling_teaches_affixes.py`, `test_forge_ancient_protocols.py`. Checklist step 32 is reworded and step 35 is new.
+
+### Evidence
+
+All on the merge with development at `e8c183743` and its two commits after, `6142a929f` (the assets) and `a346f952a` (the test correction below).
+
+| Check | What it printed |
+| :-- | :-- |
+| Python, the whole suite before the merge, `04a95ee2e` | 1 failed, 12532 passed, 11 skipped; the one was the asset record, which the asset step clears |
+| Python, the readers of every file the merge changed, `e8c183743` | 1 failed, 7840 passed, 8 skipped; the same one |
+| Python guard proof: Rough Draft's 0.02 made 0.05 in the generator | PROVED: 3 failed, 9 passed; restored, 12 passed |
+| Asset step | Changed only `DT_EmpireTreeEffects`, `DT_EmpireTreeNodes` and the record; effects 146 rows to 149 |
+| Narrow run 1, thirteen groups | 221 performed, 220 succeeded, 1 failed: `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll` |
+| Narrow run 2, after the correction | 221 performed, 221 succeeded; test saves 340 written and deleted, 0 left behind |
+| Whole Unreal run, `a346f952a` | 7732 performed, 7732 succeeded, 0 failed (registered 7732); test saves 1471 written and deleted, 0 left behind (registered 1471 and 0) |
+
+The narrow run's failure was the test's, not the game's: it took a helm's whole armor for the affix's and read 169 and 133 where it expected 89 and 53. The helm base gives 80 armor of its own. The test now measures the affix above a bare helm, and a new control checks that Exalted leaves the base's own armor alone.
+
+C++ guard proofs, each in `Cataclysm.ExaltedRoughDraft.` and each failing exactly the set registered before the window, then 9 of 9 restored:
+
+| Break | Failed with the break in |
+| :-- | :-- |
+| `ExaltedHalves` 3 made 2 | `AnExaltedAffixIsItsTiersMaximumTimesOneAndAHalfWhateverItsRoll`, `ACraftsExaltedDrawMakesAPieceExaltedAndQualityMaterialsLeavesAnExaltedPieceAlone`, `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot`, `TheToolTipAndTheForgeCardSayExaltedAndShowTheRoughDraftAffix` |
+| Residue Mastery's step 500 made 1,000 | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures`, `TheForgeReadsFlawlessProductionAndTheResidueWornAndSaysTheChance` |
+| Residue Mastery's cap never applied | `TheTreeGivesFlawlessProductionResidueMasteryAndRoughDraftTheirFigures` |
+| The stat sum leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| The merchant leaves out the Rough Draft affix | `TheRoughDraftAffixCountsForStatsPriceTeachingAndImprint` |
+| Reroll and Perfect allowed and Raise Tier refused on an Exalted piece | `RerollAndPerfectAreRefusedOnAnExaltedPieceAndRaiseTierIsNot` |
+
+### Not decided here
+
+Issue #2897's other eight nodes (the crafting stations, Explorer Synergy, the item tier nodes) stay refused.
+
+---
+
+## 2026-12-17 — The simulation's pack fight gains a corrected fight beside the guards' parallel one: one action at a time, the game's own groups, rarities, modifiers and squads, and a floor walked as a sequence of fights
+
+**Simulation only. No game figure changes here.** The guards that hold the game's tier 1 figures (the Outpost's,
+Bulwark's and Sanctuary's ring scales and the Hellfire Aura's burn share) keep the older, parallel fight
+(`PARALLEL_MODEL`), because those figures were set under it. A later change that re-sets them moves the guards with
+them.
+
+**What the corrected fight is.** `tools/tests/test_the_starting_character_survives_a_pack.py` now has a second fight,
+`CORRECTED_MODEL`, built from named rules (`CORRECTIONS`), each with a test and a guard proof:
+
+| Rule | What it does | Source |
+|---|---|---|
+| hold | One action at a time: a skill's use keeps the basic attack waiting for its use time in swings, a spin for its whole run; a movement skill keeps nothing waiting | `UCataclysmSkillTemplate::SecondsOfTheWholeSwing`; the coordinating session, 2026-12-16 |
+| area | A blow hits every creature its shape reaches, not one | The skill rows' shapes |
+| rows | The starting character's own skill rows, not the slots' generic figures | `game/Data` |
+| aura, crit, evasion | The starting Aura on every creature it reaches; critical strikes and evasion as expected values | The game's rules |
+| potion | Drunk below half health (a judgement); 4 slots of 30 charges, 10 a drink, 35% of maximum health over 3 s; kills refill charges by rarity | `UCataclysmPotions` |
+| kinds | A floor fights the groups the game places, each creature at its own drawn rarity | `read_pack_kinds`, `EnemyRarities.csv` |
+| refill, modifiers | A creature's energy shield refills; each creature draws its rarity's count of modifiers | `UCataclysmEnemyModifiers` |
+| squads | A War floor fights a War squad, its Centurion one rarity above | `FCataclysmFloorPopulator::WarSquadMembers` |
+| ranks | Only the melee creatures that fit round the character strike; the rest step in as the front ones die. A judgement | Each class's `DesignedMeleeReachCm` |
+| escorts | One ordinary group in four gets a Succubus, or a Lich on Death floors | `SuccubusEscortsOnePackIn` |
+| sequence | A floor is fought group after group until half its creatures are dead; health, mana, cooldowns and potion charges carry over | `ApplyFloorRulesKeepingHealth` |
+
+Rests between fights are 10 seconds, and between floors 9.4 seconds at levels 1 to 5 and 3.2 at levels 6 to 10. All
+three were read from the owner's packaged-game logs of 2026-12-13 to 16. No faster resting regeneration exists for a
+starting character: `SecondsOutOfCombat` is read only by stat rows it does not have.
+
+**"played": the rules as the owner's logs were played.** For checking the model against those logs only, never for a
+figure to be tuned at. The game that wrote the logs predates four changes, so under "played":
+
+- Thorns of Glass also answers an aura's blows (#3385 stopped that).
+- Relentless regenerates 2% of maximum health a second (#3383 made it 0.5%).
+- The Heavy, Molten Cleave, has the cooldown #3379 removed.
+- A tier-1 Herald or Legendary has its full health, energy shield and damage (#3388 halved them).
+
+**The owner's gear is a check on the model, never a target.** The project owner, 2026-12-16: "make sure it remembers
+that my gear on most of my characters is ridiculous and has a bunch of t7s and lvl 4+ gear so it shouldn't be used as
+the measurement". The check rows multiply the character's health and damage by what the logs show at each level,
+with damage taken as damage per second wherever the owner's weapon differs from the model's (ruling ii, 2026-12-17). A
+tier 1 figure is judged at gear 0, or at the dropped-gear case below.
+
+**The dropped-gear case: one random tier-1 drop in every place.** The starting Greataxe is kept, and every place is
+filled from level 1. A judgement, approved by the coordinating session on 2026-12-17. Two alternatives are reported
+as sensitivity rows: the median single item, and the best item kept over an experience walk.
+
+### The agreement check
+
+Ruling (i), 2026-12-17: agreement is judged per level, wherever a level has at least 4 log floors. Measured on
+2026-12-17 under "played" at the owner's gear, the logs' fight sizes, 1,028 walks (share of floors ending below 50% /
+below 25% health):
+
+| Level | Logs (floors) | Model (floors) |
+|---|---|---|
+| 1 | 0.67 / 0.33 (6) | 0.996 / 0.935 (542) |
+| 2 | 0.25 / 0 (4) | 1.0 / 0.86 (7) |
+| 3 | 0.20 / 0.20 (10) | 0.33 / 0.08 (12) |
+| 4 | 0.24 / 0.18 (17) | 0.45 / 0.23 (31) |
+| 5 | 0.27 / 0.07 (15) | 0.48 / 0.22 (63) |
+| 6 | 0.22 / 0.09 (23) | 0.30 / 0.18 (119) |
+| 7 | 0.14 / 0.03 (37) | 0.14 / 0.02 (184) |
+| 8 | 0.19 / 0.10 (31) | 0.25 / 0.10 (164) |
+| 9 | 0.18 / 0.07 (28) | 0.075 / 0.016 (318) |
+
+The coordinating session's ruling: **met for levels 3 to 8**, where every model figure lies inside the logs' 95%
+range. Levels 1 and 2 have too few log floors to test. Level 9 is outside the range in the model's favour.
+
+Run again on 2026-12-17 at `d77303518`, after #3383 and #3388 had merged into this branch and "played" was made to
+leave both out: 0.499 deaths per dungeon, 513 walks of 1,028 won, and every level's four counts identical to the run
+above. The run is seeded, so identical counts are what a correct "played" gives.
+
+**The model's absolute death rate is too high for a fresh character, so it is used for comparisons between options
+only.** At level 1 the owner's fresh characters died on 2 of 6 floors (0.33, Wilson 95% range 0.10 to 0.70), and the
+model at the owner's gear on 0.87 (0.84 to 0.90). The model has no player choices (stepping out of a fight, kiting,
+choosing which group to fight) and no gear defences (armour, resistances, leech, regeneration from gear). Both make it
+harsher than play. That this accounts for the gap is a reading, not measured.
+
+### What the corrected fight found, and what was done with it
+
+At tier 1, under the corrected rules, the character dies in a fight against a Herald group in 87 to 93% of deaths and
+a Legendary group in most of the rest, in fights of a median 4.5 to 8.4 seconds. The coordinating session put options
+to the owner, measured with this fight. The owner chose "Halve Herald/Legendary (Recommended)" on 2026-12-16, built in
+#3388 (the entry "At tier 1, Legendary and Herald enemies have half their health, energy shield and damage", above).
+The simulation's `enemy_stats.strength_on_floor` applies it, and the corrected fight builds every creature through
+that function, so the fight uses it with no rule of its own. Measured again on 2026-12-17, after #3388 merged into this
+branch (deaths per dungeon, walks won of 1,028):
+
+| Gear | Before #3388 | Option A applied in a measurement copy, 2026-12-17 | This branch at `d77303518` |
+|---|---|---|---|
+| Gear 0 | 0.999 (1 won) | 0.954 (44 won) | 0.954 (44 won) |
+| The dropped-gear case | 0.978 (22 won) | 0.647 (357 won) | 0.647 (357 won) |
+
+Every level's counts in the last two columns are identical, so the fight uses option A as its rule exactly as it was
+measured before the owner chose it. These are relative figures, for the reason above.
+
+### Limits, stated
+
+- **Creatures' in-contact skills (step A4) are not modelled, and that was deferred, not cancelled.** They would make a
+  model already harsher than the logs harsher still (the coordinating session, 2026-12-17).
+- The ranks rule is a judgement on the game's geometry, and the character's own area blows count every living
+  creature as standing round it, ranged ones included.
+- One rule line has no test: a creature that 1 On 1 kills gives no potion charges.
+- The control level (`CONTROL_LEVEL`, 4) fights Imps, which are Common, so #3388 does not move it. The pack fight's
+  file still passes at 4.
+
+### Evidence
+
+- The pack fight's file after development (8cd2264f6) was merged in: `1 failed, 294 passed` with the analysis-script
+  checks and the halving's checks. The failure was the "played" Relentless figure, which read the game's header and
+  so moved with #3383; the corrected rules now read the header and "played" keeps 2% as a stated constant
+  (`PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE`). Then `68 passed`; JUnit tests 68, failures 0.
+- `test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut`, proved with `prove_guard` in a
+  `git archive` copy, the break `if played` to `if not played`: `PROVED: 1 failed ... | restored: 1 passed`.
+- The earlier steps' proofs: 20 guard proofs for the floor sequence, ranks and escorts, all PROVED both halves, and
+  those of steps A1 to A3, before this branch was merged with development.
+- The whole Python suite on `d77303518` with this entry written: `12599 passed, 11 skipped in 1135.97s`; the
+  `--junit-xml` count gave tests 12610, failures 0, errors 0, skipped 11. `python -m ruff check .`: `All checks passed!`
+
+---
+
 ## 2026-12-17 — Dismantling teaches enchantments by their benefit rows, and the Enchanter imprints a chosen learned enchantment with a drawback drawn as a drop draws it (issue #2919, crafting slice 4)
 
 **Affects:** `UCataclysmForge` (the new `IsLearnableEnchantment`, `EnchantmentsTaughtByDismantling`, `EnchantmentTextOf`, `ChosenEnchantmentCandidatesFor`, `ChosenEnchantmentOf` and `DrawChosenEnchantment`; `TaughtText` gains an overload; `ImprintOf` now shares `CataclysmForgeImprintPieces::PieceTakesAnImprint`), `UCataclysmDropRoll` (the new `DrawNegativeFor` and `DrawChosenPair`; `DrawReplacementNegative` calls the first), `UCataclysmForgeCraft` (the dismantle; the new `LearnedEnchantmentsFor`, `LearnedEnchantmentListFor`, `ChosenEnchantmentsFor`, `ChosenEnchantmentPlanFor` and `ImprintChosen`), `UCataclysmGameInstance::LearnedEnchantmentsBy` and `LearnEnchantmentFor`, `LearnedEnchantments` on the account and character records, the player state, the save gather and apply, the Enchanter's chooser (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`), and the Crafting sheet's operations table (the new Chosen Enchantment row).

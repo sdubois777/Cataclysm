@@ -37,6 +37,10 @@ RUNNING IT. The default is a smoke run of 20 seeds, which proves the code path a
 figures above:
 
     CATACLYSM_BURN_SEEDS=300 python -u sim/analyse_enemy_burn_and_thorns.py
+
+THE PACK FIGHT IS THE GUARDS' PARALLEL ONE BY DEFAULT. `CATACLYSM_PACK_FIGHT_MODEL=corrected` (or
+`corrected-without-potion`) runs the fight corrected on 2026-12-16, one action at a time with area skills counted
+(`CORRECTIONS` in the pack file). The figures above are the parallel fight's.
 """
 
 from __future__ import annotations
@@ -81,6 +85,9 @@ def _load_pack():
 
 
 PACK = _load_pack()
+#: WHICH PACK FIGHT THIS RUNS, by name from `PACK.NAMED_MODELS`: "parallel", the guards' fight, by default;
+#: "corrected" or "corrected-without-potion" for the fight measured on 2026-12-16.
+PACK.FIGHT_MODEL = PACK.NAMED_MODELS[os.environ.get("CATACLYSM_PACK_FIGHT_MODEL", "parallel")]
 CONSTANTS = PACK.read_constants()
 LINES = PACK.read_class_lines()
 SLOTS = PACK.read_slots()
@@ -120,31 +127,17 @@ def walk_with_carrier(dungeon, carrier, share):
 
 
 def rotation_hits(level: int, health: float) -> tuple[int, float]:
-    """The pack fight's rotation against one target of `health`: the hits it takes to kill and the seconds."""
-    slots = PACK.slots_at_level(SLOTS, LINES, CONSTANTS, level)
-    weapon = PACK.weapon_against_health(WEAPON, CONSTANTS)
-    mana = top = PACK.stat(LINES, CONSTANTS, CLASS, "max_mana", level)
-    ready = {slot: 0.0 for slot in PACK.ROTATION}
-    elapsed = since_basic = 0.0
-    hits = 0
-    while elapsed < PACK.FIGHT_LIMIT_SECONDS and health > 0.0:
-        since_basic += PACK.STEP_SECONDS
-        if since_basic >= 1.0 / weapon["speed"]:
-            since_basic -= 1.0 / weapon["speed"]
-            health -= weapon["damage"] * slots["Basic"]["damage"]
-            hits += 1
-            mana = min(top, mana + slots["Basic"]["mana_on_hit"])
-        for slot in PACK.ROTATION:
-            spec = slots.get(slot)
-            if health > 0.0 and spec and elapsed >= ready[slot] and mana >= spec["mana"]:
-                health -= weapon["damage"] * spec["damage"]
-                hits += 1
-                mana -= spec["mana"]
-                ready[slot] = elapsed + PACK.seconds_until_ready(spec, 1.0 / weapon["speed"])
-                break
-        mana = min(top, mana + PACK.stat(LINES, CONSTANTS, CLASS, "mana_regen", level) * PACK.STEP_SECONDS)
-        elapsed += PACK.STEP_SECONDS
-    return hits, elapsed
+    """The pack fight's rotation against one target of `health`: the hits it takes to kill and the seconds.
+
+    THE PACK FIGHT ITSELF, against one creature that strikes nothing, since 2026-12-16: this held its own copy of the
+    parallel rotation until then, so the corrected fight's one-action-at-a-time hold reaches it through `PACK.fight`.
+    Its rules are `PACK.FIGHT_MODEL` less the Imp's evasion, the Aura and the potion: the carrier is not an Imp, and
+    whether an Aura's tick draws a Thorns strike back is not measured here."""
+    counted: dict = {}
+    rules = PACK.FIGHT_MODEL - {"evasion", "aura", "potion"}
+    result = PACK.fight(CLASS, level=level, lines=LINES, slots=SLOTS, weapon=WEAPON, fight_model=rules, counted=counted,
+                        constants=dict(CONSTANTS, imp_count="1", imp_health=str(health), imp_damage="0"))
+    return sum(counted.values()), result["seconds"]
 
 
 def once_per_interval(times: tuple[float, ...], interval: float) -> list[float]:
@@ -228,8 +221,10 @@ def main() -> dict:
     print(f"  the owner's floor-1 Elite Brute (12 a strike back): {len(OWNERS_STRIKE_BACKS)} once per hit, "
           f"{len(kept)} once per {brute} s ({kept})")
     print()
-    print("  Every skill taken as single-target and creature evasion left out, as the pack test does; one area hit on N")
-    print("  carriers draws one strike back from each that is due.")
+    print(f"  The pack fight's rules: {sorted(PACK.FIGHT_MODEL) or 'parallel (every skill beside the basic swings)'};"
+          " creature evasion left out.")
+    print("  One target, so a skill's area reaches only it; one area hit on N carriers draws one strike back from each"
+          " that is due.")
     print()
     print(f"Done in {time.time() - started:.0f} seconds.")
     return results

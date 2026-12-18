@@ -121,9 +121,14 @@ def test_a_piece_records_where_it_arrived_and_the_seed_text_adds_it_only_when_kn
         assert (f"{who}.GearLevelAtDrop = 0; {who}.TierAtDrop = ACataclysmGameMode::DifficultyTierIn(GetWorld());"
                 in character), f"the weapon made at creation ({who}) does not record where it arrived"
     seed = flat(body(code(FORGE_CPP), "FString UCataclysmForge::ItemSeedText("))
-    assert ('return Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0 ? Text : Text + '
+    assert ('FString Out = Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0 ? Text : Text + '
             'FString::Printf(TEXT(";AtDrop=%d:%d"), Item.GearLevelAtDrop, Item.TierAtDrop);') in seed, (
         "the seed text adds where a piece arrived even at the defaults, moving every pinned forge draw")
+    # EMPIRE TREE SLICES 6 AND 7 adds the Rough Draft affix and the Exalted mark by the same rule: only when set.
+    assert "if (Item.HasRoughDraftAffix()) { const FCataclysmRolledAffix& Rough = Item.RoughDraftAffix; Out +=" in seed, (
+        "the seed text adds the Rough Draft affix even when the piece has none, moving every pinned forge draw")
+    assert 'if (Item.bExalted) { Out += TEXT(";Exalted=1"); } return Out;' in seed, (
+        "the seed text adds the Exalted mark even when the piece is not Exalted, moving every pinned forge draw")
 
 
 def test_the_two_nodes_are_built_and_the_screen_offers_no_dismantle_it_cannot_take() -> None:

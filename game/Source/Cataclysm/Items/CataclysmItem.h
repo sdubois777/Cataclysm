@@ -362,6 +362,48 @@ struct CATACLYSM_API FCataclysmItem
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Item")
 	int32 TierAtDrop = 0;
+
+	/**
+	 * Whether the piece is Exalted: every affix on it, the Rough Draft affix included, is worth its tier's maximum times
+	 * 1.5 (`UCataclysmItemValues::ExaltedHalves` halves) whatever its roll. Flawless Production and Residue Mastery
+	 * give a craft the chance (empire tree slices 6 and 7, 2026-12-17). The owner's text: "all rolls to +50 of their max
+	 * values"; the owner chose "50% above max", a fixed figure. ONE FLAG ON THE ITEM, NOT ONE PER AFFIX, so an affix added later
+	 * is Exalted too and no affix is an exception a player must find by testing (the coordinating session, 2026-12-17).
+	 *
+	 * A field with a default, so no schema version bump; a file without it reads as false.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Item")
+	bool bExalted = false;
+
+	/**
+	 * Rough Draft's affix, in a slot of its own beside the four: the owner's "5th affix" that "cannot be modified".
+	 * `Affix` is none when the piece has no such affix. Any crafted piece can gain one, however many of the four are
+	 * filled ("5th" names the slot; the coordinating session, 2026-12-17).
+	 *
+	 * HELD APART FROM `Affixes` ON PURPOSE. Rarity, the item's name, Imprint, dismantling, the merchant's four-affix
+	 * limit, Add Affix's limit and every per-affix forge button read `Affixes` as four at most. Kept apart, no craft can
+	 * reach it, and only what should see it reads it: the stat sum, the merchant's price, dismantle teaching, the tool
+	 * tip and the forge card. Last Epoch's sealed affix is the same shape: it moves "to a 5th affix slot", and "Sealed
+	 * affixes cannot be crafted on" (Maxroll's Last Epoch crafting guide).
+	 *
+	 * A field with a default, so no schema version bump; a file without it reads as none.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Item")
+	FCataclysmRolledAffix RoughDraftAffix;
+
+	/** Whether `RoughDraftAffix` holds an affix. */
+	bool HasRoughDraftAffix() const { return !RoughDraftAffix.Affix.IsNone(); }
+
+	/** The four affixes, then the Rough Draft affix when there is one: every affix whose value counts. */
+	TArray<FCataclysmRolledAffix> AffixesThatCount() const
+	{
+		TArray<FCataclysmRolledAffix> Out = Affixes;
+		if (HasRoughDraftAffix())
+		{
+			Out.Add(RoughDraftAffix);
+		}
+		return Out;
+	}
 };
 
 /**
@@ -546,6 +588,20 @@ public:
 	static constexpr int32 LowestHybridTier = HybridTierDrop + 1;
 
 	/**
+	 * AN EXALTED AFFIX IS WORTH ITS TIER'S MAXIMUM TIMES THIS, whatever its roll: the maximum at the piece's level and
+	 * hands, times 1.5, rounded once with a half going up. The owner's text: "all rolls to +50 of their max values"; the
+	 * owner chose "50% above max". Diablo IV's Greater Affix has the same shape: the maximum possible value plus 50%.
+	 * Held as whole halves, 3 halves being 1.5, so the rounding is exact in integers (`ExaltedWhole`).
+	 */
+	static constexpr int32 ExaltedHalves = 3;
+
+	/** The per cent above the maximum an Exalted affix is worth: 50. For the words that say so. */
+	static constexpr int32 ExaltedPercentAbove = (ExaltedHalves - 2) * 50;
+
+	/** A tier's maximum, Exalted: `High` times `ExaltedHalves` halves, a half going up. Every value is at least zero. */
+	static int32 ExaltedWhole(int32 High) { return (High * ExaltedHalves + 1) / 2; }
+
+	/**
 	 * A +0 whole number at an upgrade level: multiplied in whole hundredths
 	 * and rounded once, a half going up. Always from the +0 number, never
 	 * from the level below, so rounding never compounds. A two-handed weapon
@@ -583,7 +639,8 @@ public:
 	 * never a value, so the new ranges need no save migration.
 	 */
 	static float AffixValue(const FCataclysmAffixRow& Affix, int32 Tier,
-							float Roll, int32 GearLevel, bool bTwoHanded = false);
+							float Roll, int32 GearLevel, bool bTwoHanded = false,
+							bool bExalted = false);
 
 	/**
 	 * One half of a hybrid at a hybrid tier: that half's own affix at tier
@@ -595,7 +652,8 @@ public:
 	 * clamp when the value is read, with no save step.
 	 */
 	static float HybridHalfValue(const FCataclysmAffixRow& Half, int32 HybridTier,
-								 float Roll, int32 GearLevel, bool bTwoHanded = false);
+								 float Roll, int32 GearLevel, bool bTwoHanded = false,
+								 bool bExalted = false);
 
 	/**
 	 * An implicit's value: its whole +0 value (the base row's ImplicitNAtZero)

@@ -286,7 +286,14 @@
 					"Kills": 0,
 					"bMadeAtCreation": false,
 					"GearLevelAtDrop": 0,
-					"TierAtDrop": 4
+					"TierAtDrop": 4,
+					"bExalted": false,
+					"RoughDraftAffix": {
+						"Affix": "None",
+						"Tier": 1,
+						"Roll": 1,
+						"DamageTypes": []
+					}
 				},
 				"Material": "None",
 				"MaterialQuantity": 0,
@@ -314,7 +321,14 @@
 					"Kills": 0,
 					"bMadeAtCreation": false,
 					"GearLevelAtDrop": -1,
-					"TierAtDrop": 0
+					"TierAtDrop": 0,
+					"bExalted": false,
+					"RoughDraftAffix": {
+						"Affix": "None",
+						"Tier": 1,
+						"Roll": 1,
+						"DamageTypes": []
+					}
 				},
 				"Material": "None",
 				"MaterialQuantity": 0,
