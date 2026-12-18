@@ -4987,12 +4987,17 @@ class TestEnchantmentEffects:
         assert out[0]["ConditionValue"] == 30.0
         assert out[0]["Action"] == "health"
 
-    def test_an_action_row_carrying_a_scale_is_still_refused(self, tmp_path):
-        # A SCALE SIZES A STAT'S MODIFIER and an action has no stat, so this one
-        # stays refused while the condition beside it does not.
-        with pytest.raises(gen.DataError, match="an action has no stat"):
-            gen.enchantment_effects(self.book(tmp_path, [self.action_row(
-                {"Scale": "momentum_stacks", "Scale Step": 1})]))
+    def test_an_action_row_may_carry_a_scale(self, tmp_path):
+        # THIS WAS A REFUSAL AND IS NOW A PERMISSION. It was refused while the
+        # game dropped a scale on a pool action. Since the new-code drawbacks'
+        # slice 3 (2026-12-18) `ApplyPoolAction` multiplies the amount by it,
+        # so the row's scale, step and cap are carried through.
+        out = gen.enchantment_effects(self.book(tmp_path, [self.action_row(
+            {"Scale": "momentum_stacks", "Scale Step": 1})]))
+
+        assert out[0]["Scale"] == "momentum_stacks"
+        assert out[0]["ScaleStep"] == 1.0
+        assert out[0]["Action"] == "health"
 
     def test_an_action_row_may_carry_required_tags(self, tmp_path):
         # TWO ROWS ARE SCOPED: "melee kills" and "strike skills ... on hit".
@@ -5051,11 +5056,6 @@ class TestEnchantmentEffects:
         with pytest.raises(gen.DataError, match="carries no amount"):
             gen.enchantment_effects(self.book(tmp_path, [self.action_row(
                 {"Action Event": "block", "Fraction Of": "event_amount"})]))
-
-    def test_an_action_row_carrying_a_scale_is_refused(self, tmp_path):
-        with pytest.raises(gen.DataError, match="would be dropped without"):
-            gen.enchantment_effects(self.book(tmp_path, [self.action_row(
-                {"Scale": "momentum_stacks", "Scale Step": 1})]))
 
     def test_the_event_vocabulary_is_the_clocks_plus_the_five_with_none(self):
         # THE CLOCK HALF IS STILL DERIVED, so a clock added later cannot be
