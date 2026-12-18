@@ -62,6 +62,11 @@ Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 mer
   tests=10396, failures=0, errors=0, skipped=10.
 - Development 618563197 merged after the window: it changes one C++ test file, `CataclysmPassiveTreeTests.cpp`, and
   adds no test, so the Unreal figures above stand. The three Python files that read it: `53 passed`.
+- Development 2c8f5f0e6 (#3428, the forge and merchant screens) merged after that, as eccf5981b. It adds 12 Unreal
+  tests of its own and was not compiled or run on this branch; the Unreal figures above were measured on base
+  02f0da2f5 and stay as measured. The only file both it and this slice change is this one, the merge's one conflict,
+  resolved as development's file with this entry first. The 286 Python files that read what it brought:
+  `5866 passed, 6 skipped`; JUnit tests=5872, failures=0, errors=0, skipped=6.
 - `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
 - Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
   `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
