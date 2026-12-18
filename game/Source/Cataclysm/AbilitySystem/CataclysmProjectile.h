@@ -1369,6 +1369,14 @@ private:
 	TWeakObjectPtr<const UGameplayAbility> FiringSkill;
 
 	/**
+	 * The use of `FiringSkill` that fired this, copied when it is fired because the next use renumbers the skill before
+	 * this lands. 0 for a projectile no skill template fired. Every blow it deals carries it
+	 * (`FCataclysmHitDelivery::UseNumber`): "Each of your skills hits at most one enemy per use" (D1-1, the new-code
+	 * drawbacks' slice 1, 2026-12-18). A chain, a fork or a return is this same projectile, so it keeps the number.
+	 */
+	int32 UseNumber = 0;
+
+	/**
 	 * The row of the skill that fired it, captured when it was fired, or None. Issue #2764, slice 2a. Its blows carry it
 	 * (`FCataclysmHitDelivery::SkillRowWithNoSkill`) and so do its burn and its stated ailment, so a shot that lands after
 	 * its firing skill's one-use grant was removed -- a trap's rack axe, a gadget's last bolt -- still scales by that

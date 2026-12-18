@@ -140,6 +140,17 @@ static TAutoConsoleVariable<float> CVarCataclysmSkillAilmentRoll(
 	TEXT("Pins the roll of a skill row's AilmentChance, 0-100. -1 rolls normally. 0 lands it whenever there is any chance."),
 	ECVF_Default);
 
+/**
+ * Pins the draw of a use's aim offset, "Your skills fire up to 15-30 degrees away from where you aim, at random" (D3-4,
+ * the new-code drawbacks' slice 1, 2026-12-18): 0 turns the aim by the whole angle one way, 100 by the whole angle the
+ * other, 50 not at all. -1, the default, draws at random. See `UCataclysmSkillTemplate::DrawThisUsesAimOffset`.
+ */
+static TAutoConsoleVariable<float> CVarCataclysmAimOffsetRoll(
+	TEXT("Cataclysm.AimOffsetRoll"),
+	-1.0f,
+	TEXT("Pins the aim offset draw, 0-100: 0 the whole angle one way, 100 the other, 50 none. -1 draws at random."),
+	ECVF_Default);
+
 static TAutoConsoleVariable<int32> CVarCataclysmSkillEffectPick(
 	TEXT("Cataclysm.SkillEffectPick"),
 	-1,
@@ -398,6 +409,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// block that takes what a row rolled.
 	ThisUseHitsAllWithinCm = 0.0f;
 
+	// A NEW USE, NUMBERED AND AIMED, BEFORE ANYTHING READS THE AIM: the skill-use announcement below reads it. The new-code
+	// drawbacks' slice 1 (2026-12-18): D1-1 and D3-4. See `BeginANewUse`.
+	BeginANewUse();
+
 	// AND EVERY USE BEGINS HAVING SPENT NO FERVOUR, its last use's mark taken off before the commit reads the tags. The
 	// Death finish slice A (2026-11-26): the commit below adds what a cost takes (`FervourPaidThisCommit`), Soul Fuel adds
 	// its spend, and the mark goes back on after both for a use that spent any.
@@ -482,6 +497,19 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		const FVector AimedAt = AimPoint();
 		UCataclysmCombatEvents::NoteSkillUsed(Avatar(), SkillName, SkillTags, GetDesignedSlot(), &AimedAt,
 											  /*bHasCooldown=*/GetBaseCooldown() > 0.0f);
+
+		// AND THE LAST SKILL USED IS THIS ONE, for "You cannot use the same skill twice in a row" (D1-2). A paid use of
+		// any slot but the basic attack, which is not a skill use (Q1, ruled 2026-09-14): a basic attack between two
+		// uses of one skill neither counts nor clears the record. Written whether or not the row is held, so putting
+		// it on mid-fight refuses the skill just used.
+		if (GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack)
+		{
+			if (UCataclysmAbilitySystemComponent* Recording =
+					Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+			{
+				Recording->NoteSkillUsedLast(Handle);
+			}
+		}
 
 		PayHealthCost();
 	}
@@ -1514,18 +1542,23 @@ FString UCataclysmSkillTemplate::PressRefusalLine(const UAbilitySystemComponent*
 
 	// AND, FOR A TRAP SKILL, WHETHER ITS TRAP CAN BE PLACED, which `CanActivateAbility` asks since the Saboteur
 	// rework's slice (a) (2026-12-02): its reserve against the pool's room.
+	// AND "THE SAME SKILL TWICE IN A ROW" (D1-2), said only when it refuses, so every line written before it existed reads
+	// as it did.
+	const FString RepeatPart = RefusedAsTheSameSkillTwice(AbilitySystem, GetCurrentAbilitySpecHandle())
+		? FString(TEXT("; refused as the same skill twice in a row")) : FString();
+
 	const FString TrapPart = Params.bPlacesTrap
 		? FString::Printf(TEXT("; trap reserving %.0f can be placed %s"),
 						  ACataclysmMinion::SkillTrapReserveFor(Who, RowForItsTrap().Slot),
 						  YesNo(ACataclysmMinion::RowTrapCanBePlaced(Who, RowForItsTrap().Slot)))
 		: FString();
 
-	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s%s"),
+	return FString::Printf(TEXT("%s in %s: %s; %s; %s; locked %s; cannot act %s; feared %s; weapon planted %s%s%s"),
 						   *SkillName, *CataclysmAbilitySlots::Tag(Slot).ToString(),
 						   *FervourFiguresFor(AbilitySystem, Who, FervourCostFor(AbilitySystem)), *CostPart,
 						   *ChargesPart, YesNo(bLocked), YesNo(Who && UCataclysmSkillEffects::CannotAct(Who)),
 						   YesNo(Who && UCataclysmFear::IsFeared(Who)),
-						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr), *TrapPart);
+						   YesNo(Who && ACataclysmPlantedWeapon::HeldBy(Who) != nullptr), *TrapPart, *RepeatPart);
 }
 
 bool UCataclysmSkillTemplate::CanActivateAbility(
@@ -1637,6 +1670,17 @@ bool UCataclysmSkillTemplate::CanActivateAbility(
 				return false;
 			}
 		}
+	}
+
+	// "YOU CANNOT USE THE SAME SKILL TWICE IN A ROW" (D1-2, the new-code drawbacks' slice 1, 2026-12-18), beside the lock
+	// and for its reason: a refusal the player is shown on the bar. NOT FOR A FREE REPEAT, which is no use of the
+	// player's (it raises no skill use and records none), so a row that repeats a skill still repeats it. `bFreeRepeat`
+	// and not `FreeRepeatCastBy`, which only a cast in the player's name sets: Follow Through's repeat sets neither
+	// caster nor a new instance, only this flag.
+	if (!bFreeRepeat
+		&& RefusedAsTheSameSkillTwice(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr, Handle))
+	{
+		return false;
 	}
 
 	// A STUNNED, KNOCKED-DOWN OR FEARED CHARACTER USES NO SKILL, BY ANY ROUTE. Issue #1627, ruled 2026-10-27 by the
@@ -3676,6 +3720,68 @@ ACataclysmMinion* UCataclysmSkillTemplate::LeaveTrapAt(const FVector& Where)
 
 FVector UCataclysmSkillTemplate::AimPoint() const
 {
+	const FVector Aimed = AimPointAsAimed();
+
+	// A FREE REPEAT FIRES WHERE ITS SOURCE FIRED, which was already turned; a use with no offset is not turned at all.
+	if (bFreeRepeat || FMath::IsNearlyZero(ThisUseAimOffsetDegrees))
+	{
+		return Aimed;
+	}
+
+	// TURNED ABOUT WHERE THE USE IS CAST FROM, along the ground, keeping its distance and its height: the shot goes
+	// as far as it would have, the stated angle off the line it would have taken. D3-4.
+	const FVector Origin = CastOrigin();
+	const FVector Along(Aimed.X - Origin.X, Aimed.Y - Origin.Y, 0.0);
+	if (Along.IsNearlyZero())
+	{
+		return Aimed;
+	}
+	const FVector Turned = Along.RotateAngleAxis(ThisUseAimOffsetDegrees, FVector::UpVector);
+	return FVector(Origin.X + Turned.X, Origin.Y + Turned.Y, Aimed.Z);
+}
+
+void UCataclysmSkillTemplate::DrawThisUsesAimOffset()
+{
+	ThisUseAimOffsetDegrees = 0.0f;
+	if (GetDesignedSlot() == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return;
+	}
+	const UCataclysmAbilitySystemComponent* Aiming =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const float Most = Aiming
+		? FMath::Clamp(Aiming->StatForSkill(FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f),
+					   0.0f, 180.0f)
+		: 0.0f;
+	if (Most <= 0.0f)
+	{
+		return;
+	}
+	const float Pinned = CVarCataclysmAimOffsetRoll.GetValueOnGameThread();
+	const float Share = Pinned >= 0.0f ? FMath::Clamp(Pinned, 0.0f, 100.0f) / 100.0f : FMath::FRand();
+	ThisUseAimOffsetDegrees = FMath::Lerp(-Most, Most, Share);
+}
+
+void UCataclysmSkillTemplate::BeginANewUse()
+{
+	UCataclysmAbilitySystemComponent* Using =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	UseNumber = Using ? Using->BeginAUse() : 0;
+	DrawThisUsesAimOffset();
+}
+
+bool UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice(const UAbilitySystemComponent* AbilitySystem,
+														 FGameplayAbilitySpecHandle Handle) const
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	return Cataclysm && GetDesignedSlot() != ECataclysmAbilitySlot::BasicAttack
+		&& Cataclysm->IsTheLastSkillUsed(Handle)
+		&& Cataclysm->StatForSkill(FName(UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat), SkillTags, 0.0f)
+			   > 0.0f;
+}
+
+FVector UCataclysmSkillTemplate::AimPointAsAimed() const
+{
 	// FOLLOW THROUGH'S REPEAT IS AIMED AT THE ENEMY IT WAS MADE FOR, never at the
 	// cursor. Issue #1515, ruled 2026-09-24.
 	if (bFreeRepeat)
@@ -3835,6 +3941,51 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		return 0.0f;
 	}
 
+	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a use whose
+	// user holds the row strikes one enemy of those in reach -- the one it has already struck, if it is among them, and
+	// otherwise the NEAREST to the user (Q4). `ApplyHit` refuses every other blow of the use as well; choosing here is
+	// what makes the one struck the nearest rather than whichever the search listed first, and what makes the attack
+	// count one enemy struck together rather than all of those in reach.
+	TArray<AActor*> TheOneEnemy;
+	const UCataclysmAbilitySystemComponent* Striker =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const bool bOneEnemyPerUse = Striker && UseNumber > 0
+		&& Striker->StatForSkill(FName(UCataclysmAbilitySystemComponent::OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f;
+	if (bOneEnemyPerUse)
+	{
+		const AActor* Already = Striker->EnemyStruckInUse(UseNumber);
+		AActor* Chosen = nullptr;
+		double ChosenDistanceSquared = TNumericLimits<double>::Max();
+		for (AActor* Candidate : Targets)
+		{
+			if (!Candidate)
+			{
+				continue;
+			}
+			if (Already)
+			{
+				if (Candidate == Already)
+				{
+					Chosen = Candidate;
+					break;
+				}
+				continue;
+			}
+			const double DistanceSquared = FVector::DistSquared(Self->GetActorLocation(), Candidate->GetActorLocation());
+			if (DistanceSquared < ChosenDistanceSquared)
+			{
+				ChosenDistanceSquared = DistanceSquared;
+				Chosen = Candidate;
+			}
+		}
+		if (!Chosen)
+		{
+			return 0.0f;
+		}
+		TheOneEnemy.Add(Chosen);
+	}
+	const TArray<AActor*>& Struck = bOneEnemyPerUse ? TheOneEnemy : Targets;
+
 	const float Percent = DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent();
 
 	// THIS SKILL'S OWN CRITICAL STRIKE CHANCE TRAVELS WITH EVERY BLOW IT DEALS.
@@ -3879,6 +4030,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// AND THIS SKILL ITSELF, SO WHAT IT HITS CAN NAME IT. Issue #41, slice 4.
 	// Carried on the effect context; see `FCataclysmHitDelivery::Skill`.
 	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber; // D1-1: this use's blow.
 
 	// AND WHERE THIS USE WAS CAST FROM, when a free start was given a place: a gadget's copy. Ruled 2026-10-14. The
 	// distance to the target is then measured from there; see `FCataclysmHitDelivery::bStruckFromAPoint`.
@@ -3890,7 +4042,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// progress -- `HitScaled` begins one for a whole Consume split -- so every
 	// caller that deals its group in one call counts these targets. Counted and
 	// paid before the first blow is priced.
-	const bool bBeganAttack = BeginAttackOn(Targets);
+	const bool bBeganAttack = BeginAttackOn(Struck);
 	ON_SCOPE_EXIT
 	{
 		if (bBeganAttack)
@@ -3930,7 +4082,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	// Fervour the Ravager's starting node pays for each. Issue #1515.
 	int32 EnemiesHitForFervour = 0;
 
-	for (AActor* Target : Targets)
+	for (AActor* Target : Struck)
 	{
 		// WHICH SIDE THIS BLOW CAME FROM, ASKED BEFORE IT LANDS. Three Dagger
 		// rows want the answer and each wants it for something different: a
@@ -4252,6 +4404,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 	Delivery.MetresCharged = BlowMetresCharged;
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
 	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
 	Delivery.StruckFromPoint = FreeRepeatOrigin;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
@@ -4314,6 +4467,7 @@ float UCataclysmSkillTemplate::StrikeTheWearerInItsDeployablesBlast(AActor* Wear
 	Delivery.MetresCharged = BlowMetresCharged;
 	Delivery.ChargeRangeMetres = BlowChargeRangeMetres;
 	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber; // D1-1: as the swing's own blow, field for field (R4).
 	Delivery.bStruckFromAPoint = bFreeRepeatHasOrigin;
 	Delivery.StruckFromPoint = FreeRepeatOrigin;
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
@@ -4866,6 +5020,7 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target)
 	FCataclysmHitDelivery ImpactDelivery;
 	ImpactDelivery.CritChancePercent = CritChancePercent;
 	ImpactDelivery.Skill = this;
+	ImpactDelivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	const float Sent = UCataclysmSkillEffects::ApplyHit(Self, Target, Params.WallImpactPercent, SkillTags,
 														ImpactDelivery);
 	++WallImpactsStruck;

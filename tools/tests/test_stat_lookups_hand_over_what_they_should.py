@@ -321,6 +321,23 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # THE NEW-CODE DRAWBACKS' SLICE 1 (2026-12-18): D1-1, D1-2 and D3-4, three flags or figures read with the skill's
+    # own tags and nothing else, each as a rule of one use rather than of a blow's damage.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(OneEnemyPerUseStat), SkillTags, 0.0f'):
+        "whether a use may strike only one enemy, read on the striker with the blow's skill tags before the blow is "
+        "dealt; it decides whether there is a blow, so nothing of the blow is in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::OneEnemyPerUseStat), SkillTags, 0.0f'):
+        "the same flag, read by the sweep to choose the use's one enemy before any blow is built",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat), SkillTags, 0.0f'):
+        "whether the skill last used is refused, read with the skill's tags as a press is judged; no use, blow or "
+        "target exists yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f'):
+        "the largest angle a use's aim is turned by, read with the skill's tags as the use begins; no blow or target "
+        "is in hand",
     # ISSUE #3098: `Given` in `UCataclysmShapeParamRows`, whether a `shape_<key>_<word>` row reaches a skill, asked with
     # the skill's own tags as a use begins (`PreActivate`) or when a reader outside a use asks `CurrentParams`.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
