@@ -71,6 +71,45 @@ ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f
 it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
 Neither merge has run in Unreal with this slice.
 
+---
+
+## 2026-12-18 — A build, an editor run or a package on an engine other than the machine's is refused
+
+**Affects:** `tools/unreal_lock.py` (the engine marker file and its `engine` command), `tools/unreal_build.py` (`engine_version`, `engine_refusal`, `refuse_a_different_engine`, called by `build` and `run_automation_tests`), `tools/run_editor_python.py` (`check_preconditions`), `tools/package_game.py` (`main`), `tools/tests/conftest.py`.
+
+### Why
+
+The project is moving from Unreal Engine 5.8 to 5.9 (the migration plan the coordinating session approved on 2026-12-18). UnrealBuildTool names its build lock from the engine's install path, so a 5.8 build and a 5.9 build take different locks and neither waits for the other. Each checkout builds with the engine its own `tools/unreal_build.py` names. During the switch, a checkout that has not merged development would build with 5.8 while others build with 5.9.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Guard, or a freeze rule alone | A guard, landed on development while it is still on 5.8, so every branch that merges development carries it before the switch | The coordinating session, 2026-12-18 |
+| Where the machine's engine is recorded | `cataclysm-unreal-engine.txt`, beside the editor lock in the shared git directory, so every worktree reads one file. `python tools/unreal_lock.py engine set 5.9` writes it, `engine clear` removes it, `engine` shows it; each change is appended to `cataclysm-unreal-engine.log` | This change |
+| How a checkout's engine is known | The `Major.Minor` in `Engine/Build/Build.version` of the install `ENGINE_ROOT` names, because that install is what builds | This change |
+| What is refused | A build, an automation test run, an editor script and a package, each before it starts | This change |
+| No marker | Nothing is refused. That is the state until the coordinating session writes it at the switch | This change |
+| A marker and an engine whose version cannot be read, or an empty marker | Refused, as an unreadable editor lock counts as held | This change |
+| Tests | `tools/tests/conftest.py` points every test at a marker path that does not exist, so no test passes or fails by what the machine's marker says | This change |
+
+A checkout that never merged this change is not guarded. Calling `Build.bat` directly also skips the guard.
+
+### Sources
+
+None outside the project. This is build tooling, not a game mechanic.
+
+### Evidence
+
+`tools/tests/test_a_build_on_another_engine_is_refused.py`: 14 passed. Each refusal was proved with `tools/prove_guard.py` `break_and_run`, removing it, on 2026-12-18; every case printed PROVED, with one named failure with the break in and 14 passed with it out:
+
+| Break | The test that failed |
+| :-- | :-- |
+| `build` no longer calls the refusal | `test_a_build_on_another_engine_is_refused_before_it_starts` |
+| `run_automation_tests` no longer calls it | `test_a_test_run_on_another_engine_is_refused_before_the_editor_starts` |
+| `check_preconditions` no longer calls it | `test_an_editor_script_on_another_engine_is_refused` |
+| `package_game.main` no longer calls it | `test_a_package_on_another_engine_is_refused` |
+| An unreadable engine version is allowed | `test_an_engine_whose_version_cannot_be_read_is_refused_when_there_is_a_marker` |
 
 ---
 
