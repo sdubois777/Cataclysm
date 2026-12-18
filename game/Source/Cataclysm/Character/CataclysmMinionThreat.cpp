@@ -302,9 +302,9 @@ AActor* UCataclysmMinionThreat::RetaliationTargetFor(const AActor* Player)
 	{
 		return nullptr;
 	}
-	if (AActor* Kept = StillRetaliatedAgainst(Record->Target, Record->TargetHitSeconds, Player))
+	if (AActor* Held = StillRetaliatedAgainst(Record->Target, Record->TargetHitSeconds, Player))
 	{
-		return Kept;
+		return Held;
 	}
 	if (AActor* Next = StillRetaliatedAgainst(Record->Latest, Record->LatestHitSeconds, Player))
 	{
