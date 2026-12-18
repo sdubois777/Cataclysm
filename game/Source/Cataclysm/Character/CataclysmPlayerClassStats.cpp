@@ -331,6 +331,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// skill's cost, read by UCataclysmGameplayAbility::PoolPaying. Ruled
 		// 2026-10-06: "Skills can spend HP instead of mana at a 3:1 ratio".
 		TEXT("skill_cost_paid_from_health_when_short"),
+		// "Each of your skills hits at most one enemy per use" (D1-1), a flag read
+		// by UCataclysmAbilitySystemComponent::MayStrikeInThisUse and
+		// UCataclysmSkillTemplate::HitEveryTarget. The new-code drawbacks'
+		// slice 1, 2026-12-18.
+		TEXT("one_enemy_per_use"),
+		// "You cannot use the same skill twice in a row" (D1-2), a flag read by
+		// UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice. The same slice.
+		TEXT("same_skill_twice_refused"),
+		// "Your skills fire up to 15-30 degrees away from where you aim, at
+		// random" (D3-4), the largest angle in degrees, read by
+		// UCataclysmSkillTemplate::DrawThisUsesAimOffset. The same slice.
+		TEXT("aim_offset_degrees"),
 		// The flags by which the movement skill and the ultimate use themselves whenever they are ready (D1-4, D2-1, the
 		// new-code drawbacks' slice 3, 2026-12-18), read by
 		// UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself. No gameplay attribute and no base.

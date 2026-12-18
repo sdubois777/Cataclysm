@@ -443,6 +443,9 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 		// Armor Piercing Bolt (issue #2972, slice WS4a, `ArmourIgnored`). Nought for every other row.
 		Projectile->ArmourIgnoredPercent = Firing->Params.ArmourIgnoredPercent;
 
+		// AND THE USE THAT FIRED IT, for "Each of your skills hits at most one enemy per use" (D1-1). See `UseNumber`.
+		Projectile->UseNumber = Firing->UseNumber;
+
 		// AND THE SKILL'S RANGE WITH ITS INCREASES, read now while the use is live, for the line `Finish` logs: a shot
 		// given less than this was sent short of its skill's range. The owner's report of 2026-12-02.
 		Projectile->ScaledRangeAtFireCm = Firing->ScaledRangeCm();
@@ -1144,6 +1147,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 
 	// AND THE SKILL THAT FIRED IT, kept since it was fired. Issue #41, slice 4.
 	Delivery.Skill = FiringSkill;
+	Delivery.UseNumber = UseNumber; // D1-1: the blow of the use that fired it.
 	// AND ITS ROW, for when that skill has gone. Issue #2764, slice 2a.
 	Delivery.SkillRowWithNoSkill = FiringSkillRow;
 
@@ -1425,6 +1429,7 @@ void ACataclysmProjectile::StrikeTheWearerInItsBlast(AActor* Wearer, int32 Conta
 	Delivery.NamedArmorPenetrationPercent = ArmourIgnoredPercent;
 	Delivery.SkillHealthCostPercent = SkillHealthCostPercent;
 	Delivery.Skill = FiringSkill;
+	Delivery.UseNumber = UseNumber; // D1-1: the blow of the use that fired it.
 	Delivery.SkillRowWithNoSkill = FiringSkillRow;
 	Delivery.CastBy = CastBy;
 	Delivery.SkillTagsWithNoSkill = FiringSkill.IsStale() ? &SkillTags : nullptr;

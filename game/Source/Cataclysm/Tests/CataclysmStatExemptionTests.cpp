@@ -20326,6 +20326,130 @@ namespace CataclysmStatExemptionTest
 					  Changed());
 	}
 
+	/** One flat row of `Stat` on `System`, its whole stat line, for the three probes below. */
+	void HoldOnlyFlat(UCataclysmAbilitySystemComponent* System, const TCHAR* Stat, float Value)
+	{
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::GearAffix;
+		Flat.Value = Value;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		System->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	/**
+	 * `one_enemy_per_use`, read by `UCataclysmAbilitySystemComponent::MayStrikeInThisUse`. The new-code drawbacks' slice
+	 * 1, 2026-12-18 (D1-1). A use that has struck one enemy may strike a second only without the stat.
+	 */
+	void ProbeOneEnemyPerUse(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto SecondEnemyStruck = [World](bool bHeld)
+		{
+			FScopedFighter Striker(World, /*AttackDamage=*/0.0f);
+			FScopedFighter First(World, /*AttackDamage=*/0.0f);
+			FScopedFighter Second(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Striker.AbilitySystem, UCataclysmAbilitySystemComponent::OneEnemyPerUseStat, 1.0f);
+			}
+			const int32 Use = Striker.AbilitySystem->BeginAUse();
+			Striker.AbilitySystem->MayStrikeInThisUse(Use, First.Actor, FGameplayTagContainer());
+			return Striker.AbilitySystem->MayStrikeInThisUse(Use, Second.Actor, FGameplayTagContainer());
+		};
+
+		Test.TestTrue(TEXT("without one_enemy_per_use a use strikes a second enemy"), SecondEnemyStruck(false));
+		Test.TestFalse(TEXT("and with it the use does not, so MayStrikeInThisUse really reads it"),
+					   SecondEnemyStruck(true));
+	}
+
+	/**
+	 * `same_skill_twice_refused`, read by `UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice`. The same slice (D1-2).
+	 * The skill last used is refused only with the stat.
+	 */
+	void ProbeSameSkillTwiceRefused(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Refused = [&Test, World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			UCataclysmAbilitySystemComponent* System = Fighter.AbilitySystem;
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Fighter.Actor);
+			FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+			const UCataclysmSkillTemplate* Strike =
+				Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Test.TestNotNull(TEXT("a strike"), Strike))
+			{
+				return false;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat, 1.0f);
+			}
+			System->NoteSkillUsedLast(Handle);
+			return Strike->RefusedAsTheSameSkillTwice(System, Handle);
+		};
+
+		Test.TestFalse(TEXT("without same_skill_twice_refused the skill just used is not refused"), Refused(false));
+		Test.TestTrue(TEXT("and with it it is, so RefusedAsTheSameSkillTwice really reads it"), Refused(true));
+	}
+
+	/**
+	 * `aim_offset_degrees`, read by `UCataclysmSkillTemplate::DrawThisUsesAimOffset`. The same slice (D3-4). With the
+	 * draw pinned to its most, the use is turned by the whole stated angle, and by nothing without the stat.
+	 */
+	void ProbeAimOffsetDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedAimOffsetRoll Most(100.0f);
+
+		const auto Turned = [&Test, World](float Held)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			UCataclysmAbilitySystemComponent* System = Fighter.AbilitySystem;
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Fighter.Actor);
+			FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+			UCataclysmSkillTemplate* Strike = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Test.TestNotNull(TEXT("a strike"), Strike))
+			{
+				return -1.0f;
+			}
+			if (Held > 0.0f)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::AimOffsetDegreesStat, Held);
+			}
+			Strike->DrawThisUsesAimOffset();
+			return Strike->ThisUseAimOffsetDegrees;
+		};
+
+		Test.TestEqual(TEXT("without aim_offset_degrees a use is not turned"), Turned(0.0f), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and with 30 of it, drawn at its most, it is turned 30 degrees, so DrawThisUsesAimOffset "
+							"really reads it"),
+					   Turned(30.0f), 30.0f, 0.001f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -20347,6 +20471,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("shield_break_destroys_minion_every_seconds"), &ProbeShieldWard},
 			{TEXT("skill_cost_paid_from_energy_shield"), &ProbeCostPaidFromShield},
 			{TEXT("skill_cost_paid_from_health"), &ProbeCostPaidFromHealth},
+			{TEXT("one_enemy_per_use"), &ProbeOneEnemyPerUse},
+			{TEXT("same_skill_twice_refused"), &ProbeSameSkillTwiceRefused},
+			{TEXT("aim_offset_degrees"), &ProbeAimOffsetDegrees},
 			{TEXT("skill_cost_paid_from_health_when_short"), &ProbeCostPaidFromHealthWhenShort},
 			{TEXT("movement_skill_uses_itself_when_ready"), &ProbeMovementSkillUsesItself},
 			{TEXT("ultimate_uses_itself_when_ready"), &ProbeUltimateUsesItself},

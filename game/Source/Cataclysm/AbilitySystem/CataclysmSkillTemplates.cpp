@@ -7559,6 +7559,7 @@ void UCataclysmMovementSkill::HitWhatThePathCrossed(const TArray<AActor*>& Cross
 	FCataclysmHitDelivery PathDelivery;
 	PathDelivery.CritChancePercent = CritChancePercent;
 	PathDelivery.Skill = this;
+	PathDelivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	for (AActor* OnThePath : Crossed)
 	{
 		// The skill's own blow came first and may have killed it.
@@ -7681,6 +7682,7 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 	FCataclysmHitDelivery BlastDelivery = FCataclysmHitDelivery::Area();
 	BlastDelivery.CritChancePercent = CritChancePercent;
 	BlastDelivery.Skill = this;
+	BlastDelivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	BlastDelivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
 	BlastDelivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
 
@@ -12638,6 +12640,10 @@ void UCataclysmAuraSkill::StopHelpingEveryone()
 
 void UCataclysmAuraSkill::PulseTick()
 {
+	// EACH PULSE AFTER THE FIRST IS A USE OF ITS OWN (Q4 of the new-code drawbacks' slice 1, 2026-12-18): "Each of your
+	// skills hits at most one enemy per use" lets each pulse strike one enemy, rather than a switched-on aura striking
+	// one enemy for as long as it stays on. The first pulse is the switching on's own use.
+	BeginANewUse();
 	Pulse();
 }
 
