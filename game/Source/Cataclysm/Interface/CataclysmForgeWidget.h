@@ -453,6 +453,14 @@ private:
 	void ComposeAffixViewRows();
 	void ComposeSocketViewRows();
 
+	/**
+	 * "RESIDUE OPTION" and the Chaos Stabilizer's and the Tainted Shards' rows, on or off, after the action rows of every
+	 * view whose crafts add residue -- the Forge's affix view, the Jeweler's and the Enchanter's -- as `8_forge_affix.png`
+	 * draws it. Each reads and writes the one `Options`, so every tab shows what the next craft will use (the coordinating
+	 * session's ruling, 2026-12-18: a toggle on one tab must not change another tab's craft unseen).
+	 */
+	void AddResidueOptionRows();
+
 	/** The actions column's head on the bound widgets. */
 	void DrawViewHead();
 

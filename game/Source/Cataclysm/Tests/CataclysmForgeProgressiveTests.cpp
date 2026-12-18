@@ -683,4 +683,242 @@ bool FCataclysmForgeProgressiveGoneTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmForgeProgressiveTest
+{
+	/**
+	 * The helm with a Defense socket holding Of Life and an empty Utility socket, carried with Of Urgency, a Setting Agent
+	 * and two Chaos Stabilizers, chosen on a fresh screen: every residue option test's scene.
+	 */
+	UCataclysmForgeWidget* MakeStabilizerScreen(const FProgressiveScene& Scene)
+	{
+		FCataclysmItem Helm = ProgressiveHelm();
+		FCataclysmSocket& Filled = Helm.Sockets.AddDefaulted_GetRef();
+		Filled.Type = ECataclysmSocketType::Defense;
+		Filled.Gem = FName(TEXT("Gem_Of_Life"));
+		Filled.GemRarity = ECataclysmRarity::Superb;
+		Helm.Sockets.AddDefaulted_GetRef().Type = ECataclysmSocketType::Utility;
+		const int32 Cell = Scene.Bag()->AddItem(Helm);
+		Scene.Bag()->AddGems(FName(TEXT("Gem_Of_Urgency")), ECataclysmRarity::Superb, 1);
+		Scene.Bag()->AddMaterial(FName(UCataclysmForge::SettingAgentRow), 1);
+		Scene.Bag()->AddMaterial(FName(UCataclysmForge::ChaosStabilizerRow), 2);
+		UCataclysmForgeWidget* Screen = MakeProgressiveScreen(Scene);
+		if (Screen)
+		{
+			Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+		}
+		return Screen;
+	}
+
+	/** The Chaos Stabilizer's row as the tab shown now draws it: -1 if absent, 0 off, 1 on. */
+	int32 StabilizerShownOn(const UCataclysmForgeWidget& Screen)
+	{
+		const FName Stabilizer = UCataclysmForgeLayout::StabilizerButtonName();
+		const FCataclysmCraftRow* Row = Screen.RowsShown().FindByPredicate(
+			[&Stabilizer](const FCataclysmCraftRow& Each) { return Each.ButtonName == Stabilizer; });
+		return Row == nullptr ? -1 : (Row->bChosen ? 1 : 0);
+	}
+
+	/** Whether "RESIDUE OPTION" heads a row shown now, as `8_forge_affix.png` draws it. */
+	bool ResidueOptionHeaded(const UCataclysmForgeWidget& Screen)
+	{
+		return Screen.RowsShown().ContainsByPredicate([](const FCataclysmCraftRow& Row)
+													  { return Row.bHeading && Row.Label == UCataclysmForgeLayout::ResidueOptionHeading(); });
+	}
+}
+
+/**
+ * ONE STABILIZER SETTING, SHOWN ON EVERY TAB (the coordinating session's ruling, 2026-12-18: a toggle on one tab must
+ * not change a craft on another unseen). The Jeweler shows the Chaos Stabilizer's row under "RESIDUE OPTION", on its
+ * opening view and its socket view; turned on there, the Forge tab shows it on. Prints "JEWELER TO FORGE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeProgressiveStabilizerJewelerToForgeTest,
+	"Cataclysm.ForgeProgressive.TheStabilizerTurnedOnAtTheJewelerShowsOnAtTheForge",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeProgressiveStabilizerJewelerToForgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeProgressiveTest;
+	FProgressiveScene Scene = MakeProgressiveScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmForgeWidget* Screen = MakeStabilizerScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	TestEqual(TEXT("CONTROL: the Forge shows the Stabilizer off"), StabilizerShownOn(*Screen), 0);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	const int32 JewelerBefore = StabilizerShownOn(*Screen);
+	TestEqual(TEXT("**the Jeweler shows the Stabilizer's row, off**"), JewelerBefore, 0);
+	TestTrue(TEXT("under RESIDUE OPTION"), ResidueOptionHeaded(*Screen));
+	TestEqual(TEXT("after the tab's action rows: it is the last row"),
+			  Screen->RowsShown().IsEmpty() ? NAME_None : Screen->RowsShown().Last().ButtonName,
+			  UCataclysmForgeLayout::StabilizerButtonName());
+	Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardSocketButtonNameFor(1));
+	TestEqual(TEXT("the socket view shows it too"), StabilizerShownOn(*Screen), 0);
+
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	const int32 JewelerAfter = StabilizerShownOn(*Screen);
+	TestEqual(TEXT("its press turns it on at the Jeweler"), JewelerAfter, 1);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	const int32 ForgeAfter = StabilizerShownOn(*Screen);
+	AddInfo(FString::Printf(TEXT("JEWELER TO FORGE: Jeweler %d then %d; Forge %d"), JewelerBefore, JewelerAfter, ForgeAfter));
+	TestEqual(TEXT("**the Forge shows it on**"), ForgeAfter, 1);
+	Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardAffixButtonNameFor(0));
+	TestEqual(TEXT("and so does an affix's view"), StabilizerShownOn(*Screen), 1);
+	return true;
+}
+
+/**
+ * THE REVERSE: the Stabilizer turned on at the Forge shows on at the Jeweler, and turned off there shows off at the
+ * Forge. Prints "FORGE TO JEWELER".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeProgressiveStabilizerForgeToJewelerTest,
+	"Cataclysm.ForgeProgressive.TheStabilizerTurnedOnAtTheForgeShowsOnAtTheJeweler",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeProgressiveStabilizerForgeToJewelerTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeProgressiveTest;
+	FProgressiveScene Scene = MakeProgressiveScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmForgeWidget* Screen = MakeStabilizerScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	TestEqual(TEXT("set-up: on at the Forge"), StabilizerShownOn(*Screen), 1);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	const int32 JewelerOn = StabilizerShownOn(*Screen);
+	TestEqual(TEXT("**the Jeweler shows it on**"), JewelerOn, 1);
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	TestEqual(TEXT("its press there turns it off"), StabilizerShownOn(*Screen), 0);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	const int32 ForgeOff = StabilizerShownOn(*Screen);
+	AddInfo(FString::Printf(TEXT("FORGE TO JEWELER: Jeweler %d; Forge after %d"), JewelerOn, ForgeOff));
+	TestEqual(TEXT("**and the Forge shows it off**"), ForgeOff, 0);
+	return true;
+}
+
+/**
+ * THE ENCHANTER SHOWS THE SAME SETTING under "RESIDUE OPTION": off, then on once the Forge turns it on, and turned off
+ * there, off at the Jeweler. Not while its damage-type list is open, which holds only the types and Back. Prints
+ * "ENCHANTER".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeProgressiveStabilizerEnchanterTest,
+	"Cataclysm.ForgeProgressive.TheEnchanterShowsTheSameStabilizerSetting",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeProgressiveStabilizerEnchanterTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeProgressiveTest;
+	FProgressiveScene Scene = MakeProgressiveScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmForgeWidget* Screen = MakeStabilizerScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+	const int32 Before = StabilizerShownOn(*Screen);
+	TestEqual(TEXT("**the Enchanter shows the Stabilizer's row, off**"), Before, 0);
+	TestTrue(TEXT("under RESIDUE OPTION"), ResidueOptionHeaded(*Screen));
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+	const int32 After = StabilizerShownOn(*Screen);
+	TestEqual(TEXT("**on once the Forge turned it on**"), After, 1);
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	TestEqual(TEXT("its press there turns it off"), StabilizerShownOn(*Screen), 0);
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	const int32 Jeweler = StabilizerShownOn(*Screen);
+	AddInfo(FString::Printf(TEXT("ENCHANTER: %d, then %d; Jeweler after %d"), Before, After, Jeweler));
+	TestEqual(TEXT("and the Jeweler shows it off"), Jeweler, 0);
+	return true;
+}
+
+/**
+ * A JEWELER CRAFT'S QUOTED RESIDUE IS HALVED WHILE THE STABILIZER IS ON: socketing Of Urgency into the empty Utility
+ * socket quotes what it adds, and with the Stabilizer turned on at the Jeweler the same row quotes half of it, from the
+ * same residue. Prints "HALVED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeProgressiveStabilizerHalvesTest,
+	"Cataclysm.ForgeProgressive.AJewelerCraftsQuotedResidueIsHalvedWhileTheStabilizerIsOn",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeProgressiveStabilizerHalvesTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeProgressiveTest;
+	FProgressiveScene Scene = MakeProgressiveScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	UCataclysmForgeWidget* Screen = MakeStabilizerScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardSocketButtonNameFor(1));
+	const auto GemRow = [Screen]() -> const FCataclysmCraftRow*
+	{
+		return Screen->RowsShown().FindByPredicate(
+			[](const FCataclysmCraftRow& Row) { return Row.ButtonName.ToString().StartsWith(TEXT("Socket_1_")); });
+	};
+	const FCataclysmCraftRow* Off = GemRow();
+	if (!TestNotNull(TEXT("set-up: the socket view offers Of Urgency"), Off))
+	{
+		return false;
+	}
+	const FCataclysmForgeRowCost CostOff = Off->Cost;
+	Screen->ClickActionForTests(UCataclysmForgeLayout::StabilizerButtonName());
+	const FCataclysmCraftRow* On = GemRow();
+	if (!TestNotNull(TEXT("set-up: and still does with the Stabilizer on"), On))
+	{
+		return false;
+	}
+	const FCataclysmForgeRowCost CostOn = On->Cost;
+	const float AddedOff = CostOff.ResidueAfter - CostOff.ResidueBefore;
+	const float AddedOn = CostOn.ResidueAfter - CostOn.ResidueBefore;
+	AddInfo(FString::Printf(TEXT("HALVED: off %.2f to %.2f, on %.2f to %.2f; possible %d"), CostOff.ResidueBefore,
+							CostOff.ResidueAfter, CostOn.ResidueBefore, CostOn.ResidueAfter, CostOn.bPossible ? 1 : 0));
+	TestTrue(TEXT("set-up: both quotes carry residue"), CostOff.bResidue && CostOn.bResidue);
+	TestTrue(TEXT("set-up: the craft adds residue"), AddedOff > 0.0f);
+	TestEqual(TEXT("from the same residue"), CostOn.ResidueBefore, CostOff.ResidueBefore, 0.001f);
+	TestEqual(TEXT("**the quote adds half as much with the Stabilizer on**"), AddedOn,
+			  AddedOff * UCataclysmForge::StabilizedResidueShare, 0.001f);
+	TestTrue(TEXT("and can still be done"), CostOn.bPossible);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

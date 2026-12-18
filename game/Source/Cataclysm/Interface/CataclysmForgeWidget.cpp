@@ -730,6 +730,13 @@ void UCataclysmForgeWidget::ComposeRows()
 			ShownRows.Add(Hint);
 		}
 	}
+	// THE JEWELER'S AND THE ENCHANTER'S CRAFTS ADD RESIDUE TOO, so their opening views end with the same options the
+	// Forge's Residue family holds (the coordinating session's ruling, 2026-12-18).
+	if (bFamilies && bHasChosen
+		&& (ShownTab == ECataclysmCraftTab::Jeweler || ShownTab == ECataclysmCraftTab::Enchanter))
+	{
+		AddResidueOptionRows();
+	}
 
 	// THE CONFIRM'S WORDS: the action waiting on it, by the label its row shows, and what it will charge. ON THE
 	// DISMANTLE TAB, "Dismantle" before its first press, as `4_dismantle.png` draws it (2026-12-18).
@@ -1167,8 +1174,15 @@ void UCataclysmForgeWidget::ComposeAffixViewRows()
 		Reason.bAvailable = false;
 		ShownRows.Add(Reason);
 	}
+	AddResidueOptionRows();
+}
+
+void UCataclysmForgeWidget::AddResidueOptionRows()
+{
 	// THE RESIDUE OPTIONS THAT APPLY TO THESE CRAFTS (`8_forge_affix.png`'s "Residue option"): the Chaos Stabilizer and
-	// the Tainted Shards, on or off as on the opening view. Not the cleanse, which is a craft on the whole piece.
+	// the Tainted Shards, on or off as on every other tab. Not the cleanse, which is a craft on the whole piece. Both
+	// apply to every craft that adds residue: the upgrade, the affixes', the sockets' and gems', the damage types' and
+	// the enchantments' (`UCataclysmForge::OptionsOn`); not to a combine or a dismantle.
 	bool bHeaded = false;
 	for (const FCataclysmForgeOptionAction& Action : ShownOptionActions)
 	{
@@ -1189,7 +1203,13 @@ void UCataclysmForgeWidget::ComposeAffixViewRows()
 			bHeaded = true;
 		}
 		const bool bOn = (bStabilizer && Options.bChaosStabilizer) || (bShards && Options.TaintedShards > 0);
-		Add(ECataclysmCraftFamily::Residue, Action.ButtonName, Action.Label, bOn);
+		FCataclysmCraftRow Row;
+		Row.ButtonName = Action.ButtonName;
+		Row.Label = Action.Label;
+		Row.Family = ECataclysmCraftFamily::Residue;
+		Row.bChosen = bOn;
+		Row.Cost = RowCostFor(Action.ButtonName);
+		ShownRows.Add(Row);
 	}
 }
 
@@ -1243,6 +1263,7 @@ void UCataclysmForgeWidget::ComposeSocketViewRows()
 	{
 		Line(UCataclysmForgeLayout::SocketKeepsItsTypeText(bShownFilledSocket), /*bHeading*/ false);
 	}
+	AddResidueOptionRows();
 }
 
 void UCataclysmForgeWidget::DrawViewHead()
