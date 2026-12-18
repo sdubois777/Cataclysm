@@ -1,5 +1,40 @@
-"""How many enchantment rows are written at each weight, against how often that
-weight is actually drawn.
+"""How often each enchantment row is drawn, on every gear slot, against the
+ladder of 1, 4, 16 and 64 its weight sets.
+
+WHAT CHANGED ON 2026-12-17, AND WHAT DID NOT. Slot-specific enchantments (the
+owner's request of that day) give every ordinary row the gear slots it rolls
+on, so each slot draws from its own pool. Under the old draw -- a band first at
+1, 4, 16 and 64, then a row inside it -- a row's odds depended on how many rows
+of its band that slot happened to see, and the #1458 check below that a
+commoner band never holds fewer rows failed on 10 of the 22 slot pools. The
+coordinating session ruled the same day (option A) that each row is weighed on
+its own: its band's frequency shared over the rows the WHOLE table writes at
+that band (`UCataclysmDropRoll::EnchantmentRowDrawWeight`). The owner's intent
+in #1458 -- a commoner band's row is drawn more often than a rarer band's, and
+no row repeats far more than its fair share -- is kept; its form changed from a
+count of rows to each row's chance. So this file now checks, on all eleven
+slots:
+
+    every band has a row on every slot, on both sides
+    each row's draw weight follows the ladder: every row of a commoner band is
+        drawn at least as often as every row of a rarer band, on every slot
+    over the whole table the four bands still come up at 1, 4, 16 and 64
+
+and prints every slot's per-row chances (`-s` shows them). The text below is the
+history of the check this replaced, kept because its measurements are why it
+exists.
+
+THE DRAWBACK'S LADDER IS ITS DRAW WEIGHT, NOT ITS OVERALL CHANCE. A drawback is
+drawn from weight 1 up to the benefit's weight (the owner's floor of
+2026-09-07), so a weight 4 drawback can only pay for a weight 4 benefit while a
+weight 1 drawback pays for all four. Overall, a weight 2 drawback row therefore
+comes up more often than a weight 3 one on every slot -- and did under the old
+draw too: 0.50% against 0.40% per row over the whole table. What follows the
+ladder is the weight each drawback row is drawn by when its band is offered,
+which is what is checked.
+
+HOW MANY ENCHANTMENT ROWS ARE WRITTEN AT EACH WEIGHT, against how often that
+weight is drawn: the check this file held until 2026-12-17.
 
 WHY THIS EXISTS. Issue #1458. An enchantment's `Weight` is two things at once:
 the strength tier that decides which drawback may be paired with it, and the
@@ -73,7 +108,12 @@ import pytest
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
+import enchantment_slots  # noqa: E402
 import generate_datatables as gen  # noqa: E402
+
+sys.path.insert(0, str(REPO_ROOT / "sim"))
+from cataclysm_sim import enchantment_power as ep  # noqa: E402
+from cataclysm_sim.affixes import RARITY_COMPOSITION  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 from test_skill_enchantment_rows import scope_of  # noqa: E402
@@ -90,12 +130,27 @@ WEIGHTS = (1, 2, 3, 4)
 #: ceiling with headroom, not the value the sheet sits at.
 REPETITION_CEILING = 2.0
 
-#: The slots that differ. A few benefit rows carry `Item.Slot.Weapon`, so a
-#: weapon draws from more rows than an ordinary slot does, and since 2026-12-16
-#: "Your hits cannot be evaded" also carries `Item.Slot.Gloves`. Chest stands for
-#: every slot no row names. Not counted here, because the count moves with the
-#: sheet; `suits_slot` finds them.
-SLOTS = ("Chest", "Weapon", "Gloves")
+#: Every gear slot. Since slot-specific enchantments (2026-12-17) each slot draws
+#: from its own pool, so no slot stands for another.
+SLOTS = enchantment_slots.GEAR_SLOTS
+
+#: The slots the repetition ceiling is held on: the three it has been held on
+#: since #1458. MEASURED 2026-12-17 under row weights: Belt's commonest benefit
+#: row is drawn 2.04 times its flat share (2.16 under the old draw), so the
+#: ceiling does not hold on all eleven, and widening it is a ruling not taken
+#: here. `test_the_per_row_chances_are_printed` prints every slot's figure.
+REPETITION_SLOTS = ("Chest", "Weapon", "Gloves")
+
+#: The most enchantment pairs one piece holds: a Cataclysmic piece's four (`RarityComposition` in CataclysmItem.cpp,
+#: mirrored by the simulation's `RARITY_COMPOSITION`).
+PAIRS_PER_PIECE = max(enchantments for enchantments, _ in RARITY_COMPOSITION.values())
+
+#: A slot held below PAIRS_PER_PIECE drawbacks at weight 1, by the coordinating session's ruling of 2026-12-17 (option
+#: 1). The table writes 8 ordinary weight 1 drawbacks, and only 3 hurt what a weapon does: no experience, enemies made
+#: immune after 15 seconds, and no mana. So a weapon that already holds three weight 1 pairs is offered no fourth
+#: weight 1 benefit, and that pair comes from weights 2 to 4. No drawback is ever milder than its benefit. A new weight 1
+#: weapon drawback, if the owner wants one, is a later row; then this entry goes.
+DRAWBACK_FLOOR_BELOW_PAIRS = {"Weapon": 3}
 
 
 def read_rows(path: pathlib.Path) -> list[dict]:
@@ -290,61 +345,155 @@ class TestTheLadderIsUnchanged:
         assert rounded == [3.9, 10.9, 28.5, 56.7]
 
 
-class TestRowCountsFollowHowOftenTheWeightIsDrawn:
-    """Issue #1458. This is the thing that drifted and this is the guard."""
+@pytest.fixture(scope="module")
+def pool() -> ep.Pool:
+    if not (POSITIVE.is_file() and NEGATIVE.is_file()):
+        pytest.skip("the enchantment tables are not present")
+    return ep.load_pool()
 
-    def test_every_band_has_rows_written_at_it(self, sides):
-        """An empty band is not a gap, it is a change to the ladder.
 
-        `DrawEnchantmentWeight` renormalises over the bands that can supply a
-        row, so a band with nothing in it hands its share to the others and the
-        four documented frequencies stop being true.
+def generic_weights(pool: ep.Pool, slot: str) -> dict[str, dict[int, list[float]]]:
+    """Each generic row's draw weight on `slot`, by side and band, from `ep.row_draw_weight`, the simulation's copy of
+    `UCataclysmDropRoll::EnchantmentRowDrawWeight`. A skill or aura row is left out: its weight is multiplied by what
+    the item favours, which is #2882's ruling and not the ladder."""
+    out: dict[str, dict[int, list[float]]] = {}
+    for name, rows, sets in (("benefit", pool.positives, ep.every_set(pool)), ("drawback", pool.negatives, 0)):
+        per_band = ep.rows_per_band(rows, sets)
+        bands: dict[int, list[float]] = {weight: [] for weight in WEIGHTS}
+        for row in rows:
+            weight = ep.row_draw_weight(row, slot, per_band, favoured=())
+            if weight > 0 and ep.scope_of(row)[0] == "generic":
+                bands[row.weight].append(weight)
+        out[name] = bands
+    return out
+
+
+def chances(pool: ep.Pool, slot: str) -> dict[str, dict[int, list[float]]]:
+    """Each generic row's chance of being drawn on `slot`, by side and band. A benefit's is its share of the benefit
+    draw (sets and skill rows included in the total). A drawback's is overall: summed over the benefit weights that
+    can draw it, as `ep.draw_on` gives them."""
+    draw = ep.draw_on(slot, pool, favoured=())
+    benefit: dict[int, list[float]] = {weight: [] for weight in WEIGHTS}
+    by_weight: dict[int, float] = {}
+    for row, p in draw.benefits:
+        by_weight[row.weight] = by_weight.get(row.weight, 0.0) + p
+        if ep.scope_of(row)[0] == "generic":
+            benefit[row.weight].append(p)
+    overall: dict[str, tuple[int, float]] = {}
+    for weight, p in by_weight.items():
+        for row, q in draw.drawbacks_for[weight]:
+            band, before = overall.get(row.name, (row.weight, 0.0))
+            overall[row.name] = (band, before + p * q)
+    drawback: dict[int, list[float]] = {weight: [] for weight in WEIGHTS}
+    for band, chance in overall.values():
+        drawback[band].append(chance)
+    return {"benefit": benefit, "drawback": drawback}
+
+
+class TestEveryRowIsDrawnByItsBandsOdds:
+    """Issue #1458's intent, measured per row since slot-specific enchantments (2026-12-17)."""
+
+    @pytest.mark.parametrize("slot", SLOTS)
+    def test_every_band_has_rows_on_every_slot(self, sides, slot):
+        """An empty band is not a gap, it is a change to the ladder: its rows' share of the draw goes to the others."""
+        for name, rows, _ in sides:
+            found = counts_for(rows, slot)
+            empty = [weight for weight in WEIGHTS if not found[weight]]
+            assert not empty, (
+                f"on a {slot} no {name} row is written at weight {empty}, so that slot never draws that band. "
+                f"Counts are {found}.")
+
+    @pytest.mark.parametrize("slot", SLOTS)
+    def test_a_commoner_bands_row_is_drawn_at_least_as_often_as_a_rarer_bands(self, pool, slot):
+        """The ladder, row by row: every weight 4 row outweighs every weight 3 row on this slot, and so on down.
+
+        Read on the draw weight, which is what the chance is in proportion to; for a drawback, the weight it is drawn
+        by whenever its band is offered (see the module docstring for why its overall chance is not the ladder's).
         """
+        for name, bands in generic_weights(pool, slot).items():
+            for lower, higher in zip(WEIGHTS, WEIGHTS[1:], strict=False):
+                if not bands[lower] or not bands[higher]:
+                    continue
+                assert min(bands[higher]) >= max(bands[lower]), (
+                    f"on a {slot} a weight {higher} {name} row is drawn by {min(bands[higher]):.4f} and a weight "
+                    f"{lower} row by {max(bands[lower]):.4f}, so the commoner band's row is the rarer draw. Issue "
+                    f"#1458; the ladder is 1, 4, 16 and 64.")
+
+    def test_over_the_whole_table_the_bands_come_up_at_the_ladder(self, pool, step):
+        """Row weights share each band's frequency over the table's rows, so summed over every row the table writes
+        the four bands come up at exactly 1, 4, 16 and 64 -- the documented shares are still true of the table."""
+        for name, rows, sets in (("benefit", pool.positives, ep.every_set(pool)), ("drawback", pool.negatives, 0)):
+            per_band = ep.rows_per_band(rows, sets)
+            mass = {weight: 0.0 for weight in WEIGHTS}
+            for row in rows:
+                if not row.is_set and row.weight in mass:
+                    mass[row.weight] += ep.BAND_ODDS[row.weight] / per_band[row.weight]
+            mass[1] += sets * ep.BAND_ODDS[1] / per_band[1]
+            for weight in WEIGHTS:
+                assert mass[weight] == pytest.approx(step ** (weight - 1)), (name, weight, mass)
+
+    def test_the_per_row_chances_are_printed(self, pool):
+        """Every slot's per-row chance, band by band, for both sides; run with `-s` to read them."""
+        lines = []
         for slot in SLOTS:
-            for name, rows, _ in sides:
-                found = counts_for(rows, slot)
-                empty = [weight for weight in WEIGHTS if not found[weight]]
-                assert not empty, (
-                    f"on a {slot} no {name} row is written at weight "
-                    f"{empty}. The draw renormalises over the bands that can "
-                    f"supply a row, so an empty band silently redistributes "
-                    f"its share and the documented frequencies become wrong.")
+            per = chances(pool, slot)
+            for name in ("benefit", "drawback"):
+                cells = []
+                for weight in WEIGHTS:
+                    values = per[name][weight]
+                    cells.append(f"w{weight} {len(values):3d} rows {100 * min(values):.3f}-{100 * max(values):.3f}%"
+                                 if values else f"w{weight}   0 rows")
+                flat = 1.0 / sum(len(v) for v in per[name].values())
+                worst = max(max(v) for v in per[name].values() if v) / flat
+                lines.append(f"{slot:9} {name:8} " + " | ".join(cells) + f" | worst {worst:.2f} x flat")
+        print("\nPER-ROW CHANCES (generic rows; a drawback's overall)\n" + "\n".join(lines))
+        assert len(lines) == 2 * len(SLOTS)
 
-    def test_a_commoner_band_never_holds_fewer_rows(self, sides):
-        """The shape issue #1458 measured, stated as an invariant.
 
-        Weight 4 is drawn 64 times as often as weight 1, so it needs at least
-        as much written at it. The sheet had 28 benefit rows at weight 4 and
-        154 at weight 2, which is this the wrong way round.
-        """
-        for slot in SLOTS:
-            for name, rows, _ in sides:
-                found = counts_for(rows, slot)
-                for lower, higher in zip(WEIGHTS, WEIGHTS[1:], strict=False):
-                    assert found[higher] >= found[lower], (
-                        f"on a {slot} weight {higher} holds {found[higher]} "
-                        f"{name} rows and weight {lower} holds {found[lower]}, "
-                        f"but weight {higher} is drawn more often. The "
-                        f"commoner band must not be the smaller pool: that is "
-                        f"issue #1458. Counts are {found}.")
+class TestEverySlotCanPayForEveryPairAPieceHolds:
+    """A drawback is never milder than its benefit (the owner, 2026-09-07: "A NEGATIVE IS NEVER MILDER THAN THE
+    POSITIVE IT IS PAIRED WITH"), and a drop offers a benefit only while a drawback at or below its weight is left. So
+    a slot with fewer than four weight 1 drawbacks could not offer a fourth weight 1 benefit on a Cataclysmic piece,
+    and that piece would be drawn from the other weights more often than designed. The coordinating session ruled on
+    2026-12-17 that every slot holds enough at every weight that this never happens, except Weapon, held at three
+    (`DRAWBACK_FLOOR_BELOW_PAIRS`), and that no drawback is ever drawn above its benefit to make up for a slot that
+    does not."""
 
-    def test_no_row_carries_more_than_twice_its_flat_share(self, sides):
-        """The repetition bound, which is what a player actually feels.
+    def test_a_piece_holds_four_pairs(self):
+        assert PAIRS_PER_PIECE == 4, (
+            f"a piece now holds {PAIRS_PER_PIECE} enchantment pairs. Each slot needs that many drawbacks at weight 1 "
+            f"(see the test below); check the counts it prints before changing this.")
 
-        A row's flat share is one over the number of rows on its side. Before
-        the redistribution the worst benefit row sat at 9.06 times flat.
-        """
-        for slot in SLOTS:
-            for name, rows, share in sides:
-                found = counts_for(rows, slot)
-                flat = 1.0 / sum(found.values())
-                ratio, weight = max(
-                    (share[weight] / found[weight] / flat, weight)
-                    for weight in WEIGHTS if found[weight])
-                assert ratio <= REPETITION_CEILING, (
-                    f"on a {slot} one weight {weight} {name} row is drawn "
-                    f"{ratio:.2f} times as often as it would be if every "
-                    f"{name} row were equally likely, over the ceiling of "
-                    f"{REPETITION_CEILING}. Weight {weight} takes "
-                    f"{share[weight] * 100:.1f}% of the draws out of "
-                    f"{found[weight]} written rows. Counts are {found}.")
+    @pytest.mark.parametrize("slot", SLOTS)
+    def test_every_band_has_as_many_drawbacks_at_or_below_it_as_a_piece_has_pairs(self, sides, slot):
+        drawbacks = next(rows for name, rows, _ in sides if name == "drawback")
+        found = counts_for(drawbacks, slot)
+        at_or_below = {weight: sum(found[w] for w in WEIGHTS if w <= weight) for weight in WEIGHTS}
+        print(f"\nDRAWBACKS AT OR BELOW EACH WEIGHT on a {slot}: {at_or_below}")
+        floor = DRAWBACK_FLOOR_BELOW_PAIRS.get(slot, PAIRS_PER_PIECE)
+        short = {weight: count for weight, count in at_or_below.items() if count < floor}
+        assert not short, (
+            f"on a {slot} only {short} ordinary drawbacks are written at or below those weights, and it must hold "
+            f"{floor} (a piece holds {PAIRS_PER_PIECE} pairs), so a {slot} cannot always offer a benefit of that "
+            f"weight. Place another existing drawback there by what it hurts (`FLOOR_SLOTS` in "
+            f"tools/enchantment_slots.py).")
+
+    def test_only_the_ruled_slot_is_held_below_a_pieces_pairs(self):
+        """The exception is the ruled one and no wider: a slot added here needs a ruling of its own."""
+        assert DRAWBACK_FLOOR_BELOW_PAIRS == {"Weapon": 3}
+
+
+class TestNoRowRepeatsFarMoreThanItsShare:
+    """Issue #1458's repetition bound, on the row weights."""
+
+    @pytest.mark.parametrize("slot", REPETITION_SLOTS)
+    def test_no_row_carries_more_than_twice_its_flat_share(self, pool, slot):
+        """A row's flat share is one over the number of generic rows on its side on this slot. Before the
+        redistribution of 2026-09-08 the worst benefit row sat at 9.06 times flat."""
+        for name, bands in chances(pool, slot).items():
+            values = [(chance, weight) for weight in WEIGHTS for chance in bands[weight]]
+            flat = 1.0 / len(values)
+            chance, weight = max(values)
+            assert chance / flat <= REPETITION_CEILING, (
+                f"on a {slot} one weight {weight} {name} row is drawn {chance / flat:.2f} times as often as it would "
+                f"be if every {name} row were equally likely, over the ceiling of {REPETITION_CEILING}.")

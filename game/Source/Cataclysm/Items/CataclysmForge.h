@@ -479,8 +479,9 @@ struct FCataclysmLearnedAffix
 /**
  * ONE ENCHANTMENT LINE OF THE LEARNED TAB: a benefit row of `game/Data/EnchantmentsPositive.csv` that can be learned (any
  * row but a set's), its sentence with its range as the sheet states it, the gear slots its `Item.Slot.` tags bind it to
- * (empty for any slot), whether it is one weapon skill's or one damage type's aura's (`UCataclysmDropRoll::
- * EnchantmentScopeOf`) with the weapon tag and damage type that names, and whether it is learned.
+ * (empty for any slot), the row's tags as written, whether it is one weapon skill's or one damage type's aura's
+ * (`UCataclysmDropRoll::EnchantmentScopeOf`) with the weapon tag and damage type that names, and whether it is learned.
+ * `Tags` is what `UCataclysmForgeLayout::LearnedEnchantmentsOn` asks the drop's slot rule of.
  * `UCataclysmForgeCraft::LearnedEnchantmentListFor` lists one for every learnable row. Crafting slice 4, issue #2919.
  */
 struct FCataclysmLearnedEnchantment
@@ -488,6 +489,7 @@ struct FCataclysmLearnedEnchantment
 	FName Positive;
 	FString Text;
 	TArray<FString> SlotTags;
+	FString Tags;
 	bool bSkill = false;
 	bool bAura = false;
 	FString WeaponTag;

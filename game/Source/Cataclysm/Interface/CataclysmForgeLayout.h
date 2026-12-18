@@ -402,9 +402,9 @@ public:
 	static FString LearnedFooter();
 
 	/**
-	 * The enchantments the Learned tab lists for the item slot `Slot`: every one of `All` that names no slot, and every
-	 * one whose slot tags name `Slot` (case ignored), in `All`'s order. `All` is
-	 * `UCataclysmForgeCraft::LearnedEnchantmentListFor`.
+	 * The enchantments the Learned tab lists for the item slot `Slot`: every one of `All` that can be on a piece of that
+	 * slot, by the rule the drop uses (`UCataclysmDropRoll::EnchantmentCanBeOnSlot`: its slot tags, and a skill or aura
+	 * row on weapons and rings only), in `All`'s order. `All` is `UCataclysmForgeCraft::LearnedEnchantmentListFor`.
 	 */
 	static TArray<FCataclysmLearnedEnchantment> LearnedEnchantmentsOn(const TArray<FCataclysmLearnedEnchantment>& All,
 																	  const FString& Slot);
