@@ -51,7 +51,7 @@ def test_the_dismantle_plans_what_it_teaches_and_learns_it_once_done() -> None:
     plan = body(craft, "FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(")
     assert "Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));" in plan
     dismantle = body(craft, "ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(")
-    learned = dismantle.find("LearnWhatTheForgeTaught(WorldContext, Done.Teaches);")
+    learned = dismantle.find("LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);")
     assert learned != -1, "a dismantle no longer learns what it teaches"
     assert dismantle.find("PutEverythingBack();") < learned, "a dismantle learns before its last way to fail"
 

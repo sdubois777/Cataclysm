@@ -143,8 +143,18 @@ struct FCataclysmForgeEnchantmentAction
 	/** A change's enchantment pair, from 0; none for an imprint, which gives nothing up (since 2026-12-09). */
 	int32 Index = INDEX_NONE;
 
-	/** What a change's question names: the enchantment's benefit as the tool tip reads it. Empty for an imprint. */
+	/**
+	 * What a change's question names: the enchantment's benefit as the tool tip reads it. For a chosen imprint, the
+	 * benefit row's sentence. Empty for a random imprint.
+	 */
 	FString Named;
+
+	/**
+	 * An imprint of a chosen, learned enchantment, `Positive` its benefit row: true with `bImprint`. Crafting slice 4,
+	 * issue #2919. The chooser's steps are actions too, with neither flag set; only `ChosenEnchantmentButtonName` imprints.
+	 */
+	bool bChosen = false;
+	FName Positive;
 };
 
 /**
@@ -498,6 +508,31 @@ public:
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool EnchantmentActionForButton(FName ButtonName, const TArray<FCataclysmForgeEnchantmentAction>& Shown,
 										   FCataclysmForgeEnchantmentAction& OutAction);
+
+	//~ Imprinting a chosen enchantment. Crafting slice 4, issue #2919.
+
+	/** The chooser's buttons: step through the learned enchantments the piece can take, and imprint the one shown. */
+	static FName ChosenEnchantmentPreviousButtonName();
+	static FName ChosenEnchantmentNextButtonName();
+	static FName ChosenEnchantmentButtonName();
+
+	/**
+	 * The chooser, on a piece the random imprint is offered on and with `Offered` not empty: "Previous enchantment",
+	 * "Next enchantment", then "Imprint 10% increased attack speed", the benefit's sentence. The enchantment shown is
+	 * `Offered[Chosen]`; `Chosen` is the screen's, kept within the list by the screen. `Offered` is
+	 * `UCataclysmForgeCraft::ChosenEnchantmentsFor`: what the character has learned that the piece can take.
+	 */
+	static TArray<FCataclysmForgeEnchantmentAction> ChosenEnchantmentActionsFor(const FCataclysmItem& Item,
+																				const TArray<FName>& Offered,
+																				int32 Chosen,
+																				const UDataTable* PositiveTable);
+
+	/**
+	 * The chooser's line for the screen's detail: "Enchantment to imprint: 10% increased attack speed, 3 of 12", or that
+	 * no learned enchantment fits the piece; empty on a piece the random imprint is not offered on.
+	 */
+	static FString ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen,
+											  const UDataTable* PositiveTable);
 
 	//~ Combining gems. Issue #46, slice G6.
 

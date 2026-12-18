@@ -413,6 +413,13 @@ struct FCataclysmForgeEnchantmentWork
 	/** True to imprint an enchantment, false to change a negative. */
 	bool bImprint = false;
 
+	/**
+	 * AN IMPRINT OF A CHOSEN ENCHANTMENT, `Chosen` its benefit row (crafting slice 4, issue #2919): true with `bImprint`.
+	 * The benefit is the one chosen, among those learned, and the drawback is drawn as a drop draws it.
+	 */
+	bool bChosen = false;
+	FName Chosen;
+
 	/** A change's enchantment pair, from 0, as it stands before the change. */
 	int32 Pair = INDEX_NONE;
 	FCataclysmRolledEnchantment Before;
@@ -470,6 +477,25 @@ struct FCataclysmLearnedAffix
 };
 
 /**
+ * ONE ENCHANTMENT LINE OF THE LEARNED TAB: a benefit row of `game/Data/EnchantmentsPositive.csv` that can be learned (any
+ * row but a set's), its sentence with its range as the sheet states it, the gear slots its `Item.Slot.` tags bind it to
+ * (empty for any slot), whether it is one weapon skill's or one damage type's aura's (`UCataclysmDropRoll::
+ * EnchantmentScopeOf`) with the weapon tag and damage type that names, and whether it is learned.
+ * `UCataclysmForgeCraft::LearnedEnchantmentListFor` lists one for every learnable row. Crafting slice 4, issue #2919.
+ */
+struct FCataclysmLearnedEnchantment
+{
+	FName Positive;
+	FString Text;
+	TArray<FString> SlotTags;
+	bool bSkill = false;
+	bool bAura = false;
+	FString WeaponTag;
+	FString DamageType;
+	bool bLearned = false;
+};
+
+/**
  * What dismantling a carried piece gives, or why it cannot. Issue #2848, slice S2, ruled by the coordinating session on
  * 2026-11-22 (the plan's sections 6 to 8, and D1 to D5).
  *
@@ -513,6 +539,12 @@ struct FCataclysmForgeDismantle
 	 * record of the character playing; `UCataclysmForge::DismantleOf` leaves it empty, since it has no record.
 	 */
 	TArray<FCataclysmAffixTaught> Teaches;
+
+	/**
+	 * AND EVERY ENCHANTMENT IT TEACHES, by its benefit row, certain, known before the press: each enchantment on the
+	 * piece not learned yet and not a set's, in the piece's order (crafting slice 4, issue #2919). Filled as `Teaches` is.
+	 */
+	TArray<FName> TeachesEnchantments;
 };
 
 /**
@@ -1298,6 +1330,61 @@ public:
 	static constexpr int32 ImprintSalt = 0x494D5052;
 	static constexpr int32 ChangeNegativeSalt = 0x4E454741;
 
+	//~ The chosen-enchantment craft. Crafting slice 4, issue #2919: "The chosen-enchantment craft, at the Enchanter, offers
+	//  learned enchantments only: one Aetherial Shard, 10 CR and 4 base days, a judgement to tune. The benefit is chosen
+	//  and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment." Its base
+	//  gold, 500, is Imprint's: the coordinating session's judgement of 2026-12-17, so that at difficulty tier 1 with no
+	//  residue it costs what the merchant pays for one enchantment. It takes exactly the pieces Imprint takes (the
+	//  coordinating session, 2026-12-17), by the one check both call.
+
+	/** Its row in `game/Data/ForgeOperations.csv`, whose Base Gold `BaseGoldOf` reads. */
+	static const TCHAR* ChosenEnchantmentOperationRow;
+
+	/** Its residue and its base days, the sheet's CR impact and Base Days. */
+	static constexpr float ChosenEnchantmentResidue = 10.0f;
+	static constexpr int32 ChosenEnchantmentBaseDays = 4;
+
+
+	/** The salt its draw mixes into the run's seed: "CENC". */
+	static constexpr int32 ChosenEnchantmentSalt = 0x43454E43;
+
+	/**
+	 * THE ENCHANTMENTS THE CHOSEN-ENCHANTMENT CRAFT MAY PUT ON `Item`: each learned benefit row a drop on this piece
+	 * could roll, `UCataclysmDropRoll::EnchantmentRowWeightOn` above 0 for the item's slot and what it favours (a weapon
+	 * its own skills, a ring the crafter's held weapons', as `DrawImprint` asks it), that the piece does not already
+	 * carry and that can be learned (not a set's), sorted by row name. So a weapon is offered
+	 * only its own skills' rows, a ring any skill's, any other slot none, and an `Item.Slot.` tag still binds (the
+	 * coordinating session, 2026-12-17).
+	 */
+	static TArray<FName> ChosenEnchantmentCandidatesFor(const FCataclysmItem& Item, const TArray<FName>& Learned,
+														const UDataTable* BaseTable, const UDataTable* PositiveTable,
+														const TArray<FCataclysmWeaponCarrying>* CrafterWeapons = nullptr);
+
+	/**
+	 * What imprinting the chosen enchantment `Positive` on the item takes, against the Aetherial Shards held. Nothing is
+	 * given up.
+	 *
+	 * REFUSED for what `ImprintOf` refuses, by the same check, and for an enchantment not learned (not in `Learned`) or
+	 * one the piece cannot take (not in `Offered`, `ChosenEnchantmentCandidatesFor`'s list).
+	 */
+	static FCataclysmForgeEnchantmentWork ChosenEnchantmentOf(const FCataclysmItem& Item, FName Positive,
+															  const TArray<FName>& Learned, const TArray<FName>& Offered,
+															  int32 ShardsHeld, const UDataTable* GearRarityTable,
+															  int32 DifficultyTier, int64 GoldHeld,
+		const FCataclysmForgePricing& Pricing = FCataclysmForgePricing());
+
+	/**
+	 * The pair the chosen-enchantment craft draws: the benefit `Positive` and its drawback by
+	 * `UCataclysmDropRoll::DrawChosenPair` on the item's slot (`SlotOf`), the pairs it holds counting as taken, on a
+	 * stream of slice F2's `AffixCraftSeed` with `ChosenEnchantmentSalt` and the item's pair count as its index. READ FROM
+	 * THE ITEM BEFORE THE CRAFT, as `DrawImprint` is, so a reload cannot change it. `OutStream` is that stream after the
+	 * draw, which `ApplyImprint` tops up damage types from.
+	 */
+	static bool DrawChosenEnchantment(const FCataclysmItem& Item, FName Positive, const UDataTable* BaseTable,
+									  const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+									  int32 WalkSeedMask, int32 Day, FCataclysmRolledEnchantment& OutPair,
+									  FRandomStream& OutStream);
+
 	/**
 	 * What imprinting an enchantment on the item takes, against the Aetherial Shards held. Nothing is given up.
 	 *
@@ -1361,7 +1448,9 @@ public:
 	 * What the first press of one says, before the second does it, `Named` being the enchantment changed as the item's
 	 * tool tip reads it (an imprint names nothing): "Press again to imprint an enchantment: one Aetherial Shard, 500 gold,
 	 * residue 150 to 155, 2 days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is
-	 * drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
+	 * drawn at random." or, for a chosen enchantment (crafting slice 4), with `Named` its sentence, "Press again to imprint
+	 * "<enchantment>": one Aetherial Shard, 500 gold, residue 150 to 160, 4 days of the run; the piece becomes Legendary,
+	 * keeps its four affixes, and the drawback is drawn at random." or "Press again to change the drawback of <enchantment>: one Regret Essence, 1,750 gold,
 	 * residue 200 to 300, 9 days of the run; a different drawback is drawn at random."
 	 */
 	static FString EnchantmentWorkQuestion(const FCataclysmForgeEnchantmentWork& Plan, const FString& Named);
@@ -1703,6 +1792,35 @@ public:
 	 * order, each whose known tier rises. An affix row met twice is taught from the tier the first left it at.
 	 */
 	static TArray<FCataclysmAffixTaught> TaughtByDismantling(const FCataclysmItem& Item, const TMap<FName, int32>& Learned);
+
+	//~ Learning enchantments by dismantling. Crafting slice 4, issue #2919: "Dismantling teaches every enchantment on the
+	//  piece, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments
+	//  are learned like any other." The record is a list of benefit rows, kept per lethality mode beside the learned
+	//  affixes (`UCataclysmGameInstance::LearnedEnchantmentsBy`).
+
+	/**
+	 * WHETHER THE BENEFIT ROW `Positive` CAN BE LEARNED: it is in `PositiveTable` and is not a set's row
+	 * (`UCataclysmDropRoll::EnchantmentSetId`, the test the drop uses). A drawback is never a benefit row, so is never
+	 * learned.
+	 */
+	static bool IsLearnableEnchantment(FName Positive, const UDataTable* PositiveTable);
+
+	/**
+	 * What dismantling the item teaches of its enchantments against `Learned`: the benefit row of each pair on it that can
+	 * be learned and is not learned yet, in the piece's order, each once.
+	 */
+	static TArray<FName> EnchantmentsTaughtByDismantling(const FCataclysmItem& Item, const TArray<FName>& Learned,
+														  const UDataTable* PositiveTable);
+
+	/** An enchantment's sentence as the sheet states it, with its range; its row name when the table has no such row. */
+	static FString EnchantmentTextOf(FName Positive, const UDataTable* PositiveTable);
+
+	/**
+	 * What was taught, affixes then enchantments, for the play loop line: "Flat life to tier 3, Flat armor to tier 1; the
+	 * enchantment "This weapon has 5-20% more damage ..."". Either part may be empty; both empty is "".
+	 */
+	static FString TaughtText(const TArray<FCataclysmAffixTaught>& Taught, const UDataTable* AffixTable,
+							  const TArray<FName>& Enchantments, const UDataTable* PositiveTable);
 
 	/**
 	 * Draws a plan's fractional yields on `Stream` (D5), in this order: the fragments, the Dust, the count of base

@@ -467,6 +467,19 @@ public:
 	TMap<FName, int32>& EditOwnLearnedAffixTiers() { return OwnLearnedAffixTiers; }
 
 	/**
+	 * A Solo Self-Found character's own learned enchantments, each a benefit row of `game/Data/EnchantmentsPositive.csv`
+	 * (crafting slice 4, issue #2919). ONLY A SOLO SELF-FOUND CHARACTER'S; every other character's are its lethality
+	 * mode's account's. Only `UCataclysmGameInstance`'s learning functions should read or change them.
+	 */
+	const TArray<FName>& GetOwnLearnedEnchantments() const { return OwnLearnedEnchantments; }
+
+	/** Set them, as a load does. */
+	void SetOwnLearnedEnchantments(const TArray<FName>& Learned) { OwnLearnedEnchantments = Learned; }
+
+	/** Them, to change, as a dismantle does. */
+	TArray<FName>& EditOwnLearnedEnchantments() { return OwnLearnedEnchantments; }
+
+	/**
 	 * A Solo Self-Found character's own empire upgrade points, banked and not yet spent, and what its own empire upgrade
 	 * tree has bought, which its character record holds (version 9). Issue #2741 slice 1c.
 	 *
@@ -1211,6 +1224,10 @@ protected:
 	/** See `GetOwnLearnedAffixTiers`. Crafting slice 3, issue #2919. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
 	TMap<FName, int32> OwnLearnedAffixTiers;
+
+	/** See `GetOwnLearnedEnchantments`. Crafting slice 4, issue #2919. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
+	TArray<FName> OwnLearnedEnchantments;
 
 	/** See `GetOwnEmpireUpgradePoints`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

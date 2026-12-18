@@ -51,7 +51,7 @@ PLANS = {"UpgradeOf": "Out.Stone", "CombineOf": "Out.From", "GemCombineOf": "NAM
          "SocketGemOf": "Out.Material", "UnsocketGemOf": "Out.Material", "AddSocketOf": "Out.Material",
          "ChangeSocketTypeOf": "Out.Material", "AffixWorkOf": "Out.Material", "DeterministicAffixOf": "Out.Material",
          "AffixShiftOf": "Out.Material", "DamageTypeWorkOf": "Out.Material", "ImprintOf": "Out.Material",
-         "ChangeNegativeOf": "Out.Material", "CleanseOf": "Out.Material"}
+         "ChangeNegativeOf": "Out.Material", "CleanseOf": "Out.Material", "ChosenEnchantmentOf": "Out.Material"}
 
 
 def code(path: pathlib.Path) -> str:

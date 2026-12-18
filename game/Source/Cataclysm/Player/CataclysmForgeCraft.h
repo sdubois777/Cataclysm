@@ -306,6 +306,26 @@ public:
 	 */
 	static TArray<FName> LearnedAddableAffixesFor(const UObject* WorldContext, const FCataclysmItem& Item);
 
+	//~ What the character playing has learned of enchantments. Crafting slice 4, issue #2919. Plain functions for the
+	//  Learned tab and the Enchanter's chosen enchantment.
+
+	/** Every enchantment benefit row the character playing has learned, sorted; empty with no character. */
+	static TArray<FName> LearnedEnchantmentsFor(const UObject* WorldContext);
+
+	/**
+	 * Every enchantment that can be learned (every benefit row but a set's) in `game/Data/EnchantmentsPositive.csv`, in
+	 * the table's order, each with its sentence, its slot tags, whether it is a skill's or an aura's, and whether the
+	 * character playing has learned it: what the Learned tab lists. How to group or filter it is the screen's.
+	 */
+	static TArray<FCataclysmLearnedEnchantment> LearnedEnchantmentListFor(const UObject* WorldContext);
+
+	/**
+	 * The enchantments the chosen-enchantment craft may put on `Item` for the character playing:
+	 * `UCataclysmForge::ChosenEnchantmentCandidatesFor` with what it has learned and the weapons it holds. What the
+	 * Enchanter offers.
+	 */
+	static TArray<FName> ChosenEnchantmentsFor(const UObject* WorldContext, const FCataclysmItem& Item);
+
 	/**
 	 * Shift the affix `Affix` of the item at a target to the stat drawn for the run's day, keeping its tier and roll: a
 	 * Crystal of Instability leaves the bag, the item carries 15 more residue, and the days pass. Asks about the
@@ -340,6 +360,25 @@ public:
 
 	/** What imprinting an enchantment on the item at a target would take now; nothing is given up. Issue #47. */
 	static FCataclysmForgeEnchantmentWork ImprintPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
+
+	/**
+	 * What imprinting the chosen enchantment `Positive` on the item at a target would take now, against what the
+	 * character playing has learned (crafting slice 4, issue #2919).
+	 */
+	static FCataclysmForgeEnchantmentWork ChosenEnchantmentPlanFor(const UObject* WorldContext,
+																   const FCataclysmForgeTarget& Target, FName Positive);
+
+	/**
+	 * Imprint the chosen, learned enchantment `Positive` on the item at a target, carried or worn: one Aetherial Shard
+	 * leaves the bag, the pair `UCataclysmForge::DrawChosenEnchantment` draws for the run's day (the benefit chosen, the
+	 * drawback drawn) is added in a slot of its own and every affix kept, the item carries 10 more residue, and the days
+	 * pass. Refused for an enchantment not learned or one the piece cannot take, and for what `Imprint` refuses. Asks
+	 * about the threshold as `SocketGem` does. `OutDone.Drawn` is the pair made. Crafting slice 4, issue #2919.
+	 */
+	static ECataclysmForgeResult ImprintChosen(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
+											   FName Positive, bool bConfirmedPastThreshold,
+											   FCataclysmForgeEnchantmentWork& OutDone, FString& OutMessage,
+		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
 
 	/** What changing the negative of the enchantment pair `Pair` of the item at a target would take now. Issue #47. */
 	static FCataclysmForgeEnchantmentWork ChangeNegativePlanFor(const UObject* WorldContext,

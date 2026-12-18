@@ -108,6 +108,9 @@
 	"LearnedAffixTiers": {
 		"stat_Flat_maximum_health": 2
 	},
+	"LearnedEnchantments": [
+		"Positive_This_weapon_has_5_20_more_damage_for_every_100"
+	],
 	"Level": 42,
 	"Experience": 12884901888,
 	"LifetimeKills": 335500,

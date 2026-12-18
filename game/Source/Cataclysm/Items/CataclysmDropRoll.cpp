@@ -2503,13 +2503,37 @@ bool UCataclysmDropRoll::DrawReplacementNegative(const UDataTable* PositiveTable
 		return false;
 	}
 	const FCataclysmRolledEnchantment& Kept = OnThePiece[Pair];
-	const FCataclysmEnchantmentRow* Positive = PositiveTable->FindRow<FCataclysmEnchantmentRow>(
-		Kept.Positive, TEXT("UCataclysmDropRoll::DrawReplacementNegative"), /*bWarnIfMissing=*/false);
-	// A SET'S PAIR IS NEVER REDRAWN: its negative is the set's own. And a positive whose weight is not a whole 1 to 4
-	// is one the drop could never have drawn, so there is no band to measure the floor against.
-	if (Positive == nullptr || EnchantmentSetId(*Positive) > 0 || EnchantmentDrawWeight(Positive->Weight) <= 0.0f)
+	// THE RULE IS `DrawNegativeFor`'S, which the chosen-enchantment craft shares (crafting slice 4, issue #2919).
+	const FName Negative = DrawNegativeFor(PositiveTable, NegativeTable, Kept.Positive, Slot, OnThePiece, Stream);
+	if (Negative.IsNone())
 	{
 		return false;
+	}
+
+	// A NEW ROLL, FROM A STREAM OF ITS OWN, as `RollEnchantments` rolls each half's place in its range.
+	FRandomStream Values(static_cast<int32>(HashCombineFast(static_cast<uint32>(Stream.GetCurrentSeed()),
+															EnchantmentValueStreamSalt)));
+	OutPair = Kept;
+	OutPair.Negative = Negative;
+	OutPair.NegativeRoll = Values.GetFraction();
+	return true;
+}
+
+FName UCataclysmDropRoll::DrawNegativeFor(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+										  FName PositiveRow, const FString& Slot,
+										  const TArray<FCataclysmRolledEnchantment>& OnThePiece, FRandomStream& Stream)
+{
+	if (!PositiveTable || !NegativeTable || PositiveRow.IsNone())
+	{
+		return NAME_None;
+	}
+	const FCataclysmEnchantmentRow* Positive = PositiveTable->FindRow<FCataclysmEnchantmentRow>(
+		PositiveRow, TEXT("UCataclysmDropRoll::DrawNegativeFor"), /*bWarnIfMissing=*/false);
+	// A SET'S PAIR NEVER DRAWS A NEGATIVE: its negative is the set's own. And a positive whose weight is not a whole 1 to
+	// 4 is one the drop could never have drawn, so there is no band to measure the floor against.
+	if (Positive == nullptr || EnchantmentSetId(*Positive) > 0 || EnchantmentDrawWeight(Positive->Weight) <= 0.0f)
+	{
+		return NAME_None;
 	}
 	const int32 PositiveBand = FMath::RoundToInt(Positive->Weight) - static_cast<int32>(LowestEnchantmentWeight);
 
@@ -2540,24 +2564,33 @@ bool UCataclysmDropRoll::DrawReplacementNegative(const UDataTable* PositiveTable
 	if (Weight <= 0)
 	{
 		UE_LOG(LogCataclysm, Warning,
-			   TEXT("No negative at or below weight %d is left for '%s' on a '%s' that holds %d pairs, so its negative "
-					"cannot be changed."),
-			   PositiveBand + static_cast<int32>(LowestEnchantmentWeight), *Kept.Positive.ToString(), *Slot,
+			   TEXT("No negative at or below weight %d is left for '%s' on a '%s' that holds %d pairs, so no negative can "
+					"be drawn for it."),
+			   PositiveBand + static_cast<int32>(LowestEnchantmentWeight), *PositiveRow.ToString(), *Slot,
 			   OnThePiece.Num());
-		return false;
+		return NAME_None;
 	}
-	const FName Negative = DrawEnchantmentInBand(
-		NegativesByWeight[Weight - static_cast<int32>(LowestEnchantmentWeight)], Taken, Stream);
+	return DrawEnchantmentInBand(NegativesByWeight[Weight - static_cast<int32>(LowestEnchantmentWeight)], Taken,
+								 Stream);
+}
+
+bool UCataclysmDropRoll::DrawChosenPair(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+										FName Positive, const FString& Slot,
+										const TArray<FCataclysmRolledEnchantment>& OnThePiece, FRandomStream& Stream,
+										FCataclysmRolledEnchantment& OutPair)
+{
+	const FName Negative = DrawNegativeFor(PositiveTable, NegativeTable, Positive, Slot, OnThePiece, Stream);
 	if (Negative.IsNone())
 	{
 		return false;
 	}
-
-	// A NEW ROLL, FROM A STREAM OF ITS OWN, as `RollEnchantments` rolls each half's place in its range.
+	// BOTH HALVES' PLACES IN THEIR RANGES, FROM A STREAM OF THEIR OWN, in `RollEnchantments`' order: benefit, then drawback.
 	FRandomStream Values(static_cast<int32>(HashCombineFast(static_cast<uint32>(Stream.GetCurrentSeed()),
 															EnchantmentValueStreamSalt)));
-	OutPair = Kept;
+	OutPair = FCataclysmRolledEnchantment();
+	OutPair.Positive = Positive;
 	OutPair.Negative = Negative;
+	OutPair.PositiveRoll = Values.GetFraction();
 	OutPair.NegativeRoll = Values.GetFraction();
 	return true;
 }
