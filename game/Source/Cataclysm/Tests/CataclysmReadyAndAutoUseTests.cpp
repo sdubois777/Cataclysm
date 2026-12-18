@@ -126,6 +126,48 @@ namespace CataclysmReadyAndAutoUseTest
 			Controller->PostProcessInput(FrameSeconds, /*bGamePaused=*/false);
 		}
 
+		/** What the ready test's parts say of `Slot`, for a failure's log: each check `IsReadyToUse` asks. */
+		FString Describe(ECataclysmAbilitySlot Slot) const
+		{
+			const FGameplayTag Key = CataclysmAbilitySlots::Tag(Slot);
+			const FGameplayAbilityActorInfo* Info = System->AbilityActorInfo.Get();
+			for (const FGameplayAbilitySpec& Spec : System->GetActivatableAbilities())
+			{
+				if (!Spec.Ability || !Spec.GetDynamicSpecSourceTags().HasTagExact(Key))
+				{
+					continue;
+				}
+				const UGameplayAbility* Instance =
+					Spec.GetPrimaryInstance() ? Spec.GetPrimaryInstance() : Spec.Ability.Get();
+				const UCataclysmGameplayAbility* Cataclysm = Cast<UCataclysmGameplayAbility>(Instance);
+				return FString::Printf(
+					TEXT("%s: mana %.1f, mana cost %.1f, active %d, cooldown tag %d, blocked by a skill in use %d, "
+						 "cooldown check %d, cost check %d, may activate %d, ready %d"),
+					*Instance->GetName(), Get(UCataclysmVitalAttributeSet::GetManaAttribute()),
+					Cataclysm ? Cataclysm->ManaCostFor(System, /*bForAUse=*/false) : -1.0f, Spec.IsActive() ? 1 : 0,
+					System->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(Slot)) ? 1 : 0,
+					System->ASkillInUseBlocks(Spec.Handle) ? 1 : 0,
+					Info && Instance->CheckCooldown(Spec.Handle, Info, nullptr) ? 1 : 0,
+					Info && Instance->CheckCost(Spec.Handle, Info, nullptr) ? 1 : 0,
+					Info && Instance->CanActivateAbility(Spec.Handle, Info) ? 1 : 0,
+					System->IsReadyToUse(Slot) ? 1 : 0);
+			}
+			return TEXT("no skill in that slot");
+		}
+
+		/** Each skill slot, described. */
+		FString DescribeAll() const
+		{
+			FString All;
+			for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special,
+					 ECataclysmAbilitySlot::Support, ECataclysmAbilitySlot::Aura, ECataclysmAbilitySlot::Ultimate,
+					 ECataclysmAbilitySlot::Movement})
+			{
+				All += Describe(Slot) + TEXT(" | ");
+			}
+			return All;
+		}
+
 		/** Whether `Slot`'s skill has been used: its cooldown runs, or it is running. */
 		bool HasUsed(ECataclysmAbilitySlot Slot) const
 		{
@@ -177,7 +219,7 @@ bool FCataclysmIsReadyToUseTest::RunTest(const FString&)
 	TestFalse(TEXT("the basic attack is never ready: it is not one of your skills (Q1)"),
 		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::BasicAttack));
 
-	// THE COST. The Heavy costs 12 mana.
+	// THE COST. The War Greatsword's Heavy states its own cost, 14 mana (`WeaponSkills.csv`).
 	TestTrue(TEXT("control: the Heavy is ready with mana for it"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
 	Rig.Set(Mana, 0.0f);
 	TestFalse(TEXT("and not with none"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
@@ -344,8 +386,11 @@ bool FCataclysmHealthLostPerSkillReadyTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	// A DEMONIC WHIP at 0 Fervour: its Heavy (12 mana), Special (40), Support (25) and Movement (20) are ready, its
-	// ultimate is not. At 30 mana the Special is not ready either. Health 10000, so 1% is 100.
+	// A DEMONIC WHIP at 0 Fervour. What this character pays (`ManaCostFor`, measured in the first window and printed by
+	// `Describe` below) is less than the costs `WeaponSkills.csv` states: Heavy 2.3 mana, Special 2.8, Support 7.6,
+	// Movement 4.3, Ultimate 52.2 and 50 Fervour. Demonic's aura, Conflagration, reserves mana and is ready while it is
+	// off. So at full mana five are ready, all but the ultimate; at 5 mana four, the Support too short.
+	// Health 10000, so 1% is 100.
 	FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
 	if (!TestTrue(TEXT("set-up: a possessed player holding a Demonic Whip"), Rig.IsUsable()))
 	{
@@ -353,7 +398,7 @@ bool FCataclysmHealthLostPerSkillReadyTest::RunTest(const FString&)
 	}
 	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
 	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
-	if (!TestEqual(TEXT("set-up: four skills are ready"), Rig.System->CountSkillsReady(), 4))
+	if (!TestEqual(TEXT("set-up: five skills are ready"), Rig.System->CountSkillsReady(), 5))
 	{
 		return false;
 	}
@@ -393,21 +438,22 @@ bool FCataclysmHealthLostPerSkillReadyTest::RunTest(const FString&)
 	Rig.Set(Health, 10000.0f);
 	Rig.System->SetPoolActions({Every5Seconds(ECataclysmStatScale::PerSkillReady)});
 	FiveSeconds();
-	TestEqual(TEXT("for each ready skill, with four ready, five seconds take 400"), 10000.0f - Rig.Get(Health), 400.0f,
+	TestEqual(TEXT("for each ready skill, with five ready, five seconds take 500"), 10000.0f - Rig.Get(Health), 500.0f,
 		0.01f);
 
 	Rig.Set(Health, 10000.0f);
-	Rig.Set(Mana, 30.0f);
-	if (TestEqual(TEXT("set-up: at 30 mana three skills are ready"), Rig.System->CountSkillsReady(), 3))
+	Rig.Set(Mana, 5.0f);
+	AddInfo(TEXT("at 5 mana: ") + Rig.DescribeAll());
+	if (TestEqual(TEXT("set-up: at 5 mana four skills are ready"), Rig.System->CountSkillsReady(), 4))
 	{
 		FiveSeconds();
-		TestEqual(TEXT("and the next five seconds take 300"), 10000.0f - Rig.Get(Health), 300.0f, 0.01f);
+		TestEqual(TEXT("and the next five seconds take 400"), 10000.0f - Rig.Get(Health), 400.0f, 0.01f);
 	}
 
 	// IT CANNOT KILL: a row's own health loss stops at 1.
 	Rig.Set(Health, 150.0f);
 	FiveSeconds();
-	TestEqual(TEXT("from 150 health a loss of 300 leaves 1"), Rig.Get(Health), 1.0f, 0.01f);
+	TestEqual(TEXT("from 150 health a loss of 400 leaves 1"), Rig.Get(Health), 1.0f, 0.01f);
 	return true;
 }
 
@@ -427,7 +473,8 @@ bool FCataclysmTrapSlotReadyTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	// "READY" MEANS A PRESS WOULD START A USE OF THE SKILL, and placing a trap is a use (ruled by the coordinating
-	// session, 2026-12-18). The Demonic Whip's Special (40 mana) made a trap slot, as `Cataclysm.Traps.` makes it.
+	// session, 2026-12-18). The Demonic Whip's Special (Tether, 2.8 mana for this character, measured) made a trap
+	// slot, as `Cataclysm.Traps.` makes it.
 	FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
 	if (!TestTrue(TEXT("set-up: a possessed player holding a Demonic Whip"), Rig.IsUsable()))
 	{
@@ -442,8 +489,9 @@ bool FCataclysmTrapSlotReadyTest::RunTest(const FString&)
 	}
 
 	TestTrue(TEXT("with mana for it, the trap slot is ready"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Special));
-	Rig.Set(Mana, 30.0f);
-	TestFalse(TEXT("with 30 mana, short of the Special's 40, it is not"),
+	Rig.Set(Mana, 2.0f);
+	AddInfo(TEXT("at 2 mana: ") + Rig.Describe(ECataclysmAbilitySlot::Special));
+	TestFalse(TEXT("with 2 mana, short of the Special's 2.8, it is not"),
 		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Special));
 	Rig.Set(Mana, 1000.0f);
 
@@ -530,9 +578,12 @@ bool FCataclysmReadyRespectsTheRepeatRefusalTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	// "YOU CANNOT USE THE SAME SKILL TWICE IN A ROW" (D1-2, slice 1). The ready test, and so an automatic use and the
-	// count of ready skills, must see that refusal. The Heavy has no cooldown, so straight after its use only the
-	// refusal can tell the two players apart: the control without the row, and one holding it. A press that used
-	// nothing would leave both ready, so the second assertion would fail rather than pass.
+	// count of ready skills, must see that refusal. The Heavy has no cooldown. A Heavy still in its use is not ready
+	// either (`ASkillInUseBlocks`, a swing's end time against the world's clock), so after the press its use is
+	// cancelled and the clock moved ten seconds on; the record of the skill used last is written when the use begins
+	// and stays. Then only the refusal can tell the two players apart: the control without the row, and one holding
+	// it. A press that used nothing would leave both ready, so the second assertion would fail. The two players are
+	// made one after the other in one world, each after the last one's clock move.
 	const auto HeavyReadyAfterItsUse = [this, World](bool bHeld, const FVector& Where)
 	{
 		FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
@@ -549,12 +600,18 @@ bool FCataclysmReadyRespectsTheRepeatRefusalTest::RunTest(const FString&)
 		Rig.Presses(ECataclysmAbilitySlot::Heavy);
 		Rig.Frame();
 		Rig.Releases(ECataclysmAbilitySlot::Heavy);
+		const bool bInUse = Rig.HasUsed(ECataclysmAbilitySlot::Heavy);
+		Rig.System->CancelAbilities();
+		World->TimeSeconds += 10.0f;
+		AddInfo(TEXT("after the cancel: ") + Rig.Describe(ECataclysmAbilitySlot::Heavy));
+		AddInfo(FString::Printf(TEXT("%s: the Heavy was %s when its use was ended"),
+			bHeld ? TEXT("with the row") : TEXT("control"), bInUse ? TEXT("in use") : TEXT("not in use")));
 		return Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy);
 	};
 
-	TestTrue(TEXT("control: without the row the Heavy is ready again straight after its use"),
+	TestTrue(TEXT("control: without the row the Heavy is ready again once its use has ended"),
 		HeavyReadyAfterItsUse(false, FVector::ZeroVector));
-	TestFalse(TEXT("with the row it is not ready straight after its use"),
+	TestFalse(TEXT("with the row it is not, though its use has ended"),
 		HeavyReadyAfterItsUse(true, FVector(0.0f, 2000.0f, 0.0f)));
 	return true;
 }
