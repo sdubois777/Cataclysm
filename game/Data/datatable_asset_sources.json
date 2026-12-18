@@ -40,8 +40,8 @@
     {
       "asset": "DT_ForgeOperations",
       "csv": "ForgeOperations.csv",
-      "rows": 19,
-      "csv_sha256": "08ba133cf41de061a6217feccc5d13fc6aec3ed072aec53a92e0f10342cbce11"
+      "rows": 20,
+      "csv_sha256": "745aa8c4c87208d2a77ccac8fbbc2e3b378ba496c6f66422cc10212a593e5d77"
     },
     {
       "asset": "DT_DungeonModifiers",

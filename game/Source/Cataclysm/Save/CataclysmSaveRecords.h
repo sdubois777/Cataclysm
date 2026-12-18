@@ -1553,6 +1553,19 @@ public:
 	TMap<FName, int32> LearnedAffixTiers;
 
 	/**
+	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
+	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
+	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN, as `LearnedAffixTiers` has none: a file written before it reads as nothing learned, the
+	 * owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
+
+	/**
 	 * What the partition's empire upgrade tree has bought: each node's points, and which option each centre capstone
 	 * took. Issue #2741 slice 1b. RECORD VERSION 4.
 	 *
@@ -1969,6 +1982,17 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
+	 * THE ENCHANTMENTS THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once. Crafting slice 4, issue #2919.
+	 * `UCataclysmAccountSave::LearnedEnchantments` for a character whose gold is its own;
+	 * `ACataclysmPlayerState::GetOwnLearnedEnchantments`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as nothing learned, the owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
 
 	/**
 	 * When the save writer last wrote this record, in UTC, as ISO 8601 text; empty in a record written before the

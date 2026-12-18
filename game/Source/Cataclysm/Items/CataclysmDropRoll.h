@@ -1290,6 +1290,32 @@ public:
 										int32 Pair, FRandomStream& Stream, FCataclysmRolledEnchantment& OutPair);
 
 	/**
+	 * A negative for the benefit row `Positive` on a piece of `Slot` holding `OnThePiece`, under the weight rule the drop
+	 * draws by: the weight drawn from weight 1 up to the positive's weight, renormalised over the bands that can supply one
+	 * (`DrawEnchantmentWeight`), then a row drawn evenly inside the band (`DrawEnchantmentInBand`). Every negative on the
+	 * piece counts as taken. ONE RULE FOR TWO CRAFTS: `DrawReplacementNegative` calls it for the Change Enchantment
+	 * Negative, and the chosen-enchantment craft (crafting slice 4, issue #2919: "the drawback is drawn as a drop draws
+	 * it") for its pair. It reads only `Stream`; the caller rolls the values.
+	 *
+	 * @return NAME_None when a table is missing, the positive is not in it or is a set's, its weight is not a whole 1 to
+	 *         4, or no untaken negative is left at or below its weight
+	 */
+	static FName DrawNegativeFor(const UDataTable* PositiveTable, const UDataTable* NegativeTable, FName Positive,
+								 const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
+								 FRandomStream& Stream);
+
+	/**
+	 * The pair the chosen-enchantment craft makes: the benefit row `Positive`, its negative by `DrawNegativeFor`, and
+	 * both halves' places in their ranges rolled from a stream of their own seeded from where `Stream` has got to, as
+	 * `RollEnchantments` rolls a drop's. Crafting slice 4, issue #2919.
+	 *
+	 * @return false when `DrawNegativeFor` draws nothing
+	 */
+	static bool DrawChosenPair(const UDataTable* PositiveTable, const UDataTable* NegativeTable, FName Positive,
+							   const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
+							   FRandomStream& Stream, FCataclysmRolledEnchantment& OutPair);
+
+	/**
 	 * Roll one whole item for a gear slot at a difficulty tier.
 	 *
 	 * THE ORDER IS RARITY, THEN CONTENTS. The rarity says how many enchantments

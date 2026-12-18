@@ -4338,7 +4338,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Eighteen operations, and Combine. Each names the material it consumes, the residue it adds to
+Nineteen operations, and Combine. Each names the material it consumes, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied.
 
@@ -4354,6 +4354,7 @@ applied.
 | Change Socket Type | Focusing Lens | 10 | 2 | |
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
 | Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
+| Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
 | Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
@@ -4404,7 +4405,7 @@ by itself takes a new item to the break point where days start being charged.
 - **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
 - **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
 - **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table).
-- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR and 4 base days, a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
+- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base days and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
 - **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
 - **Exalted items, by the owner's texts of 2026-12-17.** Flawless Production gives a crafted item a chance to "become Exalted (all rolls to +50 of their max values)", and Residue Mastery adds to that chance for every 500 residue worn, at most 20%. An Exalted piece reads every affix, its fifth included, at its tier's maximum times 1.5, whatever the roll (the owner chose "50% above max"). It is one mark on the piece, not one per affix, so an affix added later is Exalted too. Rerolling or perfecting an affix on an Exalted piece would change nothing, so both are refused; raising a tier is not (the coordinating session's rulings of 2026-12-17).
 - **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.

@@ -127,7 +127,11 @@ def test_each_rule_reads_its_row_and_refuses_for_its_material_before_its_gold() 
 def test_an_imprint_needs_four_affixes_a_free_enchantment_slot_and_the_gear_level_its_rarity_needs() -> None:
     # SINCE 2026-12-09 (the owner's "Build 4+4 as is", and option D2): an imprint adds an enchantment in a slot of its
     # own and gives up nothing, on a piece with four affixes and fewer than four enchantments.
-    rule = body(code(FORGE_CPP), "FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(")
+    # THE PIECE CHECK IS ONE FUNCTION SINCE CRAFTING SLICE 4 (issue #2919), which the chosen-enchantment craft calls too.
+    imprint = body(code(FORGE_CPP), "FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(")
+    assert "CataclysmForgeImprintPieces::PieceTakesAnImprint(Item, GearRarityTable, Out)" in imprint, (
+        "Imprint no longer asks the piece check")
+    rule = body(code(FORGE_CPP), "bool CataclysmForgeImprintPieces::PieceTakesAnImprint(")
     assert "Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece" in rule, (
         "an imprint is not refused on a piece with fewer than four affixes (Q16)")
     assert "Item.EnchantmentCount >= UCataclysmItemValues::EnchantmentSlotsPerPiece" in rule, (
@@ -175,7 +179,12 @@ def test_a_drop_draws_what_it_drew_before_and_only_the_imprint_passes_the_pairs_
 
 
 def test_a_changed_negative_is_drawn_at_or_below_its_positives_weight_and_never_for_a_set() -> None:
-    draw = body(code(DROP_CPP), "bool UCataclysmDropRoll::DrawReplacementNegative(")
+    # THE NEGATIVE IS DRAWN BY `DrawNegativeFor` SINCE CRAFTING SLICE 4 (issue #2919), which the chosen-enchantment
+    # craft calls too; the change keeps the drawn row and rolls it.
+    change = body(code(DROP_CPP), "bool UCataclysmDropRoll::DrawReplacementNegative(")
+    assert "DrawNegativeFor(PositiveTable, NegativeTable, Kept.Positive, Slot, OnThePiece, Stream)" in change, (
+        "a change no longer draws its negative by the shared rule")
+    draw = body(code(DROP_CPP), "FName UCataclysmDropRoll::DrawNegativeFor(")
     assert "EnchantmentSetId(*Positive) > 0" in draw, "a set's pair can have its negative redrawn"
     assert "for (const FCataclysmRolledEnchantment& Held : OnThePiece) { Taken.Add(Held.Negative); }" in draw, (
         "not every negative on the piece is taken, so the same one, or another pair's, can be drawn again (Q18)")
@@ -183,9 +192,9 @@ def test_a_changed_negative_is_drawn_at_or_below_its_positives_weight_and_never_
         "the bands offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
     assert "DrawEnchantmentWeight(bBandCanSupply, Stream)" in draw and "DrawEnchantmentInBand(" in draw, (
         "the negative is not drawn as a drop draws one")
-    assert "EnchantmentValueStreamSalt" in draw and "OutPair.NegativeRoll = Values.GetFraction();" in draw, (
+    assert "EnchantmentValueStreamSalt" in change and "OutPair.NegativeRoll = Values.GetFraction();" in change, (
         "the new negative's roll is not drawn from a stream of its own")
-    assert "OutPair = Kept;" in draw, "the positive and its roll are not kept"
+    assert "OutPair = Kept;" in change, "the positive and its roll are not kept"
 
 
 def test_the_craft_keeps_slice_f1s_order_and_draws_from_the_item_and_day_before_the_days_pass() -> None:
@@ -207,7 +216,10 @@ def test_the_craft_keeps_slice_f1s_order_and_draws_from_the_item_and_day_before_
 
 
 def test_the_screen_offers_one_imprint_on_a_piece_with_four_affixes_and_no_change_for_a_set() -> None:
-    actions = body(code(LAYOUT_CPP), "TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActionsFor(")
+    listed = body(code(LAYOUT_CPP), "TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActionsFor(")
+    # THE SCREEN'S PIECE TEST IS ONE FUNCTION SINCE CRAFTING SLICE 4 (issue #2919), which the Enchanter's chooser asks too.
+    assert "CataclysmForgeLayoutImprint::OffersAnImprint(Item)" in listed, "the imprint no longer asks the screen's test"
+    actions = body(code(LAYOUT_CPP), "bool OffersAnImprint(") + listed
     assert "Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece" in actions, (
         "the screen offers an imprint on a piece with fewer than four affixes")
     assert "Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece" in actions, (

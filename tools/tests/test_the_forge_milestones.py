@@ -80,7 +80,8 @@ def test_the_crafts_ask_the_options_where_the_sequence_lets_them_act():
     days = work.find("Step.Days = 0;")
     assert -1 < critical < hand_over, "a critical success is decided before the sequence passes the days"
     assert -1 < days < hand_over, "and its days are taken away before"
-    assert work.count("UCataclysmForge::LuckyRolls(") == 2, "an imprint and a change each take the better rolls"
+    # THREE SINCE CRAFTING SLICE 4 (issue #2919): the chosen imprint, the random one and the change.
+    assert work.count("UCataclysmForge::LuckyRolls(") == 3, "each imprint and a change take the better rolls"
 
 
 def test_each_draw_has_a_salt_of_its_own():

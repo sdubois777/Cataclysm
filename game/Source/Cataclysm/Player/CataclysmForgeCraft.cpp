@@ -110,15 +110,23 @@ namespace
 	 * LEARNS WHAT THE FORGE TAUGHT (crafting slice 3, issue #2919): each affix's known tier raised to what it was taught,
 	 * into the record `UCataclysmGameInstance::LearnAffixTierFor` keeps. The account record is saved when it changed; a
 	 * Solo Self-Found character's is in its character record, which the craft's own `ForgeCrafted` saves. Called once the
-	 * craft can no longer fail, so a refused craft teaches nothing.
+	 * craft can no longer fail, so a refused craft teaches nothing. And each enchantment taught, by its benefit row, into
+	 * the record `UCataclysmGameInstance::LearnEnchantmentFor` keeps (crafting slice 4); the account is saved once.
 	 */
-	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught)
+	void LearnWhatTheForgeTaught(const UObject* WorldContext, const TArray<FCataclysmAffixTaught>& Taught,
+								 const TArray<FName>& Enchantments = TArray<FName>())
 	{
 		bool bIntoTheAccount = false;
 		for (const FCataclysmAffixTaught& Each : Taught)
 		{
 			bool bIntoTheAccountThisTime = false;
 			UCataclysmGameInstance::LearnAffixTierFor(WorldContext, Each.Affix, Each.ToTier, bIntoTheAccountThisTime);
+			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
+		}
+		for (const FName Positive : Enchantments)
+		{
+			bool bIntoTheAccountThisTime = false;
+			UCataclysmGameInstance::LearnEnchantmentFor(WorldContext, Positive, bIntoTheAccountThisTime);
 			bIntoTheAccount = bIntoTheAccount || bIntoTheAccountThisTime;
 		}
 		if (bIntoTheAccount)
@@ -1107,6 +1115,26 @@ FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ImprintPlanFor(const UObjec
 		UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext), GoldHeldIn(WorldContext), PricingFor(WorldContext, Target));
 }
 
+FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChosenEnchantmentPlanFor(const UObject* WorldContext,
+																			  const FCataclysmForgeTarget& Target,
+																			  FName Positive)
+{
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const FCataclysmItem* Item = Character != nullptr ? ItemAt(*Character, Target) : nullptr;
+	const TArray<FName> Learned = LearnedEnchantmentsFor(WorldContext);
+	if (Item == nullptr)
+	{
+		return UCataclysmForge::ChosenEnchantmentOf(FCataclysmItem(), Positive, Learned, TArray<FName>(), 0,
+													UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext),
+													0);
+	}
+	return UCataclysmForge::ChosenEnchantmentOf(
+		*Item, Positive, Learned, ChosenEnchantmentsFor(WorldContext, *Item),
+		Character->GetInventory()->CountOfMaterial(FName(UCataclysmForge::AetherialShardRow)),
+		UCataclysmDropRoll::LoadGearRarityTable(), GoldTierOf(WorldContext), GoldHeldIn(WorldContext),
+		PricingFor(WorldContext, Target));
+}
+
 FCataclysmForgeEnchantmentWork UCataclysmForgeCraft::ChangeNegativePlanFor(const UObject* WorldContext,
 																		   const FCataclysmForgeTarget& Target,
 																		   int32 Pair)
@@ -1135,6 +1163,26 @@ ECataclysmForgeResult UCataclysmForgeCraft::Imprint(const UObject* WorldContext,
 		return ECataclysmForgeResult::Refused;
 	}
 	const FCataclysmForgeEnchantmentWork Plan = ImprintPlanFor(WorldContext, Target);
+	if (!Plan.bPossible)
+	{
+		OutMessage = Plan.Refusal;
+		return ECataclysmForgeResult::Refused;
+	}
+	return DoEnchantmentWork(WorldContext, Target, Plan, bConfirmedPastThreshold, OutDone, OutMessage, Options);
+}
+
+ECataclysmForgeResult UCataclysmForgeCraft::ImprintChosen(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
+														  FName Positive, bool bConfirmedPastThreshold,
+														  FCataclysmForgeEnchantmentWork& OutDone, FString& OutMessage,
+														  const FCataclysmForgeCraftOptions& Options)
+{
+	OutDone = FCataclysmForgeEnchantmentWork();
+	OutMessage = RefusalNow(WorldContext);
+	if (!OutMessage.IsEmpty())
+	{
+		return ECataclysmForgeResult::Refused;
+	}
+	const FCataclysmForgeEnchantmentWork Plan = ChosenEnchantmentPlanFor(WorldContext, Target, Positive);
 	if (!Plan.bPossible)
 	{
 		OutMessage = Plan.Refusal;
@@ -1218,7 +1266,24 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoEnchantmentWork(const UObject* Wor
 			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
 			const UDataTable* Negatives = UCataclysmDropRoll::LoadNegativeEnchantmentTable();
 			bool bDrawn = false;
-			if (Plan.bImprint)
+			if (Plan.bImprint && Plan.bChosen)
+			{
+				// THE CHOSEN ENCHANTMENT (crafting slice 4, issue #2919): the benefit the player chose, the drawback drawn
+				// as a drop draws it, then the imprint as the random one makes it.
+				FRandomStream AfterTheDraw;
+				bDrawn = UCataclysmForge::DrawChosenEnchantment(Before, Plan.Chosen, BaseTable, Positives, Negatives,
+																Run.WalkSeedMask, Run.Day(), Done.Drawn, AfterTheDraw);
+				if (bDrawn && bCritical)
+				{
+					Done.Drawn = UCataclysmForge::LuckyRolls(Done.Drawn, /*bPositiveToo=*/true, CriticalStream);
+				}
+				bDrawn = bDrawn
+					&& UCataclysmForge::ApplyImprint(Before, Done.Drawn, BaseTable,
+													 UCataclysmWeaponSkills::LoadGeneratedTable(),
+													 UCataclysmItemModifiers::LoadEnchantmentEffectTable(), AfterTheDraw,
+													 Changed);
+			}
+			else if (Plan.bImprint)
 			{
 				FRandomStream AfterTheDraw;
 				// THE CRAFTER'S HELD WEAPONS, which an imprint on a ring favours as a dropped ring favours the player's
@@ -1743,6 +1808,9 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	if (Plan.bPossible && Item != nullptr)
 	{
 		Plan.Teaches = UCataclysmForge::TaughtByDismantling(*Item, LearnedAffixTiersFor(WorldContext));
+		// AND ITS ENCHANTMENTS, by their benefit rows, a set's never (crafting slice 4, issue #2919).
+		Plan.TeachesEnchantments = UCataclysmForge::EnchantmentsTaughtByDismantling(
+			*Item, LearnedEnchantmentsFor(WorldContext), UCataclysmDropRoll::LoadPositiveEnchantmentTable());
 	}
 	return Plan;
 }
@@ -1797,6 +1865,65 @@ TArray<FName> UCataclysmForgeCraft::LearnedAddableAffixesFor(const UObject* Worl
 	// ONLY THE LEARNED (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16).
 	Out.RemoveAll([&Learned](FName Row) { return UCataclysmForge::KnownTierIn(Learned, Row) < 1; });
 	return Out;
+}
+
+TArray<FName> UCataclysmForgeCraft::LearnedEnchantmentsFor(const UObject* WorldContext)
+{
+	TArray<FName> Learned;
+	UCataclysmGameInstance::LearnedEnchantmentsBy(WorldContext, Learned);
+	Learned.Sort(FNameLexicalLess());
+	return Learned;
+}
+
+TArray<FCataclysmLearnedEnchantment> UCataclysmForgeCraft::LearnedEnchantmentListFor(const UObject* WorldContext)
+{
+	TArray<FCataclysmLearnedEnchantment> Out;
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	if (Positives == nullptr)
+	{
+		return Out;
+	}
+	const TArray<FName> Learned = LearnedEnchantmentsFor(WorldContext);
+	static const FString SlotTagPrefix = TEXT("Item.Slot.");
+	for (const FName Row : Positives->GetRowNames())
+	{
+		const FCataclysmEnchantmentRow* Enchantment =
+			Positives->FindRow<FCataclysmEnchantmentRow>(Row, TEXT("UCataclysmForgeCraft::LearnedEnchantmentListFor"), false);
+		// EVERY ROW THAT CAN BE LEARNED: a set's never is (#2919).
+		if (Enchantment == nullptr || !UCataclysmForge::IsLearnableEnchantment(Row, Positives))
+		{
+			continue;
+		}
+		FCataclysmLearnedEnchantment& Line = Out.AddDefaulted_GetRef();
+		Line.Positive = Row;
+		Line.Text = Enchantment->Effect;
+		TArray<FString> Tags;
+		Enchantment->Tags.ParseIntoArray(Tags, TEXT(","), true);
+		for (FString Tag : Tags)
+		{
+			Tag.TrimStartAndEndInline();
+			if (Tag.StartsWith(SlotTagPrefix, ESearchCase::IgnoreCase))
+			{
+				Line.SlotTags.Add(Tag.RightChop(SlotTagPrefix.Len()));
+			}
+		}
+		const ECataclysmEnchantmentScope Scope =
+			UCataclysmDropRoll::EnchantmentScopeOf(*Enchantment, Line.WeaponTag, Line.DamageType);
+		Line.bSkill = Scope == ECataclysmEnchantmentScope::Skill;
+		Line.bAura = Scope == ECataclysmEnchantmentScope::Aura;
+		Line.bLearned = Learned.Contains(Row);
+	}
+	return Out;
+}
+
+TArray<FName> UCataclysmForgeCraft::ChosenEnchantmentsFor(const UObject* WorldContext, const FCataclysmItem& Item)
+{
+	// THE CRAFTER'S HELD WEAPONS, which a ring favours, as `DoEnchantmentWork` passes them to the random imprint.
+	const TArray<FCataclysmWeaponCarrying> CrafterWeapons = UCataclysmDropSpawner::HeldWeaponsOf(CharacterIn(WorldContext));
+	return UCataclysmForge::ChosenEnchantmentCandidatesFor(Item, LearnedEnchantmentsFor(WorldContext),
+															UCataclysmItemModifiers::LoadBaseTable(),
+															UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+															&CrafterWeapons);
 }
 
 ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
@@ -1911,7 +2038,7 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 		}
 		// AND WHAT IT TEACHES IS LEARNED, every affix on the piece (crafting slice 3, issue #2919). Last, once nothing above
 		// can put the piece back, and nothing after this hook can fail.
-		LearnWhatTheForgeTaught(WorldContext, Done.Teaches);
+		LearnWhatTheForgeTaught(WorldContext, Done.Teaches, Done.TeachesEnchantments);
 		return true;
 	};
 
@@ -1935,10 +2062,12 @@ ECataclysmForgeResult UCataclysmForgeCraft::Dismantle(const UObject* WorldContex
 			UE_LOG(LogCataclysm, Log, TEXT("The forge dismantled %s into %s; day %d to day %d."), *Name, *Given, DayFrom, DayTo);
 			FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeDismantleLine(Name, Given, DayFrom));
 			// AND WHAT IT TAUGHT, only when it taught anything (crafting slice 3, issue #2919).
-			if (!Done.Teaches.IsEmpty())
+			if (!Done.Teaches.IsEmpty() || !Done.TeachesEnchantments.IsEmpty())
 			{
 				FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeLearnedLine(
-					Name, UCataclysmForge::TaughtText(Done.Teaches, UCataclysmDropRoll::LoadAffixTable())));
+					Name, UCataclysmForge::TaughtText(Done.Teaches, UCataclysmDropRoll::LoadAffixTable(),
+													  Done.TeachesEnchantments,
+													  UCataclysmDropRoll::LoadPositiveEnchantmentTable())));
 			}
 		},
 		Hooks, OutMessage);

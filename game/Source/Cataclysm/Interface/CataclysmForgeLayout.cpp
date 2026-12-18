@@ -185,7 +185,8 @@ FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
 	case ECataclysmCraftFamily::Dismantle:
 		return TEXT("DISMANTLE");
 	case ECataclysmCraftFamily::Learned:
-		return TEXT("LEARNED");
+		// THE LEARNED TAB'S RIGHT COLUMN is the enchantments learned (`5_learned.png`); its affixes are in the middle.
+		return TEXT("ENCHANTMENTS LEARNED");
 	case ECataclysmCraftFamily::ItemLevel:
 	default:
 		return TEXT("ITEM LEVEL");
@@ -199,11 +200,14 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
 	}
-	// LEARNED NEEDS NO PIECE EITHER, and is empty whatever is chosen, because the screen does not list what has been
-	// learned yet (dismantling teaches since crafting slice 3, issue #2919; the list is the screen session's next work).
+	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned. Dismantling teaches them (crafting
+	// slice 4), and the list is not drawn here yet: the crafting screen's next slice fills this column from
+	// `UCataclysmForgeCraft::LearnedEnchantmentListFor` (the coordinating session, 2026-12-17). The affixes learned are
+	// listed in the middle column (`LearnedAffixLinesFor`).
 	if (Family == ECataclysmCraftFamily::Learned)
 	{
-		return TEXT("Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet.");
+		return TEXT("Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here "
+					 "yet.");
 	}
 	if (!bHasChosen)
 	{
@@ -863,6 +867,21 @@ bool UCataclysmForgeLayout::DamageTypeActionForButton(FName ButtonName,
 	return false;
 }
 
+namespace CataclysmForgeLayoutImprint
+{
+	/**
+	 * WHETHER THE SCREEN OFFERS AN IMPRINT ON A PIECE, random or chosen: four affixes and a free enchantment slot (Q16).
+	 * One test for both, so the chooser shows where the random imprint does (crafting slice 4, issue #2919).
+	 */
+	bool OffersAnImprint(const FCataclysmItem& Item)
+	{
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		return !Item.Base.IsNone() && UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
+			&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
+			&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece;
+	}
+}
+
 TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActionsFor(const FCataclysmItem& Item,
 																					  const UDataTable* PositiveTable,
 																					  const UDataTable* NegativeTable)
@@ -874,10 +893,7 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 	}
 	// ONE IMPRINT, ON A PIECE WITH FOUR AFFIXES AND A FREE ENCHANTMENT SLOT (Q16). Nothing is given up since 2026-12-09
 	// (option D2), so there is no affix to choose; until then there was a button for each affix (Q15).
-	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
-	if (UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
-		&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
-		&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece)
+	if (CataclysmForgeLayoutImprint::OffersAnImprint(Item))
 	{
 		FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
 		Imprint.bImprint = true;
@@ -905,6 +921,67 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 		Change.Label = FString::Printf(TEXT("Change the drawback of %s"), *Change.Named);
 	}
 	return Out;
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
+{
+	return FName(TEXT("ChosenEnchantmentPrevious"));
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentNextButtonName()
+{
+	return FName(TEXT("ChosenEnchantmentNext"));
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentButtonName()
+{
+	return FName(TEXT("ImprintChosen"));
+}
+
+TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+	const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen, const UDataTable* PositiveTable)
+{
+	TArray<FCataclysmForgeEnchantmentAction> Out;
+	// ONLY WHERE THE RANDOM IMPRINT IS OFFERED AND SOMETHING LEARNED FITS, as `UCataclysmForge::ChosenEnchantmentOf`
+	// refuses the rest.
+	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item) || !Offered.IsValidIndex(Chosen))
+	{
+		return Out;
+	}
+	const auto Add = [&Out](FName ButtonName, const FString& Label)
+	{
+		FCataclysmForgeEnchantmentAction& Action = Out.AddDefaulted_GetRef();
+		Action.ButtonName = ButtonName;
+		Action.Label = Label;
+		return &Action;
+	};
+	Add(ChosenEnchantmentPreviousButtonName(), TEXT("Previous enchantment"));
+	Add(ChosenEnchantmentNextButtonName(), TEXT("Next enchantment"));
+	const FString Text = UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable);
+	FCataclysmForgeEnchantmentAction* Imprint =
+		Add(ChosenEnchantmentButtonName(), FString::Printf(TEXT("Imprint %s"), *Text));
+	Imprint->bImprint = true;
+	Imprint->bChosen = true;
+	Imprint->Positive = Offered[Chosen];
+	Imprint->Named = Text;
+	return Out;
+}
+
+FString UCataclysmForgeLayout::ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered,
+														  int32 Chosen, const UDataTable* PositiveTable)
+{
+	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item))
+	{
+		return FString();
+	}
+	if (!Offered.IsValidIndex(Chosen))
+	{
+		// SAID, so a player who has learned nothing is not left to find out why no chooser is offered (#2919).
+		return TEXT("No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it.");
+	}
+	return FString::Printf(TEXT("Enchantment to imprint: %s, %d of %d"),
+						   *UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable), Chosen + 1,
+						   Offered.Num());
 }
 
 bool UCataclysmForgeLayout::EnchantmentActionForButton(FName ButtonName,
@@ -1080,4 +1157,87 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 							bEmpty ? FString(TEXT("empty")) : FString(TEXT("filled"))));
 	}
 	return Card;
+}
+
+// ---- The Learned tab, `5_learned.png`.
+
+namespace CataclysmLearnedTab
+{
+	const TCHAR* const SlotButtonPrefix = TEXT("LearnedSlot_");
+}
+
+TArray<FString> UCataclysmForgeLayout::LearnedSlotsFor(const TArray<FCataclysmLearnedAffix>& Affixes)
+{
+	TArray<FString> Slots;
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		for (const FString& Slot : Affix.Slots)
+		{
+			if (!Slot.IsEmpty())
+			{
+				Slots.AddUnique(Slot);
+			}
+		}
+	}
+	return Slots;
+}
+
+FName UCataclysmForgeLayout::LearnedSlotButtonNameFor(const FString& Slot)
+{
+	return FName(FString(CataclysmLearnedTab::SlotButtonPrefix) + Slot);
+}
+
+bool UCataclysmForgeLayout::LearnedSlotForButton(FName ButtonName, FString& OutSlot)
+{
+	const FString Name = ButtonName.ToString();
+	if (!Name.StartsWith(CataclysmLearnedTab::SlotButtonPrefix, ESearchCase::CaseSensitive))
+	{
+		return false;
+	}
+	OutSlot = Name.RightChop(FCString::Strlen(CataclysmLearnedTab::SlotButtonPrefix));
+	return !OutSlot.IsEmpty();
+}
+
+FString UCataclysmForgeLayout::LearnedSlotsHeading()
+{
+	return TEXT("SHOW AFFIXES FOR");
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeLayout::LearnedAffixLinesFor(const TArray<FCataclysmLearnedAffix>& Affixes,
+																		 const FString& Slot)
+{
+	TArray<FCataclysmCraftLine> Lines;
+	FCataclysmCraftLine& Heading = Lines.AddDefaulted_GetRef();
+	Heading.Kind = ECataclysmCraftLineKind::Heading;
+	Heading.Left = FString::Printf(TEXT("AFFIXES (KNOWN TIER OF %d)"), UCataclysmItemValues::MaxAffixTier);
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		if (!Affix.Slots.Contains(Slot))
+		{
+			continue;
+		}
+		FCataclysmCraftLine& Each = Lines.AddDefaulted_GetRef();
+		Each.Left = Affix.Name;
+		if (Affix.KnownTier > 0)
+		{
+			Each.Kind = ECataclysmCraftLineKind::Tier;
+			Each.Tier = FMath::Min(Affix.KnownTier, UCataclysmItemValues::MaxAffixTier);
+		}
+		else
+		{
+			Each.Kind = ECataclysmCraftLineKind::Unlearned;
+			Each.Right = LearnedNote();
+		}
+	}
+	return Lines;
+}
+
+FString UCataclysmForgeLayout::LearnedNote()
+{
+	return TEXT("dismantle a piece that has it");
+}
+
+FString UCataclysmForgeLayout::LearnedFooter()
+{
+	return TEXT("What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own.");
 }
