@@ -257,7 +257,7 @@ OPEN_QUESTIONS = ("ultimate-spent",)
 #: for a row a figure is tuned at (the coordinating session, 2026-12-16). Every log line was written before 13:21 on
 #: 2026-12-16 (local time), and the packaged game that wrote them predates three changes, so under "played":
 #: Thorns of Glass also answers the aura's blows (`fix/thorns-answer-hits-only` stops that); Relentless regenerates
-#: the game's `RelentlessHealthPerSecondShare` a second, 2%, not `RELENTLESS_HEALTH_PER_SECOND_SHARE`; and the Heavy,
+#: `PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE` a second, 2%, not the game's `RelentlessHealthPerSecondShare`; and the Heavy,
 #: Molten Cleave, has the cooldown issue #3379 took away (merged 15:27 that day), with `PLAYED_HEAVY`'s figures.
 CHECK_RULES = ("played",)
 #: Molten Cleave's row before issue #3379 (`game/Data/WeaponSkills.csv` at 8b5007bae^): 151% damage, a 1.8 second
@@ -663,10 +663,10 @@ def rarity_draw() -> list[tuple[str, float]]:
     return [(rarity, es.spawn_weight(rarity)) for rarity in es.RARITY_ORDER if es.spawn_weight(rarity) > 0.0]
 
 
-#: RELENTLESS AT HALF A PERCENT OF MAXIMUM HEALTH A SECOND, the project owner's ruling of 2026-12-16. The game's
-#: `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare` is still 0.02 on `development`: the branch that sets it to
-#: 0.005, `fix/relentless-half-percent`, had not merged when this was written. Read the header again once it has.
-RELENTLESS_HEALTH_PER_SECOND_SHARE = 0.005
+#: RELENTLESS AS THE OWNER'S LOGS WERE PLAYED: 2% of maximum health a second, for the "played" rules only. The game's
+#: `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare` became 0.005 in #3383 (the project owner's ruling of
+#: 2026-12-16), after the logs were written, and every other rule set reads that header.
+PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE = 0.02
 #: The game's files a modifier's figures are read from, beside the header itself.
 REGENERATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRegeneration.h"
 LEECH_HEADER = SOURCE / "AbilitySystem" / "CataclysmLeech.h"
@@ -1140,7 +1140,7 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
     led = any(foe.get("leader") for foe in foes)
     commander = 1.0 + figures["CommanderIncreasePercent"] / 100.0
     drums = 1.0 + figures["DrumsOfWarIncreasePercent"] / 100.0
-    relentless = figures["RelentlessHealthPerSecondShare"] if "played" in rules else RELENTLESS_HEALTH_PER_SECOND_SHARE
+    relentless = PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE if "played" in rules else figures["RelentlessHealthPerSecondShare"]
     volleys: list[tuple[float, dict]] = []
     tick_share = share_of_a_tick_taken(lines, constants, class_name, level)
     # What the character's side holds against it: Infernal Brand's shared stacks, Mortal Reminder's healing ceiling,
@@ -2388,7 +2388,7 @@ def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon
                                gear=(1.0, 0.0))
         assert result["won"] is False
         assert left[0]["health"] - 1.0e4 == pytest.approx(share * 1.0e6 * result["seconds"], rel=0.05), rules
-    assert modifier_figures()["RelentlessHealthPerSecondShare"] == 0.02
+    assert modifier_figures()["RelentlessHealthPerSecondShare"] == 0.005
     now = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL)["Heavy"]
     then = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL | {"played"})["Heavy"]
     assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(1.86)
