@@ -33,6 +33,13 @@ public:
 	FString WhereShown() const;
 	bool IsGroundShown() const;
 
+	/** The price drawn after the slot and level, and its colour, for a test; empty when none shows. Crafting slice 5. */
+	FString PriceShown() const;
+	FLinearColor PriceColourShown() const;
+
+	/** The colour the slot and level are drawn in, for a test: grey, or the edge colour on a bought stock piece. */
+	FLinearColor WhereColourShown() const;
+
 protected:
 	virtual void RefreshDisplay() override;
 
@@ -44,7 +51,14 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> PieceGround;
 
+	/** The merchant's price, after the slot and level, in gold (crafting slice 5). Collapsed while there is none, so the
+	 *  forge's rows draw as they did. Optional, so a piece built before slice 5 still binds. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> PriceLabel;
+
 private:
 	FString Where;
+	FString Price;
+	bool bGone = false;
 	FLinearColor NameColour = FLinearColor::White;
 };

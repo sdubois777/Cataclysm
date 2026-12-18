@@ -42,6 +42,10 @@ public:
 	/** The size of the words at the left, in font points, for a test. */
 	float LeftFontPointsShown() const;
 
+	/** The size of the words at the right, in font points, and their colour, for a test. Crafting slice 5. */
+	float RightFontPointsShown() const;
+	FLinearColor RightColourShown() const;
+
 protected:
 	virtual void NativeConstruct() override;
 
@@ -62,6 +66,11 @@ protected:
 	 */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> TierPips;
+
+	/** The row holding the words, whose padding above and below an `Odds` and a `Sum` line change (crafting slice 5).
+	 *  Optional: a line built before slice 5 lacks the name and keeps the padding it was built with. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> LineRow;
 
 private:
 	void RefreshDisplay();

@@ -28,6 +28,9 @@ WIDGET = INTERFACE / "CataclysmForgeWidget.cpp"
 TAB = INTERFACE / "CataclysmCraftTab.cpp"
 PIECE = INTERFACE / "CataclysmCraftPiece.cpp"
 LINE = INTERFACE / "CataclysmCraftLine.cpp"
+# The merchant's screen, crafting slice 5, which draws with the crafting screen's look.
+MERCHANT = INTERFACE / "CataclysmMerchantWidget.cpp"
+MERCHANT_LAYOUT = INTERFACE / "CataclysmMerchantLayout.cpp"
 GENERATOR = REPO / "tools" / "generate_crafting_screen_assets.py"
 
 
@@ -74,15 +77,20 @@ def test_the_look_says_the_mocks_grey_and_the_pixel_to_point_scale() -> None:
     scale = re.search(r"PxToPoints\s*=\s*([0-9.]+)f", code)
     assert scale and float(scale.group(1)) == spec.PX_TO_POINTS
     for name, key in (("HeadingFontPx", "heading"), ("ReasonFontPx", "reason"), ("RowFontPx", "row"),
-                      ("NoteFontPx", "note")):
+                      ("NoteFontPx", "note"), ("OddsFontPx", "odds"), ("SumPriceFontPx", "sum_price")):
         found = re.search(rf"{name}\s*=\s*([0-9.]+)f", code)
         assert found and float(found.group(1)) == spec.FONT_PX[key], f"{name} is not the mocks' {key} size"
+    # THE PADDING A LINE OF EACH KIND IS DRAWN WITH, which the C++ sets while the screen runs (crafting slice 5).
+    for name, value in (("LinePaddingPx", spec.LINE_PADDING_Y), ("OddsPaddingPx", spec.ODDS_PADDING_Y),
+                        ("SumPaddingPx", spec.SUM_PADDING_Y), ("SumMarginTopPx", spec.SUM_MARGIN_TOP)):
+        found = re.search(rf"{name}\s*=\s*([0-9.]+)f", code)
+        assert found and float(found.group(1)) == value, f"{name} is not the specification's {value}"
     spacing = re.search(r"HeadingLetterSpacing\s*=\s*([0-9]+)", code)
     assert spacing and int(spacing.group(1)) == spec.HEADING_LETTER_SPACING
 
 
 def test_the_screen_and_its_tab_write_no_colour_of_their_own() -> None:
-    for path in (WIDGET, TAB, PIECE, LINE):
+    for path in (WIDGET, TAB, PIECE, LINE, MERCHANT, MERCHANT_LAYOUT):
         code = _code(path)
         assert not re.findall(r"FLinearColor\s*\(\s*[0-9.]+f?\s*,", code), f"{path.name} writes a colour"
         assert not re.findall(r'"[0-9A-Fa-f]{6}"', code), f"{path.name} writes a hex colour"

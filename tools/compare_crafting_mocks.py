@@ -1,6 +1,7 @@
 """Put each crafting screen capture beside its approved mock, and measure where they differ.
 
     python tools/compare_crafting_mocks.py --captures <dir of tab_1.png..tab_5.png> --mocks <dir of the mocks> --out <dir>
+    python tools/compare_crafting_mocks.py --screen merchant --captures <dir of tab_1.png..tab_3.png> --mocks ... --out ...
 
 WHY THIS EXISTS. The owner asked on 2026-12-17 for the crafting screen to look like the five mocks they approved, and
 the coordinating session ruled that every crafting screen slice ends with its captures set beside the mocks and every
@@ -41,6 +42,13 @@ import crafting_screen_spec as spec  # noqa: E402
 TABS = ("Forge", "Enchanter", "Jeweler", "Dismantle", "Learned")
 MOCKS = ("1_forge.png", "2_enchanter.png", "3_jeweler.png", "4_dismantle.png", "5_learned.png")
 CAPTURE = "tab_{}.png"
+
+# THE MERCHANT'S SCREEN, crafting slice 5: `Cataclysm.MerchantShots` captures its three tabs in this order, and the
+# window names them `tab_1.png` to `tab_3.png` as it names the forge's. The same panel, columns and buttons, so the
+# same probes measure it.
+MERCHANT_TABS = ("Sell", "Buy", "Buy back")
+MERCHANT_MOCKS = ("6_merchant.png", "6_merchant_buy.png", "6_merchant_buyback.png")
+SCREENS = {"forge": (TABS, MOCKS), "merchant": (MERCHANT_TABS, MERCHANT_MOCKS)}
 
 # HOW FAR A PIXEL MAY BE FROM A COLOUR, in any one 0-255 channel, and still be that colour. Anti-aliasing and the
 # browser's colour handling move a line's pixels a few steps; ten keeps the panel's near-black from matching a rule.
@@ -199,13 +207,16 @@ def main(argv=None) -> int:
     parser.add_argument("--captures", required=True, type=pathlib.Path)
     parser.add_argument("--mocks", required=True, type=pathlib.Path)
     parser.add_argument("--out", required=True, type=pathlib.Path)
+    parser.add_argument("--screen", choices=sorted(SCREENS), default="forge",
+                        help="which screen's tabs and mocks: the forge's five (the default) or the merchant's three")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
+    tabs, mocks = SCREENS[args.screen]
 
     report: list[str] = []
     compared = 0
     failed_tabs: list[str] = []
-    for number, (tab, mock_name) in enumerate(zip(TABS, MOCKS, strict=True), start=1):
+    for number, (tab, mock_name) in enumerate(zip(tabs, mocks, strict=True), start=1):
         mock_path = args.mocks / mock_name
         capture_path = args.captures / CAPTURE.format(number)
         report += ["", f"## {number}. {tab}", ""]
@@ -214,20 +225,21 @@ def main(argv=None) -> int:
             report.append("Not compared: missing " + ", ".join(missing))
             continue
         report += ["| What | Mock | Capture | Difference |", "| :-- | :-- | :-- | :-- |"]
-        rows, failed = compare(mock_path, capture_path, args.out, f"{number}_{tab.lower()}")
+        rows, failed = compare(mock_path, capture_path, args.out, f"{number}_{tab.lower().replace(' ', '_')}")
         report += rows
         compared += 1
         if failed:
             failed_tabs.append(tab)
 
-    report.insert(0, f"# Crafting screen captures against the mocks: {compared} of {len(TABS)} tabs compared")
+    title = "Crafting screen" if args.screen == "forge" else "Merchant screen"
+    report.insert(0, f"# {title} captures against the mocks: {compared} of {len(tabs)} tabs compared")
     report.insert(1, "Chosen piece ground narrower than the mock's on: " + (", ".join(failed_tabs) or "no tab"))
     text = "\n".join(report) + "\n"
     (args.out / "differences.md").write_text(text, encoding="utf-8")
     print(text)
-    # A TAB NOT COMPARED IS A FAILURE OF THE RUN, so a window cannot report five comparisons it did not make.
+    # A TAB NOT COMPARED IS A FAILURE OF THE RUN, so a window cannot report comparisons it did not make.
     # SO DOES A CHOSEN PIECE GROUND NARROWER THAN THE MOCK'S, on any tab.
-    return 0 if compared == len(TABS) and not failed_tabs else 1
+    return 0 if compared == len(tabs) and not failed_tabs else 1
 
 
 if __name__ == "__main__":

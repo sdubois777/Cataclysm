@@ -28,6 +28,14 @@ struct FCataclysmForgeEntry
 
 	/** The colour its name is drawn in: its rarity's, from the gear rarity table, as the inventory draws it. */
 	FLinearColor Colour = FLinearColor::White;
+
+	// ---- Crafting slice 5, the merchant's lists (`6_merchant.png`): the forge sets neither.
+
+	/** A price drawn after the slot and level in the gold colour, "1,200 gold"; empty draws nothing. */
+	FString Price;
+
+	/** A stock piece already bought (`.piece.gone`): its name, where and price drawn in the edge colour. */
+	bool bGone = false;
 };
 
 /** What one line of the crafting screen's item card, or a heading of its item list, is. Crafting screen slice 2a. */
@@ -43,6 +51,11 @@ enum class ECataclysmCraftLineKind : uint8
 	Tier,
 	/** An affix not learned, on the Learned tab: its name greyed at the left, and at the right how it is learned. */
 	Unlearned,
+	/** A rarity's chance on the merchant's Buy tab (`.odds .row`): a line in the smaller size, closer together. Slice 5. */
+	Odds,
+	/** The merchant's Sell price (`.sum`): the words at the left, the price at the right in gold and larger, a rule above
+	 *  it in the edge colour and none under it. The rule above is the screen's to place. Crafting slice 5. */
+	Sum,
 };
 
 /** One line of the item card, the mocks' `.card .head` and `.card .row`. */
@@ -53,7 +66,34 @@ struct FCataclysmCraftLine
 	FString Right;
 	/** For a `Tier` line, the known tier, 1 to 7: how many of its seven pips are filled. 0 for every other kind. */
 	int32 Tier = 0;
+	/** The colour of the words at the left in place of the kind's own: a rarity's name in its colour, the merchant's
+	 *  enchantment line. Unset on every forge line. Crafting slice 5. */
+	TOptional<FLinearColor> LeftColour;
 };
+
+/**
+ * THE FORGE'S WORDS FOR A PIECE, shared with the merchant's screen (crafting slice 5) so a piece reads the same on both.
+ * Defined in `CataclysmForgeLayout.cpp`. A named namespace: the module is a unity build.
+ */
+namespace CataclysmCraftPieces
+{
+	/** An affix's words as the item card writes them, "+64 to armour", without the tier. */
+	FString AffixWordsOf(const FCataclysmRolledAffix& Rolled, const FCataclysmItem& Item, const UDataTable* BaseTable,
+						 const UDataTable* AffixTable);
+
+	/** The piece's rarity, Everyday for a piece no rarity describes. */
+	ECataclysmRarity RarityOf(const FCataclysmItem& Item);
+
+	/** The base's slot, "Head" or "Weapon", from the item base table; empty for a base the table lacks. */
+	FString BaseSlotOf(const FCataclysmItem& Item);
+
+	/** A heading line, its words in capitals. */
+	FCataclysmCraftLine Heading(const FString& Words);
+
+	/** A line of `Kind`. */
+	FCataclysmCraftLine Line(const FString& Left, const FString& Right,
+							 ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line);
+}
 
 /** The item card, the mocks' `.card`: the piece's name in its rarity's colour, a grey line under it, and its sections. */
 struct FCataclysmCraftCard

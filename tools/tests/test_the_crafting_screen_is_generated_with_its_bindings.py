@@ -9,11 +9,14 @@ It replaced `test_the_forge_screen_is_generated_with_its_bindings.py` when the f
 `tools/generate_interface_assets.py`'s unstyled `WBP_Forge` to the styled `WBP_CraftingScreen` (`docs/DECISIONS.md`,
 2026-12-17).
 
-WHAT IS CHECKED, AND ITS SCOPE: THE TWO CRAFTING ASSETS ONLY. That every name `CataclysmForgeWidget.h` binds is added
-by an `add(blueprint, unreal.<Type>, "<Name>", ...)` call in `make_crafting_screen`, and every name
+WHAT IS CHECKED, AND ITS SCOPE: THE CRAFTING ASSETS ONLY. That every name `CataclysmForgeWidget.h` binds is added
+by an `add(blueprint, unreal.<Type>, "<Name>", ...)` call in `make_crafting_screen` or a helper it calls (the panel
+and top row both crafting screens share since crafting slice 5), and every name
 `CataclysmCraftTab.h` and its base `CataclysmChoiceButton.h` bind is added in `make_craft_tab`; that the soft paths
 the C++ opens name the assets the generator makes; that `main()` makes the tab before the screen; and that the old
-generator no longer makes `WBP_Forge`, which could not compile against the forge's class now.
+generator no longer makes `WBP_Forge`, which could not compile against the forge's class now. The merchant's screen,
+which the same generator makes since crafting slice 5, is
+`test_the_merchant_screen_is_generated_with_its_bindings.py`.
 
 WHAT IS NOT. That the generator was run, or that a widget's TYPE suits its binding. The editor's compile checks the
 type when the asset is made.
@@ -67,15 +70,38 @@ def bound_names(*headers: str) -> list[str]:
     return names
 
 
-def widgets_made_by(node: ast.FunctionDef) -> list[str]:
+def widgets_made_by(node: ast.FunctionDef, _seen: frozenset[str] = frozenset()) -> list[str]:
     """`names_added_by`, and the names given to `rule(blueprint, "<Name>", ...)`, which adds a size box of that
-    name through `add` with the name in a variable `names_added_by` cannot read."""
+    name through `add` with the name in a variable `names_added_by` cannot read.
+
+    AND WHAT THE GENERATOR'S OWN HELPERS ADD WHEN THIS FUNCTION CALLS THEM (crafting slice 5, which moved the panel,
+    the top row, the card and the buttons into helpers both screens call): every name a called helper adds with a
+    literal, and every literal this function passes to a helper that adds it under a parameter's name, as
+    `preview_row(blueprint, "PreviewRow1", "PreviewKey1", "PreviewValue1")` does."""
     ruled = [
         n.args[1].value for n in ast.walk(node)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "rule"
         and len(n.args) >= 2 and isinstance(n.args[1], ast.Constant)
     ]
-    return names_added_by(node) + ruled
+    made = names_added_by(node) + ruled
+    helpers = {n.name: n for n in _tree(GENERATOR).body if isinstance(n, ast.FunctionDef)}
+    for call in ast.walk(node):
+        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name)):
+            continue
+        helper = helpers.get(call.func.id)
+        if helper is None or helper.name in ("add", "rule") or helper.name in _seen or helper.name == node.name:
+            continue
+        made += widgets_made_by(helper, _seen | {node.name})
+        parameters = [argument.arg for argument in helper.args.args]
+        for inner in ast.walk(helper):
+            if (isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name) and inner.func.id in ("add", "rule")
+                    and len(inner.args) >= 3 - (inner.func.id == "rule")):
+                name_argument = inner.args[2] if inner.func.id == "add" else inner.args[1]
+                if isinstance(name_argument, ast.Name) and name_argument.id in parameters:
+                    index = parameters.index(name_argument.id)
+                    if index < len(call.args) and isinstance(call.args[index], ast.Constant):
+                        made.append(call.args[index].value)
+    return made
 
 
 def calls_in(node: ast.AST) -> list[str]:
