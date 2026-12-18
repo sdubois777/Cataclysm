@@ -1331,8 +1331,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch6_2026_12_17.py`): two rows on Ashwalk,
 #: one on each of Pyroclasm, Unbroken, Emberhurl and Living Pyre, built in code
 #: on 2026-12-16.
-AUTHORED_ROWS = 926
-AUTHORED_ENCHANTMENTS = 733
+#: AND 935 OVER 741 SINCE THE DATA-ONLY DRAWBACKS OF 2026-12-18
+#: (`tools/apply_data_only_drawbacks_2026_12_18.py`): eight drawbacks, one row
+#: each, and two on "Your ranged skills deal 3%-5% less damage for each metre",
+#: attacks and spells.
+AUTHORED_ROWS = 935
+AUTHORED_ENCHANTMENTS = 741
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1459,7 +1463,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: 433 SINCE DEATH'S BATCH 3 AND WAR'S BATCH 2 OF 2026-12-14
 #: (`tools/apply_code_built_rows_batch4_2026_12_14.py`): Nightshade's "2-3
 #: times"; the other nine of the ten state single figures or none.
-STATED_RANGES = 433
+#: 440 SINCE THE DATA-ONLY DRAWBACKS OF 2026-12-18
+#: (`tools/apply_data_only_drawbacks_2026_12_18.py`): "2-3 seconds", "4%-6%",
+#: "10%-20%", "30%-50% less area", the ranged drawback's "3%-5%" and "30%-50%",
+#: and "20%-35%"; the other three of the eight state single figures or none.
+STATED_RANGES = 440
 
 
 def read(path: pathlib.Path) -> list[dict]:
@@ -1848,6 +1856,9 @@ RULED_NUMBERS: set[tuple[str, str, float]] = {
     # THE BOLT TURRET'S FAN, 2026-12-14: "fires 3 bolts in a fan" is the shot's whole count, its one bolt and the row's
     # two more, as Summon Imp's "2 imps" is one more than its Count of 1.
     ("Positive_Your_Bolt_Turret_fires_3_bolts_in_a_fan_each_vol", "machine_extra_bolts", 2.0),
+    # THE DATA-ONLY DRAWBACKS, 2026-12-18: "You never deal critical strikes" is -100 on the critical strike ceiling of
+    # 100 (`CritChanceCap`), which leaves a ceiling of 0. The sentence states the result, not the figure.
+    ("Negative_You_never_deal_critical_strikes", "max_crit_chance", -100.0),
 }
 
 

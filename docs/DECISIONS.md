@@ -2,6 +2,70 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Eight of the 22 approved drawbacks are data-only rows, and two planned as data move to new code
+
+**Affects:** the Enchantments sheet's drawback list (rows 198-205) and nine Enchantment Effects rows, written by `tools/apply_data_only_drawbacks_2026_12_18.py`; `EnchantmentsNegative.csv` and `EnchantmentEffects.csv`; the shared test helper `take_out_rows` (it now takes drawbacks out too); the pins `AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`, `STATED_RANGES` and its Unreal copy, `enchantment_row_names.txt` and the `docs/README.md` sheet table; `RULED_NUMBERS`.
+
+### Why
+
+The owner approved 22 new drawbacks on 2026-12-18. Those the game can already deliver from a table row go first, as data; the rest need code and come in later slices.
+
+### What was decided
+
+| Id | Sentence | Weight | What it is in the tables |
+| :-- | :-- | :-- | :-- |
+| D1-6 | "When your health falls below 50%, you are silenced for 2-3 seconds and cannot use skills (at most once every 10 seconds)" | 1 | `skill_locked` 1 as a timed own stack, on `health_falls_below` 50, 2-3 seconds, trigger cooldown 10 |
+| D1-7 | "You never deal critical strikes" | 1 | `max_crit_chance` flat -100 |
+| D2-3 | "Each skill you use reduces your attack speed by 4%-6% for 4 seconds, stacking up to 8 times" | 2 | `attack_speed` increased -4/-6 per own stack on `skill_use`, at most 8, 4 seconds |
+| D2-7 | "Hits you take drain 10%-20% of your current mana" | 2 | the `mana` action on `hit_taken`, a share of the current pool, trigger cooldown 0 |
+| D2-8 | "Your skills cost health instead of mana" | 2 | `skill_cost_paid_from_health` flat 1 |
+| D3-1 | "Your area skills cover 30%-50% less area" | 3 | `area_of_effect` more -30/-50 |
+| D3-3 | "Your ranged skills deal 3%-5% less damage for each metre to the target, up to 30%-50% less" | 3 | attack and spell damage more -3/-5 on `Type.Ranged`, per metre to the target, at most 10 metres |
+| D3-6 | "For 4 seconds after you take a hit, you take 20%-35% more damage" | 3 | `damage_taken` more 20/35 under `seconds_after_hit_taken` 4 |
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| D1-6's silence | A skill lock, not the Silence status. Silence does nothing to a player (`CataclysmSilence.h`: a player's skills are locked by `skill_locked`), and the generator refuses Silence and `health_falls_below` for a status on oneself. `skill_locked` locks every skill but the basic attack, which is what the words say. The words stay | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| D1-7's figure | -100 on a ceiling of 100 (`CritChanceCap`), so the ceiling is 0. The sentence states the result, so the row is in `RULED_NUMBERS`. A certain critical is capped too: the entry above | The coordinating session, 2026-12-18 |
+| D2-7's trigger cooldown | 0, written in the cell. A hit-fired action row waits 0.25 seconds unless it says otherwise, and the sibling "Every hit you take deals an additional 5%-10% of your maximum HP" states 0 | The coordinating session, 2026-12-18 |
+| Wording | D2-3 says "reduces" where the proposal said "lowers", and D3-1, D3-3 and D3-6 are in the "more" bucket, so the existing checks that a row's words match its numbers pass | Accepted by the coordinating session, 2026-12-18 |
+| D2-2, "Your first hit against each enemy deals no damage" | Moves to new code with its approved words. A reduction stops at 99% less (`LessMultiplierFloor`), and a blow of no damage returns before it marks its enemy as struck, so every later hit would deal none as well | The coordinating session, 2026-12-18 |
+| D3-2, "Your melee skills reach 50-100 centimetres less far" | Moves to new code. The melee reach bonus is floored at 0 (`MeleeReachBonusCm`), so a negative row shortens nothing | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| Slots | The generator's, by the 2026-12-17 rule: D1-6, D1-7, D2-3, D3-1 and D3-3 on Weapon, Gloves, Ring, Necklace and Relic; D2-7 and D2-8 on Head, Chest, Belt, Ring, Necklace and Relic; D3-6 on Head, Chest, Shoulders, Pants, Boots and Belt. Weight 1 on Weapon, Gloves, Necklace and Relic goes from 3, 4, 4 and 4 to 5, 6, 6 and 6 | The generator |
+
+**The pins.** 935 effect rows over 741 enchantments (926 over 733 before), 440 stated ranges (433 before), and eight new row names.
+
+**This is specific to this game.** The sentences are the owner's; no other game's values were read for them.
+
+### Evidence
+
+Eight Unreal tests, `Cataclysm.DataOnlyDrawbacks.`, one for each row. Each wears the real row by name, read from the generated tables through `UCataclysmItemModifiers::AccumulateEnchantmentsInto`, and each has a control: the same scene with the row not worn, or before its trigger. One more, `Cataclysm.CriticalCap.AMinionsBlowAloneLeavesAHeldChargeInPlace`, proves the minion half of the critical-cap entry below.
+
+The window, 2026-12-18, on this branch:
+
+| Step | What it printed |
+| :-- | :-- |
+| Build | "Succeeded - 117 actions, 107 files compiled" |
+| Assets | `DT_EnchantmentEffects` and `DT_EnchantmentsNegative` rebuilt, and `datatable_asset_sources.json` updated, nothing else: 926 to 935 rows and 196 to 204 |
+| Narrow run, first | "442 tests performed, 441 succeeded, 1 failed": the seeded draws, whose pairs 3, 11, 21 and 27 drew another drawback because the new rows joined the chest, weapon and belt pools. They were re-recorded from that run's draws |
+| Narrow run, again | "442 tests performed, 442 succeeded, 0 failed" (DataOnlyDrawbacks 8, CriticalCap 7, Enchantments 371, SkillEnchantmentRoll 12, Data 7, Drop 32, EnchantmentAliases 5); "Test saves: 0 written and deleted, 0 left behind" |
+| Whole run | "7802 tests performed, 7802 succeeded, 0 failed"; "Test saves: 1473 written and deleted, 0 left behind". 104 skipped part of what they check: the worktree has no Paragon art |
+
+Guard proofs. Each changes a value or a condition and failed the named tests with the break in and nothing with it out.
+
+| Proof | The break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| Python 1 | D2-7's trigger cooldown in the generated `EnchantmentEffects.csv`, 0.0 to 0.25 | `test_the_generated_effect_table_holds_each_row_as_ruled` | 21 passed |
+| Python 2 | D1-7's `RULED_NUMBERS` line removed | `test_a_negative_value_is_on_words_that_take_something_away`, `test_a_single_value_appears_in_its_words_outside_any_range` | 44 passed |
+| C3 | The skill lock in `CanActivateAbility` reads the negated stat | `FallingBelowHalfHealthLocksSkillsForTheRolledSecondsAtMostOnceInTen` | 8 of 8 |
+| C4 | `WithinSecondsOfHitTaken` holds only after its seconds (`> Value`) | `AHitTakenRaisesDamageTakenForFourSeconds` | 8 of 8 |
+| C5 | A share of the current pool is taken of the maximum (`ApplyPoolAction`) | `AHitTakenDrainsAShareOfCurrentManaNotOfMaximum` | 8 of 8 |
+| P8 | A blow unable to crit may spend a held charge | `AMinionsBlowAloneLeavesAHeldChargeInPlace`, `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace` | 7 of 7 |
+
+D2-3, D2-8, D3-1 and D3-3 have no game-code proof: no code was written for them, and each test reads the real row, so a wrong cell fails it.
+
+---
+
 ## 2026-12-18 — Health only from leech, heals spread over 4 seconds, and an energy shield that guards mana instead of health (new-code drawbacks slice 4: D1-3, D3-5, D1-5)
 
 **Affects:**
@@ -452,7 +516,7 @@ Six tests in `Cataclysm.CriticalCap.` (`CataclysmCriticalCapTests.cpp`). The cap
 | P8: the spend's able-to-crit term becomes `(Hit.bAbleToCriticallyStrike \|\| Hit.bNextHitCriticalChargeHeld)` | 1 failed: `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace`, at "the tick left the charge in place" | 6 of 6 |
 | P9: an echo is certain only while `Ceiling >= CritChanceCap` | 1 failed: `AnEchoOfACriticalHitStaysCriticalUnderACap` | 6 of 6 |
 
-**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half is not proved yet.** A separate test, a minion's blow alone with no tick before it, comes with the data-only drawback rows and is proved there with the same break; the coordinating session ruled on 2026-12-18 that it goes in that branch, where it is built and run, rather than ship here unbuilt.
+**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half was not proved when this entry was written, and was proved later the same day.** A separate test, a minion's blow alone with no tick before it (`AMinionsBlowAloneLeavesAHeldChargeInPlace`), came with the data-only drawback rows, as the coordinating session ruled on 2026-12-18, and was proved there with the same break: "7 tests performed, 5 succeeded, 2 failed: AMinionsBlowAloneLeavesAHeldChargeInPlace, ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace | restored: 7 tests performed, 7 succeeded, 0 failed". The entry above this one has that window.
 
 ---
 
