@@ -92,8 +92,7 @@ namespace CataclysmCraftPieces
 		return Line;
 	}
 
-	FCataclysmCraftLine Line(const FString& Left, const FString& Right,
-							 ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line)
+	FCataclysmCraftLine Line(const FString& Left, const FString& Right, ECataclysmCraftLineKind Kind)
 	{
 		FCataclysmCraftLine Out;
 		Out.Kind = Kind;

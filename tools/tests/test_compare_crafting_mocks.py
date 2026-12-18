@@ -136,3 +136,19 @@ def test_a_capture_with_no_chosen_ground_is_said_and_not_failed(tmp_path) -> Non
     assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
                          "--out", str(tmp_path / "out")]) == 0
     assert "| chosen piece ground, width | - | - | not found in the capture; not checked |" in table(tmp_path / "out")
+
+
+def test_the_merchant_screen_compares_its_three_tabs_against_its_mocks(tmp_path) -> None:
+    """Crafting slice 5: `--screen merchant` reads the three merchant mocks and `tab_1.png` to `tab_3.png`, names each
+    tab's images after it, and passes with all three compared; a missing third capture fails it."""
+    write_set(tmp_path / "mocks", screen(), compare.MERCHANT_MOCKS)
+    write_set(tmp_path / "caps", screen(shift=2), [compare.CAPTURE.format(n) for n in range(1, 4)])
+    assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
+                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out")]) == 0
+    text = table(tmp_path / "out")
+    assert "# Merchant screen captures against the mocks: 3 of 3 tabs compared" in text
+    assert "## 3. Buy back" in text and "| panel frame, left (x) | 80 | 82 | +2 px |" in text
+    assert (tmp_path / "out" / "3_buy_back_side_by_side.png").is_file()
+    (tmp_path / "caps" / compare.CAPTURE.format(3)).unlink()
+    assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
+                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out2")]) == 1

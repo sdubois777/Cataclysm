@@ -40,6 +40,21 @@ namespace CataclysmCraftingLook
 	/** The mocks' `.head` letter spacing, 1 px at 13 px, in the thousandths of an em Slate counts in. */
 	constexpr int32 HeadingLetterSpacing = 77;
 
+	/** The merchant's rarity chances (`.odds .row`): 15 px words and 4 px above and below, against a line's 16 and 6.
+	 *  Crafting slice 5. */
+	constexpr float OddsFontPx = 15.0f;
+	constexpr float OddsPaddingPx = 4.0f;
+
+	/** A line's own padding above and below (`.row`), which `WBP_CraftLine` is built with. */
+	constexpr float LinePaddingPx = 6.0f;
+
+	/** The merchant's Sell price line (`.sum`): 8 px above and below, the price at 18 px. Crafting slice 5. */
+	constexpr float SumPaddingPx = 8.0f;
+	constexpr float SumPriceFontPx = 18.0f;
+
+	/** The space over the Sell price line's rule (`.sum`'s `margin-top`). Crafting slice 5. */
+	constexpr float SumMarginTopPx = 6.0f;
+
 	/** The space above a heading and under a row, in pixels: the mocks' `.head` margin and a row's gap. */
 	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;
@@ -54,6 +69,10 @@ namespace CataclysmCraftingLook
 	inline const TCHAR* PipEmptyHex = TEXT("3A424C");
 	// An action row's material, gold and days (`.act .m`). Slice 2b.
 	inline const TCHAR* MaterialHex = TEXT("B8BEC6");
+	// A price (`.price`), the gold held's colour. Crafting slice 5.
+	inline const TCHAR* GoldHex = TEXT("C8B078");
+	// What the days will do (`.warn`), and the merchant's "Hold Shift" and refusals. Crafting slice 5.
+	inline const TCHAR* WarnHex = TEXT("D8B56A");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
@@ -67,6 +86,8 @@ namespace CataclysmCraftingLook
 	inline FLinearColor Drawback() { return UCataclysmCombatOverlay::ColourFromHex(DrawbackHex); }
 	inline FLinearColor PipEmpty() { return UCataclysmCombatOverlay::ColourFromHex(PipEmptyHex); }
 	inline FLinearColor Material() { return UCataclysmCombatOverlay::ColourFromHex(MaterialHex); }
+	inline FLinearColor Gold() { return UCataclysmCombatOverlay::ColourFromHex(GoldHex); }
+	inline FLinearColor Warn() { return UCataclysmCombatOverlay::ColourFromHex(WarnHex); }
 
 	inline float Points(float Px) { return Px * PxToPoints; }
 }

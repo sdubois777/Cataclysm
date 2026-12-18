@@ -16,6 +16,10 @@ WHAT IT MAKES, under `/Game/Interface`:
     WBP_CraftActionRow   one action: its words, its material with the count held, its gold and its days, a lifted,
                          framed ground while it waits on its confirm, and its reason greyed under it when it cannot be
                          done. Derives from `UCataclysmCraftActionRow`. Crafting screen slice 2b.
+    WBP_Merchant         the merchant's screen: the same panel and top row as the crafting screen, its three tabs
+                         (Sell, Buy, Buy back), the list, the card, what the trade is, the preview and Cancel and
+                         confirm. Derives from `UCataclysmMerchantWidget`. Crafting slice 5, which moved it here from
+                         `tools/generate_interface_assets.py`; the old, unstyled asset is deleted and rebuilt.
 
     F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
     F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
@@ -67,6 +71,8 @@ LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
 ACTION_ROW_PARENT = "CataclysmCraftActionRow"
 ACTION_ROW_ASSET = "WBP_CraftActionRow"
+MERCHANT_PARENT = "CataclysmMerchantWidget"
+MERCHANT_ASSET = "WBP_Merchant"
 
 # THE FRAME TEXTURES' FOLDER, and their side in pixels: `UCataclysmWidgetAuthoring::FrameTextureSize`, which is a
 # brush's default image size. A Python test checks the two numbers agree.
@@ -386,6 +392,10 @@ def make_craft_piece():
     where = add(blueprint, unreal.TextBlock, "WhereLabel", "PieceRow")
     style_text(where, "Head +0", spec.FONT_PX["row"], "grey")
     pad(where, left=12.0)
+    # THE PRICE AFTER THE SLOT, the merchant's mocks' `.price` in gold, "Ring +0 \u00B7 1,200 gold" (crafting slice 5). The
+    # C++ collapses it while it is empty, as it is on every forge piece.
+    price = add(blueprint, unreal.TextBlock, "PriceLabel", "PieceRow")
+    style_text(price, "", spec.FONT_PX["row"], "gold")
 
     finish(blueprint, parent, PIECE_ASSET)
 
@@ -484,11 +494,29 @@ def make_craft_line():
     finish(blueprint, parent, LINE_ASSET)
 
 
-def make_crafting_screen():
-    """The crafting screen, the mocks' `.panel`, `.top` and `.cols`, and the actions column's `.result` and `.btns`."""
-    parent = parent_class(SCREEN_PARENT)
-    blueprint = fresh_blueprint(SCREEN_ASSET, parent)
+def close_button(blueprint, parent):
+    """Close, the merchant's mock's `.close`: the plain button's face and frame, 4 px by 16 px of padding, the 16 px
+    words, and the mocks' 40 px top-row gap before it. ONE CLOSE FOR BOTH SCREENS (crafting slice 5): the forge's mocks
+    draw none, and a player should not see two different Close buttons."""
+    close = add(blueprint, unreal.Button, "CloseButton", parent)
+    frame = spec.BUTTON_FRAME
+    style_button(close,
+                 framed("lift", "edge", frame),
+                 framed("plain_hover", "edge", frame),
+                 framed("panel", "edge", frame),
+                 unreal.Margin(spec.CLOSE_PADDING_X + frame, spec.CLOSE_PADDING_Y + frame,
+                               spec.CLOSE_PADDING_X + frame, spec.CLOSE_PADDING_Y + frame))
+    pad(close, left=spec.TOP_GAP)
+    align(close, vertical=V_CENTRE)
+    close_label = add(blueprint, unreal.TextBlock, "CloseLabel", "CloseButton")
+    style_text(close_label, "Close", spec.FONT_PX["close"], "ink")
 
+
+def panel_and_top(blueprint, title_words):
+    """What both crafting screens share, the mocks' `body`, `.panel` and `.top`: the opaque screen, the framed panel, its
+    body, and the top row -- the title, the tabs, the gold held at the right, and Close. Crafting slice 5 moved it out
+    of `make_crafting_screen()` so the merchant's screen is built by the same lines. The screen adds its columns under
+    "Body"."""
     # THE WHOLE SCREEN, opaque: the mocks' `body`. Nothing of the dungeon shows through.
     add(blueprint, unreal.CanvasPanel, "RootCanvas")
     backdrop = add(blueprint, unreal.Border, "Backdrop", "RootCanvas")
@@ -513,12 +541,17 @@ def make_crafting_screen():
 
     add(blueprint, unreal.VerticalBox, "Body", "Panel")
 
-    # THE TOP ROW: the title, the tabs, and the gold held at the right.
-    top = add(blueprint, unreal.HorizontalBox, "Top", "Body")
-    pad(top, bottom=spec.TOP_MARGIN_BOTTOM)
+    # THE TOP ROW, AT THE MOCKS' 43 PX (crafting slice 5): the title, the tabs, and the gold held and Close at the right.
+    # Without the size box the row took the height of its tallest child, the forge's 46 px Close, and the columns'
+    # rule sat 3 px under both mocks'.
+    top_row = add(blueprint, unreal.SizeBox, "TopRow", "Body")
+    top_row.set_height_override(float(spec.TOP_ROW_HEIGHT))
+    pad(top_row, bottom=spec.TOP_MARGIN_BOTTOM)
+    top = add(blueprint, unreal.HorizontalBox, "Top", "TopRow")
+    align(top, horizontal=H_FILL, vertical=V_FILL)
 
     title = add(blueprint, unreal.TextBlock, "TitleLabel", "Top")
-    style_text(title, "Cataclysmic Forge", spec.FONT_PX["title"], "ink", semibold=True)
+    style_text(title, title_words, spec.FONT_PX["title"], "ink", semibold=True)
     align(title, vertical=V_CENTRE)
 
     tabs = add(blueprint, unreal.HorizontalBox, "TabRow", "Top")
@@ -533,18 +566,89 @@ def make_crafting_screen():
     style_text(gold, "0 gold", spec.FONT_PX["gold"], "gold")
     align(gold, vertical=V_CENTRE)
 
-    # CLOSE, which the mocks do not draw. Escape and the forge's key close the screen too; the button stays so a
-    # mouse can. Listed as a difference from the mocks.
-    close = add(blueprint, unreal.Button, "CloseButton", "Top")
-    plain_button(close)
-    pad(close, left=24.0)
-    align(close, vertical=V_CENTRE)
-    close_label = add(blueprint, unreal.TextBlock, "CloseLabel", "CloseButton")
-    style_text(close_label, "Close", spec.FONT_PX["row"], "ink")
+    # CLOSE. Escape and the screen's key close it too; the button stays so a mouse can.
+    close_button(blueprint, "Top")
 
-    # THE THREE COLUMNS, each opening with a one-pixel rule.
     columns = add(blueprint, unreal.HorizontalBox, "Columns", "Body")
     fill(columns)
+
+
+def card_column(blueprint):
+    """The second column, the mocks' card (`.card`, `.name`, `.sub`): a 560 px column opening with a one-pixel rule,
+    the framed card in a scroll box, and inside it the name, the grey line under it, and the lines. Both screens'.
+    The forge adds `DetailLabel` under the lines."""
+    card_column_box = add(blueprint, unreal.SizeBox, "CardColumn", "Columns")
+    card_column_box.set_width_override(float(spec.COLUMN_WIDTHS[1]))
+    pad(card_column_box, left=spec.COLUMN_GAP)
+    align(card_column_box, vertical=V_FILL)
+    add(blueprint, unreal.VerticalBox, "CardStack", "CardColumn")
+    align(rule(blueprint, "CardRule", "CardStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE CARD SCROLLS: the Learned tab lists every affix one item slot may take, about thirty for a belt, which ran past
+    # the panel's foot in the first capture of the filled tab.
+    card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
+    fill(card_scroll)
+    pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
+    card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
+    card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
+    card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
+                                   spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
+    # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, and the sections.
+    add(blueprint, unreal.VerticalBox, "CardBody", "CardFrame")
+    card_name = add(blueprint, unreal.TextBlock, "CardName", "CardBody")
+    style_text(card_name, "", spec.FONT_PX["card_name"], "ink", semibold=True, wrap=True)
+    card_sub = add(blueprint, unreal.TextBlock, "CardSub", "CardBody")
+    style_text(card_sub, "", spec.FONT_PX["card_sub"], "grey", wrap=True)
+    pad(card_sub, top=spec.CARD_SUB_MARGIN_TOP, bottom=spec.CARD_SUB_MARGIN_BOTTOM)
+    add(blueprint, unreal.VerticalBox, "CardLines", "CardBody")
+
+
+def cancel_and_confirm(blueprint, parent, confirm_words):
+    """The mocks' `.btns`: Cancel, the plain button, and the confirm, right-aligned under the preview. Both screens'."""
+    buttons = add(blueprint, unreal.HorizontalBox, "Buttons", parent)
+    pad(buttons, top=spec.BUTTON_MARGIN_TOP)
+    align(buttons, horizontal=H_RIGHT)
+
+    cancel = add(blueprint, unreal.Button, "CancelButton", "Buttons")
+    plain_button(cancel)
+    cancel_label = add(blueprint, unreal.TextBlock, "CancelLabel", "CancelButton")
+    style_text(cancel_label, "Cancel", spec.FONT_PX["button"], "ink")
+
+    confirm = add(blueprint, unreal.Button, "ConfirmButton", "Buttons")
+    confirm_button(confirm)
+    pad(confirm, left=spec.BUTTON_GAP)
+    confirm_label = add(blueprint, unreal.TextBlock, "ConfirmLabel", "ConfirmButton")
+    style_text(confirm_label, confirm_words, spec.FONT_PX["button"], "ink")
+
+
+def quiet(blueprint, name, parent, left=True, right=True):
+    """A grey note, the mocks' `.quiet`: 14 px, the `off` colour, 8 px by 10 px of padding; the mocks take away the
+    padding on the side that meets a column's edge."""
+    note = add(blueprint, unreal.TextBlock, name, parent)
+    style_text(note, "", spec.FONT_PX["quiet"], "off", wrap=True)
+    pad(note, spec.QUIET_PADDING_X if left else 0.0, spec.QUIET_PADDING_Y,
+        spec.QUIET_PADDING_X if right else 0.0, spec.QUIET_PADDING_Y)
+    return note
+
+
+def preview_row(blueprint, row_name, key_name, value_name):
+    """One row of the merchant's preview (`.preview div`): the grey key in a 150 px column (`.preview .k`), then the
+    value. The C++ collapses the rows a tab does not use."""
+    row = add(blueprint, unreal.HorizontalBox, row_name, "PreviewRows")
+    pad(row, top=spec.PREVIEW_ROW_PADDING_Y, bottom=spec.PREVIEW_ROW_PADDING_Y)
+    key_box = add(blueprint, unreal.SizeBox, key_name + "Column", row_name)
+    key_box.set_width_override(float(spec.PREVIEW_KEY_WIDTH))
+    key = add(blueprint, unreal.TextBlock, key_name, key_name + "Column")
+    style_text(key, "", spec.FONT_PX["preview"], "grey")
+    value = add(blueprint, unreal.TextBlock, value_name, row_name)
+    style_text(value, "", spec.FONT_PX["preview"], "ink", wrap=True)
+    fill(value)
+
+
+def make_crafting_screen():
+    """The crafting screen, the mocks' `.panel`, `.top` and `.cols`, and the actions column's `.result` and `.btns`."""
+    parent = parent_class(SCREEN_PARENT)
+    blueprint = fresh_blueprint(SCREEN_ASSET, parent)
+    panel_and_top(blueprint, "Cataclysmic Forge")
 
     # 1. THE PIECES, 380 pixels.
     pieces_column = add(blueprint, unreal.SizeBox, "PiecesColumn", "Columns")
@@ -560,31 +664,8 @@ def make_crafting_screen():
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
     pad(stones, top=spec.HEADING_MARGIN_TOP)
 
-    # 2. THE ITEM CARD, 560 pixels.
-    card_column = add(blueprint, unreal.SizeBox, "CardColumn", "Columns")
-    card_column.set_width_override(float(spec.COLUMN_WIDTHS[1]))
-    pad(card_column, left=spec.COLUMN_GAP)
-    align(card_column, vertical=V_FILL)
-    add(blueprint, unreal.VerticalBox, "CardStack", "CardColumn")
-    align(rule(blueprint, "CardRule", "CardStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
-    # THE CARD SCROLLS: the Learned tab lists every affix one item slot may take, about thirty for a belt, which ran past
-    # the panel's foot in the first capture of the filled tab.
-    card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
-    fill(card_scroll)
-    pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
-    card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
-    card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
-    card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
-                                   spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
-    # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
-    # the sections do not show.
-    add(blueprint, unreal.VerticalBox, "CardBody", "CardFrame")
-    card_name = add(blueprint, unreal.TextBlock, "CardName", "CardBody")
-    style_text(card_name, "", spec.FONT_PX["card_name"], "ink", semibold=True, wrap=True)
-    card_sub = add(blueprint, unreal.TextBlock, "CardSub", "CardBody")
-    style_text(card_sub, "", spec.FONT_PX["card_sub"], "grey", wrap=True)
-    pad(card_sub, top=spec.CARD_SUB_MARGIN_TOP, bottom=spec.CARD_SUB_MARGIN_BOTTOM)
-    add(blueprint, unreal.VerticalBox, "CardLines", "CardBody")
+    # 2. THE ITEM CARD, 560 pixels, and under its lines what the sections do not show.
+    card_column(blueprint)
     detail = add(blueprint, unreal.TextBlock, "DetailLabel", "CardBody")
     style_text(detail, "", spec.FONT_PX["note"], "grey", wrap=True)
     pad(detail, top=spec.HEADING_MARGIN_TOP)
@@ -624,22 +705,68 @@ def make_crafting_screen():
     style_text(message, "", spec.FONT_PX["preview"], "ink", wrap=True)
     pad(message, top=spec.RESULT_PADDING_TOP)
 
-    buttons = add(blueprint, unreal.HorizontalBox, "Buttons", "ActionsColumn")
-    pad(buttons, top=spec.BUTTON_MARGIN_TOP)
-    align(buttons, horizontal=H_RIGHT)
-
-    cancel = add(blueprint, unreal.Button, "CancelButton", "Buttons")
-    plain_button(cancel)
-    cancel_label = add(blueprint, unreal.TextBlock, "CancelLabel", "CancelButton")
-    style_text(cancel_label, "Cancel", spec.FONT_PX["button"], "ink")
-
-    confirm = add(blueprint, unreal.Button, "ConfirmButton", "Buttons")
-    confirm_button(confirm)
-    pad(confirm, left=spec.BUTTON_GAP)
-    confirm_label = add(blueprint, unreal.TextBlock, "ConfirmLabel", "ConfirmButton")
-    style_text(confirm_label, "Choose an action to see what it costs", spec.FONT_PX["button"], "ink")
+    cancel_and_confirm(blueprint, "ActionsColumn", "Choose an action to see what it costs")
 
     finish(blueprint, parent, SCREEN_ASSET)
+
+
+def make_merchant_screen():
+    """The merchant's screen, `6_merchant.png`, `6_merchant_buy.png` and `6_merchant_buyback.png` (crafting slice 5):
+    the forge's panel and top row, then the list (`.col` with `.head`, the pieces and `.quiet`), the card, and the
+    right-hand column -- the trade's lines, a grey note, the result rule, the preview's five rows (`.preview`), the hint
+    (`.quiet`, right-aligned), a refusal where the forge's mocks draw `.warn`, and Cancel and the confirm."""
+    parent = parent_class(MERCHANT_PARENT)
+    blueprint = fresh_blueprint(MERCHANT_ASSET, parent)
+    panel_and_top(blueprint, "Merchant")
+
+    # 1. THE LIST, 380 pixels: its heading and pieces (made at run time into `PieceBox`), and the note under them.
+    pieces_column = add(blueprint, unreal.SizeBox, "PiecesColumn", "Columns")
+    pieces_column.set_width_override(float(spec.COLUMN_WIDTHS[0]))
+    align(pieces_column, vertical=V_FILL)
+    add(blueprint, unreal.VerticalBox, "PiecesStack", "PiecesColumn")
+    align(rule(blueprint, "PiecesRule", "PiecesStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
+    fill(piece_scroll)
+    pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
+    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
+    quiet(blueprint, "ListNote", "PieceScroll")
+
+    # 2. THE CARD, as the forge's.
+    card_column(blueprint)
+
+    # 3. WHAT THE TRADE IS, the rest of the width: the lines and their note, then under the rule the preview, the hint,
+    # a refusal, and the buttons.
+    info = add(blueprint, unreal.VerticalBox, "InfoColumn", "Columns")
+    fill(info)
+    pad(info, left=spec.COLUMN_GAP)
+    align(rule(blueprint, "InfoRule", "InfoColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    info_scroll = add(blueprint, unreal.ScrollBox, "InfoScroll", "InfoColumn")
+    fill(info_scroll)
+    pad(info_scroll, top=spec.COLUMN_PADDING_TOP)
+    add(blueprint, unreal.VerticalBox, "InfoBox", "InfoScroll")
+    # `style="padding-left:0"` in the mocks: the note starts at the column's edge, as the lines above it do.
+    quiet(blueprint, "ColumnNote", "InfoScroll", left=False)
+
+    align(rule(blueprint, "ResultRule", "InfoColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    rows = add(blueprint, unreal.VerticalBox, "PreviewRows", "InfoColumn")
+    pad(rows, top=spec.RESULT_PADDING_TOP)
+    preview_row(blueprint, "PreviewRow1", "PreviewKey1", "PreviewValue1")
+    preview_row(blueprint, "PreviewRow2", "PreviewKey2", "PreviewValue2")
+    preview_row(blueprint, "PreviewRow3", "PreviewKey3", "PreviewValue3")
+    preview_row(blueprint, "PreviewRow4", "PreviewKey4", "PreviewValue4")
+    preview_row(blueprint, "PreviewRow5", "PreviewKey5", "PreviewValue5")
+
+    # `style="text-align:right;padding-right:0"` in the mocks.
+    hint = quiet(blueprint, "ShiftHint", "InfoColumn", right=False)
+    hint.set_editor_property("justification", JUSTIFY_RIGHT)
+
+    message = add(blueprint, unreal.TextBlock, "MessageLabel", "InfoColumn")
+    style_text(message, "", spec.FONT_PX["warn"], "warn", wrap=True)
+    pad(message, top=spec.WARN_MARGIN_TOP)
+
+    cancel_and_confirm(blueprint, "InfoColumn", "Choose a piece to sell")
+
+    finish(blueprint, parent, MERCHANT_ASSET)
 
 
 def main():
@@ -651,6 +778,7 @@ def main():
     make_craft_line()
     make_craft_action_row()
     make_crafting_screen()
+    make_merchant_screen()
     delete_if_present(RETIRED_ASSET)
     editor_assets.save_directory(INTERFACE_DIR, recursive=True)
     log("done")

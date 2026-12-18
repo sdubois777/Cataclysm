@@ -379,8 +379,9 @@ bool FCataclysmMerchantStockRarityTest::RunTest(const FString&)
 
 /**
  * Every piece of a stock costs its tier's price: 650, 850, 1,050, 1,200, 1,350, 1,500, 1,650 and 1,750 at tiers 1 to
- * 8, three times `docs/DECISIONS.md`'s mean sell value rounded to 50 (`tools/tests/test_the_merchant_buy_price_is_three_
- * times_the_mean_sell_value.py` holds the arithmetic). A tier outside 1 to 8 reads as the nearer end. MEASURED BESIDE
+ * 8, three times `docs/DECISIONS.md`'s mean sell value rounded to 50
+ * (`tools/tests/test_the_merchant_buy_price_is_three_times_the_mean_sell_value.py` holds the arithmetic). A tier
+ * outside 1 to 8 reads as the nearer end. MEASURED BESIDE
  * IT, as a check on the table rather than a definition: three times the mean sell value of 4,200 stock pieces at tier 3
  * is within 10% of 1,050. Prints "STOCK PRICE".
  */
