@@ -62,6 +62,318 @@ tests), the whole Unreal suite and the C++ guard proofs have not run yet.
 
 ---
 
+## 2026-12-18 — A hit's chance rolls can be made twice with the worse kept, and a non-critical hit can be refused every ailment (new-code drawbacks slice 5)
+
+**Affects:** the new `CataclysmChanceRolls` (`HitMayInflictAilments`, `RollsTwiceWorseKept`, `WorseOfTwo`, the console
+variable `Cataclysm.SecondRoll`), the critical roll, bleed on a critical and `HitOfItsInstigator` in
+`CataclysmVitalAttributeSet.cpp`, `UCataclysmAilments::RollOnLandedBlow`, `RollChancesOn` and `AilmentRoll`,
+`UCataclysmSkillTemplate` (`ApplyStatedAilmentTo`, `StatedAilmentChanceLands`, `ApplyStunTo`, `NoteBlowLanded`,
+`LayTheLandedBlowsHolds`, `LayWhatALandedShotCarries`, `ApplyNamedEffectsTo`), `UCataclysmSelfBuffSkill::NoteBlowLanded`,
+`UCataclysmBuriedWeapon` (`LodgeOnBlow` and the leap), `ACataclysmProjectile`'s landing, `UCataclysmAbilitySystemComponent`
+(`ActOnEvent`'s chance rolls and statuses, `ChancePercentComesUp`, `PoolActionChanceComesUp`, `RollAndResetCooldowns`,
+`SetHitBeingAnnouncedAsTheWearers`, `HitOfTheWearerFor`, `NoteBlowOfAUse`, `BlowOfUseWasCritical`),
+`UCataclysmSkillEffects::ApplyDirectDamage`, `ACataclysmPlayerCharacter::OnSomethingWasHit`, and two stats with no
+attribute: `non_critical_hits_inflict_no_ailments` and `hit_chance_rolls_twice_worse_kept`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal, the ones needing new code built in slices after the data-only rows. This slice is two of them:
+- D2-4 "Non-critical hits cannot inflict ailments";
+- D2-5 "Chance rolls on your hits are made twice and the worse result kept".
+
+**No workbook rows in this slice**, as for slices 1 to 3: the tests give the character each stat by hand, and the rows
+of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "a hit of yours" is | A blow you dealt that is not damage over time, not a minion's blow, not retaliation, and not a consequence of a death. Of the events an enchantment row can name, `hit_dealt`, `first_hit_dealt`, `critical_strike` and `striking_a_boss`, and only when you dealt the blow; not `minion_hit`, `deployable_hit`, `remains_detonation_hit` or `retaliation_dealt` | The coordinating session's rulings Q6, Q7 and R3 |
+| Which ailments D2-4 refuses | Every ailment of the table -- bleed, poison, disease, void splinter, necrosis, burn, madness, cripple, weaken, shred and stun -- put on an enemy by a non-critical hit of yours: the hit's own ailment chances, a skill row's stated ailment, burn and stun, an enchantment row's status on the other character, a random damage over time, a buried weapon's lodging and its leap, and a skill's named effects. A tick, a ground zone and a minion's blow are not your hits and are not refused | Ruling Q6; the leap and the skill's own stun were found during the build and ruled in |
+| A skill's named effects | Laid after the blow, without its result. The striker records, per use, whether each target's last resolved blow was critical; a named ailment is laid by a holder only when that record matches this use and this target and says critical. A record of another use, or of no blow on this target, counts as not critical, so the drawback errs against its wearer and never for them. A fired shot hands its own blow's result over | Ruling, option A with the coordinating session's requirement |
+| Which rolls D2-5 makes twice | Every chance roll made because a hit of yours landed: the critical strike, each ailment chance, a skill's stated ailment chance, bleed on a critical, and an enchantment row's chance on a hit of yours (status, execute, repeat, held-skill trigger, cooldown reset, class resource, use outcome). Not the enemy's evasion or block | Ruling Q7 |
+| What "worse" means | Worse for you. A roll whose success helps you keeps the higher draw; one whose success hurts you -- an ailment laid on yourself, a use outcome that deals no damage or hits its user -- keeps the lower | Ruling R1 |
+| Holy Repercussions | Left out | Ruling R2 |
+| A pinned critical roll | `Cataclysm.CritRoll` keeps exactly its meaning for a character without D2-5, and the critical strike cap still lowers the chance the kept draw is compared with | The coordinating session's caution |
+
+### Evidence
+
+Run on 2026-12-18 in one Unreal window, on head `06b722351` (development `d91c6cd50` merged in). Every figure below is
+copied from what the run printed.
+
+**The first build failed, on a fault of this slice's own.** `Build: Failed - 117 actions, 107 files compiled`: the new
+leap test had been appended after `CataclysmHarrowerLeapsTests.cpp`'s `#undef` of its test macro and its closing
+`#endif`, so its class name was undeclared (C2065 and five errors following from it, all at line 445). The Python
+checks that read the file had passed, because they read it as text. Moving those two lines to the file's end
+(`06b722351`) gave `Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.42.cpp`.
+
+**Narrow run**, prefix `Cataclysm.ChanceRolls.+Cataclysm.HarrowerLeaps.+Cataclysm.StatExemption.`: `49 tests performed,
+49 succeeded, 0 failed` (9, 3 and 37), `Test saves: 0 written and deleted, 0 left behind`. One leap test,
+`AThrownAxeLeapsToASecondEnemyThenAThirdAndStopsWhenNoneIsInReach`, checked part of what it is named for, because a
+worktree has no Paragon art.
+
+**Guard proofs**, with `prove_cpp_guard`; every one printed PROVED, named exactly the registered number of failures,
+and passed every test with the line restored:
+
+| | Break | Prefix | Failed with the break in | Restored |
+|---|---|---|---|---|
+| P1 | `return bCritical \|\|` -> `return !bCritical \|\|` in `HitMayInflictAilments` | all three | 7 of 49: four D2-4 holder tests (`ANamedCrippleFollows...`, `AnEnchantmentStatusOnAHitNeedsACritical...`, `ANonCriticalHitOfAHolder...`, `ASkillsStatedAilmentNeedsACritical...`), `TheWorseOfTwoIs...`, the leap test and `EveryStatWithNoAttributeIsActuallyRead` | 49 of 49 |
+| P2 | `bSuccessIsGoodForTheRoller ? FMath::Max` negated in `WorseOfTwo` | ChanceRolls, StatExemption | 5 of 46: the three twice-rolled tests, `TheWorseOfTwoIs...` and `EveryStatWithNoAttributeIsActuallyRead` | 46 of 46 |
+| P3 | `UseNumber != CriticalRecordUse` -> `UseNumber == -1` in `BlowOfUseWasCritical` | ChanceRolls | 1 of 9: `TheCriticalRecordAnswersOnlyForItsOwnUseAndTarget` | 9 of 9 |
+| P4 | `if (Event == Each)` also taking `hit_taken`, in `ActOnEvent`'s hit test | ChanceRolls | 2 of 9: the two enchantment-on-a-hit tests | 9 of 9 |
+| P5 | `RollsTwiceWorseKept(CritRolledFor)` -> `(nullptr)` at the critical roll | ChanceRolls | 1 of 9: `TheCriticalStrikeIsRolledTwiceForAHolderAndAPinnedRollKeepsItsMeaningWithoutTheStat` | 9 of 9 |
+| P6 | the leap's `bMayInflictAilments` made always true | HarrowerLeaps | 1 of 3: `ANonCriticalLeapOfAHolderOfNonCriticalHitsInflictNoAilmentsSetsNothingAlight` | 3 of 3 |
+
+**Whole run**: `Tests: 7825 tests performed, 7825 succeeded, 0 failed`, against 7825 registered (development's 7815
+and this slice's 10); `Test saves: 1473 written and deleted, 0 left behind`.
+
+**Python**: on `3087142c2`, before the window, `10201 passed, 9 skipped` (JUnit tests="10210" failures="0" errors="0");
+ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f22`), the 405 test files that read what
+it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
+Neither merge has run in Unreal with this slice.
+
+---
+
+## 2026-12-18 — A build, an editor run or a package on an engine other than the machine's is refused
+
+**Affects:** `tools/unreal_lock.py` (the engine marker file and its `engine` command), `tools/unreal_build.py` (`engine_version`, `engine_refusal`, `refuse_a_different_engine`, called by `build` and `run_automation_tests`), `tools/run_editor_python.py` (`check_preconditions`), `tools/package_game.py` (`main`), `tools/tests/conftest.py`.
+
+### Why
+
+The project is moving from Unreal Engine 5.8 to 5.9 (the migration plan the coordinating session approved on 2026-12-18). UnrealBuildTool names its build lock from the engine's install path, so a 5.8 build and a 5.9 build take different locks and neither waits for the other. Each checkout builds with the engine its own `tools/unreal_build.py` names. During the switch, a checkout that has not merged development would build with 5.8 while others build with 5.9.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Guard, or a freeze rule alone | A guard, landed on development while it is still on 5.8, so every branch that merges development carries it before the switch | The coordinating session, 2026-12-18 |
+| Where the machine's engine is recorded | `cataclysm-unreal-engine.txt`, beside the editor lock in the shared git directory, so every worktree reads one file. `python tools/unreal_lock.py engine set 5.9` writes it, `engine clear` removes it, `engine` shows it; each change is appended to `cataclysm-unreal-engine.log` | This change |
+| How a checkout's engine is known | The `Major.Minor` in `Engine/Build/Build.version` of the install `ENGINE_ROOT` names, because that install is what builds | This change |
+| What is refused | A build, an automation test run, an editor script and a package, each before it starts | This change |
+| No marker | Nothing is refused. That is the state until the coordinating session writes it at the switch | This change |
+| A marker and an engine whose version cannot be read, or an empty marker | Refused, as an unreadable editor lock counts as held | This change |
+| Tests | `tools/tests/conftest.py` points every test at a marker path that does not exist, so no test passes or fails by what the machine's marker says | This change |
+
+A checkout that never merged this change is not guarded. Calling `Build.bat` directly also skips the guard.
+
+### Sources
+
+None outside the project. This is build tooling, not a game mechanic.
+
+### Evidence
+
+`tools/tests/test_a_build_on_another_engine_is_refused.py`: 14 passed. Each refusal was proved with `tools/prove_guard.py` `break_and_run`, removing it, on 2026-12-18; every case printed PROVED, with one named failure with the break in and 14 passed with it out:
+
+| Break | The test that failed |
+| :-- | :-- |
+| `build` no longer calls the refusal | `test_a_build_on_another_engine_is_refused_before_it_starts` |
+| `run_automation_tests` no longer calls it | `test_a_test_run_on_another_engine_is_refused_before_the_editor_starts` |
+| `check_preconditions` no longer calls it | `test_an_editor_script_on_another_engine_is_refused` |
+| `package_game.main` no longer calls it | `test_a_package_on_another_engine_is_refused` |
+| An unreadable engine version is allowed | `test_an_engine_whose_version_cannot_be_read_is_refused_when_there_is_a_marker` |
+
+---
+
+## 2026-12-18 — The Wraith evades 13% of direct attacks, not 30%
+
+**Affects:** `evasion` of the Wraith in `ARCHETYPES` (`sim/cataclysm_sim/enemy_stats.py`), the generated row of `game/Data/EnemyArchetypes.csv` and its DataTable asset `game/Content/Data/DT_EnemyArchetypes.uasset`, `ACataclysmWraithCharacter::DesignedEvasionPercent` (`Character/CataclysmWraithCharacter.h`), and the Wraith paragraph of `docs/Cataclysm_GDD_v2.md`.
+
+### Why
+
+The project owner, 2026-12-18: "wraiths are evading attacks way too often, need to cut their dodge chance by 50-60%". The owner then said "maybe there's just something wrong with evade on wraiths because they're dodging like 70% of my attacks". The coordinating session read the owner's packaged-game log: the Wraith evaded 30% of basic attacks (74 of 248), 21% of Marrow Lance and 31% of minion blows, which matches its 30% setting, so evasion was working as designed. Asked whether to cut it anyway, the owner said: "yeah go ahead with the cut to 13%".
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| The Wraith's evasion | 13%, from 30%: a cut of 57%, inside the owner's 50 to 60 | The coordinating session, 2026-12-18 |
+| Where the number lives | Where it already lived: the Python model is the source, the CSV is generated from it, and the C++ constant is checked against it by `tools/tests/test_wraith_matches_the_model.py`. The design workbook has no enemy archetype sheet, so it does not change | This change, by reading `tools/generate_datatables.py` (`enemy_archetypes`) |
+| The design document's "the highest evasion of any creature" | Rewritten to say 13%, and that the Imp (25%), the Hellhound and the Diver (20%), and the Archer and the Legionary (15%) now all evade more often | This change |
+
+Nothing else about the Wraith changes. It still has no armour, and area damage, which evasion cannot avoid, still always lands on it.
+
+### Sources
+
+None outside the project. This is a tuning constant moved by the owner's play, not a new formula or mechanic.
+
+### Evidence
+
+- `tools/tests/test_wraith_matches_the_model.py` guards the constant. With the header broken back to 30.0f in a copy, `tools/prove_guard.py` printed "PROVED: 1 failed, 21 passed | restored: 22 passed", the failure being `test_a_stat_is_the_models[DesignedEvasionPercent-evasion]`.
+- The Unreal window on 7c1bcd4b7, 2026-12-18, on 5.8: the build succeeded; `generate_datatable_assets.py` changed only `DT_EnemyArchetypes.uasset` and its record; `Cataclysm.Wraith.` printed "8 tests performed, 8 succeeded, 0 failed"; the whole run printed "7799 tests performed, 7799 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind", the figures registered beforehand.
+
+---
+
+## 2026-12-18 — Eight of the 22 approved drawbacks are data-only rows, and two planned as data move to new code
+
+**Affects:** the Enchantments sheet's drawback list (rows 198-205) and nine Enchantment Effects rows, written by `tools/apply_data_only_drawbacks_2026_12_18.py`; `EnchantmentsNegative.csv` and `EnchantmentEffects.csv`; the shared test helper `take_out_rows` (it now takes drawbacks out too); the pins `AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`, `STATED_RANGES` and its Unreal copy, `enchantment_row_names.txt` and the `docs/README.md` sheet table; `RULED_NUMBERS`.
+
+### Why
+
+The owner approved 22 new drawbacks on 2026-12-18. Those the game can already deliver from a table row go first, as data; the rest need code and come in later slices.
+
+### What was decided
+
+| Id | Sentence | Weight | What it is in the tables |
+| :-- | :-- | :-- | :-- |
+| D1-6 | "When your health falls below 50%, you are silenced for 2-3 seconds and cannot use skills (at most once every 10 seconds)" | 1 | `skill_locked` 1 as a timed own stack, on `health_falls_below` 50, 2-3 seconds, trigger cooldown 10 |
+| D1-7 | "You never deal critical strikes" | 1 | `max_crit_chance` flat -100 |
+| D2-3 | "Each skill you use reduces your attack speed by 4%-6% for 4 seconds, stacking up to 8 times" | 2 | `attack_speed` increased -4/-6 per own stack on `skill_use`, at most 8, 4 seconds |
+| D2-7 | "Hits you take drain 10%-20% of your current mana" | 2 | the `mana` action on `hit_taken`, a share of the current pool, trigger cooldown 0 |
+| D2-8 | "Your skills cost health instead of mana" | 2 | `skill_cost_paid_from_health` flat 1 |
+| D3-1 | "Your area skills cover 30%-50% less area" | 3 | `area_of_effect` more -30/-50 |
+| D3-3 | "Your ranged skills deal 3%-5% less damage for each metre to the target, up to 30%-50% less" | 3 | attack and spell damage more -3/-5 on `Type.Ranged`, per metre to the target, at most 10 metres |
+| D3-6 | "For 4 seconds after you take a hit, you take 20%-35% more damage" | 3 | `damage_taken` more 20/35 under `seconds_after_hit_taken` 4 |
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| D1-6's silence | A skill lock, not the Silence status. Silence does nothing to a player (`CataclysmSilence.h`: a player's skills are locked by `skill_locked`), and the generator refuses Silence and `health_falls_below` for a status on oneself. `skill_locked` locks every skill but the basic attack, which is what the words say. The words stay | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| D1-7's figure | -100 on a ceiling of 100 (`CritChanceCap`), so the ceiling is 0. The sentence states the result, so the row is in `RULED_NUMBERS`. A certain critical is capped too: the entry above | The coordinating session, 2026-12-18 |
+| D2-7's trigger cooldown | 0, written in the cell. A hit-fired action row waits 0.25 seconds unless it says otherwise, and the sibling "Every hit you take deals an additional 5%-10% of your maximum HP" states 0 | The coordinating session, 2026-12-18 |
+| Wording | D2-3 says "reduces" where the proposal said "lowers", and D3-1, D3-3 and D3-6 are in the "more" bucket, so the existing checks that a row's words match its numbers pass | Accepted by the coordinating session, 2026-12-18 |
+| D2-2, "Your first hit against each enemy deals no damage" | Moves to new code with its approved words. A reduction stops at 99% less (`LessMultiplierFloor`), and a blow of no damage returns before it marks its enemy as struck, so every later hit would deal none as well | The coordinating session, 2026-12-18 |
+| D3-2, "Your melee skills reach 50-100 centimetres less far" | Moves to new code. The melee reach bonus is floored at 0 (`MeleeReachBonusCm`), so a negative row shortens nothing | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| Slots | The generator's, by the 2026-12-17 rule: D1-6, D1-7, D2-3, D3-1 and D3-3 on Weapon, Gloves, Ring, Necklace and Relic; D2-7 and D2-8 on Head, Chest, Belt, Ring, Necklace and Relic; D3-6 on Head, Chest, Shoulders, Pants, Boots and Belt. Weight 1 on Weapon, Gloves, Necklace and Relic goes from 3, 4, 4 and 4 to 5, 6, 6 and 6 | The generator |
+
+**The pins.** 935 effect rows over 741 enchantments (926 over 733 before), 440 stated ranges (433 before), and eight new row names.
+
+**This is specific to this game.** The sentences are the owner's; no other game's values were read for them.
+
+### Evidence
+
+Eight Unreal tests, `Cataclysm.DataOnlyDrawbacks.`, one for each row. Each wears the real row by name, read from the generated tables through `UCataclysmItemModifiers::AccumulateEnchantmentsInto`, and each has a control: the same scene with the row not worn, or before its trigger. One more, `Cataclysm.CriticalCap.AMinionsBlowAloneLeavesAHeldChargeInPlace`, proves the minion half of the critical-cap entry below.
+
+The window, 2026-12-18, on this branch:
+
+| Step | What it printed |
+| :-- | :-- |
+| Build | "Succeeded - 117 actions, 107 files compiled" |
+| Assets | `DT_EnchantmentEffects` and `DT_EnchantmentsNegative` rebuilt, and `datatable_asset_sources.json` updated, nothing else: 926 to 935 rows and 196 to 204 |
+| Narrow run, first | "442 tests performed, 441 succeeded, 1 failed": the seeded draws, whose pairs 3, 11, 21 and 27 drew another drawback because the new rows joined the chest, weapon and belt pools. They were re-recorded from that run's draws |
+| Narrow run, again | "442 tests performed, 442 succeeded, 0 failed" (DataOnlyDrawbacks 8, CriticalCap 7, Enchantments 371, SkillEnchantmentRoll 12, Data 7, Drop 32, EnchantmentAliases 5); "Test saves: 0 written and deleted, 0 left behind" |
+| Whole run | "7802 tests performed, 7802 succeeded, 0 failed"; "Test saves: 1473 written and deleted, 0 left behind". 104 skipped part of what they check: the worktree has no Paragon art |
+
+Guard proofs. Each changes a value or a condition and failed the named tests with the break in and nothing with it out.
+
+| Proof | The break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| Python 1 | D2-7's trigger cooldown in the generated `EnchantmentEffects.csv`, 0.0 to 0.25 | `test_the_generated_effect_table_holds_each_row_as_ruled` | 21 passed |
+| Python 2 | D1-7's `RULED_NUMBERS` line removed | `test_a_negative_value_is_on_words_that_take_something_away`, `test_a_single_value_appears_in_its_words_outside_any_range` | 44 passed |
+| C3 | The skill lock in `CanActivateAbility` reads the negated stat | `FallingBelowHalfHealthLocksSkillsForTheRolledSecondsAtMostOnceInTen` | 8 of 8 |
+| C4 | `WithinSecondsOfHitTaken` holds only after its seconds (`> Value`) | `AHitTakenRaisesDamageTakenForFourSeconds` | 8 of 8 |
+| C5 | A share of the current pool is taken of the maximum (`ApplyPoolAction`) | `AHitTakenDrainsAShareOfCurrentManaNotOfMaximum` | 8 of 8 |
+| P8 | A blow unable to crit may spend a held charge | `AMinionsBlowAloneLeavesAHeldChargeInPlace`, `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace` | 7 of 7 |
+
+D2-3, D2-8, D3-1 and D3-3 have no game-code proof: no code was written for them, and each test reads the real row, so a wrong cell fails it.
+
+---
+
+## 2026-12-18 — Health only from leech, heals spread over 4 seconds, and an energy shield that guards mana instead of health (new-code drawbacks slice 4: D1-3, D3-5, D1-5)
+
+**Affects:**
+- Three new stats with no gameplay attribute: `health_recovered_only_from_leech`, `healing_received_over_time` and `energy_shield_protects_mana` (`Character/CataclysmPlayerClassStats.cpp`).
+- Healing: `UCataclysmRegeneration::TopUp`, with a new last parameter `bDelayedPayment`, and the new `PayDelayedHealsStep` (`AbilitySystem/CataclysmRegeneration.h`, `AbilitySystem/CataclysmRegeneration.cpp`).
+- Losing mana: the new `LoseMana`, which takes from the shield first for a holder of the third row.
+- The new list of heals still owed, `FCataclysmDelayedHeal`, kept on the ability system component, together with its reset at death and the mana branch of a row's pool action (`AbilitySystem/CataclysmAbilitySystemComponent.h`, `AbilitySystem/CataclysmAbilitySystemComponent.cpp`).
+- The shield's share of a blow (`AbilitySystem/CataclysmDamageCalculation.cpp`, step 8).
+- A skill's mana cost (`PoolPaying` and `ApplyCost` in `AbilitySystem/CataclysmGameplayAbility.cpp`).
+- The regeneration timer (`Character/CataclysmCharacterBase.cpp`).
+- The Suffering Aura's mana loss (`Dungeon/CataclysmDungeonGameMode.cpp`).
+
+### Why
+
+The owner approved 22 new drawback rows on 2026-12-18 ("They all seem good to me"). Three of them need code the game did not have:
+
+| Row | Words |
+| :-- | :-- |
+| D1-3 | "You recover health only through leech" |
+| D3-5 | "Healing you receive arrives over 4 seconds instead of at once" |
+| D1-5 | "Your energy shield protects your mana instead of your health" |
+
+Every heal of a player's health already passes through `TopUp`, and that function already tells leech, a regeneration step and a potion's step apart. So the first two rows are each one check at the top of its health branch. Mana was lowered in four places that knew nothing of the shield: a skill's cost, a row's pool action, the Suffering Aura, and the cost check before a cast. A blow's share for the shield also asked nothing of the defender's rows.
+
+The rows themselves come later, in the one workbook slice that adds every new-code drawback row. Only one branch at a time can edit the workbook (the coordinating session's build rule, 2026-12-18). Until then the tests set each stat's line by hand, as the gold slice did.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| Q8 | D1-3: do the two saves from death (Phylactery, Undying Will) count as recovery? | No. They replace a death and are not healing. Every heal, potions included, is stopped. Neither save goes through `TopUp` (Undying Will calls `SetHealth`), so no extra code is needed | The coordinating session accepted the plan's recommendation, 2026-12-18 |
+| Q9 | D3-5: which heals change? | Only heals that arrive at once. Leech, regeneration and potions keep their own timing | The same |
+| Q10 | D1-5: are drains covered as well as costs, and does a hit still restart the shield's wait? | Costs and drains, not reservations: every loss of mana is taken from the energy shield first. The 3-second wait is unchanged, so a hit still restarts it | The same |
+| Q14 | D3-5's slots | The regeneration slots (Chest, Boots, Belt, Ring, Necklace), named outright. These apply when the workbook row is written | The same |
+| H1 | D1-5: a skill's mana cost larger than the shield holds | **Split.** The shield pays what it holds and mana pays the rest. The cast is allowed when the two together cover the cost. Cast from Ward, which makes one pool pay the whole cost, is unchanged for characters without the row | The coordinating session, 2026-12-18 |
+| H2 | D1-5: drains | One helper, `LoseMana`, for costs and both drains. A row's pool action that removes mana and the Suffering Aura's step both go through it | The same |
+| H3 | D1-5: "Damage over time is taken from mana first" | Unchanged. That is damage, not a cost or a drain, so mana still takes it and the shield is not asked | The same |
+| H4 | D3-5 worn twice | The stat is a flag, so the time is a fixed 4 seconds. A second row adds nothing, as with the other flag rows | The same |
+| H5 | D3-5: heals still owed at death | Dropped at death, as unpaid leech and a potion's unpaid heal already are (`ClearWhatDeathEnds`) | The same |
+
+**How the code applies these rulings:**
+- **D1-3** stops a heal before the healing multipliers, so nothing counts as overheal and no Fervour moves. Mana and the shield recover as before.
+- **D3-5:**
+  - A held heal is stored before the multipliers. They therefore apply as each part arrives.
+  - It is paid in sixteen parts of 0.25 seconds. The last part pays whatever is left, so rounding loses nothing.
+  - When D1-3 and D3-5 are both held, D1-3 is checked first. A heal it stops is never stored.
+- **D1-5:**
+  - "Mana actually taken", which the Edict of Abstinence reads, counts only the mana part of a cost.
+  - A cost paid from the shield is still not damage. It does not restart the shield's wait and does not trigger Sacrificial Ward.
+
+### Sources
+
+The coordinating session asked for Eldritch Battery's game text to be re-read before coding, and for this entry to record what it says about a cost larger than the shield. It was fetched from https://poedb.tw/us/Eldritch_Battery on 2026-12-18. Its three lines:
+- "Spend Energy Shield before Mana for Skill Mana Costs";
+- "Energy Shield protects Mana instead of Life";
+- "50% less Energy Shield Recharge Rate".
+
+The page's notes say a cost reduces the shield instead of mana, and that spending the shield on a cost does not interrupt its recharge.
+
+**What it settles, and what it does not:**
+- **Settled by it:**
+  - the shape of the row: the shield is spent before mana, and it protects mana rather than life;
+  - that a cost paid from the shield does not restart the shield's wait.
+- **Not settled by it:** the page says nothing about a cost larger than the shield holds, so it neither supports nor contradicts the split. The split (H1) is this game's own judgement. It was chosen because it is the plainest reading of Q10's "every loss of mana is taken from the energy shield first", and because it makes costs and drains follow one rule.
+- **Not adopted:** the third line, Eldritch Battery's slower recharge. This row's words say nothing about recharge, and Q10 ruled the wait unchanged.
+
+### Evidence
+
+**The Unreal window on df5446fbc, 2026-12-18:**
+- The build succeeded, with 117 actions and 107 files compiled.
+- The new group and the stat-exemption tests:
+
+  | Prefix | Printed |
+  | :-- | :-- |
+  | `Cataclysm.HealingShieldDrawbacks.` | "8 tests performed, 8 succeeded, 0 failed", and "0 written and deleted, 0 left behind" |
+  | `Cataclysm.StatExemption.` | "37 tests performed, 37 succeeded, 0 failed". The three new probes run inside its existing test `EveryStatWithNoAttributeIsActuallyRead` |
+
+- The whole run printed "7807 tests performed, 7807 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind". Both figures had been registered beforehand, derived from development's 7799 plus this slice's 8 tests.
+
+**Four C++ proofs in the same window.** Each break changes one condition. Every failure matched its registered prediction, and every restored run passed:
+
+| Break | Prefix | With the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| In `TopUp`, `if (!bIsLeech` becomes `if (bIsLeech` | `Cataclysm.HealingShieldDrawbacks.+Cataclysm.StatExemption.` | 4 failed: `OnlyLeechRestoresHealthToAHolderOfTheLeechOnlyRow`, `TheLeechOnlyRowLeavesManaAndTheShieldRecovering`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst`, `EveryStatWithNoAttributeIsActuallyRead` | 45 of 45 |
+| `const bool bArrivesAtOnce = !bDelayedPayment` loses its `!` | `Cataclysm.HealingShieldDrawbacks.` | 3 failed: `AHealArrivesInSixteenEqualStepsOverFourSeconds`, `TheOverTimeRowLeavesLeechPotionsAndRegenerationAlone`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst` | 8 of 8 |
+| In damage step 8, `&& !UCataclysmRegeneration::EnergyShieldProtectsMana(Defender)` loses its `!` | the same | 1 failed: `AShieldThatProtectsManaTakesNoShareOfABlow` | 8 of 8 |
+| In `LoseMana`, `if (EnergyShieldProtectsMana(&AbilitySystem) && ...` gains a `!` | the same | 2 failed: `AShieldThatProtectsManaPaysAManaDrainFirst`, `AShieldThatProtectsManaPaysASkillCostFirst` | 8 of 8 |
+
+**The Python suite:**
+- **Whole suite, slice's tree, before the inventory updates:** "4 failed, 12682 passed, 11 skipped in 1247.85s". The JUnit XML gives tests=12697, failures=4, errors=0, skipped=11.
+  - All four failures were inventories of call sites the new code adds to: the gains to a pool, the regeneration timer's jobs, and the stat lookups.
+  - After those were updated, the three files plus the new source check `tools/tests/test_healing_shield_drawbacks_are_wired.py` gave "102 passed in 5.52s".
+- **The tests that read the files development's merges changed:**
+
+  | Commit | Files | Printed | JUnit XML |
+  | :-- | :-- | :-- | :-- |
+  | 493a2a35b (f36c77945 merged) | 289 | "6981 passed, 2 skipped in 809.56s" | tests=6983, failures=0, errors=0, skipped=2 |
+  | df5446fbc (786cd6dec merged) | 287 | "6167 passed, 4 skipped in 775.43s" | tests=6171, failures=0, errors=0, skipped=4 |
+
+### Not proved
+
+- **The real rows worn through equipment.** They wait for the workbook slice. Every test here sets the stat's line by hand.
+- **The Suffering Aura's step.** It needs a dungeon, and it is protected, so no headless test drives it. `tools/tests/test_healing_shield_drawbacks_are_wired.py` checks by reading the source that it lowers mana through `LoseMana`. The helper itself is tested directly.
+- **The Python guard on that source check.** It was not broken and run with `break_and_run`.
+- **Play.** Nobody has played with any of the three rows.
+
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).
@@ -404,7 +716,7 @@ Six tests in `Cataclysm.CriticalCap.` (`CataclysmCriticalCapTests.cpp`). The cap
 | P8: the spend's able-to-crit term becomes `(Hit.bAbleToCriticallyStrike \|\| Hit.bNextHitCriticalChargeHeld)` | 1 failed: `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace`, at "the tick left the charge in place" | 6 of 6 |
 | P9: an echo is certain only while `Ceiling >= CritChanceCap` | 1 failed: `AnEchoOfACriticalHitStaysCriticalUnderACap` | 6 of 6 |
 
-**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half is not proved yet.** A separate test, a minion's blow alone with no tick before it, comes with the data-only drawback rows and is proved there with the same break; the coordinating session ruled on 2026-12-18 that it goes in that branch, where it is built and run, rather than ship here unbuilt.
+**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half was not proved when this entry was written, and was proved later the same day.** A separate test, a minion's blow alone with no tick before it (`AMinionsBlowAloneLeavesAHeldChargeInPlace`), came with the data-only drawback rows, as the coordinating session ruled on 2026-12-18, and was proved there with the same break: "7 tests performed, 5 succeeded, 2 failed: AMinionsBlowAloneLeavesAHeldChargeInPlace, ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace | restored: 7 tests performed, 7 succeeded, 0 failed". The entry above this one has that window.
 
 ---
 

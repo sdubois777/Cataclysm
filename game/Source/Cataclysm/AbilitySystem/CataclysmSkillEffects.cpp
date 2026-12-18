@@ -1985,6 +1985,19 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 		ApplyTypedSpec(Effect, Context, Defender, Instigator, Delivery);
 	}
 
+	// AND WHETHER A USE'S BLOW ON THIS TARGET WAS A CRITICAL STRIKE, recorded on the striker for the named effects its
+	// skill lays after the blow (`UCataclysmAbilitySystemComponent::BlowOfUseWasCritical`), which "Non-critical hits
+	// cannot inflict ailments" (D2-4) asks. Only a resolved blow that carries a use number, and not damage over time or a
+	// minion's blow, which are not a hit of the striker's (the coordinating session's Q6).
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && Resolver && Resolver->GetResolvedHitStamp() != Before
+		&& !Cast<ACataclysmMinion>(Delivery.DealtBy.Get()))
+	{
+		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
+		{
+			Striker->NoteBlowOfAUse(Delivery.UseNumber, Target, Resolver->GetLastResolvedHit().bWasCritical);
+		}
+	}
+
 	if (OutResolved)
 	{
 		*OutResolved = (Resolver && Resolver->GetResolvedHitStamp() != Before)

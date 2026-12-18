@@ -874,6 +874,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmPlayerState::GoldAfterGain. Drawbacks slice 2, 2026-12-18:
 		// "You gain no gold".
 		TEXT("gold_gain"),
+		// The new-code drawbacks' slice 4, 2026-12-18. Three flags. "You recover health only through leech" and
+		// "Healing you receive arrives over 4 seconds instead of at once", read in UCataclysmRegeneration::TopUp;
+		// "Your energy shield protects your mana instead of your health", read by
+		// UCataclysmRegeneration::EnergyShieldProtectsMana in the damage resolution, the skill cost and
+		// UCataclysmRegeneration::LoseMana. No gameplay attribute and no base.
+		TEXT("health_recovered_only_from_leech"),
+		TEXT("healing_received_over_time"),
+		TEXT("energy_shield_protects_mana"),
 		// Increases to the experience every skill earns from a kill, read by
 		// ACataclysmPlayerState::SkillExperienceGainFactor with no skill tags.
 		// Issue #2803: the gem Of The Scholar, "Increases skill experience gain
@@ -2034,6 +2042,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("shape_terrain_wall"),
 		TEXT("shape_terrain_fissure"),
 		TEXT("shape_terrain_thicket"),
+		// "Non-critical hits cannot inflict ailments" (D2-4), a flag read by
+		// CataclysmChanceRolls::HitMayInflictAilments at every place a hit of the
+		// holder's applies an ailment. The new-code drawbacks' slice 5, 2026-12-18.
+		TEXT("non_critical_hits_inflict_no_ailments"),
+		// "Chance rolls on your hits are made twice and the worse result kept"
+		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
+		TEXT("hit_chance_rolls_twice_worse_kept"),
 	};
 	return Stats;
 }

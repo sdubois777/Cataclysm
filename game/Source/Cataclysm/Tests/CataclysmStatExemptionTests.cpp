@@ -101,6 +101,7 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
  * The promise `UCataclysmPlayerClassStats::StatsWithNoAttribute()` makes, kept.
@@ -10569,6 +10570,110 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `health_recovered_only_from_leech`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "You recover health only through leech". An untagged heal of 100 gives a plain character 100 and a
+	 * holder nothing.
+	 */
+	void ProbeHealthRecoveredOnlyFromLeech(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealthRecoveredOnlyFromLeechStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding health_recovered_only_from_leech gains nothing, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `healing_received_over_time`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "Healing you receive arrives over 4 seconds instead of at once". An untagged heal of 100 gives a
+	 * plain character 100 at once and a holder nothing at once.
+	 */
+	void ProbeHealingReceivedOverTime(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealingReceivedOverTimeStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100 at once"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding healing_received_over_time gains nothing at once, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `energy_shield_protects_mana`, read by `UCataclysmRegeneration::EnergyShieldProtectsMana` in
+	 * `UCataclysmDamageCalculation::Resolve`. The new-code drawbacks' slice 4, 2026-12-18. A blow of 50 on a full
+	 * shield of 100: a plain character's shield takes it, a holder's takes none.
+	 */
+	void ProbeEnergyShieldProtectsMana(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Absorbed = [World](bool bHeld)
+		{
+			FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), 100.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Defender.Actor, {{FName(UCataclysmRegeneration::EnergyShieldProtectsManaStat), 1.0f}});
+			}
+			FCataclysmIncomingHit Hit;
+			Hit.Damage = 50.0f;
+			return UCataclysmDamageCalculation::Resolve(Hit, Defender.AbilitySystem, /*Tier=*/1,
+														/*EvasionRoll=*/100.0f, /*BlockRoll=*/100.0f)
+				.AbsorbedByShield;
+		};
+
+		Test.TestEqual(TEXT("a plain character's shield takes a blow of 50"), Absorbed(false), 50.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding energy_shield_protects_mana takes none of it, so "
+							"UCataclysmDamageCalculation::Resolve really reads it"),
+					   Absorbed(true), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `healing_skill_health_restored`, read by `UCataclysmRegeneration::HealingSkillAmount`. Ruled 2026-10-09:
 	 * "Healing skills restore 30%-60% more HP". An amount of 100 handed to that function for a plain character
 	 * comes back 100; for one holding the stat at a flat 50 it comes back 150.
@@ -20377,6 +20482,69 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `non_critical_hits_inflict_no_ailments`, read by `CataclysmChanceRolls::HitMayInflictAilments`. The new-code
+	 * drawbacks' slice 5, 2026-12-18 (D2-4). A non-critical hit may inflict an ailment only without the stat.
+	 */
+	void ProbeNonCriticalHitsInflictNoAilments(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto MayInflict = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat, 1.0f);
+			}
+			return CataclysmChanceRolls::HitMayInflictAilments(Fighter.Actor, /*bCritical=*/false);
+		};
+
+		Test.TestTrue(TEXT("without non_critical_hits_inflict_no_ailments a non-critical hit may inflict an ailment"),
+					  MayInflict(false));
+		Test.TestFalse(TEXT("and with it it may not, so HitMayInflictAilments really reads it"), MayInflict(true));
+	}
+
+	/**
+	 * `hit_chance_rolls_twice_worse_kept`, read by `CataclysmChanceRolls::WorseOfTwo`. The same slice (D2-5). With the
+	 * second draw pinned above the first, the higher is kept only with the stat.
+	 */
+	void ProbeHitChanceRollsTwiceWorseKept(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		IConsoleVariable* Second = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SecondRoll"));
+		if (!Test.TestNotNull(TEXT("the console variable Cataclysm.SecondRoll"), Second))
+		{
+			return;
+		}
+		const float Before = Second->GetFloat();
+		Second->Set(90.0f, ECVF_SetByConsole);
+		ON_SCOPE_EXIT { Second->Set(Before, ECVF_SetByConsole); };
+
+		const auto Kept = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::HitChanceRollsTwiceWorseKeptStat, 1.0f);
+			}
+			return CataclysmChanceRolls::WorseOfTwo(Fighter.Actor, /*FirstRoll=*/10.0f);
+		};
+
+		Test.TestEqual(TEXT("without hit_chance_rolls_twice_worse_kept the first draw is kept"), Kept(false), 10.0f, 0.001f);
+		Test.TestEqual(TEXT("and with it the higher of the two, so WorseOfTwo really reads it"), Kept(true), 90.0f, 0.001f);
+	}
+
+	/**
 	 * `one_enemy_per_use`, read by `UCataclysmAbilitySystemComponent::MayStrikeInThisUse`. The new-code drawbacks' slice
 	 * 1, 2026-12-18 (D1-1). A use that has struck one enemy may strike a second only without the stat.
 	 */
@@ -20546,6 +20714,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_skill_uses_itself_when_ready"), &ProbeMovementSkillUsesItself},
 			{TEXT("ultimate_uses_itself_when_ready"), &ProbeUltimateUsesItself},
 			{TEXT("healing_received"), &ProbeHealingReceived},
+			{TEXT("health_recovered_only_from_leech"), &ProbeHealthRecoveredOnlyFromLeech},
+			{TEXT("healing_received_over_time"), &ProbeHealingReceivedOverTime},
+			{TEXT("energy_shield_protects_mana"), &ProbeEnergyShieldProtectsMana},
 			{TEXT("healing_skill_health_restored"), &ProbeHealingSkillHealthRestored},
 			{TEXT("healing_skill_health_as_energy_shield"), &ProbeHealingSkillHealthAsEnergyShield},
 			{TEXT("dot_application_refreshes_others"), &ProbeDotApplicationRefreshesOthers},
@@ -21126,6 +21297,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
+			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
+			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
+			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

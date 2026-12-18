@@ -321,6 +321,12 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5, two flags read on the actor whose hit it is, with no
+    # skill tags, because the rules are of the hit rather than of one skill and the rows that grant them name none.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmChanceRolls.cpp',
+     'FName(RuleStat), FGameplayTagContainer(), 0.0f'):
+        "whether a hit's attacker holds a rule of the hit's chance rolls, read where a chance is rolled or an ailment "
+        "is about to be applied; the rule is the same for every blow, target and skill, so none is handed over",
     # THE NEW-CODE DRAWBACKS' SLICE 1 (2026-12-18): D1-1, D1-2 and D3-4, three flags or figures read with the skill's
     # own tags and nothing else, each as a rule of one use rather than of a blow's damage.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
@@ -1362,6 +1368,17 @@ INVENTORY = {
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealthRecoveredOnlyFromLeechStat), FGameplayTagContainer(), 0.0f'):
+        "'You recover health only through leech', a flag asked in TopUp, where a heal has no skill or blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealingReceivedOverTimeStat), FGameplayTagContainer(), 0.0f'):
+        "'Healing you receive arrives over 4 seconds', a flag asked in TopUp, where a heal has no skill or blow in "
+        'hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(EnergyShieldProtectsManaStat), FGameplayTagContainer(), 0.0f'):
+        "'Your energy shield protects your mana', a flag about the character, asked for a blow, a cost and a drain "
+        'alike',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(Flag), FGameplayTagContainer(), 0.0f'):
         'the flags that make the movement skill or the ultimate use itself when '

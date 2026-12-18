@@ -1,6 +1,7 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmChorus.h"
 #include "AbilitySystem/CataclysmMeshWidth.h"
 #include "AbilitySystem/CataclysmProjectileEffect.h"
@@ -1305,7 +1306,11 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		// AND, FOR A SHOT WHOSE FIRING SKILL HAS GONE, THE TAGS IT WAS FIRED WITH, as its hit carries them (#2475), so
 		// a kill by the burn's ticks carries them too, with no skill name. Issue #2683, ruled 2026-11-01 (J3). Identity
 		// only (J1): such a burn is priced with no skill, as it was before this.
-		if (bBurns && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f)
+		// NOT ON A NON-CRITICAL HIT OF A HOLDER of "Non-critical hits cannot inflict ailments", for the burn and the
+		// stated ailment below alike (D2-4), and the stated chance is drawn twice for a holder of "Chance rolls on your
+		// hits are made twice and the worse result kept" (D2-5). The new-code drawbacks' slice 5, 2026-12-18.
+		const bool bMayInflictAilments = CataclysmChanceRolls::HitMayInflictAilments(Firer, Resolved.bWasCritical);
+		if (bBurns && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f && bMayInflictAilments)
 		{
 			UCataclysmSkillEffects::ApplyBurn(Firer, Target, Dealt,
 											  /*bScalesWithInstigator=*/true,
@@ -1320,13 +1325,13 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 		// [N1]. With the firing skill when it is still there, as `UCataclysmSkillTemplate::ApplyStatedAilmentTo` lays it
 		// for every blow that passes through `HitTargets`: AT THE ROW'S CHANCE AND MAGNITUDE since issue #3098 (ruled by
 		// the coordinating session 2026-12-05), which until then this left out, laying it certainly and at one.
-		if (!StatedAilment.IsEmpty() && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f)
+		if (!StatedAilment.IsEmpty() && !Resolved.bEvaded && SpentMoreMultiplier > 0.0f && bMayInflictAilments)
 		{
 			const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(StatedAilment);
 			// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
 			if (Kind && (!UCataclysmAilments::IsBleed(*Kind)
 						 || UCataclysmAilments::BlowCanCarryABleed(Target, Resolved.DealtToHealth))
-				&& UCataclysmSkillTemplate::StatedAilmentChanceLands(StatedAilmentChancePercent))
+				&& UCataclysmSkillTemplate::StatedAilmentChanceLands(StatedAilmentChancePercent, Firer))
 			{
 				UCataclysmAilments::Apply(Firer, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, StatedAilmentMagnitude),
 					FiringSkill.Get(), /*DamageType=*/NAME_None, /*Seconds=*/0.0f, /*SkillTagsWithNoSkill=*/nullptr,
@@ -1364,7 +1369,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// ONCE PER CONTACT, as the Fervour above: a piercing shot through five
 			// enemies spends Martyr's Ember's store five times.
 			UCataclysmSkillTemplate::NoteBlowLanded(
-				Firer, Target, Target->GetActorLocation(), bFromBehind);
+				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical);
 
 			// AND WHAT THE FIRING ROW'S BLOW CARRIES BEYOND ITS DAMAGE: the shove, the stun, the forced movement, a
 			// knockdown the firer's rows carry, and the named effects. Ruled by the coordinating session 2026-11-17,
@@ -1377,7 +1382,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			{
 				if (const UCataclysmSkillTemplate* Firing = Cast<const UCataclysmSkillTemplate>(FiringSkill.Get()))
 				{
-					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt))
+					if (Firing->LayWhatALandedShotCarries(Firer, Target, Dealt, Resolved.bWasCritical))
 					{
 						PinnedAlongItsFlight.AddUnique(Target);
 					}

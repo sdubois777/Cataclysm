@@ -410,4 +410,48 @@ bool FCataclysmCriticalCapTickTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCriticalCapMinionTest,
+	"Cataclysm.CriticalCap.AMinionsBlowAloneLeavesAHeldChargeInPlace",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With no cap, and no tick before it: while a charge is held, one blow marked unable to critically strike lands
+ * (`bCannotCriticallyStrike`, the mark `CataclysmMinion.cpp` gives a minion's blow). It takes health and the charge is
+ * still held; the next direct blow is critical and spends it. The tick test cannot show this half on its own: under a
+ * break that lets either spend a charge, its tick spends the charge first (2026-12-18 window, P8).
+ */
+bool FCataclysmCriticalCapMinionTest::RunTest(const FString&)
+{
+	using namespace CataclysmCriticalCapTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NoChanceLands(100.0f);
+	FCapScene Scene;
+	if (!BuildCapScene(*this, World, Scene))
+	{
+		return false;
+	}
+	Wear(Scene, 0.0f);
+	const float Plain = Blow(Scene);
+	GrantCharge(Scene);
+	if (!TestTrue(TEXT("set-up: a plain blow takes something"), Plain > 1.0f)
+		|| !TestTrue(TEXT("set-up: the charge is held"), Scene.System->HoldsNextHitCritical()))
+	{
+		return false;
+	}
+
+	FCataclysmHitDelivery CannotCrit;
+	CannotCrit.bCannotCriticallyStrike = true;
+	const float Minions = Blow(Scene, CannotCrit);
+	TestTrue(*FString::Printf(TEXT("set-up: the blow that cannot crit takes something: %.2f"), Minions), Minions > 1.0f);
+	TestTrue(TEXT("the blow that cannot crit left the charge in place"), Scene.System->HoldsNextHitCritical());
+
+	const float Charged = Blow(Scene);
+	TestTrue(*FString::Printf(TEXT("the next direct blow is critical: %.2f against a plain %.2f"), Charged, Plain),
+			 Charged > Plain * CriticalAbovePlain);
+	TestFalse(TEXT("and it spent the charge"), Scene.System->HoldsNextHitCritical());
+	return true;
+}
+
 #endif
