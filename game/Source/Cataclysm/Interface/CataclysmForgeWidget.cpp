@@ -231,11 +231,11 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownDismantleLines.Reset();
 		if (ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleActions.IsEmpty())
 		{
-			const FCataclysmForgeDismantle Plan = UCataclysmForgeCraft::DismantlePlanFor(Context(), ChosenTarget);
-			if (Plan.bPossible)
+			const FCataclysmForgeDismantle DismantlePlan = UCataclysmForgeCraft::DismantlePlanFor(Context(), ChosenTarget);
+			if (DismantlePlan.bPossible)
 			{
 				ShownDismantleLines = UCataclysmForgeLayout::DismantleLinesFor(
-					*Item, ShownCard.Name, Plan, UCataclysmForgeCraft::LearnedAffixTiersFor(Context()),
+					*Item, ShownCard.Name, DismantlePlan, UCataclysmForgeCraft::LearnedAffixTiersFor(Context()),
 					UCataclysmForgeCraft::LearnedEnchantmentsFor(Context()),
 					UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
 			}
