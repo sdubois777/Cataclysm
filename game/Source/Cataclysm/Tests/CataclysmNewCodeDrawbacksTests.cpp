@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -15,7 +16,9 @@
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTriggeredSkill.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -299,6 +302,103 @@ bool FCataclysmOneEnemyPerUseProjectileTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("one shot is in flight"), Flying, 1);
 	TestEqual(TEXT("and it carries the number of the use that fired it"), Carried, Shot->UseNumber);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOneEnemyPerUseLeftBehindTest,
+	"Cataclysm.NewCodeDrawbacks.ATrapsTriggerAndAZonesPulseEachStrikeOnlyTheEnemyNearestThem",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmOneEnemyPerUseLeftBehindTest::RunTest(const FString&)
+{
+	using namespace CataclysmNewCodeDrawbacksTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	// WHAT A USE LEAVES BEHIND, ruled by the coordinating session on 2026-12-18 as aura pulses were (Q4): each strike
+	// event of it is its own use and strikes only the enemy nearest IT. Two of them, driven as the game drives them:
+	//   A TRAP'S TRIGGER casts a copy of its skill from the trap's place (`ACataclysmMinion` calls
+	//   `UCataclysmTriggeredSkill::Trigger` with the trap's location), so it is cast here the same way, from 10 m out.
+	//   A ZONE'S PULSE is its `Sweep`, called here once, on the zone the same cast left.
+	// Two enemies stand within reach of both, one 1 m beyond the place and one 2 m short of it. The one 2 m short is the
+	// nearer TO THE PLAYER, so a choice measured from the player would pick the wrong one.
+	const FVector Place(10 * M, 0, 0);
+	struct FStruck
+	{
+		bool bByTheTrigger[2] = {false, false};
+		bool bByThePulse[2] = {false, false};
+		int32 NearerTheZone = -1;
+		int32 Zones = 0;
+	};
+	const auto CastFromThePlace = [World, &Place](bool bHeld)
+	{
+		FStruck Out;
+		FFighter Caster(World, FVector::ZeroVector);
+		FFighter Beyond(World, Place + FVector(1 * M, 0, 0));
+		FFighter Short(World, Place - FVector(2 * M, 0, 0));
+		const FFighter* const Enemies[2] = {&Beyond, &Short};
+		if (bHeld)
+		{
+			Hold(Caster, UCataclysmAbilitySystemComponent::OneEnemyPerUseStat, 1.0f);
+		}
+
+		FCataclysmWeaponSkill Nova;
+		Nova.Slot = ECataclysmAbilitySlot::Heavy;
+		Nova.Name = TEXT("A nova left behind");
+		Nova.Shape = ECataclysmSkillShape::Strike;
+		Nova.Params = UCataclysmSkillShapes::ParseParams(
+			TEXT("Radius=4; Angle=360; GroundRadius=4; GroundDuration=6; GroundPercent=20"));
+
+		const float Before[2] = {Beyond.Health(), Short.Health()};
+		UCataclysmTriggeredSkill::Trigger(Caster.Actor, Nova, Place, /*DamageShare=*/1.0f, /*bPaysCost=*/false, &Place);
+		for (int32 Each = 0; Each < 2; ++Each)
+		{
+			Out.bByTheTrigger[Each] = Enemies[Each]->WasStruck(Before[Each]);
+		}
+
+		ACataclysmGroundZone* Zone = nullptr;
+		for (TActorIterator<ACataclysmGroundZone> It(World); It; ++It)
+		{
+			Zone = *It;
+			++Out.Zones;
+		}
+		if (!Zone)
+		{
+			return Out;
+		}
+		const FVector ZoneAt = Zone->GetActorLocation();
+		Out.NearerTheZone = FVector::DistSquared(ZoneAt, Beyond.Actor->GetActorLocation())
+			< FVector::DistSquared(ZoneAt, Short.Actor->GetActorLocation()) ? 0 : 1;
+		const float BeforePulse[2] = {Beyond.Health(), Short.Health()};
+		Zone->Sweep();
+		for (int32 Each = 0; Each < 2; ++Each)
+		{
+			Out.bByThePulse[Each] = Enemies[Each]->WasStruck(BeforePulse[Each]);
+		}
+		Zone->Destroy();
+		return Out;
+	};
+
+	// CONTROL: without the row the cast and the pulse each strike both enemies.
+	const FStruck Plain = CastFromThePlace(false);
+	if (!TestEqual(TEXT("set-up: the cast left one zone"), Plain.Zones, 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("without the row the trigger strikes the enemy beyond the place"), Plain.bByTheTrigger[0]);
+	TestTrue(TEXT("and the one short of it"), Plain.bByTheTrigger[1]);
+	TestTrue(TEXT("and the pulse strikes the enemy beyond the place"), Plain.bByThePulse[0]);
+	TestTrue(TEXT("and the one short of it"), Plain.bByThePulse[1]);
+
+	const FStruck One = CastFromThePlace(true);
+	TestTrue(TEXT("with the row the trigger strikes the enemy nearest the place it is cast from"), One.bByTheTrigger[0]);
+	TestFalse(TEXT("and not the one nearer the player"), One.bByTheTrigger[1]);
+	if (TestTrue(TEXT("set-up: the zone was found again"), One.NearerTheZone >= 0))
+	{
+		TestTrue(TEXT("the pulse strikes the enemy nearest the zone"), One.bByThePulse[One.NearerTheZone]);
+		TestFalse(TEXT("and not the other"), One.bByThePulse[1 - One.NearerTheZone]);
+	}
 	return true;
 }
 

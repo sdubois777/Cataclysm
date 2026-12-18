@@ -3943,9 +3943,9 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 
 	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a use whose
 	// user holds the row strikes one enemy of those in reach -- the one it has already struck, if it is among them, and
-	// otherwise the NEAREST to the user (Q4). `ApplyHit` refuses every other blow of the use as well; choosing here is
-	// what makes the one struck the nearest rather than whichever the search listed first, and what makes the attack
-	// count one enemy struck together rather than all of those in reach.
+	// otherwise the NEAREST to where the use is cast from (Q4). `ApplyHit` refuses every other blow of the use as well;
+	// choosing here is what makes the one struck the nearest rather than whichever the search listed first, and what
+	// makes the attack count one enemy struck together rather than all of those in reach.
 	TArray<AActor*> TheOneEnemy;
 	const UCataclysmAbilitySystemComponent* Striker =
 		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
@@ -3953,30 +3953,24 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		&& Striker->StatForSkill(FName(UCataclysmAbilitySystemComponent::OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f;
 	if (bOneEnemyPerUse)
 	{
+		// THE ONE IT HAS STRUCK, IF IT IS AMONG THEM; OTHERWISE THE NEAREST TO WHERE THE USE IS CAST FROM, which is the
+		// user for a press and the trap or gadget for a cast made from one.
 		const AActor* Already = Striker->EnemyStruckInUse(UseNumber);
 		AActor* Chosen = nullptr;
-		double ChosenDistanceSquared = TNumericLimits<double>::Max();
-		for (AActor* Candidate : Targets)
+		if (Already)
 		{
-			if (!Candidate)
-			{
-				continue;
-			}
-			if (Already)
+			for (AActor* Candidate : Targets)
 			{
 				if (Candidate == Already)
 				{
 					Chosen = Candidate;
 					break;
 				}
-				continue;
 			}
-			const double DistanceSquared = FVector::DistSquared(Self->GetActorLocation(), Candidate->GetActorLocation());
-			if (DistanceSquared < ChosenDistanceSquared)
-			{
-				ChosenDistanceSquared = DistanceSquared;
-				Chosen = Candidate;
-			}
+		}
+		else
+		{
+			Chosen = UCataclysmAbilitySystemComponent::NearestEnemyOf(Targets, CastOrigin(), Self);
 		}
 		if (!Chosen)
 		{

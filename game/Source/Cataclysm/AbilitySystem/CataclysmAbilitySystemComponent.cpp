@@ -5091,6 +5091,35 @@ bool UCataclysmAbilitySystemComponent::MayStrikeInThisUse(
 	return true;
 }
 
+bool UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(const AActor* Striker,
+															 const FGameplayTagContainer& SkillTags)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Striker));
+	return Holder && Holder->StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmAbilitySystemComponent::NearestEnemyOf(const TArray<AActor*>& Candidates, const FVector& From,
+														 const AActor* Striker)
+{
+	AActor* Nearest = nullptr;
+	double NearestDistanceSquared = TNumericLimits<double>::Max();
+	for (AActor* Candidate : Candidates)
+	{
+		if (!Candidate || !UCataclysmTargeting::IsHostileTo(Candidate, Striker))
+		{
+			continue;
+		}
+		const double DistanceSquared = FVector::DistSquared(From, Candidate->GetActorLocation());
+		if (DistanceSquared < NearestDistanceSquared)
+		{
+			NearestDistanceSquared = DistanceSquared;
+			Nearest = Candidate;
+		}
+	}
+	return Nearest;
+}
+
 const AActor* UCataclysmAbilitySystemComponent::EnemyStruckInUse(int32 UseNumber) const
 {
 	const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber);
