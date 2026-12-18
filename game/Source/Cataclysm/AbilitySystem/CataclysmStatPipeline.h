@@ -3422,6 +3422,15 @@ enum class ECataclysmStatScale : uint8
 	 */
 	PerEnemyThatStruckYouRecently
 		UMETA(DisplayName = "Per Enemy That Struck You Recently"),
+
+	/**
+	 * `Value` per SKILL READY TO USE: "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills that
+	 * is ready to use" (D2-6, the new-code drawbacks' slice 3, 2026-12-18). Read from `SkillsReady`, which only
+	 * `UCataclysmAbilitySystemComponent::ApplyPoolAction` fills (`CountSkillsReady`); unknown (-1) everywhere else, which
+	 * is nothing. The generator lets only a timed pool action name it, so no row can read it where it is unknown.
+	 */
+	PerSkillReady
+		UMETA(DisplayName = "Per Skill Ready"),
 };
 
 /**
@@ -4729,6 +4738,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	int32 AurasHeld = 0;
 
 	/**
+	 * How many of the character's skills are ready to use (`UCataclysmAbilitySystemComponent::CountSkillsReady`), for
+	 * `PerSkillReady`. -1, unknown, unless `ApplyPoolAction` filled it: see `PerSkillReady` for why nothing else does.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 SkillsReady = -1;
+
+	/**
 	 * How many of the three pools (health, mana, energy shield) this character
 	 * has, a maximum above nought, and has a leech payment still owed into.
 	 * Issue #1833, ruled 2026-10-07.
@@ -5972,6 +5988,23 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float EverySeconds = 0.0f;
+
+	/**
+	 * "FOR EACH X": the amount is multiplied the way a stat's value is, by `UCataclysmStatPipeline::ScaledValue` with
+	 * this scale, step and most steps. `Fixed`, the default, multiplies by nothing. Copied from the enchantment row's
+	 * `Scale`, `ScaleStep` and `ScaleMaxSteps`. The new-code drawbacks' slice 3 (2026-12-18), ruled by the coordinating
+	 * session as a general mechanism rather than one row's exception; its first row is D2-6 (`PerSkillReady`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	ECataclysmStatScale Scale = ECataclysmStatScale::Fixed;
+
+	/** The `ScaleStep` of `Scale`: how many of the thing one step is. 0 with a scale other than `Fixed` is nothing. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	float ScaleStep = 0.0f;
+
+	/** The `ScaleMaxSteps` of `Scale`: the most steps counted, 0 for no cap. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	int32 ScaleMaxSteps = 0;
 
 	/**
 	 * Set, this action APPLIES A RANDOM DAMAGE OVER TIME TO THE OTHER CHARACTER

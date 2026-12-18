@@ -483,8 +483,16 @@ HOOKS = {
             "ApplyThePause()":
                 "the engine's pause set to what the pause rule wants, every "
                 "frame, issue #3204",
+            "UseWhatUsesItselfWhenReady(AutomaticUseIsAllowed(":
+                "the movement skill and the ultimate pressed for the player "
+                "whenever they are ready and the character holds the drawback "
+                "that asks it (D1-4, D2-1, the new-code drawbacks' slice 3, "
+                "2026-12-18); its automation tests call it directly, so only "
+                "this entry fails when the frame stops calling it",
         },
-        "questions": set(),
+        # Whether the automatic use above is allowed this frame: a dead
+        # character uses nothing by itself.
+        "questions": {"UCataclysmSkillEffects::IsDead"},
     },
     # THE HEADS-UP DISPLAY'S FRAME, WHICH NEVER RUNS UNDER -nullrhi. Issue #2805.
     # The floor map's tests hold the statics it draws from; deleting this call
