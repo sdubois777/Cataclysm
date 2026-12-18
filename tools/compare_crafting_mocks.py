@@ -109,21 +109,31 @@ EDGE_PROBES = (
 # of 2026-12-17, whose captures showed each piece as a short box centred in the column (its ground 211 to 397, 187
 # pixels, against the mock's 114 to 493, 380) while every test passed. A capture whose chosen ground is narrower than
 # CHOSEN_GROUND_SHARE of the mock's FAILS THE RUN, so that bug is caught by the run and not only by a reader.
+# A ROW COUNTS AS GROUND ONLY WHEN THE LIFTED PIXELS FILL CHOSEN_GROUND_FILL OF THE SPAN BETWEEN ITS FIRST AND LAST: the
+# run 4 merchant capture had no piece chosen, and the grey note under its list, whose letters' anti-aliased edges come
+# near the lifted colour, was read as a ground 304 pixels wide (88 lifted pixels between x 128 and 431, 29% of it).
+# A ground's rows above and below its words are lifted edge to edge. AND ONLY WHEN IT HOLDS CHOSEN_GROUND_LEAST_PX: the
+# same capture has a lone pixel near the lifted colour, which fills its own span. The slice 2a bug's ground was 187.
 LIFT = rgb(spec.COLOURS["lift"])
 PIECES_COLUMN = (80, 150, 520, 900)  # left, top, right, bottom: the pieces column inside the panel
 CHOSEN_GROUND_SHARE = 0.9
+CHOSEN_GROUND_FILL = 0.9
+CHOSEN_GROUND_LEAST_PX = 40
 GROUND_LEFT = "chosen piece ground, left (x)"
 GROUND_RIGHT = "chosen piece ground, right (x)"
 
 
 def chosen_ground(image: Image.Image):
-    """The left and right edges of the widest row of lifted ground in the pieces column, or None when there is none."""
+    """The left and right edges of the widest row of lifted ground in the pieces column, or None when there is none. A
+    row whose lifted pixels are scattered, as a text's edges are, is not ground (`CHOSEN_GROUND_FILL`)."""
     pixels = image.load()
     left, top, right, bottom = PIECES_COLUMN
     best = None
     for y in range(top, bottom):
         lifted = [x for x in range(left, right) if near(pixels[x, y], LIFT)]
-        if lifted and (best is None or len(lifted) > best[2]):
+        if len(lifted) < CHOSEN_GROUND_LEAST_PX or len(lifted) < CHOSEN_GROUND_FILL * (lifted[-1] - lifted[0] + 1):
+            continue
+        if best is None or len(lifted) > best[2]:
             best = (lifted[0], lifted[-1], len(lifted))
     return None if best is None else best[:2]
 

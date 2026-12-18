@@ -57,6 +57,8 @@ bool UCataclysmCraftPiece::IsGroundShown() const
 void UCataclysmCraftPiece::RefreshDisplay()
 {
 	Super::RefreshDisplay();
+	// THE WORDS KEPT CLEAR OF THE SCROLL BAR, INSIDE THE GROUND, which keeps the list's whole width (2026-12-18).
+	UCataclysmForgeLayout::InsetFromScrollBar(PieceRow, CataclysmCraftingLook::PiecePaddingXPx);
 	// THE NAME IN ITS RARITY'S COLOUR, chosen or not: the mocks mark the chosen piece by its ground, not its words.
 	// A BOUGHT STOCK PIECE (`.piece.gone`, crafting slice 5) is drawn whole in the edge colour.
 	if (ChoiceLabel)
