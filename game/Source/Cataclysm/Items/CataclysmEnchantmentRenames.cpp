@@ -271,6 +271,45 @@ FName FCataclysmEnchantmentRenames::Current(FName Stored)
 	return Now ? *Now : Stored;
 }
 
+const TArray<FName>& FCataclysmEnchantmentRenames::NameListFields()
+{
+	static const TArray<FName> Fields = {FName(TEXT("LearnedEnchantments"))};
+	return Fields;
+}
+
+namespace CataclysmEnchantmentRenamesWalk
+{
+	/**
+	 * Point every name in one list at its current row. When any changed, sort the list by its text and keep each name
+	 * once, so a record holding both a row's old and new name ends with the new name once. A list with nothing to rename
+	 * is left exactly as it was, order included.
+	 */
+	int32 RenameInNameList(TArray<FName>& Names)
+	{
+		int32 Changed = 0;
+		for (FName& Name : Names)
+		{
+			const FName Now = FCataclysmEnchantmentRenames::Current(Name);
+			if (Now != Name)
+			{
+				Name = Now;
+				++Changed;
+			}
+		}
+		if (Changed > 0)
+		{
+			TArray<FName> Once;
+			for (const FName Name : Names)
+			{
+				Once.AddUnique(Name);
+			}
+			Once.Sort(FNameLexicalLess());
+			Names = MoveTemp(Once);
+		}
+		return Changed;
+	}
+}
+
 int32 FCataclysmEnchantmentRenames::RenameInStruct(const UStruct* Struct, void* Memory)
 {
 	if (!Struct || !Memory)
@@ -295,7 +334,7 @@ int32 FCataclysmEnchantmentRenames::RenameInStruct(const UStruct* Struct, void* 
 		return Changed;
 	}
 
-	// ANY OTHER STRUCT: every struct field, and every array of structs.
+	// ANY OTHER STRUCT: every struct field, every array of structs, and every list of row names `NameListFields` names.
 	int32 Changed = 0;
 	for (TFieldIterator<FProperty> It(Struct); It; ++It)
 	{
@@ -309,6 +348,15 @@ int32 FCataclysmEnchantmentRenames::RenameInStruct(const UStruct* Struct, void* 
 		}
 		else if (const FArrayProperty* Array = CastField<FArrayProperty>(*It))
 		{
+			// A LIST OF ROW NAMES: the learned enchantments, which a save stores by their benefit rows. Without this a
+			// renamed row a player had learned read as not learned, the record holding the old name (found 2026-12-18
+			// for the Fervour rewords, the first rename since learning landed in #3408).
+			if (CastField<FNameProperty>(Array->Inner) && NameListFields().Contains(Array->GetFName()))
+			{
+				Changed += CataclysmEnchantmentRenamesWalk::RenameInNameList(
+					*Array->ContainerPtrToValuePtr<TArray<FName>>(Memory));
+				continue;
+			}
 			const FStructProperty* Element = CastField<FStructProperty>(Array->Inner);
 			if (!Element)
 			{

@@ -9,10 +9,13 @@
 #include "Engine/DataTable.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmLootFilterPreferences.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Save/CataclysmSaveStorage.h"
+#include "UObject/UObjectIterator.h"
+#include "UObject/UnrealType.h"
 
 /**
  * The enchantment name alias. Issue #1799, the owner's decision of 2026-09-30.
@@ -259,6 +262,285 @@ bool FCataclysmEveryEnchantmentAliasResolvesTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("no target is itself an old name, so one step reaches a row; chains: %s"),
 							 *FString::Join(AChain, TEXT(", "))),
 			 AChain.Num() == 0);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// The learned enchantments: a list of row names, renamed at the same door
+// ---------------------------------------------------------------------------
+
+/**
+ * LEARNED ENCHANTMENTS ARE STORED BY THEIR BENEFIT ROW'S NAME, so a renamed row a player had learned must be renamed in
+ * the record too, or the Learned tab lists it as not learned. Found on 2026-12-18 for the Fervour rewords, the first
+ * rename since learning landed (#3408); accepted by the coordinating session the same day. These use rows renamed on
+ * 2026-12-16 (the Heavy cooldown rows), which are in the alias table today.
+ */
+namespace CataclysmLearnedEnchantmentRenameTest
+{
+	const TCHAR* OldBlocking = TEXT("Positive_Blocking_an_attack_has_a_20_40_chance_to_reset");
+	const TCHAR* NewBlocking = TEXT("Positive_Blocking_an_attack_grants_your_heavy_attack_20");
+	const TCHAR* OldStaggered = TEXT("Positive_Hitting_a_staggered_enemy_resets_your_heavy_atta");
+	const TCHAR* NewStaggered = TEXT("Positive_Your_heavy_attack_deals_25_more_damage_to_stagg");
+	const TCHAR* OldCharges = TEXT("Positive_Your_heavy_attack_has_1_2_additional_charges");
+	const TCHAR* NewCharges = TEXT("Positive_Your_heavy_attack_has_10_20_increased_attack_s");
+	const TCHAR* NeverRenamed = TEXT("Positive_Bleed_you_apply_lasts_50_100_longer");
+
+	/** The names as one line, for a message that shows what came back. */
+	FString Listed(const TArray<FName>& Names)
+	{
+		TArray<FString> Each;
+		for (const FName Name : Names)
+		{
+			Each.Add(Name.ToString());
+		}
+		return FString::Join(Each, TEXT(", "));
+	}
+
+	/** Write a record with `ToJson` and read it back with `FromJson`, the door every record comes in by. */
+	template <typename TRecord>
+	const TRecord* RoundTrip(FAutomationTestBase& Test, TRecord* Written, const TCHAR* MustHold)
+	{
+		FString Json;
+		FString Error;
+		if (!Test.TestTrue(FString::Printf(TEXT("the record writes out: %s"), *Error),
+						   FCataclysmSaveStorage::ToJson(Written, Json, Error)))
+		{
+			return nullptr;
+		}
+		Test.TestTrue(TEXT("CONTROL: the written text holds the old name"), Json.Contains(MustHold));
+		ECataclysmSaveLoadResult Result = ECataclysmSaveLoadResult::NotValidJson;
+		FString Message;
+		const TRecord* Read = Cast<TRecord>(
+			FCataclysmSaveStorage::FromJson(Json, TRecord::StaticClass(), nullptr, Result, Message));
+		Test.TestNotNull(FString::Printf(TEXT("the record reads back: %s"), *Message), Read);
+		return Read;
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAccountLearnedOldNameTest,
+	"Cataclysm.EnchantmentAliases.AnAccountsLearnedEnchantmentsSavedUnderOldNamesLoadUnderTheirNewRowsOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * An account record whose learned enchantments hold one row's old name, and another row under both its old and its new
+ * name (a player who learned it before and after the rename), is written and read back. It comes back holding each new
+ * name once, sorted by its text as the game writes the list.
+ */
+bool FCataclysmAccountLearnedOldNameTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentRenameTest;
+
+	UCataclysmAccountSave* Written = NewObject<UCataclysmAccountSave>();
+	Written->SchemaVersion = UCataclysmAccountSave::SchemaVersionNow;
+	Written->LearnedEnchantments = {FName(OldBlocking), FName(OldStaggered), FName(NewStaggered)};
+
+	const UCataclysmAccountSave* Read = RoundTrip(*this, Written, OldBlocking);
+	if (Read == nullptr)
+	{
+		return false;
+	}
+	const TArray<FName> Expected = {FName(NewBlocking), FName(NewStaggered)};
+	TestTrue(FString::Printf(TEXT("the account's learned enchantments read back as [%s]; they are [%s]"),
+							 *Listed(Expected), *Listed(Read->LearnedEnchantments)),
+			 Read->LearnedEnchantments == Expected);
+	AddInfo(FString::Printf(TEXT("ACCOUNT LEARNED: [%s] -> [%s]"),
+							*Listed(Written->LearnedEnchantments), *Listed(Read->LearnedEnchantments)));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCharacterLearnedOldNameTest,
+	"Cataclysm.EnchantmentAliases.ASoloSelfFoundCharactersLearnedEnchantmentsSavedUnderOldNamesLoadUnderTheirNewRowsOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The same for a Solo Self-Found character's own record. One old name, the same row's new name, and a row never renamed,
+ * which is the control: it is still there.
+ */
+bool FCataclysmCharacterLearnedOldNameTest::RunTest(const FString&)
+{
+	using namespace CataclysmLearnedEnchantmentRenameTest;
+
+	UCataclysmCharacterSave* Written = NewObject<UCataclysmCharacterSave>();
+	Written->SchemaVersion = UCataclysmCharacterSave::SchemaVersionNow;
+	Written->LearnedEnchantments = {FName(NeverRenamed), FName(NewCharges), FName(OldCharges)};
+
+	const UCataclysmCharacterSave* Read = RoundTrip(*this, Written, OldCharges);
+	if (Read == nullptr)
+	{
+		return false;
+	}
+	const TArray<FName> Expected = {FName(NeverRenamed), FName(NewCharges)};
+	TestTrue(FString::Printf(TEXT("the character's learned enchantments read back as [%s]; they are [%s]"),
+							 *Listed(Expected), *Listed(Read->LearnedEnchantments)),
+			 Read->LearnedEnchantments == Expected);
+	AddInfo(FString::Printf(TEXT("CHARACTER LEARNED: [%s] -> [%s]"),
+							*Listed(Written->LearnedEnchantments), *Listed(Read->LearnedEnchantments)));
+	return true;
+}
+
+namespace CataclysmEnchantmentNameSweep
+{
+	/** One field that holds names and is named for enchantments, and whether the rename walk renames it. */
+	struct FFound
+	{
+		FString Path;
+		bool bRenamed = false;
+	};
+
+	/** A name, or an array, set or map holding names. */
+	bool HoldsNames(const FProperty* Property)
+	{
+		if (CastField<FNameProperty>(Property))
+		{
+			return true;
+		}
+		if (const FArrayProperty* Array = CastField<FArrayProperty>(Property))
+		{
+			return CastField<FNameProperty>(Array->Inner) != nullptr;
+		}
+		if (const FSetProperty* Set = CastField<FSetProperty>(Property))
+		{
+			return CastField<FNameProperty>(Set->ElementProp) != nullptr;
+		}
+		if (const FMapProperty* Map = CastField<FMapProperty>(Property))
+		{
+			return CastField<FNameProperty>(Map->KeyProp) || CastField<FNameProperty>(Map->ValueProp);
+		}
+		return false;
+	}
+
+	/**
+	 * Every field below `Struct`, as `FCataclysmEnchantmentRenames::RenameInStruct` descends: struct fields and arrays
+	 * of structs keep `bWalkReaches`; a set or a map's structs, which that walk does not enter, are visited with it
+	 * false, so a field there is reported as not renamed rather than missed.
+	 */
+	void Visit(const UStruct* Struct, const FString& Path, bool bWalkReaches, TArray<const UStruct*>& Visiting,
+			   TArray<FFound>& Out, bool& bOutReachedRolled)
+	{
+		if (Struct == FCataclysmRolledEnchantment::StaticStruct())
+		{
+			if (bWalkReaches)
+			{
+				bOutReachedRolled = true;
+			}
+			else
+			{
+				Out.Add({Path + TEXT(" (rolled enchantments)"), false});
+			}
+			return;
+		}
+		if (Visiting.Contains(Struct))
+		{
+			return;
+		}
+		Visiting.Push(Struct);
+		for (TFieldIterator<FProperty> It(Struct); It; ++It)
+		{
+			const FProperty* Property = *It;
+			const FString Here = Path + TEXT(".") + Property->GetName();
+			if (HoldsNames(Property))
+			{
+				if (Property->GetName().Contains(TEXT("Enchant")))
+				{
+					const bool bNamedList = CastField<FArrayProperty>(Property) != nullptr
+						&& FCataclysmEnchantmentRenames::NameListFields().Contains(Property->GetFName());
+					Out.Add({Here, bWalkReaches && bNamedList});
+				}
+				continue;
+			}
+			if (const FStructProperty* Inner = CastField<FStructProperty>(Property))
+			{
+				Visit(Inner->Struct, Here, bWalkReaches, Visiting, Out, bOutReachedRolled);
+			}
+			else if (const FArrayProperty* Array = CastField<FArrayProperty>(Property))
+			{
+				if (const FStructProperty* Element = CastField<FStructProperty>(Array->Inner))
+				{
+					Visit(Element->Struct, Here + TEXT("[]"), bWalkReaches, Visiting, Out, bOutReachedRolled);
+				}
+			}
+			else if (const FSetProperty* Set = CastField<FSetProperty>(Property))
+			{
+				if (const FStructProperty* Element = CastField<FStructProperty>(Set->ElementProp))
+				{
+					Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, bOutReachedRolled);
+				}
+			}
+			else if (const FMapProperty* Map = CastField<FMapProperty>(Property))
+			{
+				for (const FProperty* Side : {Map->KeyProp, Map->ValueProp})
+				{
+					if (const FStructProperty* Element = CastField<FStructProperty>(Side))
+					{
+						Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, bOutReachedRolled);
+					}
+				}
+			}
+		}
+		Visiting.Pop();
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentNameFieldSweepTest,
+	"Cataclysm.EnchantmentAliases.EveryFieldHoldingEnchantmentNamesIsReachedByTheRenameWalk",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * EVERY FIELD THAT STORES ENCHANTMENT ROW NAMES IS RENAMED WHEN A ROW IS. Walks every save record class's reflected
+ * fields, and the loot filter file's (`FCataclysmLootFilterPreferences`, which is read through a door of its own that the
+ * rename walk does not pass). It fails on any name, or array, set or map of names, whose field is named for
+ * enchantments and that the walk does not rename, so a field added later cannot keep an old name silently. The rolled
+ * enchantments on items must be reached through struct fields and arrays of structs, which is what the walk enters.
+ */
+bool FCataclysmEnchantmentNameFieldSweepTest::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentNameSweep;
+
+	TArray<FFound> Found;
+	bool bReachedRolled = false;
+	int32 Records = 0;
+	for (TObjectIterator<UClass> It; It; ++It)
+	{
+		if (!It->IsChildOf(UCataclysmSaveRecord::StaticClass()) || It->HasAnyClassFlags(CLASS_Abstract))
+		{
+			continue;
+		}
+		++Records;
+		TArray<const UStruct*> Visiting;
+		Visit(*It, It->GetName(), true, Visiting, Found, bReachedRolled);
+	}
+	{
+		TArray<const UStruct*> Visiting;
+		Visit(FCataclysmLootFilterPreferences::StaticStruct(), TEXT("LootFilterPreferences"), false, Visiting, Found,
+			  bReachedRolled);
+	}
+
+	TArray<FString> Renamed;
+	for (const FFound& One : Found)
+	{
+		if (One.bRenamed)
+		{
+			Renamed.Add(One.Path);
+		}
+		else
+		{
+			AddError(FString::Printf(TEXT("%s holds enchantment row names the rename walk does not rename: add it to "
+										  "the rename walk or rename the field"),
+									 *One.Path));
+		}
+	}
+
+	// CONTROLS: the sweep read the records, reached the items' rolled enchantments as the walk does, and found the two
+	// learned lists. A sweep that read nothing would pass every check above.
+	TestTrue(TEXT("CONTROL: save record classes were read"), Records > 0);
+	TestTrue(TEXT("CONTROL: the items' rolled enchantments are reached through fields the walk enters"),
+			 bReachedRolled);
+	TestTrue(TEXT("CONTROL: the account's learned enchantments are found and renamed"),
+			 Renamed.Contains(TEXT("CataclysmAccountSave.LearnedEnchantments")));
+	TestTrue(TEXT("CONTROL: a Solo Self-Found character's learned enchantments are found and renamed"),
+			 Renamed.Contains(TEXT("CataclysmCharacterSave.LearnedEnchantments")));
+	AddInfo(FString::Printf(TEXT("ENCHANTMENT NAME FIELDS: %d records read; renamed: %s"), Records,
+							*FString::Join(Renamed, TEXT(", "))));
 	return true;
 }
 
