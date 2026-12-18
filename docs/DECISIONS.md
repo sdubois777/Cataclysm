@@ -2,6 +2,45 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The crafting screen's Learned tab lists the enchantments for the chosen item slot: a counted heading, each one learned, and one line for the rest
+
+**Affects:** `CataclysmForgeWidget` (the Learned family's rows), `CataclysmForgeLayout` (`LearnedEnchantmentsOn`, `LearnedEnchantmentsHeading`, `UnlearnedEnchantmentsLine`), the four regenerated crafting Blueprints, and two tests in `CataclysmForgeScreenTests.cpp`: `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`.
+
+### Why
+
+The Learned tab's entry below left its enchantment column as a heading and one sentence until the game could teach enchantments. Dismantling teaches them since crafting slice 4 (the entry above that one), so the column now lists them, as the coordinating session queued before crafting screen slice 2b.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What the column draws | `5_learned.png`: "ENCHANTMENTS LEARNED (N OF M)", where M counts the enchantments that may be on the chosen slot and N those learned; each learned one in the table's order, in the enchantment colour; then one greyed line, "K not learned: dismantle a piece that has one", rather than some five hundred greyed rows | The coordinating session's acceptance of the plan, 2026-12-17 |
+| Which enchantments a slot shows | One whose tags name no `Item.Slot.` is listed for every slot; one that names slots only for those. In the table today 4 of the 498 learnable rows name slots, and all 4 name Weapon (one also Gloves) | The plan, accepted |
+| The "not learned" line's size | Drawn in the reason text size, straight under the heading. The mock draws it at the row size under a rule. **Left for crafting screen slice 2b, which rebuilds these rows** | The coordinating session, 2026-12-17 |
+| A slot with nothing to learn | The Learned family's own reason, as before | The plan |
+
+### Two test mistakes, found by the first two windows
+
+The first window, on `d2c88a925`, failed two tests that this branch's test code had wrong; the game code was not changed for either.
+
+- `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed` still expected the Learned family's reason, written before the column existed. It now expects the "not learned" line when the slot listed has enchantments to learn (`17aa711c4`).
+- `TheLearnedTabListsTheAffixesWithTheirKnownTiers` teaches two enchantments on a slot and one that names only other slots. Its limit of two counted every row it taught, and the table's first row names only Weapon, so that row took one of the two places and only one row on the slot was taught. **`17aa711c4`'s message gave a different cause, that the slot list began with Weapon; that was a guess and it was wrong.** The second window printed the slot order, Belt first, and the four rows that name slots (`877f8360f`), and `40d76ee39` counts the slot's two apart.
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window 1, at `d2c88a925` | `Build: Succeeded - 73 actions, 70 files compiled`; `Cataclysm.ForgeScreen.` 9 of 11, the two failures above |
+| Window 2, at `877f8360f` | `Cataclysm.ForgeScreen.` 10 of 11; the test printed "LEARNED SLOTS IN ORDER: Belt, Boots, Chest, Head, Pants, Ring, Shoulders, Necklace, Relic, Gloves, Weapon" and the four rows that name slots |
+| Window 3, at `40d76ee39` | `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared; `Tests: 7723 tests performed, 7723 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind`. The Blueprints it generated are the ones committed, `55a81eb60` |
+| Guard proof: an enchantment that names no slot dropped from every slot's list (`LearnedEnchantmentsOn`) | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+| Guard proof: the ones not learned listed instead of the learned | Fails `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`; restored, 11 of 11. **Predicted one, named two**: the prediction was registered before `17aa711c4` made the second test read the "not learned" line, whose count the break changes |
+| Guard proof, in a proof-only window at `55a81eb60`: a learned enchantment drawn greyed rather than in the enchantment colour | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+
+The Learned capture shows "ENCHANTMENTS LEARNED (0 OF 494)" and "494 not learned: dismantle a piece that has one": the game's character has learned nothing. The test teaches the Solo Self-Found character three enchantments and reads the rows back from the generated screen.
+
+---
+
 ## 2026-12-17 — A crafted piece can become Exalted, every affix on it at its tier's maximum times 1.5, and Rough Draft gives a crafted piece a fifth affix in a slot of its own that no craft can change (empire tree slices 6 and 7)
 
 **Affects:** `FCataclysmItem` (`bExalted`, `RoughDraftAffix`, `HasRoughDraftAffix`, `AffixesThatCount`), `UCataclysmItemValues` (`AffixValue`, `HybridHalfValue`, `ExaltedWhole`, `ExaltedHalves`), `UCataclysmItemModifiers::AccumulateInto`, `UCataclysmForge` (`AffixNodesOn`, `AffixNodesChanceText`, `AffixNodesDoneText`, `AffixWorkOf`, `HeldGroupsOf`, `ItemSeedText`, `TaughtByDismantling`), `UCataclysmMerchant::SellValueOf`, `UCataclysmEmpireTree` (`ExaltedChanceFromResidueFor`, two new effect kinds), `UCataclysmForgeCraft::AffixNodesFor`, the item tool tip and the forge card, `tools/generate_datatables.py`, `EmpireTreeEffects.csv`, `EmpireTreeNodes.csv`, the two save fixtures.

@@ -171,6 +171,10 @@ public:
 	 *  card's line at `Index`'s words, whether the card's frame is drawn, whether the confirm and Cancel are shown, and
 	 *  the words under the actions. The item slot whose affixes the tab lists. */
 	FLinearColor CardLineLeftColourForTests(int32 Index) const;
+
+	/** The colour of the right-hand column's row at `Index` when it is drawn as text, read back from `ActionBox`;
+	 *  transparent for a button or no row. The Learned tab's enchantments are text. */
+	FLinearColor ActionTextColourForTests(int32 Index) const;
 	bool IsCardFrameShownForTests() const;
 	bool AreConfirmButtonsShownForTests() const;
 	FString MessageShownForTests() const;
@@ -384,6 +388,7 @@ private:
 	 *  listed. The card frame's brush and padding as the Blueprint sets them, kept to put back off the Learned tab. */
 	TArray<FCataclysmLearnedAffix> ShownLearned;
 	TArray<FString> ShownSlots;
+	TArray<FCataclysmLearnedEnchantment> ShownEnchantments;
 	FString ChosenSlot;
 	FSlateBrush CardFrameBrush;
 	FMargin CardFramePadding;
