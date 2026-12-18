@@ -105,7 +105,7 @@ def test_the_game_instance_hands_the_run_both_functions_where_it_hands_it_the_tr
     for given in ("Run->GoldHeldAtTierOne =", "Run->OnDayPassed ="):
         assert given in wire, f"WireTheRunToTheBalance does not set {given}"
     day = wire[wire.index("Run->OnDayPassed ="):]
-    for step in ("UCataclysmEmpireTree::DailyIncomeFor(", "AddGoldFor(", "UCataclysmDropRoll::GoldScaleFor("):
+    for step in ("UCataclysmEmpireTree::DailyIncomeFor(", "EarnGoldFor(", "UCataclysmDropRoll::GoldScaleFor("):
         assert step in day, f"the day's function does not call {step}"
     held = wire[wire.index("Run->GoldHeldAtTierOne ="):wire.index("Run->OnDayPassed =")]
     assert "GoldHeldBy(" in held and "UCataclysmDropRoll::GoldScaleFor(" in held, (

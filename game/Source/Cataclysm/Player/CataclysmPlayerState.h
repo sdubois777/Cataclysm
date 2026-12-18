@@ -172,6 +172,20 @@ public:
 	static constexpr double ExperienceFloorTolerance = 1.0e-6;
 
 	/**
+	 * The share of an earning's gold this character receives, as a percentage over a base of 100, asked where gold is
+	 * earned (`UCataclysmGameInstance::EarnGoldFor`, and a pile picked up). "You gain no gold" removes it. No
+	 * attribute, so it is in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`. Drawbacks slice 2, 2026-12-18.
+	 */
+	static const TCHAR* GoldGainStat;
+
+	/**
+	 * What an earning of `Gold` pays this character: the gold times `gold_gain` asked through its stat line over a base
+	 * of 100, rounded down within `ExperienceFloorTolerance`, and the whole amount unchanged when nothing moves it, as
+	 * `ExperienceAfterGain` does for a kill. "You gain no gold" removes the stat, which leaves nothing.
+	 */
+	int64 GoldAfterGain(int64 Gold) const;
+
+	/**
 	 * Put a saved level and progress back onto the character.
 	 *
 	 * CLAMPED RATHER THAN REFUSED, because this is reached from a save record
