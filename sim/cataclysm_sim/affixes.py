@@ -1104,7 +1104,7 @@ INCREASED_SPELL_DAMAGE = StatAffix("Increased spell damage", "spell_damage",
                                    "increased", 125.0, OFFENSIVE_SLOTS, PREFIX)
 
 #: Against the class base: 100 to 150 depending on class, and 6% is 7.
-FLAT_CLASS_RESOURCE = StatAffix("Flat maximum class resource", "class_resource",
+FLAT_CLASS_RESOURCE = StatAffix("Flat maximum Fervour", "class_resource",
                                 "flat", 7.0,
                                 frozenset({"Necklace", "Relic"}),
                                 PREFIX, floor=1.75)

@@ -2,6 +2,65 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The flat Fervour affix is named "Flat maximum Fervour", and an affix name a save holds is renamed as it loads (Fervour slice B)
+
+**Affects:** the affix "Flat maximum class resource", now "Flat maximum Fervour" (`Stat_Flat_maximum_class_resource` becomes `Stat_Flat_maximum_Fervour`); the new `FCataclysmAffixRenames` (`Items/CataclysmAffixRenames.h` and `Items/CataclysmAffixRenames.cpp`); the save door `FCataclysmSaveStorage::FromJson` and the loot filter file's door `UCataclysmLootFilterStore::FromJson`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`; the DataTable asset `DT_Affixes`.
+
+### Why
+
+The coordinating session ruled on 2026-12-17, under the owner's request "let's add an affix for increased fervour and a negative enchantment for reduced fervour", that every player-visible "class resource" says Fervour, without losing what saves hold. Fervour slice A renamed the 19 enchantment sentences and left this one affix, because an affix's row key is made from its name and saved items store the key. Nothing renamed an affix key as a save loads, so renaming the row alone would have left every saved item carrying it pointing at no row.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How an old affix key is handled | An alias table, `FCataclysmAffixRenames::Aliases()`, old key to current key, one line per renamed row, the same shape as the enchantment table of issue #1799. Applied by both doors a stored affix comes in by: the save door, beside the enchantment rename, and the loot filter file's door, before its rules are sanitised | The plan, approved by the coordinating session, 2026-12-18 |
+| Which stored places hold affix keys | Four: a rolled affix on any item (`FCataclysmRolledAffix::Affix`), the account's and a Solo Self-Found character's learned affix tiers (`LearnedAffixTiers`, a map from key to tier), and a loot filter rule's affix list (`FCataclysmLootFilterRule::Affixes`). The lists and maps are named by field name, not by a property meta tag, because meta data is not compiled into a packaged game | The same |
+| A learned map holding both the old and the new key | One entry under the new key, at the higher of the two tiers, so a rename never lowers what was learned | The same |
+| A loot filter rule's list after a rename | Each name once, in the player's order. **Not sorted**, unlike the learned enchantments list, which the game keeps sorted; a rule's affixes keep the order the player gave | The coordinating session, 2026-12-18 |
+| A field added later that holds affix keys | A sweep test walks every save record class and the loot filter file, fills every reachable affix place with the old key, reads each back through its door, and fails on any that comes back unrenamed. It also fails on an item-like struct or affix field inside a set, map, object pointer or optional, which the walk does not enter | The plan, 2026-12-18 |
+| One walker for affixes and enchantments | Two walks are kept. They descend the same way and differ in the struct renamed, whether a renamed list is sorted, and whether a learned-tier map is handled; they are merged into one in the branch that adds a third rename table, where the shared shape can be checked against three users | The coordinating session, 2026-12-18, as this slice recommended |
+| The older affix-ranges re-apply script, `tools/reapply_affix_ranges_workbook_edit.py` | Its names are kept, because it records an edit made before the rename. Run on the renamed workbook it stops with "Affixes has no row named 'Flat maximum class resource'; refusing" and exit 1. One comment line says the row is now "Flat maximum Fervour" | The coordinating session, 2026-12-18 |
+
+### The workbook
+
+`tools/reapply_fervour_affix_workbook_edit.py` made the edit, keyed on the old name in the Affixes sheet's name column, never on a row number. It refuses unless exactly one row holds the old or the new name, and checks afterwards that no other cell changed. One cell changed, Affixes!A15, and the generated `Affixes.csv` changed that one row's key and name and nothing else; its stat, tiers, slots and range are as before.
+
+### Sources
+
+None outside the project. This is how this project's saves keep a renamed row, not a formula or a mechanic of play, and it copies the project's own enchantment alias table (issue #1799, 2026-09-30) rather than another game's.
+
+### Evidence
+
+**Python, proved on 2026-12-18** with `break_and_run` in a `git archive` copy of b78ada501:
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| The alias table's target misspelt, `Stat_Flat_maximum_Fervor` | 2 named tests failed, as predicted: `test_every_alias_points_at_a_current_row_in_one_step` and `test_the_flat_fervour_affix_of_an_old_save_resolves` | 6 passed |
+| The generated `Affixes.csv` row's name put back to "Flat maximum class resource" | 2 named tests failed, as predicted: `test_no_visible_sentence_or_affix_name_says_class_resource` and `test_the_new_affix_is_an_increase_on_maximum_fervour_on_the_flat_affixs_slots` | 6 passed |
+
+**The Unreal window of 2026-12-18, on ad523ab32** (build, asset step, tests and proofs, in one hold):
+
+- The asset step rewrote `DT_Affixes.uasset` and `datatable_asset_sources.json` and nothing else; `test_datatable_assets_are_current.py` then printed "18 passed".
+- `Cataclysm.AffixAliases.`: "8 tests performed, 8 succeeded, 0 failed". The tests print "AN OLD SAVED NECKLACE READS: +8 to maximum Fervour (tier 4)".
+- The whole run: "Tests: 7753 tests performed, 7753 succeeded, 0 failed", the count registered beforehand; "Test saves: 1473 written and deleted, 0 left behind".
+- Four C++ proofs, prefix `Cataclysm.AffixAliases.`, each failing exactly the predicted tests with the break in and 8 of 8 restored:
+
+| Break in `CataclysmAffixRenames.cpp` | With the break in |
+| :-- | :-- |
+| P1: the lookup never finds an alias, `return false ? *Now : Stored;` | All 8 failed. The no-rename test fails too, because its control expects one old key renamed and counted |
+| P2: a key held under both names keeps the first, `if (false && Entry.Value > *Held)` | 1 failed: `AnAffixLearnedUnderBothNamesKeepsTheHigherTier` |
+| P3: no affix list is matched, `false && NameListFields().Contains(...)` | 2 failed: `ALootFilterRuleWithAnOldAffixNameReadsUnderItsNewName` and the sweep |
+| P4: no learned-affix map is matched, `false && NameMapFields().Contains(...)` | 4 failed: the account and character learned tests, the both-names test and the sweep |
+
+**After the merchant (#3416) merged, on ab79a67da:** `Cataclysm.AffixAliases.+Cataclysm.EnchantmentAliases.` printed "13 tests performed, 13 succeeded, 0 failed" and "0 left behind". Both sweep lines name the merchant's two new places, so items reached rose from 8 to 10 in each: "AFFIX NAME FIELDS: 4 records read; affix name fields renamed through their door (3): CataclysmAccountSave.LearnedAffixTiers, CataclysmCharacterSave.LearnedAffixTiers, LootFilterPreferences.Filters[].Rules[].Affixes; items renamed through their door, affix and enchantment (10): ..., CataclysmCharacterSave.MerchantBuyBack[].Item, CataclysmCharacterSave.MerchantStock[].Item, ...", and the ENCHANTMENT NAME FIELDS line names `MerchantBuyBack[].Item.Enchantments[]` and `MerchantStock[].Item.Enchantments[]`.
+
+**The Python suite on ab79a67da:** "12685 passed, 12 skipped in 1167.39s"; the JUnit XML gives tests=12697, failures=0, errors=0, skipped=12.
+
+**One mistake, caught before any run was counted:** the rename table's header comment first named the Python alias check before that file existed, and `test_every_python_test_a_cpp_comment_cites_exists` failed on it. The comment was changed to say the check lands with the workbook rename.
+
+---
+
 ## 2026-12-18 — A critical strike cap caps the hit a "next hit is a critical strike" charge makes, and the first landed blow able to crit spends the charge
 
 **Affects:** `UCataclysmVitalAttributeSet` where a blow takes its critical strike chance and where a charge is spent; two new fields on `FCataclysmIncomingHit` (`bAbleToCriticallyStrike`, `bNextHitCriticalChargeHeld`); the four rows that grant a charge (Chain Execution, Slip, Brim, Twice Answered); the two caps ("Your critical strike chance cannot exceed 30%-50%", and "You never deal critical strikes", which this slice adds).
