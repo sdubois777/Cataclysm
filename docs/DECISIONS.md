@@ -2,6 +2,149 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The merchant sells a stock of unknown pieces one tier above the walk that ended, buys back the 12 most recent sales until the next walk, and trades only on Shift + click (crafting slice 5)
+
+**Affects:** `UCataclysmMerchant` (`game/Source/Cataclysm/Items/CataclysmMerchant.cpp`: `StockTierAfter`, `BuyPriceAt`, `RollStock`,
+`Restock`, `RestockAfterAWalk`, `EnsureStockFor`, `Buy`, `BuyBack`, `RememberSale`, `ForgetSalesAtAWalksStart`), the
+character's `MerchantStock`, `MerchantStockTier`, `MerchantStockSeed` and `MerchantBuyBack` on
+`ACataclysmPlayerState` and on the character record `UCataclysmCharacterSave`, the two calls in
+`ACataclysmDungeonGameMode` (`ReturnToTheCapital`, `EnterThePendingWalkIfReady`), and the merchant screen
+(`UCataclysmMerchantWidget`, `UCataclysmMerchantLayout`, `WBP_Merchant`, now made by
+`tools/generate_crafting_screen_assets.py`).
+
+**What the owner asked and approved** (2026-12-17, through the coordinating session):
+- a Buy tab that "restocks after every dungeon run", stocks every gear slot, and sells each piece with its rarity and
+  affixes unknown until bought;
+- the stock rolled **one difficulty tier above the walk that ended, at most tier 8**, with that tier's rarity chances
+  shown and its price;
+- "add a buy back tab as well in case of accidental sales";
+- "for the merchant stuff, I think we should make it shift + left click to buy/sell stuff. It's easy to accidentally
+  click something";
+- the three mocks `6_merchant.png`, `6_merchant_buy.png` and `6_merchant_buyback.png`
+  (`.claude/windows/crafting_plan/craft_mocks/`), and the proposal beside them, `6_merchant_buy_proposal.md`.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| When the stock is rolled | When a walk ends, won or lost: `ReturnToTheCapital` calls `RestockAfterAWalk` before `TravelTo`, whose hand-over writes the records, so the new stock is saved | The owner; where it is called, judgement |
+| The first stock | A character with no stock yet (a new one, or a save made before this change) gets one rolled when its Buy tab is first shown (`EnsureStockFor`), at one above the character's difficulty tier: tier 2 for a tier 1 character, tier 6 for a tier 5 one | The coordinating session, 2026-12-17 ("one above" applied to the character's tier) |
+| What it is | 14 pieces: one ordinary drop (`UCataclysmDropRoll::RollItem`) for each of the ten armour and jewellery slots, and four weapons of four different weapon types. No magic find and no empire tree drop nodes | The slots and "like a drop": the owner. 14, four weapons, four different types: judgements |
+| Its tier | `StockTierAfter(WalkTier)` = the walk's tier + 1, at most 8 | The owner |
+| Its seed | Read from the clock once, kept with the stock and in the character record, and printed in the restock's log line. `RollStock(Tier, FRandomStream(Seed))` rolls the same 14 pieces again while the item tables are unchanged | The coordinating session asked how a stock could be reproduced |
+| What is shown before buying | The base and its slot, "rarity unknown", the stock's tier and that tier's rarity chances, and the price. Not the rarity, affixes, enchantments, sockets or level | All four games researched hide them; the base, Diablo 2 |
+| Price | One price for every piece of a tier: 650, 850, 1,050, 1,200, 1,350, 1,500, 1,650 and 1,750 gold at tiers 1 to 8. Each is three times the "Mean, no magic find" sell value in the 2026-12-17 merchant price entry below, rounded to 50 | Judgement |
+| Buy back | The 12 most recent sales, newest first, at exactly the price each sold for, the same piece unchanged. A 13th sale removes the oldest. Kept through closing the screen and through quitting and reloading; emptied when the next walk begins (`EnterThePendingWalkIfReady`, before its first save) | 12 and the price: Diablo 3 and 4. When it is emptied: judgement |
+| Trading | A plain left click on a piece only chooses it. Shift + left click on a piece or on the confirm button trades. A plain click on the confirm button trades nothing and says "Hold Shift and click to sell" (to buy, to buy back) | The owner |
+| Refusals | During a walk; a piece already bought; a full bag; too little gold. Each is checked before any gold moves, and each refusal says which | Judgement |
+| Days | No trade costs a day | The owner's "No days" of 2026-11-22, for selling |
+| Gold | `SpendGoldFor` and `AddGoldFor`: a Solo Self-Found character's own gold, every other character's lethality mode balance | The owner's ruling of 2026-11-18 |
+| Solo Self-Found and Hardcore | Solo Self-Found may buy, with its own gold; the design disables only the Auction House for it. The stock and the list belong to the character, so a Hardcore death removes them with it | Judgement, from the design's reason for the Auction House |
+| A bought piece | An ordinary piece: it sells, buys back, and dismantles like any other | The owner's 2026-12-16 rule of no exceptions players must discover |
+
+**Order, so a quit cannot buy a piece twice.** The save writer gathers the character record at the moment the bag
+changes (`AddItem` and `RemoveItemAt` note `InventoryChanged`). So `Buy` and `BuyBack` pay, then mark the piece bought
+(or take the sale off the list), then put it in the bag, and undo the mark and return the gold if the bag refuses it.
+`Sell` puts the sale on the list before the piece leaves the bag.
+
+**No save version change.** The four record fields are added with defaults; a record written before them reads as no
+stock rolled and an empty list, as the learned enchantment lists were added in #3408.
+
+### The research
+
+**Only four pages about the Buy tab were readable.** The Diablo 2 wiki, the Path of Exile 1 and 2 wikis, Mobalytics
+and Icy Veins' Last Epoch page refused the fetch. The Diablo 2 facts come from a mirror of Blizzard's old guide, and
+the Path of Exile 2 facts from a news article dated 15 January 2025. Nothing was read about Last Epoch beyond search
+result summaries, so it is left out.
+
+| Game | What sets the price | What decides rarity | Stock and restock | Shown before buying |
+|---|---|---|---|---|
+| Diablo 2 | Rises with character level | Magic about 90%, rare 10%, set 0.1%, unique 0.05%; magic find has no effect | A new list each time the gamble window opens | The base type |
+| Diablo 3 | Fixed per slot, 25 to 100 blood shards | 10% legendary, the rest magic or rare | No stock | Only the slot |
+| Diablo 4 | Fixed per slot, 25 to 100 obols | No odds published | No stock | Only the slot |
+| Path of Exile 2 | Not stated | Mostly magic, often rare, rarely unique | Limited by the unique monsters killed in the act | A chosen item class |
+
+Sources: https://classic.hiveworkshop.com/diablo2exp/basics/gambling.shtml (a mirror of Blizzard's Battle.net page);
+https://maxroll.gg/d3/resources/using-kadala-efficiently (14 September 2023);
+https://maxroll.gg/d4/resources/purveyor-of-curiosities-gambling (16 July 2026);
+https://www.aoeah.com/news/3749--poe-2-gambling-vendor-items-uniques-limit-and-more--path-of-exile-2-gambling-guide
+(15 January 2025).
+
+**The buy back research is thinner.** Blizzard's support article 34780 (https://support.blizzard.com/en/article/34780)
+needs a Battle.net login, so its 12 sales and its clearing on leaving the game come from search summaries of it only.
+https://www.gamepressure.com/diablo-iv/how-to-buyback-an-item/zc109a1 (21 March 2023) says leaving the town or the
+game may lose the option, and https://www.ggrecon.com/guides/diablo-4-how-to-get-back-sold-items/ (7 June 2023) that
+the price "should be the same as what you sold them for". For Path of Exile 2, only a search summary of
+https://poe2wiki.net/wiki/Vendor was read; the page refused the fetch.
+
+**What the research settles:** rarity and affixes are hidden until bought, and the slot or class is shown; the item
+follows the player's progress; magic find does not apply (Diablo 2); one price for a category rather than for what
+the piece turns out to be; a short buy back list of the latest sales, 12 in Diablo 3 and 4, at the price paid.
+**What it does not settle:** the stock's size, the price against the sell price, and when this game's buy back list
+is emptied, since this game saves and reloads in the capital where Diablo's sessions end at logout. Those are the
+judgements marked above.
+
+### Where the screen's words differ from the mocks
+
+Each because the mock's example cannot be literally true of the game; `CataclysmMerchantLayout.h` lists them.
+- A stock piece is named by its base ("Greatsword"), not by an invented name.
+- **A shield reads "One-handed weapon"**, where the mock wrote "Off-hand weapon". Ruled by the coordinating session on
+  2026-12-18: keep it. `game/Data/ItemBases.csv` gives the shield Slot "Weapon" and Hands 1, no off-hand slot exists,
+  and the item tooltip says "One-handed Shield". The forge's "Weapon +0" answers a different question, the slot a piece
+  sits in.
+- Buy's first line says "one above tier N", not "one above the walk that ended": a first stock has no walk ended.
+- The Buy back hint ends "to buy it back", where the mock's ends "to buy back it".
+
+**Measured against the mocks** by `tools/compare_crafting_mocks.py --screen merchant`, on captures from the game:
+the frame, the column rules, the card frame and the confirm button sit at +0 px on all three tabs; the rule over the
+preview is +6 px on Sell and +4 px on Buy and Buy back; the chosen row's ground is 370 px wide against the mock's 380.
+
+### Tests and proofs
+
+- **Unreal:** 35 tests under `Cataclysm.Merchant` (the groups `MerchantStock`, `MerchantBuy`, `MerchantBuyBack`,
+  `MerchantSave`, `MerchantScreen` and `Merchant`): "35 tests performed, 35 succeeded, 0 failed" on `d98894028`.
+  `Cataclysm.Merchant.TheScreenListsCarriedPiecesAndAsksBeforeItSells` is removed: a sale no longer asks first.
+- **The whole Unreal run on `d98894028`:** "7762 tests performed, 7762 succeeded, 0 failed". It left two save slots,
+  written by `Cataclysm.EchoesHeld.AFearedEchoDoesNotStrikeAndTheEchoBesideItDoes`, a test this branch does not touch:
+  the slow-write case that #3414 fixes, which `d98894028` did not contain. The branch merged #3414 afterwards.
+- **Python:** the whole suite on `380431b35`, "12615 passed, 12 skipped"; JUnit 12,627 tests, 0 failures, 0 errors,
+  12 skipped.
+
+**Guard proofs.** Each break changed a value or a condition; each failed the named tests with the break in and passed
+every test with it restored. C++ by `prove_cpp_guard` on `d98894028`; Python by `prove_guard` in a `git archive` copy
+of `353790db2`.
+
+| Break | Tests run | Failed with the break in | Against the prediction |
+|---|---|---|---|
+| `StockTierAfter`: `WalkTier + 1` to `WalkTier + 0` | `Cataclysm.MerchantStock.`, 7 | 6: `AFirstStockIsOneTierAboveTheCharacters`, `AWalksEndRestocksFourteenPiecesOneTierAbove`, `ThePiecesRollAtTheStockTierWithNoMagicFind`, `ThePriceIsThreeTimesTheTiersMeanSellValue`, `TheStockTierStopsAtEight`, `TheWalksEndCallRestocksTheCharacterPlaying` | **One more than predicted**: `ThePriceIsThreeTimesTheTiersMeanSellValue` was not predicted. It measures the price after a tier 2 walk against tier 3; rolled at tier 2, three times the mean sell value was 817 against 1,050 |
+| The clamp in `StockTierAfter`: `HighestStockTier` to `HighestStockTier + 1` | `Cataclysm.MerchantStock.`, 7 | `TheStockTierStopsAtEight` | As predicted |
+| `BuyBackKept` 12 to 13 | `Cataclysm.MerchantBuyBack.`, 5 | `TheThirteenthSaleRemovesTheOldest` | As predicted |
+| Both full-bag checks, `Bag->IsFull()` and `Bag->AddItem(Item) == INDEX_NONE`, each with `&& Price < 0` added | `Cataclysm.MerchantBuy` (no dot, so both buy groups), 11 | `AFullBagIsRefusedAndTakesNoGold`, `AFullBagOrTooLittleGoldIsRefused` | As predicted. Both checks are broken because either alone refuses a full bag |
+| The buy back pays `Sale.Price + 1` | `Cataclysm.MerchantBuyBack.`, 5 | `ASaleCanBeBoughtBackAtItsSalePrice`, `AnExaltedRoughDraftPieceComesBackAsItWasSold` | As predicted |
+| The record gathers `GetMerchantStockTier() * 0` | `Cataclysm.MerchantSave.`, 2 | `TheStockAndTheBuyBackListSurviveASaveAndLoad` | As predicted |
+| The Shift gate: `if (!bShiftHeld)` to `if (!bShiftHeld && bShiftHeld)` | `Cataclysm.MerchantScreen.`, 9 | `APlainClickTradesNothingOnAnyTab` | As predicted |
+| Python: the C++ price table's 1,050 to 1,100 | 4 | `test_each_price_is_three_times_its_tiers_mean_rounded_to_fifty`, `test_the_prices_written_out_are_these` | As predicted |
+
+After the first proof, `ThePriceIsThreeTimesTheTiersMeanSellValue`'s "STOCK PRICE" line was changed to print the tier
+the pieces rolled at, measured, beside the expected 3: it had said "at tier 3" with the pieces at tier 2.
+
+**Two faults the branch's own runs found, fixed in it:**
+- The first build failed with 62 errors: a test struct named `FScene` was ambiguous with the renderer's `FScene` in the
+  unity build (61), and a local named `Padding` hid a widget member, warning C4458, which this module treats as an
+  error (1). `tools/tests/test_test_files_declare_no_engine_global_type.py` reports the first; it was missed because
+  the Python run before the build was narrowed to tests naming the changed files, and that check names none.
+- The whole Unreal run then stopped on an engine assertion in a buy back test that added an element of an array to
+  the same array (`Piece.Affixes.Add(Piece.Affixes[0])`), which `TArray` refuses. It now copies the element first.
+
+### Not in this change
+
+An Auto-Seller; empire tree nodes that touch the stock or its prices; prices by slot (Diablo 3 and 4 make weapons and
+amulets dearer); gamepad or keyboard menu navigation, which no screen has. When menu navigation is built, the trade
+stays gated on a held modifier, whatever presses the button: the gate is in the one function every trade passes
+through, not in the mouse handler.
+
+---
+
 ## 2026-12-18 — Every player-visible "class resource" says Fervour, and a new affix raises maximum Fervour by a percentage (Fervour slice A)
 
 **Affects:** the 19 enchantment rows that said "class resource" (14 benefits, 5 drawbacks) and their 20 effect rows; the new affix `Stat_Increased_maximum_Fervour`; `FCataclysmEnchantmentRenames::Aliases()` (19 new lines, 1 repointed) and `NameListFields()`; the character sheet's name for `class_resource`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`.

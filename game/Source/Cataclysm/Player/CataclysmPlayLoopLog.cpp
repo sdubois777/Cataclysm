@@ -688,6 +688,18 @@ FString FCataclysmPlayLoopLog::SoldLine(const FString& ItemName, int32 GearLevel
 						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
 }
 
+FString FCataclysmPlayLoopLog::BoughtLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held)
+{
+	return FString::Printf(TEXT("bought %s, +%d, for %s; %s held"), *ItemName, GearLevel,
+						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
+}
+
+FString FCataclysmPlayLoopLog::BoughtBackLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held)
+{
+	return FString::Printf(TEXT("bought back %s, +%d, for %s; %s held"), *ItemName, GearLevel,
+						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
+}
+
 FCataclysmPlayLoopLog::FHits FCataclysmPlayLoopLog::HitsOf(const UCataclysmEquipmentComponent& Worn)
 {
 	FHits Hits;

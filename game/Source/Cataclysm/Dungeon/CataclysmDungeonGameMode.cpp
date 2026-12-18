@@ -65,6 +65,7 @@
 #include "Items/CataclysmInventoryComponent.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
+#include "Items/CataclysmMerchant.h"
 #include "Character/CataclysmAbyssalWardenCharacter.h"
 #include "Character/CataclysmBruteCharacter.h"
 #include "Character/CataclysmBeaconCharacter.h"
@@ -1604,6 +1605,10 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 		FreePlayCreatures += IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) ? 1 : 0;
 	}
 
+	// A WALK BEGINS, SO THE MERCHANT FORGETS THE CHARACTER'S RECENT SALES (crafting slice 5): they could be bought back
+	// "until your next walk begins". BEFORE THE WALK IS ENTERED, so every record written after holds the empty list.
+	UCataclysmMerchant::ForgetSalesAtAWalksStart(Controller->GetPlayerState<ACataclysmPlayerState>());
+
 	// A DUNGEON THAT CANNOT BE ENTERED -- which the capital's checks leave no way to reach, since the record just
 	// written holds it -- sends the character back to the capital rather than leaving it on a floor with no walk.
 	const int32 FloorChangesBefore = Writer->FloorChangesNoted();
@@ -1643,6 +1648,11 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 {
 	UE_LOG(LogCataclysm, Log, TEXT("The walk is over: back to the capital."));
+	// THE MERCHANT RESTOCKS AFTER EVERY WALK, won or lost, one tier above this walk's (crafting slice 5, the owner's
+	// rulings of 2026-12-17). BEFORE THE TRIP, which writes the character record (`TravelTo` hands over), so the new
+	// stock is in the record the capital loads. THE TIER THE WALK WAS PLAYED AT is `DifficultyTierIn`'s, the one answer
+	// every hit and drop of the walk read, the developer's console variable included.
+	UCataclysmMerchant::RestockAfterAWalk(this, DifficultyTierIn(this));
 	return TravelTo(UCataclysmCharacterSelectWidget::CapitalMap); // A walk's end: back to the capital.
 }
 

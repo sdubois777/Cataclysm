@@ -13,7 +13,6 @@
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
-#include "Interface/CataclysmMerchantWidget.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmForge.h"
@@ -28,10 +27,9 @@
 #include "Tests/CataclysmTestRun.h"
 
 /**
- * The merchant, issue #48, slice S1: what a carried piece sells for, the sale, and the Merchant screen.
- *
- * WHAT IS NOT COVERED, said plainly: the drawing, and a click reaching `Press`. A headless test has no Widget Blueprint,
- * so the screen's buttons never exist; the tests press the commands the buttons carry and read `ButtonsShown`.
+ * The merchant, issue #48, slice S1: what a carried piece sells for, the sale, and the map's button. The screen's
+ * three tabs are `CataclysmMerchantScreenTests.cpp` (crafting slice 5), which replaced this file's screen test,
+ * `TheScreenListsCarriedPiecesAndAsksBeforeItSells`: the screen no longer asks twice, it trades on Shift + click.
  * `tools/tests/test_the_merchant_is_wired_in.py` holds that the map's button and the screen's Close reach the controller.
  */
 namespace CataclysmMerchantTest
@@ -344,62 +342,6 @@ bool FCataclysmMerchantWalkTest::RunTest(const FString&)
 	TestEqual(TEXT("**with the walk sentence**"), Message, FString(FMerchant::WalkRefusal));
 	TestNotNull(TEXT("the piece is still carried"), Scene.Bag()->ItemAt(Cell));
 	TestEqual(TEXT("no gold was paid"), Scene.State->GetOwnGold(), static_cast<int64>(100));
-	return true;
-}
-
-// ---------------------------------------------------------------------------
-// M5. The screen: choose, ask, sell
-// ---------------------------------------------------------------------------
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantScreenTest,
-	"Cataclysm.Merchant.TheScreenListsCarriedPiecesAndAsksBeforeItSells",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Two carried pieces. Sell with nothing chosen says to choose first. Choosing the first and pressing Sell asks, and
- * nothing is sold; choosing the second cancels the question; Sell twice on the second sells it and only it.
- */
-bool FCataclysmMerchantScreenTest::RunTest(const FString&)
-{
-	using namespace CataclysmMerchantTest;
-	FMerchantScene Scene = MakeScene(0);
-	ON_SCOPE_EXIT { if (Scene.World) { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); } };
-	if (!TestTrue(TEXT("set-up: the scene"), Scene.IsUsable()))
-	{
-		return false;
-	}
-	const int32 First = Scene.Bag()->AddItem(Piece(ECataclysmRarity::Everyday, 0));
-	const int32 Second = Scene.Bag()->AddItem(Piece(ECataclysmRarity::Masterful, 0));
-	UCataclysmMerchantWidget* Screen = NewObject<UCataclysmMerchantWidget>(GetTransientPackage());
-	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
-	{
-		return false;
-	}
-	Screen->SetWorldContextForTests(Scene.World);
-	Screen->Refresh();
-	auto Shows = [Screen](const FString& Command)
-	{
-		return Screen->ButtonsShown().ContainsByPredicate([&Command](const TPair<FString, FString>& Each) { return Each.Key == Command; });
-	};
-	TestTrue(TEXT("**both pieces have a button**"), Shows(FString::Printf(TEXT("Cell:%d"), First)) && Shows(FString::Printf(TEXT("Cell:%d"), Second)));
-	TestTrue(TEXT("and there is a Sell button"), Shows(TEXT("Sell")));
-
-	TestFalse(TEXT("Sell with nothing chosen"), Screen->Press(TEXT("Sell")));
-	TestEqual(TEXT("**says to choose first**"), Screen->MessageText(), FString(UCataclysmMerchantWidget::ChooseFirstText));
-
-	TestTrue(TEXT("choose the first"), Screen->Press(FString::Printf(TEXT("Cell:%d"), First)));
-	TestTrue(TEXT("Sell asks"), Screen->Press(TEXT("Sell")));
-	TestTrue(TEXT("**it is asking**"), Screen->IsAsking());
-	TestNotNull(TEXT("**and nothing is sold yet**"), Scene.Bag()->ItemAt(First));
-	TestTrue(TEXT("**choose the second: the question is cancelled**"),
-			 Screen->Press(FString::Printf(TEXT("Cell:%d"), Second)) && !Screen->IsAsking());
-	Screen->Press(TEXT("Sell"));
-	TestTrue(TEXT("**the second press sells**"), Screen->Press(TEXT("Sell")));
-	TestNull(TEXT("**the second piece is gone**"), Scene.Bag()->ItemAt(Second));
-	TestNotNull(TEXT("**the first is still carried**"), Scene.Bag()->ItemAt(First));
-	TestEqual(TEXT("**400 gold held**"), Scene.State->GetOwnGold(), static_cast<int64>(400));
-	TestEqual(TEXT("nothing is chosen after a sale"), Screen->ChosenCell(), static_cast<int32>(INDEX_NONE));
-	TestEqual(TEXT("the gold line"), Screen->GoldText(), FString(TEXT("Gold held: 400 gold")));
 	return true;
 }
 

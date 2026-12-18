@@ -4,10 +4,48 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "Templates/Function.h"
 #include "Items/CataclysmItem.h"
 #include "CataclysmMerchant.generated.h"
 
 class ACataclysmPlayerCharacter;
+class ACataclysmPlayerState;
+
+/**
+ * One piece of the merchant's stock: an ordinary rolled item, sold with its rarity and contents unknown until it is
+ * bought. Crafting slice 5, the owner's approval of 2026-12-17 (`docs/DECISIONS.md`). Kept in the character record.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmMerchantStockPiece
+{
+	GENERATED_BODY()
+
+	/** The piece, rolled as a drop when the stock was rolled. Shown in full only once it is bought. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Merchant")
+	FCataclysmItem Item;
+
+	/** Whether it has been bought. A bought piece stays listed, greyed, until the next restock. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Merchant")
+	bool bBought = false;
+};
+
+/**
+ * One recent sale the merchant can sell back: the piece as it was sold and the gold it sold for. Crafting slice 5,
+ * the owner's "add a buy back tab as well in case of accidental sales" (2026-12-17). Kept in the character record.
+ */
+USTRUCT(BlueprintType)
+struct CATACLYSM_API FCataclysmMerchantSale
+{
+	GENERATED_BODY()
+
+	/** The piece, exactly as it left the bag. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Merchant")
+	FCataclysmItem Item;
+
+	/** What the merchant paid for it, and so what buying it back costs. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Merchant")
+	int64 Price = 0;
+};
 
 /**
  * The merchant at the capital: what a carried piece of gear sells for, and selling it. Issue #48, slice S1, which the
@@ -83,4 +121,123 @@ public:
 	 * @return whether the piece was sold
 	 */
 	static bool Sell(const UObject* WorldContext, int32 CarriedSlot, int64& OutGold, FString& OutMessage);
+
+	// -----------------------------------------------------------------------------------------------------------------
+	// Buying and buying back. Crafting slice 5, approved by the owner on 2026-12-17 (`docs/DECISIONS.md`).
+	// -----------------------------------------------------------------------------------------------------------------
+
+	/** How many recent sales can be bought back. The 13th sale removes the oldest. Diablo III and IV keep 12. */
+	static constexpr int32 BuyBackKept = 12;
+
+	/** How many weapons the stock holds, each of a different weapon type. One piece is stocked for every other slot. */
+	static constexpr int32 WeaponsInStock = 4;
+
+	/** The highest difficulty tier, and so the highest tier the stock rolls at. */
+	static constexpr int32 HighestStockTier = 8;
+
+	/** The base table's slot for weapons, `game/Data/ItemBases.csv`. */
+	static const TCHAR* WeaponSlot;
+
+	/** More sentences the merchant says. */
+	static const TCHAR* NothingForSaleRefusal;
+	static const TCHAR* BoughtAlreadyRefusal;
+	static const TCHAR* BagFullRefusal;
+	static const TCHAR* NoGoldToPayRefusal;
+	static const TCHAR* NoSaleRefusal;
+
+	/**
+	 * The tier the stock rolls at after a walk at `WalkTier` ends: one above it, at most 8, at least 1. The owner's
+	 * ruling of 2026-12-17. The first stock a character ever has uses the same rule on its difficulty tier.
+	 */
+	static int32 StockTierAfter(int32 WalkTier);
+
+	/**
+	 * What every piece of a stock rolled at `Tier` costs: three times the mean sell value of a drop at that tier,
+	 * rounded to 50 (the mean is `docs/DECISIONS.md`'s merchant table, "Mean, no magic find"). 650 at tier 1 to 1,750
+	 * at tier 8. A tier outside 1 to 8 is read as the nearer end.
+	 */
+	static int64 BuyPriceAt(int32 Tier);
+
+	/**
+	 * Rolls a stock at `Tier`: one piece for each slot of the item base table but weapons, in the slots' sorted order,
+	 * then `WeaponsInStock` weapons of different weapon types. Each is `UCataclysmDropRoll::RollItem` at `Tier` with no
+	 * magic find and nothing else added, as an ordinary drop is rolled. None is bought.
+	 *
+	 * THE SAME TIER AND THE SAME STREAM GIVE THE SAME STOCK while the item tables are unchanged, so a stock is
+	 * reproduced from the tier and seed the character record keeps (`MerchantStockTier`, `MerchantStockSeed`):
+	 * `RollStock(Tier, FRandomStream(Seed), Out)`.
+	 *
+	 * @return false, with `Out` empty, when a table is missing or a piece could not be rolled
+	 */
+	static bool RollStock(int32 Tier, FRandomStream& Stream, TArray<FCataclysmMerchantStockPiece>& Out);
+
+	/**
+	 * Replaces the character's stock with one rolled at `StockTierAfter(WalkTier)` from a stream seeded with `Seed`,
+	 * and keeps the seed with it, so the stock can be rolled again for a test or a reported bug. Called when a walk
+	 * ends, won or lost (`ACataclysmDungeonGameMode::ReturnToTheCapital`), before the trip writes the records. Logs the
+	 * tier and the seed. A failed roll keeps the old stock and its seed.
+	 *
+	 * @return whether a new stock was rolled
+	 */
+	static bool Restock(ACataclysmPlayerState& State, int32 WalkTier, int32 Seed);
+
+	/**
+	 * Rolls a first stock when the character has never had one (its stock tier is 0): at `StockTierAfter` its
+	 * difficulty tier, so a new character's first stock is tier 2. The coordinating session's ruling of 2026-12-17. A
+	 * character whose record was written before the merchant had stock is treated the same.
+	 *
+	 * @return whether a stock was rolled now
+	 */
+	static bool EnsureStock(ACataclysmPlayerState& State, int32 Seed);
+
+	/** The same, for the character playing in `WorldContext`, with a seed from the clock, and the record written. */
+	static bool EnsureStockFor(const UObject* WorldContext);
+
+	/**
+	 * `Restock` for the character playing in `WorldContext`, with a seed from the clock. Said by
+	 * `ACataclysmDungeonGameMode::ReturnToTheCapital`, which every walk's end reaches, with the walk's difficulty tier.
+	 * It writes nothing itself: the trip to the capital writes the character record next.
+	 */
+	static bool RestockAfterAWalk(const UObject* WorldContext, int32 WalkTier);
+
+	/**
+	 * Empties the character's buy back list: a sale can be bought back "until your next walk begins". Said by
+	 * `ACataclysmDungeonGameMode::EnterThePendingWalkIfReady` before the walk is entered and its record written.
+	 * Nothing for a null state.
+	 */
+	static void ForgetSalesAtAWalksStart(ACataclysmPlayerState* State);
+
+	/**
+	 * Buys the stock piece at `StockIndex`. Every refusal is checked before any gold moves: a walk under way, nothing
+	 * there, bought already, a full bag, too little gold. Then the gold is paid, and only then is the piece put in the
+	 * bag; if the bag refuses it, the gold is given back. The piece is marked bought.
+	 *
+	 * @param OutGold     what was paid, 0 when refused
+	 * @param OutMessage  what was bought, or why not
+	 */
+	static bool Buy(const UObject* WorldContext, int32 StockIndex, int64& OutGold, FString& OutMessage);
+
+	/**
+	 * Buys back the sale at `SaleIndex` (0 is the newest) for the gold it sold for. The same refusals and order as
+	 * `Buy`. The sale leaves the list.
+	 */
+	static bool BuyBack(const UObject* WorldContext, int32 SaleIndex, int64& OutGold, FString& OutMessage);
+
+	/** Puts a sale at the front of the character's buy back list, and drops the oldest beyond `BuyBackKept`. */
+	static void RememberSale(ACataclysmPlayerState& State, const FCataclysmItem& Item, int64 Price);
+
+private:
+	/** The player state of the character playing in `WorldContext`, or null. */
+	static ACataclysmPlayerState* StateIn(const UObject* WorldContext);
+
+	/** The refusals `Buy` and `BuyBack` share, after `RefusalNow`: a full bag, or less gold held than `Price`. */
+	static FString PaymentRefusal(const UObject* WorldContext, int64 Price);
+
+	/**
+	 * Pays `Price`, then calls `Commit`, then puts `Item` in the bag; if the bag refuses it, calls `Undo` and gives the
+	 * gold back. `Commit` runs BEFORE the bag changes because the bag's `InventoryChanged` gathers the character record
+	 * at once: what `Commit` marks (a piece bought, a sale gone) is then in the record written with the piece.
+	 */
+	static bool PayAndCarry(const UObject* WorldContext, const FCataclysmItem& Item, int64 Price,
+							TFunctionRef<void()> Commit, TFunctionRef<void()> Undo, FString& OutMessage);
 };

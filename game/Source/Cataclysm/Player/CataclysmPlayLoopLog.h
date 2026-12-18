@@ -430,6 +430,18 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString SoldLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
 
 	/**
+	 * A piece bought from the merchant's stock: "bought Superb Greatsword of Ruin, +0, for 1,050 gold; 150 gold held".
+	 * Crafting slice 5. Said by `UCataclysmMerchant::Buy`, after the gold is paid and the piece is in the bag.
+	 */
+	static FString BoughtLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
+
+	/**
+	 * A sold piece bought back from the merchant: "bought back Quality Band of Ash, +2, for 1,200 gold; 300 gold held".
+	 * Crafting slice 5. Said by `UCataclysmMerchant::BuyBack`, after the gold is paid and the piece is in the bag.
+	 */
+	static FString BoughtBackLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
+
+	/**
 	 * The basic attack's hits for the gear a character wears: the plain one and one on each of the run's families,
 	 * as the item comparison prices them (`UCataclysmItemComparison::BasicHitOf` and `BasicHitOnAFamilyOf`).
 	 */
