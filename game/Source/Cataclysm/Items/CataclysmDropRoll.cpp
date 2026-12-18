@@ -2230,8 +2230,9 @@ bool UCataclysmDropRoll::RollEnchantments(
 		// keeps. Asked pair by pair, because the four pairs on a Cataclysmic item draw from the same pools and empty them
 		// as they go. The lowest band with an untaken drawback is the lowest benefit weight that can be offered: with the
 		// weight 1 drawbacks all taken, a weight 1 benefit is not offered and the pair comes from weights 2 to 4. Every
-		// slot holds at least four weight 1 drawbacks, as many as a piece holds pairs, so a drop never reaches that
-		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the count).
+		// slot holds at least four weight 1 drawbacks, as many as a piece holds pairs, except Weapon, which holds three
+		// (the coordinating session, 2026-12-17): only a weapon holding three weight 1 pairs reaches that
+		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the counts).
 		int32 LowestDrawbackBand = INDEX_NONE;
 		for (int32 Band = 0; Band < NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
 		{

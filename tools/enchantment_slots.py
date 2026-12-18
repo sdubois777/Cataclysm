@@ -23,9 +23,10 @@ placed by the first rule below that reaches it:
   R5  its tags: the first family in TAG_ORDER it carries.
 
   Then FLOOR_SLOTS adds slots to a few named drawbacks, so every slot holds at least four weight 1 drawbacks, as many
-  as a piece holds pairs (the coordinating session, 2026-12-17). A benefit is offered only while a drawback at or below
-  its weight is left ("A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07), so a
-  slot with fewer could not offer a fourth weight 1 benefit. Each addition is a drawback that hurts what the slot does.
+  as a piece holds pairs, except Weapon, which holds three (the coordinating session, 2026-12-17). A benefit is offered
+  only while a drawback at or below its weight is left ("A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED
+  WITH", the owner, 2026-09-07), so a slot with fewer could not offer a fourth weight 1 benefit. Each addition is a
+  drawback that hurts what the slot does; only three of the table's eight hurt what a weapon does.
 
 A set row is left alone: a set's pair rolls where its set is offered (ruled 2026-12-17, "sets stay as they are").
 
@@ -149,7 +150,8 @@ TAG_ORDER: tuple[tuple[str, str], ...] = (
 
 ENCHANTMENT_TABLES = ("EnchantmentsPositive", "EnchantmentsNegative")
 
-#: Slots added to a weight 1 drawback after its rule places it, so every slot holds four (see the module's docstring).
+#: Slots added to a weight 1 drawback after its rule places it, so every slot holds four and Weapon three (see the
+#: module's docstring).
 #: "Your maximum mana is reduced to zero" stops Heavy, Special, Support, Ultimate and movement skills, which all cost
 #: mana, so it hurts attacking: Weapon and Gloves.
 FLOOR_SLOTS: dict[str, tuple[str, ...]] = {
@@ -255,12 +257,12 @@ def placements(tables: dict[str, list[dict]]) -> dict[tuple[str, str], Placement
 def with_floor_slots(name: str, placement: Placement | None) -> Placement | None:
     """`placement` with the slots FLOOR_SLOTS adds to `name`, in GEAR_SLOTS order. Unchanged for a row no rule places
     with derived tags. `tools/tests/test_enchantment_slots.py` checks every name is a weight 1 drawback that holds its
-    added slots, and `tools/tests/test_enchantment_weight_row_counts.py` that every slot holds four."""
+    added slots, and `tools/tests/test_enchantment_weight_row_counts.py` that every slot holds four, and Weapon three."""
     extra = FLOOR_SLOTS.get(name)
     if not extra or placement is None or not placement.add:
         return placement
     slots = tuple(s for s in GEAR_SLOTS if s in placement.slots or s in extra)
-    return Placement(slots, f"{placement.rule}; and {', '.join(extra)} so every slot holds four weight 1 drawbacks",
+    return Placement(slots, f"{placement.rule}; and {', '.join(extra)} for the weight 1 drawback floor",
                      True)
 
 

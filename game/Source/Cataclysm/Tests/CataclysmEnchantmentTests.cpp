@@ -1640,6 +1640,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentEverySlotPaysForEveryPair,
  * drawbacks a drop can draw there at or below that weight must number at least the pairs a Cataclysmic piece holds
  * (`UCataclysmItemValues::EnchantmentsFor`), or a fourth pair of that weight could not be offered. The coordinating
  * session ruled this on 2026-12-17 for slot-specific enchantments. Prints "DRAWBACK FLOOR <slot>" with the four counts.
+ *
+ * WEAPON'S FLOOR IS 3, by the same session's ruling (option 1). Only 3 of the table's 8 ordinary weight 1 drawbacks
+ * hurt what a weapon does, so a weapon already holding three weight 1 pairs is offered no fourth weight 1 benefit, and
+ * that pair comes from weights 2 to 4. No drawback is ever milder than its benefit.
  * `tools/tests/test_enchantment_weight_row_counts.py` checks the generated table the same way.
  */
 bool FCataclysmEnchantmentEverySlotPaysForEveryPair::RunTest(const FString&)
@@ -1672,11 +1676,12 @@ bool FCataclysmEnchantmentEverySlotPaysForEveryPair::RunTest(const FString&)
 								AtOrBelow.IsValidIndex(0) ? AtOrBelow[0] : -1, AtOrBelow.IsValidIndex(1) ? AtOrBelow[1] : -1,
 								AtOrBelow.IsValidIndex(2) ? AtOrBelow[2] : -1, AtOrBelow.IsValidIndex(3) ? AtOrBelow[3] : -1));
 		TestEqual(FString::Printf(TEXT("a %s's drawbacks are read in four weights"), Slot), AtOrBelow.Num(), 4);
+		const int32 Floor = FCString::Strcmp(Slot, TEXT("Weapon")) == 0 ? 3 : Pairs;
 		for (int32 Band = 0; Band < AtOrBelow.Num(); ++Band)
 		{
 			TestTrue(FString::Printf(TEXT("a %s holds at least %d drawbacks at or below weight %d (it holds %d)"), Slot,
-									 Pairs, Band + 1, AtOrBelow[Band]),
-					 AtOrBelow[Band] >= Pairs);
+									 Floor, Band + 1, AtOrBelow[Band]),
+					 AtOrBelow[Band] >= Floor);
 			++Checked;
 		}
 	}

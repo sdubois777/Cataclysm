@@ -132,7 +132,7 @@ class TestTheAnyGemSocket:
 
 
 class TestTheFloorSlots:
-    """`FLOOR_SLOTS` adds slots to named weight 1 drawbacks so every slot holds four (the coordinating session,
+    """`FLOOR_SLOTS` adds slots to named weight 1 drawbacks so every slot holds four, Weapon three (the coordinating session,
     2026-12-17). A renamed row would drop out of it without the generator noticing, so each name is checked here."""
 
     @pytest.mark.parametrize("name", sorted(es.FLOOR_SLOTS))

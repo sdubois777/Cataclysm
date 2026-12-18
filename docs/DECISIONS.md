@@ -16,7 +16,8 @@ The owner's request of 2026-12-17, relayed by the coordinating session: "it seem
 - **The any-gem socket row, "Sockets on this equipment fit any gem type", rolls on all eleven slots** (the owner's ruling). Every slot has sockets.
 - **Each row is drawn by its own weight.** Until this change a drop picked a weight band first, at 1, 4, 16 and 64, and then a row inside it. A row's weight is now its band's frequency shared over the rows the WHOLE table writes at that band (`EnchantmentRowDrawWeight`), times what the item gives a skill row (#2882), and a set is weighed as one weight 1 row. One draw is taken across every untaken row and set.
 - **The floor of 2026-09-07 holds with no exception: "A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH".** A drawback is drawn from weight 1 up to the benefit's weight, and a benefit is offered only while a drawback at or below its weight is left on the piece, as on development. (Q4 first ruled that a drawback could come from the nearest band above when none at or below was left. The coordinating session reversed that the same day: it made an exception to an owner rule, and an exception a player would have to discover by testing.)
-- **Every slot holds at least four ordinary weight 1 drawbacks, as many as a Cataclysmic piece holds pairs**, so the floor never stops a fourth weight 1 benefit being offered (the coordinating session, 2026-12-17). Slot pools left Weapon with 2 and Gloves with 3 of the table's 8. "Your maximum mana is reduced to zero" is added to Weapon and Gloves (`FLOOR_SLOTS` in `tools/enchantment_slots.py`), by what it hurts: Heavy, Special, Support, Ultimate and movement skills all cost mana. WEAPON_FOURTH_PENDING
+- **Every slot but Weapon holds at least four ordinary weight 1 drawbacks, as many as a Cataclysmic piece holds pairs**, so the floor never stops a fourth weight 1 benefit being offered (the coordinating session, 2026-12-17). Slot pools left Weapon with 2 and Gloves with 3 of the table's 8. "Your maximum mana is reduced to zero" is added to Weapon and Gloves (`FLOOR_SLOTS` in `tools/enchantment_slots.py`), by what it hurts: Heavy, Special, Support, Ultimate and movement skills all cost mana.
+- **Weapon holds three, by the coordinating session's ruling (option 1).** Only three of the eight hurt what a weapon does: no experience, enemies made immune after 15 seconds, and no mana. The others hurt defence or survival, and "Can't use a basic attack" was retired by the owner on 2026-10-08. So a weapon that already holds three weight 1 pairs is offered no fourth weight 1 benefit, and that pair comes from weights 2 to 4. No drawback is ever milder than its benefit. The coordinating session is offering the owner a new weight 1 weapon drawback; if the owner wants one, it is a later row.
 - **Saved items keep what they have** (Q5). The rules live in the tables, so no save version is raised; the Forge's Change Enchantment Negative on an old piece draws from that piece's slot.
 
 ### The rules, in order
@@ -63,6 +64,7 @@ With slot pools that guard failed on 10 of the 22 pools (eleven slots, two sides
 | Break | With the break in | Restored |
 | :-- | :-- | :-- |
 | Swap the frequencies of weights 3 and 4 in the simulation's copy (`BAND_ODDS`) | 15 named tests failed: the ladder on all eleven slots, the whole-table ladder, and the repetition ceiling on its three slots | 32 passed |
+| Remove `Item.Slot.Weapon` from "Kills no longer generate any experience" in the generated `EnchantmentsNegative.csv`, so Weapon holds two weight 1 drawbacks | 1 named test failed, as predicted: `TestEverySlotCanPayForEveryPairAPieceHolds::test_every_band_has_as_many_drawbacks_at_or_below_it_as_a_piece_has_pairs[Weapon]` (71 passed) | 72 passed |
 
 **Three things this does not hold, measured:**
 
@@ -89,6 +91,10 @@ The last two had no tags at all, so no rule could place them.
 | Last Epoch | Not settled: no page read states a per-slot affix pool | maxroll.gg's gear walkthrough, read 2026-12-17 |
 
 **What the research settles:** shipped games restrict what rolls by slot, and Path of Exile does it with a weight per modifier. **What it does not:** the three groups that match no affix, and the block and dodge exception, are judgements specific to this game.
+
+### A known limit, not changed here
+
+**The Forge's "change a drawback" craft needs one more drawback than the piece holds pairs.** It never draws the drawback it replaces, nor one the piece carries on another pair (`DrawNegativeFor`, Q18 of the Forge survey). So on a piece holding four weight 1 pairs it needs five weight 1 drawbacks, and with four it draws nothing: the player reads "No enchantment could be drawn for that piece; nothing changed.", and the material, gold and mark it took are given back (`CataclysmForgeCraft.cpp`). That was so on development too, on any slot with four. The floor above is set for the drop, which needs as many as the piece holds.
 
 ### What this does not decide
 

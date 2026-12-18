@@ -145,6 +145,13 @@ REPETITION_SLOTS = ("Chest", "Weapon", "Gloves")
 #: mirrored by the simulation's `RARITY_COMPOSITION`).
 PAIRS_PER_PIECE = max(enchantments for enchantments, _ in RARITY_COMPOSITION.values())
 
+#: A slot held below PAIRS_PER_PIECE drawbacks at weight 1, by the coordinating session's ruling of 2026-12-17 (option
+#: 1). The table writes 8 ordinary weight 1 drawbacks, and only 3 hurt what a weapon does: no experience, enemies made
+#: immune after 15 seconds, and no mana. So a weapon that already holds three weight 1 pairs is offered no fourth
+#: weight 1 benefit, and that pair comes from weights 2 to 4. No drawback is ever milder than its benefit. A new weight 1
+#: weapon drawback, if the owner wants one, is a later row; then this entry goes.
+DRAWBACK_FLOOR_BELOW_PAIRS = {"Weapon": 3}
+
 
 def read_rows(path: pathlib.Path) -> list[dict]:
     if not path.is_file():
@@ -448,8 +455,9 @@ class TestEverySlotCanPayForEveryPairAPieceHolds:
     POSITIVE IT IS PAIRED WITH"), and a drop offers a benefit only while a drawback at or below its weight is left. So
     a slot with fewer than four weight 1 drawbacks could not offer a fourth weight 1 benefit on a Cataclysmic piece,
     and that piece would be drawn from the other weights more often than designed. The coordinating session ruled on
-    2026-12-17 that every slot holds enough at every weight that this never happens, and that no drawback is ever
-    drawn above its benefit to make up for a slot that does not."""
+    2026-12-17 that every slot holds enough at every weight that this never happens, except Weapon, held at three
+    (`DRAWBACK_FLOOR_BELOW_PAIRS`), and that no drawback is ever drawn above its benefit to make up for a slot that
+    does not."""
 
     def test_a_piece_holds_four_pairs(self):
         assert PAIRS_PER_PIECE == 4, (
@@ -462,11 +470,17 @@ class TestEverySlotCanPayForEveryPairAPieceHolds:
         found = counts_for(drawbacks, slot)
         at_or_below = {weight: sum(found[w] for w in WEIGHTS if w <= weight) for weight in WEIGHTS}
         print(f"\nDRAWBACKS AT OR BELOW EACH WEIGHT on a {slot}: {at_or_below}")
-        short = {weight: count for weight, count in at_or_below.items() if count < PAIRS_PER_PIECE}
+        floor = DRAWBACK_FLOOR_BELOW_PAIRS.get(slot, PAIRS_PER_PIECE)
+        short = {weight: count for weight, count in at_or_below.items() if count < floor}
         assert not short, (
-            f"on a {slot} only {short} ordinary drawbacks are written at or below those weights, and a piece holds "
-            f"{PAIRS_PER_PIECE} pairs, so a {slot} cannot always offer a benefit of that weight. Place another "
-            f"existing drawback there by what it hurts (`FLOOR_SLOTS` in tools/enchantment_slots.py).")
+            f"on a {slot} only {short} ordinary drawbacks are written at or below those weights, and it must hold "
+            f"{floor} (a piece holds {PAIRS_PER_PIECE} pairs), so a {slot} cannot always offer a benefit of that "
+            f"weight. Place another existing drawback there by what it hurts (`FLOOR_SLOTS` in "
+            f"tools/enchantment_slots.py).")
+
+    def test_only_the_ruled_slot_is_held_below_a_pieces_pairs(self):
+        """The exception is the ruled one and no wider: a slot added here needs a ruling of its own."""
+        assert DRAWBACK_FLOOR_BELOW_PAIRS == {"Weapon": 3}
 
 
 class TestNoRowRepeatsFarMoreThanItsShare:
