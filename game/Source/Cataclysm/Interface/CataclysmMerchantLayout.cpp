@@ -161,9 +161,22 @@ FString UCataclysmMerchantLayout::GoldText(int64 Gold)
 	return ACataclysmDroppedItem::GoldName(Gold);
 }
 
-FCataclysmForgeEntry UCataclysmMerchantLayout::SellEntryFor(const FCataclysmItem& Item, int32 Index)
+const TCHAR* UCataclysmMerchantLayout::NoGoldGainedText = TEXT("0 gold (you gain no gold)");
+
+FString UCataclysmMerchantLayout::SalePaidText(int64 Paid)
 {
-	return CataclysmMerchantWords::SoldPieceEntry(Item, Index, UCataclysmMerchant::SellValueOf(Item));
+	return Paid > 0 ? GoldText(Paid) : FString(NoGoldGainedText);
+}
+
+FCataclysmForgeEntry UCataclysmMerchantLayout::SellEntryFor(const FCataclysmItem& Item, int32 Index, int64 Paid)
+{
+	const int64 Value = UCataclysmMerchant::SellValueOf(Item);
+	FCataclysmForgeEntry Entry = CataclysmMerchantWords::SoldPieceEntry(Item, Index, Value);
+	if (Paid >= 0 && Paid != Value)
+	{
+		Entry.Price = SalePaidText(Paid);
+	}
+	return Entry;
 }
 
 FCataclysmForgeEntry UCataclysmMerchantLayout::StockEntryFor(const FCataclysmMerchantStockPiece& Piece, int32 Index,
@@ -257,7 +270,7 @@ FCataclysmCraftCard UCataclysmMerchantLayout::UnknownCardFor(const FCataclysmIte
 	return Card;
 }
 
-TArray<FCataclysmCraftLine> UCataclysmMerchantLayout::SellLinesFor(const FCataclysmItem& Item)
+TArray<FCataclysmCraftLine> UCataclysmMerchantLayout::SellLinesFor(const FCataclysmItem& Item, int64 Paid)
 {
 	using namespace CataclysmCraftPieces;
 	using namespace CataclysmMerchantWords;
@@ -307,6 +320,11 @@ TArray<FCataclysmCraftLine> UCataclysmMerchantLayout::SellLinesFor(const FCatacl
 	Out.Add(Line(FString::Printf(TEXT("Sell price (%s, %s, +%lld)"), *Plural(Tiers, TEXT("affix tier")),
 								 *Plural(Enchantments, TEXT("enchantment")), Level),
 				 GoldText(UCataclysmMerchant::SellValueOf(Item)), ECataclysmCraftLineKind::Sum));
+	// WHAT THE SALE PAYS, when the character's `gold_gain` makes it differ from the value (drawbacks slice 2).
+	if (Paid >= 0 && Paid != UCataclysmMerchant::SellValueOf(Item))
+	{
+		Out.Add(Line(TEXT("The sale pays"), SalePaidText(Paid)));
+	}
 	return Out;
 }
 
@@ -440,7 +458,9 @@ FString UCataclysmMerchantLayout::ConfirmText(ECataclysmMerchantTab Tab, int64 P
 	const TCHAR* Action = Tab == ECataclysmMerchantTab::Buy ? TEXT("Buy")
 		: Tab == ECataclysmMerchantTab::BuyBack				 ? TEXT("Buy back")
 															 : TEXT("Sell");
-	return FString::Printf(TEXT("Shift + click: %s for %s"), Action, *GoldText(Price));
+	// A SALE SAYS WHAT IT PAYS, "0 gold (you gain no gold)" for nothing (drawbacks slice 2); a price is never 0.
+	return FString::Printf(TEXT("Shift + click: %s for %s"), Action,
+						   *(Tab == ECataclysmMerchantTab::Sell ? SalePaidText(Price) : GoldText(Price)));
 }
 
 FString UCataclysmMerchantLayout::ConfirmIdleText(ECataclysmMerchantTab Tab)

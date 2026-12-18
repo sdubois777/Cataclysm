@@ -861,6 +861,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmPlayerState::ExperienceAfterGain. Issue #1833: "Kills no
 		// longer generate any experience".
 		TEXT("experience_gain"),
+		// The share of an earning's gold paid, read by
+		// ACataclysmPlayerState::GoldAfterGain. Drawbacks slice 2, 2026-12-18:
+		// "You gain no gold".
+		TEXT("gold_gain"),
 		// The new-code drawbacks' slice 4, 2026-12-18. Three flags. "You recover health only through leech" and
 		// "Healing you receive arrives over 4 seconds instead of at once", read in UCataclysmRegeneration::TopUp;
 		// "Your energy shield protects your mana instead of your health", read by

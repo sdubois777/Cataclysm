@@ -245,8 +245,10 @@ void UCataclysmMerchantWidget::Refresh()
 			const FCataclysmItem* Item = Bag != nullptr ? Bag->ItemAt(Cell) : nullptr;
 			if (Item != nullptr)
 			{
-				ShownEntries.Add(UCataclysmMerchantLayout::SellEntryFor(*Item, ShownEntries.Num()));
-				ShownPrices.Add(UCataclysmMerchant::SellValueOf(*Item));
+				// WHAT THE SALE PAYS THIS CHARACTER, which its `gold_gain` can make 0 (drawbacks slice 2).
+				const int64 Paid = UCataclysmMerchant::SalePayOf(this, *Item);
+				ShownEntries.Add(UCataclysmMerchantLayout::SellEntryFor(*Item, ShownEntries.Num(), Paid));
+				ShownPrices.Add(Paid);
 				ShownCells.Add(Cell);
 				Items.Add(Item);
 			}
@@ -282,7 +284,7 @@ void UCataclysmMerchantWidget::Refresh()
 		case ECataclysmMerchantTab::Sell:
 		default:
 			ShownCard = UCataclysmMerchantLayout::CardFor(Item, /*bSold*/ false);
-			ShownInfo = UCataclysmMerchantLayout::SellLinesFor(Item);
+			ShownInfo = UCataclysmMerchantLayout::SellLinesFor(Item, Price);
 			break;
 		}
 		ColumnNoteWords = UCataclysmMerchantLayout::ColumnNote(ShownTab);

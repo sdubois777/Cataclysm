@@ -67,8 +67,18 @@ public:
 	/** "1,200 gold". */
 	static FString GoldText(int64 Gold);
 
-	/** A carried piece in the Sell list: its name in its rarity's colour, "Ring +0 \u00B7 ", and what it sells for. */
-	static FCataclysmForgeEntry SellEntryFor(const FCataclysmItem& Item, int32 Index);
+	/** What a sale that pays nothing says it pays: "0 gold (you gain no gold)". Drawbacks slice 2, ruled 2026-12-18. */
+	static const TCHAR* NoGoldGainedText;
+
+	/** What a sale pays, in words: `GoldText`, or `NoGoldGainedText` for 0. */
+	static FString SalePaidText(int64 Paid);
+
+	/**
+	 * A carried piece in the Sell list: its name in its rarity's colour, "Ring +0 \u00B7 ", and what it sells for.
+	 * `Paid`, when given (`UCataclysmMerchant::SalePayOf`), is what the sale pays the character, shown in place of the
+	 * value when the two differ.
+	 */
+	static FCataclysmForgeEntry SellEntryFor(const FCataclysmItem& Item, int32 Index, int64 Paid = -1);
 
 	/**
 	 * A stock piece in the Buy list: its base's name in the unknown colour, "Two-handed weapon \u00B7 " and the price; or,
@@ -99,9 +109,10 @@ public:
 
 	/**
 	 * What a piece sells for, line by line, as `UCataclysmMerchant::SellValueOf` adds it: the heading, one line per affix
-	 * that counts (the Rough Draft affix included), one per enchantment, the upgrade level, and the sum.
+	 * that counts (the Rough Draft affix included), one per enchantment, the upgrade level, and the sum. `Paid`, when
+	 * given and not the sum, adds "The sale pays" with what it pays (`SalePaidText`).
 	 */
-	static TArray<FCataclysmCraftLine> SellLinesFor(const FCataclysmItem& Item);
+	static TArray<FCataclysmCraftLine> SellLinesFor(const FCataclysmItem& Item, int64 Paid = -1);
 
 	/** How a stock piece was rolled, and the rarity chances at the stock's tier. */
 	static TArray<FCataclysmCraftLine> BuyLinesFor(const FCataclysmItem& Item, int32 StockTier);
