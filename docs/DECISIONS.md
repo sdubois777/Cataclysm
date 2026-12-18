@@ -67,6 +67,16 @@ With slot pools that guard failed on 10 of the 22 pools (eleven slots, two sides
 | Swap the frequencies of weights 3 and 4 in the simulation's copy (`BAND_ODDS`) | 15 named tests failed: the ladder on all eleven slots, the whole-table ladder, and the repetition ceiling on its three slots | 32 passed |
 | Remove `Item.Slot.Weapon` from "Kills no longer generate any experience" in the generated `EnchantmentsNegative.csv`, so Weapon holds two weight 1 drawbacks | 1 named test failed, as predicted: `TestEverySlotCanPayForEveryPairAPieceHolds::test_every_band_has_as_many_drawbacks_at_or_below_it_as_a_piece_has_pairs[Weapon]` (71 passed) | 72 passed |
 
+**Proved in the Unreal window of 2026-12-18**, on `a7d7bbefb` and the commits before it. Each C++ break is `prove_cpp_guard`'s, and `proved` was true; the CSV break was made and restored by hand, because `prove_cpp_guard` breaks only files it builds:
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| In `RollEnchantments`, weight 3 rows priced as weight 4 and weight 4 rows as weight 3 (`EnchantmentDrawWeight(Row.Weight)`), prefix `Cataclysm.Enchantments.` | "371 tests performed, 369 succeeded, 2 failed": exactly `ACommonEnchantmentIsDrawnFarMoreOftenThanARareOne` and `EveryRowIsDrawnByItsBandsOddsOnEverySlot`, as predicted | 371 of 371 |
+| The same CSV break as the Python proof above, then `tests --no-build --prefix Cataclysm.Enchantments.EverySlotHolds` | "1 tests performed, 0 succeeded, 1 failed": `EverySlotHoldsAsManyDrawbacksAtOrBelowEachWeightAsAPieceHasPairs`, "a Weapon holds at least 3 drawbacks at or below weight 1 (it holds 2)" | After `git checkout` of the CSV and a clean `git diff --quiet`, 1 of 1 |
+| The Learned tab's `LearnedEnchantmentsOn` asks `EnchantmentSuitsSlot` in place of `EnchantmentCanBeOnSlot`, prefix `Cataclysm.LearnedEnchantments.` | "12 tests performed, 11 succeeded, 1 failed": exactly `TheLearnedTabListsAnEnchantmentOnlyUnderTheSlotsItCanRollOn`, as predicted | 12 of 12 |
+
+The same window's whole run: "7736 tests performed, 7736 succeeded, 0 failed". Its test-save line reported 4 saves left behind by `Cataclysm.DungeonModifierEffects.` tests, which this change does not touch; that group run alone left none ("850 tests performed, 850 succeeded", "785 written and deleted, 0 left behind"). The 36 pairs `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore` records were re-recorded from that window's draws, and the three chests it records did not move.
+
 **Three things this does not hold, measured:**
 
 - **A slot's own band shares are not the ladder.** On a chest benefits come up at 3.08%, 3.60%, 16.81% and 76.50% for weights 1 to 4, against 1.2%, 4.7%, 18.8% and 75.3% over the whole table. Chest's weight 1 is higher because the 14 sets are drawn on every slot.
