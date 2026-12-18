@@ -432,10 +432,6 @@ CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsKillGoesOnTest,
 	return true;
 }
 
-#undef CATACLYSM_HARROWER_LEAPS_TEST
-
-#endif // WITH_DEV_AUTOMATION_TESTS
-
 /**
  * "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4, the new-code drawbacks' slice 5) REACHES THE LEAP'S OWN BLOW: the
  * coordinating session ruled on 2026-12-18 that the leap is a hit of the thrower's (Q6), so its burn asks whether the
@@ -498,3 +494,7 @@ CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsNonCriticalLeapOfAHolderSet
 	TestFalse(TEXT("a holder's non-critical leap sets it alight not at all"), SecondAlight(true));
 	return true;
 }
+
+#undef CATACLYSM_HARROWER_LEAPS_TEST
+
+#endif // WITH_DEV_AUTOMATION_TESTS
