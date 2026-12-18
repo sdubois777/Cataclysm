@@ -396,7 +396,7 @@ blow of the Psyker's reached the player.
 
 | Change | Before | Now |
 |---|---|---|
-| Every arena boss's health, all three Cataclysms, both rungs | its rung's | five times its rung's |
+| Every arena boss's health, all three Cataclysms, both rungs | its rung's | five times its rung's (1.75 times at tier 1, with 0.053 times its damage, since 2026-12-18) |
 | Each Soul Anchor's and Psychic Conduit's health | 5% of the Psyker's maximum | 30% |
 | Hurled Ruin's burst | 1.5 m | 3 m |
 | Psychic Echo's path | 2 m wide | 4 m wide |
