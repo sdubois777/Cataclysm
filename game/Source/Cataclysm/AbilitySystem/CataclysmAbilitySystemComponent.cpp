@@ -5300,6 +5300,87 @@ bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilityS
 	return false;
 }
 
+const TCHAR* UCataclysmAbilitySystemComponent::MovementSkillUsesItselfStat =
+	TEXT("movement_skill_uses_itself_when_ready");
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateUsesItselfStat = TEXT("ultimate_uses_itself_when_ready");
+
+bool UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself(ECataclysmAbilitySlot Slot) const
+{
+	const TCHAR* Flag = Slot == ECataclysmAbilitySlot::Movement ? MovementSkillUsesItselfStat
+		: Slot == ECataclysmAbilitySlot::Ultimate ? UltimateUsesItselfStat
+		: nullptr;
+	return Flag && StatForSkill(FName(Flag), FGameplayTagContainer(), 0.0f) > 0.0f;
+}
+
+bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) const
+{
+	// THE BASIC ATTACK IS NOT ONE OF "YOUR SKILLS" (ruling Q1), and a slot of None holds nothing.
+	if (Slot == ECataclysmAbilitySlot::None || Slot == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return false;
+	}
+
+	// A SLOT MADE INTO A TRAP OR A GADGET IS PRESSED WITHOUT ACTIVATING ITS SKILL, so it is asked what its own press
+	// asks. Ruled by the coordinating session on 2026-12-18: ready means a press would start a use now.
+	if (SlotIsASkillTrap(Slot))
+	{
+		return SkillTrapMayBePlacedNow(Slot);
+	}
+	if (SlotIsASkillGadget(Slot))
+	{
+		return SkillGadgetMayBePlacedNow(Slot);
+	}
+
+	const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(Slot);
+	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
+	if (!SlotTag.IsValid() || !Info)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (!Spec.Ability || !Spec.GetDynamicSpecSourceTags().HasTagExact(SlotTag))
+		{
+			continue;
+		}
+		const UGameplayAbility* Instance = Spec.GetPrimaryInstance() ? Spec.GetPrimaryInstance() : Spec.Ability.Get();
+
+		// A SWITCHED-ON AURA: a press would switch it off rather than use it (ruling Q3).
+		if (Spec.IsActive() && Cast<UCataclysmAuraSkill>(Instance))
+		{
+			return false;
+		}
+
+		// THE QUESTIONS A PRESS MEETS, in `ProcessAbilityInput`'s order: a use of another skill keeping it waiting
+		// (which a skill that never waits does not ask), the delay between two charges, and the activation test.
+		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Instance);
+		if (Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
+		{
+			return false;
+		}
+		if (SkillChargeDelaySecondsLeft(Slot) > 0.0f)
+		{
+			return false;
+		}
+		return Instance->CanActivateAbility(Spec.Handle, Info);
+	}
+	return false;
+}
+
+int32 UCataclysmAbilitySystemComponent::CountSkillsReady() const
+{
+	int32 Ready = 0;
+	// EVERY SLOT BUT THE BASIC ATTACK (ruling Q1), as `ECataclysmAbilitySlot` lists them.
+	static constexpr ECataclysmAbilitySlot Slots[] = {
+		ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+		ECataclysmAbilitySlot::Aura, ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement};
+	for (const ECataclysmAbilitySlot Slot : Slots)
+	{
+		Ready += IsReadyToUse(Slot) ? 1 : 0;
+	}
+	return Ready;
+}
+
 bool UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing(const FGameplayAbilitySpecHandle Pressing) const
 {
 	// THE INSTANCE WHEN THERE IS ONE, as `PressOfASkillTrapSlot` finds it, so a worn row setting a cooldown is read.
@@ -13555,6 +13636,24 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		Amount = Action.Percent;
 	}
 
+	// "FOR EACH X": the amount times the scale's count, by the pipeline's own `ScaledValue`, so a scaled pool action
+	// means what a scaled stat means, step and cap included. The new-code drawbacks' slice 3 (2026-12-18). THE READY
+	// SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`.
+	if (Action.Scale != ECataclysmStatScale::Fixed)
+	{
+		FCataclysmStatConditions State = CurrentConditions();
+		if (Action.Scale == ECataclysmStatScale::PerSkillReady)
+		{
+			State.SkillsReady = CountSkillsReady();
+		}
+		FCataclysmStatModifier PerStep;
+		PerStep.Value = Amount;
+		PerStep.Scale = Action.Scale;
+		PerStep.ScaleStep = Action.ScaleStep;
+		PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
+		Amount = UCataclysmStatPipeline::ScaledValue(PerStep, State);
+	}
+
 	// A ROW THAT GRANTS CLASS RESOURCE IS GENERATION TOO. Ruled 2026-10-07: the
 	// eighth place the pool is filled, beside the seven in `UCataclysmFervour`.
 	// Only this pool, and only a positive amount -- the helper leaves a row that
@@ -13807,7 +13906,7 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// THE GADGET RULE (V5g, the owner's second message, 2026-11-25): "no moving unless you don't have enough fervour to
 	// put out another ... then they all move to where you select". ANOTHER GADGET WHENEVER THE POOL CAN HOLD ITS RESERVE;
 	// there is no longer one per slot.
-	if (UCataclysmCommand::HasRoomToReserve(Player, ACataclysmMinion::SkillGadgetReserveFor(Player, Slot)))
+	if (SkillGadgetMayBePlacedNow(Slot))
 	{
 		ACataclysmMinion::PlaceSkillGadget(Player, Slot, At);
 		return true;
@@ -13836,6 +13935,14 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	SkillGadgetMoveReadyAtSeconds.Add(Slot, Now + FMath::Max(0.0f, Cooldown - PendingGadgetMoveCooldownCut));
 	PendingGadgetMoveCooldownCut = 0.0f;
 	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::SkillGadgetMayBePlacedNow(ECataclysmAbilitySlot Slot) const
+{
+	AActor* Player = GetAvatarActor();
+	return SlotIsASkillGadget(Slot) && !SlotIsASkillTrap(Slot) && IsValid(Player) && IsOwnerActorAuthoritative()
+		&& !UCataclysmSkillEffects::IsDead(Player)
+		&& UCataclysmCommand::HasRoomToReserve(Player, ACataclysmMinion::SkillGadgetReserveFor(Player, Slot));
 }
 
 float UCataclysmAbilitySystemComponent::SkillGadgetMoveSecondsLeft(ECataclysmAbilitySlot Slot) const
@@ -14028,45 +14135,15 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	}
 	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
 
-	// ONLY WHEN THE SLOT'S COOLDOWN IS READY, THE COST CAN BE PAID AND NO LOCK HOLDS THE SKILL (T5): the questions a
-	// press of the skill asks, by the same calls, so a trap is refused exactly when the skill would be. A refused press
-	// places nothing and pays nothing.
-	if (Ability && Info)
-	{
-		// THE BASIC ATTACK IS NEVER LOCKED, as `UCataclysmSkillTemplate::CanActivateAbility` exempts it by name ("Only
-		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
-		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
-		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
-			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
-		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
-		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
-		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
-			|| !Ability->CheckCost(Handle, Info, nullptr))
-		{
-			return true;
-		}
-	}
-
-	// THE BASIC ATTACK'S TRAP, AT MOST ONCE PER SWING INTERVAL ON ONE CLOCK FOR EVERY BASIC TRAP, and only while the
-	// player could swing (ruled 2026-10-21, L2). Its slot has no cooldown and costs nothing, so the questions above pass.
-	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
-	if (bBasicTrap && !BasicSkillTrapMayBePlacedNow())
+	// EVERY QUESTION THE PRESS ASKS BEFORE IT PLACES, in one function that `IsReadyToUse` asks too, so a slot is "ready"
+	// exactly when its press would place a trap (the new-code drawbacks' slice 3, 2026-12-18).
+	if (!SkillTrapMayBePlacedNow(Slot))
 	{
 		return true;
 	}
 
-	// A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16, AT MOST ONCE PER ITS USE TIME, on its own clock
-	// (`SkillTrapUseSeconds`). Its cooldown question above passes every press, so without this a trap went down on each.
+	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
 	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
-	if (bTimedByItsUse)
-	{
-		const float UseSeconds = SkillTrapUseSeconds(*Ability);
-		const float* Last = SkillTrapPlacedAtSeconds.Find(Slot);
-		if (UseSeconds <= 0.0f || (Last && GetWorld()->GetTimeSeconds() < *Last + UseSeconds))
-		{
-			return true;
-		}
-	}
 
 	// AT THE CHARACTER'S FEET (T3).
 	const ACataclysmMinion* Placed = ACataclysmMinion::PlaceSkillTrap(Player, Slot, Player->GetActorLocation());
@@ -14094,6 +14171,67 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	const FVector At = Placed->GetActorLocation();
 	UCataclysmCombatEvents::NoteSkillUsed(Player, Ability->DisplayedName(), Ability->SkillTagsForStats(), Slot, &At,
 										  /*bHasCooldown=*/Ability->GetBaseCooldown() > 0.0f);
+	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::SkillTrapMayBePlacedNow(ECataclysmAbilitySlot Slot) const
+{
+	// THE SKILL THE SLOT'S KEY WOULD HAVE STARTED, found as the press finds it, by the slot's tag.
+	const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(Slot);
+	FGameplayAbilitySpecHandle Handle;
+	const UCataclysmGameplayAbility* Ability = nullptr;
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (SlotTag.IsValid() && Spec.Ability && Spec.GetDynamicSpecSourceTags().HasTagExact(SlotTag))
+		{
+			Handle = Spec.Handle;
+			Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+			Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+			break;
+		}
+	}
+	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
+
+	// ONLY WHEN THE SLOT'S COOLDOWN IS READY, THE COST CAN BE PAID AND NO LOCK HOLDS THE SKILL (T5): the questions a
+	// press of the skill asks, by the same calls, so a trap is refused exactly when the skill would be. A refused press
+	// places nothing and pays nothing.
+	if (Ability && Info)
+	{
+		// THE BASIC ATTACK IS NEVER LOCKED, as `UCataclysmSkillTemplate::CanActivateAbility` exempts it by name ("Only
+		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
+		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
+		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
+			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
+		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
+		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
+		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
+			|| !Ability->CheckCost(Handle, Info, nullptr))
+		{
+			return false;
+		}
+	}
+
+	// THE BASIC ATTACK'S TRAP, AT MOST ONCE PER SWING INTERVAL ON ONE CLOCK FOR EVERY BASIC TRAP, and only while the
+	// player could swing (ruled 2026-10-21, L2). Its slot has no cooldown and costs nothing, so the questions above pass.
+	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
+	if (bBasicTrap && !BasicSkillTrapMayBePlacedNow())
+	{
+		return false;
+	}
+
+	// A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16, AT MOST ONCE PER ITS USE TIME, on its own clock
+	// (`SkillTrapUseSeconds`). Its cooldown question above passes every press, so without this a trap went down on each.
+	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
+	if (bTimedByItsUse)
+	{
+		const float UseSeconds = SkillTrapUseSeconds(*Ability);
+		const float* Last = SkillTrapPlacedAtSeconds.Find(Slot);
+		if (UseSeconds <= 0.0f || (Last && GetWorld()->GetTimeSeconds() < *Last + UseSeconds))
+		{
+			return false;
+		}
+	}
+
 	return true;
 }
 
