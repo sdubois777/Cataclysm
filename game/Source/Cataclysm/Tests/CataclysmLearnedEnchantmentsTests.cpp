@@ -683,13 +683,18 @@ bool FCataclysmLearnedEnchantmentsImprintTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestTrue(TEXT("**one pair, its benefit the one chosen**"),
-			 After->Enchantments.Num() == 1 && After->Enchantments[0].Positive == SwordSkill);
-	TestEqual(TEXT("**its drawback the one drawn from the sword as it stood, on that day**"),
-			  After->Enchantments[0].Negative, Predicted.Negative);
-	TestTrue(TEXT("**at or below the benefit's weight**"),
-			 WeightOf(Negatives, After->Enchantments[0].Negative) > 0.0f
-				 && WeightOf(Negatives, After->Enchantments[0].Negative) <= WeightOf(Positives, SwordSkill));
+	// THE PAIR IS READ ONLY WHEN THERE IS ONE, so a refused craft fails this test rather than stopping the run (a
+	// guard proof of the learned check found that on 2026-12-17).
+	const bool bOnePair = After->Enchantments.Num() == 1;
+	TestTrue(TEXT("**one pair, its benefit the one chosen**"), bOnePair && After->Enchantments[0].Positive == SwordSkill);
+	if (bOnePair)
+	{
+		TestEqual(TEXT("**its drawback the one drawn from the sword as it stood, on that day**"),
+				  After->Enchantments[0].Negative, Predicted.Negative);
+		TestTrue(TEXT("**at or below the benefit's weight**"),
+				 WeightOf(Negatives, After->Enchantments[0].Negative) > 0.0f
+					 && WeightOf(Negatives, After->Enchantments[0].Negative) <= WeightOf(Positives, SwordSkill));
+	}
 	TestEqual(TEXT("the enchantment count"), After->EnchantmentCount, 1);
 	TestEqual(TEXT("**4 base days and 1 for the 150 residue passed**"), Scene.Run->Day(), DayBefore + 5);
 	TestEqual(TEXT("**the residue rose by 10**"), After->Residue, 160.0f, 0.001f);
