@@ -36,9 +36,30 @@ all fourteen new-code drawbacks land later in one workbook slice.
 
 ### Evidence
 
-Measured on 2026-12-18 before the Unreal window. The Unreal build, the new group `Cataclysm.FirstHitAndReach.` (11
-tests), the whole Unreal suite and the C++ guard proofs have not run yet.
+Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 merged).
 
+- `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitAndReach.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`:
+  `Tests: 54 tests performed, 54 succeeded, 0 failed` (11, 37 and 6 by group); `Test saves: 0 written and deleted, 0
+  left behind`.
+- `python tools/unreal_build.py tests`: `Tests: 7845 tests performed, 7845 succeeded, 0 failed. 104 skipped part of what
+  they check` (the worktree has no Paragon art); `Test saves: 1473 written and deleted, 0 left behind`. 7845 is what was
+  registered before the run: development's 7834 and this slice's 11.
+- Six C++ guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.FirstHitAndReach.`. Each changes a condition or a
+  value, each failed exactly the tests predicted before the window, and each restored run was `11 tests performed, 11
+  succeeded, 0 failed`:
+
+  | Break | Failed with the break in |
+  | :-- | :-- |
+  | The "not yet struck" check inverted (`&& !Struck->WasStruckBy(StrikerKey)` to `&& Struck->WasStruckBy(StrikerKey)`) | 7: all seven first-hit tests; only the four reach tests passed |
+  | The refused hit reported as landed (`bEvaded = true` to `false`) | 1: `TheFirstHitOnEachEnemyDealsNothingAndMarksItAndTheNextIsDealtInFull` |
+  | The refused hit marks the enemy under the defender's key instead of the wearer's | 5: `TheFirstHitOnEachEnemy...`, `AStrikesFirstUse...`, `ARowsAnswerToAnEvent...`, `ARefusedFirstHitDrawsNoRetaliation...`, `ARefusedFirstHitIsAnnouncedToNobody...` |
+  | `MayMarkItsTarget` reads `bIsAnExtraStrike` in place of `bIsARowsAnswerToAnEvent` | 1: `ARowsAnswerToAnEventIsDealtAndDoesNotUseTheFirstHitUp` |
+  | `MeleeReachFloorShare` set from 0.5 to 0 | 3: the three `AShortenedReach...` tests |
+  | The reach rows' sum floored at nothing again (`FMath::Max(0.0f, ...)`) | 3: `AShortenedReachIsTakenOffAMeleeStrike...`, `AShortenedReachShortensTheBasicAttack...`, `TheShortestReachAtItsFloorStillStrikes...` |
+
+- The Python tests that read what the merge of 02f0da2f5 brought (559 files): `10386 passed, 10 skipped`; JUnit
+  tests=10396, failures=0, errors=0, skipped=10.
 - `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
 - Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
   `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
