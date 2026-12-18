@@ -14,9 +14,18 @@ standard library (checked the same day).
 
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 
 HERE = str(pathlib.Path(__file__).resolve().parent)
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+
+# NO TEST READS THE MACHINE'S ENGINE MARKER. `tools/unreal_lock.py` keeps the engine version the machine is on in a file
+# in the shared git directory, and `unreal_build.refuse_a_different_engine` refuses a build, an editor or a package
+# whose engine differs from it. Tests that call `build()` or `package_game.main` with stubs would otherwise pass or fail
+# by what the coordinating session last wrote there. Pointed at a path that is never created; a test that wants a
+# marker sets this variable to its own file.
+os.environ["CATACLYSM_UNREAL_ENGINE_MARKER"] = str(
+    pathlib.Path(__file__).resolve().parent / "no-engine-marker-is-read-by-tests.txt")

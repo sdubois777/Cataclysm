@@ -362,9 +362,13 @@ public:
 	/**
 	 * Called for every blow `Attacker` lands (`UCataclysmSkillTemplate::NoteBlowLanded`): bury the weapon waiting on it
 	 * in `Target`, if one is back and has not yet gone. Nothing for an attacker with none.
+	 *
+	 * Its stated ailment needs `bCritical` for a holder of "Non-critical hits cannot inflict ailments": the lodging is
+	 * the blow's. The new-code drawbacks' slice 5, 2026-12-18 (D2-4).
+	 * @param bCritical  whether the blow was a critical strike
 	 * @return whether a weapon was buried
 	 */
-	static bool LodgeOnBlow(AActor* Attacker, AActor* Target);
+	static bool LodgeOnBlow(AActor* Attacker, AActor* Target, bool bCritical = false);
 
 	/** The weapon on its way back to, or waiting on, `Thrower`, or null. Read by tests. */
 	static UCataclysmWaitingWeapon* On(const AActor* Thrower);

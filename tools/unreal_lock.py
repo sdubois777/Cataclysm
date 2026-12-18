@@ -68,6 +68,66 @@ def lock_path(environment: dict[str, str] | None = None) -> Path:
     return Path(common).resolve() / "cataclysm-unreal-editor.lock"
 
 
+#: Overrides where the engine marker lives. Tests set this; nothing else should.
+ENGINE_MARKER_VARIABLE = "CATACLYSM_UNREAL_ENGINE_MARKER"
+
+
+def engine_marker_path(environment: dict[str, str] | None = None) -> Path:
+    """Where the engine marker is: beside the lock, the same answer from every worktree.
+
+    WHAT IT IS FOR. The plan for moving from Unreal Engine 5.8 to 5.9
+    (approved by the coordinating session 2026-12-18). UnrealBuildTool names
+    its build lock from the engine's install path, so a 5.8 build and a 5.9
+    build take different locks and neither waits for the other. Each checkout
+    builds with the engine its own copy of `tools/unreal_build.py` names, so
+    during a switch a checkout that has not caught up would build with the old
+    engine while others build with the new one. This file holds the engine
+    version the machine is on, for example `5.9`, and
+    `unreal_build.refuse_a_different_engine` refuses to build or run an editor
+    with any other. No file means no claim, and nothing is refused.
+    """
+    env = os.environ if environment is None else environment
+    override = env.get(ENGINE_MARKER_VARIABLE)
+    if override:
+        return Path(override)
+    return lock_path(environment).with_name("cataclysm-unreal-engine.txt")
+
+
+def read_engine_marker(path: Path) -> str | None:
+    """The engine version the marker names, such as `5.9`, or None when there is no marker.
+
+    AN UNREADABLE OR EMPTY MARKER IS RETURNED AS WHAT IT HOLDS, an empty
+    string, and not as None: a marker somebody wrote and that cannot be read
+    must refuse every engine rather than allow every engine, as an unreadable
+    lock counts as held (`read_holder`).
+    """
+    if not path.is_file():
+        return None
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def set_engine_marker(version: str, path: Path) -> str:
+    """Write the marker. The coordinating session does this once, at the switch."""
+    version = version.strip()
+    if not version:
+        raise ValueError("an engine version such as 5.9 is required")
+    path.write_text(version + "\n", encoding="utf-8")
+    record_transition(path, "engine set {}".format(version))
+    return "The machine is on Unreal Engine {}. Builds with any other engine are refused.".format(version)
+
+
+def clear_engine_marker(path: Path) -> str:
+    """Remove the marker, so every engine is allowed again."""
+    if path.is_file():
+        path.unlink()
+        record_transition(path, "engine cleared")
+        return "The engine marker is removed. Every engine is allowed."
+    return "There is no engine marker. Every engine is allowed."
+
+
 def history_path(path: Path) -> Path:
     """The append-only history beside the lock: the same name with `.log`.
 
@@ -233,8 +293,24 @@ def main(argv: list[str] | None = None) -> int:
     stat = sub.add_parser("status")
     stat.add_argument("--history", type=int, default=0, metavar="N",
                       help="also print the last N transitions (issue #1654)")
+    engine = sub.add_parser("engine", help="show, set or clear the engine version the machine is on")
+    engine.add_argument("action", nargs="?", choices=("show", "set", "clear"), default="show")
+    engine.add_argument("version", nargs="?", help="with set: the version, such as 5.9")
 
     args = parser.parse_args(argv)
+    if args.command == "engine":
+        marker = engine_marker_path()
+        if args.action == "set":
+            if not args.version:
+                parser.error("engine set needs a version, such as 5.9")
+            print(set_engine_marker(args.version, marker))
+        elif args.action == "clear":
+            print(clear_engine_marker(marker))
+        else:
+            named = read_engine_marker(marker)
+            print("There is no engine marker. Every engine is allowed." if named is None
+                  else "The machine is on Unreal Engine {!r} ({}).".format(named, marker))
+        return 0
     path = lock_path()
 
     if args.command == "status":

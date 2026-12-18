@@ -101,6 +101,7 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
  * The promise `UCataclysmPlayerClassStats::StatsWithNoAttribute()` makes, kept.
@@ -20481,6 +20482,69 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `non_critical_hits_inflict_no_ailments`, read by `CataclysmChanceRolls::HitMayInflictAilments`. The new-code
+	 * drawbacks' slice 5, 2026-12-18 (D2-4). A non-critical hit may inflict an ailment only without the stat.
+	 */
+	void ProbeNonCriticalHitsInflictNoAilments(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto MayInflict = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat, 1.0f);
+			}
+			return CataclysmChanceRolls::HitMayInflictAilments(Fighter.Actor, /*bCritical=*/false);
+		};
+
+		Test.TestTrue(TEXT("without non_critical_hits_inflict_no_ailments a non-critical hit may inflict an ailment"),
+					  MayInflict(false));
+		Test.TestFalse(TEXT("and with it it may not, so HitMayInflictAilments really reads it"), MayInflict(true));
+	}
+
+	/**
+	 * `hit_chance_rolls_twice_worse_kept`, read by `CataclysmChanceRolls::WorseOfTwo`. The same slice (D2-5). With the
+	 * second draw pinned above the first, the higher is kept only with the stat.
+	 */
+	void ProbeHitChanceRollsTwiceWorseKept(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		IConsoleVariable* Second = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SecondRoll"));
+		if (!Test.TestNotNull(TEXT("the console variable Cataclysm.SecondRoll"), Second))
+		{
+			return;
+		}
+		const float Before = Second->GetFloat();
+		Second->Set(90.0f, ECVF_SetByConsole);
+		ON_SCOPE_EXIT { Second->Set(Before, ECVF_SetByConsole); };
+
+		const auto Kept = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::HitChanceRollsTwiceWorseKeptStat, 1.0f);
+			}
+			return CataclysmChanceRolls::WorseOfTwo(Fighter.Actor, /*FirstRoll=*/10.0f);
+		};
+
+		Test.TestEqual(TEXT("without hit_chance_rolls_twice_worse_kept the first draw is kept"), Kept(false), 10.0f, 0.001f);
+		Test.TestEqual(TEXT("and with it the higher of the two, so WorseOfTwo really reads it"), Kept(true), 90.0f, 0.001f);
+	}
+
+	/**
 	 * `one_enemy_per_use`, read by `UCataclysmAbilitySystemComponent::MayStrikeInThisUse`. The new-code drawbacks' slice
 	 * 1, 2026-12-18 (D1-1). A use that has struck one enemy may strike a second only without the stat.
 	 */
@@ -21201,6 +21265,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
+			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
+			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
+			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())
