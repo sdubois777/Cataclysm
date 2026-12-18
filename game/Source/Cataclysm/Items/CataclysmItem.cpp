@@ -2024,6 +2024,21 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 						continue;
 					}
 					Action.ConditionValue2 = Effect->ConditionValue2;
+					// "FOR EACH X" ON A POOL ACTION, the new-code drawbacks' slice 3 (2026-12-18): the row's scale, step
+					// and cap, read as a stat row's are. No action row stated a scale before it, so this changed none.
+					if (!Effect->Scale.IsEmpty())
+					{
+						if (!UCataclysmStatPipeline::ScaleNamed(Effect->Scale, Action.Scale))
+						{
+							UE_LOG(LogCataclysm, Warning,
+								   TEXT("Enchantment '%s' moves a pool for each '%s', which this build does not "
+										"know, so the row does nothing. Regenerate the CSV from the workbook."),
+								   *Effect->Enchantment, *Effect->Scale);
+							continue;
+						}
+						Action.ScaleStep = UCataclysmItemModifiers::RolledScaleStep(*Effect, Roll);
+						Action.ScaleMaxSteps = Effect->ScaleMaxSteps;
+					}
 					Action.bFromADrawback = bFromADrawback;
 					Actions->Add(Action);
 				}

@@ -343,6 +343,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// random" (D3-4), the largest angle in degrees, read by
 		// UCataclysmSkillTemplate::DrawThisUsesAimOffset. The same slice.
 		TEXT("aim_offset_degrees"),
+		// The flags by which the movement skill and the ultimate use themselves whenever they are ready (D1-4, D2-1, the
+		// new-code drawbacks' slice 3, 2026-12-18), read by
+		// UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself. No gameplay attribute and no base.
+		TEXT("movement_skill_uses_itself_when_ready"),
+		TEXT("ultimate_uses_itself_when_ready"),
 		// "Your first hit against each enemy deals no damage" (D2-2), a flag read
 		// by UCataclysmSkillEffects::ApplyHit. The new-code drawbacks' slice 6,
 		// 2026-12-18.
