@@ -216,10 +216,10 @@ bool FCataclysmGemCombineScreenTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	TestEqual(TEXT("the Life's words"), Shown[0].Label,
-			  FString(TEXT("Combine two Of Life (Superb) into one Of Life (Masterful), 3 held")));
+	// THE MOCKS' WORDS (crafting screen slice 2b); the count held is the row's material column now.
+	TestEqual(TEXT("the Life's words"), Shown[0].Label, FString(TEXT("2 x Of Life (Superb) into one Masterful")));
 	TestEqual(TEXT("the Rot's, offered with one held so that a press says why"), Shown[1].Label,
-			  FString(TEXT("Combine two Of Rot (Everyday) into one Of Rot (Quality), 1 held")));
+			  FString(TEXT("2 x Of Rot (Everyday) into one Quality")));
 
 	FCataclysmForgeGemCombineAction Found;
 	TestTrue(TEXT("a button finds its combine"),

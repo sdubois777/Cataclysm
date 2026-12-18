@@ -456,15 +456,31 @@ bool FCataclysmForgeResidueToolsScreenTest::RunTest(const FString&)
 	Screen->RefreshDisplay();
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
 	TestEqual(TEXT("the residue tools' buttons"), Labels(Screen->OptionActionsShown()),
-			  FString(TEXT("Chaos Stabilizer: off (1 held) | Tainted Shards: 0 of 2 held | Cleanse half the residue (1 "
-						   "Purified Essence held)")));
+			  FString(TEXT("Use a Chaos Stabilizer (halves this craft's residue) | Tainted Shards: 0 of 2 held | Cleanse "
+						   "half the residue")));
 
 	Screen->ClickOptionForTests(UCataclysmForgeLayout::StabilizerButtonName());
 	Screen->ClickOptionForTests(UCataclysmForgeLayout::ShardsButtonName());
 	TestTrue(TEXT("the Stabilizer is on and 1 Shard asked"),
 			 Screen->OptionsForTests().bChaosStabilizer && Screen->OptionsForTests().TaintedShards == 1);
+	// ON IS THE ROW'S GROUND NOW, not its words (crafting screen slice 2b); the Shards still count in theirs.
 	TestTrue(TEXT("and the buttons say so"), Labels(Screen->OptionActionsShown()).StartsWith(
-												 TEXT("Chaos Stabilizer: on (1 held) | Tainted Shards: 1 of 2 held")));
+												 TEXT("Use a Chaos Stabilizer (halves this craft's residue) | Tainted "
+													  "Shards: 1 of 2 held")));
+	const FCataclysmCraftRow* StabilizerRow = Screen->RowsShown().FindByPredicate(
+		[](const FCataclysmCraftRow& Row) { return Row.ButtonName == UCataclysmForgeLayout::StabilizerButtonName(); });
+	TestTrue(TEXT("the Stabilizer's row shows chosen while it is on"), StabilizerRow != nullptr && StabilizerRow->bChosen);
+	// AND ITS COST COLUMNS AS THE MOCK DRAWS THEM: the Stabilizer held, "+" its price on this piece, and "-" for days.
+	if (StabilizerRow != nullptr)
+	{
+		TestEqual(TEXT("the Stabilizer's gold is its price on this piece"), StabilizerRow->Cost.Gold,
+				  UCataclysmForgeCraft::StabilizerGoldFor(Scene.World, FCataclysmForgeTarget::Carried(Cell)));
+		TestTrue(TEXT("a price above nothing"), StabilizerRow->Cost.Gold > 0);
+		TestEqual(TEXT("written with a plus"), UCataclysmForgeLayout::RowGoldText(StabilizerRow->Cost),
+				  TEXT("+") + FText::AsNumber(StabilizerRow->Cost.Gold).ToString());
+		TestEqual(TEXT("and no days"), UCataclysmForgeLayout::RowDaysText(StabilizerRow->Cost), FString(TEXT("-")));
+		TestEqual(TEXT("one held"), StabilizerRow->Cost.MaterialHeld, 1);
+	}
 
 	const FName AddSocket(TEXT("AddSocket"));
 	Screen->ClickSocketActionForTests(AddSocket);

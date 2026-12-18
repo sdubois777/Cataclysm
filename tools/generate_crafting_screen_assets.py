@@ -13,9 +13,16 @@ WHAT IT MAKES, under `/Game/Interface`:
                          ground while it is chosen. Derives from `UCataclysmCraftPiece`. Crafting screen slice 2a.
     WBP_CraftLine        one line of the item card, or a heading of the item list: words at the left, a note at the
                          right, a rule under it. Derives from `UCataclysmCraftLine`. Crafting screen slice 2a.
+    WBP_CraftActionRow   one action: its words, its material with the count held, its gold and its days, a lifted,
+                         framed ground while it waits on its confirm, and its reason greyed under it when it cannot be
+                         done. Derives from `UCataclysmCraftActionRow`. Crafting screen slice 2b.
 
     F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
     F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
+
+    T_CraftFrame_...     one frame texture for each fill, edge colour and width a frame uses, made the first time and
+                         loaded after that, under `/Game/Interface/Frames`. Each is a ring round a centre that a Box
+                         brush draws with exact pixels. Crafting screen slice 2b; `framed` says why.
 
 AND IT DELETES `WBP_Forge`, the forge's first, unstyled screen, which `tools/generate_interface_assets.py` made. Its
 C++ class now binds widgets that asset does not have, so it would no longer compile.
@@ -58,6 +65,13 @@ PIECE_PARENT = "CataclysmCraftPiece"
 PIECE_ASSET = "WBP_CraftPiece"
 LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
+ACTION_ROW_PARENT = "CataclysmCraftActionRow"
+ACTION_ROW_ASSET = "WBP_CraftActionRow"
+
+# THE FRAME TEXTURES' FOLDER, and their side in pixels: `UCataclysmWidgetAuthoring::FrameTextureSize`, which is a
+# brush's default image size. A Python test checks the two numbers agree.
+FRAME_DIR = "/Game/Interface/Frames"
+FRAME_TEXTURE_SIZE = 32
 
 # THE FORGE'S FIRST SCREEN, which this replaces and deletes.
 RETIRED_ASSET = "WBP_Forge"
@@ -202,17 +216,37 @@ def solid(colour_value):
     return brush
 
 
-def framed(fill, edge, width):
-    """A square-cornered box: one colour inside, a frame of `width` pixels of another along its edge."""
+def hex_of(name):
+    """A colour of the specification's, by name, as its six hex digits."""
+    return spec.COLOURS.get(name) or spec.HOVER_COLOURS[name]
+
+
+def frame_texture_name(fill, edge, width, opacity=1.0):
+    """The frame texture's asset name, which says everything it holds: `T_CraftFrame_0A0F12_4A525C_2_94`."""
+    name = "T_CraftFrame_{}_{}_{}".format(hex_of(fill), hex_of(edge), width)
+    return name if opacity >= 1.0 else "{}_{}".format(name, round(opacity * 100))
+
+
+def framed(fill, edge, width, opacity=1.0):
+    """A square-cornered box: the colour `fill` inside, at `opacity`, and a frame of `width` pixels of the colour `edge`.
+
+    DRAWN FROM A FRAME TEXTURE, NOT A ROUNDED BOX'S OUTLINE (crafting screen slice 2b). The rounded-box shader smooths
+    the outline's outer pixel even with no corner radius: the slice 2a captures drew the card's 1-pixel frame `#3B424B`
+    for `#4A525C`, the panel's outer pixel `#3A414A`, and the confirm's `#564A37` for `#6B5A42`, while lines drawn with
+    a plain brush were exact. A Box brush over `UCataclysmWidgetAuthoring.create_frame_texture`'s texture, with a margin
+    of `width` texture pixels on every side at the brush's default image size, which is the texture's size, draws each
+    edge exactly `width` pixels of the edge colour and stretches the centre. The texture is made once per name and
+    loaded after that; its name says its colours and width, so a changed colour makes a new one."""
+    name = frame_texture_name(fill, edge, width, opacity)
+    texture = authoring.create_frame_texture(FRAME_DIR, name, hex_of(fill), hex_of(edge), width, opacity)
+    if texture is None:
+        raise SystemExit("Could not make the frame texture {}/{}. The editor log says why.".format(FRAME_DIR, name))
+    edge_share = width / float(FRAME_TEXTURE_SIZE)
     brush = unreal.SlateBrush()
-    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.ROUNDED_BOX)
-    brush.set_editor_property("tint_color", unreal.SlateColor(fill))
-    outline = unreal.SlateBrushOutlineSettings()
-    outline.set_editor_property("corner_radii", unreal.Vector4(0.0, 0.0, 0.0, 0.0))
-    outline.set_editor_property("color", unreal.SlateColor(edge))
-    outline.set_editor_property("width", float(width))
-    outline.set_editor_property("rounding_type", unreal.SlateBrushRoundingType.FIXED_RADIUS)
-    brush.set_editor_property("outline_settings", outline)
+    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.BOX)
+    brush.set_editor_property("resource_object", texture)
+    brush.set_editor_property("margin", unreal.Margin(edge_share, edge_share, edge_share, edge_share))
+    brush.set_editor_property("tint_color", unreal.SlateColor(unreal.LinearColor(1.0, 1.0, 1.0, 1.0)))
     return brush
 
 
@@ -241,9 +275,9 @@ def plain_button(button):
     """The mocks' `.btn.plain`: the lifted face and the edge's frame."""
     frame = spec.BUTTON_FRAME
     style_button(button,
-                 framed(colour("lift"), colour("edge"), frame),
-                 framed(colour("plain_hover"), colour("edge"), frame),
-                 framed(colour("panel"), colour("edge"), frame),
+                 framed("lift", "edge", frame),
+                 framed("plain_hover", "edge", frame),
+                 framed("panel", "edge", frame),
                  unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
                                spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
 
@@ -252,9 +286,9 @@ def confirm_button(button):
     """The mocks' `.btn`: the confirm's warm face and frame."""
     frame = spec.BUTTON_FRAME
     style_button(button,
-                 framed(colour("confirm_face"), colour("confirm_edge"), frame),
-                 framed(colour("confirm_hover"), colour("confirm_edge"), frame),
-                 framed(colour("panel"), colour("confirm_edge"), frame),
+                 framed("confirm_face", "confirm_edge", frame),
+                 framed("confirm_hover", "confirm_edge", frame),
+                 framed("panel", "confirm_edge", frame),
                  unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
                                spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
 
@@ -291,6 +325,7 @@ def rule(blueprint, name, parent, thickness, colour_name):
 
 H_FILL = unreal.HorizontalAlignment.H_ALIGN_FILL
 H_RIGHT = unreal.HorizontalAlignment.H_ALIGN_RIGHT
+JUSTIFY_RIGHT = unreal.TextJustify.RIGHT
 V_FILL = unreal.VerticalAlignment.V_ALIGN_FILL
 V_CENTRE = unreal.VerticalAlignment.V_ALIGN_CENTER
 
@@ -339,7 +374,7 @@ def make_craft_piece():
     stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
     ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
-    ground.set_editor_property("background", framed(colour("lift"), colour("edge"), spec.PIECE_FRAME))
+    ground.set_editor_property("background", framed("lift", "edge", spec.PIECE_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
 
     row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
@@ -353,6 +388,62 @@ def make_craft_piece():
     pad(where, left=12.0)
 
     finish(blueprint, parent, PIECE_ASSET)
+
+
+def cost_column(blueprint, name, parent, width):
+    """One of an action row's fixed-width columns (`.act .m`, `.g`, `.d`), or the header's: a size box that wide. Its
+    words are added by the caller, by name, so the binding test reads them."""
+    box = add(blueprint, unreal.SizeBox, name, parent)
+    box.set_width_override(float(width))
+    align(box, vertical=V_CENTRE)
+    return box
+
+
+def cost_words(words, sample, colour_name, px, right=False, letter_spacing=0):
+    """A cost column's words, right-aligned for the gold and the days as the mocks align them."""
+    style_text(words, sample, px, colour_name, letter_spacing=letter_spacing)
+    if right:
+        words.set_editor_property("justification", JUSTIFY_RIGHT)
+
+
+def make_craft_action_row():
+    """One action, the mocks' `.act`: its words, then the material with the count held, the gold and the days in fixed
+    columns; `.act.sel`'s lifted ground and ink outline, which the C++ shows only while the row waits on its confirm;
+    and `.why`, the reason an action cannot be done, under it in the smaller size. The C++ greys a refused row."""
+    parent = parent_class(ACTION_ROW_PARENT)
+    blueprint = fresh_blueprint(ACTION_ROW_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    stack = add(blueprint, unreal.Overlay, "RowStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
+    ground = add(blueprint, unreal.Border, "RowGround", "RowStack")
+    ground.set_editor_property("background", framed("lift", "ink", spec.ACTION_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    lines = add(blueprint, unreal.VerticalBox, "RowLines", "RowStack")
+    align(lines, horizontal=H_FILL, vertical=V_FILL)
+    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X, 0.0)
+    columns = add(blueprint, unreal.HorizontalBox, "RowColumns", "RowLines")
+    pad(columns, bottom=spec.ACTION_PADDING_Y)
+    words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "RowColumns")
+    style_text(words, "Upgrade to +5", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(words)
+    align(words, vertical=V_CENTRE)
+    material, gold, days = spec.ACTION_COLUMN_WIDTHS
+    px = spec.FONT_PX["action_cost"]
+    cost_column(blueprint, "MaterialColumn", "RowColumns", material)
+    cost_words(add(blueprint, unreal.TextBlock, "MaterialLabel", "MaterialColumn"), "2 x Stone +5 (3)", "material", px)
+    cost_column(blueprint, "GoldColumn", "RowColumns", gold)
+    cost_words(add(blueprint, unreal.TextBlock, "GoldLabel", "GoldColumn"), "1,740", "material", px, right=True)
+    cost_column(blueprint, "DaysColumn", "RowColumns", days)
+    cost_words(add(blueprint, unreal.TextBlock, "DaysLabel", "DaysColumn"), "5", "material", px, right=True)
+    reason = add(blueprint, unreal.TextBlock, "ReasonLabel", "RowLines")
+    style_text(reason, "", spec.FONT_PX["reason"], "off", wrap=True)
+    pad(reason, bottom=spec.REASON_PADDING_BOTTOM)
+
+    finish(blueprint, parent, ACTION_ROW_ASSET)
 
 
 def make_craft_line():
@@ -415,7 +506,7 @@ def make_crafting_screen():
     # THE PANEL: 94% of the inventory's panel colour, a two-pixel frame of its edge colour.
     panel = add(blueprint, unreal.Border, "Panel", "Backdrop")
     panel.set_editor_property("background",
-                              framed(colour("panel", spec.PANEL_OPACITY), colour("edge"), spec.PANEL_FRAME))
+                              framed("panel", "edge", spec.PANEL_FRAME, spec.PANEL_OPACITY))
     frame = spec.PANEL_FRAME
     panel.set_padding(unreal.Margin(spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame,
                                     spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame))
@@ -482,7 +573,7 @@ def make_crafting_screen():
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
-    card.set_editor_property("background", framed(colour("card"), colour("edge"), spec.CARD_FRAME))
+    card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
     # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
@@ -503,9 +594,29 @@ def make_crafting_screen():
     fill(actions)
     pad(actions, left=spec.COLUMN_GAP)
     align(rule(blueprint, "ActionsRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE COLUMN HEADER (`.colhead`), above the scroll box so it stays put; the C++ collapses it on a tab with no action,
+    # which leaves the gap under the rule as it was.
+    gap = add(blueprint, unreal.SizeBox, "ActionsGap", "ActionsColumn")
+    gap.set_height_override(float(spec.COLUMN_PADDING_TOP))
+    header = add(blueprint, unreal.HorizontalBox, "ActionHeader", "ActionsColumn")
+    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X, bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
+    head_px, spacing = spec.FONT_PX["action_header"], spec.ACTION_HEADER_LETTER_SPACING
+    action_words, material_words, gold_words, days_words = spec.ACTION_HEADER_WORDS
+    head = add(blueprint, unreal.TextBlock, "ActionHeaderAction", "ActionHeader")
+    style_text(head, action_words, head_px, "grey", letter_spacing=spacing)
+    fill(head)
+    material, gold, days = spec.ACTION_COLUMN_WIDTHS
+    cost_column(blueprint, "ActionHeaderMaterialColumn", "ActionHeader", material)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderMaterial", "ActionHeaderMaterialColumn"), material_words,
+               "grey", head_px, letter_spacing=spacing)
+    cost_column(blueprint, "ActionHeaderGoldColumn", "ActionHeader", gold)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderGold", "ActionHeaderGoldColumn"), gold_words, "grey",
+               head_px, right=True, letter_spacing=spacing)
+    cost_column(blueprint, "ActionHeaderDaysColumn", "ActionHeader", days)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderDays", "ActionHeaderDaysColumn"), days_words, "grey",
+               head_px, right=True, letter_spacing=spacing)
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
-    pad(action_scroll, top=spec.COLUMN_PADDING_TOP)
     add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
@@ -538,6 +649,7 @@ def main():
     make_craft_tab()
     make_craft_piece()
     make_craft_line()
+    make_craft_action_row()
     make_crafting_screen()
     delete_if_present(RETIRED_ASSET)
     editor_assets.save_directory(INTERFACE_DIR, recursive=True)

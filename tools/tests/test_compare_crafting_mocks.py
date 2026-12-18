@@ -30,6 +30,41 @@ def screen(shift: int = 0, ground: tuple[int, int] | None = (114, 493)) -> Image
     return image
 
 
+def card_frame_with_text_before_it(frame_x: int, text_x: int | None) -> Image.Image:
+    """A dark screen with the item card's 1-pixel frame at `frame_x`, 300 pixels high round the card probe's row, and,
+    at `text_x`, a mark of the edge colour 9 pixels high on that row: what a grey letter is to the probe."""
+    image = screen()
+    draw = ImageDraw.Draw(image)
+    edge = compare.rgb(spec.COLOURS["edge"])
+    draw.line((frame_x, 250, frame_x, 550), fill=edge)
+    if text_x is not None:
+        draw.rectangle((text_x, 396, text_x + 1, 404), fill=edge)
+    return image
+
+
+def card_frame_at(image: Image.Image):
+    found = compare.measure(image)
+    return found["card frame, left (x)"]
+
+
+def test_a_grey_mark_before_the_frame_is_not_read_as_the_frame() -> None:
+    """The slice 2a false reading: a letter of nearly the edge colour, before the frame on the probe's row, read as the
+    frame. The frame at 522 with a mark at 450 must read 522."""
+    assert card_frame_at(card_frame_with_text_before_it(522, None)) == 522
+    assert card_frame_at(card_frame_with_text_before_it(522, 450)) == 522
+
+
+def test_a_dotted_line_is_not_an_edge() -> None:
+    """CONTROL: the run is what is checked. A frame drawn with every third pixel missing is not found."""
+    image = screen()
+    pixels = image.load()
+    edge = compare.rgb(spec.COLOURS["edge"])
+    for y in range(250, 551):
+        if y % 3:
+            pixels[522, y] = edge
+    assert card_frame_at(image) is None
+
+
 def write_set(folder: pathlib.Path, image: Image.Image, names) -> None:
     folder.mkdir(parents=True, exist_ok=True)
     for name in names:

@@ -11,6 +11,7 @@
 #include "Editor.h"
 #include "Engine/Font.h"
 #include "Engine/FontFace.h"
+#include "Engine/Texture2D.h"
 #include "Fonts/CompositeFont.h"
 #include "Misc/FileHelper.h"
 #include "Misc/PackageName.h"
@@ -338,4 +339,61 @@ UFont* UCataclysmWidgetAuthoring::CreateFontFromFile(const FString& PackagePath,
 		return nullptr;
 	}
 	return Font;
+}
+
+UTexture2D* UCataclysmWidgetAuthoring::MakeFrameTexture(UObject* Outer, const FString& Name, const FString& FillHex,
+														 const FString& EdgeHex, int32 Width, float FillOpacity)
+{
+	constexpr int32 Size = FrameTextureSize;
+	if (Width < 1 || Width * 2 >= Size)
+	{
+		UE_LOG(LogCataclysmWidgetAuthoring, Error, TEXT("A frame %d pixels wide leaves no centre in %d pixels."), Width,
+			   Size);
+		return nullptr;
+	}
+	FColor Fill = FColor::FromHex(FillHex);
+	Fill.A = static_cast<uint8>(FMath::RoundToInt(FMath::Clamp(FillOpacity, 0.0f, 1.0f) * 255.0f));
+	const FColor Edge = FColor::FromHex(EdgeHex);
+	TArray<FColor> Pixels;
+	Pixels.SetNumUninitialized(Size * Size);
+	for (int32 Y = 0; Y < Size; ++Y)
+	{
+		for (int32 X = 0; X < Size; ++X)
+		{
+			const bool bEdge = X < Width || Y < Width || X >= Size - Width || Y >= Size - Width;
+			Pixels[Y * Size + X] = bEdge ? Edge : Fill;
+		}
+	}
+
+	UTexture2D* Texture = NewObject<UTexture2D>(Outer, FName(*Name), RF_Public | RF_Standalone);
+	// `FColor` IS LAID OUT B, G, R, A, which is the source format's order.
+	Texture->Source.Init(Size, Size, /*NumSlices=*/1, /*NumMips=*/1, TSF_BGRA8,
+						 reinterpret_cast<const uint8*>(Pixels.GetData()));
+	Texture->SRGB = true;
+	Texture->Filter = TF_Nearest;
+	// UNCOMPRESSED (RGBA8), so every pixel keeps the exact colour written: block compression would move them.
+	Texture->CompressionSettings = TC_EditorIcon;
+	Texture->MipGenSettings = TMGS_NoMipmaps;
+	Texture->LODGroup = TEXTUREGROUP_UI;
+	Texture->NeverStream = true;
+	Texture->PostEditChange();
+	return Texture;
+}
+
+UTexture2D* UCataclysmWidgetAuthoring::CreateFrameTexture(const FString& PackagePath, const FString& Name,
+														   const FString& FillHex, const FString& EdgeHex, int32 Width,
+														   float FillOpacity)
+{
+	const FString ObjectPath = (PackagePath / Name) + TEXT(".") + Name;
+	if (UTexture2D* Existing = LoadObject<UTexture2D>(nullptr, *ObjectPath, nullptr, LOAD_NoWarn | LOAD_Quiet))
+	{
+		return Existing;
+	}
+	UPackage* Package = CreatePackage(*(PackagePath / Name));
+	UTexture2D* Texture = MakeFrameTexture(Package, Name, FillHex, EdgeHex, Width, FillOpacity);
+	if (Texture == nullptr || !CataclysmWidgetAuthoringFonts::SaveNewAsset(Texture))
+	{
+		return nullptr;
+	}
+	return Texture;
 }

@@ -55,14 +55,26 @@ def near(pixel, colour, tolerance=TOLERANCE) -> bool:
     return all(abs(int(a) - int(b)) <= tolerance for a, b in zip(pixel[:3], colour, strict=True))
 
 
+# AN EDGE IS A STRAIGHT LINE: a probe accepts a pixel only when EDGE_RUN pixels in a line across the search, centred on
+# it, are all the edge colour. Before crafting screen slice 2b a single pixel was enough, and grey text of nearly the
+# edge colour read as the card's frame: "+37 px" and "+67 px" on the slice 2a windows, where the frame had not moved.
+EDGE_RUN = 15
+
+
 def first_along(image: Image.Image, colour, *, row=None, column=None, start: int, stop: int):
-    """The first coordinate from `start` towards `stop` (either direction) on that row or column whose pixel is
-    `colour`, or None."""
+    """The first coordinate from `start` towards `stop` (either direction) on that row or column where a straight run
+    of EDGE_RUN pixels across the search, centred there, is all `colour`: an edge, not a mark. None when there is
+    none."""
     step = 1 if stop >= start else -1
     pixels = image.load()
+    width, height = image.size
+    half = EDGE_RUN // 2
     for position in range(start, stop + step, step):
-        pixel = pixels[position, row] if row is not None else pixels[column, position]
-        if near(pixel, colour):
+        if row is not None:
+            run = [(position, y) for y in range(row - half, row + half + 1)]
+        else:
+            run = [(x, position) for x in range(column - half, column + half + 1)]
+        if all(0 <= x < width and 0 <= y < height and near(pixels[x, y], colour) for x, y in run):
             return position
     return None
 
