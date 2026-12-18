@@ -102,6 +102,11 @@ const TCHAR* UCataclysmAbilitySystemComponent::AuraSharesImmunitiesStat =
 
 const TCHAR* UCataclysmAbilitySystemComponent::AllyBuffsRefusedStat = TEXT("ally_buffs_refused");
 
+// The three drawbacks of the new-code drawbacks' slice 1 (2026-12-18). See the header.
+const TCHAR* UCataclysmAbilitySystemComponent::OneEnemyPerUseStat = TEXT("one_enemy_per_use");
+const TCHAR* UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat = TEXT("same_skill_twice_refused");
+const TCHAR* UCataclysmAbilitySystemComponent::AimOffsetDegreesStat = TEXT("aim_offset_degrees");
+
 bool UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(const AActor* Receiver)
 {
 	const UCataclysmAbilitySystemComponent* ReceiverSystem =
@@ -5059,6 +5064,79 @@ float UCataclysmAbilitySystemComponent::SecondsLeeching() const
 	}
 
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LeechingSinceSeconds);
+}
+
+int32 UCataclysmAbilitySystemComponent::BeginAUse()
+{
+	// NEVER 0, which every blow that names no use carries. A character would need two thousand million uses to wrap.
+	LastUseNumber = LastUseNumber >= MAX_int32 - 1 ? 1 : LastUseNumber + 1;
+
+	// THE OLDEST RECORD GOES as each new use begins, so the map holds at most the last few dozen uses.
+	EnemyStruckByUse.Remove(LastUseNumber - UsesWhoseEnemyIsKept);
+	return LastUseNumber;
+}
+
+bool UCataclysmAbilitySystemComponent::MayStrikeInThisUse(
+	int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags)
+{
+	if (UseNumber <= 0 || !Target || StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) <= 0.0f)
+	{
+		return true;
+	}
+
+	// THE FIRST BLOW OF THE USE NAMES ITS ENEMY. A record whose enemy has since gone still refuses every other enemy:
+	// the row says at most one enemy per use, and one that died has been the one.
+	if (const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber))
+	{
+		return Struck->Get() == Target;
+	}
+	EnemyStruckByUse.Add(UseNumber, Target);
+	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(const AActor* Striker,
+															 const FGameplayTagContainer& SkillTags)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Striker));
+	return Holder && Holder->StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmAbilitySystemComponent::NearestEnemyOf(const TArray<AActor*>& Candidates, const FVector& From,
+														 const AActor* Striker)
+{
+	AActor* Nearest = nullptr;
+	double NearestDistanceSquared = TNumericLimits<double>::Max();
+	for (AActor* Candidate : Candidates)
+	{
+		if (!Candidate || !UCataclysmTargeting::IsHostileTo(Candidate, Striker))
+		{
+			continue;
+		}
+		const double DistanceSquared = FVector::DistSquared(From, Candidate->GetActorLocation());
+		if (DistanceSquared < NearestDistanceSquared)
+		{
+			NearestDistanceSquared = DistanceSquared;
+			Nearest = Candidate;
+		}
+	}
+	return Nearest;
+}
+
+const AActor* UCataclysmAbilitySystemComponent::EnemyStruckInUse(int32 UseNumber) const
+{
+	const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber);
+	return Struck ? Struck->Get() : nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::NoteSkillUsedLast(FGameplayAbilitySpecHandle Handle)
+{
+	LastSkillUsedHandle = Handle;
+}
+
+bool UCataclysmAbilitySystemComponent::IsTheLastSkillUsed(FGameplayAbilitySpecHandle Handle) const
+{
+	return Handle.IsValid() && Handle == LastSkillUsedHandle;
 }
 
 void UCataclysmAbilitySystemComponent::NoteChannelBegan()

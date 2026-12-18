@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Each use of a skill is numbered: a drawback can hold a use to one enemy, refuse the skill used last, and turn its aim by a drawn angle (new-code drawbacks slice 1)
+
+**Affects:** `UCataclysmAbilitySystemComponent` (`BeginAUse`, `MayStrikeInThisUse`, `EnemyStruckInUse`,
+`NoteSkillUsedLast`, `IsTheLastSkillUsed`, `StrikesOneEnemyAtATime`, `NearestEnemyOf`), `UCataclysmSkillTemplate`
+(`UseNumber`, `BeginANewUse`, `DrawThisUsesAimOffset`, `RefusedAsTheSameSkillTwice`, `AimPoint`, `AimPointAsAimed`,
+`HitEveryTarget`, `CanActivateAbility`, `PressRefusalLine`), `FCataclysmHitDelivery::UseNumber` and the gate in
+`UCataclysmSkillEffects::ApplyHit`, `ACataclysmProjectile::UseNumber`, `UCataclysmAuraSkill::PulseTick`,
+`ACataclysmGroundZone::Sweep`, `UCataclysmBuriedWeapon` (the leap), the skill bar's lock (`CataclysmSkillBar.cpp`),
+the console variable `Cataclysm.AimOffsetRoll`, and three stats with no attribute: `one_enemy_per_use`,
+`same_skill_twice_refused` and `aim_offset_degrees`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal, the ones needing new code built in slices after the data-only rows. This slice is three of them:
+- D1-1 "Each of your skills hits at most one enemy per use";
+- D1-2 "You cannot use the same skill twice in a row";
+- D3-4 "Your skills fire 15-30 degrees off your aim" (the angle a roll range of the row).
+
+**No workbook rows in this slice.** The design workbook can be edited by one branch at a time, so the coordinating
+session ruled that each new-code slice builds its code and its tests with the stats given to the test character by
+hand, and the rows of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "your skills" means | The skills on the bar. The basic attack is not one: it is never numbered as a use that records a struck enemy for D1-2, never refused, and never turned | The coordinating session's ruling Q1, 2026-12-18: the basic attack is what a character falls back on, and a drawback that reached it could leave a character with nothing to press |
+| What a "use" is | One paid activation of a skill (`CommitAndBegin`), numbered from the character's ability system. The number travels with every blow the use deals, a fired projectile's included | This slice's design: one number per activation is the smallest record that tells two uses apart |
+| Which enemy a use strikes under D1-1 | The first enemy it strikes. An area sweep picks the enemy nearest where the use is cast from -- the character for a press, the trap or gadget for a copy cast from one. Every later blow of the use on another enemy is not dealt and is reported as landing on nothing (`bEvaded`), so it lays no ailment, burn or mark | Ruling Q4, 2026-12-18: nearest, because a rule a player can predict is better than the order a search happened to list |
+| An aura | Each pulse is a use of its own | Ruling Q4 |
+| What a use leaves behind | Each strike event is a use of its own and strikes only the enemy nearest it: a trap's trigger and a gadget's shot (each casts a copy of the skill, which is a use already), each pulse of a ground zone, and each leap of a buried weapon. A minion's blow is not limited | The coordinating session, 2026-12-18, on this slice's registration: leaving them unlimited would be an exception a player finds only by testing, which the owner's consistency rule forbids; a minion's blow is not your hit (ruling Q6) |
+| What D1-1 does not limit | Ticks of damage over time, blows on allies, and blows on the user | Allies and the user are not enemies; a tick belongs to the blow that laid it |
+| D1-1 and D2-4 on a ground zone | Not in conflict. D1-1 limits what a zone's pulse strikes. D2-4 ("ailments only from critical hits", slice 5) asks whether a hit of yours applies an ailment, and a zone's ailment is not a hit of yours (ruling Q6), so it stays outside D2-4 | The coordinating session, 2026-12-18 |
+| D1-2 "the same skill twice in a row" | The skill whose paid use came last is refused until another skill is used. A basic attack between the two does not count as another skill. A free repeat (Follow Through, a trap's copy, a gadget's copy) is never refused and is not recorded | Ruling Q1; a free repeat is not a press of the player's |
+| How D1-2 shows | The skill bar draws the refused slot as locked, and the refused-press log line ends "refused as the same skill twice in a row" | The project's rule that every system has a basic interface |
+| D3-4's angle | One angle per use, drawn evenly between minus and plus the stat's value in degrees, turning the aim about the cast origin along the ground. A free repeat keeps the aim it was given | This slice's design: an even draw across the range is the plain reading of "15-30 degrees off" |
+
+### Evidence
+
+Measured on 2026-12-18 in the window the coordinating session gave, at commit `41c425897`. Every figure is a line
+the command printed.
+
+- The first build failed on one compile error: the test read `ACataclysmProjectile::UseNumber`, which is private.
+  A public reader, `UseNumberItCarries()`, was added. The second build: `Build: Succeeded - 53 actions, 49 files
+  compiled`.
+- `python tools/unreal_build.py tests --prefix "Cataclysm.NewCodeDrawbacks.+Cataclysm.StatExemption."`:
+  `43 tests performed, 43 succeeded, 0 failed` (the new group 6 of 6, `Cataclysm.StatExemption.` 37 of 37), and
+  `Test saves: 0 written and deleted, 0 left behind`.
+- The whole suite: `Tests: 7779 tests performed, 7779 succeeded, 0 failed` and
+  `Test saves: 1473 written and deleted, 0 left behind`.
+
+Six guard proofs, run with `prove_cpp_guard`. Each changes a condition or a value. Each was PROVED: the tests
+named failed with the break in, and every test succeeded once the file was restored and rebuilt.
+
+| Break | Prefix | Tests that failed with the break in |
+|---|---|---|
+| `ApplyHit`'s gate made never to refuse: `if (false && !Striker->MayStrikeInThisUse(` | `Cataclysm.NewCodeDrawbacks.` | `ABlowOfAUseThatStruckAnotherEnemyIsNotDealtAndANewUseOrATickIs` |
+| `NearestEnemyOf` picks the farthest: `DistanceSquared > NearestDistanceSquared` | `Cataclysm.NewCodeDrawbacks.` | `AUseWithTheOneEnemyRowStrikesOnlyTheNearestEnemyInReach`, `ATrapsTriggerAndAZonesPulseEachStrikeOnlyTheEnemyNearestThem` |
+| The repeat refusal inverted: `&& !Cataclysm->IsTheLastSkillUsed(Handle)` | `Cataclysm.NewCodeDrawbacks.+Cataclysm.StatExemption.` | `TheSameSkillIsRefusedUntilAnotherIsUsedAndABasicAttackBetweenDoesNotCount`, `EveryStatWithNoAttributeIsActuallyRead` |
+| The aim turned the other way: `RotateAngleAxis(-ThisUseAimOffsetDegrees,` | `Cataclysm.NewCodeDrawbacks.` | `AUsesAimIsTurnedByItsDrawnAngleAndABasicAttacksIsNot` |
+| A fired projectile given the wrong use: `Firing->UseNumber + 1` | `Cataclysm.NewCodeDrawbacks.` | `AFiredProjectileCarriesTheNumberOfTheUseThatFiredIt` |
+| A zone's pulse made to keep every enemy: `return false && One != Nearest && ...` | `Cataclysm.NewCodeDrawbacks.` | `ATrapsTriggerAndAZonesPulseEachStrikeOnlyTheEnemyNearestThem`, on its pulse assertion "and not the other" only |
+
+### Not proved
+
+- A buried weapon's leap going into one host under D1-1 has no test. The coordinating session left it untested in
+  this slice.
+- An aura's pulse being a use of its own (ruling Q4) has no test.
+- A free repeat not being refused and not being recorded under D1-2 is not tested on its own.
+- That the basic attack neither records a use for D1-2 nor is turned by D3-4 is asserted by two tests' own checks,
+  and no break proves it.
+- The rows themselves do not exist yet. Each test gives the character the stat directly.
+
+### Left for later
+
+- The workbook rows for the three drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks, after the data-only rows.
+
+---
+
 ## 2026-12-18 — The flat Fervour affix is named "Flat maximum Fervour", and an affix name a save holds is renamed as it loads (Fervour slice B)
 
 **Affects:** the affix "Flat maximum class resource", now "Flat maximum Fervour" (`Stat_Flat_maximum_class_resource` becomes `Stat_Flat_maximum_Fervour`); the new `FCataclysmAffixRenames` (`Items/CataclysmAffixRenames.h` and `Items/CataclysmAffixRenames.cpp`); the save door `FCataclysmSaveStorage::FromJson` and the loot filter file's door `UCataclysmLootFilterStore::FromJson`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`; the DataTable asset `DT_Affixes`.

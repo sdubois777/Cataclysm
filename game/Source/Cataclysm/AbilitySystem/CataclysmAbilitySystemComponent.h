@@ -6393,6 +6393,79 @@ public:
 	float SecondsLeeching() const;
 
 	/**
+	 * THREE DRAWBACKS THAT NEED STATE KEPT FOR ONE USE OF A SKILL. Approved by the owner on 2026-12-18 with the other
+	 * new drawbacks ("They all seem good to me"); ruled by the coordinating session the same day (the new-code
+	 * drawbacks' slice 1, Q1 and Q4). Each stat has no gameplay attribute, so each is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * "Each of your skills hits at most one enemy per use" (D1-1): above zero, a use strikes the first enemy one of its
+	 * blows reaches and no other. Read by `MayStrikeInThisUse` and by `UCataclysmSkillTemplate::HitEveryTarget`.
+	 */
+	static const TCHAR* OneEnemyPerUseStat;
+
+	/**
+	 * "You cannot use the same skill twice in a row" (D1-2): above zero, a skill is refused while it is the last skill
+	 * this character used. Read by `IsTheLastSkillUsed`'s callers in `UCataclysmSkillTemplate`.
+	 */
+	static const TCHAR* SameSkillTwiceRefusedStat;
+
+	/**
+	 * "Your skills fire up to 15-30 degrees away from where you aim, at random" (D3-4): the largest angle, in degrees,
+	 * a use's aim is turned by. Read by `UCataclysmSkillTemplate::DrawThisUsesAimOffset`.
+	 */
+	static const TCHAR* AimOffsetDegreesStat;
+
+	/**
+	 * A new number for a use of one of this character's skills, never 0 and never handed out twice. Called by
+	 * `UCataclysmSkillTemplate::CommitAndBegin` for every use, paid or free, and by an aura for each pulse (Q4: each
+	 * pulse is one use). The blows a use deals carry it (`FCataclysmHitDelivery::UseNumber`).
+	 */
+	int32 BeginAUse();
+
+	/**
+	 * Whether a blow of use `UseNumber` may strike `Target`, under "Each of your skills hits at most one enemy per
+	 * use" (D1-1). True for a character that does not hold the stat for these skill tags, and for a blow that
+	 * carries no use number. Otherwise the first enemy a use's blow reaches becomes that use's one enemy, and every
+	 * later blow of the use may strike that enemy and no other -- the first enemy dead or gone included, so a use
+	 * never moves on to a second.
+	 *
+	 * RECORDS AS IT ANSWERS: the first call for a use names its enemy. So a caller asks only for a blow it is about
+	 * to deal.
+	 */
+	bool MayStrikeInThisUse(int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * Whether `Striker` holds "Each of your skills hits at most one enemy per use" (D1-1) for these skill tags. For the
+	 * things a use leaves behind, which strike without a use number of their own: the coordinating session ruled on
+	 * 2026-12-18 that each strike event of one -- a ground zone's pulse, a buried weapon's leap -- is its own use and
+	 * strikes only the nearest enemy in reach, as each aura pulse is (Q4). A trap's trigger and a gadget's shot cast a
+	 * copy of the skill, which is a use of its own already. False for a striker with no ability system of this
+	 * project's own.
+	 */
+	static bool StrikesOneEnemyAtATime(const AActor* Striker, const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * The one enemy of `Candidates` a strike event under D1-1 reaches: the one hostile to `Striker` nearest `From`, or
+	 * null when none is. Shared by the sweep of a use (`UCataclysmSkillTemplate::HitEveryTarget`) and the strike
+	 * events of what a use leaves behind, so "nearest" means one thing.
+	 */
+	static AActor* NearestEnemyOf(const TArray<AActor*>& Candidates, const FVector& From, const AActor* Striker);
+
+	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
+	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record a paid use of the skill `Handle` names, for "You cannot use the same skill twice in a row" (D1-2).
+	 * Called by `UCataclysmSkillTemplate::CommitAndBegin` for a paid use of any slot but the basic attack (Q1: the
+	 * basic attack is not a skill use, ruled 2026-09-14), so a basic attack neither counts nor clears the record. A
+	 * free repeat does not call it.
+	 */
+	void NoteSkillUsedLast(FGameplayAbilitySpecHandle Handle);
+
+	/** Whether `Handle` names the last skill `NoteSkillUsedLast` recorded. False before the first. */
+	bool IsTheLastSkillUsed(FGameplayAbilitySpecHandle Handle) const;
+
+	/**
 	 * Record that a skill of this character's tagged `Type.Channel` has begun.
 	 * Ruled 2026-10-08. CALLED FROM ONE PLACE,
 	 * `UCataclysmSkillTemplate::CommitAndBegin`, once the use has been paid for,
@@ -8414,6 +8487,20 @@ protected:
 
 	/** The skill a Follow Through repeat waits to make, and until when. */
 	FGameplayAbilitySpecHandle PendingFollowThroughHandle;
+
+	/** The last number `BeginAUse` handed out. */
+	int32 LastUseNumber = 0;
+
+	/**
+	 * Each recent use's one enemy, by use number, for `MayStrikeInThisUse`. Pruned to the last
+	 * `UsesWhoseEnemyIsKept` uses, because a use's blows end long before that many more uses have begun; a projectile
+	 * still flying from an older use is then answered as a use with no enemy yet.
+	 */
+	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
+	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/** The skill `NoteSkillUsedLast` last recorded. Invalid before the first. */
+	FGameplayAbilitySpecHandle LastSkillUsedHandle;
 
 	/** The skill the `skill_use` event in hand is about, and where it was aimed. Set only inside `ActOnSkillUse`. */
 	FName SkillInHandName;
