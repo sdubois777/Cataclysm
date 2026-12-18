@@ -2,6 +2,35 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The Wraith evades 13% of direct attacks, not 30%
+
+**Affects:** `evasion` of the Wraith in `ARCHETYPES` (`sim/cataclysm_sim/enemy_stats.py`), the generated row of `game/Data/EnemyArchetypes.csv` and its DataTable asset `game/Content/Data/DT_EnemyArchetypes.uasset`, `ACataclysmWraithCharacter::DesignedEvasionPercent` (`Character/CataclysmWraithCharacter.h`), and the Wraith paragraph of `docs/Cataclysm_GDD_v2.md`.
+
+### Why
+
+The project owner, 2026-12-18: "wraiths are evading attacks way too often, need to cut their dodge chance by 50-60%". The owner then said "maybe there's just something wrong with evade on wraiths because they're dodging like 70% of my attacks". The coordinating session read the owner's packaged-game log: the Wraith evaded 30% of basic attacks (74 of 248), 21% of Marrow Lance and 31% of minion blows, which matches its 30% setting, so evasion was working as designed. Asked whether to cut it anyway, the owner said: "yeah go ahead with the cut to 13%".
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| The Wraith's evasion | 13%, from 30%: a cut of 57%, inside the owner's 50 to 60 | The coordinating session, 2026-12-18 |
+| Where the number lives | Where it already lived: the Python model is the source, the CSV is generated from it, and the C++ constant is checked against it by `tools/tests/test_wraith_matches_the_model.py`. The design workbook has no enemy archetype sheet, so it does not change | This change, by reading `tools/generate_datatables.py` (`enemy_archetypes`) |
+| The design document's "the highest evasion of any creature" | Rewritten to say 13%, and that the Imp (25%), the Hellhound and the Diver (20%), and the Archer and the Legionary (15%) now all evade more often | This change |
+
+Nothing else about the Wraith changes. It still has no armour, and area damage, which evasion cannot avoid, still always lands on it.
+
+### Sources
+
+None outside the project. This is a tuning constant moved by the owner's play, not a new formula or mechanic.
+
+### Evidence
+
+- `tools/tests/test_wraith_matches_the_model.py` guards the constant. With the header broken back to 30.0f in a copy, `tools/prove_guard.py` printed "PROVED: 1 failed, 21 passed | restored: 22 passed", the failure being `test_a_stat_is_the_models[DesignedEvasionPercent-evasion]`.
+- The Unreal window on 7c1bcd4b7, 2026-12-18, on 5.8: the build succeeded; `generate_datatable_assets.py` changed only `DT_EnemyArchetypes.uasset` and its record; `Cataclysm.Wraith.` printed "8 tests performed, 8 succeeded, 0 failed"; the whole run printed "7799 tests performed, 7799 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind", the figures registered beforehand.
+
+---
+
 ## 2026-12-18 — Eight of the 22 approved drawbacks are data-only rows, and two planned as data move to new code
 
 **Affects:** the Enchantments sheet's drawback list (rows 198-205) and nine Enchantment Effects rows, written by `tools/apply_data_only_drawbacks_2026_12_18.py`; `EnchantmentsNegative.csv` and `EnchantmentEffects.csv`; the shared test helper `take_out_rows` (it now takes drawbacks out too); the pins `AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`, `STATED_RANGES` and its Unreal copy, `enchantment_row_names.txt` and the `docs/README.md` sheet table; `RULED_NUMBERS`.
