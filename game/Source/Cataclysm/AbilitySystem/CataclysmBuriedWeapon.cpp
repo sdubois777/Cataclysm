@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
@@ -554,7 +555,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
 					/*EnemiesHit=*/1);
 				UCataclysmSkillTemplate::NoteBlowLanded(
-					Credited, NextHost, NextWhere, bFromBehind);
+					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical);
 			}
 
 			// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
@@ -677,7 +678,7 @@ bool UCataclysmWaitingWeapon::IsWaiting() const
 	return Now >= ArrivesAtSeconds && Now < GoneAtSeconds;
 }
 
-bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target)
+bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target, bool bCritical)
 {
 	UCataclysmWaitingWeapon* Waiting = On(Attacker);
 	if (!Waiting || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || !Attacker->GetWorld())
@@ -718,8 +719,9 @@ bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target)
 	Lodged->bReturnsWhenNothingInReach = true;
 	Lodged->DrawIn(Attacker->GetActorLocation());
 
-	// "LODGES IN IT, GIVING IT NECROSIS": the row's ailment, as each new host of a leap is given it.
-	if (!Carried.StatedAilment.IsEmpty())
+	// "LODGES IN IT, GIVING IT NECROSIS": the row's ailment, as each new host of a leap is given it. Not on a
+	// non-critical blow of a holder of "Non-critical hits cannot inflict ailments" (D2-4, the new-code drawbacks' slice 5).
+	if (!Carried.StatedAilment.IsEmpty() && CataclysmChanceRolls::HitMayInflictAilments(Attacker, bCritical))
 	{
 		if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment))
 		{

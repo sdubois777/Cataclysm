@@ -1735,7 +1735,8 @@ public:
 	 */
 	int32 RollAndResetCooldowns(const FCataclysmPoolAction& Action,
 								const FGameplayTagContainer* EventTags,
-								bool* bOutRollSucceeded = nullptr);
+								bool* bOutRollSucceeded = nullptr,
+								const AActor* HitOf = nullptr);
 
 	/**
 	 * The three cooldown reduction action names and the next-spell cooldown
@@ -5278,6 +5279,32 @@ public:
 	int32 HitBeingAnnouncedCriticalNow() const { return HitBeingAnnouncedCritical; }
 
 	/**
+	 * Whether the hit being announced is a blow THE WEARER dealt, for the two drawbacks that change the chance rolls
+	 * made for a hit (`CataclysmChanceRolls`): 1 a critical strike of the wearer's, 0 a non-critical blow of the
+	 * wearer's, -1 no such hit in hand. The wearer's means not a minion's and not a blow returned for a blow taken, as
+	 * the coordinating session ruled on 2026-12-18 (R3). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
+	 * every event it raises for the hit, `striking_a_boss` included; returns what it held before, for the caller to put
+	 * back. The new-code drawbacks' slice 5.
+	 *
+	 * A SEPARATE FLAG FROM `HitBeingAnnouncedCritical`, which is held only around `hit_dealt` and is read by the
+	 * conditions `blow_was_critical` and `blow_was_not_critical`; widening that one would change what those
+	 * conditions answer on `first_hit_dealt`.
+	 */
+	int32 SetHitBeingAnnouncedAsTheWearers(int32 WearersAndCritical)
+	{
+		const int32 Was = HitBeingAnnouncedAsTheWearers;
+		HitBeingAnnouncedAsTheWearers = WearersAndCritical;
+		return Was;
+	}
+
+	/**
+	 * The wearer's avatar when `Event` is a hit of the wearer's as ruled -- `hit_dealt`, `first_hit_dealt`,
+	 * `critical_strike` or `striking_a_boss`, while `SetHitBeingAnnouncedAsTheWearers` holds 0 or 1 -- and null for
+	 * every other event. What `ActOnEvent` hands `CataclysmChanceRolls`, so a roll on any other event is unchanged.
+	 */
+	const AActor* HitOfTheWearerFor(FName Event) const;
+
+	/**
 	 * The critical strike multiplier, in per cent, of the hit being announced when it was critical
 	 * (`FCataclysmHitNotice::CritMultiplier`); nought otherwise and when no hit is in hand. Issue #3258 (2026-12-11):
 	 * an `echo_hit_later` echo of a critical hit keeps it and is struck at it. Set beside `SetHitBeingAnnouncedCritical`
@@ -7705,6 +7732,9 @@ protected:
 
 	/** See `SetHitBeingAnnouncedCritical`. The War trees' slice E1 (2026-11-27). */
 	int32 HitBeingAnnouncedCritical = -1;
+
+	/** See `SetHitBeingAnnouncedAsTheWearers`. The new-code drawbacks' slice 5 (2026-12-18). */
+	int32 HitBeingAnnouncedAsTheWearers = -1;
 
 	/** See `SetHitBeingAnnouncedCritMultiplier`. Issue #3258 (2026-12-11). */
 	float HitBeingAnnouncedCritMultiplier = 0.0f;

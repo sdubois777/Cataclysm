@@ -321,6 +321,12 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5, two flags read on the actor whose hit it is, with no
+    # skill tags, because the rules are of the hit rather than of one skill and the rows that grant them name none.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmChanceRolls.cpp',
+     'FName(RuleStat), FGameplayTagContainer(), 0.0f'):
+        "whether a hit's attacker holds a rule of the hit's chance rolls, read where a chance is rolled or an ailment "
+        "is about to be applied; the rule is the same for every blow, target and skill, so none is handed over",
     # THE NEW-CODE DRAWBACKS' SLICE 1 (2026-12-18): D1-1, D1-2 and D3-4, three flags or figures read with the skill's
     # own tags and nothing else, each as a rule of one use rather than of a blow's damage.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',

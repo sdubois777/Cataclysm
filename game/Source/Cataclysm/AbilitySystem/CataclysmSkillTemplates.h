@@ -2382,7 +2382,7 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	void NoteBlowLanded(AActor* Target, const FVector& Where,
-						bool bFromBehind = false);
+						bool bFromBehind = false, bool bCritical = false);
 
 	/** How many cooldowns this buff has returned. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
