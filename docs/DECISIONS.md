@@ -53,7 +53,12 @@ A Risen's hit is 0.20 of the boss's and falls with it. The headstones (10% of th
 
 ### Evidence
 
-Recorded when each is run, not before.
+- The whole Python suite at 94791d8f5: "12719 passed, 11 skipped in 1126.47s"; JUnit tests 12730, failures 0, errors 0, skipped 11. `ruff check .`: all checks passed.
+- Python guard proofs (`tools/prove_guard.py`, in a `git archive` copy): the damage table's 0.053 broken to 0.08 PROVED, failing `test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage` and `test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1`, restored 67 passed; the health table's 1.75 broken to 5.0 PROVED, failing `test_every_arena_boss_holds_the_designed_multiple_of_its_health`, restored 67 passed.
+- The Unreal window on 63af44e1d (development 618563197 merged), 2026-12-18, on 5.8: the build succeeded, 117 actions, 107 files compiled. `Cataclysm.ArenaContributions.EveryArenaBossHoldsItsTiersMultiplesOfItsRungsHealthAndDamage`: "1 tests performed, 1 succeeded, 0 failed"; its line read, for example, Death's boss at tier 1, rung 5: built 1932.5 health and 105.51 damage, holds 3381.9 and 5.59 (x1.75 and x0.053), and at tier 2: built 3823.3 and 853.35, holds 19116.5 and 853.35 (x5 and x1). The test world's floor scores lower than a real arena, so these are not the figures a player meets. `Cataclysm.ArenaContributions.`: 15 of 15.
+- Three C++ guard proofs (`prove_cpp_guard`, each failing that test with the break in and passing it restored), all PROVED: tier 1 health applied as tier 2's five; the tier 1 damage multiple not applied; tier 2 health read as 1.75.
+- The whole Unreal run: "7834 tests performed, 7834 succeeded, 0 failed", the registered figure (development 618563197's 7834, this change adding none); "Test saves: 1464 written and deleted, 0 left behind".
+- Not proved: nobody has played it. The 1.75 and the 0.053 are arithmetic fitted to one fight; the 0.915 let-through was measured on ranged and damage-over-time blows only.
 
 ---
 
