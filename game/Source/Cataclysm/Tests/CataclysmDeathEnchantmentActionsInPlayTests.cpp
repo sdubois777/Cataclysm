@@ -465,11 +465,13 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 	using namespace CataclysmDeathActionsInPlayTest;
 	// `Berserker_twoh_012` Seismic Slam, its own row, one point: "When you attack at maximum Fervour, the shockwave from
 	// the attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." The row is
-	// the line `smite_line_by_hit` on `first_hit_dealt`, 8 metres, wielding two hands and attacking at full Fervour. A
+	// the line `smite_line_by_hit` on `first_hit_of_an_attack` (moved from `first_hit_dealt` on 2026-12-18: the owner,
+	// "yes, every attack at max fervour"), 8 metres, wielding two hands and attacking at full Fervour. A
 	// possessed War player wielding a Greataxe swings a 3 metre melee strike over a creature beside the line; one stands on
 	// the line 6 metres ahead, past the swing, and one 10 metres ahead, past the line's 8. At full Fervour the one on the
 	// line takes 30% of the hit. THE CONTROLS: the one past 8 metres takes nothing; and the same swing in a fresh world at
-	// half Fervour lays no line.
+	// half Fervour lays no line. AND A SECOND SWING ON THE SAME CREATURE, the pool set again first, lays a second line: 30%
+	// of both hits at full Fervour, nothing at half.
 	struct FSeismicSlamCase
 	{
 		bool bUsable = false;
@@ -477,6 +479,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		float Hit = 0.0f;
 		float OnTheLine = 0.0f;
 		float PastTheLine = 0.0f;
+		float HitAfterTwo = 0.0f;
+		float OnTheLineAfterTwo = 0.0f;
 	};
 	const auto Swing = [this](bool bAtFullFervour) -> FSeismicSlamCase
 	{
@@ -498,8 +502,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		Allocation.Add(FName(TEXT("Berserker_twoh_012")), 1);
 		Berserker.State->SetPassiveAllocation(Allocation, TArray<FName>());
 		Berserker.Equipment->RefreshAttributes(Berserker.System);
-		const TArray<FCataclysmPoolAction> Slams = Berserker.ActionsOn(TEXT("first_hit_dealt"));
-		if (!TestEqual(TEXT("set-up: Seismic Slam hands over one action on a first hit"), Slams.Num(), 1)
+		const TArray<FCataclysmPoolAction> Slams = Berserker.ActionsOn(TEXT("first_hit_of_an_attack"));
+		if (!TestEqual(TEXT("set-up: Seismic Slam hands over one action on an attack's first hit"), Slams.Num(), 1)
 			|| !TestTrue(TEXT("set-up: a line sized by the hit"),
 						 Slams[0].Nearby == ECataclysmNearbyAction::SmiteLineByHit)
 			|| !TestEqual(TEXT("set-up: 30% for its one point"), Slams[0].Percent, 30.0f, 0.001f)
@@ -541,6 +545,11 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		Case.Hit = DeathActionsInPlayLost(Beside);
 		Case.OnTheLine = DeathActionsInPlayLost(OnTheLine);
 		Case.PastTheLine = DeathActionsInPlayLost(PastTheLine);
+		Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+												  bAtFullFervour ? Most : 0.5f * Most);
+		Strike->SwingOnce();
+		Case.HitAfterTwo = DeathActionsInPlayLost(Beside);
+		Case.OnTheLineAfterTwo = DeathActionsInPlayLost(OnTheLine);
 		Case.bUsable = true;
 		return Case;
 	};
@@ -553,6 +562,7 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		return false;
 	}
 	TestEqual(TEXT("control: at half Fervour no shockwave reaches the line"), Half.OnTheLine, 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor from a second swing at half Fervour"), Half.OnTheLineAfterTwo, 0.0f, 0.01f);
 
 	const FSeismicSlamCase Full = Swing(/*bAtFullFervour=*/true);
 	if (!TestTrue(TEXT("set-up: the full Fervour case ran"), Full.bUsable)
@@ -564,6 +574,12 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 	TestEqual(TEXT("the shockwave takes 30% of the hit from the one on the line 6 metres ahead"), Full.OnTheLine,
 			  0.3f * Full.Hit, 0.5f);
 	TestEqual(TEXT("control: and nothing from the one 10 metres ahead, past 8"), Full.PastTheLine, 0.0f, 0.01f);
+	if (TestTrue(TEXT("set-up: the second swing at full Fervour takes health from the same creature again"),
+				 Full.HitAfterTwo > Full.Hit + 1.0f))
+	{
+		TestEqual(TEXT("the second swing on the same creature lays a second line: 30% of both hits"),
+				  Full.OnTheLineAfterTwo, 0.3f * Full.HitAfterTwo, 1.0f);
+	}
 	return true;
 }
 
