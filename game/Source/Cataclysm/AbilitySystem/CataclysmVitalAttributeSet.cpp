@@ -1612,7 +1612,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// the coordinating session. Until then it was spent by "the hit it made critical" (the Death trees' slice
 			// C4d1, 2026-11-25), which was the same hit while a charge was certain. Under a cap a charge's hit can fail
 			// its roll, and a charge kept would roll again on every hit, and Brim's, which lasts until used, would
-			// never be spent under "You never deal critical strikes", leaving its +5% damage per point on for good.
+			// never be spent under "You never deal critical strikes", leaving its 5% increased damage on for good.
 			// LANDED: not evaded, and a blow with damage (`Resolve` returns before the critical step for either).
 			// ABLE TO CRIT: a damage over time tick or a minion's blow never spends one, so play with no cap is
 			// unchanged. The first of a skill's hits to resolve spends it, so the others are rolled as usual.
