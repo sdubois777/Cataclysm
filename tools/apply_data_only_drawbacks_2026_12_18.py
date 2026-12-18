@@ -49,16 +49,18 @@ WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
+    NEGATIVE_COLUMNS,
     RulingError,
     _headers,
     _Plan,
     _row_after_the_last,
     _rows_where,
     enchantment_key,
+    take_out_rows,
 )
 
 #: THE DRAWBACK LIST BY POSITION, as the generator reads it: F to J, and the drawback's set in L.
-NEGATIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, NEGATIVE_SET = 6, 7, 8, 9, 10, 12
+NEGATIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, NEGATIVE_SET = NEGATIVE_COLUMNS
 DRAWBACK_TYPE = "Generic"
 
 
@@ -196,31 +198,9 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
 
 
 def take_out(path: pathlib.Path) -> None:
-    """Put a workbook back as it stood before this script, for tests. A copy missing the rows is refused.
-
-    `take_out_rows` in the base script handles the benefit list only, so the drawbacks are taken out here: each
-    drawback's cells F to J and L cleared, and its effect rows deleted."""
-    book = openpyxl.load_workbook(path)
-    sheet = book["Enchantments"]
-    for each in DRAWBACKS:
-        found = [row for row in range(2, sheet.max_row + 1)
-                 if isinstance(sheet.cell(row, NEGATIVES).value, str)
-                 and enchantment_key("Negative", sheet.cell(row, NEGATIVES).value) == each.key]
-        if len(found) != 1:
-            raise RulingError(f"Enchantments: {len(found)} rows are named {each.key}; cannot take the drawbacks out")
-        for column in (NEGATIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, NEGATIVE_SET):
-            sheet.cell(found[0], column).value = None
-    effects = book["Enchantment Effects"]
-    column = _headers(effects)["Enchantment"]
-    gone = []
-    for each in DRAWBACKS:
-        found = _rows_where(effects, column, each.key)
-        if len(found) != len(each.effects):
-            raise RulingError(f"Enchantment Effects: {len(found)} rows hold {each.key}; cannot take the drawbacks out")
-        gone.extend(found)
-    for row in sorted(gone, reverse=True):
-        effects.delete_rows(row)
-    book.save(path)
+    """Put a workbook back as it stood before this script, for tests. A copy missing the rows is refused: each
+    drawback's cells F to J and L are cleared, and its effect rows deleted."""
+    take_out_rows(path, [(each.key, len(each.effects)) for each in DRAWBACKS], "the drawbacks", kind="Negative")
 
 
 def main(argv: list[str] | None = None) -> int:

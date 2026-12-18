@@ -167,6 +167,8 @@ def _row_after_the_last(sheet, column: int, reserved: set[int], empty_columns: t
 
 #: THE ENCHANTMENTS SHEET BY POSITION, as the generator reads it: benefits in A to E, the benefit's set in K.
 POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET = 1, 2, 3, 4, 5, 11
+#: THE DRAWBACK LIST BESIDE IT: drawbacks in F to J, the drawback's set in L.
+NEGATIVE_COLUMNS = (6, 7, 8, 9, 10, 12)
 
 
 def _enchantments(book, plan: _Plan) -> None:
@@ -230,9 +232,12 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     return plan.report
 
 
-def take_out_rows(path: pathlib.Path, rows: list[tuple[str, int]], what: str) -> None:
+def take_out_rows(path: pathlib.Path, rows: list[tuple[str, int]], what: str, kind: str = "Positive") -> None:
     """Take benefits and their effect rows out of a workbook, for tests: `rows` holds each benefit's row name and how
     many effect rows it has. Every skill enchantment script's `take_out` calls this.
+
+    `kind="Negative"` takes drawbacks out instead, from columns F to J and their set in L, the generator's drawback
+    list (2026-12-18, the first script to write drawbacks).
 
     BY ROW NAME, NOT BY SENTENCE. A benefit is found where the generator's row name for its sentence is the one given,
     as its effect rows are found by their Enchantment cell. The row name is built from the sentence's first
@@ -243,15 +248,17 @@ def take_out_rows(path: pathlib.Path, rows: list[tuple[str, int]], what: str) ->
     A copy that does not hold exactly one benefit of each name, with every effect row, is refused rather than half
     undone; the message ends "cannot take <what> out". The benefits' cells are cleared and the effect rows deleted.
     """
+    columns = {"Positive": (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET),
+               "Negative": NEGATIVE_COLUMNS}[kind]
     book = openpyxl.load_workbook(path)
     sheet = book["Enchantments"]
     for key, _ in rows:
         found = [row for row in range(2, sheet.max_row + 1)
-                 if isinstance(sheet.cell(row, POSITIVES).value, str)
-                 and enchantment_key("Positive", sheet.cell(row, POSITIVES).value) == key]
+                 if isinstance(sheet.cell(row, columns[0]).value, str)
+                 and enchantment_key(kind, sheet.cell(row, columns[0]).value) == key]
         if len(found) != 1:
             raise RulingError(f"Enchantments: {len(found)} rows are named {key}; cannot take {what} out")
-        for column in (POSITIVES, KIND, WEIGHT, TAGS, ROLLS_DOWN, POSITIVE_SET):
+        for column in columns:
             sheet.cell(found[0], column).value = None
     effects = book["Enchantment Effects"]
     column = _headers(effects)["Enchantment"]
