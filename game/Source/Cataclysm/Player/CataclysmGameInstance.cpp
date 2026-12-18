@@ -549,6 +549,35 @@ bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold,
 	return Instance != nullptr && Instance->BankGold(State->GetPartition(), Gold) != nullptr;
 }
 
+bool UCataclysmGameInstance::EarnGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter,
+										 int64& OutPaid)
+{
+	bOutIntoTheCharacter = false;
+	OutPaid = 0;
+	if (Gold <= 0)
+	{
+		return false;
+	}
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+
+	// "YOU GAIN NO GOLD": the earning is settled and pays nothing. True, so a sale still goes through.
+	const int64 Paid = State->GoldAfterGain(Gold);
+	if (Paid <= 0)
+	{
+		return true;
+	}
+	if (!AddGoldFor(WorldContext, Paid, bOutIntoTheCharacter))
+	{
+		return false;
+	}
+	OutPaid = Paid;
+	return true;
+}
+
 bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutFromTheCharacter)
 {
 	bOutFromTheCharacter = false;
@@ -916,6 +945,14 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 		return false;
 	}
 
+	// A PILE IS AN EARNING (drawbacks slice 2): what the character's `gold_gain` keeps, before the debt. One that gains
+	// no gold takes the pile and is paid nothing, and repays nothing, since nothing was gained to repay it with.
+	Gold = State->GoldAfterGain(Gold);
+	if (Gold <= 0)
+	{
+		return true;
+	}
+
 	// THE DEBT FIRST, THEN THE BALANCE, in one place so the two change together (D3).
 	if (State->GetPartition().bSoloSelfFound)
 	{
@@ -1075,8 +1112,11 @@ void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext,
 		const FCataclysmEmpireTreeDailyIncome Income = UCataclysmEmpireTree::DailyIncomeFor(
 			EmpireTreePlayerBonusesFor(Paying), UCataclysmEmpireTree::EmpireStateFor(DayRun), Day, Held,
 			UCataclysmDropRoll::GoldScaleFor(DayRun.DifficultyTier));
+		// AN EARNING, so the character's `gold_gain` applies (drawbacks slice 2): one that gains no gold is paid nothing.
 		bool bIntoTheCharacter = false;
-		const bool bPaid = Income.Total() > 0 && AddGoldFor(Paying, Income.Total(), bIntoTheCharacter);
+		int64 IncomePaid = 0;
+		const bool bPaid = Income.Total() > 0 && EarnGoldFor(Paying, Income.Total(), bIntoTheCharacter, IncomePaid)
+			&& IncomePaid > 0;
 
 		// AND SOVEREIGN LOANS' PART OF A DEBT, AFTER THE DAY'S INCOME (slice 6e, D4).
 		bool bRepaidFromTheCharacter = false;
@@ -1094,7 +1134,7 @@ void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext,
 		UE_LOG(LogCataclysm, Log, TEXT("Day %d: the empire upgrade tree paid %lld gold (Pax Imperialis %lld, Wealth "
 									   "Interest %lld, Tax Collection %lld, Trade Routes %lld), and %lld of a debt was "
 									   "repaid."),
-			   Day, bPaid ? Income.Total() : 0, Income.Pax, Income.Interest, Income.Tax, Income.Trade, Repaid);
+			   Day, IncomePaid, Income.Pax, Income.Interest, Income.Tax, Income.Trade, Repaid);
 	};
 
 	// AND ECONOMIC BAILOUT'S FEE, all or nothing, with no credit, and the log saying why when it is not paid (V9).

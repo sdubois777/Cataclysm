@@ -124,10 +124,11 @@ def test_only_a_pickup_pays_a_debt_down_and_the_day_takes_its_part_after_the_inc
         "an account's pickup does not pay the debt before the balance")
     wire = body(instance, "void UCataclysmGameInstance::WireTheRunToTheBalance(", "CataclysmGameInstance.cpp")
     day = wire[wire.index("Run->OnDayPassed ="):]
-    income, repaid = day.find("AddGoldFor(Paying, Income.Total(), bIntoTheCharacter)"), day.find("RepayTheDaysPartFor(")
+    income, repaid = day.find("EarnGoldFor(Paying, Income.Total(), bIntoTheCharacter, IncomePaid)"), day.find("RepayTheDaysPartFor(")
     assert -1 < income < repaid, "the day does not pay its income whole and then take Sovereign Loans' part (D3, D4)"
     clear = body(code(MODE), "void ACataclysmDungeonGameMode::PayTheTreesClearGold(", "CataclysmDungeonGameMode.cpp")
-    assert "AddGoldFor(" in clear and "AddPickedUpGoldFor(" not in clear, "a clear's payout pays a debt down (D3)"
+    # AN EARNING SINCE DRAWBACKS SLICE 2 (2026-12-18), so `gold_gain` applies; still not a pickup, so no debt is repaid.
+    assert "EarnGoldFor(" in clear and "AddPickedUpGoldFor(" not in clear, "a clear's payout pays a debt down (D3)"
 
 
 def test_the_purchase_counts_the_credit_and_gives_none_while_anything_is_owed() -> None:
