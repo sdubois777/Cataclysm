@@ -93,10 +93,14 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_DoTs_deal_double_damage_to_you"),
 			TEXT("Chest|20261204|0|Positive_Each_active_gadget_increases_your_evasion_chance|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),
-			TEXT("Chest|20261204|2|Positive_When_your_class_resource_is_above_75_all_skill|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
+			// RE-RECORDED 2026-12-18 by Fervour slice A, from that window's draw. It drew "When your class resource is
+			// above 75%..." until the row was renamed "When your Fervour is above...". The draw sorts its candidates
+			// by name (`OutCandidates.Sort(FNameLexicalLess())`), and the new name sorts after "When your energy
+			// shield..." where the old one sorted before it, so the same random number lands on the energy shield row.
+			TEXT("Chest|20261204|2|Positive_When_your_energy_shield_fully_recharges_release|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
 			TEXT("Chest|20261204|3|Positive_You_take_10_20_less_damage_from_bleeding|Negative_You_have_20_less_hp"),
 			TEXT("Chest|7331|0|Positive_Damage_absorbed_by_your_energy_shield_is_convert|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
-			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_class_re"),
+			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
 			TEXT("Chest|7331|2|Positive_Consecutive_blocks_within_3_seconds_each_block_5|Negative_You_have_10_20_less_chance_to_evade"),
 			TEXT("Chest|7331|3|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Spell_damage_ignores_20_40_of_your_armor"),
 			TEXT("Weapon|2882|0|Positive_Your_special_ability_has_20_40_increased_area|Negative_Lose_5_15_attack_speed"),
@@ -117,8 +121,8 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Belt|2882|3|Positive_Every_20_seconds_all_your_skill_cooldowns_are_in|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
 			TEXT("Belt|20261204|0|Positive_Blocking_an_attack_restores_3_6_of_your_maximu|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Belt|20261204|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_Critical_strikes_have_a_20_35_chance_to_trigge"),
-			TEXT("Belt|20261204|2|Positive_When_your_class_resource_hits_zero_all_skill_co|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
-			TEXT("Belt|20261204|3|Positive_When_your_class_resource_hits_zero_instantly_re|Negative_You_cannot_regenerate_HP_above_50_of_your_maxim"),
+			TEXT("Belt|20261204|2|Positive_When_your_Fervour_hits_zero_all_skill_cooldowns|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Belt|20261204|3|Positive_When_your_Fervour_hits_zero_instantly_restore_2|Negative_You_cannot_regenerate_HP_above_50_of_your_maxim"),
 			TEXT("Belt|7331|0|Positive_Blocked_attacks_restore_1_3_of_your_maximum_ma|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
 			TEXT("Belt|7331|1|Positive_Gadgets_have_40_70_increased_HP|Negative_Debuffs_applied_to_you_last_30_50_longer"),
 			TEXT("Belt|7331|2|Positive_Your_block_chance_is_increased_by_10_20|Negative_Strike_skills_cost_5_10_of_your_current_HP_to"),

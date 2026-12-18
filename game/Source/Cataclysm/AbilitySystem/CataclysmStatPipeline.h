@@ -1297,7 +1297,7 @@ enum class ECataclysmStatCondition : uint8
 	 * The class resource is STRICTLY ABOVE that share of its maximum. Issue
 	 * #1981.
 	 *
-	 * "When your class resource is above 75%, all skills cost 20%-40% less mana"
+	 * "When your Fervour is above 75%, all skills cost 20%-40% less mana"
 	 * is the row. `ConditionValue` IS A PERCENTAGE of the maximum and the
 	 * comparison is strictly above, the boundary `HealthAbovePercent` draws for
 	 * the same word.

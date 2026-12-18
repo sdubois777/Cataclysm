@@ -7247,7 +7247,7 @@ CONDITIONS = {
     # the threshold both hold. One instant wide, and said rather than hidden.
     "moved_within_seconds": (0.0, 60.0, "a number of seconds"),
 
-    # "When your class resource is above 75%, all skills cost 20%-40% less mana"
+    # "When your Fervour is above 75%, all skills cost 20%-40% less mana"
     # is `class_resource_above` with 75. Issue #1981.
     #
     # A SHARE AND NOT A COUNT OF POINTS. Classes do not share a maximum, so a row
@@ -20379,7 +20379,7 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
         return []
 
     # AND A FLAT ROW IN THE PASSIVE SHEET, since issue #1833's rows-only batch.
-    # "Your class resource decays twice as fast" doubles the Fervour decay, and
+    # "Your Fervour decays twice as fast" doubles the Fervour decay, and
     # the one thing that supplies a decay rate is a passive node's flat row,
     # `Ravager_basic_spine_000` at 5 a second. A doubling is a multiplier on
     # that base, which is the case this check exists to allow.
