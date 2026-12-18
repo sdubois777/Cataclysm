@@ -17,6 +17,10 @@ WHAT IT MAKES, under `/Game/Interface`:
     F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
     F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
 
+    T_CraftFrame_...     one frame texture for each fill, edge colour and width a frame uses, made the first time and
+                         loaded after that, under `/Game/Interface/Frames`. Each is a ring round a centre that a Box
+                         brush draws with exact pixels. Crafting screen slice 2b; `framed` says why.
+
 AND IT DELETES `WBP_Forge`, the forge's first, unstyled screen, which `tools/generate_interface_assets.py` made. Its
 C++ class now binds widgets that asset does not have, so it would no longer compile.
 
@@ -58,6 +62,11 @@ PIECE_PARENT = "CataclysmCraftPiece"
 PIECE_ASSET = "WBP_CraftPiece"
 LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
+
+# THE FRAME TEXTURES' FOLDER, and their side in pixels: `UCataclysmWidgetAuthoring::FrameTextureSize`, which is a
+# brush's default image size. A Python test checks the two numbers agree.
+FRAME_DIR = "/Game/Interface/Frames"
+FRAME_TEXTURE_SIZE = 32
 
 # THE FORGE'S FIRST SCREEN, which this replaces and deletes.
 RETIRED_ASSET = "WBP_Forge"
@@ -202,17 +211,37 @@ def solid(colour_value):
     return brush
 
 
-def framed(fill, edge, width):
-    """A square-cornered box: one colour inside, a frame of `width` pixels of another along its edge."""
+def hex_of(name):
+    """A colour of the specification's, by name, as its six hex digits."""
+    return spec.COLOURS.get(name) or spec.HOVER_COLOURS[name]
+
+
+def frame_texture_name(fill, edge, width, opacity=1.0):
+    """The frame texture's asset name, which says everything it holds: `T_CraftFrame_0A0F12_4A525C_2_94`."""
+    name = "T_CraftFrame_{}_{}_{}".format(hex_of(fill), hex_of(edge), width)
+    return name if opacity >= 1.0 else "{}_{}".format(name, round(opacity * 100))
+
+
+def framed(fill, edge, width, opacity=1.0):
+    """A square-cornered box: the colour `fill` inside, at `opacity`, and a frame of `width` pixels of the colour `edge`.
+
+    DRAWN FROM A FRAME TEXTURE, NOT A ROUNDED BOX'S OUTLINE (crafting screen slice 2b). The rounded-box shader smooths
+    the outline's outer pixel even with no corner radius: the slice 2a captures drew the card's 1-pixel frame `#3B424B`
+    for `#4A525C`, the panel's outer pixel `#3A414A`, and the confirm's `#564A37` for `#6B5A42`, while lines drawn with
+    a plain brush were exact. A Box brush over `UCataclysmWidgetAuthoring.create_frame_texture`'s texture, with a margin
+    of `width` texture pixels on every side at the brush's default image size, which is the texture's size, draws each
+    edge exactly `width` pixels of the edge colour and stretches the centre. The texture is made once per name and
+    loaded after that; its name says its colours and width, so a changed colour makes a new one."""
+    name = frame_texture_name(fill, edge, width, opacity)
+    texture = authoring.create_frame_texture(FRAME_DIR, name, hex_of(fill), hex_of(edge), width, opacity)
+    if texture is None:
+        raise SystemExit("Could not make the frame texture {}/{}. The editor log says why.".format(FRAME_DIR, name))
+    edge_share = width / float(FRAME_TEXTURE_SIZE)
     brush = unreal.SlateBrush()
-    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.ROUNDED_BOX)
-    brush.set_editor_property("tint_color", unreal.SlateColor(fill))
-    outline = unreal.SlateBrushOutlineSettings()
-    outline.set_editor_property("corner_radii", unreal.Vector4(0.0, 0.0, 0.0, 0.0))
-    outline.set_editor_property("color", unreal.SlateColor(edge))
-    outline.set_editor_property("width", float(width))
-    outline.set_editor_property("rounding_type", unreal.SlateBrushRoundingType.FIXED_RADIUS)
-    brush.set_editor_property("outline_settings", outline)
+    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.BOX)
+    brush.set_editor_property("resource_object", texture)
+    brush.set_editor_property("margin", unreal.Margin(edge_share, edge_share, edge_share, edge_share))
+    brush.set_editor_property("tint_color", unreal.SlateColor(unreal.LinearColor(1.0, 1.0, 1.0, 1.0)))
     return brush
 
 
@@ -241,9 +270,9 @@ def plain_button(button):
     """The mocks' `.btn.plain`: the lifted face and the edge's frame."""
     frame = spec.BUTTON_FRAME
     style_button(button,
-                 framed(colour("lift"), colour("edge"), frame),
-                 framed(colour("plain_hover"), colour("edge"), frame),
-                 framed(colour("panel"), colour("edge"), frame),
+                 framed("lift", "edge", frame),
+                 framed("plain_hover", "edge", frame),
+                 framed("panel", "edge", frame),
                  unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
                                spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
 
@@ -252,9 +281,9 @@ def confirm_button(button):
     """The mocks' `.btn`: the confirm's warm face and frame."""
     frame = spec.BUTTON_FRAME
     style_button(button,
-                 framed(colour("confirm_face"), colour("confirm_edge"), frame),
-                 framed(colour("confirm_hover"), colour("confirm_edge"), frame),
-                 framed(colour("panel"), colour("confirm_edge"), frame),
+                 framed("confirm_face", "confirm_edge", frame),
+                 framed("confirm_hover", "confirm_edge", frame),
+                 framed("panel", "confirm_edge", frame),
                  unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
                                spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
 
@@ -339,7 +368,7 @@ def make_craft_piece():
     stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
     ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
-    ground.set_editor_property("background", framed(colour("lift"), colour("edge"), spec.PIECE_FRAME))
+    ground.set_editor_property("background", framed("lift", "edge", spec.PIECE_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
 
     row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
@@ -415,7 +444,7 @@ def make_crafting_screen():
     # THE PANEL: 94% of the inventory's panel colour, a two-pixel frame of its edge colour.
     panel = add(blueprint, unreal.Border, "Panel", "Backdrop")
     panel.set_editor_property("background",
-                              framed(colour("panel", spec.PANEL_OPACITY), colour("edge"), spec.PANEL_FRAME))
+                              framed("panel", "edge", spec.PANEL_FRAME, spec.PANEL_OPACITY))
     frame = spec.PANEL_FRAME
     panel.set_padding(unreal.Margin(spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame,
                                     spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame))
@@ -482,7 +511,7 @@ def make_crafting_screen():
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
-    card.set_editor_property("background", framed(colour("card"), colour("edge"), spec.CARD_FRAME))
+    card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
     # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what

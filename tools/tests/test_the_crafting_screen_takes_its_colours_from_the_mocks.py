@@ -101,6 +101,12 @@ def test_the_generator_names_only_the_specifications_colours() -> None:
         if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "style_text"
         and len(node.args) > 3 and isinstance(node.args[3], ast.Constant)
     }
+    # A FRAME NAMES ITS FILL AND EDGE COLOURS, `framed("card", "edge", ...)`, since crafting screen slice 2b.
+    asked |= {
+        argument.value for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "framed"
+        for argument in node.args[:2] if isinstance(argument, ast.Constant)
+    }
     known = set(spec.COLOURS) | set(spec.HOVER_COLOURS)
     assert len(asked) >= 8, f"Read only {sorted(asked)} from the generator; read how it names colours."
     assert asked <= known, f"The generator asks for colours the specification lacks: {sorted(asked - known)}"
