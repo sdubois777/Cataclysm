@@ -331,6 +331,7 @@ def rule(blueprint, name, parent, thickness, colour_name):
 
 H_FILL = unreal.HorizontalAlignment.H_ALIGN_FILL
 H_RIGHT = unreal.HorizontalAlignment.H_ALIGN_RIGHT
+H_CENTRE = unreal.HorizontalAlignment.H_ALIGN_CENTER
 JUSTIFY_RIGHT = unreal.TextJustify.RIGHT
 V_FILL = unreal.VerticalAlignment.V_ALIGN_FILL
 V_CENTRE = unreal.VerticalAlignment.V_ALIGN_CENTER
@@ -488,7 +489,13 @@ def make_craft_line():
         if number > 1:
             pad(box, left=spec.PIP_GAP)
         pip = add(blueprint, unreal.Image, f"Pip{number}", f"PipBox{number}")
-        pip.set_editor_property("brush", solid(colour("pip_empty")))
+        # THE BRUSH IS WHITE AND THE IMAGE'S OWN COLOUR IS THE PIP'S COLOUR, because Slate multiplies the two and the
+        # C++ sets only the image's colour (`UCataclysmCraftLine`, ink for a known tier, `pip_empty` for the rest).
+        # Until the forge's mock comparison of 2026-12-18 the brush was `pip_empty` too: a known tier drew ink times
+        # `pip_empty`, a grey of about (56, 62, 70), and an unknown one `pip_empty` squared, nearly black -- the
+        # colours the owner's capture of the Learned tab shows, where the mock draws white and grey.
+        pip.set_editor_property("brush", solid(unreal.LinearColor(1.0, 1.0, 1.0, 1.0)))
+        pip.set_editor_property("color_and_opacity", colour("pip_empty"))
     align(rule(blueprint, "LineRule", "LineStack", spec.LINE_RULE, "lift"), horizontal=H_FILL)
 
     finish(blueprint, parent, LINE_ASSET)
@@ -525,14 +532,24 @@ def panel_and_top(blueprint, title_words):
     layout.set_editor_property("anchors", unreal.Anchors(unreal.Vector2D(0.0, 0.0), unreal.Vector2D(1.0, 1.0)))
     layout.set_editor_property("offsets", unreal.Margin(0.0, 0.0, 0.0, 0.0))
     slot_of(backdrop).set_editor_property("layout_data", layout)
-    # THE PANEL'S DISTANCE FROM THE SCREEN'S EDGES, the mocks' 80 and 60 pixels at 1920 by 1080.
-    width, height = spec.SCREEN
-    backdrop.set_padding(unreal.Margin(spec.PANEL_LEFT, spec.PANEL_TOP,
-                                       width - spec.PANEL_LEFT - spec.PANEL_WIDTH,
-                                       height - spec.PANEL_TOP - spec.PANEL_HEIGHT))
+    # THE PANEL IS THE MOCKS' 1760 BY 960 ON ANY SCREEN, CENTRED, and made smaller only when the screen cannot hold it.
+    # Until the forge's mock comparison of 2026-12-18 the backdrop held the panel by a fixed margin of 80 and 60 from
+    # the screen's edges, which is the mocks' panel only at 1920 by 1080: on the owner's 2560 by 1080 screen the panel
+    # was 2400 wide and the actions column took almost twice the mocks' width. At 1920 by 1080 the centred panel sits
+    # at 80 and 60, where the margin put it. The scale box scales the panel down, never up, so a screen narrower than
+    # 16:9 shows all of it rather than cutting its edges off.
+    backdrop.set_padding(unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    panel_scale = add(blueprint, unreal.ScaleBox, "PanelScale", "Backdrop")
+    panel_scale.set_editor_property("stretch", unreal.Stretch.SCALE_TO_FIT)
+    panel_scale.set_editor_property("stretch_direction", unreal.StretchDirection.DOWN_ONLY)
+    align(panel_scale, horizontal=H_FILL, vertical=V_FILL)
+    panel_size = add(blueprint, unreal.SizeBox, "PanelSize", "PanelScale")
+    panel_size.set_width_override(float(spec.PANEL_WIDTH))
+    panel_size.set_height_override(float(spec.PANEL_HEIGHT))
+    align(panel_size, horizontal=H_CENTRE, vertical=V_CENTRE)
 
     # THE PANEL: 94% of the inventory's panel colour, a two-pixel frame of its edge colour.
-    panel = add(blueprint, unreal.Border, "Panel", "Backdrop")
+    panel = add(blueprint, unreal.Border, "Panel", "PanelSize")
     panel.set_editor_property("background",
                               framed("panel", "edge", spec.PANEL_FRAME, spec.PANEL_OPACITY))
     frame = spec.PANEL_FRAME
@@ -670,10 +687,15 @@ def make_crafting_screen():
     style_text(detail, "", spec.FONT_PX["note"], "grey", wrap=True)
     pad(detail, top=spec.HEADING_MARGIN_TOP)
 
-    # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them.
-    actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "Columns")
-    fill(actions)
-    pad(actions, left=spec.COLUMN_GAP)
+    # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them. IN A SIZE BOX, so the
+    # Learned tab can hold it at `spec.LEARNED_ACTIONS_COLUMN_WIDTH` (the owner, 2026-12-18): the C++ gives the box a
+    # width and an automatic slot there, and clears both on every other tab, where it fills the rest as here.
+    actions_box = add(blueprint, unreal.SizeBox, "ActionsColumnBox", "Columns")
+    fill(actions_box)
+    pad(actions_box, left=spec.COLUMN_GAP)
+    align(actions_box, vertical=V_FILL)
+    actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "ActionsColumnBox")
+    align(actions, horizontal=H_FILL, vertical=V_FILL)
     align(rule(blueprint, "ActionsRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     # THE COLUMN HEADER (`.colhead`), above the scroll box so it stays put; the C++ collapses it on a tab with no action,
     # which leaves the gap under the rule as it was.
@@ -701,9 +723,19 @@ def make_crafting_screen():
     add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE PREVIEW (`.preview`), as the merchant's: the chosen action and what it does, its residue and its cost, a grey
+    # key and its value; then what the days will bring (`.warn`). The C++ collapses the rows it does not use.
+    rows = add(blueprint, unreal.VerticalBox, "PreviewRows", "ActionsColumn")
+    pad(rows, top=spec.RESULT_PADDING_TOP)
+    preview_row(blueprint, "PreviewRow1", "PreviewKey1", "PreviewValue1")
+    preview_row(blueprint, "PreviewRow2", "PreviewKey2", "PreviewValue2")
+    preview_row(blueprint, "PreviewRow3", "PreviewKey3", "PreviewValue3")
+    warn = add(blueprint, unreal.TextBlock, "PreviewWarn", "ActionsColumn")
+    style_text(warn, "", spec.FONT_PX["warn"], "warn", wrap=True)
+    pad(warn, top=spec.WARN_MARGIN_TOP)
     message = add(blueprint, unreal.TextBlock, "MessageLabel", "ActionsColumn")
     style_text(message, "", spec.FONT_PX["preview"], "ink", wrap=True)
-    pad(message, top=spec.RESULT_PADDING_TOP)
+    pad(message, top=spec.WARN_MARGIN_TOP)
 
     cancel_and_confirm(blueprint, "ActionsColumn", "Choose an action to see what it costs")
 

@@ -13,6 +13,16 @@ void UCataclysmCraftActionRow::SetRow(const FCataclysmCraftRow& Row)
 	Gold = UCataclysmForgeLayout::RowGoldText(Row.Cost);
 	Days = UCataclysmForgeLayout::RowDaysText(Row.Cost);
 	Reason = Row.Cost.bCosted && !Row.Cost.bPossible ? Row.Cost.Refusal : FString();
+	// A ROW OF THE ADD-AN-AFFIX LIST (2026-12-18): its note in the material column's place and no cost, greyed when it
+	// cannot be chosen.
+	bGreyed = Row.bGreyed;
+	if (!Row.Note.IsEmpty() || Row.bGreyed)
+	{
+		Material = Row.Note;
+		Gold.Reset();
+		Days.Reset();
+		Reason.Reset();
+	}
 	SetChoice(Row.ButtonName, FText::FromString(Row.Label), Row.bChosen, /*bAvailable*/ true);
 }
 
@@ -65,7 +75,7 @@ void UCataclysmCraftActionRow::RefreshDisplay()
 
 	// THE WORDS IN THE INK, chosen or not, as the mocks draw them: the waiting row is marked by its ground. GREYED, with
 	// its columns, when the action cannot be done now (`.act.off`); the columns are otherwise the material colour.
-	const bool bRefused = !Reason.IsEmpty();
+	const bool bRefused = !Reason.IsEmpty() || bGreyed;
 	if (ChoiceLabel)
 	{
 		ChoiceLabel->SetColorAndOpacity(FSlateColor(bRefused ? Look::Greyed() : Look::Ink()));
@@ -84,7 +94,7 @@ void UCataclysmCraftActionRow::RefreshDisplay()
 	if (ReasonLabel)
 	{
 		ReasonLabel->SetText(FText::FromString(Reason));
-		ReasonLabel->SetVisibility(bRefused ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		ReasonLabel->SetVisibility(!Reason.IsEmpty() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 	if (RowGround)
 	{

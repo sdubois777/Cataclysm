@@ -93,6 +93,13 @@ TAB_GAP = 8
 TAB_PADDING_X, TAB_PADDING_Y = 18, 6
 TAB_UNDERLINE = 2
 COLUMN_WIDTHS = (380, 560)  # the pieces and the card; the actions take the rest
+# THE LEARNED TAB'S TWO RIGHT COLUMNS: its affix list in the card's place at 696 and its enchantment list at 560. THE
+# OWNER NAMED THE NARROW AFFIX LIST ON 2026-12-18, which outranks `5_learned.png`'s 560 for the affix list: at 560 the
+# longest affix names wrapped beside their pips. 380 + 28 + 696 + 28 + 560 is the panel's inside width, 1692. The C++
+# holds the same numbers (`CataclysmCraftingLook.h`), and `test_the_learned_tab_lists_each_affix_on_one_line.py` checks
+# both and that every affix name fits on one line at 696.
+LEARNED_CARD_COLUMN_WIDTH = 696
+LEARNED_ACTIONS_COLUMN_WIDTH = 560
 COLUMN_GAP = 28
 COLUMN_RULE = 1
 COLUMN_PADDING_TOP = 14

@@ -55,6 +55,14 @@ namespace CataclysmCraftingLook
 	/** The space over the Sell price line's rule (`.sum`'s `margin-top`). Crafting slice 5. */
 	constexpr float SumMarginTopPx = 6.0f;
 
+	/** THE CARD COLUMN'S WIDTH on every tab but Learned (`COLUMN_WIDTHS[1]` in `tools/crafting_screen_spec.py`), and the
+	 *  Learned tab's two right-hand columns: its affix list in the card's place, and its enchantment list. The owner
+	 *  named the narrow affix list on 2026-12-18, which outranks `5_learned.png`'s 560 (`LEARNED_CARD_COLUMN_WIDTH`,
+	 *  `LEARNED_ACTIONS_COLUMN_WIDTH` in the specification). Off the Learned tab the actions column fills the rest. */
+	constexpr float CardColumnPx = 560.0f;
+	constexpr float LearnedCardColumnPx = 696.0f;
+	constexpr float LearnedActionsColumnPx = 560.0f;
+
 	/** The space above a heading and under a row, in pixels: the mocks' `.head` margin and a row's gap. */
 	constexpr float HeadingGapPx = 10.0f;
 	constexpr float RowGapPx = 4.0f;

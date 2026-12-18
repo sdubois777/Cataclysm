@@ -66,4 +66,7 @@ private:
 	FString Gold;
 	FString Days;
 	FString Reason;
+
+	/** A row of the add-an-affix list that cannot be chosen: drawn greyed, with its note and no reason line. */
+	bool bGreyed = false;
 };
