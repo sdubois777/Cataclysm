@@ -4,6 +4,8 @@
 
 #include "Cataclysm.h"
 #include "Containers/Ticker.h"
+#include "HAL/Event.h"
+#include "HAL/PlatformProcess.h"
 #include "Dom/JsonObject.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "JsonObjectConverter.h"
@@ -442,6 +444,56 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 
 	return true;
 }
+
+#if WITH_AUTOMATION_TESTS
+namespace CataclysmSaveStorageHold
+{
+	/** The event the holding task waits on, and the task, while a test holds the writes. */
+	struct FHold
+	{
+		FCriticalSection Lock;
+		FEvent* Gate = nullptr;
+		UE::Tasks::FTask Holding;
+	};
+
+	FHold& Hold()
+	{
+		static FHold Shared;
+		return Shared;
+	}
+}
+
+void FCataclysmSaveStorage::HoldTheWritesForATest()
+{
+	CataclysmSaveStorageHold::FHold& H = CataclysmSaveStorageHold::Hold();
+	FScopeLock HoldGuard(&H.Lock);
+	if (H.Gate != nullptr)
+	{
+		return;
+	}
+	FEvent* Gate = FPlatformProcess::GetSynchEventFromPool(/*bIsManualReset=*/true);
+	H.Gate = Gate;
+	FWritesInFlight& Writes = WritesInFlight();
+	FScopeLock WritesGuard(&Writes.Lock);
+	H.Holding = Writes.Pipe.Launch(UE_SOURCE_LOCATION, [Gate]() { Gate->Wait(); }, UE::Tasks::ETaskPriority::Default,
+								   UE::Tasks::EExtendedTaskPriority::None, UE::Tasks::ETaskFlags::DoNotRunInsideBusyWait);
+}
+
+void FCataclysmSaveStorage::ReleaseTheWritesForATest()
+{
+	CataclysmSaveStorageHold::FHold& H = CataclysmSaveStorageHold::Hold();
+	FScopeLock HoldGuard(&H.Lock);
+	if (H.Gate == nullptr)
+	{
+		return;
+	}
+	H.Gate->Trigger();
+	H.Holding.Wait();
+	FPlatformProcess::ReturnSynchEventToPool(H.Gate);
+	H.Gate = nullptr;
+	H.Holding = UE::Tasks::FTask();
+}
+#endif
 
 bool FCataclysmSaveStorage::HasAWriteInFlight(const FString& SlotName)
 {

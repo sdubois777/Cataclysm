@@ -10,6 +10,7 @@
 #include "Misc/CoreDelegates.h"
 #include "Misc/ScopeLock.h"
 #include "PlatformFeatures.h"
+#include "Save/CataclysmDurableFile.h"
 #include "Save/CataclysmSaveStorage.h"
 #include "Save/CataclysmSaveWriter.h"
 #include "SaveGameSystem.h"
@@ -92,6 +93,8 @@ namespace CataclysmTestSaves
 			}
 			S.bSummaryLogged = true;
 		}
+		// A SLOT A TEST'S END KEPT NOTED, STILL BEING WRITTEN THEN, is deleted here if it can be, before the line is logged.
+		FCataclysmTestSaves::DeleteWhatTheTestWrote(UCataclysmSaveWriter::UserIndex);
 		UE_LOG(LogCataclysm, Display, TEXT("%s"), *TheRunSoFar(UCataclysmSaveWriter::UserIndex));
 	}
 }
@@ -126,7 +129,7 @@ bool FCataclysmTestSaves::IsNoted(const FString& SlotName)
 	return S.Noted.Contains(SlotName);
 }
 
-TArray<FString> FCataclysmTestSaves::DeleteWhatTheTestWrote(int32 UserIndex)
+TArray<FString> FCataclysmTestSaves::DeleteWhatTheTestWrote(int32 UserIndex, double WaitSeconds)
 {
 	CataclysmTestSaves::FState& S = CataclysmTestSaves::State();
 	TArray<FString> Noted;
@@ -135,21 +138,71 @@ TArray<FString> FCataclysmTestSaves::DeleteWhatTheTestWrote(int32 UserIndex)
 		Noted = S.Noted.Array();
 		S.Noted.Reset();
 	}
+	// WRITES IN FLIGHT FINISH FIRST, as every test's own `Delete` waits for them: ONE WAIT FOR ALL THE NOTED SLOTS, and a
+	// copy waits on its slot's writes, since `HasAWriteInFlight` knows writes by the slot they were asked for.
+	const auto WrittenAs = [](const FString& Name)
+	{
+		for (const TCHAR* Suffix : {FCataclysmDurableFile::PreviousSuffix, FCataclysmDurableFile::WritingSuffix})
+		{
+			if (Name.EndsWith(Suffix, ESearchCase::CaseSensitive))
+			{
+				return Name.LeftChop(FCString::Strlen(Suffix));
+			}
+		}
+		return Name;
+	};
+	const auto StillWriting = [&Noted, &WrittenAs]()
+	{
+		TArray<FString> Writing;
+		for (const FString& Name : Noted)
+		{
+			if (FCataclysmSaveStorage::HasAWriteInFlight(WrittenAs(Name)))
+			{
+				Writing.AddUnique(WrittenAs(Name));
+			}
+		}
+		return Writing;
+	};
+	const double Started = FPlatformTime::Seconds();
+	TArray<FString> Writing = StillWriting();
+	TArray<FString> WaitedFor = Writing;
+	while (!Writing.IsEmpty() && FPlatformTime::Seconds() < Started + WaitSeconds)
+	{
+		FPlatformProcess::Sleep(0.01f);
+		Writing = StillWriting();
+	}
+	const double Waited = FPlatformTime::Seconds() - Started;
+	if (Waited > SlowWaitSeconds)
+	{
+		WaitedFor.Sort();
+		UE_LOG(LogCataclysm, Display, TEXT("The test-save clean-up waited %.2f s for the writes to %s%s."), Waited,
+			   *FString::Join(WaitedFor, TEXT(", ")), Writing.IsEmpty() ? TEXT("") : TEXT(" and stopped waiting"));
+	}
+
 	TArray<FString> Deleted;
+	TArray<FString> KeptNoted;
 	for (const FString& Slot : Noted)
 	{
-		// WRITES IN FLIGHT FINISH FIRST, as every test's own `Delete` waits for them.
-		const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
-		while (FCataclysmSaveStorage::HasAWriteInFlight(Slot) && FPlatformTime::Seconds() < GiveUpAt)
+		// A SLOT STILL BEING WRITTEN STAYS NOTED: its write would land after this and leave it. A later test's end, or
+		// the session's, deletes it.
+		if (Writing.Contains(WrittenAs(Slot)))
 		{
-			FPlatformProcess::Sleep(0.01f);
+			KeptNoted.Add(Slot);
+			continue;
 		}
 		if (UGameplayStatics::DoesSaveGameExist(Slot, UserIndex) && UGameplayStatics::DeleteGameInSlot(Slot, UserIndex))
 		{
 			Deleted.Add(Slot);
 		}
 	}
+	if (!KeptNoted.IsEmpty())
+	{
+		KeptNoted.Sort();
+		UE_LOG(LogCataclysm, Display, TEXT("The test-save clean-up kept %s noted, still being written after %.2f s."),
+			   *FString::Join(KeptNoted, TEXT(", ")), Waited);
+	}
 	FScopeLock Guard(&S.Lock);
+	S.Noted.Append(KeptNoted);
 	S.WrittenAndDeleted += Deleted.Num();
 	return Deleted;
 }
