@@ -2,6 +2,50 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The Cataclysmic Forge and the merchant screen match the approved mocks, and every scrolling list ends its text 24 units before the scroll bar
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`), and the rows they show (`Interface/CataclysmCraftPiece.cpp`, `Interface/CataclysmCraftActionRow.cpp`).
+- The look constants (`Interface/CataclysmCraftingLook.h`) and their Python copy (`tools/crafting_screen_spec.py`).
+- The generator of the six crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes (`game/Content/Interface/WBP_Craft*.uasset`, `WBP_Merchant.uasset`).
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+
+### Why
+
+The owner approved five crafting-screen mocks on 2026-12-16 and asked, on 2026-12-17, for the screens to be built to match them rather than as stand-ins. This change makes the forge's five tabs and the merchant's screen match them, and checks that by comparing captures of the running game with the mock images.
+
+On 2026-12-18 the owner read the Learned tab's affix list in a capture and reported: "It cuts off at, 'dismantle a piece that has it'. If that's the end of the sentence I'd expect some spacing at the end." The words were whole; they ended 5 pixels before the scroll bar at 2560 x 1080, so they looked cut.
+
+This is layout to an approved image, so no genre research applies. The 24-unit figure is a judgement by the coordinating session, not derived from another game.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | How wide is the Learned tab's affix list? | 696 units, with the enchantment list 560. | Owner, 2026-12-18 |
+| 2 | How far must a scrolling list's text end before its scroll bar? | At least 24 panel units, in every scrolling list of the forge's and the merchant's screens, not only the Learned tab. | Coordinating session, 2026-12-18, on the owner's report |
+| 3 | Where does that gap go? | On each row's words, inside the row's highlight, so a chosen row's highlight still reaches the scroll bar. Every highlight on both screens follows that one rule. | Coordinating session, 2026-12-18 |
+| 4 | May an enchantment's sentence wrap? | Yes, with no cap on lines, but nothing may be clipped: the row grows to hold every line. | Coordinating session, 2026-12-18 |
+| 5 | What blocks the pull request? | A capture whose gap is under 24 units at any measured size; any "FAILS" line in either comparison; a chosen highlight the comparison could not measure; fewer than 3 merchant tabs compared. | Coordinating session, 2026-12-18 |
+
+### What was found on the way
+
+- A button's content slot that the generator never set keeps the engine's default padding. That held every chosen piece's highlight 4 units short of the scroll bar, and 370 pixels wide against the mock's 380. Both the piece's and the action row's button slots are now set to 0.
+- The merchant's Sell "highlight" that the comparison measured at 334 pixels, then 304, was the grey note's text, read as a highlight because the capture chose no piece. The capture now chooses one, and the comparison counts a pixel row as a highlight only when it fills 90% of its span.
+
+### Proof
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeMockMatch.`, `ForgeAffixChange.`, `ForgeScreen.`, `Dismantle.`) at 650a7d497 | 40 performed, 40 succeeded |
+| Guard proofs P1 to P8 at 650a7d497 | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run at 650a7d497 | 7827 performed, 7827 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen highlight against the mocks | 378 pixels against 380 on all 5 forge tabs and all 3 merchant tabs |
+| The whole Python suite at 03085b21d | 12705 passed, 11 skipped |
+
+---
+
 ## 2026-12-18 — A hit's chance rolls can be made twice with the worse kept, and a non-critical hit can be refused every ailment (new-code drawbacks slice 5)
 
 **Affects:** the new `CataclysmChanceRolls` (`HitMayInflictAilments`, `RollsTwiceWorseKept`, `WorseOfTwo`, the console
