@@ -1566,7 +1566,13 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 
 	// THE WHOLE OF A BLOW THE SHIELD APPLIES TO, and none of one that bypasses it
 	// or of a bleed it does not take.
-	const float ShieldShare = !bBypassesShield && bShieldApplies ? 1.0f : 0.0f;
+	//
+	// AND NONE OF ANY BLOW FOR A SHIELD THAT PROTECTS MANA INSTEAD OF HEALTH. "Your energy shield protects your mana
+	// instead of your health" (D1-5, the new-code drawbacks' slice 4, 2026-12-18): health takes the blow and the
+	// shield is left whole. The blow is still damage taken, so the shield's wait restarts as before (Q10).
+	const float ShieldShare = !bBypassesShield && bShieldApplies
+			&& !UCataclysmRegeneration::EnergyShieldProtectsMana(Defender)
+		? 1.0f : 0.0f;
 	if (ShieldShare > 0.0f && Vitals->GetEnergyShield() > 0.0f)
 	{
 		const float Magic = Hit.bIsMagic ? 1.0f + SubtypeBonus / 100.0f : 1.0f;
