@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmProjectile.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -14,6 +15,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -433,3 +435,66 @@ CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsKillGoesOnTest,
 #undef CATACLYSM_HARROWER_LEAPS_TEST
 
 #endif // WITH_DEV_AUTOMATION_TESTS
+
+/**
+ * "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4, the new-code drawbacks' slice 5) REACHES THE LEAP'S OWN BLOW: the
+ * coordinating session ruled on 2026-12-18 that the leap is a hit of the thrower's (Q6), so its burn asks whether the
+ * leap's blow was critical. The throw is pinned critical and sets the host alight; the leap's blow is pinned not
+ * critical. A holder's leap sets the second enemy alight not at all, and a character without the stat sets it alight.
+ */
+CATACLYSM_HARROWER_LEAPS_TEST(FCataclysmHarrowerLeapsNonCriticalLeapOfAHolderSetsNothingAlightTest,
+	"Cataclysm.HarrowerLeaps.ANonCriticalLeapOfAHolderOfNonCriticalHitsInflictNoAilmentsSetsNothingAlight")
+{
+	using namespace CataclysmHarrowerLeapsTest;
+
+	const auto SecondAlight = [this](bool bHeld)
+	{
+		FHarrowerLeapsWorld Scope;
+		UWorld* World = Scope.World;
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		FHarrowerLeapsRig Rig(World, FVector::ZeroVector);
+		if (!Rig.IsUsable(*this))
+		{
+			return false;
+		}
+		Rig.System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 50.0f);
+		if (bHeld)
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::GearAffix;
+			Flat.Value = 1.0f;
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Flat};
+			Rig.System->SetStatInputs(MoveTemp(Inputs));
+		}
+		ACataclysmEnemyCharacter* Host = HarrowerLeapsEnemy(World, FVector(4.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Second = HarrowerLeapsEnemy(World, FVector(4.0f * M, 6.0f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: two enemies"), Host && Second))
+		{
+			return false;
+		}
+		{
+			const CataclysmTestWorld::FScopedCritRoll Critical(0.0f);
+			if (!TestTrue(TEXT("set-up: Harrower was thrown, released and landed"), Rig.Throw(World)))
+			{
+				return false;
+			}
+		}
+		TestTrue(TEXT("set-up: the critical throw set the host alight"), HarrowerLeapsAlight(Host));
+		const CataclysmTestWorld::FScopedCritRoll NotCritical(100.0f);
+		TestTrue(TEXT("set-up: the host dies"), UCataclysmSkillEffects::MarkDead(Host));
+		TestTrue(*FString::Printf(TEXT("set-up: the axe leapt to the second enemy: %.1f"), HarrowerLeapsTaken(Second)),
+			HarrowerLeapsTaken(Second) > 0.0f);
+		return HarrowerLeapsAlight(Second);
+	};
+
+	TestTrue(TEXT("CONTROL: without the stat the non-critical leap sets the second enemy alight"), SecondAlight(false));
+	TestFalse(TEXT("a holder's non-critical leap sets it alight not at all"), SecondAlight(true));
+	return true;
+}
