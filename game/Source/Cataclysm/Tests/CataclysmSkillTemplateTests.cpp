@@ -18020,6 +18020,92 @@ bool FCataclysmSkillCastFromWardPaysTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldPaysManaCostFirstTest,
+	"Cataclysm.HealingShieldDrawbacks.AShieldThatProtectsManaPaysASkillCostFirst",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Your energy shield protects your mana instead of your health" (D1-5, the new-code drawbacks' slice 4,
+ * 2026-12-18). H1, ruled by the coordinating session: the shield pays what it holds and mana the rest, and the cast
+ * is allowed when the two together cover the cost. Here, beside Cast from Ward, because a real skill is cast.
+ *
+ * Four casters, each casting the Heavy strike once, with the cost C read off the skill:
+ *  - with the row, mana C and shield C/2: the shield goes to nought and mana to C/2;
+ *  - with the row, mana C and no shield: mana pays all of it;
+ *  - with the row, mana C/4 and shield C/4: refused, and both pools are untouched;
+ *  - THE CONTROL, without the row, mana C and shield C/2: mana pays all of it and the shield is untouched.
+ */
+bool FCataclysmShieldPaysManaCostFirstTest::RunTest(const FString&)
+{
+	using namespace CataclysmSkillTest;
+	using namespace CataclysmCastFromWardTest;
+
+	UWorld* World = MakeWorld();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const auto HoldTheRow = [](FScopedFighter& Caster)
+	{
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = ECataclysmStatBucket::Flat;
+		Modifier.Source = ECataclysmModifierSource::GearAffix;
+		Modifier.Value = 1.0f;
+		TMap<FName, FCataclysmStatInputs> Stats;
+		FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(UCataclysmRegeneration::EnergyShieldProtectsManaStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Modifier};
+		Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
+	};
+
+	struct FCase
+	{
+		const TCHAR* Name;
+		bool bHeld;
+		float ManaShare;
+		float ShieldShare;
+		bool bCasts;
+		float ManaAfterShare;
+		float ShieldAfterShare;
+	};
+	const FCase Cases[] = {
+		{TEXT("with the row, mana C and shield C/2"), true, 1.0f, 0.5f, true, 0.5f, 0.0f},
+		{TEXT("with the row, mana C and no shield"), true, 1.0f, 0.0f, true, 0.0f, 0.0f},
+		{TEXT("with the row, mana C/4 and shield C/4"), true, 0.25f, 0.25f, false, 0.25f, 0.25f},
+		{TEXT("control: without the row, mana C and shield C/2"), false, 1.0f, 0.5f, true, 0.0f, 0.5f},
+	};
+
+	int32 Index = 0;
+	for (const FCase& Case : Cases)
+	{
+		const float Along = 100.0f * M * static_cast<float>(Index++);
+		FScopedFighter Caster(World, FVector(Along, 0, 0));
+		FScopedFighter Enemy(World, FVector(Along + 2 * M, 0, 0));
+		UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
+			Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
+		if (!Strike)
+		{
+			AddError(TEXT("Could not grant the strike."));
+			return false;
+		}
+		const float Cost = Strike->GetManaCost();
+		if (!TestTrue(FString::Printf(TEXT("The Heavy slot costs something (%.1f)"), Cost), Cost > 1.0f))
+		{
+			return false;
+		}
+		if (Case.bHeld)
+		{
+			HoldTheRow(Caster);
+		}
+		SetPools(Caster, Cost * Case.ManaShare, Cost * Case.ShieldShare);
+
+		TestEqual(FString::Printf(TEXT("%s: the cast %s"), Case.Name, Case.bCasts ? TEXT("goes off") : TEXT("is refused")),
+				  Activate(Caster, Strike), Case.bCasts);
+		TestEqual(FString::Printf(TEXT("%s: mana after"), Case.Name), Caster.Mana(), Cost * Case.ManaAfterShare, 0.01f);
+		TestEqual(FString::Printf(TEXT("%s: shield after"), Case.Name), ShieldOf(Caster),
+				  Cost * Case.ShieldAfterShare, 0.01f);
+	}
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardOnlyWhenShortTest,
 	"Cataclysm.Skills.CastFromWardTakesNothingFromTheShieldWhileManaIsEnough",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

@@ -870,6 +870,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmPlayerState::GoldAfterGain. Drawbacks slice 2, 2026-12-18:
 		// "You gain no gold".
 		TEXT("gold_gain"),
+		// The new-code drawbacks' slice 4, 2026-12-18. Three flags. "You recover health only through leech" and
+		// "Healing you receive arrives over 4 seconds instead of at once", read in UCataclysmRegeneration::TopUp;
+		// "Your energy shield protects your mana instead of your health", read by
+		// UCataclysmRegeneration::EnergyShieldProtectsMana in the damage resolution, the skill cost and
+		// UCataclysmRegeneration::LoseMana. No gameplay attribute and no base.
+		TEXT("health_recovered_only_from_leech"),
+		TEXT("healing_received_over_time"),
+		TEXT("energy_shield_protects_mana"),
 		// Increases to the experience every skill earns from a kill, read by
 		// ACataclysmPlayerState::SkillExperienceGainFactor with no skill tags.
 		// Issue #2803: the gem Of The Scholar, "Increases skill experience gain

@@ -18,6 +18,7 @@
 // mana. Issue #1067.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 // For the cooldown skip roll, drawn below 100. Issue #2201.
 #include "AbilitySystem/CataclysmPercentDraw.h"
 // For the character's level, which a skill's mana cost is figured at. Issue #2749.
@@ -639,6 +640,18 @@ FGameplayAttribute UCataclysmGameplayAbility::PoolPaying(
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+
+	// A SHIELD THAT PROTECTS MANA PAYS WITH IT. "Your energy shield protects your mana instead of your health" (D1-5,
+	// the new-code drawbacks' slice 4, 2026-12-18; H1 ruled by the coordinating session): the shield pays what it
+	// holds and mana the rest, so a mana cost is covered when the two together cover it. Still mana's cost:
+	// `ApplyCost` takes it through `UCataclysmRegeneration::LoseMana`, the shield first.
+	if (Pool == UCataclysmVitalAttributeSet::GetManaAttribute()
+		&& UCataclysmRegeneration::EnergyShieldProtectsMana(AbilitySystem)
+		&& AbilitySystem->GetNumericAttribute(Shield) + AbilitySystem->GetNumericAttribute(Pool) >= Cost)
+	{
+		return Pool;
+	}
+
 	if (Cataclysm && Pool == UCataclysmVitalAttributeSet::GetManaAttribute()
 		&& Cataclysm->StatForSkill(FName(CostPaidFromEnergyShieldStat),
 								   FGameplayTagContainer(), 0.0f) > 0.0f
@@ -820,7 +833,19 @@ void UCataclysmGameplayAbility::ApplyCost(
 	if (Pool.IsValid())
 	{
 		const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("skill cost"));
-		AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
+
+		// A MANA COST GOES THROUGH THE ONE HELPER THAT TAKES MANA, which takes it from the shield first for a
+		// character whose shield protects its mana (D1-5, 2026-12-18) and from mana alone for everyone else. What
+		// mana itself paid is what the two records below are of: "mana cost" is the mana actually taken from the mana
+		// pool (2026-10-23), so the shield's part owes nothing.
+		if (Pool == UCataclysmVitalAttributeSet::GetManaAttribute())
+		{
+			Charged = UCataclysmRegeneration::LoseMana(*AbilitySystem, Charged);
+		}
+		else
+		{
+			AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Charged);
+		}
 
 		// THE EDICT OF ABSTINENCE: A SHARE OF THE MANA JUST TAKEN, RECORDED AS AN AMOUNT, ONLY WHEN THE POOL PAYING WAS
 		// MANA. 2026-10-23, G7c. "Mana cost" is the mana actually taken from the mana pool, ruled 2026-10-23, so a cost
