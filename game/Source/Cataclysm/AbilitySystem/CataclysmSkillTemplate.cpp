@@ -91,6 +91,7 @@
 #include "GameplayTagsManager.h"
 #include "Items/CataclysmItem.h"
 #include "HAL/IConsoleManager.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
  * A character's health as a share of its maximum, for the War weapon skills' gated stagger (Executioner's Arc, issue
@@ -2331,11 +2332,12 @@ TArray<UGameplayAbility*> UCataclysmSkillTemplate::RunningSkillsOf(const AActor*
 int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  AActor* Target,
 											  const FVector& Where,
-											  bool bFromBehind)
+											  bool bFromBehind,
+											  bool bCritical)
 {
 	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
 	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
-	UCataclysmWaitingWeapon::LodgeOnBlow(Attacker, Target);
+	UCataclysmWaitingWeapon::LodgeOnBlow(Attacker, Target, bCritical);
 
 	const UAbilitySystemComponent* AbilitySystem =
 		UCataclysmTargeting::AbilitySystemOf(Attacker);
@@ -2363,7 +2365,7 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 		if (UCataclysmSelfBuffSkill* Buff =
 				Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
 		{
-			Buff->NoteBlowLanded(Target, Where, bFromBehind);
+			Buff->NoteBlowLanded(Target, Where, bFromBehind, bCritical);
 			++Told;
 		}
 	}
@@ -2648,7 +2650,8 @@ bool UCataclysmSkillTemplate::BlowLandedOn(const AActor* Target) const
 }
 
 int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
-												  float DurationScale) const
+												  float DurationScale,
+												  const TOptional<bool>& BlowWasCritical) const
 {
 	if (!IsValid(Target) || DurationScale <= 0.0f)
 	{
@@ -2678,9 +2681,30 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 		Laying = {Drawn};
 	}
 
+	// "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4): an effect that is an ailment of the table -- Cripple, Weaken,
+	// Shred among those a row names -- is laid by a holder only after a critical blow. The coordinating session ruled
+	// 2026-12-18 that the blow is this use's last resolved blow on this target, and that a record of another use or of
+	// no blow counts as not critical. A caller holding the blow's result hands it over instead.
+	bool bBlowWasCritical = false;
+	if (BlowWasCritical.IsSet())
+	{
+		bBlowWasCritical = BlowWasCritical.GetValue();
+	}
+	else if (const UCataclysmAbilitySystemComponent* Own =
+				 Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
+	{
+		bBlowWasCritical = Own->BlowOfUseWasCritical(UseNumber, Target);
+	}
+	const bool bMayLayAilments = CataclysmChanceRolls::HitMayInflictAilments(Self, bBlowWasCritical);
+
 	int32 Applied = 0;
 	for (const FGameplayTag& EffectTag : Laying)
 	{
+		if (!bMayLayAilments && UCataclysmAilments::KindWithTag(EffectTag))
+		{
+			continue;
+		}
+
 		const float Seconds = AppliedEffectSeconds(EffectTag) * DurationScale;
 		if (Seconds <= 0.0f)
 		{
@@ -4189,7 +4213,10 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// Wrath, the Spear's Held Fast and the Wand's Hex of Cinders.
 		//
 		// WHETHER IT HURT IS STILL NOT ASKED. Only whether it connected.
-		if (Params.bBurns && bLanded)
+		//
+		// A NON-CRITICAL BLOW OF A HOLDER OF "Non-critical hits cannot inflict ailments" SETS NOTHING ALIGHT: burn is an
+		// ailment of the table. The new-code drawbacks' slice 5, 2026-12-18 (D2-4).
+		if (Params.bBurns && bLanded && CataclysmChanceRolls::HitMayInflictAilments(Self, Resolved.bWasCritical))
 		{
 			UCataclysmSkillEffects::ApplyBurn(Self, Target, Dealt,
 											  /*bScalesWithInstigator=*/true,
@@ -4202,7 +4229,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// Support skill dealing nothing still lays it (#917); whether it connected is (#1156).
 		if (bLanded)
 		{
-			ApplyStatedAilmentTo(Self, Target, Resolved.DealtToHealth);
+			ApplyStatedAilmentTo(Self, Target, Resolved.DealtToHealth, Resolved.bWasCritical);
 			// AND THE WAR WEAPON SKILLS' MARKS, by the same rule (slice WS1, issue #2972), with the health the target had
 			// before the blow for a gated stagger, and an execute judged on what the blow left (slice WS4a).
 			ApplyStatedHitMarksTo(Self, Target, HealthShareBeforeBlow);
@@ -4230,7 +4257,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// skills' blows.
 		if (Dealt > 0.0f && bLanded)
 		{
-			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind);
+			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical);
 		}
 
 		// AND COUNTED FOR THE FERVOUR IT EARNS, by the same test: the blow
@@ -4242,7 +4269,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// THE RIDERS A LANDED BLOW CARRIES TO ITS TARGET: A SHOVE, A STUN, FORCED MOVEMENT AND A KNOCKDOWN THIS
 		// CHARACTER CARRIES. In `LayTheLandedBlowsHolds` since 2026-11-17, so a fired projectile's contact reaches the
 		// same code rather than a copy of it (issue #2580). The reasons for each, and their order, are written there.
-		if (bLanded && LayTheLandedBlowsHolds(Self, Target, Dealt))
+		if (bLanded && LayTheLandedBlowsHolds(Self, Target, Dealt, Resolved.bWasCritical))
 		{
 			Pinned.Add(Target);
 		}
@@ -4567,8 +4594,14 @@ bool UCataclysmSkillTemplate::StatesStunAsItsEffect() const
 }
 
 void UCataclysmSkillTemplate::ApplyStunTo(AActor* Self, AActor* Target,
-										 float DamageDealt) const
+										 float DamageDealt, bool bCritical) const
 {
+	// A STUN IS AN AILMENT OF THE TABLE, so a non-critical blow of a holder of "Non-critical hits cannot inflict
+	// ailments" stuns nothing (D2-4; the coordinating session's Q6). The new-code drawbacks' slice 5, 2026-12-18.
+	if (!CataclysmChanceRolls::HitMayInflictAilments(Self, bCritical))
+	{
+		return;
+	}
 	// A ROW STATING NO DURATION STUNS NOTHING, which is every row but four,
 	// AND THAT IS NOT CHECKED HERE. `ApplyStun` opens with the same test, so
 	// an early return beside it is a check that cannot fail: breaking it
@@ -4584,7 +4617,7 @@ void UCataclysmSkillTemplate::ApplyStunTo(AActor* Self, AActor* Target,
 									  DamageDealt, StatesStunAsItsEffect());
 }
 
-bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt) const
+bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt, bool bCritical) const
 {
 	if (!IsValid(Self) || !IsValid(Target))
 	{
@@ -4657,7 +4690,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// nothing it carries arrives either. A blow armour stopped dead still
 	// stuns, because armour answers whether it hurt rather than whether it
 	// landed.
-	ApplyStunTo(Self, Target, Dealt);
+	ApplyStunTo(Self, Target, Dealt, bCritical);
 
 	// AND SO IS FORCED MOVEMENT, FOR THE SAME REASON KNOCKBACK IS. Nine rows
 	// across the Spear, the Warhammer and the Whip state one of the five
@@ -4722,12 +4755,12 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	return bPinned;
 }
 
-bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt) const
+bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical) const
 {
 	// THE HOLDS FIRST AND THE NAMED EFFECTS AFTER, the order a Strike keeps: `HitTargets` lays the first on each blow
 	// and `SwingOnce` the second once the blows are dealt, so a Shred never lowers the resistance its own blow met.
-	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt);
-	ApplyNamedEffectsTo(Target);
+	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
+	ApplyNamedEffectsTo(Target, /*DurationScale=*/1.0f, TOptional<bool>(bCritical));
 
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
 	// Nail, "the nail stays in: for every nail an enemy carries, your critical strike chance against it is 5% higher, up
@@ -4768,8 +4801,13 @@ float UCataclysmSkillTemplate::PayHitFervourFor(AActor* Firer, float& StatedPaid
 	return UCataclysmFervour::GainStated(UCataclysmTargeting::AbilitySystemOf(Firer), Offered);
 }
 
-bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth) const
+bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth, bool bCritical) const
 {
+	// "Non-critical hits cannot inflict ailments" (D2-4). The new-code drawbacks' slice 5, 2026-12-18.
+	if (!CataclysmChanceRolls::HitMayInflictAilments(Self, bCritical))
+	{
+		return false;
+	}
 	if (Params.Ailment.IsEmpty() || !IsValid(Self) || !IsValid(Target))
 	{
 		return false;
@@ -4798,21 +4836,24 @@ bool UCataclysmSkillTemplate::ApplyStatedAilmentTo(AActor* Self, AActor* Target,
 	}
 	// AND THE WAR WEAPON SKILLS' CHANCE AND MAGNITUDE (slice WS1, issue #2972): a chance below 100 rolls per blow, and the
 	// ailment lands at the row's magnitude, 1 by default, which is the magnitude every row had before.
-	if (!StatedAilmentChanceLands(Params.AilmentChancePercent))
+	if (!StatedAilmentChanceLands(Params.AilmentChancePercent, Self))
 	{
 		return false;
 	}
 	return UCataclysmAilments::Apply(Self, Target, *Kind, /*Magnitude=*/FMath::Max(0.0f, Params.AilmentMagnitude), this);
 }
 
-bool UCataclysmSkillTemplate::StatedAilmentChanceLands(float ChancePercent)
+bool UCataclysmSkillTemplate::StatedAilmentChanceLands(float ChancePercent, const AActor* HitOf)
 {
 	if (ChancePercent >= 100.0f)
 	{
 		return true;
 	}
+	// DRAWN TWICE, THE HIGHER KEPT, for a blow of a holder of "Chance rolls on your hits are made twice and the worse
+	// result kept" (D2-5): the ailment lands when the draw is below the chance. The new-code drawbacks' slice 5.
 	const float Pinned = CVarCataclysmSkillAilmentRoll.GetValueOnAnyThread();
-	return (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < ChancePercent;
+	return CataclysmChanceRolls::WorseOfTwo(HitOf, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f))
+		< ChancePercent;
 }
 
 float UCataclysmSkillTemplate::HealthShareOf(const AActor* Who)

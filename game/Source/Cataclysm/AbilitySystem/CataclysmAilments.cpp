@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
@@ -150,11 +151,15 @@ namespace
 		return FString(Kind.DataName) + TEXT(".Magnitude");
 	}
 
-	/** The roll one chance is compared with: pinned, or drawn. */
-	float AilmentRoll()
+	/**
+	 * The roll one chance is compared with: pinned, or drawn. Drawn a second time, the higher kept, for a hit of a
+	 * holder of "Chance rolls on your hits are made twice and the worse result kept" (D2-5): an ailment lands when the
+	 * roll is below its chance, so the higher draw is the worse one. `HitOf` is null for a roll that is no one's hit.
+	 */
+	float AilmentRoll(const AActor* HitOf)
 	{
 		const float Pinned = CVarAilmentRoll.GetValueOnAnyThread();
-		return Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+		return CataclysmChanceRolls::WorseOfTwo(HitOf, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 	}
 }
 
@@ -474,8 +479,13 @@ const FCataclysmAilmentKind* UCataclysmAilments::ApplyRandomDebuff(
 
 int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 										   AActor* Defender, float DealtToHealth, float Landed,
-										   bool bIsBlunt, bool bCritical)
+										   bool bIsBlunt, bool bCritical, const AActor* HitOf)
 {
+	// "Non-critical hits cannot inflict ailments" (D2-4). The new-code drawbacks' slice 5, 2026-12-18.
+	if (!CataclysmChanceRolls::HitMayInflictAilments(HitOf, bCritical))
+	{
+		return 0;
+	}
 	// WHAT LANDED, the shield's part included (the owner's ruling of 2026-11-26). The stun below still reads the
 	// health figure against its own tenth, and a bleed asks for health of its own.
 	if (!BlowCanCarryAnAilment(Defender, Landed))
@@ -497,12 +507,14 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 		}
 	}
 	return RollChancesOn(Chances, Spec.GetContext().GetInstigator(), Defender, DealtToHealth, bIsBlunt, bCritical,
-						 Spec.GetContext().GetAbilityInstance_NotReplicated());
+						 Spec.GetContext().GetAbilityInstance_NotReplicated(), /*LaidByAMinion=*/nullptr,
+						 /*RolledForAHitOf=*/HitOf);
 }
 
 int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
 										float DealtToHealth, bool bIsBlunt, bool bCritical,
-										const UGameplayAbility* Skill, const FCataclysmLaidByAMinion* LaidByAMinion)
+										const UGameplayAbility* Skill, const FCataclysmLaidByAMinion* LaidByAMinion,
+										const AActor* RolledForAHitOf)
 {
 	if (!IsValid(Defender))
 	{
@@ -536,7 +548,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 			// compared with the roll exactly as it was.
 			const bool bStunIsCertain =
 				Chance >= UCataclysmDamageCalculation::StunChanceCap;
-			if (Chance > 0.0f && (bStunIsCertain || AilmentRoll() < Chance)
+			if (Chance > 0.0f && (bStunIsCertain || AilmentRoll(RolledForAHitOf) < Chance)
 				&& UCataclysmSkillEffects::ApplyStun(Applier, Defender, Seconds,
 					DealtToHealth, /*bStunIsDesigned=*/false))
 			{
@@ -592,7 +604,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		float& LentSlot = Lender ? Lender->AilmentIncreasePercentLentByCritical : Unlent;
 		TGuardValue<float> LendsIt(LentSlot, Lent);
 		// AND HOW A MINION'S OWN CHANCE IS PRICED, when it is one (issue #3098, Part 6); null for every other roll.
-		if ((Chance >= ChanceCap || AilmentRoll() < Chance)
+		if ((Chance >= ChanceCap || AilmentRoll(RolledForAHitOf) < Chance)
 			&& Apply(Applier, Defender, Kind, Magnitude, Skill, NAME_None, /*Seconds=*/0.0f,
 					 /*SkillTagsWithNoSkill=*/nullptr, /*SkillRowWithNoSkill=*/NAME_None, LaidByAMinion))
 		{

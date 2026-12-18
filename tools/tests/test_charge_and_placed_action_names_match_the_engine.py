@@ -1293,9 +1293,9 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
                      r"&& UCataclysmStrikeSkill::AHeldSwingForbids\(", regeneration)
     assert re.search(r"if \(ChancePercent <= 0\.0f \|\| ChancePercent >= 100\.0f\)\s*\{\s*return true;\s*\}"
                      r".*?return Roll < ChancePercent;", engine, re.S)
-    assert re.search(r"return Action\.Pool != ClassResourcePoolName \|\| ChancePercentComesUp\(Action\.ChancePercent\);",
+    assert re.search(r"return Action\.Pool != ClassResourcePoolName \|\| ChancePercentComesUp\(Action\.ChancePercent, HitOf\);",
                      engine)
-    assert re.search(r"if \(!PoolActionChanceComesUp\(Action\)\)\s*\{\s*continue;\s*\}\s*"
+    assert re.search(r"if \(!PoolActionChanceComesUp\(Action, HitOfTheWearer\)\)\s*\{\s*continue;\s*\}\s*"
                      r"ApplyPoolAction\(Action, EventTags, EventAmount\);\s*NoteTriggerFired\(Action\);", engine)
     assert re.search(r"else if \(PoolActionChanceComesUp\(Action\)\)\s*\{\s*ApplyPoolAction\(Action, nullptr, 0\.0f\);",
                      engine)
@@ -1344,7 +1344,7 @@ def test_a_doubled_evasion_and_an_unbroken_poison_are_recorded_and_read() -> Non
     seconds of the lookup's target. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"if \(Listed\.bNextHitCriticalTwice && Listed\.Event == Event\s*&& PoolActionAllowed\(Listed, "
-                     r"EventTags, EventTarget\).*?&& ChancePercentComesUp\(Listed\.ChancePercent\)\)\s*\{\s*"
+                     r"EventTags, EventTarget\).*?&& ChancePercentComesUp\(Listed\.ChancePercent, HitOfTheWearer\)\)\s*\{\s*"
                      r"bCriticalStrikesTwice = true;", engine, re.S)
     assert re.search(r"if \(Action\.bNextHitCriticalTwice\)\s*\{\s*continue;\s*\}\s*if \(Action\.bNextHitCritical\)",
                      engine)
@@ -1780,7 +1780,8 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
                      r"\s*\}", engine)
     assert "? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;" in engine
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
-    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical\);", vitals)
+    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
+                     r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)
     assert re.search(r"UCataclysmSkillEffects::ApplyDirectDamage\(Interposer, Guard, Hit\.Damage, Taken\);\s*"
                      r"Hit\.Damage = 0\.0f;", vitals)
     ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")
