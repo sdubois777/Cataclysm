@@ -1107,8 +1107,9 @@ bool FCataclysmForgeScreenGeneratedAssetTest::RunTest(const FString&)
  * CRAFTING SCREEN SLICE 2b: every action row shows what its press asks. On the generated screen, the upgrade's row shows
  * the stone it takes with the count held, the gold and the days, read from the same quote the press uses: the first
  * press asks for that gold and those days, and lifts the row's ground. With no stone held the row is greyed with its
- * refusal under it, and the press gives the same refusal. The column header shows over a tab with actions and not over
- * the Learned tab's. Prints "ACTION ROWS".
+ * refusal under it, and the press gives the same refusal. An Exalted piece's Reroll and Perfect rows are greyed with the
+ * press's own refusal. The column header shows over a tab with actions and not over the Learned tab's. Prints
+ * "ACTION ROWS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenActionRowsTest,
 	"Cataclysm.ForgeScreen.EveryActionRowShowsTheCostItsPressAsks",
@@ -1230,13 +1231,50 @@ bool FCataclysmForgeScreenActionRowsTest::RunTest(const FString&)
 	TestEqual(TEXT("the press gives the row's refusal"), Screen->MessageText(), Reason);
 	TestFalse(TEXT("and asks for no second press"), Screen->IsConfirmWaiting());
 
+	// AN EXALTED PIECE'S REROLL AND PERFECT ROWS ARE GREYED WITH THE PRESS'S OWN REFUSAL (empire tree slices 6 and 7):
+	// every affix on it reads at its maximum times 1.5 whatever its roll, so the plan refuses both; a raise is not refused
+	// for it. Flat armour at tier 4, rolled half way, so both are offered.
+	FCataclysmItem Exalted = PlainOf(TEXT("Head_Helm"), 3, 40.0f);
+	FCataclysmRolledAffix Armour;
+	Armour.Affix = FName(TEXT("Stat_Flat_armor"));
+	Armour.Tier = 4;
+	Armour.Roll = 0.5f;
+	Exalted.Affixes.Add(Armour);
+	Exalted.bExalted = true;
+	const int32 ExaltedCell = Bag->AddItem(Exalted);
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(ExaltedCell)));
+	FString ExaltedReasons;
+	for (const FCataclysmForgeAffixAction& Action : UCataclysmForgeLayout::AffixActionsFor(Exalted))
+	{
+		if (Action.Craft != ECataclysmForgeAffixCraft::RerollValue && Action.Craft != ECataclysmForgeAffixCraft::PerfectRoll)
+		{
+			continue;
+		}
+		const UCataclysmCraftActionRow* ExaltedRow = Screen->ActionRowForTests(Action.ButtonName);
+		if (!TestNotNull(FString::Printf(TEXT("set-up: '%s' is drawn as an action row"), *Action.Label), ExaltedRow))
+		{
+			continue;
+		}
+		const FString Said = ExaltedRow->ReasonShown();
+		TestTrue(FString::Printf(TEXT("**'%s' shows its reason**"), *Action.Label), ExaltedRow->IsReasonShown());
+		TestTrue(FString::Printf(TEXT("**'%s' says the piece is Exalted**"), *Action.Label),
+				 Said.StartsWith(TEXT("An Exalted piece")));
+		TestEqual(FString::Printf(TEXT("'%s' is greyed"), *Action.Label), ExaltedRow->ActionColourShown(), Look::Greyed());
+		Screen->ClickAffixActionForTests(Action.ButtonName);
+		TestEqual(FString::Printf(TEXT("**the press of '%s' gives the row's refusal**"), *Action.Label),
+				  Screen->MessageText(), Said);
+		TestFalse(TEXT("and asks for no second press"), Screen->IsConfirmWaiting());
+		ExaltedReasons += FString::Printf(TEXT(" [%s: %s]"), *Action.Label, *Said);
+	}
+	TestFalse(TEXT("set-up: a reroll or perfecting was offered on the Exalted piece"), ExaltedReasons.IsEmpty());
+
 	// THE LEARNED TAB OFFERS NO ACTION, so no header shows over it.
 	Screen->SelectTabForTests(ECataclysmCraftTab::Learned);
 	TestFalse(TEXT("no column header over the Learned tab"), Screen->IsActionHeaderShownForTests());
 
-	AddInfo(FString::Printf(TEXT("ACTION ROWS: '%s' | %s | %s | %s; asked '%s'; refused '%s'"), *Upgrade.ToString(),
-							*MaterialWords, *UCataclysmForgeLayout::RowGoldText(Quoted),
-							*UCataclysmForgeLayout::RowDaysText(Quoted), *Words, *Reason));
+	AddInfo(FString::Printf(TEXT("ACTION ROWS: '%s' | %s | %s | %s; asked '%s'; refused '%s'; Exalted:%s"),
+							*Upgrade.ToString(), *MaterialWords, *UCataclysmForgeLayout::RowGoldText(Quoted),
+							*UCataclysmForgeLayout::RowDaysText(Quoted), *Words, *Reason, *ExaltedReasons));
 	return true;
 }
 
