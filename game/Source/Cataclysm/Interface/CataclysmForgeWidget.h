@@ -5,8 +5,10 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Interface/CataclysmForgeLayout.h"
+#include "Styling/SlateBrush.h"
 #include "CataclysmForgeWidget.generated.h"
 
+class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
 class UCataclysmCraftLine;
@@ -48,8 +50,9 @@ class UVerticalBox;
  * THE LAYOUT IS `WBP_CraftingScreen`, the approved mocks built as a styled Widget Blueprint by
  * `tools/generate_crafting_screen_assets.py`, which rebuilds it on every run (`docs/DECISIONS.md`, 2026-12-17, the owner:
  * "I want these ones to be built the correct fancy way so they look good"). Every part this class fills is a
- * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab, shown empty until
- * the screen lists what has been learned.
+ * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab: the item slots in
+ * the pieces column, the chosen slot's affixes with their known tier in the card's place, and the enchantments learned
+ * in the actions column (`5_learned.png`).
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -161,6 +164,15 @@ public:
 	/** The card the screen holds for the piece chosen, as `UCataclysmForgeLayout::CardFor` made it. */
 	const FCataclysmCraftCard& Card() const { return ShownCard; }
 
+	/** WHAT THE LEARNED TAB SHOWS, for a test of the generated screen, read back from its widgets: the colour of the
+	 *  card's line at `Index`'s words, whether the card's frame is drawn, whether the confirm and Cancel are shown, and
+	 *  the words under the actions. The item slot whose affixes the tab lists. */
+	FLinearColor CardLineLeftColourForTests(int32 Index) const;
+	bool IsCardFrameShownForTests() const;
+	bool AreConfirmButtonsShownForTests() const;
+	FString MessageShownForTests() const;
+	FString LearnedSlot() const { return ChosenSlot; }
+
 	bool IsConfirmWaiting() const { return bUpgradeAsked || !PendingSocketAction.IsNone(); }
 	void ConfirmForTests() { HandleConfirmClicked(); }
 	void CancelForTests() { HandleCancelClicked(); }
@@ -185,6 +197,11 @@ protected:
 	 *  sections, one `WBP_CraftLine` each, filled at run time. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> CardName;
+
+	/** The card's framed ground. On the Learned tab its frame and ground are not drawn: the mock's middle column there
+	 *  is a list, not a card. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> CardFrame;
 
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> CardSub;
@@ -352,6 +369,15 @@ private:
 
 	/** The tab shown, its rows, and the confirm's cost and words. Crafting slice 1, issue #2919. */
 	ECataclysmCraftTab ShownTab = ECataclysmCraftTab::Forge;
+
+	/** THE LEARNED TAB: every affix with its known tier, the item slots they name, and the slot whose affixes are
+	 *  listed. The card frame's brush and padding as the Blueprint sets them, kept to put back off the Learned tab. */
+	TArray<FCataclysmLearnedAffix> ShownLearned;
+	TArray<FString> ShownSlots;
+	FString ChosenSlot;
+	FSlateBrush CardFrameBrush;
+	FMargin CardFramePadding;
+	bool bCardFrameKept = false;
 	TArray<FCataclysmCraftRow> ShownRows;
 	int64 PendingGold = 0;
 	int32 PendingDays = 0;

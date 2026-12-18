@@ -110,7 +110,7 @@ def test_every_bound_widget_of_a_piece_and_a_card_line_is_added_by_its_generator
     for headers, maker, floor in ((("CataclysmChoiceButton.h", "CataclysmCraftPiece.h"), "make_craft_piece",
                                    {"ChoiceButton", "ChoiceLabel", "WhereLabel", "PieceGround"}),
                                   (("CataclysmCraftLine.h",), "make_craft_line",
-                                   {"LeftLabel", "RightLabel", "LineRule"})):
+                                   {"LeftLabel", "RightLabel", "LineRule", "TierPips"})):
         bound = bound_names(*headers)
         assert floor <= set(bound), f"Read {bound} from {headers}; expected at least {sorted(floor)}."
         added = widgets_made_by(function(maker))

@@ -49,6 +49,9 @@ COLOURS = {
     # An enchantment's benefit and its drawback on the item card (`.ench`, `.neg`). Crafting screen slice 2a.
     "enchantment": "9FC3E0",
     "drawback": "C98A80",
+    # An empty pip of a learned affix's known tier, the Learned tab (`5_learned.png`), measured from the mock: the filled
+    # pips are the ink.
+    "pip_empty": "3A424C",
 }
 
 # THE PANEL'S OPACITY, `.panel`'s rgba(10,15,18,0.94). The inventory screen's PanelOpacity.
@@ -107,6 +110,11 @@ PIECE_FRAME = 1
 LINE_PADDING_Y = 6
 LINE_RULE = 1
 CARD_SUB_MARGIN_TOP, CARD_SUB_MARGIN_BOTTOM = 4, 12
+# A learned affix's known tier on the Learned tab: seven square pips, measured from `5_learned.png`: 10 pixels square,
+# 5 apart, and 12 from the words before them.
+PIP_COUNT = 7
+PIP_SIZE = 10
+PIP_GAP = 5
 
 # FONT SIZES, in pixels (`.title`, `.tab`, `.gold`, `.head`, `.piece`, `.row`, `.btn`, `.preview`, `.warn`).
 FONT_PX = {
