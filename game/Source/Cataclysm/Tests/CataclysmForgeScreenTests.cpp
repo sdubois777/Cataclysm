@@ -655,8 +655,14 @@ bool FCataclysmForgeScreenGreyedReasonsTest::RunTest(const FString&)
 			}
 			const FCataclysmCraftRow& Under = Rows[Heading + 1];
 			TestFalse(FString::Printf(TEXT("%s's row is greyed"), *Name), Under.bAvailable);
+			// THE LEARNED TAB'S ENCHANTMENTS, nothing learned: one greyed line counting those of the slot listed, and how
+			// they are learned. Its reason is for a slot with none to learn.
+			const int32 OnSlot = UCataclysmForgeLayout::LearnedEnchantmentsOn(
+				UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World), Screen->LearnedSlot()).Num();
 			TestEqual(FString::Printf(TEXT("%s's row says why"), *Name), Under.Label,
-					  UCataclysmForgeLayout::UnavailableReasonFor(Family, /*bHasChosen*/ false, /*bWorn*/ false));
+					  Family == ECataclysmCraftFamily::Learned && OnSlot > 0
+						  ? UCataclysmForgeLayout::UnlearnedEnchantmentsLine(OnSlot)
+						  : UCataclysmForgeLayout::UnavailableReasonFor(Family, /*bHasChosen*/ false, /*bWorn*/ false));
 			Seen += FString::Printf(TEXT(" [%s: %s]"), *Name, *Under.Label);
 		}
 	}
@@ -818,28 +824,39 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 	Taught.Add(OnFirst[1], 1);
 	State->SetOwnLearnedAffixTiers(Taught);
 
-	// TWO ENCHANTMENTS THAT MAY BE ON THE FIRST SLOT TAUGHT, AND ONE THAT NAMES ONLY OTHER SLOTS: the right-hand column
-	// lists the first two for that slot and never the third.
+	// TWO ENCHANTMENTS THAT MAY BE ON ONE SLOT TAUGHT, AND ONE THAT NAMES ONLY OTHER SLOTS: the right-hand column lists
+	// the first two for that slot and never the third. THE SLOT IS THE FIRST THAT SOME ENCHANTMENT DOES NOT NAME: the few
+	// that name slots all name Weapon, and the slots come in the affix table's order, which can put Weapon first.
 	const TArray<FCataclysmLearnedEnchantment> EveryEnchantment = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
 	const auto IsOn = [](const FCataclysmLearnedEnchantment& Each, const FString& Slot)
 	{
 		return Each.SlotTags.IsEmpty() || Each.SlotTags.Contains(Slot);
 	};
+	const FString* Found = Slots.FindByPredicate([&EveryEnchantment, &IsOn](const FString& Slot)
+		{
+			return EveryEnchantment.ContainsByPredicate(
+				[&IsOn, &Slot](const FCataclysmLearnedEnchantment& Each) { return !IsOn(Each, Slot); });
+		});
+	if (!TestNotNull(TEXT("set-up: some enchantment does not name some slot"), Found))
+	{
+		return false;
+	}
+	const FString EnchantmentSlot = *Found;
 	TArray<FName> TaughtEnchantments;
 	FString ElsewhereText;
 	for (const FCataclysmLearnedEnchantment& Each : EveryEnchantment)
 	{
-		if (IsOn(Each, Slots[0]) && TaughtEnchantments.Num() < 2)
+		if (IsOn(Each, EnchantmentSlot) && TaughtEnchantments.Num() < 2)
 		{
 			TaughtEnchantments.Add(Each.Positive);
 		}
-		else if (!IsOn(Each, Slots[0]) && ElsewhereText.IsEmpty())
+		else if (!IsOn(Each, EnchantmentSlot) && ElsewhereText.IsEmpty())
 		{
 			TaughtEnchantments.Add(Each.Positive);
 			ElsewhereText = Each.Text;
 		}
 	}
-	if (!TestEqual(TEXT("set-up: two enchantments on the first slot and one that names only other slots"),
+	if (!TestEqual(TEXT("set-up: two enchantments on that slot and one that names only other slots"),
 				   TaughtEnchantments.Num(), 3))
 	{
 		return false;
@@ -967,9 +984,17 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 		TestEqual(TEXT("and greyed"), Screen->ActionTextColourForTests(Rows.Num() - 1), CataclysmCraftingLook::Greyed());
 	};
 	CheckTheEnchantmentsOf(Slots[0]);
+
+	// THE SLOT THE ENCHANTMENTS WERE TAUGHT FOR: its two listed, and the one that names only other slots not.
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::LearnedSlotButtonNameFor(EnchantmentSlot));
+	TestEqual(TEXT("the enchantments' slot is listed"), Screen->LearnedSlot(), EnchantmentSlot);
+	CheckTheEnchantmentsOf(EnchantmentSlot);
+	TestTrue(TEXT("**its two learned enchantments are listed**"),
+			 Screen->RowsShown().FilterByPredicate([](const FCataclysmCraftRow& Row) { return Row.bListed; }).Num() == 2);
 	TestFalse(TEXT("**the enchantment that names only other slots is not listed**"),
 			  Screen->RowsShown().ContainsByPredicate([&ElsewhereText](const FCataclysmCraftRow& Row)
 													  { return Row.Label == ElsewhereText; }));
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::LearnedSlotButtonNameFor(Slots[0]));
 
 	// ANOTHER SLOT PRESSED: its affixes listed, and it chosen.
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::LearnedSlotButtonNameFor(Slots[1]));
@@ -987,8 +1012,8 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 				 UCataclysmForgeLayout::LearnedFooter());
 
 	AddInfo(FString::Printf(TEXT("LEARNED: %d slots, %s first with %d affixes (tiers 4, 1, then not learned); %s second; "
-								 "%d enchantments can be learned"),
-							Slots.Num(), *Slots[0], OnFirst.Num(), *Slots[1], EveryEnchantment.Num()));
+								 "%d enchantments can be learned; two taught for %s"),
+							Slots.Num(), *Slots[0], OnFirst.Num(), *Slots[1], EveryEnchantment.Num(), *EnchantmentSlot));
 	return true;
 }
 
