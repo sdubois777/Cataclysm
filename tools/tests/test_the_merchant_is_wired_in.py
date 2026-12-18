@@ -16,6 +16,19 @@ WHAT IS CHECKED:
      piece, and neither it, the sale nor the screen reads a difficulty tier or a gold pile;
   4. the empire map's "Merchant" button and the screen's Close call `ToggleMerchant`, and the controller counts the
      merchant's screen among the full screens.
+
+CRAFTING SLICE 5, buying and buying back (approved by the owner on 2026-12-17). The automation tests
+`Cataclysm.MerchantStock.`, `Cataclysm.MerchantBuy.`, `Cataclysm.MerchantBuyBack.` and `Cataclysm.MerchantSave.` drive
+the stock, the purchases and their saving as functions. What they cannot reach is the walk's end and start in a real
+level, and the order of each step against the record's writing, which the save writer gathers at the moment the bag
+changes. So:
+
+  5. a walk's end restocks before the trip to the capital, which writes the character record, at the tier the walk
+     was played at;
+  6. a walk's start empties the buy back list before the walk is entered and its record written;
+  7. buying and buying back refuse a full bag and too little gold before any gold moves, pay before the piece moves,
+     mark the stock or the list before the bag changes, and undo both if the bag refuses the piece;
+  8. a sale puts itself on the buy back list before the piece leaves the bag, and puts the list back if it cannot.
 """
 
 from __future__ import annotations
@@ -27,6 +40,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm"
 MERCHANT = SOURCE / "Items" / "CataclysmMerchant.cpp"
 SCREEN = SOURCE / "Interface" / "CataclysmMerchantWidget.cpp"
+DUNGEON = SOURCE / "Dungeon" / "CataclysmDungeonGameMode.cpp"
 
 
 def code(path: pathlib.Path) -> str:
@@ -89,3 +103,45 @@ def test_the_button_and_the_close_reach_the_controller() -> None:
     full = body(code(SOURCE / "Player" / "CataclysmPlayerController.cpp"),
                 "bool ACataclysmPlayerController::IsAFullScreenOpen(")
     assert "MerchantScreen" in full
+
+
+def in_order(text: str, *pieces: str) -> list[int]:
+    """Where each piece is in `text`, after asserting each is there once and they come in this order."""
+    places = []
+    for piece in pieces:
+        assert text.count(piece) == 1, f"expected {piece!r} once, found it {text.count(piece)} times"
+        places.append(text.index(piece))
+    assert places == sorted(places), f"expected in this order: {pieces!r}"
+    return places
+
+
+def test_a_walks_end_restocks_before_the_trip_writes_the_records() -> None:
+    back = body(code(DUNGEON), "bool ACataclysmDungeonGameMode::ReturnToTheCapital()")
+    in_order(back, "UCataclysmMerchant::RestockAfterAWalk(this, DifficultyTierIn(this));",
+             "TravelTo(UCataclysmCharacterSelectWidget::CapitalMap)")
+
+
+def test_entering_a_walk_empties_the_buy_back_list_before_the_record_is_written() -> None:
+    enter = body(code(DUNGEON), "bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()")
+    in_order(enter, "UCataclysmMerchant::ForgetSalesAtAWalksStart(",
+             "if (!EnterEmpireDungeon(DungeonId))",
+             "Writer->NoteTrigger(ECataclysmSaveTrigger::ChangedFloor);")
+
+
+def test_buying_and_buying_back_pay_before_the_piece_moves() -> None:
+    text = code(MERCHANT)
+    carry = body(text, "bool UCataclysmMerchant::PayAndCarry(")
+    in_order(carry, "UCataclysmGameInstance::SpendGoldFor(WorldContext, Price, bFromTheCharacter)", "Commit();",
+             "Bag->AddItem(Item) == INDEX_NONE", "Undo();",
+             "UCataclysmGameInstance::AddGoldFor(WorldContext, Price, bIntoTheCharacter);")
+    refusal = body(text, "FString UCataclysmMerchant::PaymentRefusal(")
+    in_order(refusal, "Bag->IsFull()", "Held < Price")
+    for signature in ("bool UCataclysmMerchant::Buy(", "bool UCataclysmMerchant::BuyBack("):
+        trade = body(text, signature)
+        in_order(trade, "RefusalNow(WorldContext)", "PaymentRefusal(WorldContext,", "PayAndCarry(WorldContext,")
+
+
+def test_a_sale_goes_on_the_buy_back_list_before_the_piece_leaves_the_bag() -> None:
+    sell = body(code(MERCHANT), "bool UCataclysmMerchant::Sell(")
+    in_order(sell, "RememberSale(*State, Item, Price);", "Bag->RemoveItemAt(CarriedSlot)",
+             "State->SetMerchantBuyBack(SalesBefore);")

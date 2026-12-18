@@ -15,6 +15,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmMerchant.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecord.h"
@@ -1993,6 +1994,29 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	TArray<FName> LearnedEnchantments;
+
+	/**
+	 * THE MERCHANT'S STOCK FOR THIS CHARACTER, and the tier it was rolled at (0: never rolled). Crafting slice 5.
+	 * `ACataclysmPlayerState::GetMerchantStock`. Every character's, whatever its lethality mode.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as tier 0, no stock yet, and the merchant rolls a first one
+	 * when the screen opens (`UCataclysmMerchant::EnsureStock`), as for a new character.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmMerchantStockPiece> MerchantStock;
+
+	/** See `MerchantStock`. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 MerchantStockTier = 0;
+
+	/**
+	 * THE CHARACTER'S RECENT SALES THE MERCHANT CAN SELL BACK, newest first, at most twelve. Crafting slice 5.
+	 * `ACataclysmPlayerState::GetMerchantBuyBack`. Kept through a quit and a reload, emptied when a walk begins.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as no recent sales.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmMerchantSale> MerchantBuyBack;
 
 	/**
 	 * When the save writer last wrote this record, in UTC, as ISO 8601 text; empty in a record written before the

@@ -998,6 +998,8 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetOwnGoldSpentAtTheForge(Record.GoldSpentAtTheForge); // And Treasury Synergy's. #47 slice F6a.
 	State->SetOwnLearnedAffixTiers(Record.LearnedAffixTiers); // And its own learned affixes. Issue #2919.
 	State->SetOwnLearnedEnchantments(Record.LearnedEnchantments); // And its own learned enchantments (slice 4).
+	State->SetMerchantStock(Record.MerchantStock, Record.MerchantStockTier); // The merchant's stock (crafting slice 5).
+	State->SetMerchantBuyBack(Record.MerchantBuyBack); // And the recent sales it can sell back.
 	// A load's: a Solo Self-Found character's own empire upgrade points and tree. Issue #2741 slice 1c.
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
 	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).
