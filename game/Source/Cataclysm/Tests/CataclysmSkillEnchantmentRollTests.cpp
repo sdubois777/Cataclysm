@@ -83,6 +83,12 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * ALL 36 PAIRS RE-PINNED ON 2026-12-18, for slot-specific enchantments: every enchantment row now names the slots it
 	 * rolls on, so a chest, a weapon and a belt each draw from their own rows, and every draw a seed makes moved. Each
 	 * line is the value the run on d61fce76f printed as the one it drew. The three chests are unchanged.
+	 *
+	 * FOUR NEGATIVES RE-RECORDED 2026-12-18, for the eight data-only drawbacks (`apply_data_only_drawbacks_2026_12_18`):
+	 * pairs 3, 11, 21 and 27. Those rows joined the drawback pools of the chest, the weapon and the belt, so the same seed
+	 * lands on a different drawback in a longer list; pair 27 now draws one of them, "Hits you take drain 10%-20% of your
+	 * current mana". Each line is the value the narrow run on `4980a3316` printed as the one it drew. Every positive row,
+	 * the other 32 pairs and the three chests are unchanged.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
@@ -90,7 +96,7 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|2882|0|Positive_Your_maximum_HP_is_increased_by_1_5_permanentl|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
 			TEXT("Chest|2882|1|Positive_While_moving_your_evasion_chance_is_increased_b|Negative_Your_minions_have_20_50_less_hp"),
 			TEXT("Chest|2882|2|Positive_Gadgets_have_40_70_increased_HP|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_DoTs_deal_double_damage_to_you"),
+			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
 			TEXT("Chest|20261204|0|Positive_Each_active_gadget_increases_your_evasion_chance|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),
 			// RE-RECORDED 2026-12-18 by Fervour slice A, from that window's draw. It drew "When your class resource is
@@ -102,7 +108,7 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|7331|0|Positive_Damage_absorbed_by_your_energy_shield_is_convert|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
 			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
 			TEXT("Chest|7331|2|Positive_Consecutive_blocks_within_3_seconds_each_block_5|Negative_You_have_10_20_less_chance_to_evade"),
-			TEXT("Chest|7331|3|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Spell_damage_ignores_20_40_of_your_armor"),
+			TEXT("Chest|7331|3|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Staggered_enemies_deal_15_30_increased_damage"),
 			TEXT("Weapon|2882|0|Positive_Your_special_ability_has_20_40_increased_area|Negative_Lose_5_15_attack_speed"),
 			TEXT("Weapon|2882|1|Positive_Your_aura_also_applies_its_effect_to_all_allies|Negative_Your_persistent_AOE_zones_apply_their_effects_to"),
 			TEXT("Weapon|2882|2|Positive_Poisoned_enemies_are_slowed_by_30_50|Negative_Your_melee_attacks_deal_10_30_less_damage"),
@@ -112,13 +118,13 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Weapon|20261204|2|Positive_While_stationary_your_aura_radius_is_doubled|Negative_Projectiles_deal_10_30_less_damage"),
 			TEXT("Weapon|20261204|3|Positive_After_using_a_charge_skill_gain_20_40_increase|Negative_You_cannot_move_while_channeling_any_skill"),
 			TEXT("Weapon|7331|0|Positive_Critical_strikes_grant_a_stack_of_power_increasi|Negative_Persistent_AOE_zones_also_damage_you_if_you_stan"),
-			TEXT("Weapon|7331|1|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Lose_5_15_attack_speed"),
+			TEXT("Weapon|7331|1|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Every_10th_attack_deals_no_damage"),
 			TEXT("Weapon|7331|2|Positive_Charge_skills_knock_down_enemies_they_hit_for_1|Negative_Taking_a_hit_reduces_your_damage_by_5_10_for_3"),
 			TEXT("Weapon|7331|3|Positive_Gadgets_apply_a_15_25_armor_reduction_to_enemi|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
 			TEXT("Belt|2882|0|Positive_Your_spells_cost_10_20_less_mana|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
 			TEXT("Belt|2882|1|Positive_You_take_5_20_less_damage_from_melee_attacks|Negative_Your_minions_have_20_50_less_hp"),
 			TEXT("Belt|2882|2|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Belt|2882|3|Positive_Every_20_seconds_all_your_skill_cooldowns_are_in|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
+			TEXT("Belt|2882|3|Positive_Every_20_seconds_all_your_skill_cooldowns_are_in|Negative_Hits_you_take_drain_10_20_of_your_current_mana"),
 			TEXT("Belt|20261204|0|Positive_Blocking_an_attack_restores_3_6_of_your_maximu|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Belt|20261204|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_Critical_strikes_have_a_20_35_chance_to_trigge"),
 			TEXT("Belt|20261204|2|Positive_When_your_Fervour_hits_zero_all_skill_cooldowns|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
