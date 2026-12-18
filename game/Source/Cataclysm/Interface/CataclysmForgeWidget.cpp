@@ -13,6 +13,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftActionRow.h"
 #include "Interface/CataclysmCraftLine.h"
 #include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
@@ -569,12 +570,23 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		return;
 	}
 	ActionBox->ClearChildren();
-	if (!ButtonClass)
+	// AN ACTION IS A `WBP_CraftActionRow` with its cost (crafting screen slice 2b); the plain choice button is kept for a
+	// screen made without the generated assets.
+	TSubclassOf<UCataclysmCraftActionRow> RowClass = ActionRowClass.LoadSynchronous();
+	if (!ButtonClass && !RowClass)
 	{
 		return;
 	}
 
-	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a button, as before tabs.
+	// THE COLUMN HEADER, ACTION / MATERIAL (HELD) / GOLD / DAYS, over a tab that offers any action, as the mocks draw it.
+	if (ActionHeader)
+	{
+		const bool bAnyAction = ShownRows.ContainsByPredicate([](const FCataclysmCraftRow& Row)
+															  { return !Row.bHeading && Row.bAvailable && !Row.bListed; });
+		ActionHeader->SetVisibility(bAnyAction ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+
+	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a row with its cost.
 	for (const FCataclysmCraftRow& Row : ShownRows)
 	{
 		UWidget* Made = nullptr;
@@ -595,7 +607,15 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			Text->SetAutoWrapText(true);
 			Made = Text;
 		}
-		else if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		else if (UCataclysmCraftActionRow* ActionRow = RowClass ? CreateWidget<UCataclysmCraftActionRow>(this, RowClass)
+																	: nullptr)
+		{
+			ActionRow->SetRow(Row);
+			ActionRow->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
+			Made = ActionRow;
+		}
+		else if (UCataclysmChoiceButton* Button = ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass)
+															 : nullptr)
 		{
 			Button->SetChoice(Row.ButtonName, FText::FromString(Row.Label), Row.bChosen, /*bAvailable*/ true);
 			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
@@ -1778,6 +1798,29 @@ FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) cons
 		? Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index))
 		: nullptr;
 	return Line != nullptr ? Line->LeftColourShown() : FLinearColor::Transparent;
+}
+
+const UCataclysmCraftActionRow* UCataclysmForgeWidget::ActionRowForTests(FName ButtonName) const
+{
+	if (ActionBox == nullptr)
+	{
+		return nullptr;
+	}
+	for (int32 Index = 0; Index < ActionBox->GetChildrenCount(); ++Index)
+	{
+		const UCataclysmCraftActionRow* Row = Cast<UCataclysmCraftActionRow>(ActionBox->GetChildAt(Index));
+		if (Row != nullptr && Row->GetChoiceValue() == ButtonName)
+		{
+			return Row;
+		}
+	}
+	return nullptr;
+}
+
+bool UCataclysmForgeWidget::IsActionHeaderShownForTests() const
+{
+	return ActionHeader != nullptr && ActionHeader->GetVisibility() != ESlateVisibility::Collapsed
+		&& ActionHeader->GetVisibility() != ESlateVisibility::Hidden;
 }
 
 FLinearColor UCataclysmForgeWidget::ActionTextColourForTests(int32 Index) const

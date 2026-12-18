@@ -1230,3 +1230,28 @@ FString UCataclysmForgeLayout::UnlearnedEnchantmentsLine(int32 Count)
 {
 	return FString::Printf(TEXT("%d not learned: dismantle a piece that has one"), Count);
 }
+
+FString UCataclysmForgeLayout::RowMaterialText(const FCataclysmForgeRowCost& Cost)
+{
+	if (!Cost.bCosted || Cost.Material.IsNone())
+	{
+		return FString();
+	}
+	FString Name = UCataclysmDropRoll::MaterialNameOf(UCataclysmDropRoll::LoadCraftingMaterialTable(), Cost.Material);
+	if (Name.IsEmpty())
+	{
+		Name = Cost.Material.ToString();
+	}
+	return Cost.MaterialCount > 1 ? FString::Printf(TEXT("%d x %s (%d)"), Cost.MaterialCount, *Name, Cost.MaterialHeld)
+								  : FString::Printf(TEXT("%s (%d)"), *Name, Cost.MaterialHeld);
+}
+
+FString UCataclysmForgeLayout::RowGoldText(const FCataclysmForgeRowCost& Cost)
+{
+	return Cost.bCosted ? FText::AsNumber(Cost.Gold).ToString() : FString();
+}
+
+FString UCataclysmForgeLayout::RowDaysText(const FCataclysmForgeRowCost& Cost)
+{
+	return Cost.bCosted ? FString::FromInt(Cost.Days) : FString();
+}

@@ -15,6 +15,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
+#include "Interface/CataclysmCraftActionRow.h"
 #include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
@@ -1055,6 +1056,124 @@ bool FCataclysmForgeScreenGeneratedAssetTest::RunTest(const FString&)
 			  FString(TEXT("Upgrade to +1: 500 gold, 1 day")));
 	AddInfo(FString::Printf(TEXT("GENERATED: %d tabs; the confirm's label reads '%s'"),
 							Screen->TabsInTheRowForTests(), *Words));
+	return true;
+}
+
+/**
+ * CRAFTING SCREEN SLICE 2b: every action row shows what its press asks. On the generated screen, the upgrade's row shows
+ * the stone it takes with the count held, the gold and the days, read from the same quote the press uses: the first
+ * press asks for that gold and those days, and lifts the row's ground. With no stone held the row is greyed with its
+ * refusal under it, and the press gives the same refusal. The column header shows over a tab with actions and not over
+ * the Learned tab's. Prints "ACTION ROWS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenActionRowsTest,
+	"Cataclysm.ForgeScreen.EveryActionRowShowsTheCostItsPressAsks",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeScreenActionRowsTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeScreenTest;
+	namespace Look = CataclysmCraftingLook;
+
+	const TSubclassOf<UCataclysmForgeWidget> ScreenClass = TSoftClassPtr<UCataclysmForgeWidget>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C"))).LoadSynchronous();
+	if (!TestNotNull(TEXT("set-up: WBP_CraftingScreen loads; tools/generate_crafting_screen_assets.py makes it"),
+					 ScreenClass.Get()))
+	{
+		return false;
+	}
+
+	FScreenScene Scene = MakeScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
+	const int32 Gloves = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 50.0f));
+	const FName Stone = UCataclysmForge::StoneFor(1);
+	Bag->AddMaterial(Stone, 4);
+
+	UCataclysmForgeWidget* Screen = CreateWidget<UCataclysmForgeWidget>(Scene.World, ScreenClass);
+	if (!TestNotNull(TEXT("set-up: the screen was made from the asset"), Screen))
+	{
+		return false;
+	}
+	Screen->SetWorldContextForTests(Scene.World);
+	Screen->RefreshDisplay();
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Gloves)));
+
+	const FName Upgrade = UCataclysmForgeLayout::UpgradeButtonName();
+	const FCataclysmCraftRow* Row = Screen->RowsShown().FindByPredicate(
+		[Upgrade](const FCataclysmCraftRow& Each) { return Each.ButtonName == Upgrade; });
+	const UCataclysmCraftActionRow* Drawn = Screen->ActionRowForTests(Upgrade);
+	if (!TestNotNull(TEXT("set-up: the Forge tab lists the upgrade"), Row)
+		|| !TestNotNull(TEXT("set-up: and draws it as an action row"), Drawn))
+	{
+		return false;
+	}
+
+	// THE ROW'S COST, AND ITS COLUMNS' WORDS.
+	TestTrue(TEXT("the upgrade's row is costed"), Row->Cost.bCosted);
+	TestTrue(TEXT("and can be done"), Row->Cost.bPossible);
+	TestEqual(TEXT("it takes the +1 stone"), Row->Cost.Material, Stone);
+	TestEqual(TEXT("of which four are held"), Row->Cost.MaterialHeld, 4);
+	TestEqual(TEXT("the material column says so"), Drawn->MaterialShown(), UCataclysmForgeLayout::RowMaterialText(Row->Cost));
+	TestTrue(TEXT("ending with the count held"), Drawn->MaterialShown().EndsWith(TEXT("(4)")));
+	TestEqual(TEXT("the gold column"), Drawn->GoldShown(), UCataclysmForgeLayout::RowGoldText(Row->Cost));
+	TestEqual(TEXT("the days column"), Drawn->DaysShown(), UCataclysmForgeLayout::RowDaysText(Row->Cost));
+	TestFalse(TEXT("no reason shows under it"), Drawn->IsReasonShown());
+	TestEqual(TEXT("its words are the ink"), Drawn->ActionColourShown(), Look::Ink());
+	TestFalse(TEXT("and no ground before a press"), Drawn->IsGroundShown());
+	TestTrue(TEXT("the column header shows over the Forge tab"), Screen->IsActionHeaderShownForTests());
+	const FCataclysmForgeRowCost Quoted = Row->Cost;
+	const FString MaterialWords = Drawn->MaterialShown();
+
+	// THE FIRST PRESS ASKS FOR THE ROW'S GOLD AND DAYS, and lifts its ground.
+	Screen->ClickUpgradeForTests();
+	const FString Words = Screen->ConfirmLabelTextForTests().ToString();
+	// `Cataclysm.ForgeScreen.TheGeneratedScreenFillsItsBoundWidgets` reads the same words off the same press.
+	TestEqual(TEXT("the confirm asks for 500 gold and 1 day"), Words, FString(TEXT("Upgrade to +1: 500 gold, 1 day")));
+	TestEqual(TEXT("which is the row's gold"), Quoted.Gold, static_cast<int64>(500));
+	TestEqual(TEXT("and the row's days"), Quoted.Days, 1);
+	const UCataclysmCraftActionRow* Waiting = Screen->ActionRowForTests(Upgrade);
+	TestTrue(TEXT("the waiting row shows its ground"), Waiting != nullptr && Waiting->IsGroundShown());
+	Screen->CancelForTests();
+
+	// WITH NO STONE HELD, THE ROW IS GREYED WITH ITS REFUSAL, and the press gives the same refusal.
+	Bag->RemoveMaterial(Stone, 4);
+	Screen->RefreshDisplay();
+	const FCataclysmCraftRow* Refused = Screen->RowsShown().FindByPredicate(
+		[Upgrade](const FCataclysmCraftRow& Each) { return Each.ButtonName == Upgrade; });
+	const UCataclysmCraftActionRow* Greyed = Screen->ActionRowForTests(Upgrade);
+	if (!TestNotNull(TEXT("set-up: the upgrade is still listed"), Refused)
+		|| !TestNotNull(TEXT("set-up: and drawn"), Greyed))
+	{
+		return false;
+	}
+	TestFalse(TEXT("with no stone the upgrade cannot be done"), Refused->Cost.bPossible);
+	TestFalse(TEXT("and says why"), Refused->Cost.Refusal.IsEmpty());
+	TestTrue(TEXT("its reason shows under it"), Greyed->IsReasonShown());
+	TestEqual(TEXT("the reason is the refusal"), Greyed->ReasonShown(), Refused->Cost.Refusal);
+	TestEqual(TEXT("its words are greyed"), Greyed->ActionColourShown(), Look::Greyed());
+	TestTrue(TEXT("the held count reads nought"), Greyed->MaterialShown().EndsWith(TEXT("(0)")));
+	const FString Reason = Greyed->ReasonShown();
+	Screen->ClickUpgradeForTests();
+	TestEqual(TEXT("the press gives the row's refusal"), Screen->MessageText(), Reason);
+	TestFalse(TEXT("and asks for no second press"), Screen->IsConfirmWaiting());
+
+	// THE LEARNED TAB OFFERS NO ACTION, so no header shows over it.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Learned);
+	TestFalse(TEXT("no column header over the Learned tab"), Screen->IsActionHeaderShownForTests());
+
+	AddInfo(FString::Printf(TEXT("ACTION ROWS: '%s' | %s | %s | %s; asked '%s'; refused '%s'"), *Upgrade.ToString(),
+							*MaterialWords, *UCataclysmForgeLayout::RowGoldText(Quoted),
+							*UCataclysmForgeLayout::RowDaysText(Quoted), *Words, *Reason));
 	return true;
 }
 

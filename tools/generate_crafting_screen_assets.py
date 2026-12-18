@@ -13,6 +13,9 @@ WHAT IT MAKES, under `/Game/Interface`:
                          ground while it is chosen. Derives from `UCataclysmCraftPiece`. Crafting screen slice 2a.
     WBP_CraftLine        one line of the item card, or a heading of the item list: words at the left, a note at the
                          right, a rule under it. Derives from `UCataclysmCraftLine`. Crafting screen slice 2a.
+    WBP_CraftActionRow   one action: its words, its material with the count held, its gold and its days, a lifted,
+                         framed ground while it waits on its confirm, and its reason greyed under it when it cannot be
+                         done. Derives from `UCataclysmCraftActionRow`. Crafting screen slice 2b.
 
     F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
     F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
@@ -62,6 +65,8 @@ PIECE_PARENT = "CataclysmCraftPiece"
 PIECE_ASSET = "WBP_CraftPiece"
 LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
+ACTION_ROW_PARENT = "CataclysmCraftActionRow"
+ACTION_ROW_ASSET = "WBP_CraftActionRow"
 
 # THE FRAME TEXTURES' FOLDER, and their side in pixels: `UCataclysmWidgetAuthoring::FrameTextureSize`, which is a
 # brush's default image size. A Python test checks the two numbers agree.
@@ -320,6 +325,7 @@ def rule(blueprint, name, parent, thickness, colour_name):
 
 H_FILL = unreal.HorizontalAlignment.H_ALIGN_FILL
 H_RIGHT = unreal.HorizontalAlignment.H_ALIGN_RIGHT
+JUSTIFY_RIGHT = unreal.TextJustify.RIGHT
 V_FILL = unreal.VerticalAlignment.V_ALIGN_FILL
 V_CENTRE = unreal.VerticalAlignment.V_ALIGN_CENTER
 
@@ -382,6 +388,62 @@ def make_craft_piece():
     pad(where, left=12.0)
 
     finish(blueprint, parent, PIECE_ASSET)
+
+
+def cost_column(blueprint, name, parent, width):
+    """One of an action row's fixed-width columns (`.act .m`, `.g`, `.d`), or the header's: a size box that wide. Its
+    words are added by the caller, by name, so the binding test reads them."""
+    box = add(blueprint, unreal.SizeBox, name, parent)
+    box.set_width_override(float(width))
+    align(box, vertical=V_CENTRE)
+    return box
+
+
+def cost_words(words, sample, colour_name, px, right=False, letter_spacing=0):
+    """A cost column's words, right-aligned for the gold and the days as the mocks align them."""
+    style_text(words, sample, px, colour_name, letter_spacing=letter_spacing)
+    if right:
+        words.set_editor_property("justification", JUSTIFY_RIGHT)
+
+
+def make_craft_action_row():
+    """One action, the mocks' `.act`: its words, then the material with the count held, the gold and the days in fixed
+    columns; `.act.sel`'s lifted ground and ink outline, which the C++ shows only while the row waits on its confirm;
+    and `.why`, the reason an action cannot be done, under it in the smaller size. The C++ greys a refused row."""
+    parent = parent_class(ACTION_ROW_PARENT)
+    blueprint = fresh_blueprint(ACTION_ROW_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    stack = add(blueprint, unreal.Overlay, "RowStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
+    ground = add(blueprint, unreal.Border, "RowGround", "RowStack")
+    ground.set_editor_property("background", framed("lift", "ink", spec.ACTION_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    lines = add(blueprint, unreal.VerticalBox, "RowLines", "RowStack")
+    align(lines, horizontal=H_FILL, vertical=V_FILL)
+    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X, 0.0)
+    columns = add(blueprint, unreal.HorizontalBox, "RowColumns", "RowLines")
+    pad(columns, bottom=spec.ACTION_PADDING_Y)
+    words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "RowColumns")
+    style_text(words, "Upgrade to +5", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(words)
+    align(words, vertical=V_CENTRE)
+    material, gold, days = spec.ACTION_COLUMN_WIDTHS
+    px = spec.FONT_PX["action_cost"]
+    cost_column(blueprint, "MaterialColumn", "RowColumns", material)
+    cost_words(add(blueprint, unreal.TextBlock, "MaterialLabel", "MaterialColumn"), "2 x Stone +5 (3)", "material", px)
+    cost_column(blueprint, "GoldColumn", "RowColumns", gold)
+    cost_words(add(blueprint, unreal.TextBlock, "GoldLabel", "GoldColumn"), "1,740", "material", px, right=True)
+    cost_column(blueprint, "DaysColumn", "RowColumns", days)
+    cost_words(add(blueprint, unreal.TextBlock, "DaysLabel", "DaysColumn"), "5", "material", px, right=True)
+    reason = add(blueprint, unreal.TextBlock, "ReasonLabel", "RowLines")
+    style_text(reason, "", spec.FONT_PX["reason"], "off", wrap=True)
+    pad(reason, bottom=spec.REASON_PADDING_BOTTOM)
+
+    finish(blueprint, parent, ACTION_ROW_ASSET)
 
 
 def make_craft_line():
@@ -532,9 +594,29 @@ def make_crafting_screen():
     fill(actions)
     pad(actions, left=spec.COLUMN_GAP)
     align(rule(blueprint, "ActionsRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE COLUMN HEADER (`.colhead`), above the scroll box so it stays put; the C++ collapses it on a tab with no action,
+    # which leaves the gap under the rule as it was.
+    gap = add(blueprint, unreal.SizeBox, "ActionsGap", "ActionsColumn")
+    gap.set_height_override(float(spec.COLUMN_PADDING_TOP))
+    header = add(blueprint, unreal.HorizontalBox, "ActionHeader", "ActionsColumn")
+    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X, bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
+    head_px, spacing = spec.FONT_PX["action_header"], spec.ACTION_HEADER_LETTER_SPACING
+    action_words, material_words, gold_words, days_words = spec.ACTION_HEADER_WORDS
+    head = add(blueprint, unreal.TextBlock, "ActionHeaderAction", "ActionHeader")
+    style_text(head, action_words, head_px, "grey", letter_spacing=spacing)
+    fill(head)
+    material, gold, days = spec.ACTION_COLUMN_WIDTHS
+    cost_column(blueprint, "ActionHeaderMaterialColumn", "ActionHeader", material)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderMaterial", "ActionHeaderMaterialColumn"), material_words,
+               "grey", head_px, letter_spacing=spacing)
+    cost_column(blueprint, "ActionHeaderGoldColumn", "ActionHeader", gold)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderGold", "ActionHeaderGoldColumn"), gold_words, "grey",
+               head_px, right=True, letter_spacing=spacing)
+    cost_column(blueprint, "ActionHeaderDaysColumn", "ActionHeader", days)
+    cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderDays", "ActionHeaderDaysColumn"), days_words, "grey",
+               head_px, right=True, letter_spacing=spacing)
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
-    pad(action_scroll, top=spec.COLUMN_PADDING_TOP)
     add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
@@ -567,6 +649,7 @@ def main():
     make_craft_tab()
     make_craft_piece()
     make_craft_line()
+    make_craft_action_row()
     make_crafting_screen()
     delete_if_present(RETIRED_ASSET)
     editor_assets.save_directory(INTERFACE_DIR, recursive=True)

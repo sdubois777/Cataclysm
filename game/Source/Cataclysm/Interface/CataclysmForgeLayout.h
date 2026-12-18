@@ -366,6 +366,17 @@ public:
 	/** The one greyed line for the enchantments not learned: "38 not learned: dismantle a piece that has one". */
 	static FString UnlearnedEnchantmentsLine(int32 Count);
 
+	//~ AN ACTION ROW'S COLUMNS, as the mocks draw them (crafting screen slice 2b). Each is empty for a row with no cost.
+
+	/** "2 x Stone +5 (3)" for more than one, "Corrupted Mote (14)" for one: the material's name and the count held. */
+	static FString RowMaterialText(const FCataclysmForgeRowCost& Cost);
+
+	/** The gold, grouped as the game shows numbers: "1,740". */
+	static FString RowGoldText(const FCataclysmForgeRowCost& Cost);
+
+	/** The days of the run: "3". */
+	static FString RowDaysText(const FCataclysmForgeRowCost& Cost);
+
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);
 

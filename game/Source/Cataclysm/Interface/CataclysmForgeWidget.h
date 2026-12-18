@@ -24,6 +24,7 @@ struct TCataclysmForgeQuote
 class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
+class UCataclysmCraftActionRow;
 class UCataclysmCraftLine;
 class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
@@ -188,6 +189,12 @@ public:
 	/** The colour of the right-hand column's row at `Index` when it is drawn as text, read back from `ActionBox`;
 	 *  transparent for a button or no row. The Learned tab's enchantments are text. */
 	FLinearColor ActionTextColourForTests(int32 Index) const;
+
+	/** The action row for `ButtonName`, read back from `ActionBox`; null when there is none. Crafting screen slice 2b. */
+	const UCataclysmCraftActionRow* ActionRowForTests(FName ButtonName) const;
+
+	/** Whether the actions' column header shows. */
+	bool IsActionHeaderShownForTests() const;
 	bool IsCardFrameShownForTests() const;
 	bool AreConfirmButtonsShownForTests() const;
 	FString MessageShownForTests() const;
@@ -238,6 +245,11 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> ActionBox;
 
+	/** The actions' column header, ACTION / MATERIAL (HELD) / GOLD / DAYS, above `ActionBox`'s scroll box; collapsed on a
+	 *  tab that offers no action. Crafting screen slice 2b. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> ActionHeader;
+
 	/** A refusal, a question asked before a press, or what a press did. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> MessageLabel;
@@ -284,6 +296,11 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmCraftLine> LineClass =
 		TSoftClassPtr<UCataclysmCraftLine>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftLine.WBP_CraftLine_C")));
+
+	/** One action row, with its material, gold and days, and the column header. Crafting screen slice 2b. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftActionRow> ActionRowClass = TSoftClassPtr<UCataclysmCraftActionRow>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftActionRow.WBP_CraftActionRow_C")));
 
 private:
 	UFUNCTION()
