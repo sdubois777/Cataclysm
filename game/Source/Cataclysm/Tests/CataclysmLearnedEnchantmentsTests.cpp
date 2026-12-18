@@ -584,7 +584,10 @@ bool FCataclysmLearnedEnchantmentsCostTest::RunTest(const FString&)
 	TestEqual(TEXT("**one Aetherial Shard**"), Plan.Material, Shard);
 	TestEqual(TEXT("**10 residue**"), Plan.ResidueAfter - Plan.ResidueBefore, 10.0f, 0.001f);
 	TestEqual(TEXT("**4 days**"), Plan.Days, 4);
-	TestEqual(TEXT("**the gold Imprint asks of the same piece**"), Plan.Gold, Imprint.Gold);
+	// 1,000 GOLD: its 4 base days at the sheet's 250 a day, as every forge row is priced (the coordinating session,
+	// 2026-12-17). The sword carries no residue and the tier is 1, so no multiplier applies.
+	TestEqual(TEXT("**1,000 gold, its 4 days' price**"), Plan.Gold, static_cast<int64>(1000));
+	TestEqual(TEXT("CONTROL: Imprint asks 500 of the same piece, its 2 days' price"), Imprint.Gold, static_cast<int64>(500));
 	TestEqual(TEXT("CONTROL: Imprint takes 2 days"), Imprint.Days, 2);
 	TestEqual(TEXT("and becomes Legendary"), static_cast<int32>(Plan.RarityAfter), static_cast<int32>(ECataclysmRarity::Legendary));
 

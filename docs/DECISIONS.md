@@ -62,7 +62,7 @@ The coordinating session asked for a test that a real dismantle raises the accou
 | The chosen craft's base days 4 made 2 | `test_the_chosen_craft_costs_what_the_ruling_says` |
 | The chooser's line put into `Detail` alone | `test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` |
 
-**The whole Python suite**: not yet run when this entry was first committed.
+**The whole Python suite**, once, on `2ebd42e6c`: `3 failed, 12543 passed, 11 skipped in 1109.78s`; the `--junit-xml` count gave tests 12557, failures 3, errors 0, skipped 11. Two failures counted the workbook's rows (`test_crafting_section_matches_the_sheet.py`, 19 operations, and `docs/README.md`'s table, 47 Crafting rows); both were brought to 20 and 48. The third, `test_datatable_assets_are_current.py`, waits for the editor step that rebuilds `DT_ForgeOperations`. Then 184 test files that read the Unreal tests' sources or the files changed after the run: `1 failed, 2869 passed, 7 skipped`, the one being that same asset check. `python -m ruff check .`: All checks passed!
 
 **Unreal**: not run yet.
 
