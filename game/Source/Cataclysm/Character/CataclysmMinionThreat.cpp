@@ -7,7 +7,9 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Engine/World.h"
@@ -156,7 +158,8 @@ void UCataclysmMinionThreat::NoteBlow(AActor* Attacker, AActor* Target)
 			: nullptr;
 		const bool bDoubled =
 			Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f;
-		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion);
+		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion,
+					 /*bIsABlow=*/true);
 	}
 }
 
@@ -164,7 +167,7 @@ void UCataclysmMinionThreat::NoteAttackBegun(AActor* Attacker, AActor* Target)
 {
 	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
 	{
-		Threat->Note(Attacker, Target, AttackBegunAtPlayer, AttackBegunAtMinion);
+		Threat->Note(Attacker, Target, AttackBegunAtPlayer, AttackBegunAtMinion, /*bIsABlow=*/false);
 	}
 }
 
@@ -194,7 +197,7 @@ AActor* UCataclysmMinionThreat::PlayerSideOf(const AActor* Target, ECataclysmThr
 	return nullptr;
 }
 
-void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion)
+void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion, bool bIsABlow)
 {
 	ECataclysmThreatAgainst Against = ECataclysmThreatAgainst::Player;
 	AActor* Player = PlayerSideOf(Target, Against);
@@ -212,6 +215,84 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 	}
 	Tables.FindOrAdd(Player).Add(Attacker, Against,
 								 Against == ECataclysmThreatAgainst::Player ? OnPlayer : OnMinion, Now());
+
+	// AND A BLOW ON THE PLAYER ITSELF IS REMEMBERED FOR `RetaliationTargetFor`. Not a blow on a minion, and not an attack
+	// only begun: the owner's rule is about an enemy that hits you.
+	// THE FIRST ATTACKER IS TAKEN AT ONCE when the minions hold no target, so two blows before any minion asks do not lose
+	// the first; while they hold one, a different attacker waits as the most recent.
+	if (bIsABlow && Against == ECataclysmThreatAgainst::Player)
+	{
+		FRetaliation& Record = Retaliations.FindOrAdd(Player);
+		if (Record.Target.Get() == Attacker)
+		{
+			Record.TargetHitSeconds = Now();
+		}
+		else if (!StillRetaliatedAgainst(Record.Target, Record.TargetHitSeconds, Player))
+		{
+			TakeAsRetaliationTarget(Record, Attacker, Now(), Player);
+		}
+		else
+		{
+			Record.Latest = Attacker;
+			Record.LatestHitSeconds = Now();
+		}
+	}
+}
+
+AActor* UCataclysmMinionThreat::StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds,
+													   const AActor* Player) const
+{
+	AActor* Enemy = Who.Get();
+	return Enemy && Player && !UCataclysmSkillEffects::IsDead(Enemy)
+			&& Now() - HitSeconds <= RetaliationSecondsFor(Player)
+			&& FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation())
+				<= ACataclysmEnemyController::LeashBreakCm()
+		? Enemy
+		: nullptr;
+}
+
+void UCataclysmMinionThreat::TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds,
+													 const AActor* Player) const
+{
+	Record.Target = Enemy;
+	Record.TargetHitSeconds = HitSeconds;
+	if (Record.Latest.Get() == Enemy)
+	{
+		Record.Latest = nullptr;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %s's minions take %s, which hit it %.1f s ago."), RetaliationLogPrefix,
+		   *Player->GetName(), *Enemy->GetName(), Now() - HitSeconds);
+}
+
+const TCHAR* UCataclysmMinionThreat::RetaliationLogPrefix = TEXT("MINION RETALIATION");
+
+float UCataclysmMinionThreat::RetaliationSecondsFor(const AActor* Player)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	return Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f
+		? GuardTheMasterRetaliationSeconds
+		: RetaliationSeconds;
+}
+
+AActor* UCataclysmMinionThreat::RetaliationTargetFor(const AActor* Player)
+{
+	FRetaliation* Record = Player ? Retaliations.Find(const_cast<AActor*>(Player)) : nullptr;
+	if (!Record)
+	{
+		return nullptr;
+	}
+	if (AActor* Kept = StillRetaliatedAgainst(Record->Target, Record->TargetHitSeconds, Player))
+	{
+		return Kept;
+	}
+	if (AActor* Next = StillRetaliatedAgainst(Record->Latest, Record->LatestHitSeconds, Player))
+	{
+		TakeAsRetaliationTarget(*Record, Next, Record->LatestHitSeconds, Player);
+		return Next;
+	}
+	Record->Target = nullptr;
+	return nullptr;
 }
 
 const FCataclysmThreatTable* UCataclysmMinionThreat::TableOf(const AActor* Player) const

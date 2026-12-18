@@ -155,6 +155,9 @@ namespace CataclysmGuardTheMasterTest
 			HoldTheThreatRow(Rig.System);
 		}
 		UCataclysmSkillEffects::ApplyDirectDamage(X, Rig.Player, 1.0f);
+		// A TEST OF THE THREAT SCALE, so the minions' retaliation against X, which struck the player and which comes
+		// before the scale in `ChooseTarget`, is forgotten (2026-12-18). The table keeps what X's blow built.
+		Rig.Threat->ForgetRetaliationsForTest();
 		const float OnY = Rig.Threat->ThreatOf(Rig.Player, Y).AgainstPlayer;
 		const float OnX = Rig.Threat->ThreatOf(Rig.Player, X).AgainstPlayer;
 		Test.AddInfo(FString::Printf(TEXT("GUARD THE MASTER CHOICE (%s): Y holds %.2f, X %.2f"),

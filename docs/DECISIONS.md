@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting (amends the threat entries of 2026-12-09)
+
+**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, and this rule comes before it.
+
+### Why
+
+The owner, playing on 2026-12-18, relayed verbatim by the coordinating session: "It doesn't seem like our dynamic minion targeting is working correctly. I'm getting wailed on and they're just running off doing their own thing. Either that or the threat weighting isn't correct. I think it should be if an enemy hits you they instantly come back to kill it."
+
+**It was the weighting, not a fault in the wiring.** The owner's packaged log was read, read only. Of 753 blows on the player, the minions struck that attacker within 3 seconds after 327, struck only other enemies after 395, and struck nothing after 31; 19 of the 73 enemies that hit the player more than once were never struck. The minions struck enemies 9,940 times in that log against the player's 753 blows taken, so threat against the minions outweighed threat against the player: an estimated lean of about 0.58, where the minions' side weighs about 0.84 and the player's about 0.16. Those two figures are estimates from the log's counts, not read from the game.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Which minions | Every minion and thrall the player commands that walks, ranged ones included. A gadget or a trap keeps its own rules: it is a machine the player placed, not a follower | The plan, approved by the coordinating session, 2026-12-18 |
+| What counts | An enemy's blow on the player, landed, blocked or evaded: the same blows the threat table counts. Not a tick of damage over time, and not an attack only begun | The coordinating session, 2026-12-18 ("an evaded or blocked blow counts (yes)") |
+| How long | The enemy stays the target while it lives, stands within 20 metres of the player (the leash's break distance) and has hit the player within the last 4 seconds | The coordinating session, 2026-12-18 ("4 s window") |
+| Several attackers | One at a time. When the target dies or goes quiet, the enemy that hit the player most recently since takes over, if that blow is within the window; with none, the threat scale decides again | The coordinating session, 2026-12-18 |
+| Guard the Master | Lengthens the window to 8 seconds, and keeps doubling a blow's threat for the threat scale | The coordinating session, 2026-12-18 |
+| Order in the choice | A taunt, then a Quarry order, then this rule, then a gadget's own rules, then the threat scale | The coordinating session, 2026-12-18 |
+| A player travelling by blinks and dashes | The rule still applies; the leash still brings back a minion past its break distance before it fights | The plan, approved by the coordinating session, 2026-12-18 |
+| The log | One line at each change of target: "MINION RETALIATION: <player>'s minions take <enemy>, which hit it N.N s ago." | The coordinating session, 2026-12-18 |
+
+**The first attacker is taken when its blow is noted**, when the minions hold no target, so that two attackers striking before any minion next chooses cannot lose the first. A judgement of this session, in keeping with "one at a time".
+
+**Not yet changed: Guard the Master's text.** The node's description in `game/Data/PassiveNodes.csv` comes from the design workbook and does not mention the 8 seconds. It is left for the coordinating session to rule on and to put in the workbook.
+
+### Sources
+
+The rule is the owner's own. The plan's research found no shipped game whose minions switch at once to whatever hit their owner; Path of Exile and Last Epoch put the player's command first and favour enemies near the player. That research is not re-checked here and is cited only as the background to the plan, not as evidence for the rule.
+
+### Evidence
+
+Not yet run in Unreal. The window is to be registered with the coordinating session.
+
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).

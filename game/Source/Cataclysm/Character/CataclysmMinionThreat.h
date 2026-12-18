@@ -137,6 +137,31 @@ public:
 	/** The most table entries one minion's choice scores. Slice M2. */
 	static constexpr int32 Scored = 16;
 
+	/**
+	 * AN ENEMY THAT HITS THE PLAYER BECOMES THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING.
+	 * The owner, 2026-12-18: "if an enemy hits you they instantly come back to kill it", ruled by the coordinating session
+	 * the same day. How long an enemy's last blow on the player keeps it the minions' target. A blow counts landed, blocked or
+	 * evaded, as the table counts it; a tick of damage over time does not.
+	 */
+	static constexpr float RetaliationSeconds = 4.0f;
+
+	/** The same, for a player holding Guard the Master (`DoubleThreatStat`), which the ruling lengthens to 8 seconds. */
+	static constexpr float GuardTheMasterRetaliationSeconds = 8.0f;
+
+	/** What each switch of the minions' retaliation target writes to the log, so a play log can be measured. */
+	static const TCHAR* RetaliationLogPrefix;
+
+	/**
+	 * The enemy every minion `Player` commands attacks because it hit `Player`, or null. ONE AT A TIME: the enemy taken
+	 * stays the target while it lives, is within the leash's break distance of the player and has hit the player within
+	 * `RetaliationSecondsFor`. When it dies or goes quiet, the enemy other than it that hit the player most recently takes
+	 * over, if that blow is within the window too. Writes a `RetaliationLogPrefix` line at each switch.
+	 */
+	AActor* RetaliationTargetFor(const AActor* Player);
+
+	/** `RetaliationSeconds`, or `GuardTheMasterRetaliationSeconds` for a player holding Guard the Master. */
+	static float RetaliationSecondsFor(const AActor* Player);
+
 	/** This world's tables, or null in a world that has no subsystems. */
 	static UCataclysmMinionThreat* In(const UWorld* World);
 
@@ -173,7 +198,17 @@ public:
 	static AActor* PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst);
 
 	/** Forgets every table. For tests. */
-	void ForgetAllForTest() { Tables.Reset(); }
+	void ForgetAllForTest()
+	{
+		Tables.Reset();
+		Retaliations.Reset();
+	}
+
+	/**
+	 * Forgets which enemies hit each player, and keeps the threat tables. For a test of the threat scale, which
+	 * `RetaliationTargetFor` comes before: without it, any blow on the player decides the minion's choice by itself.
+	 */
+	void ForgetRetaliationsForTest() { Retaliations.Reset(); }
 
 	//~ UTickableWorldSubsystem
 	virtual void Tick(float DeltaTime) override;
@@ -181,7 +216,7 @@ public:
 
 private:
 	/** Adds a deed's threat to the right table, if `Target` is on a player's side and `Attacker` is hostile to it. */
-	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion);
+	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion, bool bIsABlow);
 
 	double Now() const;
 
@@ -189,4 +224,25 @@ private:
 
 	/** Seconds gathered toward the next nearness pass. */
 	float SinceNearnessPass = 0.0f;
+
+	/** One player's record for `RetaliationTargetFor`. */
+	struct FRetaliation
+	{
+		/** The enemy the minions take, and when it last hit the player. */
+		TWeakObjectPtr<AActor> Target;
+		double TargetHitSeconds = 0.0;
+
+		/** The enemy other than `Target` that hit the player most recently, and when. */
+		TWeakObjectPtr<AActor> Latest;
+		double LatestHitSeconds = 0.0;
+	};
+
+	/** Each player's retaliation record, by player. */
+	TMap<TWeakObjectPtr<AActor>, FRetaliation> Retaliations;
+
+	/** `Who` when it is alive, hit `Player` within the window at `HitSeconds`, and stands within reach; else null. */
+	AActor* StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds, const AActor* Player) const;
+
+	/** Make `Enemy` the minions' target for `Record`, and write the `RetaliationLogPrefix` line. */
+	void TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds, const AActor* Player) const;
 };

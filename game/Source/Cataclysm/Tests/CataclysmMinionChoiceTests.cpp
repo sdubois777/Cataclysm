@@ -197,6 +197,9 @@ bool FCataclysmMinionChoiceStickyTest::RunTest(const FString&)
 
 	UCataclysmSkillEffects::ApplyDirectDamage(Held, Rig.Player, 1.0f);
 	UCataclysmSkillEffects::ApplyDirectDamage(Near, Rig.Player, 1.0f);
+	// A TEST OF THE THREAT SCALE, so the minions' retaliation against an enemy that hits the player, which comes before
+	// it in `ChooseTarget` and would take the one that struck first, is forgotten (2026-12-18).
+	Rig.Threat->ForgetRetaliationsForTest();
 	Rig.Threat->RunNearnessPass(0.5f);
 	if (!TestEqual(TEXT("set-up: the near monster holds 11 against the player"),
 				   Rig.Threat->ThreatOf(Rig.Player, Near).AgainstPlayer, 11.0f, 0.001f)

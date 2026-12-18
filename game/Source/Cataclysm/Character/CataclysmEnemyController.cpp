@@ -472,6 +472,24 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	{
 		return Ordered;
 	}
+	// AN ENEMY THAT HITS THE PLAYER IS THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
+	// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating
+	// session the same day. BELOW THE TAUNT AND THE QUARRY ORDER, which an enemy forces and the player chose; ABOVE THE
+	// GADGET RULES AND THE THREAT SCALE. Every follower that walks, a ranged one included, and wherever it stands,
+	// travelling or not: the leash still brings back one past its break distance before it fights. A gadget stays where
+	// it is put and keeps its own rules. Null when no enemy has hit the player within the window, and the lines below
+	// then run exactly as before. `UCataclysmMinionThreat::RetaliationTargetFor` says which enemy and for how long.
+	if (!Driven->StaysWhereItIsPut())
+	{
+		ECataclysmThreatAgainst RetaliatingSide = ECataclysmThreatAgainst::Minions;
+		const AActor* Defended = UCataclysmMinionThreat::PlayerSideOf(Driven, RetaliatingSide);
+		UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
+		AActor* Attacker = Threat ? Threat->RetaliationTargetFor(Defended) : nullptr;
+		if (Attacker && Attacker != Driven && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
+		{
+			return Attacker;
+		}
+	}
 
 	// WHILE ITS COMMANDER IS TRAVELLING, A FOLLOWER THAT WALKS FIGHTS ONLY WHAT IS NEAR THE COMMANDER. Issue #3039, the
 	// owner: "when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
