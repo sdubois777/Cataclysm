@@ -9,6 +9,7 @@
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Components/CanvasPanel.h"
 #include "Components/TextBlock.h"
+#include "Engine/Texture2D.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "UObject/Package.h"
 #include "WidgetBlueprint.h"
@@ -90,6 +91,67 @@ bool FCataclysmWidgetAuthoringRegistersEachWidgetTest::RunTest(const FString& Pa
 	TestTrue(TEXT("the label is registered with a valid identifier"), LabelGuid && LabelGuid->IsValid());
 	TestNull(TEXT("CONTROL: a second widget called Label is refused"), Again);
 	TestEqual(TEXT("CONTROL: and the refusal adds no entry"), Blueprint->WidgetVariableNameToGuidMap.Num(), 2);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWidgetAuthoringFrameTextureTest,
+	"Cataclysm.WidgetAuthoring.AFrameTextureIsAnExactRingRoundAnExactCentre",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `UCataclysmWidgetAuthoring::MakeFrameTexture`, which `tools/generate_crafting_screen_assets.py` frames the crafting
+ * screen with (crafting screen slice 2b): a 2-pixel ring of `#4A525C` round a centre of `#0A0F12` at 94%. Read back from
+ * the texture's source pixels: the edge colour at each edge's outermost and innermost pixel, the centre colour and
+ * opacity just inside them and in the middle; and the settings that keep a pixel exact when drawn, nearest filtering, no
+ * mips, uncompressed, sRGB. CONTROL: a width leaving no centre makes no texture. In the transient package, so nothing is
+ * saved.
+ */
+bool FCataclysmWidgetAuthoringFrameTextureTest::RunTest(const FString& Parameters)
+{
+	constexpr int32 Size = UCataclysmWidgetAuthoring::FrameTextureSize;
+	UTexture2D* Texture = UCataclysmWidgetAuthoring::MakeFrameTexture(
+		GetTransientPackage(),
+		MakeUniqueObjectName(GetTransientPackage(), UTexture2D::StaticClass(), TEXT("T_FrameTest")).ToString(),
+		TEXT("0A0F12"), TEXT("4A525C"), /*Width=*/2, /*FillOpacity=*/0.94f);
+	if (!TestNotNull(TEXT("set-up: the texture was made"), Texture))
+	{
+		return false;
+	}
+	TestEqual(TEXT("its width"), Texture->Source.GetSizeX(), static_cast<int64>(Size));
+	TestEqual(TEXT("its height"), Texture->Source.GetSizeY(), static_cast<int64>(Size));
+	TestEqual(TEXT("its source is B, G, R, A bytes"), static_cast<int32>(Texture->Source.GetFormat()),
+			  static_cast<int32>(TSF_BGRA8));
+
+	TArray64<uint8> Data;
+	if (!TestTrue(TEXT("set-up: its pixels can be read"), Texture->Source.GetMipData(Data, 0))
+		|| !TestEqual(TEXT("set-up: four bytes a pixel"), Data.Num(), static_cast<int64>(Size * Size * 4)))
+	{
+		return false;
+	}
+	const FColor* Pixels = reinterpret_cast<const FColor*>(Data.GetData());
+	const auto At = [Pixels](int32 X, int32 Y) { return Pixels[Y * Size + X]; };
+	const FColor Edge(0x4A, 0x52, 0x5C, 0xFF);
+	const FColor Fill(0x0A, 0x0F, 0x12, static_cast<uint8>(FMath::RoundToInt(0.94f * 255.0f)));
+	TestEqual(TEXT("**the left edge's outer pixel is the edge colour**"), At(0, Size / 2), Edge);
+	TestEqual(TEXT("**and its inner pixel**"), At(1, Size / 2), Edge);
+	TestEqual(TEXT("the right edge's outer pixel"), At(Size - 1, Size / 2), Edge);
+	TestEqual(TEXT("the top edge's"), At(Size / 2, 0), Edge);
+	TestEqual(TEXT("the bottom edge's inner pixel"), At(Size / 2, Size - 2), Edge);
+	TestEqual(TEXT("a corner"), At(0, 0), Edge);
+	TestEqual(TEXT("**the first pixel inside the ring is the centre colour, at its opacity**"), At(2, Size / 2), Fill);
+	TestEqual(TEXT("the last inside it"), At(Size - 3, Size - 3), Fill);
+	TestEqual(TEXT("the middle"), At(Size / 2, Size / 2), Fill);
+
+	TestTrue(TEXT("sRGB"), Texture->SRGB != 0);
+	TestEqual(TEXT("**filtered nearest, so the ring and centre never blend**"), static_cast<int32>(Texture->Filter),
+			  static_cast<int32>(TF_Nearest));
+	TestEqual(TEXT("no mips"), static_cast<int32>(Texture->MipGenSettings), static_cast<int32>(TMGS_NoMipmaps));
+	TestEqual(TEXT("uncompressed"), static_cast<int32>(Texture->CompressionSettings), static_cast<int32>(TC_EditorIcon));
+
+	AddExpectedError(TEXT("leaves no centre"), EAutomationExpectedErrorFlags::Contains, 1);
+	TestNull(TEXT("CONTROL: a ring as wide as half the texture leaves no centre and makes nothing"),
+			 UCataclysmWidgetAuthoring::MakeFrameTexture(GetTransientPackage(), TEXT("T_FrameTestNone"), TEXT("0A0F12"),
+														 TEXT("4A525C"), Size / 2, 1.0f));
 	return true;
 }
 

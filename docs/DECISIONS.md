@@ -115,6 +115,50 @@ The last two had no tags at all, so no rule could place them.
 
 ---
 
+## 2026-12-17 — The crafting screen's action rows show what each action costs, from the same quote its press uses, greyed with the refusal when it cannot be done; frames are drawn from textures so a 1-pixel line is its exact colour (crafting screen slice 2b)
+
+**Affects:** `CataclysmForgeWidget` (nine quote functions, `RowCostFor`, the action column), `CataclysmCraftActionRow` (new), `CataclysmForgeLayout` (the row words, `AffixActionsFor` with known tiers), `CataclysmForgeCraft` (`StabilizerGoldFor`), `CataclysmCraftLine` (two test getters), `CataclysmWidgetAuthoring::CreateFrameTexture` (new), `tools/generate_crafting_screen_assets.py` and `tools/crafting_screen_spec.py` (`WBP_CraftActionRow`, the frame textures), `tools/compare_crafting_mocks.py` (the straight-run edge probe), and the tests that read row words.
+
+### Why
+
+The owner asked for the crafting screens to look like the approved mocks (the five tab mocks, approved 2026-12-16). Slice 2a's captures drew every action as an engine button with centred words and no cost, and drew 1-pixel frames darker than the mocks. The mocks draw each action as a row: its words, the material it takes with the count held, its gold and its days, and a refused action greyed with its reason under it.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Where a row's cost comes from | One quote function for each craft (socketing, socket work, affix work, affix change, dismantle, cleanse, damage type, enchantment, upgrade), holding the lines each press ran, moved unchanged. The press and the row both read it, so a row cannot show a cost its first press does not ask | The plan, accepted by the coordinating session 2026-12-17 |
+| A refused action | Drawn greyed, with the refusal in the smaller grey under it, rather than offered and refused on a press. An Exalted piece's Reroll and Perfect (the entry for empire tree slices 6 and 7 below) show its refusal this way | The coordinating session, Q2 |
+| The words on a row | The mocks' words ("Reroll: +64 to armour", "Raise tier: +64 to armour, 3 to 4 (learned up to 5)", "2 x Of Life (Superb) into one Masterful"). Button names are unchanged, so no press changes | The coordinating session, Q1 |
+| How a frame is drawn | A Box brush over a ring texture made by the authoring module. A rounded box's outline is smoothed at its outer pixel even with no corner radius: slice 2a drew `#3B424B` for `#4A525C` | The plan |
+| How the comparison finds an edge | Only where a straight run of 15 pixels is the edge colour, so grey text no longer reads as a frame | The plan |
+| A greyed row's reason line: always shown, or only on hover | Always shown, as built | The owner, 2026-12-17, asked by the coordinating session: "I think the forge looks great as it is" |
+| The Learned tab's enchantment rows and its "not learned" line | Drawn at the row size with a rule under each, as `5_learned.png` draws them (left from the enchantments column entry below) | The coordinating session, 2026-12-17 |
+
+### Known differences from the mocks
+
+| What | Mock | Capture | Where it is handled |
+| :-- | :-- | :-- | :-- |
+| The three column rules | y 151 | y 154 | The merchant screen's branch, which gives the top row a fixed 43 px height |
+| The chosen piece's ground | 380 px wide | 370 px wide | Kept as built: the owner, 2026-12-17, "I think the forge looks great as it is" |
+| The rule over the preview | y 812 / 989 / 838 by tab | y 892 on every tab | Kept as built: the owner, 2026-12-17, "I think the forge looks great as it is" |
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window at `e27b02129` (the merge of the enchantments column and Exalted and Rough Draft included) | `Build: Succeeded - 115 actions, 105 files compiled`; generator built the five Blueprints and nine frame textures (committed as `05f580530`); `Cataclysm.ForgeScreen.` 12 of 12; five captures, five of five compared, panel frame 0 px on every edge; `Tests: 7734 tests performed, 7734 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind` |
+| Guard proof: a refused row's reason hidden | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the upgrade row's stones needed and held swapped | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the column header shown over a tab with no action, hidden over one with actions | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the Stabilizer row's gold read as 0 | Fails only `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` (`Cataclysm.ForgeResidueTools.`); restored, 5 of 5 |
+| Guard proof: "(learned up to N)" shows one tier too many | Fails only `TheScreenOffersEachAffixCraftOnlyWhereItCanChangeTheAffix` (`Cataclysm.ForgeAffixes.`); restored, 6 of 6 |
+| Python suite at `05f580530` | `12603 passed, 12 skipped in 1100.40s`; the JUnit XML file says 12615 tests, 0 failures, 0 errors, 12 skipped |
+
+Every proof's named failures matched the prediction registered before the window.
+
+---
+
 ## 2026-12-17 — The crafting screen's Learned tab lists the enchantments for the chosen item slot: a counted heading, each one learned, and one line for the rest
 
 **Affects:** `CataclysmForgeWidget` (the Learned family's rows), `CataclysmForgeLayout` (`LearnedEnchantmentsOn`, `LearnedEnchantmentsHeading`, `UnlearnedEnchantmentsLine`), the four regenerated crafting Blueprints, and two tests in `CataclysmForgeScreenTests.cpp`: `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`.
