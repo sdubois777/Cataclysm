@@ -225,10 +225,11 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 	// over two creatures beside the line, each off its 2 metre width; a third stands on the line 10 metres ahead, past the
 	// sweep, and a fourth 20 metres ahead, past the line's 17. The critical strike roll is pinned so nothing is critical.
 	//
-	// ONE LINE A SWING, WHEN THE SWEEP STRIKES TWO: each struck creature raises `hit_dealt`, and the row's half-second
-	// wait lets only the first through, so the creature on the line takes half of one hit and not half of each. THE
-	// CONTROLS: the creature beside the line takes the sweep's hit and no more; the one beyond 17 metres takes nothing; a
-	// second sweep at the same instant lays no second line; and one 0.6 seconds later lays one again.
+	// ONE LINE A SWING, WHEN THE SWEEP STRIKES TWO: the row hangs on `first_hit_of_an_attack`, raised once a swing on its
+	// first landed blow, so the creature on the line takes half of one hit and not half of each. AND ONE LINE FOR EACH
+	// SWING: a second sweep at the same instant lays a second line. Until 2026-12-18 the row hung on `hit_dealt` with a
+	// half-second wait standing in for "once a swing", and that second sweep laid none. THE CONTROLS: the creature beside
+	// the line takes the sweep's hit and no more, and the one beyond 17 metres takes nothing.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -244,8 +245,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 	{
 		return false;
 	}
-	const TArray<FCataclysmPoolAction> Lines = Reaper.ActionsOn(TEXT("hit_dealt"));
-	if (!TestEqual(TEXT("set-up: the helm hands over one action on a hit dealt"), Lines.Num(), 1)
+	const TArray<FCataclysmPoolAction> Lines = Reaper.ActionsOn(TEXT("first_hit_of_an_attack"));
+	if (!TestEqual(TEXT("set-up: the helm hands over one action on an attack's first hit"), Lines.Num(), 1)
 		|| !TestTrue(TEXT("set-up: a line sized by the hit"), Lines[0].Nearby == ECataclysmNearbyAction::SmiteLineByHit))
 	{
 		return false;
@@ -283,14 +284,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 
 	const float OnTheLineAfterOne = DeathActionsInPlayLost(OnTheLine);
 	TestEqual(TEXT("a second sweep at the same instant strikes both again"), Arc->SwingOnce(), 2);
-	TestEqual(TEXT("and lays no second line inside the half second"), DeathActionsInPlayLost(OnTheLine),
-			  OnTheLineAfterOne, 0.01f);
-
-	CataclysmTestWorld::RunClock(World, 0.6f);
-	const float OnTheLineBefore = DeathActionsInPlayLost(OnTheLine);
-	Arc->SwingOnce();
-	TestTrue(TEXT("0.6 seconds later a sweep lays a line again"),
-			 DeathActionsInPlayLost(OnTheLine) > OnTheLineBefore + 0.25f * OneHit);
+	TestEqual(TEXT("and lays a second line: half of one more hit, not half of each"), DeathActionsInPlayLost(OnTheLine),
+			  OnTheLineAfterOne + 0.5f * OneHit, 0.5f);
 	TestEqual(TEXT("control: and still nothing reaches past 17 metres"), DeathActionsInPlayLost(PastTheLine), 0.0f,
 			  0.01f);
 	return true;

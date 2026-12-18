@@ -11,12 +11,27 @@ second attack on a creature already struck sent no shockwave. The event it moves
 `ACataclysmPlayerCharacter::OnSomethingWasHit` once per attack, on that attack's first landed blow, whatever was struck
 before; the coordinating session approved it the same day.
 
-    Sheet             Row                  Cell          Before            After
-    Passive Effects   Berserker_twoh_012   Action Event  first_hit_dealt   first_hit_of_an_attack
+AND THE FOUR LINE ENCHANTMENTS, approved by the coordinating session the same day: Reaping Arc's line, Executioner's Arc's
+and Leaping Cleave's blade waves, and Shield Bash's shockwave each deal "the damage the swing's first hit dealt" (Shield
+Bash's, "the hit"). They hung on `hit_dealt`, raised once for EVERY enemy struck, and a trigger cooldown stood in for
+"once a swing": 0.5 seconds on the three ("The two blade waves state 0.5, one wave a swing, as Reaping Arc's line
+does", `docs/DECISIONS.md`), and the default 0.25 on Shield Bash ("Shield Bash strikes one enemy, so the default wait is
+one line a use"). On the new event the cooldown has nothing left to do, so it goes: a quick second swing lays its own
+line, and a slow sweep cannot lay two.
+
+    Sheet                Row                                     Cell              Before      After
+    Passive Effects      Berserker_twoh_012                      Action Event      first_hit_dealt  first_hit_of_an_attack
+    Enchantment Effects  Reaping Arc's line (DTH-SPR-H-1)        Action Event      hit_dealt   first_hit_of_an_attack
+                                                                 Trigger Cooldown  0.5         empty
+    Enchantment Effects  Executioner's Arc's wave (WAR-GS-H-4)   the same two cells, the same values
+    Enchantment Effects  Leaping Cleave's wave (WAR-GS-M-2)      the same two cells, the same values
+    Enchantment Effects  Shield Bash's shockwave (WAR-SHD-H-4)   Action Event      hit_dealt   first_hit_of_an_attack
 
 THE SCRIPT THAT FIRST WROTE EACH ROW STATES THE NEW VALUE TOO, as Shield Bash's reword of 2026-12-10 and row 746 of the
 Heavy cooldown rows were written into their own scripts, because that script's test checks that the repository's
-workbook holds what it writes: `tools/reapply_war_trees_data_rows_workbook.py` for Seismic Slam.
+workbook holds what it writes: `tools/reapply_war_trees_data_rows_workbook.py` for Seismic Slam,
+`apply_death_skill_enchantments_slice1_2026_12_05.py` for Reaping Arc, `apply_war_skill_enchantments_batch1_2026_12_09.py`
+for the two blade waves and `apply_skill_enchantments_batch3_2026_12_09.py` for Shield Bash.
 
 A REWORD, SO EACH CELL MUST HOLD THE OLD VALUE OR THE NEW ONE. The old value is written over, the new one is left alone,
 and anything else is refused and nothing is saved. AFTER SAVING, IT READS THE WORKBOOK BACK and plans again, and refuses
@@ -62,7 +77,20 @@ class CellChange:
 SEISMIC_SLAM = CellChange("Passive Effects", "Node", "Berserker_twoh_012",
                           (("Action Event", "first_hit_dealt", NEW_EVENT),))
 
-CHANGES: tuple[CellChange, ...] = (SEISMIC_SLAM,)
+#: The three line enchantments whose half-second wait stood in for "once a swing".
+_ONCE_A_SWING = (("Action Event", "hit_dealt", NEW_EVENT), ("Trigger Cooldown", 0.5, None))
+REAPING_ARC = CellChange("Enchantment Effects", "Enchantment",
+                         "Positive_Your_Reaping_Arc_also_cleaves_a_line_17_meters_s", _ONCE_A_SWING)
+EXECUTIONERS_ARC = CellChange("Enchantment Effects", "Enchantment",
+                              "Positive_Your_Executioner_s_Arc_also_sends_a_blade_wave_8", _ONCE_A_SWING)
+LEAPING_CLEAVE = CellChange("Enchantment Effects", "Enchantment",
+                            "Positive_Your_Leaping_Cleave_s_slam_also_sends_a_blade_wa", _ONCE_A_SWING)
+#: Shield Bash's row stated no wait; it took the default, which the new event does not give.
+SHIELD_BASH = CellChange("Enchantment Effects", "Enchantment",
+                         "Positive_Your_Shield_Bash_sends_a_shockwave_6_meters_on_f",
+                         (("Action Event", "hit_dealt", NEW_EVENT),))
+
+CHANGES: tuple[CellChange, ...] = (SEISMIC_SLAM, REAPING_ARC, EXECUTIONERS_ARC, LEAPING_CLEAVE, SHIELD_BASH)
 
 
 def _empty(value: object) -> object:
