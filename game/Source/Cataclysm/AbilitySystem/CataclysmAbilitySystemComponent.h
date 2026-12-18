@@ -13,6 +13,7 @@
 // dealt it. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 // For the kinds of stack this component keeps a count of. Issue #1002. The
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
@@ -6370,6 +6371,15 @@ public:
 	}
 
 	/**
+	 * Heals held back by "Healing you receive arrives over 4 seconds instead of at once" and not yet paid: added by
+	 * `UCataclysmRegeneration::TopUp`, paid and replaced by `UCataclysmRegeneration::PayDelayedHealsStep`. The new-code
+	 * drawbacks' slice 4, 2026-12-18.
+	 */
+	const TArray<FCataclysmDelayedHeal>& GetDelayedHeals() const { return DelayedHeals; }
+	void AddDelayedHeal(const FCataclysmDelayedHeal& Heal) { DelayedHeals.Add(Heal); }
+	void SetDelayedHeals(TArray<FCataclysmDelayedHeal>&& Heals) { DelayedHeals = MoveTemp(Heals); }
+
+	/**
 	 * How long this character has been leeching without a break, in seconds, or
 	 * nought when it is not leeching or there is no world. Ruled 2026-10-07.
 	 *
@@ -8010,6 +8020,9 @@ protected:
 	 * bookkeeping.
 	 */
 	TArray<FCataclysmLeechPayment> LeechPayments;
+
+	/** Heals held back and not yet paid. See `GetDelayedHeals`. Not replicated, as the leech list is not. */
+	TArray<FCataclysmDelayedHeal> DelayedHeals;
 
 	/**
 	 * When the unbroken leeching began, in world seconds, or -1 while no

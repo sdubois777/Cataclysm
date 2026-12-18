@@ -34,6 +34,9 @@
 const TCHAR* UCataclysmRegeneration::HealthRegenStat = TEXT("health_regen");
 const TCHAR* UCataclysmRegeneration::RelentlessRegenerationHeldStat = TEXT("relentless_regeneration_held");
 const TCHAR* UCataclysmRegeneration::HealingReceivedStat = TEXT("healing_received");
+const TCHAR* UCataclysmRegeneration::HealthRecoveredOnlyFromLeechStat = TEXT("health_recovered_only_from_leech");
+const TCHAR* UCataclysmRegeneration::HealingReceivedOverTimeStat = TEXT("healing_received_over_time");
+const TCHAR* UCataclysmRegeneration::EnergyShieldProtectsManaStat = TEXT("energy_shield_protects_mana");
 const TCHAR* UCataclysmRegeneration::HealingSkillHealthRestoredStat =
 	TEXT("healing_skill_health_restored");
 const TCHAR* UCataclysmRegeneration::HealingSkillHealthAsEnergyShieldStat =
@@ -118,7 +121,8 @@ void UCataclysmRegeneration::TopUp(UAbilitySystemComponent& AbilitySystem,
 								   float Gain,
 								   const FGameplayTagContainer& Healing,
 								   float CeilingShare,
-								   bool bFromAPotion)
+								   bool bFromAPotion,
+								   bool bDelayedPayment)
 {
 	// A RESTORE THAT MOVES FERVOUR, a gain to the class resource or health coming back taking Fervour with it, is named
 	// for the Fervour log; a regeneration step's own name wins over this one. The Saboteur rework, slice (a), 2026-12-02.
@@ -187,6 +191,41 @@ void UCataclysmRegeneration::TopUp(UAbilitySystemComponent& AbilitySystem,
 	// healing event that healed nobody.
 	if (Pool == UCataclysmVitalAttributeSet::GetHealthAttribute())
 	{
+		// THE TWO DRAWBACKS ON HOW HEALTH COMES BACK, FIRST AND IN THIS ORDER. The new-code drawbacks' slice 4,
+		// 2026-12-18. Before every multiplier below, so nothing is offered, noted as overheal or taken from Fervour
+		// for a heal that does not arrive now.
+		if (UCataclysmAbilitySystemComponent* Drawn = Cast<UCataclysmAbilitySystemComponent>(&AbilitySystem))
+		{
+			const FGameplayTag LeechTag = UCataclysmFervour::LeechTag();
+			const bool bIsLeech = LeechTag.IsValid() && Healing.HasTag(LeechTag);
+
+			// "YOU RECOVER HEALTH ONLY THROUGH LEECH" (D1-3). Everything that is not a leech payment gives nothing,
+			// a potion included (Q8). Health only.
+			if (!bIsLeech
+				&& Drawn->StatForSkill(FName(HealthRecoveredOnlyFromLeechStat), FGameplayTagContainer(), 0.0f) > 0.0f)
+			{
+				return;
+			}
+
+			// "HEALING YOU RECEIVE ARRIVES OVER 4 SECONDS INSTEAD OF AT ONCE" (D3-5). A heal that would arrive at once
+			// is held back whole and paid by `PayDelayedHealsStep`, each share coming back through here. Not a leech
+			// payment, a regeneration step or a potion's step, which already arrive over time (Q9); and not a share
+			// already held back once.
+			const FGameplayTag RegenerationTag = UCataclysmFervour::RegenerationTag();
+			const bool bArrivesAtOnce = !bDelayedPayment && !bFromAPotion && !bIsLeech
+				&& !(RegenerationTag.IsValid() && Healing.HasTag(RegenerationTag));
+			if (bArrivesAtOnce
+				&& Drawn->StatForSkill(FName(HealingReceivedOverTimeStat), FGameplayTagContainer(), 0.0f) > 0.0f)
+			{
+				FCataclysmDelayedHeal Held;
+				Held.Remaining = Gain;
+				Held.SecondsLeft = DelayedHealSeconds;
+				Held.Healing = Healing;
+				Drawn->AddDelayedHeal(Held);
+				return;
+			}
+		}
+
 		// A ROW MAY RAISE OR LOWER WHAT IS OFFERED FIRST, AS ITS OWN MULTIPLIER.
 		// Ruled 2026-10-06: "You gain 10% more life from all sources". See
 		// `HealingReceivedStat`. The amount offered is the base the row's
@@ -952,4 +991,98 @@ void UCataclysmRegeneration::SharedBloodStep(AActor* Character, float SecondsInS
 	}
 	TopUp(*Mine, Shield, UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute(),
 		  Maximum * (TheirRate / TheirMaximum) * SecondsInStep);
+}
+
+bool UCataclysmRegeneration::EnergyShieldProtectsMana(const UAbilitySystemComponent* AbilitySystem)
+{
+	const UCataclysmAbilitySystemComponent* Asking = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	return Asking
+		&& Asking->StatForSkill(FName(EnergyShieldProtectsManaStat), FGameplayTagContainer(), 0.0f) > 0.0f;
+}
+
+float UCataclysmRegeneration::LoseMana(UAbilitySystemComponent& AbilitySystem, float Loss, float* OutFromShield)
+{
+	if (OutFromShield)
+	{
+		*OutFromShield = 0.0f;
+	}
+	if (Loss <= 0.0f)
+	{
+		return 0.0f;
+	}
+
+	// THE SHIELD PAYS WHAT IT HOLDS FIRST, for a character whose shield protects its mana (D1-5, H1 and H2 ruled by
+	// the coordinating session 2026-12-18): "the shield pays what it holds, mana the rest".
+	float Left = Loss;
+	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+	if (EnergyShieldProtectsMana(&AbilitySystem) && AbilitySystem.HasAttributeSetForAttribute(Shield))
+	{
+		const float FromShield = FMath::Min(Left, FMath::Max(0.0f, AbilitySystem.GetNumericAttribute(Shield)));
+		if (FromShield > 0.0f)
+		{
+			AbilitySystem.ApplyModToAttribute(Shield, EGameplayModOp::Additive, -FromShield);
+			Left -= FromShield;
+			if (OutFromShield)
+			{
+				*OutFromShield = FromShield;
+			}
+		}
+	}
+
+	// AND MANA THE REST, never below nought.
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
+	if (Left <= 0.0f || !AbilitySystem.HasAttributeSetForAttribute(Mana))
+	{
+		return 0.0f;
+	}
+	const float FromMana = FMath::Min(Left, FMath::Max(0.0f, AbilitySystem.GetNumericAttribute(Mana)));
+	if (FromMana > 0.0f)
+	{
+		AbilitySystem.ApplyModToAttribute(Mana, EGameplayModOp::Additive, -FromMana);
+	}
+	return FromMana;
+}
+
+void UCataclysmRegeneration::PayDelayedHealsStep(AActor* Character, float SecondsInStep)
+{
+	if (SecondsInStep <= 0.0f || UCataclysmSkillEffects::IsDead(Character))
+	{
+		return;
+	}
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Character));
+	if (!AbilitySystem || AbilitySystem->GetDelayedHeals().IsEmpty())
+	{
+		return;
+	}
+
+	// TAKEN OUT OF THE COMPONENT BEFORE ANY IS PAID, so a share that comes back through `TopUp` cannot change the
+	// list being walked. A share is marked as a delayed payment and is never held back again, so nothing is added
+	// to the list during the walk; anything that were would be kept.
+	TArray<FCataclysmDelayedHeal> Owed = AbilitySystem->GetDelayedHeals();
+	AbilitySystem->SetDelayedHeals(TArray<FCataclysmDelayedHeal>());
+
+	TArray<FCataclysmDelayedHeal> StillOwed;
+	for (FCataclysmDelayedHeal& Heal : Owed)
+	{
+		// EVENLY OVER ITS TIME, AND THE LAST STEP PAYS THE WHOLE BALANCE, as a leech payment's does, so a heal never
+		// lingers owing a fraction of a point.
+		const float Paid = SecondsInStep >= Heal.SecondsLeft
+			? Heal.Remaining
+			: Heal.Remaining * SecondsInStep / Heal.SecondsLeft;
+		if (Paid > 0.0f)
+		{
+			TopUp(*AbilitySystem, UCataclysmVitalAttributeSet::GetHealthAttribute(),
+				  UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Paid, Heal.Healing,
+				  /*CeilingShare=*/1.0f, /*bFromAPotion=*/false, /*bDelayedPayment=*/true);
+		}
+		Heal.Remaining -= Paid;
+		Heal.SecondsLeft -= SecondsInStep;
+		if (Heal.Remaining > 0.0f && Heal.SecondsLeft > 0.0f)
+		{
+			StillOwed.Add(Heal);
+		}
+	}
+	StillOwed.Append(AbilitySystem->GetDelayedHeals());
+	AbilitySystem->SetDelayedHeals(MoveTemp(StillOwed));
 }

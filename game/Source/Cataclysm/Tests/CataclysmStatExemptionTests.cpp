@@ -10569,6 +10569,110 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `health_recovered_only_from_leech`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "You recover health only through leech". An untagged heal of 100 gives a plain character 100 and a
+	 * holder nothing.
+	 */
+	void ProbeHealthRecoveredOnlyFromLeech(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealthRecoveredOnlyFromLeechStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding health_recovered_only_from_leech gains nothing, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `healing_received_over_time`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "Healing you receive arrives over 4 seconds instead of at once". An untagged heal of 100 gives a
+	 * plain character 100 at once and a holder nothing at once.
+	 */
+	void ProbeHealingReceivedOverTime(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealingReceivedOverTimeStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100 at once"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding healing_received_over_time gains nothing at once, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `energy_shield_protects_mana`, read by `UCataclysmRegeneration::EnergyShieldProtectsMana` in
+	 * `UCataclysmDamageCalculation::Resolve`. The new-code drawbacks' slice 4, 2026-12-18. A blow of 50 on a full
+	 * shield of 100: a plain character's shield takes it, a holder's takes none.
+	 */
+	void ProbeEnergyShieldProtectsMana(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Absorbed = [World](bool bHeld)
+		{
+			FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), 100.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Defender.Actor, {{FName(UCataclysmRegeneration::EnergyShieldProtectsManaStat), 1.0f}});
+			}
+			FCataclysmIncomingHit Hit;
+			Hit.Damage = 50.0f;
+			return UCataclysmDamageCalculation::Resolve(Hit, Defender.AbilitySystem, /*Tier=*/1,
+														/*EvasionRoll=*/100.0f, /*BlockRoll=*/100.0f)
+				.AbsorbedByShield;
+		};
+
+		Test.TestEqual(TEXT("a plain character's shield takes a blow of 50"), Absorbed(false), 50.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding energy_shield_protects_mana takes none of it, so "
+							"UCataclysmDamageCalculation::Resolve really reads it"),
+					   Absorbed(true), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `healing_skill_health_restored`, read by `UCataclysmRegeneration::HealingSkillAmount`. Ruled 2026-10-09:
 	 * "Healing skills restore 30%-60% more HP". An amount of 100 handed to that function for a plain character
 	 * comes back 100; for one holding the stat at a flat 50 it comes back 150.
@@ -20514,6 +20618,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_skill_uses_itself_when_ready"), &ProbeMovementSkillUsesItself},
 			{TEXT("ultimate_uses_itself_when_ready"), &ProbeUltimateUsesItself},
 			{TEXT("healing_received"), &ProbeHealingReceived},
+			{TEXT("health_recovered_only_from_leech"), &ProbeHealthRecoveredOnlyFromLeech},
+			{TEXT("healing_received_over_time"), &ProbeHealingReceivedOverTime},
+			{TEXT("energy_shield_protects_mana"), &ProbeEnergyShieldProtectsMana},
 			{TEXT("healing_skill_health_restored"), &ProbeHealingSkillHealthRestored},
 			{TEXT("healing_skill_health_as_energy_shield"), &ProbeHealingSkillHealthAsEnergyShield},
 			{TEXT("dot_application_refreshes_others"), &ProbeDotApplicationRefreshesOthers},
