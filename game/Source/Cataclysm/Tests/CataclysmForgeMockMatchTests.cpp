@@ -245,7 +245,7 @@ bool FCataclysmForgeMockMatchReturnWordsTest::RunTest(const FString&)
 
 /**
  * IT TEACHES (`4_dismantle.png`): one line per affix that counts, in the card's order -- "known tier 1 to 2" for an affix
- * whose known tier rises, "new: tier 3" for one not known, "known tier 4" for one that does not rise -- and one per
+ * whose known tier rises, "new: tier 3" for one not known, "known tier 7" for one at the top -- and one per
  * enchantment, "new" before it is learned and "known" after. A piece with no socket has no Dismantling Dust row; one
  * with a socket has. Prints "TEACHES".
  */
@@ -279,7 +279,7 @@ bool FCataclysmForgeMockMatchTeachesTest::RunTest(const FString&)
 	Plan.bPossible = true;
 	Plan.FragmentsExpected = 0.1f;
 	Plan.StonesExpected = 0.05f;
-	const TMap<FName, int32> Learned = {{FName(TEXT("Stat_Flat_maximum_health")), 1}, {FName(TEXT("Stat_Flat_evasion")), 4}};
+	const TMap<FName, int32> Learned = {{FName(TEXT("Stat_Flat_maximum_health")), 1}, {FName(TEXT("Stat_Flat_evasion")), 7}};
 	const TArray<FCataclysmCraftLine> Lines =
 		FLayout::DismantleLinesFor(Helm, TEXT("Band of Ash +0"), Plan, Learned, {}, Positive, Negative);
 	TArray<FString> Words;
@@ -306,7 +306,7 @@ bool FCataclysmForgeMockMatchTeachesTest::RunTest(const FString&)
 	TestEqual(TEXT("max health rises"), Lines[6].Right, FString(TEXT("known tier 1 to 2")));
 	TestEqual(TEXT("in the card's words"), Lines[6].Left, FLayout::AffixWordsFor(Helm, 0));
 	TestEqual(TEXT("armor is new"), Lines[7].Right, FString(TEXT("new: tier 3")));
-	TestEqual(TEXT("evasion does not rise"), Lines[8].Right, FString(TEXT("known tier 4")));
+	TestEqual(TEXT("evasion, known at tier 7 already, does not rise"), Lines[8].Right, FString(TEXT("known tier 7")));
 	const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, Positive, Negative);
 	TestEqual(TEXT("the enchantment by its benefit"), Lines[9].Left,
 			  TEXT("Enchantment ") + (Halves.IsEmpty() ? Pair.Positive.ToString() : Halves[0]));
@@ -544,9 +544,10 @@ bool FCataclysmForgeMockMatchAddListTest::RunTest(const FString&)
 
 	const FName Health(TEXT("Stat_Flat_maximum_health"));
 	const FName Regeneration(TEXT("Stat_Flat_energy_shield_regeneration"));
-	const FName Evasion(TEXT("Stat_Flat_evasion"));
-	// TWO LEARNED THAT THE HELM CAN TAKE, AND FLAT EVASION, LEARNED BUT ON THE HELM ALREADY.
-	Scene.State->SetOwnLearnedAffixTiers({{Health, 2}, {Regeneration, 5}, {Evasion, 3}});
+	// FLAT ARMOR, NOT FLAT EVASION: evasion rolls on chest armour only (Affixes.csv), so a helm's list never shows it.
+	const FName Armor(TEXT("Stat_Flat_armor"));
+	// TWO LEARNED THAT THE HELM CAN TAKE, AND FLAT ARMOR, LEARNED BUT ON THE HELM ALREADY.
+	Scene.State->SetOwnLearnedAffixTiers({{Health, 2}, {Regeneration, 5}, {Armor, 3}});
 	const int32 Cell = Scene.Bag()->AddItem(MockHelm());
 	Scene.Bag()->AddMaterial(FName(UCataclysmForge::SchematicFragmentsRow), 2);
 	UCataclysmForgeWidget* Screen = MakeMockScreen(Scene);
@@ -562,15 +563,15 @@ bool FCataclysmForgeMockMatchAddListTest::RunTest(const FString&)
 	const TArray<FCataclysmAddAffixChoice> Choices = Screen->AddAffixChoicesShown();
 	const FCataclysmAddAffixChoice* HealthRow =
 		Choices.FindByPredicate([&Health](const FCataclysmAddAffixChoice& Each) { return Each.Affix == Health; });
-	const FCataclysmAddAffixChoice* EvasionRow =
-		Choices.FindByPredicate([&Evasion](const FCataclysmAddAffixChoice& Each) { return Each.Affix == Evasion; });
+	const FCataclysmAddAffixChoice* ArmorRow =
+		Choices.FindByPredicate([&Armor](const FCataclysmAddAffixChoice& Each) { return Each.Affix == Armor; });
 	const int32 Unlearned = Choices.FilterByPredicate([](const FCataclysmAddAffixChoice& Each)
 													  { return Each.Note == UCataclysmForgeLayout::LearnedNote(); }).Num();
 	AddInfo(FString::Printf(TEXT("ADD LIST: %d rows, %d unlearned"), Choices.Num(), Unlearned));
 	TestTrue(TEXT("flat maximum health is choosable, learned up to tier 2"),
 			 HealthRow && HealthRow->bChoosable && HealthRow->Note == TEXT("learned up to tier 2"));
-	TestTrue(TEXT("flat evasion is greyed, on the piece already"),
-			 EvasionRow && !EvasionRow->bChoosable && EvasionRow->Note == TEXT("already on this piece"));
+	TestTrue(TEXT("flat armor is greyed, on the piece already"),
+			 ArmorRow && !ArmorRow->bChoosable && ArmorRow->Note == TEXT("already on this piece"));
 	TestTrue(TEXT("and the head's unlearned affixes are listed, greyed"), Unlearned > 0);
 	const TArray<FCataclysmCraftRow> Rows = Screen->RowsShown();
 	TestTrue(TEXT("the list's heading names the piece"),
@@ -579,7 +580,7 @@ bool FCataclysmForgeMockMatchAddListTest::RunTest(const FString&)
 	TestTrue(TEXT("then Back"), Rows.Num() > 1 && Rows[1].ButtonName == UCataclysmForgeLayout::AddAffixBackButtonName());
 
 	// A GREYED ROW CANNOT BE CHOSEN: its press leaves the list open and nothing chosen or waiting.
-	Screen->ClickActionForTests(UCataclysmForgeLayout::AddAffixChoiceButtonNameFor(Evasion));
+	Screen->ClickActionForTests(UCataclysmForgeLayout::AddAffixChoiceButtonNameFor(Armor));
 	TestTrue(TEXT("a greyed row's press leaves the list open"), Screen->IsAddAffixListOpen());
 	TestTrue(TEXT("and chooses nothing"), Screen->AddAffixPickedForTests().IsNone());
 	TestFalse(TEXT("and nothing waits"), Screen->IsConfirmWaiting());
