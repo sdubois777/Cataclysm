@@ -2,9 +2,9 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting (amends the threat entries of 2026-12-09)
+## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting, and each minion keeps its own threat (amends the threat entries of 2026-12-09)
 
-**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, and this rule comes before it.
+**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player, and its new table per minion (`MinionTableOf`, `MinionThreatOf`, `ThreatFor`, `StrongestFor`, the two-table `LeanFor`, `FCataclysmThreatTable::LeanOf` and `Capacity`) (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` and `ChooseByThreat` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp` and two new tests in `Tests/CataclysmMinionChoiceTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); three tests that now read threat against a minion from that minion's table (`Tests/CataclysmMinionThreatTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); Guard the Master's text (`docs/Necromancer_Class_Tree_Final.json`, which generates `game/Data/PassiveNodes.csv`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, this rule comes before it, and threat against a minion is now that minion's own.
 
 ### Why
 
@@ -27,7 +27,23 @@ The owner, playing on 2026-12-18, relayed verbatim by the coordinating session: 
 
 **The first attacker is taken when its blow is noted**, when the minions hold no target, so that two attackers striking before any minion next chooses cannot lose the first. A judgement of this session, in keeping with "one at a time".
 
-**Not yet changed: Guard the Master's text.** The node's description in `game/Data/PassiveNodes.csv` comes from the design workbook and does not mention the 8 seconds. It is left for the coordinating session to rule on and to put in the workbook.
+**Guard the Master's text states the 8 seconds**, ruled by the coordinating session the same day ("a player must not have to test to find it"). It now reads: "Enemies that hit you build twice the threat with your minions, your minions keep attacking an enemy that hit you for 8 seconds after its last hit rather than 4, and your minions deal +3% increased damage per point to enemies with threat against you." The sentence is in `docs/Necromancer_Class_Tree_Final.json`, not the design workbook, so the workbook was not taken; `tools/generate_datatables.py` regenerated `game/Data/PassiveNodes.csv`, and that one row changed.
+
+### Each minion keeps its own threat
+
+The owner, the same day, relayed verbatim by the coordinating session: "also, each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked".
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Threat against the player | Stays in one table per player, shared: a blow on the player 10 (20 with Guard the Master), an attack begun at the player 5, standing within 4 m of the player 2 a second. Every minion reads it; it is not copied into each minion | The amendment, approved by the coordinating session, 2026-12-18 |
+| Threat against a minion | In that minion's or thrall's own table only: a blow on it 4, an attack begun at it 2. No nearness to a minion is counted. A table keeps at most 8 enemies, and goes when its minion dies | The same, with the cap of 8 approved |
+| A minion summoned later | Starts with an empty table of its own | The owner's request |
+| Each minion's lean | Its own: (0.5 x M + 1 x P) / (5 + M + P), with P the player's total against the player and M its own total. The candidates are the strongest 16 of the player's table and the strongest 8 of its own | The amendment, approved |
+| A minion struck itself | Answers its attacker through its own lean, as before: one blow leans it to 2/9, and about five turn it when another enemy stands nearer the player. Only the player's attacker is taken at once | The coordinating session chose option (a), 2026-12-18 |
+| Defending another minion | No minion defends another. A minion may still take an enemy fighting another minion because it is nearest the player, ahead of the walk, or within its own sight | The coordinating session, 2026-12-18 |
+| Guard the Master | Unchanged: it doubles a blow on the player in the player's table, its damage reads threat against the player, and it lengthens the window to 8 seconds | The amendment, approved |
+
+**Cost, estimated and not measured:** a minion's choice reads two tables, at most 32 and 8 entries, against one of at most 32 before, and makes no new spatial search.
 
 ### Sources
 

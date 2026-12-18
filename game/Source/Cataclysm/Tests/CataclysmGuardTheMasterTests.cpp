@@ -239,11 +239,11 @@ bool FCataclysmGuardTheMasterOnlyBlowsOnYouTest::RunTest(const FString&)
 	UCataclysmMinionThreat::NoteAttackBegun(HeldAtPlayer, Rig.Player);
 
 	TestEqual(TEXT("CONTROL: with no row, a blow on the Imp builds 4 against the minions"),
-			  Rig.Threat->ThreatOf(Rig.Player, PlainOnImp).AgainstMinions, 4.0f, 0.001f);
+			  Rig.Threat->MinionThreatOf(Rig.Imp, PlainOnImp).AgainstMinions, 4.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: and an attack begun at the player builds 5"),
 			  Rig.Threat->ThreatOf(Rig.Player, PlainAtPlayer).AgainstPlayer, 5.0f, 0.001f);
 	TestEqual(TEXT("**with the row, a blow on the Imp still builds 4**"),
-			  Rig.Threat->ThreatOf(Rig.Player, HeldOnImp).AgainstMinions, 4.0f, 0.001f);
+			  Rig.Threat->MinionThreatOf(Rig.Imp, HeldOnImp).AgainstMinions, 4.0f, 0.001f);
 	TestEqual(TEXT("**and an attack begun at the player still builds 5**"),
 			  Rig.Threat->ThreatOf(Rig.Player, HeldAtPlayer).AgainstPlayer, 5.0f, 0.001f);
 	return true;

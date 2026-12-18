@@ -308,4 +308,101 @@ bool FCataclysmMinionChoiceQuarryTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionChoiceFreshTest,
+	"Cataclysm.MinionChoice.AMinionSummonedLaterIgnoresAnEnemyStrikingAnotherMinion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * EACH MINION HAS ITS OWN THREAT TABLE, the owner's request of 2026-12-18: "prevents minions spawning immediately rushing
+ * to help the one minion getting attacked". A monster 5 m from the player strikes the Imp five times; another stands
+ * 2 m from the player, the nearest to it. CONTROL: the struck Imp takes the monster striking it. A second Imp summoned
+ * afterwards takes the monster nearest the player, not the one striking the first Imp.
+ */
+bool FCataclysmMinionChoiceFreshTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionChoiceTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FChoiceRig Rig = MakeRig(*this, World, FVector(3.0f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Nearest = SpawnMonsterAt(World, FVector(2.0f * M, 1.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* AtTheImp = SpawnMonsterAt(World, FVector(-5.0f * M, 0.0f, 0.0f));
+	if (!Rig.IsComplete() || !TestTrue(TEXT("set-up: two monsters"), Nearest && AtTheImp))
+	{
+		return false;
+	}
+
+	for (int32 Blow = 0; Blow < 5; ++Blow)
+	{
+		UCataclysmSkillEffects::ApplyDirectDamage(AtTheImp, Rig.Imp, 1.0f);
+	}
+	TestTrue(*FString::Printf(TEXT("CONTROL: the Imp struck five times takes the monster striking it (took %s)"),
+							  *NameOf(Rig.Brain->ChooseTarget())),
+			 Rig.Brain->ChooseTarget() == AtTheImp);
+
+	ACataclysmMinion* Fresh =
+		ACataclysmMinion::Spawn(Rig.Player, FVector(0.0f, 3.0f * M, 0.0f), /*Lifetime=*/60.0f, /*bBurns=*/false,
+								TEXT("Imp"));
+	ACataclysmEnemyController* FreshBrain = Fresh ? Cast<ACataclysmEnemyController>(Fresh->GetController()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a second Imp with a brain"), FreshBrain))
+	{
+		return false;
+	}
+	GiveHealth(Fresh);
+	TestTrue(*FString::Printf(TEXT("**the Imp summoned afterwards takes the monster nearest the player** (took %s)"),
+							  *NameOf(FreshBrain->ChooseTarget())),
+			 FreshBrain->ChooseTarget() == Nearest);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionChoiceOwnAttackerTest,
+	"Cataclysm.MinionChoice.AMinionStruckItselfAnswersItsAttackerAndTheMinionBesideItDoesNot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Two Imps, both summoned before anything happens: one 3 m from the player, the other 3 m from it on another side. A
+ * monster 5 m from the player strikes the second Imp five times; another stands 2 m from the player, the nearest to it.
+ * CONTROL: before the blows, the second Imp takes the monster nearest the player. After them, it takes the monster
+ * striking it, and the first Imp, never struck, still takes the monster nearest the player.
+ */
+bool FCataclysmMinionChoiceOwnAttackerTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionChoiceTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FChoiceRig Rig = MakeRig(*this, World, FVector(3.0f * M, 0.0f, 0.0f));
+	ACataclysmMinion* Struck =
+		Rig.IsComplete() ? ACataclysmMinion::Spawn(Rig.Player, FVector(0.0f, 3.0f * M, 0.0f), /*Lifetime=*/60.0f,
+												   /*bBurns=*/false, TEXT("Imp"))
+						 : nullptr;
+	ACataclysmEnemyController* StruckBrain =
+		Struck ? Cast<ACataclysmEnemyController>(Struck->GetController()) : nullptr;
+	ACataclysmEnemyCharacter* Nearest = SpawnMonsterAt(World, FVector(2.0f * M, 1.0f * M, 0.0f));
+	ACataclysmEnemyCharacter* Striker = SpawnMonsterAt(World, FVector(-5.0f * M, 0.0f, 0.0f));
+	if (!Rig.IsComplete() || !TestNotNull(TEXT("set-up: a second Imp with a brain"), StruckBrain)
+		|| !TestTrue(TEXT("set-up: two monsters"), Nearest && Striker))
+	{
+		return false;
+	}
+	GiveHealth(Struck);
+
+	TestTrue(*FString::Printf(TEXT("CONTROL: before the blows the second Imp takes the monster nearest the player "
+								   "(took %s)"),
+							  *NameOf(StruckBrain->ChooseTarget())),
+			 StruckBrain->ChooseTarget() == Nearest);
+	for (int32 Blow = 0; Blow < 5; ++Blow)
+	{
+		UCataclysmSkillEffects::ApplyDirectDamage(Striker, Struck, 1.0f);
+	}
+	TestTrue(*FString::Printf(TEXT("**struck five times, the second Imp takes the monster striking it** (took %s)"),
+							  *NameOf(StruckBrain->ChooseTarget())),
+			 StruckBrain->ChooseTarget() == Striker);
+	TestTrue(*FString::Printf(TEXT("**the first Imp, never struck, still takes the monster nearest the player** "
+								   "(took %s)"),
+							  *NameOf(Rig.Brain->ChooseTarget())),
+			 Rig.Brain->ChooseTarget() == Nearest);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

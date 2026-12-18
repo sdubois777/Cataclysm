@@ -714,16 +714,16 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		ZeroEnd = Candidates->NearestHostile(Driven, DrivenAt, MinionReachCm);
 	}
 
-	// THE CANDIDATES: the strongest entries of the table, the 0 end's enemy and the current target, once each.
-	const double Now = World->GetTimeSeconds();
+	// THE CANDIDATES: the strongest entries of the tables, the 0 end's enemy and the current target, once each.
+	// THE PLAYER'S TABLE AND THIS MINION'S OWN, and no other minion's: threat against the player is shared, threat
+	// against a minion is that minion's alone, and no minion defends another (2026-12-18).
 	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
-	const FCataclysmThreatTable* Table = Threat ? Threat->TableOf(Player) : nullptr;
 	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
-	if (Table)
+	if (Threat)
 	{
-		Table->Strongest(Now, UCataclysmMinionThreat::Scored, Scored);
+		Threat->StrongestFor(Player, Driven, Scored);
 	}
-	const float Lean = Table ? Table->Lean(Now) : 0.0f;
+	const float Lean = Threat ? Threat->LeanFor(Player, Driven) : 0.0f;
 	// MEASURED AS `NearestHostile` MEASURES, any part of the capsule inside the sphere, so a candidate one search
 	// finds is never dropped by a second, different measure: window B of slice M2 found a monster whose centre was
 	// 15.13 m from the player found by the search and dropped by a centre-distance filter. Anything not a character,
@@ -752,7 +752,7 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		if (bAllowed && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
 														  { return Each.Key == Also; }))
 		{
-			Scored.Emplace(Also, Table ? Table->Read(Also, Now) : FCataclysmThreat());
+			Scored.Emplace(Also, Threat ? Threat->ThreatFor(Player, Driven, Also) : FCataclysmThreat());
 		}
 	}
 
