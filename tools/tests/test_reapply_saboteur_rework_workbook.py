@@ -87,7 +87,10 @@ def test_the_replaced_enchantment_silences_on_a_gadgets_hit_and_keeps_its_weight
     assert (float(effect["ValueLow"]), float(effect["ValueHigh"]), effect["RequiredTags"]) == (30.0, 60.0, "Type.Gadget")
     (benefit,) = [row for row in _csv("EnchantmentsPositive.csv") if row["Name"] == rework.NEW_LONGER]
     assert benefit["Effect"] == "Gadgets have a 30%-60% chance to silence enemies they hit"
-    assert (benefit["EnchantmentType"], float(benefit["Weight"]), benefit["Tags"]) == ("Generic", 4.0, "Type.Deployable")
+    # THE TAGS THE WORKBOOK HOLDS, without the `Item.Slot.*` tags the generator derives from them since slot-specific
+    # enchantments (2026-12-17, `tools/enchantment_slots.py`).
+    authored = ", ".join(tag.strip() for tag in benefit["Tags"].split(",") if not tag.strip().startswith("Item.Slot."))
+    assert (benefit["EnchantmentType"], float(benefit["Weight"]), authored) == ("Generic", 4.0, "Type.Deployable")
     names = {row["Enchantment"] for row in _csv("EnchantmentEffects.csv")}
     assert rework.OLD_LONGER not in names and "Positive_Your_gadgets_have_30_60_increased_HP" not in names
 

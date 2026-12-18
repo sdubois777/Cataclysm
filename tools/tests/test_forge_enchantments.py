@@ -188,9 +188,18 @@ def test_a_changed_negative_is_drawn_at_or_below_its_positives_weight_and_never_
     assert "EnchantmentSetId(*Positive) > 0" in draw, "a set's pair can have its negative redrawn"
     assert "for (const FCataclysmRolledEnchantment& Held : OnThePiece) { Taken.Add(Held.Negative); }" in draw, (
         "not every negative on the piece is taken, so the same one, or another pair's, can be drawn again (Q18)")
-    assert "bBandCanSupply.Add(Band <= PositiveBand && bHasUntaken);" in draw, (
-        "the bands offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
-    assert "DrawEnchantmentWeight(bBandCanSupply, Stream)" in draw and "DrawEnchantmentInBand(" in draw, (
+    # THE DRAWBACK RULE IS `DrawDrawbackFor`'S SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17), which the drop calls too:
+    # rows from weight 1 up to the positive's, and the nearest band with one left only when none there is.
+    assert "DrawDrawbackFor(PositiveWeight, NegativesByWeight, Weights, Taken, Slot, Stream)" in draw, (
+        "the negative is not drawn by the drawback rule")
+    rule = body(code(DROP_CPP), "FName UCataclysmDropRoll::DrawDrawbackFor(")
+    assert "UntakenIn(0, BenefitBand, Options);" in rule, (
+        "the drawbacks offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
+    above = rule.find("for (int32 Band = BenefitBand + 1;")
+    assert -1 < rule.find("if (Options.Num() == 0)") < above, (
+        "a band above the positive's is offered before every band at or below it is found empty")
+    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantments(")
+    assert "DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot, Stream)" in roll, (
         "the negative is not drawn as a drop draws one")
     assert "EnchantmentValueStreamSalt" in change and "OutPair.NegativeRoll = Values.GetFraction();" in change, (
         "the new negative's roll is not drawn from a stream of its own")

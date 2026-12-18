@@ -79,9 +79,12 @@ def test_the_chosen_drawback_and_the_changed_drawback_are_drawn_by_one_rule() ->
     assert "DrawNegativeFor(" in change, "the Change Enchantment Negative no longer draws by the shared rule"
     chosen = body(drop, "bool UCataclysmDropRoll::DrawChosenPair(")
     assert "DrawNegativeFor(" in chosen, "the chosen craft's drawback is not drawn by the shared rule"
+    # THE FLOOR IS `DrawDrawbackFor`'S SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17), which the drop calls too.
     rule = body(drop, "FName UCataclysmDropRoll::DrawNegativeFor(")
-    assert "bBandCanSupply.Add(Band <= PositiveBand && bHasUntaken);" in rule, (
-        "a drawback can be drawn above its benefit's weight")
+    assert "DrawDrawbackFor(PositiveWeight, NegativesByWeight, Weights, Taken, Slot, Stream)" in rule, (
+        "the two crafts' drawback is not drawn by the drop's drawback rule")
+    floor = body(drop, "FName UCataclysmDropRoll::DrawDrawbackFor(")
+    assert "UntakenIn(0, BenefitBand, Options);" in floor, "a drawback can be drawn above its benefit's weight"
 
 
 def test_the_chosen_craft_costs_what_the_ruling_says() -> None:

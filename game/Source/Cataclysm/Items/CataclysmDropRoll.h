@@ -957,8 +957,11 @@ public:
 	 * The relative frequency of one weight BAND: 1, 4, 16 or 64.
 	 *
 	 * INVERTED, because weight 1 is the RAREST and the sheet numbers it
-	 * lowest. The weight 4 band is drawn 64 times as often as the weight 1 band,
-	 * however many rows are written at either.
+	 * lowest. Over the whole table the weight 4 band is drawn 64 times as often
+	 * as the weight 1 band, however many rows are written at either. Since
+	 * 2026-12-17 a draw weighs each row by this shared over its band's rows
+	 * (`EnchantmentRowDrawWeight`), so on one slot the bands come up in proportion
+	 * to how many of their rows that slot sees.
 	 *
 	 * ALSO THE TEST OF WHETHER A ROW CAN BE DRAWN AT ALL, which is why it takes
 	 * the sheet's number rather than a band index: a row whose Weight is not a
@@ -986,13 +989,13 @@ public:
 	 *
 	 * A SLOT TAG BINDS AND EVERY OTHER TAG DOES NOT. The project owner ruled on
 	 * 2026-09-07 that an enchantment's tags say what it AFFECTS, not which item
-	 * it may sit on. A few rows also carry an `Item.Slot.` tag: three carry
-	 * `Item.Slot.Weapon` and are genuinely about a weapon -- "This weapon has
-	 * 2-4 damage types" cannot sit on a belt -- and since 2026-12-16 "Your hits
-	 * cannot be evaded" carries `Item.Slot.Weapon` and `Item.Slot.Gloves`, the
-	 * two slots the ruling allowed it. So a row carrying one
-	 * or more `Item.Slot.` tags is restricted to those slots, and a row carrying
-	 * none may appear anywhere.
+	 * it may sit on; an `Item.Slot.` tag is the exception. A row carrying one or
+	 * more `Item.Slot.` tags is restricted to those slots, and a row carrying none
+	 * may appear anywhere. Since slot-specific enchantments (the owner's request
+	 * of 2026-12-17) every ordinary row carries them: `tools/enchantment_slots.py`
+	 * gives each row the slots of the affix that changes the same thing, and the
+	 * generator writes them into its tags. Set rows and skill or aura rows carry
+	 * none; `EnchantmentRowWeightOn` holds the second kind to weapons and rings.
 	 */
 	static bool EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Row,
 									 const FString& Slot);
@@ -1160,42 +1163,49 @@ public:
 									TArray<FCataclysmEnchantmentSet>& OutSets);
 
 	/**
-	 * Pick one weight band, 1 to 4, from the bands offered.
+	 * How many rows `Table` writes at each weight that a draw can price, over the WHOLE table and not one slot: one
+	 * entry per band, weight 1 first. Set rows are not counted; `SetOptions` is added to weight 1, because a set is drawn
+	 * as one weight 1 option. Every slot's draw divides by these (`EnchantmentRowDrawWeight`).
 	 *
-	 * THE DESIGNED FREQUENCIES RENORMALISED OVER WHATEVER IS OFFERED. Both
-	 * halves of a pair use this. The benefit is offered every band that can
-	 * supply one; the drawback is offered weight 1 up to the benefit's weight,
-	 * which is how the floor is enforced -- a band above the benefit's weight is
-	 * simply never on the list.
-	 *
-	 * RENORMALISING IS THE WHOLE MECHANISM AND NOT A FALLBACK. Offered bands 1
-	 * and 2 it draws them 1 to 4, so a weight 2 benefit takes a weight 2
-	 * drawback 80% of the time and a weight 1 drawback the other 20%.
-	 *
-	 * @param bBandCanSupply one entry per band, lowest weight first
-	 * @return 0 when no band was offered, which the caller reports
+	 * SKILL AND AURA ROWS ARE COUNTED, though only weapons and rings draw them: the count is of what the table writes,
+	 * so that it is one figure for every slot.
 	 */
-	static int32 DrawEnchantmentWeight(const TArray<bool>& bBandCanSupply,
-									   FRandomStream& Stream);
+	static void EnchantmentRowsPerBand(const UDataTable* Table, int32 SetOptions, TArray<int32>& OutRowsPerBand);
 
 	/**
-	 * Draw one row name from one band, skipping names already taken.
+	 * One row's weight in a draw on `Slot`: its band's frequency (`EnchantmentDrawWeight`) shared over the rows the
+	 * whole table writes at that band (`EnchantmentRowsPerBand`), times what the item gives it (`EnchantmentRowWeightOn`:
+	 * 1 for a generic row that suits the slot, a skill row's favour, 0 for a row that cannot sit there).
 	 *
-	 * UNIFORM INSIDE A BAND UNLESS A ROW'S WEIGHT SAYS OTHERWISE. The weight is the only rank the sheet gives an
-	 * enchantment, so generic rows sharing one are equals. Since #2882 a skill-specific row is weighed against them by
-	 * what the item favours (`EnchantmentRowWeightOn`); that is the owner's ruling, not a column of the sheet.
+	 * WHY A ROW AND NOT A BAND, since slot-specific enchantments (the owner's request of 2026-12-17; slice 2, ruled by
+	 * the coordinating session the same day). Until then a draw picked a band at 1, 4, 16 and 64 and then a row inside
+	 * it, which made each row's odds depend on how many rows of its band the slot happened to see: a slot seeing few
+	 * weight 1 rows drew each of them often. Weighing each row by its band's frequency over the WHOLE table's rows at
+	 * that band gives every row the same odds relative to every other row on every slot it suits. The four bands still
+	 * come up at 1, 4, 16 and 64 over the whole table, and a commoner band's row is drawn more often than a rarer
+	 * band's on every slot. This is Path of Exile's shape: each modifier carries its own weight and a slot's pool is the
+	 * modifiers that may sit there. `docs/DECISIONS.md` has the entry.
 	 *
-	 * THE SAME DRAW AS BEFORE #2882 WHEN EVERY UNTAKEN ROW WEIGHS 1: one `RandRange` over the untaken rows, so a seed
-	 * with no skill row among its candidates draws what it drew. A weighted walk, one `FRand`, only when a weight
-	 * differs from 1.
-	 *
-	 * @param RowWeights  each candidate's weight; null, or a row missing from it, is 1
-	 * @return NAME_None when the band has nothing untaken left
+	 * @return 0 when the row cannot be drawn on this slot
 	 */
-	static FName DrawEnchantmentInBand(const TArray<FName>& BandCandidates,
-									   const TSet<FName>& Taken,
-									   FRandomStream& Stream,
-									   const TMap<FName, float>* RowWeights = nullptr);
+	static float EnchantmentRowDrawWeight(const FCataclysmEnchantmentRow& Row, const FString& Slot,
+										  const TArray<int32>& RowsPerBand,
+										  const TArray<FCataclysmWeaponCarrying>* Favoured = nullptr);
+
+	/**
+	 * A drawback for a benefit of weight `BenefitWeight`: one untaken row from weight 1 up to the benefit's weight,
+	 * each weighed by `Weights` (`EnchantmentRowDrawWeight`). Both the drop and the two crafts draw it here.
+	 *
+	 * THE NEAREST BAND WITH ONE LEFT WHEN NONE AT OR BELOW IS (the coordinating session's ruling of 2026-12-17, Q4 of
+	 * slot-specific enchantments). A weapon has 2 weight 1 drawbacks, so a fourth pair on it may find none left at or
+	 * below a weight 1 benefit. Rather than leave the benefit unpaid, the drawback comes from the lowest band above the
+	 * benefit's that has one left, and the log says which.
+	 *
+	 * @return NAME_None when no untaken drawback is left in any band
+	 */
+	static FName DrawDrawbackFor(int32 BenefitWeight, const TArray<TArray<FName>>& NegativesByWeight,
+								 const TMap<FName, float>& Weights, const TSet<FName>& Taken, const FString& Slot,
+								 FRandomStream& Stream);
 
 	/**
 	 * The enchantments one dropped item carries, each a positive and a negative.
@@ -1239,9 +1249,13 @@ public:
 	 * it drew before: the taken sets start empty either way, and nothing here
 	 * reads the stream to fill them.
 	 *
+	 * EACH ROW BY ITS OWN WEIGHT, since slot-specific enchantments (2026-12-17): one draw across every untaken benefit
+	 * row, each weighed by `EnchantmentRowDrawWeight`, and a set weighed as one weight 1 row. The band is the drawn
+	 * row's, not drawn first. The drawback is drawn the same way from weight 1 up to the benefit's weight
+	 * (`DrawDrawbackFor`), and from the nearest band with one left when none is.
+	 *
 	 * SKILL-SPECIFIC ROWS BY WHAT THE ITEM FAVOURS (issue #2882): `Favoured` decides which skill rows are candidates and
-	 * at what weight inside their band (`EnchantmentRowWeightOn`). The band is still drawn at the frequencies
-	 * `EnchantmentDrawWeight` states; only the row inside it is weighted.
+	 * how much their weight is multiplied (`EnchantmentRowWeightOn`).
 	 *
 	 * @param AlreadyOn  the pairs the piece holds now, or null for a new piece
 	 * @param Favoured  for a weapon, that weapon; for a ring, the weapons held; null is none
@@ -1268,10 +1282,10 @@ public:
 	 * the Cataclysmic Forge's Change Enchantment Negative, ruled by the coordinating session on 2026-11-22 (the survey's
 	 * Q17 and Q18).
 	 *
-	 * THE SAME RULE AS `RollEnchantments`' DRAWBACK: the weight drawn from weight 1 up to the kept positive's weight,
-	 * renormalised over the bands that can supply one (`DrawEnchantmentWeight`), then a row drawn evenly inside the band
-	 * (`DrawEnchantmentInBand`), so the new negative is never milder than the positive it pays for ("A NEGATIVE IS NEVER
-	 * MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07). It may be harsher, as a drop's may.
+	 * THE SAME RULE AS `RollEnchantments`' DRAWBACK (`DrawDrawbackFor`): a row from weight 1 up to the kept positive's
+	 * weight, each by its own weight, so the new negative is never milder than the positive it pays for ("A NEGATIVE IS
+	 * NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07) unless no negative at or below is left,
+	 * when it comes from the nearest band with one. It may be harsher, as a drop's may.
 	 *
 	 * NEVER THE SAME NEGATIVE AGAIN (Q18), AND NEVER ONE THE PIECE CARRIES ELSEWHERE: every negative on the piece,
 	 * the one replaced included, counts as taken, so neither half repeats on one piece, as `RollEnchantments` keeps.
@@ -1283,7 +1297,7 @@ public:
 	 * false for a positive that is a set's row; `UCataclysmForge::ChangeNegativeOf` refuses it first.
 	 *
 	 * @return false when a table is missing, there is no such pair, its positive is not in the table or is a set's, or
-	 *         no untaken negative is left at or below its weight
+	 *         no untaken negative is left in any band
 	 */
 	static bool DrawReplacementNegative(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 										const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
@@ -1291,14 +1305,13 @@ public:
 
 	/**
 	 * A negative for the benefit row `Positive` on a piece of `Slot` holding `OnThePiece`, under the weight rule the drop
-	 * draws by: the weight drawn from weight 1 up to the positive's weight, renormalised over the bands that can supply one
-	 * (`DrawEnchantmentWeight`), then a row drawn evenly inside the band (`DrawEnchantmentInBand`). Every negative on the
-	 * piece counts as taken. ONE RULE FOR TWO CRAFTS: `DrawReplacementNegative` calls it for the Change Enchantment
+	 * draws by (`DrawDrawbackFor`): a row from weight 1 up to the positive's weight, each by its own weight
+	 * (`EnchantmentRowDrawWeight`), or from the nearest band with one left. Every negative on the piece counts as taken. ONE RULE FOR TWO CRAFTS: `DrawReplacementNegative` calls it for the Change Enchantment
 	 * Negative, and the chosen-enchantment craft (crafting slice 4, issue #2919: "the drawback is drawn as a drop draws
 	 * it") for its pair. It reads only `Stream`; the caller rolls the values.
 	 *
 	 * @return NAME_None when a table is missing, the positive is not in it or is a set's, its weight is not a whole 1 to
-	 *         4, or no untaken negative is left at or below its weight
+	 *         4, or no untaken negative is left in any band
 	 */
 	static FName DrawNegativeFor(const UDataTable* PositiveTable, const UDataTable* NegativeTable, FName Positive,
 								 const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
