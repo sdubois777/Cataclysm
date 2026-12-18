@@ -192,3 +192,30 @@ def test_the_metahuman_dependency_list_still_matches_the_plugin():
         f"MetaHumanGenerator now declares {sorted(declared)} as dependencies, "
         f"not {sorted(METAHUMAN_DEPENDENCIES)}. Check the new ones are "
         f"installed before trusting that the editor will start.")
+
+
+# --------------------------------------------------------------------------
+# ShellToolset: inside AllToolsets, and kept off (ruled 2026-12-17)
+# --------------------------------------------------------------------------
+
+EDITOR_TARGET = UPROJECT.parent / "Source" / "CataclysmEditor.Target.cs"
+
+
+def test_the_shell_toolset_is_disabled_in_the_project_file(project):
+    """It runs any shell command as the user, outside Claude Code's permission checks. game/README.md says why."""
+    entries = [p for p in project["Plugins"] if p["Name"] == "ShellToolset"]
+    assert entries == [{"Name": "ShellToolset", "Enabled": False}], entries
+
+
+def test_the_editor_target_lets_the_project_file_override_the_aggregators_dependency():
+    """Unreal 5.9 re-enables a disabled plugin that an enabled one depends on unless the target sets this, and
+    AllToolsets depends on ShellToolset. Without it the project file's entry above does nothing."""
+    code = "\n".join(line for line in EDITOR_TARGET.read_text(encoding="utf-8").splitlines()
+                     if not line.lstrip().startswith("//"))
+    assert "bDisabledPluginsOverrideDependencies = true;" in code
+
+
+def test_the_readme_says_why_the_shell_toolset_is_off():
+    readme = GAME_README.read_text(encoding="utf-8")
+    row = next((line for line in readme.splitlines() if line.startswith("| `ShellToolset` |")), "")
+    assert "**No" in row and "permission checks" in row, row

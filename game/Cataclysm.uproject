@@ -70,6 +70,10 @@
 			]
 		},
 		{
+			"Name": "ShellToolset",
+			"Enabled": false
+		},
+		{
 			"Name": "AndroidFileServer",
 			"Enabled": false
 		},
