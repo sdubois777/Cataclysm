@@ -186,9 +186,13 @@ public:
 	 *  the words under the actions. The item slot whose affixes the tab lists. */
 	FLinearColor CardLineLeftColourForTests(int32 Index) const;
 
-	/** The colour of the right-hand column's row at `Index` when it is drawn as text, read back from `ActionBox`;
-	 *  transparent for a button or no row. The Learned tab's enchantments are text. */
+	/** The colour of the right-hand column's row at `Index` when it is drawn as text or as a line, read back from
+	 *  `ActionBox`; transparent for a button or no row. The Learned tab's enchantments are lines (slice 2b). */
 	FLinearColor ActionTextColourForTests(int32 Index) const;
+
+	/** The right-hand column's row at `Index` when it is a `WBP_CraftLine`, as the Learned tab's enchantments are; null
+	 *  otherwise. For a test. */
+	const UCataclysmCraftLine* ActionLineForTests(int32 Index) const;
 
 	/** The action row for `ButtonName`, read back from `ActionBox`; null when there is none. Crafting screen slice 2b. */
 	const UCataclysmCraftActionRow* ActionRowForTests(FName ButtonName) const;

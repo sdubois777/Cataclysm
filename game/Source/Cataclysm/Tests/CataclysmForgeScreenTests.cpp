@@ -16,6 +16,7 @@
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmCraftActionRow.h"
+#include "Interface/CataclysmCraftLine.h"
 #include "Interface/CataclysmCraftingLook.h"
 #include "Interface/CataclysmForgeLayout.h"
 #include "Interface/CataclysmForgeWidget.h"
@@ -963,7 +964,21 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 
 	// THE ENCHANTMENTS AT THE RIGHT, for the slot listed: the heading with its count, each learned one in the table's
 	// order in the enchantment colour, then one greyed line for the rest. Computed here from the list and what was taught.
-	const auto CheckTheEnchantmentsOf = [this, &EveryEnchantment, &TaughtEnchantments, &IsOn, Screen](const FString& Slot)
+	// EACH ENCHANTMENT ROW AT THE ROW SIZE WITH ITS RULE UNDER IT, as `5_learned.png` draws every row of the column, the
+	// line for the rest included (the coordinating session moved it to crafting screen slice 2b, 2026-12-17).
+	const auto CheckTheRowSize = [this, Screen](int32 Index, const TCHAR* What)
+	{
+		const UCataclysmCraftLine* Line = Screen->ActionLineForTests(Index);
+		if (!TestNotNull(FString::Printf(TEXT("**%s: drawn as a line**"), What), Line))
+		{
+			return;
+		}
+		TestTrue(FString::Printf(TEXT("**%s: its rule under it**"), What), Line->IsRuleShown());
+		TestEqual(FString::Printf(TEXT("**%s: at the row size**"), What), Line->LeftFontPointsShown(),
+				  CataclysmCraftingLook::Points(CataclysmCraftingLook::RowFontPx));
+	};
+	const auto CheckTheEnchantmentsOf = [this, &EveryEnchantment, &TaughtEnchantments, &IsOn, Screen, &CheckTheRowSize](
+											const FString& Slot)
 	{
 		TArray<FString> Learned;
 		int32 OnSlot = 0;
@@ -996,12 +1011,14 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 			TestTrue(TEXT("listed, not an action"), Row.bListed && !Row.bAvailable);
 			TestEqual(TEXT("**in the enchantment colour**"), Screen->ActionTextColourForTests(Index + 1),
 					  CataclysmCraftingLook::Enchantment());
+			CheckTheRowSize(Index + 1, TEXT("learned"));
 		}
 		const FCataclysmCraftRow& Rest = Rows.Last();
 		TestEqual(TEXT("**the rest, counted, and how they are learned**"), Rest.Label,
 				  FString::Printf(TEXT("%d not learned: dismantle a piece that has one"), OnSlot - Learned.Num()));
 		TestFalse(TEXT("the rest's line is not listed as learned"), Rest.bListed);
 		TestEqual(TEXT("and greyed"), Screen->ActionTextColourForTests(Rows.Num() - 1), CataclysmCraftingLook::Greyed());
+		CheckTheRowSize(Rows.Num() - 1, TEXT("the rest's line"));
 	};
 	CheckTheEnchantmentsOf(Slots[0]);
 

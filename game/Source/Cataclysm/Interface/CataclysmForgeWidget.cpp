@@ -591,11 +591,27 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		ActionHeader->SetVisibility(bAnyAction ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
 
-	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a row with its cost.
+	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a row with its cost; the Learned
+	// tab's enchantments as `WBP_CraftLine`s, each at the row size with its rule under it as `5_learned.png` draws them,
+	// a learned one in the enchantment colour and the line for the rest greyed.
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
 	for (const FCataclysmCraftRow& Row : ShownRows)
 	{
 		UWidget* Made = nullptr;
-		if (Row.bHeading || !Row.bAvailable)
+		bool bLine = false;
+		if (Row.Family == ECataclysmCraftFamily::Learned && !Row.bHeading && LineWidgetClass)
+		{
+			if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+			{
+				FCataclysmCraftLine Words;
+				Words.Left = Row.Label;
+				Words.Kind = Row.bListed ? ECataclysmCraftLineKind::Enchantment : ECataclysmCraftLineKind::Unlearned;
+				Line->SetLine(Words);
+				Made = Line;
+				bLine = true;
+			}
+		}
+		else if (Row.bHeading || !Row.bAvailable)
 		{
 			if (WidgetTree == nullptr)
 			{
@@ -634,7 +650,7 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Placed))
 		{
 			RowSlot->SetHorizontalAlignment(HAlign_Fill);
-			RowSlot->SetPadding(FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, 0.0f, Look::RowGapPx));
+			RowSlot->SetPadding(FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, 0.0f, bLine ? 0.0f : Look::RowGapPx));
 		}
 	}
 }
@@ -1881,10 +1897,22 @@ bool UCataclysmForgeWidget::IsActionHeaderShownForTests() const
 
 FLinearColor UCataclysmForgeWidget::ActionTextColourForTests(int32 Index) const
 {
-	const UTextBlock* Text = ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
-		? Cast<UTextBlock>(ActionBox->GetChildAt(Index))
+	const UWidget* Child = ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
+		? ActionBox->GetChildAt(Index)
 		: nullptr;
+	if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(Child))
+	{
+		return Line->LeftColourShown();
+	}
+	const UTextBlock* Text = Cast<UTextBlock>(Child);
 	return Text != nullptr ? Text->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+const UCataclysmCraftLine* UCataclysmForgeWidget::ActionLineForTests(int32 Index) const
+{
+	return ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
+		? Cast<UCataclysmCraftLine>(ActionBox->GetChildAt(Index))
+		: nullptr;
 }
 
 bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
