@@ -7419,7 +7419,7 @@ Everything else is reused: Soulfall's figures are the Sentinel's mortar's, the g
 
   
 
-**The Wraith is Death's first creature of its own, and it is the enemy that cannot be walked away from.** A hooded scythe ghost that hunts in threes, it replaces the Hellhound in Death dungeons, as the project owner ruled on 2026-11-26 ("I'm happy with those enemy designs"). It closes on the player by dashing straight through them and swinging from the other side, and it answers a player standing just out of its reach by pulling them in. It has no armour and the highest evasion of any creature, so area damage is the answer to it.
+**The Wraith is Death's first creature of its own, and it is the enemy that cannot be walked away from.** A hooded scythe ghost that hunts in threes, it replaces the Hellhound in Death dungeons, as the project owner ruled on 2026-11-26 ("I'm happy with those enemy designs"). It closes on the player by dashing straight through them and swinging from the other side, and it answers a player standing just out of its reach by pulling them in. It has no armour and 13% evasion, so it avoids about one direct attack in eight; area damage, which evasion cannot avoid, always lands on it. Its evasion was 30%, the highest of any creature, until the project owner said on 2026-12-18 that wraiths evaded attacks far too often and asked for a cut of 50 to 60 per cent. The Imp (25%), the Hellhound and the Diver (20%), and the Archer and the Legionary (15%) now all evade more often than the Wraith.
 
   
 
