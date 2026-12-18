@@ -17,6 +17,51 @@ struct FCataclysmForgeEntry
 	FCataclysmForgeTarget Target;
 	FName ButtonName;
 	FString Label;
+
+	// ---- Crafting screen slice 2a: what the piece's row draws, the mocks' `.piece`.
+
+	/** The piece's name alone, "Quality Helm", drawn in its rarity's colour. */
+	FString Name;
+
+	/** Its slot and level, drawn at the row's right in grey: "Head +2". */
+	FString Where;
+
+	/** The colour its name is drawn in: its rarity's, from the gear rarity table, as the inventory draws it. */
+	FLinearColor Colour = FLinearColor::White;
+};
+
+/** What one line of the crafting screen's item card, or a heading of its item list, is. Crafting screen slice 2a. */
+enum class ECataclysmCraftLineKind : uint8
+{
+	/** A section's heading, grey capitals: "AFFIXES (2 OF 4)", "WORN". */
+	Heading,
+	/** A plain line: its words at the left, a grey note at the right ("tier 3, roll 72%", "empty"). */
+	Line,
+	/** An enchantment: its benefit at the left in the enchantment colour, its drawback at the right in the drawback's. */
+	Enchantment,
+	/** A learned affix on the Learned tab: its name at the left, its known tier at the right as seven pips, `Tier` filled. */
+	Tier,
+	/** An affix not learned, on the Learned tab: its name greyed at the left, and at the right how it is learned. */
+	Unlearned,
+};
+
+/** One line of the item card, the mocks' `.card .head` and `.card .row`. */
+struct FCataclysmCraftLine
+{
+	ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line;
+	FString Left;
+	FString Right;
+	/** For a `Tier` line, the known tier, 1 to 7: how many of its seven pips are filled. 0 for every other kind. */
+	int32 Tier = 0;
+};
+
+/** The item card, the mocks' `.card`: the piece's name in its rarity's colour, a grey line under it, and its sections. */
+struct FCataclysmCraftCard
+{
+	FString Name;
+	FLinearColor NameColour = FLinearColor::White;
+	FString Sub;
+	TArray<FCataclysmCraftLine> Lines;
 };
 
 /**
@@ -98,8 +143,18 @@ struct FCataclysmForgeEnchantmentAction
 	/** A change's enchantment pair, from 0; none for an imprint, which gives nothing up (since 2026-12-09). */
 	int32 Index = INDEX_NONE;
 
-	/** What a change's question names: the enchantment's benefit as the tool tip reads it. Empty for an imprint. */
+	/**
+	 * What a change's question names: the enchantment's benefit as the tool tip reads it. For a chosen imprint, the
+	 * benefit row's sentence. Empty for a random imprint.
+	 */
 	FString Named;
+
+	/**
+	 * An imprint of a chosen, learned enchantment, `Positive` its benefit row: true with `bImprint`. Crafting slice 4,
+	 * issue #2919. The chooser's steps are actions too, with neither flag set; only `ChosenEnchantmentButtonName` imprints.
+	 */
+	bool bChosen = false;
+	FName Positive;
 };
 
 /**
@@ -112,6 +167,56 @@ struct FCataclysmForgeGemCombineAction
 	FString Label;
 	FName Gem;
 	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+};
+
+/**
+ * The crafting screen's tabs, in the order they are shown: the approved mocks' five. A tab only chooses which actions are
+ * shown; every action is handled as it was before tabs existed. LEARNED IS SHOWN EMPTY until the screen lists what has
+ * been learned: its one
+ * family offers no action, so it shows its heading and the reason (the coordinating session, 2026-12-17, the plan for
+ * the properly built screens).
+ */
+enum class ECataclysmCraftTab : uint8
+{
+	Forge,
+	Enchanter,
+	Jeweler,
+	Dismantle,
+	Learned,
+};
+
+/** The kinds of action the screen groups under a heading, each on one tab. Crafting slice 1, issue #2919. */
+enum class ECataclysmCraftFamily : uint8
+{
+	ItemLevel,
+	Affixes,
+	Residue,
+	Enchantments,
+	DamageTypes,
+	Sockets,
+	Combine,
+	Dismantle,
+	/** What dismantling has taught (crafting slice 3). No action yet: the tab does not list it yet. */
+	Learned,
+};
+
+/**
+ * One row of a tab: a heading, an action to press, or the reason a family offers nothing, greyed. Crafting slice 1: a
+ * tab with nothing to offer still shows its headings, each with its reason, and never an empty column (the coordinating
+ * session, 2026-12-17).
+ */
+struct FCataclysmCraftRow
+{
+	FName ButtonName;
+	FString Label;
+	ECataclysmCraftFamily Family = ECataclysmCraftFamily::ItemLevel;
+	bool bHeading = false;
+
+	/** False for a reason row: shown greyed, and no press reaches it. */
+	bool bAvailable = true;
+
+	/** The row waiting on its confirm, or an option that is on. */
+	bool bChosen = false;
 };
 
 /**
@@ -128,12 +233,91 @@ public:
 	/** The screen's title. */
 	static FString Title();
 
+	// ---- Crafting slice 1, issue #2919: the tabs, their headings, the reason a family offers nothing, the confirm.
+
+	/** The tabs in the order shown, and each one's name and button. */
+	static TArray<ECataclysmCraftTab> CraftTabs();
+	static FString TabName(ECataclysmCraftTab Tab);
+	static FName TabButtonNameFor(ECataclysmCraftTab Tab);
+	static bool TabForButton(FName ButtonName, ECataclysmCraftTab& OutTab);
+
+	/** The families on a tab, in the order shown, and the tab each is on. */
+	static TArray<ECataclysmCraftFamily> FamiliesOn(ECataclysmCraftTab Tab);
+	static ECataclysmCraftTab TabOf(ECataclysmCraftFamily Family);
+
+	/** A family's heading, as the mocks write it. */
+	static FString FamilyHeading(ECataclysmCraftFamily Family);
+
+	/**
+	 * Why a family offers nothing for the piece chosen, or with none chosen: what the greyed row says. `bWorn` says the
+	 * piece chosen is worn, which is why a dismantle is not offered.
+	 */
+	static FString UnavailableReasonFor(ECataclysmCraftFamily Family, bool bHasChosen, bool bWorn);
+
+	/** A reason row's button name: no press handler answers it. */
+	static FName UnavailableButtonNameFor(int32 Index);
+
+	/**
+	 * The confirm button's words while a craft waits on it: the action and what the craft will charge, so a player never
+	 * presses to find out (the coordinating session, 2026-12-17). "Upgrade to +1: 500 gold, 1 day".
+	 */
+	static FString ConfirmButtonText(const FString& Action, int64 Gold, int32 Days);
+
+	/** The confirm button's words with nothing waiting on it. */
+	static const TCHAR* ConfirmIdleText;
+
+	/** The cancel button's words. */
+	static const TCHAR* CancelText;
+
 	/**
 	 * Every piece the forge can raise, in the order the screen lists them: what is worn, in gear slot order, then what
 	 * is carried, in cell order. A material's cell and an empty one are not pieces.
 	 */
 	static TArray<FCataclysmForgeEntry> EntriesFor(const UCataclysmEquipmentComponent* Equipment,
 												   const UCataclysmInventoryComponent* Inventory);
+
+	/** The item list's two headings, "WORN" and "CARRIED". Crafting screen slice 2a. */
+	static FString PieceHeading(bool bWorn);
+
+	/**
+	 * THE ITEM CARD, for the piece chosen. Crafting screen slice 2a. Its sections hold the same words the card's text
+	 * holds (`AffixesDetailFor`, `EnchantmentsDetailFor`, `SocketsDetailFor`), each split into a line with a note, and
+	 * under the same headings the tool tip uses (`UCataclysmItemTooltip::AffixHeading`, `EnchantmentHeading`). A section
+	 * with nothing in it and no heading of its own is left out.
+	 */
+	static FCataclysmCraftCard CardFor(const FCataclysmItem& Item, int32 MaxSockets, const UDataTable* PositiveTable,
+									   const UDataTable* NegativeTable);
+
+	//~ THE LEARNED TAB, the approved mocks' `5_learned.png`: the item slots at the left, the chosen slot's affixes with
+	//  their known tier in the middle, the enchantments learned at the right. Filled once dismantling could teach
+	//  (crafting slice 3, issue #2919); the coordinating session's acceptance of the plan, 2026-12-17.
+
+	/** The item slots the affix table names, each once, in the order the table first names them. */
+	static TArray<FString> LearnedSlotsFor(const TArray<FCataclysmLearnedAffix>& Affixes);
+
+	/** The pieces column's button for the item slot `Slot` on the Learned tab, "LearnedSlot_Chest", and back. */
+	static FName LearnedSlotButtonNameFor(const FString& Slot);
+	static bool LearnedSlotForButton(FName ButtonName, FString& OutSlot);
+
+	/** The pieces column's heading on the Learned tab, "SHOW AFFIXES FOR". */
+	static FString LearnedSlotsHeading();
+
+	/**
+	 * The Learned tab's middle column for the item slot `Slot`: the heading "AFFIXES (KNOWN TIER OF 7)", then one line
+	 * per affix that may appear on that slot, in the table's order. A learned one is a `Tier` line, its known tier's
+	 * pips filled; one not learned is an `Unlearned` line saying how it is learned (`LearnedNote`).
+	 */
+	static TArray<FCataclysmCraftLine> LearnedAffixLinesFor(const TArray<FCataclysmLearnedAffix>& Affixes,
+															const FString& Slot);
+
+	/** What an affix not learned says at its right: "dismantle a piece that has it". */
+	static FString LearnedNote();
+
+	/**
+	 * The words under the Learned tab's columns, where what is learned is kept: each lethality mode's account record,
+	 * and a Solo Self-Found character's own record (`UCataclysmGameInstance::LearnedAffixTiersBy`).
+	 */
+	static FString LearnedFooter();
 
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);
@@ -228,11 +412,12 @@ public:
 
 	//~ Adding a chosen affix, and shifting an affix. Issue #47, slice F2.
 
-	/** The chooser's buttons: step through the affixes, lower and raise the tier, and add the one shown. */
+	/**
+	 * The chooser's buttons: step through the affixes, and add the one shown. Its tier buttons went with crafting slice 3
+	 * (issue #2919), which adds every chosen affix at tier 1.
+	 */
 	static FName AddAffixPreviousButtonName();
 	static FName AddAffixNextButtonName();
-	static FName AddAffixTierDownButtonName();
-	static FName AddAffixTierUpButtonName();
 	static FName AddAffixButtonName();
 
 	/** "Shift affix 1", and so on, one for each affix of the piece. */
@@ -240,18 +425,18 @@ public:
 
 	/**
 	 * The chooser for adding an affix, when the piece has a free slot of the four and `Addable` is not empty: "Previous
-	 * affix", "Next affix", "Lower tier", "Raise tier", then "Add Flat armor at tier 3". The affix shown is
-	 * `Addable[Chosen]`; `Chosen` and `Tier` are the screen's, kept within the list and 1 to 7 by the screen.
+	 * affix", "Next affix", then "Add Flat armor". The affix shown is `Addable[Chosen]`; `Chosen` is the screen's, kept
+	 * within the list by the screen. `Addable` is what the character has learned (crafting slice 3, issue #2919).
 	 */
 	static TArray<FCataclysmForgeAffixChangeAction> AddAffixActionsFor(const FCataclysmItem& Item,
 																		const TArray<FName>& Addable, int32 Chosen,
-																		int32 Tier, const UDataTable* AffixTable);
+																		const UDataTable* AffixTable);
 
 	/**
-	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32, at tier 2", or that the
-	 * piece holds four affixes, or empty for a piece with no base or nothing it could take.
+	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32", or that the
+	 * piece holds four affixes, or that no learned affix fits it, or empty for a piece with no base.
 	 */
-	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen, int32 Tier,
+	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen,
 									 const UDataTable* AffixTable);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
@@ -323,6 +508,31 @@ public:
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool EnchantmentActionForButton(FName ButtonName, const TArray<FCataclysmForgeEnchantmentAction>& Shown,
 										   FCataclysmForgeEnchantmentAction& OutAction);
+
+	//~ Imprinting a chosen enchantment. Crafting slice 4, issue #2919.
+
+	/** The chooser's buttons: step through the learned enchantments the piece can take, and imprint the one shown. */
+	static FName ChosenEnchantmentPreviousButtonName();
+	static FName ChosenEnchantmentNextButtonName();
+	static FName ChosenEnchantmentButtonName();
+
+	/**
+	 * The chooser, on a piece the random imprint is offered on and with `Offered` not empty: "Previous enchantment",
+	 * "Next enchantment", then "Imprint 10% increased attack speed", the benefit's sentence. The enchantment shown is
+	 * `Offered[Chosen]`; `Chosen` is the screen's, kept within the list by the screen. `Offered` is
+	 * `UCataclysmForgeCraft::ChosenEnchantmentsFor`: what the character has learned that the piece can take.
+	 */
+	static TArray<FCataclysmForgeEnchantmentAction> ChosenEnchantmentActionsFor(const FCataclysmItem& Item,
+																				const TArray<FName>& Offered,
+																				int32 Chosen,
+																				const UDataTable* PositiveTable);
+
+	/**
+	 * The chooser's line for the screen's detail: "Enchantment to imprint: 10% increased attack speed, 3 of 12", or that
+	 * no learned enchantment fits the piece; empty on a piece the random imprint is not offered on.
+	 */
+	static FString ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen,
+											  const UDataTable* PositiveTable);
 
 	//~ Combining gems. Issue #46, slice G6.
 

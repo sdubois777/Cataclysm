@@ -106,6 +106,40 @@ public:
 	ACataclysmPlayerController();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	/**
+	 * ALSO APPLIES THE SAVED INTERFACE SIZE, when the player given is a local one: a controller that receives its local
+	 * player after BeginPlay would otherwise never apply it, and nothing in the tests would show it. A test-world
+	 * controller is not local at BeginPlay (measured, 2026-12-16); whether the packaged game's is, the engine source
+	 * installed here does not show. SetPlayer rather than ReceivedPlayer, because SetPlayer is the call both routes
+	 * make and the engine source that would show ReceivedPlayer's caller is not installed. Applies once per controller
+	 * (`ApplySavedInterfaceSize`). Ruled by the coordinating session, 2026-12-16.
+	 */
+	virtual void SetPlayer(UPlayer* InPlayer) override;
+
+	/**
+	 * Treats an automation-test run as the game for `ShouldApplySavedInterfaceSize`, so the one test of the SetPlayer
+	 * route can see the size applied. False everywhere else.
+	 */
+	static bool bTreatTestsAsTheGameForTest;
+
+	/**
+	 * Whether BeginPlay applies the saved Interface size: only for a local controller, and NOT WHILE AUTOMATION TESTS
+	 * RUN, so a test's result does not depend on what this machine's settings file holds. A size saved at 130% in a
+	 * worktree's editor would otherwise put every later test's local controllers at 1.3. A test that needs a size sets
+	 * it itself. Ruled by the coordinating session, 2026-12-16.
+	 */
+	static bool ShouldApplySavedInterfaceSize(bool bLocal, bool bAutomationTesting);
+
+	/**
+	 * Records the engine's interface scale for `EndPlay` to put back in the editor, then applies the saved Interface
+	 * size (`UCataclysmGameUserSettings`). What BeginPlay does when `ShouldApplySavedInterfaceSize` says so; public so a
+	 * test can do it to a controller that is not local. ONCE PER CONTROLLER: a second call, from SetPlayer after
+	 * BeginPlay, does nothing, so the scale recorded for EndPlay is the one before the first. False, with nothing done,
+	 * when the engine's settings are not the game's class.
+	 */
+	bool ApplySavedInterfaceSize();
 	virtual void SetupInputComponent() override;
 	virtual void OnUnPossess() override;
 
@@ -773,6 +807,9 @@ public:
 	/** Whether the forge's screen is open. For tests. */
 	bool IsForgeOpen() const;
 
+	/** The forge's screen, or null before it is first opened. For `Cataclysm.ForgeShots`, crafting slice 1. */
+	UCataclysmForgeWidget* GetForgeScreen() const;
+
 	/**
 	 * Opens and closes the merchant's screen. Issue #48, slice S1, the owner's O5 of 2026-11-22: "Screen from the
 	 * empire map". THE FORGE'S SHAPE: the empire map's "Merchant" button calls it, and so does the screen's own Close. It
@@ -1250,11 +1287,11 @@ private:
 	TObjectPtr<UCataclysmEmpireTreeWidget> EmpireTreeScreen = nullptr;
 
 	/** Which Widget Blueprint the forge's screen is. Soft, for the reason the character creator's is.
-	 *  `tools/generate_interface_assets.py` makes it. */
+	 *  `tools/generate_crafting_screen_assets.py` builds and styles it. */
 	UPROPERTY(EditDefaultsOnly, Category = "Cataclysm|Interface")
 	TSoftClassPtr<UCataclysmForgeWidget> ForgeScreenClass =
 		TSoftClassPtr<UCataclysmForgeWidget>(FSoftObjectPath(
-			TEXT("/Game/Interface/WBP_Forge.WBP_Forge_C")));
+			TEXT("/Game/Interface/WBP_CraftingScreen.WBP_CraftingScreen_C")));
 
 	/** The forge's screen, once it has been opened at least once. */
 	UPROPERTY()
@@ -1548,4 +1585,12 @@ private:
 
 	/** Counts `Action` in `ScreenTogglesSeen`; true when the toggle is to do nothing else (a test's stand-in). */
 	bool CountAScreenToggle(const FName& Action);
+
+	/**
+	 * The engine's interface scale as it was before `BeginPlay` applied the player's Interface size, put back by
+	 * `EndPlay` IN THE EDITOR ONLY. The scale is one value for the whole process: without this, a play session or a
+	 * test world that applied 130% would leave the editor's later play sessions, its widget previews and every later
+	 * test at 130%. A packaged game keeps the size it applied. Negative when nothing was applied.
+	 */
+	float InterfaceScaleBeforePlay = -1.0f;
 };

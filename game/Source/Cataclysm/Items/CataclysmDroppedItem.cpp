@@ -889,7 +889,7 @@ int32 UCataclysmDropSpawner::SpawnTheTreesExtraDropsFor(UWorld* World, int32 Ene
 	// EACH CHANCE ROLLED ONLY ABOVE NOUGHT AND ONLY FOR ITS RUNGS, so a node not bought, or a rung it does not name,
 	// draws nothing from the stream. In the order the header lists them. See the header for the readings.
 	int32 Spawned = 0;
-	if (Rules.EliteExtraItemChance > 0.0f && EnemyRarityStep == EliteRarityStep
+	if (Rules.EliteExtraItemChance > 0.0f && EnemyRarityStep >= EliteRarityStep
 		&& Stream.FRand() < Rules.EliteExtraItemChance)
 	{
 		Spawned += SpawnDropsFor(World, EnemyRarityStep, MagicFind, LootQuantity, At, Stream, bMarked,
@@ -921,14 +921,17 @@ int32 UCataclysmDropSpawner::SpawnTheCataclysmBossesPieceFor(UWorld* World, int3
 		return 0;
 	}
 
-	// ONE PIECE, NO MATERIAL, AT THE NEXT TIER'S BEST: the lowest rarity given is above the tier's cap at tiers 1 to 3
-	// and is Cataclysmic from tier 4, so `RollRarityAtLeast` gives exactly it. At the baseline loot quantity, which a
-	// given count does not read. Marked, so a count of the kill's ordinary drops can set it aside.
+	// ONE PIECE, NO MATERIAL, AT EXACTLY THE NEXT TIER'S BEST: that rarity as both the lowest and the highest the roll
+	// may give. Until the cap was reversed on 2026-12-16 the lowest alone was enough, the rarities above it being capped
+	// away at tiers 1 to 3; now they can roll, so the highest is given too, and a rarity given exactly arrives at its own
+	// gate (`RollItem`). At the baseline loot quantity, which a given count does not read. Marked, so a count of the
+	// kill's ordinary drops can set it aside.
 	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
+	const ECataclysmRarity Piece = UCataclysmDropRoll::CataclysmBossPieceRarity(Tier);
 	return SpawnDropsFor(World, EnemyRarityStep, MagicFind, UCataclysmDropRoll::BaselineLootQuantity, At, Stream, bMarked,
 						 /*bInfested=*/false, /*GearCountGiven=*/1, /*MaterialCountGiven=*/0,
-						 /*LowTierMaterialExtraChance=*/0.0f, UCataclysmDropRoll::CataclysmBossPieceRarity(Tier),
-						 /*MaterialsMore=*/1.0f, /*bTheCataclysmBossesPiece=*/true);
+						 /*LowTierMaterialExtraChance=*/0.0f, Piece, /*MaterialsMore=*/1.0f,
+						 /*bTheCataclysmBossesPiece=*/true, /*GearMore=*/1.0f, /*HighestRarity=*/Piece);
 }
 
 void UCataclysmDropSpawner::GuaranteedBossDrops(int32 Floors, bool bLastFloor, int32& OutAtTheBest,
@@ -958,10 +961,11 @@ int32 UCataclysmDropSpawner::SpawnTheBossesGuaranteedDropsFor(UWorld* World, int
 	int32 OneRungBelow = 0;
 	GuaranteedBossDrops(Floors, bLastFloor, AtTheBest, OneRungBelow);
 
-	// EACH AT EXACTLY ITS RARITY: that rarity as both the lowest and the highest the roll may give. The tier's best is
-	// its cap, so nothing rarer can roll there anyway; the one below would otherwise sometimes roll the best.
+	// EACH AT EXACTLY ITS RARITY: that rarity as both the lowest and the highest the roll may give, so neither rolls
+	// rarer, and each arrives at its own gate (`RollItem`), which for the tier's best and below is where
+	// `ArrivalGearLevel` puts it anyway.
 	const int32 Tier = ACataclysmGameMode::DifficultyTierIn(World);
-	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const ECataclysmRarity Best = UCataclysmDropRoll::TierBestRarity(Tier);
 	const ECataclysmRarity Below = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(Best) - 1));
 	int32 Spawned = 0;
 	for (const TPair<ECataclysmRarity, int32>& Batch : {TPair<ECataclysmRarity, int32>(Best, AtTheBest),
@@ -1010,7 +1014,7 @@ FCataclysmHoardDropped UCataclysmDropSpawner::SpawnTheHoardFor(UWorld* World, in
 	const UDataTable* EnchantmentEffects = UCataclysmItemModifiers::LoadEnchantmentEffectTable();
 
 	const int32 Tier = FMath::Max(1, DifficultyTier);
-	const ECataclysmRarity Best = UCataclysmDropRoll::HighestDroppableRarity(Tier);
+	const ECataclysmRarity Best = UCataclysmDropRoll::TierBestRarity(Tier);
 	const bool bChaotic = ACataclysmGameMode::DropsAreChaoticIn(World);
 	const TArray<FCataclysmWeaponCarrying> HeldWeapons = PlayerHeldWeapons(World);
 

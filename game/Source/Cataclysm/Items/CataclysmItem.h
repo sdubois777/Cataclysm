@@ -341,12 +341,12 @@ struct CATACLYSM_API FCataclysmItem
 	bool bMadeAtCreation = false;
 
 	/**
-	 * The gear level the item arrived at: a drop's rarity gate (`UCataclysmDropRoll::RollItem`), 0 for the weapon made at
-	 * creation. Issue #2848, slice S2, ruled by the coordinating session on 2026-11-22.
+	 * The gear level the item arrived at: a drop's `UCataclysmDropRoll::ArrivalGearLevel` (`RollItem`), which follows the
+	 * tier since the owner's ruling of 2026-12-16 and was the rarity's gate before it, 0 for the weapon made at creation. Issue #2848, slice S2, ruled by the coordinating session on 2026-11-22.
 	 *
 	 * WHAT A DISMANTLE REFUNDS READS IT: one upgrade stone of each level the item was RAISED through, from this + 1 to
 	 * `GearLevel`, which is exactly half of the two stones each level consumed. The level alone cannot say it: a Legendary
-	 * drops at +4 with no stone spent, so reading `GearLevel` would hand a dropped Cataclysmic stones nobody paid for.
+	 * can drop at +4 with no stone spent, so reading `GearLevel` would hand a dropped Cataclysmic stones nobody paid for.
 	 *
 	 * -1, UNKNOWN, FOR AN ITEM SAVED BEFORE THE FIELD EXISTED, read as the gate of its present rarity, so it never refunds
 	 * more than was spent. A field with a default is not a schema version bump, by `bMadeAtCreation`'s precedent.

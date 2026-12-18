@@ -1087,7 +1087,8 @@ FLAT_ARMOR = StatAffix("Flat armor", "armor", "flat", 250.0,
 INCREASED_ARMOR = StatAffix("Increased armor", "armor", "increased", 12.0,
                             DEFENSIVE_SLOTS, PREFIX)
 
-#: By convention: evasion is a percentage with a soft cap of 60 and no class
+#: By convention: evasion is a percentage capped at 60 (hard, applied where a hit
+#: meets it, since 2026-12-16) and no class
 #: has any, so gear supplies all of it. At 4 points a piece, fifteen slots reach
 #: the cap, which is a real investment rather than an incidental one.
 FLAT_EVASION = StatAffix("Flat evasion", "evasion", "flat", 4.0,
@@ -1965,10 +1966,18 @@ def max_affix_tier_by_crafting(tier: int) -> int:
 
     STATED BY THE PROJECT OWNER, issue #241, 2026-08-05: a player may craft an
     affix as high as they can afford, at any difficulty tier. What stops a tier 1
-    player owning a set of T7 affixes is cost, not a rule -- the Potency Crystal
-    raises one tier at a time, `game/Data/CraftingMaterials.csv` prices the
-    deterministic affix craft at one day per tier of affix, and the empire tree's
-    crafting investment is what brings that within reach.
+    player owning a set of T7 affixes is cost and learning, not a difficulty
+    tier rule -- the Potency Crystal raises one tier at a time, each raise takes
+    as many days as the tier it reaches, and the empire tree's crafting
+    investment is what brings that within reach.
+
+    LEARNING GATES THE CLIMB, since crafting slice 3 (issue #2919, the owner's
+    rulings of 2026-12-16): the chosen-affix craft adds only an affix the
+    character has learned, always at tier 1, and a raise never passes the tier
+    learned for that affix. Dismantling a piece teaches its affixes. Learning
+    is per character's progress, not per difficulty tier, so the ceiling this
+    returns is still 7 at every tier; this model has no learning, which is why
+    only this docstring changed (the coordinating session, 2026-12-17).
 
     Takes `tier` and ignores it on purpose. A caller asking "how high can this be
     crafted here" gets an answer with the same shape as the drop cap, and the

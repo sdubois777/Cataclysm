@@ -14,7 +14,8 @@
  * WHAT IS NOTED. `FCataclysmSaveStorage` calls `NoteAWrite` before each write, on the thread that asks for it -- the game
  * thread -- and BEFORE an asynchronous write is queued, not when it lands. A slot is noted only while an automation test
  * runs and ONLY IF IT DID NOT EXIST BEFORE THAT WRITE, so a slot that was there before, a player's or anything else's, is
- * never noted and never deleted.
+ * never noted and never deleted. The two copies the durable write keeps beside a slot, `<slot>_Previous` and
+ * `<slot>_Writing`, are noted with it by the same rule (2026-12-16).
  *
  * WHEN. `FAutomationTestFramework::OnTestEndEvent`, after the test's result is set, deletes exactly the noted slots once
  * their writes in flight finish, and then logs the run's totals so far, as "Test saves: N written and deleted, M left

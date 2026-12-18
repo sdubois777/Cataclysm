@@ -5,3 +5,7 @@
 # dependencies for reading the design workbook, and they must not become
 # something the simulation relies on.
 openpyxl==3.1.5
+
+# The crafting screen's comparison with its approved mocks, tools/compare_crafting_mocks.py:
+# it reads and writes PNG images. docs/DECISIONS.md, 2026-12-17.
+Pillow==12.2.0

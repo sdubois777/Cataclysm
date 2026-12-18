@@ -165,6 +165,27 @@ int32 FCataclysmDungeon::FloorsWalked() const
 	return (Type == ECataclysmDungeonType::Cataclysm && Arenas.Num() > 0) ? Arenas.Num() : Floors;
 }
 
+int32 FCataclysmDungeon::BaseFloors() const
+{
+	// THE ARENAS FOR A BOSS DUNGEON; THE ROLLED FLOORS FOR EVERY OTHER. See the header.
+	if (Type == ECataclysmDungeonType::Cataclysm && Arenas.Num() > 0)
+	{
+		return Arenas.Num();
+	}
+	return FMath::Max(1, Floors - UpgradeFloors);
+}
+
+float FCataclysmDungeon::MinimumWalkDays() const
+{
+	return FMath::Max(1.0f, FMath::CeilToFloat(0.5f * static_cast<float>(BaseFloors()) * UCataclysmDayClock::DaysPerFloor));
+}
+
+int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom)
+{
+	// "50 AND ABOVE": AT THE THRESHOLD AND OVER IT. Rounded up, so a 51-floor dungeon is 26.
+	return (HalveFloorsFrom > 0 && Floors >= HalveFloorsFrom) ? FMath::DivideAndRoundUp(Floors, 2) : Floors;
+}
+
 float FCataclysmDungeon::WalkDaysPerFloor() const
 {
 	const int32 Walked = FMath::Max(1, FloorsWalked());
@@ -1018,7 +1039,7 @@ TArray<int32> UCataclysmSurgeScheduler::PickTargets(
 
 FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	int32 DungeonId, const FCataclysmCity& City, int32 Day,
-	int32 DungeonsAbsorbed, int32 FloorsAdded)
+	int32 DungeonsAbsorbed, int32 FloorsAdded, int32 HalveFloorsFrom)
 {
 	const FCataclysmDungeonSpec Spec =
 		SpecFor(ECataclysmDungeonType::FallenCity, City.Tier);
@@ -1043,8 +1064,12 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(
 	// THE FLOOR IS THE SPEC'S SHALLOW END, which is the design's 20/40/60. A
 	// city that fell carrying more dungeons than that is deeper than the
 	// minimum; a quiet one is exactly it.
-	// AND THE EMPIRE UPGRADE TREE'S FLOORS, which the run passes in, never below one floor. Issue #2741 slice 4, W3.
-	Dungeon.Floors = FMath::Max(1, FMath::Max(Absorbed, Spec.LeastFloors) + FloorsAdded);
+	// TACTICAL ENTRY HALVES THAT DEPTH FIRST (the owner, 2026-12-17; a Fallen City dungeon included, the coordinating
+	// session's ruling F3). THEN THE EMPIRE UPGRADE TREE'S FLOORS, which the run passes in, never below one floor. Issue
+	// #2741 slice 4, W3. What the tree added is kept in `UpgradeFloors`, so `BaseFloors` is the halved depth.
+	const int32 Natural = HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom);
+	Dungeon.Floors = FMath::Max(1, Natural + FloorsAdded);
+	Dungeon.UpgradeFloors = Dungeon.Floors - Natural;
 
 	// ONE BOSS PER DUNGEON THAT WAS STANDING, which is the same count and not
 	// the same number as the floors: a city that fell holding three dungeons is
@@ -1545,8 +1570,17 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	Dungeon.Floors = FMath::Max(1, Stream.RandRange(Spec.LeastFloors,
 													Spec.MostFloors));
 
+	// TACTICAL ENTRY HALVES THE ROLL, BEFORE EVERY FLOOR MODIFIER: the owner, 2026-12-17, "it's reduced to half before
+	// any floor addition/subtractions". No draw is taken, so every later roll is where it was. Not a Rift's, as no
+	// floor modifier below moves one.
+	if (!bARift)
+	{
+		Dungeon.Floors = HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom);
+	}
+
 	// KEPT, because the hit is sized by this and not by what the upgrades
-	// below make of it. See `FCataclysmDungeon::UpgradeFloors`.
+	// below make of it. See `FCataclysmDungeon::UpgradeFloors`. Since 2026-12-17 it is Tactical Entry's halved depth
+	// where that applies, so a halved dungeon hits its city half as hard (the coordinating session's ruling F3).
 	const int32 Rolled = Dungeon.Floors;
 
 	// AND THEN THE CITY'S OWN UPGRADES MOVE IT. Both are read and the difference

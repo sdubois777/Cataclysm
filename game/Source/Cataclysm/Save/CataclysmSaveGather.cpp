@@ -551,6 +551,7 @@ bool FCataclysmSaveGather::ProgressFrom(const UCataclysmEmpireRun& Run,
 	// AND WHAT THE EMPIRE UPGRADE TREE'S EVENT RULES COUNT. Issue #2741 slice 3b, run record version 9.
 	Record.ClearsSinceLastSurge = Run.ClearsSinceLastSurge;
 	Record.CitiesReclaimed = Run.CitiesReclaimed;
+	Record.ReclaimedCityIds = Run.ReclaimedCityIds;
 	Record.bSanctuaryLastStandSpent = Run.bSanctuaryLastStandSpent;
 	// AND SCOUT PARTIES' AND BRIBERY'S, run record version 15. Issue #2741 slice 9.
 	Record.BonusDungeonsCleared = Run.BonusDungeonsCleared;
@@ -752,6 +753,8 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		Record.GoldOwedEachDay = State->GetOwnGoldOwedEachDay(); // And the part taken each day.
 		Record.GoldSpentOnCityUpgrades = State->GetOwnGoldSpentOnCityUpgrades(); // Reinvestment's count (#2741 slice 9).
 		Record.GoldSpentAtTheForge = State->GetOwnGoldSpentAtTheForge(); // Treasury Synergy's count (#47 slice F6a).
+		Record.LearnedAffixTiers = State->GetOwnLearnedAffixTiers(); // Its own learned affixes (#2919).
+		Record.LearnedEnchantments = State->GetOwnLearnedEnchantments(); // And enchantments (#2919, slice 4).
 		// AND ITS OWN EMPIRE UPGRADE POINTS AND TREE, 0 and empty for any other character. Issue #2741 slice 1c.
 		Record.PrivateEmpireUpgradePoints = State->GetOwnEmpireUpgradePoints(); // A save's: its own bank.
 		Record.PrivateEmpireTree = State->GetOwnEmpireTree(); // A save's: its own tree.

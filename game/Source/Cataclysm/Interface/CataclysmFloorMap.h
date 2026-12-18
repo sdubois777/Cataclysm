@@ -12,6 +12,7 @@
 
 struct FCataclysmFloorPlan;
 class ACataclysmDungeonFloor;
+class ACataclysmDungeonGameMode;
 class UWorld;
 
 /**
@@ -51,6 +52,12 @@ struct CATACLYSM_API FCataclysmFloorMapLayout
 	/** How many pixels one 4 metre cell is across. */
 	float PxPerCell = 0.0f;
 
+	/**
+	 * The heads-up display's scale on this screen, `UCataclysmHudScale::For`: every mark, line and word on the map is
+	 * its size at 1080 times this.
+	 */
+	float Scale = 1.0f;
+
 	/** The square itself. */
 	FBox2D Area() const
 	{
@@ -70,16 +77,50 @@ struct CATACLYSM_API FCataclysmFloorMapDrop
 	FLinearColor Colour = FLinearColor::White;
 };
 
+/** The stairs as the floor map draws them. See `UCataclysmFloorMap::StairsToMark`. */
+struct CATACLYSM_API FCataclysmFloorMapStairs
+{
+	/** Whether they are drawn at all. */
+	bool bShown = false;
+
+	/** Whether something still seals them (`ACataclysmDungeonGameMode::StairsSealedBy`): drawn as an outline. */
+	bool bSealed = false;
+
+	/** Where they stand, in cell coordinates. */
+	FVector2D CellPosition = FVector2D::ZeroVector;
+};
+
+/** What the floor map marks of what still holds the stairs. See `UCataclysmFloorMap::ObjectivesToMark`. */
+struct CATACLYSM_API FCataclysmFloorMapObjectives
+{
+	/** Each thing that must be slain or destroyed before the stairs open, where it stands, in cell coordinates. */
+	TArray<FVector2D> Marks;
+
+	/** The most creatures still to be slain under a rule that holds the stairs by a count; nought when none does. */
+	int32 StillNeeded = 0;
+
+	/** Whether the direction arrow is drawn. */
+	bool bArrow = false;
+
+	/** The creature the arrow points towards, the nearest one counted, in cell coordinates. */
+	FVector2D ArrowToward = FVector2D::ZeroVector;
+};
+
 /**
  * Tab shows a map of the current floor over the game, so the player can see where they have been. Issue #2805, from
  * the owner's playtest of 2026-11-21: "Tab brings up a map overlay so you can make sure you aren't running in circles".
  *
  * WHAT IS DRAWN. The walkable cells the player has seen, at 40% opacity; the player, at the centre, pointing the way
- * they face; the stairs down once their cell has been seen -- at the map's edge, in their direction, when they lie
- * beyond it; and each drop of Legendary rarity or above, gear or gems, lying in a seen cell, as a diamond in its
- * rarity's colour, held at the edge the same way. The loot filter is not asked (issue #3031, the owner: "Mark all
- * legendary and higher on the overlay map. Not just anything your filter doesn't hide."). No creatures: the owner
- * chose "No enemies", 2026-11-21.
+ * they face; the stairs down once their cell has been seen or the player has been five minutes on the floor -- at the
+ * map's edge, in their direction, when they lie beyond it, an outline while sealed and filled once open; and each drop
+ * of Legendary rarity or above, gear or gems, lying in a seen cell, as a diamond in its rarity's colour, held at the
+ * edge the same way. The loot filter is not asked (issue #3031, the owner: "Mark all legendary and higher on the
+ * overlay map. Not just anything your filter doesn't hide."). No creatures in general: the owner chose "No enemies",
+ * 2026-11-21. THE EXCEPTION THE OWNER ASKED FOR ON 2026-12-16: "for other mandatory things like killing altars in rift
+ * dungeons or seal bearers etc we should show where they are or the general direction on the map". Each thing that
+ * must be slain or destroyed before the stairs open is marked with an X where it stands, seen or not; and when the
+ * stairs wait on a count of creatures, an arrow at the map's edge points towards the nearest once five or fewer are
+ * left (`ObjectivesToMark`). A mark held at the edge carries a chevron pointing out, so it is not read as being there.
  *
  * WHAT COUNTS AS SEEN. Every cell within `RevealRadiusCells` of the player's cell that a straight line on the grid
  * reaches without crossing a Solid cell. Recorded on `ACataclysmDungeonFloor` and gone with the floor; not saved.
@@ -134,7 +175,8 @@ public:
 	static constexpr float AreaShareOfShorterSide = 0.7f;
 
 	/**
-	 * How many pixels a cell is across on a screen 1080 pixels high; it scales with the screen's height.
+	 * How many pixels a cell is across at a heads-up display scale of 1, which is a screen 1080 pixels high at an
+	 * Interface size of 100%; it scales with the heads-up display (`UCataclysmHudScale::For`).
 	 *
 	 * A JUDGEMENT, set 2026-11-21. The owner chose a fixed scale that moves with the player for "Larger detail", so it
 	 * has to be larger than fitting the whole floor, which for a 48 cell floor in a 756 pixel square is about 16 a
@@ -145,8 +187,29 @@ public:
 	/** The screen height `PxPerCellAt1080` is stated at. */
 	static constexpr float ReferenceHeightPx = 1080.0f;
 
-	/** Where the map is on a screen of this size. */
+	/**
+	 * Where the map is on a screen of this size, at the heads-up display's scale there (`UCataclysmHudScale::For`).
+	 *
+	 * THE SQUARE IS `AreaShareOfShorterSide` OF THE SHORTER SIDE, AND NEVER SO LARGE THAT A MARK HELD ON ITS EDGE REACHES
+	 * THE SKILL BAR: its half side is cut to end `EdgeMarkReachPx` and `ClearOfTheBarPx` above the bar's dark edge. At an
+	 * Interface size of 100% and 115% the share is the smaller on every screen; at 130% and above the bar is. Without
+	 * the cut a chevron drew over the boxes at 130% and 150% on every screen height (the heads-up display scaling's
+	 * second slice, 2026-12-17).
+	 */
 	static FCataclysmFloorMapLayout LayoutFor(const FVector2D& ScreenPx);
+
+	/**
+	 * How far outside the square a mark held on its edge draws, at a scale of 1: the largest such mark's half (the
+	 * objective's X, 22) plus its chevron (12) plus the 2 pixel gap between them, which is `ACataclysmHUD::DrawFloorMap`'s
+	 * `MarkSize * 0.5 + EdgeChevronPxAt1080 + 2`.
+	 */
+	static float EdgeMarkReachPx();
+
+	/** The room kept between the furthest a map mark reaches and the skill bar's dark edge, at a scale of 1. A judgement. */
+	static constexpr float ClearOfTheBarPx = 4.0f;
+
+	/** How far the skill bar's dark edge is drawn outside its boxes: `ACataclysmHUD::BarBackingInsetPx`. */
+	static constexpr float SkillBarEdgePx = 2.0f;
 
 	/**
 	 * Where a point in cell coordinates is drawn, in pixels. The player's position is at the centre; world +X is up and
@@ -186,8 +249,12 @@ public:
 	/** How large the player's marker is, in pixels on a screen 1080 high. */
 	static constexpr float PlayerMarkerPxAt1080 = 12.0f;
 
-	/** How large the stairs' marker is, in pixels on a screen 1080 high. */
-	static constexpr float ExitMarkerPxAt1080 = 10.0f;
+	/**
+	 * How large the stairs' marker is, in pixels on a screen 1080 high. 18 since the visual pass of 2026-12-16, a
+	 * judgement within the owner's "make sure it looks good": at 10 the stairs were hard to find on a light floor, and
+	 * at 15 they were still the smallest mark on the map, though they are the mark the owner asked for first.
+	 */
+	static constexpr float ExitMarkerPxAt1080 = 18.0f;
 
 	// ------------------------------------------------------------------
 	// When it is drawn, and in what colours
@@ -237,6 +304,110 @@ public:
 	 */
 	static void DiamondCorners(const FVector2D& Centre, float SizePx, FVector2D OutCorners[4]);
 
-	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement. */
-	static constexpr float DropMarkerPxAt1080 = 10.0f;
+	/** How large a drop's marker is, in pixels on a screen 1080 high. A judgement: the stairs' size, since 2026-12-16. */
+	static constexpr float DropMarkerPxAt1080 = 18.0f;
+
+	// ------------------------------------------------------------------
+	// The stairs and what holds them. The owner's request of 2026-12-16
+	// ------------------------------------------------------------------
+
+	/**
+	 * How long a player is on a floor before the map shows its stairs whether or not their cell has been seen: five
+	 * minutes, the owner's figure ("I think after 5 minutes on a floor we should show where the stairs are"). Counted
+	 * by the floor's own clock, `ACataclysmDungeonGameMode::SecondsOnThisFloor`, which stops while the game is paused
+	 * and is kept by a load.
+	 */
+	static constexpr float StairsRevealSeconds = 300.0f;
+
+	/** Whether the stairs are drawn: they stand, and their cell has been seen or the floor's clock has reached the figure. */
+	static bool ShowsTheStairs(bool bStairsStand, bool bCellSeen, float SecondsOnTheFloor);
+
+	/**
+	 * The stairs as the map draws them, read from the game mode: from the stairs actor where it stands, which on an
+	 * ordinary floor is the plan's exit and in a cleared Horde arena is the stairwell in its middle; not drawn while no
+	 * stairs stand, as in a Horde arena before its last wave is cleared.
+	 */
+	static FCataclysmFloorMapStairs StairsToMark(const ACataclysmDungeonGameMode& Mode);
+
+	/**
+	 * At or below how many creatures still to be slain the direction arrow is drawn. A JUDGEMENT, the plan's: few
+	 * enough that the last ones are hard to find, and not so many that the arrow points at one of a crowd.
+	 */
+	static constexpr int32 ArrowAtOrBelow = 5;
+
+	/** Whether the direction arrow is drawn for this many creatures still to be slain: one to `ArrowAtOrBelow`. */
+	static bool ShowsTheArrow(int32 StillNeeded);
+
+	/**
+	 * What the map marks of what still holds the stairs, read from the game mode each frame. AN X FOR EACH THING NAMED
+	 * that must be slain or destroyed, only while its rule is among `StairsSealedBy`: Infernal Seals' bearers, the
+	 * Divine Gate, the Heavenly Core, the Cataclysm Boss, a Rift's altars, a Rift's boss and a boss floor's placed Boss.
+	 * EACH THING ONCE, though two rules name it: Infernal Seals choose the highest rungs first, so an Elite floor's boss
+	 * is a bearer as well as the boss that seals the stairs. AND THE ARROW for the rules that wait on a count (`ACataclysmDungeonGameMode::KillsStillNeededForTheStairs`),
+	 * pointing towards the counted creature nearest the player, when `ShowsTheArrow`. Seen or not: the owner asked for
+	 * where they are or their direction.
+	 */
+	static FCataclysmFloorMapObjectives ObjectivesToMark(const ACataclysmDungeonGameMode& Mode, const FVector2D& PlayerCell);
+
+	/**
+	 * Where the direction arrow is drawn: always on the square's edge, in the direction of `CellPosition` from the
+	 * player, even when it lies inside the square, because the map draws no creatures and the arrow gives a direction,
+	 * not a place. The centre itself when the point is the player's own.
+	 */
+	static FVector2D EdgePointToward(const FVector2D& CellPosition, const FVector2D& PlayerCell,
+									 const FCataclysmFloorMapLayout& Layout);
+
+	/**
+	 * The three corners of a chevron pointing away from `Centre` with its tip at `Tip`: the tip, then the two ends of
+	 * its arms, `SizePx` back towards `Centre` and `SizePx * 0.6` to either side. Drawn as two lines, from one arm's
+	 * end to the tip to the other's. Nothing when `Tip` is `Centre`: the corners are all the tip.
+	 */
+	static void ChevronCorners(const FVector2D& Tip, const FVector2D& Centre, float SizePx, FVector2D OutCorners[3]);
+
+	/** The colour of an objective's X and of the direction arrow. A judgement: a red apart from every rarity's. */
+	static const TCHAR* ObjectiveHex;
+
+	/**
+	 * How large an objective's X is across, in pixels on a screen 1080 high. 22 since the visual pass of 2026-12-16:
+	 * an X is two lines and reads lighter than the stairs' filled square, so it is drawn larger.
+	 */
+	static constexpr float ObjectiveMarkerPxAt1080 = 22.0f;
+
+	/** How large the direction arrow is, in pixels on a screen 1080 high. A judgement: larger than a mark. */
+	static constexpr float ArrowPxAt1080 = 28.0f;
+
+	/** How large a chevron beside a mark held at the edge is, in pixels on a screen 1080 high. A judgement. */
+	static constexpr float EdgeChevronPxAt1080 = 12.0f;
+
+	/**
+	 * The size of the arrow's count ("4 left"), as a share of the HUD's text scale: the floor panel's body size,
+	 * measured on the screenshots of 2026-12-16 (the panel's body text about 13 pixels tall at 1080; 0.6 gave about 11).
+	 * NO LEGEND: the owner, 2026-12-16, "That's too much on an overlay map. remove the dark tint background and the
+	 * legend."
+	 */
+	static constexpr float CountTextScale = 0.7f;
+
+	// ------------------------------------------------------------------
+	// So the map can be read on any floor: the visual pass of 2026-12-16
+	// ------------------------------------------------------------------
+	//
+	// A JUDGEMENT WITHIN THE OWNER'S "make sure it looks good", asked for by the coordinating session after the first
+	// screenshots: the marks were small and low-contrast on a light floor. The pass also gave the square a dark backdrop,
+	// a white edge and the map a legend; the owner removed the backdrop and the legend on 2026-12-16 ("That's too much on
+	// an overlay map.") and the edge on 2026-12-17 ("remove that square border for the overlay map"). A mark held at the
+	// edge is told apart by its chevron. Every pixel figure here is at a screen 1080 high and is scaled with the screen's
+	// height, as the map's shapes always were.
+
+	/** The width of every line a mark is drawn with: the X, a sealed stairs' outline, a diamond, a chevron. */
+	static constexpr float MarkLinePxAt1080 = 3.0f;
+
+	/** The dark rim around every mark, added on each side of its lines and around a filled square. */
+	static constexpr float MarkOutlinePxAt1080 = 1.5f;
+
+	/** How dark that rim is: black at this opacity. */
+	static constexpr float MarkOutlineOpacity = 0.85f;
+
+	/** The arrow's count carries a black shadow this far down and right, under its outline. */
+	static constexpr float TextShadowPxAt1080 = 2.0f;
+	static constexpr float TextShadowOpacity = 0.8f;
 };

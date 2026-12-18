@@ -953,10 +953,10 @@ namespace CataclysmBossFloorTest
 		return Sum;
 	}
 
-	/** The difficulty tier's best droppable rarity and the one below it, as the guaranteed items are rolled at. */
+	/** The difficulty tier's best rarity and the one below it, as the guaranteed items are rolled at. */
 	void BestAndBelow(UWorld* World, ECataclysmRarity& OutBest, ECataclysmRarity& OutBelow)
 	{
-		OutBest = UCataclysmDropRoll::HighestDroppableRarity(ACataclysmGameMode::DifficultyTierIn(World));
+		OutBest = UCataclysmDropRoll::TierBestRarity(ACataclysmGameMode::DifficultyTierIn(World));
 		OutBelow = static_cast<ECataclysmRarity>(FMath::Max(0, static_cast<int32>(OutBest) - 1));
 	}
 }
@@ -3251,9 +3251,14 @@ namespace CataclysmGraveRisenTest
 	 * What the Herald rung multiplies a Risen's health and hit by, WRITTEN OUT FROM `game/Data/EnemyRarities.csv` and not
 	 * read from it, so a test fails if the rung or the table moves: Herald's HealthPerScore over Common's, 3.165813 / 0.5,
 	 * and its DamagePerScore over Common's, 1.7836 / 0.65. The owner, 2026-12-11: "herald level enemies".
+	 *
+	 * AND HALVED, because a test world is tier 1: the Herald and Legendary cut of 2026-12-16 halves a tier-1 Herald's
+	 * health and damage, and the coordinator ruled that day that the Risen take it, as Heralds under their bars. Also
+	 * written out, so a cut that stopped reaching the Risen fails here.
 	 */
-	constexpr float HeraldHealthScale = 3.165813f / 0.5f;
-	constexpr float HeraldHitScale = 1.7836f / 0.65f;
+	constexpr float TierOneHeraldCut = 0.5f;
+	constexpr float HeraldHealthScale = 3.165813f / 0.5f * TierOneHeraldCut;
+	constexpr float HeraldHitScale = 1.7836f / 0.65f * TierOneHeraldCut;
 	/** Beats a grave glows before its Risen climbs out: 1 s. Slice 3c. */
 	constexpr int32 BeatsOfTheGlow = 4;
 	/** Beats from a headstone becoming active to its first Risen, climbing out: 4 s and the 1 s glow. */
@@ -3504,10 +3509,10 @@ bool FCataclysmBossFloorRisenFiguresTest::RunTest(const FString& Parameters)
 	const float Hit = AttackDamageOf(One);
 	TestEqual(TEXT("**a Risen stands at the Herald rung, 3**"), One->RarityStep, 3);
 	TestEqual(TEXT("**and is 1.728 times the size**"), One->GetActorScale3D().X, 1.728, 0.001);
-	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33**"), Max,
+	TestEqual(TEXT("**a Risen holds 0.5% of the boss's maximum health times Herald's 6.33, halved at tier 1**"), Max,
 			  BossMax * 0.005f * HeraldHealthScale, 0.5f);
 	TestEqual(TEXT("**at full health**"), HealthOf(One, Vital::GetHealthAttribute()), Max, 0.5f);
-	TestEqual(TEXT("**its hit is 20% of the boss's attack damage times Herald's 2.74**"), Hit,
+	TestEqual(TEXT("**its hit is 20% of the boss's attack damage times Herald's 2.74, halved at tier 1**"), Hit,
 			  BossHit * 0.20f * HeraldHitScale, 0.05f);
 	AddInfo(FString::Printf(TEXT("HERALD RISEN: rung %d, scale %.3f, health %.1f of the boss's %.0f (%.2f%%), hit %.2f "
 								 "of the boss's %.2f (%.1f%%)"),
@@ -3809,7 +3814,7 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 	{
 		Hits += FMath::IsNearlyEqual(AttackDamageOf(One), BossHit * 0.20f * HeraldHitScale, 0.05f) ? 1 : 0;
 	}
-	TestEqual(TEXT("**each loaded Risen hits for 20% of the boss's attack damage, times Herald's 2.74**"), Hits, 2);
+	TestEqual(TEXT("**each loaded Risen hits for 20% of the boss's attack damage, times Herald's 2.74, halved at tier 1**"), Hits, 2);
 	const int32 Left = FMath::RoundToInt(SavedClocks[InState(Mode, ECataclysmHeadstoneState::Active)[0]]
 										 / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	Beats(Mode, Left - 2);
@@ -4556,10 +4561,13 @@ namespace CataclysmSoulShardTest
 	}
 
 	/**
-	 * Makes the player evade every blow of `Boss`'s that can be evaded, and returns the boss's Overwhelm on them. A blow
-	 * meets the player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test
-	 * player, so 100 is not enough: 100 plus the Overwhelm is. Evasion is not clamped, and the roll is always below 100
-	 * (`CataclysmPercentDraw::HighestDraw`).
+	 * Gives the player evasion above the cap after `Boss`'s Overwhelm, and returns that Overwhelm. A blow meets the
+	 * player's evasion LESS the attacker's Overwhelm, which a Cataclysm boss has in plenty against a test player, so
+	 * 100 plus the Overwhelm is set, which leaves a chance met of 60, the cap.
+	 *
+	 * IT NO LONGER MAKES AN EVADE CERTAIN BY ITSELF. Until evasion's cap became hard on 2026-12-16 it did, because the
+	 * chance met was 100 and every roll is below 100. A test that needs every evadable blow evaded also pins the roll at
+	 * 0 with `CataclysmTestWorld::FScopedEvasionRoll`.
 	 *
 	 * `AskedOut` is the chance a hit asks for once it is set, for the test to print.
 	 */
@@ -4652,6 +4660,7 @@ bool FCataclysmBossFloorSoulShardBlowsTest::RunTest(const FString& Parameters)
 	// AGAINST A PLAYER WHO EVADES EVERY BLOW THAT CAN BE EVADED: THE CLEAVE IS AN AREA BLOW AND LANDS (ruled 2026-12-10).
 	float Asked = 0.0f;
 	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	AddInfo(FString::Printf(TEXT("SOUL SHARD BLOWS EVASION: the boss's Overwhelm on the player %.1f, evasion set %.1f, asked %.1f"),
 							Overwhelm, 100.0f + Overwhelm, Asked));
 	TestTrue(TEXT("set-up: a hit asks for the evasion that was set"), Asked >= 100.0f + Overwhelm - 0.01f);
@@ -7332,10 +7341,14 @@ bool FCataclysmBossFloorSoulSiphonSoulTest::RunTest(const FString& Parameters)
 		Lines.Add(FName(TEXT("evasion")), *Evasion);
 	}
 	Theirs->SetStatInputs(MoveTemp(Lines));
-	// TWICE EVERY EVADABLE BLOW'S CHANCE: an area blow meets half the chance after Overwhelm, so this makes it meet all of it.
+	// AN AREA BLOW MEETS HALF THE CHANCE, AFTER OVERWHELM AND THE CAP. Until evasion's cap became hard on 2026-12-16 this
+	// set twice every evadable blow's chance so that half of it was still above every roll. Since then an area blow meets
+	// at most half of 60, 30, whatever is held, so the roll is pinned at 0, which that beats; the 200 plus the Overwhelm
+	// is kept so the chance met is the cap's and not less.
 	float Asked = 0.0f;
 	const float Overwhelm = EvadeEveryEvadableBlow(Target, Grave, Asked);
 	Asked = SetEvasion(Target, 200.0f + Overwhelm);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	PutAt(Target, SixOut);
 	TArray<FCataclysmHitNotice> Seen = BlowsOn(Grave, Target, [&]
 	{

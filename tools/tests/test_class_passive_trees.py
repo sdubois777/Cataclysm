@@ -293,9 +293,12 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 106 SINCE THE SABOTEUR REWORK'S SLICE (b) (2026-12-03): Steady Power's "reserves 2 more Fervour" and Rapid
 # Deployment's "to no less than 0" are new, each the word as ordinary English. Reinforced Housing's sentence was
 # rewritten and still holds "20% more damage", so it was counted before and after. The magnitude count is unchanged.
-STRINGS_CONTAINING_THE_WORD = 106
-# 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 52
+# 105 SINCE THE OWNER'S EDIT OF THE EMPIRE TREE (2026-12-17): Imperial Command's "take 40% less Surge damage" became
+# "Cities can now have up to 5 upgrades", which was a magnitude, so both counts fall by one.
+STRINGS_CONTAINING_THE_WORD = 105
+# 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
+# Imperial Command's "40% less", as the line above says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 51
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.

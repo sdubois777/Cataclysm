@@ -263,6 +263,11 @@ FString UCataclysmCityUpgradePurchase::PriceText(int64 Price)
 
 FString UCataclysmCityUpgradePurchase::BuildDaysText(int32 Days)
 {
+	// NOUGHT DAYS IS FINISHED AT ONCE: a Rush with Rapid Funding held (the owner's text of 2026-12-17).
+	if (Days <= 0)
+	{
+		return FString(TEXT("built at once"));
+	}
 	return Days == 1 ? FString(TEXT("1 day to build")) : FString::Printf(TEXT("%d days to build"), Days);
 }
 

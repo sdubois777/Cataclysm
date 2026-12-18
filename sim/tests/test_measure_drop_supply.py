@@ -78,8 +78,9 @@ def test_a_walked_character_is_scored_by_the_model():
     assert character.gear
     assert sum(d.terms(character)) == pytest.approx(player_power.level_term(character) + player_power.gear_term(
         character) + player_power.gem_term(character) + player_power.resistance_term(character))
-    assert all(rarity <= loot.rarity_index(loot.highest_droppable_rarity(1)) for rarity in
-               (piece.rarity for piece in character.gear))
+    # A TIER 1 WALK WEARS NOTHING ABOVE +0, whatever rarity it found: the arrival level follows the tier (2026-12-16).
+    assert all(piece.upgrade == loot.arrival_gear_level(loot.rarity_at_index(piece.rarity), 1) == 0
+               for piece in character.gear)
 
 
 @pytest.mark.parametrize("name", [name for name, _ in d.GEM_CURVES])

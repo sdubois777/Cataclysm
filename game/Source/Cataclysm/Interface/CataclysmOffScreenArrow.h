@@ -57,10 +57,14 @@ public:
 	 * is in front of the camera. A point behind the camera comes back from the projection reversed through the screen's
 	 * centre, as dividing by a negative depth reverses both axes, so its direction is reversed back.
 	 */
-	static FCataclysmEdgeArrow ArrowFor(const FVector& Projected, const FVector2D& ScreenSize);
+	static FCataclysmEdgeArrow ArrowFor(const FVector& Projected, const FVector2D& ScreenSize, float Scale = 1.0f);
 
-	/** The arrow's three corners: its point, and the two ends of its base. */
-	static void CornersOf(const FCataclysmEdgeArrow& Arrow, FVector2D& Point, FVector2D& BaseLeft, FVector2D& BaseRight);
+	/**
+	 * The arrow's three corners: its point, and the two ends of its base. Its length and width, and the inset from the
+	 * screen's edge `ArrowFor` holds it at, are multiplied by `Scale`, the heads-up display's scale.
+	 */
+	static void CornersOf(const FCataclysmEdgeArrow& Arrow, FVector2D& Point, FVector2D& BaseLeft, FVector2D& BaseRight,
+						  float Scale = 1.0f);
 
 	/**
 	 * The headstones the arrows point at, of the headstones `Mode` holds: every active one not broken, while the boss

@@ -749,6 +749,19 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmStrikeSkill::DealtByMinionCm with the skill's tags: "Your Mercy Stroke is dealt by your nearest minion
 		// within 10 meters, at that minion's target" (DTH-SW-H-3, accepted 2026-12-14). No base.
 		TEXT("strike_dealt_by_minion_metres"),
+		// How far each swing of a strike carries its user toward the nearest enemy, in metres, read by
+		// UCataclysmStrikeSkill::TurnCarriesYouCm with the skill's tags: "Each turn of Pyroclasm carries you 1.5 meters
+		// toward the nearest enemy, so the spin travels through the pack" (DEM-GAX-U-5, accepted 2026-12-14). No base.
+		TEXT("strike_turns_carry_you_metres"),
+		// How far a self buff leaps its caster toward the aim before it is granted, in metres, read by
+		// UCataclysmSelfBuffSkill::LeapsCmWithRows with the skill's tags: "Unbroken leaps you to a point within 8 meters
+		// and plants you there" (DEM-GS-P-6, accepted 2026-12-14). No base.
+		TEXT("buff_leaps_metres"),
+		// How many seconds a blink takes as a flight instead of arriving at once, read by
+		// UCataclysmMovementSkill::FliesForSecondsWithRows through WornRowStat with the skill's tags: "Ashwalk becomes a 1
+		// second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you
+		// cross" (DEM-DAG-M-5, accepted 2026-12-14). No base.
+		TEXT("movement_blink_flies_seconds"),
 		TEXT("stagger_root_seconds"),
 		// Points of maximum health reserved, read by
 		// UCataclysmAbilitySystemComponent::HealthReserved, which every heal's
@@ -939,6 +952,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// enemy you hit" (DTH-WND-H-4, accepted 2026-12-14). Read by UCataclysmProjectileSkill::SoulReturnsWithRows, with
 		// the skill's tags. No attribute and no base.
 		TEXT("projectile_soul_returns"),
+		// And whether none of a character's hits can be evaded, melee or not: "Your hits cannot be evaded", the
+		// enchantment for weapons and gloves ruled 2026-12-16. Read by UCataclysmVitalAttributeSet where the incoming
+		// hit is assembled, on the hit's instigator, with the hit's tags. No attribute and no base.
+		TEXT("hit_evasion_suppressed"),
 		// The split of a weapon a skill buries in what it strikes, read by
 		// UCataclysmProjectileSkill::SplitHostsWithRows and its two siblings
 		// where the throw buries it, with the skill's tags, each as the largest
@@ -1047,6 +1064,15 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// skill fires, with the skill's tags. Carom's skill enchantment,
 		// DEM-AXE-H-3, accepted 2026-12-12. No gameplay attribute and no base.
 		TEXT("projectile_glances_between_first_two"),
+		// Whether a projectile skill's shot carries its caster with it on its way out and does not come back, read by
+		// UCataclysmProjectileSkill::CarriesYouWithRows where the skill fires, with the skill's tags: "Emberhurl carries
+		// you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does
+		// not come back" (DEM-GAX-S-1, accepted 2026-12-14). No gameplay attribute and no base.
+		TEXT("projectile_carries_you"),
+		// How far away an aura can be set on an enemy instead of its caster, in metres, read by
+		// UCataclysmAuraSkill::SetOnEnemyWithinCm as the aura goes up, with the skill's tags: "Living Pyre can be set on
+		// an enemy within 8 meters instead of you" (DEM-FST-U-4, accepted 2026-12-14). No gameplay attribute and no base.
+		TEXT("aura_set_on_enemy_within_metres"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.
@@ -1717,6 +1743,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("damage_taken_split_with_minions"),
 		TEXT("lone_revenant_held"),
 		TEXT("minion_reserve"),
+		// And a borrowed Relentless's flag (2026-12-16), read by UCataclysmRegeneration::WornRelentlessRatePerSecond:
+		// the share of maximum health is the creature's constant, so the row holds no rate. No attribute and no base.
+		TEXT("relentless_regeneration_held"),
 		// And Rise Together's chance, rolled once for each permanent minion a summon raises, a stat of its own by the
 		// coordinating session's ruling of 2026-11-26 (Teeming Grave's, rolled once a use, is another).
 		TEXT("permanent_minion_raises_a_second_chance"),

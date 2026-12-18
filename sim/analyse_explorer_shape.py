@@ -118,6 +118,27 @@ RETIRED_2026_12_06 = {
     "Charted Shortcuts": ("Overclock", "-2.5% of dungeon run time per point, multiplicative."),
     "Collapsed Passages": ("Temporal Mastery", "-2.5% of dungeon run time per point, multiplicative."),
 }
+#: THE OWNER'S EDIT OF THE TREE, 2026-12-17, REWORDED EIGHT NODES THESE FIGURES
+#: READ: Pacing to -1% a point, One-Day Specialist to half the dungeon's floors,
+#: Sovereign's Haste and Exclusionary Mapping to character experience, Tactical
+#: Entry to a floor rule, Treasury Guard to a defence restore, and Opportunist's
+#: and Quality over Quantity's wording. This file is a record of the branch before
+#: 2026-12-06, so those texts are given back in memory too, as the two names
+#: above are. `docs/DECISIONS.md`, 2026-12-17, has the entry.
+TEXTS_UNTIL_2026_12_17 = {
+    "Pacing": "-2.5% of dungeon run time per point, multiplicative (Min 1).",
+    "One-Day Specialist": ("If run time reduced to 1-Day minimum, all Explorer Loot modifiers "
+                           "doubled for that dungeon."),
+    "Sovereign's Haste": ("-1 day from dungeon run time per point for each active Cataclysm type "
+                          "in your empire. (Max of -30 floors)"),
+    "Exclusionary Mapping": "-1 floors to dungeons per point.",
+    "Tactical Entry": "If a dungeon has more than 50 floors, the days it takes to run are halved.",
+    "Treasury Guard": ("+1% damage reduction per 50,000 Gold currently held (multiplicative). "
+                       "20% cap."),
+    "Opportunist": ("Dungeons in cities with no other active dungeons cost -1 day to run per "
+                    "point (Min 1)."),
+    "Quality over Quantity": "+2% Magic Find for every Floor removed from default dungeon depth.",
+}
 #: WRITTEN OUT FIELD BY FIELD AND NOT COPIED from the shipped preset with
 #: `replace`, which would carry across whatever that preset gains later; issue
 #: #1420 and `tools/tests/test_a_copied_preset_still_matches_its_comment.py`.
@@ -137,9 +158,12 @@ BEFORE_2026_12_06 = ("THESE FIGURES DESCRIBE THE EXPLORER BRANCH BEFORE 2026-12-
 
 
 def as_before_2026_12_06(nodes: list[dict]) -> list[dict]:
-    """The nodes with the two retired names and descriptions given back."""
+    """The nodes with the two retired names and descriptions given back, and
+    the eight texts the owner's edit of 2026-12-17 changed."""
     for node in nodes:
         data = node["data"]
+        if data.get("name") in TEXTS_UNTIL_2026_12_17:
+            data["description"] = TEXTS_UNTIL_2026_12_17[data["name"]]
         if data.get("name") in RETIRED_2026_12_06:
             data["name"], data["description"] = RETIRED_2026_12_06[data["name"]]
     return nodes

@@ -14,7 +14,9 @@
 #include "Interface/CataclysmEmpireMapLayout.h"
 #include "Interface/CataclysmEmpireMapWidget.h"
 #include "Interface/CataclysmMerchantWidget.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmEquipmentComponent.h"
+#include "Items/CataclysmForge.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmMerchant.h"
@@ -36,7 +38,7 @@ namespace CataclysmMerchantTest
 {
 	using FMerchant = UCataclysmMerchant;
 
-	/** A piece of a rarity at an upgrade level: as many affixes and enchantments as the rarity is made of. */
+	/** A piece of a rarity at an upgrade level: as many affixes (each tier 1) and enchantments as the rarity is made of. */
 	FCataclysmItem Piece(ECataclysmRarity Rarity, int32 GearLevel, const TCHAR* Base = TEXT("Gloves_Handwraps"))
 	{
 		FCataclysmItem Item;
@@ -47,6 +49,23 @@ namespace CataclysmMerchantTest
 		{
 			FCataclysmRolledAffix Rolled;
 			Rolled.Affix = FName(*FString::Printf(TEXT("Affix_%d"), Index));
+			Item.Affixes.Add(Rolled);
+		}
+		return Item;
+	}
+
+	/** A piece with an affix at each of `Tiers`, `Enchantments` enchantments counted (none named) and an upgrade level. */
+	FCataclysmItem PieceAt(const TArray<int32>& Tiers, int32 Enchantments, int32 GearLevel)
+	{
+		FCataclysmItem Item;
+		Item.Base = FName(TEXT("Gloves_Handwraps"));
+		Item.GearLevel = GearLevel;
+		Item.EnchantmentCount = Enchantments;
+		for (const int32 Tier : Tiers)
+		{
+			FCataclysmRolledAffix Rolled;
+			Rolled.Affix = FName(*FString::Printf(TEXT("Affix_%d"), Item.Affixes.Num()));
+			Rolled.Tier = Tier;
 			Item.Affixes.Add(Rolled);
 		}
 		return Item;
@@ -107,55 +126,145 @@ namespace CataclysmMerchantTest
 }
 
 // ---------------------------------------------------------------------------
-// M1. The price: doubling a rung, 10% a level, in piles, half up, at least one
+// M1. The price: 100 an affix tier, 500 an enchantment, 200 a level, at least one
 // ---------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantPriceTest,
-	"Cataclysm.Merchant.ThePriceDoublesByRarityAndRisesTenPercentALevel",
+	"Cataclysm.Merchant.ThePriceIsAHundredAnAffixTierFiveHundredAnEnchantmentAndTwoHundredALevel",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Against a 10-gold pile (tier 1's): Everyday +0 is 0.625, so 1; Superb +0 is 2.5, half up to 3; Masterful +0 is 5;
- * Legendary +4 is 10 x 1 x 1.4 = 14; Cataclysmic +10 is 10 x 8 x 2 = 160. Against 300 (tier 8's): Everyday +0 is 18.75,
- * so 19; Masterful +3 is 300 x 0.5 x 1.3 = 195. A piece that is no rarity, and a pile of nothing, sell for nothing.
+ * The owner's ruling of 2026-12-17. A piece with no affix, no enchantment and +0 sells for 1, the floor. One tier 1
+ * affix is 100 and one tier 7 affix 700. Tiers 1, 3, 5 and 7 add to 16, so 1,600. Tiers 2, 2, 2 and 2 with one
+ * enchantment at +4 is 800 + 500 + 800 = 2,100. Four tier 7 affixes, four enchantments, +10 is 2,800 + 2,000 + 2,000 =
+ * 6,800. Enchantments counted with none named still count, as a piece saved before the list existed holds them. A piece
+ * with five affixes, or five enchantments, is not a piece the game makes and sells for nothing.
  */
 bool FCataclysmMerchantPriceTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantTest;
-	TestEqual(TEXT("**Everyday +0 at 10: 0.625, at least one**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Everyday, 0), 10.0), static_cast<int64>(1));
-	TestEqual(TEXT("**Superb +0 at 10: 2.5, half up to 3**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Superb, 0), 10.0), static_cast<int64>(3));
-	TestEqual(TEXT("Masterful +0 at 10: 5"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Masterful, 0), 10.0), static_cast<int64>(5));
-	TestEqual(TEXT("**Legendary +4 at 10: 14**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Legendary, 4), 10.0), static_cast<int64>(14));
-	TestEqual(TEXT("**Cataclysmic +10 at 10: 160**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Cataclysmic, 10), 10.0), static_cast<int64>(160));
-	TestEqual(TEXT("Everyday +0 at 300: 18.75, so 19"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Everyday, 0), 300.0), static_cast<int64>(19));
-	TestEqual(TEXT("**Masterful +3 at 300: 195**"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Masterful, 3), 300.0), static_cast<int64>(195));
+	TestEqual(TEXT("**a bare +0 piece: the floor of 1**"), FMerchant::SellValueOf(PieceAt({}, 0, 0)), static_cast<int64>(1));
+	TestEqual(TEXT("**one tier 1 affix: 100**"), FMerchant::SellValueOf(PieceAt({1}, 0, 0)), static_cast<int64>(100));
+	TestEqual(TEXT("**one tier 7 affix: 700**"), FMerchant::SellValueOf(PieceAt({7}, 0, 0)), static_cast<int64>(700));
+	TestEqual(TEXT("**tiers 1, 3, 5 and 7: 1,600**"), FMerchant::SellValueOf(PieceAt({1, 3, 5, 7}, 0, 0)), static_cast<int64>(1600));
+	TestEqual(TEXT("**one enchantment alone: 500**"), FMerchant::SellValueOf(PieceAt({}, 1, 0)), static_cast<int64>(500));
+	TestEqual(TEXT("**+3 alone: 600**"), FMerchant::SellValueOf(PieceAt({}, 0, 3)), static_cast<int64>(600));
+	TestEqual(TEXT("**four tier 2 affixes, one enchantment, +4: 2,100**"), FMerchant::SellValueOf(PieceAt({2, 2, 2, 2}, 1, 4)), static_cast<int64>(2100));
+	TestEqual(TEXT("**four tier 7 affixes, four enchantments, +10: 6,800**"), FMerchant::SellValueOf(PieceAt({7, 7, 7, 7}, 4, 10)), static_cast<int64>(6800));
+	TestEqual(TEXT("a Masterful +3 built by rarity (four tier 1 affixes): 1,000"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Masterful, 3)), static_cast<int64>(1000));
 
-	// A PIECE WITH NO RARITY. It was one enchantment and one affix until 2026-12-09, which option D1 (b) makes a
-	// Legendary; five affixes is past the four any rarity holds, so it is still none.
-	FCataclysmItem Odd = Piece(ECataclysmRarity::Masterful, 0);
-	Odd.Affixes.AddDefaulted();
-	TestEqual(TEXT("**a piece with five affixes is no rarity: nothing**"), FMerchant::SellValueOf(Odd, 10.0), static_cast<int64>(0));
-	TestEqual(TEXT("a pile of nothing: nothing"), FMerchant::SellValueOf(Piece(ECataclysmRarity::Superb, 0), 0.0), static_cast<int64>(0));
-	TestEqual(TEXT("the table holds eight rungs"), FMerchant::RarityCount, 8);
+	// NOT A PIECE THE GAME MAKES: past the four affix places, or the four enchantment places.
+	TestEqual(TEXT("**five affixes: nothing**"), FMerchant::SellValueOf(PieceAt({1, 1, 1, 1, 1}, 0, 0)), static_cast<int64>(0));
+	TestEqual(TEXT("**five enchantments: nothing**"), FMerchant::SellValueOf(PieceAt({1}, 5, 0)), static_cast<int64>(0));
+	TestEqual(TEXT("CONTROL: four affixes and four enchantments sell"), FMerchant::SellValueOf(PieceAt({1, 1, 1, 1}, 4, 0)), static_cast<int64>(2400));
 	return true;
 }
 
 // ---------------------------------------------------------------------------
-// M2. Counted in the tier's pile, with no floor's bonus
+// M2. What each forge craft costs at tier 1, against what it adds to the price
 // ---------------------------------------------------------------------------
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantTierTest,
-	"Cataclysm.Merchant.ThePriceIsCountedInTheTiersGoldPile",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantCraftTest,
+	"Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The gold table's piles, 10 at tier 1 and 300 at tier 8; a Masterful +0 sells for 5 and 150 there. */
-bool FCataclysmMerchantTierTest::RunTest(const FString&)
+/**
+ * At difficulty tier 1, on pieces with no residue and with none of the empire tree's forge gold nodes (the forge's own
+ * plans, read for their gold; the price before and after from `SellValueOf`):
+ *   - raising a piece a level costs 250 x the level reached and adds 200: it loses gold at every level;
+ *   - raising an affix a tier costs 250 and adds 100: it loses 150;
+ *   - imprinting an enchantment costs 500 and adds 500: it breaks even;
+ *   - adding an affix (Deterministic Affix) costs 250 and adds 100: it loses 150, like an affix tier. CRAFTING SLICE 3
+ *     (issue #2919) made it so: the owner ruled on 2026-12-16 that the chosen-affix craft always adds at tier 1. Until
+ *     then it could add at any tier for the same 250, and gained 50 to 450 gold at tiers 3 to 7.
+ * Residue raises every cost, the empire tree's forge nodes lower it (by up to 75%), and from tier 2 the forge's gold
+ * scales with the tier while the price does not. docs/DECISIONS.md, 2026-12-17, records those cases.
+ */
+bool FCataclysmMerchantCraftTest::RunTest(const FString&)
 {
 	using namespace CataclysmMerchantTest;
-	TestEqual(TEXT("**tier 1's pile is 10**"), FMerchant::PileGoldAt(1), 10.0, 0.001);
-	TestEqual(TEXT("**tier 8's pile is 300**"), FMerchant::PileGoldAt(8), 300.0, 0.001);
-	TestEqual(TEXT("a Masterful +0 at tier 1: 5"), FMerchant::SellValueAt(Piece(ECataclysmRarity::Masterful, 0), 1), static_cast<int64>(5));
-	TestEqual(TEXT("**and at tier 8: 150, thirty times**"), FMerchant::SellValueAt(Piece(ECataclysmRarity::Masterful, 0), 8), static_cast<int64>(150));
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
+	if (!TestNotNull(TEXT("set-up: the affix table"), Affixes) || !TestNotNull(TEXT("set-up: the base table"), Bases)
+		|| !TestNotNull(TEXT("set-up: the gear rarity table"), Rarities))
+	{
+		return false;
+	}
+	const int64 Plenty = 1000000;
+	auto Affix = [](const TCHAR* Row, int32 Tier)
+	{
+		FCataclysmRolledAffix Out;
+		Out.Affix = FName(Row);
+		Out.Tier = Tier;
+		Out.Roll = 0.5f;
+		return Out;
+	};
+
+	// A LEVEL: a Masterful sword with four tier 1 affixes, at +0, +4 and +9.
+	FCataclysmItem Sword;
+	Sword.Base = FName(TEXT("Weapon_Sword"));
+	Sword.DamageTypes = {FName(TEXT("War"))};
+	Sword.Affixes = {Affix(TEXT("Stat_Flat_damage"), 1), Affix(TEXT("Stat_Increased_damage"), 1),
+					 Affix(TEXT("Stat_Flat_critical_strike_chance"), 1), Affix(TEXT("Stat_Increased_attack_speed"), 1)};
+	for (const int32 Level : {0, 4, 9})
+	{
+		FCataclysmItem Before = Sword;
+		Before.GearLevel = Level;
+		FCataclysmItem After = Before;
+		After.GearLevel = Level + 1;
+		const FCataclysmForgeUpgrade Plan = UCataclysmForge::UpgradeOf(Before, 2, 1, Plenty);
+		const int64 Added = FMerchant::SellValueOf(After) - FMerchant::SellValueOf(Before);
+		AddInfo(FString::Printf(TEXT("LEVEL +%d to +%d: costs %lld, adds %lld"), Level, Level + 1, Plan.Gold, Added));
+		TestTrue(FString::Printf(TEXT("set-up: +%d can be raised"), Level), Plan.bPossible);
+		TestEqual(FString::Printf(TEXT("**+%d to +%d costs 250 x %d**"), Level, Level + 1, Level + 1), Plan.Gold, static_cast<int64>(250 * (Level + 1)));
+		TestEqual(TEXT("**and adds 200**"), Added, static_cast<int64>(200));
+		TestTrue(FString::Printf(TEXT("**+%d to +%d loses gold**"), Level, Level + 1), Added < Plan.Gold);
+	}
+
+	// AN AFFIX TIER: the helm's flat evasion, tier 2 to 3.
+	FCataclysmItem Helm;
+	Helm.Base = FName(TEXT("Head_Helm"));
+	Helm.GearLevel = 3;
+	Helm.Affixes = {Affix(TEXT("Stat_Flat_evasion"), 2), Affix(TEXT("Stat_Flat_armor"), 4)};
+	{
+		FCataclysmItem After = Helm;
+		After.Affixes[0].Tier = 3;
+		const FCataclysmForgeAffixWork Plan = UCataclysmForge::AffixWorkOf(Helm, ECataclysmForgeAffixCraft::UpgradeTier, 0, 1, 1, Plenty);
+		const int64 Added = FMerchant::SellValueOf(After) - FMerchant::SellValueOf(Helm);
+		AddInfo(FString::Printf(TEXT("AFFIX TIER 2 to 3: costs %lld, adds %lld"), Plan.Gold, Added));
+		TestTrue(TEXT("set-up: the tier can be raised"), Plan.bPossible);
+		TestEqual(TEXT("**an affix tier costs 250**"), Plan.Gold, static_cast<int64>(250));
+		TestEqual(TEXT("**and adds 100**"), Added, static_cast<int64>(100));
+	}
+
+	// AN ENCHANTMENT: the Masterful sword at +4, which Legendary needs.
+	{
+		FCataclysmItem Before = Sword;
+		Before.GearLevel = 4;
+		FCataclysmItem After = Before;
+		After.EnchantmentCount = 1;
+		const FCataclysmForgeEnchantmentWork Plan = UCataclysmForge::ImprintOf(Before, 1, Rarities, 1, Plenty);
+		const int64 Added = FMerchant::SellValueOf(After) - FMerchant::SellValueOf(Before);
+		AddInfo(FString::Printf(TEXT("IMPRINT: costs %lld, adds %lld"), Plan.Gold, Added));
+		TestTrue(TEXT("set-up: the sword can be imprinted"), Plan.bPossible);
+		TestEqual(TEXT("**an imprint costs 500**"), Plan.Gold, static_cast<int64>(500));
+		TestEqual(TEXT("**and adds 500: it breaks even**"), Added, Plan.Gold);
+	}
+
+	// AN ADDED AFFIX, flat retaliation on the helm, at tier 1, the only tier it is added at (crafting slice 3, #2919).
+	{
+		const FCataclysmForgeAffixChange Plan = UCataclysmForge::DeterministicAffixOf(
+			Helm, FName(TEXT("Stat_Flat_retaliation")), 1, Affixes, Bases, 1, 1, Plenty, /*KnownTier=*/1);
+		FCataclysmItem After = Helm;
+		After.Affixes.Add(Affix(TEXT("Stat_Flat_retaliation"), Plan.Tier));
+		const int64 Added = FMerchant::SellValueOf(After) - FMerchant::SellValueOf(Helm);
+		AddInfo(FString::Printf(TEXT("ADDED AFFIX at tier %d: costs %lld, adds %lld"), Plan.Tier, Plan.Gold, Added));
+		TestTrue(TEXT("set-up: the affix can be added"), Plan.bPossible);
+		TestEqual(TEXT("**it is added at tier 1**"), Plan.Tier, 1);
+		TestEqual(TEXT("**an added affix costs 250**"), Plan.Gold, static_cast<int64>(250));
+		TestEqual(TEXT("**and adds 100: it loses 150**"), Added, static_cast<int64>(100));
+	}
 	return true;
 }
 
@@ -168,8 +277,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantSaleTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Solo Self-Found player with 100 gold sells a Masterful +3 at tier 1: 6.5, half up to 7, so 107 held and the cell
- * empty, with no day passed. Selling the empty cell and a cell outside the bag is refused and changes nothing. A worn
+ * A Solo Self-Found player with 100 gold sells a Masterful +3 (four tier 1 affixes, +3): 400 + 600 = 1,000, so 1,100
+ * held and the cell empty, with no day passed. Selling the empty cell and a cell outside the bag is refused and changes nothing. A worn
  * piece and a material are never among the pieces offered: a material is not a piece, and once the inventory tabs
  * (#2849) land it has no cell of the bag at all, so the offer is what is tested, not a sale of its cell.
  */
@@ -195,16 +304,16 @@ bool FCataclysmMerchantSaleTest::RunTest(const FString&)
 	int64 Gold = 0;
 	FString Message;
 	TestTrue(TEXT("the sale is made"), FMerchant::Sell(Scene.World, Cell, Gold, Message));
-	TestEqual(TEXT("**it paid 7**"), Gold, static_cast<int64>(7));
-	TestEqual(TEXT("**107 held**"), Scene.State->GetOwnGold(), static_cast<int64>(107));
+	TestEqual(TEXT("**it paid 1,000**"), Gold, static_cast<int64>(1000));
+	TestEqual(TEXT("**1,100 held**"), Scene.State->GetOwnGold(), static_cast<int64>(1100));
 	TestNull(TEXT("**the cell is empty**"), Scene.Bag()->ItemAt(Cell));
 	TestEqual(TEXT("**no day passed**"), Scene.Run->Day(), DayBefore);
-	TestTrue(TEXT("the message names the sale"), Message.StartsWith(TEXT("Sold ")) && Message.EndsWith(TEXT(" for 7 gold.")));
+	TestTrue(TEXT("the message names the sale"), Message.StartsWith(TEXT("Sold ")) && Message.EndsWith(TEXT(" for 1,000 gold.")));
 
 	TestFalse(TEXT("**the empty cell is refused**"), FMerchant::Sell(Scene.World, Cell, Gold, Message));
 	TestEqual(TEXT("with its sentence"), Message, FString(FMerchant::NoItemRefusal));
 	TestFalse(TEXT("a cell outside the bag is refused"), FMerchant::Sell(Scene.World, 99, Gold, Message));
-	TestEqual(TEXT("**and nothing more was paid**"), Scene.State->GetOwnGold(), static_cast<int64>(107));
+	TestEqual(TEXT("**and nothing more was paid**"), Scene.State->GetOwnGold(), static_cast<int64>(1100));
 	TestEqual(TEXT("the material is still carried"), Scene.Bag()->CountOfMaterial(FName(TEXT("Material_Corrupted_Mote"))), 2);
 	return true;
 }
@@ -288,9 +397,9 @@ bool FCataclysmMerchantScreenTest::RunTest(const FString&)
 	TestTrue(TEXT("**the second press sells**"), Screen->Press(TEXT("Sell")));
 	TestNull(TEXT("**the second piece is gone**"), Scene.Bag()->ItemAt(Second));
 	TestNotNull(TEXT("**the first is still carried**"), Scene.Bag()->ItemAt(First));
-	TestEqual(TEXT("**5 gold held**"), Scene.State->GetOwnGold(), static_cast<int64>(5));
+	TestEqual(TEXT("**400 gold held**"), Scene.State->GetOwnGold(), static_cast<int64>(400));
 	TestEqual(TEXT("nothing is chosen after a sale"), Screen->ChosenCell(), static_cast<int32>(INDEX_NONE));
-	TestEqual(TEXT("the gold line"), Screen->GoldText(), FString(TEXT("Gold held: 5 gold")));
+	TestEqual(TEXT("the gold line"), Screen->GoldText(), FString(TEXT("Gold held: 400 gold")));
 	return true;
 }
 

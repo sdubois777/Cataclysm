@@ -378,7 +378,7 @@ void ACataclysmEnemyCharacter::HandleDeath()
 		// before the paying branch and drawing nothing from the stream, so a kill that pays nothing is as it was.
 		const FCataclysmEmpireTreeDropRules TreeDrops = ACataclysmDungeonGameMode::EmpireTreeDropRulesIn(World);
 
-		// AND THE MAGIC FIND THE GOLD HELD GIVES (issue #2741 slice 6c, B6): The Gilded Path and Venture Capital, added.
+		// AND THE MAGIC FIND THE GOLD HELD GIVES (issue #2741 slice 6c, B6): Venture Capital's.
 		MagicFind += TreeDrops.MagicFindFromGold;
 
 		// THE LOOT FACTOR, ON THE LOOT QUANTITY (so the gear, the materials, the tree's extra drops and the gems) AND ON
@@ -1242,8 +1242,9 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 	NextBossHealthLineAtSeconds = NowSeconds + BossHealthLineIntervalSeconds;
 	UE_LOG(LogCataclysm, Log, TEXT("%s"), *BossHealthLine(TEXT("every 5 s in combat")));
 
-	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its 2% a second runs.
-	// The first line only starts the window.
+	// AND WHAT RELENTLESS RESTORED SINCE THE LAST LINE, beside what it is meant to: whether its share a second runs.
+	// The first line only starts the window. THE SHARE TO ONE DECIMAL PLACE, since 2026-12-16: at 0.5% a whole
+	// number would print "0%" or "1%".
 	if (UCataclysmEnemyModifiers::Carries(ModifierRows, UCataclysmEnemyModifiers::RelentlessRow))
 	{
 		if (RegenerationWindowBeganAtSeconds >= 0.0f)
@@ -1256,7 +1257,7 @@ bool ACataclysmEnemyCharacter::NoteCombatFrame(float NowSeconds, bool bInCombat)
 				Mine ? Mine->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
 			UE_LOG(LogCataclysm, Log,
 				   TEXT("RELENTLESS: %s regenerated %.0f health in the last %.1f s, %.0f a second; its health "
-						"regeneration reads %.0f a second, and %.0f%% of its maximum health a second is %.0f."),
+						"regeneration reads %.0f a second, and %.1f%% of its maximum health a second is %.0f."),
 				   *GetNameSafe(this), RegeneratedInWindow, Window, Window > 0.0f ? RegeneratedInWindow / Window : 0.0f,
 				   Rate, UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare * 100.0f,
 				   MaxHealth * UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare);
@@ -2256,10 +2257,22 @@ float ACataclysmEnemyCharacter::OwnAttackDamage() const
 	float HealthScale = 1.0f;
 	float DamageScale = 1.0f;
 	float ArmourScale = 1.0f;
-	UCataclysmEnemyRarity::ScalingFromCommon(
-		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep,
-		HealthScale, DamageScale, ArmourScale);
+	RarityScaling(HealthScale, DamageScale, ArmourScale);
 	return FMath::Max(0.0f, StartingAttackDamage) * DamageScale;
+}
+
+void ACataclysmEnemyCharacter::RarityScaling(float& OutHealth, float& OutDamage, float& OutArmour) const
+{
+	UCataclysmEnemyRarity::ScalingFromCommon(
+		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep, OutHealth, OutDamage, OutArmour);
+	if (GetGenericTeamId() != UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
+	{
+		return;
+	}
+	const float Cut = static_cast<float>(
+		UCataclysmEnemyScore::HeraldAndLegendaryCut(ACataclysmGameMode::DifficultyTierIn(this), RarityStep));
+	OutHealth *= Cut;
+	OutDamage *= Cut;
 }
 
 void ACataclysmEnemyCharacter::SetRuleDamagePart(const TCHAR* Source, const FRuleDamagePart& Part)
@@ -2321,9 +2334,7 @@ void ACataclysmEnemyCharacter::RewriteAttackDamage()
 	float HealthScale = 1.0f;
 	float DamageScale = 1.0f;
 	float ArmourScale = 1.0f;
-	UCataclysmEnemyRarity::ScalingFromCommon(
-		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep,
-		HealthScale, DamageScale, ArmourScale);
+	RarityScaling(HealthScale, DamageScale, ArmourScale);
 	WriteAttackDamage(DamageScale);
 }
 
@@ -2528,12 +2539,12 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
 	// step and damage by only 1.4, so a Legendary takes 3.4 times as long to
 	// kill while hitting under twice as hard. A single multiplier for all three
 	// would make every rung above Common a damage race.
+	//
+	// AND AT TIER 1 A LEGENDARY OR HERALD ENEMY'S HEALTH AND DAMAGE ARE HALVED, inside `RarityScaling`. 2026-12-16.
 	float HealthScale = 1.0f;
 	float DamageScale = 1.0f;
 	float ArmourScale = 1.0f;
-	UCataclysmEnemyRarity::ScalingFromCommon(
-		UCataclysmEnemyRarity::LoadEnemyRarityTable(), RarityStep,
-		HealthScale, DamageScale, ArmourScale);
+	RarityScaling(HealthScale, DamageScale, ArmourScale);
 
 	// Writing to an attribute the ability system does not hold yet raises an
 	// engine ensure rather than failing quietly, so each is checked rather than

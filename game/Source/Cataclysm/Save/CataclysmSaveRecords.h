@@ -909,6 +909,16 @@ struct CATACLYSM_API FCataclysmSavedFloorRuleState
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	float ConsumptionDoubleSecondsOnFloor = 0.0f;
 
+	/**
+	 * THE FLOOR'S OWN CLOCK, the seconds since the floor or Horde wave was placed (`SecondsOnThisFloor`). The floor map
+	 * shows the stairs once it reaches five minutes (`UCataclysmFloorMap::StairsRevealSeconds`, the owner's request of
+	 * 2026-12-16), and Rule of Chaos opens the stairs by it. Saved FOR ISSUE #3242'S REASON: a load that started it
+	 * again would hide the stairs a second five minutes. NOUGHT IS THE HONEST DEFAULT and NOT A SCHEMA VERSION BUMP:
+	 * nought is the clock every load started from before this field, so a file written before it loads as it did.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float FloorSecondsOnThisFloor = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bQuarantineBroken = false;
 
@@ -1531,6 +1541,31 @@ public:
 	double GoldSpentAtTheForge = 0.0;
 
 	/**
+	 * WHAT THE MODE'S CHARACTERS HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. Kept beside the gold it is learned with, per lethality partition; a Solo Self-Found character's is in its character record. `UCataclysmGameInstance::LearnedAffixTiersBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
+	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
+	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
+	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN, as `LearnedAffixTiers` has none: a file written before it reads as nothing learned, the
+	 * owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
+
+	/**
 	 * What the partition's empire upgrade tree has bought: each node's points, and which option each centre capstone
 	 * took. Issue #2741 slice 1b. RECORD VERSION 4.
 	 *
@@ -1935,6 +1970,29 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	double GoldSpentAtTheForge = 0.0;
+
+	/**
+	 * WHAT THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. `UCataclysmAccountSave::LearnedAffixTiers` for a character whose gold is its own; `ACataclysmPlayerState::GetOwnLearnedAffixTiers`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
+	 * THE ENCHANTMENTS THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once. Crafting slice 4, issue #2919.
+	 * `UCataclysmAccountSave::LearnedEnchantments` for a character whose gold is its own;
+	 * `ACataclysmPlayerState::GetOwnLearnedEnchantments`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as nothing learned, the owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
 
 	/**
 	 * When the save writer last wrote this record, in UTC, as ISO 8601 text; empty in a record written before the
@@ -2881,6 +2939,11 @@ public:
 	/** `UCataclysmEmpireRun::CitiesReclaimed`, which Reclaimer's Resolve reads. */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	int32 CitiesReclaimed = 0;
+
+	/** `UCataclysmEmpireRun::ReclaimedCityIds`: each reclaimed city once, the owner's text of 2026-12-17. Empty in a
+	 *  save from before, which keeps `CitiesReclaimed` (R5); so a field with a default and no schema version bump. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<int32> ReclaimedCityIds;
 
 	/** `UCataclysmEmpireRun::bSanctuaryLastStandSpent`: whether Last Stand Protocols has held in this run. */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")

@@ -212,6 +212,16 @@ The days away are the two numbers after "while away, days": 12 days in the examp
 
   `PLAY LOOP: Economic Bailout did not save Outpost (-3,0): its fee is 50,000 gold and 40,000 is held`
 
+- **With Treasury Guard held** (the owner's edit of 2026-12-17), on run day 30, 60, 90 and so on, the living city with
+  the lowest defence below its maximum regains 5% of its maximum defence a point when the balance holds 100,000 gold at
+  difficulty tier 1. The balance falls by the fee and the log says:
+
+  `PLAY LOOP: Treasury Guard paid 100,000 gold to restore Outpost (-3,0)'s defence; 12,345 gold held`
+
+  When the balance is short the city regains nothing and the log says why:
+
+  `PLAY LOOP: Treasury Guard did not restore Outpost (-3,0): its fee is 100,000 gold and 40,000 is held`
+
 - **With Bribery held** (issue #2741 slice 9), each dungeon on the city screen has a second button under its Walk
   button, "Bribe: reset its timer for 20,000 gold" at difficulty tier 1. Click it on a dungeon whose timer has run
   down. The dungeon's line shows its timer back at its start, the balance falls by the fee, and the log says:
@@ -660,6 +670,19 @@ material, and it destroys the piece.
 
   `PLAY LOOP: dismantled Masterful Helm of Warding into 4 upgrade stones (+1, +2, +3, +4), Of Life (Superb); no gold and no days, day 20`
 
+- **It teaches every affix on the piece** (crafting slice 3, issue #2919): each one becomes known to one tier more
+  than it was, or to the affix's own tier on the piece when that is higher, at most tier 7. A helm with Flat life at
+  tier 3 and Flat armor at tier 1, neither known before, teaches both, and the log says so on a second line:
+
+  `PLAY LOOP: learned at the forge from Masterful Helm of Warding: Flat life to tier 3, Flat armor to tier 1`
+
+  - **Then choose a piece with a free affix slot** and look at "Affix to add": only learned affixes are offered, and
+    the one added is always tier 1. With nothing learned it says "No affix you have learned fits that piece.
+    Dismantling a piece teaches the affixes on it."
+  - **"Raise tier"** on Flat armor at tier 1 is refused until tier 2 is learned, naming both tiers. Dismantle another
+    piece with Flat armor and it is offered: it takes 2 base days, the tier it reaches.
+  - **The learning is kept by lethality mode**, as the gold is: a Hardcore character has learned nothing a Standard one
+    learned, and a Solo Self-Found character keeps its own. It survives a save and a load.
 - **A piece that dropped at +4** (a Legendary) refunds nothing for those four levels: no stone was spent on them.
 - **Salvage Protocol and Disassembly Expert** (the empire tree's Artisan branch) raise the drawn yields: 2.5% a point,
   and 20% more on Superb and above. They never raise the refund.
@@ -670,16 +693,16 @@ In the capital, between walks (issue #48, slice S1). Open the empire map (M) and
 "Forge" button.
 
 - **The screen lists every carried piece of gear** with what it sells for, and the gold held above them. Worn pieces,
-  materials and gems are not listed. The price doubles for each rarity rung and rises 10% for each upgrade level,
-  counted in the tier's gold pile: at tier 1 an Everyday +0 piece sells for 1 gold, a Masterful +0 for 5, a Masterful
-  +3 for 7.
-- **Click a piece, then "Sell" twice.** The first press asks: "Sell Masterful Handwraps of Warding for 7 gold? Press Sell again
-  to sell it." The second sells it: the piece leaves the bag, the gold held rises, and **no day passes**. Clicking
+  materials and gems are not listed. A piece sells for 100 gold for each tier of each affix, 500 for each enchantment
+  and 200 for each upgrade level, the same at every difficulty tier: a +0 piece with one tier 1 affix sells for 100
+  gold, and a +3 piece with four tier 1 affixes and no enchantment for 1,000.
+- **Click a piece, then "Sell" twice.** For a +3 Masterful piece with four tier 1 affixes, holding 100 gold, the first
+  press asks: "Sell Masterful Handwraps of Warding for 1,000 gold? Press Sell again to sell it." The second sells it: the piece leaves the bag, the gold held rises, and **no day passes**. Clicking
   another piece between the two presses cancels the question.
 - **During a walk** the screen opens, and "Sell" says "The merchant trades in the capital, not during a walk."
 - **In the log:**
 
-  `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 7 gold; 107 gold held`
+  `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 1,000 gold; 1,100 gold held`
 
 ### 28. Choose The Soul Forge or The Master Tinkerer in the empire tree, and craft until it fires
 

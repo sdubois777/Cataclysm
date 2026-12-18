@@ -1,0 +1,69 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Interface/CataclysmCombatOverlay.h"
+#include "Interface/CataclysmInventoryScreen.h"
+
+/**
+ * The colours and sizes the crafting screen's C++ sets while it runs: a tab's two colours, a heading's and a greyed
+ * row's words, and their sizes. Everything else about how the screen looks is in its Widget Blueprints, written by
+ * `tools/generate_crafting_screen_assets.py` from `tools/crafting_screen_spec.py`.
+ *
+ * THE MOCKS' PALETTE (`docs/DECISIONS.md`, 2026-12-17, the crafting screen built to match the approved mocks). Its
+ * panel, edge, ink and greyed grey are the inventory screen's (`UCataclysmInventoryScreen`), read from there. The
+ * mocks add a grey for headings and the tabs not shown; it is written here once, and
+ * `tools/tests/test_the_crafting_screen_takes_its_colours_from_the_mocks.py` checks every colour here against the
+ * specification's.
+ *
+ * SIZES ARE THE MOCKS' PIXELS, turned into Slate font points by `PxToPoints`. A Slate font size is in points at 96 dots
+ * an inch, so one point is 4/3 of a pixel and a 16 px line is 12 points. That is read from the engine's convention and
+ * measured from a capture in crafting screen slice 1, not assumed to be exact.
+ *
+ * A NAMED NAMESPACE AND NOT AN ANONYMOUS ONE: the module is built as a unity build, which joins its .cpp files, and two
+ * anonymous namespaces holding one name collide (`tools/tests/test_no_two_files_share_an_anonymous_helper.py`).
+ */
+namespace CataclysmCraftingLook
+{
+	/** Slate points per CSS pixel: 72 / 96. */
+	constexpr float PxToPoints = 0.75f;
+
+	/** The mocks' `.head`, `.why` and `.row` text, in pixels. */
+	constexpr float HeadingFontPx = 13.0f;
+	constexpr float ReasonFontPx = 13.0f;
+	constexpr float RowFontPx = 16.0f;
+
+	/** The mocks' `.row .t`, the grey note at a card line's right, in pixels. Crafting screen slice 2a. */
+	constexpr float NoteFontPx = 14.0f;
+
+	/** The mocks' `.head` letter spacing, 1 px at 13 px, in the thousandths of an em Slate counts in. */
+	constexpr int32 HeadingLetterSpacing = 77;
+
+	/** The space above a heading and under a row, in pixels: the mocks' `.head` margin and a row's gap. */
+	constexpr float HeadingGapPx = 10.0f;
+	constexpr float RowGapPx = 4.0f;
+
+	/** The mocks' grey: headings, a tab not shown, a piece's slot and level. */
+	inline const TCHAR* GreyHex = TEXT("8A949F");
+
+	/** The mocks' `.ench` and `.neg`: an enchantment's benefit and its drawback on the item card. Slice 2a. */
+	inline const TCHAR* EnchantmentHex = TEXT("9FC3E0");
+	inline const TCHAR* DrawbackHex = TEXT("C98A80");
+	// An empty pip of a learned affix's known tier, the Learned tab's (`5_learned.png`), measured from the mock.
+	inline const TCHAR* PipEmptyHex = TEXT("3A424C");
+
+	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
+	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
+	inline FLinearColor Ink() { return UCataclysmInventoryScreen::InkColour(); }
+	inline FLinearColor Grey() { return UCataclysmCombatOverlay::ColourFromHex(GreyHex); }
+
+	/** A row that cannot be pressed, and its reason: the inventory's empty-cell grey, the mocks' `.off`. */
+	inline FLinearColor Greyed() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::EmptyCellHex); }
+	inline FLinearColor Heading() { return Grey(); }
+	inline FLinearColor Enchantment() { return UCataclysmCombatOverlay::ColourFromHex(EnchantmentHex); }
+	inline FLinearColor Drawback() { return UCataclysmCombatOverlay::ColourFromHex(DrawbackHex); }
+	inline FLinearColor PipEmpty() { return UCataclysmCombatOverlay::ColourFromHex(PipEmptyHex); }
+
+	inline float Points(float Px) { return Px * PxToPoints; }
+}

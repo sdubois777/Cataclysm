@@ -35,8 +35,10 @@ PER_POINT = 0.995
 
 #: The product the preset carried before issue #1397, with the node folded in at
 #: one active type. The split has to reproduce it exactly at one, or every
-#: figure ever measured at difficulty tier 1 moved for no stated reason.
-SHIPPED_AT_ONE_ACTIVE_TYPE = 0.0766
+#: figure ever measured at difficulty tier 1 moved for no stated reason. DIVIDED
+#: BY 0.6 SINCE 2026-12-17, when Imperial Command's 40% less surge damage left the
+#: tree with the owner's edit: the stated reason that figure moved.
+SHIPPED_AT_ONE_ACTIVE_TYPE = 0.0766 / 0.6
 
 ACTIVE_COUNTS = (1, 2, 3, 4, 5, 6, 7, 8)
 

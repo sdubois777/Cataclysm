@@ -29,11 +29,12 @@ MODIFIERS_HEADER = SOURCE / "Character" / "CataclysmEnemyModifiers.h"
 RETALIATION = SOURCE / "AbilitySystem" / "CataclysmRetaliation.cpp"
 RETALIATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRetaliation.h"
 
-#: The coordinating session's words of 2026-11-19, carrying the project owner's ruling of the same day (at most once
-#: per its own attack interval, which replaced the 2026-11-18 sentence's "once per hit"), as the design workbook's Enemy
-#: Modifiers sheet carries them and the generator copies them.
-RULED_SENTENCE = ("Strikes back at whatever hits it, at most once per its own attack interval, "
-                  "for its own attack damage.")
+#: The coordinating session's words of 2026-12-16, approved with the project owner's ruling of that day, chosen as
+#: "Hits only" ("Your attacks and skills set it off. Auras, burns, poison and other damage-over-time effects don't."),
+#: as the design workbook's Enemy Modifiers sheet carries them and the generator copies them. Before it, from
+#: 2026-11-19: "Strikes back at whatever hits it, at most once per its own attack interval, for its own attack damage."
+RULED_SENTENCE = ("Strikes back at whatever hits it with an attack or a skill, at most once per its own attack "
+                  "interval, for its own attack damage. Auras and damage over time do not set it off.")
 VITAL = SOURCE / "AbilitySystem" / "CataclysmVitalAttributeSet.cpp"
 
 
@@ -139,22 +140,27 @@ def test_the_strike_back_waits_its_own_attack_interval():
     assert re.search(r"LastStrikeBackSeconds\s*=\s*Now", due), due
 
 
-def test_a_tick_never_reaches_the_strike_back_or_its_clock():
+def test_a_tick_or_an_auras_pulse_never_reaches_the_strike_back_or_its_clock():
     """Issue #2854: the owner's Boss Brute was struck once a second by an aura that also set it alight, and the
     question was whether the burn's ticks drew strike backs or used up the creature's interval. Neither may: the
     strike back, and the clock it asks, sit inside the branch that a damage over time tick and a blow carrying the
     no-retaliation mark never enter. A tick let into it would be struck back whenever the interval had passed, and
     would use the interval up: on a Brute's 1.2 seconds, a burn tick 1.501 seconds after a strike back would draw one
-    and refuse the aura's next pulse at 2.002. `Cataclysm.ThornsOfGlass.AnAuraHittingEverySecondWithTicksBetweenIs
+    and refuse the aura's next pulse at 2.002. `Cataclysm.ThornsOfGlass.AnAreaHitEverySecondWithTicksBetweenIs
     StruckBackOncePerABrutesInterval` measures that in Unreal, and this holds the shape where continuous integration
     can see it.
+
+    AND NEITHER MAY AN AURA'S PULSE, since the owner's ruling of 2026-12-16 ("Hits only"): it is dealt as a hit, so the
+    branch asks `UCataclysmSkillEffects::IsAnAurasPulse` as well. `Cataclysm.AnswersHitsOnly.ThornsOfGlassDoesNot
+    StrikeBackAnAurasPulse` measures it with the real Conflagration.
 
     THE FIRST ASSERTION SHOWS THE PARSE FOUND THE BRANCH, so the second cannot pass on an empty body; THE THIRD that
     the clock is asked nowhere else in the file, so a second call outside the branch cannot hide beside the first."""
     vital = without_comments(read(VITAL))
-    branch = re.search(r"if \(!Hit\.bIsDamageOverTime\s*&&\s*!AssetTags\.HasTag\(\s*"
-                       r"UCataclysmDamageCalculation::NoRetaliationTag\(\)\)\)", vital)
-    assert branch, "the retaliation branch that refuses a tick and a no-retaliation blow was not found"
+    branch = re.search(r"if \(!Hit\.bIsDamageOverTime\s*&&\s*"
+                       r"!UCataclysmSkillEffects::IsAnAurasPulse\(Data\.EffectSpec\.GetContext\(\)\)\s*&&\s*"
+                       r"!AssetTags\.HasTag\(\s*UCataclysmDamageCalculation::NoRetaliationTag\(\)\)\)", vital)
+    assert branch, "the retaliation branch that refuses a tick, an aura's pulse and a no-retaliation blow was not found"
     body = body_of(vital, branch.group(0))
     assert "UCataclysmRetaliation::StrikeBack(" in body and "TakeAStrikeBackIfDue()" in body, body[:600]
     assert vital.count("TakeAStrikeBackIfDue()") == 1, (

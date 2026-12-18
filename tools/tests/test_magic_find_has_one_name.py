@@ -158,28 +158,29 @@ def test_the_empire_tree_documents_do_not_name_the_stat_anything_else(path):
           "or in the editor. See issue #247.")
 
 
-#: What each of the eight renamed nodes in the node graph does, matched on the
+#: What each of the seven renamed nodes still granting it in the node graph does (eight until 2026-12-17), matched on the
 #: effect rather than on the word, so deleting a sentence cannot pass as a
-#: rename. Taken from the descriptions as they read before issue #247.
+#: rename. Taken from the descriptions as they read before issue #247. THE OWNER'S EDIT OF THE TREE (2026-12-17) made
+#: Quality over Quantity count floors added rather than removed, and gave The Gilded Path a damage reduction in place of
+#: its magic find ("+1% Magic Find per 10,000 Gold currently held."), so that one is no longer a magic find node.
 RENAMED_NODE_EFFECTS = (
     "Magic Find increased by 25% and loot quantity by 100%.",
     "+5% Magic Find per point.",
-    "+2% Magic Find for every Floor removed from default dungeon depth.",
+    "+2% Magic Find for every Floor added to default dungeon depth.",
     "+4% Magic Find for each unique dungeon modifier active per point.",
     "+1% Magic Find per floor cleared in the current dungeon.",
     "+1% Magic Find per 5 unique dungeons cleared this run per point.",
     "Every 50,000 Gold stored grants +1% Magic Find (cap 20%) per point.",
-    "+1% Magic Find per 10,000 Gold currently held.",
 )
 
-#: The same five effects as the keystone prose states them. The prose and the
+#: The same effects as the keystone prose states them, four of the five since 2026-12-17. The prose and the
 #: graph word things differently -- issue #25 is open about that -- so these are
-#: listed separately rather than reused.
+#: listed separately rather than reused. The prose's The Gilded Path and Quality over Quantity bullets were set to the
+#: owner's texts of 2026-12-17, as the graph's were: the first is no longer a magic find bullet.
 RENAMED_KEYSTONE_EFFECTS = (
     "Magic Find is increased by **25%** and loot quantity by **100%**.",
-    "Gain +1% Magic Find in dungeons for every 5%",
     "+5% Magic Find per point.",
-    "+2% Magic Find for every **Floor** removed",
+    "+2% Magic Find for every Floor added",
     "+1% Magic Find per floor cleared in the current dungeon.",
 )
 
@@ -212,7 +213,7 @@ def test_the_node_graph_still_parses_as_json():
 
 
 def test_the_renamed_nodes_in_the_graph_still_grant_the_stat():
-    """A rename can be 'passed' by deleting the sentence. Each of the eight is
+    """A rename can be 'passed' by deleting the sentence. Each of the seven is
     checked as a whole description, so a truncated one is caught too."""
     if not TREE_JSON.is_file():
         pytest.skip(f"{TREE_JSON.name} is not present")

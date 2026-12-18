@@ -104,6 +104,11 @@ namespace CataclysmCowLevelDropsTest
 		int32 GearAtTheWrongTier = 0;
 		int32 AffixesAboveTheCap = 0;
 		int32 Unreadable = 0;
+		/** Gear whose GearLevel is not `ArrivalGearLevel` at the tier its rarity was rolled at. */
+		int32 GearAtTheWrongLevel = 0;
+		int32 HighestGearLevel = -1;
+		int32 GearLegendaryOrRarer = 0;
+		int32 GemsLegendaryOrRarer = 0;
 	};
 }
 
@@ -266,15 +271,19 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCowLevelLiveKillsTest,
 /**
  * CL4. The live path, at tier 3: twenty Boss kills through `SpawnDropsFor` and `SpawnGemsFor`, given what the kill
  * site asks a Cow Level for, and the same twenty kills from the same seed given nothing (the control, an ordinary
- * dungeon on tier 3). At a magic find no character reaches, so each floor shows its cap, and at 40 times the loot
- * quantity for gear and 50,000 times for gems: about 2,000 ordinary gear items and 8,300 gems a world, because tier
- * 4's Ascendant share is 0.28% at that magic find (`sim/cataclysm_sim/loot.py`), about 11 expected among the Cow
- * Level's 4,000 gear items and 23 among its gems.
+ * dungeon on tier 3). At a magic find no character reaches, so the rare rungs are common enough to count, and at 40 times the loot
+ * quantity for gear and 50,000 times for gems: about 2,000 ordinary gear items and 8,300 gems a world.
  *
  * - The Cow Level's gear is EXACTLY TWICE the control's, and the control's is above 0.
  * - The materials are the same count: both counts are rolled before anything spawns, from the same draws.
- * - Gear and gems: nothing in the control is above tier 3's cap (Mythical); the Cow Level's include something above
- *   it, which only tier 4's chances allow.
+ * - NO CAP TO CROSS SINCE 2026-12-16 (the owner's "Rarity drops, strength by tier (Recommended)"): until then the Cow
+ *   Level showed itself by dropping above tier 3's cap. Now every rarity drops on both floors, and two things tell the
+ *   tiers apart. THE ARRIVAL LEVEL: every gear item arrives at `ArrivalGearLevel` for the tier its rarity was rolled
+ *   at, 4 on the Cow Level and 3 on the control, so nothing in the control arrives above +6 (Mythical's gate, tier 3's
+ *   best) and the Cow Level's Ascendant and Cataclysmic arrive at +8. Tier 4's Ascendant-or-rarer share is 0.29% at
+ *   that magic find (`sim/cataclysm_sim/loot.py`), about 12 expected among its 4,000 gear items. THE SHARES: Legendary
+ *   or rarer is 5.86% of tier 4's roll and 3.44% of tier 3's, so the Cow Level's share of it is the larger, gear and
+ *   gems both: about four standard deviations apart among the gear and seven among the gems.
  * - Every Cow Level gear item keeps `TierAtDrop` 3 and no affix above tier 3's cap.
  */
 bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
@@ -283,7 +292,12 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 
 	constexpr int32 Played = 3;
 	const int32 AffixCap = FDrop::MaxAffixTierOnADrop(Played);
-	const auto KillTwenty = [this, AffixCap](bool bCow, FCowLevelFloor& Out) -> bool
+	const UDataTable* Rarities = UCataclysmDropRoll::LoadGearRarityTable();
+	if (!TestNotNull(TEXT("set-up: the gear rarity table"), Rarities))
+	{
+		return false;
+	}
+	const auto KillTwenty = [this, AffixCap, Rarities](bool bCow, FCowLevelFloor& Out) -> bool
 	{
 		const CataclysmTestWorld::FScopedDifficultyTier Scoped(Played);
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -325,6 +339,7 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 			{
 				++Out.Gems;
 				Out.RarestGem = FMath::Max(Out.RarestGem, static_cast<int32>(Drop->GemRarity));
+				Out.GemsLegendaryOrRarer += Drop->GemRarity >= ECataclysmRarity::Legendary ? 1 : 0;
 				continue;
 			}
 			if (Drop->Item.Base.IsNone())
@@ -342,6 +357,11 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 			if (UCataclysmItemModifiers::RarityOfItem(Drop->Item, Rarity))
 			{
 				Out.RarestGear = FMath::Max(Out.RarestGear, static_cast<int32>(Rarity));
+				Out.GearLegendaryOrRarer += Rarity >= ECataclysmRarity::Legendary ? 1 : 0;
+				const int32 RolledAt = RarityTier > 0 ? RarityTier : static_cast<int32>(Played);
+				Out.GearAtTheWrongLevel +=
+					Drop->Item.GearLevel == UCataclysmDropRoll::ArrivalGearLevel(Rarities, Rarity, RolledAt) ? 0 : 1;
+				Out.HighestGearLevel = FMath::Max(Out.HighestGearLevel, Drop->Item.GearLevel);
 			}
 			else
 			{
@@ -358,12 +378,13 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 		return false;
 	}
 
-	const int32 Cap = static_cast<int32>(FDrop::HighestDroppableRarity(Played));
 	AddInfo(FString::Printf(TEXT("COW LEVEL LIVE, tier %d: gear %d against %d, materials %d against %d, gems %d "
-								 "against %d; rarest gear %d against %d, rarest gem %d against %d (tier %d's cap %d)"),
+								 "against %d; rarest gear %d against %d, rarest gem %d against %d; highest gear level "
+								 "%d against %d; Legendary or rarer, gear %d against %d, gems %d against %d"),
 							Played, Cow.Gear, Ordinary.Gear, Cow.Materials, Ordinary.Materials, Cow.Gems,
 							Ordinary.Gems, Cow.RarestGear, Ordinary.RarestGear, Cow.RarestGem, Ordinary.RarestGem,
-							Played, Cap));
+							Cow.HighestGearLevel, Ordinary.HighestGearLevel, Cow.GearLegendaryOrRarer,
+							Ordinary.GearLegendaryOrRarer, Cow.GemsLegendaryOrRarer, Ordinary.GemsLegendaryOrRarer));
 
 	TestTrue(*FString::Printf(TEXT("set-up: the ordinary kills dropped gear (%d)"), Ordinary.Gear), Ordinary.Gear > 0);
 	TestEqual(TEXT("**a Cow Level kill drops exactly twice the gear of the same ordinary kill**"), Cow.Gear,
@@ -372,18 +393,24 @@ bool FCataclysmCowLevelLiveKillsTest::RunTest(const FString&)
 	TestTrue(*FString::Printf(TEXT("set-up: the ordinary kills dropped gems (%d)"), Ordinary.Gems), Ordinary.Gems > 0);
 	TestEqual(TEXT("every gear item's rarity can be read back"), Cow.Unreadable + Ordinary.Unreadable, 0);
 
-	TestTrue(*FString::Printf(TEXT("control: no ordinary gear above tier %d's cap (rarest %d)"), Played,
-							  Ordinary.RarestGear),
-			 Ordinary.RarestGear >= 0 && Ordinary.RarestGear <= Cap);
-	TestTrue(*FString::Printf(TEXT("control: no ordinary gem above tier %d's cap (rarest %d)"), Played,
-							  Ordinary.RarestGem),
-			 Ordinary.RarestGem >= 0 && Ordinary.RarestGem <= Cap);
-	TestTrue(*FString::Printf(TEXT("**Cow Level gear above tier %d's cap, at tier 4's chances (rarest %d)**"), Played,
-							  Cow.RarestGear),
-			 Cow.RarestGear > Cap);
-	TestTrue(*FString::Printf(TEXT("**Cow Level gems above tier %d's cap, at tier 4's chances (rarest %d)**"), Played,
-							  Cow.RarestGem),
-			 Cow.RarestGem > Cap);
+	TestEqual(TEXT("**every Cow Level gear item arrives at tier 4's arrival level for its rarity**"),
+			  Cow.GearAtTheWrongLevel, 0);
+	TestEqual(TEXT("control: every ordinary gear item arrives at tier 3's"), Ordinary.GearAtTheWrongLevel, 0);
+	TestTrue(*FString::Printf(TEXT("control: no ordinary gear arrives above +6, tier 3's best (highest +%d)"),
+							  Ordinary.HighestGearLevel),
+			 Ordinary.HighestGearLevel >= 0 && Ordinary.HighestGearLevel <= 6);
+	TestTrue(*FString::Printf(TEXT("**Cow Level gear arrives above +6, which only tier 4 allows (highest +%d)**"),
+							  Cow.HighestGearLevel),
+			 Cow.HighestGearLevel > 6);
+	const auto Share = [](int32 Part, int32 Whole) { return Whole > 0 ? double(Part) / double(Whole) : 0.0; };
+	TestTrue(*FString::Printf(TEXT("**a larger share of the Cow Level's gear is Legendary or rarer (%.4f against "
+								   "%.4f)**"),
+							  Share(Cow.GearLegendaryOrRarer, Cow.Gear),
+							  Share(Ordinary.GearLegendaryOrRarer, Ordinary.Gear)),
+			 Share(Cow.GearLegendaryOrRarer, Cow.Gear) > Share(Ordinary.GearLegendaryOrRarer, Ordinary.Gear));
+	TestTrue(*FString::Printf(TEXT("**and of its gems (%.4f against %.4f)**"), Share(Cow.GemsLegendaryOrRarer, Cow.Gems),
+							  Share(Ordinary.GemsLegendaryOrRarer, Ordinary.Gems)),
+			 Share(Cow.GemsLegendaryOrRarer, Cow.Gems) > Share(Ordinary.GemsLegendaryOrRarer, Ordinary.Gems));
 
 	TestEqual(TEXT("every Cow Level gear item keeps TierAtDrop 3"), Cow.GearAtTheWrongTier, 0);
 	TestEqual(TEXT("no Cow Level affix above tier 3's affix cap"), Cow.AffixesAboveTheCap, 0);

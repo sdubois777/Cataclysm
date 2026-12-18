@@ -5,10 +5,18 @@
 // The damage types designed for each weapon type, issue #47 slice F4.
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/PanelWidget.h"
 #include "Components/TextBlock.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftLine.h"
+#include "Interface/CataclysmCraftPiece.h"
+#include "Interface/CataclysmCraftTab.h"
+// The colours and sizes the crafting screen sets while it runs.
+#include "Interface/CataclysmCraftingLook.h"
 // The dungeons whose timers run out within a craft's days, issue #2857.
 #include "Interface/CataclysmEmpireMapLayout.h"
 // The enchantment pair an imprint or a drawback change drew, read as the tool tip reads it, issue #47 slice F3.
@@ -38,6 +46,15 @@ void UCataclysmForgeWidget::NativeConstruct()
 	if (TitleLabel)
 	{
 		TitleLabel->SetText(FText::FromString(UCataclysmForgeLayout::Title()));
+	}
+	// CANCEL AND CONFIRM, which are `WBP_CraftingScreen`'s own buttons.
+	if (CancelButton)
+	{
+		CancelButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleCancelClicked);
+	}
+	if (ConfirmButton)
+	{
+		ConfirmButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleConfirmClicked);
 	}
 	RefreshDisplay();
 }
@@ -69,6 +86,9 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	ShownCombineLevels = UCataclysmForgeLayout::CombineLevelsFor(Inventory);
 	ShownGemCombines = UCataclysmForgeLayout::GemCombineActionsFor(Inventory);
 	Stones = UCataclysmForgeLayout::StonesLine(Inventory);
+	// THE GOLD HELD, the screen's top line (crafting slice 1).
+	int64 GoldHeld = 0;
+	GoldWords = UCataclysmGameInstance::GoldHeldBy(Context(), GoldHeld) ? ACataclysmDroppedItem::GoldName(GoldHeld) : FString();
 
 	// THE PIECE CHOSEN STAYS CHOSEN while it is listed, so a raised piece shows its next step. A piece that is gone --
 	// taken off, put down -- leaves nothing chosen.
@@ -84,6 +104,11 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	{
 		const FCataclysmForgeUpgrade Plan = UCataclysmForgeCraft::PlanFor(Context(), ChosenTarget);
 		Detail = UCataclysmForgeLayout::DetailFor(*Item, Plan);
+		// THE CARD'S SECTIONS, and under them only what they do not show (crafting screen slice 2a).
+		ShownCard = UCataclysmForgeLayout::CardFor(*Item, UCataclysmForgeCraft::MaxSocketsOf(*Item),
+												   UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+												   UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		CardNote = Detail;
 		UpgradeWords = UCataclysmForgeLayout::UpgradeButtonText(Plan);
 		// AND ITS SOCKETS, with what can be put in or taken out. Issue #46, slice G4.
 		const FString Sockets = UCataclysmForgeLayout::SocketsDetailFor(*Item);
@@ -112,20 +137,37 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
-		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take.
-		// Issue #47, slice F2.
+		// AND THE CHOOSER FOR A CHOSEN ENCHANTMENT, the choice kept within what the piece can take and the character has
+		// learned. Crafting slice 4, issue #2919.
+		{
+			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+			OfferedEnchantments = UCataclysmForgeCraft::ChosenEnchantmentsFor(Context(), *Item);
+			ChosenEnchantmentIndex = OfferedEnchantments.IsEmpty()
+				? 0
+				: FMath::Clamp(ChosenEnchantmentIndex, 0, OfferedEnchantments.Num() - 1);
+			ShownEnchantmentActions.Append(UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives));
+			const FString Choosing = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives);
+			if (!Choosing.IsEmpty())
+			{
+				Detail += TEXT("\n") + Choosing;
+				CardNote += TEXT("\n") + Choosing;
+			}
+		}
+		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
+		// the character has learned, always at tier 1. Issue #47, slice F2; crafting slice 3, issue #2919.
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
-		AddableAffixes = UCataclysmForge::AddableAffixesFor(*Item, AffixTable, UCataclysmItemModifiers::LoadBaseTable());
+		AddableAffixes = UCataclysmForgeCraft::LearnedAddableAffixesFor(Context(), *Item);
 		AddAffixChosen = AddableAffixes.IsEmpty() ? 0 : FMath::Clamp(AddAffixChosen, 0, AddableAffixes.Num() - 1);
-		AddAffixTier = FMath::Clamp(AddAffixTier, 1, UCataclysmItemValues::MaxAffixTier);
 		ShownAffixChangeActions = UCataclysmForgeLayout::ShiftActionsFor(*Item);
 		ShownAffixChangeActions.Append(
-			UCataclysmForgeLayout::AddAffixActionsFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable));
-		const FString Adding =
-			UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable);
+			UCataclysmForgeLayout::AddAffixActionsFor(*Item, AddableAffixes, AddAffixChosen, AffixTable));
+		const FString Adding = UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AffixTable);
 		if (!Adding.IsEmpty())
 		{
 			Detail += TEXT("\n") + Adding;
+			CardNote += TEXT("\n") + Adding;
 		}
 		// AND A WEAPON'S DAMAGE TYPES, with an infusion and a change for each it can take. Issue #47, slice F4.
 		const UDataTable* SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
@@ -135,6 +177,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		if (!Types.IsEmpty())
 		{
 			Detail += TEXT("\n") + Types;
+			CardNote += TEXT("\n") + Types;
 		}
 		ShownDamageTypeActions = UCataclysmForgeLayout::DamageTypeActionsFor(
 			*Item, UCataclysmForge::DamageTypesOpenTo(*Item, SkillTable, BaseTable), MaxTypes);
@@ -157,11 +200,14 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	else
 	{
 		Detail = Character ? TEXT("Choose a piece to raise.") : TEXT("No character is playing.");
+		ShownCard = FCataclysmCraftCard();
+		CardNote = Detail;
 		UpgradeWords = TEXT("Upgrade");
 		ShownSocketActions.Reset();
 		ShownSocketWorkActions.Reset();
 		ShownAffixActions.Reset();
 		ShownEnchantmentActions.Reset();
+		OfferedEnchantments.Reset();
 		ShownAffixChangeActions.Reset();
 		AddableAffixes.Reset();
 		ShownDamageTypeActions.Reset();
@@ -169,7 +215,25 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownDismantleActions.Reset();
 	}
 
+	// THE LEARNED TAB (`5_learned.png`): every affix with its known tier, the item slots they name, and the chosen slot's
+	// affixes in the card's place. A slot no longer named, or none chosen yet, gives the first.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		ShownLearned = UCataclysmForgeCraft::LearnedAffixesFor(Context());
+		ShownSlots = UCataclysmForgeLayout::LearnedSlotsFor(ShownLearned);
+		if (!ShownSlots.Contains(ChosenSlot))
+		{
+			ChosenSlot = ShownSlots.IsEmpty() ? FString() : ShownSlots[0];
+		}
+		ShownCard = FCataclysmCraftCard();
+		ShownCard.Lines = UCataclysmForgeLayout::LearnedAffixLinesFor(ShownLearned, ChosenSlot);
+		CardNote.Reset();
+	}
+
+	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
+	ComposeRows();
 	BuildPieceButtons();
+	BuildCard();
 	BuildActionButtons();
 	WriteLines();
 }
@@ -181,162 +245,363 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 		return;
 	}
 	PieceBox->ClearChildren();
-	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
-	if (!ButtonClass)
+	TSubclassOf<UCataclysmCraftPiece> PieceWidgetClass = PieceClass.LoadSynchronous();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!PieceWidgetClass || !LineWidgetClass)
 	{
 		return;
 	}
+	// ON THE LEARNED TAB, THE ITEM SLOTS, not the pieces: "SHOW AFFIXES FOR", then one row per slot, the chosen one on
+	// its ground, as `5_learned.png` draws them.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			FCataclysmCraftLine Words;
+			Words.Kind = ECataclysmCraftLineKind::Heading;
+			Words.Left = UCataclysmForgeLayout::LearnedSlotsHeading();
+			Heading->SetLine(Words);
+			PieceBox->AddChild(Heading);
+		}
+		// `ItemSlot`, NOT `Slot`: a widget's own `Slot` member is the panel slot it sits in, and a local of that name
+		// hides it (tools/tests/test_no_local_hides_a_class_member.py).
+		for (const FString& ItemSlot : ShownSlots)
+		{
+			if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+			{
+				FCataclysmForgeEntry Entry;
+				Entry.ButtonName = UCataclysmForgeLayout::LearnedSlotButtonNameFor(ItemSlot);
+				Entry.Name = ItemSlot;
+				Entry.Colour = CataclysmCraftingLook::Ink();
+				Piece->SetPiece(Entry, /*bChosen*/ ItemSlot == ChosenSlot);
+				Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+				PieceBox->AddChild(Piece);
+			}
+		}
+		return;
+	}
+	// A HEADING BEFORE WHAT IS WORN AND BEFORE WHAT IS CARRIED, the mocks' "WORN" and "CARRIED" (crafting screen slice
+	// 2a). The entries come worn first, then carried (`EntriesFor`), so each heading is written once.
+	bool bHeadingWritten[2] = { false, false };
 	for (const FCataclysmForgeEntry& Entry : ShownEntries)
 	{
-		if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		const int32 Group = Entry.Target.bWorn ? 0 : 1;
+		if (!bHeadingWritten[Group])
 		{
-			Button->SetChoice(Entry.ButtonName, FText::FromString(Entry.Label),
-							  /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget, /*bAvailable*/ true);
-			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
-			PieceBox->AddChild(Button);
+			bHeadingWritten[Group] = true;
+			if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+			{
+				FCataclysmCraftLine Words;
+				Words.Kind = ECataclysmCraftLineKind::Heading;
+				Words.Left = UCataclysmForgeLayout::PieceHeading(Entry.Target.bWorn);
+				Heading->SetLine(Words);
+				PieceBox->AddChild(Heading);
+			}
+		}
+		if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+		{
+			Piece->SetPiece(Entry, /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget);
+			Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+			PieceBox->AddChild(Piece);
 		}
 	}
 }
 
+void UCataclysmForgeWidget::BuildCard()
+{
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
+	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
+	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
+	if (CardFrame)
+	{
+		if (!bCardFrameKept)
+		{
+			CardFramePadding = CardFrame->GetPadding();
+			CardFrameBrush = CardFrame->Background;
+			bCardFrameKept = true;
+		}
+		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+	}
+	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
+	if (CardName)
+	{
+		CardName->SetText(FText::FromString(ShownCard.Name));
+		CardName->SetColorAndOpacity(FSlateColor(ShownCard.NameColour));
+		CardName->SetVisibility(NameShown);
+	}
+	if (CardSub)
+	{
+		CardSub->SetText(FText::FromString(ShownCard.Sub));
+		CardSub->SetVisibility(NameShown);
+	}
+	if (CardLines == nullptr)
+	{
+		return;
+	}
+	CardLines->ClearChildren();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!LineWidgetClass)
+	{
+		return;
+	}
+	for (const FCataclysmCraftLine& Each : ShownCard.Lines)
+	{
+		if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			Line->SetLine(Each);
+			CardLines->AddChild(Line);
+		}
+	}
+}
+
+void UCataclysmForgeWidget::ComposeRows()
+{
+	ShownRows.Reset();
+	const bool bWorn = bHasChosen && ChosenTarget.bWorn;
+	int32 Reasons = 0;
+
+	const auto AddRow = [this](ECataclysmCraftFamily Family, FName ButtonName, const FString& Label, bool bChosen)
+	{
+		FCataclysmCraftRow Row;
+		Row.ButtonName = ButtonName;
+		Row.Label = Label;
+		Row.Family = Family;
+		Row.bChosen = bChosen;
+		ShownRows.Add(Row);
+	};
+
+	// EACH FAMILY ON THE TAB: its heading, then its actions in the order the screen offered them before tabs, or the
+	// reason it offers none, greyed (the coordinating session, 2026-12-17: never an empty column).
+	for (const ECataclysmCraftFamily Family : UCataclysmForgeLayout::FamiliesOn(ShownTab))
+	{
+		FCataclysmCraftRow Heading;
+		Heading.Label = UCataclysmForgeLayout::FamilyHeading(Family);
+		Heading.Family = Family;
+		Heading.bHeading = true;
+		Heading.bAvailable = false;
+		ShownRows.Add(Heading);
+		const int32 Before = ShownRows.Num();
+
+		switch (Family)
+		{
+		case ECataclysmCraftFamily::ItemLevel:
+			if (bHasChosen)
+			{
+				AddRow(Family, UCataclysmForgeLayout::UpgradeButtonName(), UpgradeWords, bUpgradeAsked);
+			}
+			break;
+		case ECataclysmCraftFamily::Affixes:
+			for (const FCataclysmForgeAffixAction& Action : ShownAffixActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			for (const FCataclysmForgeAffixChangeAction& Action : ShownAffixChangeActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			break;
+		case ECataclysmCraftFamily::Residue:
+			for (const FCataclysmForgeOptionAction& Action : ShownOptionActions)
+			{
+				// AN OPTION THAT IS ON SHOWS CHOSEN, as it did before tabs.
+				const bool bOn = (Action.ButtonName == UCataclysmForgeLayout::StabilizerButtonName() && Options.bChaosStabilizer)
+					|| (Action.ButtonName == UCataclysmForgeLayout::ShardsButtonName() && Options.TaintedShards > 0)
+					|| Action.ButtonName == PendingSocketAction;
+				AddRow(Family, Action.ButtonName, Action.Label, bOn);
+			}
+			break;
+		case ECataclysmCraftFamily::Enchantments:
+			for (const FCataclysmForgeEnchantmentAction& Action : ShownEnchantmentActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			break;
+		case ECataclysmCraftFamily::DamageTypes:
+			for (const FCataclysmForgeDamageTypeAction& Action : ShownDamageTypeActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			break;
+		case ECataclysmCraftFamily::Sockets:
+			for (const FCataclysmForgeSocketAction& Action : ShownSocketActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			for (const FCataclysmForgeSocketWorkAction& Action : ShownSocketWorkActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			break;
+		case ECataclysmCraftFamily::Combine:
+			for (const int32 Level : ShownCombineLevels)
+			{
+				AddRow(Family, UCataclysmForgeLayout::CombineButtonNameFor(Level),
+					   UCataclysmForgeLayout::CombineButtonText(Level), /*bChosen*/ false);
+			}
+			for (const FCataclysmForgeGemCombineAction& Action : ShownGemCombines)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, /*bChosen*/ false);
+			}
+			break;
+		case ECataclysmCraftFamily::Dismantle:
+			for (const FCataclysmForgeOptionAction& Action : ShownDismantleActions)
+			{
+				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+			}
+			break;
+		default:
+			break;
+		}
+
+		if (ShownRows.Num() == Before)
+		{
+			FCataclysmCraftRow Reason;
+			Reason.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(Reasons++);
+			Reason.Label = UCataclysmForgeLayout::UnavailableReasonFor(Family, bHasChosen, bWorn);
+			Reason.Family = Family;
+			Reason.bAvailable = false;
+			ShownRows.Add(Reason);
+		}
+	}
+
+	// THE CONFIRM'S WORDS: the action waiting on it, by the label its row shows, and what it will charge.
+	ConfirmWords = UCataclysmForgeLayout::ConfirmIdleText;
+	if (!IsConfirmWaiting())
+	{
+		return;
+	}
+	FString Action = bUpgradeAsked ? UpgradeWords : FString();
+	const auto Consider = [this, &Action](FName ButtonName, const FString& Label)
+	{
+		if (Action.IsEmpty() && ButtonName == PendingSocketAction)
+		{
+			Action = Label;
+		}
+	};
+	// EVERY LIST, NOT ONLY THE TAB'S: a test presses an action by its seam on whatever tab is shown.
+	for (const FCataclysmForgeSocketAction& Each : ShownSocketActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeSocketWorkAction& Each : ShownSocketWorkActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeAffixAction& Each : ShownAffixActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeAffixChangeAction& Each : ShownAffixChangeActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeOptionAction& Each : ShownOptionActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeOptionAction& Each : ShownDismantleActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeDamageTypeAction& Each : ShownDamageTypeActions) { Consider(Each.ButtonName, Each.Label); }
+	for (const FCataclysmForgeEnchantmentAction& Each : ShownEnchantmentActions) { Consider(Each.ButtonName, Each.Label); }
+	ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(Action.IsEmpty() ? FString(TEXT("Confirm")) : Action,
+															PendingGold, PendingDays);
+}
+
+void UCataclysmForgeWidget::SetPendingCost(int64 Gold, int32 Days)
+{
+	PendingGold = Gold;
+	PendingDays = Days;
+}
+
 void UCataclysmForgeWidget::BuildActionButtons()
 {
+	namespace Look = CataclysmCraftingLook;
+	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
+
+	// THE TABS, one `WBP_CraftTab` each, the tab shown underlined.
+	TSubclassOf<UCataclysmCraftTab> TabWidgetClass = TabClass.LoadSynchronous();
+	if (TabRow != nullptr && TabWidgetClass)
+	{
+		TabRow->ClearChildren();
+		for (const ECataclysmCraftTab Each : UCataclysmForgeLayout::CraftTabs())
+		{
+			if (UCataclysmCraftTab* TabButton = CreateWidget<UCataclysmCraftTab>(this, TabWidgetClass))
+			{
+				TabButton->SetChoice(UCataclysmForgeLayout::TabButtonNameFor(Each),
+									 FText::FromString(UCataclysmForgeLayout::TabName(Each)),
+									 /*bChosen*/ Each == ShownTab, /*bAvailable*/ true);
+				TabButton->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleTabClicked);
+				TabRow->AddChild(TabButton);
+			}
+		}
+	}
+
 	if (ActionBox == nullptr)
 	{
 		return;
 	}
 	ActionBox->ClearChildren();
-	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
 	if (!ButtonClass)
 	{
 		return;
 	}
 
-	if (UCataclysmChoiceButton* Upgrade = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a button, as before tabs.
+	for (const FCataclysmCraftRow& Row : ShownRows)
 	{
-		Upgrade->SetChoice(UCataclysmForgeLayout::UpgradeButtonName(), FText::FromString(UpgradeWords),
-						   /*bChosen*/ bUpgradeAsked, /*bAvailable*/ bHasChosen);
-		Upgrade->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-		ActionBox->AddChild(Upgrade);
-	}
-
-	for (const FCataclysmForgeSocketAction& Action : ShownSocketActions)
-	{
-		if (UCataclysmChoiceButton* Socketing = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		UWidget* Made = nullptr;
+		if (Row.bHeading || !Row.bAvailable)
 		{
-			Socketing->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-								 /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			Socketing->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(Socketing);
+			if (WidgetTree == nullptr)
+			{
+				continue;
+			}
+			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			Text->SetText(FText::FromString(Row.Label));
+			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx : Look::ReasonFontPx));
+			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading() : Look::Greyed()));
+			Text->SetAutoWrapText(true);
+			Made = Text;
 		}
-	}
-
-	for (const FCataclysmForgeSocketWorkAction& Action : ShownSocketWorkActions)
-	{
-		if (UCataclysmChoiceButton* SocketWork = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		else if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
 		{
-			SocketWork->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-								  /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			SocketWork->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(SocketWork);
-		}
-	}
-
-	// THE AFFIX CRAFTS, two presses each as socket work is. Issue #47, slice F1.
-	for (const FCataclysmForgeAffixAction& Action : ShownAffixActions)
-	{
-		if (UCataclysmChoiceButton* AffixWork = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			AffixWork->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-								 /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			AffixWork->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(AffixWork);
-		}
-	}
-
-	// THE DISMANTLE, two presses. Issue #2848, slice S2.
-	for (const FCataclysmForgeOptionAction& Action : ShownDismantleActions)
-	{
-		if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			Button->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-							  /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
+			Button->SetChoice(Row.ButtonName, FText::FromString(Row.Label), Row.bChosen, /*bAvailable*/ true);
 			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(Button);
+			Made = Button;
 		}
-	}
-
-	// THE RESIDUE TOOLS: the options, one press each, and the cleanse, two. Issue #47, slice F5.
-	for (const FCataclysmForgeOptionAction& Action : ShownOptionActions)
-	{
-		if (UCataclysmChoiceButton* Option = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		if (Made == nullptr)
 		{
-			const bool bOn = (Action.ButtonName == UCataclysmForgeLayout::StabilizerButtonName() && Options.bChaosStabilizer)
-				|| (Action.ButtonName == UCataclysmForgeLayout::ShardsButtonName() && Options.TaintedShards > 0)
-				|| Action.ButtonName == PendingSocketAction;
-			Option->SetChoice(Action.ButtonName, FText::FromString(Action.Label), /*bChosen*/ bOn, /*bAvailable*/ true);
-			Option->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(Option);
+			continue;
 		}
-	}
-
-	// THE DAMAGE-TYPE CRAFTS, two presses each. Issue #47, slice F4.
-	for (const FCataclysmForgeDamageTypeAction& Action : ShownDamageTypeActions)
-	{
-		if (UCataclysmChoiceButton* DamageType = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		UPanelSlot* Placed = ActionBox->AddChild(Made);
+		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Placed))
 		{
-			DamageType->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-								  /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			DamageType->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(DamageType);
+			RowSlot->SetHorizontalAlignment(HAlign_Fill);
+			RowSlot->SetPadding(FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, 0.0f, Look::RowGapPx));
 		}
 	}
+}
 
-	// THE SHIFTS AND THE ADD-AN-AFFIX CHOOSER. Issue #47, slice F2.
-	for (const FCataclysmForgeAffixChangeAction& Action : ShownAffixChangeActions)
+void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
+{
+	ECataclysmCraftTab Next = ShownTab;
+	if (!UCataclysmForgeLayout::TabForButton(ButtonName, Next))
 	{
-		if (UCataclysmChoiceButton* AffixChange = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			AffixChange->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-								   /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			AffixChange->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(AffixChange);
-		}
+		return;
 	}
+	// ANY OTHER PRESS CANCELS THE CRAFT WAITING ON ITS CONFIRM (ruling h), a tab's as a piece's does.
+	CancelThePendingUpgrade();
+	Message.Reset();
+	ShownTab = Next;
+	RefreshDisplay();
+}
 
-	for (const FCataclysmForgeEnchantmentAction& Action : ShownEnchantmentActions)
+void UCataclysmForgeWidget::HandleConfirmClicked()
+{
+	// THE SECOND PRESS OF THE CRAFT WAITING, by its own button's name, so it is handled exactly as that press is.
+	if (bUpgradeAsked)
 	{
-		if (UCataclysmChoiceButton* EnchantmentWork = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			EnchantmentWork->SetChoice(Action.ButtonName, FText::FromString(Action.Label),
-									   /*bChosen*/ Action.ButtonName == PendingSocketAction, /*bAvailable*/ true);
-			EnchantmentWork->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(EnchantmentWork);
-		}
+		HandleActionClicked(UCataclysmForgeLayout::UpgradeButtonName());
+		return;
 	}
+	if (!PendingSocketAction.IsNone())
+	{
+		const FName Pending = PendingSocketAction;
+		HandleActionClicked(Pending);
+	}
+}
 
-	for (const int32 Level : ShownCombineLevels)
-	{
-		if (UCataclysmChoiceButton* Combine = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			Combine->SetChoice(UCataclysmForgeLayout::CombineButtonNameFor(Level),
-							   FText::FromString(UCataclysmForgeLayout::CombineButtonText(Level)),
-							   /*bChosen*/ false, /*bAvailable*/ true);
-			Combine->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(Combine);
-		}
-	}
-
-	// A GEM COMBINE FOR EACH CARRIED GEM STACK below Cataclysmic. Issue #46, slice G6.
-	for (const FCataclysmForgeGemCombineAction& Action : ShownGemCombines)
-	{
-		if (UCataclysmChoiceButton* Combine = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
-		{
-			Combine->SetChoice(Action.ButtonName, FText::FromString(Action.Label), /*bChosen*/ false,
-							   /*bAvailable*/ true);
-			Combine->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
-			ActionBox->AddChild(Combine);
-		}
-	}
+void UCataclysmForgeWidget::HandleCancelClicked()
+{
+	CancelThePendingUpgrade();
+	Message.Reset();
+	RefreshDisplay();
 }
 
 void UCataclysmForgeWidget::WriteLines()
@@ -344,14 +609,47 @@ void UCataclysmForgeWidget::WriteLines()
 	if (StonesLabel)
 	{
 		StonesLabel->SetText(FText::FromString(Stones));
+		// NOT ON THE LEARNED TAB, which `5_learned.png` draws without the stones held.
+		StonesLabel->SetVisibility(ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed
+																		   : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (DetailLabel)
 	{
-		DetailLabel->SetText(FText::FromString(Detail));
+		DetailLabel->SetText(FText::FromString(CardNote));
 	}
 	if (MessageLabel)
 	{
-		MessageLabel->SetText(FText::FromString(Message));
+		// ON THE LEARNED TAB, where what is learned is kept, under the columns as `5_learned.png` has it.
+		const bool bFooter = ShownTab == ECataclysmCraftTab::Learned && Message.IsEmpty();
+		MessageLabel->SetText(FText::FromString(bFooter ? UCataclysmForgeLayout::LearnedFooter() : Message));
+	}
+	// AND THE GOLD, AND THE CONFIRM'S WORDS, pressable only while a craft waits on it (crafting slice 1).
+	if (GoldLabel)
+	{
+		GoldLabel->SetText(FText::FromString(GoldWords));
+	}
+	if (ConfirmLabel)
+	{
+		ConfirmLabel->SetText(FText::FromString(ConfirmWords));
+	}
+	if (ConfirmButton)
+	{
+		ConfirmButton->SetIsEnabled(IsConfirmWaiting());
+	}
+	if (CancelButton)
+	{
+		CancelButton->SetIsEnabled(IsConfirmWaiting());
+	}
+	// AND NEITHER ON THE LEARNED TAB, which offers nothing to confirm (`5_learned.png` draws no buttons).
+	const ESlateVisibility ButtonsShown =
+		ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+	if (ConfirmButton)
+	{
+		ConfirmButton->SetVisibility(ButtonsShown);
+	}
+	if (CancelButton)
+	{
+		CancelButton->SetVisibility(ButtonsShown);
 	}
 }
 
@@ -368,14 +666,24 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	CancelThePendingUpgrade();
 	Message.Reset();
 
+	// AN ITEM SLOT ON THE LEARNED TAB chooses whose affixes are listed. It chooses no piece.
+	FString ItemSlot;
+	if (UCataclysmForgeLayout::LearnedSlotForButton(ButtonName, ItemSlot))
+	{
+		ChosenSlot = ItemSlot;
+		RefreshDisplay();
+		return;
+	}
+
 	FCataclysmForgeTarget Target;
 	if (UCataclysmForgeLayout::TargetForButton(ButtonName, Target))
 	{
-		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix and tier 1. Issue #47, slice F2.
+		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix. Issue #47, slice F2.
 		if (!(bHasChosen && Target == ChosenTarget))
 		{
 			AddAffixChosen = 0;
-			AddAffixTier = 1;
+			// AND THE ENCHANTER'S CHOOSER, at its first enchantment (crafting slice 4, issue #2919).
+			ChosenEnchantmentIndex = 0;
 			// AND THE OPTIONS, which belong to the piece they were asked for (slice F5).
 			Options = FCataclysmForgeCraftOptions();
 		}
@@ -452,6 +760,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			Message = UCataclysmForge::SocketingQuestion(Plan)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
@@ -528,6 +837,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			Message = UCataclysmForge::SocketWorkQuestion(Plan)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
@@ -605,6 +915,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			Message = UCataclysmForge::AffixWorkQuestion(Plan)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
@@ -658,9 +969,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	{
 		const int32 Count = AddableAffixes.Num();
 		if (ButtonName == UCataclysmForgeLayout::AddAffixPreviousButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
+			|| ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName())
 		{
 			CancelThePendingUpgrade();
 			Message.Reset();
@@ -671,14 +980,6 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 			else if (Count > 0 && ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName())
 			{
 				AddAffixChosen = (AddAffixChosen + 1) % Count;
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName())
-			{
-				AddAffixTier = FMath::Max(1, AddAffixTier - 1);
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
-			{
-				AddAffixTier = FMath::Min(UCataclysmItemValues::MaxAffixTier, AddAffixTier + 1);
 			}
 			RefreshDisplay();
 			return;
@@ -694,7 +995,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
 		const FCataclysmForgeAffixChange Plan = AffixChange.bShift
 			? UCataclysmForgeCraft::ShiftAffixPlanFor(Context(), ChosenTarget, AffixChange.Affix)
-			: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding, AddAffixTier);
+			: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding);
 		if (Refusal.IsEmpty() && !Plan.bPossible)
 		{
 			Refusal = Plan.Refusal;
@@ -718,6 +1019,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			Message = UCataclysmForge::AffixChangeQuestion(Plan, AffixTable)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
@@ -733,7 +1035,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FString Said;
 		const ECataclysmForgeResult Result = AffixChange.bShift
 			? UCataclysmForgeCraft::ShiftAffix(Context(), ChosenTarget, AffixChange.Affix, bThresholdWasAsked, Done, Said, Options)
-			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, AddAffixTier, bThresholdWasAsked, Done, Said, Options);
+			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, bThresholdWasAsked, Done, Said, Options);
 		switch (Result)
 		{
 		case ECataclysmForgeResult::AsksAboutTheThreshold:
@@ -805,6 +1107,8 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 			const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
 			const FCataclysmItem* Item = Character ? UCataclysmForgeCraft::ItemAt(*Character, ChosenTarget) : nullptr;
 			PendingSocketAction = ButtonName;
+			// A DISMANTLE COSTS NOTHING AND NO DAYS PASS.
+			SetPendingCost(0, 0);
 			Message = UCataclysmForge::DismantleQuestion(
 				Plan, Item != nullptr ? UCataclysmForge::NameOf(*Item, UCataclysmItemModifiers::LoadBaseTable(),
 																 UCataclysmDropRoll::LoadAffixTable())
@@ -845,6 +1149,8 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			// A CLEANSE TAKES NO OPTION, so its plan's gold and days are what it charges.
+			SetPendingCost(Plan.Gold, Plan.Days);
 			Message = UCataclysmForge::CleanseQuestion(Plan)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, {})
@@ -900,6 +1206,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			Message = UCataclysmForge::DamageTypeQuestion(Plan)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
 				+ UCataclysmForgeCraft::KeptTextFor(Context(), ChosenTarget, Plan.Material, 1, Effect.Materials)
@@ -948,12 +1255,34 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	if (bHasChosen
 		&& UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
 	{
+		// THE CHOOSER'S STEPS ARE ONE PRESS EACH and change nothing but what the chooser shows, as the affix chooser's
+		// are. Crafting slice 4, issue #2919.
+		if (ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
+			|| ButtonName == UCataclysmForgeLayout::ChosenEnchantmentNextButtonName())
+		{
+			CancelThePendingUpgrade();
+			Message.Reset();
+			const int32 Count = OfferedEnchantments.Num();
+			if (Count > 0 && ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName())
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + Count - 1) % Count;
+			}
+			else if (Count > 0)
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + 1) % Count;
+			}
+			RefreshDisplay();
+			return;
+		}
+
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
 		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bImprint
+		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bChosen
+			? UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Context(), ChosenTarget, EnchantmentWork.Positive)
+			: EnchantmentWork.bImprint
 			? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget)
 			: UCataclysmForgeCraft::ChangeNegativePlanFor(Context(), ChosenTarget, EnchantmentWork.Index);
 		if (Refusal.IsEmpty() && !Plan.bPossible)
@@ -978,6 +1307,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		if (!bSecondPress)
 		{
 			PendingSocketAction = ButtonName;
+			SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 			// AND THE MASTER TINKERER'S CHANCE WHEN IT IS HELD, never the outcome (#47 slice F6, R8).
 			Message = UCataclysmForge::EnchantmentWorkQuestion(Plan, EnchantmentWork.Named)
 				+ UCataclysmForge::DiscountText(UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget), Plan.Material)
@@ -994,7 +1324,10 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 
 		FCataclysmForgeEnchantmentWork Done;
 		FString Said;
-		const ECataclysmForgeResult Result = EnchantmentWork.bImprint
+		const ECataclysmForgeResult Result = EnchantmentWork.bChosen
+			? UCataclysmForgeCraft::ImprintChosen(Context(), ChosenTarget, EnchantmentWork.Positive, bThresholdWasAsked,
+												  Done, Said, Options)
+			: EnchantmentWork.bImprint
 			? UCataclysmForgeCraft::Imprint(Context(), ChosenTarget, bThresholdWasAsked, Done, Said, Options)
 			: UCataclysmForgeCraft::ChangeNegative(Context(), ChosenTarget, EnchantmentWork.Index, bThresholdWasAsked,
 												   Done, Said, Options);
@@ -1072,6 +1405,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	if (!bUpgradeAsked)
 	{
 		bUpgradeAsked = true;
+		SetPendingCost(Plan.Gold + Effect.Gold, Effect.Days);
 		// AND THE SOUL FORGE'S CHANCE WHEN IT IS HELD, never the outcome (#47 slice F6, R8).
 		// AND THE DUNGEONS WHOSE TIMERS RUN OUT WITHIN ITS DAYS, last, issue #2857.
 		Message = UCataclysmForge::UpgradeQuestion(Plan)
@@ -1122,4 +1456,120 @@ void UCataclysmForgeWidget::HandleCloseClicked()
 	{
 		Controller->ToggleForge();
 	}
+}
+
+FText UCataclysmForgeWidget::ConfirmLabelTextForTests() const
+{
+	return ConfirmLabel ? ConfirmLabel->GetText() : FText::GetEmpty();
+}
+
+int32 UCataclysmForgeWidget::TabsInTheRowForTests() const
+{
+	return TabRow ? TabRow->GetChildrenCount() : -1;
+}
+
+int32 UCataclysmForgeWidget::UnderlinedTabForTests() const
+{
+	if (!TabRow)
+	{
+		return -1;
+	}
+	int32 Found = -1;
+	for (int32 Index = 0; Index < TabRow->GetChildrenCount(); ++Index)
+	{
+		const UCataclysmCraftTab* CraftTab = Cast<UCataclysmCraftTab>(TabRow->GetChildAt(Index));
+		if (CraftTab && CraftTab->IsUnderlined())
+		{
+			if (Found != -1)
+			{
+				return -2;
+			}
+			Found = Index;
+		}
+	}
+	return Found;
+}
+
+// ---- Crafting screen slice 2a: the item list and the item card, read back from their widgets for a test.
+
+TArray<FString> UCataclysmForgeWidget::PieceListForTests() const
+{
+	TArray<FString> Out;
+	for (int32 Index = 0; PieceBox != nullptr && Index < PieceBox->GetChildrenCount(); ++Index)
+	{
+		const UWidget* Child = PieceBox->GetChildAt(Index);
+		if (const UCataclysmCraftPiece* Piece = Cast<UCataclysmCraftPiece>(Child))
+		{
+			Out.Add(FString::Printf(TEXT("%s | %s%s"), *Piece->NameShown(), *Piece->WhereShown(),
+									Piece->IsGroundShown() ? TEXT(" | chosen") : TEXT("")));
+		}
+		else if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(Child))
+		{
+			Out.Add(Line->LineShown().Left);
+		}
+	}
+	return Out;
+}
+
+FLinearColor UCataclysmForgeWidget::PieceNameColourForTests(int32 Index) const
+{
+	const UCataclysmCraftPiece* Piece = PieceBox != nullptr && Index >= 0 && Index < PieceBox->GetChildrenCount()
+		? Cast<UCataclysmCraftPiece>(PieceBox->GetChildAt(Index))
+		: nullptr;
+	return Piece != nullptr ? Piece->NameColourShown() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardNameForTests() const
+{
+	return CardName ? CardName->GetText().ToString() : FString();
+}
+
+FLinearColor UCataclysmForgeWidget::CardNameColourForTests() const
+{
+	return CardName ? CardName->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardSubForTests() const
+{
+	return CardSub ? CardSub->GetText().ToString() : FString();
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeWidget::CardLinesForTests() const
+{
+	TArray<FCataclysmCraftLine> Out;
+	for (int32 Index = 0; CardLines != nullptr && Index < CardLines->GetChildrenCount(); ++Index)
+	{
+		if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index)))
+		{
+			Out.Add(Line->LineShown());
+		}
+	}
+	return Out;
+}
+
+// ---- The Learned tab, read back from its widgets for a test.
+
+FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) const
+{
+	const UCataclysmCraftLine* Line = CardLines != nullptr && Index >= 0 && Index < CardLines->GetChildrenCount()
+		? Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index))
+		: nullptr;
+	return Line != nullptr ? Line->LeftColourShown() : FLinearColor::Transparent;
+}
+
+bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
+{
+	return CardFrame != nullptr && CardFrame->Background.DrawAs != ESlateBrushDrawType::NoDrawType;
+}
+
+bool UCataclysmForgeWidget::AreConfirmButtonsShownForTests() const
+{
+	return ConfirmButton != nullptr && CancelButton != nullptr
+		&& ConfirmButton->GetVisibility() != ESlateVisibility::Collapsed
+		&& CancelButton->GetVisibility() != ESlateVisibility::Collapsed;
+}
+
+FString UCataclysmForgeWidget::MessageShownForTests() const
+{
+	return MessageLabel ? MessageLabel->GetText().ToString() : FString();
 }

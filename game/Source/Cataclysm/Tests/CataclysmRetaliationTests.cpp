@@ -431,8 +431,10 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationEvadedTest,
 	Defender.Combat->SetRetaliation(20.0f);
 
 	// EVERY HIT IS EVADED, so nothing gets through and nothing comes back. The
-	// design: only a hit that got through provokes it.
+	// design: only a hit that got through provokes it. SINCE 2026-12-16 evasion is
+	// capped at 60, so the roll is pinned at 0 to make every hit evaded.
 	Defender.Combat->SetEvasion(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 
 	const float Before = Attacker.Vitals->GetHealth();
 	const float DefenderBefore = Defender.Vitals->GetHealth();
@@ -1064,6 +1066,8 @@ CATACLYSM_RETALIATION_TEST(FCataclysmRetaliationUnmitigatedSixTest,
 	// 1. EVASION THAT WOULD EVADE.
 	const FGameplayAttribute Evasion = UCataclysmCombatAttributeSet::GetEvasionAttribute();
 	Struck->SetNumericAttributeBase(Evasion, 200.0f);
+	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so 200 alone no longer makes the plain payment's evade certain.
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	const float PlainPastEvasion = HealthTakenByOnePayment(Three.Plain, StruckActor);
 	const bool bPlainWasEvaded = Struck->GetLastResolvedHit().bEvaded;
 	const float HolderPastEvasion = HealthTakenByOnePayment(Three.Holder, StruckActor);

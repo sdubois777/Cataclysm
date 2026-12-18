@@ -86,9 +86,55 @@ def test_k_opens_the_skill_screen_and_the_bar_says_so() -> None:
 
 def test_the_display_draws_the_bars_line_and_the_notice() -> None:
     hud = read_code(HUD)
-    assert "UCataclysmSkillBar::OpenScreenHint" in function_body(hud, "void ACataclysmHUD::DrawSkillBar()"), (
+    # PLACED BY THE BAR SINCE 2026-12-16, beside the boxes rather than above them: the display draws what
+    # `ScreenHintFor` places, and that places `OpenScreenHint`.
+    assert "UCataclysmSkillBar::ScreenHintFor(" in function_body(hud, "void ACataclysmHUD::DrawSkillBar()"), (
         "the skill bar no longer draws the line naming K")
+    placed = function_body(read_code(BAR), "FCataclysmPlacedText UCataclysmSkillBar::ScreenHintFor(")
+    assert "Hint.Text = OpenScreenHint;" in placed, "the line beside the bar no longer names K"
     assert "DrawSkillPoolNotice();" in hud, "the heads-up display no longer draws the skill pool's notice"
+
+
+def test_the_click_and_the_drawing_ask_one_scale() -> None:
+    """A CLICK FINDS THE BOX THE PLAYER SEES only while both ask the bar's one scale (2026-12-16): the Unreal test
+    `Cataclysm.SkillBar.AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey` holds the geometry at a scale,
+    and this holds that the drawing and the click are given the same one."""
+    drawn = function_body(read_code(HUD), "void ACataclysmHUD::DrawSkillBar()")
+    clicked = function_body(read_code(CONTROLLER), "ECataclysmAbilitySlot ACataclysmPlayerController::SkillBoxKeyAt(")
+    assert "UCataclysmSkillBar::ScaleFor(Canvas->SizeX, Canvas->SizeY)" in drawn, "the bar is drawn at a scale of its own"
+    assert "UCataclysmSkillBar::ScaleFor(Viewport.X, Viewport.Y)" in clicked, (
+        "a click on the bar is looked up at a scale other than the one the bar is drawn at")
+
+
+def test_the_lines_above_the_bar_and_the_floor_map_ask_one_question() -> None:
+    """WHILE THE TAB MAP IS DRAWN, NOTHING IS STACKED ABOVE THE BAR (the coordinating session, 2026-12-16). The Unreal
+    test `Cataclysm.SkillBar.WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar` holds what the stack does with the
+    answer; this holds that the bar and the map are given the same answer, from one function."""
+    hud = read_code(HUD)
+    asked = function_body(hud, "bool ACataclysmHUD::IsTheFloorMapDrawn()")
+    assert "UCataclysmFloorMap::ShouldDraw(Controller->IsFloorMapShown(), bHasFloor, Controller->IsAFullScreenOpen())" in (
+        asked), "whether the map is drawn is no longer the floor map's own ShouldDraw"
+    drawn = function_body(hud, "void ACataclysmHUD::DrawFloorMap()")
+    assert "if (!IsTheFloorMapDrawn())" in drawn, "the floor map decides it is drawn by a question of its own"
+    bar = function_body(hud, "void ACataclysmHUD::DrawSkillBar()")
+    assert "UCataclysmSkillBar::StackAboveUnlessTheMapIsDrawn( IsTheFloorMapDrawn()," in bar, (
+        "the lines above the bar are drawn without asking whether the floor map is")
+    assert "UCataclysmSkillBar::StackAbove(" not in bar, "the bar stacks lines above itself without asking about the map"
+
+
+def test_an_edge_marks_chevron_reaches_as_far_as_the_bars_map_check_says() -> None:
+    """THE BAR'S MAP CHECK WORKS OUT HOW FAR A CHEVRON REACHES OUTSIDE THE SQUARE from this expression:
+    `Cataclysm.SkillBar.TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks` uses `MarkSize / 2 + EdgeChevronPx + 2`
+    for the stairs, what holds them and Legendary drops. A chevron drawn further out would leave that test passing."""
+    drawn = function_body(read_code(HUD), "void ACataclysmHUD::DrawFloorMap()")
+    assert "Chevron(At + Out * (MarkSize * 0.5f + Size + 2.0f * Scale), Size, Colour);" in drawn, (
+        "an edge mark's chevron is drawn somewhere the skill bar's map check does not know about")
+    assert "const float Size = Map::EdgeChevronPxAt1080 * Scale;" in drawn
+    for mark in ("Map::ExitMarkerPxAt1080", "Map::ObjectiveMarkerPxAt1080", "Map::DropMarkerPxAt1080"):
+        assert mark in drawn, f"{mark} no longer sizes a mark the map check counts"
+    assert drawn.count("EdgeChevron(At, bOnTheEdge, Size,") == 3, (
+        "a mark other than the stairs, what holds them and Legendary drops now carries an edge chevron; add its size "
+        "to the skill bar's map check")
 
 
 def test_a_change_of_gear_tells_and_a_load_does_not() -> None:

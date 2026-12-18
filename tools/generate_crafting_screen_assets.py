@@ -1,0 +1,547 @@
+"""Builds the crafting screen's Widget Blueprints, styled to match the approved mocks, on every run.
+
+    python tools/run_editor_python.py tools/generate_crafting_screen_assets.py
+
+WHAT IT MAKES, under `/Game/Interface`:
+
+    WBP_CraftingScreen   the crafting screen: the panel and its frame, the title, the tabs, the gold held, the three
+                         columns (the pieces, the item card, the actions), the preview and Cancel and confirm.
+                         Derives from `UCataclysmForgeWidget`, which fills it.
+    WBP_CraftTab         one tab: its name, and a line under it while it is the tab shown. Derives from
+                         `UCataclysmCraftTab`.
+    WBP_CraftPiece       one piece in the item list: its name, its slot and level at the right, and a lifted, framed
+                         ground while it is chosen. Derives from `UCataclysmCraftPiece`. Crafting screen slice 2a.
+    WBP_CraftLine        one line of the item card, or a heading of the item list: words at the left, a note at the
+                         right, a rule under it. Derives from `UCataclysmCraftLine`. Crafting screen slice 2a.
+
+    F_Selawik_Regular,   the screen's two fonts, imported from `game/SourceArt/Fonts/Selawik/` the first time and
+    F_Selawik_Semibold   loaded after that, under `/Game/Interface/Fonts` with the font faces they use.
+
+AND IT DELETES `WBP_Forge`, the forge's first, unstyled screen, which `tools/generate_interface_assets.py` made. Its
+C++ class now binds widgets that asset does not have, so it would no longer compile.
+
+WHY THIS ONE REBUILDS ITS ASSETS AND STYLES THEM, when `tools/generate_interface_assets.py` refuses to do either.
+`docs/DECISIONS.md`, 2026-12-17, "The crafting screen is built as styled Widget Blueprints that a script rebuilds".
+The owner, that day, after seeing a working but plain crafting screen: "I want these ones to be built the correct
+fancy way so they look good". The other screens' rule is that layout belongs to whoever opens the designer, and a
+generator must not fight them. Nobody in this project lays a screen out in the designer by hand: every session
+drives the editor by script. So for the crafting screens only, THIS SCRIPT IS WHERE THE LAYOUT AND STYLE ARE WRITTEN,
+from the numbers in `tools/crafting_screen_spec.py`, and the assets are its output. An asset edited in the designer is
+overwritten by the next run unless the edit is copied into this script or the specification first. Every other screen
+keeps the old rule.
+
+WHAT IT SETS THAT THE OLD GENERATOR NEVER DID: brushes with frames, fonts and their sizes and colours, padding, the
+size of a column, and a button's look when it is hovered and pressed. All of them are ordinary `EditAnywhere`
+properties a script can set once it has the widget; `UCataclysmWidgetAuthoring` makes the widget and hands it back.
+
+THE ACTION ROWS ARE NOT HERE YET. They are still made at run time from `WBP_ChoiceButton`. Crafting screen slice 2b
+gives them their own styled asset. The pieces and the item card's lines have theirs since slice 2a.
+"""
+
+import os
+import sys
+
+import unreal
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import crafting_screen_spec as spec  # noqa: E402
+
+INTERFACE_DIR = "/Game/Interface"
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+SCREEN_PARENT = "CataclysmForgeWidget"
+SCREEN_ASSET = "WBP_CraftingScreen"
+TAB_PARENT = "CataclysmCraftTab"
+TAB_ASSET = "WBP_CraftTab"
+PIECE_PARENT = "CataclysmCraftPiece"
+PIECE_ASSET = "WBP_CraftPiece"
+LINE_PARENT = "CataclysmCraftLine"
+LINE_ASSET = "WBP_CraftLine"
+
+# THE FORGE'S FIRST SCREEN, which this replaces and deletes.
+RETIRED_ASSET = "WBP_Forge"
+
+log = unreal.log
+editor_assets = unreal.get_editor_subsystem(unreal.EditorAssetSubsystem)
+authoring = unreal.CataclysmWidgetAuthoring
+
+
+# --- the plumbing, as `tools/generate_interface_assets.py` has it ---------------------------------------------------
+
+def parent_class(name):
+    """The C++ class of that name, or stop saying the C++ has to be compiled first."""
+    found = getattr(unreal, name, None)
+    if found is None:
+        raise SystemExit(
+            "unreal.{} does not exist. The C++ has to be compiled before this runs: "
+            "python tools/unreal_build.py build".format(name))
+    return found
+
+
+def add(blueprint, widget_class, name, parent=""):
+    """One widget into the tree, complaining by name when it does not go in."""
+    widget = authoring.add_widget(blueprint, widget_class, name, parent)
+    if widget is None:
+        raise SystemExit(
+            "Could not add {} ({}) under {!r}. The editor log says why."
+            .format(name, widget_class.get_name(), parent or "the root"))
+    return widget
+
+
+def check_every_bound_widget(blueprint, parent):
+    """Every BindWidget the C++ class declares has a widget in the tree, all reported at once."""
+    required = set(authoring.required_widget_names(parent))
+    present = set(authoring.widget_names(blueprint))
+    missing = sorted(required - present)
+    if missing:
+        raise SystemExit(
+            "{} does not satisfy {}: no widget named {}. Present: {}".format(
+                blueprint.get_name(), parent.get_name(), ", ".join(missing), ", ".join(sorted(present))))
+    log("  satisfies {} BindWidget properties: {}".format(len(required), ", ".join(sorted(required))))
+
+
+def delete_if_present(asset):
+    """Delete an asset this script owns, or stop saying it could not."""
+    delete_if_present_at(INTERFACE_DIR, asset)
+
+
+def delete_if_present_at(folder, asset):
+    path = "{}/{}".format(folder, asset)
+    if not editor_assets.does_asset_exist(path):
+        return
+    if not editor_assets.delete_asset(path):
+        raise SystemExit("Could not delete {}. Something still holds it; the editor log says what.".format(path))
+    log("deleted {}".format(path))
+
+
+def fresh_blueprint(asset, parent):
+    """A new, empty Widget Blueprint at the asset's path, the one there before deleted first."""
+    delete_if_present(asset)
+    blueprint = authoring.create_or_load_widget_blueprint(INTERFACE_DIR, asset, parent)
+    if blueprint is None:
+        raise SystemExit("Could not create {}.".format(asset))
+    return blueprint
+
+
+def finish(blueprint, parent, asset):
+    check_every_bound_widget(blueprint, parent)
+    if not authoring.compile_and_save(blueprint):
+        raise SystemExit("{} did not compile or could not be saved.".format(asset))
+    log("built {}/{}".format(INTERFACE_DIR, asset))
+
+
+# --- the look, from the specification ---------------------------------------------------------------------------
+
+def colour(name, opacity=1.0):
+    """A colour of the specification's, by name, as the linear colour the engine stores."""
+    hex_colour = spec.COLOURS.get(name) or spec.HOVER_COLOURS[name]
+    return unreal.LinearColor(*spec.linear(hex_colour, opacity))
+
+
+def import_font(weight):
+    """The font asset for one weight, imported from its TrueType file the first time and loaded after that.
+
+    NOT REBUILT ON EVERY RUN, unlike the screens: a font asset holds the file's bytes and nothing this script decides,
+    so importing it again would only rewrite the same asset. Delete `/Game/Interface/Fonts` to import a changed file.
+
+    MADE BY `UCataclysmWidgetAuthoring.create_font_from_file`, NOT BY AN IMPORT TASK. The engine's TrueType import
+    factory reaches Slate, which this commandlet does not have: the first window's import stopped the editor with
+    "Assertion failed: CurrentApplication.IsValid()". The helper makes the font face and a runtime font that uses it,
+    and saves both."""
+    file_name, asset = spec.FONTS[weight]
+    path = "{}/{}".format(spec.FONT_DIR, asset)
+    if editor_assets.does_asset_exist(path):
+        font = unreal.load_asset(path)
+        if isinstance(font, unreal.Font):
+            log("font: {} (already imported)".format(path))
+            return font
+        raise SystemExit("{} exists and is not a font. Delete it and run this again.".format(path))
+
+    source = os.path.join(REPO_ROOT, *spec.FONT_SOURCE_DIR.split("/"), file_name)
+    if not os.path.isfile(source):
+        raise SystemExit("The font file {} does not exist.".format(source))
+    face_name = "FF_" + asset[len("F_"):]
+    delete_if_present_at(spec.FONT_DIR, face_name)
+    font = authoring.create_font_from_file(spec.FONT_DIR, asset, face_name, source)
+    if font is None:
+        raise SystemExit("Could not make {} from {}. The editor log says why.".format(path, source))
+    log("font: imported {} from {}".format(path, file_name))
+    return font
+
+
+def the_fonts():
+    """The regular and semibold fonts, as `style_text` uses them."""
+    return import_font("regular"), import_font("semibold")
+
+
+FONT = None
+
+
+def style_text(widget, text, px, colour_name, semibold=False, letter_spacing=0, wrap=False):
+    """A text block's words, font, size and colour, as the mocks give them. The typeface name is left empty, which
+    Slate reads as the font's first entry: each font asset holds one face."""
+    regular, semi = FONT
+    widget.set_text(unreal.Text(text))
+    info = widget.get_editor_property("font")
+    info.set_editor_property("font_object", semi if semibold else regular)
+    info.set_editor_property("typeface_font_name", unreal.Name(""))
+    info.set_editor_property("size", spec.points(px))
+    info.set_editor_property("letter_spacing", letter_spacing)
+    widget.set_editor_property("font", info)
+    widget.set_color_and_opacity(unreal.SlateColor(colour(colour_name)))
+    if wrap:
+        widget.set_editor_property("auto_wrap_text", True)
+
+
+def solid(colour_value):
+    """A brush that fills its box with one colour and draws no frame."""
+    brush = unreal.SlateBrush()
+    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.IMAGE)
+    brush.set_editor_property("tint_color", unreal.SlateColor(colour_value))
+    return brush
+
+
+def framed(fill, edge, width):
+    """A square-cornered box: one colour inside, a frame of `width` pixels of another along its edge."""
+    brush = unreal.SlateBrush()
+    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.ROUNDED_BOX)
+    brush.set_editor_property("tint_color", unreal.SlateColor(fill))
+    outline = unreal.SlateBrushOutlineSettings()
+    outline.set_editor_property("corner_radii", unreal.Vector4(0.0, 0.0, 0.0, 0.0))
+    outline.set_editor_property("color", unreal.SlateColor(edge))
+    outline.set_editor_property("width", float(width))
+    outline.set_editor_property("rounding_type", unreal.SlateBrushRoundingType.FIXED_RADIUS)
+    brush.set_editor_property("outline_settings", outline)
+    return brush
+
+
+def nothing():
+    """A brush that draws nothing."""
+    brush = unreal.SlateBrush()
+    brush.set_editor_property("draw_as", unreal.SlateBrushDrawType.NO_DRAW_TYPE)
+    return brush
+
+
+def style_button(button, normal, hovered, pressed, padding):
+    """A button's four looks and the room round its words. Disabled looks as it does when it can be pressed: the
+    words, not the face, say it cannot."""
+    style = button.get_editor_property("widget_style")
+    style.set_editor_property("normal", normal)
+    style.set_editor_property("hovered", hovered)
+    style.set_editor_property("pressed", pressed)
+    style.set_editor_property("disabled", normal)
+    style.set_editor_property("normal_padding", padding)
+    style.set_editor_property("pressed_padding", padding)
+    button.set_editor_property("widget_style", style)
+    button.set_editor_property("background_color", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+
+
+def plain_button(button):
+    """The mocks' `.btn.plain`: the lifted face and the edge's frame."""
+    frame = spec.BUTTON_FRAME
+    style_button(button,
+                 framed(colour("lift"), colour("edge"), frame),
+                 framed(colour("plain_hover"), colour("edge"), frame),
+                 framed(colour("panel"), colour("edge"), frame),
+                 unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
+                               spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
+
+
+def confirm_button(button):
+    """The mocks' `.btn`: the confirm's warm face and frame."""
+    frame = spec.BUTTON_FRAME
+    style_button(button,
+                 framed(colour("confirm_face"), colour("confirm_edge"), frame),
+                 framed(colour("confirm_hover"), colour("confirm_edge"), frame),
+                 framed(colour("panel"), colour("confirm_edge"), frame),
+                 unreal.Margin(spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame,
+                               spec.BUTTON_PADDING_X + frame, spec.BUTTON_PADDING_Y + frame))
+
+
+def slot_of(widget):
+    return widget.get_editor_property("slot")
+
+
+def pad(widget, left=0.0, top=0.0, right=0.0, bottom=0.0):
+    slot_of(widget).set_padding(unreal.Margin(left, top, right, bottom))
+
+
+def fill(widget, share=1.0):
+    """Take the box's remaining room along its direction."""
+    slot_of(widget).set_size(unreal.SlateChildSize(share, unreal.SlateSizeRule.FILL))
+
+
+def align(widget, horizontal=None, vertical=None):
+    if horizontal is not None:
+        slot_of(widget).set_horizontal_alignment(horizontal)
+    if vertical is not None:
+        slot_of(widget).set_vertical_alignment(vertical)
+
+
+def rule(blueprint, name, parent, thickness, colour_name):
+    """A line across its box: a size box that many pixels high holding a border of the colour."""
+    box = add(blueprint, unreal.SizeBox, name, parent)
+    box.set_height_override(float(thickness))
+    line = add(blueprint, unreal.Border, name + "Line", name)
+    line.set_editor_property("background", solid(colour(colour_name)))
+    line.set_padding(unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    return box
+
+
+H_FILL = unreal.HorizontalAlignment.H_ALIGN_FILL
+H_RIGHT = unreal.HorizontalAlignment.H_ALIGN_RIGHT
+V_FILL = unreal.VerticalAlignment.V_ALIGN_FILL
+V_CENTRE = unreal.VerticalAlignment.V_ALIGN_CENTER
+
+
+# --- the two assets ---------------------------------------------------------------------------------------------
+
+def make_craft_tab():
+    """One tab, the mocks' `.tab`: its name in grey, or in ink and underlined while it is shown."""
+    parent = parent_class(TAB_PARENT)
+    blueprint = fresh_blueprint(TAB_ASSET, parent)
+
+    # HALF THE GAP BETWEEN TWO TABS ON EACH SIDE, so the tabs, made one after another at run time, sit the mocks'
+    # eight pixels apart without the screen setting anything.
+    margin = add(blueprint, unreal.Border, "TabMargin")
+    margin.set_editor_property("background", nothing())
+    margin.set_padding(unreal.Margin(spec.TAB_GAP / 2, 0.0, spec.TAB_GAP / 2, 0.0))
+
+    button = add(blueprint, unreal.Button, "ChoiceButton", "TabMargin")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    stack = add(blueprint, unreal.VerticalBox, "TabStack", "ChoiceButton")
+    pad(stack)
+
+    label = add(blueprint, unreal.TextBlock, "ChoiceLabel", "TabStack")
+    style_text(label, "Forge", spec.FONT_PX["tab"], "grey")
+    pad(label, spec.TAB_PADDING_X, spec.TAB_PADDING_Y, spec.TAB_PADDING_X, spec.TAB_PADDING_Y)
+
+    underline = rule(blueprint, "TabUnderline", "TabStack", spec.TAB_UNDERLINE, "ink")
+    align(underline, horizontal=H_FILL)
+
+    finish(blueprint, parent, TAB_ASSET)
+
+
+def make_craft_piece():
+    """One piece, the mocks' `.piece`: name at the left, slot and level in grey at the right, and `.piece.sel`'s lifted,
+    framed ground, which the C++ shows only while the piece is chosen. The name's colour is the piece's rarity's, set by
+    the C++."""
+    parent = parent_class(PIECE_PARENT)
+    blueprint = fresh_blueprint(PIECE_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    # FILLING THE BUTTON: a button centres its content and sizes it to the words unless told otherwise, and the first
+    # slice 2a capture showed each piece as a short box in the middle of the column.
+    stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
+    ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
+    ground.set_editor_property("background", framed(colour("lift"), colour("edge"), spec.PIECE_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
+    align(row, horizontal=H_FILL, vertical=V_FILL)
+    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y)
+    name = add(blueprint, unreal.TextBlock, "ChoiceLabel", "PieceRow")
+    style_text(name, "Quality Helm", spec.FONT_PX["row"], "ink")
+    fill(name)
+    where = add(blueprint, unreal.TextBlock, "WhereLabel", "PieceRow")
+    style_text(where, "Head +0", spec.FONT_PX["row"], "grey")
+    pad(where, left=12.0)
+
+    finish(blueprint, parent, PIECE_ASSET)
+
+
+def make_craft_line():
+    """One line of the item card, the mocks' `.card .row`: words at the left, a grey note at the right in the smaller
+    size, a one-pixel rule of the lifted colour under it. A heading (`.head`) uses the same asset; the C++ sets its
+    size, colour and spacing and hides its rule."""
+    parent = parent_class(LINE_PARENT)
+    blueprint = fresh_blueprint(LINE_ASSET, parent)
+
+    add(blueprint, unreal.VerticalBox, "LineStack")
+    row = add(blueprint, unreal.HorizontalBox, "LineRow", "LineStack")
+    pad(row, top=spec.LINE_PADDING_Y, bottom=spec.LINE_PADDING_Y)
+    left = add(blueprint, unreal.TextBlock, "LeftLabel", "LineRow")
+    style_text(left, "", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(left)
+    right = add(blueprint, unreal.TextBlock, "RightLabel", "LineRow")
+    style_text(right, "", spec.FONT_PX["note"], "grey")
+    pad(right, left=12.0)
+    align(right, vertical=V_CENTRE)
+    # A LEARNED AFFIX'S KNOWN TIER, the Learned tab's seven square pips (`5_learned.png`). Squares, not a character: the
+    # font has no square glyph. The C++ colours them and collapses them on every other kind of line.
+    pips = add(blueprint, unreal.HorizontalBox, "TierPips", "LineRow")
+    pad(pips, left=12.0)
+    align(pips, vertical=V_CENTRE)
+    # EACH PIP IS AN IMAGE IN A SIZE BOX of the pip's size, as a rule is a border in one, rather than a brush's own
+    # image size, whose Python type differs between engine versions. The C++ finds the images inside the boxes.
+    for number in range(1, spec.PIP_COUNT + 1):
+        box = add(blueprint, unreal.SizeBox, f"PipBox{number}", "TierPips")
+        box.set_width_override(float(spec.PIP_SIZE))
+        box.set_height_override(float(spec.PIP_SIZE))
+        align(box, vertical=V_CENTRE)
+        if number > 1:
+            pad(box, left=spec.PIP_GAP)
+        pip = add(blueprint, unreal.Image, f"Pip{number}", f"PipBox{number}")
+        pip.set_editor_property("brush", solid(colour("pip_empty")))
+    align(rule(blueprint, "LineRule", "LineStack", spec.LINE_RULE, "lift"), horizontal=H_FILL)
+
+    finish(blueprint, parent, LINE_ASSET)
+
+
+def make_crafting_screen():
+    """The crafting screen, the mocks' `.panel`, `.top` and `.cols`, and the actions column's `.result` and `.btns`."""
+    parent = parent_class(SCREEN_PARENT)
+    blueprint = fresh_blueprint(SCREEN_ASSET, parent)
+
+    # THE WHOLE SCREEN, opaque: the mocks' `body`. Nothing of the dungeon shows through.
+    add(blueprint, unreal.CanvasPanel, "RootCanvas")
+    backdrop = add(blueprint, unreal.Border, "Backdrop", "RootCanvas")
+    backdrop.set_editor_property("background", solid(colour("backdrop")))
+    layout = slot_of(backdrop).get_editor_property("layout_data")
+    layout.set_editor_property("anchors", unreal.Anchors(unreal.Vector2D(0.0, 0.0), unreal.Vector2D(1.0, 1.0)))
+    layout.set_editor_property("offsets", unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    slot_of(backdrop).set_editor_property("layout_data", layout)
+    # THE PANEL'S DISTANCE FROM THE SCREEN'S EDGES, the mocks' 80 and 60 pixels at 1920 by 1080.
+    width, height = spec.SCREEN
+    backdrop.set_padding(unreal.Margin(spec.PANEL_LEFT, spec.PANEL_TOP,
+                                       width - spec.PANEL_LEFT - spec.PANEL_WIDTH,
+                                       height - spec.PANEL_TOP - spec.PANEL_HEIGHT))
+
+    # THE PANEL: 94% of the inventory's panel colour, a two-pixel frame of its edge colour.
+    panel = add(blueprint, unreal.Border, "Panel", "Backdrop")
+    panel.set_editor_property("background",
+                              framed(colour("panel", spec.PANEL_OPACITY), colour("edge"), spec.PANEL_FRAME))
+    frame = spec.PANEL_FRAME
+    panel.set_padding(unreal.Margin(spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame,
+                                    spec.PANEL_PADDING_X + frame, spec.PANEL_PADDING_Y + frame))
+
+    add(blueprint, unreal.VerticalBox, "Body", "Panel")
+
+    # THE TOP ROW: the title, the tabs, and the gold held at the right.
+    top = add(blueprint, unreal.HorizontalBox, "Top", "Body")
+    pad(top, bottom=spec.TOP_MARGIN_BOTTOM)
+
+    title = add(blueprint, unreal.TextBlock, "TitleLabel", "Top")
+    style_text(title, "Cataclysmic Forge", spec.FONT_PX["title"], "ink", semibold=True)
+    align(title, vertical=V_CENTRE)
+
+    tabs = add(blueprint, unreal.HorizontalBox, "TabRow", "Top")
+    # The mocks' 40 pixel gap, less the half-gap each tab carries on its left.
+    pad(tabs, left=spec.TOP_GAP - spec.TAB_GAP / 2)
+    align(tabs, vertical=V_CENTRE)
+
+    room = add(blueprint, unreal.Spacer, "TopRoom", "Top")
+    fill(room)
+
+    gold = add(blueprint, unreal.TextBlock, "GoldLabel", "Top")
+    style_text(gold, "0 gold", spec.FONT_PX["gold"], "gold")
+    align(gold, vertical=V_CENTRE)
+
+    # CLOSE, which the mocks do not draw. Escape and the forge's key close the screen too; the button stays so a
+    # mouse can. Listed as a difference from the mocks.
+    close = add(blueprint, unreal.Button, "CloseButton", "Top")
+    plain_button(close)
+    pad(close, left=24.0)
+    align(close, vertical=V_CENTRE)
+    close_label = add(blueprint, unreal.TextBlock, "CloseLabel", "CloseButton")
+    style_text(close_label, "Close", spec.FONT_PX["row"], "ink")
+
+    # THE THREE COLUMNS, each opening with a one-pixel rule.
+    columns = add(blueprint, unreal.HorizontalBox, "Columns", "Body")
+    fill(columns)
+
+    # 1. THE PIECES, 380 pixels.
+    pieces_column = add(blueprint, unreal.SizeBox, "PiecesColumn", "Columns")
+    pieces_column.set_width_override(float(spec.COLUMN_WIDTHS[0]))
+    align(pieces_column, vertical=V_FILL)
+    add(blueprint, unreal.VerticalBox, "PiecesStack", "PiecesColumn")
+    align(rule(blueprint, "PiecesRule", "PiecesStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
+    fill(piece_scroll)
+    pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
+    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
+    stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
+    style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
+    pad(stones, top=spec.HEADING_MARGIN_TOP)
+
+    # 2. THE ITEM CARD, 560 pixels.
+    card_column = add(blueprint, unreal.SizeBox, "CardColumn", "Columns")
+    card_column.set_width_override(float(spec.COLUMN_WIDTHS[1]))
+    pad(card_column, left=spec.COLUMN_GAP)
+    align(card_column, vertical=V_FILL)
+    add(blueprint, unreal.VerticalBox, "CardStack", "CardColumn")
+    align(rule(blueprint, "CardRule", "CardStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE CARD SCROLLS: the Learned tab lists every affix one item slot may take, about thirty for a belt, which ran past
+    # the panel's foot in the first capture of the filled tab.
+    card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
+    fill(card_scroll)
+    pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
+    card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
+    card.set_editor_property("background", framed(colour("card"), colour("edge"), spec.CARD_FRAME))
+    card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
+                                   spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
+    # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
+    # the sections do not show.
+    add(blueprint, unreal.VerticalBox, "CardBody", "CardFrame")
+    card_name = add(blueprint, unreal.TextBlock, "CardName", "CardBody")
+    style_text(card_name, "", spec.FONT_PX["card_name"], "ink", semibold=True, wrap=True)
+    card_sub = add(blueprint, unreal.TextBlock, "CardSub", "CardBody")
+    style_text(card_sub, "", spec.FONT_PX["card_sub"], "grey", wrap=True)
+    pad(card_sub, top=spec.CARD_SUB_MARGIN_TOP, bottom=spec.CARD_SUB_MARGIN_BOTTOM)
+    add(blueprint, unreal.VerticalBox, "CardLines", "CardBody")
+    detail = add(blueprint, unreal.TextBlock, "DetailLabel", "CardBody")
+    style_text(detail, "", spec.FONT_PX["note"], "grey", wrap=True)
+    pad(detail, top=spec.HEADING_MARGIN_TOP)
+
+    # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them.
+    actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "Columns")
+    fill(actions)
+    pad(actions, left=spec.COLUMN_GAP)
+    align(rule(blueprint, "ActionsRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
+    fill(action_scroll)
+    pad(action_scroll, top=spec.COLUMN_PADDING_TOP)
+    add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
+
+    align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    message = add(blueprint, unreal.TextBlock, "MessageLabel", "ActionsColumn")
+    style_text(message, "", spec.FONT_PX["preview"], "ink", wrap=True)
+    pad(message, top=spec.RESULT_PADDING_TOP)
+
+    buttons = add(blueprint, unreal.HorizontalBox, "Buttons", "ActionsColumn")
+    pad(buttons, top=spec.BUTTON_MARGIN_TOP)
+    align(buttons, horizontal=H_RIGHT)
+
+    cancel = add(blueprint, unreal.Button, "CancelButton", "Buttons")
+    plain_button(cancel)
+    cancel_label = add(blueprint, unreal.TextBlock, "CancelLabel", "CancelButton")
+    style_text(cancel_label, "Cancel", spec.FONT_PX["button"], "ink")
+
+    confirm = add(blueprint, unreal.Button, "ConfirmButton", "Buttons")
+    confirm_button(confirm)
+    pad(confirm, left=spec.BUTTON_GAP)
+    confirm_label = add(blueprint, unreal.TextBlock, "ConfirmLabel", "ConfirmButton")
+    style_text(confirm_label, "Choose an action to see what it costs", spec.FONT_PX["button"], "ink")
+
+    finish(blueprint, parent, SCREEN_ASSET)
+
+
+def main():
+    global FONT
+    FONT = the_fonts()
+    # THE TAB FIRST, as the old generator makes its choice button before the screens that copy it.
+    make_craft_tab()
+    make_craft_piece()
+    make_craft_line()
+    make_crafting_screen()
+    delete_if_present(RETIRED_ASSET)
+    editor_assets.save_directory(INTERFACE_DIR, recursive=True)
+    log("done")
+
+
+main()

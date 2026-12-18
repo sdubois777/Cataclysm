@@ -159,11 +159,16 @@ public:
 	/**
 	 * What a kill worth `KillScore` experience grants this character: the score
 	 * times `experience_gain` asked through its stat line over a base of 100,
-	 * rounded down, and the whole score unchanged when nothing moves it. Issue
+	 * rounded down -- within `ExperienceFloorTolerance`, so float rounding does
+	 * not cost a point -- and the whole score unchanged when nothing moves it. Issue
 	 * #1833, ruled 2026-09-30: "Kills no longer generate any experience" removes
 	 * the stat, which leaves nothing.
 	 */
 	int64 ExperienceAfterGain(int32 KillScore) const;
+
+	/** How far below a whole figure a kill's experience may fall from float rounding and still count as that figure,
+	 *  as a share of the figure: a millionth. `ExperienceAfterGain` rounds down with it. 2026-12-17. */
+	static constexpr double ExperienceFloorTolerance = 1.0e-6;
 
 	/**
 	 * Put a saved level and progress back onto the character.
@@ -447,6 +452,32 @@ public:
 
 	/** Set it, as a load or a craft does. A negative figure is held at 0. */
 	void SetOwnGoldSpentAtTheForge(double Spent) { OwnGoldSpentAtTheForge = FMath::Max(0.0, Spent); }
+
+	/**
+	 * A Solo Self-Found character's own learned affix tiers, each affix row's known tier (crafting slice 3, issue #2919).
+	 * ONLY A SOLO SELF-FOUND CHARACTER'S; every other character's are its lethality mode's account's. Only
+	 * `UCataclysmGameInstance`'s learning functions should read or change them.
+	 */
+	const TMap<FName, int32>& GetOwnLearnedAffixTiers() const { return OwnLearnedAffixTiers; }
+
+	/** Set them, as a load does. */
+	void SetOwnLearnedAffixTiers(const TMap<FName, int32>& Learned) { OwnLearnedAffixTiers = Learned; }
+
+	/** Them, to change, as a dismantle does. */
+	TMap<FName, int32>& EditOwnLearnedAffixTiers() { return OwnLearnedAffixTiers; }
+
+	/**
+	 * A Solo Self-Found character's own learned enchantments, each a benefit row of `game/Data/EnchantmentsPositive.csv`
+	 * (crafting slice 4, issue #2919). ONLY A SOLO SELF-FOUND CHARACTER'S; every other character's are its lethality
+	 * mode's account's. Only `UCataclysmGameInstance`'s learning functions should read or change them.
+	 */
+	const TArray<FName>& GetOwnLearnedEnchantments() const { return OwnLearnedEnchantments; }
+
+	/** Set them, as a load does. */
+	void SetOwnLearnedEnchantments(const TArray<FName>& Learned) { OwnLearnedEnchantments = Learned; }
+
+	/** Them, to change, as a dismantle does. */
+	TArray<FName>& EditOwnLearnedEnchantments() { return OwnLearnedEnchantments; }
 
 	/**
 	 * A Solo Self-Found character's own empire upgrade points, banked and not yet spent, and what its own empire upgrade
@@ -1189,6 +1220,14 @@ protected:
 	/** See `GetOwnGoldSpentAtTheForge`. #47 slice F6a. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
 	double OwnGoldSpentAtTheForge = 0.0;
+
+	/** See `GetOwnLearnedAffixTiers`. Crafting slice 3, issue #2919. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
+	TMap<FName, int32> OwnLearnedAffixTiers;
+
+	/** See `GetOwnLearnedEnchantments`. Crafting slice 4, issue #2919. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")
+	TArray<FName> OwnLearnedEnchantments;
 
 	/** See `GetOwnEmpireUpgradePoints`. Issue #2741 slice 1c. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Creation")

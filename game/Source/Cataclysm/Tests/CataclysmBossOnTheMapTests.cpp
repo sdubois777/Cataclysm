@@ -292,12 +292,14 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 														   "was not recorded. Its hoard: "),
 													   *UCataclysmRoster::NameFor(Boss->Arenas[0]).ToString())));
 
-	// THREE ARENAS, PLURAL.
+	// THREE ARENAS, PLURAL. THE WALK IS READ AGAIN after each change by hand below: since 2026-12-17 no walk is shorter
+	// than half the boss's base depth, its arenas or, with none, its floors, and the stored walk is not changed here.
 	Boss->Arenas = {ECataclysmType::Death, ECataclysmType::War, ECataclysmType::Demonic};
+	const FString ThreeWalk = UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId);
 	TestEqual(TEXT("three arenas on the box are plural"), UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString(TEXT("Cataclysm boss: 3 arenas")));
 	TestTrue(TEXT("and in the brief"), UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four).Contains(
-		FString::Printf(TEXT(": 3 arenas, one for each Cataclysm its death stops, %s. "), *Walk)));
+		FString::Printf(TEXT(": 3 arenas, one for each Cataclysm its death stops, %s. "), *ThreeWalk)));
 
 	// CONTROL: NO ARENAS, AS ONLY A HAND-BUILT RUN HAS: its floors, as every boss read before S3. And four floors deeper
 	// than its roll, set by hand, since no boss has grown with the ordinary dungeons defeated since per-Cataclysm bosses
@@ -308,9 +310,10 @@ bool FCataclysmBossOnTheMapMarkerTextTest::RunTest(const FString& Parameters)
 			  UCataclysmEmpireMapLayout::CataclysmDungeonMarkerLabel(Four),
 			  FString::Printf(TEXT("Cataclysm boss: %d floors"), Boss->Floors));
 	const FString FloorsBrief = UCataclysmEmpireMapLayout::CataclysmDungeonBrief(Four);
+	const FString FloorsWalk = UCataclysmEmpireMapLayout::WalkPartFor(Four, Boss->DungeonId);
 	TestTrue(TEXT("CONTROL: and in the brief, with the four the ordinary dungeons added"),
 			 FloorsBrief.Contains(FString::Printf(TEXT(": %d floors, 4 of them added by ordinary dungeons defeated, %s. "),
-												  Boss->Floors, *Walk)));
+												  Boss->Floors, *FloorsWalk)));
 	TestTrue(TEXT("CONTROL: and the rule that adds them"),
 			 FloorsBrief.Contains(TEXT(". Every ordinary dungeon defeated adds a floor. It stands on no city")));
 
@@ -645,10 +648,10 @@ namespace CataclysmBossOnTheMapArenaTest
 		return FMath::RoundToInt((Multiplier - 1.0f) * 100.0f);
 	}
 
-	/** The word for the tier's best droppable rarity, which every hoard item is (slice S6). */
+	/** The word for the tier's best rarity, which every hoard item is (slice S6). */
 	FString BestRarityWord(int32 DifficultyTier)
 	{
-		return UCataclysmItemName::RarityWord(UCataclysmDropRoll::HighestDroppableRarity(DifficultyTier));
+		return UCataclysmItemName::RarityWord(UCataclysmDropRoll::TierBestRarity(DifficultyTier));
 	}
 }
 
@@ -886,7 +889,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBossOnTheMapHoardTest,
 /**
  * The last arena's sentence ends with what its boss's hoard will hold (ruling R6 of 2026-12-05), and its figures are
  * slice S6's: the items are `FCataclysmHoard::ItemsAt` of the tier and that arena's contributions, all of the tier's
- * best droppable rarity, and the upgrades are given as a maximum, `FCataclysmHoard::UpgradesAt` and no more than the
+ * best rarity, and the upgrades are given as a maximum, `FCataclysmHoard::UpgradesAt` and no more than the
  * items, since how many the hoard gives is decided against what is worn when it drops. Two arenas, Death then Demonic,
  * at tier 1: Death's 5 Elite and Demonic's 3 Sacrificial. Demonic's 3 are 8 x 1.06 = 8.48, 8 items, up to 3 upgrades,
  * and Death's arena, not the last, names no hoard.

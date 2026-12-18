@@ -1803,7 +1803,9 @@ bool FCataclysmRemainsLivingBombsReachTest::RunTest(const FString&)
 	TestTrue(TEXT("A SKELETAL MAGE 10 CM FROM AN ENEMY'S BODY IS IN REACH, so its controller strikes"),
 			 ACataclysmEnemyController::IsInReach(Mage, MagesFoe));
 	const float MagesFoeBefore = RemainsHealthOf(MagesFoe);
-	Mage->AttackTarget(MagesFoe);
+	// THE ATTACK ITS BRAIN CHOOSES, which throws a bolt for a Skeletal Mage since 2026-12-16 and still detonates a living
+	// bomb at once (`ACataclysmMinion::AttackChosenByItsBrain`).
+	Mage->AttackChosenByItsBrain(MagesFoe);
 	TestFalse(TEXT("and its attack detonates it"), IsValid(Mage) && !Mage->IsActorBeingDestroyed());
 	TestTrue(TEXT("and strikes the enemy"), RemainsHealthOf(MagesFoe) < MagesFoeBefore);
 

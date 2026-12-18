@@ -1760,7 +1760,7 @@ Damage-over-time frequency uses the same form, because it is also a rate. Area o
 | Stat | Cap | Hard or Soft |
 | :-: | :-: | :-: |
 | Resistances | 70% | Soft. Resistance above it is worth having; one enchantment raises the cap itself, to a ceiling of 90%. |
-| Evasion | 60% | Soft. Gear enchantments may exceed it. |
+| Evasion | 60% | Hard. Applied after overwhelm, as resistance's cap is after penetration. |
 | Crit chance | 100% | Hard, and nothing raises it; one enchantment lowers it, to a personal ceiling of 30%-50%. Above the cap it means nothing, except to a character who has taken the one Berserker keystone that converts the excess into critical strike multiplier. That keystone does not lift the cap; the chance itself still stops at the character's own ceiling. |
 | Damage reduction | 75% | Hard. The same figure as the armor cap, and nothing penetrates it, so points above it are worth nothing. |
 | Block chance | none | No cap. A block is not a full avoid. |
@@ -1776,7 +1776,7 @@ Over-capping resistance matters because Overwhelm reduces effective resistance w
 
   
 
-  - **Evasion avoids an attack completely, but applies only to direct attacks.** Area damage lands regardless of evasion. This is why evasion's cap can be soft: even at 100% evasion a character is not immune.
+  - **Evasion avoids an attack completely, but applies only to direct attacks.** Area damage lands regardless of evasion, unless a worn row says otherwise. No blow meets an evasion chance above 60%, for players and creatures alike: the cap is applied after Overwhelm is subtracted, so evasion held above 60% is still worth having, because it absorbs Overwhelm. The project owner ruled the cap hard on 2026-12-16; until then it was written as soft and the game did not apply it.
   - **Block reduces the damage of a blocked hit by 50%, it does not prevent it.** Block chance is the chance that reduction applies.
   - **Block applies to area damage as well as direct attacks.** A raised shield helps against an explosion in a way that dodging does not.
   - Because a block removes half the damage rather than all of it, block chance needs no cap. A character at 100% block chance has 50% damage reduction, which is strong but is not immunity.
@@ -1803,7 +1803,7 @@ One incoming hit is resolved in this order. Each step operates on what the previ
 
 | Step | What happens |
 | :-: | :-- |
-| 1. Evasion | Direct attacks only. An evaded hit stops here and does nothing. A tick of damage over time is not a direct attack and is never evaded. |
+| 1. Evasion | Direct attacks only. An evaded hit stops here and does nothing. A tick of damage over time is not a direct attack and is never evaded. The chance met is the evasion held less the attacker's Overwhelm, then at most 60%. |
 | 2. Block | Removes 50% of what remains. Applies to area damage as well. |
 | 3. Armor | Reduces damage by `armor / (armor + K)`, where K is 800 × the difficulty tier, capped at 75%. |
 | 4. Resistance | The attacker's Penetration and any Overwhelm are subtracted first, then the result is capped at 70%. |
@@ -3068,10 +3068,10 @@ Halving is also the only option under which no skill ever visibly does nothing. 
 | Quality | 0 | 2 | Slightly improved base stats |
 | Superb | 0 | 3 | Better affix rolls |
 | Masterful | 0 | 4 | Strong affixes, good base |
-| Legendary | 1 | 4 | Requires gear level 4+. |
-| Mythical | 2 | 4 | Requires gear level 6+. |
-| Ascendant | 3 | 4 | Requires gear level 8+. |
-| Cataclysmic | 4 | 4 | Requires gear level 10. |
+| Legendary | 1 | 4 | Requires gear level 4+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Mythical | 2 | 4 | Requires gear level 6+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Ascendant | 3 | 4 | Requires gear level 8+ to be imprinted to; a drop above its tier's reach can arrive below it. |
+| Cataclysmic | 4 | 4 | Requires gear level 10 to be imprinted to; a drop above its tier's reach can arrive below it. |
 | Sets | — | — | Legendary and above can be part of a named set with 2/6/10 piece bonuses. |
 
   
@@ -3364,7 +3364,7 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 
 
-**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no tier gate at all: an affix can be raised as high as the player can afford.**
+**A drop rolls affixes up to `min(7, difficulty tier + 1)`. Crafting has no difficulty tier gate; it is gated by what the player has learned: an affix is added at tier 1 and raised one tier at a time, never past the tier learned for it by dismantling** (issue #2919, the owner's rulings of 2026-11-25 and 2026-12-16; "Learning Recipes by Dismantling" in section VII).
 
 
 
@@ -3385,25 +3385,29 @@ Seven tiers do nothing for progression unless something says which of them a dro
 
 *Upgrade level is the reference progression stated in section IV.*
 
-**The gear rarity column is not a cap. Every gear rarity can drop at every difficulty tier up to the cap below.** It says how far up the ladder a drop rolls at full weight. Above that, a rarity is halved once for each further rung, up to two rungs above the column, and nothing higher can drop.
+**The gear rarity column is not a cap. Every gear rarity can drop at every difficulty tier.** It says how far up the ladder a drop rolls at full weight. Above that, a rarity is halved once for each further rung, all the way to Cataclysmic.
 
 **It was a hard cap until the project owner played it.** Nothing above the column could drop at all, which left difficulty tier 1 producing only Everyday and Quality items. Issues #870 and #886. Diablo II has no hard gate on item quality either: a shallow monster can produce a high-level unique at a much reduced chance rather than never.
 
-**The cap: at most two rarities above the column.** The project owner ruled it on 2026-11-24 (issue #2853, "Hard cap by tier"), after Cataclysmic pieces dropped at tier 1. With no cap, a Cataclysmic there was about one drop in 1.5 million, and one in 38,000 from a Boss, and it arrives at +10. The highest rarity a drop can roll at all is rarity number tier + 3:
+**A drop's rarity is not capped; its upgrade level follows the tier.** The project owner ruled it on 2026-12-16, chosen option verbatim "Rarity drops, strength by tier (Recommended)": any rarity can drop at any tier, and the upgrade level it arrives at follows the tier, not the rarity. It reverses a hard cap of 2026-11-24 (issue #2853, "Hard cap by tier"), under which nothing rarer than rarity number tier + 3 could drop at all. The owner on why the cap had to go: it "kinda ruins the loot chase and dopamine hits and makes grinding the dungeons boring". So a tier 1 Cataclysmic can drop and carries its four enchantment slots; what it does not bring is the +10 its rarity would otherwise force.
 
-| Difficulty tier | Highest gear rarity a drop can roll at all |
-| :-: | :-: |
-| 1 | Masterful |
-| 2 | Legendary |
-| 3 | Mythical |
-| 4 | Ascendant |
-| 5 to 8 | Cataclysmic |
+**A rarity above the tier's best is divided again, by 5 a rung.** The owner asked the same day for a tier 1 Legendary in about one dungeon in 8 to 10, and said "I want mythical and above to be extremely rare in t1. It's ok if players almost never see them". The owner chose "Keep tiers 2-4, cut above (Recommended)": every rarity at or below the tier's best keeps the chance it had under the cap, and each rung above it is divided by 5 on top of the halving. With no magic find a tier 1 Legendary is about one gear item in 7,500, about one in 9 Outposts in play, and a tier 1 Cataclysmic about one in 935 million.
 
-Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is below Masterful, and the halving per rung still applies below the cap. Magic find cannot lift a drop past the cap. A gem's rarity is rolled the same way as gear's, so the same cap holds for gems. Two exceptions. The first, which the project owner ruled the same day: the High Roller's extra item, which its node promises at Legendary or rarer, is exactly Legendary at tiers 1 and 2, one rung above tier 1's cap; at tier 3 and up it rolls from Legendary to the cap.
+**The tier's best rarity** is rarity number tier + 3, stopping at Cataclysmic: the old cap, kept as a figure. A drop arrives at the smaller of its rarity's upgrade gate and the gate of the tier's best rarity:
 
-**The second: a Cow Level rolls under the next tier's cap, so in a tier 1 Cow Level a Legendary can drop.** Since 2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances (the Cow Level row under Dungeon Sub-Types), and the cap goes with those chances: a tier 1 Cow Level can drop up to Legendary, a tier 2 one up to Mythical, a tier 3 one up to Ascendant, and from tier 4 up to Cataclysmic. At tier 8, the last, it rolls at its own tier. The project owner, 2026-12-13, after seeing Legendary items drop at tier 1, verbatim: "oh ok, if it's just from the cow levels then that's fine. The bonus quantity and rarity from those + my tree makes it make sense".
+| Difficulty tier | Tier's best rarity | Legendary arrives at | Mythical arrives at | Ascendant arrives at | Cataclysmic arrives at |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 1 | Masterful | +0 | +0 | +0 | +0 |
+| 2 | Legendary | +4 | +4 | +4 | +4 |
+| 3 | Mythical | +4 | +6 | +6 | +6 |
+| 4 | Ascendant | +4 | +6 | +8 | +8 |
+| 5 to 8 | Cataclysmic | +4 | +6 | +8 | +10 |
 
-**THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF THE NEXT TIER'S BEST, beside its ordinary drops.** Ruled by the project owner on 2026-11-24 (issue #2853): "always drop a single piece of loot that is 3 tiers above the current tier when possible ... show them what they have to look forward to getting in the next tier", and the chosen option "The next tier's best (Recommended)". The Gatekeeper, placed at the Cataclysm Boss rung on the last floor of the Cataclysm boss dungeon once a run, drops exactly one piece of gear at the rarest rarity the next tier can roll, rarity number tier + 4, stopping at Cataclysmic: one rung above the tier's own cap. It arrives at its rarity's upgrade gate, as every drop does, and it is one piece whatever the loot quantity. Every other roll keeps the cap, apart from the two exceptions above.
+Everyday, Quality, Superb and Masterful arrive at +0 at every tier, as they always did. Magic find moves a drop's chances and not its arrival level. A gem's rarity is rolled the same way as gear's, so every gem rarity can drop at every tier too; a gem has no upgrade level. The High Roller's extra item, which its node promises at Legendary or rarer, rolls from Legendary up at every tier. (Under the cap it was exactly Legendary at tiers 1 and 2, an exception the owner ruled on 2026-11-24 that went with the cap.)
+
+**A Cow Level rolls at the next tier's chances, and its drops arrive at the next tier's levels.** Since 2026-12-04 (#3153) a Cow Level rolls gear and gem rarity at the next difficulty tier's chances (the Cow Level row under Dungeon Sub-Types), and the arrival level is read at that same tier: a Legendary from a tier 1 Cow Level arrives at +4, where one from an ordinary tier 1 floor arrives at +0, and an Ascendant from a tier 3 Cow Level at +8 against +6. At tier 8, the last, it rolls at its own tier.
+
+**THE CATACLYSM BOSS ALWAYS DROPS ONE PIECE OF THE NEXT TIER'S BEST, beside its ordinary drops.** Ruled by the project owner on 2026-11-24 (issue #2853): "always drop a single piece of loot that is 3 tiers above the current tier when possible ... show them what they have to look forward to getting in the next tier", and the chosen option "The next tier's best (Recommended)". The Gatekeeper, placed at the Cataclysm Boss rung on the last floor of the Cataclysm boss dungeon once a run, drops exactly one piece of gear of the next tier's best rarity, rarity number tier + 4, stopping at Cataclysmic: one rung above the tier's own best. Its rarity is given, not rolled, so it arrives at its rarity's own upgrade gate: a tier 1 piece is a Legendary at +4, where a rolled tier 1 Legendary arrives at +0. It is one piece whatever the loot quantity.
 
 | Difficulty tier | The Cataclysm Boss's piece |
 | :-: | :-: |
@@ -3412,9 +3416,9 @@ Everyday, Quality, Superb and Masterful keep their chances: no tier's cap is bel
 | 3 | Ascendant |
 | 4 to 8 | Cataclysmic |
 
-**Ruled 2026-12-02 and 2026-12-04, and built (#3037, slice S6): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best droppable rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
+**Ruled 2026-12-02 and 2026-12-04, and built (#3037, slice S6): with the Cataclysm dungeon's floors gone, the boss of its last arena also drops a hoard** of a few items of the tier's best rarity, some of them guaranteed upgrades, and the crafting materials the floors dropped. The next-tier piece above stays beside it, one piece as before. Counts by tier are in "What the bosses drop in place of the floors", under "The Cataclysm dungeon as boss arenas".
 
-**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best droppable rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
+**A PLACED BOSS ALWAYS DROPS GUARANTEED ITEMS, beside its ordinary drops, and more the deeper its dungeon.** Ruled by the project owner on 2026-12-02 (issue #3047), verbatim "Yes, as proposed (Rec.)", after "Nobody likes doing a hard fight and getting nothing for it." The Boss at the exit of a dungeon's last floor drops 2 + floor(floors / 10) items, 1 + floor(floors / 20) of them at the tier's best rarity and the rest one rung below it. The Boss at the exit of an Elite floor that is not the last drops 1 item, one rung below the best. Each is exactly its rarity, gear only, and neither loot quantity nor the Power Score gap changes how many. Depth is the reward axis, so a deeper dungeon's last boss pays more:
 
 | Floors in the dungeon | Guaranteed items | Of them at the tier's best |
 | :-: | :-: | :-: |
@@ -3450,7 +3454,7 @@ The Cataclysm Boss takes its one piece above and not these as well: a judgement,
 
 
 
-**Crafting is not gated by the difficulty tier, and cost is what limits it.** The Potency Crystal raises an affix one tier at a time and may take it to T7 at any difficulty tier. What stops a tier 1 player owning a set of T7 affixes is what it costs: each step is a craft, the deterministic affix craft is priced at one day per tier of affix, and a day at the forge is a day not defending the empire. Reaching the top early is possible and expensive, which is a decision rather than a rule.
+**Crafting is not gated by the difficulty tier. Learning says how high, and cost is what limits it how fast.** The Potency Crystal raises an affix one tier at a time, at any difficulty tier, up to the tier the player has learned for that affix, and T7 once it is learned. The owner, 2026-12-16: "you can't just go from t1 to t7. You should always have to go from t1 in order all the way up." What stops a tier 1 player owning a set of T7 affixes is first what they have learned, which comes from dismantling pieces that carry the affix, and then what the climb costs: each step is a craft, a craft takes days equal to the tier it reaches, so one affix from nothing to T7 is 1 + 2 + ... + 7 = 28 base days, and a day at the forge is a day not defending the empire. Reaching the top early is possible and expensive, which is a decision rather than a rule.
 
 
 
@@ -4334,7 +4338,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 ## **What a Player Can Do at the Forge**
 
-Eighteen operations. Each names the material it consumes, the residue it adds to
+Nineteen operations, and Combine. Each names the material it consumes, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
 applied.
 
@@ -4346,10 +4350,11 @@ applied.
 | Unsocket Gem | Dismantling Dust | 3 | 1 | |
 | Imprint Enchantment | Aetherial Shard | 5 | 2 | Adds one enchantment in a slot of its own, drawn at random as a drop draws one, and gives up nothing (ruled 2026-12-09; until then it gave up the regular affix the player chose). Only a piece with four affixes and fewer than four enchantments, Masterful and up, at the gear level the rarity it becomes needs (issue #47) |
 | Socket Gem | Jeweler's Setting Agent | 5 | 1 | |
-| Deterministic Affix | Schematic Fragments | 5 per affix tier | 1 per affix tier, maximum 8 | Guaranteed affix |
+| Deterministic Affix | Schematic Fragments | 5 | 1 | Adds an affix the player chooses, always at tier 1, from the affixes the player has learned (issue #2919; tier 1 ruled 2026-12-16). Built by crafting slice 3; before it the forge offered every affix at T1 to T7, priced 5 CR and 1 day per tier, at most 8 days, and a flat 250 base gold |
 | Change Socket Type | Focusing Lens | 10 | 2 | |
 | Infuse Random Damage Type | Elemental Cinder | 10 | 1 | |
-| Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | Current affix tier | Raises an affix by one tier, to a maximum of 7 |
+| Upgrade Affix Tier | Potency Crystal | 10 × current affix tier | The tier reached | Raises an affix by one tier, never past the tier learned for that affix, and at most 7. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned (ruled 2026-12-16). Built by crafting slice 3; before it the forge charged the current tier's days and had no learned cap |
+| Chosen Enchantment | Aetherial Shard | 10 | 4 | Adds the enchantment the player chooses, from those learned by dismantling, with a drawback drawn as a drop draws it. The same pieces as Imprint Enchantment. 1,000 base gold, its 4 days at the sheet's 250 a day. A judgement to tune (issue #2919, crafting slice 4) |
 | Affix Shifting | Crystal of Instability | 15 | 1 | Rerolls the stat type, not its value. Cannot be used on enchantments |
 | Add Socket | Shattered Core | 15 | 3 | |
 | Change Damage Type | Prismatic Catalyst | 20 | 0 | |
@@ -4358,15 +4363,15 @@ applied.
 | Infuse Specific Damage Type | Sovereign Ingot | 50 | 5 | |
 | Change Enchantment Negative | Regret Essence | 100 | 7 | Draws a different drawback at random, never milder than its benefit, with a new number; the benefit and its number are kept. A set's drawback is not changed (issue #47) |
 | Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the accumulated time penalty per shard |
-| Reduce CR Gain | Chaos Stabilizer | −50% of the next craft's CR | 0 | Applies to one craft |
+| Reduce CR Gain | Chaos Stabilizer | −50% of the CR of the craft it is used with | 0 | Chosen on a craft's own press, and spent by that craft |
 | CR Cleanse | Purified Essence | −50% of accumulated CR | 1 per 500 CR removed | The resource-heavy safety valve |
 | Combine | None: the two combined | 0 | 0 | Two stones of a level, or two gems of a kind and rarity, make one of the next; gold only, 50 at the lowest rung and doubled for each rung above (issue #2830) |
 
   
 
-**The last three are the tools that manage residue rather than add it**, and they
+**The three rows above Combine are the tools that manage residue rather than add it**, and they
 are what makes the Consumption Threshold below avoidable. Accelerate Craft buys
-back time, Chaos Stabilizer halves what the next craft costs in residue, and
+back time, Chaos Stabilizer halves what the craft it is used with costs in residue, and
 Purified Essence halves what has already accumulated.
 
   
@@ -4379,7 +4384,7 @@ Purified Essence halves what has already accumulated.
 - Dismantling Dust, 0.02 for each socket;
 - base upgrade stones by rarity, by the owner's wish that shattering drops should help farm stones: 0.025 to Masterful, then 0.05, 0.1, 0.2 and 0.4. Each is a material tier's stone, rolled as a material drop rolls one with the player's magic find, and held at the best stone the piece's own tier can drop.
 
-Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Superb and above) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
+Each fractional yield gives its whole part and one more with the fraction's chance, drawn from the run's seed and the day. Salvage Protocol (2.5% a point) and Disassembly Expert (20% on Masterful and above, the owner's text of 2026-12-17) raise the drawn yields and never the refund. A worn piece and the weapon made at creation are not dismantled.
 
   
 
@@ -4388,6 +4393,29 @@ player repeats — rerolling a value costs 2 — and the ones that change what a
 fundamentally is cost an order of magnitude more. Changing an enchantment's
 negative effect is the most expensive single action in the game at 100 CR, which
 by itself takes a new item to the break point where days start being charged.
+
+  
+
+## **Learning Recipes by Dismantling**
+
+**Crafting a chosen affix or enchantment needs it learned first, and dismantling is how it is learned.** The owner's ruling of 2026-11-25 (issue #2919), with the rulings of 2026-12-16 and 2026-12-17 below. It replaces this document's earlier "any affix, any tier". None of it is built yet; crafting slices 3 and 4 build it.
+
+- **Dismantling teaches every affix on the piece**, dropped or crafted alike, since a player cannot tell them apart: the affix's known tier becomes max(known tier + 1, the affix's tier on the piece), at most 7. An affix never dismantled is unknown.
+- **Dismantling teaches every enchantment on the piece**, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments are learned like any other.
+- **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
+- **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
+- **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table).
+- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base days and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
+- **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft. Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant counts the fifth affix like any other, so the piece sells (the coordinating session's ruling of 2026-12-17, to confirm with the owner).
+- **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.
+
+**Where it is done: one crafting screen with five tabs**, Forge, Enchanter, Jeweler, Dismantle and Learned, each laid out as an item list, the item's card, and grouped action rows that show the material held, the gold and the days, with a before-and-after preview and one confirm button named for the action. The owner approved mock images of the five tabs on 2026-12-16. Each tab becomes its Capital Service's screen when the walkable capital is built.
+
+**Built in crafting slice 1 (2026-12-17):** the forge's screen has the Forge, Enchanter, Jeweler and Dismantle tabs, in the three columns, with the preview and Cancel and confirm buttons under the actions; Learned comes with learning in crafting slice 2. A tab only chooses which actions are shown, and every action works as it did before tabs. The Forge holds the item's level, its affixes and the residue tools; the Enchanter its enchantments and, a judgement since no mock placed them, a weapon's damage types; the Jeweler its sockets and every combine, stones and gems; the Dismantle tab the dismantle. **The confirm button is the second press, and before it is pressed its words name the action and the gold and days the craft will charge**; the first press still asks, and pressing a row twice still works. **A family with nothing to offer shows its heading and the reason, greyed**, never an empty column (the coordinating session's rulings of 2026-12-17). **Not yet built:** a row's own material, gold and days columns; until then the preview and the confirm button say them.
+
+**Built as styled screens, from crafting screen slice 1 (2026-12-17):** the owner, after seeing the working but plain screen: "I want the crafting screens to look like the mock ups ... I want these ones to be built the correct fancy way so they look good." So the crafting screen is a styled Widget Blueprint, `WBP_CraftingScreen`, built to match the five approved mocks, and its tabs are `WBP_CraftTab`s. A script, `tools/generate_crafting_screen_assets.py`, writes their layout and style from the mocks' numbers (`tools/crafting_screen_spec.py`) and rebuilds them on every run; this is an exception for the crafting screens only, recorded in `docs/DECISIONS.md`. Slice 1 builds the opaque panel and its frame, the title, the five tabs with the shown one underlined, the gold held, and the three columns with their rules, the card's frame, the preview's rule and the styled Cancel and confirm buttons. Learned is the fifth tab, shown empty with its reason until the screen lists what has been learned; dismantling teaches affixes since crafting slice 3, so the reason says that. The rows are still plain buttons until slices 2 and 3 give the pieces, the card's lines and the actions their own styled rows with the material, gold and days columns. Every slice ends with its captures set beside the mocks (`tools/compare_crafting_mocks.py`) and every difference listed.
+
+**Crafting and the merchant.** The merchant pays 100 gold for each affix tier, 500 for each enchantment and 200 for each upgrade level (owner, 2026-12-17). Once the chosen-affix craft adds at tier 1, it cannot make gold at the merchant: at difficulty tier 1, no residue and no forge nodes it costs 250 gold and adds 100 to the price. Until crafting slice 3 the built forge adds a chosen affix at up to T7 for the same 250 gold, which sells for 50 to 450 gold more at tiers 3 to 7.
 
   
 
@@ -4417,7 +4445,7 @@ Twenty-seven materials. Tier is the rarity band it drops in, not an item level.
 | Elemental Cinder | 2 (Uncommon) | | Adds a random damage type to a weapon |
 | Potency Crystal | 2 (Uncommon) | | Raises an affix to the next tier, to a maximum of 7 |
 | Aetherial Shard | 3 (Rare) | Dungeon bosses and elites | Imprinting catalyst |
-| Chaos Stabilizer | 3 (Rare) | Dungeon bosses and elites | Halves the next craft's CR gain |
+| Chaos Stabilizer | 3 (Rare) | Dungeon bosses and elites | Halves the CR gain of the craft it is used with |
 | Shattered Core | 3 (Rare) | | Adds a socket |
 | Prismatic Catalyst | 3 (Rare) | | Changes a weapon's damage type |
 | Upgrade Stone +5 | 3 (Rare) | | Raises an item to +5 |
@@ -5387,7 +5415,7 @@ The capital houses all NPC services. All services cost time, reinforcing the tim
 | Stash | Shared storage. One stash per lethality mode per population, offline and online never sharing one. A Solo Self-Found character opens a private one of its own instead |
 | Merchant | Buys a carried piece of gear for gold. Costs no day |
 
-**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for a number of the tier's gold piles: Everyday 1/16, doubling a rarity rung to Cataclysmic 8, and 10% more for each upgrade level. Affixes and enchantments do not change the price. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings and the simulation sweep the numbers were chosen on.
+**The merchant buys a carried piece of gear for gold, and a sale costs no day**, the one service that does not cost time, by the owner's choice of 2026-11-22 ("No days"). A piece sells for 100 gold for each tier of each affix (a tier 7 affix adds 700), 500 for each enchantment and 200 for each upgrade level, at least 1 gold, and the same at every difficulty tier: a Cataclysmic +10 with four tier 7 affixes sells for 6,800. The owner's ruling of 2026-12-17, which replaced a price counted in the tier's gold piles by rarity. A worn piece is not sold; take it off first. Until the capital is built, the merchant's screen opens from the empire map's "Merchant" button, under the Forge's. Issue #48; `DECISIONS.md` carries the rulings.
 
 **A service that costs days says what they will do before they are spent, and what they did after.** The days pass through the run's own day loop, so a dungeon whose timer runs out inside them resolves and hits its city exactly as it would during a walk. So before the press that spends them, the service names every dungeon whose timer runs out within those days, the city it would hit and the day; and after it, what the days did: the dungeons resolved, the cities hit and by how much, the cities fallen, and any surge, in the same words the capital uses for a walk's days away. Nothing is added when nothing would happen, or nothing did. Built for the forge's crafts and the empire upgrade tree's respec, the two services that cost days today. The owner's ruling of 2026-11-22 on issue #2857, after a playtest in which 45 days spent at the forge resolved six dungeons with nothing saying so, and their absence read as if clearing another dungeon had taken them.
 
@@ -8172,11 +8200,11 @@ Deliberate" once the arenas are built.
 ### **What the bosses drop in place of the floors**
 
 On 2026-12-02 the project owner chose "Bosses drop more (Rec.)", then "Fewer, better items". **The last arena's
-boss drops a hoard of items of the tier's best droppable rarity, some of them guaranteed upgrades, on top of its
+boss drops a hoard of items of the tier's best rarity, some of them guaranteed upgrades, on top of its
 ordinary drops and its next-tier piece, and 1,685 crafting materials.** No gold: the run ends at the fight (ruled by
 the coordinating session).
 
-| Difficulty tier | Hoard: items of the tier's best droppable rarity | Of which guaranteed upgrades |
+| Difficulty tier | Hoard: items of the tier's best rarity | Of which guaranteed upgrades |
 | :-: | :-: | :-: |
 | 1 | 8 | 3 |
 | 2 | 8 | 3 |
@@ -8187,8 +8215,8 @@ the coordinating session).
 | 7 | 2 | 1 |
 | 8 | 2 | 1 |
 
-- **How the counts were set.** By the merchant's price ladder, on which one item of a rung is worth two of the rung
-  below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
+- **How the counts were set.** By the merchant's price ladder of 2026-11-22 (replaced on 2026-12-17 by a price per
+  affix tier, enchantment and upgrade level), on which one item of a rung is worth two of the rung below, each count is what today's 125 floors pay in their two highest droppable rarities at 45% of creatures
   killed, counted in items of the best rarity, rounded, at least 1 and at most 8. `sim/analyse_boss_room_loot.py`
   computes it. At tiers 1 to 3 the cap of 8 holds the count well below the floors' value, and the guaranteed upgrades
   stand in for the rest. 1,685 materials is what the floors drop at that kill share.
@@ -8201,7 +8229,7 @@ the coordinating session).
   gave until then**, "rolled until it beats that piece's Power Score, at most ten rolls", which could not work: what a
   piece rolled does not enter its Power Score, and every drop arrives at its rarity's gate, so every roll scores the
   same.
-- **Rarity stays at the tier's best droppable rung.** Only the next-tier piece goes above it.
+- **Rarity stays at the tier's best rung.** Only the next-tier piece goes above it.
 - **Contributions add items.** Each contribution the last arena holds adds 2% to the hoard's item count and each Cow
   Level contribution a further 10%, added and not compounded, the count rounded down once after adding. The cap of 8
   holds the base count only; the extra items are ordinary hoard items. At tier 1, 9 contributions with no sub-type give

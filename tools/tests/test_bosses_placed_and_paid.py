@@ -80,7 +80,7 @@ def game_guaranteed_boss_drops(floors: int, last: bool) -> tuple[int, int]:
 
 def model(tier: int, floors: int, last: bool) -> tuple[int, int]:
     got = loot.guaranteed_boss_drops(tier, floors, last)
-    best = loot.highest_droppable_rarity(tier)
+    best = loot.tier_best_rarity(tier)
     return got.get(best, 0), sum(got.values()) - got.get(best, 0)
 
 

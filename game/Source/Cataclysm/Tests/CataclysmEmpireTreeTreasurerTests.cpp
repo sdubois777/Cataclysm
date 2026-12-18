@@ -344,7 +344,7 @@ bool FCataclysmEmpireTreeTreasurerRoutesTest::RunTest(const FString&)
 /**
  * Economic Zones raises Pax Imperialis and Tax Collection in the share of the citizens who live in Treasurer cities
  * (T2): of 500,000 citizens, 100,000 in Treasurer cities, a fifth, so 0.50 "more" is 1.10. Pax at 5 a day for each of
- * the 500 thousands, 2,500, becomes 2,750; Tax at 0.16 on day 10, 80,000, becomes 88,000. Wealth Interest's 0.005 of
+ * the 500 thousands, 2,500, becomes 2,750; Tax at 0.16 on day 20, 80,000, becomes 88,000. Wealth Interest's 0.005 of
  * 100,000 held on day 20, 500, stays 500: the gold held is tied to no city. With no citizen in a Treasurer city, Pax is
  * 2,500. CONTROL: without Economic Zones, Pax is 2,500. Prints "TREASURER SHARE".
  */
@@ -357,7 +357,7 @@ bool FCataclysmEmpireTreeTreasurerShareTest::RunTest(const FString&)
 	FCataclysmEmpireTreePlayerBonuses Bonuses;
 	Bonuses.GoldMoreFromTreasurerCities = 0.50f;
 	Bonuses.GoldPerThousandCitizensDaily = 5.0f;
-	Bonuses.GoldShareOfPopulationEveryTenDays = 0.16f;
+	Bonuses.GoldShareOfPopulationEveryTwentyDays = 0.16f;
 	Bonuses.GoldInterestEveryTwentyDays = 0.005f;
 	Bonuses.GoldInterestCap = 5000.0f;
 	FCataclysmEmpireTreePlayerBonuses NoZones = Bonuses;
@@ -370,14 +370,14 @@ bool FCataclysmEmpireTreeTreasurerShareTest::RunTest(const FString&)
 	NoTreasurer.TreasurerCitizens = 0.0f;
 	NoTreasurer.TreasurerCities = 0;
 
-	const FCataclysmEmpireTreeDailyIncome Tenth = UCataclysmEmpireTree::DailyIncomeFor(Bonuses, State, 10, 100000, 1.0);
+	const FCataclysmEmpireTreeDailyIncome Tenth = UCataclysmEmpireTree::DailyIncomeFor(Bonuses, State, 20, 100000, 1.0);
 	const FCataclysmEmpireTreeDailyIncome Twentieth =
 		UCataclysmEmpireTree::DailyIncomeFor(Bonuses, State, 20, 100000, 1.0);
 	const FCataclysmEmpireTreeDailyIncome Outside =
 		UCataclysmEmpireTree::DailyIncomeFor(Bonuses, NoTreasurer, 10, 100000, 1.0);
 	const FCataclysmEmpireTreeDailyIncome Without =
 		UCataclysmEmpireTree::DailyIncomeFor(NoZones, State, 10, 100000, 1.0);
-	AddInfo(FString::Printf(TEXT("TREASURER SHARE: day 10 pax %lld tax %lld; day 20 interest %lld; no Treasurer citizen "
+	AddInfo(FString::Printf(TEXT("TREASURER SHARE: day 20 pax %lld tax %lld; day 20 interest %lld; no Treasurer citizen "
 								 "pax %lld; without Economic Zones pax %lld"),
 							Tenth.Pax, Tenth.Tax, Twentieth.Interest, Outside.Pax, Without.Pax));
 
@@ -392,7 +392,7 @@ bool FCataclysmEmpireTreeTreasurerShareTest::RunTest(const FString&)
 /**
  * The citizen share Economic Zones raises Pax and Tax by is counted from each Treasurer city's own population, not from
  * how many there are (T2, the coordinating session's ruling of 2026-11-21 asked for this test). Every city is emptied
- * but two: the first holds 1,000 citizens and the second 3,000, so the run holds 4,000. Tax Collection at 0.16 on day 10
+ * but two: the first holds 1,000 citizens and the second 3,000, so the run holds 4,000. Tax Collection at 0.16 on day 20
  * pays 640 without Economic Zones; with its 0.50 "more": the second alone a Treasurer city, a share of 3/4, 640 x 1.375
  * = 880; the first alone, 1/4, 640 x 1.125 = 720; both, the whole, 640 x 1.50 = 960. A share by the count of cities
  * would give the first and the second alone the same figure. CONTROL: without Economic Zones, 640. Prints "TREASURER
@@ -423,12 +423,12 @@ bool FCataclysmEmpireTreeTreasurerTwoCitiesTest::RunTest(const FString&)
 
 	FCataclysmEmpireTreePlayerBonuses Bonuses;
 	Bonuses.GoldMoreFromTreasurerCities = 0.50f;
-	Bonuses.GoldShareOfPopulationEveryTenDays = 0.16f;
+	Bonuses.GoldShareOfPopulationEveryTwentyDays = 0.16f;
 	FCataclysmEmpireTreePlayerBonuses NoZones = Bonuses;
 	NoZones.GoldMoreFromTreasurerCities = 0.0f;
 	auto TaxNow = [Run](const FCataclysmEmpireTreePlayerBonuses& Paying)
 	{
-		return UCataclysmEmpireTree::DailyIncomeFor(Paying, UCataclysmEmpireTree::EmpireStateFor(*Run), 10, 0, 1.0).Tax;
+		return UCataclysmEmpireTree::DailyIncomeFor(Paying, UCataclysmEmpireTree::EmpireStateFor(*Run), 20, 0, 1.0).Tax;
 	};
 
 	Cities[1].Upgrades = { Bought(TreasurerGold) };

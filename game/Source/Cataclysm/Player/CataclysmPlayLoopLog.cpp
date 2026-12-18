@@ -358,6 +358,25 @@ FString FCataclysmPlayLoopLog::BailoutLine(const UCataclysmEmpireRun* Run, int32
 						   *ACataclysmDroppedItem::GoldAmountText(Fee), *ACataclysmDroppedItem::GoldAmountText(Held));
 }
 
+FString FCataclysmPlayLoopLog::TreasuryGuardLine(const UCataclysmEmpireRun* Run, int32 CityId, int64 Fee, int64 Held,
+												 bool bPaid)
+{
+	const FString City = CataclysmPlayLoopLog::CityName(Run, CityId);
+	if (bPaid)
+	{
+		return FString::Printf(TEXT("Treasury Guard paid %s gold to restore %s's defence; %s gold held"),
+							   *ACataclysmDroppedItem::GoldAmountText(Fee), *City, *ACataclysmDroppedItem::GoldAmountText(Held));
+	}
+	if (Held < 0)
+	{
+		return FString::Printf(TEXT("Treasury Guard did not restore %s: its fee is %s gold and nothing holds a balance to "
+									"pay it from"),
+							   *City, *ACataclysmDroppedItem::GoldAmountText(Fee));
+	}
+	return FString::Printf(TEXT("Treasury Guard did not restore %s: its fee is %s gold and %s is held"), *City,
+						   *ACataclysmDroppedItem::GoldAmountText(Fee), *ACataclysmDroppedItem::GoldAmountText(Held));
+}
+
 FString FCataclysmPlayLoopLog::BribeLine(int32 DungeonId, int64 Fee, int64 Held)
 {
 	return FString::Printf(TEXT("Bribery reset dungeon %d's timer for %s gold; %s gold held"), DungeonId,
@@ -585,6 +604,11 @@ FString FCataclysmPlayLoopLog::ForgeCleanseLine(const FString& ItemName, int64 G
 FString FCataclysmPlayLoopLog::ForgeDismantleLine(const FString& ItemName, const FString& Given, int32 Day)
 {
 	return FString::Printf(TEXT("dismantled %s into %s; no gold and no days, day %d"), *ItemName, *Given, Day);
+}
+
+FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const FString& Taught)
+{
+	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
 }
 
 FString FCataclysmPlayLoopLog::ForgeSoulForgeLine(const FString& ItemName, int32 FromLevel, int32 ToLevel)

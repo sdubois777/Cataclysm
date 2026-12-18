@@ -409,6 +409,24 @@ public:
 	bool bGlancesBetweenFirstTwo = false;
 
 	/**
+	 * Carry `Firer` along with this shot on its way out, and never bring the shot back: Emberhurl's skill enchantment
+	 * (DEM-GAX-S-1, accepted by the coordinating session 2026-12-14), "Emberhurl carries you with the greataxe: you travel
+	 * its 12 meters with it through the line and land where it turns, and it does not come back". Called by
+	 * `UCataclysmProjectileSkill` just after `Fire`.
+	 *
+	 * THE SHOT DOES NOT RETURN, so it ends where a returning shot would have turned. EACH SUB-STEP OF ITS FLIGHT MOVES THE
+	 * FIRER BY THE SAME DISTANCE ALONG THE GROUND, swept, so a wall stops the firer (`UCataclysmMovement::MoveWithoutSticking`),
+	 * and through enemy bodies for the whole carry (`ACataclysmCharacterBase::SetMovesThroughHostiles`). When the shot
+	 * ends, however it ends, the carry ends there: the firer's bodies are solid again and it is stepped out of any body it
+	 * stands inside, back toward where the carry began. A firer that is not a character is carried the same way but never
+	 * passes through bodies. Nothing for a null firer.
+	 */
+	void CarryItsFirer(AActor* Firer);
+
+	/** Whether this shot is carrying its firer now. Read by the firing skill and by tests. */
+	bool IsCarryingItsFirer() const { return Carried.IsValid() && !bFinished; }
+
+	/**
 	 * Fly round the thrower on a circle instead of flying out: Skirmish's skill enchantment (WAR-SW-S-2, accepted by the
 	 * coordinating session 2026-12-13), "Your Skirmish's sword circles you at 3 meters for 4 seconds instead of flying,
 	 * striking each enemy it passes once every 0.5 seconds". Set by `UCataclysmProjectileSkill` just after `Fire`.
@@ -1294,6 +1312,16 @@ private:
 
 	/** Whether it turns round at the far end. */
 	bool bWillReturn = false;
+
+	/** The firer `CarryItsFirer` carries, and where the carry began. */
+	TWeakObjectPtr<AActor> Carried;
+	FVector CarriedFrom = FVector::ZeroVector;
+
+	/** Move the carried firer by `Delta` along the ground, on the shot's way out. */
+	void CarryBy(const FVector& Delta);
+
+	/** End the carry: bodies solid again, and the firer stepped out of any it stands inside. */
+	void SetDownWhatItCarries();
 
 	/** What one hit deals, as a percent of the caster's weapon damage. */
 	float DamagePercent = 0.0f;

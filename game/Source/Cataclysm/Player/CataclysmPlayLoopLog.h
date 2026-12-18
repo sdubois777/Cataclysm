@@ -159,6 +159,13 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString BailoutLine(const UCataclysmEmpireRun* Run, int32 CityId, int64 Fee, int64 Held, bool bPaid);
 
 	/**
+	 * Treasury Guard's restore every 30 days (the owner's text of 2026-12-17). Paid: "Treasury Guard paid 100,000 gold to
+	 * restore Outpost (-3,0)'s defence; 12,345 gold held". Not paid: "Treasury Guard did not restore Outpost (-3,0): its
+	 * fee is 100,000 gold and 40,000 is held", or "and nothing holds a balance to pay it from" when `Held` is below zero.
+	 */
+	static FString TreasuryGuardLine(const UCataclysmEmpireRun* Run, int32 CityId, int64 Fee, int64 Held, bool bPaid);
+
+	/**
 	 * Bribery reset a dungeon's timer (issue #2741 slice 9, V12 to V14): "Bribery reset dungeon 7's timer for 20,000
 	 * gold; 342 gold held".
 	 */
@@ -341,6 +348,14 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 * `UCataclysmForgeCraft::Dismantle`, after the piece left the bag and what it gave joined it.
 	 */
 	static FString ForgeDismantleLine(const FString& ItemName, const FString& Given, int32 Day);
+
+	/**
+	 * What the forge taught, said after the dismantle's line or after the empire tree's affix nodes' line: "learned at the
+	 * forge from Masterful Helm of Warding: Flat life to tier 3, Flat armor to tier 1". Crafting slice 3, issue #2919. Said
+	 * by `UCataclysmForgeCraft::Dismantle` and by `UCataclysmForgeCraft::DoItemCraft` when Apprentice Smith's raise reached
+	 * a tier not learned, only when anything was learned; `Taught` is `UCataclysmForge::TaughtText`.
+	 */
+	static FString ForgeLearnedLine(const FString& ItemName, const FString& Taught);
 
 	/**
 	 * The Soul Forge's second level, said after the upgrade's own line: "The Soul Forge raised Quality Helm two levels,

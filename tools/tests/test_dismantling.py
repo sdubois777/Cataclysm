@@ -5,7 +5,7 @@ the plan of selling and dismantling, sections 6 to 8, and D1 to D5.
 
   1. the yields are the ruled tables: fragments 0.06 to Masterful then 0.1, 0.2, 0.4, 0.8 (N4); Dust 0.02 a socket
      (N5); base stones 0.025 to Masterful then 0.05, 0.1, 0.2, 0.4 (section 8); Salvage Protocol 2.5% a point (N6) and
-     Disassembly Expert 20% from Superb up (N7, O4); the salt "DISM" (D5);
+     Disassembly Expert 20% from Masterful up (N7; the owner's text of 2026-12-17); the salt "DISM" (D5);
   2. the two nodes raise the three drawn yields and never the refund;
   3. the craft goes through `DoItemCraft` with no gold and no days (D2), draws from the item as it stood and the run's
      day before anything moves (D5), and reads the player's own magic find (D3); since #2849 it asks no room (D4 was
@@ -78,7 +78,7 @@ def test_the_yields_are_the_ruled_tables() -> None:
     assert constant("DismantleDustPerSocket") == "0.02f", "N5"
     assert constant("SalvageProtocolIncreasePerPoint") == "0.025f", "N6"
     assert constant("DisassemblyExpertIncrease") == "0.20f", "N7"
-    assert constant("DisassemblyExpertLowestRarity") == "ECataclysmRarity::Superb", "O4"
+    assert constant("DisassemblyExpertLowestRarity") == "ECataclysmRarity::Masterful", "the owner's text of 2026-12-17"
     salt = int(constant("DismantleSalt"), 16)
     assert salt.to_bytes(4, "big") == b"DISM", "D5"
 
@@ -92,8 +92,8 @@ def test_the_nodes_raise_the_drawn_yields_and_never_the_refund() -> None:
     refund = plan[plan.index("Out.RefundFromLevel ="):plan.index("Out.bPossible = true;")]
     assert "Raised" not in refund and "Increase" not in refund, "the refund is raised by the nodes, which was ruled against"
     increase = flat(body(code(FORGE_CPP), "float UCataclysmForge::DismantleIncreaseFor("))
-    assert "FMath::Max(0.0f, SalvageIncrease) + (bSuperbOrAbove ? FMath::Max(0.0f, DisassemblyIncrease) : 0.0f)" in increase, (
-        "the two nodes are not added, Disassembly Expert from Superb up")
+    assert "FMath::Max(0.0f, SalvageIncrease) + (bMasterfulOrAbove ? FMath::Max(0.0f, DisassemblyIncrease) : 0.0f)" in increase, (
+        "the two nodes are not added, Disassembly Expert from Masterful up")
 
 
 def test_the_craft_is_instant_draws_from_the_item_and_day_and_checks_for_room_first() -> None:
@@ -111,7 +111,10 @@ def test_the_craft_is_instant_draws_from_the_item_and_day_and_checks_for_room_fi
 
 def test_a_piece_records_where_it_arrived_and_the_seed_text_adds_it_only_when_known() -> None:
     drop = flat(code(DROP_CPP))
-    assert ("OutItem.GearLevel = GearLevelGateFor(GearRarityTable, Rarity); OutItem.GearLevelAtDrop = OutItem.GearLevel; "
+    # THE LEVEL IT ARRIVES AT follows the tier since the owner's ruling of 2026-12-16 (`ArrivalGearLevel`), and a rarity
+    # given exactly arrives at its gate; either way the level is the one recorded.
+    assert ("OutItem.GearLevel = LowestRarity == HighestRarity ? GearLevelGateFor(GearRarityTable, Rarity) "
+            ": ArrivalGearLevel(GearRarityTable, Rarity, RollsRarityAt); OutItem.GearLevelAtDrop = OutItem.GearLevel; "
             "OutItem.TierAtDrop = FMath::Max(1, DifficultyTier);") in drop, "a drop does not record where it arrived"
     character = flat(code(CHARACTER_CPP))
     for who in ("Chosen", "Starting"):
@@ -127,7 +130,7 @@ def test_the_two_nodes_are_built_and_the_screen_offers_no_dismantle_it_cannot_ta
     assert gen.EMPIRE_TREE_BUILT.get("Salvage Protocol") == 2848 and gen.EMPIRE_TREE_BUILT.get("Disassembly Expert") == 2848
     assert "Salvage Protocol" not in gen.EMPIRE_TREE_REFUSED and "Disassembly Expert" not in gen.EMPIRE_TREE_REFUSED
     assert gen.EMPIRE_TREE_EFFECTS["Salvage Protocol"] == [("DismantleMaterialsIncreased", 0.025)]
-    assert gen.EMPIRE_TREE_EFFECTS["Disassembly Expert"] == [("DismantleMaterialsIncreasedSuperbAndAbove", 0.20)]
+    assert gen.EMPIRE_TREE_EFFECTS["Disassembly Expert"] == [("DismantleMaterialsIncreasedMasterfulAndAbove", 0.20)]
     label = flat(body(code(LAYOUT_CPP), "FString UCataclysmForgeLayout::DismantleLabelFor("))
     assert "if (bWorn || Item.Base.IsNone() || Item.bMadeAtCreation" in label, (
         "the screen offers a dismantle for a worn piece or the weapon made at creation")

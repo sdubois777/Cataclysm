@@ -247,7 +247,8 @@ bool FCataclysmEmpireTreeScreenWordsTest::RunTest(const FString&)
 	TestEqual(TEXT("**a capstone's line names its three options, which was chosen, and what each does**"), CapstoneLine,
 			  FString(TEXT("Foundations of the Empire (The centre, 1 of 1): Choose one empire-wide capstone as you enter "
 						   "Tier 1. Options: 1 The Aegis of Hope: Your Outposts have 50% increased defenses. 2 The Delver "
-						   "(chosen): Reduces the number of days to clear a dungeon by 5, to a minimum of 1. 3 The Hoarder: "
+						   "(chosen): Reduces the number of days to clear a dungeon by 5, to a minimum of half the dungeon's "
+						   "floors. 3 The Hoarder: "
 						   "Magic Find increased by 25% and loot quantity by 100%.")));
 
 	// EVERY CAPSTONE IN THE TABLE: each option's description is in its line. Four centre capstones, three options each.

@@ -868,6 +868,7 @@ bool FCataclysmSaveApply::RunInto(const UCataclysmRunSave& Record, UCataclysmEmp
 	// AND WHAT THE EMPIRE UPGRADE TREE'S EVENT RULES COUNT. Issue #2741 slice 3b, run record version 9.
 	Run.ClearsSinceLastSurge = Record.ClearsSinceLastSurge;
 	Run.CitiesReclaimed = Record.CitiesReclaimed;
+	Run.ReclaimedCityIds = Record.ReclaimedCityIds;
 	Run.bSanctuaryLastStandSpent = Record.bSanctuaryLastStandSpent;
 	// AND SCOUT PARTIES' AND BRIBERY'S, run record version 15. Issue #2741 slice 9.
 	Run.BonusDungeonsCleared = Record.BonusDungeonsCleared;
@@ -995,6 +996,8 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	State->SetOwnGoldOwed(Record.GoldOwed, Record.GoldOwedEachDay); // And its own debt. Issue #2741 slice 6e.
 	State->SetOwnGoldSpentOnCityUpgrades(Record.GoldSpentOnCityUpgrades); // And Reinvestment's count. Slice 9.
 	State->SetOwnGoldSpentAtTheForge(Record.GoldSpentAtTheForge); // And Treasury Synergy's. #47 slice F6a.
+	State->SetOwnLearnedAffixTiers(Record.LearnedAffixTiers); // And its own learned affixes. Issue #2919.
+	State->SetOwnLearnedEnchantments(Record.LearnedEnchantments); // And its own learned enchantments (slice 4).
 	// A load's: a Solo Self-Found character's own empire upgrade points and tree. Issue #2741 slice 1c.
 	State->SetOwnEmpireTree(Record.PrivateEmpireUpgradePoints, Record.PrivateEmpireTree);
 	// And a retired node's points back to its bank, free (the coordinating session, 2026-12-06).

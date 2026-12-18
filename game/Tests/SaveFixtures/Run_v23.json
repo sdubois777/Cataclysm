@@ -369,6 +369,7 @@
 			"TheReaperSecondsOnFloor": 7.5,
 			"CorruptedStalkerSecondsOnFloor": 41.25,
 			"ConsumptionDoubleSecondsOnFloor": 22.5,
+			"FloorSecondsOnThisFloor": 187.25,
 			"bQuarantineBroken": true,
 			"QuarantinePatches": [
 				{
@@ -823,6 +824,9 @@
 	"WalkSeedMask": 12345,
 	"ClearsSinceLastSurge": 3,
 	"CitiesReclaimed": 1,
+	"ReclaimedCityIds": [
+		7
+	],
 	"bSanctuaryLastStandSpent": true,
 	"BonusDungeonsCleared": 2,
 	"bBribedThisSurge": true,

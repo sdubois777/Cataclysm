@@ -76,12 +76,15 @@ def test_the_tables_walk_and_floor_nodes_are_the_simulations_explorer_preset() -
     assert math.isclose(share, TREE_EXPLORER_AS_DESIGNED.run_days_mult, rel_tol=1e-9), (
         f"the table's share nodes leave {share:.6f} of a walk; the simulation's preset {TREE_EXPLORER_AS_DESIGNED.run_days_mult:.6f}")
 
-    (haste, effect), = effects_of("WalkDaysFewerPerActiveType")
-    assert haste == "Sovereign's Haste"
-    assert effect[1] * points[haste] == TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type
-    assert effect[4] == TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type_cap
+    # SOVEREIGN'S HASTE WAS THE ONE PER-TYPE DAY ROW until the owner's edit of 2026-12-17 made it an experience node
+    # (slice 5 builds it as the character's experience); the table has no such row and the preset no such days.
+    assert effects_of("WalkDaysFewerPerActiveType") == []
+    assert gen.EMPIRE_TREE_EFFECTS["Sovereign's Haste"] == [("ExperiencePerActiveType", 0.02)]
+    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type == 0.0
+    assert TREE_EXPLORER_AS_DESIGNED.run_days_flat_per_type_cap == 0.0
 
-    # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring and Exclusionary Mapping. The
+    # THE FLAT FLOOR NODES OF THE EXPLORER BRANCH at full: Architect of Greed, Deep Boring, Charted Shortcuts and
+    # Collapsed Passages; Exclusionary Mapping until 2026-12-17, an experience node since. The
     # Collector's Decree is a capstone option and Architectural Insight counts Architect points; the preset, a pure
     # Explorer build, holds neither (config.py, beside `TREE_EXPLORER_AS_DESIGNED`).
     branch = sum(effect[1] * points[name] for name, effect in effects_of("FloorsAdded") if name in points)
@@ -90,6 +93,43 @@ def test_the_tables_walk_and_floor_nodes_are_the_simulations_explorer_preset() -
     (depths, effect), = effects_of("FloorsAddedPerActiveType")
     assert depths == "Infinite Depths"
     assert effect[1] * points[depths] == TREE_EXPLORER_AS_DESIGNED.floor_delta_per_type
+
+
+def test_tactical_entry_halves_the_roll_before_the_floors_are_moved_and_not_the_walk() -> None:
+    """THE OWNER, 2026-12-17: "it's reduced to half before any floor addition/subtractions." So the halving sits
+    between the roll and `Rolled`, which the city's and the tree's floors are added to, and a Fallen City dungeon's
+    natural depth is halved before the tree's floors are added. The walk no longer halves anything."""
+    surge = code(EMPIRE / "CataclysmSurge.cpp")
+    make = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(")
+    halved = make.find("HalvedByTacticalEntry(Dungeon.Floors, HalveFloorsFrom)")
+    rolled = make.find("const int32 Rolled = Dungeon.Floors;")
+    deeper = make.find("const int32 Deeper")
+    assert 0 <= halved < rolled < deeper, (halved, rolled, deeper)
+    fallen = body(surge, "FCataclysmDungeon UCataclysmSurgeScheduler::MakeFallenCityDungeon(")
+    assert "HalvedByTacticalEntry(FMath::Max(Absorbed, Spec.LeastFloors), HalveFloorsFrom)" in fallen
+    assert "Dungeon.UpgradeFloors = Dungeon.Floors - Natural;" in fallen
+    # "50 AND ABOVE": AT THE THRESHOLD, the owner's answer.
+    rule = body(surge, "int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveFloorsFrom)")
+    assert "Floors >= HalveFloorsFrom" in rule and "DivideAndRoundUp(Floors, 2)" in rule, rule
+    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
+                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
+    assert "HalveFloorsFrom" not in walk, "the walk still halves for Tactical Entry"
+
+
+def test_every_reduced_walk_is_held_at_half_the_base_depth() -> None:
+    """THE OWNER, 2026-12-17: "You can still lower the amount of floors below that, but not the run time." The minimum
+    is half the base depth, rounded up, and the walk is held to it with or without a walk node; the Cow Level, which
+    cannot be reduced, and The Last Stand's one day are the two returns before it."""
+    walk = body(code(EMPIRE / "CataclysmEmpireRun.cpp"),
+                "float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const")
+    assert "const float Minimum = Dungeon.MinimumWalkDays();" in walk
+    assert walk.count("FMath::Max(Minimum,") == 2, walk
+    assert "FMath::Max(1.0f, Days)" not in walk
+    surge = code(EMPIRE / "CataclysmSurge.cpp")
+    minimum = body(surge, "float FCataclysmDungeon::MinimumWalkDays() const")
+    assert "FMath::CeilToFloat(0.5f * static_cast<float>(BaseFloors())" in minimum, minimum
+    base = body(surge, "int32 FCataclysmDungeon::BaseFloors() const")
+    assert "Floors - UpgradeFloors" in base and "Arenas.Num()" in base, base
 
 
 def test_the_game_mode_charges_the_runs_effective_walk() -> None:

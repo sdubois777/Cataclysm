@@ -12,7 +12,8 @@ WHAT IS CHECKED:
      gold back if the piece cannot be taken;
   2. neither the merchant nor its screen reads the bag's slot array: no `GetSlots`, no `.Slots`, only `ItemAt`,
      `RemoveItemAt` and `SlotCount`;
-  3. the price is the tier's pile with no floor's bonus: `GoldPileMean(..., DifficultyTier, 1)`;
+  3. the price is the same at every difficulty tier, by the owner's ruling of 2026-12-17: `SellValueOf` takes only the
+     piece, and neither it, the sale nor the screen reads a difficulty tier or a gold pile;
   4. the empire map's "Merchant" button and the screen's Close call `ToggleMerchant`, and the controller counts the
      merchant's screen among the full screens.
 """
@@ -66,9 +67,14 @@ def test_the_bag_is_read_only_through_the_inventory_components_functions() -> No
     assert "UCataclysmInventoryComponent::SlotCount" in pieces and "Bag->ItemAt(Cell)" in pieces
 
 
-def test_the_price_is_the_tiers_pile_with_no_floor_bonus() -> None:
-    pile = body(code(MERCHANT), "double UCataclysmMerchant::PileGoldAt(")
-    assert "GoldPileMean(UCataclysmDropRoll::LoadGoldTable(), DifficultyTier, 1)" in pile
+def test_the_price_is_the_same_at_every_difficulty_tier() -> None:
+    price = body(code(MERCHANT), "int64 UCataclysmMerchant::SellValueOf(const FCataclysmItem& Item)")
+    sell = body(code(MERCHANT), "bool UCataclysmMerchant::Sell(")
+    assert "const int64 Price = SellValueOf(Item);" in sell, "the sale must charge the price SellValueOf gives"
+    for name, text in (("SellValueOf", price), ("Sell", sell), (SCREEN.name, code(SCREEN))):
+        for tiered in ("DifficultyTier", "TierIn(", "GoldPile", "PileGold", "GoldScaleFor"):
+            assert tiered not in text, f"{name} reads {tiered}: the price is the same at every difficulty tier"
+    assert code(SCREEN).count("UCataclysmMerchant::SellValueOf(") == 3, "the screen shows the price in three places"
 
 
 def test_the_button_and_the_close_reach_the_controller() -> None:

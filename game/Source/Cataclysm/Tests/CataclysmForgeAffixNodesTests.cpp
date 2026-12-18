@@ -32,7 +32,7 @@
  * session on 2026-11-25 (the C3/C4 detail as written, D1 to D4).
  *
  * Master's Workshop draws a roll the forge draws (a reroll's, a Deterministic Affix's, Rough Draft's affix's) from 0.02 a
- * point up to 1, and Precision Crafting's own draw (3% a point) from 0.75 up, the higher of the two. Once a craft has
+ * point up to 1, and Precision Crafting's own draw (3% a point) from 0.90 up, the higher of the two. Once a craft has
  * changed the item, in this order, each on a draw of its own from the item as it stood and the day: Rough Draft (5% a
  * point) adds one affix on a free slot whose side has room, at the drop's best tier for the run; Apprentice Smith (1% a
  * point) raises one affix below tier 7 a tier, its roll kept; Quality Materials (5% a point) makes one affix's roll its
@@ -167,13 +167,18 @@ namespace CataclysmForgeAffixNodesTest
 	bool TestClass::RunTest(const FString& Parameters)
 
 // --------------------------------------------------------------------------------------------------------------------
-// A1. The tree gives the five nodes' figures.
+// A1. The tree gives the four nodes' figures, and Rough Draft, refused since 2026-12-17, gives nothing.
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * Read through the generated tables, each node at its full points: Precision Crafting 0.45, Master's Workshop 0.30,
- * Quality Materials 0.50, Apprentice Smith 0.10, Rough Draft 0.40. CONTROL: none held gives nought. Prints "TREE AFFIX".
+ * Quality Materials 0.50, Apprentice Smith 0.10. Rough Draft (0.40) gave a figure too until the owner's edit of
+ * 2026-12-17 gave it a text that needs a fifth affix; refused, held at full points it gives nothing. Apprentice Smith was
+ * refused the same way, for learned affix tiers, until crafting slice 3 (issue #2919) built them; this test was named
+ * "...TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone" until then. CONTROL: none held gives nought. Prints
+ * "TREE AFFIX".
  */
-CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest, "Cataclysm.ForgeAffixNodes.TheFiveNodesGiveTheirFigures")
+CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest,
+	"Cataclysm.ForgeAffixNodes.TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
@@ -194,46 +199,48 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest, "Cataclysm.ForgeAf
 	const FCataclysmEmpireTreePlayerBonuses None = With({});
 	const FCataclysmEmpireTreePlayerBonuses All = With({{PrecisionCrafting, 15}, {MastersWorkshop, 15},
 		{QualityMaterials, 10}, {ApprenticeSmith, 10}, {RoughDraft, 8}});
-	AddInfo(FString::Printf(TEXT("TREE AFFIX: all held: top quarter %.3f, floor %.3f, maxed %.3f, tier raised %.3f, added "
+	AddInfo(FString::Printf(TEXT("TREE AFFIX: all held: top tenth %.3f, floor %.3f, maxed %.3f, tier raised %.3f, added "
 								 "%.3f; none held %.2f %.2f %.2f %.2f %.2f"),
-							All.AffixRollTopQuarterChance, All.AffixRollFloor, All.AffixRollMaxedChance,
-							All.AffixTierRaisedChance, All.AffixAddedChance, None.AffixRollTopQuarterChance,
+							All.AffixRollTopTenthChance, All.AffixRollFloor, All.AffixRollMaxedChance,
+							All.AffixTierRaisedChance, All.AffixAddedChance, None.AffixRollTopTenthChance,
 							None.AffixRollFloor, None.AffixRollMaxedChance, None.AffixTierRaisedChance,
 							None.AffixAddedChance));
 
-	TestEqual(TEXT("**Precision Crafting: 3% a point, 45%**"), All.AffixRollTopQuarterChance, 0.45f, 0.0001f);
+	TestEqual(TEXT("**Precision Crafting: 3% a point, 45%**"), All.AffixRollTopTenthChance, 0.45f, 0.0001f);
 	TestEqual(TEXT("**Master's Workshop: 0.02 a point, 0.30**"), All.AffixRollFloor, 0.30f, 0.0001f);
 	TestEqual(TEXT("**Quality Materials: 5% a point, 50% (the ruling of 2026-11-25)**"), All.AffixRollMaxedChance, 0.5f,
 			  0.0001f);
-	TestEqual(TEXT("**Apprentice Smith: 1% a point, 10%**"), All.AffixTierRaisedChance, 0.10f, 0.0001f);
-	TestEqual(TEXT("**Rough Draft: 5% a point, 40%**"), All.AffixAddedChance, 0.40f, 0.0001f);
+	TestEqual(TEXT("**Apprentice Smith: 1% a point, 10%, built again by crafting slice 3 (#2919)**"),
+			  All.AffixTierRaisedChance, 0.10f, 0.0001f);
+	TestEqual(TEXT("**Rough Draft, refused since 2026-12-17: nothing**"), All.AffixAddedChance, 0.0f);
 	TestTrue(TEXT("CONTROL: none held changes nothing"),
-			 None.AffixRollTopQuarterChance == 0.0f && None.AffixRollFloor == 0.0f && None.AffixRollMaxedChance == 0.0f
+			 None.AffixRollTopTenthChance == 0.0f && None.AffixRollFloor == 0.0f && None.AffixRollMaxedChance == 0.0f
 				 && None.AffixTierRaisedChance == 0.0f && None.AffixAddedChance == 0.0f);
 	return true;
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// A2. A roll: from the floor up, and from 0.75 up on Precision Crafting's draw; the default is the draw itself.
+// A2. A roll: from the floor up, and from 0.90 up on Precision Crafting's draw; the default is the draw itself.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * The default rolls return each draw exactly. A floor of 0.3 places a draw of 0.5 at 0.65; a top quarter that always
- * lands places it at 0.875, with or without the floor (the higher of the two). At 45%, the draw lands on some seeds and
+ * The default rolls return each draw exactly. A floor of 0.3 places a draw of 0.5 at 0.65; a top tenth that always
+ * lands places it at 0.95 ("top 10%", the owner's text of 2026-12-17; the top quarter's 0.875 until then), with or
+ * without the floor (the higher of the two). At 45%, the draw lands on some seeds and
  * not others, and on about 45 of 100 (40 to 50 over 2,000 seeds). A reroll's roll is the bare draw with no node, and the
  * floor's placing of it with Master's Workshop. Prints "ROLLS".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRollsTest,
-	"Cataclysm.ForgeAffixNodes.ARollIsDrawnFromTheFloorUpAndOnPrecisionCraftingsDrawFromThreeQuartersUp")
+	"Cataclysm.ForgeAffixNodes.ARollIsDrawnFromTheFloorUpAndOnPrecisionCraftingsDrawFromNineTenthsUp")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	FCataclysmForgeRolls Floor;
 	Floor.Floor = 0.3f;
 	FCataclysmForgeRolls Always;
-	Always.TopQuarterChance = 1.0f;
+	Always.TopTenthChance = 1.0f;
 	FCataclysmForgeRolls Both = Floor;
-	Both.TopQuarterChance = 1.0f;
+	Both.TopTenthChance = 1.0f;
 	FCataclysmForgeRolls Precision = Floor;
-	Precision.TopQuarterChance = 0.45f;
+	Precision.TopTenthChance = 0.45f;
 
 	bool bDefaultExact = true;
 	for (const float Draw : {0.0f, 0.123f, 0.5f, 0.999f})
@@ -245,7 +252,7 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRollsTest,
 	int32 SeedMisses = INDEX_NONE;
 	for (int32 Seed = 1; Seed <= 2000; ++Seed)
 	{
-		const bool bLands = Precision.TopQuarterLands(Seed);
+		const bool bLands = Precision.TopTenthLands(Seed);
 		Landed += bLands ? 1 : 0;
 		SeedLands = bLands && SeedLands == INDEX_NONE ? Seed : SeedLands;
 		SeedMisses = !bLands && SeedMisses == INDEX_NONE ? Seed : SeedMisses;
@@ -263,11 +270,11 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRollsTest,
 	TestTrue(TEXT("CONTROL: the default rolls return each draw exactly"), bDefaultExact);
 	TestEqual(TEXT("**Master's Workshop: 0.5 drawn from 0.3 up is 0.65**"), Floor.Shape(0.5f, 7), 0.65f, 0.0001f);
 	TestEqual(TEXT("and a draw of 0 is the floor"), Floor.Shape(0.0f, 7), 0.3f, 0.0001f);
-	TestEqual(TEXT("**Precision Crafting landed: 0.5 drawn from 0.75 up is 0.875**"), Always.Shape(0.5f, 7), 0.875f, 0.0001f);
-	TestEqual(TEXT("the higher of the two floors"), Both.Shape(0.5f, 7), 0.875f, 0.0001f);
+	TestEqual(TEXT("**Precision Crafting landed: 0.5 drawn from 0.90 up is 0.95**"), Always.Shape(0.5f, 7), 0.95f, 0.0001f);
+	TestEqual(TEXT("the higher of the two floors"), Both.Shape(0.5f, 7), 0.95f, 0.0001f);
 	if (TestTrue(TEXT("at 45%, a seed it lands on and one it misses"), SeedLands != INDEX_NONE && SeedMisses != INDEX_NONE))
 	{
-		TestEqual(TEXT("landed: from 0.75 up"), Precision.Shape(0.5f, SeedLands), 0.875f, 0.0001f);
+		TestEqual(TEXT("landed: from 0.90 up"), Precision.Shape(0.5f, SeedLands), 0.95f, 0.0001f);
 		TestEqual(TEXT("missed: from the floor up"), Precision.Shape(0.5f, SeedMisses), 0.65f, 0.0001f);
 	}
 	TestTrue(TEXT("its own draw lands on about 45 in 100"), Landed >= 800 && Landed <= 1000);
@@ -297,9 +304,9 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesDeterministicTest,
 	Floor.Floor = 0.3f;
 	const FCataclysmItem Item = Helm(3, {Affix(FlatBlock, 2, 0.5f)});
 	const FCataclysmForgeAffixChange Bare = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1);
 	const FCataclysmForgeAffixChange Floored = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000, FCataclysmForgePricing(), Floor);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1, FCataclysmForgePricing(), Floor);
 	AddInfo(FString::Printf(TEXT("DETERMINISTIC: bare %s roll %.4f; floored %s roll %.4f"),
 							Bare.bPossible ? TEXT("possible") : *Bare.Refusal, Bare.Roll,
 							Floored.bPossible ? TEXT("possible") : *Floored.Refusal, Floored.Roll));
@@ -678,11 +685,11 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 	Draft.AddedChance = 0.4f;
 	FCataclysmForgeRolls Both;
 	Both.Floor = 0.3f;
-	Both.TopQuarterChance = 0.45f;
+	Both.TopTenthChance = 0.45f;
 	FCataclysmForgeRolls FloorOnly;
 	FloorOnly.Floor = 0.3f;
 	FCataclysmForgeRolls TopOnly;
-	TopOnly.TopQuarterChance = 0.45f;
+	TopOnly.TopTenthChance = 0.45f;
 	FCataclysmForgeAffixNodesDone Done;
 	Done.Added = 1;
 	Done.AddedRow = FName(FlatArmor);
@@ -705,11 +712,11 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 	TestEqual(TEXT("CONTROL: none held, no words"), UCataclysmForge::AffixNodesChanceText(FCataclysmForgeAffixNodes()),
 			  FString());
 	TestEqual(TEXT("**both roll nodes**"), UCataclysmForge::RollsText(Both),
-			  FString(TEXT(" Its roll is drawn from 30 percent up, with a 45% chance from 75 percent up.")));
+			  FString(TEXT(" Its roll is drawn from 30 percent up, with a 45% chance from 90 percent up.")));
 	TestEqual(TEXT("the floor alone"), UCataclysmForge::RollsText(FloorOnly),
 			  FString(TEXT(" Its roll is drawn from 30 percent up.")));
 	TestEqual(TEXT("Precision Crafting alone"), UCataclysmForge::RollsText(TopOnly),
-			  FString(TEXT(" Its roll has a 45% chance to be drawn from 75 percent up.")));
+			  FString(TEXT(" Its roll has a 45% chance to be drawn from 90 percent up.")));
 	TestEqual(TEXT("CONTROL: neither, no words"), UCataclysmForge::RollsText(FCataclysmForgeRolls()), FString());
 	if (TestNotNull(TEXT("set-up: the affix table"), AffixTable))
 	{

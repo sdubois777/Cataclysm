@@ -2065,10 +2065,12 @@ bool FCataclysmOnlyALandedBlowIsAHitDealt::RunTest(const FString&)
 	TestEqual(TEXT("a tick restores nothing"),
 			  AbilitySystem->GetNumericAttribute(Health), 150.0f, 0.01f);
 
-	// AN EVADED BLOW. Every direct blow is evaded at 100, because the roll it is
-	// compared against is always below it.
+	// AN EVADED BLOW. Every direct blow is evaded with the roll pinned at 0. Until
+	// 2026-12-16 100 evasion alone did that, because every roll is below 100; since
+	// then evasion is capped at 60 where a blow meets it.
 	TargetSystem->SetNumericAttributeBase(
 		UCataclysmCombatAttributeSet::GetEvasionAttribute(), 100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll EvadesWhatItCan(0.0f);
 	TargetBefore = TargetSystem->GetNumericAttribute(Health);
 	Sent = static_cast<int32>(Events->HitsSent());
 	UCataclysmSkillEffects::ApplyHit(Character, Target, /*DamagePercent=*/100.0f);

@@ -25,6 +25,229 @@ FString UCataclysmForgeLayout::Title()
 	return TEXT("Cataclysmic Forge");
 }
 
+/**
+ * The crafting screen's tab and reason-row button prefixes. A NAMED NAMESPACE: the module is a unity build
+ * (`tools/tests/test_no_two_files_share_an_anonymous_helper.py`). Crafting slice 1, issue #2919.
+ */
+namespace CataclysmCraftTabNames
+{
+	const TCHAR* const TabPrefix = TEXT("CraftTab_");
+	const TCHAR* const UnavailablePrefix = TEXT("CraftUnavailable_");
+}
+
+/**
+ * What a piece's row and the item card draw. Crafting screen slice 2a. A NAMED NAMESPACE, for the unity build, as above.
+ */
+namespace CataclysmCraftPieces
+{
+	ECataclysmRarity RarityOf(const FCataclysmItem& Item)
+	{
+		// EVERYDAY FOR A PIECE NO RARITY DESCRIBES, the fallback the inventory screen draws with (`RarityOfCarried`).
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity);
+		return Rarity;
+	}
+
+	/** The base's slot, "Head" or "Weapon", from the item base table; empty for a base the table lacks. */
+	FString BaseSlotOf(const FCataclysmItem& Item)
+	{
+		const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+		const FCataclysmItemBaseRow* Row = (BaseTable != nullptr && !Item.Base.IsNone())
+			? BaseTable->FindRow<FCataclysmItemBaseRow>(Item.Base, TEXT("crafting screen piece"), /*bWarnIfRowMissing*/ false)
+			: nullptr;
+		return Row != nullptr ? Row->Slot : FString();
+	}
+
+	void Describe(const FCataclysmItem& Item, FCataclysmForgeEntry& Entry)
+	{
+		Entry.Name = UCataclysmForge::NameOf(Item, UCataclysmItemModifiers::LoadBaseTable(),
+											 UCataclysmDropRoll::LoadAffixTable());
+		// THE SLOT IT IS WORN IN, or for a carried piece the slot its base goes in, as the mocks' "Head +2" and "Boots +0".
+		const FString Slot = Entry.Target.bWorn ? UCataclysmGearSlots::DisplayName(Entry.Target.WornSlot) : BaseSlotOf(Item);
+		Entry.Where = Slot.IsEmpty() ? FString::Printf(TEXT("+%d"), Item.GearLevel)
+									 : FString::Printf(TEXT("%s +%d"), *Slot, Item.GearLevel);
+		Entry.Colour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), RarityOf(Item));
+	}
+
+	FCataclysmCraftLine Heading(const FString& Words)
+	{
+		FCataclysmCraftLine Line;
+		Line.Kind = ECataclysmCraftLineKind::Heading;
+		Line.Left = Words.ToUpper();
+		return Line;
+	}
+
+	FCataclysmCraftLine Line(const FString& Left, const FString& Right,
+							 ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line)
+	{
+		FCataclysmCraftLine Out;
+		Out.Kind = Kind;
+		Out.Left = Left;
+		Out.Right = Right;
+		return Out;
+	}
+}
+
+const TCHAR* UCataclysmForgeLayout::ConfirmIdleText = TEXT("Choose an action to see what it costs");
+const TCHAR* UCataclysmForgeLayout::CancelText = TEXT("Cancel");
+
+TArray<ECataclysmCraftTab> UCataclysmForgeLayout::CraftTabs()
+{
+	return {ECataclysmCraftTab::Forge, ECataclysmCraftTab::Enchanter, ECataclysmCraftTab::Jeweler,
+			ECataclysmCraftTab::Dismantle, ECataclysmCraftTab::Learned};
+}
+
+FString UCataclysmForgeLayout::TabName(ECataclysmCraftTab Tab)
+{
+	switch (Tab)
+	{
+	case ECataclysmCraftTab::Enchanter:
+		return TEXT("Enchanter");
+	case ECataclysmCraftTab::Jeweler:
+		return TEXT("Jeweler");
+	case ECataclysmCraftTab::Dismantle:
+		return TEXT("Dismantle");
+	case ECataclysmCraftTab::Learned:
+		return TEXT("Learned");
+	case ECataclysmCraftTab::Forge:
+	default:
+		return TEXT("Forge");
+	}
+}
+
+FName UCataclysmForgeLayout::TabButtonNameFor(ECataclysmCraftTab Tab)
+{
+	return FName(*(FString(CataclysmCraftTabNames::TabPrefix) + TabName(Tab)));
+}
+
+bool UCataclysmForgeLayout::TabForButton(FName ButtonName, ECataclysmCraftTab& OutTab)
+{
+	for (const ECataclysmCraftTab Tab : CraftTabs())
+	{
+		if (ButtonName == TabButtonNameFor(Tab))
+		{
+			OutTab = Tab;
+			return true;
+		}
+	}
+	return false;
+}
+
+TArray<ECataclysmCraftFamily> UCataclysmForgeLayout::FamiliesOn(ECataclysmCraftTab Tab)
+{
+	// THE MOCKS' GROUPING: the item's level, its affixes and its residue on the Forge; enchantments on the Enchanter, with
+	// damage types, which no mock placed and which change what a weapon deals as an enchantment does (a judgement);
+	// sockets and every combine, stones and gems, on the Jeweler; the dismantle on its own tab.
+	switch (Tab)
+	{
+	case ECataclysmCraftTab::Enchanter:
+		return {ECataclysmCraftFamily::Enchantments, ECataclysmCraftFamily::DamageTypes};
+	case ECataclysmCraftTab::Jeweler:
+		return {ECataclysmCraftFamily::Sockets, ECataclysmCraftFamily::Combine};
+	case ECataclysmCraftTab::Dismantle:
+		return {ECataclysmCraftFamily::Dismantle};
+	case ECataclysmCraftTab::Learned:
+		return {ECataclysmCraftFamily::Learned};
+	case ECataclysmCraftTab::Forge:
+	default:
+		return {ECataclysmCraftFamily::ItemLevel, ECataclysmCraftFamily::Affixes, ECataclysmCraftFamily::Residue};
+	}
+}
+
+ECataclysmCraftTab UCataclysmForgeLayout::TabOf(ECataclysmCraftFamily Family)
+{
+	for (const ECataclysmCraftTab Tab : CraftTabs())
+	{
+		if (FamiliesOn(Tab).Contains(Family))
+		{
+			return Tab;
+		}
+	}
+	return ECataclysmCraftTab::Forge;
+}
+
+FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
+{
+	switch (Family)
+	{
+	case ECataclysmCraftFamily::Affixes:
+		return TEXT("AFFIXES");
+	case ECataclysmCraftFamily::Residue:
+		return TEXT("RESIDUE");
+	case ECataclysmCraftFamily::Enchantments:
+		return TEXT("ENCHANTMENTS");
+	case ECataclysmCraftFamily::DamageTypes:
+		return TEXT("DAMAGE TYPES");
+	case ECataclysmCraftFamily::Sockets:
+		return TEXT("SOCKETS ON THIS PIECE");
+	case ECataclysmCraftFamily::Combine:
+		return TEXT("COMBINE (NO PIECE NEEDED)");
+	case ECataclysmCraftFamily::Dismantle:
+		return TEXT("DISMANTLE");
+	case ECataclysmCraftFamily::Learned:
+		// THE LEARNED TAB'S RIGHT COLUMN is the enchantments learned (`5_learned.png`); its affixes are in the middle.
+		return TEXT("ENCHANTMENTS LEARNED");
+	case ECataclysmCraftFamily::ItemLevel:
+	default:
+		return TEXT("ITEM LEVEL");
+	}
+}
+
+FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family, bool bHasChosen, bool bWorn)
+{
+	// A COMBINE NEEDS NO PIECE; every other family works on the piece chosen.
+	if (Family == ECataclysmCraftFamily::Combine)
+	{
+		return TEXT("You hold no upgrade stones or gems the forge can combine.");
+	}
+	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned. Dismantling teaches them (crafting
+	// slice 4), and the list is not drawn here yet: the crafting screen's next slice fills this column from
+	// `UCataclysmForgeCraft::LearnedEnchantmentListFor` (the coordinating session, 2026-12-17). The affixes learned are
+	// listed in the middle column (`LearnedAffixLinesFor`).
+	if (Family == ECataclysmCraftFamily::Learned)
+	{
+		return TEXT("Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here "
+					 "yet.");
+	}
+	if (!bHasChosen)
+	{
+		return TEXT("Choose a piece on the left first.");
+	}
+	switch (Family)
+	{
+	case ECataclysmCraftFamily::Affixes:
+		return TEXT("The forge offers no affix craft for this piece.");
+	case ECataclysmCraftFamily::Residue:
+		return TEXT("No residue tool applies to this piece.");
+	case ECataclysmCraftFamily::Enchantments:
+		return TEXT("The forge offers no enchantment craft for this piece.");
+	case ECataclysmCraftFamily::DamageTypes:
+		return TEXT("No damage-type craft is open to this piece.");
+	case ECataclysmCraftFamily::Sockets:
+		return TEXT("The forge offers no socket craft for this piece.");
+	case ECataclysmCraftFamily::Dismantle:
+		// `DismantleLabelFor`'s two refusals: a worn piece, and a piece that is not dismantled at all.
+		return bWorn ? TEXT("A worn piece is not dismantled: take it off first.")
+					 : TEXT("This piece cannot be dismantled.");
+	case ECataclysmCraftFamily::ItemLevel:
+	default:
+		return TEXT("The forge offers no upgrade for this piece.");
+	}
+}
+
+FName UCataclysmForgeLayout::UnavailableButtonNameFor(int32 Index)
+{
+	return FName(*FString::Printf(TEXT("%s%d"), CataclysmCraftTabNames::UnavailablePrefix, Index));
+}
+
+FString UCataclysmForgeLayout::ConfirmButtonText(const FString& Action, int64 Gold, int32 Days)
+{
+	const FString Cost = Gold > 0 || Days > 0
+		? FString::Printf(TEXT("%s, %d day%s"), *ACataclysmDroppedItem::GoldName(Gold), Days, Days == 1 ? TEXT("") : TEXT("s"))
+		: FString(TEXT("no gold, no days"));
+	return FString::Printf(TEXT("%s: %s"), *Action, *Cost);
+}
+
 TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmEquipmentComponent* Equipment,
 															   const UCataclysmInventoryComponent* Inventory)
 {
@@ -40,6 +263,7 @@ TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmE
 				Entry.Target = FCataclysmForgeTarget::Worn(Slot);
 				Entry.ButtonName = ButtonNameFor(Entry.Target);
 				Entry.Label = LabelFor(*Worn, Entry.Target);
+				CataclysmCraftPieces::Describe(*Worn, Entry);
 				Out.Add(MoveTemp(Entry));
 			}
 		}
@@ -54,6 +278,7 @@ TArray<FCataclysmForgeEntry> UCataclysmForgeLayout::EntriesFor(const UCataclysmE
 				Entry.Target = FCataclysmForgeTarget::Carried(Cell);
 				Entry.ButtonName = ButtonNameFor(Entry.Target);
 				Entry.Label = LabelFor(*Carried, Entry.Target);
+				CataclysmCraftPieces::Describe(*Carried, Entry);
 				Out.Add(MoveTemp(Entry));
 			}
 		}
@@ -406,16 +631,6 @@ FName UCataclysmForgeLayout::AddAffixNextButtonName()
 	return FName(TEXT("AddAffixNext"));
 }
 
-FName UCataclysmForgeLayout::AddAffixTierDownButtonName()
-{
-	return FName(TEXT("AddAffixTierDown"));
-}
-
-FName UCataclysmForgeLayout::AddAffixTierUpButtonName()
-{
-	return FName(TEXT("AddAffixTierUp"));
-}
-
 FName UCataclysmForgeLayout::AddAffixButtonName()
 {
 	return FName(TEXT("AddAffix"));
@@ -437,7 +652,7 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::ShiftActionsFor(
 
 TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsFor(const FCataclysmItem& Item,
 																					const TArray<FName>& Addable,
-																					int32 Chosen, int32 Tier,
+																					int32 Chosen,
 																					const UDataTable* AffixTable)
 {
 	TArray<FCataclysmForgeAffixChangeAction> Out;
@@ -457,17 +672,14 @@ TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::AddAffixActionsF
 	};
 	Add(AddAffixPreviousButtonName(), TEXT("Previous affix"));
 	Add(AddAffixNextButtonName(), TEXT("Next affix"));
-	Add(AddAffixTierDownButtonName(), TEXT("Lower tier"));
-	Add(AddAffixTierUpButtonName(), TEXT("Raise tier"));
-	FCataclysmForgeAffixChangeAction* Adding = Add(
-		AddAffixButtonName(),
-		FString::Printf(TEXT("Add %s at tier %d"), *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable), Tier));
+	FCataclysmForgeAffixChangeAction* Adding =
+		Add(AddAffixButtonName(), FString::Printf(TEXT("Add %s"), *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable)));
 	Adding->Affix = Item.Affixes.Num();
 	return Out;
 }
 
 FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen,
-												 int32 Tier, const UDataTable* AffixTable)
+												 const UDataTable* AffixTable)
 {
 	if (Item.Base.IsNone())
 	{
@@ -479,15 +691,16 @@ FString UCataclysmForgeLayout::AddAffixDetailFor(const FCataclysmItem& Item, con
 	}
 	if (!Addable.IsValidIndex(Chosen))
 	{
-		return FString();
+		// SAID, so a player who has learned nothing is not left to find out why nothing is offered (#2919).
+		return TEXT("No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it.");
 	}
 	const FCataclysmAffixRow* Row = AffixTable != nullptr
 		? AffixTable->FindRow<FCataclysmAffixRow>(Addable[Chosen], TEXT("UCataclysmForgeLayout::AddAffixDetailFor"),
 												  /*bWarnIfMissing=*/false)
 		: nullptr;
-	return FString::Printf(TEXT("Affix to add: %s (%s), %d of %d, at tier %d"),
+	return FString::Printf(TEXT("Affix to add: %s (%s), %d of %d"),
 						   *UCataclysmForge::AffixNameOf(Addable[Chosen], AffixTable),
-						   Row != nullptr ? *Row->Position : TEXT("?"), Chosen + 1, Addable.Num(), Tier);
+						   Row != nullptr ? *Row->Position : TEXT("?"), Chosen + 1, Addable.Num());
 }
 
 bool UCataclysmForgeLayout::AffixChangeActionForButton(FName ButtonName,
@@ -641,6 +854,21 @@ bool UCataclysmForgeLayout::DamageTypeActionForButton(FName ButtonName,
 	return false;
 }
 
+namespace CataclysmForgeLayoutImprint
+{
+	/**
+	 * WHETHER THE SCREEN OFFERS AN IMPRINT ON A PIECE, random or chosen: four affixes and a free enchantment slot (Q16).
+	 * One test for both, so the chooser shows where the random imprint does (crafting slice 4, issue #2919).
+	 */
+	bool OffersAnImprint(const FCataclysmItem& Item)
+	{
+		ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
+		return !Item.Base.IsNone() && UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
+			&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
+			&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece;
+	}
+}
+
 TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActionsFor(const FCataclysmItem& Item,
 																					  const UDataTable* PositiveTable,
 																					  const UDataTable* NegativeTable)
@@ -652,10 +880,7 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 	}
 	// ONE IMPRINT, ON A PIECE WITH FOUR AFFIXES AND A FREE ENCHANTMENT SLOT (Q16). Nothing is given up since 2026-12-09
 	// (option D2), so there is no affix to choose; until then there was a button for each affix (Q15).
-	ECataclysmRarity Rarity = ECataclysmRarity::Everyday;
-	if (UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Rarity)
-		&& Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece
-		&& Item.EnchantmentCount < UCataclysmItemValues::EnchantmentSlotsPerPiece)
+	if (CataclysmForgeLayoutImprint::OffersAnImprint(Item))
 	{
 		FCataclysmForgeEnchantmentAction& Imprint = Out.AddDefaulted_GetRef();
 		Imprint.bImprint = true;
@@ -683,6 +908,67 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 		Change.Label = FString::Printf(TEXT("Change the drawback of %s"), *Change.Named);
 	}
 	return Out;
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
+{
+	return FName(TEXT("ChosenEnchantmentPrevious"));
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentNextButtonName()
+{
+	return FName(TEXT("ChosenEnchantmentNext"));
+}
+
+FName UCataclysmForgeLayout::ChosenEnchantmentButtonName()
+{
+	return FName(TEXT("ImprintChosen"));
+}
+
+TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+	const FCataclysmItem& Item, const TArray<FName>& Offered, int32 Chosen, const UDataTable* PositiveTable)
+{
+	TArray<FCataclysmForgeEnchantmentAction> Out;
+	// ONLY WHERE THE RANDOM IMPRINT IS OFFERED AND SOMETHING LEARNED FITS, as `UCataclysmForge::ChosenEnchantmentOf`
+	// refuses the rest.
+	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item) || !Offered.IsValidIndex(Chosen))
+	{
+		return Out;
+	}
+	const auto Add = [&Out](FName ButtonName, const FString& Label)
+	{
+		FCataclysmForgeEnchantmentAction& Action = Out.AddDefaulted_GetRef();
+		Action.ButtonName = ButtonName;
+		Action.Label = Label;
+		return &Action;
+	};
+	Add(ChosenEnchantmentPreviousButtonName(), TEXT("Previous enchantment"));
+	Add(ChosenEnchantmentNextButtonName(), TEXT("Next enchantment"));
+	const FString Text = UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable);
+	FCataclysmForgeEnchantmentAction* Imprint =
+		Add(ChosenEnchantmentButtonName(), FString::Printf(TEXT("Imprint %s"), *Text));
+	Imprint->bImprint = true;
+	Imprint->bChosen = true;
+	Imprint->Positive = Offered[Chosen];
+	Imprint->Named = Text;
+	return Out;
+}
+
+FString UCataclysmForgeLayout::ChosenEnchantmentDetailFor(const FCataclysmItem& Item, const TArray<FName>& Offered,
+														  int32 Chosen, const UDataTable* PositiveTable)
+{
+	if (!CataclysmForgeLayoutImprint::OffersAnImprint(Item))
+	{
+		return FString();
+	}
+	if (!Offered.IsValidIndex(Chosen))
+	{
+		// SAID, so a player who has learned nothing is not left to find out why no chooser is offered (#2919).
+		return TEXT("No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it.");
+	}
+	return FString::Printf(TEXT("Enchantment to imprint: %s, %d of %d"),
+						   *UCataclysmForge::EnchantmentTextOf(Offered[Chosen], PositiveTable), Chosen + 1,
+						   Offered.Num());
 }
 
 bool UCataclysmForgeLayout::EnchantmentActionForButton(FName ButtonName,
@@ -743,4 +1029,179 @@ bool UCataclysmForgeLayout::GemCombineActionForButton(FName ButtonName,
 		}
 	}
 	return false;
+}
+
+// ---- Crafting screen slice 2a: the item list's headings and the item card's sections.
+
+FString UCataclysmForgeLayout::PieceHeading(bool bWorn)
+{
+	return bWorn ? TEXT("WORN") : TEXT("CARRIED");
+}
+
+FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, int32 MaxSockets,
+												   const UDataTable* PositiveTable, const UDataTable* NegativeTable)
+{
+	using namespace CataclysmCraftPieces;
+	FCataclysmCraftCard Card;
+	Card.Name = FString::Printf(TEXT("%s +%d"),
+								*UCataclysmForge::NameOf(Item, UCataclysmItemModifiers::LoadBaseTable(),
+														 UCataclysmDropRoll::LoadAffixTable()),
+								Item.GearLevel);
+	const ECataclysmRarity Rarity = RarityOf(Item);
+	Card.NameColour = UCataclysmDropSpawner::ColourFor(UCataclysmDropRoll::LoadGearRarityTable(), Rarity);
+
+	// THE GREY LINE UNDER THE NAME, the mocks' `.sub`: rarity, slot, residue, sockets.
+	TArray<FString> Sub;
+	Sub.Add(UCataclysmGems::RarityName(Rarity));
+	const FString Slot = BaseSlotOf(Item);
+	if (!Slot.IsEmpty())
+	{
+		Sub.Add(Slot);
+	}
+	Sub.Add(FString::Printf(TEXT("residue %d"), FMath::RoundToInt(Item.Residue)));
+	if (MaxSockets > 0)
+	{
+		Sub.Add(FString::Printf(TEXT("sockets %d of %d"), Item.Sockets.Num(), MaxSockets));
+	}
+	Card.Sub = FString::Join(Sub, TEXT(", "));
+
+	// AFFIXES: the tool tip's line at the left, its tier and roll at the right, as the mocks' "tier 3, roll 72%".
+	const FString AffixWords = UCataclysmItemTooltip::AffixHeading(Item);
+	if (!AffixWords.IsEmpty() || !Item.Affixes.IsEmpty())
+	{
+		Card.Lines.Add(Heading(AffixWords.IsEmpty() ? FString(TEXT("Affixes")) : AffixWords));
+	}
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
+	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	{
+		FString Words = UCataclysmItemTooltip::AffixLine(Rolled, Item, BaseTable, AffixTable);
+		// THE TIER ONCE, AT THE RIGHT: the tool tip's line ends with it, and the note says it again with the roll.
+		const FString TierWords = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
+		if (Words.EndsWith(TierWords))
+		{
+			Words.LeftChopInline(TierWords.Len());
+		}
+		if (Words.IsEmpty())
+		{
+			Words = Rolled.Affix.ToString();
+		}
+		Card.Lines.Add(Line(Words, FString::Printf(TEXT("tier %d, roll %d%%"), Rolled.Tier,
+												   UCataclysmForge::RollPercent(Rolled.Roll))));
+	}
+
+	// ENCHANTMENTS: the benefit at the left, the drawback at the right, each in its own colour.
+	const FString EnchantmentWords = UCataclysmItemTooltip::EnchantmentHeading(Item);
+	if (!EnchantmentWords.IsEmpty())
+	{
+		Card.Lines.Add(Heading(EnchantmentWords));
+	}
+	for (const FCataclysmRolledEnchantment& Pair : Item.Enchantments)
+	{
+		const TArray<FString> Halves = UCataclysmItemTooltip::EnchantmentLines(Pair, PositiveTable, NegativeTable);
+		Card.Lines.Add(Line(Halves.IsEmpty() ? Pair.Positive.ToString() : Halves[0],
+							Halves.Num() > 1 ? Halves[1] : FString(), ECataclysmCraftLineKind::Enchantment));
+	}
+
+	// SOCKETS: the socket's own line at the left, "filled" or "empty" at the right.
+	const TArray<FString> SocketLines = UCataclysmGems::SocketLinesFor(Item);
+	if (!SocketLines.IsEmpty())
+	{
+		Card.Lines.Add(Heading(TEXT("Sockets")));
+	}
+	for (int32 Index = 0; Index < SocketLines.Num(); ++Index)
+	{
+		const bool bEmpty = !Item.Sockets.IsValidIndex(Index) || Item.Sockets[Index].Gem.IsNone();
+		FString Words = SocketLines[Index];
+		if (bEmpty)
+		{
+			Words.RemoveFromEnd(TEXT(": empty"));
+		}
+		Card.Lines.Add(Line(FString::Printf(TEXT("%d. %s"), Index + 1, *Words),
+							bEmpty ? FString(TEXT("empty")) : FString(TEXT("filled"))));
+	}
+	return Card;
+}
+
+// ---- The Learned tab, `5_learned.png`.
+
+namespace CataclysmLearnedTab
+{
+	const TCHAR* const SlotButtonPrefix = TEXT("LearnedSlot_");
+}
+
+TArray<FString> UCataclysmForgeLayout::LearnedSlotsFor(const TArray<FCataclysmLearnedAffix>& Affixes)
+{
+	TArray<FString> Slots;
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		for (const FString& Slot : Affix.Slots)
+		{
+			if (!Slot.IsEmpty())
+			{
+				Slots.AddUnique(Slot);
+			}
+		}
+	}
+	return Slots;
+}
+
+FName UCataclysmForgeLayout::LearnedSlotButtonNameFor(const FString& Slot)
+{
+	return FName(FString(CataclysmLearnedTab::SlotButtonPrefix) + Slot);
+}
+
+bool UCataclysmForgeLayout::LearnedSlotForButton(FName ButtonName, FString& OutSlot)
+{
+	const FString Name = ButtonName.ToString();
+	if (!Name.StartsWith(CataclysmLearnedTab::SlotButtonPrefix, ESearchCase::CaseSensitive))
+	{
+		return false;
+	}
+	OutSlot = Name.RightChop(FCString::Strlen(CataclysmLearnedTab::SlotButtonPrefix));
+	return !OutSlot.IsEmpty();
+}
+
+FString UCataclysmForgeLayout::LearnedSlotsHeading()
+{
+	return TEXT("SHOW AFFIXES FOR");
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeLayout::LearnedAffixLinesFor(const TArray<FCataclysmLearnedAffix>& Affixes,
+																		 const FString& Slot)
+{
+	TArray<FCataclysmCraftLine> Lines;
+	FCataclysmCraftLine& Heading = Lines.AddDefaulted_GetRef();
+	Heading.Kind = ECataclysmCraftLineKind::Heading;
+	Heading.Left = FString::Printf(TEXT("AFFIXES (KNOWN TIER OF %d)"), UCataclysmItemValues::MaxAffixTier);
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		if (!Affix.Slots.Contains(Slot))
+		{
+			continue;
+		}
+		FCataclysmCraftLine& Each = Lines.AddDefaulted_GetRef();
+		Each.Left = Affix.Name;
+		if (Affix.KnownTier > 0)
+		{
+			Each.Kind = ECataclysmCraftLineKind::Tier;
+			Each.Tier = FMath::Min(Affix.KnownTier, UCataclysmItemValues::MaxAffixTier);
+		}
+		else
+		{
+			Each.Kind = ECataclysmCraftLineKind::Unlearned;
+			Each.Right = LearnedNote();
+		}
+	}
+	return Lines;
+}
+
+FString UCataclysmForgeLayout::LearnedNote()
+{
+	return TEXT("dismantle a piece that has it");
+}
+
+FString UCataclysmForgeLayout::LearnedFooter()
+{
+	return TEXT("What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own.");
 }

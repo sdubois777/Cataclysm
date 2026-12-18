@@ -49,8 +49,9 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float LootQuantityPerDayRemoved = 0.0f;
 	float DayRemovedCap = 0.0f;
 
-	/** Magic find for each floor removed from a dungeon's default depth: Quality over Quantity. */
-	float MagicFindPerFloorRemoved = 0.0f;
+	/** Magic find for each floor added to a dungeon's default depth: Quality over Quantity, "for every Floor added to
+	 *  default dungeon depth" (the owner's text of 2026-12-17; until then each floor removed). */
+	float MagicFindPerFloorAdded = 0.0f;
 
 	/** Magic find for each distinct modifier on the floor being walked: Dungeon Expertise. */
 	float MagicFindPerModifierActive = 0.0f;
@@ -61,8 +62,8 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	/** A dismantle's drawn yields increased, on every piece: Salvage Protocol. Issue #2848, slice S2. */
 	float DismantleMaterialsIncreased = 0.0f;
 
-	/** A dismantle's drawn yields increased, on a piece of Superb or above: Disassembly Expert. Issue #2848, slice S2. */
-	float DismantleMaterialsIncreasedSuperbAndAbove = 0.0f;
+	/** A dismantle's drawn yields increased, on a piece of Masterful or above: Disassembly Expert. Issue #2848, slice S2. */
+	float DismantleMaterialsIncreasedMasterfulAndAbove = 0.0f;
 
 	/** Magic find for each whole five dungeons cleared this run: Dungeon Legend. */
 	float MagicFindPerFiveClears = 0.0f;
@@ -72,11 +73,21 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float LootQuantityPerExplorerCity = 0.0f;
 	float MagicFindPerExplorerCity = 0.0f;
 
-	/** One-Day Specialist: the walk, in days, at which the Explorer branch's loot figures are doubled; 0 without it. */
-	int32 ExplorerLootDoubledAtWalkDays = 0;
+	/** One-Day Specialist: 1 when the Explorer branch's loot figures are doubled at a walk at its minimum (half the base
+	 *  depth, the owner's text of 2026-12-17); 0 without it. It held the walk's days, 1, until then. */
+	int32 ExplorerLootDoubledAtMinimumWalk = 0;
 
 	/** Increased attack and spell damage, inside a dungeon, for each dungeon kind defeated this run: Dungeon Mastery. */
 	float DamagePerKindDefeated = 0.0f;
+
+	/** Increased character experience, inside a dungeon, for each floor added to the dungeon being walked, and the most
+	 *  it may give: Exclusionary Mapping (the owner's text of 2026-12-17). The cap is on the floors' total, so the
+	 *  figure a floor is held apart from it, as Speed Runner's is. */
+	float ExperiencePerFloorAdded = 0.0f;
+	float FloorAddedExperienceCap = 0.0f;
+
+	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste. */
+	float ExperiencePerActiveType = 0.0f;
 
 	// ---- Slice 5b: Relentless Pursuit and the four drop rules. Issue #2741, the coordinating session's D5 and D6. ----
 
@@ -86,7 +97,7 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float LootQuantityPerCleanClear = 0.0f;
 	float CleanClearCap = 0.0f;
 
-	/** Opportunistic Looting's chance for an Elite's kill to drop one more gear item, and Plunderer's Eye's for any kill
+	/** Opportunistic Looting's chance for the kill of an Elite or rarer to drop one more gear item, and Plunderer's Eye's for any kill
 	 *  to drop one more crafting material: Explorer chances, doubled by One-Day Specialist. */
 	float EliteExtraItemChance = 0.0f;
 	float ExtraMaterialChance = 0.0f;
@@ -140,9 +151,7 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 
 	// ---- Slice 6c, the coordinating session's B6 and B8 of 2026-11-20. ----
 
-	/** The Gilded Path's magic find for each whole 10,000 tier 1 gold held, uncapped by its text; Venture Capital's for
-	 *  each whole 50,000, held at its cap (B6). */
-	float MagicFindPerTenThousandGoldHeld = 0.0f;
+	/** Venture Capital's magic find for each whole 50,000 tier 1 gold held, held at its cap (B6). */
 	float MagicFindPerFiftyThousandGoldHeld = 0.0f;
 	float MagicFindFromGoldCap = 0.0f;
 
@@ -154,8 +163,8 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 
 	// ---- Slice 6d, the owner's ruling of 2026-11-20 on Tax Collection (D8). ----
 
-	/** Tax Collection's share of the standing cities' citizens, paid as tier 1 gold every 10th day. */
-	float GoldShareOfPopulationEveryTenDays = 0.0f;
+	/** Tax Collection's share of the standing cities' citizens, paid as tier 1 gold every 20th day. */
+	float GoldShareOfPopulationEveryTwentyDays = 0.0f;
 
 	// ---- Slice 6e, the owner's ruling of 2026-11-20 on Global Credit and Sovereign Loans (D2, D4). ----
 
@@ -196,10 +205,9 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	/** Rapid Renovation's days fewer, 1 a point. */
 	float UpgradeBuildDaysFewer = 0.0f;
 
-	/** Rapid Funding's Rush: the share of the price it pays, 0 with no node, when no Rush is offered; and the days fewer
-	 *  it takes. */
+	/** Rapid Funding's Rush: the share of the price it pays, 0 with no node, when no Rush is offered. A Rush is finished
+	 *  at once. */
 	float UpgradeRushPriceShare = 0.0f;
-	float UpgradeRushDaysFewer = 0.0f;
 
 	// ---- Slice 9, the coordinating session's rulings of 2026-11-21 and V1 to V20 of 2026-11-22. ----
 
@@ -271,10 +279,10 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 
 	/** #2741's crafting group, slices C3 and C4 (the coordinating session's rulings of 2026-11-25). An affix roll the
 	 *  forge draws (a reroll, a Deterministic Affix, Rough Draft's affix) is drawn from `AffixRollFloor` up (Master's
-	 *  Workshop, 0.02 a point), and on Precision Crafting's draw (`AffixRollTopQuarterChance`, 3% a point) from 0.75 up.
+	 *  Workshop, 0.02 a point), and on Precision Crafting's draw (`AffixRollTopTenthChance`, 3% a point) from 0.90 up.
 	 *  A forge item craft, on draws of its own: adds one affix (Rough Draft, 5% a point), raises one random affix a tier
 	 *  (Apprentice Smith, 1% a point), makes one random affix's roll its best (Quality Materials, 10% a point). */
-	float AffixRollTopQuarterChance = 0.0f;
+	float AffixRollTopTenthChance = 0.0f;
 	float AffixRollFloor = 0.0f;
 	float AffixRollMaxedChance = 0.0f;
 	float AffixTierRaisedChance = 0.0f;
@@ -301,6 +309,10 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	float DefaultWalkDays = 0.0f;
 	float WalkDays = 0.0f;
 
+	/** The fewest days the walk can cost, half its base depth (`FCataclysmDungeon::MinimumWalkDays`): One-Day
+	 *  Specialist's threshold since the owner's text of 2026-12-17. One, the old "1-Day minimum", when nothing sets it. */
+	float MinimumWalkDays = 1.0f;
+
 	/** Floors below the dungeon's default depth, the depth before city upgrades and the tree; never below nought. */
 	int32 FloorsRemoved = 0;
 
@@ -324,7 +336,8 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	int32 ClearsSinceLastDeath = 0;
 
 	/** Floors the dungeon has beyond its default depth, never fewer than none: the mirror of `FloorsRemoved`, and what
-	 *  The High Roller counts "floors added to a dungeon" as. Slice 5b. */
+	 *  The High Roller counts "floors added to a dungeon" as. Slice 5b. Quality over Quantity counts it too since the
+	 *  owner's text of 2026-12-17. */
 	int32 FloorsAdded = 0;
 
 	/** Slice 6a's counts over the empire's cities (G3): those not fallen; those fallen and not erased, which can still
@@ -338,8 +351,7 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 	/** `UCataclysmEmpireRun::bPopulationFellBelowHalf`, which Stimulus Package reads. Slice 6b (B2). */
 	bool bPopulationBelowHalf = false;
 
-	/** The gold the character playing holds, and the tier's gold scale (R10), which The Gilded Path and Venture Capital
-	 *  read. Slice 6c (B6). Filled by the dungeon game mode at a kill; none and 1 elsewhere. */
+	/** The gold the character playing holds, and the tier's gold scale (R10), which Venture Capital reads. Slice 6c (B6). Filled by the dungeon game mode at a kill; none and 1 elsewhere. */
 	int64 GoldHeld = 0;
 	double GoldScale = 1.0;
 
@@ -353,7 +365,7 @@ struct CATACLYSM_API FCataclysmEmpireTreeDungeonState
 
 /**
  * What the empire upgrade tree pays on a day that passes, in gold. Issue #2741 slice 6c, the coordinating session's B8
- * of 2026-11-20: Pax Imperialis every day, Wealth Interest every 20th; slice 6d's Tax Collection every 10th (D8); and
+ * of 2026-11-20: Pax Imperialis every day, Wealth Interest every 20th; slice 6d's Tax Collection every 20th (D8); and
  * slice 7's Trade Routes every 20th (T3). Worked out by `UCataclysmEmpireTree::DailyIncomeFor` and paid by the game
  * instance through `UCataclysmEmpireRun::OnDayPassed`.
  */
@@ -424,7 +436,7 @@ struct CATACLYSM_API FCataclysmEmpireTreeClearPay
  */
 struct CATACLYSM_API FCataclysmEmpireTreeDropRules
 {
-	/** Opportunistic Looting: an Elite's kill drops one more gear item, rolled as its others. */
+	/** Opportunistic Looting: the kill of an Elite or rarer drops one more gear item, rolled as its others. */
 	float EliteExtraItemChance = 0.0f;
 
 	/** Plunderer's Eye: any kill drops one more crafting material. */
@@ -443,8 +455,8 @@ struct CATACLYSM_API FCataclysmEmpireTreeDropRules
 	 */
 	float GoldMultiplier = 1.0f;
 
-	/** The magic find, in percentage points, the gold held gives this kill: The Gilded Path and Venture Capital (slice 6c,
-	 *  B6). Nothing drawn. */
+	/** The magic find, in percentage points, the gold held gives this kill: Venture Capital (slice 6c, B6). Nothing
+	 *  drawn. */
 	float MagicFindFromGold = 0.0f;
 
 	/**
@@ -539,17 +551,16 @@ public:
 	static constexpr int32 ProsperityCitizensAStep = 10000;
 	static constexpr int32 FiscalPolicyUpgradesAStep = 5;
 
-	/** And slice 6c's: The Gilded Path's "per 10,000 Gold", Venture Capital's "Every 50,000 Gold", both in tier 1 gold
-	 *  (R10); Pax Imperialis' "For every 1,000 surviving citizens"; Wealth Interest's "Every 20 days". Each counted in
-	 *  whole steps. `tools/tests/test_empire_tree_gold_held.py` finds each in its node's text. */
-	static constexpr int32 GildedPathGoldAStep = 10000;
+	/** And slice 6c's: Venture Capital's "Every 50,000 Gold", in tier 1 gold (R10); Pax Imperialis' "For every 1,000
+	 *  surviving citizens"; Wealth Interest's "Every 20 days". Each counted in whole steps.
+	 *  `tools/tests/test_empire_tree_gold_held.py` finds each in its node's text. */
 	static constexpr int32 VentureCapitalGoldAStep = 50000;
 	static constexpr int32 PaxCitizensAStep = 1000;
 	static constexpr int32 WealthInterestDaysAStep = 20;
 
-	/** And slice 6d's: Tax Collection's "Every 10 days". `tools/tests/test_empire_tree_treasury_and_tax.py` finds it in
-	 *  the node's text. */
-	static constexpr int32 TaxCollectionDaysAStep = 10;
+	/** And slice 6d's: Tax Collection's "Every 20 days" (the owner's text of 2026-12-17; 10 until then).
+	 *  `tools/tests/test_empire_tree_treasury_and_tax.py` finds it in the node's text. */
+	static constexpr int32 TaxCollectionDaysAStep = 20;
 
 	/** And slice 6e's: Sovereign Loans' "repaid automatically over 10 days", a tenth of the debt a day (D4).
 	 *  `tools/tests/test_empire_tree_credit.py` finds it in the node's text. */
@@ -612,8 +623,8 @@ public:
 	static FCataclysmEmpireTreeDungeonState DungeonStateFor(const UCataclysmEmpireRun& Run, const FCataclysmDungeon& Dungeon,
 															const TArray<FName>& FloorModifiers, int32 FloorNumber);
 
-	/** Whether One-Day Specialist doubles the Explorer branch's loot figures here: it is bought, the walk is its days and
-	 *  the default walk was longer. */
+	/** Whether One-Day Specialist doubles the Explorer branch's loot figures here: it is bought, the walk is at its
+	 *  minimum and the default walk was longer. */
 	static bool DoublesExplorerLoot(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 									const FCataclysmEmpireTreeDungeonState& State);
 
@@ -625,11 +636,19 @@ public:
 	static float MovementSpeedFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses);
 	static float DamageFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
 
+	/** Increased character experience, in percent: Exclusionary Mapping's figure for each floor added to the dungeon, to
+	 *  its own cap, plus Sovereign's Haste's for each active Cataclysm, which has none. The owner's texts of 2026-12-17;
+	 *  the coordinating session's Q1 to Q3. */
+	static float ExperienceFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+							   const FCataclysmEmpireTreeDungeonState& State);
+
 	/**
 	 * The stat lines the player nodes put on the character inside a dungeon. Issue #2741 slice 5a. From the source
 	 * `ECataclysmModifierSource::EmpireTree`: flat `magic_find`; increased `loot_quantity`, `movement_speed`,
 	 * `attack_damage` and `spell_damage` -- Dungeon Mastery's "damage" is the two, as a passive node's "increased
-	 * damage" is (2026-08-25). A figure of nought puts no line on, so a tree with no player node gives an empty map.
+	 * damage" is (2026-08-25) -- and `experience_gain`, Exclusionary Mapping's and Sovereign's Haste's, which the
+	 * skills' share of a kill follows (Q4). A figure of nought puts no line on, so a tree with no player node gives an
+	 * empty map.
 	 */
 	static TMap<FName, TArray<FCataclysmStatModifier>> PlayerStatModifiersFor(
 		const FCataclysmEmpireTreePlayerBonuses& Bonuses, const FCataclysmEmpireTreeDungeonState& State);
@@ -736,9 +755,9 @@ public:
 
 	/**
 	 * The days a city upgrade of `BaseDays` takes to build with these nodes. Issue #2832, in the order the coordinating
-	 * session ruled on 2026-11-21: Scaffolding's doubling first; then the days taken off, Rapid Renovation's and, for a
-	 * rush with Rapid Funding held, Rapid Funding's 2; then at least `UCataclysmCityUpgradeRules::MinimumBuildDays`.
-	 * `BaseDays` of 0 or fewer, an upgrade finished at once, is returned as it is.
+	 * session ruled on 2026-11-21: Scaffolding's doubling first; then Rapid Renovation's days taken off; then at least
+	 * `UCataclysmCityUpgradeRules::MinimumBuildDays`. A rush with Rapid Funding held is 0, finished at once (the
+	 * owner's text of 2026-12-17). `BaseDays` of 0 or fewer, an upgrade finished at once, is returned as it is.
 	 */
 	static int32 UpgradeBuildDaysFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, int32 BaseDays, bool bRush);
 
@@ -762,9 +781,9 @@ public:
 	static FCataclysmEmpireTreeDungeonState EmpireStateFor(const UCataclysmEmpireRun& Run);
 
 	/**
-	 * The magic find, in percentage points, the gold held gives a kill (B6): The Gilded Path's per point for each whole
-	 * 10,000, uncapped by its text, and Venture Capital's per point for each whole 50,000, held at its cap, the gold
-	 * taken in tier 1 gold (`State.GoldHeld` over `State.GoldScale`, R10).
+	 * The magic find, in percentage points, the gold held gives a kill (B6): Venture Capital's per point for each whole
+	 * 50,000, held at its cap, the gold taken in tier 1 gold (`State.GoldHeld` over `State.GoldScale`, R10). The Gilded
+	 * Path's per 10,000 went with the owner's text of 2026-12-17.
 	 */
 	static float MagicFindFromGoldFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
 									  const FCataclysmEmpireTreeDungeonState& State);

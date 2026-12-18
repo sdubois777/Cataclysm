@@ -31,6 +31,10 @@ public class CataclysmEditor : ModuleRules
 			"Cataclysm",
 			"CataclysmEmpire",
 
+			// FFontData and FTypefaceEntry, for the widget authoring helper that makes a
+			// font from a TrueType file (crafting screen slice 1, 2026-12-17).
+			"SlateCore",
+
 			// ANavMeshBoundsVolume, for the level authoring helper that gives the
 			// sandbox level its navigation bounds.
 			"NavigationSystem",

@@ -70,14 +70,14 @@ heading row describe their layout instead. Issue #1884.
 | Dungeon Modifiers | 123 | Cataclysm Type, Modifier Name, Weight, Description |
 | Gems | 28 | Column 1, Everyday Gemstone, Quality Gemstone, Superb Gemstone, Masterful Gemstone, Legendary Gemstone, Mythical Gemstone, Ascendant Gemstone, Cataclysmic Gemstone, Type, Stat, Value Kind |
 | City Upgrades | 24 | Type, Tier 1, Tier 2, Tier 3, Tier 1 Gold, Tier 2 Gold, Tier 3 Gold, Gold Note |
-| Enchantments | 531 | Positives, Type, Weight, Column 4, Rolls Down, Negatives, Type, Weight, Tags, Rolls Down, Positive Set, Negative Set |
+| Enchantments | 541 | Positives, Type, Weight, Column 4, Rolls Down, Negatives, Type, Weight, Tags, Rolls Down, Positive Set, Negative Set |
 | **Tags** | **149** | **Tag Name, Description** |
 | Enemy Modifiers | 11 | Demonic Modifiers, Death Modifiers, War Modifiers, Pestilence Modifiers, Famine Modifiers, Celestial Modifiers, Chaos Modifiers, Void Modifiers, Generic Modifiers |
 | Weapon Skills | 408 | Weapon Type, Damage Type, Slot, Skill Name, Skill Description, Tags, Shape, Shape Params, Crit Chance, Damage Percent, Cooldown, Mana Cost, Fervour Cost, Use Time |
 | Buffs | 18 | one description per row, no heading row |
 | Debuffs | 29 | `Name: Description`, then seven positional numbers and a stat name, no heading row |
 | DoTs | 8 | `Name: Description`, then seven positional numbers and a stat name, no heading row |
-| Crafting | 47 | Material Name, Tier & Source, Primary Use, Functions, (blank), (blank), CR Metric, Formula, Outcome |
+| Crafting | 48 | Material Name, Tier & Source, Primary Use, Functions, (blank), (blank), CR Metric, Formula, Outcome |
 | Item Bases | 55 | Base Name, Slot, Hands, Sub-Type, Weapon Type, Max Damage Types, Implicit 1 Stat, Implicit 1 Kind, Implicit 1 Value, Implicit 2 Stat, Implicit 2 Kind, Implicit 2 Value, Attack Speed, Basic Shape, Basic Shape Params, Cells Wide, Cells High, Implicit 1 At +0, Implicit 2 At +0 |
 | Affixes | 89 | Affix Name, Affix Kind, Position, Stat, Value Kind, Top Value, Breadth, Ailment, Gem, Hybrid Part 1, Hybrid Part 2, Allowed Slots, Name Word, Percent, Floor, T1 Min, T1 Max, T2 Min, T2 Max, T3 Min, T3 Max, T4 Min, T4 Max, T5 Min, T5 Max, T6 Min, T6 Max, T7 Min, T7 Max |
 | Class Stats | 65 | Class, Stat, Base, Per Level |
@@ -94,7 +94,7 @@ heading row describe their layout instead. Issue #1884.
 | Gold | 8 | Difficulty Tier, Gold Per Pile, More Per Floor, Note |
 | Passive Effects | 1231 | Node, Stat, Value Kind, Value Per Point, Required Tags, Condition, Condition Value, Scale, Scale Step, Option, Node Name, Reach Metres, Min Points, Scale Max Steps, Per Point From, Condition 2, Condition Value 2, Action Event, Stack Seconds, Action, Max Points, Fraction Of, Scale Offset, Every Seconds, Every Nth, Trigger Cooldown, Event Value, Ailment, Damage Share, Chance Percent |
 | Weapon Meshes | 14 | Base Name, Mesh, Scale, Grip X, Grip Y, Grip Z, Grip Pitch, Grip Yaw, Grip Roll |
-| Enchantment Effects | 913 | Enchantment, Effect, Stat, Value Kind, Value Low, Value High, Required Tags, Condition, Condition Value, Scale, Scale Step, Action, Action Event, Fraction Of, Scale Max Steps, Scale Offset, Stack Seconds, Every Seconds, Every Nth, Scale Step High, Stack Seconds High, Condition 2, Condition Value 2, Condition Value High, Trigger Cooldown, Event Value, Ailment, Damage Share, Adds Tags, Removes Tags, Event Tags |
+| Enchantment Effects | 926 | Enchantment, Effect, Stat, Value Kind, Value Low, Value High, Required Tags, Condition, Condition Value, Scale, Scale Step, Action, Action Event, Fraction Of, Scale Max Steps, Scale Offset, Stack Seconds, Every Seconds, Every Nth, Scale Step High, Stack Seconds High, Condition 2, Condition Value 2, Condition Value High, Trigger Cooldown, Event Value, Ailment, Damage Share, Adds Tags, Removes Tags, Event Tags |
 
 **A row is one entity on eleven of these sheets and not on the other six.** Do not
 read a row count as a count of the things the sheet describes without checking
@@ -109,7 +109,7 @@ which group it is in:
 - **Enemy Modifiers** is a matrix, one column per Cataclysm and each cell holding
   `Name: Description`. Its 11 rows across 8 columns hold 80 modifiers.
 - **Crafting** is three tables stacked: 27 materials, a heading row whose first
-  cell is the word "Action", and 19 Forge operations, the last the Combine row (#2830). Rows 5 to 11 also carry an
+  cell is the word "Action", and 20 Forge operations, the last the Chosen Enchantment row (#2919) and the one before it the Combine row (#2830). Rows 5 to 11 also carry an
   unrelated six-row table in columns 7 to 9.
   `tools/tests/test_crafting_section_matches_the_sheet.py` explains that shape in
   full.

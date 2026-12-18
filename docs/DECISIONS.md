@@ -2,6 +2,2131 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Dismantling teaches enchantments by their benefit rows, and the Enchanter imprints a chosen learned enchantment with a drawback drawn as a drop draws it (issue #2919, crafting slice 4)
+
+**Affects:** `UCataclysmForge` (the new `IsLearnableEnchantment`, `EnchantmentsTaughtByDismantling`, `EnchantmentTextOf`, `ChosenEnchantmentCandidatesFor`, `ChosenEnchantmentOf` and `DrawChosenEnchantment`; `TaughtText` gains an overload; `ImprintOf` now shares `CataclysmForgeImprintPieces::PieceTakesAnImprint`), `UCataclysmDropRoll` (the new `DrawNegativeFor` and `DrawChosenPair`; `DrawReplacementNegative` calls the first), `UCataclysmForgeCraft` (the dismantle; the new `LearnedEnchantmentsFor`, `LearnedEnchantmentListFor`, `ChosenEnchantmentsFor`, `ChosenEnchantmentPlanFor` and `ImprintChosen`), `UCataclysmGameInstance::LearnedEnchantmentsBy` and `LearnEnchantmentFor`, `LearnedEnchantments` on the account and character records, the player state, the save gather and apply, the Enchanter's chooser (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`), and the Crafting sheet's operations table (the new Chosen Enchantment row).
+
+The owner's rulings of 2026-12-16 and the coordinating session's on how an enchantment is learned and what the chosen craft costs are in the crafting slice 0 entry below ("How an enchantment is learned", "The chosen-enchantment craft's cost"). This slice builds them, as slice 3 (the entry above) built learned affixes, and stores the record the same way.
+
+**RUN IN THE ENGINE ON 2026-12-17, WITH ONE TEST CHANGED AFTER THE WHOLE RUN.** The whole Unreal run and six of the seven guard proofs ran on `cef692b79`. The seventh proof then showed that one test stopped the run instead of failing, and that test was changed (`dd496d719`); on that commit only the `Cataclysm.LearnedEnchantments.` group has run again, 11 of 11. The whole run was not repeated on it, since it changes only that test file, which the coordinating session accepted. Evidence below. Nobody has played it.
+
+### What the game does now
+
+- **Dismantling a carried piece teaches every enchantment on it, by its benefit row.** The drawback is never learned. A set's enchantment teaches nothing: set enchantments come only from drops. Each row is learned once and stays learned. The dismantle's plan lists what it will teach, and the play loop's learned line names each as `the enchantment "<its effect>"`, after the affixes, joined with "; ".
+- **The Enchanter offers a chosen enchantment beside the random Imprint.** It offers every learned row that the piece can take: one not already on the piece, and one whose weight on the piece's slot is above zero (`EnchantmentRowWeightOn`). So a generic row fits every slot; a weapon is offered its own skills' rows (its type and its damage types); a ring any skill's row; other slots no skill rows. Its chooser steps through them with "Previous enchantment" and "Next enchantment" and imprints the one shown, and the note under the card reads "Enchantment to imprint: <effect>, 2 of 5". With nothing learned that fits, it reads "No enchantment you have learned fits that piece. Dismantling a piece teaches the enchantments on it."
+- **The chosen craft takes what the random Imprint takes and refuses what it refuses**: the same pieces (Masterful and up, four affixes, fewer than four enchantments, at the gear level the rarity it becomes needs), and like Imprint it gives up nothing. It costs one Aetherial Shard, 10 residue, 4 base days and 1,000 base gold. Its question names the enchantment: `Press again to imprint "<effect>": one Aetherial Shard, ...; the drawback is drawn at random.` An enchantment not learned is refused: "That enchantment is not learned. Dismantle a piece that has it."
+- **The drawback is drawn as a drop draws it**: by `DrawNegativeFor`, the one rule `DrawReplacementNegative` (the Change Enchantment Negative craft) now calls too, so it is never milder than the benefit it is paired with. Both rolls are drawn from a stream of their own.
+- **The random Imprint is unchanged** and is not gated by learning.
+- **The Learned tab's enchantment list** (`LearnedEnchantmentListFor`) holds every learnable row in the table's order, 498 of the 540 benefit rows (the 42 set rows are left out), each with a learned flag, so the screen can show what is missing greyed.
+- **The record is kept per lethality mode beside the gold**, in the account record, and a Solo Self-Found character keeps its own in its character record, as learned affixes are.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| R1. The chosen craft's gold | **1,000 base gold**: its 4 base days at the Crafting sheet's 250 a day, as every forge row is priced. This replaced the first ruling, 500 (Imprint's), on 2026-12-17, because the generator refuses a row whose gold is not its days' price and one exception would be a rule players had to find by testing. At difficulty tier 1 with no residue it costs more than the merchant pays for one enchantment (500), so it cannot make gold | The coordinating session. **A judgement, to tune** |
+| R2. Which pieces take it | Exactly the random Imprint's, by one shared check (`PieceTakesAnImprint`) | The coordinating session |
+| R3. Where its chooser goes | The Enchanter's rows on the crafting screen (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`) | The coordinating session |
+| R4. What is offered | Every learned row whose `EnchantmentRowWeightOn` for the piece's slot is above zero | The coordinating session |
+| R5. What the record holds | The benefit row's name | The coordinating session |
+| R6. Set enchantments | Teach nothing | The coordinating session |
+| R7. The Learned tab's list | Every learnable row, in table order, with a learned flag | The coordinating session |
+| The workbook | The Crafting sheet's operations table gains a Chosen Enchantment row, written by `tools/apply_chosen_enchantment_operation_2026_12_17.py`, and `ForgeOperations.csv` and `DT_ForgeOperations` are regenerated | The coordinating session |
+
+### No save version is raised
+
+`LearnedEnchantments` is a new field on records that already exist, as `LearnedAffixTiers` was. A file without it loads with nothing learned, so the account and character versions stay where they are (`docs/Save_System_Design.md` section 5). `Cataclysm.LearnedEnchantments.TheRecordIsSavedAndLoadedAndAnOlderFileWithoutItLoadsWithNothingLearned` loads the committed `Account_v8.json` and `Character_v19.json` with the field taken out.
+
+### The account save after a dismantle, and why a Solo Self-Found character is not in its test
+
+The coordinating session asked for a test that a real dismantle raises the account-changed save once, for affixes and enchantments both, **if that save trigger is a delegate a test can bind to**. It is not: triggers go through `UCataclysmSaveWriter::NoteTriggerIn`, and no delegate is declared for them. The test was written through the save writer's counters instead, which the coordinating session accepted: a writer that has begun no run writes nothing and counts each trigger in `TriggersWithNowhereToWrite()`. `ADismantleThatTeachesRaisesTheAccountSaveOnceForAffixesAndForEnchantments` dismantles the same helm four times for a Standard character, changing only what its account already knows, and each dismantle that teaches must count exactly one trigger more than one that teaches nothing.
+
+**A Solo Self-Found character is left out of that test on purpose.** `LearnWhatTheForgeTaught` raises the account-changed save only when something went into the account. A Solo Self-Found character's learning goes into its own character record, which the craft's own `ForgeCrafted` save writes.
+
+### Two orderings that a later change must keep
+
+- **The workbook row before any Unreal run.** `UCataclysmForge::BaseGoldOf` logs an error, not a warning, when the operations table has no row for a craft, and an automation test that logs an error fails. So the Crafting sheet's row, `ForgeOperations.csv` and the editor step that rebuilds `DT_ForgeOperations` come before the tests.
+- **The chooser's note goes into `CardNote`.** The crafting screen (slice 2a, the entry below) draws `CardNote` under the card, not `Detail`. Written before that slice landed, the chooser's line went into `Detail` only and the screen would never have shown it. `tools/tests/test_dismantling_teaches_enchantments.py::test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` holds it.
+
+### Evidence
+
+**Python guard proofs**, with `tools/prove_guard.py` in a `git archive` copy, each failing with the break in and passing with it restored (`proved`):
+
+| Break | The check that failed |
+| :-- | :-- |
+| A set's row made learnable | `test_a_set_row_is_never_learnable` |
+| The dismantle learns no enchantments | `test_the_dismantle_plans_the_enchantments_it_teaches_and_learns_them_once_done` |
+| The random Imprint reads the learned record | `test_the_chosen_craft_reads_the_record_and_the_random_imprint_does_not` |
+| A weight of zero offered (`<= 0` to `< 0`) | the same check |
+| The drawback's band limit moved by one (`Band <= PositiveBand` to `Band <= PositiveBand + 1`) | `test_the_chosen_drawback_and_the_changed_drawback_are_drawn_by_one_rule` |
+| The chosen craft's base days 4 made 2 | `test_the_chosen_craft_costs_what_the_ruling_says` |
+| The chooser's line put into `Detail` alone | `test_the_chooser_line_is_in_the_note_the_crafting_screen_draws` |
+
+**The whole Python suite**, once, on `2ebd42e6c`: `3 failed, 12543 passed, 11 skipped in 1109.78s`; the `--junit-xml` count gave tests 12557, failures 3, errors 0, skipped 11. Two failures counted the workbook's rows (`test_crafting_section_matches_the_sheet.py`, 19 operations, and `docs/README.md`'s table, 47 Crafting rows); both were brought to 20 and 48. The third, `test_datatable_assets_are_current.py`, waits for the editor step that rebuilds `DT_ForgeOperations`. Then 184 test files that read the Unreal tests' sources or the files changed after the run: `1 failed, 2869 passed, 7 skipped`, the one being that same asset check. `python -m ruff check .`: All checks passed! After the window, on `dd496d719` with the entry's evidence written: the 332 test files that read the Unreal tests' sources or `docs/DECISIONS.md`, `7009 passed, 8 skipped`; the `--junit-xml` count gave tests 7017, failures 0, errors 0, skipped 8.
+
+**Unreal**, one window on 2026-12-17:
+
+- **Build**: the first build stopped on one include of a header that does not exist (`Items/CataclysmItemModifiers.h`; the class is in `Items/CataclysmItem.h`), removed in `5bf78b21d`. Then `Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.44.cpp`, the unity file holding the new tests.
+- **Editor step**: `generate_datatable_assets.py` changed only `DT_ForgeOperations` and `datatable_asset_sources.json` (`cef692b79`); then `test_datatable_assets_are_current.py`: `18 passed`.
+- **The new group**: `11 tests performed, 11 succeeded, 0 failed`, `0 written and deleted, 0 left behind`.
+- **Neighbouring groups**, one start, every forge group, `LearnedAffixes.`, `Dismantle.`, `Merchant.`, `DropRoll.`, `EnchantmentSets.`, `SaveLoad.` and `SaveRecords.`: `271 tests performed, 271 succeeded, 0 failed`, `342 written and deleted, 0 left behind`.
+- **Whole run**, on `cef692b79`: `7723 tests performed, 7723 succeeded, 0 failed` (development's 7712 and these 11) and `1471 written and deleted, 0 left behind` (development's figure: these tests write no save). 104 tests skipped part of what they check for want of the Paragon art; none is in the groups above.
+- **What the tests printed**: `CHOSEN COST: possible; Material_Aetherial_Shard, residue 0 to 10, 4 days, 1000 gold (Imprint 500 gold, 2 days)`; `CHOSEN IMPRINT: weight 1 benefit, 60 days: 60 drawn, 0 above weight 1`; `LEARNED LIST: 498 rows of 540, 42 sets' left out; 2 learned`; `ACCOUNT SAVED: triggers counted: both 7, an enchantment only 7, affixes only 7, nothing taught 6`.
+
+**C++ guard proofs** (`prove_cpp_guard`, prefix `Cataclysm.LearnedEnchantments.`), each a changed value or condition; every one failed exactly the tests named before the run and passed 11 of 11 restored:
+
+| Break | Failed with the break in |
+| :-- | :-- |
+| Set rows learnable (`EnchantmentSetId(*Row) == 0` to `<= 100`) | `ADismantleTeachesEveryBenefitButASetsOnceAndNeverTheDrawback`, `ADismantleInTheWorldTeachesTheEnchantmentsOnThePieceAndSaysSo`, `AWeaponIsOfferedItsOwnSkillsARingAnySkillAndOtherSlotsNone`, `TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked` |
+| The learned check inverted | `TheChosenCraftTakesAShardTenResidueFourDaysAndRefusesWhatImprintRefuses`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight`, `TheRandomImprintStaysAndLearningDoesNotGateIt` (on `dd496d719`; see below) |
+| A row of weight 0 offered (`<= 0.0f` to `< 0.0f`) | `AWeaponIsOfferedItsOwnSkillsARingAnySkillAndOtherSlotsNone`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| The drawback's band limit one higher | `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| Base days 4 to 2 | `TheChosenCraftTakesAShardTenResidueFourDaysAndRefusesWhatImprintRefuses`, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` |
+| A Solo Self-Found character learns into the account | `ADismantleInTheWorldTeachesTheEnchantmentsOnThePieceAndSaysSo`, `EachLethalityModeKeepsItsOwnAndASoloSelfFoundCharacterItsOwn` |
+| An enchantment learned into the account raises no account save (the second `\|\|` to `&&`) | `ADismantleThatTeachesRaisesTheAccountSaveOnceForAffixesAndForEnchantments` |
+
+**The learned-check proof's first run measured nothing**: with the craft refused, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` read the first pair of an empty array (`Array index out of bounds: 0 into an array of size 0`) and the editor stopped. That test now reads the pair only when there is one (`dd496d719`), and the proof was run again on that commit with the result above.
+
+**Unreal, second window, on `8891b6000`** (the merge of development's Learned tab, `038b41115`, and the Learned tab's sentence): `Build: Succeeded - 12 actions, 9 files compiled`, the first build of the merged code; then `Cataclysm.ForgeScreen.` 11 of 11 and `Cataclysm.LearnedEnchantments.` 11 of 11, `Test saves: 0 written and deleted, 0 left behind`. No whole run and no guard proofs, as the coordinating session ruled. Then the 334 Python test files that read the Unreal tests' sources, the forge layout or `docs/DECISIONS.md`: `7019 passed, 8 skipped`; the `--junit-xml` count gave tests 7027, failures 0, errors 0, skipped 8.
+
+### The Learned tab's enchantment line
+
+The Learned tab (the entry below) shows one greyed line in its enchantment column, "Learned enchantments are listed here once the game can teach them." This slice makes the game teach them, so the line now reads "Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here yet.", the form crafting slice 3 used for affixes (the coordinating session, 2026-12-17, option A). The crafting screen's next slice fills the column from `UCataclysmForgeCraft::LearnedEnchantmentListFor`. `Cataclysm.ForgeScreen.` holds the new words.
+
+### Not decided here
+
+How the Learned tab draws the enchantment list, and the fifth affix (empire tree slice 7). The chosen craft's cost stays a judgement to tune.
+
+---
+
+## 2026-12-17 — The crafting screen's Learned tab lists every affix by item slot with its known tier as seven pips, the enchantments learned as a heading and one line until the game can teach them
+
+**Affects:** `CataclysmForgeWidget` (the Learned tab's three columns, the card's border bound as `CardFrame`), `CataclysmForgeLayout` (`LearnedSlotsFor`, `LearnedSlotButtonNameFor`, `LearnedSlotForButton`, `LearnedSlotsHeading`, `LearnedAffixLinesFor`, `LearnedNote`, `LearnedFooter`; the Learned family's heading and reason), `CataclysmCraftLine` (two new kinds, `Tier` and `Unlearned`, and the bound `TierPips`), `CataclysmCraftingLook.h` (`PipEmpty`), `tools/crafting_screen_spec.py` and `tools/generate_crafting_screen_assets.py` (the pips, the card in a scroll box), and the four regenerated crafting Blueprints. The test `Cataclysm.ForgeScreen.TheLearnedTabIsShownEmptyWithItsReason` is replaced by `TheLearnedTabListsTheAffixesWithTheirKnownTiers`.
+
+### Why
+
+The owner's rule that every system needs a basic screen. Dismantling teaches affixes since crafting slice 3 (#3406), and the Learned tab still said the list was not shown. The coordinating session queued this slice before crafting screen slice 2b, from the plan it accepted on 2026-12-17.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What the tab draws | `5_learned.png`: the item slots at the left under "SHOW AFFIXES FOR", the first chosen; the chosen slot's affixes in the card's place under "AFFIXES (KNOWN TIER OF 7)"; "ENCHANTMENTS LEARNED" at the right; where learning is kept under the columns. Pressing a slot lists its affixes and chooses no piece | The coordinating session's acceptance of the plan, 2026-12-17 |
+| Where the data comes from | `UCataclysmForgeCraft::LearnedAffixesFor`: every affix row in `Affixes.csv`'s order with its name, its allowed slots and the known tier of the character playing | The plan, on the merged learned-affixes code |
+| The item slots and their order | The affix table's own slot names (Belt, Boots, Chest, Head, Pants, Ring, Shoulders, Necklace, Relic, Gloves, Weapon), in the order the table first names them. The mock's "Chest armour" and "One-handed weapon" are its example words. **A judgement**, accepted by the coordinating session "for now" | This session |
+| A learned affix's known tier | Seven square pips, 10 pixels square and 5 apart, measured from the mock: filled in the ink up to the tier, `3A424C` after it, also measured from the mock. **Squares drawn as widgets, not a "■" character: Selawik has no glyph for U+25A0** (crafting screen slice 1's font check) | The plan, accepted; the colour a judgement accepted by the coordinating session |
+| An affix not learned | Its name greyed, and "dismantle a piece that has it" at its right, the mock's words | The mock |
+| The enchantments learned | A heading and one true line, "Learned enchantments are listed here once the game can teach them.", greyed. Learning enchantments had not merged; once it does, the column lists them, filtered to the chosen slot where an enchantment names slots, before slice 2b | The coordinating session, 2026-12-17 |
+| The words under the columns | "What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own." Checked against `UCataclysmGameInstance::LearnedAffixTiersBy`, which reads a Solo Self-Found character's own record and every other character's lethality mode's account record | The coordinating session, 2026-12-17, checked against the merged code |
+| What the tab does not draw | The card's frame, ground, name and grey line; the confirm and Cancel; the upgrade stones line. The mock draws none of them | The mock |
+| How the card's frame is hidden | Its brush is swapped for an empty one and put back on the other tabs. **A transparent tint was tried first and left the rounded box's outline drawn**; the first window's capture showed it, while the test, which read the tint, passed | This session, from the captures |
+| The card column scrolls | Its card sits in a scroll box filling the column. A belt can take about thirty affixes, and the first capture showed them running past the panel's foot | This session, from the captures |
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Whole Python suite, at `116aa3cf2` | `1 failed, 12531 passed, 12 skipped`; the failure, `test_no_local_hides_a_class_member.py`, named two locals called `Slot` that hide `UWidget::Slot`. Renamed `ItemSlot` in `6479069e4`; that file and the screen's ten readers then passed |
+| Window 1, at `6479069e4` | `Build: Succeeded - 72 actions, 69 files compiled`; `WBP_CraftLine` binds 4 with `TierPips`, `WBP_CraftingScreen` 16 with `CardFrame`; `Cataclysm.ForgeScreen.` 11 of 11; five captures; `Tests: 7712 tests performed, 7712 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind` |
+| Guard proof: one fewer pip filled | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+| Guard proof: every affix drawn as learned | Fails only that test; restored, 11 of 11 |
+| Window 2, at `9187b3215`, after the frame and scroll changes | `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared, the chosen ground 370 wide against the mock's 380 on every tab; in the Learned capture the card's outline is gone and the list ends inside the panel with a scroll bar. These Blueprints are the ones committed |
+| Guard proof: the card's empty brush on every tab but the Learned tab, on the brush swap | Fails only that test; restored, 11 of 11 |
+
+The captures show no pips: the game's character has learned nothing, and teaching it for the capture would need game code that writes its record. The test teaches the Solo Self-Found character two affixes, at tiers 4 and 1, and reads their pips back from the generated screen.
+
+---
+
+## 2026-12-17 — Dismantling teaches affixes, the chosen-affix craft adds only a learned affix at tier 1, and Raise Tier stops at the tier learned and takes the tier it reaches in days (issue #2919, crafting slice 3)
+
+**Affects:** `UCataclysmForge` (`AffixWorkOf`, `DeterministicAffixOf`, the new `TierTaughtByDismantling`, `TaughtByDismantling`, `KnownTierIn` and `TaughtText`), `UCataclysmForgeCraft` (the dismantle, the craft sequence, the new `LearnedAffixTiersFor`, `KnownAffixTierFor`, `LearnedAffixesFor` and `LearnedAddableAffixesFor`), `UCataclysmGameInstance::LearnedAffixTiersBy` and `LearnAffixTierFor`, `LearnedAffixTiers` on the account and character records, the player state, the save gather and apply, `FCataclysmPlayLoopLog::ForgeLearnedLine`, the forge screen's chosen-affix rows, and the empire tree tables (Apprentice Smith).
+
+The owner's rulings of 2026-12-16 are in the crafting slice 0 entry below ("What learning gates", "A dropped affix above its learned tier", "What dismantling teaches", "Where learning is kept", "Old saves", "Craft days"). This slice builds them. The genre research is recorded there too.
+
+### What the game does now
+
+- **Dismantling a carried piece teaches every affix on it**, dropped or crafted: known tier = max(known + 1, the affix's tier on the piece), at most 7. The same row twice on one piece is taught from where the first left it. The dismantle's plan lists what it will teach, and the play loop logs a second line, `learned at the forge from <piece>: Flat life to tier 3, Flat armor to tier 1`.
+- **The chosen-affix craft offers learned affixes only, and always adds at tier 1**: 5 residue, 1 base day, 250 base gold. An affix not learned is refused: "You have not learned Flat retaliation. Dismantling a piece that has it teaches it." The screen's chooser lists only learned affixes the piece can take; with none it says "No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it."
+- **Raise Tier moves one tier and never past the tier learned.** It takes as many base days as the tier it reaches (it took the tier it started from). Refused, it names both tiers: "Raising that affix to tier 5 needs tier 5 learned; you know it to tier 4. Dismantling a piece that has it teaches one more tier."
+- **A dropped affix above its learned tier keeps its tier** and cannot be raised until that tier is learned.
+- **Apprentice Smith is built again** (slice 14, `AffixTierRaisedChance`, 1% a point). When its raise reaches a tier not learned, that tier is learned and the play loop says so on the same line as above.
+- **The record is kept per lethality mode beside the gold**, in the account record, and a Solo Self-Found character keeps its own in its character record.
+
+### The coordinating session's rulings on the plan, 2026-12-17
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Raise Tier's residue | Stays 10 × the tier it starts from; only its days changed | The coordinating session |
+| The chosen-affix craft's tier argument | Removed: the craft is always tier 1. The 13 tests that passed a tier were rewritten | The coordinating session |
+| The screen's tier chooser | Its two rows ("Lower tier", "Higher tier") and the tier in two labels are removed; the styled crafting screen does not build them | The coordinating session (option a) |
+| Affix Shifting | Not gated by learning. A shifted-in affix is then treated like a dropped one: it keeps its tier and cannot be raised past the tier learned. **A judgement of the coordinating session** | The coordinating session |
+| Apprentice Smith's teaching | It teaches the tier its raise reaches | The coordinating session, reading the owner's tree text |
+| The simulation | No learning in the model: the docstring of `max_affix_tier_by_crafting` only | The coordinating session |
+| The workbook | The Forge and Crafting sheets' cells, the Chaos Stabilizer's included, are brought to these rules and the two CSVs regenerated | The coordinating session. **Not yet done in this change**: the workbook is held by another session |
+
+### No save version is raised
+
+`LearnedAffixTiers` is a new field on records that already exist. A file without it loads with nothing learned, which is the owner's "Start empty", so the account and character versions stay where they are (`docs/Save_System_Design.md` section 5: a field added with an empty default needs no version). `Cataclysm.LearnedAffixes.TheRecordIsSavedAndLoadedAndAnOlderFileWithoutItLoadsWithNothingLearned` loads the committed `Account_v8.json` and `Character_v19.json` with the field taken out.
+
+### What moved
+
+- **The merchant.** The chosen-affix craft now costs 250 and adds 100 to the price, so it loses 150 like an affix tier. The "Crafting at the forge and then selling" table in the owner's tree entry below is corrected.
+- **The climb's cost**, in the crafting slice 0 entry below: one affix from nothing to tier 7 is now 5 + 210 CR and 1 + 2 + ... + 7 = 28 base days, and adding it at tier 7 directly is no longer possible.
+- **Renamed tests:**
+
+| Old name | New name |
+| :-- | :-- |
+| `Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesAnAffixAndTierToAdd` | `Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesALearnedAffixToAdd` |
+| `Cataclysm.ForgeAffixNodes.TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone` | `Cataclysm.ForgeAffixNodes.TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone` |
+
+### Not decided here
+
+The Learned tab's layout (the styled crafting screen's slice uses `UCataclysmForgeCraft::LearnedAffixesFor`), learning enchantments (a later slice), and Rough Draft's fifth affix.
+
+---
+
+## 2026-12-17 — The crafting screen's item list and item card are drawn as the mocks draw them: pieces under WORN and CARRIED with their slot and level, and a card of headed lines (crafting screen slice 2a)
+
+**Affects:** the new `UCataclysmCraftPiece` (`CataclysmCraftPiece.h`, `.cpp`) and `UCataclysmCraftLine` (`CataclysmCraftLine.h`, `.cpp`) and their generated Blueprints `WBP_CraftPiece` and `WBP_CraftLine`; `CataclysmForgeLayout` (`FCataclysmForgeEntry` gains a name, a slot-and-level and a colour; new `FCataclysmCraftCard`, `FCataclysmCraftLine`, `PieceHeading` and `CardFor`); `CataclysmForgeWidget`, which draws both; `CataclysmCraftingLook.h`; `tools/crafting_screen_spec.py`, `tools/generate_crafting_screen_assets.py` and `tools/compare_crafting_mocks.py`; the regenerated `WBP_CraftingScreen` and `WBP_CraftTab`.
+
+### Why
+
+The owner, on 2026-12-17, after seeing crafting screen slice 1's frame: "Nice, it's getting there. Keep going". Slice 1 drew the panel, tabs, columns and buttons; the pieces column and the card were still plain text. Slice 2 was split by the coordinating session into 2a, the item list and the item card, and 2b, one row widget and one cost function shared by every action row, which waits for learned affixes and learned enchantments to merge.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How a piece is drawn | A `WBP_CraftPiece` per piece, under a `WORN` or `CARRIED` heading: the name on the left in its rarity colour, its slot and level on the right in grey ("Head +3"), and for the chosen piece the lifted ground with its 1 pixel frame, as `1_forge.png` draws Warplate | This session, following the approved mocks |
+| Where a piece's slot comes from | The item base table's `Slot` column for the piece's base row | This session |
+| The rarity colours | The gear rarity table's colours, read through `UCataclysmDropSpawner::ColourFor`, the same colours a dropped item shows. The mocks' own rarity colours are marked "placeholders" in their footer. **A judgement** | This session |
+| How the card is drawn | The name in its rarity colour; a grey line "Rarity, Slot, residue N, sockets k of max"; then the affix heading the screen already printed (`AFFIXES (2 OF 4)` in the capture), an enchantments heading and a `SOCKETS` heading, each followed by one `WBP_CraftLine` per entry with its words on the left and a grey note on the right: "tier N, roll P%" for an affix, the drawback for an enchantment, "filled" or "empty" for a socket. The text that was the whole card before is kept under it, in grey | This session, following the approved mocks |
+| The colour of a hovered piece | `tab_hover`, the same step lighter than the panel that a hovered tab uses. The mocks show no hover. **A judgement** | This session |
+| A piece's button | Its content is aligned to fill the button. Without it a Button centres its content and sizes it to the words, and the first window's captures showed every piece as a short box in the middle of the column | This session, from the captures |
+
+### A check added because the tests could not see a layout fault
+
+The first window passed every test and every proof while each piece was drawn as a box 187 pixels wide (x 211 to 397) in a column whose mock draws the chosen row 380 wide (x 114 to 493). `tools/compare_crafting_mocks.py` now finds the chosen piece's lifted ground on every tab, prints its edges and width, and **exits 1 when the capture's ground is narrower than 90% of the mock's**. On that window's captures it fails all five tabs; on the fixed captures it reads 119 to 488, 370 wide, and passes. It reports, but does not fail, a capture with no chosen ground at all; the C++ test `TheGeneratedScreenListsThePiecesAndDrawsTheCard` checks the ground is shown for the chosen piece.
+
+### A known false reading: the card frame's "+67 px"
+
+The comparison reports the card frame's left edge at x 589 in the capture against 522 in the mock. **The card is at 522 in both.** In the capture the frame line's pixels are `#3B424B`; the edge colour is `#4A525C`, 15 away in each channel, beyond the probe's tolerance of 10, so the probe passes over the line and stops on the anti-aliased letters of the card's name. Why a 1 pixel line draws darker than its colour is not known. The probe that needs a straight run of edge colour, and the look at the darker lines, are slice 2b's, ruled by the coordinating session on 2026-12-17; the confirm button's edge, "not found" in every run so far, is checked there too.
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Build, at `445efe391` | `Build: Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.39.cpp` |
+| Generator | `WBP_CraftTab` 3 bindings, `WBP_CraftPiece` 4, `WBP_CraftLine` 3, `WBP_CraftingScreen` 15 |
+| `Cataclysm.ForgeScreen.` | `Tests: 11 tests performed, 11 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole Unreal run, at `445efe391` | `Tests: 7705 tests performed, 7705 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind`; every declared test reported |
+| Guard proof: the slot and level printed without its "+" | Fails only `TheGeneratedScreenListsThePiecesAndDrawsTheCard`; restored, 11 of 11 |
+| Guard proof: a card line's right side showing its left words | Fails only that test; restored, 11 of 11 |
+| Guard proof: the chosen ground shown for the pieces not chosen | Fails only that test; restored, 11 of 11 |
+| Repeat window, at `e901af9ff` (no C++ changed) | Build up to date; the same four Blueprints; `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared; these Blueprints are the ones committed |
+| Guard proof of the narrow-ground failure (`prove_guard`, in an archive copy) | With the failure condition inverted, only `test_a_chosen_ground_centred_and_narrow_fails_the_run` failed; restored, 6 of 6 |
+
+The first window, on `431646805`, stopped at the tests: the new test held a reference into the screen's list of pieces across a press that rebuilds that list, and read freed memory. The test now copies the list. Every other reference into a list the screen rebuilds, in the screen and in the five forge test files, was read and is used only before the next press.
+
+---
+
+## 2026-12-17 — The owner confirmed six empire tree rulings: Reclaimer's Resolve's cap and figure, Treasury Guard's choice of city, what Exclusionary Mapping and Sovereign's Haste count, and a Hollow's walk minimum falling as it shrinks
+
+**What happened.** The coordinating session asked the owner, "do my five empire tree rulings and the merchant ruling
+stand as built?". The owner answered "yes to both". The five are the ones listed under "Rulings to confirm" in the
+entries below for slice 3 (Imperial Command) and slice 5 (Exclusionary Mapping), and they now stand as the owner's:
+
+- **Reclaimer's Resolve keeps its 15% cap (R2).**
+- **Reclaimer's Resolve gives 1% a point for each distinct city reclaimed (R3)**, so at 10 points a reclaimed city
+  gives 10%.
+- **Treasury Guard picks the city with the lowest absolute defence among the living cities below their maximum
+  (R4).** A full city is never picked.
+- **Exclusionary Mapping counts the floors added to the dungeon being walked (Q1).** At 10 points, two added floors
+  reach its +100% cap.
+- **Sovereign's Haste has no cap (Q2).** At 10 points and 8 active Cataclysms it gives +160%.
+
+Nothing in the game changes: each was built this way. The entries below are left as they were written. The same
+answer covers the merchant ruling, which this entry does not restate.
+
+**And the Hollow.** The owner's edit of the tree (the entry "The owner's edit of the empire upgrade tree" below) says
+a Hollow's base falls as it shrinks. The coordinating session asked the owner, "the Hollow's half-depth run-time
+minimum goes down as the dungeon shrinks, which I accepted", and the owner answered "Yeah that's fine". So a
+shrinking Hollow's walk minimum, half its base depth, falls with it, and that now stands as the owner's too.
+
+---
+
+## 2026-12-17 — A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's
+
+**What happened.** The entry "At tier 1, Legendary and Herald enemies have half their health and energy shield and
+deal half their damage" (2026-12-16, below) recorded a finding for the owner: a summoned guard is weaker than a
+creature placed at its rung. The owner answered on 2026-12-17, verbatim: "Raise them at their own rarities strength".
+The coordinating session then asked whether creatures raised in place, not summoned, should be built the same way, and
+the owner answered "yes" the same day. The owner also said the player's minions feel almost too strong early. Nothing
+here touches the player's minions.
+
+**A correction to that finding.** It said a summoned guard "is built as a Common of its kind". That was true of the
+guard it measured and is not true of every summon. Royal Guard, the Demon Prince and Epidemic's Plague Lord called
+`SpawnPlacedCreature` without a rung, so `ApplyDesignedStats` built the creature at its kind's own setting, which in a
+dungeon is a fresh rarity roll. The creature was built from the rolled rung's score and then raised to its summon rung,
+which multiplied those figures by the summon rung's ratio. The roll is usually Common. When it landed above the summon
+rung, the creature was built from a higher score than its own, so this change also lowers a summon of that kind.
+
+**What changed: the three summons.** Each passes its summon rung as `SpawnPlacedCreature`'s third argument:
+
+- Royal Guard's guards: the summoner's rung plus one, at most Herald (3).
+- The Demon Prince: Herald (3).
+- Epidemic's Plague Lord: Herald (3).
+
+`ApplyDesignedStats` sets the rung before it builds, so the creature is built from its own rung's score on the floor,
+draws that rung's modifiers, and arrives whole. The `SetRarityStep` and `DrawModifiersForRarity` calls after the spawn
+are removed. A summon no longer makes a rarity roll, so a test that seeds the rarity roll (`RarityRollSeed`) draws its
+later rolls in a different order; no test on these three rules seeds it.
+
+**What changed: the six raises.** Six rules raise a creature that is already on the floor. Each called `SetRarityStep`
+alone, which kept the figures its old rung's score built and multiplied them by the new rung's ratio. Each now calls
+`ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength`, which sets the rung and multiplies the creature's starting
+health, attack damage and armour by what the score builds at the new rung over what it builds at the old one, on the
+same floor:
+
+- At the start of a floor: Those in the Dark's dark floor, the Plaguebearer, Soul Chains' bearers and Infernal Seals'
+  bearers.
+- During a fight: Volatile Evolution and Blood-Forged Champions.
+
+When the score cannot build the creature (a table is missing, or the creature has no archetype row), only the rung
+changes, which is what every one of these did before. A figure the score builds as nought at the old rung (an Imp's
+armour) is left as it is.
+
+**The three bearers draw their new rung's modifiers.** The Plaguebearer, Soul Chains' bearers and Infernal Seals'
+bearers were raised with no modifier draw, so a Common raised to Elite carried none of an Elite's modifiers, while the
+dark floor, Volatile Evolution and Blood-Forged Champions drew theirs. The coordinating session asked the owner on
+2026-12-17, verbatim: "Should those three raises also draw the new rarity's modifiers? And should a creature affected
+by Nothing Is Forgotten keep its share of health when raised mid-fight?" The owner answered, verbatim: "yes and yes".
+Each of the three
+now calls `ACataclysmDungeonGameMode::DrawABearersNewModifiers` after the raise.
+
+The draw is SEEDED from the floor, as the floor-start draw for placed creatures is (#2669): the floor plan's seed
+mixed with the bearer's place in the floor's creature list (`FloorEnemies`) and a salt of its own,
+`RaisedBearerModifiersSalt` ("mb"). The same dungeon seed gives the same bearer the same modifiers. A bearer that is
+not in that list draws from its identity and the clock, as every creature made during play does. A bearer that was
+already at its rung is not raised and gains nothing, because the draw fills only the shortfall.
+
+**The two raises during a fight keep each pool's share, not its amount.** Ruled by the owner, relayed by the
+coordinating session on 2026-12-17: a creature at 40% health stays at 40% when its maximum changes. Until now
+Volatile Evolution and Blood-Forged Champions kept the amount of health and energy shield, held to the new maximum, so a
+raised creature was proportionally more wounded than before it rose. Now a creature at 40% of its old maximum is at
+40% of its new one, which is more health than it had. `DungeonGameModePoolSharesOf` reads both shares before the raise,
+which refills both pools, and `DungeonGameModePutPoolSharesBack` sets each pool to its share of the new maximum
+afterwards. Blood-Forged Champions puts Carrion Feast's and Famished Beasts' health shares back before the pool shares,
+in the same order as before.
+
+**Nothing Is Forgotten: the owner's second "yes" changes no code, because the case cannot happen in shipped play.**
+Nothing Is Forgotten feeds only the final floor's Gatekeeper (`FeedTheFinalBoss`; "THE FINAL BOSS ONLY" in the row's
+ruling), and a floor's boss Gatekeeper stands at rung 4, `ACataclysmEnemyCharacter::FirstBossRarityStep` (issue #3047).
+Volatile Evolution and Blood-Forged Champions both stop at Herald, rung 3 (`VolatileEvolutionRungAfter`,
+`BloodForgedChampionsRungAfter`), so neither raises that Gatekeeper. The only way to reach the case is a Gatekeeper
+rung set by hand (`GatekeeperRarityStep` of 0 or more; it ships as -1), a test or play-test setting. There, after
+either raise, `ApplyNothingIsForgottenFigures` adds the void's health to the new maximum and fills health, as it does
+when it first feeds the boss. The question presented the case as reachable; that was the coordinating session's error,
+not the owner's. THE OWNER'S ANSWER STANDS FOR THE CASE: if a later change lets a raise during a fight reach the
+creature Nothing Is Forgotten fed, that creature keeps its share of health rather than being filled. No test is added.
+
+**How much it changes.** The score rises by about the same amount at each rung, so the change is largest on the first
+floors. From `game/Tests/EnemyStrength/ExpectedFigures.csv`, an Imp at tier 1 in a 12-floor Basic dungeon:
+
+| Floor | Common score | Elite score | Legendary score | Herald score |
+|---|---|---|---|---|
+| 1 | 24 | 43 | 62 | 82 |
+| 12 | 365 | 384 | 403 | 422 |
+
+A Herald summon built from a Common roll has 82 / 24 = 3.42 times the health and damage on floor 1 after this change,
+and 422 / 365 = 1.16 times on floor 12. A Common raised to Elite has 43 / 24 = 1.79 times on floor 1 and
+384 / 365 = 1.05 times on floor 12.
+
+**With the tier-1 cut.** All three summons are Legendary or Herald, on the Monsters team. At tier 1 they are halved
+once, as a creature placed at their rung is. A raised creature that reaches Legendary or Herald is halved once in the
+same way. This change moves only what the cut is applied to.
+
+The test that a Royal Guard's guard has a larger pool than its Elite summoner
+(`AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`) stays pinned at tier 2, ruled by the coordinating session on
+2026-12-17. At tier 1 a halved Legendary can be smaller than an Elite: an Imp on floor 12 has 120.69 maximum health at
+Legendary against 124.32 at Elite. Its comment now gives that reason.
+
+**Not changed here.**
+
+- The Gatekeeper's Imps are spawned as Commons with the Imp class's fixed figures, not the floor's score. A finding for
+  the owner.
+- These summons were already built at their own rung, and are unchanged: The Reaper, the War squads, Pandora's Box and
+  War Banner waves, Echoes of the Past, Obsidian Sarcophagi's guards and lord, Luxury Hoarders' guards, the Unstable
+  Portal's mini-boss, Warzone allies, Cryptquake, Grave Tide, Vengeful Wraiths, the Haunting copy and Divine
+  Resurgence.
+- A creature saved before this change keeps its saved health and energy shield until it dies, because a load writes
+  the saved maximums back.
+
+**Tests.**
+
+- Unreal, new, in `CataclysmDungeonModifierEffectsTests.cpp`. Each checks that a creature's stored starting health and
+  attack damage are what its rung's score builds on its floor, with a control that the Common score's figures differ
+  from those by a hundred times the tolerance.
+  - `Cataclysm.DungeonModifierEffects.ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ADemonPrinceIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.APlagueLordIsBuiltFromTheHeraldRungsScore` (tier 2)
+  - `Cataclysm.DungeonModifierEffects.ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`: a Demon Prince at tier 1.
+    Its maximum health is its own rung's score times its ratio, its modifiers and its commander's multiplier, halved
+    once.
+  - `Cataclysm.DungeonModifierEffects.ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore`
+  - `Cataclysm.DungeonModifierEffects.APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - `Cataclysm.DungeonModifierEffects.AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`
+  - These three also check that each raised bearer carries at least its new rung's count of modifiers.
+  - `Cataclysm.DungeonModifierEffects.SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers`: the same floor of
+    the same seed, built twice, gives each of the four bearers the same modifiers, and each bearer's drawn row is the
+    one the test works out from the floor plan's seed, the bearer's place and `RaisedBearerModifiersSalt`. Each pool
+    held 18 rows in the measured run, so a draw seeded another way matches all four by chance once in about 105,000.
+  - `Cataclysm.DungeonModifierEffects.AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`: a Succubus
+    wounded to half its health and two fifths of its energy shield keeps both shares.
+  - `Cataclysm.DungeonModifierEffects.ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` (tier 2): the
+    same, at two fifths of each pool.
+  - `Cataclysm.DungeonModifierEffects.ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`: an Imp whose starting
+    health was doubled is twice the Elite score's after it mutates.
+- Unreal, changed and renamed, because they asserted the amount was kept:
+  - `AWoundedCreatureRisesARungAndKeepsTheHealthAndShieldItHad` is now
+    `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad`.
+  - `ARisingChampionKeepsTheHealthAndShieldItHad` is now `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`.
+- Python, new: `tools/tests/test_summons_are_built_at_their_own_rung.py` checks that each of the three spawns passes
+  its rung and is not raised with `SetRarityStep` afterwards; that each of the six raises calls
+  `RaiseAtItsNewRungsStrength` and not `SetRarityStep`; and that the two raises during a fight read the pool shares
+  before the raise and put them back after it; and that each of the three bearers draws its new rung's modifiers after
+  the raise.
+
+**Measured**, on commit 459407800 of `fix/summons-built-at-their-own-rarity`, with `python tools/unreal_build.py`:
+
+- The two groups: `Tests: 962 tests performed, 962 succeeded, 0 failed`; `Cataclysm.DungeonModifierEffects.` 850,
+  `Cataclysm.SaveLoad.` 112; `Test saves: 1125 written and deleted, 0 left behind`.
+- The whole run: `Tests: 7702 tests performed, 7702 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left
+  behind`. The run before this branch wrote 1462; the twelve new tests wrote the other nine, counted from the running
+  total each test logs at its end.
+- Seven guard proofs (`prove_cpp_guard`, prefix `Cataclysm.DungeonModifierEffects.`). Each failed exactly the tests
+  named below with the break in, and with the line restored the group ran 850 tests and all 850 passed:
+
+  | Break | Tests that failed with it in |
+  |---|---|
+  | Royal Guard's guard spawned at rung 0 | `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore`, `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung`, `NoGuardArrivesAboveHerald` |
+  | Demon Prince spawned at rung 0 | `ADemonPrinceIsBuiltFromTheHeraldRungsScore`, `AKillDealtByAMinionUnderConduitBringsOne`, `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`, `SlayingACreatureBringsAPrinceOfItsOwnKindAtHerald` |
+  | Plague Lord spawned at rung 0 | `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord`, `APlagueLordIsBuiltFromTheHeraldRungsScore` |
+  | A raise built its new figures at the old rung | `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `AnInfernalSealsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ASoulChainsBearerRaisedToEliteIsBuiltFromTheEliteRungsScore`, `ThoseInTheDarkARaisedCreatureIsBuiltFromItsNewRungsScore` |
+  | A raise during a fight put health back full | `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, `AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`, `ARisingChampionKeepsTheShareOfHealthAndShieldItHad`, `AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad` |
+  | The Plaguebearer's draw was given no creature | `APlaguebearerRaisedToEliteIsBuiltFromTheEliteRungsScore` |
+  | Raised bearers' draws seeded from the clock | `SoulChainsBearersOnAFloorBuiltTwiceDrawTheSameModifiers` |
+
+**Judgements.** Three, all mine, labelled as such:
+
+- A raise multiplies the starting figures by the ratio of the two rungs' scores rather than writing the new rung's
+  figures over them. A creature the floor built at its rung ends on exactly the new rung's figures either way. The
+  difference is a creature whose starting figures a rule has multiplied (an Abyssal Rift hunter, a boss arena's
+  creatures): the ratio keeps that multiplier, and an overwrite would drop it.
+- When the score cannot build the creature, the raise changes only its rung, as before.
+- A raised bearer's modifier seed uses its place in the floor's creature list (`FloorEnemies`), because a bearer is
+  chosen after the floor is placed and no placement index is kept on the creature. The same dungeon seed builds the
+  same list in the same order, so the draw repeats; the coordinating session asked only that the draw be seeded as the
+  floor-start draw is.
+
+The owner ruled the summons, the raises, the pool-share rule and the bearers' modifier draw. The coordinating session
+ruled the tier-2 pin and recording Nothing Is Forgotten as unreachable.
+
+---
+
+## 2026-12-17 — The crafting screen is built as styled Widget Blueprints that a script rebuilds from the approved mocks' numbers, with the Learned tab as its fifth (crafting screen slice 1)
+
+**Affects:** the new `tools/generate_crafting_screen_assets.py`, `tools/crafting_screen_spec.py` and `tools/compare_crafting_mocks.py`; the new `UCataclysmCraftTab` (`CataclysmCraftTab.h`, `.cpp`); `CataclysmForgeWidget`, `CataclysmForgeLayout`, `CataclysmCraftingLook.h`, `CataclysmChoiceButton.h`, `CataclysmPlayerController.h` and the development-only `Cataclysm.ForgeShots` command; `tools/generate_interface_assets.py`, which no longer makes `WBP_Forge`; `tools/requirements.txt`, which gains Pillow. The design document's "Learning Recipes by Dismantling" section gains a paragraph, "Built as styled screens".
+
+**Files deleted:** `tools/tests/test_the_forge_screen_is_generated_with_its_bindings.py` and `tools/tests/test_the_crafting_screen_takes_its_colours_from_the_inventory_screen.py`, replaced by `test_the_crafting_screen_is_generated_with_its_bindings.py` and `test_the_crafting_screen_takes_its_colours_from_the_mocks.py`.
+
+### Why
+
+The owner, on 2026-12-17, after seeing the crafting screen that slice 1 of issue #2919 built: "I want the crafting screens to look like the mock ups. Right now the way we're building screens is the stand in primitive way. I want these ones to be built the correct fancy way so they look good." The screen worked, but it was laid out in C++ at run time around an unstyled `WBP_Forge`, with flat colours and the engine's default font sizes, and it did not look like the five mocks the owner approved on 2026-12-16.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Where the crafting screen's layout and style are written | In `tools/generate_crafting_screen_assets.py`, which builds `WBP_CraftingScreen` and `WBP_CraftTab`, styles every widget from `tools/crafting_screen_spec.py`, and deletes and rebuilds both on every run. An edit made in the designer is overwritten by the next run | The coordinating session, 2026-12-17 (answer A), on the owner's words above |
+| Whether that changes the rule for other screens | No. `tools/generate_interface_assets.py` still makes a screen once, never styles it and never rebuilds it. **The crafting screens are a recorded exception**, stated in both generators' header comments | The coordinating session, 2026-12-17 (answer A) |
+| Common UI | Not used for now. The screen is a plain `UUserWidget` with BindWidget, as every other screen is | The coordinating session, 2026-12-17 (answer C) |
+| The order of the work | Slice 1 is the frame: the panel, title, tabs, gold, columns, rules, card frame and the two buttons. Slice 2 is the pieces column's rows and the card's lines; slice 3 the action rows with their material, gold and days columns. Each slice ends with captures set beside the mocks and every difference listed, and the coordinating session sends slice 1's to the owner before slice 2 starts | The coordinating session, 2026-12-17 (answer D) |
+| The palette | The mocks' thirteen colours, in `tools/crafting_screen_spec.py`. The four the mocks took from the inventory screen (panel, edge, ink, the empty cell's grey) must still equal its constants; `test_the_crafting_screen_takes_its_colours_from_the_mocks.py` checks it. **This replaces the slice 1 entry's rule** that the screen takes every colour from the inventory screen and has none of its own | This session, following the approved mocks |
+| The colours of a hovered button and a hovered tab | `262E36` for a plain button, `44372A` for the confirm, `12181C` for a tab: each a step lighter than its face. The mocks are still pictures and show no hover. **A judgement** | This session |
+| The fifth tab, Learned | Shown now, empty: its heading and the reason "Nothing is learned yet. Learning by dismantling is not in the game yet.", greyed, whatever piece is chosen. Crafting slice 3 (issue #2919) made that reason false and changed it to "Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet." | The coordinating session's acceptance of the plan, 2026-12-17 |
+| The font | Selawik, Microsoft's font made to match Segoe UI, which the mocks name and which a game may not ship. Its licence file opens "Copyright 2015, Microsoft Corporation (www.microsoft.com), with Reserved Font Name Selawik." and "This Font Software is licensed under the SIL Open Font License, Version 1.1." Its regular and semibold files have a glyph for every character the screen prints: printable ASCII, the em dash, the right single quotation mark and the mocks' middle dot. It has no arrow (U+2192), which appears only in `ForgeOperations.csv`'s `Note` column, which no C++ reads; the engine's Roboto has no arrow either. `test_the_crafting_font_ships_with_its_licence_and_covers_the_screen.py` checks all of this. The two files, `selawk.ttf` and `selawksb.ttf`, are in `game/SourceArt/Fonts/Selawik/` with the licence as `OFL.txt`, from release 1.01 (`Selawik_Release.zip`, 530,652 bytes), downloaded with the user's permission | The coordinating session, 2026-12-17 (answer B), on that check |
+| How the fonts become assets | One font asset per weight, `F_Selawik_Regular` and `F_Selawik_Semibold`, each holding one face, made by the generator the first time it runs through a new editor function, `UCataclysmWidgetAuthoring::CreateFontFromFile`. Not through the engine's TrueType import factory: it reaches Slate, which the commandlet the generator runs in does not have, and the first window's import stopped the editor with "Assertion failed: CurrentApplication.IsValid()". A text block names the asset and leaves the typeface name empty, which Slate reads as the font's first entry, so no script edits a composite font | This session |
+| Font size | The mocks' CSS pixels times 0.75, because Slate sizes a font in points at 96 dots per inch. To be checked against the captures | This session |
+| Pillow | Added to `tools/requirements.txt` for `tools/compare_crafting_mocks.py`, which reads and writes PNG images. The standard library has no image decoder. Not in `sim/` | The coordinating session, 2026-12-17 |
+
+### The merchant and a Rough Draft fifth affix: confirmed by the owner
+
+The 2026-12-17 entry on crafting slice 0 recorded a ruling by the coordinating session, "to confirm with the owner": the merchant prices a Rough Draft fifth affix like any other affix, at 100 gold times its tier, and the merchant's four-affix limit ([#3393](https://github.com/sdubois777/Cataclysm/issues/3393)), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's". **The owner confirmed it on 2026-12-17**, answering "yes" to the coordinating session's question "does the merchant ruling stand as built?". The merged slice 0 entry is not edited; this records the confirmation. Nothing in this slice changes the merchant: the limit changes with the slice that builds Rough Draft.
+
+### What is not like the mocks yet
+
+- **The rows.** The pieces and the actions are still `WBP_ChoiceButton` rows made at run time, as before. Slices 2 and 3 replace them.
+- **The Close button.** The mocks draw none. It stays so a mouse can close the screen; Escape and the forge's key close it too.
+- **The stones line** under the pieces column, which says how many upgrade stones are carried. The mocks show stones in the action rows instead; it moves there in slice 3.
+
+### The captures beside the mocks
+
+Taken in the editor window on `3be0fea5a` at 1920 by 1080, one per tab, and set beside the mocks by `tools/compare_crafting_mocks.py`. Its measurements, the same on all five tabs unless stated:
+
+| What | Mock | Capture | Why, and what happens to it |
+| :-- | :-- | :-- | :-- |
+| The panel's frame, left, top, right, bottom | 80, 60, 1839, 1019 | 81, 61, 1838, 1018 | One pixel inside on each side: the brush draws its two-pixel outline inside its box, and the mock's border sits outside the panel's box. Kept; it is one pixel |
+| The columns' top rules | y 151 | y 154 | The top row is three pixels taller, because of the Close button, which the mocks do not have |
+| The rule over the preview | moves with the rows, y 812 to 989 | y 892 on every tab | The preview sits at the foot of the actions column whatever the rows above it. Slice 3, which builds the action rows, decides whether it follows them |
+| The card's frame | x 522, on the line y 400 | not found | The capture's card is sized to its one block of text and ends above y 400, so the probe's line misses it. Slice 2 gives the card its lines |
+| The confirm button's right edge | x 1805 | x 1805, read from the pixels | The same place. The probe missed it because the one-pixel frame is drawn blended with the button's face, `#564A37` where the mock has `#6B5A42`: the frame is fainter than the mock's. Slice 2 or 3 decides whether to draw it two pixels wide |
+| The panel's colour | `#090E11` | `#0A0E11` | One step in one channel |
+| The colour behind the panel | `#05080A` | `#05080A` | None |
+
+**The font is Selawik.** The capture's title, "Cataclysmic Forge", is 233 by 28 pixels of ink; Selawik Semibold drawn at 28 pixels by the same rasteriser (FreeType, through Pillow) is 233 by 28 and correlates 1.000 with it, against 0.790 for Roboto Bold. So the font asset made from the file's bytes is the one drawn, and 28 pixels times 0.75 gives 21 points, which Slate draws at 28 pixels: the conversion holds.
+
+**What the eye finds that the table does not.** The frame, the title, the five tabs with the shown one underlined, the gold, the columns' rules, the card's frame, the preview's rule and the two buttons are where the mocks put them and in their colours. Not yet like the mocks, as planned: the pieces and the actions are still `WBP_ChoiceButton` rows, plain grey bars, until slices 2 and 3; the card holds one block of text rather than the mock's lines; the Learned tab shows its heading and reason, not the mock's lists, until the screen lists what has been learned; Close and the stones line are there and the mocks have neither.
+
+### Evidence
+
+| What | Result |
+| :-- | :-- |
+| The Python suite, once, on `4a67cfb67` | "12481 passed, 11 skipped in 1261.11s"; the JUnit file 12,492 tests, 0 failures, 0 errors, 11 skipped |
+| The readers of development `2f63a2faa`, merged as `18a3ac602` | 366 files: "7962 passed, 6 skipped" |
+| The crafting screen tests, `Cataclysm.ForgeScreen.` | "Tests: 10 tests performed, 10 succeeded, 0 failed" |
+| The whole Unreal run | "Tests: 7692 tests performed, 7692 succeeded, 0 failed"; "Test saves: 1462 written and deleted, 0 left behind" |
+| C1, Python: `CataclysmCraftingLook.h`'s grey one step from the mocks' | PROVED, exactly `test_every_colour_the_look_writes_is_the_mocks` and `test_the_look_says_the_mocks_grey_and_the_pixel_to_point_scale` |
+| C2, Python: the specification's grey one step from the look's | PROVED, the same two |
+| P1, C++: the Learned tab's reason changed | PROVED: "10 tests performed, 9 succeeded, 1 failed: TheLearnedTabIsShownEmptyWithItsReason", restored 10 of 10 |
+| P2, C++: the confirm button's bound label given the message's words | PROVED: "10 tests performed, 9 succeeded, 1 failed: TheGeneratedScreenFillsItsBoundWidgets", restored 10 of 10 |
+
+The first editor window, on `9769cb568`, stopped at the generator: the TrueType import crashed the commandlet, as "How the fonts become assets" above says. Nothing it ran is counted here.
+
+---
+
+## 2026-12-17 — The forge's screen has four tabs in three columns, a tab only chooses what is shown, and the confirm button names the action and its cost; Imprint treats a five-affix piece as a four-affix one (issue #2919, crafting slice 1)
+
+**Affects:** `CataclysmForgeWidget`, `CataclysmForgeLayout`, the new `CataclysmCraftingLook.h` and the development-only `Cataclysm.ForgeShots` command (`CataclysmForgeShots.cpp`). The design document's "Learning Recipes by Dismantling" section records what was built.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How the three columns are built | In C++ when the screen is first shown, around `WBP_Forge`'s seven bound widgets; the Blueprint is not generated again and no editor step is needed | The coordinating session, 2026-12-17 (option a) |
+| Where the actions of the tabs not yet built go | The Enchanter and Dismantle tabs exist now, holding Imprint, Change Drawback, the damage-type crafts and the dismantle unchanged; Learned waits for learning (crafting slice 2) | The coordinating session, 2026-12-17 (option a) |
+| Confirmation | The first press on a row asks, as it did; the confirm button sends that row's own button name again, so it is exactly the second press, the worn-piece third press included. Pressing a row twice still works | The coordinating session, 2026-12-17 (option a) |
+| The confirm button's words | Name the action and what the craft will charge before it is pressed: "Upgrade to +1: 500 gold, 1 day". The gold is the craft's plan plus its options' and the days are after the options, the sums `UCataclysmForgeCraft` charges | The coordinating session's addition, 2026-12-17 |
+| A family with nothing to offer | Shows its heading and the reason, greyed; never an empty column | The coordinating session's addition, 2026-12-17 |
+| Damage types on the Enchanter tab | No mock placed them; they change what a weapon deals as an enchantment does. **A judgement** | This session |
+| The screen's colours | One place, `CataclysmCraftingLook.h`, taking every colour from the inventory screen's constants; no colour of its own | This session, following the approved mocks' palette |
+
+**A tab only chooses what is shown.** Every press still goes to `HandleActionClicked`, whose order and pinned statements are unchanged, so every message and every craft is what it was before tabs. A tab's press and Cancel each cancel a craft waiting on its confirm, as any other press does (ruling h of 2026-11-19).
+
+### Imprint on a piece with five affixes: the owner's ruling
+
+The 2026-12-17 entry on crafting slice 0 left one question open for the owner: what Imprint does with a piece that has a Rough Draft fifth affix, since Imprint asks for a piece with four affixes. It named three choices: "Imprint refuses a five-affix piece", "copies all five", or "copies the four it can modify". **The owner answered on 2026-12-17:** "Imprint does the same thing with a 5 affix item as it does with 4."
+
+So Imprint accepts a piece with five affixes and does to it what it does to a piece with four: it adds one enchantment in a slot of its own and gives up nothing (the ruling of 2026-12-09). This replaces the open question and the three choices. The merged slice 0 entry is not edited. The slice that builds Rough Draft changes Imprint's four-affix requirement to match, as it changes the merchant's limit to "four, or five when the fifth is Rough Draft's" (the coordinating session's ruling of 2026-12-17, still to confirm with the owner).
+
+### What the screen does not do yet
+
+- **A row's own material, gold and days columns,** which the mocks show. They need a cost for every row, and computing it on the screen would add `OptionsFor` calls whose count the Python tests pin. Until a later slice, the preview and the confirm button say the cost.
+- **The mocks' look in two places**, seen in the captures: the screen's background is the Blueprint's backdrop, lighter than the mocks' panel, and each action row is the existing choice button, centred and full width, not a left-aligned table row.
+
+### Evidence
+
+Window 1, at the merge of development c56fc2801 (`e8d098766`):
+
+| Run | Printed |
+| :-- | :-- |
+| Build | `Succeeded - 114 actions, 104 files compiled` |
+| `Cataclysm.ForgeScreen.` | `8 tests performed, 8 succeeded, 0 failed`; saves `0 written and deleted, 0 left behind` |
+| `Cataclysm.Forge` | `107 tests performed, 107 succeeded, 0 failed`; saves `2 written and deleted, 0 left behind` |
+| `Cataclysm.Dismantl` | `10 tests performed, 10 succeeded, 0 failed` |
+| Whole run, registered as 7679 + 3 | `7682 tests performed, 7682 succeeded, 0 failed. 104 skipped part of what they check`; saves `1462 written and deleted, 0 left behind` |
+| Captures | **none**: the forge's screen pauses the game, and the command's steps were world timers, which do not run while it is paused |
+
+Window 2, after the command moved to the real-time ticker (`49e2557d5`):
+
+| Run | Printed |
+| :-- | :-- |
+| Build | `Succeeded - 4 actions, 1 file compiled: Module.Cataclysm.15.cpp` |
+| Captures at 1920 by 1080 | Four, `FORGE SHOT 1` to `4` naming Forge, Enchanter, Jeweler and Dismantle. Shot 1's upgrade was refused, "Raising it to +4 takes two +4 upgrade stones; 0 held.", because the command gives +1 stones to a +3 helm, so its confirm shows the idle words. Neither outcome the registration named; the screen did what it should |
+| P1: Combine added to the Forge tab's families | `PROVED`; named failure exactly `TheFourTabsShowEveryActionOnceAndWhereTheMocksPutIt` |
+| P2: the reason row's `== Before` made `< Before` | `PROVED`; exactly `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed` |
+| P3: `PendingDays = Days;` made `Days + 1` | `PROVED`; exactly `TheConfirmButtonNamesTheCostAndIsTheSecondPress` |
+
+Python: the whole suite once on `780dc0a63`, `1 failed, 12457 passed, 11 skipped`; the failure, a lambda parameter `Padding` hiding `UUserWidget::Padding`, was renamed, and the tests that read the changed files then passed.
+
+---
+
+## 2026-12-17 — Exclusionary Mapping and Sovereign's Haste raise the character's experience inside a dungeon
+
+**What happened.** The owner's edit of 2026-12-17 made these two Explorer nodes grant character experience, which the
+game did not have, so both were refused (the entry "The owner's edit of the empire upgrade tree" below). That edit's slice 5 builds them the same day, under the
+coordinating session's F4 and F5 and its Q1 to Q4 on the plan.
+
+**What they do.** Both raise the character's `experience_gain` stat, as one increase from the tree, inside a dungeon
+only. `UCataclysmEmpireTree::PlayerStatModifiersFor` puts the line on the character beside the tree's magic find and
+loot quantity, and `UCataclysmEmpireTree::ExperienceFor` gives its figure.
+
+- **Exclusionary Mapping, "Gain +5% experience for every floor added to dungeons per point".** 5% a point for each
+  floor added to the dungeon being walked, to +100% (F4). The floors are the dungeon state's `FloorsAdded` (Q1): the
+  floors beyond the dungeon's default depth, from city upgrades and the tree together, as Quality over Quantity and
+  The High Roller count them.
+- **Sovereign's Haste, "Gain 2% additional experience per point per active Cataclysm".** 2% a point for each active
+  Cataclysm, with no cap (Q2).
+- **The +100% cap is Exclusionary Mapping's alone (Q3).** Sovereign's Haste's figure is added after it, and the two
+  add in the increased bucket with any other `experience_gain` increase.
+- **The skills' share rises too (Q4).** A kill's experience to the character and its share to the skills are both
+  multiplied by `experience_gain` in `ACataclysmPlayerState::ExperienceAfterGain`, so no code was needed for it.
+- **Every experience gain now rounds down within a millionth of the figure.** `ExperienceAfterGain` divided the
+  stat's figure by 100 in float and then rounded down, so +260% of a kill worth 100 granted 359: 3.6 in float is
+  3.5999999. It now divides in double, which fixes that case, and rounds down after adding a millionth of the figure
+  (`ExperienceFloorTolerance`), for a stat figure the float pipeline itself leaves a hair short. The whole Unreal run
+  of this branch found it. The Unreal test catches the float division; only the Python source check holds the
+  millionth, because no test reaches a stat figure left short.
+
+The simulation has no character experience, so no number in it moves; its comments now say the game builds the two.
+
+**Rulings to confirm.**
+
+- **Q1: Exclusionary Mapping counts the floors added to the dungeon being walked.** The text says "every floor added
+  to dungeons". At 10 points, two added floors reach the +100% cap.
+- **Q2: Sovereign's Haste has no cap.** Its text names none. At 10 points and 8 active Cataclysms it gives +160%.
+
+**Tests.**
+
+- Unreal, new:
+  - `Cataclysm.EmpireTreeLoot.TheExperienceNodesCountFloorsAddedToTheirCapAndActiveCataclysmsWithoutOne`
+  - `Cataclysm.EmpireTreeLoot.TheExperienceLineRaisesWhatAKillGrants`
+- Unreal, changed: the walk table test's two messages for these nodes no longer say "refused".
+- Python: `tools/tests/test_empire_tree_slice_5.py` checks where each rule sits in the source, the rounding included. The tree checks count
+  the two nodes as built: 140 acting nodes, with slice 5 holding 172 points.
+
+---
+
+## 2026-12-17 — Imperial Command gives every city two more upgrade slots, Reclaimer's Resolve counts each city once, and Treasury Guard restores the lowest city's defence every 30 days
+
+**What happened.** Three of the seven nodes the owner's edit of 2026-12-17 refused (the entry below) are built in that
+edit's slice 3, the same day. The coordinating session ruled on the plan (R1 to R6) and its earlier answers F6 and F10
+apply. Each is below as that session recorded it.
+
+**Imperial Command: "Cities can now have up to 5 upgrades."** Two more upgrade slots on every city: 5 normally and 4
+on Heretic (F10). `UCataclysmEmpireMap::SlotsPerCity` is the run's slots plus the tree's `UpgradeSlotsMore`, and every
+reader outside the map reads it: the free-slot count, the city screen and the two console lines.
+
+- **A respec that removes it (R1)** leaves each city with every upgrade it holds. A city over the limit has no free
+  slot, so it starts no new upgrade until it holds fewer. No code was needed: the free-slot count already stopped at
+  nought.
+- **Its old rule is removed (R6).** It was 40% less damage for a city holding two upgrades, and no node had set it since
+  the refusal. `DamageTakenWithUpgrades` and `UpgradesForImperialCommand` are deleted, and so is `DamageFactorsFor`'s
+  upgrades-held parameter. The effect kind's position in `ECataclysmEmpireTreeEffect` is reused for `UpgradeSlotsMore`.
+
+**Reclaimer's Resolve: "Each reclaimed city permanently grants +1% Global Damage Reduction ... Only once per unique
+city reclaimed."**
+
+- The run keeps `ReclaimedCityIds`. A reclaim raises `CitiesReclaimed` only for a city not already in that list, so a
+  city that falls and is retaken again counts once. It is reset when a run begins and saved in the run record.
+- It is saved with no schema bump, because it is a field with a sensible default (`docs/Save_System_Design.md`
+  section 5).
+- **A save from before keeps its count (R5).** It has no list, so a city it had reclaimed can count once more.
+
+**Treasury Guard: "Every 30 days, spend 100k gold if you can to restore the defense of the city with the lowest amount
+by 5% of it's max defense per point."**
+
+- **When.** On run days 30, 60, 90 and so on, as Civil Order counts its days.
+- **Which city (R4).** The city with the lowest current defence in absolute terms, not as a share of its maximum. It
+  must be living and below its maximum. A tie goes to the lowest id. If no city is below its maximum, nothing is paid.
+- **The fee (F6).** 100,000 tier 1 gold, scaled by `UCataclysmDropRoll::GoldScaleFor` at the run's difficulty tier.
+  It is paid all or nothing from the balance of the character playing, through `PayTheTreasuryGuard`, which is wired
+  beside `PayTheBailout`. If too little is held, nothing is paid and the log says why: "Treasury Guard did not restore
+  Outpost (-3,0): its fee is 100,000 gold and 40,000 is held".
+- **What it restores.** Only when the fee is paid: 5% of the city's effective maximum defence a point, capped at that
+  maximum.
+
+**Rulings to confirm.**
+
+- **R2: Reclaimer's Resolve keeps its 15% cap.** The owner's new text names no cap. Q2 of 2026-11-19 set it, and the
+  coordinating session kept it.
+- **R3: at 10 points a reclaimed city gives 10%, which the text's "+1%" does not say.** The node gives 1% a point for
+  each distinct city, as it did before the edit.
+- **R4: Treasury Guard picks only among cities below their maximum.** The text says "the city with the lowest amount".
+  Read literally, that would pick a full city with little defence and spend 100,000 gold for nothing.
+
+**Tests.**
+
+- Unreal, new:
+  - `Cataclysm.EmpireTreeCity.ImperialCommandGivesEveryCityTwoMoreUpgradeSlots`
+  - `Cataclysm.EmpireTreeEvents.ReclaimersResolveCountsEachCityOnce`
+  - `Cataclysm.EmpireTreeEvents.TreasuryGuardRestoresTheLowestDefenceBelowFullEveryThirtyDaysWhenPaid`
+  - `Cataclysm.EmpireTreeEvents.TreasuryGuardSaysWhatItPaidOrWhyNot`
+- Unreal, renamed: `TheSixNodesAddUpFromTheirRows` is now `TheSevenNodesAddUpFromTheirRows`, with Reclaimer's Resolve
+  back and Treasury Guard's 10%.
+- Unreal, changed: the save and run-begun tests also check the list of reclaimed cities, and the conditions test loses
+  Imperial Command's two checks.
+- Python: `tools/tests/test_empire_tree_slice_3.py` checks where each rule sits in the source. The tree checks count
+  the three nodes as built: 138 acting nodes, with slices 3 and 6 holding 315 and 214 points.
+
+---
+
+## 2026-12-17 — Crafting is learned by dismantling, tiers are crafted in order up to the tier learned, a craft takes days equal to the tier it reaches, and one crafting screen has five tabs (issue #2919, crafting slice 0)
+
+**Affects:** `docs/Cataclysm_GDD_v2.md` ("What Tier an Affix Can Roll At", "What a Player Can Do at the Forge", the new "Learning Recipes by Dismantling", the material table), `docs/Inventory_Screen_Design.md` (the shared-bag section marked as replaced) and `tools/tests/test_affix_tier_gate_is_stated_everywhere.py`. No code changes: this is the rulings and documentation slice of the final crafting work, and crafting slices 1 to 5 build it.
+
+### What happened
+
+**The owner ruled on 2026-11-25 (issue #2919) that crafting needs recipes learned by dismantling**, replacing the design's "any affix, any tier". The issue body holds the ruling and this log had no entry for it. A read-only report compared the design with the forge as built (at `156aeb050`) and asked eight questions; the owner and the coordinating session answered them on 2026-12-16, the owner sent an edited empire tree on 2026-12-17 that changes five crafting nodes, and the merchant's price changed the same day. This entry records all of it in one place.
+
+**The owner, verbatim, on the order of tiers (2026-12-16):** "you can't just go from t1 to t7. You should always have to go from t1 in order all the way up. This also ensure some of the nodes in the empire tree remain useful", and "if I want to put on health on an item. I have to put on t1 health, then increase it to t2, then t3, etc. Instead of just being able to slam t7 on it. The recipes allow you to craft up to whatever tier you've unlocked."
+
+**The owner, verbatim, on craft days (2026-12-16):** "should crafting an affix cost the same amount of days as tier of the affix? That makes crafting an item take a long time, but, that can be significantly reduced and sped up through the tree." The coordinating session answered yes, counting the tier reached.
+
+### Genre research
+
+Every page below was fetched and read again on 2026-12-17 by a research helper; a claim with no fetched page is marked.
+
+- **Last Epoch** ([maxroll beginner crafting guide](https://maxroll.gg/last-epoch/resources/beginner-crafting-guide), [maxroll gear walkthrough](https://maxroll.gg/last-epoch/resources/gear-walkthrough)). The item sits in one centre slot; each affix has an up arrow and an empty slot a plus sign, and one large craft button lights up when a choice is made. Each tier step needs its own shard, one press at a time. The up arrow is shown only on affixes "below tier 5": "Only Exalted items can have tier 6 and 7", though runes can reach T7 and T8.
+- **Diablo IV** ([fextralife Codex of Power](https://diablo4.wiki.fextralife.com/Codex+of+Power), [maxroll Occultist](https://maxroll.gg/d4/resources/occultist-enchanting-legendary-aspects), [fextralife Blacksmith](https://diablo4.wiki.fextralife.com/Blacksmith)). "Legendary Aspects are learned by salvaging Legendary items at the Blacksmith", into an account-wide collection that keeps the stronger roll; imprinting draws from that collection. The Occultist's enchant offers "two new stats or to keep the current stat roll". The Blacksmith screen has tabs. **Corrections to the 2026-12-16 report:** current pages describe one salvage-all, not salvage-by-rarity buttons; and no fetched page says the enchant's cost is shown or that the aspect list is filtered by slot.
+- **Path of Exile 1** ([poedb crafting bench](https://poedb.tw/us/Crafting_Bench), [forum thread 3793572](https://www.pathofexile.com/forum/view-thread/3793572)). Every bench recipe shows its cost and where it is unlocked, in one table, without group headings. Players asked for the bench to show where a missing recipe is found: "I was having a hard time finding an actual list of where to find them online."
+- **Path of Exile 2** ([poe2db Exalted Orb](https://poe2db.tw/us/Exalted_Orb)). Currency is applied from the inventory: "Right click this item then left click a rare item to apply it." That there is no confirmation step is inferred from the page saying none, not stated.
+- **Grim Dawn** ([crafting guide](https://www.grimdawn.com/guide/items/crafting), [forum](https://forums.crateentertainment.com/t/offline-list-of-known-blueprints/47267)). A blueprint is learned permanently and "any recipe you learn is automatically unlocked across all characters you create", with Normal and Hardcore kept apart; the blacksmith lists the blueprints learned. **Correction:** no fetched page says unlearned blueprints are hidden.
+
+**What the research settles:** learning a recipe by salvaging an item that has it has a shipped precedent (Diablo IV's aspects); learning is kept for the account or the mode, never per character (Diablo IV, Grim Dawn, the latter split by mode as this game's gold is); and a crafting screen shows one item with a button per affix and a single confirm (Last Epoch), with each row's cost visible (Path of Exile's bench). The loudest complaint is not being able to see what is missing, which is why the Learned tab lists unlearned entries greyed out.
+
+**What it does not settle, and is this game's own:** tiers crafted strictly in order up to a learned tier (Last Epoch climbs one tier a press but caps at T5 for everyone, with no learning); days as the price of a craft; and the chosen-enchantment's cost. Those are the owner's rulings and the judgements in the table below.
+
+### The rulings
+
+| Question | Ruling | Who |
+|---|---|---|
+| What learning gates | The chosen-affix craft offers learned affixes only, and adds them at tier 1. Raise Tier moves one tier at a time and never past the tier learned for that affix. | Owner, 2026-12-16 (this reversed the coordinating session's first answer, which gated only the chosen-affix craft) |
+| A dropped affix above its learned tier | It keeps its tier and cannot be raised until that tier is learned ("Keeps it, can't raise (Recommended)") | Owner, 2026-12-16 |
+| What dismantling teaches | Every affix on the piece, dropped or crafted: known tier = max(known + 1, the affix's tier), at most 7. Every enchantment on the piece | Owner (#2919); crafted affixes too, coordinating session, under the rule that players must not have to discover exceptions by testing |
+| Where learning is kept | Per lethality mode, beside gold ("Per mode, like gold"); a Solo Self-Found character keeps its own | Owner, 2026-12-16 |
+| Old saves | Start with nothing learned ("Start empty") | Owner, 2026-12-16 |
+| How an enchantment is learned | By its benefit row. Chosen, the drawback is drawn as a drop draws it. Set enchantments are random only. Skill enchantments can be learned | Coordinating session |
+| The chosen-enchantment craft's cost | One Aetherial Shard, 10 CR, 4 base days. *A judgement, to tune* | Coordinating session |
+| Craft days | Days equal the tier reached: adding at tier 1 takes 1 day, raising to tier N takes N days, 28 base days for one affix from nothing to T7, the same shape as the item level's 55 (owner, 2026-11-21) | Coordinating session, answering the owner |
+| Where the crafts are done | One crafting screen with five tabs: Forge, Enchanter, Jeweler, Dismantle, Learned. The owner approved mock images of the five on 2026-12-16 ("those crafting screens look incredible. I approve") | Coordinating session; the screens approved by the owner |
+| Rough Draft | A fifth affix, at the best tier a drop can roll for the run, that no craft can modify | Owner's tree text, 2026-12-17; the tier as the coordinating session read it |
+| Apprentice Smith | Raises a random affix one tier after a craft, and if the next tier is not learned, learns it. This replaces the coordinating session's 2026-12-16 answer (only affixes below their learned tier) | Owner's tree text, 2026-12-17; the coordinating session ruled that it replaces the earlier answer |
+
+### How the empire tree cuts craft days, at the owner's tree of 2026-12-17
+
+The four day nodes are unchanged by the owner's edit: `docs/Empire_Development_Tree_Final.json` at `0e4025d17` gives each the same text and points as at `156aeb050`, and `tools/generate_datatables.py` the same values. `UCataclysmForge::TreeDaysFor` applies them.
+
+| Node | Effect per point | Points | Field |
+|---|---|---|---|
+| Industrial Speed | days × (1 − 0.10 a point) | 5 | `CraftDaysReduced` |
+| Sovereign's Assembly (keystone) | days × 0.5 | 1 | `CraftDaysReducedMore` |
+| Master Craftsman | −1 day | 10 | `CraftDaysOff` |
+| Ancient Techniques | −1 day, only on an item with 4 or more affixes before the craft | 10 | `CraftDaysOffOnFullItems` |
+
+Craft days = max(1, round(days × factor − days off)), where days are the base days plus the residue's penalty days, floor(CR / 100), less any Tainted Shards.
+
+**A full item, by arithmetic, base days only, not measured.** Four affixes each from nothing to T7 (4 × 28 = 112 days) and the item level from +0 to +10 (55 days), all four affixes added first:
+
+| Nodes taken | One affix to T7 | Four affixes | Levels to +10 | Full item |
+|---|---|---|---|---|
+| None | 28 | 112 | 55 | **167** |
+| Industrial Speed 5 | 16 | 64 | 30 | **94** |
+| Industrial Speed 5 + Sovereign's Assembly | 9 | 36 | 16 | **52** |
+| Industrial Speed 3 + Master Craftsman 3 | 8 | 32 | 18 | **50** |
+| Industrial Speed 3 + Master Craftsman 3 + Ancient Techniques 3 | 8 | 28 | 10 | **38** |
+| All four at their maximum | 7 | 28 | 10 | **38** |
+
+**Every craft takes at least one day**, so a full item's 38 crafts take at least 38 days, and middling points already reach that floor on base days. The residue's penalty days come on top, and more points keep removing those. Going below 38 days would need a ruling on the one-day floor.
+
+**What the climb costs, from the built prices:** one affix from tier 1 to tier 7 is 6 Potency Crystals and 10 + 20 + ... + 60 = 210 CR for the raises, plus 5 CR to add it: 215 CR and 28 base days, against 35 CR and 7 days to add it at T7 directly as the forge was built until crafting slice 3, which removed that (the entry above).
+
+### The crafting nodes the owner's edit changed
+
+| Node | Before | The owner's text of 2026-12-17 | State |
+|---|---|---|---|
+| Apprentice Smith | "upgrade a random affix to next tier" | adds "If you don't know the next tier, this trigger learns it for you." | Built by crafting slice 3 (`AffixTierRaisedChance`), the entry above |
+| Rough Draft | +5% a point, "one additional affix" | +2% a point, "(This is a 5th affix and cannot be modified)" | Parked, "fifth affix": built with the crafting work |
+| Precision Crafting | top 25% of the range | top 10% | Built (`AffixRollTopTenthChance`) |
+| Disassembly Expert | Rare and above | Masterful and above | Built (`DismantleMaterialsIncreasedMasterfulAndAbove`) |
+| Flawless Production | "become Exalted" | Exalted defined as every roll 50% above its maximum | Parked: built with the crafting work |
+
+**Rough Draft's fifth affix meets three built rules, and the slice that builds it follows these.**
+
+- **The merchant: ruled by the coordinating session on 2026-12-17, to confirm with the owner.** The merchant counts the fifth affix like any other, since the owner's formula is per affix (100 gold times its tier), so a piece with a Rough Draft fifth affix sells. The merchant's four-affix limit (#3393), under which a piece with more than four affixes is refused and pays nothing, becomes "four, or five when the fifth is Rough Draft's".
+- **Imprint: not ruled; an open question for the owner.** Imprint asks for a piece with four affixes. The choices, as the coordinating session named them: "Imprint refuses a five-affix piece", "copies all five", or "copies the four it can modify".
+- **Dismantling: a judgement of the coordinating session, to confirm with the owner.** A fifth affix is dismantled like any other and teaches, by the rule that players must not have to discover exceptions by testing.
+
+### Crafting and the merchant
+
+The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level (owner, 2026-12-17, #3393). The chosen-affix craft costs a flat 250 base gold at any tier as built, so at difficulty tier 1, no residue and no forge nodes it gains 50 to 450 gold at affix tiers 3 to 7. Once crafting slice 3 adds every chosen affix at tier 1, the same craft adds 100 to the price for 250 gold.
+
+### What this slice corrects
+
+In `docs/Cataclysm_GDD_v2.md`: the gate sentence "Crafting has no tier gate at all"; the paragraph saying the Potency Crystal "may take it to T7 at any difficulty tier"; the Deterministic Affix and Upgrade Affix Tier rows; "Eighteen operations" (Combine is the nineteenth row); "The last three" residue tools (Combine is now last); the Chaos Stabilizer's "next craft" in two places (it is chosen on a craft's own press and spent by it); Disassembly Expert's "Superb and above". In `docs/Inventory_Screen_Design.md`: "Crafting materials share the bag", replaced on 2026-11-22. The 2026-11-22 entry headed "giving up the affix the player chooses" below stays as written, since a merged entry is not edited; its replacement is the 2026-12-09 entry.
+
+**Not corrected here, because they are in generated data or code:**
+- The design workbook's Crafting and Forge sheets, which `game/Data/CraftingMaterials.csv` and `game/Data/ForgeOperations.csv` are generated from: the Chaos Stabilizer's "next craft", the Deterministic Affix's "5 CR per tier of affix" and "1 day per tier of affix", Upgrade Affix Tier's "1(current affix tier)" days, and the Potency Crystal's "No difficulty tier gate; cost is the limit". The workbook is held by another branch; crafting slice 3 changes these with the rules they describe.
+- `UCataclysmEmpireMapLayout::ForgeButtonBrief`, which names only upgrade and combine, and the J4 comment in `CataclysmEmpireTree.h`: crafting slice 1, with the screen.
+
+### Not decided here
+
+Bulk dismantling ("all carried of rarity X or lower"), the stash screen, the walkable capital and its NPCs, and the unbuilt crafting nodes parked on #2897.
+
+---
+
+## 2026-12-17 — The owner's edit of the empire upgrade tree: a reduced walk never goes below half the dungeon's base depth, Tactical Entry halves the floors of a dungeon of 50 or more, and seven nodes wait for systems the game does not have
+
+**What happened.** The owner rewrote 25 node texts in `docs/Empire_Development_Tree_Final.json` and asked for the
+game to follow. Each node was sorted into: a text change only; a change the game makes now; or a change that needs a
+system the game does not have, so the node is refused (it can still be bought and gives nothing, which is how the game
+has always held a node it cannot build). The coordinating session answered the open questions, some after asking the
+owner. Their answers are below as recorded in that session.
+
+**The walk: the minimum and its base.** The owner answered "Every reduction": half the dungeon's floors is the
+fewest days a walk can take, for all the run-time cuts together, the city upgrades that cut walk days included. The
+owner then clarified, verbatim:
+
+> "Yeah that is correct about the 50 dungeons. You can still lower the amount of floors below that, but not the run
+> time. So you can lower it down to 1 floor and it would still take 25 days to run."
+
+> "it's reduced to half before any floor addition/subtractions. So if the dungeon would originally be 50 floors, it's
+> reduced to 25 floor. Then if you have nodes that add floors, those get added later. Same with removing floors."
+
+The coordinating session read this as follows, and the game builds it this way:
+
+- The **base depth** is the floors the dungeon was rolled with, after Tactical Entry's halving and before any other
+  floor modifier. `FCataclysmDungeon::BaseFloors` gives it as `Floors - UpgradeFloors`, never below one.
+- The **minimum walk** is half the base depth, rounded up (`FCataclysmDungeon::MinimumWalkDays`). Floors that a city
+  upgrade or the tree removes later never lower it. A 60-floor dungeon with Tactical Entry has a base of 30 and a
+  15-day minimum; without Tactical Entry its minimum is 30 days.
+- `UCataclysmEmpireRun::EffectiveWalkDaysFor` holds every walk to the minimum, with or without a walk node.
+- A Cow Level is still never reduced, and The Last Stand still walks in one day. The coordinating session said The
+  Last Stand keeps its "one day".
+- The **Cataclysm boss dungeon's base is its arenas**: one arena gives a one-day minimum. Its depth is 125 for its
+  reward, so half its depth would be a 63-day minimum for a one-floor walk.
+
+**Tactical Entry halves floors, not the walk.** The owner answered "50 and above", so the threshold is 50 floors or
+more. The node's text is now: "If a dungeon has 50 or more floors, the floors are halved. This takes effect before any
+of your modifiers to the number of floors. The Cataclysm boss dungeon is not halved."
+
+- The halving happens where the dungeon is made: `UCataclysmSurgeScheduler::MakeDungeon` halves the roll, rounded up,
+  before `Rolled` and before the city's and the tree's floors are added. `MakeFallenCityDungeon` does the same.
+- A halved dungeon's hit on its city and its timer are halved with its depth (F3). A Fallen City dungeon is halved
+  (F3). The boss dungeon is not, and a Rift is not, because no floor modifier moves a Rift.
+- Until this change Tactical Entry halved the walk of a dungeon of more than 50 floors.
+- Infinite Depths now reads "+2 floors per active Cataclysm type per point, to every dungeon except the Cataclysm boss
+  dungeon." The game already did that.
+
+**Pacing is -1% a point**, compounded as before; it was -2.5%. **The Delver** and **Opportunist** keep their days, to a
+minimum of half the dungeon's floors.
+
+**One-Day Specialist** doubles the Explorer branch's loot figures when a walk reaches its minimum, half the base depth,
+and that dungeon's default walk was longer. Until now it fired at a walk of one day. Its effect row is renamed
+`ExplorerLootDoubledAtMinimumWalk`, and the dungeon state carries `MinimumWalkDays`.
+
+**Choices the coordinating session should check.** These are mine, made while building, and not ruled on:
+
+- **A Hollow's base falls as it shrinks.** A Hollow shrinking is the dungeon getting shallower by its own nature, not a
+  modifier the player applied.
+- **Odd depths round up**, both for the halving (51 becomes 26) and for the minimum (21 floors give 11 days).
+- **A Fallen City's default depth** for the loot nodes is now `Floors - UpgradeFloors`, as for every other kind. The
+  old route, the larger of its bosses and its tier's least floors, would have counted Tactical Entry's halving as floors
+  removed. `MakeFallenCityDungeon` now records the tree's floors in `UpgradeFloors`. A Fallen City dungeon made before
+  this change, with tree floors, counts those floors as part of its default depth.
+- **A Fallen City dungeon's hit is now sized by its natural depth**, not its natural depth plus the tree's floors.
+  That follows from recording the tree's floors in `UpgradeFloors`: `FCataclysmDungeon::BiteScale` reads
+  `Floors - UpgradeFloors` for every kind. It matches what every other dungeon already did with the tree's floors (W3).
+  Until now a Fallen City dungeon was sized by all of its floors.
+
+**Seven nodes are refused until their system exists.** Each one can still be bought and gives nothing:
+
+| Node | New text needs | Reason key |
+|---|---|---|
+| Imperial Command | city upgrade slots, 2 more than normal (F10) | `upgrade slots` |
+| Reclaimer's Resolve | counting distinct cities reclaimed | `distinct reclaims` |
+| Treasury Guard | a defence restore every 30 days, paid with 100k tier-1 gold (F6) | `defence restore` |
+| Apprentice Smith | learned affix tiers (F7) | `learned affix tier`; built the same day by crafting slice 3, so six remain |
+| Rough Draft | a fifth affix that no craft can change (F8) | `fifth affix` |
+| Sovereign's Haste | character experience from the tree | `tree experience` |
+| Exclusionary Mapping | character experience from the tree | `tree experience` |
+
+Exclusionary Mapping's experience is the character's experience (F5), and it is capped at +100% (F4); both wait for
+the experience slice.
+
+**What else the game does now.**
+
+- **Opportunistic Looting**: Elite and above.
+- **Quality over Quantity**: counts floors added, not floors removed.
+- **Tax Collection**: every 20 days, 0.1% of total city population a point, as gold.
+- **Rapid Funding**: a rush is built at once.
+- **Imperial Reserve**: Outposts only.
+- **The Gilded Path**: -1% damage taken by every city per 50,000 gold held, to 20%. This is Treasury Guard's old row
+  moved; The Gilded Path's magic find is gone.
+- **War Chest**: waits on the gold cap alone.
+- **Disassembly Expert**: Masterful and above.
+- **Precision Crafting**: the top 10% of an affix's range.
+- **Civil Defense, Global Credit and The High Roller**: their text changed and the game was already right (F9 kept The
+  High Roller as it is).
+- **Pax Imperialis**: stays at 5 gold, the owner's choice.
+- **Flawless Production**: stays refused until the Exalted state exists, which the owner set at each affix's maximum
+  plus 50%.
+
+**The simulation presets now model the 2026-12-17 tree** (F11):
+
+- **`TREE_EXPLORER_AS_DESIGNED`** walks at **0.99^10 x 0.975^10 x 0.88 = 0.6178** of a dungeon's run time; it was
+  **0.975^20 x 0.88 = 0.5304**. It removes no flat days at any tier; it removed Sovereign's Haste's 10 a type, to 30.
+  Its floors are -15 plus Infinite Depths' 20 a type; the -15 was -25 when Exclusionary Mapping's -10 counted. That is
+  +5 at tier 1 and +145 at tier 8; it was -5 and +135.
+- **`TREE_EXPLORER_DAY_NODES_ONLY`** has the same new multiplier.
+- **`TREE_ARCHITECT_AS_DESIGNED`**'s city damage is divided by 0.6, because Imperial Command's 40% less surge damage
+  left the tree. At one active type that is 0.0766 / 0.6 = **0.1277** of a dungeon's damage, where it was **0.0766**.
+- **The simulation's walk minimum stays at one day.** The engine has no base depth to halve. No shipped preset reaches
+  half a dungeon's floors (the steepest share is 0.6178, with no flat days), so no figure is affected. Nobody has asked
+  for it to be modelled.
+- `sim/analyse_explorer_shape.py` and `sim/analyse_explorer_rate.py` stay records of the branch before 2026-12-06. They
+  now also give back, in memory, the eight texts this edit changed that they read.
+
+**Tests.**
+
+- Unreal:
+  - `Cataclysm.EmpireTreeWalk.TacticalEntryHalvesTheFloorsFromFiftyBeforeTheModifiers` checks 49, 50, 51 and a Fallen
+    City.
+  - `ASurgeMakesItsDungeonsWithTacticalEntrysHalf` and `TheMinimumIsHalfTheBaseDepthWhateverFloorsAreRemoved` (the
+    owner's 1-floor, 25-day example) are new.
+  - The walk, loot, screen and Architect tests now use the new figures.
+- Python: `tools/tests/test_empire_tree_walk_and_depth.py` checks where the halving and the minimum sit in the source,
+  and the preset tests derive the new totals from the tree file.
+
+---
+
+## 2026-12-17 — The merchant pays 100 gold an affix tier, 500 an enchantment and 200 an upgrade level, the same at every difficulty tier
+
+**NOT COMPILED, AND NO UNREAL TEST HAS RUN.** Written on `feat/sell-price-by-affix-tier`, cut from development
+`340724d69`, by the coordinating session's instruction of 2026-12-17.
+
+**The owner's ruling** (2026-12-17). The owner first proposed: "5 gold here and there isn't even worth picking them
+up. So, let's create a simple formula to calculate gold value of items. I'm thinking something like 100 gold per
+affix, 500 per enchantment, and 200 per level", then "maybe something per tier of affix as well". The coordinating
+session recommended the formula below, and the owner approved it: "Yeah I like that sell formula. Go ahead and have
+it built".
+
+**Sell price = 100 gold x each affix's tier, added over the affixes, + 500 for each enchantment + 200 for each upgrade
+level.** It is the same at every difficulty tier. It replaces the 2026-11-22 entry's O1, N1 and N2, which priced a
+piece by its rarity in the tier's gold piles (Everyday 1/16 of a pile, doubling a rung to Cataclysmic 8, 10% more an
+upgrade level). That entry's O2 (a sale costs no day) and O5 (the screen opens from the empire map) stand.
+
+**The coordinating session's rulings** for what the owner did not say:
+
+- **At least 1 gold**, as before: a piece with no affix, no enchantment and +0 sells for 1.
+- **Every enchantment counts 500**, whatever kind it is, set enchantments included.
+- **The empire tree's selling nodes and the Auto-Seller apply on top of this price, unchanged.** Master Trader (+5% a
+  point) and Merchant Guild (+8% a point) multiply it, and the Auto-Seller pays 25% of it. **None of the three is
+  built**: both nodes wait on "a market, which the game does not have" in `game/Data/EmpireTreeNodes.csv`, and the
+  Auto-Loot keystone's options are not carried. So this ruling changes no code today; it is the rule for when they are
+  built.
+- **Old saves need no change**: the price is computed when it is shown, not stored.
+
+**This session's judgements:**
+
+- **A piece the game does not make sells for nothing**, so a sale of it is refused, as a piece that was no rarity was
+  before: more than four affixes, or more than four enchantments.
+- **The enchantment count is read, not the enchantment list.** The count is the rarity authority, and a piece loaded
+  from a save made before the list existed has a count and an empty list.
+- **A hybrid affix counts its one tier** (3 to 7), as any affix does.
+- **The difficulty tier is no longer read at all.** `PileGoldAt`, `SellValueAt` and `TierIn` are deleted, and
+  `SellValueOf` takes only the piece. `tools/tests/test_the_merchant_is_wired_in.py` fails if the price, the sale or
+  the screen reads a difficulty tier or a gold pile again.
+
+**What the price comes to, measured with the simulation's drop model** (`sim/cataclysm_sim/loot.py`), one drop at a
+time, `loot.roll_item(loot.roll_slot(rng), tier, magic_find, rng)`, each drop priced by the formula above. Two
+measurements: this session's with no magic find (40,000 drops a tier, seed 17 + the tier), and the coordinating
+session's method with magic find 100 (20,000 drops a tier, seed 7), which this session ran again and which gave 238 at
+tier 1 and 677 at tier 8 when the coordinating session ran it. Every figure below was measured again after every
+rarity could drop at every tier (#3391): the means did not move, and the best drop at tiers 1 and 2 rose from 1,100
+and 2,300 with no magic find, and from 1,000 and 2,400 with magic find 100, to the figures shown:
+
+| Difficulty tier | Mean, no magic find | Best, no magic find | Mean, magic find 100 | Best, magic find 100 |
+| --: | --: | --: | --: | --: |
+| 1 | 213 gold | 1,300 | 238 | 1,400 |
+| 2 | 281 | 2,700 | 329 | 2,700 |
+| 3 | 348 | 3,300 | 421 | 3,300 |
+| 4 | 405 | 3,800 | 500 | 4,200 |
+| 5 | 456 | 4,200 | 557 | 4,400 |
+| 6 | 503 | 4,500 | 606 | 5,400 |
+| 7 | 546 | 4,500 | 644 | 5,400 |
+| 8 | 587 | 4,000 | 675 | 5,300 |
+
+A tier's gold pile is 10 gold at tier 1 and 300 at tier 8 (`game/Data/Gold.csv`), so at magic find 100 the mean drop
+is worth about 24 piles at tier 1 and about 2 at tier 8. The best piece a drop can be, a Cataclysmic +10 with four tier 7 affixes, sells for 6,800.
+
+**The genre research** is the 2026-11-22 entry's: no sell price could be read for Diablo IV, Last Epoch, Path of
+Exile 2 or Torchlight II, and Path of Exile 1's vendor recipes pay for what an item carries. A price that counts what
+the piece carries is in that direction. The numbers are the owner's.
+
+### The forge and the price
+
+**Crafting at the forge and then selling does not make gold, with these exceptions.** The forge's prices are not
+changed. Measured by `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice`, at difficulty
+tier 1, on a piece with no residue and with none of the empire tree's forge gold nodes:
+
+| Craft | Gold it costs | Gold it adds to the price | Result |
+| :-- | --: | --: | :-- |
+| Upgrade Item Level, to +L | 250 x L | 200 | loses gold at every level |
+| Upgrade Affix Tier | 250 | 100 | loses 150 |
+| Imprint Enchantment | 500 | 500 | breaks even |
+| Deterministic Affix, always at affix tier 1 since crafting slice 3 | 250 | 100 | loses 150 (it gained 50 to 450 at tiers 3 to 7 before that slice) |
+
+**The Deterministic Affix exception ended with crafting slice 3** (the 2026-12-17 entry on it, above). The owner ruled on 2026-12-16
+that the chosen-affix craft always adds an affix at tier 1 ("you can't just go from t1 to t7"; the crafting gap report,
+`.claude/windows/crafting_plan/crafting_gap_report.md`). When it lands, that craft costs 250 and adds 100, and loses
+150 like an affix tier. The test's comment names this.
+
+**Three things move the figures**, computed from the stated rules and not measured:
+
+- **Residue raises every craft's cost**, by `(residue / 50) + 1`. A tier 7 added affix stops paying at 90 residue.
+- **The empire tree's five forge gold nodes lower craft gold**, by up to 75% together (Workshop Upgrades, Apprentice
+  Oversight, Architectural Synergy and Treasury Synergy, added and held at 75%). At that cap, at tier 1, a level to +1,
+  +2 or +3 costs about 63, 125 or 188 and adds 200; an affix tier costs about 63 and adds 100; an imprint costs about
+  125 and adds 500. So with the nodes bought, those crafts make small profits at tier 1, each also costing its material
+  and its days.
+- **From tier 2 the forge's gold scales with the difficulty tier** (3 times at tier 2, 30 times at tier 8, the gold
+  table's piles) **and the price does not**, so without the nodes no craft above makes gold there.
+
+### Tests
+
+- `Cataclysm.Merchant.ThePriceIsAHundredAnAffixTierFiveHundredAnEnchantmentAndTwoHundredALevel` and
+  `Cataclysm.Merchant.WhatEachForgeCraftCostsAtTierOneAgainstWhatItAddsToThePrice` replace the two tests that pinned
+  the old price (`ThePriceDoublesByRarityAndRisesTenPercentALevel`, `ThePriceIsCountedInTheTiersGoldPile`). The group
+  keeps seven tests.
+- `ASaleBanksThePriceAndEmptiesTheCell` and `TheScreenListsCarriedPiecesAndAsksBeforeItSells` carry the new figures:
+  a +3 piece with four tier 1 affixes sells for 1,000, and a +0 one for 400.
+- `tools/tests/test_the_merchant_is_wired_in.py::test_the_price_is_the_same_at_every_difficulty_tier` replaces the
+  check that the price read the tier's pile. Guard-proven: with the sale's price multiplied by
+  `GoldScaleFor(TierIn(WorldContext))` it failed, and it passed with the file restored.
+
+---
+
+## 2026-12-17 — The interface scales with the screen's height against 1080, the pause screen has an Interface size row from 80% to 150%, and the canvas heads-up display is drawn at that scale
+
+**Affects:** `game/Source/Cataclysm/Interface/CataclysmHudScale.h` (one scale for the canvas HUD and the widgets), `game/Source/Cataclysm/Player/CataclysmGameUserSettings.h` (the Interface size, saved per machine), `game/Config/DefaultEngine.ini` (`GameUserSettingsClassName`), `game/Source/Cataclysm/Interface/CataclysmPauseScreenWidget.cpp` (the row), `game/Source/Cataclysm/Interface/CataclysmInventoryScreen.h` (`CellSizeForViewport`), `game/Source/Cataclysm/Player/CataclysmPlayerController.cpp` (applies the size at the start), `game/Source/Cataclysm/Interface/CataclysmHUD.cpp` (every canvas size drawn at the scale; a player bar's words fitted inside it), `game/Source/Cataclysm/Interface/CataclysmSkillBar.cpp` (`ScaleFor` returns the scale; `PotionScaleFor`), `game/Source/Cataclysm/Interface/CataclysmFloorMap.cpp` (the square cut to clear the bar), `game/Source/Cataclysm/AbilitySystem/CataclysmPotions.cpp`, `CataclysmBossBar.cpp`, `CataclysmCreaturePanel.cpp`, `CataclysmOffScreenArrow.cpp`, `CataclysmEmpireStatusBar.cpp` (each layout takes the scale), and `game/Source/Cataclysm/Tests/CataclysmHudScaleTests.cpp`.
+
+### What happened
+
+The coordinating session asked the owner whether the HUD should scale with the screen's resolution. The owner's answer: "Yes probably".
+
+What the interface did before this change:
+
+- **The widgets already scaled.** The inventory, the character sheet, the empire screens and the pause screen are laid out in Slate units. The project set no rule, so the engine's default applied: the screen's shortest side against 1080 (`BaseEngine.ini`, `UIScaleRule=ShortestSide`; the curve is 720 -> 0.666, 1080 -> 1.0, 8640 -> 8.0, straight lines between).
+- **The canvas HUD did not.** The bars, the skill bar, the potions, the labels, the damage numbers and the boss strip drew at fixed pixel sizes. Only the Tab map scaled, by its own `SizeY / 1080`.
+- **The inventory scaled twice.** Its cell size was worked out from the viewport in physical pixels and applied in Slate units, which the engine multiplies by its scale again.
+- **The owner's screen is 2560x1080**, windowed fullscreen. The coordinating session read it in the owner's packaged game log. Any rule based on height gives exactly 1.0 there, so the resolution rule alone changes nothing for the owner. That is why the Interface size option is in this change.
+- **The skill bar's screenshots of 2026-12-16 showed the vitals' words drawn over the bars' edges**: "63 / 116 reserved" and "510 / 510" were taller than the health and mana bars, and their outline read as a second copy of the text. The coordinating session added that to this change.
+
+### Genre research
+
+Pages a research helper opened on 2026-12-16. "Summary" marks a fact taken from a search result's summary only, where the page itself could not be read.
+
+- **Last Epoch** added UI scaling in its 17 September 2024 patch ([patch notes](https://forum.lastepoch.com/t/last-epoch-the-imperial-uprising-event-patch-notes/73753)). It can scale tooltips, skill panels, map panels and the game HUD separately. Summary only: presets Small / Standard / Large / Extra Large and Custom. Before that, a player wrote that at 4K the HUD was "blocking the entire right side of my screen" ([forum](https://forum.lastepoch.com/t/the-game-desprately-needs-hud-scaling/57107)).
+- **Grim Dawn** has a "UI Scale" slider, stored as `uiScale` in `options.txt`. Summary only: 0.7x to 2.0x ([Nexus](https://www.nexusmods.com/grimdawn/mods/157)). Players complained that the main menu, options menu and cursor did not scale ([forum](https://forums.crateentertainment.com/t/ui-scaling-doesnt-apply-to-cursor-and-main-menu/145300)).
+- **Path of Exile 2** has a UI scale option, but a player writes that it "only affects main HUD with HP/MP" ([forum](https://pathofexile.com/forum/view-thread/3623746)).
+- **Diablo IV**: no HUD scale option was found. Text has three sizes ([Blizzard](https://news.blizzard.com/en-us/article/23954932/combatting-demons-with-accessibility-in-diablo-iv)).
+
+**What the research settles:** scale with resolution by default, and put a player scale on top that applies to every screen, menus included. **What it does not settle:** the range and steps for this game, and what the HUD does when its parts meet at a large size. Those are judgements, labelled below.
+
+### The decision
+
+1. **One scale for the canvas HUD and the widgets: the engine's own DPI scale for the viewport** (`UUserInterfaceSettings::GetDPIScaleBasedOnSize`). For a landscape screen it is the height against 1080. *Judgement*: reading the engine's number rather than writing `SizeY / 1080` means the canvas and the widgets cannot drift apart if the curve is ever changed. At 720 the engine's curve gives 0.666, not 0.6667.
+2. **The player's Interface size is the engine's application scale** (`UUserInterfaceSettings::ApplicationScale`), which the engine documents as a scale on top of the custom scaling rules, for a game to expose. The canvas and the widgets therefore get it from the same function.
+3. **Six steps: 80, 90, 100, 115, 130 and 150%, default 100%. A judgement.** The coordinating session added 150% because the owner's wide screen can take a larger bar.
+4. **Saved per machine**, in `GameUserSettings.ini`, through `UCataclysmGameUserSettings`. An interface size suits a screen, not a character.
+5. **A row on the pause screen**, under Quit to Desktop: Smaller, "Interface size 100%", Larger. Each press applies the size at once and saves it.
+6. **The inventory's cells are worked out in Slate units** against the viewport in Slate units (`CellSizeForViewport`).
+7. **Text size stays out.** One scale moves text with its boxes.
+8. **Positions that are shares of the screen keep their shares**; only their pixel parts scale.
+9. **Every canvas size goes through one helper**, `ACataclysmHUD::Px`, at the scale set once a frame; the skill bar's click test asks the same scale (`UCataclysmSkillBar::ScaleFor`).
+10. **A player bar's words are placed inside it, outline included.** The figures go in the filled part and "N reserved" in the reserved band; when either would be drawn smaller than 0.6 of the size the words get across the whole bar, they are joined on one line, "63 / 116, 53 reserved". *Judgement*: the 0.6.
+11. **The Tab map's square is cut when the skill bar would reach its edge marks** (the coordinating session's ruling (a), 2026-12-17). At 1080 the marks meet the bar above an Interface size of about 127.6%; the square's half side becomes the smaller of 0.35 of the shorter side and the room down to 4 pixels above the bar's dark edge, less the marks' reach. The cell size is not changed, so a cut square shows less floor. *Judgement*: the 4 pixels.
+12. **The potion row shrinks only where it would meet the skill bar's "K: skills"** (the coordinating session's judgement under ruling 11, 2026-12-17). At 1024x768 and 150% the row at the display's scale, 1.066, overlapped the hint by 18 pixels; it is drawn at 0.966 there, 4.3 pixels clear. No 16:9 screen at 150% or less is shrunk. *Judgement*: the 4 pixels, the same as the map's.
+
+### What was measured
+
+Two Unreal windows, one per slice. The lines are quoted as the runs printed them.
+
+**First slice, at `fbc95244c`, 2026-12-16:** `Build: Succeeded - 35 actions, 32 files compiled`; `Cataclysm.HudScale.` 10 tests performed, 10 succeeded, 0 failed; the whole run `7613 tests performed, 7613 succeeded, 0 failed`, 104 skipped part of what they check, `Test saves: 1040 written and deleted, 0 left behind`.
+
+- `HUD SCALE: 1280x720 0.6660; 1920x1080 1.0000; 2560x1440 1.3333; 2560x1080 1.0000; 3840x2160 2.0000`
+- `OWNER SCALE: 2560x1080 at 100% is 1.000000`
+- `PLAYER SCALE: 80% 0.8000/1.0667; 90% 0.9000/1.2000; 100% 1.0000/1.3333; 115% 1.1500/1.5333; 130% 1.3000/1.7333; 150% 1.5000/2.0000`
+- `SIZE STEPS: up 115 130 150 150; down 130 115 100 90 80 80`
+- `SIZE ROW: Larger 150, Larger 150 (scale 1.500, 'Interface size 150%'), Smaller 130; 3 saves`
+- `SETTINGS CLASS: CataclysmGameUserSettings`
+- `INVENTORY SHARE: 1280x720 cell 102.2, share 0.863 (old reading 0.576); 1920x1080 cell 102.1, share 0.863 (old reading 0.863); 2560x1440 cell 102.1, share 0.863 (old reading 0.941)`
+- Guard proofs H1 to H7 each `PROVED AS PREDICTED`.
+
+**Second slice, at `8b67956b0`, 2026-12-17:** `Build: Succeeded - 26 actions, 23 files compiled`; `Cataclysm.HudScale.` 14/14/0, `Cataclysm.SkillBar.` 34/34/0, `Cataclysm.Potions.` 8/8/0; the whole run `7645 tests performed, 7645 succeeded, 0 failed`, 104 skipped part of what they check, `Test saves: 1046 written and deleted, 0 left behind`.
+
+- `MAP AT 1080 at 100%: scale 1.000, 24.00 px a cell, a 756.0 px square`; at 115% 27.60 px a cell, 756.0 px; at 150% 36.00 px a cell, **687.0 px**, the cut.
+- `POTIONS 1024x768 at 150%: scale 1.066, the potion row's 0.966, the bar and its hint end at x 805.3, the first potion's edge starts at 809.6`. In the seven other cases the row's scale equals the display's, 1920x1080 at 150% among them (1.500, 1.500).
+- In play, at a saved Interface size of 130%: `HUD IN PLAY 1: viewport 1920x1080, saved Interface size 130%, scale drawn 1.3000 (the rule says 1.3000); health bar 26.0 px tall; "510 / 510" at 0.817, 22.0 px tall, outline 1 px; inside the bar yes`, and at 1280x720 `scale drawn 0.8658 (the rule says 0.8658); health bar 17.3 px tall; "510 / 510" at 0.501, 13.0 px tall, outline 1 px; inside the bar yes`, each with the map closed and open. 2560x1440 was not captured in play: the desktop the runs used is 2560x1080, and Windows shrank that window to 1707x1066. It is covered by the unit tests only.
+- Guard proofs, each a C++ break that changes one value, each `PROVED AS PREDICTED`, failing only the named test:
+
+| Break | Test that failed |
+|---|---|
+| P1: the skill bar's scale reads the width twice | `TheSkillBarIsDrawnAndClickedAtTheDisplaysScale` |
+| P2: the map's square never cut for the bar | `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks` |
+| P3: a bar's words placed with no room for their outline | `APlayerBarsWordsAreDrawnInsideIt` |
+| P4: the potion row never shrunk for the bar | `ThePotionsAndTheSkillBarNeverMeet` |
+
+The second slice's window stopped four times before it finished, and each stop is recorded in the pull request: the potion row met "K: skills" at 1024x768 and 150% (the finding that produced decision 12); the 2560x1440 game window was shrunk by the 2560x1080 desktop; the registered 1280x720 scale was written as 0.8667 when the engine's rule gives 0.666 x 1.3 = 0.8658; and a game process still closing after the last capture was seen by the check that follows it.
+
+---
+
+## 2026-12-16 — Every rarity drops at every tier again, and a drop's upgrade level follows the tier, not its rarity
+
+Reverses "2026-11-24 — A hard cap on how rare a drop can roll: rarity number tier + 3, so tier 1 drops nothing above
+Masterful (#2853)" below. That entry replaced "2026-08-23 — Every gear rarity drops at every difficulty tier; the cap
+becomes a penalty", whose rule for which rarities drop comes back here; what a drop arrives at is new.
+
+### The ruling
+
+**The project owner, 2026-12-16, chosen option verbatim: "Rarity drops, strength by tier (Recommended)".** Any rarity
+can drop at any tier. The upgrade level a drop arrives at follows the tier, not the rarity. The owner on the cap:
+"kinda ruins the loot chase and dopamine hits and makes grinding the dungeons boring since you're just trying to run
+through them to fight the boss", and on the shape wanted: "base drop rates across all rarities, and then scale them by
+tier towards the more rare end".
+
+### What the genre does (read 2026-12-16)
+
+- **Path of Exile** (poedb.tw, Item_Level): an item's level comes from the monster that dropped it, "Normal monsters drop
+  items with a level equal to the monster level of the area", and its affixes are gated by item level. Rarity is not
+  gated; "The item level does not affect the possible unique items". So a shallow rare is a real rare with shallow
+  affixes.
+- **Last Epoch** (maxroll.gg, gear walkthrough): rarity is how many affixes an item has ("Rare has 3-4 affixes"), and
+  strength is in the affixes' tiers ("Each affix has a tier attached to it that determines how powerful it is").
+- **Diablo IV** (news.blizzard.com, Season 4 patch notes): item power follows the monster's level, "Legendary items
+  dropped from enemies over Level 95 ... 925 Item Power", and some uniques "have a chance to appear starting in World
+  Tier I and II".
+
+**What the research settles:** in all three, rarity and strength are separate axes, and the area's level sets strength.
+**What it does not settle, and is a judgement:** this game's strength axis for a drop is its upgrade level, which the
+genre does not have in this form. How far a tier lets a drop arrive is rule C below, the coordinating session's
+judgement on 2026-12-16, not something read off another game. A PC Gamer article on Diablo IV could not be read, so it
+is not cited.
+
+### Rule C: the arrival level
+
+**A drop arrives at the smaller of its rarity's upgrade gate and the gate of the tier's best rarity**, read at the tier
+its rarity was rolled at. The tier's best rarity is rarity number tier + 3, stopping at Cataclysmic: the old cap, kept as
+a figure (`tier_best_rarity` / `TierBestRarity`, `BEST_RARITY_ABOVE_THE_REACH` / `BestRarityAboveTheReach` = 2 rungs
+above the reach).
+
+| Difficulty tier | Tier's best | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-: | :-: | :-: | :-: | :-: |
+| 1 | Masterful | +0 | +0 | +0 | +0 |
+| 2 | Legendary | +4 | +4 | +4 | +4 |
+| 3 | Mythical | +4 | +6 | +6 | +6 |
+| 4 | Ascendant | +4 | +6 | +8 | +8 |
+| 5 to 8 | Cataclysmic | +4 | +6 | +8 | +10 |
+
+Everyday to Masterful arrive at +0 everywhere, as before. A drop at or below its tier's best arrives where it always did.
+In the Power Score the gear term is 2 x rarity number x (1 + upgrade level); a tier 1 Cataclysmic at +0 is 16 against
+the tier 1 reference piece's 8, where at +10 it was 176. **The owner's two tier 1 Cataclysmic pieces of 2026-11-23 and
+2026-11-24 would now arrive at +0.**
+
+**A rarity given exactly arrives at its own gate** (lowest and highest rarity the same in `RollItem`; `rarity=` given to
+`loot.roll_item`). That is how **the Cataclysm Boss's piece** arrives, unchanged: the next tier's best, Legendary at +4 at
+tier 1. `SpawnTheCataclysmBossesPieceFor` now passes the piece as both its lowest and its highest rarity, because with no
+cap a roll from the piece up could otherwise give a rarer item. A placed Boss's guaranteed items and the hoard are never
+above the tier's best, so they arrive at their gate either way.
+
+**A Cow Level** rolls at the next tier's chances (2026-12-04, #3153) and its arrival is read at that tier too: a tier 1
+Cow Level's Legendary arrives at +4, an ordinary tier 1 floor's at +0.
+
+### How rare: the halving stays, and a divisor of 5 per rung above the tier's best
+
+**The project owner, 2026-12-16, verbatim**, after seeing how often a tier 1 Legendary would drop with no cap: "we
+shouldn't be giving them a legendary in most dungeons on t1. I was thinking maybe 1 in every 8-10 dungeons for
+legendary", and "I want mythical and above to be extremely rare in t1. It's ok if players almost never see them". Shown
+the two shapes below, the owner chose, option verbatim: **"Keep tiers 2-4, cut above (Recommended)".** The coordinating
+session had first kept the penalty at 2.0 alone, and withdrew that after the first of those sentences.
+
+**What was built.** `RARITY_PENALTY_ABOVE_THE_TIER` / `RarityPenaltyAboveTheTier` stays 2.0 per rung above the tier's
+reach (rarity number tier + 1). A new constant, `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` / `RarityPenaltyAboveTheTiersBest`
+= 5, divides a rarity once more for each rung it sits above the tier's best (rarity number tier + 3, the old cap). It
+touches no weight at or below the best, so every rarity the cap allowed keeps the cascade step chance it had under the
+cap, exactly; its share is the capped share times one minus the small share above the best (0.0136% at tier 1 with no
+magic find). Tiers 5 to 8 have nothing above their best and do not move at all. **5 is the rounded solve of 5.17**, the
+value that put a tier 1 Legendary at exactly one in 9.0 Outposts in play; 5 gives one in 8.7.
+
+**The other shape, not chosen: one penalty for every rung, solved to 3.52.** It also gives a tier 1 Legendary every 9.0
+Outposts, but it makes drops the cap allowed rarer at tiers 2 to 4: a tier 2 Legendary from every 1.0 Outposts to every
+3.0, a tier 3 Mythical from every 4.1 to 12.6, and tier 2's Masterful share from 2.99% to 1.72%.
+
+**How the figures were made.** The model's expected values from `loot.py`: an Outpost is 7.5 floors and a 50-floor
+dungeon 50, 257.5 creatures a floor, every creature killed, loot quantity 100, no magic find of the player's own, Power
+Score gap factor 1, the last floor's Boss's ordinary drop counted. That is 451 gear items an Outpost and 2,992 in 50
+floors. Then corrected for play: the game logs no drop lines, so two of the owner's packaged logs were read for kills
+(copied out of the owner's logs folder first, which was not written to). Kills a floor were 107 to 178 against the
+model's 257.5; one dungeon spawned 272 a floor and the owner killed about 62%. Gear drops worked out from those kills,
+divided by the model's, were 0.66, 0.69 (a 7-floor dungeon), 0.44 (5 floors), 0.53 (25) and 0.41 (23). **An Outpost's
+figures are multiplied by 1.5 and a 50-floor dungeon's by 2.13** (one over the mean of 0.53 and 0.41).
+
+**Its limits.** Five dungeons in two logs. The three short dungeons alone give factors from 1.45 to 2.3 (mean 1.68): at
+1.68 every Outpost figure below is 12% longer, and a tier 1 Legendary is one in 9.8 Outposts. No drop line exists in the
+log, so drops are worked from kills, not counted; the difficulty tier of those dungeons was not read; and the loot
+quantity the character carried was not applied. These are estimates for the owner's choice, not measurements.
+
+**Outposts per one item, play-corrected (x1.5).** "Never" is a rarity the cap forbade.
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped, before this change | never | never | never | never |
+| 1 | no cap, 2.0 alone | 1.7 | 12.5 | 88 | 616 |
+| 1 | one penalty, 3.52 | 9.0 | 113 | 1,408 | 17,337 |
+| 1 | **built: 2.0, and 5 above the best** | **8.7** | **311** | **10,987** | **384,052** |
+| 2 | capped | 1.0 | never | never | never |
+| 2 | no cap, 2.0 alone | 1.0 | 7.2 | 51 | 358 |
+| 2 | one penalty, 3.52 | 3.0 | 38 | 476 | 5,881 |
+| 2 | **built** | **1.0** | **36** | **1,274** | **44,666** |
+| 3 | capped | 0.6 | 4.1 | never | never |
+| 3 | no cap, 2.0 alone | 0.6 | 4.1 | 29 | 204 |
+| 3 | one penalty, 3.52 | 1.0 | 12.6 | 158 | 1,956 |
+| 3 | **built** | **0.6** | **4.1** | **145** | **5,087** |
+| 4 | capped | 0.3 | 2.2 | 15.5 | never |
+| 4 | no cap, 2.0 alone | 0.3 | 2.2 | 15.5 | 109 |
+| 4 | one penalty, 3.52 | 0.3 | 3.8 | 48 | 599 |
+| 4 | **built** | **0.3** | **2.2** | **15.5** | **547** |
+
+**50-floor dungeons per one item, play-corrected (x2.13).**
+
+| Tier | Shape | Legendary | Mythical | Ascendant | Cataclysmic |
+| :-: | :-- | --: | --: | --: | --: |
+| 1 | capped | never | never | never | never |
+| 1 | no cap, 2.0 alone | 0.4 | 2.7 | 19 | 134 |
+| 1 | one penalty, 3.52 | 1.9 | 24.5 | 306 | 3,782 |
+| 1 | **built** | **1.9** | **67** | **2,385** | **83,734** |
+| 2 | capped | 0.2 | never | never | never |
+| 2 | **built** | **0.2** | **7.8** | **276** | **9,722** |
+| 3 | capped | 0.1 | 0.9 | never | never |
+| 3 | **built** | **0.1** | **0.9** | **31** | **1,106** |
+| 4 | capped | 0.1 | 0.5 | 3.4 | never |
+| 4 | **built** | **0.1** | **0.5** | **3.4** | **119** |
+
+The owner was shown the figures for 5.17: at tier 1, Legendary 9.0 and Mythical 333 Outposts against the built 8.7 and
+311. The built table was printed twice and agreed exactly: once by the changed `loot.py`, and once by the
+unchanged model with the divisor patched in memory.
+
+**A Boss's 300% magic find at tier 1** raises a gear item's chance of being Legendary about 7.2 times, from 0.0134% to
+0.0957% (`loot.rarity_distribution`). A Boss drops 2.5 gear items on average, so one Boss kill gives a Legendary about
+0.24% of the time, one kill in about 420. The per-dungeon figures above already count the last floor's Boss.
+
+### Cases the ruling did not name, answered by the coordinating session on 2026-12-16
+
+- **The High Roller's extra item rolls from Legendary up at every tier.** The owner's exception of 2026-11-24, chosen
+  option verbatim "Exception: exactly Legendary (Recommended)", made it exactly Legendary at tiers 1 and 2, where the cap
+  was below Legendary. With no cap it has nothing to except, so it lapses, and the fallback in `RollRarityAtLeast` that
+  gave the minimum when nothing at or above it could drop is removed.
+- **Gems drop uncapped.** A gem's rarity is rolled by the same `RollRarity` as gear's, so it follows with no separate
+  code. A gem has no upgrade level.
+- **The forge's imprint check is unchanged.** Imprinting an enchantment still needs the gear level its new rarity needs
+  (`UCataclysmForge::ImprintOf`). The design document's rarity table now reads "Requires gear level N+ to be imprinted
+  to; a drop above its tier's reach can arrive below it".
+- **A known side effect, left as it is: Limited Knowledge now applies to dropped high rarities.** The empire tree node
+  lowers the residue a craft adds to an item below +6 (`ForgeCostsOf` in `CataclysmForgeCraft.cpp`). A rolled
+  Legendary or rarer at tier 1 or 2 arrives at +0 or +4, so it now gets the discount, which it never could when every
+  such drop arrived at its gate. Recorded, not changed.
+
+### What changed
+
+- **The simulation** (`sim/cataclysm_sim/loot.py`): `DROP_RARITIES_ABOVE_THE_REACH` is `BEST_RARITY_ABOVE_THE_REACH`,
+  `highest_droppable_rarity` is `tier_best_rarity`, the zero above the cap in `drop_weight` is gone, and
+  `arrival_gear_level` is new; `roll_item` uses it unless a rarity is given. Its import-time checks say every rarity
+  drops at every tier at magic find up to 1,000,000, and no drop arrives stronger than its tier allows.
+  `measure_drop_supply.py` and `analyse_boss_room_loot.py` follow the rename. `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` and
+  `rungs_above_the_tiers_best` are new, and `penalty_above_the_tier` multiplies by the one per rung of the other.
+- **The game** (`Items/CataclysmDropRoll.h` and `.cpp`): the same renames (`TierBestRarity`, `BestRarityAboveTheReach`),
+  `DropWeightAt`'s zero removed, `ArrivalGearLevel` new, `RollItem` arriving by it, the High Roller fallback removed,
+  and `RarityPenaltyAboveTheTiersBest` new, applied in `PenaltyAboveTheTier`.
+  `CataclysmDroppedItem.cpp` gives the Cataclysm Boss's piece its rarity exactly. Renames and comments in the hoard,
+  dropped item, item, empire map layout and dungeon game mode files.
+- **The design document**, section VII: the cap paragraph and its table are replaced by the arrival table; the High
+  Roller, Cow Level and Cataclysm Boss's piece paragraphs and the rarity table's notes follow it, and a paragraph states
+  the divisor of 5 above the tier's best.
+
+**SEEDS.** The cascade still takes one draw per rung from the top. A rung above the tier's best had a step chance of 0,
+so its draw always failed; it now has its own chance, so a seed whose draw there now succeeds rolls a rarer item than
+before. The step chances at or below the best are unchanged: `loot.rarity_step_chance` for every rung at tiers 1, 2 and
+3, with no magic find and with 300%, was compared before and after this change and is identical up to the best. So every
+other seed rolls the same rarity in the model. The engine's cascade was not compared seed by seed. The High Roller's item at tiers 1 and 2 rolls
+differently from before, its fallback being gone.
+
+### Tests
+
+**Python:** `sim/tests/test_loot.py` replaces the cap tests with: every rarity at every tier at any magic find, the
+tier's best written out, a tier 1 roll reaching Legendary above the old cap (20,000 rolls), the two penalties at named
+rungs, **every rarity the cap allowed at tiers 1 to 4 keeping its capped step chance and capped share, written out from
+the capped model** (`test_what_the_cap_allowed_keeps_its_capped_chances`), the arrival table at every tier, a drop at or below the best arriving where it did, rolled tier 1 items above
+Masterful arriving at +0, and a distribution with every rarity above 0. `tools/tests/test_gear_rarity_gate_is_stated_everywhere.py`
+now pins the engine's `BestRarityAboveTheReach` and `RarityPenaltyAboveTheTiersBest`, the document's arrival table against `arrival_gear_level`, the cap's
+table being gone, the Cow Level's arrival in the document and in `RollItem`, and `ArrivalGearLevel`'s body.
+`tools/tests/test_dismantling.py` reads the new arrival line in `RollItem`.
+
+**Unreal:** the group `Cataclysm.RarityCap.` (9 tests, `CataclysmRarityCapTests.cpp`) becomes `Cataclysm.RarityByTier.`
+(11 tests, `CataclysmRarityByTierTests.cpp`): the old nine rewritten for no cap, and two new ones, the arrival table at
+every tier and `RollItem`'s arrival for a rolled and a given rarity. `Cataclysm.Drop.TheRarityCascadeMatchesTheModel`
+checks every rung at tier 1 with the uncapped shares, and `Cataclysm.CowLevelDrops.ACowLevelKillDropsTwiceTheGearAtTheNextTiersRarity`
+tells a Cow Level apart by its arrival levels and its rarer share, where it used to by crossing the cap.
+
+**Runs.** Each run and guard proof is added here as it is made.
+
+- **The whole Python suite, on the first commit of this branch (no cap, the halving alone, before the divisor of 5):**
+  `1 failed, 12321 passed, 11 skipped in 1185.04s`; its JUnit file agrees (12,333 tests, 1 failure, 0 errors, 11
+  skipped). The failure was `sim/tests/test_analysis_scripts.py::test_the_boss_room_loot_script_repeats_the_figures_the_proposal_published`:
+  `analyse_boss_room_loot.py` gave 206.94 tier 1 Masterful items' worth against the 207.5 published on 2026-12-02 under
+  the cap, because removing the cap lowered tier 1's Masterful share from 1.0695% to 1.0687%. The divisor of 5 restores
+  that share to 1.0694%, and the test passes on the commit that adds it.
+- **The 363 test files that read the files the divisor changed** (a list from searching `sim/tests` and `tools/tests`
+  for the loot model, the drop roll, the changed test files and the two documents), on the commit that adds it: `7235
+  passed, 9 skipped in 631.79s`; JUnit 7,244 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks
+  passed!".
+- **Python guard proofs** (`tools/prove_guard.py`, in a `git archive` copy of the commit that adds the divisor, over
+  `test_loot.py`, `test_measure_drop_supply.py`, `test_guaranteed_boss_drops.py`, `test_gem_drops.py`,
+  `test_gear_rarity_gate_is_stated_everywhere.py`, `test_bosses_placed_and_paid.py` and
+  `test_the_hoard_matches_the_loot_script.py`, 353 tests). Every one PROVED: the named tests failed with the break in,
+  and all 353 passed with it out.
+
+  | Break in `loot.py` | Failed with it in |
+  | :-- | :-- |
+  | a drop above the tier's best arrives at +0, not at the best's gate | 4: the arrival table at tiers 2, 3 and 4, and the document's arrival table |
+  | `BEST_RARITY_ABOVE_THE_REACH` 2 to 3 | 22, among them the tier's best written out, the capped-chances pin at tiers 1 to 4, and the engine's copy |
+  | `roll_item` puts a rolled drop at its rarity's gate | 1: `test_a_rolled_tier_one_item_above_the_old_cap_arrives_at_plus_zero` |
+  | `RARITY_PENALTY_ABOVE_THE_TIERS_BEST` 5 to 4 | 2: the divisor's own value test and the engine's copy. **The capped-chances pin did not fail, as predicted**: nothing the cap allowed depends on the divisor |
+  | `RARITY_PENALTY_ABOVE_THE_TIER` 2 to 3 | 7: the capped-chances pin at tiers 1 to 4, the divisor's value test, the engine's copy and the hoard script |
+- **After merging `development` at `0a2a5fd86`** (merge commit `1ce9709f1`; one conflict, this file, where both sides
+  had added entries at the top): the 632 test files that read any of the 225 files the merge changed, `11412 passed, 9
+  skipped in 1133.23s`; JUnit 11,421 tests, 0 failures, 0 errors, 9 skipped. `ruff check .`: "All checks passed!".
+  `tools/check_resolved_cpp.py --changed`: "125 files read, 0 with complaints".
+- **Unreal, on `1ce9709f1`**, run 2026-12-17:
+  - `python tools/unreal_build.py build`: "Build: Succeeded - 114 actions, 104 files compiled".
+  - The four groups this branch changed, `Cataclysm.RarityByTier.`, `Cataclysm.Drop.`, `Cataclysm.CowLevelDrops.` and
+    `Cataclysm.ExtraDamageTypes.`: "54 tests performed, 54 succeeded, 0 failed" (11, 32, 5 and 6); "Test saves: 0
+    written and deleted, 0 left behind".
+  - The whole run: "7633 tests performed, 7633 succeeded, 0 failed. 104 skipped part of what they check"; "Test saves:
+    1046 written and deleted, 0 left behind". 7,633 was registered beforehand as `development`'s 7,631 plus this
+    branch's 2 (11 `Cataclysm.RarityByTier.` tests added, 9 `Cataclysm.RarityCap.` tests removed).
+- **C++ guard proofs** (`prove_cpp_guard`, `test_prefix="Cataclysm.RarityByTier."`). Every one PROVED, failing exactly
+  the tests predicted for it, with all 11 passing once the file was restored and rebuilt.
+
+  | Break | Failed with it in |
+  | :-- | :-- |
+  | `RollItem` works out a rolled drop's arrival from the dungeon's tier, not the tier its rarity was rolled at | 1: `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `RollItem` gives a rarity given exactly the tier's arrival level, not its own gate | 3: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate` |
+  | `CataclysmDroppedItem.cpp` rolls a Cataclysm Boss piece with Cataclysmic as its highest rarity, not the piece's own | 2: `ACataclysmBossDropsOnePieceOfTheNextTiersBestAtItsGate`, `AKillAtTierOneDropsAboveMasterfulAtPlusZero` |
+  | `ArrivalGearLevel` stops at rarity number tier + 1, not the tier's best | 4: `AKillAtTierOneDropsAboveMasterfulAtPlusZero`, `ARolledItemArrivesAtItsRarityTiersLevelAndAGivenOneAtItsGate`, `ATierOneItemRollCountsTheModelsSharesAndArrivesAtPlusZero`, `TheArrivalLevelFollowsTheTier` |
+  | `RarityPenaltyAboveTheTiersBest` 5 to 4 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
+  | `RarityPenaltyAboveTheTier` 2 to 3 | 1: `TheSharesMatchTheModelAtTiersOneTwoAndEight` |
+
+---
+
+## 2026-12-16 — Save files are written so that a power cut leaves a whole file, and a bad file is read from its previous copy
+
+**What happened.** On 2026-12-15 at 14:30 local time the power went out while the packaged game was saving. Three save
+files kept their sizes but held only zero bytes: `Account_Offline_Standard.sav`, one `Character_<id>.sav` and that
+character's `Run_<id>.sav`. On the next launch the account was refused ("what is in the slot is not a JSON object"), so
+every character showed 0 gold and 0 empire tree points, and the zeroed character could not be loaded. The coordinating
+session restored the three files from a backup a day and a half old, and that much play was lost.
+
+**Why the files were zero-filled.** Both save routes in `FCataclysmSaveStorage` wrote through the engine's
+`FGenericSaveGameSystem::SaveGame`, which is `FFileHelper::SaveArrayToFile` straight onto the slot's file: no temporary
+file, no flush, no copy of what it replaced (`SaveGameSystem.h`, UE 5.8). A file that keeps its new size but holds zeros
+is consistent with the file system recording the size before the data reached the disk. That is an inference from the
+symptom; nothing measured it.
+
+**The write, on Windows** (`FCataclysmDurableFile::Write`, `game/Source/Cataclysm/Save/CataclysmDurableFile.cpp`):
+
+1. If the slot's file holds a JSON object, its bytes are copied to `<slot>_Previous.sav`, written and flushed with
+   `FlushFileBuffers`. If it does not -- zero-filled by a build before this one, or anything else -- `_Previous` is left
+   as it is, so the first write after a file went bad cannot replace the last good copy with the bad one.
+2. The new bytes are written to `<slot>_Writing.sav` and flushed.
+3. `MoveFileExW(_Writing, slot, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)` renames the new file over the slot.
+   A first write, with no slot yet, is the same call.
+
+Any step that fails fails the write and leaves the slot as it was. The loot filter file
+(`Saved/Preferences/LootFilters.json`) is written and read the same way. Every other platform writes as before.
+
+**The path is still the engine's.** The durable write reaches the slot's file through the engine's own
+`FGenericSaveGameSystem::GetSaveGamePath`, from a subclass that exists only to call that protected function. That
+assumes Windows uses the generic save system. The engine install has headers only, so this is not read from source: no
+engine or project `.ini` sets the `SaveGameSystemModule` key the Windows platform module reads, and the engine library
+holds the generic system's `%sSaveGames/%s.sav` format. `Cataclysm.DurableSave.TheDurableWriteUsesTheFileTheEngineReads`
+checks on the machine it runs on that each side reads the file the other writes.
+
+**The read.** All three readers -- `ReadFromSlot`, the select screen's list and the check for another build's version --
+read through `FCataclysmSaveStorage::ReadRecordText`. It reads `<slot>_Previous` when the slot is present but cannot be
+read, is empty, or is not a JSON object, and logs a Warning naming both files. It never does so for a record that parsed
+and was then refused, by its version or by its fields: a record of another build's version is refused from the slot it
+is in, and a record whose fields will not read is a fault in the code that falling back would hide (coordinator,
+2026-12-16). Both copies bad is refused as one bad slot was before, so the account is still "refused, not replaced".
+
+**A missing slot is read as empty, with one exception.** Because the new file is renamed over the slot in one call, the
+slot is never missing while a record exists, so a missing slot means a record never written or deleted, and a
+`_Previous` left beside a deleted slot cannot bring its record back. The exception: a missing slot beside a
+`<slot>_Writing` file, which only a cut-off write leaves, is read from `_Previous`. That guards the case where the
+inference below is wrong. Deleting a character and the game mode's clean-up of an abandoned new character's slots delete
+the copies too, and the copies a test's writes make are noted with its slots so a run leaves none behind.
+
+**What is not proven.** No Microsoft page read for this on 2026-12-16 -- `ReplaceFileW`, `MoveFileExW`,
+`FlushFileBuffers` and "Alternatives to using Transactional NTFS" -- calls a rename atomic. That the slot is never
+missing rests on an inference: NTFS records a same-volume rename that replaces a file as one journaled change. Nothing
+here can test it without cutting the power. The `FlushFileBuffers` page says it writes buffered data to the device, and
+says nothing about the drive's own cache, which is outside what this change controls. No automation test can see a
+missing flush; `tools/tests/test_durable_save_write_order.py` checks that the flush calls are there and come before the
+rename, and only that.
+
+**Rejected: `ReplaceFileW`**, which swaps a new file in and keeps the old one as a backup in one call. Its page documents
+an error, `ERROR_UNABLE_TO_MOVE_REPLACEMENT_2`, after which the replaced file has been renamed and the replacement is
+still under its own name: no file under the slot's name. Its write-through flag, `REPLACEFILE_WRITE_THROUGH`, is
+documented as "This value is not supported." The "Alternatives to using Transactional NTFS" page names `ReplaceFile` as
+one way to write a new file and replace the original, without calling it atomic.
+
+**Rejected: renaming the slot to `_Previous` and then the new file to the slot**, the first plan. It leaves a moment with
+no slot, so a missing slot would have had to fall back to `_Previous`, and then every delete of a record -- 24 calls in
+21 test files, besides the game's -- would have had to delete the copies first or bring a deleted record back.
+
+**Accepted cost.** Each write now reads the old file, parses it, and writes and flushes two files instead of writing
+one. How long that takes was not measured; the one save file in the main checkout, an account, is 1,150 bytes, and
+character and run files were not measured. Asynchronous writes do this on the save pipe's thread; the synchronous
+ones, the death write and the hand-over on a level change, do it on the game thread.
+
+---
+
+## 2026-12-16 — Demonic skill enchantments, the first delivery batch: Pyroclasm, Unbroken, Ashwalk, Emberhurl and Living Pyre change how they reach enemies, built in code, with their workbook rows written 2026-12-17
+
+### SAID FIRST
+
+- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
+  Unreal window; their figures go in the pull request, not here.
+- **The code was written on 2026-12-16 and the workbook rows on 2026-12-17, in the same branch.** The rows waited for
+  the design workbook, which another branch held until #3389 merged. `tools/apply_code_built_rows_batch6_2026_12_17.py`
+  writes them (62 cells, read back), and each Status cell in `docs/Skill_Enchantments.md` says "BUILT 2026-12-17 as
+  `<stat>` ... (the code 2026-12-16)". Until the rows were written each cell said "CODE BUILT 2026-12-16".
+  The coordinating session's instruction gave 2026-12-14 as the date in those cells; 2026-12-16 is the day the code was
+  written, which is what the Status key says the date is.
+- **Emberhurl's sentence changed.** The pool line began "Holding Emberhurl as you throw". The coordinating session
+  ruled on 2026-12-14 that every throw carries you, with no key held, and gave the new sentence verbatim; the pool line
+  now carries it.
+- **Living Pyre's death rule is a judgement, and the reason first given for it was wider than its source.** The
+  judgement was proposed with "as Path of Exile's brands stay where their target fell". Armageddon Brand's page says
+  only "The brand will detach if the enemy dies." It does not say where the brand goes then. The judgement stands on
+  its own, accepted by the coordinating session.
+
+**What this is.** The first batch of Demonic skill enchantments, under the owner's instruction of 2026-12-13, verbatim:
+"once the attack speed stuff is done, just have the child sessions focus on the skill enchantments for
+war/death/demonic". The building session proposed four rows and the coordinating session accepted them on 2026-12-14,
+named Unbroken's DEM-GS-P-6 as the fifth, and left Carom's DEM-AXE-H-6 unbuilt because Carom's DEM-AXE-H-3 is built.
+The tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+**The rows, as `tools/apply_code_built_rows_batch6_2026_12_17.py` writes them.** Every row is one or two effects,
+bucket Flat, scoped by the three tags named. Ashwalk's `burn_chance` row is not a code-built stat: it is the attribute
+every landed hit rolls for Burn, and this is the first enchantment row on it.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| DEM-GAX-U-5 | Each turn of Pyroclasm carries you 1.5 meters toward the nearest enemy, so the spin travels through the pack | `strike_turns_carry_you_metres` | 1.5 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Ultimate` | 3 |
+| DEM-GS-P-6 | Unbroken leaps you to a point within 8 meters and plants you there | `buff_leaps_metres` | 8 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Support` | 3 |
+| DEM-DAG-M-5 | Ashwalk becomes a 1 second flight as ash: you are untargetable, pass through enemies and roll 100% burn chance on each one you cross | `movement_blink_flies_seconds`; `burn_chance` | 1; 100 | `Item.Weapon.Dagger, Element.Demonic, Slot.Movement` | 3 |
+| DEM-GAX-S-1 | Emberhurl carries you with the greataxe: you travel its 12 meters with it through the line and land where it turns, and it does not come back | `projectile_carries_you` | 1 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Special` | 2 |
+| DEM-FST-U-4 | Living Pyre can be set on an enemy within 8 meters instead of you: it burns everything within 4 meters of that enemy for 6 seconds and each hit it takes adds 8%, but you gain none of its immunities or healing | `aura_set_on_enemy_within_metres` | 8 | `Item.Weapon.Fist, Element.Demonic, Slot.Ultimate` | 2 |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-14 under the owner's delegation; "judgement" means the building session chose it.
+
+- **A spin that travels (DEM-GAX-U-5).** At the end of each of Pyroclasm's turns, the user moves along the ground toward
+  the nearest living enemy within 10 metres, by 1.5 metres or by the distance to that enemy's centre, whichever is
+  shorter, through bodies, and is then stepped out of any body it stands in. With no enemy within 10 metres it does not
+  move. The 10 metres is a judgement: Infernal Plunge's own range.
+- **A buff that leaps first (DEM-GS-P-6).** As Unbroken goes up, the caster is moved at once to the aimed point, held
+  within 8 metres, through bodies, by the same move Smoke Bomb's blink makes. **Ruled: one shared helper and one reach
+  stat, with the test that a leapt Unbroken still counts its first second.** The move is instant, so the stand-still
+  rule that counts Unbroken's seconds sees no movement.
+- **A blink that flies (DEM-DAG-M-5).** The blink becomes a flight of the row's seconds to the aimed point, moved by
+  the game's root motion: the flier is untargetable for those seconds and passes through enemies. Each enemy the flight
+  crosses takes one hit. **Ruled: "the burn comes from the row's own burn_chance on the line hit, and the test proves
+  it".** That hit is a landed blow, so it rolls the wearer's `burn_chance` for Ashwalk's tags; it does not carry
+  Ashwalk's own `Burn=1`, which the test's flight-only lane shows. When the flight ends the blink lands as it always
+  did, where the flier is.
+- **A throw that carries its thrower (DEM-GAX-S-1).** **Ruled: every throw carries you, with no hold.** The first shot
+  of a use carries its caster: each step of the axe's flight out moves the caster the same distance along the ground,
+  swept, so a wall stops the caster, and through enemy bodies. The axe does not come back; it ends where it would have
+  turned. When it ends, however it ends, the caster's bodies are solid again and it is stepped out of any body it
+  stands in. A second shot of the same use does not carry while the first still does, and a gadget's free repeat
+  carries nobody (judgement: one caster can be carried once).
+- **A pyre set on an enemy (DEM-FST-U-4).** **Ruled: size M-L, built from four pieces: the immunity condition, healing
+  off when set on an enemy, the defender relay, and the pulse centre.** As Living Pyre goes up it is set on the enemy
+  within 8 metres nearest the aim, as Unbroken's ring chooses its enemy. Its pulses are centred on that enemy. A blow
+  that enemy takes counts one hit for the 8%, through the same entry point every blow taken goes through; the caster's
+  own blows count nothing. **Ruled 2026-12-17: the pyre's own pulse on that enemy never counts**, or every pulse would
+  make the next 8% hotter with nobody else striking; the first Unreal run showed exactly that (1.16 and 1.24 times).
+  **Ruled by the owner 2026-12-17: "Damage over time isn't a hit, go with hits only."** So a tick of damage over
+  time counts nothing: not on the enemy a row sets the pyre on, and not on the caster with no row, where it also
+  gives no health back. The ruling covers The Whole Weight as well. Its held swing had counted burn ticks as hits
+  taken, on purpose (#1141); it now counts hits only, and its test's tick lane now expects no step. The caster is immune to nothing by it, shares no immunity, and is given no health back.
+  **Judgement, accepted: when that enemy dies, the pyre stays burning where it died for the rest of its 6 seconds, and
+  with no host left it counts no further hits.** Judgement: with no enemy within 8 metres it goes up on its caster,
+  as it does with no row.
+
+**What the genre does with these shapes.** Fetched 2026-12-16 through the web-fetch agent; what each page says. Last
+Epoch's pages refused every fetch.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A spin that moves (Pyroclasm) | `poedb.tw/us/Cyclone` | "Channel this skill to move towards a targeted location while spinning constantly attacking enemies in an area around you." |
+| A projectile that moves its user (Emberhurl) | `poedb.tw/us/Blink_Arrow` | "When the arrow lands, you are teleported to it and a clone is summoned at your old location." A teleport where it lands, not a ride; no shipped skill found that carries its user along a projectile's flight, so the ride is this game's own |
+| A move that burns what it passes (Ashwalk) | `poedb.tw/us/Flame_Dash` | "Teleport to a location, damaging enemies and leaving a trail of burning ground." |
+| A fire set on an enemy (Living Pyre) | `poedb.tw/us/Armageddon_Brand` | "Creates a magical brand which can attach to a nearby enemy." and "The brand will detach if the enemy dies." |
+| A leap with a buff (Unbroken) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/leap` | the Iron Impact rune: "Gain 150% additional Armor for 4 seconds after landing." The reverse order of Unbroken's, where the buff gains the leap |
+
+**What the research settles and what it does not.** The shapes of Pyroclasm's moving spin, Ashwalk's burning path and
+Living Pyre's attaching to an enemy are in shipped games. Riding a thrown weapon, leaping as a buff goes up, and what
+an attached fire does when its enemy dies are this game's own, decided by the rulings and judgements above.
+
+---
+
+## 2026-12-16 — At tier 1, Legendary and Herald enemies have half their health and energy shield and deal half their damage
+
+**Affects:** `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h` (`HeraldAndLegendaryCutByTier`, `HeraldAndLegendaryCut`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (`RarityScaling`), `sim/cataclysm_sim/enemy_stats.py` (`HERALD_AND_LEGENDARY_CUT_BY_TIER`), `game/Tests/EnemyStrength/ExpectedFigures.csv`.
+
+### What happened
+
+The owner reported that a fresh character finds tier 1 too hard. The simulation, checked against the owner's packaged-game logs, agreed with those logs at character levels 3 to 8 within the logs' 95% ranges; levels 1 and 2 have too few logged floors to check, and at level 9 the model is gentler than the logs.
+
+The coordinating session put options to the owner. Each option's deaths per floor walked, relative to today, measured in the simulation (gear 0 at levels 1-5 and 6-10; dropped gear at levels 1-5 and 6-10):
+
+| Option | Gear 0 | Dropped gear |
+|---|---|---|
+| A, halve Herald and Legendary | 0.48 / 0.44 | 0.37 / 0.29 |
+| C | 0.40 / 0.35 | 0.28 / 0.19 |
+| F | 0.34 / 0.38 | 0.25 / 0.28 |
+
+These are relative figures only; the model's absolute death rate is not claimed to match play.
+
+### The owner's choice
+
+The owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)", from options A, C, F and a milder one.
+
+### The rule
+
+At difficulty tier 1 only, an enemy at rarity rung 2 (Legendary) or 3 (Herald) has half its health, half its energy shield (which is a share of its maximum health), and deals half its damage. Armour, spawn weights, drops, experience, score, body size and potions are unchanged. Tiers 2 to 8 are unchanged.
+
+Coordinator rulings, 2026-12-16 and 2026-12-17:
+
+- It applies where the creature applies its rung's ratio, in one function the three places that write a creature's figures call (`ACataclysmEnemyCharacter::RarityScaling`), so a creature raised to Herald after it was built is halved too.
+- It is never applied twice: the ratio always multiplies the creature's stored starting figures, and a save stores the halved maximums. A test saves a tier-1 Herald and loads it twice; another raises a creature to Herald twice and rewrites its damage.
+- Only a creature on the monsters' team is cut. Every enemy starts on that team. A creature taken as a thrall gets its commander's team, so a Psyker's thrall, or one taken by a commander with no team, is not cut. A creature that a monster commander takes stays on the monsters' team and is cut, because it is still the player's enemy. (On 2026-12-16 the rule read "not on the players' team"; the whole Unreal run found a thrall of a commander with no team halved, and the coordinating session ruled the monsters'-team form on 2026-12-17.)
+- War squad leaders take it. The Grave Risen take it. Rung-3 creatures that behave like bosses take it.
+- Rung 4 and above (gatekeepers and Cataclysm bosses) take none. The Bone Colossus takes none.
+
+### What it does that was not asked for
+
+- At tier 1 a halved Legendary has about an Elite's health and less damage, and a halved Herald is about what a Legendary was. On designed figures an Elite raised to Legendary drops from 1.85 to 1.71 times a Common's maximum health. On the tier-1 floor figures an Imp at floor 6 has 64.98 health as a halved Legendary against 64.10 as an Elite, and 120.69 against 124.32 at floor 12. The coordinating session took this to the owner on 2026-12-16; the value stays 0.5 unless the owner says otherwise.
+- A tier-1 Herald or Legendary saved before this change keeps its full health and energy shield until it dies, because a load writes the saved maximums back. Its damage is rebuilt on load and is halved.
+- At tier 1 a Royal Guard's guard can have less health than the Elite that called it, from floor 1. Measured 2026-12-17 on floor 1: each Legendary Hellhound guard had 19.89 maximum health against its Elite summoner's 34.69. The cut is applied once; the guard is small because of how it is built, below.
+
+### A finding for the owner, not changed here
+
+A summoned guard is built as a Common of its kind from the floor's Common score and then raised to its rung, which rescales those Common figures. A creature placed at that rung is built from its own rung's score. On the measured floor the guard's stored starting maximum was 11.625 against a placed Legendary's 25.875, so a summoned Legendary had about 45% of a placed Legendary's health. The coordinating session took this to the owner on 2026-12-17 with every place that raises a creature's rung after it has figures:
+
+- Built new as a Common, then raised: Royal Guard's guards, the Demon Prince, Epidemic's Plague Lord.
+- Built at their own placed rung, then raised: Those in the Dark, Blood-Forged Champions, Volatile Evolution. How much lower their base is than a placed creature of the higher rung was not measured.
+
+**Answered for the three summons on 2026-12-17.** The owner ruled "Raise them at their own rarities strength"; see the entry "A summoned creature is built from its own rung's score, and a raised one is rebuilt at its new rung's", above. That entry also corrects "built as a Common": a summon was built from a fresh roll's rung, usually Common. The owner then ruled the same for creatures raised in place, and that entry covers them too.
+
+### Judgements
+
+- Halving health and damage together, rather than one of them, is the option the owner chose.
+- The test that a Royal Guard's guard has a larger pool than its summoner now runs at tier 2, where it still holds (ruled 2026-12-17).
+
+---
+
+## 2026-12-16 — A borrowed Relentless regenerates the creature's share of the player's maximum health, 0.5% a second, read from the creature's own constant
+
+**What was wrong.** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger
+creature gives you its modifiers for 20 seconds") lent Relentless through `SoulCollector_capstone_200#7` as
+`health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT
+PER SECOND"), so the player was given 2 health a second. The creature with Relentless regenerates a share of its
+maximum health a second, `UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare`. The table in the entry
+"2026-11-25 — Wearer of the Dead lends an Elite's modifiers for 20 seconds (Death trees, slice C4d3)" reads
+"Generic_Relentless, 2% of maximum health a second | health_regen, flat, 2": it called the row 2% of maximum health
+while the row gave 2 health. A comment in `tools/tests/test_passive_effects_match_the_node_text.py` said 2% as well.
+
+**The ruling.** The coordinating session, 2026-12-16, under the owner's consistency rule of the same day ("Players
+shouldn't have to test and figure out every little thing"): "a borrowed modifier does for the player what it did for
+the creature. A borrowed Relentless regenerates 0.5% of the PLAYER's maximum health a second, reading the same
+constant as the creature's, so the two can never drift apart."
+
+The 0.5% is the owner's rate of the same day: the entry "Relentless regenerates 0.5% of maximum health a second rather
+than 2%" (#3383). This change does not restate it. It reads the constant, so a later change to the creature's rate
+changes the borrowed one with it.
+
+**What changes.**
+- `relentless_regeneration_held` is a new flag stat with no attribute. Wearer of the Dead's row at place 5 now lends
+  it, flat 1, instead of `health_regen` flat 2. The workbook's Passive Effects row 823 was changed by
+  `tools/apply_borrowed_relentless_2026_12_16.py`, and `game/Data/PassiveEffects.csv` was regenerated from it.
+- `UCataclysmRegeneration::WornRelentlessRatePerSecond` answers the wearer's live maximum health times
+  `RelentlessHealthPerSecondShare` while the flag is held, and nought otherwise. `ApplyStep` adds it to the health
+  rate. A creature carrying Relentless is not paid it a second time through the flag.
+- **A judgement, under the same rule: the character sheet's health regeneration line adds it.** That line counted the
+  lent 2 a second, so it goes on counting what is lent now. The sheet is not ruled anywhere else.
+
+**The other four modifiers the vow lends were checked, and each already does for the player what it does for the
+creature:**
+
+| Place | Modifier | The creature | The player |
+|---|---|---|---|
+| 1 | Titanic Resolve | 50% more maximum health | `max_health` more 50 |
+| 2 | Overpowered | always strikes critically | `crit_chance` flat 100 |
+| 3 | Bloodthirsty | heals 10% of the damage it deals | `life_leech` flat 10, through the same `UCataclysmLeech` |
+| 4 | Unyielding | immune to crowd control | `crowd_control_resistance` flat 100, which is immunity |
+
+**Tests.**
+- Unreal, new in `Cataclysm.WornModifiers.`:
+  - `AWornRelentlessRegeneratesTheCreaturesShareOfThePlayersMaximumHealth`: 1,000 times the share, then 1,500 times
+    it with Titanic Resolve worn; nothing before a kill or 20.5 seconds after the last; a creature carrying Relentless
+    is not paid it again through the flag.
+  - `TheSheetCountsAWornRelentlessInHealthRegeneration`.
+- The real-rows test, the node-text entry and `tools/reapply_death_trees_workbook.py` hold the flag; a probe is in the
+  table of stats with no attribute; the generator lists the flag as a conditioned stat with an asker.
+- Python: `tools/tests/test_apply_borrowed_relentless.py` holds the workbook script.
+
+**Affects:** `game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.h` and `.cpp`,
+`game/Source/Cataclysm/Character/CataclysmPlayerClassStats.cpp`,
+`game/Source/Cataclysm/Interface/CataclysmCharacterSheetLayout.cpp`, the Passive Effects sheet of
+`docs/All_Things_Cataclysm.xlsx`, `game/Data/PassiveEffects.csv`, `tools/generate_datatables.py`,
+`tools/reapply_death_trees_workbook.py`, `tools/apply_borrowed_relentless_2026_12_16.py`, and the tests named above.
+
+---
+
+## 2026-12-16 — The skill bar's text is measured: every piece has a place of its own, names stay under the boxes in up to two lines, and "K: skills" moves beside the bar
+
+**What happened.** The owner's screenshot at 1920x1080 showed the skill bar's text drawn over itself, and the owner
+asked for it fixed ("Yeah fix it"):
+- the names under the boxes cut off and run together;
+- a stray "1" before each key ("1RMB", "1 1");
+- "Ultimate needs 50 Fervour" over the key labels;
+- each potion box's key and drink count touching, reading as a fraction.
+
+**One cause.** Every piece of text was placed by a fixed pixel offset that was never compared with the text's
+measured size. The font is the engine's large font at `ACataclysmHUD::TextScale` 1.8. A line of 37 characters measured
+390.6 pixels in a headless run on 2026-12-12, about 10.6 pixels a character.
+- **Names:** allowed 11 characters (about 115 pixels) under boxes 64 pixels apart, and drawn so low that they ran off
+  the bottom of a 1080-pixel screen.
+- **Stray "1":** the skill's level (issue #2764), drawn on the key's line.
+- **"Needs Fervour":** drawn 14 pixels above its box, less than one line of text.
+- **Potions:** two lines of about 25 pixels at offsets of 3 and 22 in a 44-pixel box.
+- **Why no test caught it:** the tests counted characters ("five or fewer", "eleven"). None measured pixels.
+
+**What changes (`UCataclysmSkillBar`, drawn by `ACataclysmHUD`).**
+
+The rule: every piece of text has a place of its own, and is drawn at its designed size, or at the largest size that
+fits its place when its measured text would not otherwise fit. The places and sizes:
+
+- **On each box:**
+  - the key along the top;
+  - the seconds left in the middle, at the largest size that fits the middle's full inner width and its height
+    between the key and the corners (the coordinating session, 2026-12-16: they are read in a fight). They still
+    read to a tenth below 100 seconds, the owner's play-test fix of 2026-12-02 (#3011);
+  - the level in the bottom left corner;
+  - the charges and wisps held in the bottom right corner, joined when a box holds both.
+
+  Each kind is sized by its widest text ("Space", "20", "99.9", "9/9"), so every box draws its key at one size.
+- **The skill's name stays under its box,** in up to two lines broken at a space. It is drawn at the size at which
+  nine characters ("Pyroclasm") fit one box's share of the bar, at most 0.7. It is shortened and marked with a full
+  stop only when measurement still requires it. The whole name is in the pop-up over the box, as before. The bar sits
+  44 pixels above the bottom of the screen instead of 26, so two lines of name fit.
+- **Above the bar, one stack,** each line its own measured height above the one below. Nearest the boxes is one line
+  of what the boxes need, each part after its box's key ("R: Ultimate needs 50 Fervour   Q: Traps 3"). Above it is
+  the locked notice, then the next-use line. **While Tab's floor map is drawn, none of these lines is drawn**, and they
+  return when it closes (the coordinating session, 2026-12-16). The player is reading the map, the owner wants the
+  overlay uncluttered, and at 1080 pixels high two or three of these lines reach into the bottom of the map's square.
+  The boxes, their keys, seconds and names are still drawn. The bar and the map ask one function,
+  `ACataclysmHUD::IsTheFloorMapDrawn`.
+- **"K: skills" moves to the right of the bar,** centred on the boxes' height. It does not go to the left: at the
+  narrowest width checked, 1024 pixels, the bar starts 16 pixels from the health and mana bars. On the right there
+  are about 100 pixels before the potion boxes.
+- **Potion boxes:** the key goes small in the top left corner, and the drinks held are drawn larger below it.
+- **Resolution:** the heads-up display draws in screen pixels and does not scale with resolution. So these places
+  are the same at 1280x720, 1920x1080 and 2560x1440, and the tests check the narrowest widths. Every size on the bar
+  is multiplied by one scale, `UCataclysmSkillBar::ScaleFor`, which the drawing and the click on a box both ask. It
+  answers 1 on every screen in this change. The heads-up display scaling branch, which follows this one, changes
+  that answer.
+- **Known, until that branch merges: the bar and the floor map's edge marks touch at 1280x720 and 1024x768.** A mark
+  beyond the bottom of the map's square draws a chevron just outside it. Raising the bar 18 pixels for two lines of
+  name puts the lowest chevron's tip 8.7 pixels into the boxes at 1280x720 and 2.6 pixels at 1024x768; at 26 pixels
+  it was clear. It happens only while Tab is held. The coordinating session ruled on 2026-12-16 (option B) to leave
+  it to the scaling branch, which makes the bar scale with the screen's height and checks all four sizes; this
+  change checks 1920x1080 and 2560x1440.
+
+**Kept, not removed: the names.** The coordinating session ruled on 2026-12-16 to keep the names because this game's
+boxes carry no icon. In the genre, a bar can go without names because each box shows a distinct icon. Without icons,
+a row of boxes with no names would make the player hover over each one to learn what it holds. The owner's
+consistency direction of the same day rules that out: "Players shouldn't have to test and figure out every little
+thing."
+
+**What the genre research settles, and what it does not. The research is thin, and this says so.**
+
+| Game | Source | What the source says |
+|---|---|---|
+| Path of Exile and Path of Exile 2 | https://poedb.tw/Skill_bar | The bar is icons. Hovering a skill icon shows a tooltip, and the tooltip begins with the name. The page does not say a name is never printed on the slot: implied, not stated. |
+| Diablo IV | https://www.gamepressure.com/diablo-iv/interface/z0109a5 (a guide last updated March 2023) | Describes the bar only as icons that show the cooldown, and names skills only in the separate skill window. Implied, not stated. |
+| Last Epoch | none | Not verified: the wiki refused the fetch (HTTP 403), and searches said nothing about the bar's labels. |
+
+None of the sources says where a key label sits or how a skill the player cannot afford is marked.
+
+| Choice | Settled by research, or a judgement? |
+|---|---|
+| Names shown in a tooltip | Settled, partly, for two of the three games. |
+| Keeping names under the boxes here | This game's own case: its boxes have no icons. |
+| Text sizes | Judgements, for play to settle: the share of a box each line takes (0.3), the largest name size (0.7) and the nine-character reference. |
+
+**Tests (Unreal).**
+- New in `Cataclysm.SkillBar.`:
+  - `EveryPieceOfTextOnABoxFitsInsideItAndNoTwoOverlap`
+  - `NothingOnTheBarIsDrawnOffTheScreen`, at 1024x768, 1280x720, 1920x1080 and 2560x1440
+  - `TheLinesAboveTheBarDoNotOverlapEachOtherOrTheBoxes`
+  - `WhatTheBoxesNeedIsOneLineThatNamesEachBoxsKey`
+  - `KSkillsSitsBesideTheBarClearOfThePotions`
+  - `AtScaleTwoTheBoxesAreTwiceTheSizeAndAClickStillFindsEachKey`
+  - `WhileTheFloorMapIsDrawnNothingIsStackedAboveTheBar`
+  - `TheBoxesAndNamesStayClearOfTheFloorMapAndItsEdgeMarks`, at 1920x1080 and 2560x1440 only, for the reason above
+- New in `Cataclysm.Potions.`: `TheKeyAndTheDrinksFitTheBoxAndDoNotOverlap`.
+- Rewritten to measure pixels: `ALongSkillNameIsShortenedToFitAndSaysSo` and `EveryKeyTheGameBindsFitsInABox`.
+- How text is measured: in the heads-up display's own font without a canvas, as `CataclysmShieldBarAbsorbTests.cpp`
+  already does.
+
+---
+
+## 2026-12-16 — Thorns of Glass, retaliation, Beguiling and Funeral Pyre answer hits only: not a damage over time tick, and not an aura's pulse
+
+**The owner's ruling** (2026-12-16), chosen from three options as "Hits only (Recommended)", shown as: "Your attacks
+and skills set it off. Auras, burns, poison and other damage-over-time effects don't. Matches the genre, and the rule
+reads the same everywhere: thorns answer a hit." The rulings of 2026-11-18 and 2026-11-19 (#2749, #2772) stand: the
+strike back is the creature's own attack damage, at most once per its own attack interval. This narrows only what sets
+it off.
+
+**The coordinating session's ruling** (2026-12-16), under the owner's consistency rule ("Players shouldn't have to
+test and figure out every little thing"): **an effect that answers being struck answers hits only, not damage over
+time ticks and not aura pulses.** It binds Thorns of Glass, a defender's retaliation, Beguiling's charm and Funeral
+Pyre now, and binds the four "when hit" enemy modifiers that have no code yet when they are built:
+`Pestilence_Virulent_Blood`, `Chaos_Warp_Reflex`, `Void_Echoes_of_the_Void` and `Void_All_Consuming`.
+
+**The evidence**, from the simulation session's read of the owner's logs at levels 1-10: 31% of all damage taken was
+reflected (19,908 of 65,122), 97% of that came from `Generic_Thorns_of_Glass`, and Conflagration, the starting class's
+ring aura (10% of weapon damage a second to everything within 4 m), set off 52% of it. The genre research is the
+2026-11-24 entry's (#2854): Path of Exile 2's inherent Thorns answers hits only, and Diablo IV's fires "on any direct
+attack, melee or ranged, and never on damage over time".
+
+**What was found.** Ticks were already refused: the retaliation branch in `UCataclysmVitalAttributeSet` was entered
+only for a blow without the `Keyword.DoT` mark (`FCataclysmIncomingHit::bIsDamageOverTime`), the game's one test of a
+hit against a tick, which crits, evasion and every "not a tick" rule read. **An aura's pulse passed that test.**
+`UCataclysmAuraSkill::Pulse` deals it through `HitTargets` and `ApplyHit` as an ordinary hit, marked only as area
+damage, which a point-blank skill's blow is too. So the tick test alone could not deliver the ruling, and that is why
+Conflagration set off half of the reflected damage.
+
+**What changes.**
+
+- `UCataclysmSkillEffects::IsAnAurasPulse(Context)`: whether the skill on the blow's effect context is a
+  `UCataclysmAuraSkill`. **No new mark was invented:** `HitTargets` already puts the dealing skill on
+  `FCataclysmHitDelivery::Skill` and `ApplyHit` already writes it to the context with the engine's `SetAbility`.
+- **By the skill's shape and not its `Type.AOE.Aura` tag**, a judgement: Whirlwind of Steel (`War_Whip_Ultimate`) is
+  a Strike that carries the tag, and it is a skill the player swings. Every Aura-shaped row is a `UCataclysmAuraSkill`;
+  two deal damage today, Conflagration and Living Pyre.
+- The branch that retaliation and the strike back share asks it, so **one condition reads the same for both**. No
+  aura deals a hit to a player today (enemy damaging auras, such as Hellfire Aura, deal burns), so retaliation changes
+  nothing in play.
+- **Beguiling** is asked under its own condition, not a tick and not a pulse, where it was in the order. Until now
+  `CharmWhoeverStruck` ran for every blow that took health, so **a burn ticking on a Beguiling creature charmed the
+  player**.
+- **Funeral Pyre** was already inside the branch a tick never enters; it now also refuses a pulse.
+- **The descriptions** (Enemy Modifiers sheet, `tools/apply_answers_hits_only_2026_12_16.py`) each end with the same
+  sentence, "Auras and damage over time do not set it off.":
+  - Thorns of Glass: "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
+    interval, for its own attack damage. Auras and damage over time do not set it off." (approved by the coordinating
+    session).
+  - Beguiling: "When taking damage from a player" became "When hit by a player's attack or skill", because a tick is
+    damage taken from a player.
+  - Funeral Pyre: it already said "when hit"; only the closing sentence is added.
+
+**What is a hit, stated for every source** (the simulation models Thorns on this line):
+
+| Source | Sets it off? | Why |
+| :-- | :-- | :-- |
+| An attack, a skill's blow, a projectile | Yes | A hit |
+| A Strike row's repeated blow, such as Pyroclasm's spin ("dealing rapid hits") | **Yes, each blow** | Dealt by `HitTargets` with the strike on its context and no damage over time mark |
+| A triggered copy (Chorus, Echo Chamber, a row's answer to an event) | Yes | A hit |
+| A minion's or a gadget's blow | Yes, struck back at the minion or gadget | Its own hit, as the design's Retaliation section says |
+| An aura's pulse (Conflagration, Living Pyre) | **No** | Ruled 2026-12-16 |
+| A burn, poison or bleed tick; a ground patch; a floor rule's blow | No | Marked damage over time |
+| A returned blow (retaliation, reflect, strike back) or a death blast | No | Marked as one that cannot be retaliated against |
+
+**Rejected:** marking an aura's pulse as damage over time. It would also change crits, evasion, leech, ailment chance
+and every other rule that reads the tick mark for every aura, a much wider ruling than this one.
+
+**Tests.** `Cataclysm.AnswersHitsOnly.` (three, each with an ordinary hit as its control): the real Conflagration,
+granted and switched on, pulsing against Thorns of Glass, Beguiling and Funeral Pyre; Beguiling also takes a tick.
+`Cataclysm.ThornsOfGlass.ASpinBlowOfAStrikeWithAnIntervalIsStruckBack` holds the spin-blow line. The two cadence tests
+of issue #2854 were renamed for an area hit every second, because an aura's pulse is no longer struck back; what they
+measure, the cadence against the creature's own interval, is unchanged.
+
+---
+
+## 2026-12-16 — Relentless regenerates 0.5% of maximum health a second rather than 2%, so a weaker character can still kill a Relentless boss
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmEnemyModifiers.h` (`RelentlessHealthPerSecondShare`), `game/Source/Cataclysm/Character/CataclysmEnemyCharacter.cpp` (the `RELENTLESS:` log line prints the share to one decimal place), the Enemy Modifiers sheet of `docs/All_Things_Cataclysm.xlsx` and `game/Data/EnemyModifiers.csv` (the row's description states the rate), `tools/apply_relentless_rate_2026_12_16.py`, and the tests named below.
+
+### What happened
+
+The owner reached the gatekeeper at the end of a dungeon and could not kill it. The owner's words: "I reached the boss at the end of a dungeon, and I couldn't even kill it because it regenerated it's health faster than I could do damage so I had to just let it kill me to get out."
+
+The owner's log of 2026-12-16 (`Cataclysm-backup-2026.12.16-20.03.23.log`, the packaged game) shows why:
+
+- 19:18:33: `CataclysmGatekeeperCharacter_2147402200` (Death, rarity step 4) drew Death_Lingering_Decay, Generic_Titanic_Resolve, Generic_Relentless and Death_Mortal_Reminder.
+- Its maximum health was 24,247. Titanic Resolve gives 50% more health, and Relentless is a share of the maximum, so the regeneration grew with it.
+- The `RELENTLESS:` lines give 2,425 health restored in each 5 s window, 485 a second.
+- The player landed 147 hits for 33,430 damage between 19:19:44 and 19:21:00, about 440 a second, less than the 485 restored.
+- The boss's health went 100% -> 93.4% (19:19:59) -> 97.6% (19:21:00). The fight could not be won.
+- A second gatekeeper later in the same log, `CataclysmGatekeeperCharacter_2147205906`, with 26,140 health and no Relentless, went from 100% to 21.6% between 19:58:06 and 19:59:06.
+
+With a creature regenerating a share r of its maximum health H each second, a player dealing D a second kills it only when D is above r x H, and takes H / (D - r x H) seconds. At 2% the owner needed more than 485 a second.
+
+Earlier rulings this changes or builds on:
+
+- 2026-09-05: the row read "unless damaged in the past 2 seconds"; the owner chose to correct the description rather than build a delay, and 2% was recorded as a judgement: "slow enough never to win a fight the player is engaged in, fast enough that disengaging is punished". The first half was false for any character dealing less than 2% of the creature's maximum a second.
+- 2026-12-06: after a Psyker fight the owner won (251,814 health, 5,036 a second), the owner chose "Leave it as it is". This fight is new evidence from play.
+
+### The owner's requirement and choice
+
+The owner, 2026-12-16: "I mean it's fine as it is, you do have to die or win to get out. However, winning should be possible. That boss just happened to have a lot of health and relentless and my character is pretty weak".
+
+Leaving a fight stays as designed: there is no way out of a dungeon except clearing it or dying.
+
+The coordinating session asked the owner, verbatim: "Relentless makes a creature regenerate 2% of its maximum health every second, without ever stopping. Your gatekeeper healed 485 a second against your 440, so it couldn't be killed. Which rule should Relentless follow?"
+
+1. "Pauses when damaged (Recommended)": "Regeneration stops while the creature has been damaged in the last 3 seconds, including by burns and poison. The 3 seconds is the same wait your energy shield already uses. Any character that keeps hitting it can win. Leaving the fight lets it heal. Diablo II works this way. Your fight would have ended in about 55 seconds."
+2. "Lower the rate": "Keeps regenerating without stopping, at 0.5% of maximum health a second instead of 2%. Simple, but a character dealing less than 0.5% of the creature's health per second still can't win." **The owner chose this one.**
+3. "Bosses never get it": "Bosses and gatekeepers can't roll Relentless; everything else keeps it as it is. Adds an exception players have to learn, which goes against your consistency rule."
+4. "Your hits stop it": "A new rule for every player and minion hit: each hit stops the target's regeneration for a time. Close to Option 1, but it's a new player-side rule, and it makes the existing enchantments that reduce healing worth less."
+
+The writing session had recommended option 1. **After the choice, the coordinating session showed the owner the table below and offered 0.25%.** The owner did not ask for 0.25%, so 0.5% stands.
+
+### What it costs a player, on the owner's gatekeeper (24,247 health)
+
+| Rate | Slowest damage a second that wins | At 440 a second (the owner) | At 150 a second |
+|---|---|---|---|
+| 2% (before) | above 485 | never | never |
+| 0.5% (chosen) | above 121 | about 76 s | about 843 s (14 minutes) |
+| 0.25% | above 61 | about 64 s | about 271 s (4.5 minutes) |
+| none | above 0 | about 55 s | about 162 s |
+
+The slowest damage that wins is per creature: on the 251,814-health Psyker, 0.5% is 1,259 a second.
+
+### The genre research
+
+What the research settles: regenerating a share of maximum life each second is a normal monster modifier in shipped games, at rates of 1.5% to 2%, and Diablo II gives players a way to stop it.
+
+- Path of Exile, the Archnemesis rare-monster modifiers (Chris Wilson's 2022 staff post, read on devtrackers.gg): "Rejuvenating" reads "Regenerate 2% of Life per second." "Drought Bringer" regenerates 1.5% a second.
+- Diablo II, Prevent Monster Heal (theamazonbasin.com/wiki, "PMH"): "Prevent Monster Heal stops unit damage regeneration for 120,000 frames". It comes from the Mal rune and several uniques and runewords.
+
+What it does not settle: the rate for this game. Path of Exile's characters kill far faster than this game's tier 1 characters, so its 2% is not evidence for this game's 2%. **0.5% is the owner's choice**, made from the table above.
+
+Gaps: poewiki.net and poe2wiki.net refused automated reading. The Diablo IV Vampiric affix article (Wowhead) loaded as a title only. The Grim Dawn thread on monster regeneration (Crate forums 132472) and the Last Epoch thread on boss health (forum 68585) have no developer reply.
+
+### What the change is
+
+- `RelentlessHealthPerSecondShare` is 0.005 rather than 0.02. It applies to every creature carrying Relentless, Elite and up. No pause, no exceptions.
+- The row's description reads "Regenerates 0.5% of its maximum health every second, which no other creature does." It changed in the Enemy Modifiers sheet of the workbook, through `tools/apply_relentless_rate_2026_12_16.py`, and the table was regenerated.
+- The `RELENTLESS:` log line printed the share with no decimal places, which would have printed 0.5% as "0%" or "1%". It prints one decimal place now.
+- **Not changed here, and found wrong:** Wearer of the Dead (the Soul Collector's 200-point vow, option 1: "Killing an Elite or stronger creature gives you its modifiers for 20 seconds") lends Relentless through `SoulCollector_capstone_200#7` in `game/Data/PassiveEffects.csv`, `health_regen` flat 2. A player's `health_regen` is a flat amount a second (`CataclysmRegeneration.h`: "A FLAT AMOUNT PER SECOND"), so the player has been given 2 health a second, not the 2% of maximum health a second that the 2026-11-25 entry's table and a comment in `tools/tests/test_passive_effects_match_the_node_text.py` say. **Ruled by the coordinating session on 2026-12-16 under the owner's consistency rule:** "gives you its modifiers" means the player gets what the creature had, so a borrowed Relentless regenerates 0.5% of the player's own maximum health a second. That is its own small change after this one; its first step is finding whether the player has a percent-of-maximum health regeneration stat.
+
+### Tests
+
+Unreal:
+
+- `Cataclysm.EnemyModifiers.ARelentlessCreatureRestoresHalfAPercentOfItsMaximumEachSecond`, new: a Relentless creature at half its health runs 4 s of its own regeneration timer, and the health restored is 0.5% of its maximum a second, within one regeneration step.
+- `Cataclysm.EnemyModifiers.TheRemainingGenericModifiersAnswerTheirOwnNumbers` and `Cataclysm.EnemyModifiers.RelentlessAndShielderReachTheCreaturesStats`, re-pinned from 0.02 to 0.005.
+- `Cataclysm.BossHealthLog.ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow` reads the constant already, and now also asserts that the line says "0.5% of its maximum health a second".
+
+Python, new:
+
+- `tools/tests/test_relentless_regenerates_half_a_percent.py`: the engine's constant, the table's description and the log line's format.
+- `tools/tests/test_apply_relentless_rate.py`: the workbook script on copies of the workbook.
+
+The runs and the guard proofs, with their named failures, are recorded in the pull request that lands this change.
+
+---
+
+## 2026-12-16 — Bone Choir's Skeletal Mages throw travelling bolts at 1400 cm/s, and any minion's Minion Types row may state a bolt speed
+
+**What happened.** Bone Choir (the Death Staff's Ultimate) says "every bolt they throw Cripple what they hit", but its
+Skeletal Mages struck at once: the mage's attack was a blow with no bolt. The Death enchantment row that depends on the
+bolt (DTH-STF-U-2) was deferred for that reason. The mage's Minion Types row now states a bolt speed of 1400 cm/s, so
+the attack its brain chooses throws a bolt that travels, as the Ballista's and the Bolt Turret's do, and the blow, the
+damage and the Cripple (20% for 2 seconds) land when the bolt arrives. The bolt lands through the same function an
+instant blow uses (`ACataclysmMinion::DeliverBlowTo`), so it deals the same blow.
+
+**One rule for every minion.** `tools/generate_datatables.py` refused a bolt speed on any minion that was not a
+Machine, while the game already fired a bolt for any minion whose speed is above 0. The coordinating session ruled on
+2026-12-16 to lift the Machine-only refusal and keep the refusal of a speed below 0, under the owner's consistency
+direction of the same day: "Players shouldn't have to test and figure out every little thing." The extra-bolt rows
+(`machine_extra_bolts` and `machine_every_bolt_less_percent`) still reach only a machine a deployable skill places;
+a test shows Bone Choir's row cannot be given them.
+
+**The speed is a judgement, not derived.** 1400 cm/s is the speed of the Psyker's psychic bolt and the Corrupted
+Sentinel's siege bolt; the Lich's grave bolt is 1200. At 1400 a bolt crosses the mage's 9 m reach in 0.64 s. The
+coordinating session approved it on 2026-12-16 as a judgement, to be tuned in play.
+
+**What the genre research settles, and what it does not.** It settles that a skeleton mage's attack is a projectile.
+It does not settle any speed: neither source gives one.
+
+- Diablo IV, `diablo4.wiki.fextralife.com/Skeletal+Mages`: "Shadow Mages wield power from the beyond, firing bursting
+  shadow bolts." The page does not say whether the bolts travel or how fast.
+- Path of Exile, `poedb.tw/us/Summon_Skeletons`, the community wiki section: "Skeleton Mages cast ranged fire, cold, or
+  lightning spell projectiles." Its version history for 3.13.0 says "their projectile speed has been doubled", which
+  shows the projectiles travel at a speed.
+
+**What the change is.** The workbook's Minion Types sheet holds 1400 in the Skeletal Mage's "Bolt Speed Cm Per Second"
+cell, written by `tools/apply_skeletal_mage_bolts_2026_12_16.py`, and `game/Data/MinionTypes.csv` carries it. The
+Unreal test `Cataclysm.MinionBolt.ASkeletalMageThrowsABoltThatLandsItsBlowAndItsCrippleWhenItArrives` shows the bolt
+leaves at 1400 cm/s, deals nothing at the throw, arrives in its time within a frame, and lands one blow and the
+Cripple; an Imp, with no bolt speed, still strikes at once. Bone Choir's row test now waits for the bolt to land before
+it reads the Cripple.
+
+---
+
+## 2026-12-16 — The floor map shows the stairs after five minutes, and marks what still holds them
+
+**What happened.** The owner, 2026-12-16: "I think after 5 minutes on a floor we should show where the stairs are. And
+for other mandatory things like killing altars in rift dungeons or seal bearers etc we should show where they are or the
+general direction on the map. I'll leave the implementation to you, just make sure it looks good and works." Until then
+the Tab map (`UCataclysmFloorMap`, `ACataclysmHUD::DrawFloorMap`) showed the stairs only once their cell had been seen,
+and showed nothing of what seals them.
+
+**The rulings.**
+
+- **Direction only, for the rules that wait on a count** (the owner, asked through the coordinating session,
+  2026-12-16): "When 5 or fewer remain, an arrow at the map's edge points towards the nearest one, without marking exact
+  spots." The rules that wait on a count are Blood Gates, Lightforged Walls, the dark floor, and a Horde arena's last
+  wave, which holds its stairwell shut.
+- **The floor's clock is saved** (the coordinating session, 2026-12-16), for the reason issue #3242 gave for the three
+  hunters' waits: a load that started it again would hide the stairs for a second five minutes. One float,
+  `FCataclysmSavedFloorRuleState::FloorSecondsOnThisFloor`, default nought, no save-version bump. **Rule of Chaos's
+  60-second seal reads the same clock, so a load no longer starts that seal again either. Ruled correct.**
+- **When two count rules hold the stairs at once** (judgement D2, the coordinating session, 2026-12-16): one arrow,
+  shown only when every count rule still holding the stairs is within five, pointing at the nearest creature any of them
+  counts. `ACataclysmDungeonGameMode::KillsStillNeededForTheStairs` answers the largest figure, not the sum.
+
+**What the map does now.**
+
+- **The stairs** are shown once their cell has been seen, or once the floor's own clock (`SecondsOnThisFloor`) reaches
+  300 seconds (`StairsRevealSeconds`), seen or not. The clock is counted in the game mode's `Tick`, which does not run
+  while the game is paused, so the five minutes are five minutes of play. The stairs are read from the stairs actor, not
+  the plan's exit, so a cleared Horde arena's stairwell is shown in the arena's middle where it stands, and no stairs are
+  shown while none stand. **An outline square while something seals them** (`StairsSealedBy` is not empty), the filled
+  square once they are open.
+- **An X, colour E05050, where each named thing that must be slain or destroyed stands**, only while its rule is among
+  `StairsSealedBy`, from the floor's first moment, seen or not, read every frame so a moving creature's mark moves with
+  it. The things: Infernal Seals' bearers that have not given their piece, the Divine Gate, the Heavenly Core, the
+  Cataclysm Boss, a Rift's standing altars, a Rift's boss, and a boss floor's placed Boss. A Horde arena's boss is not
+  marked: its arena has no stairs for it to seal (`FloorBossGuardsTheStairsHere`). **Each thing is marked once though
+  two rules name it**: Infernal Seals choose their bearers from the highest rungs first, so on an Elite floor the boss
+  is a bearer and also the boss that seals the stairs. A Rift's last-floor boss is not named twice:
+  `FloorBossGuardsTheStairsHere` is false on a Rift's last floor, whose boss seals under the Rift boss's key.
+- **The direction arrow**: when the most creatures still to be slain under a count rule is one to five
+  (`ArrowAtOrBelow`), a double chevron on the map's edge points towards the counted creature nearest the player, with
+  "N left" beside it. Always on the edge, even when the creature is inside the square, because the map marks no
+  creature's place. Blood Gates' figure is the kills still needed, `BloodGatesOpenAt(placed) - slain`, and its creatures
+  are those `CountsTowardsTheBloodGates`; Lightforged Walls' and the dark floor's are the floor's own standing
+  (`IsOneOfTheFloorsOwnStanding`); a Horde last wave's are its creatures alive and still to arrive.
+- **The Death Lair's Cursed Abomination** stands in the lair's last Horde wave (`MakeTheCursedAbomination` is called only
+  on the wave path), so no seal names it; the last-wave arrow covers it, as it covers every creature of that wave.
+- **A mark held at the map's edge carries a small chevron just outside it**, pointing away from the player, for the
+  stairs, the objectives and the Legendary drops alike, so a held mark reads as a direction and not a place.
+- **No legend, no dark tint behind the square, and no line along its edge.** The owner, 2026-12-16, after the
+  screenshots: "That's too much on an overlay map. remove the dark tint background and the legend." This reverses
+  judgement D1 (a legend under the square of drawn shapes with plain words, accepted earlier that day), and the visual
+  pass's backdrop below. The coordinating session kept the square's thin white edge, because the ruling did not name
+  it; the owner, 2026-12-17: "remove that square border for the overlay map, that should have been removed with the
+  background and legend". So nothing marks the square itself. The square still sets where the seen floor is cut off
+  and where a mark is held at the edge, and a held mark is told apart by its chevron.
+
+**Judgements** (the plan's, accepted by the coordinating session): five creatures for the arrow; the X and its colour;
+the objectives shown from the floor's first moment, seen or not, because the owner said "after 5 minutes" of the stairs
+and "show where they are" of the objectives; on an Elite floor the boss and the Divine Gate stand near the exit, so
+marking them shows the stairs' area before five minutes, accepted.
+
+**The visual pass** (the coordinating session's judgement within the owner's "make sure it looks good", 2026-12-16,
+after it looked at the first screenshots): the marks were small and low-contrast on a light floor, the stairs nearly
+invisible, and with nothing to show the map's square a mark held on its edge read as floating in the world. So the pass
+gave the square a white edge at 50%, a black backdrop at 40%, and the legend a backdrop of its own; the owner removed
+the backdrop and the legend on 2026-12-16 and the edge on 2026-12-17 (above). Every mark is drawn with 3-pixel lines and
+a dark rim. The X is 22 pixels across, the stairs and a drop's diamond 18, the edge chevrons 12 and the arrow 28, and
+the arrow's count is white, since red was the weakest thing on the map. The count carries a shadow and is drawn at 0.7
+of the HUD's text size, which matches the floor panel's body text: measured on the first screenshots, the map's words at
+0.6 were about 11 pixels tall and the panel's body text about 13. All of these are at a screen 1080 high and scale with
+the screen's height, as the map's shapes already did; the map's words did not scale before, and now do.
+
+**Genre research** (re-read 2026-12-16 from the pages cited; quotes under 15 words):
+
+- **Diablo IV** marks the dungeon exit as an exact icon: patch 1.3.4 "Fixed an issue where there was no Dungeon exit
+  icon" (maxroll.gg/d4/news/diablo-4-patch-1-3-4-notes). A tracked objective gets "a path or direction marker on the
+  minimap to guide you to the objective" (diamondlobby.com/diablo/diablo-4/how-to-track-objectives-diablo-4/).
+- **Path of Exile 2** revealed rares by a count: 0.1.0c, "when there are 200 Monsters remaining (previously 50)"
+  (maxroll.gg/poe2/news/early-access-post-launch-feedback). Its director later: "Finding straggling rares turns into
+  chasing minimap icons around" (pcgamesn.com, 2025-09-26), and of rare icons, "That is a feature I highly regret ever
+  having had" (frvr.com, 2025-12-10).
+- **Last Epoch** directs the player to rares hunted as an objective as they move: "they are now a moving target"
+  (forum.lastepoch.com/t/monolith-overhaul/37245, 2021).
+- **Grim Dawn** (a player's reply, not the developer): near a quest location "a star will appear on the mini-map"
+  (forums.crateentertainment.com, 2020).
+- **CORRECTIONS TO THE PLAN'S RESEARCH**, found on the re-read: the plan said Path of Exile 2's 0.3.1 notes show icons
+  held on the minimap's edge; they do not, and their one related line removes it for one icon ("Icons for Abyss cracks
+  no longer display on the edge"). The plan said Last Epoch's other objectives use the quest arrow; the page says that
+  of the objectives before the change. Neither changes a ruling.
+- **What the research settles**: the exit as an exact icon, and a mark that follows a moving target. **What it does
+  not**: no game found shows the exit on a timer, so the five minutes are the owner's own rule; and holding a mark at the
+  map's edge was already this map's rule (2026-11-21) and is not taken from a source. Path of Exile 2's reveal by
+  monsters remaining is the nearest precedent for the arrow, and its director's regret about chasing many moving icons
+  supports the owner's "Direction only".
+
+---
+
+## 2026-12-16 — Evasion is hard capped at 60% for every character, applied after Overwhelm
+
+**What happened.** The owner, 2026-12-16: "evasion is already hard capped... or it should be". It was not. The design's
+cap table read "| Evasion | 60% | Soft. Gear enchantments may exceed it. |",
+`UCataclysmCombatAttributeSet::EvasionSoftCap` (60) was read by no game code, and the evasion step in
+`UCataclysmDamageCalculation::Resolve` compared its roll with the evasion held less the blow's Overwhelm, with no upper
+bound. Evasion bases, the chest's flat affix and increased evasion could take a player past 90%.
+
+**The ruling** (the coordinating session, 2026-12-16; the owner said hard, and the number is the design's):
+
+- Evasion is capped at 60% for every character, players and creatures alike.
+- The cap is applied AFTER Overwhelm is subtracted, as resistance's 70% is applied after penetration ("Penetration is
+  applied before the 70% cap, not after"), for consistency with resistance. So evasion held above 60 absorbs Overwhelm,
+  and no blow meets a chance above 60.
+- An area hit that a worn row lets evasion reach (Ever Moving, "at half its value") meets its share of the capped
+  figure, so never more than 30.
+
+**What changes.**
+
+- `UCataclysmDamageCalculation::EvasionChanceMet(Held, Overwhelm)` returns `min(60, max(0, Held - Overwhelm))`.
+  `Resolve`'s evasion step compares its roll with it, times an area hit's share.
+- The constant is renamed `UCataclysmCombatAttributeSet::EvasionCap`. The attribute is still not clamped, because what
+  is held above the cap is what absorbs Overwhelm.
+- `Cataclysm.EvasionRoll`, a console variable of the same shape as `Cataclysm.BlockRoll`, pins the roll for tests: -1,
+  the default, draws at random. Until now nothing could pin it in play, because the one call into `Resolve` from play
+  passed -1. `CataclysmTestWorld::FScopedEvasionRoll` pins it for one scope and puts back what it found.
+- 41 Unreal tests that made an evade certain with 100 to 1,000 evasion and a random roll now also pin the roll at 0.
+  Under the cap each would otherwise have passed about 60% of the time. That is 40 that needed an evade, and
+  `Cataclysm.ConditionalDamage.OneBlowPutsBothSidesInCombatEvadedOrNot`, whose "evaded" case would have landed about
+  40% of the time. What each checks is unchanged.
+- Five new tests in `Cataclysm.EvasionCap.*` check the cap:
+  - through `Resolve`, either side of 60;
+  - with Overwhelm;
+  - on an area hit;
+  - on a creature in play, through the pinned roll;
+  - on the character sheet.
+- `Cataclysm.Attributes.EvasionSoftCapIsNotEnforced` is renamed `EvasionAboveItsCapIsKeptOnTheAttribute`.
+- The design document's cap row, its avoidance bullet and its damage order's evasion step say the same.
+
+**Three entries below say evasion was not capped, and they were true when written.** They are left as they are:
+
+- 2026-11-22, the thrall that sets alight what it strikes;
+- 2026-10-07, the dodge that names its attacker (`strike_target`);
+- 2026-09-30, Contagious Touch, with "an evasion of 1000, which the pipeline does not cap".
+
+Each of the tests they describe now pins the roll.
+
+**Judgements (the coordinating session's, 2026-12-16).**
+
+- **Rows that scale by evasion read the evasion held, not the capped chance.** These are Callous Setup ("for every 10%
+  of your evasion chance, up to a maximum of 60%", which already stops at 60 by its own text) and Calculated Risk ("for
+  every 1% of evasion chance you would have had from all sources").
+- **The character sheet shows evasion as it shows resistance.** The held figure is the value, and the note gives the
+  chance a direct hit meets and the cap: "A direct hit is evaded 60% of the time; the cap is 60%." The note's old
+  second sentence, "Area damage always lands.", was untrue for a character holding Ever Moving while moving. It now
+  reads "Area damage lands unless a worn row says otherwise."
+- **The simulation applies the same cap.** `EVASION_CAP = 60.0` is in `sim/cataclysm_sim/damage.py`, at the roll in
+  `resolve` and in the two averages. `character.SOFT_CAPS` is renamed `CAPS_APPLIED_TO_THE_HIT`, since both of its
+  figures are now applied to the hit and not to the stat. **This changed no result of the model.** Measured on
+  2026-12-16: the reference character in `reference_build.py` holds 0 evasion at affix tiers 1, 4 and 7, and no
+  creature in `enemy_stats.py` holds more than 30.
+
+No genre research was done for this entry: neither the number nor where it applies is new. The number is the design's,
+and applying the cap after Overwhelm copies this game's own rule for resistance.
+
+---
+
+## 2026-12-16 — "Your hits cannot be evaded": an enchantment for weapons and gloves that makes every hit its wearer deals unevadable
+
+**What the owner asked.** 2026-12-16, verbatim: "Let's do an enchantment for it that drops on weapons and gloves.
+Something like, your hits can't be evaded". Until this, the one player source of unevadable hits was the Ravager keystone
+Every Swing Lands (`Ravager_keystone_spine_002`, "Your melee attacks cannot be evaded"), through the stat
+`melee_evasion_suppressed`, and only for melee.
+
+**Ruled by the coordinating session the same day.**
+
+- Sentence "Your hits cannot be evaded". A positive Generic enchantment, tied to no skill, allowed on weapons and gloves
+  only: its Tags are `Item.Slot.Weapon, Item.Slot.Gloves`, and a row carrying `Item.Slot.` tags rolls only on those slots
+  (`UCataclysmDropRoll::EnchantmentSuitsSlot`).
+- Scope: every hit the wearer deals itself, melee or not, attack, spell, projectile or strike. NOT its minions' hits: the
+  sentence says "your". NOT ticks of damage over time, which the evasion step never rolls for.
+- A gadget's copy of the wearer's skill, and Mercy Stroke dealt by a minion (DTH-SW-H-3), ARE the wearer's hits: the
+  skill is the wearer's, and every attacker-side stat follows the hit's instigator, which for both is the wearer. One
+  rule, under the owner's direction that rulings be consistent.
+- One stat the evasion step's flag is set from, read off the attacker. The keystone's melee-only stat is left as it is;
+  a melee hit from a wearer holding both is simply unevadable.
+- **Weight 2, the coordinating session's ruling. The writing session proposed 1**, the rarest the scale has and the
+  weight the three shotgun rows took for "sought after". The ruling's reasons: the owner asked for it to be built and
+  used; its slot tags already hold it to two slot types; and its value is bounded, because evasion is being hard capped
+  at 60% and most enemies carry little evasion.
+
+**What was built.** The stat `hit_evasion_suppressed` (`UCataclysmDamageCalculation::HitEvasionSuppressedStat`), with
+no gameplay attribute, listed in `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+`UCataclysmDamageCalculation::HitsCannotBeEvadedFor` asks it of a hit's instigator with the hit's tags, and
+`UCataclysmVitalAttributeSet` joins the answer to `FCataclysmIncomingHit::bCannotBeEvaded` for every hit that is not a
+tick, straight after the keystone's melee read. A minion has been the instigator of its own blow since #1515, so the
+wearer's row never reaches it. The comment above the keystone's read still said a minion's damage "is dealt in its
+summoner's name" and that only the missing melee tag kept the keystone off it; that stopped being true in #1515 and the
+comment now says why.
+
+The row: one enchantment, weight 2, and one effect row, `hit_evasion_suppressed` flat 1 with EMPTY Required Tags, so it
+reaches every hit; written by `tools/apply_code_built_rows_batch5_2026_12_16.py` beside Death's batch 4.
+
+**The genre, re-fetched 2026-12-16.**
+
+| Game | What | Source |
+|---|---|---|
+| Path of Exile | The keystone Resolute Technique: "Your hits can't be Evaded" and "Never deal Critical Strikes" | poedb.tw/us/Resolute_Technique |
+| Path of Exile | The unique tower shield Lycosidae (Rawhide Tower Shield, level 11) carries "Your hits can't be Evaded" | poedb.tw/us/Lycosidae |
+| Path of Exile | The community text on the keystone's page says spells cannot be evaded in that game, so the keystone reaches attacks only | poedb.tw/us/Resolute_Technique (wiki text, not the keystone's own) |
+| Last Epoch | No such modifier found. Maxroll's defences guide (dated 2026-04-02) names damage over time as the only thing that cannot be dodged | maxroll.gg/last-epoch/resources/defenses-explained; Icy Veins refused the fetch and the forum search returned nothing, so this is "none found", not "none exists" |
+
+What the research settles: the line exists in the genre and is treated as strong, on a keystone with a heavy drawback
+and on one unique. What it does not settle, and is this game's: here evasion applies to spells as well, so the row
+reaches more than Resolute Technique does there; and it has no drawback. The weight is a judgement, recorded above.
+
+**Tests.** The Unreal group `Cataclysm.HitsCannotBeEvaded.` (five tests, with the evasion roll pinned to 0 by
+`Cataclysm.EvasionRoll` through `CataclysmTestWorld::FScopedEvasionRoll`, both added by the evasion cap (#3380), so a defender at 60 evasion, the cap, evades every hit the
+step rolls for): the row lands a hit the same defender evades without it; melee, spell
+and projectile hits all land; a real summoned imp's blow is still evaded while its summoner holds the row; a blow struck
+from a gadget's place in the wearer's name lands; the keystone alone still leaves a spell hit evaded. The stat-exemption
+probe `hit_evasion_suppressed` asks `HitsCannotBeEvadedFor` directly. The guard proof and the runs are in the pull
+request.
+
+---
+
 ## 2026-12-16 — Heavy skills have no cooldown: each takes 1.2 to 2.2 swings to use, attack speed shortens that, and mana is priced per use
 
 **What happened.** The owner ruled on 2026-12-16, choosing "No cooldown, slower swing (Recommended)" and "Keep one
@@ -169,6 +2294,35 @@ Special.
 **Simulation.** `sim/cataclysm_sim/character.py`'s Heavy slot has no cooldown, 12 mana and a use time of 1.5, the slot
 row's figures; its check that the primary damage button needs no basic attacks prices a second of Heavy use at a
 typical weapon's 1.3 attacks a second.
+
+---
+
+## 2026-12-16 — Death's batch 4 of skill enchantments gets its workbook rows, so items can roll Gravebell thrown, Grim Swath's wave, Hungering Soul returning and Mercy Stroke dealt by a minion
+
+**What happened.** The four skill enchantments of Death's batch 4 were built in code in #3374 with no workbook row, so
+no item could roll them; each pool line said "its workbook row waits". `tools/apply_code_built_rows_batch5_2026_12_16.py`
+writes them, as the 2026-12-14 entry "Death skill enchantments batch 4" lists them for session A: four enchantments and
+six effect rows, each flat, with no action and no condition, scoped by the skill's three tags, at the pool's weight.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| DTH-GS-H-2 | Gravebell | `strike_thrown_metres` 10; `strike_thrown_returns` 1 | 1 |
+| DTH-GAX-H-3 | Grim Swath | `strike_wave_metres` 10; `strike_wave_damage_percent` 50 | 2 |
+| DTH-WND-H-4 | Hungering Soul | `projectile_soul_returns` 1 | 2 |
+| DTH-SW-H-3 | Mercy Stroke | `strike_dealt_by_minion_metres` 10 | 2 |
+
+**What else moved with them.**
+
+- The five stats new to the tables join `CODE_BUILT_STATS` in `tools/generate_datatables.py`. `strike_thrown_returns`
+  and `projectile_soul_returns` are switches (exactly 1) and join `FLAG_STATS` in
+  `tools/tests/test_enchantment_effects_match_the_row_text.py`. `strike_thrown_metres` is Shield Bash's throw's stat,
+  read before that table, and is not added to it; Gravebell's pool line names it after "with" for that reason.
+- No row states a range, so the stated-range count stays 433.
+- Gravebell's "100% Necrosis chance" has no row: Gravebell's own skill cell states `Ailment=Necrosis`.
+- `test_apply_code_built_rows_batch4.py` keeps only its tests that need no copy of the workbook (the owner's choice of
+  2026-12-11); the new `test_apply_code_built_rows_batch5.py` holds the round trip.
+
+**Not here: Bone Choir and DTH-STF-U-2.** Both wait for the Skeletal Mage's travelling bolts (session C).
 
 ---
 
@@ -45220,6 +47374,9 @@ and the finished item is RC5's to see, and RC5 saw it.
 ---
 
 ## 2026-11-22 — The merchant buys a carried piece of gear for the tier's gold piles by rarity and upgrade level, at no day's cost, from a screen on the empire map (#48, slice S1)
+
+**THE PRICE BELOW (O1, N1 AND N2) WAS REPLACED ON 2026-12-17** by the owner's price of 100 gold an affix tier, 500 an
+enchantment and 200 an upgrade level, the same at every difficulty tier; that entry has it. O2 and O5 stand.
 
 **WRITTEN AND NOT COMPILED, AND IT HAS NO WINDOW YET.** Phase 1 on `feat/selling-48-s1`, cut from development
 `5ba9eb311`, by the coordinating session's instruction of 2026-11-22. It is windowed after lf-w1. Issue
