@@ -87,6 +87,8 @@ The coordinating session asked for a test that a real dismantle raises the accou
 
 **The learned-check proof's first run measured nothing**: with the craft refused, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` read the first pair of an empty array (`Array index out of bounds: 0 into an array of size 0`) and the editor stopped. That test now reads the pair only when there is one (`dd496d719`), and the proof was run again on that commit with the result above.
 
+**Unreal, second window, on `8891b6000`** (the merge of development's Learned tab, `038b41115`, and the Learned tab's sentence): `Build: Succeeded - 12 actions, 9 files compiled`, the first build of the merged code; then `Cataclysm.ForgeScreen.` 11 of 11 and `Cataclysm.LearnedEnchantments.` 11 of 11, `Test saves: 0 written and deleted, 0 left behind`. No whole run and no guard proofs, as the coordinating session ruled. Then the 334 Python test files that read the Unreal tests' sources, the forge layout or `docs/DECISIONS.md`: `7019 passed, 8 skipped`; the `--junit-xml` count gave tests 7027, failures 0, errors 0, skipped 8.
+
 ### The Learned tab's enchantment line
 
 The Learned tab (the entry below) shows one greyed line in its enchantment column, "Learned enchantments are listed here once the game can teach them." This slice makes the game teach them, so the line now reads "Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here yet.", the form crafting slice 3 used for affixes (the coordinating session, 2026-12-17, option A). The crafting screen's next slice fills the column from `UCataclysmForgeCraft::LearnedEnchantmentListFor`. `Cataclysm.ForgeScreen.` holds the new words.
