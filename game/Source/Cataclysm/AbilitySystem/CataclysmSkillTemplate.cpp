@@ -2650,7 +2650,8 @@ bool UCataclysmSkillTemplate::BlowLandedOn(const AActor* Target) const
 }
 
 int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
-												  float DurationScale) const
+												  float DurationScale,
+												  const TOptional<bool>& BlowWasCritical) const
 {
 	if (!IsValid(Target) || DurationScale <= 0.0f)
 	{
@@ -2680,9 +2681,30 @@ int32 UCataclysmSkillTemplate::ApplyNamedEffectsTo(AActor* Target,
 		Laying = {Drawn};
 	}
 
+	// "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4): an effect that is an ailment of the table -- Cripple, Weaken,
+	// Shred among those a row names -- is laid by a holder only after a critical blow. The coordinating session ruled
+	// 2026-12-18 that the blow is this use's last resolved blow on this target, and that a record of another use or of
+	// no blow counts as not critical. A caller holding the blow's result hands it over instead.
+	bool bBlowWasCritical = false;
+	if (BlowWasCritical.IsSet())
+	{
+		bBlowWasCritical = BlowWasCritical.GetValue();
+	}
+	else if (const UCataclysmAbilitySystemComponent* Own =
+				 Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Self)))
+	{
+		bBlowWasCritical = Own->BlowOfUseWasCritical(UseNumber, Target);
+	}
+	const bool bMayLayAilments = CataclysmChanceRolls::HitMayInflictAilments(Self, bBlowWasCritical);
+
 	int32 Applied = 0;
 	for (const FGameplayTag& EffectTag : Laying)
 	{
+		if (!bMayLayAilments && UCataclysmAilments::KindWithTag(EffectTag))
+		{
+			continue;
+		}
+
 		const float Seconds = AppliedEffectSeconds(EffectTag) * DurationScale;
 		if (Seconds <= 0.0f)
 		{
@@ -4738,7 +4760,7 @@ bool UCataclysmSkillTemplate::LayWhatALandedShotCarries(AActor* Firer, AActor* T
 	// THE HOLDS FIRST AND THE NAMED EFFECTS AFTER, the order a Strike keeps: `HitTargets` lays the first on each blow
 	// and `SwingOnce` the second once the blows are dealt, so a Shred never lowers the resistance its own blow met.
 	const bool bPinned = LayTheLandedBlowsHolds(Firer, Target, Dealt, bCritical);
-	ApplyNamedEffectsTo(Target);
+	ApplyNamedEffectsTo(Target, /*DurationScale=*/1.0f, TOptional<bool>(bCritical));
 
 	// AND A NAIL, WHEN THE ROW DRIVES ONE. Issue #2885, the Death Crossbow draft's C1, slice DS5: the Crossbow's Coffin
 	// Nail, "the nail stays in: for every nail an enemy carries, your critical strike chance against it is 5% higher, up

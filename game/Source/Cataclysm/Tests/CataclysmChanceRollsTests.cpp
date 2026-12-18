@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
@@ -16,6 +17,7 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
+#include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagsManager.h"
@@ -63,17 +65,29 @@ namespace CataclysmChanceRollsTest
 	/** The ailment tests' fighter: health, offence and resistances, armed with 100 attack damage. */
 	struct FFighter
 	{
-		explicit FFighter(UWorld* World)
+		explicit FFighter(UWorld* World, const FVector& Where = FVector::ZeroVector)
 		{
-			Actor = World->SpawnActor<AActor>();
+			Actor = World->SpawnActor<AActor>(Where, FRotator::ZeroRotator);
 			check(Actor);
+			// A BODY A SKILL'S SWEEP FINDS, as `CataclysmNewCodeDrawbacksTests.cpp`'s fighter has.
+			USphereComponent* Sphere = NewObject<USphereComponent>(Actor);
+			Sphere->InitSphereRadius(34.0f);
+			Sphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			Sphere->SetCollisionObjectType(ECC_Pawn);
+			Sphere->SetCollisionResponseToAllChannels(ECR_Overlap);
+			Actor->SetRootComponent(Sphere);
+			Sphere->RegisterComponent();
+			Actor->SetActorLocation(Where);
 			AbilitySystem = NewObject<UCataclysmAbilitySystemComponent>(Actor);
 			AbilitySystem->RegisterComponent();
 			AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
 			AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmCombatAttributeSet>(Actor));
 			AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmResistanceAttributeSet>(Actor));
 			AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmAllResistanceAttributeSet>(Actor));
+			AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
 			AbilitySystem->InitAbilityActorInfo(Actor, Actor);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
 			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 5000.0f);
 			AbilitySystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5000.0f);
 			AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 100.0f);
@@ -506,5 +520,123 @@ bool FCataclysmChanceRollsAnEnchantmentChanceIsRolledTwiceTest::RunTest(const FS
 		TestTrue(TEXT("a holder's Poison on itself, drawn 60 and 40 against 50, keeps 40 and lands"), Poisoned(true));
 		TestFalse(TEXT("CONTROL: a character without the stat, drawing 60, is not poisoned"), Poisoned(false));
 	}
+	return true;
+}
+
+/**
+ * THE RECORD A SKILL'S NAMED EFFECTS READ. `BlowOfUseWasCritical` answers true only for the use and the target of a
+ * recorded critical blow: the coordinating session ruled on 2026-12-18 that a record of another use, or of no blow on
+ * this target, counts as not critical. A later blow of the same use on the same target replaces its entry, and a blow of
+ * a new use clears the old use's entries.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChanceRollsTheCriticalRecordAnswersOnlyForItsUseAndTargetTest,
+	"Cataclysm.ChanceRolls.TheCriticalRecordAnswersOnlyForItsOwnUseAndTarget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmChanceRollsTheCriticalRecordAnswersOnlyForItsUseAndTargetTest::RunTest(const FString&)
+{
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	const FFighter Striker(World);
+	const FFighter First(World);
+	const FFighter Second(World);
+	UCataclysmAbilitySystemComponent* Record = Striker.AbilitySystem;
+
+	Record->NoteBlowOfAUse(7, First.Actor, /*bCritical=*/true);
+	Record->NoteBlowOfAUse(7, Second.Actor, /*bCritical=*/false);
+	TestTrue(TEXT("use 7's critical blow on the first target is recorded"), Record->BlowOfUseWasCritical(7, First.Actor));
+	TestFalse(TEXT("and its non-critical blow on the second"), Record->BlowOfUseWasCritical(7, Second.Actor));
+	TestFalse(TEXT("a record of use 7 answers not critical for use 8"), Record->BlowOfUseWasCritical(8, First.Actor));
+	TestFalse(TEXT("and for a target use 7 struck no blow on"), Record->BlowOfUseWasCritical(7, Striker.Actor));
+
+	Record->NoteBlowOfAUse(7, First.Actor, /*bCritical=*/false);
+	TestFalse(TEXT("a later non-critical blow of use 7 on the first target replaces its entry"),
+			  Record->BlowOfUseWasCritical(7, First.Actor));
+
+	Record->NoteBlowOfAUse(7, First.Actor, /*bCritical=*/true);
+	Record->NoteBlowOfAUse(8, Second.Actor, /*bCritical=*/true);
+	TestFalse(TEXT("a blow of use 8 clears use 7's entries"), Record->BlowOfUseWasCritical(7, First.Actor));
+	TestTrue(TEXT("and records its own"), Record->BlowOfUseWasCritical(8, Second.Actor));
+	return true;
+}
+
+/**
+ * D2-4 ON A SKILL'S NAMED EFFECT, the coordinating session's required case. A ring strike naming Cripple, used twice on
+ * one target: the first use critical, the second not, with the Cripple taken off in between. A holder's first use
+ * cripples the target and its second does not, because the second use's blow was not critical; a character without the
+ * stat cripples it both times.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmChanceRollsANamedCrippleFollowsOnlyACriticalBlowOfTheSameUseTest,
+	"Cataclysm.ChanceRolls.ANamedCrippleFollowsOnlyACriticalBlowOfTheSameUseForAHolder",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmChanceRollsANamedCrippleFollowsOnlyACriticalBlowOfTheSameUseTest::RunTest(const FString&)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, /*bInformEngineOfWorld=*/false);
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FGameplayTag Cripple = UGameplayTagsManager::Get().RequestGameplayTag(
+		FName(TEXT("Status.Debuff.Cripple")), /*ErrorIfNotFound=*/false);
+	if (!TestTrue(TEXT("set-up: Cripple has a tag"), Cripple.IsValid())
+		|| !TestNotNull(TEXT("set-up: and it is an ailment of the table"), UCataclysmAilments::KindWithTag(Cripple)))
+	{
+		return false;
+	}
+
+	struct FTwoUses
+	{
+		bool bAfterTheCritical = false;
+		bool bAfterTheNonCritical = false;
+	};
+	const auto Use = [this, World, &Cripple](bool bHeld)
+	{
+		FTwoUses Out;
+		const FFighter Caster(World);
+		const FFighter Target(World, FVector(150.0f, 0.0f, 0.0f));
+		Caster.Set(UCataclysmCombatAttributeSet::GetCritChanceAttribute(), 50.0f);
+		if (bHeld)
+		{
+			Hold(Caster, CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat);
+		}
+		const FGameplayAbilitySpecHandle Handle = Caster.AbilitySystem->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Caster.Actor);
+		FGameplayAbilitySpec* Spec = Caster.AbilitySystem->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Ring = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!TestNotNull(TEXT("set-up: a ring strike"), Ring))
+		{
+			return Out;
+		}
+		Ring->SkillName = TEXT("Test Skill");
+		Ring->Params = UCataclysmSkillShapes::ParseParams(
+			TEXT("Radius=5; Angle=360; Effect=Cripple; EffectMagnitude=30; EffectDuration=4"));
+		{
+			const CataclysmTestWorld::FScopedCritRoll Critical(0.0f);
+			TestTrue(TEXT("set-up: the first use is made"), Caster.AbilitySystem->TryActivateAbility(Handle));
+		}
+		Out.bAfterTheCritical = Target.AbilitySystem->HasMatchingGameplayTag(Cripple);
+		Target.AbilitySystem->RemoveActiveEffectsWithGrantedTags(FGameplayTagContainer(Cripple));
+		TestFalse(TEXT("set-up: the Cripple is taken off between the uses"),
+				  Target.AbilitySystem->HasMatchingGameplayTag(Cripple));
+		{
+			const CataclysmTestWorld::FScopedCritRoll NotCritical(100.0f);
+			TestTrue(TEXT("set-up: the second use is made"), Caster.AbilitySystem->TryActivateAbility(Handle));
+		}
+		Out.bAfterTheNonCritical = Target.AbilitySystem->HasMatchingGameplayTag(Cripple);
+		return Out;
+	};
+
+	const FTwoUses Plain = Use(false);
+	TestTrue(TEXT("CONTROL: without the stat the first use cripples the target"), Plain.bAfterTheCritical);
+	TestTrue(TEXT("CONTROL: and so does the second, not critical"), Plain.bAfterTheNonCritical);
+
+	const FTwoUses Held = Use(true);
+	TestTrue(TEXT("a holder's critical use cripples the target"), Held.bAfterTheCritical);
+	TestFalse(TEXT("and its next use, not critical, on the same target does not"), Held.bAfterTheNonCritical);
 	return true;
 }

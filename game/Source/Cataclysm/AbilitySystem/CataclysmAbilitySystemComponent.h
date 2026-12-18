@@ -6472,6 +6472,23 @@ public:
 	const AActor* EnemyStruckInUse(int32 UseNumber) const;
 
 	/**
+	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
+	 * `BlowOfUseWasCritical`. Called by `UCataclysmSkillEffects::ApplyDirectDamage` for each resolved blow that carries
+	 * a use number and is not damage over time or a minion's. A later blow of the same use on the same target replaces
+	 * its entry; a blow of another use clears every entry of the use before it.
+	 */
+	void NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical);
+
+	/**
+	 * Whether the last resolved blow of use `UseNumber` on `Target` was a critical strike. For "Non-critical hits cannot
+	 * inflict ailments" (D2-4) on a skill's named effects (`UCataclysmSkillTemplate::ApplyNamedEffectsTo`), which are
+	 * laid after the blow and are not handed its result. FALSE WHEN THE RECORD DOES NOT MATCH -- of another use, or of no
+	 * blow on this target -- because the coordinating session ruled on 2026-12-18 that a record that does not match
+	 * counts as a non-critical blow, so the drawback errs against its wearer and never for them.
+	 */
+	bool BlowOfUseWasCritical(int32 UseNumber, const AActor* Target) const;
+
+	/**
 	 * Record a paid use of the skill `Handle` names, for "You cannot use the same skill twice in a row" (D1-2).
 	 * Called by `UCataclysmSkillTemplate::CommitAndBegin` for a paid use of any slot but the basic attack (Q1: the
 	 * basic attack is not a skill use, ruled 2026-09-14), so a basic attack neither counts nor clears the record. A
@@ -8515,6 +8532,12 @@ protected:
 	 */
 	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
 	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
+	int32 CriticalRecordUse = 0;
+
+	/** Whether each target's last resolved blow of use `CriticalRecordUse` was a critical strike. */
+	TMap<TWeakObjectPtr<const AActor>, bool> CriticalByTargetInUse;
 
 	/** The skill `NoteSkillUsedLast` last recorded. Invalid before the first. */
 	FGameplayAbilitySpecHandle LastSkillUsedHandle;

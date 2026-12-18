@@ -2137,9 +2137,15 @@ protected:
 	 *                       two for a target already alight, which is Whisper of
 	 *                       Madness's "lasts twice as long in a mind that is
 	 *                       already burning".
+	 * @param BlowWasCritical  whether the blow these effects follow was a critical strike, for "Non-critical hits
+	 *                       cannot inflict ailments" (D2-4), when the caller holds the blow's result. Unset, it is read
+	 *                       from the record of this use's blow on `Target`
+	 *                       (`UCataclysmAbilitySystemComponent::BlowOfUseWasCritical`), and a record that does not
+	 *                       match counts as not critical.
 	 * @return how many effects were applied
 	 */
-	int32 ApplyNamedEffectsTo(AActor* Target, float DurationScale = 1.0f) const;
+	int32 ApplyNamedEffectsTo(AActor* Target, float DurationScale = 1.0f,
+							  const TOptional<bool>& BlowWasCritical = TOptional<bool>()) const;
 
 	/**
 	 * Explode every minion of the caster's that `IsInside` accepts, when the row states `Detonates=1` or the caster

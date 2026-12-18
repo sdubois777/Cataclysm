@@ -508,7 +508,12 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// CARRIES THEM, identity only (issue #2683, ruled 2026-11-01, J1). AND NOT ON A HOST THE BLOW ALREADY KILLED
 			// (issue #2872). Each host is set alight, split or not (ruled 2026-12-10, S6).
 			const bool bKilledIt = UCataclysmSkillEffects::IsDead(NextHost);
-			const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt;
+			// "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4) REACHES THE LEAP'S BLOW, which is a hit of the thrower's
+			// as the throw was: the coordinating session ruled 2026-12-18 (Q6, and the owner's consistency rule). Its burn
+			// and the ailment its row states both ask the leap's own blow whether it was a critical strike.
+			const bool bMayInflictAilments =
+				CataclysmChanceRolls::HitMayInflictAilments(Credited, Resolved.bWasCritical);
+			const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt && bMayInflictAilments;
 			if (bSetAlight)
 			{
 				UCataclysmSkillEffects::ApplyBurn(Credited, NextHost, Dealt,
@@ -523,7 +528,8 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// AND THE AILMENT THE THROWING ROW STATES, BY THE BURN'S OWN RULE ABOVE: on a blow that landed, carrying
 			// damage, on a host that lives. Issue #2885, slice DS3: Hungering Soul's soul "lodges in it, giving it
 			// Necrosis", in each host in turn, split or not (S6). Nothing for a weapon whose row states none.
-			if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt)
+			if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt
+				&& bMayInflictAilments)
 			{
 				const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment);
 				// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.

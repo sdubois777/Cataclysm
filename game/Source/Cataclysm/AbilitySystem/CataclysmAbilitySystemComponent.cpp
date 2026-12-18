@@ -5127,6 +5127,30 @@ const AActor* UCataclysmAbilitySystemComponent::EnemyStruckInUse(int32 UseNumber
 	return Struck ? Struck->Get() : nullptr;
 }
 
+void UCataclysmAbilitySystemComponent::NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical)
+{
+	if (UseNumber <= 0 || !Target)
+	{
+		return;
+	}
+	if (UseNumber != CriticalRecordUse)
+	{
+		CriticalRecordUse = UseNumber;
+		CriticalByTargetInUse.Reset();
+	}
+	CriticalByTargetInUse.Add(TWeakObjectPtr<const AActor>(Target), bCritical);
+}
+
+bool UCataclysmAbilitySystemComponent::BlowOfUseWasCritical(int32 UseNumber, const AActor* Target) const
+{
+	if (UseNumber <= 0 || UseNumber != CriticalRecordUse || !Target)
+	{
+		return false;
+	}
+	const bool* Critical = CriticalByTargetInUse.Find(TWeakObjectPtr<const AActor>(Target));
+	return Critical && *Critical;
+}
+
 void UCataclysmAbilitySystemComponent::NoteSkillUsedLast(FGameplayAbilitySpecHandle Handle)
 {
 	LastSkillUsedHandle = Handle;
