@@ -38,7 +38,9 @@ The owner's edit entry of the same day (below) parked Flawless Production until 
 | The merchant | Pays 100 × the Rough Draft affix's tier | The owner confirmed on 2026-12-17 (the entry below) |
 | The tool tip | Shows the Rough Draft affix marked as one no craft can change | "cannot be modified" |
 
-### Judgements of this change, not ruled
+### Judgements of this change, confirmed by the coordinating session
+
+The first two were made in this change and confirmed by the coordinating session on 2026-12-17, as judgements: per point on the tree's precedent, and the raw residue worn because the text says "total CR on your equipment".
 
 - **Residue Mastery is generated per point**: 0.5% a point for each whole 500 residue worn, 5% a step at 10 points, so its 20% cap is reached at 2,000 worn residue. Its text names no "per point"; the empire tree's precedent is that a multi-point node whose text names none is still generated per point (Reclaimer's Resolve, "Each reclaimed city permanently grants +1%", is 0.01 a point with a 0.15 cap). At one point, 20% needs 20,000 residue.
 - **Residue Mastery reads the raw total worn**, not what the Consumption Threshold counts after Residue Protocols' share: its text says "total CR on your equipment", and Residue Protocols ignores a share only "when it is measured against the Consumption Threshold". `tools/tests/test_forge_ancient_protocols.py` now names this one raw read.
