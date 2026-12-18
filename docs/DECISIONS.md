@@ -25,6 +25,26 @@ The owner approved 22 new drawbacks on 2026-12-18, one of them "You never deal c
 
 **This is specific to this game.** No other game's rules were read for it; it follows from the owner's consistency rule.
 
+### Evidence
+
+Six tests in `Cataclysm.CriticalCap.` (`CataclysmCriticalCapTests.cpp`). The cap is a hand-built `max_crit_chance` line, the stat both cap rows write.
+
+**The Unreal window of 2026-12-18**, on 1fb31fe27:
+
+- The narrow run, the new group and the five groups that grant or read a charge: "Tests: 42 tests performed, 42 succeeded, 0 failed" (`Cataclysm.CriticalCap.` 6, `CritsAndExecutes.` 6, `EvadeAndFull.` 5, `PoisonAndCrits.` 8, `EchoHitLater.` 12, `BossFervour.` 5).
+- The whole run: "Tests: 7751 tests performed, 7751 succeeded, 0 failed", the count registered (7745 measured on development bb1edee40, plus these 6); "Test saves: 1473 written and deleted, 0 left behind".
+
+**Proved on 2026-12-18**, each with prefix `Cataclysm.CriticalCap.`, each failing the tests predicted before the window:
+
+| Break, in `CataclysmVitalAttributeSet.cpp` | With the break in | Restored |
+| :-- | :-- | :-- |
+| P6: a charge raises its hit's chance to `CritChanceCap` (100) rather than the attacker's ceiling | "6 tests performed, 3 succeeded, 3 failed": the cap-of-0 test, the cap-of-30 test and Brim's | 6 of 6 |
+| P7: the spend also asks `Resolved.bWasCritical` | the same 3 | 6 of 6 |
+| P8: the spend's able-to-crit term becomes `(Hit.bAbleToCriticallyStrike \|\| Hit.bNextHitCriticalChargeHeld)` | 1 failed: `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace`, at "the tick left the charge in place" | 6 of 6 |
+| P9: an echo is certain only while `Ceiling >= CritChanceCap` | 1 failed: `AnEchoOfACriticalHitStaysCriticalUnderACap` | 6 of 6 |
+
+**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`.
+
 ---
 
 ## 2026-12-18 — Every player-visible "class resource" says Fervour, and a new affix raises maximum Fervour by a percentage (Fervour slice A)
