@@ -1281,10 +1281,11 @@ TArray<FCataclysmLearnedEnchantment> UCataclysmForgeLayout::LearnedEnchantmentsO
 	TArray<FCataclysmLearnedEnchantment> Out;
 	for (const FCataclysmLearnedEnchantment& Each : All)
 	{
-		// AN ENCHANTMENT THAT NAMES NO SLOT may be on any piece, so it is listed for every slot.
-		const bool bOnSlot = Each.SlotTags.IsEmpty()
-			|| Each.SlotTags.ContainsByPredicate([&Slot](const FString& Tag) { return Tag.Equals(Slot, ESearchCase::IgnoreCase); });
-		if (bOnSlot)
+		// THE DROP'S OWN RULE, asked of the row's tags, which are all it reads: never a copy of it here, or the tab lists
+		// what can never roll on the slot, as it listed skill rows under Chest until 2026-12-17.
+		FCataclysmEnchantmentRow Row;
+		Row.Tags = Each.Tags;
+		if (UCataclysmDropRoll::EnchantmentCanBeOnSlot(Row, Slot))
 		{
 			Out.Add(Each);
 		}

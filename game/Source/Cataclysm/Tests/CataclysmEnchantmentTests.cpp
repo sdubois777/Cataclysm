@@ -140,8 +140,8 @@ namespace CataclysmEnchantmentTest
 	 *
 	 * A SET COUNTS AS WEIGHT 1 BECAUSE THAT IS THE BAND IT SITS IN. The project
 	 * owner ruled on 2026-09-08 that sets are drawn "in the same bucket as t1
-	 * enchantments", and RollEnchantments puts them inside band 1 rather than
-	 * beside it, which is what keeps the band's designed 1.2% share true. A set
+	 * enchantments", and RollEnchantments weighs each set as one weight 1 row
+	 * (since 2026-12-17; before, it sat inside band 1 as one option). A set
 	 * drawback counts there too: it is the drawback that arrived with a band 1
 	 * benefit, even though it was guaranteed rather than drawn.
 	 */
@@ -665,21 +665,41 @@ bool FCataclysmEnchantmentSetsShareTheWeightOneBand::RunTest(const FString&)
 		}
 	}
 
-	// THE WHOLE BAND STILL TAKES ITS DESIGNED SHARE. `docs/Cataclysm_GDD_v2.md`
-	// states weight 1 at 1.2% of draws, and putting sets INSIDE that band
-	// rather than beside it is what keeps that number true. A fifth band would
-	// push the band's own share down and every other weight's with it.
+	// THE WHOLE BAND TAKES WHAT ITS ROWS WEIGH ON A CHEST. Since slot-specific
+	// enchantments (2026-12-17) each row is weighed on its own
+	// (`EnchantmentRowDrawWeight`) and a set as one weight 1 row, so weight 1
+	// comes up at 1.2% over the whole table, and on one slot at what its rows
+	// there weigh against every row there. Until then this checked 1.2% on a
+	// chest, which was true while a band was drawn first.
+	TArray<FCataclysmEnchantmentSet> EverySet;
+	FDrop::EveryEnchantmentSet(Positive, Negative, EverySet);
+	TArray<int32> RowsPerBand;
+	FDrop::EnchantmentRowsPerBand(Positive, EverySet.Num(), RowsPerBand);
+	float BandWeight = static_cast<float>(Sets.Num())
+		* FDrop::EnchantmentDrawWeight(FDrop::LowestEnchantmentWeight) / static_cast<float>(RowsPerBand[0]);
+	float TotalWeight = BandWeight;
+	for (int32 Band = 0; Band < ByWeight.Num(); ++Band)
+	{
+		for (const FName& Key : ByWeight[Band])
+		{
+			const FCataclysmEnchantmentRow* Row = Positive->FindRow<FCataclysmEnchantmentRow>(Key, TEXT("Test"), false);
+			const float Weight = Row ? FDrop::EnchantmentRowDrawWeight(*Row, TEXT("Chest"), RowsPerBand) : 0.0f;
+			TotalWeight += Weight;
+			BandWeight += Band == 0 ? Weight : 0.0f;
+		}
+	}
+	const float ExpectedBandShare = TotalWeight > 0.0f ? BandWeight / TotalWeight : 0.0f;
 	const float BandShare =
 		static_cast<float>(SetsSeen + WeightOneSeen) / static_cast<float>(Draws);
 	TestTrue(FString::Printf(
-				 TEXT("the weight 1 band still takes about 1.2%% of draws "
-					  "(%.2f%% over %d)"),
-				 BandShare * 100.0f, Draws),
-			 BandShare > 0.008f && BandShare < 0.017f);
+				 TEXT("the weight 1 band takes what its rows weigh on a chest "
+					  "(expected %.2f%%, saw %.2f%% over %d)"),
+				 ExpectedBandShare * 100.0f, BandShare * 100.0f, Draws),
+			 ExpectedBandShare > 0.0f && FMath::Abs(BandShare - ExpectedBandShare) < 0.005f);
 
-	// AND THE BAND IS SHARED IN PROPORTION TO THE OPTIONS IN IT. Uniform inside
-	// the band means a set is exactly as likely as any one weight 1 row, so the
-	// split follows the counts and not a separate frequency.
+	// AND THE BAND IS SHARED IN PROPORTION TO THE OPTIONS IN IT. A set weighs
+	// what one weight 1 row does, so the split follows the counts and not a
+	// separate frequency.
 	const float ExpectedSetShare = static_cast<float>(Sets.Num())
 		/ static_cast<float>(Sets.Num() + OrdinaryWeightOne);
 	const float ActualSetShare = SetsSeen + WeightOneSeen > 0
@@ -731,9 +751,11 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 				!Row.EnchantmentType.Equals(TEXT("Set"),
 											ESearchCase::IgnoreCase)
 				&& FDrop::EnchantmentDrawWeight(Row.Weight) > 0.0f;
+			// NAMING THE WEAPON AND NOT THE BELT. Since slot-specific enchantments (2026-12-17) every ordinary row
+			// names its slots, and a row such as the any-gem socket names all eleven, the belt among them.
 			if (bDrawable
-				&& Row.Tags.Contains(TEXT("Item.Slot.Weapon"),
-									 ESearchCase::IgnoreCase))
+				&& Row.Tags.Contains(TEXT("Item.Slot.Weapon"), ESearchCase::IgnoreCase)
+				&& !Row.Tags.Contains(TEXT("Item.Slot.Belt"), ESearchCase::IgnoreCase))
 			{
 				WeaponOnly.Add(Key);
 			}
@@ -761,11 +783,30 @@ bool FCataclysmEnchantmentSlotTagBinds::RunTest(const FString&)
 				  OnABelt.Contains(Row));
 	}
 
-	// AND THE REST OF THE POOL IS NOT RESTRICTED BY THIS. Almost every row carries
-	// no slot tag, so a belt has nearly as much to draw from as a weapon; if
-	// this read every tag as a slot restriction the belt's pool would collapse.
-	TestTrue(TEXT("a belt still draws from nearly the whole pool"),
-			 OnABelt.Num() == OnAWeapon.Num() - WeaponOnly.Num());
+	// AND A BELT DRAWS EXACTLY WHAT NAMES IT. Since slot-specific enchantments (2026-12-17) every ordinary row names
+	// the slots it rolls on, read here as text rather than through `EnchantmentSuitsSlot`, so the two readers are not
+	// one. Every row a belt draws names `Item.Slot.Belt`; every drawable row naming it is drawn. Until that change this
+	// said a belt draws from nearly the whole pool, which was true while almost no row named a slot.
+	int32 NamingTheBelt = 0;
+	Positive->ForeachRow<FCataclysmEnchantmentRow>(TEXT("Test"),
+		[&](const FName& Key, const FCataclysmEnchantmentRow& Row)
+		{
+			const bool bDrawable = !Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase)
+				&& FDrop::EnchantmentDrawWeight(Row.Weight) > 0.0f;
+			const bool bNamesTheBelt = Row.Tags.Contains(TEXT("Item.Slot.Belt"), ESearchCase::IgnoreCase);
+			if (bDrawable && bNamesTheBelt)
+			{
+				++NamingTheBelt;
+				TestTrue(FString::Printf(TEXT("'%s' names the belt and a belt draws it"), *Key.ToString()),
+						 OnABelt.Contains(Key));
+			}
+			if (OnABelt.Contains(Key))
+			{
+				TestTrue(FString::Printf(TEXT("'%s' is drawn on a belt and names it"), *Key.ToString()), bNamesTheBelt);
+			}
+		});
+	TestTrue(TEXT("control: rows name the belt"), NamingTheBelt > 0);
+	TestTrue(TEXT("control: a belt draws fewer rows than a weapon"), OnABelt.Num() < OnAWeapon.Num());
 
 	return true;
 }
@@ -965,10 +1006,10 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 	const int32 Rarest = DrawsByWeight.FindRef(1);
 	const int32 Commonest = DrawsByWeight.FindRef(4);
 
-	// THE BAND IS PRICED, NOT THE ROW, so the expected ratio IS 64 and no longer
-	// depends on how many rows the sheet carries at each weight. Ten is a floor
-	// well clear of sampling noise at 4,000 draws and well clear of the 0.7 a
-	// uniform draw over the four bands would give.
+	// EACH ROW IS PRICED BY ITS BAND'S SHARE OF THE TABLE (2026-12-17), so on a
+	// chest weight 4 comes up about 25 times as often as weight 1, sets
+	// included. Ten is a floor well clear of sampling noise at 4,000 draws and
+	// well clear of the 0.7 a uniform draw over the four bands would give.
 	TestTrue(FString::Printf(
 				 TEXT("weight 4 was drawn far more than weight 1: %d against %d"),
 				 Commonest, Rarest),
@@ -982,9 +1023,11 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 	// the ruling the shipped code did not deliver: pricing each ROW at 1/4/16/64
 	// meant 113 weight 3 rows against 28 weight 4 rows came out at 42.5% and
 	// 42.1% of draws, so a "Moderate" enchantment and a "Common" one were met
-	// equally often. Pricing the BAND makes weight 4 four times weight 3
-	// whatever the sheet does. Two is a floor with room for sampling noise
-	// under the expected four.
+	// equally often. Pricing each row by its band's frequency SHARED over the
+	// table's rows at that band (since 2026-12-17; from #1457 until then, the
+	// band was drawn first) makes weight 4 four times weight 3 over the whole
+	// table whatever the sheet does, and about four and a half times on a
+	// chest. Two is a floor with room for sampling noise.
 	const int32 Moderate = DrawsByWeight.FindRef(3);
 	const int32 Uncommon = DrawsByWeight.FindRef(2);
 	TestTrue(FString::Printf(
@@ -996,18 +1039,66 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 				 Moderate, Uncommon),
 			 Moderate > Uncommon * 2);
 
-	// AND THE FOUR SHARES ARE THE DESIGNED ONES, which is what lets
-	// docs/DECISIONS.md and the design document state 1.2%, 4.7%, 18.8% and
-	// 75.3% as facts about the game rather than as arithmetic nobody ran. The
-	// expected count is Draws * step^(weight-1) / (1+4+16+64), and every band
-	// is always available -- every weight holds at least 22 rows on each side
-	// for every gear slot -- so the denominator is the whole ladder.
+	// AND THE FOUR SHARES ARE WHAT THE CHEST'S ROWS WEIGH. Since slot-specific
+	// enchantments (2026-12-17) each row is weighed on its own
+	// (`EnchantmentRowDrawWeight`): its band's 1, 4, 16 or 64 shared over the
+	// rows the whole table writes at that band, and a set as one weight 1 row.
+	// So 1.2%, 4.7%, 18.8% and 75.3% are the shares over the whole table, and a
+	// chest's are what its own rows weigh, worked out here from the game's
+	// functions. Until then a band was drawn first and a chest drew the ladder
+	// exactly; the 14 sets now make weight 1 about 3% of a chest's benefits.
 	//
 	// THE TOLERANCES ARE WIDE ENOUGH FOR SAMPLING NOISE AND NARROW ENOUGH TO
-	// EXCLUDE THE TWO WRONG ANSWERS. Pricing each row instead of each band
-	// would give 36, 580, 1700 and 1684; drawing the bands uniformly would give
-	// 1000 each. Both fall outside every band below except weight 1's, which is
-	// why weight 1 is not the rung doing the work.
+	// EXCLUDE THE WRONG ANSWERS: drawing the bands uniformly would give 1000
+	// each, and weighing every row alike would put weight 4 under half.
+	TArray<FCataclysmEnchantmentSet> ChestSets;
+	FDrop::EnchantmentSetsFor(Positive, Negative, TEXT("Chest"), ChestSets);
+	TArray<FCataclysmEnchantmentSet> EverySet;
+	FDrop::EveryEnchantmentSet(Positive, Negative, EverySet);
+	TArray<int32> PositiveRowsPerBand;
+	TArray<int32> NegativeRowsPerBand;
+	FDrop::EnchantmentRowsPerBand(Positive, EverySet.Num(), PositiveRowsPerBand);
+	FDrop::EnchantmentRowsPerBand(Negative, 0, NegativeRowsPerBand);
+	auto BandWeights = [](const UDataTable* Table, const TArray<int32>& RowsPerBand)
+	{
+		TArray<TArray<FName>> ByWeight;
+		FDrop::EnchantmentCandidatesByWeight(Table, TEXT("Chest"), ByWeight);
+		TArray<float> Out;
+		for (const TArray<FName>& Band : ByWeight)
+		{
+			float Sum = 0.0f;
+			for (const FName& Key : Band)
+			{
+				const FCataclysmEnchantmentRow* Row = Table->FindRow<FCataclysmEnchantmentRow>(Key, TEXT("Test"), false);
+				Sum += Row ? FDrop::EnchantmentRowDrawWeight(*Row, TEXT("Chest"), RowsPerBand) : 0.0f;
+			}
+			Out.Add(Sum);
+		}
+		return Out;
+	};
+	const TArray<float> Benefit = BandWeights(Positive, PositiveRowsPerBand);
+	const TArray<float> Drawback = BandWeights(Negative, NegativeRowsPerBand);
+	const float SetMass = static_cast<float>(ChestSets.Num()) / static_cast<float>(PositiveRowsPerBand[0]);
+	const float BenefitTotal = Benefit[0] + Benefit[1] + Benefit[2] + Benefit[3] + SetMass;
+	TArray<float> BenefitShare;
+	TArray<float> DrawbackShare = {SetMass / BenefitTotal, 0.0f, 0.0f, 0.0f};
+	for (int32 Band = 0; Band < 4; ++Band)
+	{
+		BenefitShare.Add((Benefit[Band] + (Band == 0 ? SetMass : 0.0f)) / BenefitTotal);
+		float AtOrBelow = 0.0f;
+		for (int32 Lower = 0; Lower <= Band; ++Lower)
+		{
+			AtOrBelow += Drawback[Lower];
+		}
+		for (int32 Lower = 0; Lower <= Band && AtOrBelow > 0.0f; ++Lower)
+		{
+			DrawbackShare[Lower] += Benefit[Band] / BenefitTotal * Drawback[Lower] / AtOrBelow;
+		}
+	}
+	AddInfo(FString::Printf(TEXT("CHEST SHARES: benefits %.2f/%.2f/%.2f/%.2f%%, drawbacks %.2f/%.2f/%.2f/%.2f%%"),
+							100.0f * BenefitShare[0], 100.0f * BenefitShare[1], 100.0f * BenefitShare[2],
+							100.0f * BenefitShare[3], 100.0f * DrawbackShare[0], 100.0f * DrawbackShare[1],
+							100.0f * DrawbackShare[2], 100.0f * DrawbackShare[3]));
 	auto CheckShare = [&](const TCHAR* Half, int32 Weight, int32 Observed,
 						  float ExpectedShare, float Tolerance)
 	{
@@ -1016,7 +1107,7 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 		const float High = Expected * (1.0f + Tolerance);
 		TestTrue(FString::Printf(
 					 TEXT("weight %d %s took %d of %d draws (%.2f%%), and the "
-						  "design says %.2f%% -- expected %.0f to %.0f"),
+						  "row weights give %.2f%% -- expected %.0f to %.0f"),
 					 Weight, Half, Observed, Draws,
 					 100.0f * static_cast<float>(Observed)
 						 / static_cast<float>(Draws),
@@ -1025,17 +1116,17 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 					 && static_cast<float>(Observed) <= High);
 	};
 
-	// 1, 4, 16 and 64 over a total of 85.
-	CheckShare(TEXT("benefits"), 1, Rarest, 1.0f / 85.0f, 0.40f);
-	CheckShare(TEXT("benefits"), 2, Uncommon, 4.0f / 85.0f, 0.40f);
-	CheckShare(TEXT("benefits"), 3, Moderate, 16.0f / 85.0f, 0.25f);
-	CheckShare(TEXT("benefits"), 4, Commonest, 64.0f / 85.0f, 0.25f);
+	CheckShare(TEXT("benefits"), 1, Rarest, BenefitShare[0], 0.40f);
+	CheckShare(TEXT("benefits"), 2, Uncommon, BenefitShare[1], 0.40f);
+	CheckShare(TEXT("benefits"), 3, Moderate, BenefitShare[2], 0.25f);
+	CheckShare(TEXT("benefits"), 4, Commonest, BenefitShare[3], 0.25f);
 
 	// THE DRAWBACK SIDE IS A DIFFERENT DISTRIBUTION AND IT IS DERIVED, NOT
 	// CHOSEN. A drawback is drawn from weight 1 up to the benefit's weight, so
 	// every benefit tier can reach a weight 1 drawback and only the top tier can
 	// reach a weight 1 benefit. Summing the same ladder renormalised over each
-	// allowed range gives 3.90%, 10.89%, 28.51% and 56.69%.
+	// allowed range gives 3.90%, 10.89%, 28.51% and 56.69% over the whole table;
+	// a chest's are worked out above from its rows' weights.
 	//
 	// SO HARSH DRAWBACKS ARE 3.31 TIMES COMMONER THAN POWERFUL BENEFITS, which
 	// is a consequence of the floor rather than a decision anyone took, and is
@@ -1062,10 +1153,10 @@ bool FCataclysmEnchantmentWeightIsApplied::RunTest(const FString&)
 		++DrawbacksByWeight.FindOrAdd(DrawnBand(*Row));
 	}
 
-	CheckShare(TEXT("drawbacks"), 1, DrawbacksByWeight.FindRef(1), 0.0390f, 0.30f);
-	CheckShare(TEXT("drawbacks"), 2, DrawbacksByWeight.FindRef(2), 0.1089f, 0.30f);
-	CheckShare(TEXT("drawbacks"), 3, DrawbacksByWeight.FindRef(3), 0.2851f, 0.25f);
-	CheckShare(TEXT("drawbacks"), 4, DrawbacksByWeight.FindRef(4), 0.5669f, 0.25f);
+	CheckShare(TEXT("drawbacks"), 1, DrawbacksByWeight.FindRef(1), DrawbackShare[0], 0.30f);
+	CheckShare(TEXT("drawbacks"), 2, DrawbacksByWeight.FindRef(2), DrawbackShare[1], 0.30f);
+	CheckShare(TEXT("drawbacks"), 3, DrawbacksByWeight.FindRef(3), DrawbackShare[2], 0.25f);
+	CheckShare(TEXT("drawbacks"), 4, DrawbacksByWeight.FindRef(4), DrawbackShare[3], 0.25f);
 
 	return true;
 }
@@ -1446,6 +1537,199 @@ bool FCataclysmRetiredEnchantmentsNeverDrop::RunTest(const FString&)
 	FDrop::EnchantmentCandidatesFor(Positive, TEXT("Chest"), OnAChest);
 	TestTrue(TEXT("'Double your energy shield' is still a candidate on a chest"),
 		OnAChest.Contains(FName(TEXT("Positive_Double_your_energy_shield"))));
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Each row by its own weight (slot-specific enchantments, 2026-12-17)
+// ---------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentRowsFollowTheLadderOnEverySlot,
+	"Cataclysm.Enchantments.EveryRowIsDrawnByItsBandsOddsOnEverySlot",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * ISSUE #1458'S INTENT, ROW BY ROW, IN THE GAME'S OWN FUNCTIONS. On each of the eleven gear slots, for both tables, every
+ * generic row a drop can draw there is weighed by `EnchantmentRowDrawWeight`, and every row of a commoner band must
+ * outweigh every row of a rarer one; every band must hold a row on every slot. Prints "LADDER <slot> <side>" with each
+ * band's row count and per-row weight. `tools/tests/test_enchantment_weight_row_counts.py` checks the simulation's copy
+ * of the rule the same way and prints each row's chance.
+ */
+bool FCataclysmEnchantmentRowsFollowTheLadderOnEverySlot::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentTest;
+	UDataTable* Positive = Positives();
+	UDataTable* Negative = Negatives();
+	if (!Positive || !Negative)
+	{
+		AddError(TEXT("Could not load the enchantment tables from game/Data/."));
+		return false;
+	}
+	TArray<FCataclysmEnchantmentSet> EverySet;
+	FDrop::EveryEnchantmentSet(Positive, Negative, EverySet);
+
+	const TCHAR* Slots[] = {TEXT("Weapon"), TEXT("Head"), TEXT("Chest"), TEXT("Shoulders"), TEXT("Gloves"), TEXT("Pants"),
+							TEXT("Boots"), TEXT("Belt"), TEXT("Ring"), TEXT("Necklace"), TEXT("Relic")};
+	int32 Compared = 0;
+	for (const TCHAR* Slot : Slots)
+	{
+		for (int32 Side = 0; Side < 2; ++Side)
+		{
+			UDataTable* Table = Side == 0 ? Positive : Negative;
+			const TCHAR* Name = Side == 0 ? TEXT("benefit") : TEXT("drawback");
+			TArray<int32> RowsPerBand;
+			FDrop::EnchantmentRowsPerBand(Table, Side == 0 ? EverySet.Num() : 0, RowsPerBand);
+			TArray<TArray<FName>> ByWeight;
+			FDrop::EnchantmentCandidatesByWeight(Table, Slot, ByWeight);
+
+			// GENERIC ROWS ONLY: a skill row's weight is multiplied by what the item favours (#2882), not the ladder.
+			TArray<float> Least;
+			TArray<float> Most;
+			TArray<int32> Counted;
+			for (const TArray<FName>& Band : ByWeight)
+			{
+				float BandLeast = TNumericLimits<float>::Max();
+				float BandMost = 0.0f;
+				int32 BandCounted = 0;
+				for (const FName& Key : Band)
+				{
+					const FCataclysmEnchantmentRow* Row = Table->FindRow<FCataclysmEnchantmentRow>(Key, TEXT("Ladder"), false);
+					if (Row == nullptr || FDrop::EnchantmentRowWeightOn(*Row, Slot, nullptr) != 1.0f)
+					{
+						continue;
+					}
+					const float Weight = FDrop::EnchantmentRowDrawWeight(*Row, Slot, RowsPerBand);
+					BandLeast = FMath::Min(BandLeast, Weight);
+					BandMost = FMath::Max(BandMost, Weight);
+					++BandCounted;
+				}
+				Least.Add(BandLeast);
+				Most.Add(BandMost);
+				Counted.Add(BandCounted);
+			}
+			AddInfo(FString::Printf(TEXT("LADDER %s %s: rows %d/%d/%d/%d, per-row weight %.4f/%.4f/%.4f/%.4f"), Slot, Name,
+									Counted[0], Counted[1], Counted[2], Counted[3], Most[0], Most[1], Most[2], Most[3]));
+			for (int32 Band = 0; Band < Counted.Num(); ++Band)
+			{
+				TestTrue(FString::Printf(TEXT("a %s draws a weight %d %s"), Slot, Band + 1, Name), Counted[Band] > 0);
+			}
+			for (int32 Band = 0; Band + 1 < Counted.Num(); ++Band)
+			{
+				if (Counted[Band] > 0 && Counted[Band + 1] > 0)
+				{
+					++Compared;
+					TestTrue(FString::Printf(TEXT("on a %s every weight %d %s outweighs every weight %d one (%.4f >= %.4f)"),
+											 Slot, Band + 2, Name, Band + 1, Least[Band + 1], Most[Band]),
+							 Least[Band + 1] >= Most[Band]);
+				}
+			}
+		}
+	}
+	// THE CONTROL: three comparisons on each side of each slot were made, so the loop did not pass on empty pools.
+	TestEqual(TEXT("comparisons made"), Compared, 11 * 2 * 3);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentEverySlotPaysForEveryPair,
+	"Cataclysm.Enchantments.EverySlotHoldsAsManyDrawbacksAtOrBelowEachWeightAsAPieceHasPairs",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A DROP OFFERS A BENEFIT ONLY WHILE A DRAWBACK AT OR BELOW ITS WEIGHT IS LEFT ("A NEGATIVE IS NEVER MILDER THAN THE
+ * POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07). So on each of the eleven gear slots, for each weight 1 to 4, the
+ * drawbacks a drop can draw there at or below that weight must number at least the pairs a Cataclysmic piece holds
+ * (`UCataclysmItemValues::EnchantmentsFor`), or a fourth pair of that weight could not be offered. The coordinating
+ * session ruled this on 2026-12-17 for slot-specific enchantments. Prints "DRAWBACK FLOOR <slot>" with the four counts.
+ *
+ * WEAPON'S FLOOR IS 3, by the same session's ruling (option 1). Only 3 of the table's 8 ordinary weight 1 drawbacks
+ * hurt what a weapon does, so a weapon already holding three weight 1 pairs is offered no fourth weight 1 benefit, and
+ * that pair comes from weights 2 to 4. No drawback is ever milder than its benefit.
+ * `tools/tests/test_enchantment_weight_row_counts.py` checks the generated table the same way.
+ */
+bool FCataclysmEnchantmentEverySlotPaysForEveryPair::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentTest;
+	UDataTable* Negative = Negatives();
+	if (!Negative)
+	{
+		AddError(TEXT("Could not load the drawback table from game/Data/."));
+		return false;
+	}
+	const int32 Pairs = UCataclysmItemValues::EnchantmentsFor(ECataclysmRarity::Cataclysmic);
+	TestEqual(TEXT("a Cataclysmic piece holds four pairs"), Pairs, 4);
+
+	const TCHAR* Slots[] = {TEXT("Weapon"), TEXT("Head"), TEXT("Chest"), TEXT("Shoulders"), TEXT("Gloves"), TEXT("Pants"),
+							TEXT("Boots"), TEXT("Belt"), TEXT("Ring"), TEXT("Necklace"), TEXT("Relic")};
+	int32 Checked = 0;
+	for (const TCHAR* Slot : Slots)
+	{
+		TArray<TArray<FName>> ByWeight;
+		FDrop::EnchantmentCandidatesByWeight(Negative, Slot, ByWeight);
+		TArray<int32> AtOrBelow;
+		int32 Running = 0;
+		for (const TArray<FName>& Band : ByWeight)
+		{
+			Running += Band.Num();
+			AtOrBelow.Add(Running);
+		}
+		AddInfo(FString::Printf(TEXT("DRAWBACK FLOOR %s: at or below weight 1:%d 2:%d 3:%d 4:%d"), Slot,
+								AtOrBelow.IsValidIndex(0) ? AtOrBelow[0] : -1, AtOrBelow.IsValidIndex(1) ? AtOrBelow[1] : -1,
+								AtOrBelow.IsValidIndex(2) ? AtOrBelow[2] : -1, AtOrBelow.IsValidIndex(3) ? AtOrBelow[3] : -1));
+		TestEqual(FString::Printf(TEXT("a %s's drawbacks are read in four weights"), Slot), AtOrBelow.Num(), 4);
+		const int32 Floor = FCString::Strcmp(Slot, TEXT("Weapon")) == 0 ? 3 : Pairs;
+		for (int32 Band = 0; Band < AtOrBelow.Num(); ++Band)
+		{
+			TestTrue(FString::Printf(TEXT("a %s holds at least %d drawbacks at or below weight %d (it holds %d)"), Slot,
+									 Floor, Band + 1, AtOrBelow[Band]),
+					 AtOrBelow[Band] >= Floor);
+			++Checked;
+		}
+	}
+	TestEqual(TEXT("counts checked"), Checked, 11 * 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentDrawbackNeverAboveItsBenefit,
+	"Cataclysm.Enchantments.ADrawbackIsNeverDrawnAboveItsBenefitEvenWhenNoneAtOrBelowIsLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE FLOOR HAS NO EXCEPTION (the owner, 2026-09-07). One drawback per weight, A to D for weights 1 to 4, each weighing
+ * 1. For a weight 1 benefit, 200 seeds all draw A while A is untaken, and with A taken all draw nothing: never B, C or
+ * D. A weight 3 benefit never draws D. The real tables never run a slot this low (the test above); this is the rule
+ * itself, which no real-table draw reaches.
+ */
+bool FCataclysmEnchantmentDrawbackNeverAboveItsBenefit::RunTest(const FString&)
+{
+	using FDrop = UCataclysmDropRoll;
+	const FName A(TEXT("A"));
+	const FName B(TEXT("B"));
+	const FName C(TEXT("C"));
+	const FName D(TEXT("D"));
+	const TArray<TArray<FName>> ByWeight = {{A}, {B}, {C}, {D}};
+	const TMap<FName, float> Weights = {{A, 1.0f}, {B, 1.0f}, {C, 1.0f}, {D, 1.0f}};
+
+	auto DrawnFor = [&](int32 BenefitWeight, const TSet<FName>& Taken, FName Expected, const TCHAR* What)
+	{
+		int32 Matched = 0;
+		for (int32 Seed = 1; Seed <= 200; ++Seed)
+		{
+			FRandomStream Stream(Seed);
+			Matched += FDrop::DrawDrawbackFor(BenefitWeight, ByWeight, Weights, Taken, TEXT("Weapon"), Stream) == Expected
+				? 1 : 0;
+		}
+		TestEqual(What, Matched, 200);
+	};
+	DrawnFor(1, {}, A, TEXT("with weight 1 left, a weight 1 benefit always takes it"));
+	DrawnFor(1, {A}, NAME_None, TEXT("with weight 1 taken, a weight 1 benefit draws nothing, never a milder drawback"));
+
+	int32 Fourth = 0;
+	for (int32 Seed = 1; Seed <= 200; ++Seed)
+	{
+		FRandomStream Stream(Seed);
+		Fourth += FDrop::DrawDrawbackFor(3, ByWeight, Weights, {}, TEXT("Weapon"), Stream) == D ? 1 : 0;
+	}
+	TestEqual(TEXT("a weight 3 benefit never takes a weight 4 drawback"), Fourth, 0);
 	return true;
 }
 
