@@ -2,6 +2,73 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Seismic Slam sends its shockwave on every attack at maximum Fervour, through a new event raised once per attack; the four line enchantments move onto it
+
+**Affects:**
+- A new event, `first_hit_of_an_attack`, raised by `ACataclysmPlayerCharacter::OnSomethingWasHit` (`Character/CataclysmPlayerCharacter.cpp`).
+- The flag behind it on the ability system component: `SetAttacksFirstHitPending` and `TakeAttacksFirstHit` (`AbilitySystem/CataclysmAbilitySystemComponent.h`), set by `UCataclysmSkillTemplate::BeginAttackOn` and cleared by `EndAttack` (`AbilitySystem/CataclysmSkillTemplate.cpp`).
+- The generator's event lists: `ACTION_ONLY_EVENTS`, `STRIKE_TARGET_EVENTS` and `SMITE_NEARBY_BY_HIT_EVENTS` (`tools/generate_datatables.py`).
+- Five rows, moved by `tools/apply_first_hit_of_an_attack_rows_2026_12_18.py`: Seismic Slam (`Berserker_twoh_012`) on the Passive Effects sheet, and Reaping Arc's line (DTH-SPR-H-1), Executioner's Arc's wave (WAR-GS-H-4), Leaping Cleave's wave (WAR-GS-M-2) and Shield Bash's shockwave (WAR-SHD-H-4) on the Enchantment Effects sheet.
+
+### What the owner ruled
+
+Seismic Slam's node reads: "Two-handed weapons only. When you attack at maximum Fervour, the shockwave from the attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." Its row hung on `first_hit_dealt`, which is raised on the wearer's first blow on EACH CREATURE. So a second attack on a creature already struck sent no shockwave, even at full Fervour.
+
+Two readings were taken to the owner: once per creature, as the row did, or once per attack made at maximum Fervour. The owner, 2026-12-18: **"yes, every attack at max fervour"**.
+
+### Why a new event
+
+No event the game raised was both once per attack and sized by a hit:
+
+| Event | Raised | Why it does not fit |
+| :-- | :-- | :-- |
+| `attack_at_full_fervour`, `attack_use`, `melee_attack_use` | once per attack, in `BeginAttackOn` and the use's handling | before any blow lands, with no amount: the line deals 30% of the event's amount, so it would deal nothing |
+| `hit_dealt` | once for every enemy each blow strikes | a sweep striking three would send three shockwaves |
+| `first_hit_dealt` | the first blow on each creature | the reading the owner overruled |
+
+`first_hit_of_an_attack` is raised once per attack, on that attack's first landed blow, whatever it or an earlier attack struck before. It carries that blow's tags, its amount (what it took from health) and its target, as `first_hit_dealt` does.
+
+### The rules
+
+| Rule | Why |
+| :-- | :-- |
+| `BeginAttackOn` sets the flag when it begins an attack; `EndAttack` clears it; the first landed blow clears it | once per attack. A blow outside an attack window never raises the event, as `attack_at_full_fervour` is false outside one |
+| An evaded blow does not clear it | the event is the first LANDED blow, which is what "the hit's damage" needs |
+| The flag is taken BEFORE `hit_dealt` is raised | a row answering `hit_dealt` may deal a blow of its own, which comes back through `OnSomethingWasHit` while `hit_dealt` is still being acted on. Taken after, that blow would use the attack's one event up while the event itself is dropped (`ActOnEvent` acts at depth one) |
+| Never for a minion's blow or a retaliation | neither is the attack's own blow. The minion half was approved with the proposal; the retaliation half is my judgement, approved by the coordinating session |
+| NOT in `HIT_FIRED_EVENTS`, so a row on it takes no default trigger cooldown | the 0.25 second default stops a row firing for every enemy of one blow; this event fires once an attack already, and a wait would drop the shockwave of a second attack made within it. A judgement, approved by the coordinating session |
+| In `STRIKE_TARGET_EVENTS`, as `first_hit_dealt` is | it is raised with the struck enemy, and `test_every_event_a_strike_may_hang_on_is_fired_with_a_character` requires every such event in that list or in the list of events whose character cannot be struck |
+
+Seismic Slam's generated row also loses the default 0.25 second wait it took on `first_hit_dealt` (`PassiveEffects.csv`, `TriggerCooldown` 0.25 to 0).
+
+### The four line enchantments
+
+Reaping Arc's line, Executioner's Arc's and Leaping Cleave's blade waves, and Shield Bash's shockwave each deal a share of "the damage the swing's first hit dealt" (Shield Bash's: "of the hit"). They hung on `hit_dealt`, and a trigger cooldown stood in for "once a swing". This log said so: "The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does", and "A 0.5 second trigger cooldown makes it one line a swing, since `hit_dealt` is raised for every enemy". Shield Bash took the default 0.25 seconds, and its script said "Shield Bash strikes one enemy, so the default wait is one line a use".
+
+The coordinating session ruled the same day that they move to the new event, and that the cooldown goes if it existed only to stand in for "the swing's first hit"; it did, for all four. On the new event a quick second swing lays its own line, and a slow sweep cannot lay two.
+
+### How the rows were moved
+
+The scripts that first wrote the five rows only append, and refuse a row that holds other values. So a reword script, as `tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` is, rewrites the seven cells: each cell must hold the old value or the new, anything else is refused and nothing saved, and the workbook is read back after saving. The scripts that first wrote the rows state the new values, because their tests check the repository's workbook holds what they write: `tools/reapply_war_trees_data_rows_workbook.py`, `apply_death_skill_enchantments_slice1_2026_12_05.py`, `apply_war_skill_enchantments_batch1_2026_12_09.py` and `apply_skill_enchantments_batch3_2026_12_09.py`.
+
+### Evidence
+
+- The rewrite script's dry run named exactly the seven cells, and the generated tables changed in exactly five rows, each in its event and its wait only.
+- `tools/tests/test_apply_first_hit_of_an_attack_rows.py`: the round trip on a copy, a refused third value, each generated row on the new event with no wait, and the War script stating the new event.
+- The four scripts' own tests, the script-order chain and the enchantment wording tests: "90 passed in 74.77s".
+- The Unreal build, the tests in `Cataclysm.FirstHitOfAnAttack.` and the moved tests, the whole Unreal suite and the C++ guard proofs have NOT run yet; they run in this branch's window.
+
+### Not proved
+
+- Nobody has played with any of the five rows.
+- A blow outside any attack window never raises the event; no test checks it.
+
+### Found and not changed
+
+`python tools/reapply_war_trees_data_rows_workbook.py --check` refuses on `Saboteur_basic_gadget_sus_001` ("which are not the rows the War trees' data rows writes; somebody has written it since"). It refuses the same way on development d91c6cd50 with development's own copy of the script, so it is older than this change.
+
+---
+
 ## 2026-12-18 — Health only from leech, heals spread over 4 seconds, and an energy shield that guards mana instead of health (new-code drawbacks slice 4: D1-3, D3-5, D1-5)
 
 **Affects:**
