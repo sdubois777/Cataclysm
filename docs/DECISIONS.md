@@ -2,6 +2,43 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Eight of the 22 approved drawbacks are data-only rows, and two planned as data move to new code
+
+**Affects:** the Enchantments sheet's drawback list (rows 198-205) and nine Enchantment Effects rows, written by `tools/apply_data_only_drawbacks_2026_12_18.py`; `EnchantmentsNegative.csv` and `EnchantmentEffects.csv`; the shared test helper `take_out_rows` (it now takes drawbacks out too); the pins `AUTHORED_ROWS`, `AUTHORED_ENCHANTMENTS`, `STATED_RANGES` and its Unreal copy, `enchantment_row_names.txt` and the `docs/README.md` sheet table; `RULED_NUMBERS`.
+
+### Why
+
+The owner approved 22 new drawbacks on 2026-12-18. Those the game can already deliver from a table row go first, as data; the rest need code and come in later slices.
+
+### What was decided
+
+| Id | Sentence | Weight | What it is in the tables |
+| :-- | :-- | :-- | :-- |
+| D1-6 | "When your health falls below 50%, you are silenced for 2-3 seconds and cannot use skills (at most once every 10 seconds)" | 1 | `skill_locked` 1 as a timed own stack, on `health_falls_below` 50, 2-3 seconds, trigger cooldown 10 |
+| D1-7 | "You never deal critical strikes" | 1 | `max_crit_chance` flat -100 |
+| D2-3 | "Each skill you use reduces your attack speed by 4%-6% for 4 seconds, stacking up to 8 times" | 2 | `attack_speed` increased -4/-6 per own stack on `skill_use`, at most 8, 4 seconds |
+| D2-7 | "Hits you take drain 10%-20% of your current mana" | 2 | the `mana` action on `hit_taken`, a share of the current pool, trigger cooldown 0 |
+| D2-8 | "Your skills cost health instead of mana" | 2 | `skill_cost_paid_from_health` flat 1 |
+| D3-1 | "Your area skills cover 30%-50% less area" | 3 | `area_of_effect` more -30/-50 |
+| D3-3 | "Your ranged skills deal 3%-5% less damage for each metre to the target, up to 30%-50% less" | 3 | attack and spell damage more -3/-5 on `Type.Ranged`, per metre to the target, at most 10 metres |
+| D3-6 | "For 4 seconds after you take a hit, you take 20%-35% more damage" | 3 | `damage_taken` more 20/35 under `seconds_after_hit_taken` 4 |
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| D1-6's silence | A skill lock, not the Silence status. Silence does nothing to a player (`CataclysmSilence.h`: a player's skills are locked by `skill_locked`), and the generator refuses Silence and `health_falls_below` for a status on oneself. `skill_locked` locks every skill but the basic attack, which is what the words say. The words stay | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| D1-7's figure | -100 on a ceiling of 100 (`CritChanceCap`), so the ceiling is 0. The sentence states the result, so the row is in `RULED_NUMBERS`. A certain critical is capped too: the entry above | The coordinating session, 2026-12-18 |
+| D2-7's trigger cooldown | 0, written in the cell. A hit-fired action row waits 0.25 seconds unless it says otherwise, and the sibling "Every hit you take deals an additional 5%-10% of your maximum HP" states 0 | The coordinating session, 2026-12-18 |
+| Wording | D2-3 says "reduces" where the proposal said "lowers", and D3-1, D3-3 and D3-6 are in the "more" bucket, so the existing checks that a row's words match its numbers pass | Accepted by the coordinating session, 2026-12-18 |
+| D2-2, "Your first hit against each enemy deals no damage" | Moves to new code with its approved words. A reduction stops at 99% less (`LessMultiplierFloor`), and a blow of no damage returns before it marks its enemy as struck, so every later hit would deal none as well | The coordinating session, 2026-12-18 |
+| D3-2, "Your melee skills reach 50-100 centimetres less far" | Moves to new code. The melee reach bonus is floored at 0 (`MeleeReachBonusCm`), so a negative row shortens nothing | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| Slots | The generator's, by the 2026-12-17 rule: D1-6, D1-7, D2-3, D3-1 and D3-3 on Weapon, Gloves, Ring, Necklace and Relic; D2-7 and D2-8 on Head, Chest, Belt, Ring, Necklace and Relic; D3-6 on Head, Chest, Shoulders, Pants, Boots and Belt. Weight 1 on Weapon, Gloves, Necklace and Relic goes from 3, 4, 4 and 4 to 5, 6, 6 and 6 | The generator |
+
+**The pins.** 935 effect rows over 741 enchantments (926 over 733 before), 440 stated ranges (433 before), and eight new row names.
+
+**This is specific to this game.** The sentences are the owner's; no other game's values were read for them.
+
+---
+
 ## 2026-12-18 — The flat Fervour affix is named "Flat maximum Fervour", and an affix name a save holds is renamed as it loads (Fervour slice B)
 
 **Affects:** the affix "Flat maximum class resource", now "Flat maximum Fervour" (`Stat_Flat_maximum_class_resource` becomes `Stat_Flat_maximum_Fervour`); the new `FCataclysmAffixRenames` (`Items/CataclysmAffixRenames.h` and `Items/CataclysmAffixRenames.cpp`); the save door `FCataclysmSaveStorage::FromJson` and the loot filter file's door `UCataclysmLootFilterStore::FromJson`; `sim/cataclysm_sim/affixes.py` and `affix_ranges.py`; the DataTable asset `DT_Affixes`.
