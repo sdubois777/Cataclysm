@@ -15,6 +15,7 @@ THE SCRIPTS THAT WROTE AFTER THIS ONE are taken out of a copy first, the latest 
 
 from __future__ import annotations
 
+import csv
 import pathlib
 import re
 import shutil
@@ -185,3 +186,74 @@ def test_the_two_moved_rows_are_not_here():
                                                           "D3-6"]
     words = " ".join(each.sentence for each in script.DRAWBACKS)
     assert "first hit" not in words and "reach" not in words
+
+
+# THE GENERATED TABLES, which the game loads. The tests above read the workbook; these read what the generator made of
+# it, so a generator change that drops or alters a cell fails here.
+DATA = REPO_ROOT / "game" / "Data"
+SLOTS = {
+    "D1-6": ["Weapon", "Gloves", "Ring", "Necklace", "Relic"],
+    "D1-7": ["Weapon", "Gloves", "Ring", "Necklace", "Relic"],
+    "D2-3": ["Weapon", "Gloves", "Ring", "Necklace", "Relic"],
+    "D2-7": ["Head", "Chest", "Belt", "Ring", "Necklace", "Relic"],
+    "D2-8": ["Head", "Chest", "Belt", "Ring", "Necklace", "Relic"],
+    "D3-1": ["Weapon", "Gloves", "Ring", "Necklace", "Relic"],
+    "D3-3": ["Weapon", "Gloves", "Ring", "Necklace", "Relic"],
+    "D3-6": ["Head", "Chest", "Shoulders", "Pants", "Boots", "Belt"],
+}
+
+
+def _table(name: str) -> list[dict]:
+    with (DATA / name).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def _slots(row: dict) -> list[str]:
+    return [tag.strip()[len("Item.Slot."):] for tag in row["Tags"].split(",") if tag.strip().startswith("Item.Slot.")]
+
+
+def test_the_generated_drawback_table_holds_each_with_its_words_weight_and_slots():
+    """The slots are the generator's (`tools/enchantment_slots.py`): each drawback rolls on the gear slots of the affix
+    that changes the same thing, as the 2026-12-17 slot rule says."""
+    rows = {row["Name"]: row for row in _table("EnchantmentsNegative.csv")}
+    for each in script.DRAWBACKS:
+        row = rows[each.key]
+        assert row["Effect"] == each.sentence, each.ident
+        assert float(row["Weight"]) == each.weight, each.ident
+        assert row["IsNegative"] == "True", each.ident
+        assert _slots(row) == SLOTS[each.ident], (each.ident, _slots(row))
+
+
+def test_the_generated_effect_table_holds_each_row_as_ruled():
+    """Every cell the script writes, read back from the generated table. D2-7's trigger cooldown is a written 0: blank
+    would be read as 0.25 seconds (ruled 2026-12-18)."""
+    rows = _table("EnchantmentEffects.csv")
+    header = {"Value Kind": "ValueKind", "Value Low": "ValueLow", "Value High": "ValueHigh",
+              "Required Tags": "RequiredTags", "Condition Value": "ConditionValue", "Scale Step": "ScaleStep",
+              "Action Event": "ActionEvent", "Event Value": "EventValue", "Fraction Of": "FractionOf",
+              "Scale Max Steps": "ScaleMaxSteps", "Stack Seconds": "StackSeconds",
+              "Stack Seconds High": "StackSecondsHigh", "Trigger Cooldown": "TriggerCooldown"}
+    for each in script.DRAWBACKS:
+        written = [row for row in rows if row["Enchantment"] == each.key]
+        assert len(written) == len(each.effects), each.ident
+        for row, cells in zip(written, each.effects, strict=True):
+            for name, value in cells:
+                cell = row[header.get(name, name)]
+                if isinstance(value, str):
+                    assert cell == value, (each.ident, name, cell)
+                else:
+                    assert cell != "" and float(cell) == value, (each.ident, name, cell)
+    (drain,) = [row for row in rows if row["Enchantment"] == script.DRAWBACKS[3].key]
+    assert drain["TriggerCooldown"] != "" and float(drain["TriggerCooldown"]) == 0.0
+
+
+def test_each_jewellery_and_weapon_slot_holds_at_least_five_drawbacks_of_weight_one():
+    """The new weight-1 drawbacks give Weapon, Gloves, Necklace and Relic more than four each (3, 4, 4 and 4 before
+    2026-12-18). A floor, so a later drawback does not break it."""
+    counts: dict[str, int] = {}
+    for row in _table("EnchantmentsNegative.csv"):
+        if float(row["Weight"] or 0) == 1.0:
+            for slot in _slots(row):
+                counts[slot] = counts.get(slot, 0) + 1
+    assert counts.get("Weapon", 0) >= 5 and counts.get("Gloves", 0) >= 6, counts
+    assert counts.get("Necklace", 0) >= 6 and counts.get("Relic", 0) >= 6, counts
