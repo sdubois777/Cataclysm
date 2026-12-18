@@ -112,8 +112,11 @@ def status_problems(statuses: dict[str, str], written: set[str]) -> list[str]:
 
 
 def _built() -> list[tuple[str, str]]:
+    """Every skill enchantment a script in `APPEND_ORDER` writes. A script that writes drawbacks only
+    (`apply_data_only_drawbacks_2026_12_18`, whose rows are `DRAWBACKS`) has no `SKILL_ENCHANTMENTS` and writes no row of
+    the pool, so it adds nothing here."""
     return [(each.pool_id, each.sentence)
-            for name in APPEND_ORDER for each in importlib.import_module(name).SKILL_ENCHANTMENTS]
+            for name in APPEND_ORDER for each in getattr(importlib.import_module(name), "SKILL_ENCHANTMENTS", ())]
 
 
 def test_the_pool_reader_finds_one_line_per_id():
