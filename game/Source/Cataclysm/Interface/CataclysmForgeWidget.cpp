@@ -290,16 +290,19 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 
 void UCataclysmForgeWidget::BuildCard()
 {
-	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line.
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
+	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
 	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
 	if (CardFrame)
 	{
-		if (!bCardFramePaddingKept)
+		if (!bCardFrameKept)
 		{
 			CardFramePadding = CardFrame->GetPadding();
-			bCardFramePaddingKept = true;
+			CardFrameBrush = CardFrame->Background;
+			bCardFrameKept = true;
 		}
-		CardFrame->SetBrushColor(bLearned ? FLinearColor::Transparent : FLinearColor::White);
+		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
 		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
 	}
 	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
@@ -1510,7 +1513,7 @@ FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) cons
 
 bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
 {
-	return CardFrame != nullptr && CardFrame->GetBrushColor().A > 0.0f;
+	return CardFrame != nullptr && CardFrame->Background.DrawAs != ESlateBrushDrawType::NoDrawType;
 }
 
 bool UCataclysmForgeWidget::AreConfirmButtonsShownForTests() const

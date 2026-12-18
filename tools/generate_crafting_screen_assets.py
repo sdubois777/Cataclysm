@@ -476,11 +476,15 @@ def make_crafting_screen():
     align(card_column, vertical=V_FILL)
     add(blueprint, unreal.VerticalBox, "CardStack", "CardColumn")
     align(rule(blueprint, "CardRule", "CardStack", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
-    card = add(blueprint, unreal.Border, "CardFrame", "CardStack")
+    # THE CARD SCROLLS: the Learned tab lists every affix one item slot may take, about thirty for a belt, which ran past
+    # the panel's foot in the first capture of the filled tab.
+    card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
+    fill(card_scroll)
+    pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
+    card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
     card.set_editor_property("background", framed(colour("card"), colour("edge"), spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
-    pad(card, top=spec.COLUMN_PADDING_TOP)
     # THE CARD'S INSIDE (crafting screen slice 2a): the name, the grey line under it, the sections, and under them what
     # the sections do not show.
     add(blueprint, unreal.VerticalBox, "CardBody", "CardFrame")

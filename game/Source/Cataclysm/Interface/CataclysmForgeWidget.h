@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Interface/CataclysmForgeLayout.h"
+#include "Styling/SlateBrush.h"
 #include "CataclysmForgeWidget.generated.h"
 
 class UBorder;
@@ -370,12 +371,13 @@ private:
 	ECataclysmCraftTab ShownTab = ECataclysmCraftTab::Forge;
 
 	/** THE LEARNED TAB: every affix with its known tier, the item slots they name, and the slot whose affixes are
-	 *  listed. The card frame's padding as the Blueprint sets it, kept to put back off the Learned tab. */
+	 *  listed. The card frame's brush and padding as the Blueprint sets them, kept to put back off the Learned tab. */
 	TArray<FCataclysmLearnedAffix> ShownLearned;
 	TArray<FString> ShownSlots;
 	FString ChosenSlot;
+	FSlateBrush CardFrameBrush;
 	FMargin CardFramePadding;
-	bool bCardFramePaddingKept = false;
+	bool bCardFrameKept = false;
 	TArray<FCataclysmCraftRow> ShownRows;
 	int64 PendingGold = 0;
 	int32 PendingDays = 0;
