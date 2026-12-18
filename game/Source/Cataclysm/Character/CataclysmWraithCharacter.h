@@ -92,8 +92,11 @@ public:
 	static constexpr float DesignedCritChancePercent = 10.0f;
 	static constexpr float DesignedCritMultiplierPercent = 175.0f;
 
-	/** `evasion` 30.0, THE HIGHEST OF ANY CREATURE (the Imp's 25 was), with no armour: area damage is the answer. */
-	static constexpr float DesignedEvasionPercent = 30.0f;
+	/**
+	 * `evasion` 13.0, with no armour. It was 30.0, the highest of any creature, until the project owner said on
+	 * 2026-12-18 that wraiths evaded far too often and asked for a cut of 50 to 60 per cent; 13 is a 57 per cent cut.
+	 */
+	static constexpr float DesignedEvasionPercent = 13.0f;
 
 	/** `energy_shield_fraction` 0.0, written out so the zero is visibly designed. */
 	static constexpr float DesignedEnergyShieldFraction = 0.0f;

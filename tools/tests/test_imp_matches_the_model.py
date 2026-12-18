@@ -417,7 +417,8 @@ def test_its_armour_share_is_exactly_zero_and_it_is_the_only_one():
 
 def test_it_has_the_highest_evasion_in_the_slice():
     """THE DEMONIC SLICE: the seven Demonic enemies. Death's Wraith (2026-11-26)
-    has more, 30%, and is not one of them."""
+    had more, 30%, until the owner's cut to 13% on 2026-12-18, and is not one of
+    them either way."""
     from cataclysm_sim.enemy_stats import ARCHETYPES
 
     highest = max((a.evasion, name) for name, a in ARCHETYPES.items()

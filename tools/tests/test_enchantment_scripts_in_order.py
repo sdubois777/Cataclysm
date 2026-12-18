@@ -50,7 +50,9 @@ def test_the_list_is_the_order_of_the_rows_in_the_workbook():
     column = list(rows[0]).index("Enchantment")
     first_row = {}
     for name in order.APPEND_ORDER:
-        keys = {each.key for each in importlib.import_module(name).SKILL_ENCHANTMENTS}
+        module = importlib.import_module(name)
+        # A script writes benefits (`SKILL_ENCHANTMENTS`) or, since 2026-12-18, drawbacks (`DRAWBACKS`).
+        keys = {each.key for each in getattr(module, "SKILL_ENCHANTMENTS", getattr(module, "DRAWBACKS", ()))}
         where = [index for index, row in enumerate(rows) if row[column] in keys]
         assert where, f"{name}: none of its rows is in the workbook"
         first_row[name] = min(where)
