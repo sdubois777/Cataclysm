@@ -866,6 +866,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmPlayerState::ExperienceAfterGain. Issue #1833: "Kills no
 		// longer generate any experience".
 		TEXT("experience_gain"),
+		// The share of an earning's gold paid, read by
+		// ACataclysmPlayerState::GoldAfterGain. Drawbacks slice 2, 2026-12-18:
+		// "You gain no gold".
+		TEXT("gold_gain"),
 		// Increases to the experience every skill earns from a kill, read by
 		// ACataclysmPlayerState::SkillExperienceGainFactor with no skill tags.
 		// Issue #2803: the gem Of The Scholar, "Increases skill experience gain

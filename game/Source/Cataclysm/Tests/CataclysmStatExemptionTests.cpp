@@ -7969,6 +7969,42 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `gold_gain`, read by `ACataclysmPlayerState::GoldAfterGain`, which every
+	 * earning of gold calls (`UCataclysmGameInstance::EarnGoldFor`, and a pile
+	 * picked up). Drawbacks slice 2, 2026-12-18, "You gain no gold": removed, an
+	 * earning of 100 pays nothing.
+	 */
+	void ProbeGoldGain(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		ACataclysmPlayerState* Plain = World->SpawnActor<ACataclysmPlayerState>();
+		ACataclysmPlayerState* Barred = World->SpawnActor<ACataclysmPlayerState>();
+		UCataclysmAbilitySystemComponent* BarredSystem = Barred
+			? Cast<UCataclysmAbilitySystemComponent>(Barred->GetAbilitySystemComponent())
+			: nullptr;
+		if (!Test.TestNotNull(TEXT("a player state"), Plain)
+			|| !Test.TestNotNull(TEXT("a second one with an ability system"), BarredSystem))
+		{
+			return;
+		}
+		// THE ACTOR INFORMATION A LOOKUP READS, as a possessed player's has.
+		BarredSystem->InitAbilityActorInfo(Barred, Barred);
+		GrantOne(BarredSystem, ACataclysmPlayerState::GoldGainStat,
+				 ECataclysmStatBucket::Removed, 1.0f);
+
+		Test.TestEqual(TEXT("an earning of 100 pays 100 to a character without the row"),
+					   Plain->GoldAfterGain(100), static_cast<int64>(100));
+		Test.TestEqual(TEXT("gold_gain is read: removed, an earning pays nothing"),
+					   Barred->GoldAfterGain(100), static_cast<int64>(0));
+	}
+
+	/**
 	 * `skill_experience_gain`, read by `ACataclysmPlayerState::SkillExperienceGainFactor`, which
 	 * `GrantSkillExperience` multiplies the kill by before sharing it. Issue #2803: 50 increased raises a kill of 1000
 	 * shared whole to one skill from 1000 to 1500.
@@ -20685,6 +20721,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("max_crit_chance"), &ProbeMaxCritChance},
 			{TEXT("energy_shield_recharge_ceiling_reduction"), &ProbeEnergyShieldRechargeCeiling},
 			{TEXT("experience_gain"), &ProbeExperienceGain},
+			{TEXT("gold_gain"), &ProbeGoldGain},
 			{TEXT("skill_experience_gain"), &ProbeSkillExperienceGain},
 			{TEXT("mana_cost_as_maximum_mana_percent"), &ProbeManaCostAsMaximumManaPercent},
 			{TEXT("class_resource_generation"), &ProbeClassResourceGeneration},

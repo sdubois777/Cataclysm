@@ -98,6 +98,13 @@ public:
 	 */
 	static int64 SellValueOf(const FCataclysmItem& Item);
 
+	/**
+	 * What selling `Item` pays the character playing: `SellValueOf` after its `gold_gain`
+	 * (`ACataclysmPlayerState::GoldAfterGain`), so 0 while it wears "You gain no gold"; `SellValueOf` itself when no
+	 * character is playing. What the Sell tab shows. Drawbacks slice 2, 2026-12-18.
+	 */
+	static int64 SalePayOf(const UObject* WorldContext, const FCataclysmItem& Item);
+
 	/** The cells of the bag that hold a piece of gear, in order, read with `ItemAt`. Empty with no character. */
 	static TArray<int32> CarriedPiecesOf(const ACataclysmPlayerCharacter* Character);
 

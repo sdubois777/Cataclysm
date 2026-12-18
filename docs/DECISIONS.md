@@ -2,6 +2,68 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
+
+**Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).
+
+### Why
+
+The owner approved 22 new drawback rows on 2026-12-18 ("They all seem good to me"). One of them, D1-8, reads "You gain no gold". Gold reached a balance through `AddGoldFor` and `AddPickedUpGoldFor`, and neither asked anything about the character, so nothing could stop it. This slice builds the code the row needs. The row itself comes later, in the one workbook slice that adds all the new-code drawback rows, because only one branch at a time can edit the workbook (the coordinating session's build rule, 2026-12-18).
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What "gold" covers | Every earning: a pile picked up, a merchant sale, a clear's pay, the day's income. Not a refund, which gives back gold already paid: the merchant's undo, the forge's, a city upgrade's, a bribe's and a credit's undo | The coordinating session accepted the plan's recommendation (Q11), 2026-12-18 |
+| How the stat works | `gold_gain`, a share over a base of 100 with no gameplay attribute, read by `GoldAfterGain` through `StatAppliedTo`, the same shape as `experience_gain` and "Kills no longer generate any experience". The row will remove it. A share of 1 pays the amount unchanged; any other share is rounded down | The plan, approved by the coordinating session, 2026-12-18 |
+| A pile picked up while the row is worn | It leaves the floor and counts as picked up this walk. It pays nothing and repays no debt, since nothing was gained to repay it with | The coordinating session, ruling (a), 2026-12-18 |
+| A sale while the row is worn | It goes through and pays 0. The buy back list records what was paid, 0, so buying the piece back costs 0. The Sell tab's price, its last line ("The sale pays") and its button say "0 gold (you gain no gold)" | The coordinating session, ruling (b), 2026-12-18 |
+| The generator's asker map and the slot family | They come with the workbook row, not in this slice | The coordinating session, ruling (c), 2026-12-18 |
+
+Two problems were found by reading the code, and the change handles both. `AddGoldFor` refuses an amount of 0, and the merchant treated that refusal as a failed sale; so `EarnGoldFor` returns true with 0 paid. `SpendGoldFor` also refuses 0, so a buy back at price 0 would have been refused; so `PayAndCarry` skips the spend at a price of 0.
+
+### Sources
+
+None outside the project. The drawback is the owner's approved row. Its shape copies this project's own "Kills no longer generate any experience" row (issue #1833): a stat removed, read where the thing is granted.
+
+### Evidence
+
+**The first Unreal window, on 1cfcb2eba, 2026-12-18:**
+- The build succeeded.
+- `Cataclysm.GoldGain.` printed "6 tests performed, 6 succeeded, 0 failed".
+- The whole run printed "7785 tests performed, 7784 succeeded, 1 failed: EveryStatWithNoAttributeIsActuallyRead" and "Test saves: 1473 written and deleted, 0 left behind". 7785 was the count registered beforehand.
+- That one test failed because `gold_gain` was registered with no probe reading it. d8fa0102e added the probe `ProbeGoldGain`.
+
+The pile test printed the debt in the Solo Self-Found case: 100 still owed with the row worn, and 63 owed in the control, which repaid 37.
+
+**The second Unreal window, on d8fa0102e:**
+- `Cataclysm.StatExemption.+Cataclysm.GoldGain.` printed "43 tests performed, 43 succeeded, 0 failed" (37 and 6) and "0 left behind".
+- The whole run was not repeated. The probe changes one test file, and the first window had measured every other test passing.
+
+**Two C++ proofs, on d8fa0102e.** Both use one break: in `GoldAfterGain`, `if (FMath::IsNearlyEqual(Share, 1.0))` becomes `if (!FMath::IsNearlyEqual(Share, 1.0))`, so a removed share pays the whole amount.
+
+| Prefix | With the break in | Restored |
+| :-- | :-- | :-- |
+| `Cataclysm.GoldGain.` | 5 failed, as predicted: `AHalfShareIsRoundedDown`, `APileIsTakenAndPaysNothingAndRepaysNoDebt`, `ASaleGoesThroughForNothingAndIsBoughtBackForNothing`, `TheDaysIncomeAndAClearsPayPayNothing`, `TheSellTabSaysYouGainNoGold` | 6 of 6 |
+| `Cataclysm.StatExemption.` | 1 failed, as predicted: `EveryStatWithNoAttributeIsActuallyRead` | 37 of 37 |
+
+**Two Python proofs**, with `break_and_run` in a `git archive` copy of 1cfcb2eba:
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| The merchant's sale back on `AddGoldFor` | 2 failed, as predicted: `test_every_earning_goes_through_earn_gold_for_and_never_add_gold_for` and `test_a_sale_pays_before_it_takes_the_piece` | 25 passed |
+| The day's income back on `AddGoldFor` | 3 failed, as predicted: the same earnings test, `test_only_a_pickup_pays_a_debt_down_and_the_day_takes_its_part_after_the_income` and `test_the_game_instance_hands_the_run_both_functions_where_it_hands_it_the_tree` | 25 passed |
+
+**The Python suite on b7fa7e910** (d8fa0102e merged with development bbc35d285): "12690 passed, 12 skipped in 1194.41s"; the JUnit XML gives tests=12702, failures=0, errors=0, skipped=12.
+
+### Not proved
+
+- The day's income is checked at `EarnGoldFor`, not through the run's day hook. The hook passes the game instance as its world context, and a game instance a test makes has none. `tools/tests/test_gold_gain_reaches_every_earning.py` reads the hook's source and checks that it calls `EarnGoldFor`.
+- A worn item's row staying applied in the capital between walks needs a real row worn through the equipment component. That waits for the workbook slice.
+- The refund test calls `AddGoldFor`, the door every refund goes through. It does not drive the forge's or the merchant's refund path itself. The Python check confirms both of those still call `AddGoldFor` and not `EarnGoldFor`.
+
+---
+
 ## 2026-12-18 — A skill knows when it is ready to use: the movement skill and the ultimate can use themselves, and a health loss can be counted per ready skill (new-code drawbacks slice 3)
 
 **Affects:** `UCataclysmAbilitySystemComponent` (`IsReadyToUse`, `CountSkillsReady`, `HoldsTheSlotThatUsesItself`,

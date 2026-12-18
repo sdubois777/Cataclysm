@@ -208,6 +208,8 @@ const TCHAR* ACataclysmPlayerState::ExperienceGainStat = TEXT("experience_gain")
 
 const TCHAR* ACataclysmPlayerState::SkillExperienceGainStat = TEXT("skill_experience_gain");
 
+const TCHAR* ACataclysmPlayerState::GoldGainStat = TEXT("gold_gain");
+
 double ACataclysmPlayerState::SkillExperienceGainFactor() const
 {
 	const UCataclysmAbilitySystemComponent* Earner =
@@ -246,6 +248,29 @@ int64 ACataclysmPlayerState::ExperienceAfterGain(int32 KillScore) const
 	// down covers a stat figure the float pipeline itself leaves a hair short,
 	// and is far below a real fraction of a point.
 	const double Raw = static_cast<double>(KillScore) * Share;
+	return static_cast<int64>(FMath::FloorToDouble(Raw + FMath::Abs(Raw) * ExperienceFloorTolerance));
+}
+
+int64 ACataclysmPlayerState::GoldAfterGain(int64 Gold) const
+{
+	if (Gold <= 0)
+	{
+		return 0;
+	}
+	const UCataclysmAbilitySystemComponent* Earner =
+		Cast<const UCataclysmAbilitySystemComponent>(GetAbilitySystemComponent());
+	if (!Earner)
+	{
+		return Gold;
+	}
+	const double Share = FMath::Max(0.0, static_cast<double>(Earner->StatAppliedTo(
+		FName(GoldGainStat), FGameplayTagContainer(), 100.0f)) / 100.0);
+	// UNCHANGED TO THE COIN WHEN NOTHING MOVES IT, so no rounding reaches a character without the row.
+	if (FMath::IsNearlyEqual(Share, 1.0))
+	{
+		return Gold;
+	}
+	const double Raw = static_cast<double>(Gold) * Share;
 	return static_cast<int64>(FMath::FloorToDouble(Raw + FMath::Abs(Raw) * ExperienceFloorTolerance));
 }
 
