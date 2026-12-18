@@ -61,7 +61,9 @@ namespace CataclysmMerchantStockTest
 	{
 		if (A.Base != B.Base || A.GearLevel != B.GearLevel || A.EnchantmentCount != B.EnchantmentCount
 			|| A.Affixes.Num() != B.Affixes.Num() || A.Enchantments.Num() != B.Enchantments.Num()
-			|| A.Sockets.Num() != B.Sockets.Num())
+			|| A.Sockets.Num() != B.Sockets.Num() || A.bExalted != B.bExalted
+			|| A.RoughDraftAffix.Affix != B.RoughDraftAffix.Affix || A.RoughDraftAffix.Tier != B.RoughDraftAffix.Tier
+			|| A.RoughDraftAffix.Roll != B.RoughDraftAffix.Roll)
 		{
 			return false;
 		}
@@ -791,6 +793,83 @@ bool FCataclysmMerchantBuyBackTest::RunTest(const FString&)
 			 Message.StartsWith(TEXT("Bought back ")) && Message.EndsWith(TEXT(" for 1,000 gold.")));
 	TestFalse(TEXT("a sale the list does not have is refused"), FMerchant::BuyBack(Scene.World, 0, Gold, Message));
 	TestEqual(TEXT("with its sentence"), Message, FString(FMerchant::NoSaleRefusal));
+	return true;
+}
+
+/**
+ * An Exalted piece with four affixes and a Rough Draft affix in its own fifth slot (empire tree slices 6 and 7) is
+ * sold, not refused: the merchant's limit is four in `Affixes`, and the fifth is held apart. It sells for its value
+ * with the fifth affix's tier counted, and buying it back returns it with its fifth affix and its Exalted mark, for
+ * what it sold for. CONTROL: five affixes in `Affixes` is not a piece the game makes, and is refused.
+ * Prints "BUY BACK ROUGH DRAFT".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantBuyBackRoughDraftTest,
+	"Cataclysm.MerchantBuyBack.AnExaltedRoughDraftPieceComesBackAsItWasSold",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMerchantBuyBackRoughDraftTest::RunTest(const FString&)
+{
+	using namespace CataclysmMerchantStockTest;
+	FStockScene Scene = MakeScene(0);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	FCataclysmItem Piece = PieceAt(4, 3);
+	while (Piece.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
+	{
+		Piece.Affixes.Add(Piece.Affixes[0]);
+	}
+	FCataclysmItem WithoutTheFifth = Piece;
+	Piece.bExalted = true;
+	Piece.RoughDraftAffix.Affix = FName(TEXT("Affix_5"));
+	Piece.RoughDraftAffix.Tier = 2;
+	Piece.RoughDraftAffix.Roll = 0.25f;
+	FCataclysmItem FiveInTheFour = WithoutTheFifth;
+	FiveInTheFour.Affixes.Add(Piece.RoughDraftAffix);
+	const int64 Worth = FMerchant::SellValueOf(Piece);
+	const int64 WorthWithout = FMerchant::SellValueOf(WithoutTheFifth);
+
+	const int32 Cell = Scene.Bag()->AddItem(Piece);
+	int64 Gold = 0;
+	FString Message;
+	const bool bSold = FMerchant::Sell(Scene.World, Cell, Gold, Message);
+	const int64 SoldFor = Gold;
+	const TArray<FCataclysmMerchantSale> Sales = Scene.State->GetMerchantBuyBack();
+	const bool bBack = FMerchant::BuyBack(Scene.World, 0, Gold, Message);
+	const int32 BackAt = CellHolding(*Scene.Bag(), Piece);
+	const FCataclysmItem* Back = BackAt != INDEX_NONE ? Scene.Bag()->ItemAt(BackAt) : nullptr;
+	AddInfo(FString::Printf(TEXT("BUY BACK ROUGH DRAFT: worth %lld (%lld without the fifth); sold %s for %lld; %d on "
+								 "the list; bought back %s for %lld; the piece back %s, Exalted %s, fifth affix %s; "
+								 "five in the four worth %lld"),
+							Worth, WorthWithout, bSold ? TEXT("yes") : TEXT("NO"), SoldFor, Sales.Num(),
+							bBack ? TEXT("yes") : TEXT("NO"), Gold, Back ? TEXT("yes") : TEXT("NO"),
+							Back && Back->bExalted ? TEXT("yes") : TEXT("no"),
+							Back ? *Back->RoughDraftAffix.Affix.ToString() : TEXT("-"),
+							FMerchant::SellValueOf(FiveInTheFour)));
+
+	TestEqual(TEXT("**the fifth affix's tier is priced**"), Worth - WorthWithout,
+			  FMerchant::GoldPerAffixTier * Piece.RoughDraftAffix.Tier);
+	TestTrue(TEXT("**four affixes and a Rough Draft affix are sold, not refused**"), bSold);
+	TestEqual(TEXT("**for the piece's worth**"), SoldFor, Worth);
+	if (TestEqual(TEXT("it is on the buy back list"), Sales.Num(), 1))
+	{
+		TestEqual(TEXT("at what it sold for"), Sales[0].Price, Worth);
+	}
+	TestTrue(TEXT("it is bought back"), bBack);
+	TestEqual(TEXT("**for what it sold for**"), Gold, Worth);
+	TestEqual(TEXT("leaving no gold, as before the sale"), Scene.State->GetOwnGold(), static_cast<int64>(0));
+	if (TestNotNull(TEXT("**the piece is in the bag**"), Back))
+	{
+		TestTrue(TEXT("**still Exalted**"), Back->bExalted);
+		TestEqual(TEXT("**with its Rough Draft affix**"), Back->RoughDraftAffix.Affix, Piece.RoughDraftAffix.Affix);
+		TestEqual(TEXT("**at its tier**"), Back->RoughDraftAffix.Tier, 2);
+		TestEqual(TEXT("**and roll**"), Back->RoughDraftAffix.Roll, 0.25f);
+		TestEqual(TEXT("and its four affixes"), Back->Affixes.Num(), UCataclysmItemValues::AffixSlotsPerPiece);
+	}
+	TestEqual(TEXT("CONTROL: five affixes in the four are worth nothing, so they are refused"),
+			  FMerchant::SellValueOf(FiveInTheFour), static_cast<int64>(0));
 	return true;
 }
 

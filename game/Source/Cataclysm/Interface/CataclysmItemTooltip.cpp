@@ -264,8 +264,10 @@ FString UCataclysmItemTooltip::AffixLine(const FCataclysmRolledAffix& Rolled,
 	}
 
 	const bool bTwoHanded = UCataclysmItemModifiers::IsTwoHanded(Item, BaseTable);
+	// AN EXALTED PIECE'S AFFIXES AT THEIR TIER'S MAXIMUM TIMES 1.5 (empire tree slices 6 and 7), as the stat sum reads
+	// them.
 	const float Value = UCataclysmItemValues::AffixValue(
-		*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded);
+		*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, Item.bExalted);
 
 	const FString Tier = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
 
@@ -319,7 +321,7 @@ FString UCataclysmItemTooltip::AffixLine(const FCataclysmRolledAffix& Rolled,
 			}
 
 			const float PartValue = UCataclysmItemValues::HybridHalfValue(
-				*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded);
+				*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, Item.bExalted);
 
 			const FString Phrase = TooltipStatPhrase(*Part, PartValue);
 			if (!Phrase.IsEmpty())
@@ -564,6 +566,13 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 		Lines.Add(WholeName);
 	}
 
+	// EXALTED, UNDER THE NAME (empire tree slices 6 and 7), so the raised values below are explained before they are
+	// read.
+	if (Item.bExalted)
+	{
+		Lines.Add(ExaltedLine());
+	}
+
 	if (Item.GearLevel > 0)
 	{
 		Lines.Add(FString::Printf(TEXT("+%d"), Item.GearLevel));
@@ -609,6 +618,17 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 			Lines.Add(Line);
 		}
 	}
+	// THE ROUGH DRAFT AFFIX, UNDER THE FOUR AND MARKED AS ONE NO CRAFT CAN CHANGE (empire tree slices 6 and 7). The
+	// heading above still counts the four, since this affix has a slot of its own.
+	if (Item.HasRoughDraftAffix())
+	{
+		const FString Line = AffixLine(Item.RoughDraftAffix, Item, BaseTable, AffixTable);
+		if (!Line.IsEmpty())
+		{
+			Lines.Add(RoughDraftHeading());
+			Lines.Add(Line);
+		}
+	}
 
 	const FString Enchantments = EnchantmentHeading(Item);
 	if (!Enchantments.IsEmpty())
@@ -646,6 +666,16 @@ TArray<FString> UCataclysmItemTooltip::LinesFor(
 	}
 
 	return Lines;
+}
+
+FString UCataclysmItemTooltip::ExaltedLine()
+{
+	return FString::Printf(TEXT("Exalted: every affix %d%% above its maximum"), UCataclysmItemValues::ExaltedPercentAbove);
+}
+
+FString UCataclysmItemTooltip::RoughDraftHeading()
+{
+	return TEXT("Rough Draft affix (no craft can change it)");
 }
 
 FString UCataclysmItemTooltip::AffixHeading(const FCataclysmItem& Item)

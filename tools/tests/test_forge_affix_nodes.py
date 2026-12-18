@@ -1,9 +1,10 @@
 """The empire tree's affix nodes on a forge craft, #2741's crafting group slices C3 and C4, checked in the source as text.
 
 Ruled by the coordinating session on 2026-11-25 (the C3/C4 detail as written, D1 to D4): Master's Workshop and Precision
-Crafting place a roll the forge draws (a reroll's, a Deterministic Affix's, Rough Draft's affix's); once a craft has
-changed the item, Rough Draft, then Apprentice Smith, then Quality Materials act on it, each on a draw of its own, never
-on a dismantle; every priced question says their chances, and the two crafts that draw a roll say the rolls. G4 split
+Crafting place a roll the forge draws (a reroll's, a Deterministic Affix's; Rough Draft's affix's until empire tree
+slices 6 and 7 of 2026-12-17 made it a plain draw, as a drop's is); once a craft has changed the item, Rough Draft, then
+Apprentice Smith, then Quality Materials, then since those slices the Exalted draw act on it, each on a draw of its own,
+never on a dismantle; every priced question says their chances, and the two crafts that draw a roll say the rolls. G4 split
 the one "crafting" refusal into what each row still waits on. The Unreal tests in `CataclysmForgeAffixNodesTests.cpp`
 check the figures; these check what a test of figures cannot see:
 
@@ -31,21 +32,25 @@ FORGE_CPP = SOURCE / "Items" / "CataclysmForge.cpp"
 CRAFT_CPP = SOURCE / "Player" / "CataclysmForgeCraft.cpp"
 WIDGET_CPP = SOURCE / "Interface" / "CataclysmForgeWidget.cpp"
 
-#: Rough Draft was built here too until the owner's edit of 2026-12-17 gave it a text that needs a fifth affix; it is
-#: refused until that is built. Apprentice Smith was refused the same day for learned affix tiers, and built again by
-#: crafting slice 3 (issue #2919), which built them.
-THREE = {"Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
-         "Master's Workshop": [("AffixRollFloor", 0.02)],
-         "Quality Materials": [("AffixRollMaxedChance", 0.05)],
-         "Apprentice Smith": [("AffixTierRaisedChance", 0.01)]}
-REFUSED_SINCE_2026_12_17 = {"Rough Draft": "fifth affix"}
+#: The owner's edit of 2026-12-17 refused Rough Draft, whose text then needed a fifth affix, and Apprentice Smith, whose
+#: text needed learned affix tiers. Crafting slice 3 (issue #2919) built Apprentice Smith again, and empire tree slices
+#: 6 and 7 (the same day) built Rough Draft again at its text's 2% a point, its affix in a slot of its own.
+FIVE = {"Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
+        "Master's Workshop": [("AffixRollFloor", 0.02)],
+        "Quality Materials": [("AffixRollMaxedChance", 0.05)],
+        "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
+        "Rough Draft": [("AffixAddedChance", 0.02)]}
+#: Empire tree slices 6 and 7: the two Exalted nodes, which waited on "exalted item" until then, numbered for issue
+#: #2897, which held them. Residue Mastery's row carries its own "(Cap 20%)".
+EXALTED = {"Flawless Production": [("ExaltedChance", 0.01)],
+           "Residue Mastery": [("ExaltedChancePerResidueStep", 0.005, 0, "", 0.20)]}
 
 #: G4: what each row that waited on "crafting" waits on now, and the issue it names. The ten nodes the owner left
-#: unbuilt on 2026-11-25 name #2897; the rest #2741 (the coordinating session's rulings of the same day).
+#: unbuilt on 2026-11-25 name #2897; the rest #2741 (the coordinating session's rulings of the same day). Empire tree
+#: slices 6 and 7 (2026-12-17) built two of the ten, Flawless Production and Residue Mastery ("exalted item").
 SPLIT = {"crafting station": ({"Expanded Station (Jeweler)", "Expanded Station (Smith)", "Expanded Station (Enchantress)",
                                "Assembly Line", "The Hidden Stash"}, "#2897"),
          "double craft": ({"Explorer Synergy"}, "#2897"),
-         "exalted item": ({"Flawless Production", "Residue Mastery"}, "#2897"),
          "item tier": ({"Grand Forge", "Refining Techniques"}, "#2897"),
          "crafted-affix mark": ({"The Alchemist's Transmutation"}, "#2741"),
          "held-over residue": ({"Steady Hands"}, "#2741")}
@@ -75,21 +80,23 @@ def body(text: str, signature: str) -> str:
     raise AssertionError(f"{signature!r} is not closed")
 
 
-def test_the_three_nodes_are_built_in_slice_fourteen_and_no_row_waits_on_crafting() -> None:
-    for name, reason in REFUSED_SINCE_2026_12_17.items():
-        assert gen.EMPIRE_TREE_REFUSED.get(name) == reason and name not in gen.EMPIRE_TREE_EFFECTS, name
-    for name, effects in THREE.items():
-        assert gen.EMPIRE_TREE_BUILT.get(name) == 14, f"{name} is not built in slice 14"
-        assert name not in gen.EMPIRE_TREE_REFUSED, f"{name} is still refused"
-        assert gen.EMPIRE_TREE_EFFECTS.get(name) == effects, f"{name}'s effects are not {effects}"
-        for effect in effects:
-            assert effect[0] in gen.EMPIRE_TREE_EFFECT_KINDS
+def test_the_five_nodes_are_built_in_slice_fourteen_the_two_exalted_ones_and_no_row_waits_on_crafting() -> None:
+    for built, nodes in ((14, FIVE), (2897, EXALTED)):
+        for name, effects in nodes.items():
+            assert gen.EMPIRE_TREE_BUILT.get(name) == built, f"{name} is not built in slice {built}"
+            assert name not in gen.EMPIRE_TREE_REFUSED, f"{name} is still refused"
+            assert gen.EMPIRE_TREE_EFFECTS.get(name) == effects, f"{name}'s effects are not {effects}"
+            for effect in effects:
+                assert effect[0] in gen.EMPIRE_TREE_EFFECT_KINDS
+    assert "exalted item" not in gen.EMPIRE_TREE_SYSTEMS and "fifth affix" not in gen.EMPIRE_TREE_SYSTEMS, (
+        "a reason no node waits on is still a system")
     assert "crafting" not in gen.EMPIRE_TREE_SYSTEMS, "the one crafting reason is still a system"
     assert "crafting" not in gen.EMPIRE_TREE_REFUSED.values(), "a row still waits on crafting"
     for system, (names, issue) in SPLIT.items():
         assert {name for name, reason in gen.EMPIRE_TREE_REFUSED.items() if reason == system} == names, system
         assert f"issue {issue}" in gen.EMPIRE_TREE_SYSTEMS[system], f"{system!r} does not name issue {issue}"
-    assert sum(len(names) for names, issue in SPLIT.values() if issue == "#2897") == 10, "issue #2897 holds ten nodes"
+    assert sum(len(names) for names, issue in SPLIT.values() if issue == "#2897") == 8, (
+        "issue #2897 holds eight nodes: the owner's ten of 2026-11-25 less the two Exalted ones")
 
 
 def test_the_sequence_applies_the_nodes_to_the_changed_item_before_it_is_put_back() -> None:

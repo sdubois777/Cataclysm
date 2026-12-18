@@ -57,7 +57,14 @@
 					"Kills": 123456,
 					"bMadeAtCreation": true,
 					"GearLevelAtDrop": 0,
-					"TierAtDrop": 2
+					"TierAtDrop": 2,
+					"bExalted": false,
+					"RoughDraftAffix": {
+						"Affix": "None",
+						"Tier": 1,
+						"Roll": 1,
+						"DamageTypes": []
+					}
 				}
 			}
 		],
@@ -158,7 +165,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 4,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"bBought": true
 		}
@@ -212,7 +226,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 4,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Price": 3300
 		}
@@ -299,7 +320,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 4,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 0,
@@ -319,7 +347,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 0,
@@ -341,7 +376,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "Whispering_Ash",
 			"Quantity": 12,
@@ -363,7 +405,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 3,
@@ -418,7 +467,14 @@
 				"Kills": 123456,
 				"bMadeAtCreation": true,
 				"GearLevelAtDrop": 0,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": true,
+				"RoughDraftAffix": {
+					"Affix": "Stat_Flat_critical_strike_chance",
+					"Tier": 3,
+					"Roll": 0.25,
+					"DamageTypes": []
+				}
 			}
 		},
 		{
@@ -435,7 +491,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 3,
-				"TierAtDrop": 1
+				"TierAtDrop": 1,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			}
 		}
 	],
