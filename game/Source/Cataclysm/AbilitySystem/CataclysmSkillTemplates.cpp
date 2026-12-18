@@ -6150,7 +6150,8 @@ float UCataclysmSelfBuffSkill::StoreSpendPerBlow() const
 
 void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 											const FVector& Where,
-											bool bFromBehind)
+											bool bFromBehind,
+											bool bCritical)
 {
 	// THE STORE PAYS OUT FIRST, AND IT IS A SEPARATE SENTENCE FROM THE TWO
 	// BELOW. Martyr's Ember: "each hit you land spends part of the store as
@@ -6229,7 +6230,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		AActor* Holder = Avatar();
 		if (Holder && Holder != Target && !UCataclysmSkillEffects::IsDead(Target) && !AtNoHealth(Target))
 		{
-			ApplyStatedAilmentTo(Holder, Target);
+			ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical);
 			ApplyStatedHitMarksTo(Holder, Target);
 			ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f);
 			ApplyNamedEffectsTo(Target);
