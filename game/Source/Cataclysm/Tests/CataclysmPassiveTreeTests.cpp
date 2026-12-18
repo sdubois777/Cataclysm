@@ -1527,8 +1527,8 @@ namespace CataclysmClassPointsFromGearTest
 	 * The largest number any ability this character holds was granted under.
 	 *
 	 * WHAT IT COUNTS. The engine numbers every granted ability from one counter
-	 * that only rises (`FGameplayAbilitySpecHandle::GenerateNewHandle`), and a
-	 * handle prints its number. So the difference between two readings of this,
+	 * that only rises (`FGameplayAbilitySpecHandle::GenerateNewHandle`), and
+	 * `GetHandleValue` reads that number. So the difference between two readings of this,
 	 * with nothing else granting in between, is how many abilities were granted
 	 * between them. The number of abilities HELD cannot count that: filling the
 	 * ability slots takes every one back before it grants again, so the number
@@ -1541,7 +1541,10 @@ namespace CataclysmClassPointsFromGearTest
 		{
 			if (Spec.Handle.IsValid())
 			{
-				Highest = FMath::Max(Highest, FCString::Atoi(*Spec.Handle.ToString()));
+				// THE NUMBER ITSELF, NOT THE HANDLE'S TEXT. Up to Unreal 5.8 `ToString` printed the bare number and
+				// this parsed it; from 5.9 it prints "valid-<server id>-<number>", which parses as 0, so every
+				// reading was 0 and the count of grants was 0 (the 5.9 trial's whole run, 2026-12-17).
+				Highest = FMath::Max(Highest, static_cast<int32>(Spec.Handle.GetHandleValue()));
 			}
 		}
 		return Highest;
