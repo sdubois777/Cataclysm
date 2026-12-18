@@ -39,7 +39,8 @@
  *      affix names), or Ring where Weapon is not listed;
  *   6. the Forge tab with the "Add a learned affix..." list open;
  *   7. the merchant's screen, after the forge's is closed (`ACataclysmPlayerController::ToggleMerchant`, which opens
- *      wherever the empire map opens, so no town or placed merchant is needed).
+ *      wherever the empire map opens, so no town or placed merchant is needed), on Sell with its first piece chosen.
+ *      Only Sell: `Cataclysm.MerchantShots` captures all three of the merchant's tabs.
  * Captures 1 to 6 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
  * the message's words; 4 adds a "FORGE SHOT 4 DISMANTLE" line with the view's lines, 5 a "FORGE SHOT 5 LEARNED" line
  * with the slot chosen, and 6 a "FORGE SHOT 6 ADD LIST" line counting its rows; 7 writes a "MERCHANT SHOT 7" line in
@@ -270,6 +271,13 @@ namespace CataclysmForgeShots
 		if (!Controller->IsMerchantOpen())
 		{
 			Controller->ToggleMerchant();
+		}
+		// THE FIRST PIECE CHOSEN, so the capture shows a chosen piece's ground for the comparison to measure (2026-12-18):
+		// run 4's shot had none, and `tools/compare_crafting_mocks.py` read the grey note under the list as one.
+		UCataclysmMerchantWidget* Screen = Controller->IsMerchantOpen() ? Controller->GetMerchantScreen() : nullptr;
+		if (Screen != nullptr)
+		{
+			Screen->Press(TEXT("Piece:0"));
 		}
 		UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOTS: the merchant's screen is open: %s"),
 			   Controller->IsMerchantOpen() ? TEXT("yes") : TEXT("no"));

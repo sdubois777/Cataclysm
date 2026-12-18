@@ -262,6 +262,67 @@ namespace CataclysmLearnedNamesFitTest
 							   : FString::Printf(TEXT("image %s"), *Widget->GetName());
 	}
 
+	/** Every row widget under `Widget` that is laid out, not looking inside a row. */
+	void LearnedFitCollectRows(UWidget* Widget, TArray<UUserWidget*>& Out)
+	{
+		if (Widget == nullptr || Widget->GetVisibility() == ESlateVisibility::Collapsed)
+		{
+			return;
+		}
+		if (UUserWidget* Row = Cast<UUserWidget>(Widget))
+		{
+			Out.Add(Row);
+			return;
+		}
+		if (UPanelWidget* Panel = Cast<UPanelWidget>(Widget))
+		{
+			for (int32 Index = 0; Index < Panel->GetChildrenCount(); ++Index)
+			{
+				LearnedFitCollectRows(Panel->GetChildAt(Index), Out);
+			}
+		}
+	}
+
+	/**
+	 * THE GROUNDS REACH THE BAR (2026-12-18): every piece's and action row's ground in the scroll box `ScrollName`
+	 * (`PieceGround`, `RowGround`) has no right padding between it and the scroll bar, so a chosen row's ground keeps the
+	 * list's whole width and the inset is taken inside it. Run 4's mock comparison found the chosen piece's ground 24 px
+	 * narrower while the pieces' list carried the inset on its slot. Returns how many grounds were checked.
+	 */
+	int32 LearnedFitCheckGrounds(FAutomationTestBase& Test, UUserWidget* Screen, const TCHAR* Where,
+								 const TCHAR* ScrollName)
+	{
+		UScrollBox* Scroll = Cast<UScrollBox>(Screen->GetWidgetFromName(FName(ScrollName)));
+		if (Scroll == nullptr)
+		{
+			return 0;
+		}
+		TArray<UUserWidget*> Rows;
+		LearnedFitCollectRows(Scroll, Rows);
+		int32 Checked = 0;
+		for (UUserWidget* Row : Rows)
+		{
+			UWidget* Ground = Row->WidgetTree == nullptr ? nullptr
+				: Row->WidgetTree->FindWidget(FName(TEXT("PieceGround"))) != nullptr
+				? Row->WidgetTree->FindWidget(FName(TEXT("PieceGround")))
+				: Row->WidgetTree->FindWidget(FName(TEXT("RowGround")));
+			if (Ground == nullptr)
+			{
+				continue;
+			}
+			++Checked;
+			bool bReached = false;
+			const float Inset = LearnedFitRightInsetOf(Ground, Scroll, bReached);
+			Test.TestTrue(FString::Printf(TEXT("%s's %s: %s's ground is reached from the scroll box"), Where, ScrollName,
+										  *Row->GetName()),
+						  bReached);
+			Test.TestTrue(FString::Printf(TEXT("%s's %s: %s's ground reaches the scroll bar (%.0f between them, of 0)"),
+										  Where, ScrollName, *Row->GetName(), Inset),
+						  FMath::IsNearlyZero(Inset));
+		}
+		return Checked;
+	}
+
 	/**
 	 * Checks the scroll box `ScrollName` on `Screen`: everything drawn in it ends at least `RuledInsetPx` before the
 	 * bar. Returns the inset found for the text `Named`, or -1 when no such text is drawn there.
@@ -552,6 +613,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedNamesFitInsetTest,
  * right padding of every slot and border from it up to the scroll box is added (`LearnedFitRightInsetOf`), which is a
  * lower bound of the gap between that box's right edge and the scroll bar's left edge. Each must be at least the
  * ruled 24. Prints "INSET".
+ *
+ * AND EVERY PIECE'S GROUND REACHES THE BAR, on both screens' piece lists (`LearnedFitCheckGrounds`): the inset is taken
+ * inside the ground, so a chosen piece's ground keeps the list's whole width. Ruled after run 4's mock comparison found
+ * the chosen piece's ground 24 px narrower while the pieces' list carried the inset on its slot.
  */
 bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 {
@@ -601,6 +666,9 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	}
 	LearnedFitCheckList(*this, Forge, TEXT("the forge's Learned tab"), TEXT("ActionScroll"));
 	LearnedFitCheckList(*this, Forge, TEXT("the forge's Learned tab"), TEXT("PieceScroll"));
+	const int32 ForgeGrounds = LearnedFitCheckGrounds(*this, Forge, TEXT("the forge's Learned tab"), TEXT("PieceScroll"));
+	TestTrue(FString::Printf(TEXT("set-up: the forge's slot pieces' grounds were checked (%d)"), ForgeGrounds),
+			 ForgeGrounds > 0);
 
 	// ---- the merchant's screen, a piece chosen on Sell ----------------------------------------------------------
 	UCataclysmMerchantWidget* Merchant = CreateWidget<UCataclysmMerchantWidget>(Scene.World, MerchantClass);
@@ -613,6 +681,10 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	Merchant->Refresh();
 	Merchant->ClickPieceForTests(0);
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("PieceScroll"));
+	const int32 MerchantGrounds =
+		LearnedFitCheckGrounds(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("PieceScroll"));
+	TestTrue(FString::Printf(TEXT("set-up: the merchant's pieces' grounds were checked (%d)"), MerchantGrounds),
+			 MerchantGrounds > 0);
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("InfoScroll"));
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("CardScroll"));
 	return true;

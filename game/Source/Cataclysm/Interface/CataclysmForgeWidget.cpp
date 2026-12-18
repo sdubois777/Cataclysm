@@ -82,11 +82,16 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
-	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18): the pieces, the card and the actions, each its scroll box's one
-	// child. Here rather than in `NativeConstruct`, which a test's screen never receives.
-	UCataclysmForgeLayout::InsetFromScrollBar(PieceBox);
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE CARD takes it on its scroll-box slot: it has no ground that
+	// should reach the bar. THE PIECES AND THE ACTIONS take it row by row, a piece and an action row inside their ground
+	// and a heading, a line or a text on its own slot, so a chosen row's ground keeps the list's whole width (the mock
+	// comparison of run 4 found the chosen piece's 24 px narrower while the lists carried it). Their own slots are set to
+	// none, for a screen generated while they carried it. The column header over the actions takes it as the rows'
+	// columns do. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
-	UCataclysmForgeLayout::InsetFromScrollBar(ActionBox);
+	UCataclysmForgeLayout::SetRightPadding(ActionBox, 0.0f);
+	UCataclysmForgeLayout::InsetFromScrollBar(ActionHeader, CataclysmCraftingLook::ActionPaddingXPx);
 
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
 	const UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
@@ -318,6 +323,7 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 			Words.Left = UCataclysmForgeLayout::LearnedSlotsHeading();
 			Heading->SetLine(Words);
 			PieceBox->AddChild(Heading);
+			UCataclysmForgeLayout::InsetFromScrollBar(Heading);
 		}
 		// `ItemSlot`, NOT `Slot`: a widget's own `Slot` member is the panel slot it sits in, and a local of that name
 		// hides it (tools/tests/test_no_local_hides_a_class_member.py).
@@ -352,6 +358,7 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 				Words.Left = UCataclysmForgeLayout::PieceHeading(Entry.Target.bWorn);
 				Heading->SetLine(Words);
 				PieceBox->AddChild(Heading);
+				UCataclysmForgeLayout::InsetFromScrollBar(Heading);
 			}
 		}
 		if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
@@ -733,7 +740,7 @@ void UCataclysmForgeWidget::BuildActionButtons()
 				{
 					LineSlot->SetHorizontalAlignment(HAlign_Fill);
 					LineSlot->SetPadding(FMargin(0.0f, Each.Kind == ECataclysmCraftLineKind::Heading ? Look::HeadingGapPx : 0.0f,
-												 0.0f, 0.0f));
+												 Look::ScrollTextInsetPx, 0.0f));
 				}
 			}
 		}
@@ -799,7 +806,10 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Placed))
 		{
 			RowSlot->SetHorizontalAlignment(HAlign_Fill);
-			RowSlot->SetPadding(FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, 0.0f, bLine ? 0.0f : Look::RowGapPx));
+			// THE INSET FROM THE SCROLL BAR ON EVERY ROW BUT AN ACTION ROW, which keeps it inside its ground (2026-12-18).
+			const float RightPx = Made->IsA<UCataclysmCraftActionRow>() ? 0.0f : Look::ScrollTextInsetPx;
+			RowSlot->SetPadding(
+				FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx, bLine ? 0.0f : Look::RowGapPx));
 		}
 	}
 }

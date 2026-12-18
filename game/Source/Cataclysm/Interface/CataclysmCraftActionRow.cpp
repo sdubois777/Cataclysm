@@ -72,6 +72,9 @@ void UCataclysmCraftActionRow::RefreshDisplay()
 {
 	namespace Look = CataclysmCraftingLook;
 	Super::RefreshDisplay();
+	// THE WORDS AND COLUMNS KEPT CLEAR OF THE SCROLL BAR, INSIDE THE GROUND, which keeps the list's whole width
+	// (2026-12-18). The column header over the rows takes the same (`UCataclysmForgeWidget::RefreshDisplay`).
+	UCataclysmForgeLayout::InsetFromScrollBar(RowLines, Look::ActionPaddingXPx);
 
 	// THE WORDS IN THE INK, chosen or not, as the mocks draw them: the waiting row is marked by its ground. GREYED, with
 	// its columns, when the action cannot be done now (`.act.off`); the columns are otherwise the material colour.

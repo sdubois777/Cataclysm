@@ -386,7 +386,10 @@ def make_craft_piece():
 
     row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
     align(row, horizontal=H_FILL, vertical=V_FILL)
-    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y)
+    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`) INSIDE THE GROUND, after the piece's own padding: the words
+    # end that far before the bar while the chosen piece's ground keeps the list's whole width (2026-12-18).
+    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X + spec.SCROLL_TEXT_INSET,
+        spec.PIECE_PADDING_Y)
     name = add(blueprint, unreal.TextBlock, "ChoiceLabel", "PieceRow")
     style_text(name, "Quality Helm", spec.FONT_PX["row"], "ink")
     fill(name)
@@ -435,7 +438,8 @@ def make_craft_action_row():
 
     lines = add(blueprint, unreal.VerticalBox, "RowLines", "RowStack")
     align(lines, horizontal=H_FILL, vertical=V_FILL)
-    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X, 0.0)
+    # THE INSET FROM THE SCROLL BAR INSIDE THE GROUND, as a piece's (2026-12-18).
+    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X + spec.SCROLL_TEXT_INSET, 0.0)
     columns = add(blueprint, unreal.HorizontalBox, "RowColumns", "RowLines")
     pad(columns, bottom=spec.ACTION_PADDING_Y)
     words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "RowColumns")
@@ -607,7 +611,8 @@ def card_column(blueprint):
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
     # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`), on the slot, so it holds on the Learned tab too, where the
-    # C++ takes the card's own padding away. Every list in a scroll box below takes it the same way.
+    # C++ takes the card's own padding away. The card, the merchant's lines and the grey notes have no ground that should
+    # reach the bar and take it this way; the pieces and the action rows take it inside their ground (2026-12-18).
     pad(card, right=spec.SCROLL_TEXT_INSET)
     card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
@@ -680,7 +685,9 @@ def make_crafting_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
-    pad(add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll"), right=spec.SCROLL_TEXT_INSET)
+    # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
+    # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
+    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
     stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
     pad(stones, top=spec.HEADING_MARGIN_TOP)
@@ -706,7 +713,9 @@ def make_crafting_screen():
     gap = add(blueprint, unreal.SizeBox, "ActionsGap", "ActionsColumn")
     gap.set_height_override(float(spec.COLUMN_PADDING_TOP))
     header = add(blueprint, unreal.HorizontalBox, "ActionHeader", "ActionsColumn")
-    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X, bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
+    # ITS RIGHT AS THE ROWS' COLUMNS', which end the inset from the scroll bar before it (2026-12-18).
+    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X + spec.SCROLL_TEXT_INSET,
+        bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
     head_px, spacing = spec.FONT_PX["action_header"], spec.ACTION_HEADER_LETTER_SPACING
     action_words, material_words, gold_words, days_words = spec.ACTION_HEADER_WORDS
     head = add(blueprint, unreal.TextBlock, "ActionHeaderAction", "ActionHeader")
@@ -724,7 +733,9 @@ def make_crafting_screen():
                head_px, right=True, letter_spacing=spacing)
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
-    pad(add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll"), right=spec.SCROLL_TEXT_INSET)
+    # NO INSET ON THE ACTIONS' SLOT: each action row takes it inside its ground (`make_craft_action_row`) and every
+    # other row on its own slot (the C++), so a waiting row's ground keeps the list's whole width (2026-12-18).
+    add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     # THE PREVIEW (`.preview`), as the merchant's: the chosen action and what it does, its residue and its cost, a grey
@@ -764,7 +775,9 @@ def make_merchant_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
-    pad(add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll"), right=spec.SCROLL_TEXT_INSET)
+    # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
+    # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
+    add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
     quiet(blueprint, "ListNote", "PieceScroll", inset=spec.SCROLL_TEXT_INSET)
 
     # 2. THE CARD, as the forge's.

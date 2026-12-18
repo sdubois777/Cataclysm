@@ -409,11 +409,15 @@ public:
 
 	/**
 	 * THE INSET FROM THE SCROLL BAR (`CataclysmCraftingLook::ScrollTextInsetPx`, 2026-12-18): sets the right padding of
-	 * `ScrollChild`'s scroll-box slot to the inset plus `OwnRightPx`, the widget's own padding at that side, and keeps
-	 * its other three sides. Both screens call it for each widget their scroll boxes hold, every refresh, so the inset
-	 * holds on a screen whose Blueprint was generated before it. Nothing for a widget not in a scroll box.
+	 * `Widget`'s slot to the inset plus `OwnRightPx`, the widget's own padding at that side, and keeps its other three
+	 * sides (`SetRightPadding`). The screens and the rows call it every refresh, so the inset holds on a screen whose
+	 * Blueprints were generated before it.
 	 */
-	static void InsetFromScrollBar(UWidget* ScrollChild, float OwnRightPx = 0.0f);
+	static void InsetFromScrollBar(UWidget* Widget, float OwnRightPx = 0.0f);
+
+	/** Sets the right padding of `Widget`'s slot, in a scroll box, a vertical or horizontal box or an overlay, and keeps
+	 *  the other three sides. Nothing for a widget in any other slot, or in none. */
+	static void SetRightPadding(UWidget* Widget, float RightPx);
 
 	/**
 	 * A WEAPON'S DAMAGE TYPES FOR THE ITEM CARD, the one part of the forge's old sentence under the card that nothing
