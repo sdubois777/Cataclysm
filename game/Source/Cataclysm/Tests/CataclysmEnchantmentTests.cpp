@@ -1185,6 +1185,13 @@ bool FCataclysmEnchantmentDrawbackIsNeverMilder::RunTest(const FString&)
 	// be at or below the benefit's. Weight 1 benefit takes a weight 1 drawback
 	// only; weight 4 takes anything.
 	//
+	// ONE RULED EXCEPTION THESE DRAWS DO NOT REACH. Since 2026-12-17 a drawback
+	// comes from the nearest band above when none at or below is left (Q4 of
+	// slot-specific enchantments; `ADrawbackComesFromTheNearestBand...` tests
+	// it). A weapon holds 2 ordinary weight 1 drawbacks and gloves 3, so that
+	// needs three or four ordinary weight 1 benefits on one piece, about 0.6% a
+	// pair on a weapon: these seeded draws never come close.
+	//
 	// THIS IS THE TEST THE INDEPENDENT DRAW COULD NOT PASS. The two halves used
 	// to be drawn on their own tables with nothing relating them, so a weight 1
 	// benefit came with a milder drawback 99.2% of the time -- this fails on the
