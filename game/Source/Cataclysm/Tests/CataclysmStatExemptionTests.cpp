@@ -10424,6 +10424,50 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_skill_uses_itself_when_ready` and `ultimate_uses_itself_when_ready` (D1-4, D2-1, the new-code
+	 * drawbacks' slice 3, 2026-12-18), read by `UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself`. Each
+	 * flag, held flat at 1, makes its own slot use itself and not the other.
+	 */
+	void ProbeSlotUsesItself(FAutomationTestBase& Test, const TCHAR* Stat, ECataclysmAbilitySlot Own,
+							 ECataclysmAbilitySlot Other)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Test.TestFalse(FString::Printf(TEXT("%s not held: its slot does not use itself"), Stat),
+					   Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Own));
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::GearAffix;
+		Flat.Value = 1.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so held its slot uses itself"), Stat),
+					  Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Own));
+		Test.TestFalse(FString::Printf(TEXT("and %s makes no other slot use itself"), Stat),
+					   Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Other));
+	}
+
+	void ProbeMovementSkillUsesItself(FAutomationTestBase& Test)
+	{
+		ProbeSlotUsesItself(Test, UCataclysmAbilitySystemComponent::MovementSkillUsesItselfStat,
+							ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate);
+	}
+
+	void ProbeUltimateUsesItself(FAutomationTestBase& Test)
+	{
+		ProbeSlotUsesItself(Test, UCataclysmAbilitySystemComponent::UltimateUsesItselfStat,
+							ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement);
+	}
+
+	/**
 	 * `skill_cost_paid_from_health`, read by `UCataclysmGameplayAbility::CostPool`.
 	 * Issue #2228. Granted under `health_below` 50, as the one row that states it
 	 * is: a cost comes out of mana at full health and out of health below half,
@@ -20571,6 +20615,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("same_skill_twice_refused"), &ProbeSameSkillTwiceRefused},
 			{TEXT("aim_offset_degrees"), &ProbeAimOffsetDegrees},
 			{TEXT("skill_cost_paid_from_health_when_short"), &ProbeCostPaidFromHealthWhenShort},
+			{TEXT("movement_skill_uses_itself_when_ready"), &ProbeMovementSkillUsesItself},
+			{TEXT("ultimate_uses_itself_when_ready"), &ProbeUltimateUsesItself},
 			{TEXT("healing_received"), &ProbeHealingReceived},
 			{TEXT("health_recovered_only_from_leech"), &ProbeHealthRecoveredOnlyFromLeech},
 			{TEXT("healing_received_over_time"), &ProbeHealingReceivedOverTime},

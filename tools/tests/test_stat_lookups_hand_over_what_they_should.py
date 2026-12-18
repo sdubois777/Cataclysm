@@ -1368,6 +1368,11 @@ INVENTORY = {
      'FName(EnergyShieldProtectsManaStat), FGameplayTagContainer(), 0.0f'):
         "'Your energy shield protects your mana', a flag about the character, asked for a blow, a cost and a drain "
         'alike',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(Flag), FGameplayTagContainer(), 0.0f'):
+        'the flags that make the movement skill or the ultimate use itself when '
+        'ready, asked once a frame by the controller about the character and '
+        'not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
         "Cast from Ward's flag, asked when a cost is weighed against the pools, "

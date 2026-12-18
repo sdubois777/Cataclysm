@@ -172,6 +172,107 @@ The pile test printed the debt in the Solo Self-Found case: 100 still owed with 
 
 ---
 
+## 2026-12-18 — A skill knows when it is ready to use: the movement skill and the ultimate can use themselves, and a health loss can be counted per ready skill (new-code drawbacks slice 3)
+
+**Affects:** `UCataclysmAbilitySystemComponent` (`IsReadyToUse`, `CountSkillsReady`, `HoldsTheSlotThatUsesItself`,
+`SkillTrapMayBePlacedNow`, `SkillGadgetMayBePlacedNow`, `ApplyPoolAction`), `ACataclysmPlayerController`
+(`AutomaticUseIsAllowed`, `UseWhatUsesItselfWhenReady`, `PlayerTick`), `FCataclysmPoolAction` (`Scale`, `ScaleStep`,
+`ScaleMaxSteps`), `FCataclysmStatConditions::SkillsReady`, the scale `ECataclysmStatScale::PerSkillReady`
+(`skills_ready`), the pool-action builder in `CataclysmItem.cpp`, `tools/generate_datatables.py`
+(`refuse_skills_ready_off_a_timed_pool_action`, and a scale no longer refused on a pool action), and two stats with no
+attribute: `movement_skill_uses_itself_when_ready` and `ultimate_uses_itself_when_ready`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is three of them:
+- D1-4 "Your movement skill uses itself whenever it is ready";
+- D2-1 "Your ultimate uses itself as soon as it is ready";
+- D2-6 "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills that is ready to use".
+
+**No workbook rows in this slice**, as in slice 1: each test gives the character the stat or the pool action by hand,
+and the rows of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "ready to use" means | A press would start a use of the skill now: the cost is covered, no cooldown runs, the slot is not locked or waiting a charge delay, no skill in use holds it, and the skill's own activation test passes. **Placing a trap or a gadget is a use; moving a gadget already placed is not.** So a trap slot is ready when its press would place a trap, through one check the press and the ready test share (`SkillTrapMayBePlacedNow`), and a gadget slot is ready when there is room to place a gadget. The same definition counts for D2-6's ready count | The coordinating session's ruling Q3, and its trap and gadget ruling of 2026-12-18, which accepted this slice's recommendation |
+| "Your skills" | The six skill slots: Heavy, Special, Support, Aura, Ultimate and Movement. The basic attack is never ready, because it is not one of your skills | Ruling Q1 |
+| A switched-on aura | Not ready: a press would switch it off, which starts no use | Ruling Q3 |
+| A skill refused as the same skill twice (D1-2, slice 1) | Not ready, so it neither uses itself nor counts for D2-6 | The ready test asks the skill's own activation test, which holds slice 1's refusal |
+| When a skill uses itself | Each frame, when the character holds the row, the slot is ready, and automatic use is allowed: in a dungeon, not paused, with no full screen open, alive and not stunned. The controller presses the slot's key for the player and lets it go on the next frame, so the use goes through the same path as a key press | Ruling Q2 |
+| Where the ready count is known | Only where a pool action scaled by `skills_ready` is applied (`ApplyPoolAction`). Whether a skill is ready asks its activation test, which asks the character's stats, which are judged against the conditions; counting the ready skills among the conditions would call itself without end. So `skills_ready` is refused by the generator on every row but a timed pool action | This slice's finding, reported to and accepted by the coordinating session, which ordered the refusal |
+| A scale on a pool action | Allowed in general now. The row's scale, step and cap are copied onto the pool action and the amount is multiplied by them as a stat's value is. Until this slice the generator refused a scale on a pool action because the game dropped it | The coordinating session's ruling Q-A, "yes, a scale on pool actions in general" |
+| D2-6's health loss | A loss of the maximum's share for each ready skill, every 5 seconds of a fight. It stops at 1 health: the test takes 400 from 150 and leaves 1 | The row's sentence. This slice adds no floor; the one the test measures was already in the game |
+
+### Evidence
+
+Measured on 2026-12-18 in the window the coordinating session gave. Every figure is a line the command printed.
+Slice 1 (`feat/drawbacks-use-record`, #3419) was merged into this branch first, so the window ran both slices'
+tests on one tree.
+
+- Build at `66c9e880f`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- The first narrow run, `python tools/unreal_build.py tests --prefix
+  "Cataclysm.ReadyAndAutoUse.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`, gave `51 tests performed, 48
+  succeeded, 3 failed`. All three failures were wrong expected values in the new tests, and no game code changed:
+  - the Demonic Whip has an aura, Conflagration, which is ready while it is off, so five skills were ready and not four;
+  - the mana costs this test character pays are below the costs `WeaponSkills.csv` states: Heavy 2.3, Special 2.8,
+    Support 7.6, Movement 4.3 and Ultimate 52.2 mana, read from `ManaCostFor` in the test's log;
+  - a Heavy after its own use is held by its swing's end time against the world's clock (`ASkillInUseBlocks`), even
+    once its ability is cancelled, so the repeat test cancels the use and moves the clock 10 seconds on.
+
+  The tests' `Describe` helper now logs each part of the ready check beside the assertions that depend on numbers.
+- The third narrow run, at `e77f188e7`: `51 tests performed, 51 succeeded, 0 failed` (the new group 8 of 8,
+  `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.NewCodeDrawbacks.` 6 of 6), and `Test saves: 0 written and
+  deleted, 0 left behind`.
+- The whole suite at `e77f188e7`: `Tests: 7801 tests performed, 7801 succeeded, 0 failed` and `Test saves: 1473
+  written and deleted, 0 left behind`. 7801 had been predicted, a figure derived rather than measured: 7779, itself
+  derived, + 6 (slice 1) + 8 (the affix rename) + 8 (this slice).
+
+Five guard proofs, run with `prove_cpp_guard` and the prefix `Cataclysm.ReadyAndAutoUse.`. Each changes a condition
+or a value. Each was PROVED: the tests named failed with the break in, and all 8 succeeded once the file was restored
+and rebuilt. Each matched the prediction sent before it ran. Two predictions were corrected before the proofs ran:
+the Fervour break became a multiplication, because adding 1 would have made every skill need Fervour, and the aura
+break was predicted to fail two tests, because the health-loss test counts Demonic's aura.
+
+| Break | Tests that failed with the break in |
+|---|---|
+| Automatic use allowed only outside a dungeon: `return !bInADungeon && !bPaused` | `ASkillMayUseItselfOnlyInADungeonUnpausedWithNoScreenOpenAliveAndNotStunned` |
+| A Fervour cost raised by 2% in `CheckCost`: `FervourCostFor(AbilitySystem) * 1.02f` | `TheUltimateUsesItselfAtFiftyFervourAndNotAtFortyNine` |
+| A switched-off aura counted not ready: `if (!Spec.IsActive() && Cast<UCataclysmAuraSkill>(Instance))` | `ASkillIsReadyWhenAPressWouldUseItNowAndTheBasicAttackNeverIs`, `ATimedHealthLossForEachReadySkillTakesItsShareTimesTheSkillsReadyAndCannotKill` |
+| The count a pool action is scaled by one short: `State.SkillsReady = CountSkillsReady() - 1;` | `ATimedHealthLossForEachReadySkillTakesItsShareTimesTheSkillsReadyAndCannotKill` |
+| A trap slot's ready answer inverted in `IsReadyToUse` only: `return !SkillTrapMayBePlacedNow(Slot);` | `ATrapSlotIsReadyWhenAPressWouldPlaceATrapAndNotOnceItsCooldownRuns` |
+
+Two Python guard proofs, run with `prove_guard` in a `git archive` copy of the branch:
+
+| Break | Tests that failed with the break in |
+|---|---|
+| The generator's refusal looking for another name: `if scale != "skills_ready_":` | `test_any_other_row_naming_it_is_refused` (both cases) and `test_the_refusal_names_the_one_kind_of_row_allowed`, in `test_skills_ready_only_on_a_timed_pool_action.py` |
+| The controller's frame calling the automatic use with the gate inverted: `UseWhatUsesItselfWhenReady(!AutomaticUseIsAllowed(` | `test_the_hook_runs_this_job` for that call, in `test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` |
+
+The second matters because the Unreal tests call `UseWhatUsesItselfWhenReady` directly, and would still pass if the
+frame stopped calling it.
+
+### Not proved
+
+- **Nobody has played it.** Every check is an automated test, and no item can roll these drawbacks yet.
+- An automatic use being held back by slice 1's repeat refusal is not tested on its own. The movement skill and the
+  ultimate both have cooldowns, so straight after an automatic use only the cooldown shows. The test proves that the
+  ready test sees the refusal, and an automatic use and the ready count both go through the ready test.
+- The frame's own call is proved only by reading the source (the Python check above). No automation test runs
+  `PlayerTick` in a dungeon.
+- A gadget slot with room for a second gadget while one already stands is counted ready. Whether a press then places
+  a second gadget, rather than moving the first, is not tested.
+- The rows themselves do not exist yet. Each test gives the character the stat or the pool action directly.
+
+### Left for later
+
+- The workbook rows for the three drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks. That slice's generator run must accept a scale on a pool row (this slice removed the refusal) and keep
+  refusing `skills_ready` anywhere but a timed pool action. `skills_ready` leaves `BUILT_AHEAD_OF_THEIR_ROWS` in
+  `test_every_scale_source_has_a_row_or_is_listed_as_built_ahead.py` with that row.
+
+---
+
 ## 2026-12-18 — Each use of a skill is numbered: a drawback can hold a use to one enemy, refuse the skill used last, and turn its aim by a drawn angle (new-code drawbacks slice 1)
 
 **Affects:** `UCataclysmAbilitySystemComponent` (`BeginAUse`, `MayStrikeInThisUse`, `EnemyStruckInUse`,
