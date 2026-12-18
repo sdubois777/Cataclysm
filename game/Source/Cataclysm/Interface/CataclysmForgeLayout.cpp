@@ -200,14 +200,12 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
 	}
-	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned. Dismantling teaches them (crafting
-	// slice 4), and the list is not drawn here yet: the crafting screen's next slice fills this column from
-	// `UCataclysmForgeCraft::LearnedEnchantmentListFor` (the coordinating session, 2026-12-17). The affixes learned are
-	// listed in the middle column (`LearnedAffixLinesFor`).
+	// LEARNED NEEDS NO PIECE EITHER. Its right column lists the enchantments for the chosen item slot
+	// (`LearnedEnchantmentsOn`), so this reason is shown only when that list is empty: no enchantment table loaded, or
+	// none that can be learned. The affixes learned are listed in the middle column (`LearnedAffixLinesFor`).
 	if (Family == ECataclysmCraftFamily::Learned)
 	{
-		return TEXT("Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here "
-					 "yet.");
+		return TEXT("No enchantment can be learned.");
 	}
 	if (!bHasChosen)
 	{
@@ -1204,4 +1202,31 @@ FString UCataclysmForgeLayout::LearnedNote()
 FString UCataclysmForgeLayout::LearnedFooter()
 {
 	return TEXT("What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own.");
+}
+
+TArray<FCataclysmLearnedEnchantment> UCataclysmForgeLayout::LearnedEnchantmentsOn(
+	const TArray<FCataclysmLearnedEnchantment>& All, const FString& Slot)
+{
+	TArray<FCataclysmLearnedEnchantment> Out;
+	for (const FCataclysmLearnedEnchantment& Each : All)
+	{
+		// AN ENCHANTMENT THAT NAMES NO SLOT may be on any piece, so it is listed for every slot.
+		const bool bOnSlot = Each.SlotTags.IsEmpty()
+			|| Each.SlotTags.ContainsByPredicate([&Slot](const FString& Tag) { return Tag.Equals(Slot, ESearchCase::IgnoreCase); });
+		if (bOnSlot)
+		{
+			Out.Add(Each);
+		}
+	}
+	return Out;
+}
+
+FString UCataclysmForgeLayout::LearnedEnchantmentsHeading(int32 Learned, int32 Of)
+{
+	return FString::Printf(TEXT("ENCHANTMENTS LEARNED (%d OF %d)"), Learned, Of);
+}
+
+FString UCataclysmForgeLayout::UnlearnedEnchantmentsLine(int32 Count)
+{
+	return FString::Printf(TEXT("%d not learned: dismantle a piece that has one"), Count);
 }
