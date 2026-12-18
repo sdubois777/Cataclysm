@@ -40,6 +40,21 @@ namespace CataclysmCraftTabNames
  */
 namespace CataclysmCraftPieces
 {
+	/** An affix's words as the item card writes them, "+64 to armour", without the tier the tool tip ends with. The
+	 *  action rows name the affix with the same words (crafting screen slice 2b). */
+	FString AffixWordsOf(const FCataclysmRolledAffix& Rolled, const FCataclysmItem& Item, const UDataTable* BaseTable,
+						 const UDataTable* AffixTable)
+	{
+		FString Words = UCataclysmItemTooltip::AffixLine(Rolled, Item, BaseTable, AffixTable);
+		// THE TIER ONCE, AT THE RIGHT: the tool tip's line ends with it, and the note says it again with the roll.
+		const FString TierWords = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
+		if (Words.EndsWith(TierWords))
+		{
+			Words.LeftChopInline(TierWords.Len());
+		}
+		return Words.IsEmpty() ? Rolled.Affix.ToString() : Words;
+	}
+
 	ECataclysmRarity RarityOf(const FCataclysmItem& Item)
 	{
 		// EVERYDAY FOR A PIECE NO RARITY DESCRIBES, the fallback the inventory screen draws with (`RarityOfCarried`).
@@ -362,7 +377,7 @@ FString UCataclysmForgeLayout::StonesLine(const UCataclysmInventoryComponent* In
 
 FString UCataclysmForgeLayout::CombineButtonText(int32 Level)
 {
-	return FString::Printf(TEXT("Combine two +%d stones into one +%d"), Level, Level + 1);
+	return FString::Printf(TEXT("2 x Stone +%d into one +%d"), Level, Level + 1);
 }
 
 FName UCataclysmForgeLayout::UpgradeButtonName()
@@ -414,8 +429,7 @@ TArray<FCataclysmForgeSocketAction> UCataclysmForgeLayout::SocketActionsFor(cons
 			Action.Gem = Socket.Gem;
 			Action.Rarity = Socket.GemRarity;
 			Action.ButtonName = FName(*FString::Printf(TEXT("Unsocket_%d"), Index));
-			Action.Label = FString::Printf(TEXT("Unsocket %s (%s) from socket %d"), *UCataclysmGems::NameOf(Socket.Gem),
-										   *UCataclysmGems::RarityName(Socket.GemRarity), Index + 1);
+			Action.Label = FString::Printf(TEXT("Unsocket %s from %d"), *UCataclysmGems::NameOf(Socket.Gem), Index + 1);
 			continue;
 		}
 		if (Inventory == nullptr)
@@ -443,7 +457,7 @@ TArray<FCataclysmForgeSocketAction> UCataclysmForgeLayout::SocketActionsFor(cons
 			const FString Type = bFitsAnyGem || Socket.Type == ECataclysmSocketType::Any
 				? FString(TEXT("any gem"))
 				: UCataclysmGems::SocketTypeName(Socket.Type);
-			Action.Label = FString::Printf(TEXT("Socket %s (%s) into socket %d (%s)"), *UCataclysmGems::NameOf(Carried.Gem),
+			Action.Label = FString::Printf(TEXT("Socket %s (%s) into %d %s"), *UCataclysmGems::NameOf(Carried.Gem),
 										   *UCataclysmGems::RarityName(Carried.GemRarity), Index + 1, *Type);
 		}
 	}
@@ -576,14 +590,18 @@ TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const 
 	{
 		return Out;
 	}
+	// EACH ROW NAMES ITS AFFIX AS THE CARD DOES, "Reroll: +64 to armour", the mocks' words (crafting screen slice 2b).
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	for (int32 Index = 0; Index < Item.Affixes.Num(); ++Index)
 	{
 		const FCataclysmRolledAffix& Rolled = Item.Affixes[Index];
+		const FString Words = CataclysmCraftPieces::AffixWordsOf(Rolled, Item, BaseTable, AffixTable);
 		FCataclysmForgeAffixAction& Reroll = Out.AddDefaulted_GetRef();
 		Reroll.Craft = ECataclysmForgeAffixCraft::RerollValue;
 		Reroll.Affix = Index;
 		Reroll.ButtonName = FName(*FString::Printf(TEXT("RerollAffix_%d"), Index));
-		Reroll.Label = FString::Printf(TEXT("Reroll affix %d"), Index + 1);
+		Reroll.Label = FString::Printf(TEXT("Reroll: %s"), *Words);
 		// NO PERFECTING OF A ROLL AT THE TOP, AND NO UPGRADE AT TIER 7, as the rule refuses them.
 		if (Rolled.Roll < 1.0f)
 		{
@@ -591,7 +609,7 @@ TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const 
 			Perfect.Craft = ECataclysmForgeAffixCraft::PerfectRoll;
 			Perfect.Affix = Index;
 			Perfect.ButtonName = FName(*FString::Printf(TEXT("PerfectAffix_%d"), Index));
-			Perfect.Label = FString::Printf(TEXT("Perfect affix %d"), Index + 1);
+			Perfect.Label = FString::Printf(TEXT("Perfect: %s"), *Words);
 		}
 		if (Rolled.Tier < UCataclysmItemValues::MaxAffixTier)
 		{
@@ -599,10 +617,18 @@ TArray<FCataclysmForgeAffixAction> UCataclysmForgeLayout::AffixActionsFor(const 
 			Raise.Craft = ECataclysmForgeAffixCraft::UpgradeTier;
 			Raise.Affix = Index;
 			Raise.ButtonName = FName(*FString::Printf(TEXT("RaiseAffix_%d"), Index));
-			Raise.Label = FString::Printf(TEXT("Raise affix %d to tier %d"), Index + 1, Rolled.Tier + 1);
+			Raise.Label = FString::Printf(TEXT("Raise tier: %s, %d to %d"), *Words, Rolled.Tier, Rolled.Tier + 1);
 		}
 	}
 	return Out;
+}
+
+FString UCataclysmForgeLayout::AffixWordsFor(const FCataclysmItem& Item, int32 Index)
+{
+	return Item.Affixes.IsValidIndex(Index)
+		? CataclysmCraftPieces::AffixWordsOf(Item.Affixes[Index], Item, UCataclysmItemModifiers::LoadBaseTable(),
+											 UCataclysmDropRoll::LoadAffixTable())
+		: FString();
 }
 
 bool UCataclysmForgeLayout::AffixActionForButton(FName ButtonName, const TArray<FCataclysmForgeAffixAction>& Shown,
@@ -637,13 +663,16 @@ FName UCataclysmForgeLayout::AddAffixButtonName()
 TArray<FCataclysmForgeAffixChangeAction> UCataclysmForgeLayout::ShiftActionsFor(const FCataclysmItem& Item)
 {
 	TArray<FCataclysmForgeAffixChangeAction> Out;
+	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	for (int32 Index = 0; !Item.Base.IsNone() && Index < Item.Affixes.Num(); ++Index)
 	{
 		FCataclysmForgeAffixChangeAction& Shift = Out.AddDefaulted_GetRef();
 		Shift.bShift = true;
 		Shift.Affix = Index;
 		Shift.ButtonName = FName(*FString::Printf(TEXT("ShiftAffix_%d"), Index));
-		Shift.Label = FString::Printf(TEXT("Shift affix %d"), Index + 1);
+		Shift.Label = FString::Printf(TEXT("Shift: %s"),
+									  *CataclysmCraftPieces::AffixWordsOf(Item.Affixes[Index], Item, BaseTable, AffixTable));
 	}
 	return Out;
 }
@@ -743,9 +772,8 @@ TArray<FCataclysmForgeOptionAction> UCataclysmForgeLayout::OptionActionsFor(cons
 	}
 	if (StabilizersHeld > 0 || Options.bChaosStabilizer)
 	{
-		Out.Add({StabilizerButtonName(), FString::Printf(TEXT("Chaos Stabilizer: %s (%d held)"),
-														 Options.bChaosStabilizer ? TEXT("on") : TEXT("off"),
-														 FMath::Max(0, StabilizersHeld))});
+		// ON OR OFF IS THE ROW'S GROUND, as a waiting craft's is; the held count is its material column (slice 2b).
+		Out.Add({StabilizerButtonName(), TEXT("Use a Chaos Stabilizer (halves this craft's residue)")});
 	}
 	if (ShardsHeld > 0 || Options.TaintedShards > 0)
 	{
@@ -754,8 +782,7 @@ TArray<FCataclysmForgeOptionAction> UCataclysmForgeLayout::OptionActionsFor(cons
 	}
 	if (Item.Residue > 0.0f)
 	{
-		Out.Add({CleanseButtonName(), FString::Printf(TEXT("Cleanse half the residue (%d Purified Essence held)"),
-													  FMath::Max(0, EssenceHeld))});
+		Out.Add({CleanseButtonName(), TEXT("Cleanse half the residue")});
 	}
 	return Out;
 }
@@ -884,7 +911,7 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 		Imprint.bImprint = true;
 		Imprint.Index = INDEX_NONE;
 		Imprint.ButtonName = FName(TEXT("Imprint"));
-		Imprint.Label = TEXT("Imprint an enchantment");
+		Imprint.Label = TEXT("Imprint a random enchantment");
 	}
 	// A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT THAT IS NOT A SET'S: a set's drawback is the set's own.
 	for (int32 Index = 0; Index < Item.Enchantments.Num(); ++Index)
@@ -903,7 +930,12 @@ TArray<FCataclysmForgeEnchantmentAction> UCataclysmForgeLayout::EnchantmentActio
 		Change.Index = Index;
 		Change.Named = Lines.IsValidIndex(0) ? Lines[0] : Pair.Positive.ToString();
 		Change.ButtonName = FName(*FString::Printf(TEXT("ChangeDrawback_%d"), Index));
-		Change.Label = FString::Printf(TEXT("Change the drawback of %s"), *Change.Named);
+		// THE DRAWBACK'S OWN LINE, "Change -5% armour", as the mocks name it; the benefit when it has no drawback line.
+		const FString Drawback = Lines.IsValidIndex(1) ? Lines[1] : FString();
+		const FString Prefix = UCataclysmItemTooltip::DrawbackPrefix;
+		Change.Label = FString::Printf(TEXT("Change %s"),
+									   Drawback.StartsWith(Prefix) ? *Drawback.RightChop(Prefix.Len())
+																   : (Drawback.IsEmpty() ? *Change.Named : *Drawback));
 	}
 	return Out;
 }
@@ -1007,9 +1039,8 @@ TArray<FCataclysmForgeGemCombineAction> UCataclysmForgeLayout::GemCombineActions
 		Action.Gem = Carried.Gem;
 		Action.Rarity = Carried.GemRarity;
 		Action.ButtonName = FName(*FString::Printf(TEXT("CombineGem_Cell_%d"), Cell));
-		Action.Label = FString::Printf(TEXT("Combine two %s (%s) into one %s (%s), %d held"), *Name,
-									   *UCataclysmGems::RarityName(Carried.GemRarity), *Name,
-									   *UCataclysmGems::RarityName(Next), Carried.Quantity);
+		Action.Label = FString::Printf(TEXT("2 x %s (%s) into one %s"), *Name, *UCataclysmGems::RarityName(Carried.GemRarity),
+									   *UCataclysmGems::RarityName(Next));
 	}
 	return Out;
 }
@@ -1073,17 +1104,7 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
 	{
-		FString Words = UCataclysmItemTooltip::AffixLine(Rolled, Item, BaseTable, AffixTable);
-		// THE TIER ONCE, AT THE RIGHT: the tool tip's line ends with it, and the note says it again with the roll.
-		const FString TierWords = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
-		if (Words.EndsWith(TierWords))
-		{
-			Words.LeftChopInline(TierWords.Len());
-		}
-		if (Words.IsEmpty())
-		{
-			Words = Rolled.Affix.ToString();
-		}
+		const FString Words = AffixWordsOf(Rolled, Item, BaseTable, AffixTable);
 		Card.Lines.Add(Line(Words, FString::Printf(TEXT("tier %d, roll %d%%"), Rolled.Tier,
 												   UCataclysmForge::RollPercent(Rolled.Roll))));
 	}
@@ -1233,7 +1254,15 @@ FString UCataclysmForgeLayout::UnlearnedEnchantmentsLine(int32 Count)
 
 FString UCataclysmForgeLayout::RowMaterialText(const FCataclysmForgeRowCost& Cost)
 {
-	if (!Cost.bCosted || Cost.Material.IsNone())
+	if (!Cost.bCosted)
+	{
+		return FString();
+	}
+	if (!Cost.MaterialWords.IsEmpty())
+	{
+		return FString::Printf(TEXT("%s (%d)"), *Cost.MaterialWords, Cost.MaterialHeld);
+	}
+	if (Cost.Material.IsNone())
 	{
 		return FString();
 	}
@@ -1248,10 +1277,10 @@ FString UCataclysmForgeLayout::RowMaterialText(const FCataclysmForgeRowCost& Cos
 
 FString UCataclysmForgeLayout::RowGoldText(const FCataclysmForgeRowCost& Cost)
 {
-	return Cost.bCosted ? FText::AsNumber(Cost.Gold).ToString() : FString();
+	return !Cost.bCosted ? FString() : !Cost.GoldWords.IsEmpty() ? Cost.GoldWords : FText::AsNumber(Cost.Gold).ToString();
 }
 
 FString UCataclysmForgeLayout::RowDaysText(const FCataclysmForgeRowCost& Cost)
 {
-	return Cost.bCosted ? FString::FromInt(Cost.Days) : FString();
+	return !Cost.bCosted ? FString() : !Cost.DaysWords.IsEmpty() ? Cost.DaysWords : FString::FromInt(Cost.Days);
 }

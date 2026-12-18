@@ -395,7 +395,7 @@ click like any other.
   A dungeon that leaves the map while you are at the forge has resolved and hit its city in those days; clearing
   another dungeon never takes it.
 
-- **Click "Combine two +1 stones into one +2".** Two +1 stones become one +2 for 50 gold, and no day passes. A
+- **Click "2 x Stone +1 into one +2".** Two +1 stones become one +2 for 50 gold, and no day passes. A
   combine costs 50 gold at the lowest rung and twice as much for each rung above it.
 - **In the log:**
 
@@ -415,8 +415,8 @@ two Superb Of Life, and `Cataclysm.GrantGem Gem_Of_The_Viper 3` one Superb Of Th
 - **Hover a gem in the bag.** Its tooltip names it, its rarity and type, its effect at that rarity ("Increases HP by
   25%") and the socket it fits ("Fits a Defense socket").
 - **Click "Forge", then a piece with sockets.** The line under the buttons lists them: "Sockets: Attack socket: empty;
-  Defense socket: empty". Each empty socket offers every carried gem that fits it: "Socket Of Life (Superb) into socket
-  2 (Defense)". A gem of another type is not offered for that socket.
+  Defense socket: empty". Each empty socket offers every carried gem that fits it: "Socket Of Life (Superb) into 2
+  Defense". A gem of another type is not offered for that socket.
 - **Click it.** The line asks first: "Press again to socket Of Life (Superb) into the Defense socket: one Jeweler's
   Setting Agent, 510 gold, residue 52 to 57, 1 day of the run." Click it again. The piece's sockets now show "Defense socket: Of
   Life (Superb)", one Of Life and one Setting Agent are gone, and a day passes. Worn, the character sheet's maximum
@@ -425,7 +425,7 @@ two Superb Of Life, and `Cataclysm.GrantGem Gem_Of_The_Viper 3` one Superb Of Th
 
   `PLAY LOOP: socketed Of Life (Superb) into the Defense socket of Everyday Helm for 510 gold; residue 52 to 57; it cost 1 day, day 26 to day 27`
 
-- **Click "Unsocket Of Life (Superb) from socket 2"**, twice. One Dismantling Dust and 535 gold are used, Of Life is
+- **Click "Unsocket Of Life from 2"**, twice. One Dismantling Dust and 535 gold are used, Of Life is
   back in the bag, and a day passes. With no Dust it says "Unsocketing a gem takes Dismantling Dust; 0 held." and nothing moves.
 - **In the log:**
 
@@ -451,7 +451,7 @@ often from a Boss (3.4% a kill) or a Cataclysm Boss (8.2%) than from a Common cr
 
 At the forge (step 16), each gem stack the bag holds below Cataclysmic has a button (issue #46, slice G6).
 
-- **Click "Combine two Of Rot (Everyday) into one Of Rot (Quality), 2 held".** It is done on one press, as a stone
+- **Click "2 x Of Rot (Everyday) into one Quality".** It is done on one press, as a stone
   combine is: two Everyday Of Rot leave the bag, one Quality Of Rot joins it, 50 gold is paid, and no day passes. A gem
   combine costs what a stone combine of the same rung costs (issue #2830): 50 gold for Everyday, 100 for Quality, and
   so on, doubling.
@@ -500,9 +500,9 @@ crafting material drop in 8), a Potency Crystal uncommon (about 1 in 27) and a P
 
 - **The piece's detail lists its affixes**, numbered from 1, each as its tool tip reads it, with its tier and its roll:
   "Affixes: 1. +3 to evasion (tier 2), roll 50 percent; 2. +40 to armor (tier 4), roll 25 percent".
-- **Each affix has up to three buttons**: "Reroll affix 1", "Perfect affix 1" while its roll is below 100 percent, and
-  "Raise affix 1 to tier 3" while its tier is below 7.
-- **Click "Reroll affix 1"**, twice. The first press asks: "Press again to reroll affix 1: one Corrupted Mote, 450 gold,
+- **Each affix has up to three buttons, each naming the affix as the card does**: "Reroll: +3 to evasion", "Perfect:
+  +3 to evasion" while its roll is below 100 percent, and "Raise tier: +3 to evasion, 2 to 3" while its tier is below 7.
+- **Click "Reroll: +3 to evasion"**, twice. The first press asks: "Press again to reroll affix 1: one Corrupted Mote, 450 gold,
   residue 40 to 42, 0 days of the run; its roll, now 50 percent of tier 2's range, is drawn again and can fall." The
   roll is drawn again anywhere in the tier's range, and the tier stays. Below 100 residue no day passes. **The roll is
   the same if you reload and reroll again on the same day**: it is drawn from the piece and the run's day.
@@ -510,12 +510,12 @@ crafting material drop in 8), a Potency Crystal uncommon (about 1 in 27) and a P
 
   `PLAY LOOP: rerolled affix 1 of Quality Helm for 450 gold, its roll 50 to 11 percent of tier 2; residue 40 to 42; it cost 0 days, day 20 to day 20`
 
-- **Click "Perfect affix 1"**, twice: one Primal Spark, 50 residue and five days. The roll is 100 percent, always.
+- **Click "Perfect: +3 to evasion"**, twice: one Primal Spark, 50 residue and five days. The roll is 100 percent, always.
 - **In the log:**
 
   `PLAY LOOP: perfected affix 1 of Quality Helm for 2,300 gold, its roll 11 to 100 percent of tier 2; residue 42 to 92; it cost 5 days, day 20 to day 25`
 
-- **Click "Raise affix 2 to tier 5"**, twice: one Potency Crystal, 10 residue and one day for each tier the affix has
+- **Click "Raise tier: +40 to armor, 4 to 5"**, twice: one Potency Crystal, 10 residue and one day for each tier the affix has
   (tier 4: 40 residue, 4 days), and the roll is kept.
 - **In the log:**
 
@@ -545,7 +545,7 @@ Material_Crystal_of_Instability`.
 
   `PLAY LOOP: added Flat block chance at tier 3 to Quality Helm for 450 gold as affix 3, making it Superb; residue 40 to 55; it cost 3 days, day 20 to day 23`
 
-- **Each affix has "Shift affix N"**. Click it twice: "Press again to shift affix 1, Flat evasion, to another stat,
+- **Each affix has "Shift: <the affix>"**. Click it twice: "Press again to shift affix 1, Flat evasion, to another stat,
   keeping tier 2 and its roll: one Crystal of Instability, 525 gold, residue 55 to 70, 1 day of the run; the new stat is
   drawn." The affix becomes another of its prefix or suffix pool, never one the piece already has, at the same tier and
   roll. **It is the same if you reload and shift again on the same day.**
@@ -596,7 +596,7 @@ At the forge (step 16), for a piece chosen (issue #47, slice F3). An Aetherial S
 fewer than four enchantments, Masterful and up, raised to +4 (step 16's upgrade), because the Legendary it becomes needs
 gear level 4. It gives nothing up: since 2026-12-09 an enchantment has a slot of its own.
 
-- **A Masterful piece** has one button, "Imprint an enchantment", and the screen's detail shows "Enchantments (0 of
+- **A Masterful piece** has one button, "Imprint a random enchantment", and the screen's detail shows "Enchantments (0 of
   4)" under its affix list (step 21). A piece with fewer than four affixes (Everyday, Quality, Superb) has none, and
   neither does one holding four enchantments.
 - **The tool tip** of any piece of gear shows "Affixes (n of 4)" above its affixes, and a piece with four affixes or
@@ -612,7 +612,7 @@ gear level 4. It gives nothing up: since 2026-12-09 an enchantment has a slot of
 
 - **Press an imprint button again at +4.** It says "A Mythical piece needs gear level 6, and that piece is +4. Upgrade it
   first." and nothing moves.
-- **Each enchantment** that is not a set's has a button "Change the drawback of Gain 20% increased health". Click it
+- **Each enchantment** that is not a set's has a button "Change <its drawback>", the drawback's own words. Click it
   twice: "Press again to change the drawback of Gain 20% increased health: one Regret Essence, 8,225 gold, residue 185
   to 285, 8 days of the run; a different drawback is drawn at random." The enchantment keeps its benefit and its number,
   and its drawback is a different one, never milder than the benefit.
@@ -627,8 +627,9 @@ material drop in 128), a Tainted Shard uncommon (about 1 in 27) and a Purified E
 1,705), so put some in the bag from the console first: `Cataclysm.GrantMaterial Material_Chaos_Stabilizer`,
 `Cataclysm.GrantMaterial Material_Tainted_Shard 2` and `Cataclysm.GrantMaterial Material_Purified_Essence`.
 
-- **The piece's buttons gain** "Chaos Stabilizer: off (1 held)", "Tainted Shards: 0 of 2 held" and "Cleanse half the
-  residue (1 Purified Essence held)". The first two are one press each: the Stabilizer turns on and off, and each press
+- **The piece's buttons gain** "Use a Chaos Stabilizer (halves this craft's residue)", "Tainted Shards: 0 of 2 held" and
+  "Cleanse half the residue", each with the count held in its material column. The first two are one press each: the
+  Stabilizer turns on and off, its row lifted while on, and each press
   of the Shards asks for one more, back to none after the number held. They apply to whichever craft you press next on
   this piece, and go back to none when you choose another piece.
 - **Turn the Stabilizer on, ask for 1 Shard, and press a craft**, on a piece carrying 250 residue: "Add a socket", say.

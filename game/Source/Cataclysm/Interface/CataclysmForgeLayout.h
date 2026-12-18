@@ -222,6 +222,15 @@ struct FCataclysmForgeRowCost
 	/** The gold and the days of the run it costs, with the options chosen. */
 	int64 Gold = 0;
 	int32 Days = 0;
+
+	/** An option's gold and days as the mocks write them, "+870" and "-"; empty for a craft, whose figures are written
+	 *  from `Gold` and `Days`. */
+	FString GoldWords;
+	FString DaysWords;
+
+	/** A gem's name for a gem combine's material, "Of Life", which is not a row of the materials table; empty for a
+	 *  material, whose name is read from that table. */
+	FString MaterialWords;
 };
 
 /**
@@ -463,6 +472,10 @@ public:
 	 * the gold is, so pressing it says why.
 	 */
 	static TArray<FCataclysmForgeAffixAction> AffixActionsFor(const FCataclysmItem& Item);
+
+	/** Affix `Index` of `Item` in the words the item card and the action rows use, "+64 to armour", read from the
+	 *  shipped tables; empty for no such affix. Crafting screen slice 2b. */
+	static FString AffixWordsFor(const FCataclysmItem& Item, int32 Index);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool AffixActionForButton(FName ButtonName, const TArray<FCataclysmForgeAffixAction>& Shown,

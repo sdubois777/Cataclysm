@@ -1709,10 +1709,6 @@ FName UCataclysmForgeWidget::AddingFor(const FCataclysmForgeAffixChangeAction& A
 FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 {
 	FCataclysmForgeRowCost Cost;
-	if (!bHasChosen)
-	{
-		return Cost;
-	}
 	const auto Costed = [&Cost](const FString& Refusal, FName Material, int32 Count, int32 Held, int64 Gold, int32 Days)
 	{
 		Cost.bCosted = true;
@@ -1725,6 +1721,43 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 		Cost.Days = Days;
 		return Cost;
 	};
+
+	const auto MaterialHeldFor = [this](FName Material)
+	{
+		const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
+		const UCataclysmInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
+		return Inventory ? Inventory->CountOfMaterial(Material) : 0;
+	};
+
+	// A COMBINE'S ROW: the stones or gems of the rung it takes, held, its gold and no day. The words say "2 x", so the
+	// material column names the material and the count held only, as the mocks draw it. Slice 2b.
+	for (const int32 Level : ShownCombineLevels)
+	{
+		if (ButtonName == UCataclysmForgeLayout::CombineButtonNameFor(Level))
+		{
+			const FCataclysmForgeCombine Plan = UCataclysmForgeCraft::CombinePlanFor(Context(), Level);
+			const FString Now = UCataclysmForgeCraft::RefusalNow(Context());
+			return Costed(!Now.IsEmpty() ? Now : (Plan.bPossible ? FString() : Plan.Refusal),
+						  UCataclysmForge::StoneFor(Level), 1, Plan.StonesHeld, Plan.Gold, 0);
+		}
+	}
+	FCataclysmForgeGemCombineAction GemCombine;
+	if (UCataclysmForgeLayout::GemCombineActionForButton(ButtonName, ShownGemCombines, GemCombine))
+	{
+		const FCataclysmForgeGemCombine Plan =
+			UCataclysmForgeCraft::GemCombinePlanFor(Context(), GemCombine.Gem, GemCombine.Rarity);
+		const FString Now = UCataclysmForgeCraft::RefusalNow(Context());
+		Costed(!Now.IsEmpty() ? Now : (Plan.bPossible ? FString() : Plan.Refusal), NAME_None, 1, Plan.GemsHeld,
+			   Plan.Gold, 0);
+		Cost.MaterialWords = UCataclysmGems::NameOf(GemCombine.Gem);
+		return Cost;
+	}
+
+	// EVERY OTHER ROW IS A CRAFT ON THE CHOSEN PIECE; the combines above need none.
+	if (!bHasChosen)
+	{
+		return Cost;
+	}
 
 	// EACH CRAFT'S ROW, BY THE SAME MATCH ITS PRESS USES, costed from the same quote.
 	FCataclysmForgeSocketAction Socketing;
@@ -1768,6 +1801,24 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 		const auto Quote = QuoteEnchantmentWork(EnchantmentWork);
 		return Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
 					  Quote.Effect.Days);
+	}
+	// AN OPTION'S ROW, as the mocks draw it: what it adds to a craft, and the days it takes off ("-" for none). Slice 2b.
+	if (ButtonName == UCataclysmForgeLayout::StabilizerButtonName())
+	{
+		const FName Stabilizer(UCataclysmForge::ChaosStabilizerRow);
+		Costed(FString(), Stabilizer, 1, MaterialHeldFor(Stabilizer),
+			   UCataclysmForgeCraft::StabilizerGoldFor(Context(), ChosenTarget), 0);
+		Cost.GoldWords = TEXT("+") + FText::AsNumber(Cost.Gold).ToString();
+		Cost.DaysWords = TEXT("-");
+		return Cost;
+	}
+	if (ButtonName == UCataclysmForgeLayout::ShardsButtonName())
+	{
+		const FName Shard(UCataclysmForge::TaintedShardRow);
+		Costed(FString(), Shard, 1, MaterialHeldFor(Shard), 0, 0);
+		Cost.GoldWords = TEXT("-");
+		Cost.DaysWords = FString::Printf(TEXT("-%d"), UCataclysmForge::DaysPerTaintedShard);
+		return Cost;
 	}
 	if (ButtonName == UCataclysmForgeLayout::CleanseButtonName())
 	{

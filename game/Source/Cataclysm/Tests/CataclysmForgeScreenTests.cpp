@@ -1145,6 +1145,25 @@ bool FCataclysmForgeScreenActionRowsTest::RunTest(const FString&)
 	TestTrue(TEXT("the waiting row shows its ground"), Waiting != nullptr && Waiting->IsGroundShown());
 	Screen->CancelForTests();
 
+	// THE STONE COMBINE'S ROW, "2 x Stone +1 into one +2": the +1 stones held, and the gold the combine's own plan
+	// charges, with no day. On the Jeweler tab, which holds the combines.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	const FName CombineOne = UCataclysmForgeLayout::CombineButtonNameFor(1);
+	const FCataclysmCraftRow* Combine = Screen->RowsShown().FindByPredicate(
+		[CombineOne](const FCataclysmCraftRow& Each) { return Each.ButtonName == CombineOne; });
+	if (TestNotNull(TEXT("the +1 combine is listed"), Combine))
+	{
+		const FCataclysmForgeCombine Plan = UCataclysmForgeCraft::CombinePlanFor(Scene.World, 1);
+		TestEqual(TEXT("its words"), Combine->Label, FString(TEXT("2 x Stone +1 into one +2")));
+		TestTrue(TEXT("it is costed and can be done"), Combine->Cost.bCosted && Combine->Cost.bPossible);
+		TestEqual(TEXT("it takes the +1 stones"), Combine->Cost.Material, Stone);
+		TestEqual(TEXT("four held"), Combine->Cost.MaterialHeld, 4);
+		TestEqual(TEXT("the plan's gold"), Combine->Cost.Gold, Plan.Gold);
+		TestTrue(TEXT("which is above nothing"), Plan.Gold > 0);
+		TestEqual(TEXT("and no day"), Combine->Cost.Days, 0);
+	}
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+
 	// WITH NO STONE HELD, THE ROW IS GREYED WITH ITS REFUSAL, and the press gives the same refusal.
 	Bag->RemoveMaterial(Stone, 4);
 	Screen->RefreshDisplay();
