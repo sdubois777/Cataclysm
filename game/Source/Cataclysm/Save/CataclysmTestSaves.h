@@ -37,12 +37,26 @@ struct CATACLYSM_API FCataclysmTestSaves
 	static bool IsNoted(const FString& SlotName);
 
 	/**
-	 * Deletes every noted slot that still exists, once its writes in flight finish, and forgets them all. What the end
-	 * of each test runs; public so a test can run it and see what it does.
+	 * Deletes every noted slot that still exists, once the writes in flight to it finish. What the end of each test
+	 * runs; public so a test can run it and see what it does.
+	 *
+	 * ONE WAIT FOR THEM ALL, UP TO `WaitSeconds`, and a `_Previous` or `_Writing` copy waits on its slot's writes, which
+	 * are the ones that make it. A wait longer than `SlowWaitSeconds` is logged with the slots and the seconds.
+	 *
+	 * A SLOT STILL BEING WRITTEN WHEN THE WAIT ENDS STAYS NOTED, and is deleted at a later test's end or the session's,
+	 * rather than forgotten. The slot-enchantments whole run of 2026-12-17 measured why: a test that wrote its run
+	 * record 22 times in 4.4 seconds, on a loaded disk, still had writes queued when the 2-second wait this had then
+	 * gave up, and the four slots they made were left behind.
 	 *
 	 * @return the slots deleted
 	 */
-	static TArray<FString> DeleteWhatTheTestWrote(int32 UserIndex);
+	static TArray<FString> DeleteWhatTheTestWrote(int32 UserIndex, double WaitSeconds = LongestWaitSeconds);
+
+	/** How long a test's end waits for its saves' writes to finish. */
+	static constexpr double LongestWaitSeconds = 10.0;
+
+	/** A wait longer than this is logged, naming the slots and the seconds, so a slow disk can be read from a log. */
+	static constexpr double SlowWaitSeconds = 2.0;
 
 	/**
 	 * What the end of every test runs: `DeleteWhatTheTestWrote`, then the run's "Test saves:" line as it stands, logged

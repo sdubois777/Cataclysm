@@ -115,6 +115,39 @@ The last two had no tags at all, so no rule could place them.
 
 ---
 
+## 2026-12-18 — A test's saves still being written when it ends stay noted and are deleted once the write lands; the test-end clean-up waits up to 10 seconds, once for all of them
+
+**Affects:** `FCataclysmTestSaves::DeleteWhatTheTestWrote` and the session-end summary (`CataclysmTestSaves.cpp`), `FCataclysmSaveStorage::HoldTheWritesForATest` and `ReleaseTheWritesForATest` (new, `WITH_AUTOMATION_TESTS` only), and the new test `Cataclysm.SaveStorage.ASlotStillBeingWrittenWhenATestEndsIsDeletedOnceItLands`.
+
+### Why
+
+The slot-enchantments whole Unreal run of 2026-12-17 passed 7736 of 7736 and left four test saves behind. Its log shows the cause. `TheStarvationCurseStopsAtTenStacksOfEachKind` changes floor 22 times in 4.4 seconds; each change writes the run record durably (two flushed copies and a write-through rename), one after another on the one save queue. The world closed at 06.20.42.103; the clean-up waited its two seconds per slot, gave up at 06.20.44.140 with the slot existing only as `_Writing`, and forgot every noted slot. The queued writes landed afterwards. Two `UnstableDimensions` tests did the same, giving up after 2.17 and 2.09 seconds. The same tests left nothing when run alone, and nothing in the slice 2b whole run: it happens only when the disk is slow. **The disk load at that time may have come from the coordinating session's child's own Python runs (a 19 MB rewrite of this file and a 6.6-minute test run overlapped the leaks); that is unproven.**
+
+The same code had a second fault: a `_Previous` or `_Writing` copy is noted under its own name, and writes in flight are known by the slot they were asked for, so the clean-up did not wait at all before deleting a copy.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| How long a test's end waits | Once for all its noted slots, up to 10 seconds (`LongestWaitSeconds`), not 2 seconds per slot | The coordinating session, 2026-12-18 |
+| A copy | Waits on its slot's writes | The plan, accepted |
+| A slot still being written when the wait ends | Stays noted; the next test's end, or the session's end, deletes it. A slot still there at the last test's end is counted as left behind, as before | The plan, accepted |
+| A slow disk | A wait over 2 seconds (`SlowWaitSeconds`) is logged naming the slots and the seconds, and a slot kept noted is logged too | The coordinating session |
+| How the test makes a write stay in flight | A test-only hook puts a task on the save queue that waits on an event; compiled only `WITH_AUTOMATION_TESTS`, the guard the test-save hooks in the same folder use | The coordinating session |
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window 1, at `2f6b1814b` | **Build failed**: `CataclysmTestSaves.cpp(132)` C2511, `DeleteWhatTheTestWrote(int32)` not found, and `(169)` C2065, `WaitSeconds` undeclared. The parameter was added to the declaration and not to the definition. Fixed in `18d5be75b`; nothing else changed |
+| Window 2, at `18d5be75b` | `Build: Succeeded - 5 actions, 1 file compiled`; `Cataclysm.SaveStorage.` 8 of 8; the new test printed "in flight yes; first clean-up deleted [], slot kept, noted yes; landed yes; second clean-up deleted [the slot and its previous copy], slot and copies gone" |
+| Whole Unreal run | `Tests: 7733 tests performed, 7733 succeeded, 0 failed`; `Test saves: 1473 written and deleted, 0 left behind`. **No wait over 2 seconds was logged in it, so the disk was not slow during it; the slow case was measured only by the new test's held queue** |
+| Guard proof: a slot still being written not kept noted | Fails only `ASlotStillBeingWrittenWhenATestEndsIsDeletedOnceItLands`; restored, 8 of 8 |
+| Guard proof: a copy not waiting on its slot's writes | Fails only `ASlotStillBeingWrittenWhenATestEndsIsDeletedOnceItLands`; restored, 8 of 8 |
+| Python suite at `2f6b1814b` | `12599 passed, 11 skipped in 1011.71s`; the JUnit XML file says 12610 tests, 0 failures, 0 errors, 11 skipped. After `18d5be75b`, the tests that read the changed file: 2929 passed, 7 skipped |
+
+---
+
 ## 2026-12-17 — The crafting screen's action rows show what each action costs, from the same quote its press uses, greyed with the refusal when it cannot be done; frames are drawn from textures so a 1-pixel line is its exact colour (crafting screen slice 2b)
 
 **Affects:** `CataclysmForgeWidget` (nine quote functions, `RowCostFor`, the action column), `CataclysmCraftActionRow` (new), `CataclysmForgeLayout` (the row words, `AffixActionsFor` with known tiers), `CataclysmForgeCraft` (`StabilizerGoldFor`), `CataclysmCraftLine` (two test getters), `CataclysmWidgetAuthoring::CreateFrameTexture` (new), `tools/generate_crafting_screen_assets.py` and `tools/crafting_screen_spec.py` (`WBP_CraftActionRow`, the frame textures), `tools/compare_crafting_mocks.py` (the straight-run edge probe), and the tests that read row words.

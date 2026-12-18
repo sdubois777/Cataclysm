@@ -186,6 +186,21 @@ public:
 	 */
 	static int32 NumWritesInFlight();
 
+#if WITH_AUTOMATION_TESTS
+	/**
+	 * FOR A TEST ONLY: hold every asynchronous write behind one that does not finish until `ReleaseTheWritesForATest`,
+	 * so a test can see what happens to a write still in flight, as a slow disk leaves one. A task is put on the save
+	 * pipe that waits on an event; writes queued after it run in order once it is released. Issue: the slot-enchantments
+	 * whole run of 2026-12-17 left four test saves whose writes outlasted the test-end clean-up's wait.
+	 *
+	 * A second hold while one is held does nothing. Compiled only where automation tests are, as the test-save hooks are.
+	 */
+	static void HoldTheWritesForATest();
+
+	/** Lets the held writes run, and returns once the holding task has finished. Nothing when nothing is held. */
+	static void ReleaseTheWritesForATest();
+#endif
+
 	/**
 	 * Read a record from a slot.
 	 *
