@@ -71,11 +71,11 @@ def body(text: str, signature: str) -> str:
 
 def test_a_sale_pays_before_it_takes_the_piece() -> None:
     sell = body(code(MERCHANT), "bool UCataclysmMerchant::Sell(")
-    paid = sell.find("UCataclysmGameInstance::AddGoldFor(WorldContext, Price, bIntoTheCharacter)")
+    paid = sell.find("UCataclysmGameInstance::EarnGoldFor(WorldContext, Price, bIntoTheCharacter, Paid)")
     taken = sell.find("Bag->RemoveItemAt(CarriedSlot)")
     assert paid != -1 and taken != -1 and paid < taken, "the gold must be banked before the piece is taken"
     after = sell[taken:]
-    assert "UCataclysmGameInstance::SpendGoldFor(WorldContext, Price, bFromTheCharacter);" in after, (
+    assert "UCataclysmGameInstance::SpendGoldFor(WorldContext, Paid, bFromTheCharacter);" in after, (
         "if the piece cannot be taken, the gold must be taken back")
 
 
@@ -104,7 +104,13 @@ def test_the_price_is_the_same_at_every_difficulty_tier() -> None:
     for signature in ("FCataclysmForgeEntry UCataclysmMerchantLayout::SellEntryFor(",
                       "TArray<FCataclysmCraftLine> UCataclysmMerchantLayout::SellLinesFor("):
         assert "UCataclysmMerchant::SellValueOf(" in body(layout, signature), f"{signature} does not use SellValueOf"
-    assert code(SCREEN).count("UCataclysmMerchant::SellValueOf(") == 1, "the screen keeps the price in one place"
+    # THE SCREEN ASKS WHAT THE SALE PAYS (drawbacks slice 2, 2026-12-18): `SalePayOf`, which is `SellValueOf` after the
+    # character's `gold_gain`.
+    assert code(SCREEN).count("UCataclysmMerchant::SalePayOf(") == 1, "the screen keeps the price in one place"
+    pays = body(code(MERCHANT), "int64 UCataclysmMerchant::SalePayOf(")
+    assert "SellValueOf(Item)" in pays and "GoldAfterGain(" in pays, "SalePayOf is not SellValueOf after gold_gain"
+    for tiered in ("DifficultyTier", "TierIn(", "GoldPile", "PileGold", "GoldScaleFor"):
+        assert tiered not in pays, f"SalePayOf reads {tiered}: the price is the same at every difficulty tier"
 
 
 def test_the_button_and_the_close_reach_the_controller() -> None:
@@ -159,7 +165,7 @@ def test_buying_and_buying_back_pay_before_the_piece_moves() -> None:
 
 def test_a_sale_goes_on_the_buy_back_list_before_the_piece_leaves_the_bag() -> None:
     sell = body(code(MERCHANT), "bool UCataclysmMerchant::Sell(")
-    in_order(sell, "RememberSale(*State, Item, Price);", "Bag->RemoveItemAt(CarriedSlot)",
+    in_order(sell, "RememberSale(*State, Item, Paid);", "Bag->RemoveItemAt(CarriedSlot)",
              "State->SetMerchantBuyBack(SalesBefore);")
 
 

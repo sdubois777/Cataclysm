@@ -94,6 +94,13 @@ FString UCataclysmMerchant::RefusalNow(const UObject* WorldContext)
 	return FString();
 }
 
+int64 UCataclysmMerchant::SalePayOf(const UObject* WorldContext, const FCataclysmItem& Item)
+{
+	const int64 Value = SellValueOf(Item);
+	const ACataclysmPlayerState* State = StateIn(WorldContext);
+	return State != nullptr ? State->GoldAfterGain(Value) : Value;
+}
+
 bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, int64& OutGold, FString& OutMessage)
 {
 	OutGold = 0;
@@ -118,9 +125,11 @@ bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, in
 		return false;
 	}
 
-	// THE GOLD FIRST, then the piece, so nothing destroys a piece that was not paid for.
+	// THE GOLD FIRST, then the piece, so nothing destroys a piece that was not paid for. A SALE IS AN EARNING (drawbacks
+	// slice 2): a character that gains no gold sells for nothing, and the buy back list keeps what was paid, 0.
 	bool bIntoTheCharacter = false;
-	if (!UCataclysmGameInstance::AddGoldFor(WorldContext, Price, bIntoTheCharacter))
+	int64 Paid = 0;
+	if (!UCataclysmGameInstance::EarnGoldFor(WorldContext, Price, bIntoTheCharacter, Paid))
 	{
 		OutMessage = NoBalanceRefusal;
 		return false;
@@ -132,7 +141,7 @@ bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, in
 	if (State != nullptr)
 	{
 		SalesBefore = State->GetMerchantBuyBack();
-		RememberSale(*State, Item, Price);
+		RememberSale(*State, Item, Paid);
 	}
 	if (!Bag->RemoveItemAt(CarriedSlot))
 	{
@@ -143,7 +152,7 @@ bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, in
 			State->SetMerchantBuyBack(SalesBefore);
 		}
 		bool bFromTheCharacter = false;
-		UCataclysmGameInstance::SpendGoldFor(WorldContext, Price, bFromTheCharacter);
+		UCataclysmGameInstance::SpendGoldFor(WorldContext, Paid, bFromTheCharacter);
 		OutMessage = NoItemRefusal;
 		return false;
 	}
@@ -152,9 +161,9 @@ bool UCataclysmMerchant::Sell(const UObject* WorldContext, int32 CarriedSlot, in
 												 UCataclysmDropRoll::LoadAffixTable());
 	int64 Held = 0;
 	UCataclysmGameInstance::GoldHeldBy(WorldContext, Held);
-	OutGold = Price;
-	OutMessage = FString::Printf(TEXT("Sold %s for %s."), *Name, *ACataclysmDroppedItem::GoldName(Price));
-	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::SoldLine(Name, Item.GearLevel, Price, Held));
+	OutGold = Paid;
+	OutMessage = FString::Printf(TEXT("Sold %s for %s."), *Name, *ACataclysmDroppedItem::GoldName(Paid));
+	FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::SoldLine(Name, Item.GearLevel, Paid, Held));
 
 	// THE ACCOUNT RECORD when the gold went there; the bag's cell, and a Solo Self-Found character's own balance, are in
 	// the character record, which `RemoveItemAt`'s `InventoryChanged` writes.
@@ -387,8 +396,10 @@ FString UCataclysmMerchant::PaymentRefusal(const UObject* WorldContext, int64 Pr
 bool UCataclysmMerchant::PayAndCarry(const UObject* WorldContext, const FCataclysmItem& Item, int64 Price,
 									 TFunctionRef<void()> Commit, TFunctionRef<void()> Undo, FString& OutMessage)
 {
+	// A PRICE OF 0 IS PAID BY SPENDING NOTHING: a piece sold while the character gained no gold is bought back for what
+	// it paid, 0 (drawbacks slice 2), and `SpendGoldFor` refuses an amount of 0.
 	bool bFromTheCharacter = false;
-	if (!UCataclysmGameInstance::SpendGoldFor(WorldContext, Price, bFromTheCharacter))
+	if (Price > 0 && !UCataclysmGameInstance::SpendGoldFor(WorldContext, Price, bFromTheCharacter))
 	{
 		// CANNOT HAPPEN after `PaymentRefusal`, and if it does nothing has moved.
 		OutMessage = NoGoldToPayRefusal;
