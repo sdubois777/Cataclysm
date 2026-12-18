@@ -244,15 +244,17 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 			Heading->SetLine(Words);
 			PieceBox->AddChild(Heading);
 		}
-		for (const FString& Slot : ShownSlots)
+		// `ItemSlot`, NOT `Slot`: a widget's own `Slot` member is the panel slot it sits in, and a local of that name
+		// hides it (tools/tests/test_no_local_hides_a_class_member.py).
+		for (const FString& ItemSlot : ShownSlots)
 		{
 			if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
 			{
 				FCataclysmForgeEntry Entry;
-				Entry.ButtonName = UCataclysmForgeLayout::LearnedSlotButtonNameFor(Slot);
-				Entry.Name = Slot;
+				Entry.ButtonName = UCataclysmForgeLayout::LearnedSlotButtonNameFor(ItemSlot);
+				Entry.Name = ItemSlot;
 				Entry.Colour = CataclysmCraftingLook::Ink();
-				Piece->SetPiece(Entry, /*bChosen*/ Slot == ChosenSlot);
+				Piece->SetPiece(Entry, /*bChosen*/ ItemSlot == ChosenSlot);
 				Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
 				PieceBox->AddChild(Piece);
 			}
@@ -643,10 +645,10 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	Message.Reset();
 
 	// AN ITEM SLOT ON THE LEARNED TAB chooses whose affixes are listed. It chooses no piece.
-	FString Slot;
-	if (UCataclysmForgeLayout::LearnedSlotForButton(ButtonName, Slot))
+	FString ItemSlot;
+	if (UCataclysmForgeLayout::LearnedSlotForButton(ButtonName, ItemSlot))
 	{
-		ChosenSlot = Slot;
+		ChosenSlot = ItemSlot;
 		RefreshDisplay();
 		return;
 	}
