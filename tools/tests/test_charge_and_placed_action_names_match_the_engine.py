@@ -976,14 +976,14 @@ def test_relentless_is_sized_by_the_whole_hundreds_of_fervour_held() -> None:
                      r"return FMath::Max\(0\.0f, FMath::FloorToFloat\(Held / 100\.0f \+ Allowance\)\);", engine)
 
 
-def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() -> None:
-    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q5). The generator's
-    name is the engine's, on `kill` only; the item recognises the row; the event
-    loop sets the charge to the full window, once per row per event; the
-    defender's attribute set makes a hit certain to be critical while the
-    attacker holds the charge and uses it on the hit it made critical; and the
-    resolver honours the certainty after evasion, so an evaded hit is never
-    critical and uses nothing. Read from the code with comments taken out."""
+def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_is_spent_by_it() -> None:
+    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q5), and the cap rule of 2026-12-18. The generator's
+    name is the engine's; the item recognises the row; the event loop sets the charge to the full window, once per
+    row per event. The defender's attribute set notes whether the attacker holds a charge for every blow, and raises
+    the chance of a blow able to crit to the attacker's ceiling while it does (until 2026-12-18 it made the hit
+    certain, past the ceiling). Only an echo is certain by its delivery. The first blow able to crit that lands spends
+    the charge, critical or not, and an echo spends none. The resolver honours certainty after evasion, so an evaded
+    hit is never critical. Read from the code with comments taken out."""
     names = engine_names()
     assert gen.NEXT_HIT_CRITICAL_ACTION == names["CriticalNextHitAction"]
     # WIDENED IN THE DEATH TREES' SLICE C6a (2026-11-25) to Slip's `dodge` and
@@ -999,9 +999,19 @@ def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() 
                      r"Action\.Percent\s*: TNumericLimits<float>::Max\(\);", engine)
     vital = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # AND SINCE 2026-12-10 A BLOW MAY BE CERTAIN BY ITS OWN DELIVERY, Flaying Lash's critical echo, which spends no charge.
-    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());" in vital
-    assert re.search(r"if \(Hit\.bCertainCritical && !Hit\.bCertainByItsDelivery && Resolved\.bWasCritical\)\s*\{[^}]*"
-                     r"Spending->SpendNextHitCritical\(\);", vital)
+    # AND SINCE 2026-12-18 A CHARGE IS HELD UNDER THE CEILING, and a blow that cannot crit never spends one.
+    assert "Hit.bAbleToCriticallyStrike = bCanCriticallyStrike;" in vital
+    assert "Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();" in vital
+    assert vital.index("Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();") < vital.index(
+        "if (bCanCriticallyStrike)")
+    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
+    # CERTAIN ONLY WHILE NOTHING LOWERS THE CEILING, which is what a chance of 100 already is in play.
+    assert re.search(r"const bool bChargeIsCertain =\s*Hit\.bNextHitCriticalChargeHeld && Ceiling >= "
+                     r"UCataclysmCombatAttributeSet::CritChanceCap;", vital)
+    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;" in vital
+    assert "HoldsNextHitCritical()" not in vital.replace("Charged->HoldsNextHitCritical()", "")
+    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld && Hit\.bAbleToCriticallyStrike && !Hit\.bCertainByItsDelivery"
+                     r"\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
     assert calc.index("bEvaded = true") < certain
