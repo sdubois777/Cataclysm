@@ -437,12 +437,17 @@ bool FCataclysmForgeAffixesScreenTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("AFFIX BUTTONS: %s; at the top: %s; detail: %s"), *Labels(UCataclysmForgeLayout::AffixActionsFor(Helm())),
 							*Labels(UCataclysmForgeLayout::AffixActionsFor(Top)),
 							*UCataclysmForgeLayout::AffixesDetailFor(Helm())));
+	// EACH ROW NAMES ITS AFFIX IN THE CARD'S WORDS, the mocks' "Reroll: +64 to armour" (crafting screen slice 2b).
+	const FString One = UCataclysmForgeLayout::AffixWordsFor(Helm(), 0);
+	const FString Two = UCataclysmForgeLayout::AffixWordsFor(Helm(), 1);
+	TestTrue(TEXT("each affix has its words, without the tool tip's tier"),
+			 !One.IsEmpty() && !Two.IsEmpty() && !One.Contains(TEXT("(tier")) && !Two.Contains(TEXT("(tier")));
 	TestEqual(TEXT("each affix: a reroll, a perfecting below the top and a raise below tier 7"),
 			  Labels(UCataclysmForgeLayout::AffixActionsFor(Helm())),
-			  FString(TEXT("Reroll affix 1 | Perfect affix 1 | Raise affix 1 to tier 3 | Reroll affix 2 | Perfect affix 2 | "
-						   "Raise affix 2 to tier 5")));
+			  FString::Printf(TEXT("Reroll: %s | Perfect: %s | Raise tier: %s, 2 to 3 | Reroll: %s | Perfect: %s | "
+								   "Raise tier: %s, 4 to 5"), *One, *One, *One, *Two, *Two, *Two));
 	TestEqual(TEXT("a tier 7 affix at the top: a reroll only"), Labels(UCataclysmForgeLayout::AffixActionsFor(Top)),
-			  FString(TEXT("Reroll affix 1")));
+			  TEXT("Reroll: ") + UCataclysmForgeLayout::AffixWordsFor(Top, 0));
 	TestTrue(TEXT("no piece: nothing offered"), UCataclysmForgeLayout::AffixActionsFor(FCataclysmItem()).IsEmpty());
 	const FString Detail = UCataclysmForgeLayout::AffixesDetailFor(Helm());
 	TestTrue(TEXT("the detail numbers the affixes and says each roll"),
@@ -485,9 +490,14 @@ bool FCataclysmForgeAffixesScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("the second press does it"), Scene.Bag()->ItemAt(Cell)->Affixes[1].Tier, 5);
 	TestTrue(TEXT("and says so"), Screen->MessageText().StartsWith(TEXT("Affix 2 is tier 5 now, its roll kept at 25 percent.")));
 	TestEqual(TEXT("the crystal is used"), Scene.Bag()->CountOfMaterial(Crystal), 0);
+	const FString RaisedOne = UCataclysmForgeLayout::AffixWordsFor(*Scene.Bag()->ItemAt(Cell), 0);
+	const FString RaisedTwo = UCataclysmForgeLayout::AffixWordsFor(*Scene.Bag()->ItemAt(Cell), 1);
+	// EACH RAISE SAYS THE TIER LEARNED, which it may not pass (crafting screen slice 2b): flat evasion is not learned,
+	// flat armor is learned to tier 6.
 	TestEqual(TEXT("the button now offers tier 6"), Labels(Screen->AffixActionsShown()),
-			  FString(TEXT("Reroll affix 1 | Perfect affix 1 | Raise affix 1 to tier 3 | Reroll affix 2 | Perfect affix 2 | "
-						   "Raise affix 2 to tier 6")));
+			  FString::Printf(TEXT("Reroll: %s | Perfect: %s | Raise tier: %s, 2 to 3 (not learned) | Reroll: %s | "
+								   "Perfect: %s | Raise tier: %s, 5 to 6 (learned up to 6)"),
+							  *RaisedOne, *RaisedOne, *RaisedOne, *RaisedTwo, *RaisedTwo, *RaisedTwo));
 
 	// WITH NO CRYSTAL, THE FIRST PRESS SAYS WHY AND ASKS FOR NO SECOND.
 	Screen->ClickAffixActionForTests(FName(TEXT("RaiseAffix_1")));

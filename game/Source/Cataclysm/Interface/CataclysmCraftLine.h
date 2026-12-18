@@ -36,6 +36,12 @@ public:
 	/** Whether the seven tier pips are shown, for a test: only on a `Tier` line. */
 	bool ArePipsShown() const;
 
+	/** Whether the rule under the line is shown, for a test: on every line but a heading. */
+	bool IsRuleShown() const;
+
+	/** The size of the words at the left, in font points, for a test. */
+	float LeftFontPointsShown() const;
+
 protected:
 	virtual void NativeConstruct() override;
 

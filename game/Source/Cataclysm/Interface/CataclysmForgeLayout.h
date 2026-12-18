@@ -205,6 +205,39 @@ enum class ECataclysmCraftFamily : uint8
  * tab with nothing to offer still shows its headings, each with its reason, and never an empty column (the coordinating
  * session, 2026-12-17).
  */
+struct FCataclysmForgeRowCost
+{
+	/** True for a row with a craft behind it. An option or a chooser's step has none, and its columns stay empty. */
+	bool bCosted = false;
+
+	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. */
+	bool bPossible = true;
+	FString Refusal;
+
+	/** The material it takes, how many, and how many are held. None for a craft that takes no material. */
+	FName Material;
+	int32 MaterialCount = 0;
+	int32 MaterialHeld = 0;
+
+	/** The gold and the days of the run it costs, with the options chosen. */
+	int64 Gold = 0;
+	int32 Days = 0;
+
+	/** An option's gold and days as the mocks write them, "+870" and "-"; empty for a craft, whose figures are written
+	 *  from `Gold` and `Days`. */
+	FString GoldWords;
+	FString DaysWords;
+
+	/** A gem's name for a gem combine's material, "Of Life", which is not a row of the materials table; empty for a
+	 *  material, whose name is read from that table. */
+	FString MaterialWords;
+};
+
+/**
+ * WHAT ONE ACTION ROW COSTS, as its columns show it under ACTION / MATERIAL (HELD) / GOLD / DAYS (crafting screen slice
+ * 2b, the mocks' right-hand column). Read from the same quote the row's first press asks with
+ * (`UCataclysmForgeWidget::RowCostFor`), so a row and its press cannot disagree.
+ */
 struct FCataclysmCraftRow
 {
 	FName ButtonName;
@@ -223,6 +256,9 @@ struct FCataclysmCraftRow
 	 * the item card uses, at the card line's size; `bAvailable` is false with it, so no press reaches it.
 	 */
 	bool bListed = false;
+
+	/** What an action row costs, and whether it can be done now. Empty for a heading, a reason or a listed line. */
+	FCataclysmForgeRowCost Cost;
 };
 
 /**
@@ -339,6 +375,17 @@ public:
 	/** The one greyed line for the enchantments not learned: "38 not learned: dismantle a piece that has one". */
 	static FString UnlearnedEnchantmentsLine(int32 Count);
 
+	//~ AN ACTION ROW'S COLUMNS, as the mocks draw them (crafting screen slice 2b). Each is empty for a row with no cost.
+
+	/** "2 x Stone +5 (3)" for more than one, "Corrupted Mote (14)" for one: the material's name and the count held. */
+	static FString RowMaterialText(const FCataclysmForgeRowCost& Cost);
+
+	/** The gold, grouped as the game shows numbers: "1,740". */
+	static FString RowGoldText(const FCataclysmForgeRowCost& Cost);
+
+	/** The days of the run: "3". */
+	static FString RowDaysText(const FCataclysmForgeRowCost& Cost);
+
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);
 
@@ -425,6 +472,15 @@ public:
 	 * the gold is, so pressing it says why.
 	 */
 	static TArray<FCataclysmForgeAffixAction> AffixActionsFor(const FCataclysmItem& Item);
+
+	/** The same, with each affix's known tier, one per affix in the item's order (`UCataclysmForgeCraft::
+	 *  KnownAffixTierFor`): a raise row then ends "(learned up to N)", or "(not learned)", the tier a raise may not
+	 *  pass (crafting screen slice 2b, the mocks' words). */
+	static TArray<FCataclysmForgeAffixAction> AffixActionsFor(const FCataclysmItem& Item, const TArray<int32>& KnownTiers);
+
+	/** Affix `Index` of `Item` in the words the item card and the action rows use, "+64 to armour", read from the
+	 *  shipped tables; empty for no such affix. Crafting screen slice 2b. */
+	static FString AffixWordsFor(const FCataclysmItem& Item, int32 Index);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool AffixActionForButton(FName ButtonName, const TArray<FCataclysmForgeAffixAction>& Shown,

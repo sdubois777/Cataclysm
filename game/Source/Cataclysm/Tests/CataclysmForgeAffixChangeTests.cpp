@@ -483,7 +483,9 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	TestEqual(TEXT("a full piece: a shift for each of its four, no chooser"),
 			  Labels(UCataclysmForgeLayout::ShiftActionsFor(Full))
 				  + Labels(UCataclysmForgeLayout::AddAffixActionsFor(Full, FullAddable, 0, Affixes)),
-			  FString(TEXT("Shift affix 1 | Shift affix 2 | Shift affix 3 | Shift affix 4")));
+			  FString::Printf(TEXT("Shift: %s | Shift: %s | Shift: %s | Shift: %s"),
+							  *UCataclysmForgeLayout::AffixWordsFor(Full, 0), *UCataclysmForgeLayout::AffixWordsFor(Full, 1),
+							  *UCataclysmForgeLayout::AffixWordsFor(Full, 2), *UCataclysmForgeLayout::AffixWordsFor(Full, 3)));
 	TestEqual(TEXT("and the detail says why"), UCataclysmForgeLayout::AddAffixDetailFor(Full, FullAddable, 0, Affixes),
 			  FString(TEXT("No affix can be added: that piece holds four affixes.")));
 
@@ -500,6 +502,9 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 
 	const int32 Cell = Scene.Bag()->AddItem(Helm());
 	Scene.Bag()->AddMaterial(Fragments, 1);
+	// THE HELM'S TWO SHIFTS, each naming its affix in the card's words (crafting screen slice 2b).
+	const FString Shifts = FString::Printf(TEXT("Shift: %s | Shift: %s"), *UCataclysmForgeLayout::AffixWordsFor(Helm(), 0),
+										   *UCataclysmForgeLayout::AffixWordsFor(Helm(), 1));
 	UCataclysmForgeWidget* Screen = NewObject<UCataclysmForgeWidget>();
 	if (!TestNotNull(TEXT("set-up: the screen was made"), Screen))
 	{
@@ -511,7 +516,7 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("NOTHING LEARNED: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
 	TestEqual(TEXT("CONTROL: nothing learned, the helm's shifts and no chooser"), Labels(Screen->AffixChangeActionsShown()),
-			  FString(TEXT("Shift affix 1 | Shift affix 2")));
+			  Shifts);
 	TestTrue(TEXT("and the detail says why"),
 			 Screen->DetailText().Contains(
 				 TEXT("No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it.")));
@@ -524,7 +529,7 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("CHANGE BUTTONS: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
 	TestEqual(TEXT("the helm's shifts and chooser"), Labels(Screen->AffixChangeActionsShown()),
-			  FString(TEXT("Shift affix 1 | Shift affix 2 | Previous affix | Next affix | Add Flat maximum health")));
+			  Shifts + TEXT(" | Previous affix | Next affix | Add Flat maximum health"));
 	TestTrue(TEXT("the detail names the affix to add, among the three learned"),
 			 Screen->DetailText().Contains(TEXT("Affix to add: Flat maximum health (prefix), 1 of 3")));
 

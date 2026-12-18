@@ -8,6 +8,7 @@
 #include "CataclysmWidgetAuthoring.generated.h"
 
 class UFont;
+class UTexture2D;
 class UWidget;
 class UWidgetBlueprint;
 
@@ -151,4 +152,30 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Widget Authoring")
 	static UFont* CreateFontFromFile(const FString& PackagePath, const FString& FontName, const FString& FaceName,
 									 const FString& FontFile);
+
+	/** The side of a frame texture, in pixels: a brush's default image size, so a brush using one needs no size set. */
+	static constexpr int32 FrameTextureSize = 32;
+
+	/**
+	 * Make a FRAME TEXTURE and save it, or load it when one of the name exists: `FrameTextureSize` pixels square, a ring
+	 * `Width` pixels wide in `EdgeHex` round a centre of `FillHex` at `FillOpacity`. A Box brush with this texture and a
+	 * margin of `Width / FrameTextureSize` on every side draws each edge exactly `Width` pixels of the edge colour and
+	 * stretches the centre, with no blending between them: the texture is filtered nearest, has no mips, uses the
+	 * interface compression and is sRGB.
+	 *
+	 * WHY NOT A ROUNDED BOX'S OUTLINE: the engine's rounded-box shader smooths the outline's outer pixel even with no
+	 * corner radius, so a 1-pixel frame in `#4A525C` drew `#3B424B` (crafting screen slice 2b, measured 2026-12-17).
+	 * The name should say its colours and width, as `tools/generate_crafting_screen_assets.py` names them, because an
+	 * existing texture of the name is loaded and not rebuilt.
+	 *
+	 * @return the texture, or null when `Width` leaves no centre or the asset could not be saved; the editor log says
+	 *         which
+	 */
+	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Widget Authoring")
+	static UTexture2D* CreateFrameTexture(const FString& PackagePath, const FString& Name, const FString& FillHex,
+										  const FString& EdgeHex, int32 Width, float FillOpacity);
+
+	/** `CreateFrameTexture`'s texture made in `Outer` and not saved, for a test; null when `Width` leaves no centre. */
+	static UTexture2D* MakeFrameTexture(UObject* Outer, const FString& Name, const FString& FillHex,
+										const FString& EdgeHex, int32 Width, float FillOpacity);
 };
