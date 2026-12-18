@@ -200,12 +200,14 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
 	}
-	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned, which the game cannot teach yet: the
-	// affixes learned are listed in the middle column (`LearnedAffixLinesFor`), and the enchantments are listed here
-	// once learning them lands (the coordinating session, 2026-12-17).
+	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned. Dismantling teaches them (crafting
+	// slice 4), and the list is not drawn here yet: the crafting screen's next slice fills this column from
+	// `UCataclysmForgeCraft::LearnedEnchantmentListFor` (the coordinating session, 2026-12-17). The affixes learned are
+	// listed in the middle column (`LearnedAffixLinesFor`).
 	if (Family == ECataclysmCraftFamily::Learned)
 	{
-		return TEXT("Learned enchantments are listed here once the game can teach them.");
+		return TEXT("Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here "
+					 "yet.");
 	}
 	if (!bHasChosen)
 	{

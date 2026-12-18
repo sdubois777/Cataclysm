@@ -87,9 +87,13 @@ The coordinating session asked for a test that a real dismantle raises the accou
 
 **The learned-check proof's first run measured nothing**: with the craft refused, `TheChosenCraftAddsTheBenefitChosenWithADrawbackAtOrBelowItsWeight` read the first pair of an empty array (`Array index out of bounds: 0 into an array of size 0`) and the editor stopped. That test now reads the pair only when there is one (`dd496d719`), and the proof was run again on that commit with the result above.
 
+### The Learned tab's enchantment line
+
+The Learned tab (the entry below) shows one greyed line in its enchantment column, "Learned enchantments are listed here once the game can teach them." This slice makes the game teach them, so the line now reads "Dismantling a piece teaches you its enchantments. The list of what you have learned is not shown here yet.", the form crafting slice 3 used for affixes (the coordinating session, 2026-12-17, option A). The crafting screen's next slice fills the column from `UCataclysmForgeCraft::LearnedEnchantmentListFor`. `Cataclysm.ForgeScreen.` holds the new words.
+
 ### Not decided here
 
-How the Learned tab draws the enchantment list (the crafting screen's slice 2b), and the fifth affix (empire tree slice 7). The chosen craft's cost stays a judgement to tune.
+How the Learned tab draws the enchantment list, and the fifth affix (empire tree slice 7). The chosen craft's cost stays a judgement to tune.
 
 ---
 

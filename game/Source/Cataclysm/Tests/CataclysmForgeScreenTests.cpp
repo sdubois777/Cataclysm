@@ -903,7 +903,8 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 		TestEqual(TEXT("its words"), Rows[0].Label, FString(TEXT("ENCHANTMENTS LEARNED")));
 		TestFalse(TEXT("the line is greyed"), Rows[1].bAvailable);
 		TestEqual(TEXT("and true"), Rows[1].Label,
-				  FString(TEXT("Learned enchantments are listed here once the game can teach them.")));
+				  FString(TEXT("Dismantling a piece teaches you its enchantments. The list of what you have learned is not "
+								"shown here yet.")));
 	}
 
 	// ANOTHER SLOT PRESSED: its affixes listed, and it chosen.
