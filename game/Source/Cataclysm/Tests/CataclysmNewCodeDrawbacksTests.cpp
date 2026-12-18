@@ -298,7 +298,7 @@ bool FCataclysmOneEnemyPerUseProjectileTest::RunTest(const FString&)
 	for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
 	{
 		++Flying;
-		Carried = It->UseNumber;
+		Carried = It->UseNumberItCarries();
 	}
 	TestEqual(TEXT("one shot is in flight"), Flying, 1);
 	TestEqual(TEXT("and it carries the number of the use that fired it"), Carried, Shot->UseNumber);

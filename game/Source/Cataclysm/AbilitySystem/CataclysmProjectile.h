@@ -1197,6 +1197,9 @@ public:
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Projectile")
 	TObjectPtr<UStaticMeshComponent> PlaceholderBody;
 
+	/** The use of the skill that fired this (`UseNumber`, below); 0 for a projectile no skill template fired. */
+	int32 UseNumberItCarries() const { return UseNumber; }
+
 	virtual void Tick(float DeltaSeconds) override;
 
 	/** Takes away the circle it holds (`KeepWarningUntilItLands`), so a shot removed before it lands leaves none. */
