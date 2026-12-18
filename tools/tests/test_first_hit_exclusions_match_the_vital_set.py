@@ -1,0 +1,77 @@
+"""The blows the first-hit drawback treats as marking an enemy are the blows the vital attribute set marks it for.
+
+"Your first hit against each enemy deals no damage", the new-code drawbacks' slice 6 (D2-2), 2026-12-18.
+`UCataclysmSkillEffects::ApplyHit` refuses the wearer's first hit on an enemy and marks the enemy itself, because the
+refused blow never reaches `UCataclysmVitalAttributeSet`, where every other blow that gets through is marked
+(`NoteStruckBy`). The vital set leaves six kinds of blow unmarked, each ruled there; the drawback must leave the same six
+alone, or a blow the vital set would not count as a first hit would use the wearer's first hit up, or the reverse.
+
+The two lists are read in different forms: the vital set reads stamps on the effect (`bARowsAnswerToAnEvent` and its
+siblings, set from them just above), and `ApplyHit` reads the delivery the stamps are written from, through
+`FCataclysmHitDelivery::MayMarkItsTarget`. The coordinating session ruled on 2026-12-18 (F3) that the two stay apart and
+this test keeps them equal. `PAIRS` says which delivery field each vital-set name is stamped from. A seventh exclusion
+added to either side, or one removed, fails here until the other side and `PAIRS` say the same.
+
+WHAT IT DOES NOT CHECK: that each vital-set name is really read from the stamp its delivery field writes. Those six are
+each defined a few lines above the expression this reads, and each names its stamp.
+
+Comments are stripped first, so a comment naming a flag cannot stand in for reading it.
+"""
+
+import re
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "AbilitySystem"
+
+#: Each name the vital set's "is this blow marked" expression reads, and the delivery field it is stamped from.
+PAIRS = {
+    "bConsequenceOfADeath": "bIsConsequenceOfADeath",
+    "bARowsAnswerToAnEvent": "bIsARowsAnswerToAnEvent",
+    "bExplosionAtAnAilmentsEnd": "bIsAnExplosionAtAnAilmentsEnd",
+    "bShareOfAnAllysDamage": "bIsAShareOfDamageDoneToAnAlly",
+    "bAreaSkillShareOnAnAlly": "AreaSkillShareOnAnAllyPercent",
+    "Hit.bIsConvertedDamage": "bIsConvertedDamage",
+}
+
+
+def _without_comments(text: str) -> str:
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def _source(name: str) -> str:
+    return _without_comments((SOURCE / name).read_text(encoding="utf-8"))
+
+
+def _vital_set_names() -> set[str]:
+    """The names in the condition that decides whether a blow that got through marks its target."""
+    text = _source("CataclysmVitalAttributeSet.cpp")
+    found = re.findall(r"UCataclysmAbilitySystemComponent\*\s+Struck\s*=(.*?)\?\s*nullptr", text, flags=re.DOTALL)
+    assert len(found) == 1, f"expected one marking condition in the vital set, found {len(found)}"
+    return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?", found[0]))
+
+
+def _delivery_names() -> set[str]:
+    """The fields `FCataclysmHitDelivery::MayMarkItsTarget` reads."""
+    text = _source("CataclysmSkillEffects.h")
+    found = re.findall(r"bool\s+MayMarkItsTarget\(\)\s*const\s*\{(.*?)\}", text, flags=re.DOTALL)
+    assert len(found) == 1, f"expected one MayMarkItsTarget, found {len(found)}"
+    return set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", found[0])) - {"return"}
+
+
+def test_the_vital_set_leaves_exactly_the_six_blows_unmarked() -> None:
+    assert _vital_set_names() == set(PAIRS)
+
+
+def test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from() -> None:
+    assert _delivery_names() == set(PAIRS.values())
+
+
+def test_apply_hit_asks_may_mark_its_target_before_it_refuses_a_first_hit() -> None:
+    text = _source("CataclysmSkillEffects.cpp")
+    check = text.index("FirstHitDealsNoDamageStat), SkillTags")
+    asked = text.rfind("Delivery.MayMarkItsTarget()", 0, check)
+    # IN THE SAME GUARD: the call comes before the stat is read, with no other block's return between them.
+    assert asked != -1 and "return" not in text[asked:check], (
+        "the first-hit check no longer asks MayMarkItsTarget, so it can refuse a blow the vital set would not mark"
+    )

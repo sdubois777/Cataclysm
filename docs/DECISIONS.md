@@ -2,6 +2,66 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — "Your first hit against each enemy deals no damage" refuses the wearer's first hit on each enemy, and "Your melee skills reach 50-100 centimetres less far" shortens a melee strike to no less than half its stated reach (new-code drawbacks slice 6)
+
+**Affects:** `UCataclysmSkillEffects::ApplyHit` (the first-hit check) and the new stat name
+`UCataclysmSkillEffects::FirstHitDealsNoDamageStat`; the new `FCataclysmHitDelivery::MayMarkItsTarget`;
+`UCataclysmSkillTemplate::MeleeReachBonusCm`, `ScaledRadiusCm`, the new `WithMeleeReachBonusCm` and
+`MeleeReachFloorShare`; `UCataclysmBasicAttack::ReachCmOf`; one new stat with no attribute, `first_hit_deals_no_damage`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is two of them:
+- D2-2 "Your first hit against each enemy deals no damage";
+- D3-2 "Your melee skills reach 50-100 centimetres less far", the existing stat `melee_reach_centimetres` at -50 to
+  -100, scoped to `Type.Melee` like the benefit it mirrors.
+
+**No workbook rows in this slice**, as in slices 1 to 5: each test gives the character the stat by hand, and the rows of
+all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What the refused first hit does | Nothing: no damage, no announcement, no ailment, no on-hit row, no leech, no retaliation against it, no Fervour, and no critical strike charge spent. Its caller is told it landed on nothing (`bEvaded`), as slice 1's refused blow is | Ruling Q5 of the drawbacks plan, kept by ruling F1 of this slice, 2026-12-18 |
+| The "first hit" rows a wearer holds | They never act for the wearer. Eleven rows read "first hit": six enchantment benefits and five passive rows (Onset, The First Cut's three, `Berserker_twoh_012`). The refused blow is the first hit, raises no `first_hit_dealt`, and every later blow is not the first | Ruling F1: the alternative, setting them off from a blow of 0, is a second rule a player would have to find by testing |
+| What the refused hit records | Everything any first blow records (`NoteStruckBy`): the enemy is struck, the time of its first blow (the "5 seconds after first being hit" row) and the time the striker's combat with it began. Never as a critical strike | Ruling F2 |
+| Which blows are refused | The wearer's own hits on an enemy, read on the instigator's own ability system. Not a tick, which is not a hit. Not a ground zone's pulse, which is dealt by `ApplyDirectDamage` and never reaches `ApplyHit`. Not a minion's blow, which is the minion's, dealt by `ApplyDirectDamage` too | Ruling Q6 of the drawbacks plan: a tick, a zone's pulse and a minion's blow are not your hits |
+| Which blows use the first hit up | Every blow the vital attribute set records as a first blow: the wearer's tick, a zone's pulse, and a minion's blow when its summoner holds Conduit, because then it counts as the summoner's (`UCataclysmCombatEvents::AttackerOf`). Not the six it does not record (a consequence of a death, a row's answer to an event, an ailment's explosion at its end, a share of a blow on an ally, a point-blank skill's share at an ally, converted damage); the refused-hit check leaves those six alone too | The vital set's own rulings of 2026-10-07 to 2026-11-01 |
+| How the two lists of six stay the same | `ApplyHit` asks `FCataclysmHitDelivery::MayMarkItsTarget`; the vital set reads the stamps those fields write. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` fails when the two differ | Ruling F3: one function and a test, rather than moving the vital set onto the delivery in this slice |
+| "Each enemy" | For that enemy's whole life: the record is cleared only when it is revived | The record's existing rule |
+| This drawback with a "first hit" benefit on one item | Not excluded. The roll has no mechanism that keeps a benefit and a drawback apart (its only pairing rules: a drawback no milder than its benefit, no drawback twice on one item, a set's fixed pair), and the Forge rerolls either | Ruling F6, 2026-12-18 |
+| What D3-2 shortens | Every melee strike, the basic attack included: the same stat and scope as the benefit it mirrors, which lengthens the basic attack, so the two cancel everywhere | Ruling F4. Ruling Q1 (the basic attack is not one of "your skills") is about drawbacks that could leave nothing to press, which a shorter swing does not |
+| How far it can shorten | To no less than half the skill's stated radius (`MeleeReachFloorShare`, 0.5), and only when the reach rows add up to less than nothing. The floor never raises a reach something else set lower: a melee area strike made smaller by its area keeps that reach | Ruling Q13 of the drawbacks plan, kept by ruling F5. The shortest melee reach in the data is 1.5 m, so the floor is at least 75 cm, and a strike from the player's own body reaches an enemy standing against it at 42 cm |
+| Where the bonus is added | Only in `WithMeleeReachBonusCm`, which the swing (`ScaledRadiusCm`) and the basic attack's walk (`ReachCmOf`) both call, so the walk stops where the swing reaches | This slice's design |
+
+### Evidence
+
+Measured on 2026-12-18 before the Unreal window. The Unreal build, the new group `Cataclysm.FirstHitAndReach.` (11
+tests), the whole Unreal suite and the C++ guard proofs have not run yet.
+
+- `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
+- Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
+  `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
+  `test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from`.
+
+### Not proved
+
+- Nobody has played either drawback.
+- The rows themselves do not exist yet. Each test gives the character the stat directly.
+- No test drives one of the eleven "first hit" rows with the drawback worn. The tests show the refused hit is not
+  announced, that the next hit's announcement says it is not the wearer's first, and that the enemy is recorded as
+  struck, which is what those rows read.
+- No test lays a skill's stated ailment with the drawback worn. The refused hit reports `bEvaded`, which is how slice
+  1's refused blow keeps its caller from laying one.
+- A trap's or a gadget's copy of a skill is the wearer's hit under this rule, as in slice 1, and has no test.
+
+### Left for later
+
+- The workbook rows for the two drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks.
+
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).

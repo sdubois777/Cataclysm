@@ -264,6 +264,10 @@ public:
 	 * `melee_reach_centimetres` together, in centimetres, or nothing. Issue #1515: `Ravager_keystone_b_kC` Overreach, "Your melee
 	 * attacks reach 2 metres further than the skill states."
 	 *
+	 * IT MAY BE BELOW NOTHING since the new-code drawbacks' slice 6 (2026-12-18): "Your melee skills reach 50-100
+	 * centimetres less far" (D3-2) is the centimetres stat at -50 to -100. Nothing adds it alone: every reader goes
+	 * through `WithMeleeReachBonusCm`, which holds a shortened reach to its floor.
+	 *
 	 * STRIKES ONLY, ruled 2026-09-23 under the owner's delegation: a Strike's
 	 * radius is how far it reaches, while a Charge's is the width of its path and
 	 * a Flicker has no reach. Asked with the skill's own tags, so the row's
@@ -275,6 +279,26 @@ public:
 	 * exactly this much longer whatever area of effect or range increase does.
 	 */
 	float MeleeReachBonusCm() const;
+
+	/**
+	 * `ReachBeforeBonusCm`, a strike's reach after every multiplier, with `MeleeReachBonusCm` added: THE ONE PLACE THE
+	 * BONUS IS ADDED, so the swing (`ScaledRadiusCm`) and the walk that stops within reach of it
+	 * (`UCataclysmBasicAttack::ReachCmOf`) cannot disagree.
+	 *
+	 * A SHORTENED REACH HAS A FLOOR (D3-2, ruled 2026-12-18, Q13 and F5): when the bonus is below nothing, the result is
+	 * never below `MeleeReachFloorShare` of the skill's stated radius. Nor does the floor raise a reach something else
+	 * set lower: when `ReachBeforeBonusCm` is already below the floor, it is the floor. So an area reduction on a melee
+	 * area strike (Backswing) keeps what it did. A bonus of nothing or more is added as it always was.
+	 */
+	float WithMeleeReachBonusCm(float ReachBeforeBonusCm) const;
+
+	/**
+	 * The share of a strike's stated radius a shortened reach is held to, D3-2's floor: "Your melee skills reach 50-100
+	 * centimetres less far". Ruled 2026-12-18 (Q13, F5). The shortest melee reach in the data is 1.5 m, so the floor is
+	 * at least 75 cm, which reaches an enemy standing against the player (a strike from the player's own body reaches the
+	 * near edge of the enemy's).
+	 */
+	static constexpr float MeleeReachFloorShare = 0.5f;
 
 	/** The stat Overreach grants: flat metres of reach on a melee strike. */
 	static const TCHAR* MeleeReachMetresStat;

@@ -20442,6 +20442,37 @@ namespace CataclysmStatExemptionTest
 					   Turned(30.0f), 30.0f, 0.001f);
 	}
 
+	/**
+	 * `first_hit_deals_no_damage`, read by `UCataclysmSkillEffects::ApplyHit`. The new-code drawbacks' slice 6,
+	 * 2026-12-18 (D2-2). A striker's first blow on a fresh enemy takes health only without the stat.
+	 */
+	void ProbeFirstHitDealsNoDamage(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto HealthTaken = [World](bool bHeld)
+		{
+			FScopedFighter Striker(World, /*AttackDamage=*/100.0f);
+			FScopedFighter Enemy(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Striker.AbilitySystem, UCataclysmSkillEffects::FirstHitDealsNoDamageStat, 1.0f);
+			}
+			const float Before = Enemy.Health();
+			UCataclysmSkillEffects::ApplyHit(Striker.Actor, Enemy.Actor, 100.0f, FGameplayTagContainer());
+			return Before - Enemy.Health();
+		};
+
+		Test.TestTrue(TEXT("without first_hit_deals_no_damage a first blow takes health"), HealthTaken(false) > 0.0f);
+		Test.TestEqual(TEXT("and with it the first blow takes none, so ApplyHit really reads it"), HealthTaken(true),
+					   0.0f, 0.001f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -20466,6 +20497,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("one_enemy_per_use"), &ProbeOneEnemyPerUse},
 			{TEXT("same_skill_twice_refused"), &ProbeSameSkillTwiceRefused},
 			{TEXT("aim_offset_degrees"), &ProbeAimOffsetDegrees},
+			{TEXT("first_hit_deals_no_damage"), &ProbeFirstHitDealsNoDamage},
 			{TEXT("skill_cost_paid_from_health_when_short"), &ProbeCostPaidFromHealthWhenShort},
 			{TEXT("healing_received"), &ProbeHealingReceived},
 			{TEXT("healing_skill_health_restored"), &ProbeHealingSkillHealthRestored},

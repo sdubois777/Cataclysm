@@ -338,6 +338,11 @@ INVENTORY = {
      'FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f'):
         "the largest angle a use's aim is turned by, read with the skill's tags as the use begins; no blow or target "
         "is in hand",
+    # THE NEW-CODE DRAWBACKS' SLICE 6 (2026-12-18): D2-2, a flag read with the blow's skill tags and nothing else.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp',
+     'FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f'):
+        "whether the wearer's first hit on each enemy is refused, read on the striker with the blow's skill tags before "
+        "the blow is dealt; it decides whether there is a blow, so nothing of the blow is in hand yet",
     # ISSUE #3098: `Given` in `UCataclysmShapeParamRows`, whether a `shape_<key>_<word>` row reaches a skill, asked with
     # the skill's own tags as a use begins (`PreActivate`) or when a reader outside a use asks `CurrentParams`.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
