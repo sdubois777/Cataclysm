@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -453,6 +454,13 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 		}
 
 		// THE NEAREST ONES, which is what the rows say and which `FindEnemiesInSphere` answers first.
+		// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1): EACH LEAP IS A USE OF ITS OWN AND GOES INTO ONE
+		// HOST, the nearest (`Nearby` is nearest first), however many a split row would send it into. Ruled by the
+		// coordinating session on 2026-12-18 for what a use leaves behind, as aura pulses were (Q4).
+		if (UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(Credited, Carried.SkillTags))
+		{
+			Hosts = FMath::Min(Hosts, 1);
+		}
 		Nearby.SetNum(FMath::Min(Hosts, Nearby.Num()));
 
 		// EACH SPLIT DEALS LESS THAN THE WEAPON IT SPLIT FROM, compounding down a chain of splits (ruled 2026-12-10, S2).

@@ -1169,6 +1169,12 @@ TArray<FCataclysmSkillBarSlot> UCataclysmSkillBar::Read(const AActor* Player)
 			{
 				Box.bLocked = IsLocked(Cataclysm->StatForSkill(
 					FName(UCataclysmSkillSlots::LockedStat), Skill->SkillTags, 0.0f));
+
+				// AND LOCKED WHILE "YOU CANNOT USE THE SAME SKILL TWICE IN A ROW" REFUSES IT (D1-2, the new-code
+				// drawbacks' slice 1, 2026-12-18), by the function the refusal itself asks, so the two cannot disagree.
+				// The skill is the granted instance (see `CataclysmSkillBarAbilityIn`), which knows its own handle.
+				Box.bLocked = Box.bLocked
+					|| Skill->RefusedAsTheSameSkillTwice(Cataclysm, Skill->GetCurrentAbilitySpecHandle());
 			}
 		}
 

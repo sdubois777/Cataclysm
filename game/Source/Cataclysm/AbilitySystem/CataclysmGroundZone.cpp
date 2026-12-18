@@ -1,12 +1,14 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmGroundZone.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundEffect.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -645,7 +647,25 @@ void ACataclysmGroundZone::Sweep()
 		}
 	};
 
-	for (AActor* Target : Inside)
+	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1): EACH PULSE IS A USE OF ITS OWN AND REACHES ONLY THE
+	// ENEMY NEAREST THE ZONE, ruled by the coordinating session on 2026-12-18 as aura pulses were (Q4), so what a use
+	// leaves behind is not an exception a player finds by testing. Asked with the tags of the skill that left it. What
+	// is not an enemy -- an ally in a zone that reaches everyone -- is reached as before. Every enemy inside still
+	// counts for "more damage for each enemy inside" and for `LastSweepCount`: the row limits what is struck.
+	TArray<AActor*> Reached = Inside;
+	{
+		const UCataclysmSkillTemplate* LeftBy = Cast<const UCataclysmSkillTemplate>(SkillThatLeftIt.Get());
+		if (UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(
+				Source, LeftBy ? LeftBy->SkillTags : SkillTagsItWasLeftWith))
+		{
+			AActor* Nearest = UCataclysmAbilitySystemComponent::NearestEnemyOf(Inside, GetActorLocation(), Source);
+			Reached.RemoveAll([Nearest, Source](const AActor* One)
+			{
+				return One != Nearest && UCataclysmTargeting::IsHostileTo(One, Source);
+			});
+		}
+	}
+	for (AActor* Target : Reached)
 	{
 		Reach(Target, /*bDamage=*/true, /*bEffects=*/true);
 	}
