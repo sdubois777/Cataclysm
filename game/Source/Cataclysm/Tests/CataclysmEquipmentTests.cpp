@@ -2540,12 +2540,16 @@ bool FCataclysmConsumptionThresholdPerTier::RunTest(const FString& Parameters)
  * 2026-12-18: the owner asked for "an affix for increased fervour", and the coordinating session ruled it a copy of
  * "Increased maximum mana" on the flat Fervour affix's slots.
  *
- * THE FLAT FERVOUR AFFIX IS WORN IN BOTH MEASUREMENTS, AND THE TEST MEANS NOTHING WITHOUT IT. Every class starts at a
- * maximum of 100, and on a base of exactly 100 a value v added flat and v percent added give the same number, so a
- * percentage affix applied as a flat one would pass. The flat affix lifts the base above 100, where the two differ.
+ * THE FLAT FERVOUR AFFIX IS WORN IN BOTH MEASUREMENTS. On a base of exactly 100, which is the class table's Default
+ * line, a value v added flat and v percent added give the same number, so a percentage affix applied as a flat one
+ * would pass there. The character here is a Ritualist, whose line starts at 150, and the flat affix keeps the base off
+ * 100 whichever class `AttributesWearing` names.
  *
- * The expected maximum is computed from the value the item itself grants (`ModifiersFor`), not from a figure written
- * here, so a change to the affix's tiers moves both sides together.
+ * THE PERCENTAGE IS CHECKED TWICE. The modifier the item grants must equal `UCataclysmItemValues::AffixValue` for the
+ * row at the item's tier, roll and level, so a doubled or misread value in `ModifiersFor` fails; and the character's
+ * maximum must be the measurement without it times (1 + that value / 100). Measured 2026-12-18: tier 7's top, 21, at
+ * gear level 10 is 21 x 2.5 = 52.5, rounded half up to 53; 150 plus the flat affix's 38 is 188, and 188 x 1.53 is
+ * 287.64. Neither figure is written into the checks, so a change to the affix's tiers moves both sides together.
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIncreasedFervourAffixTest,
 	"Cataclysm.Equipment.TheIncreasedMaximumFervourAffixRaisesTheMaximumByItsPercentage",
@@ -2571,9 +2575,12 @@ bool FCataclysmIncreasedFervourAffixTest::RunTest(const FString& Parameters)
 	}
 
 	// WHAT THE NECKLACE GRANTS: one increased modifier on `class_resource`.
+	// HELD IN A LOCAL, because `Find` returns a pointer into the map: on the map `ModifiersFor` returns, unnamed, that
+	// pointer outlived it. The first run did exactly that and read 0.00% (2026-12-18).
 	const FCataclysmItem Necklace = Carrying(NecklaceBase, IncreasedFervour, /*Breadth=*/0);
-	const TArray<FCataclysmStatModifier>* Granted =
-		UCataclysmItemModifiers::ModifiersFor(Necklace, Bases, Affixes).Find(FName(TEXT("class_resource")));
+	const TMap<FName, TArray<FCataclysmStatModifier>> NecklaceGrants =
+		UCataclysmItemModifiers::ModifiersFor(Necklace, Bases, Affixes);
+	const TArray<FCataclysmStatModifier>* Granted = NecklaceGrants.Find(FName(TEXT("class_resource")));
 	if (!TestNotNull(TEXT("the necklace grants class_resource"), Granted)
 		|| !TestEqual(TEXT("one modifier on class_resource"), Granted->Num(), 1))
 	{
@@ -2582,8 +2589,12 @@ bool FCataclysmIncreasedFervourAffixTest::RunTest(const FString& Parameters)
 	const FCataclysmStatModifier& Modifier = (*Granted)[0];
 	TestTrue(TEXT("the modifier is an increase, not a flat amount"),
 			 Modifier.Bucket == ECataclysmStatBucket::Increased);
-	const float Percent = Modifier.Value;
-	TestTrue(FString::Printf(TEXT("the increase is above zero: %.2f%%"), Percent), Percent > 0.0f);
+	const FCataclysmAffixRow* Row = Affixes->FindRow<FCataclysmAffixRow>(IncreasedFervour, TEXT("IncreasedFervour"), false);
+	const float Percent = UCataclysmItemValues::AffixValue(*Row, Necklace.Affixes[0].Tier, Necklace.Affixes[0].Roll,
+														   Necklace.GearLevel, /*bTwoHanded=*/false, /*bExalted=*/false);
+	TestTrue(FString::Printf(TEXT("the affix's own value is above zero: %.2f%%"), Percent), Percent > 0.0f);
+	TestEqual(FString::Printf(TEXT("the necklace grants the affix's own value, %.2f%%"), Percent),
+			  Modifier.Value, Percent, 0.001f);
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world to spawn a character in"), World))
@@ -2605,14 +2616,16 @@ bool FCataclysmIncreasedFervourAffixTest::RunTest(const FString& Parameters)
 	const float With = AttributesWearing(World, {Necklace, Relic})[MaxIndex];
 	const float Expected = Without * (1.0f + Percent / 100.0f);
 
-	TestTrue(FString::Printf(TEXT("CONTROL: the flat affix lifts the maximum above 100, to %.2f"), Without),
-			 Without > 100.0f + 1.0f);
+	TestTrue(FString::Printf(TEXT("CONTROL: the maximum without the new affix is not 100, where flat and increased agree: "
+								  "%.2f"), Without),
+			 !FMath::IsNearlyEqual(Without, 100.0f, 1.0f));
 	TestEqual(FString::Printf(TEXT("the maximum is %.2f times (1 + %.2f%%)"), Without, Percent), With, Expected, 0.01f);
 	TestFalse(TEXT("and it is not the flat sum, which a flat reading would give"),
 			  FMath::IsNearlyEqual(With, Without + Percent, 0.01f));
 
-	AddInfo(FString::Printf(TEXT("INCREASED FERVOUR: %.2f without, %.2f with %.2f%% increased (expected %.2f)"),
-							Without, With, Percent, Expected));
+	AddInfo(FString::Printf(TEXT("INCREASED FERVOUR: %.2f without, %.2f with; the affix's own value %.2f%%, the necklace "
+								 "grants %.2f%% (expected %.2f)"),
+							Without, With, Percent, Modifier.Value, Expected));
 	return true;
 }
 

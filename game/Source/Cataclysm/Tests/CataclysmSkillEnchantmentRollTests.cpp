@@ -93,7 +93,11 @@ namespace CataclysmSkillEnchantmentRollTest
 			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_DoTs_deal_double_damage_to_you"),
 			TEXT("Chest|20261204|0|Positive_Each_active_gadget_increases_your_evasion_chance|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),
-			TEXT("Chest|20261204|2|Positive_When_your_Fervour_is_above_75_all_skills_cost|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
+			// RE-RECORDED 2026-12-18 by Fervour slice A, from that window's draw. It drew "When your class resource is
+			// above 75%..." until the row was renamed "When your Fervour is above...". The draw sorts its candidates
+			// by name (`OutCandidates.Sort(FNameLexicalLess())`), and the new name sorts after "When your energy
+			// shield..." where the old one sorted before it, so the same random number lands on the energy shield row.
+			TEXT("Chest|20261204|2|Positive_When_your_energy_shield_fully_recharges_release|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
 			TEXT("Chest|20261204|3|Positive_You_take_10_20_less_damage_from_bleeding|Negative_You_have_20_less_hp"),
 			TEXT("Chest|7331|0|Positive_Damage_absorbed_by_your_energy_shield_is_convert|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
 			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
