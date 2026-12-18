@@ -12,7 +12,7 @@ Stat_Increased_evasion,Increased evasion,Stat,prefix,evasion,increased,12.0,0,,,
 Stat_Flat_damage,Flat damage,Stat,prefix,attack_damage,flat,22.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",,False,0.0,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 Stat_Increased_damage,Increased damage,Stat,prefix,attack_damage,increased,125.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",,False,0.0,13,15,16,18,19,21,22,26,27,31,32,37,38,50
 Stat_Increased_spell_damage,Increased spell damage,Stat,prefix,spell_damage,increased,125.0,0,,,,,"Gloves, Necklace, Relic, Ring, Weapon",,False,0.0,13,15,16,18,19,21,22,26,27,31,32,37,38,50
-Stat_Flat_maximum_class_resource,Flat maximum class resource,Stat,prefix,class_resource,flat,7.0,0,,,,,"Necklace, Relic",,False,1.75,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+Stat_Flat_maximum_Fervour,Flat maximum Fervour,Stat,prefix,class_resource,flat,7.0,0,,,,,"Necklace, Relic",,False,1.75,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 Stat_Flat_health_regeneration,Flat health regeneration,Stat,suffix,health_regen,flat,8.0,0,,,,,"Belt, Chest, Necklace",Mending,False,2.0,2,3,4,5,6,7,8,9,10,11,12,13,14,15
 Stat_Increased_health_regeneration,Increased health regeneration,Stat,suffix,health_regen,increased,12.0,0,,,,,"Belt, Boots, Chest, Necklace, Ring",Recovery,False,0.0,8,9,10,11,12,13,14,15,16,17,18,19,20,21
 Stat_Flat_mana_regeneration,Flat mana regeneration,Stat,suffix,mana_regen,flat,0.65,0,,,,,"Belt, Necklace",Replenishment,False,0.2,1,2,3,4,5,6,7,8,9,10,11,12,13,14
