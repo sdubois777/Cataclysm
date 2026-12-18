@@ -826,7 +826,7 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 
 	// TWO ENCHANTMENTS THAT MAY BE ON ONE SLOT TAUGHT, AND ONE THAT NAMES ONLY OTHER SLOTS: the right-hand column lists
 	// the first two for that slot and never the third. THE SLOT IS THE FIRST THAT SOME ENCHANTMENT DOES NOT NAME: the few
-	// that name slots all name Weapon, and the slots come in the affix table's order, which can put Weapon first.
+	// that name slots all name Weapon, so a slot list that began with Weapon would have no third to teach.
 	const TArray<FCataclysmLearnedEnchantment> EveryEnchantment = UCataclysmForgeCraft::LearnedEnchantmentListFor(Scene.World);
 	const auto IsOn = [](const FCataclysmLearnedEnchantment& Each, const FString& Slot)
 	{
@@ -857,13 +857,17 @@ bool FCataclysmForgeScreenLearnedTabTest::RunTest(const FString&)
 		return false;
 	}
 	const FString EnchantmentSlot = *Found;
+	// THE TWO ON THE SLOT ARE COUNTED APART FROM THE ONE ELSEWHERE: the table's first row names only Weapon, and when
+	// it counted toward the two, only one row on the slot was ever taught.
 	TArray<FName> TaughtEnchantments;
+	int32 TaughtOnSlot = 0;
 	FString ElsewhereText;
 	for (const FCataclysmLearnedEnchantment& Each : EveryEnchantment)
 	{
-		if (IsOn(Each, EnchantmentSlot) && TaughtEnchantments.Num() < 2)
+		if (IsOn(Each, EnchantmentSlot) && TaughtOnSlot < 2)
 		{
 			TaughtEnchantments.Add(Each.Positive);
+			++TaughtOnSlot;
 		}
 		else if (!IsOn(Each, EnchantmentSlot) && ElsewhereText.IsEmpty())
 		{
