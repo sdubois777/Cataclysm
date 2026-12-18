@@ -129,7 +129,7 @@ bool FCataclysmTestSaves::IsNoted(const FString& SlotName)
 	return S.Noted.Contains(SlotName);
 }
 
-TArray<FString> FCataclysmTestSaves::DeleteWhatTheTestWrote(int32 UserIndex)
+TArray<FString> FCataclysmTestSaves::DeleteWhatTheTestWrote(int32 UserIndex, double WaitSeconds)
 {
 	CataclysmTestSaves::FState& S = CataclysmTestSaves::State();
 	TArray<FString> Noted;
