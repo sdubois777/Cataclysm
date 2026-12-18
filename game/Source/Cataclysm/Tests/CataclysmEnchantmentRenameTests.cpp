@@ -415,13 +415,13 @@ namespace CataclysmEnchantmentNameSweep
 	 * false, so a field there is reported as not renamed rather than missed.
 	 */
 	void Visit(const UStruct* Struct, const FString& Path, bool bWalkReaches, TArray<const UStruct*>& Visiting,
-			   TArray<FFound>& Out, bool& bOutReachedRolled)
+			   TArray<FFound>& Out, TArray<FString>& OutRolledReached)
 	{
 		if (Struct == FCataclysmRolledEnchantment::StaticStruct())
 		{
 			if (bWalkReaches)
 			{
-				bOutReachedRolled = true;
+				OutRolledReached.Add(Path + TEXT(" (Positive, Negative)"));
 			}
 			else
 			{
@@ -450,20 +450,20 @@ namespace CataclysmEnchantmentNameSweep
 			}
 			if (const FStructProperty* Inner = CastField<FStructProperty>(Property))
 			{
-				Visit(Inner->Struct, Here, bWalkReaches, Visiting, Out, bOutReachedRolled);
+				Visit(Inner->Struct, Here, bWalkReaches, Visiting, Out, OutRolledReached);
 			}
 			else if (const FArrayProperty* Array = CastField<FArrayProperty>(Property))
 			{
 				if (const FStructProperty* Element = CastField<FStructProperty>(Array->Inner))
 				{
-					Visit(Element->Struct, Here + TEXT("[]"), bWalkReaches, Visiting, Out, bOutReachedRolled);
+					Visit(Element->Struct, Here + TEXT("[]"), bWalkReaches, Visiting, Out, OutRolledReached);
 				}
 			}
 			else if (const FSetProperty* Set = CastField<FSetProperty>(Property))
 			{
 				if (const FStructProperty* Element = CastField<FStructProperty>(Set->ElementProp))
 				{
-					Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, bOutReachedRolled);
+					Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, OutRolledReached);
 				}
 			}
 			else if (const FMapProperty* Map = CastField<FMapProperty>(Property))
@@ -472,7 +472,7 @@ namespace CataclysmEnchantmentNameSweep
 				{
 					if (const FStructProperty* Element = CastField<FStructProperty>(Side))
 					{
-						Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, bOutReachedRolled);
+						Visit(Element->Struct, Here + TEXT("{}"), false, Visiting, Out, OutRolledReached);
 					}
 				}
 			}
@@ -497,7 +497,7 @@ bool FCataclysmEnchantmentNameFieldSweepTest::RunTest(const FString&)
 	using namespace CataclysmEnchantmentNameSweep;
 
 	TArray<FFound> Found;
-	bool bReachedRolled = false;
+	TArray<FString> RolledReached;
 	int32 Records = 0;
 	for (TObjectIterator<UClass> It; It; ++It)
 	{
@@ -507,12 +507,12 @@ bool FCataclysmEnchantmentNameFieldSweepTest::RunTest(const FString&)
 		}
 		++Records;
 		TArray<const UStruct*> Visiting;
-		Visit(*It, It->GetName(), true, Visiting, Found, bReachedRolled);
+		Visit(*It, It->GetName(), true, Visiting, Found, RolledReached);
 	}
 	{
 		TArray<const UStruct*> Visiting;
 		Visit(FCataclysmLootFilterPreferences::StaticStruct(), TEXT("LootFilterPreferences"), false, Visiting, Found,
-			  bReachedRolled);
+			  RolledReached);
 	}
 
 	TArray<FString> Renamed;
@@ -534,13 +534,19 @@ bool FCataclysmEnchantmentNameFieldSweepTest::RunTest(const FString&)
 	// learned lists. A sweep that read nothing would pass every check above.
 	TestTrue(TEXT("CONTROL: save record classes were read"), Records > 0);
 	TestTrue(TEXT("CONTROL: the items' rolled enchantments are reached through fields the walk enters"),
-			 bReachedRolled);
+			 RolledReached.Num() > 0);
 	TestTrue(TEXT("CONTROL: the account's learned enchantments are found and renamed"),
 			 Renamed.Contains(TEXT("CataclysmAccountSave.LearnedEnchantments")));
 	TestTrue(TEXT("CONTROL: a Solo Self-Found character's learned enchantments are found and renamed"),
 			 Renamed.Contains(TEXT("CataclysmCharacterSave.LearnedEnchantments")));
-	AddInfo(FString::Printf(TEXT("ENCHANTMENT NAME FIELDS: %d records read; renamed: %s"), Records,
-							*FString::Join(Renamed, TEXT(", "))));
+	// THE LINE SAYS ITS OWN SCOPE: every name list it renames AND every place it reaches an item's rolled enchantments,
+	// by record path. Asked by the coordinating session on 2026-12-18, so that a branch adding a record field that
+	// holds items (the merchant's stock and buy-back) can read its fields named here rather than infer them.
+	RolledReached.Sort();
+	AddInfo(FString::Printf(TEXT("ENCHANTMENT NAME FIELDS: %d records read; renamed name lists: %s; rolled enchantments "
+								 "reached (%d): %s"),
+							Records, *FString::Join(Renamed, TEXT(", ")), RolledReached.Num(),
+							*FString::Join(RolledReached, TEXT(", "))));
 	return true;
 }
 
