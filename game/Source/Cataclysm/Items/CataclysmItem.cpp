@@ -460,22 +460,29 @@ void UCataclysmItemValues::AffixRangeAt(const FCataclysmAffixRow& Affix, int32 T
 }
 
 float UCataclysmItemValues::AffixValue(const FCataclysmAffixRow& Affix, int32 Tier,
-									   float Roll, int32 GearLevel, bool bTwoHanded)
+									   float Roll, int32 GearLevel, bool bTwoHanded,
+									   bool bExalted)
 {
 	// A HYBRID ROW STATES NO RANGE OF ITS OWN; its halves are other rows and
 	// go through HybridHalfValue. All fourteen of its tier cells are zero.
 	int32 Low = 0;
 	int32 High = 0;
 	AffixRangeAt(Affix, Tier, GearLevel, bTwoHanded, Low, High);
+	// AN EXALTED PIECE READS THE TIER'S MAXIMUM, NOT THE ROLL, raised by half (ExaltedHalves).
+	if (bExalted)
+	{
+		return static_cast<float>(ExaltedWhole(High));
+	}
 	return static_cast<float>(WholeAtRoll(Low, High, Roll));
 }
 
 float UCataclysmItemValues::HybridHalfValue(const FCataclysmAffixRow& Half,
 											int32 HybridTier, float Roll,
-											int32 GearLevel, bool bTwoHanded)
+											int32 GearLevel, bool bTwoHanded,
+											bool bExalted)
 {
 	const int32 Tier = FMath::Clamp(HybridTier, LowestHybridTier, MaxAffixTier);
-	return AffixValue(Half, Tier - HybridTierDrop, Roll, GearLevel, bTwoHanded);
+	return AffixValue(Half, Tier - HybridTierDrop, Roll, GearLevel, bTwoHanded, bExalted);
 }
 
 float UCataclysmItemValues::ImplicitValueAtLevel(int32 AtZero, int32 GearLevel,
@@ -653,8 +660,10 @@ void UCataclysmItemModifiers::AccumulateInto(
 													   Item.GearLevel, bTwoHanded));
 	}
 
-	// The rolled affixes.
-	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	// The rolled affixes, and the Rough Draft affix in its own slot (empire tree slices 6 and 7): every affix whose
+	// value counts. An Exalted piece reads each at its tier's maximum times 1.5 (ExaltedHalves).
+	const bool bExalted = Item.bExalted;
+	for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())
 	{
 		const FCataclysmAffixRow* Affix =
 			AffixTable->FindRow<FCataclysmAffixRow>(Rolled.Affix,
@@ -718,7 +727,7 @@ void UCataclysmItemModifiers::AccumulateInto(
 				Add(FName(*Part->Stat), PartBucket,
 					ECataclysmModifierSource::GearAffix,
 					UCataclysmItemValues::HybridHalfValue(
-						*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded));
+						*Part, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, bExalted));
 			}
 			continue;
 		}
@@ -746,7 +755,7 @@ void UCataclysmItemModifiers::AccumulateInto(
 						ECataclysmModifierSource::GearAffix,
 						UCataclysmItemValues::AffixValue(
 							*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel,
-							bTwoHanded));
+							bTwoHanded, bExalted));
 				}
 				else
 				{
@@ -760,7 +769,7 @@ void UCataclysmItemModifiers::AccumulateInto(
 		}
 
 		const float Value = UCataclysmItemValues::AffixValue(
-			*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded);
+			*Affix, Rolled.Tier, Rolled.Roll, Item.GearLevel, bTwoHanded, bExalted);
 
 		if (Affix->AffixKind == TEXT("Resistance"))
 		{

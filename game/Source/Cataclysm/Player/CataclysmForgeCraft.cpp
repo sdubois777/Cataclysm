@@ -1639,6 +1639,12 @@ FCataclysmForgeAffixNodes UCataclysmForgeCraft::AffixNodesFor(const UObject* Wor
 	Out.AddedChance = Tree.AffixAddedChance;
 	Out.TierRaisedChance = Tree.AffixTierRaisedChance;
 	Out.RollMaxedChance = Tree.AffixRollMaxedChance;
+	// EMPIRE TREE SLICES 6 AND 7: Flawless Production's chance, and Residue Mastery's share from the residue on the worn
+	// equipment now, as the craft begins (the crafted piece's own residue before the craft, when it is worn).
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const UCataclysmEquipmentComponent* Equipment = Character != nullptr ? Character->GetEquipment() : nullptr;
+	Out.ExaltedChance = Tree.ExaltedChance
+		+ UCataclysmEmpireTree::ExaltedChanceFromResidueFor(Tree, Equipment != nullptr ? Equipment->WornResidue() : 0.0f);
 	Out.Rolls = RollsFor(WorldContext);
 	return Out;
 }

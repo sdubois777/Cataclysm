@@ -5577,7 +5577,6 @@ EMPIRE_TREE_SYSTEMS = {
     "crafting station": ("a crafting station with workers, a queue or a project that finishes later, which the "
                          "game does not have (issue #2897)"),
     "double craft": "a double craft, which the game does not have (issue #2897)",
-    "exalted item": "an Exalted item, which the game does not have (issue #2897)",
     "item tier": "an item tier, which item bases and their stats do not have (issue #2897)",
     "crafted-affix mark": "a mark on each affix the forge crafted, which the game does not have (issue #2741)",
     "held-over residue": "residue held over between crafts, which the game does not have (issue #2741)",
@@ -5590,9 +5589,9 @@ EMPIRE_TREE_SYSTEMS = {
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
     # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
     # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day, and slice 5
-    # Exclusionary Mapping's and Sovereign's Haste's character experience, and crafting slice 3 (issue #2919) Apprentice
-    # Smith's learned affix tiers.
-    "fifth affix": "a fifth affix that no craft can change, which the game does not have",
+    # Exclusionary Mapping's and Sovereign's Haste's character experience, crafting slice 3 (issue #2919) Apprentice
+    # Smith's learned affix tiers, and empire tree slices 6 and 7 (2026-12-17) Rough Draft's affix in a slot of its own, so
+    # none of the seven waits any more and the reasons they named are gone.
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5645,6 +5644,12 @@ EMPIRE_TREE_BUILT = {
     # learned affix tiers existed; crafting slice 3 (issue #2919) built them, and
     # the tier its raise reaches is learned when it was not.
     "Apprentice Smith": 14,
+    # Rough Draft was refused from the owner's edit of 2026-12-17 ("This is a 5th affix and cannot be modified") until
+    # the affix had a slot of its own; empire tree slices 6 and 7 (2026-12-17) gave it one, `FCataclysmItem::RoughDraftAffix`.
+    "Rough Draft": 14,
+    # Empire tree slices 6 and 7 (2026-12-17): the Exalted item, which issue #2897 held. Numbered for that issue, as the
+    # dismantle nodes are for #2848.
+    "Flawless Production": 2897, "Residue Mastery": 2897,
     # #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols,
     # ruled by the coordinating session on 2026-11-25 (R1, R2). Numbered 15.
     "Ancient Techniques": 15, "Residue Protocols": 15,
@@ -5760,17 +5765,14 @@ EMPIRE_TREE_REFUSED = {
     "Merchant Guild": "market", "Thrifty": "market",
     # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
     "Surplus Storage": "gold cap", "War Chest": "gold cap",
-    # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
-    "Rough Draft": "fifth affix",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
     "Expanded Station (Jeweler)": "crafting station",
     "Expanded Station (Smith)": "crafting station",
     "Expanded Station (Enchantress)": "crafting station",
-    "Flawless Production": "exalted item",
     "Grand Forge": "item tier",
-    "Residue Mastery": "exalted item", "The Hidden Stash": "crafting station",
+    "The Hidden Stash": "crafting station",
     "Assembly Line": "crafting station",
     "The Alchemist's Transmutation": "crafted-affix mark", "Steady Hands": "held-over residue",
 }
@@ -6125,6 +6127,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "LowestDefenceRestoredEveryThirtyDays",
     # Slice 5: Exclusionary Mapping and Sovereign's Haste, the character's experience.
     "ExperiencePerFloorAdded", "ExperiencePerActiveType",
+    # Empire tree slices 6 and 7: Flawless Production and Residue Mastery, the chance a craft makes the piece Exalted.
+    "ExaltedChance", "ExaltedChancePerResidueStep",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6289,6 +6293,15 @@ EMPIRE_TREE_EFFECTS = {
     "Master's Workshop": [("AffixRollFloor", 0.02)],
     "Quality Materials": [("AffixRollMaxedChance", 0.05)],
     "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
+    # Empire tree slices 6 and 7 (2026-12-17), the owner's texts of 2026-12-17. "+2% chance per point for a crafted item to
+    # roll one additional affix. (This is a 5th affix and cannot be modified)": its own slot. "+1% chance per point for
+    # a crafted item to become Exalted(all rolls to +50 of their max values)". "Every 500 total CR on your equipment
+    # grants a permanent +0.5% Exalted chance (Cap 20%)": the figure a point, as every multi-point node whose text names
+    # no "per point" is read here (Each reclaimed city's "+1%" is 0.01 a point), so 5% for each 500 at 10 points, held
+    # at the text's 20%; the residue worn as the craft begins (the coordinating session, 2026-12-17).
+    "Rough Draft": [("AffixAddedChance", 0.02)],
+    "Flawless Production": [("ExaltedChance", 0.01)],
+    "Residue Mastery": [("ExaltedChancePerResidueStep", 0.005, 0, "", 0.20)],
     # #2741's crafting group, slice C6 (2026-11-25). "-1 Day crafting time per
     # point for crafts with 4 or more affixes" (the owner's question 1, ruled:
     # 4, a full item); "Ignore 5% of Worn Residue per point when it is measured

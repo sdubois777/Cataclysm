@@ -639,14 +639,19 @@ struct FCataclysmForgeRolls
 };
 
 /**
- * The empire tree's three affix nodes that change the item of a forge item craft. #2741's crafting group, slices C3 and
- * C4, ruled by the coordinating session on 2026-11-25 (D1 to D3): once a craft has changed the item, on draws of their
- * own from the item as it stood and the day, in this order, each choosing among the affixes as they stand at its turn:
- *   - Rough Draft adds one affix (5% a point), when an affix slot of the four is free and its side has room, drawn as a shift
- *     draws one, at the drop's best tier for the run (`UCataclysmDropRoll::MaxAffixTierOnADrop`), its roll drawn with
- *     `Rolls`; the piece is promoted by its new affix count, as rarity is;
+ * The empire tree's four affix nodes that change the item of a forge item craft. #2741's crafting group, slices C3 and
+ * C4, ruled by the coordinating session on 2026-11-25 (D1 to D3), and empire tree slices 6 and 7 (2026-12-17): once a
+ * craft has changed the item, on draws of their own from the item as it stood and the day, in this order, each choosing
+ * among the affixes as they stand at its turn:
+ *   - Rough Draft gives a piece with no Rough Draft affix one, in its own slot beside the four
+ *     (`FCataclysmItem::RoughDraftAffix`; 2% a point, the owner's text of 2026-12-17: "a 5th affix and cannot be
+ *     modified"), however many of the four are filled. Its affix is drawn as a drop's is, on either side, of no stat
+ *     group the piece holds; its tier is the drop's best for the run (`UCataclysmDropRoll::MaxAffixTierOnADrop`), its
+ *     roll a plain draw from 0 to 1 as a drop's is, not shaped by `Rolls`;
  *   - Apprentice Smith raises one regular affix below tier 7 a tier, its roll kept (1% a point);
- *   - Quality Materials makes one regular affix's roll below 1 its best, 1 (10% a point).
+ *   - Quality Materials makes one regular affix's roll below 1 its best, 1 (10% a point), on a piece that is not
+ *     Exalted (an Exalted piece already reads every affix above its best roll);
+ *   - Flawless Production and Residue Mastery make a piece that is not Exalted Exalted (`ExaltedChance`).
  * Worked out by `UCataclysmForgeCraft::AffixNodesFor`; applied by `UCataclysmForge::AffixNodesOn` in
  * `UCataclysmForgeCraft::DoItemCraft`, never on a dismantle. The default changes nothing.
  */
@@ -655,14 +660,19 @@ struct FCataclysmForgeAffixNodes
 	float AddedChance = 0.0f;
 	float TierRaisedChance = 0.0f;
 	float RollMaxedChance = 0.0f;
+
+	/** The chance the piece becomes Exalted: Flawless Production's 1% a point plus Residue Mastery's share, which is
+	 *  0.5% for every 500 residue on the worn equipment at the craft, at most 20%. */
+	float ExaltedChance = 0.0f;
+
 	FCataclysmForgeRolls Rolls;
 };
 
-/** What the three affix nodes did to one craft's item; `INDEX_NONE` is a node that did nothing. Slices C3 and C4. */
+/** What the four affix nodes did to one craft's item; `INDEX_NONE` or false is a node that did nothing. */
 struct FCataclysmForgeAffixNodesDone
 {
-	/** Rough Draft's affix: its place on the piece, its row and its tier. */
-	int32 Added = INDEX_NONE;
+	/** Whether Rough Draft gave the piece its affix, and that affix's row and tier. */
+	bool bRoughDraft = false;
 	FName AddedRow;
 	int32 AddedTier = 0;
 
@@ -676,7 +686,10 @@ struct FCataclysmForgeAffixNodesDone
 	FName MaxedRow;
 	float MaxedFromRoll = 0.0f;
 
-	bool Any() const { return Added != INDEX_NONE || Raised != INDEX_NONE || Maxed != INDEX_NONE; }
+	/** Whether Flawless Production and Residue Mastery made the piece Exalted. */
+	bool bExalted = false;
+
+	bool Any() const { return bRoughDraft || Raised != INDEX_NONE || Maxed != INDEX_NONE || bExalted; }
 };
 
 /**
@@ -1116,7 +1129,8 @@ public:
 	/** The slot the item's base occupies, "Head" or "Weapon", as the Affixes table's `AllowedSlots` names it; empty when its base is not found. */
 	static FString SlotOf(const FCataclysmItem& Item, const UDataTable* BaseTable);
 
-	/** Every stat group the item's affixes occupy, `UCataclysmDropRoll::GroupsOf` of each with its damage types. */
+	/** Every stat group the item's affixes occupy, its Rough Draft affix's included, `UCataclysmDropRoll::GroupsOf` of
+	 *  each with its damage types. */
 	static void HeldGroupsOf(const FCataclysmItem& Item, const UDataTable* AffixTable, TSet<FString>& OutGroups);
 
 	/**
@@ -1475,19 +1489,21 @@ public:
 	 *  roll on its draw is drawn from this up. */
 	static constexpr float TopTenthFloor = 0.90f;
 
-	/** The salts of the four draws: "FPRC" (Precision Crafting), "FRDR" (Rough Draft), "FAPS" (Apprentice Smith) and
-	 *  "FQMT" (Quality Materials). */
+	/** The salts of the five draws: "FPRC" (Precision Crafting), "FRDR" (Rough Draft), "FAPS" (Apprentice Smith),
+	 *  "FQMT" (Quality Materials) and "FEXL" (Exalted). */
 	static constexpr int32 PrecisionCraftingSalt = 0x46505243;
 	static constexpr int32 RoughDraftSalt = 0x46524452;
 	static constexpr int32 ApprenticeSmithSalt = 0x46415053;
 	static constexpr int32 QualityMaterialsSalt = 0x46514D54;
+	static constexpr int32 ExaltedSalt = 0x4645584C;
 
 	/**
-	 * The three affix nodes on `Changed`, the item a craft on `Before` changed, on `Day`: Rough Draft, then Apprentice
-	 * Smith, then Quality Materials (D1), each a chance above nought and a draw on `AffixCraftSeed` of `Before` with its
-	 * salt below it, then its choice on the same stream. Rough Draft draws its affix as `AffixShiftOf` draws one, on the
-	 * side a drop would pick when both have room (`UCataclysmItemValues::PrefixesPerPiece`, `SuffixesPerPiece`), at
-	 * `UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier)` (D2). A node with nothing to act on does nothing.
+	 * The four affix nodes on `Changed`, the item a craft on `Before` changed, on `Day`: Rough Draft, then Apprentice
+	 * Smith, then Quality Materials (D1), then the Exalted draw (empire tree slices 6 and 7), each a chance above
+	 * nought and a draw on `AffixCraftSeed` of `Before` with its salt below it, then its choice on the same stream.
+	 * Rough Draft draws its affix into the piece's own Rough Draft slot, on a side at random and of no stat group the
+	 * piece holds, at `UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier)` (D2), its roll a plain draw. A node
+	 * with nothing to act on does nothing.
 	 */
 	static FCataclysmForgeAffixNodesDone AffixNodesOn(FCataclysmItem& Changed, const FCataclysmItem& Before,
 													  const FCataclysmForgeAffixNodes& Nodes, int32 WalkSeedMask,
@@ -1496,8 +1512,9 @@ public:
 
 	/**
 	 * The forge screen's words for the affix nodes held, said at the end of every priced question (G3): "" with none;
-	 * otherwise " The empire tree's affix nodes: a 40% chance of one more affix; a 10% chance one affix rises a tier; a
-	 * 100% chance one affix's roll is made its best." Only the nodes held are named.
+	 * otherwise " The empire tree's affix nodes: a 16% chance of a Rough Draft affix, which no craft can change; a 10%
+	 * chance one affix rises a tier; a 50% chance one affix's roll is made its best; a 35% chance the piece becomes
+	 * Exalted." Only the nodes held are named.
 	 */
 	static FString AffixNodesChanceText(const FCataclysmForgeAffixNodes& Nodes);
 

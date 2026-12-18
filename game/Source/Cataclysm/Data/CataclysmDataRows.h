@@ -2784,7 +2784,9 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** The chance a forge item craft raises one random affix a tier, 1% a point (Apprentice Smith). Slice C4. */
 	AffixTierRaisedChance,
 
-	/** The chance a forge item craft adds one affix, 5% a point (Rough Draft). Slice C4. */
+	/** The chance a forge item craft gives a piece with none its Rough Draft affix, in its own slot beside the four, 2%
+	 *  a point (Rough Draft, the owner's text of 2026-12-17). Slice C4; its own slot since empire tree slices 6 and
+	 *  7. */
 	AffixAddedChance,
 
 	/** Days off a forge craft on an item with four affixes or more before it, 1 a point (Ancient Techniques). #2741's
@@ -2806,6 +2808,15 @@ enum class ECataclysmEmpireTreeEffect : uint8
 	/** Increased character experience, inside a dungeon, for each active Cataclysm, with no cap: Sovereign's Haste,
 	 *  0.02 a point. The owner's text of 2026-12-17 and the coordinating session's Q2. */
 	ExperiencePerActiveType,
+
+	/** The chance a forge item craft makes a piece that is not Exalted Exalted, 1% a point (Flawless Production, the
+	 *  owner's text of 2026-12-17). Empire tree slices 6 and 7. */
+	ExaltedChance,
+
+	/** The same chance, for each whole 500 residue on the worn equipment as the craft begins, 0.5% a point, held at the
+	 *  row's cap of 20% (Residue Mastery, the owner's text of 2026-12-17), by
+	 *  `UCataclysmEmpireTree::ExaltedChanceFromResidueFor`. Empire tree slices 6 and 7. */
+	ExaltedChancePerResidueStep,
 };
 
 /**

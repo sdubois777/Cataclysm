@@ -544,7 +544,20 @@ FString UCataclysmForgeLayout::AffixesDetailFor(const FCataclysmItem& Item)
 		Lines.Add(FString::Printf(TEXT("%d. %s, roll %d percent"), Index + 1, *Line,
 								  UCataclysmForge::RollPercent(Rolled.Roll)));
 	}
-	return Lines.IsEmpty() ? FString() : FString::Printf(TEXT("Affixes: %s"), *FString::Join(Lines, TEXT("; ")));
+	// THE ROUGH DRAFT AFFIX LAST, named as one no craft can change (empire tree slices 6 and 7).
+	if (Item.HasRoughDraftAffix())
+	{
+		FString Line = UCataclysmItemTooltip::AffixLine(Item.RoughDraftAffix, Item, BaseTable, AffixTable);
+		if (Line.IsEmpty())
+		{
+			Line = FString::Printf(TEXT("%s (tier %d)"), *Item.RoughDraftAffix.Affix.ToString(), Item.RoughDraftAffix.Tier);
+		}
+		Lines.Add(FString::Printf(TEXT("%s: %s, roll %d percent"), *UCataclysmItemTooltip::RoughDraftHeading(), *Line,
+								  UCataclysmForge::RollPercent(Item.RoughDraftAffix.Roll)));
+	}
+	const FString Exalted = Item.bExalted ? FString::Printf(TEXT(" %s."), *UCataclysmItemTooltip::ExaltedLine()) : FString();
+	return Lines.IsEmpty() ? FString()
+						   : FString::Printf(TEXT("Affixes: %s%s"), *FString::Join(Lines, TEXT("; ")), *Exalted);
 }
 
 FString UCataclysmForgeLayout::EnchantmentsDetailFor(const FCataclysmItem& Item, const UDataTable* PositiveTable,
@@ -976,6 +989,11 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 	// THE GREY LINE UNDER THE NAME, the mocks' `.sub`: rarity, slot, residue, sockets.
 	TArray<FString> Sub;
 	Sub.Add(UCataclysmGems::RarityName(Rarity));
+	// EXALTED BESIDE THE RARITY (empire tree slices 6 and 7): every affix below reads 50% above its maximum.
+	if (Item.bExalted)
+	{
+		Sub.Add(TEXT("Exalted"));
+	}
 	const FString Slot = BaseSlotOf(Item);
 	if (!Slot.IsEmpty())
 	{
@@ -996,8 +1014,24 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 	}
 	const UDataTable* BaseTable = UCataclysmItemModifiers::LoadBaseTable();
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
+	// THE FOUR, THEN THE ROUGH DRAFT AFFIX UNDER A HEADING OF ITS OWN (empire tree slices 6 and 7). On an Exalted piece
+	// the roll does not set the value, so the note says "Exalted" where it would say the roll.
+	TArray<const FCataclysmRolledAffix*> Shown;
 	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
 	{
+		Shown.Add(&Rolled);
+	}
+	if (Item.HasRoughDraftAffix())
+	{
+		Shown.Add(&Item.RoughDraftAffix);
+	}
+	for (const FCataclysmRolledAffix* Each : Shown)
+	{
+		const FCataclysmRolledAffix& Rolled = *Each;
+		if (Each == &Item.RoughDraftAffix)
+		{
+			Card.Lines.Add(Heading(UCataclysmItemTooltip::RoughDraftHeading()));
+		}
 		FString Words = UCataclysmItemTooltip::AffixLine(Rolled, Item, BaseTable, AffixTable);
 		// THE TIER ONCE, AT THE RIGHT: the tool tip's line ends with it, and the note says it again with the roll.
 		const FString TierWords = FString::Printf(TEXT(" (tier %d)"), Rolled.Tier);
@@ -1009,8 +1043,10 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 		{
 			Words = Rolled.Affix.ToString();
 		}
-		Card.Lines.Add(Line(Words, FString::Printf(TEXT("tier %d, roll %d%%"), Rolled.Tier,
-												   UCataclysmForge::RollPercent(Rolled.Roll))));
+		Card.Lines.Add(Line(Words, Item.bExalted
+									   ? FString::Printf(TEXT("tier %d, Exalted"), Rolled.Tier)
+									   : FString::Printf(TEXT("tier %d, roll %d%%"), Rolled.Tier,
+														 UCataclysmForge::RollPercent(Rolled.Roll))));
 	}
 
 	// ENCHANTMENTS: the benefit at the left, the drawback at the right, each in its own colour.

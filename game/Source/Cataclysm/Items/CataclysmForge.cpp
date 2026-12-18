@@ -350,57 +350,28 @@ namespace CataclysmForgeAffixNodes
 		return Chance > 0.0f && Stream.GetFraction() < Chance;
 	}
 
-	/** How many of the item's affixes are prefixes and how many suffixes, by their rows' positions. */
-	void CountSides(const FCataclysmItem& Item, const UDataTable* AffixTable, int32& OutPrefixes, int32& OutSuffixes)
-	{
-		OutPrefixes = 0;
-		OutSuffixes = 0;
-		for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
-		{
-			const FCataclysmAffixRow* Row = AffixTable->FindRow<FCataclysmAffixRow>(
-				Rolled.Affix, TEXT("CataclysmForgeAffixNodes::CountSides"), /*bWarnIfMissing=*/false);
-			if (Row != nullptr && Row->Position.Equals(TEXT("prefix"), ESearchCase::IgnoreCase))
-			{
-				++OutPrefixes;
-			}
-			else if (Row != nullptr && Row->Position.Equals(TEXT("suffix"), ESearchCase::IgnoreCase))
-			{
-				++OutSuffixes;
-			}
-		}
-	}
-
 	/**
-	 * Rough Draft's affix for `Item`, on `Stream`: a side with room (a drop's pick of the two when both have), then one
-	 * of that side's candidates for the slot that is of no stat group the item holds, evenly, as a shift draws one; the
-	 * other side when the first has none. False when no slot is free or nothing can be added.
+	 * Rough Draft's affix for `Item`, on `Stream`: a side at random, then one of that side's candidates for the slot
+	 * that is of no stat group the item holds, evenly; the other side when the first has none. False when the piece
+	 * already has its Rough Draft affix or nothing can be added. Empire tree slices 6 and 7: the affix goes into its
+	 * own slot beside the four, so the four's sides and count do not limit it ("5th" names the slot; the coordinating
+	 * session, 2026-12-17).
 	 */
 	bool RoughDraftAffixFor(const FCataclysmItem& Item, FRandomStream& Stream, const UDataTable* AffixTable,
 							const UDataTable* BaseTable, FCataclysmAffixCandidate& OutDrawn)
 	{
-		if (AffixTable == nullptr || Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
+		if (AffixTable == nullptr || Item.HasRoughDraftAffix())
 		{
-			return false; // A FREE AFFIX SLOT OF THE FOUR, as the Deterministic Affix asks.
+			return false; // ONE ROUGH DRAFT AFFIX A PIECE, in its own slot.
 		}
 		const FString Slot = UCataclysmForge::SlotOf(Item, BaseTable);
 		if (Slot.IsEmpty())
 		{
 			return false;
 		}
-		int32 Prefixes = 0;
-		int32 Suffixes = 0;
-		CountSides(Item, AffixTable, Prefixes, Suffixes);
-		TArray<FString> Sides;
-		if (Prefixes < UCataclysmItemValues::PrefixesPerPiece)
-		{
-			Sides.Add(TEXT("prefix"));
-		}
-		if (Suffixes < UCataclysmItemValues::SuffixesPerPiece)
-		{
-			Sides.Add(TEXT("suffix"));
-		}
-		// BOTH HAVE ROOM: A SIDE AT RANDOM, as a drop picks the side of an odd affix (`SplitForADrop`).
-		if (Sides.Num() == 2 && Stream.RandRange(0, 1) == 1)
+		TArray<FString> Sides = { TEXT("prefix"), TEXT("suffix") };
+		// A SIDE AT RANDOM, as a drop picks the side of an odd affix (`SplitForADrop`).
+		if (Stream.RandRange(0, 1) == 1)
 		{
 			Sides.Swap(0, 1);
 		}
@@ -443,8 +414,9 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 {
 	FCataclysmForgeAffixNodesDone Done;
 
-	// ROUGH DRAFT FIRST (D1): one more affix, at the drop's best tier for the run (D2), its roll drawn with the tree's
-	// roll nodes; the piece's rarity follows what it carries (D3), so an enchanted piece keeps its own.
+	// ROUGH DRAFT FIRST (D1): the piece's Rough Draft affix, in its own slot, at the drop's best tier for the run (D2),
+	// its roll a plain draw as a drop's is (empire tree slices 6 and 7). The four affixes, and so the rarity, are
+	// untouched.
 	{
 		const int32 Seed = AffixCraftSeed(Before, RoughDraftSalt, 0, WalkSeedMask, Day);
 		FRandomStream Stream(Seed);
@@ -455,9 +427,10 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 			FCataclysmRolledAffix Added;
 			Added.Affix = Drawn.Affix;
 			Added.Tier = UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier);
-			Added.Roll = Nodes.Rolls.Shape(Stream.FRand(), Seed);
+			Added.Roll = Stream.FRand();
 			Added.DamageTypes = Drawn.DamageTypes;
-			Done.Added = Changed.Affixes.Add(Added);
+			Changed.RoughDraftAffix = Added;
+			Done.bRoughDraft = true;
 			Done.AddedRow = Added.Affix;
 			Done.AddedTier = Added.Tier;
 		}
@@ -487,10 +460,11 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 		}
 	}
 
-	// THEN QUALITY MATERIALS: one regular affix's roll below the top, made the top.
+	// THEN QUALITY MATERIALS: one regular affix's roll below the top, made the top. NOT ON AN EXALTED PIECE, which reads
+	// every affix above its best roll whatever the roll, so the words never claim a change nobody can see.
 	{
 		FRandomStream Stream(AffixCraftSeed(Before, QualityMaterialsSalt, 0, WalkSeedMask, Day));
-		if (CataclysmForgeAffixNodes::Lands(Nodes.RollMaxedChance, Stream))
+		if (!Changed.bExalted && CataclysmForgeAffixNodes::Lands(Nodes.RollMaxedChance, Stream))
 		{
 			TArray<int32> Below;
 			for (int32 Index = 0; Index < Changed.Affixes.Num(); ++Index)
@@ -510,6 +484,17 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 			}
 		}
 	}
+
+	// LAST, EXALTED (empire tree slices 6 and 7): a piece that is not Exalted becomes Exalted, so every affix on it,
+	// the Rough Draft affix included, reads its tier's maximum times 1.5 (`UCataclysmItemValues::ExaltedWhole`).
+	{
+		FRandomStream Stream(AffixCraftSeed(Before, ExaltedSalt, 0, WalkSeedMask, Day));
+		if (!Changed.bExalted && CataclysmForgeAffixNodes::Lands(Nodes.ExaltedChance, Stream))
+		{
+			Changed.bExalted = true;
+			Done.bExalted = true;
+		}
+	}
 	return Done;
 }
 
@@ -518,7 +503,7 @@ FString UCataclysmForge::AffixNodesChanceText(const FCataclysmForgeAffixNodes& N
 	TArray<FString> Parts;
 	if (Nodes.AddedChance > 0.0f)
 	{
-		Parts.Add(FString::Printf(TEXT("a %d%% chance of one more affix"),
+		Parts.Add(FString::Printf(TEXT("a %d%% chance of a Rough Draft affix, which no craft can change"),
 								  CataclysmForgeAffixNodes::PercentOf(Nodes.AddedChance)));
 	}
 	if (Nodes.TierRaisedChance > 0.0f)
@@ -530,6 +515,11 @@ FString UCataclysmForge::AffixNodesChanceText(const FCataclysmForgeAffixNodes& N
 	{
 		Parts.Add(FString::Printf(TEXT("a %d%% chance one affix's roll is made its best"),
 								  CataclysmForgeAffixNodes::PercentOf(Nodes.RollMaxedChance)));
+	}
+	if (Nodes.ExaltedChance > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("a %d%% chance the piece becomes Exalted"),
+								  CataclysmForgeAffixNodes::PercentOf(Nodes.ExaltedChance)));
 	}
 	if (Parts.IsEmpty())
 	{
@@ -562,10 +552,10 @@ FString UCataclysmForge::RollsText(const FCataclysmForgeRolls& Rolls)
 FString UCataclysmForge::AffixNodesDoneText(const FCataclysmForgeAffixNodesDone& Done, const UDataTable* AffixTable)
 {
 	TArray<FString> Parts;
-	if (Done.Added != INDEX_NONE)
+	if (Done.bRoughDraft)
 	{
-		Parts.Add(FString::Printf(TEXT("added %s at tier %d"), *AffixNameOf(Done.AddedRow, AffixTable),
-								  Done.AddedTier));
+		Parts.Add(FString::Printf(TEXT("added %s at tier %d as its Rough Draft affix, which no craft can change"),
+								  *AffixNameOf(Done.AddedRow, AffixTable), Done.AddedTier));
 	}
 	if (Done.Raised != INDEX_NONE)
 	{
@@ -576,6 +566,11 @@ FString UCataclysmForge::AffixNodesDoneText(const FCataclysmForgeAffixNodesDone&
 	{
 		Parts.Add(FString::Printf(TEXT("made %s's roll its best, %d to 100 percent"),
 								  *AffixNameOf(Done.MaxedRow, AffixTable), RollPercent(Done.MaxedFromRoll)));
+	}
+	if (Done.bExalted)
+	{
+		Parts.Add(FString::Printf(TEXT("made the piece Exalted, every affix %d%% above its maximum"),
+								  UCataclysmItemValues::ExaltedPercentAbove));
 	}
 	return FString::Join(Parts, TEXT("; "));
 }
@@ -1100,9 +1095,22 @@ FString UCataclysmForge::ItemSeedText(const FCataclysmItem& Item)
 	// WHERE IT ARRIVED (#2848, slice S2), WRITTEN ONLY WHEN KNOWN: an item holding the two fields' defaults, -1 and 0,
 	// writes the text it wrote before they existed, so no seed a test pins moves, and two dropped items that differ only
 	// in them still draw apart.
-	return Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0
+	FString Out = Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0
 		? Text
 		: Text + FString::Printf(TEXT(";AtDrop=%d:%d"), Item.GearLevelAtDrop, Item.TierAtDrop);
+	// THE ROUGH DRAFT AFFIX AND THE EXALTED MARK (empire tree slices 6 and 7), WRITTEN ONLY WHEN SET, by the same rule:
+	// an item with neither writes the text it wrote before they existed.
+	if (Item.HasRoughDraftAffix())
+	{
+		const FCataclysmRolledAffix& Rough = Item.RoughDraftAffix;
+		Out += FString::Printf(TEXT(";Rough=%s,%d,%.6f,%s"), *Rough.Affix.ToString(), Rough.Tier,
+							   static_cast<double>(Rough.Roll), *Names(Rough.DamageTypes));
+	}
+	if (Item.bExalted)
+	{
+		Out += TEXT(";Exalted=1");
+	}
+	return Out;
 }
 
 int32 UCataclysmForge::AddedSocketSeed(const FCataclysmItem& Item, int32 WalkSeedMask, int32 Day)
@@ -1212,6 +1220,19 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	Out.Gold = GoldFor(BaseGold, Item.Residue, DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 
+	// AN EXALTED PIECE READS EVERY AFFIX AT ITS TIER'S MAXIMUM TIMES 1.5 WHATEVER ITS ROLL, so a reroll or a perfecting
+	// would spend a material and change nothing anyone can see. Empire tree slices 6 and 7, ruled by the coordinating
+	// session on 2026-12-17 on the owner's text "all rolls to +50 of their max values". Raising a tier still changes
+	// the value.
+	if (Item.bExalted
+		&& (Craft == ECataclysmForgeAffixCraft::RerollValue || Craft == ECataclysmForgeAffixCraft::PerfectRoll))
+	{
+		Out.Refusal = FString::Printf(
+			TEXT("An Exalted piece shows every affix at %d%% above its maximum; %s it would change nothing."),
+			UCataclysmItemValues::ExaltedPercentAbove,
+			Craft == ECataclysmForgeAffixCraft::RerollValue ? TEXT("rerolling") : TEXT("perfecting"));
+		return Out;
+	}
 	// A PERFECTING OF A ROLL AT THE TOP WOULD SPEND A PRIMAL SPARK FOR NOTHING. A JUDGEMENT of this slice, as a socket's
 	// change to its own type is refused.
 	if (Craft == ECataclysmForgeAffixCraft::PerfectRoll && Rolled.Roll >= 1.0f)
@@ -1315,7 +1336,9 @@ FString UCataclysmForge::SlotOf(const FCataclysmItem& Item, const UDataTable* Ba
 void UCataclysmForge::HeldGroupsOf(const FCataclysmItem& Item, const UDataTable* AffixTable, TSet<FString>& OutGroups)
 {
 	OutGroups.Reset();
-	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	// THE ROUGH DRAFT AFFIX TOO (empire tree slices 6 and 7), so no craft adds or shifts in a second affix of its
+	// group.
+	for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())
 	{
 		const FCataclysmAffixRow* Row = AffixTable != nullptr
 			? AffixTable->FindRow<FCataclysmAffixRow>(Rolled.Affix, TEXT("UCataclysmForge::HeldGroupsOf"),
@@ -2425,8 +2448,9 @@ TArray<FCataclysmAffixTaught> UCataclysmForge::TaughtByDismantling(const FCatacl
 	TArray<FCataclysmAffixTaught> Out;
 	TMap<FName, int32> Now = Learned;
 	// EVERY AFFIX ON THE PIECE, DROPPED OR CRAFTED ALIKE, since a player cannot tell them apart (the coordinating session,
-	// 2026-12-16, under the owner's rule that players must not have to discover exceptions by testing).
-	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	// 2026-12-16, under the owner's rule that players must not have to discover exceptions by testing). The Rough Draft
+	// affix too, last, by the same rule (empire tree slices 6 and 7).
+	for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())
 	{
 		if (Rolled.Affix.IsNone())
 		{

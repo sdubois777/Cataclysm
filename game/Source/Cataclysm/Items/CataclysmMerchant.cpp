@@ -31,9 +31,12 @@ int64 UCataclysmMerchant::SellValueOf(const FCataclysmItem& Item)
 	{
 		return 0;
 	}
-	// EACH AFFIX AT ITS OWN TIER, a hybrid included: a hybrid is one affix at its one tier (3 to 7).
+	// EACH AFFIX AT ITS OWN TIER, a hybrid included: a hybrid is one affix at its one tier (3 to 7). THE ROUGH DRAFT
+	// AFFIX TOO, in its own slot beside the four (empire tree slices 6 and 7): the owner confirmed on 2026-12-17 that
+	// it is priced like any other affix. It is held apart from `Affixes`, so the four-affix limit above holds as
+	// written.
 	int64 Tiers = 0;
-	for (const FCataclysmRolledAffix& Affix : Item.Affixes)
+	for (const FCataclysmRolledAffix& Affix : Item.AffixesThatCount())
 	{
 		Tiers += FMath::Max(0, Affix.Tier);
 	}

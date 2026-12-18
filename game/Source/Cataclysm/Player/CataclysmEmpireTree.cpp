@@ -613,6 +613,14 @@ FCataclysmEmpireTreePlayerBonuses UCataclysmEmpireTree::PlayerBonusesFor(const U
 		case ECataclysmEmpireTreeEffect::CraftGoldTenthOffChance:
 			Bonuses.CraftGoldTenthOffChance += Total;
 			break;
+		// EMPIRE TREE SLICES 6 AND 7: the Exalted chance. Residue Mastery keeps its cap beside its figure, as Treasury Synergy does.
+		case ECataclysmEmpireTreeEffect::ExaltedChance:
+			Bonuses.ExaltedChance += Total;
+			break;
+		case ECataclysmEmpireTreeEffect::ExaltedChancePerResidueStep:
+			Bonuses.ExaltedChancePerResidueStep += Total;
+			Bonuses.ExaltedResidueCap = FMath::Max(Bonuses.ExaltedResidueCap, Row->Cap);
+			break;
 		// #47 SLICE F6b: the forge's materials, three chances drawn once a craft (`UCataclysmForge::KeepingOn`).
 		case ECataclysmEmpireTreeEffect::LowTierMaterialKeptChance:
 			Bonuses.LowTierMaterialKeptChance += Total;
@@ -1166,6 +1174,18 @@ float UCataclysmEmpireTree::CraftGoldFromSpendingFor(const FCataclysmEmpireTreeP
 		FMath::FloorToDouble(GoldSpentAtTierOne / static_cast<double>(TreasurySynergyGoldAStep)));
 	const float Share = Steps * Bonuses.CraftGoldReducedPerSpendingStep;
 	return Bonuses.CraftGoldSpendingCap > 0.0f ? FMath::Min(Share, Bonuses.CraftGoldSpendingCap) : Share;
+}
+
+float UCataclysmEmpireTree::ExaltedChanceFromResidueFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,
+														float WornResidue)
+{
+	if (Bonuses.ExaltedChancePerResidueStep <= 0.0f || WornResidue <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float Steps = FMath::FloorToFloat(WornResidue / ResidueMasteryResidueAStep);
+	const float Share = Steps * Bonuses.ExaltedChancePerResidueStep;
+	return Bonuses.ExaltedResidueCap > 0.0f ? FMath::Min(Share, Bonuses.ExaltedResidueCap) : Share;
 }
 
 float UCataclysmEmpireTree::CraftGoldFactorFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses,

@@ -42,7 +42,9 @@ def test_a_dismantle_teaches_one_more_tier_or_the_affixs_own_at_most_seven() -> 
     assert "FMath::Min(UCataclysmItemValues::MaxAffixTier, FMath::Max(Known + 1, AffixTier))" in rule, (
         "the dismantling rule is no longer max(known + 1, the affix's tier), at most 7")
     every = body(code(FORGE_CPP), "TArray<FCataclysmAffixTaught> UCataclysmForge::TaughtByDismantling(")
-    assert "for (const FCataclysmRolledAffix& Rolled : Item.Affixes)" in every, "a dismantle no longer reads every affix"
+    # EVERY AFFIX: the four and, since empire tree slices 6 and 7, the Rough Draft affix in its own slot (`AffixesThatCount`).
+    assert "for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())" in every, (
+        "a dismantle no longer reads every affix, the Rough Draft affix included")
     assert "Now.Add(Rolled.Affix, To);" in every, "a row twice on one piece is not taught from where the first left it"
 
 
