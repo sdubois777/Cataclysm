@@ -180,11 +180,14 @@ namespace CataclysmMerchantPrices
 	 */
 	constexpr int64 ByTier[] = {650, 850, 1050, 1200, 1350, 1500, 1650, 1750};
 
-	/** A stream seeded from the clock, as a new dungeon's seed is (`ACataclysmDungeonGameMode::ChooseSeed`). */
-	FRandomStream ClockStream()
+	/**
+	 * A seed from the clock, as a new dungeon's is (`ACataclysmDungeonGameMode::ChooseSeed`). Kept with the stock it
+	 * rolls, so the clock is read once and the stock can be rolled again from the record.
+	 */
+	int32 ClockSeed()
 	{
 		const int64 Rolled = FDateTime::Now().GetTicks() ^ static_cast<int64>(FPlatformTime::Cycles64());
-		return FRandomStream(static_cast<int32>(Rolled ^ (Rolled >> 32)));
+		return static_cast<int32>(Rolled ^ (Rolled >> 32));
 	}
 }
 
@@ -282,30 +285,31 @@ bool UCataclysmMerchant::RollStock(int32 Tier, FRandomStream& Stream, TArray<FCa
 	return Out.Num() > 0;
 }
 
-bool UCataclysmMerchant::Restock(ACataclysmPlayerState& State, int32 WalkTier, FRandomStream& Stream)
+bool UCataclysmMerchant::Restock(ACataclysmPlayerState& State, int32 WalkTier, int32 Seed)
 {
 	const int32 Tier = StockTierAfter(WalkTier);
+	FRandomStream Stream(Seed);
 	TArray<FCataclysmMerchantStockPiece> Stock;
 	if (!RollStock(Tier, Stream, Stock))
 	{
-		UE_LOG(LogCataclysm, Error, TEXT("The merchant's stock could not be rolled at tier %d; the old stock stays."),
-			   Tier);
+		UE_LOG(LogCataclysm, Error, TEXT("The merchant's stock could not be rolled at tier %d with seed %d; the old "
+										 "stock stays."), Tier, Seed);
 		return false;
 	}
-	State.SetMerchantStock(Stock, Tier);
-	UE_LOG(LogCataclysm, Log, TEXT("The merchant restocked %d pieces at tier %d, one above the walk's tier %d."),
-		   Stock.Num(), Tier, WalkTier);
+	State.SetMerchantStock(Stock, Tier, Seed);
+	UE_LOG(LogCataclysm, Log, TEXT("The merchant restocked %d pieces at tier %d, one above the walk's tier %d, with "
+								   "seed %d."), Stock.Num(), Tier, WalkTier, Seed);
 	return true;
 }
 
-bool UCataclysmMerchant::EnsureStock(ACataclysmPlayerState& State, FRandomStream& Stream)
+bool UCataclysmMerchant::EnsureStock(ACataclysmPlayerState& State, int32 Seed)
 {
 	if (State.GetMerchantStockTier() > 0)
 	{
 		return false;
 	}
 	// THE SAME "ONE ABOVE" RULE, on the character's difficulty tier: a new character, at tier 1, has a tier 2 stock.
-	return Restock(State, State.GetDifficultyTier(), Stream);
+	return Restock(State, State.GetDifficultyTier(), Seed);
 }
 
 bool UCataclysmMerchant::EnsureStockFor(const UObject* WorldContext)
@@ -315,8 +319,7 @@ bool UCataclysmMerchant::EnsureStockFor(const UObject* WorldContext)
 	{
 		return false;
 	}
-	FRandomStream Stream = CataclysmMerchantPrices::ClockStream();
-	if (!EnsureStock(*State, Stream))
+	if (!EnsureStock(*State, CataclysmMerchantPrices::ClockSeed()))
 	{
 		return false;
 	}
@@ -336,8 +339,7 @@ bool UCataclysmMerchant::RestockAfterAWalk(const UObject* WorldContext, int32 Wa
 		UE_LOG(LogCataclysm, Log, TEXT("The walk ended with no character playing: the merchant did not restock."));
 		return false;
 	}
-	FRandomStream Stream = CataclysmMerchantPrices::ClockStream();
-	return Restock(*State, WalkTier, Stream);
+	return Restock(*State, WalkTier, CataclysmMerchantPrices::ClockSeed());
 }
 
 void UCataclysmMerchant::ForgetSalesAtAWalksStart(ACataclysmPlayerState* State)

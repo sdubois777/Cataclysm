@@ -491,11 +491,18 @@ public:
 	/** The tier the stock was rolled at, 1 to 8, and what each piece costs; 0 when the character has never had one. */
 	int32 GetMerchantStockTier() const { return MerchantStockTier; }
 
+	/**
+	 * The seed the stock was rolled from. `UCataclysmMerchant::RollStock(Tier, FRandomStream(Seed), ...)` rolls the
+	 * same pieces again while the item tables are unchanged, for a test or a reported bug.
+	 */
+	int32 GetMerchantStockSeed() const { return MerchantStockSeed; }
+
 	/** Set them, as a restock and a load do. */
-	void SetMerchantStock(const TArray<FCataclysmMerchantStockPiece>& Stock, int32 Tier)
+	void SetMerchantStock(const TArray<FCataclysmMerchantStockPiece>& Stock, int32 Tier, int32 Seed)
 	{
 		MerchantStock = Stock;
 		MerchantStockTier = Tier;
+		MerchantStockSeed = Seed;
 	}
 
 	/** The stock, to mark a piece bought. */
@@ -1270,6 +1277,10 @@ protected:
 	/** See `GetMerchantStockTier`. Crafting slice 5. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
 	int32 MerchantStockTier = 0;
+
+	/** See `GetMerchantStockSeed`. Crafting slice 5. */
+	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")
+	int32 MerchantStockSeed = 0;
 
 	/** See `GetMerchantBuyBack`. Crafting slice 5. */
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Merchant")

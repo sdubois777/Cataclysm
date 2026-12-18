@@ -166,8 +166,8 @@ namespace CataclysmMerchantStockTest
 		return Out;
 	}
 
-	/** A stock of the given pieces at a tier, none bought, put straight on the player state. */
-	void GiveStock(ACataclysmPlayerState& State, const TArray<FCataclysmItem>& Pieces, int32 Tier)
+	/** A stock of the given pieces at a tier and seed, none bought, put straight on the player state. */
+	void GiveStock(ACataclysmPlayerState& State, const TArray<FCataclysmItem>& Pieces, int32 Tier, int32 Seed = 0)
 	{
 		TArray<FCataclysmMerchantStockPiece> Stock;
 		for (const FCataclysmItem& Item : Pieces)
@@ -176,7 +176,7 @@ namespace CataclysmMerchantStockTest
 			Piece.Item = Item;
 			Stock.Add(Piece);
 		}
-		State.SetMerchantStock(Stock, Tier);
+		State.SetMerchantStock(Stock, Tier, Seed);
 	}
 
 	/** The base table's row for a piece, or null. */
@@ -232,8 +232,7 @@ bool FCataclysmMerchantStockFourteenTest::RunTest(const FString&)
 	TestTrue(TEXT("CONTROL: and more than four weapon types, so four can differ by choice"),
 			 TableWeaponTypes.Num() > FMerchant::WeaponsInStock);
 
-	FRandomStream Stream(48);
-	const bool bRestocked = FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, Stream);
+	const bool bRestocked = FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, /*Seed*/ 48);
 	const TArray<FCataclysmMerchantStockPiece>& Stock = Scene.State->GetMerchantStock();
 	TMap<FString, int32> SlotsSeen;
 	TSet<FString> WeaponTypesSeen;
@@ -301,8 +300,7 @@ bool FCataclysmMerchantStockTopTierTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FRandomStream Stream(8);
-	TestTrue(TEXT("a restock after a tier 8 walk rolls"), FMerchant::Restock(*Scene.State, 8, Stream));
+	TestTrue(TEXT("a restock after a tier 8 walk rolls"), FMerchant::Restock(*Scene.State, 8, /*Seed*/ 8));
 	TestEqual(TEXT("**at tier 8**"), Scene.State->GetMerchantStockTier(), 8);
 	return true;
 }
@@ -341,13 +339,12 @@ bool FCataclysmMerchantStockRarityTest::RunTest(const FString&)
 		return false;
 	}
 	constexpr int32 Restocks = 300;
-	FRandomStream Stream(2026);
 	int32 Pieces = 0;
 	int32 Masterfuls = 0;
 	int32 Unread = 0;
 	for (int32 Index = 0; Index < Restocks; ++Index)
 	{
-		if (!FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, Stream))
+		if (!FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, /*Seed*/ 2026 + Index))
 		{
 			AddError(FString::Printf(TEXT("restock %d did not roll"), Index));
 			return false;
@@ -406,12 +403,11 @@ bool FCataclysmMerchantStockPriceTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	FRandomStream Stream(1050);
 	int64 Total = 0;
 	int32 Pieces = 0;
 	for (int32 Index = 0; Index < 300; ++Index)
 	{
-		if (!FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, Stream))
+		if (!FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, /*Seed*/ 1050 + Index))
 		{
 			AddError(TEXT("a restock did not roll"));
 			return false;
@@ -450,19 +446,65 @@ bool FCataclysmMerchantStockFirstTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("CONTROL: a new character is at tier 1"), Scene.State->GetDifficultyTier(), 1);
 	TestEqual(TEXT("CONTROL: and has no stock"), Scene.State->GetMerchantStockTier(), 0);
-	FRandomStream Stream(1);
-	TestTrue(TEXT("the first ask rolls a stock"), FMerchant::EnsureStock(*Scene.State, Stream));
+	TestTrue(TEXT("the first ask rolls a stock"), FMerchant::EnsureStock(*Scene.State, /*Seed*/ 1));
 	TestEqual(TEXT("**at tier 2**"), Scene.State->GetMerchantStockTier(), 2);
 	TestEqual(TEXT("of fourteen pieces"), Scene.State->GetMerchantStock().Num(), 14);
 
 	const FCataclysmItem First = Scene.State->GetMerchantStock()[0].Item;
-	TestFalse(TEXT("**a second ask rolls nothing**"), FMerchant::EnsureStock(*Scene.State, Stream));
+	TestFalse(TEXT("**a second ask rolls nothing**"), FMerchant::EnsureStock(*Scene.State, /*Seed*/ 2));
 	TestTrue(TEXT("and the stock is the one it had"), SamePiece(Scene.State->GetMerchantStock()[0].Item, First));
 
-	Scene.State->SetMerchantStock({}, 0);
+	Scene.State->SetMerchantStock({}, 0, 0);
 	Scene.State->SetDifficultyTier(5);
-	TestTrue(TEXT("a tier 5 character with no stock gets one"), FMerchant::EnsureStock(*Scene.State, Stream));
+	TestTrue(TEXT("a tier 5 character with no stock gets one"), FMerchant::EnsureStock(*Scene.State, /*Seed*/ 3));
 	TestEqual(TEXT("**at tier 6**"), Scene.State->GetMerchantStockTier(), 6);
+	return true;
+}
+
+/**
+ * A restock keeps its seed with the stock, and the tier and seed kept roll the same fourteen pieces again: how a test or
+ * a reported bug reproduces a stock from a character record (`MerchantStockTier`, `MerchantStockSeed`). CONTROL: the
+ * next seed rolls a different stock, so "the same" is not every stock. Prints "STOCK SEED".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantStockSeedTest,
+	"Cataclysm.MerchantStock.TheKeptSeedRollsTheSameStockAgain",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmMerchantStockSeedTest::RunTest(const FString&)
+{
+	using namespace CataclysmMerchantStockTest;
+	FStockScene Scene = MakeScene(0);
+	ON_SCOPE_EXIT { Scene.Destroy(); };
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		return false;
+	}
+	TestTrue(TEXT("set-up: a restock rolls"), FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, /*Seed*/ 777));
+	TestEqual(TEXT("**the seed is kept with the stock**"), Scene.State->GetMerchantStockSeed(), 777);
+	const TArray<FCataclysmMerchantStockPiece> Kept = Scene.State->GetMerchantStock();
+
+	auto Same = [](const TArray<FCataclysmMerchantStockPiece>& A, const TArray<FCataclysmMerchantStockPiece>& B)
+	{
+		bool bSame = A.Num() == B.Num();
+		for (int32 Index = 0; bSame && Index < A.Num(); ++Index)
+		{
+			bSame = SamePiece(A[Index].Item, B[Index].Item);
+		}
+		return bSame;
+	};
+	FRandomStream Again(Scene.State->GetMerchantStockSeed());
+	TArray<FCataclysmMerchantStockPiece> Rolled;
+	const bool bRolled = FMerchant::RollStock(Scene.State->GetMerchantStockTier(), Again, Rolled);
+	FRandomStream Next(778);
+	TArray<FCataclysmMerchantStockPiece> Other;
+	FMerchant::RollStock(Scene.State->GetMerchantStockTier(), Next, Other);
+	AddInfo(FString::Printf(TEXT("STOCK SEED: kept %d at tier %d; rolled again %s, %s; seed 778 %s"),
+							Scene.State->GetMerchantStockSeed(), Scene.State->GetMerchantStockTier(),
+							bRolled ? TEXT("yes") : TEXT("NO"), Same(Kept, Rolled) ? TEXT("the same") : TEXT("DIFFERS"),
+							Same(Kept, Other) ? TEXT("THE SAME") : TEXT("differs")));
+	TestTrue(TEXT("the kept tier and seed roll"), bRolled);
+	TestTrue(TEXT("**the same fourteen pieces, in the same order**"), Same(Kept, Rolled));
+	TestFalse(TEXT("CONTROL: the next seed rolls a different stock"), Same(Kept, Other));
 	return true;
 }
 
@@ -868,9 +910,9 @@ bool FCataclysmMerchantBuyBackWalkTest::RunTest(const FString&)
 // =====================================================================================================================
 
 /**
- * A stock of two at tier 4, the first bought, and two sales go into the character record (`CharacterFrom`), through its
+ * A stock of two at tier 4 with seed 4,321, the first bought, and two sales go into the character record (`CharacterFrom`), through its
  * JSON, and back onto a player state cleared of them (`CharacterInto`): the same pieces, the same marks, the same
- * tier, the same sales at the same prices, in the same order. Prints "MERCHANT SAVE".
+ * tier and seed, the same sales at the same prices, in the same order. Prints "MERCHANT SAVE".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantSaveTest,
 	"Cataclysm.MerchantSave.TheStockAndTheBuyBackListSurviveASaveAndLoad",
@@ -887,7 +929,7 @@ bool FCataclysmMerchantSaveTest::RunTest(const FString&)
 	}
 	const FCataclysmItem Helm = PieceAt(6, 2, TEXT("Head_Helm"));
 	const FCataclysmItem Gloves = PieceAt(3, 5);
-	GiveStock(*Scene.State, {Helm, Gloves}, 4);
+	GiveStock(*Scene.State, {Helm, Gloves}, 4, /*Seed*/ 4321);
 	Scene.State->EditMerchantStock()[0].bBought = true;
 	FMerchant::RememberSale(*Scene.State, PieceAt(2, 7), 1600);
 	FMerchant::RememberSale(*Scene.State, PieceAt(1, 9), 1900);
@@ -912,7 +954,7 @@ bool FCataclysmMerchantSaveTest::RunTest(const FString&)
 		return false;
 	}
 
-	Scene.State->SetMerchantStock({}, 0);
+	Scene.State->SetMerchantStock({}, 0, 0);
 	Scene.State->SetMerchantBuyBack({});
 	int32 SkillsRefused = 0;
 	FString Why;
@@ -923,6 +965,7 @@ bool FCataclysmMerchantSaveTest::RunTest(const FString&)
 							Stock.Num(), Scene.State->GetMerchantStockTier(), Sales.Num(),
 							Json.Contains(TEXT("\"MerchantStock\"")) ? TEXT("yes") : TEXT("NO")));
 	TestEqual(TEXT("**the stock's tier is back**"), Scene.State->GetMerchantStockTier(), 4);
+	TestEqual(TEXT("**and its seed**"), Scene.State->GetMerchantStockSeed(), 4321);
 	if (TestEqual(TEXT("**both pieces are back**"), Stock.Num(), 2))
 	{
 		TestTrue(TEXT("**the helm, as it was**"), SamePiece(Stock[0].Item, Helm));
@@ -940,9 +983,9 @@ bool FCataclysmMerchantSaveTest::RunTest(const FString&)
 }
 
 /**
- * The committed character file holds a stock of one bought piece at tier 3 and one sale at 3,300 (CONTROL). The same
- * file with the three merchant fields taken out, as a record written before them is, still loads: with no stock, at
- * tier 0, which `EnsureStock` reads as never rolled, and no sales. Prints "MERCHANT OLDER".
+ * The committed character file holds a stock of one bought piece at tier 3, seed 48, and one sale at 3,300 (CONTROL).
+ * The same file with the four merchant fields taken out, as a record written before them is, still loads: with no
+ * stock, at tier 0, which `EnsureStock` reads as never rolled, seed 0, and no sales. Prints "MERCHANT OLDER".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMerchantSaveOlderTest,
 	"Cataclysm.MerchantSave.ARecordWithoutThemReadsAsNoStockYet",
@@ -967,6 +1010,7 @@ bool FCataclysmMerchantSaveOlderTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("CONTROL: the committed file's stock is at tier 3"), Committed->MerchantStockTier, 3);
+	TestEqual(TEXT("CONTROL: from seed 48"), Committed->MerchantStockSeed, 48);
 	TestTrue(TEXT("CONTROL: of one bought piece"),
 			 Committed->MerchantStock.Num() == 1 && Committed->MerchantStock[0].bBought);
 	TestTrue(TEXT("CONTROL: and one sale at 3,300"),
@@ -974,7 +1018,8 @@ bool FCataclysmMerchantSaveOlderTest::RunTest(const FString&)
 
 	// THE OLDER SHAPE: each field's lines taken out, from its key to the line closing it at the record's own depth.
 	FString Older = Text;
-	for (const TCHAR* Key : {TEXT("MerchantStock"), TEXT("MerchantStockTier"), TEXT("MerchantBuyBack")})
+	for (const TCHAR* Key :
+		 {TEXT("MerchantStock"), TEXT("MerchantStockTier"), TEXT("MerchantStockSeed"), TEXT("MerchantBuyBack")})
 	{
 		const FString Opening = FString::Printf(TEXT("\t\"%s\": "), Key);
 		const int32 Start = Older.Find(Opening, ESearchCase::CaseSensitive);
@@ -996,7 +1041,7 @@ bool FCataclysmMerchantSaveOlderTest::RunTest(const FString&)
 		}
 		Older = Older.Left(Start) + Older.Mid(End);
 	}
-	if (!TestFalse(TEXT("the older file really is missing the three fields"), Older.Contains(TEXT("Merchant"))))
+	if (!TestFalse(TEXT("the older file really is missing the four fields"), Older.Contains(TEXT("Merchant"))))
 	{
 		return false;
 	}
@@ -1008,6 +1053,7 @@ bool FCataclysmMerchantSaveOlderTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("**at tier 0, no stock yet**"), Loaded->MerchantStockTier, 0);
+	TestEqual(TEXT("**seed 0**"), Loaded->MerchantStockSeed, 0);
 	TestEqual(TEXT("**with no pieces**"), Loaded->MerchantStock.Num(), 0);
 	TestEqual(TEXT("**and no sales**"), Loaded->MerchantBuyBack.Num(), 0);
 	TestEqual(TEXT("and the rest of the record as it was: its level"), Loaded->Level, Committed->Level);

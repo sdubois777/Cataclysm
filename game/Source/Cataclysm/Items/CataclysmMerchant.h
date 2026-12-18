@@ -163,18 +163,23 @@ public:
 	 * then `WeaponsInStock` weapons of different weapon types. Each is `UCataclysmDropRoll::RollItem` at `Tier` with no
 	 * magic find and nothing else added, as an ordinary drop is rolled. None is bought.
 	 *
+	 * THE SAME TIER AND THE SAME STREAM GIVE THE SAME STOCK while the item tables are unchanged, so a stock is
+	 * reproduced from the tier and seed the character record keeps (`MerchantStockTier`, `MerchantStockSeed`):
+	 * `RollStock(Tier, FRandomStream(Seed), Out)`.
+	 *
 	 * @return false, with `Out` empty, when a table is missing or a piece could not be rolled
 	 */
 	static bool RollStock(int32 Tier, FRandomStream& Stream, TArray<FCataclysmMerchantStockPiece>& Out);
 
 	/**
-	 * Replaces the character's stock with one rolled at `StockTierAfter(WalkTier)`. Called when a walk ends, won or
-	 * lost (`ACataclysmDungeonGameMode::ReturnToTheCapital`), before the trip writes the records. A failed roll keeps
-	 * the old stock.
+	 * Replaces the character's stock with one rolled at `StockTierAfter(WalkTier)` from a stream seeded with `Seed`,
+	 * and keeps the seed with it, so the stock can be rolled again for a test or a reported bug. Called when a walk
+	 * ends, won or lost (`ACataclysmDungeonGameMode::ReturnToTheCapital`), before the trip writes the records. Logs the
+	 * tier and the seed. A failed roll keeps the old stock and its seed.
 	 *
 	 * @return whether a new stock was rolled
 	 */
-	static bool Restock(ACataclysmPlayerState& State, int32 WalkTier, FRandomStream& Stream);
+	static bool Restock(ACataclysmPlayerState& State, int32 WalkTier, int32 Seed);
 
 	/**
 	 * Rolls a first stock when the character has never had one (its stock tier is 0): at `StockTierAfter` its
@@ -183,13 +188,13 @@ public:
 	 *
 	 * @return whether a stock was rolled now
 	 */
-	static bool EnsureStock(ACataclysmPlayerState& State, FRandomStream& Stream);
+	static bool EnsureStock(ACataclysmPlayerState& State, int32 Seed);
 
-	/** The same, for the character playing in `WorldContext`, with a stream from the clock, and the record written. */
+	/** The same, for the character playing in `WorldContext`, with a seed from the clock, and the record written. */
 	static bool EnsureStockFor(const UObject* WorldContext);
 
 	/**
-	 * `Restock` for the character playing in `WorldContext`, with a stream from the clock. Said by
+	 * `Restock` for the character playing in `WorldContext`, with a seed from the clock. Said by
 	 * `ACataclysmDungeonGameMode::ReturnToTheCapital`, which every walk's end reaches, with the walk's difficulty tier.
 	 * It writes nothing itself: the trip to the capital writes the character record next.
 	 */

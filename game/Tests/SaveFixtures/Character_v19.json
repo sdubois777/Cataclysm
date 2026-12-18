@@ -164,6 +164,7 @@
 		}
 	],
 	"MerchantStockTier": 3,
+	"MerchantStockSeed": 48,
 	"MerchantBuyBack": [
 		{
 			"Item": {

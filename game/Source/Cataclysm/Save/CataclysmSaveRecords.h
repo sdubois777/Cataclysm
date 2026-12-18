@@ -2010,6 +2010,14 @@ public:
 	int32 MerchantStockTier = 0;
 
 	/**
+	 * THE SEED THE STOCK WAS ROLLED FROM, so a stock can be rolled again for a test or a reported bug:
+	 * `UCataclysmMerchant::RollStock(MerchantStockTier, FRandomStream(MerchantStockSeed), ...)` gives the same pieces
+	 * while the item tables are unchanged. 0 in a file written before it.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 MerchantStockSeed = 0;
+
+	/**
 	 * THE CHARACTER'S RECENT SALES THE MERCHANT CAN SELL BACK, newest first, at most twelve. Crafting slice 5.
 	 * `ACataclysmPlayerState::GetMerchantBuyBack`. Kept through a quit and a reload, emptied when a walk begins.
 	 *

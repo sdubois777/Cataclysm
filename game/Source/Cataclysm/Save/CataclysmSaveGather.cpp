@@ -757,6 +757,7 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		Record.LearnedEnchantments = State->GetOwnLearnedEnchantments(); // And enchantments (#2919, slice 4).
 		Record.MerchantStock = State->GetMerchantStock(); // A save's: the merchant's stock (crafting slice 5).
 		Record.MerchantStockTier = State->GetMerchantStockTier(); // And the tier it was rolled at, 0 for none.
+		Record.MerchantStockSeed = State->GetMerchantStockSeed(); // And the seed it was rolled from.
 		Record.MerchantBuyBack = State->GetMerchantBuyBack(); // And the recent sales it can sell back.
 		// AND ITS OWN EMPIRE UPGRADE POINTS AND TREE, 0 and empty for any other character. Issue #2741 slice 1c.
 		Record.PrivateEmpireUpgradePoints = State->GetOwnEmpireUpgradePoints(); // A save's: its own bank.
