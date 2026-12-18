@@ -7,6 +7,7 @@
 #include "HAL/Event.h"
 #include "HAL/PlatformProcess.h"
 #include "Dom/JsonObject.h"
+#include "Items/CataclysmAffixRenames.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "JsonObjectConverter.h"
 #include "Kismet/GameplayStatics.h"
@@ -324,6 +325,10 @@ UCataclysmSaveRecord* FCataclysmSaveStorage::FromJson(
 	// nothing. Here, after the fields are read, because this is the one door every
 	// record comes in by. See `FCataclysmEnchantmentRenames`.
 	FCataclysmEnchantmentRenames::RenameIn(Loaded);
+
+	// AND EVERY AFFIX NAME IS POINTED AT ITS CURRENT ROW: each rolled affix, and the learned affixes' keys. Fervour
+	// slice B, 2026-12-18. See `FCataclysmAffixRenames`.
+	FCataclysmAffixRenames::RenameIn(Loaded);
 
 	// THE VERSION IS NOT STAMPED ON AFTERWARDS. It is read out of the record like
 	// every other field, so a build where the version field stopped being

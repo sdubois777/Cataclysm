@@ -3,6 +3,7 @@
 #include "Items/CataclysmLootFilterPreferences.h"
 
 #include "Cataclysm.h"
+#include "Items/CataclysmAffixRenames.h"
 #include "JsonObjectConverter.h"
 #include "Misc/Paths.h"
 #include "Save/CataclysmDurableFile.h"
@@ -341,6 +342,10 @@ bool UCataclysmLootFilterStore::FromJson(const FString& Json, FCataclysmLootFilt
 		Out = NewPlayer();
 		return false;
 	}
+	// A RULE'S AFFIXES ARE POINTED AT THEIR CURRENT ROWS before anything else reads them. This file is read here and
+	// not through the save records, so the save door's rename does not reach it. Fervour slice B, 2026-12-18; see
+	// `FCataclysmAffixRenames`.
+	FCataclysmAffixRenames::RenameInStruct(FCataclysmLootFilterPreferences::StaticStruct(), &Read);
 	Out = Sanitised(Read);
 	return true;
 }

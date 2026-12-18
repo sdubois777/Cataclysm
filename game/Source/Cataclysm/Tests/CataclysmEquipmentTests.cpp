@@ -2560,7 +2560,7 @@ bool FCataclysmIncreasedFervourAffixTest::RunTest(const FString& Parameters)
 	using namespace CataclysmEquipmentTest;
 
 	const FName IncreasedFervour(TEXT("Stat_Increased_maximum_Fervour"));
-	const FName FlatFervour(TEXT("Stat_Flat_maximum_class_resource"));
+	const FName FlatFervour(TEXT("Stat_Flat_maximum_Fervour"));
 	const TCHAR* NecklaceBase = TEXT("Necklace_Amulet");
 	const TCHAR* RelicBase = TEXT("Relic_Idol");
 
