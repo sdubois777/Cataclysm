@@ -55,7 +55,7 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		{TEXT("Positive_Your_first_critical_hit_against_each_enemy_deals"),
 		 TEXT("Positive_Your_first_critical_strike_against_each_enemy_de")},
 		{TEXT("Positive_When_your_class_resource_is_full_critical_hit_c"),
-		 TEXT("Positive_When_your_class_resource_is_full_critical_strik")},
+		 TEXT("Positive_When_your_Fervour_is_full_critical_strike_chanc")},
 		{TEXT("Positive_Spell_critical_hits_deal_50_100_increased_dama"),
 		 TEXT("Positive_Spell_critical_strikes_deal_50_100_increased_d")},
 		{TEXT("Positive_Critical_hit_chance_is_increased_by_20_40_agai"),
@@ -261,6 +261,51 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		 TEXT("Positive_Your_heavy_attack_has_10_20_increased_attack_s")},
 		{TEXT("Positive_Using_Recoil_Dash_resets_your_heavy_attack_s_coo"),
 		 TEXT("Positive_Using_Recoil_Dash_grants_your_heavy_attack_30_i")},
+		//
+		// AND NINETEEN ON 2026-12-18, Fervour slice A: the coordinating session's ruling of 2026-12-17, under the owner's
+		// request "let's add an affix for increased fervour and a negative enchantment for reduced fervour", that every
+		// player-visible "class resource" says Fervour. Each sentence changed those two words and nothing else, inside its
+		// first 48 characters, so each row is renamed; weights, ranges, tags and effects are unchanged. The "critical hits"
+		// line above that pointed at the class-resource-is-full critical strike row now points at its newest name, so
+		// nothing chains. The learned enchantments a save holds are renamed by the same table (`NameListFields`).
+		{TEXT("Positive_When_your_class_resource_is_full_your_next_skil"),
+		 TEXT("Positive_When_your_Fervour_is_full_your_next_skill_deals")},
+		{TEXT("Positive_When_your_class_resource_is_full_critical_strik"),
+		 TEXT("Positive_When_your_Fervour_is_full_critical_strike_chanc")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_gain_20_40"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_gain_20_40_increa")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_instantly_re"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_instantly_restore_2")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_all_skill_co"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_all_skill_cooldowns")},
+		{TEXT("Positive_Your_class_resource_generates_20_40_faster"),
+		 TEXT("Positive_Your_Fervour_generates_20_40_faster")},
+		{TEXT("Positive_Your_maximum_class_resource_is_increased_by_20"),
+		 TEXT("Positive_Your_maximum_Fervour_is_increased_by_20_40")},
+		{TEXT("Positive_Your_class_resource_does_not_decay_out_of_combat"),
+		 TEXT("Positive_Your_Fervour_does_not_decay_out_of_combat")},
+		{TEXT("Positive_Blocking_an_attack_generates_5_10_of_your_clas"),
+		 TEXT("Positive_Blocking_an_attack_generates_5_10_of_your_Ferv")},
+		{TEXT("Positive_Each_skill_use_generates_1_3_of_your_maximum_c"),
+		 TEXT("Positive_Each_skill_use_generates_1_3_of_your_maximum_F")},
+		{TEXT("Positive_When_your_class_resource_is_full_gain_10_20_d"),
+		 TEXT("Positive_When_your_Fervour_is_full_gain_10_20_damage_r")},
+		{TEXT("Positive_When_your_class_resource_is_full_your_movement"),
+		 TEXT("Positive_When_your_Fervour_is_full_your_movement_speed_i")},
+		{TEXT("Positive_When_your_class_resource_is_above_75_all_skill"),
+		 TEXT("Positive_When_your_Fervour_is_above_75_all_skills_cost")},
+		{TEXT("Positive_Strike_skills_generate_5_10_of_your_class_reso"),
+		 TEXT("Positive_Strike_skills_generate_5_10_of_your_Fervour_on")},
+		{TEXT("Negative_Your_class_resource_generates_30_50_slower"),
+		 TEXT("Negative_Your_Fervour_generates_30_50_slower")},
+		{TEXT("Negative_Your_maximum_class_resource_is_reduced_by_20_40"),
+		 TEXT("Negative_Your_maximum_Fervour_is_reduced_by_20_40")},
+		{TEXT("Negative_Your_class_resource_decays_twice_as_fast"),
+		 TEXT("Negative_Your_Fervour_decays_twice_as_fast")},
+		{TEXT("Negative_Blocking_attacks_reduces_your_class_resource_by"),
+		 TEXT("Negative_Blocking_attacks_reduces_your_Fervour_by_5_10")},
+		{TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_class_re"),
+		 TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_Fervour")},
 	};
 	return Table;
 }

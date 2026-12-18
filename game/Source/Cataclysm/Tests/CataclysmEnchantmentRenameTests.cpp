@@ -7,6 +7,7 @@
 // For the leech row's alias test (#1618): the enchantment row and the loaded table.
 #include "Data/CataclysmDataRows.h"
 #include "Engine/DataTable.h"
+#include "Interface/CataclysmItemTooltip.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmLootFilterPreferences.h"
@@ -547,6 +548,166 @@ bool FCataclysmEnchantmentNameFieldSweepTest::RunTest(const FString&)
 								 "reached (%d): %s"),
 							Records, *FString::Join(Renamed, TEXT(", ")), RolledReached.Num(),
 							*FString::Join(RolledReached, TEXT(", "))));
+	return true;
+}
+
+/**
+ * Fervour slice A, 2026-12-18. The coordinating session's ruling that every player-visible "class resource" says
+ * Fervour renamed 19 enchantment rows, because a row's name is made from the first 48 characters of its sentence.
+ */
+namespace CataclysmFervourRenameTest
+{
+	struct FRenamed
+	{
+		const TCHAR* Old;
+		const TCHAR* New;
+	};
+
+	/** The 19 rows, old name then new: 14 benefits, then 5 drawbacks. */
+	const FRenamed Rows[] = {
+		{TEXT("Positive_When_your_class_resource_is_full_your_next_skil"),
+		 TEXT("Positive_When_your_Fervour_is_full_your_next_skill_deals")},
+		{TEXT("Positive_When_your_class_resource_is_full_critical_strik"),
+		 TEXT("Positive_When_your_Fervour_is_full_critical_strike_chanc")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_gain_20_40"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_gain_20_40_increa")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_instantly_re"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_instantly_restore_2")},
+		{TEXT("Positive_When_your_class_resource_hits_zero_all_skill_co"),
+		 TEXT("Positive_When_your_Fervour_hits_zero_all_skill_cooldowns")},
+		{TEXT("Positive_Your_class_resource_generates_20_40_faster"),
+		 TEXT("Positive_Your_Fervour_generates_20_40_faster")},
+		{TEXT("Positive_Your_maximum_class_resource_is_increased_by_20"),
+		 TEXT("Positive_Your_maximum_Fervour_is_increased_by_20_40")},
+		{TEXT("Positive_Your_class_resource_does_not_decay_out_of_combat"),
+		 TEXT("Positive_Your_Fervour_does_not_decay_out_of_combat")},
+		{TEXT("Positive_Blocking_an_attack_generates_5_10_of_your_clas"),
+		 TEXT("Positive_Blocking_an_attack_generates_5_10_of_your_Ferv")},
+		{TEXT("Positive_Each_skill_use_generates_1_3_of_your_maximum_c"),
+		 TEXT("Positive_Each_skill_use_generates_1_3_of_your_maximum_F")},
+		{TEXT("Positive_When_your_class_resource_is_full_gain_10_20_d"),
+		 TEXT("Positive_When_your_Fervour_is_full_gain_10_20_damage_r")},
+		{TEXT("Positive_When_your_class_resource_is_full_your_movement"),
+		 TEXT("Positive_When_your_Fervour_is_full_your_movement_speed_i")},
+		{TEXT("Positive_When_your_class_resource_is_above_75_all_skill"),
+		 TEXT("Positive_When_your_Fervour_is_above_75_all_skills_cost")},
+		{TEXT("Positive_Strike_skills_generate_5_10_of_your_class_reso"),
+		 TEXT("Positive_Strike_skills_generate_5_10_of_your_Fervour_on")},
+		{TEXT("Negative_Your_class_resource_generates_30_50_slower"),
+		 TEXT("Negative_Your_Fervour_generates_30_50_slower")},
+		{TEXT("Negative_Your_maximum_class_resource_is_reduced_by_20_40"),
+		 TEXT("Negative_Your_maximum_Fervour_is_reduced_by_20_40")},
+		{TEXT("Negative_Your_class_resource_decays_twice_as_fast"),
+		 TEXT("Negative_Your_Fervour_decays_twice_as_fast")},
+		{TEXT("Negative_Blocking_attacks_reduces_your_class_resource_by"),
+		 TEXT("Negative_Blocking_attacks_reduces_your_Fervour_by_5_10")},
+		{TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_class_re"),
+		 TEXT("Negative_Dodging_an_attack_drains_5_10_of_your_Fervour")},
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourRowsLoadUnderNewNamesTest,
+	"Cataclysm.EnchantmentAliases.EveryClassResourceRowSavedUnderItsOldNameLoadsAsItsFervourRowAndReadsFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * A character record carries 19 items, each holding one of the 19 rows under its OLD name -- a benefit as its positive
+ * half, a drawback as its negative half -- and has learned the 14 benefits under their old names. It is written with
+ * `ToJson` and read back with `FromJson`, the door every saved record comes in by. Each item comes back holding the new
+ * name, the generated table has that row, and the tooltip's line for it says "Fervour" and not "class resource". The
+ * learned list comes back as the 14 new names, sorted as the game sorts it.
+ *
+ * THE OTHER HALF OF EACH PAIR IS LEFT EMPTY, so the tooltip gives exactly one line and that line is the renamed row's.
+ * The coordinating session's request of 2026-12-18, (b).
+ */
+bool FCataclysmFervourRowsLoadUnderNewNamesTest::RunTest(const FString&)
+{
+	using namespace CataclysmFervourRenameTest;
+
+	const UDataTable* Positive = CataclysmEnchantmentAliasTest::LoadEnchantmentCsv(TEXT("EnchantmentsPositive.csv"));
+	const UDataTable* Negative = CataclysmEnchantmentAliasTest::LoadEnchantmentCsv(TEXT("EnchantmentsNegative.csv"));
+	if (!TestNotNull(TEXT("the benefits table loads"), Positive)
+		|| !TestNotNull(TEXT("the drawbacks table loads"), Negative))
+	{
+		return false;
+	}
+
+	const int32 Count = UE_ARRAY_COUNT(Rows);
+	UCataclysmCharacterSave* Written = NewObject<UCataclysmCharacterSave>();
+	Written->SchemaVersion = UCataclysmCharacterSave::SchemaVersionNow;
+	TArray<FName> ExpectedLearned;
+	for (const FRenamed& Row : Rows)
+	{
+		const bool bBenefit = FString(Row.Old).StartsWith(TEXT("Positive_"));
+		FCataclysmCarriedSlot Slot;
+		Slot.Item.Base = FName(TEXT("Necklace_Amulet"));
+		FCataclysmRolledEnchantment Rolled;
+		(bBenefit ? Rolled.Positive : Rolled.Negative) = FName(Row.Old);
+		Rolled.PositiveRoll = 0.5f;
+		Rolled.NegativeRoll = 0.5f;
+		Slot.Item.Enchantments.Add(Rolled);
+		Slot.Item.EnchantmentCount = 1;
+		Written->CarriedSlots.Add(Slot);
+		if (bBenefit)
+		{
+			Written->LearnedEnchantments.Add(FName(Row.Old));
+			ExpectedLearned.Add(FName(Row.New));
+		}
+	}
+	Written->LearnedEnchantments.Sort(FNameLexicalLess());
+	ExpectedLearned.Sort(FNameLexicalLess());
+
+	const UCataclysmCharacterSave* Read = CataclysmLearnedEnchantmentRenameTest::RoundTrip(*this, Written, Rows[0].Old);
+	if (Read == nullptr
+		|| !TestEqual(TEXT("the 19 items read back"), Read->CarriedSlots.Num(), Count))
+	{
+		return false;
+	}
+
+	int32 ItemsRenamed = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const FRenamed& Row = Rows[Index];
+		const bool bBenefit = FString(Row.Old).StartsWith(TEXT("Positive_"));
+		const TArray<FCataclysmRolledEnchantment>& Loaded = Read->CarriedSlots[Index].Item.Enchantments;
+		if (!TestEqual(FString::Printf(TEXT("%s: one enchantment"), Row.Old), Loaded.Num(), 1))
+		{
+			continue;
+		}
+		const FName Held = bBenefit ? Loaded[0].Positive : Loaded[0].Negative;
+		if (!TestEqual(FString::Printf(TEXT("%s loads as %s"), Row.Old, Row.New), Held, FName(Row.New)))
+		{
+			continue;
+		}
+		const UDataTable* Table = bBenefit ? Positive : Negative;
+		TestNotNull(FString::Printf(TEXT("the table has %s"), Row.New),
+					Table->FindRow<FCataclysmEnchantmentRow>(Held, TEXT("FervourRename"), false));
+		const TArray<FString> Lines = UCataclysmItemTooltip::EnchantmentLines(Loaded[0], Positive, Negative);
+		if (!TestEqual(FString::Printf(TEXT("%s: one tooltip line"), Row.New), Lines.Num(), 1))
+		{
+			continue;
+		}
+		const bool bSaysFervour = Lines[0].Contains(TEXT("Fervour"), ESearchCase::CaseSensitive);
+		const bool bSaysOld = Lines[0].Contains(TEXT("class resource"), ESearchCase::IgnoreCase);
+		TestTrue(FString::Printf(TEXT("\"%s\" says Fervour"), *Lines[0]), bSaysFervour);
+		TestFalse(FString::Printf(TEXT("\"%s\" does not say class resource"), *Lines[0]), bSaysOld);
+		ItemsRenamed += (bSaysFervour && !bSaysOld) ? 1 : 0;
+	}
+
+	int32 LearnedRenamed = 0;
+	for (const FName Name : Read->LearnedEnchantments)
+	{
+		LearnedRenamed += ExpectedLearned.Contains(Name) ? 1 : 0;
+	}
+	TestTrue(FString::Printf(TEXT("the learned list reads back as [%s]; it is [%s]"),
+							 *CataclysmLearnedEnchantmentRenameTest::Listed(ExpectedLearned),
+							 *CataclysmLearnedEnchantmentRenameTest::Listed(Read->LearnedEnchantments)),
+			 Read->LearnedEnchantments == ExpectedLearned);
+	TestEqual(TEXT("CONTROL: 14 benefits were learned"), ExpectedLearned.Num(), 14);
+
+	AddInfo(FString::Printf(TEXT("FERVOUR RENAMES: %d of %d items load under their new rows and read Fervour; "
+								 "%d of %d learned names renamed"),
+							ItemsRenamed, Count, LearnedRenamed, ExpectedLearned.Num()));
 	return true;
 }
 

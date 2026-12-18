@@ -2534,4 +2534,87 @@ bool FCataclysmConsumptionThresholdPerTier::RunTest(const FString& Parameters)
 	return true;
 }
 
+
+/**
+ * "Increased maximum Fervour" raises the maximum by its percentage, on a Ritualist wearing it. Fervour slice A,
+ * 2026-12-18: the owner asked for "an affix for increased fervour", and the coordinating session ruled it a copy of
+ * "Increased maximum mana" on the flat Fervour affix's slots.
+ *
+ * THE FLAT FERVOUR AFFIX IS WORN IN BOTH MEASUREMENTS, AND THE TEST MEANS NOTHING WITHOUT IT. Every class starts at a
+ * maximum of 100, and on a base of exactly 100 a value v added flat and v percent added give the same number, so a
+ * percentage affix applied as a flat one would pass. The flat affix lifts the base above 100, where the two differ.
+ *
+ * The expected maximum is computed from the value the item itself grants (`ModifiersFor`), not from a figure written
+ * here, so a change to the affix's tiers moves both sides together.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmIncreasedFervourAffixTest,
+	"Cataclysm.Equipment.TheIncreasedMaximumFervourAffixRaisesTheMaximumByItsPercentage",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmIncreasedFervourAffixTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmEquipmentTest;
+
+	const FName IncreasedFervour(TEXT("Stat_Increased_maximum_Fervour"));
+	const FName FlatFervour(TEXT("Stat_Flat_maximum_class_resource"));
+	const TCHAR* NecklaceBase = TEXT("Necklace_Amulet");
+	const TCHAR* RelicBase = TEXT("Relic_Idol");
+
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	if (!TestNotNull(TEXT("the item base table loads"), Bases)
+		|| !TestNotNull(TEXT("the affix table loads"), Affixes)
+		|| !TestNotNull(TEXT("the affix table has Increased maximum Fervour"),
+						Affixes->FindRow<FCataclysmAffixRow>(IncreasedFervour, TEXT("IncreasedFervour"), false)))
+	{
+		return false;
+	}
+
+	// WHAT THE NECKLACE GRANTS: one increased modifier on `class_resource`.
+	const FCataclysmItem Necklace = Carrying(NecklaceBase, IncreasedFervour, /*Breadth=*/0);
+	const TArray<FCataclysmStatModifier>* Granted =
+		UCataclysmItemModifiers::ModifiersFor(Necklace, Bases, Affixes).Find(FName(TEXT("class_resource")));
+	if (!TestNotNull(TEXT("the necklace grants class_resource"), Granted)
+		|| !TestEqual(TEXT("one modifier on class_resource"), Granted->Num(), 1))
+	{
+		return false;
+	}
+	const FCataclysmStatModifier& Modifier = (*Granted)[0];
+	TestTrue(TEXT("the modifier is an increase, not a flat amount"),
+			 Modifier.Bucket == ECataclysmStatBucket::Increased);
+	const float Percent = Modifier.Value;
+	TestTrue(FString::Printf(TEXT("the increase is above zero: %.2f%%"), Percent), Percent > 0.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to spawn a character in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const int32 MaxIndex =
+		EveryPlayerAttribute().IndexOfByKey(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+	if (!TestTrue(TEXT("the maximum Fervour attribute is among those read"), MaxIndex != INDEX_NONE))
+	{
+		return false;
+	}
+
+	const FCataclysmItem Relic = Carrying(RelicBase, FlatFervour, /*Breadth=*/0);
+	const float Without =
+		AttributesWearing(World, {Plain(NecklaceBase, UCataclysmItemValues::MaxGearLevel), Relic})[MaxIndex];
+	const float With = AttributesWearing(World, {Necklace, Relic})[MaxIndex];
+	const float Expected = Without * (1.0f + Percent / 100.0f);
+
+	TestTrue(FString::Printf(TEXT("CONTROL: the flat affix lifts the maximum above 100, to %.2f"), Without),
+			 Without > 100.0f + 1.0f);
+	TestEqual(FString::Printf(TEXT("the maximum is %.2f times (1 + %.2f%%)"), Without, Percent), With, Expected, 0.01f);
+	TestFalse(TEXT("and it is not the flat sum, which a flat reading would give"),
+			  FMath::IsNearlyEqual(With, Without + Percent, 0.01f));
+
+	AddInfo(FString::Printf(TEXT("INCREASED FERVOUR: %.2f without, %.2f with %.2f%% increased (expected %.2f)"),
+							Without, With, Percent, Expected));
+	return true;
+}
+
+
 #endif // WITH_AUTOMATION_TESTS
