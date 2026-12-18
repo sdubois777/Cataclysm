@@ -188,10 +188,19 @@ def test_a_changed_negative_is_drawn_at_or_below_its_positives_weight_and_never_
     assert "EnchantmentSetId(*Positive) > 0" in draw, "a set's pair can have its negative redrawn"
     assert "for (const FCataclysmRolledEnchantment& Held : OnThePiece) { Taken.Add(Held.Negative); }" in draw, (
         "not every negative on the piece is taken, so the same one, or another pair's, can be drawn again (Q18)")
-    assert "bBandCanSupply.Add(Band <= PositiveBand && bHasUntaken);" in draw, (
-        "the bands offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
-    assert "DrawEnchantmentWeight(bBandCanSupply, Stream)" in draw and "DrawEnchantmentInBand(" in draw, (
+    # THE DRAWBACK RULE IS `DrawDrawbackFor`'S SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17), which the drop calls too:
+    # rows from weight 1 up to the positive's, and none above it.
+    assert "DrawDrawbackFor(PositiveWeight, NegativesByWeight, Weights, Taken, Slot, Stream)" in draw, (
+        "the negative is not drawn by the drawback rule")
+    rule = body(code(DROP_CPP), "FName UCataclysmDropRoll::DrawDrawbackFor(")
+    assert "UntakenIn(0, BenefitBand, Options);" in rule, (
+        "the drawbacks offered are not held to the positive's weight, so a milder negative can be drawn (Q17)")
+    assert rule.count("UntakenIn(") == 1, "the drawback rule reads a band other than weight 1 up to the positive's"
+    roll = body(code(DROP_CPP), "bool UCataclysmDropRoll::RollEnchantments(")
+    assert "DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot, Stream)" in roll, (
         "the negative is not drawn as a drop draws one")
+    assert "for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)" in roll, (
+        "a drop offers a benefit with no drawback left at or below its weight")
     assert "EnchantmentValueStreamSalt" in change and "OutPair.NegativeRoll = Values.GetFraction();" in change, (
         "the new negative's roll is not drawn from a stream of its own")
     assert "OutPair = Kept;" in change, "the positive and its roll are not kept"

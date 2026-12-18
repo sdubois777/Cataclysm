@@ -2,6 +2,119 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — Each enchantment rolls only on the gear slots of the affix that changes the same thing, and each row is drawn by its own weight (slot-specific enchantments, slices 1 and 2)
+
+**Affects:** `tools/enchantment_slots.py` (new), `tools/generate_datatables.py`, `tools/reapply_slot_enchantments_workbook_edit.py` (new), the Enchantments sheet of `docs/All_Things_Cataclysm.xlsx` (three tag cells), `game/Data/EnchantmentsPositive.csv`, `game/Data/EnchantmentsNegative.csv`, `UCataclysmDropRoll` (`EnchantmentRowsPerBand`, `EnchantmentRowDrawWeight`, `DrawDrawbackFor`, `RollEnchantments`, `DrawNegativeFor`; `DrawEnchantmentWeight` and `DrawEnchantmentInBand` removed), `sim/cataclysm_sim/enchantment_power.py`, `tools/tests/test_enchantment_slots.py` (new), `tools/tests/test_enchantment_weight_row_counts.py`, `docs/Cataclysm_GDD_v2.md` (the Enchantment System section).
+
+The owner's request of 2026-12-17, relayed by the coordinating session: "it seems like affixes/enchantments should be more specific to gear slots. To give gearing some more meaning instead of, well I can just put whatever wherever so it doesn't matter. Generally, this should be easy to logically parse out and its something arpg players expect already. For instance, evasion stuff should roll on chest/boots/helm/shoulders/gloves. Damage stuff should roll on weapons/gloves/rings." And: the any-gem socket row rolls on ANY piece; negative enchantments follow the slot rules "by what they hurt".
+
+### What the game does now
+
+- **Every ordinary enchantment row names the gear slots it rolls on.** Until this change 732 of the 736 rows carried no `Item.Slot.*` tag (counted on development at `3fbe067b5`) and so rolled on every slot. `tools/enchantment_slots.py` gives each row the slots of the affix that changes the same thing, and `tools/generate_datatables.py` writes them into the row's tags before any check reads them. `UCataclysmDropRoll::EnchantmentSuitsSlot` already restricted a row with slot tags to those slots, so the game reads the new tags with no other change.
+- **The generator refuses a row no rule places**, naming it, and writes nothing. A row with no slot would roll everywhere, which is what the owner asked to stop.
+- **Sets and skill or aura rows are unchanged.** A set row names no slot (the coordinating session's ruling, Q3), and a skill or aura row rolls on weapons and rings as before (the owner, 2026-12-03).
+- **The any-gem socket row, "Sockets on this equipment fit any gem type", rolls on all eleven slots** (the owner's ruling). Every slot has sockets.
+- **Each row is drawn by its own weight.** Until this change a drop picked a weight band first, at 1, 4, 16 and 64, and then a row inside it. A row's weight is now its band's frequency shared over the rows the WHOLE table writes at that band (`EnchantmentRowDrawWeight`), times what the item gives a skill row (#2882), and a set is weighed as one weight 1 row. One draw is taken across every untaken row and set.
+- **The floor of 2026-09-07 holds with no exception: "A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH".** A drawback is drawn from weight 1 up to the benefit's weight, and a benefit is offered only while a drawback at or below its weight is left on the piece, as on development. (Q4 first ruled that a drawback could come from the nearest band above when none at or below was left. The coordinating session reversed that the same day: it made an exception to an owner rule, and an exception a player would have to discover by testing.)
+- **Every slot but Weapon holds at least four ordinary weight 1 drawbacks, as many as a Cataclysmic piece holds pairs**, so the floor never stops a fourth weight 1 benefit being offered (the coordinating session, 2026-12-17). Slot pools left Weapon with 2 and Gloves with 3 of the table's 8. "Your maximum mana is reduced to zero" is added to Weapon and Gloves (`FLOOR_SLOTS` in `tools/enchantment_slots.py`), by what it hurts: Heavy, Special, Support, Ultimate and movement skills all cost mana.
+- **Weapon holds three, by the coordinating session's ruling (option 1).** Only three of the eight hurt what a weapon does: no experience, enemies made immune after 15 seconds, and no mana. The others hurt defence or survival, and "Can't use a basic attack" was retired by the owner on 2026-10-08. So a weapon that already holds three weight 1 pairs is offered no fourth weight 1 benefit, and that pair comes from weights 2 to 4. No drawback is ever milder than its benefit. The coordinating session is offering the owner a new weight 1 weapon drawback; if the owner wants one, it is a later row.
+- **The crafting screen's Learned tab lists an enchantment only under the slots it can roll on**, by the drop's own rule (`UCataclysmDropRoll::EnchantmentCanBeOnSlot`: its slot tags, and a skill or aura row on weapons and rings only), which `EnchantmentRowWeightOn` and `UCataclysmForgeLayout::LearnedEnchantmentsOn` both call (the coordinating session, 2026-12-17). The tab had read the slot tags alone, so it listed skill rows under Chest, where none can roll. `Cataclysm.LearnedEnchantments.TheLearnedTabListsAnEnchantmentOnlyUnderTheSlotsItCanRollOn` checks it.
+- **Saved items keep what they have** (Q5). The rules live in the tables, so no save version is raised; the Forge's Change Enchantment Negative on an old piece draws from that piece's slot.
+
+### The rules, in order
+
+The first rule that places a row wins. `tools/enchantment_slots.py` holds the regular expressions and tag orders.
+
+1. A set row: no slot.
+2. A skill or aura row: no slot tag; weapons and rings, as before.
+3. A row that names its own `Item.Slot.*` tags keeps them ("This weapon has 2-4 damage types", the kill-count weapon row, "Your hits cannot be evaded" on Weapon and Gloves, and the any-gem row on all eleven).
+4. A row whose tags name the movement skill (`Slot.Movement`) and not movement speed: Boots and Necklace.
+5. The first effect changes a stat some affix has: every slot that affix rolls on.
+6. The first effect's stat name places it in a family (resistance, ailment chance, mana, damage taken, skill changes and the rest).
+7. A row that fires on the wearer's block or dodge: the block slots or the evasion slots.
+8. The first action with no stat places it by its name.
+9. Otherwise the first tag family the row carries, in a fixed order.
+
+Sixteen of the twenty slot groups copy an affix group's slots exactly, so an enchantment rolls where the affix that changes the same thing rolls: damage on Weapon, Gloves, Ring, Necklace and Relic; evasion on Head, Chest, Shoulders, Gloves, Pants, Boots and Ring. **Negative rows use the same rules, read by what they hurt**: "Can't leech mana" rolls on Weapon, where mana leech rolls.
+
+### Judgements, accepted by the coordinating session on 2026-12-17
+
+- **Three groups match no affix.** SKILL (a generic change to a skill: charges, projectiles, traps, zones) takes the offence slots. MOVEMENT_SKILL takes Boots and Necklace. DEFENSE (damage taken, healing received, immunities) takes Head, Chest, Shoulders, Pants, Boots and Belt. Diablo IV's aspect categories are the precedent for each.
+- **The block and dodge exception.** Elsewhere a row's effect decides its slots and not its trigger: a low-health row that fires traps is offence. A row that fires on the wearer's own block or dodge is the exception, and goes to the block slots (Shoulders, Belt) or the evasion slots even when its effect is offence, because a player can only use it where block or evasion rolls.
+- **Row weights rather than band weights (Q2), in Path of Exile's shape**, where each modifier carries its own weight for each item tag.
+  - Measured on Boots against development, one row's chance of being drawn becomes 1.75 to 6.88 times larger, depending on its band, if the band were still drawn first. Under row weights it is 2.72 to 4.41 times.
+  - The factors are not equal, because the table's count at each weight includes the skill rows only weapons and rings draw. The count is of the whole table so that it is one figure for every slot.
+- **Each set counts as one weight 1 row in that count**, which keeps the ruling of 2026-09-08 that sets are "in the same bucket as t1 enchantments".
+
+### Issue #1458's ruling, and how it is kept
+
+Issue [#1458](https://github.com/sdubois777/Cataclysm/issues/1458): the owner chose **redistribution** out of four options: move rows between weights so the common tier has more variety and the rare tiers are not overstuffed, and keep the 1/4/16/64 ladder. The redistribution of 2026-09-08 (the entry of that date below) moved 376 rows between weights so that a commoner band never held fewer rows than a rarer one, and guarded it with `test_a_commoner_band_never_holds_fewer_rows`.
+
+With slot pools that guard failed on 10 of the 22 pools (eleven slots, two sides). For example, Chest drawbacks hold 38 rows at weight 3 and 37 at weight 4. The coordinating session ruled on 2026-12-17 (option A) to ship slot slices 1 and 2 as one change and to replace the guard.
+
+**The owner's intent is kept; its form changed** from a count of rows per band to each row's chance:
+
+- Every weight 4 row is drawn more often than every weight 3 row, and so on down, on every slot. On a chest a weight 4 benefit row is drawn at 2.83% and a weight 3 one at 0.70%.
+- Every band has a row on every slot.
+- Over the whole table the four bands still come up at exactly 1, 4, 16 and 64.
+
+`tools/tests/test_enchantment_weight_row_counts.py` checks these on all eleven slots and prints every slot's per-row chances. `Cataclysm.Enchantments.EveryRowIsDrawnByItsBandsOddsOnEverySlot` checks the game's own functions the same way.
+
+**Proved on 2026-12-17:**
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| Swap the frequencies of weights 3 and 4 in the simulation's copy (`BAND_ODDS`) | 15 named tests failed: the ladder on all eleven slots, the whole-table ladder, and the repetition ceiling on its three slots | 32 passed |
+| Remove `Item.Slot.Weapon` from "Kills no longer generate any experience" in the generated `EnchantmentsNegative.csv`, so Weapon holds two weight 1 drawbacks | 1 named test failed, as predicted: `TestEverySlotCanPayForEveryPairAPieceHolds::test_every_band_has_as_many_drawbacks_at_or_below_it_as_a_piece_has_pairs[Weapon]` (71 passed) | 72 passed |
+
+**Proved in the Unreal window of 2026-12-18**, on `a7d7bbefb` and the commits before it. Each C++ break is `prove_cpp_guard`'s, and `proved` was true; the CSV break was made and restored by hand, because `prove_cpp_guard` breaks only files it builds:
+
+| Break | With the break in | Restored |
+| :-- | :-- | :-- |
+| In `RollEnchantments`, weight 3 rows priced as weight 4 and weight 4 rows as weight 3 (`EnchantmentDrawWeight(Row.Weight)`), prefix `Cataclysm.Enchantments.` | "371 tests performed, 369 succeeded, 2 failed": exactly `ACommonEnchantmentIsDrawnFarMoreOftenThanARareOne` and `EveryRowIsDrawnByItsBandsOddsOnEverySlot`, as predicted | 371 of 371 |
+| The same CSV break as the Python proof above, then `tests --no-build --prefix Cataclysm.Enchantments.EverySlotHolds` | "1 tests performed, 0 succeeded, 1 failed": `EverySlotHoldsAsManyDrawbacksAtOrBelowEachWeightAsAPieceHasPairs`, "a Weapon holds at least 3 drawbacks at or below weight 1 (it holds 2)" | After `git checkout` of the CSV and a clean `git diff --quiet`, 1 of 1 |
+| The Learned tab's `LearnedEnchantmentsOn` asks `EnchantmentSuitsSlot` in place of `EnchantmentCanBeOnSlot`, prefix `Cataclysm.LearnedEnchantments.` | "12 tests performed, 11 succeeded, 1 failed": exactly `TheLearnedTabListsAnEnchantmentOnlyUnderTheSlotsItCanRollOn`, as predicted | 12 of 12 |
+
+The same window's whole run: "7736 tests performed, 7736 succeeded, 0 failed". Its test-save line reported 4 saves left behind by `Cataclysm.DungeonModifierEffects.` tests, which this change does not touch; that group run alone left none ("850 tests performed, 850 succeeded", "785 written and deleted, 0 left behind"). The 36 pairs `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore` records were re-recorded from that window's draws, and the three chests it records did not move.
+
+**Three things this does not hold, measured:**
+
+- **A slot's own band shares are not the ladder.** On a chest benefits come up at 3.08%, 3.60%, 16.81% and 76.50% for weights 1 to 4, against 1.2%, 4.7%, 18.8% and 75.3% over the whole table. Chest's weight 1 is higher because the 14 sets are drawn on every slot.
+- **A drawback's overall chance does not follow the ladder, and did not before.** A weight 4 drawback pays only for a weight 4 benefit, so overall a weight 2 drawback row comes up more often than a weight 3 one: 0.80% against 0.73% on a chest, and 0.50% against 0.40% over the whole table under the old draw. What follows the ladder is the weight each drawback row is drawn by when its band is offered, which is what is checked.
+- **The repetition ceiling is held on Chest, Weapon and Gloves only, as before.** Belt's commonest benefit row is drawn at 2.04 times its flat share, over the ceiling of 2 (2.16 under the old draw). Widening the ceiling to every slot is not decided here.
+
+### The workbook
+
+Three tag cells changed, and no other cell. `tools/reapply_slot_enchantments_workbook_edit.py --check` confirms them.
+
+- The any-gem row's `Item.Slot.Weapon` tag was removed; rule 3 then gives it all eleven slots.
+- "Can't use a basic attack" was tagged `Stat.Offense.Global`. It has weight 0, so no drop draws it.
+- "You take 10%-20% of the damage you reflect" was tagged `Stat.Defense.Retaliation`.
+
+The last two had no tags at all, so no rule could place them.
+
+### Research
+
+| Game | What it does | Source |
+| :-- | :-- | :-- |
+| Path of Exile | Each modifier lists a weight per item tag. "Runner's", 10% increased Movement Speed, carries boots 1000 and default 0, so it rolls on boots and nowhere else | poedb.tw/us/Movement_speed, read 2026-12-17 |
+| Diablo IV | Aspects are grouped by category and each category fits fixed slots: Offensive on gloves, weapons, rings and amulet; Defensive on helm, chest, pants and amulet; Mobility on boots and amulet | diablo4.wiki.fextralife.com/Aspects, read 2026-12-17. A user-edited wiki, so a secondary source |
+| Last Epoch | Not settled: no page read states a per-slot affix pool | maxroll.gg's gear walkthrough, read 2026-12-17 |
+
+**What the research settles:** shipped games restrict what rolls by slot, and Path of Exile does it with a weight per modifier. **What it does not:** the three groups that match no affix, and the block and dodge exception, are judgements specific to this game.
+
+### A known limit, not changed here
+
+**The Forge's "change a drawback" craft needs one more drawback than the piece holds pairs.** It never draws the drawback it replaces, nor one the piece carries on another pair (`DrawNegativeFor`, Q18 of the Forge survey). So on a piece holding four weight 1 pairs it needs five weight 1 drawbacks, and with four it draws nothing: the player reads "No enchantment could be drawn for that piece; nothing changed.", and the material, gold and mark it took are given back (`CataclysmForgeCraft.cpp`). That was so on development too, on any slot with four. The floor above is set for the drop, which needs as many as the piece holds.
+
+### What this does not decide
+
+- Whether sets should name slots: the owner is to be asked separately (Q3).
+- Slice 3 of the plan.
+- The affix for increased maximum Fervour, and the renaming of "class resource" to Fervour, which land as their own changes.
+
+---
+
 ## 2026-12-17 — The crafting screen's action rows show what each action costs, from the same quote its press uses, greyed with the refusal when it cannot be done; frames are drawn from textures so a 1-pixel line is its exact colour (crafting screen slice 2b)
 
 **Affects:** `CataclysmForgeWidget` (nine quote functions, `RowCostFor`, the action column), `CataclysmCraftActionRow` (new), `CataclysmForgeLayout` (the row words, `AffixActionsFor` with known tiers), `CataclysmForgeCraft` (`StabilizerGoldFor`), `CataclysmCraftLine` (two test getters), `CataclysmWidgetAuthoring::CreateFrameTexture` (new), `tools/generate_crafting_screen_assets.py` and `tools/crafting_screen_spec.py` (`WBP_CraftActionRow`, the frame textures), `tools/compare_crafting_mocks.py` (the straight-run edge probe), and the tests that read row words.
