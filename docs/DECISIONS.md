@@ -41,6 +41,126 @@ The Learned capture shows "ENCHANTMENTS LEARNED (0 OF 494)" and "494 not learned
 
 ---
 
+## 2026-12-17 — The simulation's pack fight gains a corrected fight beside the guards' parallel one: one action at a time, the game's own groups, rarities, modifiers and squads, and a floor walked as a sequence of fights
+
+**Simulation only. No game figure changes here.** The guards that hold the game's tier 1 figures (the Outpost's,
+Bulwark's and Sanctuary's ring scales and the Hellfire Aura's burn share) keep the older, parallel fight
+(`PARALLEL_MODEL`), because those figures were set under it. A later change that re-sets them moves the guards with
+them.
+
+**What the corrected fight is.** `tools/tests/test_the_starting_character_survives_a_pack.py` now has a second fight,
+`CORRECTED_MODEL`, built from named rules (`CORRECTIONS`), each with a test and a guard proof:
+
+| Rule | What it does | Source |
+|---|---|---|
+| hold | One action at a time: a skill's use keeps the basic attack waiting for its use time in swings, a spin for its whole run; a movement skill keeps nothing waiting | `UCataclysmSkillTemplate::SecondsOfTheWholeSwing`; the coordinating session, 2026-12-16 |
+| area | A blow hits every creature its shape reaches, not one | The skill rows' shapes |
+| rows | The starting character's own skill rows, not the slots' generic figures | `game/Data` |
+| aura, crit, evasion | The starting Aura on every creature it reaches; critical strikes and evasion as expected values | The game's rules |
+| potion | Drunk below half health (a judgement); 4 slots of 30 charges, 10 a drink, 35% of maximum health over 3 s; kills refill charges by rarity | `UCataclysmPotions` |
+| kinds | A floor fights the groups the game places, each creature at its own drawn rarity | `read_pack_kinds`, `EnemyRarities.csv` |
+| refill, modifiers | A creature's energy shield refills; each creature draws its rarity's count of modifiers | `UCataclysmEnemyModifiers` |
+| squads | A War floor fights a War squad, its Centurion one rarity above | `FCataclysmFloorPopulator::WarSquadMembers` |
+| ranks | Only the melee creatures that fit round the character strike; the rest step in as the front ones die. A judgement | Each class's `DesignedMeleeReachCm` |
+| escorts | One ordinary group in four gets a Succubus, or a Lich on Death floors | `SuccubusEscortsOnePackIn` |
+| sequence | A floor is fought group after group until half its creatures are dead; health, mana, cooldowns and potion charges carry over | `ApplyFloorRulesKeepingHealth` |
+
+Rests between fights are 10 seconds, and between floors 9.4 seconds at levels 1 to 5 and 3.2 at levels 6 to 10. All
+three were read from the owner's packaged-game logs of 2026-12-13 to 16. No faster resting regeneration exists for a
+starting character: `SecondsOutOfCombat` is read only by stat rows it does not have.
+
+**"played": the rules as the owner's logs were played.** For checking the model against those logs only, never for a
+figure to be tuned at. The game that wrote the logs predates four changes, so under "played":
+
+- Thorns of Glass also answers an aura's blows (#3385 stopped that).
+- Relentless regenerates 2% of maximum health a second (#3383 made it 0.5%).
+- The Heavy, Molten Cleave, has the cooldown #3379 removed.
+- A tier-1 Herald or Legendary has its full health, energy shield and damage (#3388 halved them).
+
+**The owner's gear is a check on the model, never a target.** The project owner, 2026-12-16: "make sure it remembers
+that my gear on most of my characters is ridiculous and has a bunch of t7s and lvl 4+ gear so it shouldn't be used as
+the measurement". The check rows multiply the character's health and damage by what the logs show at each level,
+with damage taken as damage per second wherever the owner's weapon differs from the model's (ruling ii, 2026-12-17). A
+tier 1 figure is judged at gear 0, or at the dropped-gear case below.
+
+**The dropped-gear case: one random tier-1 drop in every place.** The starting Greataxe is kept, and every place is
+filled from level 1. A judgement, approved by the coordinating session on 2026-12-17. Two alternatives are reported
+as sensitivity rows: the median single item, and the best item kept over an experience walk.
+
+### The agreement check
+
+Ruling (i), 2026-12-17: agreement is judged per level, wherever a level has at least 4 log floors. Measured on
+2026-12-17 under "played" at the owner's gear, the logs' fight sizes, 1,028 walks (share of floors ending below 50% /
+below 25% health):
+
+| Level | Logs (floors) | Model (floors) |
+|---|---|---|
+| 1 | 0.67 / 0.33 (6) | 0.996 / 0.935 (542) |
+| 2 | 0.25 / 0 (4) | 1.0 / 0.86 (7) |
+| 3 | 0.20 / 0.20 (10) | 0.33 / 0.08 (12) |
+| 4 | 0.24 / 0.18 (17) | 0.45 / 0.23 (31) |
+| 5 | 0.27 / 0.07 (15) | 0.48 / 0.22 (63) |
+| 6 | 0.22 / 0.09 (23) | 0.30 / 0.18 (119) |
+| 7 | 0.14 / 0.03 (37) | 0.14 / 0.02 (184) |
+| 8 | 0.19 / 0.10 (31) | 0.25 / 0.10 (164) |
+| 9 | 0.18 / 0.07 (28) | 0.075 / 0.016 (318) |
+
+The coordinating session's ruling: **met for levels 3 to 8**, where every model figure lies inside the logs' 95%
+range. Levels 1 and 2 have too few log floors to test. Level 9 is outside the range in the model's favour.
+
+Run again on 2026-12-17 at `d77303518`, after #3383 and #3388 had merged into this branch and "played" was made to
+leave both out: 0.499 deaths per dungeon, 513 walks of 1,028 won, and every level's four counts identical to the run
+above. The run is seeded, so identical counts are what a correct "played" gives.
+
+**The model's absolute death rate is too high for a fresh character, so it is used for comparisons between options
+only.** At level 1 the owner's fresh characters died on 2 of 6 floors (0.33, Wilson 95% range 0.10 to 0.70), and the
+model at the owner's gear on 0.87 (0.84 to 0.90). The model has no player choices (stepping out of a fight, kiting,
+choosing which group to fight) and no gear defences (armour, resistances, leech, regeneration from gear). Both make it
+harsher than play. That this accounts for the gap is a reading, not measured.
+
+### What the corrected fight found, and what was done with it
+
+At tier 1, under the corrected rules, the character dies in a fight against a Herald group in 87 to 93% of deaths and
+a Legendary group in most of the rest, in fights of a median 4.5 to 8.4 seconds. The coordinating session put options
+to the owner, measured with this fight. The owner chose "Halve Herald/Legendary (Recommended)" on 2026-12-16, built in
+#3388 (the entry "At tier 1, Legendary and Herald enemies have half their health, energy shield and damage", above).
+The simulation's `enemy_stats.strength_on_floor` applies it, and the corrected fight builds every creature through
+that function, so the fight uses it with no rule of its own. Measured again on 2026-12-17, after #3388 merged into this
+branch (deaths per dungeon, walks won of 1,028):
+
+| Gear | Before #3388 | Option A applied in a measurement copy, 2026-12-17 | This branch at `d77303518` |
+|---|---|---|---|
+| Gear 0 | 0.999 (1 won) | 0.954 (44 won) | 0.954 (44 won) |
+| The dropped-gear case | 0.978 (22 won) | 0.647 (357 won) | 0.647 (357 won) |
+
+Every level's counts in the last two columns are identical, so the fight uses option A as its rule exactly as it was
+measured before the owner chose it. These are relative figures, for the reason above.
+
+### Limits, stated
+
+- **Creatures' in-contact skills (step A4) are not modelled, and that was deferred, not cancelled.** They would make a
+  model already harsher than the logs harsher still (the coordinating session, 2026-12-17).
+- The ranks rule is a judgement on the game's geometry, and the character's own area blows count every living
+  creature as standing round it, ranged ones included.
+- One rule line has no test: a creature that 1 On 1 kills gives no potion charges.
+- The control level (`CONTROL_LEVEL`, 4) fights Imps, which are Common, so #3388 does not move it. The pack fight's
+  file still passes at 4.
+
+### Evidence
+
+- The pack fight's file after development (8cd2264f6) was merged in: `1 failed, 294 passed` with the analysis-script
+  checks and the halving's checks. The failure was the "played" Relentless figure, which read the game's header and
+  so moved with #3383; the corrected rules now read the header and "played" keeps 2% as a stated constant
+  (`PLAYED_RELENTLESS_HEALTH_PER_SECOND_SHARE`). Then `68 passed`; JUnit tests 68, failures 0.
+- `test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut`, proved with `prove_guard` in a
+  `git archive` copy, the break `if played` to `if not played`: `PROVED: 1 failed ... | restored: 1 passed`.
+- The earlier steps' proofs: 20 guard proofs for the floor sequence, ranks and escorts, all PROVED both halves, and
+  those of steps A1 to A3, before this branch was merged with development.
+- The whole Python suite on `d77303518` with this entry written: `12599 passed, 11 skipped in 1135.97s`; the
+  `--junit-xml` count gave tests 12610, failures 0, errors 0, skipped 11. `python -m ruff check .`: `All checks passed!`
+
+---
+
 ## 2026-12-17 — Dismantling teaches enchantments by their benefit rows, and the Enchanter imprints a chosen learned enchantment with a drawback drawn as a drop draws it (issue #2919, crafting slice 4)
 
 **Affects:** `UCataclysmForge` (the new `IsLearnableEnchantment`, `EnchantmentsTaughtByDismantling`, `EnchantmentTextOf`, `ChosenEnchantmentCandidatesFor`, `ChosenEnchantmentOf` and `DrawChosenEnchantment`; `TaughtText` gains an overload; `ImprintOf` now shares `CataclysmForgeImprintPieces::PieceTakesAnImprint`), `UCataclysmDropRoll` (the new `DrawNegativeFor` and `DrawChosenPair`; `DrawReplacementNegative` calls the first), `UCataclysmForgeCraft` (the dismantle; the new `LearnedEnchantmentsFor`, `LearnedEnchantmentListFor`, `ChosenEnchantmentsFor`, `ChosenEnchantmentPlanFor` and `ImprintChosen`), `UCataclysmGameInstance::LearnedEnchantmentsBy` and `LearnEnchantmentFor`, `LearnedEnchantments` on the account and character records, the player state, the save gather and apply, the Enchanter's chooser (`UCataclysmForgeLayout`, `UCataclysmForgeWidget`), and the Crafting sheet's operations table (the new Chosen Enchantment row).
