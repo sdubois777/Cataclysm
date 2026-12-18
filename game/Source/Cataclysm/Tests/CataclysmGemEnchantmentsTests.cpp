@@ -275,7 +275,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGemEnchantmentsBothTest,
 
 /**
  * A greataxe with one Defense socket, carrying both enchantments. Of The Viper, an Attack gem, is offered for it on
- * the Forge screen from a bag holding one ("Socket Of The Viper (Superb) into socket 1 (any gem)"), is taken by the
+ * the Forge screen from a bag holding one ("Socket Of The Viper (Superb) into 1 any gem"), is taken by the
  * Forge, and once in, adds 30: half its Superb 60, not doubled. THE CONTROL: the same greataxe carrying only the 50%
  * less row is offered nothing, refuses the gem, and a Viper already in its Defense socket adds nothing. Prints "BOTH".
  */
@@ -314,7 +314,7 @@ bool FCataclysmGemEnchantmentsBothTest::RunTest(const FString&)
 	if (TestEqual(TEXT("the Forge screen offers the Viper for the Defense socket"), Offered.Num(), 1))
 	{
 		TestEqual(TEXT("as a socket for any gem"), Offered[0].Label,
-				  FString(TEXT("Socket Of The Viper (Superb) into socket 1 (any gem)")));
+				  FString(TEXT("Socket Of The Viper (Superb) into 1 any gem")));
 	}
 	TestEqual(TEXT("control: without fit-any it offers nothing"), NotOffered.Num(), 0);
 	TestEqual(TEXT("the Forge takes it"), Taken, FString());

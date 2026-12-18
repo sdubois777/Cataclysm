@@ -1030,7 +1030,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeEnchantmentsScreenTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A Masterful sword is offered one imprint, "Imprint an enchantment", which gives nothing up since 2026-12-09 (option
+ * A Masterful sword is offered one imprint, "Imprint a random enchantment", which gives nothing up since 2026-12-09 (option
  * D2; until then one for each affix), and no drawback change; the screen's detail states its empty enchantment slots,
  * "Enchantments (0 of 4)". A Mythical helm with four affixes, holding a set's pair and an ordinary pair, is offered one
  * imprint and one drawback change, the ordinary pair's, and its detail lists both pairs. THE SAME HELM MADE BEFORE 4+4,
@@ -1055,7 +1055,7 @@ bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 	{
 		TestTrue(TEXT("it is an imprint, of no affix"), OnSword[0].bImprint && OnSword[0].Index == INDEX_NONE);
 		TestEqual(TEXT("its button"), OnSword[0].ButtonName, FName(TEXT("Imprint")));
-		TestEqual(TEXT("its label"), OnSword[0].Label, FString(TEXT("Imprint an enchantment")));
+		TestEqual(TEXT("its label"), OnSword[0].Label, FString(TEXT("Imprint a random enchantment")));
 		TestTrue(TEXT("and its question names nothing given up"), OnSword[0].Named.IsEmpty());
 	}
 	TestTrue(TEXT("slice F1's detail still lists the affixes by number"),
@@ -1079,8 +1079,12 @@ bool FCataclysmForgeEnchantmentsScreenTest::RunTest(const FString&)
 		TestTrue(TEXT("the imprint first"), OnHelm[0].bImprint);
 		TestTrue(TEXT("the change is the ordinary pair's, the second"), !OnHelm[1].bImprint && OnHelm[1].Index == 1);
 		TestEqual(TEXT("its button"), OnHelm[1].ButtonName, FName(TEXT("ChangeDrawback_1")));
+		// THE DRAWBACK'S OWN WORDS, "Change -5% armour", as the mocks name it (crafting screen slice 2b).
+		const FString Prefix = UCataclysmItemTooltip::DrawbackPrefix;
+		TestTrue(TEXT("set-up: the pair has a drawback line"),
+				 HealthLines.Num() > 1 && HealthLines[1].StartsWith(Prefix));
 		TestEqual(TEXT("its label"), OnHelm[1].Label,
-				  FString(TEXT("Change the drawback of ")) + (HealthLines.Num() > 0 ? HealthLines[0] : FString()));
+				  TEXT("Change ") + (HealthLines.Num() > 1 ? HealthLines[1].RightChop(Prefix.Len()) : FString()));
 	}
 	TestEqual(TEXT("the helm's detail lists both pairs under the tool tip's heading"),
 			  UCataclysmForgeLayout::EnchantmentsDetailFor(Helm, Positives, Negatives),

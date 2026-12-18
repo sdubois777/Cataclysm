@@ -2,6 +2,89 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-17 — The crafting screen's action rows show what each action costs, from the same quote its press uses, greyed with the refusal when it cannot be done; frames are drawn from textures so a 1-pixel line is its exact colour (crafting screen slice 2b)
+
+**Affects:** `CataclysmForgeWidget` (nine quote functions, `RowCostFor`, the action column), `CataclysmCraftActionRow` (new), `CataclysmForgeLayout` (the row words, `AffixActionsFor` with known tiers), `CataclysmForgeCraft` (`StabilizerGoldFor`), `CataclysmCraftLine` (two test getters), `CataclysmWidgetAuthoring::CreateFrameTexture` (new), `tools/generate_crafting_screen_assets.py` and `tools/crafting_screen_spec.py` (`WBP_CraftActionRow`, the frame textures), `tools/compare_crafting_mocks.py` (the straight-run edge probe), and the tests that read row words.
+
+### Why
+
+The owner asked for the crafting screens to look like the approved mocks (the five tab mocks, approved 2026-12-16). Slice 2a's captures drew every action as an engine button with centred words and no cost, and drew 1-pixel frames darker than the mocks. The mocks draw each action as a row: its words, the material it takes with the count held, its gold and its days, and a refused action greyed with its reason under it.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Where a row's cost comes from | One quote function for each craft (socketing, socket work, affix work, affix change, dismantle, cleanse, damage type, enchantment, upgrade), holding the lines each press ran, moved unchanged. The press and the row both read it, so a row cannot show a cost its first press does not ask | The plan, accepted by the coordinating session 2026-12-17 |
+| A refused action | Drawn greyed, with the refusal in the smaller grey under it, rather than offered and refused on a press. An Exalted piece's Reroll and Perfect (the entry for empire tree slices 6 and 7 below) show its refusal this way | The coordinating session, Q2 |
+| The words on a row | The mocks' words ("Reroll: +64 to armour", "Raise tier: +64 to armour, 3 to 4 (learned up to 5)", "2 x Of Life (Superb) into one Masterful"). Button names are unchanged, so no press changes | The coordinating session, Q1 |
+| How a frame is drawn | A Box brush over a ring texture made by the authoring module. A rounded box's outline is smoothed at its outer pixel even with no corner radius: slice 2a drew `#3B424B` for `#4A525C` | The plan |
+| How the comparison finds an edge | Only where a straight run of 15 pixels is the edge colour, so grey text no longer reads as a frame | The plan |
+| A greyed row's reason line: always shown, or only on hover | Always shown, as built | The owner, 2026-12-17, asked by the coordinating session: "I think the forge looks great as it is" |
+| The Learned tab's enchantment rows and its "not learned" line | Drawn at the row size with a rule under each, as `5_learned.png` draws them (left from the enchantments column entry below) | The coordinating session, 2026-12-17 |
+
+### Known differences from the mocks
+
+| What | Mock | Capture | Where it is handled |
+| :-- | :-- | :-- | :-- |
+| The three column rules | y 151 | y 154 | The merchant screen's branch, which gives the top row a fixed 43 px height |
+| The chosen piece's ground | 380 px wide | 370 px wide | Kept as built: the owner, 2026-12-17, "I think the forge looks great as it is" |
+| The rule over the preview | y 812 / 989 / 838 by tab | y 892 on every tab | Kept as built: the owner, 2026-12-17, "I think the forge looks great as it is" |
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window at `e27b02129` (the merge of the enchantments column and Exalted and Rough Draft included) | `Build: Succeeded - 115 actions, 105 files compiled`; generator built the five Blueprints and nine frame textures (committed as `05f580530`); `Cataclysm.ForgeScreen.` 12 of 12; five captures, five of five compared, panel frame 0 px on every edge; `Tests: 7734 tests performed, 7734 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind` |
+| Guard proof: a refused row's reason hidden | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the upgrade row's stones needed and held swapped | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the column header shown over a tab with no action, hidden over one with actions | Fails only `EveryActionRowShowsTheCostItsPressAsks`; restored, 12 of 12 |
+| Guard proof: the Stabilizer row's gold read as 0 | Fails only `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` (`Cataclysm.ForgeResidueTools.`); restored, 5 of 5 |
+| Guard proof: "(learned up to N)" shows one tier too many | Fails only `TheScreenOffersEachAffixCraftOnlyWhereItCanChangeTheAffix` (`Cataclysm.ForgeAffixes.`); restored, 6 of 6 |
+| Python suite at `05f580530` | `12603 passed, 12 skipped in 1100.40s`; the JUnit XML file says 12615 tests, 0 failures, 0 errors, 12 skipped |
+
+Every proof's named failures matched the prediction registered before the window.
+
+---
+
+## 2026-12-17 — The crafting screen's Learned tab lists the enchantments for the chosen item slot: a counted heading, each one learned, and one line for the rest
+
+**Affects:** `CataclysmForgeWidget` (the Learned family's rows), `CataclysmForgeLayout` (`LearnedEnchantmentsOn`, `LearnedEnchantmentsHeading`, `UnlearnedEnchantmentsLine`), the four regenerated crafting Blueprints, and two tests in `CataclysmForgeScreenTests.cpp`: `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`.
+
+### Why
+
+The Learned tab's entry below left its enchantment column as a heading and one sentence until the game could teach enchantments. Dismantling teaches them since crafting slice 4 (the entry above that one), so the column now lists them, as the coordinating session queued before crafting screen slice 2b.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| What the column draws | `5_learned.png`: "ENCHANTMENTS LEARNED (N OF M)", where M counts the enchantments that may be on the chosen slot and N those learned; each learned one in the table's order, in the enchantment colour; then one greyed line, "K not learned: dismantle a piece that has one", rather than some five hundred greyed rows | The coordinating session's acceptance of the plan, 2026-12-17 |
+| Which enchantments a slot shows | One whose tags name no `Item.Slot.` is listed for every slot; one that names slots only for those. In the table today 4 of the 498 learnable rows name slots, and all 4 name Weapon (one also Gloves) | The plan, accepted |
+| The "not learned" line's size | Drawn in the reason text size, straight under the heading. The mock draws it at the row size under a rule. **Left for crafting screen slice 2b, which rebuilds these rows** | The coordinating session, 2026-12-17 |
+| A slot with nothing to learn | The Learned family's own reason, as before | The plan |
+
+### Two test mistakes, found by the first two windows
+
+The first window, on `d2c88a925`, failed two tests that this branch's test code had wrong; the game code was not changed for either.
+
+- `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed` still expected the Learned family's reason, written before the column existed. It now expects the "not learned" line when the slot listed has enchantments to learn (`17aa711c4`).
+- `TheLearnedTabListsTheAffixesWithTheirKnownTiers` teaches two enchantments on a slot and one that names only other slots. Its limit of two counted every row it taught, and the table's first row names only Weapon, so that row took one of the two places and only one row on the slot was taught. **`17aa711c4`'s message gave a different cause, that the slot list began with Weapon; that was a guess and it was wrong.** The second window printed the slot order, Belt first, and the four rows that name slots (`877f8360f`), and `40d76ee39` counts the slot's two apart.
+
+### Evidence
+
+| Check | Result |
+| :-- | :-- |
+| Window 1, at `d2c88a925` | `Build: Succeeded - 73 actions, 70 files compiled`; `Cataclysm.ForgeScreen.` 9 of 11, the two failures above |
+| Window 2, at `877f8360f` | `Cataclysm.ForgeScreen.` 10 of 11; the test printed "LEARNED SLOTS IN ORDER: Belt, Boots, Chest, Head, Pants, Ring, Shoulders, Necklace, Relic, Gloves, Weapon" and the four rows that name slots |
+| Window 3, at `40d76ee39` | `Cataclysm.ForgeScreen.` 11 of 11; five captures, five of five compared; `Tests: 7723 tests performed, 7723 succeeded, 0 failed`; `Test saves: 1471 written and deleted, 0 left behind`. The Blueprints it generated are the ones committed, `55a81eb60` |
+| Guard proof: an enchantment that names no slot dropped from every slot's list (`LearnedEnchantmentsOn`) | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+| Guard proof: the ones not learned listed instead of the learned | Fails `TheLearnedTabListsTheAffixesWithTheirKnownTiers` and `AFamilyWithNothingToOfferShowsItsHeadingAndTheReasonGreyed`; restored, 11 of 11. **Predicted one, named two**: the prediction was registered before `17aa711c4` made the second test read the "not learned" line, whose count the break changes |
+| Guard proof, in a proof-only window at `55a81eb60`: a learned enchantment drawn greyed rather than in the enchantment colour | Fails only `TheLearnedTabListsTheAffixesWithTheirKnownTiers`; restored, 11 of 11 |
+
+The Learned capture shows "ENCHANTMENTS LEARNED (0 OF 494)" and "494 not learned: dismantle a piece that has one": the game's character has learned nothing. The test teaches the Solo Self-Found character three enchantments and reads the rows back from the generated screen.
+
+---
+
 ## 2026-12-17 — A crafted piece can become Exalted, every affix on it at its tier's maximum times 1.5, and Rough Draft gives a crafted piece a fifth affix in a slot of its own that no craft can change (empire tree slices 6 and 7)
 
 **Affects:** `FCataclysmItem` (`bExalted`, `RoughDraftAffix`, `HasRoughDraftAffix`, `AffixesThatCount`), `UCataclysmItemValues` (`AffixValue`, `HybridHalfValue`, `ExaltedWhole`, `ExaltedHalves`), `UCataclysmItemModifiers::AccumulateInto`, `UCataclysmForge` (`AffixNodesOn`, `AffixNodesChanceText`, `AffixNodesDoneText`, `AffixWorkOf`, `HeldGroupsOf`, `ItemSeedText`, `TaughtByDismantling`), `UCataclysmMerchant::SellValueOf`, `UCataclysmEmpireTree` (`ExaltedChanceFromResidueFor`, two new effect kinds), `UCataclysmForgeCraft::AffixNodesFor`, the item tool tip and the forge card, `tools/generate_datatables.py`, `EmpireTreeEffects.csv`, `EmpireTreeNodes.csv`, the two save fixtures.

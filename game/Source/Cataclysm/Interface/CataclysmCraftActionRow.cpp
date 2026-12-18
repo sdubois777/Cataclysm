@@ -1,0 +1,93 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Interface/CataclysmCraftActionRow.h"
+
+#include "Components/TextBlock.h"
+#include "Components/Widget.h"
+#include "Interface/CataclysmCraftingLook.h"
+#include "Interface/CataclysmForgeLayout.h"
+
+void UCataclysmCraftActionRow::SetRow(const FCataclysmCraftRow& Row)
+{
+	Material = UCataclysmForgeLayout::RowMaterialText(Row.Cost);
+	Gold = UCataclysmForgeLayout::RowGoldText(Row.Cost);
+	Days = UCataclysmForgeLayout::RowDaysText(Row.Cost);
+	Reason = Row.Cost.bCosted && !Row.Cost.bPossible ? Row.Cost.Refusal : FString();
+	SetChoice(Row.ButtonName, FText::FromString(Row.Label), Row.bChosen, /*bAvailable*/ true);
+}
+
+FString UCataclysmCraftActionRow::ActionShown() const
+{
+	return ChoiceLabel ? ChoiceLabel->GetText().ToString() : FString();
+}
+
+FString UCataclysmCraftActionRow::MaterialShown() const
+{
+	return MaterialLabel ? MaterialLabel->GetText().ToString() : FString();
+}
+
+FString UCataclysmCraftActionRow::GoldShown() const
+{
+	return GoldLabel ? GoldLabel->GetText().ToString() : FString();
+}
+
+FString UCataclysmCraftActionRow::DaysShown() const
+{
+	return DaysLabel ? DaysLabel->GetText().ToString() : FString();
+}
+
+FString UCataclysmCraftActionRow::ReasonShown() const
+{
+	return ReasonLabel ? ReasonLabel->GetText().ToString() : FString();
+}
+
+bool UCataclysmCraftActionRow::IsReasonShown() const
+{
+	return ReasonLabel != nullptr && ReasonLabel->GetVisibility() != ESlateVisibility::Collapsed
+		&& ReasonLabel->GetVisibility() != ESlateVisibility::Hidden;
+}
+
+FLinearColor UCataclysmCraftActionRow::ActionColourShown() const
+{
+	return ChoiceLabel ? ChoiceLabel->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+bool UCataclysmCraftActionRow::IsGroundShown() const
+{
+	return RowGround != nullptr && RowGround->GetVisibility() != ESlateVisibility::Hidden
+		&& RowGround->GetVisibility() != ESlateVisibility::Collapsed;
+}
+
+void UCataclysmCraftActionRow::RefreshDisplay()
+{
+	namespace Look = CataclysmCraftingLook;
+	Super::RefreshDisplay();
+
+	// THE WORDS IN THE INK, chosen or not, as the mocks draw them: the waiting row is marked by its ground. GREYED, with
+	// its columns, when the action cannot be done now (`.act.off`); the columns are otherwise the material colour.
+	const bool bRefused = !Reason.IsEmpty();
+	if (ChoiceLabel)
+	{
+		ChoiceLabel->SetColorAndOpacity(FSlateColor(bRefused ? Look::Greyed() : Look::Ink()));
+	}
+	const FLinearColor ColumnColour = bRefused ? Look::Greyed() : Look::Material();
+	for (const TPair<UTextBlock*, FString>& Column :
+		 {TPair<UTextBlock*, FString>(MaterialLabel, Material), TPair<UTextBlock*, FString>(GoldLabel, Gold),
+		  TPair<UTextBlock*, FString>(DaysLabel, Days)})
+	{
+		if (Column.Key)
+		{
+			Column.Key->SetText(FText::FromString(Column.Value));
+			Column.Key->SetColorAndOpacity(FSlateColor(ColumnColour));
+		}
+	}
+	if (ReasonLabel)
+	{
+		ReasonLabel->SetText(FText::FromString(Reason));
+		ReasonLabel->SetVisibility(bRefused ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	if (RowGround)
+	{
+		RowGround->SetVisibility(IsChosen() ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	}
+}

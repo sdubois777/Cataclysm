@@ -8,9 +8,23 @@
 #include "Styling/SlateBrush.h"
 #include "CataclysmForgeWidget.generated.h"
 
+/**
+ * A craft's plan, its options' effect, and the refusal a press would give now: the rules' refusal first, then the
+ * plan's, then the options'. A row's columns and its first press both read one, from the same function, so they cannot
+ * disagree. Crafting screen slice 2b. A craft no option applies to (a dismantle, a cleanse) leaves `Effect` empty.
+ */
+template <typename PlanType>
+struct TCataclysmForgeQuote
+{
+	PlanType Plan;
+	FCataclysmForgeOptionEffect Effect;
+	FString Refusal;
+};
+
 class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
+class UCataclysmCraftActionRow;
 class UCataclysmCraftLine;
 class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
@@ -171,6 +185,20 @@ public:
 	 *  card's line at `Index`'s words, whether the card's frame is drawn, whether the confirm and Cancel are shown, and
 	 *  the words under the actions. The item slot whose affixes the tab lists. */
 	FLinearColor CardLineLeftColourForTests(int32 Index) const;
+
+	/** The colour of the right-hand column's row at `Index` when it is drawn as text or as a line, read back from
+	 *  `ActionBox`; transparent for a button or no row. The Learned tab's enchantments are lines (slice 2b). */
+	FLinearColor ActionTextColourForTests(int32 Index) const;
+
+	/** The right-hand column's row at `Index` when it is a `WBP_CraftLine`, as the Learned tab's enchantments are; null
+	 *  otherwise. For a test. */
+	const UCataclysmCraftLine* ActionLineForTests(int32 Index) const;
+
+	/** The action row for `ButtonName`, read back from `ActionBox`; null when there is none. Crafting screen slice 2b. */
+	const UCataclysmCraftActionRow* ActionRowForTests(FName ButtonName) const;
+
+	/** Whether the actions' column header shows. */
+	bool IsActionHeaderShownForTests() const;
 	bool IsCardFrameShownForTests() const;
 	bool AreConfirmButtonsShownForTests() const;
 	FString MessageShownForTests() const;
@@ -221,6 +249,11 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> ActionBox;
 
+	/** The actions' column header, ACTION / MATERIAL (HELD) / GOLD / DAYS, above `ActionBox`'s scroll box; collapsed on a
+	 *  tab that offers no action. Crafting screen slice 2b. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> ActionHeader;
+
 	/** A refusal, a question asked before a press, or what a press did. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> MessageLabel;
@@ -268,6 +301,11 @@ protected:
 	TSoftClassPtr<UCataclysmCraftLine> LineClass =
 		TSoftClassPtr<UCataclysmCraftLine>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftLine.WBP_CraftLine_C")));
 
+	/** One action row, with its material, gold and days, and the column header. Crafting screen slice 2b. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftActionRow> ActionRowClass = TSoftClassPtr<UCataclysmCraftActionRow>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftActionRow.WBP_CraftActionRow_C")));
+
 private:
 	UFUNCTION()
 	void HandlePieceClicked(FName ButtonName);
@@ -298,6 +336,26 @@ private:
 
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
+
+	/** What the action row `ButtonName` costs now, from the quote its first press uses; not costed for any other row. */
+	FCataclysmForgeRowCost RowCostFor(FName ButtonName) const;
+
+	/** The affix the add-an-affix chooser has chosen to add, for `AffixChange`; None for a shift. */
+	FName AddingFor(const FCataclysmForgeAffixChangeAction& AffixChange) const;
+
+	//~ ONE QUOTE PER CRAFT, the lines each press ran before slice 2b, moved here unchanged.
+	TCataclysmForgeQuote<FCataclysmForgeSocketing> QuoteSocketing(const FCataclysmForgeSocketAction& Socketing) const;
+	TCataclysmForgeQuote<FCataclysmForgeSocketWork> QuoteSocketWork(const FCataclysmForgeSocketWorkAction& SocketWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixWork> QuoteAffixWork(const FCataclysmForgeAffixAction& AffixWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixChange> QuoteAffixChange(const FCataclysmForgeAffixChangeAction& AffixChange,
+																	  FName Adding) const;
+	TCataclysmForgeQuote<FCataclysmForgeDismantle> QuoteDismantle() const;
+	TCataclysmForgeQuote<FCataclysmForgeCleanse> QuoteCleanse() const;
+	TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> QuoteDamageTypeWork(
+		const FCataclysmForgeDamageTypeAction& DamageTypeWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> QuoteEnchantmentWork(
+		const FCataclysmForgeEnchantmentAction& EnchantmentWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeUpgrade> QuoteUpgrade() const;
 
 
 	/** The press that would do the upgrade, after the first asked; any other press cancels it. */
@@ -384,6 +442,7 @@ private:
 	 *  listed. The card frame's brush and padding as the Blueprint sets them, kept to put back off the Learned tab. */
 	TArray<FCataclysmLearnedAffix> ShownLearned;
 	TArray<FString> ShownSlots;
+	TArray<FCataclysmLearnedEnchantment> ShownEnchantments;
 	FString ChosenSlot;
 	FSlateBrush CardFrameBrush;
 	FMargin CardFramePadding;
