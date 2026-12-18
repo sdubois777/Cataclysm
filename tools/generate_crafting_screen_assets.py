@@ -436,6 +436,8 @@ def make_craft_action_row():
                  unreal.Margin(0.0, 0.0, 0.0, 0.0))
     stack = add(blueprint, unreal.Overlay, "RowStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON, as for a piece (`PieceStack` above): every highlight on both screens reaches the bar.
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
     ground = add(blueprint, unreal.Border, "RowGround", "RowStack")
     ground.set_editor_property("background", framed("lift", "ink", spec.ACTION_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)

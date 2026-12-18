@@ -614,7 +614,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedNamesFitInsetTest,
  * lower bound of the gap between that box's right edge and the scroll bar's left edge. Each must be at least the
  * ruled 24. Prints "INSET".
  *
- * AND EVERY PIECE'S GROUND REACHES THE BAR, on both screens' piece lists (`LearnedFitCheckGrounds`): the inset is taken
+ * AND EVERY PIECE'S AND ACTION ROW'S GROUND REACHES THE BAR, on both screens' piece lists and the forge's action list
+ * (`LearnedFitCheckGrounds`): the inset is taken
  * inside the ground, so a chosen piece's ground keeps the list's whole width. Ruled after run 4's mock comparison found
  * the chosen piece's ground 24 px narrower while the pieces' list carried the inset on its slot.
  */
@@ -639,7 +640,7 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Scene.Character->GetInventory()->AddItem(LearnedFitHelm());
+	const int32 HelmCell = Scene.Character->GetInventory()->AddItem(LearnedFitHelm());
 
 	// ---- the forge's Learned tab on the Weapon slot, the owner's case -------------------------------------------
 	UCataclysmForgeWidget* Forge = CreateWidget<UCataclysmForgeWidget>(Scene.World, ForgeClass);
@@ -669,6 +670,17 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	const int32 ForgeGrounds = LearnedFitCheckGrounds(*this, Forge, TEXT("the forge's Learned tab"), TEXT("PieceScroll"));
 	TestTrue(FString::Printf(TEXT("set-up: the forge's slot pieces' grounds were checked (%d)"), ForgeGrounds),
 			 ForgeGrounds > 0);
+
+	// ---- the forge's Forge tab with the helm chosen: the action rows' grounds -------------------------------------
+	// EVERY HIGHLIGHT FOLLOWS ONE RULE (ruled 2026-12-18): an action row's ground, like a piece's, reaches the bar; the
+	// gap sits on the row's words inside it.
+	Forge->SelectTabForTests(ECataclysmCraftTab::Forge);
+	Forge->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(HelmCell)));
+	LearnedFitCheckList(*this, Forge, TEXT("the forge's Forge tab"), TEXT("ActionScroll"));
+	const int32 ActionGrounds =
+		LearnedFitCheckGrounds(*this, Forge, TEXT("the forge's Forge tab"), TEXT("ActionScroll"));
+	TestTrue(FString::Printf(TEXT("set-up: the forge's action rows' grounds were checked (%d)"), ActionGrounds),
+			 ActionGrounds > 0);
 
 	// ---- the merchant's screen, a piece chosen on Sell ----------------------------------------------------------
 	UCataclysmMerchantWidget* Merchant = CreateWidget<UCataclysmMerchantWidget>(Scene.World, MerchantClass);
