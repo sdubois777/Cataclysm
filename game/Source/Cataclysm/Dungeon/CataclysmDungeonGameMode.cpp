@@ -18631,7 +18631,10 @@ void ACataclysmDungeonGameMode::PayTheTreesClearGold(const FCataclysmEmpireTreeC
 	UWorld* World = GetWorld();
 	const int64 Gold = Pay.Total();
 	bool bIntoTheCharacter = false;
-	if (Gold <= 0 || World == nullptr || !UCataclysmGameInstance::AddGoldFor(World, Gold, bIntoTheCharacter))
+	int64 Paid = 0;
+	// AN EARNING, so the character's `gold_gain` applies (drawbacks slice 2): one that gains no gold is paid nothing.
+	if (Gold <= 0 || World == nullptr || !UCataclysmGameInstance::EarnGoldFor(World, Gold, bIntoTheCharacter, Paid)
+		|| Paid <= 0)
 	{
 		return;
 	}
@@ -18644,7 +18647,7 @@ void ACataclysmDungeonGameMode::PayTheTreesClearGold(const FCataclysmEmpireTreeC
 	}
 	UCataclysmSaveWriter::NoteTriggerIn(World, ECataclysmSaveTrigger::InventoryChanged);
 	UE_LOG(LogCataclysm, Log, TEXT("The empire upgrade tree paid %lld gold at the clear: Salvage Rights %lld, Cleanup "
-								   "Crew %lld."), Gold, Pay.Salvage, Pay.Cleanup);
+								   "Crew %lld."), Paid, Pay.Salvage, Pay.Cleanup);
 }
 
 void ACataclysmDungeonGameMode::NoteGoldDroppedIn(UWorld* World, int64 Gold)
