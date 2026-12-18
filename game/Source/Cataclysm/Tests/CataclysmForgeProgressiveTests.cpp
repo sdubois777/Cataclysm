@@ -921,4 +921,108 @@ bool FCataclysmForgeProgressiveStabilizerHalvesTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmForgeProgressiveTest
+{
+	/** The Tainted Shards' row as the tab shown now draws it: -1 if absent, 0 off, 1 on. */
+	int32 ShardsShownOn(const UCataclysmForgeWidget& Screen)
+	{
+		const FName Shards = UCataclysmForgeLayout::ShardsButtonName();
+		const FCataclysmCraftRow* Row =
+			Screen.RowsShown().FindByPredicate([&Shards](const FCataclysmCraftRow& Each) { return Each.ButtonName == Shards; });
+		return Row == nullptr ? -1 : (Row->bChosen ? 1 : 0);
+	}
+
+	/** The Of Urgency row of the selected socket 2, or null. */
+	const FCataclysmCraftRow* ShardsGemRow(const UCataclysmForgeWidget& Screen)
+	{
+		return Screen.RowsShown().FindByPredicate(
+			[](const FCataclysmCraftRow& Row) { return Row.ButtonName.ToString().StartsWith(TEXT("Socket_1_")); });
+	}
+}
+
+/**
+ * THE TAINTED SHARDS ARE THE SAME ONE SETTING ON EVERY TAB, as the Chaos Stabilizer is (the coordinating session's ruling,
+ * 2026-12-18: the shared-setting rule covers both residue options). The helm of the Stabilizer tests, at residue 250 so
+ * its crafts carry two penalty days (`UCataclysmForge::PenaltyDaysFor`), carried with one Tainted Shard. On the Jeweler's
+ * socket view the Shards' row is off; socketing Of Urgency is quoted; one press turns the Shards on there, and the same
+ * row's quoted days are then EXACTLY `UCataclysmForge::DaysPerTaintedShard` fewer -- one shard removes one penalty day
+ * and never a base day (`UCataclysmForge::OptionsOn`) -- from the same residue. The Forge tab then shows it on. Prints
+ * "SHARDS".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeProgressiveShardsJewelerToForgeTest,
+	"Cataclysm.ForgeProgressive.TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmForgeProgressiveShardsJewelerToForgeTest::RunTest(const FString&)
+{
+	using namespace CataclysmForgeProgressiveTest;
+
+	FProgressiveScene Scene = MakeProgressiveScene();
+	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
+	{
+		if (Scene.World)
+		{
+			Scene.World->DestroyWorld(false);
+		}
+		return false;
+	}
+	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FCataclysmItem Helm = ProgressiveHelm();
+	Helm.Residue = 250.0f;
+	FCataclysmSocket& Filled = Helm.Sockets.AddDefaulted_GetRef();
+	Filled.Type = ECataclysmSocketType::Defense;
+	Filled.Gem = FName(TEXT("Gem_Of_Life"));
+	Filled.GemRarity = ECataclysmRarity::Superb;
+	Helm.Sockets.AddDefaulted_GetRef().Type = ECataclysmSocketType::Utility;
+	const int32 Cell = Scene.Bag()->AddItem(Helm);
+	Scene.Bag()->AddGems(FName(TEXT("Gem_Of_Urgency")), ECataclysmRarity::Superb, 1);
+	Scene.Bag()->AddMaterial(FName(UCataclysmForge::SettingAgentRow), 1);
+	Scene.Bag()->AddMaterial(FName(UCataclysmForge::TaintedShardRow), 1);
+	UCataclysmForgeWidget* Screen = MakeProgressiveScreen(Scene);
+	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
+	{
+		return false;
+	}
+	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+	TestTrue(TEXT("set-up: the helm's crafts carry a penalty day for a shard to remove"),
+			 UCataclysmForge::PenaltyDaysFor(Helm.Residue) >= UCataclysmForge::DaysPerTaintedShard);
+	TestEqual(TEXT("CONTROL: the Forge shows the Shards off"), ShardsShownOn(*Screen), 0);
+
+	Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+	Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardSocketButtonNameFor(1));
+	const int32 JewelerBefore = ShardsShownOn(*Screen);
+	TestEqual(TEXT("the Jeweler's socket view shows the Shards' row, off"), JewelerBefore, 0);
+	const FCataclysmCraftRow* Off = ShardsGemRow(*Screen);
+	if (!TestNotNull(TEXT("set-up: the socket view offers Of Urgency"), Off))
+	{
+		return false;
+	}
+	const FCataclysmForgeRowCost CostOff = Off->Cost;
+
+	Screen->ClickActionForTests(UCataclysmForgeLayout::ShardsButtonName());
+	const int32 JewelerAfter = ShardsShownOn(*Screen);
+	TestEqual(TEXT("its press turns them on at the Jeweler"), JewelerAfter, 1);
+	const FCataclysmCraftRow* On = ShardsGemRow(*Screen);
+	if (!TestNotNull(TEXT("set-up: and still does with the Shards on"), On))
+	{
+		return false;
+	}
+	const FCataclysmForgeRowCost CostOn = On->Cost;
+
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	const int32 ForgeAfter = ShardsShownOn(*Screen);
+	AddInfo(FString::Printf(TEXT("SHARDS: Jeweler %d then %d; Forge %d; days off %d, on %d; residue %.2f and %.2f; "
+								 "possible %d"),
+							JewelerBefore, JewelerAfter, ForgeAfter, CostOff.Days, CostOn.Days, CostOff.ResidueBefore,
+							CostOn.ResidueBefore, CostOn.bPossible ? 1 : 0));
+	TestTrue(TEXT("set-up: both quotes are costed"), CostOff.bCosted && CostOn.bCosted);
+	TestEqual(TEXT("from the same residue"), CostOn.ResidueBefore, CostOff.ResidueBefore, 0.001f);
+	TestEqual(TEXT("**the quote takes one shard's day off with the Shards on**"), CostOn.Days,
+			  CostOff.Days - UCataclysmForge::DaysPerTaintedShard);
+	TestTrue(TEXT("and can still be done"), CostOn.bPossible);
+	TestEqual(TEXT("**the Forge shows them on**"), ForgeAfter, 1);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS
