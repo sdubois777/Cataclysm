@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — A critical strike cap caps the hit a "next hit is a critical strike" charge makes, and the first landed blow able to crit spends the charge
+
+**Affects:** `UCataclysmVitalAttributeSet` where a blow takes its critical strike chance and where a charge is spent; two new fields on `FCataclysmIncomingHit` (`bAbleToCriticallyStrike`, `bNextHitCriticalChargeHeld`); the four rows that grant a charge (Chain Execution, Slip, Brim, Twice Answered); the two caps ("Your critical strike chance cannot exceed 30%-50%", and "You never deal critical strikes", which this slice adds).
+
+### Why
+
+The owner approved 22 new drawbacks on 2026-12-18, one of them "You never deal critical strikes". Reading the code for it found that a held charge made its hit certain, and a certain hit is critical whatever the cap: under that drawback, Chain Execution's next hit would still be critical. The owner's rule of 2026-12-16 is that the game has no exceptions players must find by testing, so the coordinating session ruled that a cap caps every critical.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| A charge's hit under a cap | The charge raises the hit's chance to the attacker's ceiling. Under a cap of C it is a C% roll; under a cap of 0 it is never critical. Not a special case for 0 | The coordinating session, 2026-12-18 |
+| A charge's hit with no cap | Certain, as before, rather than a chance of 100. In play the two are the same: a real roll never reaches 100 (`CataclysmPercentDraw::HighestDraw` is 99.99999). Tests pin the roll at 100 to mean "every chance misses", in 525 places, and every charge test was written that way; as a chance of 100 they would fail for a reason play never meets | Proposed by the session that built it; accepted by the coordinating session, 2026-12-18 |
+| An echo of a critical hit (Flaying Lash's second crack, Shield Bash's second strike) | Stays critical under any cap: it copies a hit that already rolled under the ceiling | The coordinating session, 2026-12-18 (question A) |
+| What spends a charge | The first blow able to crit that lands (not evaded, with damage above 0), critical or not. Until now the charge was spent by "the hit it made critical", which was the same hit while the charge was certain. Under a cap a kept charge would be rolled again on every hit, and Brim's, which lasts until used, would never be spent under "You never deal critical strikes", leaving its 5% increased damage on for good | The coordinating session, 2026-12-18 (question B) |
+| A tick or a minion's blow | Never spends a charge. Neither can crit, and without this limit a tick could spend a charge with no cap worn, which would change play for every character without a cap | The coordinating session, 2026-12-18 |
+| Opening Strike, Wearer of the Dead, Demon King's Regalia (10 pieces) | Unchanged. They state a chance of 100, which the ceiling already holds under a cap | Read 2026-12-18 |
+
+**What changes in play.** With no cap, nothing: a charged hit is critical and spends the charge, an evaded blow or a tick does not spend it, as before. Under "cannot exceed 30%-50%", a charged hit is critical on a 30-50% roll and spends the charge either way, and Brim's 5% ends with it. Under "You never deal critical strikes", a charged hit is never critical and spends the charge.
+
+**This is specific to this game.** No other game's rules were read for it; it follows from the owner's consistency rule.
+
+### Evidence
+
+Six tests in `Cataclysm.CriticalCap.` (`CataclysmCriticalCapTests.cpp`). The cap is a hand-built `max_crit_chance` line, the stat both cap rows write.
+
+**The Unreal window of 2026-12-18**, on 1fb31fe27:
+
+- The narrow run, the new group and the five groups that grant or read a charge: "Tests: 42 tests performed, 42 succeeded, 0 failed" (`Cataclysm.CriticalCap.` 6, `CritsAndExecutes.` 6, `EvadeAndFull.` 5, `PoisonAndCrits.` 8, `EchoHitLater.` 12, `BossFervour.` 5).
+- The whole run: "Tests: 7751 tests performed, 7751 succeeded, 0 failed", the count registered (7745 measured on development bb1edee40, plus these 6); "Test saves: 1473 written and deleted, 0 left behind".
+
+**Proved on 2026-12-18**, each with prefix `Cataclysm.CriticalCap.`, each failing the tests predicted before the window:
+
+| Break, in `CataclysmVitalAttributeSet.cpp` | With the break in | Restored |
+| :-- | :-- | :-- |
+| P6: a charge raises its hit's chance to `CritChanceCap` (100) rather than the attacker's ceiling | "6 tests performed, 3 succeeded, 3 failed": the cap-of-0 test, the cap-of-30 test and Brim's | 6 of 6 |
+| P7: the spend also asks `Resolved.bWasCritical` | the same 3 | 6 of 6 |
+| P8: the spend's able-to-crit term becomes `(Hit.bAbleToCriticallyStrike \|\| Hit.bNextHitCriticalChargeHeld)` | 1 failed: `ATickLandingWhileAChargeIsHeldLeavesTheChargeInPlace`, at "the tick left the charge in place" | 6 of 6 |
+| P9: an echo is certain only while `Ceiling >= CritChanceCap` | 1 failed: `AnEchoOfACriticalHitStaysCriticalUnderACap` | 6 of 6 |
+
+**P8 proves the tick half and not the minion half on its own.** With the break in, the tick spent the charge first, so the test's next check, that a blow unable to crit leaves the charge in place, failed only because nothing was left to spend. Both are refused by the same term, `Hit.bAbleToCriticallyStrike`. **The minion half is not proved yet.** A separate test, a minion's blow alone with no tick before it, comes with the data-only drawback rows and is proved there with the same break; the coordinating session ruled on 2026-12-18 that it goes in that branch, where it is built and run, rather than ship here unbuilt.
+
+---
+
 ## 2026-12-18 — The merchant sells a stock of unknown pieces one tier above the walk that ended, buys back the 12 most recent sales until the next walk, and trades only on Shift + click (crafting slice 5)
 
 **Affects:** `UCataclysmMerchant` (`game/Source/Cataclysm/Items/CataclysmMerchant.cpp`: `StockTierAfter`, `BuyPriceAt`, `RollStock`,

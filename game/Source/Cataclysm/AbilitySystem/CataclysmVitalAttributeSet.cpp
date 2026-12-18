@@ -1230,6 +1230,16 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						!Hit.bIsDamageOverTime
 						&& !AssetTags.HasTag(
 							UCataclysmDamageCalculation::NoCriticalStrikeTag());
+					// BOTH KEPT ON THE HIT FOR THE SPENDING OF A HELD CHARGE, BELOW `Resolve`: whether this blow could
+					// crit, and whether its attacker held a charge, asked of every blow, a tick and a minion's included,
+					// so that the spending, and not where the flag is set, is what refuses a blow that cannot crit.
+					// Ruled 2026-12-18; see `FCataclysmIncomingHit::bNextHitCriticalChargeHeld`.
+					Hit.bAbleToCriticallyStrike = bCanCriticallyStrike;
+					if (const UCataclysmAbilitySystemComponent* Charged =
+							Cast<const UCataclysmAbilitySystemComponent>(Attacker))
+					{
+						Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();
+					}
 					if (bCanCriticallyStrike)
 					{
 						// THE SKILL'S OWN CHANCE WINS OVER THE CHARACTER'S, when
@@ -1345,13 +1355,30 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							CataclysmDefendingBody(*this), Attacker->GetAvatarActor());
 						Hit.CritChance = FMath::Min(
 							(Stated >= 0.0f ? Stated : OwnCritChance) + FromNails, Ceiling);
-						// AND CERTAIN, WHATEVER THE CHANCE, CEILING OR SKILL'S STATED FIGURE, while the attacker holds a
-						// Chain Execution charge: "a critical strike" (the Death trees' slice C4d1, 2026-11-25).
-						// OR CERTAIN BECAUSE THE BLOW SAYS SO: the echo of a critical hit, Flaying Lash's second crack
-						// (WAR-WHP-H-4, ruled 2026-12-10, J1c). Marked apart, so it spends no charge.
+						// A HELD CHARGE RAISES THE CHANCE TO THE CEILING, AND NO FURTHER. Chain Execution, Slip, Brim
+						// and Twice Answered ("your next hit ... is a critical strike", the Death trees' slice C4d1,
+						// 2026-11-25) made the hit certain, past the ceiling, until 2026-12-18. Ruled that day by the
+						// coordinating session, under the owner's rule that players must not find exceptions by
+						// testing: a critical strike cap caps every critical. So with no cap the ceiling is 100 and
+						// the hit is critical as before; under "cannot exceed 30%" it is a 30% roll; under "You never
+						// deal critical strikes" it is never critical. Not a special case for 0.
+						// CERTAIN, AS BEFORE, WHILE NOTHING LOWERS THE CEILING. A real roll never reaches 100
+						// (`CataclysmPercentDraw::HighestDraw`), so a chance of 100 is already certain in play; marking
+						// it certain also keeps it so under a test's roll pinned at 100, which means "miss every
+						// chance" in 525 places and with which every charge test was written.
+						const bool bChargeIsCertain =
+							Hit.bNextHitCriticalChargeHeld && Ceiling >= UCataclysmCombatAttributeSet::CritChanceCap;
+						if (Hit.bNextHitCriticalChargeHeld)
+						{
+							Hit.CritChance = Ceiling;
+						}
+						// CERTAIN BECAUSE THE BLOW SAYS SO: the echo of a critical hit, Flaying Lash's second crack
+						// (WAR-WHP-H-4, ruled 2026-12-10, J1c). NOT HELD UNDER THE CEILING AGAIN, ruled 2026-12-18:
+						// its hit already rolled under it, and a second roll would apply the cap twice and break the
+						// echo's copying of its hit. Marked apart, so it spends no charge.
 						Hit.bCertainByItsDelivery = Data.EffectSpec.GetSetByCallerMagnitude(
 							FName(UCataclysmSkillEffects::CertainCriticalDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
-						Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());
+						Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;
 
 						// THE MULTIPLIER IS ASKED FOR TOO, AND FOR THE SAME
 						// REASON THE CHANCE IS. Issue #947 lists it among the
@@ -1581,11 +1608,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					CVarEvasionRoll.GetValueOnAnyThread(), CVarBlockRoll.GetValueOnAnyThread(),
 					CVarCritRoll.GetValueOnAnyThread());
 
-			// A CHAIN EXECUTION CHARGE IS USED BY THE HIT IT MADE CRITICAL, which is a hit that landed: an evaded one is
-			// never critical. The first of a skill's hits to resolve uses it, so the others are rolled as usual. The
-			// Death trees' slice C4d1 (2026-11-25), as ruled.
+			// A HELD CHARGE IS SPENT BY THE FIRST BLOW ABLE TO CRIT THAT LANDS, CRITICAL OR NOT. Ruled 2026-12-18 by
+			// the coordinating session. Until then it was spent by "the hit it made critical" (the Death trees' slice
+			// C4d1, 2026-11-25), which was the same hit while a charge was certain. Under a cap a charge's hit can fail
+			// its roll, and a charge kept would roll again on every hit, and Brim's, which lasts until used, would
+			// never be spent under "You never deal critical strikes", leaving its 5% increased damage on for good.
+			// LANDED: not evaded, and a blow with damage (`Resolve` returns before the critical step for either).
+			// ABLE TO CRIT: a damage over time tick or a minion's blow never spends one, so play with no cap is
+			// unchanged. The first of a skill's hits to resolve spends it, so the others are rolled as usual.
 			// AN ECHO CERTAIN BY ITS OWN DELIVERY SPENDS NONE (2026-12-10).
-			if (Hit.bCertainCritical && !Hit.bCertainByItsDelivery && Resolved.bWasCritical)
+			if (Hit.bNextHitCriticalChargeHeld && Hit.bAbleToCriticallyStrike && !Hit.bCertainByItsDelivery
+				&& !Resolved.bEvaded && Hit.Damage > 0.0f)
 			{
 				if (UCataclysmAbilitySystemComponent* Spending = Cast<UCataclysmAbilitySystemComponent>(
 						Data.EffectSpec.GetContext().GetInstigatorAbilitySystemComponent()))
