@@ -315,11 +315,18 @@ public:
 	 * instigator, whose chances these are. For every blow sent through
 	 * `ApplyHit` that is also the actor that struck.
 	 *
+	 * A NON-CRITICAL HIT OF A HOLDER OF "Non-critical hits cannot inflict ailments" (D2-4) APPLIES NOTHING, and each
+	 * chance a holder of "Chance rolls on your hits are made twice and the worse result kept" (D2-5) rolls is drawn
+	 * twice. Both are asked of `HitOf`, which the caller passes only when the blow is a hit of that actor's
+	 * (`CataclysmChanceRolls`). The new-code drawbacks' slice 5, 2026-12-18.
+	 *
 	 * @param bIsBlunt  whether the blow came from a blunt weapon
+	 * @param HitOf     whose hit the blow is, or null when it is no one's hit as ruled (see `CataclysmChanceRolls`)
 	 * @return how many ailments were applied
 	 */
 	static int32 RollOnLandedBlow(const FGameplayEffectSpec& Spec, AActor* Defender,
-								  float DealtToHealth, float Landed, bool bIsBlunt, bool bCritical = false);
+								  float DealtToHealth, float Landed, bool bIsBlunt, bool bCritical = false,
+								  const AActor* HitOf = nullptr);
 
 	/**
 	 * Roll a set of chances, as `ChancesFor` returns them, on `Defender`, and apply what the rolls give. The core of
@@ -337,11 +344,15 @@ public:
 	 * @param Skill          the skill each ailment names, so its ticks name it
 	 * @param LaidByAMinion  how a minion's ailment is priced, for a minion's own chances (`MinionChancesFor`), or null
 	 *                       for every other roll; see `FCataclysmLaidByAMinion`
+	 * @param RolledForAHitOf  the actor whose hit these rolls are for, so a holder of "Chance rolls on your hits are
+	 *                       made twice and the worse result kept" draws each twice; null for a roll that is no one's
+	 *                       hit (a ground zone's sweep, a minion's or a thrall's blow). The new-code drawbacks' slice 5
 	 * @return how many ailments were applied
 	 */
 	static int32 RollChancesOn(const TMap<FName, float>& Chances, AActor* Applier, AActor* Defender,
 							   float DealtToHealth, bool bIsBlunt, bool bCritical, const UGameplayAbility* Skill,
-							   const FCataclysmLaidByAMinion* LaidByAMinion = nullptr);
+							   const FCataclysmLaidByAMinion* LaidByAMinion = nullptr,
+							   const AActor* RolledForAHitOf = nullptr);
 
 	/**
 	 * Whether a blow that landed this much on this defender may leave an ailment that is not the skill's own on it:

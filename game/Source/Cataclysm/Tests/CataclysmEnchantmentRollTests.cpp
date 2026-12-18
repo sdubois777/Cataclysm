@@ -106,7 +106,11 @@ namespace CataclysmEnchantmentRollTest
 	// 433 SINCE DEATH'S BATCH 3 AND WAR'S BATCH 2 OF 2026-12-14
 	// (`tools/apply_code_built_rows_batch4_2026_12_14.py`): Nightshade's "2-3 times"; the
 	// other nine of the ten state single figures or none.
-	constexpr int32 StatedRanges = 433;
+	// 440 SINCE THE DATA-ONLY DRAWBACKS OF 2026-12-18
+	// (`tools/apply_data_only_drawbacks_2026_12_18.py`): "2-3 seconds", "4%-6%",
+	// "10%-20%", "30%-50% less area", the ranged drawback's "3%-5%" and "30%-50%", and
+	// "20%-35%"; the other three of the eight state single figures or none.
+	constexpr int32 StatedRanges = 440;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

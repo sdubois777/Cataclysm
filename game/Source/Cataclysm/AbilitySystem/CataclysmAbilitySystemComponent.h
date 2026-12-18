@@ -1736,7 +1736,8 @@ public:
 	 */
 	int32 RollAndResetCooldowns(const FCataclysmPoolAction& Action,
 								const FGameplayTagContainer* EventTags,
-								bool* bOutRollSucceeded = nullptr);
+								bool* bOutRollSucceeded = nullptr,
+								const AActor* HitOf = nullptr);
 
 	/**
 	 * The three cooldown reduction action names and the next-spell cooldown
@@ -5279,6 +5280,32 @@ public:
 	int32 HitBeingAnnouncedCriticalNow() const { return HitBeingAnnouncedCritical; }
 
 	/**
+	 * Whether the hit being announced is a blow THE WEARER dealt, for the two drawbacks that change the chance rolls
+	 * made for a hit (`CataclysmChanceRolls`): 1 a critical strike of the wearer's, 0 a non-critical blow of the
+	 * wearer's, -1 no such hit in hand. The wearer's means not a minion's and not a blow returned for a blow taken, as
+	 * the coordinating session ruled on 2026-12-18 (R3). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
+	 * every event it raises for the hit, `striking_a_boss` included; returns what it held before, for the caller to put
+	 * back. The new-code drawbacks' slice 5.
+	 *
+	 * A SEPARATE FLAG FROM `HitBeingAnnouncedCritical`, which is held only around `hit_dealt` and is read by the
+	 * conditions `blow_was_critical` and `blow_was_not_critical`; widening that one would change what those
+	 * conditions answer on `first_hit_dealt`.
+	 */
+	int32 SetHitBeingAnnouncedAsTheWearers(int32 WearersAndCritical)
+	{
+		const int32 Was = HitBeingAnnouncedAsTheWearers;
+		HitBeingAnnouncedAsTheWearers = WearersAndCritical;
+		return Was;
+	}
+
+	/**
+	 * The wearer's avatar when `Event` is a hit of the wearer's as ruled -- `hit_dealt`, `first_hit_dealt`,
+	 * `critical_strike` or `striking_a_boss`, while `SetHitBeingAnnouncedAsTheWearers` holds 0 or 1 -- and null for
+	 * every other event. What `ActOnEvent` hands `CataclysmChanceRolls`, so a roll on any other event is unchanged.
+	 */
+	const AActor* HitOfTheWearerFor(FName Event) const;
+
+	/**
 	 * The critical strike multiplier, in per cent, of the hit being announced when it was critical
 	 * (`FCataclysmHitNotice::CritMultiplier`); nought otherwise and when no hit is in hand. Issue #3258 (2026-12-11):
 	 * an `echo_hit_later` echo of a critical hit keeps it and is struck at it. Set beside `SetHitBeingAnnouncedCritical`
@@ -6453,6 +6480,23 @@ public:
 
 	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
 	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
+	 * `BlowOfUseWasCritical`. Called by `UCataclysmSkillEffects::ApplyDirectDamage` for each resolved blow that carries
+	 * a use number and is not damage over time or a minion's. A later blow of the same use on the same target replaces
+	 * its entry; a blow of another use clears every entry of the use before it.
+	 */
+	void NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical);
+
+	/**
+	 * Whether the last resolved blow of use `UseNumber` on `Target` was a critical strike. For "Non-critical hits cannot
+	 * inflict ailments" (D2-4) on a skill's named effects (`UCataclysmSkillTemplate::ApplyNamedEffectsTo`), which are
+	 * laid after the blow and are not handed its result. FALSE WHEN THE RECORD DOES NOT MATCH -- of another use, or of no
+	 * blow on this target -- because the coordinating session ruled on 2026-12-18 that a record that does not match
+	 * counts as a non-critical blow, so the drawback errs against its wearer and never for them.
+	 */
+	bool BlowOfUseWasCritical(int32 UseNumber, const AActor* Target) const;
 
 	/**
 	 * Record a paid use of the skill `Handle` names, for "You cannot use the same skill twice in a row" (D1-2).
@@ -7766,6 +7810,9 @@ protected:
 	/** See `SetHitBeingAnnouncedCritical`. The War trees' slice E1 (2026-11-27). */
 	int32 HitBeingAnnouncedCritical = -1;
 
+	/** See `SetHitBeingAnnouncedAsTheWearers`. The new-code drawbacks' slice 5 (2026-12-18). */
+	int32 HitBeingAnnouncedAsTheWearers = -1;
+
 	/** See `SetHitBeingAnnouncedCritMultiplier`. Issue #3258 (2026-12-11). */
 	float HitBeingAnnouncedCritMultiplier = 0.0f;
 
@@ -8548,6 +8595,12 @@ protected:
 	 */
 	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
 	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
+	int32 CriticalRecordUse = 0;
+
+	/** Whether each target's last resolved blow of use `CriticalRecordUse` was a critical strike. */
+	TMap<TWeakObjectPtr<const AActor>, bool> CriticalByTargetInUse;
 
 	/** The skill `NoteSkillUsedLast` last recorded. Invalid before the first. */
 	FGameplayAbilitySpecHandle LastSkillUsedHandle;
