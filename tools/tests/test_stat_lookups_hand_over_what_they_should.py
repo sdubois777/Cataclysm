@@ -1340,6 +1340,17 @@ INVENTORY = {
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealthRecoveredOnlyFromLeechStat), FGameplayTagContainer(), 0.0f'):
+        "'You recover health only through leech', a flag asked in TopUp, where a heal has no skill or blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealingReceivedOverTimeStat), FGameplayTagContainer(), 0.0f'):
+        "'Healing you receive arrives over 4 seconds', a flag asked in TopUp, where a heal has no skill or blow in "
+        'hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(EnergyShieldProtectsManaStat), FGameplayTagContainer(), 0.0f'):
+        "'Your energy shield protects your mana', a flag about the character, asked for a blow, a cost and a drain "
+        'alike',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
         "Cast from Ward's flag, asked when a cost is weighed against the pools, "

@@ -23130,8 +23130,8 @@ void ACataclysmDungeonGameMode::StepSufferingAura(
 	// was ruled, as W3. The health loss above does not ask it.
 	if (ManaLoss > 0.0f && !UCataclysmSkillEffects::ImmuneToSufferingAuraManaDrainByARow(Player))
 	{
-		AbilitySystem->ApplyModToAttribute(Vital::GetManaAttribute(),
-										   EGameplayModOp::Additive, -ManaLoss);
+		// THROUGH THE ONE HELPER THAT TAKES MANA, so a shield that protects mana pays first (D1-5, 2026-12-18).
+		UCataclysmRegeneration::LoseMana(*AbilitySystem, ManaLoss);
 	}
 }
 

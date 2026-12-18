@@ -62,6 +62,11 @@ HOOKS = {
                 "health, mana and energy shield coming back",
             "UCataclysmLeech::PayOutStep":
                 "what leech owes the character being paid out",
+            "UCataclysmRegeneration::PayDelayedHealsStep":
+                "heals held back by 'Healing you receive arrives over 4 "
+                "seconds instead of at once' being paid out, the new-code "
+                "drawbacks' slice 4, 2026-12-18. Deleting it leaves every "
+                "held-back heal unpaid: the row would stop healing",
             "UCataclysmHealthDebt::DrainIfDue":
                 "a deferred health cost draining out of health, issue #1120",
             "UCataclysmHealthDebt::DrainWhileDebtExceedsHealth":
