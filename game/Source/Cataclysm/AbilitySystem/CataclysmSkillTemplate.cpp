@@ -1453,6 +1453,8 @@ void UCataclysmSkillTemplate::EndAbility(
 	bFreeRepeatHasOrigin = false;
 	// AND THE ACTOR IT WAS CAST FROM, ruled 2026-10-15, for the same reason.
 	FreeRepeatCastBy.Reset();
+	// AND THE CREATURE A ROW CAST IT THROUGH (DEM-STF-H-6, 2026-12-18): one use's origin.
+	CastThrough.Reset();
 	// AND THE ENEMY A CLICK SWUNG THIS USE AT, ruled 2026-10-16 (P7-b): it is one use's aim.
 	ClickedTarget.Reset();
 }
@@ -3615,6 +3617,11 @@ FVector UCataclysmSkillTemplate::CastOrigin() const
 	if (bFreeRepeatHasOrigin)
 	{
 		return FreeRepeatOrigin;
+	}
+	// AND THE CREATURE A ROW CASTS THIS USE THROUGH, while it stands (DEM-STF-H-6, 2026-12-18). See `CastThrough`.
+	if (const AActor* Through = CastThrough.Get())
+	{
+		return Through->GetActorLocation();
 	}
 	const AActor* Self = Avatar();
 	return Self ? Self->GetActorLocation() : FVector::ZeroVector;

@@ -296,8 +296,56 @@ public:
 	/** What `StrikeLineMetresStat` comes to for this skill, in centimetres; nought for a strike with no line. */
 	float LineReachCm() const;
 
-	/** Where a strike's burning ground goes: a patch at `Feet`, or a line across its arc (`GroundAcrossArc`). */
+	/**
+	 * `ground_forward_line_metres`: "Molten Cleave throws its slag forward as an 8 meter line of burning ground in the
+	 * direction you swing" (DEM-GAX-H-1, approved by the coordinating session 2026-12-18). Flat, in metres, asked with the
+	 * skill's tags, so its row names Molten Cleave alone; rows from several items ADD, by the owner's rule of 2026-12-05.
+	 * Above nought, the burning ground a strike leaves is laid INSTEAD as one line that many metres long from end to end,
+	 * its near end at the caster's feet and running the way the swing faces, the skill's `GroundRadius` either side, in
+	 * place of the patch or the line across the arc. No gameplay attribute.
+	 */
+	static const TCHAR* GroundForwardLineMetresStat;
+
+	/** What `GroundForwardLineMetresStat` comes to for this skill, in centimetres; nought for no forward line. */
+	float GroundForwardLineCm() const;
+
+	/** Where a strike's burning ground goes: a patch at `Feet`, a line across its arc, or a row's forward line. */
 	ACataclysmGroundZone* LeaveStrikeGround(const FVector& Feet, const FVector& Ahead);
+
+	/**
+	 * `terrain_thicket_line_metres`: "Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you
+	 * face" (DEM-SPR-U-5, approved by the coordinating session 2026-12-18). Flat, in metres, asked with the skill's tags,
+	 * so its row names Thicket alone; rows from several items ADD, by the owner's rule of 2026-12-05. Above nought, the
+	 * round terrain a strike leaves (a thicket or a pit, never a wall, whose own shape is already a line) is laid instead
+	 * as a line that many metres long from end to end, running from the caster's feet the way the caster faces, and
+	 * `ThicketLineHalfWidthCm` wide either side of its line, widened by area of effect as the round patch was. The
+	 * strike's own blow is unchanged. No gameplay attribute.
+	 *
+	 * NOT DONE WITH `Terrain=Wall`, which the coordinating session asked be checked first (2026-12-18): a wall is solid,
+	 * pins nothing, stops the player's own shots and has no width a row can set.
+	 */
+	static const TCHAR* TerrainThicketLineMetresStat;
+
+	/** What `TerrainThicketLineMetresStat` comes to for this skill, in centimetres; nought for round terrain. */
+	float ThicketLineCm() const;
+
+	/** Half the width of a thicket line: "4 meter wide" in the sentence, so 2 metres either side of its line. */
+	static constexpr float ThicketLineHalfWidthCm = 200.0f;
+
+	/**
+	 * `planted_weapon_recall_strikes_the_line`: "Pulling Buried Fire free throws the greatsword back to your hand through
+	 * every enemy between, at the eruption's damage" (DEM-GS-S-2, approved by the coordinating session 2026-12-18). A
+	 * switch, 1 or nothing, asked with the skill's tags. Set, the eruption of a planted weapon (`PullTheWeaponFree`) also
+	 * strikes every enemy on the line from the sword to the player, `LineWidthCm` wide, IN THE SAME ATTACK as the ring
+	 * round the sword: one blow on each enemy, at the eruption's figure, so an enemy both in the ring and on the line is
+	 * struck once. Done inside the eruption rather than as a returning projectile, because the eruption is scaled by the
+	 * seconds the sword stood, which only the standing sword answers, and a projectile's hits land after the sword is
+	 * gone. No gameplay attribute.
+	 */
+	static const TCHAR* PlantedWeaponRecallStrikesTheLineStat;
+
+	/** Whether `PlantedWeaponRecallStrikesTheLineStat` is set for this skill. */
+	bool RecallStrikesTheLineWithRows() const;
 
 	/**
 	 * `strike_rolls_out_as_a_ring`: "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each
@@ -1467,6 +1515,22 @@ public:
 
 	/** Whether a row gives this skill `ProjectileSoulReturnsStat`. */
 	bool SoulReturnsWithRows() const;
+
+	/**
+	 * `projectile_cast_through_commanded`: "Compel can be cast through a creature you command: the lance starts from the
+	 * one nearest your aim and reaches 14 meters from where it stands" (DEM-STF-H-6, approved by the coordinating session
+	 * 2026-12-18). Flat, 1 to grant, asked with the skill's tags. Set, the player's own press casts the use from the
+	 * living creature they command whose place is nearest the aimed point (`CastThrough`), at any distance from the
+	 * player. "Can": with no creature commanded, the use is cast from the player as before. Never for a free start,
+	 * which has a place of its own. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileCastThroughCommandedStat;
+
+	/** Whether a row gives this skill `ProjectileCastThroughCommandedStat`. */
+	bool CastsThroughCommandedWithRows() const;
+
+	/** The creature this use is cast through, or null to cast from the player. */
+	AActor* CommandedToCastThrough() const;
 
 	/**
 	 * How many projectiles one use of this skill puts in the air at once: one, plus `ExtraProjectilesWithRows`.
@@ -3336,6 +3400,26 @@ public:
 
 	/** Whether a row gives this skill `MovementThrowsTheWeaponStat`, and it is a leap. */
 	bool ThrowsTheWeapon() const;
+
+	/**
+	 * `movement_hauls_the_enemy_in`: "Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything
+	 * between" (DEM-WHP-M-1, approved by the coordinating session 2026-12-18). Flat, 1 to grant, asked with the skill's
+	 * tags. ONLY A CHARGE THAT ARRIVES IN ONE MOVE (no `Duration`), which is Reel's shape. Set, and with an enemy within
+	 * `VaultAimToleranceCm` of the aimed point and within the skill's range, the caster DOES NOT MOVE: the line from the
+	 * caster to that enemy is struck as the charge's line would be, the enemy included, and the row's own forced movement
+	 * (Reel's `Drag`) hauls everything struck to where the caster stands. "Can": with no enemy aimed at, the use is an
+	 * ordinary Reel. The use ends in the frame it hauls, as a thrown weapon's does. No gameplay attribute.
+	 */
+	static const TCHAR* MovementHaulsTheEnemyInStat;
+
+	/** Whether a row gives this skill `MovementHaulsTheEnemyInStat`, and it is a charge that arrives in one move. */
+	bool HaulsTheEnemyIn() const;
+
+	/** The enemy this use hauls in instead of moving its caster, or null for an ordinary move. */
+	AActor* EnemyToHaulIn(const FVector& Start) const;
+
+	/** Strikes the line from `Start` to `Hauled`, `Hauled` included, as the charge's blow; the row's drag does the rest. */
+	void HaulTheLineIn(const FVector& Start, AActor* Hauled);
 
 	/** The weapon this skill threw last, while it flies. Read by tests. */
 	TWeakObjectPtr<ACataclysmProjectile> LastThrownWeapon;

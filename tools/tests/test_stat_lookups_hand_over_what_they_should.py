@@ -1540,6 +1540,26 @@ INVENTORY = {
         "(Emberhurl's skill enchantment, DEM-GAX-S-1, 2026-12-14), asked with "
         "the skill's tags where it fires, before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(PlantedWeaponRecallStrikesTheLineStat), SkillTags, 0.0f'):
+        "whether pulling a planted greatsword free strikes every enemy on the "
+        "line back to the hand (Buried Fire's skill enchantment, DEM-GS-S-2, "
+        "2026-12-18), asked with the skill's tags before the eruption's blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileCastThroughCommandedStat), SkillTags, 0.0f'):
+        "whether a shot is cast from the commanded creature nearest the aim "
+        "(Compel's skill enchantment, DEM-STF-H-6, 2026-12-18), asked with the "
+        "skill's tags at the press, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(TerrainThicketLineMetresStat), SkillTags, 0.0f'):
+        "how long a strike's round terrain runs as a line the way its caster "
+        "faces (Thicket's skill enchantment, DEM-SPR-U-5, 2026-12-18), asked "
+        "with the skill's tags as the terrain is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
+        "how long a strike's burning ground runs forward as a line (Molten "
+        "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "
+        "skill's tags as the ground is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f'):
         "how long a thrown strike's weapon stays in the wound (Gravepoint's "
         "skill enchantment, DTH-DAG-H-6, 2026-12-12), asked with the skill's "

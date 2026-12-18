@@ -334,7 +334,8 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		if (Self)
 		{
 			// Under the caster's own feet: Pyroclasm leaves "the ground within 5 meters". MOLTEN CLEAVE'S LIES ACROSS
-			// ITS ARC (`GroundAcrossArc=1`, 2026-12-18). See `LeaveStrikeGround`.
+			// ITS ARC (`GroundAcrossArc=1`, 2026-12-18), and a row may throw it forward instead (DEM-GAX-H-1). See
+			// `LeaveStrikeGround`.
 			//
 			// "THE CASTER'S FEET" ARE WHERE THE USE IS CAST FROM, here and for the
 			// zone and the terrain below: a gadget's copy leaves them at the
@@ -375,11 +376,28 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			const FVector Ahead = bFreeRepeatHasOrigin ? AimDirection() : Self->GetActorForwardVector();
 			const bool bIsWall = ACataclysmTerrain::KindFromCell(Params.Terrain)
 				== ECataclysmTerrainKind::Wall;
-			LeaveTerrainAlong(
-				Feet,
-				bIsWall
-					? Feet + Ahead * Params.TerrainSizeCm
-					: Feet);
+			// UNLESS A ROW LAYS THE ROUND TERRAIN AS A LINE THE WAY THE CASTER FACES: Thicket's skill enchantment,
+			// DEM-SPR-U-5, 2026-12-18. The near end is at the feet, so the line's rounded near end reaches its own
+			// half-width behind them, and the far end is placed so the line is the row's length from end to end, as a
+			// Groundbreaker crack is. `ThicketLineHalfWidthCm` either side, passed as a share of the row's radius.
+			const float ThicketCm = bIsWall || Params.TerrainSizeCm <= 0.0f ? 0.0f : ThicketLineCm();
+			if (ThicketCm > 0.0f)
+			{
+				const float WidthShare = ThicketLineHalfWidthCm / Params.TerrainSizeCm;
+				const float HalfWidthCm = Params.TerrainSizeCm * AreaOfEffectMultiplier() * WidthShare;
+				const float LineCm = FMath::Max(0.0f, ThicketCm - 2.0f * HalfWidthCm);
+				FVector Way = Ahead;
+				Way.Z = 0.0f;
+				LeaveTerrainAlong(Feet, Feet + Way.GetSafeNormal() * LineCm, WidthShare);
+			}
+			else
+			{
+				LeaveTerrainAlong(
+					Feet,
+					bIsWall
+						? Feet + Ahead * Params.TerrainSizeCm
+						: Feet);
+			}
 		}
 
 		// A RING A ROW ROLLS OUT IS NOT OVER UNTIL IT IS OUT (Requiem's skill enchantment, DTH-WND-U-2, 2026-12-14):
@@ -503,6 +521,16 @@ float UCataclysmStrikeSkill::ArcDegrees() const
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeLineMetresStat = TEXT("strike_line_metres");
+const TCHAR* UCataclysmStrikeSkill::PlantedWeaponRecallStrikesTheLineStat =
+	TEXT("planted_weapon_recall_strikes_the_line");
+
+bool UCataclysmStrikeSkill::RecallStrikesTheLineWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Buried Fire and no other planted weapon.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(PlantedWeaponRecallStrikesTheLineStat), SkillTags, 0.0f) > 0.0f;
+}
 const TCHAR* UCataclysmStrikeSkill::StrikeRearMetresStat = TEXT("strike_rear_metres");
 const TCHAR* UCataclysmStrikeSkill::StrikeRearDamagePercentStat = TEXT("strike_rear_damage_percent");
 
@@ -532,6 +560,28 @@ float UCataclysmStrikeSkill::LineReachCm() const
 				: 0.0f;
 }
 
+const TCHAR* UCataclysmStrikeSkill::TerrainThicketLineMetresStat = TEXT("terrain_thicket_line_metres");
+
+float UCataclysmStrikeSkill::ThicketLineCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Thicket and no other strike that leaves terrain.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(TerrainThicketLineMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::GroundForwardLineMetresStat = TEXT("ground_forward_line_metres");
+
+float UCataclysmStrikeSkill::GroundForwardLineCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS, so the row reaches Molten Cleave and no other strike that leaves ground.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(GroundForwardLineMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
 ACataclysmGroundZone* UCataclysmStrikeSkill::LeaveStrikeGround(const FVector& Feet, const FVector& Ahead)
 {
 	FVector Way = Ahead;
@@ -539,9 +589,20 @@ ACataclysmGroundZone* UCataclysmStrikeSkill::LeaveStrikeGround(const FVector& Fe
 	Way = Way.GetSafeNormal();
 	const float HalfWidthCm = ScaledGroundRadiusCm();
 
-	// THE ROW'S OWN LINE ACROSS ITS ARC (`GroundAcrossArc`, Molten Cleave, 2026-12-18): from one end of the swing's
-	// arc to the other, at its reach. READING A, a judgement of the building session: "across the ground behind it" read
-	// as behind the arc as it sweeps, where the blade has just passed, rather than behind the player.
+	// A ROW'S FORWARD LINE FIRST (DEM-GAX-H-1, 2026-12-18): its rounded near end at the feet and its far end placed so
+	// the line is the row's length from end to end.
+	const float ForwardCm = GroundForwardLineCm();
+	if (ForwardCm > 0.0f && !Way.IsNearlyZero() && Params.LeavesGround())
+	{
+		const float LineCm = FMath::Max(0.0f, ForwardCm - 2.0f * HalfWidthCm);
+		const FVector Near = Feet + Way * HalfWidthCm;
+		return LeaveGroundAlong(Near, Near + Way * LineCm);
+	}
+
+	// THEN THE ROW'S OWN LINE ACROSS ITS ARC (`GroundAcrossArc`, Molten Cleave, 2026-12-18): from one end of the swing's
+	// arc to the other, at its reach. The coordinating session's ruling of 2026-12-18 (reading A): "The arc drags a
+	// line ... behind it" has the arc as its subject, so the line follows the axe head's path across the swing at the
+	// swing's reach. Half-width `GroundRadius`, which Molten Cleave's row is to state as 1.5 m.
 	if (Params.bGroundAcrossArc && !Way.IsNearlyZero() && Params.LeavesGround())
 	{
 		const float ReachCm = ScaledRadiusCm();
@@ -2074,9 +2135,21 @@ int32 UCataclysmStrikeSkill::PullTheWeaponFree()
 	// MEASURED TO AN ENEMY'S CENTRE, as before: the eruption's apex is where the weapon is planted, not the player's own
 	// body, so the owner's ruling of 2026-12-09 for the player's reach does not reach it (the coordinating session's
 	// ruling the same day; see `CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody`).
-	const TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
+	TArray<AActor*> Caught = UCataclysmTargeting::FindEnemiesInCone(
 		GetWorld(), Self, Where, AimDirection(), ScaledRadiusCm(),
 		Params.AngleDegrees, Params.MaxTargets);
+
+	// AND, WITH `planted_weapon_recall_strikes_the_line`, EVERY ENEMY BETWEEN THE SWORD AND THE PLAYER: the sword comes
+	// back to the hand through them (DEM-GS-S-2). Added to the same list, so the one blow below strikes each enemy once
+	// whether it stands in the ring, on the line or both, and at the eruption's figure.
+	if (RecallStrikesTheLineWithRows())
+	{
+		for (AActor* OnTheWay : UCataclysmTargeting::FindEnemiesInLine(
+				 GetWorld(), Self, Where, Self->GetActorLocation(), LineWidthCm * 0.5f))
+		{
+			Caught.AddUnique(OnTheWay);
+		}
+	}
 
 	// AND EVERY ALLY INSIDE THE SAME CONE ROUND THE SWORD, WHEN A ROW STRIKES ALLIES WITH THIS SKILL. Ruled 2026-10-15
 	// (R2, R3), as `SwingOnce` finds them.
@@ -2514,6 +2587,41 @@ int32 UCataclysmProjectileSkill::MostBuriedAtOnceWithRows() const
 {
 	return FMath::Max(0, FMath::RoundToInt(
 		CataclysmProjectileSkillSplit::LargestRowOf(*this, UCataclysmBuriedWeapon::MostAtOnceStat, SkillTags)));
+}
+
+const TCHAR* UCataclysmProjectileSkill::ProjectileCastThroughCommandedStat = TEXT("projectile_cast_through_commanded");
+
+bool UCataclysmProjectileSkill::CastsThroughCommandedWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Compel's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(ProjectileCastThroughCommandedStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmProjectileSkill::CommandedToCastThrough() const
+{
+	const AActor* Self = Avatar();
+	if (!Self || bFreeRepeat || bFreeRepeatHasOrigin || !CastsThroughCommandedWithRows())
+	{
+		return nullptr;
+	}
+
+	// THE ONE NEAREST THE AIM, as Grave Swap chooses its partner (`ChooseGraveSwapPartner`): every living creature the
+	// player commands, at any distance. The aim as the player pointed it, which reads no cast origin.
+	const FVector Aim = AimPointAsAimed();
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self))
+	{
+		const double Cm = FVector::DistSquared2D(Each->GetActorLocation(), Aim);
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Each;
+		}
+	}
+	return Nearest;
 }
 
 const TCHAR* UCataclysmProjectileSkill::ProjectileSoulReturnsStat = TEXT("projectile_soul_returns");
@@ -3268,6 +3376,9 @@ void UCataclysmProjectileSkill::ActivateAbility(
 	// THE AIM IS KEPT AS IT STOOD, for a shot that flies its whole range to read again at the release: where the use
 	// was cast from, the point aimed at (the cursor's, or the clicked enemy's place now), and the direction between.
 	// The Destination set here is that shot's until the release replaces it; see below.
+	// THE CREATURE A ROW CASTS THIS USE THROUGH, chosen before anything reads where the use is cast from (DEM-STF-H-6,
+	// 2026-12-18). Null leaves the use cast from the player.
+	CastThrough = CommandedToCastThrough();
 	OriginAtPress = CastOrigin();
 	AimedAtPress = AimPoint();
 	AimDirectionAtPress = AimDirection();
@@ -8317,6 +8428,16 @@ void UCataclysmMovementSkill::ActivateAbility(
 		return;
 	}
 
+	// AND A ROW MAY THROW THE WHIP AT AN AIMED ENEMY AND HAUL IT IN, THE CASTER STAYING PUT: Reel's skill enchantment,
+	// DEM-WHP-M-1, approved 2026-12-18. Paid for above, as the move is, and ended here in the frame it hauls. With no
+	// enemy aimed at, the use goes on below as an ordinary Reel.
+	if (AActor* Hauled = EnemyToHaulIn(Start))
+	{
+		HaulTheLineIn(Start, Hauled);
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	if (Params.MovementMode == ECataclysmMovementMode::Charge
 		&& Params.Duration > 0.0f)
 	{
@@ -9640,6 +9761,70 @@ bool UCataclysmMovementSkill::Ploughs() const
 	const UCataclysmAbilitySystemComponent* Mine =
 		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
 	return Mine && Mine->StatForSkill(FName(MovementPloughsStat), SkillTags, 0.0f) > 0.0f;
+}
+
+const TCHAR* UCataclysmMovementSkill::MovementHaulsTheEnemyInStat = TEXT("movement_hauls_the_enemy_in");
+
+bool UCataclysmMovementSkill::HaulsTheEnemyIn() const
+{
+	// ONLY A CHARGE THAT ARRIVES IN ONE MOVE, Reel's shape; asked with the skill's tags, so the row names Reel alone.
+	return Params.MovementMode == ECataclysmMovementMode::Charge && Params.Duration <= 0.0f
+		&& WornRowStat(MovementHaulsTheEnemyInStat) > 0.0f;
+}
+
+AActor* UCataclysmMovementSkill::EnemyToHaulIn(const FVector& Start) const
+{
+	const AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !HaulsTheEnemyIn())
+	{
+		return nullptr;
+	}
+
+	// THE ENEMY NEAREST THE AIMED POINT, within the vault's tolerance of it and the skill's range of the caster: the
+	// rule `EnemyToVaultOver` uses for "the enemy you aim at".
+	const FVector Aim = AimPoint();
+	const float RangeCm = ScaledRangeCm();
+	AActor* Nearest = nullptr;
+	double NearestCm = TNumericLimits<double>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Aim, VaultAimToleranceCm))
+	{
+		if (UCataclysmSkillEffects::IsDead(Enemy) || FVector::Dist2D(Start, Enemy->GetActorLocation()) > RangeCm)
+		{
+			continue;
+		}
+		const double Cm = FVector::Dist2D(Aim, Enemy->GetActorLocation());
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Enemy;
+		}
+	}
+	return Nearest;
+}
+
+void UCataclysmMovementSkill::HaulTheLineIn(const FVector& Start, AActor* Hauled)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !Hauled)
+	{
+		return;
+	}
+
+	// THE LINE THE WHIP CROSSES, AS WIDE AS THE CHARGE'S OWN LINE, and the aimed enemy at its end. One search and one
+	// blow, so each enemy is struck once.
+	TArray<AActor*> Targets = UCataclysmTargeting::FindEnemiesInLine(
+		World, Self, Start, Hauled->GetActorLocation(), ScaledRadiusCm(), Params.MaxTargets);
+	Targets.AddUnique(Hauled);
+	EnemiesHit = Targets.Num();
+
+	// THE BLOW OF THE CHARGE, TOLD IT WENT NOWHERE: the caster did not move. Its landed blows lay the row's `Drag`,
+	// which pulls toward where the caster stands, the whole way (`ApplyPull` with no stated distance), and `Burn=1`.
+	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
+	HitScaledAsACharge(Targets, Consumed, 0.0f);
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' hauled %d in instead of moving."), *SkillName, Targets.Num());
 }
 
 const TCHAR* UCataclysmMovementSkill::MovementThrowsTheWeaponStat = TEXT("movement_throws_the_weapon");
