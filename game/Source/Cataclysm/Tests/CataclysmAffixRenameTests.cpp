@@ -4,7 +4,11 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
+#include "Interface/CataclysmItemTooltip.h"
 #include "Items/CataclysmAffixRenames.h"
+#include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmItem.h"
 #include "Items/CataclysmLootFilter.h"
 #include "Items/CataclysmLootFilterPreferences.h"
@@ -788,6 +792,60 @@ bool FCataclysmAffixNameFieldSweepTest::RunTest(const FString&)
 								 "%s; items renamed through their door, affix and enchantment (%d): %s"),
 							Records, NameFields.Num(), *FString::Join(NameFields, TEXT(", ")), Items.Num(),
 							*FString::Join(Items, TEXT(", "))));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAffixAliasFindsTheFervourRowTest,
+	"Cataclysm.AffixAliases.AnOldSavedItemFindsTheFervourRowAndItsLineReadsFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE CHECK AGAINST THE REAL TABLE, after the workbook rename of 2026-12-18. A necklace saved with the flat affix's old
+ * row name finds nothing in the affix table as it stands, so its line is empty; read back through the save door it
+ * carries the new name, the table has that row, and the line the tool tip prints says Fervour and not "class resource".
+ */
+bool FCataclysmAffixAliasFindsTheFervourRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmAffixRenameTest;
+
+	const UDataTable* Bases = UCataclysmItemModifiers::LoadBaseTable();
+	const UDataTable* Affixes = UCataclysmDropRoll::LoadAffixTable();
+	if (!TestNotNull(TEXT("the item base table loads"), Bases) || !TestNotNull(TEXT("the affix table loads"), Affixes))
+	{
+		return false;
+	}
+	TestNull(TEXT("the old row name is not a row of the affix table"),
+			 Affixes->FindRow<FCataclysmAffixRow>(FName(OldAffix), TEXT("OldAffix"), false));
+	if (!TestNotNull(TEXT("the new row name is a row of the affix table"),
+					 Affixes->FindRow<FCataclysmAffixRow>(FName(NewAffix), TEXT("NewAffix"), false)))
+	{
+		return false;
+	}
+
+	FCataclysmItem Saved = Carrying(OldAffix);
+	Saved.Base = FName(TEXT("Necklace_Amulet"));
+	// WHY THE SAVE DOOR MATTERS: without it the old name finds nothing, and the line is empty.
+	TestEqual(TEXT("CONTROL: the old row name, not read through the save door, prints nothing"),
+			  UCataclysmItemTooltip::AffixLine(Saved.Affixes[0], Saved, Bases, Affixes), FString());
+
+	UCataclysmCharacterSave* Written = NewObject<UCataclysmCharacterSave>();
+	FCataclysmWornItem Worn;
+	Worn.Slot = ECataclysmGearSlot::Necklace;
+	Worn.Item = Saved;
+	Written->WornGear.Add(Worn);
+	const UCataclysmCharacterSave* Read = RoundTrip(*this, Written);
+	if (!Read || !TestEqual(TEXT("the necklace is read back"), Read->WornGear.Num(), 1)
+		|| !TestEqual(TEXT("with its one affix"), Read->WornGear[0].Item.Affixes.Num(), 1))
+	{
+		return false;
+	}
+	const FCataclysmItem& Loaded = Read->WornGear[0].Item;
+	TestEqual(TEXT("the affix carries the new row name"), Loaded.Affixes[0].Affix, FName(NewAffix));
+	const FString Line = UCataclysmItemTooltip::AffixLine(Loaded.Affixes[0], Loaded, Bases, Affixes);
+	TestTrue(FString::Printf(TEXT("the line says Fervour: \"%s\""), *Line), Line.Contains(TEXT("Fervour")));
+	TestFalse(FString::Printf(TEXT("the line does not say class resource: \"%s\""), *Line),
+			  Line.Contains(TEXT("class resource"), ESearchCase::IgnoreCase));
+	AddInfo(FString::Printf(TEXT("AN OLD SAVED NECKLACE READS: %s"), *Line));
 	return true;
 }
 
