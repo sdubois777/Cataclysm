@@ -1528,7 +1528,7 @@ namespace CataclysmClassPointsFromGearTest
 	 *
 	 * WHAT IT COUNTS. The engine numbers every granted ability from one counter
 	 * that only rises (`FGameplayAbilitySpecHandle::GenerateNewHandle`), and a
-	 * handle prints its number. So the difference between two readings of this,
+	 * handle's text ends with that number. So the difference between two readings of this,
 	 * with nothing else granting in between, is how many abilities were granted
 	 * between them. The number of abilities HELD cannot count that: filling the
 	 * ability slots takes every one back before it grants again, so the number
@@ -1541,7 +1541,15 @@ namespace CataclysmClassPointsFromGearTest
 		{
 			if (Spec.Handle.IsValid())
 			{
-				Highest = FMath::Max(Highest, FCString::Atoi(*Spec.Handle.ToString()));
+				// THE NUMBER AFTER THE LAST '-'. Up to Unreal 5.8 `ToString` printed the bare number; from 5.9 it
+				// prints "valid-<server id>-<number>" (FGloballyUniqueHandleBase), which parsed whole is 0, so every
+				// reading was 0 and the count of grants was 0 (the 5.9 trial's whole run, 2026-12-17). The number is
+				// the counter itself, with the server id in a field of its own. Read from the text because
+				// `GetHandleValue` is protected in 5.9; with no '-' the whole text is the number, as in 5.8.
+				const FString Text = Spec.Handle.ToString();
+				int32 LastDash = INDEX_NONE;
+				const FString Number = Text.FindLastChar(TEXT('-'), LastDash) ? Text.RightChop(LastDash + 1) : Text;
+				Highest = FMath::Max(Highest, static_cast<int32>(FCString::Atoi64(*Number)));
 			}
 		}
 		return Highest;
