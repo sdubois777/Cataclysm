@@ -288,6 +288,14 @@ struct CATACLYSM_API FCataclysmEmpireTreePlayerBonuses
 	float AffixTierRaisedChance = 0.0f;
 	float AffixAddedChance = 0.0f;
 
+	/** Empire tree slices 6 and 7. Flawless Production's chance a forge item craft makes the piece Exalted, 1% a point;
+	 *  and Residue Mastery's, 0.5% a point for each whole `ResidueMasteryResidueAStep` of residue on the worn
+	 *  equipment, and the most it may give (20%, its own). `UCataclysmEmpireTree::ExaltedChanceFromResidueFor` reads
+	 *  the last two. */
+	float ExaltedChance = 0.0f;
+	float ExaltedChancePerResidueStep = 0.0f;
+	float ExaltedResidueCap = 0.0f;
+
 	/** #2741's crafting group, slice C6 (the coordinating session's rulings of 2026-11-25). Ancient Techniques: days off
 	 *  a forge craft on an item that has four affixes or more before it, added to Master Craftsman's. Residue Protocols:
 	 *  the share of Worn Residue the Consumption Threshold does not count (`UCataclysmWearing::CountedWornResidue`). */
@@ -739,6 +747,18 @@ public:
 	 * whether the node is held or not (Q5, as V5). A copy of `EmpirePointsFromSpendingFor`. #47 slice F6a.
 	 */
 	static float CraftGoldFromSpendingFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, double GoldSpentAtTierOne);
+
+	/** Residue Mastery's "Every 500 total CR on your equipment": the residue a step. Empire tree slices 6 and 7. */
+	static constexpr float ResidueMasteryResidueAStep = 500.0f;
+
+	/**
+	 * Residue Mastery's share of the chance a forge item craft makes the piece Exalted: its figure for each whole
+	 * `ResidueMasteryResidueAStep` of `WornResidue`, the residue on the worn equipment as the craft begins, held at its
+	 * own 20% cap. Nought without the node. Empire tree slices 6 and 7. "Permanent" in the owner's text is read as a
+	 * standing bonus that lasts while the residue is worn, not a highest figure kept (the coordinating session,
+	 * 2026-12-17). The shape of `CraftGoldFromSpendingFor` (Treasury Synergy).
+	 */
+	static float ExaltedChanceFromResidueFor(const FCataclysmEmpireTreePlayerBonuses& Bonuses, float WornResidue);
 
 	/**
 	 * What a forge gold price is multiplied by (#47 slice F6a; Q1, Q3, Q9). One less the sum of Workshop Upgrades' and
