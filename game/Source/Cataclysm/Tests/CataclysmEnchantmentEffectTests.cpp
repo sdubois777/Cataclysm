@@ -5560,7 +5560,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFullResourceNextSkillRowTest,
 bool FCataclysmFullResourceNextSkillRowTest::RunTest(const FString&)
 {
 	CataclysmNextUseRowTest::Check(*this,
-		TEXT("Positive_When_your_class_resource_is_full_your_next_skil"),
+		TEXT("Positive_When_your_Fervour_is_full_your_next_skill_deals"),
 		TEXT("resource_full"), 1, /*bAttack=*/false, 60.0f, 1);
 	return true;
 }
@@ -7390,7 +7390,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourDecayRowTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your class resource decays twice as fast". Issue #1833, the rows-only batch.
+ * "Your Fervour decays twice as fast". Issue #1833, the rows-only batch.
  *
  * THE DECAY RATE COMES FROM A PASSIVE NODE, `Ravager_basic_spine_000` at 5 a
  * second, and a bare wearer has none, so the row is applied to a figure of 5,
@@ -7400,7 +7400,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourDecayRowTest,
 bool FCataclysmFervourDecayRowTest::RunTest(const FString&)
 {
 	using CataclysmRowsOnlyTest::FWorn;
-	FWorn Worn(TEXT("Negative_Your_class_resource_decays_twice_as_fast"), false);
+	FWorn Worn(TEXT("Negative_Your_Fervour_decays_twice_as_fast"), false);
 	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
 	{
 		return false;
@@ -8451,7 +8451,7 @@ bool FCataclysmCooldownReduceAllRowsTest::RunTest(const FString&)
 		float Left;
 	};
 	const FCase Cases[] = {
-		{TEXT("Positive_When_your_class_resource_hits_zero_all_skill_co"),
+		{TEXT("Positive_When_your_Fervour_hits_zero_all_skill_cooldowns"),
 		 TEXT("resource_empty"), 26.0f},
 		{TEXT("Positive_Each_summon_reduces_all_your_skill_cooldowns_by"),
 		 TEXT("summon"), 28.0f},
@@ -8533,7 +8533,7 @@ bool FCataclysmCooldownReduceOverflowTest::RunTest(const FString&)
 {
 	using namespace CataclysmCooldownReduceTest;
 	CataclysmCooldownResetTest::FWorn Worn(
-		TEXT("Positive_When_your_class_resource_hits_zero_all_skill_co"));
+		TEXT("Positive_When_your_Fervour_hits_zero_all_skill_cooldowns"));
 	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
 	{
 		return false;
@@ -19744,7 +19744,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmClassResourceGenerationRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * "Your class resource generates 20%-40% faster" and "Your class resource
+ * "Your Fervour generates 20%-40% faster" and "Your Fervour
  * generates 30%-50% slower". Issue #1833, ruled 2026-10-07:
  * `class_resource_generation` increased 20 to 40, and increased -30 to -50.
  * Each real row is WORN, the benefit at its best roll and the drawback at its
@@ -19763,8 +19763,8 @@ bool FCataclysmClassResourceGenerationRowsTest::RunTest(const FString&)
 		float OfAHundred;
 	};
 	const FCase Cases[] = {
-		{TEXT("EnchantmentsPositive.csv"), TEXT("Positive_Your_class_resource_generates_20_40_faster"), true, 140.0f},
-		{TEXT("EnchantmentsNegative.csv"), TEXT("Negative_Your_class_resource_generates_30_50_slower"), false, 50.0f},
+		{TEXT("EnchantmentsPositive.csv"), TEXT("Positive_Your_Fervour_generates_20_40_faster"), true, 140.0f},
+		{TEXT("EnchantmentsNegative.csv"), TEXT("Negative_Your_Fervour_generates_30_50_slower"), false, 50.0f},
 	};
 	const FName Stat(TEXT("class_resource_generation"));
 	for (const FCase& Case : Cases)

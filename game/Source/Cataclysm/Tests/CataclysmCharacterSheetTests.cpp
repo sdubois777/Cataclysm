@@ -204,6 +204,35 @@ CATACLYSM_SHEET_TEST(FCataclysmSheetHoldsTheModelStatsTest,
 	return true;
 }
 
+CATACLYSM_SHEET_TEST(FCataclysmSheetNamesTheResourceFervourTest,
+	"Cataclysm.CharacterSheet.TheClassResourceIsNamedFervour")
+{
+	// THE RESOURCE IS CALLED FERVOUR WHEREVER A PLAYER READS IT. Ruled by the coordinating session on 2026-12-17,
+	// under the owner's request "let's add an affix for increased fervour and a negative enchantment for reduced
+	// fervour": the bar and the design document say Fervour, so the sheet's stat line and the item comparison panel,
+	// which both read `NameFor`, say it too.
+	//
+	// CASE SENSITIVELY, for the reason the test above gives: `FString` comparison ignores case by default.
+	TestTrue(TEXT("the class resource's line is named Fervour"),
+			 UCataclysmCharacterSheetLayout::NameFor(TEXT("class_resource"))
+				 .Equals(TEXT("Fervour"), ESearchCase::CaseSensitive));
+
+	// AND NO LINE ON THE SHEET CALLS IT ANYTHING ELSE. Every stat the sheet lists, so a second stat named for the
+	// resource ("Class resource regeneration") would be caught as well as the first.
+	int32 Read = 0;
+	for (const FString& Stat : UCataclysmCharacterSheetLayout::SheetStats())
+	{
+		++Read;
+		TestFalse(*FString::Printf(TEXT("%s is not named \"class resource\""), *Stat),
+				  UCataclysmCharacterSheetLayout::NameFor(Stat).Contains(TEXT("class resource"), ESearchCase::IgnoreCase));
+	}
+	TestTrue(TEXT("CONTROL: the sheet's names were read"), Read > 0);
+	AddInfo(FString::Printf(TEXT("SHEET RESOURCE NAME: \"%s\", %d sheet names read"),
+							*UCataclysmCharacterSheetLayout::NameFor(TEXT("class_resource")), Read));
+
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // The rows that would be wrong if the attribute were copied straight out
 // ---------------------------------------------------------------------------

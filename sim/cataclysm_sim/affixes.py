@@ -1109,6 +1109,13 @@ FLAT_CLASS_RESOURCE = StatAffix("Flat maximum class resource", "class_resource",
                                 frozenset({"Necklace", "Relic"}),
                                 PREFIX, floor=1.75)
 
+#: The percentage partner of the flat one, as health, mana and energy shield each have both: the owner asked for "an
+#: affix for increased fervour" (2026-12-17), and the coordinating session ruled it a copy of "Increased maximum mana"
+#: on the flat affix's slots. Fervour slice A, 2026-12-18.
+INCREASED_CLASS_RESOURCE = StatAffix("Increased maximum Fervour", "class_resource",
+                                     "increased", 12.0,
+                                     frozenset({"Necklace", "Relic"}), PREFIX)
+
 # -- Suffixes: how often, how fast, how much gets through -----------------
 
 RECOVERY_SLOTS = frozenset({"Chest", "Belt", "Boots", "Ring", "Necklace"})
@@ -1598,7 +1605,7 @@ AFFIX_POOL: tuple[StatAffix, ...] = (
     INCREASED_MINION_DAMAGE, INCREASED_MINION_HEALTH,
     INCREASED_MINION_ATTACK_SPEED,
     MINION_CHANCE_TO_BLEED, MINION_CHANCE_TO_BURN, MINION_CHANCE_TO_NECROSE,
-    FLAT_CLASS_RESOURCE,
+    FLAT_CLASS_RESOURCE, INCREASED_CLASS_RESOURCE,
     FLAT_HEALTH_REGEN, INCREASED_HEALTH_REGEN,
     FLAT_MANA_REGEN, INCREASED_MANA_REGEN,
     FLAT_ENERGY_SHIELD_REGEN, INCREASED_ENERGY_SHIELD_REGEN,

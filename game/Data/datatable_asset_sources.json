@@ -4,8 +4,8 @@
     {
       "asset": "DT_Affixes",
       "csv": "Affixes.csv",
-      "rows": 89,
-      "csv_sha256": "bfcb0a2462c5e5d7e19ce15b68ddfa65f63657e53a18272f76238e9652bc60b1"
+      "rows": 90,
+      "csv_sha256": "e5e7eee759f232929d4637293c9f641003261d6e2f848f56051e564d6678a6f8"
     },
     {
       "asset": "DT_AffixTiers",
@@ -83,19 +83,19 @@
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
       "rows": 926,
-      "csv_sha256": "be2cf0ed565f764383f064a4ec4fed7ff05950e06e4235e4081859cbca25d5bb"
+      "csv_sha256": "0fa657140c7f73cd61247e8ddc5506f50fffd627444880180047d70d9534c9ab"
     },
     {
       "asset": "DT_EnchantmentsNegative",
       "csv": "EnchantmentsNegative.csv",
       "rows": 196,
-      "csv_sha256": "c4b809d599780efb6bf55c8d81f0c30ec505c99d3084f68845752fd25f8c8a74"
+      "csv_sha256": "a1a552d73ebaa85191901d12a402cbbb1ce998e7f0e68a25e672f594efe9d013"
     },
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
       "rows": 540,
-      "csv_sha256": "d2349ac5d475ad564559f712deb486037fbb88a836c879f5f2ac948c66e668b5"
+      "csv_sha256": "8434fc2b193b4505b6f5ae6b1b327f8a50bd9b3e006943fee658e6422177ea35"
     },
     {
       "asset": "DT_EnemyArchetypes",

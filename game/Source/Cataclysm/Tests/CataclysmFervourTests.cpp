@@ -1287,7 +1287,7 @@ CATACLYSM_TEST(FCataclysmFervourPerSecondTest,
 // ---------------------------------------------------------------------------
 // How fast the class resource generates. Ruled 2026-10-07.
 //
-// "Your class resource generates 20%-40% faster" and "Your class resource
+// "Your Fervour generates 20%-40% faster" and "Your Fervour
 // generates 30%-50% slower" are `increased` lines on `class_resource_generation`,
 // a stat based at 100 that `UCataclysmAbilitySystemComponent::ClassResourceGainScaled`
 // asks at each gain. Every test below reads a CONTROL character without the
