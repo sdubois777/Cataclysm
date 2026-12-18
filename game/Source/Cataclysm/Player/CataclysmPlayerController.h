@@ -322,6 +322,25 @@ public:
 	static bool PauseIsWanted(bool bThePauseScreenIsUp, bool bAWalkIsHeld, bool bInsideADungeon, bool bAMenuIsOpen);
 
 	/**
+	 * Whether a skill may use itself now ("uses itself whenever it is ready", D1-4 and D2-1, the new-code drawbacks'
+	 * slice 3, 2026-12-18). Ruled by the coordinating session (Q2): IN A DUNGEON ONLY, at any moment there, in combat or
+	 * not; not while paused, not while a full screen is open, not while dead or stunned. Static, so a test can ask the
+	 * rule with no world, as `PauseIsWanted` is.
+	 */
+	static bool AutomaticUseIsAllowed(bool bInADungeon, bool bPaused, bool bAFullScreenIsOpen, bool bDead,
+									  bool bStunned);
+
+	/**
+	 * Press the key of each slot that uses itself when ready -- the movement skill under D1-4, the ultimate under D2-1
+	 * -- when the character holds its flag, `bAllowed` (`AutomaticUseIsAllowed`) and the slot `IsReadyToUse`. THROUGH
+	 * `Input_AbilitySlotPressed`, the handler a key calls, so the use does only what a press would (ruled Q-B): it is
+	 * paid, waits behind a skill in use as a press does, and aims at the cursor. The key pressed is let go of on the
+	 * next call, so the skill is not left held. Called from `PlayerTick`; a test calls it with `bAllowed` in hand.
+	 * Returns how many keys it pressed.
+	 */
+	int32 UseWhatUsesItselfWhenReady(bool bAllowed);
+
+	/**
 	 * Sets the engine's pause (`APlayerController::SetPause`) to what `PauseIsWanted` says, and does nothing when it
 	 * already matches. THE ONE PLACE THE GAME PAUSES OR RUNS, so a reason ending cannot let the game run while another
 	 * still holds it: the pause screen's Resume under an open inventory leaves the game paused, and closing the
@@ -897,6 +916,9 @@ private:
 	//~ Ability input. Neither names an ability; both carry only a Slot.* tag.
 	void Input_AbilitySlotPressed(FGameplayTag SlotTag);
 	void Input_AbilitySlotReleased(FGameplayTag SlotTag);
+
+	/** The keys `UseWhatUsesItselfWhenReady` pressed and lets go of on its next call. */
+	TArray<FGameplayTag> SlotsPressedByThemselves;
 
 	//~ Native input.
 	void Input_Move(const FInputActionValue& Value);

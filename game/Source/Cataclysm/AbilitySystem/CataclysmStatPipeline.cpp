@@ -266,6 +266,7 @@ namespace
 		{ TEXT("seconds_poisoned_by_you"), ECataclysmStatScale::PerSecondPoisonedByYou },
 		{ TEXT("fervour_overflow_stacks"), ECataclysmStatScale::PerFervourOverflowStack },
 		{ TEXT("auras_held"),          ECataclysmStatScale::PerAuraHeld },
+		{ TEXT("skills_ready"),        ECataclysmStatScale::PerSkillReady },
 		{ TEXT("class_points_spent"),  ECataclysmStatScale::PerClassPointSpent },
 		{ TEXT("mana_held_percent"),   ECataclysmStatScale::PercentOfManaHeld },
 		{ TEXT("run_kills"),           ECataclysmStatScale::PerKillThisRun },
@@ -2284,6 +2285,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// AND THE AURAS RUNNING, COUNTED THE SAME WAY. Issue #1686.
 	case ECataclysmStatScale::PerAuraHeld:
 		return StackedValue(Modifier, State.AurasHeld);
+
+	// AND THE SKILLS READY TO USE (D2-6, the new-code drawbacks' slice 3). Unknown (-1) is nothing.
+	case ECataclysmStatScale::PerSkillReady:
+		return State.SkillsReady < 0 ? 0.0f : StackedValue(Modifier, State.SkillsReady);
 
 	// AND THE PASSIVE POINTS SPENT, PAST THE OFFSET. Issue #1686. Whole points,
 	// so the stack arithmetic, on what is left once the offset is taken off.

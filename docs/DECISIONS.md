@@ -2,6 +2,114 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Health only from leech, heals spread over 4 seconds, and an energy shield that guards mana instead of health (new-code drawbacks slice 4: D1-3, D3-5, D1-5)
+
+**Affects:**
+- Three new stats with no gameplay attribute: `health_recovered_only_from_leech`, `healing_received_over_time` and `energy_shield_protects_mana` (`Character/CataclysmPlayerClassStats.cpp`).
+- Healing: `UCataclysmRegeneration::TopUp`, with a new last parameter `bDelayedPayment`, and the new `PayDelayedHealsStep` (`AbilitySystem/CataclysmRegeneration.h`, `AbilitySystem/CataclysmRegeneration.cpp`).
+- Losing mana: the new `LoseMana`, which takes from the shield first for a holder of the third row.
+- The new list of heals still owed, `FCataclysmDelayedHeal`, kept on the ability system component, together with its reset at death and the mana branch of a row's pool action (`AbilitySystem/CataclysmAbilitySystemComponent.h`, `AbilitySystem/CataclysmAbilitySystemComponent.cpp`).
+- The shield's share of a blow (`AbilitySystem/CataclysmDamageCalculation.cpp`, step 8).
+- A skill's mana cost (`PoolPaying` and `ApplyCost` in `AbilitySystem/CataclysmGameplayAbility.cpp`).
+- The regeneration timer (`Character/CataclysmCharacterBase.cpp`).
+- The Suffering Aura's mana loss (`Dungeon/CataclysmDungeonGameMode.cpp`).
+
+### Why
+
+The owner approved 22 new drawback rows on 2026-12-18 ("They all seem good to me"). Three of them need code the game did not have:
+
+| Row | Words |
+| :-- | :-- |
+| D1-3 | "You recover health only through leech" |
+| D3-5 | "Healing you receive arrives over 4 seconds instead of at once" |
+| D1-5 | "Your energy shield protects your mana instead of your health" |
+
+Every heal of a player's health already passes through `TopUp`, and that function already tells leech, a regeneration step and a potion's step apart. So the first two rows are each one check at the top of its health branch. Mana was lowered in four places that knew nothing of the shield: a skill's cost, a row's pool action, the Suffering Aura, and the cost check before a cast. A blow's share for the shield also asked nothing of the defender's rows.
+
+The rows themselves come later, in the one workbook slice that adds every new-code drawback row. Only one branch at a time can edit the workbook (the coordinating session's build rule, 2026-12-18). Until then the tests set each stat's line by hand, as the gold slice did.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| Q8 | D1-3: do the two saves from death (Phylactery, Undying Will) count as recovery? | No. They replace a death and are not healing. Every heal, potions included, is stopped. Neither save goes through `TopUp` (Undying Will calls `SetHealth`), so no extra code is needed | The coordinating session accepted the plan's recommendation, 2026-12-18 |
+| Q9 | D3-5: which heals change? | Only heals that arrive at once. Leech, regeneration and potions keep their own timing | The same |
+| Q10 | D1-5: are drains covered as well as costs, and does a hit still restart the shield's wait? | Costs and drains, not reservations: every loss of mana is taken from the energy shield first. The 3-second wait is unchanged, so a hit still restarts it | The same |
+| Q14 | D3-5's slots | The regeneration slots (Chest, Boots, Belt, Ring, Necklace), named outright. These apply when the workbook row is written | The same |
+| H1 | D1-5: a skill's mana cost larger than the shield holds | **Split.** The shield pays what it holds and mana pays the rest. The cast is allowed when the two together cover the cost. Cast from Ward, which makes one pool pay the whole cost, is unchanged for characters without the row | The coordinating session, 2026-12-18 |
+| H2 | D1-5: drains | One helper, `LoseMana`, for costs and both drains. A row's pool action that removes mana and the Suffering Aura's step both go through it | The same |
+| H3 | D1-5: "Damage over time is taken from mana first" | Unchanged. That is damage, not a cost or a drain, so mana still takes it and the shield is not asked | The same |
+| H4 | D3-5 worn twice | The stat is a flag, so the time is a fixed 4 seconds. A second row adds nothing, as with the other flag rows | The same |
+| H5 | D3-5: heals still owed at death | Dropped at death, as unpaid leech and a potion's unpaid heal already are (`ClearWhatDeathEnds`) | The same |
+
+**How the code applies these rulings:**
+- **D1-3** stops a heal before the healing multipliers, so nothing counts as overheal and no Fervour moves. Mana and the shield recover as before.
+- **D3-5:**
+  - A held heal is stored before the multipliers. They therefore apply as each part arrives.
+  - It is paid in sixteen parts of 0.25 seconds. The last part pays whatever is left, so rounding loses nothing.
+  - When D1-3 and D3-5 are both held, D1-3 is checked first. A heal it stops is never stored.
+- **D1-5:**
+  - "Mana actually taken", which the Edict of Abstinence reads, counts only the mana part of a cost.
+  - A cost paid from the shield is still not damage. It does not restart the shield's wait and does not trigger Sacrificial Ward.
+
+### Sources
+
+The coordinating session asked for Eldritch Battery's game text to be re-read before coding, and for this entry to record what it says about a cost larger than the shield. It was fetched from https://poedb.tw/us/Eldritch_Battery on 2026-12-18. Its three lines:
+- "Spend Energy Shield before Mana for Skill Mana Costs";
+- "Energy Shield protects Mana instead of Life";
+- "50% less Energy Shield Recharge Rate".
+
+The page's notes say a cost reduces the shield instead of mana, and that spending the shield on a cost does not interrupt its recharge.
+
+**What it settles, and what it does not:**
+- **Settled by it:**
+  - the shape of the row: the shield is spent before mana, and it protects mana rather than life;
+  - that a cost paid from the shield does not restart the shield's wait.
+- **Not settled by it:** the page says nothing about a cost larger than the shield holds, so it neither supports nor contradicts the split. The split (H1) is this game's own judgement. It was chosen because it is the plainest reading of Q10's "every loss of mana is taken from the energy shield first", and because it makes costs and drains follow one rule.
+- **Not adopted:** the third line, Eldritch Battery's slower recharge. This row's words say nothing about recharge, and Q10 ruled the wait unchanged.
+
+### Evidence
+
+**The Unreal window on df5446fbc, 2026-12-18:**
+- The build succeeded, with 117 actions and 107 files compiled.
+- The new group and the stat-exemption tests:
+
+  | Prefix | Printed |
+  | :-- | :-- |
+  | `Cataclysm.HealingShieldDrawbacks.` | "8 tests performed, 8 succeeded, 0 failed", and "0 written and deleted, 0 left behind" |
+  | `Cataclysm.StatExemption.` | "37 tests performed, 37 succeeded, 0 failed". The three new probes run inside its existing test `EveryStatWithNoAttributeIsActuallyRead` |
+
+- The whole run printed "7807 tests performed, 7807 succeeded, 0 failed" and "Test saves: 1473 written and deleted, 0 left behind". Both figures had been registered beforehand, derived from development's 7799 plus this slice's 8 tests.
+
+**Four C++ proofs in the same window.** Each break changes one condition. Every failure matched its registered prediction, and every restored run passed:
+
+| Break | Prefix | With the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| In `TopUp`, `if (!bIsLeech` becomes `if (bIsLeech` | `Cataclysm.HealingShieldDrawbacks.+Cataclysm.StatExemption.` | 4 failed: `OnlyLeechRestoresHealthToAHolderOfTheLeechOnlyRow`, `TheLeechOnlyRowLeavesManaAndTheShieldRecovering`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst`, `EveryStatWithNoAttributeIsActuallyRead` | 45 of 45 |
+| `const bool bArrivesAtOnce = !bDelayedPayment` loses its `!` | `Cataclysm.HealingShieldDrawbacks.` | 3 failed: `AHealArrivesInSixteenEqualStepsOverFourSeconds`, `TheOverTimeRowLeavesLeechPotionsAndRegenerationAlone`, `HeldBackHealsEndAtDeathAndTheLeechOnlyRowComesFirst` | 8 of 8 |
+| In damage step 8, `&& !UCataclysmRegeneration::EnergyShieldProtectsMana(Defender)` loses its `!` | the same | 1 failed: `AShieldThatProtectsManaTakesNoShareOfABlow` | 8 of 8 |
+| In `LoseMana`, `if (EnergyShieldProtectsMana(&AbilitySystem) && ...` gains a `!` | the same | 2 failed: `AShieldThatProtectsManaPaysAManaDrainFirst`, `AShieldThatProtectsManaPaysASkillCostFirst` | 8 of 8 |
+
+**The Python suite:**
+- **Whole suite, slice's tree, before the inventory updates:** "4 failed, 12682 passed, 11 skipped in 1247.85s". The JUnit XML gives tests=12697, failures=4, errors=0, skipped=11.
+  - All four failures were inventories of call sites the new code adds to: the gains to a pool, the regeneration timer's jobs, and the stat lookups.
+  - After those were updated, the three files plus the new source check `tools/tests/test_healing_shield_drawbacks_are_wired.py` gave "102 passed in 5.52s".
+- **The tests that read the files development's merges changed:**
+
+  | Commit | Files | Printed | JUnit XML |
+  | :-- | :-- | :-- | :-- |
+  | 493a2a35b (f36c77945 merged) | 289 | "6981 passed, 2 skipped in 809.56s" | tests=6983, failures=0, errors=0, skipped=2 |
+  | df5446fbc (786cd6dec merged) | 287 | "6167 passed, 4 skipped in 775.43s" | tests=6171, failures=0, errors=0, skipped=4 |
+
+### Not proved
+
+- **The real rows worn through equipment.** They wait for the workbook slice. Every test here sets the stat's line by hand.
+- **The Suffering Aura's step.** It needs a dungeon, and it is protected, so no headless test drives it. `tools/tests/test_healing_shield_drawbacks_are_wired.py` checks by reading the source that it lowers mana through `LoseMana`. The helper itself is tested directly.
+- **The Python guard on that source check.** It was not broken and run with `break_and_run`.
+- **Play.** Nobody has played with any of the three rows.
+
+---
+
 ## 2026-12-18 — "You gain no gold" stops every earning of gold and no refund, through one door (drawbacks slice 2, D1-8)
 
 **Affects:** the new stat `gold_gain` and `ACataclysmPlayerState::GoldAfterGain` (`Player/CataclysmPlayerState.h`, `Player/CataclysmPlayerState.cpp`); the new `UCataclysmGameInstance::EarnGoldFor` and `AddPickedUpGoldFor` (`Player/CataclysmGameInstance.h`, `Player/CataclysmGameInstance.cpp`); the merchant's sale, buy back and new `SalePayOf` (`Items/CataclysmMerchant.h`, `Items/CataclysmMerchant.cpp`); the Sell tab's words (`Interface/CataclysmMerchantLayout.h`, `Interface/CataclysmMerchantLayout.cpp`, `Interface/CataclysmMerchantWidget.cpp`); a clear's pay (`Dungeon/CataclysmDungeonGameMode.cpp`); the list of stats with no attribute (`Character/CataclysmPlayerClassStats.cpp`).
@@ -61,6 +169,107 @@ The pile test printed the debt in the Solo Self-Found case: 100 still owed with 
 - The day's income is checked at `EarnGoldFor`, not through the run's day hook. The hook passes the game instance as its world context, and a game instance a test makes has none. `tools/tests/test_gold_gain_reaches_every_earning.py` reads the hook's source and checks that it calls `EarnGoldFor`.
 - A worn item's row staying applied in the capital between walks needs a real row worn through the equipment component. That waits for the workbook slice.
 - The refund test calls `AddGoldFor`, the door every refund goes through. It does not drive the forge's or the merchant's refund path itself. The Python check confirms both of those still call `AddGoldFor` and not `EarnGoldFor`.
+
+---
+
+## 2026-12-18 — A skill knows when it is ready to use: the movement skill and the ultimate can use themselves, and a health loss can be counted per ready skill (new-code drawbacks slice 3)
+
+**Affects:** `UCataclysmAbilitySystemComponent` (`IsReadyToUse`, `CountSkillsReady`, `HoldsTheSlotThatUsesItself`,
+`SkillTrapMayBePlacedNow`, `SkillGadgetMayBePlacedNow`, `ApplyPoolAction`), `ACataclysmPlayerController`
+(`AutomaticUseIsAllowed`, `UseWhatUsesItselfWhenReady`, `PlayerTick`), `FCataclysmPoolAction` (`Scale`, `ScaleStep`,
+`ScaleMaxSteps`), `FCataclysmStatConditions::SkillsReady`, the scale `ECataclysmStatScale::PerSkillReady`
+(`skills_ready`), the pool-action builder in `CataclysmItem.cpp`, `tools/generate_datatables.py`
+(`refuse_skills_ready_off_a_timed_pool_action`, and a scale no longer refused on a pool action), and two stats with no
+attribute: `movement_skill_uses_itself_when_ready` and `ultimate_uses_itself_when_ready`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is three of them:
+- D1-4 "Your movement skill uses itself whenever it is ready";
+- D2-1 "Your ultimate uses itself as soon as it is ready";
+- D2-6 "Every 5 seconds you lose 1%-2% of your maximum health for each of your skills that is ready to use".
+
+**No workbook rows in this slice**, as in slice 1: each test gives the character the stat or the pool action by hand,
+and the rows of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "ready to use" means | A press would start a use of the skill now: the cost is covered, no cooldown runs, the slot is not locked or waiting a charge delay, no skill in use holds it, and the skill's own activation test passes. **Placing a trap or a gadget is a use; moving a gadget already placed is not.** So a trap slot is ready when its press would place a trap, through one check the press and the ready test share (`SkillTrapMayBePlacedNow`), and a gadget slot is ready when there is room to place a gadget. The same definition counts for D2-6's ready count | The coordinating session's ruling Q3, and its trap and gadget ruling of 2026-12-18, which accepted this slice's recommendation |
+| "Your skills" | The six skill slots: Heavy, Special, Support, Aura, Ultimate and Movement. The basic attack is never ready, because it is not one of your skills | Ruling Q1 |
+| A switched-on aura | Not ready: a press would switch it off, which starts no use | Ruling Q3 |
+| A skill refused as the same skill twice (D1-2, slice 1) | Not ready, so it neither uses itself nor counts for D2-6 | The ready test asks the skill's own activation test, which holds slice 1's refusal |
+| When a skill uses itself | Each frame, when the character holds the row, the slot is ready, and automatic use is allowed: in a dungeon, not paused, with no full screen open, alive and not stunned. The controller presses the slot's key for the player and lets it go on the next frame, so the use goes through the same path as a key press | Ruling Q2 |
+| Where the ready count is known | Only where a pool action scaled by `skills_ready` is applied (`ApplyPoolAction`). Whether a skill is ready asks its activation test, which asks the character's stats, which are judged against the conditions; counting the ready skills among the conditions would call itself without end. So `skills_ready` is refused by the generator on every row but a timed pool action | This slice's finding, reported to and accepted by the coordinating session, which ordered the refusal |
+| A scale on a pool action | Allowed in general now. The row's scale, step and cap are copied onto the pool action and the amount is multiplied by them as a stat's value is. Until this slice the generator refused a scale on a pool action because the game dropped it | The coordinating session's ruling Q-A, "yes, a scale on pool actions in general" |
+| D2-6's health loss | A loss of the maximum's share for each ready skill, every 5 seconds of a fight. It stops at 1 health: the test takes 400 from 150 and leaves 1 | The row's sentence. This slice adds no floor; the one the test measures was already in the game |
+
+### Evidence
+
+Measured on 2026-12-18 in the window the coordinating session gave. Every figure is a line the command printed.
+Slice 1 (`feat/drawbacks-use-record`, #3419) was merged into this branch first, so the window ran both slices'
+tests on one tree.
+
+- Build at `66c9e880f`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- The first narrow run, `python tools/unreal_build.py tests --prefix
+  "Cataclysm.ReadyAndAutoUse.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`, gave `51 tests performed, 48
+  succeeded, 3 failed`. All three failures were wrong expected values in the new tests, and no game code changed:
+  - the Demonic Whip has an aura, Conflagration, which is ready while it is off, so five skills were ready and not four;
+  - the mana costs this test character pays are below the costs `WeaponSkills.csv` states: Heavy 2.3, Special 2.8,
+    Support 7.6, Movement 4.3 and Ultimate 52.2 mana, read from `ManaCostFor` in the test's log;
+  - a Heavy after its own use is held by its swing's end time against the world's clock (`ASkillInUseBlocks`), even
+    once its ability is cancelled, so the repeat test cancels the use and moves the clock 10 seconds on.
+
+  The tests' `Describe` helper now logs each part of the ready check beside the assertions that depend on numbers.
+- The third narrow run, at `e77f188e7`: `51 tests performed, 51 succeeded, 0 failed` (the new group 8 of 8,
+  `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.NewCodeDrawbacks.` 6 of 6), and `Test saves: 0 written and
+  deleted, 0 left behind`.
+- The whole suite at `e77f188e7`: `Tests: 7801 tests performed, 7801 succeeded, 0 failed` and `Test saves: 1473
+  written and deleted, 0 left behind`. 7801 had been predicted, a figure derived rather than measured: 7779, itself
+  derived, + 6 (slice 1) + 8 (the affix rename) + 8 (this slice).
+
+Five guard proofs, run with `prove_cpp_guard` and the prefix `Cataclysm.ReadyAndAutoUse.`. Each changes a condition
+or a value. Each was PROVED: the tests named failed with the break in, and all 8 succeeded once the file was restored
+and rebuilt. Each matched the prediction sent before it ran. Two predictions were corrected before the proofs ran:
+the Fervour break became a multiplication, because adding 1 would have made every skill need Fervour, and the aura
+break was predicted to fail two tests, because the health-loss test counts Demonic's aura.
+
+| Break | Tests that failed with the break in |
+|---|---|
+| Automatic use allowed only outside a dungeon: `return !bInADungeon && !bPaused` | `ASkillMayUseItselfOnlyInADungeonUnpausedWithNoScreenOpenAliveAndNotStunned` |
+| A Fervour cost raised by 2% in `CheckCost`: `FervourCostFor(AbilitySystem) * 1.02f` | `TheUltimateUsesItselfAtFiftyFervourAndNotAtFortyNine` |
+| A switched-off aura counted not ready: `if (!Spec.IsActive() && Cast<UCataclysmAuraSkill>(Instance))` | `ASkillIsReadyWhenAPressWouldUseItNowAndTheBasicAttackNeverIs`, `ATimedHealthLossForEachReadySkillTakesItsShareTimesTheSkillsReadyAndCannotKill` |
+| The count a pool action is scaled by one short: `State.SkillsReady = CountSkillsReady() - 1;` | `ATimedHealthLossForEachReadySkillTakesItsShareTimesTheSkillsReadyAndCannotKill` |
+| A trap slot's ready answer inverted in `IsReadyToUse` only: `return !SkillTrapMayBePlacedNow(Slot);` | `ATrapSlotIsReadyWhenAPressWouldPlaceATrapAndNotOnceItsCooldownRuns` |
+
+Two Python guard proofs, run with `prove_guard` in a `git archive` copy of the branch:
+
+| Break | Tests that failed with the break in |
+|---|---|
+| The generator's refusal looking for another name: `if scale != "skills_ready_":` | `test_any_other_row_naming_it_is_refused` (both cases) and `test_the_refusal_names_the_one_kind_of_row_allowed`, in `test_skills_ready_only_on_a_timed_pool_action.py` |
+| The controller's frame calling the automatic use with the gate inverted: `UseWhatUsesItselfWhenReady(!AutomaticUseIsAllowed(` | `test_the_hook_runs_this_job` for that call, in `test_hooks_no_headless_test_can_drive_still_call_their_jobs.py` |
+
+The second matters because the Unreal tests call `UseWhatUsesItselfWhenReady` directly, and would still pass if the
+frame stopped calling it.
+
+### Not proved
+
+- **Nobody has played it.** Every check is an automated test, and no item can roll these drawbacks yet.
+- An automatic use being held back by slice 1's repeat refusal is not tested on its own. The movement skill and the
+  ultimate both have cooldowns, so straight after an automatic use only the cooldown shows. The test proves that the
+  ready test sees the refusal, and an automatic use and the ready count both go through the ready test.
+- The frame's own call is proved only by reading the source (the Python check above). No automation test runs
+  `PlayerTick` in a dungeon.
+- A gadget slot with room for a second gadget while one already stands is counted ready. Whether a press then places
+  a second gadget, rather than moving the first, is not tested.
+- The rows themselves do not exist yet. Each test gives the character the stat or the pool action directly.
+
+### Left for later
+
+- The workbook rows for the three drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks. That slice's generator run must accept a scale on a pool row (this slice removed the refusal) and keep
+  refusing `skills_ready` anywhere but a timed pool action. `skills_ready` leaves `BUILT_AHEAD_OF_THEIR_ROWS` in
+  `test_every_scale_source_has_a_row_or_is_listed_as_built_ahead.py` with that row.
 
 ---
 

@@ -13,6 +13,7 @@
 // dealt it. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 // For the kinds of stack this component keeps a count of. Issue #1002. The
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
@@ -6370,6 +6371,15 @@ public:
 	}
 
 	/**
+	 * Heals held back by "Healing you receive arrives over 4 seconds instead of at once" and not yet paid: added by
+	 * `UCataclysmRegeneration::TopUp`, paid and replaced by `UCataclysmRegeneration::PayDelayedHealsStep`. The new-code
+	 * drawbacks' slice 4, 2026-12-18.
+	 */
+	const TArray<FCataclysmDelayedHeal>& GetDelayedHeals() const { return DelayedHeals; }
+	void AddDelayedHeal(const FCataclysmDelayedHeal& Heal) { DelayedHeals.Add(Heal); }
+	void SetDelayedHeals(TArray<FCataclysmDelayedHeal>&& Heals) { DelayedHeals = MoveTemp(Heals); }
+
+	/**
 	 * How long this character has been leeching without a break, in seconds, or
 	 * nought when it is not leeching or there is no world. Ruled 2026-10-07.
 	 *
@@ -6535,6 +6545,41 @@ public:
 	 * Heavy repeats once per use time and not as soon as its blow has landed. A movement skill and an aura never ask.
 	 */
 	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/**
+	 * WHETHER THE SKILL IN `Slot` IS READY TO USE: a press of its key would start a use now. The one test of "ready" for
+	 * the new-code drawbacks' slice 3 (2026-12-18): "Your movement skill uses itself whenever it is ready" (D1-4), "Your
+	 * ultimate uses itself as soon as it is ready" (D2-1), and "for each of your skills that is ready to use" (D2-6).
+	 * Ruled by the coordinating session (Q3): every slot but the basic attack (Q1), by the test a press meets.
+	 *
+	 * For a skill pressed as a skill, that is its own `CanActivateAbility` -- cost, Fervour, cooldown and charges, the
+	 * lock, a stun -- outside its charge delay, with no use of another skill keeping the press waiting
+	 * (`ASkillInUseBlocks`, which a movement skill and an aura never ask, as `ProcessAbilityInput` decides it). AN AURA
+	 * THAT IS SWITCHED ON IS NOT READY: a press would switch it off rather than use it.
+	 *
+	 * A SLOT MADE INTO A SKILL TRAP OR A SKILL GADGET is pressed without activating its skill, so it is asked what its
+	 * own press asks (`SkillTrapMayBePlacedNow`, `SkillGadgetMayBePlacedNow`).
+	 */
+	/**
+	 * The flags of "Your movement skill uses itself whenever it is ready, toward where you aim" (D1-4) and "Your
+	 * ultimate uses itself as soon as it is ready" (D2-1). No gameplay attribute; flat 1 holds each. Read by
+	 * `ACataclysmPlayerController::UseWhatUsesItselfWhenReady` through `HoldsTheSlotThatUsesItself`.
+	 */
+	static const TCHAR* MovementSkillUsesItselfStat;
+	static const TCHAR* UltimateUsesItselfStat;
+
+	/** Whether the character holds the flag that makes `Slot` (the movement skill or the ultimate) use itself when ready. */
+	bool HoldsTheSlotThatUsesItself(ECataclysmAbilitySlot Slot) const;
+
+	bool IsReadyToUse(ECataclysmAbilitySlot Slot) const;
+
+	/**
+	 * How many slots `IsReadyToUse` answers yes for: the count of the scale `skills_ready`. NOT FILLED BY
+	 * `CurrentConditions`, because `IsReadyToUse` asks `CanActivateAbility`, which asks stats, which build the
+	 * conditions: it would call itself without end. `ApplyPoolAction` fills it for a pool action of that scale, the one
+	 * kind of row the generator lets name it.
+	 */
+	int32 CountSkillsReady() const;
 
 	/**
 	 * Whether a press of `Pressing` waits for its own swing to end: a skill other than the basic attack with no cooldown,
@@ -6818,6 +6863,13 @@ public:
 	 */
 	bool PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt = nullptr);
 
+	/**
+	 * Whether a press of `Slot`, made into a skill gadget, would place a gadget now: the character is here and alive and
+	 * has room to reserve one. A press with no room MOVES the gadgets already placed, which is not a use of the skill,
+	 * so `IsReadyToUse` does not count it (the new-code drawbacks' slice 3, 2026-12-18).
+	 */
+	bool SkillGadgetMayBePlacedNow(ECataclysmAbilitySlot Slot) const;
+
 	/** The seconds before `Slot`'s next move may be made, or nought (G3 revised). */
 	float SkillGadgetMoveSecondsLeft(ECataclysmAbilitySlot Slot) const;
 
@@ -6920,6 +6972,14 @@ public:
 	 * ON THE AUTHORITY ONLY, as the skill gadget's press.
 	 */
 	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag);
+
+	/**
+	 * Whether a press of `Slot`, made into a skill trap, would place a trap now: every question
+	 * `PressOfASkillTrapSlot` asks before it places -- the lock, the charge delay, the cooldown, the cost, the basic
+	 * attack's own clock and a cooldown-free skill's use time. Moved out of the press on 2026-12-18 so `IsReadyToUse`
+	 * asks the same questions (the new-code drawbacks' slice 3).
+	 */
+	bool SkillTrapMayBePlacedNow(ECataclysmAbilitySlot Slot) const;
 
 	/** The key of a slot is up: its next press may place a trap again. Called by `AbilityInputTagReleased`. */
 	void ReleaseOfASkillTrapSlot(const FGameplayTag& SlotTag);
@@ -7960,6 +8020,9 @@ protected:
 	 * bookkeeping.
 	 */
 	TArray<FCataclysmLeechPayment> LeechPayments;
+
+	/** Heals held back and not yet paid. See `GetDelayedHeals`. Not replicated, as the leech list is not. */
+	TArray<FCataclysmDelayedHeal> DelayedHeals;
 
 	/**
 	 * When the unbroken leeching began, in world seconds, or -1 while no
