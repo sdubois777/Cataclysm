@@ -20,7 +20,6 @@
 #include "Items/CataclysmForge.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmItem.h"
-#include "Items/CataclysmItemModifiers.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
