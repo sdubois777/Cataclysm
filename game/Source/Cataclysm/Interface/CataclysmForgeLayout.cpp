@@ -185,7 +185,8 @@ FString UCataclysmForgeLayout::FamilyHeading(ECataclysmCraftFamily Family)
 	case ECataclysmCraftFamily::Dismantle:
 		return TEXT("DISMANTLE");
 	case ECataclysmCraftFamily::Learned:
-		return TEXT("LEARNED");
+		// THE LEARNED TAB'S RIGHT COLUMN is the enchantments learned (`5_learned.png`); its affixes are in the middle.
+		return TEXT("ENCHANTMENTS LEARNED");
 	case ECataclysmCraftFamily::ItemLevel:
 	default:
 		return TEXT("ITEM LEVEL");
@@ -199,11 +200,12 @@ FString UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily Family
 	{
 		return TEXT("You hold no upgrade stones or gems the forge can combine.");
 	}
-	// LEARNED NEEDS NO PIECE EITHER, and is empty whatever is chosen, because the screen does not list what has been
-	// learned yet (dismantling teaches since crafting slice 3, issue #2919; the list is the screen session's next work).
+	// LEARNED NEEDS NO PIECE EITHER. Its right column is the enchantments learned, which the game cannot teach yet: the
+	// affixes learned are listed in the middle column (`LearnedAffixLinesFor`), and the enchantments are listed here
+	// once learning them lands (the coordinating session, 2026-12-17).
 	if (Family == ECataclysmCraftFamily::Learned)
 	{
-		return TEXT("Dismantling a piece teaches you its affixes. The list of what you have learned is not shown here yet.");
+		return TEXT("Learned enchantments are listed here once the game can teach them.");
 	}
 	if (!bHasChosen)
 	{
@@ -1117,4 +1119,87 @@ FCataclysmCraftCard UCataclysmForgeLayout::CardFor(const FCataclysmItem& Item, i
 							bEmpty ? FString(TEXT("empty")) : FString(TEXT("filled"))));
 	}
 	return Card;
+}
+
+// ---- The Learned tab, `5_learned.png`.
+
+namespace CataclysmLearnedTab
+{
+	const TCHAR* const SlotButtonPrefix = TEXT("LearnedSlot_");
+}
+
+TArray<FString> UCataclysmForgeLayout::LearnedSlotsFor(const TArray<FCataclysmLearnedAffix>& Affixes)
+{
+	TArray<FString> Slots;
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		for (const FString& Slot : Affix.Slots)
+		{
+			if (!Slot.IsEmpty())
+			{
+				Slots.AddUnique(Slot);
+			}
+		}
+	}
+	return Slots;
+}
+
+FName UCataclysmForgeLayout::LearnedSlotButtonNameFor(const FString& Slot)
+{
+	return FName(FString(CataclysmLearnedTab::SlotButtonPrefix) + Slot);
+}
+
+bool UCataclysmForgeLayout::LearnedSlotForButton(FName ButtonName, FString& OutSlot)
+{
+	const FString Name = ButtonName.ToString();
+	if (!Name.StartsWith(CataclysmLearnedTab::SlotButtonPrefix, ESearchCase::CaseSensitive))
+	{
+		return false;
+	}
+	OutSlot = Name.RightChop(FCString::Strlen(CataclysmLearnedTab::SlotButtonPrefix));
+	return !OutSlot.IsEmpty();
+}
+
+FString UCataclysmForgeLayout::LearnedSlotsHeading()
+{
+	return TEXT("SHOW AFFIXES FOR");
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeLayout::LearnedAffixLinesFor(const TArray<FCataclysmLearnedAffix>& Affixes,
+																		 const FString& Slot)
+{
+	TArray<FCataclysmCraftLine> Lines;
+	FCataclysmCraftLine& Heading = Lines.AddDefaulted_GetRef();
+	Heading.Kind = ECataclysmCraftLineKind::Heading;
+	Heading.Left = FString::Printf(TEXT("AFFIXES (KNOWN TIER OF %d)"), UCataclysmItemValues::MaxAffixTier);
+	for (const FCataclysmLearnedAffix& Affix : Affixes)
+	{
+		if (!Affix.Slots.Contains(Slot))
+		{
+			continue;
+		}
+		FCataclysmCraftLine& Each = Lines.AddDefaulted_GetRef();
+		Each.Left = Affix.Name;
+		if (Affix.KnownTier > 0)
+		{
+			Each.Kind = ECataclysmCraftLineKind::Tier;
+			Each.Tier = FMath::Min(Affix.KnownTier, UCataclysmItemValues::MaxAffixTier);
+		}
+		else
+		{
+			Each.Kind = ECataclysmCraftLineKind::Unlearned;
+			Each.Right = LearnedNote();
+		}
+	}
+	return Lines;
+}
+
+FString UCataclysmForgeLayout::LearnedNote()
+{
+	return TEXT("dismantle a piece that has it");
+}
+
+FString UCataclysmForgeLayout::LearnedFooter()
+{
+	return TEXT("What you learn is kept for this lethality mode. A Solo Self-Found character keeps its own.");
 }

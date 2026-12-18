@@ -50,6 +50,8 @@ namespace CataclysmCraftingLook
 	/** The mocks' `.ench` and `.neg`: an enchantment's benefit and its drawback on the item card. Slice 2a. */
 	inline const TCHAR* EnchantmentHex = TEXT("9FC3E0");
 	inline const TCHAR* DrawbackHex = TEXT("C98A80");
+	// An empty pip of a learned affix's known tier, the Learned tab's (`5_learned.png`), measured from the mock.
+	inline const TCHAR* PipEmptyHex = TEXT("3A424C");
 
 	inline FLinearColor Panel() { return UCataclysmInventoryScreen::PanelColour(); }
 	inline FLinearColor Edge() { return UCataclysmCombatOverlay::ColourFromHex(UCataclysmInventoryScreen::PanelEdgeHex); }
@@ -61,6 +63,7 @@ namespace CataclysmCraftingLook
 	inline FLinearColor Heading() { return Grey(); }
 	inline FLinearColor Enchantment() { return UCataclysmCombatOverlay::ColourFromHex(EnchantmentHex); }
 	inline FLinearColor Drawback() { return UCataclysmCombatOverlay::ColourFromHex(DrawbackHex); }
+	inline FLinearColor PipEmpty() { return UCataclysmCombatOverlay::ColourFromHex(PipEmptyHex); }
 
 	inline float Points(float Px) { return Px * PxToPoints; }
 }

@@ -39,6 +39,10 @@ enum class ECataclysmCraftLineKind : uint8
 	Line,
 	/** An enchantment: its benefit at the left in the enchantment colour, its drawback at the right in the drawback's. */
 	Enchantment,
+	/** A learned affix on the Learned tab: its name at the left, its known tier at the right as seven pips, `Tier` filled. */
+	Tier,
+	/** An affix not learned, on the Learned tab: its name greyed at the left, and at the right how it is learned. */
+	Unlearned,
 };
 
 /** One line of the item card, the mocks' `.card .head` and `.card .row`. */
@@ -47,6 +51,8 @@ struct FCataclysmCraftLine
 	ECataclysmCraftLineKind Kind = ECataclysmCraftLineKind::Line;
 	FString Left;
 	FString Right;
+	/** For a `Tier` line, the known tier, 1 to 7: how many of its seven pips are filled. 0 for every other kind. */
+	int32 Tier = 0;
 };
 
 /** The item card, the mocks' `.card`: the piece's name in its rarity's colour, a grey line under it, and its sections. */
@@ -281,6 +287,37 @@ public:
 	 */
 	static FCataclysmCraftCard CardFor(const FCataclysmItem& Item, int32 MaxSockets, const UDataTable* PositiveTable,
 									   const UDataTable* NegativeTable);
+
+	//~ THE LEARNED TAB, the approved mocks' `5_learned.png`: the item slots at the left, the chosen slot's affixes with
+	//  their known tier in the middle, the enchantments learned at the right. Filled once dismantling could teach
+	//  (crafting slice 3, issue #2919); the coordinating session's acceptance of the plan, 2026-12-17.
+
+	/** The item slots the affix table names, each once, in the order the table first names them. */
+	static TArray<FString> LearnedSlotsFor(const TArray<FCataclysmLearnedAffix>& Affixes);
+
+	/** The pieces column's button for the item slot `Slot` on the Learned tab, "LearnedSlot_Chest", and back. */
+	static FName LearnedSlotButtonNameFor(const FString& Slot);
+	static bool LearnedSlotForButton(FName ButtonName, FString& OutSlot);
+
+	/** The pieces column's heading on the Learned tab, "SHOW AFFIXES FOR". */
+	static FString LearnedSlotsHeading();
+
+	/**
+	 * The Learned tab's middle column for the item slot `Slot`: the heading "AFFIXES (KNOWN TIER OF 7)", then one line
+	 * per affix that may appear on that slot, in the table's order. A learned one is a `Tier` line, its known tier's
+	 * pips filled; one not learned is an `Unlearned` line saying how it is learned (`LearnedNote`).
+	 */
+	static TArray<FCataclysmCraftLine> LearnedAffixLinesFor(const TArray<FCataclysmLearnedAffix>& Affixes,
+															const FString& Slot);
+
+	/** What an affix not learned says at its right: "dismantle a piece that has it". */
+	static FString LearnedNote();
+
+	/**
+	 * The words under the Learned tab's columns, where what is learned is kept: each lethality mode's account record,
+	 * and a Solo Self-Found character's own record (`UCataclysmGameInstance::LearnedAffixTiersBy`).
+	 */
+	static FString LearnedFooter();
 
 	/** A piece's button: "Worn, Necklace: Quality Torc of Warding +2" or "Carried: Everyday Gloves +0". */
 	static FString LabelFor(const FCataclysmItem& Item, const FCataclysmForgeTarget& Target);
