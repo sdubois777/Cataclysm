@@ -380,6 +380,10 @@ def make_craft_piece():
     # slice 2a capture showed each piece as a short box in the middle of the column.
     stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON: the generator never set this slot, so it kept the engine's default padding, which
+    # Cataclysm.ForgeMockMatch.EveryScrollingListEndsItsTextAnInsetBeforeTheScrollBar read as 4 on the right. That held
+    # the chosen piece's ground 4 short of the scroll bar (window run 5 at 3ae2c22cd, 2026-12-18).
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
     ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
     ground.set_editor_property("background", framed("lift", "edge", spec.PIECE_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
