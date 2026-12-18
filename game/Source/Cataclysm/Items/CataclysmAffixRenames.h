@@ -17,9 +17,9 @@ class UStruct;
  * affix name is stored are not structs: the learned affixes are a map's keys, and a loot filter rule's affixes are a
  * list of names.
  *
- * ONE STEP, NEVER A CHAIN. Every old name maps straight to a current row.
- * `tools/tests/test_every_affix_alias_points_at_a_current_row.py` parses `Aliases()` and refuses a target that is not a
- * current row of `game/Data/Affixes.csv`, a target that is also an old name, and an old name that is still a row.
+ * ONE STEP, NEVER A CHAIN. Every old name maps straight to a current row of `game/Data/Affixes.csv`. A Python check
+ * that parses `Aliases()` and refuses a target that is not a current row, a target that is also an old name, and an old
+ * name that is still a row lands with the workbook rename, because the new row does not exist before it.
  */
 class CATACLYSM_API FCataclysmAffixRenames
 {
