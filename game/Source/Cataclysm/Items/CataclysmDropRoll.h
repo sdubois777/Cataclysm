@@ -1196,12 +1196,10 @@ public:
 	 * A drawback for a benefit of weight `BenefitWeight`: one untaken row from weight 1 up to the benefit's weight,
 	 * each weighed by `Weights` (`EnchantmentRowDrawWeight`). Both the drop and the two crafts draw it here.
 	 *
-	 * THE NEAREST BAND WITH ONE LEFT WHEN NONE AT OR BELOW IS (the coordinating session's ruling of 2026-12-17, Q4 of
-	 * slot-specific enchantments). A weapon has 2 weight 1 drawbacks, so a fourth pair on it may find none left at or
-	 * below a weight 1 benefit. Rather than leave the benefit unpaid, the drawback comes from the lowest band above the
-	 * benefit's that has one left, and the log says which.
+	 * NEVER ABOVE THE BENEFIT'S WEIGHT: "A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH" (the owner,
+	 * 2026-09-07), with no exception. `RollEnchantments` offers a benefit only while a drawback at or below it is left.
 	 *
-	 * @return NAME_None when no untaken drawback is left in any band
+	 * @return NAME_None when no untaken drawback is left from weight 1 up to the benefit's
 	 */
 	static FName DrawDrawbackFor(int32 BenefitWeight, const TArray<TArray<FName>>& NegativesByWeight,
 								 const TMap<FName, float>& Weights, const TSet<FName>& Taken, const FString& Slot,
@@ -1252,7 +1250,7 @@ public:
 	 * EACH ROW BY ITS OWN WEIGHT, since slot-specific enchantments (2026-12-17): one draw across every untaken benefit
 	 * row, each weighed by `EnchantmentRowDrawWeight`, and a set weighed as one weight 1 row. The band is the drawn
 	 * row's, not drawn first. The drawback is drawn the same way from weight 1 up to the benefit's weight
-	 * (`DrawDrawbackFor`), and from the nearest band with one left when none is.
+	 * (`DrawDrawbackFor`), and an ordinary benefit is offered only while a drawback at or below its weight is left.
 	 *
 	 * SKILL-SPECIFIC ROWS BY WHAT THE ITEM FAVOURS (issue #2882): `Favoured` decides which skill rows are candidates and
 	 * how much their weight is multiplied (`EnchantmentRowWeightOn`).
@@ -1284,8 +1282,7 @@ public:
 	 *
 	 * THE SAME RULE AS `RollEnchantments`' DRAWBACK (`DrawDrawbackFor`): a row from weight 1 up to the kept positive's
 	 * weight, each by its own weight, so the new negative is never milder than the positive it pays for ("A NEGATIVE IS
-	 * NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07) unless no negative at or below is left,
-	 * when it comes from the nearest band with one. It may be harsher, as a drop's may.
+	 * NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07). It may be harsher, as a drop's may.
 	 *
 	 * NEVER THE SAME NEGATIVE AGAIN (Q18), AND NEVER ONE THE PIECE CARRIES ELSEWHERE: every negative on the piece,
 	 * the one replaced included, counts as taken, so neither half repeats on one piece, as `RollEnchantments` keeps.
@@ -1297,7 +1294,7 @@ public:
 	 * false for a positive that is a set's row; `UCataclysmForge::ChangeNegativeOf` refuses it first.
 	 *
 	 * @return false when a table is missing, there is no such pair, its positive is not in the table or is a set's, or
-	 *         no untaken negative is left in any band
+	 *         no untaken negative is left from weight 1 up to the positive's
 	 */
 	static bool DrawReplacementNegative(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 										const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,
@@ -1306,12 +1303,12 @@ public:
 	/**
 	 * A negative for the benefit row `Positive` on a piece of `Slot` holding `OnThePiece`, under the weight rule the drop
 	 * draws by (`DrawDrawbackFor`): a row from weight 1 up to the positive's weight, each by its own weight
-	 * (`EnchantmentRowDrawWeight`), or from the nearest band with one left. Every negative on the piece counts as taken. ONE RULE FOR TWO CRAFTS: `DrawReplacementNegative` calls it for the Change Enchantment
-	 * Negative, and the chosen-enchantment craft (crafting slice 4, issue #2919: "the drawback is drawn as a drop draws
+	 * (`EnchantmentRowDrawWeight`). Every negative on the piece counts as taken. ONE RULE FOR TWO CRAFTS:
+	 * `DrawReplacementNegative` calls it for the Change Enchantment Negative, and the chosen-enchantment craft (crafting slice 4, issue #2919: "the drawback is drawn as a drop draws
 	 * it") for its pair. It reads only `Stream`; the caller rolls the values.
 	 *
 	 * @return NAME_None when a table is missing, the positive is not in it or is a set's, its weight is not a whole 1 to
-	 *         4, or no untaken negative is left in any band
+	 *         4, or no untaken negative is left from weight 1 up to the positive's
 	 */
 	static FName DrawNegativeFor(const UDataTable* PositiveTable, const UDataTable* NegativeTable, FName Positive,
 								 const FString& Slot, const TArray<FCataclysmRolledEnchantment>& OnThePiece,

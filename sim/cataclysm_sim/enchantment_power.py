@@ -410,16 +410,11 @@ class Draw:
 
 def drawback_options(rows: tuple[Row, ...], slot: str, per_band: dict[int, int], benefit_weight: int,
                      favoured: tuple[tuple[str, str], ...] = FAVOURED) -> tuple[tuple[Row, float], ...]:
-    """`DrawDrawbackFor`: the drawbacks from weight 1 up to the benefit's, each by its draw weight, or the nearest band
-    above with one when none is; with the chance of each. The game also skips a row already on the piece, which this
-    module's independent pairs do not model."""
+    """`DrawDrawbackFor`: the drawbacks from weight 1 up to the benefit's and no further ("A NEGATIVE IS NEVER MILDER
+    THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07), each by its draw weight, with the chance of each. The
+    game also skips a row already on the piece, which this module's independent pairs do not model."""
     weighed = [(row, row_draw_weight(row, slot, per_band, favoured)) for row in rows]
-    weighed = [(row, w) for row, w in weighed if w > 0]
-    chosen = [(row, w) for row, w in weighed if row.weight <= benefit_weight]
-    for band in sorted(b for b in BAND_ODDS if b > benefit_weight):
-        if chosen:
-            break
-        chosen = [(row, w) for row, w in weighed if row.weight == band]
+    chosen = [(row, w) for row, w in weighed if w > 0 and row.weight <= benefit_weight]
     total = sum(w for _, w in chosen)
     return tuple((row, w / total) for row, w in chosen) if total else ()
 
@@ -436,11 +431,11 @@ def draw_on(slot: str, pool: Pool, favoured: tuple[tuple[str, str], ...] = FAVOU
     per_positive = rows_per_band(pool.positives, every_set(pool))
     per_negative = rows_per_band(pool.negatives)
     drawbacks_for = {band: drawback_options(pool.negatives, slot, per_negative, band, favoured) for band in BAND_ODDS}
-    any_drawback = any(drawbacks_for[band] for band in BAND_ODDS)
+    # AN ORDINARY BENEFIT IS OFFERED ONLY WHILE A DRAWBACK AT OR BELOW ITS WEIGHT IS LEFT, as `RollEnchantments` keeps.
     benefits = [(row, row_draw_weight(row, slot, per_positive, favoured)) for row in pool.positives]
-    benefits = [(row, w) for row, w in benefits if w > 0] if any_drawback else []
+    benefits = [(row, w) for row, w in benefits if w > 0 and drawbacks_for.get(row.weight)]
     extra = {band: BAND_ODDS[band] / per_positive[band] * mass
-             for band, mass in (extra_skill_mass or {}).items() if per_positive.get(band) and any_drawback}
+             for band, mass in (extra_skill_mass or {}).items() if per_positive.get(band) and drawbacks_for.get(band)}
     set_mass = sets_offered(pool, slot) * (BAND_ODDS[min(BAND_ODDS)] / per_positive[min(BAND_ODDS)]
                                            if per_positive[min(BAND_ODDS)] else 0.0)
     total = sum(w for _, w in benefits) + set_mass + sum(extra.values())

@@ -131,6 +131,23 @@ class TestTheAnyGemSocket:
             assert edit.same(edit.find_tags_cell(ws, column, text).value, new), text
 
 
+class TestTheFloorSlots:
+    """`FLOOR_SLOTS` adds slots to named weight 1 drawbacks so every slot holds four (the coordinating session,
+    2026-12-17). A renamed row would drop out of it without the generator noticing, so each name is checked here."""
+
+    @pytest.mark.parametrize("name", sorted(es.FLOOR_SLOTS))
+    def test_each_named_row_is_a_weight_1_drawback_that_holds_its_added_slots(self, rows, name):
+        found = [row for row in rows["EnchantmentsNegative"] if row["Name"] == name]
+        assert len(found) == 1, f"FLOOR_SLOTS names {name}, and the drawback table holds {len(found)} rows of that name"
+        assert float(found[0]["Weight"]) == 1.0, f"{name} is weight {found[0]['Weight']}, not a weight 1 drawback"
+        assert set(es.FLOOR_SLOTS[name]) <= slots_of(found[0]), f"{name} rolls on {sorted(slots_of(found[0]))}"
+
+    def test_the_no_mana_drawback_rolls_where_mana_does_and_on_weapon_and_gloves(self, rows):
+        """A control on the addition: its own rule gives it the mana slots, and FLOOR_SLOTS adds the two."""
+        row = one_row(rows, "EnchantmentsNegative", "Your maximum mana is reduced to zero")
+        assert slots_of(row) == set(es.GROUPS["MANA"]) | {"Weapon", "Gloves"}
+
+
 def tables_with(row: dict, slots=es.GEAR_SLOTS) -> dict[str, list[dict]]:
     return {"EnchantmentsPositive": [row], "EnchantmentsNegative": [], "EnchantmentEffects": [],
             "Affixes": [], "ItemBases": [{"Slot": s} for s in slots]}

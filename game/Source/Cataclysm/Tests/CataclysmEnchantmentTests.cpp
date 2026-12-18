@@ -1185,13 +1185,6 @@ bool FCataclysmEnchantmentDrawbackIsNeverMilder::RunTest(const FString&)
 	// be at or below the benefit's. Weight 1 benefit takes a weight 1 drawback
 	// only; weight 4 takes anything.
 	//
-	// ONE RULED EXCEPTION THESE DRAWS DO NOT REACH. Since 2026-12-17 a drawback
-	// comes from the nearest band above when none at or below is left (Q4 of
-	// slot-specific enchantments; `ADrawbackComesFromTheNearestBand...` tests
-	// it). A weapon holds 2 ordinary weight 1 drawbacks and gloves 3, so that
-	// needs three or four ordinary weight 1 benefits on one piece, about 0.6% a
-	// pair on a weapon: these seeded draws never come close.
-	//
 	// THIS IS THE TEST THE INDEPENDENT DRAW COULD NOT PASS. The two halves used
 	// to be drawn on their own tables with nothing relating them, so a weight 1
 	// benefit came with a milder drawback 99.2% of the time -- this fails on the
@@ -1637,16 +1630,71 @@ bool FCataclysmEnchantmentRowsFollowTheLadderOnEverySlot::RunTest(const FString&
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentDrawbackFromTheNearestBand,
-	"Cataclysm.Enchantments.ADrawbackComesFromTheNearestBandWithOneLeftOnlyWhenNoneAtOrBelowIs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentEverySlotPaysForEveryPair,
+	"Cataclysm.Enchantments.EverySlotHoldsAsManyDrawbacksAtOrBelowEachWeightAsAPieceHasPairs",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Q4 OF SLOT-SPECIFIC ENCHANTMENTS (2026-12-17). One drawback per band, A to D for weights 1 to 4, each weighing 1. For a
- * weight 1 benefit with A untaken, 200 seeds all draw A: the floor holds. With A taken, all draw B, the nearest band
- * with one left, and never C or D. With A and B taken, all draw C. With all four taken, none.
+ * A DROP OFFERS A BENEFIT ONLY WHILE A DRAWBACK AT OR BELOW ITS WEIGHT IS LEFT ("A NEGATIVE IS NEVER MILDER THAN THE
+ * POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07). So on each of the eleven gear slots, for each weight 1 to 4, the
+ * drawbacks a drop can draw there at or below that weight must number at least the pairs a Cataclysmic piece holds
+ * (`UCataclysmItemValues::EnchantmentsFor`), or a fourth pair of that weight could not be offered. The coordinating
+ * session ruled this on 2026-12-17 for slot-specific enchantments. Prints "DRAWBACK FLOOR <slot>" with the four counts.
+ * `tools/tests/test_enchantment_weight_row_counts.py` checks the generated table the same way.
  */
-bool FCataclysmEnchantmentDrawbackFromTheNearestBand::RunTest(const FString&)
+bool FCataclysmEnchantmentEverySlotPaysForEveryPair::RunTest(const FString&)
+{
+	using namespace CataclysmEnchantmentTest;
+	UDataTable* Negative = Negatives();
+	if (!Negative)
+	{
+		AddError(TEXT("Could not load the drawback table from game/Data/."));
+		return false;
+	}
+	const int32 Pairs = UCataclysmItemValues::EnchantmentsFor(ECataclysmRarity::Cataclysmic);
+	TestEqual(TEXT("a Cataclysmic piece holds four pairs"), Pairs, 4);
+
+	const TCHAR* Slots[] = {TEXT("Weapon"), TEXT("Head"), TEXT("Chest"), TEXT("Shoulders"), TEXT("Gloves"), TEXT("Pants"),
+							TEXT("Boots"), TEXT("Belt"), TEXT("Ring"), TEXT("Necklace"), TEXT("Relic")};
+	int32 Checked = 0;
+	for (const TCHAR* Slot : Slots)
+	{
+		TArray<TArray<FName>> ByWeight;
+		FDrop::EnchantmentCandidatesByWeight(Negative, Slot, ByWeight);
+		TArray<int32> AtOrBelow;
+		int32 Running = 0;
+		for (const TArray<FName>& Band : ByWeight)
+		{
+			Running += Band.Num();
+			AtOrBelow.Add(Running);
+		}
+		AddInfo(FString::Printf(TEXT("DRAWBACK FLOOR %s: at or below weight 1:%d 2:%d 3:%d 4:%d"), Slot,
+								AtOrBelow.IsValidIndex(0) ? AtOrBelow[0] : -1, AtOrBelow.IsValidIndex(1) ? AtOrBelow[1] : -1,
+								AtOrBelow.IsValidIndex(2) ? AtOrBelow[2] : -1, AtOrBelow.IsValidIndex(3) ? AtOrBelow[3] : -1));
+		TestEqual(FString::Printf(TEXT("a %s's drawbacks are read in four weights"), Slot), AtOrBelow.Num(), 4);
+		for (int32 Band = 0; Band < AtOrBelow.Num(); ++Band)
+		{
+			TestTrue(FString::Printf(TEXT("a %s holds at least %d drawbacks at or below weight %d (it holds %d)"), Slot,
+									 Pairs, Band + 1, AtOrBelow[Band]),
+					 AtOrBelow[Band] >= Pairs);
+			++Checked;
+		}
+	}
+	TestEqual(TEXT("counts checked"), Checked, 11 * 4);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnchantmentDrawbackNeverAboveItsBenefit,
+	"Cataclysm.Enchantments.ADrawbackIsNeverDrawnAboveItsBenefitEvenWhenNoneAtOrBelowIsLeft",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE FLOOR HAS NO EXCEPTION (the owner, 2026-09-07). One drawback per weight, A to D for weights 1 to 4, each weighing
+ * 1. For a weight 1 benefit, 200 seeds all draw A while A is untaken, and with A taken all draw nothing: never B, C or
+ * D. A weight 3 benefit never draws D. The real tables never run a slot this low (the test above); this is the rule
+ * itself, which no real-table draw reaches.
+ */
+bool FCataclysmEnchantmentDrawbackNeverAboveItsBenefit::RunTest(const FString&)
 {
 	using FDrop = UCataclysmDropRoll;
 	const FName A(TEXT("A"));
@@ -1656,29 +1704,27 @@ bool FCataclysmEnchantmentDrawbackFromTheNearestBand::RunTest(const FString&)
 	const TArray<TArray<FName>> ByWeight = {{A}, {B}, {C}, {D}};
 	const TMap<FName, float> Weights = {{A, 1.0f}, {B, 1.0f}, {C, 1.0f}, {D, 1.0f}};
 
-	auto DrawnFor = [&](const TSet<FName>& Taken, FName Expected, const TCHAR* What)
+	auto DrawnFor = [&](int32 BenefitWeight, const TSet<FName>& Taken, FName Expected, const TCHAR* What)
 	{
 		int32 Matched = 0;
 		for (int32 Seed = 1; Seed <= 200; ++Seed)
 		{
 			FRandomStream Stream(Seed);
-			Matched += FDrop::DrawDrawbackFor(1, ByWeight, Weights, Taken, TEXT("Weapon"), Stream) == Expected ? 1 : 0;
+			Matched += FDrop::DrawDrawbackFor(BenefitWeight, ByWeight, Weights, Taken, TEXT("Weapon"), Stream) == Expected
+				? 1 : 0;
 		}
 		TestEqual(What, Matched, 200);
 	};
-	DrawnFor({}, A, TEXT("with weight 1 left, a weight 1 benefit always takes it"));
-	DrawnFor({A}, B, TEXT("with weight 1 taken, it takes weight 2, the nearest band"));
-	DrawnFor({A, B}, C, TEXT("with weights 1 and 2 taken, it takes weight 3"));
-	DrawnFor({A, B, C, D}, NAME_None, TEXT("with every band taken, there is nothing to draw"));
+	DrawnFor(1, {}, A, TEXT("with weight 1 left, a weight 1 benefit always takes it"));
+	DrawnFor(1, {A}, NAME_None, TEXT("with weight 1 taken, a weight 1 benefit draws nothing, never a milder drawback"));
 
-	// AND A WEIGHT 3 BENEFIT DRAWS FROM BANDS 1 TO 3 ONLY: never D while anything at or below is left.
 	int32 Fourth = 0;
 	for (int32 Seed = 1; Seed <= 200; ++Seed)
 	{
 		FRandomStream Stream(Seed);
 		Fourth += FDrop::DrawDrawbackFor(3, ByWeight, Weights, {}, TEXT("Weapon"), Stream) == D ? 1 : 0;
 	}
-	TestEqual(TEXT("a weight 3 benefit never takes a weight 4 drawback while one at or below is left"), Fourth, 0);
+	TestEqual(TEXT("a weight 3 benefit never takes a weight 4 drawback"), Fourth, 0);
 	return true;
 }
 

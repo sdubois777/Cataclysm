@@ -22,6 +22,11 @@ placed by the first rule below that reaches it:
   R4b its first effect is an action with no stat, in ACTION_FAMILY.
   R5  its tags: the first family in TAG_ORDER it carries.
 
+  Then FLOOR_SLOTS adds slots to a few named drawbacks, so every slot holds at least four weight 1 drawbacks, as many
+  as a piece holds pairs (the coordinating session, 2026-12-17). A benefit is offered only while a drawback at or below
+  its weight is left ("A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07), so a
+  slot with fewer could not offer a fourth weight 1 benefit. Each addition is a drawback that hurts what the slot does.
+
 A set row is left alone: a set's pair rolls where its set is offered (ruled 2026-12-17, "sets stay as they are").
 
 A ROW NO RULE PLACES IS REFUSED. Before this module such a row rolled on every slot without anyone deciding it should;
@@ -144,6 +149,13 @@ TAG_ORDER: tuple[tuple[str, str], ...] = (
 
 ENCHANTMENT_TABLES = ("EnchantmentsPositive", "EnchantmentsNegative")
 
+#: Slots added to a weight 1 drawback after its rule places it, so every slot holds four (see the module's docstring).
+#: "Your maximum mana is reduced to zero" stops Heavy, Special, Support, Ultimate and movement skills, which all cost
+#: mana, so it hurts attacking: Weapon and Gloves.
+FLOOR_SLOTS: dict[str, tuple[str, ...]] = {
+    "Negative_Your_maximum_mana_is_reduced_to_zero": ("Weapon", "Gloves"),
+}
+
 
 @dataclass(frozen=True)
 class Placement:
@@ -236,8 +248,20 @@ def placements(tables: dict[str, list[dict]]) -> dict[tuple[str, str], Placement
     effects: dict[str, list[dict]] = {}
     for effect in tables.get("EnchantmentEffects") or []:
         effects.setdefault(effect["Enchantment"], []).append(effect)
-    return {(table, row["Name"]): place(row, effects.get(row["Name"], []), stat_slots)
+    return {(table, row["Name"]): with_floor_slots(row["Name"], place(row, effects.get(row["Name"], []), stat_slots))
             for table in ENCHANTMENT_TABLES for row in tables.get(table) or []}
+
+
+def with_floor_slots(name: str, placement: Placement | None) -> Placement | None:
+    """`placement` with the slots FLOOR_SLOTS adds to `name`, in GEAR_SLOTS order. Unchanged for a row no rule places
+    with derived tags. `tools/tests/test_enchantment_slots.py` checks every name is a weight 1 drawback that holds its
+    added slots, and `tools/tests/test_enchantment_weight_row_counts.py` that every slot holds four."""
+    extra = FLOOR_SLOTS.get(name)
+    if not extra or placement is None or not placement.add:
+        return placement
+    slots = tuple(s for s in GEAR_SLOTS if s in placement.slots or s in extra)
+    return Placement(slots, f"{placement.rule}; and {', '.join(extra)} so every slot holds four weight 1 drawbacks",
+                     True)
 
 
 def place_enchantment_slots(tables: dict[str, list[dict]]) -> list[str]:

@@ -2150,25 +2150,10 @@ FName UCataclysmDropRoll::DrawDrawbackFor(int32 BenefitWeight, const TArray<TArr
 	};
 
 	// FROM WEIGHT 1 UP TO THE BENEFIT'S WEIGHT, AND NO FURTHER. This is the floor the project owner chose on
-	// 2026-09-07: the drawback matches the benefit or is harsher and is never milder.
+	// 2026-09-07: "A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH". It has no exception: when none is
+	// left there, nothing is drawn, and `RollEnchantments` never offers a benefit that would come to that.
 	TArray<FName> Options;
 	UntakenIn(0, BenefitBand, Options);
-
-	// UNLESS NONE IS LEFT THERE: then the nearest band above with one left (Q4, 2026-12-17), and the log says which.
-	if (Options.Num() == 0)
-	{
-		for (int32 Band = BenefitBand + 1; Band < NegativesByWeight.Num() && Options.Num() == 0; ++Band)
-		{
-			UntakenIn(Band, Band, Options);
-			if (Options.Num() > 0)
-			{
-				UE_LOG(LogCataclysm, Log,
-					TEXT("No drawback at or below weight %d is left on a '%s', so one of weight %d, the nearest band "
-						 "with one left, pays for the benefit."),
-					BenefitWeight, *Slot, Band + static_cast<int32>(LowestEnchantmentWeight));
-			}
-		}
-	}
 
 	const int32 Picked = CataclysmDropRollRowWeights::WeightedIndex(
 		Options.Num(), [&](int32 Index) { return WeightOf(Options[Index]); }, Stream);
@@ -2241,27 +2226,35 @@ bool UCataclysmDropRoll::RollEnchantments(
 
 	for (int32 Filled = 0; Filled < Count; ++Filled)
 	{
-		// AN ORDINARY BENEFIT NEEDS SOME DRAWBACK LEFT TO PAY FOR IT. Asked pair by pair, because the four pairs on a
-		// Cataclysmic item draw from the same pools and empty them as they go. Any drawback will do: one at or below the
-		// benefit's weight when there is one, and the nearest band's otherwise (`DrawDrawbackFor`).
-		bool bAnyDrawbackLeft = false;
-		for (const TArray<FName>& Band : NegativesByWeight)
+		// AN ORDINARY BENEFIT NEEDS A DRAWBACK AT OR BELOW ITS WEIGHT LEFT TO PAY FOR IT, the floor `DrawDrawbackFor`
+		// keeps. Asked pair by pair, because the four pairs on a Cataclysmic item draw from the same pools and empty them
+		// as they go. The lowest band with an untaken drawback is the lowest benefit weight that can be offered: with the
+		// weight 1 drawbacks all taken, a weight 1 benefit is not offered and the pair comes from weights 2 to 4. Every
+		// slot holds at least four weight 1 drawbacks, as many as a piece holds pairs, so a drop never reaches that
+		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the count).
+		int32 LowestDrawbackBand = INDEX_NONE;
+		for (int32 Band = 0; Band < NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
 		{
-			for (const FName& Row : Band)
+			for (const FName& Row : NegativesByWeight[Band])
 			{
-				bAnyDrawbackLeft = bAnyDrawbackLeft || (!TakenNegatives.Contains(Row) && NegativeWeights.FindRef(Row) > 0.0f);
+				if (!TakenNegatives.Contains(Row) && NegativeWeights.FindRef(Row) > 0.0f)
+				{
+					LowestDrawbackBand = Band;
+					break;
+				}
 			}
 		}
 
-		// EVERY UNTAKEN BENEFIT AND EVERY UNTAKEN SET IS ONE OPTION, and one draw is taken across them all. A set brings
-		// its own drawback, "paired and guaranteed", so it is offered when no ordinary drawback is left.
+		// EVERY UNTAKEN BENEFIT THAT CAN BE PAID FOR AND EVERY UNTAKEN SET IS ONE OPTION, and one draw is taken across
+		// them all. A set brings its own drawback, "paired and guaranteed", so it is offered when no ordinary drawback is
+		// left.
 		TArray<FName> Options;
 		TArray<float> OptionWeights;
 		TArray<int32> OptionBands;
 		TArray<const FCataclysmEnchantmentSet*> OptionSets;
-		if (bAnyDrawbackLeft)
+		if (LowestDrawbackBand != INDEX_NONE)
 		{
-			for (int32 Band = 0; Band < PositivesByWeight.Num(); ++Band)
+			for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)
 			{
 				for (const FName& Row : PositivesByWeight[Band])
 				{
@@ -2322,7 +2315,7 @@ bool UCataclysmDropRoll::RollEnchantments(
 											  Stream);
 		}
 
-	// BOTH ARE SET, because a benefit weight was only offered once a
+		// BOTH ARE SET, because a benefit weight was only offered once a
 		// drawback at or below it was left. Checked anyway: a future change
 		// that breaks that would otherwise write NAME_None onto an item and the
 		// player would meet it as a blank line on a tool tip.
@@ -2424,14 +2417,15 @@ FName UCataclysmDropRoll::DrawNegativeFor(const UDataTable* PositiveTable, const
 		Taken.Add(Held.Negative);
 	}
 
-	// THE RULE `RollEnchantments` KEEPS: from weight 1 up to the positive's weight, or the nearest band with one left.
+	// THE RULE `RollEnchantments` KEEPS: from weight 1 up to the positive's weight, and no further.
 	const int32 PositiveWeight = FMath::RoundToInt(Positive->Weight);
 	const FName Negative = DrawDrawbackFor(PositiveWeight, NegativesByWeight, Weights, Taken, Slot, Stream);
 	if (Negative.IsNone())
 	{
 		UE_LOG(LogCataclysm, Warning,
-			   TEXT("No negative is left for '%s' on a '%s' that holds %d pairs, so no negative can be drawn for it."),
-			   *PositiveRow.ToString(), *Slot, OnThePiece.Num());
+			   TEXT("No negative at or below weight %d is left for '%s' on a '%s' that holds %d pairs, so no negative can "
+					"be drawn for it."),
+			   PositiveWeight, *PositiveRow.ToString(), *Slot, OnThePiece.Num());
 	}
 	return Negative;
 }

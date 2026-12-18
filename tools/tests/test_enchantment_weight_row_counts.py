@@ -113,6 +113,7 @@ import generate_datatables as gen  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 from cataclysm_sim import enchantment_power as ep  # noqa: E402
+from cataclysm_sim.affixes import RARITY_COMPOSITION  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 from test_skill_enchantment_rows import scope_of  # noqa: E402
@@ -139,6 +140,10 @@ SLOTS = enchantment_slots.GEAR_SLOTS
 #: ceiling does not hold on all eleven, and widening it is a ruling not taken
 #: here. `test_the_per_row_chances_are_printed` prints every slot's figure.
 REPETITION_SLOTS = ("Chest", "Weapon", "Gloves")
+
+#: The most enchantment pairs one piece holds: a Cataclysmic piece's four (`RarityComposition` in CataclysmItem.cpp,
+#: mirrored by the simulation's `RARITY_COMPOSITION`).
+PAIRS_PER_PIECE = max(enchantments for enchantments, _ in RARITY_COMPOSITION.values())
 
 
 def read_rows(path: pathlib.Path) -> list[dict]:
@@ -436,6 +441,32 @@ class TestEveryRowIsDrawnByItsBandsOdds:
                 lines.append(f"{slot:9} {name:8} " + " | ".join(cells) + f" | worst {worst:.2f} x flat")
         print("\nPER-ROW CHANCES (generic rows; a drawback's overall)\n" + "\n".join(lines))
         assert len(lines) == 2 * len(SLOTS)
+
+
+class TestEverySlotCanPayForEveryPairAPieceHolds:
+    """A drawback is never milder than its benefit (the owner, 2026-09-07: "A NEGATIVE IS NEVER MILDER THAN THE
+    POSITIVE IT IS PAIRED WITH"), and a drop offers a benefit only while a drawback at or below its weight is left. So
+    a slot with fewer than four weight 1 drawbacks could not offer a fourth weight 1 benefit on a Cataclysmic piece,
+    and that piece would be drawn from the other weights more often than designed. The coordinating session ruled on
+    2026-12-17 that every slot holds enough at every weight that this never happens, and that no drawback is ever
+    drawn above its benefit to make up for a slot that does not."""
+
+    def test_a_piece_holds_four_pairs(self):
+        assert PAIRS_PER_PIECE == 4, (
+            f"a piece now holds {PAIRS_PER_PIECE} enchantment pairs. Each slot needs that many drawbacks at weight 1 "
+            f"(see the test below); check the counts it prints before changing this.")
+
+    @pytest.mark.parametrize("slot", SLOTS)
+    def test_every_band_has_as_many_drawbacks_at_or_below_it_as_a_piece_has_pairs(self, sides, slot):
+        drawbacks = next(rows for name, rows, _ in sides if name == "drawback")
+        found = counts_for(drawbacks, slot)
+        at_or_below = {weight: sum(found[w] for w in WEIGHTS if w <= weight) for weight in WEIGHTS}
+        print(f"\nDRAWBACKS AT OR BELOW EACH WEIGHT on a {slot}: {at_or_below}")
+        short = {weight: count for weight, count in at_or_below.items() if count < PAIRS_PER_PIECE}
+        assert not short, (
+            f"on a {slot} only {short} ordinary drawbacks are written at or below those weights, and a piece holds "
+            f"{PAIRS_PER_PIECE} pairs, so a {slot} cannot always offer a benefit of that weight. Place another "
+            f"existing drawback there by what it hurts (`FLOOR_SLOTS` in tools/enchantment_slots.py).")
 
 
 class TestNoRowRepeatsFarMoreThanItsShare:
