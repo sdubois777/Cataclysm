@@ -732,7 +732,8 @@ def read_war_squads() -> tuple[tuple[str, ...], dict[int, tuple[int, ...]], int]
     return kinds, shapes, int(first_boss.group(1)) - 1
 
 
-def draw_squad(rng: random.Random, mod_rng: random.Random, context: tuple, modifiers: bool) -> list[dict]:
+def draw_squad(rng: random.Random, mod_rng: random.Random, context: tuple, modifiers: bool, *,
+               played: bool = False) -> list[dict]:
     """One War squad: one rung drawn for the whole squad at the spawn weights (`DrawWarSquadRung`), held below the
     boss rungs; its Centurion one rung up, held there too (`WarSquadLeaderRung`), first in the list as the game places
     it; then the rest in the game's order. Each member draws its own modifiers by its own rung from War's rows."""
@@ -749,7 +750,7 @@ def draw_squad(rng: random.Random, mod_rng: random.Random, context: tuple, modif
     for kind, step in members:
         rarity = es.RARITY_ORDER[step]
         drawn = draw_modifiers(mod_rng, "War", rarity) if modifiers else []
-        squad.append(dict(make_creature(kind, rarity, context, drawn), leader=kind == "Centurion"))
+        squad.append(dict(make_creature(kind, rarity, context, drawn, played=played), leader=kind == "Centurion"))
     return squad
 
 
@@ -776,20 +777,25 @@ def draw_modifiers(rng: random.Random, cataclysm: str, rarity: str) -> list[str]
     return rng.sample(pool, min(len(pool), es.rarity_step(rarity)))
 
 
-def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) -> dict:
+def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str], *, played: bool = False) -> dict:
     """One creature as `fight` takes it, at `context` = (tier, dungeon type, sub-type, floors, floor, modifier score,
     ring, first tier scale, cataclysm) and carrying `modifiers`. Titanic Resolve's half again of maximum health and
     Shielder's half of it as energy shield are built in here, as the game builds them at spawn
     (`UCataclysmEnemyModifiers::MaxHealthMultiplier`, `EnergyShieldShareOfHealth`); Overpowered's certain critical
     strike too (`ApplyModifierAttributes`), at the kind's own multiplier; and Armored Juggernaut's armour and Battle
-    Scarred's critical strike chance and resistance. A Gunner's `volley` is its three pellets of 40%."""
+    Scarred's critical strike chance and resistance. A Gunner's `volley` is its three pellets of 40%.
+
+    `played`, under the rules as the owner's logs were played: a tier-1 Legendary or Herald at its full health, energy
+    shield and damage. The logs were written before #3388 halved them (`enemy_stats.herald_and_legendary_cut`), so
+    the cut `strength_on_floor` applies is divided out again (the coordinating session, 2026-12-18)."""
     from cataclysm_sim import damage as dm
     from cataclysm_sim import enemy_stats as es
 
     tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, _ = context
     stats = es.strength_on_floor(rarity, tier, dungeon_type, subtype, floors, floor, modifier_score, kind=kind,
                                  ring=ring)
-    damage = stats.damage_per_hit
+    uncut = 1.0 / es.herald_and_legendary_cut(rarity, tier) if played else 1.0
+    damage = stats.damage_per_hit * uncut
     if first_tier_scale is not None:
         damage = damage / es.damage_scale(tier, ring) * first_tier_scale
     figures = modifier_figures()
@@ -801,7 +807,7 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str]) 
     resistance = stats.archetype.resistance + (figures["BattleScarredResistance"] if "War_Battle_Scarred" in modifiers
                                                else 0.0)
     resisted = dm.effective_resistance(resistance, 0.0)
-    health, shield = stats.health, stats.energy_shield
+    health, shield = stats.health * uncut, stats.energy_shield * uncut
     if "Generic_Titanic_Resolve" in modifiers:
         fraction = shield / health if health > 0.0 else 0.0
         health *= figures["TitanicResolveHealthMultiplier"]
@@ -899,7 +905,7 @@ def potion_charges_by_rung() -> tuple[float, ...]:
 def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type: str = "Basic",
               subtype: str = "None", modifier_score: float = 0.0, ring: str = "Outpost", tier: int = 1,
               first_tier_scale: float | None = None, modifiers: bool = False, squads: bool = False,
-              escorts: bool = False) -> list[dict]:
+              escorts: bool = False, played: bool = False) -> list[dict]:
     """The group one floor's fight is against: a kind drawn at the game's weights from `cataclysm`'s groups, then each
     of its creatures' rarity drawn on its own at the spawn weights, as the game draws it
     (`ACataclysmGameMode`'s "EVERY CREATURE DRAWS ITS OWN, INDEPENDENTLY"). Seeded by `key`, so the same floor of the
@@ -927,7 +933,7 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
     drawn_from = pool_of(cataclysm, squads)
     context = (tier, dungeon_type, subtype, floors, floor, modifier_score, ring, first_tier_scale, cataclysm)
     if cataclysm == "War" and squads:
-        return draw_squad(rng, mod_rng, context, modifiers)
+        return draw_squad(rng, mod_rng, context, modifiers, played=played)
     groups = read_pack_kinds()[cataclysm if cataclysm in ("Death", "War") else "Demonic"]
     kind, count, _ = rng.choices(groups, weights=[weight for _, _, weight in groups])[0]
     rarities = rarity_draw()
@@ -935,14 +941,15 @@ def draw_pack(key: str, cataclysm: str, *, floors: int, floor: int, dungeon_type
     for _ in range(count):
         rarity = rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
         drawn = draw_modifiers(mod_rng, drawn_from, rarity) if modifiers else []
-        pack.append(make_creature(kind, rarity, context, drawn))
+        pack.append(make_creature(kind, rarity, context, drawn, played=played))
     if escorts and cataclysm != "War":
         escort_rng = random.Random(f"{key}/escort")
         if escort_rng.randrange(escort_one_group_in()) == 0:
             rarity = escort_rng.choices([name for name, _ in rarities], weights=[weight for _, weight in rarities])[0]
             drawn = (draw_modifiers(random.Random(f"{key}/escort/modifiers"), drawn_from, rarity) if modifiers
                      else [])
-            pack.append(make_creature("Lich" if cataclysm == "Death" else "Succubus", rarity, context, drawn))
+            pack.append(make_creature("Lich" if cataclysm == "Death" else "Succubus", rarity, context, drawn,
+                                      played=played))
     return pack
 
 
@@ -1389,14 +1396,15 @@ def fight(class_name: str, level: int, *, lines, constants, slots, weapon,
                 rise_count += 1
                 fresh = draw_modifiers(random.Random(f"{context}/{rise_count}/risen"),
                                        pool_of(context[8], "squads" in rules), foe["rarity"])
-                risen = born(make_creature(foe["kind"], foe["rarity"], context, fresh), elapsed)
+                risen = born(make_creature(foe["kind"], foe["rarity"], context, fresh, played="played" in rules),
+                             elapsed)
                 risen.update(risen=True, health=risen["max"] * figures["UndyingWillHealthShare"],
                              increased=1.0 + figures["UndyingWillDamageIncreasedPercent"] / 100.0)
                 foes.append(risen)
             # HAUNTING: a Common of its kind with no modifiers at half its health, which leaves no copy
             # (`MakeSpectralCopy`). Its hits cut the character's resistances, which a starting character has none of.
             if "Death_Haunting" in foe["m"] and not foe.get("copy"):
-                copy = born(make_creature(foe["kind"], "Common", context, []), elapsed)
+                copy = born(make_creature(foe["kind"], "Common", context, [], played="played" in rules), elapsed)
                 copy.update(copy=True, health=copy["max"] * figures["HauntingCopyHealthShare"])
                 foes.append(copy)
 
@@ -2373,6 +2381,30 @@ def test_a_floor_of_the_sequence_fights_groups_until_its_kill_share_is_killed(mo
                 assert all(size >= band_figure(LOGGED_STRETCH_CREATURES, fights[0][0]) for size in sizes)
 
 
+def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -> None:
+    """Under "played", a tier-1 Herald or Legendary has the health, energy shield and damage it had before #3388 halved
+    them, since the owner's logs were written before; a tier-2 one, and every other rarity, is the same under both."""
+    from cataclysm_sim import enemy_stats as es
+
+    for rarity in es.HERALD_AND_LEGENDARY_CUT_RARITIES:
+        cut = es.herald_and_legendary_cut(rarity, 1)
+        assert cut == 0.5
+        now = make_creature("Corrupted Sentinel", rarity, TEST_CONTEXT, [])
+        then = make_creature("Corrupted Sentinel", rarity, TEST_CONTEXT, [], played=True)
+        for key in ("health", "shield", "damage"):
+            assert now[key] == pytest.approx(then[key] * cut), (rarity, key)
+        assert then["health"] > now["health"]
+    tier_two = (2,) + TEST_CONTEXT[1:]
+    for kind, rarity, context in (("Corrupted Sentinel", "Herald", tier_two), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
+        assert make_creature(kind, rarity, context, []) == make_creature(kind, rarity, context, [], played=True)
+    key = next(f"played/{n}" for n in range(500)
+               if any(c["rarity"] in ("Herald", "Legendary") for c in draw_pack(f"played/{n}", "Demonic", floors=8, floor=4)))
+    now = draw_pack(key, "Demonic", floors=8, floor=4)
+    then = draw_pack(key, "Demonic", floors=8, floor=4, played=True)
+    assert [c["health"] for c in then] == pytest.approx([c["health"] / es.herald_and_legendary_cut(c["rarity"], 1)
+                                                         for c in now])
+
+
 def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon) -> None:
     """Under "played" only: Thorns of Glass answers the aura's blows, Relentless heals 2% of maximum health a second,
     and Molten Cleave has its old figures and cooldown."""
@@ -2884,7 +2916,8 @@ def draw_stretch(key: str, cataclysm: str, *, size: int, rules, **floor) -> list
     group = 0
     while not stretch or len(stretch) < size:
         stretch += draw_pack(key if group == 0 else f"{key}/{group}", cataclysm, modifiers="modifiers" in rules,
-                             squads="squads" in rules, escorts="escorts" in rules, **floor)
+                             squads="squads" in rules, escorts="escorts" in rules, played="played" in rules,
+                             **floor)
         group += 1
     return stretch
 
@@ -2958,7 +2991,7 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
             pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                              subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
                              first_tier_scale=first_tier_scale, modifiers="modifiers" in rules,
-                             squads="squads" in rules)
+                             squads="squads" in rules, played="played" in rules)
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
                            constants=constants, pack=pack, gear=gear(level) if callable(gear) else gear)
         else:
