@@ -7964,6 +7964,15 @@ SCALES = {
     # two can today. The same 0 to 10 bound as the buff count above.
     "auras_held": (0.0, 10.0, "a number of auras"),
 
+    # "Every 5 seconds you lose 1%-2% of your maximum health for each of your
+    # skills that is ready to use" is `skills_ready`, with a step of 1: D2-6,
+    # the new-code drawbacks' slice 3 (2026-12-18). Every slot but the basic
+    # attack, so at most six. ONLY A TIMED POOL ACTION MAY NAME IT
+    # (`refuse_skills_ready_off_a_timed_pool_action`): the game counts the
+    # ready skills only where such an action is applied, because counting them
+    # asks the very stats a count among the conditions would feed.
+    "skills_ready": (1.0, 6.0, "a number of skills"),
+
     # "Your skills deal 1.5%-2.5% less damage for every 10 class points spent
     # above 100" is `class_points_spent` with a step of 10 and a Scale Offset of
     # 100. Issue #1686. A class point is a passive point spent, ruled under the
@@ -8745,6 +8754,11 @@ def passive_effects(book) -> list[dict]:
         # #1593; one copy means the wording and the rules cannot drift apart.
         condition, condition_value, scale, scale_step = _condition_and_scale(
             raw, headers, "Passive Effects", index, node)
+        # A PASSIVE ROW THAT REACHES HERE STATES NO ACTION: a row with an
+        # action column was read by `_effect_row` above, which checks it there.
+        # So this one is a stat row, and the ready count would count nothing.
+        refuse_skills_ready_off_a_timed_pool_action(
+            "Passive Effects", index, node, scale, "", "")
 
         # "UP TO 20% LESS" IS A CAP OF 20 WHOLE STEPS, since 2026-11-24 (see
         # above). THE ENCHANTMENT SHEET'S RULES, KEPT THE SAME: empty is no
@@ -10602,9 +10616,14 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
     the sheet has a number in it, the generator writes it, the game reads a
     name it has no case for, and nothing anywhere says so.
 
-    A SCALE IS STILL REFUSED. It sizes a stat's modifier by a state of the
-    character, and an action has no stat, so a row carrying one would have it
-    dropped without anything saying so.
+    A SCALE IS NO LONGER REFUSED. It was while the game dropped it, because a
+    pool action carried no scale. Since the new-code drawbacks' slice 3
+    (2026-12-18) the game copies the row's scale, step and cap onto the pool
+    action and `ApplyPoolAction` multiplies the amount by it, as a stat's value
+    is multiplied, so "for each X" can be written on a pool action. Ruled by the
+    coordinating session as a general mechanism; its first row is "for each of
+    your skills that is ready to use". `_condition_and_scale` checks the name
+    and the step, and `skills_ready` is held to timed pool actions there.
 
     A CONDITION IS NO LONGER REFUSED. It was, while nothing judged it at the
     moment an action fires; the change that added the five clockless events
@@ -10859,13 +10878,6 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"amount its event carried, and {event!r} carries no amount. The "
             f"events that do: {', '.join(EVENTS_WITH_AN_AMOUNT)}.")
 
-    written = clean(_cell(raw, headers, "Scale"))
-    if written:
-        raise DataError(
-            f"Enchantment Effects row {index}: {who} moves a pool and carries "
-            f"the scale {written!r}. A scale sizes a stat's modifier and an "
-            f"action has no stat, so it would be dropped without anything "
-            f"saying so.")
 
 def _check_placed_action(index: int, who: str, action: str, event: str,
                          fraction_of: str, kind: str, raw,
@@ -11741,6 +11753,33 @@ def _check_next_use_action(index: int, who: str, action: str, event: str,
                 f"column must be empty.")
 
 
+def refuse_skills_ready_off_a_timed_pool_action(sheet: str, index: int, who: str,
+                                                scale: str, action: str,
+                                                action_event: str) -> None:
+    """Refuse the scale `skills_ready` on any row but a timed pool action.
+
+    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ApplyPoolAction`, for a
+    pool action of this scale. Whether a skill is ready asks its activation
+    test, which asks the character's stats, which are judged against the
+    conditions; counting the ready skills among the conditions would call
+    itself without end. So the count is unknown everywhere else, and a row
+    naming it anywhere else would silently count nothing. The coordinating
+    session's ruling of 2026-12-18, for D2-6 (new-code drawbacks, slice 3).
+    """
+    if scale != "skills_ready":
+        return
+    if action in POOL_ACTIONS and action_event == "every_seconds":
+        return
+    raise DataError(
+        f"{sheet} row {index}: {who} scales by 'skills_ready' on "
+        f"{'the action ' + repr(action) if action else 'a stat'}"
+        f"{' on the event ' + repr(action_event) if action_event else ''}. "
+        f"Only a pool action ({', '.join(POOL_ACTIONS)}) on the event "
+        f"'every_seconds' may name it: the game counts the ready skills only "
+        f"where such an action is applied, so anywhere else the row would "
+        f"count nothing.")
+
+
 def _condition_and_scale(raw, headers: dict[str, int], sheet: str, index: int,
                          who: str) -> tuple[str, float, str, float]:
     """A row's condition, its value, its scale and its step, checked.
@@ -11980,6 +12019,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
 
     condition, condition_value, scale, scale_step = _condition_and_scale(
         raw, headers, "Enchantment Effects", index, name)
+    refuse_skills_ready_off_a_timed_pool_action(
+        "Enchantment Effects", index, name, scale, action, action_event)
 
     # A CONDITION READ FROM AN ACTION'S EVENT NEEDS AN ACTION AND AN EVENT
     # CARRYING THE HIT'S TAGS. Ruled 2026-10-17. On a stat row it is
