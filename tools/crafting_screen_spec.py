@@ -176,7 +176,23 @@ FONT_PX = {
     "quiet": 14,
     "odds": 15,
     "sum_price": 18,
+    # The progressive views' head (`.crumb .what`, `.crumb .back`, `.facts`), the owner's of 2026-12-18.
+    "view_title": 18,
+    "back": 15,
+    "facts": 14,
 }
+
+# THE PROGRESSIVE VIEWS (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`, `9_jeweler_socket.png`). The
+# actions column's head: the title and Back on one line (`.crumb`, 6 px under it), Back's padding (`.crumb .back`,
+# 5 px by 16 px, the plain button's face and frame), and the facts line under it (`.facts`, 8 px under it).
+VIEW_HEAD_MARGIN_BOTTOM = 6
+BACK_PADDING = (16, 5)
+FACTS_MARGIN_BOTTOM = 8
+# A pressable card line (`.part`): the arrow 8 px after the note (`.part .arrow`), and the selected line's ground and
+# 1 px outline in the ink, 6 px in from each side (`.part.picked`).
+CARD_ROW_ARROW_GAP = 8
+CARD_ROW_FRAME = 1
+CARD_ROW_PICKED_PADDING_X = 6
 
 # A HEADING'S LETTER SPACING, `.head`'s 1px at 13px, in the thousandths of an em Slate counts in.
 HEADING_LETTER_SPACING = round(1000 * 1 / 13)
