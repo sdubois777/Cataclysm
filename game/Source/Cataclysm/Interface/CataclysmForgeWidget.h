@@ -8,6 +8,19 @@
 #include "Styling/SlateBrush.h"
 #include "CataclysmForgeWidget.generated.h"
 
+/**
+ * A craft's plan, its options' effect, and the refusal a press would give now: the rules' refusal first, then the
+ * plan's, then the options'. A row's columns and its first press both read one, from the same function, so they cannot
+ * disagree. Crafting screen slice 2b. A craft no option applies to (a dismantle, a cleanse) leaves `Effect` empty.
+ */
+template <typename PlanType>
+struct TCataclysmForgeQuote
+{
+	PlanType Plan;
+	FCataclysmForgeOptionEffect Effect;
+	FString Refusal;
+};
+
 class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
@@ -302,6 +315,26 @@ private:
 
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
+
+	/** What the action row `ButtonName` costs now, from the quote its first press uses; not costed for any other row. */
+	FCataclysmForgeRowCost RowCostFor(FName ButtonName) const;
+
+	/** The affix the add-an-affix chooser has chosen to add, for `AffixChange`; None for a shift. */
+	FName AddingFor(const FCataclysmForgeAffixChangeAction& AffixChange) const;
+
+	//~ ONE QUOTE PER CRAFT, the lines each press ran before slice 2b, moved here unchanged.
+	TCataclysmForgeQuote<FCataclysmForgeSocketing> QuoteSocketing(const FCataclysmForgeSocketAction& Socketing) const;
+	TCataclysmForgeQuote<FCataclysmForgeSocketWork> QuoteSocketWork(const FCataclysmForgeSocketWorkAction& SocketWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixWork> QuoteAffixWork(const FCataclysmForgeAffixAction& AffixWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixChange> QuoteAffixChange(const FCataclysmForgeAffixChangeAction& AffixChange,
+																	  FName Adding) const;
+	TCataclysmForgeQuote<FCataclysmForgeDismantle> QuoteDismantle() const;
+	TCataclysmForgeQuote<FCataclysmForgeCleanse> QuoteCleanse() const;
+	TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> QuoteDamageTypeWork(
+		const FCataclysmForgeDamageTypeAction& DamageTypeWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> QuoteEnchantmentWork(
+		const FCataclysmForgeEnchantmentAction& EnchantmentWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeUpgrade> QuoteUpgrade() const;
 
 
 	/** The press that would do the upgrade, after the first asked; any other press cancels it. */

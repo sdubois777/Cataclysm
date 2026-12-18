@@ -205,6 +205,30 @@ enum class ECataclysmCraftFamily : uint8
  * tab with nothing to offer still shows its headings, each with its reason, and never an empty column (the coordinating
  * session, 2026-12-17).
  */
+struct FCataclysmForgeRowCost
+{
+	/** True for a row with a craft behind it. An option or a chooser's step has none, and its columns stay empty. */
+	bool bCosted = false;
+
+	/** Whether a press could do it now, and if not why: the rules', the plan's or the options' refusal. */
+	bool bPossible = true;
+	FString Refusal;
+
+	/** The material it takes, how many, and how many are held. None for a craft that takes no material. */
+	FName Material;
+	int32 MaterialCount = 0;
+	int32 MaterialHeld = 0;
+
+	/** The gold and the days of the run it costs, with the options chosen. */
+	int64 Gold = 0;
+	int32 Days = 0;
+};
+
+/**
+ * WHAT ONE ACTION ROW COSTS, as its columns show it under ACTION / MATERIAL (HELD) / GOLD / DAYS (crafting screen slice
+ * 2b, the mocks' right-hand column). Read from the same quote the row's first press asks with
+ * (`UCataclysmForgeWidget::RowCostFor`), so a row and its press cannot disagree.
+ */
 struct FCataclysmCraftRow
 {
 	FName ButtonName;
@@ -223,6 +247,9 @@ struct FCataclysmCraftRow
 	 * the item card uses, at the card line's size; `bAvailable` is false with it, so no press reaches it.
 	 */
 	bool bListed = false;
+
+	/** What an action row costs, and whether it can be done now. Empty for a heading, a reason or a listed line. */
+	FCataclysmForgeRowCost Cost;
 };
 
 /**
