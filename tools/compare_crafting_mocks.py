@@ -2,6 +2,8 @@
 
     python tools/compare_crafting_mocks.py --captures <dir of tab_1.png..tab_5.png> --mocks <dir of the mocks> --out <dir>
     python tools/compare_crafting_mocks.py --screen merchant --captures <dir of tab_1.png..tab_3.png> --mocks ... --out ...
+    python tools/compare_crafting_mocks.py --screen progressive --captures <dir of tab_7.png..tab_9.png> \
+        --mocks <dir of 7_forge_item.png..9_jeweler_socket.png> --out ...
 
 WHY THIS EXISTS. The owner asked on 2026-12-17 for the crafting screen to look like the five mocks they approved, and
 the coordinating session ruled that every crafting screen slice ends with its captures set beside the mocks and every
@@ -48,7 +50,13 @@ CAPTURE = "tab_{}.png"
 # same probes measure it.
 MERCHANT_TABS = ("Sell", "Buy", "Buy back")
 MERCHANT_MOCKS = ("6_merchant.png", "6_merchant_buy.png", "6_merchant_buyback.png")
-SCREENS = {"forge": (TABS, MOCKS), "merchant": (MERCHANT_TABS, MERCHANT_MOCKS)}
+# THE PROGRESSIVE VIEWS, forge PR 1b (the owner, 2026-12-18): `Cataclysm.ForgeShots` takes them as its shots 7 to 9, so
+# the window's `tab_7.png` to `tab_9.png` from the same run, against the mocks in `.claude/windows/forge_progressive/`.
+PROGRESSIVE_TABS = ("Forge item", "Forge affix", "Jeweler socket")
+PROGRESSIVE_MOCKS = ("7_forge_item.png", "8_forge_affix.png", "9_jeweler_socket.png")
+# Each screen's tabs, its mocks, and the number of its first capture.
+SCREENS = {"forge": (TABS, MOCKS, 1), "merchant": (MERCHANT_TABS, MERCHANT_MOCKS, 1),
+           "progressive": (PROGRESSIVE_TABS, PROGRESSIVE_MOCKS, 7)}
 
 # HOW FAR A PIXEL MAY BE FROM A COLOUR, in any one 0-255 channel, and still be that colour. Anti-aliasing and the
 # browser's colour handling move a line's pixels a few steps; ten keeps the panel's near-black from matching a rule.
@@ -138,6 +146,67 @@ def chosen_ground(image: Image.Image):
     return None if best is None else best[:2]
 
 
+# THE PICKED CARD LINE'S HIGHLIGHT SITS INSIDE THE CARD'S FRAME, at the mock's inset (forge PR 1b, ruled 2026-12-18:
+# "a scrolling list whose rows are the list itself (pieces, action rows) has its highlights reach the scroll bar; lines
+# inside a framed card keep the card's gap on CardFrame, as mock 8 draws them"). The highlight's outline is the ink
+# colour (`.part.picked`); its right side is the rightmost column in the card column holding a straight vertical run of
+# HIGHLIGHT_RUN ink pixels, taller than any letter, and the card frame's right edge is found on that side's middle row,
+# from the right, as the other edges are. Mock 8 measures 1061 and 1081, an inset of 20 (`CARD_PADDING_X`); mock 9 the
+# same; no other mock has such a run. A CAPTURE OFF THE MOCK'S INSET BY MORE THAN HIGHLIGHT_INSET_TOLERANCE FAILS THE
+# RUN, and so does a capture with no highlight where the mock has one: the shot is taken with a part selected.
+# THE TOLERANCE: every edge placed by a layout constant -- the panel's four frame lines, the three column rules, the
+# card frame's left -- measured +0 px on all five tabs of run 4 at 1920 by 1080 (`differences.md`). The inset is two
+# such constants, so it should be exact; 2 px allows a 1-pixel outline landing on either side of a pixel boundary and
+# nothing more. A highlight drawn to the frame (inset about 0) or one carrying the scroll inset as well (about 44), the
+# two mistakes this guards against, are each 18 px or more away.
+INK = rgb(spec.COLOURS["ink"])
+CARD_COLUMN = (530, 160, 1100, 760)  # left, top, right, bottom: the card column inside the panel
+HIGHLIGHT_RUN = 30
+HIGHLIGHT_INSET_TOLERANCE = 2
+HIGHLIGHT_RIGHT = "picked card line highlight, right (x)"
+HIGHLIGHT_FRAME_RIGHT = "card frame, right (x), on the highlight's row"
+
+
+def picked_highlight(image: Image.Image):
+    """The x of the picked card line's highlight's right side, and the y of its middle; None when there is none."""
+    pixels = image.load()
+    left, top, right, bottom = CARD_COLUMN
+    for x in range(right, left - 1, -1):
+        run = 0
+        for y in range(top, bottom + 1):
+            if y < bottom and near(pixels[x, y], INK):
+                run += 1
+                continue
+            if run >= HIGHLIGHT_RUN:
+                return x, y - 1 - run // 2
+            run = 0
+    return None
+
+
+def highlight_edges(image: Image.Image):
+    """The highlight's right side and the card frame's right edge on its row, each None when not found."""
+    found = picked_highlight(image)
+    if found is None:
+        return None, None
+    x, y = found
+    return x, first_along(image, EDGE, row=y, start=CARD_COLUMN[2], stop=x + 1)
+
+
+def highlight_check(in_mock: dict, in_capture: dict) -> tuple[str, bool]:
+    """The table row for the inset between the highlight and the card frame, and whether it fails the run."""
+    what = "picked card line highlight, inset from the card frame"
+    if None in (in_mock[HIGHLIGHT_RIGHT], in_mock[HIGHLIGHT_FRAME_RIGHT]):
+        return "| {} | - | - | no picked line in the mock; not checked |".format(what), False
+    mock_inset = in_mock[HIGHLIGHT_FRAME_RIGHT] - in_mock[HIGHLIGHT_RIGHT]
+    if None in (in_capture[HIGHLIGHT_RIGHT], in_capture[HIGHLIGHT_FRAME_RIGHT]):
+        return "| {} | {} | - | FAILS: not found in the capture |".format(what, mock_inset), True
+    capture_inset = in_capture[HIGHLIGHT_FRAME_RIGHT] - in_capture[HIGHLIGHT_RIGHT]
+    off = abs(capture_inset - mock_inset) > HIGHLIGHT_INSET_TOLERANCE
+    verdict = ("FAILS: more than {} px from the mock's".format(HIGHLIGHT_INSET_TOLERANCE) if off
+               else "{:+d} px".format(capture_inset - mock_inset))
+    return "| {} | {} | {} | {} |".format(what, mock_inset, capture_inset, verdict), off
+
+
 # (what, x, y): a single pixel whose colour is compared.
 COLOUR_PROBES = (
     ("behind the panel", 40, 30),
@@ -155,6 +224,7 @@ def measure(image: Image.Image) -> dict[str, object]:
             found[what] = first_along(image, colour, column=at, start=start, stop=stop)
     ground = chosen_ground(image)
     found[GROUND_LEFT], found[GROUND_RIGHT] = (None, None) if ground is None else ground
+    found[HIGHLIGHT_RIGHT], found[HIGHLIGHT_FRAME_RIGHT] = highlight_edges(image)
     pixels = image.load()
     for what, x, y in COLOUR_PROBES:
         found[what] = tuple(pixels[x, y][:3])
@@ -191,13 +261,14 @@ def ground_check(in_mock: dict, in_capture: dict) -> tuple[str, bool]:
 
 
 def compare(mock_path: pathlib.Path, capture_path: pathlib.Path, out: pathlib.Path,
-            stem: str) -> tuple[list[str], bool]:
+            stem: str) -> tuple[list[str], bool, bool]:
+    """The table's rows, whether the chosen ground fails the run, and whether the picked highlight does."""
     mock = Image.open(mock_path).convert("RGB")
     capture = Image.open(capture_path).convert("RGB")
     if capture.size != mock.size:
         # SAID, NOT HIDDEN: a capture at another size cannot be measured against the mock's pixels.
         return ["| size | {} | {} | the capture is not 1920 by 1080; nothing measured |".format(
-            "x".join(map(str, mock.size)), "x".join(map(str, capture.size)))], False
+            "x".join(map(str, mock.size)), "x".join(map(str, capture.size)))], False, False
 
     side = Image.new("RGB", (mock.width * 2, mock.height))
     side.paste(mock, (0, 0))
@@ -209,7 +280,8 @@ def compare(mock_path: pathlib.Path, capture_path: pathlib.Path, out: pathlib.Pa
     rows = ["| {} | {} | {} | {} |".format(what, show(in_mock[what]), show(in_capture[what]),
                                            difference(in_mock[what], in_capture[what])) for what in in_mock]
     width_row, failed = ground_check(in_mock, in_capture)
-    return rows + [width_row], failed
+    highlight_row, highlight_failed = highlight_check(in_mock, in_capture)
+    return rows + [width_row, highlight_row], failed, highlight_failed
 
 
 def main(argv=None) -> int:
@@ -218,15 +290,17 @@ def main(argv=None) -> int:
     parser.add_argument("--mocks", required=True, type=pathlib.Path)
     parser.add_argument("--out", required=True, type=pathlib.Path)
     parser.add_argument("--screen", choices=sorted(SCREENS), default="forge",
-                        help="which screen's tabs and mocks: the forge's five (the default) or the merchant's three")
+                        help="which screen's tabs and mocks: the forge's five (the default), the merchant's three, or "
+                             "the forge's three progressive views (captures 7 to 9)")
     args = parser.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
-    tabs, mocks = SCREENS[args.screen]
+    tabs, mocks, first = SCREENS[args.screen]
 
     report: list[str] = []
     compared = 0
     failed_tabs: list[str] = []
-    for number, (tab, mock_name) in enumerate(zip(tabs, mocks, strict=True), start=1):
+    highlight_tabs: list[str] = []
+    for number, (tab, mock_name) in enumerate(zip(tabs, mocks, strict=True), start=first):
         mock_path = args.mocks / mock_name
         capture_path = args.captures / CAPTURE.format(number)
         report += ["", f"## {number}. {tab}", ""]
@@ -235,21 +309,26 @@ def main(argv=None) -> int:
             report.append("Not compared: missing " + ", ".join(missing))
             continue
         report += ["| What | Mock | Capture | Difference |", "| :-- | :-- | :-- | :-- |"]
-        rows, failed = compare(mock_path, capture_path, args.out, f"{number}_{tab.lower().replace(' ', '_')}")
+        rows, failed, highlight_failed = compare(mock_path, capture_path, args.out,
+                                                 f"{number}_{tab.lower().replace(' ', '_')}")
         report += rows
         compared += 1
         if failed:
             failed_tabs.append(tab)
+        if highlight_failed:
+            highlight_tabs.append(tab)
 
-    title = "Crafting screen" if args.screen == "forge" else "Merchant screen"
+    title = {"forge": "Crafting screen", "merchant": "Merchant screen",
+             "progressive": "Crafting screen's progressive views"}[args.screen]
     report.insert(0, f"# {title} captures against the mocks: {compared} of {len(tabs)} tabs compared")
     report.insert(1, "Chosen piece ground narrower than the mock's on: " + (", ".join(failed_tabs) or "no tab"))
+    report.insert(2, "Picked card line highlight off the mock's inset on: " + (", ".join(highlight_tabs) or "no tab"))
     text = "\n".join(report) + "\n"
     (args.out / "differences.md").write_text(text, encoding="utf-8")
     print(text)
     # A TAB NOT COMPARED IS A FAILURE OF THE RUN, so a window cannot report comparisons it did not make.
-    # SO DOES A CHOSEN PIECE GROUND NARROWER THAN THE MOCK'S, on any tab.
-    return 0 if compared == len(tabs) and not failed_tabs else 1
+    # SO DOES A CHOSEN PIECE GROUND NARROWER THAN THE MOCK'S, on any tab, AND A PICKED HIGHLIGHT OFF THE MOCK'S INSET.
+    return 0 if compared == len(tabs) and not failed_tabs and not highlight_tabs else 1
 
 
 if __name__ == "__main__":

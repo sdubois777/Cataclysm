@@ -530,6 +530,10 @@ def make_craft_card_row():
                  unreal.Margin(0.0, 0.0, 0.0, 0.0))
     stack = add(blueprint, unreal.Overlay, "CardRowStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON, as for a piece and an action row (`PieceStack`, `RowStack`): a button slot's default
+    # padding held a piece's ground 4 short of its edge. Here that edge is the card's padding, not the scroll bar: lines
+    # inside a framed card keep the card's gap on `CardFrame`, as mock 8 draws the picked one (2026-12-18).
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
     ground = add(blueprint, unreal.Border, "CardRowGround", "CardRowStack")
     ground.set_editor_property("background", framed("lift", "ink", spec.CARD_ROW_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
