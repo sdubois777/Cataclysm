@@ -14,6 +14,7 @@
 #include "Interface/CataclysmCraftLine.h"
 #include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
+#include "Interface/CataclysmForgeLayout.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Items/CataclysmMerchant.h"
 #include "Player/CataclysmForgeCraft.h"
@@ -189,6 +190,17 @@ int64 UCataclysmMerchantWidget::PriceAt(int32 Index) const
 
 void UCataclysmMerchantWidget::Refresh()
 {
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18): what each of the three scroll boxes holds, the two grey notes
+	// keeping their own padding inside it. THE PIECES take it row by row, a piece inside its ground and the heading on
+	// its slot, so the chosen piece's ground keeps the list's whole width; the list's own slot is set to none, for a
+	// screen generated while it carried it (`UCataclysmForgeWidget::RefreshDisplay`). Here rather than in
+	// `NativeConstruct`, which a test's screen never receives.
+	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
+	UCataclysmForgeLayout::InsetFromScrollBar(ListNote, CataclysmCraftingLook::QuietPaddingXPx);
+	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::InsetFromScrollBar(InfoBox);
+	UCataclysmForgeLayout::InsetFromScrollBar(ColumnNote, CataclysmCraftingLook::QuietPaddingXPx);
+
 	const UObject* World = Context();
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(World);
 	const UCataclysmInventoryComponent* Bag = Character != nullptr ? Character->GetInventory() : nullptr;
@@ -355,6 +367,7 @@ void UCataclysmMerchantWidget::DrawList()
 		Words.Left = ListHeadingWords;
 		Heading->SetLine(Words);
 		PieceBox->AddChild(Heading);
+		UCataclysmForgeLayout::InsetFromScrollBar(Heading);
 	}
 	for (int32 Index = 0; Index < ShownEntries.Num(); ++Index)
 	{

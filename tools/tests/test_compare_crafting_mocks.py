@@ -130,6 +130,27 @@ def test_a_chosen_ground_centred_and_narrow_fails_the_run(tmp_path) -> None:
     assert "narrower than the mock's on: Forge, Enchanter, Jeweler, Dismantle, Learned" in text
 
 
+def test_a_text_s_scattered_lifted_pixels_are_not_read_as_a_ground() -> None:
+    """Run 4's merchant capture: no piece chosen, and the grey note's anti-aliased letters, 88 pixels near the lifted
+    colour between x 128 and 431 on one row, were read as a chosen ground 304 pixels wide."""
+    image = screen(ground=None)
+    draw = ImageDraw.Draw(image)
+    for x in range(128, 432, 3):
+        draw.point((x, 254), fill=compare.rgb(spec.COLOURS["lift"]))
+    draw.point((309, 210), fill=compare.rgb(spec.COLOURS["lift"]))  # and the lone pixel the same capture had
+    assert compare.chosen_ground(image) is None
+
+
+def test_a_ground_with_words_on_it_is_still_read_edge_to_edge() -> None:
+    """The control for the check above: a solid ground whose middle rows carry words is found from its solid rows."""
+    image = screen(ground=(114, 493))
+    draw = ImageDraw.Draw(image)
+    for y in range(266, 276):
+        for x in range(130, 300, 4):
+            draw.point((x, y), fill=compare.rgb(spec.COLOURS["ink"]))
+    assert compare.chosen_ground(image) == (114, 493)
+
+
 def test_a_capture_with_no_chosen_ground_is_said_and_not_failed(tmp_path) -> None:
     write_set(tmp_path / "mocks", screen(), compare.MOCKS)
     write_set(tmp_path / "caps", screen(ground=None), [compare.CAPTURE.format(n) for n in range(1, 6)])

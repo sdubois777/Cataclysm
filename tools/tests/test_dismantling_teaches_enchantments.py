@@ -109,12 +109,13 @@ def test_the_enchanter_offers_what_is_learned_and_does_the_chosen_craft() -> Non
 
 def test_the_chooser_line_is_in_the_note_the_crafting_screen_draws() -> None:
     """The crafting screen draws `CardNote` in its `DetailLabel`, not `Detail` (crafting screen slice 2a). The line
-    naming the enchantment the chooser shows must reach it, as the affix chooser's line does, or the player presses
-    "Imprint" without the screen saying which enchantment and how many are offered."""
+    naming the enchantment the chooser shows must reach it, or the player presses "Imprint" without the screen saying
+    which enchantment and how many are offered. Since 2026-12-18 the note no longer starts with the forge's sentence about
+    raising the piece (the mock comparison took it off the card), so the chooser's line is the whole note, not an addition."""
     widget = code(WIDGET_CPP)
     assert "DetailLabel->SetText(FText::FromString(CardNote));" in widget, "the screen no longer draws CardNote"
     refresh = body(widget, "void UCataclysmForgeWidget::RefreshDisplay()")
-    assert "CardNote += TEXT(\"\\n\") + Choosing;" in refresh, "the chooser's line never reaches the drawn note"
+    assert "CardNote = Choosing;" in refresh, "the chooser's line never reaches the drawn note"
 
 def test_both_records_save_the_enchantments_and_the_character_carries_its_own() -> None:
     records = code(RECORDS_H)
