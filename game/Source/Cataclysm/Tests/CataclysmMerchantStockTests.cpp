@@ -408,6 +408,11 @@ bool FCataclysmMerchantStockPriceTest::RunTest(const FString&)
 	}
 	int64 Total = 0;
 	int32 Pieces = 0;
+	// THE TIER EACH RESTOCK RECORDED, which is the tier its pieces were rolled at: printed as measured beside the
+	// expected 3, so the line cannot say "tier 3" when they rolled at another (the coordinator, 2026-12-18, after the
+	// guard proof that rolled them at tier 2 printed "at tier 3").
+	int32 LowestTier = TNumericLimits<int32>::Max();
+	int32 HighestTier = TNumericLimits<int32>::Lowest();
 	for (int32 Index = 0; Index < 300; ++Index)
 	{
 		if (!FMerchant::Restock(*Scene.State, /*WalkTier*/ 2, /*Seed*/ 1050 + Index))
@@ -415,6 +420,8 @@ bool FCataclysmMerchantStockPriceTest::RunTest(const FString&)
 			AddError(TEXT("a restock did not roll"));
 			return false;
 		}
+		LowestTier = FMath::Min(LowestTier, Scene.State->GetMerchantStockTier());
+		HighestTier = FMath::Max(HighestTier, Scene.State->GetMerchantStockTier());
 		for (const FCataclysmMerchantStockPiece& Piece : Scene.State->GetMerchantStock())
 		{
 			Total += FMerchant::SellValueOf(Piece.Item);
@@ -422,8 +429,11 @@ bool FCataclysmMerchantStockPriceTest::RunTest(const FString&)
 		}
 	}
 	const double Mean = Pieces > 0 ? static_cast<double>(Total) / Pieces : 0.0;
-	AddInfo(FString::Printf(TEXT("STOCK PRICE: %d pieces at tier 3, mean sell value %.1f, three times it %.0f, price %lld"),
-							Pieces, Mean, 3.0 * Mean, FMerchant::BuyPriceAt(3)));
+	const FString Rolled = LowestTier == HighestTier ? FString::Printf(TEXT("%d"), LowestTier)
+													 : FString::Printf(TEXT("%d to %d"), LowestTier, HighestTier);
+	AddInfo(FString::Printf(TEXT("STOCK PRICE: %d pieces rolled at tier %s (expected 3), mean sell value %.1f, three "
+								 "times it %.0f, tier 3's price %lld"),
+							Pieces, *Rolled, Mean, 3.0 * Mean, FMerchant::BuyPriceAt(3)));
 	TestTrue(TEXT("**three times the stock's mean sell value is within 10% of tier 3's price**"),
 			 FMath::Abs(3.0 * Mean - 1050.0) <= 105.0);
 	return true;
