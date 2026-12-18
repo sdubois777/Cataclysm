@@ -5,6 +5,7 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
@@ -70,18 +71,40 @@ namespace CataclysmReadyAndAutoUseTest
 			return System->GetNumericAttribute(Attribute);
 		}
 
+		/** One flat stat the character holds, for skills carrying `RequiredTag` if one is named. */
+		struct FHeld
+		{
+			const TCHAR* Stat = nullptr;
+			float Value = 0.0f;
+			const TCHAR* RequiredTag = nullptr;
+		};
+
+		/** The character holds these stats, and nothing else from gear. */
+		void Holds(const TArray<FHeld>& Rows) const
+		{
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			for (const FHeld& Each : Rows)
+			{
+				FCataclysmStatModifier Flat;
+				Flat.Bucket = ECataclysmStatBucket::Flat;
+				Flat.Source = ECataclysmModifierSource::GearAffix;
+				Flat.Value = Each.Value;
+				if (Each.RequiredTag)
+				{
+					Flat.RequiredTags.AddTag(
+						FGameplayTag::RequestGameplayTag(FName(Each.RequiredTag), /*ErrorIfNotFound=*/false));
+				}
+				FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Each.Stat));
+				Line.Base = 0.0f;
+				Line.Modifiers.Add(Flat);
+			}
+			System->SetStatInputs(MoveTemp(Inputs));
+		}
+
 		/** The character holds `Stat` at flat `Value`, and nothing else from gear. */
 		void Holds(const TCHAR* Stat, float Value) const
 		{
-			FCataclysmStatModifier Flat;
-			Flat.Bucket = ECataclysmStatBucket::Flat;
-			Flat.Source = ECataclysmModifierSource::GearAffix;
-			Flat.Value = Value;
-			TMap<FName, FCataclysmStatInputs> Inputs;
-			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
-			Line.Base = 0.0f;
-			Line.Modifiers = {Flat};
-			System->SetStatInputs(MoveTemp(Inputs));
+			Holds(TArray<FHeld>{{Stat, Value, nullptr}});
 		}
 
 		/** The key of `Slot` goes down, as the controller's binding passes it on. */
@@ -385,5 +408,153 @@ bool FCataclysmHealthLostPerSkillReadyTest::RunTest(const FString&)
 	Rig.Set(Health, 150.0f);
 	FiveSeconds();
 	TestEqual(TEXT("from 150 health a loss of 300 leaves 1"), Rig.Get(Health), 1.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTrapSlotReadyTest,
+	"Cataclysm.ReadyAndAutoUse.ATrapSlotIsReadyWhenAPressWouldPlaceATrapAndNotOnceItsCooldownRuns",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmTrapSlotReadyTest::RunTest(const FString&)
+{
+	using namespace CataclysmReadyAndAutoUseTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// "READY" MEANS A PRESS WOULD START A USE OF THE SKILL, and placing a trap is a use (ruled by the coordinating
+	// session, 2026-12-18). The Demonic Whip's Special (40 mana) made a trap slot, as `Cataclysm.Traps.` makes it.
+	FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
+	if (!TestTrue(TEXT("set-up: a possessed player holding a Demonic Whip"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	const FGameplayAttribute Mana = UCataclysmVitalAttributeSet::GetManaAttribute();
+	Rig.Holds({{UCataclysmAbilitySystemComponent::SkillSlotIsATrapStat, 1.0f, TEXT("Slot.Special")}});
+	if (!TestTrue(TEXT("set-up: the Special slot is a trap slot"),
+			Rig.System->SlotIsASkillTrap(ECataclysmAbilitySlot::Special)))
+	{
+		return false;
+	}
+
+	TestTrue(TEXT("with mana for it, the trap slot is ready"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Special));
+	Rig.Set(Mana, 30.0f);
+	TestFalse(TEXT("with 30 mana, short of the Special's 40, it is not"),
+		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Special));
+	Rig.Set(Mana, 1000.0f);
+
+	// THE PRESS AND THE READY TEST AGREE: the press places a trap, after which the slot is not ready.
+	Rig.Presses(ECataclysmAbilitySlot::Special);
+	Rig.Frame();
+	Rig.Releases(ECataclysmAbilitySlot::Special);
+	if (!TestEqual(TEXT("set-up: the press placed one trap. If none, DT_MinionTypes may be older than "
+						"game/Data/MinionTypes.csv: run tools/generate_datatable_assets.py"),
+			ACataclysmMinion::SkillTrapsOf(Rig.Player).Num(), 1))
+	{
+		return false;
+	}
+	TestFalse(TEXT("while the trap's cooldown runs the slot is not ready"),
+		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Special));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGadgetSlotReadyTest,
+	"Cataclysm.ReadyAndAutoUse.AGadgetSlotIsReadyWhenThereIsRoomToPlaceAGadgetAndNotWhenAPressWouldOnlyMoveOne",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGadgetSlotReadyTest::RunTest(const FString&)
+{
+	using namespace CataclysmReadyAndAutoUseTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// PLACING A GADGET IS A USE; MOVING ONE ALREADY PLACED IS NOT (ruled 2026-12-18). A gadget reserves 15 of the
+	// maximum Fervour (`ACataclysmMinion::SkillGadgetFervourReserve`), so a maximum of 15 is room for one gadget and a
+	// maximum of 0 is room for none. The Demonic Whip's Heavy made a gadget slot, as `Cataclysm.SkillGadgets.` makes it.
+	FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
+	if (!TestTrue(TEXT("set-up: a possessed player holding a Demonic Whip"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	const FGameplayAttribute MaxFervour = UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute();
+	Rig.Holds({{UCataclysmAbilitySystemComponent::SkillSlotIsAGadgetStat, 1.0f, TEXT("Slot.Heavy")}});
+	if (!TestTrue(TEXT("set-up: the Heavy slot is a gadget slot"),
+			Rig.System->SlotIsASkillGadget(ECataclysmAbilitySlot::Heavy)))
+	{
+		return false;
+	}
+
+	Rig.Set(MaxFervour, 0.0f);
+	TestFalse(TEXT("with no room for a gadget, the gadget slot is not ready"),
+		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
+	Rig.Set(MaxFervour, 15.0f);
+	TestTrue(TEXT("with room for one, it is ready"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
+
+	// ONCE THE ONE GADGET STANDS, A PRESS WOULD ONLY MOVE IT, so the slot is not ready.
+	Rig.Presses(ECataclysmAbilitySlot::Heavy);
+	Rig.Frame();
+	Rig.Releases(ECataclysmAbilitySlot::Heavy);
+	if (!TestNotNull(TEXT("set-up: the press placed a gadget. If none, DT_MinionTypes may be older than "
+						  "game/Data/MinionTypes.csv: run tools/generate_datatable_assets.py"),
+			Rig.System->SkillGadgetIn(ECataclysmAbilitySlot::Heavy)))
+	{
+		return false;
+	}
+	TestFalse(TEXT("with its gadget placed and no room for another, the slot is not ready"),
+		Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReadyRespectsTheRepeatRefusalTest,
+	"Cataclysm.ReadyAndAutoUse.ASkillRefusedAsTheSameSkillTwiceIsNotReady",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmReadyRespectsTheRepeatRefusalTest::RunTest(const FString&)
+{
+	using namespace CataclysmReadyAndAutoUseTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// "YOU CANNOT USE THE SAME SKILL TWICE IN A ROW" (D1-2, slice 1). The ready test, and so an automatic use and the
+	// count of ready skills, must see that refusal. The Heavy has no cooldown, so straight after its use only the
+	// refusal can tell the two players apart: the control without the row, and one holding it. A press that used
+	// nothing would leave both ready, so the second assertion would fail rather than pass.
+	const auto HeavyReadyAfterItsUse = [this, World](bool bHeld, const FVector& Where)
+	{
+		FReadyPlayer Rig(World, TEXT("Demonic"), TEXT("Whip"));
+		if (!TestTrue(TEXT("set-up: a possessed player holding a Demonic Whip"), Rig.IsUsable()))
+		{
+			return true;
+		}
+		Rig.Player->SetActorLocation(Where);
+		if (bHeld)
+		{
+			Rig.Holds(UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat, 1.0f);
+		}
+		TestTrue(TEXT("set-up: the Heavy is ready at first"), Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy));
+		Rig.Presses(ECataclysmAbilitySlot::Heavy);
+		Rig.Frame();
+		Rig.Releases(ECataclysmAbilitySlot::Heavy);
+		return Rig.System->IsReadyToUse(ECataclysmAbilitySlot::Heavy);
+	};
+
+	TestTrue(TEXT("control: without the row the Heavy is ready again straight after its use"),
+		HeavyReadyAfterItsUse(false, FVector::ZeroVector));
+	TestFalse(TEXT("with the row it is not ready straight after its use"),
+		HeavyReadyAfterItsUse(true, FVector(0.0f, 2000.0f, 0.0f)));
 	return true;
 }
