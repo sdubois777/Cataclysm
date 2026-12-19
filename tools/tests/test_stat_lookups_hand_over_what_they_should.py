@@ -321,6 +321,29 @@ def call_sites() -> dict[tuple[str, str], list[str]]:
 
 
 INVENTORY = {
+    # THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5, two flags read on the actor whose hit it is, with no
+    # skill tags, because the rules are of the hit rather than of one skill and the rows that grant them name none.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmChanceRolls.cpp',
+     'FName(RuleStat), FGameplayTagContainer(), 0.0f'):
+        "whether a hit's attacker holds a rule of the hit's chance rolls, read where a chance is rolled or an ailment "
+        "is about to be applied; the rule is the same for every blow, target and skill, so none is handed over",
+    # THE NEW-CODE DRAWBACKS' SLICE 1 (2026-12-18): D1-1, D1-2 and D3-4, three flags or figures read with the skill's
+    # own tags and nothing else, each as a rule of one use rather than of a blow's damage.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(OneEnemyPerUseStat), SkillTags, 0.0f'):
+        "whether a use may strike only one enemy, read on the striker with the blow's skill tags before the blow is "
+        "dealt; it decides whether there is a blow, so nothing of the blow is in hand yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::OneEnemyPerUseStat), SkillTags, 0.0f'):
+        "the same flag, read by the sweep to choose the use's one enemy before any blow is built",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat), SkillTags, 0.0f'):
+        "whether the skill last used is refused, read with the skill's tags as a press is judged; no use, blow or "
+        "target exists yet",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f'):
+        "the largest angle a use's aim is turned by, read with the skill's tags as the use begins; no blow or target "
+        "is in hand",
     # ISSUE #3098: `Given` in `UCataclysmShapeParamRows`, whether a `shape_<key>_<word>` row reaches a skill, asked with
     # the skill's own tags as a use begins (`PreActivate`) or when a reader outside a use asks `CurrentParams`.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
@@ -1340,6 +1363,22 @@ INVENTORY = {
      'FName(AppliedHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
         "No Second Wind's radius, read in a regeneration step with no blow, "
         'target or skill in hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealthRecoveredOnlyFromLeechStat), FGameplayTagContainer(), 0.0f'):
+        "'You recover health only through leech', a flag asked in TopUp, where a heal has no skill or blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(HealingReceivedOverTimeStat), FGameplayTagContainer(), 0.0f'):
+        "'Healing you receive arrives over 4 seconds', a flag asked in TopUp, where a heal has no skill or blow in "
+        'hand',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(EnergyShieldProtectsManaStat), FGameplayTagContainer(), 0.0f'):
+        "'Your energy shield protects your mana', a flag about the character, asked for a blow, a cost and a drain "
+        'alike',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(Flag), FGameplayTagContainer(), 0.0f'):
+        'the flags that make the movement skill or the ultimate use itself when '
+        'ready, asked once a frame by the controller about the character and '
+        'not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
         "Cast from Ward's flag, asked when a cost is weighed against the pools, "

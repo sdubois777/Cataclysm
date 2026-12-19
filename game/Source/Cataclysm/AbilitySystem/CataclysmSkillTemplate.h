@@ -543,7 +543,7 @@ public:
 	 *
 	 * @return whether the contact pinned the target, for a line `OnDeath=Release` binds when the shot finishes
 	 */
-	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt) const;
+	bool LayWhatALandedShotCarries(AActor* Firer, AActor* Target, float Dealt, bool bCritical = false) const;
 
 	/**
 	 * Pay this slot's mana on hit into `AbilitySystem`: what `ApplyManaOnHit` pays its own caster, for a contact that
@@ -599,6 +599,48 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float LastMetresMovedBeforeUse = -1.0f;
+
+	/**
+	 * THIS SKILL'S LATEST USE, as `UCataclysmAbilitySystemComponent::BeginAUse` numbered it, for "Each of your skills
+	 * hits at most one enemy per use" (D1-1, the new-code drawbacks' slice 1, 2026-12-18). 0 before the first use, and
+	 * for a skill whose user has no ability system of this project's own. Written by `BeginANewUse`.
+	 *
+	 * EVERY BLOW THE SKILL BUILDS CARRIES IT (`FCataclysmHitDelivery::UseNumber`), and a projectile copies it when it is
+	 * fired (`ACataclysmProjectile::UseNumber`), because the next use writes this before an earlier shot lands. A blow
+	 * of something the use leaves behind -- a ground zone, a trap, a planted weapon, a minion -- carries none, so the
+	 * row does not reach it.
+	 */
+	int32 UseNumber = 0;
+
+	/**
+	 * The angle, in degrees, this use's aim is turned by: "Your skills fire up to 15-30 degrees away from where you
+	 * aim, at random" (D3-4, the same slice). Drawn once a use by `DrawThisUsesAimOffset`, so every shot and every
+	 * reading of the aim one use makes is turned alike. Positive turns the aim as a positive yaw does, from +X toward
+	 * +Y. 0 for a character without the row.
+	 */
+	float ThisUseAimOffsetDegrees = 0.0f;
+
+	/**
+	 * Draw this use's aim offset: a uniform angle between minus and plus the user's `aim_offset_degrees`, held to
+	 * 0-180. 0 for the basic attack (Q1: the basic attack is not one of "your skills"). The console variable
+	 * `Cataclysm.AimOffsetRoll` pins the draw for tests: from 0, the most clockwise, to 100, the most anticlockwise.
+	 */
+	void DrawThisUsesAimOffset();
+
+	/**
+	 * Begin a new use of this skill: a new `UseNumber` and a new aim offset. Called by `CommitAndBegin` for every use,
+	 * and by `UCataclysmAuraSkill` for each pulse, because each pulse is one use (Q4).
+	 */
+	void BeginANewUse();
+
+	/**
+	 * Whether "You cannot use the same skill twice in a row" (D1-2) refuses this skill now: the user holds
+	 * `same_skill_twice_refused` for its tags and it is the last skill the user used. Never for the basic attack (Q1).
+	 * Asked by `CanActivateAbility`, by `PressRefusalLine` and by `UCataclysmSkillBar`, so the refusal and what the bar
+	 * draws cannot disagree.
+	 */
+	bool RefusedAsTheSameSkillTwice(const UAbilitySystemComponent* AbilitySystem,
+									FGameplayAbilitySpecHandle Handle) const;
 
 	/**
 	 * How far a charge has gone, for the blow it is dealing at this moment, in
@@ -1482,7 +1524,7 @@ public:
 	 *         does anything with it
 	 */
 	static int32 NoteBlowLanded(AActor* Attacker, AActor* Target,
-								const FVector& Where, bool bFromBehind = false);
+								const FVector& Where, bool bFromBehind = false, bool bCritical = false);
 
 	/**
 	 * Tell this character's running buffs that one of its blows was a critical strike, once that blow is wholly
@@ -1619,8 +1661,14 @@ protected:
 	 */
 	ACataclysmMinion* LeaveTrapAt(const FVector& Where);
 
-	/** Where the player is pointing, or the avatar's location if unknown. */
+	/**
+	 * Where the player is pointing, or the avatar's location if unknown, turned about the user by this use's
+	 * `ThisUseAimOffsetDegrees` (D3-4). Every direction a skill fires in is read from this.
+	 */
 	FVector AimPoint() const;
+
+	/** Where the player is pointing, or the avatar's location if unknown, before any turn. */
+	FVector AimPointAsAimed() const;
 
 	/**
 	 * The direction the skill is aimed in, on the ground plane.
@@ -1806,7 +1854,7 @@ protected:
 	 * THRESHOLD, because whether they skip it is asked of the row rather
 	 * than assumed. See StatesStunAsItsEffect below.
 	 */
-	void ApplyStunTo(AActor* Self, AActor* Target, float DamageDealt) const;
+	void ApplyStunTo(AActor* Self, AActor* Target, float DamageDealt, bool bCritical = false) const;
 
 public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cataclysm.WarSkills.` can lay them (issue #2972).
 	/**
@@ -1821,9 +1869,14 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * `UCataclysmAilments::Apply`. Issue #2580, [N1]. Nothing for a skill naming none. A rider on HitTargets beside
 	 * the burn, the knockback and the stun, asked only for a blow that landed.
 	 *
+	 * A NON-CRITICAL BLOW OF A HOLDER OF "Non-critical hits cannot inflict ailments" APPLIES NOTHING, and its chance is
+	 * drawn twice for a holder of "Chance rolls on your hits are made twice and the worse result kept": every caller is
+	 * a blow of `Self`'s. The new-code drawbacks' slice 5, 2026-12-18 (D2-4, D2-5).
+	 *
+	 * @param bCritical  whether the blow was a critical strike
 	 * @return whether the ailment was applied
 	 */
-	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f) const;
+	bool ApplyStatedAilmentTo(AActor* Self, AActor* Target, float DealtToHealth = -1.0f, bool bCritical = false) const;
 
 	/**
 	 * The War weapon skills' marks on a landed blow (slice WS1, issue #2972): the armour removed (W3), the damage taken
@@ -1841,7 +1894,7 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * draw pinned by `Cataclysm.SkillAilmentRoll` for tests. The one roll `ApplyStatedAilmentTo` makes, public so a fired
 	 * projectile, which lands after its skill's use, rolls the same (issue #3098).
 	 */
-	static bool StatedAilmentChanceLands(float ChancePercent);
+	static bool StatedAilmentChanceLands(float ChancePercent, const AActor* HitOf = nullptr);
 
 	/**
 	 * `Who`'s health over its maximum health, in percent from 0 to 100, or below nought when it cannot be read. The share a
@@ -1863,7 +1916,7 @@ protected:
 	 *
 	 * @return whether the blow pinned the target
 	 */
-	bool LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt) const;
+	bool LayTheLandedBlowsHolds(AActor* Self, AActor* Target, float Dealt, bool bCritical = false) const;
 
 	/** Draw this use's damage percent between `DamageRollMin` and `DamageRollMax`. See `RolledDamagePercent`. */
 	float DrawDamageRoll() const;
@@ -2084,9 +2137,15 @@ protected:
 	 *                       two for a target already alight, which is Whisper of
 	 *                       Madness's "lasts twice as long in a mind that is
 	 *                       already burning".
+	 * @param BlowWasCritical  whether the blow these effects follow was a critical strike, for "Non-critical hits
+	 *                       cannot inflict ailments" (D2-4), when the caller holds the blow's result. Unset, it is read
+	 *                       from the record of this use's blow on `Target`
+	 *                       (`UCataclysmAbilitySystemComponent::BlowOfUseWasCritical`), and a record that does not
+	 *                       match counts as not critical.
 	 * @return how many effects were applied
 	 */
-	int32 ApplyNamedEffectsTo(AActor* Target, float DurationScale = 1.0f) const;
+	int32 ApplyNamedEffectsTo(AActor* Target, float DurationScale = 1.0f,
+							  const TOptional<bool>& BlowWasCritical = TOptional<bool>()) const;
 
 	/**
 	 * Explode every minion of the caster's that `IsInside` accepts, when the row states `Detonates=1` or the caster

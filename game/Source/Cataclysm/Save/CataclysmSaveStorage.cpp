@@ -4,7 +4,10 @@
 
 #include "Cataclysm.h"
 #include "Containers/Ticker.h"
+#include "HAL/Event.h"
+#include "HAL/PlatformProcess.h"
 #include "Dom/JsonObject.h"
+#include "Items/CataclysmAffixRenames.h"
 #include "Items/CataclysmEnchantmentRenames.h"
 #include "JsonObjectConverter.h"
 #include "Kismet/GameplayStatics.h"
@@ -323,6 +326,10 @@ UCataclysmSaveRecord* FCataclysmSaveStorage::FromJson(
 	// record comes in by. See `FCataclysmEnchantmentRenames`.
 	FCataclysmEnchantmentRenames::RenameIn(Loaded);
 
+	// AND EVERY AFFIX NAME IS POINTED AT ITS CURRENT ROW: each rolled affix, and the learned affixes' keys. Fervour
+	// slice B, 2026-12-18. See `FCataclysmAffixRenames`.
+	FCataclysmAffixRenames::RenameIn(Loaded);
+
 	// THE VERSION IS NOT STAMPED ON AFTERWARDS. It is read out of the record like
 	// every other field, so a build where the version field stopped being
 	// persisted produces a record saying 0 and the tests notice. Stamping it here
@@ -442,6 +449,56 @@ bool FCataclysmSaveStorage::WriteToSlotAsync(const UCataclysmSaveRecord* Record,
 
 	return true;
 }
+
+#if WITH_AUTOMATION_TESTS
+namespace CataclysmSaveStorageHold
+{
+	/** The event the holding task waits on, and the task, while a test holds the writes. */
+	struct FHold
+	{
+		FCriticalSection Lock;
+		FEvent* Gate = nullptr;
+		UE::Tasks::FTask Holding;
+	};
+
+	FHold& Hold()
+	{
+		static FHold Shared;
+		return Shared;
+	}
+}
+
+void FCataclysmSaveStorage::HoldTheWritesForATest()
+{
+	CataclysmSaveStorageHold::FHold& H = CataclysmSaveStorageHold::Hold();
+	FScopeLock HoldGuard(&H.Lock);
+	if (H.Gate != nullptr)
+	{
+		return;
+	}
+	FEvent* Gate = FPlatformProcess::GetSynchEventFromPool(/*bIsManualReset=*/true);
+	H.Gate = Gate;
+	FWritesInFlight& Writes = WritesInFlight();
+	FScopeLock WritesGuard(&Writes.Lock);
+	H.Holding = Writes.Pipe.Launch(UE_SOURCE_LOCATION, [Gate]() { Gate->Wait(); }, UE::Tasks::ETaskPriority::Default,
+								   UE::Tasks::EExtendedTaskPriority::None, UE::Tasks::ETaskFlags::DoNotRunInsideBusyWait);
+}
+
+void FCataclysmSaveStorage::ReleaseTheWritesForATest()
+{
+	CataclysmSaveStorageHold::FHold& H = CataclysmSaveStorageHold::Hold();
+	FScopeLock HoldGuard(&H.Lock);
+	if (H.Gate == nullptr)
+	{
+		return;
+	}
+	H.Gate->Trigger();
+	H.Holding.Wait();
+	FPlatformProcess::ReturnSynchEventToPool(H.Gate);
+	H.Gate = nullptr;
+	H.Holding = UE::Tasks::FTask();
+}
+#endif
 
 bool FCataclysmSaveStorage::HasAWriteInFlight(const FString& SlotName)
 {

@@ -82,8 +82,10 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         1, "health, not the pool"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::PayManaOnHitTo"): (
         1, "mana, not the pool"),
-    ("game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp", "ACataclysmDungeonGameMode::StepSufferingAura"): (
-        1, "mana, not the pool"),
+    # THE SUFFERING AURA'S MANA LOSS MOVED INTO `LoseMana` on 2026-12-18 (the new-code drawbacks' slice 4), so a
+    # shield that protects mana pays it first. Both of its writes are losses of mana or the energy shield.
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp", "UCataclysmRegeneration::LoseMana"): (
+        2, "a loss of mana and of the energy shield, not the pool"),
     # THE WAR LINE'S, since the Death trees' bundle 3 merge (2026-11-25, obligations 14 and 17). Its two gains,
     # `GainByRate` and Cleave's net gain, go through RaisePool (in GAINS below); these are its losses.
     (WAR, "FCataclysmWarFervour::TakeFromPool"): (1, "a War spend of Fervour, a negative change"),

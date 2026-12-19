@@ -606,6 +606,11 @@ FString FCataclysmPlayLoopLog::ForgeDismantleLine(const FString& ItemName, const
 	return FString::Printf(TEXT("dismantled %s into %s; no gold and no days, day %d"), *ItemName, *Given, Day);
 }
 
+FString FCataclysmPlayLoopLog::ForgeLearnedLine(const FString& ItemName, const FString& Taught)
+{
+	return FString::Printf(TEXT("learned at the forge from %s: %s"), *ItemName, *Taught);
+}
+
 FString FCataclysmPlayLoopLog::ForgeSoulForgeLine(const FString& ItemName, int32 FromLevel, int32 ToLevel)
 {
 	return FString::Printf(TEXT("The Soul Forge raised %s two levels, +%d to +%d"), *ItemName, FromLevel, ToLevel);
@@ -680,6 +685,18 @@ FString FCataclysmPlayLoopLog::PickedUpLine(const FString& ItemName, int32 GearL
 FString FCataclysmPlayLoopLog::SoldLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held)
 {
 	return FString::Printf(TEXT("sold %s, +%d, for %s; %s held"), *ItemName, GearLevel,
+						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
+}
+
+FString FCataclysmPlayLoopLog::BoughtLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held)
+{
+	return FString::Printf(TEXT("bought %s, +%d, for %s; %s held"), *ItemName, GearLevel,
+						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
+}
+
+FString FCataclysmPlayLoopLog::BoughtBackLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held)
+{
+	return FString::Printf(TEXT("bought back %s, +%d, for %s; %s held"), *ItemName, GearLevel,
 						   *ACataclysmDroppedItem::GoldName(Gold), *ACataclysmDroppedItem::GoldName(Held));
 }
 

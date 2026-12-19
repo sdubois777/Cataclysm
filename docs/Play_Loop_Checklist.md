@@ -395,7 +395,7 @@ click like any other.
   A dungeon that leaves the map while you are at the forge has resolved and hit its city in those days; clearing
   another dungeon never takes it.
 
-- **Click "Combine two +1 stones into one +2".** Two +1 stones become one +2 for 50 gold, and no day passes. A
+- **Click "2 x Stone +1 into one +2".** Two +1 stones become one +2 for 50 gold, and no day passes. A
   combine costs 50 gold at the lowest rung and twice as much for each rung above it.
 - **In the log:**
 
@@ -415,8 +415,8 @@ two Superb Of Life, and `Cataclysm.GrantGem Gem_Of_The_Viper 3` one Superb Of Th
 - **Hover a gem in the bag.** Its tooltip names it, its rarity and type, its effect at that rarity ("Increases HP by
   25%") and the socket it fits ("Fits a Defense socket").
 - **Click "Forge", then a piece with sockets.** The line under the buttons lists them: "Sockets: Attack socket: empty;
-  Defense socket: empty". Each empty socket offers every carried gem that fits it: "Socket Of Life (Superb) into socket
-  2 (Defense)". A gem of another type is not offered for that socket.
+  Defense socket: empty". Each empty socket offers every carried gem that fits it: "Socket Of Life (Superb) into 2
+  Defense". A gem of another type is not offered for that socket.
 - **Click it.** The line asks first: "Press again to socket Of Life (Superb) into the Defense socket: one Jeweler's
   Setting Agent, 510 gold, residue 52 to 57, 1 day of the run." Click it again. The piece's sockets now show "Defense socket: Of
   Life (Superb)", one Of Life and one Setting Agent are gone, and a day passes. Worn, the character sheet's maximum
@@ -425,7 +425,7 @@ two Superb Of Life, and `Cataclysm.GrantGem Gem_Of_The_Viper 3` one Superb Of Th
 
   `PLAY LOOP: socketed Of Life (Superb) into the Defense socket of Everyday Helm for 510 gold; residue 52 to 57; it cost 1 day, day 26 to day 27`
 
-- **Click "Unsocket Of Life (Superb) from socket 2"**, twice. One Dismantling Dust and 535 gold are used, Of Life is
+- **Click "Unsocket Of Life from 2"**, twice. One Dismantling Dust and 535 gold are used, Of Life is
   back in the bag, and a day passes. With no Dust it says "Unsocketing a gem takes Dismantling Dust; 0 held." and nothing moves.
 - **In the log:**
 
@@ -451,7 +451,7 @@ often from a Boss (3.4% a kill) or a Cataclysm Boss (8.2%) than from a Common cr
 
 At the forge (step 16), each gem stack the bag holds below Cataclysmic has a button (issue #46, slice G6).
 
-- **Click "Combine two Of Rot (Everyday) into one Of Rot (Quality), 2 held".** It is done on one press, as a stone
+- **Click "2 x Of Rot (Everyday) into one Quality".** It is done on one press, as a stone
   combine is: two Everyday Of Rot leave the bag, one Quality Of Rot joins it, 50 gold is paid, and no day passes. A gem
   combine costs what a stone combine of the same rung costs (issue #2830): 50 gold for Everyday, 100 for Quality, and
   so on, doubling.
@@ -500,9 +500,10 @@ crafting material drop in 8), a Potency Crystal uncommon (about 1 in 27) and a P
 
 - **The piece's detail lists its affixes**, numbered from 1, each as its tool tip reads it, with its tier and its roll:
   "Affixes: 1. +3 to evasion (tier 2), roll 50 percent; 2. +40 to armor (tier 4), roll 25 percent".
-- **Each affix has up to three buttons**: "Reroll affix 1", "Perfect affix 1" while its roll is below 100 percent, and
-  "Raise affix 1 to tier 3" while its tier is below 7.
-- **Click "Reroll affix 1"**, twice. The first press asks: "Press again to reroll affix 1: one Corrupted Mote, 450 gold,
+- **Each affix has up to three buttons, each naming the affix as the card does**: "Reroll: +3 to evasion", "Perfect:
+  +3 to evasion" while its roll is below 100 percent, and "Raise tier: +3 to evasion, 2 to 3" while its tier is below 7, ending with the tier learned, "(learned up to
+  N)" or "(not learned)": a raise past it is refused.
+- **Click "Reroll: +3 to evasion"**, twice. The first press asks: "Press again to reroll affix 1: one Corrupted Mote, 450 gold,
   residue 40 to 42, 0 days of the run; its roll, now 50 percent of tier 2's range, is drawn again and can fall." The
   roll is drawn again anywhere in the tier's range, and the tier stays. Below 100 residue no day passes. **The roll is
   the same if you reload and reroll again on the same day**: it is drawn from the piece and the run's day.
@@ -510,12 +511,12 @@ crafting material drop in 8), a Potency Crystal uncommon (about 1 in 27) and a P
 
   `PLAY LOOP: rerolled affix 1 of Quality Helm for 450 gold, its roll 50 to 11 percent of tier 2; residue 40 to 42; it cost 0 days, day 20 to day 20`
 
-- **Click "Perfect affix 1"**, twice: one Primal Spark, 50 residue and five days. The roll is 100 percent, always.
+- **Click "Perfect: +3 to evasion"**, twice: one Primal Spark, 50 residue and five days. The roll is 100 percent, always.
 - **In the log:**
 
   `PLAY LOOP: perfected affix 1 of Quality Helm for 2,300 gold, its roll 11 to 100 percent of tier 2; residue 42 to 92; it cost 5 days, day 20 to day 25`
 
-- **Click "Raise affix 2 to tier 5"**, twice: one Potency Crystal, 10 residue and one day for each tier the affix has
+- **Click "Raise tier: +40 to armor, 4 to 5"**, twice: one Potency Crystal, 10 residue and one day for each tier the affix has
   (tier 4: 40 residue, 4 days), and the roll is kept.
 - **In the log:**
 
@@ -545,7 +546,7 @@ Material_Crystal_of_Instability`.
 
   `PLAY LOOP: added Flat block chance at tier 3 to Quality Helm for 450 gold as affix 3, making it Superb; residue 40 to 55; it cost 3 days, day 20 to day 23`
 
-- **Each affix has "Shift affix N"**. Click it twice: "Press again to shift affix 1, Flat evasion, to another stat,
+- **Each affix has "Shift: <the affix>"**. Click it twice: "Press again to shift affix 1, Flat evasion, to another stat,
   keeping tier 2 and its roll: one Crystal of Instability, 525 gold, residue 55 to 70, 1 day of the run; the new stat is
   drawn." The affix becomes another of its prefix or suffix pool, never one the piece already has, at the same tier and
   roll. **It is the same if you reload and shift again on the same day.**
@@ -596,7 +597,7 @@ At the forge (step 16), for a piece chosen (issue #47, slice F3). An Aetherial S
 fewer than four enchantments, Masterful and up, raised to +4 (step 16's upgrade), because the Legendary it becomes needs
 gear level 4. It gives nothing up: since 2026-12-09 an enchantment has a slot of its own.
 
-- **A Masterful piece** has one button, "Imprint an enchantment", and the screen's detail shows "Enchantments (0 of
+- **A Masterful piece** has one button, "Imprint a random enchantment", and the screen's detail shows "Enchantments (0 of
   4)" under its affix list (step 21). A piece with fewer than four affixes (Everyday, Quality, Superb) has none, and
   neither does one holding four enchantments.
 - **The tool tip** of any piece of gear shows "Affixes (n of 4)" above its affixes, and a piece with four affixes or
@@ -612,7 +613,7 @@ gear level 4. It gives nothing up: since 2026-12-09 an enchantment has a slot of
 
 - **Press an imprint button again at +4.** It says "A Mythical piece needs gear level 6, and that piece is +4. Upgrade it
   first." and nothing moves.
-- **Each enchantment** that is not a set's has a button "Change the drawback of Gain 20% increased health". Click it
+- **Each enchantment** that is not a set's has a button "Change <its drawback>", the drawback's own words. Click it
   twice: "Press again to change the drawback of Gain 20% increased health: one Regret Essence, 8,225 gold, residue 185
   to 285, 8 days of the run; a different drawback is drawn at random." The enchantment keeps its benefit and its number,
   and its drawback is a different one, never milder than the benefit.
@@ -627,8 +628,9 @@ material drop in 128), a Tainted Shard uncommon (about 1 in 27) and a Purified E
 1,705), so put some in the bag from the console first: `Cataclysm.GrantMaterial Material_Chaos_Stabilizer`,
 `Cataclysm.GrantMaterial Material_Tainted_Shard 2` and `Cataclysm.GrantMaterial Material_Purified_Essence`.
 
-- **The piece's buttons gain** "Chaos Stabilizer: off (1 held)", "Tainted Shards: 0 of 2 held" and "Cleanse half the
-  residue (1 Purified Essence held)". The first two are one press each: the Stabilizer turns on and off, and each press
+- **The piece's buttons gain** "Use a Chaos Stabilizer (halves this craft's residue)", "Tainted Shards: 0 of 2 held" and
+  "Cleanse half the residue", each with the count held in its material column. The first two are one press each: the
+  Stabilizer turns on and off, its row lifted while on, and each press
   of the Shards asks for one more, back to none after the number held. They apply to whichever craft you press next on
   this piece, and go back to none when you choose another piece.
 - **Turn the Stabilizer on, ask for 1 Shard, and press a craft**, on a piece carrying 250 residue: "Add a socket", say.
@@ -670,6 +672,19 @@ material, and it destroys the piece.
 
   `PLAY LOOP: dismantled Masterful Helm of Warding into 4 upgrade stones (+1, +2, +3, +4), Of Life (Superb); no gold and no days, day 20`
 
+- **It teaches every affix on the piece** (crafting slice 3, issue #2919): each one becomes known to one tier more
+  than it was, or to the affix's own tier on the piece when that is higher, at most tier 7. A helm with Flat life at
+  tier 3 and Flat armor at tier 1, neither known before, teaches both, and the log says so on a second line:
+
+  `PLAY LOOP: learned at the forge from Masterful Helm of Warding: Flat life to tier 3, Flat armor to tier 1`
+
+  - **Then choose a piece with a free affix slot** and look at "Affix to add": only learned affixes are offered, and
+    the one added is always tier 1. With nothing learned it says "No affix you have learned fits that piece.
+    Dismantling a piece teaches the affixes on it."
+  - **"Raise tier"** on Flat armor at tier 1 is refused until tier 2 is learned, naming both tiers. Dismantle another
+    piece with Flat armor and it is offered: it takes 2 base days, the tier it reaches.
+  - **The learning is kept by lethality mode**, as the gold is: a Hardcore character has learned nothing a Standard one
+    learned, and a Solo Self-Found character keeps its own. It survives a save and a load.
 - **A piece that dropped at +4** (a Legendary) refunds nothing for those four levels: no stone was spent on them.
 - **Salvage Protocol and Disassembly Expert** (the empire tree's Artisan branch) raise the drawn yields: 2.5% a point,
   and 20% more on Superb and above. They never raise the refund.
@@ -690,6 +705,14 @@ In the capital, between walks (issue #48, slice S1). Open the empire map (M) and
 - **In the log:**
 
   `PLAY LOOP: sold Masterful Handwraps of Warding, +3, for 1,000 gold; 1,100 gold held`
+
+- **Buying from the merchant's stock and buying back a sale** (crafting slice 5). The rules and their saving are in
+  the game; the Buy and Buy back tabs are not on the screen yet, so these lines cannot be reached from Play until the
+  screen part of the slice lands. When they can, a purchase and a buy back each say one line:
+
+  `PLAY LOOP: bought Superb Greatsword of Ruin, +0, for 1,050 gold; 150 gold held`
+
+  `PLAY LOOP: bought back Masterful Handwraps of Warding, +3, for 1,000 gold; 100 gold held`
 
 ### 28. Choose The Soul Forge or The Master Tinkerer in the empire tree, and craft until it fires
 
@@ -771,15 +794,19 @@ none held, note an upgrade's question at the forge: for a +2 helm carrying 250 r
 The five affix nodes of the empire tree's Artisan branch (issue #2741, crafting slices C3 and C4).
 
 - **Buy Rough Draft to 8 points and Quality Materials to 10.** Every priced question at the forge now ends: "The
-  empire tree's affix nodes: a 40% chance of one more affix; a 50% chance one affix's roll is made its best." Upgrade a
-  Quality Helm with a free slot. After the craft one of its affixes may read 100 percent of its tier's range, a new
-  affix may have joined it at the run's best drop tier (tier 2 on a tier 1 run), and after the craft's own line:
+  empire tree's affix nodes: a 16% chance of a Rough Draft affix, which no craft can change; a 50% chance one affix's
+  roll is made its best." Upgrade a Quality Helm. After the craft one of its affixes may read 100 percent of its tier's
+  range, the helm may have gained a Rough Draft affix at the run's best drop tier (tier 2 on a tier 1 run), and after
+  the craft's own line:
 
-  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: added Flat armor at tier 2; made Flat evasion's roll its best, 37 to 100 percent`
+  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: added Flat armor at tier 2 as its Rough Draft affix, which no craft can change; made Flat evasion's roll its best, 37 to 100 percent`
 
-- **A piece holding four affixes** gets no added affix (one with an enchantment and fewer affixes, made before
-  2026-12-09, does, and keeps its rarity), and a piece whose rolls are all at the
-  top has none made its best: the line names only what happened, and no line is said when nothing did.
+- **The Rough Draft affix sits under its own heading,** "Rough Draft affix (no craft can change it)", below the four in
+  the tool tip and on the forge card, and "Affixes (n of 4)" does not count it. The rarity does not change. A piece
+  with four affixes can gain one too (empire tree slices 6 and 7, 2026-12-17); a piece that has one gains no other. No
+  forge button offers a craft on it. The merchant pays for it like any other affix, and a dismantle teaches it.
+- **A piece whose rolls are all at the top** has none made its best: the line names only what happened, and no line is
+  said when nothing did.
 - **Apprentice Smith** (1% a point) raises one affix below tier 7 a tier and keeps its roll; the line says "raised
   Flat armor from tier 2 to tier 3".
 - **Master's Workshop and Precision Crafting** act on a roll the forge draws: a reroll's and an added affix's. The
@@ -813,6 +840,24 @@ The project owner, 2026-11-24: "Offline and online, pause is a must". Anywhere i
 - **In a dungeon, with a floor object's choice panel open,** Esc closes it as its leave button does, choosing nothing.
 - **Shift+Esc stops Play,** and plain Esc no longer does. If plain Esc still stops Play, the editor did not take the
   project's setting: say so, and use `Cataclysm.PauseGame` in the console to pause meanwhile.
+
+### 35. Take Flawless Production and Residue Mastery, and make an Exalted piece
+
+Two crafting nodes of the empire tree's Artisan branch (empire tree slices 6 and 7, 2026-12-17).
+
+- **Buy Flawless Production to 25 points.** Every priced question at the forge ends "...a 25% chance the piece becomes
+  Exalted." Craft on a piece until one says, after the craft's own line,
+  `PLAY LOOP: the empire tree's affix nodes, at the forge on Quality Helm: made the piece Exalted, every affix 50% above its maximum`.
+- **Hover the piece.** Under its name: "Exalted: every affix 50% above its maximum". Each affix's value is its tier's
+  highest value times 1.5: Flat armor at tier 5 on a +0 helm reads 89 (its range is 50 to 59). The forge card shows
+  "Exalted" beside the rarity and "tier 5, Exalted" where the roll would be. The character sheet's armor rises by the
+  same amount when it is worn.
+- **Try to reroll or perfect an affix on it.** Both are refused: "An Exalted piece shows every affix at 50% above its
+  maximum; rerolling it would change nothing." Raising a tier still works, and the value rises to the new tier's
+  maximum times 1.5.
+- **Buy Residue Mastery to 10 points** and wear pieces totalling 1,000 residue. The question's chance rises by 10%
+  (5% for each whole 500 worn), to at most 20% from this node however much is worn.
+- **Save, quit and load.** The piece is still Exalted, and a Rough Draft affix is still there.
 
 ## If a step does not show what it should
 

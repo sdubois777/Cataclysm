@@ -1,9 +1,10 @@
 """The forge's Deterministic Affix and Affix Shifting (issue #47, slice F2), ruled by the coordinating session on 2026-11-22.
 
-The Crafting sheet's rows, `game/Data/ForgeOperations.csv`: Deterministic Affix, Schematic Fragments, "5 CR per tier of
-affix", "1 day per tier of affix. (Max of 8)", Base Gold 250; Affix Shifting (Stat Type), a Crystal of Instability,
-15 CR, 1 base day, Base Gold 250. An addition takes the affix and tier chosen, T1 to T7 (Q8), among those a drop could
-put on the slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn in the tier
+The Crafting sheet's rows, `game/Data/ForgeOperations.csv`: Deterministic Affix, Schematic Fragments, "5 CR", 1 base
+day, Base Gold 250, since crafting slice 3 (issue #2919) adds every chosen affix at tier 1 ("5 CR per tier of affix",
+"1 day per tier of affix. (Max of 8)" until then); Affix Shifting (Stat Type), a Crystal of Instability,
+15 CR, 1 base day, Base Gold 250. An addition takes the affix chosen, learned and at tier 1 since crafting slice 3
+(T1 to T7 under Q8 before), among those a drop could put on the slot, prefix or suffix (Q10), never one of a stat group the piece holds; its roll is drawn in the tier
 (Q11); it needs a free slot of the four and promotes the piece. A shift draws another affix from the same position's
 pool, never itself and never one of a group the piece holds (Q3), and keeps the tier and the roll (Q4); a resistance's
 damage types are drawn again (Q5).
@@ -174,8 +175,8 @@ def test_the_sheets_two_rows_hold_the_forges_figures() -> None:
     per_day = constant("GoldPerCraftDay")
     for row_field, material_field, impact, days, gold in (
             ("DeterministicAffixOperationRow", "SchematicFragmentsRow",
-             f"{constant('DeterministicAffixResiduePerTier'):g} CR per tier of affix",
-             f"1 day per tier of affix. (Max of {constant('DeterministicAffixMaxBaseDays'):g})", per_day),
+             f"{constant('DeterministicAffixResiduePerTier') * constant('AddedAffixTier'):g} CR",
+             f"{constant('AddedAffixTier'):g}", per_day * constant("AddedAffixTier")),
             ("AffixShiftingOperationRow", "CrystalOfInstabilityRow", f"{constant('AffixShiftingResidue'):g} CR",
              f"{constant('AffixShiftingBaseDays'):g}", per_day * constant("AffixShiftingBaseDays"))):
         row = operations.get(names.get(row_field, ""))
@@ -203,9 +204,12 @@ def test_each_rule_reads_its_row_and_refuses_for_its_material_before_its_gold() 
         assert -1 < rule.find(material) < rule.find(gold), f"{signature} asks for gold before its material"
         assert rule.rfind("Out.Refusal") == rule.find("Out.Refusal = " + gold), f"{signature}: gold is not the last refusal"
     add = body(text, "FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(")
-    assert "DaysFor(Item.Residue, FMath::Min(Tier, DeterministicAffixMaxBaseDays))" in add, (
+    # ITS TIER IS ALWAYS 1 since crafting slice 3 (issue #2919), so its residue is 5 and its base days 1 by the per-tier
+    # rule the sheet states.
+    assert "Out.Tier = AddedAffixTier;" in add, "an addition is no longer made at tier 1"
+    assert "DaysFor(Item.Residue, FMath::Min(Out.Tier, DeterministicAffixMaxBaseDays))" in add, (
         "an addition's base days are no longer its tier, at most 8")
-    assert "DeterministicAffixResiduePerTier * static_cast<float>(Tier)" in add, "an addition's residue is not 5 a tier"
+    assert "DeterministicAffixResiduePerTier * static_cast<float>(Out.Tier)" in add, "an addition's residue is not 5 a tier"
 
 
 # --------------------------------------------------------------------------
@@ -221,7 +225,9 @@ def test_an_addition_needs_a_free_affix_slot_and_promotes_the_piece() -> None:
         "an addition still counts enchantments against the affix slots")
     assert "RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity)" in add, (
         "an addition's rarity is not read from one more affix")
-    assert "Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier" in add, "an addition's tier is not held to 1 to 7"
+    # AT TIER 1, AND ONLY A LEARNED AFFIX, since crafting slice 3 (issue #2919): the tier 1 to 7 check went with the tier.
+    assert "Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier" not in add, "an addition still takes a tier"
+    assert "if (KnownTier < 1)" in add, "an addition is not refused for an affix not learned"
     assert "AddableAffixesFor(Item, AffixTable, BaseTable).Contains(AffixRow)" in add, (
         "an addition is not held to the affixes the piece can take")
 

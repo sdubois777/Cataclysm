@@ -976,14 +976,14 @@ def test_relentless_is_sized_by_the_whole_hundreds_of_fervour_held() -> None:
                      r"return FMath::Max\(0\.0f, FMath::FloorToFloat\(Held / 100\.0f \+ Allowance\)\);", engine)
 
 
-def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() -> None:
-    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q5). The generator's
-    name is the engine's, on `kill` only; the item recognises the row; the event
-    loop sets the charge to the full window, once per row per event; the
-    defender's attribute set makes a hit certain to be critical while the
-    attacker holds the charge and uses it on the hit it made critical; and the
-    resolver honours the certainty after evasion, so an evaded hit is never
-    critical and uses nothing. Read from the code with comments taken out."""
+def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_is_spent_by_it() -> None:
+    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q5), and the cap rule of 2026-12-18. The generator's
+    name is the engine's; the item recognises the row; the event loop sets the charge to the full window, once per
+    row per event. The defender's attribute set notes whether the attacker holds a charge for every blow, and raises
+    the chance of a blow able to crit to the attacker's ceiling while it does (until 2026-12-18 it made the hit
+    certain, past the ceiling). Only an echo is certain by its delivery. The first blow able to crit that lands spends
+    the charge, critical or not, and an echo spends none. The resolver honours certainty after evasion, so an evaded
+    hit is never critical. Read from the code with comments taken out."""
     names = engine_names()
     assert gen.NEXT_HIT_CRITICAL_ACTION == names["CriticalNextHitAction"]
     # WIDENED IN THE DEATH TREES' SLICE C6a (2026-11-25) to Slip's `dodge` and
@@ -999,9 +999,19 @@ def test_chain_execution_makes_the_next_landed_hit_critical_and_is_used_by_it() 
                      r"Action\.Percent\s*: TNumericLimits<float>::Max\(\);", engine)
     vital = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     # AND SINCE 2026-12-10 A BLOW MAY BE CERTAIN BY ITS OWN DELIVERY, Flaying Lash's critical echo, which spends no charge.
-    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || (Asking && Asking->HoldsNextHitCritical());" in vital
-    assert re.search(r"if \(Hit\.bCertainCritical && !Hit\.bCertainByItsDelivery && Resolved\.bWasCritical\)\s*\{[^}]*"
-                     r"Spending->SpendNextHitCritical\(\);", vital)
+    # AND SINCE 2026-12-18 A CHARGE IS HELD UNDER THE CEILING, and a blow that cannot crit never spends one.
+    assert "Hit.bAbleToCriticallyStrike = bCanCriticallyStrike;" in vital
+    assert "Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();" in vital
+    assert vital.index("Hit.bNextHitCriticalChargeHeld = Charged->HoldsNextHitCritical();") < vital.index(
+        "if (bCanCriticallyStrike)")
+    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld\)\s*\{\s*Hit\.CritChance = Ceiling;\s*\}", vital)
+    # CERTAIN ONLY WHILE NOTHING LOWERS THE CEILING, which is what a chance of 100 already is in play.
+    assert re.search(r"const bool bChargeIsCertain =\s*Hit\.bNextHitCriticalChargeHeld && Ceiling >= "
+                     r"UCataclysmCombatAttributeSet::CritChanceCap;", vital)
+    assert "Hit.bCertainCritical = Hit.bCertainByItsDelivery || bChargeIsCertain;" in vital
+    assert "HoldsNextHitCritical()" not in vital.replace("Charged->HoldsNextHitCritical()", "")
+    assert re.search(r"if \(Hit\.bNextHitCriticalChargeHeld && Hit\.bAbleToCriticallyStrike && !Hit\.bCertainByItsDelivery"
+                     r"\s*&& !Resolved\.bEvaded && Hit\.Damage > 0\.0f\)\s*\{[^}]*Spending->SpendNextHitCritical\(\);", vital)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     certain = calc.index("if (Hit.bCertainCritical || Roll < Hit.CritChance)")
     assert calc.index("bEvaded = true") < certain
@@ -1283,9 +1293,9 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
                      r"&& UCataclysmStrikeSkill::AHeldSwingForbids\(", regeneration)
     assert re.search(r"if \(ChancePercent <= 0\.0f \|\| ChancePercent >= 100\.0f\)\s*\{\s*return true;\s*\}"
                      r".*?return Roll < ChancePercent;", engine, re.S)
-    assert re.search(r"return Action\.Pool != ClassResourcePoolName \|\| ChancePercentComesUp\(Action\.ChancePercent\);",
+    assert re.search(r"return Action\.Pool != ClassResourcePoolName \|\| ChancePercentComesUp\(Action\.ChancePercent, HitOf\);",
                      engine)
-    assert re.search(r"if \(!PoolActionChanceComesUp\(Action\)\)\s*\{\s*continue;\s*\}\s*"
+    assert re.search(r"if \(!PoolActionChanceComesUp\(Action, HitOfTheWearer\)\)\s*\{\s*continue;\s*\}\s*"
                      r"ApplyPoolAction\(Action, EventTags, EventAmount\);\s*NoteTriggerFired\(Action\);", engine)
     assert re.search(r"else if \(PoolActionChanceComesUp\(Action\)\)\s*\{\s*ApplyPoolAction\(Action, nullptr, 0\.0f\);",
                      engine)
@@ -1334,7 +1344,7 @@ def test_a_doubled_evasion_and_an_unbroken_poison_are_recorded_and_read() -> Non
     seconds of the lookup's target. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"if \(Listed\.bNextHitCriticalTwice && Listed\.Event == Event\s*&& PoolActionAllowed\(Listed, "
-                     r"EventTags, EventTarget\).*?&& ChancePercentComesUp\(Listed\.ChancePercent\)\)\s*\{\s*"
+                     r"EventTags, EventTarget\).*?&& ChancePercentComesUp\(Listed\.ChancePercent, HitOfTheWearer\)\)\s*\{\s*"
                      r"bCriticalStrikesTwice = true;", engine, re.S)
     assert re.search(r"if \(Action\.bNextHitCriticalTwice\)\s*\{\s*continue;\s*\}\s*if \(Action\.bNextHitCritical\)",
                      engine)
@@ -1770,7 +1780,8 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
                      r"\s*\}", engine)
     assert "? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;" in engine
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
-    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical\);", vitals)
+    assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
+                     r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)
     assert re.search(r"UCataclysmSkillEffects::ApplyDirectDamage\(Interposer, Guard, Hit\.Damage, Taken\);\s*"
                      r"Hit\.Damage = 0\.0f;", vitals)
     ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")

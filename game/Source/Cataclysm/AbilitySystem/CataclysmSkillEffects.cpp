@@ -1054,6 +1054,28 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		return 0.0f;
 	}
 
+	// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1, the new-code drawbacks' slice 1, 2026-12-18): a blow of
+	// a use that has already struck another enemy is not dealt. NOT A TICK: damage over time is not a hit. NOT A BLOW ON
+	// ANYTHING BUT AN ENEMY: a use's share of its blow on an ally and its blast on its own wearer carry its number,
+	// because they are built field for field as its blow on an enemy is (R4), and the row limits enemies. Reported to
+	// the caller as a blow that landed on nothing, which every caller reads from `bEvaded` (see
+	// `UCataclysmSkillTemplate::HitEveryTarget`), so it lays no ailment, burn or mark either; no announcement is made,
+	// because nothing reached the target.
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
+		{
+			if (!Striker->MayStrikeInThisUse(Delivery.UseNumber, Target, SkillTags))
+			{
+				if (OutResolved)
+				{
+					OutResolved->bEvaded = true;
+				}
+				return 0.0f;
+			}
+		}
+	}
+
 	// AND A LEVELLED SKILL'S BLOW ON A CREATURE IS WORTH ITS LEVEL'S PERCENTAGE. Issue #2764, ruled 2026-11-19: each
 	// skill level multiplies the skill's damage percentage by 1.0567, and the percentage multiplies the weapon part of
 	// the blow before the increases and the "more" multipliers, so the factor sits in the base bucket. HERE, ONCE, for
@@ -1925,6 +1947,19 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 		const TGuardValue<FSkillEffectsBlowNamingNoSkill> NamingNoSkill(BlowNamingNoSkillBeingApplied,
 			FSkillEffectsBlowNamingNoSkill{Effect, Delivery.SkillTagsWithNoSkill});
 		ApplyTypedSpec(Effect, Context, Defender, Instigator, Delivery);
+	}
+
+	// AND WHETHER A USE'S BLOW ON THIS TARGET WAS A CRITICAL STRIKE, recorded on the striker for the named effects its
+	// skill lays after the blow (`UCataclysmAbilitySystemComponent::BlowOfUseWasCritical`), which "Non-critical hits
+	// cannot inflict ailments" (D2-4) asks. Only a resolved blow that carries a use number, and not damage over time or a
+	// minion's blow, which are not a hit of the striker's (the coordinating session's Q6).
+	if (Delivery.UseNumber > 0 && !Delivery.bIsDamageOverTime && Resolver && Resolver->GetResolvedHitStamp() != Before
+		&& !Cast<ACataclysmMinion>(Delivery.DealtBy.Get()))
+	{
+		if (UCataclysmAbilitySystemComponent* Striker = Cast<UCataclysmAbilitySystemComponent>(Source))
+		{
+			Striker->NoteBlowOfAUse(Delivery.UseNumber, Target, Resolver->GetLastResolvedHit().bWasCritical);
+		}
 	}
 
 	if (OutResolved)

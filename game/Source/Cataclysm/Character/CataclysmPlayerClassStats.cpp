@@ -331,6 +331,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// skill's cost, read by UCataclysmGameplayAbility::PoolPaying. Ruled
 		// 2026-10-06: "Skills can spend HP instead of mana at a 3:1 ratio".
 		TEXT("skill_cost_paid_from_health_when_short"),
+		// "Each of your skills hits at most one enemy per use" (D1-1), a flag read
+		// by UCataclysmAbilitySystemComponent::MayStrikeInThisUse and
+		// UCataclysmSkillTemplate::HitEveryTarget. The new-code drawbacks'
+		// slice 1, 2026-12-18.
+		TEXT("one_enemy_per_use"),
+		// "You cannot use the same skill twice in a row" (D1-2), a flag read by
+		// UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice. The same slice.
+		TEXT("same_skill_twice_refused"),
+		// "Your skills fire up to 15-30 degrees away from where you aim, at
+		// random" (D3-4), the largest angle in degrees, read by
+		// UCataclysmSkillTemplate::DrawThisUsesAimOffset. The same slice.
+		TEXT("aim_offset_degrees"),
+		// The flags by which the movement skill and the ultimate use themselves whenever they are ready (D1-4, D2-1, the
+		// new-code drawbacks' slice 3, 2026-12-18), read by
+		// UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself. No gameplay attribute and no base.
+		TEXT("movement_skill_uses_itself_when_ready"),
+		TEXT("ultimate_uses_itself_when_ready"),
 		// What a row does to the health every heal restores, up or down, read
 		// by UCataclysmRegeneration::TopUp as its own multiplier. Ruled
 		// 2026-10-06: Reaper's Embrace's first bonus.
@@ -849,6 +866,18 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmPlayerState::ExperienceAfterGain. Issue #1833: "Kills no
 		// longer generate any experience".
 		TEXT("experience_gain"),
+		// The share of an earning's gold paid, read by
+		// ACataclysmPlayerState::GoldAfterGain. Drawbacks slice 2, 2026-12-18:
+		// "You gain no gold".
+		TEXT("gold_gain"),
+		// The new-code drawbacks' slice 4, 2026-12-18. Three flags. "You recover health only through leech" and
+		// "Healing you receive arrives over 4 seconds instead of at once", read in UCataclysmRegeneration::TopUp;
+		// "Your energy shield protects your mana instead of your health", read by
+		// UCataclysmRegeneration::EnergyShieldProtectsMana in the damage resolution, the skill cost and
+		// UCataclysmRegeneration::LoseMana. No gameplay attribute and no base.
+		TEXT("health_recovered_only_from_leech"),
+		TEXT("healing_received_over_time"),
+		TEXT("energy_shield_protects_mana"),
 		// Increases to the experience every skill earns from a kill, read by
 		// ACataclysmPlayerState::SkillExperienceGainFactor with no skill tags.
 		// Issue #2803: the gem Of The Scholar, "Increases skill experience gain
@@ -2009,6 +2038,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("shape_terrain_wall"),
 		TEXT("shape_terrain_fissure"),
 		TEXT("shape_terrain_thicket"),
+		// "Non-critical hits cannot inflict ailments" (D2-4), a flag read by
+		// CataclysmChanceRolls::HitMayInflictAilments at every place a hit of the
+		// holder's applies an ailment. The new-code drawbacks' slice 5, 2026-12-18.
+		TEXT("non_critical_hits_inflict_no_ailments"),
+		// "Chance rolls on your hits are made twice and the worse result kept"
+		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
+		TEXT("hit_chance_rolls_twice_worse_kept"),
 	};
 	return Stats;
 }

@@ -44,7 +44,8 @@ public:
 	 *
 	 * A WALK OVER THE PROPERTIES rather than a list of the fields that hold
 	 * items, so a record shape added later is covered without an edit here: it
-	 * goes into nested structs and into arrays of structs.
+	 * goes into nested structs and into arrays of structs. It also renames the
+	 * lists of row names `NameListFields` names: the learned enchantments.
 	 *
 	 * @return how many names were changed, so a test can tell "renamed" from
 	 *         "found nothing to rename".
@@ -53,4 +54,16 @@ public:
 
 	/** The same walk over one struct's memory. */
 	static int32 RenameInStruct(const UStruct* Struct, void* Memory);
+
+	/**
+	 * THE LISTS OF ROW NAMES THE WALK ALSO RENAMES, by field name: an array of names whose field is named here has
+	 * each element pointed at its current row, then is sorted by its text and keeps each name once, as the game writes
+	 * it (`UCataclysmGameInstance`'s learn step). Today one name, `LearnedEnchantments`, the field in the account record
+	 * and in a Solo Self-Found character's record (crafting slice 4, #2919).
+	 *
+	 * WHY A FIELD NAME, NOT A PROPERTY META TAG. Ruled by the coordinating session on 2026-12-18: meta data is not
+	 * compiled into a packaged game, and this walk runs there. A field holding enchantment row names that is not named
+	 * here is caught by `Cataclysm.EnchantmentAliases.EveryFieldHoldingEnchantmentNamesIsReachedByTheRenameWalk`.
+	 */
+	static const TArray<FName>& NameListFields();
 };

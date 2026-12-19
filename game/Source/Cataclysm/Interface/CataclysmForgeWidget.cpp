@@ -4,13 +4,20 @@
 
 // The damage types designed for each weapon type, issue #47 slice F4.
 #include "AbilitySystem/CataclysmWeaponSkills.h"
+#include "Algo/Count.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
+#include "Interface/CataclysmCraftActionRow.h"
+#include "Interface/CataclysmCraftLine.h"
+#include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
 // The colours and sizes the crafting screen sets while it runs.
 #include "Interface/CataclysmCraftingLook.h"
@@ -75,11 +82,24 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE CARD takes it on its scroll-box slot: it has no ground that
+	// should reach the bar. THE PIECES AND THE ACTIONS take it row by row, a piece and an action row inside their ground
+	// and a heading, a line or a text on its own slot, so a chosen row's ground keeps the list's whole width (the mock
+	// comparison of run 4 found the chosen piece's 24 px narrower while the lists carried it). Their own slots are set to
+	// none, for a screen generated while they carried it. The column header over the actions takes it as the rows'
+	// columns do. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
+	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::SetRightPadding(ActionBox, 0.0f);
+	UCataclysmForgeLayout::InsetFromScrollBar(ActionHeader, CataclysmCraftingLook::ActionPaddingXPx);
+
 	const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
 	const UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
 	const UCataclysmInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
 
-	ShownEntries = UCataclysmForgeLayout::EntriesFor(Equipment, Inventory);
+	// ON THE DISMANTLE TAB, WHAT IS CARRIED ONLY (`4_dismantle.png`): a worn piece chosen on another tab is then not
+	// listed, so it stops being chosen below.
+	ShownEntries = UCataclysmForgeLayout::EntriesOn(ShownTab, UCataclysmForgeLayout::EntriesFor(Equipment, Inventory));
 	ShownCombineLevels = UCataclysmForgeLayout::CombineLevelsFor(Inventory);
 	ShownGemCombines = UCataclysmForgeLayout::GemCombineActionsFor(Inventory);
 	Stones = UCataclysmForgeLayout::StonesLine(Inventory);
@@ -101,6 +121,13 @@ void UCataclysmForgeWidget::RefreshDisplay()
 	{
 		const FCataclysmForgeUpgrade Plan = UCataclysmForgeCraft::PlanFor(Context(), ChosenTarget);
 		Detail = UCataclysmForgeLayout::DetailFor(*Item, Plan);
+		// THE CARD'S SECTIONS, and under them only what they do not show (crafting screen slice 2a). NOT THE SENTENCE
+		// ABOUT RAISING THE PIECE, which the mocks' card does not have and the upgrade's row and the foot's preview already
+		// say (the forge's mock comparison, 2026-12-18); `Detail` keeps it.
+		ShownCard = UCataclysmForgeLayout::CardFor(*Item, UCataclysmForgeCraft::MaxSocketsOf(*Item),
+												   UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
+												   UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+		CardNote.Reset();
 		UpgradeWords = UCataclysmForgeLayout::UpgradeButtonText(Plan);
 		// AND ITS SOCKETS, with what can be put in or taken out. Issue #46, slice G4.
 		const FString Sockets = UCataclysmForgeLayout::SocketsDetailFor(*Item);
@@ -118,7 +145,12 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		{
 			Detail += TEXT("\n") + Affixes;
 		}
-		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item);
+		TArray<int32> KnownTiers;
+		for (const FCataclysmRolledAffix& Rolled : Item->Affixes)
+		{
+			KnownTiers.Add(UCataclysmForgeCraft::KnownAffixTierFor(Context(), Rolled.Affix));
+		}
+		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item, KnownTiers);
 		// AND ITS ENCHANTMENTS, under the tool tip's heading, four slots of their own since 2026-12-09.
 		const FString Enchantments = UCataclysmForgeLayout::EnchantmentsDetailFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
@@ -129,20 +161,54 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		// AND ONE IMPRINT, AND A DRAWBACK TO CHANGE FOR EACH ENCHANTMENT. Issue #47, slice F3.
 		ShownEnchantmentActions = UCataclysmForgeLayout::EnchantmentActionsFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
-		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take.
-		// Issue #47, slice F2.
+		// AND THE CHOOSER FOR A CHOSEN ENCHANTMENT, the choice kept within what the piece can take and the character has
+		// learned. Crafting slice 4, issue #2919.
+		{
+			const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+			OfferedEnchantments = UCataclysmForgeCraft::ChosenEnchantmentsFor(Context(), *Item);
+			ChosenEnchantmentIndex = OfferedEnchantments.IsEmpty()
+				? 0
+				: FMath::Clamp(ChosenEnchantmentIndex, 0, OfferedEnchantments.Num() - 1);
+			ShownEnchantmentActions.Append(UCataclysmForgeLayout::ChosenEnchantmentActionsFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives));
+			const FString Choosing = UCataclysmForgeLayout::ChosenEnchantmentDetailFor(
+				*Item, OfferedEnchantments, ChosenEnchantmentIndex, Positives);
+			if (!Choosing.IsEmpty())
+			{
+				Detail += TEXT("\n") + Choosing;
+				CardNote = Choosing;
+			}
+		}
+		// AND A SHIFT FOR EACH AFFIX, AND THE CHOOSER FOR ADDING ONE, the choice kept within what the piece can take and
+		// the character has learned, always at tier 1. Issue #47, slice F2; crafting slice 3, issue #2919.
 		const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
-		AddableAffixes = UCataclysmForge::AddableAffixesFor(*Item, AffixTable, UCataclysmItemModifiers::LoadBaseTable());
-		AddAffixChosen = AddableAffixes.IsEmpty() ? 0 : FMath::Clamp(AddAffixChosen, 0, AddableAffixes.Num() - 1);
-		AddAffixTier = FMath::Clamp(AddAffixTier, 1, UCataclysmItemValues::MaxAffixTier);
+		AddableAffixes = UCataclysmForgeCraft::LearnedAddableAffixesFor(Context(), *Item);
+		// THE AFFIX CHOSEN FROM THE LIST STAYS CHOSEN while the piece can still take it (2026-12-18); until one is, the
+		// add row names none and its cost is read for the first the piece can take.
+		AddAffixChosen = AddAffixPicked.IsNone() ? INDEX_NONE : AddableAffixes.IndexOfByKey(AddAffixPicked);
+		if (AddAffixChosen == INDEX_NONE)
+		{
+			AddAffixPicked = NAME_None;
+			AddAffixChosen = 0;
+		}
 		ShownAffixChangeActions = UCataclysmForgeLayout::ShiftActionsFor(*Item);
-		ShownAffixChangeActions.Append(
-			UCataclysmForgeLayout::AddAffixActionsFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable));
-		const FString Adding =
-			UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AddAffixTier, AffixTable);
+		const TArray<FCataclysmForgeAffixChangeAction> AddRow = UCataclysmForgeLayout::AddAffixActionsFor(
+			*Item, AddableAffixes, AddAffixPicked.IsNone() ? INDEX_NONE : AddAffixChosen, AffixTable);
+		ShownAffixChangeActions.Append(AddRow);
+		const FString Adding = UCataclysmForgeLayout::AddAffixDetailFor(*Item, AddableAffixes, AddAffixChosen, AffixTable);
 		if (!Adding.IsEmpty())
 		{
 			Detail += TEXT("\n") + Adding;
+		}
+		// THE LIST, while it is open on the Forge tab and the piece is offered the add row; closed otherwise.
+		bAddAffixListOpen = bAddAffixListOpen && ShownTab == ECataclysmCraftTab::Forge && !AddRow.IsEmpty()
+			&& !AddableAffixes.IsEmpty();
+		ShownAddAffixChoices.Reset();
+		if (bAddAffixListOpen)
+		{
+			ShownAddAffixChoices = UCataclysmForgeLayout::AddAffixChoicesFor(
+				*Item, UCataclysmForgeCraft::LearnedAffixesFor(Context()),
+				UCataclysmForge::SlotOf(*Item, UCataclysmItemModifiers::LoadBaseTable()), AddableAffixes);
 		}
 		// AND A WEAPON'S DAMAGE TYPES, with an infusion and a change for each it can take. Issue #47, slice F4.
 		const UDataTable* SkillTable = UCataclysmWeaponSkills::LoadGeneratedTable();
@@ -153,6 +219,8 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		{
 			Detail += TEXT("\n") + Types;
 		}
+		// IN THE CARD AS A SECTION OF ITS OWN, the one part of the old sentence nothing else shows (2026-12-18).
+		ShownCard.Lines.Append(UCataclysmForgeLayout::DamageTypesCardLinesFor(*Item, MaxTypes));
 		ShownDamageTypeActions = UCataclysmForgeLayout::DamageTypeActionsFor(
 			*Item, UCataclysmForge::DamageTypesOpenTo(*Item, SkillTable, BaseTable), MaxTypes);
 		// AND THE RESIDUE TOOLS: the two options the next craft uses, and the cleanse. Issue #47, slice F5.
@@ -170,25 +238,63 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		{
 			ShownDismantleActions.Add({UCataclysmForgeLayout::DismantleButtonName(), Dismantle});
 		}
+		// AND ON THE DISMANTLE TAB, WHAT IT GIVES BACK AND TEACHES (`4_dismantle.png`), from the plan its press uses.
+		ShownDismantleLines.Reset();
+		if (ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleActions.IsEmpty())
+		{
+			const FCataclysmForgeDismantle DismantlePlan = UCataclysmForgeCraft::DismantlePlanFor(Context(), ChosenTarget);
+			if (DismantlePlan.bPossible)
+			{
+				ShownDismantleLines = UCataclysmForgeLayout::DismantleLinesFor(
+					*Item, ShownCard.Name, DismantlePlan, UCataclysmForgeCraft::LearnedAffixTiersFor(Context()),
+					UCataclysmForgeCraft::LearnedEnchantmentsFor(Context()),
+					UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
+			}
+		}
 	}
 	else
 	{
 		Detail = Character ? TEXT("Choose a piece to raise.") : TEXT("No character is playing.");
+		ShownCard = FCataclysmCraftCard();
+		CardNote = Detail;
 		UpgradeWords = TEXT("Upgrade");
 		ShownSocketActions.Reset();
 		ShownSocketWorkActions.Reset();
 		ShownAffixActions.Reset();
 		ShownEnchantmentActions.Reset();
+		OfferedEnchantments.Reset();
 		ShownAffixChangeActions.Reset();
 		AddableAffixes.Reset();
 		ShownDamageTypeActions.Reset();
 		ShownOptionActions.Reset();
 		ShownDismantleActions.Reset();
+		ShownDismantleLines.Reset();
+		bAddAffixListOpen = false;
+		ShownAddAffixChoices.Reset();
+	}
+
+	// THE LEARNED TAB (`5_learned.png`): every affix with its known tier, the item slots they name, and the chosen slot's
+	// affixes in the card's place. A slot no longer named, or none chosen yet, gives the first.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		ShownLearned = UCataclysmForgeCraft::LearnedAffixesFor(Context());
+		ShownSlots = UCataclysmForgeLayout::LearnedSlotsFor(ShownLearned);
+		if (!ShownSlots.Contains(ChosenSlot))
+		{
+			ChosenSlot = ShownSlots.IsEmpty() ? FString() : ShownSlots[0];
+		}
+		ShownCard = FCataclysmCraftCard();
+		ShownCard.Lines = UCataclysmForgeLayout::LearnedAffixLinesFor(ShownLearned, ChosenSlot);
+		CardNote.Reset();
+		// THE ENCHANTMENTS FOR THE SAME SLOT, at the right (crafting slice 4's list).
+		ShownEnchantments = UCataclysmForgeLayout::LearnedEnchantmentsOn(
+			UCataclysmForgeCraft::LearnedEnchantmentListFor(Context()), ChosenSlot);
 	}
 
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
 	ComposeRows();
 	BuildPieceButtons();
+	BuildCard();
 	BuildActionButtons();
 	WriteLines();
 }
@@ -200,19 +306,115 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 		return;
 	}
 	PieceBox->ClearChildren();
-	TSubclassOf<UCataclysmChoiceButton> ButtonClass = ChoiceButtonClass.LoadSynchronous();
-	if (!ButtonClass)
+	TSubclassOf<UCataclysmCraftPiece> PieceWidgetClass = PieceClass.LoadSynchronous();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!PieceWidgetClass || !LineWidgetClass)
 	{
 		return;
 	}
+	// ON THE LEARNED TAB, THE ITEM SLOTS, not the pieces: "SHOW AFFIXES FOR", then one row per slot, the chosen one on
+	// its ground, as `5_learned.png` draws them.
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			FCataclysmCraftLine Words;
+			Words.Kind = ECataclysmCraftLineKind::Heading;
+			Words.Left = UCataclysmForgeLayout::LearnedSlotsHeading();
+			Heading->SetLine(Words);
+			PieceBox->AddChild(Heading);
+			UCataclysmForgeLayout::InsetFromScrollBar(Heading);
+		}
+		// `ItemSlot`, NOT `Slot`: a widget's own `Slot` member is the panel slot it sits in, and a local of that name
+		// hides it (tools/tests/test_no_local_hides_a_class_member.py).
+		for (const FString& ItemSlot : ShownSlots)
+		{
+			if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+			{
+				FCataclysmForgeEntry Entry;
+				Entry.ButtonName = UCataclysmForgeLayout::LearnedSlotButtonNameFor(ItemSlot);
+				Entry.Name = ItemSlot;
+				Entry.Colour = CataclysmCraftingLook::Ink();
+				Piece->SetPiece(Entry, /*bChosen*/ ItemSlot == ChosenSlot);
+				Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+				PieceBox->AddChild(Piece);
+			}
+		}
+		return;
+	}
+	// A HEADING BEFORE WHAT IS WORN AND BEFORE WHAT IS CARRIED, the mocks' "WORN" and "CARRIED" (crafting screen slice
+	// 2a). The entries come worn first, then carried (`EntriesFor`), so each heading is written once.
+	bool bHeadingWritten[2] = { false, false };
 	for (const FCataclysmForgeEntry& Entry : ShownEntries)
 	{
-		if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		const int32 Group = Entry.Target.bWorn ? 0 : 1;
+		if (!bHeadingWritten[Group])
 		{
-			Button->SetChoice(Entry.ButtonName, FText::FromString(Entry.Label),
-							  /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget, /*bAvailable*/ true);
-			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
-			PieceBox->AddChild(Button);
+			bHeadingWritten[Group] = true;
+			if (UCataclysmCraftLine* Heading = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+			{
+				FCataclysmCraftLine Words;
+				Words.Kind = ECataclysmCraftLineKind::Heading;
+				Words.Left = UCataclysmForgeLayout::PieceHeading(Entry.Target.bWorn);
+				Heading->SetLine(Words);
+				PieceBox->AddChild(Heading);
+				UCataclysmForgeLayout::InsetFromScrollBar(Heading);
+			}
+		}
+		if (UCataclysmCraftPiece* Piece = CreateWidget<UCataclysmCraftPiece>(this, PieceWidgetClass))
+		{
+			Piece->SetPiece(Entry, /*bChosen*/ bHasChosen && Entry.Target == ChosenTarget);
+			Piece->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandlePieceClicked);
+			PieceBox->AddChild(Piece);
+		}
+	}
+}
+
+void UCataclysmForgeWidget::BuildCard()
+{
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
+	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
+	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
+	if (CardFrame)
+	{
+		if (!bCardFrameKept)
+		{
+			CardFramePadding = CardFrame->GetPadding();
+			CardFrameBrush = CardFrame->Background;
+			bCardFrameKept = true;
+		}
+		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+	}
+	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
+	if (CardName)
+	{
+		CardName->SetText(FText::FromString(ShownCard.Name));
+		CardName->SetColorAndOpacity(FSlateColor(ShownCard.NameColour));
+		CardName->SetVisibility(NameShown);
+	}
+	if (CardSub)
+	{
+		CardSub->SetText(FText::FromString(ShownCard.Sub));
+		CardSub->SetVisibility(NameShown);
+	}
+	if (CardLines == nullptr)
+	{
+		return;
+	}
+	CardLines->ClearChildren();
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
+	if (!LineWidgetClass)
+	{
+		return;
+	}
+	for (const FCataclysmCraftLine& Each : ShownCard.Lines)
+	{
+		if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+		{
+			Line->SetLine(Each);
+			CardLines->AddChild(Line);
 		}
 	}
 }
@@ -230,18 +432,57 @@ void UCataclysmForgeWidget::ComposeRows()
 		Row.Label = Label;
 		Row.Family = Family;
 		Row.bChosen = bChosen;
+		// WHAT IT COSTS, from the quote its first press uses (crafting screen slice 2b).
+		Row.Cost = RowCostFor(ButtonName);
 		ShownRows.Add(Row);
 	};
 
+	// THE ADD-AN-AFFIX LIST IN PLACE OF THE FORGE TAB'S ROWS while it is open (2026-12-18, the owner's request): its
+	// heading, Back, then each affix the piece's slot can take, a learned and addable one choosable and the rest greyed,
+	// each with its note; the one chosen on the chosen ground.
+	if (bAddAffixListOpen)
+	{
+		FCataclysmCraftRow Heading;
+		Heading.Label = UCataclysmForgeLayout::AddAffixListHeading(ShownCard.Name);
+		Heading.Family = ECataclysmCraftFamily::Affixes;
+		Heading.bHeading = true;
+		Heading.bAvailable = false;
+		ShownRows.Add(Heading);
+		FCataclysmCraftRow Back;
+		Back.ButtonName = UCataclysmForgeLayout::AddAffixBackButtonName();
+		Back.Label = TEXT("Back");
+		Back.Family = ECataclysmCraftFamily::Affixes;
+		ShownRows.Add(Back);
+		for (const FCataclysmAddAffixChoice& Choice : ShownAddAffixChoices)
+		{
+			FCataclysmCraftRow Row;
+			Row.ButtonName = UCataclysmForgeLayout::AddAffixChoiceButtonNameFor(Choice.Affix);
+			Row.Label = Choice.Name;
+			Row.Family = ECataclysmCraftFamily::Affixes;
+			Row.Note = Choice.Note;
+			Row.bGreyed = !Choice.bChoosable;
+			Row.bChosen = Choice.Affix == AddAffixPicked;
+			ShownRows.Add(Row);
+		}
+	}
+
 	// EACH FAMILY ON THE TAB: its heading, then its actions in the order the screen offered them before tabs, or the
 	// reason it offers none, greyed (the coordinating session, 2026-12-17: never an empty column).
-	for (const ECataclysmCraftFamily Family : UCataclysmForgeLayout::FamiliesOn(ShownTab))
+	for (const ECataclysmCraftFamily Family : bAddAffixListOpen ? TArray<ECataclysmCraftFamily>()
+																: UCataclysmForgeLayout::FamiliesOn(ShownTab))
 	{
 		FCataclysmCraftRow Heading;
 		Heading.Label = UCataclysmForgeLayout::FamilyHeading(Family);
 		Heading.Family = Family;
 		Heading.bHeading = true;
 		Heading.bAvailable = false;
+		// THE LEARNED TAB'S HEADING CARRIES ITS COUNT for the chosen slot, as the mock's "(3 OF 41)" does.
+		if (Family == ECataclysmCraftFamily::Learned && !ShownEnchantments.IsEmpty())
+		{
+			const int32 Learned = static_cast<int32>(
+				Algo::CountIf(ShownEnchantments, [](const FCataclysmLearnedEnchantment& Each) { return Each.bLearned; }));
+			Heading.Label = UCataclysmForgeLayout::LearnedEnchantmentsHeading(Learned, ShownEnchantments.Num());
+		}
 		ShownRows.Add(Heading);
 		const int32 Before = ShownRows.Num();
 
@@ -312,6 +553,35 @@ void UCataclysmForgeWidget::ComposeRows()
 				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
 			}
 			break;
+		case ECataclysmCraftFamily::Learned:
+		{
+			// EACH ENCHANTMENT LEARNED, listed in the table's order; THEN ONE GREYED LINE for the rest, as the mock draws
+			// them, rather than some five hundred greyed rows.
+			int32 NotLearned = 0;
+			for (const FCataclysmLearnedEnchantment& Each : ShownEnchantments)
+			{
+				if (!Each.bLearned)
+				{
+					++NotLearned;
+					continue;
+				}
+				FCataclysmCraftRow Line;
+				Line.Label = Each.Text;
+				Line.Family = Family;
+				Line.bAvailable = false;
+				Line.bListed = true;
+				ShownRows.Add(Line);
+			}
+			if (NotLearned > 0)
+			{
+				FCataclysmCraftRow Rest;
+				Rest.Label = UCataclysmForgeLayout::UnlearnedEnchantmentsLine(NotLearned);
+				Rest.Family = Family;
+				Rest.bAvailable = false;
+				ShownRows.Add(Rest);
+			}
+			break;
+		}
 		default:
 			break;
 		}
@@ -327,10 +597,17 @@ void UCataclysmForgeWidget::ComposeRows()
 		}
 	}
 
-	// THE CONFIRM'S WORDS: the action waiting on it, by the label its row shows, and what it will charge.
+	// THE CONFIRM'S WORDS: the action waiting on it, by the label its row shows, and what it will charge. ON THE
+	// DISMANTLE TAB, "Dismantle" before its first press, as `4_dismantle.png` draws it (2026-12-18).
 	ConfirmWords = UCataclysmForgeLayout::ConfirmIdleText;
+	const bool bDismantleOffered = ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleLines.IsEmpty();
+	if (bDismantleOffered && !IsConfirmWaiting())
+	{
+		ConfirmWords = UCataclysmForgeLayout::DismantleConfirmText(/*bWaiting*/ false);
+	}
 	if (!IsConfirmWaiting())
 	{
+		ComposePreview(FString());
 		return;
 	}
 	FString Action = bUpgradeAsked ? UpgradeWords : FString();
@@ -352,6 +629,44 @@ void UCataclysmForgeWidget::ComposeRows()
 	for (const FCataclysmForgeEnchantmentAction& Each : ShownEnchantmentActions) { Consider(Each.ButtonName, Each.Label); }
 	ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(Action.IsEmpty() ? FString(TEXT("Confirm")) : Action,
 															PendingGold, PendingDays);
+	// THE ADD ROW'S CONFIRM IS "Add affix", its row's words being the list's (2026-12-18); THE DISMANTLE'S ASKS FOR THE
+	// SECOND PRESS, as its first press's question did.
+	if (PendingSocketAction == UCataclysmForgeLayout::AddAffixButtonName())
+	{
+		ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(TEXT("Add affix"), PendingGold, PendingDays);
+	}
+	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleButtonName())
+	{
+		ConfirmWords = UCataclysmForgeLayout::DismantleConfirmText(/*bWaiting*/ true);
+	}
+	ComposePreview(Action);
+}
+
+void UCataclysmForgeWidget::ComposePreview(const FString& Action)
+{
+	ShownPreview.Reset();
+	PreviewWarning.Reset();
+	if (ShownTab == ECataclysmCraftTab::Learned)
+	{
+		return;
+	}
+	// THE DISMANTLE TAB'S TWO LINES, before its press and after it (`4_dismantle.png`).
+	if (ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleLines.IsEmpty())
+	{
+		ShownPreview = UCataclysmForgeLayout::DismantlePreviewFor(ShownCard.Name);
+		return;
+	}
+	// THE ACTION WAITING ON ITS CONFIRM, from the same quote its row and its press read; NOT WHILE THE THRESHOLD QUESTION
+	// IS ASKED, whose words the message carries.
+	if (!IsConfirmWaiting() || bThresholdAsked || Action.IsEmpty())
+	{
+		return;
+	}
+	const FName Pending = bUpgradeAsked ? UCataclysmForgeLayout::UpgradeButtonName() : PendingSocketAction;
+	const FCataclysmForgeRowCost Cost = RowCostFor(Pending);
+	ShownPreview = UCataclysmForgeLayout::CraftPreviewFor(Action, Cost);
+	// AND WHAT ITS DAYS WILL BRING (`.warn`), the words its first press ends with (#2857).
+	PreviewWarning = TimersRunningOutIn(Cost.Days).TrimStartAndEnd();
 }
 
 void UCataclysmForgeWidget::SetPendingCost(int64 Gold, int32 Days)
@@ -383,21 +698,76 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		}
 	}
 
+	// THE COLUMNS' WIDTHS FOR THE TAB (the owner, 2026-12-18), with the tabs, before the rows.
+	SetColumnWidths();
+
 	if (ActionBox == nullptr)
 	{
 		return;
 	}
 	ActionBox->ClearChildren();
-	if (!ButtonClass)
+	// AN ACTION IS A `WBP_CraftActionRow` with its cost (crafting screen slice 2b); the plain choice button is kept for a
+	// screen made without the generated assets.
+	TSubclassOf<UCataclysmCraftActionRow> RowClass = ActionRowClass.LoadSynchronous();
+	if (!ButtonClass && !RowClass)
 	{
 		return;
 	}
 
-	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a button, as before tabs.
+	// THE COLUMN HEADER, ACTION / MATERIAL (HELD) / GOLD / DAYS, over a tab that offers any action, as the mocks draw it;
+	// NOT OVER THE DISMANTLE TAB'S VIEW OR THE ADD-AN-AFFIX LIST, which have no cost columns (2026-12-18).
+	const bool bDismantleView = ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleLines.IsEmpty();
+	if (ActionHeader)
+	{
+		const bool bAnyAction = ShownRows.ContainsByPredicate([](const FCataclysmCraftRow& Row)
+															  { return !Row.bHeading && Row.bAvailable && !Row.bListed; });
+		ActionHeader->SetVisibility(bAnyAction && !bDismantleView && !bAddAffixListOpen ? ESlateVisibility::HitTestInvisible
+																						 : ESlateVisibility::Collapsed);
+	}
+
+	// THE DISMANTLE TAB'S VIEW IN PLACE OF ITS ROWS (`4_dismantle.png`): a `WBP_CraftLine` per line, headings with the gap
+	// above them. Its one action, the dismantle, is the confirm button's (`HandleConfirmClicked`).
+	TSubclassOf<UCataclysmCraftLine> ViewLineClass = LineClass.LoadSynchronous();
+	if (bDismantleView && ViewLineClass)
+	{
+		for (const FCataclysmCraftLine& Each : ShownDismantleLines)
+		{
+			if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, ViewLineClass))
+			{
+				Line->SetLine(Each);
+				UPanelSlot* Placed = ActionBox->AddChild(Line);
+				if (UVerticalBoxSlot* LineSlot = Cast<UVerticalBoxSlot>(Placed))
+				{
+					LineSlot->SetHorizontalAlignment(HAlign_Fill);
+					LineSlot->SetPadding(FMargin(0.0f, Each.Kind == ECataclysmCraftLineKind::Heading ? Look::HeadingGapPx : 0.0f,
+												 Look::ScrollTextInsetPx, 0.0f));
+				}
+			}
+		}
+		return;
+	}
+
+	// THE TAB'S ROWS: a heading or a reason as text, greyed for a reason; an action as a row with its cost; the Learned
+	// tab's enchantments as `WBP_CraftLine`s, each at the row size with its rule under it as `5_learned.png` draws them,
+	// a learned one in the enchantment colour and the line for the rest greyed.
+	TSubclassOf<UCataclysmCraftLine> LineWidgetClass = LineClass.LoadSynchronous();
 	for (const FCataclysmCraftRow& Row : ShownRows)
 	{
 		UWidget* Made = nullptr;
-		if (Row.bHeading || !Row.bAvailable)
+		bool bLine = false;
+		if (Row.Family == ECataclysmCraftFamily::Learned && !Row.bHeading && LineWidgetClass)
+		{
+			if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
+			{
+				FCataclysmCraftLine Words;
+				Words.Left = Row.Label;
+				Words.Kind = Row.bListed ? ECataclysmCraftLineKind::Enchantment : ECataclysmCraftLineKind::Unlearned;
+				Line->SetLine(Words);
+				Made = Line;
+				bLine = true;
+			}
+		}
+		else if (Row.bHeading || !Row.bAvailable)
 		{
 			if (WidgetTree == nullptr)
 			{
@@ -405,12 +775,24 @@ void UCataclysmForgeWidget::BuildActionButtons()
 			}
 			UTextBlock* Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 			Text->SetText(FText::FromString(Row.Label));
-			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx : Look::ReasonFontPx));
-			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading() : Look::Greyed()));
+			Text->SetFontSize(Look::Points(Row.bHeading ? Look::HeadingFontPx
+										  : Row.bListed ? Look::RowFontPx
+										  : Look::ReasonFontPx));
+			Text->SetColorAndOpacity(FSlateColor(Row.bHeading ? Look::Heading()
+												 : Row.bListed ? Look::Enchantment()
+												 : Look::Greyed()));
 			Text->SetAutoWrapText(true);
 			Made = Text;
 		}
-		else if (UCataclysmChoiceButton* Button = CreateWidget<UCataclysmChoiceButton>(this, ButtonClass))
+		else if (UCataclysmCraftActionRow* ActionRow = RowClass ? CreateWidget<UCataclysmCraftActionRow>(this, RowClass)
+																	: nullptr)
+		{
+			ActionRow->SetRow(Row);
+			ActionRow->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
+			Made = ActionRow;
+		}
+		else if (UCataclysmChoiceButton* Button = ButtonClass ? CreateWidget<UCataclysmChoiceButton>(this, ButtonClass)
+															 : nullptr)
 		{
 			Button->SetChoice(Row.ButtonName, FText::FromString(Row.Label), Row.bChosen, /*bAvailable*/ true);
 			Button->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleActionClicked);
@@ -424,9 +806,103 @@ void UCataclysmForgeWidget::BuildActionButtons()
 		if (UVerticalBoxSlot* RowSlot = Cast<UVerticalBoxSlot>(Placed))
 		{
 			RowSlot->SetHorizontalAlignment(HAlign_Fill);
-			RowSlot->SetPadding(FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, 0.0f, Look::RowGapPx));
+			// THE INSET FROM THE SCROLL BAR ON EVERY ROW BUT AN ACTION ROW, which keeps it inside its ground (2026-12-18).
+			const float RightPx = Made->IsA<UCataclysmCraftActionRow>() ? 0.0f : Look::ScrollTextInsetPx;
+			RowSlot->SetPadding(
+				FMargin(0.0f, Row.bHeading ? Look::HeadingGapPx : 0.0f, RightPx, bLine ? 0.0f : Look::RowGapPx));
 		}
 	}
+}
+
+void UCataclysmForgeWidget::SetColumnWidths()
+{
+	if (CardColumn)
+	{
+		CardColumn->SetWidthOverride(UCataclysmForgeLayout::CardColumnWidthFor(ShownTab));
+	}
+	if (ActionsColumnBox)
+	{
+		// A WIDTH OF ITS OWN ON THE LEARNED TAB, in an automatic slot so the width holds; FILLING THE REST ELSEWHERE, where a
+		// width in a filling slot would be ignored anyway.
+		const float Width = UCataclysmForgeLayout::ActionsColumnWidthFor(ShownTab);
+		if (Width > 0.0f)
+		{
+			ActionsColumnBox->SetWidthOverride(Width);
+		}
+		else
+		{
+			ActionsColumnBox->ClearWidthOverride();
+		}
+		if (UHorizontalBoxSlot* ColumnSlot = Cast<UHorizontalBoxSlot>(ActionsColumnBox->Slot))
+		{
+			ColumnSlot->SetSize(FSlateChildSize(Width > 0.0f ? ESlateSizeRule::Automatic : ESlateSizeRule::Fill));
+		}
+	}
+}
+
+float UCataclysmForgeWidget::CardColumnWidthForTests() const
+{
+	return CardColumn ? CardColumn->GetWidthOverride() : -1.0f;
+}
+
+float UCataclysmForgeWidget::ActionsColumnWidthForTests() const
+{
+	if (ActionsColumnBox == nullptr)
+	{
+		return -1.0f;
+	}
+	const UHorizontalBoxSlot* ColumnSlot = Cast<UHorizontalBoxSlot>(ActionsColumnBox->Slot);
+	const bool bFills = ColumnSlot != nullptr && ColumnSlot->GetSize().SizeRule == ESlateSizeRule::Fill;
+	return bFills ? 0.0f : ActionsColumnBox->GetWidthOverride();
+}
+
+void UCataclysmForgeWidget::DrawPreview()
+{
+	UWidget* Rows[3] = {PreviewRow1, PreviewRow2, PreviewRow3};
+	UTextBlock* Keys[3] = {PreviewKey1, PreviewKey2, PreviewKey3};
+	UTextBlock* Values[3] = {PreviewValue1, PreviewValue2, PreviewValue3};
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		const bool bUsed = ShownPreview.IsValidIndex(Index);
+		if (Rows[Index])
+		{
+			Rows[Index]->SetVisibility(bUsed ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+		}
+		if (Keys[Index])
+		{
+			Keys[Index]->SetText(FText::FromString(bUsed ? ShownPreview[Index].Key : FString()));
+		}
+		if (Values[Index])
+		{
+			Values[Index]->SetText(FText::FromString(bUsed ? ShownPreview[Index].Value : FString()));
+		}
+	}
+	if (PreviewWarn)
+	{
+		PreviewWarn->SetText(FText::FromString(PreviewWarning));
+		PreviewWarn->SetVisibility(PreviewWarning.IsEmpty() ? ESlateVisibility::Collapsed
+															: ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+int32 UCataclysmForgeWidget::PreviewRowsShownForTests() const
+{
+	const UWidget* Rows[3] = {PreviewRow1, PreviewRow2, PreviewRow3};
+	if (Rows[0] == nullptr)
+	{
+		return -1;
+	}
+	int32 Shown = 0;
+	for (const UWidget* Row : Rows)
+	{
+		Shown += Row != nullptr && Row->GetVisibility() != ESlateVisibility::Collapsed ? 1 : 0;
+	}
+	return Shown;
+}
+
+bool UCataclysmForgeWidget::IsConfirmPressable() const
+{
+	return IsConfirmWaiting() || (ShownTab == ECataclysmCraftTab::Dismantle && !ShownDismantleLines.IsEmpty());
 }
 
 void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
@@ -439,12 +915,21 @@ void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
 	// ANY OTHER PRESS CANCELS THE CRAFT WAITING ON ITS CONFIRM (ruling h), a tab's as a piece's does.
 	CancelThePendingUpgrade();
 	Message.Reset();
+	bAddAffixListOpen = false;
 	ShownTab = Next;
 	RefreshDisplay();
 }
 
 void UCataclysmForgeWidget::HandleConfirmClicked()
 {
+	// THE ADD ROW'S PRESS FROM HERE DOES THE CRAFT, rather than open the list as a press of the row does (2026-12-18).
+	TGuardValue<bool> GoesThrough(bAddAffixPressGoesThrough, true);
+	// THE DISMANTLE TAB'S CONFIRM IS ALSO ITS FIRST PRESS, the view having no row to press (`4_dismantle.png`).
+	if (!IsConfirmWaiting() && IsConfirmPressable())
+	{
+		HandleActionClicked(UCataclysmForgeLayout::DismantleButtonName());
+		return;
+	}
 	// THE SECOND PRESS OF THE CRAFT WAITING, by its own button's name, so it is handled exactly as that press is.
 	if (bUpgradeAsked)
 	{
@@ -470,14 +955,26 @@ void UCataclysmForgeWidget::WriteLines()
 	if (StonesLabel)
 	{
 		StonesLabel->SetText(FText::FromString(Stones));
+		// NOT ON THE LEARNED TAB, which `5_learned.png` draws without the stones held.
+		StonesLabel->SetVisibility(ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed
+																		   : ESlateVisibility::SelfHitTestInvisible);
 	}
 	if (DetailLabel)
 	{
-		DetailLabel->SetText(FText::FromString(Detail));
+		DetailLabel->SetText(FText::FromString(CardNote));
+		DetailLabel->SetVisibility(CardNote.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}
+	DrawPreview();
 	if (MessageLabel)
 	{
-		MessageLabel->SetText(FText::FromString(Message));
+		// ON THE LEARNED TAB, where what is learned is kept, under the columns as `5_learned.png` has it. NOT WHILE THE
+		// PREVIEW SHOWS THE ACTION WAITING, whose first press's question it would say again (2026-12-18).
+		const bool bFooter = ShownTab == ECataclysmCraftTab::Learned && Message.IsEmpty();
+		const bool bPreviewSays = IsConfirmWaiting() && !ShownPreview.IsEmpty();
+		MessageLabel->SetText(FText::FromString(bFooter ? UCataclysmForgeLayout::LearnedFooter()
+														: bPreviewSays ? FString() : Message));
+		MessageLabel->SetVisibility(bFooter || (!bPreviewSays && !Message.IsEmpty()) ? ESlateVisibility::SelfHitTestInvisible
+																					  : ESlateVisibility::Collapsed);
 	}
 	// AND THE GOLD, AND THE CONFIRM'S WORDS, pressable only while a craft waits on it (crafting slice 1).
 	if (GoldLabel)
@@ -490,11 +987,22 @@ void UCataclysmForgeWidget::WriteLines()
 	}
 	if (ConfirmButton)
 	{
-		ConfirmButton->SetIsEnabled(IsConfirmWaiting());
+		ConfirmButton->SetIsEnabled(IsConfirmPressable());
 	}
 	if (CancelButton)
 	{
 		CancelButton->SetIsEnabled(IsConfirmWaiting());
+	}
+	// AND NEITHER ON THE LEARNED TAB, which offers nothing to confirm (`5_learned.png` draws no buttons).
+	const ESlateVisibility ButtonsShown =
+		ShownTab == ECataclysmCraftTab::Learned ? ESlateVisibility::Collapsed : ESlateVisibility::Visible;
+	if (ConfirmButton)
+	{
+		ConfirmButton->SetVisibility(ButtonsShown);
+	}
+	if (CancelButton)
+	{
+		CancelButton->SetVisibility(ButtonsShown);
 	}
 }
 
@@ -511,14 +1019,27 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 	CancelThePendingUpgrade();
 	Message.Reset();
 
+	// AN ITEM SLOT ON THE LEARNED TAB chooses whose affixes are listed. It chooses no piece.
+	FString ItemSlot;
+	if (UCataclysmForgeLayout::LearnedSlotForButton(ButtonName, ItemSlot))
+	{
+		ChosenSlot = ItemSlot;
+		RefreshDisplay();
+		return;
+	}
+
 	FCataclysmForgeTarget Target;
 	if (UCataclysmForgeLayout::TargetForButton(ButtonName, Target))
 	{
-		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix and tier 1. Issue #47, slice F2.
+		// ANOTHER PIECE STARTS THE ADD-AN-AFFIX CHOOSER AGAIN, at its first affix. Issue #47, slice F2.
 		if (!(bHasChosen && Target == ChosenTarget))
 		{
 			AddAffixChosen = 0;
-			AddAffixTier = 1;
+			// AND THE ADD-AN-AFFIX LIST, closed, with nothing chosen from it (2026-12-18).
+			AddAffixPicked = NAME_None;
+			bAddAffixListOpen = false;
+			// AND THE ENCHANTER'S CHOOSER, at its first enchantment (crafting slice 4, issue #2919).
+			ChosenEnchantmentIndex = 0;
 			// AND THE OPTIONS, which belong to the piece they were asked for (slice F5).
 			Options = FCataclysmForgeCraftOptions();
 		}
@@ -530,6 +1051,35 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 
 void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 {
+	// THE ADD-AN-AFFIX LIST'S ROWS (2026-12-18, the owner's request). Back closes it. A choosable affix closes it, names
+	// itself on the add row and makes the add row's first press, so the preview and the confirm fill as for any action.
+	// A GREYED ONE DOES NOTHING: it cannot be chosen.
+	if (ButtonName == UCataclysmForgeLayout::AddAffixBackButtonName())
+	{
+		bAddAffixListOpen = false;
+		Message.Reset();
+		RefreshDisplay();
+		return;
+	}
+	FName ChosenAffix;
+	if (UCataclysmForgeLayout::AddAffixChoiceForButton(ButtonName, ChosenAffix))
+	{
+		const FCataclysmAddAffixChoice* Choice = ShownAddAffixChoices.FindByPredicate(
+			[ChosenAffix](const FCataclysmAddAffixChoice& Each) { return Each.Affix == ChosenAffix; });
+		if (!bAddAffixListOpen || Choice == nullptr || !Choice->bChoosable || !AddableAffixes.Contains(ChosenAffix))
+		{
+			return;
+		}
+		CancelThePendingUpgrade();
+		Message.Reset();
+		AddAffixPicked = ChosenAffix;
+		bAddAffixListOpen = false;
+		RefreshDisplay();
+		TGuardValue<bool> GoesThrough(bAddAffixPressGoesThrough, true);
+		HandleActionClicked(UCataclysmForgeLayout::AddAffixButtonName());
+		return;
+	}
+
 	const int32 CombineLevel = UCataclysmForgeLayout::CombineLevelForButton(ButtonName);
 	if (CombineLevel != INDEX_NONE)
 	{
@@ -568,24 +1118,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeSocketing Plan = Socketing.bUnsocket
-			? UCataclysmForgeCraft::UnsocketPlanFor(Context(), ChosenTarget, Socketing.Socket)
-			: UCataclysmForgeCraft::SocketPlanFor(Context(), ChosenTarget, Socketing.Socket, Socketing.Gem,
-												  Socketing.Rarity);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeSocketing> Quote = QuoteSocketing(Socketing);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeSocketing& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -645,24 +1182,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeSocketWork Plan = SocketWork.bAdd
-			? UCataclysmForgeCraft::AddSocketPlanFor(Context(), ChosenTarget)
-			: UCataclysmForgeCraft::ChangeSocketTypePlanFor(Context(), ChosenTarget, SocketWork.Socket,
-															SocketWork.NewType);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeSocketWork> Quote = QuoteSocketWork(SocketWork);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeSocketWork& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -725,22 +1249,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeAffixWork Plan =
-			UCataclysmForgeCraft::AffixWorkPlanFor(Context(), ChosenTarget, AffixWork.Craft, AffixWork.Affix);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeAffixWork> Quote = QuoteAffixWork(AffixWork);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeAffixWork& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -797,63 +1310,45 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		return;
 	}
 
-	// THE ADD-AN-AFFIX CHOOSER'S STEPS ARE ONE PRESS EACH and change nothing but what the chooser shows; an affix shifted
-	// or added is asked on its first press and done on its second, as the other affix crafts are. Issue #47, slice F2.
+	// AN AFFIX SHIFTED OR ADDED is asked on its first press and done on its second, as the other affix crafts are. Issue
+	// #47, slice F2; the add row's list replaced its Previous and Next steps on 2026-12-18.
 	FCataclysmForgeAffixChangeAction AffixChange;
 	if (bHasChosen && UCataclysmForgeLayout::AffixChangeActionForButton(ButtonName, ShownAffixChangeActions, AffixChange))
 	{
-		const int32 Count = AddableAffixes.Num();
-		if (ButtonName == UCataclysmForgeLayout::AddAffixPreviousButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName()
-			|| ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
+		// THE ADD ROW'S OWN PRESS OPENS THE LIST, the current choice on its ground (2026-12-18); any craft waiting is
+		// cancelled, as any other press cancels it. With nothing learned that fits, it says why, as a greyed row's press
+		// does. The confirm's press and a choice from the list go through to the craft below.
+		if (ButtonName == UCataclysmForgeLayout::AddAffixButtonName() && !bAddAffixPressGoesThrough)
 		{
 			CancelThePendingUpgrade();
 			Message.Reset();
-			if (Count > 0 && ButtonName == UCataclysmForgeLayout::AddAffixPreviousButtonName())
+			if (AddableAffixes.IsEmpty())
 			{
-				AddAffixChosen = (AddAffixChosen + Count - 1) % Count;
+				Message = UCataclysmForgeLayout::AddAffixNothingLearnedText();
 			}
-			else if (Count > 0 && ButtonName == UCataclysmForgeLayout::AddAffixNextButtonName())
+			else
 			{
-				AddAffixChosen = (AddAffixChosen + 1) % Count;
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierDownButtonName())
-			{
-				AddAffixTier = FMath::Max(1, AddAffixTier - 1);
-			}
-			else if (ButtonName == UCataclysmForgeLayout::AddAffixTierUpButtonName())
-			{
-				AddAffixTier = FMath::Min(UCataclysmItemValues::MaxAffixTier, AddAffixTier + 1);
+				bAddAffixListOpen = true;
 			}
 			RefreshDisplay();
+			return;
+		}
+		// AN ADDITION WITH NOTHING CHOSEN FROM THE LIST IS NOT MADE: the list is what chooses.
+		if (ButtonName == UCataclysmForgeLayout::AddAffixButtonName() && AddAffixPicked.IsNone())
+		{
 			return;
 		}
 
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
-		const FName Adding = !AffixChange.bShift && AddableAffixes.IsValidIndex(AddAffixChosen)
-			? AddableAffixes[AddAffixChosen]
-			: NAME_None;
+		const FName Adding = AddingFor(AffixChange);
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeAffixChange Plan = AffixChange.bShift
-			? UCataclysmForgeCraft::ShiftAffixPlanFor(Context(), ChosenTarget, AffixChange.Affix)
-			: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding, AddAffixTier);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeAffixChange> Quote = QuoteAffixChange(AffixChange, Adding);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeAffixChange& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -880,7 +1375,7 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		FString Said;
 		const ECataclysmForgeResult Result = AffixChange.bShift
 			? UCataclysmForgeCraft::ShiftAffix(Context(), ChosenTarget, AffixChange.Affix, bThresholdWasAsked, Done, Said, Options)
-			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, AddAffixTier, bThresholdWasAsked, Done, Said, Options);
+			: UCataclysmForgeCraft::AddAffix(Context(), ChosenTarget, Adding, bThresholdWasAsked, Done, Said, Options);
 		switch (Result)
 		{
 		case ECataclysmForgeResult::AsksAboutTheThreshold:
@@ -900,6 +1395,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 								  *UCataclysmForge::AffixNameOf(Done.ToRow, AffixTable), Done.Tier, Done.Affix + 1,
 								  *UCataclysmGems::RarityName(Done.ToRarity), *Cost))
 				+ WhatTheDaysDid();
+			// THE ADDITION IS MADE, so the add row names no affix until the next is chosen.
+			if (!Done.bShift)
+			{
+				AddAffixPicked = NAME_None;
+			}
 			break;
 		}
 		case ECataclysmForgeResult::Refused:
@@ -935,12 +1435,10 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	{
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		CancelThePendingUpgrade();
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeDismantle Plan = UCataclysmForgeCraft::DismantlePlanFor(Context(), ChosenTarget);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeDismantle> Quote = QuoteDismantle();
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeDismantle& Plan = Quote.Plan;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -979,12 +1477,10 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	{
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		CancelThePendingUpgrade();
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeCleanse Plan = UCataclysmForgeCraft::CleansePlanFor(Context(), ChosenTarget);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeCleanse> Quote = QuoteCleanse();
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeCleanse& Plan = Quote.Plan;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -1026,22 +1522,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeDamageTypeWork Plan =
-			UCataclysmForgeCraft::DamageTypeWorkPlanFor(Context(), ChosenTarget, DamageTypeWork.Craft, DamageTypeWork.Type);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> Quote = QuoteDamageTypeWork(DamageTypeWork);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeDamageTypeWork& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -1100,27 +1585,35 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	if (bHasChosen
 		&& UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
 	{
+		// THE CHOOSER'S STEPS ARE ONE PRESS EACH and change nothing but what the chooser shows, as the affix chooser's
+		// are. Crafting slice 4, issue #2919.
+		if (ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName()
+			|| ButtonName == UCataclysmForgeLayout::ChosenEnchantmentNextButtonName())
+		{
+			CancelThePendingUpgrade();
+			Message.Reset();
+			const int32 Count = OfferedEnchantments.Num();
+			if (Count > 0 && ButtonName == UCataclysmForgeLayout::ChosenEnchantmentPreviousButtonName())
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + Count - 1) % Count;
+			}
+			else if (Count > 0)
+			{
+				ChosenEnchantmentIndex = (ChosenEnchantmentIndex + 1) % Count;
+			}
+			RefreshDisplay();
+			return;
+		}
+
 		const bool bSecondPress = PendingSocketAction == ButtonName;
 		const bool bThresholdWasAsked = bSecondPress && bThresholdAsked;
 		CancelThePendingUpgrade();
 
-		FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-		const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bImprint
-			? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget)
-			: UCataclysmForgeCraft::ChangeNegativePlanFor(Context(), ChosenTarget, EnchantmentWork.Index);
-		if (Refusal.IsEmpty() && !Plan.bPossible)
-		{
-			Refusal = Plan.Refusal;
-		}
-		// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-		const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-			Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
-		if (Refusal.IsEmpty() && !Effect.bPossible)
-		{
-			Refusal = Effect.Refusal;
-		}
+		// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+		const TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> Quote = QuoteEnchantmentWork(EnchantmentWork);
+		FString Refusal = Quote.Refusal;
+		const FCataclysmForgeEnchantmentWork& Plan = Quote.Plan;
+		const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 		if (!Refusal.IsEmpty())
 		{
 			Message = Refusal;
@@ -1147,7 +1640,10 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 
 		FCataclysmForgeEnchantmentWork Done;
 		FString Said;
-		const ECataclysmForgeResult Result = EnchantmentWork.bImprint
+		const ECataclysmForgeResult Result = EnchantmentWork.bChosen
+			? UCataclysmForgeCraft::ImprintChosen(Context(), ChosenTarget, EnchantmentWork.Positive, bThresholdWasAsked,
+												  Done, Said, Options)
+			: EnchantmentWork.bImprint
 			? UCataclysmForgeCraft::Imprint(Context(), ChosenTarget, bThresholdWasAsked, Done, Said, Options)
 			: UCataclysmForgeCraft::ChangeNegative(Context(), ChosenTarget, EnchantmentWork.Index, bThresholdWasAsked,
 												   Done, Said, Options);
@@ -1198,21 +1694,11 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 	}
 
 	// A PRESS THE RULES WOULD REFUSE SAYS SO ON THE FIRST PRESS AND ASKS FOR NO SECOND, the respec's way.
-	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
-	const FCataclysmForgeUpgrade Plan = UCataclysmForgeCraft::PlanFor(Context(), ChosenTarget);
-	if (Refusal.IsEmpty() && !Plan.bPossible)
-	{
-		Refusal = Plan.Refusal;
-	}
-	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
-	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
-		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
-			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
-			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Stone));
-	if (Refusal.IsEmpty() && !Effect.bPossible)
-	{
-		Refusal = Effect.Refusal;
-	}
+	// THE RULES', THE PLAN'S AND THE OPTIONS' REFUSAL, IN THAT ORDER, from the quote the row's columns show.
+	const TCataclysmForgeQuote<FCataclysmForgeUpgrade> Quote = QuoteUpgrade();
+	FString Refusal = Quote.Refusal;
+	const FCataclysmForgeUpgrade& Plan = Quote.Plan;
+	const FCataclysmForgeOptionEffect& Effect = Quote.Effect;
 	if (!Refusal.IsEmpty())
 	{
 		CancelThePendingUpgrade();
@@ -1308,4 +1794,472 @@ int32 UCataclysmForgeWidget::UnderlinedTabForTests() const
 		}
 	}
 	return Found;
+}
+
+// ---- Crafting screen slice 2a: the item list and the item card, read back from their widgets for a test.
+
+TArray<FString> UCataclysmForgeWidget::PieceListForTests() const
+{
+	TArray<FString> Out;
+	for (int32 Index = 0; PieceBox != nullptr && Index < PieceBox->GetChildrenCount(); ++Index)
+	{
+		const UWidget* Child = PieceBox->GetChildAt(Index);
+		if (const UCataclysmCraftPiece* Piece = Cast<UCataclysmCraftPiece>(Child))
+		{
+			Out.Add(FString::Printf(TEXT("%s | %s%s"), *Piece->NameShown(), *Piece->WhereShown(),
+									Piece->IsGroundShown() ? TEXT(" | chosen") : TEXT("")));
+		}
+		else if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(Child))
+		{
+			Out.Add(Line->LineShown().Left);
+		}
+	}
+	return Out;
+}
+
+FLinearColor UCataclysmForgeWidget::PieceNameColourForTests(int32 Index) const
+{
+	const UCataclysmCraftPiece* Piece = PieceBox != nullptr && Index >= 0 && Index < PieceBox->GetChildrenCount()
+		? Cast<UCataclysmCraftPiece>(PieceBox->GetChildAt(Index))
+		: nullptr;
+	return Piece != nullptr ? Piece->NameColourShown() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardNameForTests() const
+{
+	return CardName ? CardName->GetText().ToString() : FString();
+}
+
+FLinearColor UCataclysmForgeWidget::CardNameColourForTests() const
+{
+	return CardName ? CardName->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+FString UCataclysmForgeWidget::CardSubForTests() const
+{
+	return CardSub ? CardSub->GetText().ToString() : FString();
+}
+
+TArray<FCataclysmCraftLine> UCataclysmForgeWidget::CardLinesForTests() const
+{
+	TArray<FCataclysmCraftLine> Out;
+	for (int32 Index = 0; CardLines != nullptr && Index < CardLines->GetChildrenCount(); ++Index)
+	{
+		if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index)))
+		{
+			Out.Add(Line->LineShown());
+		}
+	}
+	return Out;
+}
+
+// ---- One quote per craft, and an action row's cost from it. Crafting screen slice 2b.
+
+TCataclysmForgeQuote<FCataclysmForgeSocketing> UCataclysmForgeWidget::QuoteSocketing(const FCataclysmForgeSocketAction& Socketing) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeSocketing Plan = Socketing.bUnsocket
+		? UCataclysmForgeCraft::UnsocketPlanFor(Context(), ChosenTarget, Socketing.Socket)
+		: UCataclysmForgeCraft::SocketPlanFor(Context(), ChosenTarget, Socketing.Socket, Socketing.Gem,
+											  Socketing.Rarity);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeSocketWork> UCataclysmForgeWidget::QuoteSocketWork(const FCataclysmForgeSocketWorkAction& SocketWork) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeSocketWork Plan = SocketWork.bAdd
+		? UCataclysmForgeCraft::AddSocketPlanFor(Context(), ChosenTarget)
+		: UCataclysmForgeCraft::ChangeSocketTypePlanFor(Context(), ChosenTarget, SocketWork.Socket,
+														SocketWork.NewType);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeAffixWork> UCataclysmForgeWidget::QuoteAffixWork(const FCataclysmForgeAffixAction& AffixWork) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeAffixWork Plan =
+		UCataclysmForgeCraft::AffixWorkPlanFor(Context(), ChosenTarget, AffixWork.Craft, AffixWork.Affix);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeAffixChange> UCataclysmForgeWidget::QuoteAffixChange(const FCataclysmForgeAffixChangeAction& AffixChange, FName Adding) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeAffixChange Plan = AffixChange.bShift
+		? UCataclysmForgeCraft::ShiftAffixPlanFor(Context(), ChosenTarget, AffixChange.Affix)
+		: UCataclysmForgeCraft::AddAffixPlanFor(Context(), ChosenTarget, Adding);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeDismantle> UCataclysmForgeWidget::QuoteDismantle() const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeDismantle Plan = UCataclysmForgeCraft::DismantlePlanFor(Context(), ChosenTarget);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	return {Plan, FCataclysmForgeOptionEffect(), Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeCleanse> UCataclysmForgeWidget::QuoteCleanse() const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeCleanse Plan = UCataclysmForgeCraft::CleansePlanFor(Context(), ChosenTarget);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	return {Plan, FCataclysmForgeOptionEffect(), Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> UCataclysmForgeWidget::QuoteDamageTypeWork(const FCataclysmForgeDamageTypeAction& DamageTypeWork) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeDamageTypeWork Plan =
+		UCataclysmForgeCraft::DamageTypeWorkPlanFor(Context(), ChosenTarget, DamageTypeWork.Craft, DamageTypeWork.Type);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> UCataclysmForgeWidget::QuoteEnchantmentWork(const FCataclysmForgeEnchantmentAction& EnchantmentWork) const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeEnchantmentWork Plan = EnchantmentWork.bChosen
+		? UCataclysmForgeCraft::ChosenEnchantmentPlanFor(Context(), ChosenTarget, EnchantmentWork.Positive)
+		: EnchantmentWork.bImprint
+		? UCataclysmForgeCraft::ImprintPlanFor(Context(), ChosenTarget)
+		: UCataclysmForgeCraft::ChangeNegativePlanFor(Context(), ChosenTarget, EnchantmentWork.Index);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+		UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+		UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Material));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+TCataclysmForgeQuote<FCataclysmForgeUpgrade> UCataclysmForgeWidget::QuoteUpgrade() const
+{
+	FString Refusal = UCataclysmForgeCraft::RefusalNow(Context());
+	const FCataclysmForgeUpgrade Plan = UCataclysmForgeCraft::PlanFor(Context(), ChosenTarget);
+	if (Refusal.IsEmpty() && !Plan.bPossible)
+	{
+		Refusal = Plan.Refusal;
+	}
+	// THE OPTIONS' EFFECT, FROM THE FUNCTION THE CRAFT WILL USE, and a refused option refuses the press (slice F5).
+	const FCataclysmForgeOptionEffect Effect = UCataclysmForgeCraft::OptionsFor(
+		Context(), Plan.ResidueBefore, Plan.ResidueAfter, Plan.Days, Plan.Gold, Options,
+			UCataclysmForgeCraft::PricingFor(Context(), ChosenTarget),
+			UCataclysmForgeCraft::CostsFor(Context(), ChosenTarget, Plan.Stone));
+	if (Refusal.IsEmpty() && !Effect.bPossible)
+	{
+		Refusal = Effect.Refusal;
+	}
+	return {Plan, Effect, Refusal};
+}
+
+FName UCataclysmForgeWidget::AddingFor(const FCataclysmForgeAffixChangeAction& AffixChange) const
+{
+	return !AffixChange.bShift && AddableAffixes.IsValidIndex(AddAffixChosen) ? AddableAffixes[AddAffixChosen] : NAME_None;
+}
+
+FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
+{
+	FCataclysmForgeRowCost Cost;
+	const auto Costed = [&Cost](const FString& Refusal, FName Material, int32 Count, int32 Held, int64 Gold, int32 Days)
+	{
+		Cost.bCosted = true;
+		Cost.bPossible = Refusal.IsEmpty();
+		Cost.Refusal = Refusal;
+		Cost.Material = Material;
+		Cost.MaterialCount = Material.IsNone() ? 0 : Count;
+		Cost.MaterialHeld = Held;
+		Cost.Gold = Gold;
+		Cost.Days = Days;
+		return Cost;
+	};
+
+	// THE RESIDUE BEFORE AND AFTER, with the options, for the foot's preview (2026-12-18).
+	const auto WithResidue = [&Cost](float Before, float After)
+	{
+		Cost.bResidue = true;
+		Cost.ResidueBefore = Before;
+		Cost.ResidueAfter = After;
+		return Cost;
+	};
+
+	const auto MaterialHeldFor = [this](FName Material)
+	{
+		const ACataclysmPlayerCharacter* Character = UCataclysmForgeCraft::CharacterIn(Context());
+		const UCataclysmInventoryComponent* Inventory = Character ? Character->GetInventory() : nullptr;
+		return Inventory ? Inventory->CountOfMaterial(Material) : 0;
+	};
+
+	// A COMBINE'S ROW: the stones or gems of the rung it takes, held, its gold and no day. The words say "2 x", so the
+	// material column names the material and the count held only, as the mocks draw it. Slice 2b.
+	for (const int32 Level : ShownCombineLevels)
+	{
+		if (ButtonName == UCataclysmForgeLayout::CombineButtonNameFor(Level))
+		{
+			const FCataclysmForgeCombine Plan = UCataclysmForgeCraft::CombinePlanFor(Context(), Level);
+			const FString Now = UCataclysmForgeCraft::RefusalNow(Context());
+			return Costed(!Now.IsEmpty() ? Now : (Plan.bPossible ? FString() : Plan.Refusal),
+						  UCataclysmForge::StoneFor(Level), 1, Plan.StonesHeld, Plan.Gold, 0);
+		}
+	}
+	FCataclysmForgeGemCombineAction GemCombine;
+	if (UCataclysmForgeLayout::GemCombineActionForButton(ButtonName, ShownGemCombines, GemCombine))
+	{
+		const FCataclysmForgeGemCombine Plan =
+			UCataclysmForgeCraft::GemCombinePlanFor(Context(), GemCombine.Gem, GemCombine.Rarity);
+		const FString Now = UCataclysmForgeCraft::RefusalNow(Context());
+		Costed(!Now.IsEmpty() ? Now : (Plan.bPossible ? FString() : Plan.Refusal), NAME_None, 1, Plan.GemsHeld,
+			   Plan.Gold, 0);
+		Cost.MaterialWords = UCataclysmGems::NameOf(GemCombine.Gem);
+		return Cost;
+	}
+
+	// EVERY OTHER ROW IS A CRAFT ON THE CHOSEN PIECE; the combines above need none.
+	if (!bHasChosen)
+	{
+		return Cost;
+	}
+
+	// EACH CRAFT'S ROW, BY THE SAME MATCH ITS PRESS USES, costed from the same quote.
+	FCataclysmForgeSocketAction Socketing;
+	if (UCataclysmForgeLayout::SocketActionForButton(ButtonName, ShownSocketActions, Socketing))
+	{
+		const auto Quote = QuoteSocketing(Socketing);
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeSocketWorkAction SocketWork;
+	if (UCataclysmForgeLayout::SocketWorkActionForButton(ButtonName, ShownSocketWorkActions, SocketWork))
+	{
+		const auto Quote = QuoteSocketWork(SocketWork);
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeAffixAction AffixWork;
+	if (UCataclysmForgeLayout::AffixActionForButton(ButtonName, ShownAffixActions, AffixWork))
+	{
+		const auto Quote = QuoteAffixWork(AffixWork);
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeAffixChangeAction AffixChange;
+	if (UCataclysmForgeLayout::AffixChangeActionForButton(ButtonName, ShownAffixChangeActions, AffixChange))
+	{
+		const auto Quote = QuoteAffixChange(AffixChange, AddingFor(AffixChange));
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		// THE ADD ROW WITH NOTHING LEARNED THAT FITS IS GREYED WITH WHY (2026-12-18): its press says the same.
+		if (!AffixChange.bShift && AddableAffixes.IsEmpty())
+		{
+			Cost.bPossible = false;
+			Cost.Refusal = UCataclysmForgeLayout::AddAffixNothingLearnedText();
+		}
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeDamageTypeAction DamageTypeWork;
+	if (UCataclysmForgeLayout::DamageTypeActionForButton(ButtonName, ShownDamageTypeActions, DamageTypeWork))
+	{
+		const auto Quote = QuoteDamageTypeWork(DamageTypeWork);
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	FCataclysmForgeEnchantmentAction EnchantmentWork;
+	if (UCataclysmForgeLayout::EnchantmentActionForButton(ButtonName, ShownEnchantmentActions, EnchantmentWork))
+	{
+		const auto Quote = QuoteEnchantmentWork(EnchantmentWork);
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
+			   Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	// AN OPTION'S ROW, as the mocks draw it: what it adds to a craft, and the days it takes off ("-" for none). Slice 2b.
+	if (ButtonName == UCataclysmForgeLayout::StabilizerButtonName())
+	{
+		const FName Stabilizer(UCataclysmForge::ChaosStabilizerRow);
+		Costed(FString(), Stabilizer, 1, MaterialHeldFor(Stabilizer),
+			   UCataclysmForgeCraft::StabilizerGoldFor(Context(), ChosenTarget), 0);
+		Cost.GoldWords = TEXT("+") + FText::AsNumber(Cost.Gold).ToString();
+		Cost.DaysWords = TEXT("-");
+		return Cost;
+	}
+	if (ButtonName == UCataclysmForgeLayout::ShardsButtonName())
+	{
+		const FName Shard(UCataclysmForge::TaintedShardRow);
+		Costed(FString(), Shard, 1, MaterialHeldFor(Shard), 0, 0);
+		Cost.GoldWords = TEXT("-");
+		Cost.DaysWords = FString::Printf(TEXT("-%d"), UCataclysmForge::DaysPerTaintedShard);
+		return Cost;
+	}
+	if (ButtonName == UCataclysmForgeLayout::CleanseButtonName())
+	{
+		// NO OPTION APPLIES TO A CLEANSE, as its press says.
+		const auto Quote = QuoteCleanse();
+		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold, Quote.Plan.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Plan.ResidueAfter);
+	}
+	if (ButtonName == UCataclysmForgeLayout::DismantleButtonName())
+	{
+		// A DISMANTLE TAKES NO MATERIAL, GOLD OR DAY: its press asks for none (`SetPendingCost(0, 0)`).
+		const auto Quote = QuoteDismantle();
+		return Costed(Quote.Refusal, NAME_None, 0, 0, 0, 0);
+	}
+	if (ButtonName == UCataclysmForgeLayout::UpgradeButtonName())
+	{
+		const auto Quote = QuoteUpgrade();
+		Costed(Quote.Refusal, Quote.Plan.Stone, Quote.Plan.StonesNeeded, Quote.Plan.StonesHeld,
+			   Quote.Plan.Gold + Quote.Effect.Gold, Quote.Effect.Days);
+		return WithResidue(Quote.Plan.ResidueBefore, Quote.Effect.ResidueAfter);
+	}
+	return Cost;
+}
+
+// ---- The Learned tab, read back from its widgets for a test.
+
+FLinearColor UCataclysmForgeWidget::CardLineLeftColourForTests(int32 Index) const
+{
+	const UCataclysmCraftLine* Line = CardLines != nullptr && Index >= 0 && Index < CardLines->GetChildrenCount()
+		? Cast<UCataclysmCraftLine>(CardLines->GetChildAt(Index))
+		: nullptr;
+	return Line != nullptr ? Line->LeftColourShown() : FLinearColor::Transparent;
+}
+
+const UCataclysmCraftActionRow* UCataclysmForgeWidget::ActionRowForTests(FName ButtonName) const
+{
+	if (ActionBox == nullptr)
+	{
+		return nullptr;
+	}
+	for (int32 Index = 0; Index < ActionBox->GetChildrenCount(); ++Index)
+	{
+		const UCataclysmCraftActionRow* Row = Cast<UCataclysmCraftActionRow>(ActionBox->GetChildAt(Index));
+		if (Row != nullptr && Row->GetChoiceValue() == ButtonName)
+		{
+			return Row;
+		}
+	}
+	return nullptr;
+}
+
+bool UCataclysmForgeWidget::IsActionHeaderShownForTests() const
+{
+	return ActionHeader != nullptr && ActionHeader->GetVisibility() != ESlateVisibility::Collapsed
+		&& ActionHeader->GetVisibility() != ESlateVisibility::Hidden;
+}
+
+FLinearColor UCataclysmForgeWidget::ActionTextColourForTests(int32 Index) const
+{
+	const UWidget* Child = ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
+		? ActionBox->GetChildAt(Index)
+		: nullptr;
+	if (const UCataclysmCraftLine* Line = Cast<UCataclysmCraftLine>(Child))
+	{
+		return Line->LeftColourShown();
+	}
+	const UTextBlock* Text = Cast<UTextBlock>(Child);
+	return Text != nullptr ? Text->GetColorAndOpacity().GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+const UCataclysmCraftLine* UCataclysmForgeWidget::ActionLineForTests(int32 Index) const
+{
+	return ActionBox != nullptr && Index >= 0 && Index < ActionBox->GetChildrenCount()
+		? Cast<UCataclysmCraftLine>(ActionBox->GetChildAt(Index))
+		: nullptr;
+}
+
+bool UCataclysmForgeWidget::IsCardFrameShownForTests() const
+{
+	return CardFrame != nullptr && CardFrame->Background.DrawAs != ESlateBrushDrawType::NoDrawType;
+}
+
+bool UCataclysmForgeWidget::AreConfirmButtonsShownForTests() const
+{
+	return ConfirmButton != nullptr && CancelButton != nullptr
+		&& ConfirmButton->GetVisibility() != ESlateVisibility::Collapsed
+		&& CancelButton->GetVisibility() != ESlateVisibility::Collapsed;
+}
+
+FString UCataclysmForgeWidget::MessageShownForTests() const
+{
+	return MessageLabel ? MessageLabel->GetText().ToString() : FString();
 }

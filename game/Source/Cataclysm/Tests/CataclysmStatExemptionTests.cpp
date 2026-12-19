@@ -101,6 +101,7 @@
 #include "EngineUtils.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 
 /**
  * The promise `UCataclysmPlayerClassStats::StatsWithNoAttribute()` makes, kept.
@@ -7969,6 +7970,42 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `gold_gain`, read by `ACataclysmPlayerState::GoldAfterGain`, which every
+	 * earning of gold calls (`UCataclysmGameInstance::EarnGoldFor`, and a pile
+	 * picked up). Drawbacks slice 2, 2026-12-18, "You gain no gold": removed, an
+	 * earning of 100 pays nothing.
+	 */
+	void ProbeGoldGain(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		ACataclysmPlayerState* Plain = World->SpawnActor<ACataclysmPlayerState>();
+		ACataclysmPlayerState* Barred = World->SpawnActor<ACataclysmPlayerState>();
+		UCataclysmAbilitySystemComponent* BarredSystem = Barred
+			? Cast<UCataclysmAbilitySystemComponent>(Barred->GetAbilitySystemComponent())
+			: nullptr;
+		if (!Test.TestNotNull(TEXT("a player state"), Plain)
+			|| !Test.TestNotNull(TEXT("a second one with an ability system"), BarredSystem))
+		{
+			return;
+		}
+		// THE ACTOR INFORMATION A LOOKUP READS, as a possessed player's has.
+		BarredSystem->InitAbilityActorInfo(Barred, Barred);
+		GrantOne(BarredSystem, ACataclysmPlayerState::GoldGainStat,
+				 ECataclysmStatBucket::Removed, 1.0f);
+
+		Test.TestEqual(TEXT("an earning of 100 pays 100 to a character without the row"),
+					   Plain->GoldAfterGain(100), static_cast<int64>(100));
+		Test.TestEqual(TEXT("gold_gain is read: removed, an earning pays nothing"),
+					   Barred->GoldAfterGain(100), static_cast<int64>(0));
+	}
+
+	/**
 	 * `skill_experience_gain`, read by `ACataclysmPlayerState::SkillExperienceGainFactor`, which
 	 * `GrantSkillExperience` multiplies the kill by before sharing it. Issue #2803: 50 increased raises a kill of 1000
 	 * shared whole to one skill from 1000 to 1500.
@@ -10388,6 +10425,50 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_skill_uses_itself_when_ready` and `ultimate_uses_itself_when_ready` (D1-4, D2-1, the new-code
+	 * drawbacks' slice 3, 2026-12-18), read by `UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself`. Each
+	 * flag, held flat at 1, makes its own slot use itself and not the other.
+	 */
+	void ProbeSlotUsesItself(FAutomationTestBase& Test, const TCHAR* Stat, ECataclysmAbilitySlot Own,
+							 ECataclysmAbilitySlot Other)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Test.TestFalse(FString::Printf(TEXT("%s not held: its slot does not use itself"), Stat),
+					   Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Own));
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::GearAffix;
+		Flat.Value = 1.0f;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
+		Test.TestTrue(FString::Printf(TEXT("%s is asked for, so held its slot uses itself"), Stat),
+					  Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Own));
+		Test.TestFalse(FString::Printf(TEXT("and %s makes no other slot use itself"), Stat),
+					   Fighter.AbilitySystem->HoldsTheSlotThatUsesItself(Other));
+	}
+
+	void ProbeMovementSkillUsesItself(FAutomationTestBase& Test)
+	{
+		ProbeSlotUsesItself(Test, UCataclysmAbilitySystemComponent::MovementSkillUsesItselfStat,
+							ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate);
+	}
+
+	void ProbeUltimateUsesItself(FAutomationTestBase& Test)
+	{
+		ProbeSlotUsesItself(Test, UCataclysmAbilitySystemComponent::UltimateUsesItselfStat,
+							ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement);
+	}
+
+	/**
 	 * `skill_cost_paid_from_health`, read by `UCataclysmGameplayAbility::CostPool`.
 	 * Issue #2228. Granted under `health_below` 50, as the one row that states it
 	 * is: a cost comes out of mana at full health and out of health below half,
@@ -10486,6 +10567,110 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("and one holding healing_received at a flat 50 gains 150, so "
 							"UCataclysmRegeneration::TopUp really reads it"),
 					   Gained(true), 150.0f, 0.01f);
+	}
+
+	/**
+	 * `health_recovered_only_from_leech`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "You recover health only through leech". An untagged heal of 100 gives a plain character 100 and a
+	 * holder nothing.
+	 */
+	void ProbeHealthRecoveredOnlyFromLeech(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealthRecoveredOnlyFromLeechStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding health_recovered_only_from_leech gains nothing, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `healing_received_over_time`, read by `UCataclysmRegeneration::TopUp`. The new-code drawbacks' slice 4,
+	 * 2026-12-18: "Healing you receive arrives over 4 seconds instead of at once". An untagged heal of 100 gives a
+	 * plain character 100 at once and a holder nothing at once.
+	 */
+	void ProbeHealingReceivedOverTime(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Gained = [World](bool bHeld)
+		{
+			FScopedFighter Healed(World, /*AttackDamage=*/0.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Healed.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Healed.Actor, {{FName(UCataclysmRegeneration::HealingReceivedOverTimeStat), 1.0f}});
+			}
+			UCataclysmRegeneration::TopUp(*Healed.AbilitySystem, Vital::GetHealthAttribute(),
+										  Vital::GetMaxHealthAttribute(), 100.0f);
+			return Healed.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) - 100.0f;
+		};
+
+		Test.TestEqual(TEXT("a plain character offered a heal of 100 gains 100 at once"), Gained(false), 100.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding healing_received_over_time gains nothing at once, so "
+							"UCataclysmRegeneration::TopUp really reads it"),
+					   Gained(true), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `energy_shield_protects_mana`, read by `UCataclysmRegeneration::EnergyShieldProtectsMana` in
+	 * `UCataclysmDamageCalculation::Resolve`. The new-code drawbacks' slice 4, 2026-12-18. A blow of 50 on a full
+	 * shield of 100: a plain character's shield takes it, a holder's takes none.
+	 */
+	void ProbeEnergyShieldProtectsMana(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Absorbed = [World](bool bHeld)
+		{
+			FScopedFighter Defender(World, /*AttackDamage=*/0.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetMaxEnergyShieldAttribute(), 100.0f);
+			Defender.AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(), 100.0f);
+			if (bHeld)
+			{
+				GrantFlats(Defender.Actor, {{FName(UCataclysmRegeneration::EnergyShieldProtectsManaStat), 1.0f}});
+			}
+			FCataclysmIncomingHit Hit;
+			Hit.Damage = 50.0f;
+			return UCataclysmDamageCalculation::Resolve(Hit, Defender.AbilitySystem, /*Tier=*/1,
+														/*EvasionRoll=*/100.0f, /*BlockRoll=*/100.0f)
+				.AbsorbedByShield;
+		};
+
+		Test.TestEqual(TEXT("a plain character's shield takes a blow of 50"), Absorbed(false), 50.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding energy_shield_protects_mana takes none of it, so "
+							"UCataclysmDamageCalculation::Resolve really reads it"),
+					   Absorbed(true), 0.0f, 0.01f);
 	}
 
 	/**
@@ -20282,6 +20467,193 @@ namespace CataclysmStatExemptionTest
 					  Changed());
 	}
 
+	/** One flat row of `Stat` on `System`, its whole stat line, for the three probes below. */
+	void HoldOnlyFlat(UCataclysmAbilitySystemComponent* System, const TCHAR* Stat, float Value)
+	{
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::GearAffix;
+		Flat.Value = Value;
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		System->SetStatInputs(MoveTemp(Inputs));
+	}
+
+	/**
+	 * `non_critical_hits_inflict_no_ailments`, read by `CataclysmChanceRolls::HitMayInflictAilments`. The new-code
+	 * drawbacks' slice 5, 2026-12-18 (D2-4). A non-critical hit may inflict an ailment only without the stat.
+	 */
+	void ProbeNonCriticalHitsInflictNoAilments(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto MayInflict = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::NonCriticalHitsInflictNoAilmentsStat, 1.0f);
+			}
+			return CataclysmChanceRolls::HitMayInflictAilments(Fighter.Actor, /*bCritical=*/false);
+		};
+
+		Test.TestTrue(TEXT("without non_critical_hits_inflict_no_ailments a non-critical hit may inflict an ailment"),
+					  MayInflict(false));
+		Test.TestFalse(TEXT("and with it it may not, so HitMayInflictAilments really reads it"), MayInflict(true));
+	}
+
+	/**
+	 * `hit_chance_rolls_twice_worse_kept`, read by `CataclysmChanceRolls::WorseOfTwo`. The same slice (D2-5). With the
+	 * second draw pinned above the first, the higher is kept only with the stat.
+	 */
+	void ProbeHitChanceRollsTwiceWorseKept(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		IConsoleVariable* Second = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.SecondRoll"));
+		if (!Test.TestNotNull(TEXT("the console variable Cataclysm.SecondRoll"), Second))
+		{
+			return;
+		}
+		const float Before = Second->GetFloat();
+		Second->Set(90.0f, ECVF_SetByConsole);
+		ON_SCOPE_EXIT { Second->Set(Before, ECVF_SetByConsole); };
+
+		const auto Kept = [World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Fighter.AbilitySystem, CataclysmChanceRolls::HitChanceRollsTwiceWorseKeptStat, 1.0f);
+			}
+			return CataclysmChanceRolls::WorseOfTwo(Fighter.Actor, /*FirstRoll=*/10.0f);
+		};
+
+		Test.TestEqual(TEXT("without hit_chance_rolls_twice_worse_kept the first draw is kept"), Kept(false), 10.0f, 0.001f);
+		Test.TestEqual(TEXT("and with it the higher of the two, so WorseOfTwo really reads it"), Kept(true), 90.0f, 0.001f);
+	}
+
+	/**
+	 * `one_enemy_per_use`, read by `UCataclysmAbilitySystemComponent::MayStrikeInThisUse`. The new-code drawbacks' slice
+	 * 1, 2026-12-18 (D1-1). A use that has struck one enemy may strike a second only without the stat.
+	 */
+	void ProbeOneEnemyPerUse(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto SecondEnemyStruck = [World](bool bHeld)
+		{
+			FScopedFighter Striker(World, /*AttackDamage=*/0.0f);
+			FScopedFighter First(World, /*AttackDamage=*/0.0f);
+			FScopedFighter Second(World, /*AttackDamage=*/0.0f);
+			if (bHeld)
+			{
+				HoldOnlyFlat(Striker.AbilitySystem, UCataclysmAbilitySystemComponent::OneEnemyPerUseStat, 1.0f);
+			}
+			const int32 Use = Striker.AbilitySystem->BeginAUse();
+			Striker.AbilitySystem->MayStrikeInThisUse(Use, First.Actor, FGameplayTagContainer());
+			return Striker.AbilitySystem->MayStrikeInThisUse(Use, Second.Actor, FGameplayTagContainer());
+		};
+
+		Test.TestTrue(TEXT("without one_enemy_per_use a use strikes a second enemy"), SecondEnemyStruck(false));
+		Test.TestFalse(TEXT("and with it the use does not, so MayStrikeInThisUse really reads it"),
+					   SecondEnemyStruck(true));
+	}
+
+	/**
+	 * `same_skill_twice_refused`, read by `UCataclysmSkillTemplate::RefusedAsTheSameSkillTwice`. The same slice (D1-2).
+	 * The skill last used is refused only with the stat.
+	 */
+	void ProbeSameSkillTwiceRefused(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		const auto Refused = [&Test, World](bool bHeld)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			UCataclysmAbilitySystemComponent* System = Fighter.AbilitySystem;
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Fighter.Actor);
+			FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+			const UCataclysmSkillTemplate* Strike =
+				Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Test.TestNotNull(TEXT("a strike"), Strike))
+			{
+				return false;
+			}
+			if (bHeld)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat, 1.0f);
+			}
+			System->NoteSkillUsedLast(Handle);
+			return Strike->RefusedAsTheSameSkillTwice(System, Handle);
+		};
+
+		Test.TestFalse(TEXT("without same_skill_twice_refused the skill just used is not refused"), Refused(false));
+		Test.TestTrue(TEXT("and with it it is, so RefusedAsTheSameSkillTwice really reads it"), Refused(true));
+	}
+
+	/**
+	 * `aim_offset_degrees`, read by `UCataclysmSkillTemplate::DrawThisUsesAimOffset`. The same slice (D3-4). With the
+	 * draw pinned to its most, the use is turned by the whole stated angle, and by nothing without the stat.
+	 */
+	void ProbeAimOffsetDegrees(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedAimOffsetRoll Most(100.0f);
+
+		const auto Turned = [&Test, World](float Held)
+		{
+			FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+			UCataclysmAbilitySystemComponent* System = Fighter.AbilitySystem;
+			const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+				UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Fighter.Actor);
+			FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
+			UCataclysmSkillTemplate* Strike = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+			if (!Test.TestNotNull(TEXT("a strike"), Strike))
+			{
+				return -1.0f;
+			}
+			if (Held > 0.0f)
+			{
+				HoldOnlyFlat(System, UCataclysmAbilitySystemComponent::AimOffsetDegreesStat, Held);
+			}
+			Strike->DrawThisUsesAimOffset();
+			return Strike->ThisUseAimOffsetDegrees;
+		};
+
+		Test.TestEqual(TEXT("without aim_offset_degrees a use is not turned"), Turned(0.0f), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and with 30 of it, drawn at its most, it is turned 30 degrees, so DrawThisUsesAimOffset "
+							"really reads it"),
+					   Turned(30.0f), 30.0f, 0.001f);
+	}
+
 	const TMap<FString, FProbe>& Probes()
 	{
 		static const TMap<FString, FProbe> Made = []
@@ -20303,8 +20675,16 @@ namespace CataclysmStatExemptionTest
 			{TEXT("shield_break_destroys_minion_every_seconds"), &ProbeShieldWard},
 			{TEXT("skill_cost_paid_from_energy_shield"), &ProbeCostPaidFromShield},
 			{TEXT("skill_cost_paid_from_health"), &ProbeCostPaidFromHealth},
+			{TEXT("one_enemy_per_use"), &ProbeOneEnemyPerUse},
+			{TEXT("same_skill_twice_refused"), &ProbeSameSkillTwiceRefused},
+			{TEXT("aim_offset_degrees"), &ProbeAimOffsetDegrees},
 			{TEXT("skill_cost_paid_from_health_when_short"), &ProbeCostPaidFromHealthWhenShort},
+			{TEXT("movement_skill_uses_itself_when_ready"), &ProbeMovementSkillUsesItself},
+			{TEXT("ultimate_uses_itself_when_ready"), &ProbeUltimateUsesItself},
 			{TEXT("healing_received"), &ProbeHealingReceived},
+			{TEXT("health_recovered_only_from_leech"), &ProbeHealthRecoveredOnlyFromLeech},
+			{TEXT("healing_received_over_time"), &ProbeHealingReceivedOverTime},
+			{TEXT("energy_shield_protects_mana"), &ProbeEnergyShieldProtectsMana},
 			{TEXT("healing_skill_health_restored"), &ProbeHealingSkillHealthRestored},
 			{TEXT("healing_skill_health_as_energy_shield"), &ProbeHealingSkillHealthAsEnergyShield},
 			{TEXT("dot_application_refreshes_others"), &ProbeDotApplicationRefreshesOthers},
@@ -20512,6 +20892,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("max_crit_chance"), &ProbeMaxCritChance},
 			{TEXT("energy_shield_recharge_ceiling_reduction"), &ProbeEnergyShieldRechargeCeiling},
 			{TEXT("experience_gain"), &ProbeExperienceGain},
+			{TEXT("gold_gain"), &ProbeGoldGain},
 			{TEXT("skill_experience_gain"), &ProbeSkillExperienceGain},
 			{TEXT("mana_cost_as_maximum_mana_percent"), &ProbeManaCostAsMaximumManaPercent},
 			{TEXT("class_resource_generation"), &ProbeClassResourceGeneration},
@@ -20884,6 +21265,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("permanent_minion_raises_a_second_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 13); }},
 			// A BORROWED RELENTLESS'S FLAG (2026-12-16).
 			{TEXT("relentless_regeneration_held"), &ProbeRelentlessRegenerationHeld},
+			// THE NEW-CODE DRAWBACKS' SLICE 5 (2026-12-18): D2-4 and D2-5.
+			{TEXT("non_critical_hits_inflict_no_ailments"), &ProbeNonCriticalHitsInflictNoAilments},
+			{TEXT("hit_chance_rolls_twice_worse_kept"), &ProbeHitChanceRollsTwiceWorseKept},
 			};
 			// THE SHAPE-PARAMETER STATS, issue #3098: one probe each, built from the list `ParamsFor` reads.
 			for (const FCataclysmShapeParamStat& Entry : UCataclysmShapeParamRows::Stats())

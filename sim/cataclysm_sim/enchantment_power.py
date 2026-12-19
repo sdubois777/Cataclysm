@@ -268,6 +268,33 @@ def sets_offered(pool: Pool, slot: str) -> int:
     return len(with_positive & with_negative)
 
 
+def every_set(pool: Pool) -> int:
+    """`EveryEnchantmentSet`: set numbers with a positive and a negative row, whatever slot they suit."""
+    with_positive = {r.set_id for r in pool.positives if r.set_id > 0}
+    with_negative = {r.set_id for r in pool.negatives if r.set_id > 0}
+    return len(with_positive & with_negative)
+
+
+def rows_per_band(rows: tuple[Row, ...], set_options: int = 0) -> dict[int, int]:
+    """`EnchantmentRowsPerBand`: the rows the whole table writes at each weight that a draw can price, sets aside, with
+    `set_options` added to weight 1 because a set is drawn as one weight 1 option. One figure for every slot."""
+    out = {band: 0 for band in BAND_ODDS}
+    out[min(BAND_ODDS)] += max(0, set_options)
+    for row in rows:
+        if not row.is_set and row.weight in BAND_ODDS:
+            out[row.weight] += 1
+    return out
+
+
+def row_draw_weight(row: Row, slot: str, per_band: dict[int, int],
+                    favoured: tuple[tuple[str, str], ...] = FAVOURED) -> float:
+    """`EnchantmentRowDrawWeight`: the band's frequency shared over the table's rows at that band, times what the slot
+    and the item give the row (`weight_on`). 0 when it cannot be drawn there."""
+    if row.is_set or row.weight not in BAND_ODDS or not per_band.get(row.weight):
+        return 0.0
+    return BAND_ODDS[row.weight] / per_band[row.weight] * weight_on(row, slot, favoured)
+
+
 # --------------------------------------------------------------------------
 # One effect row's worth to the reference character
 # --------------------------------------------------------------------------
@@ -368,16 +395,54 @@ class SlotPair:
     skill_share: float
 
 
-def _band_rows(rows: tuple[Row, ...], slot: str, favoured: tuple[tuple[str, str], ...]
-               ) -> dict[int, list[tuple[Row, float]]]:
-    bands: dict[int, list[tuple[Row, float]]] = {b: [] for b in BAND_ODDS}
-    for row in rows:
-        if row.is_set or row.weight not in BAND_ODDS:
-            continue
-        weight = weight_on(row, slot, favoured)
-        if weight > 0:
-            bands[row.weight].append((row, weight))
-    return bands
+@dataclass(frozen=True)
+class Draw:
+    """One pair drawn on one slot, as `RollEnchantments` draws it, with every option's probability."""
+    #: Each ordinary benefit row and the chance it is drawn.
+    benefits: tuple[tuple[Row, float], ...]
+    #: The chance the benefit is a set, which brings its own drawback.
+    set_p: float
+    #: The chance of each band's hypothetical extra skill rows (`extra_skill_mass`).
+    extra: dict[int, float]
+    #: For a benefit of each weight, each drawback row and its chance given that benefit.
+    drawbacks_for: dict[int, tuple[tuple[Row, float], ...]]
+
+
+def drawback_options(rows: tuple[Row, ...], slot: str, per_band: dict[int, int], benefit_weight: int,
+                     favoured: tuple[tuple[str, str], ...] = FAVOURED) -> tuple[tuple[Row, float], ...]:
+    """`DrawDrawbackFor`: the drawbacks from weight 1 up to the benefit's and no further ("A NEGATIVE IS NEVER MILDER
+    THAN THE POSITIVE IT IS PAIRED WITH", the owner, 2026-09-07), each by its draw weight, with the chance of each. The
+    game also skips a row already on the piece, which this module's independent pairs do not model."""
+    weighed = [(row, row_draw_weight(row, slot, per_band, favoured)) for row in rows]
+    chosen = [(row, w) for row, w in weighed if w > 0 and row.weight <= benefit_weight]
+    total = sum(w for _, w in chosen)
+    return tuple((row, w / total) for row, w in chosen) if total else ()
+
+
+def draw_on(slot: str, pool: Pool, favoured: tuple[tuple[str, str], ...] = FAVOURED,
+            extra_skill_mass: dict[int, float] | None = None) -> Draw:
+    """The pair `RollEnchantments` draws on `slot`: one draw across every benefit row by its draw weight
+    (`row_draw_weight`) and every set offered, weighed as one weight 1 row; then the drawback by `drawback_options`.
+
+    `extra_skill_mass` adds hypothetical skill rows worth nothing to the measured hit, by band, as favour weight already
+    multiplied by what this slot gives them, each weighed as a row of its band. They are not added to the table's count
+    of rows, which they would be if they were written; the estimate is a little high for that.
+    """
+    per_positive = rows_per_band(pool.positives, every_set(pool))
+    per_negative = rows_per_band(pool.negatives)
+    drawbacks_for = {band: drawback_options(pool.negatives, slot, per_negative, band, favoured) for band in BAND_ODDS}
+    # AN ORDINARY BENEFIT IS OFFERED ONLY WHILE A DRAWBACK AT OR BELOW ITS WEIGHT IS LEFT, as `RollEnchantments` keeps.
+    benefits = [(row, row_draw_weight(row, slot, per_positive, favoured)) for row in pool.positives]
+    benefits = [(row, w) for row, w in benefits if w > 0 and drawbacks_for.get(row.weight)]
+    extra = {band: BAND_ODDS[band] / per_positive[band] * mass
+             for band, mass in (extra_skill_mass or {}).items() if per_positive.get(band) and drawbacks_for.get(band)}
+    set_mass = sets_offered(pool, slot) * (BAND_ODDS[min(BAND_ODDS)] / per_positive[min(BAND_ODDS)]
+                                           if per_positive[min(BAND_ODDS)] else 0.0)
+    total = sum(w for _, w in benefits) + set_mass + sum(extra.values())
+    if total <= 0:
+        return Draw((), 0.0, {}, drawbacks_for)
+    return Draw(tuple((row, w / total) for row, w in benefits), set_mass / total,
+                {band: mass / total for band, mass in extra.items()}, drawbacks_for)
 
 
 def _accumulate(into: Contribution, add: Contribution, scale: float) -> None:
@@ -390,9 +455,9 @@ def slot_pair(slot: str, uptimes: Uptimes = STATED, *, matched: bool = False, po
               extra_skill_mass: dict[int, float] | None = None) -> SlotPair:
     """The expected pair on `slot`, drawn as `RollEnchantments` draws it.
 
-    The benefit's band first, from the bands that can supply one (a benefit row left and a drawback at its weight or
-    harsher; band 1 also when a set is offered); then a row inside it by its weight, sets weighing 1 each in band 1;
-    then the drawback's band from 1 up to the benefit's; then a drawback row inside that by its weight.
+    One draw across every benefit row by its own weight and every set as one weight 1 row (`draw_on`), then the drawback
+    from weight 1 up to the benefit's, each by its own weight (`drawback_options`). Since slot-specific enchantments
+    (2026-12-17); until then a band was drawn first and a row inside it.
 
     `matched` gives the estimate "if the ZERO rows matched the modelled ones": the ZERO rows' share of each draw is
     given the average contribution of the rest of that draw.
@@ -400,75 +465,54 @@ def slot_pair(slot: str, uptimes: Uptimes = STATED, *, matched: bool = False, po
     `extra_skill_mass` adds hypothetical skill rows worth nothing to the measured hit, by band, as weight already
     multiplied by what this slot gives them. It is how the pool's growth is estimated.
     """
-    pool = pool or load_pool()
-    benefits = _band_rows(pool.positives, slot, favoured)
-    drawbacks = _band_rows(pool.negatives, slot, favoured)
-    sets = sets_offered(pool, slot)
-    extra = extra_skill_mass or {}
-
-    can_supply = {}
-    for band in BAND_ODDS:
-        drawback_below = any(drawbacks[b] for b in BAND_ODDS if b <= band)
-        has_benefit = bool(benefits[band]) or extra.get(band, 0.0) > 0
-        can_supply[band] = (has_benefit and drawback_below) or (band == 1 and sets > 0)
-    total = sum(BAND_ODDS[b] for b in BAND_ODDS if can_supply[b])
+    draw = draw_on(slot, pool or load_pool(), favoured, extra_skill_mass)
 
     out: Contribution = {}
     benefit_share: Counter[str] = Counter()
     drawback_share: Counter[str] = Counter()
     skill_share = 0.0
-    for band in BAND_ODDS:
-        if not can_supply[band]:
-            continue
-        p_band = BAND_ODDS[band] / total
-        options = benefits[band]
-        set_mass = float(sets) if band == 1 else 0.0
-        mass = sum(w for _, w in options) + set_mass + extra.get(band, 0.0)
-        modelled: Contribution = {}
-        modelled_mass = 0.0
-        for row, weight in options:
-            p = p_band * weight / mass
-            cls = row_class(row)
-            benefit_share[cls] += p
-            if scope_of(row)[0] != "generic":
-                skill_share += p
-            if cls != "zero":
-                _accumulate(modelled, contribution(row, uptimes), weight / mass)
-                modelled_mass += weight / mass
-            elif not matched:
-                # A ZERO row's modelled parts still count in the lower bound. In the "matched" estimate the row is
-                # replaced by the average of the rest instead.
-                _accumulate(out, contribution(row, uptimes), p)
-        benefit_share["set"] += p_band * set_mass / mass
-        benefit_share["zero"] += p_band * extra.get(band, 0.0) / mass
-        skill_share += p_band * extra.get(band, 0.0) / mass
-        _accumulate(out, modelled, p_band)
-        if matched and modelled_mass:
-            # Stretch the modelled rows over the ZERO rows' share of this band; sets stay at nothing.
-            zero_mass = 1.0 - modelled_mass - set_mass / mass
-            _accumulate(out, modelled, p_band * zero_mass / modelled_mass)
+    modelled: Contribution = {}
+    modelled_p = 0.0
+    benefit_p_by_weight: Counter[int] = Counter()
+    for row, p in draw.benefits:
+        benefit_p_by_weight[row.weight] += p
+        cls = row_class(row)
+        benefit_share[cls] += p
+        if scope_of(row)[0] != "generic":
+            skill_share += p
+        if cls != "zero":
+            _accumulate(modelled, contribution(row, uptimes), p)
+            modelled_p += p
+        elif not matched:
+            # A ZERO row's modelled parts still count in the lower bound. In the "matched" estimate the row is replaced by
+            # the average of the rest instead.
+            _accumulate(out, contribution(row, uptimes), p)
+    benefit_share["set"] += draw.set_p
+    for band, p in draw.extra.items():
+        benefit_p_by_weight[band] += p
+        benefit_share["zero"] += p
+        skill_share += p
+    _accumulate(out, modelled, 1.0)
+    if matched and modelled_p:
+        # Stretch the modelled rows over the ZERO rows' share of the draw; sets stay at nothing.
+        _accumulate(out, modelled, (1.0 - modelled_p - draw.set_p) / modelled_p)
 
-        # The drawback, given this benefit band. A set brings its own drawback, which is left out with the set.
-        p_ordinary = 1.0 - set_mass / mass
-        lower = [b for b in BAND_ODDS if b <= band and drawbacks[b]]
-        lower_total = sum(BAND_ODDS[b] for b in lower)
-        for d in lower:
-            p_d = p_band * p_ordinary * BAND_ODDS[d] / lower_total
-            d_mass = sum(w for _, w in drawbacks[d])
-            d_modelled: Contribution = {}
-            d_modelled_mass = 0.0
-            for row, weight in drawbacks[d]:
-                cls = row_class(row)
-                drawback_share[cls] += p_d * weight / d_mass
-                if cls != "zero":
-                    _accumulate(d_modelled, contribution(row, uptimes), weight / d_mass)
-                    d_modelled_mass += weight / d_mass
-                elif not matched:
-                    _accumulate(out, contribution(row, uptimes), p_d * weight / d_mass)
-            _accumulate(out, d_modelled, p_d)
-            if matched and d_modelled_mass:
-                _accumulate(out, d_modelled, p_d * (1.0 - d_modelled_mass) / d_modelled_mass)
-        drawback_share["set"] += p_band * set_mass / mass
+    # The drawback, given the benefit's weight. A set brings its own drawback, which is left out with the set.
+    for weight, p_weight in benefit_p_by_weight.items():
+        d_modelled: Contribution = {}
+        d_modelled_p = 0.0
+        for row, q in draw.drawbacks_for[weight]:
+            cls = row_class(row)
+            drawback_share[cls] += p_weight * q
+            if cls != "zero":
+                _accumulate(d_modelled, contribution(row, uptimes), q)
+                d_modelled_p += q
+            elif not matched:
+                _accumulate(out, contribution(row, uptimes), p_weight * q)
+        _accumulate(out, d_modelled, p_weight)
+        if matched and d_modelled_p:
+            _accumulate(out, d_modelled, p_weight * (1.0 - d_modelled_p) / d_modelled_p)
+    drawback_share["set"] += draw.set_p
     return SlotPair(slot, out, dict(benefit_share), dict(drawback_share), skill_share)
 
 
@@ -707,30 +751,13 @@ def pair_table(slot: str, pool: Pool | None = None, favoured: tuple[tuple[str, s
                ) -> tuple[tuple[float, Row | None, Row | None], ...]:
     """Every pair `slot` can draw, with its probability, by the rule `slot_pair` states. A set pair is
     (p, None, None). The probabilities add to one."""
-    pool = pool or load_pool()
-    benefits = _band_rows(pool.positives, slot, favoured)
-    drawbacks = _band_rows(pool.negatives, slot, favoured)
-    sets = sets_offered(pool, slot)
-    can_supply = {band: (bool(benefits[band]) and any(drawbacks[b] for b in BAND_ODDS if b <= band))
-                  or (band == 1 and sets > 0) for band in BAND_ODDS}
-    total = sum(BAND_ODDS[b] for b in BAND_ODDS if can_supply[b])
+    draw = draw_on(slot, pool or load_pool(), favoured)
     out: list[tuple[float, Row | None, Row | None]] = []
-    for band in BAND_ODDS:
-        if not can_supply[band]:
-            continue
-        p_band = BAND_ODDS[band] / total
-        set_mass = float(sets) if band == 1 else 0.0
-        mass = sum(w for _, w in benefits[band]) + set_mass
-        if set_mass:
-            out.append((p_band * set_mass / mass, None, None))
-        lower = [b for b in BAND_ODDS if b <= band and drawbacks[b]]
-        lower_total = sum(BAND_ODDS[b] for b in lower)
-        for benefit, weight in benefits[band]:
-            p_benefit = p_band * weight / mass
-            for d in lower:
-                d_mass = sum(w for _, w in drawbacks[d])
-                for drawback, d_weight in drawbacks[d]:
-                    out.append((p_benefit * BAND_ODDS[d] / lower_total * d_weight / d_mass, benefit, drawback))
+    if draw.set_p:
+        out.append((draw.set_p, None, None))
+    for benefit, p in draw.benefits:
+        for drawback, q in draw.drawbacks_for[benefit.weight]:
+            out.append((p * q, benefit, drawback))
     return tuple(out)
 
 

@@ -79,46 +79,60 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * weight or tag changed. Each replacement is the line the run on c7d49eb8a printed as the value it drew: it keeps
 	 * its slot, seed, index and negative row, and its positive row is one that sorts before the one it replaces. The
 	 * chests and the other 15 pairs are unchanged.
+	 *
+	 * ALL 36 PAIRS RE-PINNED ON 2026-12-18, for slot-specific enchantments: every enchantment row now names the slots it
+	 * rolls on, so a chest, a weapon and a belt each draw from their own rows, and every draw a seed makes moved. Each
+	 * line is the value the run on d61fce76f printed as the one it drew. The three chests are unchanged.
+	 *
+	 * FOUR NEGATIVES RE-RECORDED 2026-12-18, for the eight data-only drawbacks (`apply_data_only_drawbacks_2026_12_18`):
+	 * pairs 3, 11, 21 and 27. Those rows joined the drawback pools of the chest, the weapon and the belt, so the same seed
+	 * lands on a different drawback in a longer list; pair 27 now draws one of them, "Hits you take drain 10%-20% of your
+	 * current mana". Each line is the value the narrow run on `4980a3316` printed as the one it drew. Every positive row,
+	 * the other 32 pairs and the three chests are unchanged.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
 		static const TArray<FString> Lines = {
-			TEXT("Chest|2882|0|Positive_Retaliation_damage_applies_a_2_4_second_slow_to|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
-			TEXT("Chest|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
-			TEXT("Chest|2882|2|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
-			TEXT("Chest|2882|3|Positive_While_stationary_your_damage_is_increased_by_20|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Chest|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
-			TEXT("Chest|20261204|1|Positive_Using_your_support_ability_grants_you_10_20_in|Negative_Your_attack_speed_is_reduced_by_20_35"),
-			TEXT("Chest|20261204|2|Positive_Placing_a_trap_generates_a_burst_of_evasion_gra|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
-			TEXT("Chest|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Chest|7331|0|Positive_Strike_skills_deal_20_40_increased_damage_agai|Negative_Projectiles_travel_30_50_slower"),
-			TEXT("Chest|7331|1|Positive_While_below_40_HP_you_deal_30_60_increased_da|Negative_While_stationary_you_take_20_35_increased_dama"),
-			TEXT("Chest|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
-			TEXT("Chest|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
-			TEXT("Weapon|2882|0|Positive_Retaliation_damage_applies_a_2_4_second_slow_to|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
-			TEXT("Weapon|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
-			TEXT("Weapon|2882|2|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
-			TEXT("Weapon|2882|3|Positive_While_stationary_your_damage_is_increased_by_20|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Weapon|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
-			TEXT("Weapon|20261204|1|Positive_Using_your_support_ability_grants_you_10_20_in|Negative_Your_attack_speed_is_reduced_by_20_35"),
-			TEXT("Weapon|20261204|2|Positive_Placing_a_trap_generates_a_burst_of_evasion_gra|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
-			TEXT("Weapon|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Weapon|7331|0|Positive_Strike_skills_deal_20_40_increased_damage_agai|Negative_Projectiles_travel_30_50_slower"),
-			TEXT("Weapon|7331|1|Positive_While_below_40_HP_you_deal_30_60_increased_da|Negative_While_stationary_you_take_20_35_increased_dama"),
-			TEXT("Weapon|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
-			TEXT("Weapon|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
-			TEXT("Belt|2882|0|Positive_Retaliation_damage_applies_a_2_4_second_slow_to|Negative_Your_retaliation_damage_is_reduced_by_50_75"),
-			TEXT("Belt|2882|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_When_you_apply_a_DOT_1_4_stacks_are_applied_to"),
-			TEXT("Belt|2882|2|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Your_retaliation_damage_also_applies_to_you_at_2"),
-			TEXT("Belt|2882|3|Positive_While_stationary_your_damage_is_increased_by_20|Negative_While_moving_you_take_15_25_increased_damage"),
-			TEXT("Belt|20261204|0|Positive_Your_special_ability_is_converted_into_a_placeab|Negative_Projectiles_deal_10_30_less_damage"),
-			TEXT("Belt|20261204|1|Positive_Using_your_support_ability_grants_you_10_20_in|Negative_Your_attack_speed_is_reduced_by_20_35"),
-			TEXT("Belt|20261204|2|Positive_Placing_a_trap_generates_a_burst_of_evasion_gra|Negative_Your_cooldown_abilities_have_a_25_chance_to_dea"),
-			TEXT("Belt|20261204|3|Positive_Your_ranged_skills_have_20_40_increased_range|Negative_Your_auras_reserve_50_100_increased_mana"),
-			TEXT("Belt|7331|0|Positive_Strike_skills_deal_20_40_increased_damage_agai|Negative_Projectiles_travel_30_50_slower"),
-			TEXT("Belt|7331|1|Positive_While_below_40_HP_you_deal_30_60_increased_da|Negative_While_stationary_you_take_20_35_increased_dama"),
-			TEXT("Belt|7331|2|Positive_Your_support_ability_is_converted_into_a_placeab|Negative_You_take_20_35_increased_damage_from_melee_att"),
-			TEXT("Belt|7331|3|Positive_Your_support_ability_is_converted_into_a_deploya|Negative_Channel_skills_deal_30_50_less_damage_during_t"),
+			TEXT("Chest|2882|0|Positive_Your_maximum_HP_is_increased_by_1_5_permanentl|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
+			TEXT("Chest|2882|1|Positive_While_moving_your_evasion_chance_is_increased_b|Negative_Your_minions_have_20_50_less_hp"),
+			TEXT("Chest|2882|2|Positive_Gadgets_have_40_70_increased_HP|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
+			TEXT("Chest|20261204|0|Positive_Each_active_gadget_increases_your_evasion_chance|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),
+			// RE-RECORDED 2026-12-18 by Fervour slice A, from that window's draw. It drew "When your class resource is
+			// above 75%..." until the row was renamed "When your Fervour is above...". The draw sorts its candidates
+			// by name (`OutCandidates.Sort(FNameLexicalLess())`), and the new name sorts after "When your energy
+			// shield..." where the old one sorted before it, so the same random number lands on the energy shield row.
+			TEXT("Chest|20261204|2|Positive_When_your_energy_shield_fully_recharges_release|Negative_Melee_attacks_that_hit_you_reduce_your_armor_by"),
+			TEXT("Chest|20261204|3|Positive_You_take_10_20_less_damage_from_bleeding|Negative_You_have_20_less_hp"),
+			TEXT("Chest|7331|0|Positive_Damage_absorbed_by_your_energy_shield_is_convert|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
+			TEXT("Chest|7331|1|Positive_Melee_kills_restore_3_6_of_your_maximum_HP|Negative_Dodging_an_attack_drains_5_10_of_your_Fervour"),
+			TEXT("Chest|7331|2|Positive_Consecutive_blocks_within_3_seconds_each_block_5|Negative_You_have_10_20_less_chance_to_evade"),
+			TEXT("Chest|7331|3|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Staggered_enemies_deal_15_30_increased_damage"),
+			TEXT("Weapon|2882|0|Positive_Your_special_ability_has_20_40_increased_area|Negative_Lose_5_15_attack_speed"),
+			TEXT("Weapon|2882|1|Positive_Your_aura_also_applies_its_effect_to_all_allies|Negative_Your_persistent_AOE_zones_apply_their_effects_to"),
+			TEXT("Weapon|2882|2|Positive_Poisoned_enemies_are_slowed_by_30_50|Negative_Your_melee_attacks_deal_10_30_less_damage"),
+			TEXT("Weapon|2882|3|Positive_Gain_5_15_of_your_damage_as_health_leech|Negative_Each_consecutive_hit_against_the_same_enemy_deal"),
+			TEXT("Weapon|20261204|0|Positive_Every_8_seconds_your_next_attack_deals_100_200|Negative_Your_melee_attacks_deal_10_30_less_damage"),
+			TEXT("Weapon|20261204|1|Positive_Your_support_ability_affects_all_allies_within_1|Negative_Every_10th_attack_deals_no_damage"),
+			TEXT("Weapon|20261204|2|Positive_While_stationary_your_aura_radius_is_doubled|Negative_Projectiles_deal_10_30_less_damage"),
+			TEXT("Weapon|20261204|3|Positive_After_using_a_charge_skill_gain_20_40_increase|Negative_You_cannot_move_while_channeling_any_skill"),
+			TEXT("Weapon|7331|0|Positive_Critical_strikes_grant_a_stack_of_power_increasi|Negative_Persistent_AOE_zones_also_damage_you_if_you_stan"),
+			TEXT("Weapon|7331|1|Positive_Summoned_minions_deal_30_50_increased_damage_f|Negative_Every_10th_attack_deals_no_damage"),
+			TEXT("Weapon|7331|2|Positive_Charge_skills_knock_down_enemies_they_hit_for_1|Negative_Taking_a_hit_reduces_your_damage_by_5_10_for_3"),
+			TEXT("Weapon|7331|3|Positive_Gadgets_apply_a_15_25_armor_reduction_to_enemi|Negative_Projectiles_deal_20_35_less_damage_on_each_sub"),
+			TEXT("Belt|2882|0|Positive_Your_spells_cost_10_20_less_mana|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
+			TEXT("Belt|2882|1|Positive_You_take_5_20_less_damage_from_melee_attacks|Negative_Your_minions_have_20_50_less_hp"),
+			TEXT("Belt|2882|2|Positive_Each_melee_hit_you_take_reduces_the_attacker_s_d|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Belt|2882|3|Positive_Every_20_seconds_all_your_skill_cooldowns_are_in|Negative_Hits_you_take_drain_10_20_of_your_current_mana"),
+			TEXT("Belt|20261204|0|Positive_Blocking_an_attack_restores_3_6_of_your_maximu|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Belt|20261204|1|Positive_Your_support_ability_cooldown_is_reduced_by_20|Negative_Critical_strikes_have_a_20_35_chance_to_trigge"),
+			TEXT("Belt|20261204|2|Positive_When_your_Fervour_hits_zero_all_skill_cooldowns|Negative_Point_blank_AOE_skills_have_30_50_increased_co"),
+			TEXT("Belt|20261204|3|Positive_When_your_Fervour_hits_zero_instantly_restore_2|Negative_You_cannot_regenerate_HP_above_50_of_your_maxim"),
+			TEXT("Belt|7331|0|Positive_Blocked_attacks_restore_1_3_of_your_maximum_ma|Negative_Each_spell_cast_reduces_your_armor_by_2_4_for"),
+			TEXT("Belt|7331|1|Positive_Gadgets_have_40_70_increased_HP|Negative_Debuffs_applied_to_you_last_30_50_longer"),
+			TEXT("Belt|7331|2|Positive_Your_block_chance_is_increased_by_10_20|Negative_Strike_skills_cost_5_10_of_your_current_HP_to"),
+			TEXT("Belt|7331|3|Positive_Consecutive_blocks_within_3_seconds_each_block_5|Negative_Staggered_enemies_deal_15_30_increased_damage"),
 		};
 		return Lines;
 	}

@@ -3,6 +3,8 @@
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 // For the ailment a throwing row states, laid on each new host. Issue #2885.
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For what a blow resolved to, so a burn is refused on an evaded one.
 // Issue #1156.
 #include "AbilitySystem/CataclysmDamageCalculation.h"
@@ -453,6 +455,13 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 		}
 
 		// THE NEAREST ONES, which is what the rows say and which `FindEnemiesInSphere` answers first.
+		// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1): EACH LEAP IS A USE OF ITS OWN AND GOES INTO ONE
+		// HOST, the nearest (`Nearby` is nearest first), however many a split row would send it into. Ruled by the
+		// coordinating session on 2026-12-18 for what a use leaves behind, as aura pulses were (Q4).
+		if (UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(Credited, Carried.SkillTags))
+		{
+			Hosts = FMath::Min(Hosts, 1);
+		}
 		Nearby.SetNum(FMath::Min(Hosts, Nearby.Num()));
 
 		// EACH SPLIT DEALS LESS THAN THE WEAPON IT SPLIT FROM, compounding down a chain of splits (ruled 2026-12-10, S2).
@@ -499,7 +508,12 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// CARRIES THEM, identity only (issue #2683, ruled 2026-11-01, J1). AND NOT ON A HOST THE BLOW ALREADY KILLED
 			// (issue #2872). Each host is set alight, split or not (ruled 2026-12-10, S6).
 			const bool bKilledIt = UCataclysmSkillEffects::IsDead(NextHost);
-			const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt;
+			// "NON-CRITICAL HITS CANNOT INFLICT AILMENTS" (D2-4) REACHES THE LEAP'S BLOW, which is a hit of the thrower's
+			// as the throw was: the coordinating session ruled 2026-12-18 (Q6, and the owner's consistency rule). Its burn
+			// and the ailment its row states both ask the leap's own blow whether it was a critical strike.
+			const bool bMayInflictAilments =
+				CataclysmChanceRolls::HitMayInflictAilments(Credited, Resolved.bWasCritical);
+			const bool bSetAlight = Carried.bBurns && !Resolved.bEvaded && !bKilledIt && bMayInflictAilments;
 			if (bSetAlight)
 			{
 				UCataclysmSkillEffects::ApplyBurn(Credited, NextHost, Dealt,
@@ -514,7 +528,8 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 			// AND THE AILMENT THE THROWING ROW STATES, BY THE BURN'S OWN RULE ABOVE: on a blow that landed, carrying
 			// damage, on a host that lives. Issue #2885, slice DS3: Hungering Soul's soul "lodges in it, giving it
 			// Necrosis", in each host in turn, split or not (S6). Nothing for a weapon whose row states none.
-			if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt)
+			if (!Carried.StatedAilment.IsEmpty() && Dealt > 0.0f && !Resolved.bEvaded && !bKilledIt
+				&& bMayInflictAilments)
 			{
 				const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment);
 				// A STATED BLEED STILL NEEDS HEALTH (the owner, 2026-11-26), as `ApplyStatedAilmentTo` asks.
@@ -546,7 +561,7 @@ bool UCataclysmBuriedWeapon::LeapFromDying(AActor* Dying)
 					UCataclysmTargeting::AbilitySystemOf(Credited), Carried.SkillTags,
 					/*EnemiesHit=*/1);
 				UCataclysmSkillTemplate::NoteBlowLanded(
-					Credited, NextHost, NextWhere, bFromBehind);
+					Credited, NextHost, NextWhere, bFromBehind, Resolved.bWasCritical);
 			}
 
 			// THE WEAPON IS NOW THE NEXT HOST'S, credited to whoever this blow was, which is what makes it go on. Copied
@@ -669,7 +684,7 @@ bool UCataclysmWaitingWeapon::IsWaiting() const
 	return Now >= ArrivesAtSeconds && Now < GoneAtSeconds;
 }
 
-bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target)
+bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target, bool bCritical)
 {
 	UCataclysmWaitingWeapon* Waiting = On(Attacker);
 	if (!Waiting || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target) || !Attacker->GetWorld())
@@ -710,8 +725,9 @@ bool UCataclysmWaitingWeapon::LodgeOnBlow(AActor* Attacker, AActor* Target)
 	Lodged->bReturnsWhenNothingInReach = true;
 	Lodged->DrawIn(Attacker->GetActorLocation());
 
-	// "LODGES IN IT, GIVING IT NECROSIS": the row's ailment, as each new host of a leap is given it.
-	if (!Carried.StatedAilment.IsEmpty())
+	// "LODGES IN IT, GIVING IT NECROSIS": the row's ailment, as each new host of a leap is given it. Not on a
+	// non-critical blow of a holder of "Non-critical hits cannot inflict ailments" (D2-4, the new-code drawbacks' slice 5).
+	if (!Carried.StatedAilment.IsEmpty() && CataclysmChanceRolls::HitMayInflictAilments(Attacker, bCritical))
 	{
 		if (const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Carried.StatedAilment))
 		{

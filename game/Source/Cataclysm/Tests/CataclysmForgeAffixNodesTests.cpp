@@ -167,16 +167,20 @@ namespace CataclysmForgeAffixNodesTest
 	bool TestClass::RunTest(const FString& Parameters)
 
 // --------------------------------------------------------------------------------------------------------------------
-// A1. The tree gives the three nodes' figures, and the two refused since 2026-12-17 give nothing.
+// A1. The tree gives the four nodes' figures, and Rough Draft, refused since 2026-12-17, gives nothing.
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * Read through the generated tables, each node at its full points: Precision Crafting 0.45, Master's Workshop 0.30,
- * Quality Materials 0.50. Apprentice Smith (0.10) and Rough Draft (0.40) gave figures too until the owner's edit of
- * 2026-12-17 gave them texts that need learned affix tiers and a fifth affix; refused, held at full points they give
- * nothing. CONTROL: none held gives nought. Prints "TREE AFFIX".
+ * Quality Materials 0.50, Apprentice Smith 0.10, Rough Draft 0.16. Rough Draft gave 0.40 (5% a point) until the owner's
+ * edit of 2026-12-17 gave it the text "+2% chance per point ... (This is a 5th affix and cannot be modified)"; it was
+ * refused that day, and empire tree slices 6 and 7 built it again at 2% a point, its affix in a slot of its own. Apprentice
+ * Smith was refused the same way, for learned affix tiers, until crafting slice 3 (issue #2919) built them. This test
+ * was named "...TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone" until then, and
+ * "...TheFourNodesGiveTheirFiguresAndRoughDraftRefusedGivesNone" until slice 15. CONTROL: none held gives nought.
+ * Prints "TREE AFFIX".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest,
-	"Cataclysm.ForgeAffixNodes.TheThreeNodesGiveTheirFiguresAndTheTwoRefusedGiveNone")
+	"Cataclysm.ForgeAffixNodes.TheFiveNodesGiveTheirFigures")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	const UDataTable* Nodes = UCataclysmEmpireTree::LoadNodeTable();
@@ -208,8 +212,10 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesTreeTest,
 	TestEqual(TEXT("**Master's Workshop: 0.02 a point, 0.30**"), All.AffixRollFloor, 0.30f, 0.0001f);
 	TestEqual(TEXT("**Quality Materials: 5% a point, 50% (the ruling of 2026-11-25)**"), All.AffixRollMaxedChance, 0.5f,
 			  0.0001f);
-	TestEqual(TEXT("**Apprentice Smith, refused since 2026-12-17: nothing**"), All.AffixTierRaisedChance, 0.0f);
-	TestEqual(TEXT("**Rough Draft, refused since 2026-12-17: nothing**"), All.AffixAddedChance, 0.0f);
+	TestEqual(TEXT("**Apprentice Smith: 1% a point, 10%, built again by crafting slice 3 (#2919)**"),
+			  All.AffixTierRaisedChance, 0.10f, 0.0001f);
+	TestEqual(TEXT("**Rough Draft: 2% a point, 16%, built again by empire tree slices 6 and 7**"), All.AffixAddedChance, 0.16f,
+			  0.0001f);
 	TestTrue(TEXT("CONTROL: none held changes nothing"),
 			 None.AffixRollTopTenthChance == 0.0f && None.AffixRollFloor == 0.0f && None.AffixRollMaxedChance == 0.0f
 				 && None.AffixTierRaisedChance == 0.0f && None.AffixAddedChance == 0.0f);
@@ -301,9 +307,9 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesDeterministicTest,
 	Floor.Floor = 0.3f;
 	const FCataclysmItem Item = Helm(3, {Affix(FlatBlock, 2, 0.5f)});
 	const FCataclysmForgeAffixChange Bare = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1);
 	const FCataclysmForgeAffixChange Floored = UCataclysmForge::DeterministicAffixOf(
-		Item, FName(FlatArmor), 3, 12345, AffixTable, BaseTable, 1, 1, 1000000, FCataclysmForgePricing(), Floor);
+		Item, FName(FlatArmor), 12345, AffixTable, BaseTable, 1, 1, 1000000, /*KnownTier=*/1, FCataclysmForgePricing(), Floor);
 	AddInfo(FString::Printf(TEXT("DETERMINISTIC: bare %s roll %.4f; floored %s roll %.4f"),
 							Bare.bPossible ? TEXT("possible") : *Bare.Refusal, Bare.Roll,
 							Floored.bPossible ? TEXT("possible") : *Floored.Refusal, Floored.Roll));
@@ -316,17 +322,19 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesDeterministicTest,
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// A4. Rough Draft adds one affix on a free slot whose side has room, at the drop's best tier, and promotes the piece.
+// A4. Rough Draft gives the piece an affix in a slot of its own, at the drop's best tier, and leaves the rarity alone.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * At 100%: a helm with Flat armor gains a second affix at tier 2 (the best a tier 1 run's drop carries) of another stat
- * group, last, its roll from 0 up to 1, and is one rarity higher. A helm with two prefixes and a suffix gains a suffix.
- * So does one with three and an enchantment, a Legendary made before 4+4: its enchantment has a slot of its own since
- * 2026-12-09, and it stays Legendary (option D1 (b)); until then it gained none. CONTROL: a helm with four affixes, one
- * with four and an enchantment, and a 0% chance gain none. Prints "ROUGH DRAFT".
+ * At 100%: a helm with Flat armor gains a Rough Draft affix at tier 2 (the best a tier 1 run's drop carries) of another
+ * stat group, its roll from 0 up to 1; its four affixes are untouched and its rarity is unchanged. A helm with four
+ * affixes gains one too, and so does one with four and an enchantment, which stays Legendary: the slot is its own
+ * (empire tree slices 6 and 7, the coordinating session's ruling of 2026-12-17, "5th" names the slot). Over 40 days the side
+ * is drawn, prefix on some and suffix on others. Until slice 15 this test was
+ * "...RoughDraftAddsOneAffixOnAFreeSlotAtTheDropsBestTier": the affix went into the four and promoted the piece.
+ * CONTROL: a helm that already has its Rough Draft affix, and a 0% chance, gain none. Prints "ROUGH DRAFT".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
-	"Cataclysm.ForgeAffixNodes.RoughDraftAddsOneAffixOnAFreeSlotAtTheDropsBestTier")
+	"Cataclysm.ForgeAffixNodes.RoughDraftGivesAnAffixInItsOwnSlotAtTheDropsBestTierAndLeavesTheRarity")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
@@ -337,68 +345,81 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesRoughDraftTest,
 	}
 	FCataclysmForgeAffixNodes Nodes;
 	Nodes.AddedChance = 1.0f;
-	auto Apply = [&](const FCataclysmItem& Before, const FCataclysmForgeAffixNodes& With, FCataclysmItem& OutChanged)
+	auto Apply = [&](const FCataclysmItem& Before, const FCataclysmForgeAffixNodes& With, FCataclysmItem& OutChanged,
+					 int32 Day = TestDay)
 	{
 		OutChanged = Before;
-		return UCataclysmForge::AffixNodesOn(OutChanged, Before, With, TestMask, TestDay, AffixTable, BaseTable, 1);
+		return UCataclysmForge::AffixNodesOn(OutChanged, Before, With, TestMask, Day, AffixTable, BaseTable, 1);
 	};
 	const FCataclysmItem One = Helm(3, {Affix(FlatArmor, 3, 0.4f)});
 	FCataclysmItem OneAfter;
 	const FCataclysmForgeAffixNodesDone OneDone = Apply(One, Nodes, OneAfter);
-	const FCataclysmItem Three = Helm(3, {Affix(FlatArmor, 3, 0.4f), Affix(FlatEvasion, 3, 0.4f), Affix(FlatBlock, 3, 0.4f)});
-	FCataclysmItem ThreeAfter;
-	const FCataclysmForgeAffixNodesDone ThreeDone = Apply(Three, Nodes, ThreeAfter);
 	const FCataclysmItem Full = Helm(3, {Affix(FlatArmor, 3, 0.4f), Affix(FlatEvasion, 3, 0.4f), Affix(FlatBlock, 3, 0.4f),
 										  Affix(DamageReduction, 3, 0.4f)});
 	FCataclysmItem FullAfter;
 	const FCataclysmForgeAffixNodesDone FullDone = Apply(Full, Nodes, FullAfter);
-	const FCataclysmItem Enchanted = Helm(3, {Affix(FlatArmor, 3, 0.4f), Affix(FlatEvasion, 3, 0.4f),
-											   Affix(FlatBlock, 3, 0.4f)}, 1);
-	FCataclysmItem EnchantedAfter;
-	const FCataclysmForgeAffixNodesDone EnchantedDone = Apply(Enchanted, Nodes, EnchantedAfter);
 	const FCataclysmItem EnchantedFull = Helm(3, {Affix(FlatArmor, 3, 0.4f), Affix(FlatEvasion, 3, 0.4f),
 												   Affix(FlatBlock, 3, 0.4f), Affix(DamageReduction, 3, 0.4f)}, 1);
 	FCataclysmItem EnchantedFullAfter;
 	const FCataclysmForgeAffixNodesDone EnchantedFullDone = Apply(EnchantedFull, Nodes, EnchantedFullAfter);
+	FCataclysmItem AlreadyHas = One;
+	AlreadyHas.RoughDraftAffix = Affix(TEXT("Stat_Flat_maximum_energy_shield"), 2, 0.3f);
+	FCataclysmItem AlreadyAfter;
+	const FCataclysmForgeAffixNodesDone AlreadyDone = Apply(AlreadyHas, Nodes, AlreadyAfter);
 	FCataclysmItem NoneAfter;
 	const FCataclysmForgeAffixNodesDone NoneDone = Apply(One, FCataclysmForgeAffixNodes(), NoneAfter);
-	const FCataclysmRolledAffix* Added = OneAfter.Affixes.IsValidIndex(1) ? &OneAfter.Affixes[1] : nullptr;
+	const FCataclysmRolledAffix& Added = OneAfter.RoughDraftAffix;
 	TSet<FString> ArmorGroups;
 	UCataclysmForge::HeldGroupsOf(One, AffixTable, ArmorGroups);
 	TSet<FString> AddedGroups;
-	if (Added != nullptr)
+	if (OneAfter.HasRoughDraftAffix())
 	{
-		UCataclysmForge::HeldGroupsOf(Helm(3, {*Added}), AffixTable, AddedGroups);
+		UCataclysmForge::HeldGroupsOf(Helm(3, {Added}), AffixTable, AddedGroups);
 	}
-	AddInfo(FString::Printf(TEXT("ROUGH DRAFT: one affix: added at %d, %s tier %d roll %.4f, rarity %d to %d; two prefixes "
-								 "and a suffix: added %s (%s); full %d, enchanted %d, enchanted and full %d, none %d"),
-							OneDone.Added, Added ? *Added->Affix.ToString() : TEXT("-"), Added ? Added->Tier : 0,
-							Added ? Added->Roll : -1.0f, RarityNumberOf(One), RarityNumberOf(OneAfter),
-							*ThreeDone.AddedRow.ToString(), *PositionOf(AffixTable, ThreeDone.AddedRow), FullDone.Added,
-							EnchantedDone.Added, EnchantedFullDone.Added, NoneDone.Added));
+	int32 Prefixes = 0;
+	int32 Suffixes = 0;
+	for (int32 Day = 1; Day <= 40; ++Day)
+	{
+		FCataclysmItem Changed;
+		const FCataclysmForgeAffixNodesDone DayDone = Apply(One, Nodes, Changed, Day);
+		const FString Side = PositionOf(AffixTable, DayDone.AddedRow);
+		Prefixes += Side == TEXT("prefix") ? 1 : 0;
+		Suffixes += Side == TEXT("suffix") ? 1 : 0;
+	}
+	AddInfo(FString::Printf(TEXT("ROUGH DRAFT: one affix: %s tier %d roll %.4f, affixes %d, rarity %d to %d; four: %s, "
+								 "affixes %d, rarity %d to %d; four and an enchantment: %s, rarity %d; already has one: %s; "
+								 "none: %s; over 40 days %d prefixes and %d suffixes"),
+							*Added.Affix.ToString(), Added.Tier, Added.Roll, OneAfter.Affixes.Num(), RarityNumberOf(One),
+							RarityNumberOf(OneAfter), FullDone.bRoughDraft ? TEXT("gained") : TEXT("none"),
+							FullAfter.Affixes.Num(), RarityNumberOf(Full), RarityNumberOf(FullAfter),
+							EnchantedFullDone.bRoughDraft ? TEXT("gained") : TEXT("none"),
+							RarityNumberOf(EnchantedFullAfter), AlreadyDone.bRoughDraft ? TEXT("gained") : TEXT("none"),
+							NoneDone.Any() ? TEXT("something") : TEXT("nothing"), Prefixes, Suffixes));
 
-	if (!TestNotNull(TEXT("**at 100% the helm gains a second affix**"), Added))
+	if (!TestTrue(TEXT("**at 100% the helm gains a Rough Draft affix**"), OneDone.bRoughDraft && OneAfter.HasRoughDraftAffix()))
 	{
 		return false;
 	}
-	TestEqual(TEXT("last"), OneDone.Added, 1);
-	TestEqual(TEXT("**at the best tier a tier 1 run's drop carries**"), Added->Tier,
-			  UCataclysmDropRoll::MaxAffixTierOnADrop(1));
-	TestEqual(TEXT("which is tier 2"), Added->Tier, 2);
+	TestEqual(TEXT("**in its own slot: the four are untouched**"), OneAfter.Affixes.Num(), 1);
+	TestTrue(TEXT("the first affix as it was"), OneAfter.Affixes[0].Affix == FName(FlatArmor) && OneAfter.Affixes[0].Tier == 3
+		&& OneAfter.Affixes[0].Roll == 0.4f);
+	TestEqual(TEXT("**at the best tier a tier 1 run's drop carries**"), Added.Tier, UCataclysmDropRoll::MaxAffixTierOnADrop(1));
+	TestEqual(TEXT("which is tier 2"), Added.Tier, 2);
 	TestTrue(TEXT("of no stat group the helm held"), AddedGroups.Num() > 0 && AddedGroups.Intersect(ArmorGroups).Num() == 0);
-	TestTrue(TEXT("its roll from 0 up to 1"), Added->Roll >= 0.0f && Added->Roll < 1.0f);
-	TestTrue(TEXT("its row and tier are said"), OneDone.AddedRow == Added->Affix && OneDone.AddedTier == Added->Tier);
-	TestEqual(TEXT("**the piece is one rarity higher**"), RarityNumberOf(OneAfter), RarityNumberOf(One) + 1);
-	TestEqual(TEXT("**two prefixes and a suffix: a suffix is added**"), PositionOf(AffixTable, ThreeDone.AddedRow),
-			  FString(TEXT("suffix")));
-	TestEqual(TEXT("and it is the fourth"), ThreeAfter.Affixes.Num(), 4);
-	TestTrue(TEXT("CONTROL: four affixes, nothing added"), FullDone.Added == INDEX_NONE && FullAfter.Affixes.Num() == 4);
-	TestTrue(TEXT("**three affixes and an enchantment, made before 4+4: a fourth affix added**"),
-			 EnchantedDone.Added == 3 && EnchantedAfter.Affixes.Num() == 4);
-	TestEqual(TEXT("and it stays Legendary"), RarityNumberOf(EnchantedAfter), static_cast<int32>(ECataclysmRarity::Legendary));
-	TestTrue(TEXT("CONTROL: four affixes and an enchantment, nothing added"),
-			 EnchantedFullDone.Added == INDEX_NONE && EnchantedFullAfter.Affixes.Num() == 4);
-	TestTrue(TEXT("CONTROL: no node, nothing added"), !NoneDone.Any() && NoneAfter.Affixes.Num() == 1);
+	TestTrue(TEXT("its roll from 0 up to 1"), Added.Roll >= 0.0f && Added.Roll < 1.0f);
+	TestTrue(TEXT("its row and tier are said"), OneDone.AddedRow == Added.Affix && OneDone.AddedTier == Added.Tier);
+	TestEqual(TEXT("**the rarity is unchanged**"), RarityNumberOf(OneAfter), RarityNumberOf(One));
+	TestTrue(TEXT("**four affixes: it gains one too**"), FullDone.bRoughDraft && FullAfter.HasRoughDraftAffix());
+	TestTrue(TEXT("and stays four and Masterful"), FullAfter.Affixes.Num() == 4 && RarityNumberOf(FullAfter) == RarityNumberOf(Full));
+	TestTrue(TEXT("**four and an enchantment: it gains one and stays Legendary**"),
+			 EnchantedFullDone.bRoughDraft
+				 && RarityNumberOf(EnchantedFullAfter) == static_cast<int32>(ECataclysmRarity::Legendary));
+	TestTrue(TEXT("**the side is drawn: some prefixes and some suffixes**"), Prefixes > 0 && Suffixes > 0);
+	TestEqual(TEXT("every day gave one"), Prefixes + Suffixes, 40);
+	TestTrue(TEXT("CONTROL: a helm that has its Rough Draft affix gains no other"),
+			 !AlreadyDone.bRoughDraft && AlreadyAfter.RoughDraftAffix.Affix == AlreadyHas.RoughDraftAffix.Affix
+				 && AlreadyAfter.Affixes.Num() == 1);
+	TestTrue(TEXT("CONTROL: no node, nothing added"), !NoneDone.Any() && !NoneAfter.HasRoughDraftAffix());
 	return true;
 }
 
@@ -464,15 +485,18 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesSmithTest,
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// A6. The three act in order, each on the affixes as they stand, and the same item on the same day draws the same.
+// A6. The four act in order, each on the affixes as they stand, and the same item on the same day draws the same.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * All three at 100% on a helm whose one affix is at tier 7 and its best: Rough Draft adds an affix at tier 2, Apprentice
- * Smith can only raise that one (to tier 3), and Quality Materials can only make that one's roll its best (D1). The words
- * say the three in that order. At chances below 100% two calls on the same item and day draw the same. Prints "ORDER".
+ * All four at 100% on a helm whose one affix is at tier 7 and whose other is at tier 4 and 0.37: Rough Draft gives the
+ * piece its affix at tier 2, in its own slot; Apprentice Smith can only raise the tier 4 affix, never the Rough Draft one
+ * (to tier 5); Quality Materials can only make that one's roll its best; and the piece is made Exalted last. The words say
+ * the four in that order. Until empire tree slices 6 and 7 the Rough Draft affix went into the four and Smith and Materials
+ * then acted on it; this test was "...TheThreeActInOrderEachOnTheAffixesAsTheyStand". At chances below 100% two calls on
+ * the same item and day draw the same. Prints "ORDER".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesOrderTest,
-	"Cataclysm.ForgeAffixNodes.TheThreeActInOrderEachOnTheAffixesAsTheyStand")
+	"Cataclysm.ForgeAffixNodes.TheFourActInOrderEachOnTheAffixesAsTheyStand")
 {
 	using namespace CataclysmForgeAffixNodesTest;
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
@@ -485,7 +509,8 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesOrderTest,
 	All.AddedChance = 1.0f;
 	All.TierRaisedChance = 1.0f;
 	All.RollMaxedChance = 1.0f;
-	const FCataclysmItem Before = Helm(3, {Affix(FlatArmor, 7, 1.0f)});
+	All.ExaltedChance = 1.0f;
+	const FCataclysmItem Before = Helm(3, {Affix(FlatArmor, 7, 1.0f), Affix(FlatBlock, 4, 0.37f)});
 	FCataclysmItem Changed = Before;
 	const FCataclysmForgeAffixNodesDone Done =
 		UCataclysmForge::AffixNodesOn(Changed, Before, All, TestMask, TestDay, AffixTable, BaseTable, 1);
@@ -495,6 +520,7 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesOrderTest,
 	Some.AddedChance = 0.4f;
 	Some.TierRaisedChance = 0.5f;
 	Some.RollMaxedChance = 0.5f;
+	Some.ExaltedChance = 0.5f;
 	const FCataclysmItem Mixed = Helm(9, {Affix(FlatArmor, 3, 0.4f), Affix(FlatBlock, 5, 0.6f)});
 	FCataclysmItem First = Mixed;
 	FCataclysmItem Second = Mixed;
@@ -502,30 +528,39 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesOrderTest,
 		UCataclysmForge::AffixNodesOn(First, Mixed, Some, TestMask, TestDay, AffixTable, BaseTable, 1);
 	const FCataclysmForgeAffixNodesDone SecondDone =
 		UCataclysmForge::AffixNodesOn(Second, Mixed, Some, TestMask, TestDay, AffixTable, BaseTable, 1);
-	bool bSame = First.Affixes.Num() == Second.Affixes.Num() && FirstDone.Added == SecondDone.Added
-		&& FirstDone.Raised == SecondDone.Raised && FirstDone.Maxed == SecondDone.Maxed;
+	bool bSame = First.Affixes.Num() == Second.Affixes.Num() && FirstDone.bRoughDraft == SecondDone.bRoughDraft
+		&& FirstDone.AddedRow == SecondDone.AddedRow && First.RoughDraftAffix.Roll == Second.RoughDraftAffix.Roll
+		&& FirstDone.Raised == SecondDone.Raised && FirstDone.Maxed == SecondDone.Maxed
+		&& FirstDone.bExalted == SecondDone.bExalted;
 	for (int32 Index = 0; bSame && Index < First.Affixes.Num(); ++Index)
 	{
 		bSame = First.Affixes[Index].Affix == Second.Affixes[Index].Affix && First.Affixes[Index].Tier == Second.Affixes[Index].Tier
 			&& First.Affixes[Index].Roll == Second.Affixes[Index].Roll;
 	}
-	AddInfo(FString::Printf(TEXT("ORDER: added %d, raised %d from %d, made best %d from %.4f: \"%s\"; at below 100%%, twice "
-								 "the same: %s (added %d, raised %d, made best %d)"),
-							Done.Added, Done.Raised, Done.RaisedFromTier, Done.Maxed, Done.MaxedFromRoll, *Words,
-							bSame ? TEXT("yes") : TEXT("no"), FirstDone.Added, FirstDone.Raised, FirstDone.Maxed));
+	AddInfo(FString::Printf(TEXT("ORDER: Rough Draft %s, raised %d from %d, made best %d from %.4f, Exalted %s: \"%s\"; at "
+								 "below 100%%, twice the same: %s (Rough Draft %s, raised %d, made best %d, Exalted %s)"),
+							Done.bRoughDraft ? TEXT("yes") : TEXT("no"), Done.Raised, Done.RaisedFromTier, Done.Maxed,
+							Done.MaxedFromRoll, Done.bExalted ? TEXT("yes") : TEXT("no"), *Words,
+							bSame ? TEXT("yes") : TEXT("no"), FirstDone.bRoughDraft ? TEXT("yes") : TEXT("no"),
+							FirstDone.Raised, FirstDone.Maxed, FirstDone.bExalted ? TEXT("yes") : TEXT("no")));
 
-	TestEqual(TEXT("**Rough Draft first: an affix added**"), Done.Added, 1);
-	TestEqual(TEXT("**then Apprentice Smith raises the one it added, the only one below tier 7**"), Done.Raised, 1);
-	TestEqual(TEXT("from the tier it was added at"), Done.RaisedFromTier, 2);
-	TestEqual(TEXT("to tier 3"), Changed.Affixes.IsValidIndex(1) ? Changed.Affixes[1].Tier : 0, 3);
-	TestEqual(TEXT("**then Quality Materials makes its roll its best, the only one below**"), Done.Maxed, 1);
-	TestEqual(TEXT("to 1"), Changed.Affixes.IsValidIndex(1) ? Changed.Affixes[1].Roll : 0.0f, 1.0f);
+	TestTrue(TEXT("**Rough Draft first: its affix, in its own slot**"), Done.bRoughDraft && Changed.HasRoughDraftAffix());
+	TestEqual(TEXT("the four still two"), Changed.Affixes.Num(), 2);
+	TestEqual(TEXT("**then Apprentice Smith raises the tier 4 affix, the only one of the four below tier 7**"), Done.Raised, 1);
+	TestEqual(TEXT("to tier 5"), Changed.Affixes[1].Tier, 5);
+	TestEqual(TEXT("**and not the Rough Draft affix**"), Changed.RoughDraftAffix.Tier, 2);
+	TestEqual(TEXT("**then Quality Materials makes its roll its best, the only one of the four below**"), Done.Maxed, 1);
+	TestEqual(TEXT("to 1"), Changed.Affixes[1].Roll, 1.0f);
+	TestTrue(TEXT("and not the Rough Draft affix's"), Changed.RoughDraftAffix.Roll < 1.0f);
+	TestTrue(TEXT("**then the piece is made Exalted**"), Done.bExalted && Changed.bExalted);
 	TestTrue(TEXT("the first affix is untouched"), Changed.Affixes[0].Tier == 7 && Changed.Affixes[0].Roll == 1.0f);
 	const FString Name = UCataclysmForge::AffixNameOf(Done.AddedRow, AffixTable);
-	TestEqual(TEXT("the words say the three in order"), Words,
-			  FString::Printf(TEXT("added %s at tier 2; raised %s from tier 2 to tier 3; made %s's roll its best, %d to 100 "
-								   "percent"),
-							  *Name, *Name, *Name, UCataclysmForge::RollPercent(Done.MaxedFromRoll)));
+	const FString Block = UCataclysmForge::AffixNameOf(FName(FlatBlock), AffixTable);
+	TestEqual(TEXT("the words say the four in order"), Words,
+			  FString::Printf(TEXT("added %s at tier 2 as its Rough Draft affix, which no craft can change; raised %s from "
+								   "tier 4 to tier 5; made %s's roll its best, 37 to 100 percent; made the piece Exalted, "
+								   "every affix 50%% above its maximum"),
+							  *Name, *Block, *Block));
 	TestTrue(TEXT("**the same item on the same day draws the same**"), bSame);
 	return true;
 }
@@ -667,7 +702,7 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWorldTest,
 // A8. The words: the chances, the rolls, what was done, and the play loop line.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * The three chances at full points in their order; only Rough Draft; none. The rolls with both nodes, the floor alone,
+ * The four chances in their order; only Rough Draft; none. The rolls with both nodes, the floor alone,
  * Precision Crafting alone, neither. What was done, and the line that says it. Prints "AFFIX WORDS".
  */
 CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
@@ -678,6 +713,7 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 	All.AddedChance = 0.4f;
 	All.TierRaisedChance = 0.1f;
 	All.RollMaxedChance = 1.0f;
+	All.ExaltedChance = 0.35f;
 	FCataclysmForgeAffixNodes Draft;
 	Draft.AddedChance = 0.4f;
 	FCataclysmForgeRolls Both;
@@ -688,12 +724,13 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 	FCataclysmForgeRolls TopOnly;
 	TopOnly.TopTenthChance = 0.45f;
 	FCataclysmForgeAffixNodesDone Done;
-	Done.Added = 1;
+	Done.bRoughDraft = true;
 	Done.AddedRow = FName(FlatArmor);
 	Done.AddedTier = 2;
 	Done.Maxed = 0;
 	Done.MaxedRow = FName(FlatBlock);
 	Done.MaxedFromRoll = 0.37f;
+	Done.bExalted = true;
 	const UDataTable* AffixTable = UCataclysmDropRoll::LoadAffixTable();
 	const FString DoneWords = UCataclysmForge::AffixNodesDoneText(Done, AffixTable);
 	AddInfo(FString::Printf(TEXT("AFFIX WORDS: \"%s\"; \"%s\"; \"%s\"; \"%s\"; \"%s\"; \"%s\""),
@@ -701,11 +738,13 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 							*UCataclysmForge::RollsText(Both), *UCataclysmForge::RollsText(FloorOnly),
 							*UCataclysmForge::RollsText(TopOnly), *DoneWords));
 
-	TestEqual(TEXT("**the three chances, in their order**"), UCataclysmForge::AffixNodesChanceText(All),
-			  FString(TEXT(" The empire tree's affix nodes: a 40% chance of one more affix; a 10% chance one affix rises a "
-						   "tier; a 100% chance one affix's roll is made its best.")));
+	TestEqual(TEXT("**the four chances, in their order**"), UCataclysmForge::AffixNodesChanceText(All),
+			  FString(TEXT(" The empire tree's affix nodes: a 40% chance of a Rough Draft affix, which no craft can change; a "
+						   "10% chance one affix rises a tier; a 100% chance one affix's roll is made its best; a 35% chance "
+						   "the piece becomes Exalted.")));
 	TestEqual(TEXT("only the nodes held are named"), UCataclysmForge::AffixNodesChanceText(Draft),
-			  FString(TEXT(" The empire tree's affix nodes: a 40% chance of one more affix.")));
+			  FString(TEXT(" The empire tree's affix nodes: a 40% chance of a Rough Draft affix, which no craft can "
+						   "change.")));
 	TestEqual(TEXT("CONTROL: none held, no words"), UCataclysmForge::AffixNodesChanceText(FCataclysmForgeAffixNodes()),
 			  FString());
 	TestEqual(TEXT("**both roll nodes**"), UCataclysmForge::RollsText(Both),
@@ -718,7 +757,9 @@ CATACLYSM_AFFIX_NODES_TEST(FCataclysmForgeAffixNodesWordsTest,
 	if (TestNotNull(TEXT("set-up: the affix table"), AffixTable))
 	{
 		TestEqual(TEXT("**what was done, in order**"), DoneWords,
-				  FString(TEXT("added Flat armor at tier 2; made Flat block chance's roll its best, 37 to 100 percent")));
+				  FString(TEXT("added Flat armor at tier 2 as its Rough Draft affix, which no craft can change; made Flat "
+							   "block chance's roll its best, 37 to 100 percent; made the piece Exalted, every affix 50% "
+							   "above its maximum")));
 	}
 	TestEqual(TEXT("**the play loop line**"),
 			  FCataclysmPlayLoopLog::ForgeAffixNodesLine(TEXT("Quality Helm"), TEXT("added Flat armor at tier 2")),

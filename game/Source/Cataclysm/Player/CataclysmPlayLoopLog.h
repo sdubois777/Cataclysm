@@ -350,6 +350,14 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	static FString ForgeDismantleLine(const FString& ItemName, const FString& Given, int32 Day);
 
 	/**
+	 * What the forge taught, said after the dismantle's line or after the empire tree's affix nodes' line: "learned at the
+	 * forge from Masterful Helm of Warding: Flat life to tier 3, Flat armor to tier 1". Crafting slice 3, issue #2919. Said
+	 * by `UCataclysmForgeCraft::Dismantle` and by `UCataclysmForgeCraft::DoItemCraft` when Apprentice Smith's raise reached
+	 * a tier not learned, only when anything was learned; `Taught` is `UCataclysmForge::TaughtText`.
+	 */
+	static FString ForgeLearnedLine(const FString& ItemName, const FString& Taught);
+
+	/**
 	 * The Soul Forge's second level, said after the upgrade's own line: "The Soul Forge raised Quality Helm two levels,
 	 * +3 to +5". Issue #47, slice F6. Said by `UCataclysmForgeCraft::Upgrade`, only when it rose two.
 	 */
@@ -420,6 +428,18 @@ struct CATACLYSM_API FCataclysmPlayLoopLog
 	 * slice S1. Said by `UCataclysmMerchant::Sell`, after the gold is banked and the piece taken.
 	 */
 	static FString SoldLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
+
+	/**
+	 * A piece bought from the merchant's stock: "bought Superb Greatsword of Ruin, +0, for 1,050 gold; 150 gold held".
+	 * Crafting slice 5. Said by `UCataclysmMerchant::Buy`, after the gold is paid and the piece is in the bag.
+	 */
+	static FString BoughtLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
+
+	/**
+	 * A sold piece bought back from the merchant: "bought back Quality Band of Ash, +2, for 1,200 gold; 300 gold held".
+	 * Crafting slice 5. Said by `UCataclysmMerchant::BuyBack`, after the gold is paid and the piece is in the bag.
+	 */
+	static FString BoughtBackLine(const FString& ItemName, int32 GearLevel, int64 Gold, int64 Held);
 
 	/**
 	 * The basic attack's hits for the gear a character wears: the plain one and one on each of the run's families,

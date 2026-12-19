@@ -57,6 +57,8 @@ import pathlib
 import re
 import sys
 
+import enchantment_slots
+
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 OUTPUT_DIR = REPO_ROOT / "game" / "Data"
@@ -5577,7 +5579,6 @@ EMPIRE_TREE_SYSTEMS = {
     "crafting station": ("a crafting station with workers, a queue or a project that finishes later, which the "
                          "game does not have (issue #2897)"),
     "double craft": "a double craft, which the game does not have (issue #2897)",
-    "exalted item": "an Exalted item, which the game does not have (issue #2897)",
     "item tier": "an item tier, which item bases and their stats do not have (issue #2897)",
     "crafted-affix mark": "a mark on each affix the forge crafted, which the game does not have (issue #2741)",
     "held-over residue": "residue held over between crafts, which the game does not have (issue #2741)",
@@ -5590,9 +5591,9 @@ EMPIRE_TREE_SYSTEMS = {
     # THE OWNER'S EDIT OF THE TREE, 2026-12-17: seven nodes whose new text needs a system not built yet. Each is
     # refused, rather than left doing what its old text said, until its slice builds it. Slice 3 built Imperial
     # Command's slots, Reclaimer's Resolve's distinct cities and Treasury Guard's restore the same day, and slice 5
-    # Exclusionary Mapping's and Sovereign's Haste's character experience.
-    "learned affix tier": "learned affix tiers, which the game does not have (issue #2919)",
-    "fifth affix": "a fifth affix that no craft can change, which the game does not have",
+    # Exclusionary Mapping's and Sovereign's Haste's character experience, crafting slice 3 (issue #2919) Apprentice
+    # Smith's learned affix tiers, and empire tree slices 6 and 7 (2026-12-17) Rough Draft's affix in a slot of its own, so
+    # none of the seven waits any more and the reasons they named are gone.
 }
 
 #: EVERY NODE AND EVERY CENTRE CAPSTONE OPTION THE GAME WILL BUILD IN #2741, by
@@ -5641,6 +5642,16 @@ EMPIRE_TREE_BUILT = {
     # #2741's crafting group, slices C3 and C4: a forge craft's affixes, ruled
     # by the coordinating session on 2026-11-25 (D1 to D4). Numbered 14.
     "Precision Crafting": 14, "Master's Workshop": 14, "Quality Materials": 14,
+    # Apprentice Smith was refused from the owner's edit of 2026-12-17 until
+    # learned affix tiers existed; crafting slice 3 (issue #2919) built them, and
+    # the tier its raise reaches is learned when it was not.
+    "Apprentice Smith": 14,
+    # Rough Draft was refused from the owner's edit of 2026-12-17 ("This is a 5th affix and cannot be modified") until
+    # the affix had a slot of its own; empire tree slices 6 and 7 (2026-12-17) gave it one, `FCataclysmItem::RoughDraftAffix`.
+    "Rough Draft": 14,
+    # Empire tree slices 6 and 7 (2026-12-17): the Exalted item, which issue #2897 held. Numbered for that issue, as the
+    # dismantle nodes are for #2848.
+    "Flawless Production": 2897, "Residue Mastery": 2897,
     # #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols,
     # ruled by the coordinating session on 2026-11-25 (R1, R2). Numbered 15.
     "Ancient Techniques": 15, "Residue Protocols": 15,
@@ -5756,17 +5767,14 @@ EMPIRE_TREE_REFUSED = {
     "Merchant Guild": "market", "Thrifty": "market",
     # War Chest's text lost its gold loss on death on 2026-12-17 (the owner's edit of the tree).
     "Surplus Storage": "gold cap", "War Chest": "gold cap",
-    # Architect, Explorer and Artisan: the owner's edit of 2026-12-17.
-    "Apprentice Smith": "learned affix tier", "Rough Draft": "fifth affix",
     # Artisan.
     "Refining Techniques": "item tier",
     "Explorer Synergy": "double craft",
     "Expanded Station (Jeweler)": "crafting station",
     "Expanded Station (Smith)": "crafting station",
     "Expanded Station (Enchantress)": "crafting station",
-    "Flawless Production": "exalted item",
     "Grand Forge": "item tier",
-    "Residue Mastery": "exalted item", "The Hidden Stash": "crafting station",
+    "The Hidden Stash": "crafting station",
     "Assembly Line": "crafting station",
     "The Alchemist's Transmutation": "crafted-affix mark", "Steady Hands": "held-over residue",
 }
@@ -6121,6 +6129,8 @@ EMPIRE_TREE_EFFECT_KINDS = (
     "LowestDefenceRestoredEveryThirtyDays",
     # Slice 5: Exclusionary Mapping and Sovereign's Haste, the character's experience.
     "ExperiencePerFloorAdded", "ExperiencePerActiveType",
+    # Empire tree slices 6 and 7: Flawless Production and Residue Mastery, the chance a craft makes the piece Exalted.
+    "ExaltedChance", "ExaltedChancePerResidueStep",
 )
 
 #: WHAT EACH BUILT NODE OR OPTION OF THE EMPIRE TREE DOES, by name. Issue
@@ -6284,6 +6294,16 @@ EMPIRE_TREE_EFFECTS = {
     "Precision Crafting": [("AffixRollTopTenthChance", 0.03)],
     "Master's Workshop": [("AffixRollFloor", 0.02)],
     "Quality Materials": [("AffixRollMaxedChance", 0.05)],
+    "Apprentice Smith": [("AffixTierRaisedChance", 0.01)],
+    # Empire tree slices 6 and 7 (2026-12-17), the owner's texts of 2026-12-17. "+2% chance per point for a crafted item to
+    # roll one additional affix. (This is a 5th affix and cannot be modified)": its own slot. "+1% chance per point for
+    # a crafted item to become Exalted(all rolls to +50 of their max values)". "Every 500 total CR on your equipment
+    # grants a permanent +0.5% Exalted chance (Cap 20%)": the figure a point, as every multi-point node whose text names
+    # no "per point" is read here (Each reclaimed city's "+1%" is 0.01 a point), so 5% for each 500 at 10 points, held
+    # at the text's 20%; the residue worn as the craft begins (the coordinating session, 2026-12-17).
+    "Rough Draft": [("AffixAddedChance", 0.02)],
+    "Flawless Production": [("ExaltedChance", 0.01)],
+    "Residue Mastery": [("ExaltedChancePerResidueStep", 0.005, 0, "", 0.20)],
     # #2741's crafting group, slice C6 (2026-11-25). "-1 Day crafting time per
     # point for crafts with 4 or more affixes" (the owner's question 1, ruled:
     # 4, a full item); "Ignore 5% of Worn Residue per point when it is measured
@@ -7227,7 +7247,7 @@ CONDITIONS = {
     # the threshold both hold. One instant wide, and said rather than hidden.
     "moved_within_seconds": (0.0, 60.0, "a number of seconds"),
 
-    # "When your class resource is above 75%, all skills cost 20%-40% less mana"
+    # "When your Fervour is above 75%, all skills cost 20%-40% less mana"
     # is `class_resource_above` with 75. Issue #1981.
     #
     # A SHARE AND NOT A COUNT OF POINTS. Classes do not share a maximum, so a row
@@ -7943,6 +7963,15 @@ SCALES = {
     # 1. Issue #1686. Every aura skill running, however many can run at once;
     # two can today. The same 0 to 10 bound as the buff count above.
     "auras_held": (0.0, 10.0, "a number of auras"),
+
+    # "Every 5 seconds you lose 1%-2% of your maximum health for each of your
+    # skills that is ready to use" is `skills_ready`, with a step of 1: D2-6,
+    # the new-code drawbacks' slice 3 (2026-12-18). Every slot but the basic
+    # attack, so at most six. ONLY A TIMED POOL ACTION MAY NAME IT
+    # (`refuse_skills_ready_off_a_timed_pool_action`): the game counts the
+    # ready skills only where such an action is applied, because counting them
+    # asks the very stats a count among the conditions would feed.
+    "skills_ready": (1.0, 6.0, "a number of skills"),
 
     # "Your skills deal 1.5%-2.5% less damage for every 10 class points spent
     # above 100" is `class_points_spent` with a step of 10 and a Scale Offset of
@@ -8725,6 +8754,11 @@ def passive_effects(book) -> list[dict]:
         # #1593; one copy means the wording and the rules cannot drift apart.
         condition, condition_value, scale, scale_step = _condition_and_scale(
             raw, headers, "Passive Effects", index, node)
+        # A PASSIVE ROW THAT REACHES HERE STATES NO ACTION: a row with an
+        # action column was read by `_effect_row` above, which checks it there.
+        # So this one is a stat row, and the ready count would count nothing.
+        refuse_skills_ready_off_a_timed_pool_action(
+            "Passive Effects", index, node, scale, "", "")
 
         # "UP TO 20% LESS" IS A CAP OF 20 WHOLE STEPS, since 2026-11-24 (see
         # above). THE ENCHANTMENT SHEET'S RULES, KEPT THE SAME: empty is no
@@ -10582,9 +10616,14 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
     the sheet has a number in it, the generator writes it, the game reads a
     name it has no case for, and nothing anywhere says so.
 
-    A SCALE IS STILL REFUSED. It sizes a stat's modifier by a state of the
-    character, and an action has no stat, so a row carrying one would have it
-    dropped without anything saying so.
+    A SCALE IS NO LONGER REFUSED. It was while the game dropped it, because a
+    pool action carried no scale. Since the new-code drawbacks' slice 3
+    (2026-12-18) the game copies the row's scale, step and cap onto the pool
+    action and `ApplyPoolAction` multiplies the amount by it, as a stat's value
+    is multiplied, so "for each X" can be written on a pool action. Ruled by the
+    coordinating session as a general mechanism; its first row is "for each of
+    your skills that is ready to use". `_condition_and_scale` checks the name
+    and the step, and `skills_ready` is held to timed pool actions there.
 
     A CONDITION IS NO LONGER REFUSED. It was, while nothing judged it at the
     moment an action fires; the change that added the five clockless events
@@ -10839,13 +10878,6 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"amount its event carried, and {event!r} carries no amount. The "
             f"events that do: {', '.join(EVENTS_WITH_AN_AMOUNT)}.")
 
-    written = clean(_cell(raw, headers, "Scale"))
-    if written:
-        raise DataError(
-            f"Enchantment Effects row {index}: {who} moves a pool and carries "
-            f"the scale {written!r}. A scale sizes a stat's modifier and an "
-            f"action has no stat, so it would be dropped without anything "
-            f"saying so.")
 
 def _check_placed_action(index: int, who: str, action: str, event: str,
                          fraction_of: str, kind: str, raw,
@@ -11721,6 +11753,33 @@ def _check_next_use_action(index: int, who: str, action: str, event: str,
                 f"column must be empty.")
 
 
+def refuse_skills_ready_off_a_timed_pool_action(sheet: str, index: int, who: str,
+                                                scale: str, action: str,
+                                                action_event: str) -> None:
+    """Refuse the scale `skills_ready` on any row but a timed pool action.
+
+    THE GAME COUNTS THE READY SKILLS IN ONE PLACE, `ApplyPoolAction`, for a
+    pool action of this scale. Whether a skill is ready asks its activation
+    test, which asks the character's stats, which are judged against the
+    conditions; counting the ready skills among the conditions would call
+    itself without end. So the count is unknown everywhere else, and a row
+    naming it anywhere else would silently count nothing. The coordinating
+    session's ruling of 2026-12-18, for D2-6 (new-code drawbacks, slice 3).
+    """
+    if scale != "skills_ready":
+        return
+    if action in POOL_ACTIONS and action_event == "every_seconds":
+        return
+    raise DataError(
+        f"{sheet} row {index}: {who} scales by 'skills_ready' on "
+        f"{'the action ' + repr(action) if action else 'a stat'}"
+        f"{' on the event ' + repr(action_event) if action_event else ''}. "
+        f"Only a pool action ({', '.join(POOL_ACTIONS)}) on the event "
+        f"'every_seconds' may name it: the game counts the ready skills only "
+        f"where such an action is applied, so anywhere else the row would "
+        f"count nothing.")
+
+
 def _condition_and_scale(raw, headers: dict[str, int], sheet: str, index: int,
                          who: str) -> tuple[str, float, str, float]:
     """A row's condition, its value, its scale and its step, checked.
@@ -11960,6 +12019,8 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
 
     condition, condition_value, scale, scale_step = _condition_and_scale(
         raw, headers, "Enchantment Effects", index, name)
+    refuse_skills_ready_off_a_timed_pool_action(
+        "Enchantment Effects", index, name, scale, action, action_event)
 
     # A CONDITION READ FROM AN ACTION'S EVENT NEEDS AN ACTION AND AN EVENT
     # CARRYING THE HIT'S TAGS. Ruled 2026-10-17. On a stat row it is
@@ -20359,7 +20420,7 @@ def validate_enchantment_effects(tables: dict[str, list[dict]],
         return []
 
     # AND A FLAT ROW IN THE PASSIVE SHEET, since issue #1833's rows-only batch.
-    # "Your class resource decays twice as fast" doubles the Fervour decay, and
+    # "Your Fervour decays twice as fast" doubles the Fervour decay, and
     # the one thing that supplies a decay rate is a passive node's flat row,
     # `Ravager_basic_spine_000` at 5 a second. A doubling is a multiplier on
     # that base, which is the case this check exists to allow.
@@ -22108,7 +22169,13 @@ def main(argv: list[str] | None = None) -> int:
         for line in notes:
             print(f"  {line}", file=sys.stderr)
 
-    problems = (validate_tags(tables, known_tags(book))
+    # THE GEAR SLOTS EACH ENCHANTMENT ROLLS ON, derived and appended to its tags before any check reads them, so
+    # `validate_tags` checks the derived tags too. A row no rule places is refused here and nothing is written.
+    # `tools/enchantment_slots.py` has the rules; the owner's request of 2026-12-17 is the reason.
+    slot_problems = enchantment_slots.place_enchantment_slots(tables)
+
+    problems = (slot_problems
+                + validate_tags(tables, known_tags(book))
                 + validate_grant_scopes(tables, known_tags(book))
                 + validate_weights(tables)
                 + validate_enchantment_types(tables)

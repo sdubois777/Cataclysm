@@ -6150,7 +6150,8 @@ float UCataclysmSelfBuffSkill::StoreSpendPerBlow() const
 
 void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 											const FVector& Where,
-											bool bFromBehind)
+											bool bFromBehind,
+											bool bCritical)
 {
 	// THE STORE PAYS OUT FIRST, AND IT IS A SEPARATE SENTENCE FROM THE TWO
 	// BELOW. Martyr's Ember: "each hit you land spends part of the store as
@@ -6229,7 +6230,7 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 		AActor* Holder = Avatar();
 		if (Holder && Holder != Target && !UCataclysmSkillEffects::IsDead(Target) && !AtNoHealth(Target))
 		{
-			ApplyStatedAilmentTo(Holder, Target);
+			ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical);
 			ApplyStatedHitMarksTo(Holder, Target);
 			ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f);
 			ApplyNamedEffectsTo(Target);
@@ -7559,6 +7560,7 @@ void UCataclysmMovementSkill::HitWhatThePathCrossed(const TArray<AActor*>& Cross
 	FCataclysmHitDelivery PathDelivery;
 	PathDelivery.CritChancePercent = CritChancePercent;
 	PathDelivery.Skill = this;
+	PathDelivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	for (AActor* OnThePath : Crossed)
 	{
 		// The skill's own blow came first and may have killed it.
@@ -7681,6 +7683,7 @@ void UCataclysmMovementSkill::ExplodeAtBothEnds(const FVector& Began, const FVec
 	FCataclysmHitDelivery BlastDelivery = FCataclysmHitDelivery::Area();
 	BlastDelivery.CritChancePercent = CritChancePercent;
 	BlastDelivery.Skill = this;
+	BlastDelivery.UseNumber = UseNumber; // D1-1: this use's blow.
 	BlastDelivery.IncreasedDamageSpentPercent = LastNextUseIncreasePercent;
 	BlastDelivery.DamageMultiplierSpent = LastNextUseMoreMultiplier;
 
@@ -12638,6 +12641,10 @@ void UCataclysmAuraSkill::StopHelpingEveryone()
 
 void UCataclysmAuraSkill::PulseTick()
 {
+	// EACH PULSE AFTER THE FIRST IS A USE OF ITS OWN (Q4 of the new-code drawbacks' slice 1, 2026-12-18): "Each of your
+	// skills hits at most one enemy per use" lets each pulse strike one enemy, rather than a switched-on aura striking
+	// one enemy for as long as it stays on. The first pulse is the switching on's own use.
+	BeginANewUse();
 	Pulse();
 }
 

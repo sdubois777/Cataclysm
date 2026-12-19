@@ -148,7 +148,13 @@ EFFECT_TABLES = (REPO_ROOT / "game" / "Data" / "EnchantmentEffects.csv",
 #: `gadget_reserved_fervour`. Kept, not deleted, by the coordinating session's
 #: ruling of that day. `EXPECTED_NAMED_BY_A_ROW` does not move: one name lost its
 #: only row and the new one gained it.
-BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {"damage_reduction", "class_resource_spent_recently"}
+#: AND `skills_ready` JOINED ON 2026-12-18, BUILT AHEAD: "for each of your skills
+#: that is ready to use", the new-code drawbacks' slice 3 (D2-6), which the
+#: coordinating session had built and tested with hand-built pool actions and no
+#: workbook rows. Its row lands in the one workbook slice that carries all
+#: fourteen new-code drawbacks, and it leaves with that row.
+BUILT_AHEAD_OF_THEIR_ROWS: set[str] = {"damage_reduction", "class_resource_spent_recently",
+                                       "skills_ready"}
 
 #: A scale source many effect rows name. The control.
 KNOWN_USED = "debuffs_carried"

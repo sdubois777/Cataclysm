@@ -1104,10 +1104,17 @@ INCREASED_SPELL_DAMAGE = StatAffix("Increased spell damage", "spell_damage",
                                    "increased", 125.0, OFFENSIVE_SLOTS, PREFIX)
 
 #: Against the class base: 100 to 150 depending on class, and 6% is 7.
-FLAT_CLASS_RESOURCE = StatAffix("Flat maximum class resource", "class_resource",
+FLAT_CLASS_RESOURCE = StatAffix("Flat maximum Fervour", "class_resource",
                                 "flat", 7.0,
                                 frozenset({"Necklace", "Relic"}),
                                 PREFIX, floor=1.75)
+
+#: The percentage partner of the flat one, as health, mana and energy shield each have both: the owner asked for "an
+#: affix for increased fervour" (2026-12-17), and the coordinating session ruled it a copy of "Increased maximum mana"
+#: on the flat affix's slots. Fervour slice A, 2026-12-18.
+INCREASED_CLASS_RESOURCE = StatAffix("Increased maximum Fervour", "class_resource",
+                                     "increased", 12.0,
+                                     frozenset({"Necklace", "Relic"}), PREFIX)
 
 # -- Suffixes: how often, how fast, how much gets through -----------------
 
@@ -1598,7 +1605,7 @@ AFFIX_POOL: tuple[StatAffix, ...] = (
     INCREASED_MINION_DAMAGE, INCREASED_MINION_HEALTH,
     INCREASED_MINION_ATTACK_SPEED,
     MINION_CHANCE_TO_BLEED, MINION_CHANCE_TO_BURN, MINION_CHANCE_TO_NECROSE,
-    FLAT_CLASS_RESOURCE,
+    FLAT_CLASS_RESOURCE, INCREASED_CLASS_RESOURCE,
     FLAT_HEALTH_REGEN, INCREASED_HEALTH_REGEN,
     FLAT_MANA_REGEN, INCREASED_MANA_REGEN,
     FLAT_ENERGY_SHIELD_REGEN, INCREASED_ENERGY_SHIELD_REGEN,
@@ -1966,10 +1973,18 @@ def max_affix_tier_by_crafting(tier: int) -> int:
 
     STATED BY THE PROJECT OWNER, issue #241, 2026-08-05: a player may craft an
     affix as high as they can afford, at any difficulty tier. What stops a tier 1
-    player owning a set of T7 affixes is cost, not a rule -- the Potency Crystal
-    raises one tier at a time, `game/Data/CraftingMaterials.csv` prices the
-    deterministic affix craft at one day per tier of affix, and the empire tree's
-    crafting investment is what brings that within reach.
+    player owning a set of T7 affixes is cost and learning, not a difficulty
+    tier rule -- the Potency Crystal raises one tier at a time, each raise takes
+    as many days as the tier it reaches, and the empire tree's crafting
+    investment is what brings that within reach.
+
+    LEARNING GATES THE CLIMB, since crafting slice 3 (issue #2919, the owner's
+    rulings of 2026-12-16): the chosen-affix craft adds only an affix the
+    character has learned, always at tier 1, and a raise never passes the tier
+    learned for that affix. Dismantling a piece teaches its affixes. Learning
+    is per character's progress, not per difficulty tier, so the ceiling this
+    returns is still 7 at every tier; this model has no learning, which is why
+    only this docstring changed (the coordinating session, 2026-12-17).
 
     Takes `tier` and ignores it on purpose. A caller asking "how high can this be
     crafted here" gets an answer with the same shape as the drop cap, and the

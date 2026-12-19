@@ -1561,9 +1561,11 @@ bool UCataclysmDropRoll::EnchantmentSuitsSlot(const FCataclysmEnchantmentRow& Ro
 	// weapons only would bind. None carries one today.
 
 	// A SLOT TAG BINDS; EVERY OTHER TAG DESCRIBES WHAT THE ENCHANTMENT AFFECTS.
-	// A few rows carry one: three `Item.Slot.Weapon`, and since 2026-12-16 "Your hits cannot be evaded", which carries
-	// `Item.Slot.Weapon` and `Item.Slot.Gloves`. A row with none may appear anywhere, which is
-	// the other 571.
+	// Since slot-specific enchantments (the owner's request of 2026-12-17) every ordinary row carries them:
+	// `tools/enchantment_slots.py` derives each row's slots from the affix that changes the same thing, and the
+	// generator appends them. A few rows name their own in the workbook ("Your hits cannot be evaded": the weapon and
+	// the gloves). A row with none may appear anywhere: a set row, and a skill or aura row, which
+	// `EnchantmentRowWeightOn` holds to weapons and rings on its own. The generator refuses any other row it cannot place.
 	static const FString SlotTagPrefix = TEXT("Item.Slot.");
 
 	TArray<FString> Tags;
@@ -1649,10 +1651,27 @@ ECataclysmEnchantmentScope UCataclysmDropRoll::EnchantmentScopeOf(const FCatacly
 	return ECataclysmEnchantmentScope::Generic;
 }
 
+bool UCataclysmDropRoll::EnchantmentCanBeOnSlot(const FCataclysmEnchantmentRow& Row, const FString& Slot)
+{
+	if (!EnchantmentSuitsSlot(Row, Slot))
+	{
+		return false;
+	}
+	FString WeaponTag;
+	FString DamageType;
+	if (EnchantmentScopeOf(Row, WeaponTag, DamageType) == ECataclysmEnchantmentScope::Generic)
+	{
+		return true;
+	}
+	// ON WEAPONS AND RINGS AND ON NOTHING ELSE: "skill specific enchantments on weapons and rings" (the owner,
+	// 2026-12-03).
+	return Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase) || Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase);
+}
+
 float UCataclysmDropRoll::EnchantmentRowWeightOn(const FCataclysmEnchantmentRow& Row, const FString& Slot,
 												 const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
-	if (!EnchantmentSuitsSlot(Row, Slot))
+	if (!EnchantmentCanBeOnSlot(Row, Slot))
 	{
 		return 0.0f;
 	}
@@ -1664,15 +1683,7 @@ float UCataclysmDropRoll::EnchantmentRowWeightOn(const FCataclysmEnchantmentRow&
 	{
 		return 1.0f;
 	}
-
-	// ON WEAPONS AND RINGS AND ON NOTHING ELSE: "skill specific enchantments on weapons and rings" (the owner,
-	// 2026-12-03).
-	const bool bWeapon = Slot.Equals(TEXT("Weapon"), ESearchCase::IgnoreCase);
 	const bool bRing = Slot.Equals(TEXT("Ring"), ESearchCase::IgnoreCase);
-	if (!bWeapon && !bRing)
-	{
-		return 0.0f;
-	}
 
 	if (Favoured)
 	{
@@ -2017,94 +2028,82 @@ void UCataclysmDropRoll::EnchantmentCandidatesByWeight(
 	}
 }
 
-int32 UCataclysmDropRoll::DrawEnchantmentWeight(
-	const TArray<bool>& bBandCanSupply, FRandomStream& Stream)
+void UCataclysmDropRoll::EnchantmentRowsPerBand(const UDataTable* Table, int32 SetOptions,
+												 TArray<int32>& OutRowsPerBand)
 {
-	// ONE PASS TO TOTAL, A SECOND TO WALK. Four entries, so the cost of the two
-	// passes is nothing and the alternative is a table that has to be kept in
-	// step with EnchantmentDrawWeight by hand.
-	float Total = 0.0f;
-	for (int32 Band = 0; Band < bBandCanSupply.Num(); ++Band)
+	OutRowsPerBand.Init(0, EnchantmentWeightCount);
+	OutRowsPerBand[0] = FMath::Max(0, SetOptions);
+	if (!Table)
 	{
-		if (bBandCanSupply[Band])
-		{
-			Total += EnchantmentDrawWeight(
-				LowestEnchantmentWeight + static_cast<float>(Band));
-		}
+		return;
 	}
-
-	if (Total <= 0.0f)
-	{
-		return 0;
-	}
-
-	float Landed = Stream.FRand() * Total;
-	for (int32 Band = 0; Band < bBandCanSupply.Num(); ++Band)
-	{
-		if (!bBandCanSupply[Band])
+	Table->ForeachRow<FCataclysmEnchantmentRow>(TEXT("EnchantmentRowsPerBand"),
+		[&OutRowsPerBand](const FName&, const FCataclysmEnchantmentRow& Row)
 		{
-			continue;
-		}
-		Landed -= EnchantmentDrawWeight(
-			LowestEnchantmentWeight + static_cast<float>(Band));
-		if (Landed <= 0.0f)
-		{
-			return Band + static_cast<int32>(LowestEnchantmentWeight);
-		}
-	}
-
-	// FLOATING POINT LANDED PAST THE END. The running total and the sum are the
-	// same additions in the same order, so this is rare rather than impossible;
-	// the last band that can supply is the honest answer.
-	for (int32 Band = bBandCanSupply.Num() - 1; Band >= 0; --Band)
-	{
-		if (bBandCanSupply[Band])
-		{
-			return Band + static_cast<int32>(LowestEnchantmentWeight);
-		}
-	}
-	return 0;
+			// THE ROWS A DRAW CAN PRICE, as `EnchantmentCandidatesFor` reads them: not a set's, and a whole 1 to 4.
+			if (Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase)
+				|| EnchantmentDrawWeight(Row.Weight) <= 0.0f)
+			{
+				return;
+			}
+			const int32 Band = FMath::RoundToInt(Row.Weight) - static_cast<int32>(LowestEnchantmentWeight);
+			if (OutRowsPerBand.IsValidIndex(Band))
+			{
+				++OutRowsPerBand[Band];
+			}
+		});
 }
 
-namespace CataclysmDropRollSkillWeights
+float UCataclysmDropRoll::EnchantmentRowDrawWeight(const FCataclysmEnchantmentRow& Row, const FString& Slot,
+												   const TArray<int32>& RowsPerBand,
+												   const TArray<FCataclysmWeaponCarrying>* Favoured)
 {
-	/** A row's weight in `RowWeights`, or 1 when it has none. */
-	float WeightOf(const TMap<FName, float>* RowWeights, const FName& Row)
+	const float BandFrequency = EnchantmentDrawWeight(Row.Weight);
+	if (BandFrequency <= 0.0f || Row.EnchantmentType.Equals(TEXT("Set"), ESearchCase::IgnoreCase))
 	{
-		const float* Found = RowWeights ? RowWeights->Find(Row) : nullptr;
-		return Found ? *Found : 1.0f;
+		return 0.0f;
 	}
+	const int32 Band = FMath::RoundToInt(Row.Weight) - static_cast<int32>(LowestEnchantmentWeight);
+	if (!RowsPerBand.IsValidIndex(Band) || RowsPerBand[Band] <= 0)
+	{
+		return 0.0f;
+	}
+	return BandFrequency / static_cast<float>(RowsPerBand[Band]) * EnchantmentRowWeightOn(Row, Slot, Favoured);
+}
 
+namespace CataclysmDropRollRowWeights
+{
 	/**
-	 * One index into `Count` options weighted by `WeightAt`, or INDEX_NONE when every weight is 1 and the caller should
-	 * draw uniformly as it did before #2882. A weighted walk takes one `FRand`; the uniform draw it replaces took one
-	 * `RandRange`, so the two never mix inside one draw.
+	 * One index into `Count` options weighted by `WeightAt`, by one `FRand`; INDEX_NONE when no option weighs anything.
 	 */
 	template <typename WeightAtType>
-	int32 WeightedIndexOrNone(int32 Count, WeightAtType WeightAt, FRandomStream& Stream)
+	int32 WeightedIndex(int32 Count, WeightAtType WeightAt, FRandomStream& Stream)
 	{
 		float Total = 0.0f;
-		bool bAllOne = true;
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
-			const float Weight = WeightAt(Index);
-			Total += Weight;
-			bAllOne = bAllOne && Weight == 1.0f;
+			Total += WeightAt(Index);
 		}
-		if (bAllOne || Total <= 0.0f)
+		if (Total <= 0.0f)
 		{
 			return INDEX_NONE;
 		}
 		float Landed = Stream.FRand() * Total;
 		for (int32 Index = 0; Index < Count; ++Index)
 		{
-			Landed -= WeightAt(Index);
+			const float Weight = WeightAt(Index);
+			if (Weight <= 0.0f)
+			{
+				continue;
+			}
+			Landed -= Weight;
 			if (Landed <= 0.0f)
 			{
 				return Index;
 			}
 		}
-		// FLOATING POINT LANDED PAST THE END, as `DrawEnchantmentWeight` allows for: the last option with a weight.
+		// FLOATING POINT LANDED PAST THE END. The running total and the sum are the same additions in the same order, so
+		// this is rare rather than impossible; the last option with a weight is the honest answer.
 		for (int32 Index = Count - 1; Index >= 0; --Index)
 		{
 			if (WeightAt(Index) > 0.0f)
@@ -2112,38 +2111,62 @@ namespace CataclysmDropRollSkillWeights
 				return Index;
 			}
 		}
-		return 0;
+		return INDEX_NONE;
+	}
+
+	/** Each candidate's draw weight on `Slot` (`EnchantmentRowDrawWeight`), for every row in `ByWeight`. */
+	TMap<FName, float> WeighCandidates(const UDataTable* Table, const TArray<TArray<FName>>& ByWeight,
+									   const FString& Slot, const TArray<int32>& RowsPerBand,
+									   const TArray<FCataclysmWeaponCarrying>* Favoured)
+	{
+		TMap<FName, float> Weights;
+		for (const TArray<FName>& Band : ByWeight)
+		{
+			for (const FName& Candidate : Band)
+			{
+				const FCataclysmEnchantmentRow* Row = Table->FindRow<FCataclysmEnchantmentRow>(
+					Candidate, TEXT("WeighCandidates"), /*bWarnIfMissing=*/false);
+				Weights.Add(Candidate,
+							Row ? UCataclysmDropRoll::EnchantmentRowDrawWeight(*Row, Slot, RowsPerBand, Favoured) : 0.0f);
+			}
+		}
+		return Weights;
 	}
 }
 
-FName UCataclysmDropRoll::DrawEnchantmentInBand(
-	const TArray<FName>& BandCandidates, const TSet<FName>& Taken,
-	FRandomStream& Stream, const TMap<FName, float>* RowWeights)
+FName UCataclysmDropRoll::DrawDrawbackFor(int32 BenefitWeight, const TArray<TArray<FName>>& NegativesByWeight,
+										  const TMap<FName, float>& Weights, const TSet<FName>& Taken,
+										  const FString& Slot, FRandomStream& Stream)
 {
-	// UNIFORM UNLESS A WEIGHT SAYS OTHERWISE, so the untaken rows are gathered and one index is drawn: by one
-	// `RandRange` when every weight is 1, exactly as before #2882, and by a weighted walk otherwise.
-	TArray<FName> Available;
-	Available.Reserve(BandCandidates.Num());
-	for (const FName& Candidate : BandCandidates)
+	const int32 BenefitBand = BenefitWeight - static_cast<int32>(LowestEnchantmentWeight);
+	auto WeightOf = [&Weights](const FName& Row)
 	{
-		if (!Taken.Contains(Candidate))
+		const float* Found = Weights.Find(Row);
+		return Found ? *Found : 0.0f;
+	};
+	auto UntakenIn = [&](int32 FromBand, int32 ToBand, TArray<FName>& Out)
+	{
+		for (int32 Band = FMath::Max(0, FromBand); Band <= ToBand && NegativesByWeight.IsValidIndex(Band); ++Band)
 		{
-			Available.Add(Candidate);
+			for (const FName& Row : NegativesByWeight[Band])
+			{
+				if (!Taken.Contains(Row) && WeightOf(Row) > 0.0f)
+				{
+					Out.Add(Row);
+				}
+			}
 		}
-	}
+	};
 
-	if (Available.Num() == 0)
-	{
-		return NAME_None;
-	}
-	const int32 Weighted = CataclysmDropRollSkillWeights::WeightedIndexOrNone(
-		Available.Num(),
-		[&](int32 Index) { return CataclysmDropRollSkillWeights::WeightOf(RowWeights, Available[Index]); }, Stream);
-	if (Weighted != INDEX_NONE)
-	{
-		return Available[Weighted];
-	}
-	return Available[Stream.RandRange(0, Available.Num() - 1)];
+	// FROM WEIGHT 1 UP TO THE BENEFIT'S WEIGHT, AND NO FURTHER. This is the floor the project owner chose on
+	// 2026-09-07: "A NEGATIVE IS NEVER MILDER THAN THE POSITIVE IT IS PAIRED WITH". It has no exception: when none is
+	// left there, nothing is drawn, and `RollEnchantments` never offers a benefit that would come to that.
+	TArray<FName> Options;
+	UntakenIn(0, BenefitBand, Options);
+
+	const int32 Picked = CataclysmDropRollRowWeights::WeightedIndex(
+		Options.Num(), [&](int32 Index) { return WeightOf(Options[Index]); }, Stream);
+	return Picked == INDEX_NONE ? NAME_None : Options[Picked];
 }
 
 bool UCataclysmDropRoll::RollEnchantments(
@@ -2168,59 +2191,30 @@ bool UCataclysmDropRoll::RollEnchantments(
 	EnchantmentCandidatesByWeight(PositiveTable, Slot, PositivesByWeight, Favoured);
 	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight, Favoured);
 
-	// EACH CANDIDATE'S WEIGHT INSIDE ITS BAND, issue #2882: 1 for a generic row, and for a skill-specific row what this
-	// item favours (`EnchantmentRowWeightOn`). Both tables are weighed by one rule, though only positives are written
-	// skill-specific today.
-	auto WeighCandidates = [&Slot, Favoured](const UDataTable* Table, const TArray<TArray<FName>>& ByWeight)
-	{
-		TMap<FName, float> Weights;
-		for (const TArray<FName>& Band : ByWeight)
-		{
-			for (const FName& Candidate : Band)
-			{
-				const FCataclysmEnchantmentRow* Row = Table->FindRow<FCataclysmEnchantmentRow>(
-					Candidate, TEXT("RollEnchantments"), /*bWarnIfMissing=*/false);
-				Weights.Add(Candidate, Row ? EnchantmentRowWeightOn(*Row, Slot, Favoured) : 1.0f);
-			}
-		}
-		return Weights;
-	};
-	const TMap<FName, float> PositiveWeights = WeighCandidates(PositiveTable, PositivesByWeight);
-	const TMap<FName, float> NegativeWeights = WeighCandidates(NegativeTable, NegativesByWeight);
-
-	// A SET IS ONE MORE OPTION IN THE WEIGHT 1 BAND, NOT A FIFTH BAND.
-	//
-	// The project owner ruled on 2026-09-08 that sets "should all probably be in
-	// the same bucket as t1 enchantments as they're pretty strong". Two readings
-	// were open: put the sets INTO the weight 1 band, or give sets a fifth band
-	// priced like weight 1. This is the first, for two reasons.
-	//
-	// IT KEEPS THE PUBLISHED LADDER EXACTLY TRUE. `docs/Cataclysm_GDD_v2.md`
-	// states the four shares as 1.2%, 4.7%, 18.8% and 75.3%, and the owner ruled
-	// separately that the ladder does not move. A fifth band renormalises all
-	// four and makes every one of those four numbers slightly wrong; putting
-	// sets inside band 1 leaves all four untouched.
-	//
-	// AND IT IS THE LITERAL READING of "in the same bucket as t1".
-	//
-	// WHAT IT COSTS: the weight 1 band is now shared, so an ordinary weight 1
-	// enchantment is drawn about half as often as before. Measured for a chest
-	// on 2026-09-08: 11 ordinary weight 1 rows against 14 offered sets, so 11 of
-	// 25 rather than 11 of 11. All sets together take about 0.66% of draws and
-	// one named set about 0.047%.
-	//
-	// THE ORDINARY COUNT IS PER SLOT AND IS NOT 12. Twelve weight 1 positives
-	// are written, but one carries `Item.Slot.Weapon` and a chest never sees it,
-	// so a weapon has 12 against 14 and a chest 11 against 14.
-	//
-	// TO REVERSE IT, give sets their own band: add a fifth entry to the band
-	// arrays priced with EnchantmentDrawWeight(LowestEnchantmentWeight). The
-	// draw below reads `SetBand` rather than assuming the lowest band, so the
-	// change is local.
-	static constexpr int32 SetBand = 0;
-
 	TArray<FCataclysmEnchantmentSet> Sets;
 	EnchantmentSetsFor(PositiveTable, NegativeTable, Slot, Sets);
+
+	// EACH ROW BY ITS OWN WEIGHT (slot-specific enchantments, 2026-12-17): its band's frequency shared over the rows the
+	// whole table writes at that band, times what this item gives it (`EnchantmentRowDrawWeight`).
+	//
+	// A SET WEIGHS WHAT ONE WEIGHT 1 ROW DOES. The project owner ruled on 2026-09-08 that sets "should all probably be in
+	// the same bucket as t1 enchantments as they're pretty strong", so every set counts as one more weight 1 row in the
+	// table's count and is weighed as one. The count is of every set in the table (`EveryEnchantmentSet`) and not the
+	// sets this slot is offered, so that it is one figure for every slot; no set row names a slot today, so the two are
+	// the same.
+	TArray<FCataclysmEnchantmentSet> EverySet;
+	EveryEnchantmentSet(PositiveTable, NegativeTable, EverySet);
+	TArray<int32> PositiveRowsPerBand;
+	TArray<int32> NegativeRowsPerBand;
+	EnchantmentRowsPerBand(PositiveTable, EverySet.Num(), PositiveRowsPerBand);
+	EnchantmentRowsPerBand(NegativeTable, 0, NegativeRowsPerBand);
+	const TMap<FName, float> PositiveWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		PositiveTable, PositivesByWeight, Slot, PositiveRowsPerBand, Favoured);
+	const TMap<FName, float> NegativeWeights = CataclysmDropRollRowWeights::WeighCandidates(
+		NegativeTable, NegativesByWeight, Slot, NegativeRowsPerBand, Favoured);
+	const float SetWeight = PositiveRowsPerBand[0] > 0
+		? EnchantmentDrawWeight(LowestEnchantmentWeight) / static_cast<float>(PositiveRowsPerBand[0])
+		: 0.0f;
 
 	// NEITHER HALF REPEATS ON ONE PIECE, tracked separately because a positive
 	// and a negative are drawn from different tables and cannot collide.
@@ -2239,177 +2233,79 @@ bool UCataclysmDropRoll::RollEnchantments(
 		}
 	}
 
-	// ASKED WITHOUT DRAWING. DrawEnchantmentInBand would answer this too, but it
-	// takes a number off the stream to do it, and a test that moves the stream
-	// changes what the item rolls next.
-	auto HasUntaken = [](const TArray<FName>& CandidateRows, const TSet<FName>& Taken)
-	{
-		for (const FName& Row : CandidateRows)
-		{
-			if (!Taken.Contains(Row))
-			{
-				return true;
-			}
-		}
-		return false;
-	};
-
-	// THE SAME QUESTION FOR SETS, asked separately because a set does not need
-	// a drawback left in the pool the way an ordinary benefit does. It carries
-	// its own, which is what "paired and guaranteed" means.
-	auto HasUntakenSet = [&Sets](const TSet<FName>& Taken)
-	{
-		for (const FCataclysmEnchantmentSet& Each : Sets)
-		{
-			if (!Taken.Contains(Each.Representative))
-			{
-				return true;
-			}
-		}
-		return false;
-	};
-
 	for (int32 Filled = 0; Filled < Count; ++Filled)
 	{
-		// ASKED PAIR BY PAIR RATHER THAN ONCE, because the four pairs on a
-		// Cataclysmic item draw from the same pools and empty them as they go.
-		TArray<bool> bDrawbackBandHasRow;
-		bDrawbackBandHasRow.Reserve(EnchantmentWeightCount);
-		for (int32 Band = 0; Band < EnchantmentWeightCount; ++Band)
+		// AN ORDINARY BENEFIT NEEDS A DRAWBACK AT OR BELOW ITS WEIGHT LEFT TO PAY FOR IT, the floor `DrawDrawbackFor`
+		// keeps. Asked pair by pair, because the four pairs on a Cataclysmic item draw from the same pools and empty them
+		// as they go. The lowest band with an untaken drawback is the lowest benefit weight that can be offered: with the
+		// weight 1 drawbacks all taken, a weight 1 benefit is not offered and the pair comes from weights 2 to 4. Every
+		// slot holds at least four weight 1 drawbacks, as many as a piece holds pairs, except Weapon, which holds three
+		// (the coordinating session, 2026-12-17): only a weapon holding three weight 1 pairs reaches that
+		// (`tools/tests/test_enchantment_weight_row_counts.py` holds the counts).
+		int32 LowestDrawbackBand = INDEX_NONE;
+		for (int32 Band = 0; Band < NegativesByWeight.Num() && LowestDrawbackBand == INDEX_NONE; ++Band)
 		{
-			bDrawbackBandHasRow.Add(
-				HasUntaken(NegativesByWeight[Band], TakenNegatives));
-		}
-
-		// A BENEFIT'S WEIGHT CAN BE DRAWN WHEN IT HAS AN UNTAKEN ROW AND SOME
-		// DRAWBACK AT OR BELOW IT IS LEFT TO PAY FOR IT. "At or below" is the
-		// floor: a weight 2 benefit may be bought with a weight 1 or a weight 2
-		// drawback and nothing milder, so a weight 2 benefit with only weight 3
-		// and 4 drawbacks left cannot be offered at all.
-		TArray<bool> bBenefitBandCanSupply;
-		bBenefitBandCanSupply.Reserve(EnchantmentWeightCount);
-		bool bAnyDrawbackAtOrBelow = false;
-		for (int32 Band = 0; Band < EnchantmentWeightCount; ++Band)
-		{
-			bAnyDrawbackAtOrBelow =
-				bAnyDrawbackAtOrBelow || bDrawbackBandHasRow[Band];
-
-			// A SET MAKES ITS BAND SUPPLIABLE ON ITS OWN. Every other benefit
-			// needs a drawback still left at or below its weight to pay for it;
-			// a set brings its own negative row, so it can be offered when the
-			// weight 1 drawbacks are all taken and an ordinary weight 1 benefit
-			// could not be.
-			const bool bSetCanSupply =
-				Band == SetBand && HasUntakenSet(TakenPositives);
-			bBenefitBandCanSupply.Add(
-				(HasUntaken(PositivesByWeight[Band], TakenPositives)
-				 && bAnyDrawbackAtOrBelow)
-				|| bSetCanSupply);
-
-			if (!bBenefitBandCanSupply[Band])
+			for (const FName& Row : NegativesByWeight[Band])
 			{
-				// WORTH A LINE IN THE LOG EVEN THOUGH IT CANNOT HAPPEN TODAY.
-				// Every band holds at least 22 rows a side for every slot and
-				// an item draws at most four pairs, so reaching here means the
-				// sheet changed, and the weights the remaining bands are then
-				// drawn at are not the designed ones.
-				UE_LOG(LogCataclysm, Warning,
-					TEXT("A weight %d benefit cannot be paired on a '%s' (%d "
-						 "benefit and %d drawback rows written at that weight, "
-						 "%d and %d already on this piece), so this drop draws "
-						 "the other weights more often than designed."),
-					Band + static_cast<int32>(LowestEnchantmentWeight), *Slot,
-					PositivesByWeight[Band].Num(),
-					NegativesByWeight[Band].Num(),
-					TakenPositives.Num(), TakenNegatives.Num());
+				if (!TakenNegatives.Contains(Row) && NegativeWeights.FindRef(Row) > 0.0f)
+				{
+					LowestDrawbackBand = Band;
+					break;
+				}
 			}
 		}
 
-		// THE BENEFIT'S WEIGHT FIRST. It is what the pair is worth, and it is
-		// what the drawback's range is then measured against.
-		const int32 BenefitWeight =
-			DrawEnchantmentWeight(bBenefitBandCanSupply, Stream);
-		if (BenefitWeight <= 0)
+		// EVERY UNTAKEN BENEFIT THAT CAN BE PAID FOR AND EVERY UNTAKEN SET IS ONE OPTION, and one draw is taken across
+		// them all. A set brings its own drawback, "paired and guaranteed", so it is offered when no ordinary drawback is
+		// left.
+		TArray<FName> Options;
+		TArray<float> OptionWeights;
+		TArray<int32> OptionBands;
+		TArray<const FCataclysmEnchantmentSet*> OptionSets;
+		if (LowestDrawbackBand != INDEX_NONE)
+		{
+			for (int32 Band = LowestDrawbackBand; Band < PositivesByWeight.Num(); ++Band)
+			{
+				for (const FName& Row : PositivesByWeight[Band])
+				{
+					const float Weight = PositiveWeights.FindRef(Row);
+					if (!TakenPositives.Contains(Row) && Weight > 0.0f)
+					{
+						Options.Add(Row);
+						OptionWeights.Add(Weight);
+						OptionBands.Add(Band);
+						OptionSets.Add(nullptr);
+					}
+				}
+			}
+		}
+		for (const FCataclysmEnchantmentSet& Each : Sets)
+		{
+			if (!TakenPositives.Contains(Each.Representative) && SetWeight > 0.0f)
+			{
+				Options.Add(Each.Representative);
+				OptionWeights.Add(SetWeight);
+				OptionBands.Add(0);
+				OptionSets.Add(&Each);
+			}
+		}
+
+		const int32 Picked = CataclysmDropRollRowWeights::WeightedIndex(
+			Options.Num(), [&OptionWeights](int32 Index) { return OptionWeights[Index]; }, Stream);
+		if (Picked == INDEX_NONE)
 		{
 			UE_LOG(LogCataclysm, Warning,
-				TEXT("Asked for %d enchantments on a '%s' and no weight can "
-					 "supply a benefit with a drawback at or below it, so only "
-					 "%d could be drawn. That is a fault in the enchantment "
-					 "pool rather than an unlucky roll."),
+				TEXT("Asked for %d enchantments on a '%s' and no benefit is left that a drawback can pay for, so only "
+					 "%d could be drawn. That is a fault in the enchantment pool rather than an unlucky roll."),
 				Count, *Slot, Filled);
 			OutRolled.Reset();
 			return false;
 		}
 
-		const int32 BenefitBand =
-			BenefitWeight - static_cast<int32>(LowestEnchantmentWeight);
-
+		const int32 BenefitWeight = OptionBands[Picked] + static_cast<int32>(LowestEnchantmentWeight);
+		const FCataclysmEnchantmentSet* DrawnSet = OptionSets[Picked];
 		FCataclysmRolledEnchantment Rolled;
-
-		// A SET AND AN ORDINARY ROW ARE ONE DRAW, NOT TWO. Inside the set band
-		// the options are the ordinary rows that can still be paired plus every
-		// set not already on this piece, and one index is taken across all of
-		// them. So a set is exactly as likely as any one weight 1 enchantment,
-		// which is what "the same bucket as t1" was asked for.
-		const FCataclysmEnchantmentSet* DrawnSet = nullptr;
-		if (BenefitBand == SetBand)
-		{
-			TArray<FName> Options;
-			if (bDrawbackBandHasRow[SetBand])
-			{
-				for (const FName& Row : PositivesByWeight[SetBand])
-				{
-					if (!TakenPositives.Contains(Row))
-					{
-						Options.Add(Row);
-					}
-				}
-			}
-			const int32 OrdinaryOptions = Options.Num();
-
-			TArray<const FCataclysmEnchantmentSet*> SetOptions;
-			for (const FCataclysmEnchantmentSet& Each : Sets)
-			{
-				if (!TakenPositives.Contains(Each.Representative))
-				{
-					SetOptions.Add(&Each);
-				}
-			}
-
-			const int32 Total = OrdinaryOptions + SetOptions.Num();
-			if (Total > 0)
-			{
-				// A SET WEIGHS WHAT A GENERIC ROW DOES, AND A SKILL-SPECIFIC ROW WHAT THE ITEM FAVOURS (#2882). With every
-				// option at 1, one `RandRange` across them all, as before.
-				int32 Picked = CataclysmDropRollSkillWeights::WeightedIndexOrNone(
-					Total,
-					[&](int32 Index)
-					{
-						return Index < OrdinaryOptions
-							? CataclysmDropRollSkillWeights::WeightOf(&PositiveWeights, Options[Index])
-							: 1.0f;
-					},
-					Stream);
-				if (Picked == INDEX_NONE)
-				{
-					Picked = Stream.RandRange(0, Total - 1);
-				}
-				if (Picked < OrdinaryOptions)
-				{
-					Rolled.Positive = Options[Picked];
-				}
-				else
-				{
-					DrawnSet = SetOptions[Picked - OrdinaryOptions];
-					Rolled.Positive = DrawnSet->Representative;
-				}
-			}
-		}
-		else
-		{
-			Rolled.Positive = DrawEnchantmentInBand(
-				PositivesByWeight[BenefitBand], TakenPositives, Stream, &PositiveWeights);
-		}
+		Rolled.Positive = Options[Picked];
 
 		if (DrawnSet)
 		{
@@ -2425,27 +2321,8 @@ bool UCataclysmDropRoll::RollEnchantments(
 		}
 		else
 		{
-			// THE DRAWBACK FROM WEIGHT 1 UP TO THE BENEFIT'S WEIGHT, AND NO
-			// FURTHER. This one line is the floor the project owner chose on
-			// 2026-09-07: bands above the benefit's are never offered, so the
-			// drawback matches it or is harsher and can never be milder.
-			TArray<bool> bDrawbackBandCanSupply;
-			bDrawbackBandCanSupply.Reserve(EnchantmentWeightCount);
-			for (int32 Band = 0; Band < EnchantmentWeightCount; ++Band)
-			{
-				bDrawbackBandCanSupply.Add(Band <= BenefitBand
-										   && bDrawbackBandHasRow[Band]);
-			}
-
-			const int32 DrawbackWeight =
-				DrawEnchantmentWeight(bDrawbackBandCanSupply, Stream);
-			if (DrawbackWeight > 0)
-			{
-				Rolled.Negative = DrawEnchantmentInBand(
-					NegativesByWeight[DrawbackWeight
-						- static_cast<int32>(LowestEnchantmentWeight)],
-					TakenNegatives, Stream, &NegativeWeights);
-			}
+			Rolled.Negative = DrawDrawbackFor(BenefitWeight, NegativesByWeight, NegativeWeights, TakenNegatives, Slot,
+											  Stream);
 		}
 
 		// BOTH ARE SET, because a benefit weight was only offered once a
@@ -2503,51 +2380,8 @@ bool UCataclysmDropRoll::DrawReplacementNegative(const UDataTable* PositiveTable
 		return false;
 	}
 	const FCataclysmRolledEnchantment& Kept = OnThePiece[Pair];
-	const FCataclysmEnchantmentRow* Positive = PositiveTable->FindRow<FCataclysmEnchantmentRow>(
-		Kept.Positive, TEXT("UCataclysmDropRoll::DrawReplacementNegative"), /*bWarnIfMissing=*/false);
-	// A SET'S PAIR IS NEVER REDRAWN: its negative is the set's own. And a positive whose weight is not a whole 1 to 4
-	// is one the drop could never have drawn, so there is no band to measure the floor against.
-	if (Positive == nullptr || EnchantmentSetId(*Positive) > 0 || EnchantmentDrawWeight(Positive->Weight) <= 0.0f)
-	{
-		return false;
-	}
-	const int32 PositiveBand = FMath::RoundToInt(Positive->Weight) - static_cast<int32>(LowestEnchantmentWeight);
-
-	TArray<TArray<FName>> NegativesByWeight;
-	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight);
-
-	// EVERY NEGATIVE ON THE PIECE IS TAKEN, the one replaced included: never the same one again (Q18), and never one
-	// the piece carries on another pair.
-	TSet<FName> Taken;
-	for (const FCataclysmRolledEnchantment& Held : OnThePiece)
-	{
-		Taken.Add(Held.Negative);
-	}
-
-	// FROM WEIGHT 1 UP TO THE POSITIVE'S WEIGHT, AND NO FURTHER: the floor `RollEnchantments` keeps.
-	TArray<bool> bBandCanSupply;
-	bBandCanSupply.Reserve(EnchantmentWeightCount);
-	for (int32 Band = 0; Band < EnchantmentWeightCount; ++Band)
-	{
-		bool bHasUntaken = false;
-		for (const FName& Row : NegativesByWeight[Band])
-		{
-			bHasUntaken = bHasUntaken || !Taken.Contains(Row);
-		}
-		bBandCanSupply.Add(Band <= PositiveBand && bHasUntaken);
-	}
-	const int32 Weight = DrawEnchantmentWeight(bBandCanSupply, Stream);
-	if (Weight <= 0)
-	{
-		UE_LOG(LogCataclysm, Warning,
-			   TEXT("No negative at or below weight %d is left for '%s' on a '%s' that holds %d pairs, so its negative "
-					"cannot be changed."),
-			   PositiveBand + static_cast<int32>(LowestEnchantmentWeight), *Kept.Positive.ToString(), *Slot,
-			   OnThePiece.Num());
-		return false;
-	}
-	const FName Negative = DrawEnchantmentInBand(
-		NegativesByWeight[Weight - static_cast<int32>(LowestEnchantmentWeight)], Taken, Stream);
+	// THE RULE IS `DrawNegativeFor`'S, which the chosen-enchantment craft shares (crafting slice 4, issue #2919).
+	const FName Negative = DrawNegativeFor(PositiveTable, NegativeTable, Kept.Positive, Slot, OnThePiece, Stream);
 	if (Negative.IsNone())
 	{
 		return false;
@@ -2558,6 +2392,71 @@ bool UCataclysmDropRoll::DrawReplacementNegative(const UDataTable* PositiveTable
 															EnchantmentValueStreamSalt)));
 	OutPair = Kept;
 	OutPair.Negative = Negative;
+	OutPair.NegativeRoll = Values.GetFraction();
+	return true;
+}
+
+FName UCataclysmDropRoll::DrawNegativeFor(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+										  FName PositiveRow, const FString& Slot,
+										  const TArray<FCataclysmRolledEnchantment>& OnThePiece, FRandomStream& Stream)
+{
+	if (!PositiveTable || !NegativeTable || PositiveRow.IsNone())
+	{
+		return NAME_None;
+	}
+	const FCataclysmEnchantmentRow* Positive = PositiveTable->FindRow<FCataclysmEnchantmentRow>(
+		PositiveRow, TEXT("UCataclysmDropRoll::DrawNegativeFor"), /*bWarnIfMissing=*/false);
+	// A SET'S PAIR NEVER DRAWS A NEGATIVE: its negative is the set's own. And a positive whose weight is not a whole 1 to
+	// 4 is one the drop could never have drawn, so there is no band to measure the floor against.
+	if (Positive == nullptr || EnchantmentSetId(*Positive) > 0 || EnchantmentDrawWeight(Positive->Weight) <= 0.0f)
+	{
+		return NAME_None;
+	}
+	TArray<TArray<FName>> NegativesByWeight;
+	EnchantmentCandidatesByWeight(NegativeTable, Slot, NegativesByWeight);
+	TArray<int32> NegativeRowsPerBand;
+	EnchantmentRowsPerBand(NegativeTable, 0, NegativeRowsPerBand);
+	const TMap<FName, float> Weights = CataclysmDropRollRowWeights::WeighCandidates(
+		NegativeTable, NegativesByWeight, Slot, NegativeRowsPerBand, nullptr);
+
+	// EVERY NEGATIVE ON THE PIECE IS TAKEN, the one replaced included: never the same one again (Q18), and never one
+	// the piece carries on another pair.
+	TSet<FName> Taken;
+	for (const FCataclysmRolledEnchantment& Held : OnThePiece)
+	{
+		Taken.Add(Held.Negative);
+	}
+
+	// THE RULE `RollEnchantments` KEEPS: from weight 1 up to the positive's weight, and no further.
+	const int32 PositiveWeight = FMath::RoundToInt(Positive->Weight);
+	const FName Negative = DrawDrawbackFor(PositiveWeight, NegativesByWeight, Weights, Taken, Slot, Stream);
+	if (Negative.IsNone())
+	{
+		UE_LOG(LogCataclysm, Warning,
+			   TEXT("No negative at or below weight %d is left for '%s' on a '%s' that holds %d pairs, so no negative can "
+					"be drawn for it."),
+			   PositiveWeight, *PositiveRow.ToString(), *Slot, OnThePiece.Num());
+	}
+	return Negative;
+}
+
+bool UCataclysmDropRoll::DrawChosenPair(const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+										FName Positive, const FString& Slot,
+										const TArray<FCataclysmRolledEnchantment>& OnThePiece, FRandomStream& Stream,
+										FCataclysmRolledEnchantment& OutPair)
+{
+	const FName Negative = DrawNegativeFor(PositiveTable, NegativeTable, Positive, Slot, OnThePiece, Stream);
+	if (Negative.IsNone())
+	{
+		return false;
+	}
+	// BOTH HALVES' PLACES IN THEIR RANGES, FROM A STREAM OF THEIR OWN, in `RollEnchantments`' order: benefit, then drawback.
+	FRandomStream Values(static_cast<int32>(HashCombineFast(static_cast<uint32>(Stream.GetCurrentSeed()),
+															EnchantmentValueStreamSalt)));
+	OutPair = FCataclysmRolledEnchantment();
+	OutPair.Positive = Positive;
+	OutPair.Negative = Negative;
+	OutPair.PositiveRoll = Values.GetFraction();
 	OutPair.NegativeRoll = Values.GetFraction();
 	return true;
 }

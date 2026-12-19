@@ -76,7 +76,16 @@ import pathlib
 import subprocess
 import sys
 
-from unreal_build import EDITOR_CMD, ENGINE_ROOT, GAME_DIR, MCP_SERVER_OFF, PROJECT_FILE, REPO_ROOT
+from unreal_build import (
+    EDITOR_CMD,
+    ENGINE_ROOT,
+    GAME_DIR,
+    MCP_SERVER_OFF,
+    PROJECT_FILE,
+    REPO_ROOT,
+    EngineMismatch,
+    refuse_a_different_engine,
+)
 
 #: Where UnrealBuildTool puts this project's compiled editor modules. Gitignored,
 #: because it is build output regenerated from `game/Source/`.
@@ -262,6 +271,11 @@ def missing_binaries_message(missing: list[str], worktree: bool) -> str:
 
 def check_preconditions() -> None:
     """Raise CannotRunEditorScript unless the editor can actually load the project."""
+    try:
+        refuse_a_different_engine("run an editor script")
+    except EngineMismatch as mismatch:
+        raise CannotRunEditorScript(str(mismatch)) from None
+
     if not EDITOR_CMD.is_file():
         raise CannotRunEditorScript(
             f"The Unreal editor is not at {EDITOR_CMD}.\n"

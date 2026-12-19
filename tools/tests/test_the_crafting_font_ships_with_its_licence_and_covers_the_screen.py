@@ -5,7 +5,7 @@ covers every glyph the crafting screen prints, otherwise Roboto. A character a f
 the game, and nothing else notices. The Open Font License lets the font ship only with its licence beside it.
 
 WHAT IS READ AS "PRINTED": printable ASCII; every non-ASCII character in a `TEXT("...")` literal of the forge, crafting,
-dismantling and merchant C++; every non-ASCII character in the game's data files, which supply affix, enchantment and
+dismantling and merchant C++, written as itself or as a `\\u` escape; every non-ASCII character in the game's data files, which supply affix, enchantment and
 operation names; and the middle dot the mocks put between a piece's details. ONE EXCEPTION, stated and checked: the
 arrow (U+2192) appears only in `ForgeOperations.csv`'s `Note` column, which the game does not read.
 
@@ -78,6 +78,9 @@ def printed_characters() -> set[str]:
         if re.search(r"Forge|Craft|Dismantl|Merchant", path.name):
             for literal in re.findall(r'TEXT\("((?:[^"\\]|\\.)*)"\)', path.read_text(encoding="utf-8")):
                 printed |= {c for c in literal if ord(c) > 0x7E}
+                # A CHARACTER WRITTEN AS AN ESCAPE, `TEXT("\u00D7")`, as the merchant's C++ writes the middle dot and
+                # the multiplication sign so its source stays ASCII (crafting slice 5).
+                printed |= {chr(int(code, 16)) for code in re.findall(r"\\u([0-9A-Fa-f]{4})", literal)}
     for path in DATA.glob("*.csv"):
         printed |= {c for c in path.read_text(encoding="utf-8") if ord(c) > 0x7E}
     return printed - {ARROW}
@@ -130,3 +133,11 @@ def test_each_weight_draws_every_character_the_screen_prints(weight: str) -> Non
     assert len(printed) > 95, "Fewer characters than printable ASCII were collected; read how they are gathered."
     missing = sorted(c for c in printed if ord(c) not in mapped_code_points(data))
     assert not missing, f"{spec.FONTS[weight][0]} has no glyph for: {[f'U+{ord(c):04X}' for c in missing]}"
+
+
+def test_a_character_written_as_an_escape_is_read_as_printed() -> None:
+    """The merchant's C++ writes the multiplication sign only as `TEXT("\\u00D7")` (crafting slice 5), in the Sell
+    tab's "tier 2 x 100 = 200". If the escapes were not read, the coverage test above would not ask for it."""
+    layout = (SOURCE / "Interface" / "CataclysmMerchantLayout.cpp").read_text(encoding="utf-8")
+    assert 'TEXT("\\u00D7")' in layout, "CataclysmMerchantLayout.cpp no longer writes the sign as an escape."
+    assert "\u00D7" in printed_characters(), "A character written as an escape is not read as printed."

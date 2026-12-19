@@ -13,6 +13,7 @@
 // dealt it. Issue #41, slice 4.
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmLeech.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 // For the kinds of stack this component keeps a count of. Issue #1002. The
 // header carries the enumerator and forward-declares this class, so including
 // it here does not make a circle.
@@ -1735,7 +1736,8 @@ public:
 	 */
 	int32 RollAndResetCooldowns(const FCataclysmPoolAction& Action,
 								const FGameplayTagContainer* EventTags,
-								bool* bOutRollSucceeded = nullptr);
+								bool* bOutRollSucceeded = nullptr,
+								const AActor* HitOf = nullptr);
 
 	/**
 	 * The three cooldown reduction action names and the next-spell cooldown
@@ -5278,6 +5280,32 @@ public:
 	int32 HitBeingAnnouncedCriticalNow() const { return HitBeingAnnouncedCritical; }
 
 	/**
+	 * Whether the hit being announced is a blow THE WEARER dealt, for the two drawbacks that change the chance rolls
+	 * made for a hit (`CataclysmChanceRolls`): 1 a critical strike of the wearer's, 0 a non-critical blow of the
+	 * wearer's, -1 no such hit in hand. The wearer's means not a minion's and not a blow returned for a blow taken, as
+	 * the coordinating session ruled on 2026-12-18 (R3). Set by `ACataclysmPlayerCharacter::OnSomethingWasHit` around
+	 * every event it raises for the hit, `striking_a_boss` included; returns what it held before, for the caller to put
+	 * back. The new-code drawbacks' slice 5.
+	 *
+	 * A SEPARATE FLAG FROM `HitBeingAnnouncedCritical`, which is held only around `hit_dealt` and is read by the
+	 * conditions `blow_was_critical` and `blow_was_not_critical`; widening that one would change what those
+	 * conditions answer on `first_hit_dealt`.
+	 */
+	int32 SetHitBeingAnnouncedAsTheWearers(int32 WearersAndCritical)
+	{
+		const int32 Was = HitBeingAnnouncedAsTheWearers;
+		HitBeingAnnouncedAsTheWearers = WearersAndCritical;
+		return Was;
+	}
+
+	/**
+	 * The wearer's avatar when `Event` is a hit of the wearer's as ruled -- `hit_dealt`, `first_hit_dealt`,
+	 * `critical_strike` or `striking_a_boss`, while `SetHitBeingAnnouncedAsTheWearers` holds 0 or 1 -- and null for
+	 * every other event. What `ActOnEvent` hands `CataclysmChanceRolls`, so a roll on any other event is unchanged.
+	 */
+	const AActor* HitOfTheWearerFor(FName Event) const;
+
+	/**
 	 * The critical strike multiplier, in per cent, of the hit being announced when it was critical
 	 * (`FCataclysmHitNotice::CritMultiplier`); nought otherwise and when no hit is in hand. Issue #3258 (2026-12-11):
 	 * an `echo_hit_later` echo of a critical hit keeps it and is struck at it. Set beside `SetHitBeingAnnouncedCritical`
@@ -6370,6 +6398,15 @@ public:
 	}
 
 	/**
+	 * Heals held back by "Healing you receive arrives over 4 seconds instead of at once" and not yet paid: added by
+	 * `UCataclysmRegeneration::TopUp`, paid and replaced by `UCataclysmRegeneration::PayDelayedHealsStep`. The new-code
+	 * drawbacks' slice 4, 2026-12-18.
+	 */
+	const TArray<FCataclysmDelayedHeal>& GetDelayedHeals() const { return DelayedHeals; }
+	void AddDelayedHeal(const FCataclysmDelayedHeal& Heal) { DelayedHeals.Add(Heal); }
+	void SetDelayedHeals(TArray<FCataclysmDelayedHeal>&& Heals) { DelayedHeals = MoveTemp(Heals); }
+
+	/**
 	 * How long this character has been leeching without a break, in seconds, or
 	 * nought when it is not leeching or there is no world. Ruled 2026-10-07.
 	 *
@@ -6381,6 +6418,96 @@ public:
 	 * restart it.
 	 */
 	float SecondsLeeching() const;
+
+	/**
+	 * THREE DRAWBACKS THAT NEED STATE KEPT FOR ONE USE OF A SKILL. Approved by the owner on 2026-12-18 with the other
+	 * new drawbacks ("They all seem good to me"); ruled by the coordinating session the same day (the new-code
+	 * drawbacks' slice 1, Q1 and Q4). Each stat has no gameplay attribute, so each is in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute()`.
+	 *
+	 * "Each of your skills hits at most one enemy per use" (D1-1): above zero, a use strikes the first enemy one of its
+	 * blows reaches and no other. Read by `MayStrikeInThisUse` and by `UCataclysmSkillTemplate::HitEveryTarget`.
+	 */
+	static const TCHAR* OneEnemyPerUseStat;
+
+	/**
+	 * "You cannot use the same skill twice in a row" (D1-2): above zero, a skill is refused while it is the last skill
+	 * this character used. Read by `IsTheLastSkillUsed`'s callers in `UCataclysmSkillTemplate`.
+	 */
+	static const TCHAR* SameSkillTwiceRefusedStat;
+
+	/**
+	 * "Your skills fire up to 15-30 degrees away from where you aim, at random" (D3-4): the largest angle, in degrees,
+	 * a use's aim is turned by. Read by `UCataclysmSkillTemplate::DrawThisUsesAimOffset`.
+	 */
+	static const TCHAR* AimOffsetDegreesStat;
+
+	/**
+	 * A new number for a use of one of this character's skills, never 0 and never handed out twice. Called by
+	 * `UCataclysmSkillTemplate::CommitAndBegin` for every use, paid or free, and by an aura for each pulse (Q4: each
+	 * pulse is one use). The blows a use deals carry it (`FCataclysmHitDelivery::UseNumber`).
+	 */
+	int32 BeginAUse();
+
+	/**
+	 * Whether a blow of use `UseNumber` may strike `Target`, under "Each of your skills hits at most one enemy per
+	 * use" (D1-1). True for a character that does not hold the stat for these skill tags, and for a blow that
+	 * carries no use number. Otherwise the first enemy a use's blow reaches becomes that use's one enemy, and every
+	 * later blow of the use may strike that enemy and no other -- the first enemy dead or gone included, so a use
+	 * never moves on to a second.
+	 *
+	 * RECORDS AS IT ANSWERS: the first call for a use names its enemy. So a caller asks only for a blow it is about
+	 * to deal.
+	 */
+	bool MayStrikeInThisUse(int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * Whether `Striker` holds "Each of your skills hits at most one enemy per use" (D1-1) for these skill tags. For the
+	 * things a use leaves behind, which strike without a use number of their own: the coordinating session ruled on
+	 * 2026-12-18 that each strike event of one -- a ground zone's pulse, a buried weapon's leap -- is its own use and
+	 * strikes only the nearest enemy in reach, as each aura pulse is (Q4). A trap's trigger and a gadget's shot cast a
+	 * copy of the skill, which is a use of its own already. False for a striker with no ability system of this
+	 * project's own.
+	 */
+	static bool StrikesOneEnemyAtATime(const AActor* Striker, const FGameplayTagContainer& SkillTags);
+
+	/**
+	 * The one enemy of `Candidates` a strike event under D1-1 reaches: the one hostile to `Striker` nearest `From`, or
+	 * null when none is. Shared by the sweep of a use (`UCataclysmSkillTemplate::HitEveryTarget`) and the strike
+	 * events of what a use leaves behind, so "nearest" means one thing.
+	 */
+	static AActor* NearestEnemyOf(const TArray<AActor*>& Candidates, const FVector& From, const AActor* Striker);
+
+	/** The enemy use `UseNumber` has struck, or null when it has struck none yet or the record has gone. For tests. */
+	const AActor* EnemyStruckInUse(int32 UseNumber) const;
+
+	/**
+	 * Record that a blow of use `UseNumber` was resolved on `Target`, and whether it was a critical strike, for
+	 * `BlowOfUseWasCritical`. Called by `UCataclysmSkillEffects::ApplyDirectDamage` for each resolved blow that carries
+	 * a use number and is not damage over time or a minion's. A later blow of the same use on the same target replaces
+	 * its entry; a blow of another use clears every entry of the use before it.
+	 */
+	void NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical);
+
+	/**
+	 * Whether the last resolved blow of use `UseNumber` on `Target` was a critical strike. For "Non-critical hits cannot
+	 * inflict ailments" (D2-4) on a skill's named effects (`UCataclysmSkillTemplate::ApplyNamedEffectsTo`), which are
+	 * laid after the blow and are not handed its result. FALSE WHEN THE RECORD DOES NOT MATCH -- of another use, or of no
+	 * blow on this target -- because the coordinating session ruled on 2026-12-18 that a record that does not match
+	 * counts as a non-critical blow, so the drawback errs against its wearer and never for them.
+	 */
+	bool BlowOfUseWasCritical(int32 UseNumber, const AActor* Target) const;
+
+	/**
+	 * Record a paid use of the skill `Handle` names, for "You cannot use the same skill twice in a row" (D1-2).
+	 * Called by `UCataclysmSkillTemplate::CommitAndBegin` for a paid use of any slot but the basic attack (Q1: the
+	 * basic attack is not a skill use, ruled 2026-09-14), so a basic attack neither counts nor clears the record. A
+	 * free repeat does not call it.
+	 */
+	void NoteSkillUsedLast(FGameplayAbilitySpecHandle Handle);
+
+	/** Whether `Handle` names the last skill `NoteSkillUsedLast` recorded. False before the first. */
+	bool IsTheLastSkillUsed(FGameplayAbilitySpecHandle Handle) const;
 
 	/**
 	 * Record that a skill of this character's tagged `Type.Channel` has begun.
@@ -6462,6 +6589,41 @@ public:
 	 * Heavy repeats once per use time and not as soon as its blow has landed. A movement skill and an aura never ask.
 	 */
 	bool ASkillInUseBlocks(FGameplayAbilitySpecHandle Pressing) const;
+
+	/**
+	 * WHETHER THE SKILL IN `Slot` IS READY TO USE: a press of its key would start a use now. The one test of "ready" for
+	 * the new-code drawbacks' slice 3 (2026-12-18): "Your movement skill uses itself whenever it is ready" (D1-4), "Your
+	 * ultimate uses itself as soon as it is ready" (D2-1), and "for each of your skills that is ready to use" (D2-6).
+	 * Ruled by the coordinating session (Q3): every slot but the basic attack (Q1), by the test a press meets.
+	 *
+	 * For a skill pressed as a skill, that is its own `CanActivateAbility` -- cost, Fervour, cooldown and charges, the
+	 * lock, a stun -- outside its charge delay, with no use of another skill keeping the press waiting
+	 * (`ASkillInUseBlocks`, which a movement skill and an aura never ask, as `ProcessAbilityInput` decides it). AN AURA
+	 * THAT IS SWITCHED ON IS NOT READY: a press would switch it off rather than use it.
+	 *
+	 * A SLOT MADE INTO A SKILL TRAP OR A SKILL GADGET is pressed without activating its skill, so it is asked what its
+	 * own press asks (`SkillTrapMayBePlacedNow`, `SkillGadgetMayBePlacedNow`).
+	 */
+	/**
+	 * The flags of "Your movement skill uses itself whenever it is ready, toward where you aim" (D1-4) and "Your
+	 * ultimate uses itself as soon as it is ready" (D2-1). No gameplay attribute; flat 1 holds each. Read by
+	 * `ACataclysmPlayerController::UseWhatUsesItselfWhenReady` through `HoldsTheSlotThatUsesItself`.
+	 */
+	static const TCHAR* MovementSkillUsesItselfStat;
+	static const TCHAR* UltimateUsesItselfStat;
+
+	/** Whether the character holds the flag that makes `Slot` (the movement skill or the ultimate) use itself when ready. */
+	bool HoldsTheSlotThatUsesItself(ECataclysmAbilitySlot Slot) const;
+
+	bool IsReadyToUse(ECataclysmAbilitySlot Slot) const;
+
+	/**
+	 * How many slots `IsReadyToUse` answers yes for: the count of the scale `skills_ready`. NOT FILLED BY
+	 * `CurrentConditions`, because `IsReadyToUse` asks `CanActivateAbility`, which asks stats, which build the
+	 * conditions: it would call itself without end. `ApplyPoolAction` fills it for a pool action of that scale, the one
+	 * kind of row the generator lets name it.
+	 */
+	int32 CountSkillsReady() const;
 
 	/**
 	 * Whether a press of `Pressing` waits for its own swing to end: a skill other than the basic attack with no cooldown,
@@ -6745,6 +6907,13 @@ public:
 	 */
 	bool PressOfASkillGadgetSlot(const FGameplayTag& SlotTag, const FVector* AimAt = nullptr);
 
+	/**
+	 * Whether a press of `Slot`, made into a skill gadget, would place a gadget now: the character is here and alive and
+	 * has room to reserve one. A press with no room MOVES the gadgets already placed, which is not a use of the skill,
+	 * so `IsReadyToUse` does not count it (the new-code drawbacks' slice 3, 2026-12-18).
+	 */
+	bool SkillGadgetMayBePlacedNow(ECataclysmAbilitySlot Slot) const;
+
 	/** The seconds before `Slot`'s next move may be made, or nought (G3 revised). */
 	float SkillGadgetMoveSecondsLeft(ECataclysmAbilitySlot Slot) const;
 
@@ -6847,6 +7016,14 @@ public:
 	 * ON THE AUTHORITY ONLY, as the skill gadget's press.
 	 */
 	bool PressOfASkillTrapSlot(const FGameplayTag& SlotTag);
+
+	/**
+	 * Whether a press of `Slot`, made into a skill trap, would place a trap now: every question
+	 * `PressOfASkillTrapSlot` asks before it places -- the lock, the charge delay, the cooldown, the cost, the basic
+	 * attack's own clock and a cooldown-free skill's use time. Moved out of the press on 2026-12-18 so `IsReadyToUse`
+	 * asks the same questions (the new-code drawbacks' slice 3).
+	 */
+	bool SkillTrapMayBePlacedNow(ECataclysmAbilitySlot Slot) const;
 
 	/** The key of a slot is up: its next press may place a trap again. Called by `AbilityInputTagReleased`. */
 	void ReleaseOfASkillTrapSlot(const FGameplayTag& SlotTag);
@@ -7633,6 +7810,9 @@ protected:
 	/** See `SetHitBeingAnnouncedCritical`. The War trees' slice E1 (2026-11-27). */
 	int32 HitBeingAnnouncedCritical = -1;
 
+	/** See `SetHitBeingAnnouncedAsTheWearers`. The new-code drawbacks' slice 5 (2026-12-18). */
+	int32 HitBeingAnnouncedAsTheWearers = -1;
+
 	/** See `SetHitBeingAnnouncedCritMultiplier`. Issue #3258 (2026-12-11). */
 	float HitBeingAnnouncedCritMultiplier = 0.0f;
 
@@ -7887,6 +8067,9 @@ protected:
 	 * bookkeeping.
 	 */
 	TArray<FCataclysmLeechPayment> LeechPayments;
+
+	/** Heals held back and not yet paid. See `GetDelayedHeals`. Not replicated, as the leech list is not. */
+	TArray<FCataclysmDelayedHeal> DelayedHeals;
 
 	/**
 	 * When the unbroken leeching began, in world seconds, or -1 while no
@@ -8401,6 +8584,26 @@ protected:
 
 	/** The skill a Follow Through repeat waits to make, and until when. */
 	FGameplayAbilitySpecHandle PendingFollowThroughHandle;
+
+	/** The last number `BeginAUse` handed out. */
+	int32 LastUseNumber = 0;
+
+	/**
+	 * Each recent use's one enemy, by use number, for `MayStrikeInThisUse`. Pruned to the last
+	 * `UsesWhoseEnemyIsKept` uses, because a use's blows end long before that many more uses have begun; a projectile
+	 * still flying from an older use is then answered as a use with no enemy yet.
+	 */
+	TMap<int32, TWeakObjectPtr<const AActor>> EnemyStruckByUse;
+	static constexpr int32 UsesWhoseEnemyIsKept = 64;
+
+	/** The use `CriticalByTargetInUse` is a record of, for `NoteBlowOfAUse`. 0 before the first. */
+	int32 CriticalRecordUse = 0;
+
+	/** Whether each target's last resolved blow of use `CriticalRecordUse` was a critical strike. */
+	TMap<TWeakObjectPtr<const AActor>, bool> CriticalByTargetInUse;
+
+	/** The skill `NoteSkillUsedLast` last recorded. Invalid before the first. */
+	FGameplayAbilitySpecHandle LastSkillUsedHandle;
 
 	/** The skill the `skill_use` event in hand is about, and where it was aimed. Set only inside `ActOnSkillUse`. */
 	FName SkillInHandName;

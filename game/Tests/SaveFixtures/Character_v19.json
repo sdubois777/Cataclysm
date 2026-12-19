@@ -57,7 +57,14 @@
 					"Kills": 123456,
 					"bMadeAtCreation": true,
 					"GearLevelAtDrop": 0,
-					"TierAtDrop": 2
+					"TierAtDrop": 2,
+					"bExalted": false,
+					"RoughDraftAffix": {
+						"Affix": "None",
+						"Tier": 1,
+						"Roll": 1,
+						"DamageTypes": []
+					}
 				}
 			}
 		],
@@ -105,6 +112,132 @@
 	"GoldOwedEachDay": 150,
 	"GoldSpentOnCityUpgrades": 50000.25,
 	"GoldSpentAtTheForge": 41250.75,
+	"LearnedAffixTiers": {
+		"stat_Flat_maximum_health": 2
+	},
+	"LearnedEnchantments": [
+		"Positive_This_weapon_has_5_20_more_damage_for_every_100"
+	],
+	"MerchantStock": [
+		{
+			"Item": {
+				"Base": "Circlet",
+				"GearLevel": 7,
+				"DamageTypes": [],
+				"Affixes": [
+					{
+						"Affix": "PrefixLifeFlat",
+						"Tier": 5,
+						"Roll": 0.75,
+						"DamageTypes": []
+					},
+					{
+						"Affix": "SuffixResistanceSingle",
+						"Tier": 3,
+						"Roll": 0.5,
+						"DamageTypes": [
+							"Fire"
+						]
+					}
+				],
+				"EnchantmentCount": 1,
+				"Enchantments": [
+					{
+						"Positive": "Positive_Ultimate_has_1_3_additional_charges",
+						"Negative": "Negative_Can_t_use_a_basic_attack",
+						"PositiveRoll": 0.5,
+						"NegativeRoll": 0.125
+					}
+				],
+				"Sockets": [
+					{
+						"Type": "Attack",
+						"Gem": "Gem_Of_The_Viper",
+						"GemRarity": "Quality"
+					},
+					{
+						"Type": "Defense",
+						"Gem": "None",
+						"GemRarity": "Everyday"
+					}
+				],
+				"Residue": 4.25,
+				"Kills": 0,
+				"bMadeAtCreation": false,
+				"GearLevelAtDrop": 4,
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
+			},
+			"bBought": true
+		}
+	],
+	"MerchantStockTier": 3,
+	"MerchantStockSeed": 48,
+	"MerchantBuyBack": [
+		{
+			"Item": {
+				"Base": "Circlet",
+				"GearLevel": 7,
+				"DamageTypes": [],
+				"Affixes": [
+					{
+						"Affix": "PrefixLifeFlat",
+						"Tier": 5,
+						"Roll": 0.75,
+						"DamageTypes": []
+					},
+					{
+						"Affix": "SuffixResistanceSingle",
+						"Tier": 3,
+						"Roll": 0.5,
+						"DamageTypes": [
+							"Fire"
+						]
+					}
+				],
+				"EnchantmentCount": 1,
+				"Enchantments": [
+					{
+						"Positive": "Positive_Ultimate_has_1_3_additional_charges",
+						"Negative": "Negative_Can_t_use_a_basic_attack",
+						"PositiveRoll": 0.5,
+						"NegativeRoll": 0.125
+					}
+				],
+				"Sockets": [
+					{
+						"Type": "Attack",
+						"Gem": "Gem_Of_The_Viper",
+						"GemRarity": "Quality"
+					},
+					{
+						"Type": "Defense",
+						"Gem": "None",
+						"GemRarity": "Everyday"
+					}
+				],
+				"Residue": 4.25,
+				"Kills": 0,
+				"bMadeAtCreation": false,
+				"GearLevelAtDrop": 4,
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
+			},
+			"Price": 3300
+		}
+	],
 	"Level": 42,
 	"Experience": 12884901888,
 	"LifetimeKills": 335500,
@@ -187,7 +320,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 4,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 0,
@@ -207,7 +347,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 0,
@@ -229,7 +376,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "Whispering_Ash",
 			"Quantity": 12,
@@ -251,7 +405,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": -1,
-				"TierAtDrop": 0
+				"TierAtDrop": 0,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			},
 			"Material": "None",
 			"Quantity": 3,
@@ -306,7 +467,14 @@
 				"Kills": 123456,
 				"bMadeAtCreation": true,
 				"GearLevelAtDrop": 0,
-				"TierAtDrop": 2
+				"TierAtDrop": 2,
+				"bExalted": true,
+				"RoughDraftAffix": {
+					"Affix": "Stat_Flat_critical_strike_chance",
+					"Tier": 3,
+					"Roll": 0.25,
+					"DamageTypes": []
+				}
 			}
 		},
 		{
@@ -323,7 +491,14 @@
 				"Kills": 0,
 				"bMadeAtCreation": false,
 				"GearLevelAtDrop": 3,
-				"TierAtDrop": 1
+				"TierAtDrop": 1,
+				"bExalted": false,
+				"RoughDraftAffix": {
+					"Affix": "None",
+					"Tier": 1,
+					"Roll": 1,
+					"DamageTypes": []
+				}
 			}
 		}
 	],

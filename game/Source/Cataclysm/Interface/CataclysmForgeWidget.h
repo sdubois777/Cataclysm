@@ -5,12 +5,31 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Interface/CataclysmForgeLayout.h"
+#include "Styling/SlateBrush.h"
 #include "CataclysmForgeWidget.generated.h"
 
+/**
+ * A craft's plan, its options' effect, and the refusal a press would give now: the rules' refusal first, then the
+ * plan's, then the options'. A row's columns and its first press both read one, from the same function, so they cannot
+ * disagree. Crafting screen slice 2b. A craft no option applies to (a dismantle, a cleanse) leaves `Effect` empty.
+ */
+template <typename PlanType>
+struct TCataclysmForgeQuote
+{
+	PlanType Plan;
+	FCataclysmForgeOptionEffect Effect;
+	FString Refusal;
+};
+
+class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
+class UCataclysmCraftActionRow;
+class UCataclysmCraftLine;
+class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
 class UPanelWidget;
+class USizeBox;
 class UTextBlock;
 class UVerticalBox;
 
@@ -46,8 +65,9 @@ class UVerticalBox;
  * THE LAYOUT IS `WBP_CraftingScreen`, the approved mocks built as a styled Widget Blueprint by
  * `tools/generate_crafting_screen_assets.py`, which rebuilds it on every run (`docs/DECISIONS.md`, 2026-12-17, the owner:
  * "I want these ones to be built the correct fancy way so they look good"). Every part this class fills is a
- * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab, shown empty until
- * learning exists.
+ * `BindWidget`; the tabs are `WBP_CraftTab`s and the rows are made here. Learned is the fifth tab: the item slots in
+ * the pieces column, the chosen slot's affixes with their known tier in the card's place, and the enchantments learned
+ * in the actions column (`5_learned.png`).
  *
  * EVERY FUNCTION WORKS WITH NO WIDGETS AT ALL, for the class tree screen's reason: the automation command passes
  * `-nullrhi`, so a test can make this class but not its Blueprint, and every bound pointer is null in a test.
@@ -108,9 +128,19 @@ public:
 	const TArray<FCataclysmForgeAffixChangeAction>& AffixChangeActionsShown() const { return ShownAffixChangeActions; }
 	void ClickAffixChangeActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
 
-	/** The affix the chooser shows, by its place among those the piece can take, and the tier it would be added at. */
+	/** The affix the chooser shows, by its place among those the piece can take. It is added at tier 1 (#2919). */
 	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
-	int32 AddAffixTierForTests() const { return AddAffixTier; }
+
+	/** THE ADD-AN-AFFIX LIST (2026-12-18, the owner's request): whether it is open in the actions column, its rows, the
+	 *  affix chosen from it (None for none), and a press of the add row or of a row of the list, by the handler. */
+	bool IsAddAffixListOpen() const { return bAddAffixListOpen; }
+	const TArray<FCataclysmAddAffixChoice>& AddAffixChoicesShown() const { return ShownAddAffixChoices; }
+	FName AddAffixPickedForTests() const { return AddAffixPicked; }
+	void ClickAddAffixRowForTests() { HandleActionClicked(UCataclysmForgeLayout::AddAffixButtonName()); }
+	void ClickActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
+
+	/** The enchantment the Enchanter's chooser shows, by its place among those offered. Crafting slice 4, issue #2919. */
+	int32 ChosenEnchantmentIndexForTests() const { return ChosenEnchantmentIndex; }
 
 	/** The damage-type crafts shown for the weapon chosen, and a press of one. Issue #47, slice F4. */
 	const TArray<FCataclysmForgeDamageTypeAction>& DamageTypeActionsShown() const { return ShownDamageTypeActions; }
@@ -145,6 +175,67 @@ public:
 	FText ConfirmLabelTextForTests() const;
 	int32 TabsInTheRowForTests() const;
 	int32 UnderlinedTabForTests() const;
+
+	/** WHAT THE ITEM LIST AND THE ITEM CARD SHOW, for a test of the generated screen (crafting screen slice 2a), read
+	 *  back from their widgets; empty on a screen made with `NewObject`. The list: one entry per row, a heading's words,
+	 *  or a piece's "name | slot and level", with " | chosen" while its ground shows. The colour a piece's name is drawn
+	 *  in, by its place in the list, transparent for a heading. The card's name and grey line, and its lines. */
+	TArray<FString> PieceListForTests() const;
+	FLinearColor PieceNameColourForTests(int32 Index) const;
+	FString CardNameForTests() const;
+	FLinearColor CardNameColourForTests() const;
+	FString CardSubForTests() const;
+	TArray<FCataclysmCraftLine> CardLinesForTests() const;
+
+	/** The card the screen holds for the piece chosen, as `UCataclysmForgeLayout::CardFor` made it, with a weapon's
+	 *  DAMAGE TYPES section after it (2026-12-18). */
+	const FCataclysmCraftCard& Card() const { return ShownCard; }
+
+	/** The words under the card's sections (`DetailLabel`): no longer the forge's sentence about raising the piece, which
+	 *  `DetailText` still holds for the tests (the forge's mock comparison, 2026-12-18). */
+	FString CardNoteText() const { return CardNote; }
+
+	/** THE DISMANTLE TAB'S VIEW (`4_dismantle.png`), drawn in the actions column's place for a piece that can be
+	 *  dismantled; empty otherwise. `UCataclysmForgeLayout::DismantleLinesFor`. */
+	const TArray<FCataclysmCraftLine>& DismantleLinesShown() const { return ShownDismantleLines; }
+
+	/** THE FOOT'S PREVIEW and what the days will bring, for the action waiting on its confirm, or the Dismantle tab's two
+	 *  lines; and how many preview rows the generated screen shows (-1 with no bound widgets). */
+	const TArray<FCataclysmForgePreviewRow>& Preview() const { return ShownPreview; }
+	FString PreviewWarningText() const { return PreviewWarning; }
+	int32 PreviewRowsShownForTests() const;
+
+	/** The card column's width as the generated screen's `CardColumn` holds it, and whether the actions column has a
+	 *  width of its own and what it is; -1 with no bound widgets. The Learned tab's widths, the owner's of 2026-12-18. */
+	float CardColumnWidthForTests() const;
+	float ActionsColumnWidthForTests() const;
+
+	/** Whether the confirm button can be pressed: a craft waits on it, or the Dismantle tab offers its dismantle. */
+	bool IsConfirmPressable() const;
+
+	/** WHAT THE LEARNED TAB SHOWS, for a test of the generated screen, read back from its widgets: the colour of the
+	 *  card's line at `Index`'s words, whether the card's frame is drawn, whether the confirm and Cancel are shown, and
+	 *  the words under the actions. The item slot whose affixes the tab lists. */
+	FLinearColor CardLineLeftColourForTests(int32 Index) const;
+
+	/** The colour of the right-hand column's row at `Index` when it is drawn as text or as a line, read back from
+	 *  `ActionBox`; transparent for a button or no row. The Learned tab's enchantments are lines (slice 2b). */
+	FLinearColor ActionTextColourForTests(int32 Index) const;
+
+	/** The right-hand column's row at `Index` when it is a `WBP_CraftLine`, as the Learned tab's enchantments are; null
+	 *  otherwise. For a test. */
+	const UCataclysmCraftLine* ActionLineForTests(int32 Index) const;
+
+	/** The action row for `ButtonName`, read back from `ActionBox`; null when there is none. Crafting screen slice 2b. */
+	const UCataclysmCraftActionRow* ActionRowForTests(FName ButtonName) const;
+
+	/** Whether the actions' column header shows. */
+	bool IsActionHeaderShownForTests() const;
+	bool IsCardFrameShownForTests() const;
+	bool AreConfirmButtonsShownForTests() const;
+	FString MessageShownForTests() const;
+	FString LearnedSlot() const { return ChosenSlot; }
+
 	bool IsConfirmWaiting() const { return bUpgradeAsked || !PendingSocketAction.IsNone(); }
 	void ConfirmForTests() { HandleConfirmClicked(); }
 	void CancelForTests() { HandleCancelClicked(); }
@@ -160,11 +251,29 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> StonesLabel;
 
-	/** One button per piece, filled at run time. */
+	/** The item list: a `WBP_CraftLine` heading for what is worn and what is carried, and a `WBP_CraftPiece` per piece,
+	 *  filled at run time. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> PieceBox;
 
-	/** The piece chosen and what raising it takes. */
+	/** THE ITEM CARD (crafting screen slice 2a): the piece's name in its rarity's colour, a grey line under it, and its
+	 *  sections, one `WBP_CraftLine` each, filled at run time. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> CardName;
+
+	/** The card's framed ground. On the Learned tab its frame and ground are not drawn: the mock's middle column there
+	 *  is a list, not a card. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UBorder> CardFrame;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> CardSub;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> CardLines;
+
+	/** Under the card's sections: what raising the piece takes, the affix the chooser would add, its damage types. The
+	 *  words the card's sections already show are not repeated here; `Detail` still holds them all, for the tests. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> DetailLabel;
 
@@ -172,9 +281,45 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UPanelWidget> ActionBox;
 
-	/** A refusal, a question asked before a press, or what a press did. */
+	/** The actions' column header, ACTION / MATERIAL (HELD) / GOLD / DAYS, above `ActionBox`'s scroll box; collapsed on a
+	 *  tab that offers no action. Crafting screen slice 2b. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> ActionHeader;
+
+	/** A refusal, a question asked before a press, or what a press did. Not shown while the preview shows the action
+	 *  waiting, whose question it would repeat; shown again for the threshold question and after the craft. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> MessageLabel;
+
+	/** THE FOOT'S PREVIEW (`1_forge.png`, `4_dismantle.png`): three rows of a grey key and its value, the unused ones
+	 *  collapsed, and what the days will bring in the warning colour. The forge's mock comparison, 2026-12-18. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewWarn;
+
+	/** The card column, 560 wide, and the actions column's box, which fills the rest: on the Learned tab 696 and 560
+	 *  (the owner, 2026-12-18; `UCataclysmForgeLayout::CardColumnWidthFor`, `ActionsColumnWidthFor`). */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<USizeBox> CardColumn;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<USizeBox> ActionsColumnBox;
 
 	/** Closes the screen (`ACataclysmPlayerController::ToggleForge`). */
 	UPROPERTY(meta = (BindWidget))
@@ -209,6 +354,21 @@ protected:
 	TSoftClassPtr<UCataclysmCraftTab> TabClass =
 		TSoftClassPtr<UCataclysmCraftTab>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftTab.WBP_CraftTab_C")));
 
+	/** One piece in the item list: its name in its rarity's colour, its slot and level. Crafting screen slice 2a. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftPiece> PieceClass =
+		TSoftClassPtr<UCataclysmCraftPiece>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftPiece.WBP_CraftPiece_C")));
+
+	/** One line of the item card, or a heading of the item list. Crafting screen slice 2a. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftLine> LineClass =
+		TSoftClassPtr<UCataclysmCraftLine>(FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftLine.WBP_CraftLine_C")));
+
+	/** One action row, with its material, gold and days, and the column header. Crafting screen slice 2b. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftActionRow> ActionRowClass = TSoftClassPtr<UCataclysmCraftActionRow>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftActionRow.WBP_CraftActionRow_C")));
+
 private:
 	UFUNCTION()
 	void HandlePieceClicked(FName ButtonName);
@@ -240,6 +400,26 @@ private:
 	/** The rows the tab shown shows, from the lists `RefreshDisplay` filled, and the confirm button's words. */
 	void ComposeRows();
 
+	/** What the action row `ButtonName` costs now, from the quote its first press uses; not costed for any other row. */
+	FCataclysmForgeRowCost RowCostFor(FName ButtonName) const;
+
+	/** The affix the add-an-affix chooser has chosen to add, for `AffixChange`; None for a shift. */
+	FName AddingFor(const FCataclysmForgeAffixChangeAction& AffixChange) const;
+
+	//~ ONE QUOTE PER CRAFT, the lines each press ran before slice 2b, moved here unchanged.
+	TCataclysmForgeQuote<FCataclysmForgeSocketing> QuoteSocketing(const FCataclysmForgeSocketAction& Socketing) const;
+	TCataclysmForgeQuote<FCataclysmForgeSocketWork> QuoteSocketWork(const FCataclysmForgeSocketWorkAction& SocketWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixWork> QuoteAffixWork(const FCataclysmForgeAffixAction& AffixWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeAffixChange> QuoteAffixChange(const FCataclysmForgeAffixChangeAction& AffixChange,
+																	  FName Adding) const;
+	TCataclysmForgeQuote<FCataclysmForgeDismantle> QuoteDismantle() const;
+	TCataclysmForgeQuote<FCataclysmForgeCleanse> QuoteCleanse() const;
+	TCataclysmForgeQuote<FCataclysmForgeDamageTypeWork> QuoteDamageTypeWork(
+		const FCataclysmForgeDamageTypeAction& DamageTypeWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeEnchantmentWork> QuoteEnchantmentWork(
+		const FCataclysmForgeEnchantmentAction& EnchantmentWork) const;
+	TCataclysmForgeQuote<FCataclysmForgeUpgrade> QuoteUpgrade() const;
+
 
 	/** The press that would do the upgrade, after the first asked; any other press cancels it. */
 	void CancelThePendingUpgrade();
@@ -260,6 +440,16 @@ private:
 	FString WhatTheDaysDid() const;
 
 	void BuildPieceButtons();
+
+	/** The foot's preview for the action waiting, from `Action`, its row's words (`ComposeRows`). */
+	void ComposePreview(const FString& Action);
+
+	/** The preview's rows and warning on the bound widgets, and the two columns' widths for the tab shown. */
+	void DrawPreview();
+	void SetColumnWidths();
+
+	/** The item card's name, grey line and sections (crafting screen slice 2a). */
+	void BuildCard();
 	void BuildActionButtons();
 	void WriteLines();
 
@@ -281,10 +471,31 @@ private:
 	int32 ShardsHeldNow = 0;
 	TArray<FCataclysmForgeGemCombineAction> ShownGemCombines;
 
-	/** The affixes the chosen piece can take, the one the chooser shows among them, and its tier. Issue #47, slice F2. */
+	/**
+	 * The affixes the chosen piece can take that the character has learned, and the one the chooser shows among them.
+	 * Issue #47, slice F2; crafting slice 3, issue #2919, which fixed the tier at 1 and so removed the tier chooser.
+	 */
 	TArray<FName> AddableAffixes;
 	int32 AddAffixChosen = 0;
-	int32 AddAffixTier = 1;
+
+	/** THE ADD-AN-AFFIX LIST (2026-12-18): open or not, the affix chosen from it (None until one is), its rows, and a
+	 *  press of the add row made by the confirm or by a choice, which does the craft rather than open the list. */
+	bool bAddAffixListOpen = false;
+	FName AddAffixPicked;
+	TArray<FCataclysmAddAffixChoice> ShownAddAffixChoices;
+	bool bAddAffixPressGoesThrough = false;
+
+	/** The Dismantle tab's view, the foot's preview and its warning (the forge's mock comparison, 2026-12-18). */
+	TArray<FCataclysmCraftLine> ShownDismantleLines;
+	TArray<FCataclysmForgePreviewRow> ShownPreview;
+	FString PreviewWarning;
+
+	/**
+	 * The enchantments the chosen piece can take that the character has learned, and the one the chooser shows among
+	 * them. Crafting slice 4, issue #2919.
+	 */
+	TArray<FName> OfferedEnchantments;
+	int32 ChosenEnchantmentIndex = 0;
 
 	/** The socket action whose first press was made; its second press does it. None for none. Issue #46, slice G4. */
 	FName PendingSocketAction;
@@ -299,11 +510,25 @@ private:
 
 	FString Stones;
 	FString Detail;
+
+	/** The card for the piece chosen, and the words under its sections (`DetailLabel`). Crafting screen slice 2a. */
+	FCataclysmCraftCard ShownCard;
+	FString CardNote;
 	FString Message;
 	FString UpgradeWords;
 
 	/** The tab shown, its rows, and the confirm's cost and words. Crafting slice 1, issue #2919. */
 	ECataclysmCraftTab ShownTab = ECataclysmCraftTab::Forge;
+
+	/** THE LEARNED TAB: every affix with its known tier, the item slots they name, and the slot whose affixes are
+	 *  listed. The card frame's brush and padding as the Blueprint sets them, kept to put back off the Learned tab. */
+	TArray<FCataclysmLearnedAffix> ShownLearned;
+	TArray<FString> ShownSlots;
+	TArray<FCataclysmLearnedEnchantment> ShownEnchantments;
+	FString ChosenSlot;
+	FSlateBrush CardFrameBrush;
+	FMargin CardFramePadding;
+	bool bCardFrameKept = false;
 	TArray<FCataclysmCraftRow> ShownRows;
 	int64 PendingGold = 0;
 	int32 PendingDays = 0;

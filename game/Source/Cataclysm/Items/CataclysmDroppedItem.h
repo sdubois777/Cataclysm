@@ -946,7 +946,10 @@ public:
 	 * NOT ANNOUNCED AS LOOT TAKEN. `UCataclysmCombatEvents::OnLootTaken` is what the dungeon rules answer, and no rule
 	 * pays out on gold (ruled 2026-11-18).
 	 *
-	 * @return the gold banked; 0 when nothing was, and then every pile is still lying where it was
+	 * A CHARACTER THAT GAINS NO GOLD (drawbacks slice 2, 2026-12-18) takes the piles and is paid nothing:
+	 * `AddPickedUpGoldFor` applies `gold_gain`. They still count as picked up, so Cleanup Crew does not pay for them.
+	 *
+	 * @return the gold taken off the floor; 0 when nothing was, and then every pile is still lying where it was
 	 */
 	static int64 BankGold(UWorld* World, const TArray<ACataclysmDroppedItem*>& Piles);
 

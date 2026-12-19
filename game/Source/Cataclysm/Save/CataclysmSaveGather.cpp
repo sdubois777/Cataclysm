@@ -753,6 +753,12 @@ bool FCataclysmSaveGather::CharacterFrom(const ACataclysmPlayerCharacter& Charac
 		Record.GoldOwedEachDay = State->GetOwnGoldOwedEachDay(); // And the part taken each day.
 		Record.GoldSpentOnCityUpgrades = State->GetOwnGoldSpentOnCityUpgrades(); // Reinvestment's count (#2741 slice 9).
 		Record.GoldSpentAtTheForge = State->GetOwnGoldSpentAtTheForge(); // Treasury Synergy's count (#47 slice F6a).
+		Record.LearnedAffixTiers = State->GetOwnLearnedAffixTiers(); // Its own learned affixes (#2919).
+		Record.LearnedEnchantments = State->GetOwnLearnedEnchantments(); // And enchantments (#2919, slice 4).
+		Record.MerchantStock = State->GetMerchantStock(); // A save's: the merchant's stock (crafting slice 5).
+		Record.MerchantStockTier = State->GetMerchantStockTier(); // And the tier it was rolled at, 0 for none.
+		Record.MerchantStockSeed = State->GetMerchantStockSeed(); // And the seed it was rolled from.
+		Record.MerchantBuyBack = State->GetMerchantBuyBack(); // And the recent sales it can sell back.
 		// AND ITS OWN EMPIRE UPGRADE POINTS AND TREE, 0 and empty for any other character. Issue #2741 slice 1c.
 		Record.PrivateEmpireUpgradePoints = State->GetOwnEmpireUpgradePoints(); // A save's: its own bank.
 		Record.PrivateEmpireTree = State->GetOwnEmpireTree(); // A save's: its own tree.

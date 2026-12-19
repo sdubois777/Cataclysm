@@ -2,6 +2,7 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 // For ON_SCOPE_EXIT, which drains the queued deaths after the depth guard ends.
 #include "Misc/ScopeExit.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
@@ -101,6 +102,11 @@ const TCHAR* UCataclysmAbilitySystemComponent::AuraSharesImmunitiesStat =
 	TEXT("aura_shares_immunities_with_allies");
 
 const TCHAR* UCataclysmAbilitySystemComponent::AllyBuffsRefusedStat = TEXT("ally_buffs_refused");
+
+// The three drawbacks of the new-code drawbacks' slice 1 (2026-12-18). See the header.
+const TCHAR* UCataclysmAbilitySystemComponent::OneEnemyPerUseStat = TEXT("one_enemy_per_use");
+const TCHAR* UCataclysmAbilitySystemComponent::SameSkillTwiceRefusedStat = TEXT("same_skill_twice_refused");
+const TCHAR* UCataclysmAbilitySystemComponent::AimOffsetDegreesStat = TEXT("aim_offset_degrees");
 
 bool UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(const AActor* Receiver)
 {
@@ -4324,6 +4330,9 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LeechPayments.Reset();
 	NoteLeechPaymentsChanged();
 
+	// AND A HEAL HELD BACK BY "Healing you receive arrives over 4 seconds", for the same reason (H5, ruled 2026-12-18).
+	DelayedHeals.Reset();
+
 	// AND A POTION HEAL NOT YET PAID, for the same reason: `UCataclysmPotions::
 	// HealStep` skips a corpse, so a drink taken just before the death would
 	// finish healing after the respawn. The slots' charges are kept; a death
@@ -5058,6 +5067,103 @@ float UCataclysmAbilitySystemComponent::SecondsLeeching() const
 	return FMath::Max(0.0f, World->GetTimeSeconds() - LeechingSinceSeconds);
 }
 
+int32 UCataclysmAbilitySystemComponent::BeginAUse()
+{
+	// NEVER 0, which every blow that names no use carries. A character would need two thousand million uses to wrap.
+	LastUseNumber = LastUseNumber >= MAX_int32 - 1 ? 1 : LastUseNumber + 1;
+
+	// THE OLDEST RECORD GOES as each new use begins, so the map holds at most the last few dozen uses.
+	EnemyStruckByUse.Remove(LastUseNumber - UsesWhoseEnemyIsKept);
+	return LastUseNumber;
+}
+
+bool UCataclysmAbilitySystemComponent::MayStrikeInThisUse(
+	int32 UseNumber, const AActor* Target, const FGameplayTagContainer& SkillTags)
+{
+	if (UseNumber <= 0 || !Target || StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) <= 0.0f)
+	{
+		return true;
+	}
+
+	// THE FIRST BLOW OF THE USE NAMES ITS ENEMY. A record whose enemy has since gone still refuses every other enemy:
+	// the row says at most one enemy per use, and one that died has been the one.
+	if (const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber))
+	{
+		return Struck->Get() == Target;
+	}
+	EnemyStruckByUse.Add(UseNumber, Target);
+	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::StrikesOneEnemyAtATime(const AActor* Striker,
+															 const FGameplayTagContainer& SkillTags)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Striker));
+	return Holder && Holder->StatForSkill(FName(OneEnemyPerUseStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmAbilitySystemComponent::NearestEnemyOf(const TArray<AActor*>& Candidates, const FVector& From,
+														 const AActor* Striker)
+{
+	AActor* Nearest = nullptr;
+	double NearestDistanceSquared = TNumericLimits<double>::Max();
+	for (AActor* Candidate : Candidates)
+	{
+		if (!Candidate || !UCataclysmTargeting::IsHostileTo(Candidate, Striker))
+		{
+			continue;
+		}
+		const double DistanceSquared = FVector::DistSquared(From, Candidate->GetActorLocation());
+		if (DistanceSquared < NearestDistanceSquared)
+		{
+			NearestDistanceSquared = DistanceSquared;
+			Nearest = Candidate;
+		}
+	}
+	return Nearest;
+}
+
+const AActor* UCataclysmAbilitySystemComponent::EnemyStruckInUse(int32 UseNumber) const
+{
+	const TWeakObjectPtr<const AActor>* Struck = EnemyStruckByUse.Find(UseNumber);
+	return Struck ? Struck->Get() : nullptr;
+}
+
+void UCataclysmAbilitySystemComponent::NoteBlowOfAUse(int32 UseNumber, const AActor* Target, bool bCritical)
+{
+	if (UseNumber <= 0 || !Target)
+	{
+		return;
+	}
+	if (UseNumber != CriticalRecordUse)
+	{
+		CriticalRecordUse = UseNumber;
+		CriticalByTargetInUse.Reset();
+	}
+	CriticalByTargetInUse.Add(TWeakObjectPtr<const AActor>(Target), bCritical);
+}
+
+bool UCataclysmAbilitySystemComponent::BlowOfUseWasCritical(int32 UseNumber, const AActor* Target) const
+{
+	if (UseNumber <= 0 || UseNumber != CriticalRecordUse || !Target)
+	{
+		return false;
+	}
+	const bool* Critical = CriticalByTargetInUse.Find(TWeakObjectPtr<const AActor>(Target));
+	return Critical && *Critical;
+}
+
+void UCataclysmAbilitySystemComponent::NoteSkillUsedLast(FGameplayAbilitySpecHandle Handle)
+{
+	LastSkillUsedHandle = Handle;
+}
+
+bool UCataclysmAbilitySystemComponent::IsTheLastSkillUsed(FGameplayAbilitySpecHandle Handle) const
+{
+	return Handle.IsValid() && Handle == LastSkillUsedHandle;
+}
+
 void UCataclysmAbilitySystemComponent::NoteChannelBegan()
 {
 	++ChannelsRunning;
@@ -5195,6 +5301,87 @@ bool UCataclysmAbilitySystemComponent::ASkillInUseBlocks(const FGameplayAbilityS
 		}
 	}
 	return false;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::MovementSkillUsesItselfStat =
+	TEXT("movement_skill_uses_itself_when_ready");
+const TCHAR* UCataclysmAbilitySystemComponent::UltimateUsesItselfStat = TEXT("ultimate_uses_itself_when_ready");
+
+bool UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself(ECataclysmAbilitySlot Slot) const
+{
+	const TCHAR* Flag = Slot == ECataclysmAbilitySlot::Movement ? MovementSkillUsesItselfStat
+		: Slot == ECataclysmAbilitySlot::Ultimate ? UltimateUsesItselfStat
+		: nullptr;
+	return Flag && StatForSkill(FName(Flag), FGameplayTagContainer(), 0.0f) > 0.0f;
+}
+
+bool UCataclysmAbilitySystemComponent::IsReadyToUse(ECataclysmAbilitySlot Slot) const
+{
+	// THE BASIC ATTACK IS NOT ONE OF "YOUR SKILLS" (ruling Q1), and a slot of None holds nothing.
+	if (Slot == ECataclysmAbilitySlot::None || Slot == ECataclysmAbilitySlot::BasicAttack)
+	{
+		return false;
+	}
+
+	// A SLOT MADE INTO A TRAP OR A GADGET IS PRESSED WITHOUT ACTIVATING ITS SKILL, so it is asked what its own press
+	// asks. Ruled by the coordinating session on 2026-12-18: ready means a press would start a use now.
+	if (SlotIsASkillTrap(Slot))
+	{
+		return SkillTrapMayBePlacedNow(Slot);
+	}
+	if (SlotIsASkillGadget(Slot))
+	{
+		return SkillGadgetMayBePlacedNow(Slot);
+	}
+
+	const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(Slot);
+	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
+	if (!SlotTag.IsValid() || !Info)
+	{
+		return false;
+	}
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (!Spec.Ability || !Spec.GetDynamicSpecSourceTags().HasTagExact(SlotTag))
+		{
+			continue;
+		}
+		const UGameplayAbility* Instance = Spec.GetPrimaryInstance() ? Spec.GetPrimaryInstance() : Spec.Ability.Get();
+
+		// A SWITCHED-ON AURA: a press would switch it off rather than use it (ruling Q3).
+		if (Spec.IsActive() && Cast<UCataclysmAuraSkill>(Instance))
+		{
+			return false;
+		}
+
+		// THE QUESTIONS A PRESS MEETS, in `ProcessAbilityInput`'s order: a use of another skill keeping it waiting
+		// (which a skill that never waits does not ask), the delay between two charges, and the activation test.
+		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Instance);
+		if (Template && !Template->NeverWaitsForAnotherSkill() && ASkillInUseBlocks(Spec.Handle))
+		{
+			return false;
+		}
+		if (SkillChargeDelaySecondsLeft(Slot) > 0.0f)
+		{
+			return false;
+		}
+		return Instance->CanActivateAbility(Spec.Handle, Info);
+	}
+	return false;
+}
+
+int32 UCataclysmAbilitySystemComponent::CountSkillsReady() const
+{
+	int32 Ready = 0;
+	// EVERY SLOT BUT THE BASIC ATTACK (ruling Q1), as `ECataclysmAbilitySlot` lists them.
+	static constexpr ECataclysmAbilitySlot Slots[] = {
+		ECataclysmAbilitySlot::Heavy, ECataclysmAbilitySlot::Special, ECataclysmAbilitySlot::Support,
+		ECataclysmAbilitySlot::Aura, ECataclysmAbilitySlot::Ultimate, ECataclysmAbilitySlot::Movement};
+	for (const ECataclysmAbilitySlot Slot : Slots)
+	{
+		Ready += IsReadyToUse(Slot) ? 1 : 0;
+	}
+	return Ready;
 }
 
 bool UCataclysmAbilitySystemComponent::WaitsOutItsOwnSwing(const FGameplayAbilitySpecHandle Pressing) const
@@ -8182,7 +8369,7 @@ static TAutoConsoleVariable<float> CVarClassResourceChanceRoll(
  * is "always", the value every row written before the column carries. A chance of 100 is compared rather than rolled,
  * because `FRandRange` can return 100 itself, as every chance here is (issue #2201).
  */
-static bool ChancePercentComesUp(float ChancePercent)
+static bool ChancePercentComesUp(float ChancePercent, const AActor* HitOf = nullptr)
 {
 	if (ChancePercent <= 0.0f || ChancePercent >= 100.0f)
 	{
@@ -8190,19 +8377,21 @@ static bool ChancePercentComesUp(float ChancePercent)
 	}
 	// THE SAME PINNED ROLL FOR EVERY ROW WITH A CHANCE PERCENT: a class resource row and, since the Death trees' slice
 	// C6b4 (2026-11-25), Twice Answered's doubled evasion. The console variable keeps the name it was given first.
+	// DRAWN TWICE, THE HIGHER KEPT, on a hit of a holder of "Chance rolls on your hits are made twice and the worse result
+	// kept" (D2-5, the new-code drawbacks' slice 5). `HitOf` is null on every other event and from a timer.
 	const float Pinned = CVarClassResourceChanceRoll.GetValueOnAnyThread();
-	const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+	const float Roll = CataclysmChanceRolls::WorseOfTwo(HitOf, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 	return Roll < ChancePercent;
 }
 
-static bool PoolActionChanceComesUp(const FCataclysmPoolAction& Action)
+static bool PoolActionChanceComesUp(const FCataclysmPoolAction& Action, const AActor* HitOf = nullptr)
 {
-	return Action.Pool != ClassResourcePoolName || ChancePercentComesUp(Action.ChancePercent);
+	return Action.Pool != ClassResourcePoolName || ChancePercentComesUp(Action.ChancePercent, HitOf);
 }
 
 int32 UCataclysmAbilitySystemComponent::RollAndResetCooldowns(
 	const FCataclysmPoolAction& Action, const FGameplayTagContainer* EventTags,
-	bool* bOutRollSucceeded)
+	bool* bOutRollSucceeded, const AActor* HitOf)
 {
 	using EReset = ECataclysmCooldownReset;
 	if (bOutRollSucceeded)
@@ -8214,7 +8403,9 @@ int32 UCataclysmAbilitySystemComponent::RollAndResetCooldowns(
 		return 0;
 	}
 	const float Pinned = CVarCooldownResetRoll.GetValueOnAnyThread();
-	const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+	// Drawn twice, the higher kept, on a hit of a holder of "Chance rolls on your hits are made twice and the worse
+	// result kept" (D2-5). `HitOf` is null from a timer and on every other event.
+	const float Roll = CataclysmChanceRolls::WorseOfTwo(HitOf, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 	// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, because
 	// `FRandRange` can return 100 itself and a roll equal to the chance fails.
 	// Four authored rows state no chance and are written as 100. Issue #2201.
@@ -10252,6 +10443,38 @@ void UCataclysmAbilitySystemComponent::DrainQueuedAfflictedDeaths()
 	}
 }
 
+/**
+ * Whether a status a row names is an ailment of the ailment table: the stun, a random debuff and all five damage over
+ * time draw from it, and a name of the table is one. Stagger and silence are not. For the two drawbacks that change the
+ * chance rolls made for a hit (`CataclysmChanceRolls`, the new-code drawbacks' slice 5, 2026-12-18).
+ */
+static bool StatusIsAnAilmentOfTheTable(const FString& StatusName)
+{
+	using ASC = UCataclysmAbilitySystemComponent;
+	return StatusName.Equals(ASC::StunStatus, ESearchCase::IgnoreCase)
+		|| StatusName.Equals(ASC::RandomDebuffStatus, ESearchCase::IgnoreCase)
+		|| StatusName.Equals(ASC::AllDotsStatus, ESearchCase::IgnoreCase)
+		|| UCataclysmAilments::KindNamed(StatusName) != nullptr;
+}
+
+const AActor* UCataclysmAbilitySystemComponent::HitOfTheWearerFor(FName Event) const
+{
+	if (HitBeingAnnouncedAsTheWearers < 0)
+	{
+		return nullptr;
+	}
+	static const FName HitsOfTheWearer[] = {FName(TEXT("hit_dealt")), FName(TEXT("first_hit_dealt")),
+											FName(TEXT("critical_strike")), FName(TEXT("striking_a_boss"))};
+	for (const FName& Each : HitsOfTheWearer)
+	{
+		if (Event == Each)
+		{
+			return GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+		}
+	}
+	return nullptr;
+}
+
 void UCataclysmAbilitySystemComponent::ActOnEvent(
 	FName Event, const FGameplayTagContainer* EventTags, float EventAmount,
 	bool bLanded, const AActor* EventTarget, const TCHAR* OnlyRowsWhoseKeyBegins)
@@ -10260,6 +10483,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 	// listener asking again for a cached stat needs every event, and most
 	// characters carry no action to fire.
 	OnActionEvent.Broadcast(Event);
+
+	// WHETHER THIS EVENT IS A HIT OF THE WEARER'S, for the two drawbacks that change the chance rolls made for a hit
+	// (`CataclysmChanceRolls`, the new-code drawbacks' slice 5, 2026-12-18). Null on every other event, so every roll
+	// below that is handed it is unchanged there. `bHitMayInflictAilments` is false only for a non-critical hit of a
+	// holder of "Non-critical hits cannot inflict ailments".
+	const AActor* const HitOfTheWearer = HitOfTheWearerFor(Event);
+	const bool bHitMayInflictAilments =
+		CataclysmChanceRolls::HitMayInflictAilments(HitOfTheWearer, HitBeingAnnouncedAsTheWearers == 1);
 
 	// WHAT A RETALIATION PAYMENT TOOK FROM ONE ENEMY, kept for Spreading Thorns (2026-11-27), at any depth.
 	if (Event == FName(TEXT("retaliation_dealt")) && bLanded && EventAmount > 0.0f)
@@ -10330,7 +10561,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			if (Listed.bNextHitCriticalTwice && Listed.Event == Event
 				&& PoolActionAllowed(Listed, EventTags, EventTarget)
 				&& (!OnlyRowsWhoseKeyBegins || Listed.TriggerKey.ToString().StartsWith(OnlyRowsWhoseKeyBegins))
-				&& ChancePercentComesUp(Listed.ChancePercent))
+				&& ChancePercentComesUp(Listed.ChancePercent, HitOfTheWearer))
 			{
 				bCriticalStrikesTwice = true;
 				break;
@@ -10395,7 +10626,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.ResetKey);
 				bool bRollSucceeded = false;
-				RollAndResetCooldowns(Action, EventTags, &bRollSucceeded);
+				RollAndResetCooldowns(Action, EventTags, &bRollSucceeded, HitOfTheWearer);
 				if (bRollSucceeded)
 				{
 					NoteTriggerFired(Action);
@@ -10544,7 +10775,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			// AND A ROW WITH A CHANCE ROLLS LAST, so a failed roll starts no wait (Seismic Slam, the War trees' engine
 			// slice E2, 2026-11-27). A row with none always passes.
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey)
-				&& TriggerReady(Action) && CountedToNth(Action) && ChancePercentComesUp(Action.ChancePercent))
+				&& TriggerReady(Action) && CountedToNth(Action) && ChancePercentComesUp(Action.ChancePercent, HitOfTheWearer))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				ActOnNearby(Action, EventAmount);
@@ -10708,7 +10939,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			// AND ON A ROLL OF ITS CHANCE, WHEN THE ROW STATES ONE: the Soul Collector's Gleaning, "Each kill has a 5% chance
 			// per point to strike the strongest enemy within 10 metres" (issue #2951). A row stating none strikes every time.
 			if (Struck && Struck != EventTarget && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action)
-				&& ChancePercentComesUp(Action.ChancePercent))
+				&& ChancePercentComesUp(Action.ChancePercent, HitOfTheWearer))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
@@ -10743,7 +10974,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			// AND A ROW WITH A CHANCE ROLLS LAST (Seismic Slam, the War trees' engine slice E2, 2026-11-27).
 			if (bLanded && Other && Self && Other != Self && Amount > 0.0f && !UCataclysmSkillEffects::IsDead(Other)
 				&& !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action)
-				&& ChancePercentComesUp(Action.ChancePercent))
+				&& ChancePercentComesUp(Action.ChancePercent, HitOfTheWearer))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
@@ -11143,7 +11374,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				const float Pinned = CVarExecuteRoll.GetValueOnAnyThread();
-				const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+				const float Roll =
+					CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, because `FRandRange` can return 100 itself.
 				// Issue #2201; as a repeated skill's is above. A chance below 100 fails on a roll equal to it.
 				if (Action.Percent >= 100.0f || Roll < Action.Percent)
@@ -11168,7 +11400,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				const float Pinned = CVarRepeatSkillRoll.GetValueOnAnyThread();
-				const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+				const float Roll =
+					CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, because `FRandRange` can return 100
 				// itself. Three authored rows state no chance and are written as 100. As a status row's is.
 				if (Action.Percent >= 100.0f || Roll < Action.Percent)
@@ -11261,7 +11494,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				const float Pinned = CVarUseOutcomeRoll.GetValueOnAnyThread();
-				const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+				// A USE THAT DEALS NO DAMAGE OR HITS ITS USER IS BAD FOR THE WEARER, so a holder of "Chance rolls on your
+				// hits are made twice and the worse result kept" keeps the LOWER draw for it, which makes it likelier;
+				// the higher for the two outcomes that help. The coordinating session's ruling R1, 2026-12-18: "worse"
+				// means worse for you.
+				const bool bOutcomeHelpsTheWearer = !Action.bUseDealsNoDamage && !Action.bUseHitsItsUser;
+				const float Roll = CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer,
+					Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f), bOutcomeHelpsTheWearer);
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, as a repeated skill's is above and for
 				// the reason given there. No authored row states 100 here yet. Issue #2201; see also
 				// `RollAndResetCooldowns`. A chance below 100 is as it was: a roll equal to it fails.
@@ -11405,7 +11644,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				const float Pinned = CVarTriggerHeldSkillRoll.GetValueOnAnyThread();
-				const float Roll = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f);
+				const float Roll =
+					CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f));
 				// A CHANCE OF 100 IS ALWAYS, compared rather than rolled, as a repeated skill's is above and for
 				// the reason given there. No authored row states 100 here yet. Issue #2201; see also
 				// `RollAndResetCooldowns`. A chance below 100 is as it was: a roll equal to it fails.
@@ -11485,9 +11725,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				const float Pinned = CVarStatusRoll.GetValueOnAnyThread();
+				// AN AILMENT ON THE WEARER IS BAD FOR THE WEARER, so a holder of "Chance rolls on your hits are made twice
+				// and the worse result kept" keeps the LOWER draw for it; any other status, the higher. Ruling R1.
 				const bool bComesUp = Action.ApplyStatus != ECataclysmApplyStatus::Chance
 					|| Action.Percent >= 100.0f
-					|| (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < Action.Percent;
+					|| CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer,
+						   Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f),
+						   /*bSuccessIsGoodForTheRoller=*/!StatusIsAnAilmentOfTheTable(Action.StatusName))
+						< Action.Percent;
 				if (bComesUp && ApplyStatusToTheWearer(Action))
 				{
 					NoteTriggerFired(Action);
@@ -11509,11 +11754,16 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				const bool bComesUp = Action.ApplyStatus == ECataclysmApplyStatus::Seconds
 					|| Action.ApplyStatus == ECataclysmApplyStatus::Sized
 					|| Action.Percent >= 100.0f
-					|| (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f))
+					|| CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer,
+						   Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f))
 						< Action.Percent;
 				// APPLIED BY THE AVATAR, as a random damage over time is below.
 				AActor* Applier = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
-				if (bComesUp && ApplyStatusOf(Action, Applier, Other, EventAmount, DealtForAnAilment(EventAmount)))
+				// "Non-critical hits cannot inflict ailments" (D2-4): a status of the ailment table is not laid by a
+				// non-critical hit of a holder's. Stagger and silence are not ailments and are laid as before.
+				const bool bMayLayIt = bHitMayInflictAilments || !StatusIsAnAilmentOfTheTable(Action.StatusName);
+				if (bComesUp && bMayLayIt
+					&& ApplyStatusOf(Action, Applier, Other, EventAmount, DealtForAnAilment(EventAmount)))
 				{
 					NoteTriggerFired(Action);
 				}
@@ -11537,13 +11787,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				// THE CHANCE, where 100 is always. Compared as at most rather than
 				// rolled, because `FRandRange` can return 100 itself.
 				const bool bComesUp = Action.Percent >= 100.0f
-					|| FMath::FRandRange(0.0f, 100.0f) < Action.Percent;
+					|| CataclysmChanceRolls::WorseOfTwo(HitOfTheWearer, FMath::FRandRange(0.0f, 100.0f)) < Action.Percent;
 				// APPLIED BY THE AVATAR, the actor a blow of this character is
 				// credited to, which for the player is the character and not
 				// the player state that owns this component.
 				AActor* Applier = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
 				// A BLEED ONLY WHEN THE BLOW REACHED HEALTH, which is what the event's amount is for a hit.
-				if (bComesUp
+				if (bComesUp && bHitMayInflictAilments
 					&& UCataclysmAilments::ApplyRandomDamageOverTime(Applier, Other,
 						UCataclysmAilments::BlowCanCarryABleed(Other, EventAmount)))
 				{
@@ -11651,8 +11901,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					{
 						bRolledOnAny = true;
 						// A NEGATIVE FIGURE: no blow, so a bleed asks whether the target's shield is down.
-						UCataclysmAilments::RollChancesOn(Chances, Roller, Target, /*DealtToHealth=*/-1.0f,
-														  /*bIsBlunt=*/false, /*bCritical=*/false, /*Skill=*/nullptr);
+						// NOTHING FOR A NON-CRITICAL HIT OF A HOLDER of "Non-critical hits cannot inflict ailments"
+						// (D2-4), and each chance drawn twice for a hit of a holder of "Chance rolls on your hits are
+						// made twice and the worse result kept" (D2-5). The new-code drawbacks' slice 5.
+						if (bHitMayInflictAilments)
+						{
+							UCataclysmAilments::RollChancesOn(Chances, Roller, Target, /*DealtToHealth=*/-1.0f,
+															  /*bIsBlunt=*/false, /*bCritical=*/false, /*Skill=*/nullptr,
+															  /*LaidByAMinion=*/nullptr, /*RolledForAHitOf=*/HitOfTheWearer);
+						}
 					}
 				}
 				if (bRolledOnAny)
@@ -11790,7 +12047,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		}
 		// A ROW WITH A CHANCE ROLLS FIRST, so a failed roll pays nothing and starts no wait (the Death trees' slice
 		// C6b3, 2026-11-25, for Tear Loose).
-		if (!PoolActionChanceComesUp(Action))
+		if (!PoolActionChanceComesUp(Action, HitOfTheWearer))
 		{
 			continue;
 		}
@@ -13382,6 +13639,24 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 		Amount = Action.Percent;
 	}
 
+	// "FOR EACH X": the amount times the scale's count, by the pipeline's own `ScaledValue`, so a scaled pool action
+	// means what a scaled stat means, step and cap included. The new-code drawbacks' slice 3 (2026-12-18). THE READY
+	// SKILLS ARE COUNTED HERE AND NOWHERE ELSE: see `CountSkillsReady`.
+	if (Action.Scale != ECataclysmStatScale::Fixed)
+	{
+		FCataclysmStatConditions State = CurrentConditions();
+		if (Action.Scale == ECataclysmStatScale::PerSkillReady)
+		{
+			State.SkillsReady = CountSkillsReady();
+		}
+		FCataclysmStatModifier PerStep;
+		PerStep.Value = Amount;
+		PerStep.Scale = Action.Scale;
+		PerStep.ScaleStep = Action.ScaleStep;
+		PerStep.ScaleMaxSteps = Action.ScaleMaxSteps;
+		Amount = UCataclysmStatPipeline::ScaledValue(PerStep, State);
+	}
+
 	// A ROW THAT GRANTS CLASS RESOURCE IS GENERATION TOO. Ruled 2026-10-07: the
 	// eighth place the pool is filled, beside the seven in `UCataclysmFervour`.
 	// Only this pool, and only a positive amount -- the helper leaves a row that
@@ -13430,6 +13705,15 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	// AND IT CANNOT KILL. Health floors at one and every other pool at zero. A
 	// percentage of what is currently held cannot reach zero by itself anyway,
 	// which is why the two bases are not the same question.
+	// A DRAIN OF MANA FROM A CHARACTER WHOSE SHIELD PROTECTS ITS MANA comes from the shield first, through the one
+	// helper a cost uses (D1-5 and H2, the new-code drawbacks' slice 4, 2026-12-18). The whole drain is offered, so
+	// the shield is not limited to the mana held; neither pool goes below nought.
+	if (Action.Pool == ManaPoolName && Amount < 0.0f && UCataclysmRegeneration::EnergyShieldProtectsMana(this))
+	{
+		UCataclysmRegeneration::LoseMana(*this, -Amount);
+		return;
+	}
+
 	const float Floor = (Action.Pool == HealthPoolName) ? 1.0f : 0.0f;
 	const float Current = GetNumericAttribute(Held);
 	const float Change = FMath::Max(Floor, Current + Amount) - Current;
@@ -13634,7 +13918,7 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	// THE GADGET RULE (V5g, the owner's second message, 2026-11-25): "no moving unless you don't have enough fervour to
 	// put out another ... then they all move to where you select". ANOTHER GADGET WHENEVER THE POOL CAN HOLD ITS RESERVE;
 	// there is no longer one per slot.
-	if (UCataclysmCommand::HasRoomToReserve(Player, ACataclysmMinion::SkillGadgetReserveFor(Player, Slot)))
+	if (SkillGadgetMayBePlacedNow(Slot))
 	{
 		ACataclysmMinion::PlaceSkillGadget(Player, Slot, At);
 		return true;
@@ -13663,6 +13947,14 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillGadgetSlot(const FGameplayTa
 	SkillGadgetMoveReadyAtSeconds.Add(Slot, Now + FMath::Max(0.0f, Cooldown - PendingGadgetMoveCooldownCut));
 	PendingGadgetMoveCooldownCut = 0.0f;
 	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::SkillGadgetMayBePlacedNow(ECataclysmAbilitySlot Slot) const
+{
+	AActor* Player = GetAvatarActor();
+	return SlotIsASkillGadget(Slot) && !SlotIsASkillTrap(Slot) && IsValid(Player) && IsOwnerActorAuthoritative()
+		&& !UCataclysmSkillEffects::IsDead(Player)
+		&& UCataclysmCommand::HasRoomToReserve(Player, ACataclysmMinion::SkillGadgetReserveFor(Player, Slot));
 }
 
 float UCataclysmAbilitySystemComponent::SkillGadgetMoveSecondsLeft(ECataclysmAbilitySlot Slot) const
@@ -13855,45 +14147,15 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	}
 	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
 
-	// ONLY WHEN THE SLOT'S COOLDOWN IS READY, THE COST CAN BE PAID AND NO LOCK HOLDS THE SKILL (T5): the questions a
-	// press of the skill asks, by the same calls, so a trap is refused exactly when the skill would be. A refused press
-	// places nothing and pays nothing.
-	if (Ability && Info)
-	{
-		// THE BASIC ATTACK IS NEVER LOCKED, as `UCataclysmSkillTemplate::CanActivateAbility` exempts it by name ("Only
-		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
-		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
-		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
-			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
-		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
-		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
-		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
-			|| !Ability->CheckCost(Handle, Info, nullptr))
-		{
-			return true;
-		}
-	}
-
-	// THE BASIC ATTACK'S TRAP, AT MOST ONCE PER SWING INTERVAL ON ONE CLOCK FOR EVERY BASIC TRAP, and only while the
-	// player could swing (ruled 2026-10-21, L2). Its slot has no cooldown and costs nothing, so the questions above pass.
-	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
-	if (bBasicTrap && !BasicSkillTrapMayBePlacedNow())
+	// EVERY QUESTION THE PRESS ASKS BEFORE IT PLACES, in one function that `IsReadyToUse` asks too, so a slot is "ready"
+	// exactly when its press would place a trap (the new-code drawbacks' slice 3, 2026-12-18).
+	if (!SkillTrapMayBePlacedNow(Slot))
 	{
 		return true;
 	}
 
-	// A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16, AT MOST ONCE PER ITS USE TIME, on its own clock
-	// (`SkillTrapUseSeconds`). Its cooldown question above passes every press, so without this a trap went down on each.
+	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
 	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
-	if (bTimedByItsUse)
-	{
-		const float UseSeconds = SkillTrapUseSeconds(*Ability);
-		const float* Last = SkillTrapPlacedAtSeconds.Find(Slot);
-		if (UseSeconds <= 0.0f || (Last && GetWorld()->GetTimeSeconds() < *Last + UseSeconds))
-		{
-			return true;
-		}
-	}
 
 	// AT THE CHARACTER'S FEET (T3).
 	const ACataclysmMinion* Placed = ACataclysmMinion::PlaceSkillTrap(Player, Slot, Player->GetActorLocation());
@@ -13921,6 +14183,67 @@ bool UCataclysmAbilitySystemComponent::PressOfASkillTrapSlot(const FGameplayTag&
 	const FVector At = Placed->GetActorLocation();
 	UCataclysmCombatEvents::NoteSkillUsed(Player, Ability->DisplayedName(), Ability->SkillTagsForStats(), Slot, &At,
 										  /*bHasCooldown=*/Ability->GetBaseCooldown() > 0.0f);
+	return true;
+}
+
+bool UCataclysmAbilitySystemComponent::SkillTrapMayBePlacedNow(ECataclysmAbilitySlot Slot) const
+{
+	// THE SKILL THE SLOT'S KEY WOULD HAVE STARTED, found as the press finds it, by the slot's tag.
+	const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(Slot);
+	FGameplayAbilitySpecHandle Handle;
+	const UCataclysmGameplayAbility* Ability = nullptr;
+	for (const FGameplayAbilitySpec& Spec : ActivatableAbilities.Items)
+	{
+		if (SlotTag.IsValid() && Spec.Ability && Spec.GetDynamicSpecSourceTags().HasTagExact(SlotTag))
+		{
+			Handle = Spec.Handle;
+			Ability = Cast<UCataclysmGameplayAbility>(Spec.GetPrimaryInstance());
+			Ability = Ability ? Ability : Cast<UCataclysmGameplayAbility>(Spec.Ability);
+			break;
+		}
+	}
+	const FGameplayAbilityActorInfo* Info = AbilityActorInfo.Get();
+
+	// ONLY WHEN THE SLOT'S COOLDOWN IS READY, THE COST CAN BE PAID AND NO LOCK HOLDS THE SKILL (T5): the questions a
+	// press of the skill asks, by the same calls, so a trap is refused exactly when the skill would be. A refused press
+	// places nothing and pays nothing.
+	if (Ability && Info)
+	{
+		// THE BASIC ATTACK IS NEVER LOCKED, as `UCataclysmSkillTemplate::CanActivateAbility` exempts it by name ("Only
+		// basic attacks function during this period"), so neither is its trap. Ruled 2026-10-21 (L1).
+		const UCataclysmSkillTemplate* Template = Cast<UCataclysmSkillTemplate>(Ability);
+		const bool bLocked = Template && Slot != ECataclysmAbilitySlot::BasicAttack
+			&& StatForSkill(FName(UCataclysmSkillSlots::LockedStat), Template->SkillTags, 0.0f) > 0.0f;
+		// AND NOT INSIDE THE DELAY BETWEEN TWO USES OF A SKILL WITH CHARGES, which a key's press asks in
+		// `ProcessAbilityInput` (the owner, 2026-12-12) and this press never reaches; `ApplyCooldown` below notes it.
+		if (bLocked || SkillChargeDelaySecondsLeft(Slot) > 0.0f || !Ability->CheckCooldown(Handle, Info, nullptr)
+			|| !Ability->CheckCost(Handle, Info, nullptr))
+		{
+			return false;
+		}
+	}
+
+	// THE BASIC ATTACK'S TRAP, AT MOST ONCE PER SWING INTERVAL ON ONE CLOCK FOR EVERY BASIC TRAP, and only while the
+	// player could swing (ruled 2026-10-21, L2). Its slot has no cooldown and costs nothing, so the questions above pass.
+	const bool bBasicTrap = Slot == ECataclysmAbilitySlot::BasicAttack;
+	if (bBasicTrap && !BasicSkillTrapMayBePlacedNow())
+	{
+		return false;
+	}
+
+	// A SLOT WHOSE SKILL HAS NO COOLDOWN, a Heavy since 2026-12-16, AT MOST ONCE PER ITS USE TIME, on its own clock
+	// (`SkillTrapUseSeconds`). Its cooldown question above passes every press, so without this a trap went down on each.
+	const bool bTimedByItsUse = !bBasicTrap && Ability && Ability->GetBaseCooldown() <= 0.0f;
+	if (bTimedByItsUse)
+	{
+		const float UseSeconds = SkillTrapUseSeconds(*Ability);
+		const float* Last = SkillTrapPlacedAtSeconds.Find(Slot);
+		if (UseSeconds <= 0.0f || (Last && GetWorld()->GetTimeSeconds() < *Last + UseSeconds))
+		{
+			return false;
+		}
+	}
+
 	return true;
 }
 

@@ -95,6 +95,7 @@ from collections.abc import Callable, Mapping, Sequence
 # THE WRITE BACK AND ITS REFUSAL ARE THE PYTHON GUARD HELPER'S, so the two
 # helpers retry a refused restore alike and name what they leave broken alike.
 from prove_guard import FilesLeftBroken, files_left_broken, files_left_broken_error, write_back
+import unreal_lock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 GAME_DIR = REPO_ROOT / "game"
@@ -738,6 +739,7 @@ def build(target: str = DEFAULT_TARGET,
     @param wait      what to call with the seconds to wait; ONLY EVER PASSED BY
                      TESTS, so they do not sleep a minute per case
     """
+    refuse_a_different_engine("build")
     if not BUILD_BATCH_FILE.is_file():
         raise FileNotFoundError(
             f"{BUILD_BATCH_FILE} does not exist. Set UE_ROOT to the engine "
@@ -753,6 +755,55 @@ def build(target: str = DEFAULT_TARGET,
         wait(MUTEX_RETRY_WAIT_SECONDS)
         outcome = run_build_once(target, platform, configuration, timeout)
     return outcome
+
+
+class EngineMismatch(RuntimeError):
+    """This checkout would use a different engine from the one the machine is on."""
+
+
+def engine_version(engine_root: pathlib.Path | None = None) -> str | None:
+    """The engine's `Major.Minor`, such as `5.9`, from its `Engine/Build/Build.version`, or None if unreadable.
+
+    READ FROM THE INSTALL, NOT FROM THE PATH OR THE PROJECT FILE, because the install is what builds: `UE_ROOT` can
+    point anywhere, and the project file's `EngineAssociation` is what the launcher reads, not this module.
+    """
+    root = ENGINE_ROOT if engine_root is None else engine_root
+    try:
+        data = json.loads((root / "Engine" / "Build" / "Build.version").read_text(encoding="utf-8"))
+        return f"{int(data['MajorVersion'])}.{int(data['MinorVersion'])}"
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def engine_refusal(doing: str, marker: str | None, version: str | None,
+                   engine_root: pathlib.Path | None = None) -> str | None:
+    """Why `doing` must not run with this checkout's engine, or None.
+
+    No marker allows everything. A marker and an engine whose version cannot be read refuses, because "I cannot
+    tell" must not let a build on the wrong engine through.
+    """
+    if marker is None:
+        return None
+    if version is not None and version == marker:
+        return None
+    root = ENGINE_ROOT if engine_root is None else engine_root
+    found = f"Unreal Engine {version}" if version is not None else "an engine whose version cannot be read"
+    return (f"Refusing to {doing}: the machine is on Unreal Engine {marker!r} (the engine marker, "
+            f"python tools/unreal_lock.py engine), and this checkout would use {found} at {root}. "
+            "A build on another engine takes another build lock and does not wait for the others. "
+            "Merge origin/development into this branch, then try again.")
+
+
+def refuse_a_different_engine(doing: str) -> None:
+    """Raise `EngineMismatch` when the engine marker names an engine other than `ENGINE_ROOT`'s.
+
+    Called before every build and every editor this module or `run_editor_python.py` starts, and by
+    `package_game.py`. See `unreal_lock.engine_marker_path` for why the marker exists.
+    """
+    reason = engine_refusal(doing, unreal_lock.read_engine_marker(unreal_lock.engine_marker_path()),
+                            engine_version())
+    if reason:
+        raise EngineMismatch(reason)
 
 
 #: What the build prints when the continuous integration runner holds the
@@ -1041,6 +1092,7 @@ def run_automation_tests(prefix: str = "Cataclysm",
     holds the log open (`delete_when_released`, issue #2459); `wait` is passed
     only by tests.
     """
+    refuse_a_different_engine("run the automation tests")
     if not EDITOR_CMD.is_file():
         raise FileNotFoundError(
             f"{EDITOR_CMD} does not exist. Set UE_ROOT to the engine "

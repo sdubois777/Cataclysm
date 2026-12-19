@@ -17,14 +17,52 @@ import compare_crafting_mocks as compare  # noqa: E402
 import crafting_screen_spec as spec  # noqa: E402
 
 
-def screen(shift: int = 0) -> Image.Image:
-    """A 1920 by 1080 dark screen with the mocks' panel frame, moved right and down by `shift` pixels."""
+def screen(shift: int = 0, ground: tuple[int, int] | None = (114, 493)) -> Image.Image:
+    """A 1920 by 1080 dark screen with the mocks' panel frame, moved right and down by `shift` pixels, and a chosen
+    piece's lifted ground from `ground`'s left to its right edge, 22 pixels high, in the pieces column."""
     image = Image.new("RGB", (1920, 1080), compare.rgb(spec.COLOURS["backdrop"]))
     draw = ImageDraw.Draw(image)
     left, top = spec.PANEL_LEFT + shift, spec.PANEL_TOP + shift
     draw.rectangle((left, top, left + spec.PANEL_WIDTH - 1, top + spec.PANEL_HEIGHT - 1),
                    fill=compare.rgb(spec.COLOURS["panel"]), outline=compare.rgb(spec.COLOURS["edge"]), width=2)
+    if ground is not None:
+        draw.rectangle((ground[0], 260, ground[1], 281), fill=compare.rgb(spec.COLOURS["lift"]))
     return image
+
+
+def card_frame_with_text_before_it(frame_x: int, text_x: int | None) -> Image.Image:
+    """A dark screen with the item card's 1-pixel frame at `frame_x`, 300 pixels high round the card probe's row, and,
+    at `text_x`, a mark of the edge colour 9 pixels high on that row: what a grey letter is to the probe."""
+    image = screen()
+    draw = ImageDraw.Draw(image)
+    edge = compare.rgb(spec.COLOURS["edge"])
+    draw.line((frame_x, 250, frame_x, 550), fill=edge)
+    if text_x is not None:
+        draw.rectangle((text_x, 396, text_x + 1, 404), fill=edge)
+    return image
+
+
+def card_frame_at(image: Image.Image):
+    found = compare.measure(image)
+    return found["card frame, left (x)"]
+
+
+def test_a_grey_mark_before_the_frame_is_not_read_as_the_frame() -> None:
+    """The slice 2a false reading: a letter of nearly the edge colour, before the frame on the probe's row, read as the
+    frame. The frame at 522 with a mark at 450 must read 522."""
+    assert card_frame_at(card_frame_with_text_before_it(522, None)) == 522
+    assert card_frame_at(card_frame_with_text_before_it(522, 450)) == 522
+
+
+def test_a_dotted_line_is_not_an_edge() -> None:
+    """CONTROL: the run is what is checked. A frame drawn with every third pixel missing is not found."""
+    image = screen()
+    pixels = image.load()
+    edge = compare.rgb(spec.COLOURS["edge"])
+    for y in range(250, 551):
+        if y % 3:
+            pixels[522, y] = edge
+    assert card_frame_at(image) is None
 
 
 def write_set(folder: pathlib.Path, image: Image.Image, names) -> None:
@@ -67,3 +105,71 @@ def test_a_missing_capture_fails_the_run(tmp_path) -> None:
     assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
                          "--out", str(tmp_path / "out")]) == 1
     assert "4 of 5 tabs compared" in table(tmp_path / "out")
+
+
+def test_the_chosen_ground_is_measured_edge_to_edge(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=(119, 488)), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 0
+    text = table(tmp_path / "out")
+    assert "| chosen piece ground, left (x) | 114 | 119 | +5 px |" in text
+    assert "| chosen piece ground, right (x) | 493 | 488 | -5 px |" in text
+    assert "| chosen piece ground, width | 380 | 370 | -10 px |" in text
+    assert "narrower than the mock's on: no tab" in text
+
+
+def test_a_chosen_ground_centred_and_narrow_fails_the_run(tmp_path) -> None:
+    """The slice 2a window's bug, at its measured edges: every piece a short box in the middle of the column."""
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=(211, 397)), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 1
+    text = table(tmp_path / "out")
+    assert "| chosen piece ground, width | 380 | 187 | FAILS: narrower than 90% of the mock's |" in text
+    assert "narrower than the mock's on: Forge, Enchanter, Jeweler, Dismantle, Learned" in text
+
+
+def test_a_text_s_scattered_lifted_pixels_are_not_read_as_a_ground() -> None:
+    """Run 4's merchant capture: no piece chosen, and the grey note's anti-aliased letters, 88 pixels near the lifted
+    colour between x 128 and 431 on one row, were read as a chosen ground 304 pixels wide."""
+    image = screen(ground=None)
+    draw = ImageDraw.Draw(image)
+    for x in range(128, 432, 3):
+        draw.point((x, 254), fill=compare.rgb(spec.COLOURS["lift"]))
+    draw.point((309, 210), fill=compare.rgb(spec.COLOURS["lift"]))  # and the lone pixel the same capture had
+    assert compare.chosen_ground(image) is None
+
+
+def test_a_ground_with_words_on_it_is_still_read_edge_to_edge() -> None:
+    """The control for the check above: a solid ground whose middle rows carry words is found from its solid rows."""
+    image = screen(ground=(114, 493))
+    draw = ImageDraw.Draw(image)
+    for y in range(266, 276):
+        for x in range(130, 300, 4):
+            draw.point((x, y), fill=compare.rgb(spec.COLOURS["ink"]))
+    assert compare.chosen_ground(image) == (114, 493)
+
+
+def test_a_capture_with_no_chosen_ground_is_said_and_not_failed(tmp_path) -> None:
+    write_set(tmp_path / "mocks", screen(), compare.MOCKS)
+    write_set(tmp_path / "caps", screen(ground=None), [compare.CAPTURE.format(n) for n in range(1, 6)])
+    assert compare.main(["--captures", str(tmp_path / "caps"), "--mocks", str(tmp_path / "mocks"),
+                         "--out", str(tmp_path / "out")]) == 0
+    assert "| chosen piece ground, width | - | - | not found in the capture; not checked |" in table(tmp_path / "out")
+
+
+def test_the_merchant_screen_compares_its_three_tabs_against_its_mocks(tmp_path) -> None:
+    """Crafting slice 5: `--screen merchant` reads the three merchant mocks and `tab_1.png` to `tab_3.png`, names each
+    tab's images after it, and passes with all three compared; a missing third capture fails it."""
+    write_set(tmp_path / "mocks", screen(), compare.MERCHANT_MOCKS)
+    write_set(tmp_path / "caps", screen(shift=2), [compare.CAPTURE.format(n) for n in range(1, 4)])
+    assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
+                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out")]) == 0
+    text = table(tmp_path / "out")
+    assert "# Merchant screen captures against the mocks: 3 of 3 tabs compared" in text
+    assert "## 3. Buy back" in text and "| panel frame, left (x) | 80 | 82 | +2 px |" in text
+    assert (tmp_path / "out" / "3_buy_back_side_by_side.png").is_file()
+    (tmp_path / "caps" / compare.CAPTURE.format(3)).unlink()
+    assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
+                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out2")]) == 1

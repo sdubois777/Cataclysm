@@ -186,10 +186,15 @@ SLICE_F6B = {"Material Conservation", "Resource Management", "Tempting Fate"}
 SLICE_C12 = {"Tool Maintenance", "Limited Knowledge", "Heat Shielding", "Stable Compounds", "Master's Touch",
              "Master Craftsman", "Industrial Speed", "Sovereign's Assembly"}
 #: #2741's crafting group, slices C3 and C4: a forge craft's affixes (2026-11-25, D1 to D4), numbered 14.
-#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them.
-SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials"}
+#: Apprentice Smith and Rough Draft were here until the owner's edit of 2026-12-17 refused them; Apprentice Smith is
+#: back since crafting slice 3 (issue #2919) built the learned affix tiers its text needs, and Rough Draft since empire
+#: tree slices 6 and 7 (2026-12-17) gave its affix the slot of its own its text needs.
+SLICE_C34 = {"Precision Crafting", "Master's Workshop", "Quality Materials", "Apprentice Smith", "Rough Draft"}
 #: #2741's crafting group, slice C6: Ancient Techniques and Residue Protocols (2026-11-25, R1 and R2), numbered 15.
 SLICE_C6 = {"Ancient Techniques", "Residue Protocols"}
+#: Empire tree slices 6 and 7 (2026-12-17): the two nodes that give a craft the chance to make the piece Exalted,
+#: numbered for issue #2897, which held them, as the dismantle nodes are numbered for issue #2848.
+EXALTED_NODES = {"Flawless Production", "Residue Mastery"}
 
 DAY_EFFECTS = {"ResolveDaysAll", "ResolveDaysOutposts", "ResolveDaysPerBranchStep",
                "ResolveDaysBelowTenPercent", "SurgeGapDays", "WalkDaysFewerWhenAlone",
@@ -276,7 +281,7 @@ def test_the_effect_names_agree_with_the_cpp_enum() -> None:
         f"{list(gen.EMPIRE_TREE_EFFECT_KINDS)}; they must be the same names in the same order")
 
 
-def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_f6b_and_c1_to_c6_act() -> None:
+def test_exactly_the_144_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_nodes_f6_to_c6_and_exalted_act() -> None:
     named = set(gen.EMPIRE_TREE_EFFECTS)
     assert len(SLICE_3A) == 31 and len(SLICE_3B) == 7 and len(SLICE_4) == 17 and len(SLICE_5A) == 15
     assert len(SLICE_5B) == 5 and len(SLICE_6A) == 11 and len(SLICE_6B) == 5 and len(SLICE_6C) == 5
@@ -287,8 +292,9 @@ def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert len(SLICE_F6A) == 5
     assert len(SLICE_F6B) == 3
     assert len(SLICE_C12) == 8
-    assert len(SLICE_C34) == 3
+    assert len(SLICE_C34) == 5
     assert len(SLICE_C6) == 2
+    assert len(EXALTED_NODES) == 2
     assert len(SLICE_5_EXPERIENCE) == 2
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
                 | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
@@ -327,9 +333,12 @@ def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
     assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
                 | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
                 | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34) & SLICE_C6
+    assert not (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
+                | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6
+                | SLICE_F6A | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE) & EXALTED_NODES
     built = (SLICE_3A | SLICE_3B | SLICE_4 | SLICE_5A | SLICE_5B | SLICE_6A | SLICE_6B | SLICE_6C | SLICE_6D
              | SLICE_6E | SLICE_7 | SLICE_8 | SLICE_BUILD_DAYS | SLICE_9 | DISMANTLE_NODES | SLICE_F6 | SLICE_F6A
-             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE)
+             | SLICE_F6B | SLICE_C12 | SLICE_C34 | SLICE_C6 | SLICE_5_EXPERIENCE | EXALTED_NODES)
     assert named == built, (
         f"EMPIRE_TREE_EFFECTS names {sorted(named - built)} beyond slice 3 and "
         f"leaves out {sorted(built - named)}")
@@ -363,6 +372,8 @@ def test_exactly_the_140_nodes_of_slices_3a_to_9_the_build_nodes_the_dismantle_n
         "every #2741 crafting slice C3/C4 node is one EMPIRE_TREE_BUILT gives to slice 14")
     assert all(gen.EMPIRE_TREE_BUILT.get(name) == 15 for name in SLICE_C6), (
         "every #2741 crafting slice C6 node is one EMPIRE_TREE_BUILT gives to slice 15")
+    assert all(gen.EMPIRE_TREE_BUILT.get(name) == 2897 for name in EXALTED_NODES), (
+        "every Exalted node is one EMPIRE_TREE_BUILT gives to issue #2897")
 
 
 def test_every_value_is_in_its_own_words(texts) -> None:
@@ -438,7 +449,10 @@ def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
                     # #47 slice F6a: Architectural Synergy's 30%, the owner's
                     # choice of 2026-11-22, "30% (Recommended)" (Q4); Treasury
                     # Synergy's own "(Cap 30%)" (Q7).
-                    "Architectural Synergy": 0.30, "Treasury Synergy": 0.30}, caps
+                    "Architectural Synergy": 0.30, "Treasury Synergy": 0.30,
+                    # Empire tree slices 6 and 7: Residue Mastery's own "(Cap 20%)", on its share of the Exalted chance
+                    # alone, not on Flawless Production's beside it.
+                    "Residue Mastery": 0.20}, caps
     assert "(Capped)" in texts["Reinvestment"]
     assert "(Cap 30%)" in texts["Treasury Synergy"]
     assert "cap 20%" in texts["Venture Capital"]
@@ -448,6 +462,7 @@ def test_the_fifteen_caps_are_the_rulings_and_nothing_else_is_capped(texts) -> N
     assert "15% cap" in texts["Global Vigilance"]
     assert "cap 100%" in texts["Speed Runner"]
     assert "cap 50%" in texts["Efficiency Premium"]
+    assert "(Cap 20%)" in texts["Residue Mastery"]
     assert caps["Temporal Efficiency"] == caps["Efficiency Premium"], (
         "D3 gave Temporal Efficiency the cap Efficiency Premium states; they have come apart")
     assert math.isclose(1.0 - caps["Global Vigilance"], GLOBAL_VIGILANCE_AT_ITS_CAP), (

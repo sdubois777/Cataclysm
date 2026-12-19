@@ -278,7 +278,10 @@ FString UCataclysmCharacterSheetLayout::NameFor(const FString& Stat)
 		{TEXT("max_health"), TEXT("Health")},
 		{TEXT("max_mana"), TEXT("Mana")},
 		{TEXT("max_energy_shield"), TEXT("Energy shield")},
-		{TEXT("class_resource"), TEXT("Class resource")},
+		// "FERVOUR", THE RESOURCE'S NAME ON ITS BAR AND IN THE DESIGN DOCUMENT. Ruled by the coordinating session on
+		// 2026-12-17 under the owner's request: every player-visible "class resource" says Fervour. The stat keeps its
+		// identifier; only the words a player reads change.
+		{TEXT("class_resource"), TEXT("Fervour")},
 
 		{TEXT("health_regen"), TEXT("Health regeneration")},
 		{TEXT("mana_regen"), TEXT("Mana regeneration")},

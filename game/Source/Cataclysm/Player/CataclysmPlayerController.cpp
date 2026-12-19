@@ -780,11 +780,55 @@ bool ACataclysmPlayerController::ApplyThePause()
 	return IsPaused();
 }
 
+bool ACataclysmPlayerController::AutomaticUseIsAllowed(const bool bInADungeon, const bool bPaused,
+													  const bool bAFullScreenIsOpen, const bool bDead,
+													  const bool bStunned)
+{
+	return bInADungeon && !bPaused && !bAFullScreenIsOpen && !bDead && !bStunned;
+}
+
+int32 ACataclysmPlayerController::UseWhatUsesItselfWhenReady(const bool bAllowed)
+{
+	// LET GO OF WHAT THE LAST CALL PRESSED, first and whatever else holds, so no skill is left held down.
+	for (const FGameplayTag& Pressed : SlotsPressedByThemselves)
+	{
+		Input_AbilitySlotReleased(Pressed);
+	}
+	SlotsPressedByThemselves.Reset();
+
+	const UCataclysmAbilitySystemComponent* Abilities = GetCataclysmAbilitySystem();
+	if (!bAllowed || !Abilities)
+	{
+		return 0;
+	}
+	int32 Pressed = 0;
+	for (const ECataclysmAbilitySlot Slot : {ECataclysmAbilitySlot::Movement, ECataclysmAbilitySlot::Ultimate})
+	{
+		if (!Abilities->HoldsTheSlotThatUsesItself(Slot) || !Abilities->IsReadyToUse(Slot))
+		{
+			continue;
+		}
+		const FGameplayTag SlotTag = CataclysmAbilitySlots::Tag(Slot);
+		if (!SlotTag.IsValid())
+		{
+			continue;
+		}
+		Input_AbilitySlotPressed(SlotTag);
+		SlotsPressedByThemselves.Add(SlotTag);
+		++Pressed;
+	}
+	return Pressed;
+}
+
 void ACataclysmPlayerController::PlayerTick(const float DeltaTime)
 {
 	// FIRST, so the frame's input is read with the pause as it now stands: a screen closed by its own button last frame
 	// lets this frame's input act. The header says why every frame.
 	ApplyThePause();
+	// BEFORE THE ENGINE'S TICK, whose input step runs `ProcessAbilityInput`, so a press made here starts its skill this
+	// frame, as a key's does.
+	UseWhatUsesItselfWhenReady(AutomaticUseIsAllowed(IsInADungeon(), IsPaused(), IsAFullScreenOpen(),
+													 UCataclysmSkillEffects::IsDead(GetPawn()), IsPawnStunned()));
 	Super::PlayerTick(DeltaTime);
 }
 
@@ -2065,6 +2109,11 @@ void ACataclysmPlayerController::ToggleMerchant()
 bool ACataclysmPlayerController::IsMerchantOpen() const
 {
 	return MerchantScreen != nullptr && MerchantScreen->IsInViewport();
+}
+
+UCataclysmMerchantWidget* ACataclysmPlayerController::GetMerchantScreen() const
+{
+	return MerchantScreen;
 }
 
 const UCataclysmInputConfig* ACataclysmPlayerController::HoldTheInputConfig()

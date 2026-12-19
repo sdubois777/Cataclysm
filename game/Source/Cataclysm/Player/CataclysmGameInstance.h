@@ -500,6 +500,19 @@ public:
 	static bool AddGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter);
 
 	/**
+	 * Pays an EARNING into the balance `GoldHeldBy` reads: what the playing character's `gold_gain` lets it keep
+	 * (`ACataclysmPlayerState::GoldAfterGain`), through `AddGoldFor`. The merchant's sale, a clear's pay and the day's
+	 * income come here. A REFUND, which gives back gold already paid, goes to `AddGoldFor` and is never reduced: the
+	 * merchant's undo, the forge's, a city upgrade's and a bribe's. Drawbacks slice 2, 2026-12-18: "You gain no gold".
+	 *
+	 * @param OutPaid  what reached the balance: `Gold`, less, or 0
+	 * @return true when the earning was settled, INCLUDING when it paid nothing because the character gains no gold, so
+	 *         a sale still goes through; false, and nothing paid, for an amount of zero or less, no character playing,
+	 *         or a balance `AddGoldFor` refused
+	 */
+	static bool EarnGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter, int64& OutPaid);
+
+	/**
 	 * Takes gold from the balance `GoldHeldBy` reads, and says which record now holds the change. Issue #2742's second
 	 * slice: a city upgrade's price. `AddGoldFor`'s other half.
 	 *
@@ -561,6 +574,41 @@ public:
 	static bool AddGoldSpentAtTheForgeFor(const UObject* WorldContext, double SpentAtTierOne);
 
 	/**
+	 * What the character playing has learned by dismantling, each affix row's known tier (crafting slice 3, issue
+	 * #2919): a Solo Self-Found character's own, on its player state and in its character record, every other
+	 * character's its lethality mode's account record's, as its gold is.
+	 *
+	 * @return false, with nothing learned, where `GoldHeldBy` has no balance
+	 */
+	static bool LearnedAffixTiersBy(const UObject* WorldContext, TMap<FName, int32>& OutLearned);
+
+	/**
+	 * Raises the known tier of the affix row `Affix` to `Tier`, held to 1 to 7; a known tier already as high stays. IT
+	 * DOES NOT WRITE THE RECORD: `bOutIntoTheAccount` says whether the account record changed, so the caller raises
+	 * `AccountChanged`; a Solo Self-Found character's is written with its character record.
+	 *
+	 * @return false where there is no record to learn into
+	 */
+	static bool LearnAffixTierFor(const UObject* WorldContext, FName Affix, int32 Tier, bool& bOutIntoTheAccount);
+
+	/**
+	 * The enchantments the character playing has learned by dismantling, each a benefit row (crafting slice 4, issue
+	 * #2919): kept where `LearnedAffixTiersBy` keeps the affixes, a Solo Self-Found character's its own.
+	 *
+	 * @return false, with nothing learned, where `GoldHeld` has no balance
+	 */
+	static bool LearnedEnchantmentsBy(const UObject* WorldContext, TArray<FName>& OutLearned);
+
+	/**
+	 * Learns the enchantment whose benefit row is `Positive`; one already learned stays as it is. The record is kept
+	 * sorted. IT DOES NOT WRITE THE RECORD, as `LearnAffixTierFor` does not: `bOutIntoTheAccount` says whether the account
+	 * record changed, so the caller raises `AccountChanged`.
+	 *
+	 * @return false where there is no record to learn into
+	 */
+	static bool LearnEnchantmentFor(const UObject* WorldContext, FName Positive, bool& bOutIntoTheAccount);
+
+	/**
 	 * Takes a price the balance cannot cover on credit (D2): THE WHOLE BALANCE, AND THE REST OWED. Only while nothing is
 	 * owed, and only when the rest is no more than `Allowance`. With `bRepaidDaily` -- Sovereign Loans held at the
 	 * purchase (D4) -- a tenth of the debt, rounded up, is saved as the part taken each day. A price the balance covers
@@ -582,7 +630,10 @@ public:
 	 * Adds gold picked up from the floor to the balance `GoldHeldBy` reads, PAYING A DEBT DOWN FIRST (D3): Global
 	 * Credit's own words, "Debt repaid from next gold drops", and the coordinating session's "paid down first by every
 	 * gold pickup". The debt, or `Gold` if less, is paid and the rest goes into the balance, together, so nothing is
-	 * paid that is not picked up. The day's income and a clear's payout are not drops, and go through `AddGoldFor`.
+	 * paid that is not picked up. The day's income and a clear's payout are not drops, and go through `EarnGoldFor`.
+	 *
+	 * A PILE IS AN EARNING (drawbacks slice 2, 2026-12-18): the character's `gold_gain` applies first, so one that gains
+	 * no gold is paid nothing and repays nothing, and this returns true with `OutRepaid` 0: the pile is still taken.
 	 *
 	 * @param OutRepaid  how much of `Gold` paid the debt down
 	 * @return false, and nothing paid or added, for an amount of zero or less or where `GoldHeldBy` has no balance

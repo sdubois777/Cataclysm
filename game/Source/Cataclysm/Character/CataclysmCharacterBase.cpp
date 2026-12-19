@@ -173,6 +173,11 @@ void ACataclysmCharacterBase::RegenerationStep()
 	// wait, or it would stop exactly when it is meant to work.
 	UCataclysmLeech::PayOutStep(this, UCataclysmRegeneration::StepSeconds);
 
+	// AND A HEAL HELD BACK BY "Healing you receive arrives over 4 seconds instead of at once", on the same timer and
+	// for the same reason leech is paid on it: it must not wait for the shield's delay. The new-code drawbacks' slice
+	// 4, 2026-12-18.
+	UCataclysmRegeneration::PayDelayedHealsStep(this, UCataclysmRegeneration::StepSeconds);
+
 	// AND HEALTH OWED FALLS DUE ON THE SAME TIMER. Issue #991. The Masochist's
 	// Deferred Payment node takes part of a skill's health cost three seconds
 	// after the skill is used, and this is the only per-character step that

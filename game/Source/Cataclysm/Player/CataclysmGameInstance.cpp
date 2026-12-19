@@ -15,6 +15,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Misc/DateTime.h"
 #include "Items/CataclysmDropRoll.h"
+#include "Items/CataclysmItem.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayLoopLog.h"
@@ -548,6 +549,35 @@ bool UCataclysmGameInstance::AddGoldFor(const UObject* WorldContext, int64 Gold,
 	return Instance != nullptr && Instance->BankGold(State->GetPartition(), Gold) != nullptr;
 }
 
+bool UCataclysmGameInstance::EarnGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutIntoTheCharacter,
+										 int64& OutPaid)
+{
+	bOutIntoTheCharacter = false;
+	OutPaid = 0;
+	if (Gold <= 0)
+	{
+		return false;
+	}
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+
+	// "YOU GAIN NO GOLD": the earning is settled and pays nothing. True, so a sale still goes through.
+	const int64 Paid = State->GoldAfterGain(Gold);
+	if (Paid <= 0)
+	{
+		return true;
+	}
+	if (!AddGoldFor(WorldContext, Paid, bOutIntoTheCharacter))
+	{
+		return false;
+	}
+	OutPaid = Paid;
+	return true;
+}
+
 bool UCataclysmGameInstance::SpendGoldFor(const UObject* WorldContext, int64 Gold, bool& bOutFromTheCharacter)
 {
 	bOutFromTheCharacter = false;
@@ -723,6 +753,113 @@ bool UCataclysmGameInstance::AddGoldSpentAtTheForgeFor(const UObject* WorldConte
 	return true;
 }
 
+bool UCataclysmGameInstance::LearnedAffixTiersBy(const UObject* WorldContext, TMap<FName, int32>& OutLearned)
+{
+	OutLearned.Reset();
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		OutLearned = State->GetOwnLearnedAffixTiers();
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	OutLearned = Account->LearnedAffixTiers;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnAffixTierFor(const UObject* WorldContext, FName Affix, int32 Tier,
+											   bool& bOutIntoTheAccount)
+{
+	bOutIntoTheAccount = false;
+	ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr || Affix.IsNone())
+	{
+		return false;
+	}
+	const int32 Learned = FMath::Clamp(Tier, 1, UCataclysmItemValues::MaxAffixTier);
+	auto Raise = [Affix, Learned](TMap<FName, int32>& Record)
+	{
+		int32& Known = Record.FindOrAdd(Affix, 0);
+		Known = FMath::Max(Known, Learned);
+	};
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		Raise(State->EditOwnLearnedAffixTiers());
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	Raise(Account->LearnedAffixTiers);
+	bOutIntoTheAccount = true;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnedEnchantmentsBy(const UObject* WorldContext, TArray<FName>& OutLearned)
+{
+	OutLearned.Reset();
+	const ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr)
+	{
+		return false;
+	}
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		OutLearned = State->GetOwnLearnedEnchantments();
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	const UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	OutLearned = Account->LearnedEnchantments;
+	return true;
+}
+
+bool UCataclysmGameInstance::LearnEnchantmentFor(const UObject* WorldContext, FName Positive, bool& bOutIntoTheAccount)
+{
+	bOutIntoTheAccount = false;
+	ACataclysmPlayerState* State = CataclysmGameInstanceGold::PlayingState(WorldContext);
+	if (State == nullptr || Positive.IsNone())
+	{
+		return false;
+	}
+	// Each row once, and the record sorted by its text so a save writes it the same way whatever order it was learned in.
+	auto Learn = [Positive](TArray<FName>& Record)
+	{
+		Record.AddUnique(Positive);
+		Record.Sort(FNameLexicalLess());
+	};
+	if (State->GetPartition().bSoloSelfFound)
+	{
+		Learn(State->EditOwnLearnedEnchantments());
+		return true;
+	}
+	UCataclysmGameInstance* Instance = In(WorldContext);
+	UCataclysmAccountSave* Account = Instance != nullptr ? Instance->AccountFor(State->GetPartition()) : nullptr;
+	if (Account == nullptr)
+	{
+		return false;
+	}
+	Learn(Account->LearnedEnchantments);
+	bOutIntoTheAccount = true;
+	return true;
+}
+
 bool UCataclysmGameInstance::SpendGoldOnCreditFor(const UObject* WorldContext, int64 Price, int64 Allowance,
 												  bool bRepaidDaily, bool& bOutFromTheCharacter, int64& OutOwed)
 {
@@ -806,6 +943,14 @@ bool UCataclysmGameInstance::AddPickedUpGoldFor(const UObject* WorldContext, int
 	if (State == nullptr)
 	{
 		return false;
+	}
+
+	// A PILE IS AN EARNING (drawbacks slice 2): what the character's `gold_gain` keeps, before the debt. One that gains
+	// no gold takes the pile and is paid nothing, and repays nothing, since nothing was gained to repay it with.
+	Gold = State->GoldAfterGain(Gold);
+	if (Gold <= 0)
+	{
+		return true;
 	}
 
 	// THE DEBT FIRST, THEN THE BALANCE, in one place so the two change together (D3).
@@ -967,8 +1112,11 @@ void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext,
 		const FCataclysmEmpireTreeDailyIncome Income = UCataclysmEmpireTree::DailyIncomeFor(
 			EmpireTreePlayerBonusesFor(Paying), UCataclysmEmpireTree::EmpireStateFor(DayRun), Day, Held,
 			UCataclysmDropRoll::GoldScaleFor(DayRun.DifficultyTier));
+		// AN EARNING, so the character's `gold_gain` applies (drawbacks slice 2): one that gains no gold is paid nothing.
 		bool bIntoTheCharacter = false;
-		const bool bPaid = Income.Total() > 0 && AddGoldFor(Paying, Income.Total(), bIntoTheCharacter);
+		int64 IncomePaid = 0;
+		const bool bPaid = Income.Total() > 0 && EarnGoldFor(Paying, Income.Total(), bIntoTheCharacter, IncomePaid)
+			&& IncomePaid > 0;
 
 		// AND SOVEREIGN LOANS' PART OF A DEBT, AFTER THE DAY'S INCOME (slice 6e, D4).
 		bool bRepaidFromTheCharacter = false;
@@ -986,7 +1134,7 @@ void UCataclysmGameInstance::WireTheRunToTheBalance(const UObject* WorldContext,
 		UE_LOG(LogCataclysm, Log, TEXT("Day %d: the empire upgrade tree paid %lld gold (Pax Imperialis %lld, Wealth "
 									   "Interest %lld, Tax Collection %lld, Trade Routes %lld), and %lld of a debt was "
 									   "repaid."),
-			   Day, bPaid ? Income.Total() : 0, Income.Pax, Income.Interest, Income.Tax, Income.Trade, Repaid);
+			   Day, IncomePaid, Income.Pax, Income.Interest, Income.Tax, Income.Trade, Repaid);
 	};
 
 	// AND ECONOMIC BAILOUT'S FEE, all or nothing, with no credit, and the log saying why when it is not paid (V9).

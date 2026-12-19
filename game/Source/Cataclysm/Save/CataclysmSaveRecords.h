@@ -15,6 +15,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "Items/CataclysmMerchant.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecord.h"
@@ -1541,6 +1542,31 @@ public:
 	double GoldSpentAtTheForge = 0.0;
 
 	/**
+	 * WHAT THE MODE'S CHARACTERS HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. Kept beside the gold it is learned with, per lethality partition; a Solo Self-Found character's is in its character record. `UCataclysmGameInstance::LearnedAffixTiersBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
+	 * THE ENCHANTMENTS THE MODE'S CHARACTERS HAVE LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once; a row not named is not learned. A set's rows and the
+	 * drawbacks are never learned. Crafting slice 4, issue #2919: "Learning Recipes by Dismantling" in
+	 * `docs/Cataclysm_GDD_v2.md`. Kept beside `LearnedAffixTiers`, per lethality partition; a Solo Self-Found character's
+	 * is in its character record. `UCataclysmGameInstance::LearnedEnchantmentsBy` reads it.
+	 *
+	 * NO VERSION OF ITS OWN, as `LearnedAffixTiers` has none: a file written before it reads as nothing learned, the
+	 * owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
+
+	/**
 	 * What the partition's empire upgrade tree has bought: each node's points, and which option each centre capstone
 	 * took. Issue #2741 slice 1b. RECORD VERSION 4.
 	 *
@@ -1945,6 +1971,60 @@ public:
 	 */
 	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
 	double GoldSpentAtTheForge = 0.0;
+
+	/**
+	 * WHAT THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each affix row's known tier, 1 to 7, keyed by its row in
+	 * `game/Data/Affixes.csv`; a row not named is not learned. Crafting slice 3, issue #2919: "Learning Recipes by
+	 * Dismantling" in `docs/Cataclysm_GDD_v2.md`. `UCataclysmAccountSave::LearnedAffixTiers` for a character whose gold is its own; `ACataclysmPlayerState::GetOwnLearnedAffixTiers`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN. A file written before it has no such field and reads as nothing learned, which is the owner's
+	 * "Start empty" for old saves, so the record's version is not raised (`docs/Save_System_Design.md` section 5; the
+	 * coordinating session, 2026-12-17).
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TMap<FName, int32> LearnedAffixTiers;
+
+	/**
+	 * THE ENCHANTMENTS THE SOLO SELF-FOUND CHARACTER HAS LEARNED BY DISMANTLING: each a benefit row of
+	 * `game/Data/EnchantmentsPositive.csv`, sorted, each once. Crafting slice 4, issue #2919.
+	 * `UCataclysmAccountSave::LearnedEnchantments` for a character whose gold is its own;
+	 * `ACataclysmPlayerState::GetOwnLearnedEnchantments`. EMPTY AND UNUSED FOR EVERY OTHER CHARACTER.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as nothing learned, the owner's "Start empty".
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FName> LearnedEnchantments;
+
+	/**
+	 * THE MERCHANT'S STOCK FOR THIS CHARACTER, and the tier it was rolled at (0: never rolled). Crafting slice 5.
+	 * `ACataclysmPlayerState::GetMerchantStock`. Every character's, whatever its lethality mode.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as tier 0, no stock yet, and the merchant rolls a first one
+	 * when the screen opens (`UCataclysmMerchant::EnsureStock`), as for a new character.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmMerchantStockPiece> MerchantStock;
+
+	/** See `MerchantStock`. */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 MerchantStockTier = 0;
+
+	/**
+	 * THE SEED THE STOCK WAS ROLLED FROM, so a stock can be rolled again for a test or a reported bug:
+	 * `UCataclysmMerchant::RollStock(MerchantStockTier, FRandomStream(MerchantStockSeed), ...)` gives the same pieces
+	 * while the item tables are unchanged. 0 in a file written before it.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	int32 MerchantStockSeed = 0;
+
+	/**
+	 * THE CHARACTER'S RECENT SALES THE MERCHANT CAN SELL BACK, newest first, at most twelve. Crafting slice 5.
+	 * `ACataclysmPlayerState::GetMerchantBuyBack`. Kept through a quit and a reload, emptied when a walk begins.
+	 *
+	 * NO VERSION OF ITS OWN: a file written before it reads as no recent sales.
+	 */
+	UPROPERTY(SaveGame, BlueprintReadWrite, Category = "Cataclysm|Save")
+	TArray<FCataclysmMerchantSale> MerchantBuyBack;
 
 	/**
 	 * When the save writer last wrote this record, in UTC, as ISO 8601 text; empty in a record written before the

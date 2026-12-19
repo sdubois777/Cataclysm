@@ -168,6 +168,11 @@ public:
 	 */
 	static bool Combine(const UObject* WorldContext, int32 Level, FCataclysmForgeCombine& OutDone, FString& OutReason);
 
+	/** What combining two stones of `Level` would take now, the plan `Combine` runs; and the gem combine's, the plan
+	 *  `CombineGems` runs. Empty plans with no character. Read by the crafting screen's rows (slice 2b). */
+	static FCataclysmForgeCombine CombinePlanFor(const UObject* WorldContext, int32 Level);
+	static FCataclysmForgeGemCombine GemCombinePlanFor(const UObject* WorldContext, FName Gem, ECataclysmRarity Rarity);
+
 	/**
 	 * Combine two carried gems of `Gem` at `Rarity` into one of the next rarity. No cap, no days, no residue, no gold,
 	 * as a stone combine (the owner's ruling of 2026-11-21). Issue #46, slice G6.
@@ -263,26 +268,68 @@ public:
 	//~ Adding a chosen affix, and shifting an affix to another stat. Issue #47, slice F2.
 
 	/**
-	 * What adding the affix `AffixRow` at `Tier` to the item at a target would take now, its roll drawn for the run's day
-	 * (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the affix's place). With no run the draw is
-	 * for day 0 of no mask; the craft itself is then refused.
+	 * What adding the affix `AffixRow` to the item at a target would take now, always at tier 1, its roll drawn for the
+	 * run's day (`UCataclysmForge::AffixCraftSeed` with `DeterministicAffixSalt` and the affix's place), against the known
+	 * tier the character playing has learned for it. With no run the draw is for day 0 of no mask; the craft itself is
+	 * then refused.
 	 */
 	static FCataclysmForgeAffixChange AddAffixPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
-													  FName AffixRow, int32 Tier);
+													  FName AffixRow);
 
 	/** What shifting the affix `Affix` of the item at a target would take now, its new stat drawn for the run's day. */
 	static FCataclysmForgeAffixChange ShiftAffixPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
 														int32 Affix);
 
 	/**
-	 * Add the affix `AffixRow` at `Tier` to the item at a target, carried or worn: Schematic Fragments leave the bag,
-	 * the item gains the affix with the roll drawn for the run's day and is one rarity higher, it carries 5 residue a
-	 * tier, and the days pass. Asks about the threshold as `SocketGem` does.
+	 * Add the learned affix `AffixRow` to the item at a target at tier 1, carried or worn: Schematic Fragments leave the
+	 * bag, the item gains the affix with the roll drawn for the run's day and is one rarity higher, it carries 5 residue,
+	 * and the day passes. Refused for an affix not learned. Asks about the threshold as `SocketGem` does.
 	 */
 	static ECataclysmForgeResult AddAffix(const UObject* WorldContext, const FCataclysmForgeTarget& Target, FName AffixRow,
-										  int32 Tier, bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,
+										  bool bConfirmedPastThreshold, FCataclysmForgeAffixChange& OutDone,
 										  FString& OutMessage,
 		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
+
+	//~ What the character playing has learned by dismantling. Crafting slice 3, issue #2919. Plain functions for the
+	//  forge screen's Learned tab, which shows every affix with its known tier, and for the Forge tab's chosen affix.
+
+	/** Every affix row the character playing has learned, with its known tier; empty with no character. */
+	static TMap<FName, int32> LearnedAffixTiersFor(const UObject* WorldContext);
+
+	/** The known tier of the affix row `AffixRow` for the character playing, 0 to 7; 0 when it is not learned. */
+	static int32 KnownAffixTierFor(const UObject* WorldContext, FName AffixRow);
+
+	/**
+	 * Every affix in `game/Data/Affixes.csv`, in the table's order, each with its name, the item slots it may appear on
+	 * and the known tier the character playing has learned for it, 0 for not learned: what the Learned tab lists.
+	 */
+	static TArray<FCataclysmLearnedAffix> LearnedAffixesFor(const UObject* WorldContext);
+
+	/**
+	 * The affixes the chosen-affix craft may add to `Item`: `UCataclysmForge::AddableAffixesFor`, in its order, only those
+	 * the character playing has learned. What the Forge tab offers.
+	 */
+	static TArray<FName> LearnedAddableAffixesFor(const UObject* WorldContext, const FCataclysmItem& Item);
+
+	//~ What the character playing has learned of enchantments. Crafting slice 4, issue #2919. Plain functions for the
+	//  Learned tab and the Enchanter's chosen enchantment.
+
+	/** Every enchantment benefit row the character playing has learned, sorted; empty with no character. */
+	static TArray<FName> LearnedEnchantmentsFor(const UObject* WorldContext);
+
+	/**
+	 * Every enchantment that can be learned (every benefit row but a set's) in `game/Data/EnchantmentsPositive.csv`, in
+	 * the table's order, each with its sentence, its slot tags, whether it is a skill's or an aura's, and whether the
+	 * character playing has learned it: what the Learned tab lists. How to group or filter it is the screen's.
+	 */
+	static TArray<FCataclysmLearnedEnchantment> LearnedEnchantmentListFor(const UObject* WorldContext);
+
+	/**
+	 * The enchantments the chosen-enchantment craft may put on `Item` for the character playing:
+	 * `UCataclysmForge::ChosenEnchantmentCandidatesFor` with what it has learned and the weapons it holds. What the
+	 * Enchanter offers.
+	 */
+	static TArray<FName> ChosenEnchantmentsFor(const UObject* WorldContext, const FCataclysmItem& Item);
 
 	/**
 	 * Shift the affix `Affix` of the item at a target to the stat drawn for the run's day, keeping its tier and roll: a
@@ -318,6 +365,25 @@ public:
 
 	/** What imprinting an enchantment on the item at a target would take now; nothing is given up. Issue #47. */
 	static FCataclysmForgeEnchantmentWork ImprintPlanFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
+
+	/**
+	 * What imprinting the chosen enchantment `Positive` on the item at a target would take now, against what the
+	 * character playing has learned (crafting slice 4, issue #2919).
+	 */
+	static FCataclysmForgeEnchantmentWork ChosenEnchantmentPlanFor(const UObject* WorldContext,
+																   const FCataclysmForgeTarget& Target, FName Positive);
+
+	/**
+	 * Imprint the chosen, learned enchantment `Positive` on the item at a target, carried or worn: one Aetherial Shard
+	 * leaves the bag, the pair `UCataclysmForge::DrawChosenEnchantment` draws for the run's day (the benefit chosen, the
+	 * drawback drawn) is added in a slot of its own and every affix kept, the item carries 10 more residue, and the days
+	 * pass. Refused for an enchantment not learned or one the piece cannot take, and for what `Imprint` refuses. Asks
+	 * about the threshold as `SocketGem` does. `OutDone.Drawn` is the pair made. Crafting slice 4, issue #2919.
+	 */
+	static ECataclysmForgeResult ImprintChosen(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
+											   FName Positive, bool bConfirmedPastThreshold,
+											   FCataclysmForgeEnchantmentWork& OutDone, FString& OutMessage,
+		const FCataclysmForgeCraftOptions& Options = FCataclysmForgeCraftOptions());
 
 	/** What changing the negative of the enchantment pair `Pair` of the item at a target would take now. Issue #47. */
 	static FCataclysmForgeEnchantmentWork ChangeNegativePlanFor(const UObject* WorldContext,
@@ -356,6 +422,14 @@ public:
 												  int32 Days, int64 CraftGold, const FCataclysmForgeCraftOptions& Options,
 												  const FCataclysmForgePricing& Pricing = FCataclysmForgePricing(),
 												  const FCataclysmForgeCosts& Costs = FCataclysmForgeCosts());
+
+	/**
+	 * The gold a Chaos Stabilizer adds to a craft on the item at `Target`, as the crafting screen's option row shows it
+	 * ("+870"): `UCataclysmForge::OptionsOn` with the Stabilizer alone on, for a craft that adds residue, at the
+	 * piece's residue, with the piece's pricing. Whether the gold is held is not asked: this is the price. None with no
+	 * item there. Crafting screen slice 2b.
+	 */
+	static int64 StabilizerGoldFor(const UObject* WorldContext, const FCataclysmForgeTarget& Target);
 
 	/**
 	 * The empire tree's crafting nodes for a craft on the item at a target whose own material is `CraftMaterial`

@@ -185,9 +185,15 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	float CritMultiplier = 150.0f;
 
 	/**
-	 * Whether this hit is a critical strike whatever the roll, should it land: the attacker holds a Chain Execution
-	 * charge (`UCataclysmAbilitySystemComponent::HoldsNextHitCritical`). The Death trees' slice C4d1 (2026-11-25). An
-	 * evaded hit is never critical, as before: the critical step is after evasion's early return.
+	 * Whether this hit is a critical strike whatever the roll, should it land: the blow says so itself, the echo of a
+	 * critical hit (`FCataclysmHitDelivery::bCertainCritical`, 2026-12-10). An evaded hit is never critical, as before:
+	 * the critical step is after evasion's early return.
+	 *
+	 * NOT A HELD CHARGE, SINCE 2026-12-18. Until then a Chain Execution, Slip, Brim or Twice Answered charge
+	 * (`UCataclysmAbilitySystemComponent::HoldsNextHitCritical`) set this too, and so passed the critical strike ceiling
+	 * that every other chance is held under. The coordinating session's ruling under the owner's rule that players must
+	 * not find exceptions by testing: a cap caps every critical, so a charge now raises the hit's chance to the ceiling
+	 * instead (`bNextHitCriticalChargeHeld`). An echo stays certain: its hit already rolled under the ceiling.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bCertainCritical = false;
@@ -198,6 +204,24 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bCertainByItsDelivery = false;
+
+	/**
+	 * Whether this blow is able to critically strike: not a damage over time tick, and not a blow tagged
+	 * `NoCriticalStrikeTag` (a minion's, retaliation, the echo of a plain hit). Set where the chance is set, in
+	 * `UCataclysmVitalAttributeSet`, and read there again by the spending of a held charge: only a blow able to crit
+	 * spends one (ruled 2026-12-18), so a tick landing while a charge is held leaves it in place.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bAbleToCriticallyStrike = false;
+
+	/**
+	 * Whether the attacker held a "next hit is a critical strike" charge (Chain Execution, Slip, Brim, Twice Answered)
+	 * when this blow was priced, whatever the blow. Ruled 2026-12-18: a held charge raises the chance of a blow able to
+	 * crit to the attacker's critical strike ceiling, so under no cap it is certain as before, under a cap of C it is a
+	 * C% roll, and under a cap of 0 it is never critical; and the first such blow to land spends it, critical or not.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bNextHitCriticalChargeHeld = false;
 
 	/**
 	 * What share of itself this hit keeps if its critical roll fails, as a

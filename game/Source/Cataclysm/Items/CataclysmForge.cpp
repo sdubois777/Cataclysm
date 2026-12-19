@@ -29,6 +29,7 @@ const TCHAR* UCataclysmForge::ChangeSocketTypeOperationRow = TEXT("Operation_Cha
 const TCHAR* UCataclysmForge::AetherialShardRow = TEXT("Material_Aetherial_Shard");
 const TCHAR* UCataclysmForge::RegretEssenceRow = TEXT("Material_Regret_Essence");
 const TCHAR* UCataclysmForge::ImprintOperationRow = TEXT("Operation_Imprint_Enchantment");
+const TCHAR* UCataclysmForge::ChosenEnchantmentOperationRow = TEXT("Operation_Chosen_Enchantment");
 const TCHAR* UCataclysmForge::ChangeNegativeOperationRow = TEXT("Operation_Change_Enchantment_Negative");
 const TCHAR* UCataclysmForge::CorruptedMoteRow = TEXT("Material_Corrupted_Mote");
 const TCHAR* UCataclysmForge::PrimalSparkRow = TEXT("Material_Primal_Spark");
@@ -350,57 +351,28 @@ namespace CataclysmForgeAffixNodes
 		return Chance > 0.0f && Stream.GetFraction() < Chance;
 	}
 
-	/** How many of the item's affixes are prefixes and how many suffixes, by their rows' positions. */
-	void CountSides(const FCataclysmItem& Item, const UDataTable* AffixTable, int32& OutPrefixes, int32& OutSuffixes)
-	{
-		OutPrefixes = 0;
-		OutSuffixes = 0;
-		for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
-		{
-			const FCataclysmAffixRow* Row = AffixTable->FindRow<FCataclysmAffixRow>(
-				Rolled.Affix, TEXT("CataclysmForgeAffixNodes::CountSides"), /*bWarnIfMissing=*/false);
-			if (Row != nullptr && Row->Position.Equals(TEXT("prefix"), ESearchCase::IgnoreCase))
-			{
-				++OutPrefixes;
-			}
-			else if (Row != nullptr && Row->Position.Equals(TEXT("suffix"), ESearchCase::IgnoreCase))
-			{
-				++OutSuffixes;
-			}
-		}
-	}
-
 	/**
-	 * Rough Draft's affix for `Item`, on `Stream`: a side with room (a drop's pick of the two when both have), then one
-	 * of that side's candidates for the slot that is of no stat group the item holds, evenly, as a shift draws one; the
-	 * other side when the first has none. False when no slot is free or nothing can be added.
+	 * Rough Draft's affix for `Item`, on `Stream`: a side at random, then one of that side's candidates for the slot
+	 * that is of no stat group the item holds, evenly; the other side when the first has none. False when the piece
+	 * already has its Rough Draft affix or nothing can be added. Empire tree slices 6 and 7: the affix goes into its
+	 * own slot beside the four, so the four's sides and count do not limit it ("5th" names the slot; the coordinating
+	 * session, 2026-12-17).
 	 */
 	bool RoughDraftAffixFor(const FCataclysmItem& Item, FRandomStream& Stream, const UDataTable* AffixTable,
 							const UDataTable* BaseTable, FCataclysmAffixCandidate& OutDrawn)
 	{
-		if (AffixTable == nullptr || Item.Affixes.Num() >= UCataclysmItemValues::AffixSlotsPerPiece)
+		if (AffixTable == nullptr || Item.HasRoughDraftAffix())
 		{
-			return false; // A FREE AFFIX SLOT OF THE FOUR, as the Deterministic Affix asks.
+			return false; // ONE ROUGH DRAFT AFFIX A PIECE, in its own slot.
 		}
 		const FString Slot = UCataclysmForge::SlotOf(Item, BaseTable);
 		if (Slot.IsEmpty())
 		{
 			return false;
 		}
-		int32 Prefixes = 0;
-		int32 Suffixes = 0;
-		CountSides(Item, AffixTable, Prefixes, Suffixes);
-		TArray<FString> Sides;
-		if (Prefixes < UCataclysmItemValues::PrefixesPerPiece)
-		{
-			Sides.Add(TEXT("prefix"));
-		}
-		if (Suffixes < UCataclysmItemValues::SuffixesPerPiece)
-		{
-			Sides.Add(TEXT("suffix"));
-		}
-		// BOTH HAVE ROOM: A SIDE AT RANDOM, as a drop picks the side of an odd affix (`SplitForADrop`).
-		if (Sides.Num() == 2 && Stream.RandRange(0, 1) == 1)
+		TArray<FString> Sides = { TEXT("prefix"), TEXT("suffix") };
+		// A SIDE AT RANDOM, as a drop picks the side of an odd affix (`SplitForADrop`).
+		if (Stream.RandRange(0, 1) == 1)
 		{
 			Sides.Swap(0, 1);
 		}
@@ -443,8 +415,9 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 {
 	FCataclysmForgeAffixNodesDone Done;
 
-	// ROUGH DRAFT FIRST (D1): one more affix, at the drop's best tier for the run (D2), its roll drawn with the tree's
-	// roll nodes; the piece's rarity follows what it carries (D3), so an enchanted piece keeps its own.
+	// ROUGH DRAFT FIRST (D1): the piece's Rough Draft affix, in its own slot, at the drop's best tier for the run (D2),
+	// its roll a plain draw as a drop's is (empire tree slices 6 and 7). The four affixes, and so the rarity, are
+	// untouched.
 	{
 		const int32 Seed = AffixCraftSeed(Before, RoughDraftSalt, 0, WalkSeedMask, Day);
 		FRandomStream Stream(Seed);
@@ -455,9 +428,10 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 			FCataclysmRolledAffix Added;
 			Added.Affix = Drawn.Affix;
 			Added.Tier = UCataclysmDropRoll::MaxAffixTierOnADrop(DifficultyTier);
-			Added.Roll = Nodes.Rolls.Shape(Stream.FRand(), Seed);
+			Added.Roll = Stream.FRand();
 			Added.DamageTypes = Drawn.DamageTypes;
-			Done.Added = Changed.Affixes.Add(Added);
+			Changed.RoughDraftAffix = Added;
+			Done.bRoughDraft = true;
 			Done.AddedRow = Added.Affix;
 			Done.AddedTier = Added.Tier;
 		}
@@ -487,10 +461,11 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 		}
 	}
 
-	// THEN QUALITY MATERIALS: one regular affix's roll below the top, made the top.
+	// THEN QUALITY MATERIALS: one regular affix's roll below the top, made the top. NOT ON AN EXALTED PIECE, which reads
+	// every affix above its best roll whatever the roll, so the words never claim a change nobody can see.
 	{
 		FRandomStream Stream(AffixCraftSeed(Before, QualityMaterialsSalt, 0, WalkSeedMask, Day));
-		if (CataclysmForgeAffixNodes::Lands(Nodes.RollMaxedChance, Stream))
+		if (!Changed.bExalted && CataclysmForgeAffixNodes::Lands(Nodes.RollMaxedChance, Stream))
 		{
 			TArray<int32> Below;
 			for (int32 Index = 0; Index < Changed.Affixes.Num(); ++Index)
@@ -510,6 +485,17 @@ FCataclysmForgeAffixNodesDone UCataclysmForge::AffixNodesOn(FCataclysmItem& Chan
 			}
 		}
 	}
+
+	// LAST, EXALTED (empire tree slices 6 and 7): a piece that is not Exalted becomes Exalted, so every affix on it,
+	// the Rough Draft affix included, reads its tier's maximum times 1.5 (`UCataclysmItemValues::ExaltedWhole`).
+	{
+		FRandomStream Stream(AffixCraftSeed(Before, ExaltedSalt, 0, WalkSeedMask, Day));
+		if (!Changed.bExalted && CataclysmForgeAffixNodes::Lands(Nodes.ExaltedChance, Stream))
+		{
+			Changed.bExalted = true;
+			Done.bExalted = true;
+		}
+	}
 	return Done;
 }
 
@@ -518,7 +504,7 @@ FString UCataclysmForge::AffixNodesChanceText(const FCataclysmForgeAffixNodes& N
 	TArray<FString> Parts;
 	if (Nodes.AddedChance > 0.0f)
 	{
-		Parts.Add(FString::Printf(TEXT("a %d%% chance of one more affix"),
+		Parts.Add(FString::Printf(TEXT("a %d%% chance of a Rough Draft affix, which no craft can change"),
 								  CataclysmForgeAffixNodes::PercentOf(Nodes.AddedChance)));
 	}
 	if (Nodes.TierRaisedChance > 0.0f)
@@ -530,6 +516,11 @@ FString UCataclysmForge::AffixNodesChanceText(const FCataclysmForgeAffixNodes& N
 	{
 		Parts.Add(FString::Printf(TEXT("a %d%% chance one affix's roll is made its best"),
 								  CataclysmForgeAffixNodes::PercentOf(Nodes.RollMaxedChance)));
+	}
+	if (Nodes.ExaltedChance > 0.0f)
+	{
+		Parts.Add(FString::Printf(TEXT("a %d%% chance the piece becomes Exalted"),
+								  CataclysmForgeAffixNodes::PercentOf(Nodes.ExaltedChance)));
 	}
 	if (Parts.IsEmpty())
 	{
@@ -562,10 +553,10 @@ FString UCataclysmForge::RollsText(const FCataclysmForgeRolls& Rolls)
 FString UCataclysmForge::AffixNodesDoneText(const FCataclysmForgeAffixNodesDone& Done, const UDataTable* AffixTable)
 {
 	TArray<FString> Parts;
-	if (Done.Added != INDEX_NONE)
+	if (Done.bRoughDraft)
 	{
-		Parts.Add(FString::Printf(TEXT("added %s at tier %d"), *AffixNameOf(Done.AddedRow, AffixTable),
-								  Done.AddedTier));
+		Parts.Add(FString::Printf(TEXT("added %s at tier %d as its Rough Draft affix, which no craft can change"),
+								  *AffixNameOf(Done.AddedRow, AffixTable), Done.AddedTier));
 	}
 	if (Done.Raised != INDEX_NONE)
 	{
@@ -576,6 +567,11 @@ FString UCataclysmForge::AffixNodesDoneText(const FCataclysmForgeAffixNodesDone&
 	{
 		Parts.Add(FString::Printf(TEXT("made %s's roll its best, %d to 100 percent"),
 								  *AffixNameOf(Done.MaxedRow, AffixTable), RollPercent(Done.MaxedFromRoll)));
+	}
+	if (Done.bExalted)
+	{
+		Parts.Add(FString::Printf(TEXT("made the piece Exalted, every affix %d%% above its maximum"),
+								  UCataclysmItemValues::ExaltedPercentAbove));
 	}
 	return FString::Join(Parts, TEXT("; "));
 }
@@ -1100,9 +1096,22 @@ FString UCataclysmForge::ItemSeedText(const FCataclysmItem& Item)
 	// WHERE IT ARRIVED (#2848, slice S2), WRITTEN ONLY WHEN KNOWN: an item holding the two fields' defaults, -1 and 0,
 	// writes the text it wrote before they existed, so no seed a test pins moves, and two dropped items that differ only
 	// in them still draw apart.
-	return Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0
+	FString Out = Item.GearLevelAtDrop == -1 && Item.TierAtDrop == 0
 		? Text
 		: Text + FString::Printf(TEXT(";AtDrop=%d:%d"), Item.GearLevelAtDrop, Item.TierAtDrop);
+	// THE ROUGH DRAFT AFFIX AND THE EXALTED MARK (empire tree slices 6 and 7), WRITTEN ONLY WHEN SET, by the same rule:
+	// an item with neither writes the text it wrote before they existed.
+	if (Item.HasRoughDraftAffix())
+	{
+		const FCataclysmRolledAffix& Rough = Item.RoughDraftAffix;
+		Out += FString::Printf(TEXT(";Rough=%s,%d,%.6f,%s"), *Rough.Affix.ToString(), Rough.Tier,
+							   static_cast<double>(Rough.Roll), *Names(Rough.DamageTypes));
+	}
+	if (Item.bExalted)
+	{
+		Out += TEXT(";Exalted=1");
+	}
+	return Out;
 }
 
 int32 UCataclysmForge::AddedSocketSeed(const FCataclysmItem& Item, int32 WalkSeedMask, int32 Day)
@@ -1147,7 +1156,7 @@ FName UCataclysmForge::MaterialFor(ECataclysmForgeAffixCraft Craft)
 FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item, ECataclysmForgeAffixCraft Craft,
 													   int32 Affix, int32 MaterialHeld, int32 DifficultyTier,
 													   int64 GoldHeld,
-	const FCataclysmForgePricing& Pricing)
+	const FCataclysmForgePricing& Pricing, int32 KnownTier)
 {
 	FCataclysmForgeAffixWork Out;
 	Out.Craft = Craft;
@@ -1175,8 +1184,10 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	Out.ToRoll = Rolled.Roll;
 
 	// EACH CRAFT'S ROW: its residue, its base days and its Base Gold, falling back on the constant the sheet's figure
-	// mirrors. An upgrade's residue and days are the affix's tier before it, "10 CR*(Current affix tier)" and
-	// "1(current affix tier)", and its Base Gold the sheet's flat 250 (Q13).
+	// mirrors. An upgrade's residue is the affix's tier before it, "10 CR*(Current affix tier)", and its Base Gold the
+	// sheet's flat 250 (Q13). ITS DAYS ARE THE TIER IT REACHES (crafting slice 3, issue #2919, the coordinating session's
+	// answer to the owner on 2026-12-16): 1 + 2 + ... + 7 = 28 base days for one affix from nothing to tier 7, the shape
+	// of the item level's 55.
 	float Added = 0.0f;
 	int32 BaseDays = 0;
 	int32 BaseGold = 0;
@@ -1192,7 +1203,7 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 		break;
 	case ECataclysmForgeAffixCraft::UpgradeTier:
 		Added = UpgradeAffixTierResiduePerTier * static_cast<float>(Rolled.Tier);
-		BaseDays = Rolled.Tier;
+		BaseDays = Rolled.Tier + 1;
 		BaseGold = BaseGoldOf(UpgradeAffixTierOperationRow, GoldPerCraftDay);
 		Doing = TEXT("Raising an affix's tier");
 		Out.ToTier = Rolled.Tier + 1;
@@ -1210,6 +1221,19 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	Out.Gold = GoldFor(BaseGold, Item.Residue, DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 
+	// AN EXALTED PIECE READS EVERY AFFIX AT ITS TIER'S MAXIMUM TIMES 1.5 WHATEVER ITS ROLL, so a reroll or a perfecting
+	// would spend a material and change nothing anyone can see. Empire tree slices 6 and 7, ruled by the coordinating
+	// session on 2026-12-17 on the owner's text "all rolls to +50 of their max values". Raising a tier still changes
+	// the value.
+	if (Item.bExalted
+		&& (Craft == ECataclysmForgeAffixCraft::RerollValue || Craft == ECataclysmForgeAffixCraft::PerfectRoll))
+	{
+		Out.Refusal = FString::Printf(
+			TEXT("An Exalted piece shows every affix at %d%% above its maximum; %s it would change nothing."),
+			UCataclysmItemValues::ExaltedPercentAbove,
+			Craft == ECataclysmForgeAffixCraft::RerollValue ? TEXT("rerolling") : TEXT("perfecting"));
+		return Out;
+	}
 	// A PERFECTING OF A ROLL AT THE TOP WOULD SPEND A PRIMAL SPARK FOR NOTHING. A JUDGEMENT of this slice, as a socket's
 	// change to its own type is refused.
 	if (Craft == ECataclysmForgeAffixCraft::PerfectRoll && Rolled.Roll >= 1.0f)
@@ -1222,6 +1246,20 @@ FCataclysmForgeAffixWork UCataclysmForge::AffixWorkOf(const FCataclysmItem& Item
 	{
 		Out.ToTier = Rolled.Tier;
 		Out.Refusal = FString::Printf(TEXT("That affix is tier %d, the highest."), Rolled.Tier);
+		return Out;
+	}
+	// NEVER PAST THE TIER LEARNED (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): "The recipes allow you
+	// to craft up to whatever tier you've unlocked". A dropped affix above it keeps its tier and is refused here too.
+	const int32 Known = FMath::Clamp(KnownTier, 0, UCataclysmItemValues::MaxAffixTier);
+	if (Craft == ECataclysmForgeAffixCraft::UpgradeTier && Rolled.Tier + 1 > Known)
+	{
+		Out.Refusal = Known < 1
+			? FString::Printf(TEXT("Raising that affix to tier %d needs tier %d learned, and it is not learned. Dismantling "
+								   "a piece that has it teaches it."),
+							  Rolled.Tier + 1, Rolled.Tier + 1)
+			: FString::Printf(TEXT("Raising that affix to tier %d needs tier %d learned; you know it to tier %d. "
+								   "Dismantling a piece that has it teaches one more tier."),
+							  Rolled.Tier + 1, Rolled.Tier + 1, Known);
 		return Out;
 	}
 	if (Out.MaterialHeld < 1)
@@ -1299,7 +1337,9 @@ FString UCataclysmForge::SlotOf(const FCataclysmItem& Item, const UDataTable* Ba
 void UCataclysmForge::HeldGroupsOf(const FCataclysmItem& Item, const UDataTable* AffixTable, TSet<FString>& OutGroups)
 {
 	OutGroups.Reset();
-	for (const FCataclysmRolledAffix& Rolled : Item.Affixes)
+	// THE ROUGH DRAFT AFFIX TOO (empire tree slices 6 and 7), so no craft adds or shifts in a second affix of its
+	// group.
+	for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())
 	{
 		const FCataclysmAffixRow* Row = AffixTable != nullptr
 			? AffixTable->FindRow<FCataclysmAffixRow>(Rolled.Affix, TEXT("UCataclysmForge::HeldGroupsOf"),
@@ -1361,16 +1401,16 @@ int32 UCataclysmForge::AffixCraftSeed(const FCataclysmItem& Item, int32 Salt, in
 	return CataclysmSeedMix::Mix(OfTheRunAndDay, static_cast<int32>(Crc), Index);
 }
 
-FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Tier,
-																  int32 Seed, const UDataTable* AffixTable,
-																  const UDataTable* BaseTable, int32 FragmentsHeld,
-																  int32 DifficultyTier, int64 GoldHeld,
+FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclysmItem& Item, FName AffixRow, int32 Seed,
+																  const UDataTable* AffixTable, const UDataTable* BaseTable,
+																  int32 FragmentsHeld, int32 DifficultyTier, int64 GoldHeld,
+																  int32 KnownTier,
 	const FCataclysmForgePricing& Pricing, const FCataclysmForgeRolls& Rolls)
 {
 	FCataclysmForgeAffixChange Out;
 	Out.Affix = Item.Affixes.Num();
 	Out.ToRow = AffixRow;
-	Out.Tier = Tier;
+	Out.Tier = AddedAffixTier; // ALWAYS TIER 1 (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16).
 	Out.Material = FName(SchematicFragmentsRow);
 	Out.MaterialHeld = FMath::Max(0, FragmentsHeld);
 	Out.ResidueBefore = Item.Residue;
@@ -1394,11 +1434,6 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 		Out.Refusal = TEXT("That piece holds four affixes.");
 		return Out;
 	}
-	if (Tier < 1 || Tier > UCataclysmItemValues::MaxAffixTier)
-	{
-		Out.Refusal = FString::Printf(TEXT("An affix can be added at tier 1 to %d."), UCataclysmItemValues::MaxAffixTier);
-		return Out;
-	}
 	const FCataclysmAffixRow* Row = AffixTable != nullptr && !AffixRow.IsNone()
 		? AffixTable->FindRow<FCataclysmAffixRow>(AffixRow, TEXT("UCataclysmForge::DeterministicAffixOf"),
 												  /*bWarnIfMissing=*/false)
@@ -1412,8 +1447,8 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	// ADDING AN AFFIX PROMOTES A PIECE WITH NO ENCHANTMENT, by the definition of rarity; with one, the enchantment count
 	// decides and the rarity stays.
 	UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num() + 1, Out.ToRarity);
-	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Tier);
-	Out.Days = DaysFor(Item.Residue, FMath::Min(Tier, DeterministicAffixMaxBaseDays));
+	Out.ResidueAfter = Item.Residue + DeterministicAffixResiduePerTier * static_cast<float>(Out.Tier);
+	Out.Days = DaysFor(Item.Residue, FMath::Min(Out.Tier, DeterministicAffixMaxBaseDays));
 	Out.Gold = GoldFor(BaseGoldOf(DeterministicAffixOperationRow, GoldPerCraftDay), Item.Residue, DifficultyTier);
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 
@@ -1434,6 +1469,14 @@ FCataclysmForgeAffixChange UCataclysmForge::DeterministicAffixOf(const FCataclys
 	}
 	Out.Roll = Rolls.Shape(Stream.FRand(), Seed); // #2741's crafting slice C3: the empire tree's roll nodes.
 
+	// ONLY A LEARNED AFFIX (crafting slice 3, issue #2919, the owner's ruling of 2026-12-16): "The chosen-affix craft
+	// offers learned affixes only, and adds them at tier 1".
+	if (KnownTier < 1)
+	{
+		Out.Refusal = FString::Printf(TEXT("You have not learned %s. Dismantling a piece that has it teaches it."),
+									  *AffixNameOf(AffixRow, AffixTable));
+		return Out;
+	}
 	if (Out.MaterialHeld < 1)
 	{
 		Out.Refusal = TEXT("Adding an affix takes Schematic Fragments; 0 held.");
@@ -1797,6 +1840,17 @@ FString UCataclysmForge::DamageTypeQuestion(const FCataclysmForgeDamageTypeWork&
 	}
 }
 
+namespace CataclysmForgeImprintPieces
+{
+	/**
+	 * WHICH PIECES TAKE AN IMPRINT, random or chosen: the one check `ImprintOf` and `ChosenEnchantmentOf` both call, so
+	 * the two crafts cannot take different pieces (the coordinating session, 2026-12-17, crafting slice 4). Fills the
+	 * rarity before and after and the gear level needed; false with `Out.Refusal` set for a piece refused.
+	 */
+	bool PieceTakesAnImprint(const FCataclysmItem& Item, const UDataTable* GearRarityTable,
+							 FCataclysmForgeEnchantmentWork& Out);
+}
+
 FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& Item, int32 ShardsHeld,
 														  const UDataTable* GearRarityTable, int32 DifficultyTier,
 														  int64 GoldHeld,
@@ -1813,42 +1867,8 @@ FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& 
 	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
 	Out.GoldHeld = FMath::Max<int64>(0, GoldHeld);
 
-	if (Item.Base.IsNone())
+	if (!CataclysmForgeImprintPieces::PieceTakesAnImprint(Item, GearRarityTable, Out))
 	{
-		Out.Refusal = TEXT("There is nothing there to imprint.");
-		return Out;
-	}
-	// FOUR AFFIXES, MASTERFUL AND UP (Q16, kept by the coordinating session's ruling of 2026-12-09, option D2): the
-	// enchantment goes in a slot of its own and nothing is given up, but only a piece holding all four affixes takes
-	// one. A Legendary made before 4+4, with three, takes its fourth affix first. The starting weapon has no rarity.
-	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Out.RarityBefore)
-		|| Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
-	{
-		Out.Refusal = TEXT("Only a piece with four affixes, Masterful or better, takes an imprint.");
-		return Out;
-	}
-	if (Item.EnchantmentCount >= UCataclysmItemValues::EnchantmentSlotsPerPiece)
-	{
-		Out.Refusal = TEXT("That piece holds four enchantments.");
-		return Out;
-	}
-	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount + 1, Item.Affixes.Num(), Out.RarityAfter))
-	{
-		Out.Refusal = TEXT("That piece cannot take another enchantment.");
-		return Out;
-	}
-	// THE RARITY AFTER MUST BE ONE THE PIECE'S GEAR LEVEL REACHES: "Legendary ... Requires gear level 4+", the design's
-	// rarity table. A table that cannot be read refuses rather than reading as no gate.
-	if (GearRarityTable == nullptr)
-	{
-		Out.Refusal = TEXT("The gear rarity table could not be read, so the gear level an imprint needs is not known.");
-		return Out;
-	}
-	Out.GearLevelNeeded = UCataclysmDropRoll::GearLevelGateFor(GearRarityTable, Out.RarityAfter);
-	if (Item.GearLevel < Out.GearLevelNeeded)
-	{
-		Out.Refusal = FString::Printf(TEXT("A %s piece needs gear level %d, and that piece is +%d. Upgrade it first."),
-									  *UCataclysmGems::RarityName(Out.RarityAfter), Out.GearLevelNeeded, Item.GearLevel);
 		return Out;
 	}
 	if (Out.MaterialHeld < 1)
@@ -1863,6 +1883,50 @@ FCataclysmForgeEnchantmentWork UCataclysmForge::ImprintOf(const FCataclysmItem& 
 	}
 	Out.bPossible = true;
 	return Out;
+}
+
+bool CataclysmForgeImprintPieces::PieceTakesAnImprint(const FCataclysmItem& Item, const UDataTable* GearRarityTable,
+													  FCataclysmForgeEnchantmentWork& Out)
+{
+	if (Item.Base.IsNone())
+	{
+		Out.Refusal = TEXT("There is nothing there to imprint.");
+		return false;
+	}
+	// FOUR AFFIXES, MASTERFUL AND UP (Q16, kept by the coordinating session's ruling of 2026-12-09, option D2): the
+	// enchantment goes in a slot of its own and nothing is given up, but only a piece holding all four affixes takes
+	// one. A Legendary made before 4+4, with three, takes its fourth affix first. The starting weapon has no rarity.
+	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount, Item.Affixes.Num(), Out.RarityBefore)
+		|| Item.Affixes.Num() < UCataclysmItemValues::AffixSlotsPerPiece)
+	{
+		Out.Refusal = TEXT("Only a piece with four affixes, Masterful or better, takes an imprint.");
+		return false;
+	}
+	if (Item.EnchantmentCount >= UCataclysmItemValues::EnchantmentSlotsPerPiece)
+	{
+		Out.Refusal = TEXT("That piece holds four enchantments.");
+		return false;
+	}
+	if (!UCataclysmItemValues::RarityOf(Item.EnchantmentCount + 1, Item.Affixes.Num(), Out.RarityAfter))
+	{
+		Out.Refusal = TEXT("That piece cannot take another enchantment.");
+		return false;
+	}
+	// THE RARITY AFTER MUST BE ONE THE PIECE'S GEAR LEVEL REACHES: "Legendary ... Requires gear level 4+", the design's
+	// rarity table. A table that cannot be read refuses rather than reading as no gate.
+	if (GearRarityTable == nullptr)
+	{
+		Out.Refusal = TEXT("The gear rarity table could not be read, so the gear level an imprint needs is not known.");
+		return false;
+	}
+	Out.GearLevelNeeded = UCataclysmDropRoll::GearLevelGateFor(GearRarityTable, Out.RarityAfter);
+	if (Item.GearLevel < Out.GearLevelNeeded)
+	{
+		Out.Refusal = FString::Printf(TEXT("A %s piece needs gear level %d, and that piece is +%d. Upgrade it first."),
+									  *UCataclysmGems::RarityName(Out.RarityAfter), Out.GearLevelNeeded, Item.GearLevel);
+		return false;
+	}
+	return true;
 }
 
 FCataclysmForgeEnchantmentWork UCataclysmForge::ChangeNegativeOf(const FCataclysmItem& Item, int32 Pair,
@@ -1989,6 +2053,111 @@ bool UCataclysmForge::DrawImprint(const FCataclysmItem& Item, const UDataTable* 
 	return true;
 }
 
+TArray<FName> UCataclysmForge::ChosenEnchantmentCandidatesFor(const FCataclysmItem& Item, const TArray<FName>& Learned,
+															   const UDataTable* BaseTable, const UDataTable* PositiveTable,
+															   const TArray<FCataclysmWeaponCarrying>* CrafterWeapons)
+{
+	TArray<FName> Out;
+	const FString Slot = SlotOf(Item, BaseTable);
+	if (Slot.IsEmpty() || PositiveTable == nullptr)
+	{
+		return Out;
+	}
+	// WHAT THE ITEM FAVOURS, as `DrawImprint` asks it: a weapon its own skills, a ring the crafter's held weapons'.
+	const FCataclysmItemBaseRow* BaseRow = BaseTable->FindRow<FCataclysmItemBaseRow>(
+		Item.Base, TEXT("UCataclysmForge::ChosenEnchantmentCandidatesFor"), /*bWarnIfMissing=*/false);
+	const TArray<FCataclysmWeaponCarrying> Favoured = UCataclysmDropRoll::FavouredWeaponsFor(
+		Slot, BaseRow != nullptr ? BaseRow->WeaponType : FString(), Item.DamageTypes, CrafterWeapons);
+	TArray<FName> Rows = Learned;
+	Rows.Sort(FNameLexicalLess());
+	for (const FName Row : Rows)
+	{
+		const FCataclysmEnchantmentRow* Enchantment = PositiveTable->FindRow<FCataclysmEnchantmentRow>(
+			Row, TEXT("UCataclysmForge::ChosenEnchantmentCandidatesFor"), /*bWarnIfMissing=*/false);
+		// LEARNABLE, NOT ON THE PIECE ALREADY, AND ONE A DROP ON THIS PIECE COULD ROLL (weight above 0 here).
+		if (Enchantment == nullptr || !IsLearnableEnchantment(Row, PositiveTable) || Out.Contains(Row)
+			|| Item.Enchantments.ContainsByPredicate([Row](const FCataclysmRolledEnchantment& Pair)
+													 { return Pair.Positive == Row; })
+			|| UCataclysmDropRoll::EnchantmentRowWeightOn(*Enchantment, Slot, &Favoured) <= 0.0f)
+		{
+			continue;
+		}
+		Out.Add(Row);
+	}
+	return Out;
+}
+
+FCataclysmForgeEnchantmentWork UCataclysmForge::ChosenEnchantmentOf(const FCataclysmItem& Item, FName Positive,
+																	const TArray<FName>& Learned,
+																	const TArray<FName>& Offered, int32 ShardsHeld,
+																	const UDataTable* GearRarityTable,
+																	int32 DifficultyTier, int64 GoldHeld,
+	const FCataclysmForgePricing& Pricing)
+{
+	FCataclysmForgeEnchantmentWork Out;
+	Out.bImprint = true;
+	Out.bChosen = true;
+	Out.Chosen = Positive;
+	Out.Material = FName(AetherialShardRow);
+	Out.MaterialHeld = FMath::Max(0, ShardsHeld);
+	Out.ResidueBefore = Item.Residue;
+	Out.ResidueAfter = Item.Residue + ChosenEnchantmentResidue;
+	Out.Days = DaysFor(Item.Residue, ChosenEnchantmentBaseDays);
+	Out.Gold = GoldFor(BaseGoldOf(ChosenEnchantmentOperationRow, BaseGoldFor(ChosenEnchantmentBaseDays)), Item.Residue,
+					   DifficultyTier);
+	Out.Gold = Pricing.Apply(Out.Gold, Out.Material); // #47 slice F6a: the empire tree's forge gold nodes.
+	Out.GoldHeld = FMath::Max<int64>(0, GoldHeld);
+
+	// THE PIECES IMPRINT TAKES, BY THE SAME CHECK (the coordinating session, 2026-12-17).
+	if (!CataclysmForgeImprintPieces::PieceTakesAnImprint(Item, GearRarityTable, Out))
+	{
+		return Out;
+	}
+	if (Positive.IsNone() || !Learned.Contains(Positive))
+	{
+		Out.Refusal = TEXT("That enchantment is not learned. Dismantle a piece that has it.");
+		return Out;
+	}
+	if (!Offered.Contains(Positive))
+	{
+		Out.Refusal = TEXT("That piece cannot take that enchantment.");
+		return Out;
+	}
+	if (Out.MaterialHeld < 1)
+	{
+		Out.Refusal = TEXT("Imprinting a chosen enchantment takes an Aetherial Shard; 0 held.");
+		return Out;
+	}
+	if (Out.GoldHeld < Out.Gold)
+	{
+		Out.Refusal = GoldRefusal(TEXT("Imprinting a chosen enchantment"), Out.Gold, Out.GoldHeld);
+		return Out;
+	}
+	Out.bPossible = true;
+	return Out;
+}
+
+bool UCataclysmForge::DrawChosenEnchantment(const FCataclysmItem& Item, FName Positive, const UDataTable* BaseTable,
+											const UDataTable* PositiveTable, const UDataTable* NegativeTable,
+											int32 WalkSeedMask, int32 Day, FCataclysmRolledEnchantment& OutPair,
+											FRandomStream& OutStream)
+{
+	// SLICE F2'S SLOT AND SEED, its index the pairs the item holds before the craft, as an imprint's.
+	const FString Slot = SlotOf(Item, BaseTable);
+	if (Slot.IsEmpty())
+	{
+		return false;
+	}
+	FRandomStream Stream(AffixCraftSeed(Item, ChosenEnchantmentSalt, Item.Enchantments.Num(), WalkSeedMask, Day));
+	if (!UCataclysmDropRoll::DrawChosenPair(PositiveTable, NegativeTable, Positive, Slot, Item.Enchantments, Stream,
+											OutPair))
+	{
+		return false;
+	}
+	OutStream = Stream;
+	return true;
+}
+
 bool UCataclysmForge::DrawChangedNegative(const FCataclysmItem& Item, int32 Pair, const UDataTable* BaseTable,
 										  const UDataTable* PositiveTable, const UDataTable* NegativeTable,
 										  int32 WalkSeedMask, int32 Day, FCataclysmRolledEnchantment& OutPair)
@@ -2010,6 +2179,13 @@ FString UCataclysmForge::EnchantmentWorkQuestion(const FCataclysmForgeEnchantmen
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
 										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
 										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+	if (Plan.bImprint && Plan.bChosen)
+	{
+		// THE CHOSEN ENCHANTMENT, named (crafting slice 4, issue #2919); its drawback is drawn.
+		return FString::Printf(TEXT("Press again to imprint \"%s\": one Aetherial Shard, %s; the piece becomes %s, keeps "
+									"its four affixes, and the drawback is drawn at random."),
+							   *Named, *Cost, *UCataclysmGems::RarityName(Plan.RarityAfter));
+	}
 	if (Plan.bImprint)
 	{
 		return FString::Printf(TEXT("Press again to imprint an enchantment: one Aetherial Shard, %s; the piece becomes "
@@ -2375,6 +2551,108 @@ int32 UCataclysmForge::DrawWholeAndFraction(float Expected, FRandomStream& Strea
 int32 UCataclysmForge::DismantleStoneTier(const FCataclysmItem& Item, int32 RunTier)
 {
 	return Item.TierAtDrop > 0 ? Item.TierAtDrop : FMath::Max(1, RunTier);
+}
+
+FString UCataclysmForge::TaughtText(const TArray<FCataclysmAffixTaught>& Taught, const UDataTable* AffixTable)
+{
+	TArray<FString> Parts;
+	for (const FCataclysmAffixTaught& Each : Taught)
+	{
+		Parts.Add(FString::Printf(TEXT("%s to tier %d"), *AffixNameOf(Each.Affix, AffixTable), Each.ToTier));
+	}
+	return FString::Join(Parts, TEXT(", "));
+}
+
+int32 UCataclysmForge::KnownTierIn(const TMap<FName, int32>& Learned, FName Affix)
+{
+	const int32* Known = Learned.Find(Affix);
+	return Known != nullptr ? FMath::Clamp(*Known, 0, UCataclysmItemValues::MaxAffixTier) : 0;
+}
+
+int32 UCataclysmForge::TierTaughtByDismantling(int32 KnownTier, int32 AffixTier)
+{
+	// "known tier = max(known + 1, the affix's tier), at most 7" (#2919, recorded 2026-12-17).
+	const int32 Known = FMath::Clamp(KnownTier, 0, UCataclysmItemValues::MaxAffixTier);
+	return FMath::Min(UCataclysmItemValues::MaxAffixTier, FMath::Max(Known + 1, AffixTier));
+}
+
+TArray<FCataclysmAffixTaught> UCataclysmForge::TaughtByDismantling(const FCataclysmItem& Item,
+																	const TMap<FName, int32>& Learned)
+{
+	TArray<FCataclysmAffixTaught> Out;
+	TMap<FName, int32> Now = Learned;
+	// EVERY AFFIX ON THE PIECE, DROPPED OR CRAFTED ALIKE, since a player cannot tell them apart (the coordinating session,
+	// 2026-12-16, under the owner's rule that players must not have to discover exceptions by testing). The Rough Draft
+	// affix too, last, by the same rule (empire tree slices 6 and 7).
+	for (const FCataclysmRolledAffix& Rolled : Item.AffixesThatCount())
+	{
+		if (Rolled.Affix.IsNone())
+		{
+			continue;
+		}
+		const int32 From = KnownTierIn(Now, Rolled.Affix);
+		const int32 To = TierTaughtByDismantling(From, Rolled.Tier);
+		if (To > From)
+		{
+			Now.Add(Rolled.Affix, To);
+			FCataclysmAffixTaught& Taught = Out.AddDefaulted_GetRef();
+			Taught.Affix = Rolled.Affix;
+			Taught.FromTier = From;
+			Taught.ToTier = To;
+		}
+	}
+	return Out;
+}
+
+bool UCataclysmForge::IsLearnableEnchantment(FName Positive, const UDataTable* PositiveTable)
+{
+	const FCataclysmEnchantmentRow* Row = PositiveTable != nullptr && !Positive.IsNone()
+		? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmForge::IsLearnableEnchantment"),
+														   /*bWarnIfMissing=*/false)
+		: nullptr;
+	// "Set enchantments are never learned and stay random only" (#2919, recorded 2026-12-17).
+	return Row != nullptr && UCataclysmDropRoll::EnchantmentSetId(*Row) == 0;
+}
+
+TArray<FName> UCataclysmForge::EnchantmentsTaughtByDismantling(const FCataclysmItem& Item, const TArray<FName>& Learned,
+																const UDataTable* PositiveTable)
+{
+	TArray<FName> Out;
+	// EVERY ENCHANTMENT ON THE PIECE, BY ITS BENEFIT ROW; THE DRAWBACK IS NOT LEARNED (#2919, recorded 2026-12-17).
+	for (const FCataclysmRolledEnchantment& Pair : Item.Enchantments)
+	{
+		if (IsLearnableEnchantment(Pair.Positive, PositiveTable) && !Learned.Contains(Pair.Positive)
+			&& !Out.Contains(Pair.Positive))
+		{
+			Out.Add(Pair.Positive);
+		}
+	}
+	return Out;
+}
+
+FString UCataclysmForge::EnchantmentTextOf(FName Positive, const UDataTable* PositiveTable)
+{
+	const FCataclysmEnchantmentRow* Row = PositiveTable != nullptr && !Positive.IsNone()
+		? PositiveTable->FindRow<FCataclysmEnchantmentRow>(Positive, TEXT("UCataclysmForge::EnchantmentTextOf"),
+														   /*bWarnIfMissing=*/false)
+		: nullptr;
+	return Row != nullptr ? Row->Effect : Positive.ToString();
+}
+
+FString UCataclysmForge::TaughtText(const TArray<FCataclysmAffixTaught>& Taught, const UDataTable* AffixTable,
+									const TArray<FName>& Enchantments, const UDataTable* PositiveTable)
+{
+	TArray<FString> Parts;
+	const FString Affixes = TaughtText(Taught, AffixTable);
+	if (!Affixes.IsEmpty())
+	{
+		Parts.Add(Affixes);
+	}
+	for (const FName Positive : Enchantments)
+	{
+		Parts.Add(FString::Printf(TEXT("the enchantment \"%s\""), *EnchantmentTextOf(Positive, PositiveTable)));
+	}
+	return FString::Join(Parts, TEXT("; "));
 }
 
 void UCataclysmForge::DrawDismantle(FCataclysmForgeDismantle& Plan, const UDataTable* MaterialTierTable, float MagicFind,
