@@ -83,7 +83,9 @@ sentence's 4. Hemlock's pool row stated no range; "within 8 meters" was added an
   seconds and keeps it wherever it goes. Allies that are not minions get none of it** (ruled: "minions only, literally,
   as the ruled sentence says"). The increase is taken back after 8 seconds by a timer that holds its own list of
   the minions and removes it through each one, so it comes off whether or not the skill or the caster is still there
-  (ending the ability clears every timer bound to it, so the timer is bound to none). The figure is made more by the caster's buff-potency and aura-effect rows as the
+  (ending the ability clears every timer bound to it, so the timer is bound to none). **Taking the skill away does not
+  take the increase off early** (ruled by the coordinating session, 2026-12-19: "The sentence says the muster lasts 8
+  seconds, so it lasts 8 seconds"); only the 8 seconds ending, or a second call, takes it off. The figure is made more by the caster's buff-potency and aura-effect rows as the
   standing aura's is, and a minion that refuses buffs from allies gets none. A second call takes the first call's
   buffs back before giving its own (judgement). **Cost and cooldown unchanged** (ruled): 24 mana on use and 10 seconds,
   and with its 8 second duration the aura reserved nothing before.
