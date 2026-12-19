@@ -4720,11 +4720,11 @@ namespace
 	 * also briefly rooted for 0.5-1.5 seconds".
 	 *
 	 * A ROOT IS A PIN WITH NO INCREASE: the target cannot walk and can still
-	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL, which
-	 * `ApplyPin` does not ask for itself: one whose crowd control resistance
-	 * takes a hold to nothing, and one a running skill makes immune. A
-	 * resistance below a hundred does not shorten it, as it does not shorten
-	 * any other pin.
+	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL by
+	 * `ApplyPin` itself, since 2026-12-18, as every pin is: one whose crowd
+	 * control resistance takes a hold to nothing, and one a running skill makes
+	 * immune. A resistance below a hundred does not shorten it, as it does not
+	 * shorten any other pin.
 	 */
 	void CataclysmSkillEffectsRootAfterStagger(AActor* Instigator, AActor* Target)
 	{
@@ -4735,9 +4735,7 @@ namespace
 			? Asking->StatForSkill(FName(UCataclysmSkillEffects::StaggerRootSecondsStat),
 								   FGameplayTagContainer(), 0.0f)
 			: 0.0f;
-		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator)
-			|| UCataclysmSkillEffects::AfterCrowdControlResistance(Target, RootSeconds) <= 0.0f
-			|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator))
 		{
 			return;
 		}
@@ -5752,6 +5750,20 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	UAbilitySystemComponent* Source = UCataclysmTargeting::AbilitySystemOf(Instigator);
 	UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Source || !Defender)
+	{
+		return false;
+	}
+
+	// A TARGET IMMUNE TO A PIN, OR WHOSE CROWD CONTROL RESISTANCE TAKES THE HOLD TO NOTHING, IS NOT PINNED, by
+	// whatever applies the pin: ruled by the coordinating session 2026-12-18, so every pin obeys the checks the root
+	// after a stagger made alone before. The header says why. Immunity is noted as a refused crowd control, as a stun's
+	// is; a resistance below a hundred does not shorten a pin.
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
+		return false;
+	}
+	if (AfterCrowdControlResistance(Target, DurationSeconds) <= 0.0f)
 	{
 		return false;
 	}

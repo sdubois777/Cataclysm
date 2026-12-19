@@ -3187,6 +3187,17 @@ public:
 	 * lets it keep attacking, and `ACataclysmPlayerController` refuses movement
 	 * input and allows skills.
 	 *
+	 * REFUSED BY A TARGET IMMUNE TO A PIN, OR WHOSE CROWD CONTROL RESISTANCE
+	 * TAKES THE HOLD TO NOTHING, whatever applies it: a skill's own pin (Impale,
+	 * Nail Down), the Device wire, the Thicket, the root after a stagger and a
+	 * summon rising at an enemy all come through here. Ruled by the coordinating
+	 * session on 2026-12-18 for consistency, so a player does not find by testing
+	 * that Unyielding stops some pins and not others. Immunity is
+	 * `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")`, which
+	 * `immune_to_crowd_control` answers for every effect; a refusal for immunity
+	 * is noted as a refused crowd control, as a stun's is. A resistance below a
+	 * hundred does not shorten a pin, as before.
+	 *
 	 * A SECOND PIN ON A TARGET ALREADY PINNED AT LEAST AS STRONGLY leaves that
 	 * pin's increase standing and only refreshes how long it runs, never
 	 * shortening it. The project owner ruled on 2026-09-09 that the strongest

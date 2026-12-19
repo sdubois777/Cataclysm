@@ -2,6 +2,47 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+
+### SAID FIRST
+
+- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
+  Unreal window; their figures go in the pull request.
+- **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
+  coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
+  too, and it approved that.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, `feat/war-death-enchantments`) is
+  not removed here**, because that branch was not merged into development when this one began. It does no harm: it
+  asks the same two questions `ApplyPin` now asks. Whichever of the two branches merges second should remove it.
+
+**What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
+`UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
+(`ApplyForcedMovementTo`, which Impale and Nail Down use), the Device wire and the Thicket called it with no other
+check, so a creature with 100% crowd control resistance, such as one with the Unyielding modifier, or one immune to
+crowd control, was still pinned by them. Only the root after a stagger asked `IsImmuneTo(Target, "Pin")` and
+`AfterCrowdControlResistance` first.
+
+**The ruling.** The coordinating session, 2026-12-18, under the owner's rule that players should not have to discover
+exceptions by testing: every pin must check immunity and crowd control resistance the way the root after a stagger
+does. The plan was approved as proposed: both checks move into `ApplyPin`, and the copy in the root after a stagger is
+removed.
+
+**The rule.** `ApplyPin` refuses, before anything is applied:
+- a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
+  `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
+  is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
+- a target whose crowd control resistance takes the hold to nothing (`AfterCrowdControlResistance <= 0`, which is 100).
+
+A resistance below 100 still does not shorten a pin, as before. The pin still takes no damage threshold, no immunity
+window and no boss exemption (issue #1149's judgement is unchanged).
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
+Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
+control resistance (not pinned) and one with 50 (pinned). Every enemy must be struck, so a pin that is not there was
+refused rather than missed.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
 
 ### SAID FIRST
