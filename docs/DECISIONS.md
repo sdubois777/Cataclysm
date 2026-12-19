@@ -6,8 +6,19 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
-  Unreal window; their figures go in the pull request, not here.
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on 375717fe7 (development 3fe858d15 merged in), with
+  two test-file fixes after it; the pull request has every line printed.** The first build failed: the new test file
+  read three private members (`ACataclysmProjectile::SkillTags`, `UCataclysmSummonSkill::RiftLocation` and
+  `StrikeAndRaiseAtTheRift`), 5 errors and none in game code; the tests now read `FiringSkillTags()` and use Shallow
+  Graves aimed at its point. The first narrow run failed 2 of 45, both faults of the tests: a projectile is destroyed
+  when it strikes, so its tags were read after it was gone; and the Effigy's own brain also attacks while the clock
+  runs, so one attack by hand showed two bolts. The tests now read the tags while the projectile flies and count the
+  bolts each attack by hand adds before the clock runs, comparing the damage bolt for bolt. Then: the narrow run
+  (`Cataclysm.WarDeathDelivery.+Cataclysm.StatExemption.`) 45 of 45; the whole run 7902 of 7902, 1464 test saves
+  written and deleted, 0 left behind. Guard proofs (c) Shallow Graves' pin immunity, (d) Bull Rush's reflection and
+  (e) the Effigy's firing are each PROVED; Bladestorm's and Entangle's are not run, under the owner's limit of three
+  per change.
+- **Nobody has played it.**
 - **Two of the five shapes have no shipped precedent that the research found: Bull Rush rebounding off a wall, and
   Entangle tying two enemies together. They are this game's own.** The coordinating session ruled on 2026-12-18 that
   they be recorded so. Some pages could not be read: Last Epoch's refused the fetch and Diablo IV's returned 404.
