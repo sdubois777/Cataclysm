@@ -6145,6 +6145,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	AttackersLit = 0;
 	SecondsHeld = 0;
 	BlowsLaidOn = 0;
+	ThrowsMade = 0;
 	// AND THE CROWS THIS ACTIVATION SENT, AND WHEN THE LAST WENT. Issue #2885, the Death Crossbow draft's C2.
 	CrowsSent = 0;
 	LastCrowAt = -1.0;
@@ -6265,6 +6266,9 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 		}
 	}
 
+	// AND A ROW THAT SETS THE BUFF ON AN ENEMY SETS IT THERE, for the buff's whole time (Hemlock, DTH-FST-P-3).
+	SetOnTheAimedEnemy();
+
 	if (UWorld* World = Self->GetWorld())
 	{
 		// HELD AS AN AURA, IT HAS NO FINISH (DEM-GAX-P-5, 2026-12-19): it holds the Aura slot's reservation from now until
@@ -6366,6 +6370,9 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// damage, then set off where it stands, as the row says (slice WS4c, P19 and P20). Death by a Thousand Cuts' "When the
 	// frenzy ends, any remaining mines detonate simultaneously", a cancel included.
 	EndTheRing();
+	// AND AN ENEMY IT WAS SET ON HOLDS IT NO LONGER (Hemlock, DTH-FST-P-3), however the buff ends.
+	UCataclysmAilments::ClearChanceSetBy(this);
+	SetOnEnemyThisCast.Reset();
 	LastsThisCast = 0.0f;
 
 	// AND THE REPEAT STOPS FOR THE SAME REASON. A looping timer left running
@@ -7433,14 +7440,39 @@ void UCataclysmSelfBuffSkill::NoteBlowLanded(AActor* Target,
 	// displacement rule every pull meets, so Death Grip's second sentence is that rule and needs no key), then the named
 	// effects (`ApplyNamedEffectsTo`). ON WHAT THE BLOW HIT AND NOT ON THE HOLDER, which `ActivateAbility` therefore
 	// grants no effect to. NOT ON A BLOW THAT KILLED, a judgement: a body is neither poisoned nor dragged.
-	if (Params.bEveryBlow && IsValid(Target))
+	//
+	// NOT WHILE THE BUFF IS SET ON AN ENEMY (Hemlock, DTH-FST-P-3): the enemy holds it instead of the holder, and the
+	// blows that land on that enemy roll its ailment through `UCataclysmAilments::AddChancesSetOn`.
+	if (Params.bEveryBlow && IsValid(Target) && !SetOnEnemyThisCast.IsValid())
 	{
 		AActor* Holder = Avatar();
 		if (Holder && Holder != Target && !UCataclysmSkillEffects::IsDead(Target) && !AtNoHealth(Target))
 		{
 			ApplyStatedAilmentTo(Holder, Target, /*DealtToHealth=*/-1.0f, bCritical);
 			ApplyStatedHitMarksTo(Holder, Target);
-			ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f);
+			// A ROW THAT THROWS INSTEAD OF DRAGGING (Death Grip, DTH-WHP-P-6) knocks the enemy back from the holder in
+			// place of the pull, and strikes it once if something solid stops it short; the buff's holds are laid as
+			// before. Only for a buff whose blows pull or drag, which is what "instead" replaces.
+			const float ThrowCm = ThrowsInsteadOfDragCmWithRows();
+			const FString Verbs = ParamsNow().ForcedMovement;
+			const bool bDrags = UCataclysmShapeParamRows::ListHolds(Verbs, TEXT("Pull"))
+				|| UCataclysmShapeParamRows::ListHolds(Verbs, TEXT("Drag"));
+			if (ThrowCm > 0.0f && bDrags)
+			{
+				bool bStoppedShort = false;
+				UCataclysmSkillEffects::ApplyKnockback(Holder, Target, ThrowCm, &bStoppedShort);
+				ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f, /*bDisplacementsReplaced=*/true);
+				if (bStoppedShort)
+				{
+					TGuardValue<float> Impact(Params.WallImpactPercent, ThrownIntoWallPercentWithRows());
+					StrikeTheWallImpact(Holder, Target);
+				}
+				++ThrowsMade;
+			}
+			else
+			{
+				ApplyForcedMovementTo(Holder, Target, /*DamageDealt=*/0.0f);
+			}
 			ApplyNamedEffectsTo(Target);
 			++BlowsLaidOn;
 		}
@@ -7888,6 +7920,67 @@ int32 UCataclysmSelfBuffSkill::RingTrapsStanding() const
 }
 
 const TCHAR* UCataclysmSelfBuffSkill::BuffRingOnAimedEnemyMetresStat = TEXT("buff_ring_on_aimed_enemy_metres");
+const TCHAR* UCataclysmSelfBuffSkill::BuffSetOnEnemyWithinMetresStat = TEXT("buff_set_on_enemy_within_metres");
+const TCHAR* UCataclysmSelfBuffSkill::BlowsThrowInsteadOfDragMetresStat = TEXT("blows_throw_instead_of_drag_metres");
+const TCHAR* UCataclysmSelfBuffSkill::ThrownIntoWallDamagePercentStat = TEXT("thrown_into_wall_damage_percent");
+
+namespace
+{
+	/** A self buff's row stat asked with its own tags, never below nought. */
+	float SelfBuffRowStat(const UCataclysmSelfBuffSkill& Skill, const TCHAR* Stat, const FGameplayTagContainer& Tags)
+	{
+		const UCataclysmAbilitySystemComponent* Mine =
+			Cast<UCataclysmAbilitySystemComponent>(Skill.GetAbilitySystemComponentFromActorInfo());
+		return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(Stat), Tags, 0.0f)) : 0.0f;
+	}
+}
+
+float UCataclysmSelfBuffSkill::SetOnEnemyCmWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Hemlock's tag set.
+	return SelfBuffRowStat(*this, BuffSetOnEnemyWithinMetresStat, SkillTags) * 100.0f;
+}
+
+float UCataclysmSelfBuffSkill::ThrowsInsteadOfDragCmWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Death Grip's tag set.
+	return SelfBuffRowStat(*this, BlowsThrowInsteadOfDragMetresStat, SkillTags) * 100.0f;
+}
+
+float UCataclysmSelfBuffSkill::ThrownIntoWallPercentWithRows() const
+{
+	return SelfBuffRowStat(*this, ThrownIntoWallDamagePercentStat, SkillTags);
+}
+
+void UCataclysmSelfBuffSkill::SetOnTheAimedEnemy()
+{
+	SetOnEnemyThisCast.Reset();
+	const float ReachCm = SetOnEnemyCmWithRows();
+	AActor* Self = Avatar();
+	// ONLY A BUFF THAT LAYS A STATED AILMENT WITH EVERY BLOW, which is what the sentence moves onto the enemy: Hemlock's
+	// "every blow you land while it lasts Poisons what it hits".
+	if (ReachCm <= 0.0f || !Self || !Params.bEveryBlow || Params.Ailment.IsEmpty())
+	{
+		return;
+	}
+	// THE ENEMY NEAREST THE AIM WITHIN REACH OF WHERE THE USE IS CAST, as Death by a Thousand Cuts' ring picks
+	// (`LeaveTrapsInARing`). None in reach: the buff stays the caster's, as it is without the row (ruled 2026-12-19).
+	TArray<AActor*> InReach = UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, CastOrigin(), ReachCm);
+	InReach.RemoveAll([](const AActor* Enemy) { return UCataclysmSkillEffects::IsDead(Enemy); });
+	if (InReach.IsEmpty())
+	{
+		return;
+	}
+	const FVector Aim = AimPoint();
+	InReach.Sort([&Aim](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Aim) < FVector::DistSquared(B.GetActorLocation(), Aim);
+	});
+	SetOnEnemyThisCast = InReach[0];
+	UCataclysmAilments::SetChanceOn(InReach[0], this, Params.Ailment);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was set on %s: every blow that lands on it rolls %s."),
+		   *SkillName, *GetNameSafe(InReach[0]), *Params.Ailment);
+}
 
 float UCataclysmSelfBuffSkill::RingOnAimedEnemyCmWithRows() const
 {
@@ -13610,6 +13703,18 @@ void UCataclysmSummonSkill::ActivateAbility(
 	const bool bSpawnsOverTime =
 		Params.Interval > 0.0f && Params.Duration > 0.0f && World;
 
+	// AND A ROW THAT LETS THE MINIONS OUT BY THE CASTER'S HITS OPENS NOTHING ON THE GROUND (Grave Mouth, DTH-STF-S-6): no
+	// spawn timer, no ground and no strike at the point; only the closing, at the row's `Duration`. The minions come
+	// from `ReleaseAtTheStruck`.
+	bReleasedByHitsThisUse = bSpawnsOverTime && ReleasedByYourHitsWithRows();
+	if (bReleasedByHitsThisUse)
+	{
+		World->GetTimerManager().SetTimer(
+			CollapseTimer, this, &UCataclysmSummonSkill::Collapse,
+			Params.Duration, /*bLoop=*/false);
+		return;
+	}
+
 	if (bSpawnsOverTime)
 	{
 		// AND A ROW THAT STATES ITS OWN DAMAGE STRIKES AS IT RISES, BEFORE ANYTHING RISES (below for every other row).
@@ -13856,6 +13961,34 @@ void UCataclysmSummonSkill::EndAbility(
 					  bWasCancelled);
 }
 
+const TCHAR* UCataclysmSummonSkill::SummonReleasedByYourHitsStat = TEXT("summon_released_by_your_hits");
+
+bool UCataclysmSummonSkill::ReleasedByYourHitsWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Grave Mouth's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(SummonReleasedByYourHitsStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmSummonSkill::ReleaseAtTheStruck(AActor* Struck)
+{
+	if (!bReleasedByHitsThisUse || !IsValid(Struck))
+	{
+		return;
+	}
+	// THE SAME TOTAL THE TIMER STOPS AT (`SpawnTick`): the row's `MaxActive` made by this use, "up to 8", which is the
+	// skill's own "8 in all".
+	const int32 Cap = Params.MaxActive;
+	if (Cap > 0 && Minions.Num() >= Cap)
+	{
+		return;
+	}
+	// AT THE FEET OF THE ENEMY STRUCK, for this one minion only, as Shallow Graves raises its husks (`RisesThere`).
+	TGuardValue<FVector> RisesThere(RiftLocation, Struck->GetActorLocation());
+	SummonOne();
+}
+
 void UCataclysmSummonSkill::SpawnTick()
 {
 	// "Spawns a lesser imp every 2 seconds to a maximum of 5." The maximum is a
@@ -13938,6 +14071,8 @@ void UCataclysmSummonSkill::Collapse()
 		}
 	}
 	Minions.Reset();
+	// AND THE CASTER'S HITS LET NOTHING MORE OUT (Grave Mouth, DTH-STF-S-6): the use has closed.
+	bReleasedByHitsThisUse = false;
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
@@ -14068,6 +14203,15 @@ void UCataclysmAuraSkill::ActivateAbility(
 	// auras LIVE, as Fervour reserves are". Out of health, the same number, for a character whose mana pool became
 	// health (Water to Blood), as every cost of theirs is.
 	bTookAReservation = false;
+	// A ROW THAT MAKES A TIMED AURA ONE CALL (Grave Muster, DTH-GS-P-6) CALLS ONCE AND ENDS: no reservation, no pulse
+	// and no finish timer. Only a timed aura, which reserves nothing, so nothing taken above needs giving back.
+	if (Params.Duration > 0.0f && BecomesOneCallWithRows())
+	{
+		CarryTheCall();
+		EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+		return;
+	}
+
 	if (Reserves(ActorInfo ? ActorInfo->AbilitySystemComponent.Get() : nullptr))
 	{
 		if (UCataclysmAbilitySystemComponent* Reserving = Cast<UCataclysmAbilitySystemComponent>(
@@ -14915,6 +15059,123 @@ int32 UCataclysmAuraSkill::BurnPassesOnDeathCount() const
 	return FMath::Max(1, FMath::FloorToInt(Stated + KINDA_SMALL_NUMBER));
 }
 
+const TCHAR* UCataclysmAuraSkill::AuraBecomesOneCallStat = TEXT("aura_becomes_one_call");
+
+bool UCataclysmAuraSkill::BecomesOneCallWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Grave Muster's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(AuraBecomesOneCallStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmAuraSkill::CarryTheCall()
+{
+	AActor* Self = Avatar();
+	UWorld* World = Self ? Self->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	// A CALL MADE AGAIN BEFORE THE LAST ONE'S INCREASE RAN OUT REPLACES IT, so a minion never carries two.
+	LetTheCarriedGo();
+
+	// THE ENEMIES IN THE RADIUS, ONCE, at the row's figure for the row's seconds, through the aura's own named effects.
+	{
+		TGuardValue<float> Stronger(Params.EffectMagnitude, OneCallEffectPercent);
+		TGuardValue<float> ForSeconds(Params.EffectDuration, OneCallEffectSeconds);
+		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Self, Self->GetActorLocation(),
+																		ScaledRadiusCm()))
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				ApplyNamedEffectsTo(Enemy);
+			}
+		}
+	}
+
+	// AND THE CASTER'S MINIONS IN IT, each given the aura's ally increase as `HelpAlliesInside` gives it (the same
+	// bucket, source and figure), but held for the skill's `Duration` wherever the minion goes.
+	const float Figure = Params.AllyIncreasedDamage;
+	if (Figure > 0.0f)
+	{
+		for (AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(World, Self, Self->GetActorLocation(),
+																	 ScaledRadiusCm()))
+		{
+			const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Ally);
+			if (!Minion || UCataclysmSkillEffects::IsDead(Ally)
+				|| UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(Ally))
+			{
+				continue;
+			}
+			UCataclysmAbilitySystemComponent* Abilities =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally));
+			if (!Abilities)
+			{
+				continue;
+			}
+			FCataclysmStatModifier Modifier;
+			Modifier.Bucket = ECataclysmStatBucket::Increased;
+			Modifier.Source = ECataclysmModifierSource::SkillBuff;
+			Modifier.Value = UCataclysmSelfBuffSkill::MorePotent(Self, SkillTags, MoreEffective(Figure));
+			if (const int32 Handle = Abilities->AddStatModifier(Modifier); Handle != 0)
+			{
+				CarriedByMinions.Add(Ally, Handle);
+			}
+		}
+	}
+	if (!CarriedByMinions.IsEmpty())
+	{
+		// BOUND TO NO OBJECT, AND TAKING THE INCREASE BACK WITHOUT THIS SKILL. The call ends the ability at once, and
+		// `UGameplayAbility::EndAbility` clears every timer bound to the ability while the console variable
+		// `AbilitySystem.ClearAbilityTimers` is on, which it is by default. Bound to the ability, the increase was never
+		// taken back: the window's first run of `Cataclysm.GraveCalls.` found the minion still carrying it at 8.3 s.
+		// Bound to the caster's body it would be lost if that body went first, and removal through this skill would
+		// be lost if the ability were taken away (another skill put in its slot) within the 8 seconds. So the timer
+		// keeps its own copy of each minion and handle and removes them through the minion's own ability system; a
+		// minion already gone has nothing to remove. When the skill is still here, its record is emptied too. A second
+		// call clears this handle first (`LetTheCarriedGo`), so nothing is removed twice.
+		TArray<TPair<TWeakObjectPtr<AActor>, int32>> Given = CarriedByMinions.Array();
+		World->GetTimerManager().SetTimer(
+			CarriedTimer,
+			FTimerDelegate::CreateLambda([WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this), Given]()
+			{
+				for (const TPair<TWeakObjectPtr<AActor>, int32>& Carried : Given)
+				{
+					if (UCataclysmAbilitySystemComponent* Abilities = Cast<UCataclysmAbilitySystemComponent>(
+							UCataclysmTargeting::AbilitySystemOf(Carried.Key.Get())))
+					{
+						Abilities->RemoveStatModifier(Carried.Value);
+					}
+				}
+				if (UCataclysmAuraSkill* Skill = WeakSkill.Get())
+				{
+					Skill->CarriedByMinions.Reset();
+				}
+			}),
+			Params.Duration, /*bLoop=*/false);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was called once: %d minions carry its increase for %.1f s."),
+		   *SkillName, CarriedByMinions.Num(), Params.Duration);
+}
+
+void UCataclysmAuraSkill::LetTheCarriedGo()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(CarriedTimer);
+	}
+	for (const TPair<TWeakObjectPtr<AActor>, int32>& Carried : CarriedByMinions)
+	{
+		if (UCataclysmAbilitySystemComponent* Abilities = Cast<UCataclysmAbilitySystemComponent>(
+				UCataclysmTargeting::AbilitySystemOf(Carried.Key.Get())))
+		{
+			Abilities->RemoveStatModifier(Carried.Value);
+		}
+	}
+	CarriedByMinions.Reset();
+}
+
 void UCataclysmAuraSkill::StopHelpingEveryone()
 {
 	for (const TPair<TWeakObjectPtr<AActor>, int32>& Helped : HelpedAllies)
@@ -15009,6 +15270,19 @@ void UCataclysmAuraSkill::EndAbility(
 // ==========================================================================
 
 const TCHAR* UCataclysmDebuffSkill::DebuffTiesToNearestMetresStat = TEXT("debuff_ties_to_nearest_metres");
+const TCHAR* UCataclysmDebuffSkill::DebuffSignedOnWithinMetresStat = TEXT("debuff_signed_on_within_metres");
+
+float UCataclysmDebuffSkill::SignedOnWithinCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Death Warrant's tag set. Scaled by the area of effect, as the
+	// skill's own radius is (`ScaledRadiusCm`), so an increase widens the row's circle as it widens the skill's.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(DebuffSignedOnWithinMetresStat), SkillTags, 0.0f)) * 100.0f
+			* AreaOfEffectMultiplier()
+		: 0.0f;
+}
 
 float UCataclysmDebuffSkill::TiesToNearestCm() const
 {
@@ -15100,7 +15374,9 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		// and not the aim itself: a circle at the aim took nobody when the cursor was a metre off an enemy, and with no
 		// cursor at all (#1529, above). Ruled by the coordinating session on 2026-12-04, as a judgement; see
 		// `docs/DECISIONS.md`. A row stating no radius, and every row taking one, is unchanged.
-		const float RadiusCm = ScaledRadiusCm();
+		// AT LEAST A ROW'S RADIUS, Death Warrant's DTH-SW-S-2 (`SignedOnWithinCm`): the larger of the two, so a row never
+		// narrows a skill that states a wider one.
+		const float RadiusCm = FMath::Max(ScaledRadiusCm(), SignedOnWithinCm());
 		if (RadiusCm > 0.0f && InRange.Num() > 1)
 		{
 			const FVector First = InRange[0]->GetActorLocation();

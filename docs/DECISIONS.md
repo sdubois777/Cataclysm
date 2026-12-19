@@ -124,6 +124,162 @@ set-up assert. The predictions are re-registered before the window, now that the
 
 ---
 
+## 2026-12-19 — Death skill enchantments, the third delivery batch: Grave Mouth's wisps come out of your hits, Death Warrant is signed on a group, Hemlock is set on an enemy every attacker feeds, Death Grip throws instead of dragging, and Grave Muster becomes one call; built in code with their workbook rows waiting
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development d257bd1c4, before development
+  2d4c877ef (Demonic's fifth batch) was merged in; that merge was not compiled again here.** The first narrow run
+  (`Cataclysm.GraveCalls.+Cataclysm.StatExemption.`) failed 1 of 43, a fault of the code: Grave Muster's one call
+  ended its ability at once, and `UGameplayAbility::EndAbility` clears every timer bound to the ability, so the timer
+  that takes the carried increase back never fired and a minion kept the 25% for good. The timer was bound to the
+  caster's body and the run below passed. **After the window, by source only, the removal was made independent of the
+  skill and of the caster** (asked by the coordinating session): the ability object can be gone within the 8 seconds
+  (another skill put in its slot) and so can the caster's body, and either would have left the increase on for good.
+  The timer is now bound to no object, holds the minions by weak pointer, and removes each minion's increase through
+  that minion's own ability system. The Grave Muster test gained a lane for it: the skill taken away at 1.1 s, and one
+  of the two minions destroyed at 3 s. A short window to run it (build, then `Cataclysm.GraveCalls.` only) **failed at
+  the build**, a fault of the test file: `CataclysmGraveCallsTests.cpp` had its `using namespace` at file scope, and the
+  unity build, grouped differently since Demonic batch 5 merged, carried it into the Ground tests after it, where `M`
+  and `SystemOf` became ambiguous (118 errors). The directive is now inside each test. A second short window then
+  printed `Build: Succeeded - 5 actions, 1 file compiled`, `Tests: 6 tests performed, 6 succeeded, 0 failed` and `Test
+  saves: 0 written and deleted, 0 left behind`. No guard proof and no whole run for it: the source change is inside one
+  function that group's tests cover. The pull request's runner compile is the only build of the full tree with the
+  final files. The runs below are of the earlier build.
+  Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
+  the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
+  failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
+  0 left behind. Death Warrant and Death Grip have no proof, under the owner's limit of three per change.
+- **Nobody has played it.**
+- **Four of the five shapes have a shipped precedent and one does not.** A minion released by the player's own hits, a
+  curse on an area, a mark on one enemy that changes what every hit on it does, and a one-time cast that gives minions a
+  timed buff are all in Path of Exile. Damage for an enemy knocked into a wall was found only as something Path of
+  Exile 2 removed, so keeping it here is a judgement.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; the workbook is held by
+  another batch. Each Status cell in `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The third batch of skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session
+proposed five rows from Death's pool for skills with no built enchantment, each checked against every built row for a
+repeat; the coordinating session accepted all five on 2026-12-19 and ruled the points marked "ruled" below. The tests
+give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim (ruled) | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-STF-S-6 | Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each of your hits lets a wisp out at the enemy struck, up to 8 | `summon_released_by_your_hits` | 1 | `Item.Weapon.Staff, Element.Death, Slot.Special` |
+| DTH-SW-S-2 | Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | `debuff_signed_on_within_metres`, and the skill-shape stat `shape_max_targets` on the same row | 4, and 3 | `Item.Weapon.Sword, Element.Death, Slot.Special` |
+| DTH-FST-P-3 | Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it | `buff_set_on_enemy_within_metres` | 8 | `Item.Weapon.Fist, Element.Death, Slot.Support` |
+| DTH-WHP-P-6 | While Death Grip lasts, your blows throw what they hit 1 meter away instead, each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or obstacle takes 100% weapon damage | `blows_throw_instead_of_drag_metres` and `thrown_into_wall_damage_percent` | 1 and 100 | `Item.Weapon.Whip, Element.Death, Slot.Support` |
+| DTH-GS-P-6 | Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4 seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes | `aura_becomes_one_call` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Support` |
+
+Each stat is flat, asked with the skill's own tags, and adds when two rows give it; `summon_released_by_your_hits` and
+`aura_becomes_one_call` are a yes when above nought. Death Warrant states `MaxTargets=1`, so a flat 3 gives the
+sentence's 4. Hemlock's pool row stated no range; "within 8 meters" was added and ruled, 8 being Living Pyre's.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and the coordinating session accepted it.
+
+- **Grave Mouth (DTH-STF-S-6).** The use lays no ground and its timer lets nothing out. For its 4 seconds each landed
+  blow of the caster's (`UCataclysmSkillTemplate::NoteBlowLanded`) lets one wisp out at the feet of the enemy struck,
+  so 3 enemies struck by one blow let 3 out (ruled). **The 8 is a total the use makes, not a count alive at once**: the
+  cap reads the use's own list of minions, which the timer's cap also reads and which nothing empties until the use
+  closes. The building session first wrote "8 at once" in its plan; the code it read says a total, and the timer
+  without the row has always stopped at a total. The close bursts the wisps as it does without the row, as one group,
+  so an enemy in two bursts takes one unless the skill can shotgun (ruled: no new code). Cost, cooldown and Fervour
+  reserve unchanged.
+- **Death Warrant (DTH-SW-S-2).** The skill's own 1.5 m around the enemy nearest the aim becomes the row's 4 m
+  (widened by area of effect, as the 1.5 m is), and its one target becomes four: that enemy and the three nearest it.
+  Each holds its own warrant, which passes on at its death as one does, to the nearest enemy within 10 m.
+- **Hemlock (DTH-FST-P-3).** At the cast, Hemlock is set on the living enemy nearest the aim within 8 m of the caster.
+  For its 6 seconds every landed blow on that enemy rolls 100% Poison chance on it, whoever deals it (ruled: "from you,
+  your minions or your allies"), and the Poison is priced as that striker's own, from that blow (judgement). The
+  caster's blows on other enemies lay nothing from Hemlock. **With no enemy in reach Hemlock stays the caster's buff
+  and does exactly what it does without the row** (ruled: the skill must still act). Wiring, checked before building
+  (ruled): `UCataclysmAilments::RollOnLandedBlow` runs for every landed blow that is not damage over time, the
+  caster's, an ally's and a minion's alike; a minion with damage of its own rolls its chances in `ACataclysmMinion`
+  rather than there, so the 100% is added in that one place for such a minion and in `RollOnLandedBlow` for every other
+  striker, and no blow rolls it twice.
+- **Death Grip (DTH-WHP-P-6).** Each landed blow while Death Grip lasts knocks the enemy 1 m directly away from the
+  caster instead of dragging it (judgement: the direction). The halving is the game's shared rule for any displacement
+  within 5 seconds of the last on the same enemy, so the throw keeps it, as the drag did (ruled). An enemy stopped short
+  by a wall, a pillar, another body that blocks or ground rising too steeply takes one 100% weapon damage hit
+  (ruled: "wall or obstacle", verbatim, as Haymaker's). That hit is dealt through `ApplyHit`, so it does not count as a
+  blow and cannot throw again. The drag's other riders, its stated ailment, marks and named effects, are laid as before.
+- **Grave Muster (DTH-GS-P-6).** The use ends at once. Every living enemy within 8 m (widened by area of effect) is
+  Crippled 40% for 4 seconds, once. **Every minion of the caster's within 8 m is given the 25% increased damage for 8
+  seconds and keeps it wherever it goes. Allies that are not minions get none of it** (ruled: "minions only, literally,
+  as the ruled sentence says"). The increase is taken back after 8 seconds by a timer that holds its own list of
+  the minions and removes it through each one, so it comes off whether or not the skill or the caster is still there
+  (ending the ability clears every timer bound to it, so the timer is bound to none). **Taking the skill away does not
+  take the increase off early** (ruled by the coordinating session, 2026-12-19: "The sentence says the muster lasts 8
+  seconds, so it lasts 8 seconds"); only the 8 seconds ending, or a second call, takes it off. The figure is made more by the caster's buff-potency and aura-effect rows as the
+  standing aura's is, and a minion that refuses buffs from allies gets none. A second call takes the first call's
+  buffs back before giving its own (judgement). **Cost and cooldown unchanged** (ruled): 24 mana on use and 10 seconds,
+  and with its 8 second duration the aura reserved nothing before.
+
+**The rows reworded by ruling, each written into the pool verbatim.**
+
+| Pool ID | Sentence now |
+|---|---|
+| DTH-WHP-P-1 | While Death Grip lasts, every enemy within 4 meters of the one you hit is dragged or thrown with it, half as far |
+| DTH-WHP-P-2 | While Death Grip lasts, an enemy your blows move to within 1.5 meters of you is Pinned there until Death Grip ends |
+| DTH-WHP-P-4 | While Death Grip lasts, an enemy dragged or thrown into another enemy deals 50% weapon damage to both |
+| DTH-WHP-P-5 | While Death Grip lasts, repeat drags or throws on an enemy do not go half as far; instead each one rolls 100% Necrosis chance on it |
+| DTH-GS-P-3 | When your Grave Muster ends, every minion of yours holding its damage increase explodes |
+| DTH-GS-P-4 | Your minions holding Grave Muster's damage increase turn every enemy within 3 meters of them on themselves; Bosses are not fooled |
+
+DTH-GS-P-2 is unchanged: the one Duration drives the carried buff. **Locked out** (ruled), each Status cell saying so:
+DTH-WHP-P-3 (both it and the throw set where Death Grip's blows move what they hit), DTH-GS-P-5 and DTH-GS-P-7 (a
+one-time call has no running aura to widen or hold). DTH-GS-P-1 stays out as a repeat of batch 2's DTH-ALL-A-4. The
+proposal also named three more; the coordinating session ruled the test for them: lock only a row that cannot work
+alongside the picked row, and say why in its cell. **DTH-STF-S-2 is locked**: with DTH-STF-S-6 the use lays no grave on
+the ground, so nothing stays in one place that could follow the caster. **DTH-FST-P-1 is locked**: a mark held on the
+enemy while Fervour pays would work in code, but DTH-FST-P-3's ruled sentence says "for 6 seconds" and DTH-FST-P-1's
+says "Hemlock no longer has a duration", so both sentences cannot be true together. **DTH-SW-S-1 stays open**: it sets
+where a warrant goes when its holder dies, DTH-SW-S-2 sets how many enemies it is signed on at the cast; they set
+different things and combine, four warrants each passing to two enemies.
+
+**DTH-WHP-P-2 lost "; Bosses are not" (ruled), because it was false.** `ApplyPin` gives bosses no exemption (#1149):
+a pin is refused only by a target immune to it or at 100% crowd control resistance, and no enemy's data gives either
+(`game/Data` searched for `Immune=Pin`, `Immune=CrowdControl` and `immune_to_crowd_control`; `EnemyRarities.csv` has
+no resistance column). The ruling asked for every pin or crowd-control row in the pool that says bosses are spared;
+the sweep found that one only. The taunt rows (DTH-GS-P-4, DTH-WND-M-4, DTH-FST-M-3, DTH-XB-S-6) and the fear row
+DTH-GS-S-4 say bosses are spared and are true (`CataclysmTaunt.cpp` and `CataclysmFear.cpp` refuse a boss);
+executes are not crowd control.
+
+**Repeats: the family rule, as the coordinating session ruled it on 2026-12-19 for the delivery batches.** A delivery mechanic may recur when it
+grows from a different skill's own action on a different element; it is a repeat when a build of one element would
+meet the same effect twice; generic effects are never wanted. Cross-element twins are allowed and are listed, found by
+stat in `CataclysmPlayerClassStats.cpp`. The owner's one-row-per-skill rule of 2026-12-05 still applies, and passive
+and gear affixes are not skill-enchantment repeats.
+
+| Pick | Twin | Element or source | Verdict |
+|---|---|---|---|
+| Grave Mouth | `snare_banked_wisps_most`, Soul Snare stores wisps and lets them loose at the aim (DTH-WND-P-7) | Death, skill row | Not a repeat: a stored release at the aim against one wisp per hit at the enemy struck (ruled) |
+| Grave Mouth | `warhound_summon_chance` (a set bonus); `kill_summons_minion_where_it_fell` (passive) | Gear; passive | Not skill rows; a hit taken or a kill, not a hit dealt |
+| Death Warrant | `debuff_ties_to_nearest_metres`, Entangle | War, skill row | Cross-element twin |
+| Death Warrant | `cripple_and_weaken_spread_on_death_metres`, Deeper Hurt | Death, passive | Near-match named by ruling: a pass on death, which the warrant already has |
+| Hemlock | `aura_set_on_enemy_within_metres`, Living Pyre | Demonic, skill row | Cross-element twin |
+| Hemlock | `death_marks_held`, `deathmark_damage_taken_percent`, Two Marks and Deathmark | Death, passive | Near-match named by ruling: a mark for more damage taken, against every blow rolling Poison |
+| Death Grip | `strike_knockback_toward_aim_degrees` (Haymaker), `charge_rebounds_metres` (Bull Rush) | War, skill rows | Cross-element twins |
+| Death Grip | `knockback_throws_into_others_percent`, Molten Crush | Demonic, skill row | Cross-element twin |
+| Grave Muster | `aura_set_on_enemy_within_metres`; batch 2's `aura_stands_around_permanent_minion` | Demonic; Death | Different change: how long an aura lasts, not where it stands |
+
+**Research** (pages fetched 2026-12-19; quotes verbatim).
+
+| Pick | Source | Text | What it settles |
+|---|---|---|---|
+| Grave Mouth | Path of Exile, Summon Phantasm Support, poedb.tw/us/Summon_Phantasm_Support | "20% chance to Summon a Phantasm when Supported Skills..." | Minions released by the player's own hits are a shipped shape. Path of Exile gates it by chance; this row by a 4 second window and a total of 8, a judgement |
+| Death Warrant | Path of Exile, Vulnerability, poedb.tw/us/Vulnerability | "Curse all targets in an area, causing them to take increased physical damage." | A curse cast on an area is the genre's usual shape |
+| Hemlock | Path of Exile, Sniper's Mark, poedb.tw/us/Snipers_Mark | "Curses a single enemy, increasing the damage they take from projectiles," | A mark on one enemy that changes what hits on it do is shipped; one marked enemy at a time agrees |
+| Death Grip | Path of Exile 2, poe2db.tw/us/Knockback, 0.3.0 notes for Wind Serpent's Fury | "No longer causes shockwaves when enemies are hit into walls or larger enemies." | **Not settled.** The only wall payoff found was removed; Diablo IV's Charge and Trample pages (diablo4.wiki.fextralife.com) say nothing of walls. Keeping it is this game's judgement |
+| Grave Muster | Path of Exile, Rallying Cry, poedb.tw/us/Rallying_Cry | "Buff has 100% more Effect on your Minions" | A one-time cast that gives minions a timed buff is shipped |
+
+**Not proved.** Nobody has played it. The tests give each stat by hand rather than rolling a written row, because no
+workbook row exists yet. The Unreal suite has not run at the head with Demonic's fifth batch merged in.
+
+---
+
 ## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
 
 ### SAID FIRST
