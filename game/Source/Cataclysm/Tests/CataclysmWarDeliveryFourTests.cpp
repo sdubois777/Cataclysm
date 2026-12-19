@@ -285,8 +285,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDeliveryFourHeadlongChargeTest,
  *   one. The two on the line each lose one charge hit.
  * - LANE 1, THE ROW, THE CASE TO WATCH FOR A DOUBLE STRIKE: the third enemy stands INSIDE the lane at (3.5 m, 1.4 m),
  *   ahead of the first, so the first lands on it before the charge reaches it. It is struck at most once in all (the
- *   coordinating session, 2026-12-19: "if the test shows an enemy struck twice, report before fixing").
+ *   coordinating session, 2026-12-19: "if the test shows an enemy struck twice, report before fixing"). THE FIRST WINDOW
+ *   MEASURED (2026-12-19): the first enemy's push aside stops against that enemy's body, inside the lane, and the
+ *   charge goes no further, so the enemy on the line 7 m out is not struck. That is the knock aside rule of 2026-12-13
+ *   (a push that is stopped short leaves its enemy where it stopped), not the row, which LANE 3 shows.
  * - LANE 2, THE CONTROL, NO ROW: the enemy beside the lane loses nothing and the chain strikes none.
+ * - LANE 3, THE CONTROL ON LANE 1'S GROUND, NO ROW: the chain strikes none, the first enemy stops where lane 1's
+ *   stopped, within 5 cm, and the enemy on the line 7 m out loses what lane 1's lost. So the row does not change where
+ *   the charge stops.
  */
 bool FCataclysmWarDeliveryFourHeadlongChargeTest::RunTest(const FString&)
 {
@@ -300,8 +306,12 @@ bool FCataclysmWarDeliveryFourHeadlongChargeTest::RunTest(const FString&)
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
 	const FVector Beside[] = {FVector(3.0f * M, 2.9f * M, 0.0f), FVector(3.5f * M, 1.4f * M, 0.0f),
-							  FVector(3.0f * M, 2.9f * M, 0.0f)};
-	for (int32 Lane = 0; Lane < 3; ++Lane)
+							  FVector(3.0f * M, 2.9f * M, 0.0f), FVector(3.5f * M, 1.4f * M, 0.0f)};
+	// LANE 1 AND LANE 3, THE SAME GROUND WITH AND WITHOUT THE ROW: where the first enemy stopped, and what the enemy on the
+	// line 7 m out lost.
+	FVector FirstStopped[4];
+	float FurtherLost[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+	for (int32 Lane = 0; Lane < 4; ++Lane)
 	{
 		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
 		ACataclysmEnemyCharacter* Charger = UserAt(World, Origin);
@@ -312,7 +322,8 @@ bool FCataclysmWarDeliveryFourHeadlongChargeTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		if (Lane != 2)
+		const bool bRow = Lane == 0 || Lane == 1;
+		if (bRow)
 		{
 			Carry(Charger, {{UCataclysmSkillTemplate::KnockbackThrowsIntoOthersPercentStat, 50.0f, HeadlongRowTags}});
 		}
@@ -346,13 +357,24 @@ bool FCataclysmWarDeliveryFourHeadlongChargeTest::RunTest(const FString&)
 		{
 			return false;
 		}
-		TestTrue(FString::Printf(TEXT("LANE %d: the first was knocked aside"), Lane), FirstAt.Y > 1.0f * M);
-		TestEqual(FString::Printf(TEXT("LANE %d: the enemy further on the line is struck once, as the first is"), Lane),
-				  LostBy(Further), OneHit, OneHit * 0.02f);
-		if (Lane == 2)
+		FirstStopped[Lane] = FirstAt;
+		FurtherLost[Lane] = LostBy(Further);
+		// WHERE THE PUSH ASIDE IS CLEAR (lanes 0 and 2), the first is knocked out of the lane and the charge goes on.
+		if (Lane == 0 || Lane == 2)
 		{
-			TestEqual(TEXT("CONTROL: with no row the enemy beside the lane loses nothing"), LostBy(LandedOn), 0.0f);
-			TestEqual(TEXT("CONTROL: and the chain strikes none"), Move->ThrownIntoOthersStruck, 0);
+			TestTrue(FString::Printf(TEXT("LANE %d: the first was knocked aside"), Lane), FirstAt.Y > 1.0f * M);
+			TestEqual(FString::Printf(TEXT("LANE %d: the enemy further on the line is struck once, as the first is"), Lane),
+					  LostBy(Further), OneHit, OneHit * 0.02f);
+		}
+		if (!bRow)
+		{
+			TestEqual(FString::Printf(TEXT("CONTROL LANE %d: and the chain strikes none"), Lane), Move->ThrownIntoOthersStruck,
+					  0);
+			if (Lane == 2)
+			{
+				TestEqual(TEXT("CONTROL LANE 2: with no row the enemy beside the lane loses nothing"), LostBy(LandedOn),
+						  0.0f);
+			}
 			continue;
 		}
 		TestEqual(FString::Printf(TEXT("LANE %d: the chained hit is half what the charge sent"), Lane),
@@ -372,6 +394,14 @@ bool FCataclysmWarDeliveryFourHeadlongChargeTest::RunTest(const FString&)
 			TestTrue(TEXT("LANE 0: and it was knocked back, away from the lane"), LandedOnAt.Y > Beside[0].Y + 0.5f * M);
 		}
 	}
+
+	// THE ROW DOES NOT CHANGE WHERE THE CHARGE STOPS: lane 1 against lane 3, the same ground with no row.
+	TestTrue(FString::Printf(TEXT("LANE 1 AND LANE 3: the first enemy stops in the same place, with and without the row "
+								  "((%.0f, %.0f) and (%.0f, %.0f))"),
+							 FirstStopped[1].X, FirstStopped[1].Y, FirstStopped[3].X, FirstStopped[3].Y),
+			 FVector::Dist2D(FirstStopped[1], FirstStopped[3]) <= 5.0f);
+	TestEqual(TEXT("LANE 1 AND LANE 3: and the enemy on the line 7 m out loses the same"), FurtherLost[1], FurtherLost[3],
+			  0.01f);
 	return true;
 }
 
@@ -387,14 +417,17 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDeliveryFourSunderingArcTest,
  * A user throws Spinning Axe east, then swings Sundering Arc east (its 120 degree cone, 4 m).
  *
  * - LANE 0, THE ROW AT 12, THE AXE FLOWN 8 M OUT: the axe's flight ends at the press and the arc strikes an enemy 7 m out,
- *   30 degrees off its line, and not one 9.5 m out.
+ *   50 degrees off its line, and not one 9.5 m out, 30 degrees to the other side.
  * - LANE 1, THE ROW, THE AXE MOVED 20 M OUT BY THE TEST: the reach is capped at 12 m; an enemy 11 m out is struck and one
  *   13 m out is not.
  * - LANE 2, THE ROW, NO AXE THROWN: the arc reaches its own 4 m; an enemy 3 m out is struck, one 6 m out is not.
  * - LANE 3, THE CONTROL, NO ROW, THE AXE FLOWN 8 M OUT: the axe flies on, the enemy 7 m out is not struck and the one 3 m
  *   out is.
  *
- * Every enemy stands 30 degrees off the axe's line, more than 3 m from it, so the axe's own flight strikes none.
+ * The near enemies stand 50 degrees off the axe's line and the far ones 30 degrees, at least 2.3 m from it, so the axe's
+ * own flight, 1.5 m wide each side, strikes none: every near enemy loses what lane 2's loses, where no axe is thrown.
+ * (The first window, 2026-12-19, had the near enemies at 30 degrees, and the control's 3 m one, 1.5 m from the line,
+ * lost 200, struck by the axe as well as the arc.)
  */
 bool FCataclysmWarDeliveryFourSunderingArcTest::RunTest(const FString&)
 {
@@ -428,12 +461,13 @@ bool FCataclysmWarDeliveryFourSunderingArcTest::RunTest(const FString&)
 		{true, false, 0.0f, 3.0f, 6.0f, 0.0f},
 		{false, true, 8.0f, 3.0f, 7.0f, 0.0f},
 	};
+	float NearLost[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 	for (int32 Lane = 0; Lane < 4; ++Lane)
 	{
 		const FLane& Is = Lanes[Lane];
 		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
-		ACataclysmEnemyCharacter* Near = EnemyAt(World, Origin + Off(Is.NearMetres, 30.0f));
+		ACataclysmEnemyCharacter* Near = EnemyAt(World, Origin + Off(Is.NearMetres, 50.0f));
 		ACataclysmEnemyCharacter* Far = EnemyAt(World, Origin + Off(Is.FarMetres, -30.0f));
 		if (!TestTrue(TEXT("set-up: a user and two enemies"), User && Near && Far))
 		{
@@ -508,6 +542,13 @@ bool FCataclysmWarDeliveryFourSunderingArcTest::RunTest(const FString&)
 		TestTrue(FString::Printf(TEXT("LANE %d: the enemy %.1f m out is struck"), Lane, Is.NearMetres),
 				 LostBy(Near) > 0.0f);
 		TestEqual(FString::Printf(TEXT("LANE %d: the enemy %.1f m out is not"), Lane, Is.FarMetres), LostBy(Far), 0.0f);
+		NearLost[Lane] = LostBy(Near);
+	}
+	// BY THE ARC ALONE: each near enemy loses what lane 2's loses, where no axe is thrown.
+	for (int32 Lane = 0; Lane < 4; ++Lane)
+	{
+		TestEqual(FString::Printf(TEXT("LANE %d: the near enemy is struck by the arc alone, as lane 2's is"), Lane),
+				  NearLost[Lane], NearLost[2], 0.01f);
 	}
 	return true;
 }
