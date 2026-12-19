@@ -24,8 +24,11 @@ Decisions made outside the Google Drive documents, newest first.
 - **Merged with Demonic batch 4 (cd31ced1b) after the window.** That batch moved a flicker's arrival into one
   function, `ArriveAt` in `FlickerOnce`, used both by an arrival its aim row chose (DEM-DAG-U-1) and by the circuit.
   Danse Macabre's "bring a minion beside the enemy struck" is called at the end of `ArriveAt`, after the row's effects,
-  so an arrival the aim chose brings a minion too. **That merged function has been compiled only by the continuous
-  integration runner**, not in this branch's window, whose runs above are of the code before the merge.
+  so an arrival the aim chose brings a minion too. Because that function was joined by hand, a short window ran it at
+  the merge commit c33bf0989, with no proofs and no whole run: "Build: Succeeded - 85 actions, 80 files compiled";
+  "Tests: 41 tests performed, 41 succeeded, 0 failed" (`Cataclysm.DeadMarch.` 4, `Cataclysm.DemonicDeliveryB4.` 29,
+  and the 8 other flicker tests under seven prefixes); "Test saves: 0 written and deleted, 0 left behind". The
+  whole suite after the merge was not run; derived, it is development's 8020 plus this branch's 4, so 8024.
 - **Nobody has played it.**
 - **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
   `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
