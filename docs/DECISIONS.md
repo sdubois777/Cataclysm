@@ -6,8 +6,10 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run.** The code and the five tests are written; the Unreal build and the test run wait for the
-  machine (Demonic batch 4, then Death batch 4, then this). This entry will say what the run printed once it has run.
+- **The first build failed**, at a4fc88559, on a mistake in this batch's own test file: line 418 of
+  `CataclysmWarDeliveryFiveTests.cpp` named the slot `ECataclysmAbilitySlot::Basic`, which does not exist (it is
+  `BasicAttack`), and the compiler stopped with C2838 and C2065. Fixed by that one name at cddee1d10; every run below
+  is at cddee1d10. The coordinating session accepted the change.
 - **Nobody has played it.**
 - **Flaying Lash's WAR-WHP-H-1 is now locked out**, as a War repeat of Unchained Fury's row: both carry a War user's
   hit on to nearby enemies.
@@ -107,6 +109,21 @@ control lane that has no row:
 
 The five new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
 probes, `CODE_BUILT_STATS` and the stat lookup inventory.
+
+**What the runs printed**, at cddee1d10, 2026-12-19:
+
+- **Build:** "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.64.cpp", after the failed first build.
+- **Narrow run**, `Cataclysm.WarDeliveryFive.` and `Cataclysm.StatExemption.` in one editor start: "Tests: 42 tests
+  performed, 42 succeeded, 0 failed", 5 and 37 by group; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.WarDeliveryFive."`, each failing only its own test
+  with the break in and 5 of 5 restored. The breaks, all in `CataclysmSkillTemplates.cpp`: Whirlwind of Steel not left
+  as a storm (`bLeftAsAStormThisUse = false`), failing `WhirlwindOfSteelIsLeftAsAStormWhereItIsCastAndLetsItsUserGo`;
+  Unchained Fury chaining only onto enemies the blow already struck (the `Contains` test inverted), failing
+  `UnchainedFuryChainsEachMeleeHitToTheNearestOtherEnemyWithinFourMetresForHalf`; War Shout's whole figures read at
+  50% (`AllyFiguresAt(50.0f)`), failing `WarShoutPlantsABannerWhoseWholeBonusReachesOnlyThoseWithinSixMetresAsTheyMove`.
+- **Whole Unreal run:** "Tests: 8029 tests performed, 8029 succeeded, 0 failed", as registered (the 8024 derived for Death
+  batch 4, plus these 5); 104 skipped part of what they check, the Paragon art being absent from a worktree; "Test saves: 1464
+  written and deleted, 0 left behind".
 
 ---
 
