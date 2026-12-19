@@ -2,6 +2,114 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — War skill enchantments, the fifth delivery batch: Whirlwind of Steel is left as a storm where it is cast, every melee hit during Unchained Fury chains to one more enemy, War Shout is planted as a banner, Blood and Iron strikes the most armoured enemy inside, and Shield Wall bends into a half ring; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Not yet compiled or run.** The code and the five tests are written; the Unreal build and the test run wait for the
+  machine (Demonic batch 4, then Death batch 4, then this). This entry will say what the run printed once it has run.
+- **Nobody has played it.**
+- **Flaying Lash's WAR-WHP-H-1 is now locked out**, as a War repeat of Unchained Fury's row: both carry a War user's
+  hit on to nearby enemies.
+- **Fortress's walking row (WAR-SHD-U-4) is not a repeat of Fortify's (WAR-2HXB-P-4)**, found by the coordinating
+  session on 2026-12-19: one lets Fortress's user walk at half speed for less protection, the other ends Fortify when
+  its user moves. Both stay open.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fifth batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 to keep building the skill enchantments. The coordinating session approved
+all five rows on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row by hand as a Flat
+Enchantment modifier whose required tags are the skill's weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-WHP-U-6 | Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile | `strike_spin_left_where_cast` | 1 | `Item.Weapon.Whip, Element.War, Slot.Ultimate` | 2 |
+| WAR-FST-U-1 | During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | `buff_melee_hits_chain_metres` | 4 | `Item.Weapon.Fist, Element.War, Slot.Ultimate` | 2 |
+| WAR-GS-P-2 | Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | `buff_planted_as_banner_metres` | 6 | `Item.Weapon.Greatsword, Element.War, Slot.Support` | 2 |
+| WAR-ALL-A-2 | Every 2 seconds Blood and Iron strikes the enemy inside it with the most armour for 40% weapon damage with 100% bleed chance | `aura_strikes_most_armoured_percent` | 40 | `Element.War, Slot.Aura` | 3 |
+| WAR-SHD-S-3 | Your Shield Wall is 8 meters long and bends around you in a half circle | `wall_bends_into_half_ring_metres` | 8 | `Item.Weapon.Shield, Element.War, Slot.Special` | 3 |
+
+All five stats are new. `strike_spin_left_where_cast` is a yes when above nought; the other four add.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Whirlwind of Steel's storm (WAR-WHP-U-6).** At the press the spin's point is fixed where the use is cast, and each
+  lash for its 4 seconds is the skill's own swing centred there, at its own 7 metres, so every other row the skill
+  wears reaches every lash (ruled). Once the first swing has landed the user is let go: the run no longer keeps the
+  user's other skills waiting, the skill-use slow is let go, and a hit the user takes no longer cuts the spin short,
+  as it does not cut short a ring already rolling out. A lash reaches each enemy's centre, not its near edge, since it
+  is not swung from the user's body. The cooldown starts at the cast, as every strike's does (ruled).
+- **Unchained Fury's chain (WAR-FST-U-1).** While the buff runs, every melee hit the wearer lands also strikes the
+  nearest other living enemy within 4 metres of the enemy struck, once, for 50% of the hit as it was dealt: the figure
+  the blow was sent at, Unchained Fury's own health bonus included, before the struck enemy's defences; the second
+  enemy's own defences then apply (ruled). A hit that counts is the one Flurry of the Dead's filter takes: landed, not
+  a tick, not a returned blow, not a row's answer to an event, and so on; and not a use a minion cast in the player's
+  name. An enemy the same blow struck is skipped unless the skill can shotgun, as Martyr's Ember's spend skips it. A
+  chained hit never chains (ruled). The same delivery as Martyr's Ember's (DEM-FST-P-3) in another element, which
+  option B allows (ruled).
+- **War Shout's banner (WAR-GS-P-2).** The banner stands where the use is cast for as long as the shout runs, and its
+  6 metre reach is drawn on the floor as a ring in War's colour; no new art was made (ruled: a placeholder banner or a
+  ring, whichever already exists). At the cast and every 0.25 seconds after, measured from the banner: the caster holds
+  the shout's grants while inside and not while outside; each ally inside, minions included, holds the whole bonus, not
+  the row's half, and gives it back on leaving or dying (ruled: full bonus inside, none outside, re-checked as they
+  move). The row's own 10 metres round the caster is not used while the banner stands. The reach is not widened by area
+  of effect, as the row's own ally radius is not (judgement).
+- **Blood and Iron's strike (WAR-ALL-A-2).** Every 2 seconds from the switching on, the living enemy inside the aura's
+  ring with the most armour is struck once for 40% of weapon damage, raised by a row making auras more effective as the
+  pulse's damage is (judgement), with bleed at 100% chance. Armour is compared as the enemy has it at that moment: its
+  armour, times what an ally's buff laid on it, less the share removed from it, the aura's own 10% included (ruled). A
+  tie goes to the enemy nearest the ring's centre; with no enemy inside, nothing happens (ruled). **Issue #2875
+  requires** that an aura deal damage only when its row states it: its pulse is still dealt, at nought, so what it
+  carries still applies. Blood and Iron's row states no damage, so its pulse stays at nought, and this strike's 40% is
+  the stated damage of the row that adds it.
+- **Shield Wall's half ring (WAR-SHD-S-3).** The wall stands as half a ring round the caster, 8 metres along its bend,
+  so its radius is 8/pi metres, about 2.55; it faces the aim and is open behind, built of eight of a whole ring's
+  sixteen pieces. It lets nobody through, its raiser included, and cuts the navigation mesh, as Shield Wall's line does
+  (judgement: it is open behind, so nobody is shut in). It shelters whoever stands inside the bend from a blow whose line
+  leaves the circle through the bend (judgement: "behind it" for a bent wall is inside its bend). Its length is not
+  widened by area of effect, as a wall's length never is. Iron Fortress's row (WAR-SPR-U-2) now raises ballistas only,
+  so the two no longer conflict (ruled).
+
+**The research.**
+
+- **War Shout.** Path of Exile's War Banner and Dread Banner, read on `poedb.tw/us/War_Banner` and
+  `poedb.tw/us/Dread_Banner` on 2026-12-19 (both pages answered). Each places a banner with an aura of its own: "Base
+  duration is 10 seconds" and a base radius of 2.4 metres; the banner ends early if its user leaves the aura or uses
+  the skill again. The pages' community notes say players and monsters must be inside the banner's radius to be
+  affected; War Banner grants accuracy and more physical melee damage to its user and allies, Dread Banner block chance
+  and life on block. Dread Banner's community note describes version 3.5.0 while its gem text is 3.25.0's, so the note
+  is out of date. It settles that a buff planted at a point and reaching only those inside it is a shipped shape; the
+  6 metres, the whole bonus and the quarter-second check are this game's.
+- **Unchained Fury.** The pool names Path of Exile's Mjolnir, "Skills Chain +1 times", as its source; it was not
+  re-read for this entry.
+- **Whirlwind of Steel, Blood and Iron and Shield Wall.** No shipped precedent was looked for; the pool marks the
+  first after Torchlight Infinite's Freezing Point and the other two "Original".
+
+**The tests,** in `CataclysmWarDeliveryFiveTests.cpp` under `Cataclysm.WarDeliveryFive.`, one per row, each with a
+control lane that has no row:
+
+- Whirlwind of Steel: the user is moved 30 metres after the first swing; with the row the enemy at the cast point
+  keeps losing health and the enemy where the user went loses none, the spin has let its user go and a hit no longer
+  cuts it short; the control does the opposite. The cooldown is the same in both after the first swing.
+- Unchained Fury: one enemy punched chains half the hit onto the enemy 3 metres from it and not onto one 5 metres
+  away; two enemies punched by one blow do not chain onto each other; the control chains nothing.
+- War Shout: the ally inside the banner holds the whole 15% more armour and the one outside nothing; an ally walking
+  in takes it, one walking out gives it back, the caster walking out loses its own line and walking back regains it;
+  at the end the ring is gone. The control gives both allies within 10 metres half.
+- Blood and Iron: at 2 seconds the enemy inside with 2000 armour is struck and bleeds, not the one with 1000 nor the
+  one outside with 5000, and its armour reads 1800 after the aura's 10%; a second strike at 4 seconds; a tie goes to
+  the nearer; with nobody inside, no strike; the control strikes nothing and its pulse deals nothing.
+- Shield Wall: the bent wall's radius is 8/pi metres, on half the circle, eight pieces, round the user; it lets nobody
+  through; the user inside is sheltered 50% from in front and in front aside and not from behind. The control's wall
+  along a line shelters from in front and not from behind.
+
+The five new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
+probes, `CODE_BUILT_STATS` and the stat lookup inventory.
+
+---
+
 ## 2026-12-19 — War skill enchantments, the fourth delivery batch: Headlong Charge throws what it knocks aside into others, Sundering Arc recalls the Spinning Axe and reaches as far as it was, Braced Guard's store is paid over three hits, Iron Skin's turned stagger releases a shockwave, and Fortify lasts until you move; built in code with their workbook rows waiting
 
 ### SAID FIRST
