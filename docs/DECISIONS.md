@@ -318,7 +318,31 @@ The rule is the owner's own. The plan's research found no shipped game whose min
 
 ### Evidence
 
-Not yet run in Unreal. The window is to be registered with the coordinating session.
+Run in Unreal on 2026-12-18 at 8c3b38ac0 (this branch with development 427b6963a merged), in the window the coordinating session gave, every figure registered before the run.
+
+| Step | Registered | Printed |
+| :-- | :-- | :-- |
+| Build | incremental | "Build: Succeeded - 117 actions, 107 files compiled" |
+| `tools/generate_datatable_assets.py` in the editor | rebuilt 1 DataTable asset | "rebuilt 1 DataTable assets and left 34 already current, 5788 rows in total across /Game/Data"; it changed `DT_PassiveNodes.uasset` and the recorded hash of `PassiveNodes.csv` only, committed as ee77f174a |
+| The four minion groups (prefix `Cataclysm.MinionRetaliation.+Cataclysm.MinionChoice.+Cataclysm.GuardTheMaster.+Cataclysm.MinionThreat.`) | 24 | "24 tests performed, 24 succeeded, 0 failed" (7, 7, 4, 6); test saves 0 written, 0 left behind |
+| Whole run, at ee77f174a | 7855 | "7855 tests performed, 7855 succeeded, 0 failed"; "Test saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has no Paragon art |
+
+Eight guard proofs (`prove_cpp_guard`), each a change to a condition, a value or an argument. Each failed exactly the tests registered for it with the break in, and passed all 7 of its group once restored.
+
+| Proof | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| Retaliation off | `ChooseTarget`: `Attacker != Driven` made `==` | 5 of 7 `Cataclysm.MinionRetaliation.`: OneBlowOnThePlayerTurnsAMinionFromTheMonsterStrikingIt, TheMinionsLetGoFourSecondsAfterTheLastBlowOrEightWithGuardTheMaster, OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies, ASkeletalMageTurnsToAnAttackerBeyondItsBoltsReach, ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| The 4-second window | `StillRetaliatedAgainst`: 10 seconds added to the window | 2: TheMinionsLetGo..., OneAttackerAtATime... |
+| Guard the Master's 8 seconds | `RetaliationSecondsFor`: the passive's check made `> 1.0f` | 1: TheMinionsLetGo... |
+| One attacker at a time | `Note`: a later attacker replaces a target still hitting | 1: OneAttackerAtATime... |
+| No tick of damage over time | `CataclysmCombatEvents.cpp`: a tick counted as a blow | 1: ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| A gadget keeps its own rules | both guards broken: `ChooseTarget` and `PlayerSideOf` | 1: AGadgetKeepsItsOwnChoiceWhenThePlayerIsHit |
+| A minion reads its own table | `MinionTableOf` finds no table for a minion | 3 of 7 `Cataclysm.MinionChoice.`: WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker, AMinionSummonedLaterIgnoresAnEnemyStrikingAnotherMinion, AMinionStruckItselfAnswersItsAttackerAndTheMinionBesideItDoesNot |
+| One table per minion, not one shared | the four reads and writes of a minion's table pointed at the player's key | 2: AMinionSummonedLaterIgnores..., AMinionStruckItselfAnswers... |
+
+Python: the whole suite at 90bdc2bd9 printed "2 failed, 12694 passed, 11 skipped" (JUnit: 12707 tests, 2 failures). One failure was `test_datatable_assets_are_current`, expected until the editor step above. The other was `test_no_local_hides_a_class_member`, which found a local `Kept` hiding the class's constant; aa6ad86b5 renamed it, and that file then passed 14 of 14. After each merge of development, the test files that read what the merge changed were run, with ruff: after `d24b17a76` (540 test files) `1 failed, 9734 passed, 10 skipped`, the one failure the expected table check; after `427b6963a` (511) `1 failed, 9266 passed, 11 skipped`, the same expected failure; after `d0692e8f9` (332), past the window, `7284 passed, 7 skipped`. Ruff printed "All checks passed!" each time.
+
+**Not proved.** The order of the Quarry check before this rule: its test (`AQuarryOrderComesBeforeRetaliation`) passes, but no break was run, because one would mean moving code. The cap of 8 enemies in a minion's table: no test fills one. **Nobody has played it.**
 
 ---
 
