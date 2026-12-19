@@ -379,7 +379,11 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # "Your hits cannot be evaded" (2026-12-16): every hit asks whether it is above nought; the row states 1.
               "hit_evasion_suppressed",
               # Demonic's first delivery batch (2026-12-16): every throw of Emberhurl carries its thrower.
-              "projectile_carries_you"}
+              "projectile_carries_you",
+              # Demonic's second delivery batch (2026-12-18): Buried Fire's recall strikes its line, Reel hauls the
+              # enemy in, and Compel is cast through a commanded creature.
+              "planted_weapon_recall_strikes_the_line", "movement_hauls_the_enemy_in",
+              "projectile_cast_through_commanded"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1335,8 +1339,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_data_only_drawbacks_2026_12_18.py`): eight drawbacks, one row
 #: each, and two on "Your ranged skills deal 3%-5% less damage for each metre",
 #: attacks and spells.
-AUTHORED_ROWS = 935
-AUTHORED_ENCHANTMENTS = 741
+#: AND 939 OVER 745 SINCE DEMONIC'S SECOND DELIVERY BATCH OF 2026-12-18
+#: (`tools/apply_code_built_rows_batch7_2026_12_18.py`): one row on each of
+#: Buried Fire, Reel, Compel and Thicket, built in code the same day.
+AUTHORED_ROWS = 939
+AUTHORED_ENCHANTMENTS = 745
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

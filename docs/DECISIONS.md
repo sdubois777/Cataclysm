@@ -2,20 +2,32 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code with their workbook rows waiting; and Molten Cleave's slag becomes the line its sentence describes
+## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
 
 ### SAID FIRST
 
 - **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
   Unreal window; their figures go in the pull request, not here.
-- **No workbook row is written.** The design workbook is held by the Seismic Slam branch until it merges, and the
-  coordinating session put this batch's workbook turn after it (2026-12-18). Each Status cell in
-  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-18 as `<stat>` ...; its workbook row waits", which is Death's
-  batch 4's state when it landed, not Demonic batch 1's (that batch wrote its rows in the same branch).
-- **Molten Cleave's own row changes, and that change waits for the workbook too.** The skill now reads a new
-  ShapeParams key, `GroundAcrossArc`, and does what its description says once its row states `GroundAcrossArc=1` and
-  `GroundRadius=1.5`. Until the workbook turn writes those two cells, Molten Cleave in play still leaves its round
-  4 m patch at the caster's feet. The tests give the proposed cell by hand.
+- **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
+  Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
+  workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
+- **The fifth, Molten Cleave's forward line (DEM-GAX-H-1), is not written; its Status cell still says its workbook
+  row waits.** Its line is laid `GroundRadius` wide either side, and Molten Cleave's row states 4 m until its own
+  change: 4 m either side of an 8 m line leaves it no length, so the row would lay a round patch 8 m across, not its
+  line. Ruled by the coordinating session, verbatim: "No row ships that does something other than its sentence.
+  DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the width it needs". And: "Its test
+  must use the workbook's GroundRadius rather than a value given by hand, so the width it depends on is tested." The
+  Unreal test in this branch gives `GroundRadius=1.5` by hand; that later change replaces it.
+- **Molten Cleave's own row is NOT changed in this batch; the coordinating session ruled it a change of its own
+  (2026-12-18).** The skill now reads a new ShapeParams key, `GroundAcrossArc`, and does what its description says
+  once its row states `GroundAcrossArc=1` and `GroundRadius=1.5`. Measured in a scratch copy of this branch with those
+  two cells written: the damage method then gives Molten Cleave 209% rather than its stated 186%
+  (`test_every_heavy_row_states_the_methods_figure`), because a 1.5 m ground is valued in a smaller area bucket than
+  4 m, and `GroundAcrossArc` is a key `skill_damage.py` neither values nor excuses. That moves the base skill's damage
+  for every player, so it is not part of an enchantment batch. Ruled, verbatim: "Molten Cleave's two cells and their
+  repricing become their own change straight after batch 2 merges, on fix/molten-cleave-line-across-arc". **Until
+  then, in play,** Molten Cleave still leaves its round 4 m patch at the caster's feet. The Unreal tests give
+  `GroundAcrossArc=1` and `GroundRadius=1.5` by hand, so they show the line as it will be, not as it is in play now.
 - **Molten Cleave's reading and width are the coordinating session's ruling under the owner's delegation
   (2026-12-18), not the building session's.** The sentence is "The arc drags a line of molten slag across the ground
   behind it". Ruled, verbatim: "reading A. 'The arc drags a line ... behind it' has the arc as its subject, so the
@@ -32,9 +44,9 @@ Decisions made outside the Google Drive documents, newest first.
 2026-12-18, verbatim: "I think the next big chunk is still the skill enchantments so if the boss fixes and UI fixes get
 done go back to doing those." The building session proposed these five pool lines; the coordinating session approved
 them the same day, "the five rows as listed". The tests give each row by hand as a Flat Enchantment modifier whose
-required tags are the skill's three tags, as the workbook's rows will be.
+required tags are the skill's three tags, as the workbook's rows are.
 
-**The rows, as the workbook turn is to write them.** Every row is one effect, bucket Flat, scoped by the three tags.
+**The rows, as the workbook turn is to write them** (the first four written as listed; DEM-GAX-H-1 waits, above). Every row is one effect, bucket Flat, scoped by the three tags.
 
 | Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
 |---|---|---|---|---|
@@ -102,8 +114,12 @@ simulation's `RIDERS` and section V of `docs/Cataclysm_GDD_v2.md`.
 one test per row, each with a control lane without the row and, for the two "can" rows, a lane with the row and
 nothing to aim at or command. Buried Fire's test has an enemy 5 m off the segment that is not struck; Molten Cleave's
 shows that with the enchantment held no ground covers either end of the arc, so the base line is not laid. A probe per stat in `CataclysmStatExemptionTests.cpp`. Python: each stat is in
-`CODE_BUILT_STATS` and the four `StatForSkill` reads are in the lookup inventory. The three switches join `FLAG_STATS`
-when their rows are written: `test_every_flag_stat_is_still_used` refuses a switch there that no row grants.
+`CODE_BUILT_STATS` and the four `StatForSkill` reads are in the lookup inventory. The three switches are in `FLAG_STATS`
+since their rows were written: `test_every_flag_stat_is_still_used` refuses a switch there that no row grants.
+`tools/tests/test_apply_code_built_rows_batch7.py` runs the rows' script on a copy of the workbook, and holds that it
+writes no cell of Molten Cleave's own row and no forward-line row; `test_apply_data_only_drawbacks.py`, no longer the newest, keeps only its
+checks that need no copy. **The pins:** 939 effect rows over 745 enchantments (935 over 741 before), in
+`test_enchantment_effects_match_the_row_text.py`; no stated range is added, since every row is one figure.
 
 ---
 
