@@ -3792,6 +3792,39 @@ public:
 	static constexpr float PloughPathHalfWidthCm = 150.0f;
 
 	/**
+	 * `movement_fissure_metres`: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking
+	 * everything on it for 100% weapon damage" (DTH-SPR-M-5, accepted by the coordinating session 2026-12-19). Flat,
+	 * metres, asked with the skill's tags, a sum of rows. ONLY A LEAP. Once the leap has landed and its own blow is
+	 * dealt, every enemy within `PloughPathHalfWidthCm` (widened by area of effect) of a line from the landing point
+	 * that many metres on, the way the leap went, is struck once at `FissurePercentOfWeaponDamage` (`StrikeTheFissure`).
+	 * THE WHOLE REACH, ROUNDED ENDS INCLUDED, IS THE ROW'S LENGTH (ruled 2026-12-19, as Molten Cleave's forward line):
+	 * area of effect widens it and does not lengthen it. Six judgements of 2026-12-19, accepted by the coordinating
+	 * session, and that ruling are in `docs/DECISIONS.md`: among them, an enemy the landing struck is not struck again
+	 * UNLESS THE SKILL CAN SHOTGUN (`CanShotgun`), and the fissure fires whether or not the landing struck anything.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* MovementFissureMetresStat;
+
+	/** What the sentence states the fissure deals: "100% weapon damage". */
+	static constexpr float FissurePercentOfWeaponDamage = 100.0f;
+
+	/** What `MovementFissureMetresStat` comes to for this skill, in centimetres: nought with no row, or for a move that
+	 * is not a leap. */
+	float FissureCm() const;
+
+	/**
+	 * Pale Vault's fissure: the line from `Landed` `FissureCm` on, the way from `From` to `Landed` flattened to the floor,
+	 * or the avatar's facing when the leap moved under a centimetre. `LandingStruck` is what the leap's own blow aimed
+	 * at, left out unless the skill can shotgun. Nothing with no row.
+	 */
+	void StrikeTheFissure(const FVector& From, const FVector& Landed, const TArray<AActor*>& LandingStruck);
+
+	/** Where the last fissure's segment began and ended, a half-width inside each end of the row's length; both zero
+	 * until one is struck. Read by tests. */
+	FVector LastFissureFrom = FVector::ZeroVector;
+	FVector LastFissureTo = FVector::ZeroVector;
+
+	/**
 	 * `movement_throws_the_weapon`: "Infernal Plunge throws the greataxe instead of you: it lands at the aimed point
 	 * within 12 meters with the same slam and lava, and you stay where you are" (DEM-GAX-M-6, accepted by the
 	 * coordinating session 2026-12-13). Flat, 1 to grant, asked with the skill's tags. ONLY A LEAP. The leap does not
@@ -4503,9 +4536,11 @@ private:
 	/**
 	 * Every living enemy on the line from `From` to `To` that `AlreadyStruck` does not hold is hit once, at the skill's
 	 * own percent, through `HitWhatThePathCrossed`. As ruled (H2): once a use, so the skill's own hit is not doubled.
+	 * `PercentOfWeaponDamage` at nought or above replaces the skill's own percent: Pale Vault's fissure states "100%
+	 * weapon damage" (DTH-SPR-M-5, 2026-12-19). Below nought, the default, the skill's own, as before.
 	 */
 	void HitTheLineOnce(const FVector& From, const FVector& To, const TArray<AActor*>& AlreadyStruck,
-						float HalfWidthCm = -1.0f);
+						float HalfWidthCm = -1.0f, float PercentOfWeaponDamage = -1.0f);
 
 public:
 	/**

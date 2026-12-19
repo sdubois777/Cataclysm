@@ -17414,6 +17414,8 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "consumed_into_one_enemy": CodeBuiltStat(exactly=1.0),
     "buff_catches_projectiles_metres": CodeBuiltStat(above=0.0),
     "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
+    # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
+    "movement_fissure_metres": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),

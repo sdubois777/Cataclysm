@@ -176,13 +176,12 @@ How the game treats a chance, read from the code at `5679a835b`:
 change in the game or the generator. Each row's status cell says what is missing. A row leaves the list when its code is
 built: Flaying Lash's second crack (WAR-WHP-H-4) left it on 2026-12-10, with `echo_hit_later`, and Rending Strike's line
 thrust (WAR-SW-H-1), on it from 2026-12-09 though not listed here until 2026-12-11, left it on 2026-12-11, with
-`strike_line_metres`. Pale Vault's fissure (DTH-SPR-M-5) was ruled to need code on 2026-12-05 and was added here on
-2026-12-11.
+`strike_line_metres`. Pale Vault's fissure (DTH-SPR-M-5) was ruled to need code on 2026-12-05, was added here on
+2026-12-11, and left it on 2026-12-19, with `movement_fissure_metres`.
 
 | Row | Skill | What is missing |
 |---|---|---|
 | DEM-DAG-P-4 | Slipstream | A support-use window per skill: `seconds_after_support_skill` reads one time stamp that every support skill sets |
-| DTH-SPR-M-5 | Pale Vault | A line of damage from the landing along the way the player vaulted, sized by weapon damage: `smite_line_by_hit` needs a landing hit, is sized by what that hit took from health, and runs the way the player faces |
 
 ## How a skill-specific enchantment would be built (what the status column means)
 
@@ -2783,7 +2782,7 @@ Built: yes (Leap mode; plain shape).
 | DTH-SPR-M-2 | Your Pale Vault pins the enemy nearest where you land for 2 seconds | Landing roots a target | Single-target melee | PARTIAL | S | 3 | Original | - |
 | DTH-SPR-M-3 | After the landing strike, your Pale Vault springs you 6 meters back the way you came | Hit-and-run | Ranged-leaning players | NEW | M | 3 | Original | - |
 | DTH-SPR-M-4 | Aim your Pale Vault at an enemy within 10 meters and you vault over it, landing 3 meters beyond and striking it from behind for 50% more damage | The vault goes over a target to its back | Spear players who want behind the front enemy | PARTIAL when proposed: hits from behind exist (`RearHits`, `ST.cpp:3343, 3385`); a landing set past the aimed enemy is new. BUILT 2026-12-14 as `movement_vaults_over_metres` 3 (the code the same day, #3363) | S | 3 | Original | Shadow: Shadow Step -- also puts you behind an enemy; redundant with it |
-| DTH-SPR-M-5 | Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for 100% weapon damage | Landing extends into a line | Pack clearers | PARTIAL. NOT A DATA ROW, the coordinating session's ruling of 2026-12-05, so not in Death's slice 1: `smite_line_by_hit` needs a landing hit to fire, is sized by what that hit took from health rather than by weapon damage, and runs along the way you face, not the way you vaulted. Needs code | M | 2 | PoE Earthshatter (fissures) | - |
+| DTH-SPR-M-5 | Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for 100% weapon damage | Landing extends into a line | Pack clearers | BUILT 2026-12-19 as `movement_fissure_metres` 8 (the code 2026-12-19): once Pale Vault has landed and its own blow is dealt, every enemy within 1.5 m (widened by area of effect) of a line from the landing point 8 m on, the way the leap went, is struck once for 100% weapon damage; the line's whole reach, rounded ends included, is the 8 m (ruled 2026-12-19). An enemy the landing struck is not struck again unless the skill can shotgun. Six judgements accepted by the coordinating session on 2026-12-19, and that ruling, are in `docs/DECISIONS.md`. Until then: NOT A DATA ROW, the coordinating session's ruling of 2026-12-05, so not in Death's slice 1: `smite_line_by_hit` needs a landing hit to fire, is sized by what that hit took from health rather than by weapon damage, and runs along the way you face, not the way you vaulted. Needs code | M | 2 | PoE Earthshatter (fissures) | - |
 | DTH-SPR-M-6 | Your Pale Vault throws the spear first: you vault to where it lands, up to 16 meters, or to the first enemy it strikes, and land on it point first | The vault becomes a throw you follow | Spear players who want a longer, aimed gap-closer | NEW: a Leap whose landing is set by a thrown projectile; both halves exist apart (Leap mode, `STs.cpp:4539-4554`; a thrown spear, Soul Lance) | M | 2 | WAR-SHD-H-1 (the delivery changes) | - |
 
 Status notes: M-2 `ForcedMovement=Pin`. M-4 `ForcedMovement=Knockdown`. M-5 `Terrain=Fissure` (`LeaveTerrainAlong`, `ST.cpp:4526`), needs a strike along it.

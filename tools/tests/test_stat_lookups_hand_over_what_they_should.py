@@ -1628,6 +1628,11 @@ INVENTORY = {
         "faces (Thicket's skill enchantment, DEM-SPR-U-5, 2026-12-18), asked "
         "with the skill's tags as the terrain is laid",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementFissureMetresStat), SkillTags, 0.0f'):
+        "how far a leap's fissure runs on from where it landed (Pale Vault's "
+        "skill enchantment, DTH-SPR-M-5, 2026-12-19), asked with the skill's "
+        "tags once the leap has landed",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "

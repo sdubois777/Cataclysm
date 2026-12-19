@@ -1345,8 +1345,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 940 OVER 746 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC OF 2026-12-18
 #: (`tools/apply_molten_cleave_line_across_arc_2026_12_18.py`): one row,
 #: `ground_forward_line_metres`, the batch's fifth, written with the width it needs.
-AUTHORED_ROWS = 940
-AUTHORED_ENCHANTMENTS = 746
+#: AND 941 OVER 747 SINCE PALE VAULT'S FISSURE OF 2026-12-19
+#: (`tools/apply_pale_vault_fissure_2026_12_19.py`): one row,
+#: `movement_fissure_metres`, built in code the same day.
+AUTHORED_ROWS = 941
+AUTHORED_ENCHANTMENTS = 747
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

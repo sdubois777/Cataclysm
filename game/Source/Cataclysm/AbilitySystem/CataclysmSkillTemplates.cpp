@@ -8389,7 +8389,8 @@ void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 }
 
 void UCataclysmMovementSkill::HitTheLineOnce(const FVector& From, const FVector& To,
-											 const TArray<AActor*>& AlreadyStruck, float HalfWidthCm)
+											 const TArray<AActor*>& AlreadyStruck, float HalfWidthCm,
+											 float PercentOfWeaponDamage)
 {
 	// AS WIDE AS THE SKILL'S OWN RADIUS, unless the caller names a width: a plough's path is narrower than its
 	// shockwave (`PloughPathHalfWidthCm`).
@@ -8402,8 +8403,10 @@ void UCataclysmMovementSkill::HitTheLineOnce(const FVector& From, const FVector&
 			Crossed.Add(OnTheLine);
 		}
 	}
-	// AT THE SKILL'S OWN PERCENT: what its own hit gives a target, with nothing consumed.
-	HitWhatThePathCrossed(Crossed, PercentHitScaledGivesAnAlly(TArray<AActor*>()));
+	// AT THE SKILL'S OWN PERCENT: what its own hit gives a target, with nothing consumed. UNLESS THE CALLER NAMES ONE, as
+	// Pale Vault's fissure does ("100% weapon damage").
+	HitWhatThePathCrossed(Crossed, PercentOfWeaponDamage >= 0.0f ? PercentOfWeaponDamage
+																   : PercentHitScaledGivesAnAlly(TArray<AActor*>()));
 }
 
 void UCataclysmMovementSkill::HitWhatThePathCrossed(const TArray<AActor*>& Crossed, float PercentOverride)
@@ -9775,6 +9778,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets, PloughPathHalfWidthCm * AreaOfEffectMultiplier());
 	}
+	// AND PALE VAULT'S FISSURE, from where it landed on, the way it went (DTH-SPR-M-5, 2026-12-19). After the landing's
+	// own blow, as the plough's path is. Nothing with no row.
+	StrikeTheFissure(Start, ArrivedAt, Targets);
 	ExplodeAtBothEnds(Start, ArrivedAt);
 	PullNearbyToWhereItArrived();
 
@@ -10493,6 +10499,63 @@ void UCataclysmMovementSkill::SendTheWave(const FVector& Start)
 }
 
 const TCHAR* UCataclysmMovementSkill::MovementPloughsStat = TEXT("movement_ploughs");
+
+const TCHAR* UCataclysmMovementSkill::MovementFissureMetresStat = TEXT("movement_fissure_metres");
+
+float UCataclysmMovementSkill::FissureCm() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Leap)
+	{
+		return 0.0f;
+	}
+	// ASKED WITH THE SKILL'S OWN TAGS, as `Ploughs` asks: the row names Pale Vault's tag set. A sum of the rows.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(MovementFissureMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmMovementSkill::StrikeTheFissure(const FVector& From, const FVector& Landed,
+											   const TArray<AActor*>& LandingStruck)
+{
+	const float LengthCm = FissureCm();
+	AActor* Self = Avatar();
+	if (LengthCm <= 0.0f || !Self)
+	{
+		return;
+	}
+
+	// "IN THE DIRECTION YOU VAULTED": where it went from where it began, on the floor. A leap stopped at once by a wall
+	// went nowhere, and then the way the character faces is the nearest thing to the way it vaulted.
+	FVector Way = Landed - From;
+	Way.Z = 0.0f;
+	if (Way.SizeSquared() < 1.0f)
+	{
+		Way = Self->GetActorForwardVector();
+		Way.Z = 0.0f;
+	}
+	Way = Way.GetSafeNormal();
+	if (Way.IsNearlyZero())
+	{
+		return;
+	}
+
+	// THE WHOLE FISSURE IS THE ROW'S LENGTH, ROUNDED ENDS AND ALL. The search (`FindEnemiesInLine`) strikes within the
+	// half-width of the segment, its ends included, so a segment the row's length long would reach a half-width past
+	// it at each end: the Unreal test measured an enemy 9 m on struck by an 8 m row (2026-12-19). So the segment begins
+	// a half-width on from the landing and ends a half-width short, as Molten Cleave's forward line does
+	// (`UCataclysmStrikeSkill::LeaveStrikeGround`, `LineCm = Max(0, Forward - 2 * HalfWidth)`); a row shorter than the
+	// width is a round patch a half-width on.
+	const float HalfWidthCm = PloughPathHalfWidthCm * AreaOfEffectMultiplier();
+	LastFissureFrom = Landed + Way * HalfWidthCm;
+	LastFissureTo = LastFissureFrom + Way * FMath::Max(0.0f, LengthCm - 2.0f * HalfWidthCm);
+
+	// THE LANDING'S OWN TARGETS ARE LEFT OUT, the once-per-target-per-use default the plough also keeps (ruled
+	// 2026-12-13), UNLESS THE SKILL CAN SHOTGUN: the owner ruled that the shotgun stat lifts that default at every
+	// decision point (the coordinating session, 2026-12-19). The width is the plough's, widened by area of effect.
+	HitTheLineOnce(LastFissureFrom, LastFissureTo, CanShotgun() ? TArray<AActor*>() : LandingStruck, HalfWidthCm,
+				   FissurePercentOfWeaponDamage);
+}
 
 bool UCataclysmMovementSkill::Ploughs() const
 {
@@ -12720,14 +12783,12 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 		}
 		if (AtTheFeetOf)
 		{
-			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, AND THE CROWD CONTROL CHECKS THE ROOT
-			// AFTER A STAGGER MAKES BEFORE IT (`CataclysmSkillEffectsRootAfterStagger`): an enemy immune to a pin, or
-			// whose crowd control resistance takes the hold to nothing (Unyielding's 100), keeps its feet, as does one
-			// that cannot be rooted (`ApplyPin`). Ruled by the coordinating session 2026-12-18: no exception of this
-			// row's own. Whether or not the minion found room to rise, the grave opened under the enemy.
-			const bool bResists = UCataclysmSkillTemplate::IsImmuneTo(AtTheFeetOf, TEXT("Pin"))
-				|| UCataclysmSkillEffects::AfterCrowdControlResistance(AtTheFeetOf, PinSeconds) <= 0.0f;
-			const bool bPinned = !bResists && UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
+			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, which refuses an enemy immune to a pin,
+			// one whose crowd control resistance takes the hold to nothing (Unyielding's 100) and one that cannot be
+			// rooted, and shortens it by a lower resistance, as for every pin (2026-12-18). Ruled by the coordinating
+			// session 2026-12-18: no exception of this row's own. Whether or not the minion found room to rise, the grave
+			// opened under the enemy.
+			const bool bPinned = UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
 			RoseAtEnemiesLastUse.Add(AtTheFeetOf);
 			PinnedLastUse.Add(bPinned);
 		}
