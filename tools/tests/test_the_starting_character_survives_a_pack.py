@@ -1913,11 +1913,12 @@ def test_a_blow_reaches_the_imps_its_shape_covers(constants, weapon) -> None:
 
 
 def test_the_starting_skills_are_the_default_pairs_own_rows(constants) -> None:
-    """The corrected fight reads Greataxe and Demonic's rows: Molten Cleave states 186% at 1.8 swings, its hits are
-    area damage and Emberhurl's, a projectile's, are not."""
+    """The corrected fight reads Greataxe and Demonic's rows: Molten Cleave states 209% at 1.8 swings, its hits are
+    area damage and Emberhurl's, a projectile's, are not. 209 SINCE 2026-12-18, when its slag became a line across its
+    arc (`apply_molten_cleave_line_across_arc_2026_12_18`); it was 186."""
     skills = read_starting_skills(constants)
     assert skills["Heavy"]["skill"] == "Molten Cleave"
-    assert skills["Heavy"]["damage"] == pytest.approx(1.86) and skills["Heavy"]["use_time"] == pytest.approx(1.8)
+    assert skills["Heavy"]["damage"] == pytest.approx(2.09) and skills["Heavy"]["use_time"] == pytest.approx(1.8)
     assert skills["Heavy"]["area_damage"] is True and skills["Special"]["area_damage"] is False
     assert skills["Aura"]["skill"] == "Conflagration"
 
@@ -2423,7 +2424,8 @@ def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon
     assert modifier_figures()["RelentlessHealthPerSecondShare"] == 0.005
     now = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL)["Heavy"]
     then = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL | {"played"})["Heavy"]
-    assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(1.86)
+    # 2.09 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18), the row's figure; it was 1.86. "played" is not.
+    assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(2.09)
     assert {key: then[key] for key in PLAYED_HEAVY} == PLAYED_HEAVY
     assert seconds_until_ready(then, 1.0) == 1.8
 

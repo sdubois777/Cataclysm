@@ -270,14 +270,22 @@ def test_the_median_spread_is_the_slots(rows):
 def test_the_cost_scale_holds_the_slots_average_cost_where_3081_put_it(rows):
     """Ruled Q3. #3081 priced each Heavy damage row from V, the row's damage x hits x area with all of its ground; the
     scale is that V's mean over the mean budget, across the rows that are not traps. #3081 read each row's damage
-    from the figures before this ruling: the slot's 250%, or the four the rows stated (`STATED_BEFORE`)."""
+    from the figures before this ruling: the slot's 250%, or the four the rows stated (`STATED_BEFORE`).
+
+    THE PIN IS A RECORD, NOT A MEASUREMENT OF THE ROWS AS THEY STAND: it is #3081's average, held so each Heavy's cost
+    stays where #3081 put it. So this reads each row's Shape Params as #3081 priced them. They are the rows' own, except
+    Molten Cleave's since 2026-12-18 (`apply_molten_cleave_line_across_arc_2026_12_18`): #3081 priced its round 4 m
+    patch, and read with its 1.5 m line this average is 1.2936, not 1.3067. The pin is not moved; moving it would
+    re-price every Heavy's cost for one row's ground."""
+    import apply_molten_cleave_line_across_arc_2026_12_18 as molten
     import reapply_skill_damage_workbook as script
 
     slot_damage = sc.slot_damage_percents()
     priced = [r for r in rows if sd.in_batch(r.slot, r.shape) and r.name not in HEAVY_TRAPS]
     assert len(priced) == 36
-    before = [sc.value_of(r.slot, r.shape, script.STATED_BEFORE.get(r.name), r.params, slot_damage,
-                          ground_occupancy=1.0) for r in priced]
+    priced_by_3081 = {molten.SKILL: sc.shape_params(molten.PARAMS_BEFORE)}
+    before = [sc.value_of(r.slot, r.shape, script.STATED_BEFORE.get(r.name), priced_by_3081.get(r.name, r.params),
+                          slot_damage, ground_occupancy=1.0) for r in priced]
     budgets = [sd.budget_before_scale(r.slot, r.shape, r.params, slot_damage[r.slot]) for r in priced]
     assert statistics.mean(before) / statistics.mean(budgets) == pytest.approx(sd.COST_SCALE["Heavy"], abs=5e-5)
 
