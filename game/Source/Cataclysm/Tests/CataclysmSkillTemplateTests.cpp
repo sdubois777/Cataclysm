@@ -9151,22 +9151,31 @@ bool FCataclysmFlickerVisitsEachEnemyTest::RunTest(const FString&)
 	TestFalse(TEXT("and the one outside ten metres was never reached"),
 		UCataclysmSkillEffects::HasTag(Outside.Actor, Burn));
 
-	// THE CASTER IS STANDING ON THE THIRD ONE, which is what "arriving" means
-	// and what says the move actually happened rather than only the blow.
+	// THE CASTER IS STANDING BEHIND THE THIRD ONE, its capsule touching it, which
+	// is what "arriving" means and what says the move actually happened rather
+	// than only the blow. Behind and touching since 2026-12-19, when each arrival
+	// became `UCataclysmMovement::PlaceBehind` rather than a sweep to the
+	// creature's centre; until then this read the caster's X as the creature's.
 	// Read into floats first: an FVector's components are doubles and
 	// `TestEqual`'s tolerance is a float, which makes comparing one directly an
 	// ambiguous overload rather than a rounding problem.
-	const float ArrivedX = static_cast<float>(Caster.Actor->GetActorLocation().X);
-	TestEqual(TEXT("and the caster is standing where the third one is"),
-		ArrivedX, static_cast<float>(Far.Actor->GetActorLocation().X), 1.0f);
+	const auto TouchingBehind = [&Caster](const AActor* Creature)
+	{
+		const float Touching = UCataclysmTargeting::BodyRadiusOf(Caster.Actor)
+			+ UCataclysmTargeting::BodyRadiusOf(Creature) + UCataclysmMovement::BehindGapCm;
+		const FVector Off = Caster.Actor->GetActorLocation() - Creature->GetActorLocation();
+		return FMath::Abs(static_cast<float>(Off.Size2D()) - Touching) <= 2.0f
+			&& FVector::DotProduct(Off.GetSafeNormal2D(), Creature->GetActorForwardVector()) < 0.0f;
+	};
+	TestTrue(TEXT("and the caster is standing behind the third one, touching it"),
+		TouchingBehind(Far.Actor));
 
 	// A FOURTH ARRIVAL STARTS THE CIRCUIT AGAIN RATHER THAN STOPPING. Twelve
 	// arrivals among three enemies is what four seconds at a third of a second
 	// asks for, so the list has to be walked more than once.
 	Flicker->FlickerOnce();
-	TestEqual(TEXT("a fourth arrival goes back to the first enemy"),
-		static_cast<float>(Caster.Actor->GetActorLocation().X),
-		static_cast<float>(Near.Actor->GetActorLocation().X), 1.0f);
+	TestTrue(TEXT("a fourth arrival goes back to the first enemy, behind it"),
+		TouchingBehind(Near.Actor));
 
 	return true;
 }

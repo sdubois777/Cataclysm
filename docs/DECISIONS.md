@@ -70,7 +70,11 @@ on 2026-12-19; "judgement" means the building session chose it.
   such enemy, that arrival takes the next enemy in turn, as without the row (tested). **Ruled: a run that arrives at one
   enemy many times is kept**: the repeated arrivals over the skill's 4 seconds are that skill's own design as a run, not
   one use landing several instances at once, so the once-per-use rule does not apply. Judgements: the 4 metres; an
-  arrival chosen by the aim does not move the run's place in its turn order.
+  arrival chosen by the aim does not move the run's place in its turn order. **Since the flicker fix merged (#3445,
+  2026-12-19)** an arrival chosen by the aim is made exactly as the turn order's are, through one `ArriveAt` in
+  `FlickerOnce`: put behind its enemy, and refused when a wall stands between. A judgement made at that merge: an
+  enemy nearest the aim that the caster cannot see is passed over for that arrival, and the next in turn is taken, as
+  with no enemy near the aim.
 - **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off; it has no duration, costs
   no mana and starts no cooldown. While on, it reserves mana through the same reservation every aura uses
   (`HoldAuraReservation`), refused when there is no room. The bonus counts the burning enemies again every second.
@@ -113,6 +117,184 @@ holding off a turned enemy for a time are this game's own.
 
 `TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
 set-up assert. The predictions are re-registered before the window, now that the burst branch has merged.
+
+---
+
+## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 2d4c877ef**, before development
+  d2f47ee44 (War batch 3) was merged in; that merge was not compiled here. The flicker groups: 8 of 8, 0 test saves. The
+  whole run: 7973 of 7973, 1464 test saves written and deleted, 0 left behind. One guard proof, the old sweep put back
+  in `FlickerOnce`: PROVED, failing only `FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt` with the break in and
+  passing it restored. With the sweep, the caster stopped at X 202.7 cm, in front of the enemy at 3 m, on every arrival,
+  and struck the enemies at 6 and 9 m from there: the bug as reported.
+- **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
+  Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
+  `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
+- **Behind, falling back to beside: accepted by the coordinating session, 2026-12-19** ("The row says 'from behind',
+  and Shadow Step already places that way"). The arrival uses `UCataclysmMovement::PlaceBehind`, Shadow Step's move,
+  which falls back to the nearest free spot and then to beside the enemy.
+- **An enemy behind a wall is not arrived at, ruled by the coordinating session, 2026-12-19:** "do not leave this as a
+  new way through walls. Follow what the existing teleports do." An arrival that is put rather than swept would
+  otherwise carry the caster through a wall. Shadow Step's choice of target (`UCataclysmShadowImages::ShadowStepTarget`)
+  requires a clear line on the visibility channel; `GoToTheShot` checks none, but goes to a projectile, which a wall
+  stops. The flicker takes Shadow Step's check: an enemy with a wall between it and where the caster stands is passed
+  over for that arrival, and tried again on a later one. A character between is no cover, because the capsule's and the
+  mesh's collision profiles ignore that channel.
+
+### What was wrong
+
+`UCataclysmMovementSkill::FlickerOnce` moved each arrival with `UCataclysmMovement::MoveWithoutSticking`, aimed at the
+enemy's feet. That is a sweep, and a real enemy standing between the caster and the one it was going to stopped it
+short: the caster arrived behind the wrong enemy and struck the chosen one from metres away. Demonic batch 4's Unreal
+window found it. The flicker's first test (`Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`) used
+fighters with overlap-only collision, which a sweep passes through, so it could not see it.
+
+### What it does now
+
+Each arrival goes to the next enemy in the circle that is alive and that the caster can see from where it stands:
+nothing on the visibility channel between the two middles, the two bodies left out, as Shadow Step checks. It calls
+`UCataclysmMovement::PlaceBehind(Self, Next)`:
+
+1. The caster is put behind the enemy, opposite its facing, the two capsules touching (their radii and 5 cm apart), at
+   the caster's own height, without a sweep.
+2. Where that spot has no room, `FindTeleportSpot` gives the nearest free spot; with none, the caster is put beside the
+   enemy (`PlaceBeside`).
+3. It is stepped out of any other enemy's body, further behind.
+4. It is turned to face the enemy.
+
+Everything else an arrival does is unchanged: one blow at the enemy arrived at, the row's effects on it, the
+pass-through-enemies row's line hit from where the caster was to where it arrived, and the arrival noted as an instant
+relocation.
+
+### Tests
+
+- **New, `Cataclysm.FlickerArrivals.FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt`.** Three real characters in
+  a line at 3, 6 and 9 m, facing the caster. Four arrivals. After each, exactly one enemy has newly lost health, and
+  the caster stands behind that enemy with their capsules touching. Three in a line and four arrivals mean at least one
+  arrival crosses another enemy's body. A wall lane in the same test: an enemy 3 m ahead in the open and one 6 m to the
+  side with a wall between, both inside the 10 m; both are gathered, all four arrivals are behind the one in the open,
+  and the one behind the wall is never struck.
+- **Changed, `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`.** Its two position checks read the
+  caster's X as the enemy's X, within 1 cm. They now read the caster as behind the enemy and touching it.
+
+**Not proved.** Nobody has played it.
+
+---
+
+## 2026-12-19 — War skill enchantments, the third delivery batch: Vanishing Trap leaves a trap beside each enemy it passed, Iron Fortress picks its ballistas up again, Battle Rage ends in one blow, Annihilator's final hit reaches what the spin struck, and Suppressing Fire's ground sweeps forward; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on f70f4863a, after development 2d4c877ef (Demonic
+  batch 5) was merged in.** Two cycles went to faults of the building session, neither in what the skills do. The
+  first build failed: moving the five stat probes below the helper they use cut the last of them short, and Iron
+  Fortress's cooldown check passed two arguments where the project's `CheckCooldown` takes three. The first narrow
+  run (`Cataclysm.WarDeliveryThree.+Cataclysm.StatExemption.`) failed 1 of 42, the Battle Rage test's own bound: a
+  test world's timer starts one clock step after it is set, so the press found 5.05 s left and dealt 126.25% x 1.15 =
+  145.19, over a bound of 144. The test now bounds the damage by the percent recorded, and still pins that percent
+  to 125 within 1.5 on its own. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Annihilator's final
+  hit reaches struck enemies within its reach, (b) Iron Fortress sets its ballistas down at full health and (c) Battle
+  Rage's blow is priced by the seconds left, each PROVED, each failing only its row's own test with the break in;
+  the whole run 7977 of 7977, 1464 test saves written and deleted, 0 left behind. Vanishing Trap and Suppressing Fire
+  have no proof, under the owner's limit of three per change.
+- **Nobody has played it.**
+- **The proposal was wrong twice, and both were corrected before any code was written.** It said Battle Rage's use
+  ends at once, so a second press could not reach it; a self buff's use runs for its duration, so a press made while
+  the rage runs does reach it. It said no ground area in this game moves; `ACataclysmGroundZone::TravelAt` moves one,
+  and the dungeon modifiers already use it (issue #1649).
+- **One of the five shapes has a shipped precedent the research found and four do not.** Diablo IV's Gravitational
+  Aspect changes the path of a lasting damage area, which is what Suppressing Fire's row does, though there it circles
+  the user rather than sweeping forward. The other four are marked "Original" in `docs/Skill_Enchantments.md` and are
+  this game's own.
+- **Iron Fortress's sentence was reworded** so that it keeps the owner's rule that traps never move (V5g).
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The third batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for War skills with no built enchantment, checked against every built row and against every stat name for a
+repeat in the same element; the coordinating session accepted all five on 2026-12-19 and ruled the points marked
+"ruled" below. The tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's
+weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-DAG-M-6 | Your Vanishing Trap leaves a blade trap beside every enemy you passed, up to 4, not only at your start | `movement_traps_beside_passed_enemies` | 4 | `Item.Weapon.Dagger, Element.War, Slot.Movement` | 1 |
+| WAR-SPR-U-6 | Pressing Iron Fortress again while it stands picks up its ballistas and sets them down where you stand, at full health; its traps stay where they are | `deployable_press_again_recalls` | 1 | `Item.Weapon.Spear, Element.War, Slot.Ultimate` | 2 |
+| WAR-AXE-P-6 | Battle Rage can be used again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left | `buff_press_again_blow_percent_per_second` | 25 | `Item.Weapon.Axe, Element.War, Slot.Support` | 2 |
+| WAR-GAX-U-5 | Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | `strike_final_hit_reaches_struck_metres` | 10 | `Item.Weapon.Greataxe, Element.War, Slot.Ultimate` | 3 |
+| WAR-XB-P-4 | Your Suppressing Fire sweeps forward 8 metres over its 4 seconds | `ground_sweeps_forward_metres` | 8 | `Item.Weapon.Crossbow, Element.War, Slot.Support` | 3 |
+
+Every new stat adds when two rows give it, and `deployable_press_again_recalls` is a yes when above nought. None sets
+a field that holds a single value.
+
+**How a second press reaches a skill.** `UCataclysmAbilitySystemComponent::ProcessAbilityInput` sends a press of a
+skill whose use is still running to that skill's `InputPressed`, which is free and starts no cooldown (the ruling of
+2026-12-14), and treats a press of a skill not running as a use, which the cooldown can refuse. Iron Fortress and
+Battle Rage therefore keep their use running while there is something for a second press to act on, and count as a
+second press only a press made after the key came up, so the frame of the press that used the skill is not one.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Traps beside the enemies passed (WAR-DAG-M-6).** Where the trap at the start is left, a blade trap is also left
+  where each enemy within 1.5 metres of the line from start to arrival stands, nearest the start first, up to the
+  row's count; the line and the 1.5 metres are the ones the start trap already asks about. Each trap is its own and
+  strikes the enemy that sets it off: **traps that enemies set off one at a time each strike, with no record shared
+  between them** (ruled: the condition proposed for a shared record was withdrawn, keeping the trap ruling of
+  2026-12-05).
+- **Iron Fortress picked up again (WAR-SPR-U-6).** The sentence was "folds up everything it placed and sets it down
+  where you stand, at full health". Everything it places includes three spike traps, and the owner's rule is that
+  traps never move (V5g), so it was reworded to the sentence in the table (ruled). While a ballista stands and the
+  cooldown runs, the use stays running. A second press sets each ballista still standing down on a 1.5 metre ring round
+  the caster, the ring every gadget move is laid on, and restores its health to full; with Bolted Together held, what
+  it sets down bolts as after any gadget move. **Nothing destroyed is replaced, the traps stay where they are, and the
+  cooldown is not touched** (ruled). Once no ballista stands or the cooldown is ready, the use ends, and the next press
+  is an ordinary use. Phalanx Stance's WAR-SPR-P-3 ("pulls every gadget you have within 20 meters to your side") is not
+  built: it is a War repeat of this row (ruled).
+- **Battle Rage cashed in (WAR-AXE-P-6).** A second press while the rage runs strikes the nearest living enemy within
+  4 metres for 25% weapon damage for each second the rage had left, read before the blow, under the rage's own
+  increases as every blow it covers is, and ends the rage; the cooldown is not touched. **With no enemy within
+  4 metres the press does nothing and the rage goes on** (ruled). Combat Stance's WAR-SW-P-7 ("ends it with a lunge
+  ... for each hit you blocked") is not built: it is a War repeat of this row (ruled).
+- **Annihilator's final hit (WAR-GAX-U-5).** Each swing before the final hit records what it landed on. The final hit
+  strikes what is within its own radius, as before, and besides that each recorded enemy still alive within 10 metres
+  of the caster: **the union, once each** (ruled). An enemy beside the caster is struck by it once, not twice.
+- **Suppressing Fire's ground (WAR-XB-P-4).** The ground the volley leaves travels away from the caster, straight on
+  along the line from the caster to where it landed, at the row's metres divided by the ground's life, 200 cm a second
+  for 8 metres over 4 seconds. It is moved as the dungeon modifiers move ground (`TravelAt`), and **passes through
+  walls as that ground does** (ruled). Judgement: when the caster stands on the landing point, the caster's facing is
+  the direction.
+
+**The research.** Diablo IV's Gravitational Aspect, read on `diablo4.wiki.fextralife.com/Gravitational+Aspect` on
+2026-12-19: "Ball Lightning orbits around you" (a Sorceress aspect; the page says it is no longer available since the
+Lord of Hatred expansion). It is a shipped item that changes the path a lasting damage area takes. It settles that the
+shape exists in the genre and nothing about direction, distance or speed: the sweep forward and its 8 metres are the
+pool's sentence. No shipped precedent was looked for again for the other four rows, which the pool marks "Original":
+a trap per enemy passed, a recall of placed machines on a second press, a buff ended into a blow priced by its time
+left, and a final hit that reaches what a spin struck are this game's own, and their figures are the pool's.
+
+**The tests,** in `CataclysmWarDeliveryThreeTests.cpp` under `Cataclysm.WarDeliveryThree.`, one per row, each with a
+control lane that has no row, all passing in the window:
+
+- Vanishing Trap: three enemies on the line and one 4 metres off it give a trap beside each of the three, in order,
+  none beside the fourth, and each enemy beside a trap is struck; five on the line give four traps.
+- Iron Fortress: after a press, both ballistas stand 1.5 metres from the caster at full health, the spike traps have
+  not moved, the same five things stand and the cooldown left is unchanged; with one ballista destroyed first, four
+  things stand; without the row, or with a press while the key is still down, nothing moves.
+- Battle Rage: three seconds into an eight second rage, a press strikes the enemy at 3 metres for 125% and not the one
+  at 6 metres, ends the rage and leaves the cooldown; with no enemy within 4 metres the rage goes on.
+- Annihilator: an enemy struck and then moved 8 metres away takes the final hit; one moved 12 metres away does not;
+  one beside the caster takes it once.
+- Suppressing Fire: two seconds on, the ground's centre is 4 metres past where it landed, and an enemy 7 metres past
+  is struck.
+
+The five stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption probes,
+`CODE_BUILT_STATS` and the stat lookup inventory.
 
 ---
 

@@ -320,6 +320,9 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		const FGameplayAbilitySpecHandle Held = GetCurrentAbilitySpecHandle();
 
 		SwingsMade = 0;
+		// AND THIS USE'S RECORD OF WHAT ITS SPIN STRUCK STARTS EMPTY (WAR-GAX-U-5). An ability is instanced per actor.
+		StruckThisSpin.Reset();
+		FinalHitReachedBeyondItsReach = 0;
 
 		// A ROW THAT OPENS BOWLS IN A LINE SWINGS NOTHING AT THE FEET AND LEAVES NO PIT THERE: the bowls are the blow
 		// (Break the World's skill enchantment, DEM-HAM-U-4, 2026-12-19). `OpenTheNextBowl` ends the use after the last.
@@ -926,6 +929,19 @@ bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow()
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' landed from behind and moved its user behind '%s'."), *SkillName,
 		   *Next->GetName());
 	return true;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeFinalHitReachesStruckMetresStat =
+	TEXT("strike_final_hit_reaches_struck_metres");
+
+float UCataclysmStrikeSkill::FinalHitReachesStruckCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Annihilator's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeFinalHitReachesStruckMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeThrownReturnsStat = TEXT("strike_thrown_returns");
@@ -1703,6 +1719,27 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		});
 	}
 
+	// AND A FINAL HIT A ROW REACHES FURTHER WITH ALSO STRIKES EACH ENEMY THE SPIN STRUCK, still alive and within the
+	// row's metres of the user, once each (WAR-GAX-U-5, 2026-12-19). See `StrikeFinalHitReachesStruckMetresStat`.
+	if (bSwingingTheFinalHit)
+	{
+		const float StruckReachCm = FinalHitReachesStruckCm();
+		if (StruckReachCm > 0.0f)
+		{
+			for (const TWeakObjectPtr<AActor>& Recorded : StruckThisSpin)
+			{
+				AActor* Enemy = Recorded.Get();
+				if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !AtNoHealth(Enemy)
+					&& !Targets.Contains(Enemy)
+					&& FVector::Dist(Enemy->GetActorLocation(), Self->GetActorLocation()) <= StruckReachCm)
+				{
+					Targets.Add(Enemy);
+					++FinalHitReachedBeyondItsReach;
+				}
+			}
+		}
+	}
+
 	// THE MINION'S TARGET, AND NOTHING ELSE, when a minion deals this swing: "at that minion's target".
 	if (bDealtByMinion)
 	{
@@ -1907,6 +1944,15 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		}
 	}
 
+	// AND EACH ENEMY A SWING BEFORE THE FINAL HIT LANDED ON IS RECORDED, for a row that reaches it (WAR-GAX-U-5).
+	if (!bSwingingTheFinalHit && FinalHitReachesStruckCm() > 0.0f)
+	{
+		for (AActor* Struck : Landed)
+		{
+			StruckThisSpin.Add(Struck);
+		}
+	}
+
 	// AND THE USER GOES TO THE FARTHEST OF THEM, WHEN A ROW SAYS SO, after the blow and what it carried, which is the
 	// sentence's order: "drags you to the farthest enemy it struck" (DTH-WHP-H-2, 2026-12-14).
 	if (bPullsTheUser)
@@ -2086,8 +2132,10 @@ void UCataclysmStrikeSkill::Finish()
 	// to all affected enemies". Its own figure, so it overrides the row's figure a swing.
 	if (Params.FinalHitPercent > 0.0f)
 	{
+		TGuardValue<bool> Final(bSwingingTheFinalHit, true);
 		SwingOnce(Params.FinalHitPercent);
 	}
+	StruckThisSpin.Reset();
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
@@ -5765,8 +5813,35 @@ void UCataclysmProjectileSkill::LeaveGroundForFlight(const FVector& From,
 	}
 	else
 	{
-		LeaveGroundAt(To);
+		ACataclysmGroundZone* Patch = LeaveGroundAt(To);
+
+		// AND A ROW SENDS IT FORWARD, AWAY FROM THE USER, over its life (WAR-XB-P-4, 2026-12-19). See
+		// `GroundSweepsForwardMetresStat`.
+		const float SweepCm = GroundSweepsForwardCm();
+		const AActor* Self = Avatar();
+		if (Patch && Self && SweepCm > 0.0f && Patch->GetLifeSpan() > 0.0f)
+		{
+			FVector Away(To.X - Self->GetActorLocation().X, To.Y - Self->GetActorLocation().Y, 0.0f);
+			if (!Away.Normalize())
+			{
+				Away = FVector(Self->GetActorForwardVector().X, Self->GetActorForwardVector().Y, 0.0f).GetSafeNormal();
+			}
+			GroundSweepCmPerSecond = SweepCm / Patch->GetLifeSpan();
+			Patch->TravelAt(Away * GroundSweepCmPerSecond);
+			GroundSweptThisUse = Patch;
+		}
 	}
+}
+
+const TCHAR* UCataclysmProjectileSkill::GroundSweepsForwardMetresStat = TEXT("ground_sweeps_forward_metres");
+
+float UCataclysmProjectileSkill::GroundSweepsForwardCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Suppressing Fire's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(GroundSweepsForwardMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
 }
 
 ACataclysmPlantedWeapon* UCataclysmProjectileSkill::EmbedTheWeaponAt(const FVector& Where)
@@ -6053,6 +6128,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// refill is to what this cast was given and not to the row's bare seconds.
 	LastsThisCast = Lasts;
 	KillRefreshes = 0;
+	// AND A PRESS OF THIS USE'S OWN KEY IS NOT YET A SECOND PRESS (WAR-AXE-P-6). See `InputPressed`.
+	bKeyReleasedThisUse = false;
+	PressAgainStruck.Reset();
+	PressAgainBlowPercent = 0.0f;
 
 	// RESET ON EVERY CAST, for the reason the kill tally above is: an ability is
 	// instanced per actor, so one instance stands for this character's Held Fast
@@ -7844,6 +7923,92 @@ float UCataclysmSelfBuffSkill::RingOnAimedEnemyCmWithRows() const
 		: 0.0f;
 }
 
+const TCHAR* UCataclysmSelfBuffSkill::BuffPressAgainBlowPercentPerSecondStat =
+	TEXT("buff_press_again_blow_percent_per_second");
+
+float UCataclysmSelfBuffSkill::PressAgainBlowPercentPerSecond() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Battle Rage's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffPressAgainBlowPercentPerSecondStat), SkillTags, 0.0f))
+		: 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
+											const FGameplayAbilityActorInfo* ActorInfo,
+											const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
+	bKeyReleasedThisUse = true;
+}
+
+void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
+										   const FGameplayAbilityActorInfo* ActorInfo,
+										   const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+
+	// ANOTHER FRAME OF THE PRESS THAT CAST IT, while the key has not come up, is not a second press. Nor is any press of
+	// a buff whose skill has no row, or of one not running.
+	if (!bKeyReleasedThisUse || !IsActive())
+	{
+		return;
+	}
+	const float PerSecond = PressAgainBlowPercentPerSecond();
+	AActor* Holder = Avatar();
+	UWorld* World = GetWorld();
+	if (PerSecond <= 0.0f || !Holder || !World)
+	{
+		return;
+	}
+
+	// THE NEAREST LIVING ENEMY WITHIN 4 METRES. With none, the press does nothing and the rage goes on (ruled
+	// 2026-12-19), and the next press is still a second press.
+	AActor* Nearest = nullptr;
+	float NearestCm = TNumericLimits<float>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Holder, Holder->GetActorLocation(),
+																	PressAgainBlowReachCm))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || AtNoHealth(Enemy))
+		{
+			continue;
+		}
+		const float Cm = FVector::Dist(Enemy->GetActorLocation(), Holder->GetActorLocation());
+		if (Cm < NearestCm)
+		{
+			NearestCm = Cm;
+			Nearest = Enemy;
+		}
+	}
+	if (!Nearest)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' was pressed again with no enemy within %.0fcm; it goes on."), *SkillName,
+			   PressAgainBlowReachCm);
+		return;
+	}
+
+	// PRICED BY THE SECONDS LEFT, read before the blow: a kill by the blow refreshes the duration of a row stating
+	// `KillRefreshesDuration`, and the buff ends below all the same.
+	bKeyReleasedThisUse = false;
+	const float SecondsLeft = FMath::Max(0.0f, World->GetTimerManager().GetTimerRemaining(FinishTimer));
+	PressAgainBlowPercent = PerSecond * SecondsLeft;
+	PressAgainStruck = Nearest;
+	FCataclysmHitDelivery Delivery;
+	Delivery.CritChancePercent = CritChancePercent;
+	Delivery.Skill = this;
+	UCataclysmSkillEffects::ApplyHit(Holder, Nearest, PressAgainBlowPercent, SkillTags, Delivery);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' was pressed again with %.2fs left: struck '%s' for %.1f%% and ended."),
+		   *SkillName, SecondsLeft, *GetNameSafe(Nearest), PressAgainBlowPercent);
+
+	// AND THE BUFF ENDS, as its time running out ends it. A blow that ended it already (a death) leaves nothing to end.
+	if (IsActive())
+	{
+		Finish();
+	}
+}
+
 const TCHAR* UCataclysmSelfBuffSkill::BuffLeapsMetresStat = TEXT("buff_leaps_metres");
 
 float UCataclysmSelfBuffSkill::LeapsCmWithRows() const
@@ -8328,6 +8493,19 @@ const TCHAR* UCataclysmMovementSkill::RandomDirectionStat = TEXT("movement_rando
 const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_explodes_at_both_ends");
 const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
 const TCHAR* UCataclysmMovementSkill::MovementDriftsBackStat = TEXT("movement_drifts_back");
+
+const TCHAR* UCataclysmMovementSkill::MovementTrapsBesidePassedEnemiesStat =
+	TEXT("movement_traps_beside_passed_enemies");
+
+int32 UCataclysmMovementSkill::TrapsBesidePassedEnemies() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Vanishing Trap's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0, FMath::FloorToInt(
+					  Mine->StatForSkill(FName(MovementTrapsBesidePassedEnemiesStat), SkillTags, 0.0f) + 0.001f))
+				: 0;
+}
 const TCHAR* UCataclysmMovementSkill::MovementReturnsWithinSecondsStat = TEXT("movement_returns_within_seconds");
 const TCHAR* UCataclysmMovementSkill::MovementLeapsBackwardStat = TEXT("movement_leaps_backward");
 
@@ -9303,6 +9481,7 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 	// AND NO DEPARTURE TRAP YET, for this use (slice WS3's shared piece A). See `DepartureTrapLeft`.
 	DepartureTrapLeft = nullptr;
+	TrapsLeftBesidePassed.Reset();
 
 	AActor* Self = Avatar();
 	if (!Self)
@@ -9918,6 +10097,34 @@ void UCataclysmMovementSkill::ActivateAbility(
 		DepartureTrapLeft = LeaveTrapAt(Start);
 	}
 
+	// AND ONE BESIDE EACH ENEMY THE MOVE PASSED, WHEN A ROW SAYS SO (WAR-DAG-M-6, 2026-12-19), nearest the start first, at
+	// most the row's count: the same line and the same reach the departure trap asks about, where each enemy stands now,
+	// on the caster's floor. See `MovementTrapsBesidePassedEnemiesStat`.
+	if (const int32 MostBeside = TrapsBesidePassedEnemies();
+		MostBeside > 0 && Params.bLeavesTrapAtDeparture && Params.DepartureTrapNeedsEnemyWithinCm > 0.0f)
+	{
+		TArray<AActor*> Passed = UCataclysmTargeting::FindEnemiesInLine(
+			GetWorld(), Self, Start, ArrivedAt, Params.DepartureTrapNeedsEnemyWithinCm, /*MaxTargets=*/0);
+		Passed.Sort([&Start](const AActor& A, const AActor& B)
+		{
+			return FVector::DistSquared2D(A.GetActorLocation(), Start) < FVector::DistSquared2D(B.GetActorLocation(), Start);
+		});
+		for (AActor* Enemy : Passed)
+		{
+			if (TrapsLeftBesidePassed.Num() >= MostBeside)
+			{
+				break;
+			}
+			const FVector Beside(Enemy->GetActorLocation().X, Enemy->GetActorLocation().Y, Start.Z);
+			if (ACataclysmMinion* Left = LeaveTrapAt(Beside))
+			{
+				TrapsLeftBesidePassed.Add(Left);
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' passed %d enemies and left %d traps beside them."), *SkillName,
+			   Passed.Num(), TrapsLeftBesidePassed.Num());
+	}
+
 	// AND A DECOY AT THE POINT IT LEFT, FOR A BLINK WHOSE ROW SAYS SO (Foul Wake's skill enchantment, DEM-WND-M-1,
 	// 2026-12-19). AFTER THE MOVE, which a pool with no room for the decoy's reserve never refuses: then no decoy is left
 	// and the blink has happened (ruled 2026-12-19).
@@ -10271,9 +10478,88 @@ void UCataclysmMovementSkill::FlickerOnce()
 
 	// AND A ROW SENDING EACH ARRIVAL WHERE THE PLAYER POINTS TAKES THE ENEMY NEAREST THE AIM FIRST, read again at every
 	// arrival (Everywhere at Once's skill enchantment, DEM-DAG-U-1, 2026-12-19). With none near the aim, the circuit below
-	// chooses, as without the row, and its place is not moved. See `FlickerArrivesNearestAimStat`.
-	AActor* Next = ArrivesNearestAimWithRows() ? EnemyNearestTheAimForAnArrival(AimPoint()) : nullptr;
-	bLastArrivalChoseByAim = Next != nullptr;
+	// chooses, as without the row, and its place is not moved. See `FlickerArrivesNearestAimStat`. THE SAME ARRIVAL AS
+	// THE CIRCUIT'S, `ArriveAt` below, so the wall check and the place behind apply to it too: a creature nearest the aim
+	// that the caster cannot see is passed over for this arrival and the circuit chooses (a judgement made when batch 4
+	// merged the flicker fix, 2026-12-19).
+	bLastArrivalChoseByAim = false;
+	const auto ArriveAt = [this, Self](AActor* Next) -> bool
+	{
+		// AND ONE THE CASTER CAN SEE FROM WHERE IT STANDS, or it is passed over for this arrival (ruled by the
+		// coordinating session, 2026-12-19). An arrival is put behind its creature, not swept, so without this a
+		// flicker would carry the caster through a wall. The check is Shadow Step's (`ShadowStepTarget`): nothing on
+		// the visibility channel between the two middles, the two bodies left out. Walls and pillars block that
+		// channel; a character does not (`UCataclysmCommand::ThingsCommandedInSightOf` gives the profiles), so an
+		// enemy standing between is no cover. A creature passed over is tried again on a later arrival, from wherever
+		// the caster then stands.
+		if (UWorld* World = GetWorld())
+		{
+			FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmFlickerSight), /*bInTraceComplex=*/false, Self);
+			Query.AddIgnoredActor(Next);
+			FHitResult Blocked;
+			if (World->LineTraceSingleByChannel(Blocked, Self->GetActorLocation(), Next->GetActorLocation(),
+												ECC_Visibility, Query))
+			{
+				return false;
+			}
+		}
+
+		// BEHIND THE CREATURE, PUT THERE RATHER THAN SWEPT TOWARD IT (ruled a bug by the coordinating session,
+		// 2026-12-19). Until then each arrival was `MoveWithoutSticking` aimed at the creature's feet, a sweep, so a
+		// real enemy standing between stopped the caster short: it arrived behind the wrong enemy and struck the
+		// chosen one from metres away. Demonic batch 4's window found it; the flicker's first test used fighters with
+		// overlap-only collision, which a sweep passes through. `PlaceBehind` is Shadow Step's move: behind the
+		// creature, opposite its facing, capsules touching, at the caster's height, unswept; where that has no room,
+		// the nearest free spot (`FindTeleportSpot`) or beside it; out of any other enemy; facing it. "Striking each
+		// from behind as you arrive." A creature behind a wall is not chosen, above.
+		const FVector SelfWas = Self->GetActorLocation();
+		// HOLLOW STEP: each arrival passes through enemies and never ends inside one, the creature arrived at included.
+		const bool bThroughEnemies = PassesThroughEnemies();
+		if (bThroughEnemies)
+		{
+			PassThroughEnemies(true);
+		}
+		UCataclysmMovement::PlaceBehind(Self, Next);
+		ArrivedAt = Self->GetActorLocation();
+		if (bThroughEnemies)
+		{
+			PassThroughEnemies(false);
+			StepOutOfEnemies(SelfWas);
+		}
+
+		// EACH ARRIVAL OF A FLICKER IS AN INSTANT RELOCATION. Issue #2388.
+		UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
+		++Arrivals;
+
+		// ONE CREATURE PER ARRIVAL. "Striking each from behind as you arrive" is
+		// one blow at the one it arrived at, not a sweep of whatever is nearby.
+		//
+		// AND IT COUNTS AS A REAR HIT WITHOUT THIS FUNCTION SAYING SO. The row's
+		// `RearHits=1` is read in `HitTargets`, which is also where the burn
+		// rider fires, so both halves of "striking each from behind ... and
+		// setting them alight" are handled by the blow rather than here.
+		TArray<AActor*> One;
+		One.Add(Next);
+		HitScaled(One, TArray<AActor*>());
+		// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
+		if (bThroughEnemies)
+		{
+			HitTheLineOnce(SelfWas, ArrivedAt, One);
+		}
+
+		// AND THE ROW'S NAMED EFFECTS ON IT, as every arrival lays them. Issue #2885, N22.
+		LayTheRowsEffectsOn(One);
+
+		return true;
+	};
+	if (AActor* Aimed = ArrivesNearestAimWithRows() ? EnemyNearestTheAimForAnArrival(AimPoint()) : nullptr)
+	{
+		if (ArriveAt(Aimed))
+		{
+			bLastArrivalChoseByAim = true;
+			return;
+		}
+	}
 
 	// THE NEXT ONE STILL STANDING, AND THE SEARCH GIVES UP AFTER A FULL LAP. A
 	// flicker that has killed everything it found keeps its four seconds of
@@ -10287,22 +10573,23 @@ void UCataclysmMovementSkill::FlickerOnce()
 	// caster now stands, once a lap has found nobody, and goes on. A judgement of slice DS3: once a circle is spent and
 	// not at each death, so the dance finishes a pack before it moves to the next. Every other flicker, Everywhere at
 	// Once among them, keeps the one circle it gathered at the cast, as before.
-	for (int32 Lap = 0; Lap < 2 && !Next; ++Lap)
+	for (int32 Lap = 0; Lap < 2; ++Lap)
 	{
 		const int32 Count = FlickerCircuit.Num();
 		for (int32 Tried = 0; Tried < Count; ++Tried)
 		{
-			AActor* Candidate = FlickerCircuit[NextInCircuit].Get();
+			AActor* Next = FlickerCircuit[NextInCircuit].Get();
 			NextInCircuit = (NextInCircuit + 1) % Count;
-			if (IsValid(Candidate) && !UCataclysmSkillEffects::IsDead(Candidate))
+
+			if (!IsValid(Next) || UCataclysmSkillEffects::IsDead(Next))
 			{
-				Next = Candidate;
-				break;
+				continue;
 			}
-		}
-		if (Next)
-		{
-			break;
+
+			if (ArriveAt(Next))
+			{
+				return;
+			}
 		}
 
 		// NOBODY STANDING IN THIS CIRCLE. A second lap round a fresh one, for a flicker its deaths lengthen; for every
@@ -10312,62 +10599,8 @@ void UCataclysmMovementSkill::FlickerOnce()
 			return;
 		}
 	}
-	if (!Next)
-	{
-		return;
-	}
-
-	// AT THE CREATURE'S FEET AND AT THE CASTER'S OWN HEIGHT, which is the
-	// arrangement `ConditionalDestination` uses and for the same two
-	// reasons: `SetActorLocation` sweeps, so aiming inside the creature's
-	// collision stops the caster short of it; and taking the creature's
-	// height would drop a character through the floor when it arrived at
-	// something standing lower.
-	const FVector Feet(Next->GetActorLocation().X,
-					   Next->GetActorLocation().Y,
-					   Self->GetActorLocation().Z);
-	const FVector SelfWas = Self->GetActorLocation();
-	// HOLLOW STEP: each arrival passes through enemies and never ends inside one, the creature arrived at included.
-	const bool bThroughEnemies = PassesThroughEnemies();
-	if (bThroughEnemies)
-	{
-		PassThroughEnemies(true);
-	}
-	UCataclysmMovement::MoveWithoutSticking(Self, Feet - Self->GetActorLocation());
-	ArrivedAt = Self->GetActorLocation();
-	if (bThroughEnemies)
-	{
-		PassThroughEnemies(false);
-		StepOutOfEnemies(SelfWas);
-	}
-
-	// EACH ARRIVAL OF A FLICKER IS AN INSTANT RELOCATION. Issue #2388.
-	UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
-	++Arrivals;
-
-	// ONE CREATURE PER ARRIVAL. "Striking each from behind as you arrive" is
-	// one blow at the one it arrived at, not a sweep of whatever is nearby.
-	//
-	// AND IT COUNTS AS A REAR HIT WITHOUT THIS FUNCTION SAYING SO. The row's
-	// `RearHits=1` is read in `HitTargets`, which is also where the burn
-	// rider fires, so both halves of "striking each from behind ... and
-	// setting them alight" are handled by the blow rather than here.
-	TArray<AActor*> One;
-	One.Add(Next);
-	HitScaled(One, TArray<AActor*>());
-	// AND EVERY OTHER ENEMY ON THIS ARRIVAL'S LINE, once.
-	if (bThroughEnemies)
-	{
-		HitTheLineOnce(SelfWas, ArrivedAt, One);
-	}
-
-	// AND THE ROW'S NAMED EFFECTS ON IT, as every arrival lays them. Issue #2885, N22.
-	LayTheRowsEffectsOn(One);
 }
 
-// ==========================================================================
-// Everywhere at Once goes where you point: DEM-DAG-U-1
-// ==========================================================================
 
 const TCHAR* UCataclysmMovementSkill::FlickerArrivesNearestAimStat = TEXT("flicker_arrives_nearest_aim");
 
@@ -12313,10 +12546,111 @@ void UCataclysmDeployableSkill::ActivateAbility(
 			TEXT("'%s' deployed nothing."), *SkillName);
 	}
 
+	// AND A ROW THAT RECALLS ON A SECOND PRESS KEEPS THE USE RUNNING WHILE ITS GADGETS STAND (WAR-SPR-U-6, 2026-12-19), so
+	// a press reaches `InputPressed` rather than the cooldown. See `DeployablePressAgainRecallsStat`.
+	bKeyReleasedThisUse = false;
+	GadgetsRecalledByThePress = 0;
+	if (Placed > 0 && PressAgainRecalls() && !GadgetsStanding().IsEmpty())
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(RecallCheckTimer, this, &UCataclysmDeployableSkill::CheckWhatStillStands,
+											  RecallCheckSeconds, /*bLoop=*/true);
+			return;
+		}
+	}
+
 	// DELIBERATELY NOT ENDED WITH bWasCancelled. The ability instance holds the
 	// list of what is out, and the cap only works if the same instance is used
 	// next time, which InstancedPerActor guarantees.
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
+}
+
+const TCHAR* UCataclysmDeployableSkill::DeployablePressAgainRecallsStat = TEXT("deployable_press_again_recalls");
+
+bool UCataclysmDeployableSkill::PressAgainRecalls() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Iron Fortress's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(DeployablePressAgainRecallsStat), SkillTags, 0.0f) > 0.0f;
+}
+
+TArray<ACataclysmMinion*> UCataclysmDeployableSkill::GadgetsStanding()
+{
+	LivingDeployedCount();
+	TArray<ACataclysmMinion*> Standing;
+	for (const TObjectPtr<ACataclysmMinion>& Machine : Deployed)
+	{
+		if (IsValid(Machine) && Machine->IsGadget())
+		{
+			Standing.Add(Machine);
+		}
+	}
+	Standing.Sort([](const ACataclysmMinion& A, const ACataclysmMinion& B) { return A.SpawnOrder < B.SpawnOrder; });
+	return Standing;
+}
+
+void UCataclysmDeployableSkill::CheckWhatStillStands()
+{
+	if (!IsActive())
+	{
+		return;
+	}
+	// NOTHING LEFT TO PICK UP, OR THE COOLDOWN IS READY, so the next press is an ordinary use of the skill.
+	if (GadgetsStanding().IsEmpty() || CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), nullptr))
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(RecallCheckTimer);
+		}
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
+void UCataclysmDeployableSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
+											  const FGameplayAbilityActorInfo* ActorInfo,
+											  const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
+	bKeyReleasedThisUse = true;
+}
+
+void UCataclysmDeployableSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
+											 const FGameplayAbilityActorInfo* ActorInfo,
+											 const FGameplayAbilityActivationInfo ActivationInfo)
+{
+	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+
+	// ANOTHER FRAME OF THE PRESS THAT PLACED THEM is not a second press; nor is a press with no row.
+	AActor* Self = Avatar();
+	if (!bKeyReleasedThisUse || !IsActive() || !Self || !PressAgainRecalls())
+	{
+		return;
+	}
+	bKeyReleasedThisUse = false;
+
+	// EVERY LIVING GADGET OF THIS SKILL, ON THE RING EVERY GADGET MOVE IS LAID ON, round the user on the user's floor, at
+	// full health. Traps are not gadgets and stay. The cooldown is not touched.
+	const TArray<ACataclysmMinion*> Gadgets = GadgetsStanding();
+	const FVector Centre = Self->GetActorLocation();
+	const int32 Count = Gadgets.Num();
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Radians = 2.0f * UE_PI * static_cast<float>(Index) / static_cast<float>(Count);
+		Gadgets[Index]->MoveGadgetTo(
+			Centre + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * ACataclysmMinion::GadgetMoveRingRadiusCm);
+		if (UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Gadgets[Index]))
+		{
+			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+										 Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()));
+		}
+	}
+	// AND WITH BOLTED TOGETHER HELD, WHAT LANDED WITHIN REACH BOLTS, as after every move.
+	ACataclysmMinion::BoltAfterMove(Self, Gadgets);
+	GadgetsRecalledByThePress = Count;
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' was pressed again: %d gadgets set down round the user at full health."),
+		   *SkillName, Count);
 }
 
 // ==========================================================================
