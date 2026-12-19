@@ -747,6 +747,7 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 			 MerchantGrounds > 0);
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("InfoScroll"));
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("CardScroll"));
+	LearnedFitCheckCardFrame(*this, Merchant, TEXT("the merchant's Sell tab"), RuledCardPaddingPx);
 	return true;
 }
 

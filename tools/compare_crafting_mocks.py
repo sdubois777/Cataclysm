@@ -213,12 +213,12 @@ def highlight_check(in_mock: dict, in_capture: dict) -> tuple[str, bool]:
 # CARD_FRAME_RUN pixels of the edge colour, taller than any letter or a picked line's 36 px outline (which is ink, not
 # edge, besides). The framed mocks' runs are 295 to 497 pixels; the Learned mock, whose card is a list, has none. A
 # CAPTURE OFF THE MOCK'S EDGE BY MORE THAN CARD_FRAME_TOLERANCE FAILS THE RUN, and so does a capture with no frame where
-# the mock has one; the tolerance is the highlight inset's, for the same reason. NOT ON THE MERCHANT'S SCREEN: its card
-# keeps the inset on its slot, as ruled the same day, so its row is printed and not gated (`FRAME_GATED`).
+# the mock has one; the tolerance is the highlight inset's, for the same reason. THE MERCHANT'S CARD TOO: every item
+# card whose mock draws its frame to the column's edge reaches it, ruled the same day for consistency (`FRAME_GATED`).
 CARD_FRAME_RUN = 100
 CARD_FRAME_TOLERANCE = 2
 CARD_FRAME_RIGHT = "card frame, right (x)"
-FRAME_GATED = {"forge": True, "merchant": False, "progressive": True}
+FRAME_GATED = {"forge": True, "merchant": True, "progressive": True}
 
 
 def card_frame_right(image: Image.Image):
@@ -239,8 +239,7 @@ def frame_check(in_mock: dict, in_capture: dict, gated: bool = True) -> tuple[st
     """The table row for the card frame's right edge against the mock's, and whether it fails the run."""
     what = "card frame, right (x), against the mock's"
     if not gated:
-        return ("| {} | - | - | not checked on the merchant's screen: its card keeps the scroll bar's inset on its slot, "
-                "as ruled 2026-12-18 |".format(what)), False
+        return ("| {} | - | - | not checked: this screen's frame is not gated (`FRAME_GATED`) |".format(what)), False
     if in_mock[CARD_FRAME_RIGHT] is None:
         return ("| {} | - | - | the mock draws no card frame here, as on the Learned tab, where the card is a list; "
                 "not checked |".format(what)), False

@@ -197,7 +197,9 @@ void UCataclysmMerchantWidget::Refresh()
 	// `NativeConstruct`, which a test's screen never receives.
 	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(ListNote, CataclysmCraftingLook::QuietPaddingXPx);
-	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	// THE FRAMED CARD REACHES ITS COLUMN'S EDGE, as the forge's does and as the merchant's mocks draw it (ruled
+	// 2026-12-18, for consistency): no inset on its slot; its own padding, 20 + 1, keeps its words off the edge.
+	UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(InfoBox);
 	UCataclysmForgeLayout::InsetFromScrollBar(ColumnNote, CataclysmCraftingLook::QuietPaddingXPx);
 

@@ -169,9 +169,11 @@ def test_the_learned_tab_s_card_keeps_the_inset_as_its_own_padding() -> None:
     assert f"constexpr float ScrollTextInsetPx = {spec.SCROLL_TEXT_INSET:.1f}f;" in LOOK_H.read_text(encoding="utf-8")
 
 
-def test_the_merchant_s_cpp_still_insets_its_card_on_the_slot() -> None:
-    """Left as it was, by the ruling: only the forge's framed card was moved to its column's edge."""
-    assert "UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);" in MERCHANT_CPP.read_text(encoding="utf-8")
+def test_the_merchant_s_cpp_clears_its_card_s_slot_as_the_forge_s_does() -> None:
+    """Every framed item card reaches its column's edge, the merchant's included (ruled 2026-12-18, consistency)."""
+    source = MERCHANT_CPP.read_text(encoding="utf-8")
+    assert source.count("UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);") == 1
+    assert "UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);" not in source
 
 
 def test_the_cpp_clears_the_slot_of_a_list_with_grounds() -> None:

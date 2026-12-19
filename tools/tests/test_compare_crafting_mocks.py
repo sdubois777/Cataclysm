@@ -303,15 +303,14 @@ def test_the_progressive_views_gate_the_card_frame(tmp_path) -> None:
     assert result == 1
 
 
-def test_the_merchant_s_card_frame_is_printed_and_not_gated(tmp_path) -> None:
-    """Its card keeps the inset on its slot, as ruled: measured, said, and not failed."""
+def test_the_merchant_s_card_frame_is_gated_as_the_forge_s_is(tmp_path) -> None:
+    """Every framed item card reaches its column's edge, the merchant's included: 24 px short FAILS the run."""
     write_set(tmp_path / "mocks", picked(None), compare.MERCHANT_MOCKS)
     write_set(tmp_path / "caps", picked(None, frame_right=1057), [compare.CAPTURE.format(n) for n in range(1, 4)])
     assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
-                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out")]) == 0
+                         str(tmp_path / "mocks"), "--out", str(tmp_path / "out")]) == 1
     text = table(tmp_path / "out")
-    assert "| card frame, right (x) | 1081 | 1057 | -24 px |" in text
-    assert all("not checked on the merchant's screen" in row for row in frame_rows(text))
+    assert all("FAILS: -24 px, more than 2 px from the mock's" in row for row in frame_rows(text))
     assert len(frame_rows(text)) == 3
 
 
