@@ -530,11 +530,19 @@ namespace CataclysmDemonicDeliveryB4Test
 		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Made.User));
 		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
 		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 150.0f);
-		ThrallSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5200.0f);
+		// ATTACK DAMAGE BEFORE THE HURT, because `SetAttackDamage` re-applies the creature's starting attributes, which
+		// write its health to the full maximum: written after, it put the creature back at 10000 and every take was
+		// refused, above half (batch 4's first window, 2026-12-19).
 		Made.Thrall->SetAttackDamage(100.0f);
+		ThrallSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 5200.0f);
 		Made.Thrall->PackGroup = ThrallPack;
 		Made.Mate->PackGroup = OldPack;
 		Made.Stranger->PackGroup = OtherPack;
+		if (!Test.TestEqual(TEXT("set-up: the creature is hurt to 5200 before the cast"), HealthOf(Made.Thrall), 5200.0f,
+							1.0f))
+		{
+			return Made;
+		}
 		if (bRow)
 		{
 			Carry(Made.User, {{UCataclysmSummonSkill::ThrallIgnoredByOldPackSecondsStat, 8.0f, SubjugateRowTags}});
