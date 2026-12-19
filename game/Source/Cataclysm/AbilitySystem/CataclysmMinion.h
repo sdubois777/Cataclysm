@@ -2495,6 +2495,49 @@ public:
 	/** The bolts the last shot fired, the main bolt first. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmProjectile>> BoltsOfTheLastShot;
 
+	/**
+	 * `deployable_shoots_weapon_percent`: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second
+	 * for 40%-60% weapon damage" (Effigy's skill enchantment, DTH-XB-S-2, accepted by the coordinating session
+	 * 2026-12-18). Flat percent, asked of the summoner with `TypeAndPlacingSkillTags` at every attack the machine's brain
+	 * chooses, so a row written on the Effigy's tags reaches the Effigy and no other machine. Above nought, every such
+	 * attack also looses one bolt at its target when the target is within `WeaponBoltReachCm`: a shot of the SUMMONER'S,
+	 * fired from the machine, priced as that percent of the summoner's weapon damage with the placing skill's tags, as a
+	 * shot of the player's skill is priced (`ACataclysmProjectile::Fire`). So every row and chance scoped to the placing
+	 * skill reaches each bolt. EACH BOLT IS FIRED ALONE: one bolt a shot, and a later shot may strike an enemy an earlier
+	 * one struck, as each shot of the Bolt Turret may (`FireShotOfBolts` keeps a record a shot) -- a machine firing on a
+	 * frequency is a persistent effect (ruled by the coordinating session 2026-12-18). The machine's own blow is
+	 * unchanged. No gameplay attribute.
+	 */
+	static const TCHAR* DeployableShootsWeaponPercentStat;
+
+	/** The percent of the summoner's weapon damage `DeployableShootsWeaponPercentStat` gives this machine's bolt now: 0 without one. */
+	float ShootsWeaponPercent() const;
+
+	/**
+	 * Loose one bolt of the summoner's at `Target`, for `Percent`, when it stands within `WeaponBoltReachCm`. Public so a
+	 * test can drive it. @return the bolt, or null when none was loosed
+	 */
+	class ACataclysmProjectile* LooseAWeaponBoltAt(AActor* Target, float Percent);
+
+	/**
+	 * How far the bolt reaches: the placing skill's range when it was placed, recorded by `UCataclysmDeployableSkill::
+	 * DeployOne` (the Effigy's 14 m); the machine's own reach for a machine placed before a load, which records none.
+	 */
+	float WeaponBoltReachCm() const;
+
+	/** The placing skill's range, recorded at the placing. Nought until then, and after a load. NOT SAVED. */
+	float PlacingSkillRangeCm = 0.0f;
+
+	/** The skill that placed this machine, recorded at the placing; null after a load. The bolt's firing skill. NOT SAVED. */
+	TWeakObjectPtr<const class UGameplayAbility> PlacedBySkill;
+
+	/** How fast the bolt flies, and how far past its enemy it goes. JUDGEMENTS, as Parting Shot's bolt's. */
+	static constexpr float WeaponBoltSpeedCmPerSecond = 3000.0f;
+	static constexpr float WeaponBoltReachPastCm = 200.0f;
+
+	/** The bolts `LooseAWeaponBoltAt` has loosed, oldest first. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> WeaponBoltsLoosed;
+
 	/** The stat for how many more bolts each shot fires. Ballista's fan, WAR-SPR-S-1. */
 	static const TCHAR* MachineExtraBoltsStat;
 

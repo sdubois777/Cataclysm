@@ -12922,6 +12922,139 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_throws_beyond_reach_metres`, read by `UCataclysmStrikeSkill::ThrowsBeyondReachCm` with the skill's tags at
+	 * each swing. Bladestorm's skill enchantment, WAR-SW-U-1, accepted 2026-12-18. Nought with nothing granted; granted 10
+	 * on a line requiring `Slot.Ultimate`, 1000 cm; nought once retagged off that slot. What the blades do is
+	 * `Cataclysm.WarDeathDelivery.Bladestorm`'s.
+	 */
+	void ProbeStrikeThrowsBeyondReachMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=3; Angle=360; Duration=3; Interval=0.5"),
+			TEXT("Type.AOE.PointBlank, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no blade is thrown"), Skill->ThrowsBeyondReachCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeThrowsBeyondReachMetresStat, 10.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("strike_throws_beyond_reach_metres is read: 10 granted gives 1000 cm"),
+					   Skill->ThrowsBeyondReachCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->ThrowsBeyondReachCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_ties_to_nearest_metres`, read by `UCataclysmDebuffSkill::TiesToNearestCm` with the skill's tags as the curse
+	 * lands. Entangle's skill enchantment, WAR-WHP-P-3, accepted 2026-12-18. Nought with nothing granted; granted 6 on a
+	 * line requiring `Slot.Support`, 600 cm; nought once retagged off that slot. What the tie does is
+	 * `Cataclysm.WarDeathDelivery.Entangle`'s.
+	 */
+	void ProbeDebuffTiesToNearestMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Range=10; MaxTargets=1; Effect=Cripple; EffectDuration=5"),
+			TEXT("Type.Debuff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a debuff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is tied"), Skill->TiesToNearestCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffTiesToNearestMetresStat, 6.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("debuff_ties_to_nearest_metres is read: 6 granted gives 600 cm"), Skill->TiesToNearestCm(),
+					   600.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Debuff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"), Skill->TiesToNearestCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `summon_rises_at_enemies_pin_seconds`, read by `UCataclysmSummonSkill::RisesAtEnemiesPinSeconds` with the skill's
+	 * tags as the use raises. Shallow Graves' skill enchantment, DTH-GAX-S-3, accepted 2026-12-18. Nought with nothing
+	 * granted; granted 1 on a line requiring `Slot.Special`, 1; nought once retagged off that slot. Where the minions rise
+	 * is `Cataclysm.WarDeathDelivery.ShallowGraves`'s.
+	 */
+	void ProbeSummonRisesAtEnemiesPinSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=10; Radius=4; Count=4; Duration=8; Minions=Husk:4"),
+			TEXT("Type.Summon, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing rises at an enemy"), Skill->RisesAtEnemiesPinSeconds(), 0.0f,
+					   0.0001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSummonSkill::SummonRisesAtEnemiesPinSecondsStat, 1.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("summon_rises_at_enemies_pin_seconds is read: 1 granted gives 1"),
+					   Skill->RisesAtEnemiesPinSeconds(), 1.0f, 0.0001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->RisesAtEnemiesPinSeconds(), 0.0f, 0.0001f);
+	}
+
+	/**
+	 * `charge_rebounds_metres`, read by `UCataclysmMovementSkill::ReboundsCm` through `WornRowStat` with the skill's tags
+	 * at each step of a walked charge. Bull Rush's skill enchantment, WAR-FST-M-3, accepted 2026-12-18. Nought with
+	 * nothing granted; granted 5 on a line requiring `Slot.Movement`, 500 cm for a walked charge; nought for the same
+	 * skill as an instant charge (no `Duration`), and nought once retagged off that slot. What the rebound does is
+	 * `Cataclysm.WarDeathDelivery.BullRush`'s.
+	 */
+	void ProbeChargeReboundsMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Charge; Range=10; Radius=2; Duration=1.1"),
+			TEXT("Type.Strike, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no rebound"), Skill->ReboundsCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::ChargeReboundsMetresStat, 5.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("charge_rebounds_metres is read: 5 granted gives 500 cm"), Skill->ReboundsCm(), 500.0f,
+					   0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=10; Radius=2"));
+		Test.TestEqual(TEXT("and the same skill as an instant charge gives nought: it has no walk to turn"),
+					   Skill->ReboundsCm(), 0.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=10; Radius=2; Duration=1.1"));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the walked charge retagged off the movement slot gives nought"), Skill->ReboundsCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
 	 * `projectile_rack_follows_aim_metres_per_second` and `projectile_rack_bursts_twice_percent`, read by
 	 * `UCataclysmProjectileSkill::RackFollowsAimCmPerSecondWithRows` and `RackBurstsTwicePercentWithRows` with the skill's
 	 * tags at each throw of a scattered rack. Artillery Barrage's skill enchantments, WAR-XB-U-1 and WAR-XB-U-3, approved
@@ -15221,6 +15354,49 @@ namespace CataclysmStatExemptionTest
 		Test.TestEqual(TEXT("every bolt of the turret of one holding machine_every_bolt_less_percent at 40 deals 0.6 of "
 							"its blow, so EveryBoltDamageFactor really reads it"),
 					   Probe.Turrets[FGadgetProbe::Granted]->EveryBoltDamageFactor(), 0.6f, 0.0001f);
+	}
+
+	/**
+	 * Effigy's skill enchantment (DTH-XB-S-2, 2026-12-18): `deployable_shoots_weapon_percent`, read by
+	 * `ACataclysmMinion::ShootsWeaponPercent` with the machine's type tags and its placing skill's row tags at every attack
+	 * its brain chooses. The plain summoner's turret is answered nought; the turret of the one holding 50 is answered 50.
+	 * `Cataclysm.WarDeathDelivery.Effigy` holds what the bolts then do.
+	 */
+	void ProbeDeployableShootsWeaponPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FGadgetProbe Probe(World, /*NearHealth=*/9000.0f, /*FarHealth=*/9000.0f);
+		if (!Probe.IsWhole(Test))
+		{
+			return;
+		}
+		UCataclysmAbilitySystemComponent* GrantedSystem = Cast<UCataclysmAbilitySystemComponent>(
+			UCataclysmTargeting::AbilitySystemOf(Probe.Summoners[FGadgetProbe::Granted]));
+		if (!Test.TestNotNull(TEXT("set-up: the granted summoner's ability system"), GrantedSystem))
+		{
+			return;
+		}
+		FCataclysmStatModifier Flat;
+		Flat.Bucket = ECataclysmStatBucket::Flat;
+		Flat.Source = ECataclysmModifierSource::Enchantment;
+		Flat.Value = 50.0f;
+		TMap<FName, FCataclysmStatInputs> Lines;
+		FCataclysmStatInputs& Line = Lines.FindOrAdd(FName(ACataclysmMinion::DeployableShootsWeaponPercentStat));
+		Line.Base = 0.0f;
+		Line.Modifiers = {Flat};
+		GrantedSystem->SetStatInputs(MoveTemp(Lines));
+
+		Test.TestEqual(TEXT("control: the turret of a summoner holding no deployable_shoots_weapon_percent shoots no bolt"),
+					   Probe.Turrets[FGadgetProbe::Plain]->ShootsWeaponPercent(), 0.0f, 0.0001f);
+		Test.TestEqual(TEXT("the turret of one holding deployable_shoots_weapon_percent at 50 shoots for 50, so "
+							"ShootsWeaponPercent really reads it"),
+					   Probe.Turrets[FGadgetProbe::Granted]->ShootsWeaponPercent(), 50.0f, 0.0001f);
 	}
 
 	/**
@@ -20887,6 +21063,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("strike_knockback_toward_aim_degrees"), &ProbeStrikeKnockbackTowardAimDegrees},
 			{TEXT("buff_ring_on_aimed_enemy_metres"), &ProbeBuffRingOnAimedEnemyMetres},
 			{TEXT("buff_leaps_metres"), &ProbeBuffLeapsMetres},
+			{TEXT("strike_throws_beyond_reach_metres"), &ProbeStrikeThrowsBeyondReachMetres},
+			{TEXT("debuff_ties_to_nearest_metres"), &ProbeDebuffTiesToNearestMetres},
+			{TEXT("summon_rises_at_enemies_pin_seconds"), &ProbeSummonRisesAtEnemiesPinSeconds},
+			{TEXT("charge_rebounds_metres"), &ProbeChargeReboundsMetres},
+			{TEXT("deployable_shoots_weapon_percent"), &ProbeDeployableShootsWeaponPercent},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
 			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},

@@ -1106,6 +1106,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmAuraSkill::SetOnEnemyWithinCm as the aura goes up, with the skill's tags: "Living Pyre can be set on
 		// an enemy within 8 meters instead of you" (DEM-FST-U-4, accepted 2026-12-14). No gameplay attribute and no base.
 		TEXT("aura_set_on_enemy_within_metres"),
+		// How far beyond a swing's reach a blade may be thrown at the nearest enemy, in metres, read by
+		// UCataclysmStrikeSkill::ThrowsBeyondReachCm at each swing, with the skill's tags: "Each strike of your Bladestorm
+		// also throws a blade at the nearest enemy beyond its reach, within 10 meters" (WAR-SW-U-1, accepted 2026-12-18).
+		// No gameplay attribute and no base.
+		TEXT("strike_throws_beyond_reach_metres"),
+		// How near another enemy must stand to a cursed one to be tied to it, in metres, read by
+		// UCataclysmDebuffSkill::TiesToNearestCm as the curse lands, with the skill's tags: "Your Entangle ties its target
+		// to the nearest other enemy within 6 meters; both share its Cripple and damage taken" (WAR-WHP-P-3, accepted
+		// 2026-12-18). No gameplay attribute and no base.
+		TEXT("debuff_ties_to_nearest_metres"),
+		// How long an enemy is pinned when a summoned minion rises at its feet, in seconds, read by
+		// UCataclysmSummonSkill::RisesAtEnemiesPinSeconds as the use raises, with the skill's tags: "Shallow Graves' husks
+		// rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second" (DTH-GAX-S-3, accepted
+		// 2026-12-18). No gameplay attribute and no base.
+		TEXT("summon_rises_at_enemies_pin_seconds"),
+		// How far a walked charge rebounds off a wall, in metres, read by UCataclysmMovementSkill::ReboundsCm through
+		// WornRowStat with the skill's tags: "When your Bull Rush hits a wall, you rebound and charge 5 metres back in the
+		// reflected direction" (WAR-FST-M-3, accepted 2026-12-18). No gameplay attribute and no base.
+		TEXT("charge_rebounds_metres"),
+		// The percent of the summoner's weapon damage a placed machine's bolt deals, read by
+		// ACataclysmMinion::ShootsWeaponPercent at each attack its brain chooses, with the machine's type tags and its
+		// placing skill's row tags: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second for
+		// 40%-60% weapon damage" (DTH-XB-S-2, accepted 2026-12-18). No gameplay attribute and no base.
+		TEXT("deployable_shoots_weapon_percent"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.
