@@ -13,8 +13,12 @@ Decisions made outside the Google Drive documents, newest first.
   caster's body and the run below passed. **After the window, by source only, the removal was made independent of the
   skill and of the caster** (asked by the coordinating session): the ability object can be gone within the 8 seconds
   (another skill put in its slot) and so can the caster's body, and either would have left the increase on for good.
-  The timer is now bound to no object and removes each minion's increase through that minion's own ability system.
-  No build here has compiled that change; the pull request's runner compile is its only build. Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
+  The timer is now bound to no object, holds the minions by weak pointer, and removes each minion's increase through
+  that minion's own ability system. The Grave Muster test gained a lane for it: the skill taken away at 1.1 s, and one
+  of the two minions destroyed at 3 s. **Not yet compiled or run**: a second, short window (build, then
+  `Cataclysm.GraveCalls.` only) is to run it, and its result is added here when it has. No guard proof and no whole run
+  for it: the source change is inside one function that group's tests cover. The runs below are of the earlier build.
+  Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
   the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
   failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
   0 left behind. Death Warrant and Death Grip have no proof, under the owner's limit of three per change.

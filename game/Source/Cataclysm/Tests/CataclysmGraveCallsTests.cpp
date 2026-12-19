@@ -618,6 +618,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsGraveMusterTest,
  * Crippled and at 4.3 s they are not. The ability has ended. A minion 4 m off carries +25% and still carries it 20 m away
  * at 7.8 s, and not at 8.3 s. An ally 4 m off that is not a minion carries nothing. CONTROL, no row: the aura is still
  * running a second in, and the ally inside it carries +25%.
+ *
+ * REMOVED LANE, asked by the coordinating session after the window: a second caster with the row calls once, giving
+ * two minions the increase; one of them has a lifetime of 3 s and is destroyed when it ends. At 1.1 s the caster's
+ * Grave Muster is taken away, and its object is gone. The minion left still carries +25% at 7.8 s and nothing at
+ * 8.3 s, and the run does not crash on the minion that is gone.
  */
 bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 {
@@ -656,6 +661,36 @@ bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 	{
 		return false;
 	}
+
+	const FVector Removed(-LaneApart, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Leaver = UserAt(World, Removed);
+	ACataclysmMinion* Stays = Leaver ? ACataclysmMinion::Spawn(Leaver, Removed + FVector(0.0f, 4.0f * M, 0.0f),
+																/*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("BarrowGuard"))
+									 : nullptr;
+	ACataclysmMinion* Expires = Leaver ? ACataclysmMinion::Spawn(Leaver, Removed + FVector(0.0f, -4.0f * M, 0.0f),
+																  /*Lifetime=*/3.0f, /*bBurns=*/false, TEXT("BarrowGuard"))
+									   : nullptr;
+	if (!TestTrue(TEXT("REMOVED LANE: the caster and both its minions spawned"), Leaver && Stays && Expires))
+	{
+		return false;
+	}
+	StopBrain(Stays);
+	StopBrain(Expires);
+	Carry(Leaver, {{UCataclysmAuraSkill::AuraBecomesOneCallStat, 1.0f, GraveMusterRowTags}});
+	UCataclysmAuraSkill* LeaverMuster = Grant<UCataclysmAuraSkill>(Leaver, ECataclysmAbilitySlot::Support, GraveMusterCell,
+																   GraveMusterTags, TEXT("Grave Muster"));
+	if (!TestNotNull(TEXT("REMOVED LANE: granted"), LeaverMuster))
+	{
+		return false;
+	}
+	const FGameplayAbilitySpecHandle LeaverHandle = LeaverMuster->GetCurrentAbilitySpecHandle();
+	const TWeakObjectPtr<UCataclysmAuraSkill> LeaverMusterHeld(LeaverMuster);
+	const TWeakObjectPtr<ACataclysmMinion> ExpiresHeld(Expires);
+	TestTrue(TEXT("REMOVED LANE: called"), UseAimedAt(Leaver, LeaverMuster, Removed + FVector(3.0f * M, 0.0f, 0.0f)));
+	TestEqual(TEXT("REMOVED LANE: the minion that stays carries +25%"), IncreasedFromSkillBuffs(Stays), 25.0f, 0.01f);
+	TestEqual(TEXT("REMOVED LANE: the minion that expires carries +25%"), IncreasedFromSkillBuffs(Expires), 25.0f,
+			  0.01f);
+
 	TestTrue(TEXT("called"), UseAimedAt(User, Muster, Near->GetActorLocation()));
 	TestTrue(TEXT("CONTROL: raised"), UseAimedAt(Plain, PlainMuster, Control + FVector(3.0f * M, 0.0f, 0.0f)));
 
@@ -667,6 +702,15 @@ bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 	TestEqual(TEXT("the ally that is not a minion carries nothing"), IncreasedFromSkillBuffs(Ally), 0.0f, 0.01f);
 
 	CataclysmTestWorld::RunClock(World, 1.1f);
+	if (UCataclysmAbilitySystemComponent* LeaverSystem = SystemOf(Leaver))
+	{
+		LeaverSystem->ClearAbility(LeaverHandle);
+		TestNull(TEXT("REMOVED LANE: 1.1 s in, the caster no longer has the skill"),
+				 LeaverSystem->FindAbilitySpecFromHandle(LeaverHandle));
+	}
+	LeaverMuster = nullptr;
+	TestFalse(TEXT("REMOVED LANE: and the skill's object is gone, so the timer cannot reach it"),
+			  LeaverMusterHeld.IsValid());
 	TestTrue(TEXT("CONTROL: the plain aura is still running a second in"), PlainMuster->IsActive());
 	TestEqual(TEXT("CONTROL: the ally inside the plain aura carries +25%"), IncreasedFromSkillBuffs(PlainAlly), 25.0f,
 			  0.01f);
@@ -676,11 +720,16 @@ bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 	TestTrue(TEXT("3.8 s in, the enemy 3 m off is still Crippled"), Crippled(Near));
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestFalse(TEXT("4.3 s in, its Cripple has run out"), Crippled(Near));
+	TestFalse(TEXT("REMOVED LANE: 4.3 s in, the minion whose lifetime ran out is gone"), ExpiresHeld.IsValid());
 	CataclysmTestWorld::RunClock(World, 3.5f);
 	TestEqual(TEXT("7.8 s in, the minion 20 m away still carries +25%"), IncreasedFromSkillBuffs(Raised), 25.0f, 0.01f);
+	TestEqual(TEXT("REMOVED LANE: 7.8 s in, the minion that stays still carries +25%"), IncreasedFromSkillBuffs(Stays),
+			  25.0f, 0.01f);
 	CataclysmTestWorld::RunClock(World, 0.5f);
 	TestEqual(TEXT("8.3 s in, it carries nothing"), IncreasedFromSkillBuffs(Raised), 0.0f, 0.01f);
 	TestEqual(TEXT("and the call keeps no minion"), Muster->CarriedByMinions.Num(), 0);
+	TestEqual(TEXT("REMOVED LANE: 8.3 s in, with the skill gone, the minion that stays carries nothing"),
+			  IncreasedFromSkillBuffs(Stays), 0.0f, 0.01f);
 	return true;
 }
 
