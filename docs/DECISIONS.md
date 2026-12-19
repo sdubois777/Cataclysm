@@ -6,8 +6,18 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run.** This entry was written before the branch's Unreal window. Nothing in it has been
-  measured in the game; the tests below say what is expected, not what was seen.
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on f70f4863a, after development 2d4c877ef (Demonic
+  batch 5) was merged in.** Two cycles went to faults of the building session, neither in what the skills do. The
+  first build failed: moving the five stat probes below the helper they use cut the last of them short, and Iron
+  Fortress's cooldown check passed two arguments where the project's `CheckCooldown` takes three. The first narrow
+  run (`Cataclysm.WarDeliveryThree.+Cataclysm.StatExemption.`) failed 1 of 42, the Battle Rage test's own bound: a
+  test world's timer starts one clock step after it is set, so the press found 5.05 s left and dealt 126.25% x 1.15 =
+  145.19, over a bound of 144. The test now bounds the damage by the percent recorded, and still pins that percent
+  to 125 within 1.5 on its own. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Annihilator's final
+  hit reaches struck enemies within its reach, (b) Iron Fortress sets its ballistas down at full health and (c) Battle
+  Rage's blow is priced by the seconds left, each PROVED, each failing only its row's own test with the break in;
+  the whole run 7977 of 7977, 1464 test saves written and deleted, 0 left behind. Vanishing Trap and Suppressing Fire
+  have no proof, under the owner's limit of three per change.
 - **Nobody has played it.**
 - **The proposal was wrong twice, and both were corrected before any code was written.** It said Battle Rage's use
   ends at once, so a second press could not reach it; a self buff's use runs for its duration, so a press made while
@@ -87,7 +97,7 @@ a trap per enemy passed, a recall of placed machines on a second press, a buff e
 left, and a final hit that reaches what a spin struck are this game's own, and their figures are the pool's.
 
 **The tests,** in `CataclysmWarDeliveryThreeTests.cpp` under `Cataclysm.WarDeliveryThree.`, one per row, each with a
-control lane that has no row:
+control lane that has no row, all passing in the window:
 
 - Vanishing Trap: three enemies on the line and one 4 metres off it give a trap beside each of the three, in order,
   none beside the fourth, and each enemy beside a trap is struck; five on the line give four traps.
