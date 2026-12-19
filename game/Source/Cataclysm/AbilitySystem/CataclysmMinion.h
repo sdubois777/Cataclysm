@@ -2795,7 +2795,12 @@ public:
 	 *
 	 * The body walks straight toward `ToPoint` at `SpeedCmPerSecond`, in steps of at most `LongestMinionChargeStepCm`,
 	 * each a `UCataclysmMovement::MoveWithoutSticking`, so a wall or pillar stops it. Through enemies' bodies when
-	 * `bThroughBodies`, as a charge that passes through enemies goes; it is put out of any body it ends in. Each enemy its
+	 * `bThroughBodies`, as a charge that passes through enemies goes; it is put out of any body it ends in. THROUGH THE
+	 * BODIES OF THE PLAYER'S OTHER MINIONS AND THRALLS ON EVERY STEP, which otherwise block one another (#2861): Barrow
+	 * Guard's guards and Wailing Host's shades rise on one spot, and the charge is a ruled straight run, so a fellow
+	 * minion must not push it sideways or up (ruled 2026-12-19); walking keeps the blocking. At its end it steps out of
+	 * any such body it stands inside, as it does out of an enemy's, so two guards side by side do not end inside each
+	 * other (ruled 2026-12-19). Each enemy its
 	 * body touches on a step, for the first time this charge, gets what `Lays` says, once. While it runs the brain's
 	 * attacks are refused (`AttackChosenByItsBrain`) and its walk is stopped each step, so the brain does not steer it.
 	 * It ends at `ToPoint`, at a wall, or when the minion is stunned, knocked down or pinned.
@@ -2838,6 +2843,16 @@ public:
 	/** The longest single step of a minion's charge, so a fast charge cannot step past a body it should meet. */
 	static constexpr float LongestMinionChargeStepCm = 25.0f;
 
+	/**
+	 * Less than this left of a frame's distance is not stepped. A shade's pass at 1500 cm/s covers 25.000002 cm in a
+	 * sixtieth of a second in floating point: a 25 cm step and then one of 0.000002 cm, which the engine does not move
+	 * at all. Found 2026-12-19; until then that leftover step ended every such frame's charge as if a wall had.
+	 */
+	static constexpr float SmallestMinionChargeStepCm = 0.1f;
+
+	/** A step shorter than this is never read as stopped by a wall, however little it moved. */
+	static constexpr float ShortestStepAWallStopsCm = 1.0f;
+
 	/** How far past its own body's edge a charge looks for bodies to meet: wider than the widest enemy's radius. */
 	static constexpr float MeetsBodiesWithinCm = 200.0f;
 	//~ End
@@ -2848,8 +2863,15 @@ protected:
 	/** One step of the charge, of at most `StepCm`. See `BeginMinionCharge`. */
 	void StepMinionCharge(float StepCm);
 
-	/** The charge stops where it is; out of any enemy's body when it went through bodies. */
+	/** The charge stops where it is; out of any enemy's body when it went through bodies, and out of any fellow's. */
 	void EndMinionCharge();
+
+	/**
+	 * Back along the line toward `MinionChargeStart`, in steps of 10 cm and never past it, to the first point where
+	 * this body overlaps no living enemy (only when the charge went through bodies) and no other body its summoner
+	 * commands; unswept. Answers whether it moved.
+	 */
+	bool StepOutOfBodiesAfterACharge();
 
 	/** The next of `BeginPassesThroughEnemies`' passes, toward the nearest living enemy; false with none in reach. */
 	bool BeginNextPass();

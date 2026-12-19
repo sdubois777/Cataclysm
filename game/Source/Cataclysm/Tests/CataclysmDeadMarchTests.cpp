@@ -278,8 +278,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeadMarchDanseBringsMinionsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Three enemies in a line at 3, 6 and 9 m facing the user, and two of the user's minions behind it, one 2 m away and one
- * 4 m away. Three arrivals, the cast's and two driven directly. The first moves the nearer minion beside the enemy it
+ * Three enemies in a line at 3, 6 and 9 m facing the user, and two of the user's minions behind it on the same line, one
+ * 2 m away and one 4 m away, so the first is the nearer from wherever an arrival puts the caster. "Nearest" is measured
+ * from the caster where it stands after arriving (ruled 2026-12-19); with the second minion off to the side, the first
+ * run of this test found the other one nearer from there. Three arrivals, the cast's and two driven directly. The first moves the nearer minion beside the enemy it
  * struck, the second the farther, which is the only one not yet moved, and the third moves one again, the round having
  * begun again. Each moved minion stands beside the enemy that arrival struck. The first two also stand clear of the
  * caster: each came from the caster's side of the line, away from where the arrival put the caster, behind the enemy.
@@ -302,7 +304,7 @@ bool FCataclysmDeadMarchDanseBringsMinionsTest::RunTest(const FString&)
 		EnemyAt(World, FVector(9.0f * M, 0.0f, 0.0f))};
 	ACataclysmMinion* Nearer = ACataclysmMinion::Spawn(User, FVector(-2.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
 													   /*bBurns=*/false, TEXT("Husk"));
-	ACataclysmMinion* Farther = ACataclysmMinion::Spawn(User, FVector(0.0f, -4.0f * M, 0.0f), /*Lifetime=*/60.0f,
+	ACataclysmMinion* Farther = ACataclysmMinion::Spawn(User, FVector(-4.0f * M, 0.0f, 0.0f), /*Lifetime=*/60.0f,
 														/*bBurns=*/false, TEXT("Husk"));
 	if (!TestNotNull(TEXT("a user"), User) || !TestNotNull(TEXT("the nearer minion"), Nearer)
 		|| !TestNotNull(TEXT("the farther minion"), Farther) || Enemies.Contains(nullptr))
@@ -470,6 +472,13 @@ bool FCataclysmDeadMarchBarrowGuardsChargeTest::RunTest(const FString&)
 	const float SideB = static_cast<float>(Guards[1]->GetActorLocation().Y - Farthest->GetActorLocation().Y);
 	TestTrue(FString::Printf(TEXT("side by side: one to each side of the line (%.0f cm and %.0f cm)"), SideA, SideB),
 			 SideA * SideB < 0.0f);
+	// AND NOT INSIDE EACH OTHER: the guards rise on one spot and pass through each other on the way, and the charge's
+	// end steps each out of the other (ruled 2026-12-19).
+	const float GuardsApart = static_cast<float>(FVector::Dist2D(Guards[0]->GetActorLocation(), Guards[1]->GetActorLocation()));
+	const float OneBodyWidth = UCataclysmTargeting::BodyRadiusOf(Guards[0]) + UCataclysmTargeting::BodyRadiusOf(Guards[1]);
+	TestTrue(FString::Printf(TEXT("the two guards end at least one body width apart (%.1f cm apart, %.1f needed)"),
+							 GuardsApart, OneBodyWidth - 1.0f),
+			 GuardsApart >= OneBodyWidth - 1.0f);
 	TestTrue(TEXT("the enemy at 6 m on the path is Crippled"), Crippled(AtSix));
 	TestTrue(TEXT("the enemy at 9 m on the path is Crippled"), Crippled(AtNine));
 	TestFalse(TEXT("the enemy past 12 m is not"), Crippled(PastReach));
@@ -529,6 +538,14 @@ bool FCataclysmDeadMarchShadesPassThroughTest::RunTest(const FString&)
 
 	// THE FIRST PASS: 3 m to 8 m at twice the shade's walk speed, well inside half a second. Each shade is driven until
 	// its first pass has ended, and no further, so the second has not begun.
+	// ONE FRAME OF A PASS IS ONE FRAME'S DISTANCE: at twice its 750 cm/s walk, a shade covers 25.000002 cm in a sixtieth
+	// of a second in floating point, more than one 25 cm step. Until 2026-12-19 the 0.000002 cm left over was stepped,
+	// moved nothing, and ended the charge as if a wall had stopped it.
+	Shades[0]->AdvanceMinionCharge(Sixtieth);
+	TestTrue(TEXT("a shade's first frame of its pass leaves it still passing"), Shades[0]->IsMinionCharging());
+	TestTrue(FString::Printf(TEXT("and it moved a whole frame's distance, about 25 cm (%.2f cm)"),
+							 Shades[0]->MinionChargeTravelledCm),
+			 FMath::IsNearlyEqual(Shades[0]->MinionChargeTravelledCm, 25.0f, 0.5f));
 	int32 MetBothInOrder = 0;
 	for (ACataclysmMinion* Shade : Shades)
 	{
@@ -537,9 +554,10 @@ bool FCataclysmDeadMarchShadesPassThroughTest::RunTest(const FString&)
 			Shade->AdvanceMinionCharge(Sixtieth);
 		}
 		TestFalse(TEXT("each shade's first pass has ended"), Shade->IsMinionCharging());
-		TestTrue(FString::Printf(TEXT("each shade ends its first pass past the near enemy (X %.0f cm)"),
-								 Shade->GetActorLocation().X),
-				 Shade->GetActorLocation().X > Near->GetActorLocation().X);
+		// ITS WHOLE RUN: from 3 m through the near enemy at 6 m to 2 m past it, 5 m. Read as the distance walked, not
+		// where it stands, because each shade ends on the same point and steps back out of the ones already there.
+		TestTrue(FString::Printf(TEXT("each shade's first pass ran its whole 5 m (%.0f cm)"), Shade->MinionChargeTravelledCm),
+				 Shade->MinionChargeTravelledCm >= 490.0f);
 		if (Shade->MetThisCharge.Num() == 2 && Shade->MetThisCharge[0].Get() == Near && Shade->MetThisCharge[1].Get() == Far)
 		{
 			++MetBothInOrder;
@@ -547,7 +565,7 @@ bool FCataclysmDeadMarchShadesPassThroughTest::RunTest(const FString&)
 	}
 	TestTrue(FString::Printf(TEXT("the shades' first passes met the near enemy and then the far one (%d of 5 did)"),
 							 MetBothInOrder),
-			 MetBothInOrder >= 3);
+			 MetBothInOrder == 5);
 	const float NearAfterFirst = LostBy(Near);
 	TestTrue(TEXT("the near enemy was struck"), NearAfterFirst > 0.0f);
 	TestTrue(TEXT("the far enemy was struck"), LostBy(Far) > 0.0f);

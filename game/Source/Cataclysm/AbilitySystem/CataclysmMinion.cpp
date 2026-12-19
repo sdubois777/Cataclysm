@@ -5651,7 +5651,7 @@ void ACataclysmMinion::AdvanceMinionCharge(float DeltaSeconds)
 		return;
 	}
 	float LeftThisFrameCm = MinionChargeSpeedCmPerSecond * DeltaSeconds;
-	while (bMinionCharging && LeftThisFrameCm > 0.0f)
+	while (bMinionCharging && LeftThisFrameCm >= SmallestMinionChargeStepCm)
 	{
 		const float StepCm = FMath::Min(LeftThisFrameCm, LongestMinionChargeStepCm);
 		LeftThisFrameCm -= StepCm;
@@ -5678,7 +5678,20 @@ void ACataclysmMinion::StepMinionCharge(float StepCm)
 	{
 		SetMovesThroughHostiles(true);
 	}
+	// AND THROUGH ITS FELLOW MINIONS' AND THRALLS' BODIES, ALSO ONLY FOR THE STEP (ruled 2026-12-19). They rise on one
+	// spot, and two commanded bodies otherwise block each other (#2861), which pushed a guard 60 cm aside on its first
+	// step and a shade 60 cm up. Walking keeps that blocking.
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const uint8 IgnoredBefore = Capsule ? Capsule->GetMoveIgnoreMask() : static_cast<uint8>(0);
+	if (Capsule)
+	{
+		Capsule->SetMoveIgnoreMask(IgnoredBefore | CommandedBodyMaskBit);
+	}
 	UCataclysmMovement::MoveWithoutSticking(this, Way / RemainingCm * ThisStepCm);
+	if (Capsule)
+	{
+		Capsule->SetMoveIgnoreMask(IgnoredBefore);
+	}
 	if (bMinionChargeThroughBodies)
 	{
 		SetMovesThroughHostiles(false);
@@ -5714,8 +5727,9 @@ void ACataclysmMinion::StepMinionCharge(float StepCm)
 		}
 	}
 
-	// A WALL OR PILLAR STOPPED IT, when the step moved it less than half of what it asked.
-	if (MovedCm < ThisStepCm * 0.5f)
+	// A WALL OR PILLAR STOPPED IT, when the step moved it less than half of what it asked; never for a step too short
+	// for the engine to move at all (`ShortestStepAWallStopsCm`).
+	if (ThisStepCm >= ShortestStepAWallStopsCm && MovedCm < ThisStepCm * 0.5f)
 	{
 		EndMinionCharge();
 	}
@@ -5728,11 +5742,75 @@ void ACataclysmMinion::EndMinionCharge()
 		return;
 	}
 	bMinionCharging = false;
-	// OUT OF ANY ENEMY'S BODY IT ENDED IN, back along the line it came, as a charge through bodies is put.
-	if (bMinionChargeThroughBodies)
-	{
-		UCataclysmMovement::StepOutOfEnemies(this, MinionChargeStart);
-	}
+	// OUT OF ANY ENEMY'S BODY IT ENDED IN, AND ANY FELLOW'S, back along the line it came.
+	StepOutOfBodiesAfterACharge();
 	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charged %.0f cm and met %d."), *GetName(), MinionChargeTravelledCm,
 		   MetThisCharge.Num());
+}
+
+bool ACataclysmMinion::StepOutOfBodiesAfterACharge()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const float OwnRadiusCm = UCataclysmTargeting::BodyRadiusOf(this);
+
+	// THE BODIES IT MAY NOT END INSIDE: a living enemy's, when it went through them (judgement 1, accepted 2026-12-19),
+	// and every other body its summoner commands (ruled 2026-12-19). Touching is not inside, hence the half centimetre.
+	TArray<AActor*> Fellows;
+	for (AActor* Fellow : UCataclysmCommand::ThingsCommandedBy(Summoner.Get()))
+	{
+		if (Fellow != this)
+		{
+			Fellows.Add(Fellow);
+		}
+	}
+	const auto Inside = [this, World, OwnRadiusCm, &Fellows](const FVector& At)
+	{
+		const auto Overlaps = [&At, OwnRadiusCm](const AActor* Other)
+		{
+			return IsValid(Other) && !UCataclysmSkillEffects::IsDead(Other)
+				&& FVector::Dist2D(At, Other->GetActorLocation())
+				< OwnRadiusCm + UCataclysmTargeting::BodyRadiusOf(Other) - 0.5f;
+		};
+		if (bMinionChargeThroughBodies)
+		{
+			for (const AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, At, OwnRadiusCm + MeetsBodiesWithinCm))
+			{
+				if (Overlaps(Enemy))
+				{
+					return true;
+				}
+			}
+		}
+		for (const AActor* Fellow : Fellows)
+		{
+			if (Overlaps(Fellow))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	const FVector Ended = GetActorLocation();
+	const FVector Toward(MinionChargeStart.X - Ended.X, MinionChargeStart.Y - Ended.Y, 0.0f);
+	const float LengthCm = static_cast<float>(Toward.Size());
+	const FVector Back = LengthCm > 0.0f ? Toward / LengthCm : FVector::ZeroVector;
+	for (float WalkedCm = 0.0f; WalkedCm <= LengthCm + 1.0f; WalkedCm += 10.0f)
+	{
+		const FVector At = Ended + Back * FMath::Min(WalkedCm, LengthCm);
+		if (!Inside(At))
+		{
+			if (WalkedCm > 0.0f)
+			{
+				SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+				return true;
+			}
+			return false;
+		}
+	}
+	return false;
 }

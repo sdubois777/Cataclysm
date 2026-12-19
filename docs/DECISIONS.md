@@ -53,6 +53,35 @@ Each stat is flat and asked with the skill's own tags. `movement_arrival_brings_
   struck again. Shades move at double their walk speed (ruled), taken as twice `MaxWalkSpeed` at the moment the shade
   rises (judgement). A shade making passes does not take its brain's own attacks.
 
+**Two faults in the shared charge, found by the branch's first Unreal run and fixed** (both fixes ruled by the
+coordinating session, 2026-12-19). That run failed the Barrow Guard and Wailing Host tests: no guard or shade moved.
+Diagnostic lines then showed each minion's tick running, nothing stopping it acting, and a lone guard in empty space
+moving 20 cm a frame with its brain detached or attached. Two causes, both in `ACataclysmMinion`:
+
+- **A leftover too small to move ended the charge as if a wall had.** A frame is stepped in pieces of at most 25 cm.
+  A shade passes at twice its 750 cm/s walk, and 1500 x (1/60) in floating point is 25.000002 cm: a 25 cm step and
+  then one of 0.000002 cm, which the engine does not move at all. "Moved less than half its step" read that as a wall,
+  every frame. In play it would end any charge on a frame just over a multiple of 25 cm. Fixed: less than 0.1 cm left
+  of a frame is not stepped (`SmallestMinionChargeStepCm`), and only a step of at least 1 cm can be stopped by a wall
+  (`ShortestStepAWallStopsCm`).
+- **Minions that rise on one spot pushed each other aside.** Both guards rise on the caster and all five shades on one
+  point, and two bodies the player commands block each other by design (#2861). A guard's first 20 cm step moved it
+  80 cm, to one side; a shade's put it 60 cm aside and 60 cm up. Whether the Barrow test passed depended on which guard
+  stepped first. Fixed: during a charge's step, and only then, the minion also moves through the bodies of the
+  player's other minions and thralls, as it moves through enemies' (`CommandedBodyMaskBit` added to its capsule's
+  move-ignore mask for the step). Walking keeps #2861's blocking. The reason, as ruled: the charge is a ruled straight
+  run, and minions that always rise on one spot must not deflect each other. **And at its end** the minion steps back
+  along its line out of any body its summoner commands that it stands inside, as it steps out of an enemy's
+  (`StepOutOfBodiesAfterACharge`), so two guards side by side do not end inside each other (ruled 2026-12-19, an
+  addition to judgement 1).
+
+The Barrow Guard test asserts the guards end at least one body width apart. The Wailing Host test asserts a shade's
+first frame leaves it still passing, having moved about 25 cm, and that all five shades' first passes ran their whole
+5 m and met both enemies in order. Each shade's run is read as the distance walked, not where it ends, since five
+shades running one line to one point step back out of one another there. The first run also failed the Danse Macabre
+test for a fault of the test: it placed a minion off to the side that was nearer the caster where the caster arrives.
+Both minions are now on the caster's line.
+
 **Rows locked out by this batch** (ruled):
 - **DTH-GS-S-1** (the shades circle you) and **DTH-GS-S-5** both set how the shades move.
 - **DTH-GS-S-6** spends a shade fighting the enemy you hit; a shade making passes fights no single enemy.
