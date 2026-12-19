@@ -1524,9 +1524,11 @@ def test_a_used_up_traps_shot_landing_and_held_back_swing_look_for_its_wearer_by
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Destination, "
                      r"ScaledRadiusCm\(\), FreeRepeatCastBy\);", templates)
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Apex, "
-                     r"FMath::Max\(ThisUseHitsAllWithinCm, ScaledRadiusCm\(\)\),\s*FreeRepeatCastBy\)", templates)
+                     r"FMath::Max\(ThisUseHitsAllWithinCm, SwingReachCm\(\)\),\s*FreeRepeatCastBy\)", templates)
+    # The swing's reach is `SwingReachCm` since Sundering Arc's skill enchantment (WAR-GAX-H-1, 2026-12-19), which is
+    # `ScaledRadiusCm` unless the swing recalled a thrown axe.
     assert re.search(r"WearerInCone\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Apex, AimDirection\(\), "
-                     r"ScaledRadiusCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
+                     r"SwingReachCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
     assert "WearerInSphere(World, Wearer, CastFrom, Apex, RadiusCm, UsedUpCastBy);" in blast
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\),\s*"

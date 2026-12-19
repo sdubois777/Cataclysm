@@ -223,7 +223,10 @@ def test_a_block_is_told_to_the_running_buffs_before_its_rows_act():
     told = body.index("UCataclysmSelfBuffSkill::NoteBlockedByHolder(this, Attacker, DamageBlocked);")
     assert told < body.index('ActOnEvent(FName(TEXT("block"))')
     spend = function_body(source, "float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(")
-    assert "Added += BlockedDamageForNextAttack;" in spend
+    # Paid whole, or a share of it per hit still due under Braced Guard's skill enchantment (WAR-SHD-P-2, 2026-12-19):
+    # with one hit due, the share is the whole store.
+    assert "const float Share = BlockedDamageForNextAttack / static_cast<float>(Due);" in spend
+    assert "Added += Share;" in spend
     assert "BlockedDamageForNextAttack = 0.0f;" in function_body(
         source, "FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()")
 

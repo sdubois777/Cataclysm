@@ -4199,6 +4199,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND BRACED GUARD'S, which waits for the next attack (the War weapon skills' slice WS4b, issue #2972): a judgement,
 	// as Spiteful Guard's above, that a store waiting for the next blow does not outlive its holder's death.
 	BlockedDamageForNextAttack = 0.0f;
+	BlockedDamageHitsLeft = 0;
 
 	// AND THE TEMPORARY ABSORB. Ruled 2026-10-07: it has no duration and lasts
 	// until damage removes it. A judgement by the writing session that a respawn
@@ -9679,19 +9680,34 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 	}
 	// AND BRACED GUARD'S STORE OF BLOCKED DAMAGE, WHOLE, its cap applied as it filled (the War weapon skills' slice WS4b,
 	// issue #2972): "added to your next attack as bonus damage up to a cap of 200% weapon damage".
+	//
+	// OR A SHARE OF IT, when it filled under `buff_store_spread_over_hits` (Braced Guard's skill enchantment, WAR-SHD-P-2,
+	// approved by the coordinating session 2026-12-19): "spread over your next 3 non-spell hits, a third on each". Each
+	// hit pays what the store holds divided by the hits still due, 3, 2 and then 1, so a store that stopped filling before
+	// the first is paid a third on each, and a block landing between those hits joins the shares still due.
 	if (BlockedDamageForNextAttack > 0.0f)
 	{
-		Added += BlockedDamageForNextAttack;
-		BlockedDamageForNextAttack = 0.0f;
+		const int32 Due = FMath::Max(1, BlockedDamageHitsLeft);
+		const float Share = BlockedDamageForNextAttack / static_cast<float>(Due);
+		Added += Share;
+		BlockedDamageHitsLeft = Due - 1;
+		BlockedDamageForNextAttack = BlockedDamageHitsLeft > 0 ? BlockedDamageForNextAttack - Share : 0.0f;
 	}
 	return Added;
 }
 
-void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling)
+void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling,
+																	   int32 SpreadOverHits)
 {
 	if (DamageBlocked <= 0.0f || Ceiling <= 0.0f || BlockedDamageForNextAttack >= Ceiling)
 	{
 		return;
+	}
+	// A STORE BEGUN FROM EMPTY IS PAID OVER THE BUFF'S HITS (WAR-SHD-P-2): 1, whole, with no row. A store already being
+	// paid keeps the hits it still has due.
+	if (BlockedDamageForNextAttack <= 0.0f)
+	{
+		BlockedDamageHitsLeft = FMath::Max(1, SpreadOverHits);
 	}
 	BlockedDamageForNextAttack = FMath::Min(BlockedDamageForNextAttack + DamageBlocked, Ceiling);
 }

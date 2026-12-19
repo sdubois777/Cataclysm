@@ -17441,6 +17441,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_press_again_blow_percent_per_second": CodeBuiltStat(above=0.0),
     "strike_final_hit_reaches_struck_metres": CodeBuiltStat(above=0.0),
     "ground_sweeps_forward_metres": CodeBuiltStat(above=0.0),
+    # War delivery batch 4, 2026-12-19 (WAR-GAX-H-1, WAR-SHD-P-2, WAR-FST-P-1, WAR-2HXB-P-4; WAR-AXE-M-4 reuses
+    # knockback_throws_into_others_percent).
+    "strike_recalls_the_thrown_axe_metres": CodeBuiltStat(above=0.0),
+    "buff_store_spread_over_hits": CodeBuiltStat(above=0.0),
+    "buff_stagger_shockwave_metres": CodeBuiltStat(above=0.0),
+    "buff_lasts_until_you_move": CodeBuiltStat(exactly=1.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
