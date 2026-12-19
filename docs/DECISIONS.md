@@ -7,6 +7,10 @@ Decisions made outside the Google Drive documents, newest first.
 **SAID FIRST.**
 - **Not built and not run in Unreal yet.** The coordinating session allowed code at low priority and no build until it
   says. Nothing below has been compiled; no Unreal test has run and no guard proof has been made.
+- **Every choice the sentences leave open is ruled**, not judged: the building session's five proposals were accepted
+  by the coordinating session on 2026-12-19, each on the consistency rule (a mechanic behaves as its kind already does
+  elsewhere), and it added one: an enemy that dies before its turn is skipped, and the turns after it keep their
+  times.
 - **Nobody has played it.**
 - **Code only.** No workbook row gives either stat yet, so no item can roll them. Each Status cell in
   `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
@@ -24,28 +28,29 @@ Flat Enchantment modifier whose required tags are the skill's own.
 
 Each stat is flat and asked with the skill's own tags. `burst_opens_the_wound` is a yes when above nought.
 
-**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
-2026-12-19; "judgement" means the building session chose it and reported it to the coordinating session.
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled or
+accepted it on 2026-12-19.
 
 - **Last Toll (DTH-WHP-U-4), `UCataclysmStrikeSkill::BeginTheHauls`.** The use is paid for as it always was, and the
   swing finds its catch as it always did, but strikes nobody at once. The catch is put in order nearest the caster
-  first, measured where the caster stands as the whip cracks (judgement), and taken one at a time: with N caught, one
-  every 2/N seconds, the first at 2/N and the last at 2 seconds (judgement: the sentence's "over 2 seconds" read as the
+  first, measured where the caster stands as the whip cracks, the order fixed then (ruled), and taken one at a time: with N caught, one
+  every 2/N seconds, the first at 2/N and the last at 2 seconds (the sentence's "over 2 seconds" read as the
   last ending on the 2). Each is struck once, for the use's own 350%, with everything Last Toll's blow carries: its pull
   to the caster's feet, its knockdown, its Necrosis. **An enemy the pull refuses or moves short is still struck once
   for 350% when its turn comes, where it then stands. No boss exception, because Last Toll's own pull has none**
   (ruled). Within a turn the blow lands and its pull then hauls the enemy in, the order every pulling blow in the game
-  has (judgement: the sentence's "as it reaches your feet" read as the turn, not as waiting for the haul to finish).
-  An enemy dead before its turn is passed over. The use runs until the last turn, and a hit does not interrupt it, as
-  Requiem's ring does not (judgement); if the use ends early, the caster's death among the ways, the turns still to
+  has (ruled: the sentence's "as it reaches your feet" read as the turn, not as waiting for the haul to finish).
+  **An enemy that dies before its turn is skipped, and the remaining turns do not speed up** (ruled): with four
+  caught and the second dead, the third is still struck at 1.5 seconds. The use runs until the last turn, and a hit does not interrupt it, as
+  Requiem's ring does not (ruled); if the use ends early, the caster's death among the ways, the turns still to
   come are not struck. The hauls strike enemies only: no share on allies, no rear strike, no deployable's wearer, as
-  the ring passes none (judgement; Last Toll's row states none of those).
+  the ring passes none (ruled; Last Toll's row states none of those).
 - **Gravetouch (DTH-FST-H-1), `UCataclysmWoundBurst::BurstFromDying`.** **The laid wound is Gravetouch's own Bleed,
   as the caster would lay it at that moment, in the caster's name and naming Gravetouch** (ruled): the `Ailment` its
   rows name now, at their magnitude and chance. It is laid on each enemy the burst strikes, **before** the burst's
-  damage (judgement, and the one order that works: an enemy the burst kills must die wounded to burst in turn). The
+  damage (the one order that works: an enemy the burst kills must die wounded to burst in turn). The
   rules a hit's stated ailment meets are met: a Bleed needs health to reach, and a holder of "Non-critical hits cannot
-  inflict ailments" lays none, since a burst is never a critical strike (judgement). **Each enemy's wound bursts at
+  inflict ailments" lays none, since a burst is never a critical strike (ruled). **Each enemy's wound bursts at
   most once a chain** (ruled): a creature dies once, `UCataclysmSkillEffects::MarkDead` refusing a death already being
   marked (issue #2871), so a ring of enemies that would loop ends with each having burst once. The test builds exactly
   that ring.

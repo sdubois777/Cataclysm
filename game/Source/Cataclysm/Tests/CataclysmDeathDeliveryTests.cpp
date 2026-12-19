@@ -3406,11 +3406,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLastTollHaulsOneAtATimeTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * DTH-WHP-U-4. With the row at 2 seconds: enemies 3 m, 6 m and 9 m from the user, on three bearings, the 9 m one hauled
- * a metre toward the user just before, so Last Toll's own pull on it is halved and moves it short. As the whip cracks
- * nobody is struck. Each is then struck by Last Toll exactly once, nearest first: at about 2/3, 4/3 and 2 seconds. The
- * one the pull moved short is still struck at its turn, and ends farther from the user than the 3 m one. Then the use
- * has ended. CONTROL, no row, in a second lane: all three are struck in the frame the swing lands.
+ * DTH-WHP-U-4. With the row at 2 seconds: enemies 3 m, 4.5 m, 6 m and 9 m from the user, on four bearings, the 9 m one
+ * hauled a metre toward the user just before, so Last Toll's own pull on it is halved and moves it short. As the whip
+ * cracks nobody is struck, and the 4.5 m one is then killed, before its turn. The other three are each struck by Last
+ * Toll exactly once, nearest first, at the times four turns give: about 0.5, 1.5 and 2 seconds. THE DEAD ONE'S TURN IS
+ * SKIPPED AND THE LATER TURNS DO NOT SPEED UP (ruled 2026-12-19): the 6 m one is struck at 1.5 s, not at 1. The one the
+ * pull moved short is still struck at its turn, and ends farther from the user than the 3 m one. Then the use has
+ * ended. CONTROL, no row, in a second lane: all three are struck in the frame the swing lands.
  */
 bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
 {
@@ -3433,7 +3435,8 @@ bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
 		ACataclysmEnemyCharacter* Nine = EnemyAt(World, FVector(9.0f * M, 0.0f, 0.0f));
 		ACataclysmEnemyCharacter* Three = EnemyAt(World, FVector(0.0f, 3.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* Six = EnemyAt(World, FVector(-6.0f * M, 0.0f, 0.0f));
-		if (!TestTrue(TEXT("set-up: a user and three enemies"), User && Nine && Three && Six))
+		ACataclysmEnemyCharacter* Dies = EnemyAt(World, FVector(0.0f, -4.5f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and four enemies"), User && Nine && Three && Six && Dies))
 		{
 			return false;
 		}
@@ -3459,8 +3462,15 @@ bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
 		const double Began = World->GetTimeSeconds();
 		TestEqual(TEXT("NOBODY IS STRUCK AS THE WHIP CRACKS"),
 				  Heard.BlowsOf(Three, LastToll).Num() + Heard.BlowsOf(Six, LastToll).Num()
-					  + Heard.BlowsOf(Nine, LastToll).Num(),
+					  + Heard.BlowsOf(Nine, LastToll).Num() + Heard.BlowsOf(Dies, LastToll).Num(),
 				  0);
+
+		// THE 4.5 M ENEMY DIES BEFORE ITS TURN, the second of four, which would come at 1 second.
+		LeaveHealth(Dies, 0.0f);
+		if (!TestTrue(TEXT("set-up: the 4.5 m enemy is dead before its turn"), UCataclysmSkillEffects::IsDead(Dies)))
+		{
+			return false;
+		}
 
 		CataclysmTestWorld::RunClock(World, 4.0f);
 		const TArray<double> AtThree = Heard.BlowsOf(Three, LastToll);
@@ -3471,6 +3481,7 @@ bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
 								AtThree.Num(), AtSix.Num(), AtNine.Num(), AtThree.IsEmpty() ? -1.0 : AtThree[0] - Began,
 								AtSix.IsEmpty() ? -1.0 : AtSix[0] - Began, AtNine.IsEmpty() ? -1.0 : AtNine[0] - Began,
 								Apart(Nine, User->GetActorLocation()), Apart(Three, User->GetActorLocation())));
+		TestEqual(TEXT("THE ENEMY DEAD BEFORE ITS TURN IS SKIPPED"), Heard.BlowsOf(Dies, LastToll).Num(), 0);
 		if (!TestEqual(TEXT("EACH IS STRUCK EXACTLY ONCE: the 3 m one"), AtThree.Num(), 1)
 			|| !TestEqual(TEXT("the 6 m one"), AtSix.Num(), 1)
 			|| !TestEqual(TEXT("AND THE 9 M ONE, WHICH THE PULL MOVED SHORT"), AtNine.Num(), 1))
@@ -3479,8 +3490,10 @@ bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
 		}
 		TestTrue(TEXT("NEAREST FIRST: 3 m before 6 m"), AtThree[0] < AtSix[0]);
 		TestTrue(TEXT("and 6 m before 9 m"), AtSix[0] < AtNine[0]);
-		TestEqual(TEXT("the first at two thirds of a second"), AtThree[0] - Began, 2.0 / 3.0, 0.1);
-		TestEqual(TEXT("the second at four thirds"), AtSix[0] - Began, 4.0 / 3.0, 0.1);
+		TestEqual(TEXT("the first at half a second, a quarter of 2 seconds for four caught"), AtThree[0] - Began, 0.5,
+				  0.1);
+		TestEqual(TEXT("THE LATER TURNS DO NOT SPEED UP: the 6 m one at its own 1.5 seconds, not the dead one's 1"),
+				  AtSix[0] - Began, 1.5, 0.1);
 		TestEqual(TEXT("THE LAST AT THE ROW'S 2 SECONDS"), AtNine[0] - Began, 2.0, 0.1);
 		TestTrue(TEXT("the 9 m one was moved short: it ends a metre or more farther out than the 3 m one"),
 				 Apart(Nine, User->GetActorLocation()) > Apart(Three, User->GetActorLocation()) + 1.0f * M);
