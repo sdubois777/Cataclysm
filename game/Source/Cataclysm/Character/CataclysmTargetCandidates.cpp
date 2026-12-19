@@ -399,7 +399,10 @@ AActor* UCataclysmTargetCandidates::NearestHostile(const ACataclysmCharacterBase
 				// since the Saboteur rework of 2026-12-02): the creature takes the next nearest.
 				|| PlayerCandidateHiddenByThinAir(Candidate, DistanceSquared)
 				// AND ONE DEATH'S SHADOW STEP HIDES, the same way (issue #2899).
-				|| CandidateHiddenByShadowStep(Candidate))
+				|| CandidateHiddenByShadowStep(Candidate)
+				// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS, for a monster of that pack (Subjugate's skill
+				// enchantment, DEM-STF-U-5, 2026-12-19). A taunt, asked before this search, still outranks it.
+				|| ACataclysmEnemyCharacter::OldPackPassesOver(Searcher, Candidate))
 			{
 				continue;
 			}
