@@ -492,6 +492,32 @@ public:
 	static constexpr float CarriedTowardReachCm = 1000.0f;
 
 	/**
+	 * `strike_throws_beyond_reach_metres`: "Each strike of your Bladestorm also throws a blade at the nearest enemy beyond
+	 * its reach, within 10 meters" (Bladestorm's skill enchantment, WAR-SW-U-1, accepted by the coordinating session
+	 * 2026-12-18). Flat metres, asked with the skill's tags. With it, every swing of the skill ends by throwing one blade
+	 * at the nearest living enemy farther from its user than the swing reaches (`ScaledRadiusCm`) and within the stated
+	 * metres, that no blade of this use has struck. ONE BLADE PER ENEMY PER USE, unless the skill holds `can_shotgun`
+	 * (owner, 2026-12-05): a later swing then throws at the nearest again. THIS SKILL IS THE FIRING SKILL and the blade
+	 * carries its tags, so every row and stated effect that reaches a Bladestorm hit -- its Bleed, its armour removal, a
+	 * bleed chance row -- reaches the blade. It deals what the swing deals. No enemy beyond reach, no blade. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* StrikeThrowsBeyondReachMetresStat;
+
+	/** The centimetres a row's `StrikeThrowsBeyondReachMetresStat` lets a swing throw a blade to: 0 without one. */
+	float ThrowsBeyondReachCm() const;
+
+	/** How fast a thrown blade flies, and how far past its enemy it goes before it gives up. JUDGEMENTS, as a bolt's. */
+	static constexpr float BladeSpeedCmPerSecond = 3000.0f;
+	static constexpr float BladeReachPastCm = 200.0f;
+
+	/** The blades this skill has thrown, newest last, since its use began. Read by tests, which step them. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> BladesThrownThisUse;
+
+	/** The enemies a blade of this use was thrown at, so no enemy is thrown at twice unless the skill can shotgun. */
+	TArray<TWeakObjectPtr<AActor>> ThrownAtThisUse;
+
+	/**
 	 * `strike_rear_metres` and `strike_rear_damage_percent`: "Your Reaping Arc also drives the spear's butt behind you,
 	 * striking every enemy within 2 meters at your back for 50% of the sweep's damage" (DTH-SPR-H-7, accepted by the
 	 * coordinating session 2026-12-12). Both flat, asked with the skill's tags, so their rows' `RequiredTags` name the one
@@ -896,6 +922,9 @@ private:
 
 	/** Pyroclasm's move: the user `Cm` toward the nearest enemy within `CarriedTowardReachCm`. See `StrikeTurnsCarryYouMetresStat`. */
 	void CarryTheUserTowardTheNearest(float Cm);
+
+	/** Bladestorm's blade: one, at the nearest enemy beyond reach within `Cm`, for `Percent`. See `StrikeThrowsBeyondReachMetresStat`. */
+	void ThrowABladeBeyondReach(float Cm, float Percent);
 
 	/**
 	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
@@ -3154,6 +3183,37 @@ public:
 	bool bDriftingBack = false;
 
 	/**
+	 * `charge_rebounds_metres`: "When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected
+	 * direction" (Bull Rush's skill enchantment, WAR-FST-M-3, accepted by the coordinating session 2026-12-18). Flat
+	 * metres, asked with the skill's tags. ONLY A WALKED CHARGE (`Mode=Charge` with a `Duration`). A step of the walk
+	 * that ends with world geometry within `ReboundWallWithinCm` of the character's edge, straight along the way it runs,
+	 * has hit a wall -- square on or at a slant, which the movement would otherwise slide along; a wall the walk runs
+	 * beside is not ahead of it and is not hit: the charge turns once, along
+	 * its direction reflected about the wall's face, and runs the stated metres at the same speed before it ends as
+	 * before. AN ENEMY'S BODY IS NOT A WALL: the trace asks world geometry only. ONE REBOUND PER USE: a wall met on the
+	 * way back ends the walk as a wall always did. WHAT THE WALK HAS STRUCK STAYS STRUCK: an enemy struck before the
+	 * wall is not struck again on the way back unless the skill holds `can_shotgun`. No gameplay attribute.
+	 */
+	static const TCHAR* ChargeReboundsMetresStat;
+
+	/** The centimetres a row's `ChargeReboundsMetresStat` gives a walked charge to rebound: 0 without one, or not a charge. */
+	float ReboundsCm() const;
+
+	/**
+	 * How far past the character's edge, straight ahead, a wall counts as hit. A JUDGEMENT: a third of a metre, so a
+	 * step of the walk (`SecondsPerAdvanceStep`, about 0.9 m at Bull Rush's speed) that stops short of a wall, or slides
+	 * along one, finds it at the next step and not before contact is near.
+	 */
+	static constexpr float ReboundWallWithinCm = 30.0f;
+
+	/** Whether this use's walk has rebounded off a wall. Read by tests. */
+	bool bRebounded = false;
+
+	/** Where the walk was when it rebounded, and the way it then ran. Read by tests. */
+	FVector ReboundedAt = FVector::ZeroVector;
+	FVector ReboundedAlong = FVector::ZeroVector;
+
+	/**
 	 * `movement_returns_within_seconds`: "Within 6 seconds you may cast Open Grave again to leap back to where you
 	 * started, leaving the pit behind" (Open Grave's skill enchantment, DTH-GAX-M-5, accepted by the coordinating
 	 * session 2026-12-14). Seconds, asked with the skill's tags; nought with no row. ONLY A LEAP (`Mode=Leap`), and not
@@ -4227,6 +4287,12 @@ private:
 	bool BeginDriftBack();
 
 	/**
+	 * Turn the walk off the wall whose face is `WallNormal`, for `ChargeReboundsMetresStat`, standing at `Here`. False,
+	 * and nothing changed, when there is no rebound to give.
+	 */
+	bool BeginRebound(const FVector& Here, const FVector& WallNormal);
+
+	/**
 	 * The lasting charge running on this character, or null.
 	 *
 	 * ONE SEARCH BEHIND TWO QUESTIONS. `IsBeingWalkedByASkill` and
@@ -4537,6 +4603,33 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TArray<TObjectPtr<ACataclysmMinion>> Minions;
+
+	/**
+	 * `summon_rises_at_enemies_pin_seconds`: "Shallow Graves' husks rise at the feet of the 4 enemies nearest the point,
+	 * holding each in place for 1 second" (Shallow Graves' skill enchantment, DTH-GAX-S-3, accepted by the coordinating
+	 * session 2026-12-18). Flat seconds, asked with the skill's tags. With it, each minion a use raises rises at the feet
+	 * of the next of the living enemies within `RisesAtEnemiesWithinCm` of the point, nearest the point first, one enemy
+	 * to each, and that enemy is pinned for the stated seconds through `UCataclysmSkillEffects::ApplyPin`, after the
+	 * crowd control checks the root after a stagger makes: an enemy immune to a pin, one whose crowd control resistance
+	 * takes the hold to nothing (Unyielding) and one that cannot be rooted are not pinned. No exception of this row's
+	 * own, Bosses included: ruled by the coordinating session 2026-12-18. A minion with no enemy left rises at the point. A row that raises more
+	 * minions sends each to the next enemy. No gameplay attribute.
+	 */
+	static const TCHAR* SummonRisesAtEnemiesPinSecondsStat;
+
+	/** The seconds a row's `SummonRisesAtEnemiesPinSecondsStat` pins for: 0 without one. */
+	float RisesAtEnemiesPinSeconds() const;
+
+	/**
+	 * How far from the point an enemy may stand and still have a minion rise at its feet. 6 metres: a JUDGEMENT of the
+	 * building session, accepted by the coordinating session 2026-12-18, since the row names no reach. Shallow Graves'
+	 * taunt reaches 4 metres; the point is aimed, so 6 lets an aim near a pack's edge reach the pack.
+	 */
+	static constexpr float RisesAtEnemiesWithinCm = 600.0f;
+
+	/** The enemies the last use raised a minion at, in order, and whether each was pinned. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> RoseAtEnemiesLastUse;
+	TArray<bool> PinnedLastUse;
 
 	/**
 	 * Strike one enemy and take it if the blow left it weak enough.
@@ -5388,4 +5481,22 @@ public:
 	/** How many held wisps the last use released and that rose (DTH-WND-P-7, `UCataclysmWispBank`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 WispsReleased = 0;
+
+	/**
+	 * `debuff_ties_to_nearest_metres`: "Your Entangle ties its target to the nearest other enemy within 6 meters; both
+	 * share its Cripple and damage taken" (Entangle's skill enchantment, WAR-WHP-P-3, accepted by the coordinating session
+	 * 2026-12-18). Flat metres, asked with the skill's tags. With it, each enemy the curse takes is tied to the nearest
+	 * other living enemy within the stated metres of it that this use has not already taken or tied; that enemy is taken
+	 * too, so it carries every effect the curse lays, for its own time, and the two are bound by a tether
+	 * (`ACataclysmTether`) for the curse's time that drags them back together when they stand more than the stated metres
+	 * apart and burns nothing. A row that makes the curse take more enemies ties each of them. When either end dies the
+	 * tether goes and the other keeps what it carries. No other enemy that near, no tie. No gameplay attribute.
+	 */
+	static const TCHAR* DebuffTiesToNearestMetresStat;
+
+	/** The centimetres a row's `DebuffTiesToNearestMetresStat` ties within: 0 without one. */
+	float TiesToNearestCm() const;
+
+	/** The tethers the last use bound, one per tie. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
 };

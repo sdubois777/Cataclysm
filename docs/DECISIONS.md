@@ -89,6 +89,108 @@ figure for Molten Cleave: it computes the method's figure from the row, which no
 
 ---
 
+## 2026-12-18 — War and Death skill enchantments, a delivery batch: Bull Rush rebounds off walls, Bladestorm throws blades, Entangle ties two enemies, Shallow Graves raises its husks at enemies, and the Effigy shoots, built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on 375717fe7 (development 3fe858d15 merged in), with
+  two test-file fixes after it; the pull request has every line printed.** The first build failed: the new test file
+  read three private members (`ACataclysmProjectile::SkillTags`, `UCataclysmSummonSkill::RiftLocation` and
+  `StrikeAndRaiseAtTheRift`), 5 errors and none in game code; the tests now read `FiringSkillTags()` and use Shallow
+  Graves aimed at its point. The first narrow run failed 2 of 45, both faults of the tests: a projectile is destroyed
+  when it strikes, so its tags were read after it was gone; and the Effigy's own brain also attacks while the clock
+  runs, so one attack by hand showed two bolts. The tests now read the tags while the projectile flies and count the
+  bolts each attack by hand adds before the clock runs, comparing the damage bolt for bolt. Then: the narrow run
+  (`Cataclysm.WarDeathDelivery.+Cataclysm.StatExemption.`) 45 of 45; the whole run 7902 of 7902, 1464 test saves
+  written and deleted, 0 left behind. Guard proofs (c) Shallow Graves' pin immunity, (d) Bull Rush's reflection and
+  (e) the Effigy's firing are each PROVED; Bladestorm's and Entangle's are not run, under the owner's limit of three
+  per change.
+- **Nobody has played it.**
+- **Two of the five shapes have no shipped precedent that the research found: Bull Rush rebounding off a wall, and
+  Entangle tying two enemies together. They are this game's own.** The coordinating session ruled on 2026-12-18 that
+  they be recorded so. Some pages could not be read: Last Epoch's refused the fetch and Diablo IV's returned 404.
+- **A skill's own pin does not check crowd control resistance or `immune_to_crowd_control`; the root after a stagger
+  checks both.** Shallow Graves' pin was ruled to hold whatever every other pin holds and to leave a creature immune to
+  pins (Unyielding and the like) immune, which only the root after a stagger's checks do, so it makes those checks.
+  Whether a skill's own pin (Impale, Nail Down) should make them too is reported to the coordinating session and not
+  changed here.
+- **Code only.** No workbook row gives any of the five stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-18".
+
+**What this is.** A batch of War and Death skill enchantments that change how a skill is delivered, under the owner's
+instruction of 2026-12-13, "have the child sessions focus on the skill enchantments for war/death/demonic". The building
+session proposed five rows from the pool for skills with no built enchantment, avoiding the delivery shapes already
+built (a wave sent forward, an orbit, out and back, splitting on a death, a placed thing worn, enemy to enemy, a skill
+set on an enemy, dragging enemies in, a fan, madness). The coordinating session accepted all five on 2026-12-18. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-FST-M-3 | When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | `charge_rebounds_metres` | 5 | `Item.Weapon.Fist, Element.War, Slot.Movement` | 2 |
+| WAR-SW-U-1 | Each strike of your Bladestorm also throws a blade at the nearest enemy beyond its reach, within 10 meters | `strike_throws_beyond_reach_metres` | 10 | `Item.Weapon.Sword, Element.War, Slot.Ultimate` | 1 |
+| WAR-WHP-P-3 | Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | `debuff_ties_to_nearest_metres` | 6 | `Item.Weapon.Whip, Element.War, Slot.Support` | 1 |
+| DTH-GAX-S-3 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | `summon_rises_at_enemies_pin_seconds` | 1 | `Item.Weapon.Greataxe, Element.Death, Slot.Special` | 2 |
+| DTH-XB-S-2 | Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | `deployable_shoots_weapon_percent` | 40-60 | `Item.Weapon.Crossbow, Element.Death, Slot.Special` | 2 |
+
+Every stat is a number that adds when two rows give it. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-18; "judgement" means the building session chose it.
+
+- **A charge that rebounds (WAR-FST-M-3).** At each step of the walked charge, a line traced against world geometry
+  only, straight along the way it runs, that meets a wall within 30 cm of the character's edge means the charge has hit
+  it. Judgement: 30 cm, so a step that stops short of a wall, or slides along one at a slant, finds it at the next step.
+  An enemy's body is not a wall. The charge then turns once, along its direction reflected about the wall's face, and
+  runs the row's metres at the same speed before it ends as before. One rebound per use (judgement); a wall on the way
+  back ends the walk. What the walk struck before the wall is not struck again on the way back unless the skill holds
+  `can_shotgun`. A shortfall in the ground a step covered was the first test proposed, and was dropped before any run:
+  a character meeting a wall at a slant slides along it, so its steps barely fall short.
+- **A spin that throws (WAR-SW-U-1).** At the end of each swing, one blade is thrown at the nearest living enemy farther
+  from the user than the swing reaches and within the row's metres, that no blade of the use has struck. Unless the
+  skill holds `can_shotgun`, when each swing throws at the nearest. The blade is a shot of Bladestorm's, carrying its
+  tags, priced as the swing and laying what the swing lays (its Bleed and armour removal), so a row scoped to
+  Bladestorm reaches it. Judgement: 3000 cm a second, as Parting Shot's bolt.
+- **A curse that ties (WAR-WHP-P-3).** Each enemy the curse takes is tied to the nearest other living enemy within the
+  row's metres of it that the use has not already taken; that enemy is taken too and carries every effect the curse
+  lays, for its own time. The two are bound by the Demonic whip's tether for the curse's time, with no burning line;
+  it drags them back together when they stand more than the row's metres apart. When either end dies the tether goes
+  and the other keeps what it carries (judgement). A row that makes the curse take more enemies ties each of them.
+- **Graves that open under enemies (DTH-GAX-S-3).** Each husk rises at the feet of the next of the living enemies
+  within 6 metres of the aimed point, nearest the point first, and that enemy is pinned for the row's seconds. Husks
+  with no enemy left rise at the point; a row that raises more husks sends each to the next enemy. **Judgement,
+  accepted: 6 metres**, since the row names no reach; the taunt reaches 4 and the point is aimed. **Ruled: no Boss
+  exception of the row's own**, and a creature immune to pins stays immune: the pin is the shared one
+  (`UCataclysmSkillEffects::ApplyPin`), after the checks the root after a stagger makes, `IsImmuneTo(..., "Pin")` and
+  crowd control resistance that takes the hold to nothing.
+- **A decoy that shoots (DTH-XB-S-2).** Each attack the Effigy's brain chooses (its type attacks once a second) also
+  looses one bolt at its target when the target is within the placing skill's range, 14 metres. The bolt is a shot of
+  the user's, fired from the machine, priced as the row's percent of the user's weapon damage with the Effigy skill's
+  row tags, as a shot of the player's skill is priced, so every row scoped to the Effigy reaches it. **Ruled: each bolt
+  is fired alone**, since a machine firing on a frequency is a persistent effect; the built Bolt Turret matches, as each
+  of its shots keeps its own record and a later shot may strike an enemy an earlier one struck. The Effigy's own blow
+  is unchanged (none), and this code does not touch its taunt. Judgement: 3000 cm a second. The range and the skill are recorded when the
+  machine is placed and not saved; a machine loaded from a save uses its type's own reach (15 metres) and its bolts
+  name no skill.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A spin that sends damage outward (Bladestorm) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/whirlwind`, rune Dust Devils | "Generate harsh tornadoes that deal 180% weapon damage to enemies in their path." |
+| A melee strike that also fires projectiles (Bladestorm) | `poedb.tw/us/Frost_Blades` | "releasing icy blades from the first enemy hit" |
+| A taunting decoy (Effigy) | `poedb.tw/us/Decoy_Totem` | "Summons a totem that taunts nearby monsters to attack it." |
+| A placed turret (Effigy) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry` | "Summon a turret that fires at nearby enemies for 280% weapon damage." |
+| Minions rising at enemies (Shallow Graves) | `us.diablo3.blizzard.com/en-us/class/necromancer/active/army-of-the-dead`, rune Unconventional Warfare | "Skeletons will rise from the ground and attack random targets" |
+| A charge (Bull Rush) | `poedb.tw/us/Shield_Charge` | "Charges at a targeted location or enemy, pushing away enemies in your path"; nothing on walls |
+| A link between two (Entangle) | `poedb.tw/us/Soul_Link` | "You die if Linked target dies"; a link between caster and ally, not two enemies |
+
+**What the research settles and what it does not.** A spin that reaches beyond itself, a decoy and a turret, and minions
+that rise among enemies are in shipped games; joining the decoy and the turret in one machine, and the nearest-first
+choice and the pin, are this game's own. A charge that rebounds off a wall and a debuff that ties two enemies were found
+in no shipped game, and are this game's own.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
 
 ### SAID FIRST
