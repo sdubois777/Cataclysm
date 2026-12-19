@@ -1189,6 +1189,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// quarry brings every creature you command to its side at once" (DEM-STF-P-1, accepted 2026-12-18). No gameplay
 		// attribute and no base.
 		TEXT("quarry_brings_commanded"),
+		// How many bowls a slam opens in a line ahead, read by UCataclysmStrikeSkill::BowlsInALineWithRows as the swing
+		// connects, with the skill's tags: "Break the World opens three 6 meter bowls one after another in a line ahead
+		// of you" (DEM-HAM-U-4, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("slam_opens_bowls_in_a_line"),
+		// What share of the skill's figure each eruption of an impact deals, read by
+		// UCataclysmProjectileSkill::EruptsAgainPercentWithRows where a shot leaves its ground, with the skill's tags:
+		// "Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each"
+		// (DEM-FST-S-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("impact_erupts_again_percent"),
+		// How long a blink's decoy stands, in seconds, read by UCataclysmMovementSkill::DecoySecondsWithRows after the
+		// move, with the skill's tags: "Foul Wake leaves a burning after-image at your start that every enemy within 8
+		// meters attacks for 3 seconds, then it bursts for 80% weapon damage" (DEM-WND-M-1, accepted 2026-12-19). No
+		// gameplay attribute and no base.
+		TEXT("blink_leaves_a_decoy_seconds"),
+		// What share of the gathered figure a held swing cuts a melee attacker for, read by
+		// UCataclysmStrikeSkill::CutsMeleeAttackersPercentWithRows at each blow taken while holding, with the skill's
+		// tags: "While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage
+		// gathered so far, and the hold goes on" (DEM-GS-H-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("hold_cuts_melee_attackers_percent"),
+		// How far a store's spend reaches the nearest other enemy, in metres, read by
+		// UCataclysmSelfBuffSkill::SpendStrikesNearestOtherCmWithRows at each spend, with the skill's tags: "Each hit that
+		// spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount"
+		// (DEM-FST-P-3, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("store_spend_strikes_nearest_other_metres"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.

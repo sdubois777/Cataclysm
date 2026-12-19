@@ -827,7 +827,9 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// 502 SINCE DEMONIC'S SECOND DELIVERY BATCH (2026-12-18): four benefit rows, none of them a set's. It was 498.
 	// 503 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18): that batch's fifth row, DEM-GAX-H-1, not a set's.
 	// 504 SINCE PALE VAULT'S FISSURE (2026-12-19): one row, DTH-SPR-M-5, not a set's. PREDICTED, not yet measured.
-	TestEqual(TEXT("as measured: 504"), List.Num(), 504);
+	// 509 SINCE DEMONIC'S FIFTH DELIVERY BATCH (2026-12-19): five rows, DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1,
+	// DEM-GS-H-5 and DEM-FST-P-3, none of them a set's. PREDICTED, not yet measured.
+	TestEqual(TEXT("as measured: 509"), List.Num(), 509);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.
