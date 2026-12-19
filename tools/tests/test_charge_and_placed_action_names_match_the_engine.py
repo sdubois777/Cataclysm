@@ -1761,7 +1761,10 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     start = templates.index("void UCataclysmMovementSkill::HitTheLineOnce(")
     line = templates[start:templates.index("\n}\n", start)]
     assert "if (!AlreadyStruck.Contains(OnTheLine))" in line
-    assert "HitWhatThePathCrossed(Crossed, PercentHitScaledGivesAnAlly(TArray<AActor*>()));" in line
+    # SINCE 2026-12-19 A CALLER MAY NAME A PER CENT (Pale Vault's fissure, "100% weapon damage", DTH-SPR-M-5); with none
+    # named, the default below nought, it is the skill's own, as before.
+    assert re.search(r"HitWhatThePathCrossed\(Crossed, PercentOfWeaponDamage >= 0\.0f \? PercentOfWeaponDamage\s*"
+                     r": PercentHitScaledGivesAnAlly\(TArray<AActor\*>\(\)\)\);", line)
 
 
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
