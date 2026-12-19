@@ -687,11 +687,15 @@ def card_column(blueprint):
     card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
+    # NO INSET FROM THE SCROLL BAR ON THE CARD'S SLOT (ruled 2026-12-18): the framed card reaches its column's right edge,
+    # x 1081 at 1920 by 1080 as every framed mock draws it; with `spec.SCROLL_TEXT_INSET` here the frame ended 24 px short,
+    # at 1057, in run 2's captures. The card's words keep their gap inside the frame, its padding of CARD_PADDING_X +
+    # CARD_FRAME. The forge's Learned tab takes the frame and that padding away, and there the C++ (`BuildCard`) gives
+    # the list the inset as its own right padding instead, so its text still ends 24 before the bar. THE MERCHANT'S SCREEN
+    # SHARES THIS CARD, and its C++ (`UCataclysmMerchantWidget::Refresh`) still puts the inset back on this slot, as
+    # ruled: the merchant's card is left as it was.
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
-    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`), on the slot, so it holds on the Learned tab too, where the
-    # C++ takes the card's own padding away. The card, the merchant's lines and the grey notes have no ground that should
-    # reach the bar and take it this way; the pieces and the action rows take it inside their ground (2026-12-18).
-    pad(card, right=spec.SCROLL_TEXT_INSET)
+    pad(card, right=0.0)
     card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))

@@ -94,14 +94,18 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
-	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE CARD takes it on its scroll-box slot: it has no ground that
-	// should reach the bar. THE PIECES AND THE ACTIONS take it row by row, a piece and an action row inside their ground
-	// and a heading, a line or a text on its own slot, so a chosen row's ground keeps the list's whole width (the mock
-	// comparison of run 4 found the chosen piece's 24 px narrower while the lists carried it). Their own slots are set to
-	// none, for a screen generated while they carried it. The column header over the actions takes it as the rows'
-	// columns do. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE FRAMED CARD DOES NOT TAKE IT ON ITS SLOT (ruled
+	// 2026-12-18): its frame reaches the column's right edge, x 1081 at 1920 by 1080 as the mocks draw it, and its words
+	// keep their gap inside the frame's padding; with the inset on the slot it ended 24 px short in run 2's captures. On
+	// the Learned tab, where the card is a list with no frame, `BuildCard` gives it the inset as its own padding. Set to
+	// none here for a screen generated while the slot carried it. THE PIECES AND THE ACTIONS take it row by row, a piece
+	// and an action row inside their ground and a heading, a line or a text on its own slot, so a chosen row's ground
+	// keeps the list's whole width (the mock comparison of run 4 found the chosen piece's 24 px narrower while the lists
+	// carried it). Their own slots are set to none, for a screen generated while they carried it. The column header over
+	// the actions takes it as the rows' columns do. Here rather than in `NativeConstruct`, which a test's screen never
+	// receives.
 	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
-	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);
 	UCataclysmForgeLayout::SetRightPadding(ActionBox, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(ActionHeader, CataclysmCraftingLook::ActionPaddingXPx);
 
@@ -612,8 +616,9 @@ bool UCataclysmForgeWidget::IsDismantleCheckedEnabledForTests() const
 
 void UCataclysmForgeWidget::BuildCard()
 {
-	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
-	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line; its
+	// only padding is the scrolling list's inset from its bar, on the right, since the card's slot has none (2026-12-18).
+	// THE BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
 	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
 	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
 	if (CardFrame)
@@ -625,7 +630,8 @@ void UCataclysmForgeWidget::BuildCard()
 			bCardFrameKept = true;
 		}
 		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
-		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f, 0.0f, CataclysmCraftingLook::ScrollTextInsetPx, 0.0f)
+								: CardFramePadding);
 	}
 	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 	if (CardName)

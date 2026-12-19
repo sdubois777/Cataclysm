@@ -70,9 +70,14 @@ namespace CataclysmLearnedNamesFitTest
 	 *  side, 13 px; 16 is allowed so that a bar a few pixels wider still leaves the names on one line. */
 	constexpr float ScrollBarAllowancePx = 16.0f;
 
-	/** THE CARD'S PADDING ON THE LEARNED TAB, each side: `UCataclysmForgeWidget::BuildCard` sets `FMargin(0.0f)` there,
-	 *  where the other tabs keep the Blueprint's 21 px. */
+	/** THE CARD'S PADDING ON THE LEARNED TAB, each side, besides the list's inset: `UCataclysmForgeWidget::BuildCard`
+	 *  sets none there but the scroll inset on the right, which the measures below take off as the inset, where the
+	 *  other tabs keep the Blueprint's 21 px. */
 	constexpr float LearnedCardPaddingPx = 0.0f;
+
+	/** THE FRAMED CARD'S OWN PADDING, ruled and written here rather than read: CARD_PADDING_X + CARD_FRAME, 20 + 1. Its
+	 *  words keep this gap inside the frame, now that the frame's slot carries no inset (2026-12-18). */
+	constexpr float RuledCardPaddingPx = 21.0f;
 
 	/** THE RULING'S INSET, written here and not read from `CataclysmCraftingLook::ScrollTextInsetPx`, so that a change
 	 *  to the constant the screens apply is measured against the ruling rather than agreeing with itself. */
@@ -281,6 +286,28 @@ namespace CataclysmLearnedNamesFitTest
 				LearnedFitCollectRows(Panel->GetChildAt(Index), Out);
 			}
 		}
+	}
+
+	/**
+	 * THE FRAMED CARD REACHES ITS COLUMN'S EDGE (ruled 2026-12-18): `CardFrame`'s slot in `CardScroll` has no right
+	 * padding, so the frame ends where the column does, x 1081 at 1920 by 1080 as the mocks draw it; run 2's captures
+	 * had it 24 px short while the slot carried the scroll inset. Then the card's own right padding is `OwnRightPx`:
+	 * the ruled 20 + 1 where it is framed, and the ruled inset on the Learned tab, where it is a list with no frame.
+	 */
+	void LearnedFitCheckCardFrame(FAutomationTestBase& Test, UUserWidget* Screen, const TCHAR* Where, float OwnRightPx)
+	{
+		const UBorder* Card = Cast<UBorder>(Screen->GetWidgetFromName(FName(TEXT("CardFrame"))));
+		const UScrollBoxSlot* Placed = Card != nullptr ? Cast<UScrollBoxSlot>(Card->Slot) : nullptr;
+		if (!Test.TestNotNull(FString::Printf(TEXT("set-up: %s has CardFrame in a scroll box"), Where), Placed))
+		{
+			return;
+		}
+		Test.TestTrue(FString::Printf(TEXT("**%s: the card's slot has no right inset (%.0f, of 0)**"), Where,
+									  Placed->GetPadding().Right),
+					  FMath::IsNearlyZero(Placed->GetPadding().Right));
+		Test.TestTrue(FString::Printf(TEXT("**%s: the card's own right padding is %.0f, of %.0f**"), Where,
+									  Card->GetPadding().Right, OwnRightPx),
+					  FMath::IsNearlyEqual(Card->GetPadding().Right, OwnRightPx));
 	}
 
 	/**
@@ -630,6 +657,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedNamesFitInsetTest,
  * has its highlights reach the scroll bar; lines inside a framed card keep the card's gap on `CardFrame`, as mock 8
  * draws them. So the card's picked line is not checked against the bar here; its highlight's place inside the frame is
  * measured against mock 8 by `tools/compare_crafting_mocks.py --screen progressive`.
+ *
+ * AND THE FRAMED CARD REACHES ITS COLUMN'S EDGE (ruled 2026-12-18, `LearnedFitCheckCardFrame`): on the Forge tab its
+ * slot has no right inset and its own padding is the ruled 20 + 1; on the Learned tab, where it is a list with no
+ * frame, its slot has none either and its own right padding is the ruled 24. The merchant's card is left as it was and
+ * is checked only by its list's inset. `tools/compare_crafting_mocks.py` measures the frame's right edge against the
+ * mocks' 1081 ("card frame, right (x)").
  */
 bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 {
@@ -677,6 +710,7 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 								 *Note, NoteInset, RuledInsetPx),
 				 NoteInset >= RuledInsetPx);
 	}
+	LearnedFitCheckCardFrame(*this, Forge, TEXT("the forge's Learned tab"), RuledInsetPx);
 	LearnedFitCheckList(*this, Forge, TEXT("the forge's Learned tab"), TEXT("ActionScroll"));
 	LearnedFitCheckList(*this, Forge, TEXT("the forge's Learned tab"), TEXT("PieceScroll"));
 	const int32 ForgeGrounds = LearnedFitCheckGrounds(*this, Forge, TEXT("the forge's Learned tab"), TEXT("PieceScroll"));
@@ -689,6 +723,8 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	Forge->SelectTabForTests(ECataclysmCraftTab::Forge);
 	Forge->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(HelmCell)));
 	LearnedFitCheckList(*this, Forge, TEXT("the forge's Forge tab"), TEXT("ActionScroll"));
+	// THE FRAMED CARD, on the same tab: it reaches its column's edge and keeps its words 20 + 1 inside its frame.
+	LearnedFitCheckCardFrame(*this, Forge, TEXT("the forge's Forge tab"), RuledCardPaddingPx);
 	const int32 ActionGrounds =
 		LearnedFitCheckGrounds(*this, Forge, TEXT("the forge's Forge tab"), TEXT("ActionScroll"));
 	TestTrue(FString::Printf(TEXT("set-up: the forge's action rows' grounds were checked (%d)"), ActionGrounds),
