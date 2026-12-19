@@ -9661,6 +9661,14 @@ void UCataclysmMovementSkill::ActivateAbility(
 		return;
 	}
 
+	// AND A LEAP TWO ROWS CHAIN LEAPS ON TO THE NEXT ENEMY, everything above done (Savage Leap's skill enchantment,
+	// WAR-GAX-M-1, 2026-12-19). With no enemy in reach it ends here as it does without the rows. See
+	// `MovementLeapChainReachMetresStat`.
+	if (BeginTheLeapChain(Targets))
+	{
+		return;
+	}
+
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
@@ -10285,6 +10293,162 @@ void UCataclysmMovementSkill::ChainOnce()
 	}
 }
 
+const TCHAR* UCataclysmMovementSkill::MovementLeapChainReachMetresStat = TEXT("movement_leap_chain_reach_metres");
+const TCHAR* UCataclysmMovementSkill::MovementLeapChainLeapsStat = TEXT("movement_leap_chain_leaps");
+
+float UCataclysmMovementSkill::LeapChainReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the rows name Savage Leap's tag set.
+	return FMath::Max(0.0f, WornRowStat(MovementLeapChainReachMetresStat)) * 100.0f;
+}
+
+int32 UCataclysmMovementSkill::LeapChainLeaps() const
+{
+	return FMath::Max(0, FMath::RoundToInt(WornRowStat(MovementLeapChainLeapsStat)));
+}
+
+bool UCataclysmMovementSkill::LeapsOnFromEnemyToEnemy() const
+{
+	return Params.MovementMode == ECataclysmMovementMode::Leap && LeapChainReachCm() > 0.0f && LeapChainLeaps() > 0;
+}
+
+AActor* UCataclysmMovementSkill::NextToLeapTo() const
+{
+	const AActor* Self = Avatar();
+	if (!Self)
+	{
+		return nullptr;
+	}
+	// THE NEAREST LIVING ENEMY WITHIN REACH OF WHERE THE CASTER STANDS, NO SLAM OF THIS USE HAS STRUCK, unless the skill
+	// can shotgun (ruled 2026-12-19). AND NEVER THE ONE JUST SLAMMED, which the caster stands at: "leaps again" is a
+	// leap (overruled 2026-12-19), so with `can_shotgun` an enemy an EARLIER slam struck may be leapt to again, A, B, A,
+	// and the one just slammed may not, A, A.
+	const bool bAnyEnemy = CanShotgun();
+	const AActor* JustSlammed = LeptFrom.Get();
+	const FVector Here = Self->GetActorLocation();
+	AActor* Nearest = nullptr;
+	double NearestSquared = TNumericLimits<double>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, LeapChainReachCm()))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy == JustSlammed
+			|| (!bAnyEnemy && SlammedThisUse.Contains(Enemy)))
+		{
+			continue;
+		}
+		const double Squared = FVector::DistSquared2D(Here, Enemy->GetActorLocation());
+		if (Squared < NearestSquared)
+		{
+			NearestSquared = Squared;
+			Nearest = Enemy;
+		}
+	}
+	return Nearest;
+}
+
+bool UCataclysmMovementSkill::BeginTheLeapChain(const TArray<AActor*>& FirstSlam)
+{
+	LeapsChained = 0;
+	SlammedThisUse.Reset();
+	LeapChainLeft = 0;
+	UWorld* World = GetWorld();
+	if (!World || !LeapsOnFromEnemyToEnemy() || !IsActive())
+	{
+		return false;
+	}
+	// THE ONE JUST SLAMMED, after the landing: the enemy its slam struck nearest where the caster landed, the one it
+	// stands at. See `NextToLeapTo`.
+	LeptFrom.Reset();
+	double LeptFromSquared = TNumericLimits<double>::Max();
+	for (AActor* One : FirstSlam)
+	{
+		SlammedThisUse.AddUnique(One);
+		const double Squared = IsValid(One) ? FVector::DistSquared2D(ArrivedAt, One->GetActorLocation())
+											: TNumericLimits<double>::Max();
+		if (Squared < LeptFromSquared)
+		{
+			LeptFromSquared = Squared;
+			LeptFrom = One;
+		}
+	}
+	LeapChainLeft = LeapChainLeaps();
+
+	// NO ENEMY IN REACH: the landing stands as it does without the rows (ruled 2026-12-19).
+	if (!NextToLeapTo())
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' found no enemy within %.0fcm to leap on to."), *SkillName,
+			   LeapChainReachCm());
+		return false;
+	}
+
+	// IN THE FLICKER'S OWN TIMER, which `EndAbility` clears by name, as a chained flicker's: a leap is never a flicker.
+	// THE SAME LEAPS SOONER WITH MORE ATTACK SPEED, read once here, as a chain's steps are.
+	SecondsBetweenArrivals = ScaledByAttackSpeed(SecondsPerChainedLeap);
+	World->GetTimerManager().SetTimer(FlickerTimer, this, &UCataclysmMovementSkill::LeapOnOnce, SecondsBetweenArrivals,
+									  /*bLoop=*/true, /*InFirstDelay=*/SecondsBetweenArrivals);
+	return true;
+}
+
+void UCataclysmMovementSkill::LeapOnOnce()
+{
+	AActor* Self = Avatar();
+	AActor* Next = LeapChainLeft > 0 ? NextToLeapTo() : nullptr;
+	if (!Self || !Next)
+	{
+		// NOTHING LEFT TO LEAP TO: the use ends where it stands, and with it the wait it kept the other skills in.
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+		return;
+	}
+
+	// TO IT, THROUGH ENEMY BODIES AS THE LEAP'S OWN MOVE PASSES THEM, AND OUT OF ANY IT ENDS INSIDE: beside it.
+	const FVector SelfWas = Self->GetActorLocation();
+	FVector To = Next->GetActorLocation();
+	To.Z = SelfWas.Z;
+	PassThroughEnemies(true);
+	UCataclysmMovement::MoveWithoutSticking(Self, To - SelfWas);
+	PassThroughEnemies(false);
+	StepOutOfEnemies(SelfWas);
+	ArrivedAt = Self->GetActorLocation();
+	--LeapChainLeft;
+	++LeapsChained;
+	LeptFrom = Next;
+
+	// THE SLAM: the leap's own radius where it landed, at 70% of the first slam's figure, leaving out what an earlier slam
+	// of this use struck unless the skill can shotgun. THE ENEMY IT LEAPT TO IS SLAMMED whether or not the circle reaches
+	// its centre, as a vaulted enemy is.
+	TArray<AActor*> Slammed =
+		UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, ArrivedAt, ScaledRadiusCm(), Params.MaxTargets);
+	Slammed.AddUnique(Next);
+	if (!CanShotgun())
+	{
+		Slammed.RemoveAll([this, Next](const AActor* One)
+		{
+			return One != Next && SlammedThisUse.Contains(One);
+		});
+	}
+	for (AActor* One : Slammed)
+	{
+		SlammedThisUse.AddUnique(One);
+	}
+	EnemiesHit += Slammed.Num();
+	const bool bBegan = BeginAttackOn(Slammed);
+	HitTargets(Slammed, PercentHitScaledGivesAnAlly(TArray<AActor*>()) * ChainedSlamShare);
+	if (bBegan)
+	{
+		EndAttack();
+	}
+	LayTheRowsEffectsOn(Slammed);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' leapt on to %s and slammed %d (%d leaps left)."), *SkillName,
+		   *GetNameSafe(Next), Slammed.Num(), LeapChainLeft);
+	if (!IsActive())
+	{
+		return;
+	}
+	if (LeapChainLeft <= 0)
+	{
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
 const TCHAR* UCataclysmMovementSkill::MovementSendsAWaveStat = TEXT("movement_sends_a_wave");
 
 bool UCataclysmMovementSkill::SendsAWave() const
@@ -10473,8 +10637,9 @@ void UCataclysmMovementSkill::HaulTheLineIn(const FVector& Start, AActor* Hauled
 
 	// THE LINE THE WHIP CROSSES, AS WIDE AS THE CHARGE'S OWN LINE, and the aimed enemy at its end. One search and one
 	// blow, so each enemy is struck once.
+	const FVector HauledStoodAt = Hauled->GetActorLocation();
 	TArray<AActor*> Targets = UCataclysmTargeting::FindEnemiesInLine(
-		World, Self, Start, Hauled->GetActorLocation(), ScaledRadiusCm(), Params.MaxTargets);
+		World, Self, Start, HauledStoodAt, ScaledRadiusCm(), Params.MaxTargets);
 	Targets.AddUnique(Hauled);
 	EnemiesHit = Targets.Num();
 
@@ -10482,6 +10647,24 @@ void UCataclysmMovementSkill::HaulTheLineIn(const FVector& Start, AActor* Hauled
 	// which pulls toward where the caster stands, the whole way (`ApplyPull` with no stated distance), and `Burn=1`.
 	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
 	HitScaledAsACharge(Targets, Consumed, 0.0f);
+
+	// AND A CHARGE WHOSE ROW HAULS NOTHING PULLS THE AIMED ENEMY ALONE, the whole way, through the same pull: Grapple's
+	// skill enchantment (WAR-XB-M-1, accepted by the coordinating session 2026-12-19), "Aimed at an enemy, your Grapple
+	// pulls the enemy to you instead". Grapple states no forced movement, so its line's blow moves nothing; the enemies
+	// between are struck by it and stay where they stand, since the sentence pulls "the enemy". Reel's `Drag` has
+	// already hauled everything it struck, so Reel is unchanged.
+	if (!ForcedMovementNames(TEXT("Pull")) && !ForcedMovementNames(TEXT("Drag")) && IsValid(Hauled)
+		&& !UCataclysmSkillEffects::IsDead(Hauled))
+	{
+		UCataclysmSkillEffects::ApplyPull(Self, Hauled, /*DistanceCm=*/0.0f);
+	}
+
+	// AND THE TRAP A ROW LEAVES AT THE POINT LEFT IS LEFT WHERE THE ENEMY STOOD, since the caster left nowhere (WAR-XB-M-1,
+	// ruled 2026-12-19: "the trip mine is left where the enemy stood"). After the pull, so it was never in its way.
+	if (Params.bLeavesTrapAtDeparture)
+	{
+		DepartureTrapLeft = LeaveTrapAt(HauledStoodAt);
+	}
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' hauled %d in instead of moving."), *SkillName, Targets.Num());
 }
@@ -11756,6 +11939,12 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonReplacementAt(const FVector& Loca
 		Minion->SummonedBy = this;
 		RecordTheSkillOn(Minion);
 		Minions.Add(Minion);
+		// AND RECORDED, WHEN A PRESS RECORDS WHAT RISES (Rise Together's second, raised beside the first during the
+		// press). A replacement made outside a press is not. See `SummonJoinedByALineCripplePercentStat`.
+		if (bRecordingWhatRises)
+		{
+			RoseLastUse.Add(Minion);
+		}
 		UCataclysmCommand::HoldReserve(Self, Minion, Reserve, &SkillTags);
 
 		// AND A REPLACEMENT OF A TAUNTING KIND TAUNTS AS THE ONE IT REPLACES DID. Issue #2885, C3; see `SummonOne`.
@@ -11909,6 +12098,20 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 		// at the point it was aimed.
 		Struck = UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, RiftLocation, ScaledRadiusCm(), Params.MaxTargets);
+	}
+
+	// A BURST THAT IS ONE OF SEVERAL COPIES IN A USE LEAVES OUT WHAT ANOTHER OF THEM STRUCK, unless the skill can shotgun
+	// (Bone Choir's two bursts, DTH-STF-U-4, ruled 2026-12-19). See `SummonJoinedByALineCripplePercentStat`.
+	if (bBurstsAreCopies)
+	{
+		if (!CanShotgun())
+		{
+			Struck.RemoveAll([this](const AActor* One) { return StruckByTheBursts.Contains(One); });
+		}
+		for (AActor* One : Struck)
+		{
+			StruckByTheBursts.AddUnique(One);
+		}
 	}
 
 	if (Struck.IsEmpty())
@@ -12425,6 +12628,10 @@ ACataclysmMinion* UCataclysmSummonSkill::SummonOne()
 		Minion->SummonedBy = this;
 		RecordTheSkillOn(Minion);
 		Minions.Add(Minion);
+		if (bRecordingWhatRises)
+		{
+			RoseLastUse.Add(Minion);
+		}
 
 		// "EACH IMP RESERVES 10 FERVOUR WHILE IT IS OUT." Issue #1934. Held through `HoldReserve`, which raises Bound
 		// Offering's spend (the Death trees' slice C3b).
@@ -12616,7 +12823,33 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 	// N2: Barrow Guard's and Bone Choir's burst, Exhume's hewn enemy, at whose feet the Reaper then rises. Nothing for
 	// a row stating no damage of its own, which is every summon before slice DS2, unless a row gives it a burst
 	// (`summon_arrival_damage_percent`, DEM-STF-S-6).
-	StrikeAsItRises();
+	//
+	// AND WHEN A ROW JOINS WHAT RISES BY A LINE, AT THE CASTER'S FEET AS WELL AS AT THE POINT, the two bursts copies of
+	// one another, so each enemy is struck by the first that reaches it (Bone Choir's skill enchantment, DTH-STF-U-4,
+	// ruled 2026-12-19). See `SummonJoinedByALineCripplePercentStat`.
+	const float LineCripplePercent = JoinedByALineCripplePercent();
+	const bool bJoinedByALine = LineCripplePercent > 0.0f;
+	const FVector Feet = Self->GetActorLocation();
+	RoseLastUse.Reset();
+	LinesLastUse.Reset();
+	if (bJoinedByALine)
+	{
+		TGuardValue<bool> Copies(bBurstsAreCopies, true);
+		StruckByTheBursts.Reset();
+		int32 StruckInAll = 0;
+		{
+			TGuardValue<FVector> AtTheFeet(RiftLocation, Feet);
+			StruckInAll += StrikeAsItRises();
+		}
+		StruckInAll += StrikeAsItRises();
+		StruckAsItRose = StruckInAll;
+		StruckByTheBursts.Reset();
+	}
+	else
+	{
+		StrikeAsItRises();
+	}
+	TGuardValue<bool> Recording(bRecordingWhatRises, bJoinedByALine);
 
 	// AND WHEN A ROW SAYS SO, EACH RISES AT THE FEET OF THE NEXT ENEMY NEAREST THE POINT, and pins it (Shallow Graves'
 	// skill enchantment, DTH-GAX-S-3, 2026-12-18). The enemies are chosen once, before anything rises, nearest the point
@@ -12644,8 +12877,11 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 		bool bRose = false;
 		{
 			// THE POINT, FOR THIS ONE MINION ONLY: put back after, so the rest of the use still knows where it was aimed.
-			TGuardValue<FVector> RisesThere(RiftLocation,
-											AtTheFeetOf ? AtTheFeetOf->GetActorLocation() : RiftLocation);
+			// AND THE FIRST AT THE CASTER'S FEET, FOR A ROW THAT JOINS WHAT RISES BY A LINE (DTH-STF-U-4).
+			const FVector Here = AtTheFeetOf ? AtTheFeetOf->GetActorLocation()
+				: bJoinedByALine && Index == 0 ? Feet
+											   : RiftLocation;
+			TGuardValue<FVector> RisesThere(RiftLocation, Here);
 			bRose = SummonOne() != nullptr;
 		}
 		if (AtTheFeetOf)
@@ -12672,6 +12908,43 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 	// AND WHAT THE NECROMANCER'S LEGION DOES AFTER A PRESS OF A PERMANENT SUMMON: Bone Lord's two more when it raised any,
 	// Reforged's heal when the pool had no room. Nothing for any other row (the Death line's finishing slice B).
 	UCataclysmNecromancerArmy::AfterASummon(Self, this, Raised, bNoRoom);
+
+	// AND WHAT ROSE, JOINED IN THE ORDER IT ROSE, one line between each and the next (DTH-STF-U-4, ruled 2026-12-19).
+	if (bJoinedByALine)
+	{
+		for (int32 Index = 1; Index < RoseLastUse.Num(); ++Index)
+		{
+			// TWO THAT ROSE AT ONE POINT ARE JOINED BY NO LINE: a line of no length catches nothing (ruled 2026-12-19).
+			// Only the first two are placed by the row, at the feet and at the aim; a third and later rise where they
+			// would without it, often at the aimed point beside the second.
+			const ACataclysmMinion* Before = RoseLastUse[Index - 1].Get();
+			const ACataclysmMinion* After = RoseLastUse[Index].Get();
+			if (Before && After && FVector::Dist2D(Before->GetActorLocation(), After->GetActorLocation()) < 1.0f)
+			{
+				continue;
+			}
+			if (ACataclysmTether* Line = ACataclysmTether::Join(
+					Self, RoseLastUse[Index - 1].Get(), RoseLastUse[Index].Get(), JoinedLineHalfWidthCm,
+					LineCripplePercent, JoinedLineCrippleSeconds, this))
+			{
+				LinesLastUse.Add(Line);
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' raised %d at the caster's feet and the point, joined by %d lines."),
+			   *SkillName, RoseLastUse.Num(), LinesLastUse.Num());
+	}
+}
+
+const TCHAR* UCataclysmSummonSkill::SummonJoinedByALineCripplePercentStat =
+	TEXT("summon_joined_by_a_line_cripple_percent");
+
+float UCataclysmSummonSkill::JoinedByALineCripplePercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Bone Choir's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(SummonJoinedByALineCripplePercentStat), SkillTags, 0.0f))
+				: 0.0f;
 }
 
 ACataclysmProjectile* UCataclysmSummonSkill::ThrowTheSummon()
@@ -12920,6 +13193,11 @@ void UCataclysmAuraSkill::ActivateAbility(
 	bSetOnAnEnemy = false;
 	Host.Reset();
 	SetOnTheAimedEnemy();
+
+	// AND AROUND THE NEAREST PERMANENT MINION WHEN A ROW SAYS SO (Pall of Ending's skill enchantment, DTH-ALL-A-4,
+	// 2026-12-19), chosen now and again whenever it stands around none. See `AuraStandsAroundPermanentMinionStat`.
+	MinionHost.Reset();
+	RingCentre();
 
 	// THE PYRE STARTS COLD EVERY TIME IT IS LIT. Living Pyre's "every hit you
 	// take raises the pyre's fire damage" is a count for this use of the skill,
@@ -13238,8 +13516,8 @@ FVector UCataclysmAuraSkill::PulseCentre()
 {
 	if (!bSetOnAnEnemy)
 	{
-		const AActor* Self = Avatar();
-		return Self ? Self->GetActorLocation() : FVector::ZeroVector;
+		// THE CASTER, OR THE MINION A ROW STANDS IT AROUND (DTH-ALL-A-4, 2026-12-19).
+		return RingCentre();
 	}
 	// IT FOLLOWS THE ENEMY WHILE THAT LIVES, AND STAYS WHERE IT DIED (the coordinating session's judgement, 2026-12-14).
 	const AActor* On = Host.Get();
@@ -13248,6 +13526,51 @@ FVector UCataclysmAuraSkill::PulseCentre()
 		PyreAt = On->GetActorLocation();
 	}
 	return PyreAt;
+}
+
+const TCHAR* UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat = TEXT("aura_stands_around_permanent_minion");
+
+bool UCataclysmAuraSkill::StandsAroundAPermanentMinion() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine && Mine->StatForSkill(FName(AuraStandsAroundPermanentMinionStat), SkillTags, 0.0f) > 0.0f;
+}
+
+FVector UCataclysmAuraSkill::RingCentre()
+{
+	const AActor* Self = Avatar();
+	if (!Self)
+	{
+		return FVector::ZeroVector;
+	}
+	const AActor* On = MinionHost.Get();
+	if (On && UCataclysmNecromancerArmy::IsPermanentMinion(On))
+	{
+		return On->GetActorLocation();
+	}
+
+	// NONE, OR IT DIED: THE NEXT NEAREST THE CASTER, or the caster with none (ruled 2026-12-19). `ThingsCommandedBy`
+	// answers nearest first and leaves out the dead. Not while the ring is set on an enemy: that row moves it there.
+	const bool bHadOne = MinionHost.IsValid() || On != nullptr;
+	MinionHost.Reset();
+	if (!bSetOnAnEnemy && StandsAroundAPermanentMinion())
+	{
+		for (AActor* Each : UCataclysmCommand::ThingsCommandedBy(Self))
+		{
+			if (UCataclysmNecromancerArmy::IsPermanentMinion(Each))
+			{
+				MinionHost = Each;
+				UE_LOG(LogCataclysm, Log, TEXT("'%s' stands around %s."), *SkillName, *GetNameSafe(Each));
+				return Each->GetActorLocation();
+			}
+		}
+		if (bHadOne)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' lost its minion and stands around its caster."), *SkillName);
+		}
+	}
+	return Self->GetActorLocation();
 }
 
 void UCataclysmAuraSkill::NoteBlowTakenByItsHost()
@@ -13404,8 +13727,10 @@ void UCataclysmAuraSkill::HelpAlliesInside()
 		return;
 	}
 
+	// AROUND THE CASTER, OR THE MINION A ROW STANDS THE RING AROUND (DTH-ALL-A-4, 2026-12-19).
+	const FVector Centre = RingCentre();
 	const TArray<AActor*> Allies = UCataclysmTargeting::FindAlliesInSphere(
-		GetWorld(), Self, Self->GetActorLocation(), ScaledRadiusCm());
+		GetWorld(), Self, Centre, ScaledRadiusCm());
 
 	// WHO SHOULD BE CARRYING IT AFTER THIS PULSE. Built first so the two passes
 	// below -- give to the new ones, take back from the ones who left -- are
@@ -13427,7 +13752,9 @@ void UCataclysmAuraSkill::HelpAlliesInside()
 	// AND THE CASTER, FOR THE MORE: the owner's "you, your minions and your allies within it", ruled for Death on
 	// 2026-11-25. Never refused: a character's own buffs never ask `RefusesBuffsFromAllies`. Never for the increase,
 	// which reached allies only and still does.
-	if (bMore)
+	// AND WITH THE RING AROUND A MINION, ONLY WHILE THE CASTER STANDS INSIDE IT, as any ally (DTH-ALL-A-4, a judgement of
+	// the building session).
+	if (bMore && (!MinionHost.IsValid() || FVector::Dist2D(Self->GetActorLocation(), Centre) <= ScaledRadiusCm()))
 	{
 		ShouldCarry.Add(Self);
 	}
@@ -13531,7 +13858,7 @@ void UCataclysmAuraSkill::ShareImmunitiesWithAlliesInside()
 
 	TArray<TWeakObjectPtr<AActor>> Inside;
 	for (AActor* Ally : UCataclysmTargeting::FindAlliesInSphere(
-			 GetWorld(), Self, Self->GetActorLocation(), ScaledRadiusCm()))
+			 GetWorld(), Self, RingCentre(), ScaledRadiusCm()))
 	{
 		UCataclysmAbilitySystemComponent* Theirs =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally));
@@ -13628,9 +13955,14 @@ void UCataclysmAuraSkill::HoldSharesInside(const TArray<AActor*>& EnemiesInside)
 	const float Faster = UCataclysmSelfBuffSkill::MorePotent(Self, SkillTags, MoreEffective(Params.AllyMovementSpeed));
 	TArray<FString> Kinds;
 	Params.AllyImmune.ParseIntoArray(Kinds, TEXT(","));
+	// AROUND THE RING'S CENTRE, AND THE CASTER ONLY WHILE INSIDE IT WHEN THAT IS A MINION (DTH-ALL-A-4, 2026-12-19).
+	const FVector Centre = RingCentre();
 	TArray<AActor*> Friends = UCataclysmTargeting::FindAlliesInSphere(
-		GetWorld(), Self, Self->GetActorLocation(), ScaledRadiusCm());
-	Friends.Insert(Self, 0);
+		GetWorld(), Self, Centre, ScaledRadiusCm());
+	if (!MinionHost.IsValid() || FVector::Dist2D(Self->GetActorLocation(), Centre) <= ScaledRadiusCm())
+	{
+		Friends.Insert(Self, 0);
+	}
 	for (AActor* Friend : Friends)
 	{
 		const bool bCaster = Friend == Self;
@@ -13690,7 +14022,7 @@ void UCataclysmAuraSkill::OnSomeoneDied(const FCataclysmDeathNotice& Notice)
 	}
 
 	// THAT DIED INSIDE THE RING: where the death notice says it fell, against the ring as it stands now.
-	if (FVector::DistSquared(Notice.Location, Self->GetActorLocation()) > FMath::Square(ScaledRadiusCm()))
+	if (FVector::DistSquared(Notice.Location, RingCentre()) > FMath::Square(ScaledRadiusCm()))
 	{
 		return;
 	}
