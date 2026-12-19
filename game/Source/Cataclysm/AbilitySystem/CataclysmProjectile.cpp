@@ -102,6 +102,7 @@ namespace CataclysmProjectileStopReasons
 	static const TCHAR* const CircledItsTime = TEXT("it circled its thrower for its seconds");
 	static const TCHAR* const ThrowerGone = TEXT("the thrower it circled is gone");
 	static const TCHAR* const CaughtByCoils = TEXT("a coil caught it");
+	static const TCHAR* const RecalledToTheHand = TEXT("its thrower took it back into the hand");
 
 }
 
@@ -2039,6 +2040,24 @@ void ACataclysmProjectile::EndCaughtByCoils()
 	bWillReturn = false;
 	bSplitsWhereItStops = false;
 	StopReason = CataclysmProjectileStopReasons::CaughtByCoils;
+	Finish();
+}
+
+void ACataclysmProjectile::EndRecalledToTheHand()
+{
+	if (bFinished)
+	{
+		return;
+	}
+	// TAKEN BACK INTO THE HAND: IT ENDS HERE AND DELIVERS NOTHING MORE, as a caught shot does (Sundering Arc's skill
+	// enchantment, WAR-GAX-H-1, 2026-12-19). The arc that recalled it is the blow.
+	bDetonatesWhenItStops = false;
+	EndBurstRadiusCm = 0.0f;
+	SplintersAtEndInto = 0;
+	BreakBounces = 0;
+	bWillReturn = false;
+	bSplitsWhereItStops = false;
+	StopReason = CataclysmProjectileStopReasons::RecalledToTheHand;
 	Finish();
 }
 

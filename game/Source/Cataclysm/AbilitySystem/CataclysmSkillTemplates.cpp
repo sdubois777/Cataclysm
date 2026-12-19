@@ -282,6 +282,27 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		bStrikesAtAFixedPoint = true;
 	}
 
+	// A ROW THAT RECALLS THE THROWN AXE DOES IT NOW, AT THE PRESS (Sundering Arc's skill enchantment, WAR-GAX-H-1, approved
+	// by the coordinating session 2026-12-19): the axe's flight ends where it is, and this use's swing reaches as far as
+	// the axe was from the user, capped by the row. Before the swing waits for its animation, so "at once" is the press.
+	// NOT FOR A FREE REPEAT, which is not a use. See `StrikeRecallsTheThrownAxeMetresStat`.
+	bAxeRecalledThisUse = false;
+	RecalledAxeReachCm = 0.0f;
+	if (const float RecallCapCm = bFreeRepeat ? 0.0f : RecallsTheThrownAxeCm(); RecallCapCm > 0.0f)
+	{
+		AActor* Holder = Avatar();
+		if (UCataclysmProjectileSkill* Thrower = Holder ? ThrownAxeInFlight() : nullptr)
+		{
+			ACataclysmProjectile* Axe = Thrower->InFlight;
+			const float AxeCm = static_cast<float>(FVector::Dist2D(Axe->GetActorLocation(), Holder->GetActorLocation()));
+			RecalledAxeReachCm = FMath::Min(AxeCm, RecallCapCm);
+			bAxeRecalledThisUse = true;
+			Axe->EndRecalledToTheHand();
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' recalled '%s' from %.0fcm; its swing reaches %.0fcm."), *SkillName,
+				   *Thrower->SkillName, AxeCm, SwingReachCm());
+		}
+	}
+
 	if (Params.ChargeTime > 0.0f)
 	{
 		BeginTheHold();
@@ -878,6 +899,59 @@ float UCataclysmStrikeSkill::FinalHitReachesStruckCm() const
 	return Mine
 		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeFinalHitReachesStruckMetresStat), SkillTags, 0.0f)) * 100.0f
 		: 0.0f;
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeRecallsTheThrownAxeMetresStat = TEXT("strike_recalls_the_thrown_axe_metres");
+
+float UCataclysmStrikeSkill::RecallsTheThrownAxeCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Sundering Arc's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeRecallsTheThrownAxeMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+UCataclysmProjectileSkill* UCataclysmStrikeSkill::ThrownAxeInFlight() const
+{
+	UAbilitySystemComponent* Holding = GetAbilitySystemComponentFromActorInfo();
+	if (!Holding)
+	{
+		return nullptr;
+	}
+	// "YOUR SPINNING AXE": a skill of THIS skill's weapon, from the Special slot, that throws a weapon that comes back.
+	// The weapon is the `Item.Weapon.*` tag this skill carries; a skill carrying none recalls nothing.
+	const FGameplayTag WeaponRoot = FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon")), /*ErrorIfNotFound=*/false);
+	const FGameplayTag Special = CataclysmAbilitySlots::Tag(ECataclysmAbilitySlot::Special);
+	FGameplayTag Weapon;
+	for (const FGameplayTag& Each : SkillTags)
+	{
+		if (WeaponRoot.IsValid() && Each.MatchesTag(WeaponRoot) && Each != WeaponRoot)
+		{
+			Weapon = Each;
+			break;
+		}
+	}
+	if (!Weapon.IsValid() || !Special.IsValid())
+	{
+		return nullptr;
+	}
+	for (const FGameplayAbilitySpec& Spec : Holding->GetActivatableAbilities())
+	{
+		UCataclysmProjectileSkill* Thrower = Cast<UCataclysmProjectileSkill>(Spec.GetPrimaryInstance());
+		if (Thrower && Spec.IsActive() && Thrower->Params.bReturns && Thrower->SkillTags.HasTagExact(Weapon)
+			&& Thrower->SkillTags.HasTagExact(Special) && IsValid(Thrower->InFlight) && !Thrower->InFlight->bFinished)
+		{
+			return Thrower;
+		}
+	}
+	return nullptr;
+}
+
+float UCataclysmStrikeSkill::SwingReachCm() const
+{
+	return FMath::Max(ScaledRadiusCm(), RecalledAxeReachCm);
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeThrownReturnsStat = TEXT("strike_thrown_returns");
@@ -1608,10 +1682,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		!bCentredOnAnEnemy && CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
-			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
+			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()))
 		: UCataclysmTargeting::FindEnemiesInCone(
 			GetWorld(), Self, Apex, AimDirection(),
-			ScaledRadiusCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
+			SwingReachCm(), ArcDegrees(), MostTargets, bToTheBodyEdge);
 	if (LineCm > 0.0f)
 	{
 		const int32 InTheCone = Targets.Num();
@@ -1702,9 +1776,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		? TArray<AActor*>()
 		: ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmAreaShareOnAllies::AlliesInSphere(
-			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()))
+			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()))
 		: UCataclysmAreaShareOnAllies::AlliesInCone(
-			GetWorld(), Self, Apex, AimDirection(), ScaledRadiusCm(), ArcDegrees());
+			GetWorld(), Self, Apex, AimDirection(), SwingReachCm(), ArcDegrees());
 
 	// AND THE USER ITSELF, WHEN ITS DEPLOYABLE CAST THIS SWING AS AN AREA STRIKE AND IT STANDS INSIDE. Ruled 2026-10-19
 	// (B2, B5), for "Your deployables and traps deal full damage to you if you are within their blast radius": the same
@@ -1716,10 +1790,10 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		? nullptr
 		: ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmDeployableSelfBlast::WearerInSphere(
-			GetWorld(), Self, FreeRepeatCastBy.Get(), Apex, FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()),
+			GetWorld(), Self, FreeRepeatCastBy.Get(), Apex, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()),
 			FreeRepeatCastBy)
 		: UCataclysmDeployableSelfBlast::WearerInCone(
-			GetWorld(), Self, FreeRepeatCastBy.Get(), Apex, AimDirection(), ScaledRadiusCm(), ArcDegrees(),
+			GetWorld(), Self, FreeRepeatCastBy.Get(), Apex, AimDirection(), SwingReachCm(), ArcDegrees(),
 			FreeRepeatCastBy);
 
 	// THE FIRES GO OUT BEFORE THE BLOW LANDS, and that order is required rather
@@ -1909,7 +1983,7 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// inside `DetonateOwnMinionsWhere` (the row's key, or Lit Fuse).
 	{
 		const bool bAllAround = ThisUseHitsAllWithinCm > 0.0f;
-		const float Reach = bAllAround ? FMath::Max(ThisUseHitsAllWithinCm, ScaledRadiusCm()) : ScaledRadiusCm();
+		const float Reach = bAllAround ? FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()) : SwingReachCm();
 		const float Arc = bAllAround ? 360.0f : ArcDegrees();
 		const FVector Facing = AimDirection();
 		DetonateOwnMinionsWhere([&Apex, &Facing, Reach, Arc](const AActor& Minion)
@@ -5990,10 +6064,16 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
+	// WHETHER THIS USE'S COOLDOWN WAITS FOR ITS END, asked as `CommitAndBegin` asks it (Fortify's skill enchantment,
+	// WAR-2HXB-P-4, 2026-12-19). Kept before anything below can end the use, so every way it ends starts the cooldown,
+	// Touch of Nothing's refusal included ("a negated self-buff cast still spends its mana and its cooldown").
+	const bool bWaits = !bFreeRepeat && StartsItsCooldownWhenItEnds();
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
 	}
+	bCooldownWaitsForTheEnd = bWaits;
+	bLastsUntilMovedThisUse = bWaits;
 
 	AActor* Self = Avatar();
 	if (!Self || Params.Duration <= 0.0f)
@@ -6024,6 +6104,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 			   FVector::Dist2D(LeaptFromThisCast, Self->GetActorLocation()));
 	}
 	LeaptToThisCast = Self->GetActorLocation();
+	StoodWhenItWentUp = LeaptToThisCast;
 
 	// Burning Wrath is "4% more damage for every enemy currently
 	// burning within 15 meters", so the count is taken once, when it goes up,
@@ -6219,9 +6300,20 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 
 	if (UWorld* World = Self->GetWorld())
 	{
-		World->GetTimerManager().SetTimer(
-			FinishTimer, this, &UCataclysmSelfBuffSkill::Finish,
-			Lasts, /*bLoop=*/false);
+		// A USE THAT LASTS UNTIL ITS CASTER MOVES HAS NO FINISH TIMER: a check every tenth of a second ends it instead
+		// (Fortify's skill enchantment, WAR-2HXB-P-4, 2026-12-19). See `BuffLastsUntilYouMoveStat`.
+		if (bLastsUntilMovedThisUse)
+		{
+			World->GetTimerManager().SetTimer(
+				MovedCheckTimer, this, &UCataclysmSelfBuffSkill::EndIfMoved,
+				MovedCheckEverySeconds, /*bLoop=*/true);
+		}
+		else
+		{
+			World->GetTimerManager().SetTimer(
+				FinishTimer, this, &UCataclysmSelfBuffSkill::Finish,
+				Lasts, /*bLoop=*/false);
+		}
 
 		// AND A ROW THAT STATES AN `Interval` REPEATS WHILE IT RUNS. The Spear's
 		// Held Fast: "any pinned enemy within 12 meters is set alight again each
@@ -6315,8 +6407,21 @@ void UCataclysmSelfBuffSkill::EndAbility(
 		// AND THE CUTS END WITH THE BUFF, AND THE COILS CATCH NO MORE (DEM-AXE-P-6 and DEM-WHP-P-6, 2026-12-18).
 		World->GetTimerManager().ClearTimer(CutTimer);
 		World->GetTimerManager().ClearTimer(CatchTimer);
+
+		// AND NOTHING ASKS WHETHER THE CASTER MOVED (WAR-2HXB-P-4).
+		World->GetTimerManager().ClearTimer(MovedCheckTimer);
 	}
 	ClearCuts();
+
+	// AND A USE WHOSE COOLDOWN WAITED FOR ITS END STARTS IT NOW, however it ended (Fortify's skill enchantment,
+	// WAR-2HXB-P-4, 2026-12-19): moved, cancelled, refused by Touch of Nothing, or ended by a death. Forced, as the
+	// cooldown's own check was made before the press. Once.
+	if (bCooldownWaitsForTheEnd)
+	{
+		bCooldownWaitsForTheEnd = false;
+		CommitAbilityCooldown(Handle, ActorInfo, ActivationInfo, /*ForceCooldown=*/true);
+	}
+	bLastsUntilMovedThisUse = false;
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
@@ -7378,6 +7483,41 @@ void UCataclysmSelfBuffSkill::RevokeIncrease()
 	GrantedScope = FGameplayTag();
 }
 
+const TCHAR* UCataclysmSelfBuffSkill::BuffLastsUntilYouMoveStat = TEXT("buff_lasts_until_you_move");
+
+bool UCataclysmSelfBuffSkill::LastsUntilYouMove() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Fortify's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(BuffLastsUntilYouMoveStat), SkillTags, 0.0f) > 0.0f;
+}
+
+bool UCataclysmSelfBuffSkill::StartsItsCooldownWhenItEnds() const
+{
+	return LastsUntilYouMove();
+}
+
+void UCataclysmSelfBuffSkill::EndIfMoved()
+{
+	const AActor* Self = Avatar();
+	if (!IsActive() || !bLastsUntilMovedThisUse || !Self)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().ClearTimer(MovedCheckTimer);
+		}
+		return;
+	}
+	// WHATEVER MOVED IT, along the ground: a step, a movement skill, a shove or a pull (ruled 2026-12-19).
+	const float MovedCm = static_cast<float>(FVector::Dist2D(Self->GetActorLocation(), StoodWhenItWentUp));
+	if (MovedCm > MovedFarEnoughCm)
+	{
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' ended: its caster moved %.0fcm."), *SkillName, MovedCm);
+		Finish();
+	}
+}
+
 void UCataclysmSelfBuffSkill::LayGrants()
 {
 	LiftGrants();
@@ -7402,8 +7542,15 @@ void UCataclysmSelfBuffSkill::LayGrants()
 	//
 	// THE SOURCE IS `SkillBuff`, as `GrantIncrease`'s is: authored, so it may grant a More multiplier.
 	TArray<TPair<FName, FCataclysmStatModifier>> Laying;
+	static const FName CannotWalkStat(UCataclysmSkillEffects::CannotWalkStat);
 	for (const FCataclysmSkillGrant& Grant : Params.Grants)
 	{
+		// A USE THAT LASTS UNTIL ITS CASTER MOVES DOES NOT STOP IT MOVING (Fortify's skill enchantment, WAR-2HXB-P-4,
+		// 2026-12-19): "no longer stops you moving". Every other entry is laid.
+		if (bLastsUntilMovedThisUse && Grant.Stat == CannotWalkStat)
+		{
+			continue;
+		}
 		const float Size = MorePotent(Avatar(), SkillTags, FMath::Abs(Grant.Value));
 		FCataclysmStatModifier Modifier;
 		Modifier.Bucket = Grant.Bucket;
@@ -7524,7 +7671,38 @@ bool UCataclysmSelfBuffSkill::TurnAStaggerIntoDamage(AActor* Target)
 		Converting->Params.StaggerBecomesDamageSeconds, /*InbLoop=*/false);
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' turned a stagger into %.1f%% increased damage for %.1fs."),
 		*Converting->SkillName, Bonus.Value, Converting->Params.StaggerBecomesDamageSeconds);
+
+	// AND THE STAGGER TURNED RELEASES A SHOCKWAVE, for a row of `BuffStaggerShockwaveMetresStat` (Iron Skin's skill
+	// enchantment, WAR-FST-P-1, 2026-12-19): every living enemy within its reach of the wearer is staggered, through the
+	// one path every stagger takes. After the walk of the running buffs above, so a stagger it lays cannot change that list
+	// while it is walked.
+	if (const float ShockCm = Converting->StaggerShockwaveCm(); ShockCm > 0.0f)
+	{
+		++Converting->StaggerShockwavesReleased;
+		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Target, Target->GetActorLocation(), ShockCm))
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy)
+				&& UCataclysmSkillEffects::ApplyStagger(Target, Enemy, StaggerShockwaveSeconds))
+			{
+				++Converting->EnemiesStaggeredByShockwaves;
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' released a %.0fcm shockwave; %d enemies staggered in all."),
+			   *Converting->SkillName, ShockCm, Converting->EnemiesStaggeredByShockwaves);
+	}
 	return true;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffStaggerShockwaveMetresStat = TEXT("buff_stagger_shockwave_metres");
+
+float UCataclysmSelfBuffSkill::StaggerShockwaveCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Iron Skin's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffStaggerShockwaveMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
 }
 
 void UCataclysmSelfBuffSkill::EndStaggerBonus()
@@ -7543,6 +7721,17 @@ void UCataclysmSelfBuffSkill::EndStaggerBonus()
 	{
 		World->GetTimerManager().ClearTimer(StaggerBonusTimer);
 	}
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffStoreSpreadOverHitsStat = TEXT("buff_store_spread_over_hits");
+
+int32 UCataclysmSelfBuffSkill::StoreSpreadOverHits() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Braced Guard's tag set. NEVER BELOW ONE: one is paid whole.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	const float Hits = Mine ? Mine->StatForSkill(FName(BuffStoreSpreadOverHitsStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(1, FMath::RoundToInt(Hits));
 }
 
 void UCataclysmSelfBuffSkill::NoteBlockedByHolder(UCataclysmAbilitySystemComponent* Holder, const AActor* Attacker,
@@ -7574,7 +7763,7 @@ void UCataclysmSelfBuffSkill::NoteBlockedByHolder(UCataclysmAbilitySystemCompone
 		// cap of 200% weapon damage". The cap measured now, as the store fills, by the buff's own `StoreCeiling`.
 		if (Buff->Params.bStoresBlockedDamage)
 		{
-			Holder->StoreBlockedDamageForNextAttack(DamageBlocked, Buff->StoreCeiling());
+			Holder->StoreBlockedDamageForNextAttack(DamageBlocked, Buff->StoreCeiling(), Buff->StoreSpreadOverHits());
 		}
 
 		// FORTRESS: "every blocked hit is reflected back at the attacker for 500% of the blocked damage". The delivery of

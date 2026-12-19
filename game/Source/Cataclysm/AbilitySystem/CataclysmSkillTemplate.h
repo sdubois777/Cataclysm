@@ -1660,6 +1660,13 @@ protected:
 						const FGameplayAbilityActivationInfo ActivationInfo);
 
 	/**
+	 * Whether this skill's use pays its cost at the press and starts its cooldown only when it ends, so `CommitAndBegin`
+	 * commits the cost alone. False for every skill but a self buff with `buff_lasts_until_you_move` (Fortify's skill
+	 * enchantment, WAR-2HXB-P-4, approved by the coordinating session 2026-12-19), whose `EndAbility` starts it.
+	 */
+	virtual bool StartsItsCooldownWhenItEnds() const { return false; }
+
+	/**
 	 * Run `Blow` at the moment the swing started by CommitAndBegin connects.
 	 *
 	 * WHY. Issue #1133. Damage, the swing arc and every other effect used to
