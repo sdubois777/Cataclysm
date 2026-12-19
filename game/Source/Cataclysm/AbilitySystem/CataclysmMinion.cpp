@@ -50,6 +50,7 @@
 #include "TimerManager.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyController.h"
+#include "AIController.h"
 // For the level a minion's own health and damage are raised by, and for the
 // fallback when the summoner has no player state. Issue #340.
 #include "Character/CataclysmPlayerClassStats.h"
@@ -2032,6 +2033,8 @@ void ACataclysmMinion::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshWalkSpeed();
+	// AND ITS CHARGE, OR THE NEXT OF ITS PASSES, every frame: Barrow Guard's and Wailing Host's (2026-12-19).
+	AdvanceMinionCharge(DeltaSeconds);
 	// A WORN TRAP GOES WHERE ITS WEARER GOES, every frame, so it is drawn on the player and not a quarter second behind.
 	KeepOnItsWearer();
 }
@@ -2583,6 +2586,13 @@ ACataclysmProjectile* ACataclysmMinion::LooseAWeaponBoltAt(AActor* Target, float
 
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
+	// NOTHING WHILE IT CHARGES, AND NOTHING FROM ITS BRAIN AT ALL WHILE IT MAKES PASSES: the charge's meeting is its
+	// attack (Barrow Guard's and Wailing Host's skill enchantments, DTH-GS-U-4 and DTH-GS-S-5, 2026-12-19).
+	if (bMinionCharging || bMakesPasses)
+	{
+		return;
+	}
+
 	// AND A BOLT OF THE SUMMONER'S, WHEN A ROW SAYS SO, with every attack its brain chooses, before the attack itself,
 	// which is unchanged (Effigy's skill enchantment, DTH-XB-S-2, 2026-12-18). See `DeployableShootsWeaponPercentStat`.
 	if (const float Percent = ShootsWeaponPercent(); Percent > 0.0f)
@@ -5550,4 +5560,175 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 		}
 	}
 	return Pulled;
+}
+
+void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPerSecond, ECataclysmMinionChargeLays Lays,
+										 bool bThroughBodies)
+{
+	if (SpeedCmPerSecond <= 0.0f || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	MinionChargeStart = GetActorLocation();
+	MinionChargeEnd = FVector(ToPoint.X, ToPoint.Y, MinionChargeStart.Z);
+	MinionChargeSpeedCmPerSecond = SpeedCmPerSecond;
+	MinionChargeLays = Lays;
+	bMinionChargeThroughBodies = bThroughBodies;
+	MinionChargeTravelledCm = 0.0f;
+	MetThisCharge.Reset();
+	bMinionCharging = true;
+	++MinionChargesBegun;
+	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charges from %s to %s at %.0f cm/s."), *GetName(),
+		   *MinionChargeStart.ToCompactString(), *MinionChargeEnd.ToCompactString(), SpeedCmPerSecond);
+}
+
+void ACataclysmMinion::BeginPassesThroughEnemies(float SpeedCmPerSecond, float BeyondCm)
+{
+	if (SpeedCmPerSecond <= 0.0f)
+	{
+		return;
+	}
+	bMakesPasses = true;
+	PassSpeedCmPerSecond = SpeedCmPerSecond;
+	PassBeyondCm = FMath::Max(0.0f, BeyondCm);
+	BeginNextPass();
+}
+
+bool ACataclysmMinion::BeginNextPass()
+{
+	UWorld* World = GetWorld();
+	if (!World || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	// THE NEAREST LIVING ENEMY IT WOULD NOTICE, as its brain would choose one (`TargetMode=Nearest` for a shade).
+	AActor* Nearest = nullptr;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, GetActorLocation(), NoticeRadiusCm))
+	{
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			Nearest = Enemy;
+			break;
+		}
+	}
+	if (!Nearest)
+	{
+		return false;
+	}
+	// THROUGH IT TO `PassBeyondCm` PAST ITS CENTRE, along the line from where the minion stands.
+	FVector Way = Nearest->GetActorLocation() - GetActorLocation();
+	Way.Z = 0.0f;
+	if (!Way.Normalize())
+	{
+		Way = GetActorForwardVector();
+		Way.Z = 0.0f;
+		Way = Way.GetSafeNormal();
+	}
+	BeginMinionCharge(Nearest->GetActorLocation() + Way * PassBeyondCm, PassSpeedCmPerSecond,
+					  ECataclysmMinionChargeLays::ItsOwnBlow, /*bThroughBodies=*/true);
+	return bMinionCharging;
+}
+
+void ACataclysmMinion::AdvanceMinionCharge(float DeltaSeconds)
+{
+	if (!bMinionCharging && bMakesPasses)
+	{
+		BeginNextPass();
+	}
+	if (!bMinionCharging || DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+	// A STUNNED, KNOCKED-DOWN OR PINNED MINION STOPS, as a creature's charge does (`ACataclysmEnemyCharacter`).
+	if (UCataclysmSkillEffects::IsDead(this) || UCataclysmSkillEffects::CannotAct(this)
+		|| UCataclysmSkillEffects::IsPinned(this))
+	{
+		EndMinionCharge();
+		return;
+	}
+	float LeftThisFrameCm = MinionChargeSpeedCmPerSecond * DeltaSeconds;
+	while (bMinionCharging && LeftThisFrameCm > 0.0f)
+	{
+		const float StepCm = FMath::Min(LeftThisFrameCm, LongestMinionChargeStepCm);
+		LeftThisFrameCm -= StepCm;
+		StepMinionCharge(StepCm);
+	}
+}
+
+void ACataclysmMinion::StepMinionCharge(float StepCm)
+{
+	UWorld* World = GetWorld();
+	const FVector From = GetActorLocation();
+	FVector Way = MinionChargeEnd - From;
+	Way.Z = 0.0f;
+	const float RemainingCm = static_cast<float>(Way.Size());
+	if (!World || RemainingCm <= 1.0f)
+	{
+		EndMinionCharge();
+		return;
+	}
+	const float ThisStepCm = FMath::Min(StepCm, RemainingCm);
+
+	// THROUGH ENEMIES' BODIES ONLY FOR THE STEP, so nothing else this minion does passes through them.
+	if (bMinionChargeThroughBodies)
+	{
+		SetMovesThroughHostiles(true);
+	}
+	UCataclysmMovement::MoveWithoutSticking(this, Way / RemainingCm * ThisStepCm);
+	if (bMinionChargeThroughBodies)
+	{
+		SetMovesThroughHostiles(false);
+	}
+	const FVector To = GetActorLocation();
+	const float MovedCm = static_cast<float>(FVector::Dist2D(From, To));
+	MinionChargeTravelledCm += MovedCm;
+
+	// THE BRAIN DOES NOT STEER IT: its walk is stopped each step, so the path it was following adds nothing.
+	if (AAIController* Brain = Cast<AAIController>(GetController()))
+	{
+		Brain->StopMovement();
+	}
+
+	// EACH ENEMY ITS BODY TOUCHES, ONCE A CHARGE: the two bodies' edges meet, measured along the ground.
+	const float OwnRadiusCm = UCataclysmTargeting::BodyRadiusOf(this);
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, To, OwnRadiusCm + MeetsBodiesWithinCm))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)
+			|| MetThisCharge.Contains(TWeakObjectPtr<AActor>(Enemy))
+			|| FVector::Dist2D(To, Enemy->GetActorLocation()) > OwnRadiusCm + UCataclysmTargeting::BodyRadiusOf(Enemy))
+		{
+			continue;
+		}
+		MetThisCharge.Add(Enemy);
+		if (MinionChargeLays == ECataclysmMinionChargeLays::ItsOwnBlow)
+		{
+			DeliverBlowTo(Enemy, /*DamageFactor=*/1.0f);
+		}
+		else if (UCataclysmSummonSkill* Raiser = SummonedBy.Get())
+		{
+			Raiser->LayItsEffectsFromAMinionsCharge(Enemy);
+		}
+	}
+
+	// A WALL OR PILLAR STOPPED IT, when the step moved it less than half of what it asked.
+	if (MovedCm < ThisStepCm * 0.5f)
+	{
+		EndMinionCharge();
+	}
+}
+
+void ACataclysmMinion::EndMinionCharge()
+{
+	if (!bMinionCharging)
+	{
+		return;
+	}
+	bMinionCharging = false;
+	// OUT OF ANY ENEMY'S BODY IT ENDED IN, back along the line it came, as a charge through bodies is put.
+	if (bMinionChargeThroughBodies)
+	{
+		UCataclysmMovement::StepOutOfEnemies(this, MinionChargeStart);
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charged %.0f cm and met %d."), *GetName(), MinionChargeTravelledCm,
+		   MetThisCharge.Num());
 }

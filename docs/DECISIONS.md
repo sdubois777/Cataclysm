@@ -2,6 +2,77 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
+
+**SAID FIRST.**
+- **Not yet compiled or run.** This entry was written before the branch's Unreal window; the window's printed lines
+  are to be added here when it has run, and nothing below says what a run showed.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+- **One new mechanism, shared by two rows.** A minion that charges along a line, stepped in its own tick, did not
+  exist. The coordinating session ruled, 2026-12-19: "The minion charge state on ACataclysmMinion, stepped in Tick with
+  MoveWithoutSticking, is accepted as the one shared mechanism for both rows. Barrow Guard and Wailing Host must use it,
+  not two copies." `tools/tests/test_death_delivery_batch_4.py` checks that both rows hand their minions to it and
+  that its step is defined once.
+
+**What this is.** The fourth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. The building session
+proposed rows for Death skills with no built enchantment. Each was checked against every built row for a repeat, and
+four were found to repeat one and were dropped (below). The coordinating session accepted three on 2026-12-19. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-SW-U-4 | Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | `movement_arrival_brings_a_minion` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Ultimate` |
+| DTH-GS-U-4 | Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | `summon_charges_farthest_within_metres` | 12 | `Item.Weapon.Greatsword, Element.Death, Slot.Ultimate` |
+| DTH-GS-S-5 | Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | `summon_passes_through_enemies` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Special` |
+
+Each stat is flat and asked with the skill's own tags. `movement_arrival_brings_a_minion` and
+`summon_passes_through_enemies` are a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and reported it to the coordinating session.
+
+- **Danse Macabre (DTH-SW-U-4).** After each arrival's strike, one of the caster's minions is put beside the enemy that
+  arrival struck, with `UCataclysmMovement::PlaceBeside`. Which one (ruled): the living minion nearest the caster that
+  no arrival of this use has moved yet; when every one has been moved, the next arrival begins the round again from the
+  nearest. Minions only, not thralls. With no minion, nothing changes (ruled). No strike is ordered: the minion arrives
+  and fights as its brain chooses.
+- **Barrow Guard (DTH-GS-U-4).** Once the guards have risen and the press's burst has gone off where they rose, each
+  guard charges at 12 m a second, so 12 m in 1 second (ruled), at the farthest living enemy within 12 m of where they
+  rose (judgement: measured from the rise point, which is the caster, since Barrow Guard has no range). Both guards
+  charge side by side (ruled), each ending beside that enemy, one to each side of the line. Every enemy a guard's body
+  meets on the way gets Barrow Guard's own named effect, its Cripple, once a charge (ruled: the skill's effect along
+  each path, not a minion's chance; the player's chances do not cross to a minion's blow, #899). The guards pass
+  through enemies' bodies on the charge (judgement), and step out of any they end inside. A wall stops a guard. With no
+  enemy in reach, the guards stand where they rose.
+- **Wailing Host (DTH-GS-S-5).** Each shade, for as long as it lasts, runs through the nearest living enemy to 2 m past
+  its centre, then on to the enemy nearest it then, until its 6 seconds end (ruled). Each pass strikes each enemy it
+  passes through, once a pass, with the shade's ordinary blow (ruled), so an enemy passed again on a later pass is
+  struck again. Shades move at double their walk speed (ruled), taken as twice `MaxWalkSpeed` at the moment the shade
+  rises (judgement). A shade making passes does not take its brain's own attacks.
+
+**Rows locked out by this batch** (ruled):
+- **DTH-GS-S-1** (the shades circle you) and **DTH-GS-S-5** both set how the shades move.
+- **DTH-GS-S-6** spends a shade fighting the enemy you hit; a shade making passes fights no single enemy.
+
+**Rows proposed and dropped as repeats**, each found by the building session before building and each dropped by the
+coordinating session, 2026-12-19 ("Grim Reach P-1 is a repeat of Soul Lance. Three rows ... No Grim Reach row; P-6 is a
+number change and not wanted in a delivery batch."):
+- **Pale Rider, DTH-SPR-U-4** (ride back along the charge) repeats Wraithwalk's built DTH-STF-M-5,
+  `movement_drifts_back`.
+- **Exhume, DTH-GAX-U-2** (the Reaper's swings open a pit) repeats Open Grave's own pit on the same weapon, the rule
+  the coordinating session applied to Braced Guard P-4 the same day.
+- **Grim Reach, DTH-SPR-P-2** (attacks strike a line) repeats Reaping Arc's DTH-SPR-H-1 line and Pale Vault's
+  fissure, DTH-SPR-M-5, on the same weapon.
+- **Grim Reach, DTH-SPR-P-1** (every 4th hit throws a Soul Lance) is a copy of a base skill: Soul Lance is the Death
+  spear's own Special (`Death_Spear_Special`, a projectile thrown through a 14 m line).
+
+**Not proved.** Nobody has played it.
+
+---
+
 ## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
 
 ### SAID FIRST

@@ -55,6 +55,15 @@ struct FCataclysmMinionBlowFigures
 	float CritMultiplierPercent = 0.0f;
 };
 
+/** What a minion's charge (`ACataclysmMinion::BeginMinionCharge`) does to each enemy its body meets, once a charge. */
+enum class ECataclysmMinionChargeLays : uint8
+{
+	/** The summoning skill's own named effects: Barrow Guard's Cripple (DTH-GS-U-4). */
+	TheSummonsEffects,
+	/** The minion's own blow, `DeliverBlowTo`: a Wailing Host shade's (DTH-GS-S-5). */
+	ItsOwnBlow,
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 {
@@ -2776,10 +2785,84 @@ public:
 	 * a blow that landed. Public so a test can lay them without a swing.
 	 */
 	int32 LayTheEffectsItsBlowsLay(AActor* Target);
+
+	/**
+	 * A MINION'S CHARGE, the one mechanism Barrow Guard's skill enchantment (DTH-GS-U-4, "Your Barrow Guards charge the
+	 * farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path") and
+	 * Wailing Host's (DTH-GS-S-5, "Shades of your Wailing Host pass through enemies, striking each one they pass") share,
+	 * as the coordinating session ruled 2026-12-19. Before it nothing in the project moved a minion over time: Summon
+	 * Imp's throw only chooses where it rises, and a knockback is one move.
+	 *
+	 * The body walks straight toward `ToPoint` at `SpeedCmPerSecond`, in steps of at most `LongestMinionChargeStepCm`,
+	 * each a `UCataclysmMovement::MoveWithoutSticking`, so a wall or pillar stops it. Through enemies' bodies when
+	 * `bThroughBodies`, as a charge that passes through enemies goes; it is put out of any body it ends in. Each enemy its
+	 * body touches on a step, for the first time this charge, gets what `Lays` says, once. While it runs the brain's
+	 * attacks are refused (`AttackChosenByItsBrain`) and its walk is stopped each step, so the brain does not steer it.
+	 * It ends at `ToPoint`, at a wall, or when the minion is stunned, knocked down or pinned.
+	 *
+	 * ON THE MINION, NOT ON THE SKILL THAT RAISED IT: Barrow Guard's use has ended by the time its guards charge.
+	 */
+	void BeginMinionCharge(const FVector& ToPoint, float SpeedCmPerSecond, ECataclysmMinionChargeLays Lays,
+						   bool bThroughBodies);
+
+	/**
+	 * Wailing Host's passes (DTH-GS-S-5). From now until it is gone, the minion makes charges through enemies' bodies:
+	 * each runs through the nearest living enemy within its notice radius to `BeyondCm` past that enemy's centre,
+	 * striking each enemy it passes through with its own blow, and when one ends the next sets out toward the enemy then
+	 * nearest. EACH PASS STRIKES: an enemy met again on a later pass is struck again (ruled 2026-12-19: a lasting
+	 * minion). Its brain's attacks are refused for good, because the passes are how it attacks.
+	 */
+	void BeginPassesThroughEnemies(float SpeedCmPerSecond, float BeyondCm);
+
+	/**
+	 * One frame of the charge, and the start of the next pass when passes are on and none runs. Called by `Tick`.
+	 * PUBLIC SO A TEST CAN DRIVE IT WITHOUT TICKING A WORLD, as `ACataclysmEnemyCharacter::AdvanceCharge` is.
+	 */
+	void AdvanceMinionCharge(float DeltaSeconds);
+
+	/** Whether a charge is running now. */
+	bool IsMinionCharging() const { return bMinionCharging; }
+
+	/** Whether this minion makes Wailing Host's passes (`BeginPassesThroughEnemies`). */
+	bool MakesPasses() const { return bMakesPasses; }
+
+	/** How far the running or last charge has walked, in centimetres. Read by tests. */
+	float MinionChargeTravelledCm = 0.0f;
+
+	/** How many charges this minion has begun, passes included. Read by tests. */
+	int32 MinionChargesBegun = 0;
+
+	/** The enemies the running or last charge has met, in the order it met them. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> MetThisCharge;
+
+	/** The longest single step of a minion's charge, so a fast charge cannot step past a body it should meet. */
+	static constexpr float LongestMinionChargeStepCm = 25.0f;
+
+	/** How far past its own body's edge a charge looks for bodies to meet: wider than the widest enemy's radius. */
+	static constexpr float MeetsBodiesWithinCm = 200.0f;
 	//~ End
 
 protected:
 	virtual void BeginPlay() override;
+
+	/** One step of the charge, of at most `StepCm`. See `BeginMinionCharge`. */
+	void StepMinionCharge(float StepCm);
+
+	/** The charge stops where it is; out of any enemy's body when it went through bodies. */
+	void EndMinionCharge();
+
+	/** The next of `BeginPassesThroughEnemies`' passes, toward the nearest living enemy; false with none in reach. */
+	bool BeginNextPass();
+
+	bool bMinionCharging = false;
+	bool bMakesPasses = false;
+	bool bMinionChargeThroughBodies = false;
+	ECataclysmMinionChargeLays MinionChargeLays = ECataclysmMinionChargeLays::TheSummonsEffects;
+	FVector MinionChargeEnd = FVector::ZeroVector;
+	FVector MinionChargeStart = FVector::ZeroVector;
+	float MinionChargeSpeedCmPerSecond = 0.0f;
+	float PassSpeedCmPerSecond = 0.0f;
+	float PassBeyondCm = 0.0f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Minion")
 	TObjectPtr<UCataclysmAbilitySystemComponent> AbilitySystemComponent;

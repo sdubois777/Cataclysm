@@ -3607,6 +3607,33 @@ public:
 	bool bDriftingBack = false;
 
 	/**
+	 * `movement_arrival_brings_a_minion`: "Your minions dance with you: at each arrival one of your minions appears
+	 * beside the enemy you struck" (Danse Macabre's skill enchantment, DTH-SW-U-4, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with the skill's tags. Above nought, each arrival of a circling flicker, after
+	 * its strike, puts one of the caster's minions beside the enemy it struck (`UCataclysmMovement::PlaceBeside`). WHICH
+	 * MINION (ruled 2026-12-19): the living minion nearest the caster that no arrival of this use has moved yet; when every
+	 * one has been moved, the next arrival starts again from the nearest. Minions only (`ACataclysmMinion`): a thrall the
+	 * caster commands is not moved. With no minion the arrival is what it was. NO STRIKE IS ORDERED: the sentence says the
+	 * minion appears, and what it attacks then is its brain's choice. No gameplay attribute.
+	 */
+	static const TCHAR* MovementArrivalBringsAMinionStat;
+
+	/** Whether a row gives this skill `MovementArrivalBringsAMinionStat`. */
+	bool ArrivalBringsAMinion() const;
+
+	/** The minions this use's arrivals have moved since the round last began again. */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> BroughtThisRound;
+
+	/** The minion the last arrival moved, null when it moved none. Read by tests. */
+	TWeakObjectPtr<ACataclysmMinion> LastBroughtMinion;
+
+	/** How many minions this use's arrivals have moved. Read by tests. */
+	int32 MinionsBrought = 0;
+
+	/** One of `MovementArrivalBringsAMinionStat`'s moves: a minion beside `Struck`. Answers the minion moved, or null. */
+	ACataclysmMinion* BringAMinionBeside(const AActor* Struck);
+
+	/**
 	 * `charge_rebounds_metres`: "When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected
 	 * direction" (Bull Rush's skill enchantment, WAR-FST-M-3, accepted by the coordinating session 2026-12-18). Flat
 	 * metres, asked with the skill's tags. ONLY A WALKED CHARGE (`Mode=Charge` with a `Duration`). A step of the walk
@@ -5269,6 +5296,58 @@ public:
 	/** The minions the last press raised while a row joined them, in the order they rose, and the joining lines. */
 	TArray<TWeakObjectPtr<ACataclysmMinion>> RoseLastUse;
 	TArray<TWeakObjectPtr<class ACataclysmTether>> LinesLastUse;
+
+	/**
+	 * `summon_charges_farthest_within_metres`: "Your Barrow Guards charge the farthest enemy within 12 meters as they
+	 * rise, with 100% Cripple chance against everything in their path" (Barrow Guard's skill enchantment, DTH-GS-U-4,
+	 * accepted by the coordinating session 2026-12-19). Flat metres, asked with the skill's tags. Above nought, a press
+	 * that raises minions all at once, once they have risen and the press's burst has gone off where they rose, sends
+	 * each of them at `GuardChargeCmPerSecond` at the farthest living enemy within that many metres of where they rose,
+	 * SIDE BY SIDE (ruled 2026-12-19), through the bodies on the way, through the minion's own charge
+	 * (`ACataclysmMinion::BeginMinionCharge`). EVERY ENEMY A MINION'S BODY MEETS ON THE WAY GETS THIS SKILL'S OWN NAMED
+	 * EFFECTS (`LayItsEffectsFromAMinionsCharge`), once a charge: Barrow Guard's Cripple, so no minion-own chance is
+	 * needed (ruled 2026-12-19, the pool's note on #899). With no enemy in reach they stand where they rose. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* SummonChargesFarthestWithinMetresStat;
+
+	/** What `SummonChargesFarthestWithinMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float ChargesFarthestWithinCm() const;
+
+	/** "12 meters ... in 1 second": the guards' charge speed, accepted by the coordinating session 2026-12-19. */
+	static constexpr float GuardChargeCmPerSecond = 1200.0f;
+
+	/** The gap left between two guards side by side, and between a guard and the enemy's body. */
+	static constexpr float SideBySideGapCm = 5.0f;
+
+	/** The enemy the last press's minions charged; null when none did. Read by tests. */
+	TWeakObjectPtr<AActor> ChargedAtLastUse;
+
+	/**
+	 * `summon_passes_through_enemies`: "Shades of your Wailing Host pass through enemies, striking each one they pass,
+	 * instead of stopping at one" (Wailing Host's skill enchantment, DTH-GS-S-5, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with the skill's tags. Above nought, every minion a press raises all at once
+	 * makes passes for as long as it lasts (`ACataclysmMinion::BeginPassesThroughEnemies`): through the nearest enemy to
+	 * `PassBeyondCm` beyond its centre, striking each enemy it passes through with its own blow, then on to the enemy
+	 * then nearest. Each pass strikes, an enemy met again on a later pass included (ruled 2026-12-19). At TWICE ITS WALK
+	 * SPEED as it rises (accepted 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* SummonPassesThroughEnemiesStat;
+
+	/** Whether a row gives this skill `SummonPassesThroughEnemiesStat`. */
+	bool PassesThroughEnemiesWithRows() const;
+
+	/** "2 m beyond it": how far past an enemy's centre a pass runs (ruled 2026-12-19). */
+	static constexpr float PassBeyondCm = 200.0f;
+
+	/**
+	 * This skill's own named effects on `Target`, for a minion's charge that met it (`SummonChargesFarthestWithinMetresStat`).
+	 * Public because the minion calls it; the effects are laid exactly as the press's own burst lays them.
+	 */
+	int32 LayItsEffectsFromAMinionsCharge(AActor* Target) const;
+
+	/** Each of `Risen` on its way when a row says so: the guards' charge or the shades' passes. See the two stats above. */
+	void SendWhatRoseOnItsWay(const TArray<ACataclysmMinion*>& Risen);
 
 	/**
 	 * Strike one enemy and take it if the blow left it weak enough.

@@ -8254,6 +8254,64 @@ const TCHAR* UCataclysmMovementSkill::ExplodesAtBothEndsStat = TEXT("movement_ex
 const TCHAR* UCataclysmMovementSkill::ChargeTurnDegreesStat = TEXT("charge_turn_degrees");
 const TCHAR* UCataclysmMovementSkill::MovementDriftsBackStat = TEXT("movement_drifts_back");
 
+const TCHAR* UCataclysmMovementSkill::MovementArrivalBringsAMinionStat = TEXT("movement_arrival_brings_a_minion");
+
+bool UCataclysmMovementSkill::ArrivalBringsAMinion() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Danse Macabre's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(MovementArrivalBringsAMinionStat), SkillTags, 0.0f) > 0.0f;
+}
+
+ACataclysmMinion* UCataclysmMovementSkill::BringAMinionBeside(const AActor* Struck)
+{
+	LastBroughtMinion.Reset();
+	AActor* Self = Avatar();
+	if (!Self || !IsValid(Struck))
+	{
+		return nullptr;
+	}
+
+	// THE CASTER'S LIVING MINIONS, NEAREST THE CASTER FIRST (`ThingsCommandedBy` answers in that order, dead left out).
+	TArray<ACataclysmMinion*> Minions;
+	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
+	{
+		if (ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Follower))
+		{
+			Minions.Add(Minion);
+		}
+	}
+	if (Minions.IsEmpty())
+	{
+		return nullptr;
+	}
+
+	// THE NEAREST NOT YET MOVED THIS ROUND; AND WHEN EVERY ONE HAS BEEN, THE ROUND BEGINS AGAIN (ruled 2026-12-19).
+	ACataclysmMinion* Chosen = nullptr;
+	for (ACataclysmMinion* Minion : Minions)
+	{
+		if (!BroughtThisRound.Contains(TWeakObjectPtr<ACataclysmMinion>(Minion)))
+		{
+			Chosen = Minion;
+			break;
+		}
+	}
+	if (!Chosen)
+	{
+		BroughtThisRound.Reset();
+		Chosen = Minions[0];
+	}
+
+	UCataclysmMovement::PlaceBeside(Chosen, Struck);
+	BroughtThisRound.Add(Chosen);
+	LastBroughtMinion = Chosen;
+	++MinionsBrought;
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' brought minion '%s' beside '%s'."), *SkillName, *Chosen->GetName(),
+		   *Struck->GetName());
+	return Chosen;
+}
+
 const TCHAR* UCataclysmMovementSkill::MovementTrapsBesidePassedEnemiesStat =
 	TEXT("movement_traps_beside_passed_enemies");
 
@@ -9287,6 +9345,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 
 		NextInCircuit = 0;
 		Arrivals = 0;
+		BroughtThisRound.Reset();
+		LastBroughtMinion.Reset();
+		MinionsBrought = 0;
 		EnemiesHit = FlickerCircuit.Num();
 		ArrivedAt = Start;
 
@@ -10322,6 +10383,12 @@ void UCataclysmMovementSkill::FlickerOnce()
 
 			// AND THE ROW'S NAMED EFFECTS ON IT, as every arrival lays them. Issue #2885, N22.
 			LayTheRowsEffectsOn(One);
+
+			// AND ONE OF THE CASTER'S MINIONS BESIDE THE ENEMY IT STRUCK, WHEN A ROW SAYS SO (DTH-SW-U-4, 2026-12-19).
+			if (ArrivalBringsAMinion())
+			{
+				BringAMinionBeside(Next);
+			}
 
 			return;
 		}
@@ -13380,6 +13447,7 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 
 	int32 Raised = 0;
 	bool bNoRoom = false;
+	TArray<ACataclysmMinion*> RoseThisPress;
 	for (int32 Index = 0; Index < FMath::Max(1, Params.Count); ++Index)
 	{
 		AActor* AtTheFeetOf = RiseAt.IsValidIndex(Index) ? RiseAt[Index] : nullptr;
@@ -13391,7 +13459,11 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 				: bJoinedByALine && Index == 0 ? Feet
 											   : RiftLocation;
 			TGuardValue<FVector> RisesThere(RiftLocation, Here);
-			bRose = SummonOne() != nullptr;
+			if (ACataclysmMinion* Rose = SummonOne())
+			{
+				bRose = true;
+				RoseThisPress.Add(Rose);
+			}
 		}
 		if (AtTheFeetOf)
 		{
@@ -13417,6 +13489,10 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 	// AND WHAT THE NECROMANCER'S LEGION DOES AFTER A PRESS OF A PERMANENT SUMMON: Bone Lord's two more when it raised any,
 	// Reforged's heal when the pool had no room. Nothing for any other row (the Death line's finishing slice B).
 	UCataclysmNecromancerArmy::AfterASummon(Self, this, Raised, bNoRoom);
+
+	// AND WHAT ROSE ON ITS WAY, WHEN A ROW SAYS SO: Barrow Guard's charge and Wailing Host's passes (DTH-GS-U-4 and
+	// DTH-GS-S-5, 2026-12-19). After the burst, which went off where they rose.
+	SendWhatRoseOnItsWay(RoseThisPress);
 
 	// AND WHAT ROSE, JOINED IN THE ORDER IT ROSE, one line between each and the next (DTH-STF-U-4, ruled 2026-12-19).
 	if (bJoinedByALine)
@@ -13446,6 +13522,108 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 
 const TCHAR* UCataclysmSummonSkill::SummonJoinedByALineCripplePercentStat =
 	TEXT("summon_joined_by_a_line_cripple_percent");
+
+const TCHAR* UCataclysmSummonSkill::SummonChargesFarthestWithinMetresStat =
+	TEXT("summon_charges_farthest_within_metres");
+
+const TCHAR* UCataclysmSummonSkill::SummonPassesThroughEnemiesStat = TEXT("summon_passes_through_enemies");
+
+float UCataclysmSummonSkill::ChargesFarthestWithinCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Barrow Guard's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(SummonChargesFarthestWithinMetresStat), SkillTags, 0.0f))
+			* 100.0f
+				: 0.0f;
+}
+
+bool UCataclysmSummonSkill::PassesThroughEnemiesWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Wailing Host's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(SummonPassesThroughEnemiesStat), SkillTags, 0.0f) > 0.0f;
+}
+
+int32 UCataclysmSummonSkill::LayItsEffectsFromAMinionsCharge(AActor* Target) const
+{
+	return IsValid(Target) && !UCataclysmSkillEffects::IsDead(Target) ? ApplyNamedEffectsTo(Target) : 0;
+}
+
+void UCataclysmSummonSkill::SendWhatRoseOnItsWay(const TArray<ACataclysmMinion*>& Risen)
+{
+	ChargedAtLastUse.Reset();
+	AActor* Self = Avatar();
+	if (!Self || Risen.IsEmpty())
+	{
+		return;
+	}
+
+	// THE SHADES' PASSES, each at twice the walk speed it rose with (accepted 2026-12-19).
+	if (PassesThroughEnemiesWithRows())
+	{
+		for (ACataclysmMinion* Shade : Risen)
+		{
+			const UCharacterMovementComponent* Walk = IsValid(Shade) ? Shade->GetCharacterMovement() : nullptr;
+			if (Walk)
+			{
+				Shade->BeginPassesThroughEnemies(Walk->MaxWalkSpeed * 2.0f, PassBeyondCm);
+			}
+		}
+		UE_LOG(LogCataclysm, Log, TEXT("'%s' sent %d to pass through enemies."), *SkillName, Risen.Num());
+		return;
+	}
+
+	// THE GUARDS' CHARGE, AT THE FARTHEST LIVING ENEMY WITHIN REACH OF WHERE THEY ROSE.
+	const float WithinCm = ChargesFarthestWithinCm();
+	if (WithinCm <= 0.0f)
+	{
+		return;
+	}
+	AActor* Farthest = nullptr;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, RiftLocation, WithinCm))
+	{
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			Farthest = Enemy;
+		}
+	}
+	if (!Farthest)
+	{
+		return;
+	}
+	ChargedAtLastUse = Farthest;
+
+	// SIDE BY SIDE (ruled 2026-12-19): each guard ends short of the enemy's body, the first to one side of the line
+	// from where they rose and the second to the other, a third and later behind the two on the line itself.
+	FVector Along = Farthest->GetActorLocation() - RiftLocation;
+	Along.Z = 0.0f;
+	if (!Along.Normalize())
+	{
+		Along = Self->GetActorForwardVector();
+		Along.Z = 0.0f;
+		Along = Along.GetSafeNormal();
+	}
+	const FVector Across(-Along.Y, Along.X, 0.0f);
+	const float EnemyRadiusCm = UCataclysmTargeting::BodyRadiusOf(Farthest);
+	for (int32 Index = 0; Index < Risen.Num(); ++Index)
+	{
+		ACataclysmMinion* Guard = Risen[Index];
+		if (!IsValid(Guard))
+		{
+			continue;
+		}
+		const float GuardRadiusCm = UCataclysmTargeting::BodyRadiusOf(Guard);
+		const float Side = Index == 0 ? 1.0f : Index == 1 ? -1.0f : 0.0f;
+		const float Short = GuardRadiusCm + EnemyRadiusCm + SideBySideGapCm + (Index >= 2 ? 2.0f * GuardRadiusCm : 0.0f);
+		const FVector End = Farthest->GetActorLocation() - Along * Short + Across * Side * (GuardRadiusCm + SideBySideGapCm);
+		Guard->BeginMinionCharge(End, GuardChargeCmPerSecond, ECataclysmMinionChargeLays::TheSummonsEffects,
+								 /*bThroughBodies=*/true);
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' sent %d to charge '%s', within %.0fcm."), *SkillName, Risen.Num(),
+		   *Farthest->GetName(), WithinCm);
+}
 
 float UCataclysmSummonSkill::JoinedByALineCripplePercent() const
 {
