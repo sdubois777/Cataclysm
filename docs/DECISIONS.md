@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Touch Off's bursts are its hits: the 8 m area chooses the burning enemies and strikes nothing, each burst deals the skill's 150% to what is within 3 m of a consumed enemy and sets it alight, and an enemy takes one burst a use unless the skill can shotgun
+
+### SAID FIRST
+
+- **No Unreal test has run on this change.** The figures below are what the tests assert, not measurements.
+- **This changes Touch Off with Ashen Edge in today's game: its fire reached 7 m from a consumed enemy and now reaches
+  4 m.** Ruled by the coordinating session on 2026-12-19; the paragraph on Ashen Edge below quotes the sentence.
+- **The price does not move.** No cell of `game/Data/WeaponSkills.csv` changes.
+
+**What was wrong.** Touch Off's sentence (`Demonic_Sword_Special`): "Touch off every burning enemy within 8 meters at
+once. Each one's fire is consumed for a burst of damage in a 3 meter radius around them, and those bursts set alight
+anything they catch." Until this change the skill struck everything in its 8 m ring at 150%, burning or not, and its
+3 m was a spread of fire around each consumed enemy that dealt no damage. The bursts of damage did not exist.
+
+**Ruled by the coordinating session on 2026-12-19: the literal design.** The building session recommended a split
+(the ring at a share, the bursts at the rest); the coordinating session ruled against it:
+
+- The 8 m area chooses which burning enemies are touched off and deals nothing itself.
+- The bursts are the skill's hits, at its full figure (the Special slot's 150%), each centred on a consumed enemy, with
+  a 3 m radius widened by area of effect. The consumed enemy is inside its own burst (the building session's judgement,
+  accepted).
+- An enemy is struck by at most one burst a use, wherever several reach it, unless the skill can shotgun
+  (`can_shotgun`), when it takes every burst that reaches it. This is the multi-instance rule.
+- Because the bursts are the skill's hits, they carry what any hit of the skill carries: on-hit effects and riders. The
+  row's `Burn=1` is what "set alight anything they catch" is, so a burst sets alight what it strikes.
+
+**The price: 375, unchanged (ruled).** The cost method's value of one use is 150 x `area_factor(8 m, 360)` = 375, which
+gives the row's 19 mana and 1.9 s. The bursts are priced at the 8 m area's population, because with one burst an enemy
+a use they strike each enemy in and around the area at most once. `tools/tests/test_touch_off_bursts_are_its_hits.py`
+holds the 375.
+
+**Ashen Edge: 4 m, not 7 m (ruled by the coordinating session, 2026-12-19).** Its sentence: "While it lasts,
+consuming the burn from an enemy also sets alight everything within 4 meters of them, so the fire you spend is never
+wholly lost." It describes a circle of its own around the consumed enemy, for every skill that consumes, and names fire
+and no damage. So it is a separate 4 m circle of fire and does not widen Touch Off's 3 m burst. Before this change the
+two radii were added, so Touch Off with Ashen Edge set alight everything within 7 m of a consumed enemy; that sum was a
+choice made with issue #1143 and never ruled. With both held now, the burst strikes and sets alight within 3 m and
+Ashen Edge sets alight within 4 m. The consumed enemy is not set alight again by Ashen Edge's circle. It IS set alight
+again by its own burst, which follows from two rulings above (it is inside its own burst, and a burst carries the
+skill's `Burn=1`): a Touch Off spends each fire for a burst and leaves a fresh burn behind.
+
+**Judgements of the building session, accepted by the coordinating session on 2026-12-19.**
+
+- **Melee reach** (Grim Reach's +3 m and the like) widens the 8 m area that chooses, as it widened the ring before, and
+  not the 3 m bursts, which are areas around enemies rather than the reach of the swing.
+- **The share on allies and the wearer of a deployable** are found inside the bursts, where the hits are.
+- **The uses counted** (`attack_use`, `skill_use`, `melee_attack_use`) are raised once per paid use when the skill is
+  committed, so a use counts once however many bursts it makes. A kill by a burst is a kill by the skill, so Follow
+  Through repeats the skill on it.
+
+**Research.** Path of Exile 2's Flame Pillar support (read at https://poe2db.tw/us/Flame_Pillar on 2026-12-19): a
+supported skill consumes Ignite on the enemies it hits and makes a pillar of flame of 1.5 m radius there, which deals
+fire damage in an area. That settles the shape of consuming a fire for a burst of area damage around the consumed
+enemy. It does not settle whether the choosing area should also strike, since Flame Pillar's skill hits first and Touch
+Off's sentence names only the bursts; that is this game's sentence, read literally. Last Epoch's Scorching Tide was
+named in a search and its page could not be read (403 and 402 responses), so it is not cited.
+
+**Where it is built.** `UCataclysmSkillTemplate::BurstsAreItsHits` (a skill that consumes burn and states a
+`ConsumeRadius` of its own; Touch Off alone), `EnemiesTheBurstReaches` (the circle around one consumed enemy, shared
+with session C's cone for DEM-SW-S-6) and `EnemiesTheBurstsStrike` (the one-burst-a-use rule), used by
+`UCataclysmStrikeSkill::SwingOnce`. `IgniteAroundConsumed` reads the held buff's radius alone.
+
+**Tests.** `Cataclysm.TouchOffBursts.` (three, on Touch Off's row read from `DT_WeaponSkills`), and
+`Cataclysm.Skills.ConsumingAFireSpreadsItToEnemiesStandingNearby`, moved to the bursts: it asserted that its hand-built
+strike's 3 m dealt no damage, and now asserts that the burst strikes the enemy 2 m from the burning one and sets it
+alight, and that an enemy inside the skill's own 5 m and outside every burst takes nothing.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
 
 ### SAID FIRST
