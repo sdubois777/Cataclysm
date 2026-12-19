@@ -348,6 +348,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself. No gameplay attribute and no base.
 		TEXT("movement_skill_uses_itself_when_ready"),
 		TEXT("ultimate_uses_itself_when_ready"),
+		// "Your first hit against each enemy deals no damage" (D2-2), a flag read
+		// by UCataclysmSkillEffects::ApplyHit. The new-code drawbacks' slice 6,
+		// 2026-12-18.
+		TEXT("first_hit_deals_no_damage"),
 		// What a row does to the health every heal restores, up or down, read
 		// by UCataclysmRegeneration::TopUp as its own multiplier. Ruled
 		// 2026-10-06: Reaper's Embrace's first bonus.
@@ -2038,6 +2042,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("shape_terrain_wall"),
 		TEXT("shape_terrain_fissure"),
 		TEXT("shape_terrain_thicket"),
+		// "Non-critical hits cannot inflict ailments" (D2-4), a flag read by
+		// CataclysmChanceRolls::HitMayInflictAilments at every place a hit of the
+		// holder's applies an ailment. The new-code drawbacks' slice 5, 2026-12-18.
+		TEXT("non_critical_hits_inflict_no_ailments"),
+		// "Chance rolls on your hits are made twice and the worse result kept"
+		// (D2-5), a flag read by CataclysmChanceRolls::WorseOfTwo. The same slice.
+		TEXT("hit_chance_rolls_twice_worse_kept"),
 	};
 	return Stats;
 }

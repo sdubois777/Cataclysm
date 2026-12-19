@@ -19,6 +19,7 @@
 #include "Empire/CataclysmSurge.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPlayerState.h"
@@ -622,81 +623,137 @@ bool FCataclysmArenaContributionsRestoredTest::RunTest(const FString& Parameters
 }
 
 // ---------------------------------------------------------------------------
-// The arena's five times, 2026-12-05
+// The arena's multiples by tier: five times from 2026-12-05, and 1.75 and 0.053 at tier 1 from 2026-12-18
 // ---------------------------------------------------------------------------
 
 /**
- * EVERY ARENA BOSS HOLDS FIVE TIMES THE HEALTH ITS RUNG GIVES, with nothing contributed: the Gatekeeper standing in for
- * War's boss in the first arena at the Boss rung, and the Psyker in the last at the Cataclysm Boss rung. Ruled by the
- * coordinating session on 2026-12-05 under the owner's delegation, after "That guy needs a lot more health". Each is
- * compared with the health the design's enemy score gives its archetype row on that floor at that rung, read the way
- * the population reads it, so the comparison holds whatever the score model prices.
+ * EVERY ARENA BOSS HOLDS ITS TIER'S MULTIPLE OF THE HEALTH AND ATTACK DAMAGE ITS RUNG GIVES, with nothing contributed:
+ * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), five and one at tier 2 (2026-12-05). Two dungeons cover
+ * all three bosses at both rungs: the first's arenas are War's at the Boss rung and the Psyker's at the Cataclysm Boss
+ * rung, the second's the Psyker's at the Boss rung and Death's Gatekeeper of the graveyard at the Cataclysm Boss rung.
+ * Each figure is compared with the one the design's enemy score gives the boss's archetype row on that floor, at that
+ * rung and tier, read the way the population reads it, so the comparison holds whatever the score model prices. The
+ * tier is set with the console variable, which wins over the game mode's own, as the enemy strength tests set it.
  */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsFiveTimesTest,
-	"Cataclysm.ArenaContributions.EveryArenaBossHoldsFiveTimesItsRungsHealthAtBothRungs",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmArenaContributionsMultiplesByTierTest,
+	"Cataclysm.ArenaContributions.EveryArenaBossHoldsItsTiersMultiplesOfItsRungsHealthAndDamage",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-bool FCataclysmArenaContributionsFiveTimesTest::RunTest(const FString& Parameters)
+bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Parameters)
 {
 	using namespace CataclysmArenaContributionsTest;
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a test world was created"), World))
+	IConsoleVariable* TierVariable = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.DifficultyTier"));
+	if (!TestNotNull(TEXT("set-up: the difficulty tier console variable"), TierVariable))
 	{
 		return false;
 	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	const FArenaPlayer Player(World);
-	FArenaScene Scene;
-	// THE PSYKER'S ARENA LAST, so floor 1 is War's, whose boss is the Warlord.
-	if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())
-		|| !MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Scene, ECataclysmType::Demonic))
-	{
-		return false;
-	}
-	Scene.Run->CataclysmContributions.Reset();
-	TestEqual(TEXT("the arena's multiplier is the ruled five"), ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier,
-			  5.0f);
+	const int32 TierBefore = TierVariable->GetInt();
+	ON_SCOPE_EXIT { TierVariable->Set(TierBefore, ECVF_SetByConsole); };
+
+	TestEqual(TEXT("the arena's tier 1 health multiple is the ruled 1.75"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(1), 1.75f);
+	TestEqual(TEXT("the arena's tier 1 damage multiple is the ruled 0.053"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(1), 0.053f);
+	TestEqual(TEXT("the arena's tier 2 health multiple is the ruled five"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(2), 5.0f);
+	TestEqual(TEXT("the arena's tier 2 damage multiple is one"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 1.0f);
 
 	struct FArenaFloor
 	{
 		int32 Floor;
 		int32 Rung;
-		bool bPsyker;
+		const TCHAR* Boss;
 	};
-	for (const FArenaFloor& Arena : {FArenaFloor{1, ACataclysmEnemyCharacter::FirstBossRarityStep, false},
-									 FArenaFloor{2, ACataclysmDungeonGameMode::CataclysmBossRung, true}})
+	struct FDungeon
 	{
-		if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d was reached"), Arena.Floor),
-				Scene.Mode->GoToFloor(Arena.Floor)))
-		{
-			return false;
-		}
-		const ACataclysmEnemyCharacter* Boss = Scene.Mode->CataclysmBossNow();
-		if (!TestNotNull(*FString::Printf(TEXT("set-up: floor %d has its arena's boss"), Arena.Floor), Boss))
-		{
-			return false;
-		}
-		TestTrue(*FString::Printf(TEXT("set-up: floor %d's boss is the Psyker only in the Psyker's arena"), Arena.Floor),
-				 Boss->IsA<ACataclysmPsykerCharacter>() == Arena.bPsyker);
-		TestEqual(*FString::Printf(TEXT("set-up: floor %d's boss stands at rung %d"), Arena.Floor, Arena.Rung),
-				  Boss->RarityStep, Arena.Rung);
+		ECataclysmType LastArena;
+		FArenaFloor Floors[2];
+	};
+	const FDungeon Dungeons[] = {
+		{ECataclysmType::Demonic, {{1, ACataclysmEnemyCharacter::FirstBossRarityStep, TEXT("War")},
+								   {2, ACataclysmDungeonGameMode::CataclysmBossRung, TEXT("Demonic")}}},
+		{ECataclysmType::Death, {{1, ACataclysmEnemyCharacter::FirstBossRarityStep, TEXT("Demonic")},
+								 {2, ACataclysmDungeonGameMode::CataclysmBossRung, TEXT("Death")}}},
+	};
 
-		FCataclysmStartingFigures Built;
-		if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d's score gives its boss's row a health"), Arena.Floor),
-				UCataclysmEnemyStrength::StartingFiguresFor(
-					UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
-					Boss->ArchetypeRow,
-					UCataclysmEnemyScore::FloorFor(Scene.Mode, ACataclysmGameMode::DifficultyTierIn(Scene.Mode)),
-					Boss->RarityStep, Built)))
+	int32 Checked = 0;
+	bool bDeathChecked = false;
+	FString Seen;
+	for (const FDungeon& Dungeon : Dungeons)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a test world was created"), World))
 		{
 			return false;
 		}
-		AddInfo(FString::Printf(TEXT("FIVE TIMES: floor %d, rung %d, row %s: built %.1f, holds %.1f"), Arena.Floor,
-								Boss->RarityStep, *Boss->ArchetypeRow.ToString(), Built.Health,
-								Boss->GetStartingMaxHealth()));
-		TestEqual(*FString::Printf(TEXT("**floor %d's boss holds five times the health its rung gives**"), Arena.Floor),
-				  Boss->GetStartingMaxHealth(), Built.Health * 5.0f, FMath::Max(0.5f, Built.Health * 1.0e-4f));
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const FArenaPlayer Player(World);
+		FArenaScene Scene;
+		if (!TestTrue(TEXT("a possessed player"), Player.IsUsable())
+			|| !MakeScene(*this, World, ECataclysmDungeonType::Cataclysm, Scene, Dungeon.LastArena))
+		{
+			return false;
+		}
+		Scene.Run->CataclysmContributions.Reset();
+
+		for (const int32 Tier : {1, 2})
+		{
+			TierVariable->Set(Tier, ECVF_SetByConsole);
+			if (!TestEqual(TEXT("set-up: the tier is the one set"), ACataclysmGameMode::DifficultyTierIn(Scene.Mode), Tier))
+			{
+				return false;
+			}
+			for (const FArenaFloor& Arena : Dungeon.Floors)
+			{
+				if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d was reached at tier %d"), Arena.Floor, Tier),
+						Scene.Mode->GoToFloor(Arena.Floor)))
+				{
+					return false;
+				}
+				const ACataclysmEnemyCharacter* Boss = Scene.Mode->CataclysmBossNow();
+				if (!TestNotNull(*FString::Printf(TEXT("set-up: floor %d has its arena's boss"), Arena.Floor), Boss))
+				{
+					return false;
+				}
+				TestEqual(*FString::Printf(TEXT("set-up: floor %d's boss stands at rung %d"), Arena.Floor, Arena.Rung),
+						  Boss->RarityStep, Arena.Rung);
+				const bool bDeath = Boss->IsA<ACataclysmGraveGatekeeperCharacter>();
+				const bool bDemonic = Boss->IsA<ACataclysmPsykerCharacter>();
+				const FString Expected = Arena.Boss;
+				TestTrue(*FString::Printf(TEXT("set-up: floor %d's boss is %s's"), Arena.Floor, Arena.Boss),
+						 Expected == TEXT("Death") ? bDeath : Expected == TEXT("Demonic") ? bDemonic : !bDeath && !bDemonic);
+				bDeathChecked |= bDeath;
+
+				FCataclysmStartingFigures Built;
+				if (!TestTrue(*FString::Printf(TEXT("set-up: floor %d's score gives its boss's row figures"), Arena.Floor),
+						UCataclysmEnemyStrength::StartingFiguresFor(
+							UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+							Boss->ArchetypeRow, UCataclysmEnemyScore::FloorFor(Scene.Mode, Tier), Boss->RarityStep, Built)))
+				{
+					return false;
+				}
+				const float HealthMultiple = Tier == 1 ? 1.75f : 5.0f;
+				const float DamageMultiple = Tier == 1 ? 0.053f : 1.0f;
+				Seen += FString::Printf(TEXT("%s%s's boss, tier %d, rung %d: built %.1f health and %.2f damage, holds %.1f and %.2f"),
+										Seen.IsEmpty() ? TEXT("") : TEXT("; "), Arena.Boss, Tier, Boss->RarityStep,
+										Built.Health, Built.AttackDamage, Boss->GetStartingMaxHealth(),
+										Boss->GetStartingAttackDamage());
+				TestEqual(*FString::Printf(TEXT("**%s's boss at tier %d holds %.3g times the health its rung gives**"),
+										   Arena.Boss, Tier, HealthMultiple),
+						  Boss->GetStartingMaxHealth(), Built.Health * HealthMultiple,
+						  FMath::Max(0.5f, Built.Health * HealthMultiple * 1.0e-4f));
+				TestEqual(*FString::Printf(TEXT("**%s's boss at tier %d strikes for %.3g times the damage its rung gives**"),
+										   Arena.Boss, Tier, DamageMultiple),
+						  Boss->GetStartingAttackDamage(), Built.AttackDamage * DamageMultiple,
+						  FMath::Max(0.001f, Built.AttackDamage * DamageMultiple * 1.0e-4f));
+				++Checked;
+			}
+		}
 	}
+	TestTrue(TEXT("the Death boss was among those checked"), bDeathChecked);
+	TestEqual(TEXT("four arenas checked at each of two tiers"), Checked, 8);
+	AddInfo(FString::Printf(TEXT("ARENA MULTIPLES: %s"), *Seen));
 	return true;
 }
 

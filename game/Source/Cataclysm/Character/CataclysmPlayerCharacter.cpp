@@ -106,6 +106,7 @@
 #include "Save/CataclysmSaveWriter.h"
 // For Reaper's Embrace's ten-piece: a minion's own blow does not cull, and a kill spawns a minion. Ruled 2026-10-19.
 #include "AbilitySystem/CataclysmMinion.h"
+#include "Misc/ScopeExit.h"
 #include "AbilitySystem/CataclysmHordeAscendant.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "Empire/CataclysmSeedMix.h"
@@ -1353,6 +1354,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// AND WHETHER IT WAS CRITICAL, HELD WHILE `hit_dealt`'S ROWS ACT, for Killing Rhythm's reset on a hit that is not
 	// critical (the War trees' engine slice E2, 2026-11-27). Put back straight after.
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
+	// WHETHER THIS IS A HIT OF THE WEARER'S, held around every event this function raises for it, for the two drawbacks
+	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a minion's blow and not a blow returned
+	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5.
+	const int32 WasTheWearers = Acting->SetHitBeingAnnouncedAsTheWearers(
+		!Cast<ACataclysmMinion>(Notice.DealtBy) && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
+	ON_SCOPE_EXIT { Acting->SetHitBeingAnnouncedAsTheWearers(WasTheWearers); };
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
 	// THE ATTACK'S FIRST LANDED BLOW, TAKEN BEFORE `hit_dealt` IS RAISED. Seismic Slam, ruled 2026-12-18: "yes, every

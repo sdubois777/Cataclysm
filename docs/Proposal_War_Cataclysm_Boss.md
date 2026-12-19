@@ -197,7 +197,7 @@ and of Kingsfall, for which no source was found.
 - **A phase adds and never takes away; the stat block does not change per phase.** A boss changing phase takes 90%
   less for the change.
 - **Reductions multiply and never add**, each "less damage taken" a separate multiplier.
-- **Every arena boss holds five times the health its rung gives** (built), and the fight aims at about 3 minutes.
+- **Every arena boss holds five times the health its rung gives** from tier 2, and 1.75 times with 0.053 times its damage at tier 1 (built; `docs/DECISIONS.md`, 2026-12-18), and the fight aims at about 3 minutes.
 - **It takes the player as its target** below a taunt, and is immune to taunts.
 - **Nothing in the fight dies in one hit.**
 - **The fights must not feel the same, and must be thematic** (answer 4).
@@ -482,7 +482,7 @@ document say is built. The session that builds this fight checks each.
 | A phase change at 90% less | Built | The stone, and Guard's return |
 | The helm on the body | Not looked for | Attaching a static mesh to the skeleton |
 | Scenery that animates on a cue | Not looked for | A section of the stands standing up before it fires |
-| Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss | None |
+| Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss; at tier 1, 1.75 times health and 0.053 times damage since 2026-12-18 | None |
 
 ## What contributions raise
 

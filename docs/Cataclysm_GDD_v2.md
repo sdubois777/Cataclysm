@@ -7419,7 +7419,7 @@ Everything else is reused: Soulfall's figures are the Sentinel's mortar's, the g
 
   
 
-**The Wraith is Death's first creature of its own, and it is the enemy that cannot be walked away from.** A hooded scythe ghost that hunts in threes, it replaces the Hellhound in Death dungeons, as the project owner ruled on 2026-11-26 ("I'm happy with those enemy designs"). It closes on the player by dashing straight through them and swinging from the other side, and it answers a player standing just out of its reach by pulling them in. It has no armour and the highest evasion of any creature, so area damage is the answer to it.
+**The Wraith is Death's first creature of its own, and it is the enemy that cannot be walked away from.** A hooded scythe ghost that hunts in threes, it replaces the Hellhound in Death dungeons, as the project owner ruled on 2026-11-26 ("I'm happy with those enemy designs"). It closes on the player by dashing straight through them and swinging from the other side, and it answers a player standing just out of its reach by pulling them in. It has no armour and 13% evasion, so it avoids about one direct attack in eight; area damage, which evasion cannot avoid, always lands on it. Its evasion was 30%, the highest of any creature, until the project owner said on 2026-12-18 that wraiths evaded attacks far too often and asked for a cut of 50 to 60 per cent. The Imp (25%), the Hellhound and the Diver (20%), and the Archer and the Legionary (15%) now all evade more often than the Wraith.
 
   
 
@@ -8115,8 +8115,13 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
-- **Every arena's boss holds five times the health its rung gives**, before what the player's clearing gives it
-  (below). Ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
+- **Every arena's boss holds five times the health its rung gives from tier 2, and 1.75 times at tier 1**, before
+  what the player's clearing gives it (below), **and at tier 1 its attack damage is multiplied by 0.053**; from tier 2
+  its damage is not moved. The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
+  end-game character lost the Death boss fight without landing anything on its health: "Cut to x1.75 at tier 1, but
+  bosses keep rolling random modifiers", and "Keep crits, and lower damage so even a critical big hit lands about
+  85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the
+  0.053 are fitted to that one character (`docs/DECISIONS.md`, 2026-12-18). The five: ruled by the coordinating session on 2026-12-05 under the project owner's delegation, after the owner
   played the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and chose "About 3 minutes (Recommended)" for
   the fight's length. It holds in every arena of all three Cataclysms, at both rungs. So Death's boss, now the Gatekeeper
   of the graveyard, holds it, and so does the plain Gatekeeper standing in for War's boss, which takes the plain
