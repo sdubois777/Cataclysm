@@ -3016,6 +3016,13 @@ TArray<AActor*> UCataclysmSkillTemplate::EnemiesTheBurstReaches(const AActor* Bu
 		return Reached;
 	}
 
+	// A CONE IN PLACE OF THE CIRCLE, for a row of `ConsumeSpreadConeMetresStat` (Touch Off's skill enchantment,
+	// DEM-SW-S-6): the burst is thrown away from where the use was cast, and its damage and its fire follow the cone.
+	if (BurstIsACone())
+	{
+		return EnemiesTheConeReaches(BurstFrom);
+	}
+
 	const float ReachCm = Params.ConsumeRadiusCm * AreaOfEffectMultiplier();
 	if (ReachCm <= 0.0f)
 	{

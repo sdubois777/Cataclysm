@@ -6,15 +6,18 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The window is registered below. It runs after
-  this branch has merged the change that makes Touch Off's bursts deal damage, and its figures are added after that run.
-- **Touch Off's sentence is true only once its bursts deal damage, and this branch merges after the change that makes
-  them.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
+- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The window is registered below, and its figures
+  are added after that run. This branch has merged the change that makes Touch Off's bursts deal damage (#3441,
+  `cf402e85f`).
+- **Touch Off's sentence is true because its bursts now deal damage.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
   is "a burst of damage in a 3 meter radius". On development at `2808ed825` the burst only sets alight
   (`IgniteAroundConsumed`, "IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN"). The coordinating session ruled on
   2026-12-19 that the description is the design, assigned the burst damage to its own branch, and kept this row's
   sentence verbatim. With this row the burst's DAMAGE follows the cone as well as its fire: the sentence says
-  "instead of a 3 meter circle".
+  "instead of a 3 meter circle". After the merge `EnemiesTheBurstReaches` returns the cone when the row is held, and two
+  tests in `Cataclysm.TouchOffBursts.` use Touch Off from its table row with the row carried: a burst strikes an enemy
+  5 m beyond at 150% and sets it alight while one 2 m on the user's side takes nothing, and an enemy in two cones takes
+  one burst unless the skill can shotgun.
 - **Ashen Edge's 4 metres are not part of the cone.** Ruled by the coordinating session, 2026-12-19: Ashen Edge's fire
   is its own circle around each consumed enemy, never added to a burst and never cone-shaped.
 - **A family ruling, by the coordinating session for the owner to review.** Every first pick and every reserve had a
@@ -108,7 +111,7 @@ holding off a turned enemy for a time are this game's own.
 | P3 | Subjugate's old-pack test asks for a different pack: `SearchersPack == Thrall->PackGroup` becomes `!=` | `ItsOldPackDoesNotChooseTheThrallForEightSeconds`, `AnotherPackChoosesTheThrallAtOnce`, `TheThrallsBlowsOnItsOldPackLand` |
 
 `TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
-set-up assert. The predictions are re-registered after the merge with the burst branch, before the window.
+set-up assert. The predictions are re-registered before the window, now that the burst branch has merged.
 
 ---
 

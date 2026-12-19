@@ -1204,10 +1204,10 @@ public:
 	 * session 2026-12-19, the pool sentence verbatim). Flat, in metres, asked with the skill's tags. Above nought, the
 	 * area a consume burst reaches is a cone from the burst (`BurstIsACone`, `EnemiesTheConeReaches`), pointing away from
 	 * where the use is cast (`CastOrigin`) along the floor, `ConsumeSpreadConeDegrees` wide and this many metres long
-	 * times the area multiplier, IN PLACE OF the circle of the skill's own `ConsumeRadius`. NOTHING ON THIS BRANCH ASKS
-	 * IT YET: the Touch Off burst branch, which makes each burst the skill's own hit and sets alight with it, adds
-	 * `EnemiesTheBurstReaches`, and this cone goes into it after that merge; the sentence is true from then. TODAY A
-	 * BURST ONLY SETS ENEMIES ALIGHT (`IgniteAroundConsumed`, unchanged); its damage is that branch's. Judgements of the
+	 * times the area multiplier, IN PLACE OF the circle of the skill's own `ConsumeRadius`. `EnemiesTheBurstReaches`
+	 * returns the cone when the row is held, so each burst's 150% hit and the fire it lays follow the cone, once per
+	 * enemy per use unless the skill can shotgun (`EnemiesTheBurstsStrike`). Ashen Edge's 4 m fire is its own circle
+	 * (`IgniteAroundConsumed`) and does not follow the cone. Judgements of the
 	 * proposal: the 60 degrees of Warcry's built cone (WAR-HAM-P-2); the circle replaced rather than kept beside it. A
 	 * cone thrown from a burst is this game's own: Path of Exile's Volatile Dead bursts in a circle. No gameplay
 	 * attribute.
@@ -1222,9 +1222,8 @@ public:
 
 	/**
 	 * Whether a burst of this skill's consume is a cone: whether its user holds `ConsumeSpreadConeMetresStat` above
-	 * nought with the skill's tags. `EnemiesTheBurstReaches`, which the Touch Off burst branch adds as the one answer to
-	 * "who does a consume burst reach", asks this and calls `EnemiesTheConeReaches` when it is true, and keeps its circle
-	 * otherwise. Public for tests.
+	 * nought with the skill's tags. `EnemiesTheBurstReaches`, the one answer to "who does a consume burst reach", asks
+	 * this and returns `EnemiesTheConeReaches` when it is true, and its circle otherwise. Public for tests.
 	 */
 	bool BurstIsACone() const;
 
@@ -1233,8 +1232,8 @@ public:
 	 * enemy whose fire this use put out, `BurstFrom` itself included. It points along the floor from
 	 * `CastOrigin` to `BurstFrom`, along the user's facing when the two stand in one place, and is the row's metres
 	 * long times the area multiplier. NO HELD SPREAD IS ADDED: Ashen Edge's 4 m is its own circle round a consumed
-	 * enemy, never added to a burst (ruled 2026-12-19). Empty with no row. Called by `EnemiesTheBurstReaches` once that
-	 * lands. Public for tests.
+	 * enemy, never added to a burst (ruled 2026-12-19). Empty with no row. Called by `EnemiesTheBurstReaches`. Public
+	 * for tests.
 	 */
 	TArray<AActor*> EnemiesTheConeReaches(const AActor* BurstFrom) const;
 
@@ -2488,11 +2487,11 @@ public:
 	/**
 	 * The living enemies a burst centred on `BurstFrom` reaches, `BurstFrom`
 	 * itself included: a circle of the skill's own `ConsumeRadius`, widened by
-	 * area of effect. THE SIGNATURE WAS RULED BY THE COORDINATING SESSION ON
-	 * 2026-12-19: this branch adds the circle, and the session building Touch
-	 * Off's cone row (DEM-SW-S-6) later adds the cone inside this function,
-	 * pointing away from `CastOrigin`, so a burst's damage and the fire its burn
-	 * rider lays follow the cone together.
+	 * area of effect, OR, while the user holds Touch Off's cone row (DEM-SW-S-6,
+	 * `BurstIsACone`), the cone `EnemiesTheConeReaches` returns, pointing away
+	 * from `CastOrigin`, so a burst's damage and the fire its burn rider lays
+	 * follow the cone together. The signature was ruled by the coordinating
+	 * session on 2026-12-19.
 	 */
 	TArray<AActor*> EnemiesTheBurstReaches(const AActor* BurstFrom) const;
 
