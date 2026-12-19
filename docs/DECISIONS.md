@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, workbook rows waiting
+## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, with their workbook rows
 
 ### SAID FIRST
 
@@ -38,7 +38,8 @@ move (Veilstep, DTH-DAG-M-6), Everywhere at Once by aim (Death by a Thousand Cut
 DTH-DAG-U-1). Two picks were swapped out because their twin is also Demonic: Hex of Cinders' ricochet (DEM-WND-P-2, twin
 Malefice DEM-WND-H-2) and Blood Pyre's split (DEM-FST-S-1, twin Harrower DEM-AXE-S-1).
 
-**The rows.** Every row is one flat effect, scoped by the skill's three tags; the workbook rows wait.
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch9_2026_12_19.py`.
 
 | Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
 |---|---|---|---|---|
