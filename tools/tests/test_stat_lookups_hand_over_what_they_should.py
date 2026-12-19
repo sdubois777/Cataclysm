@@ -1615,6 +1615,24 @@ INVENTORY = {
         "Muster's skill enchantment, DTH-GS-P-6, 2026-12-19), asked with the "
         "skill's tags as the use opens; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementArrivalBringsAMinionStat), SkillTags, 0.0f'):
+        "whether each arrival of a flicker puts one of the caster's minions "
+        "beside the enemy it struck (Danse Macabre's skill enchantment, "
+        "DTH-SW-U-4, 2026-12-19), asked with the skill's tags after the "
+        "arrival's strike has landed; it moves a minion and prices nothing",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonChargesFarthestWithinMetresStat), SkillTags, 0.0f'):
+        "how far from where they rose a summon's minions look for the farthest "
+        "enemy to charge (Barrow Guard's skill enchantment, DTH-GS-U-4, "
+        "2026-12-19), asked with the skill's tags once the press has raised "
+        "them and its burst has gone off; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonPassesThroughEnemiesStat), SkillTags, 0.0f'):
+        "whether a summon's minions pass through enemies instead of stopping "
+        "at one (Wailing Host's skill enchantment, DTH-GS-S-5, 2026-12-19), "
+        "asked with the skill's tags once the press has raised them; no blow "
+        "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
         "how long an enemy a minion rises beside is pinned (Shallow Graves' "
         "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "
