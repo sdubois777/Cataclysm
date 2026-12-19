@@ -1608,6 +1608,31 @@ INVENTORY = {
         "skill enchantment, DTH-SPR-M-5, 2026-12-19), asked with the skill's "
         "tags once the leap has landed",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementTrapsBesidePassedEnemiesStat), SkillTags, 0.0f'):
+        "how many traps a blink leaves beside the enemies it passed (Vanishing "
+        "Trap's skill enchantment, WAR-DAG-M-6, 2026-12-19), asked with the "
+        "skill's tags once the move is made; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DeployablePressAgainRecallsStat), SkillTags, 0.0f'):
+        "whether a second press of a placing skill recalls its gadgets (Iron "
+        "Fortress's skill enchantment, WAR-SPR-U-6, 2026-12-19), asked with the "
+        "skill's tags as it places and as the key is pressed; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffPressAgainBlowPercentPerSecondStat), SkillTags, 0.0f'):
+        "the percent a second press of a running buff strikes for each second "
+        "left (Battle Rage's skill enchantment, WAR-AXE-P-6, 2026-12-19), "
+        "asked with the skill's tags before the blow it sizes exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFinalHitReachesStruckMetresStat), SkillTags, 0.0f'):
+        "how far a spin's final hit reaches the enemies the spin struck "
+        "(Annihilator's skill enchantment, WAR-GAX-U-5, 2026-12-19), asked "
+        "with the skill's tags as targets are chosen, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(GroundSweepsForwardMetresStat), SkillTags, 0.0f'):
+        "how far a shot's ground travels away from the user (Suppressing "
+        "Fire's skill enchantment, WAR-XB-P-4, 2026-12-19), asked with the "
+        "skill's tags as the ground is left; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "

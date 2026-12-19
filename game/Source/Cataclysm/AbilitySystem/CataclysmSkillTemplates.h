@@ -394,6 +394,20 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
+	 * `strike_final_hit_reaches_struck_metres`: "Your Annihilator's final hit lands on every enemy the spin struck,
+	 * wherever it is within 10 metres, not only those still beside you" (Annihilator's skill enchantment, WAR-GAX-U-5,
+	 * accepted by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's tags. Above nought, every
+	 * swing of a spin before its final hit records each enemy it landed on (`StruckThisSpin`), and the final hit strikes
+	 * the enemies its own reach finds AND each recorded enemy still alive within this many metres of the user: the union,
+	 * ruled 2026-12-19, so the row only adds. ONCE EACH: an enemy in both is one target of the one swing. Nothing for a
+	 * Strike with no final hit. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeFinalHitReachesStruckMetresStat;
+
+	/** What `StrikeFinalHitReachesStruckMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float FinalHitReachesStruckCm() const;
+
+	/**
 	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
 	 * everything it passes with 100% Necrosis chance and detonating every minion of yours on its path" (Gravebell's
 	 * skill enchantment, DTH-GS-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to grant, asked with the
@@ -837,6 +851,19 @@ public:
 	/** How many of those swings this spin has made, its first swing and its final hit left out. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SpinRepeatsMade = 0;
+
+	/**
+	 * How many enemies this use's final hit struck that its own reach did not find, by
+	 * `StrikeFinalHitReachesStruckMetresStat`. Nought before the final hit and with no row. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 FinalHitReachedBeyondItsReach = 0;
+
+	/** Each enemy a swing of this use landed on before its final hit, for `StrikeFinalHitReachesStruckMetresStat`. */
+	TSet<TWeakObjectPtr<AActor>> StruckThisSpin;
+
+	/** True while this use's final hit is being swung (`Finish`). */
+	bool bSwingingTheFinalHit = false;
 
 	/** What the eruption dealt, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -1291,6 +1318,24 @@ public:
 
 	/** Whether a row gives this skill `ProjectileRecastGoesToItStat`. */
 	bool RecastGoesToIt() const;
+
+	/**
+	 * `ground_sweeps_forward_metres`: "Your Suppressing Fire sweeps forward 8 metres over its 4 seconds" (Suppressing
+	 * Fire's skill enchantment, WAR-XB-P-4, accepted by the coordinating session 2026-12-19). Flat, in metres, asked with
+	 * the skill's tags. Above nought, the ground a shot that does not pierce leaves where it landed travels
+	 * (`ACataclysmGroundZone::TravelAt`) along the ground, away from the user through the point it landed on, at this many
+	 * metres divided by the seconds the patch lasts, so it covers this many metres in its life whatever lengthens it. It
+	 * goes on facing the user's way when it landed at the user's feet. THROUGH WALLS, as every patch that travels does
+	 * (ruled 2026-12-19). Persistent ground: each sweep strikes what stands in it then. No gameplay attribute.
+	 */
+	static const TCHAR* GroundSweepsForwardMetresStat;
+
+	/** What `GroundSweepsForwardMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float GroundSweepsForwardCm() const;
+
+	/** The patch this use sent travelling, and its speed in centimetres a second. Read by tests. */
+	TWeakObjectPtr<ACataclysmGroundZone> GroundSweptThisUse;
+	float GroundSweepCmPerSecond = 0.0f;
 
 	/** Put the thrower where this use's one projectile is and catch it. Whether the thrower moved. */
 	bool GoToTheShot();
@@ -3015,6 +3060,39 @@ public:
 	FVector LeaptFromThisCast = FVector::ZeroVector;
 	FVector LeaptToThisCast = FVector::ZeroVector;
 
+	/**
+	 * `buff_press_again_blow_percent_per_second`: "Battle Rage can be used again while it runs: doing so ends it with one
+	 * axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left"
+	 * (Battle Rage's skill enchantment, WAR-AXE-P-6, accepted by the coordinating session 2026-12-19). Flat, in percent,
+	 * asked with the skill's tags. Above nought, a press of the key while the buff runs, made after the key came up
+	 * (`InputPressed`), strikes the nearest living enemy within `PressAgainBlowReachCm` of the caster once, as an
+	 * ordinary hit of the holder's with the skill's tags and its own critical strike chance (as a crow's strike is,
+	 * `CriticalStrikeLanded`), for this many percent of weapon damage times the seconds left on `FinishTimer`, and then
+	 * ends the buff as its time running out would. FREE, AND THE COOLDOWN IS LEFT AS IT WAS: a press while a use runs
+	 * reaches `InputPressed` and not the cooldown (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`, the ruling of
+	 * 2026-12-14). WITH NO ENEMY IN REACH THE PRESS DOES NOTHING and the buff goes on (ruled 2026-12-19). No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* BuffPressAgainBlowPercentPerSecondStat;
+
+	/** The row's "within 4 metres". */
+	static constexpr float PressAgainBlowReachCm = 400.0f;
+
+	/** What `BuffPressAgainBlowPercentPerSecondStat` comes to for this skill: nought with no row. */
+	float PressAgainBlowPercentPerSecond() const;
+
+	/** The enemy this use's press struck, and the percent of weapon damage it was struck for. Read by tests. */
+	TWeakObjectPtr<AActor> PressAgainStruck;
+	float PressAgainBlowPercent = 0.0f;
+
+	/** The key went down again while the buff runs: see `BuffPressAgainBlowPercentPerSecondStat`. */
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/** The key came up: a later press is a second press. Every frame the key is held is a press. */
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
 private:
 	/**
 	 * Move the caster to `Where` as a self buff's blink is made: through enemy bodies when the caster clears them
@@ -3076,6 +3154,9 @@ private:
 	FTimerHandle StaggerBonusTimer;
 
 	void Finish();
+
+	/** Whether this use's key has come up since the cast, so a press is a second press. */
+	bool bKeyReleasedThisUse = false;
 
 	/**
 	 * Lay each entry of the row's `Grants` on the caster, raised by its `buff_potency`: `damage` through
@@ -4116,6 +4197,25 @@ public:
 	 */
 	UPROPERTY()
 	TObjectPtr<ACataclysmMinion> DepartureTrapLeft;
+
+	/**
+	 * `movement_traps_beside_passed_enemies`: "Your Vanishing Trap leaves a blade trap beside every enemy you passed, up
+	 * to 4, not only at your start" (Vanishing Trap's skill enchantment, WAR-DAG-M-6, accepted by the coordinating session
+	 * 2026-12-19). Flat, a count, asked with the skill's tags. Above nought, for a row stating `LeavesTrapAtDeparture=1`,
+	 * the move also leaves its trap (`LeaveTrapAt`, the departure trap's own row) where each enemy stood within the row's
+	 * `DepartureTrapNeedsEnemyWithin` of the line it covered, nearest its start first, at most this many, besides the trap
+	 * at its start. EACH TRAP AN ENEMY SETS OFF STRIKES AS ITS OWN, with no record shared between them: the trap ruling
+	 * of 2026-12-05, which every trap set off on its own follows (`ACataclysmMinion::WentOffTogetherWith`, ruled for this
+	 * row 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* MovementTrapsBesidePassedEnemiesStat;
+
+	/** What `MovementTrapsBesidePassedEnemiesStat` comes to for this skill, rounded down: nought with no row. */
+	int32 TrapsBesidePassedEnemies() const;
+
+	/** The traps the last use left beside the enemies it passed, in the order placed. Emptied as each use begins. */
+	UPROPERTY()
+	TArray<TObjectPtr<ACataclysmMinion>> TrapsLeftBesidePassed;
 
 	/**
 	 * How far a lasting charge has walked, in centimetres. Read by tests.
@@ -5190,9 +5290,54 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	int32 LivingDeployedCount();
 
+	/**
+	 * `deployable_press_again_recalls`: "Pressing Iron Fortress again while it stands picks up its ballistas and sets
+	 * them down where you stand, at full health; its traps stay where they are" (Iron Fortress's skill enchantment,
+	 * WAR-SPR-U-6, the sentence as reworded by the coordinating session 2026-12-19 to keep the owner's rule that traps
+	 * never move, V5g). Flat, 1 to grant, asked with the skill's tags. With it, a use that placed something stays running
+	 * while any gadget this skill has out still stands and its cooldown runs, so a press in that time reaches
+	 * `InputPressed` and not the cooldown (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`, as Wraith Knife's
+	 * use runs while the knife is out). That press, made after the key came up, moves every living gadget this skill has
+	 * out (`Deployed`, `IsGadget`) to a ring of `ACataclysmMinion::GadgetMoveRingRadiusCm` around the user, in placing
+	 * order, the first due east, as every gadget move is laid (`MoveEveryGadgetOf`), and sets each to its full health.
+	 * NOTHING DESTROYED IS REPLACED and nothing new is placed; traps stay. FREE, AND THE COOLDOWN IS LEFT AS IT WAS. The
+	 * use ends when no gadget of this skill stands or when the cooldown is ready, so a press after that is an ordinary
+	 * use. No gameplay attribute.
+	 */
+	static const TCHAR* DeployablePressAgainRecallsStat;
+
+	/** Whether a row gives this skill `DeployablePressAgainRecallsStat`. */
+	bool PressAgainRecalls() const;
+
+	/** How many gadgets the last press again moved. Read by tests. */
+	int32 GadgetsRecalledByThePress = 0;
+
+	/**
+	 * Look whether this use still has anything to recall: ends it when no gadget of this skill stands or its cooldown is
+	 * ready. Run every `RecallCheckSeconds` while the use is kept running. Public so a test can run it.
+	 */
+	void CheckWhatStillStands();
+
+	/** How often a use kept running for `DeployablePressAgainRecallsStat` looks at what stands. */
+	static constexpr float RecallCheckSeconds = 0.25f;
+
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
 private:
 	/** Fixed at activation: what is put down does not follow the cursor. */
 	FVector DeployLocation = FVector::ZeroVector;
+
+	/** Whether this use's key has come up since the use, so a press is a second press. */
+	bool bKeyReleasedThisUse = false;
+
+	/** Runs `CheckWhatStillStands` while the use is kept running. */
+	FTimerHandle RecallCheckTimer;
+
+	/** The living gadgets this skill has out, in placing order. */
+	TArray<ACataclysmMinion*> GadgetsStanding();
 };
 
 /**

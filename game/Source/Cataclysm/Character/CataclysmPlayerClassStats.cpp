@@ -1205,6 +1205,29 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// read by UCataclysmMovementSkill::FissureCm with the skill's tags
 		// (DTH-SPR-M-5, 2026-12-19). No gameplay attribute and no base.
 		TEXT("movement_fissure_metres"),
+		// War delivery batch 3, 2026-12-19, each read with the skill's tags and none a gameplay attribute or with a base.
+		// How many traps a blink leaves beside the enemies it passed, read by
+		// UCataclysmMovementSkill::TrapsBesidePassedEnemies once the move is made: "Your Vanishing Trap leaves a blade trap
+		// beside every enemy you passed, up to 4, not only at your start" (WAR-DAG-M-6).
+		TEXT("movement_traps_beside_passed_enemies"),
+		// Whether a second press of a placing skill recalls its gadgets, read by
+		// UCataclysmDeployableSkill::PressAgainRecalls as the use places and as the key is pressed again: "Pressing Iron
+		// Fortress again while it stands picks up its ballistas and sets them down where you stand, at full health; its
+		// traps stay where they are" (WAR-SPR-U-6, reworded 2026-12-19).
+		TEXT("deployable_press_again_recalls"),
+		// The percent of weapon damage a second press of a running buff strikes for, for each second it had left, read by
+		// UCataclysmSelfBuffSkill::PressAgainBlowPercentPerSecond as the key is pressed again: "Battle Rage can be used
+		// again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon
+		// damage for each second the rage had left" (WAR-AXE-P-6).
+		TEXT("buff_press_again_blow_percent_per_second"),
+		// How far a spin's final hit reaches the enemies the spin struck, in metres, read by
+		// UCataclysmStrikeSkill::FinalHitReachesStruckCm as the spin swings: "Your Annihilator's final hit lands on every
+		// enemy the spin struck, wherever it is within 10 metres, not only those still beside you" (WAR-GAX-U-5).
+		TEXT("strike_final_hit_reaches_struck_metres"),
+		// How far a shot's ground travels away from the user over its life, in metres, read by
+		// UCataclysmProjectileSkill::GroundSweepsForwardCm as the ground is left: "Your Suppressing Fire sweeps forward 8
+		// metres over its 4 seconds" (WAR-XB-P-4).
+		TEXT("ground_sweeps_forward_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

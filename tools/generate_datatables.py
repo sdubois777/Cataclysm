@@ -17416,6 +17416,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
     # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
     "movement_fissure_metres": CodeBuiltStat(above=0.0),
+    # War delivery batch 3, 2026-12-19 (WAR-DAG-M-6, WAR-SPR-U-6, WAR-AXE-P-6, WAR-GAX-U-5, WAR-XB-P-4).
+    "movement_traps_beside_passed_enemies": CodeBuiltStat(above=0.0),
+    "deployable_press_again_recalls": CodeBuiltStat(exactly=1.0),
+    "buff_press_again_blow_percent_per_second": CodeBuiltStat(above=0.0),
+    "strike_final_hit_reaches_struck_metres": CodeBuiltStat(above=0.0),
+    "ground_sweeps_forward_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
