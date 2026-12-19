@@ -645,6 +645,11 @@ STATED_BY_WORD: dict[str, dict[str, float]] = {
     # bleed at triple strength" (WAR-WHP-S-6, 2026-12-14). `MULTIPLYING_WORDS` reads a word as an increase, where
     # "double" is 100, so it cannot state a multiple. The first single figure on the action; one word on one action.
     "apply_status_sized": {"triple": 3.0},
+    # AND "THREE" IS 3 ON `slam_opens_bowls_in_a_line`, a count of bowls, for "Break the World opens three 6 meter
+    # bowls one after another in a line ahead of you" (DEM-HAM-U-4, Demonic's fifth delivery batch, 2026-12-19). The
+    # sentence spells the count as a word; its 6 is the bowls' radius, which the code holds. The first row of the stat;
+    # one word on one stat.
+    "slam_opens_bowls_in_a_line": {"three": 3.0},
 }
 
 #: The label a set bonus's sentence opens with, as in "Plague Doctor (10-Piece
@@ -1348,8 +1353,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 941 OVER 747 SINCE PALE VAULT'S FISSURE OF 2026-12-19
 #: (`tools/apply_pale_vault_fissure_2026_12_19.py`): one row,
 #: `movement_fissure_metres`, built in code the same day.
-AUTHORED_ROWS = 941
-AUTHORED_ENCHANTMENTS = 747
+#: AND 946 OVER 752 SINCE DEMONIC'S FIFTH DELIVERY BATCH OF 2026-12-19
+#: (`tools/apply_code_built_rows_batch8_2026_12_19.py`): one row on each of
+#: Break the World, Blood Pyre, Foul Wake, Backswing and Martyr's Ember, built
+#: in code the same day.
+AUTHORED_ROWS = 946
+AUTHORED_ENCHANTMENTS = 752
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

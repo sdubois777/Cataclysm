@@ -17408,6 +17408,13 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "summon_rises_at_enemies_pin_seconds": CodeBuiltStat(above=0.0),
     "charge_rebounds_metres": CodeBuiltStat(above=0.0),
     "deployable_shoots_weapon_percent": CodeBuiltStat(above=0.0),
+    # The War and Death delivery batch 2, 2026-12-19 (WAR-GAX-M-1, DTH-ALL-A-4, DTH-STF-U-4). WAR-XB-M-1 reuses
+    # `movement_hauls_the_enemy_in`, listed above, and WAR-SPR-M-3 is `shape_max_targets`, one of the skill-shape
+    # stats (#3098), which this list does not hold.
+    "movement_leap_chain_reach_metres": CodeBuiltStat(above=0.0),
+    "movement_leap_chain_leaps": CodeBuiltStat(above=0.0),
+    "aura_stands_around_permanent_minion": CodeBuiltStat(exactly=1.0),
+    "summon_joined_by_a_line_cripple_percent": CodeBuiltStat(above=0.0),
     # Demonic's third delivery batch, 2026-12-18 (DEM-HAM-H-1, DEM-AXE-P-6, DEM-SW-U-5, DEM-WHP-P-6, DEM-STF-P-1).
     "knockback_throws_into_others_percent": CodeBuiltStat(above=0.0),
     "kill_drops_a_cut_seconds": CodeBuiltStat(above=0.0),
@@ -17416,6 +17423,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
     # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
     "movement_fissure_metres": CodeBuiltStat(above=0.0),
+    # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
+    "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
+    "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
+    "blink_leaves_a_decoy_seconds": CodeBuiltStat(above=0.0),
+    "hold_cuts_melee_attackers_percent": CodeBuiltStat(above=0.0),
+    "store_spend_strikes_nearest_other_metres": CodeBuiltStat(above=0.0),
     # Demonic's fourth delivery batch, 2026-12-19 (DEM-SW-S-6, DEM-DAG-H-2, DEM-DAG-U-1, DEM-GAX-P-5, DEM-STF-U-5).
     "consume_spread_cone_metres": CodeBuiltStat(above=0.0),
     "rear_hit_moves_behind_next_metres": CodeBuiltStat(above=0.0),

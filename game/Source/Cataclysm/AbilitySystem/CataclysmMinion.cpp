@@ -2132,6 +2132,11 @@ void ACataclysmMinion::AttackOnce()
 
 void ACataclysmMinion::AttackTarget(AActor* Target)
 {
+	// FOUL WAKE'S DECOY ATTACKS NOTHING (DEM-WND-M-1, 2026-12-19): it stands and is attacked; its burst is its skill's.
+	if (bIsFoulWakeDecoy)
+	{
+		return;
+	}
 	// A SCRAP TRAP DEALS NOTHING BUT ITS ONE SHOT (V5b1): its controller would otherwise swing it as the gadget it was.
 	if (bIsScrapTrap && !bScrapTrapFiring)
 	{
@@ -3524,6 +3529,49 @@ const TCHAR* ACataclysmMinion::WarhoundSecondsStat = TEXT("warhound_seconds");
 const TCHAR* ACataclysmMinion::WarhoundArmourPercentStat = TEXT("warhound_percent_of_armor");
 const TCHAR* ACataclysmMinion::WarhoundTauntSecondsStat = TEXT("warhound_taunt_seconds");
 const TCHAR* ACataclysmMinion::WarhoundTypeName = TEXT("Warhound");
+
+const TCHAR* ACataclysmMinion::FoulWakeDecoyTypeName = TEXT("FoulWakeDecoy");
+
+ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const FVector& Where, float Seconds,
+														float TauntRadiusCm, float TauntEverySeconds)
+{
+	if (!IsValid(Summoner) || UCataclysmSkillEffects::IsDead(Summoner) || Seconds <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// AND THE POOL MUST HOLD ITS RESERVE, as for every minion (ruled 2026-12-19): when it cannot, no decoy is left.
+	const FGameplayTagContainer Tags = TagsOfType(FoulWakeDecoyTypeName);
+	const float Reserve = UCataclysmCommand::ReserveFor(Summoner, FoulWakeDecoyFervourReserve, Tags);
+	if (!UCataclysmCommand::HasRoomToReserve(Summoner, Reserve))
+	{
+		UE_LOG(LogCataclysm, Verbose,
+			TEXT("%s has no room in its pool for Foul Wake's decoy reserving %.0f Fervour, so none was left."),
+			*Summoner->GetName(), Reserve);
+		return nullptr;
+	}
+
+	// A LITTLE LONGER THAN ITS SECONDS, so its own lifetime never takes it before the burst that removes it.
+	ACataclysmMinion* Made = Spawn(Summoner, Where, Seconds + 1.0f, /*bBurns=*/false, FString(FoulWakeDecoyTypeName));
+	if (!Made)
+	{
+		return nullptr;
+	}
+	Made->bIsFoulWakeDecoy = true;
+
+	// ITS 300, NOT RAISED BY LEVEL OR BY `minion_health`, which `Spawn` applies. Maximum first, then current, as `Spawn`
+	// sets health and says why.
+	if (Made->AbilitySystemComponent)
+	{
+		Made->AbilitySystemComponent->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(),
+															  FoulWakeDecoyHealth);
+		Made->AbilitySystemComponent->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+															  FoulWakeDecoyHealth);
+	}
+	UCataclysmCommand::HoldReserve(Summoner, Made, Reserve);
+	Made->BeginTaunting(TauntRadiusCm, TauntEverySeconds);
+	return Made;
+}
 
 /**
  * Pins the roll `RollForWarhoundOnHitTaken` makes against its chance, 0 to 100, for tests. Negative, the default, rolls

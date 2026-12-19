@@ -13228,6 +13228,118 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`, read by `UCataclysmMovementSkill::
+	 * LeapChainReachCm` and `LeapChainLeaps` through `WornRowStat` with the skill's tags after a leap lands. Savage Leap's
+	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19. Nought with nothing granted; granted 8 and 2 on lines requiring
+	 * `Slot.Movement`, 800 cm and 2 leaps, and the leap leaps on; nought for the same skill as a charge, and nought once
+	 * retagged off that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s.
+	 */
+	void ProbeMovementLeapChain(FAutomationTestBase& Test, bool bReach)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Leap; Range=10; Radius=5"),
+			TEXT("Type.AOE.PointBlank, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		const auto Read = [Skill, bReach]()
+		{
+			return bReach ? Skill->LeapChainReachCm() : static_cast<float>(Skill->LeapChainLeaps());
+		};
+		Test.TestEqual(TEXT("nothing granted: no chain"), Read(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor,
+						   bReach ? UCataclysmMovementSkill::MovementLeapChainReachMetresStat
+								  : UCataclysmMovementSkill::MovementLeapChainLeapsStat,
+						   bReach ? 8.0f : 2.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(bReach ? TEXT("movement_leap_chain_reach_metres is read: 8 granted gives 800 cm")
+							  : TEXT("movement_leap_chain_leaps is read: 2 granted gives 2"),
+					   Read(), bReach ? 800.0f : 2.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank"));
+		Test.TestEqual(TEXT("and the same leap retagged off the movement slot gives nought"), Read(), 0.0f, 0.01f);
+	}
+
+	void ProbeMovementLeapChainReachMetres(FAutomationTestBase& Test)
+	{
+		ProbeMovementLeapChain(Test, /*bReach=*/true);
+	}
+
+	void ProbeMovementLeapChainLeaps(FAutomationTestBase& Test)
+	{
+		ProbeMovementLeapChain(Test, /*bReach=*/false);
+	}
+
+	/**
+	 * `aura_stands_around_permanent_minion`, read by `UCataclysmAuraSkill::StandsAroundAPermanentMinion` with the skill's
+	 * tags as the ring chooses its centre. Pall of Ending's skill enchantment, DTH-ALL-A-4, accepted 2026-12-19. False
+	 * with nothing granted; granted 1 on a line requiring `Slot.Aura`, true; false once retagged off that slot. Where the
+	 * ring stands is `Cataclysm.WarDeathDeliveryTwo.PallOfEnding`'s.
+	 */
+	void ProbeAuraStandsAroundPermanentMinion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmAuraSkill* Skill = ImpSnareReapingSkillOn<UCataclysmAuraSkill>(
+			Holder, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("Type.AOE.Aura, Slot.Aura"));
+		if (!Test.TestNotNull(TEXT("an aura"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the ring stands around its caster"), Skill->StandsAroundAPermanentMinion());
+		GrantFlatRequiring(Holder.Actor, UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat, 1.0f,
+						   TEXT("Slot.Aura"));
+		Test.TestTrue(TEXT("aura_stands_around_permanent_minion is read: 1 granted gives true"),
+					  Skill->StandsAroundAPermanentMinion());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.Aura"));
+		Test.TestFalse(TEXT("and the same aura retagged off the aura slot gives false"),
+					   Skill->StandsAroundAPermanentMinion());
+	}
+
+	/**
+	 * `summon_joined_by_a_line_cripple_percent`, read by `UCataclysmSummonSkill::JoinedByALineCripplePercent` with the
+	 * skill's tags as the use raises. Bone Choir's skill enchantment, DTH-STF-U-4, accepted 2026-12-19. Nought with
+	 * nothing granted; granted 40 on a line requiring `Slot.Ultimate`, 40; nought once retagged off that slot. Where the
+	 * mages rise and what the line does is `Cataclysm.WarDeathDeliveryTwo.BoneChoir`'s.
+	 */
+	void ProbeSummonJoinedByALineCripplePercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Range=12; Count=2; Radius=5; Minions=SkeletalMage:2"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is joined"), Skill->JoinedByALineCripplePercent(), 0.0f, 0.0001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSummonSkill::SummonJoinedByALineCripplePercentStat, 40.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("summon_joined_by_a_line_cripple_percent is read: 40 granted gives 40"),
+					   Skill->JoinedByALineCripplePercent(), 40.0f, 0.0001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->JoinedByALineCripplePercent(), 0.0f, 0.0001f);
+	}
+
+	/**
 	 * `projectile_rack_follows_aim_metres_per_second` and `projectile_rack_bursts_twice_percent`, read by
 	 * `UCataclysmProjectileSkill::RackFollowsAimCmPerSecondWithRows` and `RackBurstsTwicePercentWithRows` with the skill's
 	 * tags at each throw of a scattered rack. Artillery Barrage's skill enchantments, WAR-XB-U-1 and WAR-XB-U-3, approved
@@ -15149,6 +15261,146 @@ namespace CataclysmStatExemptionTest
 		Test.TestTrue(TEXT("quarry_brings_commanded is read: 1 granted brings them"), Skill->BringsCommandedWithRows());
 		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Debuff"));
 		Test.TestFalse(TEXT("and the same skill retagged off the support slot does not"), Skill->BringsCommandedWithRows());
+	}
+
+	/**
+	 * `slam_opens_bowls_in_a_line`, read by `UCataclysmStrikeSkill::BowlsInALineWithRows` with the skill's tags as the
+	 * swing connects. Break the World's skill enchantment, DEM-HAM-U-4, accepted 2026-12-19. Nought with nothing granted;
+	 * granted 3 on a line requiring `Slot.Ultimate`, 3; nought once retagged off that slot. What the bowls then do is
+	 * `Cataclysm.DemonicDeliveryB5.BreakTheWorld`'s.
+	 */
+	void ProbeSlamOpensBowlsInALine(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=12; Angle=360; Burn=1; ForcedMovement=Knockdown; Terrain=Pit; TerrainSize=12; TerrainDuration=12"), TEXT("Type.Strike, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no bowls"), Skill->BowlsInALineWithRows(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::SlamOpensBowlsInALineStat, 3.0f, TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("slam_opens_bowls_in_a_line is read: 3 granted gives 3"), Skill->BowlsInALineWithRows(), 3);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"), Skill->BowlsInALineWithRows(), 0);
+	}
+
+	/**
+	 * `impact_erupts_again_percent`, read by `UCataclysmProjectileSkill::EruptsAgainPercentWithRows` with the skill's tags
+	 * where a shot leaves its ground. Blood Pyre's skill enchantment, DEM-FST-S-5, accepted 2026-12-19. Nought with
+	 * nothing granted; granted 50 on a line requiring `Slot.Special`, 50; nought once retagged off that slot. What the
+	 * eruptions then strike is `Cataclysm.DemonicDeliveryB5.BloodPyre`'s.
+	 */
+	void ProbeImpactEruptsAgainPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=12; Radius=3; Speed=1400; LandsAtAim=1; Burn=1; GroundRadius=3; GroundDuration=8; GroundPercent=12.5; HealthCostPercent=8; OwnGroundRegenPercent=200"), TEXT("Type.Projectile, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no eruption"), Skill->EruptsAgainPercentWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ImpactEruptsAgainPercentStat, 50.0f, TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("impact_erupts_again_percent is read: 50 granted gives 50"), Skill->EruptsAgainPercentWithRows(), 50.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"), Skill->EruptsAgainPercentWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `blink_leaves_a_decoy_seconds`, read by `UCataclysmMovementSkill::DecoySecondsWithRows` with the skill's tags after
+	 * a blink's move. Foul Wake's skill enchantment, DEM-WND-M-1, accepted 2026-12-19. Nought with nothing granted;
+	 * granted 3 on a line requiring `Slot.Movement`, 3; nought once retagged off that slot. The decoy itself is
+	 * `Cataclysm.DemonicDeliveryB5.FoulWake`'s.
+	 */
+	void ProbeBlinkLeavesADecoySeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Blink; Range=8; Radius=3.5; Burn=1; GroundRadius=3.5; GroundDuration=6; GroundPercent=16.7; Effect=Shred"), TEXT("Type.Spell, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no decoy"), Skill->DecoySecondsWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat, 3.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("blink_leaves_a_decoy_seconds is read: 3 granted gives 3"), Skill->DecoySecondsWithRows(), 3.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestEqual(TEXT("and the same skill retagged off the movement slot gives nought"), Skill->DecoySecondsWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `hold_cuts_melee_attackers_percent`, read by `UCataclysmStrikeSkill::CutsMeleeAttackersPercentWithRows` with the
+	 * skill's tags at a blow taken while the swing is held. Backswing's skill enchantment, DEM-GS-H-5, accepted
+	 * 2026-12-19. Nought with nothing granted; granted 30 on a line requiring `Slot.Heavy`, 30; nought once retagged off
+	 * that slot. The cut itself is `Cataclysm.DemonicDeliveryB5.Backswing`'s.
+	 */
+	void ProbeHoldCutsMeleeAttackersPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4.5; Angle=140; Burn=1; ChargeTime=2; MinDamagePercent=191; MaxDamagePercent=382; ChargeBreaksOn=Stagger"), TEXT("Type.Strike, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no cut"), Skill->CutsMeleeAttackersPercentWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::HoldCutsMeleeAttackersPercentStat, 30.0f, TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("hold_cuts_melee_attackers_percent is read: 30 granted gives 30"), Skill->CutsMeleeAttackersPercentWithRows(), 30.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Strike"));
+		Test.TestEqual(TEXT("and the same skill retagged off the heavy slot gives nought"), Skill->CutsMeleeAttackersPercentWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `store_spend_strikes_nearest_other_metres`, read by `UCataclysmSelfBuffSkill::SpendStrikesNearestOtherCmWithRows`
+	 * with the skill's tags at each spend of the store. Martyr's Ember's skill enchantment, DEM-FST-P-3, accepted
+	 * 2026-12-19. Nought with nothing granted; granted 4 on a line requiring `Slot.Support`, 400 cm; nought once retagged
+	 * off that slot. The echo itself is `Cataclysm.DemonicDeliveryB5.MartyrsEmber`'s.
+	 */
+	void ProbeStoreSpendStrikesNearestOtherMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10; StoresFromHitTaken=40; StoreCapPercent=200; StoreSpentPerHit=50"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("the skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no echo"), Skill->SpendStrikesNearestOtherCmWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::StoreSpendStrikesNearestOtherMetresStat, 4.0f, TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("store_spend_strikes_nearest_other_metres is read: 4 granted gives 400 cm"), Skill->SpendStrikesNearestOtherCmWithRows(), 400.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"), Skill->SpendStrikesNearestOtherCmWithRows(), 0.0f, 0.01f);
 	}
 
 	/**
@@ -21527,6 +21779,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("summon_rises_at_enemies_pin_seconds"), &ProbeSummonRisesAtEnemiesPinSeconds},
 			{TEXT("charge_rebounds_metres"), &ProbeChargeReboundsMetres},
 			{TEXT("deployable_shoots_weapon_percent"), &ProbeDeployableShootsWeaponPercent},
+			{TEXT("movement_leap_chain_reach_metres"), &ProbeMovementLeapChainReachMetres},
+			{TEXT("movement_leap_chain_leaps"), &ProbeMovementLeapChainLeaps},
+			{TEXT("aura_stands_around_permanent_minion"), &ProbeAuraStandsAroundPermanentMinion},
+			{TEXT("summon_joined_by_a_line_cripple_percent"), &ProbeSummonJoinedByALineCripplePercent},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
 			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},
@@ -21649,6 +21905,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("consumed_into_one_enemy"), &ProbeConsumedIntoOneEnemy},
 			{TEXT("buff_catches_projectiles_metres"), &ProbeBuffCatchesProjectilesMetres},
 			{TEXT("quarry_brings_commanded"), &ProbeQuarryBringsCommanded},
+			{TEXT("slam_opens_bowls_in_a_line"), &ProbeSlamOpensBowlsInALine},
+			{TEXT("impact_erupts_again_percent"), &ProbeImpactEruptsAgainPercent},
+			{TEXT("blink_leaves_a_decoy_seconds"), &ProbeBlinkLeavesADecoySeconds},
+			{TEXT("hold_cuts_melee_attackers_percent"), &ProbeHoldCutsMeleeAttackersPercent},
+			{TEXT("store_spend_strikes_nearest_other_metres"), &ProbeStoreSpendStrikesNearestOtherMetres},
 			{TEXT("consume_spread_cone_metres"), &ProbeConsumeSpreadConeMetres},
 			{TEXT("rear_hit_moves_behind_next_metres"), &ProbeRearHitMovesBehindNextMetres},
 			{TEXT("flicker_arrives_nearest_aim"), &ProbeFlickerArrivesNearestAim},

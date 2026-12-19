@@ -115,6 +115,258 @@ set-up assert. The predictions are re-registered before the window, now that the
 
 ---
 
+## 2026-12-19 — Demonic skill enchantments, the fifth delivery batch: Break the World opens three bowls in a line, Blood Pyre erupts again instead of leaving a pyre, Foul Wake leaves a decoy that enemies attack, Backswing cuts melee attackers while held, and Martyr's Ember's spend also strikes the nearest other enemy; built in code, with their workbook rows
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `92be83ce3`**: batch 5's 32 tests pass, the three guard proofs below each failed
+  exactly their predicted test, and the whole run was 7967 of 7967. The figures are at the end of this entry.
+- **A rule for every delivery, ruled by the coordinating session on 2026-12-19: repeats in time are not copies in
+  space.** A delivery that strikes again at the SAME place on a timer is a frequency effect: each strike hits whatever
+  is there, as persistent ground does (Blood Pyre's eruptions). Copies at DIFFERENT places in one use are instances: an
+  enemy is struck once per use unless the skill can shotgun (Break the World's three bowls, even one after another).
+  This states in words what Artillery Barrage's second burst (WAR-XB-U-3) already does in code: it strikes every enemy
+  then within its radius, an enemy the first burst struck included.
+- **Blood Pyre's heal to its owner goes with its pyre.** The pyre healed its owner (`OwnGroundRegenPercent=200`); the
+  sentence says the skill leaves no pyre, so there is no heal. Accepted by the coordinating session, 2026-12-19.
+- **Foul Wake's decoy reserves Fervour, as a seventh kind in the design document's table.** Ruled by the coordinating
+  session, 2026-12-19: the owner's rule of 2026-11-20 is that every minion, gadget and trap reserves Fervour, and a
+  stated exception is still one players would have to learn. If Fervour is short, the blink still happens and no decoy
+  is left, as any summon refused for Fervour: the escape is never refused. **The 5 it reserves is a judgement**, the
+  skill trap's and the Effigy's figure, for a decoy that stands 3 seconds; the coordinating session accepted it.
+- **Backswing's cut stays beside retaliation.** Ruled by the coordinating session, 2026-12-19: the generic retaliation
+  stat is a gear and passive affix, not a skill enchantment, and Backswing's cut grows from its own hold, as a share of
+  the damage it has gathered. A Demonic build meets at most one "hit back when struck" skill enchantment: Martyr's
+  Ember's retaliation row (DEM-FST-P-6) was swapped for its chain row for that reason.
+- **Three shapes have no close shipped precedent**: bowls opening one after another along a line, repeated eruptions
+  at one spot, and a store's spend that also strikes the nearest other enemy. Table below.
+
+**What this is.** The fifth batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 and
+2026-12-18. Each is for a Demonic skill with no enchantment built. Proposed by the building session and accepted by the
+coordinating session on 2026-12-19, under its family ruling of that day, for the owner to review: a delivery shape may recur when it grows from a
+different skill's own action on a different element, and is a repeat when a build of the same element would meet it
+twice. Kept although a built row of another element has the same shape: Break the World's bowls (War's Thrown Axe lands 3 times, WAR-AXE-S-4),
+Blood Pyre's eruptions (War's Artillery Barrage bursts twice, WAR-XB-U-3), Foul Wake's decoy (Death's Effigy, Shallow
+Graves and Barrow Guard, and War's Warcry and its cone row, taunt), Martyr's Ember's echo (War's Entangle and Bladestorm
+reach the nearest other). Set aside as Demonic repeats: Backswing's timed full circle (DEM-GS-H-4; The Whole Weight and
+Quench strike full circles), Vesselstep bringing the army (DEM-STF-M-4; Quarry), Slipstream's after-image (DEM-DAG-P-1;
+Echo).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch8_2026_12_19.py`.
+
+| Pool ID | Sentence, verbatim | Stat | Value |
+|---|---|---|---|
+| DEM-HAM-U-4 | Break the World opens three 6 meter bowls one after another in a line ahead of you | `slam_opens_bowls_in_a_line` | 3 |
+| DEM-FST-S-5 | Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each | `impact_erupts_again_percent` | 50 |
+| DEM-WND-M-1 | Foul Wake leaves a burning after-image at your start that every enemy within 8 meters attacks for 3 seconds, then it bursts for 80% weapon damage | `blink_leaves_a_decoy_seconds` | 3 |
+| DEM-GS-H-5 | While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage gathered so far, and the hold goes on | `hold_cuts_melee_attackers_percent` | 30 |
+| DEM-FST-P-3 | Each hit that spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount | `store_spend_strikes_nearest_other_metres` | 4 |
+
+**What each row does.** "Ruled" means the coordinating session ruled it on 2026-12-19; "judgement" means the building
+session chose it.
+
+- **Three bowls (DEM-HAM-U-4).** As the slam connects, a 6 metre pit opens 6 metres ahead, then one 18 metres ahead 0.5
+  seconds later and one 30 metres ahead 0.5 seconds after that; each strikes with the skill's full blow every enemy in
+  it. Ruled: once per enemy per use unless the skill can shotgun, so an enemy in two bowls is struck by the first; and
+  the three bowls of one use count as one area for `only_one_persistent_area`, so all three stay. Judgements: the
+  spacing (the bowls touch), the 0.5 seconds (the pit's own sweep), full damage each; the centres are not scaled by
+  area of effect, the radius is.
+- **Eruptions instead of a pyre (DEM-FST-S-5).** The impact leaves no ground. 1, 2 and 3 seconds after it, the impact
+  point erupts for 50% of the skill's own percent on every enemy then within its radius, laying the skill's named
+  effects. Ruled: each eruption strikes whatever is there. With several shots, each point erupts for itself, and an
+  enemy is struck by one shot's eruptions only unless the skill can shotgun (copies in space). Health is paid once.
+- **A decoy at the start (DEM-WND-M-1).** As the user blinks away, a burning decoy is left where they stood. For 3 seconds
+  it taunts every enemy within 8 metres once a second (`BeginTaunting`, which already refuses bosses and enemies
+  immune to taunt), then bursts for 80% weapon damage on every enemy within the skill's 3.5 metres times the area
+  multiplier, and is gone. Ruled: it bursts when killed early; the burst radius; it reserves Fervour, released when it
+  bursts or dies. Judgements: 300 health, not raised by level. **Its own minion type, `FoulWakeDecoy`**, ruled by the
+  coordinating session on 2026-12-19, because anything the player or a log names must say what it is: it was first
+  made from the Effigy's row with the gadget tags taken off in code, and so was named an Effigy. Its row
+  (`tools/apply_foul_wake_decoy_type_2026_12_19.py`) is the Effigy's but for its name, nothing per level, and its tags,
+  `Type.Minion, Minion.Machine` with no `Type.Deployable` or `Type.Gadget`, so no count of the player's devices sees
+  it.
+- **The 2026-09-25 rule on Machines is amended, not excepted.** Ruled by the coordinating session on 2026-12-19, verbatim:
+  "a Machine is a minion with no body of flesh: every placed device (Type.Deployable) and every decoy a skill leaves
+  (FoulWakeDecoy today)". The rule had been "a Machine exactly when Type.Deployable". The decoy is a Machine because
+  the game keeps machines out of six things that would otherwise reach it: own-minion detonations
+  (`CataclysmDetonation.cpp` and the skill template's detonation of the caster's minions), remains on death
+  (`CataclysmRemains.cpp`), commanded strikes (`CataclysmCommand.cpp`), A Second Self's choice of followers, the Horde
+  Ascendant's copies, and rows that count other minions near a minion. So a burning after-image is not detonated, leaves
+  no remains and takes no commands, as with every non-living minion; what differs is in data, not in play. It is not
+  `Type.Deployable` because it is not placed, and so no device count sees it. `test_a_machine_minion_is_a_deployable.py`
+  and `test_minion_stat_blocks.py` name the decoys a skill leaves, and a test checks each is still needed.
+- **Melee attackers cut while holding (DEM-GS-H-5).** While Backswing is held, each blow that reaches the user in melee
+  from a living enemy is answered at once with one hit on that enemy of 30% of the damage the hold has gathered so far,
+  and the hold goes on. Ranged blows and damage over time are not answered; a blow a cut provokes is not cut again.
+  Judgement: an enemy is cut every time it strikes, since each cut answers a different blow.
+- **The spend's echo (DEM-FST-P-3).** Each time Martyr's Ember spends its store on a hit, the nearest other living enemy
+  within 4 metres of the struck one takes the same amount. Ruled: the echo skips any enemy already struck in that use,
+  directly or by an earlier echo, unless the skill can shotgun; with none left, there is no echo. The echo never spends
+  the store. Judgements: the 4 metres are measured from the struck enemy; "use" is the spending skill's use.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through a research agent. Diablo 4, Last Epoch, Grim
+Dawn and Torchlight Infinite were not read.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| Bowls in a line (Break the World) | `poedb.tw/us/Tectonic_Slam` | "unleashing a fiery fissure in front of you, dealing area damage and randomly releasing a number of smaller fissures branching off from it." |
+| Repeated strikes from one cast (Blood Pyre) | `us.diablo3.blizzard.com/en-us/class/wizard/active/meteor` | Meteor Shower: "Unleash a volley of 7 small Meteors that each strike for 277% weapon damage as Fire." A volley, not one spot again |
+| A decoy that explodes (Foul Wake) | `us.diablo3.blizzard.com/en-us/class/wizard/active/mirror-image` | Mocking Demise: "When a Mirror Image is destroyed, it explodes, dealing 309% weapon damage as Arcane" |
+| Decoys from a blink (Foul Wake) | `us.diablo3.blizzard.com/en-us/class/wizard/active/teleport` | Fracture: "Summon 2 decoys for 6 seconds after teleporting." |
+| Stored damage returned (Backswing) | `poedb.tw/us/Molten_Shell` | "the skill deals reflected damage to enemies around you based on the total damage that was taken from the buff." |
+| Attackers struck back (Backswing) | `us.diablo3.blizzard.com/en-us/class/monk/active/mantra-of-retribution` | "...deal 101% of your weapon damage as Holy to attackers when blocking, dodging or getting hit." |
+| A hit that reaches another enemy (Martyr's Ember) | `poedb.tw/us/Chain_Support` | "causes any projectile created by the linked skill to chain when they hit an enemy." No store |
+
+**What the research settles and what it does not.** A decoy that enemies attack and that explodes, decoys left by a
+blink, and attackers struck back are in shipped games. Bowls opening in sequence along a line, a cast that strikes the
+same spot again each second instead of leaving ground, a hold that answers each melee blow from what it has gathered,
+and a stored-damage spend that also reaches the nearest other enemy are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB5.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | The bowls' once-per-use test lets every enemy through: `bShotguns` becomes `true` | `AnEnemyInTwoBowlsIsStruckOnce` |
+| P2 | Backswing answers blows that are not melee: `!bWasMelee` becomes `false` | `ARangedBlowOrADamageOverTimeTickWhileHoldingCutsNothing` |
+| P3 | Martyr's echo ignores the use's struck enemies: `!bShotguns` becomes `false` | `OneWideHitOnTwoEnemiesEchoesOntoNeither` |
+
+**What the window measured**, on `92be83ce3` at `C:/de5`, under the coordinating session's lock grant:
+
+| Step | Printed |
+|---|---|
+| The three DataTable assets, `run_editor_python.py generate_datatable_assets.py` | exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and `DT_MinionTypes` changed; `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB5.` | 32 performed, 32 succeeded, 0 failed |
+| `Cataclysm.StatExemption.`, `Cataclysm.LearnedEnchantments.`, `Cataclysm.KindReserves.` | 37/37, 12/12 (the 509 included), 14/14 |
+| `Cataclysm.SkillEnchantmentRoll.` | 11/12 with the one registered failure, then 12/12 after the seven moved pairs were re-recorded **from the run, not predicted** |
+| P1, P2, P3 | each PROVED with only its predicted test failing, restored 32/32. P2 took two attempts: the first restored run's log ended before its 32nd test finished, with no count and no crash report |
+| Whole run | 7967 performed, 7967 succeeded, 0 failed; test saves 1464 written and deleted, 0 left behind |
+| Whole Python suite, on `92be83ce3` | 12865 passed, 12 skipped; JUnit 12877 tests, 0 failures, 0 errors, 12 skipped |
+
+The first window stopped on two Backswing tests: the test's user, a spawned character with an AI controller and 100
+attack damage, attacked the enemy behind it while the clock ran. `UserAt` now detaches the user's controller, and the
+answering test checks the striker loses exactly the answer.
+
+---
+
+## 2026-12-19 — War and Death skill enchantments, the second delivery batch: Savage Leap leaps on from enemy to enemy, Grapple pulls the enemy to you, Cavalry Charge carries three, Pall of Ending stands around a permanent minion, and Bone Choir's mages are joined by a crippling line; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on 15df3d6e1, before development 7768955f5 (Pale
+  Vault) was merged in; the merge touched no file this entry's code reads except the four stat lists, and was not
+  compiled again.** The first narrow run (`Cataclysm.WarDeathDeliveryTwo.+Cataclysm.StatExemption.`) failed 2 of 42,
+  both faults of the tests: the user body's own brain struck enemy A while the clock ran, and Grapple's test assumed a
+  clear path where an enemy stood between (the pull stops at that body, now ruled). The tests now stop the user's
+  brain and give Grapple a lane of each. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Savage Leap
+  leaps only to an enemy no slam struck, (b) Pall of Ending chooses a permanent minion and (c) Bone Choir's line
+  Cripples, each PROVED, each failing only the row's own test with the break in; the whole run 7936 of 7936, 1464 test
+  saves written and deleted, 0 left behind. Grapple and Cavalry Charge have no proof, under the owner's limit of three
+  per change; Cavalry Charge has no code to break.
+- **Nobody has played it.**
+- **Two of the five shapes have a shipped precedent the research found and three do not.** Pulling an enemy to you and
+  a line between a caster's summoned things that harms enemies touching it are in Diablo III. A leap that goes on to
+  more enemies, a charge that carries several enemies, and an aura that stands around a minion were found in no page
+  read, and are this game's own. One page could not be read: Last Epoch's Dread Shade guide (Maxroll 404, Icy Veins
+  403).
+- **Cavalry Charge's row needs no code.** The existing `shape_max_targets` already raises a movement skill's target
+  count (#3098), and the test shows a flat 2 makes the charge strike three enemies and carry all three.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19", or "DATA ONLY" for Cavalry Charge.
+
+**What this is.** The second batch of War and Death skill enchantments that change how a skill is delivered, under the
+owner's instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic")
+and 2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for skills with no built enchantment, checked against every built row for a repeat in the same element; the
+coordinating session accepted all five on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row
+by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-GAX-M-1 | After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps` | 8 and 2 | `Item.Weapon.Greataxe, Element.War, Slot.Movement` | 1 |
+| WAR-XB-M-1 | Aimed at an enemy, your Grapple pulls the enemy to you instead, and the trip mine is left where it stood | `movement_hauls_the_enemy_in` (Reel's, DEM-WHP-M-1) | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Movement` | 3 |
+| WAR-SPR-M-3 | Your Cavalry Charge impales up to 3 enemies and carries them all | `shape_max_targets` | 2 | `Item.Weapon.Spear, Element.War, Slot.Movement` | 2 |
+| DTH-ALL-A-4 | Your Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider | `aura_stands_around_permanent_minion`, and `area_of_effect` increased on the same row | 1, and 30-50 | `Element.Death, Slot.Aura` (every weapon's aura, so no weapon tag) | 2 |
+| DTH-STF-U-4 | Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | `summon_joined_by_a_line_cripple_percent` | 40 | `Item.Weapon.Staff, Element.Death, Slot.Ultimate` | 2 |
+
+Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every new stat adds when two rows give it, and
+`aura_stands_around_permanent_minion` is a yes when above nought. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it.
+
+- **A leap that leaps on (WAR-GAX-M-1).** After the landing's slam, the leap goes on to the nearest living enemy within
+  the row's metres of where the caster stands that no slam of the use has struck (ruled), lands beside it, and slams the
+  skill's own radius there; it stops after the row's number of leaps or when no such enemy is in reach, and with none in
+  reach the landing stands as it does without the row (ruled). Each later slam is 70% of the first slam's figure, not
+  compounding (ruled). A slam leaves out what an earlier slam of the use struck unless the skill holds `can_shotgun`.
+  **A leap never goes to the enemy just slammed, which the caster stands at** (overruled 2026-12-19: "leaps again"
+  is a leap). The building session first read the ruling literally, so that with `can_shotgun` each leap went to the
+  nearest enemy at all, usually the one just slammed, and one enemy took 100% + 70% + 70%; the coordinating session
+  overruled that. So with `can_shotgun` an enemy an earlier slam struck may be leapt to again, A, B, A, and the one
+  just slammed may not, A, A; without it, only an enemy no slam has struck, as ruled. The one just slammed is the enemy
+  last leapt to, or after the landing the enemy the landing's slam struck nearest the caster. Judgement: a later slam repeats the slam's blow and what it lays (its Bleed, its stagger, its named effects) and not
+  the landing's ground, zones or detonations. Judgement: 0.3 seconds between leaps, shortened by attack speed. While it
+  chains, the caster cannot use another skill, as with Veilstep's chain.
+- **A grapple that pulls (WAR-XB-M-1).** Ruled: reuse Reel's haul rather than write a second one. Aimed at an enemy,
+  the caster stays where they are, the line to the aimed enemy is struck as a charge strikes, and that enemy alone is
+  pulled to the caster; Grapple has no `Drag`, so enemies between are struck and stay. **The pull stops at a body in
+  its way, as every pull does (`CataclysmDisplace`), so with an enemy between, the aimed enemy is pulled up to that
+  enemy and not to the caster's feet** (ruled 2026-12-19: an exception would be one players must discover; the first
+  run showed it: pulled 402 cm, stopping 98 cm from the enemy between). The trip mine is left where the aimed enemy stood before the
+  pull.
+- **A charge that carries three (WAR-SPR-M-3).** Data only, as above. The charge stops at the first body it meets as it
+  does now, and the row's own `Drag` brings every enemy it struck to where it stopped. The coordinating session ruled
+  that Headlong Charge's WAR-AXE-M-1 ("carries the first enemy it hits to the end of the charge") is not built: it is a
+  War repeat of this row.
+- **An aura around a minion (DTH-ALL-A-4).** The ring is centred on the caster's nearest living permanent minion
+  (`UCataclysmNecromancerArmy::IsPermanentMinion`, which counts a taken creature too) for everything it does: the enemies it weakens, the allies it helps,
+  the immunities it shares and the deaths it counts. With no permanent minion it stands around the caster; when its
+  minion dies it moves to the next nearest, or to the caster if there is none (ruled). Judgement: while it has no host
+  it looks for one at every pulse, so a minion raised later takes the ring; while its host lives it does not move to a
+  nearer one. Judgement: the caster carries the aura's More damage only while standing inside the ring. "30%-50% wider"
+  is the row's `area_of_effect` line, which already works. The coordinating session ruled that Grave Muster's
+  DTH-GS-P-1 ("spreads 4 meters around each of your minions") is not built: it is a Death repeat of this row.
+- **Mages joined by a line (DTH-STF-U-4).** The first mage rises at the caster's feet and the rest where the caster
+  aimed; each place has the summon's burst (ruled), and the two bursts are copies in one use, so each enemy is struck
+  once unless the skill holds `can_shotgun` (ruled). Only the first two are placed by the row; a third and later rise
+  where they would without it, which is the aimed point (ruled). Every mage the press raises is joined to the next in
+  the order they rose, one line between each pair (ruled), including what Teeming Grave, Bone Lord or Rise Together add,
+  **except that two which rose at one point are joined by no line, since a line of no length catches nothing** (ruled
+  2026-12-19). A line is the
+  Whip's tether between two minions (`ACataclysmTether::Join`), and at each check, four a second, it Cripples every
+  enemy on it 40% for 2 seconds (ruled: each crossing Cripples), so an enemy that stays on the line stays Crippled. It
+  does not drag and does not burn. **Judgement: 1.5 metres either side of the line**, the width of the charge lines.
+  The line lasts while both mages live; when one dies its lines go and the ends are not rejoined (judgement). So with
+  three mages, two of them at the aimed point, one line joins the mage at the feet to the second, and the third has
+  none.
+
+**Grave Mouth and the generic follow row.** The coordinating session asked whether "Your persistent AOE zones follow
+you as you move" (`zone_follows_owner_percent`) reaches Grave Mouth (DTH-STF-S-2). **It does not, for two reasons**:
+the row requires `Type.AOE.Persistent`, which Grave Mouth's tags do not carry; and the grave is a point the summon
+skill keeps (`UCataclysmSummonSkill::RiftLocation`), not a ground zone, and `ACataclysmGroundZone::FollowItsOwnerAt` is
+the only thing the stat moves. No change in this batch.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A line between summoned things that harms enemies on it (Bone Choir) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry`, rune Chain of Torment | "Create a chain between you and the Sentry and between each Sentry"; enemies touching it take damage each second |
+| Pulling an enemy to you (Grapple) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear`, rune Harpoon | "drag all enemies hit back to you" |
+| A hook the other way (Grapple) | `poedb.tw/us/Chain_Hook` | "pulling you to the enemy hit dealing damage in an area behind them" |
+| Moving to an enemy and striking it (Savage Leap) | `poedb.tw/us/Flicker_Strike` | One teleport a use; "If no specific monster is targeted, one is picked at random." |
+| A leap (Savage Leap) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/leap` | No rune repeats or chains the leap |
+| A charge (Cavalry Charge) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/furious-charge`; `poedb.tw/us/Shield_Charge` | Both knock or push enemies away; neither carries them |
+| An aura placed on a minion (Pall of Ending) | Last Epoch Dread Shade: `maxroll.gg` 404, `icy-veins.com` 403 | Not read |
+
+**What the research settles and what it does not.** Pulling an enemy to you and a harmful line between a caster's
+summoned things are shipped (Diablo III); a Cripple on the line rather than damage, and joining in the order the mages
+rose, are this game's own. Moving to an enemy and striking is shipped as one move a use; leaping on several times with
+a falling share was found in no page read. No charge read carries enemies. Whether a shipped aura can stand on a minion
+was not settled, because the page that would answer it could not be read.
+
+---
+
 ## 2026-12-19 — Touch Off's bursts are its hits: the 8 m area chooses the burning enemies and strikes nothing, each burst deals the skill's 150% to what is within 3 m of a consumed enemy and sets it alight, and an enemy takes one burst a use unless the skill can shotgun
 
 ### SAID FIRST

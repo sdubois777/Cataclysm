@@ -1147,6 +1147,22 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// placing skill's row tags: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second for
 		// 40%-60% weapon damage" (DTH-XB-S-2, accepted 2026-12-18). No gameplay attribute and no base.
 		TEXT("deployable_shoots_weapon_percent"),
+		// How far a landed leap may leap on to the next enemy, in metres, and how many more times, read by
+		// UCataclysmMovementSkill::LeapChainReachCm and LeapChainLeaps through WornRowStat with the skill's tags after
+		// the landing: "After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more
+		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("movement_leap_chain_reach_metres"),
+		TEXT("movement_leap_chain_leaps"),
+		// Whether an aura stands around its caster's nearest permanent minion instead of the caster, read by
+		// UCataclysmAuraSkill::StandsAroundAPermanentMinion with the skill's tags as the ring chooses its centre: "Your
+		// Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider" (DTH-ALL-A-4,
+		// accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("aura_stands_around_permanent_minion"),
+		// How much the line joining a summon's minions Cripples, in percent, read by
+		// UCataclysmSummonSkill::JoinedByALineCripplePercent with the skill's tags as the use raises: "Your Bone Choir
+		// calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy
+		// crossing it 40% for 2 seconds" (DTH-STF-U-4, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("summon_joined_by_a_line_cripple_percent"),
 		// What share of a knocked-back enemy's shoving hit each enemy it is thrown into takes, in percent, read by
 		// UCataclysmSkillTemplate::ThrowsIntoOthersPercent after a landed blow's knockback, with the skill's tags:
 		// "Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is
@@ -1173,6 +1189,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// quarry brings every creature you command to its side at once" (DEM-STF-P-1, accepted 2026-12-18). No gameplay
 		// attribute and no base.
 		TEXT("quarry_brings_commanded"),
+		// How many bowls a slam opens in a line ahead, read by UCataclysmStrikeSkill::BowlsInALineWithRows as the swing
+		// connects, with the skill's tags: "Break the World opens three 6 meter bowls one after another in a line ahead
+		// of you" (DEM-HAM-U-4, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("slam_opens_bowls_in_a_line"),
+		// What share of the skill's figure each eruption of an impact deals, read by
+		// UCataclysmProjectileSkill::EruptsAgainPercentWithRows where a shot leaves its ground, with the skill's tags:
+		// "Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each"
+		// (DEM-FST-S-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("impact_erupts_again_percent"),
+		// How long a blink's decoy stands, in seconds, read by UCataclysmMovementSkill::DecoySecondsWithRows after the
+		// move, with the skill's tags: "Foul Wake leaves a burning after-image at your start that every enemy within 8
+		// meters attacks for 3 seconds, then it bursts for 80% weapon damage" (DEM-WND-M-1, accepted 2026-12-19). No
+		// gameplay attribute and no base.
+		TEXT("blink_leaves_a_decoy_seconds"),
+		// What share of the gathered figure a held swing cuts a melee attacker for, read by
+		// UCataclysmStrikeSkill::CutsMeleeAttackersPercentWithRows at each blow taken while holding, with the skill's
+		// tags: "While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage
+		// gathered so far, and the hold goes on" (DEM-GS-H-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("hold_cuts_melee_attackers_percent"),
+		// How far a store's spend reaches the nearest other enemy, in metres, read by
+		// UCataclysmSelfBuffSkill::SpendStrikesNearestOtherCmWithRows at each spend, with the skill's tags: "Each hit that
+		// spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount"
+		// (DEM-FST-P-3, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("store_spend_strikes_nearest_other_metres"),
 		// How long a consume burst's cone is, in metres, read by UCataclysmSkillTemplate::ConsumeSpreadConeCmWithRows
 		// through BurstIsACone and EnemiesTheConeReaches, with the skill's tags: "Touch Off's bursts are thrown away from
 		// you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle" (DEM-SW-S-6, accepted
