@@ -6,8 +6,16 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
-  Unreal window; their figures go in the pull request, not here.
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on development ede41d302; the pull request has every
+  line printed.** The first build failed (C2666: Thicket's test passed a double to `TestEqual` with float literals;
+  fixed by passing doubles). The whole run performed 7887 tests, 7885 succeeded and 2 failed that were not predicted,
+  both pins that move when benefit rows are added: the learned enchantment list is 502 long, not 498 (four rows), and
+  five golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` land on other benefits, because since d7f3a2808 a
+  row's weight is its band's frequency shared over every row the table holds at that band and the four add two rows
+  at weight 2 and two at weight 3 (the data-only drawbacks batch re-recorded that test for the same cause). Both were
+  re-recorded with the reason beside each, and those two groups re-run, 24 of 24; **the whole run was not repeated.**
+  Guard proofs B2 (Reel's haul), B3 (Compel's choice of creature) and B5 (Molten Cleave's line across its arc) are
+  each PROVED, each failing only its own test; B1, B4 and B6 are not run, under the owner's limit of three per change.
 - **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
   Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
   workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
