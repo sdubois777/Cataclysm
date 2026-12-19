@@ -73368,6 +73368,64 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlaguebearerRaiseKeepsSharesTest,
+	"Cataclysm.DungeonModifierEffects.ACommonRaisedToBeThePlaguebearerKeepsItsPoolShares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlaguebearerRaiseKeepsSharesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A SUCCUBUS THE SCORE BUILT AT COMMON, WOUNDED TO HALF ITS HEALTH AND TWO FIFTHS OF ITS SHIELD, IS THE ONLY CREATURE
+	// OF A WAVE THAT HAS FINISHED ARRIVING, SO THE PLAGUEBEARER IS IT, RAISED TO ELITE: it keeps both shares, as a creature
+	// Volatile Evolution or Blood-Forged Champions raises does (`RaiseKeepingWhatTheFloorSet`; the owner's ruling of
+	// 2026-12-17). `ContinueTheWaveArriving` calls `ChooseThePlaguebearer` during a fight; this calls it as that does,
+	// after the floor's own choice is forgotten. Until 2026-12-19 this raise refilled it. At tier 2, for the reason
+	// `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` gives.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = APlaguebearerFloor(*this, World, Player);
+	if (!Mode
+		|| !TestTrue(TEXT("set-up: the floor carries The Plaguebearer"),
+					 Mode->FloorBrief.Modifiers.Contains(PlaguebearerRow)))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Creature = AScoredCreatureAtRung(World, Mode, FVector(50000.0f, 0.0f, 0.0f),
+															   ECataclysmDungeonCreature::Succubus, 0);
+	if (!TestNotNull(TEXT("a Succubus built at Common"), Creature))
+	{
+		return false;
+	}
+	const float MaxHealthBefore = MaxHealthOf(Creature);
+	WoundCreatureTo(Creature, MaxHealthBefore * 0.5f, MaxShieldOf(Creature) * 0.4f);
+
+	Mode->ForgetThePlaguebearer();
+	Mode->CurrentWave = {Creature};
+	Mode->ChooseThePlaguebearer();
+
+	if (!TestTrue(TEXT("it is the Plaguebearer"), Mode->PlaguebearerOnTheFloor() == Creature)
+		|| !TestEqual(TEXT("raised to the Plaguebearer's rung"), Creature->RarityStep, Effects::PlaguebearerRung))
+	{
+		return false;
+	}
+	KeptItsPoolShares(*this, Creature, 0.5f, 0.4f, MaxHealthBefore, TEXT("a Common raised to be the Plaguebearer"));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRaiseKeepsAMultiplierTest,
 	"Cataclysm.DungeonModifierEffects.ARaisedCreatureKeepsAMultiplierARuleGaveItsStartingHealth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
