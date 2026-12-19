@@ -714,6 +714,8 @@ bool FCataclysmB5BowlStrikesWhenItOpensTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("STRUCK WHEN THE SECOND OPENS"), Break->BowlBlowsStruck, 1);
+	// AT LEAST, NOT EQUAL: Break the World sets alight what it strikes, and a burn tick from this strike may land in the
+	// same step the second bowl opens in, adding to the slam (ruled by the coordinating session, 2026-12-19).
 	TestTrue(FString::Printf(TEXT("for at least the slam's 450%% (%.1f)"), LostBy(Enemy)),
 			 LostBy(Enemy) >= BreakPercent * WeaponDamage / 100.0f - 1.0f);
 	return true;
@@ -844,6 +846,8 @@ bool FCataclysmB5BowlsShotgunTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("TWICE: the first bowl and the second both strike it"), Run.Blows, 2);
+	// AT LEAST, NOT EQUAL: the first bowl set the enemy alight, and `AtSecond` is its loss across the gap between the
+	// bowls, which includes the burn (ruled by the coordinating session, 2026-12-19).
 	TestTrue(FString::Printf(TEXT("the second for at least the slam again (%.1f)"), Run.AtSecond),
 			 Run.AtSecond >= Run.FirstSlam - 1.0f);
 	return true;
@@ -1003,6 +1007,8 @@ bool FCataclysmB5PyreEruptsThreeTimesTest::RunTest(const FString&)
 		const float Lost = LossAtEruption(World, Pyre, Enemy, Count, 2.0f, After);
 		TestEqual(FString::Printf(TEXT("ERUPTION %d COMES A SECOND AFTER THE LAST"), Count), After,
 				  UCataclysmProjectileSkill::EruptionEverySeconds, 0.1f);
+		// AT LEAST, NOT EQUAL: the impact set the enemy alight, and a burn tick may fall in the same twentieth as an
+		// eruption, adding to it (ruled by the coordinating session, 2026-12-19).
 		TestTrue(FString::Printf(TEXT("AND TAKES AT LEAST HALF THE IMPACT'S %.1f (%.1f)"), Impact, Lost),
 				 Lost >= Impact * 0.5f - 0.5f);
 		TestEqual(FString::Printf(TEXT("one blow at eruption %d"), Count), Pyre->EruptionBlowsThisUse, Count);
@@ -1051,6 +1057,8 @@ bool FCataclysmB5PyreStrikesWhatIsThereTest::RunTest(const FString&)
 	RunUntil(World, [Pyre]() { return !Pyre->IsActive(); }, 3.0f);
 	TestEqual(TEXT("THE ERUPTIONS AT 2 AND 3 SECONDS STRIKE IT: two blows"), Pyre->EruptionBlowsThisUse, 2);
 	const float Each = PyrePercent * 0.5f * WeaponDamage / 100.0f;
+	// AT LEAST, NOT EQUAL: each eruption applies Blood Pyre's named effects, so the eruption at 2 seconds sets the enemy
+	// alight and it burns before and after the one at 3 (ruled by the coordinating session, 2026-12-19).
 	TestTrue(FString::Printf(TEXT("for at least %.0f each (%.1f)"), Each, LostBy(Walker)),
 			 LostBy(Walker) >= 2.0f * Each - 1.0f);
 	return true;

@@ -1664,8 +1664,9 @@ public:
 	 * ONLY THE RUNG WHEN THE SCORE CANNOT BUILD THE CREATURE -- a table missing, or a creature with no archetype row,
 	 * which is a floor source or a test's plain creature -- which is what every one of these raises did before.
 	 *
-	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. The two rules that raise a creature during a fight put each
-	 * pool's share back afterwards, as the owner ruled the same day: a creature at 40% health stays at 40%.
+	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. A raise that can happen during a fight goes through
+	 * `RaiseKeepingWhatTheFloorSet`, which puts each pool's share back afterwards, as the owner ruled the same day: a
+	 * creature at 40% health stays at 40%.
 	 */
 	void RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const;
 
@@ -1682,6 +1683,26 @@ public:
 	 * not raised gains nothing.
 	 */
 	void DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const;
+
+	/** The seed `DrawABearersNewModifiers` draws a bearer's modifiers from: see there. Nought for one not on the floor's list. */
+	int32 ABearersModifierSeed(const ACataclysmEnemyCharacter* Bearer) const;
+
+	/**
+	 * A creature raised to `Rung` during play, keeping what the floor had set on it. The three rules that can raise a
+	 * creature during a fight call this: Volatile Evolution, Blood-Forged Champions and the Plaguebearer (a wave that
+	 * finishes arriving chooses it then). In order: read its share of health and of energy shield;
+	 * `RaiseAtItsNewRungsStrength`; `DrawModifiersForRarity(ModifierSeed)`; `PutTheHealthSharesBack`; put both shares
+	 * back on the new maximums; then the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest figures, which the raise
+	 * wrote over. ONE PLACE, so the three cannot drift apart: until 2026-12-19 the Plaguebearer did only the raise and the
+	 * draw, and refilled a hurt Common it raised (the owner's ruling of 2026-12-17: a creature at 40% stays at 40%).
+	 *
+	 * @param ModifierSeed     nought to draw from the creature's identity and the clock; a bearer passes
+	 *                         `ABearersModifierSeed`.
+	 * @param HealthShareKept  when set, the share of health it had and kept, one when it had no ability system.
+	 * @param ShieldShareKept  the same for energy shield.
+	 */
+	void RaiseKeepingWhatTheFloorSet(ACataclysmEnemyCharacter* Creature, int32 Rung, int32 ModifierSeed,
+									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
 
 	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes

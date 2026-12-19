@@ -17,9 +17,12 @@ the old shape without a build.
 The owner, the same day, answered "yes" to building creatures raised in place at their
 new rarity's strength. Six rules raise a creature they did not just spawn, and each called
 `SetRarityStep` alone, which left the creature on its old rung's figures times its new
-rung's ratio. Each now calls `RaiseAtItsNewRungsStrength`. The two that raise a creature
-during a fight keep each pool's share, not its amount (`DungeonGameModePoolSharesOf` and
-`DungeonGameModePutPoolSharesBack`), as the owner ruled.
+rung's ratio. Each now calls `RaiseAtItsNewRungsStrength`. The three that can raise a
+creature during a fight -- Volatile Evolution, Blood-Forged Champions and the Plaguebearer,
+which a wave that finishes arriving chooses -- call `RaiseKeepingWhatTheFloorSet`, which
+calls it and keeps each pool's share, not its amount (`DungeonGameModePoolSharesOf` and
+`DungeonGameModePutPoolSharesBack`), as the owner ruled. Until 2026-12-19 the Plaguebearer
+did not, and two copies of those steps sat in the other two.
 """
 
 from __future__ import annotations
@@ -100,17 +103,20 @@ RAISED_IN_PLACE = (
     "NoteDeathForBloodForgedChampions",
 )
 
-#: The two of them that raise a creature during a fight, which keep each pool's share.
-RAISED_DURING_A_FIGHT = ("StepVolatileEvolution", "NoteDeathForBloodForgedChampions")
+#: The three of them that can raise a creature during a fight, which keep each pool's share.
+RAISED_DURING_A_FIGHT = ("StepVolatileEvolution", "NoteDeathForBloodForgedChampions", "ChooseThePlaguebearer")
+
+#: The one function those three raise through.
+KEEPING = "RaiseKeepingWhatTheFloorSet"
 
 
 @pytest.mark.parametrize("function", RAISED_IN_PLACE)
 def test_a_creature_raised_in_place_is_raised_at_its_new_rungs_strength(function):
     code = _code_of(function)
-    assert re.search(r"\bRaiseAtItsNewRungsStrength\s*\(", code), (
-        f"{function} raises a creature already standing and does not call RaiseAtItsNewRungsStrength. "
-        "The owner, 2026-12-17, ruled a creature raised in place is rebuilt at its new rung's strength; "
-        "SetRarityStep alone leaves it on its old rung's figures.")
+    assert re.search(r"\b(RaiseAtItsNewRungsStrength|RaiseKeepingWhatTheFloorSet)\s*\(", code), (
+        f"{function} raises a creature already standing and calls neither RaiseAtItsNewRungsStrength nor "
+        f"{KEEPING}, which calls it. The owner, 2026-12-17, ruled a creature raised in place is rebuilt at its new "
+        "rung's strength; SetRarityStep alone leaves it on its old rung's figures.")
     assert not re.search(r"->\s*SetRarityStep\s*\(", code), (
         f"{function} sets a rung with SetRarityStep, which leaves the creature on its old rung's figures. "
         "Call RaiseAtItsNewRungsStrength instead.")
@@ -119,15 +125,26 @@ def test_a_creature_raised_in_place_is_raised_at_its_new_rungs_strength(function
 @pytest.mark.parametrize("function", RAISED_DURING_A_FIGHT)
 def test_a_creature_raised_during_a_fight_keeps_each_pools_share(function):
     code = _code_of(function)
-    read = code.find("DungeonGameModePoolSharesOf(")
-    raised = code.find("RaiseAtItsNewRungsStrength(")
-    put = code.find("DungeonGameModePutPoolSharesBack(")
-    assert read >= 0 and put >= 0, (
-        f"{function} does not read the pools' shares and put them back. The owner, 2026-12-17: a creature at "
-        "40% health stays at 40% when its maximum changes.")
-    assert read < raised < put, (
-        f"{function} must read the shares before the raise, which refills both pools, and put them back after "
-        f"it: read at {read}, raised at {raised}, put back at {put}.")
+    assert re.search(rf"\b{KEEPING}\s*\(", code), (
+        f"{function} can raise a creature during a fight and does not call {KEEPING}, which keeps each pool's "
+        "share. The owner, 2026-12-17: a creature at 40% health stays at 40% when its maximum changes.")
+    assert not re.search(r"\bRaiseAtItsNewRungsStrength\s*\(", code), (
+        f"{function} also calls RaiseAtItsNewRungsStrength itself, which refills both pools outside {KEEPING}.")
+
+
+def test_the_raise_that_keeps_what_the_floor_set_does_each_step_in_order():
+    """`RaiseKeepingWhatTheFloorSet` reads the shares, raises, draws, puts the floor rules' health shares back, puts the
+    pool shares back, then the figures the raise wrote over. Each in that order, because each later step reads what the
+    one before it wrote."""
+    code = _code_of(KEEPING)
+    steps = ["DungeonGameModePoolSharesOf(", "RaiseAtItsNewRungsStrength(", "DrawModifiersForRarity(",
+             "PutTheHealthSharesBack(", "DungeonGameModePutPoolSharesBack(", "ApplyVengefulWraithFigures(",
+             "ApplyNothingIsForgottenFigures(", "ApplySoulHarvestFigures("]
+    found = [code.find(step) for step in steps]
+    assert all(at >= 0 for at in found), (
+        f"{KEEPING} is missing a step: " + ", ".join(s for s, at in zip(steps, found, strict=True) if at < 0))
+    assert found == sorted(found), (
+        f"{KEEPING} does its steps out of order: " + ", ".join(f"{s} at {at}" for s, at in zip(steps, found, strict=True)))
 
 
 #: The three raised at a floor's start that drew no modifiers until the owner's "yes" of 2026-12-17.
@@ -137,6 +154,14 @@ BEARERS = ("ChooseThePlaguebearer", "ChooseTheSoulChainBearers", "ChooseTheSealB
 @pytest.mark.parametrize("function", BEARERS)
 def test_a_raised_bearer_draws_its_new_rungs_modifiers(function):
     code = _code_of(function)
+    kept = re.search(rf"\b{KEEPING}\s*\(([^;]*)\)\s*;", code)
+    if kept:
+        # THROUGH THE RAISE THAT KEEPS WHAT THE FLOOR SET, which draws after it raises (checked above), from the seed
+        # it is given: the floor's, for a bearer.
+        assert "ABearersModifierSeed(" in kept.group(1), (
+            f"{function} raises its bearer through {KEEPING} without ABearersModifierSeed, so it draws from the clock "
+            f"and not the floor's seed: {kept.group(0)}")
+        return
     raised = code.find("RaiseAtItsNewRungsStrength(")
     drawn = code.find("DrawABearersNewModifiers(")
     assert drawn >= 0, (
