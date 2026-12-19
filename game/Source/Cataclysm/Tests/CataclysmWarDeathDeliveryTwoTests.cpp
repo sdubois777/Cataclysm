@@ -119,6 +119,13 @@ namespace CataclysmWarDeathDeliveryTwoTest
 				// AND A CLASS RESOURCE POOL OF 150 FOR THE USER, so a summon has room to reserve.
 				if (Team == ECataclysmTeam::Players)
 				{
+					// THE USER'S OWN BRAIN STOPPED: it is a creature's body, and its brain would attack the enemy beside
+					// it while the clock runs, a blow no skill dealt. Unpossessing clears the brain's timer
+					// (`ACataclysmEnemyController::OnUnPossess`).
+					if (AController* Brain = Made->GetController())
+					{
+						Brain->UnPossess();
+					}
 					if (!System->GetSet<UCataclysmClassResourceAttributeSet>())
 					{
 						System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Made));
@@ -402,12 +409,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGrappleHaulsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Grapple aimed 10 m ahead. LANE 0, Reel's haul row on a row naming Grapple, an enemy at the aim and one between, 5 m
- * ahead on the line: the user stays where it stood; the aimed enemy is pulled more than 7 m, to within 3 m of the user;
- * the one between is struck and stays where it stood, since Grapple drags nothing; the trip mine is left within half a
- * metre of where the aimed enemy stood. LANE 1, the row and no enemy at the aim: an ordinary Grapple, the user moves and
- * the mine is left where it stood. LANE 2, CONTROL, no row, lane 0's enemies: the user moves, and the mine is left where
- * it stood.
+ * Grapple aimed 10 m ahead. LANE 0, Reel's haul row on a row naming Grapple and an enemy at the aim, the path clear:
+ * the user stays where it stood; the aimed enemy is pulled more than 7 m, to within 3 m of the user; the trip mine is
+ * left within half a metre of where the aimed enemy stood. LANE 3, the row, the enemy at the aim and one between, 5 m
+ * ahead on the line: the one between is struck and stays where it stood, since Grapple drags nothing, and the aimed
+ * enemy is pulled until it meets that body, as every pull stops at a body in its way, ending within 1.5 m of it.
+ * LANE 1, the row and no enemy at the aim: an ordinary Grapple, the user moves and the mine is left where it stood.
+ * LANE 2, CONTROL, no row, lane 3's enemies: the user moves, and the mine is left where it stood.
  */
 bool FCataclysmGrappleHaulsTest::RunTest(const FString&)
 {
@@ -421,17 +429,19 @@ bool FCataclysmGrappleHaulsTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	for (int32 Lane = 0; Lane < 3; ++Lane)
+	for (int32 Lane = 0; Lane < 4; ++Lane)
 	{
 		const bool bRow = Lane != 2;
 		const bool bEnemyAimedAt = Lane != 1;
+		const bool bOneBetween = Lane == 2 || Lane == 3;
 		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
 		const FVector Aim = Origin + FVector(10.0f * M, 0.0f, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
 		ACataclysmEnemyCharacter* Aimed = bEnemyAimedAt ? EnemyAt(World, Aim) : nullptr;
-		ACataclysmEnemyCharacter* Between = bEnemyAimedAt ? EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f))
-														  : nullptr;
-		if (!TestTrue(TEXT("set-up: a user and the enemies"), User && (!bEnemyAimedAt || (Aimed && Between))))
+		ACataclysmEnemyCharacter* Between = bOneBetween ? EnemyAt(World, Origin + FVector(5.0f * M, 0.0f, 0.0f))
+														: nullptr;
+		if (!TestTrue(TEXT("set-up: a user and the enemies"),
+					  User && (!bEnemyAimedAt || Aimed) && (!bOneBetween || Between)))
 		{
 			return false;
 		}
@@ -462,14 +472,24 @@ bool FCataclysmGrappleHaulsTest::RunTest(const FString&)
 								static_cast<float>(FVector::Dist2D(MineAt, AimedWas)),
 								static_cast<float>(FVector::Dist2D(MineAt, UserWas))));
 		TestNotNull(TEXT("a trip mine is left"), Mine);
-		if (Lane == 0)
+		if (Lane == 0 || Lane == 3)
 		{
 			TestTrue(TEXT("THE USER STAYS WHERE IT STOOD"), Apart(User, UserWas) < 10.0f);
+			TestTrue(TEXT("THE AIMED ENEMY IS STRUCK"), LostBy(Aimed) > 0.0f);
+			TestTrue(TEXT("THE MINE IS LEFT WHERE THE AIMED ENEMY STOOD"), FVector::Dist2D(MineAt, AimedWas) < 50.0f);
+		}
+		if (Lane == 0)
+		{
 			TestTrue(TEXT("THE AIMED ENEMY IS PULLED MORE THAN 7 M"), Apart(Aimed, AimedWas) > 7.0f * M);
 			TestTrue(TEXT("TO WITHIN 3 M OF THE USER"), Apart(Aimed, UserIs) < 3.0f * M);
+		}
+		else if (Lane == 3)
+		{
 			TestTrue(TEXT("THE ENEMY BETWEEN IS STRUCK"), LostBy(Between) > 0.0f);
 			TestTrue(TEXT("AND STAYS WHERE IT STOOD: GRAPPLE DRAGS NOTHING"), Apart(Between, BetweenWas) < 10.0f);
-			TestTrue(TEXT("THE MINE IS LEFT WHERE THE AIMED ENEMY STOOD"), FVector::Dist2D(MineAt, AimedWas) < 50.0f);
+			TestTrue(TEXT("THE AIMED ENEMY IS PULLED MORE THAN 3 M"), Apart(Aimed, AimedWas) > 3.0f * M);
+			TestTrue(TEXT("UNTIL IT MEETS THE BODY BETWEEN: WITHIN 1.5 M OF IT"),
+					 Apart(Aimed, Between->GetActorLocation()) < 1.5f * M);
 		}
 		else
 		{

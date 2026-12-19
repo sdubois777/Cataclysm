@@ -55,8 +55,11 @@ Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every 
   chains, the caster cannot use another skill, as with Veilstep's chain.
 - **A grapple that pulls (WAR-XB-M-1).** Ruled: reuse Reel's haul rather than write a second one. Aimed at an enemy,
   the caster stays where they are, the line to the aimed enemy is struck as a charge strikes, and that enemy alone is
-  pulled to the caster; Grapple has no `Drag`, so enemies between are struck and stay. The trip mine is left where the
-  aimed enemy stood before the pull.
+  pulled to the caster; Grapple has no `Drag`, so enemies between are struck and stay. **The pull stops at a body in
+  its way, as every pull does (`CataclysmDisplace`), so with an enemy between, the aimed enemy is pulled up to that
+  enemy and not to the caster's feet** (ruled 2026-12-19: an exception would be one players must discover; the first
+  run showed it: pulled 402 cm, stopping 98 cm from the enemy between). The trip mine is left where the aimed enemy stood before the
+  pull.
 - **A charge that carries three (WAR-SPR-M-3).** Data only, as above. The charge stops at the first body it meets as it
   does now, and the row's own `Drag` brings every enemy it struck to where it stopped. The coordinating session ruled
   that Headlong Charge's WAR-AXE-M-1 ("carries the first enemy it hits to the end of the charge") is not built: it is a
