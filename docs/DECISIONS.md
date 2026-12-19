@@ -6,7 +6,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **No Unreal test has run on this change.** The figures below are what the tests assert, not measurements.
+- **The Unreal window ran at `74be064a6`, before the branch's catch-up merge.** Every registered figure was met; the
+  table at the end of this entry gives each. Nobody has played it.
 - **This changes Touch Off with Ashen Edge in today's game: its fire reached 7 m from a consumed enemy and now reaches
   4 m.** Ruled by the coordinating session on 2026-12-19; the paragraph on Ashen Edge below quotes the sentence.
 - **The price does not move.** No cell of `game/Data/WeaponSkills.csv` changes.
@@ -60,14 +61,30 @@ Off's sentence names only the bursts; that is this game's sentence, read literal
 named in a search and its page could not be read (403 and 402 responses), so it is not cited.
 
 **Where it is built.** `UCataclysmSkillTemplate::BurstsAreItsHits` (a skill that consumes burn and states a
-`ConsumeRadius` of its own; Touch Off alone), `EnemiesTheBurstReaches` (the circle around one consumed enemy, shared
-with session C's cone for DEM-SW-S-6) and `EnemiesTheBurstsStrike` (the one-burst-a-use rule), used by
+`ConsumeRadius` of its own; Touch Off alone), `EnemiesTheBurstReaches` (the circle around one consumed enemy; the session
+building Touch Off's cone row, DEM-SW-S-6, adds its cone inside it later) and `EnemiesTheBurstsStrike` (the one-burst-a-use rule), used by
 `UCataclysmStrikeSkill::SwingOnce`. `IgniteAroundConsumed` reads the held buff's radius alone.
 
 **Tests.** `Cataclysm.TouchOffBursts.` (three, on Touch Off's row read from `DT_WeaponSkills`), and
 `Cataclysm.Skills.ConsumingAFireSpreadsItToEnemiesStandingNearby`, moved to the bursts: it asserted that its hand-built
 strike's 3 m dealt no damage, and now asserts that the burst strikes the enemy 2 m from the burning one and sets it
 alight, and that an enemy inside the skill's own 5 m and outside every burst takes nothing.
+
+**The window, at `74be064a6` (2026-12-19), every figure registered before it ran.**
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.TouchOffBursts.` | `Tests: 3 tests performed, 3 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| The lanes | A burning enemy 6.5 m out lost 150 in 1 blow and is alight again; one 9 m out, inside its burst, lost 150 and is alight; one inside the 8 m and outside every burst lost 0 and is not alight. Two burning enemies 2 m apart and one between them: 150 each in 1 blow (3 blows); with `can_shotgun`, 300 each in 2 (6 blows). With Ashen Edge: 1 burst blow; the enemy 3.6 m from the consumed one is alight and lost 0 in 0 blows; the one 5.5 m away is not alight. |
+| The moved test | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Proof C1, the one-burst rule inverted | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AnEnemyInTwoBurstsTakesOneUnlessTheSkillCanShotgun`; restored, 3 of 3 |
+| Proof C2, the swing does not deal its bursts | PROVED: with the break in, all three failed; restored, 3 of 3 |
+| Proof C3, Ashen Edge's radius added to the burst's again (7 m) | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AshenEdgeSetsAlight4MetresAroundAConsumedEnemyAndDoesNotWidenTheBurst`; restored, 3 of 3 |
+| Whole run | `Tests: 7932 tests performed, 7932 succeeded, 0 failed. 104 skipped part of what they check`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+**Not proved.** Nobody has played it. The Unreal suite ran at `74be064a6`, before the branch's catch-up merge of
+development; the whole run at the merged head is expected, not measured.
 
 ---
 
