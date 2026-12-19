@@ -3454,8 +3454,9 @@ public:
 	 * metres, asked with the skill's tags, a sum of rows. ONLY A LEAP. Once the leap has landed and its own blow is
 	 * dealt, every enemy within `PloughPathHalfWidthCm` (widened by area of effect) of a line from the landing point
 	 * that many metres on, the way the leap went, is struck once at `FissurePercentOfWeaponDamage` (`StrikeTheFissure`).
-	 * The length is not widened by area of effect; the width is, as the plough's. Six judgements of 2026-12-19, accepted
-	 * by the coordinating session, are in `docs/DECISIONS.md`: among them, an enemy the landing struck is not struck again
+	 * THE WHOLE REACH, ROUNDED ENDS INCLUDED, IS THE ROW'S LENGTH (ruled 2026-12-19, as Molten Cleave's forward line):
+	 * area of effect widens it and does not lengthen it. Six judgements of 2026-12-19, accepted by the coordinating
+	 * session, and that ruling are in `docs/DECISIONS.md`: among them, an enemy the landing struck is not struck again
 	 * UNLESS THE SKILL CAN SHOTGUN (`CanShotgun`), and the fissure fires whether or not the landing struck anything.
 	 * No gameplay attribute.
 	 */
