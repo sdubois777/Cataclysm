@@ -1315,6 +1315,44 @@ public:
 	static constexpr float WarhoundFervourReserve = 5.0f;
 
 	/**
+	 * FOUL WAKE'S DECOY, the seventh kind no skill row makes (`UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat`,
+	 * DEM-WND-M-1, accepted by the coordinating session 2026-12-19). The Fervour one reserves while it stands, before
+	 * Crowned: 5, a judgement, the skill trap's and the Effigy's figure, for a decoy that stands 3 seconds. IT RESERVES
+	 * LIKE ANY MINION (ruled 2026-12-19): with no room, no decoy is left, and the blink still happens. The reserve is
+	 * released when the decoy goes, as every follower's is (`UCataclysmCommand::ReservedFervourOf` counts the living).
+	 */
+	static constexpr float FoulWakeDecoyFervourReserve = 5.0f;
+
+	/** A decoy's health, the Effigy's 300, fixed and not raised by level: a judgement of the proposal. */
+	static constexpr float FoulWakeDecoyHealth = 300.0f;
+
+	/**
+	 * The type row a decoy is made from: `Effigy`, a machine that does not move and deals nothing. MADE FROM IT AS THE
+	 * WARHOUND IS MADE FROM THE IMP'S ROW, since a row of its own would be a design workbook row; then its
+	 * `Type.Deployable` and `Type.Gadget` tags are taken off (`DecoyTagsFrom`), so no gadget, trap or device count
+	 * (`IsGadget`, `DevicesOf`, Counterfire) sees it, and its reserve is asked with what is left.
+	 */
+	static const TCHAR* FoulWakeDecoyTypeName;
+
+	/** True for Foul Wake's decoy: it stands, taunts and attacks nothing (`AttackTarget`). */
+	bool bIsFoulWakeDecoy = false;
+
+	/** True once this decoy has burst, at its seconds or at its death, so it bursts once. */
+	bool bFoulWakeDecoyHasBurst = false;
+
+	/** The tags a decoy carries and is reserved by: `FoulWakeDecoyTypeName`'s, without `Type.Deployable`, `Type.Gadget`. */
+	static FGameplayTagContainer DecoyTagsFrom(const FGameplayTagContainer& RowTags);
+
+	/**
+	 * Leave Foul Wake's decoy for `Summoner` at `Where`, standing `Seconds` (its burst is its skill's, which removes it):
+	 * reserving `FoulWakeDecoyFervourReserve` through `UCataclysmCommand::ReserveFor`, and taunting every enemy within
+	 * `TauntRadiusCm` every `TauntEverySeconds`. Null, with nothing made, when the summoner is dead or its pool has no
+	 * room for the reserve.
+	 */
+	static ACataclysmMinion* LeaveFoulWakeDecoy(AActor* Summoner, const FVector& Where, float Seconds,
+												float TauntRadiusCm, float TauntEverySeconds);
+
+	/**
 	 * How long after a blow summons or refreshes a Warhound the next blow may not (Q4: "with its 0.25 s trigger
 	 * cooldown"). The quarter second every hit-fired row waits, `DEFAULT_TRIGGER_COOLDOWN` in
 	 * `tools/generate_datatables.py`; `tools/tests/test_warlords_will_six_rows.py` compares the two.

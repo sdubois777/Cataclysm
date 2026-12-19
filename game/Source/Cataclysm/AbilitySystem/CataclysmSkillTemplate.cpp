@@ -2245,7 +2245,8 @@ int32 UCataclysmSkillTemplate::NoteBlowTaken(AActor* Defender, AActor* Striker,
 		{
 			if (Swing->IsHoldingASwing() && !bWasDamageOverTime)
 			{
-				Swing->NoteBlowTakenWhileHolding();
+				// WITH WHO STRUCK AND WHETHER IN MELEE, which Backswing's cut reads (DEM-GS-H-5, 2026-12-19).
+				Swing->NoteBlowTakenWhileHolding(Striker, bWasMelee);
 				++Told;
 			}
 		}
@@ -2335,7 +2336,9 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 											  AActor* Target,
 											  const FVector& Where,
 											  bool bFromBehind,
-											  bool bCritical)
+											  bool bCritical,
+											  const UGameplayAbility* BySkill,
+											  int32 ByUse)
 {
 	// A WEAPON WAITING ON THE ATTACKER IS BURIED IN WHAT THIS BLOW STRUCK (Hungering Soul's skill enchantment,
 	// DTH-WND-H-4, 2026-12-14). Nothing for an attacker with none waiting, which is every attacker without the row.
@@ -2367,7 +2370,8 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 		if (UCataclysmSelfBuffSkill* Buff =
 				Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
 		{
-			Buff->NoteBlowLanded(Target, Where, bFromBehind, bCritical);
+			// WITH WHICH USE OF WHICH SKILL IT WAS, which Martyr's Ember's echo reads (DEM-FST-P-3, 2026-12-19).
+			Buff->NoteBlowLandedInUse(Target, Where, bFromBehind, bCritical, BySkill, ByUse);
 			++Told;
 		}
 	}
@@ -4041,6 +4045,9 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 	}
 	const TArray<AActor*>& Struck = bOneEnemyPerUse ? TheOneEnemy : Targets;
 
+	// WHAT THIS BLOW STRIKES TOGETHER, for its length: Martyr's Ember's echo counts them all struck (DEM-FST-P-3).
+	TGuardValue<const TArray<AActor*>*> StrikingTogether(TargetsBeingStruck, &Struck);
+
 	const float Percent = DamagePercent >= 0.0f ? DamagePercent : GetDamagePercent();
 
 	// THIS SKILL'S OWN CRITICAL STRIKE CHANCE TRAVELS WITH EVERY BLOW IT DEALS.
@@ -4298,7 +4305,7 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// skills' blows.
 		if (Dealt > 0.0f && bLanded)
 		{
-			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical);
+			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, this, UseNumber);
 		}
 
 		// AND COUNTED FOR THE FERVOUR IT EARNS, by the same test: the blow
@@ -5757,7 +5764,8 @@ namespace
 	 */
 	void EndEarlierPersistentAreasIfOnlyOne(AActor* Self, const UAbilitySystemComponent* AbilitySystem,
 											const FGameplayTagContainer& SkillTags,
-											const FCataclysmOneCastsSweeps* SparesCast = nullptr)
+											const FCataclysmOneCastsSweeps* SparesCast = nullptr,
+											const TArray<TWeakObjectPtr<AActor>>* SparesTerrain = nullptr)
 	{
 		const UCataclysmAbilitySystemComponent* Asking = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
 		if (!Self || !Asking
@@ -5778,7 +5786,9 @@ namespace
 		}
 		for (TActorIterator<ACataclysmTerrain> Terrain(Self->GetWorld()); Terrain; ++Terrain)
 		{
-			if (Terrain->GetOwner() == Self)
+			// NOR TERRAIN THE SAME USE LEFT AND KEEPS: Break the World's bowls are one area (DEM-HAM-U-4, ruled 2026-12-19).
+			if (Terrain->GetOwner() == Self
+				&& !(SparesTerrain && SparesTerrain->Contains(TWeakObjectPtr<AActor>(*Terrain))))
 			{
 				Terrain->Destroy();
 			}
@@ -5842,7 +5852,7 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	const UAbilitySystemComponent* TerrainOwnerSystem = UCataclysmTargeting::AbilitySystemOf(Self);
 	const float Lasts = Params.TerrainDuration * OwnDurationMultiplier(/*bIsBuff=*/false)
 		* PersistentAreaDurationMultiplier(TerrainOwnerSystem, SkillTags);
-	EndEarlierPersistentAreasIfOnlyOne(Self, TerrainOwnerSystem, SkillTags);
+	EndEarlierPersistentAreasIfOnlyOne(Self, TerrainOwnerSystem, SkillTags, /*SparesCast=*/nullptr, &TerrainKeptByThisUse);
 	// A RING OF WALL ROUND THE NEAR END INSTEAD, when a row says so (DEM-HAM-S-2, 2026-12-13). See `WallRingCm`.
 	const float RingCm = WallRingCm();
 	ACataclysmTerrain* Terrain = RingCm > 0.0f

@@ -856,6 +856,31 @@ INVENTORY = {
         "(Quarry's skill enchantment, DEM-STF-P-1, 2026-12-18), asked with "
         "the debuff's tags as it lays its marks, which is not a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SlamOpensBowlsInALineStat), SkillTags, 0.0f'):
+        "how many bowls a slam opens in a line ahead (Break the World's skill "
+        "enchantment, DEM-HAM-U-4, 2026-12-19), asked with the skill's tags "
+        "as the swing connects, before any bowl's blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ImpactEruptsAgainPercentStat), SkillTags, 0.0f'):
+        "what share of the skill's figure an impact's eruptions deal (Blood "
+        "Pyre's skill enchantment, DEM-FST-S-5, 2026-12-19), asked with the "
+        "skill's tags where a shot leaves its ground, after its blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BlinkLeavesADecoySecondsStat), SkillTags, 0.0f'):
+        "how long a blink's decoy stands (Foul Wake's skill enchantment, "
+        "DEM-WND-M-1, 2026-12-19), asked with the skill's tags after the move "
+        "and before the arrival's blow, which it plays no part in",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(HoldCutsMeleeAttackersPercentStat), SkillTags, 0.0f'):
+        "what share of a held swing's gathered figure cuts a melee attacker "
+        "(Backswing's skill enchantment, DEM-GS-H-5, 2026-12-19), asked with "
+        "the skill's tags after a blow taken has resolved, not of the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StoreSpendStrikesNearestOtherMetresStat), SkillTags, 0.0f'):
+        "how far a store's spend reaches the nearest other enemy (Martyr's "
+        "Ember's skill enchantment, DEM-FST-P-3, 2026-12-19), asked with the "
+        "buff's tags after the spend has been dealt",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f'):
         "the most throws kills may add to one use of a rack (None Spared), "
         "asked with the skill's tags when the rack starts, before any blow",
