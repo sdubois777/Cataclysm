@@ -2387,7 +2387,8 @@ protected:
 	 *
 	 * IT DOES NOT DAMAGE ANYTHING ITSELF. What consumption is worth is decided
 	 * by the skill that consumed -- as a damage figure through
-	 * `ScaledDamagePercent`, and as spreading fire through
+	 * `ScaledDamagePercent`, as bursts that are the skill's own hits
+	 * (`BurstsAreItsHits`, Touch Off), and as spreading fire through
 	 * `IgniteAroundConsumed`.
 	 *
 	 * @return the targets whose fire was put out, in the order they were given
@@ -2395,19 +2396,23 @@ protected:
 	TArray<AActor*> ConsumeBurnFrom(const TArray<AActor*>& Targets);
 
 	/**
-	 * Set alight everything standing near an enemy whose fire was just consumed.
+	 * Set alight everything standing near an enemy whose fire was just consumed,
+	 * WHILE A SELF BUFF THE CASTER HOLDS STATES A SPREAD: the Sword's Ashen Edge,
+	 * "consuming the burn from an enemy also sets alight everything within 4
+	 * meters of them, so the fire you spend is never wholly lost". A circle of
+	 * that radius, widened by area of effect, for whatever skill consumed.
 	 *
-	 * TWO SOURCES OF THE RADIUS AND THEY ARE ADDED RATHER THAN CHOSEN BETWEEN.
-	 * The consuming skill's own `ConsumeRadius` is one -- Touch Off states three
-	 * metres. The other is any self buff the caster is holding that states one,
-	 * which is how the Sword's Ashen Edge works: "consuming the burn from an
-	 * enemy also sets alight everything within 4 meters of them, so the fire you
-	 * spend is never wholly lost". A skill with neither spreads nothing.
+	 * ONLY THE BUFF'S RADIUS, SINCE 2026-12-19. It used to add the consuming
+	 * skill's own `ConsumeRadius` to the buff's (3 + 4 = 7 m for Touch Off under
+	 * Ashen Edge). Touch Off's three metres are now its bursts, which are its
+	 * hits and set alight through its own burn rider (`BurstsAreItsHits`), and
+	 * Ashen Edge's sentence says it sets alight a circle of its own around the
+	 * consumed enemy, not that it widens a burst. Ruled from the two sentences
+	 * by the coordinating session on 2026-12-19: `docs/DECISIONS.md`. The sum was
+	 * an unruled choice made with issue #1143.
 	 *
-	 * IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN, which is the narrower of
-	 * the two readings and what both descriptions say. Touch Off's "burst of
-	 * damage" is its own blow, dealt by the strike to everything in its eight
-	 * metre ring; this is the fire spreading outward from each one that went out.
+	 * IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN, which is what Ashen Edge's
+	 * sentence says.
 	 *
 	 * THE CONSUMED ENEMY IS NOT SET ALIGHT AGAIN BY ITS OWN SPREAD. Its fire was
 	 * just spent, and relighting it here would make consuming it free.
@@ -2416,6 +2421,51 @@ protected:
 	 */
 	int32 IgniteAroundConsumed(const TArray<AActor*>& Consumed);
 
+	// PUBLIC FROM HERE TO `LastBurstBlows`, because the tests under
+	// `Cataclysm.TouchOffBursts.` read them; protected again after.
+public:
+	/**
+	 * Whether this skill's hits are bursts around the enemies whose fire it
+	 * consumed, rather than blows to everything its own area holds: a skill that
+	 * states `ConsumeBurn` and a `ConsumeRadius` of its own. Touch Off alone
+	 * (`Radius=8; ...; ConsumeBurn=1; ConsumeRadius=3`): "Touch off every burning
+	 * enemy within 8 meters at once. Each one's fire is consumed for a burst of
+	 * damage in a 3 meter radius around them, and those bursts set alight
+	 * anything they catch."
+	 *
+	 * RULED 2026-12-19 BY THE COORDINATING SESSION, THE LITERAL DESIGN. The
+	 * skill's own area chooses which burning enemies are touched off and deals
+	 * nothing itself; each burst is the skill's hit at its own Damage Percent,
+	 * carrying every rider a hit of the skill carries (its `Burn=1` is what sets
+	 * alight what a burst catches); an enemy is struck by at most one burst a use
+	 * unless the skill can shotgun (`CanShotgun`). Ashen Edge states a
+	 * `ConsumeRadius` and no `ConsumeBurn`, so it is not one.
+	 */
+	bool BurstsAreItsHits() const;
+
+	/**
+	 * The living enemies a burst centred on `BurstFrom` reaches, `BurstFrom`
+	 * itself included: a circle of the skill's own `ConsumeRadius`, widened by
+	 * area of effect. THE SIGNATURE WAS RULED BY THE COORDINATING SESSION ON
+	 * 2026-12-19: this branch adds the circle, and the session building Touch
+	 * Off's cone row (DEM-SW-S-6) later adds the cone inside this function,
+	 * pointing away from `CastOrigin`, so a burst's damage and the fire its burn
+	 * rider lays follow the cone together.
+	 */
+	TArray<AActor*> EnemiesTheBurstReaches(const AActor* BurstFrom) const;
+
+	/**
+	 * Every blow this use's bursts deal, in order: for each of `Consumed`, every
+	 * enemy `EnemiesTheBurstReaches` returns, AN ENEMY AN EARLIER BURST OF THE USE
+	 * HAS ALREADY TAKEN LEFT OUT UNLESS THE SKILL CAN SHOTGUN. So an enemy appears
+	 * once, or once for each burst that reaches it when the skill can shotgun.
+	 */
+	TArray<AActor*> EnemiesTheBurstsStrike(const TArray<AActor*>& Consumed) const;
+
+	/** How many blows the last use's bursts dealt, duplicates counted; nought until one is dealt. Read by tests. */
+	int32 LastBurstBlows = 0;
+
+protected:
 	/**
 	 * Set alight everything standing near one target, if that target already
 	 * carries what this skill's `SpreadWhen` names.

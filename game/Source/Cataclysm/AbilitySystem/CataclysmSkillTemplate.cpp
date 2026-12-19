@@ -3006,6 +3006,56 @@ TArray<AActor*> UCataclysmSkillTemplate::ConsumeBurnFrom(
 	return Consumed;
 }
 
+bool UCataclysmSkillTemplate::BurstsAreItsHits() const
+{
+	return Params.bConsumeBurn && Params.ConsumeRadiusCm > 0.0f;
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::EnemiesTheBurstReaches(const AActor* BurstFrom) const
+{
+	TArray<AActor*> Reached;
+	AActor* Self = Avatar();
+	if (!Self || !IsValid(BurstFrom))
+	{
+		return Reached;
+	}
+
+	const float ReachCm = Params.ConsumeRadiusCm * AreaOfEffectMultiplier();
+	if (ReachCm <= 0.0f)
+	{
+		return Reached;
+	}
+
+	// THE ENEMY AT THE BURST'S CENTRE IS IN IT, FIRST. Its fire is what burst. The sphere search would find it too; it
+	// is put first and the search's copy dropped, so the order does not depend on how the search measures a body.
+	Reached.Add(const_cast<AActor*>(BurstFrom));
+	for (AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, BurstFrom->GetActorLocation(),
+																  ReachCm))
+	{
+		Reached.AddUnique(Caught);
+	}
+	return Reached;
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::EnemiesTheBurstsStrike(const TArray<AActor*>& Consumed) const
+{
+	TArray<AActor*> Blows;
+	const bool bShotgun = CanShotgun();
+	for (const AActor* One : Consumed)
+	{
+		for (AActor* Caught : EnemiesTheBurstReaches(One))
+		{
+			// ONE BURST AN ENEMY A USE, the multi-instance rule (ruled 2026-12-19), UNLESS THE SKILL CAN SHOTGUN: then
+			// each burst that reaches an enemy strikes it.
+			if (bShotgun || !Blows.Contains(Caught))
+			{
+				Blows.Add(Caught);
+			}
+		}
+	}
+	return Blows;
+}
+
 int32 UCataclysmSkillTemplate::IgniteAroundConsumed(
 	const TArray<AActor*>& Consumed)
 {
@@ -3020,13 +3070,12 @@ int32 UCataclysmSkillTemplate::IgniteAroundConsumed(
 		return 0;
 	}
 
-	// THE SKILL'S OWN SPREAD PLUS WHATEVER A HELD BUFF ADDS. Touch Off states
-	// three metres of its own; Ashen Edge grants four while it runs and consumes
-	// nothing itself. A skill with neither spreads nothing, which is Quench,
-	// Extinction and Flashpoint with no buff up.
-	const float RadiusCm =
-		(Params.ConsumeRadiusCm + HeldConsumeSpreadRadiusCm(Self))
-		* AreaOfEffectMultiplier();
+	// WHAT A HELD BUFF SPREADS, AND ONLY THAT, SINCE 2026-12-19. Ashen Edge grants
+	// four metres while it runs and consumes nothing itself. Touch Off's own three
+	// metres are its bursts (`BurstsAreItsHits`), which set alight through its
+	// burn rider, so they are not added here: the header says why. A caster with
+	// no such buff spreads nothing here, whatever skill consumed.
+	const float RadiusCm = HeldConsumeSpreadRadiusCm(Self) * AreaOfEffectMultiplier();
 	if (RadiusCm <= 0.0f)
 	{
 		return 0;

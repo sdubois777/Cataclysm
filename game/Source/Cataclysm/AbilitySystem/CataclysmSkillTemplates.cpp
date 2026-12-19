@@ -1692,6 +1692,55 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// does not state `ConsumeBurn`, which is 51 of the 56 Demonic rows.
 	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
 
+	// AND FOR TOUCH OFF THE BLOWS ARE ITS BURSTS, NOT ITS AREA. Ruled 2026-12-19 by the coordinating session, the literal
+	// design: "Touch off every burning enemy within 8 meters at once. Each one's fire is consumed for a burst of damage
+	// in a 3 meter radius around them, and those bursts set alight anything they catch." The area found above chose
+	// which burning enemies were touched off (`Consumed`) and strikes nothing itself. Each burst is the skill's hit, at
+	// its own figure and with every rider, so its `Burn=1` sets alight what it catches; an enemy takes one burst a use
+	// unless the skill can shotgun (`EnemiesTheBurstsStrike`). The allies' share and a deployable's wearer are looked for
+	// inside the bursts rather than the area, and the swing's back strikes nothing: it is a share of a blow the area no
+	// longer deals. See `BurstsAreItsHits`.
+	const bool bBursts = BurstsAreItsHits();
+	TArray<AActor*> BurstBlows;
+	TArray<AActor*> BurstAllies;
+	AActor* BurstWearer = nullptr;
+	if (bBursts)
+	{
+		BurstBlows = EnemiesTheBurstsStrike(Consumed);
+		LastBurstBlows = BurstBlows.Num();
+		const float BurstCm = Params.ConsumeRadiusCm * AreaOfEffectMultiplier();
+		for (const AActor* One : Consumed)
+		{
+			if (!IsValid(One))
+			{
+				continue;
+			}
+			if (AreaShareOnAlliesPercent() > 0.0f)
+			{
+				for (AActor* Ally : UCataclysmAreaShareOnAllies::AlliesInSphere(
+						GetWorld(), Self, One->GetActorLocation(), BurstCm))
+				{
+					BurstAllies.AddUnique(Ally);
+				}
+			}
+			if (!BurstWearer)
+			{
+				BurstWearer = UCataclysmDeployableSelfBlast::WearerInSphere(
+					GetWorld(), Self, FreeRepeatCastBy.Get(), One->GetActorLocation(), BurstCm, FreeRepeatCastBy);
+			}
+		}
+		// THE ENEMIES STRUCK, EACH ONCE, for the attack's count and for what the blows carry after them.
+		Targets.Reset();
+		for (AActor* Struck : BurstBlows)
+		{
+			Targets.AddUnique(Struck);
+		}
+		Rear.Reset();
+	}
+	const TArray<AActor*>& Blows = bBursts ? BurstBlows : Targets;
+	const TArray<AActor*>& AlliesStruck = bBursts ? BurstAllies : Allies;
+	AActor* const WearerStruck = bBursts ? BurstWearer : StruckWearer;
+
 	// The knockback goes with it. It used to be applied here, for Strikes only;
 	// issue #626 moved it into HitTargets so that every shape can shove, which
 	// is what making it a rider means.
@@ -1723,31 +1772,32 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14). See `StrikePullsYouToFarthestStat`.
 	const bool bPullsTheUser = PullsYouToTheFarthest();
 	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser);
-	const bool bBeganForTheUser = (StruckWearer || !Rear.IsEmpty()) && BeginAttackOn(StruckTogether);
+	// THE ATTACK IS BEGUN HERE FOR TOUCH OFF'S BURSTS TOO, on the enemies struck each once, so a shotgun's second burst
+	// on an enemy is not counted as a second enemy struck together.
+	const bool bBeganForTheUser = (WearerStruck || !Rear.IsEmpty() || bBursts) && BeginAttackOn(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
-		HitTargetsSharingWithAllies(Targets, DamagePercent, Allies);
+		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
 	}
 	else
 	{
-		HitScaledSharingWithAllies(Targets, Consumed, Allies);
+		HitScaledSharingWithAllies(Blows, Consumed, AlliesStruck);
 	}
 	if (!Rear.IsEmpty())
 	{
 		HitTargets(Rear, UsersPercent * RearPercent / 100.0f);
 	}
-	if (StruckWearer)
+	if (WearerStruck)
 	{
-		StrikeTheWearerInItsDeployablesBlast(StruckWearer, UsersPercent);
+		StrikeTheWearerInItsDeployablesBlast(WearerStruck, UsersPercent);
 	}
 	if (bBeganForTheUser)
 	{
 		EndAttack();
 	}
 
-	// AND THE FIRE SPREADS FROM WHERE EACH ONE WENT OUT. Touch Off states three
-	// metres of its own; Ashen Edge grants four to whatever the caster consumes
-	// with while it runs. Nothing happens for a skill with neither.
+	// AND THE FIRE SPREADS FROM WHERE EACH ONE WENT OUT, WHILE ASHEN EDGE RUNS: four metres around each consumed enemy,
+	// for whatever skill consumed. Touch Off's own three metres are its bursts above. Nothing happens without the buff.
 	IgniteAroundConsumed(Consumed);
 
 	// AND THE CURSE GOES ON WHATEVER THE SWING TOUCHED. The Wand's Anathema:
