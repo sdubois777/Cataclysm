@@ -93,6 +93,25 @@ public:
 								  const UGameplayAbility* BoundBy = nullptr);
 
 	/**
+	 * Join two of the caster's own creatures with a line that Cripples every enemy on it, and return the line, or null.
+	 *
+	 * BONE CHOIR'S SKILL ENCHANTMENT, DTH-STF-U-4 (accepted by the coordinating session 2026-12-19): "one mage at your
+	 * feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2
+	 * seconds". THE SAME LINE AS `Bind`'s, WITH TWO DIFFERENCES: nothing is dragged (the two ends are the caster's
+	 * minions, and the sentence holds no distance between them), and an enemy on it is Crippled rather than set alight.
+	 * EACH CHECK CRIPPLES AGAIN, so an enemy standing on the line, or crossing it again, is Crippled again (ruled
+	 * 2026-12-19: "each line Cripples on each crossing"); a second Cripple of the same size only refreshes the first.
+	 * NO LIFESPAN: it holds while both ends live, as a mage stands until it is destroyed.
+	 *
+	 * @param CripplePercent  how much slower an enemy on the line moves and attacks
+	 * @param CrippleSeconds  for how long
+	 * @param JoinedBy        the skill that joined it, or null: whose element the Cripple is
+	 */
+	static ACataclysmTether* Join(AActor* Caster, AActor* First, AActor* Second, float LineHalfWidthCm,
+								  float CripplePercent, float CrippleSeconds,
+								  const UGameplayAbility* JoinedBy = nullptr);
+
+	/**
 	 * One measurement of the line: drag if it is stretched, burn what touches it.
 	 *
 	 * PUBLIC SO A TEST CAN DRIVE IT. A world built by `UWorld::CreateWorld` is
@@ -118,6 +137,10 @@ public:
 	/** How many bystanders the last check set alight. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Tether")
 	int32 LastCheckLit = 0;
+
+	/** How many enemies the last check Crippled, on a line `Join` made. Read by tests. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Tether")
+	int32 LastCheckCrippled = 0;
 
 	/** One end of the line. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Tether")
@@ -171,6 +194,13 @@ private:
 
 	/** How close something must come to the line to be set alight. */
 	float LineHalfWidthCm = 0.0f;
+
+	/** On a line `Join` made, how much an enemy on it is Crippled, and for how long; nought on a `Bind` line. */
+	float CripplePercent = 0.0f;
+	float CrippleSeconds = 0.0f;
+
+	/** The element the Cripple is laid as: the joining skill's. */
+	FName CrippleDamageType;
 
 	FTimerHandle CheckTimer;
 

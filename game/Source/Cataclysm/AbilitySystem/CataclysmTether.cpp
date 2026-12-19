@@ -1,8 +1,10 @@
 // Copyright Stephen Dubois. All Rights Reserved.
 
 #include "AbilitySystem/CataclysmTether.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMovement.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmSkillShape.h"
 // For the tags of the skill that bound the line, kept for when it has gone. Issue #2683.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -107,6 +109,49 @@ ACataclysmTether* ACataclysmTether::Bind(AActor* Caster,
 	return Line;
 }
 
+ACataclysmTether* ACataclysmTether::Join(AActor* Caster, AActor* First, AActor* Second, float LineHalfWidthCm,
+										 float CripplePercent, float CrippleSeconds, const UGameplayAbility* JoinedBy)
+{
+	if (!IsValid(Caster) || !IsValid(First) || !IsValid(Second) || First == Second || LineHalfWidthCm <= 0.0f
+		|| CripplePercent <= 0.0f || CrippleSeconds <= 0.0f)
+	{
+		return nullptr;
+	}
+	UWorld* World = Caster->GetWorld();
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	// SPAWNED DEFERRED, AS `Bind` SPAWNS ITS LINE, so every field is set before `BeginPlay` starts the checks.
+	ACataclysmTether* Line = World->SpawnActorDeferred<ACataclysmTether>(
+		ACataclysmTether::StaticClass(), FTransform(FRotator::ZeroRotator, First->GetActorLocation()), Caster,
+		/*Instigator=*/nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Line)
+	{
+		return nullptr;
+	}
+	Line->Caster = Caster;
+	Line->SkillThatBoundIt = JoinedBy;
+	if (const UCataclysmSkillTemplate* Joining = Cast<UCataclysmSkillTemplate>(JoinedBy))
+	{
+		Line->SkillTagsItWasBoundWith = Joining->SkillTags;
+		Line->CrippleDamageType = UCataclysmDamageCalculation::DamageTypeFromTags(Joining->SkillTags);
+	}
+	Line->First = First;
+	Line->Second = Second;
+	// NO DISTANCE IS HELD, so nothing is ever dragged: `Check` drags only for a stated one.
+	Line->MaxSeparationCm = 0.0f;
+	Line->LineHalfWidthCm = LineHalfWidthCm;
+	Line->CripplePercent = CripplePercent;
+	Line->CrippleSeconds = CrippleSeconds;
+	Line->FinishSpawning(FTransform(FRotator::ZeroRotator, First->GetActorLocation()));
+
+	UE_LOG(LogCataclysm, Verbose, TEXT("A line joined '%s' to '%s', Crippling %.0f%% for %.1f seconds."),
+		   *First->GetName(), *Second->GetName(), CripplePercent, CrippleSeconds);
+	return Line;
+}
+
 void ACataclysmTether::BeginPlay()
 {
 	Super::BeginPlay();
@@ -163,6 +208,7 @@ void ACataclysmTether::Check()
 	AActor* B = Second.Get();
 
 	LastCheckLit = 0;
+	LastCheckCrippled = 0;
 
 	// "IF EITHER TRIES TO BREAK AWAY BOTH ARE DRAGGED BACK TOGETHER", and the
 	// row says both, so the correction is split evenly rather than moving
@@ -170,7 +216,8 @@ void ACataclysmTether::Check()
 	// out would mean remembering both positions from the last check to compare
 	// against -- which would still be wrong when both moved at once.
 	const float Separation = SeparationCm();
-	if (Separation > MaxSeparationCm)
+	// A LINE `Join` MADE HOLDS NO DISTANCE, and drags nothing.
+	if (MaxSeparationCm > 0.0f && Separation > MaxSeparationCm)
 	{
 		FVector Apart = B->GetActorLocation() - A->GetActorLocation();
 		Apart.Z = 0.0f;
@@ -225,6 +272,19 @@ void ACataclysmTether::Check()
 		// a tethered creature could never burn out while the line held.
 		if (Touching == A || Touching == B)
 		{
+			continue;
+		}
+
+		// A LINE `Join` MADE CRIPPLES INSTEAD, AT EVERY CHECK (DTH-STF-U-4, ruled 2026-12-19: "each line Cripples on each
+		// crossing"), through the one named-effect path every skill's Cripple takes.
+		if (CripplePercent > 0.0f)
+		{
+			if (UCataclysmSkillEffects::ApplyNamedEffect(Caster.Get(), Touching,
+														 UCataclysmSkillShapes::StatusTagFor(TEXT("Cripple")),
+														 CrippleSeconds, CripplePercent, CrippleDamageType))
+			{
+				++LastCheckCrippled;
+			}
 			continue;
 		}
 
