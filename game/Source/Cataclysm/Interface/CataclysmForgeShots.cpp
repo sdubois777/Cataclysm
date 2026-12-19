@@ -17,6 +17,7 @@
 #include "Items/CataclysmForge.h"
 #include "Items/CataclysmInventoryComponent.h"
 #include "Misc/OutputDevice.h"
+#include "Player/CataclysmForgeCraft.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
 #include "TimerManager.h"
@@ -47,12 +48,18 @@
  *   10. the Enchanter with the sword chosen and its "Add a damage type you choose..." list open;
  *   11. the merchant's screen, after the forge's is closed (`ACataclysmPlayerController::ToggleMerchant`, which opens
  *      wherever the empire map opens, so no town or placed merchant is needed), on Sell with its first piece chosen.
- *      Only Sell: `Cataclysm.MerchantShots` captures all three of the merchant's tabs.
+ *      Only Sell: `Cataclysm.MerchantShots` captures all three of the merchant's tabs;
+ *   12. DISMANTLING BY RARITY (2026-12-18): the merchant's screen closed and the forge's opened again on the Dismantle
+ *      tab, the Legendary box ticked -- the helm, with its one enchantment, is Legendary -- or, where no carried piece
+ *      the dismantle takes is Legendary, the highest rarity one is, and "Dismantle checked rarities" pressed once, so
+ *      the foot shows its confirm. The first press destroys nothing, and the shot's line says so by the bag's count.
  * Captures 1 to 10 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
  * the message's words; 4 adds a "FORGE SHOT 4 DISMANTLE" line with the view's lines, 5 a "FORGE SHOT 5 LEARNED" line
  * with the slot chosen, 6 a "FORGE SHOT 6 ADD LIST" line counting its rows, 7 to 9 a "FORGE SHOT n VIEW" line with the
  * actions column's head and the part selected, and 10 a "FORGE SHOT 10 TYPE LIST" line; 11 writes a "MERCHANT SHOT 11"
- * line in `Cataclysm.MerchantShots`' words. THE STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
+ * line in `Cataclysm.MerchantShots`' words; 12 a "FORGE SHOT 12 CONFIRM" line with the ticked rarities, the button's
+ * words, the confirm's words with each ticked rarity's count, the confirm button's words and the carried pieces before
+ * and after, which must be equal. THE STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
  * timers: the forge's screen pauses the game (`ACataclysmPlayerController::IsAFullScreenOpen`), and a world timer does
  * not run while it is paused, which is why the first window's captures never came. It has no automated test: it is a
  * camera, and its captures are its check. A NAMED NAMESPACE: the module is a unity build.
@@ -66,10 +73,13 @@ namespace CataclysmForgeShots
 	constexpr int32 SocketViewShot = 9;
 	constexpr int32 TypeListShot = 10;
 	constexpr int32 MerchantShot = 11;
+	constexpr int32 DismantleCheckedShot = 12;
 
 	/** The helm's and the sword's cells in the bag, set when they are put there. */
 	int32 HelmCell = INDEX_NONE;
 	int32 SwordCell = INDEX_NONE;
+	/** The carried pieces when shot 12's button is pressed, for its line's before and after. */
+	int32 CarriedBeforeDismantleChecked = INDEX_NONE;
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex);
 	void Capture(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
@@ -77,6 +87,8 @@ namespace CataclysmForgeShots
 	void ShowView(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
 	void OpenMerchant(TWeakObjectPtr<UWorld> WeakWorld);
 	void CaptureMerchant(TWeakObjectPtr<UWorld> WeakWorld);
+	void ShowDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
+	void CaptureDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld);
 
 	ACataclysmPlayerController* ControllerIn(UWorld* World)
 	{
@@ -205,6 +217,9 @@ namespace CataclysmForgeShots
 		const float MerchantAt = 2.0f * (Count + 1 + TypeListShot - OpeningViewShot + 1);
 		After(1.0f + MerchantAt, [WeakWorld]() { OpenMerchant(WeakWorld); });
 		After(2.0f + MerchantAt, [WeakWorld]() { CaptureMerchant(WeakWorld); });
+		// THEN DISMANTLING BY RARITY, shot 12, back on the forge's screen.
+		After(3.0f + MerchantAt, [WeakWorld]() { ShowDismantleChecked(WeakWorld); });
+		After(4.0f + MerchantAt, [WeakWorld]() { CaptureDismantleChecked(WeakWorld); });
 	}
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex)
@@ -409,6 +424,100 @@ namespace CataclysmForgeShots
 			   Screen->Entries().Num(), Screen->ChosenIndex(), *Screen->ConfirmText(), Screen->Preview().Num(),
 			   *Screen->MessageText());
 	}
+
+	UCataclysmInventoryComponent* BagIn(UWorld* World)
+	{
+		ACataclysmPlayerController* Controller = ControllerIn(World);
+		ACataclysmPlayerCharacter* Character = Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+		return Character ? Character->GetInventory() : nullptr;
+	}
+
+	/** LEGENDARY, the helm's rarity, where a carried piece the dismantle takes is Legendary; else the highest rarity one
+	 *  is; Everyday where none is, which the line then shows as nothing to dismantle. */
+	ECataclysmRarity RarityToTick(const UObject* WorldContext)
+	{
+		if (UCataclysmForgeCraft::DismantleBatchFor(
+				WorldContext, FCataclysmForgeDismantleBatch::BitOf(ECataclysmRarity::Legendary)).Num() > 0)
+		{
+			return ECataclysmRarity::Legendary;
+		}
+		for (int32 Index = FCataclysmForgeDismantleBatch::Rarities - 1; Index > 0; --Index)
+		{
+			const ECataclysmRarity Each = static_cast<ECataclysmRarity>(Index);
+			if (UCataclysmForgeCraft::DismantleBatchFor(WorldContext, FCataclysmForgeDismantleBatch::BitOf(Each)).Num() > 0)
+			{
+				return Each;
+			}
+		}
+		return ECataclysmRarity::Everyday;
+	}
+
+	void ShowDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld)
+	{
+		UWorld* World = WeakWorld.Get();
+		ACataclysmPlayerController* Controller = ControllerIn(World);
+		if (!Controller)
+		{
+			return;
+		}
+		// THE MERCHANT'S SCREEN CLOSED, THEN THE FORGE'S OPENED, as shot 11 did the other way round.
+		if (Controller->IsMerchantOpen())
+		{
+			Controller->ToggleMerchant();
+		}
+		if (!Controller->IsForgeOpen())
+		{
+			Controller->ToggleForge();
+		}
+		UCataclysmForgeWidget* Screen = ScreenIn(World);
+		const UCataclysmInventoryComponent* Bag = BagIn(World);
+		if (!Screen || !Bag)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOTS: the forge's screen did not open again for shot %d"),
+				   DismantleCheckedShot);
+			return;
+		}
+		Screen->SelectTabForTests(ECataclysmCraftTab::Dismantle);
+		// NOTHING TICKED BUT THE ONE RARITY: box 0 is "All rarities", box 1 + N rarity N.
+		Screen->ChangeRarityBoxForTests(0, false);
+		const ECataclysmRarity Ticked = RarityToTick(World);
+		Screen->ChangeRarityBoxForTests(1 + static_cast<int32>(Ticked), true);
+		CarriedBeforeDismantleChecked = Bag->NumItems();
+		// THE FIRST PRESS ONLY: it asks, and destroys nothing.
+		Screen->ClickDismantleCheckedForTests();
+	}
+
+	void CaptureDismantleChecked(TWeakObjectPtr<UWorld> WeakWorld)
+	{
+		UWorld* World = WeakWorld.Get();
+		UCataclysmForgeWidget* Screen = ScreenIn(World);
+		const UCataclysmInventoryComponent* Bag = BagIn(World);
+		if (!Screen || !Bag)
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOT %d CONFIRM: the forge's screen is not open, so nothing was captured"),
+				   DismantleCheckedShot);
+			return;
+		}
+		FScreenshotRequest::RequestScreenshot(/*bInShowUI=*/true);
+		TArray<FString> TickedNames;
+		for (int32 Index = 0; Index < FCataclysmForgeDismantleBatch::Rarities; ++Index)
+		{
+			const ECataclysmRarity Each = static_cast<ECataclysmRarity>(Index);
+			if (Screen->TickedRarities() & FCataclysmForgeDismantleBatch::BitOf(Each))
+			{
+				TickedNames.Add(UCataclysmForgeLayout::RarityLabel(Each));
+			}
+		}
+		const int32 CarriedAfter = Bag->NumItems();
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("FORGE SHOT %d CONFIRM: ticked %s; button '%s'; confirm '%s' (%s); confirm button '%s'; "
+					"carried %d before, %d after, %s"),
+			   DismantleCheckedShot, TickedNames.IsEmpty() ? TEXT("none") : *FString::Join(TickedNames, TEXT(", ")),
+			   *Screen->DismantleCheckedText(), *Screen->ConfirmText(),
+			   *UCataclysmForgeLayout::DismantleCheckedRarityWords(Screen->DismantleBatchShown()),
+			   *Screen->ConfirmLabelTextForTests().ToString(), CarriedBeforeDismantleChecked, CarriedAfter,
+			   CarriedAfter == CarriedBeforeDismantleChecked ? TEXT("nothing destroyed") : TEXT("PIECES WERE DESTROYED"));
+	}
 }
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsCommand(
@@ -416,7 +525,8 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 	TEXT("DEVELOPMENT ONLY. That many seconds later, put a helm, a sword, a gem and upgrade stones in the bag, teach four "
 		 "affixes, open the forge's screen, then show and capture each of its tabs two seconds apart, the add-an-affix "
 		 "list, the Forge's opening and affix views, the Jeweler's socket view, the Enchanter's damage-type list, and "
-		 "the merchant's screen: Cataclysm.ForgeShots 8. Each capture logs a FORGE SHOT or MERCHANT SHOT line."),
+		 "the merchant's screen, then the Dismantle tab's confirm for the ticked rarities: Cataclysm.ForgeShots 8. Each "
+		 "capture logs a FORGE SHOT or MERCHANT SHOT line."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{
@@ -431,7 +541,7 @@ static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsComma
 			World->GetTimerManager().SetTimer(Opening, FTimerDelegate::CreateStatic(&CataclysmForgeShots::Open, WeakWorld),
 											  Start, false);
 			Ar.Logf(TEXT("Forge shots: the screen opens at %.1f s; %d capture(s) follow it in real seconds."), Start,
-					CataclysmForgeShots::MerchantShot);
+					CataclysmForgeShots::DismantleCheckedShot);
 		}));
 
 #endif // !UE_BUILD_SHIPPING

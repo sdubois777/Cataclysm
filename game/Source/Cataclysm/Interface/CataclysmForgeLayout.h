@@ -743,6 +743,64 @@ public:
 	/** The confirm button's words on the Dismantle tab: "Dismantle", and "Press again to dismantle" after the first. */
 	static FString DismantleConfirmText(bool bWaiting);
 
+	//~ DISMANTLING BY RARITY (2026-12-18): the Dismantle tab's boxes under the carried pieces, "All rarities" and one per
+	//  rarity, and the button under them that dismantles every carried piece of the rarities ticked, after a confirm.
+
+	/** The set with every rarity ticked. */
+	static uint8 AllRaritiesTicked();
+
+	/** Whether `Rarity` is in the set `Ticked`. */
+	static bool IsRarityTickedIn(uint8 Ticked, ECataclysmRarity Rarity);
+
+	/** WHETHER "All rarities" SHOWS TICKED: exactly when every rarity is, so unticking any one clears it and ticking the
+	 *  last one ticks it. */
+	static bool AreAllRaritiesTickedIn(uint8 Ticked);
+
+	/** The set after one rarity's box is ticked or unticked. */
+	static uint8 WithRarityTicked(uint8 Ticked, ECataclysmRarity Rarity, bool bTicked);
+
+	/** The set after "All rarities" is ticked, every rarity, or unticked, none. */
+	static uint8 WithAllRaritiesTicked(bool bTicked);
+
+	/** "All rarities", and a rarity's box's words, its name ("Legendary"). */
+	static FString AllRaritiesLabel();
+	static FString RarityLabel(ECataclysmRarity Rarity);
+
+	/** The button's name, and its words: "Dismantle checked rarities (3)", `Count` the pieces it would take. */
+	static FName DismantleCheckedButtonName();
+	static FString DismantleCheckedButtonText(int32 Count);
+
+	/**
+	 * Why the button cannot be pressed now, empty when it can: `RulesRefusal` first (`UCataclysmForgeCraft::RefusalNow`,
+	 * a walk's), then no rarity ticked, then no carried piece of a ticked rarity the forge can dismantle.
+	 */
+	static FString DismantleCheckedRefusal(const FString& RulesRefusal, uint8 Ticked, int32 Count);
+
+	/** "2 Legendary, 5 Masterful, 3 Superb": each rarity with pieces, the highest first, with its count. */
+	static FString DismantleCheckedRarityWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** "4 gems returned, 6 stones refunded, about 3.20 Schematic Fragments, about 1.10 upgrade stones, about 0.04
+	 *  Dismantling Dust": the certain yields as counts and the drawn ones as their chances summed. */
+	static FString DismantleCheckedYieldWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** "raises 7 affixes (3 of them new) and teaches 2 enchantments". */
+	static FString DismantleCheckedTeachWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** The foot's three lines after the button's first press: "Dismantle" / the rarities and the total, "Gives" / the
+	 *  yields, "Teaches" / what it teaches. */
+	static TArray<FCataclysmForgePreviewRow> DismantleCheckedPreviewFor(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** The confirm button's words while the button's press waits on it: "Dismantle 10 pieces". */
+	static FString DismantleCheckedConfirmText(int32 Count);
+
+	/**
+	 * What the press that did it says: "Dismantled 10 pieces." then what they gave and taught; or, when the dismantle of
+	 * a piece failed, how many of `Asked` were dismantled, that it stopped and why (`Stopped`), then what those gave.
+	 * `Gave` holds every finished piece's yield and teaching together.
+	 */
+	static FString DismantleCheckedDoneText(int32 Dismantled, int32 Asked, const FCataclysmForgeDismantle& Gave,
+											const FString& Stopped);
+
 	//~ The three damage-type crafts. Issue #47, slice F4.
 
 	/**
