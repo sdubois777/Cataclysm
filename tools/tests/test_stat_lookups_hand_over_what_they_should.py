@@ -1546,6 +1546,16 @@ INVENTORY = {
         "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "
         "tags as the use raises; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonJoinedByALineCripplePercentStat), SkillTags, 0.0f'):
+        "how much the line joining a summon's minions Cripples (Bone Choir's "
+        "skill enchantment, DTH-STF-U-4, 2026-12-19), asked with the skill's "
+        "tags as the use raises; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraStandsAroundPermanentMinionStat), SkillTags, 0.0f'):
+        "whether an aura stands around its caster's nearest permanent minion "
+        "(Pall of Ending's skill enchantment, DTH-ALL-A-4, 2026-12-19), asked "
+        "with the skill's tags as the ring chooses its centre; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
         "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "

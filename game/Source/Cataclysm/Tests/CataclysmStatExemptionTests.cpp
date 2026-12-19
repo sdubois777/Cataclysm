@@ -13228,6 +13228,118 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`, read by `UCataclysmMovementSkill::
+	 * LeapChainReachCm` and `LeapChainLeaps` through `WornRowStat` with the skill's tags after a leap lands. Savage Leap's
+	 * skill enchantment, WAR-GAX-M-1, accepted 2026-12-19. Nought with nothing granted; granted 8 and 2 on lines requiring
+	 * `Slot.Movement`, 800 cm and 2 leaps, and the leap leaps on; nought for the same skill as a charge, and nought once
+	 * retagged off that slot. What the chain does is `Cataclysm.WarDeathDeliveryTwo.SavageLeap`'s.
+	 */
+	void ProbeMovementLeapChain(FAutomationTestBase& Test, bool bReach)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Leap; Range=10; Radius=5"),
+			TEXT("Type.AOE.PointBlank, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		const auto Read = [Skill, bReach]()
+		{
+			return bReach ? Skill->LeapChainReachCm() : static_cast<float>(Skill->LeapChainLeaps());
+		};
+		Test.TestEqual(TEXT("nothing granted: no chain"), Read(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor,
+						   bReach ? UCataclysmMovementSkill::MovementLeapChainReachMetresStat
+								  : UCataclysmMovementSkill::MovementLeapChainLeapsStat,
+						   bReach ? 8.0f : 2.0f, TEXT("Slot.Movement"));
+		Test.TestEqual(bReach ? TEXT("movement_leap_chain_reach_metres is read: 8 granted gives 800 cm")
+							  : TEXT("movement_leap_chain_leaps is read: 2 granted gives 2"),
+					   Read(), bReach ? 800.0f : 2.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank"));
+		Test.TestEqual(TEXT("and the same leap retagged off the movement slot gives nought"), Read(), 0.0f, 0.01f);
+	}
+
+	void ProbeMovementLeapChainReachMetres(FAutomationTestBase& Test)
+	{
+		ProbeMovementLeapChain(Test, /*bReach=*/true);
+	}
+
+	void ProbeMovementLeapChainLeaps(FAutomationTestBase& Test)
+	{
+		ProbeMovementLeapChain(Test, /*bReach=*/false);
+	}
+
+	/**
+	 * `aura_stands_around_permanent_minion`, read by `UCataclysmAuraSkill::StandsAroundAPermanentMinion` with the skill's
+	 * tags as the ring chooses its centre. Pall of Ending's skill enchantment, DTH-ALL-A-4, accepted 2026-12-19. False
+	 * with nothing granted; granted 1 on a line requiring `Slot.Aura`, true; false once retagged off that slot. Where the
+	 * ring stands is `Cataclysm.WarDeathDeliveryTwo.PallOfEnding`'s.
+	 */
+	void ProbeAuraStandsAroundPermanentMinion(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmAuraSkill* Skill = ImpSnareReapingSkillOn<UCataclysmAuraSkill>(
+			Holder, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("Type.AOE.Aura, Slot.Aura"));
+		if (!Test.TestNotNull(TEXT("an aura"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the ring stands around its caster"), Skill->StandsAroundAPermanentMinion());
+		GrantFlatRequiring(Holder.Actor, UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat, 1.0f,
+						   TEXT("Slot.Aura"));
+		Test.TestTrue(TEXT("aura_stands_around_permanent_minion is read: 1 granted gives true"),
+					  Skill->StandsAroundAPermanentMinion());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.Aura"));
+		Test.TestFalse(TEXT("and the same aura retagged off the aura slot gives false"),
+					   Skill->StandsAroundAPermanentMinion());
+	}
+
+	/**
+	 * `summon_joined_by_a_line_cripple_percent`, read by `UCataclysmSummonSkill::JoinedByALineCripplePercent` with the
+	 * skill's tags as the use raises. Bone Choir's skill enchantment, DTH-STF-U-4, accepted 2026-12-19. Nought with
+	 * nothing granted; granted 40 on a line requiring `Slot.Ultimate`, 40; nought once retagged off that slot. Where the
+	 * mages rise and what the line does is `Cataclysm.WarDeathDeliveryTwo.BoneChoir`'s.
+	 */
+	void ProbeSummonJoinedByALineCripplePercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSummonSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSummonSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Range=12; Count=2; Radius=5; Minions=SkeletalMage:2"),
+			TEXT("Type.Summon, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nothing is joined"), Skill->JoinedByALineCripplePercent(), 0.0f, 0.0001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSummonSkill::SummonJoinedByALineCripplePercentStat, 40.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("summon_joined_by_a_line_cripple_percent is read: 40 granted gives 40"),
+					   Skill->JoinedByALineCripplePercent(), 40.0f, 0.0001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Summon"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->JoinedByALineCripplePercent(), 0.0f, 0.0001f);
+	}
+
+	/**
 	 * `projectile_rack_follows_aim_metres_per_second` and `projectile_rack_bursts_twice_percent`, read by
 	 * `UCataclysmProjectileSkill::RackFollowsAimCmPerSecondWithRows` and `RackBurstsTwicePercentWithRows` with the skill's
 	 * tags at each throw of a scattered rack. Artillery Barrage's skill enchantments, WAR-XB-U-1 and WAR-XB-U-3, approved
@@ -21387,6 +21499,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("summon_rises_at_enemies_pin_seconds"), &ProbeSummonRisesAtEnemiesPinSeconds},
 			{TEXT("charge_rebounds_metres"), &ProbeChargeReboundsMetres},
 			{TEXT("deployable_shoots_weapon_percent"), &ProbeDeployableShootsWeaponPercent},
+			{TEXT("movement_leap_chain_reach_metres"), &ProbeMovementLeapChainReachMetres},
+			{TEXT("movement_leap_chain_leaps"), &ProbeMovementLeapChainLeaps},
+			{TEXT("aura_stands_around_permanent_minion"), &ProbeAuraStandsAroundPermanentMinion},
+			{TEXT("summon_joined_by_a_line_cripple_percent"), &ProbeSummonJoinedByALineCripplePercent},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
 			{TEXT("projectile_orbit_metres"), &ProbeProjectileOrbitMetres},
