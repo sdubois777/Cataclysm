@@ -110,6 +110,291 @@ probes, `CODE_BUILT_STATS` and the stat lookup inventory.
 
 ---
 
+## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
+
+**SAID FIRST.**
+- **The first Unreal run failed three of the four new tests**, at 2b2239a41: "Tests: 44 tests performed, 41
+  succeeded, 3 failed". Two of the failures were faults in the minion charge, found and fixed in the window (below,
+  "Two faults in the shared charge"); one was a fault of the Danse Macabre test's own layout. Every line below is of
+  the fixed build, 628631916.
+- **Narrow run:** "Tests: 44 tests performed, 44 succeeded, 0 failed"; `Cataclysm.DeadMarch.` 4 of 4;
+  `Cataclysm.StatExemption.` 37 of 37; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.DeadMarch."`, each failing only its own test with the
+  break in and "4 tests performed, 4 succeeded, 0 failed" restored. D1, Danse Macabre's minion put beside the caster
+  instead of the enemy struck: `DanseMacabreBringsTheNearestMinionBesideEachEnemyItStrikes`. D2, the guards' search
+  keeping the first enemy instead of the farthest: `BarrowGuardsChargeTheFarthestEnemyAndCrippleTheirPath`. D3, the
+  shades' passes not going through bodies: `WailingHostShadesPassThroughEnemiesStrikingEachOnePassed`.
+- **Whole Unreal run:** "Tests: 7993 tests performed, 7993 succeeded, 0 failed", as registered (7989 + 4); "Test
+  saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has
+  no Paragon art.
+- **Python:** the whole run on this branch, "12883 passed, 11 skipped"; after the charge fixes, the readers of the
+  changed files, "5958 passed, 6 skipped" (JUnit 5964 tests, 0 failures, 0 errors, 6 skipped).
+- **Merged with Demonic batch 4 (cd31ced1b) after the window.** That batch moved a flicker's arrival into one
+  function, `ArriveAt` in `FlickerOnce`, used both by an arrival its aim row chose (DEM-DAG-U-1) and by the circuit.
+  Danse Macabre's "bring a minion beside the enemy struck" is called at the end of `ArriveAt`, after the row's effects,
+  so an arrival the aim chose brings a minion too. Because that function was joined by hand, a short window ran it at
+  the merge commit c33bf0989, with no proofs and no whole run: "Build: Succeeded - 85 actions, 80 files compiled";
+  "Tests: 41 tests performed, 41 succeeded, 0 failed" (`Cataclysm.DeadMarch.` 4, `Cataclysm.DemonicDeliveryB4.` 29,
+  and the 8 other flicker tests under seven prefixes); "Test saves: 0 written and deleted, 0 left behind". The
+  whole suite after the merge was not run; derived, it is development's 8020 plus this branch's 4, so 8024.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+- **One new mechanism, shared by two rows.** A minion that charges along a line, stepped in its own tick, did not
+  exist. The coordinating session ruled, 2026-12-19: "The minion charge state on ACataclysmMinion, stepped in Tick with
+  MoveWithoutSticking, is accepted as the one shared mechanism for both rows. Barrow Guard and Wailing Host must use it,
+  not two copies." `tools/tests/test_death_delivery_batch_4.py` checks that both rows hand their minions to it and
+  that its step is defined once.
+
+**What this is.** The fourth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. The building session
+proposed rows for Death skills with no built enchantment. Each was checked against every built row for a repeat, and
+four were found to repeat one and were dropped (below). The coordinating session accepted three on 2026-12-19. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-SW-U-4 | Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | `movement_arrival_brings_a_minion` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Ultimate` |
+| DTH-GS-U-4 | Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | `summon_charges_farthest_within_metres` | 12 | `Item.Weapon.Greatsword, Element.Death, Slot.Ultimate` |
+| DTH-GS-S-5 | Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | `summon_passes_through_enemies` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Special` |
+
+Each stat is flat and asked with the skill's own tags. `movement_arrival_brings_a_minion` and
+`summon_passes_through_enemies` are a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and reported it to the coordinating session.
+
+- **Danse Macabre (DTH-SW-U-4).** After each arrival's strike, one of the caster's minions is put beside the enemy that
+  arrival struck, with `UCataclysmMovement::PlaceBeside`. Which one (ruled): the living minion nearest the caster that
+  no arrival of this use has moved yet; when every one has been moved, the next arrival begins the round again from the
+  nearest. Minions only, not thralls. With no minion, nothing changes (ruled). No strike is ordered: the minion arrives
+  and fights as its brain chooses.
+- **Barrow Guard (DTH-GS-U-4).** Once the guards have risen and the press's burst has gone off where they rose, each
+  guard charges at 12 m a second, so 12 m in 1 second (ruled), at the farthest living enemy within 12 m of where they
+  rose (judgement: measured from the rise point, which is the caster, since Barrow Guard has no range). Both guards
+  charge side by side (ruled), each ending beside that enemy, one to each side of the line. Every enemy a guard's body
+  meets on the way gets Barrow Guard's own named effect, its Cripple, once a charge (ruled: the skill's effect along
+  each path, not a minion's chance; the player's chances do not cross to a minion's blow, #899). The guards pass
+  through enemies' bodies on the charge (judgement), and step out of any they end inside. A wall stops a guard. With no
+  enemy in reach, the guards stand where they rose.
+- **Wailing Host (DTH-GS-S-5).** Each shade, for as long as it lasts, runs through the nearest living enemy to 2 m past
+  its centre, then on to the enemy nearest it then, until its 6 seconds end (ruled). Each pass strikes each enemy it
+  passes through, once a pass, with the shade's ordinary blow (ruled), so an enemy passed again on a later pass is
+  struck again. Shades move at double their walk speed (ruled), taken as twice `MaxWalkSpeed` at the moment the shade
+  rises (judgement). A shade making passes does not take its brain's own attacks.
+
+**Two faults in the shared charge, found by the branch's first Unreal run and fixed** (both fixes ruled by the
+coordinating session, 2026-12-19). That run failed the Barrow Guard and Wailing Host tests: no guard or shade moved.
+Diagnostic lines then showed each minion's tick running, nothing stopping it acting, and a lone guard in empty space
+moving 20 cm a frame with its brain detached or attached. Two causes, both in `ACataclysmMinion`:
+
+- **A leftover too small to move ended the charge as if a wall had.** A frame is stepped in pieces of at most 25 cm.
+  A shade passes at twice its 750 cm/s walk, and 1500 x (1/60) in floating point is 25.000002 cm: a 25 cm step and
+  then one of 0.000002 cm, which the engine does not move at all. "Moved less than half its step" read that as a wall,
+  every frame. In play it would end any charge on a frame just over a multiple of 25 cm. Fixed: less than 0.1 cm left
+  of a frame is not stepped (`SmallestMinionChargeStepCm`), and only a step of at least 1 cm can be stopped by a wall
+  (`ShortestStepAWallStopsCm`).
+- **Minions that rise on one spot pushed each other aside.** Both guards rise on the caster and all five shades on one
+  point, and two bodies the player commands block each other by design (#2861). A guard's first 20 cm step moved it
+  80 cm, to one side; a shade's put it 60 cm aside and 60 cm up. Whether the Barrow test passed depended on which guard
+  stepped first. Fixed: during a charge's step, and only then, the minion also moves through the bodies of the
+  player's other minions and thralls, as it moves through enemies' (`CommandedBodyMaskBit` added to its capsule's
+  move-ignore mask for the step). Walking keeps #2861's blocking. The reason, as ruled: the charge is a ruled straight
+  run, and minions that always rise on one spot must not deflect each other. **And at its end** the minion steps back
+  along its line out of any body its summoner commands that it stands inside, as it steps out of an enemy's
+  (`StepOutOfBodiesAfterACharge`), so two guards side by side do not end inside each other (ruled 2026-12-19, an
+  addition to judgement 1).
+
+The Barrow Guard test asserts the guards end at least one body width apart. The Wailing Host test asserts a shade's
+first frame leaves it still passing, having moved about 25 cm, and that all five shades' first passes ran their whole
+5 m and met both enemies in order. Each shade's run is read as the distance walked, not where it ends, since five
+shades running one line to one point step back out of one another there. The first run also failed the Danse Macabre
+test for a fault of the test: it placed a minion off to the side that was nearer the caster where the caster arrives.
+Both minions are now on the caster's line.
+
+**Rows locked out by this batch** (ruled):
+- **DTH-GS-S-1** (the shades circle you) and **DTH-GS-S-5** both set how the shades move.
+- **DTH-GS-S-6** spends a shade fighting the enemy you hit; a shade making passes fights no single enemy.
+
+**Rows proposed and dropped as repeats**, each found by the building session before building and each dropped by the
+coordinating session, 2026-12-19 ("Grim Reach P-1 is a repeat of Soul Lance. Three rows ... No Grim Reach row; P-6 is a
+number change and not wanted in a delivery batch."):
+- **Pale Rider, DTH-SPR-U-4** (ride back along the charge) repeats Wraithwalk's built DTH-STF-M-5,
+  `movement_drifts_back`.
+- **Exhume, DTH-GAX-U-2** (the Reaper's swings open a pit) repeats Open Grave's own pit on the same weapon, the rule
+  the coordinating session applied to Braced Guard P-4 the same day.
+- **Grim Reach, DTH-SPR-P-2** (attacks strike a line) repeats Reaping Arc's DTH-SPR-H-1 line and Pale Vault's
+  fissure, DTH-SPR-M-5, on the same weapon.
+- **Grim Reach, DTH-SPR-P-1** (every 4th hit throws a Soul Lance) is a copy of a base skill: Soul Lance is the Death
+  spear's own Special (`Death_Spear_Special`, a projectile thrown through a 14 m line).
+
+**Not proved.** Nobody has played it.
+
+---
+
+## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, with their workbook rows
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `707db14d5` and `da0ef8db8`**: batch 4's 29 tests pass, the three guard proofs below
+  each failed exactly their predicted tests, and the whole run was 8015 of 8015. The figures are at the end of this
+  entry. The first window, on `771ab1896`, stopped at 19 of 29; what it found is there too. This branch has merged the change that makes Touch Off's bursts deal damage (#3441,
+  `cf402e85f`).
+- **Touch Off's sentence is true because its bursts now deal damage.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
+  is "a burst of damage in a 3 meter radius". On development at `2808ed825` the burst only sets alight
+  (`IgniteAroundConsumed`, "IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN"). The coordinating session ruled on
+  2026-12-19 that the description is the design, assigned the burst damage to its own branch, and kept this row's
+  sentence verbatim. With this row the burst's DAMAGE follows the cone as well as its fire: the sentence says
+  "instead of a 3 meter circle". After the merge `EnemiesTheBurstReaches` returns the cone when the row is held, and two
+  tests in `Cataclysm.TouchOffBursts.` use Touch Off from its table row with the row carried: a burst strikes an enemy
+  5 m beyond at 150% and sets it alight while one 2 m on the user's side takes nothing, and an enemy in two cones takes
+  one burst unless the skill can shotgun.
+- **Ashen Edge's 4 metres are not part of the cone.** Ruled by the coordinating session, 2026-12-19: Ashen Edge's fire
+  is its own circle around each consumed enemy, never added to a burst and never cone-shaped.
+- **A family ruling, by the coordinating session for the owner to review.** Every first pick and every reserve had a
+  built row of the same delivery shape on another element. The coordinating session ruled (its option B, 2026-12-19)
+  that the owner's rule of 2026-12-03 is aimed at generic effects repeated across skills with only the name changed
+  (kills explode, cooldowns refund, a skill leaves ground), and that the owner named delivery changes grown from what the
+  skill already does ("melee to throw, single to chain") as what they want. So a delivery shape may recur when it grows
+  from a different skill's own action on a different element; it is a repeat when a build of the same element would
+  meet the same effect twice. **The owner has not ruled on this.**
+- **Two shapes have no shipped precedent found**: a burst thrown as a cone away from the user (Touch Off) and a blow
+  from behind that moves the user behind the next enemy (Emberpierce). Three have partial ones. Table below.
+
+**What this is.** The fourth batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 and
+2026-12-18 (skill enchantments for War, Death and Demonic). Each is for a Demonic skill with no enchantment built. The
+building session proposed them; the coordinating session accepted them on 2026-12-19. Under option B these were kept
+although a built row of another element has the same shape: Touch Off's cone (Warcry's cone, WAR-HAM-P-2), Emberpierce's
+move (Veilstep, DTH-DAG-M-6), Everywhere at Once by aim (Death by a Thousand Cuts, WAR-DAG-U-7, and Reaping Hour,
+DTH-DAG-U-1). Two picks were swapped out because their twin is also Demonic: Hex of Cinders' ricochet (DEM-WND-P-2, twin
+Malefice DEM-WND-H-2) and Blood Pyre's split (DEM-FST-S-1, twin Harrower DEM-AXE-S-1).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch9_2026_12_19.py`.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-SW-S-6 | Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | `consume_spread_cone_metres` | 6 | `Item.Weapon.Sword, Element.Demonic, Slot.Special` |
+| DEM-DAG-H-2 | An Emberpierce from behind moves you behind the nearest other enemy within 6 meters | `rear_hit_moves_behind_next_metres` | 6 | `Item.Weapon.Dagger, Element.Demonic, Slot.Heavy` |
+| DEM-DAG-U-1 | Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | `flicker_arrives_nearest_aim` | 1 | `Item.Weapon.Dagger, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-P-5 | Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | `buff_held_as_aura` | 1 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Support` |
+| DEM-STF-U-5 | For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | `thrall_ignored_by_old_pack_seconds` | 8 | `Item.Weapon.Staff, Element.Demonic, Slot.Ultimate` |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Bursts as cones (DEM-SW-S-6).** `BurstIsACone()` says whether the row is held, and `EnemiesTheConeReaches(BurstFrom)`
+  returns the living enemies in a cone from the consumed enemy, pointing along the line from the cast origin
+  (`CastOrigin()`, which is what Touch Off's own swing measures from) through that enemy, flattened; the consumed enemy
+  itself is included. Its length is 6 metres times the area multiplier. `EnemiesTheBurstReaches`, added by the burst
+  damage branch, answers who a burst reaches for both its damage and its fire, and with this row asks the cone. Once
+  per enemy per use, unless the user can shotgun: ruled, and held by the burst branch's set of enemies struck.
+  Judgement: the cone is 60 degrees wide, Warcry's built cone; with no length to the line, the user's forward is used.
+- **Behind the next enemy (DEM-DAG-H-2).** Whether a blow is from behind is measured before the blow lands, as the
+  skill's own rear bonus is. After a swing in which a blow from behind landed, the user is put behind the nearest
+  other living enemy within 6 metres (`UCataclysmMovement::PlaceBehind`), and the move is announced as an instant
+  relocation. A blow that misses or is evaded does not count. **With no other enemy in reach, or no blow from behind,
+  nothing moves** and the stab is what it is without the row (tested). Judgements: "other" excludes every enemy the
+  swing struck; the 6 metres are measured along the floor from the user.
+- **Arrivals where you point (DEM-DAG-U-1).** Each arrival goes to the living enemy whose body is nearest the aim, read
+  again at every arrival, within 4 metres of the aim and within the run's own 10 metre reach of where it began. With no
+  such enemy, that arrival takes the next enemy in turn, as without the row (tested). **Ruled: a run that arrives at one
+  enemy many times is kept**: the repeated arrivals over the skill's 4 seconds are that skill's own design as a run, not
+  one use landing several instances at once, so the once-per-use rule does not apply. Judgements: the 4 metres; an
+  arrival chosen by the aim does not move the run's place in its turn order. **Since the flicker fix merged (#3445,
+  2026-12-19)** an arrival chosen by the aim is made exactly as the turn order's are, through one `ArriveAt` in
+  `FlickerOnce`: put behind its enemy, and refused when a wall stands between. A judgement made at that merge: an
+  enemy nearest the aim that the caster cannot see is passed over for that arrival, and the next in turn is taken, as
+  with no enemy near the aim.
+- **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off (**ruled by the
+  coordinating session, 2026-12-19: that second press does nothing else.** War batch 3's Battle Rage row also answers
+  a second press of a self buff, in the same `UCataclysmSelfBuffSkill::InputPressed`; the merge of development
+  b4ef9919f joined the two overrides into one, and a buff held as an aura takes the press before Battle Rage's blow is
+  asked); it has no duration, costs
+  no mana and starts no cooldown. While on, it reserves mana through the same reservation every aura uses
+  (`HoldAuraReservation`), refused when there is no room. The bonus counts the burning enemies again every second.
+  **Ruled: it reserves the Aura slot's figure (50 in `SkillSlots.csv`).** Because a reservation is repriced by asking
+  the skill what it reserves, and a Support skill's slot reserves nothing, `ManaReservationFor` answers with the Aura
+  slot's figure for a skill held as an aura; a test checks that a reprice keeps it (ruled). The other reservation rules
+  apply unchanged: maximum mana is the only cap, and the most recently switched-on holder is dropped first when the
+  maximum shrinks. No other row sets Burning Wrath's duration, cooldown or reservation, so the at-most-one rule holds.
+- **A thrall left alone by its old pack (DEM-STF-U-5).** When Subjugate takes a creature with the row, the creature is
+  stamped for 8 seconds. While the stamp runs, a monster choosing a target passes over it if the monster is of its old
+  pack (`PackGroup`). **Ruled: a creature spawned with no pack (wave and rule-spawned creatures) fought beside every
+  monster on the floor, so every monster passes over it**, under the owner's rule that no exception should have to be
+  found by testing. The rule is in the two places a monster chooses a target (`NearestHostile`,
+  `NearestOtherWithinBasicReach`); a taunt still outranks it. Monsters' area blows still reach the thrall, and its own
+  blows land: the row changes whom they choose.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through a research agent; what each page says. Last
+Epoch, Grim Dawn, Torchlight Infinite and Path of Exile 2 could not be read, nor Diablo 4's Shadow Step page.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A burst thrown as a cone (Touch Off) | `poedb.tw/us/Dominating_Blow` | Its Sentinels perform "a Crusade Slam, which deals area of effect damage in a cone in front of them." A cone from a minion, not a burst |
+| Moved to an enemy by a blow (Emberpierce) | `poedb.tw/us/Flicker_Strike` | "Teleports the character to a nearby monster and attacks with a melee weapon." To the enemy, not behind it |
+| Arrivals chosen by the cursor (Everywhere at Once) | `poedb.tw/us/Flicker_Strike` | Version 3.15.0: it targets "namelocked enemies, then enemies near your cursor, then enemies in range" |
+| A buff held by reserving mana (Burning Wrath) | `poedb.tw/us/Arctic_Armour` | "Reservation: 25% Mana"; version 2.0.0: "It will reserve mana instead of draining mana." |
+| An enemy turned to your side (Subjugate) | `poedb.tw/us/Conversion_Trap` | "converts that enemy to your side for a short duration." Nothing on what its old allies do |
+
+**What the research settles and what it does not.** Moving to an enemy as part of an attack, choosing targets near the
+cursor first, auras that reserve mana, and enemies turned to the player's side are all in shipped games. A burst thrown
+as a cone away from the user, landing behind the next enemy, turning a timed buff into a held one, and an old pack
+holding off a turned enemy for a time are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB4.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | Touch Off's cone points toward the user: `At - CastOrigin()` becomes `CastOrigin() - At` | `TouchOffsConeReachesAnEnemyFiveMetresBeyondTheBurst`, `TouchOffsConeDoesNotReachAnEnemyOnTheUsersSide`, `TouchOffsConeDoesNotReachAnEnemyOutsideSixtyDegrees`, `TouchOffsConeIsSixMetresLong` |
+| P2 | Emberpierce counts every landed blow as one from behind: `bFromBehind` becomes `true` | `AnEmberpierceFromTheFrontMovesNobody` |
+| P3 | Subjugate's old-pack test asks for a different pack: `SearchersPack == Thrall->PackGroup` becomes `!=` | `ItsOldPackDoesNotChooseTheThrallForEightSeconds`, `AnotherPackChoosesTheThrallAtOnce`, `TheThrallsBlowsOnItsOldPackLand` |
+
+`TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
+set-up assert. The predictions were re-registered before the window, once the burst branch had merged.
+
+**The first window, on `771ab1896`, stopped at 19 of 29.** Two causes, neither in the five rows' code:
+
+- **Subjugate (6 tests): the test's own set-up.** It hurt the creature to 5200 and then set its attack damage;
+  `ACataclysmEnemyCharacter::SetAttackDamage` re-applies the starting attributes, which write health to the full
+  maximum, so every take was refused above half. Fixed in `c9a37e428`: attack damage first, and a set-up check that the
+  creature reads 5200 before the cast.
+- **Everywhere at Once (4 tests, the two without the row among them): a bug in every flicker.** Each arrival was a
+  sweep toward its creature, so a real enemy standing between stopped the caster short. Ruled a bug by the coordinating
+  session and fixed on its own branch (#3445), which this branch merged; the four tests were not changed.
+
+A second attempt on `d2da1fb2d` did not compile: batch 4 and War batch 3 (#3444) had each overridden
+`UCataclysmSelfBuffSkill::InputPressed` and `InputReleased` in different places of the class, and the merge kept both.
+Joined into one pair in `f57f6cb99` (above, under the aura row).
+
+**The merge of War batch 4 (#3447, `4b0926715`) joined a third override the same way.** Batch 4 and War batch 4 had
+each added `UCataclysmSelfBuffSkill::ApplyCooldown`: batch 4's starts no cooldown for a buff held as an aura, and War
+batch 4's puts Fortify's cooldown off to the end of its use. The merge keeps one function that asks the held aura first
+and then Fortify's case; a buff with neither row starts its cooldown as before. Fortify's second press is unchanged by
+the held aura's early return in `InputPressed`, because only a buff carrying `buff_held_as_aura` is ever held as an
+aura. **A second window ran on that merged tree, `b9b4e0527`**, with no guard proofs: `Build: Succeeded - 80 actions, 77
+files compiled`, then the whole run, registered as 8015 plus War batch 4's 5: `Tests: 8020 tests performed, 8020
+succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`.
+
+**The window, measured.** Part A on `707db14d5` (development `f98348274` merged), part B on `da0ef8db8`:
+
+| Step | Measured |
+|---|---|
+| Build (part A) | `Build: Succeeded - 70 actions, 67 files compiled` |
+| The DataTable assets, rebuilt in the editor | 2 changed, `DT_EnchantmentEffects` and `DT_EnchantmentsPositive`; then `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB4.` | 29 of 29, 0 test saves left behind |
+| `Cataclysm.TouchOffBursts.` | 5 of 5 |
+| #3445's flicker tests, seven prefixes in one run | 8 of 8 |
+| `Cataclysm.StatExemption.` | 37 of 37 |
+| `Cataclysm.LearnedEnchantments.` | 12 of 12, the count of 514 learned enchantments included |
+| `Cataclysm.SkillEnchantmentRoll.` | 11 of 12, the registered `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`; pairs 3, 16, 23, 28 and 31 re-recorded from the run (`da0ef8db8`), then 12 of 12 |
+| P1 | PROVED: with the break in, exactly the four predicted tests failed; restored, 29 of 29 |
+| P2 | PROVED: exactly `AnEmberpierceFromTheFrontMovesNobody`; restored, 29 of 29 |
+| P3 | PROVED: exactly the three predicted tests; restored, 29 of 29 |
+| The whole run | `Tests: 8015 tests performed, 8015 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+---
+
 ## 2026-12-19 — War skill enchantments, the fourth delivery batch: Headlong Charge throws what it knocks aside into others, Sundering Arc recalls the Spinning Axe and reaches as far as it was, Braced Guard's store is paid over three hits, Iron Skin's turned stagger releases a shockwave, and Fortify lasts until you move; built in code with their workbook rows waiting
 
 ### SAID FIRST

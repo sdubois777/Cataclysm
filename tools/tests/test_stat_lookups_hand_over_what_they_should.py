@@ -855,6 +855,33 @@ INVENTORY = {
         "whether marking a quarry brings the caster's creatures to it "
         "(Quarry's skill enchantment, DEM-STF-P-1, 2026-12-18), asked with "
         "the debuff's tags as it lays its marks, which is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(ConsumeSpreadConeMetresStat), SkillTags, 0.0f'):
+        "how long a consume burst's cone is (Touch Off's skill enchantment, "
+        "DEM-SW-S-6, 2026-12-19), asked with the skill's tags as the burst's "
+        "area is chosen, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(RearHitMovesBehindNextMetresStat), SkillTags, 0.0f'):
+        "how far a stab from behind moves its user to the next enemy "
+        "(Emberpierce's skill enchantment, DEM-DAG-H-2, 2026-12-19), asked "
+        "with the skill's tags after the swing's blows have resolved, and the "
+        "move is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(FlickerArrivesNearestAimStat), SkillTags, 0.0f'):
+        "whether a flicker's arrival goes to the enemy nearest the aim "
+        "(Everywhere at Once's skill enchantment, DEM-DAG-U-1, 2026-12-19), "
+        "asked with the skill's tags as the arrival chooses where to go, "
+        "before its blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffHeldAsAuraStat), SkillTags, 0.0f'):
+        "whether a self buff is held as an aura (Burning Wrath's skill "
+        "enchantment, DEM-GAX-P-5, 2026-12-19), asked with the buff's tags "
+        "at its cost, cooldown, activation and reservation, never at a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ThrallIgnoredByOldPackSecondsStat), SkillTags, 0.0f'):
+        "how long a thrall's old pack leaves it alone (Subjugate's skill "
+        "enchantment, DEM-STF-U-5, 2026-12-19), asked with the skill's tags "
+        "at the take, after the blow has resolved",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SlamOpensBowlsInALineStat), SkillTags, 0.0f'):
         "how many bowls a slam opens in a line ahead (Break the World's skill "
@@ -1587,6 +1614,24 @@ INVENTORY = {
         "whether an aura is one call instead of a ring that lasts (Grave "
         "Muster's skill enchantment, DTH-GS-P-6, 2026-12-19), asked with the "
         "skill's tags as the use opens; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementArrivalBringsAMinionStat), SkillTags, 0.0f'):
+        "whether each arrival of a flicker puts one of the caster's minions "
+        "beside the enemy it struck (Danse Macabre's skill enchantment, "
+        "DTH-SW-U-4, 2026-12-19), asked with the skill's tags after the "
+        "arrival's strike has landed; it moves a minion and prices nothing",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonChargesFarthestWithinMetresStat), SkillTags, 0.0f'):
+        "how far from where they rose a summon's minions look for the farthest "
+        "enemy to charge (Barrow Guard's skill enchantment, DTH-GS-U-4, "
+        "2026-12-19), asked with the skill's tags once the press has raised "
+        "them and its burst has gone off; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonPassesThroughEnemiesStat), SkillTags, 0.0f'):
+        "whether a summon's minions pass through enemies instead of stopping "
+        "at one (Wailing Host's skill enchantment, DTH-GS-S-5, 2026-12-19), "
+        "asked with the skill's tags once the press has raised them; no blow "
+        "exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
         "how long an enemy a minion rises beside is pinned (Shallow Graves' "

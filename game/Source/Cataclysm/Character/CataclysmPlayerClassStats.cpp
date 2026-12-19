@@ -1157,6 +1157,20 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// - above nought, a timed aura is one call, read by UCataclysmAuraSkill::BecomesOneCallWithRows: "Your Grave
 		//   Muster becomes one call" (DTH-GS-P-6).
 		TEXT("aura_becomes_one_call"),
+		// THE DEATH DELIVERY BATCH 4, accepted by the coordinating session 2026-12-19, each read with the skill's tags and
+		// none with a gameplay attribute or a base:
+		// - above nought, each arrival of a circling flicker puts one of the caster's minions beside the enemy it struck,
+		//   read by UCataclysmMovementSkill::ArrivalBringsAMinion: "Your minions dance with you: at each arrival one of
+		//   your minions appears beside the enemy you struck" (DTH-SW-U-4);
+		TEXT("movement_arrival_brings_a_minion"),
+		// - how far from where they rose a summon's minions look for the farthest enemy to charge, in metres, read by
+		//   UCataclysmSummonSkill::ChargesFarthestWithinCm: "Your Barrow Guards charge the farthest enemy within 12 meters
+		//   as they rise, with 100% Cripple chance against everything in their path" (DTH-GS-U-4);
+		TEXT("summon_charges_farthest_within_metres"),
+		// - above nought, a summon's minions pass through enemies, striking each they pass, read by
+		//   UCataclysmSummonSkill::PassesThroughEnemiesWithRows: "Shades of your Wailing Host pass through enemies,
+		//   striking each one they pass, instead of stopping at one" (DTH-GS-S-5).
+		TEXT("summon_passes_through_enemies"),
 		// How long an enemy is pinned when a summoned minion rises at its feet, in seconds, read by
 		// UCataclysmSummonSkill::RisesAtEnemiesPinSeconds as the use raises, with the skill's tags: "Shallow Graves' husks
 		// rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second" (DTH-GAX-S-3, accepted
@@ -1237,6 +1251,31 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount"
 		// (DEM-FST-P-3, accepted 2026-12-19). No gameplay attribute and no base.
 		TEXT("store_spend_strikes_nearest_other_metres"),
+		// How long a consume burst's cone is, in metres, read by UCataclysmSkillTemplate::ConsumeSpreadConeCmWithRows
+		// through BurstIsACone and EnemiesTheConeReaches, with the skill's tags: "Touch Off's bursts are thrown away from
+		// you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle" (DEM-SW-S-6, accepted
+		// 2026-12-19). No gameplay attribute and no base.
+		TEXT("consume_spread_cone_metres"),
+		// How far a stab from behind moves its user to the next enemy, in metres, read by
+		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
+		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
+		// gameplay attribute and no base.
+		TEXT("rear_hit_moves_behind_next_metres"),
+		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
+		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once
+		// goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn" (DEM-DAG-U-1,
+		// accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("flicker_arrives_nearest_aim"),
+		// Whether a self buff is held as an aura, read by UCataclysmSelfBuffSkill::HeldAsAuraWithRows at its cost, its
+		// cooldown, its activation and its reservation, with the skill's tags: "Burning Wrath becomes an aura you hold: no
+		// duration and no cooldown, reserving mana while it is on" (DEM-GAX-P-5, accepted 2026-12-19). No gameplay
+		// attribute and no base.
+		TEXT("buff_held_as_aura"),
+		// How long a thrall's old pack leaves it alone, in seconds, read by
+		// UCataclysmSummonSkill::IgnoredByOldPackSecondsWithRows at the take, with the skill's tags: "For 8 seconds after
+		// Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them"
+		// (DEM-STF-U-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("thrall_ignored_by_old_pack_seconds"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.

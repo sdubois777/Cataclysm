@@ -387,8 +387,9 @@ public:
 
 	/**
 	 * A mana cost a worn row states in place of everything `ManaCostFor` would otherwise work out, or below nought for
-	 * none, which is every ability but one. `UCataclysmProjectileSkill` answers for a held rack (DEM-AXE-U-5, accepted
+	 * none, which is every ability but two. `UCataclysmProjectileSkill` answers for a held rack (DEM-AXE-U-5, accepted
 	 * 2026-12-13): the price of one axe, which the commit charges for the first and each later throw charges for its own.
+	 * `UCataclysmSelfBuffSkill` answers nought for a buff held as an aura (DEM-GAX-P-5, 2026-12-19).
 	 * Asked by `ManaCostFor` after a free next use, so a free use still pays nothing, and before every share and
 	 * doubling, so the price the row states is the price paid.
 	 */
@@ -422,6 +423,13 @@ public:
 	 * under the owner's choice "Reserve, don't drain". `UCataclysmAuraSkill` holds it; the skill bar shows it.
 	 */
 	float ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
+	 * Whether a worn row makes this skill an aura its holder turns on and off, so `ManaReservationFor` prices it at the
+	 * Aura slot's figure whatever slot it was designed for. False for every ability but one: `UCataclysmSelfBuffSkill`
+	 * answers for Burning Wrath's skill enchantment (DEM-GAX-P-5, 2026-12-19).
+	 */
+	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const { return false; }
 
 	/** Whether this character holds at least `Cost` Fervour. */
 	static bool FervourCovers(const UAbilitySystemComponent* AbilitySystem, float Cost);

@@ -383,7 +383,10 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # Demonic's second delivery batch (2026-12-18): Buried Fire's recall strikes its line, Reel hauls the
               # enemy in, and Compel is cast through a commanded creature.
               "planted_weapon_recall_strikes_the_line", "movement_hauls_the_enemy_in",
-              "projectile_cast_through_commanded"}
+              "projectile_cast_through_commanded",
+              # Demonic's fourth delivery batch (2026-12-19): Everywhere at Once arrives at the enemy nearest the
+              # aim, and Burning Wrath is held as an aura. The game reads each as exactly 1; each row states 1.
+              "flicker_arrives_nearest_aim", "buff_held_as_aura"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1357,8 +1360,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch8_2026_12_19.py`): one row on each of
 #: Break the World, Blood Pyre, Foul Wake, Backswing and Martyr's Ember, built
 #: in code the same day.
-AUTHORED_ROWS = 946
-AUTHORED_ENCHANTMENTS = 752
+#: AND 951 OVER 757 SINCE DEMONIC'S FOURTH DELIVERY BATCH OF 2026-12-19
+#: (`tools/apply_code_built_rows_batch9_2026_12_19.py`): one row on each of
+#: Touch Off, Emberpierce, Everywhere at Once, Burning Wrath and Subjugate,
+#: built in code the same day.
+AUTHORED_ROWS = 951
+AUTHORED_ENCHANTMENTS = 757
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

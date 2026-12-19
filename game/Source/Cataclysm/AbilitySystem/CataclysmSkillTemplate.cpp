@@ -3032,6 +3032,13 @@ TArray<AActor*> UCataclysmSkillTemplate::EnemiesTheBurstReaches(const AActor* Bu
 		return Reached;
 	}
 
+	// A CONE IN PLACE OF THE CIRCLE, for a row of `ConsumeSpreadConeMetresStat` (Touch Off's skill enchantment,
+	// DEM-SW-S-6): the burst is thrown away from where the use was cast, and its damage and its fire follow the cone.
+	if (BurstIsACone())
+	{
+		return EnemiesTheConeReaches(BurstFrom);
+	}
+
 	const float ReachCm = Params.ConsumeRadiusCm * AreaOfEffectMultiplier();
 	if (ReachCm <= 0.0f)
 	{
@@ -3158,6 +3165,53 @@ int32 UCataclysmSkillTemplate::IgniteAroundConsumed(
 	}
 
 	return Lit;
+}
+
+// ==========================================================================
+// Touch Off throws its bursts away from you: DEM-SW-S-6
+// ==========================================================================
+
+const TCHAR* UCataclysmSkillTemplate::ConsumeSpreadConeMetresStat = TEXT("consume_spread_cone_metres");
+
+float UCataclysmSkillTemplate::ConsumeSpreadConeCmWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Touch Off's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(ConsumeSpreadConeMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+bool UCataclysmSkillTemplate::BurstIsACone() const
+{
+	return ConsumeSpreadConeCmWithRows() > 0.0f;
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::EnemiesTheConeReaches(const AActor* BurstFrom) const
+{
+	const AActor* Self = Avatar();
+	const UWorld* World = GetWorld();
+	// THE ROW'S METRES AND THE AREA MULTIPLIER, AND NOTHING ELSE: Ashen Edge's held spread is its own circle and is never
+	// added to a burst (ruled 2026-12-19).
+	const float LengthCm = ConsumeSpreadConeCmWithRows() * AreaOfEffectMultiplier();
+	if (!Self || !World || !IsValid(BurstFrom) || LengthCm <= 0.0f)
+	{
+		return TArray<AActor*>();
+	}
+
+	// "POINTING AWAY FROM YOU": from where the use is cast to the burst, along the floor. A burst on the cast origin has
+	// no such direction, and its cone points along the user's facing, a judgement.
+	const FVector At = BurstFrom->GetActorLocation();
+	FVector Away = At - CastOrigin();
+	Away.Z = 0.0f;
+	if (!Away.Normalize())
+	{
+		Away = Self->GetActorForwardVector().GetSafeNormal2D();
+	}
+	TArray<AActor*> Reached = UCataclysmTargeting::FindEnemiesInCone(World, Self, At, Away, LengthCm, ConsumeSpreadConeDegrees);
+	// LIVING ONES: a corpse has no fire to catch and takes no hit.
+	Reached.RemoveAll([](const AActor* One) { return UCataclysmSkillEffects::IsDead(One); });
+	return Reached;
 }
 
 int32 UCataclysmSkillTemplate::SpreadFireAround(AActor* From)
@@ -4367,7 +4421,12 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		if (Dealt > 0.0f && bLanded)
 		{
 			NoteBlowLanded(Self, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, this, UseNumber);
+			// AND A BLOW FROM BEHIND THAT LANDED IS KEPT FOR THE SWING, by the same test and with the side asked before
+			// the blow, for Emberpierce's skill enchantment (DEM-DAG-H-2, 2026-12-19). See `RearHitMovesBehindNextMetresStat`.
+			bRearBlowLandedThisSwing = bRearBlowLandedThisSwing || bFromBehind;
 		}
+		// EVERY ENEMY THE SWING SENT A BLOW AT, landed or not: none of them is "the nearest other enemy" (DEM-DAG-H-2).
+		StruckThisSwing.AddUnique(Target);
 
 		// AND COUNTED FOR THE FERVOUR IT EARNS, by the same test: the blow
 		// landed, and it carried damage. Issue #1515, "1 for each enemy your

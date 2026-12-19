@@ -2067,6 +2067,23 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PackGroup = INDEX_NONE;
 
+	/**
+	 * The world time until which this thrall's old pack still counts it one of theirs, or below nought for none: stamped
+	 * at the take by Subjugate's skill enchantment, DEM-STF-U-5, 2026-12-19
+	 * (`UCataclysmSummonSkill::ThrallIgnoredByOldPackSecondsStat`). Read by `OldPackPassesOver`. Not saved.
+	 */
+	double IgnoredByOldPackUntilSeconds = -1.0;
+
+	/**
+	 * Whether `Searcher`, choosing whom to attack, passes over `Candidate` because the candidate is a thrall its old pack
+	 * still counts one of theirs: the candidate's `IgnoredByOldPackUntilSeconds` has not run out, the searcher is on the
+	 * monsters' side, and either the candidate had no pack (`INDEX_NONE`, so every monster passes over it; ruled
+	 * 2026-12-19) or the searcher's `PackGroup` is the candidate's. A searcher that is not a creature has no pack. False
+	 * for every candidate no stamp covers. Asked by `UCataclysmTargetCandidates::NearestHostile` and
+	 * `ACataclysmEnemyController::NearestOtherWithinBasicReach`.
+	 */
+	static bool OldPackPassesOver(const AActor* Searcher, const AActor* Candidate);
+
 	/** The cell at the middle of that group, where the population put its first creature. (-1, -1) with no group. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	FIntPoint PackMiddleCell = FIntPoint(-1, -1);

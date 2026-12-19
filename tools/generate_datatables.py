@@ -17431,6 +17431,10 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "thrown_into_wall_damage_percent": CodeBuiltStat(above=0.0),
     "summon_released_by_your_hits": CodeBuiltStat(exactly=1.0),
     "aura_becomes_one_call": CodeBuiltStat(exactly=1.0),
+    # The Death delivery batch 4, 2026-12-19 (DTH-SW-U-4, DTH-GS-U-4, DTH-GS-S-5).
+    "movement_arrival_brings_a_minion": CodeBuiltStat(exactly=1.0),
+    "summon_charges_farthest_within_metres": CodeBuiltStat(above=0.0),
+    "summon_passes_through_enemies": CodeBuiltStat(exactly=1.0),
     # War delivery batch 3, 2026-12-19 (WAR-DAG-M-6, WAR-SPR-U-6, WAR-AXE-P-6, WAR-GAX-U-5, WAR-XB-P-4).
     "movement_traps_beside_passed_enemies": CodeBuiltStat(above=0.0),
     "deployable_press_again_recalls": CodeBuiltStat(exactly=1.0),
@@ -17455,6 +17459,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "blink_leaves_a_decoy_seconds": CodeBuiltStat(above=0.0),
     "hold_cuts_melee_attackers_percent": CodeBuiltStat(above=0.0),
     "store_spend_strikes_nearest_other_metres": CodeBuiltStat(above=0.0),
+    # Demonic's fourth delivery batch, 2026-12-19 (DEM-SW-S-6, DEM-DAG-H-2, DEM-DAG-U-1, DEM-GAX-P-5, DEM-STF-U-5).
+    "consume_spread_cone_metres": CodeBuiltStat(above=0.0),
+    "rear_hit_moves_behind_next_metres": CodeBuiltStat(above=0.0),
+    "flicker_arrives_nearest_aim": CodeBuiltStat(exactly=1.0),
+    "buff_held_as_aura": CodeBuiltStat(exactly=1.0),
+    "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
