@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
 
 ### SAID FIRST
 
@@ -11,6 +11,12 @@ Decisions made outside the Google Drive documents, newest first.
 - **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
   coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
   too, and it approved that.
+- **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
+  coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
+  stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
+  distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
+  0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
+  pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
 - **Shallow Graves' own copy of the two checks (the War and Death delivery batch, `feat/war-death-enchantments`) is
   not removed here**, because that branch was not merged into development when this one began. It does no harm: it
   asks the same two questions `ApplyPin` now asks. Whichever of the two branches merges second should remove it.
@@ -31,14 +37,16 @@ removed.
 - a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
   `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
   is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
-- a target whose crowd control resistance takes the hold to nothing (`AfterCrowdControlResistance <= 0`, which is 100).
+- a target whose crowd control resistance takes the hold to nothing (100).
 
-A resistance below 100 still does not shorten a pin, as before. The pin still takes no damage threshold, no immunity
+Otherwise the pin lasts `HeldSecondsAfterCrowdControlResistance` of its stated time, as a stun does: 50 resistance
+holds a 4 second pin for 2. The resistance is asked first and the immunity second, in a stun's order. The pin still takes no damage threshold, no immunity
 window and no boss exemption (issue #1149's judgement is unchanged).
 
 **Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
 Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
-control resistance (not pinned) and one with 50 (pinned). Every enemy must be struck, so a pin that is not there was
+control resistance (not pinned) and one with 50 (pinned for half the time: at three quarters of the stated time the
+plain enemy is still pinned and the one with 50 is not). Every enemy must be struck, so a pin that is not there was
 refused rather than missed.
 
 ---

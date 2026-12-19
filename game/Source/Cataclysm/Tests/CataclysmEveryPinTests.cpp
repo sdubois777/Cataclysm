@@ -23,14 +23,16 @@
 /**
  * EVERY PIN CHECKS IMMUNITY AND CROWD CONTROL RESISTANCE (ruled by the coordinating session 2026-12-18, for
  * consistency): `UCataclysmSkillEffects::ApplyPin` refuses a target that `IsImmuneTo(Target, "Pin")` answers for, and one
- * whose crowd control resistance takes the hold to nothing, whatever applies the pin. Before, only the root after a
- * stagger asked, so Unyielding (100% crowd control resistance) did not stop Impale or Nail Down. These tests use the two
- * skills whose own pin went through `ApplyForcedMovementTo` with no check.
+ * whose crowd control resistance takes the hold to nothing, and a resistance below that shortens the pin as it shortens
+ * a stun, whatever applies the pin. Before, only the root after a stagger asked, so Unyielding (100% crowd control
+ * resistance) did not stop Impale or Nail Down, and no resistance shortened a pin. These tests use the two skills whose
+ * own pin went through `ApplyForcedMovementTo` with no check.
  *
  * Each skill is used four times, each by its own user at an enemy of its own, 60 m from the last: at a plain enemy (the
  * control: pinned), at one carrying `immune_to_crowd_control` (not pinned), at one with 100 crowd control resistance
- * (not pinned), and at one with 50 (pinned: a resistance below a hundred does not stop or shorten a pin). Every enemy
- * must lose health, so a lane that is not pinned was reached by the skill and refused the pin, rather than missed.
+ * (not pinned), and at one with 50 (pinned for half the pin's time). At three quarters of the pin's stated time the
+ * plain enemy is still pinned and the one with 50 is not. Every enemy must lose health, so a lane that is not pinned was
+ * reached by the skill and refused the pin, rather than missed.
  * Each skill's cell and tags are `game/Data/WeaponSkills.csv`'s.
  */
 namespace CataclysmEveryPinTest
@@ -173,12 +175,12 @@ namespace CataclysmEveryPinTest
 	}
 
 	/**
-	 * Use the skill `T` four times, each at one kind of enemy `EnemyCm` straight ahead, and check each is struck and only
-	 * the plain one and the half-resistant one are pinned.
+	 * Use the skill `T` four times, each at one kind of enemy `EnemyCm` straight ahead, and check each is struck, only
+	 * the plain one and the half-resistant one are pinned, and the half-resistant one for half of `PinSeconds`.
 	 */
 	template <typename T>
 	bool CheckEveryKind(FAutomationTestBase& Test, ECataclysmAbilitySlot Slot, const TCHAR* Cell, const TCHAR* Tags,
-						const TCHAR* Name, float EnemyCm)
+						const TCHAR* Name, float EnemyCm, float PinSeconds)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -207,7 +209,8 @@ namespace CataclysmEveryPinTest
 			{
 				return false;
 			}
-			CataclysmTestWorld::RunClock(World, 0.5f, 1.0f / 60.0f);
+			constexpr float FirstLook = 0.5f;
+			CataclysmTestWorld::RunClock(World, FirstLook, 1.0f / 60.0f);
 
 			Test.AddInfo(FString::Printf(TEXT("%s at %s: lost %.1f, pinned %d"), Name, NameOf(Kind), LostBy(Enemy),
 										 Pinned(Enemy) ? 1 : 0));
@@ -218,13 +221,27 @@ namespace CataclysmEveryPinTest
 			Test.TestEqual(*FString::Printf(TEXT("%s %s %s"), Name, bShouldPin ? TEXT("PINS") : TEXT("DOES NOT PIN"),
 											NameOf(Kind)),
 						   Pinned(Enemy), bShouldPin);
+
+			// AND FOR HOW LONG: at three quarters of the stated time the full pin still holds and the halved one has ended.
+			if (bShouldPin)
+			{
+				CataclysmTestWorld::RunClock(World, 0.75f * PinSeconds - FirstLook, 1.0f / 60.0f);
+				const bool bHalved = Kind == EEnemy::HalfResistant;
+				Test.AddInfo(FString::Printf(TEXT("%s at %s: pinned %d at %.2f s of a %.1f s pin"), Name, NameOf(Kind),
+											 Pinned(Enemy) ? 1 : 0, 0.75f * PinSeconds, PinSeconds));
+				Test.TestEqual(*FString::Printf(TEXT("%s %s at three quarters of its %.1f s"), Name,
+												bHalved ? TEXT("HAS LET GO OF AN ENEMY WITH 50 RESISTANCE, PINNED FOR HALF")
+														: TEXT("STILL PINS A PLAIN ENEMY"),
+												PinSeconds),
+							   Pinned(Enemy), !bHalved);
+			}
 		}
 		return true;
 	}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmImpaleChecksImmunityTest,
-	"Cataclysm.EveryPin.ImpalePinsAPlainEnemyAndNotOneImmuneOrFullyResistantToCrowdControl",
+	"Cataclysm.EveryPin.ImpalePinsAPlainEnemyNotOneImmuneOrFullyResistantAndOneHalfResistantForHalfTheTime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** Impale (Demonic Spear Heavy), its enemy 2 m ahead inside its 4 m, 30 degree reach. */
@@ -232,11 +249,11 @@ bool FCataclysmImpaleChecksImmunityTest::RunTest(const FString&)
 {
 	using namespace CataclysmEveryPinTest;
 	return CheckEveryKind<UCataclysmStrikeSkill>(*this, ECataclysmAbilitySlot::Heavy, ImpaleCell, ImpaleTags,
-												 TEXT("Impale"), 2.0f * M);
+												 TEXT("Impale"), 2.0f * M, /*PinSeconds=*/4.0f);
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNailDownChecksImmunityTest,
-	"Cataclysm.EveryPin.NailDownPinsAPlainEnemyAndNotOneImmuneOrFullyResistantToCrowdControl",
+	"Cataclysm.EveryPin.NailDownPinsAPlainEnemyNotOneImmuneOrFullyResistantAndOneHalfResistantForHalfTheTime",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** Nail Down (Demonic Spear Movement), used at its enemy 6 m ahead inside its 12 m charge. */
@@ -244,7 +261,7 @@ bool FCataclysmNailDownChecksImmunityTest::RunTest(const FString&)
 {
 	using namespace CataclysmEveryPinTest;
 	return CheckEveryKind<UCataclysmMovementSkill>(*this, ECataclysmAbilitySlot::Movement, NailDownCell, NailDownTags,
-												   TEXT("Nail Down"), 6.0f * M);
+												   TEXT("Nail Down"), 6.0f * M, /*PinSeconds=*/3.0f);
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

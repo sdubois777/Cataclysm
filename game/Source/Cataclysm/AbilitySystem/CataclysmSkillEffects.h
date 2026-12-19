@@ -2773,7 +2773,8 @@ public:
 	 * mirrors the immunity end and keeps a drawback worn on every slot from
 	 * reaching fourteen times. Ruled 2026-09-24 under the owner's delegation.
 	 *
-	 * CALLERS DO NOT TAKE THIS AS IT IS: a stun or a knockdown asks
+	 * CALLERS DO NOT TAKE THIS AS IT IS: a stun, a knockdown, a pin (since
+	 * 2026-12-18), a fear, a silence and a taunt ask
 	 * `HeldSecondsAfterCrowdControlResistance`, and a shove asks
 	 * `ShoveAfterCrowdControlResistance`. Each puts its own bound on the
 	 * lengthening.
@@ -2796,7 +2797,8 @@ public:
 	static constexpr float MostCrowdControlLengthening = -100.0f;
 
 	/**
-	 * A stun's or a knockdown's seconds after the target's crowd control
+	 * A hold's seconds (a stun's, a knockdown's, a pin's, a fear's, a silence's
+	 * or a taunt's) after the target's crowd control
 	 * resistance, which may lengthen them, but never past
 	 * `UCataclysmDamageCalculation::LongestStunSeconds`. Issue #1951.
 	 *
@@ -3196,7 +3198,9 @@ public:
 	 * `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")`, which
 	 * `immune_to_crowd_control` answers for every effect; a refusal for immunity
 	 * is noted as a refused crowd control, as a stun's is. A resistance below a
-	 * hundred does not shorten a pin, as before.
+	 * hundred shortens the pin, through `HeldSecondsAfterCrowdControlResistance`,
+	 * as it shortens a stun, a knockdown, a fear, a silence and a taunt: 50 holds
+	 * a 4 second pin for 2.
 	 *
 	 * A SECOND PIN ON A TARGET ALREADY PINNED AT LEAST AS STRONGLY leaves that
 	 * pin's increase standing and only refreshes how long it runs, never
