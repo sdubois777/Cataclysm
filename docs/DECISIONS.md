@@ -6,8 +6,16 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run.** This entry was written before the branch's Unreal window; the pull request will carry
-  every line the build and the runs print, and this section will say what they showed.
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on 15df3d6e1, before development 7768955f5 (Pale
+  Vault) was merged in; the merge touched no file this entry's code reads except the four stat lists, and was not
+  compiled again.** The first narrow run (`Cataclysm.WarDeathDeliveryTwo.+Cataclysm.StatExemption.`) failed 2 of 42,
+  both faults of the tests: the user body's own brain struck enemy A while the clock ran, and Grapple's test assumed a
+  clear path where an enemy stood between (the pull stops at that body, now ruled). The tests now stop the user's
+  brain and give Grapple a lane of each. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Savage Leap
+  leaps only to an enemy no slam struck, (b) Pall of Ending chooses a permanent minion and (c) Bone Choir's line
+  Cripples, each PROVED, each failing only the row's own test with the break in; the whole run 7936 of 7936, 1464 test
+  saves written and deleted, 0 left behind. Grapple and Cavalry Charge have no proof, under the owner's limit of three
+  per change; Cavalry Charge has no code to break.
 - **Nobody has played it.**
 - **Two of the five shapes have a shipped precedent the research found and three do not.** Pulling an enemy to you and
   a line between a caster's summoned things that harms enemies touching it are in Diablo III. A leap that goes on to
@@ -109,6 +117,81 @@ summoned things are shipped (Diablo III); a Cripple on the line rather than dama
 rose, are this game's own. Moving to an enemy and striking is shipped as one move a use; leaping on several times with
 a falling share was found in no page read. No charge read carries enemies. Whether a shipped aura can stand on a minion
 was not settled, because the page that would answer it could not be read.
+
+---
+
+## 2026-12-19 — Pale Vault drives a fissure 8 m on from where it lands, the way it vaulted, built in code, with its workbook row
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development b21f2ea1e; the pull request has every
+  line printed.** The new test caught a fault in the first build: the line search strikes within the half-width of a
+  segment's ends as well as its sides, so an 8 m segment reached 9.5 m, and an enemy 9 m on was struck. The segment
+  now lies a half-width inside each end, ruling 7 below. Re-run, 13 of 13. Pair 2 of the seeded draws in
+  `Cataclysm.SkillEnchantmentRoll.` moved, as registered, and was recorded from the run, not predicted. The whole run,
+  after both: 7903 performed, 7903 succeeded. Guard proofs C1 (the segment's length as if the row said 16 m) and P1
+  (the script's weight 3) are each PROVED, each failing only its own tests.
+- **It is the reserve list's row, not a new one.** DTH-SPR-M-5 was approved in Death's pool and ruled on 2026-12-05 to
+  need code: `smite_line_by_hit` fires only when the landing hits something, is sized by what that hit took rather
+  than by weapon damage, and runs the way the wearer faces. It leaves the reserve list in `docs/Skill_Enchantments.md`.
+
+The sentence: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for
+100% weapon damage". Weight 2, scoped `Item.Weapon.Spear, Element.Death, Slot.Movement`, which only Pale Vault carries.
+
+| Piece | What it does |
+|---|---|
+| `movement_fissure_metres` (flat, metres, asked with the skill's tags, a sum of rows) | `UCataclysmMovementSkill::FissureCm`: nought unless the move is a leap |
+| `UCataclysmMovementSkill::StrikeTheFissure` | After the landing's own blow, beside the plough's path: every enemy within the half-width of a segment that starts a half-width on from the landing point and ends a half-width short of the row's length, so the whole reach is that length, is struck once through `HitTheLineOnce`, at `FissurePercentOfWeaponDamage` (100) |
+| `HitTheLineOnce` | Gains an optional per cent; below nought, the default, it is the skill's own as before, so Hollow Step and the plough are unchanged |
+| The workbook | One enchantment row and one effect row, by `tools/apply_pale_vault_fissure_2026_12_19.py` |
+
+**SIX JUDGEMENTS, each the building session's, each accepted by the coordinating session on 2026-12-19, AND ONE RULING,
+the seventh. The sentence does not settle them.**
+
+1. **The width: 1.5 m either side, widened by area of effect.** `PloughPathHalfWidthCm`, the width of Shockwave Leap's
+   plough path (2026-12-13), the nearest shipped line of hits a leap makes; Molten Cleave's line is also 1.5 m either
+   side. Pale Vault's own 3 m radius would strike a strip 6 m wide.
+2. **An enemy the landing struck is not struck again by the fissure, unless the skill can shotgun.** The
+   once-per-target-per-use default, as the plough keeps it (ruled 2026-12-13). The coordinating session added the
+   exception: the owner ruled that the shotgun stat (`can_shotgun`) lifts that default at every decision point, so with
+   it the fissure strikes an enemy the landing struck.
+3. **The 8 m does not grow with area of effect; the width does.** As the plough's 9 m path is the leap's range and its
+   width grows. Molten Cleave's 8 m forward line is not lengthened by area of effect either.
+4. **It fires whether or not the landing struck anything.** The sentence states no condition; that condition was the
+   reason `smite_line_by_hit` was refused.
+5. **The fissure's hits carry none of Pale Vault's riders: no Cripple.** `HitWhatThePathCrossed` lays none, as for the
+   plough and Hollow Step; the sentence names only damage.
+6. **Walls do not stop the line.** `HitTheLineOnce` searches with `FindEnemiesInLine`, which makes no wall test, as the
+   plough and Hollow Step do today. Not changed here.
+
+7. **RULED by the coordinating session on 2026-12-19, in the Unreal window: the fissure's whole reach, rounded ends
+   included, is the row's 8 m, as Molten Cleave's forward line does** (`UCataclysmStrikeSkill::LeaveStrikeGround`,
+   `LineCm = Max(0, Forward - 2 * HalfWidth)`). Area of effect widens the fissure and does not lengthen its reach. The
+   first build laid an 8 m segment, and the search's rounded ends took it to 9.5 m; the Unreal test caught an enemy 9 m
+   on being struck. A row shorter than twice the half-width is a round patch a half-width on.
+
+**AND ONE CHOICE THAT FOLLOWS FROM THE SENTENCE:** "in the direction you vaulted" is the way from where the leap began
+to where it landed, on the floor. A leap that moved under a centimetre (stopped at once by a wall) uses the way the
+character faces, the nearest thing to the way it vaulted.
+
+**Research.** The pool names Path of Exile's Earthshatter, whose fissures run outward from where the slam lands. This is
+that shape: a line from the landing point onward, in the direction of travel.
+
+**Tests.**
+- Unreal, `Cataclysm.PaleVaultFissure.` (one test, four lanes), reading Pale Vault's row from `DT_WeaponSkills`: no row,
+  nothing beyond the landing is struck; with the row, an enemy 4 m on loses two thirds of the landing's 150% blow, an
+  enemy 9 m on and one 2.5 m to the side are not struck, and an enemy inside the landing circle and on the line loses
+  one landing blow; with the shotgun stat, that enemy loses five thirds; the segment ends 6.5 m on, so the reach is 8 m;
+  called directly, the line follows the way the leap went and not the way the character faces, and the facing when it
+  moved nowhere.
+- Unreal, `Cataclysm.StatExemption.`: a probe that reads the stat on a leap, on the movement slot, and not on a charge.
+- Python, `tools/tests/test_apply_pale_vault_fissure.py`: the round trip, the refusals, the effect row written out,
+  the stat named in game code, the pool's sentence and weight, the scope reaching Pale Vault alone.
+- The pins that move with one more row: `AUTHORED_ROWS` 941 and `AUTHORED_ENCHANTMENTS` 747, `docs/README.md`, the
+  row names list. `test_apply_molten_cleave_line_across_arc.py` keeps only its tests that need no copy, as the newest
+  script's predecessor does.
+
+**Not proved.** Nobody has played it. The Unreal test gives the stat by hand rather than rolling the written row on an
+item; the written row is checked by the Python tests.
 
 ---
 
