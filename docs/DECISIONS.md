@@ -2,6 +2,49 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — On an item card, an enchantment's drawback stays beside its benefit when both fit on one line, and otherwise goes on the line below
+
+### SAID FIRST
+
+- **The owner's report, 2026-12-19:** on the crafting screen's item card, a long benefit and a long drawback drew over
+  each other.
+- **This is the coordinating session's judgement**, under the owner's rule that the screens match the mocks and that
+  text never overlaps. The approved mocks (2026-12-16) draw the drawback beside the benefit, so that layout is kept
+  wherever it fits.
+- **Not yet compiled or run in Unreal.** Python readers, lint and the include audit pass; the Unreal window is
+  registered and waits for its turn on the machine.
+
+### What changes
+
+- **The cause.** An enchantment on the card is one `WBP_CraftLine`. The benefit is in `LeftLabel`, which fills the row
+  and wraps. The drawback is in `RightLabel`, which takes its own width and does not wrap. A long drawback took nearly
+  the whole row, and the wrapped benefit drew over it.
+- **The rule.** The drawback stays beside the benefit when the benefit, a 12 px gap and the drawback, each measured
+  unwrapped in its own font, fit the row's width. Otherwise it goes on its own wrapping line under the benefit, in the
+  drawback's colour, and `RightLabel` is collapsed.
+- **Before the row's width is known**, the drawback starts on the line below, so a line is never drawn with the two
+  texts over each other. It moves beside once the width is known and both fit.
+- **Where it applies.** `UCataclysmCraftLine` is the only widget that draws an enchantment this way. It covers the card
+  on every crafting tab (Forge, Enchanter, Jeweler, Dismantle, Learned) and the merchant's card. Every other kind of
+  line, and an enchantment with no drawback (the Learned tab's list), is unchanged.
+- **`WBP_CraftLine` is not regenerated.** The line under the benefit is a text block the C++ makes in the widget, under
+  the row, so no asset step is needed.
+
+### Not researched
+
+- This is a layout rule for one screen, not a formula or a mechanic, so no genre research was done for it.
+
+### Tests
+
+- `Cataclysm.ForgeEnchantmentLine.`, two tests, in `CataclysmForgeEnchantmentLineTests.cpp`:
+  - `ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow`;
+  - `AShortBenefitAndAShortDrawbackStayOnOneLine`.
+- Each has a part that always runs on stated widths: 300 px and 280 px in a 520 px row go below; 150 px and 120 px stay
+  beside. Each also has a part that measures real enchantment texts in the line's own fonts, for the row an item card
+  gives a line on the Forge tab, 518 px (the 560 px column less 21 px of card padding each side).
+
+---
+
 ## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, with their workbook rows
 
 ### SAID FIRST
