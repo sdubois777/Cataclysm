@@ -5344,12 +5344,15 @@ float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 	}
 
 	// TWO STATS, ONE REACH: Overreach's metres times a hundred, plus the reach
-	// enchantment's centimetres (issue #2883, D8), and never below nothing: a
-	// row that shortened a reach would be a different sentence from these.
+	// enchantment's centimetres (issue #2883, D8). BELOW NOTHING WHEN A ROW
+	// SHORTENS IT: "Your melee skills reach 50-100 centimetres less far" (D3-2,
+	// the new-code drawbacks' slice 6, 2026-12-18) is the centimetres stat below
+	// nothing. Its floor is applied to the whole reach, in
+	// `WithMeleeReachBonusCm`, not here, because the floor is a share of the reach.
 	const float Metres = Mine->StatForSkill(FName(MeleeReachMetresStat), SkillTags, 0.0f);
 	const float Centimetres =
 		Mine->StatForSkill(FName(MeleeReachCentimetresStat), SkillTags, 0.0f);
-	const float FromTheStat = FMath::Max(0.0f, Metres * 100.0f + Centimetres);
+	const float FromTheStat = Metres * 100.0f + Centimetres;
 
 	// AND WHAT A RUNNING SELF BUFF ADDS, BESIDE IT, TO A MELEE STRIKE. Issue #2885, the Death draft's N21, slice DS4: the
 	// Spear's Grim Reach, "your attacks reach 3 meters farther", so the spear's swing reaches 6.3 m and Reaping Arc 10.
@@ -5360,6 +5363,20 @@ float UCataclysmSkillTemplate::MeleeReachBonusCm() const
 	const FGameplayTag MeleeTag = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
 	const float FromABuff = MeleeTag.IsValid() && SkillTags.HasTag(MeleeTag) ? HeldMeleeReachCm(Avatar()) : 0.0f;
 	return FromTheStat + FromABuff;
+}
+
+float UCataclysmSkillTemplate::WithMeleeReachBonusCm(float ReachBeforeBonusCm) const
+{
+	const float BonusCm = MeleeReachBonusCm();
+	const float ReachCm = ReachBeforeBonusCm + BonusCm;
+	if (BonusCm >= 0.0f)
+	{
+		return ReachCm;
+	}
+
+	// THE FLOOR, AND NEVER ABOVE THE REACH BEFORE THE ROW. The header says why.
+	const float FloorCm = FMath::Min(ReachBeforeBonusCm, Params.RadiusCm * MeleeReachFloorShare);
+	return FMath::Max(ReachCm, FloorCm);
 }
 
 float UCataclysmSkillTemplate::ScaledRadiusCm() const
@@ -5402,14 +5419,13 @@ float UCataclysmSkillTemplate::ScaledRadiusCm() const
 
 		// AND A MELEE STRIKE'S FLAT REACH LAST, after the range increase.
 		// Issue #1515, Overreach.
-		return Params.RadiusCm
-			* (1.0f + HeldRangeIncreasePercent(Avatar()) / 100.0f)
-			+ MeleeReachBonusCm();
+		return WithMeleeReachBonusCm(Params.RadiusCm
+			* (1.0f + HeldRangeIncreasePercent(Avatar()) / 100.0f));
 	}
 
 	// AND AFTER AREA OF EFFECT TOO, for a melee strike that also carries an area
 	// tag -- Backswing, Molten Cleave. Issue #1515, Overreach.
-	return Params.RadiusCm * AreaOfEffectMultiplier() + MeleeReachBonusCm();
+	return WithMeleeReachBonusCm(Params.RadiusCm * AreaOfEffectMultiplier());
 }
 
 float UCataclysmSkillTemplate::ScaledGroundRadiusCm() const

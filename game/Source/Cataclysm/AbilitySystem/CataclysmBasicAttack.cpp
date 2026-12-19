@@ -342,12 +342,12 @@ float UCataclysmBasicAttack::ReachCmOf(
 	// AND THE FLAT MELEE REACH LAST, the same value the swing adds in
 	// `ScaledRadiusCm`, so the walk stops where the swing reaches. Issue #1515,
 	// Overreach. Without it the character would walk to the old reach and swing
-	// short of the one its keystone gives.
-	return Skill->Params.RadiusCm
+	// short of the one its keystone gives. THROUGH THE SAME FUNCTION THE SWING
+	// ADDS IT WITH, so a shortened reach (D3-2, 2026-12-18) meets the same floor.
+	return Skill->WithMeleeReachBonusCm(Skill->Params.RadiusCm
 		* (1.0f + UCataclysmSkillTemplate::HeldRangeIncreasePercent(
 					  AbilitySystem ? AbilitySystem->GetAvatarActor() : nullptr)
-					  / 100.0f)
-		+ Skill->MeleeReachBonusCm();
+					  / 100.0f));
 }
 
 bool UCataclysmBasicAttack::SomethingInReach(const AActor* Character,
