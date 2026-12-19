@@ -1157,6 +1157,20 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// - above nought, a timed aura is one call, read by UCataclysmAuraSkill::BecomesOneCallWithRows: "Your Grave
 		//   Muster becomes one call" (DTH-GS-P-6).
 		TEXT("aura_becomes_one_call"),
+		// THE DEATH DELIVERY BATCH 4, accepted by the coordinating session 2026-12-19, each read with the skill's tags and
+		// none with a gameplay attribute or a base:
+		// - above nought, each arrival of a circling flicker puts one of the caster's minions beside the enemy it struck,
+		//   read by UCataclysmMovementSkill::ArrivalBringsAMinion: "Your minions dance with you: at each arrival one of
+		//   your minions appears beside the enemy you struck" (DTH-SW-U-4);
+		TEXT("movement_arrival_brings_a_minion"),
+		// - how far from where they rose a summon's minions look for the farthest enemy to charge, in metres, read by
+		//   UCataclysmSummonSkill::ChargesFarthestWithinCm: "Your Barrow Guards charge the farthest enemy within 12 meters
+		//   as they rise, with 100% Cripple chance against everything in their path" (DTH-GS-U-4);
+		TEXT("summon_charges_farthest_within_metres"),
+		// - above nought, a summon's minions pass through enemies, striking each they pass, read by
+		//   UCataclysmSummonSkill::PassesThroughEnemiesWithRows: "Shades of your Wailing Host pass through enemies,
+		//   striking each one they pass, instead of stopping at one" (DTH-GS-S-5).
+		TEXT("summon_passes_through_enemies"),
 		// How long an enemy is pinned when a summoned minion rises at its feet, in seconds, read by
 		// UCataclysmSummonSkill::RisesAtEnemiesPinSeconds as the use raises, with the skill's tags: "Shallow Graves' husks
 		// rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second" (DTH-GAX-S-3, accepted

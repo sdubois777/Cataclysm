@@ -2,6 +2,128 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
+
+**SAID FIRST.**
+- **The first Unreal run failed three of the four new tests**, at 2b2239a41: "Tests: 44 tests performed, 41
+  succeeded, 3 failed". Two of the failures were faults in the minion charge, found and fixed in the window (below,
+  "Two faults in the shared charge"); one was a fault of the Danse Macabre test's own layout. Every line below is of
+  the fixed build, 628631916.
+- **Narrow run:** "Tests: 44 tests performed, 44 succeeded, 0 failed"; `Cataclysm.DeadMarch.` 4 of 4;
+  `Cataclysm.StatExemption.` 37 of 37; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.DeadMarch."`, each failing only its own test with the
+  break in and "4 tests performed, 4 succeeded, 0 failed" restored. D1, Danse Macabre's minion put beside the caster
+  instead of the enemy struck: `DanseMacabreBringsTheNearestMinionBesideEachEnemyItStrikes`. D2, the guards' search
+  keeping the first enemy instead of the farthest: `BarrowGuardsChargeTheFarthestEnemyAndCrippleTheirPath`. D3, the
+  shades' passes not going through bodies: `WailingHostShadesPassThroughEnemiesStrikingEachOnePassed`.
+- **Whole Unreal run:** "Tests: 7993 tests performed, 7993 succeeded, 0 failed", as registered (7989 + 4); "Test
+  saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has
+  no Paragon art.
+- **Python:** the whole run on this branch, "12883 passed, 11 skipped"; after the charge fixes, the readers of the
+  changed files, "5958 passed, 6 skipped" (JUnit 5964 tests, 0 failures, 0 errors, 6 skipped).
+- **Merged with Demonic batch 4 (cd31ced1b) after the window.** That batch moved a flicker's arrival into one
+  function, `ArriveAt` in `FlickerOnce`, used both by an arrival its aim row chose (DEM-DAG-U-1) and by the circuit.
+  Danse Macabre's "bring a minion beside the enemy struck" is called at the end of `ArriveAt`, after the row's effects,
+  so an arrival the aim chose brings a minion too. Because that function was joined by hand, a short window ran it at
+  the merge commit c33bf0989, with no proofs and no whole run: "Build: Succeeded - 85 actions, 80 files compiled";
+  "Tests: 41 tests performed, 41 succeeded, 0 failed" (`Cataclysm.DeadMarch.` 4, `Cataclysm.DemonicDeliveryB4.` 29,
+  and the 8 other flicker tests under seven prefixes); "Test saves: 0 written and deleted, 0 left behind". The
+  whole suite after the merge was not run; derived, it is development's 8020 plus this branch's 4, so 8024.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+- **One new mechanism, shared by two rows.** A minion that charges along a line, stepped in its own tick, did not
+  exist. The coordinating session ruled, 2026-12-19: "The minion charge state on ACataclysmMinion, stepped in Tick with
+  MoveWithoutSticking, is accepted as the one shared mechanism for both rows. Barrow Guard and Wailing Host must use it,
+  not two copies." `tools/tests/test_death_delivery_batch_4.py` checks that both rows hand their minions to it and
+  that its step is defined once.
+
+**What this is.** The fourth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. The building session
+proposed rows for Death skills with no built enchantment. Each was checked against every built row for a repeat, and
+four were found to repeat one and were dropped (below). The coordinating session accepted three on 2026-12-19. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-SW-U-4 | Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | `movement_arrival_brings_a_minion` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Ultimate` |
+| DTH-GS-U-4 | Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | `summon_charges_farthest_within_metres` | 12 | `Item.Weapon.Greatsword, Element.Death, Slot.Ultimate` |
+| DTH-GS-S-5 | Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | `summon_passes_through_enemies` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Special` |
+
+Each stat is flat and asked with the skill's own tags. `movement_arrival_brings_a_minion` and
+`summon_passes_through_enemies` are a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and reported it to the coordinating session.
+
+- **Danse Macabre (DTH-SW-U-4).** After each arrival's strike, one of the caster's minions is put beside the enemy that
+  arrival struck, with `UCataclysmMovement::PlaceBeside`. Which one (ruled): the living minion nearest the caster that
+  no arrival of this use has moved yet; when every one has been moved, the next arrival begins the round again from the
+  nearest. Minions only, not thralls. With no minion, nothing changes (ruled). No strike is ordered: the minion arrives
+  and fights as its brain chooses.
+- **Barrow Guard (DTH-GS-U-4).** Once the guards have risen and the press's burst has gone off where they rose, each
+  guard charges at 12 m a second, so 12 m in 1 second (ruled), at the farthest living enemy within 12 m of where they
+  rose (judgement: measured from the rise point, which is the caster, since Barrow Guard has no range). Both guards
+  charge side by side (ruled), each ending beside that enemy, one to each side of the line. Every enemy a guard's body
+  meets on the way gets Barrow Guard's own named effect, its Cripple, once a charge (ruled: the skill's effect along
+  each path, not a minion's chance; the player's chances do not cross to a minion's blow, #899). The guards pass
+  through enemies' bodies on the charge (judgement), and step out of any they end inside. A wall stops a guard. With no
+  enemy in reach, the guards stand where they rose.
+- **Wailing Host (DTH-GS-S-5).** Each shade, for as long as it lasts, runs through the nearest living enemy to 2 m past
+  its centre, then on to the enemy nearest it then, until its 6 seconds end (ruled). Each pass strikes each enemy it
+  passes through, once a pass, with the shade's ordinary blow (ruled), so an enemy passed again on a later pass is
+  struck again. Shades move at double their walk speed (ruled), taken as twice `MaxWalkSpeed` at the moment the shade
+  rises (judgement). A shade making passes does not take its brain's own attacks.
+
+**Two faults in the shared charge, found by the branch's first Unreal run and fixed** (both fixes ruled by the
+coordinating session, 2026-12-19). That run failed the Barrow Guard and Wailing Host tests: no guard or shade moved.
+Diagnostic lines then showed each minion's tick running, nothing stopping it acting, and a lone guard in empty space
+moving 20 cm a frame with its brain detached or attached. Two causes, both in `ACataclysmMinion`:
+
+- **A leftover too small to move ended the charge as if a wall had.** A frame is stepped in pieces of at most 25 cm.
+  A shade passes at twice its 750 cm/s walk, and 1500 x (1/60) in floating point is 25.000002 cm: a 25 cm step and
+  then one of 0.000002 cm, which the engine does not move at all. "Moved less than half its step" read that as a wall,
+  every frame. In play it would end any charge on a frame just over a multiple of 25 cm. Fixed: less than 0.1 cm left
+  of a frame is not stepped (`SmallestMinionChargeStepCm`), and only a step of at least 1 cm can be stopped by a wall
+  (`ShortestStepAWallStopsCm`).
+- **Minions that rise on one spot pushed each other aside.** Both guards rise on the caster and all five shades on one
+  point, and two bodies the player commands block each other by design (#2861). A guard's first 20 cm step moved it
+  80 cm, to one side; a shade's put it 60 cm aside and 60 cm up. Whether the Barrow test passed depended on which guard
+  stepped first. Fixed: during a charge's step, and only then, the minion also moves through the bodies of the
+  player's other minions and thralls, as it moves through enemies' (`CommandedBodyMaskBit` added to its capsule's
+  move-ignore mask for the step). Walking keeps #2861's blocking. The reason, as ruled: the charge is a ruled straight
+  run, and minions that always rise on one spot must not deflect each other. **And at its end** the minion steps back
+  along its line out of any body its summoner commands that it stands inside, as it steps out of an enemy's
+  (`StepOutOfBodiesAfterACharge`), so two guards side by side do not end inside each other (ruled 2026-12-19, an
+  addition to judgement 1).
+
+The Barrow Guard test asserts the guards end at least one body width apart. The Wailing Host test asserts a shade's
+first frame leaves it still passing, having moved about 25 cm, and that all five shades' first passes ran their whole
+5 m and met both enemies in order. Each shade's run is read as the distance walked, not where it ends, since five
+shades running one line to one point step back out of one another there. The first run also failed the Danse Macabre
+test for a fault of the test: it placed a minion off to the side that was nearer the caster where the caster arrives.
+Both minions are now on the caster's line.
+
+**Rows locked out by this batch** (ruled):
+- **DTH-GS-S-1** (the shades circle you) and **DTH-GS-S-5** both set how the shades move.
+- **DTH-GS-S-6** spends a shade fighting the enemy you hit; a shade making passes fights no single enemy.
+
+**Rows proposed and dropped as repeats**, each found by the building session before building and each dropped by the
+coordinating session, 2026-12-19 ("Grim Reach P-1 is a repeat of Soul Lance. Three rows ... No Grim Reach row; P-6 is a
+number change and not wanted in a delivery batch."):
+- **Pale Rider, DTH-SPR-U-4** (ride back along the charge) repeats Wraithwalk's built DTH-STF-M-5,
+  `movement_drifts_back`.
+- **Exhume, DTH-GAX-U-2** (the Reaper's swings open a pit) repeats Open Grave's own pit on the same weapon, the rule
+  the coordinating session applied to Braced Guard P-4 the same day.
+- **Grim Reach, DTH-SPR-P-2** (attacks strike a line) repeats Reaping Arc's DTH-SPR-H-1 line and Pale Vault's
+  fissure, DTH-SPR-M-5, on the same weapon.
+- **Grim Reach, DTH-SPR-P-1** (every 4th hit throws a Soul Lance) is a copy of a base skill: Soul Lance is the Death
+  spear's own Special (`Death_Spear_Special`, a projectile thrown through a 14 m line).
+
+**Not proved.** Nobody has played it.
+
+---
+
 ## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, with their workbook rows
 
 ### SAID FIRST
