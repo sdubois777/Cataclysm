@@ -824,7 +824,8 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d sets' left out; %d learned"), List.Num(),
 							Positives->GetRowNames().Num(), Sets, LearnedCount));
 	TestEqual(TEXT("**every row but the sets'**"), List.Num(), Positives->GetRowNames().Num() - Sets);
-	TestEqual(TEXT("as measured: 498"), List.Num(), 498);
+	// 502 SINCE DEMONIC'S SECOND DELIVERY BATCH (2026-12-18): four benefit rows, none of them a set's. It was 498.
+	TestEqual(TEXT("as measured: 502"), List.Num(), 502);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.
