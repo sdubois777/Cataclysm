@@ -429,6 +429,7 @@ const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.Den
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
+const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
@@ -1073,6 +1074,41 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 				}
 				return 0.0f;
 			}
+		}
+	}
+
+	// "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6, 2026-12-18): a hit of
+	// the wearer's on an enemy no blow of the wearer's has yet got through to is not dealt, and it marks the enemy as
+	// struck, so the next hit is dealt in full. AFTER THE ONE-ENEMY CHECK: a blow that rule refuses never reaches the
+	// enemy, so it is not that enemy's first hit.
+	//
+	// THE WEARER'S OWN HITS ONLY, read on the instigator's own ability system. A minion's blow is the minion's, so it is
+	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"); a tick is not a hit, and a ground zone's
+	// pulse is dealt by `ApplyDirectDamage` and never reaches this function. Those still mark the enemy where they get
+	// through, in `UCataclysmVitalAttributeSet`, under `UCataclysmCombatEvents::AttackerOf`, which is the key this asks
+	// with.
+	//
+	// THE REFUSED HIT SETS NOTHING OFF (ruled 2026-12-18, Q5 and F1): no damage, no announcement, no ailment, no on-hit
+	// row. So no `first_hit_dealt` is raised and no "first hit" row ever acts for the wearer: the first hit is the one
+	// refused. It writes the same records any first blow writes, never as a critical (F2), and reports itself to the
+	// caller as a blow that landed on nothing, as the one-enemy check above does.
+	if (!Delivery.bIsDamageOverTime && Delivery.MayMarkItsTarget()
+		&& UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		const UCataclysmAbilitySystemComponent* Wearer = Cast<UCataclysmAbilitySystemComponent>(Source);
+		UCataclysmAbilitySystemComponent* Struck = Cast<UCataclysmAbilitySystemComponent>(Defender);
+		const UAbilitySystemComponent* StrikerKey =
+			UCataclysmTargeting::AbilitySystemOf(UCataclysmCombatEvents::AttackerOf(Instigator));
+		if (Wearer && Struck && StrikerKey
+			&& Wearer->StatForSkill(FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f) > 0.0f
+			&& !Struck->WasStruckBy(StrikerKey))
+		{
+			Struck->NoteStruckBy(StrikerKey, /*bCritical=*/false);
+			if (OutResolved)
+			{
+				OutResolved->bEvaded = true;
+			}
+			return 0.0f;
 		}
 	}
 

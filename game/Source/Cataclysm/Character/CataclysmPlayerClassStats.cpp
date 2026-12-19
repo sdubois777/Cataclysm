@@ -348,6 +348,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmAbilitySystemComponent::HoldsTheSlotThatUsesItself. No gameplay attribute and no base.
 		TEXT("movement_skill_uses_itself_when_ready"),
 		TEXT("ultimate_uses_itself_when_ready"),
+		// "Your first hit against each enemy deals no damage" (D2-2), a flag read
+		// by UCataclysmSkillEffects::ApplyHit. The new-code drawbacks' slice 6,
+		// 2026-12-18.
+		TEXT("first_hit_deals_no_damage"),
 		// What a row does to the health every heal restores, up or down, read
 		// by UCataclysmRegeneration::TopUp as its own multiplier. Ruled
 		// 2026-10-06: Reaper's Embrace's first bonus.

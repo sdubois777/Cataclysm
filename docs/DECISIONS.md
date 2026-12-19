@@ -2,6 +2,98 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — "Your first hit against each enemy deals no damage" refuses the wearer's first hit on each enemy, and "Your melee skills reach 50-100 centimetres less far" shortens a melee strike to no less than half its stated reach (new-code drawbacks slice 6)
+
+**Affects:** `UCataclysmSkillEffects::ApplyHit` (the first-hit check) and the new stat name
+`UCataclysmSkillEffects::FirstHitDealsNoDamageStat`; the new `FCataclysmHitDelivery::MayMarkItsTarget`;
+`UCataclysmSkillTemplate::MeleeReachBonusCm`, `ScaledRadiusCm`, the new `WithMeleeReachBonusCm` and
+`MeleeReachFloorShare`; `UCataclysmBasicAttack::ReachCmOf`; one new stat with no attribute, `first_hit_deals_no_damage`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is two of them:
+- D2-2 "Your first hit against each enemy deals no damage";
+- D3-2 "Your melee skills reach 50-100 centimetres less far", the existing stat `melee_reach_centimetres` at -50 to
+  -100, scoped to `Type.Melee` like the benefit it mirrors.
+
+**No workbook rows in this slice**, as in slices 1 to 5: each test gives the character the stat by hand, and the rows of
+all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What the refused first hit does | Nothing: no damage, no announcement, no ailment, no on-hit row, no leech, no retaliation against it, no Fervour, and no critical strike charge spent. Its caller is told it landed on nothing (`bEvaded`), as slice 1's refused blow is | Ruling Q5 of the drawbacks plan, kept by ruling F1 of this slice, 2026-12-18 |
+| The "first hit" rows a wearer holds | They never act for the wearer. Eleven rows read "first hit": six enchantment benefits and five passive rows (Onset, The First Cut's three, `Berserker_twoh_012`). The refused blow is the first hit, raises no `first_hit_dealt`, and every later blow is not the first | Ruling F1: the alternative, setting them off from a blow of 0, is a second rule a player would have to find by testing |
+| What the refused hit records | Everything any first blow records (`NoteStruckBy`): the enemy is struck, the time of its first blow (the "5 seconds after first being hit" row) and the time the striker's combat with it began. Never as a critical strike | Ruling F2 |
+| Which blows are refused | The wearer's own hits on an enemy, read on the instigator's own ability system. Not a tick, which is not a hit. Not a ground zone's pulse, which is dealt by `ApplyDirectDamage` and never reaches `ApplyHit`. Not a minion's blow, which is the minion's, dealt by `ApplyDirectDamage` too | Ruling Q6 of the drawbacks plan: a tick, a zone's pulse and a minion's blow are not your hits |
+| Which blows use the first hit up | Every blow the vital attribute set records as a first blow: the wearer's tick, a zone's pulse, and a minion's blow when its summoner holds Conduit, because then it counts as the summoner's (`UCataclysmCombatEvents::AttackerOf`). Not the six it does not record (a consequence of a death, a row's answer to an event, an ailment's explosion at its end, a share of a blow on an ally, a point-blank skill's share at an ally, converted damage); the refused-hit check leaves those six alone too | The vital set's own rulings of 2026-10-07 to 2026-11-01 |
+| How the two lists of six stay the same | `ApplyHit` asks `FCataclysmHitDelivery::MayMarkItsTarget`; the vital set reads the stamps those fields write. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` fails when the two differ | Ruling F3: one function and a test, rather than moving the vital set onto the delivery in this slice |
+| "Each enemy" | For that enemy's whole life: the record is cleared only when it is revived | The record's existing rule |
+| This drawback with a "first hit" benefit on one item | Not excluded. The roll has no mechanism that keeps a benefit and a drawback apart (its only pairing rules: a drawback no milder than its benefit, no drawback twice on one item, a set's fixed pair), and the Forge rerolls either | Ruling F6, 2026-12-18 |
+| What D3-2 shortens | Every melee strike, the basic attack included: the same stat and scope as the benefit it mirrors, which lengthens the basic attack, so the two cancel everywhere | Ruling F4. Ruling Q1 (the basic attack is not one of "your skills") is about drawbacks that could leave nothing to press, which a shorter swing does not |
+| How far it can shorten | To no less than half the skill's stated radius (`MeleeReachFloorShare`, 0.5), and only when the reach rows add up to less than nothing. The floor never raises a reach something else set lower: a melee area strike made smaller by its area keeps that reach | Ruling Q13 of the drawbacks plan, kept by ruling F5. The shortest melee reach in the data is 1.5 m, so the floor is at least 75 cm, and a strike from the player's own body reaches an enemy standing against it at 42 cm |
+| Where the bonus is added | Only in `WithMeleeReachBonusCm`, which the swing (`ScaledRadiusCm`) and the basic attack's walk (`ReachCmOf`) both call, so the walk stops where the swing reaches | This slice's design |
+
+### Evidence
+
+Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 merged).
+
+- `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitAndReach.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`:
+  `Tests: 54 tests performed, 54 succeeded, 0 failed` (11, 37 and 6 by group); `Test saves: 0 written and deleted, 0
+  left behind`.
+- `python tools/unreal_build.py tests`: `Tests: 7845 tests performed, 7845 succeeded, 0 failed. 104 skipped part of what
+  they check` (the worktree has no Paragon art); `Test saves: 1473 written and deleted, 0 left behind`. 7845 is what was
+  registered before the run: development's 7834 and this slice's 11.
+- Six C++ guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.FirstHitAndReach.`. Each changes a condition or a
+  value, each failed exactly the tests predicted before the window, and each restored run was `11 tests performed, 11
+  succeeded, 0 failed`:
+
+  | Break | Failed with the break in |
+  | :-- | :-- |
+  | The "not yet struck" check inverted (`&& !Struck->WasStruckBy(StrikerKey)` to `&& Struck->WasStruckBy(StrikerKey)`) | 7: all seven first-hit tests; only the four reach tests passed |
+  | The refused hit reported as landed (`bEvaded = true` to `false`) | 1: `TheFirstHitOnEachEnemyDealsNothingAndMarksItAndTheNextIsDealtInFull` |
+  | The refused hit marks the enemy under the defender's key instead of the wearer's | 5: `TheFirstHitOnEachEnemy...`, `AStrikesFirstUse...`, `ARowsAnswerToAnEvent...`, `ARefusedFirstHitDrawsNoRetaliation...`, `ARefusedFirstHitIsAnnouncedToNobody...` |
+  | `MayMarkItsTarget` reads `bIsAnExtraStrike` in place of `bIsARowsAnswerToAnEvent` | 1: `ARowsAnswerToAnEventIsDealtAndDoesNotUseTheFirstHitUp` |
+  | `MeleeReachFloorShare` set from 0.5 to 0 | 3: the three `AShortenedReach...` tests |
+  | The reach rows' sum floored at nothing again (`FMath::Max(0.0f, ...)`) | 3: `AShortenedReachIsTakenOffAMeleeStrike...`, `AShortenedReachShortensTheBasicAttack...`, `TheShortestReachAtItsFloorStillStrikes...` |
+
+- The Python tests that read what the merge of 02f0da2f5 brought (559 files): `10386 passed, 10 skipped`; JUnit
+  tests=10396, failures=0, errors=0, skipped=10.
+- Development 618563197 merged after the window: it changes one C++ test file, `CataclysmPassiveTreeTests.cpp`, and
+  adds no test, so the Unreal figures above stand. The three Python files that read it: `53 passed`.
+- Development 2c8f5f0e6 (#3428, the forge and merchant screens) merged after that, as eccf5981b. It adds 12 Unreal
+  tests of its own and was not compiled or run on this branch; the Unreal figures above were measured on base
+  02f0da2f5 and stay as measured. The only file both it and this slice change is this one, the merge's one conflict,
+  resolved as development's file with this entry first. The 286 Python files that read what it brought:
+  `5866 passed, 6 skipped`; JUnit tests=5872, failures=0, errors=0, skipped=6.
+- Development 427b6963a (#3430, the Cataclysm bosses at tier 1) merged after that, as edecc81b4. It adds no Unreal
+  test (development's whole run is 7846) and was not compiled or run on this branch. The only file both it and this
+  slice change is this one, the merge's one conflict, resolved the same way. The 397 Python files that read what it
+  brought: `7425 passed, 9 skipped`; JUnit tests=7434, failures=0, errors=0, skipped=9.
+- `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
+- Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
+  `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
+  `test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from`.
+
+### Not proved
+
+- Nobody has played either drawback.
+- The rows themselves do not exist yet. Each test gives the character the stat directly.
+- No test drives one of the eleven "first hit" rows with the drawback worn. The tests show the refused hit is not
+  announced, that the next hit's announcement says it is not the wearer's first, and that the enemy is recorded as
+  struck, which is what those rows read.
+- No test lays a skill's stated ailment with the drawback worn. The refused hit reports `bEvaded`, which is how slice
+  1's refused blow keeps its caller from laying one.
+- A trap's or a gadget's copy of a skill is the wearer's hit under this rule, as in slice 1, and has no test.
+
+### Left for later
+
+- The workbook rows for the two drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks.
+
+---
+
 ## 2026-12-18 — At tier 1 an arena boss holds 1.75 times its rung's health, not five, and strikes for 0.053 times its damage
 
 **Affects:** `CataclysmArenaBossHealthMultiplierByTier` and `CataclysmArenaBossDamageMultiplierByTier` in `ACataclysmDungeonGameMode` (`CataclysmDungeonGameMode.h`), read by `GiveTheArenaBossItsContributions`, which replace the single `CataclysmArenaBossHealthMultiplier`; the design document's arenas bullet; every arena boss of all three Cataclysms at both rungs, at tier 1 only. Tier 2 and above are unchanged.
