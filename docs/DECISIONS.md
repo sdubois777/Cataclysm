@@ -9,8 +9,12 @@ Decisions made outside the Google Drive documents, newest first.
   2d4c877ef (Demonic's fifth batch) was merged in; that merge was not compiled again here.** The first narrow run
   (`Cataclysm.GraveCalls.+Cataclysm.StatExemption.`) failed 1 of 43, a fault of the code: Grave Muster's one call
   ended its ability at once, and `UGameplayAbility::EndAbility` clears every timer bound to the ability, so the timer
-  that takes the carried increase back never fired and a minion kept the 25% for good. The timer is now bound to the
-  caster's body. Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
+  that takes the carried increase back never fired and a minion kept the 25% for good. The timer was bound to the
+  caster's body and the run below passed. **After the window, by source only, the removal was made independent of the
+  skill and of the caster** (asked by the coordinating session): the ability object can be gone within the 8 seconds
+  (another skill put in its slot) and so can the caster's body, and either would have left the increase on for good.
+  The timer is now bound to no object and removes each minion's increase through that minion's own ability system.
+  No build here has compiled that change; the pull request's runner compile is its only build. Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
   the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
   failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
   0 left behind. Death Warrant and Death Grip have no proof, under the owner's limit of three per change.
@@ -73,8 +77,9 @@ sentence's 4. Hemlock's pool row stated no range; "within 8 meters" was added an
 - **Grave Muster (DTH-GS-P-6).** The use ends at once. Every living enemy within 8 m (widened by area of effect) is
   Crippled 40% for 4 seconds, once. **Every minion of the caster's within 8 m is given the 25% increased damage for 8
   seconds and keeps it wherever it goes. Allies that are not minions get none of it** (ruled: "minions only, literally,
-  as the ruled sentence says"). The increase is taken back by a timer bound to the caster's body, because ending
-  the ability clears every timer bound to it. The figure is made more by the caster's buff-potency and aura-effect rows as the
+  as the ruled sentence says"). The increase is taken back after 8 seconds by a timer that holds its own list of
+  the minions and removes it through each one, so it comes off whether or not the skill or the caster is still there
+  (ending the ability clears every timer bound to it, so the timer is bound to none). The figure is made more by the caster's buff-potency and aura-effect rows as the
   standing aura's is, and a minion that refuses buffs from allies gets none. A second call takes the first call's
   buffs back before giving its own (judgement). **Cost and cooldown unchanged** (ruled): 24 mana on use and 10 seconds,
   and with its 8 second duration the aura reserved nothing before.

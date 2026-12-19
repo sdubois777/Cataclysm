@@ -14473,18 +14473,31 @@ void UCataclysmAuraSkill::CarryTheCall()
 	}
 	if (!CarriedByMinions.IsEmpty())
 	{
-		// BOUND TO THE CASTER'S BODY, NOT TO THIS ABILITY. The call ends the ability at once, and
+		// BOUND TO NO OBJECT, AND TAKING THE INCREASE BACK WITHOUT THIS SKILL. The call ends the ability at once, and
 		// `UGameplayAbility::EndAbility` clears every timer bound to the ability while the console variable
-		// `AbilitySystem.ClearAbilityTimers` is on, which it is by default. Bound to the ability, the buff was never
+		// `AbilitySystem.ClearAbilityTimers` is on, which it is by default. Bound to the ability, the increase was never
 		// taken back: the window's first run of `Cataclysm.GraveCalls.` found the minion still carrying it at 8.3 s.
-		// The skill is held weakly, and `LetTheCarriedGo` clears this handle on the next call.
+		// Bound to the caster's body it would be lost if that body went first, and removal through this skill would
+		// be lost if the ability were taken away (another skill put in its slot) within the 8 seconds. So the timer
+		// keeps its own copy of each minion and handle and removes them through the minion's own ability system; a
+		// minion already gone has nothing to remove. When the skill is still here, its record is emptied too. A second
+		// call clears this handle first (`LetTheCarriedGo`), so nothing is removed twice.
+		TArray<TPair<TWeakObjectPtr<AActor>, int32>> Given = CarriedByMinions.Array();
 		World->GetTimerManager().SetTimer(
 			CarriedTimer,
-			FTimerDelegate::CreateWeakLambda(Self, [WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this)]()
+			FTimerDelegate::CreateLambda([WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this), Given]()
 			{
+				for (const TPair<TWeakObjectPtr<AActor>, int32>& Carried : Given)
+				{
+					if (UCataclysmAbilitySystemComponent* Abilities = Cast<UCataclysmAbilitySystemComponent>(
+							UCataclysmTargeting::AbilitySystemOf(Carried.Key.Get())))
+					{
+						Abilities->RemoveStatModifier(Carried.Value);
+					}
+				}
 				if (UCataclysmAuraSkill* Skill = WeakSkill.Get())
 				{
-					Skill->LetTheCarriedGo();
+					Skill->CarriedByMinions.Reset();
 				}
 			}),
 			Params.Duration, /*bLoop=*/false);
