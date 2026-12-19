@@ -290,8 +290,6 @@ namespace CataclysmGraveCallsTest
 	}
 }
 
-using namespace CataclysmGraveCallsTest;
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsGraveMouthReleasesAtEachEnemyStruckTest,
 	"Cataclysm.GraveCalls.GraveMouthLetsAWispOutAtEachEnemyItsCastersHitsStrike",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -304,6 +302,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsGraveMouthReleasesAtEachEne
  */
 bool FCataclysmGraveCallsGraveMouthReleasesAtEachEnemyStruckTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -368,6 +367,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsGraveMouthCapTest,
 /** With the row: twelve blows on one enemy within the use let eight out, the skill's own "8 in all", and no more. */
 bool FCataclysmGraveCallsGraveMouthCapTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -409,6 +409,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsDeathWarrantTest,
  */
 bool FCataclysmGraveCallsDeathWarrantTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -472,6 +473,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsHemlockTest,
  */
 bool FCataclysmGraveCallsHemlockTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -556,6 +558,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsDeathGripTest,
  */
 bool FCataclysmGraveCallsDeathGripTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -626,6 +629,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGraveCallsGraveMusterTest,
  */
 bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 {
+	using namespace CataclysmGraveCallsTest;
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
