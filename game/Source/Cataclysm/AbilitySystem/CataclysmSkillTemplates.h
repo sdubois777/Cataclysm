@@ -3689,6 +3689,14 @@ public:
 	 * caster to that enemy is struck as the charge's line would be, the enemy included, and the row's own forced movement
 	 * (Reel's `Drag`) hauls everything struck to where the caster stands. "Can": with no enemy aimed at, the use is an
 	 * ordinary Reel. The use ends in the frame it hauls, as a thrown weapon's does. No gameplay attribute.
+	 *
+	 * AND GRAPPLE'S, THE SAME STAT ON A ROW NAMING GRAPPLE (WAR-XB-M-1, "Aimed at an enemy, your Grapple pulls the enemy
+	 * to you instead, and the trip mine is left where it stood", accepted by the coordinating session 2026-12-19, which
+	 * ruled that it reuses this haul rather than writing a second). Grapple is a charge that arrives in one move, so the
+	 * same rule chooses its enemy and strikes its line. TWO THINGS DIFFER, both in `HaulTheLineIn`: a skill whose row
+	 * names neither `Pull` nor `Drag` pulls THE AIMED ENEMY ALONE to the caster, the whole way, so the enemies between are
+	 * struck and stay; and a skill whose row leaves a trap at the point left (`LeavesTrapAtDeparture`) leaves it where
+	 * the aimed enemy stood.
 	 */
 	static const TCHAR* MovementHaulsTheEnemyInStat;
 
@@ -3738,6 +3746,53 @@ public:
 
 	/** The enemies this use's chain has struck, in order. Read by tests. */
 	const TArray<TWeakObjectPtr<AActor>>& EnemiesChained() const { return ChainStruck; }
+
+	/**
+	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`: "After landing, your Savage Leap leaps again to
+	 * the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage" (Savage Leap's skill
+	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19). Flat, asked with the skill's tags, so
+	 * the rows name Savage Leap alone. ONLY A LEAP. The leaps are a whole number, rounded. No gameplay attribute.
+	 *
+	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
+	 * `SecondsPerChainedLeap` apart, divided by the attack speed ratio as a chain's steps are:
+	 * - TO THE NEAREST LIVING ENEMY WITHIN THE REACH OF WHERE IT LANDED THAT NO SLAM OF THIS USE HAS STRUCK (ruled
+	 *   2026-12-19), or, when the skill can shotgun (`CanShotgun`), the nearest other than THE ONE JUST SLAMMED, which the
+	 *   caster stands at (overruled 2026-12-19: "leaps again" is a leap, so A, B, A is possible and A, A is not). The one
+	 *   just slammed is the enemy last leapt to, or after the landing the enemy its slam struck nearest the caster;
+	 * - landing beside it, through enemy bodies, as the leap's own move passes them, and SLAMMING ITS OWN RADIUS THERE:
+	 *   every enemy in it no slam of this use has struck, unless the skill can shotgun, at `ChainedSlamShare` of the
+	 *   first slam's figure (ruled 2026-12-19: 70% of the first, not compounding). THE SLAM ONLY: the blow with what it
+	 *   lays (Savage Leap's Bleed and stagger) and the row's named effects. Ground, zones, terrain, detonations and the
+	 *   landing's other work are the first landing's, and are not repeated;
+	 * - with no such enemy in reach, or the leaps spent, the use ends where it stands. A first landing with no enemy in
+	 *   reach of it ends as it does without the rows (ruled 2026-12-19).
+	 * While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`), as a chained flicker's run does.
+	 */
+	static const TCHAR* MovementLeapChainReachMetresStat;
+	static const TCHAR* MovementLeapChainLeapsStat;
+
+	/** What `MovementLeapChainReachMetresStat` comes to for this skill, in centimetres, never below nought. */
+	float LeapChainReachCm() const;
+
+	/** What `MovementLeapChainLeapsStat` comes to for this skill, rounded to a whole number, never below nought. */
+	int32 LeapChainLeaps() const;
+
+	/** Whether this move is a leap both leap chain rows reach. */
+	bool LeapsOnFromEnemyToEnemy() const;
+
+	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. */
+	static constexpr float ChainedSlamShare = 0.7f;
+
+	/**
+	 * Seconds between one leap of a chain and the next, for a character attacking at its weapon's own rate. A JUDGEMENT
+	 * of the building session: the sentence names none, and a third of a second leaves each slam visible as a leap of
+	 * its own where a chained flicker's 0.15 is a blur.
+	 */
+	static constexpr float SecondsPerChainedLeap = 0.3f;
+
+	/** The leaps this use has chained after its first landing, and every enemy its slams have struck. Read by tests. */
+	int32 LeapsChained = 0;
+	TArray<TWeakObjectPtr<AActor>> SlammedThisUse;
 
 	/** Whether a row gives a movement skill with `SkillTags` used by `Mover` `MovementForwardThroughEnemiesStat`. */
 	static bool GoesForwardThroughEnemiesFor(const AActor* Mover, const FGameplayTagContainer& SkillTags);
@@ -4499,6 +4554,24 @@ private:
 	TWeakObjectPtr<AActor> ChainNext;
 	int32 ChainStepsLeft = 0;
 
+	/**
+	 * Start a leap chain after the first landing, which slammed `FirstSlam`: true and timed when a first enemy to leap to
+	 * stands in reach, false with nothing started otherwise. See `MovementLeapChainReachMetresStat`.
+	 */
+	bool BeginTheLeapChain(const TArray<AActor*>& FirstSlam);
+
+	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
+	void LeapOnOnce();
+
+	/** The enemy the next chained leap goes to, from where the caster stands, or null. */
+	AActor* NextToLeapTo() const;
+
+	/** The leaps this use's chain has left. */
+	int32 LeapChainLeft = 0;
+
+	/** The enemy just slammed, which the next leap never goes to: the one leapt to, or after the landing the one beside it. */
+	TWeakObjectPtr<AActor> LeptFrom;
+
 	/** Ends a lasting charge when its duration runs out. */
 	void FinishAdvance();
 
@@ -4854,6 +4927,45 @@ public:
 	TArray<bool> PinnedLastUse;
 
 	/**
+	 * `summon_joined_by_a_line_cripple_percent`: "Your Bone Choir calls one mage at your feet and one where you aim,
+	 * joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds" (Bone Choir's skill
+	 * enchantment, DTH-STF-U-4, accepted by the coordinating session 2026-12-19). Flat per cent, asked with the skill's
+	 * tags; above nought it grants, and the figure is how much the line Cripples. No gameplay attribute.
+	 *
+	 * WITH IT, A PRESS (`StrikeAndRaiseAtTheRift`):
+	 * - THE FIRST MINION RISES AT THE CASTER'S FEET and every other where the use was aimed;
+	 * - EACH MINION RISES WITH THE BURST (ruled 2026-12-19): the row's own burst goes off at the caster's feet and at the
+	 *   aimed point. THE TWO ARE COPIES IN ONE USE, so each enemy is struck by one of them only, the first that reaches
+	 *   it, unless the skill can shotgun (`CanShotgun`);
+	 * - THE MINIONS ARE JOINED IN THE ORDER THEY ROSE, one line between each one and the next
+	 *   (`ACataclysmTether::Join`), so more than two make a chain (ruled 2026-12-19). Each line Cripples every enemy on
+	 *   it at every check, for `JoinedLineCrippleSeconds`, and holds while both its ends live. ONLY THE FIRST TWO ARE
+	 *   PLACED BY THE ROW; a third and later rise where they would without it, and TWO THAT ROSE AT ONE POINT ARE JOINED
+	 *   BY NO LINE, since a line of no length catches nothing (ruled 2026-12-19).
+	 * EVERY MINION THE PRESS RAISES IS JOINED, in the order it rose: Teeming Grave's one more and Bone Lord's two more
+	 * rise through `SummonOne`, and Rise Together's second through `SummonReplacementAt`, and both record what rises
+	 * while a press records it (`bRecordingWhatRises`). A replacement made outside a press is not joined.
+	 */
+	static const TCHAR* SummonJoinedByALineCripplePercentStat;
+
+	/** The per cent a row's `SummonJoinedByALineCripplePercentStat` Cripples by: 0 without one. */
+	float JoinedByALineCripplePercent() const;
+
+	/** "for 2 seconds": the sentence's own figure. */
+	static constexpr float JoinedLineCrippleSeconds = 2.0f;
+
+	/**
+	 * How close to the line an enemy must stand to be on it. 1.5 metres, a JUDGEMENT of the building session: the
+	 * sentence names no width, and 1.5 metres is the line every charge that strikes a line states (Grapple's, Cavalry
+	 * Charge's and Reel's `Radius=1.5`).
+	 */
+	static constexpr float JoinedLineHalfWidthCm = 150.0f;
+
+	/** The minions the last press raised while a row joined them, in the order they rose, and the joining lines. */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> RoseLastUse;
+	TArray<TWeakObjectPtr<class ACataclysmTether>> LinesLastUse;
+
+	/**
 	 * Strike one enemy and take it if the blow left it weak enough.
 	 *
 	 * ONE ROW STATES IT: the Staff's Subjugate, "drive your will into an enemy up
@@ -5136,6 +5248,17 @@ private:
 
 	/** Set while `RaiseOneMoreIfRolled` raises its one, so that one does not roll again. */
 	bool bRaisingOneMore = false;
+
+	/** Set while a press records what it raises in `RoseLastUse` (`SummonJoinedByALineCripplePercentStat`). */
+	bool bRecordingWhatRises = false;
+
+	/**
+	 * Set while a press's bursts are copies of one another (`SummonJoinedByALineCripplePercentStat`): then
+	 * `StrikeAsItRises` leaves out an enemy another burst of the use struck, unless the skill can shotgun, and notes
+	 * what it struck in `StruckByTheBursts`.
+	 */
+	bool bBurstsAreCopies = false;
+	TArray<TWeakObjectPtr<AActor>> StruckByTheBursts;
 
 	/**
 	 * Whether this use of the skill has rolled for one more yet. Cleared when the skill is used (`ActivateAbility`), set
@@ -5500,6 +5623,37 @@ public:
 
 	/** Every aura now set on an enemy, so a blow on that enemy can find it. Pruned as auras end. */
 	static TArray<TWeakObjectPtr<UCataclysmAuraSkill>> SetOnEnemies;
+
+	/**
+	 * `aura_stands_around_permanent_minion`: "Your Pall of Ending stands around your nearest permanent minion instead of
+	 * you, and is 30%-50% wider" (Pall of Ending's skill enchantment, DTH-ALL-A-4, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with this skill's tags as it goes up. "30%-50% wider" is not this stat: it is
+	 * the row's second line, `area_of_effect` increased, which `ScaledRadiusCm` already reads. No gameplay attribute.
+	 *
+	 * THE RING IS CENTRED ON THE CHOSEN MINION (`RingCentre`) for everything it does: the enemies it weakens, the allies
+	 * it raises, the shares it holds and the deaths it hears of. THE CASTER IS ONE OF THE ALLIES INSIDE IT ONLY WHILE IT
+	 * STANDS INSIDE, as any ally is: a judgement of the building session, since "instead of you" moves the ring off the
+	 * caster.
+	 *
+	 * WHICH MINION: the living permanent minion of the caster's nearest the caster (`IsPermanentMinion`). RULED
+	 * 2026-12-19: with none, it stands around the caster; when its minion dies it moves to the next nearest, or to the
+	 * caster with none. AND A JUDGEMENT OF THE BUILDING SESSION: it is asked again at every pulse while the ring stands
+	 * around no living minion, so one raised later takes it; while its minion lives it stays on that minion, rather than
+	 * hopping to whichever is nearest at each pulse.
+	 */
+	static const TCHAR* AuraStandsAroundPermanentMinionStat;
+
+	/** Whether a row stands this aura around a permanent minion, asked with this skill's tags. */
+	bool StandsAroundAPermanentMinion() const;
+
+	/** The minion the ring stands around now, or none. Read by tests. */
+	TWeakObjectPtr<AActor> MinionHost;
+
+	/**
+	 * Where the ring is centred for its allies, its shares and the deaths it hears of: the minion it stands around, or
+	 * the caster. Chooses a minion first when the ring stands around none and a row says it should.
+	 */
+	FVector RingCentre();
 
 	/** Health this aura has given back, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")

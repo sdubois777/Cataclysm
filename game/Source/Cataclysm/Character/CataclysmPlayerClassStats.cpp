@@ -1171,6 +1171,22 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// placing skill's row tags: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second for
 		// 40%-60% weapon damage" (DTH-XB-S-2, accepted 2026-12-18). No gameplay attribute and no base.
 		TEXT("deployable_shoots_weapon_percent"),
+		// How far a landed leap may leap on to the next enemy, in metres, and how many more times, read by
+		// UCataclysmMovementSkill::LeapChainReachCm and LeapChainLeaps through WornRowStat with the skill's tags after
+		// the landing: "After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more
+		// times, each slam dealing 30% less damage" (WAR-GAX-M-1, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("movement_leap_chain_reach_metres"),
+		TEXT("movement_leap_chain_leaps"),
+		// Whether an aura stands around its caster's nearest permanent minion instead of the caster, read by
+		// UCataclysmAuraSkill::StandsAroundAPermanentMinion with the skill's tags as the ring chooses its centre: "Your
+		// Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider" (DTH-ALL-A-4,
+		// accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("aura_stands_around_permanent_minion"),
+		// How much the line joining a summon's minions Cripples, in percent, read by
+		// UCataclysmSummonSkill::JoinedByALineCripplePercent with the skill's tags as the use raises: "Your Bone Choir
+		// calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy
+		// crossing it 40% for 2 seconds" (DTH-STF-U-4, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("summon_joined_by_a_line_cripple_percent"),
 		// What share of a knocked-back enemy's shoving hit each enemy it is thrown into takes, in percent, read by
 		// UCataclysmSkillTemplate::ThrowsIntoOthersPercent after a landed blow's knockback, with the skill's tags:
 		// "Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is
