@@ -1065,6 +1065,12 @@ bool UCataclysmSkillTemplate::ItsWholeRunBlocksOtherSkills() const
 		{
 			return true;
 		}
+		// AND A LEAP THAT LEAPS ON FROM ENEMY TO ENEMY, as that chain does (Savage Leap's skill enchantment, WAR-GAX-M-1,
+		// 2026-12-19).
+		if (Move && Move->LeapsOnFromEnemyToEnemy())
+		{
+			return true;
+		}
 		return Params.Duration > 0.0f
 			&& (Params.MovementMode == ECataclysmMovementMode::Charge
 				|| Params.MovementMode == ECataclysmMovementMode::Flicker);

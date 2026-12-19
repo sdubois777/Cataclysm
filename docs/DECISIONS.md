@@ -2,6 +2,106 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — War and Death skill enchantments, the second delivery batch: Savage Leap leaps on from enemy to enemy, Grapple pulls the enemy to you, Cavalry Charge carries three, Pall of Ending stands around a permanent minion, and Bone Choir's mages are joined by a crippling line; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Not yet compiled or run.** This entry was written before the branch's Unreal window; the pull request will carry
+  every line the build and the runs print, and this section will say what they showed.
+- **Nobody has played it.**
+- **Two of the five shapes have a shipped precedent the research found and three do not.** Pulling an enemy to you and
+  a line between a caster's summoned things that harms enemies touching it are in Diablo III. A leap that goes on to
+  more enemies, a charge that carries several enemies, and an aura that stands around a minion were found in no page
+  read, and are this game's own. One page could not be read: Last Epoch's Dread Shade guide (Maxroll 404, Icy Veins
+  403).
+- **Cavalry Charge's row needs no code.** The existing `shape_max_targets` already raises a movement skill's target
+  count (#3098), and the test shows a flat 2 makes the charge strike three enemies and carry all three.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19", or "DATA ONLY" for Cavalry Charge.
+
+**What this is.** The second batch of War and Death skill enchantments that change how a skill is delivered, under the
+owner's instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic")
+and 2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for skills with no built enchantment, checked against every built row for a repeat in the same element; the
+coordinating session accepted all five on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row
+by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-GAX-M-1 | After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps` | 8 and 2 | `Item.Weapon.Greataxe, Element.War, Slot.Movement` | 1 |
+| WAR-XB-M-1 | Aimed at an enemy, your Grapple pulls the enemy to you instead, and the trip mine is left where it stood | `movement_hauls_the_enemy_in` (Reel's, DEM-WHP-M-1) | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Movement` | 3 |
+| WAR-SPR-M-3 | Your Cavalry Charge impales up to 3 enemies and carries them all | `shape_max_targets` | 2 | `Item.Weapon.Spear, Element.War, Slot.Movement` | 2 |
+| DTH-ALL-A-4 | Your Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider | `aura_stands_around_permanent_minion`, and `area_of_effect` increased on the same row | 1, and 30-50 | `Element.Death, Slot.Aura` (every weapon's aura, so no weapon tag) | 2 |
+| DTH-STF-U-4 | Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | `summon_joined_by_a_line_cripple_percent` | 40 | `Item.Weapon.Staff, Element.Death, Slot.Ultimate` | 2 |
+
+Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every new stat adds when two rows give it, and
+`aura_stands_around_permanent_minion` is a yes when above nought. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it.
+
+- **A leap that leaps on (WAR-GAX-M-1).** After the landing's slam, the leap goes on to the nearest living enemy within
+  the row's metres of where the caster stands that no slam of the use has struck (ruled), lands beside it, and slams the
+  skill's own radius there; it stops after the row's number of leaps or when no such enemy is in reach, and with none in
+  reach the landing stands as it does without the row (ruled). Each later slam is 70% of the first slam's figure, not
+  compounding (ruled). A slam leaves out what an earlier slam of the use struck unless the skill holds `can_shotgun`.
+  **With `can_shotgun` the nearest enemy is often the one just slammed, so the chain may slam one enemy three times
+  (100% + 70% + 70%); that is the ruling read literally, reported to the coordinating session, and tested as built.**
+  Judgement: a later slam repeats the slam's blow and what it lays (its Bleed, its stagger, its named effects) and not
+  the landing's ground, zones or detonations. Judgement: 0.3 seconds between leaps, shortened by attack speed. While it
+  chains, the caster cannot use another skill, as with Veilstep's chain.
+- **A grapple that pulls (WAR-XB-M-1).** Ruled: reuse Reel's haul rather than write a second one. Aimed at an enemy,
+  the caster stays where they are, the line to the aimed enemy is struck as a charge strikes, and that enemy alone is
+  pulled to the caster; Grapple has no `Drag`, so enemies between are struck and stay. The trip mine is left where the
+  aimed enemy stood before the pull.
+- **A charge that carries three (WAR-SPR-M-3).** Data only, as above. The charge stops at the first body it meets as it
+  does now, and the row's own `Drag` brings every enemy it struck to where it stopped. The coordinating session ruled
+  that Headlong Charge's WAR-AXE-M-1 ("carries the first enemy it hits to the end of the charge") is not built: it is a
+  War repeat of this row.
+- **An aura around a minion (DTH-ALL-A-4).** The ring is centred on the caster's nearest living permanent minion
+  (`UCataclysmNecromancerArmy::IsPermanentMinion`, which counts a taken creature too) for everything it does: the enemies it weakens, the allies it helps,
+  the immunities it shares and the deaths it counts. With no permanent minion it stands around the caster; when its
+  minion dies it moves to the next nearest, or to the caster if there is none (ruled). Judgement: while it has no host
+  it looks for one at every pulse, so a minion raised later takes the ring; while its host lives it does not move to a
+  nearer one. Judgement: the caster carries the aura's More damage only while standing inside the ring. "30%-50% wider"
+  is the row's `area_of_effect` line, which already works. The coordinating session ruled that Grave Muster's
+  DTH-GS-P-1 ("spreads 4 meters around each of your minions") is not built: it is a Death repeat of this row.
+- **Mages joined by a line (DTH-STF-U-4).** The first mage rises at the caster's feet and the rest where the caster
+  aimed; each place has the summon's burst (ruled), and the two bursts are copies in one use, so each enemy is struck
+  once unless the skill holds `can_shotgun` (ruled). Every mage the press raises is joined to the next in the order they
+  rose, one line between each pair (ruled), including what Teeming Grave, Bone Lord or Rise Together add. A line is the
+  Whip's tether between two minions (`ACataclysmTether::Join`), and at each check, four a second, it Cripples every
+  enemy on it 40% for 2 seconds (ruled: each crossing Cripples), so an enemy that stays on the line stays Crippled. It
+  does not drag and does not burn. **Judgement: 1.5 metres either side of the line**, the width of the charge lines.
+  The line lasts while both mages live; when one dies its lines go and the ends are not rejoined (judgement). With
+  three or more mages the second and later rise at one point, so the lines between them are a point and touch little.
+
+**Grave Mouth and the generic follow row.** The coordinating session asked whether "Your persistent AOE zones follow
+you as you move" (`zone_follows_owner_percent`) reaches Grave Mouth (DTH-STF-S-2). **It does not, for two reasons**:
+the row requires `Type.AOE.Persistent`, which Grave Mouth's tags do not carry; and the grave is a point the summon
+skill keeps (`UCataclysmSummonSkill::RiftLocation`), not a ground zone, and `ACataclysmGroundZone::FollowItsOwnerAt` is
+the only thing the stat moves. No change in this batch.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A line between summoned things that harms enemies on it (Bone Choir) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry`, rune Chain of Torment | "Create a chain between you and the Sentry and between each Sentry"; enemies touching it take damage each second |
+| Pulling an enemy to you (Grapple) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear`, rune Harpoon | "drag all enemies hit back to you" |
+| A hook the other way (Grapple) | `poedb.tw/us/Chain_Hook` | "pulling you to the enemy hit dealing damage in an area behind them" |
+| Moving to an enemy and striking it (Savage Leap) | `poedb.tw/us/Flicker_Strike` | One teleport a use; "If no specific monster is targeted, one is picked at random." |
+| A leap (Savage Leap) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/leap` | No rune repeats or chains the leap |
+| A charge (Cavalry Charge) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/furious-charge`; `poedb.tw/us/Shield_Charge` | Both knock or push enemies away; neither carries them |
+| An aura placed on a minion (Pall of Ending) | Last Epoch Dread Shade: `maxroll.gg` 404, `icy-veins.com` 403 | Not read |
+
+**What the research settles and what it does not.** Pulling an enemy to you and a harmful line between a caster's
+summoned things are shipped (Diablo III); a Cripple on the line rather than damage, and joining in the order the mages
+rose, are this game's own. Moving to an enemy and striking is shipped as one move a use; leaping on several times with
+a falling share was found in no page read. No charge read carries enemies. Whether a shipped aura can stand on a minion
+was not settled, because the page that would answer it could not be read.
+
+---
+
 ## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
 
 ### SAID FIRST
