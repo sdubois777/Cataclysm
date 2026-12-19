@@ -99,6 +99,22 @@ enemy, and moving the minions to the mark at once are this game's own.
 | P2 | Extinction chooses the consumed enemy with the least health | `TheBurningEnemyWithTheMostHealthTakesTheSumAndTheOthersTakeNothing`, `ASurvivingTargetIsRelitAndTheOthersAreNot`, `EveryBurnInReachIsStillPutOut`, `TheOneEnemyTakesOneHitNotThree` |
 | P3 | A kill under Butcher's Heat's row still adds its own time and 1% | `AKillWithTheRowAddsNoTimeAndNoBonusUntilItsCutIsTaken`, `WalkingOverTheCutAddsTwoSecondsAndOnePercent`, `ACutNotTakenWithinFiveSecondsIsGone`, `EachCutIsTakenOnce`, `CutsEndWithTheBuff` |
 
+**What the Unreal window measured**, at `90f11f0e3` on 2026-12-19, with `python tools/unreal_build.py` under the lock:
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.DemonicDeliveryB3.` | `Tests: 27 tests performed, 27 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| `Cataclysm.StatExemption.` | `Tests: 37 tests performed, 37 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| P1 | PROVED: with the break in, 27 performed, 1 failed: `NoEnemyIsStruckTwiceByOneCrush`; restored, 27 of 27 succeeded |
+| P2 | PROVED: with the break in, 27 performed, 4 failed, the four predicted; restored, 27 of 27 succeeded |
+| P3 | PROVED: with the break in, 27 performed, 5 failed, the five predicted; restored, 27 of 27 succeeded |
+| Whole run | `Tests: 7921 tests performed, 7921 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+`EachCutIsDrawnWhereItLiesUntilItIsTakenOrGone` is the 27th test, added with the cut's ring after the first registration.
+**Not run:** the branch merged development `b21f2ea1e` (#3436, 8 Unreal tests) after the window, so the whole run at the
+merged head is expected to be 7902 + 27 = 7929, and was not measured there.
+
 ---
 
 ## 2026-12-18 — Molten Cleave's slag lies in a line across its arc, its row states 209%, and the enchantment that throws the line forward gets its workbook row
