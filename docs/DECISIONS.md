@@ -2,6 +2,116 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, workbook rows waiting
+
+### SAID FIRST
+
+- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The window is registered below. It runs after
+  this branch has merged the change that makes Touch Off's bursts deal damage, and its figures are added after that run.
+- **Touch Off's sentence is true only once its bursts deal damage, and this branch merges after the change that makes
+  them.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
+  is "a burst of damage in a 3 meter radius". On development at `2808ed825` the burst only sets alight
+  (`IgniteAroundConsumed`, "IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN"). The coordinating session ruled on
+  2026-12-19 that the description is the design, assigned the burst damage to its own branch, and kept this row's
+  sentence verbatim. With this row the burst's DAMAGE follows the cone as well as its fire: the sentence says
+  "instead of a 3 meter circle".
+- **Ashen Edge's 4 metres are not part of the cone.** Ruled by the coordinating session, 2026-12-19: Ashen Edge's fire
+  is its own circle around each consumed enemy, never added to a burst and never cone-shaped.
+- **A family ruling, by the coordinating session for the owner to review.** Every first pick and every reserve had a
+  built row of the same delivery shape on another element. The coordinating session ruled (its option B, 2026-12-19)
+  that the owner's rule of 2026-12-03 is aimed at generic effects repeated across skills with only the name changed
+  (kills explode, cooldowns refund, a skill leaves ground), and that the owner named delivery changes grown from what the
+  skill already does ("melee to throw, single to chain") as what they want. So a delivery shape may recur when it grows
+  from a different skill's own action on a different element; it is a repeat when a build of the same element would
+  meet the same effect twice. **The owner has not ruled on this.**
+- **Two shapes have no shipped precedent found**: a burst thrown as a cone away from the user (Touch Off) and a blow
+  from behind that moves the user behind the next enemy (Emberpierce). Three have partial ones. Table below.
+
+**What this is.** The fourth batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 and
+2026-12-18 (skill enchantments for War, Death and Demonic). Each is for a Demonic skill with no enchantment built. The
+building session proposed them; the coordinating session accepted them on 2026-12-19. Under option B these were kept
+although a built row of another element has the same shape: Touch Off's cone (Warcry's cone, WAR-HAM-P-2), Emberpierce's
+move (Veilstep, DTH-DAG-M-6), Everywhere at Once by aim (Death by a Thousand Cuts, WAR-DAG-U-7, and Reaping Hour,
+DTH-DAG-U-1). Two picks were swapped out because their twin is also Demonic: Hex of Cinders' ricochet (DEM-WND-P-2, twin
+Malefice DEM-WND-H-2) and Blood Pyre's split (DEM-FST-S-1, twin Harrower DEM-AXE-S-1).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; the workbook rows wait.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-SW-S-6 | Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | `consume_spread_cone_metres` | 6 | `Item.Weapon.Sword, Element.Demonic, Slot.Special` |
+| DEM-DAG-H-2 | An Emberpierce from behind moves you behind the nearest other enemy within 6 meters | `rear_hit_moves_behind_next_metres` | 6 | `Item.Weapon.Dagger, Element.Demonic, Slot.Heavy` |
+| DEM-DAG-U-1 | Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | `flicker_arrives_nearest_aim` | 1 | `Item.Weapon.Dagger, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-P-5 | Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | `buff_held_as_aura` | 1 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Support` |
+| DEM-STF-U-5 | For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | `thrall_ignored_by_old_pack_seconds` | 8 | `Item.Weapon.Staff, Element.Demonic, Slot.Ultimate` |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Bursts as cones (DEM-SW-S-6).** `BurstIsACone()` says whether the row is held, and `EnemiesTheConeReaches(BurstFrom)`
+  returns the living enemies in a cone from the consumed enemy, pointing along the line from the cast origin
+  (`CastOrigin()`, which is what Touch Off's own swing measures from) through that enemy, flattened; the consumed enemy
+  itself is included. Its length is 6 metres times the area multiplier. `EnemiesTheBurstReaches`, added by the burst
+  damage branch, answers who a burst reaches for both its damage and its fire, and with this row asks the cone. Once
+  per enemy per use, unless the user can shotgun: ruled, and held by the burst branch's set of enemies struck.
+  Judgement: the cone is 60 degrees wide, Warcry's built cone; with no length to the line, the user's forward is used.
+- **Behind the next enemy (DEM-DAG-H-2).** Whether a blow is from behind is measured before the blow lands, as the
+  skill's own rear bonus is. After a swing in which a blow from behind landed, the user is put behind the nearest
+  other living enemy within 6 metres (`UCataclysmMovement::PlaceBehind`), and the move is announced as an instant
+  relocation. A blow that misses or is evaded does not count. **With no other enemy in reach, or no blow from behind,
+  nothing moves** and the stab is what it is without the row (tested). Judgements: "other" excludes every enemy the
+  swing struck; the 6 metres are measured along the floor from the user.
+- **Arrivals where you point (DEM-DAG-U-1).** Each arrival goes to the living enemy whose body is nearest the aim, read
+  again at every arrival, within 4 metres of the aim and within the run's own 10 metre reach of where it began. With no
+  such enemy, that arrival takes the next enemy in turn, as without the row (tested). **Ruled: a run that arrives at one
+  enemy many times is kept**: the repeated arrivals over the skill's 4 seconds are that skill's own design as a run, not
+  one use landing several instances at once, so the once-per-use rule does not apply. Judgements: the 4 metres; an
+  arrival chosen by the aim does not move the run's place in its turn order.
+- **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off; it has no duration, costs
+  no mana and starts no cooldown. While on, it reserves mana through the same reservation every aura uses
+  (`HoldAuraReservation`), refused when there is no room. The bonus counts the burning enemies again every second.
+  **Ruled: it reserves the Aura slot's figure (50 in `SkillSlots.csv`).** Because a reservation is repriced by asking
+  the skill what it reserves, and a Support skill's slot reserves nothing, `ManaReservationFor` answers with the Aura
+  slot's figure for a skill held as an aura; a test checks that a reprice keeps it (ruled). The other reservation rules
+  apply unchanged: maximum mana is the only cap, and the most recently switched-on holder is dropped first when the
+  maximum shrinks. No other row sets Burning Wrath's duration, cooldown or reservation, so the at-most-one rule holds.
+- **A thrall left alone by its old pack (DEM-STF-U-5).** When Subjugate takes a creature with the row, the creature is
+  stamped for 8 seconds. While the stamp runs, a monster choosing a target passes over it if the monster is of its old
+  pack (`PackGroup`). **Ruled: a creature spawned with no pack (wave and rule-spawned creatures) fought beside every
+  monster on the floor, so every monster passes over it**, under the owner's rule that no exception should have to be
+  found by testing. The rule is in the two places a monster chooses a target (`NearestHostile`,
+  `NearestOtherWithinBasicReach`); a taunt still outranks it. Monsters' area blows still reach the thrall, and its own
+  blows land: the row changes whom they choose.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through a research agent; what each page says. Last
+Epoch, Grim Dawn, Torchlight Infinite and Path of Exile 2 could not be read, nor Diablo 4's Shadow Step page.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A burst thrown as a cone (Touch Off) | `poedb.tw/us/Dominating_Blow` | Its Sentinels perform "a Crusade Slam, which deals area of effect damage in a cone in front of them." A cone from a minion, not a burst |
+| Moved to an enemy by a blow (Emberpierce) | `poedb.tw/us/Flicker_Strike` | "Teleports the character to a nearby monster and attacks with a melee weapon." To the enemy, not behind it |
+| Arrivals chosen by the cursor (Everywhere at Once) | `poedb.tw/us/Flicker_Strike` | Version 3.15.0: it targets "namelocked enemies, then enemies near your cursor, then enemies in range" |
+| A buff held by reserving mana (Burning Wrath) | `poedb.tw/us/Arctic_Armour` | "Reservation: 25% Mana"; version 2.0.0: "It will reserve mana instead of draining mana." |
+| An enemy turned to your side (Subjugate) | `poedb.tw/us/Conversion_Trap` | "converts that enemy to your side for a short duration." Nothing on what its old allies do |
+
+**What the research settles and what it does not.** Moving to an enemy as part of an attack, choosing targets near the
+cursor first, auras that reserve mana, and enemies turned to the player's side are all in shipped games. A burst thrown
+as a cone away from the user, landing behind the next enemy, turning a timed buff into a held one, and an old pack
+holding off a turned enemy for a time are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB4.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | Touch Off's cone points toward the user: `At - CastOrigin()` becomes `CastOrigin() - At` | `TouchOffsConeReachesAnEnemyFiveMetresBeyondTheBurst`, `TouchOffsConeDoesNotReachAnEnemyOnTheUsersSide`, `TouchOffsConeDoesNotReachAnEnemyOutsideSixtyDegrees`, `TouchOffsConeIsSixMetresLong` |
+| P2 | Emberpierce counts every landed blow as one from behind: `bFromBehind` becomes `true` | `AnEmberpierceFromTheFrontMovesNobody` |
+| P3 | Subjugate's old-pack test asks for a different pack: `SearchersPack == Thrall->PackGroup` becomes `!=` | `ItsOldPackDoesNotChooseTheThrallForEightSeconds`, `AnotherPackChoosesTheThrallAtOnce`, `TheThrallsBlowsOnItsOldPackLand` |
+
+`TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
+set-up assert. The predictions are re-registered after the merge with the burst branch, before the window.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
 
 ### SAID FIRST
