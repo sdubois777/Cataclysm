@@ -16051,6 +16051,155 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * War delivery batch 3, 2026-12-19: five stats, each read with the skill's tags, each nought or false with nothing
+	 * granted, read once granted on a line requiring the skill's slot, and nought or false once the skill is retagged off
+	 * that slot. What each does is `Cataclysm.WarDeliveryThree.`'s.
+	 *
+	 * `movement_traps_beside_passed_enemies` (Vanishing Trap, WAR-DAG-M-6), read by
+	 * `UCataclysmMovementSkill::TrapsBesidePassedEnemies` once the move is made.
+	 */
+	void ProbeMovementTrapsBesidePassedEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Blink; Range=12"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no traps beside"), Skill->TrapsBesidePassedEnemies(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementTrapsBesidePassedEnemiesStat, 4.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_traps_beside_passed_enemies is read: 4 granted gives 4"),
+					   Skill->TrapsBesidePassedEnemies(), 4);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Trap"));
+		Test.TestEqual(TEXT("and the same skill retagged off the movement slot gives nought"),
+					   Skill->TrapsBesidePassedEnemies(), 0);
+	}
+
+	/** `deployable_press_again_recalls` (Iron Fortress, WAR-SPR-U-6), read by `UCataclysmDeployableSkill::PressAgainRecalls`. */
+	void ProbeDeployablePressAgainRecalls(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDeployableSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDeployableSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Minions=Ballista:2, SpikeTrap:3"),
+			TEXT("Type.Deployable, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a placing skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: a press again recalls nothing"), Skill->PressAgainRecalls());
+		GrantFlatRequiring(Holder.Actor, UCataclysmDeployableSkill::DeployablePressAgainRecallsStat, 1.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestTrue(TEXT("deployable_press_again_recalls is read: 1 granted gives true"), Skill->PressAgainRecalls());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Deployable"));
+		Test.TestFalse(TEXT("and the same skill retagged off the ultimate slot gives false"), Skill->PressAgainRecalls());
+	}
+
+	/**
+	 * `buff_press_again_blow_percent_per_second` (Battle Rage, WAR-AXE-P-6), read by
+	 * `UCataclysmSelfBuffSkill::PressAgainBlowPercentPerSecond` as the key is pressed again.
+	 */
+	void ProbeBuffPressAgainBlowPercentPerSecond(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no blow"), Skill->PressAgainBlowPercentPerSecond(), 0.0f, 0.0001f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffPressAgainBlowPercentPerSecondStat, 25.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_press_again_blow_percent_per_second is read: 25 granted gives 25"),
+					   Skill->PressAgainBlowPercentPerSecond(), 25.0f, 0.0001f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"),
+					   Skill->PressAgainBlowPercentPerSecond(), 0.0f, 0.0001f);
+	}
+
+	/**
+	 * `strike_final_hit_reaches_struck_metres` (Annihilator, WAR-GAX-U-5), read by
+	 * `UCataclysmStrikeSkill::FinalHitReachesStruckCm` as a spin's swings choose their targets.
+	 */
+	void ProbeStrikeFinalHitReachesStruckMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate,
+			TEXT("Radius=3.5; Angle=360; Duration=3; Interval=0.5; FinalHitPercent=300"),
+			TEXT("Type.AOE.PointBlank, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the final hit reaches no further"), Skill->FinalHitReachesStruckCm(), 0.0f,
+					   0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeFinalHitReachesStruckMetresStat, 10.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("strike_final_hit_reaches_struck_metres is read: 10 granted gives 1000 cm"),
+					   Skill->FinalHitReachesStruckCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank"));
+		Test.TestEqual(TEXT("and the same strike retagged off the ultimate slot gives nought"),
+					   Skill->FinalHitReachesStruckCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `ground_sweeps_forward_metres` (Suppressing Fire, WAR-XB-P-4), read by
+	 * `UCataclysmProjectileSkill::GroundSweepsForwardCm` as the ground is left.
+	 */
+	void ProbeGroundSweepsForwardMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Support,
+			TEXT("Range=12; Radius=5; Speed=0; GroundRadius=5; GroundDuration=4; GroundPercent=25"),
+			TEXT("Type.Projectile, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the ground stays"), Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::GroundSweepsForwardMetresStat, 8.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("ground_sweeps_forward_metres is read: 8 granted gives 800 cm"),
+					   Skill->GroundSweepsForwardCm(), 800.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -21709,6 +21858,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("flicker_chain_steps"), &ProbeFlickerChainSteps},
 			{TEXT("movement_ploughs"), &ProbeMovementPloughs},
 			{TEXT("movement_fissure_metres"), &ProbeMovementFissureMetres},
+			{TEXT("movement_traps_beside_passed_enemies"), &ProbeMovementTrapsBesidePassedEnemies},
+			{TEXT("deployable_press_again_recalls"), &ProbeDeployablePressAgainRecalls},
+			{TEXT("buff_press_again_blow_percent_per_second"), &ProbeBuffPressAgainBlowPercentPerSecond},
+			{TEXT("strike_final_hit_reaches_struck_metres"), &ProbeStrikeFinalHitReachesStruckMetres},
+			{TEXT("ground_sweeps_forward_metres"), &ProbeGroundSweepsForwardMetres},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
