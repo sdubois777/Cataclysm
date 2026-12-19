@@ -436,6 +436,10 @@ bool FCataclysmBladestormThrowsBeyondReachTest::RunTest(const FString&)
 		// THE FIRST SWING IS MADE AT THE PRESS: one blade, at the nearest beyond reach, the one at 5 m.
 		const int32 AfterFirst = Storm->BladesThrownThisUse.Num();
 		const AActor* FirstAimedAt = Storm->ThrownAtThisUse.Num() > 0 ? Storm->ThrownAtThisUse[0].Get() : nullptr;
+		// READ WHILE IT FLIES: a blade that strikes is destroyed, so its tags are read before the clock runs.
+		const ACataclysmProjectile* FirstBlade =
+			Storm->BladesThrownThisUse.Num() > 0 ? Storm->BladesThrownThisUse[0].Get() : nullptr;
+		const FGameplayTagContainer FirstBladeTags = FirstBlade ? FirstBlade->FiringSkillTags() : FGameplayTagContainer();
 		RunWithBlades(World, Storm, 4.0f);
 		AddInfo(FString::Printf(TEXT("BLADESTORM %s: %d swings, %d blades; lost inside %.1f, at 5 m %.1f, 6 m %.1f, "
 									 "7 m %.1f, 11 m %.1f"),
@@ -457,10 +461,8 @@ bool FCataclysmBladestormThrowsBeyondReachTest::RunTest(const FString&)
 				TestTrue(TEXT("EACH ENEMY BEYOND REACH IS STRUCK BY ITS BLADE"), LostBy(Each) > 0.0f);
 			}
 			TestTrue(TEXT("AND BLEEDS: THE BLADE LAYS BLADESTORM'S OWN BLEED"), BleedPerSecond(AtSix) > 0.0f);
-			const ACataclysmProjectile* Blade =
-				Storm->BladesThrownThisUse.Num() > 0 ? Storm->BladesThrownThisUse[0].Get() : nullptr;
 			TestTrue(TEXT("the blade carries Bladestorm's tags, so a row scoped to Bladestorm reaches it"),
-					 Blade && Blade->FiringSkillTags() == Storm->SkillTags);
+					 !FirstBladeTags.IsEmpty() && FirstBladeTags == Storm->SkillTags);
 		}
 		else
 		{
@@ -969,7 +971,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEffigyShootsTest,
  * second bolt, which strikes the same enemy again (each bolt is fired alone), for the same again. LANE 1, the row at
  * 100: one bolt takes twice what one bolt took in lane 0 -- the percent is of the user's weapon damage. LANE 2, the row
  * at 50 and the enemy 16 m from the Effigy, beyond its 14 m: no bolt. LANE 3, CONTROL, no row: no bolt, and the
- * Effigy's own blow leaves the enemy untouched, as it always has.
+ * Effigy's own blow leaves the enemy untouched, as it always has. The machine's own brain also attacks while the clock
+ * runs, so each attack by hand is counted by the bolts it adds before the clock runs, and the damage bolt for bolt.
  */
 bool FCataclysmEffigyShootsTest::RunTest(const FString&)
 {
@@ -1008,35 +1011,58 @@ bool FCataclysmEffigyShootsTest::RunTest(const FString&)
 			return false;
 		}
 		ACataclysmMinion* Machine = Effigy->Deployed[0];
+		// THE BOLTS THAT HAVE LANDED: a bolt that strikes is destroyed. The machine's own brain also attacks while the
+		// clock runs (the first window showed it: two bolts after one attack by hand), so each attack by hand is counted
+		// by what it adds before the clock runs, and the damage is compared bolt for bolt.
+		const auto Landed = [Machine]()
+		{
+			int32 Count = 0;
+			for (const TWeakObjectPtr<ACataclysmProjectile>& Each : Machine->WeaponBoltsLoosed)
+			{
+				Count += Each.IsValid() ? 0 : 1;
+			}
+			return Count;
+		};
+		const int32 BeforeOne = Machine->WeaponBoltsLoosed.Num();
 		Machine->AttackChosenByItsBrain(Enemy);
+		const int32 ByTheFirst = Machine->WeaponBoltsLoosed.Num() - BeforeOne;
+		// READ WHILE IT FLIES, before the clock runs and it strikes.
+		const ACataclysmProjectile* Newest =
+			ByTheFirst > 0 ? Machine->WeaponBoltsLoosed.Last().Get() : nullptr;
+		const FGameplayTagContainer BoltTags = Newest ? Newest->FiringSkillTags() : FGameplayTagContainer();
 		RunWithMachineBolts(World, Machine, 0.5f);
 		const float AfterOne = LostBy(Enemy);
-		const int32 BoltsAfterOne = Machine->WeaponBoltsLoosed.Num();
+		const int32 LandedOne = Landed();
+		const int32 BeforeTwo = Machine->WeaponBoltsLoosed.Num();
 		Machine->AttackChosenByItsBrain(Enemy);
+		const int32 ByTheSecond = Machine->WeaponBoltsLoosed.Num() - BeforeTwo;
 		RunWithMachineBolts(World, Machine, 0.5f);
 		const float AfterTwo = LostBy(Enemy);
-		AddInfo(FString::Printf(TEXT("EFFIGY lane %d: %d bolt(s) after one attack, %d after two; the enemy lost %.2f "
-									 "after one, %.2f after two"),
-								Lane, BoltsAfterOne, Machine->WeaponBoltsLoosed.Num(), AfterOne, AfterTwo));
+		const int32 LandedTwo = Landed();
+		const float PerBoltOne = LandedOne > 0 ? AfterOne / LandedOne : 0.0f;
+		const float PerBoltTwo = LandedTwo > 0 ? AfterTwo / LandedTwo : 0.0f;
+		AddInfo(FString::Printf(TEXT("EFFIGY lane %d: attacks by hand loosed %d and %d; %d bolt(s) in all; %d landed after "
+									 "one, %d after two; the enemy lost %.2f after one (%.2f a bolt), %.2f after two "
+									 "(%.2f a bolt)"),
+								Lane, ByTheFirst, ByTheSecond, Machine->WeaponBoltsLoosed.Num(), LandedOne, LandedTwo,
+								AfterOne, PerBoltOne, AfterTwo, PerBoltTwo));
 		if (Lane == 0)
 		{
-			TestEqual(TEXT("ONE ATTACK LOOSES ONE BOLT"), BoltsAfterOne, 1);
-			TestTrue(TEXT("WHICH STRIKES THE ENEMY"), AfterOne > 0.0f);
-			const ACataclysmProjectile* Bolt =
-				Machine->WeaponBoltsLoosed.Num() > 0 ? Machine->WeaponBoltsLoosed[0].Get() : nullptr;
+			TestEqual(TEXT("ONE ATTACK LOOSES ONE BOLT"), ByTheFirst, 1);
+			TestTrue(TEXT("WHICH STRIKES THE ENEMY"), LandedOne >= 1 && AfterOne > 0.0f);
 			TestTrue(TEXT("and carries the Effigy skill's tags, so a row scoped to the Effigy reaches it"),
-					 Bolt && Bolt->FiringSkillTags().HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Special"))))
-						 && Bolt->FiringSkillTags().HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Crossbow")))));
-			TestEqual(TEXT("A SECOND ATTACK LOOSES A SECOND BOLT"), Machine->WeaponBoltsLoosed.Num(), 2);
-			TestEqual(TEXT("WHICH STRIKES THE SAME ENEMY AGAIN, FOR THE SAME: EACH BOLT IS FIRED ALONE"), AfterTwo,
-					  2.0f * AfterOne, 0.02f * AfterOne + 0.01f);
-			OneBoltAtFifty = AfterOne;
+					 BoltTags.HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Special"))))
+						 && BoltTags.HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Crossbow")))));
+			TestEqual(TEXT("A SECOND ATTACK LOOSES A SECOND BOLT"), ByTheSecond, 1);
+			TestTrue(TEXT("WHICH ALSO STRIKES THE SAME ENEMY: EACH BOLT IS FIRED ALONE"), LandedTwo > LandedOne);
+			TestEqual(TEXT("AND EVERY BOLT THAT LANDED TOOK THE SAME"), PerBoltTwo, PerBoltOne, 0.02f * PerBoltOne + 0.01f);
+			OneBoltAtFifty = PerBoltOne;
 		}
 		else if (Lane == 1)
 		{
-			TestEqual(TEXT("one attack looses one bolt"), BoltsAfterOne, 1);
-			TestEqual(TEXT("AT 100 A BOLT TAKES TWICE WHAT ONE TOOK AT 50: A PERCENT OF THE USER'S WEAPON DAMAGE"), AfterOne,
-					  2.0f * OneBoltAtFifty, 0.02f * OneBoltAtFifty + 0.01f);
+			TestEqual(TEXT("one attack looses one bolt"), ByTheFirst, 1);
+			TestEqual(TEXT("AT 100 A BOLT TAKES TWICE WHAT ONE TOOK AT 50: A PERCENT OF THE USER'S WEAPON DAMAGE"),
+					  PerBoltOne, 2.0f * OneBoltAtFifty, 0.02f * OneBoltAtFifty + 0.01f);
 		}
 		else if (Lane == 2)
 		{
