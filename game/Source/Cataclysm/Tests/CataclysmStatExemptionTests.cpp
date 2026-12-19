@@ -12577,6 +12577,150 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * Demonic's second delivery batch, approved by the coordinating session 2026-12-18. Each probe asks the reader with
+	 * nothing granted, then with the stat granted on a line requiring the skill's slot, then with the skill re-tagged or
+	 * re-shaped so the same line no longer reaches it. What each delivery does is `Cataclysm.DemonicDelivery.`'s.
+	 *
+	 * `planted_weapon_recall_strikes_the_line`, read by `UCataclysmStrikeSkill::RecallStrikesTheLineWithRows` as a
+	 * planted weapon is pulled free (Buried Fire, DEM-GS-S-2).
+	 */
+	void ProbePlantedWeaponRecallStrikesTheLine(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill =
+			HeavyStrikeOn(Holder, TEXT("Radius=4; Angle=360"), TEXT("Item.Weapon.Greatsword, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the recall strikes no line"), Skill->RecallStrikesTheLineWithRows());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::PlantedWeaponRecallStrikesTheLineStat, 1.0f,
+						   TEXT("Slot.Special"));
+		Test.TestTrue(TEXT("planted_weapon_recall_strikes_the_line is read: 1 granted on the special slot strikes it"),
+					  Skill->RecallStrikesTheLineWithRows());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greatsword"));
+		Test.TestFalse(TEXT("and the same strike retagged off the special slot does not"),
+					   Skill->RecallStrikesTheLineWithRows());
+	}
+
+	/** `movement_hauls_the_enemy_in`, read by `UCataclysmMovementSkill::HaulsTheEnemyIn` as the move begins (Reel). */
+	void ProbeMovementHaulsTheEnemyIn(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill =
+			MovementSkillOn(Holder, TEXT("Mode=Charge; Range=12; Radius=1.5; ForcedMovement=Drag"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the charge moves its user"), Skill->HaulsTheEnemyIn());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementHaulsTheEnemyInStat, 1.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("movement_hauls_the_enemy_in is read: 1 granted on the movement slot hauls"),
+					  Skill->HaulsTheEnemyIn());
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Leap; Range=10; Radius=5"));
+		Test.TestFalse(TEXT("and a leap holding the same line does not"), Skill->HaulsTheEnemyIn());
+	}
+
+	/**
+	 * `projectile_cast_through_commanded`, read by `UCataclysmProjectileSkill::CastsThroughCommandedWithRows` as the
+	 * skill is pressed (Compel, DEM-STF-H-6).
+	 */
+	void ProbeProjectileCastThroughCommanded(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ProjectileSkillOn(Holder);
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Staff, Slot.Heavy"));
+		Test.TestFalse(TEXT("nothing granted: it is cast from its user"), Skill->CastsThroughCommandedWithRows());
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::ProjectileCastThroughCommandedStat, 1.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("projectile_cast_through_commanded is read: 1 granted on the heavy slot casts through"),
+					  Skill->CastsThroughCommandedWithRows());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Staff"));
+		Test.TestFalse(TEXT("and the same skill retagged off the heavy slot does not"),
+					   Skill->CastsThroughCommandedWithRows());
+	}
+
+	/** `terrain_thicket_line_metres`, read by `UCataclysmStrikeSkill::ThicketLineCm` as the terrain is laid (Thicket). */
+	void ProbeTerrainThicketLineMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(
+			Holder, TEXT("Radius=12; Angle=360; Terrain=Thicket; TerrainSize=12; TerrainDuration=12"),
+			TEXT("Item.Weapon.Spear, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no line"), Skill->ThicketLineCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::TerrainThicketLineMetresStat, 30.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("terrain_thicket_line_metres is read: 30 m granted on the ultimate slot gives 3000 cm"),
+					   Skill->ThicketLineCm(), 3000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Spear"));
+		Test.TestEqual(TEXT("and the same strike retagged off the ultimate slot has none"), Skill->ThicketLineCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `ground_forward_line_metres`, read by `UCataclysmStrikeSkill::GroundForwardLineCm` as the ground is laid (Molten
+	 * Cleave, DEM-GAX-H-1).
+	 */
+	void ProbeGroundForwardLineMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(
+			Holder, TEXT("Radius=4; Angle=120; GroundRadius=1.5; GroundDuration=6; GroundPercent=16.7"),
+			TEXT("Item.Weapon.Greataxe, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no forward line"), Skill->GroundForwardLineCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::GroundForwardLineMetresStat, 8.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("ground_forward_line_metres is read: 8 m granted on the heavy slot gives 800 cm"),
+					   Skill->GroundForwardLineCm(), 800.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Greataxe"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot has none"), Skill->GroundForwardLineCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
 	 * `projectile_swung_around_metres`, read by `UCataclysmProjectileSkill::SwungAroundCm` where the skill fires, with the
 	 * skill's tags. Gallows Chain's skill enchantment, DTH-WHP-S-6, 2026-12-13. Asked with nothing granted it answers
 	 * nought; granted 6 on a line requiring `Slot.Special` it answers 600 cm, and nought once the skill is retagged off
@@ -21011,6 +21155,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("projectile_hooks_furthest"), &ProbeProjectileHooksFurthest},
 			{TEXT("projectile_glances_between_first_two"), &ProbeProjectileGlancesBetweenFirstTwo},
 			{TEXT("projectile_carries_you"), &ProbeProjectileCarriesYou},
+			{TEXT("planted_weapon_recall_strikes_the_line"), &ProbePlantedWeaponRecallStrikesTheLine},
+			{TEXT("movement_hauls_the_enemy_in"), &ProbeMovementHaulsTheEnemyIn},
+			{TEXT("projectile_cast_through_commanded"), &ProbeProjectileCastThroughCommanded},
+			{TEXT("terrain_thicket_line_metres"), &ProbeTerrainThicketLineMetres},
+			{TEXT("ground_forward_line_metres"), &ProbeGroundForwardLineMetres},
 			{TEXT("strike_thrown_drops_the_weapon"), &ProbeStrikeThrownDropsTheWeapon},
 			{TEXT("movement_sends_a_wave"), &ProbeMovementSendsAWave},
 			{TEXT("flicker_chain_reach_metres"), &ProbeFlickerChainReachMetres},

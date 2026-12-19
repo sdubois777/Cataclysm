@@ -95,6 +95,139 @@ enemy, and moving the minions to the mark at once are this game's own.
 
 ---
 
+## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on development ede41d302; the pull request has every
+  line printed.** The first build failed (C2666: Thicket's test passed a double to `TestEqual` with float literals;
+  fixed by passing doubles). The whole run performed 7887 tests, 7885 succeeded and 2 failed that were not predicted,
+  both pins that move when benefit rows are added: the learned enchantment list is 502 long, not 498 (four rows), and
+  five golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` land on other benefits, because since d7f3a2808 a
+  row's weight is its band's frequency shared over every row the table holds at that band and the four add two rows
+  at weight 2 and two at weight 3 (the data-only drawbacks batch re-recorded that test for the same cause). Both were
+  re-recorded with the reason beside each, and those two groups re-run, 24 of 24; **the whole run was not repeated.**
+  Guard proofs B2 (Reel's haul), B3 (Compel's choice of creature) and B5 (Molten Cleave's line across its arc) are
+  each PROVED, each failing only its own test; B1, B4 and B6 are not run, under the owner's limit of three per change.
+- **Development 68c24d8f7 ("Dismantle all", #3434, +7 Unreal tests) was merged after the window** (9c80c1a2b), with
+  no conflict outside this file, and was not compiled on this branch; the Unreal figures above stand as measured on
+  ede41d302. The 383 Python test files that read what it brought: `7392 passed, 8 skipped`; JUnit tests=7400,
+  failures=0, errors=0, skipped=8.
+- **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
+  Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
+  workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
+- **The fifth, Molten Cleave's forward line (DEM-GAX-H-1), is not written; its Status cell still says its workbook
+  row waits.** Its line is laid `GroundRadius` wide either side, and Molten Cleave's row states 4 m until its own
+  change: 4 m either side of an 8 m line leaves it no length, so the row would lay a round patch 8 m across, not its
+  line. Ruled by the coordinating session, verbatim: "No row ships that does something other than its sentence.
+  DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the width it needs". And: "Its test
+  must use the workbook's GroundRadius rather than a value given by hand, so the width it depends on is tested." The
+  Unreal test in this branch gives `GroundRadius=1.5` by hand; that later change replaces it.
+- **Molten Cleave's own row is NOT changed in this batch; the coordinating session ruled it a change of its own
+  (2026-12-18).** The skill now reads a new ShapeParams key, `GroundAcrossArc`, and does what its description says
+  once its row states `GroundAcrossArc=1` and `GroundRadius=1.5`. Measured in a scratch copy of this branch with those
+  two cells written: the damage method then gives Molten Cleave 209% rather than its stated 186%
+  (`test_every_heavy_row_states_the_methods_figure`), because a 1.5 m ground is valued in a smaller area bucket than
+  4 m, and `GroundAcrossArc` is a key `skill_damage.py` neither values nor excuses. That moves the base skill's damage
+  for every player, so it is not part of an enchantment batch. Ruled, verbatim: "Molten Cleave's two cells and their
+  repricing become their own change straight after batch 2 merges, on fix/molten-cleave-line-across-arc". **Until
+  then, in play,** Molten Cleave still leaves its round 4 m patch at the caster's feet. The Unreal tests give
+  `GroundAcrossArc=1` and `GroundRadius=1.5` by hand, so they show the line as it will be, not as it is in play now.
+- **Molten Cleave's reading and width are the coordinating session's ruling under the owner's delegation
+  (2026-12-18), not the building session's.** The sentence is "The arc drags a line of molten slag across the ground
+  behind it". Ruled, verbatim: "reading A. 'The arc drags a line ... behind it' has the arc as its subject, so the
+  line follows the axe head's path across the swing at the swing's reach." And the width: "if other built skills lay
+  a line of ground (LeaveGroundAlong users), use their half-width so every line of ground reads the same; if they
+  differ or none set one, use 1.5 m." **They differ, so 1.5 m applied**: each line of ground is as wide as its row's
+  `GroundRadius`, which is 1.5 m for Emberhaul's charge and Emberhurl's piercing throw, and 2 m for Cinder Rush's
+  walked charge, Retch Rush's charge and Earthquake's star of fissures.
+- **Thicket in code keeping its pin sweep, and Buried Fire's recall struck by the eruption's own blow, were approved by
+  the coordinating session on 2026-12-18**, Buried Fire "since the seconds-planted scaling is part of the eruption's
+  damage the sentence names".
+
+**What this is.** The second batch of Demonic delivery enchantments, under the owner's instruction relayed on
+2026-12-18, verbatim: "I think the next big chunk is still the skill enchantments so if the boss fixes and UI fixes get
+done go back to doing those." The building session proposed these five pool lines; the coordinating session approved
+them the same day, "the five rows as listed". The tests give each row by hand as a Flat Enchantment modifier whose
+required tags are the skill's three tags, as the workbook's rows are.
+
+**The rows, as the workbook turn is to write them** (the first four written as listed; DEM-GAX-H-1 waits, above). Every row is one effect, bucket Flat, scoped by the three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-GS-S-2 | Pulling Buried Fire free throws the greatsword back to your hand through every enemy between, at the eruption's damage | `planted_weapon_recall_strikes_the_line` | 1 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Special` |
+| DEM-WHP-M-1 | Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything between | `movement_hauls_the_enemy_in` | 1 | `Item.Weapon.Whip, Element.Demonic, Slot.Movement` |
+| DEM-STF-H-6 | Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | `projectile_cast_through_commanded` | 1 | `Item.Weapon.Staff, Element.Demonic, Slot.Heavy` |
+| DEM-SPR-U-5 | Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | `terrain_thicket_line_metres` | 30 | `Item.Weapon.Spear, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-H-1 | Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | `ground_forward_line_metres` | 8 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**What each row does, and the figures its sentence does not state.**
+
+- **A recall that strikes its line (DEM-GS-S-2).** When the planted greatsword is pulled free, the eruption's targets
+  are the enemies in its 4 m ring round the sword AND every enemy on the line from the sword to the player, 2 m wide
+  (`UCataclysmStrikeSkill::LineWidthCm`, Rending Strike's line). One list, one blow: each enemy is struck once, at the
+  eruption's figure (scaled by the seconds the sword stood), and burns as the eruption burns. It is done
+  inside the eruption rather than as a projectile flying back, because the eruption's figure is read from the standing
+  sword, which is gone once a projectile could land (approved, see above). An enemy off the segment is not struck.
+- **A charge that hauls (DEM-WHP-M-1).** With the row, Reel looks for the enemy nearest the aimed point within 2 m of it
+  (`VaultAimToleranceCm`, the rule Pale Vault uses for "the enemy you aim at") and within the skill's range. With one,
+  the user does not move: the line from the user to that enemy is struck as Reel's charge strikes its line, that enemy
+  included, and Reel's own `ForcedMovement=Drag` pulls every enemy struck to the user's feet, the whole way. The use
+  ends in that frame. With no enemy aimed at, Reel charges as it does without the row ("can").
+- **A lance cast through a creature (DEM-STF-H-6).** With the row, the player's own press casts Compel from the living
+  creature they command whose place is nearest the aimed point, at any distance from the player (the sentence names no
+  limit). Every read of where the use is cast from (`CastOrigin`) answers that creature's place for the use, so the
+  14 m is measured from it and the release fires from it. With nothing commanded, it is cast from the player. A free
+  repeat, which has a place of its own, is never cast through a creature. The command strike is unchanged.
+- **A thicket in a line (DEM-SPR-U-5).** With the row, the strike's thicket is laid as one line 30 m from end to end,
+  2 m either side ("4 meter wide"), its rounded near end at the user's feet and running the way the user faces,
+  instead of a 12 m circle round the user. It pins what stands in it and what walks into it for the row's 6 seconds,
+  as the circle does. **`Terrain=Wall` was checked first, as the coordinating session asked**: a wall is solid, pins
+  nothing, stops the player's own shots, and no stat sets its width, so data rows could not do it. The strike's own
+  12 m blow, which pins what it strikes, is unchanged (approved).
+- **Molten Cleave's own line (its row, not an enchantment).** The coordinating session ruled on 2026-12-18: "the
+  design text wins, so make the skill do what its description says". The description reads "The arc drags a line of
+  molten slag across the ground behind it"; the skill left a 4 m round patch at the caster's feet. With
+  `GroundAcrossArc=1` a Strike lays its ground as one line from one end of its arc to the other at its reach:
+  Molten Cleave's 120 degree arc at 4 m gives a line about 6.9 m long, 2 m in front of the feet, 1.5 m either side
+  (about 28 square metres, against the round patch's 50). Both are the coordinating session's ruling, quoted above.
+- **Slag thrown forward (DEM-GAX-H-1).** With the row, the strike's burning ground is one line 8 m from end to end,
+  its rounded near end at the feet, running the way the swing faces, `GroundRadius` either side. It replaces the
+  line across the arc, which is not laid (and a round patch, for any other strike the row were scoped to reach). The
+  replacement is the coordinating session's ruling of 2026-12-18.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A weapon returning through enemies (Buried Fire) | `poedb.tw/us/Spectral_Throw` | "The projectile pierces enemies and returns back to the player, potentially hitting an enemy a second time." Path of Exile strikes on the way back as a second hit; here one blow strikes each enemy once, because the sentence says "at the eruption's damage" |
+| A throw that pulls the enemy to you (Reel) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear` | the Harpoon rune: "Add a chain to the spear to drag all enemies hit back to you and Slow them by 60% for 1 second." A rune of a spear, not the base skill |
+| A spell cast from something else's place (Compel) | `poedb.tw/us/Spell_Totem_Support` | "Instead of casting that spell, you will summon a totem that casts the spell for you." A totem the player places, not a creature already commanded; no shipped skill was found that casts from an existing minion, so choosing the minion by the aim is this game's own |
+| A barrier laid as a line (Thicket) | `poedb.tw/us/Frost_Wall` | "Creates a wall of ice which holds back enemies." A wall that blocks, where Thicket's line pins |
+| Burning ground laid as a line (Molten Cleave) | `poedb.tw/us/Flame_Wall` | "Create a wall of fire for a duration, which deals burning damage to everything in its area." |
+
+**Where each is in the code.** All in `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` unless named:
+`UCataclysmStrikeSkill::PullTheWeaponFree` (Buried Fire); `UCataclysmMovementSkill::EnemyToHaulIn` and
+`HaulTheLineIn`, branched in `ActivateAbility` beside the thrown weapon (Reel); `UCataclysmProjectileSkill::
+CommandedToCastThrough`, set in `ActivateAbility` before the press reads its origin, and `CastThrough` in
+`UCataclysmSkillTemplate::CastOrigin` (`CataclysmSkillTemplate.cpp`), cleared in `EndAbility` (Compel); the terrain
+branch of the strike's blow with `ThicketLineCm` (Thicket); `UCataclysmStrikeSkill::LeaveStrikeGround` (Molten
+Cleave, both). The new key is parsed in `CataclysmSkillShape.cpp` and listed in the generator's `SHAPE_RIDERS`, the
+simulation's `RIDERS` and section V of `docs/Cataclysm_GDD_v2.md`.
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmDemonicDeliveryTwoTests.cpp`, group `Cataclysm.DemonicDeliveryTwo.`,
+one test per row, each with a control lane without the row and, for the two "can" rows, a lane with the row and
+nothing to aim at or command. Buried Fire's test has an enemy 5 m off the segment that is not struck; Molten Cleave's
+shows that with the enchantment held no ground covers either end of the arc, so the base line is not laid. A probe per stat in `CataclysmStatExemptionTests.cpp`. Python: each stat is in
+`CODE_BUILT_STATS` and the four `StatForSkill` reads are in the lookup inventory. The three switches are in `FLAG_STATS`
+since their rows were written: `test_every_flag_stat_is_still_used` refuses a switch there that no row grants.
+`tools/tests/test_apply_code_built_rows_batch7.py` runs the rows' script on a copy of the workbook, and holds that it
+writes no cell of Molten Cleave's own row and no forward-line row; `test_apply_data_only_drawbacks.py`, no longer the newest, keeps only its
+checks that need no copy. **The pins:** 939 effect rows over 745 enchantments (935 over 741 before), in
+`test_enchantment_effects_match_the_row_text.py`; no stated range is added, since every row is one figure.
+
+---
+
 ## 2026-12-18 — The Dismantle tab dismantles every carried piece of the rarities the player ticks, after a second press that names what goes; the item card's frame reaches its column's edge on the forge and the merchant
 
 **Affects:**

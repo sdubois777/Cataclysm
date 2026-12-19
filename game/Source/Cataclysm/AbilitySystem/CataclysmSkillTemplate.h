@@ -94,6 +94,17 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * A creature the player commands that this use is cast FROM, when a row says so: Compel's skill enchantment, "Compel
+	 * can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters
+	 * from where it stands" (DEM-STF-H-6, approved by the coordinating session 2026-12-18). `CastOrigin` answers its place
+	 * while it is set and living, after a free start's place, so every read of where the use is cast from (the aim's
+	 * direction, the range's clamp, the release's origin) starts at the creature. The player's own use is still the
+	 * player's: unlike a free start it turns, swings and pays as before. Set only by
+	 * `UCataclysmProjectileSkill::ActivateAbility`; cleared when the use ends.
+	 */
+	TWeakObjectPtr<AActor> CastThrough;
+
+	/**
 	 * A line this skill's knockback shoves away from, sideways, instead of away from the caster: set while Cinder Rush's
 	 * wave flies (DEM-FST-M-4, accepted by the coordinating session 2026-12-13), "a 10 meter wave of fire that knocks
 	 * aside everything it passes", and cleared when it finishes (`UCataclysmMovementSkill::SendTheWave`). Each enemy the

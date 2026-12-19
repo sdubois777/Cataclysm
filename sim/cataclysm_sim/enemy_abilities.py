@@ -276,6 +276,9 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
 #: the new rider carries the verbs a distance cannot say -- knockdown, launch,
 #: pull, drag and pin. No enemy ability writes it yet.
 RIDERS = ("GroundRadius", "GroundDuration", "GroundPercent", "GroundHitsAllies",
+          # `GroundAcrossArc` joined on 2026-12-18 with Molten Cleave's line of
+          # slag across its arc. No enemy ability states it.
+          "GroundAcrossArc",
           "Burn", "Effect", "StunSeconds", "FinalHitPercent",
           # `BurnsAttackers` joined on 2026-09-02 with the Greataxe's Burning
           # Wrath, which says "any enemy that strikes you in melee is set
