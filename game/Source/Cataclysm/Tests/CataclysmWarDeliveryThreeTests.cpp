@@ -602,7 +602,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBattleRagePressAgainTest,
 /**
  * Battle Rage (8 s, a cooldown of 24 s) used, and the clock run 3 s. LANE 0, the row (25): an enemy 3 m away and one
  * 6 m away; the key is let go and pressed: the near one is struck for 25% x 5 s left = 125% of weapon damage, under the
- * rage's own 15% increase, as every blow the rage covers is, so at most 143.75 of the user's 100, less any armour; the far one is
+ * rage's own 15% increase, as every blow the rage covers is, so at most 143.75 of the user's 100, less any armour
+ * (one clock step more, in a test world, whose timers start a step after they are set); the far one is
  * not struck; the rage has ended; the cooldown left is what it was. LANE 1, CONTROL, no row: the press does nothing and
  * the rage goes on. LANE 2, the row, no enemy within 4 m (one at 6 m): the press does nothing and the rage goes on
  * (ruled 2026-12-19). LANE 3, the row, the key pressed without being let go: nothing.
@@ -684,10 +685,15 @@ bool FCataclysmBattleRagePressAgainTest::RunTest(const FString&)
 		{
 			TestEqual(TEXT("LANE 0: the blow is 25% for each of the 5 seconds left"), Skills[0]->PressAgainBlowPercent,
 					  125.0f, 1.5f);
-			// AT MOST 125% UNDER THE RAGE'S 15% INCREASE, 143.75; MORE THAN HALF OF 125, so a share taken by armour still
-			// leaves it apart from one second's 25%, 28.75.
-			TestTrue(TEXT("LANE 0: the enemy 3 m away is struck for that, under the rage's 15% increase"),
-					 LostBy(Near[0]) > 62.5f && LostBy(Near[0]) <= 144.0f);
+			// AT MOST THE BLOW'S OWN PERCENT UNDER THE RAGE'S 15% INCREASE, and more than half of it, so a share taken by
+			// armour still leaves it apart from one second's 25%. Measured against the percent the press recorded, not
+			// 125: the rage's timer starts one clock step after it is set, so 5.05 s are left at this press, not 5, and
+			// the blow is 126.25% (the first window, 2026-12-19: 145.19 lost, 126.25 x 1.15).
+			const float Blow = Skills[0]->PressAgainBlowPercent;
+			TestTrue(FString::Printf(TEXT("LANE 0: the enemy 3 m away is struck for that, under the rage's 15%% increase "
+										  "(%.2f lost of at most %.2f)"),
+									 LostBy(Near[0]), Blow * 1.15f),
+					 LostBy(Near[0]) > Blow * 0.5f && LostBy(Near[0]) <= Blow * 1.15f + 0.05f);
 			TestEqual(TEXT("LANE 0: the struck one is the near one"), Skills[0]->PressAgainStruck.Get(),
 					  static_cast<AActor*>(Near[0]));
 			TestFalse(TEXT("LANE 0: and the rage has ended"), Skills[0]->IsActive());
