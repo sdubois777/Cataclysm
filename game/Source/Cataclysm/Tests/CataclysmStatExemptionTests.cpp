@@ -12575,25 +12575,6 @@ namespace CataclysmStatExemptionTest
 		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
 		Test.TestEqual(TEXT("and a charge holding the same line has none"), Skill->FissureCm(), 0.0f, 0.01f);
 	}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-		FScopedSwinger Holder(World, FVector::ZeroVector);
-		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
-			Holder, ECataclysmAbilitySlot::Support,
-			TEXT("Range=12; Radius=5; Speed=0; GroundRadius=5; GroundDuration=4; GroundPercent=25"),
-			TEXT("Type.Projectile, Slot.Support"));
-		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
-		{
-			return;
-		}
-		Test.TestEqual(TEXT("nothing granted: the ground stays"), Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
-		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::GroundSweepsForwardMetresStat, 8.0f,
-						   TEXT("Slot.Support"));
-		Test.TestEqual(TEXT("ground_sweeps_forward_metres is read: 8 granted gives 800 cm"),
-					   Skill->GroundSweepsForwardCm(), 800.0f, 0.01f);
-		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
-		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
-					   Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
-	}
 
 	/**
 	 * `movement_throws_the_weapon`, read by `UCataclysmMovementSkill::ThrowsTheWeapon` where the move is made, with the
@@ -16112,6 +16093,25 @@ namespace CataclysmStatExemptionTest
 		{
 			return;
 		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmProjectileSkill* Skill = ImpSnareReapingSkillOn<UCataclysmProjectileSkill>(
+			Holder, ECataclysmAbilitySlot::Support,
+			TEXT("Range=12; Radius=5; Speed=0; GroundRadius=5; GroundDuration=4; GroundPercent=25"),
+			TEXT("Type.Projectile, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a projectile skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the ground stays"), Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmProjectileSkill::GroundSweepsForwardMetresStat, 8.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("ground_sweeps_forward_metres is read: 8 granted gives 800 cm"),
+					   Skill->GroundSweepsForwardCm(), 800.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Projectile"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->GroundSweepsForwardCm(), 0.0f, 0.01f);
+	}
 
 	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the

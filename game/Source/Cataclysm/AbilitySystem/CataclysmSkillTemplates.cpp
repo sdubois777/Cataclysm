@@ -12269,7 +12269,7 @@ void UCataclysmDeployableSkill::CheckWhatStillStands()
 		return;
 	}
 	// NOTHING LEFT TO PICK UP, OR THE COOLDOWN IS READY, so the next press is an ordinary use of the skill.
-	if (GadgetsStanding().IsEmpty() || CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo()))
+	if (GadgetsStanding().IsEmpty() || CheckCooldown(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), nullptr))
 	{
 		if (UWorld* World = GetWorld())
 		{
