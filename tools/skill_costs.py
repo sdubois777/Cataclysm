@@ -163,6 +163,25 @@ def area_factor(radius_m: float, angle_deg: float = 360.0) -> float:
     return 1.0 + (full - 1.0) * min(angle_deg, 360.0) / 360.0
 
 
+def ground_radius(params: dict[str, str]) -> float:
+    """The radius a row's burning ground is priced at: `GroundRadius`, or for a line across a Strike's arc
+    (`GroundAcrossArc=1`, Molten Cleave since 2026-12-18) the radius of a disc of the line's own area.
+
+    The line runs from one end of the arc to the other at the swing's reach, `GroundRadius` either side, with rounded
+    ends (`UCataclysmStrikeSkill::LeaveStrikeGround`): a chord 2 x Radius x sin(Angle / 2) long, so its area is the
+    chord x 2 x GroundRadius plus one disc of GroundRadius. Molten Cleave's 4 m and 120 degrees at 1.5 m: a 6.93 m chord,
+    27.9 square metres, a disc of 2.98 m. At 360 degrees both ends meet and the line is the disc alone, as in the game.
+    Pricing it by its area rather than by its half-width alone is a judgement, labelled as one: `area_factor` prices
+    every other ground by the disc it covers, and this keeps a line the same kind of figure."""
+    half_width = number(params, "GroundRadius")
+    if not number(params, "GroundAcrossArc") or half_width <= 0.0:
+        return half_width
+    angle = min(number(params, "Angle", 360.0) or 360.0, 360.0)
+    chord = 2.0 * number(params, "Radius") * math.sin(math.radians(angle) / 2.0)
+    area = chord * 2.0 * half_width + math.pi * half_width * half_width
+    return math.sqrt(area / math.pi)
+
+
 def minion_count(params: dict[str, str]) -> float:
     """How many a summon or deployable makes: the sum of `Minions=Kind:N, ...`, or `Count`, or one."""
     minions = params.get("Minions", "")
@@ -208,7 +227,7 @@ def value_of(slot: str, shape: str, damage_percent: float | None, params: dict[s
 
     value = damage * hits * area + number(params, "FinalHitPercent") * area
     value += (damage * number(params, "GroundPercent") / 100.0 * number(params, "GroundDuration")
-              * area_factor(number(params, "GroundRadius")) * ground_occupancy)
+              * area_factor(ground_radius(params)) * ground_occupancy)
     if params.get("ForcedMovement") or number(params, "StunSeconds") > 0.0 or number(params, "Knockback") > 0.0:
         value *= CONTROL_SHARE
     return value
