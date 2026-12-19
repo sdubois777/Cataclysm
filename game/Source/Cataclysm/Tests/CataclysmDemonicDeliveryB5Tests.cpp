@@ -141,9 +141,21 @@ namespace CataclysmDemonicDeliveryB5Test
 		return Made;
 	}
 
+	/**
+	 * The user, on the players' side, WITH NO AI CONTROLLER. A spawned enemy character is possessed by its AI, and a
+	 * user with 100 attack damage left with it attacks a nearby enemy whenever these tests run the clock: Backswing's
+	 * first window found an enemy 1.5 m behind a held Backswing 100 down, with no row and nothing cut. Its skills are
+	 * used through its ability system, which needs no controller. The enemies keep their AI: Foul Wake's decoy is
+	 * chosen by it.
+	 */
 	ACataclysmEnemyCharacter* UserAt(UWorld* World, const FVector& Where)
 	{
-		return BodyAt(World, Where, ECataclysmTeam::Players);
+		ACataclysmEnemyCharacter* Made = BodyAt(World, Where, ECataclysmTeam::Players);
+		if (Made)
+		{
+			Made->DetachFromControllerPendingDestroy();
+		}
+		return Made;
 	}
 
 	ACataclysmEnemyCharacter* EnemyAt(UWorld* World, const FVector& Where, float MaxHealth = Health)
@@ -1579,8 +1591,8 @@ bool FCataclysmB5HoldCutsAMeleeAttackerTest::RunTest(const FString&)
 	TestEqual(TEXT("THE STRIKER IS CUT"), Backswing->MeleeAttackersCut, 1);
 	TestEqual(FString::Printf(TEXT("FOR 30%% OF THE %.1f%% GATHERED"), Gathered), Backswing->LastCutPercent,
 			  Gathered * 0.3f, 1.5f);
-	TestTrue(FString::Printf(TEXT("and loses at least that (%.1f)"), LostBy(Striker)),
-			 LostBy(Striker) >= Backswing->LastCutPercent * WeaponDamage / 100.0f - 0.5f);
+	TestEqual(TEXT("AND LOSES THAT, AND NOTHING ELSE"), LostBy(Striker),
+			  Backswing->LastCutPercent * WeaponDamage / 100.0f, 0.5f);
 	TestTrue(TEXT("AND THE HOLD GOES ON"), Backswing->IsHoldingASwing() && Backswing->IsActive());
 	return true;
 }
