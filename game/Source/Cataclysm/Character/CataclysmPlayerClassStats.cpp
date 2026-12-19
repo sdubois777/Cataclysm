@@ -1317,6 +1317,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmProjectileSkill::GroundSweepsForwardCm as the ground is left: "Your Suppressing Fire sweeps forward 8
 		// metres over its 4 seconds" (WAR-XB-P-4).
 		TEXT("ground_sweeps_forward_metres"),
+		// How far a strike recalls its own weapon's thrown axe from, in metres, read by
+		// UCataclysmStrikeSkill::RecallsTheThrownAxeCm at the press: "Using Sundering Arc while your Spinning Axe is in
+		// flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12
+		// metres" (WAR-GAX-H-1).
+		TEXT("strike_recalls_the_thrown_axe_metres"),
+		// How many hits a buff's store of blocked damage is paid over, read by
+		// UCataclysmSelfBuffSkill::StoreSpreadOverHits as a block fills it: "Your Braced Guard's store is spread over your
+		// next 3 non-spell hits, a third on each, instead of riding one" (WAR-SHD-P-2).
+		TEXT("buff_store_spread_over_hits"),
+		// How far the shockwave reaches that a buff releases each time it turns a stagger into its bonus, in metres, read
+		// by UCataclysmSelfBuffSkill::StaggerShockwaveCm: "While Iron Skin runs, each time it turns a stagger into its
+		// bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second" (WAR-FST-P-1).
+		TEXT("buff_stagger_shockwave_metres"),
+		// Whether a buff lasts until its caster moves, read by UCataclysmSelfBuffSkill::LastsUntilYouMove at the press:
+		// "Fortify no longer has a duration and no longer stops you moving: it lasts until you move or are moved, by any
+		// means, and its cooldown starts when it ends" (WAR-2HXB-P-4).
+		TEXT("buff_lasts_until_you_move"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

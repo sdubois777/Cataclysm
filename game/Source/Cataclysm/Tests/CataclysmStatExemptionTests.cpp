@@ -16340,6 +16340,118 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_recalls_the_thrown_axe_metres` (Sundering Arc, WAR-GAX-H-1), read by
+	 * `UCataclysmStrikeSkill::RecallsTheThrownAxeCm` at the press.
+	 */
+	void ProbeStrikeRecallsTheThrownAxeMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=120"), TEXT("Type.AOE.PointBlank, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no recall"), Skill->RecallsTheThrownAxeCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeRecallsTheThrownAxeMetresStat, 12.0f,
+						   TEXT("Slot.Heavy"));
+		Test.TestEqual(TEXT("strike_recalls_the_thrown_axe_metres is read: 12 granted gives 1200 cm"),
+					   Skill->RecallsTheThrownAxeCm(), 1200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.PointBlank"));
+		Test.TestEqual(TEXT("and the same strike retagged off the heavy slot gives nought"),
+					   Skill->RecallsTheThrownAxeCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_store_spread_over_hits` (Braced Guard, WAR-SHD-P-2), read by
+	 * `UCataclysmSelfBuffSkill::StoreSpreadOverHits`.
+	 */
+	void ProbeBuffStoreSpreadOverHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: paid over one hit"), Skill->StoreSpreadOverHits(), 1);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffStoreSpreadOverHitsStat, 3.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_store_spread_over_hits is read: 3 granted gives 3 hits"), Skill->StoreSpreadOverHits(), 3);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives one hit"), Skill->StoreSpreadOverHits(),
+					   1);
+	}
+
+	/**
+	 * `buff_stagger_shockwave_metres` (Iron Skin, WAR-FST-P-1), read by
+	 * `UCataclysmSelfBuffSkill::StaggerShockwaveCm`.
+	 */
+	void ProbeBuffStaggerShockwaveMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no shockwave"), Skill->StaggerShockwaveCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffStaggerShockwaveMetresStat, 4.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_stagger_shockwave_metres is read: 4 granted gives 400 cm"), Skill->StaggerShockwaveCm(), 400.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"), Skill->StaggerShockwaveCm(),
+					   0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_lasts_until_you_move` (Fortify, WAR-2HXB-P-4), read by
+	 * `UCataclysmSelfBuffSkill::LastsUntilYouMove`.
+	 */
+	void ProbeBuffLastsUntilYouMove(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: it lasts its duration"), Skill->LastsUntilYouMove());
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffLastsUntilYouMoveStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestTrue(TEXT("buff_lasts_until_you_move is read: 1 granted gives true"), Skill->LastsUntilYouMove());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestFalse(TEXT("and the same buff retagged off the support slot gives false"), Skill->LastsUntilYouMove());
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -22003,6 +22115,10 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_press_again_blow_percent_per_second"), &ProbeBuffPressAgainBlowPercentPerSecond},
 			{TEXT("strike_final_hit_reaches_struck_metres"), &ProbeStrikeFinalHitReachesStruckMetres},
 			{TEXT("ground_sweeps_forward_metres"), &ProbeGroundSweepsForwardMetres},
+			{TEXT("strike_recalls_the_thrown_axe_metres"), &ProbeStrikeRecallsTheThrownAxeMetres},
+			{TEXT("buff_store_spread_over_hits"), &ProbeBuffStoreSpreadOverHits},
+			{TEXT("buff_stagger_shockwave_metres"), &ProbeBuffStaggerShockwaveMetres},
+			{TEXT("buff_lasts_until_you_move"), &ProbeBuffLastsUntilYouMove},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

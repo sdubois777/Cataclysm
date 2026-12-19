@@ -137,6 +137,13 @@ A second attempt on `d2da1fb2d` did not compile: batch 4 and War batch 3 (#3444)
 `UCataclysmSelfBuffSkill::InputPressed` and `InputReleased` in different places of the class, and the merge kept both.
 Joined into one pair in `f57f6cb99` (above, under the aura row).
 
+**The merge of War batch 4 (#3447, `4b0926715`) joined a third override the same way.** Batch 4 and War batch 4 had
+each added `UCataclysmSelfBuffSkill::ApplyCooldown`: batch 4's starts no cooldown for a buff held as an aura, and War
+batch 4's puts Fortify's cooldown off to the end of its use. The merge keeps one function that asks the held aura first
+and then Fortify's case; a buff with neither row starts its cooldown as before. Fortify's second press is unchanged by
+the held aura's early return in `InputPressed`, because only a buff carrying `buff_held_as_aura` is ever held as an
+aura. **That merged tree was not compiled or run in Unreal on this machine**; the window above was on `da0ef8db8`.
+
 **The window, measured.** Part A on `707db14d5` (development `f98348274` merged), part B on `da0ef8db8`:
 
 | Step | Measured |
@@ -153,6 +160,127 @@ Joined into one pair in `f57f6cb99` (above, under the aura row).
 | P2 | PROVED: exactly `AnEmberpierceFromTheFrontMovesNobody`; restored, 29 of 29 |
 | P3 | PROVED: exactly the three predicted tests; restored, 29 of 29 |
 | The whole run | `Tests: 8015 tests performed, 8015 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+---
+
+## 2026-12-19 — War skill enchantments, the fourth delivery batch: Headlong Charge throws what it knocks aside into others, Sundering Arc recalls the Spinning Axe and reaches as far as it was, Braced Guard's store is paid over three hits, Iron Skin's turned stagger releases a shockwave, and Fortify lasts until you move; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Built and run, and all five tests pass; nobody has played it.** Measured at `0c686684e`, the run on the stat
+  probes and these tests printed "Tests: 42 tests performed, 42 succeeded, 0 failed", and the whole run printed "Tests:
+  7982 tests performed, 7982 succeeded, 0 failed" and "Test saves: 1464 written and deleted, 0 left behind". Three
+  guard proofs each PROVED, each failing only its own test: Sundering Arc's reach cap, Braced Guard's share per hit, and
+  Fortify's cooldown started at the end. Iron Skin's and Headlong Charge's rows have no proof of their own (three at
+  most per change).
+- **The first run failed one test, and the test was wrong, not the row.** Headlong Charge's lane with an enemy inside
+  the charge's lane assumed the first enemy is pushed clear. It is not: its push aside stops against the enemy inside
+  the lane, and the charge goes no further, by the knock aside rule of 2026-12-13. A control lane on the same ground
+  with no row now shows the charge stops at the same place, (300, 57), either way. **One difference the row does make
+  there:** the chain throws the enemy inside the lane out of it before the charge reaches it, so that enemy takes the
+  chained hit, 50, and not a charge hit, 100. Accepted as a result of the throw by the coordinating session.
+- **Nobody has played it.**
+- **Four of the five sentences were reworded before any code was written**, and the coordinating session approved the
+  reworded sentences on 2026-12-19. Headlong Charge's described a burst where a body lands, and now uses the path rule
+  Molten Crush (DEM-HAM-H-1) already built. Sundering Arc's said "as far as the axe had flown", and now says "as far as
+  the axe was from you", the distance the code measures. Iron Skin's said a stagger "instead" releases the shockwave,
+  which would replace its own bonus; the bonus is kept. Fortify's said "until you take a step", while Fortify's own
+  `cannot_walk` grant stops every step, so the buff could never have ended.
+- **Two of the five shapes have a shipped precedent the research found, and three do not.** See "The research" below.
+- **Haymaker's WAR-FST-H-2 is not built**, as a War repeat of Iron Skin's row.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fourth batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for War skills with no built enchantment, checked against every built row and every stat name for a repeat in
+the same element under the family rule (option B, 2026-12-19: the same effect twice in one element is a repeat; a
+delivery may recur in another element). The coordinating session approved all five on 2026-12-19 and ruled the points
+marked "ruled" below. The tests give each row by hand as a Flat Enchantment modifier whose required tags are the
+skill's weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-AXE-M-4 | Enemies your Headlong Charge knocks aside are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | `knockback_throws_into_others_percent` | 50 | `Item.Weapon.Axe, Element.War, Slot.Movement` | 3 |
+| WAR-GAX-H-1 | Using Sundering Arc while your Spinning Axe is in flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres | `strike_recalls_the_thrown_axe_metres` | 12 | `Item.Weapon.Greataxe, Element.War, Slot.Heavy` | 2 |
+| WAR-SHD-P-2 | Your Braced Guard's store is spread over your next 3 non-spell hits, a third on each, instead of riding one | `buff_store_spread_over_hits` | 3 | `Item.Weapon.Shield, Element.War, Slot.Support` | 3 |
+| WAR-FST-P-1 | While Iron Skin runs, each time it turns a stagger into its bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second | `buff_stagger_shockwave_metres` | 4 | `Item.Weapon.Fist, Element.War, Slot.Support` | 2 |
+| WAR-2HXB-P-4 | Fortify no longer has a duration and no longer stops you moving: it lasts until you move or are moved, by any means, and its cooldown starts when it ends | `buff_lasts_until_you_move` | 1 | `Item.Weapon.2HCrossbow, Element.War, Slot.Support` | 2 |
+
+Four stats are new. Headlong Charge's row reuses Molten Crush's stat, which already adds when two rows give it. Of the
+new ones, `buff_store_spread_over_hits` is rounded to a whole number of hits, and `buff_lasts_until_you_move` is a yes
+when above nought; the other two are distances that add.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Headlong Charge thrown into others (WAR-AXE-M-4).** No new code: Molten Crush's rule already follows every body a
+  skill's knockback moved, Headlong Charge's push aside included, and strikes each enemy on its path for the row's
+  share of the hit the charge sent, then knocks it back away from the body that landed on it. Once per enemy per use,
+  and an enemy the charge itself struck is not struck by the chain. **If the test shows an enemy struck twice, it is
+  reported before anything is fixed** (ruled). The test watches for one case: an enemy inside the charge's lane, ahead
+  of the enemy pushed into it, which the chain reaches before the charge does.
+- **Sundering Arc recalls the axe (WAR-GAX-H-1).** At the press, before the swing, the arc looks for a running skill of
+  its own weapon (`Item.Weapon.Greataxe`) from the Special slot whose shot returns, with that shot still flying. If one
+  is found, the shot ends where it is with no further effect (no burst, no return, no split), and this use's arc reaches
+  the larger of its own 4 metres and the shot's distance from the user along the ground, capped at 12 metres. Judgement:
+  "your Spinning Axe" is read as that skill, by its weapon, slot and returning shot, rather than by its name. A free
+  repeat recalls nothing.
+- **Braced Guard's store spread (WAR-SHD-P-2).** A store begun from empty while the buff runs with the row is paid over
+  the next 3 hits that are not spells, ticks or ally shares, each paying what the store holds divided by the hits still
+  due (3, 2, then 1), so a block landing between those hits joins the shares still due (judgement). The cap is
+  unchanged; death clears the store and its count. With no row the store is paid whole on the next hit, as before.
+- **Iron Skin's shockwave (WAR-FST-P-1).** Each time Iron Skin turns a stagger into its 10% bonus, every living enemy
+  within 4 metres of the wearer is staggered for 1 second. **The bonus is kept, one shockwave is released per stagger
+  turned, and a stagger that lands while the bonus runs releases none** (ruled). The shockwave deals no damage. Each
+  enemy is staggered through `UCataclysmSkillEffects::ApplyStagger`, the one path every stagger takes (ruled: "the same
+  immunity and resistance path as every other stagger"). That path refuses an enemy immune to stagger or to all crowd
+  control, applies the staggering character's health ceiling, and scales the length by the wearer's `stagger_duration`
+  and the enemy's `debuff_duration_taken`. `crowd_control_resistance` does not shorten it, because no stagger is
+  shortened by it (ruled 2026-09-23).
+- **Fortify until you move (WAR-2HXB-P-4).** With the row, every grant but `cannot_walk` is laid, no finish timer is
+  set, and a check every 0.1 seconds ends the buff once the user stands more than 10 cm from where it went up, along
+  the ground, whatever moved the user (ruled). The mana is paid at the cast; the cooldown is not started then, and is
+  started when the buff ends, however it ends: moved, cancelled, or refused by Touch of Nothing. **A second press while
+  it runs does nothing: it starts no second use and does not end the first** (ruled). The cooldown is put off and
+  started the way a held axe rack's is (DEM-AXE-U-5): the self buff's `ApplyCooldown` puts it off at the commit, and
+  `EndAbility` starts it (ruled: one mechanism for a cooldown that starts when the use ends, not two).
+
+**The research.**
+
+- **Headlong Charge.** Diablo IV's Mighty Kick, a Barbarian upgrade of Kick, read on
+  `purediablo.com/diablo4/Mighty_Kick` on 2026-12-19: "Kicked enemies deal 100% damage to enemies they collide with
+  while being Knocked Back", and the enemies so damaged are knocked down for 4 seconds. The page says the upgrade has
+  since been removed from the game. It settles that a knocked-back enemy striking the enemies it collides with is a
+  shipped shape; the 50% share and the knockback in place of a knockdown are the pool's and Molten Crush's.
+- **Fortify.** Path of Exile 2's Dauntless support, read on `poe2db.tw/us/Dauntless` on 2026-12-19: its damage bonus
+  builds while the user is stationary and "resets when you move". That is a bonus lost by moving, not a buff that ends
+  on moving with its cooldown starting then; the second half of the row is this game's own.
+- **Sundering Arc, Braced Guard and Iron Skin.** No shipped precedent was found; the pool marks all three "Original".
+  A strike that recalls a thrown weapon and reaches as far as it was, a block store paid over three hits, and a turned
+  stagger that staggers others are this game's own, and their figures are the pool's.
+
+**The tests,** in `CataclysmWarDeliveryFourTests.cpp` under `Cataclysm.WarDeliveryFour.`, one per row, each with a
+control lane that has no row:
+
+- Headlong Charge: an enemy on the lane knocked aside into an enemy beside it gives that enemy one chained hit of half
+  what the charge sent, and no charge hit; an enemy inside the lane that the chain reaches first is struck at most once;
+  the control strikes nothing beside the lane; a second control on the inside-the-lane ground shows the charge stops
+  where it stops with the row.
+- Sundering Arc: with the axe 8 metres out, the axe's flight ends and an enemy 7 metres out is struck; with the axe
+  moved 20 metres out, the reach is 12 metres; with no axe, it is 4; the control leaves the axe flying. The near
+  enemies stand 50 degrees off the axe's line, out of its flight, and each loses what the lane with no axe loses.
+- Braced Guard: a store of one and a half weapon damage is paid half on each of three hits and nothing on the fourth; a
+  block after the first joins the two shares due; the control pays it whole on the first.
+- Iron Skin: the turned stagger staggers the enemy at 3 metres for 1 second and not the one at 5 metres, nor one at 2
+  metres immune to stagger; a second stagger while the bonus runs releases none; the control releases none.
+- Fortify: `cannot_walk` is not laid; no cooldown at the cast; still running at 20 seconds standing; a second press
+  changes nothing; moved 1 metre it ends and its 10 second cooldown starts; 5 cm leaves it running; a cancel starts the
+  cooldown; the control lays `cannot_walk`, starts the cooldown at the cast and ends at 10 seconds.
+
+The four new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
+probes, `CODE_BUILT_STATS` and the stat lookup inventory.
 
 ---
 

@@ -10,6 +10,7 @@ class ACataclysmMinion;
 class ACataclysmPlantedWeapon;
 class ACataclysmProjectile;
 class ACataclysmTelegraphMarker;
+class UCataclysmProjectileSkill;
 class UAbilitySystemComponent;
 // The pool's change a self buff scaling by `Fervour` follows. Issue #2885, N7.
 struct FOnAttributeChangeData;
@@ -478,6 +479,37 @@ public:
 
 	/** What `StrikeFinalHitReachesStruckMetresStat` comes to for this skill, in centimetres: nought with no row. */
 	float FinalHitReachesStruckCm() const;
+
+	/**
+	 * `strike_recalls_the_thrown_axe_metres`: "Using Sundering Arc while your Spinning Axe is in flight pulls the axe back
+	 * into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres" (Sundering Arc's skill
+	 * enchantment, WAR-GAX-H-1, approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's
+	 * tags: the cap. Above nought, AT THE PRESS (`ActivateAbility`, before the swing waits for its animation), the user's
+	 * running projectile skill of the same weapon's Special slot that returns and has a shot in flight is found
+	 * (`ThrownAxeInFlight`); its shot is ended where it is (`ACataclysmProjectile::EndRecalledToTheHand`), so that use ends
+	 * as it would at the hand and its cooldown is left as it was; and this use's swing reaches the axe's distance from
+	 * the user along the ground, capped at this many metres, or its own reach if that is further (`SwingReachCm`). The
+	 * arc's angle is its own. With no axe in flight, nothing changes. Not for a free repeat, which is not a use. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* StrikeRecallsTheThrownAxeMetresStat;
+
+	/** What `StrikeRecallsTheThrownAxeMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float RecallsTheThrownAxeCm() const;
+
+	/**
+	 * The user's projectile skill that `StrikeRecallsTheThrownAxeMetresStat` recalls from: running, of this skill's
+	 * weapon (`Item.Weapon.*`) and the Special slot, stating `Returns`, with a shot in flight that has not finished. Null
+	 * with none.
+	 */
+	UCataclysmProjectileSkill* ThrownAxeInFlight() const;
+
+	/** How far this use's swing reaches: its own reach, or the recalled axe's distance when that is further. */
+	float SwingReachCm() const;
+
+	/** Whether this use recalled a thrown axe, and the reach that gave its swing, in centimetres. Read by tests. */
+	bool bAxeRecalledThisUse = false;
+	float RecalledAxeReachCm = 0.0f;
 
 	/**
 	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
@@ -2794,9 +2826,8 @@ public:
 	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 						   FGameplayTagContainer* OptionalRelevantTags) const override;
-	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
-	// THE PRESS THAT TURNS A HELD AURA OFF is in `InputPressed`, declared once below with Battle Rage's press.
+	// THE COOLDOWN A HELD AURA DOES NOT START is in `ApplyCooldown`, and THE PRESS THAT TURNS IT OFF is in `InputPressed`:
+	// each declared once below, with Fortify's put-off cooldown and Battle Rage's press.
 
 	/** The speed a shot is thrown back at when the caught one had none of its own to give. */
 	static constexpr float CaughtShotFallbackSpeedCmPerSecond = 1800.0f;
@@ -3002,6 +3033,19 @@ public:
 	float StoreCeiling() const;
 
 	/**
+	 * `buff_store_spread_over_hits`: "Your Braced Guard's store is spread over your next 3 non-spell hits, a third on
+	 * each, instead of riding one" (Braced Guard's skill enchantment, WAR-SHD-P-2, approved by the coordinating session
+	 * 2026-12-19). Flat, a number of hits, asked with the skill's tags. Above one, a store of blocked damage begun from
+	 * empty while this buff runs (`NoteBlockedByHolder`) is paid over that many next hits, each paying what is left
+	 * divided by the hits still due (`UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage`). The store's cap is
+	 * unchanged. No gameplay attribute.
+	 */
+	static const TCHAR* BuffStoreSpreadOverHitsStat;
+
+	/** How many hits this buff's store is paid over: the row's figure rounded, 1 with no row, never below 1. */
+	int32 StoreSpreadOverHits() const;
+
+	/**
 	 * The most one landed blow may take out of the store, in damage.
 	 *
 	 * `StoreSpentPerHit` OF THE CASTER'S WEAPON DAMAGE. A blow spends this or
@@ -3171,6 +3215,62 @@ public:
 	/** How many staggers this buff has turned into its bonus, over its life. Iron Skin. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StaggersTurnedIntoDamage = 0;
+
+	/**
+	 * `buff_stagger_shockwave_metres`: "While Iron Skin runs, each time it turns a stagger into its bonus damage, it also
+	 * releases a 4 metre shockwave that staggers enemies for 1 second" (Iron Skin's skill enchantment, WAR-FST-P-1,
+	 * approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's tags. Above nought, each
+	 * time `TurnAStaggerIntoDamage` turns a stagger into this buff's bonus, every living enemy within this many metres of
+	 * the wearer is staggered for `StaggerShockwaveSeconds` through `UCataclysmSkillEffects::ApplyStagger`, the one path
+	 * every stagger takes, so its immunities, its health ceiling and its durations apply. No damage. ONE PER STAGGER TURNED:
+	 * a stagger that lands because the bonus is already on releases none (ruled 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* BuffStaggerShockwaveMetresStat;
+
+	/** The row's "staggers enemies for 1 second". */
+	static constexpr float StaggerShockwaveSeconds = 1.0f;
+
+	/** What `BuffStaggerShockwaveMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float StaggerShockwaveCm() const;
+
+	/** How many shockwaves this buff has released, and how many enemies they staggered, over its life. Read by tests. */
+	int32 StaggerShockwavesReleased = 0;
+	int32 EnemiesStaggeredByShockwaves = 0;
+
+	/**
+	 * `buff_lasts_until_you_move`: "Fortify no longer has a duration and no longer stops you moving: it lasts until you
+	 * move or are moved, by any means, and its cooldown starts when it ends" (Fortify's skill enchantment, WAR-2HXB-P-4,
+	 * approved by the coordinating session 2026-12-19). A flag, asked with the skill's tags. Above nought, a use that is
+	 * not a free repeat: pays its cost at the press and puts its cooldown off to its end (`ApplyCooldown`); lays every
+	 * `Grants` entry but `cannot_walk`; sets no finish timer; and is ended by a check every `MovedCheckEverySeconds` once
+	 * the caster stands more than `MovedFarEnoughCm` from where the buff went up, along the ground, whatever moved it
+	 * (ruled 2026-12-19: "or are moved"). Its cooldown is started by `EndAbility`, however it ends, a death included. A
+	 * second press while it runs does nothing (ruled 2026-12-19): it reaches `InputPressed`, which acts only for Battle
+	 * Rage's row. No gameplay attribute.
+	 */
+	static const TCHAR* BuffLastsUntilYouMoveStat;
+
+	/** The row's "until you move": further than this from where the buff went up, along the ground. */
+	static constexpr float MovedFarEnoughCm = 10.0f;
+
+	/** How often a buff of `BuffLastsUntilYouMoveStat` asks whether its caster has moved. */
+	static constexpr float MovedCheckEverySeconds = 0.1f;
+
+	/** Whether a row gives this skill `BuffLastsUntilYouMoveStat`. */
+	bool LastsUntilYouMove() const;
+
+	/**
+	 * A use of `BuffLastsUntilYouMoveStat` starts no cooldown at its commit and starts it at its end, as a held rack's does
+	 * (`UCataclysmProjectileSkill::ApplyCooldown`, DEM-AXE-U-5). A buff a row holds as an aura (`buff_held_as_aura`,
+	 * DEM-GAX-P-5) starts none at all, as an aura's slot has none; asked first. Every other self buff, and every call
+	 * while the buff is not running, starts it as before.
+	 */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	/** Whether this use lasts until its caster moves, and where the caster stood when it went up. Read by tests. */
+	bool bLastsUntilMovedThisUse = false;
+	FVector StoodWhenItWentUp = FVector::ZeroVector;
 
 	// ----------------------------------------------------------------------
 	// The War weapon skills' slice WS4b (issue #2972): War Shout, Fortress, Phalanx Stance, Braced Guard, Unchained Fury.
@@ -3617,6 +3717,18 @@ private:
 
 	/** Looks for shots to catch every `CatchEverySeconds` while the buff runs with a row of the stat. */
 	FTimerHandle CatchTimer;
+
+	/** Asks every `MovedCheckEverySeconds` whether the caster has moved, for `BuffLastsUntilYouMoveStat`. */
+	FTimerHandle MovedCheckTimer;
+
+	/** End the buff when its caster stands further than `MovedFarEnoughCm` from `StoodWhenItWentUp`. */
+	void EndIfMoved();
+
+	/** Set by `ApplyCooldown` when it put this use's cooldown off to its end; `EndAbility` starts it. WAR-2HXB-P-4. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts the put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
 
 	/** Catch every shot `BuffCatchesProjectilesMetresStat` reaches now, and throw each back. */
 	void CatchShots();

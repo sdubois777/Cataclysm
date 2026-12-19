@@ -5408,12 +5408,20 @@ public:
 	 * this time is stored and added to your next attack as bonus damage up to a cap of 200% weapon damage". Called by
 	 * `UCataclysmSelfBuffSkill::NoteBlockedByHolder` while such a buff runs. Paid WHOLE by `SpendStoredAbsorbedDamage` on
 	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
-	 * already at or above the ceiling is not lowered.
+	 * already at or above the ceiling is not lowered. A store begun from empty with `SpreadOverHits` above one is paid
+	 * over that many such hits instead (Braced Guard's skill enchantment, WAR-SHD-P-2): see `BlockedDamageHitsLeftNow`.
 	 */
-	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling);
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1);
 
 	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
 	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
+
+	/**
+	 * How many hits Braced Guard's store is still to be paid over: 1 for a store paid whole, as with no row; up to the
+	 * figure of `buff_store_spread_over_hits` (Braced Guard's skill enchantment, WAR-SHD-P-2, approved by the coordinating
+	 * session 2026-12-19) when the store filled under it; nought with nothing stored. Read by tests.
+	 */
+	int32 BlockedDamageHitsLeftNow() const { return BlockedDamageHitsLeft; }
 
 	/** The wearer's maximum health now, or nought with no vital attribute set. The War trees' engine slice E2. */
 	float MaximumHealthNow() const;
@@ -7794,6 +7802,9 @@ protected:
 
 	/** Braced Guard's store of blocked damage for the next attack. See `StoreBlockedDamageForNextAttack`. Slice WS4b. */
 	float BlockedDamageForNextAttack = 0.0f;
+
+	/** The hits Braced Guard's store is still to be paid over. See `BlockedDamageHitsLeftNow`. WAR-SHD-P-2. */
+	int32 BlockedDamageHitsLeft = 0;
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;
