@@ -1392,6 +1392,8 @@ bool FCataclysmB4NoPackTest::RunTest(const FString&)
 	return true;
 }
 
+// A NEIGHBOUR CHECK, NOT A PROOF OF THE ROW: it passes with or without Subjugate's old-pack row. It pins only that
+// the row changes whom the old pack chooses and leaves the thrall's own blows landing on that pack.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4ThrallStrikesTest,
 	"Cataclysm.DemonicDeliveryB4.TheThrallsBlowsOnItsOldPackLand",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
