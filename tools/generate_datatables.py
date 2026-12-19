@@ -17402,6 +17402,8 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "projectile_cast_through_commanded": CodeBuiltStat(exactly=1.0),
     "terrain_thicket_line_metres": CodeBuiltStat(above=0.0),
     "ground_forward_line_metres": CodeBuiltStat(above=0.0),
+    # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
+    "movement_fissure_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
