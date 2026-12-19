@@ -15,9 +15,14 @@ Decisions made outside the Google Drive documents, newest first.
   (another skill put in its slot) and so can the caster's body, and either would have left the increase on for good.
   The timer is now bound to no object, holds the minions by weak pointer, and removes each minion's increase through
   that minion's own ability system. The Grave Muster test gained a lane for it: the skill taken away at 1.1 s, and one
-  of the two minions destroyed at 3 s. **Not yet compiled or run**: a second, short window (build, then
-  `Cataclysm.GraveCalls.` only) is to run it, and its result is added here when it has. No guard proof and no whole run
-  for it: the source change is inside one function that group's tests cover. The runs below are of the earlier build.
+  of the two minions destroyed at 3 s. A short window to run it (build, then `Cataclysm.GraveCalls.` only) **failed at
+  the build**, a fault of the test file: `CataclysmGraveCallsTests.cpp` had its `using namespace` at file scope, and the
+  unity build, grouped differently since Demonic batch 5 merged, carried it into the Ground tests after it, where `M`
+  and `SystemOf` became ambiguous (118 errors). The directive is now inside each test. A second short window then
+  printed `Build: Succeeded - 5 actions, 1 file compiled`, `Tests: 6 tests performed, 6 succeeded, 0 failed` and `Test
+  saves: 0 written and deleted, 0 left behind`. No guard proof and no whole run for it: the source change is inside one
+  function that group's tests cover. The pull request's runner compile is the only build of the full tree with the
+  final files. The runs below are of the earlier build.
   Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
   the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
   failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
