@@ -9,6 +9,7 @@
 class ACataclysmMinion;
 class ACataclysmPlantedWeapon;
 class ACataclysmProjectile;
+class ACataclysmTelegraphMarker;
 class UAbilitySystemComponent;
 // The pool's change a self buff scaling by `Fervour` follows. Issue #2885, N7.
 struct FOnAttributeChangeData;
@@ -2439,6 +2440,104 @@ public:
 	void NoteKill();
 
 	/**
+	 * `NoteKill` for a kill of `Victim`, which `UCataclysmSkillTemplate::NoteKill` hands over from the dying enemy. With
+	 * a row of `KillDropsACutSecondsStat` and a victim, the kill adds no time and no bonus by itself: it drops a cut where
+	 * the victim stands (`CutsHeld`). Without either, it is `NoteKill`.
+	 */
+	void NoteKillOf(const AActor* Victim);
+
+	/**
+	 * `kill_drops_a_cut_seconds`: "During your Butcher's Heat, kills no longer add time by themselves: each drops a
+	 * burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more" (Butcher's Heat's skill enchantment,
+	 * DEM-AXE-P-6, accepted by the coordinating session 2026-12-18). Flat, in seconds, asked with the skill's tags at
+	 * each kill. Above nought, a kill while the buff runs neither raises `KillsCounted` nor lengthens the buff; it leaves
+	 * a cut where the enemy died, kept for that many seconds. Every `CutCheckEverySeconds` while any is kept, a cut within
+	 * `CutPickUpCm` of the caster is taken: `KillsCounted` rises by one, so the bonus is the row's `MoreDamagePer` more,
+	 * and the buff gains `CutAddsSeconds`. Each cut is taken once. A cut harms nothing, and the cuts end with the buff.
+	 * Kills by damage over time drop one, as they count today (ruled 2026-09-14). EACH CUT IS DRAWN, as a ring of
+	 * `CutPickUpCm` in `CutMarkColourHex` on the floor where it lies (`CutMarks`), taken away when the cut is taken, when
+	 * its time is up and when the buff ends; ruled by the coordinating session 2026-12-18: a pick-up the player must walk
+	 * over but cannot see is not playable. A ring and not a ground zone, so nothing that reads the caster's own ground
+	 * zones counts a cut as one.
+	 * Pick-ups that feed a timed buff are Diablo 3's health globes (Gruesome Feast); cuts that expire in seconds and
+	 * replace the kill's own reward are this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* KillDropsACutSecondsStat;
+
+	/** What `KillDropsACutSecondsStat` comes to for this skill: nought with no row, never below. */
+	float CutLastsSecondsWithRows() const;
+
+	/** "Adds 2 seconds", the sentence's own figure, given by each cut taken. */
+	static constexpr float CutAddsSeconds = 2.0f;
+
+	/** How near the caster a cut is taken: one capsule step round the mark. A judgement of the proposal (2026-12-18). */
+	static constexpr float CutPickUpCm = 150.0f;
+
+	/** How often the kept cuts are looked at while any is kept. */
+	static constexpr float CutCheckEverySeconds = 0.1f;
+
+	/** How many cuts this use still keeps, not yet taken and not yet gone. Read by tests. */
+	int32 CutsHeld() const { return Cuts.Num(); }
+
+	/**
+	 * The colour of a cut's ring, sRGB hex: a gold no element is drawn in, so a cut is not read as burning ground or as
+	 * an enemy's attack. A judgement of the building session, 2026-12-18.
+	 */
+	static const TCHAR* const CutMarkColourHex;
+
+	/** The rings drawn for the cuts this use still keeps, in the order the cuts were dropped. Read by tests. */
+	TArray<ACataclysmTelegraphMarker*> CutMarks() const;
+
+	/** How many cuts this use has taken. Read by tests. */
+	int32 CutsTaken = 0;
+
+	/** Where the last cut was dropped. Read by tests. */
+	FVector LastCutAt = FVector::ZeroVector;
+
+	/**
+	 * `buff_catches_projectiles_metres`: "While Coil of Embers lasts, an enemy projectile that comes within 3 meters of
+	 * you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage" (Coil of
+	 * Embers' skill enchantment, DEM-WHP-P-6, accepted by the coordinating session 2026-12-18, the reach and the figure
+	 * added to its sentence the same day). Flat, in metres, asked with the skill's tags as the buff goes up.
+	 * Above nought, every `CatchEverySeconds` while the buff runs, each live shot fired by a character hostile to the
+	 * caster within that many metres of the caster is caught (`CatchShots`): it ends where it is, harming nobody, and the
+	 * caster fires one shot from there at the nearest living enemy within `CaughtShotThrownWithinCm` of that point, for
+	 * `ThrownBackWeaponDamagePercent` of the caster's weapon damage, as the caster's hit with this skill's tags, so rows
+	 * that reach Coil of Embers reach it. With no enemy that near the shot is only caught. A caught shot, and a shot thrown
+	 * back, is never caught again (`ACataclysmProjectile::bCaughtByCoils`), so two coils cannot pass one back and forth;
+	 * the caster's own shots and its allies' are never caught. A lobbed shot is caught in flight. A shot crossing more
+	 * than about 2.5 m in one `CatchEverySeconds` (5,000 cm a second) could pass between two looks. Diablo 3's Wave of
+	 * Force (Impactful Wave) repels projectiles back toward their shooter. No gameplay attribute.
+	 */
+	static const TCHAR* BuffCatchesProjectilesMetresStat;
+
+	/** What `BuffCatchesProjectilesMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float CatchesProjectilesCmWithRows() const;
+
+	/**
+	 * THE THROWN-BACK SHOT'S DAMAGE, 40% OF THE CASTER'S WEAPON DAMAGE. A JUDGEMENT, ruled by the coordinating session
+	 * 2026-12-18: the sentence states no figure, and the caught shot's own damage was ruled out, so it is a share of the
+	 * caster's weapon damage, scaling with the player. 40 is the figure Coil of Embers' own pool row DEM-WHP-P-2 gives its
+	 * lash of the nearest enemy ("40% weapon damage").
+	 */
+	static constexpr float ThrownBackWeaponDamagePercent = 40.0f;
+
+	/** How far from where a shot is caught its thrower looks for "the nearest enemy": Quarry's own reach, a judgement. */
+	static constexpr float CaughtShotThrownWithinCm = 1500.0f;
+
+	/** How often the coils look for shots while the buff runs. */
+	static constexpr float CatchEverySeconds = 0.05f;
+
+	/** The speed a shot is thrown back at when the caught one had none of its own to give. */
+	static constexpr float CaughtShotFallbackSpeedCmPerSecond = 1800.0f;
+
+	/** How many shots this use has caught. Read by tests. */
+	int32 ShotsCaught = 0;
+
+	/** The shots this use has thrown back, in order. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> ShotsThrownBack;
+
+	/**
 	 * React to one of this character's blows landing, if this buff's row says to.
 	 *
 	 * CALLED FROM `UCataclysmSkillTemplate::NoteBlowLanded`, which every landed
@@ -3074,6 +3173,42 @@ private:
 
 	/** The caster's handle for the granted modifier. Zero means none is live. */
 	int32 IncreaseHandle = 0;
+
+	/** A cut a kill dropped (`KillDropsACutSecondsStat`): where, and the world time it goes at. */
+	struct FKillCut
+	{
+		FVector At = FVector::ZeroVector;
+		double GoesAt = 0.0;
+		/** The ring drawn where it lies, taken away with it. */
+		TWeakObjectPtr<ACataclysmTelegraphMarker> Mark;
+	};
+
+	/** This use's cuts not yet taken and not yet gone. Emptied as the buff ends. */
+	TArray<FKillCut> Cuts;
+
+	/** Looks at `Cuts` every `CutCheckEverySeconds` while any is kept. */
+	FTimerHandle CutTimer;
+
+	/** Take every kept cut within `CutPickUpCm` of the caster, and drop every one whose time is up. */
+	void LookAtTheCuts();
+
+	/** Take away the cut at `Index` and its ring. */
+	void RemoveCut(int32 Index);
+
+	/** Take away every kept cut and its ring. */
+	void ClearCuts();
+
+	/**
+	 * Lengthen the running buff by `Seconds`, as a kill's `DurationPer` does: what is left plus that, and the whole it
+	 * lasts with it. Nothing once it is finishing.
+	 */
+	void LengthenBy(float Seconds);
+
+	/** Looks for shots to catch every `CatchEverySeconds` while the buff runs with a row of the stat. */
+	FTimerHandle CatchTimer;
+
+	/** Catch every shot `BuffCatchesProjectilesMetresStat` reaches now, and throw each back. */
+	void CatchShots();
 };
 
 /**
@@ -5499,4 +5634,37 @@ public:
 
 	/** The tethers the last use bound, one per tie. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
+
+	/**
+	 * `quarry_brings_commanded`, a flag: "Marking a quarry brings every creature you command to its side at once"
+	 * (Quarry's skill enchantment, DEM-STF-P-1, accepted by the coordinating session 2026-12-18). Asked with the skill's
+	 * tags as the use lays its marks. Above nought, for each enemy this use marked, every creature the caster commands
+	 * (`UCataclysmCommand::ThingsCommandedBy`, at any distance, as written) is put at once on a ring `BroughtRingCm` from
+	 * that enemy's edge, spread evenly round it with the first on the side toward the caster, at the nearest free place
+	 * to its point on the ring (`UWorld::FindTeleportSpot`, as Vesselstep's trade and Grave Return's carry fit a body), so
+	 * none is put inside a body or a wall. A creature whose nearest free place is more than `BroughtMostOffTheRingCm`
+	 * from its point stays where it is. ONLY WHEN THE SKILL LAYS THE MARK: the mark jumping to another enemy on its
+	 * quarry's death brings nobody, since the sentence says "marking". A boss can be marked, so they are brought to one.
+	 * Path of Exile's Predator sends minions to a marked enemy by walking and Convocation brings them to the player; the
+	 * army brought to the mark is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* QuarryBringsCommandedStat;
+
+	/** Whether this skill's user holds `QuarryBringsCommandedStat` for it. */
+	bool BringsCommandedWithRows() const;
+
+	/** How far from the marked enemy's edge the creatures are put: a judgement of the proposal (2026-12-18). */
+	static constexpr float BroughtRingCm = 200.0f;
+
+	/** How far from its point on the ring a creature may be put before it stays instead: a judgement of the proposal. */
+	static constexpr float BroughtMostOffTheRingCm = 400.0f;
+
+	/** How many creatures the last use brought to its marks. Read by tests. */
+	int32 CreaturesBrought = 0;
+
+	/**
+	 * Bring every creature the caster commands to `Marked`'s side, as `QuarryBringsCommandedStat` says. Answers how many
+	 * were moved. Public for tests.
+	 */
+	int32 BringCommandedTo(const AActor* Marked);
 };
