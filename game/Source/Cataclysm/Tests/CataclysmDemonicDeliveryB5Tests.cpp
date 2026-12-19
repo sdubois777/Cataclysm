@@ -707,13 +707,81 @@ bool FCataclysmB5BowlStrikesWhenItOpensTest::RunTest(const FString&)
 	return true;
 }
 
+namespace CataclysmDemonicDeliveryB5Test
+{
+	/** What one enemy carried from the first bowl's centre to the second's, between their openings, went through. */
+	struct FCarriedThroughBowls
+	{
+		bool bRan = false;
+		/** What the first bowl took from it. */
+		float FirstSlam = 0.0f;
+		/** What it lost in the twentieth the second bowl opened. */
+		float AtSecond = 0.0f;
+		int32 Blows = 0;
+	};
+
+	/**
+	 * An enemy at the first bowl's centre, 6 m ahead. Once the first bowl has struck it, and before the second opens, it
+	 * is moved to the second bowl's centre, 18 m ahead; the clock then runs past the second bowl. The bowls touch edge to
+	 * edge, so no point stands clearly inside two of them: moving the enemy is what puts it in both.
+	 */
+	FCarriedThroughBowls CarryThroughTwoBowls(FAutomationTestBase& Test, UWorld* World, bool bShotgun)
+	{
+		FCarriedThroughBowls Out;
+		ACataclysmEnemyCharacter* User = nullptr;
+		UCataclysmStrikeSkill* Break = bShotgun
+			? BreakTheWorldOn(World, FVector::ZeroVector, {BowlRow(), ShotgunRow()}, User)
+			: BreakTheWorldOn(World, FVector::ZeroVector, {BowlRow()}, User);
+		const FVector First = BowlCentre(FVector::ZeroVector, 0);
+		const FVector Second = BowlCentre(FVector::ZeroVector, 1);
+		ACataclysmEnemyCharacter* Enemy = EnemyAt(World, First);
+		if (!Test.TestTrue(TEXT("set-up: a user, its slam and an enemy"), Break && Enemy)
+			|| !Test.TestTrue(TEXT("set-up: the slam can shotgun only in the shotgun lane"), Break->CanShotgun() == bShotgun)
+			|| !Test.TestTrue(TEXT("set-up: it was used"), Use(User, Break))
+			|| !Test.TestTrue(TEXT("set-up: the first bowl opened"),
+							  SecondsUntil(World, [Break]() { return Break->BowlsOpened >= 1; }, 2.0f) >= 0.0f))
+		{
+			return Out;
+		}
+		Test.TestTrue(TEXT("set-up: it stood within 1 m of the first bowl's centre as that bowl opened"),
+					  Apart(Enemy, First) < M);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+		Out.FirstSlam = LostBy(Enemy);
+		if (!Test.TestTrue(FString::Printf(TEXT("set-up: the first bowl struck it for the slam (%.1f)"), Out.FirstSlam),
+						   Out.FirstSlam >= BreakPercent * WeaponDamage / 100.0f - 1.0f)
+			|| !Test.TestEqual(TEXT("set-up: and the second has not opened yet"), Break->BowlsOpened, 1))
+		{
+			return Out;
+		}
+
+		Enemy->SetActorLocation(Second, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+		for (int32 Step = 0; Step < 40 && Break->BowlsOpened < 2; ++Step)
+		{
+			const float Before = LostBy(Enemy);
+			CataclysmTestWorld::RunClock(World, 0.05f);
+			Out.AtSecond = LostBy(Enemy) - Before;
+		}
+		if (!Test.TestEqual(TEXT("set-up: the second bowl opened"), Break->BowlsOpened, 2))
+		{
+			return Out;
+		}
+		Test.TestTrue(TEXT("set-up: it stood within 1 m of the second bowl's centre as that bowl opened"),
+					  Apart(Enemy, Second) < M);
+		CataclysmTestWorld::RunClock(World, 0.6f);
+		Out.Blows = Break->BowlBlowsStruck;
+		Out.bRan = true;
+		return Out;
+	}
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5BowlsStrikeOnceTest,
 	"Cataclysm.DemonicDeliveryB5.AnEnemyInTwoBowlsIsStruckOnce",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * An enemy 12 m ahead, on the edge of the first bowl and of the second: the bowls are copies in space (ruled
- * 2026-12-19), so the first strikes it and the second does not. One blow in the whole use.
+ * An enemy struck by the first bowl and moved into the second before it opens: the bowls are copies in space (ruled
+ * 2026-12-19), so the second does not strike it. One blow in the whole use, and nothing like a second slam lost as the
+ * second bowl opens (only a burn tick may fall in that twentieth).
  */
 bool FCataclysmB5BowlsStrikeOnceTest::RunTest(const FString&)
 {
@@ -727,23 +795,14 @@ bool FCataclysmB5BowlsStrikeOnceTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	ACataclysmEnemyCharacter* User = nullptr;
-	UCataclysmStrikeSkill* Break = BreakTheWorldOn(World, FVector::ZeroVector, {BowlRow()}, User);
-	const FVector Between = (BowlCentre(FVector::ZeroVector, 0) + BowlCentre(FVector::ZeroVector, 1)) * 0.5f;
-	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Between);
-	if (!TestTrue(TEXT("set-up: a user, its slam and an enemy"), Break && Enemy)
-		|| !TestTrue(TEXT("set-up: it was used"), Use(User, Break))
-		|| !TestTrue(TEXT("set-up: the use ran to its end"),
-					 SecondsUntil(World, [Break]() { return Break->BowlsOpened >= 3 && !Break->IsActive(); }, 3.0f)
-						 >= 0.0f))
+	const FCarriedThroughBowls Run = CarryThroughTwoBowls(*this, World, /*bShotgun=*/false);
+	if (!Run.bRan)
 	{
 		return false;
 	}
-	TestTrue(TEXT("set-up: it stood in the first bowl and the second, 6 m from each centre"),
-			 Apart(Enemy, BowlCentre(FVector::ZeroVector, 0)) <= UCataclysmStrikeSkill::BowlRadiusCm + 1.0f
-				 && Apart(Enemy, BowlCentre(FVector::ZeroVector, 1)) <= UCataclysmStrikeSkill::BowlRadiusCm + 1.0f);
-	TestTrue(TEXT("it was struck"), LostBy(Enemy) > 0.0f);
-	TestEqual(TEXT("ONCE: one blow in the whole use"), Break->BowlBlowsStruck, 1);
+	TestEqual(TEXT("ONCE: one blow in the whole use"), Run.Blows, 1);
+	TestTrue(FString::Printf(TEXT("and the second bowl takes no second slam (%.1f lost as it opened)"), Run.AtSecond),
+			 Run.AtSecond < Run.FirstSlam * 0.5f);
 	return true;
 }
 
@@ -752,8 +811,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB5BowlsShotgunTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The enemy 12 m ahead again, and the user also carries can_shotgun: every copy may strike the same enemy, so the first
- * bowl and the second both strike it. Two blows in the use.
+ * The same enemy carried from the first bowl into the second, and the user also carries can_shotgun: every copy may
+ * strike the same enemy, so the second bowl strikes it again for the slam. Two blows in the use.
  */
 bool FCataclysmB5BowlsShotgunTest::RunTest(const FString&)
 {
@@ -767,20 +826,14 @@ bool FCataclysmB5BowlsShotgunTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	ACataclysmEnemyCharacter* User = nullptr;
-	UCataclysmStrikeSkill* Break = BreakTheWorldOn(World, FVector::ZeroVector, {BowlRow(), ShotgunRow()}, User);
-	const FVector Between = (BowlCentre(FVector::ZeroVector, 0) + BowlCentre(FVector::ZeroVector, 1)) * 0.5f;
-	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, Between);
-	if (!TestTrue(TEXT("set-up: a user, its slam and an enemy"), Break && Enemy)
-		|| !TestTrue(TEXT("set-up: the slam can shotgun"), Break->CanShotgun())
-		|| !TestTrue(TEXT("set-up: it was used"), Use(User, Break))
-		|| !TestTrue(TEXT("set-up: the use ran to its end"),
-					 SecondsUntil(World, [Break]() { return Break->BowlsOpened >= 3 && !Break->IsActive(); }, 3.0f)
-						 >= 0.0f))
+	const FCarriedThroughBowls Run = CarryThroughTwoBowls(*this, World, /*bShotgun=*/true);
+	if (!Run.bRan)
 	{
 		return false;
 	}
-	TestEqual(TEXT("TWICE: the first bowl and the second both strike it"), Break->BowlBlowsStruck, 2);
+	TestEqual(TEXT("TWICE: the first bowl and the second both strike it"), Run.Blows, 2);
+	TestTrue(FString::Printf(TEXT("the second for at least the slam again (%.1f)"), Run.AtSecond),
+			 Run.AtSecond >= Run.FirstSlam - 1.0f);
 	return true;
 }
 
