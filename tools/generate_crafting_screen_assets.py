@@ -766,6 +766,22 @@ def make_crafting_screen():
     # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
     # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
     add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
+    # DISMANTLING BY RARITY (2026-12-18), under the carried pieces and outside their scroll box, so it stays put; the C++
+    # collapses it on every tab but Dismantle. THE BOXES ARE MADE AT RUN TIME into `RarityBoxes`, "All rarities" and one
+    # per rarity, so they follow `ECataclysmRarity` and take each rarity's colour from the gear rarity table as the
+    # pieces' names do. The button under them is the plain button; why it cannot be pressed is the reason line's grey.
+    rarity_panel = add(blueprint, unreal.VerticalBox, "RarityPanel", "PiecesStack")
+    pad(rarity_panel, top=spec.HEADING_MARGIN_TOP)
+    add(blueprint, unreal.VerticalBox, "RarityBoxes", "RarityPanel")
+    checked = add(blueprint, unreal.Button, "DismantleCheckedButton", "RarityPanel")
+    plain_button(checked)
+    pad(checked, top=spec.BUTTON_GAP)
+    align(checked, horizontal=H_FILL)
+    checked_label = add(blueprint, unreal.TextBlock, "DismantleCheckedLabel", "DismantleCheckedButton")
+    style_text(checked_label, "Dismantle checked rarities (0)", spec.FONT_PX["row"], "ink")
+    checked_reason = add(blueprint, unreal.TextBlock, "DismantleCheckedReason", "RarityPanel")
+    style_text(checked_reason, "", spec.FONT_PX["reason"], "off", wrap=True)
+    pad(checked_reason, top=spec.REASON_PADDING_BOTTOM)
     stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
     pad(stones, top=spec.HEADING_MARGIN_TOP)

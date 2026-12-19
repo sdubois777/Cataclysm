@@ -54,6 +54,44 @@ enum class ECataclysmForgeResult : uint8
 };
 
 /**
+ * DISMANTLING EVERY CARRIED PIECE OF THE TICKED RARITIES, the Dismantle tab's boxes (2026-12-18): the pieces, in bag
+ * order, and what dismantling them one by one in that order would give and teach. `UCataclysmForgeCraft::
+ * DismantleBatchFor` fills it, taking a piece exactly when the single dismantle would (`DismantlePlanFor`). The certain
+ * yields are counts; the drawn ones are their chances summed, the "about" a player reads.
+ */
+struct FCataclysmForgeDismantleBatch
+{
+	/** How many rarities there are, `ECataclysmRarity`'s values 0 to its last. */
+	static constexpr int32 Rarities = static_cast<int32>(ECataclysmRarity::Cataclysmic) + 1;
+
+	/** A rarity's bit in a set of ticked rarities, the set the screen keeps on the game instance. */
+	static uint8 BitOf(ECataclysmRarity Rarity) { return static_cast<uint8>(1u << static_cast<uint32>(Rarity)); }
+
+	/** The carried slots to dismantle, in bag order. */
+	TArray<int32> CarriedSlots;
+
+	/** How many of them are of each rarity, by `ECataclysmRarity`'s value. */
+	int32 CountByRarity[Rarities] = {};
+
+	/** The certain yields: the socketed gems, and the stones refunded. */
+	int32 Gems = 0;
+	int32 RefundStones = 0;
+
+	/** The drawn yields' chances, summed piece by piece. */
+	float FragmentsExpected = 0.0f;
+	float StonesExpected = 0.0f;
+	float DustExpected = 0.0f;
+
+	/** What they teach, each piece against the record the pieces before it left: every affix tier raised, how many of
+	 *  those were not known at all, and every enchantment learned. */
+	int32 AffixesRaised = 0;
+	int32 AffixesNew = 0;
+	int32 EnchantmentsTaught = 0;
+
+	int32 Num() const { return CarriedSlots.Num(); }
+};
+
+/**
  * Everything an item craft takes and costs, decided by its plan and its options before anything moves: the one shape
  * every item craft hands `UCataclysmForgeCraft::DoItemCraft`. Issue #47, slice F5.
  */
@@ -532,6 +570,15 @@ public:
 	 */
 	static ECataclysmForgeResult Dismantle(const UObject* WorldContext, const FCataclysmForgeTarget& Target,
 										   FCataclysmForgeDismantle& OutDone, FString& OutMessage);
+
+	/**
+	 * EVERY CARRIED PIECE OF THE RARITIES IN `TickedRarities` (`FCataclysmForgeDismantleBatch::BitOf`) THAT THE SINGLE
+	 * DISMANTLE TAKES, in bag order: a piece is in exactly when `DismantlePlanFor` says it is possible, so a worn piece,
+	 * the weapon made at creation and a piece with no rarity never are. Its yields are the plans' summed; what it teaches
+	 * is each piece's `UCataclysmForge::TaughtByDismantling` against the record as the pieces before it would leave it,
+	 * so two pieces with the same affix raise it twice. Changes nothing. The rules' refusal (`RefusalNow`) is not asked.
+	 */
+	static FCataclysmForgeDismantleBatch DismantleBatchFor(const UObject* WorldContext, uint8 TickedRarities);
 
 private:
 	/**

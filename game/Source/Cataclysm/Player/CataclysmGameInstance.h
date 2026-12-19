@@ -166,6 +166,13 @@ public:
 	 */
 	FString CapitalDaysAccount;
 
+	/**
+	 * THE RARITIES TICKED ON THE FORGE'S DISMANTLE TAB (2026-12-18), one bit each (`FCataclysmForgeDismantleBatch::
+	 * BitOf`): none when the game starts, kept from one opening of the forge to the next until the game closes. NOT
+	 * SAVED: a screen's choice, lost with the session, like the game instance.
+	 */
+	uint8 ForgeDismantleRarities = 0;
+
 	/** The new character the new-character screen made, made by the level's start and cleared first. Step 4a. */
 	FCataclysmPendingCreation PendingCreation;
 
