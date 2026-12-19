@@ -72,7 +72,17 @@ session chose it.
   made from the Effigy's row with the gadget tags taken off in code, and so was named an Effigy. Its row
   (`tools/apply_foul_wake_decoy_type_2026_12_19.py`) is the Effigy's but for its name, nothing per level, and its tags,
   `Type.Minion, Minion.Machine` with no `Type.Deployable` or `Type.Gadget`, so no count of the player's devices sees
-  it. It is the one Machine that is not `Type.Deployable`; `test_a_machine_minion_is_a_deployable.py` names it.
+  it.
+- **The 2026-09-25 rule on Machines is amended, not excepted.** Ruled by the coordinating session on 2026-12-19, verbatim:
+  "a Machine is a minion with no body of flesh: every placed device (Type.Deployable) and every decoy a skill leaves
+  (FoulWakeDecoy today)". The rule had been "a Machine exactly when Type.Deployable". The decoy is a Machine because
+  the game keeps machines out of six things that would otherwise reach it: own-minion detonations
+  (`CataclysmDetonation.cpp` and the skill template's detonation of the caster's minions), remains on death
+  (`CataclysmRemains.cpp`), commanded strikes (`CataclysmCommand.cpp`), A Second Self's choice of followers, the Horde
+  Ascendant's copies, and rows that count other minions near a minion. So a burning after-image is not detonated, leaves
+  no remains and takes no commands, as with every non-living minion; what differs is in data, not in play. It is not
+  `Type.Deployable` because it is not placed, and so no device count sees it. `test_a_machine_minion_is_a_deployable.py`
+  and `test_minion_stat_blocks.py` name the decoys a skill leaves, and a test checks each is still needed.
 - **Melee attackers cut while holding (DEM-GS-H-5).** While Backswing is held, each blow that reaches the user in melee
   from a living enemy is answered at once with one hit on that enemy of 30% of the damage the hold has gathered so far,
   and the hold goes on. Ranged blows and damage over time are not answered; a blow a cut provokes is not cut again.

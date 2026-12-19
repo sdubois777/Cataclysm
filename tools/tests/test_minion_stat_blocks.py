@@ -309,7 +309,9 @@ def test_every_minion_carries_its_familys_tag_and_only_its_familys_tag():
 #: not a gadget, so no gadget, trap or device count may see it: the coordinating
 #: session's ruling of 2026-12-19 that gave it its own row, kind Machine, with no
 #: `Type.Gadget` or `Type.Deployable` tag. `test_a_machine_minion_is_a_deployable.py`
-#: names the same one exception.
+#: names the same decoys, under the rule as amended on 2026-12-19: "a Machine is a
+#: minion with no body of flesh: every placed device (Type.Deployable) and every
+#: decoy a skill leaves (FoulWakeDecoy today)".
 NOT_PLACED = {"FoulWakeDecoy"}
 
 

@@ -1,4 +1,4 @@
-"""A minion type is a Machine exactly when it is tagged Type.Deployable.
+"""A minion type is a Machine exactly when it is tagged Type.Deployable, or is a decoy a skill leaves.
 
 WHY THIS EXISTS. Issue #1833, deployable Part 1. The game reads one fact about
 a minion type two ways: `ACataclysmMinion::bIsMachine` from the row's Family
@@ -10,13 +10,15 @@ a turret that A Second Self skips and the gadget rows miss, or the reverse, with
 no error anywhere. This check keeps the two columns in step in
 `game/Data/MinionTypes.csv`.
 
-ONE EXCEPTION, NAMED: `FoulWakeDecoy`, Foul Wake's decoy (DEM-WND-M-1). The
-coordinating session ruled on 2026-12-19 that it has its own row, kind Machine,
-with no `Type.Deployable` or `Type.Gadget` tag: it is left by a blink rather
-than placed, and no gadget, trap or device count may see it. It was already
-that at play time before its row, made from the Effigy's row with those tags
-taken off in code. A Second Self, which reads the Family, leaves it out as it
-leaves out every machine.
+THE RULE AS AMENDED ON 2026-12-19 by the coordinating session: "a Machine is a
+minion with no body of flesh: every placed device (Type.Deployable) and every
+decoy a skill leaves (FoulWakeDecoy today)". Foul Wake's decoy (DEM-WND-M-1) is
+left by a blink, not placed, so it carries no `Type.Deployable` or `Type.Gadget`
+and no device count sees it; it is a Machine so that, as with every non-living
+minion, it is not detonated, leaves no remains, takes no commands, is not chosen
+by A Second Self or copied by the Horde Ascendant, and is not counted as another
+minion nearby. The decoys a skill leaves are named in NOT_PLACED, and a test
+checks each is still a Machine that is not placed.
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ def is_deployable(row: dict) -> bool:
     return "Type.Deployable" in [t.strip() for t in row["Tags"].split(",")]
 
 
-#: Machines that are not placed, so not `Type.Deployable`. See the docstring.
+#: The decoys a skill leaves: Machines that are not placed, so not `Type.Deployable` (the rule as amended 2026-12-19).
 NOT_PLACED = {"FoulWakeDecoy"}
 
 
