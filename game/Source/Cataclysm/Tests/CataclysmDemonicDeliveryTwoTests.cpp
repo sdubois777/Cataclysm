@@ -16,7 +16,10 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Data/CataclysmDataRows.h"
+#include "Engine/DataTable.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -83,15 +86,15 @@ namespace CataclysmDemonicDeliveryTwoTest
 											  "Slot.Ultimate");
 	constexpr const TCHAR* ThicketRowTags = TEXT("Item.Weapon.Spear, Element.Demonic, Slot.Ultimate");
 
-	/** Molten Cleave, the Demonic Greataxe's heavy, verbatim, and its 186%. */
-	constexpr const TCHAR* MoltenCleaveCell =
-		TEXT("Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7");
 	/**
-	 * AND AS ITS ROW IS TO READ once the workbook turn writes it: the slag a line across the arc, 1.5 m either side of
-	 * it. The coordinating session's ruling of 2026-12-18.
+	 * MOLTEN CLEAVE'S CELL BEFORE 2026-12-18, verbatim, and its 186%: a round 4 m patch. The control lane's. Since
+	 * `fix/molten-cleave-line-across-arc` the row itself is read from `DT_WeaponSkills` (`MoltenCleaveRowName`), not
+	 * written here, so the width the forward line depends on is the workbook's (the coordinating session's ruling of
+	 * 2026-12-18: "Its test must use the workbook's GroundRadius rather than a value given by hand").
 	 */
-	constexpr const TCHAR* MoltenCleaveAcrossCell = TEXT("Radius=4; Angle=120; Burn=1; GroundRadius=1.5; "
-														 "GroundDuration=6; GroundPercent=16.7; GroundAcrossArc=1");
+	constexpr const TCHAR* MoltenCleaveFormerCell =
+		TEXT("Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7");
+	constexpr const TCHAR* MoltenCleaveRowName = TEXT("Demonic_Greataxe_Heavy");
 	constexpr const TCHAR* MoltenCleaveTags = TEXT("Item.Weapon.Greataxe, Element.Demonic, Type.AOE.PointBlank, "
 												   "Type.Strike, Type.Melee, Keyword.DoT.Burn, Type.AOE.Persistent, "
 												   "Slot.Heavy");
@@ -612,12 +615,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMoltenCleaveSlagLinesTest,
 /**
  * Molten Cleave swung facing +X, in three lanes; each leaves one patch of burning ground, asked which points it covers.
  *
- * - ITS ROW TODAY (control): a 4 m patch round the user's feet. It covers the feet.
- * - ITS ROW WITH `GroundAcrossArc=1` AND `GroundRadius=1.5`, as the workbook turn is to write it: a line from one end of
- *   the 120 degree arc to the other at its 4 m reach, so through (2, -3.46) and (2, 3.46) m. It covers (2, 0) and
- *   (2, 3) m, and not the feet, 2 m behind its line.
- * - THAT ROW WITH `ground_forward_line_metres` 8: a line from the feet 8 m along +X, 1.5 m either side. It covers (7, 0)
- *   m and not (8.5, 0) m, nor (2, 3) m, so it replaced the line across the arc.
+ * - ITS CELL BEFORE 2026-12-18 (control): a 4 m patch round the user's feet. It covers the feet.
+ * - ITS ROW AS `DT_WeaponSkills` HOLDS IT, read here and not written by hand: `GroundAcrossArc=1` and `GroundRadius=1.5`
+ *   since `fix/molten-cleave-line-across-arc`. A line from one end of the 120 degree arc to the other at its 4 m reach,
+ *   so through (2, -3.46) and (2, 3.46) m. It covers (2, 0) and (2, 3) m, and not the feet, 2 m behind its line.
+ * - THAT ROW WITH `ground_forward_line_metres` 8: a line from the feet 8 m along +X, the row's `GroundRadius` either
+ *   side. It covers (7, 0) m and not (8.5, 0) m, nor (2, 3) m, so it replaced the line across the arc. 8 m less a
+ *   rounded end of `GroundRadius` at each end must leave the line a length; at the former 4 m it left none.
  */
 bool FCataclysmMoltenCleaveSlagLinesTest::RunTest(const FString&)
 {
@@ -630,6 +634,22 @@ bool FCataclysmMoltenCleaveSlagLinesTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	// THE ROW, FROM THE GENERATED TABLE, which `tools/generate_datatables.py` makes from the workbook.
+	const UDataTable* Skills = UCataclysmWeaponSkills::LoadGeneratedTable();
+	const FCataclysmWeaponSkillRow* Row =
+		Skills ? Skills->FindRow<FCataclysmWeaponSkillRow>(FName(MoltenCleaveRowName), TEXT("MoltenCleave")) : nullptr;
+	if (!TestNotNull(TEXT("set-up: DT_WeaponSkills holds Molten Cleave's row"), Row))
+	{
+		return false;
+	}
+	const FCataclysmSkillShapeParams RowParams = UCataclysmSkillShapes::ParseParams(Row->ShapeParams);
+	AddInfo(FString::Printf(TEXT("MOLTEN CLEAVE'S ROW: \"%s\", %.0f%%; GroundRadius %.2f m"), *Row->ShapeParams,
+							Row->DamagePercent, RowParams.GroundRadiusCm / 100.0f));
+	TestTrue(TEXT("ITS ROW LAYS ITS SLAG ACROSS ITS ARC (GroundAcrossArc=1)"), RowParams.bGroundAcrossArc);
+	TestTrue(TEXT("AND AT ITS OWN WIDTH THE 8 M FORWARD LINE HAS A LENGTH: 8 m is more than a rounded end of GroundRadius "
+				  "at each end"),
+			 800.0f > 2.0f * RowParams.GroundRadiusCm);
 
 	for (int32 Lane = 0; Lane < 3; ++Lane)
 	{
@@ -644,8 +664,8 @@ bool FCataclysmMoltenCleaveSlagLinesTest::RunTest(const FString&)
 			Carry(User, {{UCataclysmStrikeSkill::GroundForwardLineMetresStat, 8.0f, MoltenCleaveRowTags}});
 		}
 		UCataclysmStrikeSkill* Cleave = Grant<UCataclysmStrikeSkill>(
-			User, ECataclysmAbilitySlot::Heavy, Lane == 0 ? MoltenCleaveCell : MoltenCleaveAcrossCell,
-			MoltenCleaveTags, TEXT("Molten Cleave"), 186.0f);
+			User, ECataclysmAbilitySlot::Heavy, Lane == 0 ? MoltenCleaveFormerCell : *Row->ShapeParams,
+			Lane == 0 ? MoltenCleaveTags : *Row->Tags, TEXT("Molten Cleave"), Lane == 0 ? 186.0f : Row->DamagePercent);
 		if (!TestTrue(TEXT("set-up: Molten Cleave is used"), Use(User, Cleave))
 			|| !TestTrue(TEXT("set-up: it leaves its ground"),
 						 RunUntil(World, [World, User]() { return LeftBy<ACataclysmGroundZone>(World, User).Num() > 0; })))
@@ -669,7 +689,7 @@ bool FCataclysmMoltenCleaveSlagLinesTest::RunTest(const FString&)
 		TestEqual(TEXT("one patch of ground is left"), Left.Num(), 1);
 		if (Lane == 0)
 		{
-			TestTrue(TEXT("control: its row today leaves its patch round the user's feet"), Covers(0, 0));
+			TestTrue(TEXT("control: its cell before 2026-12-18 leaves its patch round the user's feet"), Covers(0, 0));
 		}
 		else if (Lane == 1)
 		{

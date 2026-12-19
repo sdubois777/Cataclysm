@@ -132,6 +132,10 @@ VALUED_KEYS = frozenset({
     "Burn", "Ailment", "WallImpactPercent", "KillsBelowPercent", "OnDeath", "ForcedMovement", "Effect", "ArmourRemoved",
     "StunSeconds", "Knockback", "Stagger", "Detonates", "CommandStrike", "RefundsCooldown", "RefundsMana", "SpreadCurses",
     "Requires", "HealthCostPercent", "ScalingSource", "ChargeTime",
+    # A LINE OF GROUND ACROSS A STRIKE'S ARC (Molten Cleave, 2026-12-18) is valued by its own area, with the ground:
+    # `skill_costs.ground_radius`. The coordinating session ruled on 2026-12-18 that the key is valued, not listed as
+    # adding nothing: the line covers 27.9 square metres where 1.5 m alone covers 7.1.
+    "GroundAcrossArc",
 })
 
 #: Shape Params keys that add no damage value of their own, each with the reason. A key a batch row carries that is in
@@ -379,7 +383,7 @@ def terms(row: Row, cooldown: float, status: dict[str, dict[str, str]]) -> Terms
     # GROUND, G.
     if sc.number(params, "GroundPercent"):
         t.g = (sc.number(params, "GroundPercent") / 100.0 * sc.number(params, "GroundDuration")
-               * sc.area_factor(sc.number(params, "GroundRadius")) * sc.GROUND_OCCUPANCY)
+               * sc.area_factor(sc.ground_radius(params)) * sc.GROUND_OCCUPANCY)
         why.append("ground")
 
     # AILMENTS AND OTHER ADDED DAMAGE, A.

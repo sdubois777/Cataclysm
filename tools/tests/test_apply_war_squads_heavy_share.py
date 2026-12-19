@@ -54,5 +54,8 @@ def test_the_two_shares_give_different_figures_so_the_script_has_something_to_ch
     before = script._figures_at(script.BEFORE_SHARE, rows, slots)
     after = script._figures_at(script.AFTER_SHARE, rows, slots)
     moved = sorted(name for name in after if script._moved(before[name]) != script._moved(after[name]))
+    # MOLTEN CLEAVE LEFT THIS LIST ON 2026-12-18 (`apply_molten_cleave_line_across_arc_2026_12_18`): with its 1.5 m
+    # line across its arc its figure here is 170 under both shares; with its 4 m patch it was 152 and 151. Nine rows
+    # still move, so the check above can still fail.
     assert moved == sorted(["Backswing", "Coffin Nail", "Erasure", "Flaying Lash", "Gravepoint", "Gravetouch",
-                            "Hungering Soul", "Impale", "Molten Cleave", "Wild Lash"])
+                            "Hungering Soul", "Impale", "Wild Lash"])

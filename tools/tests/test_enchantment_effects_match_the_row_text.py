@@ -1342,8 +1342,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: AND 939 OVER 745 SINCE DEMONIC'S SECOND DELIVERY BATCH OF 2026-12-18
 #: (`tools/apply_code_built_rows_batch7_2026_12_18.py`): one row on each of
 #: Buried Fire, Reel, Compel and Thicket, built in code the same day.
-AUTHORED_ROWS = 939
-AUTHORED_ENCHANTMENTS = 745
+#: AND 940 OVER 746 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC OF 2026-12-18
+#: (`tools/apply_molten_cleave_line_across_arc_2026_12_18.py`): one row,
+#: `ground_forward_line_metres`, the batch's fifth, written with the width it needs.
+AUTHORED_ROWS = 940
+AUTHORED_ENCHANTMENTS = 746
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
