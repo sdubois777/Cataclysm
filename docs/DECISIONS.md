@@ -6,8 +6,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The window is registered below, and its figures
-  are added after that run. This branch has merged the change that makes Touch Off's bursts deal damage (#3441,
+- **Compiled and run in Unreal on `707db14d5` and `da0ef8db8`**: batch 4's 29 tests pass, the three guard proofs below
+  each failed exactly their predicted tests, and the whole run was 8015 of 8015. The figures are at the end of this
+  entry. The first window, on `771ab1896`, stopped at 19 of 29; what it found is there too. This branch has merged the change that makes Touch Off's bursts deal damage (#3441,
   `cf402e85f`).
 - **Touch Off's sentence is true because its bursts now deal damage.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
   is "a burst of damage in a 3 meter radius". On development at `2808ed825` the burst only sets alight
@@ -120,7 +121,38 @@ holding off a turned enemy for a time are this game's own.
 | P3 | Subjugate's old-pack test asks for a different pack: `SearchersPack == Thrall->PackGroup` becomes `!=` | `ItsOldPackDoesNotChooseTheThrallForEightSeconds`, `AnotherPackChoosesTheThrallAtOnce`, `TheThrallsBlowsOnItsOldPackLand` |
 
 `TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
-set-up assert. The predictions are re-registered before the window, now that the burst branch has merged.
+set-up assert. The predictions were re-registered before the window, once the burst branch had merged.
+
+**The first window, on `771ab1896`, stopped at 19 of 29.** Two causes, neither in the five rows' code:
+
+- **Subjugate (6 tests): the test's own set-up.** It hurt the creature to 5200 and then set its attack damage;
+  `ACataclysmEnemyCharacter::SetAttackDamage` re-applies the starting attributes, which write health to the full
+  maximum, so every take was refused above half. Fixed in `c9a37e428`: attack damage first, and a set-up check that the
+  creature reads 5200 before the cast.
+- **Everywhere at Once (4 tests, the two without the row among them): a bug in every flicker.** Each arrival was a
+  sweep toward its creature, so a real enemy standing between stopped the caster short. Ruled a bug by the coordinating
+  session and fixed on its own branch (#3445), which this branch merged; the four tests were not changed.
+
+A second attempt on `d2da1fb2d` did not compile: batch 4 and War batch 3 (#3444) had each overridden
+`UCataclysmSelfBuffSkill::InputPressed` and `InputReleased` in different places of the class, and the merge kept both.
+Joined into one pair in `f57f6cb99` (above, under the aura row).
+
+**The window, measured.** Part A on `707db14d5` (development `f98348274` merged), part B on `da0ef8db8`:
+
+| Step | Measured |
+|---|---|
+| Build (part A) | `Build: Succeeded - 70 actions, 67 files compiled` |
+| The DataTable assets, rebuilt in the editor | 2 changed, `DT_EnchantmentEffects` and `DT_EnchantmentsPositive`; then `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB4.` | 29 of 29, 0 test saves left behind |
+| `Cataclysm.TouchOffBursts.` | 5 of 5 |
+| #3445's flicker tests, seven prefixes in one run | 8 of 8 |
+| `Cataclysm.StatExemption.` | 37 of 37 |
+| `Cataclysm.LearnedEnchantments.` | 12 of 12, the count of 514 learned enchantments included |
+| `Cataclysm.SkillEnchantmentRoll.` | 11 of 12, the registered `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`; pairs 3, 16, 23, 28 and 31 re-recorded from the run (`da0ef8db8`), then 12 of 12 |
+| P1 | PROVED: with the break in, exactly the four predicted tests failed; restored, 29 of 29 |
+| P2 | PROVED: exactly `AnEmberpierceFromTheFrontMovesNobody`; restored, 29 of 29 |
+| P3 | PROVED: exactly the three predicted tests; restored, 29 of 29 |
+| The whole run | `Tests: 8015 tests performed, 8015 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
 
 ---
 
