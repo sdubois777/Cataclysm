@@ -16,6 +16,10 @@ Decisions made outside the Google Drive documents, newest first.
   re-recorded with the reason beside each, and those two groups re-run, 24 of 24; **the whole run was not repeated.**
   Guard proofs B2 (Reel's haul), B3 (Compel's choice of creature) and B5 (Molten Cleave's line across its arc) are
   each PROVED, each failing only its own test; B1, B4 and B6 are not run, under the owner's limit of three per change.
+- **Development 68c24d8f7 ("Dismantle all", #3434, +7 Unreal tests) was merged after the window** (9c80c1a2b), with
+  no conflict outside this file, and was not compiled on this branch; the Unreal figures above stand as measured on
+  ede41d302. The 383 Python test files that read what it brought: `7392 passed, 8 skipped`; JUnit tests=7400,
+  failures=0, errors=0, skipped=8.
 - **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
   Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
   workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
