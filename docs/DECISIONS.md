@@ -142,7 +142,9 @@ each added `UCataclysmSelfBuffSkill::ApplyCooldown`: batch 4's starts no cooldow
 batch 4's puts Fortify's cooldown off to the end of its use. The merge keeps one function that asks the held aura first
 and then Fortify's case; a buff with neither row starts its cooldown as before. Fortify's second press is unchanged by
 the held aura's early return in `InputPressed`, because only a buff carrying `buff_held_as_aura` is ever held as an
-aura. **That merged tree was not compiled or run in Unreal on this machine**; the window above was on `da0ef8db8`.
+aura. **A second window ran on that merged tree, `b9b4e0527`**, with no guard proofs: `Build: Succeeded - 80 actions, 77
+files compiled`, then the whole run, registered as 8015 plus War batch 4's 5: `Tests: 8020 tests performed, 8020
+succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`.
 
 **The window, measured.** Part A on `707db14d5` (development `f98348274` merged), part B on `da0ef8db8`:
 
