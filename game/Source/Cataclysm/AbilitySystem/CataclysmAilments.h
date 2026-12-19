@@ -329,6 +329,30 @@ public:
 								  const AActor* HitOf = nullptr);
 
 	/**
+	 * THE CHANCE A SKILL SETS ON AN ENEMY, rolled by every blow that lands on it, whoever strikes. Hemlock's skill
+	 * enchantment, DTH-FST-P-3, accepted by the coordinating session 2026-12-19: "Hemlock can be flicked onto an enemy
+	 * within 8 meters instead: for 6 seconds every blow that lands on it, from you, your minions or your allies, rolls
+	 * 100% Poison chance on it". `UCataclysmSelfBuffSkill::SetOnTheAimedEnemy` sets it and the buff's `EndAbility`
+	 * clears it.
+	 *
+	 * THE STRIKER'S AILMENT, FROM THAT BLOW, as any chance on a blow is (a judgement, 2026-12-19): the chance joins the
+	 * blow's own chances before the one roll, so a blow that already carried some of it rolls the sum. A player's or an
+	 * ally's blow reads it in `RollOnLandedBlow`; a minion's blow reads it with the minion's own chances
+	 * (`ACataclysmMinion`, priced as those are), and `RollOnLandedBlow` leaves it out for a minion's blow so it is not
+	 * rolled twice.
+	 */
+	static constexpr float ChanceSetOnAnEnemyPercent = 100.0f;
+
+	/** Set `Ailment`'s chance on `Defender` for `By`, replacing what `By` set before. */
+	static void SetChanceOn(AActor* Defender, const UObject* By, const FString& Ailment);
+
+	/** Clear whatever `By` set. */
+	static void ClearChanceSetBy(const UObject* By);
+
+	/** Add to `Chances` every chance set on `Defender` by something still setting it. */
+	static void AddChancesSetOn(const AActor* Defender, TMap<FName, float>& Chances);
+
+	/**
 	 * Roll a set of chances, as `ChancesFor` returns them, on `Defender`, and apply what the rolls give. The core of
 	 * `RollOnLandedBlow`, shared since issue #3098 Part 4 with the two rolls that have no blow's effect to read: a
 	 * ground zone's sweep (the chances asked when the zone was left) and the pool action `roll_skill_ailments`.

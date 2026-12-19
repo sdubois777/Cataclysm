@@ -6,6 +6,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -477,6 +478,62 @@ const FCataclysmAilmentKind* UCataclysmAilments::ApplyRandomDebuff(
 	return Apply(Instigator, Target, Kind, /*Magnitude=*/1.0f) ? &Kind : nullptr;
 }
 
+namespace
+{
+	/** One chance a skill set on an enemy (`UCataclysmAilments::SetChanceOn`). */
+	struct FAilmentChanceSetOnAnEnemy
+	{
+		TWeakObjectPtr<AActor> Defender;
+		TWeakObjectPtr<const UObject> By;
+		FString Ailment;
+	};
+
+	/** Every chance set on an enemy and not yet cleared. A handful at most: one a running skill. */
+	TArray<FAilmentChanceSetOnAnEnemy>& AilmentChancesSetOnEnemies()
+	{
+		static TArray<FAilmentChanceSetOnAnEnemy> All;
+		return All;
+	}
+}
+
+void UCataclysmAilments::SetChanceOn(AActor* Defender, const UObject* By, const FString& Ailment)
+{
+	ClearChanceSetBy(By);
+	if (IsValid(Defender) && By && !Ailment.IsEmpty())
+	{
+		AilmentChancesSetOnEnemies().Add({Defender, By, Ailment});
+	}
+}
+
+void UCataclysmAilments::ClearChanceSetBy(const UObject* By)
+{
+	AilmentChancesSetOnEnemies().RemoveAll([By](const FAilmentChanceSetOnAnEnemy& One)
+	{
+		return !One.By.IsValid() || !One.Defender.IsValid() || One.By.Get() == By;
+	});
+}
+
+void UCataclysmAilments::AddChancesSetOn(const AActor* Defender, TMap<FName, float>& Chances)
+{
+	if (!Defender)
+	{
+		return;
+	}
+	for (const FAilmentChanceSetOnAnEnemy& One : AilmentChancesSetOnEnemies())
+	{
+		if (One.By.IsValid() && One.Defender.Get() == Defender)
+		{
+			for (const FCataclysmAilmentKind& Kind : EveryKind)
+			{
+				if (One.Ailment.Equals(Kind.Ailment, ESearchCase::IgnoreCase))
+				{
+					Chances.FindOrAdd(FName(Kind.DataName)) += ChanceSetOnAnEnemyPercent;
+				}
+			}
+		}
+	}
+}
+
 int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 										   AActor* Defender, float DealtToHealth, float Landed,
 										   bool bIsBlunt, bool bCritical, const AActor* HitOf)
@@ -505,6 +562,14 @@ int32 UCataclysmAilments::RollOnLandedBlow(const FGameplayEffectSpec& Spec,
 			Chances.Add(FName(MagnitudeDataNameFor(Kind)), Spec.GetSetByCallerMagnitude(
 				FName(MagnitudeDataNameFor(Kind)), /*WarnIfNotFound=*/false, /*DefaultIfNotFound=*/NormalMagnitude));
 		}
+	}
+	// AND WHAT A SKILL SET ON THE DEFENDER (Hemlock, DTH-FST-P-3), EXCEPT FOR A MINION THAT ROLLS IT WITH ITS OWN
+	// CHANCES: a minion with its own damage (`ACataclysmMinion::OwnDamagePerHit`) rolls it there, priced as those are,
+	// and must not roll it twice. One with none, which falls back to a share of its summoner's, rolls it here.
+	const ACataclysmMinion* ByAMinion = Cast<ACataclysmMinion>(Spec.GetContext().GetInstigator());
+	if (!ByAMinion || ByAMinion->OwnDamagePerHit <= 0.0f)
+	{
+		AddChancesSetOn(Defender, Chances);
 	}
 	return RollChancesOn(Chances, Spec.GetContext().GetInstigator(), Defender, DealtToHealth, bIsBlunt, bCritical,
 						 Spec.GetContext().GetAbilityInstance_NotReplicated(), /*LaidByAMinion=*/nullptr,
