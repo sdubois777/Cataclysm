@@ -586,8 +586,8 @@ bool FCataclysmThicketRisesAsALineTest::RunTest(const FString&)
 		{
 			TestEqual(TEXT("IT IS 2 M EITHER SIDE OF ITS LINE, 4 M WIDE"), Terrain->RadiusCm, 200.0f, 1.0f);
 			TestEqual(TEXT("ITS LINE RUNS 26 M THE WAY THE USER FACES, so with its rounded ends it is 30 m long"),
-					  Along.X, 2600.0f, 1.0f);
-			TestEqual(TEXT("and not to either side"), Along.Y, 0.0f, 1.0f);
+					  Along.X, 2600.0, 1.0);
+			TestEqual(TEXT("and not to either side"), Along.Y, 0.0, 1.0);
 			TestTrue(TEXT("ITS NEAR END IS AT THE USER'S FEET"), Apart(User, Near) < 1.0f);
 			TestTrue(TEXT("AND IT PINS THE ENEMY 20 M AHEAD, outside the strike's own 12 m"), bPinned);
 		}
