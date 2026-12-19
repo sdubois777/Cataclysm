@@ -51,6 +51,195 @@ refused rather than missed.
 
 ---
 
+## 2026-12-18 — Molten Cleave's slag lies in a line across its arc, its row states 209%, and the enchantment that throws the line forward gets its workbook row
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 3fe858d15; the pull request has
+  every line printed.** The whole run performed 7894 tests, 7891 succeeded and **3 failed that were not predicted**:
+  two `Cataclysm.Traps.` tests and one `Cataclysm.SkillLevelSources.` test that use the Greataxe's real Molten Cleave
+  row, cast by a Heavy trap, as their burning ground, and stood their bodies behind the trap inside the old round 4 m
+  patch. The prediction had searched the tests for Molten Cleave's cells and name, not for tests that reach its row
+  through a Greataxe. Only their set-ups changed: the bodies stand 2 m east and 4.5 m north or south of the trap, on
+  the line and outside the cleave, and "on the ground" is asked of the zone's own `Covers`. Re-run, 3 of 3. **The
+  seeded draws moved, as registered, and were recorded from the run, not predicted**: pairs 2, 4, 19 and 33 of
+  `Cataclysm.SkillEnchantmentRoll.`, all four back to what they drew before Demonic's second delivery batch; re-run,
+  12 of 12. **The whole run was not repeated.** Guard proofs: C1 (the forward line 3 m longer than 8 m) and P1
+  (`skill_costs.ground_radius` ignoring the line) are each PROVED, each failing only its own test.
+- **Molten Cleave's base damage goes up for every player, from 186% to 209%.** Its ground is now a 1.5 m line, worth
+  less than the 4 m patch it was, and the per-skill damage method gives the hit what the ground no longer takes. No
+  other row's figure moves. Its mana does not change: a Heavy's mana is ten a second of its use time.
+- **The Heavy cost scale is not moved.** `skill_damage.COST_SCALE["Heavy"]`, 1.3067, is a record: the average value
+  the per-skill cost method (#3081) priced over the Heavy rows, over their average budget, held so each Heavy's cost
+  stays where #3081 put it. Its test rebuilds that average from the rows' Shape Params; read with Molten Cleave's new
+  cells it gives 1.2936. The test now reads Molten Cleave as #3081 priced it, its 4 m patch, and the pin stays.
+  Moving it would have re-priced every Heavy's cost for one row's ground.
+
+### What changed, and why
+
+Molten Cleave's sentence says "The arc drags a line of molten slag across the ground behind it", and in play it left a
+round 4 m patch at the user's feet (`docs/Skill_Enchantments.md`, the table of skills doing less than their sentence).
+Demonic's second delivery batch built the line in the game on 2026-12-18 (`GroundAcrossArc=1`, read by
+`UCataclysmStrikeSkill::LeaveStrikeGround`), and the coordinating session ruled that the row's cells and the repricing
+they bring are their own change, this one, with the batch's fifth enchantment row, verbatim: "No row ships that does
+something other than its sentence. DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the
+width it needs". `tools/apply_molten_cleave_line_across_arc_2026_12_18.py` writes, in 13 cells:
+
+| Where | Before | After |
+|---|---|---|
+| Weapon Skills, Molten Cleave, Shape Params | `Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7` | `Radius=4; Angle=120; Burn=1; GroundRadius=1.5; GroundAcrossArc=1; GroundDuration=6; GroundPercent=16.7` |
+| Weapon Skills, Molten Cleave, Damage Percent | 186 | 209 |
+| Enchantments and Enchantment Effects | no row | DEM-GAX-H-1, "Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing", weight 4, flat `ground_forward_line_metres` 8, scoped by `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**The line is 1.5 m either side**, the width the batch's entry gave it: 4 m either side of the arc's 6.93 m chord
+would cover more ground than the round patch did. With the forward-line row, 8 m less a rounded end of 1.5 m at each
+end leaves 5 m of line; at 4 m it left none.
+
+**How the method values the line, a judgement labelled as one.** The coordinating session ruled that `GroundAcrossArc`
+is valued, with the reason, not listed as adding nothing. `skill_costs.ground_radius` prices a line across a Strike's
+arc as the disc of its own area: the chord 2 x Radius x sin(Angle / 2), times twice `GroundRadius`, plus one disc of
+`GroundRadius` for the rounded ends. Molten Cleave's: 27.85 square metres, a disc of 2.98 m, which `area_factor` puts
+in its 1.5 band, the band 1.5 m alone is in. So the figure is 209 either way; the judgement is that a line is priced by
+the ground it covers, as every other ground is by its disc, and a wider or longer line would price higher. Both
+`skill_damage` (the ground term) and `skill_costs.value_of` read it. At 360 degrees the two ends meet and the line is
+the disc alone, as it is in the game.
+
+**The scripts that recorded Molten Cleave's cells.** `tools/apply_heavy_no_cooldown_2026_12_16.py` wrote its
+Damage Percent and recorded its Shape Params; its after-values are now 209 and the new cell, as the coordinating
+session ruled, so it still agrees with the workbook it describes. `tools/reapply_skill_damage_workbook.py` records no
+figure for Molten Cleave: it computes the method's figure from the row, which now holds it.
+
+### Tests
+
+- `tools/tests/test_apply_molten_cleave_line_across_arc.py`: the round trip, now the newest enchantment script's (so
+  `tools/tests/test_apply_code_built_rows_batch7.py` keeps only the tests that need no copy, under the owner's choice of
+  2026-12-11, and drops the two that held Molten Cleave's row and its forward-line row back); the method's figures,
+  186 before and 209 after, read from `skill_damage.figures`, and no other Heavy figure moving; the line's price; the
+  forward line having a length at the row's own `GroundRadius`, read from `game/Data/WeaponSkills.csv`.
+- `tools/tests/test_skill_damage.py`: the cost-scale test reads Molten Cleave as #3081 priced it.
+- `Cataclysm.DemonicDeliveryTwo.MoltenCleavesSlagLiesAcrossItsArcAndARowThrowsItForwardAsAn8MetreLine`: lanes 1 and 2
+  now read Molten Cleave's row from `DT_WeaponSkills`, not a cell written in the test, as the ruling asked ("Its test
+  must use the workbook's GroundRadius rather than a value given by hand"); it checks the row states `GroundAcrossArc`
+  and that 8 m is more than a rounded end of its `GroundRadius` at each end. The control lane keeps the former cell.
+- The pins that move with one more benefit row: `AUTHORED_ROWS` 940 and `AUTHORED_ENCHANTMENTS` 746; the learned
+  enchantment list 503.
+- The pins that read Molten Cleave's figures: the starting character's fight reads its Heavy at 2.09, not 1.86
+  (`tools/tests/test_the_starting_character_survives_a_pack.py`, two tests; every other test in that file, the fight's
+  outcomes among them, passes unchanged); and the War squads' armoured-share control
+  (`tools/tests/test_apply_war_squads_heavy_share.py`) no longer lists Molten Cleave among the rows whose figure moves
+  between the two shares: 170 under both now, 152 and 151 before. Nine rows still move.
+
+### Not proved
+
+- **Nobody has played it.** Whether a 1.5 m line across the arc burns as many enemies as the round patch did, and
+  whether 209% feels right for the swing, is not measured.
+- The golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` may move: the row is a weight 4 benefit, and a row's
+  weight is its band's frequency shared over every row the table holds at that band. Not predicted pair by pair.
+
+---
+
+## 2026-12-18 — War and Death skill enchantments, a delivery batch: Bull Rush rebounds off walls, Bladestorm throws blades, Entangle ties two enemies, Shallow Graves raises its husks at enemies, and the Effigy shoots, built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on 375717fe7 (development 3fe858d15 merged in), with
+  two test-file fixes after it; the pull request has every line printed.** The first build failed: the new test file
+  read three private members (`ACataclysmProjectile::SkillTags`, `UCataclysmSummonSkill::RiftLocation` and
+  `StrikeAndRaiseAtTheRift`), 5 errors and none in game code; the tests now read `FiringSkillTags()` and use Shallow
+  Graves aimed at its point. The first narrow run failed 2 of 45, both faults of the tests: a projectile is destroyed
+  when it strikes, so its tags were read after it was gone; and the Effigy's own brain also attacks while the clock
+  runs, so one attack by hand showed two bolts. The tests now read the tags while the projectile flies and count the
+  bolts each attack by hand adds before the clock runs, comparing the damage bolt for bolt. Then: the narrow run
+  (`Cataclysm.WarDeathDelivery.+Cataclysm.StatExemption.`) 45 of 45; the whole run 7902 of 7902, 1464 test saves
+  written and deleted, 0 left behind. Guard proofs (c) Shallow Graves' pin immunity, (d) Bull Rush's reflection and
+  (e) the Effigy's firing are each PROVED; Bladestorm's and Entangle's are not run, under the owner's limit of three
+  per change.
+- **Nobody has played it.**
+- **Two of the five shapes have no shipped precedent that the research found: Bull Rush rebounding off a wall, and
+  Entangle tying two enemies together. They are this game's own.** The coordinating session ruled on 2026-12-18 that
+  they be recorded so. Some pages could not be read: Last Epoch's refused the fetch and Diablo IV's returned 404.
+- **A skill's own pin does not check crowd control resistance or `immune_to_crowd_control`; the root after a stagger
+  checks both.** Shallow Graves' pin was ruled to hold whatever every other pin holds and to leave a creature immune to
+  pins (Unyielding and the like) immune, which only the root after a stagger's checks do, so it makes those checks.
+  Whether a skill's own pin (Impale, Nail Down) should make them too is reported to the coordinating session and not
+  changed here.
+- **Code only.** No workbook row gives any of the five stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-18".
+
+**What this is.** A batch of War and Death skill enchantments that change how a skill is delivered, under the owner's
+instruction of 2026-12-13, "have the child sessions focus on the skill enchantments for war/death/demonic". The building
+session proposed five rows from the pool for skills with no built enchantment, avoiding the delivery shapes already
+built (a wave sent forward, an orbit, out and back, splitting on a death, a placed thing worn, enemy to enemy, a skill
+set on an enemy, dragging enemies in, a fan, madness). The coordinating session accepted all five on 2026-12-18. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-FST-M-3 | When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | `charge_rebounds_metres` | 5 | `Item.Weapon.Fist, Element.War, Slot.Movement` | 2 |
+| WAR-SW-U-1 | Each strike of your Bladestorm also throws a blade at the nearest enemy beyond its reach, within 10 meters | `strike_throws_beyond_reach_metres` | 10 | `Item.Weapon.Sword, Element.War, Slot.Ultimate` | 1 |
+| WAR-WHP-P-3 | Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | `debuff_ties_to_nearest_metres` | 6 | `Item.Weapon.Whip, Element.War, Slot.Support` | 1 |
+| DTH-GAX-S-3 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | `summon_rises_at_enemies_pin_seconds` | 1 | `Item.Weapon.Greataxe, Element.Death, Slot.Special` | 2 |
+| DTH-XB-S-2 | Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | `deployable_shoots_weapon_percent` | 40-60 | `Item.Weapon.Crossbow, Element.Death, Slot.Special` | 2 |
+
+Every stat is a number that adds when two rows give it. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-18; "judgement" means the building session chose it.
+
+- **A charge that rebounds (WAR-FST-M-3).** At each step of the walked charge, a line traced against world geometry
+  only, straight along the way it runs, that meets a wall within 30 cm of the character's edge means the charge has hit
+  it. Judgement: 30 cm, so a step that stops short of a wall, or slides along one at a slant, finds it at the next step.
+  An enemy's body is not a wall. The charge then turns once, along its direction reflected about the wall's face, and
+  runs the row's metres at the same speed before it ends as before. One rebound per use (judgement); a wall on the way
+  back ends the walk. What the walk struck before the wall is not struck again on the way back unless the skill holds
+  `can_shotgun`. A shortfall in the ground a step covered was the first test proposed, and was dropped before any run:
+  a character meeting a wall at a slant slides along it, so its steps barely fall short.
+- **A spin that throws (WAR-SW-U-1).** At the end of each swing, one blade is thrown at the nearest living enemy farther
+  from the user than the swing reaches and within the row's metres, that no blade of the use has struck. Unless the
+  skill holds `can_shotgun`, when each swing throws at the nearest. The blade is a shot of Bladestorm's, carrying its
+  tags, priced as the swing and laying what the swing lays (its Bleed and armour removal), so a row scoped to
+  Bladestorm reaches it. Judgement: 3000 cm a second, as Parting Shot's bolt.
+- **A curse that ties (WAR-WHP-P-3).** Each enemy the curse takes is tied to the nearest other living enemy within the
+  row's metres of it that the use has not already taken; that enemy is taken too and carries every effect the curse
+  lays, for its own time. The two are bound by the Demonic whip's tether for the curse's time, with no burning line;
+  it drags them back together when they stand more than the row's metres apart. When either end dies the tether goes
+  and the other keeps what it carries (judgement). A row that makes the curse take more enemies ties each of them.
+- **Graves that open under enemies (DTH-GAX-S-3).** Each husk rises at the feet of the next of the living enemies
+  within 6 metres of the aimed point, nearest the point first, and that enemy is pinned for the row's seconds. Husks
+  with no enemy left rise at the point; a row that raises more husks sends each to the next enemy. **Judgement,
+  accepted: 6 metres**, since the row names no reach; the taunt reaches 4 and the point is aimed. **Ruled: no Boss
+  exception of the row's own**, and a creature immune to pins stays immune: the pin is the shared one
+  (`UCataclysmSkillEffects::ApplyPin`), after the checks the root after a stagger makes, `IsImmuneTo(..., "Pin")` and
+  crowd control resistance that takes the hold to nothing.
+- **A decoy that shoots (DTH-XB-S-2).** Each attack the Effigy's brain chooses (its type attacks once a second) also
+  looses one bolt at its target when the target is within the placing skill's range, 14 metres. The bolt is a shot of
+  the user's, fired from the machine, priced as the row's percent of the user's weapon damage with the Effigy skill's
+  row tags, as a shot of the player's skill is priced, so every row scoped to the Effigy reaches it. **Ruled: each bolt
+  is fired alone**, since a machine firing on a frequency is a persistent effect; the built Bolt Turret matches, as each
+  of its shots keeps its own record and a later shot may strike an enemy an earlier one struck. The Effigy's own blow
+  is unchanged (none), and this code does not touch its taunt. Judgement: 3000 cm a second. The range and the skill are recorded when the
+  machine is placed and not saved; a machine loaded from a save uses its type's own reach (15 metres) and its bolts
+  name no skill.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A spin that sends damage outward (Bladestorm) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/whirlwind`, rune Dust Devils | "Generate harsh tornadoes that deal 180% weapon damage to enemies in their path." |
+| A melee strike that also fires projectiles (Bladestorm) | `poedb.tw/us/Frost_Blades` | "releasing icy blades from the first enemy hit" |
+| A taunting decoy (Effigy) | `poedb.tw/us/Decoy_Totem` | "Summons a totem that taunts nearby monsters to attack it." |
+| A placed turret (Effigy) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry` | "Summon a turret that fires at nearby enemies for 280% weapon damage." |
+| Minions rising at enemies (Shallow Graves) | `us.diablo3.blizzard.com/en-us/class/necromancer/active/army-of-the-dead`, rune Unconventional Warfare | "Skeletons will rise from the ground and attack random targets" |
+| A charge (Bull Rush) | `poedb.tw/us/Shield_Charge` | "Charges at a targeted location or enemy, pushing away enemies in your path"; nothing on walls |
+| A link between two (Entangle) | `poedb.tw/us/Soul_Link` | "You die if Linked target dies"; a link between caster and ally, not two enemies |
+
+**What the research settles and what it does not.** A spin that reaches beyond itself, a decoy and a turret, and minions
+that rise among enemies are in shipped games; joining the decoy and the turret in one machine, and the nearest-first
+choice and the pin, are this game's own. A charge that rebounds off a wall and a debuff that ties two enemies were found
+in no shipped game, and are this game's own.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
 
 ### SAID FIRST
