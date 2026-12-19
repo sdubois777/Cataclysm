@@ -11979,14 +11979,12 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 		}
 		if (AtTheFeetOf)
 		{
-			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, AND THE CROWD CONTROL CHECKS THE ROOT
-			// AFTER A STAGGER MAKES BEFORE IT (`CataclysmSkillEffectsRootAfterStagger`): an enemy immune to a pin, or
-			// whose crowd control resistance takes the hold to nothing (Unyielding's 100), keeps its feet, as does one
-			// that cannot be rooted (`ApplyPin`). Ruled by the coordinating session 2026-12-18: no exception of this
-			// row's own. Whether or not the minion found room to rise, the grave opened under the enemy.
-			const bool bResists = UCataclysmSkillTemplate::IsImmuneTo(AtTheFeetOf, TEXT("Pin"))
-				|| UCataclysmSkillEffects::AfterCrowdControlResistance(AtTheFeetOf, PinSeconds) <= 0.0f;
-			const bool bPinned = !bResists && UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
+			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, which refuses an enemy immune to a pin,
+			// one whose crowd control resistance takes the hold to nothing (Unyielding's 100) and one that cannot be
+			// rooted, and shortens it by a lower resistance, as for every pin (2026-12-18). Ruled by the coordinating
+			// session 2026-12-18: no exception of this row's own. Whether or not the minion found room to rise, the grave
+			// opened under the enemy.
+			const bool bPinned = UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
 			RoseAtEnemiesLastUse.Add(AtTheFeetOf);
 			PinnedLastUse.Add(bPinned);
 		}

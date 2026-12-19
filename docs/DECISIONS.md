@@ -17,9 +17,9 @@ Decisions made outside the Google Drive documents, newest first.
   distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
   0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
   pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
-- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, `feat/war-death-enchantments`) is
-  not removed here**, because that branch was not merged into development when this one began. It does no harm: it
-  asks the same two questions `ApplyPin` now asks. Whichever of the two branches merges second should remove it.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, #3436) is removed here**, after
+  development carrying it was merged in, so its pin goes through `ApplyPin` alone and is now also shortened by a
+  resistance below 100, as every pin is.
 
 **What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
 `UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
