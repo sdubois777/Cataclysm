@@ -6,9 +6,16 @@ piece that has it" ended six pixels before the scroll bar and read as cut, thoug
 
 WHERE IT IS TAKEN was ruled the same day, after run 4's mock comparison found the chosen piece's ground 24 px narrower
 (346 against the mock's 380) while the pieces' list carried the inset on its slot: a piece and an action row take it
-INSIDE their ground, after their own padding, so a chosen row's ground still reaches the bar; the card, the merchant's
-lines and the two grey notes, which have no such ground, take it on their scroll-box slot; and the headings, lines and
-texts placed among the pieces and the actions take it on their own slot.
+INSIDE their ground, after their own padding, so a chosen row's ground still reaches the bar; the merchant's lines and
+the two grey notes, which have no such ground, take it on their scroll-box slot; and the headings, lines and texts
+placed among the pieces and the actions take it on their own slot.
+
+THE FRAMED ITEM CARD (`CardFrame`) DOES NOT TAKE IT ON ITS SLOT, ruled 2026-12-18: its frame reaches the column's right
+edge, x 1081 at 1920 by 1080 as the mocks draw it, where run 2's captures had it 24 px short at 1057. Its words keep
+their gap inside the frame, its padding of CARD_PADDING_X + CARD_FRAME, 20 + 1. On the forge's Learned tab the card
+is a list with no frame and no padding, and there `UCataclysmForgeWidget::BuildCard` gives it the inset as its own
+right padding, so that list's text still ends 24 before the bar. The merchant's screen shares the generated card, and
+its C++ still puts the inset back on the slot, as ruled: the merchant's card is left as it was.
 
 Two writers set that padding, on purpose: the generator, so the Blueprints show it, and the C++ on every refresh
 (`UCataclysmForgeLayout::InsetFromScrollBar`), so it holds on a screen whose Blueprints were generated before it. This
@@ -39,8 +46,10 @@ LOOK_H = INTERFACE / "CataclysmCraftingLook.h"
 
 # WHAT EACH SCREEN'S SCROLL BOXES HOLD, by the names the generator gives them and the C++ binds: on the slot, the
 # widgets with no ground that should reach the bar; by row, the lists of pieces and actions, whose rows have one.
-FORGE_ON_SLOT = {"CardFrame"}
-MERCHANT_ON_SLOT = {"ListNote", "CardFrame", "InfoBox", "ColumnNote"}
+FORGE_ON_SLOT: set[str] = set()
+MERCHANT_ON_SLOT = {"ListNote", "InfoBox", "ColumnNote"}
+# THE FRAMED CARD, both screens': no inset on its slot in the generator (above).
+FRAMED_CARD = "CardFrame"
 FORGE_BY_ROW = {"PieceBox", "ActionBox"}
 MERCHANT_BY_ROW = {"PieceBox"}
 # The two grey notes keep their own padding inside the inset.
@@ -78,7 +87,7 @@ def test_the_inset_is_the_ruled_24() -> None:
 
 def test_the_generator_finds_the_scroll_boxes_this_names() -> None:
     """A control: the reading above finds the five scroll boxes' contents, so the checks below are not over nothing."""
-    assert set(scroll_children()) == FORGE_ON_SLOT | MERCHANT_ON_SLOT | FORGE_BY_ROW | MERCHANT_BY_ROW
+    assert set(scroll_children()) == FORGE_ON_SLOT | MERCHANT_ON_SLOT | FORGE_BY_ROW | MERCHANT_BY_ROW | {FRAMED_CARD}
 
 
 def test_the_generator_insets_on_their_slot_what_has_no_ground() -> None:
@@ -92,6 +101,23 @@ def test_the_generator_leaves_the_slot_of_a_list_with_grounds_alone() -> None:
     held = scroll_children()
     faults = [name for name in sorted(FORGE_BY_ROW | MERCHANT_BY_ROW) if insets_on_its_slot(held[name])]
     assert not faults, "Inset on the slot, which narrows a chosen row's ground: " + ", ".join(faults)
+
+
+def test_the_generator_gives_the_framed_card_s_slot_no_inset() -> None:
+    """The frame reaches its column's right edge: with the inset on the slot it ended 24 px short of the mocks' 1081."""
+    held = scroll_children()[FRAMED_CARD]
+    assert not insets_on_its_slot(held), held
+    assert "SCROLL_TEXT_INSET" not in held, held
+    assert "    pad(card, right=0.0)\n" in held, held
+
+
+def test_the_framed_card_keeps_its_words_20_and_1_inside_its_frame() -> None:
+    """The gap the slot no longer gives is the card's own padding, CARD_PADDING_X + CARD_FRAME on each side."""
+    assert (spec.CARD_PADDING_X, spec.CARD_FRAME) == (20, 1)
+    held = scroll_children()[FRAMED_CARD]
+    assert ("card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, "
+            "spec.CARD_PADDING_Y + spec.CARD_FRAME,") in held, held
+    assert held.count("spec.CARD_PADDING_X + spec.CARD_FRAME") == 2, held
 
 
 def test_the_generator_insets_a_piece_and_an_action_row_inside_their_ground() -> None:
@@ -126,6 +152,28 @@ def test_the_cpp_insets_on_their_slot_what_has_no_ground() -> None:
             if call not in source:
                 faults.append(f"{path.name}: {call}")
     assert not faults, "Missing:\n" + "\n".join(faults)
+
+
+def test_the_forge_s_cpp_clears_the_framed_card_s_slot() -> None:
+    """For a screen generated while the card's slot carried the inset; and no call puts it back."""
+    source = FORGE_CPP.read_text(encoding="utf-8")
+    assert source.count("UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);") == 1
+    assert "InsetFromScrollBar(CardFrame" not in source
+
+
+def test_the_learned_tab_s_card_keeps_the_inset_as_its_own_padding() -> None:
+    """With no frame and no slot inset there, the Learned list's text would reach the bar without this."""
+    source = FORGE_CPP.read_text(encoding="utf-8")
+    assert source.count(
+        "CardFrame->SetPadding(bLearned ? FMargin(0.0f, 0.0f, CataclysmCraftingLook::ScrollTextInsetPx, 0.0f)") == 1
+    assert f"constexpr float ScrollTextInsetPx = {spec.SCROLL_TEXT_INSET:.1f}f;" in LOOK_H.read_text(encoding="utf-8")
+
+
+def test_the_merchant_s_cpp_clears_its_card_s_slot_as_the_forge_s_does() -> None:
+    """Every framed item card reaches its column's edge, the merchant's included (ruled 2026-12-18, consistency)."""
+    source = MERCHANT_CPP.read_text(encoding="utf-8")
+    assert source.count("UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);") == 1
+    assert "UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);" not in source
 
 
 def test_the_cpp_clears_the_slot_of_a_list_with_grounds() -> None:

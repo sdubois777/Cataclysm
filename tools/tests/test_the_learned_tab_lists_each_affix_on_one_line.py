@@ -6,8 +6,8 @@ enchantment list, 560 px; every other tab keeps 380 / 560 / the rest. The owner 
 
 A line of the list (`WBP_CraftLine`) is the name at the row size, then 12 px, then either the known tier's seven pips or
 the grey note "dismantle a piece that has it" at the note size. ON THE LEARNED TAB THE CARD HAS NO FRAME AND NO PADDING
-(`UCataclysmForgeWidget::BuildCard` sets `FMargin(0.0f)` there); until 2026-12-18 this test took the other tabs' 21 px
-each side off as well. The list's content keeps `spec.SCROLL_TEXT_INSET` clear of the scroll box's bar, and the bar has
+but the list's scroll inset on the right (`UCataclysmForgeWidget::BuildCard`); until 2026-12-18 this test took the
+other tabs' 21 px each side off as well. The list's content keeps `spec.SCROLL_TEXT_INSET` clear of the scroll box's bar, and the bar has
 its allowance. Measured with the font the screen ships, Selawik, through Pillow's `getlength`. The Unreal test
 `Cataclysm.ForgeMockMatch.EveryAffixNameFitsOnOneLineOfTheLearnedList` measures the same lines through Slate.
 """
@@ -93,8 +93,10 @@ def test_the_cpp_holds_the_specifications_widths() -> None:
 
 
 def test_the_learned_tab_takes_the_cards_padding_away() -> None:
-    """`LEARNED_CARD_PADDING` is the code's: the Learned tab's card has no padding."""
-    assert "CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);" in WIDGET_CPP.read_text(encoding="utf-8")
+    """`LEARNED_CARD_PADDING` is the code's: the Learned tab's card has no padding but the list's inset from its scroll
+    bar, on the right, which `inside_width` takes off once (2026-12-18: the card's slot no longer carries it)."""
+    assert ("CardFrame->SetPadding(bLearned ? FMargin(0.0f, 0.0f, CataclysmCraftingLook::ScrollTextInsetPx, 0.0f)"
+            in WIDGET_CPP.read_text(encoding="utf-8"))
     assert LEARNED_CARD_PADDING == 0
 
 

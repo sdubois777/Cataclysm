@@ -9,6 +9,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CheckBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
 #include "Components/SizeBox.h"
@@ -66,6 +67,11 @@ void UCataclysmForgeWidget::NativeConstruct()
 	{
 		ViewBackButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleViewBackClicked);
 	}
+	// THE BUTTON UNDER THE RARITY BOXES (2026-12-18).
+	if (DismantleCheckedButton)
+	{
+		DismantleCheckedButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleDismantleCheckedClicked);
+	}
 	RefreshDisplay();
 }
 
@@ -88,14 +94,18 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
-	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE CARD takes it on its scroll-box slot: it has no ground that
-	// should reach the bar. THE PIECES AND THE ACTIONS take it row by row, a piece and an action row inside their ground
-	// and a heading, a line or a text on its own slot, so a chosen row's ground keeps the list's whole width (the mock
-	// comparison of run 4 found the chosen piece's 24 px narrower while the lists carried it). Their own slots are set to
-	// none, for a screen generated while they carried it. The column header over the actions takes it as the rows'
-	// columns do. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE FRAMED CARD DOES NOT TAKE IT ON ITS SLOT (ruled
+	// 2026-12-18): its frame reaches the column's right edge, x 1081 at 1920 by 1080 as the mocks draw it, and its words
+	// keep their gap inside the frame's padding; with the inset on the slot it ended 24 px short in run 2's captures. On
+	// the Learned tab, where the card is a list with no frame, `BuildCard` gives it the inset as its own padding. Set to
+	// none here for a screen generated while the slot carried it. THE PIECES AND THE ACTIONS take it row by row, a piece
+	// and an action row inside their ground and a heading, a line or a text on its own slot, so a chosen row's ground
+	// keeps the list's whole width (the mock comparison of run 4 found the chosen piece's 24 px narrower while the lists
+	// carried it). Their own slots are set to none, for a screen generated while they carried it. The column header over
+	// the actions takes it as the rows' columns do. Here rather than in `NativeConstruct`, which a test's screen never
+	// receives.
 	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
-	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);
 	UCataclysmForgeLayout::SetRightPadding(ActionBox, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(ActionHeader, CataclysmCraftingLook::ActionPaddingXPx);
 
@@ -365,9 +375,19 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			UCataclysmForgeCraft::LearnedEnchantmentListFor(Context()), ChosenSlot);
 	}
 
+	// DISMANTLING BY RARITY (2026-12-18): what the button under the boxes would take now, on the Dismantle tab only, and
+	// why it cannot be pressed -- the rules' refusal, then no rarity ticked, then no piece of one.
+	ShownBatch = ShownTab == ECataclysmCraftTab::Dismantle
+		? UCataclysmForgeCraft::DismantleBatchFor(Context(), TickedRarities())
+		: FCataclysmForgeDismantleBatch();
+	DismantleCheckedWords = UCataclysmForgeLayout::DismantleCheckedButtonText(ShownBatch.Num());
+	DismantleCheckedRefusal = UCataclysmForgeLayout::DismantleCheckedRefusal(UCataclysmForgeCraft::RefusalNow(Context()),
+																			 TickedRarities(), ShownBatch.Num());
+
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
 	ComposeRows();
 	BuildPieceButtons();
+	BuildRarityBoxes();
 	BuildCard();
 	BuildActionButtons();
 	WriteLines();
@@ -444,10 +464,161 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 	}
 }
 
+uint8 UCataclysmForgeWidget::TickedRarities() const
+{
+	// ON THE GAME INSTANCE, so the boxes stand as they were left when the forge opens again, until the game closes.
+	const UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(Context());
+	return Instance != nullptr ? Instance->ForgeDismantleRarities : LocalTickedRarities;
+}
+
+void UCataclysmForgeWidget::KeepTickedRarities(uint8 Ticked)
+{
+	LocalTickedRarities = Ticked;
+	if (UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(Context()))
+	{
+		Instance->ForgeDismantleRarities = Ticked;
+	}
+}
+
+void UCataclysmForgeWidget::ChangeRarityBox(int32 Box, bool bTicked)
+{
+	if (Box < 0 || Box > FCataclysmForgeDismantleBatch::Rarities)
+	{
+		return;
+	}
+	// "All rarities" TICKS OR UNTICKS EVERY RARITY; a rarity's box changes that one, and "All rarities" follows from the
+	// set (`UCataclysmForgeLayout::AreAllRaritiesTickedIn`).
+	KeepTickedRarities(Box == 0 ? UCataclysmForgeLayout::WithAllRaritiesTicked(bTicked)
+								: UCataclysmForgeLayout::WithRarityTicked(TickedRarities(),
+																		  static_cast<ECataclysmRarity>(Box - 1), bTicked));
+	// ANY BOX CHANGED CANCELS THE PRESS WAITING ON THE CONFIRM, as any other press does (ruling h).
+	CancelThePendingUpgrade();
+	Message.Reset();
+	RefreshDisplay();
+}
+
+void UCataclysmForgeWidget::HandleRarityBoxChanged(bool bIsChecked)
+{
+	if (bSyncingRarityBoxes)
+	{
+		return;
+	}
+	// THE BOX PRESSED IS THE ONE WHOSE STATE NO LONGER MATCHES THE RARITIES TICKED.
+	const uint8 Ticked = TickedRarities();
+	for (int32 Box = 0; Box < RarityChecks.Num(); ++Box)
+	{
+		const UCheckBox* Check = RarityChecks[Box];
+		if (Check == nullptr)
+		{
+			continue;
+		}
+		const bool bWas = Box == 0 ? UCataclysmForgeLayout::AreAllRaritiesTickedIn(Ticked)
+								   : UCataclysmForgeLayout::IsRarityTickedIn(Ticked, static_cast<ECataclysmRarity>(Box - 1));
+		if (Check->IsChecked() != bWas && Check->IsChecked() == bIsChecked)
+		{
+			ChangeRarityBox(Box, bIsChecked);
+			return;
+		}
+	}
+}
+
+void UCataclysmForgeWidget::HandleDismantleCheckedClicked()
+{
+	HandleActionClicked(UCataclysmForgeLayout::DismantleCheckedButtonName());
+}
+
+void UCataclysmForgeWidget::BuildRarityBoxes()
+{
+	namespace Look = CataclysmCraftingLook;
+	// ON THE DISMANTLE TAB ONLY, under the carried pieces.
+	if (RarityPanel)
+	{
+		RarityPanel->SetVisibility(ShownTab == ECataclysmCraftTab::Dismantle ? ESlateVisibility::SelfHitTestInvisible
+																			  : ESlateVisibility::Collapsed);
+	}
+	// THE BUTTON, GREYED WITH ITS REASON UNDER IT when it cannot be pressed.
+	if (DismantleCheckedLabel)
+	{
+		DismantleCheckedLabel->SetText(FText::FromString(DismantleCheckedWords));
+		// GREYED BY ITS WORDS, NOT ITS FACE, as every crafting button is (`style_button` in the generator).
+		DismantleCheckedLabel->SetColorAndOpacity(FSlateColor(DismantleCheckedRefusal.IsEmpty() ? Look::Ink() : Look::Greyed()));
+	}
+	if (DismantleCheckedReason)
+	{
+		DismantleCheckedReason->SetText(FText::FromString(DismantleCheckedRefusal));
+		DismantleCheckedReason->SetVisibility(DismantleCheckedRefusal.IsEmpty() ? ESlateVisibility::Collapsed
+																				: ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (DismantleCheckedButton)
+	{
+		DismantleCheckedButton->SetIsEnabled(DismantleCheckedRefusal.IsEmpty());
+	}
+	if (RarityBoxes == nullptr || WidgetTree == nullptr)
+	{
+		return;
+	}
+	// THE BOXES, MADE ONCE: "All rarities", then one per rarity in `ECataclysmRarity`'s order, its words in the colour the
+	// screen draws a piece of that rarity's name in (`UCataclysmDropSpawner::ColourFor`, as the piece list's).
+	if (RarityChecks.IsEmpty())
+	{
+		RarityBoxes->ClearChildren();
+		const UDataTable* GearRarities = UCataclysmDropRoll::LoadGearRarityTable();
+		for (int32 Box = 0; Box <= FCataclysmForgeDismantleBatch::Rarities; ++Box)
+		{
+			UCheckBox* Check = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass());
+			UTextBlock* Words = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			if (Check == nullptr || Words == nullptr)
+			{
+				continue;
+			}
+			const ECataclysmRarity Rarity = static_cast<ECataclysmRarity>(FMath::Max(0, Box - 1));
+			Words->SetText(FText::FromString(Box == 0 ? UCataclysmForgeLayout::AllRaritiesLabel()
+													  : UCataclysmForgeLayout::RarityLabel(Rarity)));
+			// THE SCREEN'S OWN FONT, the button's, at the row size.
+			if (DismantleCheckedLabel)
+			{
+				FSlateFontInfo RowFont = DismantleCheckedLabel->GetFont();
+				RowFont.Size = Look::Points(Look::RowFontPx);
+				Words->SetFont(RowFont);
+			}
+			Words->SetColorAndOpacity(FSlateColor(Box == 0 ? Look::Ink() : UCataclysmDropSpawner::ColourFor(GearRarities, Rarity)));
+			Check->SetContent(Words);
+			Check->OnCheckStateChanged.AddDynamic(this, &UCataclysmForgeWidget::HandleRarityBoxChanged);
+			if (UVerticalBoxSlot* BoxSlot = Cast<UVerticalBoxSlot>(RarityBoxes->AddChild(Check)))
+			{
+				BoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::RowGapPx));
+			}
+			RarityChecks.Add(Check);
+		}
+	}
+	// TICKED AS THE RARITIES ARE, "All rarities" exactly when every one is.
+	TGuardValue<bool> Syncing(bSyncingRarityBoxes, true);
+	const uint8 Ticked = TickedRarities();
+	for (int32 Box = 0; Box < RarityChecks.Num(); ++Box)
+	{
+		if (UCheckBox* Check = RarityChecks[Box])
+		{
+			Check->SetIsChecked(Box == 0 ? UCataclysmForgeLayout::AreAllRaritiesTickedIn(Ticked)
+										 : UCataclysmForgeLayout::IsRarityTickedIn(Ticked, static_cast<ECataclysmRarity>(Box - 1)));
+		}
+	}
+}
+
+int32 UCataclysmForgeWidget::RarityBoxesShownForTests() const
+{
+	return RarityBoxes ? RarityBoxes->GetChildrenCount() : -1;
+}
+
+bool UCataclysmForgeWidget::IsDismantleCheckedEnabledForTests() const
+{
+	return DismantleCheckedButton != nullptr && DismantleCheckedButton->GetIsEnabled();
+}
+
 void UCataclysmForgeWidget::BuildCard()
 {
-	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
-	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line; its
+	// only padding is the scrolling list's inset from its bar, on the right, since the card's slot has none (2026-12-18).
+	// THE BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
 	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
 	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
 	if (CardFrame)
@@ -459,7 +630,8 @@ void UCataclysmForgeWidget::BuildCard()
 			bCardFrameKept = true;
 		}
 		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
-		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f, 0.0f, CataclysmCraftingLook::ScrollTextInsetPx, 0.0f)
+								: CardFramePadding);
 	}
 	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 	if (CardName)
@@ -801,6 +973,11 @@ void UCataclysmForgeWidget::ComposeRows()
 	{
 		ConfirmWords = UCataclysmForgeLayout::DismantleConfirmText(/*bWaiting*/ true);
 	}
+	// DISMANTLING BY RARITY'S CONFIRM NAMES HOW MANY PIECES GO, "Dismantle 10 pieces" (2026-12-18).
+	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		ConfirmWords = UCataclysmForgeLayout::DismantleCheckedConfirmText(ShownBatch.Num());
+	}
 	ComposePreview(Action);
 }
 
@@ -810,6 +987,13 @@ void UCataclysmForgeWidget::ComposePreview(const FString& Action)
 	PreviewWarning.Reset();
 	if (ShownTab == ECataclysmCraftTab::Learned)
 	{
+		return;
+	}
+	// DISMANTLING BY RARITY, WAITING ON ITS CONFIRM: each ticked rarity's pieces and the total, what they give and what
+	// they teach (2026-12-18). Before the chosen piece's lines, which it replaces until it is done or cancelled.
+	if (PendingSocketAction == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		ShownPreview = UCataclysmForgeLayout::DismantleCheckedPreviewFor(ShownBatch);
 		return;
 	}
 	// THE DISMANTLE TAB'S TWO LINES, before its press and after it (`4_dismantle.png`).
@@ -1894,6 +2078,64 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		{
 			Options.TaintedShards = (FMath::Max(0, Options.TaintedShards) + 1) % (FMath::Max(0, ShardsHeldNow) + 1);
 		}
+		RefreshDisplay();
+		return;
+	}
+
+	// DISMANTLING BY RARITY (2026-12-18), ASKED ON ITS FIRST PRESS, WHICH DESTROYS NOTHING, AND DONE ON THE CONFIRM: every
+	// carried piece of the rarities ticked that the single dismantle takes, by that dismantle, one by one in bag order.
+	if (ButtonName == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		const bool bSecondPress = PendingSocketAction == ButtonName;
+		CancelThePendingUpgrade();
+		Message.Reset();
+		if (ShownTab != ECataclysmCraftTab::Dismantle)
+		{
+			RefreshDisplay();
+			return;
+		}
+		// THE PIECES AS THE BOXES AND THE BAG STAND NOW, and the button's refusal from them.
+		const FCataclysmForgeDismantleBatch Batch = UCataclysmForgeCraft::DismantleBatchFor(Context(), TickedRarities());
+		const FString Refusal = UCataclysmForgeLayout::DismantleCheckedRefusal(UCataclysmForgeCraft::RefusalNow(Context()),
+																			   TickedRarities(), Batch.Num());
+		if (!Refusal.IsEmpty())
+		{
+			Message = Refusal;
+			RefreshDisplay();
+			return;
+		}
+		if (!bSecondPress)
+		{
+			PendingSocketAction = ButtonName;
+			SetPendingCost(0, 0);
+			RefreshDisplay();
+			return;
+		}
+		// THE SINGLE DISMANTLE, PIECE BY PIECE; THE FIRST THAT FAILS STOPS IT, and those before it stay dismantled.
+		FCataclysmForgeDismantle Gave;
+		int32 Dismantled = 0;
+		FString Stopped;
+		for (const int32 Cell : Batch.CarriedSlots)
+		{
+			FCataclysmForgeDismantle Done;
+			FString Said;
+			if (UCataclysmForgeCraft::Dismantle(Context(), FCataclysmForgeTarget::Carried(Cell), Done, Said)
+				!= ECataclysmForgeResult::Done)
+			{
+				Stopped = Said.IsEmpty() ? FString(TEXT("a piece could not be dismantled")) : Said;
+				break;
+			}
+			++Dismantled;
+			Gave.Fragments += Done.Fragments;
+			Gave.Dust += Done.Dust;
+			Gave.RefundStones.Append(Done.RefundStones);
+			Gave.BaseStones.Append(Done.BaseStones);
+			Gave.Gems.Append(Done.Gems);
+			Gave.Teaches.Append(Done.Teaches);
+			Gave.TeachesEnchantments.Append(Done.TeachesEnchantments);
+		}
+		Message = UCataclysmForgeLayout::DismantleCheckedDoneText(Dismantled, Batch.Num(), Gave, Stopped);
+		// A CHOSEN PIECE THAT WENT IS NO LONGER LISTED, so the refresh leaves nothing chosen.
 		RefreshDisplay();
 		return;
 	}

@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The Dismantle tab dismantles every carried piece of the rarities the player ticks, after a second press that names what goes; the item card's frame reaches its column's edge on the forge and the merchant
+
+**Affects:**
+- The batch dismantle (`Player/CataclysmForgeCraft.h`, `Player/CataclysmForgeCraft.cpp`) and the ticked rarities kept until the game closes (`Player/CataclysmGameInstance.h`).
+- The forge's screen (`Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`), the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`) and the captures (`Interface/CataclysmForgeShots.cpp`).
+- The generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+- The tests (`Tests/CataclysmDismantleByRarityTests.cpp`, new; `Tests/CataclysmLearnedNamesFitTests.cpp`).
+
+### Why
+
+The owner asked for a way to dismantle many carried pieces at once, and then ruled that it be chosen by rarity, with a checkbox per rarity and one for all of them, rather than one "Dismantle all carried" button.
+
+The research named in the plan (not re-fetched for this entry): Diablo 4's "Salvage All" takes the inventory and not what is worn, and its Season 4 change, which made it take legendaries and uniques, cost players items they did not expect to lose. Diablo 3 offers salvage of all Normal, Magic or Rare items. The research settles which pieces a batch takes (carried only) and that it needs protection. This game has no lock or favourite mark on an item, so the protection is a second press that names what is destroyed; that wording is a judgement.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | Which pieces does it take? | Every carried piece of a ticked rarity that a single dismantle accepts. Never a worn piece, never the weapon made at character creation, never a stashed piece | Coordinating session, 2026-12-18, from the research and the single dismantle's existing rule |
+| 2 | How are they chosen? | Under the carried list: "All rarities", then one checkbox per rarity in `ECataclysmRarity` order, each label in its rarity's colour. "All rarities" is ticked exactly when every rarity is. Nothing is ticked when the forge opens; the choice lasts until the game closes and is not saved | Owner, 2026-12-18 (checkboxes). "All rarities" following the eight is a judgement |
+| 3 | What does the first press do? | Nothing is destroyed. The button "Dismantle checked rarities (N)" shows a confirm naming the count per rarity, the total yield and what it teaches, with "Dismantle N pieces". Changing a box, Cancel, another tab or another piece clears the confirm | Coordinating session, 2026-12-18 |
+| 4 | What does it give and teach? | Exactly what dismantling the same pieces one by one, in bag order, would: it is a loop of single dismantles. Chance gifts are shown as "about N" in total. Nothing is paid and no days pass | Coordinating session, 2026-12-18 |
+| 5 | Where does the item card's frame end? | At its column's edge, as the mocks draw it: x 1081 at 1920 x 1080, on the forge and the merchant. Inside the frame the card's text keeps 20 + 1 pixels, as mock 8 draws it. A list whose rows are the list itself (pieces, actions, the Learned tab's card) keeps the 24-unit gap from the scroll bar | Coordinating session, 2026-12-18; the merchant included "for consistency" by a later ruling the same day |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `a9cd7beeb`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.DismantleByRarity.` 7, `ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 65 performed, 65 succeeded; 0 test saves |
+| Guard proofs D1 to D3, with `prove_cpp_guard`, prefix `Cataclysm.DismantleByRarity.` | each failed exactly its predicted tests with the break in, and 7 of 7 passed restored |
+| Whole Unreal run | 7885 performed, 7885 succeeded; 1464 test saves, 0 left behind |
+| The item card's frame, right edge, against the mocks | 1081 against 1081 on 10 captures: forge tabs, views 7 to 9 and the merchant's Sell, Buy and Buy back |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+| Capture 12, the confirm | Legendary ticked; "Dismantle checked rarities (1)"; confirm "Dismantle 1 piece"; carried 2 before and 2 after |
+
+The breaks:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| D1 | the batch takes a piece the single dismantle refuses (`Player/CataclysmForgeCraft.cpp`) | `WornPiecesAndTheCreationWeaponStay` |
+| D2 | the batch takes every rarity whenever any one box is ticked (`Player/CataclysmForgeCraft.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `WithNothingTickedTheButtonCountsNoneAndSaysWhy`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm` |
+| D3 | the first press dismantles (`Interface/CataclysmForgeWidget.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm`, `TheYieldAndTeachingEqualOneByOneDismantlesInBagOrder` |
+
+**A fault of the change's own, found by the run.** Run 1, at `4813b92d4`, stopped at the forge groups: 64 of 65, `EveryScrollingListEndsItsTextAnInsetBeforeTheScrollBar` failed. The merchant's card was still checked as a scrolling list, which requires 24 before the scroll bar, while ruling 5 gives it 21. The list check was removed and the card-frame check kept; run 2 is at that commit.
+
+### Not proved
+
+- That the batch stops at a piece whose gift fails, keeping the pieces before it dismantled. No test makes a gift fail: a dismantle asks for no room, and its gifts go to stores that never refuse.
+- In capture 12 the chosen piece's panel says "This piece cannot be dismantled." above the batch confirm. Both are correct; whether they belong on one screen is left to the owner after play.
+- Nobody has played the screen.
+
+---
+
 ## 2026-12-18 — Seismic Slam sends its shockwave on every attack at maximum Fervour, through a new event raised once per attack; the four line enchantments move onto it
 
 **Affects:**

@@ -23,6 +23,7 @@ struct TCataclysmForgeQuote
 
 class UBorder;
 class UButton;
+class UCheckBox;
 class UCataclysmChoiceButton;
 class UCataclysmCraftActionRow;
 class UCataclysmCraftCardRow;
@@ -244,6 +245,21 @@ public:
 	/** The gold held, as the screen's top line shows it. */
 	FString GoldText() const { return GoldWords; }
 
+	/** DISMANTLING BY RARITY (2026-12-18): the rarities ticked, as the game instance keeps them; a box's change, by the
+	 *  handler the boxes call (box 0 is "All rarities", box 1 + a rarity's value is that rarity's); and the button under
+	 *  the boxes -- the pieces it would take now, its words, why it cannot be pressed (empty when it can), and a press. */
+	uint8 TickedRarities() const;
+	void ChangeRarityBoxForTests(int32 Box, bool bTicked) { ChangeRarityBox(Box, bTicked); }
+	const FCataclysmForgeDismantleBatch& DismantleBatchShown() const { return ShownBatch; }
+	FString DismantleCheckedText() const { return DismantleCheckedWords; }
+	FString DismantleCheckedRefusalText() const { return DismantleCheckedRefusal; }
+	void ClickDismantleCheckedForTests() { HandleActionClicked(UCataclysmForgeLayout::DismantleCheckedButtonName()); }
+
+	/** What the bound widgets show of it, for a test of the generated screen: how many boxes `RarityBoxes` holds, and
+	 *  whether the button is enabled; -1 and false on a screen made with `NewObject`. */
+	int32 RarityBoxesShownForTests() const;
+	bool IsDismantleCheckedEnabledForTests() const;
+
 	/** THE PROGRESSIVE FORGE AND JEWELER (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`,
 	 *  `9_jeweler_socket.png`): the affix selected on the Forge tab's card and the socket selected on the Jeweler tab's,
 	 *  by their place on the piece (INDEX_NONE for none); a press of a card line by its button name
@@ -385,6 +401,24 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> ViewNoteLabel;
 
+	/** DISMANTLING BY RARITY (2026-12-18), under the carried pieces on the Dismantle tab and collapsed on every other:
+	 *  `RarityBoxes` holds "All rarities" and one box per rarity, made here once each in `ECataclysmRarity`'s order with
+	 *  its words in the rarity's colour; then the button, its words, and why it cannot be pressed, greyed under it. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> RarityPanel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> RarityBoxes;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> DismantleCheckedButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DismantleCheckedLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DismantleCheckedReason;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmChoiceButton> ChoiceButtonClass =
 		TSoftClassPtr<UCataclysmChoiceButton>(FSoftObjectPath(
@@ -448,6 +482,25 @@ private:
 
 	/** Leaves the affix or socket view for the opening view. */
 	void ClearSelection();
+
+	/** Any rarity box's change: finds the box whose state differs from the rarities ticked and changes that one. */
+	UFUNCTION()
+	void HandleRarityBoxChanged(bool bIsChecked);
+
+	/** The button under the boxes, a press of `UCataclysmForgeLayout::DismantleCheckedButtonName`. */
+	UFUNCTION()
+	void HandleDismantleCheckedClicked();
+
+	/** A box ticked or unticked, box 0 being "All rarities": keeps the rarities ticked on the game instance, cancels the
+	 *  press waiting on the confirm, and refreshes. */
+	void ChangeRarityBox(int32 Box, bool bTicked);
+
+	/** Keeps the rarities ticked: on the game instance when there is one of this project's, and here. */
+	void KeepTickedRarities(uint8 Ticked);
+
+	/** The boxes, made once, ticked as the rarities are; the button's words, reason and state; shown on the Dismantle
+	 *  tab only. */
+	void BuildRarityBoxes();
 
 	/** The rows of the Forge tab's selected affix and the Jeweler tab's selected socket, in place of the tab's families. */
 	void ComposeAffixViewRows();
@@ -580,6 +633,19 @@ private:
 	FString ViewTitle;
 	FString ViewNote;
 	bool bViewBack = false;
+
+	/** DISMANTLING BY RARITY: what the button would take now, its words and refusal, the rarities ticked when there is
+	 *  no game instance of this project's, and the boxes made, "All rarities" first. */
+	FCataclysmForgeDismantleBatch ShownBatch;
+	FString DismantleCheckedWords;
+	FString DismantleCheckedRefusal;
+	uint8 LocalTickedRarities = 0;
+
+	/** True while the boxes are ticked to match the rarities, so no change is read from them meanwhile. */
+	bool bSyncingRarityBoxes = false;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UCheckBox>> RarityChecks;
 
 	/** The Dismantle tab's view, the foot's preview and its warning (the forge's mock comparison, 2026-12-18). */
 	TArray<FCataclysmCraftLine> ShownDismantleLines;
