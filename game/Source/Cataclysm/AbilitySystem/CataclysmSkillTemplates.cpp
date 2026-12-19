@@ -10258,15 +10258,33 @@ void UCataclysmMovementSkill::FlickerOnce()
 				continue;
 			}
 
-			// AT THE CREATURE'S FEET AND AT THE CASTER'S OWN HEIGHT, which is the
-			// arrangement `ConditionalDestination` uses and for the same two
-			// reasons: `SetActorLocation` sweeps, so aiming inside the creature's
-			// collision stops the caster short of it; and taking the creature's
-			// height would drop a character through the floor when it arrived at
-			// something standing lower.
-			const FVector Feet(Next->GetActorLocation().X,
-							   Next->GetActorLocation().Y,
-							   Self->GetActorLocation().Z);
+			// AND ONE THE CASTER CAN SEE FROM WHERE IT STANDS, or it is passed over for this arrival (ruled by the
+			// coordinating session, 2026-12-19). An arrival is put behind its creature, not swept, so without this a
+			// flicker would carry the caster through a wall. The check is Shadow Step's (`ShadowStepTarget`): nothing on
+			// the visibility channel between the two middles, the two bodies left out. Walls and pillars block that
+			// channel; a character does not (`UCataclysmCommand::ThingsCommandedInSightOf` gives the profiles), so an
+			// enemy standing between is no cover. A creature passed over is tried again on a later arrival, from wherever
+			// the caster then stands.
+			if (UWorld* World = GetWorld())
+			{
+				FCollisionQueryParams Query(SCENE_QUERY_STAT(CataclysmFlickerSight), /*bInTraceComplex=*/false, Self);
+				Query.AddIgnoredActor(Next);
+				FHitResult Blocked;
+				if (World->LineTraceSingleByChannel(Blocked, Self->GetActorLocation(), Next->GetActorLocation(),
+													ECC_Visibility, Query))
+				{
+					continue;
+				}
+			}
+
+			// BEHIND THE CREATURE, PUT THERE RATHER THAN SWEPT TOWARD IT (ruled a bug by the coordinating session,
+			// 2026-12-19). Until then each arrival was `MoveWithoutSticking` aimed at the creature's feet, a sweep, so a
+			// real enemy standing between stopped the caster short: it arrived behind the wrong enemy and struck the
+			// chosen one from metres away. Demonic batch 4's window found it; the flicker's first test used fighters with
+			// overlap-only collision, which a sweep passes through. `PlaceBehind` is Shadow Step's move: behind the
+			// creature, opposite its facing, capsules touching, at the caster's height, unswept; where that has no room,
+			// the nearest free spot (`FindTeleportSpot`) or beside it; out of any other enemy; facing it. "Striking each
+			// from behind as you arrive." A creature behind a wall is not chosen, above.
 			const FVector SelfWas = Self->GetActorLocation();
 			// HOLLOW STEP: each arrival passes through enemies and never ends inside one, the creature arrived at included.
 			const bool bThroughEnemies = PassesThroughEnemies();
@@ -10274,7 +10292,7 @@ void UCataclysmMovementSkill::FlickerOnce()
 			{
 				PassThroughEnemies(true);
 			}
-			UCataclysmMovement::MoveWithoutSticking(Self, Feet - Self->GetActorLocation());
+			UCataclysmMovement::PlaceBehind(Self, Next);
 			ArrivedAt = Self->GetActorLocation();
 			if (bThroughEnemies)
 			{
