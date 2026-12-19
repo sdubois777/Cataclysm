@@ -47,6 +47,9 @@ SITES = (
     # AND QUARRY BRINGING THE CASTER'S CREATURES TO ITS MARK (DEM-STF-P-1, 2026-12-18). Its Unreal test checks where
     # they end (Cataclysm.DemonicDeliveryB3.).
     ("AbilitySystem/CataclysmSkillTemplates.cpp", "int32 UCataclysmDebuffSkill::BringCommandedTo(", 1),
+    # AND EMBERPIERCE'S STAB FROM BEHIND PUTTING ITS USER BEHIND THE NEXT ENEMY (DEM-DAG-H-2, 2026-12-19). Its Unreal
+    # test checks where the user ends (Cataclysm.DemonicDeliveryB4.).
+    ("AbilitySystem/CataclysmSkillTemplates.cpp", "bool UCataclysmStrikeSkill::MoveBehindTheNextAfterARearBlow(", 1),
     ("Character/CataclysmEnemyModifiers.cpp", "bool UCataclysmEnemyModifiers::PhaseStep(", 1),
     # MOVED FROM BringFollowersTo, WHICH NOW CALLS IT, by issue #3024 (2026-12-03): the placement is its own function so
     # a test on a floor with a navigation mesh can call it.
@@ -133,10 +136,10 @@ def test_the_random_teleport_announces_itself_through_the_component():
 
 
 def test_every_call_is_listed_and_none_elsewhere():
-    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty, so a new relocation that
+    """THE CONTROL ON THE LIST: every library call in the game is one of the twenty-one, so a new relocation that
     announces itself is added here, and the count above is not satisfied by calls this file does not name."""
     listed = sum(expected for _, _, expected in SITES)
-    assert listed == 20
+    assert listed == 21
     found = 0
     for path in SOURCE.rglob("*.cpp"):
         if "Tests" in path.parts or path.name == "CataclysmMovement.cpp":

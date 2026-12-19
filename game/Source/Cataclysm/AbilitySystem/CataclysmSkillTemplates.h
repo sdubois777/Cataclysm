@@ -394,6 +394,32 @@ public:
 	bool PullsYouToTheFarthest() const;
 
 	/**
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
+	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
+	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
+	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
+	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
+	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
+	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 */
+	static const TCHAR* RearHitMovesBehindNextMetresStat;
+
+	/** What `RearHitMovesBehindNextMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float MovesBehindNextCmWithRows() const;
+
+	/** The enemy the last swing moved its user behind, or null when it moved nobody. Read by tests. */
+	TWeakObjectPtr<AActor> MovedBehindLastSwing;
+
+	/**
+	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
+	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
+	 * Answers whether it moved the user.
+	 */
+	bool MoveBehindTheNextAfterARearBlow();
+
+	/**
 	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
 	 * everything it passes with 100% Necrosis chance and detonating every minion of yours on its path" (Gravebell's
 	 * skill enchantment, DTH-GS-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to grant, asked with the
@@ -2528,6 +2554,49 @@ public:
 	/** How often the coils look for shots while the buff runs. */
 	static constexpr float CatchEverySeconds = 0.05f;
 
+	/**
+	 * `buff_held_as_aura`, a flag: "Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana
+	 * while it is on" (Burning Wrath's skill enchantment, DEM-GAX-P-5, accepted by the coordinating session 2026-12-19).
+	 * Asked with the skill's tags. Above nought, the buff is a toggle, as `UCataclysmAuraSkill` is, inside this class:
+	 * - A press turns it on, costing no mana (`ManaCostInPlaceOfTheRows`) and starting no cooldown (`ApplyCooldown`),
+	 *   refused when the holder has no room for the reservation (`CheckCost`, `HasRoomToHoldAsAnAura`). It holds the
+	 *   AURA SLOT'S reservation while it is on (`ReservesAsAnAura`, so `ManaReservationFor` and a reprice ask the Aura
+	 *   slot's 50 and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
+	 * - While it is on it has no duration and no finish timer, and its count of burning enemies is taken again every
+	 *   `HeldRecountEverySeconds` (`RetakeTheBurningCount`), so the bonus follows the fire.
+	 * - The next press after a release turns it off and gives the reservation back, as an aura's does (issue #1114).
+	 * Every rule reservations already keep applies unchanged: the newest let go first when the maximum shrinks, held
+	 * from health under Water to Blood. Without the row nothing changes: the timed buff. Path of Exile's Arctic Armour
+	 * moved a cost to a reservation in 2.0.0; a timed buff made held is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* BuffHeldAsAuraStat;
+
+	/** Whether a row gives this skill `BuffHeldAsAuraStat`. */
+	bool HeldAsAuraWithRows() const;
+
+	/** How often a buff held as an aura takes its count of burning enemies again: every second, as the row's sentence. */
+	static constexpr float HeldRecountEverySeconds = 1.0f;
+
+	/** Whether this buff is on now as an aura `BuffHeldAsAuraStat` holds. Read by tests. */
+	bool IsHeldAsAura() const { return bHeldAsAura; }
+
+	/** What this buff holds reserved now, on its holder's ability system; nought when it holds nothing. Read by tests. */
+	float ReservedNow() const;
+
+	/** Whether the holder has room for this buff's reservation as an aura, against the maximum less what is reserved. */
+	bool HasRoomToHoldAsAnAura(const UAbilitySystemComponent* AbilitySystem) const;
+
+	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const override;
+	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
+	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+						   FGameplayTagContainer* OptionalRelevantTags) const override;
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
 	/** The speed a shot is thrown back at when the caught one had none of its own to give. */
 	static constexpr float CaughtShotFallbackSpeedCmPerSecond = 1800.0f;
 
@@ -3209,6 +3278,24 @@ private:
 
 	/** Catch every shot `BuffCatchesProjectilesMetresStat` reaches now, and throw each back. */
 	void CatchShots();
+
+	/** True while this buff is on as an aura `BuffHeldAsAuraStat` holds. */
+	bool bHeldAsAura = false;
+
+	/** True while this buff holds a reservation on its holder's ability system, so its end gives it back. */
+	bool bTookAuraReservation = false;
+
+	/** True once the key that turned the held aura on has come up, so the next press turns it off. Issue #1114. */
+	bool bKeyReleasedSinceHeld = false;
+
+	/** Takes the count of burning enemies again every `HeldRecountEverySeconds` while the buff is held as an aura. */
+	FTimerHandle HeldRecountTimer;
+
+	/** Count the burning enemies near where the use is cast again, and put the bonus back to match. */
+	void RetakeTheBurningCount();
+
+	/** Count the burning, bleeding and pinned enemies within the buff's radius of where the use is cast. */
+	void CountTheEnemiesAround();
 };
 
 /**
@@ -3883,6 +3970,39 @@ public:
 	/** How many arrivals a flicker has made. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 Arrivals = 0;
+
+	/**
+	 * `flicker_arrives_nearest_aim`, a flag: "Everywhere at Once goes where you point: each arrival is at the enemy
+	 * nearest your cursor, not the next one in turn" (Everywhere at Once's skill enchantment, DEM-DAG-U-1, accepted by
+	 * the coordinating session 2026-12-19). Asked with the skill's tags at each arrival. Above nought, each arrival of a
+	 * flicker (`FlickerOnce`) is at the living enemy whose body is nearest the aim as it is then (`AimPoint`, read again
+	 * at every arrival), when that body is within `ArrivalNearestAimCm` of it and the enemy within the flicker's own
+	 * reach (`ScaledRangeCm`) of where the run began (`FlickerBeganAt`); with none, that arrival takes the next enemy in
+	 * the circuit, as without the row. The circuit's place is not moved by an aimed arrival. REPEAT ARRIVALS AT ONE
+	 * ENEMY ARE KEPT, ruled 2026-12-19: a flicker already strikes a lone enemy at each of its arrivals. The search is
+	 * Shadow Step's shape (`UCataclysmShadowImages::ShadowStepTarget`) without its sight test, which the circuit does not
+	 * make either. Path of Exile's Flicker Strike, 3.15.0, targets "enemies near your cursor", the nearest precedent. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* FlickerArrivesNearestAimStat;
+
+	/** Whether a row gives this skill `FlickerArrivesNearestAimStat`. */
+	bool ArrivesNearestAimWithRows() const;
+
+	/** How near the aim an enemy's body must be for an aimed arrival: 4 m, the circuit's own gather. A judgement. */
+	static constexpr float ArrivalNearestAimCm = 400.0f;
+
+	/**
+	 * For `FlickerArrivesNearestAimStat`: the living enemy whose body is nearest `Aim`, within `ArrivalNearestAimCm` of
+	 * it and within the flicker's reach of `FlickerBeganAt`, or null. Public for tests.
+	 */
+	AActor* EnemyNearestTheAimForAnArrival(const FVector& Aim) const;
+
+	/** Whether the last arrival went where the aim chose rather than to the next in the circuit. Read by tests. */
+	bool bLastArrivalChoseByAim = false;
+
+	/** Where the caster stood when this flicker's circuit was gathered. */
+	FVector FlickerBeganAt = FVector::ZeroVector;
 
 	/**
 	 * The seconds between this use's arrivals: a circling flicker's row `Interval`, or a chain's `SecondsPerChainStep`,
@@ -4679,6 +4799,25 @@ public:
 	 * `skill_range`: the line states the 12 metres it lands within.
 	 */
 	float ThrownCm() const;
+
+	/**
+	 * `thrall_ignored_by_old_pack_seconds`: "For 8 seconds after Subjugate takes it, a thrall is still counted one of its
+	 * old pack: they do not attack it while it strikes them" (Subjugate's skill enchantment, DEM-STF-U-5, accepted by
+	 * the coordinating session 2026-12-19). Flat, in seconds, asked with the skill's tags at the take (`Possess`). Above
+	 * nought, the thrall is stamped until then (`ACataclysmEnemyCharacter::IgnoredByOldPackUntilSeconds`), and while
+	 * the stamp runs a MONSTER choosing whom to attack passes over it when the monster's `PackGroup` is the thrall's, OR
+	 * the thrall had no pack (`INDEX_NONE`: a creature a wave or a rule brought, which fought beside every monster on the
+	 * floor, so every monster passes over it; ruled 2026-12-19 under the owner's consistency rule)
+	 * (`ACataclysmEnemyCharacter::OldPackPassesOver`, asked by `UCataclysmTargetCandidates::NearestHostile` and
+	 * `ACataclysmEnemyController::NearestOtherWithinBasicReach`). SEARCHER-SIDED: minions and thralls choose as before.
+	 * A taunt still outranks it; an area blow still reaches it, and its own blows land as before (judgements of the
+	 * proposal). Diablo 3's Mass Confusion and Path of Exile's Conversion Trap turn enemies; neither says the old allies
+	 * hold off, which is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* ThrallIgnoredByOldPackSecondsStat;
+
+	/** What `ThrallIgnoredByOldPackSecondsStat` comes to for this skill, in seconds: nought with no row, never below. */
+	float IgnoredByOldPackSecondsWithRows() const;
 
 	/**
 	 * The weapon damage per cent this raise's own blow deals: the row's own Damage Percent when it states one above

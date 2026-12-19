@@ -3081,3 +3081,25 @@ float ACataclysmEnemyCharacter::MaxHealthForTheSkillSplit() const
 	const UAbilitySystemComponent* System = GetAbilitySystemComponent();
 	return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
 }
+
+bool ACataclysmEnemyCharacter::OldPackPassesOver(const AActor* Searcher, const AActor* Candidate)
+{
+	// A THRALL SUBJUGATE'S ROW STAMPED, AND ONLY WHILE THE STAMP RUNS (DEM-STF-U-5, 2026-12-19). Cheapest first: every
+	// candidate no stamp covers answers false before anything is asked of the searcher.
+	const ACataclysmEnemyCharacter* Thrall = Cast<ACataclysmEnemyCharacter>(Candidate);
+	const UWorld* World = Thrall ? Thrall->GetWorld() : nullptr;
+	if (!World || !Searcher || Thrall->IgnoredByOldPackUntilSeconds <= World->GetTimeSeconds())
+	{
+		return false;
+	}
+	// SEARCHER-SIDED: A MONSTER, so the player's minions and other thralls choose as before.
+	if (UCataclysmTeams::TeamOf(Searcher) != UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
+	{
+		return false;
+	}
+	// ITS OLD PACK, AND EVERY MONSTER FOR A THRALL THAT HAD NONE (ruled 2026-12-19: a creature a wave or a rule brought
+	// fought beside every monster on the floor).
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
+	const int32 SearchersPack = Creature ? Creature->PackGroup : INDEX_NONE;
+	return Thrall->PackGroup == INDEX_NONE || SearchersPack == Thrall->PackGroup;
+}

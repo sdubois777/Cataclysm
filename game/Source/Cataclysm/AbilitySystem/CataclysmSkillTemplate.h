@@ -1053,6 +1053,16 @@ public:
 	UPROPERTY()
 	TArray<TWeakObjectPtr<const AActor>> EvadedLastBlow;
 
+	/**
+	 * Whether a blow of this swing landed from behind: sent, not evaded, carrying damage (where `NoteBlowLanded` is
+	 * told), its side asked before the blow. Emptied by `UCataclysmStrikeSkill::SwingOnce` as each swing begins. For
+	 * Emberpierce's skill enchantment, DEM-DAG-H-2 (`UCataclysmStrikeSkill::RearHitMovesBehindNextMetresStat`).
+	 */
+	bool bRearBlowLandedThisSwing = false;
+
+	/** Every enemy this swing sent a blow at, landed or not, emptied with the flag above. For DEM-DAG-H-2. */
+	TArray<TWeakObjectPtr<const AActor>> StruckThisSwing;
+
 	/** Which shape this class implements. Every subclass answers. */
 	virtual ECataclysmSkillShape Shape() const PURE_VIRTUAL(UCataclysmSkillTemplate::Shape, return ECataclysmSkillShape::None;);
 
@@ -1187,6 +1197,46 @@ public:
 	 * null when none is living. For `ConsumedIntoOneEnemyStat`. Public for tests.
 	 */
 	AActor* ConsumedEnemyToHitAlone(const TArray<AActor*>& Consumed) const;
+
+	/**
+	 * `consume_spread_cone_metres`: "Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing
+	 * away from you instead of a 3 meter circle" (Touch Off's skill enchantment, DEM-SW-S-6, accepted by the coordinating
+	 * session 2026-12-19, the pool sentence verbatim). Flat, in metres, asked with the skill's tags. Above nought, the
+	 * area a consume burst reaches is a cone from the burst (`BurstIsACone`, `EnemiesTheConeReaches`), pointing away from
+	 * where the use is cast (`CastOrigin`) along the floor, `ConsumeSpreadConeDegrees` wide and this many metres long
+	 * times the area multiplier, IN PLACE OF the circle of the skill's own `ConsumeRadius`. NOTHING ON THIS BRANCH ASKS
+	 * IT YET: the Touch Off burst branch, which makes each burst the skill's own hit and sets alight with it, adds
+	 * `EnemiesTheBurstReaches`, and this cone goes into it after that merge; the sentence is true from then. TODAY A
+	 * BURST ONLY SETS ENEMIES ALIGHT (`IgniteAroundConsumed`, unchanged); its damage is that branch's. Judgements of the
+	 * proposal: the 60 degrees of Warcry's built cone (WAR-HAM-P-2); the circle replaced rather than kept beside it. A
+	 * cone thrown from a burst is this game's own: Path of Exile's Volatile Dead bursts in a circle. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* ConsumeSpreadConeMetresStat;
+
+	/** What `ConsumeSpreadConeMetresStat` comes to for this skill, in centimetres: nought with no row, never below. */
+	float ConsumeSpreadConeCmWithRows() const;
+
+	/** How wide the cone of `ConsumeSpreadConeMetresStat` is, in degrees, its whole width: Warcry's built cone's 60. */
+	static constexpr float ConsumeSpreadConeDegrees = 60.0f;
+
+	/**
+	 * Whether a burst of this skill's consume is a cone: whether its user holds `ConsumeSpreadConeMetresStat` above
+	 * nought with the skill's tags. `EnemiesTheBurstReaches`, which the Touch Off burst branch adds as the one answer to
+	 * "who does a consume burst reach", asks this and calls `EnemiesTheConeReaches` when it is true, and keeps its circle
+	 * otherwise. Public for tests.
+	 */
+	bool BurstIsACone() const;
+
+	/**
+	 * For `ConsumeSpreadConeMetresStat`: every living enemy in a `ConsumeSpreadConeDegrees` cone from `BurstFrom`, an
+	 * enemy whose fire this use put out, `BurstFrom` itself included. It points along the floor from
+	 * `CastOrigin` to `BurstFrom`, along the user's facing when the two stand in one place, and is the row's metres
+	 * long times the area multiplier. NO HELD SPREAD IS ADDED: Ashen Edge's 4 m is its own circle round a consumed
+	 * enemy, never added to a burst (ruled 2026-12-19). Empty with no row. Called by `EnemiesTheBurstReaches` once that
+	 * lands. Public for tests.
+	 */
+	TArray<AActor*> EnemiesTheConeReaches(const AActor* BurstFrom) const;
 
 	/**
 	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The

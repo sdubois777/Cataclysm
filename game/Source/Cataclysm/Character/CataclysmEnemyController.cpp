@@ -2179,7 +2179,9 @@ AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysm
 	double NearestCm = TNumericLimits<double>::Max();
 	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(World, Driven, Driven->GetActorLocation(), Reach))
 	{
-		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other))
+		// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS IS NOT SWUNG AT BY THAT PACK (DEM-STF-U-5, 2026-12-19).
+		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other)
+			|| ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other))
 		{
 			continue;
 		}

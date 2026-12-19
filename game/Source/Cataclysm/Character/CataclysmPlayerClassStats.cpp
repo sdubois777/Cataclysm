@@ -1173,6 +1173,31 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// quarry brings every creature you command to its side at once" (DEM-STF-P-1, accepted 2026-12-18). No gameplay
 		// attribute and no base.
 		TEXT("quarry_brings_commanded"),
+		// How long a consume burst's cone is, in metres, read by UCataclysmSkillTemplate::ConsumeSpreadConeCmWithRows
+		// through BurstIsACone and EnemiesTheConeReaches, with the skill's tags: "Touch Off's bursts are thrown away from
+		// you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle" (DEM-SW-S-6, accepted
+		// 2026-12-19). No gameplay attribute and no base.
+		TEXT("consume_spread_cone_metres"),
+		// How far a stab from behind moves its user to the next enemy, in metres, read by
+		// UCataclysmStrikeSkill::MovesBehindNextCmWithRows after each swing, with the skill's tags: "An Emberpierce from
+		// behind moves you behind the nearest other enemy within 6 meters" (DEM-DAG-H-2, accepted 2026-12-19). No
+		// gameplay attribute and no base.
+		TEXT("rear_hit_moves_behind_next_metres"),
+		// Whether a flicker's arrivals go to the enemy nearest the aim, read by
+		// UCataclysmMovementSkill::ArrivesNearestAimWithRows at each arrival, with the skill's tags: "Everywhere at Once
+		// goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn" (DEM-DAG-U-1,
+		// accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("flicker_arrives_nearest_aim"),
+		// Whether a self buff is held as an aura, read by UCataclysmSelfBuffSkill::HeldAsAuraWithRows at its cost, its
+		// cooldown, its activation and its reservation, with the skill's tags: "Burning Wrath becomes an aura you hold: no
+		// duration and no cooldown, reserving mana while it is on" (DEM-GAX-P-5, accepted 2026-12-19). No gameplay
+		// attribute and no base.
+		TEXT("buff_held_as_aura"),
+		// How long a thrall's old pack leaves it alone, in seconds, read by
+		// UCataclysmSummonSkill::IgnoredByOldPackSecondsWithRows at the take, with the skill's tags: "For 8 seconds after
+		// Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them"
+		// (DEM-STF-U-5, accepted 2026-12-19). No gameplay attribute and no base.
+		TEXT("thrall_ignored_by_old_pack_seconds"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.
