@@ -6,8 +6,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
-  Unreal window; their figures go in the pull request, not here.
+- **The Unreal window ran at `90f11f0e3`, before the branch's last merge.** Every registered figure was met; the
+  table after the proofs gives each. The whole run at the merged head is expected, not measured.
 - **Coil of Embers' sentence changed.** The coordinating session ruled on 2026-12-18 that the thrown-back shot deals a
   share of the caster's weapon damage, as every other enchantment hit does, so that no player has to discover that one
   row scales with the enemy rather than with their gear; and that the figure must be in the sentence so the player can
