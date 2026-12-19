@@ -9,6 +9,9 @@
  * caster arrived behind the wrong enemy and struck the chosen one from metres away. Demonic batch 4's window found it.
  * `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit` used fighters with overlap-only collision, which a
  * sweep passes through, so it could not see it. These are real characters, whose capsules block one another.
+ *
+ * AND ONLY AN ENEMY THE CASTER CAN SEE, ruled the same day: an arrival is not swept, so without a check it would carry the
+ * caster through a wall. The flicker passes over an enemy with a wall between, as Shadow Step does.
  */
 
 #include "Misc/AutomationTest.h"
@@ -26,6 +29,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Components/BoxComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
@@ -36,6 +40,7 @@ namespace CataclysmFlickerArrivalsTest
 {
 	constexpr float M = 100.0f;
 	constexpr float Health = 100000.0f;
+	constexpr float LaneApart = 60.0f * M;
 
 	/**
 	 * Everywhere at Once's cell from `game/Data/WeaponSkills.csv`, WITHOUT ITS `Burn=1`, so the only health an enemy
@@ -134,6 +139,28 @@ namespace CataclysmFlickerArrivalsTest
 		return System->TryActivateAbility(Skill->GetCurrentAbilitySpecHandle());
 	}
 
+	/** A solid face across the floor, 40 m wide, whose near side is at `NearFace`, facing `Facing`. */
+	AActor* WallFacing(UWorld* World, const FVector& NearFace, const FVector& Facing)
+	{
+		const FVector Out = Facing.GetSafeNormal2D();
+		const FVector Centre = NearFace - Out * 20.0f;
+		const FRotator Turned = Out.Rotation();
+		AActor* Wall = World->SpawnActor<AActor>(Centre, Turned);
+		if (!Wall)
+		{
+			return nullptr;
+		}
+		UBoxComponent* Solid = NewObject<UBoxComponent>(Wall);
+		Solid->InitBoxExtent(FVector(20.0f, 20.0f * M, 5.0f * M));
+		Solid->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		Solid->SetCollisionObjectType(ECC_WorldStatic);
+		Solid->SetCollisionResponseToAllChannels(ECR_Block);
+		Wall->SetRootComponent(Solid);
+		Solid->RegisterComponent();
+		Wall->SetActorLocationAndRotation(Centre, Turned);
+		return Wall;
+	}
+
 	/** Whether `Mover` stands behind `Creature`, opposite its facing, their capsules touching (within 2 cm). */
 	bool TouchingBehind(const AActor* Mover, const AActor* Creature)
 	{
@@ -150,6 +177,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFlickerArrivesBehindEachRealEnemyTest
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
+ * WALL LANE, 60 m off: a second caster, an enemy 3 m ahead of it in the open, and an enemy 6 m to its side with a wall
+ * between them, both inside the flicker's 10 m. The flicker gathers both, but all four arrivals are behind the one in
+ * the open, and the one behind the wall is never struck.
+ *
  * Three real enemies in a line at 3, 6 and 9 m, each facing the caster at the origin. Four arrivals: the cast's, then
  * three driven directly. After each, exactly one enemy has newly lost health, and the caster stands behind THAT enemy,
  * its capsule touching it. The order of the circle is not assumed. Three in a line and four arrivals mean at least one
@@ -179,6 +210,19 @@ bool FCataclysmFlickerArrivesBehindEachRealEnemyTest::RunTest(const FString&)
 	}
 	UCataclysmMovementSkill* Flicker = GrantFlicker(User);
 	if (!TestNotNull(TEXT("the flicker granted"), Flicker))
+	{
+		return false;
+	}
+
+	const FVector Lane(LaneApart, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* LaneUser = BodyAt(World, Lane, 0.0f, ECataclysmTeam::Players);
+	ACataclysmEnemyCharacter* InTheOpen = BodyAt(World, Lane + FVector(3.0f * M, 0.0f, 0.0f), 180.0f, ECataclysmTeam::Monsters);
+	ACataclysmEnemyCharacter* BehindTheWall =
+		BodyAt(World, Lane + FVector(0.0f, 6.0f * M, 0.0f), -90.0f, ECataclysmTeam::Monsters);
+	AActor* Wall = WallFacing(World, Lane + FVector(0.0f, 3.0f * M, 0.0f), FVector(0.0f, -1.0f, 0.0f));
+	UCataclysmMovementSkill* LaneFlicker = LaneUser ? GrantFlicker(LaneUser) : nullptr;
+	if (!TestTrue(TEXT("WALL LANE: every body, the wall and the flicker"),
+				  LaneUser && InTheOpen && BehindTheWall && Wall && LaneFlicker))
 	{
 		return false;
 	}
@@ -226,6 +270,21 @@ bool FCataclysmFlickerArrivesBehindEachRealEnemyTest::RunTest(const FString&)
 	TestEqual(TEXT("four arrivals"), Flicker->Arrivals, 4);
 	TestTrue(TEXT("every enemy was struck at least once"),
 			 TimesStruck[0] >= 1 && TimesStruck[1] >= 1 && TimesStruck[2] >= 1);
+
+	TestTrue(TEXT("WALL LANE: the flicker was used"), UseAimedAt(LaneUser, LaneFlicker, InTheOpen->GetActorLocation()));
+	TestEqual(TEXT("WALL LANE: it gathered both enemies, the one behind the wall included"), LaneFlicker->EnemiesHit, 2);
+	TestTrue(TEXT("WALL LANE: its first arrival is behind the enemy in the open"), TouchingBehind(LaneUser, InTheOpen));
+	for (int32 Arrival = 2; Arrival <= 4; ++Arrival)
+	{
+		LaneFlicker->FlickerOnce();
+		TestTrue(FString::Printf(TEXT("WALL LANE: arrival %d is behind the enemy in the open again"), Arrival),
+				 TouchingBehind(LaneUser, InTheOpen));
+	}
+	TestEqual(TEXT("WALL LANE: four arrivals"), LaneFlicker->Arrivals, 4);
+	TestTrue(TEXT("WALL LANE: the enemy in the open was struck"), LostBy(InTheOpen) > 0.0f);
+	TestEqual(TEXT("WALL LANE: the enemy behind the wall was never struck"), LostBy(BehindTheWall), 0.0f, 0.01f);
+	TestTrue(TEXT("WALL LANE: and the caster is still on its side of the wall"),
+			 LaneUser->GetActorLocation().Y < Lane.Y + 3.0f * M);
 	return true;
 }
 

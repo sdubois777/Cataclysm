@@ -11,12 +11,16 @@ Decisions made outside the Google Drive documents, newest first.
 - **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
   Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
   `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
-- **Behind rather than beside is a judgement of this branch, put to the coordinating session.** The arrival uses
-  `UCataclysmMovement::PlaceBehind`, Shadow Step's move, which falls back to the nearest free spot and then to beside
-  the enemy; the row says "striking each from behind as you arrive".
-- **A wall no longer stops an arrival, a consequence put to the coordinating session.** The flicker's circle is every
-  enemy within its range (`FindEnemiesInSphere`), with no line-of-sight check, so an enemy behind a wall within 10 m can
-  now be reached. Before, the sweep stopped the caster at the wall and its blow still landed from there.
+- **Behind, falling back to beside: accepted by the coordinating session, 2026-12-19** ("The row says 'from behind',
+  and Shadow Step already places that way"). The arrival uses `UCataclysmMovement::PlaceBehind`, Shadow Step's move,
+  which falls back to the nearest free spot and then to beside the enemy.
+- **An enemy behind a wall is not arrived at, ruled by the coordinating session, 2026-12-19:** "do not leave this as a
+  new way through walls. Follow what the existing teleports do." An arrival that is put rather than swept would
+  otherwise carry the caster through a wall. Shadow Step's choice of target (`UCataclysmShadowImages::ShadowStepTarget`)
+  requires a clear line on the visibility channel; `GoToTheShot` checks none, but goes to a projectile, which a wall
+  stops. The flicker takes Shadow Step's check: an enemy with a wall between it and where the caster stands is passed
+  over for that arrival, and tried again on a later one. A character between is no cover, because the capsule's and the
+  mesh's collision profiles ignore that channel.
 
 ### What was wrong
 
@@ -28,7 +32,9 @@ fighters with overlap-only collision, which a sweep passes through, so it could 
 
 ### What it does now
 
-Each arrival calls `UCataclysmMovement::PlaceBehind(Self, Next)`:
+Each arrival goes to the next enemy in the circle that is alive and that the caster can see from where it stands:
+nothing on the visibility channel between the two middles, the two bodies left out, as Shadow Step checks. It calls
+`UCataclysmMovement::PlaceBehind(Self, Next)`:
 
 1. The caster is put behind the enemy, opposite its facing, the two capsules touching (their radii and 5 cm apart), at
    the caster's own height, without a sweep.
@@ -46,7 +52,9 @@ relocation.
 - **New, `Cataclysm.FlickerArrivals.FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt`.** Three real characters in
   a line at 3, 6 and 9 m, facing the caster. Four arrivals. After each, exactly one enemy has newly lost health, and
   the caster stands behind that enemy with their capsules touching. Three in a line and four arrivals mean at least one
-  arrival crosses another enemy's body.
+  arrival crosses another enemy's body. A wall lane in the same test: an enemy 3 m ahead in the open and one 6 m to the
+  side with a wall between, both inside the 10 m; both are gathered, all four arrivals are behind the one in the open,
+  and the one behind the wall is never struck.
 - **Changed, `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`.** Its two position checks read the
   caster's X as the enemy's X, within 1 cm. They now read the caster as behind the enemy and touching it.
 
