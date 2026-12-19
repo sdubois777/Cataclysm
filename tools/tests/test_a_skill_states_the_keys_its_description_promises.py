@@ -75,13 +75,14 @@ PROMISES: list[tuple[str, str]] = [
 #: this check stops being worth running.
 ACCEPTED: dict[tuple[str, str], str] = {
     ("Ashen Edge", "Burn"):
-        "A buff that widens what the Sword's OTHER skills do when they consume "
-        "burn. `ConsumeRadius=4` is the key, read by "
+        "A buff that adds fire to what the Sword's OTHER skills do when they "
+        "consume burn: a 4 m circle around each consumed enemy. "
+        "`ConsumeRadius=4` is the key, read by "
         "`UCataclysmSkillTemplate::IgniteAroundConsumed`. It sets nothing "
         "alight itself.",
     ("Ashen Edge", "ConsumeBurn"):
         "The same reason. It is the consuming done by other skills that this "
-        "widens.",
+        "adds fire to.",
     ("Hex of Cinders", "Burn"):
         "`SpreadWhen=Burning; SpreadRadius=4` is what sets the neighbours "
         "alight, and the hex itself lays a Shred rather than a fire.",
