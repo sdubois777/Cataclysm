@@ -6,8 +6,17 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The C++ test changed here is registered for the
-  branch's Unreal window; its figures go in the pull request, not here.
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 3fe858d15; the pull request has
+  every line printed.** The whole run performed 7894 tests, 7891 succeeded and **3 failed that were not predicted**:
+  two `Cataclysm.Traps.` tests and one `Cataclysm.SkillLevelSources.` test that use the Greataxe's real Molten Cleave
+  row, cast by a Heavy trap, as their burning ground, and stood their bodies behind the trap inside the old round 4 m
+  patch. The prediction had searched the tests for Molten Cleave's cells and name, not for tests that reach its row
+  through a Greataxe. Only their set-ups changed: the bodies stand 2 m east and 4.5 m north or south of the trap, on
+  the line and outside the cleave, and "on the ground" is asked of the zone's own `Covers`. Re-run, 3 of 3. **The
+  seeded draws moved, as registered, and were recorded from the run, not predicted**: pairs 2, 4, 19 and 33 of
+  `Cataclysm.SkillEnchantmentRoll.`, all four back to what they drew before Demonic's second delivery batch; re-run,
+  12 of 12. **The whole run was not repeated.** Guard proofs: C1 (the forward line 3 m longer than 8 m) and P1
+  (`skill_costs.ground_radius` ignoring the line) are each PROVED, each failing only its own test.
 - **Molten Cleave's base damage goes up for every player, from 186% to 209%.** Its ground is now a 1.5 m line, worth
   less than the 4 m patch it was, and the per-skill damage method gives the hit what the ground no longer takes. No
   other row's figure moves. Its mana does not change: a Heavy's mana is ten a second of its use time.
