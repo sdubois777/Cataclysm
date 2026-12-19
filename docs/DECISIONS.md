@@ -2,6 +2,58 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
+
+### SAID FIRST
+
+- **Not yet compiled or run.** This entry was written before the branch's Unreal window; its results are added here when
+  it has run.
+- **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
+  Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
+  `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
+- **Behind rather than beside is a judgement of this branch, put to the coordinating session.** The arrival uses
+  `UCataclysmMovement::PlaceBehind`, Shadow Step's move, which falls back to the nearest free spot and then to beside
+  the enemy; the row says "striking each from behind as you arrive".
+- **A wall no longer stops an arrival, a consequence put to the coordinating session.** The flicker's circle is every
+  enemy within its range (`FindEnemiesInSphere`), with no line-of-sight check, so an enemy behind a wall within 10 m can
+  now be reached. Before, the sweep stopped the caster at the wall and its blow still landed from there.
+
+### What was wrong
+
+`UCataclysmMovementSkill::FlickerOnce` moved each arrival with `UCataclysmMovement::MoveWithoutSticking`, aimed at the
+enemy's feet. That is a sweep, and a real enemy standing between the caster and the one it was going to stopped it
+short: the caster arrived behind the wrong enemy and struck the chosen one from metres away. Demonic batch 4's Unreal
+window found it. The flicker's first test (`Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`) used
+fighters with overlap-only collision, which a sweep passes through, so it could not see it.
+
+### What it does now
+
+Each arrival calls `UCataclysmMovement::PlaceBehind(Self, Next)`:
+
+1. The caster is put behind the enemy, opposite its facing, the two capsules touching (their radii and 5 cm apart), at
+   the caster's own height, without a sweep.
+2. Where that spot has no room, `FindTeleportSpot` gives the nearest free spot; with none, the caster is put beside the
+   enemy (`PlaceBeside`).
+3. It is stepped out of any other enemy's body, further behind.
+4. It is turned to face the enemy.
+
+Everything else an arrival does is unchanged: one blow at the enemy arrived at, the row's effects on it, the
+pass-through-enemies row's line hit from where the caster was to where it arrived, and the arrival noted as an instant
+relocation.
+
+### Tests
+
+- **New, `Cataclysm.FlickerArrivals.FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt`.** Three real characters in
+  a line at 3, 6 and 9 m, facing the caster. Four arrivals. After each, exactly one enemy has newly lost health, and
+  the caster stands behind that enemy with their capsules touching. Three in a line and four arrivals mean at least one
+  arrival crosses another enemy's body.
+- **Changed, `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`.** Its two position checks read the
+  caster's X as the enemy's X, within 1 cm. They now read the caster as behind the enemy and touching it.
+
+**Not proved.** Nobody has played it.
+
+---
+
 ## 2026-12-19 — Demonic skill enchantments, the fifth delivery batch: Break the World opens three bowls in a line, Blood Pyre erupts again instead of leaving a pyre, Foul Wake leaves a decoy that enemies attack, Backswing cuts melee attackers while held, and Martyr's Ember's spend also strikes the nearest other enemy; built in code, with their workbook rows
 
 ### SAID FIRST
