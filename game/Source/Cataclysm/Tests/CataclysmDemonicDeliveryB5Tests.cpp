@@ -1230,6 +1230,11 @@ bool FCataclysmB5DecoyTauntsTest::RunTest(const FString&)
 	ACataclysmMinion* Decoy = Decoys[0];
 	TestTrue(TEXT("where the user stood"), Apart(Decoy, FVector::ZeroVector) < 0.5f * M);
 	TestTrue(TEXT("and the skill knows it"), Wake->DecoyLeft.Get() == Decoy);
+	// ITS OWN KIND, NOT AN EFFIGY (ruled by the coordinating session 2026-12-19: what a log names must say what it is),
+	// and not placed or a gadget, so no device count sees it. Its row is `FoulWakeDecoy` in MinionTypes.csv.
+	TestEqual(TEXT("IT IS ITS OWN KIND, A FOUL WAKE DECOY"), Decoy->TypeName, FString(TEXT("FoulWakeDecoy")));
+	TestFalse(TEXT("not a deployable"), Decoy->IsDeployable());
+	TestFalse(TEXT("not a gadget"), Decoy->IsGadget());
 	TestEqual(TEXT("IT RESERVES ITS 5 FERVOUR"), ReservedBy(User), ACataclysmMinion::FoulWakeDecoyFervourReserve, 0.01f);
 	TestTrue(TEXT("THE ENEMY 7 M FROM IT IS TAUNTED BY IT"), UCataclysmTaunt::TaunterOf(Near) == Decoy);
 	TestTrue(TEXT("THE ONE 9 M FROM IT IS NOT"), UCataclysmTaunt::TaunterOf(Far) != Decoy);

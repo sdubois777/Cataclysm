@@ -3530,17 +3530,7 @@ const TCHAR* ACataclysmMinion::WarhoundArmourPercentStat = TEXT("warhound_percen
 const TCHAR* ACataclysmMinion::WarhoundTauntSecondsStat = TEXT("warhound_taunt_seconds");
 const TCHAR* ACataclysmMinion::WarhoundTypeName = TEXT("Warhound");
 
-const TCHAR* ACataclysmMinion::FoulWakeDecoyTypeName = TEXT("Effigy");
-
-FGameplayTagContainer ACataclysmMinion::DecoyTagsFrom(const FGameplayTagContainer& RowTags)
-{
-	FGameplayTagContainer Kept = RowTags;
-	for (const FGameplayTag& Each : TagsNamingMachines())
-	{
-		Kept.RemoveTag(Each);
-	}
-	return Kept;
-}
+const TCHAR* ACataclysmMinion::FoulWakeDecoyTypeName = TEXT("FoulWakeDecoy");
 
 ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const FVector& Where, float Seconds,
 														float TauntRadiusCm, float TauntEverySeconds)
@@ -3551,7 +3541,7 @@ ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const F
 	}
 
 	// AND THE POOL MUST HOLD ITS RESERVE, as for every minion (ruled 2026-12-19): when it cannot, no decoy is left.
-	const FGameplayTagContainer Tags = DecoyTagsFrom(TagsOfType(FoulWakeDecoyTypeName));
+	const FGameplayTagContainer Tags = TagsOfType(FoulWakeDecoyTypeName);
 	const float Reserve = UCataclysmCommand::ReserveFor(Summoner, FoulWakeDecoyFervourReserve, Tags);
 	if (!UCataclysmCommand::HasRoomToReserve(Summoner, Reserve))
 	{
@@ -3568,9 +3558,9 @@ ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const F
 		return nullptr;
 	}
 	Made->bIsFoulWakeDecoy = true;
-	Made->TypeTags = Tags;
 
-	// THE EFFIGY'S 300, NOT RAISED BY LEVEL. Maximum first, then current, as `Spawn` sets health and says why.
+	// ITS 300, NOT RAISED BY LEVEL OR BY `minion_health`, which `Spawn` applies. Maximum first, then current, as `Spawn`
+	// sets health and says why.
 	if (Made->AbilitySystemComponent)
 	{
 		Made->AbilitySystemComponent->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(),

@@ -1323,14 +1323,19 @@ public:
 	 */
 	static constexpr float FoulWakeDecoyFervourReserve = 5.0f;
 
-	/** A decoy's health, the Effigy's 300, fixed and not raised by level: a judgement of the proposal. */
+	/**
+	 * A decoy's health, 300, fixed and not raised by level or by the summoner's `minion_health`: a judgement of the
+	 * proposal. Its type row states the same, 300 with nothing per level; `LeaveFoulWakeDecoy` sets it after `Spawn`.
+	 */
 	static constexpr float FoulWakeDecoyHealth = 300.0f;
 
 	/**
-	 * The type row a decoy is made from: `Effigy`, a machine that does not move and deals nothing. MADE FROM IT AS THE
-	 * WARHOUND IS MADE FROM THE IMP'S ROW, since a row of its own would be a design workbook row; then its
-	 * `Type.Deployable` and `Type.Gadget` tags are taken off (`DecoyTagsFrom`), so no gadget, trap or device count
-	 * (`IsGadget`, `DevicesOf`, Counterfire) sees it, and its reserve is asked with what is left.
+	 * The type row a decoy is made from: `FoulWakeDecoy`, ITS OWN ROW in `game/Data/MinionTypes.csv`, from the design
+	 * workbook's Minion Types sheet (`tools/apply_foul_wake_decoy_type_2026_12_19.py`). Ruled by the coordinating
+	 * session, 2026-12-19: anything the player or a log names must say what it is, so a decoy is not made from the
+	 * Effigy's row and named an Effigy. A machine that does not move and deals nothing, tagged `Type.Minion` and
+	 * `Minion.Machine` only: not `Type.Deployable` or `Type.Gadget`, so no gadget, trap or device count (`IsGadget`,
+	 * `DevicesOf`, Counterfire) sees it, and its reserve is asked with its row's tags.
 	 */
 	static const TCHAR* FoulWakeDecoyTypeName;
 
@@ -1339,9 +1344,6 @@ public:
 
 	/** True once this decoy has burst, at its seconds or at its death, so it bursts once. */
 	bool bFoulWakeDecoyHasBurst = false;
-
-	/** The tags a decoy carries and is reserved by: `FoulWakeDecoyTypeName`'s, without `Type.Deployable`, `Type.Gadget`. */
-	static FGameplayTagContainer DecoyTagsFrom(const FGameplayTagContainer& RowTags);
 
 	/**
 	 * Leave Foul Wake's decoy for `Summoner` at `Where`, standing `Seconds` (its burst is its skill's, which removes it):

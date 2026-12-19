@@ -9,6 +9,14 @@ under the owner's delegation. A row that gained one and not the other would make
 a turret that A Second Self skips and the gadget rows miss, or the reverse, with
 no error anywhere. This check keeps the two columns in step in
 `game/Data/MinionTypes.csv`.
+
+ONE EXCEPTION, NAMED: `FoulWakeDecoy`, Foul Wake's decoy (DEM-WND-M-1). The
+coordinating session ruled on 2026-12-19 that it has its own row, kind Machine,
+with no `Type.Deployable` or `Type.Gadget` tag: it is left by a blink rather
+than placed, and no gadget, trap or device count may see it. It was already
+that at play time before its row, made from the Effigy's row with those tags
+taken off in code. A Second Self, which reads the Family, leaves it out as it
+leaves out every machine.
 """
 
 from __future__ import annotations
@@ -33,11 +41,33 @@ def is_deployable(row: dict) -> bool:
     return "Type.Deployable" in [t.strip() for t in row["Tags"].split(",")]
 
 
+#: Machines that are not placed, so not `Type.Deployable`. See the docstring.
+NOT_PLACED = {"FoulWakeDecoy"}
+
+
 def disagreeing(table: list[dict]) -> list[str]:
     """Each row whose Family and Tags disagree, with what each column says."""
     return [f"{r['Name']}: Family {r['Family']!r}, "
             f"{'tagged' if is_deployable(r) else 'not tagged'} Type.Deployable"
-            for r in table if is_machine(r) != is_deployable(r)]
+            for r in table
+            if is_machine(r) != is_deployable(r)
+            and not (r["Name"] in NOT_PLACED and is_machine(r) and not is_deployable(r))]
+
+
+def test_the_exception_is_still_needed_and_only_for_a_machine_not_placed():
+    """An exception that outlives its reason hides a real mismatch: each name in
+    NOT_PLACED is a row of the table, a Machine, and not `Type.Deployable`."""
+    table = {r["Name"]: r for r in rows()}
+    for name in NOT_PLACED:
+        assert name in table, name
+        assert is_machine(table[name]) and not is_deployable(table[name]), name
+
+
+def test_the_exception_does_not_excuse_a_placed_creature():
+    """THE CHECK STILL FAILS for an excepted name in the other direction."""
+    broken = [{"Name": "FoulWakeDecoy", "Family": "Creature", "Tags": "Type.Minion, Type.Deployable"}]
+    assert disagreeing(broken) == [
+        "FoulWakeDecoy: Family 'Creature', tagged Type.Deployable"]
 
 
 def test_family_machine_goes_with_the_deployable_tag():

@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-19 — Demonic skill enchantments, the fifth delivery batch: Break the World opens three bowls in a line, Blood Pyre erupts again instead of leaving a pyre, Foul Wake leaves a decoy that enemies attack, Backswing cuts melee attackers while held, and Martyr's Ember's spend also strikes the nearest other enemy; built in code, workbook rows waiting
+## 2026-12-19 — Demonic skill enchantments, the fifth delivery batch: Break the World opens three bowls in a line, Blood Pyre erupts again instead of leaving a pyre, Foul Wake leaves a decoy that enemies attack, Backswing cuts melee attackers while held, and Martyr's Ember's spend also strikes the nearest other enemy; built in code, with their workbook rows
 
 ### SAID FIRST
 
@@ -39,7 +39,8 @@ reach the nearest other). Set aside as Demonic repeats: Backswing's timed full c
 Quench strike full circles), Vesselstep bringing the army (DEM-STF-M-4; Quarry), Slipstream's after-image (DEM-DAG-P-1;
 Echo).
 
-**The rows.** Every row is one flat effect, scoped by the skill's three tags; the workbook rows wait.
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch8_2026_12_19.py`.
 
 | Pool ID | Sentence, verbatim | Stat | Value |
 |---|---|---|---|
@@ -66,8 +67,12 @@ session chose it.
   it taunts every enemy within 8 metres once a second (`BeginTaunting`, which already refuses bosses and enemies
   immune to taunt), then bursts for 80% weapon damage on every enemy within the skill's 3.5 metres times the area
   multiplier, and is gone. Ruled: it bursts when killed early; the burst radius; it reserves Fervour, released when it
-  bursts or dies. Judgements: 300 health; it is made from the Effigy's minion row with the gadget tags removed, so no
-  count of the player's devices sees it.
+  bursts or dies. Judgements: 300 health, not raised by level. **Its own minion type, `FoulWakeDecoy`**, ruled by the
+  coordinating session on 2026-12-19, because anything the player or a log names must say what it is: it was first
+  made from the Effigy's row with the gadget tags taken off in code, and so was named an Effigy. Its row
+  (`tools/apply_foul_wake_decoy_type_2026_12_19.py`) is the Effigy's but for its name, nothing per level, and its tags,
+  `Type.Minion, Minion.Machine` with no `Type.Deployable` or `Type.Gadget`, so no count of the player's devices sees
+  it. It is the one Machine that is not `Type.Deployable`; `test_a_machine_minion_is_a_deployable.py` names it.
 - **Melee attackers cut while holding (DEM-GS-H-5).** While Backswing is held, each blow that reaches the user in melee
   from a living enemy is answered at once with one hit on that enemy of 30% of the damage the hold has gathered so far,
   and the hold goes on. Ranged blows and damage over time are not answered; a blow a cut provokes is not cut again.

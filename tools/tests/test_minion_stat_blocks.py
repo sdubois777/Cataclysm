@@ -101,12 +101,18 @@ def test_the_table_holds_every_minion_type_a_skill_produces():
 
     AND ONE MACHINE WITH THE DEATH FINISH SLICE A (2026-11-26): the `Effigy`,
     the Death Crossbow's decoy, which its row places.
+
+    AND ONE MORE MACHINE NO SKILL ROW MAKES (2026-12-19): `FoulWakeDecoy`, the
+    decoy Foul Wake's enchantment (DEM-WND-M-1) leaves where its user stood.
+    It was made from the Effigy's row until the coordinating session ruled that
+    day that anything a log names must say what it is.
+    `tools/apply_foul_wake_decoy_type_2026_12_19.py` writes it.
     """
     assert set(minion_rows()) == {"Imp", "Mote", "BoltTurret", "Ballista",
                                   "SpikeTrap", "SkillGadget", "TyrantsMinion",
                                   "Warhound", "SkillTrap", "Shade", "Husk",
                                   "BarrowGuard", "BoneReaper", "SkeletalMage",
-                                  "Wisp", "Effigy"}
+                                  "Wisp", "Effigy", "FoulWakeDecoy"}
 
 
 
@@ -298,14 +304,24 @@ def test_every_minion_carries_its_familys_tag_and_only_its_familys_tag():
         assert not (others & tags), name
 
 
+#: MACHINES THAT ARE NOT PLACED, and why each is not `Type.Deployable`. Foul
+#: Wake's decoy is left by a blink, not placed by a deployable skill, and is
+#: not a gadget, so no gadget, trap or device count may see it: the coordinating
+#: session's ruling of 2026-12-19 that gave it its own row, kind Machine, with no
+#: `Type.Gadget` or `Type.Deployable` tag. `test_a_machine_minion_is_a_deployable.py`
+#: names the same one exception.
+NOT_PLACED = {"FoulWakeDecoy"}
+
+
 def test_a_deployed_machine_does_not_move_and_a_summoned_creature_does():
     """The design says move speed is how the two are told apart without a rule
-    of its own: zero for a deployable, non-zero for a summon."""
+    of its own: zero for a deployable, non-zero for a summon. A machine that is
+    not placed (`NOT_PLACED`) still does not move."""
     for name, row in minion_rows().items():
         speed = float(row["MoveSpeed"])
         if row["Family"] == "Machine":
             assert speed == 0.0, f"{name} is a machine and moves at {speed}"
-            assert "Type.Deployable" in tags_of(row), name
+            assert ("Type.Deployable" in tags_of(row)) == (name not in NOT_PLACED), name
         else:
             assert speed > 0.0, f"{name} is a creature and does not move"
             assert "Type.Summon" in tags_of(row), name
@@ -315,8 +331,9 @@ def test_a_deployed_machine_does_not_move_and_a_summoned_creature_does():
 #: The Effigy, the Death Crossbow's decoy (the Death finish slice A, 2026-11-26):
 #: "Every enemy that comes within 8 meters of it turns on it and attacks it",
 #: and its row in the Crossbow draft gives it a threat of 100 so the nearest
-#: search seeks it; its taunt is what draws.
-DECOYS = {"Effigy"}
+#: search seeks it; its taunt is what draws. And Foul Wake's decoy (DEM-WND-M-1,
+#: 2026-12-19), "every enemy within 8 meters attacks" it, at the Effigy's 100.
+DECOYS = {"Effigy", "FoulWakeDecoy"}
 
 
 def test_a_turret_draws_far_less_attention_than_a_creature():
