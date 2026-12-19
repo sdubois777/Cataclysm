@@ -443,6 +443,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 			return;
 		}
 
+		// NOR ARE HAULS STILL TO COME (Last Toll's skill enchantment, DTH-WHP-U-4, 2026-12-19): `HaulTheNext` ends the use
+		// after the last enemy's turn.
+		if (bHauling)
+		{
+			return;
+		}
+
 		// NOR IS A SWING WHOSE WAVE A ROW SENDS ON (Grim Swath's skill enchantment, DTH-GAX-H-3, 2026-12-14):
 		// `TravelTheWave` ends the use when the wave has travelled its distance.
 		if (bWaveTravelling)
@@ -755,6 +762,110 @@ void UCataclysmStrikeSkill::StopTheRing()
 	}
 	bRingTravelling = false;
 	RingStruck.Reset();
+}
+
+const TCHAR* UCataclysmStrikeSkill::StrikeHaulsOneAtATimeSecondsStat = TEXT("strike_hauls_one_at_a_time_seconds");
+
+float UCataclysmStrikeSkill::HaulsOneAtATimeSeconds() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Last Toll's tag set, so it reaches that skill and no other.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeHaulsOneAtATimeSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmStrikeSkill::BeginTheHauls(const TArray<AActor*>& Caught)
+{
+	UWorld* World = GetWorld();
+	AActor* Self = Avatar();
+	if (!World || !Self)
+	{
+		return;
+	}
+	StopTheHauls();
+
+	// NEAREST THE CASTER FIRST, measured where it stands as the whip cracks.
+	const FVector Feet = Self->GetActorLocation();
+	TArray<AActor*> InTurn = Caught;
+	InTurn.RemoveAll([](const AActor* Enemy) { return !IsValid(Enemy); });
+	InTurn.Sort([&Feet](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Feet) < FVector::DistSquared(B.GetActorLocation(), Feet);
+	});
+	for (AActor* Enemy : InTurn)
+	{
+		HaulQueue.Add(Enemy);
+	}
+	if (HaulQueue.IsEmpty())
+	{
+		return;
+	}
+	HaulsBeganAtSeconds = World->GetTimeSeconds();
+	HaulSeconds = HaulsOneAtATimeSeconds();
+	HaulsMade = 0;
+	bHauling = true;
+	World->GetTimerManager().SetTimer(HaulTimer, this, &UCataclysmStrikeSkill::HaulTheNext, HaulTickSeconds,
+									  /*bLoop=*/true, /*InFirstDelay=*/HaulTickSeconds);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' hauls %d enemies one at a time over %.1f seconds."), *SkillName,
+		   HaulQueue.Num(), HaulSeconds);
+}
+
+void UCataclysmStrikeSkill::HaulTheNext()
+{
+	UWorld* World = GetWorld();
+	AActor* Self = Avatar();
+	if (!World || !Self || !bHauling || !IsActive())
+	{
+		StopTheHauls();
+		return;
+	}
+
+	// HOW MANY TURNS HAVE COME, from the world's clock, so a late look strikes every enemy whose turn passed meanwhile:
+	// the first at `HaulSeconds / caught`, the last at `HaulSeconds`.
+	const int32 Caught = HaulQueue.Num();
+	const double Elapsed = World->GetTimeSeconds() - HaulsBeganAtSeconds;
+	const int32 Due = HaulSeconds > 0.0f
+		? FMath::Clamp(FMath::FloorToInt(static_cast<float>(Elapsed) * Caught / HaulSeconds + KINDA_SMALL_NUMBER), 0,
+					   Caught)
+		: Caught;
+	while (bHauling && HaulsMade < Due)
+	{
+		AActor* Enemy = HaulQueue[HaulsMade].Get();
+		++HaulsMade;
+		// ONE DEAD BEFORE ITS TURN IS PASSED OVER; every other is struck where it stands, the pull its blow carries
+		// bringing it to the caster's feet unless the pull refuses or shortens.
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		// THE SWING'S OWN BLOW AND WHAT IT CARRIES, on this enemy alone, as the ring strikes what its edge reaches.
+		TGuardValue<bool> ForTheHauls(bStrikingForTheHauls, true);
+		const TArray<AActor*> One = {Enemy};
+		const TArray<AActor*> Consumed = ConsumeBurnFrom(One);
+		HitScaledSharingWithAllies(One, Consumed, TArray<AActor*>());
+		IgniteAroundConsumed(Consumed);
+		if (IsValid(Enemy) && BlowLandedOn(Enemy))
+		{
+			ApplyNamedEffectsTo(Enemy);
+		}
+	}
+
+	// A BLOW ABOVE MAY HAVE ENDED THE USE; then `EndAbility` has stopped the hauls already.
+	if (bHauling && HaulsMade >= Caught)
+	{
+		StopTheHauls();
+		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(), true, false);
+	}
+}
+
+void UCataclysmStrikeSkill::StopTheHauls()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(HaulTimer);
+	}
+	bHauling = false;
+	HaulQueue.Reset();
 }
 
 const TCHAR* UCataclysmStrikeSkill::SlamOpensBowlsInALineStat = TEXT("slam_opens_bowls_in_a_line");
@@ -1821,6 +1932,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 		Targets.Add(MinionsTarget);
 		UE_LOG(LogCataclysm, Log, TEXT("'%s' is dealt by %s at %s."), *SkillName, *GetNameSafe(DealingMinion),
 			   *GetNameSafe(MinionsTarget));
+	}
+
+	// AND A SWING A ROW HAULS ONE AT A TIME STRIKES NOBODY NOW: each enemy it caught is struck in turn, nearest first,
+	// over the row's seconds (Last Toll's skill enchantment, DTH-WHP-U-4, 2026-12-19). See
+	// `StrikeHaulsOneAtATimeSecondsStat`. A swing that caught nobody swings as usual.
+	if (!bStrikingForTheHauls && !bDealtByMinion && !Targets.IsEmpty() && HaulsOneAtATimeSeconds() > 0.0f)
+	{
+		BeginTheHauls(Targets);
+		if (bHauling)
+		{
+			++SwingsMade;
+			return 0;
+		}
 	}
 
 	const float RearCm = RearReachCm();
@@ -2902,6 +3026,9 @@ void UCataclysmStrikeSkill::EndAbility(
 	// accepted 2026-12-14).
 	StopTheRing();
 
+	// AND SO DO HAULS STILL TO COME (`StrikeHaulsOneAtATimeSecondsStat`, 2026-12-19). Those already struck stay struck.
+	StopTheHauls();
+
 	// AND SO DOES A WAVE (`StrikeWaveMetresStat`, 2026-12-14).
 	StopTheWave();
 
@@ -2954,8 +3081,9 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 	}
 
 	// NOR A USE WHOSE RING IS ALREADY OUT (`StrikeRollsOutAsARingStat`, 2026-12-14), NOR ONE WHOSE WAVE IS
-	// (`StrikeWaveMetresStat`, 2026-12-14), NOR ONE WHOSE BOWLS ARE OPENING (`SlamOpensBowlsInALineStat`, 2026-12-19).
-	if (bRingTravelling || bWaveTravelling || bBowlsOpening)
+	// (`StrikeWaveMetresStat`, 2026-12-14), NOR ONE WHOSE BOWLS ARE OPENING (`SlamOpensBowlsInALineStat`, 2026-12-19),
+	// NOR ONE HAULING ITS CATCH (`StrikeHaulsOneAtATimeSecondsStat`, 2026-12-19).
+	if (bRingTravelling || bWaveTravelling || bBowlsOpening || bHauling)
 	{
 		return false;
 	}

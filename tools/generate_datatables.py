@@ -17435,6 +17435,9 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "movement_arrival_brings_a_minion": CodeBuiltStat(exactly=1.0),
     "summon_charges_farthest_within_metres": CodeBuiltStat(above=0.0),
     "summon_passes_through_enemies": CodeBuiltStat(exactly=1.0),
+    # The Death delivery batch 5, 2026-12-19 (DTH-WHP-U-4, DTH-FST-H-1).
+    "strike_hauls_one_at_a_time_seconds": CodeBuiltStat(above=0.0),
+    "burst_opens_the_wound": CodeBuiltStat(exactly=1.0),
     # War delivery batch 3, 2026-12-19 (WAR-DAG-M-6, WAR-SPR-U-6, WAR-AXE-P-6, WAR-GAX-U-5, WAR-XB-P-4).
     "movement_traps_beside_passed_enemies": CodeBuiltStat(above=0.0),
     "deployable_press_again_recalls": CodeBuiltStat(exactly=1.0),

@@ -5,6 +5,7 @@
 // The killing blow's record, read by `GoreFromDying` as `UCataclysmKillFervour::PayForTheKillingBlow` reads it.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAilments.h"
+#include "AbilitySystem/CataclysmChanceRolls.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -82,6 +83,49 @@ const UCataclysmSkillTemplate* UCataclysmWoundBurst::WoundThatBursts(const AActo
 	return nullptr;
 }
 
+const TCHAR* UCataclysmWoundBurst::BurstOpensTheWoundStat = TEXT("burst_opens_the_wound");
+
+bool UCataclysmWoundBurst::OpensTheWound(const UCataclysmSkillTemplate* Skill)
+{
+	// ASKED OF THE CASTER WITH THE SKILL'S OWN TAGS: the row names Gravetouch's tag set, so it reaches that skill alone.
+	const UCataclysmAbilitySystemComponent* Mine = Skill
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Skill->GetAvatarActorFromActorInfo()))
+		: nullptr;
+	return Mine && Mine->StatForSkill(FName(BurstOpensTheWoundStat), Skill->SkillTags, 0.0f) > 0.0f;
+}
+
+namespace CataclysmWoundBurstLaying
+{
+	/**
+	 * Lay `Skill`'s wound on `Near` as its caster would lay it now (`BurstOpensTheWoundStat`): the ailment its current
+	 * rows name, at their magnitude and chance, in the caster's name and the skill's. Answers whether it was laid.
+	 */
+	bool LayTheWoundOn(AActor* Caster, AActor* Near, const UCataclysmSkillTemplate* Skill,
+					   const FCataclysmSkillShapeParams& Rows)
+	{
+		// A BURST IS NEVER A CRITICAL STRIKE, so "Non-critical hits cannot inflict ailments" (D2-4) refuses it.
+		if (!CataclysmChanceRolls::HitMayInflictAilments(Caster, /*bCritical=*/false))
+		{
+			return false;
+		}
+		const FCataclysmAilmentKind* Kind = UCataclysmAilments::KindNamedInASkillRow(Rows.Ailment);
+		if (!Kind)
+		{
+			return false;
+		}
+		// A BLEED STILL NEEDS HEALTH TO REACH, as a stated bleed does; no blow's figure yet, so the shield answers.
+		if (UCataclysmAilments::IsBleed(*Kind) && !UCataclysmAilments::BlowCanCarryABleed(Near, /*DealtToHealth=*/-1.0f))
+		{
+			return false;
+		}
+		if (!UCataclysmSkillTemplate::StatedAilmentChanceLands(Rows.AilmentChancePercent, Caster))
+		{
+			return false;
+		}
+		return UCataclysmAilments::Apply(Caster, Near, *Kind, FMath::Max(0.0f, Rows.AilmentMagnitude), Skill);
+	}
+}
+
 int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 {
 	if (!IsValid(Dying))
@@ -134,13 +178,20 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 	Delivery.bIsConsequenceOfADeath = true;
 	Delivery.Skill = Skill;
 
+	// AND THE WOUND OPENED ON EACH, FIRST, when a row says so (DTH-FST-H-1, 2026-12-19): see `BurstOpensTheWoundStat`.
+	const bool bOpensTheWound = OpensTheWound(Skill);
 	int32 Struck = 0;
+	int32 Opened = 0;
 	for (AActor* Near : Caught)
 	{
 		// ASKED AGAIN, because a blow earlier in this loop may have killed it through a chain.
 		if (!IsValid(Near) || UCataclysmSkillEffects::IsDead(Near))
 		{
 			continue;
+		}
+		if (bOpensTheWound && CataclysmWoundBurstLaying::LayTheWoundOn(Caster, Near, Skill, Rows))
+		{
+			++Opened;
 		}
 		if (UCataclysmSkillEffects::ApplyDirectDamage(Caster, Near, Damage, Delivery))
 		{
@@ -150,9 +201,9 @@ int32 UCataclysmWoundBurst::BurstFromDying(AActor* Dying)
 
 	UE_LOG(LogCataclysm, Display,
 		TEXT("%s died while %s's wound still ran on it and burst for %.0f, %.1f%% of its %.0f maximum health, striking "
-			 "%d within %.1f m."),
+			 "%d within %.1f m and opening the wound on %d."),
 		*GetNameSafe(Dying), *Skill->SkillName, Damage, Rows.BurstPercentOfMaximumHealth, Maximum, Struck,
-		Rows.OnDeathRangeCm / 100.0f);
+		Rows.OnDeathRangeCm / 100.0f, Opened);
 	return Struck;
 }
 

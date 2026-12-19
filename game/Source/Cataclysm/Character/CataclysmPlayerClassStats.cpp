@@ -1171,6 +1171,16 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		//   UCataclysmSummonSkill::PassesThroughEnemiesWithRows: "Shades of your Wailing Host pass through enemies,
 		//   striking each one they pass, instead of stopping at one" (DTH-GS-S-5).
 		TEXT("summon_passes_through_enemies"),
+		// THE DEATH DELIVERY BATCH 5, accepted by the coordinating session 2026-12-19, each read with the skill's tags and
+		// neither with a gameplay attribute or a base:
+		// - the seconds over which a strike takes the enemies it caught one at a time, nearest first, read by
+		//   UCataclysmStrikeSkill::HaulsOneAtATimeSeconds: "Your Last Toll drags the enemies it catches one at a time,
+		//   nearest first, over 2 seconds, striking each for 350% as it reaches your feet" (DTH-WHP-U-4);
+		TEXT("strike_hauls_one_at_a_time_seconds"),
+		// - above nought, a wound's burst opens the same wound on every enemy it strikes, read by
+		//   UCataclysmWoundBurst::OpensTheWound: "Gravetouch's burst opens the same wound on every enemy it hits, so one
+		//   burst can set off the next" (DTH-FST-H-1).
+		TEXT("burst_opens_the_wound"),
 		// How long an enemy is pinned when a summoned minion rises at its feet, in seconds, read by
 		// UCataclysmSummonSkill::RisesAtEnemiesPinSeconds as the use raises, with the skill's tags: "Shallow Graves' husks
 		// rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second" (DTH-GAX-S-3, accepted
