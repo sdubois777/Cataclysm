@@ -67,6 +67,10 @@ Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 mer
   02f0da2f5 and stay as measured. The only file both it and this slice change is this one, the merge's one conflict,
   resolved as development's file with this entry first. The 286 Python files that read what it brought:
   `5866 passed, 6 skipped`; JUnit tests=5872, failures=0, errors=0, skipped=6.
+- Development 427b6963a (#3430, the Cataclysm bosses at tier 1) merged after that, as edecc81b4. It adds no Unreal
+  test (development's whole run is 7846) and was not compiled or run on this branch. The only file both it and this
+  slice change is this one, the merge's one conflict, resolved the same way. The 397 Python files that read what it
+  brought: `7425 passed, 9 skipped`; JUnit tests=7434, failures=0, errors=0, skipped=9.
 - `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
 - Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
   `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
