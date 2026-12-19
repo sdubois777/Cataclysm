@@ -104,23 +104,37 @@ namespace CataclysmTouchOffBurstsTest
 		return System && Burn.IsValid() && System->HasMatchingGameplayTag(Burn);
 	}
 
-	/** `can_shotgun` on `Who`, scoped by Touch Off's three tags. No base. */
-	void CarryShotgun(const AActor* Who)
+	/**
+	 * `can_shotgun` 1 on `Who` with `bShotgun`, and Touch Off's cone row (`consume_spread_cone_metres` 6, DEM-SW-S-6)
+	 * with `bCone`, each scoped by Touch Off's three tags, set together because a second set replaces the first. No base.
+	 */
+	void CarryRows(const AActor* Who, bool bShotgun, bool bCone)
 	{
 		UCataclysmAbilitySystemComponent* System = SystemOf(Who);
-		if (!System)
+		if (!System || (!bShotgun && !bCone))
 		{
 			return;
 		}
 		TMap<FName, FCataclysmStatInputs> Inputs;
-		FCataclysmStatModifier Row;
-		Row.Bucket = ECataclysmStatBucket::Flat;
-		Row.Source = ECataclysmModifierSource::Enchantment;
-		Row.Value = 1.0f;
-		Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TouchOffRowTags);
-		FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmSkillTemplate::CanShotgunStat));
-		Line.Base = 0.0f;
-		Line.Modifiers.Add(Row);
+		const auto Add = [&Inputs](const TCHAR* Stat, float Value)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = Value;
+			Row.RequiredTags = UCataclysmSkillShapes::TagsFromCell(TouchOffRowTags);
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+			Line.Base = 0.0f;
+			Line.Modifiers.Add(Row);
+		};
+		if (bShotgun)
+		{
+			Add(UCataclysmSkillTemplate::CanShotgunStat, 1.0f);
+		}
+		if (bCone)
+		{
+			Add(UCataclysmSkillTemplate::ConsumeSpreadConeMetresStat, 6.0f);
+		}
 		System->SetStatInputs(MoveTemp(Inputs));
 	}
 
@@ -206,10 +220,10 @@ namespace CataclysmTouchOffBurstsTest
 	/**
 	 * One Touch Off from `Origin`, its row read from the table, with `Enemies` placed and those marked burning set alight
 	 * by the user first. With `bShotgun` the user carries `can_shotgun` for Touch Off; with `bAshenEdge` it holds Ashen
-	 * Edge, used first. `Name` heads the line the lane logs.
+	 * Edge, used first; with `bCone` it carries Touch Off's cone row. `Name` heads the line the lane logs.
 	 */
 	FLane TouchOff(FAutomationTestBase& Test, UWorld* World, const FVector& Origin, TArray<FEnemy>& Enemies, bool bShotgun,
-				   bool bAshenEdge, const TCHAR* Name)
+				   bool bAshenEdge, const TCHAR* Name, bool bCone = false)
 	{
 		FLane Out;
 		const FCataclysmWeaponSkillRow* Row = TouchOffRow(Test);
@@ -226,10 +240,7 @@ namespace CataclysmTouchOffBurstsTest
 				return Out;
 			}
 		}
-		if (bShotgun)
-		{
-			CarryShotgun(User);
-		}
+		CarryRows(User, bShotgun, bCone);
 		if (bAshenEdge)
 		{
 			UCataclysmSelfBuffSkill* Edge = Grant<UCataclysmSelfBuffSkill>(
@@ -437,3 +448,104 @@ bool FCataclysmTouchOffAshenEdgeTest::RunTest(const FString&)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTouchOffConeStrikesTest,
+	"Cataclysm.TouchOffBursts.WithTheConeRowABurstStrikesFiveMetresBeyondAt150AndNothingOnTheUsersSide",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Touch Off's cone row (DEM-SW-S-6, `consume_spread_cone_metres` 6): "each one fires a 6 meter cone pointing away from
+ * you instead of a 3 meter circle". A burning enemy 6.5 m out; one not burning 5 m beyond it, outside a 3 m circle and
+ * inside the 6 m cone; one not burning 2 m on the user's side of it, inside a 3 m circle and outside the cone. The burst
+ * strikes the burning enemy and the one beyond at the Special slot's 150% and sets the one beyond alight; the one on the
+ * user's side takes nothing and stays unlit, so the burst's damage and its fire both follow the cone.
+ */
+bool FCataclysmTouchOffConeStrikesTest::RunTest(const FString&)
+{
+	using namespace CataclysmTouchOffBurstsTest;
+	UWorld* World = MakeWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	TArray<FEnemy> Enemies;
+	Enemies.Add({FVector(6.5f * M, 0.0f, 0.0f), /*bBurning=*/true});
+	Enemies.Add({FVector(11.5f * M, 0.0f, 0.0f), /*bBurning=*/false});
+	Enemies.Add({FVector(4.5f * M, 0.0f, 0.0f), /*bBurning=*/false});
+	const FLane Lane = TouchOff(*this, World, FVector::ZeroVector, Enemies, /*bShotgun=*/false, /*bAshenEdge=*/false,
+								TEXT("CONE"), /*bCone=*/true);
+	if (!Lane.bRan)
+	{
+		return false;
+	}
+	const FEnemy& Burning = Enemies[0];
+	const FEnemy& Beyond = Enemies[1];
+	const FEnemy& UsersSide = Enemies[2];
+
+	TestEqual(TEXT("two burst blows: the burning enemy's own and the one 5 m beyond it"), Lane.BurstBlows, 2);
+	TestEqual(TEXT("the burning enemy takes its own burst, at 150%"), Burning.Lost, 150.0f, 0.5f);
+	TestEqual(TEXT("THE ENEMY 5 M BEYOND, OUTSIDE A 3 M CIRCLE, TAKES THE CONE'S BURST AT 150%"), Beyond.Lost, 150.0f,
+			  0.5f);
+	TestEqual(TEXT("in one blow"), Beyond.Blows, 1u);
+	TestTrue(TEXT("and the cone's burst sets it alight"), Beyond.bAlightAfter);
+	TestEqual(TEXT("THE ENEMY 2 M ON THE USER'S SIDE, INSIDE A 3 M CIRCLE, TAKES NOTHING"), UsersSide.Lost, 0.0f, 0.01f);
+	TestEqual(TEXT("and no blow resolves on it"), UsersSide.Blows, 0u);
+	TestFalse(TEXT("and it is not set alight"), UsersSide.bAlightAfter);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTouchOffConeOnceEachTest,
+	"Cataclysm.TouchOffBursts.WithTheConeRowAnEnemyInTwoConesTakesOneUnlessTheSkillCanShotgun",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the cone row, two burning enemies at 4 m and 5 m in a line from the user, and one not burning at 8 m. The first
+ * one's cone reaches all three; the second's reaches itself and the one at 8 m, not the first, which is behind it.
+ * Without the shotgun stat each takes one burst, three blows; with it, five blows: one on the first and two on each of
+ * the others, in its own lane.
+ */
+bool FCataclysmTouchOffConeOnceEachTest::RunTest(const FString&)
+{
+	using namespace CataclysmTouchOffBurstsTest;
+	UWorld* World = MakeWorld(*this);
+	if (!World)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const auto Three = []()
+	{
+		TArray<FEnemy> Enemies;
+		Enemies.Add({FVector(4.0f * M, 0.0f, 0.0f), /*bBurning=*/true});
+		Enemies.Add({FVector(5.0f * M, 0.0f, 0.0f), /*bBurning=*/true});
+		Enemies.Add({FVector(8.0f * M, 0.0f, 0.0f), /*bBurning=*/false});
+		return Enemies;
+	};
+	TArray<FEnemy> Once = Three();
+	TArray<FEnemy> Shotgun = Three();
+	const FLane OnceLane = TouchOff(*this, World, FVector::ZeroVector, Once, /*bShotgun=*/false, /*bAshenEdge=*/false,
+									TEXT("CONE, ONE BURST EACH"), /*bCone=*/true);
+	const FLane ShotgunLane = TouchOff(*this, World, FVector(0.0f, LaneApart, 0.0f), Shotgun, /*bShotgun=*/true,
+									   /*bAshenEdge=*/false, TEXT("CONE, SHOTGUN"), /*bCone=*/true);
+	if (!OnceLane.bRan || !ShotgunLane.bRan)
+	{
+		return false;
+	}
+
+	TestEqual(TEXT("WITHOUT THE SHOTGUN STAT, THREE BURST BLOWS, ONE ON EACH"), OnceLane.BurstBlows, 3);
+	for (const FEnemy& Each : Once)
+	{
+		TestEqual(TEXT("without the shotgun stat each takes one burst, 150"), Each.Lost, 150.0f, 0.5f);
+		TestEqual(TEXT("in one blow"), Each.Blows, 1u);
+	}
+	TestEqual(TEXT("with the shotgun stat, five burst blows"), ShotgunLane.BurstBlows, 5);
+	TestEqual(TEXT("the first, behind the second's cone, takes one, 150"), Shotgun[0].Lost, 150.0f, 0.5f);
+	TestEqual(TEXT("the second, in both cones, takes both, 300"), Shotgun[1].Lost, 300.0f, 1.0f);
+	TestEqual(TEXT("the one at 8 m, in both cones, takes both, 300"), Shotgun[2].Lost, 300.0f, 1.0f);
+	return true;
+}

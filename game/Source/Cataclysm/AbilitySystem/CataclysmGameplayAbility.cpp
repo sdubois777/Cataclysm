@@ -489,7 +489,18 @@ float UCataclysmGameplayAbility::FervourCostFor(
 float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const
 {
 	EnsureSlotNumbersLoaded();
-	if (SlotManaReserved <= 0.0f)
+	// THE AURA SLOT'S FIGURE FOR A SKILL A ROW HOLDS AS AN AURA, whatever slot it was designed for: Burning Wrath's skill
+	// enchantment, DEM-GAX-P-5, ruled by the coordinating session 2026-12-19, "Burning Wrath reserves the Aura slot's
+	// figure". Asked here, where every reservation is priced, so a reprice (`RepriceAuraReservations`) keeps it rather
+	// than asking the Support slot's nought. Read from the slot table, as the slot's own figure is.
+	float SlotFigure = SlotManaReserved;
+	if (ReservesAsAnAura(AbilitySystem))
+	{
+		const FCataclysmSkillSlotNumbers AuraSlot =
+			UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Aura);
+		SlotFigure = AuraSlot.bFound ? AuraSlot.ManaReserved : 0.0f;
+	}
+	if (SlotFigure <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -497,7 +508,7 @@ float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponen
 	// Fervour reserve takes its level's factor before `ReserveFor`. The doubling is one for every skill not designed
 	// for the Ultimate slot, which is every toggled aura (the 2026-10-25 ruling Q7 keeps a skill's designed numbers on
 	// any key).
-	const float Stated = SlotManaReserved * static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this))
+	const float Stated = SlotFigure * static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this))
 		* UltimateCostDoublingFactor(AbilitySystem);
 	return UCataclysmCommand::ManaReserveFor(AbilitySystem, Stated, SkillTagsForStats());
 }

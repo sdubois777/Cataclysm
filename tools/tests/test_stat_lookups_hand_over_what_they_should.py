@@ -855,6 +855,33 @@ INVENTORY = {
         "whether marking a quarry brings the caster's creatures to it "
         "(Quarry's skill enchantment, DEM-STF-P-1, 2026-12-18), asked with "
         "the debuff's tags as it lays its marks, which is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(ConsumeSpreadConeMetresStat), SkillTags, 0.0f'):
+        "how long a consume burst's cone is (Touch Off's skill enchantment, "
+        "DEM-SW-S-6, 2026-12-19), asked with the skill's tags as the burst's "
+        "area is chosen, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(RearHitMovesBehindNextMetresStat), SkillTags, 0.0f'):
+        "how far a stab from behind moves its user to the next enemy "
+        "(Emberpierce's skill enchantment, DEM-DAG-H-2, 2026-12-19), asked "
+        "with the skill's tags after the swing's blows have resolved, and the "
+        "move is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(FlickerArrivesNearestAimStat), SkillTags, 0.0f'):
+        "whether a flicker's arrival goes to the enemy nearest the aim "
+        "(Everywhere at Once's skill enchantment, DEM-DAG-U-1, 2026-12-19), "
+        "asked with the skill's tags as the arrival chooses where to go, "
+        "before its blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffHeldAsAuraStat), SkillTags, 0.0f'):
+        "whether a self buff is held as an aura (Burning Wrath's skill "
+        "enchantment, DEM-GAX-P-5, 2026-12-19), asked with the buff's tags "
+        "at its cost, cooldown, activation and reservation, never at a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ThrallIgnoredByOldPackSecondsStat), SkillTags, 0.0f'):
+        "how long a thrall's old pack leaves it alone (Subjugate's skill "
+        "enchantment, DEM-STF-U-5, 2026-12-19), asked with the skill's tags "
+        "at the take, after the blow has resolved",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SlamOpensBowlsInALineStat), SkillTags, 0.0f'):
         "how many bowls a slam opens in a line ahead (Break the World's skill "
