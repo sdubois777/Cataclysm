@@ -13159,6 +13159,92 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * THE DEATH DELIVERY BATCH 3's six stats, accepted by the coordinating session 2026-12-19, each read with the skill's
+	 * tags: nought with nothing granted, the row's figure when granted on a line requiring the skill's slot, nought once
+	 * the skill is retagged off that slot. What each row does is `Cataclysm.GraveCalls.`'s.
+	 */
+	template <typename TSkill, typename TRead>
+	void ProbeDeathBatchThreeStat(FAutomationTestBase& Test, ECataclysmAbilitySlot Slot, const TCHAR* Params,
+								  const TCHAR* TagsWithSlot, const TCHAR* TagsWithoutSlot, const TCHAR* SlotTag,
+								  const TCHAR* Stat, float Granted, float Expected, TRead Read)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		TSkill* Skill = ImpSnareReapingSkillOn<TSkill>(Holder, Slot, Params, TagsWithSlot);
+		if (!Test.TestNotNull(TEXT("a skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: nought"), Read(*Skill), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, Stat, Granted, SlotTag);
+		Test.TestEqual(FString::Printf(TEXT("%s is read: %.0f granted gives %.0f"), Stat, Granted, Expected),
+					   Read(*Skill), Expected, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TagsWithoutSlot);
+		Test.TestEqual(TEXT("and the same skill retagged off its slot gives nought"), Read(*Skill), 0.0f, 0.01f);
+	}
+
+	void ProbeDebuffSignedOnWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmDebuffSkill>(
+			Test, ECataclysmAbilitySlot::Special, TEXT("Range=15; Radius=1.5; MaxTargets=1; Effect=Cripple; EffectDuration=5"),
+			TEXT("Type.Debuff, Slot.Special"), TEXT("Type.Debuff"), TEXT("Slot.Special"),
+			UCataclysmDebuffSkill::DebuffSignedOnWithinMetresStat, 4.0f, 400.0f,
+			[](const UCataclysmDebuffSkill& Skill) { return Skill.SignedOnWithinCm(); });
+	}
+
+	void ProbeBuffSetOnEnemyWithinMetres(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmSelfBuffSkill>(
+			Test, ECataclysmAbilitySlot::Support, TEXT("Duration=6; Ailment=Poison; EveryBlow=1"),
+			TEXT("Type.Buff, Slot.Support"), TEXT("Type.Buff"), TEXT("Slot.Support"),
+			UCataclysmSelfBuffSkill::BuffSetOnEnemyWithinMetresStat, 8.0f, 800.0f,
+			[](const UCataclysmSelfBuffSkill& Skill) { return Skill.SetOnEnemyCmWithRows(); });
+	}
+
+	void ProbeBlowsThrowInsteadOfDragMetres(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmSelfBuffSkill>(
+			Test, ECataclysmAbilitySlot::Support, TEXT("Duration=6; ForcedMovement=Pull; ForcedMovementDistance=1; EveryBlow=1"),
+			TEXT("Type.Buff, Slot.Support"), TEXT("Type.Buff"), TEXT("Slot.Support"),
+			UCataclysmSelfBuffSkill::BlowsThrowInsteadOfDragMetresStat, 1.0f, 100.0f,
+			[](const UCataclysmSelfBuffSkill& Skill) { return Skill.ThrowsInsteadOfDragCmWithRows(); });
+	}
+
+	void ProbeThrownIntoWallDamagePercent(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmSelfBuffSkill>(
+			Test, ECataclysmAbilitySlot::Support, TEXT("Duration=6; ForcedMovement=Pull; ForcedMovementDistance=1; EveryBlow=1"),
+			TEXT("Type.Buff, Slot.Support"), TEXT("Type.Buff"), TEXT("Slot.Support"),
+			UCataclysmSelfBuffSkill::ThrownIntoWallDamagePercentStat, 100.0f, 100.0f,
+			[](const UCataclysmSelfBuffSkill& Skill) { return Skill.ThrownIntoWallPercentWithRows(); });
+	}
+
+	void ProbeSummonReleasedByYourHits(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmSummonSkill>(
+			Test, ECataclysmAbilitySlot::Special,
+			TEXT("Range=12; Radius=3; Count=1; Duration=4; Interval=0.5; MaxActive=8; Minions=Wisp:1; CollapseBursts=1"),
+			TEXT("Type.Summon, Slot.Special"), TEXT("Type.Summon"), TEXT("Slot.Special"),
+			UCataclysmSummonSkill::SummonReleasedByYourHitsStat, 1.0f, 1.0f,
+			[](const UCataclysmSummonSkill& Skill) { return Skill.ReleasedByYourHitsWithRows() ? 1.0f : 0.0f; });
+	}
+
+	void ProbeAuraBecomesOneCall(FAutomationTestBase& Test)
+	{
+		ProbeDeathBatchThreeStat<UCataclysmAuraSkill>(
+			Test, ECataclysmAbilitySlot::Support,
+			TEXT("Radius=8; Duration=8; Interval=1; Effect=Cripple; EffectMagnitude=20; AllyIncreasedDamage=25"),
+			TEXT("Type.AOE.Aura, Slot.Support"), TEXT("Type.AOE.Aura"), TEXT("Slot.Support"),
+			UCataclysmAuraSkill::AuraBecomesOneCallStat, 1.0f, 1.0f,
+			[](const UCataclysmAuraSkill& Skill) { return Skill.BecomesOneCallWithRows() ? 1.0f : 0.0f; });
+	}
+
+	/**
 	 * `summon_rises_at_enemies_pin_seconds`, read by `UCataclysmSummonSkill::RisesAtEnemiesPinSeconds` with the skill's
 	 * tags as the use raises. Shallow Graves' skill enchantment, DTH-GAX-S-3, accepted 2026-12-18. Nought with nothing
 	 * granted; granted 1 on a line requiring `Slot.Special`, 1; nought once retagged off that slot. Where the minions rise
@@ -21906,6 +21992,12 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_leaps_metres"), &ProbeBuffLeapsMetres},
 			{TEXT("strike_throws_beyond_reach_metres"), &ProbeStrikeThrowsBeyondReachMetres},
 			{TEXT("debuff_ties_to_nearest_metres"), &ProbeDebuffTiesToNearestMetres},
+			{TEXT("debuff_signed_on_within_metres"), &ProbeDebuffSignedOnWithinMetres},
+			{TEXT("buff_set_on_enemy_within_metres"), &ProbeBuffSetOnEnemyWithinMetres},
+			{TEXT("blows_throw_instead_of_drag_metres"), &ProbeBlowsThrowInsteadOfDragMetres},
+			{TEXT("thrown_into_wall_damage_percent"), &ProbeThrownIntoWallDamagePercent},
+			{TEXT("summon_released_by_your_hits"), &ProbeSummonReleasedByYourHits},
+			{TEXT("aura_becomes_one_call"), &ProbeAuraBecomesOneCall},
 			{TEXT("summon_rises_at_enemies_pin_seconds"), &ProbeSummonRisesAtEnemiesPinSeconds},
 			{TEXT("charge_rebounds_metres"), &ProbeChargeReboundsMetres},
 			{TEXT("deployable_shoots_weapon_percent"), &ProbeDeployableShootsWeaponPercent},

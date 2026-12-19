@@ -2860,6 +2860,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BlowsLaidOn = 0;
 
+	/** How many of those blows threw what they hit instead of dragging it (Death Grip, DTH-WHP-P-6). Read by tests. */
+	int32 ThrowsMade = 0;
+
 	/**
 	 * Answer one of the holder's critical strikes, for a row stating `StrikesOnCritical=1`: strike again for the row's
 	 * Damage Percent. Issue #2885, the Death Crossbow draft's C2, slice DS5: the Crossbow's Carrion Crows, "Each time you
@@ -3318,6 +3321,9 @@ private:
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
 	void LeaveTrapsInARing();
 
+	/** Set this use's buff on the enemy a row of `BuffSetOnEnemyWithinMetresStat` picks, if one stands in reach. */
+	void SetOnTheAimedEnemy();
+
 public:
 	/**
 	 * `buff_ring_on_aimed_enemy_metres`: "Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest
@@ -3352,6 +3358,52 @@ public:
 	/** Where this use's caster stood before and after its leap; equal when it did not leap. Read by tests. */
 	FVector LeaptFromThisCast = FVector::ZeroVector;
 	FVector LeaptToThisCast = FVector::ZeroVector;
+
+	/**
+	 * `buff_set_on_enemy_within_metres`: "Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds
+	 * every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it" (Hemlock's
+	 * skill enchantment, DTH-FST-P-3, accepted by the coordinating session 2026-12-19). Flat metres, asked with the
+	 * skill's tags. Above nought, and for a buff that lays a stated ailment with every blow (`Ailment` with `EveryBlow`),
+	 * the cast picks the enemy within that many metres of where it is cast that stands nearest the aim, as Death by a
+	 * Thousand Cuts' ring picks (`RingOnAimedEnemyCmWithRows`). That enemy holds the buff for as long as it lasts instead
+	 * of the caster: every blow that lands on it, from any striker, rolls a 100% chance of the stated ailment, the
+	 * striker's ailment from that blow (`UCataclysmAilments::AddChancesSetOn`), and the caster's own blows lay nothing
+	 * of the buff's. With no enemy within reach the buff is the caster's, as it is without the row. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* BuffSetOnEnemyWithinMetresStat;
+
+	/** What `BuffSetOnEnemyWithinMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float SetOnEnemyCmWithRows() const;
+
+	/** The enemy this use's buff was set on; null when it is the caster's. Read by tests. */
+	TWeakObjectPtr<AActor> SetOnEnemyThisCast;
+
+	/**
+	 * `blows_throw_instead_of_drag_metres`: "While Death Grip lasts, your blows throw what they hit 1 meter away instead,
+	 * each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or
+	 * obstacle takes 100% weapon damage" (Death Grip's skill enchantment, DTH-WHP-P-6, accepted by the coordinating
+	 * session 2026-12-19), with `ThrownIntoWallDamagePercentStat` on the same row. Flat metres, asked with the skill's
+	 * tags. Above nought, a buff whose blows pull or drag what they hit knocks it back that far from the holder instead
+	 * (`UCataclysmSkillEffects::ApplyKnockback`), through the same displacement rule every pull meets, so a throw within
+	 * five seconds of the last on the same enemy goes half as far. The buff's holds, a knockdown or a pin a row adds,
+	 * are laid as before (`ApplyForcedMovementTo` with its displacements replaced). No gameplay attribute.
+	 */
+	static const TCHAR* BlowsThrowInsteadOfDragMetresStat;
+
+	/**
+	 * `thrown_into_wall_damage_percent`: the impact of the same row. Flat per cent of weapon damage, asked with the
+	 * skill's tags. A throw that something solid stops short, "a wall, a pillar, another body that blocks, or ground
+	 * rising too steeply", strikes the thrown enemy once for it, as Haymaker's impact strikes (`StrikeTheWallImpact`):
+	 * through `ApplyHit`, so the impact is not a landed blow and throws nothing again. No gameplay attribute.
+	 */
+	static const TCHAR* ThrownIntoWallDamagePercentStat;
+
+	/** What `BlowsThrowInsteadOfDragMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float ThrowsInsteadOfDragCmWithRows() const;
+
+	/** What `ThrownIntoWallDamagePercentStat` comes to for this skill: nought with no row. */
+	float ThrownIntoWallPercentWithRows() const;
 
 	/**
 	 * `buff_press_again_blow_percent_per_second`: "Battle Rage can be used again while it runs: doing so ends it with one
@@ -5618,6 +5670,28 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BurstAtCollapse = 0;
 
+	/**
+	 * `summon_released_by_your_hits`: "Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each
+	 * of your hits lets a wisp out at the enemy struck, up to 8" (Grave Mouth's skill enchantment, DTH-STF-S-6, accepted
+	 * by the coordinating session 2026-12-19). Flat, above nought meaning held, asked with the skill's tags. With it, a
+	 * summon that spawns over time (`Interval` with `Duration`) spawns nothing on its timer and opens no ground: for its
+	 * `Duration` each blow its caster lands (`UCataclysmSkillTemplate::NoteBlowLanded`, once for each enemy a blow
+	 * strikes, accepted 2026-12-19) makes one minion at the feet of the enemy struck (`ReleaseAtTheStruck`), up to the
+	 * row's `MaxActive`, the same total for the use the timer stops at. The closing is unchanged: every wisp still out
+	 * bursts at once, one group, so an enemy in reach of several bursts is struck once unless the skill can shotgun.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* SummonReleasedByYourHitsStat;
+
+	/** Whether a row of `SummonReleasedByYourHitsStat` holds for this skill. */
+	bool ReleasedByYourHitsWithRows() const;
+
+	/** Make one minion at `Struck`'s feet, for a use opened by `SummonReleasedByYourHitsStat`. Nothing otherwise. */
+	void ReleaseAtTheStruck(AActor* Struck);
+
+	/** Whether this use lets its minions out by its caster's hits. Read by tests. */
+	bool bReleasedByHitsThisUse = false;
+
 private:
 	/**
 	 * Record this skill's row and its level factor on a minion it has just made (`ACataclysmMinion::SummoningSkillRow`
@@ -6268,7 +6342,37 @@ public:
 	 */
 	int32 BurnPassesOnDeathCount() const;
 
+	/**
+	 * `aura_becomes_one_call`: "Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4
+	 * seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes" (Grave
+	 * Muster's skill enchantment, DTH-GS-P-6, accepted by the coordinating session 2026-12-19). Flat, above nought meaning
+	 * held, asked with the skill's tags. With it, a timed aura (`Duration` above nought) pulses nothing and reserves
+	 * nothing: at the cast it lays its named effects once on every enemy in its radius, at `OneCallEffectPercent` for
+	 * `OneCallEffectSeconds`, and gives each of the caster's minions in its radius its ally damage increase for the
+	 * skill's `Duration`, which leaving the radius does not take away (`CarryTheCall`); then the ability ends. MINIONS
+	 * ONLY, as the sentence says (ruled 2026-12-19): an ally that is not a minion is given nothing. Its cost and cooldown
+	 * are the skill's own. No gameplay attribute.
+	 */
+	static const TCHAR* AuraBecomesOneCallStat;
+
+	/** The row's own figures: "by 40% for 4 seconds". */
+	static constexpr float OneCallEffectPercent = 40.0f;
+	static constexpr float OneCallEffectSeconds = 4.0f;
+
+	/** Whether a row of `AuraBecomesOneCallStat` holds for this skill. */
+	bool BecomesOneCallWithRows() const;
+
+	/** The minions the last call gave the increase to, each with its modifier handle. Read by tests. */
+	TMap<TWeakObjectPtr<AActor>, int32> CarriedByMinions;
+
+	/** Take the last call's increase off every minion that carries it. What the call's timer runs. */
+	void LetTheCarriedGo();
+
 private:
+	/** Make the one call: the effects on the enemies in the radius, the increase on the minions in it. */
+	void CarryTheCall();
+
+	FTimerHandle CarriedTimer;
 
 	FTimerHandle PulseTimer;
 	FTimerHandle FinishTimer;
@@ -6334,6 +6438,19 @@ public:
 
 	/** The centimetres a row's `DebuffTiesToNearestMetresStat` ties within: 0 without one. */
 	float TiesToNearestCm() const;
+
+	/**
+	 * `debuff_signed_on_within_metres`: "Your Death Warrant is signed on every enemy within 4 meters of its target, up to
+	 * 4" (Death Warrant's skill enchantment, DTH-SW-S-2, accepted by the coordinating session 2026-12-19), with
+	 * `shape_max_targets` 3 on the same row for "up to 4". Flat metres, asked with the skill's tags. With it, the radius
+	 * the curse takes the rest from, round the first enemy, is at least the stated metres, scaled by the skill's area of
+	 * effect as its own radius is. Each enemy taken holds its own warrant and passes it on at its death as the one did.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* DebuffSignedOnWithinMetresStat;
+
+	/** The centimetres a row's `DebuffSignedOnWithinMetresStat` reaches round the first enemy, scaled: 0 without one. */
+	float SignedOnWithinCm() const;
 
 	/** The tethers the last use bound, one per tie. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
