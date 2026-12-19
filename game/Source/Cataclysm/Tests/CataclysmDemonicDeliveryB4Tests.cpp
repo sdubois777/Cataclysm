@@ -129,9 +129,20 @@ namespace CataclysmDemonicDeliveryB4Test
 		return Made;
 	}
 
+	/**
+	 * The user, on the players' side, WITH NO AI CONTROLLER. A spawned enemy character is possessed by its AI, and a user
+	 * left with it attacks and walks toward a nearby enemy whenever a test runs the clock: Demonic batch 5's first window
+	 * found an enemy behind a held Backswing 100 down from the user's own blow. Its skills are used through its ability
+	 * system, which needs no controller. The enemies keep their AI: Subjugate's old pack chooses its targets with it.
+	 */
 	ACataclysmEnemyCharacter* UserAt(UWorld* World, const FVector& Where)
 	{
-		return BodyAt(World, Where, ECataclysmTeam::Players);
+		ACataclysmEnemyCharacter* Made = BodyAt(World, Where, ECataclysmTeam::Players);
+		if (Made)
+		{
+			Made->DetachFromControllerPendingDestroy();
+		}
+		return Made;
 	}
 
 	ACataclysmEnemyCharacter* EnemyAt(UWorld* World, const FVector& Where, float MaxHealth = Health)
