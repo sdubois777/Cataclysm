@@ -2,6 +2,66 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — At tier 1 an arena boss holds 1.75 times its rung's health, not five, and strikes for 0.053 times its damage
+
+**Affects:** `CataclysmArenaBossHealthMultiplierByTier` and `CataclysmArenaBossDamageMultiplierByTier` in `ACataclysmDungeonGameMode` (`CataclysmDungeonGameMode.h`), read by `GiveTheArenaBossItsContributions`, which replace the single `CataclysmArenaBossHealthMultiplier`; the design document's arenas bullet; every arena boss of all three Cataclysms at both rungs, at tier 1 only. Tier 2 and above are unchanged.
+
+### Why
+
+The project owner's tier 1 end-game character lost the Death boss fight (the Gatekeeper of the graveyard) on 2026-12-18 and found it could not be won. The owner's log, read by the analysis behind this entry:
+
+- The boss held 214,533 health (the arena's x5 included) and a 107,266 energy shield from the randomly drawn modifier Shielder. In 214 seconds the player and its minions sent 1,300 damage a second and landed 420 a second, all of it on the shield; the boss's health never moved. The whole pool would have taken about 766 seconds, against a fight designed for about 190.
+- Its hits were cut by the boss's armour (0.464 let through), its 30% resistance (0.70) and two Souls (0.70); the Souls fell to none during the fight, so most of it was already fought at the best case.
+- The player held 531 health and 177 energy shield, 708 in all, and let about 0.915 of the boss's blows through (the Soulfall's ground took 152 of the 166.1 a second it sends; Soul Siphon's ticks took 81 of 88.2). Dread Cleave, Soulfall and the 1200% attacks each killed it from full. A Soulfall did.
+
+The arena's x5 (2026-12-05) was sized on a character dealing about 2,400 a second, with no random modifier counted. This one sent about 54% of that.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| The arena boss's health at tier 1 | 1.75 times its rung's, from five. Random modifiers stay. The owner chose "Health cut only": "Cut to x1.75 at tier 1, but bosses keep rolling random modifiers" | The project owner, 2026-12-18 |
+| The arena boss's damage at tier 1 | Lowered. The owner chose "Lower it at tier 1": "Size the big attacks so a fresh tier 1 end-game character survives one hit from full, but not two." | The project owner, 2026-12-18 |
+| The bosses' critical strikes | Kept. The owner chose "Size for the crit": "Keep crits, and lower damage so even a critical big hit lands about 85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." | The project owner, 2026-12-18 |
+| The damage figure, 0.053 | Derived below. **A judgement fitted to one character**, not a measurement of the result | This change |
+| The health figure, 1.75 | The analysis's: about 75,100 health at the Cataclysm Boss rung, about 179 seconds at the 420 a second that character landed over the whole fight, its time spent dodging included. With Shielder drawn, about 268 seconds. **A judgement fitted to one fight** | This change, at the owner's choice |
+| Which bosses, which rungs, which tiers | All three Cataclysms' arena bosses, at the Boss and the Cataclysm Boss rungs, at tier 1. Tier 2 and above keep five times health and their damage | The coordinating session, 2026-12-18 |
+
+**The damage arithmetic.** All three arena bosses use the Gatekeeper archetype row, so a hit of 100% has one size for all three on one floor: 415 at tier 1 at the Cataclysm Boss rung, with that run's x1.02 contributions. Their biggest blow is 1200% (the Harvest and the Reaping's blows, the Warlord's Volley, Salvo and Kingsfall, the Psyker's Psychic Nova), and the row's critical strike is 250%, so a critical 1200% blow is 30 hits of 100%. A critical blow landing 85% of the 708 pool: 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to **0.053**. A hit of 100% then sends 22.0 and lands 20.1, 2.8% of the pool:
+
+| Attack | Normal, landed | Share of 708 | Critical, landed | Share |
+| :-- | --: | --: | --: | --: |
+| 1200%: Harvest, Reaping (each blow), Volley, Salvo, Kingsfall, Psychic Nova | 241 | 34% | 604 | 85% |
+| 600%: Dive | 121 | 17% | 302 | 43% |
+| 450%: Hurled Ruin, Mind Rain, Shield Charge, Reforge Circle, Kingsfall's blow | 91 | 13% | 226 | 32% |
+| 300%: Dread Cleave, Soulfall | 60 | 9% | 151 | 21% |
+| 250%: Psychic Echo | 50 | 7% | 126 | 18% |
+| 150%: Grave Grasp, Mind Lash, Sword Chain | 30 | 4% | 75 | 11% |
+| 100%: a plain hit, Sent Back | 20 | 3% | 50 | 7% |
+| 60%: Psychic Bolt, Make Way | 12 | 2% | 30 | 4% |
+| Soulfall's ground, 40% a second | 8 a second | | | |
+| 25%: a Soul Siphon tick | 5 | 1% | 13 | 2% |
+
+A Risen's hit is 0.20 of the boss's and falls with it. The headstones (10% of the boss's maximum health) and the Risen (0.5%) are shares of the boss's health and fall with the 1.75. The 0.915 is measured on ranged and damage-over-time blows only; no melee blow of the boss landed on the player, so a melee blow is assumed to be let through the same.
+
+### Sources
+
+- **Random modifiers on end-game bosses.** Path of Exile keeps its random rare-monster modifier pool off unique monsters and gives map bosses a separate bounded family ("Unique Boss has 25-30% increased Life", "deals 15-30% increased Damage"): poewiki "List of map mods", read only as a search snippet; the PoE2 wiki, likewise. Last Epoch lets echo modifiers reach bosses unless worded for rare enemies (forum thread "Does enemy modifiers apply to shades boss and echo map boss?", 2022, not staff). The owner kept the modifiers.
+- **Boss size.** poedb, "Pinnacle Atlas Boss Monster": pinnacle bosses carry about 14 to 36 times a normal monster's life per phase and 1.5 to 3 times its damage, with harder versions as separate fights. Maxroll, "Season 6 Change Log" (Diablo 4): "Boss HP will be less grindy".
+- **One-hit kills.** Maxroll's "Echo of Lilith" and "Sirus, Awakener of Worlds" guides: end-game bosses have blows that kill a full-health character, each warned and avoidable. Diablo 4's Season 6 change log set out to "reduce instances of 1-shot mechanics".
+- No game found publishes a target fight length or a minimum damage a second for its end-game bosses. The research settles that random modifiers are usually kept off such bosses and that warned one-hit kills are accepted; the 1.75 and the 0.053 are this game's own judgements.
+
+### Evidence
+
+- The whole Python suite at 94791d8f5: "12719 passed, 11 skipped in 1126.47s"; JUnit tests 12730, failures 0, errors 0, skipped 11. `ruff check .`: all checks passed.
+- Python guard proofs (`tools/prove_guard.py`, in a `git archive` copy): the damage table's 0.053 broken to 0.08 PROVED, failing `test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage` and `test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1`, restored 67 passed; the health table's 1.75 broken to 5.0 PROVED, failing `test_every_arena_boss_holds_the_designed_multiple_of_its_health`, restored 67 passed.
+- The Unreal window on 63af44e1d (development 618563197 merged), 2026-12-18, on 5.8: the build succeeded, 117 actions, 107 files compiled. `Cataclysm.ArenaContributions.EveryArenaBossHoldsItsTiersMultiplesOfItsRungsHealthAndDamage`: "1 tests performed, 1 succeeded, 0 failed"; its line read, for example, Death's boss at tier 1, rung 5: built 1932.5 health and 105.51 damage, holds 3381.9 and 5.59 (x1.75 and x0.053), and at tier 2: built 3823.3 and 853.35, holds 19116.5 and 853.35 (x5 and x1). The test world's floor scores lower than a real arena, so these are not the figures a player meets. `Cataclysm.ArenaContributions.`: 15 of 15.
+- Three C++ guard proofs (`prove_cpp_guard`, each failing that test with the break in and passing it restored), all PROVED: tier 1 health applied as tier 2's five; the tier 1 damage multiple not applied; tier 2 health read as 1.75.
+- The whole Unreal run: "7834 tests performed, 7834 succeeded, 0 failed", the registered figure (development 618563197's 7834, this change adding none); "Test saves: 1464 written and deleted, 0 left behind".
+- Not proved: nobody has played it. The 1.75 and the 0.053 are arithmetic fitted to one fight; the 0.915 let-through was measured on ranged and damage-over-time blows only.
+
+---
+
 ## 2026-12-18 — The Cataclysmic Forge and the merchant screen match the approved mocks, and every scrolling list ends its text 24 units before the scroll bar
 
 **Affects:**

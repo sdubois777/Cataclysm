@@ -3107,15 +3107,42 @@ public:
 	void GiveTheArenaBossItsContributions(class ACataclysmEnemyCharacter* Boss, bool bRestored);
 
 	/**
-	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS FIVE TIMES THE HEALTH ITS RUNG GIVES, before its contributions.
-	 * Ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of the
-	 * Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
-	 * "About 3 minutes (Recommended)". Every arena of all three Cataclysms, at both rungs, so the Gatekeepers that stand
-	 * in for Death's and War's bosses hold it too. A judgement from one character's measured damage, in
-	 * `docs/DECISIONS.md`. Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health
-	 * already holds it.
+	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
+	 * contributions: 1.75 at tier 1 and five from tier 2. Every arena of all three Cataclysms, at both rungs.
+	 *
+	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
+	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
+	 * "About 3 minutes (Recommended)". A judgement from one character's measured damage, in `docs/DECISIONS.md`.
+	 *
+	 * 1.75 AT TIER 1 is the owner's ruling of 2026-12-18, after their tier 1 end-game character lost the Death boss
+	 * fight having landed nothing on its health: "Cut to x1.75 at tier 1, but bosses keep rolling random modifiers".
+	 * The figure is the analysis's: that character landed 420 a second over the whole fight, so about 75,100 health
+	 * takes about 3 minutes. `docs/DECISIONS.md`, 2026-12-18.
+	 *
+	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplier = 5.0f;
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+
+	/**
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, nothing from tier 2. Every arena of
+	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
+	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
+	 * and lower damage so even a critical big hit lands about 85%".
+	 *
+	 * THE ARITHMETIC, a judgement fitted to one character (`docs/DECISIONS.md`, 2026-12-18): the owner's character held
+	 * 708 health and energy shield and let 0.915 of a boss's blow through; the Gatekeeper row's critical strike is 250%,
+	 * so a critical 1200% blow is 30 hits of 100%, and a hit of 100% sent 415 at tier 1 at the Cataclysm Boss rung with
+	 * that run's x1.02 contributions. 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to 0.053: a critical 1200% blow then
+	 * lands about 85% of the pool and a normal one about 34%.
+	 *
+	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
+	 * attack damage already holds it.
+	 */
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+
+	/** The tables' figures at this tier, held to tiers 1 to 8. */
+	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
+	static float CataclysmArenaBossDamageMultiplier(int32 Tier);
 
 	/**
 	 * WHICH CATACLYSM THE CATACLYSM BOSS ON THIS FLOOR BELONGS TO, AND SO WHICH BOSS IT IS. Issue #3037, slices S3 and
