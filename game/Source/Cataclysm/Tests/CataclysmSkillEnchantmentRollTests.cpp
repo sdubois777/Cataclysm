@@ -103,13 +103,18 @@ namespace CataclysmSkillEnchantmentRollTest
 	 * sharing that band's frequency. RECORDED FROM THE RUN, NOT PREDICTED: each line is the value the narrow run on
 	 * `28091b5bd` printed as the one it drew. All four drew what they drew before the batch above; pair 34 kept the value
 	 * that batch recorded. Every negative, the other 32 pairs and the three chests are unchanged.
+	 *
+	 * PAIR 2 RE-RECORDED 2026-12-19, for Pale Vault's fissure row (DTH-SPR-M-5, weight 2,
+	 * `apply_pale_vault_fissure_2026_12_19`): the same cause, one more weight 2 row sharing that band's frequency.
+	 * RECORDED FROM THE RUN, NOT PREDICTED: the line is the value the narrow run on `2a613577e` printed as the one it
+	 * drew. No other pair moved.
 	 */
 	const TArray<FString>& GoldenPairs()
 	{
 		static const TArray<FString> Lines = {
 			TEXT("Chest|2882|0|Positive_Your_maximum_HP_is_increased_by_1_5_permanentl|Negative_DoTs_on_you_tick_twice_as_fast_while_moving"),
 			TEXT("Chest|2882|1|Positive_While_moving_your_evasion_chance_is_increased_b|Negative_Your_minions_have_20_50_less_hp"),
-			TEXT("Chest|2882|2|Positive_Gadgets_have_40_70_increased_HP|Negative_Your_auras_reserve_50_100_increased_mana"),
+			TEXT("Chest|2882|2|Positive_Healing_skills_also_restore_10_20_of_the_heale|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|2882|3|Positive_Each_aura_you_hold_reserves_5_15_less_mana|Negative_Every_hit_you_take_deals_an_additional_5_10_of"),
 			TEXT("Chest|20261204|0|Positive_Each_active_gadget_increases_your_evasion_chance|Negative_Your_auras_reserve_50_100_increased_mana"),
 			TEXT("Chest|20261204|1|Positive_Your_spells_cost_10_20_less_mana|Negative_Debuffs_applied_to_you_last_30_50_longer"),

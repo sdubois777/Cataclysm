@@ -244,8 +244,9 @@ bool FCataclysmPaleVaultFissureTest::RunTest(const FString&)
 									Landed, FourOn.Lost(), FourOn.Lost() / Landed, TwoOn.Lost(), Vault->LastFissureFrom.X,
 									Vault->LastFissureFrom.Y - Lane.Y, Vault->LastFissureTo.X,
 									Vault->LastFissureTo.Y - Lane.Y));
-			TestEqual(TEXT("THE FISSURE RUNS 8 M ON FROM THE LANDING, THE WAY IT VAULTED"),
-					  FVector::Dist2D(Vault->LastFissureTo, Lane + Landing + FVector(8.0f * Metre, 0.0f, 0.0f)), 0.0,
+			// THE SEGMENT LIES 1.5 M INSIDE EACH END, so the line with its rounded ends reaches 8 m and no further.
+			TestEqual(TEXT("THE FISSURE RUNS 8 M ON FROM THE LANDING, THE WAY IT VAULTED: its segment ends 6.5 m on"),
+					  FVector::Dist2D(Vault->LastFissureTo, Lane + Landing + FVector(6.5f * Metre, 0.0f, 0.0f)), 0.0,
 					  5.0);
 			TestEqual(TEXT("THE ENEMY 4 M ON IS STRUCK FOR 100% WEAPON DAMAGE: two thirds of the landing's 150%"),
 					  FourOn.Lost() / Landed, FissureShare, FissureShare * 0.01f);

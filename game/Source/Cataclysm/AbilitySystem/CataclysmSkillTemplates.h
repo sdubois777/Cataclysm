@@ -3475,7 +3475,8 @@ public:
 	 */
 	void StrikeTheFissure(const FVector& From, const FVector& Landed, const TArray<AActor*>& LandingStruck);
 
-	/** Where the last fissure began and ended; both zero until one is struck. Read by tests. */
+	/** Where the last fissure's segment began and ended, a half-width inside each end of the row's length; both zero
+	 * until one is struck. Read by tests. */
 	FVector LastFissureFrom = FVector::ZeroVector;
 	FVector LastFissureTo = FVector::ZeroVector;
 

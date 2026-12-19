@@ -9886,14 +9886,21 @@ void UCataclysmMovementSkill::StrikeTheFissure(const FVector& From, const FVecto
 		return;
 	}
 
-	LastFissureFrom = Landed;
-	LastFissureTo = Landed + Way * LengthCm;
+	// THE WHOLE FISSURE IS THE ROW'S LENGTH, ROUNDED ENDS AND ALL. The search (`FindEnemiesInLine`) strikes within the
+	// half-width of the segment, its ends included, so a segment the row's length long would reach a half-width past
+	// it at each end: the Unreal test measured an enemy 9 m on struck by an 8 m row (2026-12-19). So the segment begins
+	// a half-width on from the landing and ends a half-width short, as Molten Cleave's forward line does
+	// (`UCataclysmStrikeSkill::LeaveStrikeGround`, `LineCm = Max(0, Forward - 2 * HalfWidth)`); a row shorter than the
+	// width is a round patch a half-width on.
+	const float HalfWidthCm = PloughPathHalfWidthCm * AreaOfEffectMultiplier();
+	LastFissureFrom = Landed + Way * HalfWidthCm;
+	LastFissureTo = LastFissureFrom + Way * FMath::Max(0.0f, LengthCm - 2.0f * HalfWidthCm);
 
 	// THE LANDING'S OWN TARGETS ARE LEFT OUT, the once-per-target-per-use default the plough also keeps (ruled
 	// 2026-12-13), UNLESS THE SKILL CAN SHOTGUN: the owner ruled that the shotgun stat lifts that default at every
 	// decision point (the coordinating session, 2026-12-19). The width is the plough's, widened by area of effect.
-	HitTheLineOnce(LastFissureFrom, LastFissureTo, CanShotgun() ? TArray<AActor*>() : LandingStruck,
-				   PloughPathHalfWidthCm * AreaOfEffectMultiplier(), FissurePercentOfWeaponDamage);
+	HitTheLineOnce(LastFissureFrom, LastFissureTo, CanShotgun() ? TArray<AActor*>() : LandingStruck, HalfWidthCm,
+				   FissurePercentOfWeaponDamage);
 }
 
 bool UCataclysmMovementSkill::Ploughs() const
