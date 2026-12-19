@@ -5,8 +5,22 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
 
 **SAID FIRST.**
-- **Not yet compiled or run.** This entry was written before the branch's Unreal window; the window's printed lines
-  are to be added here when it has run, and nothing below says what a run showed.
+- **The first Unreal run failed three of the four new tests**, at 2b2239a41: "Tests: 44 tests performed, 41
+  succeeded, 3 failed". Two of the failures were faults in the minion charge, found and fixed in the window (below,
+  "Two faults in the shared charge"); one was a fault of the Danse Macabre test's own layout. Every line below is of
+  the fixed build, 628631916.
+- **Narrow run:** "Tests: 44 tests performed, 44 succeeded, 0 failed"; `Cataclysm.DeadMarch.` 4 of 4;
+  `Cataclysm.StatExemption.` 37 of 37; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.DeadMarch."`, each failing only its own test with the
+  break in and "4 tests performed, 4 succeeded, 0 failed" restored. D1, Danse Macabre's minion put beside the caster
+  instead of the enemy struck: `DanseMacabreBringsTheNearestMinionBesideEachEnemyItStrikes`. D2, the guards' search
+  keeping the first enemy instead of the farthest: `BarrowGuardsChargeTheFarthestEnemyAndCrippleTheirPath`. D3, the
+  shades' passes not going through bodies: `WailingHostShadesPassThroughEnemiesStrikingEachOnePassed`.
+- **Whole Unreal run:** "Tests: 7993 tests performed, 7993 succeeded, 0 failed", as registered (7989 + 4); "Test
+  saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has
+  no Paragon art.
+- **Python:** the whole run on this branch, "12883 passed, 11 skipped"; after the charge fixes, the readers of the
+  changed files, "5958 passed, 6 skipped" (JUnit 5964 tests, 0 failures, 0 errors, 6 skipped).
 - **Nobody has played it.**
 - **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
   `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
