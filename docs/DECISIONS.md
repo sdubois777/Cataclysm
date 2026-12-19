@@ -6,8 +6,12 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run.** This entry was written before the branch's Unreal window; its results are added here when
-  it has run.
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 2d4c877ef**, before development
+  d2f47ee44 (War batch 3) was merged in; that merge was not compiled here. The flicker groups: 8 of 8, 0 test saves. The
+  whole run: 7973 of 7973, 1464 test saves written and deleted, 0 left behind. One guard proof, the old sweep put back
+  in `FlickerOnce`: PROVED, failing only `FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt` with the break in and
+  passing it restored. With the sweep, the caster stopped at X 202.7 cm, in front of the enemy at 3 m, on every arrival,
+  and struck the enemies at 6 and 9 m from there: the bug as reported.
 - **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
   Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
   `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
