@@ -415,7 +415,7 @@ bool FCataclysmWarDeliveryFiveUnchainedFuryTest::RunTest(const FString&)
 		UCataclysmSelfBuffSkill* Fury = Grant<UCataclysmSelfBuffSkill>(
 			User, ECataclysmAbilitySlot::Ultimate, FuryCell, FuryTags, TEXT("Unchained Fury"));
 		UCataclysmStrikeSkill* Punch = Grant<UCataclysmStrikeSkill>(
-			User, ECataclysmAbilitySlot::Basic, PunchCell, PunchTags, TEXT("a punch"), 100.0f);
+			User, ECataclysmAbilitySlot::BasicAttack, PunchCell, PunchTags, TEXT("a punch"), 100.0f);
 		if (!TestTrue(TEXT("set-up: Unchained Fury is cast"), Fury && Punch && Use(User, Fury) && Fury->IsActive()))
 		{
 			return false;
