@@ -72,8 +72,9 @@ on 2026-12-19; "judgement" means the building session chose it.
   set, and a check every 0.1 seconds ends the buff once the user stands more than 10 cm from where it went up, along
   the ground, whatever moved the user (ruled). The mana is paid at the cast; the cooldown is not started then, and is
   started when the buff ends, however it ends: moved, cancelled, or refused by Touch of Nothing. **A second press while
-  it runs does nothing: it starts no second use and does not end the first** (ruled). Judgement: the cooldown is
-  started with the force flag, since the check that it had run out was made before the cast.
+  it runs does nothing: it starts no second use and does not end the first** (ruled). The cooldown is put off and
+  started the way a held axe rack's is (DEM-AXE-U-5): the self buff's `ApplyCooldown` puts it off at the commit, and
+  `EndAbility` starts it (ruled: one mechanism for a cooldown that starts when the use ends, not two).
 
 **The research.**
 

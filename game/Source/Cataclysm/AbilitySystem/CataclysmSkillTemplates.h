@@ -3173,7 +3173,7 @@ public:
 	 * `buff_lasts_until_you_move`: "Fortify no longer has a duration and no longer stops you moving: it lasts until you
 	 * move or are moved, by any means, and its cooldown starts when it ends" (Fortify's skill enchantment, WAR-2HXB-P-4,
 	 * approved by the coordinating session 2026-12-19). A flag, asked with the skill's tags. Above nought, a use that is
-	 * not a free repeat: pays its cost at the press and not its cooldown (`StartsItsCooldownWhenItEnds`); lays every
+	 * not a free repeat: pays its cost at the press and puts its cooldown off to its end (`ApplyCooldown`); lays every
 	 * `Grants` entry but `cannot_walk`; sets no finish timer; and is ended by a check every `MovedCheckEverySeconds` once
 	 * the caster stands more than `MovedFarEnoughCm` from where the buff went up, along the ground, whatever moved it
 	 * (ruled 2026-12-19: "or are moved"). Its cooldown is started by `EndAbility`, however it ends, a death included. A
@@ -3191,7 +3191,13 @@ public:
 	/** Whether a row gives this skill `BuffLastsUntilYouMoveStat`. */
 	bool LastsUntilYouMove() const;
 
-	virtual bool StartsItsCooldownWhenItEnds() const override;
+	/**
+	 * A use of `BuffLastsUntilYouMoveStat` starts no cooldown at its commit and starts it at its end, as a held rack's does
+	 * (`UCataclysmProjectileSkill::ApplyCooldown`, DEM-AXE-U-5). Every other self buff, and every call while the buff is
+	 * not running, starts it as before.
+	 */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
 	/** Whether this use lasts until its caster moves, and where the caster stood when it went up. Read by tests. */
 	bool bLastsUntilMovedThisUse = false;
@@ -3596,8 +3602,11 @@ private:
 	/** End the buff when its caster stands further than `MovedFarEnoughCm` from `StoodWhenItWentUp`. */
 	void EndIfMoved();
 
-	/** Whether this use's cooldown waits for its end (`StartsItsCooldownWhenItEnds` at its press). */
-	bool bCooldownWaitsForTheEnd = false;
+	/** Set by `ApplyCooldown` when it put this use's cooldown off to its end; `EndAbility` starts it. WAR-2HXB-P-4. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts the put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
 
 	/** Catch every shot `BuffCatchesProjectilesMetresStat` reaches now, and throw each back. */
 	void CatchShots();

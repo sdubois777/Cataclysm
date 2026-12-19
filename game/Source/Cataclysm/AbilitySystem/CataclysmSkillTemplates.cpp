@@ -6064,16 +6064,15 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	const FGameplayAbilityActivationInfo ActivationInfo,
 	const FGameplayEventData* TriggerEventData)
 {
-	// WHETHER THIS USE'S COOLDOWN WAITS FOR ITS END, asked as `CommitAndBegin` asks it (Fortify's skill enchantment,
-	// WAR-2HXB-P-4, 2026-12-19). Kept before anything below can end the use, so every way it ends starts the cooldown,
+	// WHETHER THIS USE LASTS UNTIL ITS CASTER MOVES (Fortify's skill enchantment, WAR-2HXB-P-4, 2026-12-19). Its
+	// cooldown is put off by `ApplyCooldown` during the commit, so every way the use ends after it starts the cooldown,
 	// Touch of Nothing's refusal included ("a negated self-buff cast still spends its mana and its cooldown").
-	const bool bWaits = !bFreeRepeat && StartsItsCooldownWhenItEnds();
+	bCooldownWaitsForTheEnd = false;
 	if (!CommitAndBegin(Handle, ActorInfo, ActivationInfo))
 	{
 		return;
 	}
-	bCooldownWaitsForTheEnd = bWaits;
-	bLastsUntilMovedThisUse = bWaits;
+	bLastsUntilMovedThisUse = !bFreeRepeat && LastsUntilYouMove();
 
 	AActor* Self = Avatar();
 	if (!Self || Params.Duration <= 0.0f)
@@ -6414,12 +6413,14 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	ClearCuts();
 
 	// AND A USE WHOSE COOLDOWN WAITED FOR ITS END STARTS IT NOW, however it ended (Fortify's skill enchantment,
-	// WAR-2HXB-P-4, 2026-12-19): moved, cancelled, refused by Touch of Nothing, or ended by a death. Forced, as the
-	// cooldown's own check was made before the press. Once.
+	// WAR-2HXB-P-4, 2026-12-19): moved, cancelled, refused by Touch of Nothing, or ended by a death. Once, and before
+	// the base ends the use, while its actor info is still its own, as a held rack's (DEM-AXE-U-5).
 	if (bCooldownWaitsForTheEnd)
 	{
 		bCooldownWaitsForTheEnd = false;
-		CommitAbilityCooldown(Handle, ActorInfo, ActivationInfo, /*ForceCooldown=*/true);
+		bStartingTheCooldownAtTheEnd = true;
+		ApplyCooldown(Handle, ActorInfo, ActivationInfo);
+		bStartingTheCooldownAtTheEnd = false;
 	}
 	bLastsUntilMovedThisUse = false;
 
@@ -7493,9 +7494,18 @@ bool UCataclysmSelfBuffSkill::LastsUntilYouMove() const
 	return Mine && Mine->StatForSkill(FName(BuffLastsUntilYouMoveStat), SkillTags, 0.0f) > 0.0f;
 }
 
-bool UCataclysmSelfBuffSkill::StartsItsCooldownWhenItEnds() const
+void UCataclysmSelfBuffSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Handle,
+										   const FGameplayAbilityActorInfo* ActorInfo,
+										   const FGameplayAbilityActivationInfo ActivationInfo) const
 {
-	return LastsUntilYouMove();
+	// FORTIFY'S COOLDOWN STARTS WHEN IT ENDS (WAR-2HXB-P-4), however it ends: put off here, at the commit of a running
+	// use that is not a free repeat, and started by `EndAbility`.
+	if (!bStartingTheCooldownAtTheEnd && !bFreeRepeat && IsActive() && LastsUntilYouMove())
+	{
+		bCooldownWaitsForTheEnd = true;
+		return;
+	}
+	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
 }
 
 void UCataclysmSelfBuffSkill::EndIfMoved()

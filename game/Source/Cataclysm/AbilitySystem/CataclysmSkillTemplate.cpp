@@ -426,19 +426,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// Issue #2580, [N3]: "drawn uniformly per use". A free repeat is a use of its own and draws again.
 	RolledDamagePercent = Params.RollsItsDamage() ? DrawDamageRoll() : -1.0f;
 
-	// A USE WHOSE COOLDOWN STARTS WHEN IT ENDS PAYS ONLY ITS COST HERE (Fortify's skill enchantment, WAR-2HXB-P-4,
-	// 2026-12-19). Whether its cooldown has run out was asked before the activation, as for every skill. See
-	// `StartsItsCooldownWhenItEnds`.
-	if (!bFreeRepeat && StartsItsCooldownWhenItEnds())
-	{
-		if (!CommitAbilityCost(Handle, ActorInfo, ActivationInfo))
-		{
-			EndAbility(Handle, ActorInfo, ActivationInfo,
-					   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
-			return false;
-		}
-	}
-	else if (!bFreeRepeat && !CommitAbility(Handle, ActorInfo, ActivationInfo))
+	if (!bFreeRepeat && !CommitAbility(Handle, ActorInfo, ActivationInfo))
 	{
 		EndAbility(Handle, ActorInfo, ActivationInfo,
 				   /*bReplicateEndAbility=*/true, /*bWasCancelled=*/true);
