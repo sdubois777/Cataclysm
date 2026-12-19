@@ -225,10 +225,11 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 	// over two creatures beside the line, each off its 2 metre width; a third stands on the line 10 metres ahead, past the
 	// sweep, and a fourth 20 metres ahead, past the line's 17. The critical strike roll is pinned so nothing is critical.
 	//
-	// ONE LINE A SWING, WHEN THE SWEEP STRIKES TWO: each struck creature raises `hit_dealt`, and the row's half-second
-	// wait lets only the first through, so the creature on the line takes half of one hit and not half of each. THE
-	// CONTROLS: the creature beside the line takes the sweep's hit and no more; the one beyond 17 metres takes nothing; a
-	// second sweep at the same instant lays no second line; and one 0.6 seconds later lays one again.
+	// ONE LINE A SWING, WHEN THE SWEEP STRIKES TWO: the row hangs on `first_hit_of_an_attack`, raised once a swing on its
+	// first landed blow, so the creature on the line takes half of one hit and not half of each. AND ONE LINE FOR EACH
+	// SWING: a second sweep at the same instant lays a second line. Until 2026-12-18 the row hung on `hit_dealt` with a
+	// half-second wait standing in for "once a swing", and that second sweep laid none. THE CONTROLS: the creature beside
+	// the line takes the sweep's hit and no more, and the one beyond 17 metres takes nothing.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -244,8 +245,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 	{
 		return false;
 	}
-	const TArray<FCataclysmPoolAction> Lines = Reaper.ActionsOn(TEXT("hit_dealt"));
-	if (!TestEqual(TEXT("set-up: the helm hands over one action on a hit dealt"), Lines.Num(), 1)
+	const TArray<FCataclysmPoolAction> Lines = Reaper.ActionsOn(TEXT("first_hit_of_an_attack"));
+	if (!TestEqual(TEXT("set-up: the helm hands over one action on an attack's first hit"), Lines.Num(), 1)
 		|| !TestTrue(TEXT("set-up: a line sized by the hit"), Lines[0].Nearby == ECataclysmNearbyAction::SmiteLineByHit))
 	{
 		return false;
@@ -283,14 +284,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlayReapingArcLineT
 
 	const float OnTheLineAfterOne = DeathActionsInPlayLost(OnTheLine);
 	TestEqual(TEXT("a second sweep at the same instant strikes both again"), Arc->SwingOnce(), 2);
-	TestEqual(TEXT("and lays no second line inside the half second"), DeathActionsInPlayLost(OnTheLine),
-			  OnTheLineAfterOne, 0.01f);
-
-	CataclysmTestWorld::RunClock(World, 0.6f);
-	const float OnTheLineBefore = DeathActionsInPlayLost(OnTheLine);
-	Arc->SwingOnce();
-	TestTrue(TEXT("0.6 seconds later a sweep lays a line again"),
-			 DeathActionsInPlayLost(OnTheLine) > OnTheLineBefore + 0.25f * OneHit);
+	TestEqual(TEXT("and lays a second line: half of one more hit, not half of each"), DeathActionsInPlayLost(OnTheLine),
+			  OnTheLineAfterOne + 0.5f * OneHit, 0.5f);
 	TestEqual(TEXT("control: and still nothing reaches past 17 metres"), DeathActionsInPlayLost(PastTheLine), 0.0f,
 			  0.01f);
 	return true;
@@ -465,11 +460,13 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 	using namespace CataclysmDeathActionsInPlayTest;
 	// `Berserker_twoh_012` Seismic Slam, its own row, one point: "When you attack at maximum Fervour, the shockwave from
 	// the attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." The row is
-	// the line `smite_line_by_hit` on `first_hit_dealt`, 8 metres, wielding two hands and attacking at full Fervour. A
+	// the line `smite_line_by_hit` on `first_hit_of_an_attack` (moved from `first_hit_dealt` on 2026-12-18: the owner,
+	// "yes, every attack at max fervour"), 8 metres, wielding two hands and attacking at full Fervour. A
 	// possessed War player wielding a Greataxe swings a 3 metre melee strike over a creature beside the line; one stands on
 	// the line 6 metres ahead, past the swing, and one 10 metres ahead, past the line's 8. At full Fervour the one on the
 	// line takes 30% of the hit. THE CONTROLS: the one past 8 metres takes nothing; and the same swing in a fresh world at
-	// half Fervour lays no line.
+	// half Fervour lays no line. AND A SECOND SWING ON THE SAME CREATURE, the pool set again first, lays a second line: 30%
+	// of both hits at full Fervour, nothing at half.
 	struct FSeismicSlamCase
 	{
 		bool bUsable = false;
@@ -477,6 +474,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		float Hit = 0.0f;
 		float OnTheLine = 0.0f;
 		float PastTheLine = 0.0f;
+		float HitAfterTwo = 0.0f;
+		float OnTheLineAfterTwo = 0.0f;
 	};
 	const auto Swing = [this](bool bAtFullFervour) -> FSeismicSlamCase
 	{
@@ -498,8 +497,8 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		Allocation.Add(FName(TEXT("Berserker_twoh_012")), 1);
 		Berserker.State->SetPassiveAllocation(Allocation, TArray<FName>());
 		Berserker.Equipment->RefreshAttributes(Berserker.System);
-		const TArray<FCataclysmPoolAction> Slams = Berserker.ActionsOn(TEXT("first_hit_dealt"));
-		if (!TestEqual(TEXT("set-up: Seismic Slam hands over one action on a first hit"), Slams.Num(), 1)
+		const TArray<FCataclysmPoolAction> Slams = Berserker.ActionsOn(TEXT("first_hit_of_an_attack"));
+		if (!TestEqual(TEXT("set-up: Seismic Slam hands over one action on an attack's first hit"), Slams.Num(), 1)
 			|| !TestTrue(TEXT("set-up: a line sized by the hit"),
 						 Slams[0].Nearby == ECataclysmNearbyAction::SmiteLineByHit)
 			|| !TestEqual(TEXT("set-up: 30% for its one point"), Slams[0].Percent, 30.0f, 0.001f)
@@ -541,6 +540,11 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		Case.Hit = DeathActionsInPlayLost(Beside);
 		Case.OnTheLine = DeathActionsInPlayLost(OnTheLine);
 		Case.PastTheLine = DeathActionsInPlayLost(PastTheLine);
+		Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+												  bAtFullFervour ? Most : 0.5f * Most);
+		Strike->SwingOnce();
+		Case.HitAfterTwo = DeathActionsInPlayLost(Beside);
+		Case.OnTheLineAfterTwo = DeathActionsInPlayLost(OnTheLine);
 		Case.bUsable = true;
 		return Case;
 	};
@@ -553,6 +557,7 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 		return false;
 	}
 	TestEqual(TEXT("control: at half Fervour no shockwave reaches the line"), Half.OnTheLine, 0.0f, 0.01f);
+	TestEqual(TEXT("control: nor from a second swing at half Fervour"), Half.OnTheLineAfterTwo, 0.0f, 0.01f);
 
 	const FSeismicSlamCase Full = Swing(/*bAtFullFervour=*/true);
 	if (!TestTrue(TEXT("set-up: the full Fervour case ran"), Full.bUsable)
@@ -564,6 +569,391 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySeismicSlamTest
 	TestEqual(TEXT("the shockwave takes 30% of the hit from the one on the line 6 metres ahead"), Full.OnTheLine,
 			  0.3f * Full.Hit, 0.5f);
 	TestEqual(TEXT("control: and nothing from the one 10 metres ahead, past 8"), Full.PastTheLine, 0.0f, 0.01f);
+	if (TestTrue(TEXT("set-up: the second swing at full Fervour takes health from the same creature again"),
+				 Full.HitAfterTwo > Full.Hit + 1.0f))
+	{
+		TestEqual(TEXT("the second swing on the same creature lays a second line: 30% of both hits"),
+				  Full.OnTheLineAfterTwo, 0.3f * Full.HitAfterTwo, 1.0f);
+	}
+	return true;
+}
+
+namespace CataclysmFirstHitOfAnAttackTest
+{
+	using namespace CataclysmDeathActionsInPlayTest;
+
+	/** What a creature on the line, and the creature beside it the swings strike, lost. */
+	struct FLineWaves
+	{
+		bool bUsable = false;
+		int32 StruckByTheFirstSwing = 0;
+		float FirstSwingsHit = 0.0f;
+		float AllSwingsHit = 0.0f;
+		float LineAfterTheFirstSwing = 0.0f;
+		float LineAfterAllSwings = 0.0f;
+	};
+
+	/**
+	 * A possessed War player wielding a Greataxe, holding Seismic Slam's row written BY HAND on `Event`: a line 8
+	 * metres ahead, 2 wide, of 30% of the hit, while the attack began at full Fervour, with no trigger cooldown. It swings
+	 * a 3 metre melee strike `Swings` times over a creature beside the line (two, one each side, with `bTwoBeside`), with
+	 * the Fervour pool set full or half before each swing. One creature stands on the line 6 metres ahead, past the swing.
+	 * No workbook row is read, so this measures the event and not the data.
+	 *
+	 * WITH `bAnswerHitDealtWithABlow`, A SECOND HAND-BUILT ROW answers `hit_dealt` with a blow of its own on the struck
+	 * creature (`strike_target`, 50% of attack damage), which comes back through `OnSomethingWasHit` while `hit_dealt` is
+	 * still being acted on. And with no swings at all (`Swings` 0), one such blow is dealt to the creature beside the line
+	 * outside any attack, as the row deals it, AND THE LINE ROW THEN HAS NO CONDITION: "the attack began at full Fervour"
+	 * is false outside any attack, so with it the line could not fire whether or not the event was raised.
+	 */
+	FLineWaves SwingBesideTheLine(FAutomationTestBase& Test, const TCHAR* Event, bool bAtFullFervour, int32 Swings,
+								  bool bTwoBeside, bool bAnswerHitDealtWithABlow = false)
+	{
+		FLineWaves Out;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Out;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+
+		FDeathActionsInPlayPlayer Berserker(World, TEXT("Greataxe"), TEXT("War"));
+		if (!Berserker.IsUsable() || !Berserker.Wield(Test, TEXT("Weapon_Greataxe"), TEXT("War")))
+		{
+			return Out;
+		}
+		Berserker.Equipment->RefreshAttributes(Berserker.System);
+
+		FCataclysmPoolAction Line;
+		Line.Event = FName(Event);
+		Line.Pool = FName(UCataclysmAbilitySystemComponent::SmiteLineByHitAction);
+		Line.Nearby = ECataclysmNearbyAction::SmiteLineByHit;
+		Line.Percent = 30.0f;
+		Line.EventValue = 8.0f;
+		Line.Condition = Swings == 0 ? ECataclysmStatCondition::Always : ECataclysmStatCondition::AttackAtFullFervour;
+		Line.TriggerCooldownSeconds = 0.0f;
+		Line.TriggerKey = FName(*FString::Printf(TEXT("Test_line_by_hit:%s"), Event));
+		TArray<FCataclysmPoolAction> Rows{Line};
+		if (bAnswerHitDealtWithABlow)
+		{
+			FCataclysmPoolAction Answer;
+			Answer.Event = FName(TEXT("hit_dealt"));
+			Answer.Pool = FName(UCataclysmAbilitySystemComponent::StrikeTargetAction);
+			Answer.bStrikeTarget = true;
+			Answer.Percent = 50.0f;
+			Answer.TriggerCooldownSeconds = 0.0f;
+			Answer.TriggerKey = FName(TEXT("Test_strike_target:hit_dealt"));
+			Rows.Add(Answer);
+		}
+		Berserker.System->SetPoolActions(MoveTemp(Rows));
+
+		const float Most = Berserker.System->GetNumericAttribute(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+		if (!Test.TestTrue(TEXT("set-up: the War player has a Fervour bar"), Most > 0.0f))
+		{
+			return Out;
+		}
+
+		const FGameplayAbilitySpecHandle Handle = Berserker.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Berserker.Character);
+		FGameplayAbilitySpec* Spec = Berserker.System->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a melee strike is granted"), Strike))
+		{
+			return Out;
+		}
+		Strike->SkillName = TEXT("Test Slam");
+		Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=120"));
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Type.Strike"));
+		Strike->DamagePercentOverride = 100.0f;
+
+		ACataclysmEnemyCharacter* Beside = DeathActionsInPlayCreatureAt(World, 1.5f, 2.0f);
+		ACataclysmEnemyCharacter* OtherSide = bTwoBeside ? DeathActionsInPlayCreatureAt(World, 1.5f, -2.0f) : nullptr;
+		ACataclysmEnemyCharacter* OnTheLine = DeathActionsInPlayCreatureAt(World, 6.0f, 0.0f);
+		if (!Test.TestTrue(TEXT("set-up: the creatures stand"), Beside && OnTheLine && (OtherSide || !bTwoBeside)))
+		{
+			return Out;
+		}
+		if (Swings == 0)
+		{
+			// THE ROW'S OWN BLOW, OUTSIDE ANY ATTACK, delivered as `strike_target` delivers it.
+			FCataclysmHitDelivery AsTheRowDealsIt;
+			AsTheRowDealsIt.bCannotBeEvaded = true;
+			AsTheRowDealsIt.bIsARowsAnswerToAnEvent = true;
+			Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+													  bAtFullFervour ? Most : 0.5f * Most);
+			UCataclysmSkillEffects::ApplyHit(Berserker.Character, Beside, 50.0f, FGameplayTagContainer(),
+											 AsTheRowDealsIt);
+		}
+		for (int32 Swing = 0; Swing < Swings; ++Swing)
+		{
+			Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(),
+													  bAtFullFervour ? Most : 0.5f * Most);
+			const int32 Struck = Strike->SwingOnce();
+			if (Swing == 0)
+			{
+				Out.StruckByTheFirstSwing = Struck;
+				Out.FirstSwingsHit = DeathActionsInPlayLost(Beside);
+				Out.LineAfterTheFirstSwing = DeathActionsInPlayLost(OnTheLine);
+			}
+		}
+		Out.AllSwingsHit = DeathActionsInPlayLost(Beside);
+		Out.LineAfterAllSwings = DeathActionsInPlayLost(OnTheLine);
+		Out.bUsable = true;
+		return Out;
+	}
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackTwoAttacksTest,
+	"Cataclysm.FirstHitOfAnAttack.TwoAttacksAtFullFervourOnTheSameCreatureSendTwoWavesAndOneBelowFullSendsNone")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// SEISMIC SLAM, RULED 2026-12-18: "yes, every attack at max fervour". `first_hit_of_an_attack` is raised once per
+	// attack on its first landed blow, whatever was struck before, so two swings on the same creature send two waves.
+	// THE CONTROL IS THE EVENT THE ROW USED, `first_hit_dealt`: the first blow on each creature, so the second swing on
+	// the same creature sent none. And a swing begun at half Fervour sends none, by the row's condition.
+	const FLineWaves Twice = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												/*Swings=*/2, /*bTwoBeside=*/false);
+	if (!TestTrue(TEXT("set-up: two swings ran"), Twice.bUsable)
+		|| !TestEqual(TEXT("set-up: the first swing strikes the creature beside the line"), Twice.StruckByTheFirstSwing, 1)
+		|| !TestTrue(TEXT("set-up: and takes health from it"), Twice.FirstSwingsHit > 0.0f)
+		|| !TestTrue(TEXT("set-up: and the second swing takes health from it again"),
+					 Twice.AllSwingsHit > Twice.FirstSwingsHit + 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the first swing's wave takes 30% of its hit from the creature on the line"),
+			  Twice.LineAfterTheFirstSwing, 0.3f * Twice.FirstSwingsHit, 0.5f);
+	TestEqual(TEXT("and the second swing sends a second wave: 30% of both hits"),
+			  Twice.LineAfterAllSwings, 0.3f * Twice.AllSwingsHit, 1.0f);
+
+	const FLineWaves OldEvent = SwingBesideTheLine(*this, TEXT("first_hit_dealt"), /*bAtFullFervour=*/true,
+												   /*Swings=*/2, /*bTwoBeside=*/false);
+	if (TestTrue(TEXT("set-up: the control's two swings ran"), OldEvent.bUsable)
+		&& TestTrue(TEXT("set-up: and both took health"), OldEvent.AllSwingsHit > OldEvent.FirstSwingsHit + 1.0f))
+	{
+		TestEqual(TEXT("control: on first_hit_dealt the second swing on the same creature sends no wave"),
+				  OldEvent.LineAfterAllSwings, 0.3f * OldEvent.FirstSwingsHit, 0.5f);
+	}
+
+	const FLineWaves Half = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/false,
+											   /*Swings=*/1, /*bTwoBeside=*/false);
+	if (TestTrue(TEXT("set-up: the half Fervour swing ran"), Half.bUsable)
+		&& TestTrue(TEXT("set-up: and took health from the creature beside the line"), Half.FirstSwingsHit > 0.0f))
+	{
+		TestEqual(TEXT("a swing begun at half Fervour sends no wave"), Half.LineAfterAllSwings, 0.0f, 0.01f);
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackSweepTest,
+	"Cataclysm.FirstHitOfAnAttack.ASweepStrikingTwoEnemiesSendsOneWaveWhereHitDealtSendsTwo")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// ONCE PER ATTACK, NOT ONCE PER ENEMY: a sweep striking two creatures sends one wave of 30% of one hit. THE CONTROL IS
+	// `hit_dealt` WITH NO TRIGGER COOLDOWN, which the four line enchantments held to one a swing with a 0.5 second wait:
+	// it sends a wave for each creature struck. The two creatures have no armour and no crit is rolled, so both hits
+	// take the same.
+	const FLineWaves Sweep = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												/*Swings=*/1, /*bTwoBeside=*/true);
+	if (!TestTrue(TEXT("set-up: the sweep ran"), Sweep.bUsable)
+		|| !TestEqual(TEXT("set-up: the sweep strikes both creatures beside the line"), Sweep.StruckByTheFirstSwing, 2)
+		|| !TestTrue(TEXT("set-up: and takes health"), Sweep.FirstSwingsHit > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one wave: the creature on the line loses 30% of one hit"), Sweep.LineAfterAllSwings,
+			  0.3f * Sweep.FirstSwingsHit, 0.5f);
+
+	const FLineWaves EveryHit = SwingBesideTheLine(*this, TEXT("hit_dealt"), /*bAtFullFervour=*/true,
+												   /*Swings=*/1, /*bTwoBeside=*/true);
+	if (TestTrue(TEXT("set-up: the control's sweep ran"), EveryHit.bUsable)
+		&& TestEqual(TEXT("set-up: and struck both creatures"), EveryHit.StruckByTheFirstSwing, 2))
+	{
+		TestEqual(TEXT("control: on hit_dealt with no wait the same sweep sends two waves"), EveryHit.LineAfterAllSwings,
+				  0.6f * EveryHit.FirstSwingsHit, 0.5f);
+	}
+	return true;
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackAnswerBlowTest,
+	"Cataclysm.FirstHitOfAnAttack.ARowsBlowAnsweringTheHitLeavesTheAttacksOneWaveSizedByTheAttacksOwnBlow")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// THE FLAG IS TAKEN BEFORE `hit_dealt` IS RAISED. A row answering `hit_dealt` with a blow of its own on the struck
+	// creature deals that blow while `hit_dealt` is still being acted on, and the blow comes back through
+	// `OnSomethingWasHit`. Taken after `hit_dealt`, that blow would take the attack's flag first, and the event it would
+	// then raise is dropped (`ActOnEvent` acts at depth one), so the attack would send no wave at all. So: with the
+	// answering row worn, one swing sends ONE wave, sized by the attack's own blow, which is the same world's swing without
+	// the row. THE CONTROLS: the answering row's blow did land; and that blow alone, outside any attack, sends no wave.
+	const FLineWaves Plain = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												/*Swings=*/1, /*bTwoBeside=*/false);
+	if (!TestTrue(TEXT("set-up: the swing without the answering row ran"), Plain.bUsable)
+		|| !TestEqual(TEXT("set-up: it strikes the creature beside the line"), Plain.StruckByTheFirstSwing, 1)
+		|| !TestTrue(TEXT("set-up: and takes health from it"), Plain.FirstSwingsHit > 0.0f))
+	{
+		return false;
+	}
+	const FLineWaves Answered = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+												   /*Swings=*/1, /*bTwoBeside=*/false,
+												   /*bAnswerHitDealtWithABlow=*/true);
+	if (!TestTrue(TEXT("set-up: the swing with the answering row ran"), Answered.bUsable)
+		|| !TestTrue(TEXT("control: the answering row's blow landed on the struck creature as well"),
+					 Answered.FirstSwingsHit > Plain.FirstSwingsHit + 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one wave, of 30% of the attack's own blow and not of the row's"), Answered.LineAfterAllSwings,
+			  0.3f * Plain.FirstSwingsHit, 0.5f);
+
+	const FLineWaves Lone = SwingBesideTheLine(*this, TEXT("first_hit_of_an_attack"), /*bAtFullFervour=*/true,
+											   /*Swings=*/0, /*bTwoBeside=*/false, /*bAnswerHitDealtWithABlow=*/true);
+	if (TestTrue(TEXT("set-up: the lone blow ran"), Lone.bUsable)
+		&& TestTrue(TEXT("set-up: and took health from the creature beside the line"), Lone.AllSwingsHit > 0.0f))
+	{
+		TestEqual(TEXT("control: the row's blow alone, outside any attack, sends no wave"), Lone.LineAfterAllSwings,
+				  0.0f, 0.01f);
+	}
+	return true;
+}
+
+namespace CataclysmFirstHitOfAnAttackTest
+{
+	/** What one sweep took from each creature, and what the blow dealt before it took. */
+	struct FRefusedSweep
+	{
+		bool bUsable = false;
+		float BeforeTook = 0.0f;
+		float NearTook = 0.0f;
+		float FarTook = 0.0f;
+		float LineTook = 0.0f;
+	};
+
+	/**
+	 * The War player of `SwingBesideTheLine`, with Seismic Slam's row written by hand on `first_hit_of_an_attack`, AND
+	 * THE DRAWBACK "Your first hit against each enemy deals no damage" GIVEN BY HAND at `Refused` (1 worn, 0 not). The
+	 * stat line is written wholesale in both cases, so the two lanes differ in that one value alone. One sweep of the
+	 * 3 metre, 120 degree strike at full Fervour over a creature 2.4 metres off to the right; and, with `bFarStruckBefore`,
+	 * over a second creature 3 metres off to the left that one blow of the player's has struck before the swing. THE
+	 * NEARER IS TAKEN FIRST (`FindEnemiesInCone` returns the nearest first), so its refused blow is dealt before the
+	 * other's. One creature stands on the line 6 metres ahead, past the swing.
+	 */
+	FRefusedSweep SweepWithTheFirstHitRefused(FAutomationTestBase& Test, float Refused, bool bFarStruckBefore)
+	{
+		FRefusedSweep Out;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Out;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+
+		FDeathActionsInPlayPlayer Berserker(World, TEXT("Greataxe"), TEXT("War"));
+		if (!Berserker.IsUsable() || !Berserker.Wield(Test, TEXT("Weapon_Greataxe"), TEXT("War")))
+		{
+			return Out;
+		}
+		Berserker.Equipment->RefreshAttributes(Berserker.System);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatModifier Worn;
+		Worn.Bucket = ECataclysmStatBucket::Flat;
+		Worn.Source = ECataclysmModifierSource::Enchantment;
+		Worn.Value = Refused;
+		FCataclysmStatInputs& FirstHit = Inputs.FindOrAdd(FName(UCataclysmSkillEffects::FirstHitDealsNoDamageStat));
+		FirstHit.Base = 0.0f;
+		FirstHit.Modifiers.Add(Worn);
+		Berserker.System->SetStatInputs(MoveTemp(Inputs));
+
+		FCataclysmPoolAction Line;
+		Line.Event = FName(TEXT("first_hit_of_an_attack"));
+		Line.Pool = FName(UCataclysmAbilitySystemComponent::SmiteLineByHitAction);
+		Line.Nearby = ECataclysmNearbyAction::SmiteLineByHit;
+		Line.Percent = 30.0f;
+		Line.EventValue = 8.0f;
+		Line.Condition = ECataclysmStatCondition::AttackAtFullFervour;
+		Line.TriggerCooldownSeconds = 0.0f;
+		Line.TriggerKey = FName(TEXT("Test_line_by_hit:refused_first_hit"));
+		Berserker.System->SetPoolActions(TArray<FCataclysmPoolAction>{Line});
+
+		const float Most = Berserker.System->GetNumericAttribute(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+		const FGameplayAbilitySpecHandle Handle = Berserker.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Berserker.Character);
+		FGameplayAbilitySpec* Spec = Berserker.System->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestTrue(TEXT("set-up: the War player has a Fervour bar"), Most > 0.0f)
+			|| !Test.TestNotNull(TEXT("set-up: a melee strike is granted"), Strike))
+		{
+			return Out;
+		}
+		Strike->SkillName = TEXT("Test Slam");
+		Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=120"));
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Type.Strike"));
+		Strike->DamagePercentOverride = 100.0f;
+
+		ACataclysmEnemyCharacter* Near = DeathActionsInPlayCreatureAt(World, 1.4f, -2.0f);
+		ACataclysmEnemyCharacter* Far = bFarStruckBefore ? DeathActionsInPlayCreatureAt(World, 2.2f, 2.0f) : nullptr;
+		ACataclysmEnemyCharacter* OnTheLine = DeathActionsInPlayCreatureAt(World, 6.0f, 0.0f);
+		if (!Test.TestTrue(TEXT("set-up: the creatures stand"), Near && OnTheLine && (Far || !bFarStruckBefore)))
+		{
+			return Out;
+		}
+		if (Far)
+		{
+			// THE PLAYER'S BLOW BEFORE THE SWING, outside any attack: with the drawback worn it is refused and marks the
+			// creature struck, so the swing's blow on it is not its first.
+			FCataclysmHitDelivery Plain;
+			Plain.bCannotBeEvaded = true;
+			UCataclysmSkillEffects::ApplyHit(Berserker.Character, Far, 50.0f, FGameplayTagContainer(), Plain);
+			Out.BeforeTook = DeathActionsInPlayLost(Far);
+		}
+		Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Most);
+		Strike->SwingOnce();
+		Out.NearTook = DeathActionsInPlayLost(Near);
+		Out.FarTook = Far ? DeathActionsInPlayLost(Far) - Out.BeforeTook : 0.0f;
+		Out.LineTook = DeathActionsInPlayLost(OnTheLine);
+		Out.bUsable = true;
+		return Out;
+	}
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackRefusedFirstHitTest,
+	"Cataclysm.FirstHitOfAnAttack.AFirstHitTheDrawbackRefusesLeavesTheAttacksWaveToItsNextBlowThatLands")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// TWO FEATURES MEET HERE, ruled by the coordinating session on 2026-12-18: a blow refused by "Your first hit against
+	// each enemy deals no damage" is not a hit, so it does not take the attack's first landed blow. It is refused in
+	// `UCataclysmSkillEffects::ApplyHit` before any damage is written, so it is never announced and never reaches
+	// `OnSomethingWasHit`, where the flag is taken. A sweep whose first blow is refused and whose second lands sends one
+	// wave, sized by the blow that landed. THE CONTROLS: an attack whose only blow is refused sends none, since nothing
+	// landed; and the same lone swing without the drawback takes health and sends its wave.
+	const FRefusedSweep Worn = SweepWithTheFirstHitRefused(*this, /*Refused=*/1.0f, /*bFarStruckBefore=*/true);
+	if (!TestTrue(TEXT("set-up: the sweep with the drawback worn ran"), Worn.bUsable)
+		|| !TestEqual(TEXT("set-up: the blow before the swing was refused: it took nothing"), Worn.BeforeTook, 0.0f, 0.01f)
+		|| !TestEqual(TEXT("the sweep's first blow, on the nearer and fresh creature, is refused: it takes nothing"),
+					  Worn.NearTook, 0.0f, 0.01f)
+		|| !TestTrue(TEXT("set-up: the sweep's blow on the creature struck before lands"), Worn.FarTook > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one wave, sized by the blow that landed: the creature on the line loses 30% of it"), Worn.LineTook,
+			  0.3f * Worn.FarTook, 0.5f);
+
+	const FRefusedSweep Alone = SweepWithTheFirstHitRefused(*this, /*Refused=*/1.0f, /*bFarStruckBefore=*/false);
+	if (TestTrue(TEXT("set-up: the lone swing with the drawback worn ran"), Alone.bUsable)
+		&& TestEqual(TEXT("set-up: its only blow is refused"), Alone.NearTook, 0.0f, 0.01f))
+	{
+		TestEqual(TEXT("control: an attack whose only blow is refused sends no wave"), Alone.LineTook, 0.0f, 0.01f);
+	}
+
+	const FRefusedSweep Plain = SweepWithTheFirstHitRefused(*this, /*Refused=*/0.0f, /*bFarStruckBefore=*/false);
+	if (TestTrue(TEXT("set-up: the lone swing without the drawback ran"), Plain.bUsable)
+		&& TestTrue(TEXT("control: without the drawback the same swing takes health"), Plain.NearTook > 0.0f))
+	{
+		TestEqual(TEXT("control: and sends its wave, 30% of the hit"), Plain.LineTook, 0.3f * Plain.NearTook, 0.5f);
+	}
 	return true;
 }
 

@@ -83,7 +83,7 @@
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
       "rows": 935,
-      "csv_sha256": "8b94a19c406333ddca2097ad727403b565bb5a8e92538815e42f9115d2f06059"
+      "csv_sha256": "0d8df05811900bb25eb8949dfbae535d04f75110b7945986d767439d33b06f7d"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -179,7 +179,7 @@
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
       "rows": 1231,
-      "csv_sha256": "cc67019a9c277cb0a7e97289e2833bce4e5bbe20833b8a1a90224e5b784aa668"
+      "csv_sha256": "c7e0a6d0a7bc4e8104b02fd9bb0222030e31952d93cdae6e752139aaf600ca40"
     },
     {
       "asset": "DT_PassiveNodes",
