@@ -122,6 +122,16 @@ AFFIX_NAME_WORD: dict[str, str] = {
     "Flat minion chance to bleed": "the Hound",
     "Flat minion chance to burn": "the Imp",
     "Flat minion chance to necrose": "the Ghoul",
+    # And the step 1 minion suffixes, 2026-12-19, each named for a creature as the first three are.
+    "Flat minion chance to poison": "the Viper",
+    "Flat minion chance to disease": "the Rat",
+    "Flat minion chance to apply void splinter": "the Shade",
+    "Flat minion chance to madden": "the Harpy",
+    "Flat minion chance to cripple": "the Spider",
+    "Flat minion chance to weaken": "the Moth",
+    "Flat minion chance to shred": "the Mantis",
+    "Flat minion chance to stun": "the Boar",
+    "Flat minion life regeneration every ten seconds": "the Troll",
 
     # Hybrids, named for the pairing rather than for either half
     "Attack speed and critical strike chance": "the Duelist",

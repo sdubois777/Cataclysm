@@ -20328,6 +20328,32 @@ namespace CataclysmStatExemptionTest
 					   Plain > 0.0f ? Held / Plain : 0.0f, 0.7f, 0.001f);
 	}
 
+	/** `minion_damage_taken_reduction`, read by `UCataclysmDamageCalculation`'s step 6a (the affix, 2026-12-19). */
+	void ProbeMinionDamageTakenReduction(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = RavagerReworkCreatureNear(Test, World);
+		ACataclysmMinion* Imp = DeathProbeImp(Holder);
+		if (!Holder || !Creature || !Test.TestNotNull(TEXT("an Imp of the holder's"), Imp))
+		{
+			return;
+		}
+		Creature->SetAttackDamage(100.0f);
+		SiphonLines(Holder, {});
+		const float Plain = DeathProbeBlowLoss(Creature, Imp);
+		SiphonLines(Holder, {SiphonStat(UCataclysmDamageCalculation::MinionDamageTakenReductionStat, 20.0f)});
+		const float Held = DeathProbeBlowLoss(Creature, Imp);
+		Test.TestTrue(TEXT("minion_damage_taken_reduction: set-up, the blow hurt the Imp"), Plain > 0.0f);
+		Test.TestEqual(TEXT("and 20% reduced makes it 0.8 of that, so the damage calculation really reads it"),
+					   Plain > 0.0f ? Held / Plain : 0.0f, 0.8f, 0.001f);
+	}
+
 	/** `interpose_chance`, read by `UCataclysmVitalAttributeSet` as a blow lands (Interpose), its roll pinned. */
 	void ProbeInterposeChance(FAutomationTestBase& Test)
 	{
@@ -21324,6 +21350,12 @@ namespace CataclysmStatExemptionTest
 			Stat = Army::RaisesASecondChanceStat;
 			Value = 4.0f;
 			Read = [&]() { return Army::ChanceToRaiseASecond(Commander.Actor, Skill); };
+			break;
+		case 14:
+			// THE MINION LIFE REGENERATION AFFIX (2026-12-19): every ten seconds, read by the same step as a tenth.
+			Stat = Army::RegenPercentPerTenSecondsStat;
+			Value = 10.0f;
+			Read = [&]() { return HalfThen([&]() { Army::Step(Imp, 1.0f); }); };
 			break;
 		case 11:
 			Stat = Army::LoneRevenantHeldStat;
@@ -22506,6 +22538,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("minion_movement_speed"), &ProbeMinionMovementSpeed},
 			{TEXT("blows_on_you_build_double_minion_threat"), &ProbeBlowsOnYouBuildDoubleMinionThreat},
 			{TEXT("minion_damage_taken"), &ProbeMinionDamageTaken},
+			{TEXT("minion_damage_taken_reduction"), &ProbeMinionDamageTakenReduction},
 			{TEXT("interpose_chance"), &ProbeInterposeChance},
 			{TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"), &ProbeLethalDose},
 			{TEXT("movement_passes_through_enemies"), &ProbeMovementPassesThroughEnemies},
@@ -22643,6 +22676,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("minion_crit_share_of_yours_percent"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 1); }},
 			{TEXT("minion_rises_again_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 2); }},
 			{TEXT("minion_health_regen_percent_per_second"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 3); }},
+			{TEXT("minion_health_regen_percent_per_ten_seconds"),
+				[](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 14); }},
 			{TEXT("summon_raises_more_permanent_minions"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 4); }},
 			{TEXT("permanent_minion_kill_rises_as_husk_chance"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 5); }},
 			{TEXT("minion_death_rises_as_husk"), [](FAutomationTestBase& Test) { ProbeNecromancerArmy(Test, 6); }},

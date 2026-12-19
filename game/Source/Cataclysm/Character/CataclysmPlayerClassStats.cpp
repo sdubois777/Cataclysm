@@ -535,6 +535,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// (UCataclysmSkillTemplate::IsImmuneTo). No attribute and no base.
 		TEXT("minion_movement_speed"),
 		TEXT("minion_damage_taken"),
+		// And the minion damage taken reduction affix (2026-12-19): a commanded defender's cut, summed and capped at
+		// 50, read by UCataclysmDamageCalculation::MinionDamageTakenReductionPercent. No attribute and no base.
+		TEXT("minion_damage_taken_reduction"),
 		TEXT("immune_to_slow"),
 		// And the War trees' three immunities, slice E1 (2026-11-27): whether the character is immune to all crowd
 		// control, to a stun and to a stagger, each read by UCataclysmSkillTemplate::IsImmuneTo. No attribute and no base.
@@ -1981,6 +1984,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("minion_crit_share_of_yours_percent"),
 		TEXT("minion_rises_again_chance"),
 		TEXT("minion_health_regen_percent_per_second"),
+		// And the minion life regeneration affix (2026-12-19): every ten seconds, added to Mending Dead's as a tenth.
+		TEXT("minion_health_regen_percent_per_ten_seconds"),
 		TEXT("summon_raises_more_permanent_minions"),
 		TEXT("permanent_minion_kill_rises_as_husk_chance"),
 		TEXT("minion_death_rises_as_husk"),
