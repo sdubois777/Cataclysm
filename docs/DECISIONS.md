@@ -2,6 +2,79 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Molten Cleave's slag lies in a line across its arc, its row states 209%, and the enchantment that throws the line forward gets its workbook row
+
+### SAID FIRST
+
+- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The C++ test changed here is registered for the
+  branch's Unreal window; its figures go in the pull request, not here.
+- **Molten Cleave's base damage goes up for every player, from 186% to 209%.** Its ground is now a 1.5 m line, worth
+  less than the 4 m patch it was, and the per-skill damage method gives the hit what the ground no longer takes. No
+  other row's figure moves. Its mana does not change: a Heavy's mana is ten a second of its use time.
+- **The Heavy cost scale is not moved.** `skill_damage.COST_SCALE["Heavy"]`, 1.3067, is a record: the average value
+  the per-skill cost method (#3081) priced over the Heavy rows, over their average budget, held so each Heavy's cost
+  stays where #3081 put it. Its test rebuilds that average from the rows' Shape Params; read with Molten Cleave's new
+  cells it gives 1.2936. The test now reads Molten Cleave as #3081 priced it, its 4 m patch, and the pin stays.
+  Moving it would have re-priced every Heavy's cost for one row's ground.
+
+### What changed, and why
+
+Molten Cleave's sentence says "The arc drags a line of molten slag across the ground behind it", and in play it left a
+round 4 m patch at the user's feet (`docs/Skill_Enchantments.md`, the table of skills doing less than their sentence).
+Demonic's second delivery batch built the line in the game on 2026-12-18 (`GroundAcrossArc=1`, read by
+`UCataclysmStrikeSkill::LeaveStrikeGround`), and the coordinating session ruled that the row's cells and the repricing
+they bring are their own change, this one, with the batch's fifth enchantment row, verbatim: "No row ships that does
+something other than its sentence. DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the
+width it needs". `tools/apply_molten_cleave_line_across_arc_2026_12_18.py` writes, in 13 cells:
+
+| Where | Before | After |
+|---|---|---|
+| Weapon Skills, Molten Cleave, Shape Params | `Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7` | `Radius=4; Angle=120; Burn=1; GroundRadius=1.5; GroundAcrossArc=1; GroundDuration=6; GroundPercent=16.7` |
+| Weapon Skills, Molten Cleave, Damage Percent | 186 | 209 |
+| Enchantments and Enchantment Effects | no row | DEM-GAX-H-1, "Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing", weight 4, flat `ground_forward_line_metres` 8, scoped by `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**The line is 1.5 m either side**, the width the batch's entry gave it: 4 m either side of the arc's 6.93 m chord
+would cover more ground than the round patch did. With the forward-line row, 8 m less a rounded end of 1.5 m at each
+end leaves 5 m of line; at 4 m it left none.
+
+**How the method values the line, a judgement labelled as one.** The coordinating session ruled that `GroundAcrossArc`
+is valued, with the reason, not listed as adding nothing. `skill_costs.ground_radius` prices a line across a Strike's
+arc as the disc of its own area: the chord 2 x Radius x sin(Angle / 2), times twice `GroundRadius`, plus one disc of
+`GroundRadius` for the rounded ends. Molten Cleave's: 27.85 square metres, a disc of 2.98 m, which `area_factor` puts
+in its 1.5 band, the band 1.5 m alone is in. So the figure is 209 either way; the judgement is that a line is priced by
+the ground it covers, as every other ground is by its disc, and a wider or longer line would price higher. Both
+`skill_damage` (the ground term) and `skill_costs.value_of` read it. At 360 degrees the two ends meet and the line is
+the disc alone, as it is in the game.
+
+**The scripts that recorded Molten Cleave's cells.** `tools/apply_heavy_no_cooldown_2026_12_16.py` wrote its
+Damage Percent and recorded its Shape Params; its after-values are now 209 and the new cell, as the coordinating
+session ruled, so it still agrees with the workbook it describes. `tools/reapply_skill_damage_workbook.py` records no
+figure for Molten Cleave: it computes the method's figure from the row, which now holds it.
+
+### Tests
+
+- `tools/tests/test_apply_molten_cleave_line_across_arc.py`: the round trip, now the newest enchantment script's (so
+  `tools/tests/test_apply_code_built_rows_batch7.py` keeps only the tests that need no copy, under the owner's choice of
+  2026-12-11, and drops the two that held Molten Cleave's row and its forward-line row back); the method's figures,
+  186 before and 209 after, read from `skill_damage.figures`, and no other Heavy figure moving; the line's price; the
+  forward line having a length at the row's own `GroundRadius`, read from `game/Data/WeaponSkills.csv`.
+- `tools/tests/test_skill_damage.py`: the cost-scale test reads Molten Cleave as #3081 priced it.
+- `Cataclysm.DemonicDeliveryTwo.MoltenCleavesSlagLiesAcrossItsArcAndARowThrowsItForwardAsAn8MetreLine`: lanes 1 and 2
+  now read Molten Cleave's row from `DT_WeaponSkills`, not a cell written in the test, as the ruling asked ("Its test
+  must use the workbook's GroundRadius rather than a value given by hand"); it checks the row states `GroundAcrossArc`
+  and that 8 m is more than a rounded end of its `GroundRadius` at each end. The control lane keeps the former cell.
+- The pins that move with one more benefit row: `AUTHORED_ROWS` 940 and `AUTHORED_ENCHANTMENTS` 746; the learned
+  enchantment list 503.
+
+### Not proved
+
+- **Nobody has played it.** Whether a 1.5 m line across the arc burns as many enemies as the round patch did, and
+  whether 209% feels right for the swing, is not measured.
+- The golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` may move: the row is a weight 4 benefit, and a row's
+  weight is its band's frequency shared over every row the table holds at that band. Not predicted pair by pair.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
 
 ### SAID FIRST
