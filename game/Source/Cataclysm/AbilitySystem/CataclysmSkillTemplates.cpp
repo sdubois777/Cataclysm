@@ -13982,8 +13982,21 @@ void UCataclysmAuraSkill::CarryTheCall()
 	}
 	if (!CarriedByMinions.IsEmpty())
 	{
-		World->GetTimerManager().SetTimer(CarriedTimer, this, &UCataclysmAuraSkill::LetTheCarriedGo, Params.Duration,
-										  /*bLoop=*/false);
+		// BOUND TO THE CASTER'S BODY, NOT TO THIS ABILITY. The call ends the ability at once, and
+		// `UGameplayAbility::EndAbility` clears every timer bound to the ability while the console variable
+		// `AbilitySystem.ClearAbilityTimers` is on, which it is by default. Bound to the ability, the buff was never
+		// taken back: the window's first run of `Cataclysm.GraveCalls.` found the minion still carrying it at 8.3 s.
+		// The skill is held weakly, and `LetTheCarriedGo` clears this handle on the next call.
+		World->GetTimerManager().SetTimer(
+			CarriedTimer,
+			FTimerDelegate::CreateWeakLambda(Self, [WeakSkill = TWeakObjectPtr<UCataclysmAuraSkill>(this)]()
+			{
+				if (UCataclysmAuraSkill* Skill = WeakSkill.Get())
+				{
+					Skill->LetTheCarriedGo();
+				}
+			}),
+			Params.Duration, /*bLoop=*/false);
 	}
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' was called once: %d minions carry its increase for %.1f s."),
 		   *SkillName, CarriedByMinions.Num(), Params.Duration);
