@@ -1133,6 +1133,30 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// to the nearest other enemy within 6 meters; both share its Cripple and damage taken" (WAR-WHP-P-3, accepted
 		// 2026-12-18). No gameplay attribute and no base.
 		TEXT("debuff_ties_to_nearest_metres"),
+		// THE DEATH DELIVERY BATCH 3, accepted by the coordinating session 2026-12-19, each read with the skill's tags and
+		// none with a gameplay attribute or a base:
+		// - the radius round a curse's first enemy it takes the rest from, at least, in metres, read by
+		//   UCataclysmDebuffSkill::SignedOnWithinCm: "Your Death Warrant is signed on every enemy within 4 meters of its
+		//   target, up to 4" (DTH-SW-S-2, with shape_max_targets 3);
+		TEXT("debuff_signed_on_within_metres"),
+		// - how near an enemy must stand for a self buff to be set on it instead of its caster, in metres, read by
+		//   UCataclysmSelfBuffSkill::SetOnEnemyCmWithRows: "Hemlock can be flicked onto an enemy within 8 meters instead"
+		//   (DTH-FST-P-3);
+		TEXT("buff_set_on_enemy_within_metres"),
+		// - how far a self buff's blows throw what they hit instead of dragging it, in metres, and the per cent of weapon
+		//   damage a throw stopped short by something solid strikes, read by
+		//   UCataclysmSelfBuffSkill::ThrowsInsteadOfDragCmWithRows and ThrownIntoWallPercentWithRows: "your blows throw
+		//   what they hit 1 meter away instead ... and an enemy thrown into a wall or obstacle takes 100% weapon damage"
+		//   (DTH-WHP-P-6);
+		TEXT("blows_throw_instead_of_drag_metres"),
+		TEXT("thrown_into_wall_damage_percent"),
+		// - above nought, a summon's minions are let out by its caster's hits instead of on its timer, read by
+		//   UCataclysmSummonSkill::ReleasedByYourHitsWithRows: "each of your hits lets a wisp out at the enemy struck, up
+		//   to 8" (DTH-STF-S-6);
+		TEXT("summon_released_by_your_hits"),
+		// - above nought, a timed aura is one call, read by UCataclysmAuraSkill::BecomesOneCallWithRows: "Your Grave
+		//   Muster becomes one call" (DTH-GS-P-6).
+		TEXT("aura_becomes_one_call"),
 		// THE DEATH DELIVERY BATCH 4, accepted by the coordinating session 2026-12-19, each read with the skill's tags and
 		// none with a gameplay attribute or a base:
 		// - above nought, each arrival of a circling flicker puts one of the caster's minions beside the enemy it struck,

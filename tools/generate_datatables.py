@@ -17423,6 +17423,14 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
     # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
     "movement_fissure_metres": CodeBuiltStat(above=0.0),
+    # The Death delivery batch 3, 2026-12-19 (DTH-STF-S-6, DTH-SW-S-2, DTH-FST-P-3, DTH-WHP-P-6, DTH-GS-P-6). Death
+    # Warrant's row also raises the stat-driven `shape_max_targets`, which is not code-built.
+    "debuff_signed_on_within_metres": CodeBuiltStat(above=0.0),
+    "buff_set_on_enemy_within_metres": CodeBuiltStat(above=0.0),
+    "blows_throw_instead_of_drag_metres": CodeBuiltStat(above=0.0),
+    "thrown_into_wall_damage_percent": CodeBuiltStat(above=0.0),
+    "summon_released_by_your_hits": CodeBuiltStat(exactly=1.0),
+    "aura_becomes_one_call": CodeBuiltStat(exactly=1.0),
     # The Death delivery batch 4, 2026-12-19 (DTH-SW-U-4, DTH-GS-U-4, DTH-GS-S-5).
     "movement_arrival_brings_a_minion": CodeBuiltStat(exactly=1.0),
     "summon_charges_farthest_within_metres": CodeBuiltStat(above=0.0),
