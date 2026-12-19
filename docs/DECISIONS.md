@@ -6,8 +6,18 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run.** The five Unreal tests under `Cataclysm.WarDeliveryFour.` and the four stat probes have
-  not been built or run; this entry is to be corrected with the window's measured lines before the pull request.
+- **Built and run, and all five tests pass; nobody has played it.** Measured at `0c686684e`, the run on the stat
+  probes and these tests printed "Tests: 42 tests performed, 42 succeeded, 0 failed", and the whole run printed "Tests:
+  7982 tests performed, 7982 succeeded, 0 failed" and "Test saves: 1464 written and deleted, 0 left behind". Three
+  guard proofs each PROVED, each failing only its own test: Sundering Arc's reach cap, Braced Guard's share per hit, and
+  Fortify's cooldown started at the end. Iron Skin's and Headlong Charge's rows have no proof of their own (three at
+  most per change).
+- **The first run failed one test, and the test was wrong, not the row.** Headlong Charge's lane with an enemy inside
+  the charge's lane assumed the first enemy is pushed clear. It is not: its push aside stops against the enemy inside
+  the lane, and the charge goes no further, by the knock aside rule of 2026-12-13. A control lane on the same ground
+  with no row now shows the charge stops at the same place, (300, 57), either way. **One difference the row does make
+  there:** the chain throws the enemy inside the lane out of it before the charge reaches it, so that enemy takes the
+  chained hit, 50, and not a charge hit, 100. Accepted as a result of the throw by the coordinating session.
 - **Nobody has played it.**
 - **Four of the five sentences were reworded before any code was written**, and the coordinating session approved the
   reworded sentences on 2026-12-19. Headlong Charge's described a burst where a body lands, and now uses the path rule
@@ -95,9 +105,11 @@ control lane that has no row:
 
 - Headlong Charge: an enemy on the lane knocked aside into an enemy beside it gives that enemy one chained hit of half
   what the charge sent, and no charge hit; an enemy inside the lane that the chain reaches first is struck at most once;
-  the control strikes nothing beside the lane.
+  the control strikes nothing beside the lane; a second control on the inside-the-lane ground shows the charge stops
+  where it stops with the row.
 - Sundering Arc: with the axe 8 metres out, the axe's flight ends and an enemy 7 metres out is struck; with the axe
-  moved 20 metres out, the reach is 12 metres; with no axe, it is 4; the control leaves the axe flying.
+  moved 20 metres out, the reach is 12 metres; with no axe, it is 4; the control leaves the axe flying. The near
+  enemies stand 50 degrees off the axe's line, out of its flight, and each loses what the lane with no axe loses.
 - Braced Guard: a store of one and a half weapon damage is paid half on each of three hits and nothing on the fourth; a
   block after the first joins the two shares due; the control pays it whole on the first.
 - Iron Skin: the turned stagger staggers the enemy at 3 metres for 1 second and not the one at 5 metres, nor one at 2
