@@ -12548,6 +12548,35 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `movement_fissure_metres`, read by `UCataclysmMovementSkill::FissureCm` once a leap has landed, with the skill's
+	 * tags. Pale Vault's skill enchantment, DTH-SPR-M-5, 2026-12-19. Asked of a leap with nothing granted it answers
+	 * nought; granted 8 on a line requiring `Slot.Movement` it answers 800 cm; and a charge holding the same line answers
+	 * nought, because only a leap drives a fissure. What the fissure does is `Cataclysm.PaleVaultFissure.`'s.
+	 */
+	void ProbeMovementFissureMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = MovementSkillOn(Holder, TEXT("Mode=Leap; Range=10; Radius=3"));
+		if (!Test.TestNotNull(TEXT("a movement skill"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no fissure"), Skill->FissureCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::MovementFissureMetresStat, 8.0f,
+						   TEXT("Slot.Movement"));
+		Test.TestEqual(TEXT("movement_fissure_metres is read: 8 m granted on the movement slot gives 800 cm"),
+					   Skill->FissureCm(), 800.0f, 0.01f);
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Mode=Charge; Range=12; Radius=1.5"));
+		Test.TestEqual(TEXT("and a charge holding the same line has none"), Skill->FissureCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `movement_throws_the_weapon`, read by `UCataclysmMovementSkill::ThrowsTheWeapon` where the move is made, with the
 	 * skill's tags. Infernal Plunge's skill enchantment, DEM-GAX-M-6, 2026-12-13. Asked of a leap with nothing granted it
 	 * answers no; granted 1 on a line requiring `Slot.Movement` it answers yes; and a blink holding the same line answers
@@ -21025,6 +21054,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("flicker_chain_reach_metres"), &ProbeFlickerChainReachMetres},
 			{TEXT("flicker_chain_steps"), &ProbeFlickerChainSteps},
 			{TEXT("movement_ploughs"), &ProbeMovementPloughs},
+			{TEXT("movement_fissure_metres"), &ProbeMovementFissureMetres},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},
