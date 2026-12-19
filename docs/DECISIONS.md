@@ -58,6 +58,121 @@ refused rather than missed.
 
 ---
 
+## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
+
+### SAID FIRST
+
+- **The Unreal window ran at `90f11f0e3`, before the branch's last merge.** Every registered figure was met; the
+  table after the proofs gives each. The whole run at the merged head is expected, not measured.
+- **Coil of Embers' sentence changed.** The coordinating session ruled on 2026-12-18 that the thrown-back shot deals a
+  share of the caster's weapon damage, as every other enchantment hit does, so that no player has to discover that one
+  row scales with the enemy rather than with their gear; and that the figure must be in the sentence so the player can
+  read it. The pool line now carries the new sentence and says it was reworded.
+- **Two shapes are this game's own.** No shipped skill found gathers a whole area's burning into one enemy (Extinction),
+  or moves the player's minions to a marked enemy (Quarry). The research found partial matches only, below.
+- **Butcher's Heat's cut is drawn as a gold ring, a ruling added after the first registration.** The coordinating
+  session ruled on 2026-12-18 that a pick-up the player must walk over but cannot see is not playable, under the owner's
+  rule that every system needs a basic UI. Each cut is shown as a ring that warns of nothing
+  (`ACataclysmTelegraphMarker::ShowAuraRing`), taken away with the cut.
+
+**What this is.** The third batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 ("have
+the child sessions focus on the skill enchantments for war/death/demonic") and 2026-12-18 ("the next big chunk is
+still the skill enchantments"). Each is for a Demonic skill with no enchantment built. The building session proposed
+the five; the coordinating session accepted all five and three guard proofs on 2026-12-18. Eight pool rows were set
+aside as repeats of built rows: Emberpierce's thrown dagger (DEM-DAG-H-7), Molten Crush hurled and returning
+(DEM-HAM-H-6), Backswing's crescent (DEM-GS-H-1), Vesselstep trading with an enemy (DEM-STF-M-2), Break the World's
+leap (DEM-HAM-U-5), The Gathering's heap at the aim (DEM-WHP-U-2), Slipstream's after-image (DEM-DAG-P-1) and Coil of
+Embers' lash (DEM-WHP-P-2).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; the workbook rows wait.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-HAM-H-1 | Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | `knockback_throws_into_others_percent` | 50 | `Item.Weapon.Warhammer, Element.Demonic, Slot.Heavy` |
+| DEM-AXE-P-6 | During your Butcher's Heat, kills no longer add time by themselves: each drops a burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more | `kill_drops_a_cut_seconds` | 5 | `Item.Weapon.Axe, Element.Demonic, Slot.Support` |
+| DEM-SW-U-5 | Extinction puts every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and the others take none | `consumed_into_one_enemy` | 1 | `Item.Weapon.Sword, Element.Demonic, Slot.Ultimate` |
+| DEM-WHP-P-6 | While Coil of Embers lasts, an enemy projectile that comes within 3 meters of you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage | `buff_catches_projectiles_metres` | 3 | `Item.Weapon.Whip, Element.Demonic, Slot.Support` |
+| DEM-STF-P-1 | Marking a quarry brings every creature you command to its side at once | `quarry_brings_commanded` | 1 | `Item.Weapon.Staff, Element.Demonic, Slot.Support` |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-18; "judgement" means the building session chose it.
+
+- **Bodies thrown into bodies (DEM-HAM-H-1).** After a knockback the row's skill applies has moved an enemy, the path it
+  actually moved is swept for other living enemies, so a halved or wall-shortened shove sweeps only what it covered.
+  Each enemy touched takes one hit of 50% of what the shoving blow sent, through `ApplyDirectDamage`, and is knocked
+  back by the skill's own distance away from where the thrown enemy stood when they touched, and its move is swept the
+  same way. Once per target per use: one set holds every enemy the use has struck. Judgements: the chained hit neither
+  critically strikes nor burns, since the sentence gives it neither; at most 64 chained strikes a blow.
+- **A kill's reward left on the ground (DEM-AXE-P-6).** The dying enemy now passes itself to the kill notice
+  (`UCataclysmSkillTemplate::NoteKill(Killer, Victim)`). With the row, a kill neither adds the buff's 1% nor its time;
+  it leaves a cut where the enemy died for 5 seconds. Every 0.1 seconds the buff takes any cut within 1.5 metres of
+  the caster along the floor: 1% more and 2 seconds more. Cuts end with the buff. Judgements: the 1.5 metre pick-up; a
+  kill reported with no victim counts as it does without the row. **Each cut is drawn** where it lies, as a ring of the
+  1.5 metre pick-up reach that harms nothing, and the ring is taken away when the cut is taken, when its 5 seconds are
+  up and when the buff ends (ruled by the coordinating session, 2026-12-18). A ring rather than a ground zone, so
+  nothing that reads the caster's own ground zones counts a cut as one. Judgement: the ring is gold (`FFC83D`), a
+  colour no element is drawn in, so it is not read as burning ground or as an enemy's attack.
+- **Every fire into one enemy (DEM-SW-U-5).** Every burn in reach is consumed as before. Of the consumed enemies still
+  alive, the one with the most health takes ONE hit of the per-enemy percent times the number consumed; nobody else is
+  hit. One hit rather than one for each burn, to keep the once-per-target rule and one critical roll. Only that enemy is
+  relit, since the relight follows the hit. Judgement: ties go to the enemy nearest the user.
+- **Enemy shots caught and thrown back (DEM-WHP-P-6).** Every 0.05 seconds while the buff runs, each live shot fired by a
+  character hostile to the caster within 3 metres of the caster, measured through the air, is ended where it is,
+  harming nobody. The caster fires one shot from that point at the nearest living enemy within 15 metres, as the
+  caster's hit with Coil of Embers' tags, so rows that reach Coil of Embers reach it. A caught shot is never caught
+  again, and the caster's own shots never are. **Ruled: a share of the caster's weapon damage, not the caught shot's.**
+  **Judgement, accepted by the coordinating session: 40%, the figure Coil of Embers' own pool row DEM-WHP-P-2 gives its
+  lash of the nearest enemy.** Judgement: the thrown-back shot keeps the caught shot's speed and size.
+- **The commanded creatures brought to the mark (DEM-STF-P-1).** As Quarry lays its mark, each creature the caster
+  commands is moved to a free point 2 metres from the marked enemy's edge, by `FindTeleportSpot`, and the move is
+  announced as an instant relocation. A jump of the mark when its enemy dies brings nobody: the sentence says
+  "marking". Judgements: a creature whose nearest free point is more than 4 metres from its place on the ring stays
+  where it is; there is no distance limit.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through a research agent; what each page says. Last
+Epoch's pages, the Diablo Fandom wiki and poe2wiki refused every fetch.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| Knocked-back enemies strike others (Molten Crush) | `purediablo.com/diablo4/Kick` | The Collide upgrade: "Kicked enemies deal 20% damage to enemies they collide with." No chain on that page |
+| A kill's reward on the ground (Butcher's Heat) | `us.diablo3.blizzard.com/en-us/class/witch-doctor/passive/gruesome-feast` | "When you are healed by a health globe, gain 10% of your maximum Mana and 10% Intelligence for 15 seconds." |
+| A kill streak (Butcher's Heat) | `poedb.tw/us/Rampage` | "Rampage is a kill streak mechanic that provides rewards for killing increasing numbers of enemies without stopping." |
+| Burning consumed into one burst (Extinction) | `poe2db.tw/us/Flame_Pillar` | "Supported Skills Consume Ignite on Enemies they Hit, creating 1 Flame Pillars" |
+| Shots sent back (Coil of Embers) | `us.diablo3.blizzard.com/en-us/class/wizard/active/wave-of-force` | Impactful Wave: "Wave of Force repels projectiles back toward their shooter" |
+| Minions to a marked enemy (Quarry) | `poedb.tw/us/Predator_Support` | "Minions from Supported Skills always target the Prey if possible" |
+| Minions brought somewhere at once (Quarry) | `poedb.tw/us/Convocation` | "Recalls all minions that are following you to your location" |
+
+**What the research settles and what it does not.** Knocked-back enemies harming those they meet, shots sent back at
+enemies, a pick-up that feeds a timed buff, and minions sent to a marked enemy are all in shipped games. The chain of
+knockbacks, cuts that replace a kill's own reward and expire in 5 seconds, gathering a whole area's burning into one
+enemy, and moving the minions to the mark at once are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB3.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | Molten Crush's "already struck this use" test answers no for every enemy | `NoEnemyIsStruckTwiceByOneCrush` |
+| P2 | Extinction chooses the consumed enemy with the least health | `TheBurningEnemyWithTheMostHealthTakesTheSumAndTheOthersTakeNothing`, `ASurvivingTargetIsRelitAndTheOthersAreNot`, `EveryBurnInReachIsStillPutOut`, `TheOneEnemyTakesOneHitNotThree` |
+| P3 | A kill under Butcher's Heat's row still adds its own time and 1% | `AKillWithTheRowAddsNoTimeAndNoBonusUntilItsCutIsTaken`, `WalkingOverTheCutAddsTwoSecondsAndOnePercent`, `ACutNotTakenWithinFiveSecondsIsGone`, `EachCutIsTakenOnce`, `CutsEndWithTheBuff` |
+
+**What the Unreal window measured**, at `90f11f0e3` on 2026-12-19, with `python tools/unreal_build.py` under the lock:
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.DemonicDeliveryB3.` | `Tests: 27 tests performed, 27 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| `Cataclysm.StatExemption.` | `Tests: 37 tests performed, 37 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| P1 | PROVED: with the break in, 27 performed, 1 failed: `NoEnemyIsStruckTwiceByOneCrush`; restored, 27 of 27 succeeded |
+| P2 | PROVED: with the break in, 27 performed, 4 failed, the four predicted; restored, 27 of 27 succeeded |
+| P3 | PROVED: with the break in, 27 performed, 5 failed, the five predicted; restored, 27 of 27 succeeded |
+| Whole run | `Tests: 7921 tests performed, 7921 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+`EachCutIsDrawnWhereItLiesUntilItIsTakenOrGone` is the 27th test, added with the cut's ring after the first registration.
+**Not run:** the branch merged development `b21f2ea1e` (#3436, 8 Unreal tests) after the window, so the whole run at the
+merged head is expected to be 7902 + 27 = 7929, and was not measured there.
+
+---
+
 ## 2026-12-18 — Molten Cleave's slag lies in a line across its arc, its row states 209%, and the enchantment that throws the line forward gets its workbook row
 
 ### SAID FIRST
