@@ -6100,42 +6100,54 @@ bool FCataclysmConsumeSpreadsFireTest::RunTest(const FString&)
 	UWorld* World = MakeWorld();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
+	// MOVED ON 2026-12-19 TO TOUCH OFF'S BURSTS. This test built Touch Off's keys
+	// by hand and asserted that the three metres around a consumed enemy were a
+	// spread of fire dealing no damage. The coordinating session ruled the
+	// literal design that day: the consumed fire becomes a burst, which is the
+	// skill's hit, and its burn rider is what sets alight what it catches
+	// (`BurstsAreItsHits`, `docs/DECISIONS.md`). Touch Off's own row is tested
+	// under `Cataclysm.TouchOffBursts.`; this one keeps the hand-built keys.
 	FScopedFighter Caster(World, FVector::ZeroVector);
 	FScopedFighter Alight(World, FVector(4 * M, 0, 0));
 
-	// TWO METRES FROM THE BURNING ENEMY AND OUTSIDE THE SWING. The strike
-	// reaches five metres from the caster and this one stands at six, so the
-	// only thing that can set it alight is the fire spreading from the enemy
-	// whose burn was consumed.
+	// TWO METRES FROM THE BURNING ENEMY AND OUTSIDE THE SKILL'S FIVE METRES, so
+	// only the burst can reach it.
 	FScopedFighter Bystander(World, FVector(6 * M, 0, 0));
+
+	// INSIDE THE SKILL'S FIVE METRES AND FAR FROM THE BURST, so only the skill's
+	// own area could reach it, and that area chooses and does not strike.
+	FScopedFighter InTheArea(World, FVector(0, 4 * M, 0));
 	FScopedFighter FarOff(World, FVector(12 * M, 0, 0));
 
 	SetAlight(Caster, Alight);
 
-	// NO `Burn` ON THE SKILL, so nothing but the spread can light anything.
 	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
 		Caster, ECataclysmAbilitySlot::Special,
-		TEXT("Radius=5; Angle=360; ConsumeBurn=1; ConsumeRadius=3"),
+		TEXT("Radius=5; Angle=360; Burn=1; ConsumeBurn=1; ConsumeRadius=3"),
 		TEXT("Touch Off"));
 	if (!Strike)
 	{
 		AddError(TEXT("Could not grant the strike."));
 		return false;
 	}
+	TestTrue(TEXT("Its keys make its bursts its hits"), Strike->BurstsAreItsHits());
 
+	const float AlightBefore = Alight.Health();
 	const float BystanderBefore = Bystander.Health();
+	const float InTheAreaBefore = InTheArea.Health();
+	const float FarOffBefore = FarOff.Health();
 	TestTrue(TEXT("It activates"), Activate(Caster, Strike));
 
-	TestTrue(TEXT("The bystander outside the swing is alight"), IsAlight(Bystander));
-	TestEqual(TEXT("And took no damage, because a spread is fire and not a blow"),
-		Bystander.Health(), BystanderBefore);
-	TestFalse(TEXT("An enemy beyond the spread is not alight"), IsAlight(FarOff));
-
-	// THE ENEMY WHOSE FIRE IT WAS IS NOT RELIT BY ITS OWN SPREAD. This skill
-	// states no `Burn`, so nothing else could put the tag back; were the spread
-	// to include its own centre, consuming would cost the player nothing.
-	TestFalse(TEXT("The consumed enemy is not set alight by its own spread"),
-		IsAlight(Alight));
+	TestTrue(TEXT("The burning enemy takes its own burst"), Alight.Health() < AlightBefore);
+	TestTrue(TEXT("The bystander outside the skill's area and inside the burst takes it"),
+		Bystander.Health() < BystanderBefore);
+	TestTrue(TEXT("And the burst sets it alight"), IsAlight(Bystander));
+	TestEqual(TEXT("The enemy in the skill's area and outside every burst takes nothing"),
+		InTheArea.Health(), InTheAreaBefore);
+	TestFalse(TEXT("And is not set alight"), IsAlight(InTheArea));
+	TestEqual(TEXT("An enemy beyond the burst takes nothing"), FarOff.Health(), FarOffBefore);
+	TestFalse(TEXT("And is not alight"), IsAlight(FarOff));
+	TestEqual(TEXT("Two burst blows: the burning enemy and the bystander"), Strike->LastBurstBlows, 2);
 
 	return true;
 }
