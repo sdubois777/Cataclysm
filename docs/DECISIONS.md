@@ -6,8 +6,15 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN when this entry was written.** The tests named below are registered for the branch's
-  Unreal window; their figures go in the pull request.
+- **Built and run on 4ca8a1567 (development 2808ed825 merged in). Nobody has played it.** The narrow run over
+  `Cataclysm.EveryPin.`, `Cataclysm.WarDeathDelivery.`, `Cataclysm.CrowdControl.`, `Cataclysm.DebuffImmune.` and
+  `Cataclysm.ForcedMovement.`: `Tests: 38 tests performed, 38 succeeded, 0 failed`. One guard proof, prefix
+  `Cataclysm.EveryPin.`, with `IsImmuneTo(Target, TEXT("Pin"))` in `ApplyPin` changed to `TEXT("")`: PROVED. With the
+  break in, both EveryPin tests failed, each only at "... DOES NOT PIN an enemy immune to crowd control"; restored,
+  both passed. The resistance check was not proved: with it broken, a 100%-resistant target reaches the rest of
+  `ApplyPin` with 0 seconds, and both of its paths refuse 0 seconds, so no test could fail. The whole run:
+  `Tests: 7931 tests performed, 7931 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`;
+  104 tests skipped part of what they check, because the worktree has no Paragon art.
 - **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
   coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
   too, and it approved that.
