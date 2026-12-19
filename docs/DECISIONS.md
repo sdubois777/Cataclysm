@@ -11,6 +11,13 @@ Decisions made outside the Google Drive documents, newest first.
 - **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
   coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
   too, and it approved that.
+- **What this changes in play.** A War creature under its Hold order (100 resistance,
+  `FCataclysmWarOrderRules::HoldCrowdControlResistance`) and an enemy with the Unyielding modifier (100,
+  `UCataclysmEnemyModifiers::UnyieldingCrowdControlResistance`) can no longer be pinned by Impale, Nail Down, the
+  Device wire or the Thicket, just as they already cannot be stunned. Those are the only two ways an enemy gets crowd
+  control resistance, and both give 100, so no enemy is pinned for a shorter time. A player's resistance, from affixes,
+  passives or a drawback that lengthens crowd control, would shorten or lengthen a pin on the player the same way;
+  whether any enemy pins a player today was not checked.
 - **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
   coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
   stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
