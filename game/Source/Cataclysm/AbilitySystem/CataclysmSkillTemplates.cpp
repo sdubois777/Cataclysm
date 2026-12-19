@@ -7015,31 +7015,6 @@ void UCataclysmSelfBuffSkill::ApplyCooldown(const FGameplayAbilitySpecHandle Han
 	Super::ApplyCooldown(Handle, ActorInfo, ActivationInfo);
 }
 
-void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
-										   const FGameplayAbilityActorInfo* ActorInfo,
-										   const FGameplayAbilityActivationInfo ActivationInfo)
-{
-	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
-
-	// THE NEXT PRESS TURNS IT OFF, AND ONLY AFTER A RELEASE, for the reason `UCataclysmAuraSkill::InputPressed` gives
-	// (issue #1114): the press arrives every frame the key is held. A timed buff ignores the press, as before.
-	if (bHeldAsAura && bKeyReleasedSinceHeld)
-	{
-		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
-	}
-}
-
-void UCataclysmSelfBuffSkill::InputReleased(const FGameplayAbilitySpecHandle Handle,
-											const FGameplayAbilityActorInfo* ActorInfo,
-											const FGameplayAbilityActivationInfo ActivationInfo)
-{
-	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
-	if (bHeldAsAura)
-	{
-		bKeyReleasedSinceHeld = true;
-	}
-}
-
 void UCataclysmSelfBuffSkill::RetakeTheBurningCount()
 {
 	if (!bHeldAsAura || !Avatar())
@@ -7942,6 +7917,12 @@ void UCataclysmSelfBuffSkill::InputReleased(const FGameplayAbilitySpecHandle Han
 {
 	Super::InputReleased(Handle, ActorInfo, ActivationInfo);
 	bKeyReleasedThisUse = true;
+	// AND FOR A BUFF HELD AS AN AURA, the release its next press needs before it turns the aura off (Burning Wrath's
+	// skill enchantment, DEM-GAX-P-5, 2026-12-19).
+	if (bHeldAsAura)
+	{
+		bKeyReleasedSinceHeld = true;
+	}
 }
 
 void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Handle,
@@ -7949,6 +7930,20 @@ void UCataclysmSelfBuffSkill::InputPressed(const FGameplayAbilitySpecHandle Hand
 										   const FGameplayAbilityActivationInfo ActivationInfo)
 {
 	Super::InputPressed(Handle, ActorInfo, ActivationInfo);
+
+	// A BUFF HELD AS AN AURA: THE NEXT PRESS TURNS IT OFF, AND ONLY AFTER A RELEASE, for the reason
+	// `UCataclysmAuraSkill::InputPressed` gives (issue #1114): the press arrives every frame the key is held. AND THAT
+	// PRESS DOES NOTHING ELSE: a press of a held aura never also strikes as Battle Rage's row would (ruled by the
+	// coordinating session, 2026-12-19, when Demonic batch 4 and War batch 3 each overrode this function and the merge
+	// joined them). Burning Wrath's skill enchantment, DEM-GAX-P-5.
+	if (bHeldAsAura)
+	{
+		if (bKeyReleasedSinceHeld)
+		{
+			EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility=*/true, /*bWasCancelled=*/false);
+		}
+		return;
+	}
 
 	// ANOTHER FRAME OF THE PRESS THAT CAST IT, while the key has not come up, is not a second press. Nor is any press of
 	// a buff whose skill has no row, or of one not running.

@@ -75,7 +75,11 @@ on 2026-12-19; "judgement" means the building session chose it.
   `FlickerOnce`: put behind its enemy, and refused when a wall stands between. A judgement made at that merge: an
   enemy nearest the aim that the caster cannot see is passed over for that arrival, and the next in turn is taken, as
   with no enemy near the aim.
-- **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off; it has no duration, costs
+- **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off (**ruled by the
+  coordinating session, 2026-12-19: that second press does nothing else.** War batch 3's Battle Rage row also answers
+  a second press of a self buff, in the same `UCataclysmSelfBuffSkill::InputPressed`; the merge of development
+  b4ef9919f joined the two overrides into one, and a buff held as an aura takes the press before Battle Rage's blow is
+  asked); it has no duration, costs
   no mana and starts no cooldown. While on, it reserves mana through the same reservation every aura uses
   (`HoldAuraReservation`), refused when there is no room. The bonus counts the burning enemies again every second.
   **Ruled: it reserves the Aura slot's figure (50 in `SkillSlots.csv`).** Because a reservation is repriced by asking

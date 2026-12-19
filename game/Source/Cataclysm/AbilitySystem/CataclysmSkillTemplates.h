@@ -2796,10 +2796,7 @@ public:
 						   FGameplayTagContainer* OptionalRelevantTags) const override;
 	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
-	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-							  const FGameplayAbilityActivationInfo ActivationInfo) override;
-	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
-							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+	// THE PRESS THAT TURNS A HELD AURA OFF is in `InputPressed`, declared once below with Battle Rage's press.
 
 	/** The speed a shot is thrown back at when the caught one had none of its own to give. */
 	static constexpr float CaughtShotFallbackSpeedCmPerSecond = 1800.0f;
@@ -3347,11 +3344,15 @@ public:
 	TWeakObjectPtr<AActor> PressAgainStruck;
 	float PressAgainBlowPercent = 0.0f;
 
-	/** The key went down again while the buff runs: see `BuffPressAgainBlowPercentPerSecondStat`. */
+	/**
+	 * The key went down again while the buff runs. ONE OVERRIDE FOR TWO ROWS: a buff held as an aura
+	 * (`BuffHeldAsAuraStat`) is turned off by a press after a release, and that press does nothing else; any other running
+	 * buff answers a press after a release as `BuffPressAgainBlowPercentPerSecondStat` says.
+	 */
 	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							  const FGameplayAbilityActivationInfo ActivationInfo) override;
 
-	/** The key came up: a later press is a second press. Every frame the key is held is a press. */
+	/** The key came up: a later press is a second press, for both rows. Every frame the key is held is a press. */
 	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
 							   const FGameplayAbilityActivationInfo ActivationInfo) override;
 
