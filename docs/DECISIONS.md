@@ -93,6 +93,270 @@ in no shipped game, and are this game's own.
 
 ---
 
+## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on development ede41d302; the pull request has every
+  line printed.** The first build failed (C2666: Thicket's test passed a double to `TestEqual` with float literals;
+  fixed by passing doubles). The whole run performed 7887 tests, 7885 succeeded and 2 failed that were not predicted,
+  both pins that move when benefit rows are added: the learned enchantment list is 502 long, not 498 (four rows), and
+  five golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` land on other benefits, because since d7f3a2808 a
+  row's weight is its band's frequency shared over every row the table holds at that band and the four add two rows
+  at weight 2 and two at weight 3 (the data-only drawbacks batch re-recorded that test for the same cause). Both were
+  re-recorded with the reason beside each, and those two groups re-run, 24 of 24; **the whole run was not repeated.**
+  Guard proofs B2 (Reel's haul), B3 (Compel's choice of creature) and B5 (Molten Cleave's line across its arc) are
+  each PROVED, each failing only its own test; B1, B4 and B6 are not run, under the owner's limit of three per change.
+- **Development 68c24d8f7 ("Dismantle all", #3434, +7 Unreal tests) was merged after the window** (9c80c1a2b), with
+  no conflict outside this file, and was not compiled on this branch; the Unreal figures above stand as measured on
+  ede41d302. The 383 Python test files that read what it brought: `7392 passed, 8 skipped`; JUnit tests=7400,
+  failures=0, errors=0, skipped=8.
+- **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
+  Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
+  workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
+- **The fifth, Molten Cleave's forward line (DEM-GAX-H-1), is not written; its Status cell still says its workbook
+  row waits.** Its line is laid `GroundRadius` wide either side, and Molten Cleave's row states 4 m until its own
+  change: 4 m either side of an 8 m line leaves it no length, so the row would lay a round patch 8 m across, not its
+  line. Ruled by the coordinating session, verbatim: "No row ships that does something other than its sentence.
+  DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the width it needs". And: "Its test
+  must use the workbook's GroundRadius rather than a value given by hand, so the width it depends on is tested." The
+  Unreal test in this branch gives `GroundRadius=1.5` by hand; that later change replaces it.
+- **Molten Cleave's own row is NOT changed in this batch; the coordinating session ruled it a change of its own
+  (2026-12-18).** The skill now reads a new ShapeParams key, `GroundAcrossArc`, and does what its description says
+  once its row states `GroundAcrossArc=1` and `GroundRadius=1.5`. Measured in a scratch copy of this branch with those
+  two cells written: the damage method then gives Molten Cleave 209% rather than its stated 186%
+  (`test_every_heavy_row_states_the_methods_figure`), because a 1.5 m ground is valued in a smaller area bucket than
+  4 m, and `GroundAcrossArc` is a key `skill_damage.py` neither values nor excuses. That moves the base skill's damage
+  for every player, so it is not part of an enchantment batch. Ruled, verbatim: "Molten Cleave's two cells and their
+  repricing become their own change straight after batch 2 merges, on fix/molten-cleave-line-across-arc". **Until
+  then, in play,** Molten Cleave still leaves its round 4 m patch at the caster's feet. The Unreal tests give
+  `GroundAcrossArc=1` and `GroundRadius=1.5` by hand, so they show the line as it will be, not as it is in play now.
+- **Molten Cleave's reading and width are the coordinating session's ruling under the owner's delegation
+  (2026-12-18), not the building session's.** The sentence is "The arc drags a line of molten slag across the ground
+  behind it". Ruled, verbatim: "reading A. 'The arc drags a line ... behind it' has the arc as its subject, so the
+  line follows the axe head's path across the swing at the swing's reach." And the width: "if other built skills lay
+  a line of ground (LeaveGroundAlong users), use their half-width so every line of ground reads the same; if they
+  differ or none set one, use 1.5 m." **They differ, so 1.5 m applied**: each line of ground is as wide as its row's
+  `GroundRadius`, which is 1.5 m for Emberhaul's charge and Emberhurl's piercing throw, and 2 m for Cinder Rush's
+  walked charge, Retch Rush's charge and Earthquake's star of fissures.
+- **Thicket in code keeping its pin sweep, and Buried Fire's recall struck by the eruption's own blow, were approved by
+  the coordinating session on 2026-12-18**, Buried Fire "since the seconds-planted scaling is part of the eruption's
+  damage the sentence names".
+
+**What this is.** The second batch of Demonic delivery enchantments, under the owner's instruction relayed on
+2026-12-18, verbatim: "I think the next big chunk is still the skill enchantments so if the boss fixes and UI fixes get
+done go back to doing those." The building session proposed these five pool lines; the coordinating session approved
+them the same day, "the five rows as listed". The tests give each row by hand as a Flat Enchantment modifier whose
+required tags are the skill's three tags, as the workbook's rows are.
+
+**The rows, as the workbook turn is to write them** (the first four written as listed; DEM-GAX-H-1 waits, above). Every row is one effect, bucket Flat, scoped by the three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-GS-S-2 | Pulling Buried Fire free throws the greatsword back to your hand through every enemy between, at the eruption's damage | `planted_weapon_recall_strikes_the_line` | 1 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Special` |
+| DEM-WHP-M-1 | Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything between | `movement_hauls_the_enemy_in` | 1 | `Item.Weapon.Whip, Element.Demonic, Slot.Movement` |
+| DEM-STF-H-6 | Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | `projectile_cast_through_commanded` | 1 | `Item.Weapon.Staff, Element.Demonic, Slot.Heavy` |
+| DEM-SPR-U-5 | Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | `terrain_thicket_line_metres` | 30 | `Item.Weapon.Spear, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-H-1 | Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | `ground_forward_line_metres` | 8 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**What each row does, and the figures its sentence does not state.**
+
+- **A recall that strikes its line (DEM-GS-S-2).** When the planted greatsword is pulled free, the eruption's targets
+  are the enemies in its 4 m ring round the sword AND every enemy on the line from the sword to the player, 2 m wide
+  (`UCataclysmStrikeSkill::LineWidthCm`, Rending Strike's line). One list, one blow: each enemy is struck once, at the
+  eruption's figure (scaled by the seconds the sword stood), and burns as the eruption burns. It is done
+  inside the eruption rather than as a projectile flying back, because the eruption's figure is read from the standing
+  sword, which is gone once a projectile could land (approved, see above). An enemy off the segment is not struck.
+- **A charge that hauls (DEM-WHP-M-1).** With the row, Reel looks for the enemy nearest the aimed point within 2 m of it
+  (`VaultAimToleranceCm`, the rule Pale Vault uses for "the enemy you aim at") and within the skill's range. With one,
+  the user does not move: the line from the user to that enemy is struck as Reel's charge strikes its line, that enemy
+  included, and Reel's own `ForcedMovement=Drag` pulls every enemy struck to the user's feet, the whole way. The use
+  ends in that frame. With no enemy aimed at, Reel charges as it does without the row ("can").
+- **A lance cast through a creature (DEM-STF-H-6).** With the row, the player's own press casts Compel from the living
+  creature they command whose place is nearest the aimed point, at any distance from the player (the sentence names no
+  limit). Every read of where the use is cast from (`CastOrigin`) answers that creature's place for the use, so the
+  14 m is measured from it and the release fires from it. With nothing commanded, it is cast from the player. A free
+  repeat, which has a place of its own, is never cast through a creature. The command strike is unchanged.
+- **A thicket in a line (DEM-SPR-U-5).** With the row, the strike's thicket is laid as one line 30 m from end to end,
+  2 m either side ("4 meter wide"), its rounded near end at the user's feet and running the way the user faces,
+  instead of a 12 m circle round the user. It pins what stands in it and what walks into it for the row's 6 seconds,
+  as the circle does. **`Terrain=Wall` was checked first, as the coordinating session asked**: a wall is solid, pins
+  nothing, stops the player's own shots, and no stat sets its width, so data rows could not do it. The strike's own
+  12 m blow, which pins what it strikes, is unchanged (approved).
+- **Molten Cleave's own line (its row, not an enchantment).** The coordinating session ruled on 2026-12-18: "the
+  design text wins, so make the skill do what its description says". The description reads "The arc drags a line of
+  molten slag across the ground behind it"; the skill left a 4 m round patch at the caster's feet. With
+  `GroundAcrossArc=1` a Strike lays its ground as one line from one end of its arc to the other at its reach:
+  Molten Cleave's 120 degree arc at 4 m gives a line about 6.9 m long, 2 m in front of the feet, 1.5 m either side
+  (about 28 square metres, against the round patch's 50). Both are the coordinating session's ruling, quoted above.
+- **Slag thrown forward (DEM-GAX-H-1).** With the row, the strike's burning ground is one line 8 m from end to end,
+  its rounded near end at the feet, running the way the swing faces, `GroundRadius` either side. It replaces the
+  line across the arc, which is not laid (and a round patch, for any other strike the row were scoped to reach). The
+  replacement is the coordinating session's ruling of 2026-12-18.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A weapon returning through enemies (Buried Fire) | `poedb.tw/us/Spectral_Throw` | "The projectile pierces enemies and returns back to the player, potentially hitting an enemy a second time." Path of Exile strikes on the way back as a second hit; here one blow strikes each enemy once, because the sentence says "at the eruption's damage" |
+| A throw that pulls the enemy to you (Reel) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear` | the Harpoon rune: "Add a chain to the spear to drag all enemies hit back to you and Slow them by 60% for 1 second." A rune of a spear, not the base skill |
+| A spell cast from something else's place (Compel) | `poedb.tw/us/Spell_Totem_Support` | "Instead of casting that spell, you will summon a totem that casts the spell for you." A totem the player places, not a creature already commanded; no shipped skill was found that casts from an existing minion, so choosing the minion by the aim is this game's own |
+| A barrier laid as a line (Thicket) | `poedb.tw/us/Frost_Wall` | "Creates a wall of ice which holds back enemies." A wall that blocks, where Thicket's line pins |
+| Burning ground laid as a line (Molten Cleave) | `poedb.tw/us/Flame_Wall` | "Create a wall of fire for a duration, which deals burning damage to everything in its area." |
+
+**Where each is in the code.** All in `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` unless named:
+`UCataclysmStrikeSkill::PullTheWeaponFree` (Buried Fire); `UCataclysmMovementSkill::EnemyToHaulIn` and
+`HaulTheLineIn`, branched in `ActivateAbility` beside the thrown weapon (Reel); `UCataclysmProjectileSkill::
+CommandedToCastThrough`, set in `ActivateAbility` before the press reads its origin, and `CastThrough` in
+`UCataclysmSkillTemplate::CastOrigin` (`CataclysmSkillTemplate.cpp`), cleared in `EndAbility` (Compel); the terrain
+branch of the strike's blow with `ThicketLineCm` (Thicket); `UCataclysmStrikeSkill::LeaveStrikeGround` (Molten
+Cleave, both). The new key is parsed in `CataclysmSkillShape.cpp` and listed in the generator's `SHAPE_RIDERS`, the
+simulation's `RIDERS` and section V of `docs/Cataclysm_GDD_v2.md`.
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmDemonicDeliveryTwoTests.cpp`, group `Cataclysm.DemonicDeliveryTwo.`,
+one test per row, each with a control lane without the row and, for the two "can" rows, a lane with the row and
+nothing to aim at or command. Buried Fire's test has an enemy 5 m off the segment that is not struck; Molten Cleave's
+shows that with the enchantment held no ground covers either end of the arc, so the base line is not laid. A probe per stat in `CataclysmStatExemptionTests.cpp`. Python: each stat is in
+`CODE_BUILT_STATS` and the four `StatForSkill` reads are in the lookup inventory. The three switches are in `FLAG_STATS`
+since their rows were written: `test_every_flag_stat_is_still_used` refuses a switch there that no row grants.
+`tools/tests/test_apply_code_built_rows_batch7.py` runs the rows' script on a copy of the workbook, and holds that it
+writes no cell of Molten Cleave's own row and no forward-line row; `test_apply_data_only_drawbacks.py`, no longer the newest, keeps only its
+checks that need no copy. **The pins:** 939 effect rows over 745 enchantments (935 over 741 before), in
+`test_enchantment_effects_match_the_row_text.py`; no stated range is added, since every row is one figure.
+
+---
+
+## 2026-12-18 — The Dismantle tab dismantles every carried piece of the rarities the player ticks, after a second press that names what goes; the item card's frame reaches its column's edge on the forge and the merchant
+
+**Affects:**
+- The batch dismantle (`Player/CataclysmForgeCraft.h`, `Player/CataclysmForgeCraft.cpp`) and the ticked rarities kept until the game closes (`Player/CataclysmGameInstance.h`).
+- The forge's screen (`Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`), the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`) and the captures (`Interface/CataclysmForgeShots.cpp`).
+- The generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+- The tests (`Tests/CataclysmDismantleByRarityTests.cpp`, new; `Tests/CataclysmLearnedNamesFitTests.cpp`).
+
+### Why
+
+The owner asked for a way to dismantle many carried pieces at once, and then ruled that it be chosen by rarity, with a checkbox per rarity and one for all of them, rather than one "Dismantle all carried" button.
+
+The research named in the plan (not re-fetched for this entry): Diablo 4's "Salvage All" takes the inventory and not what is worn, and its Season 4 change, which made it take legendaries and uniques, cost players items they did not expect to lose. Diablo 3 offers salvage of all Normal, Magic or Rare items. The research settles which pieces a batch takes (carried only) and that it needs protection. This game has no lock or favourite mark on an item, so the protection is a second press that names what is destroyed; that wording is a judgement.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | Which pieces does it take? | Every carried piece of a ticked rarity that a single dismantle accepts. Never a worn piece, never the weapon made at character creation, never a stashed piece | Coordinating session, 2026-12-18, from the research and the single dismantle's existing rule |
+| 2 | How are they chosen? | Under the carried list: "All rarities", then one checkbox per rarity in `ECataclysmRarity` order, each label in its rarity's colour. "All rarities" is ticked exactly when every rarity is. Nothing is ticked when the forge opens; the choice lasts until the game closes and is not saved | Owner, 2026-12-18 (checkboxes). "All rarities" following the eight is a judgement |
+| 3 | What does the first press do? | Nothing is destroyed. The button "Dismantle checked rarities (N)" shows a confirm naming the count per rarity, the total yield and what it teaches, with "Dismantle N pieces". Changing a box, Cancel, another tab or another piece clears the confirm | Coordinating session, 2026-12-18 |
+| 4 | What does it give and teach? | Exactly what dismantling the same pieces one by one, in bag order, would: it is a loop of single dismantles. Chance gifts are shown as "about N" in total. Nothing is paid and no days pass | Coordinating session, 2026-12-18 |
+| 5 | Where does the item card's frame end? | At its column's edge, as the mocks draw it: x 1081 at 1920 x 1080, on the forge and the merchant. Inside the frame the card's text keeps 20 + 1 pixels, as mock 8 draws it. A list whose rows are the list itself (pieces, actions, the Learned tab's card) keeps the 24-unit gap from the scroll bar | Coordinating session, 2026-12-18; the merchant included "for consistency" by a later ruling the same day |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `a9cd7beeb`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.DismantleByRarity.` 7, `ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 65 performed, 65 succeeded; 0 test saves |
+| Guard proofs D1 to D3, with `prove_cpp_guard`, prefix `Cataclysm.DismantleByRarity.` | each failed exactly its predicted tests with the break in, and 7 of 7 passed restored |
+| Whole Unreal run | 7885 performed, 7885 succeeded; 1464 test saves, 0 left behind |
+| The item card's frame, right edge, against the mocks | 1081 against 1081 on 10 captures: forge tabs, views 7 to 9 and the merchant's Sell, Buy and Buy back |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+| Capture 12, the confirm | Legendary ticked; "Dismantle checked rarities (1)"; confirm "Dismantle 1 piece"; carried 2 before and 2 after |
+
+The breaks:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| D1 | the batch takes a piece the single dismantle refuses (`Player/CataclysmForgeCraft.cpp`) | `WornPiecesAndTheCreationWeaponStay` |
+| D2 | the batch takes every rarity whenever any one box is ticked (`Player/CataclysmForgeCraft.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `WithNothingTickedTheButtonCountsNoneAndSaysWhy`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm` |
+| D3 | the first press dismantles (`Interface/CataclysmForgeWidget.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm`, `TheYieldAndTeachingEqualOneByOneDismantlesInBagOrder` |
+
+**A fault of the change's own, found by the run.** Run 1, at `4813b92d4`, stopped at the forge groups: 64 of 65, `EveryScrollingListEndsItsTextAnInsetBeforeTheScrollBar` failed. The merchant's card was still checked as a scrolling list, which requires 24 before the scroll bar, while ruling 5 gives it 21. The list check was removed and the card-frame check kept; run 2 is at that commit.
+
+### Not proved
+
+- That the batch stops at a piece whose gift fails, keeping the pieces before it dismantled. No test makes a gift fail: a dismantle asks for no room, and its gifts go to stores that never refuse.
+- In capture 12 the chosen piece's panel says "This piece cannot be dismantled." above the batch confirm. Both are correct; whether they belong on one screen is left to the owner after play.
+- Nobody has played the screen.
+
+---
+
+## 2026-12-18 — Seismic Slam sends its shockwave on every attack at maximum Fervour, through a new event raised once per attack; the four line enchantments move onto it
+
+**Affects:**
+- A new event, `first_hit_of_an_attack`, raised by `ACataclysmPlayerCharacter::OnSomethingWasHit` (`Character/CataclysmPlayerCharacter.cpp`).
+- The flag behind it on the ability system component: `SetAttacksFirstHitPending` and `TakeAttacksFirstHit` (`AbilitySystem/CataclysmAbilitySystemComponent.h`), set by `UCataclysmSkillTemplate::BeginAttackOn` and cleared by `EndAttack` (`AbilitySystem/CataclysmSkillTemplate.cpp`).
+- The generator's event lists: `ACTION_ONLY_EVENTS`, `STRIKE_TARGET_EVENTS` and `SMITE_NEARBY_BY_HIT_EVENTS` (`tools/generate_datatables.py`).
+- Five rows, moved by `tools/apply_first_hit_of_an_attack_rows_2026_12_18.py`: Seismic Slam (`Berserker_twoh_012`) on the Passive Effects sheet, and Reaping Arc's line (DTH-SPR-H-1), Executioner's Arc's wave (WAR-GS-H-4), Leaping Cleave's wave (WAR-GS-M-2) and Shield Bash's shockwave (WAR-SHD-H-4) on the Enchantment Effects sheet.
+
+### What the owner ruled
+
+Seismic Slam's node reads: "Two-handed weapons only. When you attack at maximum Fervour, the shockwave from the attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." Its row hung on `first_hit_dealt`, which is raised on the wearer's first blow on EACH CREATURE. So a second attack on a creature already struck sent no shockwave, even at full Fervour.
+
+Two readings were taken to the owner: once per creature, as the row did, or once per attack made at maximum Fervour. The owner, 2026-12-18: **"yes, every attack at max fervour"**.
+
+### Why a new event
+
+No event the game raised was both once per attack and sized by a hit:
+
+| Event | Raised | Why it does not fit |
+| :-- | :-- | :-- |
+| `attack_at_full_fervour`, `attack_use`, `melee_attack_use` | once per attack, in `BeginAttackOn` and the use's handling | before any blow lands, with no amount: the line deals 30% of the event's amount, so it would deal nothing |
+| `hit_dealt` | once for every enemy each blow strikes | a sweep striking three would send three shockwaves |
+| `first_hit_dealt` | the first blow on each creature | the reading the owner overruled |
+
+`first_hit_of_an_attack` is raised once per attack, on that attack's first landed blow, whatever it or an earlier attack struck before. It carries that blow's tags, its amount (what it took from health) and its target, as `first_hit_dealt` does.
+
+### The rules
+
+| Rule | Why |
+| :-- | :-- |
+| `BeginAttackOn` sets the flag when it begins an attack; `EndAttack` clears it; the first landed blow clears it | once per attack. A blow outside an attack window never raises the event, as `attack_at_full_fervour` is false outside one |
+| An evaded blow does not clear it | the event is the first LANDED blow, which is what "the hit's damage" needs |
+| The flag is taken BEFORE `hit_dealt` is raised | a row answering `hit_dealt` may deal a blow of its own, which comes back through `OnSomethingWasHit` while `hit_dealt` is still being acted on. Taken after, that blow would use the attack's one event up while the event itself is dropped (`ActOnEvent` acts at depth one) |
+| A blow refused by "Your first hit against each enemy deals no damage" does not take the flag; the next blow of the attack that lands takes it | ruled by the coordinating session on 2026-12-18: a refused blow is not a hit. Nothing had to change: the refusal returns in `UCataclysmSkillEffects::ApplyHit` before any damage is written, so the blow is never announced and never reaches `OnSomethingWasHit`. An attack whose only blow is refused sends no wave |
+| Never for a minion's blow or a retaliation | neither is the attack's own blow. The minion half was approved with the proposal; the retaliation half is my judgement, approved by the coordinating session |
+| NOT in `HIT_FIRED_EVENTS`, so a row on it takes no default trigger cooldown | the 0.25 second default stops a row firing for every enemy of one blow; this event fires once an attack already, and a wait would drop the shockwave of a second attack made within it. A judgement, approved by the coordinating session |
+| In `STRIKE_TARGET_EVENTS`, as `first_hit_dealt` is | it is raised with the struck enemy, and `test_every_event_a_strike_may_hang_on_is_fired_with_a_character` requires every such event in that list or in the list of events whose character cannot be struck |
+
+Seismic Slam's generated row also loses the default 0.25 second wait it took on `first_hit_dealt` (`PassiveEffects.csv`, `TriggerCooldown` 0.25 to 0).
+
+### The four line enchantments
+
+Reaping Arc's line, Executioner's Arc's and Leaping Cleave's blade waves, and Shield Bash's shockwave each deal a share of "the damage the swing's first hit dealt" (Shield Bash's: "of the hit"). They hung on `hit_dealt`, and a trigger cooldown stood in for "once a swing". This log said so: "The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does", and "A 0.5 second trigger cooldown makes it one line a swing, since `hit_dealt` is raised for every enemy". Shield Bash took the default 0.25 seconds, and its script said "Shield Bash strikes one enemy, so the default wait is one line a use".
+
+The coordinating session ruled the same day that they move to the new event, and that the cooldown goes if it existed only to stand in for "the swing's first hit"; it did, for all four. On the new event a quick second swing lays its own line, and a slow sweep cannot lay two.
+
+### How the rows were moved
+
+The scripts that first wrote the five rows only append, and refuse a row that holds other values. So a reword script, as `tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` is, rewrites the seven cells: each cell must hold the old value or the new, anything else is refused and nothing saved, and the workbook is read back after saving. The scripts that first wrote the rows state the new values, because their tests check the repository's workbook holds what they write: `tools/reapply_war_trees_data_rows_workbook.py`, `apply_death_skill_enchantments_slice1_2026_12_05.py`, `apply_war_skill_enchantments_batch1_2026_12_09.py` and `apply_skill_enchantments_batch3_2026_12_09.py`.
+
+### Evidence
+
+- The rewrite script's dry run named exactly the seven cells, and the generated tables changed in exactly five rows, each in its event and its wait only.
+- `tools/tests/test_apply_first_hit_of_an_attack_rows.py`: the round trip on a copy, a refused third value, each generated row on the new event with no wait, and the War script stating the new event.
+- The four scripts' own tests, the script-order chain and the enchantment wording tests: "90 passed in 74.77s".
+- `Cataclysm.FirstHitOfAnAttack.ARowsBlowAnsweringTheHitLeavesTheAttacksOneWaveSizedByTheAttacksOwnBlow`, added at the coordinating session's request: a hand-built row answers `hit_dealt` with a blow of its own on the struck creature, and the attack still sends one wave, of 30% of its own blow. The control: that row's blow alone, outside any attack and with the line row given no condition, sends none. The guard proof S4 takes the flag after `hit_dealt` instead of before, and is predicted to fail that test only.
+- `Cataclysm.FirstHitOfAnAttack.AFirstHitTheDrawbackRefusesLeavesTheAttacksWaveToItsNextBlowThatLands`, added at the coordinating session's request: with the drawback given by hand, a sweep whose first blow (on the nearer, fresh creature) is refused and whose second (on a creature struck before) lands sends one wave, of 30% of the blow that landed. The controls: a lone swing whose only blow is refused sends none, and the same swing without the drawback sends its wave. The guard proof S5 makes the refusal take the flag, and is predicted to fail that test only.
+- Measured on 2026-12-18 on 27ebac059 (this branch with development d0692e8f9 merged):
+  - `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+  - `python tools/run_editor_python.py tools/generate_datatable_assets.py`: `rebuilt 2 DataTable assets and left 33 already current, 5788 rows in total across /Game/Data` (committed as 64a9c3d1c); then `tools/tests/test_datatable_assets_are_current.py`: `18 passed`.
+  - `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitOfAnAttack.+Cataclysm.DeathEnchantmentActionsInPlay."`: `Tests: 10 tests performed, 10 succeeded, 0 failed` (4 and 6 by group); `Test saves: 0 written and deleted, 0 left behind`.
+  - `python tools/unreal_build.py tests`: `Tests: 7861 tests performed, 7861 succeeded, 0 failed. 104 skipped part of what they check` (the worktree has no Paragon art); `Test saves: 1464 written and deleted, 0 left behind`. 7861 is what was registered: development's 7857 and this branch's 4.
+  - Five C++ guard proofs with the same prefix, all PROVED, every restored run `10 tests performed, 10 succeeded, 0 failed`. S2, S4 and S5 failed exactly the tests predicted (2, 1 and 1). **S1 and S3 each failed one test more than predicted (7 against 6, 4 against 3): the refused-first-hit test, which reads the same flag.** Their predictions were written before that test was added and were not updated when it was; that is a prediction error of the building session's. With S1 the event is never raised, so its wave is 0; with S3 its landing blow is on a creature struck before, so the old rule raises nothing.
+- Python: the one whole run, on 4f58c2ee9, `1 failed, 12713 passed, 11 skipped`; its failure was `test_datatable_assets_are_current`, the two CSVs this branch changes not yet rebuilt into assets, which the window's asset step did. After development 4efcf8c77 (#3431) was merged as 2ba9228c7, after the window and not compiled on this branch, the 286 files that read what it brought: `5869 passed, 6 skipped`; JUnit tests=5875, failures=0, errors=0, skipped=6. After development c1eaabcb0 (#3432, minion retaliation, +9 Unreal tests) was merged as ba6dc43cd, with no conflict and not compiled on this branch, the 433 files that read what it brought: `8403 passed, 10 skipped`; JUnit tests=8413, failures=0, errors=0, skipped=10.
+
+### Not proved
+
+- Nobody has played with any of the five rows.
+- A blow outside any attack window never raises the event; no test checks it.
+
+### Found and not changed
+
+`python tools/reapply_war_trees_data_rows_workbook.py --check` refuses on `Saboteur_basic_gadget_sus_001` ("which are not the rows the War trees' data rows writes; somebody has written it since"). It refuses the same way on development d91c6cd50 with development's own copy of the script, so it is older than this change.
+
+---
+
 ## 2026-12-18 — The Forge, Jeweler and Enchanter tabs show the whole piece first and one part on request, and the residue options are one setting shown on all three
 
 **Affects:**

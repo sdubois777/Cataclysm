@@ -1106,6 +1106,23 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmAuraSkill::SetOnEnemyWithinCm as the aura goes up, with the skill's tags: "Living Pyre can be set on
 		// an enemy within 8 meters instead of you" (DEM-FST-U-4, accepted 2026-12-14). No gameplay attribute and no base.
 		TEXT("aura_set_on_enemy_within_metres"),
+		// Demonic's second delivery batch, approved by the coordinating session 2026-12-18. Each is asked with the
+		// skill's tags and has no gameplay attribute and no base.
+		// Whether pulling a planted greatsword free also strikes every enemy on the line back to the hand, read by
+		// UCataclysmStrikeSkill::RecallStrikesTheLineWithRows as the weapon is pulled free (DEM-GS-S-2).
+		TEXT("planted_weapon_recall_strikes_the_line"),
+		// Whether a one-move charge thrown at an aimed enemy hauls it in and leaves its user in place, read by
+		// UCataclysmMovementSkill::EnemyToHaulIn as the move begins (DEM-WHP-M-1).
+		TEXT("movement_hauls_the_enemy_in"),
+		// Whether a projectile skill is cast from the commanded creature nearest the aim, read by
+		// UCataclysmProjectileSkill::CommandedToCastThrough as the skill is pressed (DEM-STF-H-6).
+		TEXT("projectile_cast_through_commanded"),
+		// How long a strike's round terrain runs as a line the way its caster faces, in metres, read by
+		// UCataclysmStrikeSkill::ThicketLineCm as the terrain is laid (DEM-SPR-U-5).
+		TEXT("terrain_thicket_line_metres"),
+		// How long a strike's burning ground runs forward as a line, in metres, read by
+		// UCataclysmStrikeSkill::GroundForwardLineCm as the ground is laid (DEM-GAX-H-1).
+		TEXT("ground_forward_line_metres"),
 		// How far beyond a swing's reach a blade may be thrown at the nearest enemy, in metres, read by
 		// UCataclysmStrikeSkill::ThrowsBeyondReachCm at each swing, with the skill's tags: "Each strike of your Bladestorm
 		// also throws a blade at the nearest enemy beyond its reach, within 10 meters" (WAR-SW-U-1, accepted 2026-12-18).

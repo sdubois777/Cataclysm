@@ -570,6 +570,11 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 		{
 			Params.bGroundHitsAllies = Number != 0.0f;
 		}
+		// MOLTEN CLEAVE'S LINE OF SLAG ACROSS ITS ARC, 2026-12-18. See `bGroundAcrossArc`.
+		else if (Key.Equals(TEXT("GroundAcrossArc"), ESearchCase::IgnoreCase))
+		{
+			Params.bGroundAcrossArc = Number != 0.0f;
+		}
 		else if (Key.Equals(TEXT("Arc"), ESearchCase::IgnoreCase))
 		{
 			Params.ArcHeightFraction = Number;

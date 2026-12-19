@@ -5329,6 +5329,27 @@ public:
 	bool AttackBeganAtFullFervour() const { return bAttackBeganAtFullFervour; }
 
 	/**
+	 * Whether the attack in hand has yet to announce its first landed blow, for the event `first_hit_of_an_attack`:
+	 * Seismic Slam's "When you attack at maximum Fervour", ruled 2026-12-18 as every attack at maximum Fervour, and the
+	 * four line enchantments' "the swing's first hit". Set by `UCataclysmSkillTemplate::BeginAttackOn` when it begins an
+	 * attack, cleared by `EndAttack`, and cleared by `TakeAttacksFirstHit` the first time it answers true. So the event
+	 * is raised once per attack, on its first landed blow, whatever that attack or an earlier one struck before.
+	 */
+	void SetAttacksFirstHitPending(bool bPending) { bAttacksFirstHitPending = bPending; }
+
+	/**
+	 * True once per attack: the first call while the flag is set clears it. Asked by
+	 * `ACataclysmPlayerCharacter::OnSomethingWasHit` BEFORE it raises `hit_dealt`, so a blow dealt by a row answering
+	 * that event finds the flag already cleared. See `SetAttacksFirstHitPending`.
+	 */
+	bool TakeAttacksFirstHit()
+	{
+		const bool bWas = bAttacksFirstHitPending;
+		bAttacksFirstHitPending = false;
+		return bWas;
+	}
+
+	/**
 	 * Whether the pool is full now, by the full-bar judgement `ClassResourceAtMaximum` makes: held at or above the
 	 * maximum less what an army reserves, with a maximum above nothing. False with no class resource attribute set.
 	 * The War trees' slice E1 (2026-11-27), for `BeginAttackOn`'s snapshot.
@@ -7818,6 +7839,9 @@ protected:
 
 	/** See `SetAttackBeganAtFullFervour`. The War trees' slice E1 (2026-11-27). */
 	bool bAttackBeganAtFullFervour = false;
+
+	/** See `SetAttacksFirstHitPending`. Seismic Slam, 2026-12-18. */
+	bool bAttacksFirstHitPending = false;
 
 	/** Whether the hit taken being announced was blocked: 1, 0, or -1 with none. Held by `NoteHitTaken`. War trees E2. */
 	int32 HitTakenBlockedNow = -1;

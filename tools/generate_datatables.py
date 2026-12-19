@@ -240,6 +240,14 @@ SHAPE_RIDERS = {
                         "Absent or 0 means it burns only the caster's enemies, "
                         "which is what every player skill wants. The Hellhound's "
                         "fire trail is the only thing that sets it",
+    # MOLTEN CLEAVE'S LINE OF SLAG, 2026-12-18. Its sentence is "The arc drags a
+    # line of molten slag across the ground behind it", and the skill left a
+    # round patch at the caster's feet; the coordinating session ruled that the
+    # description wins.
+    "GroundAcrossArc": "1 if a Strike lays its burning ground as a line from one "
+                       "end of its arc to the other, at its reach, GroundRadius "
+                       "either side of the line, rather than a patch at the "
+                       "caster's feet. Molten Cleave's",
     "StunSeconds": "how long the target is stunned, if the skill stuns. The "
                    "anti-stun-lock rule in section VI still applies: it is the "
                    "duration, not a promise that a stun lands",
@@ -9266,7 +9274,7 @@ NEARBY_ACTIONS = (
 #: the gadget's shot at a trap's enemy reads its own there: Pure Carnage's "melee
 #: range" is 4 (the design document's melee range) and Ragnarok's 6.
 SMITE_NEARBY_BY_HIT_ACTION = "smite_nearby_by_hit"
-SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "critical_strike")
+SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "first_hit_of_an_attack", "critical_strike")
 MAX_SMITE_NEARBY_BY_HIT_METRES = 20.0
 
 #: The largest share a nearby action may state: a smite of ten times weapon
@@ -9873,6 +9881,8 @@ STRIKE_TARGET_EVENTS = (
     "crowd_control_refused",
     "hit_dealt",
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, raised with the enemy it struck as `first_hit_dealt` is. Seismic Slam, 2026-12-18.
+    "first_hit_of_an_attack",
     "critical_strike",
     "deployable_hit",
     "retaliation_dealt",
@@ -10420,6 +10430,15 @@ ACTION_ONLY_EVENTS = (
     # `target_not_yet_struck_by_you`, because the target records the blow
     # before it is announced, so that condition is false on every hit by then.
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, ONCE PER ATTACK, raised by the player
+    # character beside `first_hit_dealt` with the same tags, target and amount,
+    # whatever the attack or an earlier one struck before. Ruled 2026-12-18 for
+    # Seismic Slam ("yes, every attack at max fervour") and the four line
+    # enchantments' "the swing's first hit". NOT IN `HIT_FIRED_EVENTS`: it is
+    # raised once an attack, so it needs no default wait to stop it repeating
+    # across a sweep's enemies, and a wait would drop the wave of a second
+    # attack made within it.
+    "first_hit_of_an_attack",
     # A SKILL'S ABILITY HAS ENDED WITHOUT BEING CANCELLED, with the skill's own
     # tags. Ruled 2026-10-06, for "After using a charge skill you are briefly
     # stunned": `skill_use` is raised when the skill is paid, before a charge
@@ -17377,6 +17396,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "movement_blink_flies_seconds": CodeBuiltStat(above=0.0),
     "projectile_carries_you": CodeBuiltStat(exactly=1.0),
     "aura_set_on_enemy_within_metres": CodeBuiltStat(above=0.0),
+    # Demonic's second delivery batch, 2026-12-18 (DEM-GS-S-2, DEM-WHP-M-1, DEM-STF-H-6, DEM-SPR-U-5, DEM-GAX-H-1).
+    "planted_weapon_recall_strikes_the_line": CodeBuiltStat(exactly=1.0),
+    "movement_hauls_the_enemy_in": CodeBuiltStat(exactly=1.0),
+    "projectile_cast_through_commanded": CodeBuiltStat(exactly=1.0),
+    "terrain_thicket_line_metres": CodeBuiltStat(above=0.0),
+    "ground_forward_line_metres": CodeBuiltStat(above=0.0),
     # The War and Death delivery batch, 2026-12-18 (WAR-SW-U-1, WAR-WHP-P-3, DTH-GAX-S-3, WAR-FST-M-3, DTH-XB-S-2).
     "strike_throws_beyond_reach_metres": CodeBuiltStat(above=0.0),
     "debuff_ties_to_nearest_metres": CodeBuiltStat(above=0.0),

@@ -3781,11 +3781,12 @@ class TestStrikeTarget:
         with pytest.raises(gen.DataError, match="names a living character other than"):
             gen.enchantment_effects(self.strike(tmp_path, {"Action Event": event}))
 
-    def test_the_list_of_events_is_exactly_the_twelve(self):
+    def test_the_list_of_events_is_exactly_the_thirteen(self):
         # TEN SINCE V3a, 2026-11-25: `hit_taken` and `big_hit_taken` name the attacker. TWELVE SINCE THE WAR TREES'
         # ENGINE SLICE E1, 2026-11-27: `crowd_control_taken` and `crowd_control_refused` name whose act it was.
+        # THIRTEEN SINCE 2026-12-18: `first_hit_of_an_attack` names the enemy an attack's first landed blow struck.
         assert set(gen.STRIKE_TARGET_EVENTS) == {
-            "hit_dealt", "first_hit_dealt", "critical_strike", "deployable_hit",
+            "hit_dealt", "first_hit_dealt", "first_hit_of_an_attack", "critical_strike", "deployable_hit",
             "retaliation_dealt", "block", "melee_hit_taken", "dodge",
             "hit_taken", "big_hit_taken", "crowd_control_taken", "crowd_control_refused"}
         assert set(gen.STRIKE_TARGET_EVENTS) <= gen.granting_events()

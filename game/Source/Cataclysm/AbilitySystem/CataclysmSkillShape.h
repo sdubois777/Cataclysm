@@ -637,6 +637,16 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	bool bGroundHitsAllies = false;
 
 	/**
+	 * True when a Strike lays its burning ground as a line ACROSS ITS ARC rather than a patch at the caster's feet: from
+	 * one end of the swing's arc to the other, at its reach, `GroundRadiusCm` either side of that line. Molten Cleave's
+	 * own sentence, "The arc drags a line of molten slag across the ground behind it" (`GroundAcrossArc=1`). Added
+	 * 2026-12-18, when the coordinating session ruled that the description wins over the round patch the skill had left
+	 * since it was built. Read by Strikes only.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bGroundAcrossArc = false;
+
+	/**
 	 * Percent of the skill's own damage that ground deals per second.
 	 *
 	 * THE RULE IT CARRIES, decided on issue #361: standing in a patch for its
