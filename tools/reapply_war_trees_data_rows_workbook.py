@@ -415,9 +415,12 @@ E3_NODES: tuple[tuple[str, str, tuple[base.Row, ...]], ...] = (
         cond2="two_hits_taken_within_seconds", cond_value2=1, min_points=6, per_point_from=1))),
     # SEISMIC SLAM (Berserker): "Two-handed weapons only. When you attack at maximum Fervour, the shockwave from the
     # attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." Once per
-    # attack (`first_hit_dealt`); the line 8 metres long, a judgement.
+    # attack, every attack made at maximum Fervour: the owner, 2026-12-18, "yes, every attack at max fervour". So
+    # `first_hit_of_an_attack`, the attack's first landed blow, and not `first_hit_dealt`, the first blow on each
+    # creature, which this row hung on until then (`tools/apply_first_hit_of_an_attack_rows_2026_12_18.py` moved it).
+    # The line 8 metres long, a judgement.
     ("Berserker_twoh_012", "Seismic Slam",
-     (R(None, "", 30, action="smite_line_by_hit", action_event="first_hit_dealt", event_value=8,
+     (R(None, "", 30, action="smite_line_by_hit", action_event="first_hit_of_an_attack", event_value=8,
         cond="wielding_two_handed_weapon", cond2="attack_at_full_fervour"),)),
     # WEAVING (R12): "Dual wield only. Using a different melee skill from the one you used last increases your damage
     # by 2% per point, stacking up to 6 times. Using the same melee skill twice in a row removes the stacks. While in

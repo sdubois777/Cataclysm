@@ -145,16 +145,18 @@ SKILL_ENCHANTMENTS = (
         "of you", 3, WAR_SHOUT,
         (_action("smite_nearby", "skill_end", 150, 250),)),
     # WORDED AS REAPING ARC'S LINE (DTH-SPR-H-1): from the wearer along its facing, 2 metres wide, sized by what the
-    # first hit took from health. The half-second wait makes it one wave a swing.
+    # first hit took from health. ONE WAVE A SWING BY ITS EVENT since 2026-12-18, `first_hit_of_an_attack`; until then
+    # `hit_dealt` with a half-second wait (`tools/apply_first_hit_of_an_attack_rows_2026_12_18.py` moved it).
     SkillEnchantment(
         "WAR-GS-H-4", "Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, "
         "dealing every enemy on it 40%-60% of the damage the swing's first hit dealt", 2, EXECUTIONERS_ARC,
-        (_action("smite_line_by_hit", "hit_dealt", 40, 60, event_value=8, trigger_cooldown=0.5),)),
-    # The leap turns the wearer to its aim at the press and strikes on landing, so "ahead" is the way it leapt.
+        (_action("smite_line_by_hit", "first_hit_of_an_attack", 40, 60, event_value=8),)),
+    # The leap turns the wearer to its aim at the press and strikes on landing, so "ahead" is the way it leapt. One wave
+    # a slam by its event, as Executioner's Arc's.
     SkillEnchantment(
         "WAR-GS-M-2", "Your Leaping Cleave's slam also sends a blade wave 8 meters straight ahead of you, 2 meters "
         "wide, dealing every enemy on it 50%-80% of the damage the slam's first hit dealt", 3, LEAPING_CLEAVE,
-        (_action("smite_line_by_hit", "hit_dealt", 50, 80, event_value=8, trigger_cooldown=0.5),)),
+        (_action("smite_line_by_hit", "first_hit_of_an_attack", 50, 80, event_value=8),)),
     # NO WAIT: a charge strikes every enemy on its line, and each is thrown.
     SkillEnchantment(
         "WAR-SHD-M-4", "Your Shield Charge throws each enemy it strikes 3-5 meters away", 4, SHIELD_CHARGE,

@@ -1165,7 +1165,7 @@ Bulwark_basic_ic_t1_001#1,Bulwark_basic_ic_t1_001,attack_damage,increased,4.0,,s
 Bulwark_basic_ic_t1_001#2,Bulwark_basic_ic_t1_001,spell_damage,increased,4.0,,seconds_after_hit_taken,3.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Bulwark_basic_ic_t1_001#3,Bulwark_basic_ic_t1_001,attack_damage,increased,4.0,,seconds_after_hit_taken,3.0,,0.0,0,-1.0,6,0,,,,0.0,0.0,0.0,0,two_hits_taken_within_seconds,1.0,0.0,0.0,,0.0,1,0.0,0
 Bulwark_basic_ic_t1_001#4,Bulwark_basic_ic_t1_001,spell_damage,increased,4.0,,seconds_after_hit_taken,3.0,,0.0,0,-1.0,6,0,,,,0.0,0.0,0.0,0,two_hits_taken_within_seconds,1.0,0.0,0.0,,0.0,1,0.0,0
-Berserker_twoh_012#1,Berserker_twoh_012,,,30.0,,wielding_two_handed_weapon,0.0,,0.0,0,-1.0,0,0,smite_line_by_hit,first_hit_dealt,,0.0,0.0,0.0,0,attack_at_full_fervour,0.0,0.25,8.0,,0.0,0,0.0,0
+Berserker_twoh_012#1,Berserker_twoh_012,,,30.0,,wielding_two_handed_weapon,0.0,,0.0,0,-1.0,0,0,smite_line_by_hit,first_hit_of_an_attack,,0.0,0.0,0.0,0,attack_at_full_fervour,0.0,0.0,8.0,,0.0,0,0.0,0
 Berserker_dw_003#1,Berserker_dw_003,attack_damage,increased,2.0,,dual_wielding,0.0,own_stacks,1.0,0,-1.0,0,6,,different_melee_skill_used,,10.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Berserker_dw_003#2,Berserker_dw_003,spell_damage,increased,2.0,,dual_wielding,0.0,own_stacks,1.0,0,-1.0,0,6,,different_melee_skill_used,,10.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Berserker_dw_003#3,Berserker_dw_003,attack_damage,increased,2.0,,dual_wielding,0.0,own_stacks,1.0,0,-1.0,0,6,,different_melee_skill_used,,10.0,0.0,0.0,0,in_frenzy,0.0,0.0,0.0,,0.0,0,0.0,0
