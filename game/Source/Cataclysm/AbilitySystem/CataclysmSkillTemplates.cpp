@@ -10057,14 +10057,18 @@ AActor* UCataclysmMovementSkill::NextToLeapTo() const
 		return nullptr;
 	}
 	// THE NEAREST LIVING ENEMY WITHIN REACH OF WHERE THE CASTER STANDS, NO SLAM OF THIS USE HAS STRUCK, unless the skill
-	// can shotgun (ruled 2026-12-19).
+	// can shotgun (ruled 2026-12-19). AND NEVER THE ONE JUST SLAMMED, which the caster stands at: "leaps again" is a
+	// leap (overruled 2026-12-19), so with `can_shotgun` an enemy an EARLIER slam struck may be leapt to again, A, B, A,
+	// and the one just slammed may not, A, A.
 	const bool bAnyEnemy = CanShotgun();
+	const AActor* JustSlammed = LeptFrom.Get();
 	const FVector Here = Self->GetActorLocation();
 	AActor* Nearest = nullptr;
 	double NearestSquared = TNumericLimits<double>::Max();
 	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, LeapChainReachCm()))
 	{
-		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || (!bAnyEnemy && SlammedThisUse.Contains(Enemy)))
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || Enemy == JustSlammed
+			|| (!bAnyEnemy && SlammedThisUse.Contains(Enemy)))
 		{
 			continue;
 		}
@@ -10088,9 +10092,20 @@ bool UCataclysmMovementSkill::BeginTheLeapChain(const TArray<AActor*>& FirstSlam
 	{
 		return false;
 	}
+	// THE ONE JUST SLAMMED, after the landing: the enemy its slam struck nearest where the caster landed, the one it
+	// stands at. See `NextToLeapTo`.
+	LeptFrom.Reset();
+	double LeptFromSquared = TNumericLimits<double>::Max();
 	for (AActor* One : FirstSlam)
 	{
 		SlammedThisUse.AddUnique(One);
+		const double Squared = IsValid(One) ? FVector::DistSquared2D(ArrivedAt, One->GetActorLocation())
+											: TNumericLimits<double>::Max();
+		if (Squared < LeptFromSquared)
+		{
+			LeptFromSquared = Squared;
+			LeptFrom = One;
+		}
 	}
 	LeapChainLeft = LeapChainLeaps();
 
@@ -10132,6 +10147,7 @@ void UCataclysmMovementSkill::LeapOnOnce()
 	ArrivedAt = Self->GetActorLocation();
 	--LeapChainLeft;
 	++LeapsChained;
+	LeptFrom = Next;
 
 	// THE SLAM: the leap's own radius where it landed, at 70% of the first slam's figure, leaving out what an earlier slam
 	// of this use struck unless the skill can shotgun. THE ENEMY IT LEAPT TO IS SLAMMED whether or not the circle reaches
@@ -12477,6 +12493,15 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 	{
 		for (int32 Index = 1; Index < RoseLastUse.Num(); ++Index)
 		{
+			// TWO THAT ROSE AT ONE POINT ARE JOINED BY NO LINE: a line of no length catches nothing (ruled 2026-12-19).
+			// Only the first two are placed by the row, at the feet and at the aim; a third and later rise where they
+			// would without it, often at the aimed point beside the second.
+			const ACataclysmMinion* Before = RoseLastUse[Index - 1].Get();
+			const ACataclysmMinion* After = RoseLastUse[Index].Get();
+			if (Before && After && FVector::Dist2D(Before->GetActorLocation(), After->GetActorLocation()) < 1.0f)
+			{
+				continue;
+			}
 			if (ACataclysmTether* Line = ACataclysmTether::Join(
 					Self, RoseLastUse[Index - 1].Get(), RoseLastUse[Index].Get(), JoinedLineHalfWidthCm,
 					LineCripplePercent, JoinedLineCrippleSeconds, this))

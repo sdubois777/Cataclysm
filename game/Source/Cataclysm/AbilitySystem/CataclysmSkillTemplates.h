@@ -3671,7 +3671,9 @@ public:
 	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
 	 * `SecondsPerChainedLeap` apart, divided by the attack speed ratio as a chain's steps are:
 	 * - TO THE NEAREST LIVING ENEMY WITHIN THE REACH OF WHERE IT LANDED THAT NO SLAM OF THIS USE HAS STRUCK (ruled
-	 *   2026-12-19), or the nearest at all when the skill can shotgun (`CanShotgun`);
+	 *   2026-12-19), or, when the skill can shotgun (`CanShotgun`), the nearest other than THE ONE JUST SLAMMED, which the
+	 *   caster stands at (overruled 2026-12-19: "leaps again" is a leap, so A, B, A is possible and A, A is not). The one
+	 *   just slammed is the enemy last leapt to, or after the landing the enemy its slam struck nearest the caster;
 	 * - landing beside it, through enemy bodies, as the leap's own move passes them, and SLAMMING ITS OWN RADIUS THERE:
 	 *   every enemy in it no slam of this use has struck, unless the skill can shotgun, at `ChainedSlamShare` of the
 	 *   first slam's figure (ruled 2026-12-19: 70% of the first, not compounding). THE SLAM ONLY: the blow with what it
@@ -4480,6 +4482,9 @@ private:
 	/** The leaps this use's chain has left. */
 	int32 LeapChainLeft = 0;
 
+	/** The enemy just slammed, which the next leap never goes to: the one leapt to, or after the landing the one beside it. */
+	TWeakObjectPtr<AActor> LeptFrom;
+
 	/** Ends a lasting charge when its duration runs out. */
 	void FinishAdvance();
 
@@ -4847,7 +4852,9 @@ public:
 	 *   it, unless the skill can shotgun (`CanShotgun`);
 	 * - THE MINIONS ARE JOINED IN THE ORDER THEY ROSE, one line between each one and the next
 	 *   (`ACataclysmTether::Join`), so more than two make a chain (ruled 2026-12-19). Each line Cripples every enemy on
-	 *   it at every check, for `JoinedLineCrippleSeconds`, and holds while both its ends live.
+	 *   it at every check, for `JoinedLineCrippleSeconds`, and holds while both its ends live. ONLY THE FIRST TWO ARE
+	 *   PLACED BY THE ROW; a third and later rise where they would without it, and TWO THAT ROSE AT ONE POINT ARE JOINED
+	 *   BY NO LINE, since a line of no length catches nothing (ruled 2026-12-19).
 	 * EVERY MINION THE PRESS RAISES IS JOINED, in the order it rose: Teeming Grave's one more and Bone Lord's two more
 	 * rise through `SummonOne`, and Rise Together's second through `SummonReplacementAt`, and both record what rises
 	 * while a press records it (`bRecordingWhatRises`). A replacement made outside a press is not joined.

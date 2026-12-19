@@ -276,8 +276,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSavageLeapLeapsOnTest,
  * E, inside B's slam too, is struck once: it has lost what A has, A being outside every later slam and both bleeding
  * alike. D is untouched, and the user ends beside C. LANE 1, the rows and nothing but A within 8 m of the landing (B at 12 m):
  * no leap, the use ends at once and the user stands where it landed. LANE 2, CONTROL, no rows, lane 0's bodies: B and C
- * are untouched. LANE 3, the rows and `can_shotgun`: the nearest enemy at all is A, beside the landing, so both leaps go
- * to A again and A takes 100% + 70% + 70%, and B is untouched.
+ * are untouched. LANE 3, the rows and `can_shotgun`, A at the landing and B 7 m from it and nothing else in reach: the
+ * leap never goes to the enemy just slammed, which it stands at (overruled 2026-12-19), so it goes A, B, A: B takes 70%
+ * once and A 70% more on top of the first slam, and never A, A, which would be 100% + 70% + 70% on A.
  */
 bool FCataclysmSavageLeapLeapsOnTest::RunTest(const FString&)
 {
@@ -299,12 +300,15 @@ bool FCataclysmSavageLeapLeapsOnTest::RunTest(const FString&)
 		const FVector Landing = Origin + FVector(6.0f * M, 0.0f, 0.0f);
 		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
 		ACataclysmEnemyCharacter* A = EnemyAt(World, Landing);
-		ACataclysmEnemyCharacter* E = Lane == 1 ? nullptr : EnemyAt(World, Landing + FVector(0.0f, 3.0f * M, 0.0f));
+		const bool bOnlyAAndB = Lane == 1 || Lane == 3;
+		ACataclysmEnemyCharacter* E =
+			bOnlyAAndB ? nullptr : EnemyAt(World, Landing + FVector(0.0f, 3.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* B =
 			EnemyAt(World, Landing + FVector(0.0f, (Lane == 1 ? 12.0f : 7.0f) * M, 0.0f));
-		ACataclysmEnemyCharacter* C = Lane == 1 ? nullptr : EnemyAt(World, Landing + FVector(0.0f, 13.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* C =
+			bOnlyAAndB ? nullptr : EnemyAt(World, Landing + FVector(0.0f, 13.0f * M, 0.0f));
 		ACataclysmEnemyCharacter* D = EnemyAt(World, Landing + FVector(30.0f * M, 0.0f, 0.0f));
-		if (!TestTrue(TEXT("set-up: a user and the enemies"), User && A && B && D && (Lane == 1 || (E && C))))
+		if (!TestTrue(TEXT("set-up: a user and the enemies"), User && A && B && D && (bOnlyAAndB || (E && C))))
 		{
 			return false;
 		}
@@ -376,11 +380,14 @@ bool FCataclysmSavageLeapLeapsOnTest::RunTest(const FString&)
 		}
 		else
 		{
-			TestEqual(TEXT("with can_shotgun two leaps are still chained"), Leap->LeapsChained, 2);
-			// AT LEAST 2.35 TIMES THE FIRST SLAM: three slams are 2.4, and a Bleed only adds.
-			TestTrue(TEXT("BOTH GO TO A, THE NEAREST ENEMY AT ALL: A TAKES 100% + 70% + 70%"),
-					 AOnSecondLeap >= 2.35f * FirstSlam);
-			TestEqual(TEXT("and B is untouched"), OnB, 0.0f, 0.01f);
+			TestEqual(TEXT("with can_shotgun two leaps are chained"), Leap->LeapsChained, 2);
+			TestTrue(TEXT("THE FIRST GOES TO B, NOT TO A, WHICH IT STANDS AT: B TAKES 70% OF THE FIRST SLAM"),
+					 FMath::IsNearlyEqual(OnB, 0.7f * FirstSlam, 0.02f * FirstSlam));
+			TestTrue(TEXT("and A is not struck by that leap"), FMath::IsNearlyEqual(AOnFirstLeap, FirstSlam,
+																					  0.05f * FirstSlam + 1.0f));
+			TestTrue(TEXT("THE SECOND GOES BACK TO A, WHICH AN EARLIER SLAM STRUCK: A TAKES 70% MORE"),
+					 FMath::IsNearlyEqual(AOnSecondLeap - AOnFirstLeap, 0.7f * FirstSlam, 0.05f * FirstSlam));
+			TestTrue(TEXT("and the user ends beside A"), Apart(User, A->GetActorLocation()) < 2.0f * M);
 		}
 	}
 	return true;
@@ -679,7 +686,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBoneChoirLineTest,
  * equals F's. An enemy put on the line afterwards, 4 m ahead and half a metre aside, is Crippled by the line's check, and
  * still is after 3 seconds on it; moved 10 m off the line it is Crippled no more 2.5 seconds later. An enemy 3 m off the
  * line is not Crippled by it. LANE 1, the row and `can_shotgun`: O is struck by both bursts, twice F's loss. LANE 2, the
- * row and a count of three: three mages, the first at the feet, joined by two lines in the order they rose. LANE 3,
+ * row and a count of three: three mages, the first at the feet and the other two where the use aimed, as without the
+ * row; one line joins the first to the second, and none the second to the third, which rose at the same point (ruled
+ * 2026-12-19: a line of no length catches nothing). LANE 3,
  * CONTROL, no row: both mages rise at the point, no line joins them, F is not struck and O is struck once.
  */
 bool FCataclysmBoneChoirLineTest::RunTest(const FString&)
@@ -796,11 +805,14 @@ bool FCataclysmBoneChoirLineTest::RunTest(const FString&)
 		{
 			TestEqual(TEXT("THREE MAGES ROSE"), Rose, 3);
 			TestTrue(TEXT("the first at the user's feet"), First && Apart(First, Origin) < Near);
-			TestEqual(TEXT("JOINED IN A CHAIN: TWO LINES"), Choir->LinesLastUse.Num(), 2);
-			const ACataclysmTether* Second = Choir->LinesLastUse.Num() > 1 ? Choir->LinesLastUse[1].Get() : nullptr;
-			TestTrue(TEXT("IN THE ORDER THEY ROSE: THE SECOND LINE JOINS THE SECOND MAGE TO THE THIRD"),
-					 Second && Rose == 3 && Second->First.Get() == Choir->RoseLastUse[1].Get()
-						 && Second->Second.Get() == Choir->RoseLastUse[2].Get());
+			const ACataclysmMinion* Third = Rose > 2 ? Choir->RoseLastUse[2].Get() : nullptr;
+			TestTrue(TEXT("THE THIRD RISES WHERE IT WOULD WITHOUT THE ROW, AT THE POINT"), Third && Apart(Third, Point) < Near);
+			TestEqual(TEXT("ONE LINE: THE SECOND AND THIRD ROSE AT ONE POINT AND ARE NOT JOINED"),
+					  Choir->LinesLastUse.Num(), 1);
+			const ACataclysmTether* Only = Choir->LinesLastUse.Num() > 0 ? Choir->LinesLastUse[0].Get() : nullptr;
+			TestTrue(TEXT("IN THE ORDER THEY ROSE: IT JOINS THE FIRST MAGE TO THE SECOND"),
+					 Only && Rose == 3 && Only->First.Get() == Choir->RoseLastUse[0].Get()
+						 && Only->Second.Get() == Choir->RoseLastUse[1].Get());
 		}
 		else
 		{

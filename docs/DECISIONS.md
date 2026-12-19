@@ -45,9 +45,12 @@ Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every 
   skill's own radius there; it stops after the row's number of leaps or when no such enemy is in reach, and with none in
   reach the landing stands as it does without the row (ruled). Each later slam is 70% of the first slam's figure, not
   compounding (ruled). A slam leaves out what an earlier slam of the use struck unless the skill holds `can_shotgun`.
-  **With `can_shotgun` the nearest enemy is often the one just slammed, so the chain may slam one enemy three times
-  (100% + 70% + 70%); that is the ruling read literally, reported to the coordinating session, and tested as built.**
-  Judgement: a later slam repeats the slam's blow and what it lays (its Bleed, its stagger, its named effects) and not
+  **A leap never goes to the enemy just slammed, which the caster stands at** (overruled 2026-12-19: "leaps again"
+  is a leap). The building session first read the ruling literally, so that with `can_shotgun` each leap went to the
+  nearest enemy at all, usually the one just slammed, and one enemy took 100% + 70% + 70%; the coordinating session
+  overruled that. So with `can_shotgun` an enemy an earlier slam struck may be leapt to again, A, B, A, and the one
+  just slammed may not, A, A; without it, only an enemy no slam has struck, as ruled. The one just slammed is the enemy
+  last leapt to, or after the landing the enemy the landing's slam struck nearest the caster. Judgement: a later slam repeats the slam's blow and what it lays (its Bleed, its stagger, its named effects) and not
   the landing's ground, zones or detonations. Judgement: 0.3 seconds between leaps, shortened by attack speed. While it
   chains, the caster cannot use another skill, as with Veilstep's chain.
 - **A grapple that pulls (WAR-XB-M-1).** Ruled: reuse Reel's haul rather than write a second one. Aimed at an enemy,
@@ -68,13 +71,17 @@ Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every 
   DTH-GS-P-1 ("spreads 4 meters around each of your minions") is not built: it is a Death repeat of this row.
 - **Mages joined by a line (DTH-STF-U-4).** The first mage rises at the caster's feet and the rest where the caster
   aimed; each place has the summon's burst (ruled), and the two bursts are copies in one use, so each enemy is struck
-  once unless the skill holds `can_shotgun` (ruled). Every mage the press raises is joined to the next in the order they
-  rose, one line between each pair (ruled), including what Teeming Grave, Bone Lord or Rise Together add. A line is the
+  once unless the skill holds `can_shotgun` (ruled). Only the first two are placed by the row; a third and later rise
+  where they would without it, which is the aimed point (ruled). Every mage the press raises is joined to the next in
+  the order they rose, one line between each pair (ruled), including what Teeming Grave, Bone Lord or Rise Together add,
+  **except that two which rose at one point are joined by no line, since a line of no length catches nothing** (ruled
+  2026-12-19). A line is the
   Whip's tether between two minions (`ACataclysmTether::Join`), and at each check, four a second, it Cripples every
   enemy on it 40% for 2 seconds (ruled: each crossing Cripples), so an enemy that stays on the line stays Crippled. It
   does not drag and does not burn. **Judgement: 1.5 metres either side of the line**, the width of the charge lines.
-  The line lasts while both mages live; when one dies its lines go and the ends are not rejoined (judgement). With
-  three or more mages the second and later rise at one point, so the lines between them are a point and touch little.
+  The line lasts while both mages live; when one dies its lines go and the ends are not rejoined (judgement). So with
+  three mages, two of them at the aimed point, one line joins the mage at the feet to the second, and the third has
+  none.
 
 **Grave Mouth and the generic follow row.** The coordinating session asked whether "Your persistent AOE zones follow
 you as you move" (`zone_follows_owner_percent`) reaches Grave Mouth (DTH-STF-S-2). **It does not, for two reasons**:
