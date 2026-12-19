@@ -185,7 +185,7 @@
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
       "rows": 661,
-      "csv_sha256": "dcc0fee164688392b78e35ba86573d3c7dd90d0b5f2981d2bd4eac77a47dc90d"
+      "csv_sha256": "feb0ad765c32523674d43dccf85b59078ef7c598bfb8b8cb821eee900204fa7c"
     },
     {
       "asset": "DT_SkillSlots",

@@ -155,6 +155,9 @@ namespace CataclysmGuardTheMasterTest
 			HoldTheThreatRow(Rig.System);
 		}
 		UCataclysmSkillEffects::ApplyDirectDamage(X, Rig.Player, 1.0f);
+		// A TEST OF THE THREAT SCALE, so the minions' retaliation against X, which struck the player and which comes
+		// before the scale in `ChooseTarget`, is forgotten (2026-12-18). The table keeps what X's blow built.
+		Rig.Threat->ForgetRetaliationsForTest();
 		const float OnY = Rig.Threat->ThreatOf(Rig.Player, Y).AgainstPlayer;
 		const float OnX = Rig.Threat->ThreatOf(Rig.Player, X).AgainstPlayer;
 		Test.AddInfo(FString::Printf(TEXT("GUARD THE MASTER CHOICE (%s): Y holds %.2f, X %.2f"),
@@ -236,11 +239,11 @@ bool FCataclysmGuardTheMasterOnlyBlowsOnYouTest::RunTest(const FString&)
 	UCataclysmMinionThreat::NoteAttackBegun(HeldAtPlayer, Rig.Player);
 
 	TestEqual(TEXT("CONTROL: with no row, a blow on the Imp builds 4 against the minions"),
-			  Rig.Threat->ThreatOf(Rig.Player, PlainOnImp).AgainstMinions, 4.0f, 0.001f);
+			  Rig.Threat->MinionThreatOf(Rig.Imp, PlainOnImp).AgainstMinions, 4.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: and an attack begun at the player builds 5"),
 			  Rig.Threat->ThreatOf(Rig.Player, PlainAtPlayer).AgainstPlayer, 5.0f, 0.001f);
 	TestEqual(TEXT("**with the row, a blow on the Imp still builds 4**"),
-			  Rig.Threat->ThreatOf(Rig.Player, HeldOnImp).AgainstMinions, 4.0f, 0.001f);
+			  Rig.Threat->MinionThreatOf(Rig.Imp, HeldOnImp).AgainstMinions, 4.0f, 0.001f);
 	TestEqual(TEXT("**and an attack begun at the player still builds 5**"),
 			  Rig.Threat->ThreatOf(Rig.Player, HeldAtPlayer).AgainstPlayer, 5.0f, 0.001f);
 	return true;

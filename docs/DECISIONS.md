@@ -323,6 +323,83 @@ Neither merge has run in Unreal with this slice.
 
 ---
 
+## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting, and each minion keeps its own threat (amends the threat entries of 2026-12-09)
+
+**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player, and its new table per minion (`MinionTableOf`, `MinionThreatOf`, `ThreatFor`, `StrongestFor`, the two-table `LeanFor`, `FCataclysmThreatTable::LeanOf` and `Capacity`) (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` and `ChooseByThreat` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp` and two new tests in `Tests/CataclysmMinionChoiceTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); three tests that now read threat against a minion from that minion's table (`Tests/CataclysmMinionThreatTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); Guard the Master's text (`docs/Necromancer_Class_Tree_Final.json`, which generates `game/Data/PassiveNodes.csv`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, this rule comes before it, and threat against a minion is now that minion's own.
+
+### Why
+
+The owner, playing on 2026-12-18, relayed verbatim by the coordinating session: "It doesn't seem like our dynamic minion targeting is working correctly. I'm getting wailed on and they're just running off doing their own thing. Either that or the threat weighting isn't correct. I think it should be if an enemy hits you they instantly come back to kill it."
+
+**It was the weighting, not a fault in the wiring.** The owner's packaged log was read, read only. Of 753 blows on the player, the minions struck that attacker within 3 seconds after 327, struck only other enemies after 395, and struck nothing after 31; 19 of the 73 enemies that hit the player more than once were never struck. The minions struck enemies 9,940 times in that log against the player's 753 blows taken, so threat against the minions outweighed threat against the player: an estimated lean of about 0.58, where the minions' side weighs about 0.84 and the player's about 0.16. Those two figures are estimates from the log's counts, not read from the game.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Which minions | Every minion and thrall the player commands that walks, ranged ones included. A gadget or a trap keeps its own rules: it is a machine the player placed, not a follower | The plan, approved by the coordinating session, 2026-12-18 |
+| What counts | An enemy's blow on the player, landed, blocked or evaded: the same blows the threat table counts. Not a tick of damage over time, and not an attack only begun | The coordinating session, 2026-12-18 ("an evaded or blocked blow counts (yes)") |
+| How long | The enemy stays the target while it lives, stands within 20 metres of the player (the leash's break distance) and has hit the player within the last 4 seconds | The coordinating session, 2026-12-18 ("4 s window") |
+| Several attackers | One at a time. When the target dies or goes quiet, the enemy that hit the player most recently since takes over, if that blow is within the window; with none, the threat scale decides again | The coordinating session, 2026-12-18 |
+| Guard the Master | Lengthens the window to 8 seconds, and keeps doubling a blow's threat for the threat scale | The coordinating session, 2026-12-18 |
+| Order in the choice | A taunt, then a Quarry order, then this rule, then a gadget's own rules, then the threat scale | The coordinating session, 2026-12-18 |
+| A player travelling by blinks and dashes | The rule still applies; the leash still brings back a minion past its break distance before it fights | The plan, approved by the coordinating session, 2026-12-18 |
+| The log | One line at each change of target: "MINION RETALIATION: <player>'s minions take <enemy>, which hit it N.N s ago." | The coordinating session, 2026-12-18 |
+
+**The first attacker is taken when its blow is noted**, when the minions hold no target, so that two attackers striking before any minion next chooses cannot lose the first. A judgement of this session, in keeping with "one at a time".
+
+**Guard the Master's text states the 8 seconds**, ruled by the coordinating session the same day ("a player must not have to test to find it"). It now reads: "Enemies that hit you build twice the threat with your minions, your minions keep attacking an enemy that hit you for 8 seconds after its last hit rather than 4, and your minions deal +3% increased damage per point to enemies with threat against you." The sentence is in `docs/Necromancer_Class_Tree_Final.json`, not the design workbook, so the workbook was not taken; `tools/generate_datatables.py` regenerated `game/Data/PassiveNodes.csv`, and that one row changed.
+
+### Each minion keeps its own threat
+
+The owner, the same day, relayed verbatim by the coordinating session: "also, each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked".
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Threat against the player | Stays in one table per player, shared: a blow on the player 10 (20 with Guard the Master), an attack begun at the player 5, standing within 4 m of the player 2 a second. Every minion reads it; it is not copied into each minion | The amendment, approved by the coordinating session, 2026-12-18 |
+| Threat against a minion | In that minion's or thrall's own table only: a blow on it 4, an attack begun at it 2. No nearness to a minion is counted. A table keeps at most 8 enemies, and goes when its minion dies | The same, with the cap of 8 approved |
+| A minion summoned later | Starts with an empty table of its own | The owner's request |
+| Each minion's lean | Its own: (0.5 x M + 1 x P) / (5 + M + P), with P the player's total against the player and M its own total. The candidates are the strongest 16 of the player's table and the strongest 8 of its own | The amendment, approved |
+| A minion struck itself | Answers its attacker through its own lean, as before: one blow leans it to 2/9, and about five turn it when another enemy stands nearer the player. Only the player's attacker is taken at once | The coordinating session chose option (a), 2026-12-18 |
+| Defending another minion | No minion defends another. A minion may still take an enemy fighting another minion because it is nearest the player, ahead of the walk, or within its own sight | The coordinating session, 2026-12-18 |
+| Guard the Master | Unchanged: it doubles a blow on the player in the player's table, its damage reads threat against the player, and it lengthens the window to 8 seconds | The amendment, approved |
+
+**Cost, estimated and not measured:** a minion's choice reads two tables, at most 32 and 8 entries, against one of at most 32 before, and makes no new spatial search.
+
+### Sources
+
+The rule is the owner's own. The plan's research found no shipped game whose minions switch at once to whatever hit their owner; Path of Exile and Last Epoch put the player's command first and favour enemies near the player. That research is not re-checked here and is cited only as the background to the plan, not as evidence for the rule.
+
+### Evidence
+
+Run in Unreal on 2026-12-18 at 8c3b38ac0 (this branch with development 427b6963a merged), in the window the coordinating session gave, every figure registered before the run.
+
+| Step | Registered | Printed |
+| :-- | :-- | :-- |
+| Build | incremental | "Build: Succeeded - 117 actions, 107 files compiled" |
+| `tools/generate_datatable_assets.py` in the editor | rebuilt 1 DataTable asset | "rebuilt 1 DataTable assets and left 34 already current, 5788 rows in total across /Game/Data"; it changed `DT_PassiveNodes.uasset` and the recorded hash of `PassiveNodes.csv` only, committed as ee77f174a |
+| The four minion groups (prefix `Cataclysm.MinionRetaliation.+Cataclysm.MinionChoice.+Cataclysm.GuardTheMaster.+Cataclysm.MinionThreat.`) | 24 | "24 tests performed, 24 succeeded, 0 failed" (7, 7, 4, 6); test saves 0 written, 0 left behind |
+| Whole run, at ee77f174a | 7855 | "7855 tests performed, 7855 succeeded, 0 failed"; "Test saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has no Paragon art |
+
+Eight guard proofs (`prove_cpp_guard`), each a change to a condition, a value or an argument. Each failed exactly the tests registered for it with the break in, and passed all 7 of its group once restored.
+
+| Proof | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| Retaliation off | `ChooseTarget`: `Attacker != Driven` made `==` | 5 of 7 `Cataclysm.MinionRetaliation.`: OneBlowOnThePlayerTurnsAMinionFromTheMonsterStrikingIt, TheMinionsLetGoFourSecondsAfterTheLastBlowOrEightWithGuardTheMaster, OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies, ASkeletalMageTurnsToAnAttackerBeyondItsBoltsReach, ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| The 4-second window | `StillRetaliatedAgainst`: 10 seconds added to the window | 2: TheMinionsLetGo..., OneAttackerAtATime... |
+| Guard the Master's 8 seconds | `RetaliationSecondsFor`: the passive's check made `> 1.0f` | 1: TheMinionsLetGo... |
+| One attacker at a time | `Note`: a later attacker replaces a target still hitting | 1: OneAttackerAtATime... |
+| No tick of damage over time | `CataclysmCombatEvents.cpp`: a tick counted as a blow | 1: ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| A gadget keeps its own rules | both guards broken: `ChooseTarget` and `PlayerSideOf` | 1: AGadgetKeepsItsOwnChoiceWhenThePlayerIsHit |
+| A minion reads its own table | `MinionTableOf` finds no table for a minion | 3 of 7 `Cataclysm.MinionChoice.`: WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker, AMinionSummonedLaterIgnoresAnEnemyStrikingAnotherMinion, AMinionStruckItselfAnswersItsAttackerAndTheMinionBesideItDoesNot |
+| One table per minion, not one shared | the four reads and writes of a minion's table pointed at the player's key | 2: AMinionSummonedLaterIgnores..., AMinionStruckItselfAnswers... |
+
+Python: the whole suite at 90bdc2bd9 printed "2 failed, 12694 passed, 11 skipped" (JUnit: 12707 tests, 2 failures). One failure was `test_datatable_assets_are_current`, expected until the editor step above. The other was `test_no_local_hides_a_class_member`, which found a local `Kept` hiding the class's constant; aa6ad86b5 renamed it, and that file then passed 14 of 14. After each merge of development, the test files that read what the merge changed were run, with ruff: after `d24b17a76` (540 test files) `1 failed, 9734 passed, 10 skipped`, the one failure the expected table check; after `427b6963a` (511) `1 failed, 9266 passed, 11 skipped`, the same expected failure; after `d0692e8f9` (332), past the window, `7284 passed, 7 skipped`. Ruff printed "All checks passed!" each time.
+
+**Not proved.** The order of the Quarry check before this rule: its test (`AQuarryOrderComesBeforeRetaliation`) passes, but no break was run, because one would mean moving code. The cap of 8 enemies in a minion's table: no test fills one. **Nobody has played it.**
+
+---
+
 ## 2026-12-18 — A build, an editor run or a package on an engine other than the machine's is refused
 
 **Affects:** `tools/unreal_lock.py` (the engine marker file and its `engine` command), `tools/unreal_build.py` (`engine_version`, `engine_refusal`, `refuse_a_different_engine`, called by `build` and `run_automation_tests`), `tools/run_editor_python.py` (`check_preconditions`), `tools/package_game.py` (`main`), `tools/tests/conftest.py`.
