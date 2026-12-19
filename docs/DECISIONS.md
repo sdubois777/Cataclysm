@@ -11,8 +11,20 @@ Decisions made outside the Google Drive documents, newest first.
 - **This is the coordinating session's judgement**, under the owner's rule that the screens match the mocks and that
   text never overlaps. The approved mocks (2026-12-16) draw the drawback beside the benefit, so that layout is kept
   wherever it fits.
-- **Not yet compiled or run in Unreal.** Python readers, lint and the include audit pass; the Unreal window is
-  registered and waits for its turn on the machine.
+- **Compiled and run in Unreal on `22db543a0`**, a narrow run with one guard proof and no whole run. The first build
+  stopped on warning C4458 (a local named `bInitialized` hid `UUserWidget`'s member), fixed by renaming it. Then:
+  - "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.15.cpp";
+  - "Tests: 35 tests performed, 35 succeeded, 0 failed": `Cataclysm.ForgeEnchantmentLine.` 2, `Cataclysm.ForgeScreen.`
+    12, `Cataclysm.ForgeMockMatch.` 12, `Cataclysm.MerchantScreen.` 9; "Test saves: 0 written and deleted, 0 left
+    behind";
+  - measured: the long pair "benefit 568 px, drawback 508 px, row 518 px ... below"; the short pair "benefit 131 px,
+    drawback 96 px, row 518 px: beside";
+  - guard proof, `DrawbackFitsBeside` broken to `<= RowPx + 100000.0f`: "PROVED: with the break in: 2 tests performed,
+    1 succeeded, 1 failed: ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow | restored: 2 tests performed, 2
+    succeeded, 0 failed". The first assertion to fail was the always-run part's "300 px and 280 px, with the 12 px gap,
+    do not fit in a 520 px row".
+  - The whole suite was not run. Derived: 8024 plus these 2, 8026.
+- **Nobody has looked at it on screen.** The tests read the widget's layout; no capture of the card was compared.
 
 ### What changes
 
