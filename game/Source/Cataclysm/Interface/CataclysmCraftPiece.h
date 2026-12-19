@@ -56,6 +56,11 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> PriceLabel;
 
+	/** The row of words over the ground, whose right padding keeps them `CataclysmCraftingLook::ScrollTextInsetPx` from
+	 *  the scroll bar while the ground keeps the list's whole width (2026-12-18). Optional: an older piece lacks it. */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UWidget> PieceRow;
+
 private:
 	FString Where;
 	FString Price;

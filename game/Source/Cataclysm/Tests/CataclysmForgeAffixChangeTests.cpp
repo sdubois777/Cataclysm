@@ -462,10 +462,11 @@ bool FCataclysmForgeAffixChangeShiftTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FC4. The screen: a shift for each affix, the chooser stepping through what the piece can take and the character has
-// learned, two presses adding the affix shown at tier 1, no chooser on a piece holding four affixes, and none, with the
-// reason, when nothing learned fits. Its tier chooser went with crafting slice 3 (issue #2919), and its name with it:
-// "...ChoosesAnAffixAndTierToAdd" until then.
+// FC4. The screen: a shift for each affix, the add row opening the list of what the piece's slot can take, an affix
+// chosen from it and added at tier 1 by the confirm, no add row on a piece holding four affixes, and the reason when
+// nothing learned fits. Its tier chooser went with crafting slice 3 (issue #2919), and its name with it:
+// "...ChoosesAnAffixAndTierToAdd" until then; its Previous and Next steps with the forge's mock comparison of
+// 2026-12-18, which made the add row one row that opens a list (`CataclysmForgeMockMatchTests.cpp` tests the list).
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeAffixChangeScreenTest,
 	"Cataclysm.ForgeAffixChange.TheScreenShiftsEachAffixAndChoosesALearnedAffixToAdd",
@@ -515,11 +516,15 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
 	AddInfo(FString::Printf(TEXT("NOTHING LEARNED: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
-	TestEqual(TEXT("CONTROL: nothing learned, the helm's shifts and no chooser"), Labels(Screen->AffixChangeActionsShown()),
-			  Shifts);
+	const FString AddRow = UCataclysmForgeLayout::AddAffixRowLabel(FString());
+	TestEqual(TEXT("CONTROL: nothing learned, the helm's shifts and the add row"), Labels(Screen->AffixChangeActionsShown()),
+			  Shifts + TEXT(" | ") + AddRow);
 	TestTrue(TEXT("and the detail says why"),
 			 Screen->DetailText().Contains(
 				 TEXT("No affix you have learned fits that piece. Dismantling a piece teaches the affixes on it.")));
+	Screen->ClickAddAffixRowForTests();
+	TestFalse(TEXT("its press opens no list"), Screen->IsAddAffixListOpen());
+	TestEqual(TEXT("and says why"), Screen->MessageText(), UCataclysmForgeLayout::AddAffixNothingLearnedText());
 
 	// THREE OF THE HELM'S 23 LEARNED, two at tiers above 1, which change nothing: each is added at tier 1 (#2919).
 	Scene.State->SetOwnLearnedAffixTiers({{FName(TEXT("Stat_Flat_maximum_health")), 1},
@@ -528,25 +533,29 @@ bool FCataclysmForgeAffixChangeScreenTest::RunTest(const FString&)
 	Screen->RefreshDisplay();
 	AddInfo(FString::Printf(TEXT("CHANGE BUTTONS: %s; detail: %s"), *Labels(Screen->AffixChangeActionsShown()),
 							*Screen->DetailText()));
-	TestEqual(TEXT("the helm's shifts and chooser"), Labels(Screen->AffixChangeActionsShown()),
-			  Shifts + TEXT(" | Previous affix | Next affix | Add Flat maximum health"));
-	TestTrue(TEXT("the detail names the affix to add, among the three learned"),
-			 Screen->DetailText().Contains(TEXT("Affix to add: Flat maximum health (prefix), 1 of 3")));
+	TestEqual(TEXT("the helm's shifts and its one add row, naming no affix yet"), Labels(Screen->AffixChangeActionsShown()),
+			  Shifts + TEXT(" | ") + AddRow);
+	TestFalse(TEXT("the detail no longer names an affix to add"), Screen->DetailText().Contains(TEXT("Affix to add")));
 
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixNextButtonName());
-	TestTrue(TEXT("next: increased maximum health"),
-			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Increased maximum health")));
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixPreviousButtonName());
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixPreviousButtonName());
-	TestEqual(TEXT("back twice from the second: the last of 3"), Screen->AddAffixChosenForTests(), 2);
-	TestTrue(TEXT("flat energy shield regeneration"),
-			 Labels(Screen->AffixChangeActionsShown()).EndsWith(TEXT("Add Flat energy shield regeneration")));
+	Screen->ClickAddAffixRowForTests();
+	TestTrue(TEXT("the add row's press opens the list"), Screen->IsAddAffixListOpen());
+	int32 Choosable = 0;
+	for (const FCataclysmAddAffixChoice& Each : Screen->AddAffixChoicesShown())
+	{
+		Choosable += Each.bChoosable ? 1 : 0;
+	}
+	TestEqual(TEXT("the three learned are choosable in it"), Choosable, 3);
+	TestFalse(TEXT("and nothing waits on the confirm"), Screen->IsConfirmWaiting());
 
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixButtonName());
-	TestTrue(TEXT("the first press asks"),
+	const FName Regeneration(TEXT("Stat_Flat_energy_shield_regeneration"));
+	Screen->ClickActionForTests(UCataclysmForgeLayout::AddAffixChoiceButtonNameFor(Regeneration));
+	TestFalse(TEXT("choosing closes the list"), Screen->IsAddAffixListOpen());
+	TestEqual(TEXT("the add row names it"), Labels(Screen->AffixChangeActionsShown()),
+			  Shifts + TEXT(" | ") + UCataclysmForgeLayout::AddAffixRowLabel(TEXT("Flat energy shield regeneration")));
+	TestTrue(TEXT("and the choice is its first press, which asks"),
 			 Screen->MessageText().StartsWith(TEXT("Press again to add Flat energy shield regeneration at tier 1 as affix 3")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->Affixes.Num(), 2);
-	Screen->ClickAffixChangeActionForTests(UCataclysmForgeLayout::AddAffixButtonName());
+	Screen->ConfirmForTests();
 	AddInfo(FString::Printf(TEXT("SCREEN ADDED: %s"), *Screen->MessageText()));
 	const FCataclysmItem* After = Scene.Bag()->ItemAt(Cell);
 	TestTrue(TEXT("the second press adds it"),

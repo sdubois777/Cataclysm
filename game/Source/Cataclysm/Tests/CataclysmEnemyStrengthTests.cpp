@@ -786,8 +786,8 @@ bool FCataclysmEnemyStrengthBossBruteMeleeCritical::RunTest(const FString& Param
  * graveyard for Death, the plain Gatekeeper standing in for War) is built as the arena builds it,
  * `ApplyDesignedStats` at the Cataclysm Boss rung, at tier 1 and at tier 8 on the same floor. Its Starting health and
  * attack damage at tier 8 are its tier 1 figures times the ratio `UCataclysmEnemyStrength::StartingFiguresFor` gives
- * for its row between the two tiers, and both are higher. The arena's five-fold health
- * (`GiveTheArenaBossItsContributions`) is the same at both tiers and is not part of this test. Prints "CATACLYSM BOSS
+ * for its row between the two tiers, and both are higher. The arena's multiples of health and damage
+ * (`GiveTheArenaBossItsContributions`, which differ at tier 1) are not part of this test. Prints "CATACLYSM BOSS
  * TIERS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyStrengthCataclysmBossTiers,

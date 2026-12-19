@@ -7222,12 +7222,16 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	Boss->ContributedModifiers = Strength.ExtraModifiers;
 	if (!bRestored)
 	{
-		// THE ARENA'S FIVE TIMES, ALWAYS, and the contributions' share on top (2026-12-05). Every other figure is written
-		// only when it moves, so a boss given nothing is otherwise built as it was before slice S4.
-		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier * Strength.HealthMultiplier);
-		if (Strength.DamageMultiplier != 1.0f)
+		// THE ARENA'S MULTIPLE OF ITS HEALTH, ALWAYS: 1.75 at tier 1 (2026-12-18) and five from tier 2 (2026-12-05), and
+		// the contributions' share on top. AND OF ITS DAMAGE, 0.053 at tier 1 (2026-12-18) and nothing from tier 2, with
+		// the contributions' damage on top. Every other figure is written only when it moves, so a boss given nothing at
+		// tier 2 is otherwise built as it was before slice S4.
+		const int32 Tier = DifficultyTierIn(this);
+		Boss->SetHealth(Boss->GetStartingMaxHealth() * CataclysmArenaBossHealthMultiplier(Tier) * Strength.HealthMultiplier);
+		const float DamageMultiplier = CataclysmArenaBossDamageMultiplier(Tier) * Strength.DamageMultiplier;
+		if (DamageMultiplier != 1.0f)
 		{
-			Boss->SetAttackDamage(Boss->GetStartingAttackDamage() * Strength.DamageMultiplier);
+			Boss->SetAttackDamage(Boss->GetStartingAttackDamage() * DamageMultiplier);
 		}
 		if (Strength.ArmourMultiplier != 1.0f && Boss->GetStartingArmour() > 0.0f)
 		{
@@ -7250,11 +7254,25 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	// AND WHAT IT HOLDS AND STRIKES FOR, in figures rather than multipliers (2026-12-05): the owner's Psyker landed
 	// nothing on them, and nothing in the log said how hard a hit of its would have been.
 	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Boss);
-	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s: %.0f health (the arena's x%.1f included), and a hit of 100%% "
-								   "sends %.0f before the target's defences"),
+	const int32 TierNow = DifficultyTierIn(this);
+	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s: %.0f health (the arena's x%.2f at tier %d included), and a hit of "
+								   "100%% sends %.0f before the target's defences (the arena's damage x%.3f included)"),
 		   *Boss->GetName(),
 		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
-		   CataclysmArenaBossHealthMultiplier, UCataclysmSkillEffects::WeaponDamageOf(Its));
+		   CataclysmArenaBossHealthMultiplier(TierNow), TierNow, UCataclysmSkillEffects::WeaponDamageOf(Its),
+		   CataclysmArenaBossDamageMultiplier(TierNow));
+}
+
+float ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(int32 Tier)
+{
+	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
+	return CataclysmArenaBossHealthMultiplierByTier[Held - LowestDifficultyTier];
+}
+
+float ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(int32 Tier)
+{
+	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
+	return CataclysmArenaBossDamageMultiplierByTier[Held - LowestDifficultyTier];
 }
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::CataclysmBossNow() const

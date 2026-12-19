@@ -568,6 +568,7 @@ def test_the_constant_reader_really_reads_the_code_and_not_a_comment():
 # --------------------------------------------------------------------------
 
 DUNGEON_MODE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmDungeonGameMode.h"
+GATEKEEPER_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmGatekeeperCharacter.h"
 CONTROLLER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmEnemyController.cpp"
 PLAYER_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Character" / "CataclysmPlayerCharacter.cpp"
 
@@ -660,14 +661,46 @@ def test_psychic_pressure_and_the_pillar_shots_are_the_designed_steady_damage():
         section, r"fires a shot at where the nearest player stands once every (\d+) seconds")
 
 
+def arena_table(code, name):
+    """The eight figures of one of the game mode's arena tables, tier 1 first."""
+    match = re.search(r"static\s+constexpr\s+float\s+" + name + r"\[8\]\s*=\s*\{([^}]*)\}", code)
+    assert match is not None, f"CataclysmDungeonGameMode.h no longer declares {name}[8]."
+    return [float(cell.strip().rstrip("f")) for cell in match.group(1).split(",")]
+
+
 def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
-    """The GDD, "The arenas": "Every arena's boss holds five times the health its rung gives"."""
-    code = without_comments(read(DUNGEON_MODE_HEADER))
-    match = re.search(r"static\s+constexpr\s+float\s+CataclysmArenaBossHealthMultiplier\s*=\s*([\d.]+)f?;", code)
-    assert match is not None, "CataclysmDungeonGameMode.h no longer declares CataclysmArenaBossHealthMultiplier."
-    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives", read(DESIGN))
+    """The GDD, "The arenas": every arena's boss holds five times the health its rung gives from tier 2, and 1.75
+    times at tier 1 (the owner's ruling of 2026-12-18)."""
+    health = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossHealthMultiplierByTier")
+    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives from tier 2, and "
+                       r"(\d+(?:\.\d+)?) times at tier 1", read(DESIGN))
     assert stated is not None, "the GDD no longer says how many times its rung's health every arena boss holds"
-    assert float(match.group(1)) == WORDS[stated.group(1)]
+    assert health == [float(stated.group(2))] + [WORDS[stated.group(1)]] * 7
+
+
+def test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage():
+    """The GDD, "The arenas": at tier 1 every arena boss's attack damage is multiplied by 0.053, and from tier 2 by
+    nothing (the owner's ruling of 2026-12-18)."""
+    damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
+    stated = re.search(r"at tier 1 its attack damage is multiplied by (\d+(?:\.\d+)?)", read(DESIGN))
+    assert stated is not None, "the GDD no longer says what multiplies an arena boss's damage at tier 1"
+    assert damage == [float(stated.group(1))] + [1.0] * 7
+
+
+def test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1():
+    """The owner's ruling of 2026-12-18, "Keep crits, and lower damage so even a critical big hit lands about 85%",
+    recomputed from the figures DECISIONS.md derives it from: the owner's character held 708 health and energy shield
+    and let 0.915 of a blow through, and a hit of 100% sent 415 at tier 1 before the arena's damage multiple. The
+    Gatekeeper row's critical multiplier and the bosses' biggest blow, 1200%, are read from their sources."""
+    damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
+    crit = float(re.search(r"DesignedCritMultiplierPercent\s*=\s*([\d.]+)f",
+                           read(GATEKEEPER_HEADER)).group(1)) / 100.0
+    biggest = 1200.0 / 100.0
+    pool, let_through, hit_of_100 = 708.0, 0.915, 415.0
+    critical = hit_of_100 * damage[0] * biggest * crit * let_through / pool
+    normal = critical / crit
+    assert 0.83 <= critical <= 0.87, f"a critical 1200% blow lands {critical:.1%} of the pool, not about 85%"
+    assert normal * 2 < 1.0 < normal * 3, f"a normal 1200% blow lands {normal:.1%}: three should kill, two not"
 
 
 def test_the_brain_says_each_ability_it_begins_and_the_player_says_each_blow_on_its_minions():

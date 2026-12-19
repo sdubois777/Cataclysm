@@ -2,6 +2,181 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — At tier 1 an arena boss holds 1.75 times its rung's health, not five, and strikes for 0.053 times its damage
+
+**Affects:** `CataclysmArenaBossHealthMultiplierByTier` and `CataclysmArenaBossDamageMultiplierByTier` in `ACataclysmDungeonGameMode` (`CataclysmDungeonGameMode.h`), read by `GiveTheArenaBossItsContributions`, which replace the single `CataclysmArenaBossHealthMultiplier`; the design document's arenas bullet; every arena boss of all three Cataclysms at both rungs, at tier 1 only. Tier 2 and above are unchanged.
+
+### Why
+
+The project owner's tier 1 end-game character lost the Death boss fight (the Gatekeeper of the graveyard) on 2026-12-18 and found it could not be won. The owner's log, read by the analysis behind this entry:
+
+- The boss held 214,533 health (the arena's x5 included) and a 107,266 energy shield from the randomly drawn modifier Shielder. In 214 seconds the player and its minions sent 1,300 damage a second and landed 420 a second, all of it on the shield; the boss's health never moved. The whole pool would have taken about 766 seconds, against a fight designed for about 190.
+- Its hits were cut by the boss's armour (0.464 let through), its 30% resistance (0.70) and two Souls (0.70); the Souls fell to none during the fight, so most of it was already fought at the best case.
+- The player held 531 health and 177 energy shield, 708 in all, and let about 0.915 of the boss's blows through (the Soulfall's ground took 152 of the 166.1 a second it sends; Soul Siphon's ticks took 81 of 88.2). Dread Cleave, Soulfall and the 1200% attacks each killed it from full. A Soulfall did.
+
+The arena's x5 (2026-12-05) was sized on a character dealing about 2,400 a second, with no random modifier counted. This one sent about 54% of that.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| The arena boss's health at tier 1 | 1.75 times its rung's, from five. Random modifiers stay. The owner chose "Health cut only": "Cut to x1.75 at tier 1, but bosses keep rolling random modifiers" | The project owner, 2026-12-18 |
+| The arena boss's damage at tier 1 | Lowered. The owner chose "Lower it at tier 1": "Size the big attacks so a fresh tier 1 end-game character survives one hit from full, but not two." | The project owner, 2026-12-18 |
+| The bosses' critical strikes | Kept. The owner chose "Size for the crit": "Keep crits, and lower damage so even a critical big hit lands about 85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." | The project owner, 2026-12-18 |
+| The damage figure, 0.053 | Derived below. **A judgement fitted to one character**, not a measurement of the result | This change |
+| The health figure, 1.75 | The analysis's: about 75,100 health at the Cataclysm Boss rung, about 179 seconds at the 420 a second that character landed over the whole fight, its time spent dodging included. With Shielder drawn, about 268 seconds. **A judgement fitted to one fight** | This change, at the owner's choice |
+| Which bosses, which rungs, which tiers | All three Cataclysms' arena bosses, at the Boss and the Cataclysm Boss rungs, at tier 1. Tier 2 and above keep five times health and their damage | The coordinating session, 2026-12-18 |
+
+**The damage arithmetic.** All three arena bosses use the Gatekeeper archetype row, so a hit of 100% has one size for all three on one floor: 415 at tier 1 at the Cataclysm Boss rung, with that run's x1.02 contributions. Their biggest blow is 1200% (the Harvest and the Reaping's blows, the Warlord's Volley, Salvo and Kingsfall, the Psyker's Psychic Nova), and the row's critical strike is 250%, so a critical 1200% blow is 30 hits of 100%. A critical blow landing 85% of the 708 pool: 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to **0.053**. A hit of 100% then sends 22.0 and lands 20.1, 2.8% of the pool:
+
+| Attack | Normal, landed | Share of 708 | Critical, landed | Share |
+| :-- | --: | --: | --: | --: |
+| 1200%: Harvest, Reaping (each blow), Volley, Salvo, Kingsfall, Psychic Nova | 241 | 34% | 604 | 85% |
+| 600%: Dive | 121 | 17% | 302 | 43% |
+| 450%: Hurled Ruin, Mind Rain, Shield Charge, Reforge Circle, Kingsfall's blow | 91 | 13% | 226 | 32% |
+| 300%: Dread Cleave, Soulfall | 60 | 9% | 151 | 21% |
+| 250%: Psychic Echo | 50 | 7% | 126 | 18% |
+| 150%: Grave Grasp, Mind Lash, Sword Chain | 30 | 4% | 75 | 11% |
+| 100%: a plain hit, Sent Back | 20 | 3% | 50 | 7% |
+| 60%: Psychic Bolt, Make Way | 12 | 2% | 30 | 4% |
+| Soulfall's ground, 40% a second | 8 a second | | | |
+| 25%: a Soul Siphon tick | 5 | 1% | 13 | 2% |
+
+A Risen's hit is 0.20 of the boss's and falls with it. The headstones (10% of the boss's maximum health) and the Risen (0.5%) are shares of the boss's health and fall with the 1.75. The 0.915 is measured on ranged and damage-over-time blows only; no melee blow of the boss landed on the player, so a melee blow is assumed to be let through the same.
+
+### Sources
+
+- **Random modifiers on end-game bosses.** Path of Exile keeps its random rare-monster modifier pool off unique monsters and gives map bosses a separate bounded family ("Unique Boss has 25-30% increased Life", "deals 15-30% increased Damage"): poewiki "List of map mods", read only as a search snippet; the PoE2 wiki, likewise. Last Epoch lets echo modifiers reach bosses unless worded for rare enemies (forum thread "Does enemy modifiers apply to shades boss and echo map boss?", 2022, not staff). The owner kept the modifiers.
+- **Boss size.** poedb, "Pinnacle Atlas Boss Monster": pinnacle bosses carry about 14 to 36 times a normal monster's life per phase and 1.5 to 3 times its damage, with harder versions as separate fights. Maxroll, "Season 6 Change Log" (Diablo 4): "Boss HP will be less grindy".
+- **One-hit kills.** Maxroll's "Echo of Lilith" and "Sirus, Awakener of Worlds" guides: end-game bosses have blows that kill a full-health character, each warned and avoidable. Diablo 4's Season 6 change log set out to "reduce instances of 1-shot mechanics".
+- No game found publishes a target fight length or a minimum damage a second for its end-game bosses. The research settles that random modifiers are usually kept off such bosses and that warned one-hit kills are accepted; the 1.75 and the 0.053 are this game's own judgements.
+
+### Evidence
+
+- The whole Python suite at 94791d8f5: "12719 passed, 11 skipped in 1126.47s"; JUnit tests 12730, failures 0, errors 0, skipped 11. `ruff check .`: all checks passed.
+- Python guard proofs (`tools/prove_guard.py`, in a `git archive` copy): the damage table's 0.053 broken to 0.08 PROVED, failing `test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage` and `test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1`, restored 67 passed; the health table's 1.75 broken to 5.0 PROVED, failing `test_every_arena_boss_holds_the_designed_multiple_of_its_health`, restored 67 passed.
+- The Unreal window on 63af44e1d (development 618563197 merged), 2026-12-18, on 5.8: the build succeeded, 117 actions, 107 files compiled. `Cataclysm.ArenaContributions.EveryArenaBossHoldsItsTiersMultiplesOfItsRungsHealthAndDamage`: "1 tests performed, 1 succeeded, 0 failed"; its line read, for example, Death's boss at tier 1, rung 5: built 1932.5 health and 105.51 damage, holds 3381.9 and 5.59 (x1.75 and x0.053), and at tier 2: built 3823.3 and 853.35, holds 19116.5 and 853.35 (x5 and x1). The test world's floor scores lower than a real arena, so these are not the figures a player meets. `Cataclysm.ArenaContributions.`: 15 of 15.
+- Three C++ guard proofs (`prove_cpp_guard`, each failing that test with the break in and passing it restored), all PROVED: tier 1 health applied as tier 2's five; the tier 1 damage multiple not applied; tier 2 health read as 1.75.
+- The whole Unreal run: "7834 tests performed, 7834 succeeded, 0 failed", the registered figure (development 618563197's 7834, this change adding none); "Test saves: 1464 written and deleted, 0 left behind".
+- Not proved: nobody has played it. The 1.75 and the 0.053 are arithmetic fitted to one fight; the 0.915 let-through was measured on ranged and damage-over-time blows only.
+
+---
+
+## 2026-12-18 — The Cataclysmic Forge and the merchant screen match the approved mocks, and every scrolling list ends its text 24 units before the scroll bar
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`), and the rows they show (`Interface/CataclysmCraftPiece.cpp`, `Interface/CataclysmCraftActionRow.cpp`).
+- The look constants (`Interface/CataclysmCraftingLook.h`) and their Python copy (`tools/crafting_screen_spec.py`).
+- The generator of the six crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes (`game/Content/Interface/WBP_Craft*.uasset`, `WBP_Merchant.uasset`).
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+
+### Why
+
+The owner approved five crafting-screen mocks on 2026-12-16 and asked, on 2026-12-17, for the screens to be built to match them rather than as stand-ins. This change makes the forge's five tabs and the merchant's screen match them, and checks that by comparing captures of the running game with the mock images.
+
+On 2026-12-18 the owner read the Learned tab's affix list in a capture and reported: "It cuts off at, 'dismantle a piece that has it'. If that's the end of the sentence I'd expect some spacing at the end." The words were whole; they ended 5 pixels before the scroll bar at 2560 x 1080, so they looked cut.
+
+This is layout to an approved image, so no genre research applies. The 24-unit figure is a judgement by the coordinating session, not derived from another game.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | How wide is the Learned tab's affix list? | 696 units, with the enchantment list 560. | Owner, 2026-12-18 |
+| 2 | How far must a scrolling list's text end before its scroll bar? | At least 24 panel units, in every scrolling list of the forge's and the merchant's screens, not only the Learned tab. | Coordinating session, 2026-12-18, on the owner's report |
+| 3 | Where does that gap go? | On each row's words, inside the row's highlight, so a chosen row's highlight still reaches the scroll bar. Every highlight on both screens follows that one rule. | Coordinating session, 2026-12-18 |
+| 4 | May an enchantment's sentence wrap? | Yes, with no cap on lines, but nothing may be clipped: the row grows to hold every line. | Coordinating session, 2026-12-18 |
+| 5 | What blocks the pull request? | A capture whose gap is under 24 units at any measured size; any "FAILS" line in either comparison; a chosen highlight the comparison could not measure; fewer than 3 merchant tabs compared. | Coordinating session, 2026-12-18 |
+
+### What was found on the way
+
+- A button's content slot that the generator never set keeps the engine's default padding. That held every chosen piece's highlight 4 units short of the scroll bar, and 370 pixels wide against the mock's 380. Both the piece's and the action row's button slots are now set to 0.
+- The merchant's Sell "highlight" that the comparison measured at 334 pixels, then 304, was the grey note's text, read as a highlight because the capture chose no piece. The capture now chooses one, and the comparison counts a pixel row as a highlight only when it fills 90% of its span.
+
+### Proof
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeMockMatch.`, `ForgeAffixChange.`, `ForgeScreen.`, `Dismantle.`) at 650a7d497 | 40 performed, 40 succeeded |
+| Guard proofs P1 to P8 at 650a7d497 | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run at 650a7d497 | 7827 performed, 7827 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen highlight against the mocks | 378 pixels against 380 on all 5 forge tabs and all 3 merchant tabs |
+| The whole Python suite at 03085b21d | 12705 passed, 11 skipped |
+
+---
+
+## 2026-12-18 — A hit's chance rolls can be made twice with the worse kept, and a non-critical hit can be refused every ailment (new-code drawbacks slice 5)
+
+**Affects:** the new `CataclysmChanceRolls` (`HitMayInflictAilments`, `RollsTwiceWorseKept`, `WorseOfTwo`, the console
+variable `Cataclysm.SecondRoll`), the critical roll, bleed on a critical and `HitOfItsInstigator` in
+`CataclysmVitalAttributeSet.cpp`, `UCataclysmAilments::RollOnLandedBlow`, `RollChancesOn` and `AilmentRoll`,
+`UCataclysmSkillTemplate` (`ApplyStatedAilmentTo`, `StatedAilmentChanceLands`, `ApplyStunTo`, `NoteBlowLanded`,
+`LayTheLandedBlowsHolds`, `LayWhatALandedShotCarries`, `ApplyNamedEffectsTo`), `UCataclysmSelfBuffSkill::NoteBlowLanded`,
+`UCataclysmBuriedWeapon` (`LodgeOnBlow` and the leap), `ACataclysmProjectile`'s landing, `UCataclysmAbilitySystemComponent`
+(`ActOnEvent`'s chance rolls and statuses, `ChancePercentComesUp`, `PoolActionChanceComesUp`, `RollAndResetCooldowns`,
+`SetHitBeingAnnouncedAsTheWearers`, `HitOfTheWearerFor`, `NoteBlowOfAUse`, `BlowOfUseWasCritical`),
+`UCataclysmSkillEffects::ApplyDirectDamage`, `ACataclysmPlayerCharacter::OnSomethingWasHit`, and two stats with no
+attribute: `non_critical_hits_inflict_no_ailments` and `hit_chance_rolls_twice_worse_kept`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal, the ones needing new code built in slices after the data-only rows. This slice is two of them:
+- D2-4 "Non-critical hits cannot inflict ailments";
+- D2-5 "Chance rolls on your hits are made twice and the worse result kept".
+
+**No workbook rows in this slice**, as for slices 1 to 3: the tests give the character each stat by hand, and the rows
+of all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What "a hit of yours" is | A blow you dealt that is not damage over time, not a minion's blow, not retaliation, and not a consequence of a death. Of the events an enchantment row can name, `hit_dealt`, `first_hit_dealt`, `critical_strike` and `striking_a_boss`, and only when you dealt the blow; not `minion_hit`, `deployable_hit`, `remains_detonation_hit` or `retaliation_dealt` | The coordinating session's rulings Q6, Q7 and R3 |
+| Which ailments D2-4 refuses | Every ailment of the table -- bleed, poison, disease, void splinter, necrosis, burn, madness, cripple, weaken, shred and stun -- put on an enemy by a non-critical hit of yours: the hit's own ailment chances, a skill row's stated ailment, burn and stun, an enchantment row's status on the other character, a random damage over time, a buried weapon's lodging and its leap, and a skill's named effects. A tick, a ground zone and a minion's blow are not your hits and are not refused | Ruling Q6; the leap and the skill's own stun were found during the build and ruled in |
+| A skill's named effects | Laid after the blow, without its result. The striker records, per use, whether each target's last resolved blow was critical; a named ailment is laid by a holder only when that record matches this use and this target and says critical. A record of another use, or of no blow on this target, counts as not critical, so the drawback errs against its wearer and never for them. A fired shot hands its own blow's result over | Ruling, option A with the coordinating session's requirement |
+| Which rolls D2-5 makes twice | Every chance roll made because a hit of yours landed: the critical strike, each ailment chance, a skill's stated ailment chance, bleed on a critical, and an enchantment row's chance on a hit of yours (status, execute, repeat, held-skill trigger, cooldown reset, class resource, use outcome). Not the enemy's evasion or block | Ruling Q7 |
+| What "worse" means | Worse for you. A roll whose success helps you keeps the higher draw; one whose success hurts you -- an ailment laid on yourself, a use outcome that deals no damage or hits its user -- keeps the lower | Ruling R1 |
+| Holy Repercussions | Left out | Ruling R2 |
+| A pinned critical roll | `Cataclysm.CritRoll` keeps exactly its meaning for a character without D2-5, and the critical strike cap still lowers the chance the kept draw is compared with | The coordinating session's caution |
+
+### Evidence
+
+Run on 2026-12-18 in one Unreal window, on head `06b722351` (development `d91c6cd50` merged in). Every figure below is
+copied from what the run printed.
+
+**The first build failed, on a fault of this slice's own.** `Build: Failed - 117 actions, 107 files compiled`: the new
+leap test had been appended after `CataclysmHarrowerLeapsTests.cpp`'s `#undef` of its test macro and its closing
+`#endif`, so its class name was undeclared (C2065 and five errors following from it, all at line 445). The Python
+checks that read the file had passed, because they read it as text. Moving those two lines to the file's end
+(`06b722351`) gave `Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.42.cpp`.
+
+**Narrow run**, prefix `Cataclysm.ChanceRolls.+Cataclysm.HarrowerLeaps.+Cataclysm.StatExemption.`: `49 tests performed,
+49 succeeded, 0 failed` (9, 3 and 37), `Test saves: 0 written and deleted, 0 left behind`. One leap test,
+`AThrownAxeLeapsToASecondEnemyThenAThirdAndStopsWhenNoneIsInReach`, checked part of what it is named for, because a
+worktree has no Paragon art.
+
+**Guard proofs**, with `prove_cpp_guard`; every one printed PROVED, named exactly the registered number of failures,
+and passed every test with the line restored:
+
+| | Break | Prefix | Failed with the break in | Restored |
+|---|---|---|---|---|
+| P1 | `return bCritical \|\|` -> `return !bCritical \|\|` in `HitMayInflictAilments` | all three | 7 of 49: four D2-4 holder tests (`ANamedCrippleFollows...`, `AnEnchantmentStatusOnAHitNeedsACritical...`, `ANonCriticalHitOfAHolder...`, `ASkillsStatedAilmentNeedsACritical...`), `TheWorseOfTwoIs...`, the leap test and `EveryStatWithNoAttributeIsActuallyRead` | 49 of 49 |
+| P2 | `bSuccessIsGoodForTheRoller ? FMath::Max` negated in `WorseOfTwo` | ChanceRolls, StatExemption | 5 of 46: the three twice-rolled tests, `TheWorseOfTwoIs...` and `EveryStatWithNoAttributeIsActuallyRead` | 46 of 46 |
+| P3 | `UseNumber != CriticalRecordUse` -> `UseNumber == -1` in `BlowOfUseWasCritical` | ChanceRolls | 1 of 9: `TheCriticalRecordAnswersOnlyForItsOwnUseAndTarget` | 9 of 9 |
+| P4 | `if (Event == Each)` also taking `hit_taken`, in `ActOnEvent`'s hit test | ChanceRolls | 2 of 9: the two enchantment-on-a-hit tests | 9 of 9 |
+| P5 | `RollsTwiceWorseKept(CritRolledFor)` -> `(nullptr)` at the critical roll | ChanceRolls | 1 of 9: `TheCriticalStrikeIsRolledTwiceForAHolderAndAPinnedRollKeepsItsMeaningWithoutTheStat` | 9 of 9 |
+| P6 | the leap's `bMayInflictAilments` made always true | HarrowerLeaps | 1 of 3: `ANonCriticalLeapOfAHolderOfNonCriticalHitsInflictNoAilmentsSetsNothingAlight` | 3 of 3 |
+
+**Whole run**: `Tests: 7825 tests performed, 7825 succeeded, 0 failed`, against 7825 registered (development's 7815
+and this slice's 10); `Test saves: 1473 written and deleted, 0 left behind`.
+
+**Python**: on `3087142c2`, before the window, `10201 passed, 9 skipped` (JUnit tests="10210" failures="0" errors="0");
+ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f22`), the 405 test files that read what
+it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
+Neither merge has run in Unreal with this slice.
+
+---
+
 ## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting, and each minion keeps its own threat (amends the threat entries of 2026-12-09)
 
 **Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player, and its new table per minion (`MinionTableOf`, `MinionThreatOf`, `ThreatFor`, `StrongestFor`, the two-table `LeanFor`, `FCataclysmThreatTable::LeanOf` and `Capacity`) (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` and `ChooseByThreat` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp` and two new tests in `Tests/CataclysmMinionChoiceTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); three tests that now read threat against a minion from that minion's table (`Tests/CataclysmMinionThreatTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); Guard the Master's text (`docs/Necromancer_Class_Tree_Final.json`, which generates `game/Data/PassiveNodes.csv`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, this rule comes before it, and threat against a minion is now that minion's own.
@@ -52,6 +227,46 @@ The rule is the owner's own. The plan's research found no shipped game whose min
 ### Evidence
 
 Not yet run in Unreal. The window is to be registered with the coordinating session.
+
+---
+
+## 2026-12-18 — A build, an editor run or a package on an engine other than the machine's is refused
+
+**Affects:** `tools/unreal_lock.py` (the engine marker file and its `engine` command), `tools/unreal_build.py` (`engine_version`, `engine_refusal`, `refuse_a_different_engine`, called by `build` and `run_automation_tests`), `tools/run_editor_python.py` (`check_preconditions`), `tools/package_game.py` (`main`), `tools/tests/conftest.py`.
+
+### Why
+
+The project is moving from Unreal Engine 5.8 to 5.9 (the migration plan the coordinating session approved on 2026-12-18). UnrealBuildTool names its build lock from the engine's install path, so a 5.8 build and a 5.9 build take different locks and neither waits for the other. Each checkout builds with the engine its own `tools/unreal_build.py` names. During the switch, a checkout that has not merged development would build with 5.8 while others build with 5.9.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Guard, or a freeze rule alone | A guard, landed on development while it is still on 5.8, so every branch that merges development carries it before the switch | The coordinating session, 2026-12-18 |
+| Where the machine's engine is recorded | `cataclysm-unreal-engine.txt`, beside the editor lock in the shared git directory, so every worktree reads one file. `python tools/unreal_lock.py engine set 5.9` writes it, `engine clear` removes it, `engine` shows it; each change is appended to `cataclysm-unreal-engine.log` | This change |
+| How a checkout's engine is known | The `Major.Minor` in `Engine/Build/Build.version` of the install `ENGINE_ROOT` names, because that install is what builds | This change |
+| What is refused | A build, an automation test run, an editor script and a package, each before it starts | This change |
+| No marker | Nothing is refused. That is the state until the coordinating session writes it at the switch | This change |
+| A marker and an engine whose version cannot be read, or an empty marker | Refused, as an unreadable editor lock counts as held | This change |
+| Tests | `tools/tests/conftest.py` points every test at a marker path that does not exist, so no test passes or fails by what the machine's marker says | This change |
+
+A checkout that never merged this change is not guarded. Calling `Build.bat` directly also skips the guard.
+
+### Sources
+
+None outside the project. This is build tooling, not a game mechanic.
+
+### Evidence
+
+`tools/tests/test_a_build_on_another_engine_is_refused.py`: 14 passed. Each refusal was proved with `tools/prove_guard.py` `break_and_run`, removing it, on 2026-12-18; every case printed PROVED, with one named failure with the break in and 14 passed with it out:
+
+| Break | The test that failed |
+| :-- | :-- |
+| `build` no longer calls the refusal | `test_a_build_on_another_engine_is_refused_before_it_starts` |
+| `run_automation_tests` no longer calls it | `test_a_test_run_on_another_engine_is_refused_before_the_editor_starts` |
+| `check_preconditions` no longer calls it | `test_an_editor_script_on_another_engine_is_refused` |
+| `package_game.main` no longer calls it | `test_a_package_on_another_engine_is_refused` |
+| An unreadable engine version is allowed | `test_an_engine_whose_version_cannot_be_read_is_refused_when_there_is_a_marker` |
 
 ---
 

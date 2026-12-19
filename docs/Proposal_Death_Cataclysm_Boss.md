@@ -251,7 +251,7 @@ one count that the player's play moves in both directions; the shards; the pull;
 - **Every source of damage can be seen and avoided, and a marker covers only floor the attack can reach.**
 - **Big attacks, shown before they land, with a second or two to get out** (the owner's words, relayed).
 - **Never fully immune; a boss cannot be stunned at all; a phase adds and never takes away and the stat block does
-  not change; reductions multiply; five times the rung's health (built) and about 3 minutes; it targets the player
+  not change; reductions multiply; five times the rung's health from tier 2 and 1.75 times at tier 1, with 0.053 times the damage at tier 1 (built; `docs/DECISIONS.md`, 2026-12-18) and about 3 minutes; it targets the player
   and is immune to taunts; nothing dies in one hit.** The War proposal's section of this name gives each one's
   source.
 - **The fights must not feel the same, and must be thematic** (the owner, 2026-12-09).
@@ -719,7 +719,7 @@ design document. The session that builds this fight checks each.
 | A channelled cone that turns | Not looked for | Soul Siphon |
 | A phase change at 90% less | Built, on the Soul_Siphon clip | On the Subjugation clip, making two and then three headstones active |
 | Creatures called during the fight | The Summon shape: Call the Damned calls Imps, and the Lich's Raise the Fallen raises the dead | The Risen: the Lich's body with only a walk and a strike; raising one from each active headstone's grave on a timer, to a cap; drawing them to the bier; counting those the Harvest kills |
-| Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss | None |
+| Five times health, contributions, taunt immunity, targeting the player | Built for every arena boss; at tier 1, 1.75 times health and 0.053 times damage since 2026-12-18 | None |
 
 ## What contributions raise
 

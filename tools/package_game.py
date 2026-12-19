@@ -576,6 +576,11 @@ def main(argv: Sequence[str] | None = None,
     if reason:
         print(reason)
         return 1
+    try:
+        unreal_build.refuse_a_different_engine("package")
+    except unreal_build.EngineMismatch as mismatch:
+        print(mismatch)
+        return 1
     if not RUN_UAT.is_file():
         print(f"{RUN_UAT} does not exist. Set UE_ROOT to the engine installation directory.")
         return 1
