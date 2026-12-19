@@ -65,6 +65,11 @@ figure for Molten Cleave: it computes the method's figure from the row, which no
   and that 8 m is more than a rounded end of its `GroundRadius` at each end. The control lane keeps the former cell.
 - The pins that move with one more benefit row: `AUTHORED_ROWS` 940 and `AUTHORED_ENCHANTMENTS` 746; the learned
   enchantment list 503.
+- The pins that read Molten Cleave's figures: the starting character's fight reads its Heavy at 2.09, not 1.86
+  (`tools/tests/test_the_starting_character_survives_a_pack.py`, two tests; every other test in that file, the fight's
+  outcomes among them, passes unchanged); and the War squads' armoured-share control
+  (`tools/tests/test_apply_war_squads_heavy_share.py`) no longer lists Molten Cleave among the rows whose figure moves
+  between the two shares: 170 under both now, 152 and 151 before. Nine rows still move.
 
 ### Not proved
 
