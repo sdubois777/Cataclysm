@@ -2519,8 +2519,72 @@ const TCHAR* ACataclysmMinion::MachineExtraBoltsStat = TEXT("machine_extra_bolts
 const TCHAR* ACataclysmMinion::MachineExtraBoltLessPercentStat = TEXT("machine_extra_bolt_less_percent");
 const TCHAR* ACataclysmMinion::MachineEveryBoltLessPercentStat = TEXT("machine_every_bolt_less_percent");
 
+const TCHAR* ACataclysmMinion::DeployableShootsWeaponPercentStat = TEXT("deployable_shoots_weapon_percent");
+
+float ACataclysmMinion::ShootsWeaponPercent() const
+{
+	if (!IsValid(Summoner))
+	{
+		return 0.0f;
+	}
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	// ASKED WITH THIS MACHINE'S TYPE TAGS AND ITS PLACING SKILL'S ROW TAGS, as Ballista's fan is, so a row requiring
+	// `Item.Weapon.Crossbow, Element.Death, Slot.Special` reaches the Effigy and nothing else.
+	return Theirs
+		? FMath::Max(0.0f, Theirs->StatForSkill(FName(DeployableShootsWeaponPercentStat), TypeAndPlacingSkillTags(), 0.0f))
+		: 0.0f;
+}
+
+float ACataclysmMinion::WeaponBoltReachCm() const
+{
+	return PlacingSkillRangeCm > 0.0f ? PlacingSkillRangeCm : ReachCm;
+}
+
+ACataclysmProjectile* ACataclysmMinion::LooseAWeaponBoltAt(AActor* Target, float Percent)
+{
+	if (Percent <= 0.0f || !IsValid(Summoner) || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return nullptr;
+	}
+	const FVector From = GetActorLocation();
+	FVector Along = Target->GetActorLocation() - From;
+	Along.Z = 0.0f;
+	const float DistanceCm = Along.Size();
+	const FVector Toward = Along.GetSafeNormal();
+	if (Toward.IsNearlyZero() || DistanceCm > WeaponBoltReachCm())
+	{
+		return nullptr;
+	}
+	// THE SUMMONER'S SHOT, FIRED FROM HERE: priced as `Percent` of the summoner's weapon damage, with the placing skill's
+	// row tags, and that skill as its firing skill while it is known. Never joined to a use: each bolt is fired alone.
+	ACataclysmProjectile* Bolt = ACataclysmProjectile::Fire(
+		Summoner, From, From + Toward * (DistanceCm + WeaponBoltReachPastCm), ACataclysmProjectile::DefaultBodyRadiusCm,
+		WeaponBoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, Percent, SummoningSkillTags,
+		/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
+		/*InSkillHealthCostPercent=*/-1.0f, PlacedBySkill.Get());
+	if (!Bolt)
+	{
+		return nullptr;
+	}
+	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a bolt that never touches it strikes nobody.
+	Bolt->StrikeOnly(Target);
+	Bolt->bDetonatesWhenItStops = false;
+	WeaponBoltsLoosed.Add(Bolt);
+	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE WEAPON BOLT: %s (%s) loosed a bolt at %s for %.1f%% weapon damage"),
+		   *TypeName, *GetName(), *GetNameSafe(Target), Percent);
+	return Bolt;
+}
+
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
+	// AND A BOLT OF THE SUMMONER'S, WHEN A ROW SAYS SO, with every attack its brain chooses, before the attack itself,
+	// which is unchanged (Effigy's skill enchantment, DTH-XB-S-2, 2026-12-18). See `DeployableShootsWeaponPercentStat`.
+	if (const float Percent = ShootsWeaponPercent(); Percent > 0.0f)
+	{
+		LooseAWeaponBoltAt(Target, Percent);
+	}
+
 	// A BLOW AT ONCE FOR EVERY MINION BUT ONE THAT FIRES ITS SHOT AS A BOLT, and for that minion too wherever its shot
 	// could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
 	// coordinating session 2026-12-10: only this attack fires a bolt. ANY MINION WITH A BOLT SPEED, machine or creature:

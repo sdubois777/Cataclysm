@@ -17402,6 +17402,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "projectile_cast_through_commanded": CodeBuiltStat(exactly=1.0),
     "terrain_thicket_line_metres": CodeBuiltStat(above=0.0),
     "ground_forward_line_metres": CodeBuiltStat(above=0.0),
+    # The War and Death delivery batch, 2026-12-18 (WAR-SW-U-1, WAR-WHP-P-3, DTH-GAX-S-3, WAR-FST-M-3, DTH-XB-S-2).
+    "strike_throws_beyond_reach_metres": CodeBuiltStat(above=0.0),
+    "debuff_ties_to_nearest_metres": CodeBuiltStat(above=0.0),
+    "summon_rises_at_enemies_pin_seconds": CodeBuiltStat(above=0.0),
+    "charge_rebounds_metres": CodeBuiltStat(above=0.0),
+    "deployable_shoots_weapon_percent": CodeBuiltStat(above=0.0),
     # Demonic's third delivery batch, 2026-12-18 (DEM-HAM-H-1, DEM-AXE-P-6, DEM-SW-U-5, DEM-WHP-P-6, DEM-STF-P-1).
     "knockback_throws_into_others_percent": CodeBuiltStat(above=0.0),
     "kill_drops_a_cut_seconds": CodeBuiltStat(above=0.0),

@@ -1531,6 +1531,21 @@ INVENTORY = {
         "granted (Unbroken's skill enchantment, DEM-GS-P-6, 2026-12-14), "
         "asked with the skill's tags at the cast; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrowsBeyondReachMetresStat), SkillTags, 0.0f'):
+        "how far beyond a swing's reach a blade may be thrown (Bladestorm's "
+        "skill enchantment, WAR-SW-U-1, 2026-12-18), asked with the skill's "
+        "tags after each swing; the blade's own hit is priced when it lands",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffTiesToNearestMetresStat), SkillTags, 0.0f'):
+        "how near another enemy must be to a cursed one to be tied to it "
+        "(Entangle's skill enchantment, WAR-WHP-P-3, 2026-12-18), asked with "
+        "the skill's tags as the curse lands, before anything is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
+        "how long an enemy a minion rises beside is pinned (Shallow Graves' "
+        "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "
+        "tags as the use raises; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
         "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "
@@ -1781,6 +1796,12 @@ INVENTORY = {
         "the summoner's per cent less for every bolt of a machine's shot, the main bolt among them, asked by "
         "EveryBoltDamageFactor with the machine's type tags and its placing skill's row tags when it fires; the "
         "figure is the machine's, not a blow's",
+    # THE EFFIGY'S BOLT, DTH-XB-S-2, 2026-12-18: the percent of the summoner's weapon damage a machine's bolt deals.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(DeployableShootsWeaponPercentStat), TypeAndPlacingSkillTags(), 0.0f'):
+        "the percent of the summoner's weapon damage a machine's own bolt deals, asked by ShootsWeaponPercent with "
+        "the machine's type tags and its placing skill's row tags at each attack its brain chooses, before the bolt "
+        "is fired; the bolt's hit is priced as the summoner's shot when it lands",
     # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's flag, Delayed Fuse's extra second and
     # Volatile Casing's seconds less for each other trap.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
