@@ -6,8 +6,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **NOT COMPILED AND NOT RUN in Unreal when this entry was written.** The window is registered below and its figures
-  are added after it runs.
+- **Compiled and run in Unreal on `92be83ce3`**: batch 5's 32 tests pass, the three guard proofs below each failed
+  exactly their predicted test, and the whole run was 7967 of 7967. The figures are at the end of this entry.
 - **A rule for every delivery, ruled by the coordinating session on 2026-12-19: repeats in time are not copies in
   space.** A delivery that strikes again at the SAME place on a timer is a frequency effect: each strike hits whatever
   is there, as persistent ground does (Blood Pyre's eruptions). Copies at DIFFERENT places in one use are instances: an
@@ -117,6 +117,22 @@ and a stored-damage spend that also reaches the nearest other enemy are this gam
 | P1 | The bowls' once-per-use test lets every enemy through: `bShotguns` becomes `true` | `AnEnemyInTwoBowlsIsStruckOnce` |
 | P2 | Backswing answers blows that are not melee: `!bWasMelee` becomes `false` | `ARangedBlowOrADamageOverTimeTickWhileHoldingCutsNothing` |
 | P3 | Martyr's echo ignores the use's struck enemies: `!bShotguns` becomes `false` | `OneWideHitOnTwoEnemiesEchoesOntoNeither` |
+
+**What the window measured**, on `92be83ce3` at `C:/de5`, under the coordinating session's lock grant:
+
+| Step | Printed |
+|---|---|
+| The three DataTable assets, `run_editor_python.py generate_datatable_assets.py` | exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and `DT_MinionTypes` changed; `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB5.` | 32 performed, 32 succeeded, 0 failed |
+| `Cataclysm.StatExemption.`, `Cataclysm.LearnedEnchantments.`, `Cataclysm.KindReserves.` | 37/37, 12/12 (the 509 included), 14/14 |
+| `Cataclysm.SkillEnchantmentRoll.` | 11/12 with the one registered failure, then 12/12 after the seven moved pairs were re-recorded **from the run, not predicted** |
+| P1, P2, P3 | each PROVED with only its predicted test failing, restored 32/32. P2 took two attempts: the first restored run's log ended before its 32nd test finished, with no count and no crash report |
+| Whole run | 7967 performed, 7967 succeeded, 0 failed; test saves 1464 written and deleted, 0 left behind |
+| Whole Python suite, on `92be83ce3` | 12865 passed, 12 skipped; JUnit 12877 tests, 0 failures, 0 errors, 12 skipped |
+
+The first window stopped on two Backswing tests: the test's user, a spawned character with an AI controller and 100
+attack damage, attacked the enemy behind it while the clock ran. `UserAt` now detaches the user's controller, and the
+answering test checks the striker loses exactly the answer.
 
 ---
 
