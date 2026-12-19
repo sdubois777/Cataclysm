@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Components/BoxComponent.h"
@@ -909,6 +910,84 @@ bool FCataclysmB3WalkingOverTheCutTest::RunTest(const FString&)
 	TestEqual(TEXT("as one kill counted"), Heat.Heat->KillsCounted, 1);
 	TestEqual(TEXT("and the cut is taken"), Heat.Heat->CutsHeld(), 0);
 	TestEqual(TEXT("once"), Heat.Heat->CutsTaken, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB3EachCutIsDrawnTest,
+	"Cataclysm.DemonicDeliveryB3.EachCutIsDrawnWhereItLiesUntilItIsTakenOrGone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * With the row: each cut is drawn as a gold ring of the pick-up reach where it lies, and the ring is taken away when
+ * the cut is taken, when its 5 seconds are up, and when the buff ends. Ruled by the coordinating session 2026-12-18.
+ */
+bool FCataclysmB3EachCutIsDrawnTest::RunTest(const FString&)
+{
+	using namespace CataclysmDemonicDeliveryB3Test;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	const FHeat Heat = HeatAt(*this, World, FVector::ZeroVector, /*bRow=*/true);
+	if (!Heat.Heat)
+	{
+		return false;
+	}
+
+	// TAKEN: the ring is there while the cut is, and gone with it.
+	Kill(Heat);
+	TArray<ACataclysmTelegraphMarker*> Marks = Heat.Heat->CutMarks();
+	if (!TestEqual(TEXT("A CUT IS DRAWN"), Marks.Num(), 1) || !TestNotNull(TEXT("its ring"), Marks[0]))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> Taken(Marks[0]);
+	TestTrue(TEXT("as a ring that warns of nothing"), Marks[0]->bIsAuraRing && !Marks[0]->bIsGroundHazard);
+	TestEqual(TEXT("in the cut's gold"), Marks[0]->AuraColourHex,
+			  FString(UCataclysmSelfBuffSkill::CutMarkColourHex));
+	TestEqual(TEXT("of the pick-up reach"), Marks[0]->RadiusCm, UCataclysmSelfBuffSkill::CutPickUpCm);
+	TestEqual(TEXT("where the cut lies"), FVector::Dist2D(Marks[0]->GetActorLocation(), Heat.Heat->LastCutAt), 0.0,
+			  1.0);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestTrue(TEXT("set-up: the cut still lies untaken"), Heat.Heat->CutsHeld() == 1 && Taken.IsValid());
+	StepOntoTheCut(Heat);
+	CataclysmTestWorld::RunClock(World, 0.15f);
+	TestEqual(TEXT("set-up: the cut is taken"), Heat.Heat->CutsTaken, 1);
+	TestFalse(TEXT("THE RING IS GONE WHEN THE CUT IS TAKEN"), Taken.IsValid());
+
+	// GONE: a cut left for its 5 seconds takes its ring with it.
+	Heat.User->SetActorLocation(Heat.User->GetActorLocation() + FVector(0.0f, -30.0f * M, 0.0f));
+	Heat.Victim->SetActorLocation(Heat.User->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f));
+	Kill(Heat);
+	Marks = Heat.Heat->CutMarks();
+	if (!TestEqual(TEXT("set-up: a second cut is drawn"), Marks.Num(), 1))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> LeftLying(Marks[0]);
+	CataclysmTestWorld::RunClock(World, 4.8f);
+	TestTrue(TEXT("at 4.8 seconds the ring is still there"), Heat.Heat->CutsHeld() == 1 && LeftLying.IsValid());
+	CataclysmTestWorld::RunClock(World, 0.4f);
+	TestTrue(TEXT("set-up: the buff still runs"), Heat.Heat->IsActive());
+	TestEqual(TEXT("set-up: the cut is gone"), Heat.Heat->CutsHeld(), 0);
+	TestFalse(TEXT("THE RING IS GONE WHEN THE CUT'S TIME IS UP"), LeftLying.IsValid());
+
+	// ENDED: the buff's end takes every ring.
+	Heat.Victim->SetActorLocation(Heat.User->GetActorLocation() + FVector(5.0f * M, 0.0f, 0.0f));
+	Kill(Heat);
+	Marks = Heat.Heat->CutMarks();
+	if (!TestEqual(TEXT("set-up: a third cut is drawn"), Marks.Num(), 1))
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmTelegraphMarker> AtTheEnd(Marks[0]);
+	TestTrue(TEXT("set-up: the buff ends"), RunUntil(World, [&Heat]() { return !Heat.Heat->IsActive(); }, 10.0f));
+	TestFalse(TEXT("THE RING IS GONE WHEN THE BUFF ENDS"), AtTheEnd.IsValid());
 	return true;
 }
 

@@ -14,8 +14,10 @@ Decisions made outside the Google Drive documents, newest first.
   read it. The pool line now carries the new sentence and says it was reworded.
 - **Two shapes are this game's own.** No shipped skill found gathers a whole area's burning into one enemy (Extinction),
   or moves the player's minions to a marked enemy (Quarry). The research found partial matches only, below.
-- **Butcher's Heat's cut is not drawn.** The game has no ground mark that does not also harm, and the sentence gives
-  the cut no damage, so it is invisible in this change.
+- **Butcher's Heat's cut is drawn as a gold ring, a ruling added after the first registration.** The coordinating
+  session ruled on 2026-12-18 that a pick-up the player must walk over but cannot see is not playable, under the owner's
+  rule that every system needs a basic UI. Each cut is shown as a ring that warns of nothing
+  (`ACataclysmTelegraphMarker::ShowAuraRing`), taken away with the cut.
 
 **What this is.** The third batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 ("have
 the child sessions focus on the skill enchantments for war/death/demonic") and 2026-12-18 ("the next big chunk is
@@ -49,7 +51,11 @@ on 2026-12-18; "judgement" means the building session chose it.
   (`UCataclysmSkillTemplate::NoteKill(Killer, Victim)`). With the row, a kill neither adds the buff's 1% nor its time;
   it leaves a cut where the enemy died for 5 seconds. Every 0.1 seconds the buff takes any cut within 1.5 metres of
   the caster along the floor: 1% more and 2 seconds more. Cuts end with the buff. Judgements: the 1.5 metre pick-up; a
-  kill reported with no victim counts as it does without the row.
+  kill reported with no victim counts as it does without the row. **Each cut is drawn** where it lies, as a ring of the
+  1.5 metre pick-up reach that harms nothing, and the ring is taken away when the cut is taken, when its 5 seconds are
+  up and when the buff ends (ruled by the coordinating session, 2026-12-18). A ring rather than a ground zone, so
+  nothing that reads the caster's own ground zones counts a cut as one. Judgement: the ring is gold (`FFC83D`), a
+  colour no element is drawn in, so it is not read as burning ground or as an enemy's attack.
 - **Every fire into one enemy (DEM-SW-U-5).** Every burn in reach is consumed as before. Of the consumed enemies still
   alive, the one with the most health takes ONE hit of the per-enemy percent times the number consumed; nobody else is
   hit. One hit rather than one for each burn, to keep the once-per-target rule and one critical roll. Only that enemy is

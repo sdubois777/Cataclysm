@@ -9,6 +9,7 @@
 class ACataclysmMinion;
 class ACataclysmPlantedWeapon;
 class ACataclysmProjectile;
+class ACataclysmTelegraphMarker;
 class UAbilitySystemComponent;
 // The pool's change a self buff scaling by `Fervour` follows. Issue #2885, N7.
 struct FOnAttributeChangeData;
@@ -2424,8 +2425,11 @@ public:
 	 * a cut where the enemy died, kept for that many seconds. Every `CutCheckEverySeconds` while any is kept, a cut within
 	 * `CutPickUpCm` of the caster is taken: `KillsCounted` rises by one, so the bonus is the row's `MoreDamagePer` more,
 	 * and the buff gains `CutAddsSeconds`. Each cut is taken once. A cut harms nothing, and the cuts end with the buff.
-	 * Kills by damage over time drop one, as they count today (ruled 2026-09-14). NOT DRAWN: no ground mark exists that
-	 * could be laid without a damaging zone, so the cut is not shown yet (the building session's report, 2026-12-18).
+	 * Kills by damage over time drop one, as they count today (ruled 2026-09-14). EACH CUT IS DRAWN, as a ring of
+	 * `CutPickUpCm` in `CutMarkColourHex` on the floor where it lies (`CutMarks`), taken away when the cut is taken, when
+	 * its time is up and when the buff ends; ruled by the coordinating session 2026-12-18: a pick-up the player must walk
+	 * over but cannot see is not playable. A ring and not a ground zone, so nothing that reads the caster's own ground
+	 * zones counts a cut as one.
 	 * Pick-ups that feed a timed buff are Diablo 3's health globes (Gruesome Feast); cuts that expire in seconds and
 	 * replace the kill's own reward are this game's own. No gameplay attribute.
 	 */
@@ -2445,6 +2449,15 @@ public:
 
 	/** How many cuts this use still keeps, not yet taken and not yet gone. Read by tests. */
 	int32 CutsHeld() const { return Cuts.Num(); }
+
+	/**
+	 * The colour of a cut's ring, sRGB hex: a gold no element is drawn in, so a cut is not read as burning ground or as
+	 * an enemy's attack. A judgement of the building session, 2026-12-18.
+	 */
+	static const TCHAR* const CutMarkColourHex;
+
+	/** The rings drawn for the cuts this use still keeps, in the order the cuts were dropped. Read by tests. */
+	TArray<ACataclysmTelegraphMarker*> CutMarks() const;
 
 	/** How many cuts this use has taken. Read by tests. */
 	int32 CutsTaken = 0;
@@ -3137,6 +3150,8 @@ private:
 	{
 		FVector At = FVector::ZeroVector;
 		double GoesAt = 0.0;
+		/** The ring drawn where it lies, taken away with it. */
+		TWeakObjectPtr<ACataclysmTelegraphMarker> Mark;
 	};
 
 	/** This use's cuts not yet taken and not yet gone. Emptied as the buff ends. */
@@ -3147,6 +3162,12 @@ private:
 
 	/** Take every kept cut within `CutPickUpCm` of the caster, and drop every one whose time is up. */
 	void LookAtTheCuts();
+
+	/** Take away the cut at `Index` and its ring. */
+	void RemoveCut(int32 Index);
+
+	/** Take away every kept cut and its ring. */
+	void ClearCuts();
 
 	/**
 	 * Lengthen the running buff by `Seconds`, as a kill's `DurationPer` does: what is left plus that, and the whole it

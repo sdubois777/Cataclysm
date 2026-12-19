@@ -5518,7 +5518,7 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// left from the last use would start the next one already hot.
 	KillsCounted = 0;
 	// AND THIS USE'S CUTS AND CAUGHT SHOTS START AFRESH (DEM-AXE-P-6 and DEM-WHP-P-6, 2026-12-18).
-	Cuts.Reset();
+	ClearCuts();
 	CutsTaken = 0;
 	ShotsCaught = 0;
 	ShotsThrownBack.Reset();
@@ -5796,7 +5796,7 @@ void UCataclysmSelfBuffSkill::EndAbility(
 		World->GetTimerManager().ClearTimer(CutTimer);
 		World->GetTimerManager().ClearTimer(CatchTimer);
 	}
-	Cuts.Reset();
+	ClearCuts();
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
@@ -6079,6 +6079,10 @@ void UCataclysmSelfBuffSkill::NoteKillOf(const AActor* Victim)
 			FKillCut Cut;
 			Cut.At = Victim->GetActorLocation();
 			Cut.GoesAt = World->GetTimeSeconds() + CutSeconds;
+			// AND DRAWN WHERE IT LIES, so the player can see what to walk over: a ring of the pick-up reach, in a colour
+			// no element is drawn in. Ruled by the coordinating session 2026-12-18.
+			Cut.Mark = ACataclysmTelegraphMarker::ShowAuraRing(GetAvatarActorFromActorInfo(), Cut.At, CutPickUpCm,
+															   CutMarkColourHex);
 			Cuts.Add(Cut);
 			LastCutAt = Cut.At;
 			if (!World->GetTimerManager().IsTimerActive(CutTimer))
@@ -6155,7 +6159,7 @@ void UCataclysmSelfBuffSkill::LookAtTheCuts()
 	const AActor* Self = Avatar();
 	if (!World || !Self || !IsActive() || Cuts.IsEmpty())
 	{
-		Cuts.Reset();
+		ClearCuts();
 		if (World)
 		{
 			World->GetTimerManager().ClearTimer(CutTimer);
@@ -6172,12 +6176,12 @@ void UCataclysmSelfBuffSkill::LookAtTheCuts()
 	{
 		if (Now >= Cuts[Index].GoesAt)
 		{
-			Cuts.RemoveAt(Index);
+			RemoveCut(Index);
 			continue;
 		}
 		if (FVector::Dist2D(Here, Cuts[Index].At) <= CutPickUpCm)
 		{
-			Cuts.RemoveAt(Index);
+			RemoveCut(Index);
 			++CutsTaken;
 			++KillsCounted;
 			RevokeIncrease();
@@ -6191,6 +6195,42 @@ void UCataclysmSelfBuffSkill::LookAtTheCuts()
 	{
 		World->GetTimerManager().ClearTimer(CutTimer);
 	}
+}
+
+void UCataclysmSelfBuffSkill::RemoveCut(int32 Index)
+{
+	if (!Cuts.IsValidIndex(Index))
+	{
+		return;
+	}
+	if (ACataclysmTelegraphMarker* Mark = Cuts[Index].Mark.Get())
+	{
+		Mark->Dismiss();
+	}
+	Cuts.RemoveAt(Index);
+}
+
+void UCataclysmSelfBuffSkill::ClearCuts()
+{
+	while (!Cuts.IsEmpty())
+	{
+		RemoveCut(Cuts.Num() - 1);
+	}
+}
+
+const TCHAR* const UCataclysmSelfBuffSkill::CutMarkColourHex = TEXT("FFC83D");
+
+TArray<ACataclysmTelegraphMarker*> UCataclysmSelfBuffSkill::CutMarks() const
+{
+	TArray<ACataclysmTelegraphMarker*> Marks;
+	for (const FKillCut& Cut : Cuts)
+	{
+		if (ACataclysmTelegraphMarker* Mark = Cut.Mark.Get())
+		{
+			Marks.Add(Mark);
+		}
+	}
+	return Marks;
 }
 
 const TCHAR* UCataclysmSelfBuffSkill::BuffCatchesProjectilesMetresStat = TEXT("buff_catches_projectiles_metres");
