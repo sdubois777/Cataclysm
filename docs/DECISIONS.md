@@ -158,6 +158,70 @@ workbook row exists yet. The Unreal suite has not run at the head with Demonic's
 
 ---
 
+## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 2d4c877ef**, before development
+  d2f47ee44 (War batch 3) was merged in; that merge was not compiled here. The flicker groups: 8 of 8, 0 test saves. The
+  whole run: 7973 of 7973, 1464 test saves written and deleted, 0 left behind. One guard proof, the old sweep put back
+  in `FlickerOnce`: PROVED, failing only `FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt` with the break in and
+  passing it restored. With the sweep, the caster stopped at X 202.7 cm, in front of the enemy at 3 m, on every arrival,
+  and struck the enemies at 6 and 9 m from there: the bug as reported.
+- **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
+  Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
+  `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
+- **Behind, falling back to beside: accepted by the coordinating session, 2026-12-19** ("The row says 'from behind',
+  and Shadow Step already places that way"). The arrival uses `UCataclysmMovement::PlaceBehind`, Shadow Step's move,
+  which falls back to the nearest free spot and then to beside the enemy.
+- **An enemy behind a wall is not arrived at, ruled by the coordinating session, 2026-12-19:** "do not leave this as a
+  new way through walls. Follow what the existing teleports do." An arrival that is put rather than swept would
+  otherwise carry the caster through a wall. Shadow Step's choice of target (`UCataclysmShadowImages::ShadowStepTarget`)
+  requires a clear line on the visibility channel; `GoToTheShot` checks none, but goes to a projectile, which a wall
+  stops. The flicker takes Shadow Step's check: an enemy with a wall between it and where the caster stands is passed
+  over for that arrival, and tried again on a later one. A character between is no cover, because the capsule's and the
+  mesh's collision profiles ignore that channel.
+
+### What was wrong
+
+`UCataclysmMovementSkill::FlickerOnce` moved each arrival with `UCataclysmMovement::MoveWithoutSticking`, aimed at the
+enemy's feet. That is a sweep, and a real enemy standing between the caster and the one it was going to stopped it
+short: the caster arrived behind the wrong enemy and struck the chosen one from metres away. Demonic batch 4's Unreal
+window found it. The flicker's first test (`Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`) used
+fighters with overlap-only collision, which a sweep passes through, so it could not see it.
+
+### What it does now
+
+Each arrival goes to the next enemy in the circle that is alive and that the caster can see from where it stands:
+nothing on the visibility channel between the two middles, the two bodies left out, as Shadow Step checks. It calls
+`UCataclysmMovement::PlaceBehind(Self, Next)`:
+
+1. The caster is put behind the enemy, opposite its facing, the two capsules touching (their radii and 5 cm apart), at
+   the caster's own height, without a sweep.
+2. Where that spot has no room, `FindTeleportSpot` gives the nearest free spot; with none, the caster is put beside the
+   enemy (`PlaceBeside`).
+3. It is stepped out of any other enemy's body, further behind.
+4. It is turned to face the enemy.
+
+Everything else an arrival does is unchanged: one blow at the enemy arrived at, the row's effects on it, the
+pass-through-enemies row's line hit from where the caster was to where it arrived, and the arrival noted as an instant
+relocation.
+
+### Tests
+
+- **New, `Cataclysm.FlickerArrivals.FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt`.** Three real characters in
+  a line at 3, 6 and 9 m, facing the caster. Four arrivals. After each, exactly one enemy has newly lost health, and
+  the caster stands behind that enemy with their capsules touching. Three in a line and four arrivals mean at least one
+  arrival crosses another enemy's body. A wall lane in the same test: an enemy 3 m ahead in the open and one 6 m to the
+  side with a wall between, both inside the 10 m; both are gathered, all four arrivals are behind the one in the open,
+  and the one behind the wall is never struck.
+- **Changed, `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`.** Its two position checks read the
+  caster's X as the enemy's X, within 1 cm. They now read the caster as behind the enemy and touching it.
+
+**Not proved.** Nobody has played it.
+
+---
+
 ## 2026-12-19 — War skill enchantments, the third delivery batch: Vanishing Trap leaves a trap beside each enemy it passed, Iron Fortress picks its ballistas up again, Battle Rage ends in one blow, Annihilator's final hit reaches what the spin struck, and Suppressing Fire's ground sweeps forward; built in code with their workbook rows waiting
 
 ### SAID FIRST
