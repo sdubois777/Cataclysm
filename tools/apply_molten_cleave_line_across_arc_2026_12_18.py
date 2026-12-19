@@ -157,13 +157,29 @@ def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
     return plan.report
 
 
+def _heavy_no_cooldown_before() -> dict[str, object]:
+    """Molten Cleave's two cells as `apply_heavy_no_cooldown_2026_12_16` found them, which its `take_out` puts back."""
+    import apply_heavy_no_cooldown_2026_12_16 as no_cooldown
+
+    (row,) = [each for each in no_cooldown.HEAVY_ROWS if each.name == SKILL]
+    return {PARAMS: row.params[0], DAMAGE: row.damage[0]}
+
+
 def take_out(path: pathlib.Path) -> None:
-    """Put a workbook back as it stood before this script, for tests. A copy missing the rows is refused."""
+    """Put a workbook back as it stood before this script, for tests. A copy missing the rows is refused.
+
+    A SKILL CELL ALREADY HOLDING WHAT THE HEAVY COOLDOWN SCRIPT FOUND IS LEFT AS IT IS. That script records these two
+    cells too (its after-values follow this one's, as the coordinating session ruled), and some test helpers take it
+    out before every enchantment script (`tools/tests/without_the_war_trees_rows.py`), so it has put them back already.
+    Any other value is refused."""
     take_out_rows(path, [(each.key, len(each.effects)) for each in ALL_ENCHANTMENTS], "them")
     book = openpyxl.load_workbook(path)
     sheet, row, at = _skill_row(book)
+    already_out = _heavy_no_cooldown_before()
     for column, before, after in SKILL_CELLS:
         current = sheet.cell(row, at[column]).value
+        if _same(current, already_out[column]):
+            continue
         if not _same(current, after):
             raise RulingError(f"{SKILLS_SHEET}, {SKILL}, {column} holds {current!r}, not {after!r}; cannot take it out")
         sheet.cell(row, at[column]).value = before
