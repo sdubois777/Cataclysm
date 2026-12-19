@@ -875,6 +875,25 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 */
 	bool bPricedFromItsAppliersStats = false;
 
+	/**
+	 * Whether this blow, once it gets through, writes its attacker down as having struck the character it lands on
+	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SIX BLOWS `UCataclysmVitalAttributeSet` DOES NOT
+	 * RECORD where a blow has got through, each ruled there: the consequence of a death, a worn row's answer to an
+	 * event, the explosion an ailment made when it ended, a wearer's share of a blow on an ally beside it, a point-blank
+	 * skill's share struck at an ally, and a tick of converted damage. That set reads them from the effect's stamps,
+	 * which `UCataclysmSkillEffects` writes from these fields.
+	 *
+	 * WRITTEN FOR "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6,
+	 * 2026-12-18): `UCataclysmSkillEffects::ApplyHit` marks the enemy itself for the blow it refuses, and must mark it
+	 * for exactly the blows that set would have. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` checks
+	 * the two lists name the same six.
+	 */
+	bool MayMarkItsTarget() const
+	{
+		return !bIsConsequenceOfADeath && !bIsARowsAnswerToAnEvent && !bIsAnExplosionAtAnAilmentsEnd
+			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage;
+	}
+
 	/** A hit that covers ground rather than touching one target. */
 	static FCataclysmHitDelivery Area()
 	{
@@ -2439,6 +2458,14 @@ public:
 	 * `UCataclysmCombatEvents::NoteBlow`. See `FCataclysmHitDelivery::bIsConsequenceOfADeath`.
 	 */
 	static const TCHAR* ConsequenceOfADeathDataName;
+
+	/**
+	 * The stat "Your first hit against each enemy deals no damage" (D2-2, the new-code drawbacks' slice 6, 2026-12-18)
+	 * gives: a flag, worn when it reads above nought. It has no gameplay attribute; `ApplyHit` reads it with
+	 * `UCataclysmAbilitySystemComponent::StatForSkill` and the blow's skill tags on the blow's instigator, as slice 1's
+	 * flags are read.
+	 */
+	static const TCHAR* FirstHitDealsNoDamageStat;
 
 	/**
 	 * The name an effect is stamped under when its blow is one returned for a blow taken, with any value above nought.

@@ -10,6 +10,7 @@
 
 class UCataclysmInventoryComponent;
 class UCataclysmEquipmentComponent;
+class UWidget;
 
 /** One piece of gear the forge lists: where it is, the name of its button, and its words. */
 struct FCataclysmForgeEntry
@@ -69,6 +70,13 @@ struct FCataclysmCraftLine
 	/** The colour of the words at the left in place of the kind's own: a rarity's name in its colour, the merchant's
 	 *  enchantment line. Unset on every forge line. Crafting slice 5. */
 	TOptional<FLinearColor> LeftColour;
+
+	/** THE PROGRESSIVE FORGE (the owner, 2026-12-18, "Forge views approved, include Jeweler and Enchanter"): the affix
+	 *  this card line shows, by its place on the piece from 0, which makes the line pressable on the Forge tab; and the
+	 *  socket it shows, from 0, which makes it pressable on the Jeweler tab. INDEX_NONE on every other line, the Rough
+	 *  Draft affix's included, which no craft changes. `UCataclysmForgeLayout::CardButtonNameFor`. */
+	int32 AffixIndex = INDEX_NONE;
+	int32 SocketIndex = INDEX_NONE;
 };
 
 /**
@@ -271,6 +279,32 @@ struct FCataclysmForgeRowCost
 	/** A gem's name for a gem combine's material, "Of Life", which is not a row of the materials table; empty for a
 	 *  material, whose name is read from that table. */
 	FString MaterialWords;
+
+	/** The residue the craft takes the piece from and to, with the options chosen, for the foot's preview; unset for a
+	 *  craft on no piece (a combine). The forge's mock comparison of 2026-12-18. */
+	bool bResidue = false;
+	float ResidueBefore = 0.0f;
+	float ResidueAfter = 0.0f;
+};
+
+/** One row of the forge's foot preview (`1_forge.png`, `4_dismantle.png`): a grey key and its value. */
+struct FCataclysmForgePreviewRow
+{
+	FString Key;
+	FString Value;
+};
+
+/**
+ * One affix in the Forge tab's add-an-affix list (2026-12-18, the owner's request): an affix the piece's slot can take,
+ * in the Learned tab's order and words, whether it can be chosen, and the note at its right -- "learned up to tier 3",
+ * "dismantle a piece that has it", or why this piece refuses it.
+ */
+struct FCataclysmAddAffixChoice
+{
+	FName Affix;
+	FString Name;
+	bool bChoosable = false;
+	FString Note;
 };
 
 /**
@@ -287,6 +321,12 @@ struct FCataclysmCraftRow
 
 	/** False for a reason row: shown greyed, and no press reaches it. */
 	bool bAvailable = true;
+
+	/** A row of the add-an-affix list (the Forge tab's "Add a learned affix...", 2026-12-18): the words at its right in
+	 *  place of the cost columns, "learned up to tier 3", and whether it is greyed. A greyed one is drawn as an action
+	 *  row, but its press does nothing. Empty and false on every other row. */
+	FString Note;
+	bool bGreyed = false;
 
 	/** The row waiting on its confirm, or an option that is on. */
 	bool bChosen = false;
@@ -358,8 +398,52 @@ public:
 	static TArray<FCataclysmForgeEntry> EntriesFor(const UCataclysmEquipmentComponent* Equipment,
 												   const UCataclysmInventoryComponent* Inventory);
 
+	/**
+	 * The pieces `Tab` lists, of `All` (`EntriesFor`), in its order: on the Dismantle tab only what is carried, as
+	 * `4_dismantle.png` lists it -- a worn piece is never dismantled (`UCataclysmForgeCraft::DismantlePlanFor`), so
+	 * listing it only to grey it adds nothing; on every other tab all of them. The forge's mock comparison, 2026-12-18.
+	 */
+	static TArray<FCataclysmForgeEntry> EntriesOn(ECataclysmCraftTab Tab, const TArray<FCataclysmForgeEntry>& All);
+
 	/** The item list's two headings, "WORN" and "CARRIED". Crafting screen slice 2a. */
 	static FString PieceHeading(bool bWorn);
+
+	/** The card column's width on `Tab`, in pixels: the Learned tab's affix list is wider (the owner, 2026-12-18). */
+	static float CardColumnWidthFor(ECataclysmCraftTab Tab);
+
+	/** The actions column's width on `Tab`, in pixels; 0 for a column that fills the rest, as it does off Learned. */
+	static float ActionsColumnWidthFor(ECataclysmCraftTab Tab);
+
+	/**
+	 * THE INSET FROM THE SCROLL BAR (`CataclysmCraftingLook::ScrollTextInsetPx`, 2026-12-18): sets the right padding of
+	 * `Widget`'s slot to the inset plus `OwnRightPx`, the widget's own padding at that side, and keeps its other three
+	 * sides (`SetRightPadding`). The screens and the rows call it every refresh, so the inset holds on a screen whose
+	 * Blueprints were generated before it.
+	 */
+	static void InsetFromScrollBar(UWidget* Widget, float OwnRightPx = 0.0f);
+
+	/** Sets the right padding of `Widget`'s slot, in a scroll box, a vertical or horizontal box or an overlay, and keeps
+	 *  the other three sides. Nothing for a widget in any other slot, or in none. */
+	static void SetRightPadding(UWidget* Widget, float RightPx);
+
+	/**
+	 * A WEAPON'S DAMAGE TYPES FOR THE ITEM CARD, the one part of the forge's old sentence under the card that nothing
+	 * else shows (the forge's mock comparison, 2026-12-18): the heading "DAMAGE TYPES", then a line with the types at
+	 * the left, "War, Death", and "2 of at most 4" at the right. Nothing for an item that is no weapon (`MaxTypes` 0).
+	 */
+	static TArray<FCataclysmCraftLine> DamageTypesCardLinesFor(const FCataclysmItem& Item, int32 MaxTypes);
+
+	//~ THE FOOT'S PREVIEW (`1_forge.png`): the chosen action and what it does, its residue and its cost.
+
+	/**
+	 * The preview for the action waiting on its confirm, from its row's words and cost: the words before the row's colon
+	 * as the key and the rest as the value ("Raise tier" / "+64 to armour, 3 to 4"), or "Craft" and the words for a row
+	 * with no colon; "Residue" / "87 to 117" when the cost names the residue; "Cost" / `CostWords`.
+	 */
+	static TArray<FCataclysmForgePreviewRow> CraftPreviewFor(const FString& Label, const FCataclysmForgeRowCost& Cost);
+
+	/** What a craft costs, as the preview writes it: "1 Potency Crystal, 2,600 gold, 3 days"; "nothing; no days pass". */
+	static FString CostWords(const FCataclysmForgeRowCost& Cost);
 
 	/**
 	 * THE ITEM CARD, for the piece chosen. Crafting screen slice 2a. Its sections hold the same words the card's text
@@ -529,31 +613,60 @@ public:
 	//~ Adding a chosen affix, and shifting an affix. Issue #47, slice F2.
 
 	/**
-	 * The chooser's buttons: step through the affixes, and add the one shown. Its tier buttons went with crafting slice 3
-	 * (issue #2919), which adds every chosen affix at tier 1.
+	 * The add row's button: pressed, it opens the add-an-affix list in the actions column; the confirm adds the affix
+	 * chosen there. Its Previous and Next steps went on 2026-12-18 (the owner's request, the mock's one row), and its
+	 * tier buttons with crafting slice 3 (issue #2919), which adds every chosen affix at tier 1.
 	 */
-	static FName AddAffixPreviousButtonName();
-	static FName AddAffixNextButtonName();
 	static FName AddAffixButtonName();
 
 	/** "Shift affix 1", and so on, one for each affix of the piece. */
 	static TArray<FCataclysmForgeAffixChangeAction> ShiftActionsFor(const FCataclysmItem& Item);
 
 	/**
-	 * The chooser for adding an affix, when the piece has a free slot of the four and `Addable` is not empty: "Previous
-	 * affix", "Next affix", then "Add Flat armor". The affix shown is `Addable[Chosen]`; `Chosen` is the screen's, kept
-	 * within the list by the screen. `Addable` is what the character has learned (crafting slice 3, issue #2919).
+	 * THE ADD ROW, one, when the piece has a free slot of the four: "Add a learned affix (adds at tier 1)...", or, once
+	 * `Addable[Chosen]` was chosen from the list, "Add a learned affix: Flat armor (adds at tier 1)...". `Chosen` is
+	 * INDEX_NONE while nothing is chosen. `Addable` is what the character has learned that the piece can take (crafting
+	 * slice 3, issue #2919); the row is offered with it empty too, greyed by its cost with `AddAffixNothingLearnedText`.
 	 */
 	static TArray<FCataclysmForgeAffixChangeAction> AddAffixActionsFor(const FCataclysmItem& Item,
 																		const TArray<FName>& Addable, int32 Chosen,
 																		const UDataTable* AffixTable);
 
+	/** The add row's words: with no affix chosen yet (`ChosenName` empty), and with one. */
+	static FString AddAffixRowLabel(const FString& ChosenName);
+
+	/** Why nothing can be added for a piece with a free slot: "No affix you have learned fits that piece. ..." */
+	static FString AddAffixNothingLearnedText();
+
 	/**
-	 * The chooser's line for the screen's detail: "Affix to add: Flat armor (prefix), 3 of 32", or that the
-	 * piece holds four affixes, or that no learned affix fits it, or empty for a piece with no base.
+	 * Why the add row is not offered, or not pressable: that the piece holds four affixes, or that no learned affix fits
+	 * it; empty for a piece with no base, and for one that can take an affix. Its "Affix to add: ..., 3 of 32" line went
+	 * on 2026-12-18: the add row names the affix chosen.
 	 */
 	static FString AddAffixDetailFor(const FCataclysmItem& Item, const TArray<FName>& Addable, int32 Chosen,
 									 const UDataTable* AffixTable);
+
+	/** The list's heading, "ADD AN AFFIX TO WARPLATE +4", from the card's name. */
+	static FString AddAffixListHeading(const FString& CardName);
+
+	/** The list's Back row, which closes it, and the row of each affix in it, and back. */
+	static FName AddAffixBackButtonName();
+	static FName AddAffixChoiceButtonNameFor(FName Affix);
+	static bool AddAffixChoiceForButton(FName ButtonName, FName& OutAffix);
+
+	/** The note of a learned, addable affix in the list: "learned up to tier 3". It is added at tier 1. */
+	static FString AddAffixLearnedNote(int32 KnownTier);
+
+	/**
+	 * THE ADD-AN-AFFIX LIST for `Item`: every affix of `Learned` (`UCataclysmForgeCraft::LearnedAffixesFor`) that may
+	 * appear on the item slot `Slot`, in the Learned tab's order and words (`LearnedAffixLinesFor`). One in `Addable` is
+	 * choosable, noted "learned up to tier N"; one not learned is greyed with `LearnedNote`; one learned that the piece
+	 * refuses is greyed with why: "already on this piece", or "the piece holds an affix of its kind" for a stat group the
+	 * piece holds (`UCataclysmForge::AddableAffixesFor`'s rule, which `DeterministicAffixOf` refuses by).
+	 */
+	static TArray<FCataclysmAddAffixChoice> AddAffixChoicesFor(const FCataclysmItem& Item,
+															   const TArray<FCataclysmLearnedAffix>& Learned,
+															   const FString& Slot, const TArray<FName>& Addable);
 
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool AffixChangeActionForButton(FName ButtonName, const TArray<FCataclysmForgeAffixChangeAction>& Shown,
@@ -587,6 +700,49 @@ public:
 	 */
 	static FString DismantleLabelFor(const FCataclysmItem& Item, bool bWorn);
 
+	//~ THE DISMANTLE TAB'S VIEW, `4_dismantle.png` (the forge's mock comparison, 2026-12-18): what the piece gives back
+	//  and what it teaches, in the actions column's place, and the foot's two lines.
+
+	/**
+	 * A drawn yield's expected count `Expected` in the words of how it is drawn (`UCataclysmForge::DrawWholeAndFraction`,
+	 * which gives the whole part always and one more with the fraction's chance): "6% chance of 1" below 1, "1, and 30%
+	 * chance of 1 more" above it, "2" for a whole count, "none" for 0. A fraction that rounds to 0% reads 1%.
+	 */
+	static FString DismantleChanceWords(float Expected);
+
+	/** The gems a dismantle gives back, "Of The Titan (Superb), Of Life (Masterful)", or "none socketed". */
+	static FString DismantleGemsWords(const TArray<TPair<FName, ECataclysmRarity>>& Gems);
+
+	/** The stones refunded, by level, "1 x +3, 1 x +4 stones", "2 x +3 stones", or "none (never raised)". */
+	static FString DismantleStonesWords(const TArray<FName>& RefundStones);
+
+	/** What a dismantle teaches of one affix whose known tier is `KnownTier` and becomes `TaughtTier`: "new: tier 3",
+	 *  "known tier 1 to 2", or "known tier 4" when it does not rise. */
+	static FString DismantleTeachesWords(int32 KnownTier, int32 TaughtTier);
+
+	/** What a dismantle teaches of one enchantment: "new", "known", or, for a set's, which is never learned, "a set's:
+	 *  never learned". */
+	static FString DismantleEnchantmentWords(bool bLearnable, bool bKnown);
+
+	/**
+	 * THE VIEW for a piece whose dismantle `Plan` is possible, `CardName` the card's name: the heading "DISMANTLE BAND OF
+	 * ASH +0"; "Gems returned", "Stones refunded", "Schematic Fragments" and "Upgrade stone", and "Dismantling Dust" for a
+	 * piece with sockets, each with its words at the right; then "IT TEACHES": one line per affix that counts
+	 * (`FCataclysmItem::AffixesThatCount`), in the card's order, against `Learned` as `UCataclysmForge::
+	 * TaughtByDismantling` teaches it, and one per enchantment, "Enchantment <its benefit>", against `LearnedEnchantments`.
+	 */
+	static TArray<FCataclysmCraftLine> DismantleLinesFor(const FCataclysmItem& Item, const FString& CardName,
+														 const FCataclysmForgeDismantle& Plan,
+														 const TMap<FName, int32>& Learned,
+														 const TArray<FName>& LearnedEnchantments,
+														 const UDataTable* PositiveTable, const UDataTable* NegativeTable);
+
+	/** The foot's two lines: "Dismantle" / "Band of Ash +0 is destroyed", "Cost" / "nothing; no days pass". */
+	static TArray<FCataclysmForgePreviewRow> DismantlePreviewFor(const FString& CardName);
+
+	/** The confirm button's words on the Dismantle tab: "Dismantle", and "Press again to dismantle" after the first. */
+	static FString DismantleConfirmText(bool bWaiting);
+
 	//~ The three damage-type crafts. Issue #47, slice F4.
 
 	/**
@@ -596,16 +752,91 @@ public:
 	static FString DamageTypesDetailFor(const FCataclysmItem& Item, int32 MaxTypes);
 
 	/**
-	 * The damage-type crafts for a weapon: below its maximum, "Infuse a random damage type" and "Infuse Death" for each
-	 * type in `Open`, the types designed for it that it lacks; and, while `Open` is not empty, "Change War" for each type
-	 * it carries. None for an item that is no weapon (`MaxTypes` 0) or the weapon made at creation (issue #2845).
+	 * The damage-type crafts for a weapon: below its maximum, "Infuse a random damage type" and one "Add a damage type you
+	 * choose..." row for the types in `Open`, the types designed for it that it lacks (until 2026-12-18 an "Infuse Death"
+	 * row for each); and, while `Open` is not empty, "Change War" for each type it carries but, on the weapon made at
+	 * creation, its first (issue #2845). None for an item that is no weapon (`MaxTypes` 0). No type chosen yet.
 	 */
 	static TArray<FCataclysmForgeDamageTypeAction> DamageTypeActionsFor(const FCataclysmItem& Item,
 																		 const TArray<FName>& Open, int32 MaxTypes);
 
+	/** The same, with the type chosen from the Enchanter's list (`Picked`, None for none): THE ONE CHOOSER ROW in place of
+	 *  an "Infuse <type>" row for each type in `Open` (the owner, 2026-12-18): "Add a damage type you choose..." before a
+	 *  choice, "Add a damage type you choose: Death..." after it, its craft `InfuseSpecific` and its type `Picked` while
+	 *  `Open` holds it. Its press opens the list (`DamageTypeChoiceButtonNameFor`); the confirm infuses the type chosen. */
+	static TArray<FCataclysmForgeDamageTypeAction> DamageTypeActionsFor(const FCataclysmItem& Item, const TArray<FName>& Open,
+																		 int32 MaxTypes, FName Picked);
+
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool DamageTypeActionForButton(FName ButtonName, const TArray<FCataclysmForgeDamageTypeAction>& Shown,
 										  FCataclysmForgeDamageTypeAction& OutAction);
+
+	//~ THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), the add-an-affix list's pattern: the chooser row opens it
+	//  in the actions column with Back; a type chosen there is quoted in the foot and the confirm infuses it.
+
+	/** The chooser row's button, and its words with no type chosen yet (`TypeName` empty) and with one. */
+	static FName InfuseChosenTypeButtonName();
+	static FString InfuseChosenTypeRowLabel(const FString& TypeName);
+
+	/** The list's heading, "ADD A DAMAGE TYPE TO MASTERFUL STAFF +1", from the card's name. */
+	static FString DamageTypeListHeading(const FString& CardName);
+
+	/** The list's Back row, which closes it, and the row of each type in it, and back. */
+	static FName DamageTypeListBackButtonName();
+	static FName DamageTypeChoiceButtonNameFor(FName Type);
+	static bool DamageTypeChoiceForButton(FName ButtonName, FName& OutType);
+
+	//~ THE PROGRESSIVE FORGE AND JEWELER (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`,
+	//  `9_jeweler_socket.png`): the actions column shows what acts on the whole piece first; pressing an affix on the card
+	//  (Forge tab) or a socket (Jeweler tab) shows only that one's actions, under a heading with Back.
+
+	/** A card line's button: "CardAffix_2" for affix 2 on the Forge tab, "CardSocket_1" for socket 1 on the Jeweler tab;
+	 *  None for a line that is not pressable on `Tab`. */
+	static FName CardButtonNameFor(const FCataclysmCraftLine& Line, ECataclysmCraftTab Tab);
+	static FName CardAffixButtonNameFor(int32 Affix);
+	static FName CardSocketButtonNameFor(int32 Socket);
+	static bool CardAffixForButton(FName ButtonName, int32& OutAffix);
+	static bool CardSocketForButton(FName ButtonName, int32& OutSocket);
+
+	/** The Back beside a selected affix's or socket's heading: it returns to the opening view. */
+	static FName ViewBackButtonName();
+
+	/** The Forge tab's opening view's heading, "The whole piece", and the two hints that say an affix can be pressed: the
+	 *  one at the foot of the actions and the one under the card. */
+	static FString WholePieceTitle();
+	static FString SelectAffixHint();
+	static FString SelectAffixCardNote();
+
+	/** The line under a selected affix's heading: "Tier 3 of 7, roll 86%. Learned up to tier 6." "Exalted" in place of the
+	 *  roll on an Exalted piece; "Not learned." for a known tier of 0. */
+	static FString AffixViewNote(const FCataclysmRolledAffix& Rolled, bool bExalted, int32 KnownTier);
+
+	/** A selected affix's rows' words, `8_forge_affix.png`'s: "Reroll the value", "Perfect the roll (to the top of tier
+	 *  3)", "Raise tier, 3 to 4 (roll stays 86%)", and "Shift to another affix of its kind". The heading names the affix,
+	 *  so the rows do not; the foot's preview and the confirm still read each action's own label. */
+	static FString AffixViewRowLabel(ECataclysmForgeAffixCraft Craft, const FCataclysmRolledAffix& Rolled, bool bExalted);
+	static FString ShiftViewRowLabel();
+
+	/** The selected affix view's heading over the residue options, "RESIDUE OPTION". */
+	static FString ResidueOptionHeading();
+
+	/** A selected socket's heading, "Socket 2, Utility, empty", "Socket 1, Defense, filled" or "Socket 3, any gem, empty";
+	 *  empty for no such socket. */
+	static FString SocketViewTitle(const FCataclysmItem& Item, int32 Socket);
+
+	/** The socket view's headings and words: "PUT A GEM IN", "THE SOCKET", "THE GEM"; a selected gem row's words, "Socket
+	 *  Of Life (Masterful)"; a type change's, "Make it a Defense socket"; an unsocket's, "Unsocket Of Life"; and the
+	 *  greyed lines for no gem that fits and a socket whose type is not changed. */
+	static FString SocketGemsHeading();
+	static FString SocketWorkHeading();
+	static FString SocketGemHeading();
+	static FString SocketViewRowLabel(const FCataclysmForgeSocketAction& Action);
+	static FString SocketWorkViewRowLabel(const FCataclysmForgeSocketWorkAction& Action);
+	static FString NoGemFitsText();
+	static FString SocketKeepsItsTypeText(bool bFilled);
+
+	/** The Jeweler's opening view's hint at the foot of its socket actions, for a piece with a socket. */
+	static FString SelectSocketHint();
 
 	//~ Imprinting an enchantment and changing an enchantment's drawback. Issue #47, slice F3.
 

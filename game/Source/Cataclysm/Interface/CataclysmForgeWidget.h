@@ -25,10 +25,12 @@ class UBorder;
 class UButton;
 class UCataclysmChoiceButton;
 class UCataclysmCraftActionRow;
+class UCataclysmCraftCardRow;
 class UCataclysmCraftLine;
 class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
 class UPanelWidget;
+class USizeBox;
 class UTextBlock;
 class UVerticalBox;
 
@@ -130,6 +132,14 @@ public:
 	/** The affix the chooser shows, by its place among those the piece can take. It is added at tier 1 (#2919). */
 	int32 AddAffixChosenForTests() const { return AddAffixChosen; }
 
+	/** THE ADD-AN-AFFIX LIST (2026-12-18, the owner's request): whether it is open in the actions column, its rows, the
+	 *  affix chosen from it (None for none), and a press of the add row or of a row of the list, by the handler. */
+	bool IsAddAffixListOpen() const { return bAddAffixListOpen; }
+	const TArray<FCataclysmAddAffixChoice>& AddAffixChoicesShown() const { return ShownAddAffixChoices; }
+	FName AddAffixPickedForTests() const { return AddAffixPicked; }
+	void ClickAddAffixRowForTests() { HandleActionClicked(UCataclysmForgeLayout::AddAffixButtonName()); }
+	void ClickActionForTests(FName ButtonName) { HandleActionClicked(ButtonName); }
+
 	/** The enchantment the Enchanter's chooser shows, by its place among those offered. Crafting slice 4, issue #2919. */
 	int32 ChosenEnchantmentIndexForTests() const { return ChosenEnchantmentIndex; }
 
@@ -178,8 +188,31 @@ public:
 	FString CardSubForTests() const;
 	TArray<FCataclysmCraftLine> CardLinesForTests() const;
 
-	/** The card the screen holds for the piece chosen, as `UCataclysmForgeLayout::CardFor` made it. */
+	/** The card the screen holds for the piece chosen, as `UCataclysmForgeLayout::CardFor` made it, with a weapon's
+	 *  DAMAGE TYPES section after it (2026-12-18). */
 	const FCataclysmCraftCard& Card() const { return ShownCard; }
+
+	/** The words under the card's sections (`DetailLabel`): no longer the forge's sentence about raising the piece, which
+	 *  `DetailText` still holds for the tests (the forge's mock comparison, 2026-12-18). */
+	FString CardNoteText() const { return CardNote; }
+
+	/** THE DISMANTLE TAB'S VIEW (`4_dismantle.png`), drawn in the actions column's place for a piece that can be
+	 *  dismantled; empty otherwise. `UCataclysmForgeLayout::DismantleLinesFor`. */
+	const TArray<FCataclysmCraftLine>& DismantleLinesShown() const { return ShownDismantleLines; }
+
+	/** THE FOOT'S PREVIEW and what the days will bring, for the action waiting on its confirm, or the Dismantle tab's two
+	 *  lines; and how many preview rows the generated screen shows (-1 with no bound widgets). */
+	const TArray<FCataclysmForgePreviewRow>& Preview() const { return ShownPreview; }
+	FString PreviewWarningText() const { return PreviewWarning; }
+	int32 PreviewRowsShownForTests() const;
+
+	/** The card column's width as the generated screen's `CardColumn` holds it, and whether the actions column has a
+	 *  width of its own and what it is; -1 with no bound widgets. The Learned tab's widths, the owner's of 2026-12-18. */
+	float CardColumnWidthForTests() const;
+	float ActionsColumnWidthForTests() const;
+
+	/** Whether the confirm button can be pressed: a craft waits on it, or the Dismantle tab offers its dismantle. */
+	bool IsConfirmPressable() const;
 
 	/** WHAT THE LEARNED TAB SHOWS, for a test of the generated screen, read back from its widgets: the colour of the
 	 *  card's line at `Index`'s words, whether the card's frame is drawn, whether the confirm and Cancel are shown, and
@@ -210,6 +243,30 @@ public:
 
 	/** The gold held, as the screen's top line shows it. */
 	FString GoldText() const { return GoldWords; }
+
+	/** THE PROGRESSIVE FORGE AND JEWELER (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`,
+	 *  `9_jeweler_socket.png`): the affix selected on the Forge tab's card and the socket selected on the Jeweler tab's,
+	 *  by their place on the piece (INDEX_NONE for none); a press of a card line by its button name
+	 *  (`UCataclysmForgeLayout::CardButtonNameFor`), by the handler; and the actions column's head: its title, the note
+	 *  under it and whether Back is offered, as the screen computes them and as the bound widgets show them. */
+	int32 SelectedAffixForTests() const { return SelectedAffix; }
+	int32 SelectedSocketForTests() const { return SelectedSocket; }
+	void ClickCardRowForTests(FName ButtonName) { HandleCardRowClicked(ButtonName); }
+	FString ViewTitleText() const { return ViewTitle; }
+	FString ViewNoteText() const { return ViewNote; }
+	bool IsViewBackOffered() const { return bViewBack; }
+	FString ViewTitleShownForTests() const;
+	bool IsViewHeadShownForTests() const;
+
+	/** The card line widgets that can be pressed, by button name, and whether the selected one's outline shows; null for
+	 *  none. Read back from `CardLines`, so empty on a screen made with `NewObject`. */
+	const UCataclysmCraftCardRow* CardRowForTests(FName ButtonName) const;
+
+	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), the add-an-affix list's pattern: whether it is open, the
+	 *  types it lists, and the type chosen from it (None for none). */
+	bool IsDamageTypeListOpen() const { return bDamageTypeListOpen; }
+	const TArray<FName>& DamageTypeChoicesShown() const { return ShownDamageTypesOpen; }
+	FName DamageTypePickedForTests() const { return DamageTypePicked; }
 
 protected:
 	UPROPERTY(meta = (BindWidget))
@@ -254,9 +311,40 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UWidget> ActionHeader;
 
-	/** A refusal, a question asked before a press, or what a press did. */
+	/** A refusal, a question asked before a press, or what a press did. Not shown while the preview shows the action
+	 *  waiting, whose question it would repeat; shown again for the threshold question and after the craft. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> MessageLabel;
+
+	/** THE FOOT'S PREVIEW (`1_forge.png`, `4_dismantle.png`): three rows of a grey key and its value, the unused ones
+	 *  collapsed, and what the days will bring in the warning colour. The forge's mock comparison, 2026-12-18. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> PreviewRow3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewKey3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue1;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue2;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewValue3;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> PreviewWarn;
+
+	/** The card column, 560 wide, and the actions column's box, which fills the rest: on the Learned tab 696 and 560
+	 *  (the owner, 2026-12-18; `UCataclysmForgeLayout::CardColumnWidthFor`, `ActionsColumnWidthFor`). */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<USizeBox> CardColumn;
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<USizeBox> ActionsColumnBox;
 
 	/** Closes the screen (`ACataclysmPlayerController::ToggleForge`). */
 	UPROPERTY(meta = (BindWidget))
@@ -280,6 +368,22 @@ protected:
 	/** Cancels the craft waiting. */
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> CancelButton;
+
+	/** THE ACTIONS COLUMN'S HEAD (the owner, 2026-12-18; `.crumb` and `.facts` in `7_forge_item.png`,
+	 *  `8_forge_affix.png` and `9_jeweler_socket.png`): "The whole piece", a selected affix's words or "Socket 2, Utility,
+	 *  empty" at the left, Back at the right while a part is selected, and the affix's tier, roll and learned tier under
+	 *  them. Collapsed when there is nothing to title. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> ViewHead;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ViewTitleLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> ViewBackButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ViewNoteLabel;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmChoiceButton> ChoiceButtonClass =
@@ -306,6 +410,12 @@ protected:
 	TSoftClassPtr<UCataclysmCraftActionRow> ActionRowClass = TSoftClassPtr<UCataclysmCraftActionRow>(
 		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftActionRow.WBP_CraftActionRow_C")));
 
+	/** One pressable line of the item card: an affix on the Forge tab, a socket on the Jeweler tab (the owner,
+	 *  2026-12-18). Every other line is a `WBP_CraftLine`. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftCardRow> CardRowClass = TSoftClassPtr<UCataclysmCraftCardRow>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftCardRow.WBP_CraftCardRow_C")));
+
 private:
 	UFUNCTION()
 	void HandlePieceClicked(FName ButtonName);
@@ -327,6 +437,32 @@ private:
 	/** The cancel button: any other press cancels, and this one does nothing else. Crafting slice 1. */
 	UFUNCTION()
 	void HandleCancelClicked();
+
+	/** A press of a card line: selects that affix or socket, or, pressed again, returns to the opening view. */
+	UFUNCTION()
+	void HandleCardRowClicked(FName ButtonName);
+
+	/** The head's Back: returns to the opening view, as `UCataclysmForgeLayout::ViewBackButtonName`'s press does. */
+	UFUNCTION()
+	void HandleViewBackClicked();
+
+	/** Leaves the affix or socket view for the opening view. */
+	void ClearSelection();
+
+	/** The rows of the Forge tab's selected affix and the Jeweler tab's selected socket, in place of the tab's families. */
+	void ComposeAffixViewRows();
+	void ComposeSocketViewRows();
+
+	/**
+	 * "RESIDUE OPTION" and the Chaos Stabilizer's and the Tainted Shards' rows, on or off, after the action rows of every
+	 * view whose crafts add residue -- the Forge's affix view, the Jeweler's and the Enchanter's -- as `8_forge_affix.png`
+	 * draws it. Each reads and writes the one `Options`, so every tab shows what the next craft will use (the coordinating
+	 * session's ruling, 2026-12-18: a toggle on one tab must not change another tab's craft unseen).
+	 */
+	void AddResidueOptionRows();
+
+	/** The actions column's head on the bound widgets. */
+	void DrawViewHead();
 
 	/**
 	 * What the craft whose first press was just made will charge, kept for the confirm button's words: the craft's gold
@@ -378,6 +514,13 @@ private:
 
 	void BuildPieceButtons();
 
+	/** The foot's preview for the action waiting, from `Action`, its row's words (`ComposeRows`). */
+	void ComposePreview(const FString& Action);
+
+	/** The preview's rows and warning on the bound widgets, and the two columns' widths for the tab shown. */
+	void DrawPreview();
+	void SetColumnWidths();
+
 	/** The item card's name, grey line and sections (crafting screen slice 2a). */
 	void BuildCard();
 	void BuildActionButtons();
@@ -407,6 +550,41 @@ private:
 	 */
 	TArray<FName> AddableAffixes;
 	int32 AddAffixChosen = 0;
+
+	/** THE ADD-AN-AFFIX LIST (2026-12-18): open or not, the affix chosen from it (None until one is), its rows, and a
+	 *  press of the add row made by the confirm or by a choice, which does the craft rather than open the list. */
+	bool bAddAffixListOpen = false;
+	FName AddAffixPicked;
+	TArray<FCataclysmAddAffixChoice> ShownAddAffixChoices;
+	bool bAddAffixPressGoesThrough = false;
+
+	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), as the add-an-affix list: open or not, the type chosen
+	 *  from it (None until one is), the types it lists -- those designed for the weapon that it lacks -- and a press of
+	 *  the chooser row made by the confirm or by a choice, which does the craft rather than open the list. */
+	bool bDamageTypeListOpen = false;
+	FName DamageTypePicked;
+	TArray<FName> ShownDamageTypesOpen;
+	bool bDamageTypePressGoesThrough = false;
+
+	/** THE PROGRESSIVE VIEWS (the owner, 2026-12-18): the affix selected on the Forge tab and the socket selected on the
+	 *  Jeweler tab, INDEX_NONE for none; the selected affix as rolled, whether the piece is Exalted, and each affix's
+	 *  known tier, for the affix view's words; and the actions column's head. A craft keeps the selection by its place
+	 *  on the piece: no craft removes an affix or a socket, and one that changes it (a shift, a socket's type) leaves the
+	 *  view on the changed part. */
+	int32 SelectedAffix = INDEX_NONE;
+	int32 SelectedSocket = INDEX_NONE;
+	FCataclysmRolledAffix SelectedRolled;
+	bool bShownExalted = false;
+	TArray<int32> ShownKnownTiers;
+	bool bShownFilledSocket = false;
+	FString ViewTitle;
+	FString ViewNote;
+	bool bViewBack = false;
+
+	/** The Dismantle tab's view, the foot's preview and its warning (the forge's mock comparison, 2026-12-18). */
+	TArray<FCataclysmCraftLine> ShownDismantleLines;
+	TArray<FCataclysmForgePreviewRow> ShownPreview;
+	FString PreviewWarning;
 
 	/**
 	 * The enchantments the chosen piece can take that the character has learned, and the one the chooser shows among

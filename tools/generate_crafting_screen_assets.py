@@ -16,6 +16,10 @@ WHAT IT MAKES, under `/Game/Interface`:
     WBP_CraftActionRow   one action: its words, its material with the count held, its gold and its days, a lifted,
                          framed ground while it waits on its confirm, and its reason greyed under it when it cannot be
                          done. Derives from `UCataclysmCraftActionRow`. Crafting screen slice 2b.
+    WBP_CraftCardRow     one pressable line of the item card, an affix on the Forge tab or a socket on the Jeweler
+                         tab: its words, its note and an arrow at the right, a rule under it, and a lifted ground and
+                         ink outline while it is the part selected. Derives from `UCataclysmCraftCardRow`. The
+                         progressive views, the owner's of 2026-12-18.
     WBP_Merchant         the merchant's screen: the same panel and top row as the crafting screen, its three tabs
                          (Sell, Buy, Buy back), the list, the card, what the trade is, the preview and Cancel and
                          confirm. Derives from `UCataclysmMerchantWidget`. Crafting slice 5, which moved it here from
@@ -71,6 +75,8 @@ LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
 ACTION_ROW_PARENT = "CataclysmCraftActionRow"
 ACTION_ROW_ASSET = "WBP_CraftActionRow"
+CARD_ROW_PARENT = "CataclysmCraftCardRow"
+CARD_ROW_ASSET = "WBP_CraftCardRow"
 MERCHANT_PARENT = "CataclysmMerchantWidget"
 MERCHANT_ASSET = "WBP_Merchant"
 
@@ -331,6 +337,7 @@ def rule(blueprint, name, parent, thickness, colour_name):
 
 H_FILL = unreal.HorizontalAlignment.H_ALIGN_FILL
 H_RIGHT = unreal.HorizontalAlignment.H_ALIGN_RIGHT
+H_CENTRE = unreal.HorizontalAlignment.H_ALIGN_CENTER
 JUSTIFY_RIGHT = unreal.TextJustify.RIGHT
 V_FILL = unreal.VerticalAlignment.V_ALIGN_FILL
 V_CENTRE = unreal.VerticalAlignment.V_ALIGN_CENTER
@@ -379,13 +386,20 @@ def make_craft_piece():
     # slice 2a capture showed each piece as a short box in the middle of the column.
     stack = add(blueprint, unreal.Overlay, "PieceStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON: the generator never set this slot, so it kept the engine's default padding, which
+    # Cataclysm.ForgeMockMatch.EveryScrollingListEndsItsTextAnInsetBeforeTheScrollBar read as 4 on the right. That held
+    # the chosen piece's ground 4 short of the scroll bar (window run 5 at 3ae2c22cd, 2026-12-18).
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
     ground = add(blueprint, unreal.Border, "PieceGround", "PieceStack")
     ground.set_editor_property("background", framed("lift", "edge", spec.PIECE_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
 
     row = add(blueprint, unreal.HorizontalBox, "PieceRow", "PieceStack")
     align(row, horizontal=H_FILL, vertical=V_FILL)
-    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y)
+    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`) INSIDE THE GROUND, after the piece's own padding: the words
+    # end that far before the bar while the chosen piece's ground keeps the list's whole width (2026-12-18).
+    pad(row, spec.PIECE_PADDING_X, spec.PIECE_PADDING_Y, spec.PIECE_PADDING_X + spec.SCROLL_TEXT_INSET,
+        spec.PIECE_PADDING_Y)
     name = add(blueprint, unreal.TextBlock, "ChoiceLabel", "PieceRow")
     style_text(name, "Quality Helm", spec.FONT_PX["row"], "ink")
     fill(name)
@@ -428,13 +442,16 @@ def make_craft_action_row():
                  unreal.Margin(0.0, 0.0, 0.0, 0.0))
     stack = add(blueprint, unreal.Overlay, "RowStack", "ChoiceButton")
     align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON, as for a piece (`PieceStack` above): every highlight on both screens reaches the bar.
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
     ground = add(blueprint, unreal.Border, "RowGround", "RowStack")
     ground.set_editor_property("background", framed("lift", "ink", spec.ACTION_FRAME))
     align(ground, horizontal=H_FILL, vertical=V_FILL)
 
     lines = add(blueprint, unreal.VerticalBox, "RowLines", "RowStack")
     align(lines, horizontal=H_FILL, vertical=V_FILL)
-    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X, 0.0)
+    # THE INSET FROM THE SCROLL BAR INSIDE THE GROUND, as a piece's (2026-12-18).
+    pad(lines, spec.ACTION_PADDING_X, spec.ACTION_PADDING_Y, spec.ACTION_PADDING_X + spec.SCROLL_TEXT_INSET, 0.0)
     columns = add(blueprint, unreal.HorizontalBox, "RowColumns", "RowLines")
     pad(columns, bottom=spec.ACTION_PADDING_Y)
     words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "RowColumns")
@@ -488,10 +505,82 @@ def make_craft_line():
         if number > 1:
             pad(box, left=spec.PIP_GAP)
         pip = add(blueprint, unreal.Image, f"Pip{number}", f"PipBox{number}")
-        pip.set_editor_property("brush", solid(colour("pip_empty")))
+        # THE BRUSH IS WHITE AND THE IMAGE'S OWN COLOUR IS THE PIP'S COLOUR, because Slate multiplies the two and the
+        # C++ sets only the image's colour (`UCataclysmCraftLine`, ink for a known tier, `pip_empty` for the rest).
+        # Until the forge's mock comparison of 2026-12-18 the brush was `pip_empty` too: a known tier drew ink times
+        # `pip_empty`, a grey of about (56, 62, 70), and an unknown one `pip_empty` squared, nearly black -- the
+        # colours the owner's capture of the Learned tab shows, where the mock draws white and grey.
+        pip.set_editor_property("brush", solid(unreal.LinearColor(1.0, 1.0, 1.0, 1.0)))
+        pip.set_editor_property("color_and_opacity", colour("pip_empty"))
     align(rule(blueprint, "LineRule", "LineStack", spec.LINE_RULE, "lift"), horizontal=H_FILL)
 
     finish(blueprint, parent, LINE_ASSET)
+
+
+def make_craft_card_row():
+    """One pressable line of the item card, the progressive mocks' `.row.part` (the owner, 2026-12-18): the line's words
+    at the left, its grey note and an arrow at the right (`.part .arrow`), the card line's rule under it; and
+    `.part.picked`'s lifted ground and ink outline, which the C++ shows only while it is the part selected. A choice
+    button, so its press selects the part. The arrow is U+203A, the nearest the font draws to the mock's U+25B8."""
+    parent = parent_class(CARD_ROW_PARENT)
+    blueprint = fresh_blueprint(CARD_ROW_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    stack = add(blueprint, unreal.Overlay, "CardRowStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON, as for a piece and an action row (`PieceStack`, `RowStack`): a button slot's default
+    # padding held a piece's ground 4 short of its edge. Here that edge is the card's padding, not the scroll bar: lines
+    # inside a framed card keep the card's gap on `CardFrame`, as mock 8 draws the picked one (2026-12-18).
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
+    ground = add(blueprint, unreal.Border, "CardRowGround", "CardRowStack")
+    ground.set_editor_property("background", framed("lift", "ink", spec.CARD_ROW_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    lines = add(blueprint, unreal.VerticalBox, "CardRowLines", "CardRowStack")
+    align(lines, horizontal=H_FILL, vertical=V_FILL)
+    row = add(blueprint, unreal.HorizontalBox, "CardRowColumns", "CardRowLines")
+    pad(row, spec.CARD_ROW_PICKED_PADDING_X, spec.LINE_PADDING_Y, spec.CARD_ROW_PICKED_PADDING_X, spec.LINE_PADDING_Y)
+    words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "CardRowColumns")
+    style_text(words, "", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(words)
+    note = add(blueprint, unreal.TextBlock, "NoteLabel", "CardRowColumns")
+    style_text(note, "", spec.FONT_PX["note"], "grey")
+    pad(note, left=12.0)
+    align(note, vertical=V_CENTRE)
+    arrow = add(blueprint, unreal.TextBlock, "ArrowLabel", "CardRowColumns")
+    style_text(arrow, "\u203a", spec.FONT_PX["note"], "off")
+    pad(arrow, left=spec.CARD_ROW_ARROW_GAP)
+    align(arrow, vertical=V_CENTRE)
+    align(rule(blueprint, "CardRowRule", "CardRowLines", spec.LINE_RULE, "lift"), horizontal=H_FILL)
+
+    finish(blueprint, parent, CARD_ROW_ASSET)
+
+
+def view_head(blueprint, parent):
+    """The actions column's head, the progressive mocks' `.crumb` and `.facts` (the owner, 2026-12-18): the view's title
+    at the left and Back, the plain button, at the right; the selected affix's tier, roll and learned tier under them.
+    The C++ collapses it with nothing to title, and Back and the facts when a view has none."""
+    head = add(blueprint, unreal.VerticalBox, "ViewHead", parent)
+    pad(head, spec.ACTION_PADDING_X, 0.0, spec.ACTION_PADDING_X, 0.0)
+    crumb = add(blueprint, unreal.HorizontalBox, "ViewCrumb", "ViewHead")
+    pad(crumb, bottom=spec.VIEW_HEAD_MARGIN_BOTTOM)
+    title = add(blueprint, unreal.TextBlock, "ViewTitleLabel", "ViewCrumb")
+    style_text(title, "The whole piece", spec.FONT_PX["view_title"], "ink", wrap=True)
+    fill(title)
+    align(title, vertical=V_CENTRE)
+    back = add(blueprint, unreal.Button, "ViewBackButton", "ViewCrumb")
+    frame = spec.BUTTON_FRAME
+    back_x, back_y = spec.BACK_PADDING
+    style_button(back, framed("lift", "edge", frame), framed("plain_hover", "edge", frame), framed("panel", "edge", frame),
+                 unreal.Margin(back_x + frame, back_y + frame, back_x + frame, back_y + frame))
+    align(back, vertical=V_CENTRE)
+    back_label = add(blueprint, unreal.TextBlock, "ViewBackLabel", "ViewBackButton")
+    style_text(back_label, "Back", spec.FONT_PX["back"], "ink")
+    facts = add(blueprint, unreal.TextBlock, "ViewNoteLabel", "ViewHead")
+    style_text(facts, "", spec.FONT_PX["facts"], "grey", wrap=True)
+    pad(facts, bottom=spec.FACTS_MARGIN_BOTTOM)
 
 
 def close_button(blueprint, parent):
@@ -525,14 +614,24 @@ def panel_and_top(blueprint, title_words):
     layout.set_editor_property("anchors", unreal.Anchors(unreal.Vector2D(0.0, 0.0), unreal.Vector2D(1.0, 1.0)))
     layout.set_editor_property("offsets", unreal.Margin(0.0, 0.0, 0.0, 0.0))
     slot_of(backdrop).set_editor_property("layout_data", layout)
-    # THE PANEL'S DISTANCE FROM THE SCREEN'S EDGES, the mocks' 80 and 60 pixels at 1920 by 1080.
-    width, height = spec.SCREEN
-    backdrop.set_padding(unreal.Margin(spec.PANEL_LEFT, spec.PANEL_TOP,
-                                       width - spec.PANEL_LEFT - spec.PANEL_WIDTH,
-                                       height - spec.PANEL_TOP - spec.PANEL_HEIGHT))
+    # THE PANEL IS THE MOCKS' 1760 BY 960 ON ANY SCREEN, CENTRED, and made smaller only when the screen cannot hold it.
+    # Until the forge's mock comparison of 2026-12-18 the backdrop held the panel by a fixed margin of 80 and 60 from
+    # the screen's edges, which is the mocks' panel only at 1920 by 1080: on the owner's 2560 by 1080 screen the panel
+    # was 2400 wide and the actions column took almost twice the mocks' width. At 1920 by 1080 the centred panel sits
+    # at 80 and 60, where the margin put it. The scale box scales the panel down, never up, so a screen narrower than
+    # 16:9 shows all of it rather than cutting its edges off.
+    backdrop.set_padding(unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    panel_scale = add(blueprint, unreal.ScaleBox, "PanelScale", "Backdrop")
+    panel_scale.set_editor_property("stretch", unreal.Stretch.SCALE_TO_FIT)
+    panel_scale.set_editor_property("stretch_direction", unreal.StretchDirection.DOWN_ONLY)
+    align(panel_scale, horizontal=H_FILL, vertical=V_FILL)
+    panel_size = add(blueprint, unreal.SizeBox, "PanelSize", "PanelScale")
+    panel_size.set_width_override(float(spec.PANEL_WIDTH))
+    panel_size.set_height_override(float(spec.PANEL_HEIGHT))
+    align(panel_size, horizontal=H_CENTRE, vertical=V_CENTRE)
 
     # THE PANEL: 94% of the inventory's panel colour, a two-pixel frame of its edge colour.
-    panel = add(blueprint, unreal.Border, "Panel", "Backdrop")
+    panel = add(blueprint, unreal.Border, "Panel", "PanelSize")
     panel.set_editor_property("background",
                               framed("panel", "edge", spec.PANEL_FRAME, spec.PANEL_OPACITY))
     frame = spec.PANEL_FRAME
@@ -589,6 +688,10 @@ def card_column(blueprint):
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
+    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`), on the slot, so it holds on the Learned tab too, where the
+    # C++ takes the card's own padding away. The card, the merchant's lines and the grey notes have no ground that should
+    # reach the bar and take it this way; the pieces and the action rows take it inside their ground (2026-12-18).
+    pad(card, right=spec.SCROLL_TEXT_INSET)
     card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
@@ -620,13 +723,14 @@ def cancel_and_confirm(blueprint, parent, confirm_words):
     style_text(confirm_label, confirm_words, spec.FONT_PX["button"], "ink")
 
 
-def quiet(blueprint, name, parent, left=True, right=True):
+def quiet(blueprint, name, parent, left=True, right=True, inset=0.0):
     """A grey note, the mocks' `.quiet`: 14 px, the `off` colour, 8 px by 10 px of padding; the mocks take away the
-    padding on the side that meets a column's edge."""
+    padding on the side that meets a column's edge. `inset` is added at the right: a note in a scroll box takes
+    `spec.SCROLL_TEXT_INSET` there, as every list in one does."""
     note = add(blueprint, unreal.TextBlock, name, parent)
     style_text(note, "", spec.FONT_PX["quiet"], "off", wrap=True)
     pad(note, spec.QUIET_PADDING_X if left else 0.0, spec.QUIET_PADDING_Y,
-        spec.QUIET_PADDING_X if right else 0.0, spec.QUIET_PADDING_Y)
+        (spec.QUIET_PADDING_X if right else 0.0) + inset, spec.QUIET_PADDING_Y)
     return note
 
 
@@ -659,6 +763,8 @@ def make_crafting_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
+    # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
+    # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
     add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
     stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
@@ -670,17 +776,24 @@ def make_crafting_screen():
     style_text(detail, "", spec.FONT_PX["note"], "grey", wrap=True)
     pad(detail, top=spec.HEADING_MARGIN_TOP)
 
-    # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them.
-    actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "Columns")
-    fill(actions)
-    pad(actions, left=spec.COLUMN_GAP)
+    # 3. THE ACTIONS, the rest of the width, with the preview and the two buttons under them. IN A SIZE BOX, so the
+    # Learned tab can hold it at `spec.LEARNED_ACTIONS_COLUMN_WIDTH` (the owner, 2026-12-18): the C++ gives the box a
+    # width and an automatic slot there, and clears both on every other tab, where it fills the rest as here.
+    actions_box = add(blueprint, unreal.SizeBox, "ActionsColumnBox", "Columns")
+    fill(actions_box)
+    pad(actions_box, left=spec.COLUMN_GAP)
+    align(actions_box, vertical=V_FILL)
+    actions = add(blueprint, unreal.VerticalBox, "ActionsColumn", "ActionsColumnBox")
+    align(actions, horizontal=H_FILL, vertical=V_FILL)
     align(rule(blueprint, "ActionsRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     # THE COLUMN HEADER (`.colhead`), above the scroll box so it stays put; the C++ collapses it on a tab with no action,
     # which leaves the gap under the rule as it was.
     gap = add(blueprint, unreal.SizeBox, "ActionsGap", "ActionsColumn")
     gap.set_height_override(float(spec.COLUMN_PADDING_TOP))
     header = add(blueprint, unreal.HorizontalBox, "ActionHeader", "ActionsColumn")
-    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X, bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
+    # ITS RIGHT AS THE ROWS' COLUMNS', which end the inset from the scroll bar before it (2026-12-18).
+    pad(header, left=spec.ACTION_PADDING_X, right=spec.ACTION_PADDING_X + spec.SCROLL_TEXT_INSET,
+        bottom=spec.ACTION_HEADER_PADDING_BOTTOM)
     head_px, spacing = spec.FONT_PX["action_header"], spec.ACTION_HEADER_LETTER_SPACING
     action_words, material_words, gold_words, days_words = spec.ACTION_HEADER_WORDS
     head = add(blueprint, unreal.TextBlock, "ActionHeaderAction", "ActionHeader")
@@ -696,14 +809,28 @@ def make_crafting_screen():
     cost_column(blueprint, "ActionHeaderDaysColumn", "ActionHeader", days)
     cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderDays", "ActionHeaderDaysColumn"), days_words, "grey",
                head_px, right=True, letter_spacing=spacing)
+    # THE VIEW'S HEAD (the owner, 2026-12-18), under the column header and above the scroll box, as the mocks place it.
+    view_head(blueprint, "ActionsColumn")
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
+    # NO INSET ON THE ACTIONS' SLOT: each action row takes it inside its ground (`make_craft_action_row`) and every
+    # other row on its own slot (the C++), so a waiting row's ground keeps the list's whole width (2026-12-18).
     add(blueprint, unreal.VerticalBox, "ActionBox", "ActionScroll")
 
     align(rule(blueprint, "ResultRule", "ActionsColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
+    # THE PREVIEW (`.preview`), as the merchant's: the chosen action and what it does, its residue and its cost, a grey
+    # key and its value; then what the days will bring (`.warn`). The C++ collapses the rows it does not use.
+    rows = add(blueprint, unreal.VerticalBox, "PreviewRows", "ActionsColumn")
+    pad(rows, top=spec.RESULT_PADDING_TOP)
+    preview_row(blueprint, "PreviewRow1", "PreviewKey1", "PreviewValue1")
+    preview_row(blueprint, "PreviewRow2", "PreviewKey2", "PreviewValue2")
+    preview_row(blueprint, "PreviewRow3", "PreviewKey3", "PreviewValue3")
+    warn = add(blueprint, unreal.TextBlock, "PreviewWarn", "ActionsColumn")
+    style_text(warn, "", spec.FONT_PX["warn"], "warn", wrap=True)
+    pad(warn, top=spec.WARN_MARGIN_TOP)
     message = add(blueprint, unreal.TextBlock, "MessageLabel", "ActionsColumn")
     style_text(message, "", spec.FONT_PX["preview"], "ink", wrap=True)
-    pad(message, top=spec.RESULT_PADDING_TOP)
+    pad(message, top=spec.WARN_MARGIN_TOP)
 
     cancel_and_confirm(blueprint, "ActionsColumn", "Choose an action to see what it costs")
 
@@ -728,8 +855,10 @@ def make_merchant_screen():
     piece_scroll = add(blueprint, unreal.ScrollBox, "PieceScroll", "PiecesStack")
     fill(piece_scroll)
     pad(piece_scroll, top=spec.COLUMN_PADDING_TOP)
+    # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
+    # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
     add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
-    quiet(blueprint, "ListNote", "PieceScroll")
+    quiet(blueprint, "ListNote", "PieceScroll", inset=spec.SCROLL_TEXT_INSET)
 
     # 2. THE CARD, as the forge's.
     card_column(blueprint)
@@ -743,9 +872,9 @@ def make_merchant_screen():
     info_scroll = add(blueprint, unreal.ScrollBox, "InfoScroll", "InfoColumn")
     fill(info_scroll)
     pad(info_scroll, top=spec.COLUMN_PADDING_TOP)
-    add(blueprint, unreal.VerticalBox, "InfoBox", "InfoScroll")
+    pad(add(blueprint, unreal.VerticalBox, "InfoBox", "InfoScroll"), right=spec.SCROLL_TEXT_INSET)
     # `style="padding-left:0"` in the mocks: the note starts at the column's edge, as the lines above it do.
-    quiet(blueprint, "ColumnNote", "InfoScroll", left=False)
+    quiet(blueprint, "ColumnNote", "InfoScroll", left=False, inset=spec.SCROLL_TEXT_INSET)
 
     align(rule(blueprint, "ResultRule", "InfoColumn", spec.COLUMN_RULE, "edge"), horizontal=H_FILL)
     rows = add(blueprint, unreal.VerticalBox, "PreviewRows", "InfoColumn")
@@ -777,6 +906,7 @@ def main():
     make_craft_piece()
     make_craft_line()
     make_craft_action_row()
+    make_craft_card_row()
     make_crafting_screen()
     make_merchant_screen()
     delete_if_present(RETIRED_ASSET)

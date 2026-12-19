@@ -107,6 +107,256 @@ when their rows are written: `test_every_flag_stat_is_still_used` refuses a swit
 
 ---
 
+## 2026-12-18 — The Forge, Jeweler and Enchanter tabs show the whole piece first and one part on request, and the residue options are one setting shown on all three
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the new card line it shows (`Interface/CataclysmCraftCardRow.h`, `Interface/CataclysmCraftCardRow.cpp`).
+- The look constants' Python copy (`tools/crafting_screen_spec.py`), the generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, with the new `game/Content/Interface/WBP_CraftCardRow.uasset`.
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`, which gains `--screen progressive`).
+
+### Why
+
+The owner approved three more mocks on 2026-12-18, views 7 to 9: "Forge views approved, include Jeweler and Enchanter, before checkboxes". In them the Forge tab first lists only what acts on the whole piece, and an affix's own actions appear only after the affix is chosen on the item card. Before this change every affix's actions were listed at once, one long list per piece.
+
+This is layout to an approved image, so no genre research applies. Ruling 3 below is a judgement by the coordinating session, labelled as one.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | What does the Forge tab list first? | Only what acts on the whole piece: the upgrade, "Add a learned affix...", and the residue options. Choosing an affix on the card shows only that affix's reroll, perfect, raise tier and shift, with Back. Back, or choosing the same affix again, returns to the first list. Changing the piece or the tab clears the choice. | Owner, 2026-12-18 (mocks 7 and 8) |
+| 2 | Do the Jeweler and Enchanter tabs work the same way? | Yes. Choosing a socket on the card shows only that socket's gems, type changes and unsocket. On the Enchanter the "Infuse <type>" rows become one "Add a damage type you choose..." row that opens a list of types. | Owner, 2026-12-18 ("include Jeweler and Enchanter") |
+| 3 | Where do the Chaos Stabilizer and the Tainted Shards show? | On every tab whose crafts they change, Forge, Enchanter and Jeweler, under RESIDUE OPTION. Each is one setting: turning it on at one tab shows it on at the others, so a setting made on one tab never changes a craft on another without being shown there. | Coordinating session, 2026-12-18; the Shards included by a later ruling the same day |
+| 4 | Where does the scroll-bar gap go on a chosen card line? | Lines inside a framed card keep the card's gap, as mock 8 draws them: the line's outline ends 20 px inside the frame's right edge. A list whose rows are the list itself (pieces, actions) keeps the earlier rule, highlight to the scroll bar. | Coordinating session, 2026-12-18 |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `1d7cdf31a`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 58 performed, 58 succeeded; 0 test saves |
+| Guard proofs B1 to B5, with `prove_cpp_guard`, prefix `Cataclysm.ForgeProgressive.` | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run | 7858 performed, 7858 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen piece's highlight against the mocks | 378 pixels against 380 on all 5 forge tabs, all 3 merchant tabs and views 7 to 9 |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+
+The breaks, all in `Interface/CataclysmForgeWidget.cpp`:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| B1 | a second press on a chosen affix keeps it chosen | `SelectingAnAffixShowsExactlyItsRowsAndBackOrReselectionReturns` |
+| B2 | the first list also shows each affix's own shift rows, which belong to the affix's view | `TheForgeOpeningViewListsNoAffixsOwnRows` |
+| B3 | the socket view lists every socket but the chosen one | `TheJewelerSocketViewListsOnlyThatSocketsRows`, `AJewelerCraftsQuotedResidueIsHalvedWhileTheStabilizerIsOn`, `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+| B4 | the Stabilizer shows on only at the Forge | `TheStabilizerTurnedOnAtTheJewelerShowsOnAtTheForge`, `TheStabilizerTurnedOnAtTheForgeShowsOnAtTheJeweler`, `TheEnchanterShowsTheSameStabilizerSetting` |
+| B5 | the Forge shows the Shards on only when two or more are used | `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+
+**Two faults of the run's own registration, both found by the run.** Run 1 stopped at B3, because its prediction named two tests and the Shards test, added after the prediction was written, failed too, correctly. Run 2 ended with its last gate failed, because that gate failed on any "not checked" line, and the new card-line row prints "not checked" on every tab whose mock has no chosen card line. With the gate narrowed to exclude those lines, run 2's saved outputs pass every gate.
+
+### Not proved
+
+- The item card's frame in views 8 and 9 ends at x 1057, and the mock's at x 1081: 24 pixels short of the column edge. The coordinating session ruled that the frame must reach the column edge, as the mock draws it, with the card's text keeping its 24-unit gap inside the frame. That lands with the rarity checkboxes, as a gated comparison row.
+- Nobody has played the screen.
+
+---
+
+## 2026-12-18 — "Your first hit against each enemy deals no damage" refuses the wearer's first hit on each enemy, and "Your melee skills reach 50-100 centimetres less far" shortens a melee strike to no less than half its stated reach (new-code drawbacks slice 6)
+
+**Affects:** `UCataclysmSkillEffects::ApplyHit` (the first-hit check) and the new stat name
+`UCataclysmSkillEffects::FirstHitDealsNoDamageStat`; the new `FCataclysmHitDelivery::MayMarkItsTarget`;
+`UCataclysmSkillTemplate::MeleeReachBonusCm`, `ScaledRadiusCm`, the new `WithMeleeReachBonusCm` and
+`MeleeReachFloorShare`; `UCataclysmBasicAttack::ReachCmOf`; one new stat with no attribute, `first_hit_deals_no_damage`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is two of them:
+- D2-2 "Your first hit against each enemy deals no damage";
+- D3-2 "Your melee skills reach 50-100 centimetres less far", the existing stat `melee_reach_centimetres` at -50 to
+  -100, scoped to `Type.Melee` like the benefit it mirrors.
+
+**No workbook rows in this slice**, as in slices 1 to 5: each test gives the character the stat by hand, and the rows of
+all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What the refused first hit does | Nothing: no damage, no announcement, no ailment, no on-hit row, no leech, no retaliation against it, no Fervour, and no critical strike charge spent. Its caller is told it landed on nothing (`bEvaded`), as slice 1's refused blow is | Ruling Q5 of the drawbacks plan, kept by ruling F1 of this slice, 2026-12-18 |
+| The "first hit" rows a wearer holds | They never act for the wearer. Eleven rows read "first hit": six enchantment benefits and five passive rows (Onset, The First Cut's three, `Berserker_twoh_012`). The refused blow is the first hit, raises no `first_hit_dealt`, and every later blow is not the first | Ruling F1: the alternative, setting them off from a blow of 0, is a second rule a player would have to find by testing |
+| What the refused hit records | Everything any first blow records (`NoteStruckBy`): the enemy is struck, the time of its first blow (the "5 seconds after first being hit" row) and the time the striker's combat with it began. Never as a critical strike | Ruling F2 |
+| Which blows are refused | The wearer's own hits on an enemy, read on the instigator's own ability system. Not a tick, which is not a hit. Not a ground zone's pulse, which is dealt by `ApplyDirectDamage` and never reaches `ApplyHit`. Not a minion's blow, which is the minion's, dealt by `ApplyDirectDamage` too | Ruling Q6 of the drawbacks plan: a tick, a zone's pulse and a minion's blow are not your hits |
+| Which blows use the first hit up | Every blow the vital attribute set records as a first blow: the wearer's tick, a zone's pulse, and a minion's blow when its summoner holds Conduit, because then it counts as the summoner's (`UCataclysmCombatEvents::AttackerOf`). Not the six it does not record (a consequence of a death, a row's answer to an event, an ailment's explosion at its end, a share of a blow on an ally, a point-blank skill's share at an ally, converted damage); the refused-hit check leaves those six alone too | The vital set's own rulings of 2026-10-07 to 2026-11-01 |
+| How the two lists of six stay the same | `ApplyHit` asks `FCataclysmHitDelivery::MayMarkItsTarget`; the vital set reads the stamps those fields write. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` fails when the two differ | Ruling F3: one function and a test, rather than moving the vital set onto the delivery in this slice |
+| "Each enemy" | For that enemy's whole life: the record is cleared only when it is revived | The record's existing rule |
+| This drawback with a "first hit" benefit on one item | Not excluded. The roll has no mechanism that keeps a benefit and a drawback apart (its only pairing rules: a drawback no milder than its benefit, no drawback twice on one item, a set's fixed pair), and the Forge rerolls either | Ruling F6, 2026-12-18 |
+| What D3-2 shortens | Every melee strike, the basic attack included: the same stat and scope as the benefit it mirrors, which lengthens the basic attack, so the two cancel everywhere | Ruling F4. Ruling Q1 (the basic attack is not one of "your skills") is about drawbacks that could leave nothing to press, which a shorter swing does not |
+| How far it can shorten | To no less than half the skill's stated radius (`MeleeReachFloorShare`, 0.5), and only when the reach rows add up to less than nothing. The floor never raises a reach something else set lower: a melee area strike made smaller by its area keeps that reach | Ruling Q13 of the drawbacks plan, kept by ruling F5. The shortest melee reach in the data is 1.5 m, so the floor is at least 75 cm, and a strike from the player's own body reaches an enemy standing against it at 42 cm |
+| Where the bonus is added | Only in `WithMeleeReachBonusCm`, which the swing (`ScaledRadiusCm`) and the basic attack's walk (`ReachCmOf`) both call, so the walk stops where the swing reaches | This slice's design |
+
+### Evidence
+
+Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 merged).
+
+- `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitAndReach.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`:
+  `Tests: 54 tests performed, 54 succeeded, 0 failed` (11, 37 and 6 by group); `Test saves: 0 written and deleted, 0
+  left behind`.
+- `python tools/unreal_build.py tests`: `Tests: 7845 tests performed, 7845 succeeded, 0 failed. 104 skipped part of what
+  they check` (the worktree has no Paragon art); `Test saves: 1473 written and deleted, 0 left behind`. 7845 is what was
+  registered before the run: development's 7834 and this slice's 11.
+- Six C++ guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.FirstHitAndReach.`. Each changes a condition or a
+  value, each failed exactly the tests predicted before the window, and each restored run was `11 tests performed, 11
+  succeeded, 0 failed`:
+
+  | Break | Failed with the break in |
+  | :-- | :-- |
+  | The "not yet struck" check inverted (`&& !Struck->WasStruckBy(StrikerKey)` to `&& Struck->WasStruckBy(StrikerKey)`) | 7: all seven first-hit tests; only the four reach tests passed |
+  | The refused hit reported as landed (`bEvaded = true` to `false`) | 1: `TheFirstHitOnEachEnemyDealsNothingAndMarksItAndTheNextIsDealtInFull` |
+  | The refused hit marks the enemy under the defender's key instead of the wearer's | 5: `TheFirstHitOnEachEnemy...`, `AStrikesFirstUse...`, `ARowsAnswerToAnEvent...`, `ARefusedFirstHitDrawsNoRetaliation...`, `ARefusedFirstHitIsAnnouncedToNobody...` |
+  | `MayMarkItsTarget` reads `bIsAnExtraStrike` in place of `bIsARowsAnswerToAnEvent` | 1: `ARowsAnswerToAnEventIsDealtAndDoesNotUseTheFirstHitUp` |
+  | `MeleeReachFloorShare` set from 0.5 to 0 | 3: the three `AShortenedReach...` tests |
+  | The reach rows' sum floored at nothing again (`FMath::Max(0.0f, ...)`) | 3: `AShortenedReachIsTakenOffAMeleeStrike...`, `AShortenedReachShortensTheBasicAttack...`, `TheShortestReachAtItsFloorStillStrikes...` |
+
+- The Python tests that read what the merge of 02f0da2f5 brought (559 files): `10386 passed, 10 skipped`; JUnit
+  tests=10396, failures=0, errors=0, skipped=10.
+- Development 618563197 merged after the window: it changes one C++ test file, `CataclysmPassiveTreeTests.cpp`, and
+  adds no test, so the Unreal figures above stand. The three Python files that read it: `53 passed`.
+- Development 2c8f5f0e6 (#3428, the forge and merchant screens) merged after that, as eccf5981b. It adds 12 Unreal
+  tests of its own and was not compiled or run on this branch; the Unreal figures above were measured on base
+  02f0da2f5 and stay as measured. The only file both it and this slice change is this one, the merge's one conflict,
+  resolved as development's file with this entry first. The 286 Python files that read what it brought:
+  `5866 passed, 6 skipped`; JUnit tests=5872, failures=0, errors=0, skipped=6.
+- Development 427b6963a (#3430, the Cataclysm bosses at tier 1) merged after that, as edecc81b4. It adds no Unreal
+  test (development's whole run is 7846) and was not compiled or run on this branch. The only file both it and this
+  slice change is this one, the merge's one conflict, resolved the same way. The 397 Python files that read what it
+  brought: `7425 passed, 9 skipped`; JUnit tests=7434, failures=0, errors=0, skipped=9.
+- `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
+- Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
+  `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
+  `test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from`.
+
+### Not proved
+
+- Nobody has played either drawback.
+- The rows themselves do not exist yet. Each test gives the character the stat directly.
+- No test drives one of the eleven "first hit" rows with the drawback worn. The tests show the refused hit is not
+  announced, that the next hit's announcement says it is not the wearer's first, and that the enemy is recorded as
+  struck, which is what those rows read.
+- No test lays a skill's stated ailment with the drawback worn. The refused hit reports `bEvaded`, which is how slice
+  1's refused blow keeps its caller from laying one.
+- A trap's or a gadget's copy of a skill is the wearer's hit under this rule, as in slice 1, and has no test.
+
+### Left for later
+
+- The workbook rows for the two drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks.
+
+---
+
+## 2026-12-18 — At tier 1 an arena boss holds 1.75 times its rung's health, not five, and strikes for 0.053 times its damage
+
+**Affects:** `CataclysmArenaBossHealthMultiplierByTier` and `CataclysmArenaBossDamageMultiplierByTier` in `ACataclysmDungeonGameMode` (`CataclysmDungeonGameMode.h`), read by `GiveTheArenaBossItsContributions`, which replace the single `CataclysmArenaBossHealthMultiplier`; the design document's arenas bullet; every arena boss of all three Cataclysms at both rungs, at tier 1 only. Tier 2 and above are unchanged.
+
+### Why
+
+The project owner's tier 1 end-game character lost the Death boss fight (the Gatekeeper of the graveyard) on 2026-12-18 and found it could not be won. The owner's log, read by the analysis behind this entry:
+
+- The boss held 214,533 health (the arena's x5 included) and a 107,266 energy shield from the randomly drawn modifier Shielder. In 214 seconds the player and its minions sent 1,300 damage a second and landed 420 a second, all of it on the shield; the boss's health never moved. The whole pool would have taken about 766 seconds, against a fight designed for about 190.
+- Its hits were cut by the boss's armour (0.464 let through), its 30% resistance (0.70) and two Souls (0.70); the Souls fell to none during the fight, so most of it was already fought at the best case.
+- The player held 531 health and 177 energy shield, 708 in all, and let about 0.915 of the boss's blows through (the Soulfall's ground took 152 of the 166.1 a second it sends; Soul Siphon's ticks took 81 of 88.2). Dread Cleave, Soulfall and the 1200% attacks each killed it from full. A Soulfall did.
+
+The arena's x5 (2026-12-05) was sized on a character dealing about 2,400 a second, with no random modifier counted. This one sent about 54% of that.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| The arena boss's health at tier 1 | 1.75 times its rung's, from five. Random modifiers stay. The owner chose "Health cut only": "Cut to x1.75 at tier 1, but bosses keep rolling random modifiers" | The project owner, 2026-12-18 |
+| The arena boss's damage at tier 1 | Lowered. The owner chose "Lower it at tier 1": "Size the big attacks so a fresh tier 1 end-game character survives one hit from full, but not two." | The project owner, 2026-12-18 |
+| The bosses' critical strikes | Kept. The owner chose "Size for the crit": "Keep crits, and lower damage so even a critical big hit lands about 85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." | The project owner, 2026-12-18 |
+| The damage figure, 0.053 | Derived below. **A judgement fitted to one character**, not a measurement of the result | This change |
+| The health figure, 1.75 | The analysis's: about 75,100 health at the Cataclysm Boss rung, about 179 seconds at the 420 a second that character landed over the whole fight, its time spent dodging included. With Shielder drawn, about 268 seconds. **A judgement fitted to one fight** | This change, at the owner's choice |
+| Which bosses, which rungs, which tiers | All three Cataclysms' arena bosses, at the Boss and the Cataclysm Boss rungs, at tier 1. Tier 2 and above keep five times health and their damage | The coordinating session, 2026-12-18 |
+
+**The damage arithmetic.** All three arena bosses use the Gatekeeper archetype row, so a hit of 100% has one size for all three on one floor: 415 at tier 1 at the Cataclysm Boss rung, with that run's x1.02 contributions. Their biggest blow is 1200% (the Harvest and the Reaping's blows, the Warlord's Volley, Salvo and Kingsfall, the Psyker's Psychic Nova), and the row's critical strike is 250%, so a critical 1200% blow is 30 hits of 100%. A critical blow landing 85% of the 708 pool: 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to **0.053**. A hit of 100% then sends 22.0 and lands 20.1, 2.8% of the pool:
+
+| Attack | Normal, landed | Share of 708 | Critical, landed | Share |
+| :-- | --: | --: | --: | --: |
+| 1200%: Harvest, Reaping (each blow), Volley, Salvo, Kingsfall, Psychic Nova | 241 | 34% | 604 | 85% |
+| 600%: Dive | 121 | 17% | 302 | 43% |
+| 450%: Hurled Ruin, Mind Rain, Shield Charge, Reforge Circle, Kingsfall's blow | 91 | 13% | 226 | 32% |
+| 300%: Dread Cleave, Soulfall | 60 | 9% | 151 | 21% |
+| 250%: Psychic Echo | 50 | 7% | 126 | 18% |
+| 150%: Grave Grasp, Mind Lash, Sword Chain | 30 | 4% | 75 | 11% |
+| 100%: a plain hit, Sent Back | 20 | 3% | 50 | 7% |
+| 60%: Psychic Bolt, Make Way | 12 | 2% | 30 | 4% |
+| Soulfall's ground, 40% a second | 8 a second | | | |
+| 25%: a Soul Siphon tick | 5 | 1% | 13 | 2% |
+
+A Risen's hit is 0.20 of the boss's and falls with it. The headstones (10% of the boss's maximum health) and the Risen (0.5%) are shares of the boss's health and fall with the 1.75. The 0.915 is measured on ranged and damage-over-time blows only; no melee blow of the boss landed on the player, so a melee blow is assumed to be let through the same.
+
+### Sources
+
+- **Random modifiers on end-game bosses.** Path of Exile keeps its random rare-monster modifier pool off unique monsters and gives map bosses a separate bounded family ("Unique Boss has 25-30% increased Life", "deals 15-30% increased Damage"): poewiki "List of map mods", read only as a search snippet; the PoE2 wiki, likewise. Last Epoch lets echo modifiers reach bosses unless worded for rare enemies (forum thread "Does enemy modifiers apply to shades boss and echo map boss?", 2022, not staff). The owner kept the modifiers.
+- **Boss size.** poedb, "Pinnacle Atlas Boss Monster": pinnacle bosses carry about 14 to 36 times a normal monster's life per phase and 1.5 to 3 times its damage, with harder versions as separate fights. Maxroll, "Season 6 Change Log" (Diablo 4): "Boss HP will be less grindy".
+- **One-hit kills.** Maxroll's "Echo of Lilith" and "Sirus, Awakener of Worlds" guides: end-game bosses have blows that kill a full-health character, each warned and avoidable. Diablo 4's Season 6 change log set out to "reduce instances of 1-shot mechanics".
+- No game found publishes a target fight length or a minimum damage a second for its end-game bosses. The research settles that random modifiers are usually kept off such bosses and that warned one-hit kills are accepted; the 1.75 and the 0.053 are this game's own judgements.
+
+### Evidence
+
+- The whole Python suite at 94791d8f5: "12719 passed, 11 skipped in 1126.47s"; JUnit tests 12730, failures 0, errors 0, skipped 11. `ruff check .`: all checks passed.
+- Python guard proofs (`tools/prove_guard.py`, in a `git archive` copy): the damage table's 0.053 broken to 0.08 PROVED, failing `test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage` and `test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1`, restored 67 passed; the health table's 1.75 broken to 5.0 PROVED, failing `test_every_arena_boss_holds_the_designed_multiple_of_its_health`, restored 67 passed.
+- The Unreal window on 63af44e1d (development 618563197 merged), 2026-12-18, on 5.8: the build succeeded, 117 actions, 107 files compiled. `Cataclysm.ArenaContributions.EveryArenaBossHoldsItsTiersMultiplesOfItsRungsHealthAndDamage`: "1 tests performed, 1 succeeded, 0 failed"; its line read, for example, Death's boss at tier 1, rung 5: built 1932.5 health and 105.51 damage, holds 3381.9 and 5.59 (x1.75 and x0.053), and at tier 2: built 3823.3 and 853.35, holds 19116.5 and 853.35 (x5 and x1). The test world's floor scores lower than a real arena, so these are not the figures a player meets. `Cataclysm.ArenaContributions.`: 15 of 15.
+- Three C++ guard proofs (`prove_cpp_guard`, each failing that test with the break in and passing it restored), all PROVED: tier 1 health applied as tier 2's five; the tier 1 damage multiple not applied; tier 2 health read as 1.75.
+- The whole Unreal run: "7834 tests performed, 7834 succeeded, 0 failed", the registered figure (development 618563197's 7834, this change adding none); "Test saves: 1464 written and deleted, 0 left behind".
+- Not proved: nobody has played it. The 1.75 and the 0.053 are arithmetic fitted to one fight; the 0.915 let-through was measured on ranged and damage-over-time blows only.
+
+---
+
+## 2026-12-18 — The Cataclysmic Forge and the merchant screen match the approved mocks, and every scrolling list ends its text 24 units before the scroll bar
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`), and the rows they show (`Interface/CataclysmCraftPiece.cpp`, `Interface/CataclysmCraftActionRow.cpp`).
+- The look constants (`Interface/CataclysmCraftingLook.h`) and their Python copy (`tools/crafting_screen_spec.py`).
+- The generator of the six crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes (`game/Content/Interface/WBP_Craft*.uasset`, `WBP_Merchant.uasset`).
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+
+### Why
+
+The owner approved five crafting-screen mocks on 2026-12-16 and asked, on 2026-12-17, for the screens to be built to match them rather than as stand-ins. This change makes the forge's five tabs and the merchant's screen match them, and checks that by comparing captures of the running game with the mock images.
+
+On 2026-12-18 the owner read the Learned tab's affix list in a capture and reported: "It cuts off at, 'dismantle a piece that has it'. If that's the end of the sentence I'd expect some spacing at the end." The words were whole; they ended 5 pixels before the scroll bar at 2560 x 1080, so they looked cut.
+
+This is layout to an approved image, so no genre research applies. The 24-unit figure is a judgement by the coordinating session, not derived from another game.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | How wide is the Learned tab's affix list? | 696 units, with the enchantment list 560. | Owner, 2026-12-18 |
+| 2 | How far must a scrolling list's text end before its scroll bar? | At least 24 panel units, in every scrolling list of the forge's and the merchant's screens, not only the Learned tab. | Coordinating session, 2026-12-18, on the owner's report |
+| 3 | Where does that gap go? | On each row's words, inside the row's highlight, so a chosen row's highlight still reaches the scroll bar. Every highlight on both screens follows that one rule. | Coordinating session, 2026-12-18 |
+| 4 | May an enchantment's sentence wrap? | Yes, with no cap on lines, but nothing may be clipped: the row grows to hold every line. | Coordinating session, 2026-12-18 |
+| 5 | What blocks the pull request? | A capture whose gap is under 24 units at any measured size; any "FAILS" line in either comparison; a chosen highlight the comparison could not measure; fewer than 3 merchant tabs compared. | Coordinating session, 2026-12-18 |
+
+### What was found on the way
+
+- A button's content slot that the generator never set keeps the engine's default padding. That held every chosen piece's highlight 4 units short of the scroll bar, and 370 pixels wide against the mock's 380. Both the piece's and the action row's button slots are now set to 0.
+- The merchant's Sell "highlight" that the comparison measured at 334 pixels, then 304, was the grey note's text, read as a highlight because the capture chose no piece. The capture now chooses one, and the comparison counts a pixel row as a highlight only when it fills 90% of its span.
+
+### Proof
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeMockMatch.`, `ForgeAffixChange.`, `ForgeScreen.`, `Dismantle.`) at 650a7d497 | 40 performed, 40 succeeded |
+| Guard proofs P1 to P8 at 650a7d497 | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run at 650a7d497 | 7827 performed, 7827 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen highlight against the mocks | 378 pixels against 380 on all 5 forge tabs and all 3 merchant tabs |
+| The whole Python suite at 03085b21d | 12705 passed, 11 skipped |
+
+---
+
 ## 2026-12-18 — A hit's chance rolls can be made twice with the worse kept, and a non-critical hit can be refused every ailment (new-code drawbacks slice 5)
 
 **Affects:** the new `CataclysmChanceRolls` (`HitMayInflictAilments`, `RollsTwiceWorseKept`, `WorseOfTwo`, the console
@@ -175,6 +425,83 @@ and this slice's 10); `Test saves: 1473 written and deleted, 0 left behind`.
 ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f22`), the 405 test files that read what
 it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
 Neither merge has run in Unreal with this slice.
+
+---
+
+## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting, and each minion keeps its own threat (amends the threat entries of 2026-12-09)
+
+**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player, and its new table per minion (`MinionTableOf`, `MinionThreatOf`, `ThreatFor`, `StrongestFor`, the two-table `LeanFor`, `FCataclysmThreatTable::LeanOf` and `Capacity`) (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` and `ChooseByThreat` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp` and two new tests in `Tests/CataclysmMinionChoiceTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); three tests that now read threat against a minion from that minion's table (`Tests/CataclysmMinionThreatTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); Guard the Master's text (`docs/Necromancer_Class_Tree_Final.json`, which generates `game/Data/PassiveNodes.csv`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, this rule comes before it, and threat against a minion is now that minion's own.
+
+### Why
+
+The owner, playing on 2026-12-18, relayed verbatim by the coordinating session: "It doesn't seem like our dynamic minion targeting is working correctly. I'm getting wailed on and they're just running off doing their own thing. Either that or the threat weighting isn't correct. I think it should be if an enemy hits you they instantly come back to kill it."
+
+**It was the weighting, not a fault in the wiring.** The owner's packaged log was read, read only. Of 753 blows on the player, the minions struck that attacker within 3 seconds after 327, struck only other enemies after 395, and struck nothing after 31; 19 of the 73 enemies that hit the player more than once were never struck. The minions struck enemies 9,940 times in that log against the player's 753 blows taken, so threat against the minions outweighed threat against the player: an estimated lean of about 0.58, where the minions' side weighs about 0.84 and the player's about 0.16. Those two figures are estimates from the log's counts, not read from the game.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Which minions | Every minion and thrall the player commands that walks, ranged ones included. A gadget or a trap keeps its own rules: it is a machine the player placed, not a follower | The plan, approved by the coordinating session, 2026-12-18 |
+| What counts | An enemy's blow on the player, landed, blocked or evaded: the same blows the threat table counts. Not a tick of damage over time, and not an attack only begun | The coordinating session, 2026-12-18 ("an evaded or blocked blow counts (yes)") |
+| How long | The enemy stays the target while it lives, stands within 20 metres of the player (the leash's break distance) and has hit the player within the last 4 seconds | The coordinating session, 2026-12-18 ("4 s window") |
+| Several attackers | One at a time. When the target dies or goes quiet, the enemy that hit the player most recently since takes over, if that blow is within the window; with none, the threat scale decides again | The coordinating session, 2026-12-18 |
+| Guard the Master | Lengthens the window to 8 seconds, and keeps doubling a blow's threat for the threat scale | The coordinating session, 2026-12-18 |
+| Order in the choice | A taunt, then a Quarry order, then this rule, then a gadget's own rules, then the threat scale | The coordinating session, 2026-12-18 |
+| A player travelling by blinks and dashes | The rule still applies; the leash still brings back a minion past its break distance before it fights | The plan, approved by the coordinating session, 2026-12-18 |
+| The log | One line at each change of target: "MINION RETALIATION: <player>'s minions take <enemy>, which hit it N.N s ago." | The coordinating session, 2026-12-18 |
+
+**The first attacker is taken when its blow is noted**, when the minions hold no target, so that two attackers striking before any minion next chooses cannot lose the first. A judgement of this session, in keeping with "one at a time".
+
+**Guard the Master's text states the 8 seconds**, ruled by the coordinating session the same day ("a player must not have to test to find it"). It now reads: "Enemies that hit you build twice the threat with your minions, your minions keep attacking an enemy that hit you for 8 seconds after its last hit rather than 4, and your minions deal +3% increased damage per point to enemies with threat against you." The sentence is in `docs/Necromancer_Class_Tree_Final.json`, not the design workbook, so the workbook was not taken; `tools/generate_datatables.py` regenerated `game/Data/PassiveNodes.csv`, and that one row changed.
+
+### Each minion keeps its own threat
+
+The owner, the same day, relayed verbatim by the coordinating session: "also, each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked".
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Threat against the player | Stays in one table per player, shared: a blow on the player 10 (20 with Guard the Master), an attack begun at the player 5, standing within 4 m of the player 2 a second. Every minion reads it; it is not copied into each minion | The amendment, approved by the coordinating session, 2026-12-18 |
+| Threat against a minion | In that minion's or thrall's own table only: a blow on it 4, an attack begun at it 2. No nearness to a minion is counted. A table keeps at most 8 enemies, and goes when its minion dies | The same, with the cap of 8 approved |
+| A minion summoned later | Starts with an empty table of its own | The owner's request |
+| Each minion's lean | Its own: (0.5 x M + 1 x P) / (5 + M + P), with P the player's total against the player and M its own total. The candidates are the strongest 16 of the player's table and the strongest 8 of its own | The amendment, approved |
+| A minion struck itself | Answers its attacker through its own lean, as before: one blow leans it to 2/9, and about five turn it when another enemy stands nearer the player. Only the player's attacker is taken at once | The coordinating session chose option (a), 2026-12-18 |
+| Defending another minion | No minion defends another. A minion may still take an enemy fighting another minion because it is nearest the player, ahead of the walk, or within its own sight | The coordinating session, 2026-12-18 |
+| Guard the Master | Unchanged: it doubles a blow on the player in the player's table, its damage reads threat against the player, and it lengthens the window to 8 seconds | The amendment, approved |
+
+**Cost, estimated and not measured:** a minion's choice reads two tables, at most 32 and 8 entries, against one of at most 32 before, and makes no new spatial search.
+
+### Sources
+
+The rule is the owner's own. The plan's research found no shipped game whose minions switch at once to whatever hit their owner; Path of Exile and Last Epoch put the player's command first and favour enemies near the player. That research is not re-checked here and is cited only as the background to the plan, not as evidence for the rule.
+
+### Evidence
+
+Run in Unreal on 2026-12-18 at 8c3b38ac0 (this branch with development 427b6963a merged), in the window the coordinating session gave, every figure registered before the run.
+
+| Step | Registered | Printed |
+| :-- | :-- | :-- |
+| Build | incremental | "Build: Succeeded - 117 actions, 107 files compiled" |
+| `tools/generate_datatable_assets.py` in the editor | rebuilt 1 DataTable asset | "rebuilt 1 DataTable assets and left 34 already current, 5788 rows in total across /Game/Data"; it changed `DT_PassiveNodes.uasset` and the recorded hash of `PassiveNodes.csv` only, committed as ee77f174a |
+| The four minion groups (prefix `Cataclysm.MinionRetaliation.+Cataclysm.MinionChoice.+Cataclysm.GuardTheMaster.+Cataclysm.MinionThreat.`) | 24 | "24 tests performed, 24 succeeded, 0 failed" (7, 7, 4, 6); test saves 0 written, 0 left behind |
+| Whole run, at ee77f174a | 7855 | "7855 tests performed, 7855 succeeded, 0 failed"; "Test saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has no Paragon art |
+
+Eight guard proofs (`prove_cpp_guard`), each a change to a condition, a value or an argument. Each failed exactly the tests registered for it with the break in, and passed all 7 of its group once restored.
+
+| Proof | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| Retaliation off | `ChooseTarget`: `Attacker != Driven` made `==` | 5 of 7 `Cataclysm.MinionRetaliation.`: OneBlowOnThePlayerTurnsAMinionFromTheMonsterStrikingIt, TheMinionsLetGoFourSecondsAfterTheLastBlowOrEightWithGuardTheMaster, OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies, ASkeletalMageTurnsToAnAttackerBeyondItsBoltsReach, ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| The 4-second window | `StillRetaliatedAgainst`: 10 seconds added to the window | 2: TheMinionsLetGo..., OneAttackerAtATime... |
+| Guard the Master's 8 seconds | `RetaliationSecondsFor`: the passive's check made `> 1.0f` | 1: TheMinionsLetGo... |
+| One attacker at a time | `Note`: a later attacker replaces a target still hitting | 1: OneAttackerAtATime... |
+| No tick of damage over time | `CataclysmCombatEvents.cpp`: a tick counted as a blow | 1: ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| A gadget keeps its own rules | both guards broken: `ChooseTarget` and `PlayerSideOf` | 1: AGadgetKeepsItsOwnChoiceWhenThePlayerIsHit |
+| A minion reads its own table | `MinionTableOf` finds no table for a minion | 3 of 7 `Cataclysm.MinionChoice.`: WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker, AMinionSummonedLaterIgnoresAnEnemyStrikingAnotherMinion, AMinionStruckItselfAnswersItsAttackerAndTheMinionBesideItDoesNot |
+| One table per minion, not one shared | the four reads and writes of a minion's table pointed at the player's key | 2: AMinionSummonedLaterIgnores..., AMinionStruckItselfAnswers... |
+
+Python: the whole suite at 90bdc2bd9 printed "2 failed, 12694 passed, 11 skipped" (JUnit: 12707 tests, 2 failures). One failure was `test_datatable_assets_are_current`, expected until the editor step above. The other was `test_no_local_hides_a_class_member`, which found a local `Kept` hiding the class's constant; aa6ad86b5 renamed it, and that file then passed 14 of 14. After each merge of development, the test files that read what the merge changed were run, with ruff: after `d24b17a76` (540 test files) `1 failed, 9734 passed, 10 skipped`, the one failure the expected table check; after `427b6963a` (511) `1 failed, 9266 passed, 11 skipped`, the same expected failure; after `d0692e8f9` (332), past the window, `7284 passed, 7 skipped`. Ruff printed "All checks passed!" each time.
+
+**Not proved.** The order of the Quarry check before this rule: its test (`AQuarryOrderComesBeforeRetaliation`) passes, but no break was run, because one would mean moving code. The cap of 8 enemies in a minion's table: no test fills one. **Nobody has played it.**
 
 ---
 

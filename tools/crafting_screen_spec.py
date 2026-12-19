@@ -93,6 +93,13 @@ TAB_GAP = 8
 TAB_PADDING_X, TAB_PADDING_Y = 18, 6
 TAB_UNDERLINE = 2
 COLUMN_WIDTHS = (380, 560)  # the pieces and the card; the actions take the rest
+# THE LEARNED TAB'S TWO RIGHT COLUMNS: its affix list in the card's place at 696 and its enchantment list at 560. THE
+# OWNER NAMED THE NARROW AFFIX LIST ON 2026-12-18, which outranks `5_learned.png`'s 560 for the affix list: at 560 the
+# longest affix names wrapped beside their pips. 380 + 28 + 696 + 28 + 560 is the panel's inside width, 1692. The C++
+# holds the same numbers (`CataclysmCraftingLook.h`), and `test_the_learned_tab_lists_each_affix_on_one_line.py` checks
+# both and that every affix name fits on one line at 696.
+LEARNED_CARD_COLUMN_WIDTH = 696
+LEARNED_ACTIONS_COLUMN_WIDTH = 560
 COLUMN_GAP = 28
 COLUMN_RULE = 1
 COLUMN_PADDING_TOP = 14
@@ -133,6 +140,14 @@ TOP_ROW_HEIGHT = 43
 CLOSE_PADDING_X, CLOSE_PADDING_Y = 16, 4
 # The grey notes under the list and under the right column's lines, and the hint over the buttons (`.quiet`).
 QUIET_PADDING_X, QUIET_PADDING_Y = 10, 8
+# THE RIGHT INSET OF EVERY SCROLLING LIST, the forge's and the merchant's: every row's words end this far before the
+# scroll bar. Ruled by the coordinating session on 2026-12-18 after the owner's capture of the Learned tab, whose note
+# ended six pixels before the bar and read as cut. A piece and an action row take it INSIDE their ground, after their
+# own padding, so a chosen row's ground still reaches the bar (ruled the same day, after run 4's comparison found the
+# chosen piece's ground 24 px narrower); the card, the lines, the headings and the grey notes, which have no ground,
+# take it on their slot. The C++ sets the same padding on every refresh (`CataclysmCraftingLook::ScrollTextInsetPx`),
+# so it holds before the Blueprints are generated again.
+SCROLL_TEXT_INSET = 24
 # A rarity chance (`.odds .row`) and the Sell tab's sum (`.sum`), with the sum's margin over its rule.
 ODDS_PADDING_Y = 4
 SUM_PADDING_Y = 8
@@ -169,7 +184,23 @@ FONT_PX = {
     "quiet": 14,
     "odds": 15,
     "sum_price": 18,
+    # The progressive views' head (`.crumb .what`, `.crumb .back`, `.facts`), the owner's of 2026-12-18.
+    "view_title": 18,
+    "back": 15,
+    "facts": 14,
 }
+
+# THE PROGRESSIVE VIEWS (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`, `9_jeweler_socket.png`). The
+# actions column's head: the title and Back on one line (`.crumb`, 6 px under it), Back's padding (`.crumb .back`,
+# 5 px by 16 px, the plain button's face and frame), and the facts line under it (`.facts`, 8 px under it).
+VIEW_HEAD_MARGIN_BOTTOM = 6
+BACK_PADDING = (16, 5)
+FACTS_MARGIN_BOTTOM = 8
+# A pressable card line (`.part`): the arrow 8 px after the note (`.part .arrow`), and the selected line's ground and
+# 1 px outline in the ink, 6 px in from each side (`.part.picked`).
+CARD_ROW_ARROW_GAP = 8
+CARD_ROW_FRAME = 1
+CARD_ROW_PICKED_PADDING_X = 6
 
 # A HEADING'S LETTER SPACING, `.head`'s 1px at 13px, in the thousandths of an em Slate counts in.
 HEADING_LETTER_SPACING = round(1000 * 1 / 13)

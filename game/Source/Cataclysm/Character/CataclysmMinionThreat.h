@@ -25,8 +25,10 @@ struct CATACLYSM_API FCataclysmThreat
 };
 
 /**
- * ONE PLAYER'S THREAT TABLE: each enemy that has acted against the player or the player's minions, with its two threat
- * values. The minion threat design, `docs/Proposal_Minion_Threat.md`, ruled by the owner on 2026-12-09.
+ * ONE THREAT TABLE: each enemy that has acted against its holder, with its two threat values. The minion threat design,
+ * `docs/Proposal_Minion_Threat.md`, ruled by the owner on 2026-12-09. Since 2026-12-18 a player's table holds only
+ * threat against the player and each minion's own table only threat against that minion; one table may still hold both,
+ * as a test's does.
  *
  * FADING IS WORKED OUT WHEN A VALUE IS READ. Each entry keeps the moment it last changed, and a value read later is
  * halved for every `HalfLifeSeconds` since then, so nothing runs between reads.
@@ -36,6 +38,12 @@ struct CATACLYSM_API FCataclysmThreat
  */
 struct CATACLYSM_API FCataclysmThreatTable
 {
+	/** A table keeping up to `UCataclysmMinionThreat::Kept` entries. */
+	FCataclysmThreatTable();
+
+	/** The most entries this table keeps: `UCataclysmMinionThreat::Kept` for a player's, `MinionKept` for a minion's. */
+	int32 Capacity;
+
 	/** Adds `Amount` to `Enemy`'s value against `Against`, after fading what it held to `Now`. */
 	void Add(AActor* Enemy, ECataclysmThreatAgainst Against, float Amount, double Now);
 
@@ -51,6 +59,13 @@ struct CATACLYSM_API FCataclysmThreatTable
 	 * against the minions and R is `RestWeight`, which pulls D toward 0 when little is happening.
 	 */
 	float Lean(double Now) const;
+
+	/**
+	 * THE LEAN OF ONE MINION, since 2026-12-18: P is `PlayerTable`'s total against the player, shared by every minion the
+	 * player commands, and M is `MinionTable`'s total against the minion, that minion's own. Either may be null, which
+	 * counts as nought. `Lean` is this with one table passed as both.
+	 */
+	static float LeanOf(const FCataclysmThreatTable* PlayerTable, const FCataclysmThreatTable* MinionTable, double Now);
 
 	/**
 	 * Up to `Count` living entries with the most total threat at `Now`, most first, each with its two values. What a
@@ -93,8 +108,10 @@ private:
  * A DAMAGE OVER TIME TICK IS NOT A BLOW HERE, nor is damage converted to bleed, which names nobody. A poison ticking
  * eight times a second would otherwise weigh eight blows a second, against the design's ordering of deeds.
  *
- * ONLY A PLAYER HAS A TABLE. An enemy summoner's creatures are not the player's, and a deployed machine is not a
- * minion, so a blow on either changes nothing here.
+ * A PLAYER'S TABLE AND EACH OF ITS MINIONS' OWN, since the owner's request of 2026-12-18 (`MinionTableOf`): a deed
+ * against the player goes in the player's table, which every minion the player commands reads; a deed against a minion
+ * or thrall goes in that one's own table, which no other minion reads. An enemy summoner's creatures are not the
+ * player's, and a deployed machine is not a minion, so a deed against either changes nothing here.
  */
 UCLASS()
 class CATACLYSM_API UCataclysmMinionThreat : public UTickableWorldSubsystem
@@ -114,8 +131,13 @@ public:
 	static constexpr float RestWeight = 5.0f;
 	/** An entry whose two values have both faded below this is dropped. */
 	static constexpr float DropBelow = 0.1f;
-	/** The most entries one table keeps; past it, the lowest total goes. */
+	/** The most entries one player's table keeps; past it, the lowest total goes. */
 	static constexpr int32 Kept = 32;
+	/**
+	 * The most entries one minion's own table keeps (2026-12-18, approved by the coordinating session): few enemies
+	 * strike one minion at a time.
+	 */
+	static constexpr int32 MinionKept = 8;
 	/** How often the nearness pass runs, in seconds: four times a second. */
 	static constexpr float NearnessPassSeconds = 0.25f;
 	/**
@@ -136,6 +158,31 @@ public:
 	static constexpr float Stickiness = 1.25f;
 	/** The most table entries one minion's choice scores. Slice M2. */
 	static constexpr int32 Scored = 16;
+
+	/**
+	 * AN ENEMY THAT HITS THE PLAYER BECOMES THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING.
+	 * The owner, 2026-12-18: "if an enemy hits you they instantly come back to kill it", ruled by the coordinating session
+	 * the same day. How long an enemy's last blow on the player keeps it the minions' target. A blow counts landed, blocked or
+	 * evaded, as the table counts it; a tick of damage over time does not.
+	 */
+	static constexpr float RetaliationSeconds = 4.0f;
+
+	/** The same, for a player holding Guard the Master (`DoubleThreatStat`), which the ruling lengthens to 8 seconds. */
+	static constexpr float GuardTheMasterRetaliationSeconds = 8.0f;
+
+	/** What each switch of the minions' retaliation target writes to the log, so a play log can be measured. */
+	static const TCHAR* RetaliationLogPrefix;
+
+	/**
+	 * The enemy every minion `Player` commands attacks because it hit `Player`, or null. ONE AT A TIME: the enemy taken
+	 * stays the target while it lives, is within the leash's break distance of the player and has hit the player within
+	 * `RetaliationSecondsFor`. When it dies or goes quiet, the enemy other than it that hit the player most recently takes
+	 * over, if that blow is within the window too. Writes a `RetaliationLogPrefix` line at each switch.
+	 */
+	AActor* RetaliationTargetFor(const AActor* Player);
+
+	/** `RetaliationSeconds`, or `GuardTheMasterRetaliationSeconds` for a player holding Guard the Master. */
+	static float RetaliationSecondsFor(const AActor* Player);
 
 	/** This world's tables, or null in a world that has no subsystems. */
 	static UCataclysmMinionThreat* In(const UWorld* World);
@@ -160,6 +207,30 @@ public:
 	float LeanFor(const AActor* Player) const;
 
 	/**
+	 * `Minion`'s own table: each enemy's threat against that minion alone, or null when nothing has acted against it.
+	 * EACH MINION OR THRALL HAS ITS OWN, since the owner's request of 2026-12-18: "each individual minion should have it's
+	 * own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the
+	 * one minion getting attacked". A minion summoned later starts with none.
+	 */
+	const FCataclysmThreatTable* MinionTableOf(const AActor* Minion) const;
+
+	/** `Enemy`'s threat against `Minion` in `Minion`'s own table now; `AgainstPlayer` is always nought. */
+	FCataclysmThreat MinionThreatOf(const AActor* Minion, const AActor* Enemy) const;
+
+	/** What `Minion`'s choice reads of `Enemy`: against `Player` from the player's table, against it from its own. */
+	FCataclysmThreat ThreatFor(const AActor* Player, const AActor* Minion, const AActor* Enemy) const;
+
+	/** `Minion`'s lean now: `FCataclysmThreatTable::LeanOf` of `Player`'s table and `Minion`'s own. */
+	float LeanFor(const AActor* Player, const AActor* Minion) const;
+
+	/**
+	 * The enemies `Minion`'s choice scores: the strongest `Scored` of `Player`'s table and the strongest `MinionKept` of
+	 * `Minion`'s own, each once, with the two values `ThreatFor` gives. No other minion's table is read: no minion
+	 * defends another (the coordinating session, 2026-12-18).
+	 */
+	void StrongestFor(const AActor* Player, const AActor* Minion, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const;
+
+	/**
 	 * THE NEARNESS PASS: every enemy within `NearPlayerMetres` of each player gains `NearPlayerPerSecond` times
 	 * `Seconds` against that player. `Tick` runs it every `NearnessPassSeconds`; public so a test can run it once.
 	 */
@@ -173,20 +244,59 @@ public:
 	static AActor* PlayerSideOf(const AActor* Target, ECataclysmThreatAgainst& OutAgainst);
 
 	/** Forgets every table. For tests. */
-	void ForgetAllForTest() { Tables.Reset(); }
+	void ForgetAllForTest()
+	{
+		Tables.Reset();
+		MinionTables.Reset();
+		Retaliations.Reset();
+	}
+
+	/**
+	 * Forgets which enemies hit each player, and keeps the threat tables. For a test of the threat scale, which
+	 * `RetaliationTargetFor` comes before: without it, any blow on the player decides the minion's choice by itself.
+	 */
+	void ForgetRetaliationsForTest() { Retaliations.Reset(); }
 
 	//~ UTickableWorldSubsystem
 	virtual void Tick(float DeltaTime) override;
 	virtual TStatId GetStatId() const override;
 
 private:
-	/** Adds a deed's threat to the right table, if `Target` is on a player's side and `Attacker` is hostile to it. */
-	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion);
+	/**
+	 * Adds a deed's threat to the right table, if `Target` is on a player's side and `Attacker` is hostile to it: a deed
+	 * against the player to the player's table, a deed against a minion or thrall to that one's own table.
+	 */
+	void Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion, bool bIsABlow);
 
 	double Now() const;
 
+	/** Each player's table, by player: threat against the player only, since 2026-12-18. */
 	TMap<TWeakObjectPtr<AActor>, FCataclysmThreatTable> Tables;
+
+	/** Each minion's or thrall's own table, by minion: threat against that minion only. Dropped when it dies. */
+	TMap<TWeakObjectPtr<AActor>, FCataclysmThreatTable> MinionTables;
 
 	/** Seconds gathered toward the next nearness pass. */
 	float SinceNearnessPass = 0.0f;
+
+	/** One player's record for `RetaliationTargetFor`. */
+	struct FRetaliation
+	{
+		/** The enemy the minions take, and when it last hit the player. */
+		TWeakObjectPtr<AActor> Target;
+		double TargetHitSeconds = 0.0;
+
+		/** The enemy other than `Target` that hit the player most recently, and when. */
+		TWeakObjectPtr<AActor> Latest;
+		double LatestHitSeconds = 0.0;
+	};
+
+	/** Each player's retaliation record, by player. */
+	TMap<TWeakObjectPtr<AActor>, FRetaliation> Retaliations;
+
+	/** `Who` when it is alive, hit `Player` within the window at `HitSeconds`, and stands within reach; else null. */
+	AActor* StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds, const AActor* Player) const;
+
+	/** Make `Enemy` the minions' target for `Record`, and write the `RetaliationLogPrefix` line. */
+	void TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds, const AActor* Player) const;
 };
