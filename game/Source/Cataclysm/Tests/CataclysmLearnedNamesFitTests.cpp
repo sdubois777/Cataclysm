@@ -288,6 +288,13 @@ namespace CataclysmLearnedNamesFitTest
 	 * (`PieceGround`, `RowGround`) has no right padding between it and the scroll bar, so a chosen row's ground keeps the
 	 * list's whole width and the inset is taken inside it. Run 4's mock comparison found the chosen piece's ground 24 px
 	 * narrower while the pieces' list carried the inset on its slot. Returns how many grounds were checked.
+	 *
+	 * THE SCOPE, ruled 2026-12-18 for forge PR 1b: a scrolling list whose rows are the list itself (pieces, action rows)
+	 * has its highlights reach the scroll bar; lines inside a framed card keep the card's gap on `CardFrame`, as mock 8
+	 * draws them. So a card line's ground, `CardRowGround` in `WBP_CraftCardRow`, is NOT checked here: it is found by
+	 * neither name looked for, and a row with neither is skipped, so even this pointed at `CardScroll` would check no
+	 * card line. The card line's highlight is measured instead against mock 8 by `tools/compare_crafting_mocks.py`
+	 * (`--screen progressive`): inside the card's frame, 20 px short of it.
 	 */
 	int32 LearnedFitCheckGrounds(FAutomationTestBase& Test, UUserWidget* Screen, const TCHAR* Where,
 								 const TCHAR* ScrollName)
@@ -618,6 +625,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedNamesFitInsetTest,
  * (`LearnedFitCheckGrounds`): the inset is taken
  * inside the ground, so a chosen piece's ground keeps the list's whole width. Ruled after run 4's mock comparison found
  * the chosen piece's ground 24 px narrower while the pieces' list carried the inset on its slot.
+ *
+ * THE RULE, AS RULED 2026-12-18 FOR FORGE PR 1b: a scrolling list whose rows are the list itself (pieces, action rows)
+ * has its highlights reach the scroll bar; lines inside a framed card keep the card's gap on `CardFrame`, as mock 8
+ * draws them. So the card's picked line is not checked against the bar here; its highlight's place inside the frame is
+ * measured against mock 8 by `tools/compare_crafting_mocks.py --screen progressive`.
  */
 bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 {
