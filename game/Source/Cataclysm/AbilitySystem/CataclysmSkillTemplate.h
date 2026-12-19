@@ -1605,7 +1605,15 @@ public:
 	 *         does anything with it
 	 */
 	static int32 NoteBlowLanded(AActor* Attacker, AActor* Target,
-								const FVector& Where, bool bFromBehind = false, bool bCritical = false);
+								const FVector& Where, bool bFromBehind = false, bool bCritical = false,
+								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0);
+
+	/**
+	 * The targets of the blow `HitTargets` is dealing now, for the length of that call, else null: what one blow of a
+	 * use strikes together, which Martyr's Ember's echo counts struck before the first of them spends
+	 * (`UCataclysmSelfBuffSkill::StoreSpendStrikesNearestOtherMetresStat`, DEM-FST-P-3, 2026-12-19).
+	 */
+	const TArray<AActor*>* TargetsBeingStruck = nullptr;
 
 	/**
 	 * Tell this character's running buffs that one of its blows was a critical strike, once that blow is wholly
@@ -2822,6 +2830,13 @@ protected:
 	 * @param SizeFraction  what share of the row's size a round kind's radius is: 1 but for a crack, which is narrower
 	 */
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
+
+	/**
+	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the
+	 * World's bowls (`UCataclysmStrikeSkill::SlamOpensBowlsInALineStat`), which count as ONE area (ruled 2026-12-19).
+	 * Empty for every other use, so every earlier terrain ends as before. Filled and emptied by the use that keeps them.
+	 */
+	TArray<TWeakObjectPtr<AActor>> TerrainKeptByThisUse;
 
 	/**
 	 * Take the health this cast costs, and generate Fervour from it.
