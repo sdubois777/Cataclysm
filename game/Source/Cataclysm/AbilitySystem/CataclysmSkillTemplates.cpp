@@ -985,6 +985,82 @@ void UCataclysmStrikeSkill::CarryTheUserTowardTheNearest(float Cm)
 		   *GetNameSafe(Nearest));
 }
 
+const TCHAR* UCataclysmStrikeSkill::StrikeThrowsBeyondReachMetresStat = TEXT("strike_throws_beyond_reach_metres");
+
+float UCataclysmStrikeSkill::ThrowsBeyondReachCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Bladestorm's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(StrikeThrowsBeyondReachMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
+void UCataclysmStrikeSkill::ThrowABladeBeyondReach(float Cm, float Percent)
+{
+	// A NEW USE, A NEW RECORD: the first swing of a use is made with `SwingsMade` at nought, whichever way it began.
+	if (SwingsMade == 0)
+	{
+		BladesThrownThisUse.Reset();
+		ThrownAtThisUse.Reset();
+	}
+	AActor* Self = Avatar();
+	if (!Self || Cm <= 0.0f)
+	{
+		return;
+	}
+
+	// THE NEAREST LIVING ENEMY BEYOND THE SWING'S REACH AND WITHIN `Cm`, the search answering nearest first, that no
+	// blade of this use was thrown at -- unless the skill can shotgun, when every swing throws at the nearest.
+	const bool bShotguns = CanShotgun();
+	const FVector Here = Self->GetActorLocation();
+	const float ReachCm = ScaledRadiusCm();
+	AActor* Chosen = nullptr;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Here, Cm))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)
+			|| FVector::Dist2D(Enemy->GetActorLocation(), Here) <= ReachCm
+			|| (!bShotguns && ThrownAtThisUse.Contains(TWeakObjectPtr<AActor>(Enemy))))
+		{
+			continue;
+		}
+		Chosen = Enemy;
+		break;
+	}
+	if (!Chosen)
+	{
+		return;
+	}
+
+	FVector Along = Chosen->GetActorLocation() - Here;
+	Along.Z = 0.0f;
+	const float DistanceCm = Along.Size();
+	const FVector Toward = Along.GetSafeNormal();
+	if (Toward.IsNearlyZero())
+	{
+		return;
+	}
+	// THIS SKILL IS THE FIRING SKILL AND THE BLADE CARRIES ITS TAGS, as Parting Shot's bolts are loosed
+	// (`UCataclysmMovementSkill::LooseBoltsAt`): it is priced as the swing and lays what the swing lays.
+	ACataclysmProjectile* Blade = ACataclysmProjectile::Fire(
+		Self, Here, Here + Toward * (DistanceCm + BladeReachPastCm), ACataclysmProjectile::DefaultBodyRadiusCm,
+		BladeSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, Percent, SkillTags, Params.bBurns,
+		/*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, CritChancePercent, LastHealthCostPercentOfMaximum,
+		/*InFiringSkill=*/this);
+	if (!Blade)
+	{
+		return;
+	}
+	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a blade that never touches it strikes nobody.
+	Blade->StrikeOnly(Chosen);
+	Blade->bDetonatesWhenItStops = false;
+	BladesThrownThisUse.Add(Blade);
+	ThrownAtThisUse.Add(Chosen);
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw a blade at %s, %.0fcm away."), *SkillName, *GetNameSafe(Chosen),
+		   DistanceCm);
+}
+
 TArray<AActor*> UCataclysmStrikeSkill::EnemiesInLine(const UWorld* World, const AActor* Self, const FVector& Apex,
 													 const FVector& Aim, float ReachCm)
 {
@@ -1693,6 +1769,19 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	if (CarriedCm > 0.0f)
 	{
 		CarryTheUserTowardTheNearest(CarriedCm);
+	}
+
+	// AND A BLADE IS THROWN AT THE NEAREST ENEMY BEYOND THE SWING'S REACH, WHEN A ROW SAYS SO, every swing whether or
+	// not it struck (Bladestorm's skill enchantment, WAR-SW-U-1, 2026-12-18), for what this swing dealt. Not for a strike
+	// the ring or a minion deals, as the wave is not. See `StrikeThrowsBeyondReachMetresStat`.
+	const float BladeReachCm = (bStrikingForTheRing || bDealtByMinion) ? 0.0f : ThrowsBeyondReachCm();
+	if (BladeReachCm > ScaledRadiusCm())
+	{
+		const bool bScalesForTheBlade = !Params.ScalingSource.IsEmpty()
+			&& (Params.IncreasedDamagePer > 0.0f || Params.MoreDamagePer > 0.0f);
+		ThrowABladeBeyondReach(BladeReachCm, DamagePercent >= 0.0f
+				? DamagePercent
+				: ScaledDamagePercent(bScalesForTheBlade ? ScalingUnits(0, false) : 0.0f));
 	}
 
 	++SwingsMade;
@@ -9977,6 +10066,9 @@ void UCataclysmMovementSkill::BeginAdvance(const FVector& Start)
 	ArrivedAt = Start;
 	WalkStart = Start;
 	bDriftingBack = false;
+	bRebounded = false;
+	ReboundedAt = FVector::ZeroVector;
+	ReboundedAlong = FVector::ZeroVector;
 	TurnPoints.Reset();
 
 	// HOLLOW STEP: a walked Charge passes through enemies until the ability ends, however it ends (`EndAbility`). It
@@ -10234,6 +10326,24 @@ void UCataclysmMovementSkill::AdvanceOneStep()
 	// whichever way it went.
 	TurnTowardTheAim(After);
 
+	// AND A WALK THAT HAS HIT A WALL REBOUNDS OFF IT, WHEN A ROW SAYS SO, once a use (Bull Rush's skill enchantment,
+	// WAR-FST-M-3, 2026-12-18): world geometry just ahead, straight along the way it runs. BEFORE THE SEARCH, which
+	// still covers the ground this step walked; `StruckAlready` is kept. See `ChargeReboundsMetresStat`.
+	if (!bRebounded && !bDriftingBack && ReboundsCm() > 0.0f)
+	{
+		const ACharacter* Walker = Cast<ACharacter>(Self);
+		const float EdgeCm = Walker && Walker->GetCapsuleComponent()
+			? Walker->GetCapsuleComponent()->GetScaledCapsuleRadius()
+			: 50.0f;
+		FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(CataclysmChargeRebound), /*bTraceComplex=*/false, Self);
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByObjectType(Wall, After, After + Advance * (EdgeCm + ReboundWallWithinCm),
+													FCollisionObjectQueryParams(ECC_WorldStatic), Ignoring))
+		{
+			BeginRebound(After, Wall.ImpactNormal);
+		}
+	}
+
 	// "THROWING ASIDE AND SETTING ALIGHT EVERYTHING YOU PASS THROUGH." The line
 	// from where the last search ended to where the character is now, at the
 	// skill's own radius, so nothing between two searches is missed however far
@@ -10416,6 +10526,93 @@ void UCataclysmMovementSkill::FinishAdvance()
 
 	EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 			   GetCurrentActivationInfo(), true, false);
+}
+
+const TCHAR* UCataclysmMovementSkill::ChargeReboundsMetresStat = TEXT("charge_rebounds_metres");
+
+float UCataclysmMovementSkill::ReboundsCm() const
+{
+	// A WALKED CHARGE ONLY, as the drift back is: an instant charge has no walk to turn.
+	if (Params.MovementMode != ECataclysmMovementMode::Charge || Params.Duration <= 0.0f)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, WornRowStat(ChargeReboundsMetresStat)) * 100.0f;
+}
+
+bool UCataclysmMovementSkill::BeginRebound(const FVector& Here, const FVector& WallNormal)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float ReboundCm = ReboundsCm();
+	if (!Self || !World || SpeedCmPerSecond <= 0.0f || ReboundCm <= 0.0f || bRebounded)
+	{
+		return false;
+	}
+
+	// THE WAY IT RAN, REFLECTED ABOUT THE WALL'S FACE, ALONG THE GROUND. Straight back for a wall met square on, or for a
+	// face that is not upright enough to give a direction along the ground.
+	FVector Face = WallNormal;
+	Face.Z = 0.0f;
+	Face = Face.GetSafeNormal();
+	FVector Way = Face.IsNearlyZero() ? -Advance : Advance - 2.0f * FVector::DotProduct(Advance, Face) * Face;
+	Way.Z = 0.0f;
+	Way = Way.GetSafeNormal();
+	if (Way.IsNearlyZero())
+	{
+		Way = -Advance;
+	}
+
+	bRebounded = true;
+	ReboundedAt = Here;
+	ReboundedAlong = Way;
+	Advance = Way;
+	TurnDegreesLeft = 0.0f;
+	const float Seconds = ReboundCm / SpeedCmPerSecond;
+
+	// THE CORNER, so the ground the walk leaves follows it round, as a steered walk's turns do.
+	TurnPoints.Add(Here);
+
+	// WHAT THE WALK HAS STRUCK STAYS STRUCK, so the way back strikes only what it meets fresh -- unless the skill can
+	// shotgun (owner, 2026-12-05), when the way back is a second pass that may strike everything again.
+	if (CanShotgun())
+	{
+		StruckAlready.Reset();
+	}
+
+	if (Params.bUntargetable)
+	{
+		UCataclysmSkillEffects::ApplyUntargetable(Self, Self, Seconds);
+	}
+
+	// THE PUSH REPLACED, as the drift back replaces it, by one along the new way for the rebound's time.
+	if (const ACharacter* Walker = Cast<ACharacter>(Self))
+	{
+		if (UCharacterMovementComponent* Moves = Walker->GetCharacterMovement())
+		{
+			Moves->RemoveRootMotionSource(FName(TEXT("CataclysmAdvance")));
+		}
+	}
+	if (UAbilityTask_ApplyRootMotionConstantForce* Push =
+			UAbilityTask_ApplyRootMotionConstantForce::ApplyRootMotionConstantForce(
+				this, FName(TEXT("CataclysmAdvance")), Advance,
+				SpeedCmPerSecond, Seconds, /*bIsAdditive=*/false,
+				/*StrengthOverTime=*/nullptr,
+				ERootMotionFinishVelocityMode::SetVelocity,
+				/*SetVelocityOnFinish=*/FVector::ZeroVector,
+				/*ClampVelocityOnFinish=*/0.0f, /*bEnableGravity=*/false))
+	{
+		Push->ReadyForActivation();
+	}
+
+	// AND THE WALK ENDS WHEN THE REBOUND HAS RUN, as it would have ended at its own time; the steps run on.
+	World->GetTimerManager().SetTimer(
+		StopTimer, this, &UCataclysmMovementSkill::FinishAdvance,
+		Seconds, /*bLoop=*/false);
+
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' rebounded off a wall at %s along %s, %.0fcm over %.2fs."), *SkillName,
+		   *Here.ToCompactString(), *Way.ToCompactString(), ReboundCm, Seconds);
+	return true;
 }
 
 bool UCataclysmMovementSkill::BeginDriftBack()
@@ -10652,6 +10849,11 @@ ACataclysmMinion* UCataclysmDeployableSkill::DeployOne(const FString& InTypeName
 		// AND THIS SKILL'S ROW TAGS, which the stats naming one machine skill are asked with (Ballista's fan, 2026-12-10).
 		// The row's, not the effective ones a worn tag row may have changed, because rows match row tags.
 		Machine->SummoningSkillTags = bSkillTagsStamped ? StampedSkillTags : SkillTags;
+		// AND ITS RANGE AND ITSELF, for the bolt a row may give the machine (Effigy's skill enchantment, DTH-XB-S-2,
+		// 2026-12-18): how far it reaches, and the skill its bolts name. See
+		// `ACataclysmMinion::DeployableShootsWeaponPercentStat`.
+		Machine->PlacingSkillRangeCm = ScaledRangeCm();
+		Machine->PlacedBySkill = this;
 
 		// AND ITS BLOWS LAY THE ROW'S EFFECT, WHEN THE ROW STATES ONE, through the function a summon skill calls
 		// (`TeachTheRowsEffectsTo`). The Bolt Turret's sentence, "dealing damage and applying bleed on each hit", and its
@@ -11776,6 +11978,17 @@ void UCataclysmSummonSkill::ActivateAbility(
 	EndAbility(Handle, ActorInfo, ActivationInfo, true, false);
 }
 
+const TCHAR* UCataclysmSummonSkill::SummonRisesAtEnemiesPinSecondsStat = TEXT("summon_rises_at_enemies_pin_seconds");
+
+float UCataclysmSummonSkill::RisesAtEnemiesPinSeconds() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Shallow Graves' tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
 void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 {
 	AActor* Self = Avatar();
@@ -11790,11 +12003,50 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 	// (`summon_arrival_damage_percent`, DEM-STF-S-6).
 	StrikeAsItRises();
 
+	// AND WHEN A ROW SAYS SO, EACH RISES AT THE FEET OF THE NEXT ENEMY NEAREST THE POINT, and pins it (Shallow Graves'
+	// skill enchantment, DTH-GAX-S-3, 2026-12-18). The enemies are chosen once, before anything rises, nearest the point
+	// first; a minion with none left rises at the point. See `SummonRisesAtEnemiesPinSecondsStat`.
+	RoseAtEnemiesLastUse.Reset();
+	PinnedLastUse.Reset();
+	const float PinSeconds = RisesAtEnemiesPinSeconds();
+	TArray<AActor*> RiseAt;
+	if (PinSeconds > 0.0f)
+	{
+		for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, RiftLocation, RisesAtEnemiesWithinCm))
+		{
+			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
+			{
+				RiseAt.Add(Enemy);
+			}
+		}
+	}
+
 	int32 Raised = 0;
 	bool bNoRoom = false;
 	for (int32 Index = 0; Index < FMath::Max(1, Params.Count); ++Index)
 	{
-		if (SummonOne())
+		AActor* AtTheFeetOf = RiseAt.IsValidIndex(Index) ? RiseAt[Index] : nullptr;
+		bool bRose = false;
+		{
+			// THE POINT, FOR THIS ONE MINION ONLY: put back after, so the rest of the use still knows where it was aimed.
+			TGuardValue<FVector> RisesThere(RiftLocation,
+											AtTheFeetOf ? AtTheFeetOf->GetActorLocation() : RiftLocation);
+			bRose = SummonOne() != nullptr;
+		}
+		if (AtTheFeetOf)
+		{
+			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, AND THE CROWD CONTROL CHECKS THE ROOT
+			// AFTER A STAGGER MAKES BEFORE IT (`CataclysmSkillEffectsRootAfterStagger`): an enemy immune to a pin, or
+			// whose crowd control resistance takes the hold to nothing (Unyielding's 100), keeps its feet, as does one
+			// that cannot be rooted (`ApplyPin`). Ruled by the coordinating session 2026-12-18: no exception of this
+			// row's own. Whether or not the minion found room to rise, the grave opened under the enemy.
+			const bool bResists = UCataclysmSkillTemplate::IsImmuneTo(AtTheFeetOf, TEXT("Pin"))
+				|| UCataclysmSkillEffects::AfterCrowdControlResistance(AtTheFeetOf, PinSeconds) <= 0.0f;
+			const bool bPinned = !bResists && UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
+			RoseAtEnemiesLastUse.Add(AtTheFeetOf);
+			PinnedLastUse.Add(bPinned);
+		}
+		if (bRose)
 		{
 			++Raised;
 		}
@@ -12975,6 +13227,18 @@ void UCataclysmAuraSkill::EndAbility(
 // Debuff -- Subjugate
 // ==========================================================================
 
+const TCHAR* UCataclysmDebuffSkill::DebuffTiesToNearestMetresStat = TEXT("debuff_ties_to_nearest_metres");
+
+float UCataclysmDebuffSkill::TiesToNearestCm() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Entangle's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine
+		? FMath::Max(0.0f, Mine->StatForSkill(FName(DebuffTiesToNearestMetresStat), SkillTags, 0.0f)) * 100.0f
+		: 0.0f;
+}
+
 void UCataclysmDebuffSkill::ActivateAbility(
 	const FGameplayAbilitySpecHandle Handle,
 	const FGameplayAbilityActorInfo* ActorInfo,
@@ -13070,6 +13334,36 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		{
 			InRange.SetNum(Cap);
 		}
+
+		// AND EACH ENEMY TAKEN IS TIED TO THE NEAREST OTHER, WHEN A ROW SAYS SO, and that one is taken too (Entangle's
+		// skill enchantment, WAR-WHP-P-3, 2026-12-18). Gathered before anything is laid, so a tied enemy carries every
+		// effect the curse lays; bound after, below. See `DebuffTiesToNearestMetresStat`.
+		TiesBoundLastUse.Reset();
+		TArray<TPair<AActor*, AActor*>> Ties;
+		const float TieCm = TiesToNearestCm();
+		if (TieCm > 0.0f)
+		{
+			const int32 Taken = InRange.Num();
+			for (int32 Index = 0; Index < Taken; ++Index)
+			{
+				AActor* Held = InRange[Index];
+				if (!IsValid(Held))
+				{
+					continue;
+				}
+				// NEAREST FIRST, as the search answers; never one this use already took or tied.
+				for (AActor* Other :
+					 UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Caster, Held->GetActorLocation(), TieCm))
+				{
+					if (IsValid(Other) && Other != Held && !UCataclysmSkillEffects::IsDead(Other) && !InRange.Contains(Other))
+					{
+						Ties.Emplace(Held, Other);
+						InRange.Add(Other);
+						break;
+					}
+				}
+			}
+		}
 		const TArray<AActor*>& Targets = InRange;
 
 		// THE DURATION COMES FROM `EffectDuration` AND USED TO COME FROM
@@ -13120,6 +13414,21 @@ void UCataclysmDebuffSkill::ActivateAbility(
 			// it; this leaves it burning and lights the neighbours as well.
 			// Issue #1146 records the choice between the two.
 			SpreadsLit += SpreadFireAround(Target);
+		}
+
+		// AND THE TIES ARE BOUND, each for the curse's own time, with no burning line. See `DebuffTiesToNearestMetresStat`.
+		if (!Ties.IsEmpty())
+		{
+			const TArray<FGameplayTag> Named = NamedEffectTags();
+			const float TieSeconds = Named.IsEmpty() ? 0.0f : AppliedEffectSeconds(Named[0]);
+			for (const TPair<AActor*, AActor*>& Tie : Ties)
+			{
+				if (ACataclysmTether* Bound = ACataclysmTether::Bind(Caster, {Tie.Key, Tie.Value}, TieCm, TieSeconds,
+																	 /*LineHalfWidthCm=*/0.0f, /*BoundBy=*/this))
+				{
+					TiesBoundLastUse.Add(Bound);
+				}
+			}
 		}
 
 		// A Support slot deals no damage by design, so this only lands a hit for
