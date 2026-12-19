@@ -140,7 +140,10 @@ def test_every_bound_widget_of_a_piece_and_a_card_line_is_added_by_its_generator
                                   # Crafting screen slice 2b: an action row.
                                   (("CataclysmChoiceButton.h", "CataclysmCraftActionRow.h"), "make_craft_action_row",
                                    {"ChoiceButton", "ChoiceLabel", "MaterialLabel", "GoldLabel", "DaysLabel",
-                                    "ReasonLabel", "RowGround"})):
+                                    "ReasonLabel", "RowGround"}),
+                                  # The progressive views (the owner, 2026-12-18): a pressable card line.
+                                  (("CataclysmChoiceButton.h", "CataclysmCraftCardRow.h"), "make_craft_card_row",
+                                   {"ChoiceButton", "ChoiceLabel", "NoteLabel", "ArrowLabel", "CardRowGround"})):
         bound = bound_names(*headers)
         assert floor <= set(bound), f"Read {bound} from {headers}; expected at least {sorted(floor)}."
         added = widgets_made_by(function(maker))
@@ -157,12 +160,14 @@ def test_the_c_plus_plus_opens_the_assets_the_generator_makes() -> None:
                                (widget, tab, "CataclysmForgeWidget.h"),
                                (widget, constant("PIECE_ASSET"), "CataclysmForgeWidget.h"),
                                (widget, constant("LINE_ASSET"), "CataclysmForgeWidget.h"),
-                               (widget, constant("ACTION_ROW_ASSET"), "CataclysmForgeWidget.h")):
+                               (widget, constant("ACTION_ROW_ASSET"), "CataclysmForgeWidget.h"),
+                               (widget, constant("CARD_ROW_ASSET"), "CataclysmForgeWidget.h")):
         path = f"/Game/Interface/{asset}.{asset}_C"
         assert text.count(path) == 1, f"{where} names {path} {text.count(path)} times; it must name it once."
     for constant_name, header in (("SCREEN_PARENT", "CataclysmForgeWidget.h"), ("TAB_PARENT", "CataclysmCraftTab.h"),
                                   ("PIECE_PARENT", "CataclysmCraftPiece.h"), ("LINE_PARENT", "CataclysmCraftLine.h"),
-                                  ("ACTION_ROW_PARENT", "CataclysmCraftActionRow.h")):
+                                  ("ACTION_ROW_PARENT", "CataclysmCraftActionRow.h"),
+                                  ("CARD_ROW_PARENT", "CataclysmCraftCardRow.h")):
         parent = constant(constant_name)
         assert f"class CATACLYSM_API U{parent} : public " in (INTERFACE / header).read_text(encoding="utf-8"), (
             f"{constant_name} is {parent!r}, but {header} does not declare U{parent}.")
@@ -173,7 +178,7 @@ def test_main_makes_the_tab_before_the_screen_and_retires_the_old_one() -> None:
     assert "make_craft_tab" in calls and "make_crafting_screen" in calls, f"main() calls {calls}."
     assert calls.index("make_craft_tab") < calls.index("make_crafting_screen"), (
         "main() makes the screen before its tab, so the screen's TabClass would point at nothing on a first run.")
-    for maker in ("make_craft_piece", "make_craft_line", "make_craft_action_row"):
+    for maker in ("make_craft_piece", "make_craft_line", "make_craft_action_row", "make_craft_card_row"):
         assert maker in calls and calls.index(maker) < calls.index("make_crafting_screen"), (
             f"main() must call {maker}() before make_crafting_screen(), which names the asset it makes.")
     assert "delete_if_present" in calls and constant("RETIRED_ASSET") == "WBP_Forge", (

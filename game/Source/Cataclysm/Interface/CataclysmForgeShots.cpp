@@ -27,7 +27,9 @@
  * by the forge's mock comparison of 2026-12-18: so the crafting screen can be photographed at 1920 by 1080 with nobody at
  * the keyboard. That many seconds after the command it puts in the player's bag a CARRIED helm that fills every row of
  * the Dismantle tab -- three affixes (flat evasion at tier 2, flat armour at tier 4, flat retaliation at tier 3), one
- * enchantment and a socket holding a gem -- and four +1 upgrade stones; it teaches the character flat evasion at tier 1
+ * enchantment, a Defense socket holding a gem and an empty Utility socket, for the Jeweler's socket view -- four +1
+ * upgrade stones and one Of Maiming gem (Superb), a Utility gem for that socket; and a CARRIED sword with War and Death,
+ * for the Enchanter's damage-type list, which a helm does not offer. It teaches the character flat evasion at tier 1
  * and flat armour at tier 5, so IT TEACHES reads a rise, a known tier and, for retaliation, a new one, and flat energy
  * shield regeneration and increased agility, two the helm can take, for the add-an-affix list. THE LEARNING IS REAL, as
  * the gold below is: `UCataclysmGameInstance::LearnAffixTierFor` raises the playing character's record (its own if Solo
@@ -38,26 +40,41 @@
  *   2. the Enchanter, 3. the Jeweler, 4. the Dismantle tab, 5. the Learned tab with the Weapon slot chosen (the longest
  *      affix names), or Ring where Weapon is not listed;
  *   6. the Forge tab with the "Add a learned affix..." list open;
- *   7. the merchant's screen, after the forge's is closed (`ACataclysmPlayerController::ToggleMerchant`, which opens
+ *   THE PROGRESSIVE VIEWS (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`, `9_jeweler_socket.png`):
+ *   7. the Forge tab's opening view, the list closed by the tab's press, its upgrade pressed once as the mock draws it;
+ *   8. the Forge tab with the helm's first affix selected on the card, its raise tier pressed once;
+ *   9. the Jeweler with the helm's empty socket, the second, selected, its first gem pressed once;
+ *   10. the Enchanter with the sword chosen and its "Add a damage type you choose..." list open;
+ *   11. the merchant's screen, after the forge's is closed (`ACataclysmPlayerController::ToggleMerchant`, which opens
  *      wherever the empire map opens, so no town or placed merchant is needed), on Sell with its first piece chosen.
  *      Only Sell: `Cataclysm.MerchantShots` captures all three of the merchant's tabs.
- * Captures 1 to 6 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
+ * Captures 1 to 10 each write a "FORGE SHOT n" line saying the tab, its rows, how many are greyed and the confirm's and
  * the message's words; 4 adds a "FORGE SHOT 4 DISMANTLE" line with the view's lines, 5 a "FORGE SHOT 5 LEARNED" line
- * with the slot chosen, and 6 a "FORGE SHOT 6 ADD LIST" line counting its rows; 7 writes a "MERCHANT SHOT 7" line in
- * `Cataclysm.MerchantShots`' words. THE STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
+ * with the slot chosen, 6 a "FORGE SHOT 6 ADD LIST" line counting its rows, 7 to 9 a "FORGE SHOT n VIEW" line with the
+ * actions column's head and the part selected, and 10 a "FORGE SHOT 10 TYPE LIST" line; 11 writes a "MERCHANT SHOT 11"
+ * line in `Cataclysm.MerchantShots`' words. THE STEPS AFTER THE OPENING RUN ON THE ENGINE'S REAL-TIME TICKER, not on world
  * timers: the forge's screen pauses the game (`ACataclysmPlayerController::IsAFullScreenOpen`), and a world timer does
  * not run while it is paused, which is why the first window's captures never came. It has no automated test: it is a
  * camera, and its captures are its check. A NAMED NAMESPACE: the module is a unity build.
  */
 namespace CataclysmForgeShots
 {
-	/** The shots after the five tabs': the add-an-affix list, then the merchant. */
+	/** The shots after the five tabs': the add-an-affix list, the progressive views, then the merchant. */
 	constexpr int32 AddListShot = 6;
-	constexpr int32 MerchantShot = 7;
+	constexpr int32 OpeningViewShot = 7;
+	constexpr int32 AffixViewShot = 8;
+	constexpr int32 SocketViewShot = 9;
+	constexpr int32 TypeListShot = 10;
+	constexpr int32 MerchantShot = 11;
+
+	/** The helm's and the sword's cells in the bag, set when they are put there. */
+	int32 HelmCell = INDEX_NONE;
+	int32 SwordCell = INDEX_NONE;
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex);
 	void Capture(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
 	void ShowAddList(TWeakObjectPtr<UWorld> WeakWorld);
+	void ShowView(TWeakObjectPtr<UWorld> WeakWorld, int32 Number);
 	void OpenMerchant(TWeakObjectPtr<UWorld> WeakWorld);
 	void CaptureMerchant(TWeakObjectPtr<UWorld> WeakWorld);
 
@@ -121,8 +138,21 @@ namespace CataclysmForgeShots
 		Socket.Type = ECataclysmSocketType::Defense;
 		Socket.Gem = FName(TEXT("Gem_Of_Life"));
 		Socket.GemRarity = ECataclysmRarity::Superb;
+		// AND AN EMPTY UTILITY SOCKET, the helm's second and last, with a Utility gem carried to put in it: the Jeweler's
+		// socket view (`9_jeweler_socket.png`). The mock's "Of Haste" is no gem of the game; Of Urgency is a Utility gem.
+		Helm.Sockets.AddDefaulted_GetRef().Type = ECataclysmSocketType::Utility;
+		Bag->AddGems(FName(TEXT("Gem_Of_Urgency")), ECataclysmRarity::Superb, 1);
 		const int32 Cell = Bag->AddItem(Helm);
+		HelmCell = Cell;
 		Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
+		// A SWORD WITH WAR AND DEATH, the damage-type tests' weapon, for the Enchanter's damage-type list: a helm is
+		// offered no damage-type craft.
+		FCataclysmItem Sword;
+		Sword.Base = FName(TEXT("Weapon_Sword"));
+		Sword.GearLevel = 3;
+		Sword.Residue = 40.0f;
+		Sword.DamageTypes = {FName(TEXT("War")), FName(TEXT("Death"))};
+		SwordCell = Bag->AddItem(Sword);
 		// THE MOCKS' GOLD, so the gold at the top right reads like theirs and the upgrade can be paid for.
 		bool bIntoTheCharacter = false;
 		UCataclysmGameInstance::AddGoldFor(World, 48250, bIntoTheCharacter);
@@ -165,8 +195,16 @@ namespace CataclysmForgeShots
 		}
 		After(1.0f + 2.0f * Count, [WeakWorld]() { ShowAddList(WeakWorld); });
 		After(2.0f + 2.0f * Count, [WeakWorld]() { Capture(WeakWorld, AddListShot); });
-		After(3.0f + 2.0f * Count, [WeakWorld]() { OpenMerchant(WeakWorld); });
-		After(4.0f + 2.0f * Count, [WeakWorld]() { CaptureMerchant(WeakWorld); });
+		// THE PROGRESSIVE VIEWS, shots 7 to 10, each shown and captured as the tabs are.
+		for (int32 Number = OpeningViewShot; Number <= TypeListShot; ++Number)
+		{
+			const float At = 2.0f * (Count + 1 + Number - OpeningViewShot);
+			After(1.0f + At, [WeakWorld, Number]() { ShowView(WeakWorld, Number); });
+			After(2.0f + At, [WeakWorld, Number]() { Capture(WeakWorld, Number); });
+		}
+		const float MerchantAt = 2.0f * (Count + 1 + TypeListShot - OpeningViewShot + 1);
+		After(1.0f + MerchantAt, [WeakWorld]() { OpenMerchant(WeakWorld); });
+		After(2.0f + MerchantAt, [WeakWorld]() { CaptureMerchant(WeakWorld); });
 	}
 
 	void Show(TWeakObjectPtr<UWorld> WeakWorld, int32 TabIndex)
@@ -203,6 +241,57 @@ namespace CataclysmForgeShots
 		}
 		Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
 		Screen->ClickAddAffixRowForTests();
+	}
+
+	void ShowView(TWeakObjectPtr<UWorld> WeakWorld, int32 Number)
+	{
+		UCataclysmForgeWidget* Screen = ScreenIn(WeakWorld.Get());
+		if (!Screen)
+		{
+			return;
+		}
+		// THE PIECE FOR THE SHOT, chosen afresh, which opens it on its opening view: the sword for the Enchanter's list,
+		// the helm for the rest.
+		const int32 Cell = Number == TypeListShot ? SwordCell : HelmCell;
+		Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
+		if (Number == OpeningViewShot)
+		{
+			Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+			Screen->ClickUpgradeForTests();
+		}
+		else if (Number == AffixViewShot)
+		{
+			Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+			Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardAffixButtonNameFor(0));
+			// ITS RAISE TIER PRESSED ONCE, as `8_forge_affix.png` draws it; a refusal is shown instead where it is refused.
+			for (const FCataclysmForgeAffixAction& Action : Screen->AffixActionsShown())
+			{
+				if (Action.Affix == 0 && Action.Craft == ECataclysmForgeAffixCraft::UpgradeTier)
+				{
+					Screen->ClickActionForTests(Action.ButtonName);
+					break;
+				}
+			}
+		}
+		else if (Number == SocketViewShot)
+		{
+			Screen->SelectTabForTests(ECataclysmCraftTab::Jeweler);
+			Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardSocketButtonNameFor(1));
+			// ITS FIRST GEM PRESSED ONCE, as `9_jeweler_socket.png` draws it.
+			for (const FCataclysmForgeSocketAction& Action : Screen->SocketActionsShown())
+			{
+				if (Action.Socket == 1 && !Action.bUnsocket)
+				{
+					Screen->ClickActionForTests(Action.ButtonName);
+					break;
+				}
+			}
+		}
+		else if (Number == TypeListShot)
+		{
+			Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+			Screen->ClickActionForTests(UCataclysmForgeLayout::InfuseChosenTypeButtonName());
+		}
 	}
 
 	void Capture(TWeakObjectPtr<UWorld> WeakWorld, int32 Number)
@@ -253,6 +342,23 @@ namespace CataclysmForgeShots
 				   TEXT("FORGE SHOT %d ADD LIST: open %s, %d affixes, %d choosable, %d unlearned, %d refused"), Number,
 				   Screen->IsAddAffixListOpen() ? TEXT("yes") : TEXT("no"), Screen->AddAffixChoicesShown().Num(),
 				   Choosable, Unlearned, Screen->AddAffixChoicesShown().Num() - Choosable - Unlearned);
+		}
+		else if (Number >= OpeningViewShot && Number <= SocketViewShot)
+		{
+			UE_LOG(LogCataclysm, Log,
+				   TEXT("FORGE SHOT %d VIEW: title '%s', back %s, note '%s', affix %d, socket %d; card note '%s'"), Number,
+				   *Screen->ViewTitleText(), Screen->IsViewBackOffered() ? TEXT("yes") : TEXT("no"), *Screen->ViewNoteText(),
+				   Screen->SelectedAffixForTests(), Screen->SelectedSocketForTests(), *Screen->CardNoteText());
+		}
+		else if (Number == TypeListShot)
+		{
+			TArray<FString> Types;
+			for (const FName& Type : Screen->DamageTypeChoicesShown())
+			{
+				Types.Add(Type.ToString());
+			}
+			UE_LOG(LogCataclysm, Log, TEXT("FORGE SHOT %d TYPE LIST: open %s, %d types: %s"), Number,
+				   Screen->IsDamageTypeListOpen() ? TEXT("yes") : TEXT("no"), Types.Num(), *FString::Join(Types, TEXT(", ")));
 		}
 	}
 
@@ -307,9 +413,10 @@ namespace CataclysmForgeShots
 
 static FAutoConsoleCommandWithWorldArgsAndOutputDevice GCataclysmForgeShotsCommand(
 	TEXT("Cataclysm.ForgeShots"),
-	TEXT("DEVELOPMENT ONLY. That many seconds later, put a helm and upgrade stones in the bag, teach four affixes, open the "
-		 "forge's screen, then show and capture each of its tabs two seconds apart, the add-an-affix list, and the "
-		 "merchant's screen: Cataclysm.ForgeShots 8. Each capture logs a FORGE SHOT or MERCHANT SHOT line."),
+	TEXT("DEVELOPMENT ONLY. That many seconds later, put a helm, a sword, a gem and upgrade stones in the bag, teach four "
+		 "affixes, open the forge's screen, then show and capture each of its tabs two seconds apart, the add-an-affix "
+		 "list, the Forge's opening and affix views, the Jeweler's socket view, the Enchanter's damage-type list, and "
+		 "the merchant's screen: Cataclysm.ForgeShots 8. Each capture logs a FORGE SHOT or MERCHANT SHOT line."),
 	FConsoleCommandWithWorldArgsAndOutputDeviceDelegate::CreateStatic(
 		[](const TArray<FString>& Args, UWorld* World, FOutputDevice& Ar)
 		{

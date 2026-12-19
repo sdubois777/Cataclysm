@@ -9,6 +9,7 @@ from __future__ import annotations
 import pathlib
 import sys
 
+import pytest
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
@@ -173,3 +174,61 @@ def test_the_merchant_screen_compares_its_three_tabs_against_its_mocks(tmp_path)
     (tmp_path / "caps" / compare.CAPTURE.format(3)).unlink()
     assert compare.main(["--screen", "merchant", "--captures", str(tmp_path / "caps"), "--mocks",
                          str(tmp_path / "mocks"), "--out", str(tmp_path / "out2")]) == 1
+
+
+# THE PICKED CARD LINE'S HIGHLIGHT (forge PR 1b): mock 8's card frame's right edge is x 1081 and the picked line's
+# outline's right side x 1061, an inset of 20.
+MOCK_8 = pathlib.Path("C:/Projects/Cataclysm/.claude/windows/forge_progressive/8_forge_affix.png")
+
+
+def picked(highlight_right: int | None, frame_right: int = 1081) -> Image.Image:
+    """The drawn screen with the card frame's right side at `frame_right` and, inside it, a picked line's 1-pixel ink
+    outline 36 pixels high from x 542 to `highlight_right`; none when that is None."""
+    image = screen()
+    draw = ImageDraw.Draw(image)
+    draw.line((frame_right, 166, frame_right, 662), fill=compare.rgb(spec.COLOURS["edge"]))
+    if highlight_right is not None:
+        draw.rectangle((542, 407, highlight_right, 442), outline=compare.rgb(spec.COLOURS["ink"]))
+    return image
+
+
+def compare_progressive(tmp_path, capture: Image.Image) -> tuple[int, str]:
+    """`--screen progressive` with mocks 8 and 9 picked at the mock's inset and mock 7 without a picked line, against
+    `capture` as all three captures, `tab_7.png` to `tab_9.png`."""
+    mocks, caps = tmp_path / "mocks", tmp_path / "caps"
+    write_set(mocks, picked(None), compare.PROGRESSIVE_MOCKS[:1])
+    write_set(mocks, picked(1061), compare.PROGRESSIVE_MOCKS[1:])
+    write_set(caps, capture, [compare.CAPTURE.format(n) for n in range(7, 10)])
+    result = compare.main(["--screen", "progressive", "--captures", str(caps), "--mocks", str(mocks),
+                           "--out", str(tmp_path / "out")])
+    return result, table(tmp_path / "out")
+
+
+def test_a_picked_line_at_the_mocks_inset_passes(tmp_path) -> None:
+    result, text = compare_progressive(tmp_path, picked(1062, frame_right=1083))
+    assert "3 of 3 tabs compared" in text
+    assert "| picked card line highlight, inset from the card frame | 20 | 21 | +1 px |" in text
+    assert "| picked card line highlight, inset from the card frame | - | - | no picked line in the mock; not checked |" in text
+    assert "Picked card line highlight off the mock's inset on: no tab" in text
+    assert result == 0
+
+
+def test_a_picked_line_reaching_the_card_frame_fails_the_run(tmp_path) -> None:
+    result, text = compare_progressive(tmp_path, picked(1080))
+    assert "| picked card line highlight, inset from the card frame | 20 | 1 | FAILS: more than 2 px from the mock's |" in text
+    assert "Picked card line highlight off the mock's inset on: Forge affix, Jeweler socket" in text
+    assert result == 1
+
+
+def test_a_capture_with_no_picked_line_fails_where_the_mock_has_one(tmp_path) -> None:
+    result, text = compare_progressive(tmp_path, picked(None))
+    assert "| picked card line highlight, inset from the card frame | 20 | - | FAILS: not found in the capture |" in text
+    assert result == 1
+
+
+def test_the_check_reads_mock_8_itself() -> None:
+    """The control: the real mock, which lives outside the repository, so this is skipped where it is absent."""
+    if not MOCK_8.is_file():
+        pytest.skip(f"mock 8 not found at {MOCK_8}")
+    found = compare.measure(Image.open(MOCK_8).convert("RGB"))
+    assert (found[compare.HIGHLIGHT_RIGHT], found[compare.HIGHLIGHT_FRAME_RIGHT]) == (1061, 1081)

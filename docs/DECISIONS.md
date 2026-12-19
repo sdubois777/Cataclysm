@@ -2,6 +2,60 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — The Forge, Jeweler and Enchanter tabs show the whole piece first and one part on request, and the residue options are one setting shown on all three
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the new card line it shows (`Interface/CataclysmCraftCardRow.h`, `Interface/CataclysmCraftCardRow.cpp`).
+- The look constants' Python copy (`tools/crafting_screen_spec.py`), the generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, with the new `game/Content/Interface/WBP_CraftCardRow.uasset`.
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`, which gains `--screen progressive`).
+
+### Why
+
+The owner approved three more mocks on 2026-12-18, views 7 to 9: "Forge views approved, include Jeweler and Enchanter, before checkboxes". In them the Forge tab first lists only what acts on the whole piece, and an affix's own actions appear only after the affix is chosen on the item card. Before this change every affix's actions were listed at once, one long list per piece.
+
+This is layout to an approved image, so no genre research applies. Ruling 3 below is a judgement by the coordinating session, labelled as one.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | What does the Forge tab list first? | Only what acts on the whole piece: the upgrade, "Add a learned affix...", and the residue options. Choosing an affix on the card shows only that affix's reroll, perfect, raise tier and shift, with Back. Back, or choosing the same affix again, returns to the first list. Changing the piece or the tab clears the choice. | Owner, 2026-12-18 (mocks 7 and 8) |
+| 2 | Do the Jeweler and Enchanter tabs work the same way? | Yes. Choosing a socket on the card shows only that socket's gems, type changes and unsocket. On the Enchanter the "Infuse <type>" rows become one "Add a damage type you choose..." row that opens a list of types. | Owner, 2026-12-18 ("include Jeweler and Enchanter") |
+| 3 | Where do the Chaos Stabilizer and the Tainted Shards show? | On every tab whose crafts they change, Forge, Enchanter and Jeweler, under RESIDUE OPTION. Each is one setting: turning it on at one tab shows it on at the others, so a setting made on one tab never changes a craft on another without being shown there. | Coordinating session, 2026-12-18; the Shards included by a later ruling the same day |
+| 4 | Where does the scroll-bar gap go on a chosen card line? | Lines inside a framed card keep the card's gap, as mock 8 draws them: the line's outline ends 20 px inside the frame's right edge. A list whose rows are the list itself (pieces, actions) keeps the earlier rule, highlight to the scroll bar. | Coordinating session, 2026-12-18 |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `1d7cdf31a`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 58 performed, 58 succeeded; 0 test saves |
+| Guard proofs B1 to B5, with `prove_cpp_guard`, prefix `Cataclysm.ForgeProgressive.` | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run | 7858 performed, 7858 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen piece's highlight against the mocks | 378 pixels against 380 on all 5 forge tabs, all 3 merchant tabs and views 7 to 9 |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+
+The breaks, all in `Interface/CataclysmForgeWidget.cpp`:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| B1 | a second press on a chosen affix keeps it chosen | `SelectingAnAffixShowsExactlyItsRowsAndBackOrReselectionReturns` |
+| B2 | the first list also shows each affix's own shift rows, which belong to the affix's view | `TheForgeOpeningViewListsNoAffixsOwnRows` |
+| B3 | the socket view lists every socket but the chosen one | `TheJewelerSocketViewListsOnlyThatSocketsRows`, `AJewelerCraftsQuotedResidueIsHalvedWhileTheStabilizerIsOn`, `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+| B4 | the Stabilizer shows on only at the Forge | `TheStabilizerTurnedOnAtTheJewelerShowsOnAtTheForge`, `TheStabilizerTurnedOnAtTheForgeShowsOnAtTheJeweler`, `TheEnchanterShowsTheSameStabilizerSetting` |
+| B5 | the Forge shows the Shards on only when two or more are used | `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+
+**Two faults of the run's own registration, both found by the run.** Run 1 stopped at B3, because its prediction named two tests and the Shards test, added after the prediction was written, failed too, correctly. Run 2 ended with its last gate failed, because that gate failed on any "not checked" line, and the new card-line row prints "not checked" on every tab whose mock has no chosen card line. With the gate narrowed to exclude those lines, run 2's saved outputs pass every gate.
+
+### Not proved
+
+- The item card's frame in views 8 and 9 ends at x 1057, and the mock's at x 1081: 24 pixels short of the column edge. The coordinating session ruled that the frame must reach the column edge, as the mock draws it, with the card's text keeping its 24-unit gap inside the frame. That lands with the rarity checkboxes, as a gated comparison row.
+- Nobody has played the screen.
+
+---
+
 ## 2026-12-18 — "Your first hit against each enemy deals no damage" refuses the wearer's first hit on each enemy, and "Your melee skills reach 50-100 centimetres less far" shortens a melee strike to no less than half its stated reach (new-code drawbacks slice 6)
 
 **Affects:** `UCataclysmSkillEffects::ApplyHit` (the first-hit check) and the new stat name
