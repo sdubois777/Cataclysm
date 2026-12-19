@@ -39,6 +39,7 @@
 #include "Components/BoxComponent.h"
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
+#include "GameFramework/Controller.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -89,6 +90,15 @@ namespace CataclysmGraveCallsTest
 		return Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Actor));
 	}
 
+	/** Stop `Body`'s AI controller, if it has one, so it neither attacks nor walks while a test runs the clock. */
+	void StopBrain(APawn* Body)
+	{
+		if (AController* Brain = Body ? Body->GetController() : nullptr)
+		{
+			Brain->UnPossess();
+		}
+	}
+
 	/** A character on `Team`'s side at `Where`, with `Health`, 100 attack damage on the players' side, and pools. */
 	ACataclysmEnemyCharacter* BodyAt(UWorld* World, const FVector& Where, ECataclysmTeam Team)
 	{
@@ -98,6 +108,11 @@ namespace CataclysmGraveCallsTest
 			ACataclysmEnemyCharacter::StaticClass(), Where, FRotator::ZeroRotator, Spawn);
 		if (Made)
 		{
+			// EVERY BODY'S OWN BRAIN STOPPED, the user's and the enemies': each is a creature's body, and its brain would
+			// attack or walk while the clock runs, a blow no skill dealt (which would let Grave Mouth's wisps out) or a
+			// move that changes a measured distance. Unpossessing clears the brain's timer
+			// (`ACataclysmEnemyController::OnUnPossess`).
+			StopBrain(Made);
 			Made->SetGenericTeamId(UCataclysmTeams::IdFor(Team));
 			Made->SetHealth(Health);
 			Made->SetAttackDamage(Team == ECataclysmTeam::Players ? 100.0f : 0.0f);
@@ -518,6 +533,7 @@ bool FCataclysmGraveCallsHemlockTest::RunTest(const FString&)
 													   /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("BarrowGuard"));
 	if (TestNotNull(TEXT("MINION: a minion of the caster's"), Raised))
 	{
+		StopBrain(Raised); // its one blow is the test's own `AttackTarget` below
 		TestTrue(TEXT("MINION: it deals a blow of its own"), Raised->OwnDamagePerHit > 0.0f);
 		Raised->AttackTarget(Minion.Host);
 		TestTrue(TEXT("MINION: its blow on the host Poisons it"), Poisoned(Minion.Host));
@@ -630,6 +646,7 @@ bool FCataclysmGraveCallsGraveMusterTest::RunTest(const FString&)
 	{
 		return false;
 	}
+	StopBrain(Raised); // it stays where the test puts it
 	Carry(User, {{UCataclysmAuraSkill::AuraBecomesOneCallStat, 1.0f, GraveMusterRowTags}});
 	UCataclysmAuraSkill* Muster = Grant<UCataclysmAuraSkill>(User, ECataclysmAbilitySlot::Support, GraveMusterCell,
 															 GraveMusterTags, TEXT("Grave Muster"));
