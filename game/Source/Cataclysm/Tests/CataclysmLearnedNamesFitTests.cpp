@@ -746,7 +746,7 @@ bool FCataclysmLearnedNamesFitInsetTest::RunTest(const FString&)
 	TestTrue(FString::Printf(TEXT("set-up: the merchant's pieces' grounds were checked (%d)"), MerchantGrounds),
 			 MerchantGrounds > 0);
 	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("InfoScroll"));
-	LearnedFitCheckList(*this, Merchant, TEXT("the merchant's Sell tab"), TEXT("CardScroll"));
+	// The merchant's framed card follows the card rule, 20 + 1 inside a frame at the column's edge, not the list inset.
 	LearnedFitCheckCardFrame(*this, Merchant, TEXT("the merchant's Sell tab"), RuledCardPaddingPx);
 	return true;
 }
