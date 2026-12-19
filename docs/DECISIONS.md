@@ -5,8 +5,15 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-19 — Death skill enchantments, the third delivery batch: Grave Mouth's wisps come out of your hits, Death Warrant is signed on a group, Hemlock is set on an enemy every attacker feeds, Death Grip throws instead of dragging, and Grave Muster becomes one call; built in code with their workbook rows waiting
 
 **SAID FIRST.**
-- **Not yet compiled or run.** This entry was written before the branch's Unreal window. The window's results, and any
-  ruling it brings, are added here when it has run.
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development d257bd1c4, before development
+  2d4c877ef (Demonic's fifth batch) was merged in; that merge was not compiled again here.** The first narrow run
+  (`Cataclysm.GraveCalls.+Cataclysm.StatExemption.`) failed 1 of 43, a fault of the code: Grave Muster's one call
+  ended its ability at once, and `UGameplayAbility::EndAbility` clears every timer bound to the ability, so the timer
+  that takes the carried increase back never fired and a minion kept the 25% for good. The timer is now bound to the
+  caster's body. Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
+  the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
+  failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
+  0 left behind. Death Warrant and Death Grip have no proof, under the owner's limit of three per change.
 - **Nobody has played it.**
 - **Four of the five shapes have a shipped precedent and one does not.** A minion released by the player's own hits, a
   curse on an area, a mark on one enemy that changes what every hit on it does, and a one-time cast that gives minions a
@@ -66,7 +73,8 @@ sentence's 4. Hemlock's pool row stated no range; "within 8 meters" was added an
 - **Grave Muster (DTH-GS-P-6).** The use ends at once. Every living enemy within 8 m (widened by area of effect) is
   Crippled 40% for 4 seconds, once. **Every minion of the caster's within 8 m is given the 25% increased damage for 8
   seconds and keeps it wherever it goes. Allies that are not minions get none of it** (ruled: "minions only, literally,
-  as the ruled sentence says"). The figure is made more by the caster's buff-potency and aura-effect rows as the
+  as the ruled sentence says"). The increase is taken back by a timer bound to the caster's body, because ending
+  the ability clears every timer bound to it. The figure is made more by the caster's buff-potency and aura-effect rows as the
   standing aura's is, and a minion that refuses buffs from allies gets none. A second call takes the first call's
   buffs back before giving its own (judgement). **Cost and cooldown unchanged** (ruled): 24 mana on use and 10 seconds,
   and with its 8 second duration the aura reserved nothing before.
@@ -129,8 +137,8 @@ and gear affixes are not skill-enchantment repeats.
 | Death Grip | Path of Exile 2, poe2db.tw/us/Knockback, 0.3.0 notes for Wind Serpent's Fury | "No longer causes shockwaves when enemies are hit into walls or larger enemies." | **Not settled.** The only wall payoff found was removed; Diablo IV's Charge and Trample pages (diablo4.wiki.fextralife.com) say nothing of walls. Keeping it is this game's judgement |
 | Grave Muster | Path of Exile, Rallying Cry, poedb.tw/us/Rallying_Cry | "Buff has 100% more Effect on your Minions" | A one-time cast that gives minions a timed buff is shipped |
 
-**Not proved.** Nobody has played it. Not compiled or run when this entry was written. The tests give each stat by
-hand rather than rolling a written row, because no workbook row exists yet.
+**Not proved.** Nobody has played it. The tests give each stat by hand rather than rolling a written row, because no
+workbook row exists yet. The Unreal suite has not run at the head with Demonic's fifth batch merged in.
 
 ---
 
