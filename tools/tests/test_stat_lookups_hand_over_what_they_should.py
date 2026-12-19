@@ -1690,6 +1690,26 @@ INVENTORY = {
         "Fire's skill enchantment, WAR-XB-P-4, 2026-12-19), asked with the "
         "skill's tags as the ground is left; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeRecallsTheThrownAxeMetresStat), SkillTags, 0.0f'):
+        "how far a strike recalls its weapon's thrown axe from (Sundering "
+        "Arc's skill enchantment, WAR-GAX-H-1, 2026-12-19), asked with the "
+        "skill's tags at the press, before the swing it sizes exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffStoreSpreadOverHitsStat), SkillTags, 0.0f'):
+        "how many hits a buff's store of blocked damage is paid over (Braced "
+        "Guard's skill enchantment, WAR-SHD-P-2, 2026-12-19), asked with the "
+        "buff's tags as a block fills the store; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffStaggerShockwaveMetresStat), SkillTags, 0.0f'):
+        "how far a buff's shockwave reaches when it turns a stagger into its "
+        "bonus (Iron Skin's skill enchantment, WAR-FST-P-1, 2026-12-19), asked "
+        "with the buff's tags; the shockwave deals no damage",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffLastsUntilYouMoveStat), SkillTags, 0.0f'):
+        "whether a buff lasts until its caster moves (Fortify's skill "
+        "enchantment, WAR-2HXB-P-4, 2026-12-19), asked with the buff's tags "
+        "at the press and as it is committed; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "
