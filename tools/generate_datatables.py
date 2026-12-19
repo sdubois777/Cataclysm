@@ -17408,6 +17408,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "summon_rises_at_enemies_pin_seconds": CodeBuiltStat(above=0.0),
     "charge_rebounds_metres": CodeBuiltStat(above=0.0),
     "deployable_shoots_weapon_percent": CodeBuiltStat(above=0.0),
+    # Demonic's third delivery batch, 2026-12-18 (DEM-HAM-H-1, DEM-AXE-P-6, DEM-SW-U-5, DEM-WHP-P-6, DEM-STF-P-1).
+    "knockback_throws_into_others_percent": CodeBuiltStat(above=0.0),
+    "kill_drops_a_cut_seconds": CodeBuiltStat(above=0.0),
+    "consumed_into_one_enemy": CodeBuiltStat(exactly=1.0),
+    "buff_catches_projectiles_metres": CodeBuiltStat(above=0.0),
+    "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
     # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
     "movement_fissure_metres": CodeBuiltStat(above=0.0),
 }

@@ -101,6 +101,7 @@ namespace CataclysmProjectileStopReasons
 	static const TCHAR* const SentBack = TEXT("the one it reached sent it back");
 	static const TCHAR* const CircledItsTime = TEXT("it circled its thrower for its seconds");
 	static const TCHAR* const ThrowerGone = TEXT("the thrower it circled is gone");
+	static const TCHAR* const CaughtByCoils = TEXT("a coil caught it");
 
 }
 
@@ -2018,6 +2019,26 @@ void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
 		return;
 	}
 	StopReason = Why;
+	Finish();
+}
+
+void ACataclysmProjectile::EndCaughtByCoils()
+{
+	if (bFinished)
+	{
+		return;
+	}
+	// CAUGHT: IT ENDS HERE AND DELIVERS NOTHING, as a void aura's consumed shot does. Coil of Embers' skill enchantment,
+	// DEM-WHP-P-6, 2026-12-18. Nothing it would do where it stops is done: no blast, no end burst, no splinters, no
+	// bounce on from a break, and it does not come back. No split either.
+	bCaughtByCoils = true;
+	bDetonatesWhenItStops = false;
+	EndBurstRadiusCm = 0.0f;
+	SplintersAtEndInto = 0;
+	BreakBounces = 0;
+	bWillReturn = false;
+	bSplitsWhereItStops = false;
+	StopReason = CataclysmProjectileStopReasons::CaughtByCoils;
 	Finish();
 }
 

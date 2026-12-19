@@ -1147,6 +1147,32 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// placing skill's row tags: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second for
 		// 40%-60% weapon damage" (DTH-XB-S-2, accepted 2026-12-18). No gameplay attribute and no base.
 		TEXT("deployable_shoots_weapon_percent"),
+		// What share of a knocked-back enemy's shoving hit each enemy it is thrown into takes, in percent, read by
+		// UCataclysmSkillTemplate::ThrowsIntoOthersPercent after a landed blow's knockback, with the skill's tags:
+		// "Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is
+		// knocked back as well" (DEM-HAM-H-1, accepted 2026-12-18). No gameplay attribute and no base.
+		TEXT("knockback_throws_into_others_percent"),
+		// How long a kill's burning cut lasts, in seconds, read by UCataclysmSelfBuffSkill::CutLastsSecondsWithRows at each
+		// kill during the buff, with the skill's tags: "During your Butcher's Heat, kills no longer add time by themselves:
+		// each drops a burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more" (DEM-AXE-P-6,
+		// accepted 2026-12-18). No gameplay attribute and no base.
+		TEXT("kill_drops_a_cut_seconds"),
+		// Whether a strike scaled by the fires it consumed puts them all into one enemy, read by
+		// UCataclysmSkillTemplate::PutsConsumedIntoOneEnemy as the use strikes, with the skill's tags: "Extinction puts
+		// every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and
+		// the others take none" (DEM-SW-U-5, accepted 2026-12-18). No gameplay attribute and no base.
+		TEXT("consumed_into_one_enemy"),
+		// How near the caster an enemy projectile is caught, in metres, read by
+		// UCataclysmSelfBuffSkill::CatchesProjectilesCmWithRows while the buff runs, with the skill's tags: "While Coil of
+		// Embers lasts, an enemy projectile that comes within 3 meters of you is caught in the coils and thrown back at the
+		// nearest enemy within 15 meters for 40% weapon damage" (DEM-WHP-P-6, accepted 2026-12-18). No gameplay
+		// attribute and no base.
+		TEXT("buff_catches_projectiles_metres"),
+		// Whether marking a quarry brings the caster's creatures to it, read by
+		// UCataclysmDebuffSkill::BringsCommandedWithRows as the use lays its marks, with the skill's tags: "Marking a
+		// quarry brings every creature you command to its side at once" (DEM-STF-P-1, accepted 2026-12-18). No gameplay
+		// attribute and no base.
+		TEXT("quarry_brings_commanded"),
 		// Whether a thrown strike's weapon is dropped beside the enemy it struck,
 		// leaving the player unarmed until they walk over it, read by
 		// UCataclysmStrikeSkill::ThrownDropsTheWeapon with the skill's tags.
