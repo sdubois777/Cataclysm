@@ -2370,6 +2370,12 @@ int32 UCataclysmSkillTemplate::NoteBlowLanded(AActor* Attacker,
 			Buff->NoteBlowLanded(Target, Where, bFromBehind, bCritical);
 			++Told;
 		}
+		// AND A SUMMON THAT LETS ITS MINIONS OUT BY ITS CASTER'S HITS (Grave Mouth, DTH-STF-S-6, 2026-12-19): one at the
+		// enemy struck. Not counted in what this returns, which is the self buffs told.
+		else if (UCataclysmSummonSkill* Summon = Cast<UCataclysmSummonSkill>(Spec.GetPrimaryInstance()))
+		{
+			Summon->ReleaseAtTheStruck(Target);
+		}
 	}
 
 	return Told;

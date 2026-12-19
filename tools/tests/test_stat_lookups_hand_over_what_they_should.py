@@ -1541,6 +1541,28 @@ INVENTORY = {
         "(Entangle's skill enchantment, WAR-WHP-P-3, 2026-12-18), asked with "
         "the skill's tags as the curse lands, before anything is laid",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffSignedOnWithinMetresStat), SkillTags, 0.0f'):
+        "how near its target another enemy must be to be signed on too "
+        "(Death Warrant's skill enchantment, DTH-SW-S-2, 2026-12-19), asked "
+        "with the skill's tags as the targets are chosen, before anything is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(Stat), Tags, 0.0f'):
+        "a self buff's code-built row stat, asked by `SelfBuffRowStat` with the "
+        "skill's own tags: how far Hemlock may be set on an enemy (DTH-FST-P-3), "
+        "how far Death Grip's blows throw and what a thrown enemy takes from "
+        "a wall (DTH-WHP-P-6), 2026-12-19; read at the cast or as a blow "
+        "lands, and the wall's impact is priced by its own hit",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonReleasedByYourHitsStat), SkillTags, 0.0f'):
+        "whether a summon's wisps are let out by its caster's hits instead of "
+        "its timer (Grave Mouth's skill enchantment, DTH-STF-S-6, 2026-12-19), "
+        "asked with the skill's tags as the use opens; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraBecomesOneCallStat), SkillTags, 0.0f'):
+        "whether an aura is one call instead of a ring that lasts (Grave "
+        "Muster's skill enchantment, DTH-GS-P-6, 2026-12-19), asked with the "
+        "skill's tags as the use opens; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
         "how long an enemy a minion rises beside is pinned (Shallow Graves' "
         "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "

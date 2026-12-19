@@ -2460,7 +2460,11 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 	if (OwnDamagePerHit > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
 		&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
 	{
-		const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(Summoner.Get(), TypeTags);
+		TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(Summoner.Get(), TypeTags);
+		// AND WHAT A SKILL SET ON THE TARGET (Hemlock, DTH-FST-P-3): "every blow that lands on it, from you, your minions
+		// or your allies, rolls 100% Poison chance on it". Here and not in `RollOnLandedBlow` for a minion's blow, so it
+		// is priced as the minion's own chances are and rolled once.
+		UCataclysmAilments::AddChancesSetOn(Target, Chances);
 		if (!Chances.IsEmpty())
 		{
 			FCataclysmLaidByAMinion Pricing;
