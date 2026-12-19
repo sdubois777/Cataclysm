@@ -79,9 +79,9 @@ FLinearColor UCataclysmCraftLine::RightColourShown() const
 
 bool UCataclysmCraftLine::Initialize()
 {
-	const bool bInitialized = Super::Initialize();
+	const bool bFirstInitialize = Super::Initialize();
 	MakeDrawbackBelow();
-	return bInitialized;
+	return bFirstInitialize;
 }
 
 void UCataclysmCraftLine::NativeConstruct()
