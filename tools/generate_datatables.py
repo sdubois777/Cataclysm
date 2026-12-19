@@ -17429,6 +17429,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_press_again_blow_percent_per_second": CodeBuiltStat(above=0.0),
     "strike_final_hit_reaches_struck_metres": CodeBuiltStat(above=0.0),
     "ground_sweeps_forward_metres": CodeBuiltStat(above=0.0),
+    # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
+    "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
+    "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
+    "blink_leaves_a_decoy_seconds": CodeBuiltStat(above=0.0),
+    "hold_cuts_melee_attackers_percent": CodeBuiltStat(above=0.0),
+    "store_spend_strikes_nearest_other_metres": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
