@@ -112,6 +112,230 @@ set-up assert. The predictions are re-registered after the merge with the burst 
 
 ---
 
+## 2026-12-19 — Touch Off's bursts are its hits: the 8 m area chooses the burning enemies and strikes nothing, each burst deals the skill's 150% to what is within 3 m of a consumed enemy and sets it alight, and an enemy takes one burst a use unless the skill can shotgun
+
+### SAID FIRST
+
+- **The Unreal window ran at `74be064a6`, before the branch's catch-up merge.** Every registered figure was met; the
+  table at the end of this entry gives each. Nobody has played it.
+- **This changes Touch Off with Ashen Edge in today's game: its fire reached 7 m from a consumed enemy and now reaches
+  4 m.** Ruled by the coordinating session on 2026-12-19; the paragraph on Ashen Edge below quotes the sentence.
+- **The price does not move.** No cell of `game/Data/WeaponSkills.csv` changes.
+
+**What was wrong.** Touch Off's sentence (`Demonic_Sword_Special`): "Touch off every burning enemy within 8 meters at
+once. Each one's fire is consumed for a burst of damage in a 3 meter radius around them, and those bursts set alight
+anything they catch." Until this change the skill struck everything in its 8 m ring at 150%, burning or not, and its
+3 m was a spread of fire around each consumed enemy that dealt no damage. The bursts of damage did not exist.
+
+**Ruled by the coordinating session on 2026-12-19: the literal design.** The building session recommended a split
+(the ring at a share, the bursts at the rest); the coordinating session ruled against it:
+
+- The 8 m area chooses which burning enemies are touched off and deals nothing itself.
+- The bursts are the skill's hits, at its full figure (the Special slot's 150%), each centred on a consumed enemy, with
+  a 3 m radius widened by area of effect. The consumed enemy is inside its own burst (the building session's judgement,
+  accepted).
+- An enemy is struck by at most one burst a use, wherever several reach it, unless the skill can shotgun
+  (`can_shotgun`), when it takes every burst that reaches it. This is the multi-instance rule.
+- Because the bursts are the skill's hits, they carry what any hit of the skill carries: on-hit effects and riders. The
+  row's `Burn=1` is what "set alight anything they catch" is, so a burst sets alight what it strikes.
+
+**The price: 375, unchanged (ruled).** The cost method's value of one use is 150 x `area_factor(8 m, 360)` = 375, which
+gives the row's 19 mana and 1.9 s. The bursts are priced at the 8 m area's population, because with one burst an enemy
+a use they strike each enemy in and around the area at most once. `tools/tests/test_touch_off_bursts_are_its_hits.py`
+holds the 375.
+
+**Ashen Edge: 4 m, not 7 m (ruled by the coordinating session, 2026-12-19).** Its sentence: "While it lasts,
+consuming the burn from an enemy also sets alight everything within 4 meters of them, so the fire you spend is never
+wholly lost." It describes a circle of its own around the consumed enemy, for every skill that consumes, and names fire
+and no damage. So it is a separate 4 m circle of fire and does not widen Touch Off's 3 m burst. Before this change the
+two radii were added, so Touch Off with Ashen Edge set alight everything within 7 m of a consumed enemy; that sum was a
+choice made with issue #1143 and never ruled. With both held now, the burst strikes and sets alight within 3 m and
+Ashen Edge sets alight within 4 m. The consumed enemy is not set alight again by Ashen Edge's circle. It IS set alight
+again by its own burst, which follows from two rulings above (it is inside its own burst, and a burst carries the
+skill's `Burn=1`): a Touch Off spends each fire for a burst and leaves a fresh burn behind.
+
+**Judgements of the building session, accepted by the coordinating session on 2026-12-19.**
+
+- **Melee reach** (Grim Reach's +3 m and the like) widens the 8 m area that chooses, as it widened the ring before, and
+  not the 3 m bursts, which are areas around enemies rather than the reach of the swing.
+- **The share on allies and the wearer of a deployable** are found inside the bursts, where the hits are.
+- **The uses counted** (`attack_use`, `skill_use`, `melee_attack_use`) are raised once per paid use when the skill is
+  committed, so a use counts once however many bursts it makes. A kill by a burst is a kill by the skill, so Follow
+  Through repeats the skill on it.
+
+**Research.** Path of Exile 2's Flame Pillar support (read at https://poe2db.tw/us/Flame_Pillar on 2026-12-19): a
+supported skill consumes Ignite on the enemies it hits and makes a pillar of flame of 1.5 m radius there, which deals
+fire damage in an area. That settles the shape of consuming a fire for a burst of area damage around the consumed
+enemy. It does not settle whether the choosing area should also strike, since Flame Pillar's skill hits first and Touch
+Off's sentence names only the bursts; that is this game's sentence, read literally. Last Epoch's Scorching Tide was
+named in a search and its page could not be read (403 and 402 responses), so it is not cited.
+
+**Where it is built.** `UCataclysmSkillTemplate::BurstsAreItsHits` (a skill that consumes burn and states a
+`ConsumeRadius` of its own; Touch Off alone), `EnemiesTheBurstReaches` (the circle around one consumed enemy; the session
+building Touch Off's cone row, DEM-SW-S-6, adds its cone inside it later) and `EnemiesTheBurstsStrike` (the one-burst-a-use rule), used by
+`UCataclysmStrikeSkill::SwingOnce`. `IgniteAroundConsumed` reads the held buff's radius alone.
+
+**Tests.** `Cataclysm.TouchOffBursts.` (three, on Touch Off's row read from `DT_WeaponSkills`), and
+`Cataclysm.Skills.ConsumingAFireSpreadsItToEnemiesStandingNearby`, moved to the bursts: it asserted that its hand-built
+strike's 3 m dealt no damage, and now asserts that the burst strikes the enemy 2 m from the burning one and sets it
+alight, and that an enemy inside the skill's own 5 m and outside every burst takes nothing.
+
+**The window, at `74be064a6` (2026-12-19), every figure registered before it ran.**
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.TouchOffBursts.` | `Tests: 3 tests performed, 3 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| The lanes | A burning enemy 6.5 m out lost 150 in 1 blow and is alight again; one 9 m out, inside its burst, lost 150 and is alight; one inside the 8 m and outside every burst lost 0 and is not alight. Two burning enemies 2 m apart and one between them: 150 each in 1 blow (3 blows); with `can_shotgun`, 300 each in 2 (6 blows). With Ashen Edge: 1 burst blow; the enemy 3.6 m from the consumed one is alight and lost 0 in 0 blows; the one 5.5 m away is not alight. |
+| The moved test | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Proof C1, the one-burst rule inverted | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AnEnemyInTwoBurstsTakesOneUnlessTheSkillCanShotgun`; restored, 3 of 3 |
+| Proof C2, the swing does not deal its bursts | PROVED: with the break in, all three failed; restored, 3 of 3 |
+| Proof C3, Ashen Edge's radius added to the burst's again (7 m) | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AshenEdgeSetsAlight4MetresAroundAConsumedEnemyAndDoesNotWidenTheBurst`; restored, 3 of 3 |
+| Whole run | `Tests: 7932 tests performed, 7932 succeeded, 0 failed. 104 skipped part of what they check`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+**Not proved.** Nobody has played it. The Unreal suite ran at `74be064a6`, before the branch's catch-up merge of
+development; the whole run at the merged head is expected, not measured.
+
+---
+
+## 2026-12-19 — Pale Vault drives a fissure 8 m on from where it lands, the way it vaulted, built in code, with its workbook row
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development b21f2ea1e; the pull request has every
+  line printed.** The new test caught a fault in the first build: the line search strikes within the half-width of a
+  segment's ends as well as its sides, so an 8 m segment reached 9.5 m, and an enemy 9 m on was struck. The segment
+  now lies a half-width inside each end, ruling 7 below. Re-run, 13 of 13. Pair 2 of the seeded draws in
+  `Cataclysm.SkillEnchantmentRoll.` moved, as registered, and was recorded from the run, not predicted. The whole run,
+  after both: 7903 performed, 7903 succeeded. Guard proofs C1 (the segment's length as if the row said 16 m) and P1
+  (the script's weight 3) are each PROVED, each failing only its own tests.
+- **It is the reserve list's row, not a new one.** DTH-SPR-M-5 was approved in Death's pool and ruled on 2026-12-05 to
+  need code: `smite_line_by_hit` fires only when the landing hits something, is sized by what that hit took rather
+  than by weapon damage, and runs the way the wearer faces. It leaves the reserve list in `docs/Skill_Enchantments.md`.
+
+The sentence: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for
+100% weapon damage". Weight 2, scoped `Item.Weapon.Spear, Element.Death, Slot.Movement`, which only Pale Vault carries.
+
+| Piece | What it does |
+|---|---|
+| `movement_fissure_metres` (flat, metres, asked with the skill's tags, a sum of rows) | `UCataclysmMovementSkill::FissureCm`: nought unless the move is a leap |
+| `UCataclysmMovementSkill::StrikeTheFissure` | After the landing's own blow, beside the plough's path: every enemy within the half-width of a segment that starts a half-width on from the landing point and ends a half-width short of the row's length, so the whole reach is that length, is struck once through `HitTheLineOnce`, at `FissurePercentOfWeaponDamage` (100) |
+| `HitTheLineOnce` | Gains an optional per cent; below nought, the default, it is the skill's own as before, so Hollow Step and the plough are unchanged |
+| The workbook | One enchantment row and one effect row, by `tools/apply_pale_vault_fissure_2026_12_19.py` |
+
+**SIX JUDGEMENTS, each the building session's, each accepted by the coordinating session on 2026-12-19, AND ONE RULING,
+the seventh. The sentence does not settle them.**
+
+1. **The width: 1.5 m either side, widened by area of effect.** `PloughPathHalfWidthCm`, the width of Shockwave Leap's
+   plough path (2026-12-13), the nearest shipped line of hits a leap makes; Molten Cleave's line is also 1.5 m either
+   side. Pale Vault's own 3 m radius would strike a strip 6 m wide.
+2. **An enemy the landing struck is not struck again by the fissure, unless the skill can shotgun.** The
+   once-per-target-per-use default, as the plough keeps it (ruled 2026-12-13). The coordinating session added the
+   exception: the owner ruled that the shotgun stat (`can_shotgun`) lifts that default at every decision point, so with
+   it the fissure strikes an enemy the landing struck.
+3. **The 8 m does not grow with area of effect; the width does.** As the plough's 9 m path is the leap's range and its
+   width grows. Molten Cleave's 8 m forward line is not lengthened by area of effect either.
+4. **It fires whether or not the landing struck anything.** The sentence states no condition; that condition was the
+   reason `smite_line_by_hit` was refused.
+5. **The fissure's hits carry none of Pale Vault's riders: no Cripple.** `HitWhatThePathCrossed` lays none, as for the
+   plough and Hollow Step; the sentence names only damage.
+6. **Walls do not stop the line.** `HitTheLineOnce` searches with `FindEnemiesInLine`, which makes no wall test, as the
+   plough and Hollow Step do today. Not changed here.
+
+7. **RULED by the coordinating session on 2026-12-19, in the Unreal window: the fissure's whole reach, rounded ends
+   included, is the row's 8 m, as Molten Cleave's forward line does** (`UCataclysmStrikeSkill::LeaveStrikeGround`,
+   `LineCm = Max(0, Forward - 2 * HalfWidth)`). Area of effect widens the fissure and does not lengthen its reach. The
+   first build laid an 8 m segment, and the search's rounded ends took it to 9.5 m; the Unreal test caught an enemy 9 m
+   on being struck. A row shorter than twice the half-width is a round patch a half-width on.
+
+**AND ONE CHOICE THAT FOLLOWS FROM THE SENTENCE:** "in the direction you vaulted" is the way from where the leap began
+to where it landed, on the floor. A leap that moved under a centimetre (stopped at once by a wall) uses the way the
+character faces, the nearest thing to the way it vaulted.
+
+**Research.** The pool names Path of Exile's Earthshatter, whose fissures run outward from where the slam lands. This is
+that shape: a line from the landing point onward, in the direction of travel.
+
+**Tests.**
+- Unreal, `Cataclysm.PaleVaultFissure.` (one test, four lanes), reading Pale Vault's row from `DT_WeaponSkills`: no row,
+  nothing beyond the landing is struck; with the row, an enemy 4 m on loses two thirds of the landing's 150% blow, an
+  enemy 9 m on and one 2.5 m to the side are not struck, and an enemy inside the landing circle and on the line loses
+  one landing blow; with the shotgun stat, that enemy loses five thirds; the segment ends 6.5 m on, so the reach is 8 m;
+  called directly, the line follows the way the leap went and not the way the character faces, and the facing when it
+  moved nowhere.
+- Unreal, `Cataclysm.StatExemption.`: a probe that reads the stat on a leap, on the movement slot, and not on a charge.
+- Python, `tools/tests/test_apply_pale_vault_fissure.py`: the round trip, the refusals, the effect row written out,
+  the stat named in game code, the pool's sentence and weight, the scope reaching Pale Vault alone.
+- The pins that move with one more row: `AUTHORED_ROWS` 941 and `AUTHORED_ENCHANTMENTS` 747, `docs/README.md`, the
+  row names list. `test_apply_molten_cleave_line_across_arc.py` keeps only its tests that need no copy, as the newest
+  script's predecessor does.
+
+**Not proved.** Nobody has played it. The Unreal test gives the stat by hand rather than rolling the written row on an
+item; the written row is checked by the Python tests.
+
+---
+
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+
+### SAID FIRST
+
+- **Built and run on 4ca8a1567 (development 2808ed825 merged in). Nobody has played it.** The narrow run over
+  `Cataclysm.EveryPin.`, `Cataclysm.WarDeathDelivery.`, `Cataclysm.CrowdControl.`, `Cataclysm.DebuffImmune.` and
+  `Cataclysm.ForcedMovement.`: `Tests: 38 tests performed, 38 succeeded, 0 failed`. One guard proof, prefix
+  `Cataclysm.EveryPin.`, with `IsImmuneTo(Target, TEXT("Pin"))` in `ApplyPin` changed to `TEXT("")`: PROVED. With the
+  break in, both EveryPin tests failed, each only at "... DOES NOT PIN an enemy immune to crowd control"; restored,
+  both passed. The resistance check was not proved: with it broken, a 100%-resistant target reaches the rest of
+  `ApplyPin` with 0 seconds, and both of its paths refuse 0 seconds, so no test could fail. The whole run:
+  `Tests: 7931 tests performed, 7931 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`;
+  104 tests skipped part of what they check, because the worktree has no Paragon art.
+- **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
+  coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
+  too, and it approved that.
+- **What this changes in play.** A War creature under its Hold order (100 resistance,
+  `FCataclysmWarOrderRules::HoldCrowdControlResistance`) and an enemy with the Unyielding modifier (100,
+  `UCataclysmEnemyModifiers::UnyieldingCrowdControlResistance`) can no longer be pinned by Impale, Nail Down, the
+  Device wire or the Thicket, just as they already cannot be stunned. Those are the only two ways an enemy gets crowd
+  control resistance, and both give 100, so no enemy is pinned for a shorter time. A player's resistance, from affixes,
+  passives or a drawback that lengthens crowd control, would shorten or lengthen a pin on the player the same way;
+  whether any enemy pins a player today was not checked.
+- **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
+  coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
+  stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
+  distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
+  0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
+  pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, #3436) is removed here**, after
+  development carrying it was merged in, so its pin goes through `ApplyPin` alone and is now also shortened by a
+  resistance below 100, as every pin is.
+
+**What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
+`UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
+(`ApplyForcedMovementTo`, which Impale and Nail Down use), the Device wire and the Thicket called it with no other
+check, so a creature with 100% crowd control resistance, such as one with the Unyielding modifier, or one immune to
+crowd control, was still pinned by them. Only the root after a stagger asked `IsImmuneTo(Target, "Pin")` and
+`AfterCrowdControlResistance` first.
+
+**The ruling.** The coordinating session, 2026-12-18, under the owner's rule that players should not have to discover
+exceptions by testing: every pin must check immunity and crowd control resistance the way the root after a stagger
+does. The plan was approved as proposed: both checks move into `ApplyPin`, and the copy in the root after a stagger is
+removed.
+
+**The rule.** `ApplyPin` refuses, before anything is applied:
+- a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
+  `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
+  is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
+- a target whose crowd control resistance takes the hold to nothing (100).
+
+Otherwise the pin lasts `HeldSecondsAfterCrowdControlResistance` of its stated time, as a stun does: 50 resistance
+holds a 4 second pin for 2. The resistance is asked first and the immunity second, in a stun's order. The pin still takes no damage threshold, no immunity
+window and no boss exemption (issue #1149's judgement is unchanged).
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
+Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
+control resistance (not pinned) and one with 50 (pinned for half the time: at three quarters of the stated time the
+plain enemy is still pinned and the one with 50 is not). Every enemy must be struck, so a pin that is not there was
+refused rather than missed.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
 
 ### SAID FIRST

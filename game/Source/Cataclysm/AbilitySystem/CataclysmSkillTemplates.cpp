@@ -1632,6 +1632,55 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// does not state `ConsumeBurn`, which is 51 of the 56 Demonic rows.
 	const TArray<AActor*> Consumed = ConsumeBurnFrom(Targets);
 
+	// AND FOR TOUCH OFF THE BLOWS ARE ITS BURSTS, NOT ITS AREA. Ruled 2026-12-19 by the coordinating session, the literal
+	// design: "Touch off every burning enemy within 8 meters at once. Each one's fire is consumed for a burst of damage
+	// in a 3 meter radius around them, and those bursts set alight anything they catch." The area found above chose
+	// which burning enemies were touched off (`Consumed`) and strikes nothing itself. Each burst is the skill's hit, at
+	// its own figure and with every rider, so its `Burn=1` sets alight what it catches; an enemy takes one burst a use
+	// unless the skill can shotgun (`EnemiesTheBurstsStrike`). The allies' share and a deployable's wearer are looked for
+	// inside the bursts rather than the area, and the swing's back strikes nothing: it is a share of a blow the area no
+	// longer deals. See `BurstsAreItsHits`.
+	const bool bBursts = BurstsAreItsHits();
+	TArray<AActor*> BurstBlows;
+	TArray<AActor*> BurstAllies;
+	AActor* BurstWearer = nullptr;
+	if (bBursts)
+	{
+		BurstBlows = EnemiesTheBurstsStrike(Consumed);
+		LastBurstBlows = BurstBlows.Num();
+		const float BurstCm = Params.ConsumeRadiusCm * AreaOfEffectMultiplier();
+		for (const AActor* One : Consumed)
+		{
+			if (!IsValid(One))
+			{
+				continue;
+			}
+			if (AreaShareOnAlliesPercent() > 0.0f)
+			{
+				for (AActor* Ally : UCataclysmAreaShareOnAllies::AlliesInSphere(
+						GetWorld(), Self, One->GetActorLocation(), BurstCm))
+				{
+					BurstAllies.AddUnique(Ally);
+				}
+			}
+			if (!BurstWearer)
+			{
+				BurstWearer = UCataclysmDeployableSelfBlast::WearerInSphere(
+					GetWorld(), Self, FreeRepeatCastBy.Get(), One->GetActorLocation(), BurstCm, FreeRepeatCastBy);
+			}
+		}
+		// THE ENEMIES STRUCK, EACH ONCE, for the attack's count and for what the blows carry after them.
+		Targets.Reset();
+		for (AActor* Struck : BurstBlows)
+		{
+			Targets.AddUnique(Struck);
+		}
+		Rear.Reset();
+	}
+	const TArray<AActor*>& Blows = bBursts ? BurstBlows : Targets;
+	const TArray<AActor*>& AlliesStruck = bBursts ? BurstAllies : Allies;
+	AActor* const WearerStruck = bBursts ? BurstWearer : StruckWearer;
+
 	// The knockback goes with it. It used to be applied here, for Strikes only;
 	// issue #626 moved it into HitTargets so that every shape can shove, which
 	// is what making it a rider means.
@@ -1663,22 +1712,24 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14). See `StrikePullsYouToFarthestStat`.
 	const bool bPullsTheUser = PullsYouToTheFarthest();
 	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser);
-	const bool bBeganForTheUser = (StruckWearer || !Rear.IsEmpty()) && BeginAttackOn(StruckTogether);
+	// THE ATTACK IS BEGUN HERE FOR TOUCH OFF'S BURSTS TOO, on the enemies struck each once, so a shotgun's second burst
+	// on an enemy is not counted as a second enemy struck together.
+	const bool bBeganForTheUser = (WearerStruck || !Rear.IsEmpty() || bBursts) && BeginAttackOn(StruckTogether);
 	if (DamagePercent >= 0.0f)
 	{
-		HitTargetsSharingWithAllies(Targets, DamagePercent, Allies);
+		HitTargetsSharingWithAllies(Blows, DamagePercent, AlliesStruck);
 	}
 	else
 	{
-		HitScaledSharingWithAllies(Targets, Consumed, Allies);
+		HitScaledSharingWithAllies(Blows, Consumed, AlliesStruck);
 	}
 	if (!Rear.IsEmpty())
 	{
 		HitTargets(Rear, UsersPercent * RearPercent / 100.0f);
 	}
-	if (StruckWearer)
+	if (WearerStruck)
 	{
-		StrikeTheWearerInItsDeployablesBlast(StruckWearer, UsersPercent);
+		StrikeTheWearerInItsDeployablesBlast(WearerStruck, UsersPercent);
 	}
 	if (bBeganForTheUser)
 	{
@@ -1690,9 +1741,8 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	// of the swing, so the move is the stab's last act. Nothing moves without the row or without such a blow.
 	MoveBehindTheNextAfterARearBlow();
 
-	// AND THE FIRE SPREADS FROM WHERE EACH ONE WENT OUT. Touch Off states three
-	// metres of its own; Ashen Edge grants four to whatever the caster consumes
-	// with while it runs. Nothing happens for a skill with neither.
+	// AND THE FIRE SPREADS FROM WHERE EACH ONE WENT OUT, WHILE ASHEN EDGE RUNS: four metres around each consumed enemy,
+	// for whatever skill consumed. Touch Off's own three metres are its bursts above. Nothing happens without the buff.
 	IgniteAroundConsumed(Consumed);
 
 	// AND THE CURSE GOES ON WHATEVER THE SWING TOUCHED. The Wand's Anathema:
@@ -8237,7 +8287,8 @@ void UCataclysmMovementSkill::StepOutOfEnemies(const FVector& LineStart)
 }
 
 void UCataclysmMovementSkill::HitTheLineOnce(const FVector& From, const FVector& To,
-											 const TArray<AActor*>& AlreadyStruck, float HalfWidthCm)
+											 const TArray<AActor*>& AlreadyStruck, float HalfWidthCm,
+											 float PercentOfWeaponDamage)
 {
 	// AS WIDE AS THE SKILL'S OWN RADIUS, unless the caller names a width: a plough's path is narrower than its
 	// shockwave (`PloughPathHalfWidthCm`).
@@ -8250,8 +8301,10 @@ void UCataclysmMovementSkill::HitTheLineOnce(const FVector& From, const FVector&
 			Crossed.Add(OnTheLine);
 		}
 	}
-	// AT THE SKILL'S OWN PERCENT: what its own hit gives a target, with nothing consumed.
-	HitWhatThePathCrossed(Crossed, PercentHitScaledGivesAnAlly(TArray<AActor*>()));
+	// AT THE SKILL'S OWN PERCENT: what its own hit gives a target, with nothing consumed. UNLESS THE CALLER NAMES ONE, as
+	// Pale Vault's fissure does ("100% weapon damage").
+	HitWhatThePathCrossed(Crossed, PercentOfWeaponDamage >= 0.0f ? PercentOfWeaponDamage
+																   : PercentHitScaledGivesAnAlly(TArray<AActor*>()));
 }
 
 void UCataclysmMovementSkill::HitWhatThePathCrossed(const TArray<AActor*>& Crossed, float PercentOverride)
@@ -9614,6 +9667,9 @@ void UCataclysmMovementSkill::ActivateAbility(
 	{
 		HitTheLineOnce(Start, ArrivedAt, Targets, PloughPathHalfWidthCm * AreaOfEffectMultiplier());
 	}
+	// AND PALE VAULT'S FISSURE, from where it landed on, the way it went (DTH-SPR-M-5, 2026-12-19). After the landing's
+	// own blow, as the plough's path is. Nothing with no row.
+	StrikeTheFissure(Start, ArrivedAt, Targets);
 	ExplodeAtBothEnds(Start, ArrivedAt);
 	PullNearbyToWhereItArrived();
 
@@ -10392,6 +10448,63 @@ void UCataclysmMovementSkill::SendTheWave(const FVector& Start)
 }
 
 const TCHAR* UCataclysmMovementSkill::MovementPloughsStat = TEXT("movement_ploughs");
+
+const TCHAR* UCataclysmMovementSkill::MovementFissureMetresStat = TEXT("movement_fissure_metres");
+
+float UCataclysmMovementSkill::FissureCm() const
+{
+	if (Params.MovementMode != ECataclysmMovementMode::Leap)
+	{
+		return 0.0f;
+	}
+	// ASKED WITH THE SKILL'S OWN TAGS, as `Ploughs` asks: the row names Pale Vault's tag set. A sum of the rows.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(MovementFissureMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmMovementSkill::StrikeTheFissure(const FVector& From, const FVector& Landed,
+											   const TArray<AActor*>& LandingStruck)
+{
+	const float LengthCm = FissureCm();
+	AActor* Self = Avatar();
+	if (LengthCm <= 0.0f || !Self)
+	{
+		return;
+	}
+
+	// "IN THE DIRECTION YOU VAULTED": where it went from where it began, on the floor. A leap stopped at once by a wall
+	// went nowhere, and then the way the character faces is the nearest thing to the way it vaulted.
+	FVector Way = Landed - From;
+	Way.Z = 0.0f;
+	if (Way.SizeSquared() < 1.0f)
+	{
+		Way = Self->GetActorForwardVector();
+		Way.Z = 0.0f;
+	}
+	Way = Way.GetSafeNormal();
+	if (Way.IsNearlyZero())
+	{
+		return;
+	}
+
+	// THE WHOLE FISSURE IS THE ROW'S LENGTH, ROUNDED ENDS AND ALL. The search (`FindEnemiesInLine`) strikes within the
+	// half-width of the segment, its ends included, so a segment the row's length long would reach a half-width past
+	// it at each end: the Unreal test measured an enemy 9 m on struck by an 8 m row (2026-12-19). So the segment begins
+	// a half-width on from the landing and ends a half-width short, as Molten Cleave's forward line does
+	// (`UCataclysmStrikeSkill::LeaveStrikeGround`, `LineCm = Max(0, Forward - 2 * HalfWidth)`); a row shorter than the
+	// width is a round patch a half-width on.
+	const float HalfWidthCm = PloughPathHalfWidthCm * AreaOfEffectMultiplier();
+	LastFissureFrom = Landed + Way * HalfWidthCm;
+	LastFissureTo = LastFissureFrom + Way * FMath::Max(0.0f, LengthCm - 2.0f * HalfWidthCm);
+
+	// THE LANDING'S OWN TARGETS ARE LEFT OUT, the once-per-target-per-use default the plough also keeps (ruled
+	// 2026-12-13), UNLESS THE SKILL CAN SHOTGUN: the owner ruled that the shotgun stat lifts that default at every
+	// decision point (the coordinating session, 2026-12-19). The width is the plough's, widened by area of effect.
+	HitTheLineOnce(LastFissureFrom, LastFissureTo, CanShotgun() ? TArray<AActor*>() : LandingStruck, HalfWidthCm,
+				   FissurePercentOfWeaponDamage);
+}
 
 bool UCataclysmMovementSkill::Ploughs() const
 {
@@ -12553,14 +12666,12 @@ void UCataclysmSummonSkill::StrikeAndRaiseAtTheRift()
 		}
 		if (AtTheFeetOf)
 		{
-			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, AND THE CROWD CONTROL CHECKS THE ROOT
-			// AFTER A STAGGER MAKES BEFORE IT (`CataclysmSkillEffectsRootAfterStagger`): an enemy immune to a pin, or
-			// whose crowd control resistance takes the hold to nothing (Unyielding's 100), keeps its feet, as does one
-			// that cannot be rooted (`ApplyPin`). Ruled by the coordinating session 2026-12-18: no exception of this
-			// row's own. Whether or not the minion found room to rise, the grave opened under the enemy.
-			const bool bResists = UCataclysmSkillTemplate::IsImmuneTo(AtTheFeetOf, TEXT("Pin"))
-				|| UCataclysmSkillEffects::AfterCrowdControlResistance(AtTheFeetOf, PinSeconds) <= 0.0f;
-			const bool bPinned = !bResists && UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
+			// THROUGH THE ONE PIN EVERY SKILL USES, with no damage taken increase, which refuses an enemy immune to a pin,
+			// one whose crowd control resistance takes the hold to nothing (Unyielding's 100) and one that cannot be
+			// rooted, and shortens it by a lower resistance, as for every pin (2026-12-18). Ruled by the coordinating
+			// session 2026-12-18: no exception of this row's own. Whether or not the minion found room to rise, the grave
+			// opened under the enemy.
+			const bool bPinned = UCataclysmSkillEffects::ApplyPin(Self, AtTheFeetOf, PinSeconds, 0.0f);
 			RoseAtEnemiesLastUse.Add(AtTheFeetOf);
 			PinnedLastUse.Add(bPinned);
 		}

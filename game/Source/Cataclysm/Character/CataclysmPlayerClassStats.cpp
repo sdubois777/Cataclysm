@@ -1226,6 +1226,10 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// along the ground instead of leaping". No gameplay attribute and no
 		// base.
 		TEXT("movement_ploughs"),
+		// How far Pale Vault's fissure runs on from where it landed, in metres,
+		// read by UCataclysmMovementSkill::FissureCm with the skill's tags
+		// (DTH-SPR-M-5, 2026-12-19). No gameplay attribute and no base.
+		TEXT("movement_fissure_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
