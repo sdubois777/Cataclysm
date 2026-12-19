@@ -1136,6 +1136,48 @@ public:
 	FVector KnockbackTowardAimDirection(const AActor* Self, const AActor* Target) const;
 
 	/**
+	 * `knockback_throws_into_others_percent`: "Enemies Molten Crush knocks back are thrown into one another: each one
+	 * they land on takes 50% of the hit and is knocked back as well" (Molten Crush's skill enchantment, DEM-HAM-H-1,
+	 * accepted by the coordinating session 2026-12-18). Flat, a percent, asked with the skill's tags. Above nought, a
+	 * knockback the skill's blow lays (`LayTheLandedBlowsHolds`) is followed along the path the target actually moved,
+	 * from where it stood to where it stopped, so a shove a wall or a body cut short, or the five-second halving shortened,
+	 * is the path used. Each other living enemy that path's body touches takes one hit of this percent of what the shoving
+	 * blow sent (`ThrowIntoOthers`), and is then knocked back by the skill's own `Knockback` away from the body that
+	 * landed on it, through `UCataclysmSkillEffects::ApplyKnockbackFrom`, so immunity, resistance and the halving apply;
+	 * that move is followed the same way, so the chain goes on. ONCE PER TARGET PER USE: an enemy this use's blow struck,
+	 * or the chain has struck, is neither struck nor moved by the chain again. Diablo 4's Kick, upgrade Collide, has the
+	 * first link ("Kicked enemies deal 20% damage to enemies they collide with"); the chain is this game's own. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* KnockbackThrowsIntoOthersPercentStat;
+
+	/** What `KnockbackThrowsIntoOthersPercentStat` comes to for this skill: nought with no row, never below. */
+	float ThrowsIntoOthersPercent() const;
+
+	/**
+	 * `consumed_into_one_enemy`, a flag: "Extinction puts every fire out into one enemy: the burning enemy with the most
+	 * health takes the hit of every burn consumed, and the others take none" (Extinction's skill enchantment,
+	 * DEM-SW-U-5, accepted by the coordinating session 2026-12-18). Asked with the skill's tags in `HitScaled`. Above
+	 * nought, for a skill whose `ScalingSource` counts the use (Extinction's `Consumed`) and a use that consumed at least
+	 * one burn: every burn in reach is put out as before, and then ONE enemy, the consumed one with the most current
+	 * health (`ConsumedEnemyToHitAlone`), takes ONE hit of the use's scaled percent times the number consumed, which is
+	 * the sum of the hits the consumed enemies would each have taken; nobody else is struck. One hit and not several, so
+	 * it rolls one critical strike and keeps once per target per use. Its burn follows that hit, so only it is set alight
+	 * again. Gathering an area's fire into one enemy is this game's own: Path of Exile's Flame Pillar consumes ignites on
+	 * the enemies hit and gathers nothing. No gameplay attribute.
+	 */
+	static const TCHAR* ConsumedIntoOneEnemyStat;
+
+	/** Whether this skill's user holds `ConsumedIntoOneEnemyStat` for it. */
+	bool PutsConsumedIntoOneEnemy() const;
+
+	/**
+	 * Of `Consumed`, the living one with the most current health, ties to the one nearest where the use is cast from;
+	 * null when none is living. For `ConsumedIntoOneEnemyStat`. Public for tests.
+	 */
+	AActor* ConsumedEnemyToHitAlone(const TArray<AActor*>& Consumed) const;
+
+	/**
 	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The
 	 * owner, 2026-12-05: "There's a word for that in the arpg community. It's called "shotgunning" and it's incredibly
 	 * powerful and sought after. I think we can default them to not shotgun, and then add some generic t1 enchantments
@@ -1326,8 +1368,12 @@ public:
 	 *
 	 * @return how many running self buffs were told, whether or not each one
 	 *         counts kills, and how many running flickers took the death in
+	 *
+	 * @param Victim  the enemy that died, handed to each running self buff for Butcher's Heat's cuts (DEM-AXE-P-6,
+	 *                2026-12-18): a kill with that row drops a cut where it died. Null for a caller with no body in hand,
+	 *                whose kill a buff with the row counts as it would without it.
 	 */
-	static int32 NoteKill(AActor* Killer);
+	static int32 NoteKill(AActor* Killer, const AActor* Victim = nullptr);
 
 	/**
 	 * The Fervour this character holds now: its class resource pool's current value, or nought for a character with no
@@ -1887,6 +1933,72 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * stopped window ws2-w1's first build (C2248).
 	 */
 	mutable int32 WallImpactsStruck = 0;
+
+	/**
+	 * How many chained hits `ThrowIntoOthers` has struck, over the skill's life, for tests. Counted per enemy struck by
+	 * the chain (`KnockbackThrowsIntoOthersPercentStat`).
+	 */
+	mutable int32 ThrownIntoOthersStruck = 0;
+
+	/** What the last blow that threw a body sent, and the chained hit it gave each body it was thrown into. For tests. */
+	mutable float LastThrowingBlowSent = 0.0f;
+	mutable float LastThrownIntoOthersHit = 0.0f;
+
+	/** How many single hits `ConsumedIntoOneEnemyStat` has dealt, over the skill's life, for tests. */
+	int32 ConsumedIntoOneHits = 0;
+
+	/** The enemy the last such hit was dealt to, for tests; null before the first. */
+	TWeakObjectPtr<AActor> ConsumedIntoOneLastTarget;
+
+	/**
+	 * The chain of `KnockbackThrowsIntoOthersPercentStat` for one moved body: `Thrown` was moved from `ThrownFrom` to where
+	 * it stands by this skill's blow, which sent `Sent` before the target's mitigation. Each other living enemy the path
+	 * touched is struck and moved in turn, breadth first, at most `MostThrownIntoOthersPerUse` for one blow. Nothing with no row,
+	 * no `Knockback`, or nothing sent. Called by `LayTheLandedBlowsHolds` after the blow's knockback.
+	 */
+	void ThrowIntoOthers(AActor* Self, AActor* Thrown, const FVector& ThrownFrom, float Sent) const;
+
+	/**
+	 * The other living enemies hostile to `Self` whose bodies `Mover`'s body touched on its way from `From` to where it
+	 * stands: within the two bodies' radii and `ThrownTouchToleranceCm` of the path, and AHEAD of where it began (a body
+	 * moving away does not land on one behind it). Nearest along the path first. Public for tests.
+	 *
+	 * @param OutStruckFrom  if given, filled in the same order with where `Mover`'s middle stood as it first touched each
+	 *                       one, which is what that one is knocked back away from: the moment the two met, whether the
+	 *                       sweep then stopped at it or carried on past.
+	 */
+	static TArray<AActor*> EnemiesAMoveLandedOn(const AActor* Self, const AActor* Mover, const FVector& From,
+												TArray<FVector>* OutStruckFrom = nullptr);
+
+	/** How far past touching a moved body still lands on another, for floating point and a body stopped by a sweep. */
+	static constexpr float ThrownTouchToleranceCm = 10.0f;
+
+	/**
+	 * At most this many enemies one blow's chain strikes. The once-per-target rule already ends every chain; this
+	 * is a guard against a fault in it, never a figure a fight should reach.
+	 */
+	static constexpr int32 MostThrownIntoOthersPerUse = 64;
+
+	/** Whether the chain of this use has already struck `Enemy`, or this use's blow struck it. See `ThrowIntoOthers`. */
+	bool WasThrownIntoThisUse(const AActor* Enemy) const;
+
+	/**
+	 * Note this use's blow's own targets as struck for the chain, before the first blow: an enemy the hammer is about to
+	 * strike is not also struck by the chain of a body thrown into it. Nothing with no row. Called by `HitEveryTarget`.
+	 */
+	void NoteThrownIntoOthersTargets(const TArray<AActor*>& Targets) const;
+
+private:
+	/** The enemies struck in the chain's use `ThrownIntoUseNumber`, its blow's own targets included. */
+	mutable TSet<TWeakObjectPtr<const AActor>> ThrownIntoThisUse;
+
+	/** The use `ThrownIntoThisUse` belongs to; a blow of another use empties it first. */
+	mutable int32 ThrownIntoUseNumber = -1;
+
+	/** Empty `ThrownIntoThisUse` when this skill's use is not the one it was kept for. */
+	void KeepThrownIntoOthersForThisUse() const;
+
+public:
 
 	/**
 	 * Apply the ailment this skill's `Ailment=` names to one target, at magnitude one, through

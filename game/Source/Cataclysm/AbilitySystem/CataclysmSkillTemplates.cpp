@@ -96,7 +96,10 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystemComponent.h"
 #include "Cataclysm.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
+// For the shots Coil of Embers' row catches (`UCataclysmSelfBuffSkill::CatchShots`).
+#include "EngineUtils.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagsManager.h"
 #include "HAL/IConsoleManager.h"
@@ -5381,6 +5384,11 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// stands for one character's Butcher's Heat across every use of it: a tally
 	// left from the last use would start the next one already hot.
 	KillsCounted = 0;
+	// AND THIS USE'S CUTS AND CAUGHT SHOTS START AFRESH (DEM-AXE-P-6 and DEM-WHP-P-6, 2026-12-18).
+	Cuts.Reset();
+	CutsTaken = 0;
+	ShotsCaught = 0;
+	ShotsThrownBack.Reset();
 	// LENGTHENED BY `skill_duration` AND `buff_duration`, in one bucket. Issue
 	// #1833: "Buff effects you apply last 30%-60% longer" and "Your support
 	// ability duration is increased by 50%-100%", ruled 2026-09-30. The same
@@ -5579,6 +5587,15 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 				/*InFirstDelay=*/Params.Interval);
 		}
 
+		// AND THE COILS LOOK FOR SHOTS TO CATCH, for a row of `BuffCatchesProjectilesMetresStat` (Coil of Embers,
+		// DEM-WHP-P-6, 2026-12-18), every `CatchEverySeconds` while the buff runs.
+		if (CatchesProjectilesCmWithRows() > 0.0f)
+		{
+			World->GetTimerManager().SetTimer(
+				CatchTimer, this, &UCataclysmSelfBuffSkill::CatchShots,
+				CatchEverySeconds, /*bLoop=*/true);
+		}
+
 		// AND A ROW WHOSE BONUS GROWS WITH TIME COUNTS ITS OWN SECONDS. The
 		// Greatsword's Unbroken: "you gain 5% more damage every second".
 		//
@@ -5641,7 +5658,12 @@ void UCataclysmSelfBuffSkill::EndAbility(
 		// left running would go on raising a bonus after the buff was
 		// cancelled, the character died, or its duration ran out.
 		World->GetTimerManager().ClearTimer(SecondTimer);
+
+		// AND THE CUTS END WITH THE BUFF, AND THE COILS CATCH NO MORE (DEM-AXE-P-6 and DEM-WHP-P-6, 2026-12-18).
+		World->GetTimerManager().ClearTimer(CutTimer);
+		World->GetTimerManager().ClearTimer(CatchTimer);
 	}
+	Cuts.Reset();
 
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility,
 					  bWasCancelled);
@@ -5895,6 +5917,11 @@ void UCataclysmSelfBuffSkill::SecondPassed()
 
 void UCataclysmSelfBuffSkill::NoteKill()
 {
+	NoteKillOf(nullptr);
+}
+
+void UCataclysmSelfBuffSkill::NoteKillOf(const AActor* Victim)
+{
 	// BATTLE RAGE'S REFILL, HEARD HERE BESIDE BUTCHER'S HEAT'S TALLY, and before the line below that returns for a buff
 	// counting no kills: Battle Rage counts none, it only starts its time again. Issue #2972.
 	if (Params.bKillRefreshesDuration)
@@ -5903,6 +5930,33 @@ void UCataclysmSelfBuffSkill::NoteKill()
 	}
 
 	if (!UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Kill")))
+	{
+		return;
+	}
+
+	// "KILLS NO LONGER ADD TIME BY THEMSELVES: EACH DROPS A BURNING CUT" (Butcher's Heat's row, DEM-AXE-P-6, 2026-12-18):
+	// with the row and a body to drop it by, the kill leaves a cut where the enemy died, and the tally and the time below
+	// wait for the cut to be taken (`LookAtTheCuts`). A kill told with no victim counts as it would without the row.
+	const float CutSeconds = CutLastsSecondsWithRows();
+	const bool bDropsACut = CutSeconds > 0.0f && IsValid(Victim);
+	if (bDropsACut)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			FKillCut Cut;
+			Cut.At = Victim->GetActorLocation();
+			Cut.GoesAt = World->GetTimeSeconds() + CutSeconds;
+			Cuts.Add(Cut);
+			LastCutAt = Cut.At;
+			if (!World->GetTimerManager().IsTimerActive(CutTimer))
+			{
+				World->GetTimerManager().SetTimer(CutTimer, this, &UCataclysmSelfBuffSkill::LookAtTheCuts,
+												  CutCheckEverySeconds, /*bLoop=*/true);
+			}
+		}
+	}
+	const bool bTheKillAddsByItself = !bDropsACut;
+	if (!bTheKillAddsByItself)
 	{
 		return;
 	}
@@ -5927,9 +5981,13 @@ void UCataclysmSelfBuffSkill::NoteKill()
 	{
 		return;
 	}
+	LengthenBy(Params.DurationPer);
+}
 
+void UCataclysmSelfBuffSkill::LengthenBy(float Seconds)
+{
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || Seconds <= 0.0f)
 	{
 		return;
 	}
@@ -5942,10 +6000,162 @@ void UCataclysmSelfBuffSkill::NoteKill()
 		return;
 	}
 
-	TotalDuration += Params.DurationPer;
+	TotalDuration += Seconds;
 	World->GetTimerManager().SetTimer(
 		FinishTimer, this, &UCataclysmSelfBuffSkill::Finish,
-		Remaining + Params.DurationPer, /*bLoop=*/false);
+		Remaining + Seconds, /*bLoop=*/false);
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::KillDropsACutSecondsStat = TEXT("kill_drops_a_cut_seconds");
+
+float UCataclysmSelfBuffSkill::CutLastsSecondsWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Butcher's Heat's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(KillDropsACutSecondsStat), SkillTags, 0.0f)) : 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::LookAtTheCuts()
+{
+	UWorld* World = GetWorld();
+	const AActor* Self = Avatar();
+	if (!World || !Self || !IsActive() || Cuts.IsEmpty())
+	{
+		Cuts.Reset();
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(CutTimer);
+		}
+		return;
+	}
+
+	// "WALKING OVER ONE WITHIN 5 SECONDS ADDS 2 SECONDS AND 1% MORE": a cut whose time is up goes untaken; one within
+	// reach of the caster is taken once, as one kill counted, so the bonus is the row's `MoreDamagePer` more, and the
+	// buff lasts `CutAddsSeconds` longer. Measured along the floor, from the caster's own place.
+	const double Now = World->GetTimeSeconds();
+	const FVector Here = Self->GetActorLocation();
+	for (int32 Index = 0; Index < Cuts.Num();)
+	{
+		if (Now >= Cuts[Index].GoesAt)
+		{
+			Cuts.RemoveAt(Index);
+			continue;
+		}
+		if (FVector::Dist2D(Here, Cuts[Index].At) <= CutPickUpCm)
+		{
+			Cuts.RemoveAt(Index);
+			++CutsTaken;
+			++KillsCounted;
+			RevokeIncrease();
+			GrantIncrease();
+			LengthenBy(CutAddsSeconds);
+			continue;
+		}
+		++Index;
+	}
+	if (Cuts.IsEmpty())
+	{
+		World->GetTimerManager().ClearTimer(CutTimer);
+	}
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffCatchesProjectilesMetresStat = TEXT("buff_catches_projectiles_metres");
+
+float UCataclysmSelfBuffSkill::CatchesProjectilesCmWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Coil of Embers' tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffCatchesProjectilesMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::CatchShots()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	const float ReachCm = CatchesProjectilesCmWithRows();
+	if (!Self || !World || !IsActive() || ReachCm <= 0.0f)
+	{
+		if (World)
+		{
+			World->GetTimerManager().ClearTimer(CatchTimer);
+		}
+		return;
+	}
+
+	// "AN ENEMY PROJECTILE THAT COMES WITHIN 3 METERS OF YOU": a live shot, one that deals something and is not only
+	// seen, fired by a character hostile to the caster, so the caster's own shots and its allies' are never caught; and
+	// never one a coil has caught or thrown back. Measured through the air, so a lobbed shot is caught as it passes in
+	// flight. AROUND WHERE THE USE WAS CAST, the caster's own place unless a gadget's free start gave another, as the
+	// coil's own pulse is (S13).
+	const FVector Centre = CastOrigin();
+	TArray<ACataclysmProjectile*> Caught;
+	for (TActorIterator<ACataclysmProjectile> It(World); It; ++It)
+	{
+		ACataclysmProjectile* Shot = *It;
+		const AActor* Firer = IsValid(Shot) ? Shot->GetOwner() : nullptr;
+		if (!Firer || Shot->bFinished || Shot->bCaughtByCoils || Shot->IsOnlySeen() || Firer == Self
+			|| !UCataclysmTargeting::IsHostileTo(Firer, Self))
+		{
+			continue;
+		}
+		if (FVector::Dist(Shot->GetActorLocation(), Centre) <= ReachCm)
+		{
+			Caught.Add(Shot);
+		}
+	}
+
+	for (ACataclysmProjectile* Shot : Caught)
+	{
+		const FVector At = Shot->GetActorLocation();
+		const float Speed = Shot->SpeedCmPerSecond;
+		const float Radius = Shot->RadiusCm;
+		UStaticMesh* Body = Shot->PlaceholderBody ? Shot->PlaceholderBody->GetStaticMesh() : nullptr;
+		Shot->EndCaughtByCoils();
+		++ShotsCaught;
+
+		// "AND THROWN BACK AT THE NEAREST ENEMY": the nearest living enemy of the caster's within
+		// `CaughtShotThrownWithinCm` of where it was caught; with none, it is only caught.
+		const TArray<AActor*> Nearest =
+			UCataclysmTargeting::FindEnemiesInSphere(World, Self, At, CaughtShotThrownWithinCm, /*MaxTargets=*/1);
+		AActor* ThrownAt = Nearest.IsEmpty() ? nullptr : Nearest[0];
+		if (!ThrownAt)
+		{
+			continue;
+		}
+
+		// FROM WHERE IT WAS CAUGHT, AT THE HEIGHT OF THE ENEMY'S MIDDLE, so a rock caught high in its lob is thrown flat
+		// at a body rather than over it; STRAIGHT, AT ITS OWN SPEED, SIZE AND LOOK, and turning onto that enemy alone
+		// (`StrikeOnly`), so it hits once. THE CASTER'S HIT WITH THIS SKILL'S TAGS for `ThrownBackWeaponDamagePercent`,
+		// ruled by the coordinating session 2026-12-18 (see its comment). Past the enemy by its body and a metre, so it
+		// reaches it.
+		const FVector Toward = ThrownAt->GetActorLocation();
+		const FVector From(At.X, At.Y, Toward.Z);
+		FVector Along = Toward - From;
+		Along.Z = 0.0f;
+		const float Apart = static_cast<float>(Along.Size());
+		if (Apart < 1.0f)
+		{
+			continue;
+		}
+		Along /= Apart;
+		const FVector To = From + Along * (Apart + UCataclysmTargeting::BodyRadiusOf(ThrownAt) + 100.0f);
+		ACataclysmProjectile* Back = ACataclysmProjectile::Fire(
+			Self, From, To, Radius > 0.0f ? Radius : ACataclysmProjectile::DefaultBodyRadiusCm,
+			Speed > 0.0f ? Speed : CaughtShotFallbackSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false,
+			ThrownBackWeaponDamagePercent, SkillTags, /*bInBurns=*/false, Body, /*InFlightSeconds=*/0.0f,
+			CritChancePercent, /*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/this);
+		if (Back)
+		{
+			Back->bCaughtByCoils = true;
+			Back->StrikeOnly(ThrownAt);
+			ShotsThrownBack.Add(Back);
+			UE_LOG(LogCataclysm, Log, TEXT("'%s' caught a shot of %s and threw it back at %s."), *SkillName,
+				   *GetNameSafe(Shot->GetOwner()), *GetNameSafe(ThrownAt));
+		}
+	}
 }
 
 void UCataclysmSelfBuffSkill::RepeatTick()
@@ -12734,6 +12944,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 	LastDurationApplied = 0.0f;
 	SpreadsLit = 0;
 	WispsReleased = 0;
+	CreaturesBrought = 0;
 
 	// THE CURSE LANDS WHEN THE GESTURE REACHES ITS POINT. Issue #1133. Until
 	// then it was applied in the frame the ability activated, with the body
@@ -12823,6 +13034,9 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		// arriving with company is the ordinary case rather than an oddity.
 		const FGameplayTag Burn = UCataclysmSkillEffects::BurnTag();
 
+		// THE ENEMIES THIS USE MARKED, for a row bringing the caster's creatures to each (DEM-STF-P-1, 2026-12-18).
+		TArray<AActor*> MarkedThisUse;
+
 		for (AActor* Target : Targets)
 		{
 			// "The whisper lasts twice as long in a mind that is already
@@ -12841,6 +13055,7 @@ void UCataclysmDebuffSkill::ActivateAbility(
 					Named.IsEmpty() ? 0.0f
 									: AppliedEffectSeconds(Named[0]) * Scale;
 				++EnemiesAffected;
+				MarkedThisUse.Add(Target);
 			}
 
 			// AND THE FIRE SPREADS FROM A TARGET THAT ALREADY MET THE CONDITION.
@@ -12863,6 +13078,17 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		// a debuff whose slot has one.
 		HitTargets(Targets);
 
+		// AND THE CASTER'S CREATURES ARE BROUGHT TO EACH ENEMY THIS USE MARKED, for a row of `QuarryBringsCommandedStat`
+		// (Quarry, DEM-STF-P-1, 2026-12-18): here, where the skill lays the mark, and never where the mark jumps on its
+		// quarry's death (`UCataclysmCurseSpread`), since the sentence says "marking". Nothing with no row.
+		if (!MarkedThisUse.IsEmpty() && BringsCommandedWithRows())
+		{
+			for (const AActor* Marked : MarkedThisUse)
+			{
+				CreaturesBrought += BringCommandedTo(Marked);
+			}
+		}
+
 		// AND THE ZONE A ROW GIVES A CURSE THAT STATES NO GROUND, UNDER EACH TARGET IT WAS LAID ON: "your spells
 		// leave a persistent AOE zone at the impact point". Ruled 2026-10-06. One zone under
 		// each target: a row taking several, Soul Snare or Death Rattle, leaves several. Nothing for a character with no row.
@@ -12877,4 +13103,71 @@ void UCataclysmDebuffSkill::ActivateAbility(
 		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(),
 				   GetCurrentActivationInfo(), true, false);
 	});
+}
+
+const TCHAR* UCataclysmDebuffSkill::QuarryBringsCommandedStat = TEXT("quarry_brings_commanded");
+
+bool UCataclysmDebuffSkill::BringsCommandedWithRows() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Quarry's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(QuarryBringsCommandedStat), SkillTags, 0.0f) > 0.0f;
+}
+
+int32 UCataclysmDebuffSkill::BringCommandedTo(const AActor* Marked)
+{
+	const AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !IsValid(Marked))
+	{
+		return 0;
+	}
+	// "EVERY CREATURE YOU COMMAND", at any distance: the sentence states none.
+	const TArray<AActor*> Army = UCataclysmCommand::ThingsCommandedBy(Self);
+	if (Army.IsEmpty())
+	{
+		return 0;
+	}
+
+	// SPREAD EVENLY ROUND THE MARK, THE FIRST ON THE SIDE TOWARD THE CASTER, on a ring `BroughtRingCm` out from the
+	// enemy's edge. A judgement of the building session for the order; the ring is the proposal's.
+	const FVector Centre = Marked->GetActorLocation();
+	FVector Toward = Self->GetActorLocation() - Centre;
+	Toward.Z = 0.0f;
+	Toward = Toward.IsNearlyZero() ? Marked->GetActorForwardVector().GetSafeNormal2D() : Toward.GetSafeNormal();
+	const UPrimitiveComponent* MarkedBody = Cast<UPrimitiveComponent>(Marked->GetRootComponent());
+	const double MarkedHalf = MarkedBody ? MarkedBody->GetCollisionShape().GetExtent().Z : 0.0;
+	const float RingCm = UCataclysmTargeting::BodyRadiusOf(Marked) + BroughtRingCm;
+	const float Step = 360.0f / Army.Num();
+
+	int32 Brought = 0;
+	for (int32 Index = 0; Index < Army.Num(); ++Index)
+	{
+		AActor* Creature = Army[Index];
+		if (!IsValid(Creature))
+		{
+			continue;
+		}
+		// ITS FEET AT THE MARKED ENEMY'S FLOOR, as Grave Return's carry puts a body (`CarryEnemiesTo`). THE NEAREST FREE
+		// PLACE TO ITS POINT, which `FindTeleportSpot` gives unchanged when the point is free, so no creature is put inside
+		// a body or a wall; one with no free place within `BroughtMostOffTheRingCm` of its point stays where it is.
+		const UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Creature->GetRootComponent());
+		const double Half = Body ? Body->GetCollisionShape().GetExtent().Z : 0.0;
+		const FVector OnTheRing = Centre + Toward.RotateAngleAxis(Step * Index, FVector::UpVector) * RingCm;
+		const FVector Asked(OnTheRing.X, OnTheRing.Y, Centre.Z - MarkedHalf + Half);
+		FVector Spot = Asked;
+		if (!World->FindTeleportSpot(Creature, Spot, Creature->GetActorRotation())
+			|| FVector::Dist2D(Spot, Asked) > BroughtMostOffTheRingCm)
+		{
+			continue;
+		}
+		const FVector Was = Creature->GetActorLocation();
+		Creature->TeleportTo(Spot, Creature->GetActorRotation(), /*bIsATest=*/false, /*bNoCheck=*/true);
+		UCataclysmMovement::NoteRelocatedInstantly(Creature, Was);
+		++Brought;
+	}
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' brought %d of %d creatures to %s."), *SkillName, Brought, Army.Num(),
+		   *GetNameSafe(Marked));
+	return Brought;
 }

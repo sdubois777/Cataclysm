@@ -1990,7 +1990,7 @@ bool UCataclysmSkillTemplate::RequirementsAreMet(
 // A kill this character made
 // ==========================================================================
 
-int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer)
+int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer, const AActor* Victim)
 {
 	const UAbilitySystemComponent* AbilitySystem =
 		UCataclysmTargeting::AbilitySystemOf(Killer);
@@ -2015,7 +2015,7 @@ int32 UCataclysmSkillTemplate::NoteKill(AActor* Killer)
 		if (UCataclysmSelfBuffSkill* Buff =
 				Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance()))
 		{
-			Buff->NoteKill();
+			Buff->NoteKillOf(Victim);
 			++Told;
 		}
 		// AND A FLICKER COUNTING THE DEATHS DURING IT, the second listener. Issue #2885, the Death draft's N6 and N10,
@@ -3491,7 +3491,21 @@ float UCataclysmSkillTemplate::HitScaled(const TArray<AActor*>& Targets,
 	// group rather than once in each call. Every shape that reaches this --
 	// a Strike's swing, a Charge's landing, a Flicker arrival, an Advance step
 	// -- is therefore counted the same way.
-	const bool bBeganForTheWholeGroup = BeginAttackOn(Targets);
+	//
+	// UNLESS A ROW PUTS EVERY FIRE CONSUMED INTO ONE ENEMY (Extinction, DEM-SW-U-5, 2026-12-18): for a skill that prices
+	// the whole use alike (not `Consume`, which prices each target) and a use that consumed at least one burn, the
+	// attack is that one enemy alone, decided here before it begins so it counts one enemy struck. See
+	// `ConsumedIntoOneEnemyStat`.
+	const bool bPricedPerTarget = UCataclysmShapeParamRows::ListHolds(Params.ScalingSource, TEXT("Consume"));
+	AActor* const Alone = !bPricedPerTarget && !Consumed.IsEmpty() && PutsConsumedIntoOneEnemy()
+		? ConsumedEnemyToHitAlone(Consumed)
+		: nullptr;
+	TArray<AActor*> JustTheOne;
+	if (Alone)
+	{
+		JustTheOne.Add(Alone);
+	}
+	const bool bBeganForTheWholeGroup = BeginAttackOn(Alone ? JustTheOne : Targets);
 	ON_SCOPE_EXIT
 	{
 		if (bBeganForTheWholeGroup)
@@ -3499,6 +3513,18 @@ float UCataclysmSkillTemplate::HitScaled(const TArray<AActor*>& Targets,
 			EndAttack();
 		}
 	};
+
+	// ONE HIT OF THE SUM: the figure each target of the use would have taken, which is one figure for the whole use,
+	// times the number consumed. Its burn follows the hit (`HitEveryTarget`), so only it is set alight again.
+	if (Alone)
+	{
+		++ConsumedIntoOneHits;
+		ConsumedIntoOneLastTarget = Alone;
+		const float EachWouldHaveTaken = PercentHitScaledGivesAnAlly(Consumed);
+		UE_LOG(LogCataclysm, Verbose, TEXT("'%s' put %d fires into %s, at %.0f%% each."), *SkillName, Consumed.Num(),
+			   *GetNameSafe(Alone), EachWouldHaveTaken);
+		return HitTargets(JustTheOne, EachWouldHaveTaken * Consumed.Num());
+	}
 
 	// NOTHING TO SCALE BY, so this is the ordinary blow. Every skill that states
 	// no ScalingSource takes this path, which is 50 of the 56 Demonic rows.
@@ -4072,6 +4098,10 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 			EndAttack();
 		}
 	};
+
+	// THIS USE'S OWN TARGETS ARE STRUCK BY ITS BLOW, so none of them is struck again by the chain of a body thrown into
+	// it (Molten Crush, DEM-HAM-H-1, 2026-12-18). Before the first blow. Nothing with no row.
+	NoteThrownIntoOthersTargets(Struck);
 	Delivery.EnemiesStruckTogether = AttackEnemiesStruckTogether;
 	Delivery.IncreasedDamageBoughtPercent = AttackIncreasedDamageBoughtPercent;
 
@@ -4663,6 +4693,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// health ceiling, displacement immunity and the share all apply as they do to every pull.
 	const float RowPullCm = PullTowardAimCm();
 	const bool bRowPulls = RowPullCm > 0.0f;
+	const FVector StoodBeforeTheShove = Target->GetActorLocation();
 	if (bRowPulls)
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
@@ -4670,6 +4701,14 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	else if (ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
+	}
+
+	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
+	// `KnockbackThrowsIntoOthersPercentStat` (Molten Crush, DEM-HAM-H-1, 2026-12-18): after the shove and its wall impact,
+	// along the path the target actually moved. Not for a row's pull, which replaced the knockback. Nothing with no row.
+	if (!bRowPulls)
+	{
+		ThrowIntoOthers(Self, Target, StoodBeforeTheShove, Dealt);
 	}
 
 	// AND SO IS A STUN. Issue #1195: four rows state a `StunSeconds` and
@@ -5066,6 +5105,251 @@ float UCataclysmSkillTemplate::StrikeTheWallImpact(AActor* Self, AActor* Target)
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' knocked %s into something solid, for an impact of %.0f%% weapon damage."),
 		   *SkillName, *GetNameSafe(Target), Params.WallImpactPercent);
 	return Sent;
+}
+
+// ==========================================================================
+// Molten Crush throws what it knocks back into others: DEM-HAM-H-1
+// ==========================================================================
+
+const TCHAR* UCataclysmSkillTemplate::KnockbackThrowsIntoOthersPercentStat = TEXT("knockback_throws_into_others_percent");
+
+float UCataclysmSkillTemplate::ThrowsIntoOthersPercent() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Molten Crush's tag set. NEVER BELOW NOUGHT.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(KnockbackThrowsIntoOthersPercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+void UCataclysmSkillTemplate::KeepThrownIntoOthersForThisUse() const
+{
+	// ONE RECORD A USE: a blow of a new use starts it empty, so an enemy struck by last use's chain can be struck by
+	// this one's.
+	if (ThrownIntoUseNumber != UseNumber)
+	{
+		ThrownIntoThisUse.Reset();
+		ThrownIntoUseNumber = UseNumber;
+	}
+}
+
+bool UCataclysmSkillTemplate::WasThrownIntoThisUse(const AActor* Enemy) const
+{
+	return Enemy && ThrownIntoThisUse.Contains(Enemy);
+}
+
+void UCataclysmSkillTemplate::NoteThrownIntoOthersTargets(const TArray<AActor*>& Targets) const
+{
+	if (Params.KnockbackCm <= 0.0f || ThrowsIntoOthersPercent() <= 0.0f)
+	{
+		return;
+	}
+	KeepThrownIntoOthersForThisUse();
+	for (const AActor* Each : Targets)
+	{
+		if (Each)
+		{
+			ThrownIntoThisUse.Add(Each);
+		}
+	}
+}
+
+TArray<AActor*> UCataclysmSkillTemplate::EnemiesAMoveLandedOn(const AActor* Self, const AActor* Mover, const FVector& From,
+															  TArray<FVector>* OutStruckFrom)
+{
+	TArray<AActor*> Landed;
+	if (OutStruckFrom)
+	{
+		OutStruckFrom->Reset();
+	}
+	const UWorld* World = Mover ? Mover->GetWorld() : nullptr;
+	if (!World || !Self)
+	{
+		return Landed;
+	}
+
+	// THE PATH IT ACTUALLY MOVED, along the floor, from where it stood to where it stands: a shove a wall or a body cut
+	// short, or the five-second halving shortened, lands on nothing past where it stopped.
+	const FVector Now = Mover->GetActorLocation();
+	FVector Path = Now - From;
+	Path.Z = 0.0f;
+	const float Length = static_cast<float>(Path.Size());
+	if (Length < 1.0f)
+	{
+		return Landed;
+	}
+	const FVector Along = Path / Length;
+	const FVector Start(From.X, From.Y, Now.Z);
+	const float MoverRadius = UCataclysmTargeting::BodyRadiusOf(Mover);
+
+	// SEARCHED ROUND THE MIDDLE OF THE PATH, wide enough for any body touching it, and each one then measured exactly.
+	constexpr float WidestOtherBodyCm = 500.0f;
+	const float SearchCm = Length * 0.5f + MoverRadius + WidestOtherBodyCm + ThrownTouchToleranceCm;
+	// EACH FOUND ONE WITH HOW FAR ALONG THE PATH THE MOVER'S MIDDLE WAS AS THE TWO FIRST TOUCHED.
+	TArray<TPair<float, AActor*>> Found;
+	for (AActor* Other :
+		 UCataclysmTargeting::FindEnemiesInSphere(World, Self, Start + Along * (Length * 0.5f), SearchCm))
+	{
+		if (Other == Mover || !IsValid(Other) || UCataclysmSkillEffects::IsDead(Other))
+		{
+			continue;
+		}
+		FVector Offset = Other->GetActorLocation() - Start;
+		Offset.Z = 0.0f;
+		// AHEAD OF WHERE IT BEGAN: a body moving away from another does not land on it.
+		const float Ahead = static_cast<float>(FVector::DotProduct(Offset, Along));
+		if (Ahead <= 0.0f)
+		{
+			continue;
+		}
+		const float Apart = static_cast<float>((Offset - Along * FMath::Min(Ahead, Length)).Size());
+		const float Touching = MoverRadius + UCataclysmTargeting::BodyRadiusOf(Other) + ThrownTouchToleranceCm;
+		if (Apart <= Touching)
+		{
+			// WHERE THEY FIRST MET: back along the path from the point nearest its middle by what the bodies' reach leaves
+			// of the side gap, never before the start nor past the end.
+			const float Sideways = static_cast<float>((Offset - Along * Ahead).Size());
+			const float Back = FMath::Sqrt(FMath::Max(0.0f, Touching * Touching - Sideways * Sideways));
+			Found.Emplace(FMath::Clamp(Ahead - Back, 0.0f, Length), Other);
+		}
+	}
+	Found.Sort([](const TPair<float, AActor*>& A, const TPair<float, AActor*>& B) { return A.Key < B.Key; });
+	for (const TPair<float, AActor*>& Each : Found)
+	{
+		Landed.Add(Each.Value);
+		if (OutStruckFrom)
+		{
+			OutStruckFrom->Add(Start + Along * Each.Key);
+		}
+	}
+	return Landed;
+}
+
+void UCataclysmSkillTemplate::ThrowIntoOthers(AActor* Self, AActor* Thrown, const FVector& ThrownFrom, float Sent) const
+{
+	const float Percent = ThrowsIntoOthersPercent();
+	if (Percent <= 0.0f || Params.KnockbackCm <= 0.0f || Sent <= 0.0f || !IsValid(Self) || !IsValid(Thrown))
+	{
+		return;
+	}
+	KeepThrownIntoOthersForThisUse();
+	ThrownIntoThisUse.Add(Thrown);
+
+	// "TAKES 50% OF THE HIT": that share of what the shoving blow SENT, before its target's mitigation, and each body
+	// struck then meets its own defences (a judgement of the proposal, accepted 2026-12-18). The caster's hit, naming the
+	// skill, through `ApplyDirectDamage`, so the figure is not priced by the caster's modifiers a second time. IT ROLLS NO
+	// CRITICAL STRIKE OF ITS OWN, being a share of a blow that has rolled one; and it does not burn, which the sentence
+	// does not say (both judgements of the building session and the proposal).
+	const float ChainedHit = Sent * Percent / 100.0f;
+	LastThrowingBlowSent = Sent;
+	LastThrownIntoOthersHit = ChainedHit;
+	FCataclysmHitDelivery Delivery;
+	Delivery.Skill = this;
+	Delivery.UseNumber = UseNumber;
+	Delivery.bCannotCriticallyStrike = true;
+	UCataclysmAbilitySystemComponent* Striker =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+
+	// BREADTH FIRST, each moved body followed in the order it was moved. A body is followed only once it has moved.
+	struct FThrownBody
+	{
+		TWeakObjectPtr<AActor> Body;
+		FVector From;
+	};
+	TArray<FThrownBody> Moved;
+	Moved.Add(FThrownBody{Thrown, ThrownFrom});
+	// A BOUND ON THE CHAIN, counted by strikes and not by the record, so a chain stops however the record answers.
+	int32 StruckByThisChain = 0;
+	for (int32 Index = 0; Index < Moved.Num(); ++Index)
+	{
+		AActor* Mover = Moved[Index].Body.Get();
+		const FVector MoverFrom = Moved[Index].From;
+		if (!IsValid(Mover))
+		{
+			continue;
+		}
+		TArray<FVector> StruckFrom;
+		const TArray<AActor*> LandedOn = EnemiesAMoveLandedOn(Self, Mover, MoverFrom, &StruckFrom);
+		for (int32 Each = 0; Each < LandedOn.Num(); ++Each)
+		{
+			AActor* Other = LandedOn[Each];
+			// ONCE PER TARGET PER USE.
+			if (WasThrownIntoThisUse(Other))
+			{
+				continue;
+			}
+			if (StruckByThisChain >= MostThrownIntoOthersPerUse)
+			{
+				return;
+			}
+			ThrownIntoThisUse.Add(Other);
+			// "EACH OF YOUR SKILLS HITS AT MOST ONE ENEMY PER USE" (D1-1) holds for the chain as for the blow.
+			if (Striker && UseNumber > 0 && !Striker->MayStrikeInThisUse(UseNumber, Other, SkillTags))
+			{
+				continue;
+			}
+			UCataclysmSkillEffects::ApplyDirectDamage(Self, Other, ChainedHit, Delivery);
+			++ThrownIntoOthersStruck;
+			++StruckByThisChain;
+			UE_LOG(LogCataclysm, Verbose, TEXT("'%s' threw %s into %s for %.0f."), *SkillName, *GetNameSafe(Mover),
+				   *GetNameSafe(Other), ChainedHit);
+			if (UCataclysmSkillEffects::IsDead(Other))
+			{
+				continue;
+			}
+			// "AND IS KNOCKED BACK AS WELL", by the skill's own distance, away from the body that landed on it, from where
+			// that body stood as the two met. Through the one knockback every shove goes through, so immunity, resistance
+			// and the five-second halving all apply.
+			const FVector OtherFrom = Other->GetActorLocation();
+			if (UCataclysmSkillEffects::ApplyKnockbackFrom(Self, Other, StruckFrom[Each], Params.KnockbackCm))
+			{
+				Moved.Add(FThrownBody{Other, OtherFrom});
+			}
+		}
+	}
+}
+
+// ==========================================================================
+// Extinction puts every fire out into one enemy: DEM-SW-U-5
+// ==========================================================================
+
+const TCHAR* UCataclysmSkillTemplate::ConsumedIntoOneEnemyStat = TEXT("consumed_into_one_enemy");
+
+bool UCataclysmSkillTemplate::PutsConsumedIntoOneEnemy() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Extinction's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(ConsumedIntoOneEnemyStat), SkillTags, 0.0f) > 0.0f;
+}
+
+AActor* UCataclysmSkillTemplate::ConsumedEnemyToHitAlone(const TArray<AActor*>& Consumed) const
+{
+	// "THE BURNING ENEMY WITH THE MOST HEALTH": its current health, not its maximum. TIES TO THE NEAREST to where the use
+	// is cast from, a judgement of the proposal.
+	const FVector From = CastOrigin();
+	AActor* Chosen = nullptr;
+	float ChosenHealth = 0.0f;
+	double ChosenApart = 0.0;
+	for (AActor* Each : Consumed)
+	{
+		const UAbilitySystemComponent* Its = IsValid(Each) ? UCataclysmTargeting::AbilitySystemOf(Each) : nullptr;
+		if (!Its || UCataclysmSkillEffects::IsDead(Each))
+		{
+			continue;
+		}
+		const float Health = Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+		const double Apart = FVector::DistSquared(Each->GetActorLocation(), From);
+		const bool bTied = Chosen && FMath::IsNearlyEqual(Health, ChosenHealth);
+		const bool bMoreHealth = Health > ChosenHealth;
+		if (!Chosen || (bTied ? Apart < ChosenApart : bMoreHealth))
+		{
+			Chosen = Each;
+			ChosenHealth = Health;
+			ChosenApart = Apart;
+		}
+	}
+	return Chosen;
 }
 
 bool UCataclysmSkillTemplate::ForcedMovementNames(const TCHAR* Verb) const

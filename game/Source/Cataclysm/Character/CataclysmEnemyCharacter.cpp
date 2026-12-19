@@ -528,7 +528,8 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			// debt and the stack above. All four find the player through the
 			// same controller, and the three that touch a character read the
 			// pawn.
-			UCataclysmSkillTemplate::NoteKill(Watching->GetPawn());
+			// AND WHO DIED, so Butcher's Heat's row drops its cut where this creature fell (DEM-AXE-P-6, 2026-12-18).
+			UCataclysmSkillTemplate::NoteKill(Watching->GetPawn(), this);
 
 			// AND WHAT THIS CREATURE WAS SUFFERING FROM MAY PASS TO WHATEVER
 			// STANDS BY ITS BODY. Issue #1060. The Masochist's Empathic Link:

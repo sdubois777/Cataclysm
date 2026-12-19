@@ -827,6 +827,34 @@ INVENTORY = {
         "how far away an aura can be set on an enemy instead of its caster "
         "(Living Pyre's skill enchantment, DEM-FST-U-4, 2026-12-14), asked "
         "with the aura's tags as it goes up, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(KnockbackThrowsIntoOthersPercentStat), SkillTags, 0.0f'):
+        "what share of the shoving hit each enemy a knocked-back enemy is "
+        "thrown into takes (Molten Crush's skill enchantment, DEM-HAM-H-1, "
+        "2026-12-18), asked with the skill's tags after the knockback has "
+        "moved the body, and the chained hit is a hit of its own, not the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(ConsumedIntoOneEnemyStat), SkillTags, 0.0f'):
+        "whether a strike scaled by the burns it consumed puts them all into "
+        "one enemy (Extinction's skill enchantment, DEM-SW-U-5, 2026-12-18), "
+        "asked with the skill's tags as the use chooses whom to strike, "
+        "before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(KillDropsACutSecondsStat), SkillTags, 0.0f'):
+        "how long a kill's cut lasts during a self buff (Butcher's Heat's "
+        "skill enchantment, DEM-AXE-P-6, 2026-12-18), asked with the buff's "
+        "tags at a kill, which is a death and not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffCatchesProjectilesMetresStat), SkillTags, 0.0f'):
+        "how near the caster an enemy shot is caught during a self buff "
+        "(Coil of Embers' skill enchantment, DEM-WHP-P-6, 2026-12-18), asked "
+        "with the buff's tags as it goes up and while it looks for shots, "
+        "before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(QuarryBringsCommandedStat), SkillTags, 0.0f'):
+        "whether marking a quarry brings the caster's creatures to it "
+        "(Quarry's skill enchantment, DEM-STF-P-1, 2026-12-18), asked with "
+        "the debuff's tags as it lays its marks, which is not a blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f'):
         "the most throws kills may add to one use of a rack (None Spared), "
