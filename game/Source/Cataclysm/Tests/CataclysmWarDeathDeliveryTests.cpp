@@ -460,7 +460,7 @@ bool FCataclysmBladestormThrowsBeyondReachTest::RunTest(const FString&)
 			const ACataclysmProjectile* Blade =
 				Storm->BladesThrownThisUse.Num() > 0 ? Storm->BladesThrownThisUse[0].Get() : nullptr;
 			TestTrue(TEXT("the blade carries Bladestorm's tags, so a row scoped to Bladestorm reaches it"),
-					 Blade && Blade->SkillTags == Storm->SkillTags);
+					 Blade && Blade->FiringSkillTags() == Storm->SkillTags);
 		}
 		else
 		{
@@ -730,8 +730,11 @@ bool FCataclysmShallowGravesRisesAtEnemiesTest::RunTest(const FString&)
 		{
 			Graves->Params.Count = 6;
 		}
-		Graves->RiftLocation = Point;
-		Graves->StrikeAndRaiseAtTheRift();
+		// USED AS A PLAYER USES IT, aimed at the point 6 m away, inside its 10 m range: the rift opens there and it raises.
+		if (!TestTrue(TEXT("set-up: Shallow Graves is used at the point"), UseAimedAt(User, Graves, Point)))
+		{
+			return false;
+		}
 
 		AddInfo(FString::Printf(TEXT("SHALLOW GRAVES lane %d: %d husks stand, %d rose at enemies, %d within 1.5 m of the "
 									 "point"),
@@ -1022,8 +1025,8 @@ bool FCataclysmEffigyShootsTest::RunTest(const FString&)
 			const ACataclysmProjectile* Bolt =
 				Machine->WeaponBoltsLoosed.Num() > 0 ? Machine->WeaponBoltsLoosed[0].Get() : nullptr;
 			TestTrue(TEXT("and carries the Effigy skill's tags, so a row scoped to the Effigy reaches it"),
-					 Bolt && Bolt->SkillTags.HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Special"))))
-						 && Bolt->SkillTags.HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Crossbow")))));
+					 Bolt && Bolt->FiringSkillTags().HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Slot.Special"))))
+						 && Bolt->FiringSkillTags().HasTagExact(FGameplayTag::RequestGameplayTag(FName(TEXT("Item.Weapon.Crossbow")))));
 			TestEqual(TEXT("A SECOND ATTACK LOOSES A SECOND BOLT"), Machine->WeaponBoltsLoosed.Num(), 2);
 			TestEqual(TEXT("WHICH STRIKES THE SAME ENEMY AGAIN, FOR THE SAME: EACH BOLT IS FIRED ALONE"), AfterTwo,
 					  2.0f * AfterOne, 0.02f * AfterOne + 0.01f);
