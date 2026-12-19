@@ -818,6 +818,145 @@ CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackAnswerBlowTest,
 	return true;
 }
 
+namespace CataclysmFirstHitOfAnAttackTest
+{
+	/** What one sweep took from each creature, and what the blow dealt before it took. */
+	struct FRefusedSweep
+	{
+		bool bUsable = false;
+		float BeforeTook = 0.0f;
+		float NearTook = 0.0f;
+		float FarTook = 0.0f;
+		float LineTook = 0.0f;
+	};
+
+	/**
+	 * The War player of `SwingBesideTheLine`, with Seismic Slam's row written by hand on `first_hit_of_an_attack`, AND
+	 * THE DRAWBACK "Your first hit against each enemy deals no damage" GIVEN BY HAND at `Refused` (1 worn, 0 not). The
+	 * stat line is written wholesale in both cases, so the two lanes differ in that one value alone. One sweep of the
+	 * 3 metre, 120 degree strike at full Fervour over a creature 2.4 metres off to the right; and, with `bFarStruckBefore`,
+	 * over a second creature 3 metres off to the left that one blow of the player's has struck before the swing. THE
+	 * NEARER IS TAKEN FIRST (`FindEnemiesInCone` returns the nearest first), so its refused blow is dealt before the
+	 * other's. One creature stands on the line 6 metres ahead, past the swing.
+	 */
+	FRefusedSweep SweepWithTheFirstHitRefused(FAutomationTestBase& Test, float Refused, bool bFarStruckBefore)
+	{
+		FRefusedSweep Out;
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!World)
+		{
+			return Out;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCritical(99.0f);
+
+		FDeathActionsInPlayPlayer Berserker(World, TEXT("Greataxe"), TEXT("War"));
+		if (!Berserker.IsUsable() || !Berserker.Wield(Test, TEXT("Weapon_Greataxe"), TEXT("War")))
+		{
+			return Out;
+		}
+		Berserker.Equipment->RefreshAttributes(Berserker.System);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		FCataclysmStatModifier Worn;
+		Worn.Bucket = ECataclysmStatBucket::Flat;
+		Worn.Source = ECataclysmModifierSource::Enchantment;
+		Worn.Value = Refused;
+		FCataclysmStatInputs& FirstHit = Inputs.FindOrAdd(FName(UCataclysmSkillEffects::FirstHitDealsNoDamageStat));
+		FirstHit.Base = 0.0f;
+		FirstHit.Modifiers.Add(Worn);
+		Berserker.System->SetStatInputs(MoveTemp(Inputs));
+
+		FCataclysmPoolAction Line;
+		Line.Event = FName(TEXT("first_hit_of_an_attack"));
+		Line.Pool = FName(UCataclysmAbilitySystemComponent::SmiteLineByHitAction);
+		Line.Nearby = ECataclysmNearbyAction::SmiteLineByHit;
+		Line.Percent = 30.0f;
+		Line.EventValue = 8.0f;
+		Line.Condition = ECataclysmStatCondition::AttackAtFullFervour;
+		Line.TriggerCooldownSeconds = 0.0f;
+		Line.TriggerKey = FName(TEXT("Test_line_by_hit:refused_first_hit"));
+		Berserker.System->SetPoolActions(TArray<FCataclysmPoolAction>{Line});
+
+		const float Most = Berserker.System->GetNumericAttribute(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute());
+		const FGameplayAbilitySpecHandle Handle = Berserker.System->GiveAbilityInSlot(
+			UCataclysmStrikeSkill::StaticClass(), ECataclysmAbilitySlot::Heavy, /*Level=*/100, Berserker.Character);
+		FGameplayAbilitySpec* Spec = Berserker.System->FindAbilitySpecFromHandle(Handle);
+		UCataclysmStrikeSkill* Strike = Spec ? Cast<UCataclysmStrikeSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestTrue(TEXT("set-up: the War player has a Fervour bar"), Most > 0.0f)
+			|| !Test.TestNotNull(TEXT("set-up: a melee strike is granted"), Strike))
+		{
+			return Out;
+		}
+		Strike->SkillName = TEXT("Test Slam");
+		Strike->Params = UCataclysmSkillShapes::ParseParams(TEXT("Radius=3; Angle=120"));
+		Strike->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee, Type.Strike"));
+		Strike->DamagePercentOverride = 100.0f;
+
+		ACataclysmEnemyCharacter* Near = DeathActionsInPlayCreatureAt(World, 1.4f, -2.0f);
+		ACataclysmEnemyCharacter* Far = bFarStruckBefore ? DeathActionsInPlayCreatureAt(World, 2.2f, 2.0f) : nullptr;
+		ACataclysmEnemyCharacter* OnTheLine = DeathActionsInPlayCreatureAt(World, 6.0f, 0.0f);
+		if (!Test.TestTrue(TEXT("set-up: the creatures stand"), Near && OnTheLine && (Far || !bFarStruckBefore)))
+		{
+			return Out;
+		}
+		if (Far)
+		{
+			// THE PLAYER'S BLOW BEFORE THE SWING, outside any attack: with the drawback worn it is refused and marks the
+			// creature struck, so the swing's blow on it is not its first.
+			FCataclysmHitDelivery Plain;
+			Plain.bCannotBeEvaded = true;
+			UCataclysmSkillEffects::ApplyHit(Berserker.Character, Far, 50.0f, FGameplayTagContainer(), Plain);
+			Out.BeforeTook = DeathActionsInPlayLost(Far);
+		}
+		Berserker.System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), Most);
+		Strike->SwingOnce();
+		Out.NearTook = DeathActionsInPlayLost(Near);
+		Out.FarTook = Far ? DeathActionsInPlayLost(Far) - Out.BeforeTook : 0.0f;
+		Out.LineTook = DeathActionsInPlayLost(OnTheLine);
+		Out.bUsable = true;
+		return Out;
+	}
+}
+
+CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmFirstHitOfAnAttackRefusedFirstHitTest,
+	"Cataclysm.FirstHitOfAnAttack.AFirstHitTheDrawbackRefusesLeavesTheAttacksWaveToItsNextBlowThatLands")
+{
+	using namespace CataclysmFirstHitOfAnAttackTest;
+	// TWO FEATURES MEET HERE, ruled by the coordinating session on 2026-12-18: a blow refused by "Your first hit against
+	// each enemy deals no damage" is not a hit, so it does not take the attack's first landed blow. It is refused in
+	// `UCataclysmSkillEffects::ApplyHit` before any damage is written, so it is never announced and never reaches
+	// `OnSomethingWasHit`, where the flag is taken. A sweep whose first blow is refused and whose second lands sends one
+	// wave, sized by the blow that landed. THE CONTROLS: an attack whose only blow is refused sends none, since nothing
+	// landed; and the same lone swing without the drawback takes health and sends its wave.
+	const FRefusedSweep Worn = SweepWithTheFirstHitRefused(*this, /*Refused=*/1.0f, /*bFarStruckBefore=*/true);
+	if (!TestTrue(TEXT("set-up: the sweep with the drawback worn ran"), Worn.bUsable)
+		|| !TestEqual(TEXT("set-up: the blow before the swing was refused: it took nothing"), Worn.BeforeTook, 0.0f, 0.01f)
+		|| !TestEqual(TEXT("the sweep's first blow, on the nearer and fresh creature, is refused: it takes nothing"),
+					  Worn.NearTook, 0.0f, 0.01f)
+		|| !TestTrue(TEXT("set-up: the sweep's blow on the creature struck before lands"), Worn.FarTook > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("one wave, sized by the blow that landed: the creature on the line loses 30% of it"), Worn.LineTook,
+			  0.3f * Worn.FarTook, 0.5f);
+
+	const FRefusedSweep Alone = SweepWithTheFirstHitRefused(*this, /*Refused=*/1.0f, /*bFarStruckBefore=*/false);
+	if (TestTrue(TEXT("set-up: the lone swing with the drawback worn ran"), Alone.bUsable)
+		&& TestEqual(TEXT("set-up: its only blow is refused"), Alone.NearTook, 0.0f, 0.01f))
+	{
+		TestEqual(TEXT("control: an attack whose only blow is refused sends no wave"), Alone.LineTook, 0.0f, 0.01f);
+	}
+
+	const FRefusedSweep Plain = SweepWithTheFirstHitRefused(*this, /*Refused=*/0.0f, /*bFarStruckBefore=*/false);
+	if (TestTrue(TEXT("set-up: the lone swing without the drawback ran"), Plain.bUsable)
+		&& TestTrue(TEXT("control: without the drawback the same swing takes health"), Plain.NearTook > 0.0f))
+	{
+		TestEqual(TEXT("control: and sends its wave, 30% of the hit"), Plain.LineTook, 0.3f * Plain.NearTook, 0.5f);
+	}
+	return true;
+}
+
 CATACLYSM_DEATH_ACTIONS_IN_PLAY_TEST(FCataclysmDeathActionsInPlaySlashingReapingArcTest,
 	"Cataclysm.DeathEnchantmentActionsInPlay.ReapingArcsLineFromASlashingWeaponIsStillHalfTheHitTheWeaponsBonusCountedOnce")
 {
