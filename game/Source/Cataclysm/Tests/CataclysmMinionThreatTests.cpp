@@ -118,7 +118,8 @@ bool FCataclysmMinionThreatBlowWeightsTest::RunTest(const FString&)
 	UCataclysmSkillEffects::ApplyDirectDamage(AtTheImp, Imp, 10.0f);
 
 	const FCataclysmThreat FromThePlayersStriker = Threat->ThreatOf(Player, AtThePlayer);
-	const FCataclysmThreat FromTheImpsStriker = Threat->ThreatOf(Player, AtTheImp);
+	// THE BLOW ON THE IMP IS IN THE IMP'S OWN TABLE, since 2026-12-18; the player's holds only threat against the player.
+	const FCataclysmThreat FromTheImpsStriker = Threat->MinionThreatOf(Imp, AtTheImp);
 	TestEqual(TEXT("**the blow on the player builds 10 against the player**"), FromThePlayersStriker.AgainstPlayer, 10.0f,
 			  0.001f);
 	TestEqual(TEXT("**the blow on the Imp builds 4 against the minions**"), FromTheImpsStriker.AgainstMinions, 4.0f,
@@ -126,7 +127,10 @@ bool FCataclysmMinionThreatBlowWeightsTest::RunTest(const FString&)
 	TestTrue(TEXT("**a blow on the player builds more threat than a blow on a minion**"),
 			 FromThePlayersStriker.Total() > FromTheImpsStriker.Total());
 	TestEqual(TEXT("the player's striker holds nothing against the minions"), FromThePlayersStriker.AgainstMinions, 0.0f);
-	TestEqual(TEXT("the Imp's striker holds nothing against the player"), FromTheImpsStriker.AgainstPlayer, 0.0f);
+	TestEqual(TEXT("the Imp's striker holds nothing against the player"),
+			  Threat->ThreatOf(Player, AtTheImp).AgainstPlayer, 0.0f);
+	TestEqual(TEXT("**the player's table holds nothing of the blow on the Imp**"),
+			  Threat->ThreatOf(Player, AtTheImp).Total(), 0.0f);
 	TestEqual(TEXT("CONTROL: a monster that did nothing holds nothing"), Threat->ThreatOf(Player, Idle).Total(), 0.0f);
 	return true;
 }
@@ -243,14 +247,14 @@ bool FCataclysmMinionThreatAttackBegunTest::RunTest(const FString&)
 	UCataclysmMinionThreat::NoteAttackBegun(AtTheImp, Imp);
 	TestEqual(TEXT("**an attack begun at the player builds 5 against the player**"),
 			  Threat->ThreatOf(Player, AtThePlayer).AgainstPlayer, 5.0f, 0.001f);
-	TestEqual(TEXT("**an attack begun at the Imp builds 2 against the minions**"),
-			  Threat->ThreatOf(Player, AtTheImp).AgainstMinions, 2.0f, 0.001f);
+	TestEqual(TEXT("**an attack begun at the Imp builds 2 against it, in its own table**"),
+			  Threat->MinionThreatOf(Imp, AtTheImp).AgainstMinions, 2.0f, 0.001f);
 
 	UCataclysmMinionThreat::NoteAttackBegun(Imp, AtTheImp);
 	TestEqual(TEXT("CONTROL: the Imp's attack on a monster builds nothing for the Imp"),
 			  Threat->ThreatOf(Player, Imp).Total(), 0.0f);
 	TestEqual(TEXT("CONTROL: and adds nothing to the monster it began at"),
-			  Threat->ThreatOf(Player, AtTheImp).AgainstMinions, 2.0f, 0.001f);
+			  Threat->MinionThreatOf(Imp, AtTheImp).AgainstMinions, 2.0f, 0.001f);
 	return true;
 }
 

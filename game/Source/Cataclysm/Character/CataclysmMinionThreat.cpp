@@ -7,7 +7,9 @@
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "Cataclysm.h"
 #include "Character/CataclysmCharacterBase.h"
+#include "Character/CataclysmEnemyController.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmTargetCandidates.h"
 #include "Engine/World.h"
@@ -16,6 +18,11 @@
 // ---------------------------------------------------------------------------
 // One player's table
 // ---------------------------------------------------------------------------
+
+FCataclysmThreatTable::FCataclysmThreatTable()
+	: Capacity(UCataclysmMinionThreat::Kept)
+{
+}
 
 float FCataclysmThreatTable::Faded(float Value, double Since, double Now)
 {
@@ -32,10 +39,10 @@ void FCataclysmThreatTable::Add(AActor* Enemy, ECataclysmThreatAgainst Against, 
 	{
 		return;
 	}
-	// ROOM FIRST, FOR AN ENEMY THE TABLE DOES NOT HOLD YET, so a table never holds more than `Kept`.
-	if (!Entries.Contains(Enemy) && Entries.Num() >= UCataclysmMinionThreat::Kept)
+	// ROOM FIRST, FOR AN ENEMY THE TABLE DOES NOT HOLD YET, so a table never holds more than its `Capacity`.
+	if (!Entries.Contains(Enemy) && Entries.Num() >= Capacity)
 	{
-		Trim(Now, UCataclysmMinionThreat::Kept - 1);
+		Trim(Now, Capacity - 1);
 	}
 	FEntry& Entry = Entries.FindOrAdd(Enemy);
 	// FADED TO NOW BEFORE ANYTHING IS ADDED, so the moment stored is the moment both values are true for.
@@ -75,10 +82,16 @@ FCataclysmThreat FCataclysmThreatTable::Totals(double Now) const
 
 float FCataclysmThreatTable::Lean(double Now) const
 {
-	const FCataclysmThreat Sum = Totals(Now);
+	return LeanOf(this, this, Now);
+}
+
+float FCataclysmThreatTable::LeanOf(const FCataclysmThreatTable* PlayerTable, const FCataclysmThreatTable* MinionTable,
+									double Now)
+{
+	const float P = PlayerTable ? PlayerTable->Totals(Now).AgainstPlayer : 0.0f;
+	const float M = MinionTable ? MinionTable->Totals(Now).AgainstMinions : 0.0f;
 	const float R = UCataclysmMinionThreat::RestWeight;
-	return (0.0f * R + 0.5f * Sum.AgainstMinions + 1.0f * Sum.AgainstPlayer)
-		/ (R + Sum.AgainstMinions + Sum.AgainstPlayer);
+	return (0.0f * R + 0.5f * M + 1.0f * P) / (R + M + P);
 }
 
 void FCataclysmThreatTable::Strongest(double Now, int32 Count, TArray<TPair<AActor*, FCataclysmThreat>>& Out) const
@@ -156,7 +169,8 @@ void UCataclysmMinionThreat::NoteBlow(AActor* Attacker, AActor* Target)
 			: nullptr;
 		const bool bDoubled =
 			Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f;
-		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion);
+		Threat->Note(Attacker, Target, BlowOnPlayer * (bDoubled ? GuardTheMasterBlowMultiplier : 1.0f), BlowOnMinion,
+					 /*bIsABlow=*/true);
 	}
 }
 
@@ -164,7 +178,7 @@ void UCataclysmMinionThreat::NoteAttackBegun(AActor* Attacker, AActor* Target)
 {
 	if (UCataclysmMinionThreat* Threat = Target ? In(Target->GetWorld()) : nullptr)
 	{
-		Threat->Note(Attacker, Target, AttackBegunAtPlayer, AttackBegunAtMinion);
+		Threat->Note(Attacker, Target, AttackBegunAtPlayer, AttackBegunAtMinion, /*bIsABlow=*/false);
 	}
 }
 
@@ -194,7 +208,7 @@ AActor* UCataclysmMinionThreat::PlayerSideOf(const AActor* Target, ECataclysmThr
 	return nullptr;
 }
 
-void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion)
+void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlayer, float OnMinion, bool bIsABlow)
 {
 	ECataclysmThreatAgainst Against = ECataclysmThreatAgainst::Player;
 	AActor* Player = PlayerSideOf(Target, Against);
@@ -210,8 +224,95 @@ void UCataclysmMinionThreat::Note(AActor* Attacker, AActor* Target, float OnPlay
 	{
 		return;
 	}
-	Tables.FindOrAdd(Player).Add(Attacker, Against,
-								 Against == ECataclysmThreatAgainst::Player ? OnPlayer : OnMinion, Now());
+	// A DEED AGAINST A MINION GOES IN THAT MINION'S OWN TABLE, and no other minion reads it (2026-12-18).
+	if (Against == ECataclysmThreatAgainst::Player)
+	{
+		Tables.FindOrAdd(Player).Add(Attacker, Against, OnPlayer, Now());
+	}
+	else
+	{
+		FCataclysmThreatTable& Own = MinionTables.FindOrAdd(Target);
+		Own.Capacity = MinionKept;
+		Own.Add(Attacker, Against, OnMinion, Now());
+	}
+
+	// AND A BLOW ON THE PLAYER ITSELF IS REMEMBERED FOR `RetaliationTargetFor`. Not a blow on a minion, and not an attack
+	// only begun: the owner's rule is about an enemy that hits you.
+	// THE FIRST ATTACKER IS TAKEN AT ONCE when the minions hold no target, so two blows before any minion asks do not lose
+	// the first; while they hold one, a different attacker waits as the most recent.
+	if (bIsABlow && Against == ECataclysmThreatAgainst::Player)
+	{
+		FRetaliation& Record = Retaliations.FindOrAdd(Player);
+		if (Record.Target.Get() == Attacker)
+		{
+			Record.TargetHitSeconds = Now();
+		}
+		else if (!StillRetaliatedAgainst(Record.Target, Record.TargetHitSeconds, Player))
+		{
+			TakeAsRetaliationTarget(Record, Attacker, Now(), Player);
+		}
+		else
+		{
+			Record.Latest = Attacker;
+			Record.LatestHitSeconds = Now();
+		}
+	}
+}
+
+AActor* UCataclysmMinionThreat::StillRetaliatedAgainst(const TWeakObjectPtr<AActor>& Who, double HitSeconds,
+													   const AActor* Player) const
+{
+	AActor* Enemy = Who.Get();
+	return Enemy && Player && !UCataclysmSkillEffects::IsDead(Enemy)
+			&& Now() - HitSeconds <= RetaliationSecondsFor(Player)
+			&& FVector::Dist(Enemy->GetActorLocation(), Player->GetActorLocation())
+				<= ACataclysmEnemyController::LeashBreakCm()
+		? Enemy
+		: nullptr;
+}
+
+void UCataclysmMinionThreat::TakeAsRetaliationTarget(FRetaliation& Record, AActor* Enemy, double HitSeconds,
+													 const AActor* Player) const
+{
+	Record.Target = Enemy;
+	Record.TargetHitSeconds = HitSeconds;
+	if (Record.Latest.Get() == Enemy)
+	{
+		Record.Latest = nullptr;
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("%s: %s's minions take %s, which hit it %.1f s ago."), RetaliationLogPrefix,
+		   *Player->GetName(), *Enemy->GetName(), Now() - HitSeconds);
+}
+
+const TCHAR* UCataclysmMinionThreat::RetaliationLogPrefix = TEXT("MINION RETALIATION");
+
+float UCataclysmMinionThreat::RetaliationSecondsFor(const AActor* Player)
+{
+	const UCataclysmAbilitySystemComponent* Holder =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	return Holder && Holder->StatForSkill(FName(DoubleThreatStat), FGameplayTagContainer(), 0.0f) > 0.0f
+		? GuardTheMasterRetaliationSeconds
+		: RetaliationSeconds;
+}
+
+AActor* UCataclysmMinionThreat::RetaliationTargetFor(const AActor* Player)
+{
+	FRetaliation* Record = Player ? Retaliations.Find(const_cast<AActor*>(Player)) : nullptr;
+	if (!Record)
+	{
+		return nullptr;
+	}
+	if (AActor* Held = StillRetaliatedAgainst(Record->Target, Record->TargetHitSeconds, Player))
+	{
+		return Held;
+	}
+	if (AActor* Next = StillRetaliatedAgainst(Record->Latest, Record->LatestHitSeconds, Player))
+	{
+		TakeAsRetaliationTarget(*Record, Next, Record->LatestHitSeconds, Player);
+		return Next;
+	}
+	Record->Target = nullptr;
+	return nullptr;
 }
 
 const FCataclysmThreatTable* UCataclysmMinionThreat::TableOf(const AActor* Player) const
@@ -229,6 +330,55 @@ float UCataclysmMinionThreat::LeanFor(const AActor* Player) const
 {
 	const FCataclysmThreatTable* Table = TableOf(Player);
 	return Table ? Table->Lean(Now()) : 0.0f;
+}
+
+const FCataclysmThreatTable* UCataclysmMinionThreat::MinionTableOf(const AActor* Minion) const
+{
+	return Minion ? MinionTables.Find(const_cast<AActor*>(Minion)) : nullptr;
+}
+
+FCataclysmThreat UCataclysmMinionThreat::MinionThreatOf(const AActor* Minion, const AActor* Enemy) const
+{
+	const FCataclysmThreatTable* Table = MinionTableOf(Minion);
+	return Table ? Table->Read(Enemy, Now()) : FCataclysmThreat();
+}
+
+FCataclysmThreat UCataclysmMinionThreat::ThreatFor(const AActor* Player, const AActor* Minion,
+												   const AActor* Enemy) const
+{
+	FCataclysmThreat Held;
+	Held.AgainstPlayer = ThreatOf(Player, Enemy).AgainstPlayer;
+	Held.AgainstMinions = MinionThreatOf(Minion, Enemy).AgainstMinions;
+	return Held;
+}
+
+float UCataclysmMinionThreat::LeanFor(const AActor* Player, const AActor* Minion) const
+{
+	return FCataclysmThreatTable::LeanOf(TableOf(Player), MinionTableOf(Minion), Now());
+}
+
+void UCataclysmMinionThreat::StrongestFor(const AActor* Player, const AActor* Minion,
+										  TArray<TPair<AActor*, FCataclysmThreat>>& Out) const
+{
+	Out.Reset();
+	const double At = Now();
+	TArray<TPair<AActor*, FCataclysmThreat>> Part;
+	for (const FCataclysmThreatTable* Table : {TableOf(Player), MinionTableOf(Minion)})
+	{
+		if (!Table)
+		{
+			continue;
+		}
+		Table->Strongest(At, Table == TableOf(Player) ? Scored : MinionKept, Part);
+		for (const TPair<AActor*, FCataclysmThreat>& Each : Part)
+		{
+			if (!Out.ContainsByPredicate([&Each](const TPair<AActor*, FCataclysmThreat>& Held)
+										 { return Held.Key == Each.Key; }))
+			{
+				Out.Emplace(Each.Key, ThreatFor(Player, Minion, Each.Key));
+			}
+		}
+	}
 }
 
 void UCataclysmMinionThreat::RunNearnessPass(float Seconds)
@@ -270,6 +420,15 @@ void UCataclysmMinionThreat::Tick(float DeltaTime)
 	{
 		RunNearnessPass(SinceNearnessPass);
 		SinceNearnessPass = 0.0f;
+		// A MINION'S OWN TABLE GOES WITH IT, so the map holds only the living.
+		for (auto It = MinionTables.CreateIterator(); It; ++It)
+		{
+			const AActor* Minion = It.Key().Get();
+			if (!Minion || UCataclysmSkillEffects::IsDead(Minion))
+			{
+				It.RemoveCurrent();
+			}
+		}
 	}
 }
 
