@@ -1861,6 +1861,55 @@ FCataclysmForgeDismantle UCataclysmForgeCraft::DismantlePlanFor(const UObject* W
 	return Plan;
 }
 
+FCataclysmForgeDismantleBatch UCataclysmForgeCraft::DismantleBatchFor(const UObject* WorldContext, uint8 TickedRarities)
+{
+	FCataclysmForgeDismantleBatch Batch;
+	const ACataclysmPlayerCharacter* Character = CharacterIn(WorldContext);
+	const UCataclysmInventoryComponent* Inventory = Character != nullptr ? Character->GetInventory() : nullptr;
+	if (Inventory == nullptr || TickedRarities == 0)
+	{
+		return Batch;
+	}
+	// THE RECORD AS EACH PIECE WOULD FIND IT: what the pieces before it in bag order would have taught is added as they go,
+	// as `LearnWhatTheForgeTaught` adds it after each single dismantle.
+	TMap<FName, int32> Learned = LearnedAffixTiersFor(WorldContext);
+	TArray<FName> LearnedEnchantments = LearnedEnchantmentsFor(WorldContext);
+	const UDataTable* Positives = UCataclysmDropRoll::LoadPositiveEnchantmentTable();
+	for (int32 Cell = 0; Cell < Inventory->GetSlots().Num(); ++Cell)
+	{
+		const FCataclysmItem* Carried = Inventory->ItemAt(Cell);
+		if (Carried == nullptr)
+		{
+			continue;
+		}
+		// THE SINGLE DISMANTLE'S OWN ACCEPTANCE, not a copy of it: its plan, possible or refused.
+		const FCataclysmForgeDismantle Plan = DismantlePlanFor(WorldContext, FCataclysmForgeTarget::Carried(Cell));
+		if (!Plan.bPossible || (TickedRarities & FCataclysmForgeDismantleBatch::BitOf(Plan.Rarity)) == 0)
+		{
+			continue;
+		}
+		Batch.CarriedSlots.Add(Cell);
+		++Batch.CountByRarity[static_cast<int32>(Plan.Rarity)];
+		Batch.Gems += Plan.Gems.Num();
+		Batch.RefundStones += Plan.RefundStones.Num();
+		Batch.FragmentsExpected += Plan.FragmentsExpected;
+		Batch.StonesExpected += Plan.StonesExpected;
+		Batch.DustExpected += Plan.DustExpected;
+		for (const FCataclysmAffixTaught& Taught : UCataclysmForge::TaughtByDismantling(*Carried, Learned))
+		{
+			++Batch.AffixesRaised;
+			Batch.AffixesNew += Taught.FromTier < 1 ? 1 : 0;
+			Learned.Add(Taught.Affix, Taught.ToTier);
+		}
+		for (const FName Positive : UCataclysmForge::EnchantmentsTaughtByDismantling(*Carried, LearnedEnchantments, Positives))
+		{
+			++Batch.EnchantmentsTaught;
+			LearnedEnchantments.Add(Positive);
+		}
+	}
+	return Batch;
+}
+
 TMap<FName, int32> UCataclysmForgeCraft::LearnedAffixTiersFor(const UObject* WorldContext)
 {
 	TMap<FName, int32> Learned;

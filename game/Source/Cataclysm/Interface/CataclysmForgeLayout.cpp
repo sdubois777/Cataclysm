@@ -1946,3 +1946,141 @@ FString UCataclysmForgeLayout::DismantleConfirmText(bool bWaiting)
 {
 	return bWaiting ? TEXT("Press again to dismantle") : TEXT("Dismantle");
 }
+
+uint8 UCataclysmForgeLayout::AllRaritiesTicked()
+{
+	uint8 All = 0;
+	for (int32 Index = 0; Index < FCataclysmForgeDismantleBatch::Rarities; ++Index)
+	{
+		All |= FCataclysmForgeDismantleBatch::BitOf(static_cast<ECataclysmRarity>(Index));
+	}
+	return All;
+}
+
+bool UCataclysmForgeLayout::IsRarityTickedIn(uint8 Ticked, ECataclysmRarity Rarity)
+{
+	return (Ticked & FCataclysmForgeDismantleBatch::BitOf(Rarity)) != 0;
+}
+
+bool UCataclysmForgeLayout::AreAllRaritiesTickedIn(uint8 Ticked)
+{
+	return (Ticked & AllRaritiesTicked()) == AllRaritiesTicked();
+}
+
+uint8 UCataclysmForgeLayout::WithRarityTicked(uint8 Ticked, ECataclysmRarity Rarity, bool bTicked)
+{
+	const uint8 Bit = FCataclysmForgeDismantleBatch::BitOf(Rarity);
+	return bTicked ? static_cast<uint8>(Ticked | Bit) : static_cast<uint8>(Ticked & ~Bit);
+}
+
+uint8 UCataclysmForgeLayout::WithAllRaritiesTicked(bool bTicked)
+{
+	return bTicked ? AllRaritiesTicked() : static_cast<uint8>(0);
+}
+
+FString UCataclysmForgeLayout::AllRaritiesLabel()
+{
+	return TEXT("All rarities");
+}
+
+FString UCataclysmForgeLayout::RarityLabel(ECataclysmRarity Rarity)
+{
+	return UCataclysmGems::RarityName(Rarity);
+}
+
+FName UCataclysmForgeLayout::DismantleCheckedButtonName()
+{
+	return FName(TEXT("DismantleChecked"));
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedButtonText(int32 Count)
+{
+	return FString::Printf(TEXT("Dismantle checked rarities (%d)"), Count);
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedRefusal(const FString& RulesRefusal, uint8 Ticked, int32 Count)
+{
+	if (!RulesRefusal.IsEmpty())
+	{
+		return RulesRefusal;
+	}
+	if ((Ticked & AllRaritiesTicked()) == 0)
+	{
+		return TEXT("Tick a rarity to dismantle every carried piece of it.");
+	}
+	return Count > 0 ? FString() : FString(TEXT("No carried piece of a ticked rarity can be dismantled."));
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedRarityWords(const FCataclysmForgeDismantleBatch& Batch)
+{
+	TArray<FString> Each;
+	for (int32 Index = FCataclysmForgeDismantleBatch::Rarities - 1; Index >= 0; --Index)
+	{
+		if (Batch.CountByRarity[Index] > 0)
+		{
+			Each.Add(FString::Printf(TEXT("%d %s"), Batch.CountByRarity[Index],
+									 *RarityLabel(static_cast<ECataclysmRarity>(Index))));
+		}
+	}
+	return FString::Join(Each, TEXT(", "));
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedYieldWords(const FCataclysmForgeDismantleBatch& Batch)
+{
+	return FString::Printf(TEXT("%d gem%s returned, %d stone%s refunded, about %.2f Schematic Fragments, about %.2f upgrade "
+								"stones, about %.2f Dismantling Dust"),
+						   Batch.Gems, Batch.Gems == 1 ? TEXT("") : TEXT("s"), Batch.RefundStones,
+						   Batch.RefundStones == 1 ? TEXT("") : TEXT("s"), Batch.FragmentsExpected, Batch.StonesExpected,
+						   Batch.DustExpected);
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedTeachWords(const FCataclysmForgeDismantleBatch& Batch)
+{
+	return FString::Printf(TEXT("raises %d affix%s (%d of them new) and teaches %d enchantment%s"), Batch.AffixesRaised,
+						   Batch.AffixesRaised == 1 ? TEXT("") : TEXT("es"), Batch.AffixesNew, Batch.EnchantmentsTaught,
+						   Batch.EnchantmentsTaught == 1 ? TEXT("") : TEXT("s"));
+}
+
+TArray<FCataclysmForgePreviewRow> UCataclysmForgeLayout::DismantleCheckedPreviewFor(const FCataclysmForgeDismantleBatch& Batch)
+{
+	const FString Pieces = FString::Printf(TEXT("%d piece%s in all"), Batch.Num(), Batch.Num() == 1 ? TEXT("") : TEXT("s"));
+	return {{TEXT("Dismantle"), FString::Printf(TEXT("%s; %s"), *DismantleCheckedRarityWords(Batch), *Pieces)},
+			{TEXT("Gives"), DismantleCheckedYieldWords(Batch)},
+			{TEXT("Teaches"), DismantleCheckedTeachWords(Batch)}};
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedConfirmText(int32 Count)
+{
+	return FString::Printf(TEXT("Dismantle %d piece%s"), Count, Count == 1 ? TEXT("") : TEXT("s"));
+}
+
+FString UCataclysmForgeLayout::DismantleCheckedDoneText(int32 Dismantled, int32 Asked, const FCataclysmForgeDismantle& Gave,
+														 const FString& Stopped)
+{
+	FString Out;
+	if (Stopped.IsEmpty())
+	{
+		Out = FString::Printf(TEXT("Dismantled %d piece%s."), Dismantled, Dismantled == 1 ? TEXT("") : TEXT("s"));
+	}
+	else
+	{
+		FString Why = Stopped.TrimStartAndEnd();
+		if (!Why.EndsWith(TEXT(".")))
+		{
+			Why += TEXT(".");
+		}
+		Out = FString::Printf(TEXT("Dismantled %d of %d pieces, then stopped: %s"), Dismantled, Asked, *Why);
+	}
+	if (Dismantled > 0)
+	{
+		Out += FString::Printf(TEXT(" They gave %s."), *UCataclysmForge::DismantleGiven(Gave));
+		const FString Taught = UCataclysmForge::TaughtText(Gave.Teaches, UCataclysmDropRoll::LoadAffixTable(),
+															 Gave.TeachesEnchantments,
+															 UCataclysmDropRoll::LoadPositiveEnchantmentTable());
+		if (!Taught.IsEmpty())
+		{
+			Out += FString::Printf(TEXT(" They taught %s."), *Taught);
+		}
+	}
+	return Out;
+}
