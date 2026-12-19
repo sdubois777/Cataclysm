@@ -764,8 +764,11 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastZoneTest,
 	using namespace CataclysmTrapSelfBlastTest;
 
 	// ONE PLAYER HOLDING A DEMONIC GREATAXE, THE HEAVY FLAG AND THE DRAWBACK: a Heavy trap 20 m north with its enemy
-	// 2.5 m east of it, so Molten Cleave swings east and leaves 4 m of burning ground at the trap. An enemy stands 3.8 m
-	// west of the trap, and the wearer 2 m west and 2 m south of it: both on the ground and behind the cleave.
+	// 2.5 m east of it, so Molten Cleave swings east from the trap. SINCE 2026-12-18 its ground is a line across its arc
+	// (`GroundAcrossArc=1`, `GroundRadius=1.5`): 2 m east of the trap, from 3.46 m north to 3.46 m south, 1.5 m either
+	// side. An enemy stands 2 m east and 4.5 m north of the trap, and the wearer 2 m east and 4.5 m south: both on the
+	// ground, 1.04 m past an end of the line, and outside the cleave, 4.92 m from the trap and 66 degrees off the swing.
+	// Until then they stood 3.8 m west, and 2 m west and 2 m south, in the round 4 m patch the cleave left.
 	FTrapSelfBlastWorld Scope;
 	if (!TestNotNull(TEXT("a world"), Scope.World))
 	{
@@ -792,7 +795,7 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastZoneTest,
 
 	const FVector North(0.0f, 20.0f * M, 0.0f);
 	ACataclysmEnemyCharacter* Setter = TrapSelfBlastEnemy(World, North + FVector(2.5f * M, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* OnTheGround = TrapSelfBlastEnemy(World, North + FVector(-3.8f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheGround = TrapSelfBlastEnemy(World, North + FVector(2.0f * M, 4.5f * M, 0.0f));
 	if (!TestNotNull(TEXT("set-up: the trap's enemy"), Setter)
 		|| !TestNotNull(TEXT("set-up: the enemy on the ground"), OnTheGround))
 	{
@@ -803,7 +806,7 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastZoneTest,
 	{
 		return false;
 	}
-	Wearer.StandsAt(North + FVector(-2.0f * M, -2.0f * M, 0.0f));
+	Wearer.StandsAt(North + FVector(2.0f * M, -4.5f * M, 0.0f));
 
 	// THE TRAP TRIGGERS, AND THE GROUND IS LAID IN ITS CAST.
 	TrapSelfBlastPass(World, 1.25f);
@@ -813,10 +816,9 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastZoneTest,
 	{
 		return false;
 	}
-	const float WearerFromZone = TrapSelfBlastFloorDistance(Wearer.Player, Zones[0]->GetActorLocation());
-	TestTrue(*FString::Printf(TEXT("set-up: the wearer stands on the ground, %.1f cm from its middle within its %.1f cm"),
-							  WearerFromZone, Zones[0]->RadiusCm),
-		WearerFromZone >= 0.0f && WearerFromZone < Zones[0]->RadiusCm);
+	// ASKED OF THE ZONE ITSELF, which makes the sweep's own test: a line is not a disc round its middle.
+	TestTrue(TEXT("set-up: the wearer stands on the ground"), Zones[0]->Covers(Wearer.Player->GetActorLocation()));
+	TestTrue(TEXT("set-up: and so does the enemy on the ground"), Zones[0]->Covers(OnTheGround->GetActorLocation()));
 	TestTrue(TEXT("set-up: the cleave struck the trap's enemy"), TrapSelfBlastTakenFrom(Setter) > 0.0f);
 	TestEqual(TEXT("set-up: and not the wearer behind it"), Wearer.Lost(), 0.0f, 0.001f);
 	TestEqual(TEXT("set-up: nor the enemy behind it"), TrapSelfBlastTakenFrom(OnTheGround), 0.0f, 0.001f);
@@ -1125,8 +1127,10 @@ CATACLYSM_TEST(FCataclysmSkillLevelSourcesZoneTest,
 	State->SetSkillExperience(Cleave->RowName, UCataclysmSkillLevels::ExperienceToReach(3));
 
 	const FVector North(0.0f, 20.0f * M, 0.0f);
+	// THE ENEMY ON THE GROUND STANDS 2 M EAST AND 4.5 M NORTH OF THE TRAP, on Molten Cleave's line across its arc and
+	// outside the cleave, as in the test above; until 2026-12-18 it stood 3.8 m west, in the round patch.
 	ACataclysmEnemyCharacter* Setter = TrapSelfBlastEnemy(World, North + FVector(2.5f * M, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* OnTheGround = TrapSelfBlastEnemy(World, North + FVector(-3.8f * M, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* OnTheGround = TrapSelfBlastEnemy(World, North + FVector(2.0f * M, 4.5f * M, 0.0f));
 	if (!TestNotNull(TEXT("set-up: the trap's enemy"), Setter)
 		|| !TestNotNull(TEXT("set-up: the enemy on the ground"), OnTheGround))
 	{

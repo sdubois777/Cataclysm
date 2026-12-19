@@ -616,8 +616,11 @@ CATACLYSM_TEST(FCataclysmTrapLateBlowZoneTest,
 
 	// FOUR PLAYERS 100 M APART, EACH WITH A HEAVY TRAP 20 M NORTH AND THE ENEMY THAT SETS IT OFF 2.5 M EAST OF IT.
 	// THE STRIKE'S KIND, LAID WHILE THE TRAP STANDS: two Demonic Greataxe players, whose Heavy Molten Cleave is a 4 m
-	// cone of 120 degrees that leaves 4 m of ground at its cast's place, the trap's; a bystander of 100 health 3.8 m west
-	// of the trap, outside the 3 m trigger radius and outside the cone facing east, inside the ground. THE SHOT'S KIND,
+	// cone of 120 degrees whose ground, since 2026-12-18, is a line across its arc from its cast's place, the trap's: 2 m
+	// east of the trap, from 3.46 m north to 3.46 m south, 1.5 m either side; a bystander of 100 health 2 m east and
+	// 4.5 m north of the trap, outside the 3 m trigger radius and outside the cone facing east (4.92 m away, 66 degrees
+	// off it), inside the ground, 1.04 m past the line's end. Until then it stood 3.8 m west, in the round 4 m patch the
+	// cleave left. THE SHOT'S KIND,
 	// LAID WHERE THE SHOT ENDS, AFTER THE TRAP IS GONE: two Demonic Wand players holding "your spells leave a persistent
 	// AOE zone at the impact point" as `zone_at_impact_seconds` at 4, which gives Malefice, a shot stating no ground, a
 	// 1.5 m zone where it ends; a bystander of 100 health made 1.2 m from that zone's middle once it is laid. In each
@@ -675,10 +678,10 @@ CATACLYSM_TEST(FCataclysmTrapLateBlowZoneTest,
 
 	const FVector North(0.0f, 20.0f * M, 0.0f);
 	const FVector Near(2.5f * M, 0.0f, 0.0f);
-	const FVector West(-3.8f * M, 0.0f, 0.0f);
+	const FVector PastTheLinesEnd(2.0f * M, 4.5f * M, 0.0f);
 	ACataclysmEnemyCharacter* CleavePlainSetter = TrapLateBlowEnemy(World, North + Near, Frail);
 	ACataclysmEnemyCharacter* CleavePricedSetter = TrapLateBlowEnemy(World, CleavePricedHome + North + Near, Frail);
-	ACataclysmEnemyCharacter* CleaveBystander = TrapLateBlowEnemy(World, CleavePricedHome + North + West, Bystanding);
+	ACataclysmEnemyCharacter* CleaveBystander = TrapLateBlowEnemy(World, CleavePricedHome + North + PastTheLinesEnd, Bystanding);
 	ACataclysmEnemyCharacter* ShotPlainSetter = TrapLateBlowEnemy(World, ShotPlainHome + North + Near);
 	ACataclysmEnemyCharacter* ShotPricedSetter = TrapLateBlowEnemy(World, ShotPricedHome + North + Near);
 	if (!TestNotNull(TEXT("set-up: the cleave control's enemy"), CleavePlainSetter)
