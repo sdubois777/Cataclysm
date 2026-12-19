@@ -9274,7 +9274,7 @@ NEARBY_ACTIONS = (
 #: the gadget's shot at a trap's enemy reads its own there: Pure Carnage's "melee
 #: range" is 4 (the design document's melee range) and Ragnarok's 6.
 SMITE_NEARBY_BY_HIT_ACTION = "smite_nearby_by_hit"
-SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "critical_strike")
+SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "first_hit_of_an_attack", "critical_strike")
 MAX_SMITE_NEARBY_BY_HIT_METRES = 20.0
 
 #: The largest share a nearby action may state: a smite of ten times weapon
@@ -9881,6 +9881,8 @@ STRIKE_TARGET_EVENTS = (
     "crowd_control_refused",
     "hit_dealt",
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, raised with the enemy it struck as `first_hit_dealt` is. Seismic Slam, 2026-12-18.
+    "first_hit_of_an_attack",
     "critical_strike",
     "deployable_hit",
     "retaliation_dealt",
@@ -10428,6 +10430,15 @@ ACTION_ONLY_EVENTS = (
     # `target_not_yet_struck_by_you`, because the target records the blow
     # before it is announced, so that condition is false on every hit by then.
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, ONCE PER ATTACK, raised by the player
+    # character beside `first_hit_dealt` with the same tags, target and amount,
+    # whatever the attack or an earlier one struck before. Ruled 2026-12-18 for
+    # Seismic Slam ("yes, every attack at max fervour") and the four line
+    # enchantments' "the swing's first hit". NOT IN `HIT_FIRED_EVENTS`: it is
+    # raised once an attack, so it needs no default wait to stop it repeating
+    # across a sweep's enemies, and a wait would drop the wave of a second
+    # attack made within it.
+    "first_hit_of_an_attack",
     # A SKILL'S ABILITY HAS ENDED WITHOUT BEING CANCELLED, with the skill's own
     # tags. Ruled 2026-10-06, for "After using a charge skill you are briefly
     # stunned": `skill_use` is raised when the skill is paid, before a charge

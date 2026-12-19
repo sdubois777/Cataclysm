@@ -31029,8 +31029,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingArcLineRowTest,
 
 /**
  * "Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of
- * the damage the sweep's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 50 per cent, 17 m, at most
- * once every half second, for Reaping Arc's events and not another Death heavy's.
+ * the damage the sweep's first hit dealt": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 50 per cent, 17 m,
+ * with no trigger cooldown: the event is raised once a swing (2026-12-18; until then `hit_dealt` with a half-second
+ * wait standing in for it). For Reaping Arc's events and not another Death heavy's.
  */
 bool FCataclysmReapingArcLineRowTest::RunTest(const FString&)
 {
@@ -31042,10 +31043,10 @@ bool FCataclysmReapingArcLineRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 50 per cent"), Action->Percent, 50.0f, 0.001f);
 	TestEqual(TEXT("17 metres long"), Action->EventValue, 17.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a swing"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -31803,8 +31804,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExecutionersArcWaveRowTest,
 
 /**
  * "Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on
- * it 40%-60% of the damage the swing's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 60 per cent at the
- * top, 8 m, at most once every half second, for Executioner's Arc's events and not another War heavy's.
+ * it 40%-60% of the damage the swing's first hit dealt": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 60
+ * per cent at the top, 8 m, with no trigger cooldown (2026-12-18; until then `hit_dealt` with a half-second wait), for
+ * Executioner's Arc's events and not another War heavy's.
  */
 bool FCataclysmExecutionersArcWaveRowTest::RunTest(const FString&)
 {
@@ -31816,10 +31818,10 @@ bool FCataclysmExecutionersArcWaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 60 per cent, the top of 40%-60%"), Action->Percent, 60.0f, 0.001f);
 	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a swing"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -31842,10 +31844,10 @@ bool FCataclysmLeapingCleaveWaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 80 per cent, the top of 50%-80%"), Action->Percent, 80.0f, 0.001f);
 	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a slam"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a slam"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -32632,8 +32634,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashShockwaveRowTest,
 
 /**
  * "Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in
- * it": one `smite_line_by_hit` action on `hit_dealt`, 80 per cent at the top, 6 m, with the default quarter-second wait,
- * for Shield Bash's events and not another War heavy's.
+ * it": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 80 per cent at the top, 6 m, with no trigger cooldown
+ * (2026-12-18; until then `hit_dealt` with the default quarter-second wait), for Shield Bash's events and not another
+ * War heavy's.
  */
 bool FCataclysmShieldBashShockwaveRowTest::RunTest(const FString&)
 {
@@ -32645,10 +32648,10 @@ bool FCataclysmShieldBashShockwaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 80 per cent, the top of 60%-80%"), Action->Percent, 80.0f, 0.001f);
 	TestEqual(TEXT("6 metres long"), Action->EventValue, 6.0f, 0.001f);
-	TestEqual(TEXT("the default wait, so one line a bash"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a bash"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 

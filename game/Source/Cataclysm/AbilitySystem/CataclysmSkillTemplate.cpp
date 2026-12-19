@@ -3560,6 +3560,8 @@ bool UCataclysmSkillTemplate::BeginAttackOn(const TArray<AActor*>& Targets)
 	{
 		const bool bFull = Attacking->IsClassResourceFull();
 		Attacking->SetAttackBeganAtFullFervour(bFull);
+		// AND THE ATTACK'S FIRST LANDED BLOW IS STILL TO COME, for `first_hit_of_an_attack` (Seismic Slam, 2026-12-18).
+		Attacking->SetAttacksFirstHitPending(true);
 		if (bFull)
 		{
 			Attacking->ActOnEvent(FName(TEXT("attack_at_full_fervour")), &SkillTags);
@@ -3602,6 +3604,8 @@ void UCataclysmSkillTemplate::EndAttack()
 			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
 	{
 		Attacking->SetAttackBeganAtFullFervour(false);
+		// AND NO FIRST BLOW IS PENDING: a blow after the attack is no attack's first. Seismic Slam, 2026-12-18.
+		Attacking->SetAttacksFirstHitPending(false);
 	}
 }
 

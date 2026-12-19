@@ -150,11 +150,12 @@ SKILL_ENCHANTMENTS = (
         (_flat("madness_chance", 100),)),
     # WAR
     # A line from the wearer along the way it faces, 2 m wide, Event Value metres long, of a share of what the bash's
-    # hit took from health. Shield Bash strikes one enemy, so the default wait is one line a use.
+    # hit took from health. ONE LINE A USE BY ITS EVENT since 2026-12-18, `first_hit_of_an_attack`; until then
+    # `hit_dealt` with the default quarter-second wait (`tools/apply_first_hit_of_an_attack_rows_2026_12_18.py`).
     SkillEnchantment(
         "WAR-SHD-H-4", "Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of "
         "the hit to every enemy in it", 2, SHIELD_BASH,
-        (_action("smite_line_by_hit", "hit_dealt", 60, 80, event_value=6),)),
+        (_action("smite_line_by_hit", "first_hit_of_an_attack", 60, 80, event_value=6),)),
     # A repeat at once, at the same aim, at the row's Damage Share; "twice" states the repeat's 100. Earthquake's own
     # ground is left again by the repeat.
     SkillEnchantment(
