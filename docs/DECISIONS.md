@@ -88,6 +88,144 @@ development; the whole run at the merged head is expected, not measured.
 
 ---
 
+## 2026-12-19 — Pale Vault drives a fissure 8 m on from where it lands, the way it vaulted, built in code, with its workbook row
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development b21f2ea1e; the pull request has every
+  line printed.** The new test caught a fault in the first build: the line search strikes within the half-width of a
+  segment's ends as well as its sides, so an 8 m segment reached 9.5 m, and an enemy 9 m on was struck. The segment
+  now lies a half-width inside each end, ruling 7 below. Re-run, 13 of 13. Pair 2 of the seeded draws in
+  `Cataclysm.SkillEnchantmentRoll.` moved, as registered, and was recorded from the run, not predicted. The whole run,
+  after both: 7903 performed, 7903 succeeded. Guard proofs C1 (the segment's length as if the row said 16 m) and P1
+  (the script's weight 3) are each PROVED, each failing only its own tests.
+- **It is the reserve list's row, not a new one.** DTH-SPR-M-5 was approved in Death's pool and ruled on 2026-12-05 to
+  need code: `smite_line_by_hit` fires only when the landing hits something, is sized by what that hit took rather
+  than by weapon damage, and runs the way the wearer faces. It leaves the reserve list in `docs/Skill_Enchantments.md`.
+
+The sentence: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for
+100% weapon damage". Weight 2, scoped `Item.Weapon.Spear, Element.Death, Slot.Movement`, which only Pale Vault carries.
+
+| Piece | What it does |
+|---|---|
+| `movement_fissure_metres` (flat, metres, asked with the skill's tags, a sum of rows) | `UCataclysmMovementSkill::FissureCm`: nought unless the move is a leap |
+| `UCataclysmMovementSkill::StrikeTheFissure` | After the landing's own blow, beside the plough's path: every enemy within the half-width of a segment that starts a half-width on from the landing point and ends a half-width short of the row's length, so the whole reach is that length, is struck once through `HitTheLineOnce`, at `FissurePercentOfWeaponDamage` (100) |
+| `HitTheLineOnce` | Gains an optional per cent; below nought, the default, it is the skill's own as before, so Hollow Step and the plough are unchanged |
+| The workbook | One enchantment row and one effect row, by `tools/apply_pale_vault_fissure_2026_12_19.py` |
+
+**SIX JUDGEMENTS, each the building session's, each accepted by the coordinating session on 2026-12-19, AND ONE RULING,
+the seventh. The sentence does not settle them.**
+
+1. **The width: 1.5 m either side, widened by area of effect.** `PloughPathHalfWidthCm`, the width of Shockwave Leap's
+   plough path (2026-12-13), the nearest shipped line of hits a leap makes; Molten Cleave's line is also 1.5 m either
+   side. Pale Vault's own 3 m radius would strike a strip 6 m wide.
+2. **An enemy the landing struck is not struck again by the fissure, unless the skill can shotgun.** The
+   once-per-target-per-use default, as the plough keeps it (ruled 2026-12-13). The coordinating session added the
+   exception: the owner ruled that the shotgun stat (`can_shotgun`) lifts that default at every decision point, so with
+   it the fissure strikes an enemy the landing struck.
+3. **The 8 m does not grow with area of effect; the width does.** As the plough's 9 m path is the leap's range and its
+   width grows. Molten Cleave's 8 m forward line is not lengthened by area of effect either.
+4. **It fires whether or not the landing struck anything.** The sentence states no condition; that condition was the
+   reason `smite_line_by_hit` was refused.
+5. **The fissure's hits carry none of Pale Vault's riders: no Cripple.** `HitWhatThePathCrossed` lays none, as for the
+   plough and Hollow Step; the sentence names only damage.
+6. **Walls do not stop the line.** `HitTheLineOnce` searches with `FindEnemiesInLine`, which makes no wall test, as the
+   plough and Hollow Step do today. Not changed here.
+
+7. **RULED by the coordinating session on 2026-12-19, in the Unreal window: the fissure's whole reach, rounded ends
+   included, is the row's 8 m, as Molten Cleave's forward line does** (`UCataclysmStrikeSkill::LeaveStrikeGround`,
+   `LineCm = Max(0, Forward - 2 * HalfWidth)`). Area of effect widens the fissure and does not lengthen its reach. The
+   first build laid an 8 m segment, and the search's rounded ends took it to 9.5 m; the Unreal test caught an enemy 9 m
+   on being struck. A row shorter than twice the half-width is a round patch a half-width on.
+
+**AND ONE CHOICE THAT FOLLOWS FROM THE SENTENCE:** "in the direction you vaulted" is the way from where the leap began
+to where it landed, on the floor. A leap that moved under a centimetre (stopped at once by a wall) uses the way the
+character faces, the nearest thing to the way it vaulted.
+
+**Research.** The pool names Path of Exile's Earthshatter, whose fissures run outward from where the slam lands. This is
+that shape: a line from the landing point onward, in the direction of travel.
+
+**Tests.**
+- Unreal, `Cataclysm.PaleVaultFissure.` (one test, four lanes), reading Pale Vault's row from `DT_WeaponSkills`: no row,
+  nothing beyond the landing is struck; with the row, an enemy 4 m on loses two thirds of the landing's 150% blow, an
+  enemy 9 m on and one 2.5 m to the side are not struck, and an enemy inside the landing circle and on the line loses
+  one landing blow; with the shotgun stat, that enemy loses five thirds; the segment ends 6.5 m on, so the reach is 8 m;
+  called directly, the line follows the way the leap went and not the way the character faces, and the facing when it
+  moved nowhere.
+- Unreal, `Cataclysm.StatExemption.`: a probe that reads the stat on a leap, on the movement slot, and not on a charge.
+- Python, `tools/tests/test_apply_pale_vault_fissure.py`: the round trip, the refusals, the effect row written out,
+  the stat named in game code, the pool's sentence and weight, the scope reaching Pale Vault alone.
+- The pins that move with one more row: `AUTHORED_ROWS` 941 and `AUTHORED_ENCHANTMENTS` 747, `docs/README.md`, the
+  row names list. `test_apply_molten_cleave_line_across_arc.py` keeps only its tests that need no copy, as the newest
+  script's predecessor does.
+
+**Not proved.** Nobody has played it. The Unreal test gives the stat by hand rather than rolling the written row on an
+item; the written row is checked by the Python tests.
+
+---
+
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+
+### SAID FIRST
+
+- **Built and run on 4ca8a1567 (development 2808ed825 merged in). Nobody has played it.** The narrow run over
+  `Cataclysm.EveryPin.`, `Cataclysm.WarDeathDelivery.`, `Cataclysm.CrowdControl.`, `Cataclysm.DebuffImmune.` and
+  `Cataclysm.ForcedMovement.`: `Tests: 38 tests performed, 38 succeeded, 0 failed`. One guard proof, prefix
+  `Cataclysm.EveryPin.`, with `IsImmuneTo(Target, TEXT("Pin"))` in `ApplyPin` changed to `TEXT("")`: PROVED. With the
+  break in, both EveryPin tests failed, each only at "... DOES NOT PIN an enemy immune to crowd control"; restored,
+  both passed. The resistance check was not proved: with it broken, a 100%-resistant target reaches the rest of
+  `ApplyPin` with 0 seconds, and both of its paths refuse 0 seconds, so no test could fail. The whole run:
+  `Tests: 7931 tests performed, 7931 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`;
+  104 tests skipped part of what they check, because the worktree has no Paragon art.
+- **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
+  coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
+  too, and it approved that.
+- **What this changes in play.** A War creature under its Hold order (100 resistance,
+  `FCataclysmWarOrderRules::HoldCrowdControlResistance`) and an enemy with the Unyielding modifier (100,
+  `UCataclysmEnemyModifiers::UnyieldingCrowdControlResistance`) can no longer be pinned by Impale, Nail Down, the
+  Device wire or the Thicket, just as they already cannot be stunned. Those are the only two ways an enemy gets crowd
+  control resistance, and both give 100, so no enemy is pinned for a shorter time. A player's resistance, from affixes,
+  passives or a drawback that lengthens crowd control, would shorten or lengthen a pin on the player the same way;
+  whether any enemy pins a player today was not checked.
+- **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
+  coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
+  stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
+  distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
+  0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
+  pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, #3436) is removed here**, after
+  development carrying it was merged in, so its pin goes through `ApplyPin` alone and is now also shortened by a
+  resistance below 100, as every pin is.
+
+**What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
+`UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
+(`ApplyForcedMovementTo`, which Impale and Nail Down use), the Device wire and the Thicket called it with no other
+check, so a creature with 100% crowd control resistance, such as one with the Unyielding modifier, or one immune to
+crowd control, was still pinned by them. Only the root after a stagger asked `IsImmuneTo(Target, "Pin")` and
+`AfterCrowdControlResistance` first.
+
+**The ruling.** The coordinating session, 2026-12-18, under the owner's rule that players should not have to discover
+exceptions by testing: every pin must check immunity and crowd control resistance the way the root after a stagger
+does. The plan was approved as proposed: both checks move into `ApplyPin`, and the copy in the root after a stagger is
+removed.
+
+**The rule.** `ApplyPin` refuses, before anything is applied:
+- a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
+  `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
+  is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
+- a target whose crowd control resistance takes the hold to nothing (100).
+
+Otherwise the pin lasts `HeldSecondsAfterCrowdControlResistance` of its stated time, as a stun does: 50 resistance
+holds a 4 second pin for 2. The resistance is asked first and the immunity second, in a stun's order. The pin still takes no damage threshold, no immunity
+window and no boss exemption (issue #1149's judgement is unchanged).
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
+Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
+control resistance (not pinned) and one with 50 (pinned for half the time: at three quarters of the stated time the
+plain enemy is still pinned and the one with 50 is not). Every enemy must be struck, so a pin that is not there was
+refused rather than missed.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
 
 ### SAID FIRST

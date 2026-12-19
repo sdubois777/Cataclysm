@@ -4720,11 +4720,11 @@ namespace
 	 * also briefly rooted for 0.5-1.5 seconds".
 	 *
 	 * A ROOT IS A PIN WITH NO INCREASE: the target cannot walk and can still
-	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL, which
-	 * `ApplyPin` does not ask for itself: one whose crowd control resistance
-	 * takes a hold to nothing, and one a running skill makes immune. A
-	 * resistance below a hundred does not shorten it, as it does not shorten
-	 * any other pin.
+	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL by
+	 * `ApplyPin` itself, since 2026-12-18, as every pin is: one whose crowd
+	 * control resistance takes a hold to nothing, and one a running skill makes
+	 * immune. A resistance below a hundred shortens it, as it shortens every
+	 * other pin and every other hold.
 	 */
 	void CataclysmSkillEffectsRootAfterStagger(AActor* Instigator, AActor* Target)
 	{
@@ -4735,9 +4735,7 @@ namespace
 			? Asking->StatForSkill(FName(UCataclysmSkillEffects::StaggerRootSecondsStat),
 								   FGameplayTagContainer(), 0.0f)
 			: 0.0f;
-		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator)
-			|| UCataclysmSkillEffects::AfterCrowdControlResistance(Target, RootSeconds) <= 0.0f
-			|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator))
 		{
 			return;
 		}
@@ -5753,6 +5751,22 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Source || !Defender)
 	{
+		return false;
+	}
+
+	// THE TARGET'S CROWD CONTROL RESISTANCE SHORTENS IT, AND AT 100 IT DOES NOT LAND AT ALL, by whatever applies the
+	// pin, as a stun, a knockdown, a fear, a silence and a taunt are shortened. And a target immune to a pin is not
+	// pinned; that refusal is noted as a refused crowd control, as a stun's is. Ruled by the coordinating session
+	// 2026-12-18, so every pin obeys what the root after a stagger alone asked before, and is shortened as every other
+	// hold is. The header says why. In the stun's order: the resistance first, then the immunity.
+	DurationSeconds = HeldSecondsAfterCrowdControlResistance(Target, DurationSeconds);
+	if (DurationSeconds <= 0.0f)
+	{
+		return false;
+	}
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 
