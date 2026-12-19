@@ -2,6 +2,69 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+
+### SAID FIRST
+
+- **Built and run on 4ca8a1567 (development 2808ed825 merged in). Nobody has played it.** The narrow run over
+  `Cataclysm.EveryPin.`, `Cataclysm.WarDeathDelivery.`, `Cataclysm.CrowdControl.`, `Cataclysm.DebuffImmune.` and
+  `Cataclysm.ForcedMovement.`: `Tests: 38 tests performed, 38 succeeded, 0 failed`. One guard proof, prefix
+  `Cataclysm.EveryPin.`, with `IsImmuneTo(Target, TEXT("Pin"))` in `ApplyPin` changed to `TEXT("")`: PROVED. With the
+  break in, both EveryPin tests failed, each only at "... DOES NOT PIN an enemy immune to crowd control"; restored,
+  both passed. The resistance check was not proved: with it broken, a 100%-resistant target reaches the rest of
+  `ApplyPin` with 0 seconds, and both of its paths refuse 0 seconds, so no test could fail. The whole run:
+  `Tests: 7931 tests performed, 7931 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`;
+  104 tests skipped part of what they check, because the worktree has no Paragon art.
+- **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
+  coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
+  too, and it approved that.
+- **What this changes in play.** A War creature under its Hold order (100 resistance,
+  `FCataclysmWarOrderRules::HoldCrowdControlResistance`) and an enemy with the Unyielding modifier (100,
+  `UCataclysmEnemyModifiers::UnyieldingCrowdControlResistance`) can no longer be pinned by Impale, Nail Down, the
+  Device wire or the Thicket, just as they already cannot be stunned. Those are the only two ways an enemy gets crowd
+  control resistance, and both give 100, so no enemy is pinned for a shorter time. A player's resistance, from affixes,
+  passives or a drawback that lengthens crowd control, would shorten or lengthen a pin on the player the same way;
+  whether any enemy pins a player today was not checked.
+- **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
+  coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
+  stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
+  distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
+  0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
+  pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, #3436) is removed here**, after
+  development carrying it was merged in, so its pin goes through `ApplyPin` alone and is now also shortened by a
+  resistance below 100, as every pin is.
+
+**What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
+`UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
+(`ApplyForcedMovementTo`, which Impale and Nail Down use), the Device wire and the Thicket called it with no other
+check, so a creature with 100% crowd control resistance, such as one with the Unyielding modifier, or one immune to
+crowd control, was still pinned by them. Only the root after a stagger asked `IsImmuneTo(Target, "Pin")` and
+`AfterCrowdControlResistance` first.
+
+**The ruling.** The coordinating session, 2026-12-18, under the owner's rule that players should not have to discover
+exceptions by testing: every pin must check immunity and crowd control resistance the way the root after a stagger
+does. The plan was approved as proposed: both checks move into `ApplyPin`, and the copy in the root after a stagger is
+removed.
+
+**The rule.** `ApplyPin` refuses, before anything is applied:
+- a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
+  `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
+  is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
+- a target whose crowd control resistance takes the hold to nothing (100).
+
+Otherwise the pin lasts `HeldSecondsAfterCrowdControlResistance` of its stated time, as a stun does: 50 resistance
+holds a 4 second pin for 2. The resistance is asked first and the immunity second, in a stun's order. The pin still takes no damage threshold, no immunity
+window and no boss exemption (issue #1149's judgement is unchanged).
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
+Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
+control resistance (not pinned) and one with 50 (pinned for half the time: at three quarters of the stated time the
+plain enemy is still pinned and the one with 50 is not). Every enemy must be struck, so a pin that is not there was
+refused rather than missed.
+
+---
+
 ## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
 
 ### SAID FIRST
