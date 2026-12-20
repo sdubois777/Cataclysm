@@ -65,9 +65,11 @@ Shard: 1 day, not 1." The ruling, as given:
   forge penalty days ("This craft has N days of the residue's penalty"), is gone with its check.
 - `DaysSaved` is days of the run, one a shard, and the play-loop line says it.
 
-**Read as this session read it, not ruled apart:** the cap is the craft's days of the run above one and no longer its
-penalty days, so on a craft of three or more days of the run a second shard can remove a day that came from base days.
-No tier 2 craft of the owner's run reached three days of the run (the most was 11 forge days, two).
+**The cap, confirmed by the coordinating session on 2026-12-20:** shards are capped at the craft's days of the run above
+one, and gated on the craft carrying any residue penalty. "Never below one day" is the rule a player sees; which of a
+craft's days a shard came from is not something a player can see, so a second shard on a craft of three or more days of
+the run may take a day that came from its base days, and that is intended. No tier 2 craft of the owner's run reached
+three days of the run (the most was 11 forge days, two).
 - The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
   record the settings they were measured at.
 
