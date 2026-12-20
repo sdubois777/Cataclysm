@@ -5,8 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**
-- **Not built and not run in Unreal yet.** The coordinating session allowed code at low priority and no build until it
-  says. Nothing below has been compiled; no Unreal test has run and no guard proof has been made.
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on `79352d56e` (development
+  `0ab0f1992` merged in): the narrow run, 148 of 148, and two guard proofs, both proved as predicted. The figures are
+  under "The window" below. **No whole Unreal run was made**; the total is derived, not measured.
 - **Every choice the sentences leave open is ruled**, not judged: the building session's five proposals were accepted
   by the coordinating session on 2026-12-19, each on the consistency rule (a mechanic behaves as its kind already does
   elsewhere), and it added one: an enemy that dies before its turn is skipped, and the turns after it keep their
@@ -82,7 +83,21 @@ pierce row counts as delivery, and whether a cross-element repeat on the same we
 crossbow ultimate has the same change built (`projectile_rack_follows_aim_metres_per_second`). The coordinating
 session's batch named two rows, and this is not one of them.
 
-**Not proved.** Not built, not run in Unreal, nobody has played it.
+**The window**, at `C:/db5` (0 LFS pointer files), on `79352d56e`, under the coordinating session's lock grant of
+2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` (the worktree had not been built since development moved) |
+| Narrow run, `Cataclysm.LastTollAndGravetouch.+Cataclysm.StatExemption.+Cataclysm.DeathDelivery.+Cataclysm.DeathSkills.` | `Tests: 148 tests performed, 148 succeeded, 0 failed`; by group 2, 37, 29 and 80, each all succeeded; `Test saves: 0 written and deleted, 0 left behind`. Registered as 148, a static count of the names under each prefix |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.LastTollAndGravetouch.`: in `BeginTheHauls` the sort's `<` becomes `>`, farthest first | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `LastTollStrikesItsCatchOneAtATimeNearestFirstOverTwoSecondsEvenOneThePullMovesShort`; restored, 2 of 2 |
+| P2, same prefix: in the wound burst `if (bOpensTheWound &&` becomes `if (!bOpensTheWound &&` | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `GravetouchsBurstOpensItsWoundOnEveryEnemyItHitsAndAChainThatWouldLoopBurstsEachOnce`; restored, 2 of 2 |
+
+**Not proved.**
+- **Nobody has played it.** Each behaviour is checked in Unreal automation tests, not in a played game.
+- **No whole Unreal run was made.** Derived, not measured: development `0ab0f1992`'s 8025 plus this branch's 2, so
+  8027.
+- Last Toll's 2 seconds and Gravetouch's laying order are not tuned in play.
 
 ---
 
