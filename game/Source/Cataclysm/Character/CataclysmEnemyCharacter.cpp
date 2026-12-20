@@ -2536,7 +2536,7 @@ void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMax
 		StartingArmour = NewArmour;
 	}
 	CommanderHealthMultiplier = FMath::Max(0.0f, NewMultiplier);
-	ApplyStartingAttributes(TEXT("RewriteCommandedFiguresKeepingHealth"));
+	ApplyStartingAttributes(TEXT("RewriteCommandedFiguresKeepingHealth"), /*bCallerPutsHealthBack=*/true);
 
 	// AND PUT BACK, because `ApplyStartingAttributes` writes health and shield at their maximums. Held at the new maximum,
 	// which the vital attribute set's clamp would do anyway; written here so the figure does not rest on it.
@@ -2554,7 +2554,7 @@ void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMax
 	}
 }
 
-void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
+void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool bCallerPutsHealthBack)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.
 	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
@@ -2564,8 +2564,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
 
 	// AFTER ITS FIRST FRAME IN COMBAT IT IS SAID OUT LOUD, because it writes every starting figure again, health
 	// included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when its boss bar was seen to
-	// refill and nothing in the log said why.
-	if (bEnteredCombat)
+	// refill and nothing in the log said why. NOT FOR A CALLER THAT PUTS HEALTH BACK, where no refill reaches play
+	// (the coordinating session's ruling of 2026-12-20).
+	if (bEnteredCombat && !bCallerPutsHealthBack)
 	{
 		UE_LOG(LogCataclysm, Warning,
 			   TEXT("%s: ApplyStartingAttributes ran from %s after its first frame in combat, with health %.0f of %.0f "

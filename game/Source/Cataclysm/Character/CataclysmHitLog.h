@@ -6,6 +6,7 @@
 
 class AActor;
 struct FCataclysmHitNotice;
+struct FCataclysmLastBlow;
 
 /**
  * THE HIT LOG: one plain line for every blow the player's character takes, so that a play session's log says what
@@ -167,6 +168,22 @@ struct CATACLYSM_API FCataclysmHitLog
 	 * attacker, and the flags a blow dealt says; "sent N, evaded" for an evaded blow.
 	 */
 	static FString MinionStruckLine(const FCataclysmHitNotice& Notice);
+
+	/**
+	 * What a blow returned for a blow taken is called in a minion's lines: "struck back (Thorns of Glass)" when the
+	 * creature that returned it carries Thorns of Glass, and "struck back" otherwise. The coordinating session,
+	 * 2026-12-20: the owner's log called 65 Thorns strike-backs on minions "attack".
+	 */
+	static FString StruckBackText(const AActor* Attacker);
+
+	/**
+	 * A minion killed, said by `ACataclysmMinion::HandleDeath`: "MINION DIED: CataclysmMinion_4 (Imp), maximum health
+	 * 412, alive 37.2 s; last struck by CataclysmBruteCharacter_9 (Elite), melee attack, 380 to health, 0.0 s before;
+	 * damage over time took 45 health in all". The coordinating session, 2026-12-20: the owner's tier 2 play logged no
+	 * minion's death, so what killed them could not be read. "no blow on record" when none reached its health.
+	 */
+	static FString MinionDiedLine(const AActor* Minion, const FString& Kind, float MaxHealth, float SecondsAlive,
+								  const FCataclysmLastBlow& Last, double NowSeconds, float DamageOverTimeToHealth);
 
 	/**
 	 * Notes a blow the character took at world time `Now`, and answers the lines to say now: every second's total
