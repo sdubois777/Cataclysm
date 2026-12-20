@@ -680,7 +680,7 @@ def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
 
 def test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage():
     """The GDD, "The arenas": every arena boss's attack damage is multiplied by 0.053 at tier 1 (the owner's ruling of
-    2026-12-18), by 0.100 at tier 2 (the coordinating session's end-of-tier rule of 2026-12-19), and from tier 3 by
+    2026-12-18), by 0.0946 at tier 2 (the coordinating session's end-of-tier rule of 2026-12-19), and from tier 3 by
     nothing."""
     damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
     stated = re.search(r"its attack damage is multiplied by (\d+(?:\.\d+)?) at tier 1\s+and (\d+(?:\.\d+)?) at tier 2",

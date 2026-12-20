@@ -6,7 +6,8 @@ shouldn't result in them getting wrecked every dungeon." In the simulation the c
 boss lost all 127 of tier 2's opening dungeons at the old figures, on their first floor. The coordinating session ruled
 the fix on 2026-12-19 (`docs/DECISIONS.md`): tier 2's damage scale is its own figure, 0.0208 rather than the line's 0.314;
 the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss holds 1.89
-times its rung's health and strikes for 0.100 of its damage (0.0699 until the end-of-tier boss rule later that day).
+times its rung's health and strikes for 0.0946 of its damage (0.0699 until the end-of-tier boss rule later that day).
+Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below).
 Tiers 3 to 8 were fitted and not adopted.
 
 THE CHARACTER IS THE GATE THE FIT USED: level 18, the median level a tier 1 campaign enters its last surge at, with its
@@ -37,8 +38,12 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCORE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmEnemyScore.h"
 SCORE_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmEnemyScore.cpp"
 
-#: The ruled figures, written out so a moved constant fails here.
-SECOND_TIER_DAMAGE_SCALE = 0.0208
+#: The ruled figures, written out so a moved constant fails here. Tier 2's damage scale by ring: a flat 0.0208 until
+#: tier 2 began to rise by ring later on 2026-12-19, with tier 1's ratios (2, 2.4 and 1.4) on a base of 0.0157.
+SECOND_TIER_DAMAGE_SCALE_BY_RING = {"Outpost": 0.0157, "Bulwark": 0.0314, "Sanctuary": 0.0377, "Pillar": 0.0220}
+#: The game's constant for each ring.
+SECOND_TIER_CONSTANT = {"Outpost": "DamageScaleAtSecondTierOnAnOutpost", "Bulwark": "DamageScaleAtSecondTierOnABulwark",
+                        "Sanctuary": "DamageScaleAtSecondTierOnASanctuary", "Pillar": "DamageScaleAtSecondTierOnThePillar"}
 SECOND_TIER_HEALTH_FACTOR = 1.16
 #: What tier 2's damage scale was, the line's point: 0.20 + 0.80 / 7.
 OLD_SECOND_TIER_DAMAGE_SCALE = 0.20 + 0.80 / 7
@@ -56,19 +61,36 @@ def _code(path: pathlib.Path) -> str:
     return "\n".join(line.split("//", 1)[0] for line in text.splitlines())
 
 
-def test_tier_twos_damage_scale_is_its_own_figure_in_the_simulation_and_the_game():
-    assert enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER == SECOND_TIER_DAMAGE_SCALE
-    assert enemy_stats.damage_scale(2) == SECOND_TIER_DAMAGE_SCALE
-    for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar"):
-        assert enemy_stats.damage_scale(2, ring) == SECOND_TIER_DAMAGE_SCALE, ring
-    declared = re.search(r"static constexpr double DamageScaleAtSecondTier = ([\d.]+);", _code(SCORE_HEADER))
-    assert declared, f"DamageScaleAtSecondTier is not declared in {SCORE_HEADER.name}"
-    assert float(declared.group(1)) == SECOND_TIER_DAMAGE_SCALE
+def test_tier_twos_damage_scale_is_its_own_figure_on_each_ring_in_the_simulation_and_the_game():
+    assert enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER_BY_RING == SECOND_TIER_DAMAGE_SCALE_BY_RING
+    assert enemy_stats.damage_scale(2) == SECOND_TIER_DAMAGE_SCALE_BY_RING["Outpost"]
+    header = _code(SCORE_HEADER)
+    for ring, figure in SECOND_TIER_DAMAGE_SCALE_BY_RING.items():
+        assert enemy_stats.damage_scale(2, ring) == figure, ring
+        declared = re.search(r"static constexpr double " + SECOND_TIER_CONSTANT[ring] + r" = ([\d.]+);", header)
+        assert declared, f"{SECOND_TIER_CONSTANT[ring]} is not declared in {SCORE_HEADER.name}"
+        assert float(declared.group(1)) == figure, ring
     code = _code(SCORE_SOURCE)
     start = code.index("double UCataclysmEnemyScore::DamageScale(")
     body = code[start:code.index("\n}", start)]
-    assert "if (Held == LowestDifficultyTier + 1)" in body and "return DamageScaleAtSecondTier;" in body, (
-        "the game's DamageScale no longer returns tier 2's own figure at tier 2")
+    assert "if (Held == LowestDifficultyTier + 1)" in body and "return SecondTierDamageScaleOn(Ring);" in body, (
+        "the game's DamageScale no longer returns tier 2's own figure on the ring at tier 2")
+    start = code.index("double UCataclysmEnemyScore::SecondTierDamageScaleOn(")
+    body = code[start:code.index("\n}", start)]
+    for ring, constant in SECOND_TIER_CONSTANT.items():
+        assert f"case ECataclysmCityTier::{ring}: return {constant};" in body, ring
+
+
+def test_tier_two_rises_by_ring_on_tier_ones_ratios():
+    """The owner, 2026-12-19, after tier 2's Cataclysm boss was raised: "same with normal mobs". Tier 2 takes tier 1's
+    ratios to an Outpost, each rounded to three significant figures; tiers 3 to 8 stay the same on every ring."""
+    first = enemy_stats.DAMAGE_SCALE_AT_FIRST_TIER_BY_RING
+    second = SECOND_TIER_DAMAGE_SCALE_BY_RING
+    for ring in ("Bulwark", "Sanctuary", "Pillar"):
+        assert second[ring] / second["Outpost"] == pytest.approx(first[ring] / first["Outpost"], abs=0.005), ring
+        assert second[ring] > second["Outpost"], ring
+    for tier in range(3, 9):
+        assert enemy_stats.damage_scale(tier, "Sanctuary") == enemy_stats.damage_scale(tier, "Outpost"), tier
 
 
 def test_tier_twos_health_factor_and_cut_are_the_ruling():

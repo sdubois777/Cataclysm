@@ -1068,6 +1068,19 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      `docs/DECISIONS.md`, 2026-12-19, has the measurement and the open
 #      question.
 #
+#   6. TIER 2 RISES BY RING SINCE LATER ON 2026-12-19, as tier 1 does, with tier
+#      1's ratios on a base of x0.0157: x0.0157 on an Outpost, x0.0314 on a
+#      Bulwark, x0.0377 on a Sanctuary and x0.0220 on the Pillar. The owner,
+#      after the tier 2 boss was raised: "same with normal mobs" -- tier 2's
+#      ordinary enemies should hit harder by the tier's end, as the player gears
+#      up through it. At the flat x0.0208 a Common's mean hit was 18.7 in tier
+#      2's first fifth of clears and 18.9 in its last; tier 1's rises x2.04,
+#      mostly from its ring figures, because deeper dungeons stand on inner
+#      rings. x0.0157 keeps the opening at 0.126 deaths per dungeon. This
+#      REVERSES, FOR TIER 2, the coordinating session's ruling of 2026-11-19
+#      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 still are.
+#      `docs/DECISIONS.md`, 2026-12-19.
+#
 # `stats_on_floor` ABOVE IS LEFT THE DESIGN'S FIGURE, deliberately. `affixes.py`
 # anchors every offensive number on a Common enemy's health from it, and the
 # relief exists to make tiers easier: re-deriving the player's damage from the
@@ -1088,9 +1101,11 @@ DEFAULT_RING = "Outpost"
 DAMAGE_SCALE_LINE_AT_FIRST_TIER = 0.20
 #: ... to one at the last tier.
 LAST_TIER = 8
-#: Tier 2's damage scale, on every ring, off the line since 2026-12-19 (point 5 above). The game's copy is
-#: `UCataclysmEnemyScore::DamageScaleAtSecondTier`; `tools/tests/test_the_second_tier_curve.py` holds them equal.
-DAMAGE_SCALE_AT_SECOND_TIER = 0.0208
+#: Tier 2's damage scale by ring, off the line since 2026-12-19 (points 5 and 6 above): tier 1's ratios to an Outpost on
+#: a base of 0.0157, each rounded to three significant figures. The game's copies are the four
+#: `UCataclysmEnemyScore::DamageScaleAtSecondTierOn...` constants; `tools/tests/test_the_second_tier_curve.py` holds them
+#: equal. A flat 0.0208 on every ring until the owner's "same with normal mobs".
+DAMAGE_SCALE_AT_SECOND_TIER_BY_RING = {"Outpost": 0.0157, "Bulwark": 0.0314, "Sanctuary": 0.0377, "Pillar": 0.0220}
 #: The minimum strength is what the creature scores on floor 1 of a dungeon this deep.
 MINIMUM_STRENGTH_REFERENCE_FLOORS = 12
 
@@ -1154,9 +1169,9 @@ def hellfire_aura_burn_per_tick(carrier_damage_per_hit: float) -> float:
 
 def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     """What a creature's damage is multiplied by at this difficulty tier on a dungeon rolled on this ring: at tier 1,
-    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; 0.0208 at tier 2; then 0.429 at
-    tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue #2749 and tier 2 since
-    2026-12-19; tiers 3 to 8 are on the line from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
+    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; at tier 2, 0.0157, 0.0314, 0.0377
+    and 0.0220; then 0.429 at tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue
+    #2749 and tier 2 since 2026-12-19; tiers 3 to 8 are on the line from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
     ring = getattr(ring, "value", ring)
     if ring not in DAMAGE_SCALE_AT_FIRST_TIER_BY_RING:
         raise ValueError(f"no ring named {ring!r}; the rings are {tuple(DAMAGE_SCALE_AT_FIRST_TIER_BY_RING)}")
@@ -1164,9 +1179,10 @@ def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     if tier == 1:
         return DAMAGE_SCALE_AT_FIRST_TIER_BY_RING[ring]
     if tier == 2:
-        return DAMAGE_SCALE_AT_SECOND_TIER
-    # TIERS 2 TO 8 ARE THE SAME ON EVERY RING, ruled 2026-11-19 (issue #2749): the ring reaches this function at every
-    # tier, so giving them ring figures later is a table here and in `UCataclysmEnemyScore::DamageScale`.
+        return DAMAGE_SCALE_AT_SECOND_TIER_BY_RING[ring]
+    # TIERS 3 TO 8 ARE THE SAME ON EVERY RING, ruled 2026-11-19 (issue #2749) for tiers 2 to 8 and reversed for tier 2
+    # on 2026-12-19 (point 6 above): giving them ring figures later is a table here and in
+    # `UCataclysmEnemyScore::DamageScale`.
     return (DAMAGE_SCALE_LINE_AT_FIRST_TIER
             + (1.0 - DAMAGE_SCALE_LINE_AT_FIRST_TIER) * (tier - 1) / (LAST_TIER - 1))
 

@@ -66929,8 +66929,8 @@ bool FCataclysmCorruptedStalkerEntriesTest::RunTest(const FString& Parameters)
 }
 
 // ITS DAMAGE FOLLOWS THE RING ITS DUNGEON WAS ROLLED ON, AS A BOSS'S DOES: AT TIER 1 THE MULTIPLIER IS THE TABLE'S TIMES
-// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, AND AT TIERS 2 TO 8 IT IS THE SAME ON EVERY RING. Issue #2749's ring slice,
-// ruled by the coordinating session on 2026-11-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
+// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, THE SAME AT TIER 2 SINCE 2026-12-19, AND AT TIERS 3 TO 8 IT IS THE SAME ON
+// EVERY RING. Issue #2749's ring slice, ruled by the coordinating session on 2026-11-19 and for tier 2 on 2026-12-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerRingTest,
 	"Cataclysm.DungeonModifierEffects.ACorruptedStalkersDamageFollowsTheRingItsDungeonWasRolledOn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -66952,7 +66952,17 @@ bool FCataclysmCorruptedStalkerRingTest::RunTest(const FString& Parameters)
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
 	TestEqual(TEXT("the Pillar's at tier 1 is 0.07"),
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
-	for (int32 Tier = 2; Tier <= 8; ++Tier)
+	// TIER 2 GIVES THE SAME FOUR since tier 2 began to rise by ring: its table figure is 0.05 and its ring scales are
+	// tier 1's ratios. The Sanctuary's and the Pillar's are rounded to three figures and land within 0.0001.
+	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.05"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.05f, 0.0001f);
+	TestEqual(TEXT("a Bulwark's at tier 2 is 0.10"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 0.10f, 0.0001f);
+	TestEqual(TEXT("a Sanctuary's at tier 2 is 0.12"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
+	TestEqual(TEXT("the Pillar's at tier 2 is 0.07"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
+	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),
 				  Effects::CorruptedStalkerDamageMultiplier(Tier, ECataclysmCityTier::Sanctuary),

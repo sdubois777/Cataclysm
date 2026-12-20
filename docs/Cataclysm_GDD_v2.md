@@ -8118,7 +8118,7 @@ add are about one in fifteen of its depth.
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
   tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
-  and 0.100 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+  and 0.0946 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as
