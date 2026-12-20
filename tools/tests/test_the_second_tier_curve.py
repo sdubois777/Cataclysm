@@ -7,7 +7,8 @@ boss lost all 127 of tier 2's opening dungeons at the old figures, on their firs
 the fix on 2026-12-19 (`docs/DECISIONS.md`): tier 2's damage scale is its own figure, 0.0208 rather than the line's 0.314;
 the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss holds 1.89
 times its rung's health and strikes for 0.0946 of its damage (0.0699 until the end-of-tier boss rule later that day).
-Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below).
+Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below), and on
+2026-12-20 the owner chose 11.7 times that: "Flat 11.7x now".
 Tiers 3 to 8 were fitted and not adopted.
 
 THE CHARACTER IS THE GATE THE FIT USED: level 18, the median level a tier 1 campaign enters its last surge at, with its
@@ -39,8 +40,9 @@ SCORE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "Catacl
 SCORE_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmEnemyScore.cpp"
 
 #: The ruled figures, written out so a moved constant fails here. Tier 2's damage scale by ring: a flat 0.0208 until
-#: tier 2 began to rise by ring later on 2026-12-19, with tier 1's ratios (2, 2.4 and 1.4) on a base of 0.0157.
-SECOND_TIER_DAMAGE_SCALE_BY_RING = {"Outpost": 0.0157, "Bulwark": 0.0314, "Sanctuary": 0.0377, "Pillar": 0.0220}
+#: tier 2 began to rise by ring later on 2026-12-19, with tier 1's ratios (2, 2.4 and 1.4) on a base of 0.0157; 11.7 times
+#: those since 2026-12-20, the owner's "Flat 11.7x now".
+SECOND_TIER_DAMAGE_SCALE_BY_RING = {"Outpost": 0.1842, "Bulwark": 0.368, "Sanctuary": 0.442, "Pillar": 0.258}
 #: The game's constant for each ring.
 SECOND_TIER_CONSTANT = {"Outpost": "DamageScaleAtSecondTierOnAnOutpost", "Bulwark": "DamageScaleAtSecondTierOnABulwark",
                         "Sanctuary": "DamageScaleAtSecondTierOnASanctuary", "Pillar": "DamageScaleAtSecondTierOnThePillar"}

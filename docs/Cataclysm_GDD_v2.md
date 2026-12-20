@@ -5078,8 +5078,10 @@ of the geometry rather than a separate decision.
 a dungeon rolled on an Outpost, 0.10 on a Bulwark and 0.12 on a Sanctuary. The Cataclysm boss dungeon, the only dungeon
 that stands on the Pillar, takes 0.07: the one exception to the rise, because the characters that win soonest reach it
 soonest and at the lowest levels. The ring is the one the dungeon's depth was rolled on, so a Quest dungeon that moves
-keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring, and from
-tier 2 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
+keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring. **At
+difficulty tier 2 the same ratios hold on a larger base**: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a Sanctuary
+and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11.7x now": 11.7 times the 0.0157, 0.0314,
+0.0377 and 0.0220 tier 2 had from 2026-12-19. From tier 3 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
 level and over leaving tier 1 flat (issue #2749); each figure is measured, and `docs/DECISIONS.md` has the measurement.
 The Bulwark's, the Sanctuary's and the Pillar's were 0.11, 0.13 and 0.10 until 2026-11-24, when the surge rulings of
 issue #2865 brought more waves and the same measurement found these; they are provisional until the gear drop rarity

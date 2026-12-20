@@ -380,20 +380,29 @@ public:
 	 * opening at 0.126 deaths per dungeon. This reverses for tier 2 the coordinating session's ruling of 2026-11-19 that
 	 * tiers 2 to 8 are the same on every ring (`docs/DECISIONS.md`, 2026-12-19).
 	 *
+	 * 11.7 TIMES THAT ON EVERY RING SINCE 2026-12-20: 0.1842 on an Outpost, from 0.0157. The project owner chose it from
+	 * the coordinating session's options, verbatim: "Flat 11.7x now". The figures are the owner-character fit's row at
+	 * 1,497 damage per second, the owner's own character measured after their tier 2 play: one Horde sample, its
+	 * defences assumed to be its dropped gear's and its energy shield estimated. The ring ratios are kept. A character
+	 * entering tier 2 at level 18 may find it hard, and the owner chose it knowing that (`docs/DECISIONS.md`,
+	 * 2026-12-20).
+	 *
 	 * The simulation's `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`; `tools/tests/test_the_second_tier_curve.py`
 	 * holds the four equal.
 	 */
-	static constexpr double DamageScaleAtSecondTierOnAnOutpost = 0.0157;
+	static constexpr double DamageScaleAtSecondTierOnAnOutpost = 0.1842;
 
-	/** A Bulwark's at tier 2: an Outpost's times two, tier 1's ratio. See `DamageScaleAtSecondTierOnAnOutpost`. */
-	static constexpr double DamageScaleAtSecondTierOnABulwark = 0.0314;
-
-	/** A Sanctuary's at tier 2: an Outpost's times 2.4 (0.03768). See `DamageScaleAtSecondTierOnAnOutpost`. */
-	static constexpr double DamageScaleAtSecondTierOnASanctuary = 0.0377;
-
-	/** The Pillar's at tier 2: an Outpost's times 1.4 (0.02198), below a Bulwark's as tier 1's is. See
+	/** A Bulwark's at tier 2: about an Outpost's times two, tier 1's ratio (0.0314 until 2026-12-20). See
 	 *  `DamageScaleAtSecondTierOnAnOutpost`. */
-	static constexpr double DamageScaleAtSecondTierOnThePillar = 0.0220;
+	static constexpr double DamageScaleAtSecondTierOnABulwark = 0.368;
+
+	/** A Sanctuary's at tier 2: about an Outpost's times 2.4 (0.0377 until 2026-12-20). See
+	 *  `DamageScaleAtSecondTierOnAnOutpost`. */
+	static constexpr double DamageScaleAtSecondTierOnASanctuary = 0.442;
+
+	/** The Pillar's at tier 2: about an Outpost's times 1.4, below a Bulwark's as tier 1's is (0.0220 until 2026-12-20).
+	 *  See `DamageScaleAtSecondTierOnAnOutpost`. */
+	static constexpr double DamageScaleAtSecondTierOnThePillar = 0.258;
 
 	/**
 	 * WHAT EVERY CREATURE'S HEALTH AND DAMAGE ARE MULTIPLIED BY AT EACH DIFFICULTY TIER, tier 1 first, since issue
@@ -493,8 +502,8 @@ public:
 	 *  Sanctuary, 0.10 on the Pillar. */
 	static double FirstTierDamageScaleOn(ECataclysmCityTier Ring);
 
-	/** Tier 2's damage scale on a dungeon rolled on this ring: 0.0157 on an Outpost, 0.0314 on a Bulwark, 0.0377 on a
-	 *  Sanctuary, 0.0220 on the Pillar. */
+	/** Tier 2's damage scale on a dungeon rolled on this ring: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a
+	 *  Sanctuary, 0.258 on the Pillar, since 2026-12-20. */
 	static double SecondTierDamageScaleOn(ECataclysmCityTier Ring);
 
 	/**

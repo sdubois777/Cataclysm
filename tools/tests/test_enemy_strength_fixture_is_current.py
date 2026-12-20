@@ -70,7 +70,7 @@ def test_a_rings_row_differs_from_its_outposts_in_damage_alone():
             same["StrengthScore"], same["Health"], same["Armour"]), row
         ratio = {
             "1": {"Bulwark": 0.10 / 0.05, "Sanctuary": 0.12 / 0.05, "Pillar": 0.07 / 0.05},
-            "2": {"Bulwark": 0.0314 / 0.0157, "Sanctuary": 0.0377 / 0.0157, "Pillar": 0.0220 / 0.0157},
+            "2": {"Bulwark": 0.368 / 0.1842, "Sanctuary": 0.442 / 0.1842, "Pillar": 0.258 / 0.1842},
         }.get(row["Tier"], {}).get(row["CityTier"], 1.0)
         expected = float(same["Damage"]) * ratio
         assert abs(float(row["Damage"]) - expected) <= 1e-3 * max(1.0, expected), (row, same)
