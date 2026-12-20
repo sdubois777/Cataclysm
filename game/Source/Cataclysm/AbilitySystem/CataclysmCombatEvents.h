@@ -453,6 +453,12 @@ struct CATACLYSM_API FCataclysmLastBlow
 	 */
 	FGameplayTagContainer SkillTagsWithNoSkill;
 
+	/** What it took from health. For the MINION DIED line, 2026-12-20. */
+	float DealtToHealth = 0.0f;
+
+	/** Whether it was a blow returned for a blow taken (a Thorns of Glass strike-back among them). The same line. */
+	bool bRetaliation = false;
+
 	bool IsOnRecord() const { return WorldSeconds >= 0.0; }
 };
 

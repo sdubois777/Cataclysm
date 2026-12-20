@@ -204,9 +204,12 @@ FString FCataclysmHitLog::MinionStruckLine(const FCataclysmHitNotice& Notice)
 {
 	using CataclysmHitLog::NumberText;
 
+	// A BLOW RETURNED FOR A BLOW TAKEN IS SAID AS ONE, not as the "attack" its missing flags would make it. 2026-12-20.
+	const FString What = Notice.bRetaliation && !Notice.bDamageOverTime ? StruckBackText(Notice.Attacker)
+																		 : WhatText(Notice);
 	FString Out = FString::Printf(TEXT("%s%s by %s, %s: sent %s"), MinionStruckPrefix,
 								  Notice.Target ? *Notice.Target->GetName() : TEXT("nobody"),
-								  *AttackerText(Notice.Attacker, Notice.Target), *WhatText(Notice),
+								  *AttackerText(Notice.Attacker, Notice.Target), *What,
 								  *NumberText(Notice.Sent));
 	if (Notice.bEvaded)
 	{
@@ -223,6 +226,44 @@ FString FCataclysmHitLog::MinionStruckLine(const FCataclysmHitNotice& Notice)
 		Out += TEXT("; blocked");
 	}
 	return Out;
+}
+
+FString FCataclysmHitLog::StruckBackText(const AActor* Attacker)
+{
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Attacker);
+	return Creature && Creature->StrikesBackWhenHit() ? FString(TEXT("struck back (Thorns of Glass)"))
+													  : FString(TEXT("struck back"));
+}
+
+FString FCataclysmHitLog::MinionDiedLine(const AActor* Minion, const FString& Kind, float MaxHealth,
+										 float SecondsAlive, const FCataclysmLastBlow& Last, double NowSeconds,
+										 float DamageOverTimeToHealth)
+{
+	using CataclysmHitLog::NumberText;
+
+	FString Out = FString::Printf(TEXT("MINION DIED: %s (%s), maximum health %s, alive %.1f s; "),
+								  Minion ? *Minion->GetName() : TEXT("nobody"), Kind.IsEmpty() ? TEXT("no type") : *Kind,
+								  *NumberText(MaxHealth), SecondsAlive);
+	if (!Last.IsOnRecord())
+	{
+		Out += TEXT("no blow on record");
+	}
+	else
+	{
+		// WHAT THE LAST BLOW WAS, from the flags it was recorded with; a strike-back as `StruckBackText` names it.
+		const AActor* By = Last.Attacker.Get();
+		const FString What = Last.bDamageOverTime ? FString(TEXT("damage over time"))
+							 : Last.bRetaliation  ? StruckBackText(By)
+							 : Last.bIsSpell	  ? FString(TEXT("spell"))
+							 : Last.bIsRanged	  ? FString(TEXT("ranged attack"))
+							 : Last.bIsMelee	  ? FString(TEXT("melee attack"))
+												  : FString(TEXT("attack"));
+		Out += FString::Printf(TEXT("last struck by %s, %s, %s to health, %.1f s before"), *AttackerText(By, Minion),
+							   *What, *NumberText(Last.DealtToHealth),
+							   static_cast<float>(FMath::Max(0.0, NowSeconds - Last.WorldSeconds)));
+	}
+	return Out + FString::Printf(TEXT("; damage over time took %s health in all"),
+								 *NumberText(DamageOverTimeToHealth));
 }
 
 FString FCataclysmHitLog::OutgoingLine(const FCataclysmHitNotice& Notice)
