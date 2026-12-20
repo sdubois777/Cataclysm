@@ -3815,6 +3815,13 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	const int32 LeftStanding = WaveStillAlive();
 	const int32 ArrivedWith = WaveSpawned;
 
+	// **AND THE WAVE IS CLEARED, HERE, at its threshold**, before the next wave's floor forgets its clear time and its
+	// combat summary. A wave hands over with a tenth still alive, so the clear in `NoteTheFloorsClearTime`, which waits
+	// for none, never saw it: no COMBAT SUMMARY and no floor cleared this run, measured in the owner's play of
+	// 2026-12-20 (fourteen waves, no summary). Ruled by the coordinating session the same day: a wave thinned to its
+	// threshold counts as a floor cleared. The last wave, cleared to none, is cleared here too, once.
+	NoteTheFloorOrWaveCleared(LeftStanding);
+
 	// **THE LAST WAVE OF A DUNGEON FROM THE EMPIRE MAP OPENS A STAIRWELL IN THE ARENA'S MIDDLE, AND THE PLAYER STAYS.**
 	// Issue #3205, the owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not
 	// automatically kick you out when the waves are killed so you can loot". Until then this fell through to
@@ -7915,6 +7922,16 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 		return;
 	}
 	// ONCE A FLOOR OR WAVE, THE FIRST TIME NONE OF ITS CREATURES IS ALIVE.
+	NoteTheFloorOrWaveCleared(0);
+}
+
+void ACataclysmDungeonGameMode::NoteTheFloorOrWaveCleared(int32 LeftStanding)
+{
+	// ONCE A FLOOR OR WAVE, whichever call comes first. See the header.
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorClearedSeconds >= 0.0f)
+	{
+		return;
+	}
 	FloorClearedSeconds = FloorSecondsSincePlaced;
 
 	// AND THE PLAYER'S COUNT OF FLOORS CLEARED, once a floor, here where the
@@ -7925,7 +7942,8 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 	}
 	UE_LOG(LogCataclysm, Log, TEXT("Floor %d cleared: %d floor cells, %.1f seconds after it was placed%s"),
 		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds,
-		   FloorBrief.bWaveWalksIn ? TEXT(" (a Horde wave)") : TEXT(""));
+		   FloorBrief.bWaveWalksIn ? *FString::Printf(TEXT(" (a Horde wave, %d left standing)"), LeftStanding)
+								   : TEXT(""));
 
 	// AND THE COMBAT SUMMARY, at the same moment and once a floor or wave as the line above: see
 	// `CombatSummaryGapSeconds`. The gap from the last moment of combat to the clear counts, capped as every gap is.
@@ -7937,13 +7955,14 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   *CombatSummaryLine(FloorNumber, TotalFloors, DifficultyTierIn(this), Leveled ? Leveled->GetCharacterLevel() : 0,
 							  CombatSeconds, CombatLandedByPlayer, CombatLandedByMinions, CombatBlowsToHealth,
-							  CombatHealthLost, FloorBrief.bWaveWalksIn));
+							  CombatHealthLost, FloorBrief.bWaveWalksIn, LeftStanding));
 	ForgetTheCombatSummary();
 }
 
 FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
 													  double LandedByPlayer, double LandedByMinions,
-													  double BlowsToHealth, double HealthLost, bool bWave)
+													  double BlowsToHealth, double HealthLost, bool bWave,
+													  int32 WaveLeftStanding)
 {
 	// H MINUS THE BLOWS' SHARE TO HEALTH IS WHAT DAMAGE OVER TIME, AND ANY OTHER SOURCE, TOOK: a tick says no HIT OUT or
 	// MINION BLOW line, and the health write counts every loss. The coordinating session's request of 2026-12-20.
@@ -7951,7 +7970,9 @@ FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, 
 								"creature in combat, landed %.0f by the player's skills and %.0f by minions (%.0f of it "
 								"to health), creature health removed %.0f%s"),
 						   Floor, Floors, Tier, Level, Seconds, LandedByPlayer, LandedByMinions, BlowsToHealth,
-						   HealthLost, bWave ? TEXT(" (a Horde wave)") : TEXT(""));
+						   HealthLost,
+						   bWave ? *FString::Printf(TEXT(" (a Horde wave, %d left standing)"), WaveLeftStanding)
+								 : TEXT(""));
 }
 
 void ACataclysmDungeonGameMode::NoteCombatMoment()

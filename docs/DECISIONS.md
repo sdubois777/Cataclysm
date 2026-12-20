@@ -2,6 +2,55 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — A Horde wave is cleared when it hands over to the next: it says its COMBAT SUMMARY with how many were left standing, and it counts as a dungeon floor cleared this run
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal.** The build and the test run wait for a lock grant; this entry is updated with them.
+- **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves.** The summary was built on
+  2026-12-20 for the owner's tier 2 play, and its test used an ordinary floor. That play's waves are not recoverable.
+
+**WHAT WAS WRONG.** A floor is cleared once, the first time none of its own creatures is alive
+(`ACataclysmDungeonGameMode::NoteTheFloorsClearTime`): that is where the "Floor N cleared" line, the COMBAT SUMMARY and
+the player's count of floors cleared this run were. A Horde wave never gets there. The next wave arrives when a tenth
+or less of the current one is alive (`ShouldTheNextWaveArrive`, the owner's rule), and the next floor forgets the clear
+time and the combat figures. So only a dungeon's last wave, which is cleared to none, was ever cleared. In the owner's
+log of dungeon 38: fourteen waves, 162 creatures each, the next wave arriving with 16 standing, and no summary.
+
+**THE RULING.** The coordinating session, 2026-12-20: **a wave thinned to its hand-over threshold counts as "a dungeon
+floor cleared this run".** The dungeon counts each wave as a floor ("down to floor 2 of 27"), and the owner's
+consistency rule says a player should not have to find an exception by testing. It changes one enchantment:
+"Your armor is increased by 1%-2% for every dungeon floor cleared this run"
+(`game/Data/EnchantmentEffects.csv`, `Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1`, scale
+`floors_cleared`). In a Horde dungeon it now rises with each wave; before, it gained nothing until the last.
+
+**WHAT CHANGED.**
+- One function clears a floor or wave once, `NoteTheFloorOrWaveCleared`: the clear time, the count of floors cleared,
+  the "Floor N cleared" line and the COMBAT SUMMARY. `NoteTheFloorsClearTime` calls it when none is alive, as before;
+  `BringTheNextWaveIn` calls it as a wave hands over, before the next floor begins.
+- A wave's two lines end "(a Horde wave, N left standing)", N being how many of the wave were alive at the hand-over:
+  its threshold, or 0 for the last wave. An ordinary floor's lines are unchanged.
+- `sim/read_play_log.py` reads the count as `left_standing`, and still reads a wave line of the older form.
+
+**TESTS.**
+- `Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: a Horde dungeon's first wave is
+  thinned by hand. THE CONTROL: with one more than its threshold standing, a wave check brings nothing in, says no
+  summary and counts no floor. With the threshold standing, wave 2 arrives, floor 1 has said one clear line and one
+  summary, each with the threshold left standing, and the count of floors cleared has risen by one.
+- `Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone`, the ordinary floor's
+  test, is unchanged but for the new argument.
+- `sim/tests/test_read_play_log.py`: the count is read; an older wave line is still a wave; and the reader's wave words
+  are the C++ format string, read out of the source.
+
+**NOT CHANGED, AND ASKED OF THE OWNER.** Why that dungeon's waves took twice as long: its arena is twice the size.
+A wave's size follows its arena's walkable cells, and the arena's size is a random draw for each dungeon, kept for every
+wave. By an estimate from the generator's constants (not measured), a wave can be about 55 to about 390 creatures.
+Dungeon 38's waves were 162 and the morning's dungeon 66's were 73, at the same time per creature (0.44 s and 0.49 s).
+Whether that spread is wanted is the owner's question; nothing here changes it.
+
+**EVIDENCE.** To be added with the build and the Unreal run.
+
+---
+
 ## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
 
 ### SAID FIRST

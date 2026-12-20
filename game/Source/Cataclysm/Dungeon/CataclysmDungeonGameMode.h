@@ -4463,10 +4463,13 @@ public:
 	void NoteCombatBlow(bool bByMinion, float Landed, float ToHealth);
 	void NoteCombatMoment();
 	void NoteCreatureHealthLost(float Lost);
-	/** The line, from its figures; separate so a test can read the words. */
+	/**
+	 * The line, from its figures; separate so a test can read the words. A Horde wave's says how many of its creatures
+	 * were still standing when it was cleared: the hand-over threshold's count, or 0 for a dungeon's last wave.
+	 */
 	static FString CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
 									 double LandedByPlayer, double LandedByMinions, double BlowsToHealth,
-									 double HealthLost, bool bWave);
+									 double HealthLost, bool bWave, int32 WaveLeftStanding);
 
 	/** Trial of Endurance, for the panel and tests: its clock, and whether it was cleared in time or ran out. */
 	float TrialOfEnduranceSecondsSoFar() const { return TrialSeconds; }
@@ -5424,6 +5427,17 @@ private:
 	 * is found cleared. Issues #1820 and #41.
 	 */
 	void NoteTheFloorsClearTime();
+
+	/**
+	 * THE FLOOR OR WAVE IS CLEARED, ONCE: its clear time, the player's count of floors cleared this run, the "Floor N
+	 * cleared" line and the COMBAT SUMMARY. Called by `NoteTheFloorsClearTime` the first time none of a floor's own
+	 * creatures is alive, with `LeftStanding` 0, AND BY `BringTheNextWaveIn` as a Horde wave hands over at its
+	 * threshold, with the wave's creatures still alive. Until 2026-12-20 only the first call existed, and a Horde wave,
+	 * which hands over at a tenth still alive (`ShouldTheNextWaveArrive`), was never cleared: no summary, and no floor
+	 * counted for "for every dungeon floor cleared this run" except the dungeon's last wave. The coordinating session
+	 * ruled that a wave thinned to its threshold counts as a floor cleared. A floor already cleared is not cleared again.
+	 */
+	void NoteTheFloorOrWaveCleared(int32 LeftStanding);
 
 	/**
 	 * Trial of Endurance, on the beat: its clock until the floor is cleared or it runs out, and once run

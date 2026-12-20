@@ -50,7 +50,7 @@ TS = re.compile(r"^\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2}):(\d{3})\]")
 SUMMARY = re.compile(
     r"COMBAT SUMMARY: floor (\d+) of (\d+), tier (\d+), character level (\d+), ([\d.]+) seconds with a creature in "
     r"combat, landed (\d+) by the player's skills and (\d+) by minions \((\d+) of it to health\), creature health "
-    r"removed (\d+)( \(a Horde wave\))?")
+    r"removed (\d+)( \(a Horde wave(?:, (\d+) left standing)?\))?")
 BOSS = re.compile(r"LogCataclysm: .*Cataclysm boss (\S+): (\d+) health \(the arena's x([\d.]+)(?: at tier (\d+))? included\)"
                   r"(?:.*; the character is level (\d+))?")
 
@@ -71,7 +71,10 @@ def floors_in(lines):
             g = m.groups()
             out.append(dict(floor=int(g[0]), floors=int(g[1]), tier=int(g[2]), level=int(g[3]), seconds=float(g[4]),
                             player=float(g[5]), minions=float(g[6]), blows_to_health=float(g[7]),
-                            removed=float(g[8]), wave=bool(g[9])))
+                            removed=float(g[8]), wave=bool(g[9]),
+                            # HOW MANY OF THE WAVE STOOD AT ITS HAND-OVER, said since 2026-12-20; None on a floor that is
+                            # not a wave and on a wave logged before then, whose line said "(a Horde wave)" alone.
+                            left_standing=int(g[10]) if g[10] else None))
     return out
 
 
