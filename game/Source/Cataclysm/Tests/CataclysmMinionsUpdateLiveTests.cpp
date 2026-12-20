@@ -607,6 +607,59 @@ bool FCataclysmMinionsUpdateLiveNextStepTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsUpdateLiveOnceASecondTest,
+	"Cataclysm.MinionsUpdateLive.AChangeTheCountDoesNotSeeReachesAStandingMinionWithinTwoSeconds",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Test 9. The once-a-second re-read, the guarantee the coordinating session ruled for (2026-12-20): a change its
+ * commander's count does not show still reaches a standing Imp. The change is half again of `minion_health`, and the
+ * Imp's mark is then told it has seen the new count, which is what a source of change that raises no count leaves.
+ * Its once-a-second re-read falls between one second and one and three quarters after its first step, so eight steps
+ * of a quarter second -- two seconds -- reach it. CONTROL: a step of no time does not show the change.
+ */
+bool FCataclysmMinionsUpdateLiveOnceASecondTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionsUpdateLiveTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FScopedLevel Level(10);
+	FScopedSummoner Summoner(World, FVector::ZeroVector);
+	ACataclysmMinion* Imp = SpawnOf(Summoner.Actor, TEXT("Imp"), FVector(3.0f * M, 0.0f, 0.0f));
+	UCataclysmArmyMark* Mark = Imp ? UCataclysmArmyMark::On(Imp) : nullptr;
+	if (!TestNotNull(TEXT("set-up: an Imp"), Imp) || !TestNotNull(TEXT("set-up: its army mark"), Mark))
+	{
+		return false;
+	}
+
+	// ITS FIRST STEP, the read every follower takes.
+	UCataclysmNecromancerArmy::Step(Imp, 0.0f);
+	const float Before = Read(Imp, Vital::GetMaxHealthAttribute());
+	TestTrue(TEXT("set-up: it has a maximum"), Before > 0.0f);
+
+	// THE CHANGE THE COUNT DOES NOT SHOW: the mark is told it has seen the count the change raised.
+	SetIncreases(Summoner.AbilitySystem, {{FName(TEXT("minion_health")), 50.0f}});
+	Mark->SeenMinionFiguresCount = Summoner.AbilitySystem->GetMinionFiguresCount();
+	UCataclysmNecromancerArmy::Step(Imp, 0.0f);
+	TestEqual(TEXT("CONTROL: a step of no time does not show a change the count does not show"),
+			  Read(Imp, Vital::GetMaxHealthAttribute()), Before, 0.01f);
+
+	// TWO SECONDS OF STEPS.
+	for (int32 Quarter = 0; Quarter < 8; ++Quarter)
+	{
+		UCataclysmNecromancerArmy::Step(Imp, StepSeconds);
+	}
+	TestEqual(TEXT("within two seconds of steps its once-a-second re-read raises its maximum by the new minion health"),
+			  Read(Imp, Vital::GetMaxHealthAttribute()), Before * 1.5f, 0.05f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsUpdateLiveTimingTest,
 	"Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

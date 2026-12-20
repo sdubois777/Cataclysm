@@ -111,12 +111,14 @@ measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the ga
   here:** the current-health rule on a moving maximum (ruled (a), borrowed from this game's own player), the lifetime
   rescale of the time left rather than a restart, and a step re-read rather than events.
 
-**Tests.** `Cataclysm.MinionsUpdateLive.` (9): an Imp's maximum follows `minion_health` both ways with the player's
+**Tests.** `Cataclysm.MinionsUpdateLive.` (10): an Imp's maximum follows `minion_health` both ways with the player's
 health rule; a summoner's level-up raises a standing Imp's health and blow; a placed Ballista follows; a thrall
 follows its commander's level without a refill (through `Step`, which shows a thrall reaches it); the lifetime left
 rescales and a lifespan of nought stays nought; reach and notice radius follow `minion_range`; the blow's level factor
 follows the summoning skill's level; a gear change reaches a standing minion at the very next step, through the count,
-with steps that pass no time so the once-a-second re-read cannot carry it; and the timing measurement. In the first
+with steps that pass no time so the once-a-second re-read cannot carry it; a change the count does not show (the
+mark told it has seen the new count) reaches a standing minion within two seconds of steps, and not at a step of no
+time; and the timing measurement. In the first
 window the lifetime test failed at its own set-up: `ACataclysmMinion::Spawn` summons nothing for a lifetime of nought,
 so its standing Imp is now summoned for 60 seconds and set to nought. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
 which pinned the snapshot and said it should be replaced when the refresh was built, is now
@@ -132,7 +134,6 @@ which pinned the snapshot and said it should be replaced when the refresh was bu
 
 - Nobody has played it.
 - The cost of the cached re-read, until the window measures it.
-- The once-a-second re-read has no test of its own; the timing measurement runs it and checks nothing about it.
 - A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
   seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
   that way.
