@@ -16,7 +16,8 @@ that day: the remaining Fervour spends first, since they complete the Berserker'
 
 AND FOUR SPENDS, each a figure `FCataclysmWarFervour` reads where it applies (the C++ beside these rows):
 
-  - Iron Will (`Bulwark_basic_ic_resolve_001`): at 75 Fervour or more, a block negates its blow
+  - Iron Will (`Bulwark_basic_ic_resolve_001`): above 75 Fervour (strictly, since 2026-12-20; at 75 or more before),
+    a block negates its blow
     (`block_negation_chance` 100, once) and the negation costs 20 Fervour less 2 a point
     (`fervour_cost_per_negated_block`).
   - Undying (`Berserker_leech_004`): at 50 Fervour or more, a lethal blow leaves 1 health, the whole pool is spent and
@@ -45,7 +46,10 @@ MELEE = base.MELEE
 MELEE_RANGE_METRES = 4
 IN_REACH = {"scale": "enemies_in_reach", "step": 1, "reach": MELEE_RANGE_METRES}
 TWO_HANDED = {"cond": "wielding_two_handed_weapon"}
-AT_75 = {"cond": "class_resource_points_at_least", "cond_value": 75}
+# "While above 75 Fervour": strictly above since the Soul Collector tree's slice 3 (2026-12-20), so "above N Fervour"
+# means strictly above everywhere; `tools/reapply_soul_collector_second_vow_workbook.py` wrote the change to the
+# workbook. It was `class_resource_points_at_least` 75 until then.
+ABOVE_75 = {"cond": "class_resource_points_above", "cond_value": 75}
 LABEL = "the Fervour spends"
 
 #: (node, Node Name label, rows), in the shape `base.NODES` takes.
@@ -56,9 +60,9 @@ NODES: tuple[tuple[str, str, tuple[base.Row, ...]], ...] = (
     ("Berserker_capstone_50", "Second Oath", (
         R("movement_speed", "increased", 5, cond="in_frenzy", option=2, **IN_REACH),)),
     ("Bulwark_basic_ic_resolve_001", "Iron Will", (
-        R("block_negation_chance", "flat", 100, min_points=1, **AT_75),
-        R("fervour_cost_per_negated_block", "flat", 20, min_points=1, **AT_75),
-        R("fervour_cost_per_negated_block", "flat", -2, **AT_75))),
+        R("block_negation_chance", "flat", 100, min_points=1, **ABOVE_75),
+        R("fervour_cost_per_negated_block", "flat", 20, min_points=1, **ABOVE_75),
+        R("fervour_cost_per_negated_block", "flat", -2, **ABOVE_75))),
     ("Berserker_leech_004", "Undying", (
         R("health_percent_per_ten_fervour_on_lethal_blow", "flat", 5, cond="class_resource_points_at_least",
           cond_value=50),)),

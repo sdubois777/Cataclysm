@@ -133,11 +133,22 @@ EXPRESSED_ANOTHER_WAY = {
         "fervour_decay_out_of_combat_per_second is read only out of combat (FCataclysmWarFervour::OutOfCombatDecayStep)",
     ("Bulwark_keystone_ic_t1", "0", "seconds_after_block"):
         "Riposte's stats are read at the block itself, 'after a successful block' being that moment",
+    ("SoulCollector_capstone_200", "1", "class_resource_points_above"):
+        "Wearer of the Dead's 'While above 100 Fervour' gates the kill, not a stat: it is judged in code at the kill "
+        "(UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers) from the option's "
+        "wear_modifiers_above_fervour_points row, which carries no condition (the Soul Collector tree's slice 3)",
+    ("SoulCollector_capstone_200", "1", "class_resource_above"):
+        "the same: Wearer of the Dead's Fervour gate is judged in code at the kill, and no row carries it",
+    ("SoulCollector_capstone_200", "1", "health_above"):
+        "the same, and its 'while above' names Fervour, not health",
     ("Masochist_keystone_fc_kA", "0", "health_above"):
         "Carnage's 'while above 75 Fervour' is judged where a kill grants its stack (UCataclysmStacks, strictly above "
         "CarnageClassResourceAbove), and names Fervour, not health",
     ("Masochist_keystone_fc_kA", "0", "class_resource_above"):
         "the same: the kill's grant of a Carnage stack judges the 75 Fervour in code, and no row carries it",
+    ("Masochist_keystone_fc_kA", "0", "class_resource_points_above"):
+        "the same, and already strictly above, as this condition is: flagged since the Soul Collector tree's slice 3 "
+        "added the condition (2026-12-20)",
     ("Saboteur_basic_trap_stem_001", "0", "while_moving"):
         "Trapsmith at 4, 'placed while moving', is true with no row: the War line's C1/C5 entry says so",
     ("Saboteur_basic_trunk_004", "0", "seconds_after_dodge"):
