@@ -539,6 +539,16 @@ INVENTORY = {
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(MinionAllResistancesStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+        "the minion all resistances affix on the follower's commander, asked with the minion's own tags "
+        "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "
+        'on it carries a condition (minion gear step 2, 2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(MinionLifeLeechStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+        "the minion life leech affix on the dealer's commander, asked with the minion's own tags (a thrall's "
+        "are the thrall minion tags); no state and no blow, because no row on it carries a condition "
+        '(minion gear step 2, 2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
      'FName(MinionDamageTakenReductionStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
         "the minion damage taken reduction affix on the follower's commander, asked with the minion's own tags "
         "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "

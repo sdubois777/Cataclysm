@@ -18883,6 +18883,41 @@ namespace CataclysmStatExemptionTest
 		}
 	}
 
+	void ProbeMinionLifeLeech(FAutomationTestBase& Test)
+	{
+		// `minion_life_leech`, read by `UCataclysmLeech::NoteMinionHit`: the minion life leech affix (minion gear step 2,
+		// 2026-12-19). An Imp's blow takes 200. THE CONTROL: with no row the Imp is paid nothing. With 5, one health payment
+		// of 10 TO THE IMP, and nothing to its summoner.
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Summoner(World, /*AttackDamage=*/0.0f);
+		ACataclysmMinion* Imp = ACataclysmMinion::Spawn(
+			Summoner.Actor, FVector(3.0f * M, 0, 0), /*Lifetime=*/20.0f, /*bBurns=*/false, TEXT("Imp"));
+		UCataclysmAbilitySystemComponent* ImpSystem =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Imp));
+		if (!Test.TestNotNull(TEXT("minion_life_leech: an Imp"), ImpSystem))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
+		UCataclysmLeech::NoteMinionHit(ImpSystem, 200.0f);
+		const int32 WithNoRow = ImpSystem->GetLeechPayments().Num();
+		GrantFlatLines(Summoner, {{UCataclysmLeech::MinionLifeLeechStat, 5.0f}});
+		UCataclysmLeech::NoteMinionHit(ImpSystem, 200.0f);
+		const TArray<FCataclysmLeechPayment>& Paid = ImpSystem->GetLeechPayments();
+		Test.TestEqual(TEXT("control: with no row the Imp is paid nothing"), WithNoRow, 0);
+		Test.TestEqual(TEXT("and its summoner is paid nothing from it"), Summoner.AbilitySystem->GetLeechPayments().Num(), 0);
+		if (Test.TestEqual(TEXT("with 5, one payment to the Imp, so NoteMinionHit really reads it"), Paid.Num(), 1))
+		{
+			Test.TestTrue(TEXT("a health payment"), Paid[0].Pool == ECataclysmLeechPool::Health);
+			Test.TestEqual(TEXT("of 5% of 200"), Paid[0].Remaining, 10.0f, 0.001f);
+		}
+	}
+
 	void ProbeMinionCannotDieAboveHealthPercent(FAutomationTestBase& Test)
 	{
 		// `minion_cannot_die_above_health_percent`, read by `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`:
@@ -20553,6 +20588,32 @@ namespace CataclysmStatExemptionTest
 		const float Held = DeathProbeBlowLoss(Creature, Imp);
 		Test.TestTrue(TEXT("minion_damage_taken_reduction: set-up, the blow hurt the Imp"), Plain > 0.0f);
 		Test.TestEqual(TEXT("and 20% reduced makes it 0.8 of that, so the damage calculation really reads it"),
+					   Plain > 0.0f ? Held / Plain : 0.0f, 0.8f, 0.001f);
+	}
+
+	/** `minion_all_resistances`, read by `UCataclysmDamageCalculation`'s step 4 (minion gear step 2, 2026-12-19). */
+	void ProbeMinionAllResistances(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Holder = RavagerReworkHolder(Test, World);
+		ACataclysmEnemyCharacter* Creature = RavagerReworkCreatureNear(Test, World);
+		ACataclysmMinion* Imp = DeathProbeImp(Holder);
+		if (!Holder || !Creature || !Test.TestNotNull(TEXT("an Imp of the holder's"), Imp))
+		{
+			return;
+		}
+		Creature->SetAttackDamage(100.0f);
+		SiphonLines(Holder, {});
+		const float Plain = DeathProbeBlowLoss(Creature, Imp);
+		SiphonLines(Holder, {SiphonStat(UCataclysmDamageCalculation::MinionAllResistancesStat, 20.0f)});
+		const float Held = DeathProbeBlowLoss(Creature, Imp);
+		Test.TestTrue(TEXT("minion_all_resistances: set-up, the blow hurt the Imp"), Plain > 0.0f);
+		Test.TestEqual(TEXT("and 20 resistance makes it 0.8 of that, so the damage calculation really reads it"),
 					   Plain > 0.0f ? Held / Plain : 0.0f, 0.8f, 0.001f);
 	}
 
@@ -22748,6 +22809,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("blows_on_you_build_double_minion_threat"), &ProbeBlowsOnYouBuildDoubleMinionThreat},
 			{TEXT("minion_damage_taken"), &ProbeMinionDamageTaken},
 			{TEXT("minion_damage_taken_reduction"), &ProbeMinionDamageTakenReduction},
+			{TEXT("minion_all_resistances"), &ProbeMinionAllResistances},
+			{TEXT("minion_life_leech"), &ProbeMinionLifeLeech},
 			{TEXT("interpose_chance"), &ProbeInterposeChance},
 			{TEXT("crit_multiplier_increases_to_poison_and_bleed_percent"), &ProbeLethalDose},
 			{TEXT("movement_passes_through_enemies"), &ProbeMovementPassesThroughEnemies},

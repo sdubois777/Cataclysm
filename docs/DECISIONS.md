@@ -102,6 +102,267 @@ which pinned the snapshot and said it should be replaced when the refresh was bu
 
 ---
 
+## 2026-12-19 — Tier 2's Cataclysm boss hits 1.44 times as hard as tier 1's, and tier 2's ordinary enemies hit harder by the tier's end, rising by ring as tier 1's do
+
+### SAID FIRST
+
+- **Tier 2's arena boss's damage multiple goes from 0.0699 to 0.0946.** Its plain hit goes from about 21, the same as
+  tier 1's boss, to about 30, 1.44 times tier 1's. The rule below gave 0.100 on the flat tier 2 scale of 0.0208; the
+  figure is 0.0946 because the boss dungeon's tier 2 scale is now 0.0220 (the second section). **Its health multiple
+  stays 1.89**: it is held there, not fitted by the rule below.
+- **Tier 2's ordinary enemies rise by ring, as tier 1's do**: the damage scale is 0.0157 on an Outpost, 0.0314 on a
+  Bulwark, 0.0377 on a Sanctuary and 0.0220 on the Pillar, where it was 0.0208 on every ring. A Common's hit across
+  tier 2 now rises ×1.47, where it was flat. This reverses, for tier 2, a ruling of 2026-11-19 (the second section).
+- **THE FLAW, found by the project owner in the tier 2 curve merged earlier the same day (#3454).** The owner,
+  verbatim: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be gearing up through the tier."
+  The tier 2 curve gave tier 2's arena boss tier 1's ratios to the tier's own Common Imp. Tier 2's ordinary enemies'
+  damage was fitted for the character *entering* tier 2, so the boss inherited that cut. It hit no harder than tier 1's
+  boss, and it is fought by a character who has geared through tier 2.
+- **THE END-OF-TIER RULE**, the coordinating session's of 2026-12-19: tier N's Cataclysm boss is as dangerous to the
+  character that has finished tier N as tier 1's boss, at the owner's ×1.75 and ×0.053, is to the character that has
+  finished tier 1. It uses two measures. Damage is the boss's biggest critical blow as a share of that character's
+  health pool. Health is the seconds that character takes to kill the boss's plain health.
+- **What is uncertain.** The end-of-tier-2 character is a model figure: level 31, the median level of a tier 2
+  campaign's last 5 clears, wearing tier 2's dropped gear, a pool of 981. The owner already had 1,148 maximum health
+  at level 20, partway through tier 2. Against a larger real pool, the new blow is a smaller share, so the error is on
+  the player's side. Scaled by the owner's tier 1 ratio of real to model health (820 / 677 = 1.211), the same rule
+  gives 0.121 rather than 0.100.
+
+### The measures
+
+`tools/analyse_tier_curve.py`'s `end_of_tier_boss` computes them. Both characters wear their own tier's dropped gear
+only (`tools/dropped_gear_model.py`). The fit's gate character is not used here: its damage is defined as what kills
+the previous tier's boss in 304 seconds, so fitting a boss's health to it would give 304 seconds whatever the health
+was. Using dropped gear on both sides avoids that. Scaling both sides by tier 1's gate's damage over its gear (×4.248)
+gives the same multiple, because the factor cancels. The coordinating session confirmed this reading.
+
+| | Tier 1, the reference | Tier 2 |
+|---|---|---|
+| The character | level 18, class health 470, tier 1 dropped gear health ×1.4235, hit ×1.4200, takes 0.8696 of a hit | level 31, class health 730, tier 2 dropped gear health ×1.3437, hit ×1.4967, takes 0.8832 of a hit |
+| The boss's plain health and hit at ×1 | 41,877 and 397.24 | 82,851 and 303.74 (damage scale 0.0208) |
+| Damage: the biggest critical blow's share of the pool | 0.8210 at ×0.053 | 0.8210 at **×0.1001** on the flat 0.0208, adopted as **0.0946** on the Pillar's 0.0220 (the same plain hit); it was 0.5735 at 0.0699 |
+| Health: seconds to kill the plain health | 1,292 at ×1.75 | 1,292 at ×0.9894, **not adopted**; 2,468 at the held 1.89 |
+
+The 1,292 seconds is a dropped-gear-only figure. Tier 1's gate needed ×6.03 damage, not ×1.42, to kill the boss in
+the owner's logged 304 seconds, and the same factor applies to both sides.
+
+**Why health is held at 1.89**, the coordinating session's judgement:
+- The rule's health figure rests on the model's weakest part, the player's damage growth across a tier: about ×1.1 in
+  damage per second across tier 2 here, while the gates need ×6 to ×76 damage.
+- The owner said enemy health "can probably scale a little more", and the rule would halve this boss's health.
+- Fight length is easy to tune after play, and the owner has not reached this boss yet.
+
+In the model, the tier 2 fight at 1.89 runs about 1.9 times as long as tier 1's: 1.89 / 0.9894 = 1.91. That is
+2,468 seconds against 1,292 on the dropped-gear measure, or 581 against 304 with tier 1's gate damage factor on both
+sides. **The coordinating session was first told 2.2 times, and that was wrong**: it compared the 581 seconds, which
+includes that factor, with the 1,292, which does not.
+
+**The dropped gear moved.** On development a4242ca1e, `dropped_gear_model.multipliers(1, 470)` gives health ×1.4235 and
+hit ×1.4200. The tier 2 curve's run, before minion gear step 1 (#3451), gave ×1.4406 and ×1.4281. The likely cause is
+#3451's ten new affixes changing the random loadouts; that is not proved. Tier 1's reference share uses the new figure.
+
+**Tiers 3 to 8** are not changed here. `analyse_tier_curve.py` now applies the rule's damage to every tier it fits, and
+records the rule's health figure beside the held ratio.
+
+### Ordinary enemies: tier 2 rises by ring, as tier 1 does
+
+**THE OWNER, 2026-12-19, after the tier 2 boss was raised: "same with normal mobs".** Tier 2's ordinary enemies should
+hit harder by the tier's end, as the player gears up through it.
+
+**THIS REVERSES A RULING FOR TIER 2.** The coordinating session ruled on 2026-11-19 (issue #2749) that tiers 2 to 8 are
+the same on every ring; that was its ruling, not the owner's, and the owner has now asked for the opposite. Tiers 3 to
+8 stay the same on every ring until their own fit.
+
+**What is uncertain.** The same model characters as the boss above: the end-of-tier-2 pool is 981, where the owner had
+1,148 at level 20. The opening's deaths were measured on the four figures as the base times tier 1's exact ratios
+(0.0157, 0.0314, 0.03768 and 0.02198), not on the rounded 0.0377 and 0.0220. The opening is almost all Outpost
+dungeons: of the first 5 ordinary clears of the 27 tier 2 campaigns measured, 114 of 135 were rolled on an Outpost. The tables below for the ring proposal were measured at a base of
+0.01567, the fit's point, before it was written as 0.0157. The control does not reproduce the shipped fit exactly: the
+flat 0.0208 gives 0.1102 deaths per dungeon on today's tree against the re-fit's 0.1181 (that run was 0.020751, before
+#3451 and #3453); every comparison below is on today's tree.
+
+**The measures.** `analyse_tier_curve.py`'s models; the mean hit with critical strikes over the Demonic and Death kinds
+on each clear's first, middle and last floors; the share of the pool a hit takes, through the character's armour.
+
+| | Common hit | share of the pool | Herald hit | share |
+|---|---|---|---|---|
+| (a) tier 1's last 5 clears, against tier 1's gate (level 18, pool 669) | 18.48 | 2.40% | 30.77 | 4.00% |
+| (b) tier 2's first 5, flat 0.0208, against the same | 18.65 | 2.55% | 28.64 | 3.91% |
+| (c) tier 2's last 5, flat 0.0208, against the end-of-tier-2 gate (level 31, pool 981) | 18.72 | 1.69% | 28.73 | 2.59% |
+| (b) with the ring figures | 16.50 | 2.25% | 25.34 | 3.46% |
+| (c) with the ring figures | 23.53 | 2.12% | 36.12 | 3.25% |
+
+A Common's hit by fifth of each campaign's clears:
+- Tier 1: 10.55, 14.74, 17.44, 19.78, 21.49, which is ×2.04. Floors rise from 11.0 to 34.5. The rings move from 139 of
+  148 Outpost dungeons to 79 of 166 Sanctuary dungeons.
+- Tier 2 at the flat 0.0208: 18.69, 18.73, 19.14, 18.83, 18.87, which is ×1.01. Its rings move the same way, so tier 1's
+  growth comes mostly from its ring figures.
+- Tier 2 with the ring figures: 18.54, 25.00, 27.91, 27.15, 27.17, which is ×1.47.
+
+**The fit.** Tier 1's ratios to an Outpost (2, 2.4 and 1.4) on a base fitted, by bisection, to the largest at which the
+gate dies in 0.13 dungeons or fewer in tier 2's 127 opening dungeons:
+
+| base | 0.00912 | 0.01377 | 0.01527 | 0.01567 | 0.0157 | 0.01587 | 0.01608 | 0.01693 | 0.0208 |
+|---|---|---|---|---|---|---|---|---|---|
+| deaths per dungeon | 0.0157 | 0.1102 | 0.1260 | 0.1260 | 0.1260 | 0.1339 | 0.1339 | 0.1417 | 0.2441 |
+
+The written figures are 0.0157 on an Outpost, 0.0314 on a Bulwark, 0.0377 on a Sanctuary and 0.0220 on the Pillar:
+the base times tier 1's ratios, rounded to three significant figures. The opening target, 0.13, is not lowered.
+**Result: (c) hits harder in absolute terms than (a), by 27% for a Common and 17% for a Herald.** As a share of the
+pool it is still a little below tier 1's end (2.12% against 2.40%), because the end-of-tier-2 character has 47% more
+health.
+
+**What follows from it.**
+- **The arena boss is set by its plain hit.** The boss dungeon stands on the Pillar, whose tier 2 scale is 0.0220
+  rather than 0.0208. So the end-of-tier rule's 0.10005 becomes 0.10005 × 0.0208 / 0.0220 = **0.0946**, which keeps
+  the plain hit at about 30.4.
+- **The Corrupted Stalker's tier 2 damage multiplier goes from 0.07 to 0.05.** `fight.fitted_to_the_game(2)` gives
+  0.0497 at the Outpost's 0.0157, against 0.0659 at the flat 0.0208. Its ring rule already multiplies by the ring's
+  scale over the Outpost's at every tier. So tier 2 now gives 0.05, 0.10, 0.12 and 0.07 on the four rings, tier 1's
+  figures; the rounded Sanctuary and Pillar scales put two of them within 0.0001 of those.
+- **The design's expected creature figures** (`game/Tests/EnemyStrength/ExpectedFigures.csv`) were regenerated. They
+  gain tier 2 rows on a Bulwark, on a Sanctuary and on the Pillar. The row that pins the later tiers as the same on
+  every ring moves from tier 2 to tier 4, the grid's next tier.
+
+**Files.**
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: `CataclysmArenaBossDamageMultiplierByTier[1]` 0.0699f to
+  0.0946f, and both tables' comments.
+- `sim/cataclysm_sim/enemy_stats.py` `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, and the game's four
+  `UCataclysmEnemyScore::DamageScaleAtSecondTierOn...` constants with `SecondTierDamageScaleOn`
+  (`CataclysmEnemyScore.h/.cpp`).
+- The Corrupted Stalker's tier 2 damage multiplier: `sim/cataclysm_sim/fight.py` `DAMAGE_MULTIPLIERS` and
+  `CataclysmDungeonModifierEffects.cpp` `CorruptedStalkerDamageMultipliers`.
+- `tools/generate_enemy_strength_fixture.py` and `game/Tests/EnemyStrength/ExpectedFigures.csv`.
+- The tests that pinned tier 2 as the same on every ring: `sim/tests/test_creature_strength.py`,
+  `sim/tests/test_the_corrupted_stalker_fight.py`, `tools/tests/test_enemy_strength_fixture_is_current.py`,
+  `CataclysmEnemyStrengthTests.cpp` (its ring test is renamed to say tiers 3 to 8) and
+  `CataclysmDungeonModifierEffectsTests.cpp`.
+- `game/Source/Cataclysm/Tests/CataclysmArenaContributionsTests.cpp`: the tier 2 damage check and the multiple its
+  arena loop expects.
+- `docs/Cataclysm_GDD_v2.md`, the arenas paragraph, and its reader `tools/tests/test_psyker_matches_the_design.py`.
+- `tools/tests/test_the_second_tier_curve.py`: its description.
+- `tools/analyse_tier_curve.py`: `end_of_tier_boss`.
+- No arena constant exists in `sim/`.
+
+---
+
+## 2026-12-19 — Minions take an all-resistances affix and leech their own life from their attacks (minion gear, step 2)
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `bdbc7cef9`** (development `235d5d330` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8047 of 8047 with 0 test saves left behind. The
+  8047 was DERIVED before the run, not measured on `235d5d330`: 8040 measured on batch 10's branch `4df6c556a`, which
+  #3454 (no Unreal tests) does not change, plus these seven. Figures at the end of this entry.
+- **A mistake found by the Python suite and corrected.** `tools/apply_minion_affixes_step2_workbook.py` was written
+  with two carriage returns at the end of every line, so git read it as binary and stored it with CRLF;
+  `test_tracked_text_is_stored_with_one_line_ending.py` failed. It is stored with LF since `bdbc7cef9`.
+- **A skill gadget's hits are the player's hits, and minion stats do not reach them.** That was established by
+  reading the code only, not by a run. See below.
+- **The Last Epoch, Diablo 4 and most Torchlight Infinite pages refused automated reading**, so the research below
+  rests mostly on Path of Exile 1, with one verbatim line each from Last Epoch and Torchlight Infinite.
+- **Nobody has played it.**
+
+**What this is.** Step 2 of the minion gear work the owner made the priority on 2026-12-19: one affix that gives
+minions resistance, and one that lets a minion leech life from its own attacks. Step 3 (minions update live) is
+planned and not in this change.
+
+**The two rows** (ruled by the coordinating session on 2026-12-19; written by
+`tools/apply_minion_affixes_step2_workbook.py` into `docs/All_Things_Cataclysm.xlsx`, generated into
+`game/Data/Affixes.csv`):
+
+| Row | Stat | Position | Slots | T1 | T7 | Name word |
+|---|---|---|---|---|---|---|
+| Flat minion all resistances | `minion_all_resistances` | suffix | Belt, Boots, Chest, Head, Pants, Ring, Shoulders | 5-7 | 23-25 | the Tortoise |
+| Flat minion life leech | `minion_life_leech` | suffix | Gloves, Necklace, Relic, Ring, Weapon | 1-2 | 13-14 | the Lamprey |
+
+- **All resistances is above the player's own All row (3-4 to 15-16) on purpose**: it is a minion's only gear source
+  of resistance, where the player has eight single-type rows as well. Ruled by the coordinating session.
+- **Life leech copies the player's life leech band**, 1-2 to 13-14. Not on Head.
+- Name words are judgements. "The Warden" was refused because the Abyssal Warden is an enemy.
+
+**How all resistances works.** `UCataclysmDamageCalculation::MinionAllResistancesFromCommander` asks the minion's
+commander for `minion_all_resistances` with the minion's own type tags (a thrall's are
+`UCataclysmCommand::ThrallMinionTags`), never below 0. The resistance step adds it beside `InheritedResistance` (the
+"inherit your armor and resistances" enchantment), so penetration applies to the sum and the sum is held under the
+minion's own cap, `ResistanceCap`, 70. There is no new cap. It applies to every damage type, as an enemy's
+AllResistance does. Minions take no tier penalty: `ResistancePenaltyFor` returns 0 for anything that is not the player.
+The item line says "Minions have +25% to all resistances".
+
+**How minion life leech works.** A minion's own blow still carries `bCannotLeech`, so the minion does not leech
+through the player's path. Instead `UCataclysmLeech::NoteMinionHit`, which already paid the summoner's Shared Leech, now
+also pays the minion that dealt the blow: the damage the blow did times the commander's `minion_life_leech` / 100, as
+one health payment to the minion's own leech list.
+
+- **Every limit on the player's leech applies**, because it is the same payment going through the same
+  `PayOutStep` and `TopUp`: maximum health, a held swing's no-heal, cuts to healing received, and a dead receiver is
+  skipped. There is **no per-hit or per-second cap on leech** in this game (the Last Epoch model recorded in
+  `CataclysmLeech.h`), so there is no cap to share and none to test.
+- **The payout time is the minion's own, 3 seconds**, not the summoner's `leech_payout_rate`. A judgement, ruled by
+  the coordinating session: no player stat reaches a minion.
+- **Thralls are included**, through `ThrallMinionTags`, as step 1's rows are.
+- **A Ballista's bolt is the Ballista's hit**: its instigator is the machine, so the Ballista leeches. A test runs on a
+  Ballista to confirm this in a run.
+- The item line says "Minions leech 14% of the damage of their own attacks as life".
+
+**A skill gadget's hits stay the player's.** `CastSlotSkillFromHere` starts the PLAYER's skill with the player as
+instigator, so the player's stats apply to it and minion stats do not. The rule, stated here so it is not discovered
+by testing: **a gadget casts your skill; your stats apply, minion stats do not.** Checked by reading only: minion
+ailment chances are read only where a minion's or thrall's own blow lands, and all 20 readers of
+`SummonerMultiplierFor` / `SummonerMultiplierAgainst` are minion, thrall or explosion paths.
+
+**Research.**
+- Path of Exile 1 (poedb.tw, the Minion modifiers page), verbatim: "Minions have +(10—15)% to all Elemental
+  Resistances" (Bone Ring); "Minions have +29% to Chaos Resistance"; "Minions gain added Resistances equal to (20—30)%
+  of your Resistances". In summary: minion resistance suffix tiers reach +(27—30)%, and "Minions Leech (0.2—0.7)% of
+  Damage as Life" exists.
+- Path of Exile 2 (summary only): chaos resistance and all elemental resistances for minions on a unique and a rune.
+- Last Epoch (maxroll's defences page), verbatim: "All Resistances cap at 75%, and there is no way to increase the
+  cap." Its minion affix pages refused automated reading.
+- Torchlight Infinite (tlidb.com, Summon), verbatim: "Minions are completely independent of the player and have their
+  own stats."
+- Diablo 4: no readable page.
+- What the research settles: minions carrying their own resistance from gear, under a cap, is standard. What it does
+  not settle, and is a judgement: the bands, the slots, all resistances as one row (this game has eight damage types,
+  not three elements), and a leech band equal to the player's where Path of Exile's is far smaller.
+
+**Guard proofs**, each on `Cataclysm.MinionAffixesStep2.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| P1, the affix reaches the resistance step | the `MinionAllResistancesFromCommander` term is dropped from the step | `AnImpTakesLessOfATypedBlowFromTheAffix`, `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P2, the minion's cap holds the sum | the step's cap argument `ResistanceCapOf(Defender)` becomes `100.0f` | `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P3, the minion is paid, not the commander | the payment goes to the commander's leech list instead of the minion's | `AnImpsBlowHealsTheImpFromTheAffixOverItsLeechTime`, `ABallistasBoltHealsTheBallistaFromTheAffix`, `SharedLeechAndMinionLeechEachPayTheirOwnReceiver` |
+
+**Also moved by the new rows.** The Affixes sheet holds 102 rows (`docs/README.md`). The Unreal count of non-hybrid
+affix rows is 89 (`CataclysmItemTests.cpp`). A helm can take 26 affixes, or 27 with a War resistance, because all
+resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge_adds_and_shifts_affixes.py`).
+
+**Figures.**
+- Python, whole suite on `aaebcf31d`: 13008 passed, 2 failed, 11 skipped (JUnit 13021/2/0/11), 1746.9 s. The two:
+  `test_datatable_assets_are_current.py`, which waited for the editor step, and the line ending check above. After
+  `bdbc7cef9`, the line ending check 2 passed; after the editor step, `test_datatable_assets_are_current.py` 18
+  passed. No whole Python figure was measured after those corrections.
+- Unreal on `bdbc7cef9`: build 109 files compiled; the editor step rebuilt `DT_Affixes` (102 rows) and its record,
+  kept; `Cataclysm.MinionAffixesStep2.` 7 of 7; the three Shared Leech tests, singly or in their group:
+  `Cataclysm.MinionLoss.SharedLeechPaysTheSummonerAShareOfAMinionsLandedBlow` 1 of 1,
+  `Cataclysm.MinionLoss.TheEightNodesRowsAreTheirSentences` 1 of 1, and `Cataclysm.StatExemption.` 37 of 37, which
+  holds `EveryStatWithNoAttributeIsActuallyRead`; the other groups in the two C++ files git merged from development,
+  `Cataclysm.OneSiteStats.` 4 of 4, `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6,
+  `Cataclysm.WarOwnerRulings.` 1 of 1 and `Cataclysm.PlayerStats.` 14 of 14; `Cataclysm.ForgeAffixChange.` 6 of 6;
+  `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel` 1 of 1; whole run 8047 of 8047 (derived:
+  8040 + 7), test saves 1465 written and deleted, 0 left behind.
+- After merging development `30ae9c053` (#3456), which also changed `CataclysmPlayerClassStats.cpp` and
+  `CataclysmStatExemptionTests.cpp`, a short window on the merge `4bb6700d7`: build 60 files compiled;
+  `Cataclysm.MinionAffixesStep2.` 7 of 7, `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.OneSiteStats.` 4 of 4,
+  `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6, `Cataclysm.WarOwnerRulings.` 1 of 1,
+  `Cataclysm.PlayerStats.` 14 of 14, each with 0 test saves left behind. No proof and no whole run on the merge.
+- **Not proved by any test:** that a skill gadget's hits carry no minion stat (read only, above), and a thrall's
+  resistance and leech, which reach a thrall through `ThrallMinionTags` by reading and are not run.
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**
