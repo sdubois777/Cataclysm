@@ -8608,8 +8608,9 @@ public:
 	 * scale, and the result is multiplied by `UCataclysmEnemyScore::DamageScale(Tier, Ring)` over the Outpost's, because
 	 * the Boss it is set beside hits that much harder there and the fit is linear in the Boss's damage. At tier 1: 0.05
 	 * on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary, 0.07 on the Pillar since the re-fit of 2026-11-25 (0.06,
-	 * 0.12, 0.144 and 0.084 before it); tiers 2 to 8 are the same on every ring. Ruled by the coordinating session on
-	 * 2026-11-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the
+	 * 0.12, 0.144 and 0.084 before it); the same four at tier 2 since 2026-12-19, when tier 2 began to rise by ring;
+	 * tiers 3 to 8 are the same on every ring. Ruled by the coordinating session on 2026-11-19 and for tier 2 on
+	 * 2026-12-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the
 	 * same arithmetic.
 	 */
 	static float CorruptedStalkerDamageMultiplier(int32 DifficultyTier,
