@@ -41,15 +41,17 @@ whole Python suite on `b25b627ef`: `13013 passed, 12 skipped in 1138.76s`, JUnit
 
 ### SAID FIRST
 
-- **The second version is not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **The second version passed its window** on 96fb332a6 (below): every test, all three proofs as predicted, and an
+  added cost of 30.1 microseconds by median and 45.2 by mean with nothing changed, under the limit of 50.
 - **The first version re-read every follower at every step, and it cost too much.** Its window measured the army step
   for 30 minions at a median of 34.9 microseconds without the re-read and 1,503.0 with it: 1,468.1 added, against a
   limit of 50. The window stopped there, as the condition said, and the coordinating session ruled a cache (below).
 - **This changes built behaviour for permanent minions.** Until now a permanent minion's live health (Standing Army,
   Lone Revenant, First Among the Dead) added a rise in its maximum to its current health as well. It no longer does:
   every minion now follows the player's own rule for a maximum that moves. See ruling (a) below.
-- **The cached re-read's cost is not measured yet.** The condition is the same: with nothing changed it must add no
-  more than 50 microseconds to a step for 30 minions; the round straight after a change is reported and not limited.
+- **The mean is close to the limit: 45.2 microseconds added against 50.** The median is 30.1; the mean is higher
+  because the once-a-second re-reads and the shared conditions' rebuilds fall in some rounds and not others. The round
+  straight after a gear change, reported and not limited, took 354.3 microseconds by median and 448.2 at most.
 - **Nobody has played it.**
 
 **What this is.** Step 3 of the minion gear work the owner made the priority on 2026-12-19, and the build of the owner's
@@ -165,10 +167,26 @@ which pinned the snapshot and said it should be replaced when the refresh was bu
 | P2 | a rise in the maximum is added to current health | the Imp and level-up tests |
 | P3 | the lifetime left is not rescaled | the lifetime test |
 
+**The window, on 96fb332a6 (the merge of development 68eba78cc), 2026-12-20.** The build: 80 actions, 77 files
+compiled. Every narrow group ran N of N with no save left behind: `Cataclysm.MinionsUpdateLive.` 10,
+`Cataclysm.MinionAffixesStep2.` 7, `Cataclysm.MinionGear.` 14, `Cataclysm.NecromancerArmy.` 20, `Cataclysm.Remains.`
+26, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33, and three `Cataclysm.SaveLoad.` tests of a minion, a thrall and
+a gadget coming back, 1 each. Each proof failed exactly the tests predicted with its break in and ran 10 of 10 with it
+restored. The whole run: 8,059 tests performed, 8,059 succeeded, 0 failed; 1,465 test saves written and deleted, 0
+left behind; 104 skipped part of what they check, which a worktree without the Paragon art always reports. The timing
+line, whole: "(A) nothing changed: median round 34.9 us without the live re-read and 65.0 us with it, 30.1 us added;
+mean round 32.1 us without and 77.4 us with, 45.2 us added; 1800 rounds each (9 trials of 200, off and on in turn, the
+clock moved a quarter second a round). (B) one round straight after a gear change: median 354.3 us, largest 448.2 us,
+of 9 changes." No log of the window holds the warning `ApplyStartingAttributes` gives when the thrall rewrite runs
+after a thrall's first frame in combat; no test puts a thrall in combat before its commander's figures move.
+
 ### Not proved
 
 - Nobody has played it.
-- The cost of the cached re-read, until the window measures it.
+- The cost in play, with more characters in the world than the test's 31: building the shared conditions walks every
+  character, once a second per commander.
+- Whether the thrall rewrite's warning appears in play: it would whenever a thrall that has been in combat sees its
+  commander's level or `minion_health` move.
 - A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
   seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
   that way.
