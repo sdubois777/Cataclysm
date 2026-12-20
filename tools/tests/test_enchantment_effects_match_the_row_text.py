@@ -395,7 +395,11 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               # commanded. The game reads each as above nought; each row states 1.
               "buff_lasts_until_you_move", "deployable_press_again_recalls", "summon_passes_through_enemies",
               "summon_released_by_your_hits", "aura_becomes_one_call", "aura_stands_around_permanent_minion",
-              "movement_arrival_brings_a_minion", "consumed_into_one_enemy", "quarry_brings_commanded"}
+              "movement_arrival_brings_a_minion", "consumed_into_one_enemy", "quarry_brings_commanded",
+              # The code-built rows of War's and Death's fifth delivery batches written on 2026-12-20
+              # (`tools/apply_code_built_rows_batch11_2026_12_20.py`): Whirlwind of Steel is left where it is cast,
+              # and Gravetouch's burst opens its wound. The game reads each as above nought; each row states 1.
+              "strike_spin_left_where_cast", "burst_opens_the_wound"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -1382,8 +1386,11 @@ BASE_PLUS_SINGLE_VALUES = {
 #: 2026-12-19 (`tools/apply_code_built_rows_batch10_2026_12_19.py`): 33
 #: enchantments built in code by the delivery batches of 2026-12-18 and
 #: 2026-12-19 with no workbook row, 37 effect rows among them.
-AUTHORED_ROWS = 988
-AUTHORED_ENCHANTMENTS = 790
+#: AND 995 OVER 797 SINCE THE CODE-BUILT ROWS OF WAR'S AND DEATH'S FIFTH
+#: DELIVERY BATCHES (`tools/apply_code_built_rows_batch11_2026_12_20.py`,
+#: 2026-12-20): seven enchantments, one effect row each.
+AUTHORED_ROWS = 995
+AUTHORED_ENCHANTMENTS = 797
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and

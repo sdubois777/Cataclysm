@@ -65,7 +65,10 @@ def test_the_ruled_sentences_are_the_pool_s_verbatim():
 def test_the_two_are_code_built_and_name_their_stats():
     rows = _rows()
     for row_id in RULED:
-        assert "CODE BUILT 2026-12-19 as `" in rows[row_id][4], row_id
+        # CODE BUILT until its workbook row was written by `apply_code_built_rows_batch11_2026_12_20.py`, and BUILT
+        # after, keeping "(the code 2026-12-19)".
+        assert re.search(r"CODE BUILT 2026-12-19 as `|BUILT 20\d\d-\d\d-\d\d as `[^|]*\(the code 2026-12-19\)",
+                         rows[row_id][4]), row_id
     named = " ".join(rows[row_id][4] for row_id in RULED)
     for stat in STATS:
         assert f"`{stat}`" in named, stat
