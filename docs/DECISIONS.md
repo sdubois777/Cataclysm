@@ -5,9 +5,8 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — The Shadow tree's sentences, positions and two edges as the owner edited them: nine sentences lose a clause, Momentum is reworded, four nodes move, and Keen Edge and Light Feet hang off Fervour (the owner's edit of the tree, slice S1)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal.** The editor step that rebuilds `DT_PassiveNodes` and `DT_PassiveEdges`, and the
-  Unreal run of the groups that read the Shadow tree, wait for a lock grant. This entry is updated when they are run.
 - Nothing a node does in play changes except where Keen Edge and Light Feet can be taken from. It has not been played.
+- The whole Python suite was not run on this branch; the readers were (below).
 
 **WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, and the coordinating session corrected
 two edges (`.claude/windows/shadow_owner_answers_2026-12-20.md`). This slice carries the parts that change only text,
@@ -38,6 +37,18 @@ position and edges. The numbers, Sidestep's removal, Quick Ward and the capstone
   (`keystone_d_kA`). Identifiers are unchanged, so a saved allocation loads as before.
 - Hit and Run's earlier judgement that it is judged at each tick (the entry quoting "which a bleeding enemy is while it
   chases you") stands; only the sentence's explanation is gone.
+
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| Readers on the merge of development `9a3072082` (232 test files naming the Shadow tree, the passive tables, a class tree file, `DECISIONS.md` or the kill Fervour tests) | 5763 passed, 1 skipped; JUnit 5764 tests, 0 failures, 0 errors, 1 skipped; ruff passes |
+| `generate_datatables.py` after the merge | all 35 CSVs identical to the committed ones |
+| Build | 110 files compiled |
+| `run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets (`DT_PassiveEdges`, `DT_PassiveNodes`) and left 33 already current, 5900 rows |
+| `test_datatable_assets_are_current.py` | 1 failed before the editor step, naming only `PassiveEdges.csv` and `PassiveNodes.csv`; 18 passed after it |
+| Unreal, one editor start | 191 of 191: `Cataclysm.Passives.` 165, `Cataclysm.ClassKillFervour.` 8, `Cataclysm.ShadowVows.` 9, `Cataclysm.StartingNodeDisplay.` 2, `Cataclysm.DeathTrees.` 7; test saves 0 written, 0 left behind |
+| C++ guard proof | none: no C++ behaviour changed; the one C++ line changed is a comment quoting Momentum's sentence |
 
 ---
 
