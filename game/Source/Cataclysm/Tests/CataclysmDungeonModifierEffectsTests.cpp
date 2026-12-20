@@ -34458,8 +34458,86 @@ bool FCataclysmCombatSummaryTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("CONTROL: no combat seconds, nothing landed and no health removed"), Quiet[0],
 				  ACataclysmDungeonGameMode::CombatSummaryLine(3, Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
 															 Player.PlayerState->GetCharacterLevel(), 0.0f, 0.0, 0.0,
-															 0.0, 0.0, /*bWave=*/false, /*WaveLeftStanding=*/0));
+															 0.0, 0.0, FString()));
 	}
+	// AND ONCE A FLOOR: leaving floor 2, cleared, by the stairs to floor 3 wrote no second summary for it.
+	TestEqual(TEXT("leaving the cleared floor 2 wrote no second summary"),
+			  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 1);
+	return true;
+}
+
+// A FLOOR LEFT WITH CREATURES ALIVE SAYS ITS COMBAT, ruled by the coordinating session on 2026-12-20: the owner takes
+// the stairs with creatures still alive (dungeon 165, a Siege Quest: floors 1 to 7 logged no summary), and a summary
+// written only at a clear measured almost nothing of real play. Floor 2 holds two creatures; the player hits one, and
+// the stairs to floor 3 are taken with both alive. Floor 2 has said one COMBAT SUMMARY, ending "(left with 2 creatures
+// alive)", with the player's blow in it; it has said no "Floor 2 cleared" line, and the player's count of floors
+// cleared this run has not moved. A cleared floor's single summary is `AClearedFloorSaysTheCombatOnIt...` above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryFloorLeftTest,
+	"Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryFloorLeftTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* One = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	ACataclysmEnemyCharacter* Two = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("set-up: one creature"), One) || !TestNotNull(TEXT("set-up: and another"), Two))
+	{
+		return false;
+	}
+	One->SetHealth(100000.0f);
+	One->SetEnergyShieldFraction(0.0f);
+	WoundCreatureTo(One, 100000.0f, 0.0f);
+	One->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	// FLOOR 1'S OWN SUMMARY WAS WRITTEN AS `GoToFloor(2)` LEFT IT, so the capture starts here.
+	FCombatSummaryCapture Capture;
+	Beat(Mode, BeatsFor(0.5f));
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100.0f);
+	Beat(Mode, BeatsFor(0.5f));
+	const int32 ClearedBefore = Player.PlayerState->GetFloorsClearedThisRun();
+	if (!TestEqual(TEXT("set-up: both creatures are alive on floor 2"), Mode->LivingFloorEnemies(), 2)
+		|| !TestEqual(TEXT("set-up: no summary yet for floor 2"),
+					  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 0))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("the stairs to floor 3 were taken"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of "));
+	if (TestEqual(TEXT("one summary for floor 2"), Said.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the floor was left with both alive: %s"), *Said[0]),
+				 Said[0].EndsWith(TEXT(" (left with 2 creatures alive)")));
+		TestFalse(FString::Printf(TEXT("and the player's blow is in it: %s"), *Said[0]),
+				  Said[0].Contains(TEXT("landed 0 by the player's skills")));
+	}
+	TestEqual(TEXT("no clear line for floor 2"), Capture.Holding(TEXT("Floor 2 cleared")).Num(), 0);
+	TestEqual(TEXT("and no floor counted cleared"), Player.PlayerState->GetFloorsClearedThisRun(), ClearedBefore);
 	return true;
 }
 
@@ -34499,13 +34577,14 @@ bool FCataclysmCombatSummaryHordeWaveTest::RunTest(const FString& Parameters)
 	// A FIFTH OF THE DENSITY, as `Cataclysm.DungeonMode.AHordeDungeonsWavesWalkInOneAfterAnotherInOneArena` takes for the
 	// same reason: a wave of ten or more, so its threshold is above nought and "left standing" is not trivially 0.
 	Mode->EnemyScale = 0.2f;
-	FCombatSummaryCapture Capture;
 	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
 		|| !TestTrue(TEXT("set-up: it is a Horde wave"), Mode->FloorBrief.bWaveWalksIn)
 		|| !TestTrue(TEXT("set-up: the first wave finished arriving"), LetTheWaveArrive(Mode)))
 	{
 		return false;
 	}
+	// AFTER `GoToFloor(1)`, which wrote the summary of the floor `StartPlay` built as it left it.
+	FCombatSummaryCapture Capture;
 	const int32 Arrived = Mode->WaveSpawned;
 	const int32 Threshold = FCataclysmDungeonFloorRules::NextWaveArrivesAtOrBelow(Arrived);
 	if (!TestTrue(FString::Printf(TEXT("set-up: the wave of %d hands over at %d, above nought"), Arrived, Threshold),

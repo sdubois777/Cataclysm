@@ -2,12 +2,13 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-20 — A Horde wave is cleared when it hands over to the next: it says its COMBAT SUMMARY with how many were left standing, and it counts as a dungeon floor cleared this run
+## 2026-12-20 — A Horde wave is cleared when it hands over to the next and counts as a dungeon floor cleared this run, and every floor writes its COMBAT SUMMARY when it ends, cleared or not
 
 **SAID FIRST.**
 - **Not yet built or run in Unreal.** The build and the test run wait for a lock grant; this entry is updated with them.
-- **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves.** The summary was built on
-  2026-12-20 for the owner's tier 2 play, and its test used an ordinary floor. That play's waves are not recoverable.
+- **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves**, and their Siege Quest that day
+  (dungeon 165, 38 floors) none on floors 1 to 7. The summary was built on 2026-12-20 for the owner's tier 2 play, and
+  its test used an ordinary floor cleared to none. Those floors' figures are not recoverable.
 
 **WHAT WAS WRONG.** A floor is cleared once, the first time none of its own creatures is alive
 (`ACataclysmDungeonGameMode::NoteTheFloorsClearTime`): that is where the "Floor N cleared" line, the COMBAT SUMMARY and
@@ -23,29 +24,50 @@ consistency rule says a player should not have to find an exception by testing. 
 (`game/Data/EnchantmentEffects.csv`, `Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1`, scale
 `floors_cleared`). In a Horde dungeon it now rises with each wave; before, it gained nothing until the last.
 
+**THE SECOND GAP: A FLOOR LEFT UNCLEARED WROTE NO SUMMARY.** The owner takes the stairs with creatures still alive, so
+most floors never reach "none alive", and the summary measured almost nothing of real play: the whole log of the
+Siege Quest above held one clear line. **The coordinating session's ruling, 2026-12-20:** the COMBAT SUMMARY is written
+when a floor ends for any reason, if nothing has written it, ending "(left with N creatures alive)"; such a floor is
+NOT counted cleared, and the "Floor N cleared" line and the count stay with a real clear or a wave's hand-over.
+
 **WHAT CHANGED.**
 - One function clears a floor or wave once, `NoteTheFloorOrWaveCleared`: the clear time, the count of floors cleared,
   the "Floor N cleared" line and the COMBAT SUMMARY. `NoteTheFloorsClearTime` calls it when none is alive, as before;
   `BringTheNextWaveIn` calls it as a wave hands over, before the next floor begins.
-- A wave's two lines end "(a Horde wave, N left standing)", N being how many of the wave were alive at the hand-over:
-  its threshold, or 0 for the last wave. An ordinary floor's lines are unchanged.
-- `sim/read_play_log.py` reads the count as `left_standing`, and still reads a wave line of the older form.
+- The summary is written by `WriteTheCombatSummary`, once a floor or wave (`bCombatSummaryWritten`, false again when
+  one begins), at the first of its clear, its hand-over or its end. Its end is `NoteTheFloorLeft`, called first thing
+  in `GoToFloor` (the stairs, a wave walking in, the dark floor left), in `LeaveEmpireDungeon` (the dungeon finished or
+  left for a death) and in `ReturnToTheCapital`. It counts no floor cleared.
+- The line's ending (`CombatSummaryEnding`): nothing for a floor cleared, as before; "(a Horde wave, N left standing)"
+  for a wave cleared or handed over, N its threshold or 0 for the last wave; "(left with N creatures alive)" for a
+  floor ended uncleared, N by `LivingFloorEnemies`, the count the clear reads; "(a Horde wave, left with N creatures
+  alive)" for a wave left before its hand-over.
+- `sim/read_play_log.py` reads the count as `left_standing` and the creatures left alive as `left_alive`, and still
+  reads a wave line of the older form.
+- **One edge, not changed:** a floor whose last creature dies within a beat (0.25 s) of the stairs being taken is
+  written as "left with 0 creatures alive" and not counted cleared, because the clear is noticed on the beat. That was
+  true of the count before this change too.
 
 **TESTS.**
 - `Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: a Horde dungeon's first wave is
   thinned by hand. THE CONTROL: with one more than its threshold standing, a wave check brings nothing in, says no
   summary and counts no floor. With the threshold standing, wave 2 arrives, floor 1 has said one clear line and one
   summary, each with the threshold left standing, and the count of floors cleared has risen by one.
+- `Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: floor 2 holds two
+  creatures, the player hits one, and the stairs to floor 3 are taken with both alive. Floor 2 has said one summary
+  ending "(left with 2 creatures alive)" with the player's blow in it, no "Floor 2 cleared" line, and the count of
+  floors cleared has not moved.
 - `Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone`, the ordinary floor's
-  test, is unchanged but for the new argument.
-- `sim/tests/test_read_play_log.py`: the count is read; an older wave line is still a wave; and the reader's wave words
-  are the C++ format string, read out of the source.
+  test, gains one assertion: leaving cleared floor 2 by the stairs to floor 3 writes no second summary for it.
+- `sim/tests/test_read_play_log.py`: the counts are read; an older wave line is still a wave; and the reader's words
+  for the three endings are the C++ format strings, read out of the source.
 
-**NOT CHANGED, AND ASKED OF THE OWNER.** Why that dungeon's waves took twice as long: its arena is twice the size.
-A wave's size follows its arena's walkable cells, and the arena's size is a random draw for each dungeon, kept for every
-wave. By an estimate from the generator's constants (not measured), a wave can be about 55 to about 390 creatures.
-Dungeon 38's waves were 162 and the morning's dungeon 66's were 73, at the same time per creature (0.44 s and 0.49 s).
-Whether that spread is wanted is the owner's question; nothing here changes it.
+**ASKED AND ANSWERED: THE SPREAD OF WAVE SIZES.** Dungeon 38's waves took twice as long as the morning's dungeon 66's
+because its arena is twice the size. A wave's size follows its arena's walkable cells, and the arena's size is a
+random draw for each dungeon, kept for every wave. By an estimate from the generator's constants (not measured), a
+wave can be about 55 to about 390 creatures; dungeon 38's were 162 and dungeon 66's 73, at the same time per creature
+(0.44 s and 0.49 s). **The owner, relayed by the coordinating session on 2026-12-20: the variety of wave sizes is
+fine.** Nothing here changes it.
 
 **EVIDENCE.** To be added with the build and the Unreal run.
 
