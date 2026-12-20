@@ -2312,6 +2312,11 @@ INVENTORY = {
         "Soul Fuel's most spent on a use, with the skill's tags; no blow "
         "exists yet when the use is paid for",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(SoulBarrageSpendPercentStat), SkillTags, 0.0f'):
+        "Soul Barrage's share of the Fervour held spent on a projectile "
+        "skill's use, with the skill's tags; no blow exists yet when the use "
+        "is paid for. The Soul Collector tree's slice 7",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(DamagePerSoulFuelFervourStat), SkillTags, 0.0f'):
         "Soul Fuel's damage for each Fervour, asked when the use is paid for, "
         "with the skill's tags, as a next-use charge is",

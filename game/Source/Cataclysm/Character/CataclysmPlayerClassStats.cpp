@@ -1998,6 +1998,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// the regeneration step. No attribute and no base.
 		TEXT("health_restored_on_kill_of_current_percent"),
 		TEXT("fervour_threshold_spirit_weapon_percent"),
+		// The Soul Collector tree's slice 7 (2026-12-20): Soul Barrage's percent of the Fervour held a projectile skill's use
+		// spends, read by `UCataclysmSkillTemplate::SpendSoulBarrage`. No attribute and no base.
+		TEXT("projectile_skill_fervour_spend_percent"),
 		TEXT("cooldowns_recover_faster_percent"),
 		// The Death trees' slice C3e: Chained Souls' share of what followers hold back counted as Fervour held, read with
 		// no reading while the conditions are filled. No attribute and no base.

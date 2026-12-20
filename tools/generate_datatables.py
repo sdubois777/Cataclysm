@@ -14290,7 +14290,9 @@ STATS_WITH_AN_ASKER = frozenset({
     # `ProbeScaledMinionAttackSpeed` measures it.
     "minion_attack_speed",
     # THE DEATH TREES' SLICE C6a (2026-11-25): extra projectiles scaled by the
-    # Fervour held, the Soul Collector's Soul Barrage. Asked through the
+    # Fervour held, built for the Soul Collector's Soul Barrage, which spends
+    # Fervour instead since that tree's slice 7 (2026-12-20); kept for any row
+    # that states the scale. Asked through the
     # pipeline with the character's state by
     # `UCataclysmProjectileSkill::ExtraProjectilesWithRows`;
     # `ProbeScaledProjectileCount` measures it.

@@ -820,6 +820,24 @@ public:
 	float SoulFuelSpentThisUse = 0.0f;
 
 	/**
+	 * The Fervour Soul Barrage spent on this skill's last use: "spend 50% of your current Fervour to add an additional
+	 * projectile per 10 Fervour spent" (the Final Vow's third option, the owner's answer 7 of 2026-12-19). Nought for a
+	 * skill it does not reach (`SoulBarrageReaches`) and for a use that spent none. The Soul Collector tree's slice 7
+	 * (2026-12-20). Read by `UCataclysmProjectileSkill::ExtraProjectilesWithRows`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float SoulBarrageSpentThisUse = 0.0f;
+
+	/**
+	 * The percent of the Fervour held that Soul Barrage spends on a use of a skill it reaches: 50 from its one row. Asked
+	 * with the skill's tags. No attribute.
+	 */
+	static const TCHAR* SoulBarrageSpendPercentStat;
+
+	/** How much Soul Barrage's spend buys one added projectile with: "per 10 Fervour spent", whole tens only. */
+	static constexpr float FervourPerSoulBarrageProjectile = 10.0f;
+
+	/**
 	 * The most Fervour Soul Fuel spends on one use: Soul Fuel's 10 (one row from its first point) and Deeper Draw's 1 a
 	 * point ("up to 20 Fervour a skill", which its tenth point reaches). Asked with the skill's tags. No attribute.
 	 */
@@ -876,6 +894,23 @@ public:
 	 * cost), and answer it. Nought for a skill it does not reach, a character without the node, or an empty pool.
 	 */
 	float SpendSoulFuel(UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Whether Soul Barrage reaches this skill: no skill here; a projectile skill that added projectiles reach says so
+	 * (`UCataclysmProjectileSkill::SoulBarrageReaches`). "A melee skill spends nothing", the coordinator's ruling of
+	 * 2026-12-20.
+	 */
+	virtual bool SoulBarrageReaches() const { return false; }
+
+	/**
+	 * Soul Barrage's spend for this use: `SoulBarrageSpendPercentStat` percent of the Fervour held, recorded as a spend
+	 * as Soul Fuel records its own (`fervour_spent` with this skill's tags, `resource_consumed`, the War count), and
+	 * answered. TAKEN AFTER THE SKILL'S COST AND SOUL FUEL'S SPEND, so "your current Fervour" is what is left once every
+	 * earlier charge is paid. THE WHOLE SHARE EVEN WHEN IT BUYS NO PROJECTILE (under 20 held), as the owner's sentence
+	 * states no exception. Only the pool: Fervour counted as held beside it cannot be spent. Nought for a skill it does
+	 * not reach, a character without the row, or an empty pool. The Soul Collector tree's slice 7 (2026-12-20).
+	 */
+	float SpendSoulBarrage(UCataclysmAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * The increased damage, in percent, a use buys with `Spent` Fervour of Soul Fuel's: `DamagePerSoulFuelFervourStat`,

@@ -237,6 +237,39 @@ bool UCataclysmSkillTemplate::SoulFuelReaches() const
 	return GetBaseCooldown() > 0.0f;
 }
 
+const TCHAR* UCataclysmSkillTemplate::SoulBarrageSpendPercentStat = TEXT("projectile_skill_fervour_spend_percent");
+
+float UCataclysmSkillTemplate::SpendSoulBarrage(UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	// "A MELEE SKILL SPENDS NOTHING", and neither does a skill whose own row holds or spends all its Fervour, as Soul Fuel
+	// skips them (ruling 2, issue #2937).
+	if (!AbilitySystem || !SoulBarrageReaches() || Params.bHoldsFervour || Params.bSpendsAllFervour
+		|| !AbilitySystem->HasAttributeSetForAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()))
+	{
+		return 0.0f;
+	}
+	const float Percent =
+		FMath::Clamp(AbilitySystem->StatForSkill(FName(SoulBarrageSpendPercentStat), SkillTags, 0.0f), 0.0f, 100.0f);
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Held = AbilitySystem->GetNumericAttribute(Pool);
+	const float Spend = FMath::Max(0.0f, Held) * Percent / 100.0f;
+	if (Spend <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("soul barrage"));
+	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Spend);
+	const float Spent = FMath::Max(0.0f, Held - AbilitySystem->GetNumericAttribute(Pool));
+
+	// A SPEND LIKE SOUL FUEL'S, recorded as `SpendSoulFuel` records one.
+	AbilitySystem->NoteResourceConsumed(Spent, &SkillTags);
+	AbilitySystem->NoteFervourSpent(Spent, &SkillTags);
+	FCataclysmWarFervour::NoteFervourSpentOrDrained(AbilitySystem, Spent);
+	UE_LOG(LogCataclysm, Log, TEXT("SOUL BARRAGE: '%s' spent %.1f Fervour of %.1f held (%.0f%%)."), *SkillName, Spent,
+		   Held, Percent);
+	return Spent;
+}
+
 float UCataclysmSkillTemplate::SpendSoulFuel(UCataclysmAbilitySystemComponent* AbilitySystem)
 {
 	if (!AbilitySystem || !SoulFuelReaches()
@@ -419,6 +452,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	// its spend, and the mark goes back on after both for a use that spent any.
 	FervourPaidThisCommit = 0.0f;
 	SoulFuelSpentThisUse = 0.0f;
+	SoulBarrageSpentThisUse = 0.0f;
 	FervourSpentByThisUse = 0.0f;
 	MarkTheUseAsSpendingFervour();
 
@@ -593,6 +627,10 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		{
 			LastNextUseIncreasePercent += SoulFuelIncreasePercent(Cataclysm, SoulFuelSpentThisUse);
 		}
+		// AND SOUL BARRAGE'S SPEND, LAST, so "your current Fervour" is what the cost and Soul Fuel left. The Soul
+		// Collector tree's slice 7 (2026-12-20). Past the commit for the reason Soul Fuel's spend is; the projectiles it
+		// buys are read where the skill fires (`UCataclysmProjectileSkill::ExtraProjectilesWithRows`).
+		SoulBarrageSpentThisUse = SpendSoulBarrage(Cataclysm);
 		// AND THE FREE, EMPOWERED NEXT ABILITY A WORN ROW'S KEPT STACKS BUY AT THEIR CAP: SPENT HERE, BY EVERY PAID USE
 		// BUT THE BASIC ATTACK. Ruled 2026-10-17 (O7 c, O8), for the Null Emperor 6-piece: "At 10 stacks, your next
 		// ability costs no mana and deals 100% more damage". `ManaCostFor` has already charged this use nothing; past
@@ -754,7 +792,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
 	// Soul Fuel's spend; Requiem adds its rest when it spends it. "Skills that spend Fervour" are the uses this marks.
-	FervourSpentByThisUse = FervourPaidThisCommit + SoulFuelSpentThisUse;
+	FervourSpentByThisUse = FervourPaidThisCommit + SoulFuelSpentThisUse + SoulBarrageSpentThisUse;
 	MarkTheUseAsSpendingFervour();
 
 	// THE BURST AT THE CASTER, AND THIS IS THE ONLY PLACE IT IS ASKED FOR.

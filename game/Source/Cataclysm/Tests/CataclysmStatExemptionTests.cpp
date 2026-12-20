@@ -6880,7 +6880,8 @@ namespace CataclysmStatExemptionTest
 			// THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26): a detonation's damage, scaled three ways.
 			{TEXT("minion_detonation_damage"),   &ProbeScaledMinionDetonationDamage},
 			{TEXT("crowd_control_resistance"),   &ProbeScaledCrowdControlResistance},
-			// THE DEATH TREES' SLICE C6a (2026-11-25): Soul Barrage's projectiles by the Fervour held.
+			// THE DEATH TREES' SLICE C6a (2026-11-25): projectiles by the Fervour held, built for Soul Barrage, which spends
+			// Fervour instead since the Soul Collector tree's slice 7 (2026-12-20); the scale is kept for any row.
 			{TEXT("projectile_count"),           &ProbeScaledProjectileCount},
 			// AND SLICE C6b4: Festering's Poison damage by the seconds the creature has stayed poisoned.
 			{TEXT("dot_damage"),                 &ProbeScaledDotDamage},
@@ -8873,8 +8874,10 @@ namespace CataclysmStatExemptionTest
 
 	/**
 	 * `projectile_count`, read by `UCataclysmProjectileSkill::ExtraProjectilesWithRows` through the pipeline, scaled by
-	 * the class resource held: the Soul Collector's Soul Barrage, "+1 projectile for every 10 Fervour held". The Death
-	 * trees' slice C6a (2026-11-25). The holder is given a Fervour pool: at 0 held no projectile is added, at 20 two.
+	 * the class resource held: built for the Soul Collector's Soul Barrage, "+1 projectile for every 10 Fervour held", in
+	 * the Death trees' slice C6a (2026-11-25). Since the Soul Collector tree's slice 7 (2026-12-20) Soul Barrage spends
+	 * Fervour instead (`Cataclysm.SoulBarrage.`), and the scale is kept for any row that states it. The holder is given
+	 * a Fervour pool: at 0 held no projectile is added, at 20 two.
 	 */
 	void ProbeScaledProjectileCount(FAutomationTestBase& Test)
 	{
@@ -18680,6 +18683,48 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `projectile_skill_fervour_spend_percent`, read by `UCataclysmSkillTemplate::SpendSoulBarrage`: Soul Barrage, the
+	 * Soul Collector tree's slice 7 (2026-12-20). ONE ACTOR with the class resource set holding 40 Fervour, and a
+	 * projectile skill with a speed granted to it. THE CONTROL IS THE SAME SKILL BEFORE THE STAT IS GRANTED: the spend
+	 * takes nothing. Granted at 50, it takes 20.
+	 *
+	 * WHAT THIS DOES NOT REACH. The projectiles the spend buys, a melee skill, a rack: `Cataclysm.SoulBarrage.`.
+	 */
+	void ProbeProjectileSkillFervourSpendPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		AActor* Actor = World->SpawnActor<AActor>();
+		UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+		System->RegisterComponent();
+		System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+		System->InitAbilityActorInfo(Actor, Actor);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+			UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmProjectileSkill* Skill = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Range=12; Radius=1; Speed=2400"));
+
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		Test.TestEqual(TEXT("control: with no projectile_skill_fervour_spend_percent the spend takes nothing"),
+					   Skill->SpendSoulBarrage(System), 0.0f, 0.001f);
+		GrantFlat(Actor, UCataclysmSkillTemplate::SoulBarrageSpendPercentStat, 50.0f);
+		Test.TestEqual(TEXT("with it at 50 the spend takes 20 of 40, so SpendSoulBarrage really reads it"),
+					   Skill->SpendSoulBarrage(System), 20.0f, 0.001f);
+	}
+
+	/**
 	 * `health_restored_on_kill_of_current_percent`, read by `UCataclysmFervour::RestoreHealthOnKillAtNoCost`: Last
 	 * Breath, the Soul Collector tree's slice 4 (2026-12-20). ONE ACTOR with health and the class resource set, at 500
 	 * of 1000. THE CONTROL IS THE SAME ACTOR BEFORE THE STAT IS GRANTED: a kill restores nothing. Granted at 3, a kill
@@ -22944,6 +22989,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_threshold_reduction_percent"), &ProbeFervourThresholdReductionPercent},
 			{TEXT("health_restored_on_kill_of_current_percent"), &ProbeHealthRestoredOnKillOfCurrent},
 			{TEXT("fervour_threshold_spirit_weapon_percent"), &ProbeFervourThresholdSpiritWeaponPercent},
+			{TEXT("projectile_skill_fervour_spend_percent"), &ProbeProjectileSkillFervourSpendPercent},
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},

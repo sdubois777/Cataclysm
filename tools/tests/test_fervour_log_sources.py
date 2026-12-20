@@ -34,7 +34,8 @@ EXEMPT_FILES = {
 # 24 SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, from 27: Overcharge's payment (`ACataclysmMinion::Empower`),
 # Overclock's drain (`ACataclysmMinion::StepGadgetReadings`) and Reinforced Housing's payment
 # (`CataclysmWarTreesW2::TakeFervourExactly`) are reserves now and write nothing to the pool.
-WRITES_FOUND = 24
+# 25 SINCE THE SOUL COLLECTOR TREE'S SLICE 7, 2026-12-20: Soul Barrage's spend (`UCataclysmSkillTemplate::SpendSoulBarrage`).
+WRITES_FOUND = 25
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)
