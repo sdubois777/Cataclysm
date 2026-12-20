@@ -2,6 +2,246 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Tier 2's enemies hit about a fifteenth as hard, so the character that just beat tier 1's Cataclysm boss is not wrecked on entering tier 2; tiers 3 to 8 were fitted and not adopted
+
+### SAID FIRST
+
+- **Every figure here comes from the simulation, and nobody has played it.** Its model leaves out the player's damage
+  growing with level (except through the gate's multiples below), dodging, boss phases, adds, and the player's minions.
+- **Tier 2's enemy damage falls by about fifteen times**, the damage scale from 0.314 to 0.0208. **Tier 2's enemy
+  health does not move**: its factor stays 1.16. The owner asked that enemy health "can probably scale a little more as
+  long as they aren't hitting you so hard". The damage fit took the deaths to just under the target first, so the
+  health raise had only the gap between the fitted rate and 0.13, and no raise fitted in it. The coordinating session
+  ruled that the health raise is tuned after the owner plays tier 2.
+- **THE FIRST RUN OF THE FIT HAD A FAULT, and its tier 2 figures were replaced before anything shipped.** Its gate
+  character took the larger of its dropped gear and the boss's need for damage, but the larger of x1.00 and the boss's
+  need for health. That left the dropped gear's health out: at tier 2 it walked with health ×1.37 (646) where its gear
+  gives ×1.44 (677), and at tiers 3 to 8 with ×1.00 to ×1.26 where its gear gives ×1.34 to ×1.37. The first run gave
+  tier 2 a scale of 0.0194 and a health factor of 1.173. Re-fitted with the gate corrected, tier 2 is 0.0208 and 1.16,
+  with 0.118 deaths per dungeon. The tiers 3 to 8 figures below come from the first run, with the fault in them, and
+  are lower than a corrected run would give. The fault was found by reading the owner's log (below).
+- **Tiers 3 to 8 were fitted the same way and are NOT adopted.** Their damage scales, 0.0111 down to 0.0036, would break
+  three figures the design document derives from tier 8's scale of 1.00:
+  - an Elite Brute kills the reference character in 11 hits (why its slam does not stun);
+  - a Herald Abyssal Warden kills it in 5 (where its 12-second cooldown comes from);
+  - the Gatekeeper kills it in 2.
+  At 0.0036 the Gatekeeper would need about 550. The fit's gate character, with dropped gear only, is far weaker than
+  the reference character those figures were fitted to (the table below). Which of the two tiers 3 to 8 should be
+  fitted to is the open question at the end.
+- **The Corrupted Stalker's tier 2 damage multiplier is re-fitted**, from 1.00 to 0.07, by the rule it was fitted by: as
+  dangerous as the Boss on the same floor. Without the re-fit, a Stalker at tier 2 would hit fifteen times harder than
+  that Boss.
+- **The noise.** Each death rate comes from 103 to 127 dungeons, so it is good to about 0.03 either way. The scale was
+  bisected to about 2%, with every step walking the same dungeons.
+
+### What the owner said
+
+The project owner, 2026-12-19: "Let's fix the difficulty curve through all tiers. Enemy health can probably scale a
+little more as long as they aren't hitting you so hard. This should be the priority right now along with minion
+affixes", and "The goal is that a player knows that they're ready for the next tier if they're able to clear the
+cataclysm boss on the previous tier. So clearing the cataclysm boss and moving to the next tier shouldn't result in them
+getting wrecked every dungeon."
+
+### What was ruled
+
+The coordinating session ruled under the owner's delegation, on 2026-12-19:
+
+- **The target.** The character that just beats tier N-1's arena boss dies in at most 0.13 of tier N's opening dungeons.
+  That is the rate the same character dies at in tier 1's last surge. The fresh character's 0.74 in tier 1's first surge
+  was measured too, and kept only as a comparison.
+- **The gate character.** It is at the level a tier N-1 campaign enters its last surge at (18 for tier 1) and wears that
+  tier's dropped gear. Then its health and its damage are each the larger of the gear's multiple and what the arena
+  boss needs. For health, the boss needs its biggest critical blow (1200% at a 250% critical) to land at most 85% of
+  the pool. For damage, it needs the boss's plain health killed in 304 seconds, the length of the owner's logged
+  fight. "Dropped gear or what the boss needs, whichever is larger, for health as for damage" is the coordinating
+  session's restatement after the fault above.
+- **The Herald and Legendary cut stays a half at tier 2.** From tier 3 it could rise toward one, only as the fit
+  allowed, and never fall. The coordinating session's reason for keeping a half: a higher cut makes Commons weaker so
+  that Heralds and Legendaries can hit harder, and Heralds are what the owner reported killing minions.
+- **Then the health factor is raised as far as 0.13 still holds**, and the arena boss's two multiples hold tier 1's
+  ratios to the tier's own Common Imp on the boss floor.
+- **Not moved:** tier 1, the damage factor table, the Cataclysm boss damage cut, the rarity ladder, spawns, armour,
+  experience, drops, minion stats and the floor strength curve.
+- **Option (B) of three: tier 2 alone.** The other two were all of tiers 2 to 8 with the design's tier 8 figures
+  rewritten, and a re-fit against a character with crafted gear, which needs a model of crafted gear that does not exist.
+
+### What changed
+
+| What | Before | After | Where |
+|---|---|---|---|
+| Tier 2's damage scale, every ring | 0.314 (the line from 0.20) | **0.0208** | `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER`, `UCataclysmEnemyScore::DamageScaleAtSecondTier` |
+| Tier 2's Herald and Legendary cut | 1.00 | **0.50** | `HERALD_AND_LEGENDARY_CUT_BY_TIER`, `HeraldAndLegendaryCutByTier` |
+| Tier 2's arena boss health multiple | 5 | **1.89** | `CataclysmArenaBossHealthMultiplierByTier` |
+| Tier 2's arena boss damage multiple | 1 | **0.0699** | `CataclysmArenaBossDamageMultiplierByTier` |
+| The Corrupted Stalker's tier 2 damage multiplier | 1.00 | **0.07** | `fight.DAMAGE_MULTIPLIERS`, `CorruptedStalkerDamageMultipliers` |
+
+- **Tier 2's health factor stays 1.16**, and the comment beside it says so.
+- **The Stalker re-fit.** `fight.fitted_to_the_game(2)` gives damage ×0.9952 before and ×0.0659 after. Its health
+  multiplier stays 0.38 (0.3761), as tier 2's health factor did not move.
+- **Rounding.** The fit gave the scale 0.020751 and the arena multiples 1.8918 and 0.069872, kept to three significant
+  figures. The arena multiples do not depend on the scale, because the boss and the Imp they are measured against both
+  take it: the first run gave the same two.
+- **The design document** says 1.89 and 0.0699 in its arena paragraph.
+
+### How it was measured
+
+The measurement is `tools/analyse_tier_curve.py`, with the dropped gear from `tools/dropped_gear_model.py`.
+
+**The method.**
+- The gate character walks the opening dungeons with the pack fight of
+  `tools/tests/test_the_starting_character_survives_a_pack.py` under its corrected rules. The opening dungeons are the first
+  five ordinary clears of every policy's tier N campaign, seeds 0 to 2.
+- For each tier, the damage scale is bisected for the largest scale at which the deaths per dungeon stay at or under
+  0.13. Then the health factor is raised as far as that still holds.
+- The pack fight's walk now takes the tier. It was tier 1 only, and is the same on 604 tier 1 walks before and after.
+
+**The dropped gear** is the median of 20,000 random loadouts from the simulation's item roll (`loot.roll_item`): one drop
+in every place except the weapon, where the starting Greataxe is kept. It counts health and attack damage only, not
+armour, resistances, energy shield or evasion. It is a rebuild of the 2026-12-16 script, which copied the game's drop
+roll by hand and had stopped matching `loot.rarity_distribution` once rarity was uncapped. Against that script's
+figures it gives health ×2.297 against 2.306 at level 1, ×1.553 against 1.557 at level 12, and hit ×1.428 against 1.424.
+
+**The fit, every tier.** Only tier 2 is adopted. "Today" is the scale before this change. Tier 2's row is the
+corrected re-fit; the first run gave it 0.0194, 1.173 (×1.01) and 0.118. Tiers 3 to 8 are the first run, with the fault.
+
+| Tier | Cut | Scale (today) | Health factor (raise) | Deaths per dungeon, dungeons | Arena health / damage | Tier ends at level |
+|---|---|---|---|---|---|---|
+| **2** | 0.5 | **0.0208** (0.314) | **1.16** (×1.00) | 0.118, 127 | 1.89 / 0.0699 | 31 |
+| 3 | 0.5 | 0.0111 (0.429) | 1.294 (×1.01) | 0.118, 110 | 1.97 / 0.0700 | 43 |
+| 4 | 0.5 | 0.0102 (0.543) | 1.290 (×1.00) | 0.125, 120 | 2.02 / 0.0697 | 52 |
+| 5 | 0.5 | 0.0073 (0.657) | 1.413 (×1.08) | 0.126, 103 | 2.05 / 0.0683 | 59 |
+| 6 | 0.5 | 0.0051 (0.771) | 1.420 (×1.00) | 0.123, 114 | 2.08 / 0.0669 | 65 |
+| 7 | 0.5 | 0.0047 (0.886) | 1.420 (×1.00) | 0.125, 104 | 2.11 / 0.0657 | 71 |
+| 8 | 0.5 | 0.0036 (1.000) | 1.520 (×1.06) | 0.126, 119 | 2.12 / 0.0641 | 75 |
+
+Points about that table:
+- **The cut stayed a half everywhere, and a higher cut was only tried at tier 4.** The script stops raising the cut once
+  the fitted damage per score point falls below the previous tier's. At tiers 3, 5, 6, 7 and 8 it had already fallen at
+  a half. At tier 4 a cut of 0.625 also met 0.13, but at a scale 34% lower (0.0067).
+- **Damage per score point (the scale times the damage factor) falls from tier to tier at the target**: 0.0382 at tier
+  2 (0.0357 in the first run), then 0.0280, 0.0300, 0.0266, 0.0242, 0.0239 and 0.0209 at tier 8. Enemy hits still rise, because enemy scores rise.
+  A per-score curve that rises cannot meet 0.13 in this model.
+- **Tier 4's health factor comes out 0.3% under tier 3's.** Had it been adopted, it would have been held at tier 3's.
+
+**The gate**, the character that just beat tier N-1's boss. "Walked" is the health the first run gave it; "corrected"
+is the larger of its gear and the boss's need, which the re-fit used at tier 2.
+
+| Tier | Gate level | Tier N-1 boss: health, plain hit | Dropped gear: health / hit | Health the boss needs × | Health walked → corrected | Gate damage × |
+|---|---|---|---|---|---|---|
+| 2 | 18 | 73,285, 21.1 | 1.44 / 1.43 | 1.37 | 646 → 677 | 6.03 |
+| 3 | 31 | 158,446, 19.8 | 1.36 / 1.50 | 1.00 | 730 → 994 | 12.29 |
+| 4 | 43 | 274,016, 24.4 | 1.34 / 1.58 | 1.00 | 970 → 1,303 | 21.57 |
+| 5 | 52 | 383,750, 36.6 | 1.34 / 1.65 | 1.00 | 1,150 → 1,541 | 30.73 |
+| 6 | 59 | 557,690, 43.0 | 1.35 / 1.70 | 1.05 | 1,353 → 1,740 | 45.68 |
+| 7 | 65 | 715,700, 50.1 | 1.36 / 1.74 | 1.12 | 1,577 → 1,912 | 59.96 |
+| 8 | 71 | 885,823, 61.1 | 1.37 / 1.79 | 1.26 | 1,925 → 2,092 | 75.96 |
+
+**The damage multiple rises from ×6 to ×76.** The gate character's damage, with dropped gear and the class line alone,
+grows far more slowly than the bosses' health. That multiple is the model standing in for the player's damage growth,
+which it does not model.
+
+**The gate against the reference character**, the character the design's tier figures were fitted to:
+
+| Tier | Reference: level, health + energy shield, armour | Gate, corrected: level, health, share of a hit taken |
+|---|---|---|
+| 2 | 25, 3,364, 2,781 | 18, 677, 0.91 |
+| 5 | 62, 10,212, 6,859 | 52, 1,541, 0.90 |
+| 8 | 100, 20,310, 12,550 | 71, 2,092, 0.90 |
+
+**The summoned Imp.** This is the Imp's health at the gate level over the mean Common or Herald hit, critical strikes
+included, across the Demonic and Death kinds on floor 1 of an 11-floor Outpost. Tier 2 is the re-fit; the first run
+gave 204.4 / 121.1.
+
+| Tier | Imp level, health | Fitted: Common / Herald hits to kill | Today's figures: Common / Herald hits to kill |
+|---|---|---|---|
+| **2** | 18, 1,820 | **191.2 / 113.2** | 12.6 / 3.7 |
+| 3 | 31, 2,990 | 191.3 / 123.3 | 5.0 / 1.6 |
+| 4 | 43, 4,070 | 142.7 / 95.7 | 2.7 / 0.9 |
+| 5 | 52, 4,880 | 133.2 / 90.6 | 1.5 / 0.5 |
+| 6 | 59, 5,510 | 120.4 / 82.8 | 0.8 / 0.3 |
+| 7 | 65, 6,050 | 101.4 / 70.5 | 0.5 / 0.2 |
+| 8 | 71, 6,590 | 101.2 / 70.6 | 0.4 / 0.1 |
+
+**Why a whole Herald and Legendary cut of one was not kept at tier 2.** One floor from full health: tier 1's last
+floor lost 0.08 of its floors, and tier 2's first floor at a scale of 0.05 lost these:
+
+| Cut at tier 2 | One | 0.75 | A half |
+|---|---|---|---|
+| Lost of tier 2's first floors | 0.80 | 0.39 | 0.03 |
+
+The 0.75 that had been planned for tier 2 was replaced by a half on this measurement. Over whole dungeons at a cut of
+0.75, a scale of 0.02 still lost 0.72 of them. **What killed the gate at tier 2 is the step itself**: a floor 1 creature
+at tier 2 has about 11 to 15 times its tier 1 health and hits 18 to 24 times as hard at the same scale. Taking each
+fight rule out in turn, at a scale of 0.05, only removing the mix of creature kinds took the losses from 30 of 30 to 0.
+
+### The genre
+
+Shipped games raise monster life faster than monster damage as difficulty rises, by a percentage per step.
+- **Path of Exile** (poedb.tw, "Monster level"): base life from level 68 to 83 is 5,642 to 15,149, ×2.685. Base damage
+  is 374.0 to 783.0, ×2.094. The map bonus adds life "+5%" at tier 1 and "+109%" at tier 16, and damage "+0%" and
+  "+15%". The page does not say how that bonus combines with the base.
+- **Diablo 4** (maxroll.gg, "Difficulty Overview", which calls them "the rough Pit scaling factors", each tier
+  multiplying the last): Pits 4 to 10 raise damage 17.4% and health 26.5% a tier; Pits 11 to 110 raise damage 4.74% and
+  health 17%.
+- **Last Epoch** (maxroll.gg, the Monolith beginner guide): corruption raises enemy health and damage together, and the
+  increase per point "is effectively linear". No per-point figure is given.
+
+The research settles the shape: health rises faster than damage. It does not settle the size of the step from one tier
+to the next. That is specific to this game, and the fit above is what answered it, at tier 2 only. **Correction to the
+plan's research:** the plan called Maxroll's Diablo 4 figures "estimates"; the page calls them "rough" factors and its
+changelog "known".
+
+### The owner's character, and the open question for tiers 3 to 8
+
+The coordinating session asked for the owner's character from the packaged game, read only. A copy of
+`Saved/Logs/Cataclysm.log` was read; the game was not running. Times are as the log writes them.
+- **What the log gives.**
+  - 19:07 to 19:12: at level 14 with 531 maximum health, the character lost tier 1's Death boss ("Run lost on day 1 at
+    tier 1").
+  - A new tier 1 run. 21:11 to 21:13: **it beat tier 1's Death boss at level 18 with 820 maximum health**, "Run won on
+    day 304 at tier 1". Level 18 is the fit's gate level. The corrected gate walks with 677 health, so the gate is a
+    little weaker than the owner's real character, which is the safe side.
+  - Tier 2: three deaths, at 840, 1,072 and 1,148 maximum health. Its energy shield held at least 244: it held 244 at
+    full health at the 21:29 death.
+- **What the log does not give.** Maximum energy shield, armour, resistances and power score are not in the log. The
+  character save holds the items as JSON, not the stats computed from them, so working them out would need the game's
+  stat pipeline run on those items. That was not done.
+- **The three deaths at tier 2.**
+  - 21:29, level 19: a Legendary Wraith's critical melee blow of 1,084, against 840 health and 244 energy shield.
+  - 22:08, level 20: a Herald Centurion's Artillery Barrage shell of 905.
+  - 22:12, level 20: a Legendary Imp's blow of 29, after health had fallen to 29.
+  
+  Two of the three are a single Legendary or Herald blow. This change halves those blows on top of cutting the damage
+  scale.
+- **Where it stands.** It beat tier 1's boss with 820 health against the corrected gate's 677. At its last tier 2 death,
+  its health of 1,148 was far below the tier 2 reference character's 3,364 health and energy shield.
+
+**THE OPEN QUESTION FOR TIERS 3 TO 8:** fit them to the dropped-gear gate character, and rewrite the design's three tier 8
+figures, or to a character nearer the reference, which needs a model of crafted gear? The owner's play of tier 2, and
+what their character's armour and resistances turn out to be, decide it.
+
+### Evidence
+
+- **`tools/tests/test_the_second_tier_curve.py`**, new.
+  - It holds the tier 2 damage scale equal in the simulation and the game, and the health factor and cut to the ruling.
+  - **The guard.** The corrected gate character, level 18 with health ×1.44 and damage ×6.03, wins the first floor of
+    all 90 of tier 2's opening dungeons on seeds 0 and 1. The median lowest health on a floor was 82% when measured,
+    and 50% with 3 floors lost at a scale of 0.05. The test requires at least 70%.
+  - **The control.** The old tier 2 figures lose all 90 of those floors, and the test requires at least 80.
+- Updated: `sim/tests/test_creature_strength.py`, `tools/tests/test_the_herald_and_legendary_cut.py` and
+  `tools/tests/test_psyker_matches_the_design.py`. The last reads the arena multiples out of the design document.
+- **Not yet run:** the whole Python suite, the Unreal build and the Unreal tests.
+
+### Not proved
+
+- Nobody has played tier 2 with these figures.
+- Tiers 3 to 8 keep the old figures, which the fit says lose most of their opening dungeons to the gate character. The
+  step from tier 2 to tier 3 is now larger than before.
+- The owner's armour, resistances, maximum energy shield and power score are not known.
+- Trap, hazard and other damage that does not come from a creature's score is not scaled by this change.
+
+---
+
 ## 2026-12-19 — On an item card, an enchantment's drawback stays beside its benefit when both fit on one line, and otherwise goes on the line below
 
 ### SAID FIRST

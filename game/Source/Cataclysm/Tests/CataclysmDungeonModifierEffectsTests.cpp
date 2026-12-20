@@ -15059,14 +15059,15 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. At tier 1 the Herald and
+	// AT TIER 3, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. It was tier 2 until the
+	// tier 2 curve of 2026-12-19 gave tier 2 the same cut. At tier 1 the Herald and
 	// Legendary cut of 2026-12-16 halves a Legendary guard, and a halved Legendary can be smaller than an Elite: an Imp
 	// on floor 12 of a 12-floor dungeon is 120.69 at Legendary against 124.32 at Elite (`game/Tests/EnemyStrength/
 	// ExpectedFigures.csv`). The coordinator ruled the pin on 2026-12-17. Until the same day a guard was also built from a
 	// drawn rung's score, usually Common's, and had 19.89 against the Elite's 34.69 here at tier 1 (the PARTS lines
 	// below); since the owner's "Raise them at their own rarities strength" it is built from its own rung's score, which
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` tests. `Cataclysm.EnemyStrength.` tests the cut itself.
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -15223,7 +15224,7 @@ bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	// A GUARD IS BUILT FROM ITS OWN RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The owner,
 	// 2026-12-17: "Raise them at their own rarities strength". Set up as
 	// `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung` is: an Elite of the floor's own, badly hurt, calls two
-	// guards at the Legendary rung. AT TIER 2, as that test is; `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`
+	// guards at the Legendary rung. AT TIER 3, as that test is; `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`
 	// is the one that reads tier 1's cut.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -15242,7 +15243,7 @@ bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	}
 
 	FScopedConsoleString Roll(TEXT("Cataclysm.RoyalGuardRoll"), TEXT("0"));
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the guard roll can be pinned"), Roll.Variable)
 		|| !TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
@@ -16102,7 +16103,7 @@ bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	// A DEMON PRINCE IS BUILT FROM THE HERALD RUNG'S SCORE ON THE FLOOR, as a Herald the floor placed is. The owner,
-	// 2026-12-17: "Raise them at their own rarities strength". At tier 2, for the reason
+	// 2026-12-17: "Raise them at their own rarities strength". At tier 3, for the reason
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -16120,7 +16121,7 @@ bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -17867,7 +17868,7 @@ bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
 
 	// A PLAGUE LORD IS BUILT FROM ITS RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The
 	// owner, 2026-12-17: "Raise them at their own rarities strength". Set up as
-	// `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord` is. At tier 2, for the reason
+	// `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord` is. At tier 3, for the reason
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -17885,7 +17886,7 @@ bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -73326,7 +73327,7 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 
 	// A SUCCUBUS THE SCORE BUILT AT ELITE, AT TWO FIFTHS OF EACH POOL, FED THREE DEATHS: Legendary, on the Legendary
 	// rung's score, at two fifths of each new maximum. Set up as `ARisingChampionKeepsTheShareOfHealthAndShieldItHad` is.
-	// At tier 2, so the maximum the shares are read against is not also halved by tier 1's cut.
+	// At tier 3, so the maximum the shares are read against is not also halved by the cut tiers 1 and 2 take.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -73334,7 +73335,7 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -73381,7 +73382,7 @@ bool FCataclysmPlaguebearerRaiseKeepsSharesTest::RunTest(const FString& Paramete
 	// OF A WAVE THAT HAS FINISHED ARRIVING, SO THE PLAGUEBEARER IS IT, RAISED TO ELITE: it keeps both shares, as a creature
 	// Volatile Evolution or Blood-Forged Champions raises does (`RaiseKeepingWhatTheFloorSet`; the owner's ruling of
 	// 2026-12-17). `ContinueTheWaveArriving` calls `ChooseThePlaguebearer` during a fight; this calls it as that does,
-	// after the floor's own choice is forgotten. Until 2026-12-19 this raise refilled it. At tier 2, for the reason
+	// after the floor's own choice is forgotten. Until 2026-12-19 this raise refilled it. At tier 3, for the reason
 	// `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` gives.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -73390,7 +73391,7 @@ bool FCataclysmPlaguebearerRaiseKeepsSharesTest::RunTest(const FString& Paramete
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
