@@ -249,10 +249,11 @@ def test_a_shift_keeps_tier_and_roll_and_draws_neither_itself_nor_a_held_group()
 def test_the_python_copy_gives_the_figures_fc2_asserts() -> None:
     test = TEST_CPP.read_text(encoding="utf-8")
     pool = addable(HELM, "Head")
-    # 25 and 26, not 23 and 24, since the two minion defence prefixes and suffixes that roll on Head (2026-12-19).
-    assert len(pool) == 25 and "TEXT(\"the helm can take 25 affixes, as computed\"), Addable.Num(), 25);" in test, len(pool)
-    assert pool[0] == "Stat_Flat_maximum_health" and pool[-1] == "Stat_Flat_minion_damage_taken_reduction", (pool[0], pool[-1])
-    assert len(addable(RESISTANT, "Head")) == 26 and "Bases).Num(), 26);" in test
+    # 26 and 27 since step 2's minion all resistances suffix, which rolls on Head; 25 and 26 since the two minion
+    # defence prefixes and suffixes that roll on Head; 23 and 24 before (all 2026-12-19).
+    assert len(pool) == 26 and "TEXT(\"the helm can take 26 affixes, as computed\"), Addable.Num(), 26);" in test, len(pool)
+    assert pool[0] == "Stat_Flat_maximum_health" and pool[-1] == "Stat_Flat_minion_all_resistances", (pool[0], pool[-1])
+    assert len(addable(RESISTANT, "Head")) == 27 and "Bases).Num(), 27);" in test
     salt = int(constant("DeterministicAffixSalt"))
     seed = craft_seed(HELM, salt, 2, 12345, 7)
     assert f"Seed, {seed});" in test, seed

@@ -984,7 +984,8 @@ def test_only_stats_belonging_to_something_other_than_the_character_are_off_shee
                                   "minion_cripple_chance", "minion_weaken_chance",
                                   "minion_shred_chance", "minion_stun_chance",
                                   "minion_health_regen_percent_per_ten_seconds",
-                                  "minion_damage_taken_reduction"}
+                                  "minion_damage_taken_reduction",
+                                  "minion_all_resistances", "minion_life_leech"}
 
 
 def test_every_off_sheet_stat_is_named_by_at_least_one_affix():
