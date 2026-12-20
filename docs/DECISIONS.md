@@ -2,6 +2,72 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Every hit of the Wraith's Reap is a melee hit, and Soul Grab is a melee area hit carrying Keyword.CC, so Soul Grab can no longer be evaded
+
+### SAID FIRST
+
+- **This changes play.** Soul Grab could be evaded before, at the player's full evasion. It cannot be now, except by
+  Ever Moving ("While you are moving, your Evasion chance also applies to area damage, at half its value"). The owner
+  is told, and may reverse it.
+- **The first reason given for the ruling, that play would not change, was wrong.** It is true of `Keyword.CC` only.
+- **Not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **Nobody has played it.**
+
+**What this is.** Reading the owner's tier 2 log for the minion death log (the entry below this one) found two Wraith
+blows that passed no tags to `UCataclysmSkillEffects::ApplyHit`, so they were neither melee, ranged nor a spell: Soul
+Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's first target goes through
+the creature's swing and was already melee. The coordinating session ruled under the owner's rule of one ability, one
+kind of hit, and of consistency first, with no exceptions a player must discover by testing.
+
+**What changed, in `CataclysmWraithCharacter.cpp/.h`.**
+
+| Blow | Tags before | Tags now |
+|---|---|---|
+| Reap, its target | `Type.Strike, Type.Melee` (the creature's basic attack) | unchanged |
+| Reap, the second and third in its arc | none | `Type.Strike, Type.Melee`, the same as its target |
+| Soul Grab, everything in its ring | none | `Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.CC` (`SoulGrabTags`) |
+
+**What each tag does in play.**
+
+- **`Type.AOE.PointBlank` makes Soul Grab an area hit**, and the damage calculation rolls evasion for an area hit only
+  for a defender holding `evasion_against_area_percent` (Ever Moving, half of evasion while moving). Every other ring
+  at a creature's feet already works this way: the Brute's Stomp, the Abyssal Warden's Molten Roar, the Diver's Dive
+  and Wing Flap. Soul Grab is marked for 1.54 seconds and can be walked out of.
+- **`Type.Melee` lets rows that ask for a melee hit act on Soul Grab and on Reap's arc targets**, for example a
+  drawback such as "Cannot evade melee attacks". Reap's arc targets stay direct hits, evaded as before.
+- **`Keyword.CC` is read by nothing.** No passive or enchantment effect row and no game code reads `Keyword.CC` or
+  `Keyword.Stagger`, measured 2026-12-20.
+
+**Why `Keyword.CC` and not `Keyword.Stagger`.** The coordinating session first ruled `Keyword.Stagger`, following the
+creature charges, and then reversed it to follow the written rule for player skills:
+`tools/apply_skill_tags_2026_12_10.py`, from the owner's direction of 2026-12-09 and enforced by
+`tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`, gives `Keyword.CC` to "Knockback, StunSeconds,
+ForcedMovement, or a Stun or Cripple effect" and `Keyword.Stagger` to "a Stagger parameter". Soul Grab's design row has
+`ForcedMovement=Pull` and no Stagger parameter.
+
+**Planned, not done: one tag rule for every creature ability.** The other creature tag strings do not follow that rule
+either: the charges carry `Keyword.Stagger` for a knockback, and Wing Flap carries neither tag although it knocks back.
+They are not changed here. A later, separate small change applies the same rule to every creature ability, with a test
+like `test_every_skill_carries_the_tags_its_shape_requires.py` that covers creatures. No issue is opened for it, by the
+coordinating session's instruction.
+
+**Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
+passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
+melee; Soul Grab's three hits are melee and carry `Keyword.CC`.
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | Reap's arc targets are struck with no tags | the test above |
+| P2 | Soul Grab passes no tags | the test above |
+
+### Not proved
+
+- Nobody has played it.
+- That Soul Grab is now not evaded: the test checks the tags and the melee flag, not an evasion roll. The area rule it
+  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use.
+
+---
+
 ## 2026-12-20 — Seven skill enchantments built in code get their workbook rows, so items can roll them: War's fifth delivery batch and Death's fifth (rows batch 11)
 
 **WHAT.** War's fifth delivery batch (five enchantments) and Death's fifth and last (two) were built in the game on
