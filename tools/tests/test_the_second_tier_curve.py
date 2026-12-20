@@ -6,7 +6,8 @@ shouldn't result in them getting wrecked every dungeon." In the simulation the c
 boss lost all 127 of tier 2's opening dungeons at the old figures, on their first floor. The coordinating session ruled
 the fix on 2026-12-19 (`docs/DECISIONS.md`): tier 2's damage scale is its own figure, 0.0208 rather than the line's 0.314;
 the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss holds 1.89
-times its rung's health and strikes for 0.0699 of its damage. Tiers 3 to 8 were fitted and not adopted.
+times its rung's health and strikes for 0.100 of its damage (0.0699 until the end-of-tier boss rule later that day).
+Tiers 3 to 8 were fitted and not adopted.
 
 THE CHARACTER IS THE GATE THE FIT USED: level 18, the median level a tier 1 campaign enters its last surge at, with its
 health multiplied by 1.44 and its damage by 6.03. Each is its tier 1 dropped gear's multiple or what tier 1's arena boss

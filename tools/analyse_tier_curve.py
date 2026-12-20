@@ -14,7 +14,8 @@ seconds). It walks the first 5 ordinary clears of every policy's tier N campaign
 tier's damage scale is fitted to TARGET deaths per dungeon; the Herald and Legendary cut may rise from the previous
 tier's, never fall, and rises only while the fitted damage per score point stays at or above the previous tier's
 (the ruled "smooth curve that rises"); then the health factor is raised as far as TARGET still holds. The arena
-boss's multipliers hold tier 1's ratios to the tier's own Common Imp on the boss floor.
+boss's damage follows the end-of-tier rule (`end_of_tier_boss`); its health holds tier 1's ratio to the tier's own
+Common Imp on the boss floor, with the rule's health figure recorded beside it.
 
 Usage, from the repository root: python -u tools/analyse_tier_curve.py <state.json> [workers]. The state file keeps
 each fitted tier, so a run stopped partway resumes after the last tier it saved.
@@ -157,6 +158,49 @@ def end_level(tier, level):
     return int(statistics.median(_P.level_for(c.banked, _M) for cs in by.values() for c in cs[-OPENING:]))
 
 
+_REFERENCE = {}
+
+
+def _wearing_dropped_gear(tier, level):
+    """The class's health at `level`, its tier `tier` dropped gear's health and hit multiples, and the share of a hit
+    it takes."""
+    import dropped_gear_model as dg
+    cls = _C["starting_class"]
+    class_health = _P.stat(_L, _C, cls, "max_health", level)
+    drop_h, drop_d = dg.multipliers(tier, class_health)
+    return class_health, drop_h, drop_d, _P.share_of_a_hit_taken(_L, _C, cls, level, tier)
+
+
+def _boss_measures(tier, scale, level, arena_health, arena_damage, wearing):
+    """Tier `tier`'s arena boss at these multiples against the character `wearing` describes: its biggest critical
+    blow as a share of that character's pool, and the seconds that character takes to kill its plain health."""
+    class_health, drop_h, drop_d, through = wearing
+    b = boss(tier, scale)
+    blow = b["damage"] * arena_damage * BIGGEST_BLOW * CRIT * through
+    seconds = b["health"] * arena_health / landed_per_second(level, tier, drop_d, drop_h, scale)
+    return blow / (class_health * drop_h), seconds
+
+
+def end_of_tier_boss(tier, level, scale):
+    """THE END-OF-TIER RULE, the coordinating session's of 2026-12-19 after the project owner's "the t2 boss definitely
+    should be hitting harder than a t1 boss as you'll be gearing up through the tier": tier `tier`'s Cataclysm boss is
+    as dangerous to the character that has finished tier `tier` (at `level`, wearing that tier's dropped gear) as tier
+    1's boss, at the owner's x1.75 and x0.053, is to the character that has finished tier 1 (level 18, tier 1's dropped
+    gear). Damage: its biggest critical blow is the same share of that character's pool. Health: that character takes
+    the same seconds to kill its plain health. Both sides wear dropped gear only, so the gate's damage, which is fitted
+    to kill the boss in 304 seconds and would make the health measure circular, is not used.
+
+    At tier 2 the damage figure is adopted (0.100) and the health figure is not: the coordinating session held tier 2's
+    1.89, because this health figure rests on the player's damage growth across a tier, the model's weakest part.
+    Returns {"damage": ..., "health": ..., "reference": (share, seconds)}."""
+    if not _REFERENCE:
+        _REFERENCE["t1"] = _boss_measures(1, None, TIER1["level"], TIER1["arena_health"], TIER1["arena_damage"],
+                                          _wearing_dropped_gear(1, TIER1["level"]))
+    share, seconds = _REFERENCE["t1"]
+    unit_share, unit_seconds = _boss_measures(tier, scale, level, 1.0, 1.0, _wearing_dropped_gear(tier, level))
+    return {"damage": share / unit_share, "health": seconds / unit_seconds, "reference": (share, seconds)}
+
+
 def minion(tier, level, scale):
     import csv
     imp = next(r for r in csv.DictReader(open(os.path.join(REPO_ROOT, "game", "Data", "MinionTypes.csv"), encoding="utf-8")) if r["Name"] == "Imp")
@@ -235,12 +279,17 @@ def main():
             final_rate = fitter.deaths(tier, level, gear, chosen["scale"], cut, health)
             b, imp = boss(tier, chosen["scale"]), boss_floor_imp(tier, chosen["scale"])
             ratios = state["imp_ratios"]
+            last = end_level(tier, level)
+            # THE ARENA BOSS: damage by the end-of-tier rule; health held at tier 1's ratio to the tier's own Common
+            # Imp, as tier 2's is, with the rule's health figure recorded beside it.
+            rule = end_of_tier_boss(tier, last, chosen["scale"])
             row = {"gate_level": level, "gate": g, "cut": chosen["cut"], "scale": chosen["scale"],
                    "per_score": chosen["per_score"], "tried": tried, "health_factor": health[tier - 1],
                    "health_raise": factor, "deaths": final_rate, "clears": n,
                    "arena_health": ratios["health"] * imp["health"] / b["health"],
-                   "arena_damage": ratios["hit"] * imp["damage"] / b["damage"],
-                   "end_level": end_level(tier, level), "minion": minion(tier, level, chosen["scale"])}
+                   "arena_damage": rule["damage"], "arena_health_by_the_rule": rule["health"],
+                   "arena_damage_by_the_imp_ratio": ratios["hit"] * imp["damage"] / b["damage"],
+                   "end_level": last, "minion": minion(tier, level, chosen["scale"])}
             tiers[str(tier)] = row
             state["cut"], state["health"] = cut, health
             json.dump(state, open(state_path, "w"), indent=1)

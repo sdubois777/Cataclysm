@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Tier 2's Cataclysm boss hits harder: 1.44 times tier 1's boss, by an end-of-tier rule
+
+### SAID FIRST
+
+- **Tier 2's arena boss's damage multiple goes from 0.0699 to 0.100.** Its plain hit goes from about 21, the same as
+  tier 1's boss, to about 30, 1.44 times tier 1's. **Its health multiple stays 1.89**: it is held there, not fitted by
+  the rule below.
+- **THE FLAW, found by the project owner in the tier 2 curve merged earlier the same day (#3454).** The owner,
+  verbatim: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be gearing up through the tier."
+  The tier 2 curve gave tier 2's arena boss tier 1's ratios to the tier's own Common Imp. Tier 2's ordinary enemies'
+  damage was fitted for the character *entering* tier 2, so the boss inherited that cut. It hit no harder than tier 1's
+  boss, and it is fought by a character who has geared through tier 2.
+- **THE END-OF-TIER RULE**, the coordinating session's of 2026-12-19: tier N's Cataclysm boss is as dangerous to the
+  character that has finished tier N as tier 1's boss, at the owner's ×1.75 and ×0.053, is to the character that has
+  finished tier 1. It uses two measures. Damage is the boss's biggest critical blow as a share of that character's
+  health pool. Health is the seconds that character takes to kill the boss's plain health.
+- **What is uncertain.** The end-of-tier-2 character is a model figure: level 31, the median level of a tier 2
+  campaign's last 5 clears, wearing tier 2's dropped gear, a pool of 981. The owner already had 1,148 maximum health
+  at level 20, partway through tier 2. Against a larger real pool, the new blow is a smaller share, so the error is on
+  the player's side. Scaled by the owner's tier 1 ratio of real to model health (820 / 677 = 1.211), the same rule
+  gives 0.121 rather than 0.100.
+
+### The measures
+
+`tools/analyse_tier_curve.py`'s `end_of_tier_boss` computes them. Both characters wear their own tier's dropped gear
+only (`tools/dropped_gear_model.py`). The fit's gate character is not used here: its damage is defined as what kills
+the previous tier's boss in 304 seconds, so fitting a boss's health to it would give 304 seconds whatever the health
+was. Using dropped gear on both sides avoids that. Scaling both sides by tier 1's gate's damage over its gear (×4.248)
+gives the same multiple, because the factor cancels. The coordinating session confirmed this reading.
+
+| | Tier 1, the reference | Tier 2 |
+|---|---|---|
+| The character | level 18, class health 470, tier 1 dropped gear health ×1.4235, hit ×1.4200, takes 0.8696 of a hit | level 31, class health 730, tier 2 dropped gear health ×1.3437, hit ×1.4967, takes 0.8832 of a hit |
+| The boss's plain health and hit at ×1 | 41,877 and 397.24 | 82,851 and 303.74 (damage scale 0.0208) |
+| Damage: the biggest critical blow's share of the pool | 0.8210 at ×0.053 | 0.8210 at **×0.1001**, adopted as **0.100**; it was 0.5735 at 0.0699 |
+| Health: seconds to kill the plain health | 1,292 at ×1.75 | 1,292 at ×0.9894, **not adopted**; 2,468 at the held 1.89 |
+
+The 1,292 seconds is a dropped-gear-only figure. Tier 1's gate needed ×6.03 damage, not ×1.42, to kill the boss in
+the owner's logged 304 seconds, and the same factor applies to both sides.
+
+**Why health is held at 1.89**, the coordinating session's judgement:
+- The rule's health figure rests on the model's weakest part, the player's damage growth across a tier: about ×1.1 in
+  damage per second across tier 2 here, while the gates need ×6 to ×76 damage.
+- The owner said enemy health "can probably scale a little more", and the rule would halve this boss's health.
+- Fight length is easy to tune after play, and the owner has not reached this boss yet.
+
+In the model, the tier 2 fight at 1.89 runs about 1.9 times as long as tier 1's: 1.89 / 0.9894 = 1.91. That is
+2,468 seconds against 1,292 on the dropped-gear measure, or 581 against 304 with tier 1's gate damage factor on both
+sides. **The coordinating session was first told 2.2 times, and that was wrong**: it compared the 581 seconds, which
+includes that factor, with the 1,292, which does not.
+
+**The dropped gear moved.** On development a4242ca1e, `dropped_gear_model.multipliers(1, 470)` gives health ×1.4235 and
+hit ×1.4200. The tier 2 curve's run, before minion gear step 1 (#3451), gave ×1.4406 and ×1.4281. The likely cause is
+#3451's ten new affixes changing the random loadouts; that is not proved. Tier 1's reference share uses the new figure.
+
+**Tiers 3 to 8** are not changed here. `analyse_tier_curve.py` now applies the rule's damage to every tier it fits, and
+records the rule's health figure beside the held ratio.
+
+**Files.**
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: `CataclysmArenaBossDamageMultiplierByTier[1]` 0.0699f to
+  0.100f, and both tables' comments.
+- `game/Source/Cataclysm/Tests/CataclysmArenaContributionsTests.cpp`: the tier 2 damage check and the multiple its
+  arena loop expects.
+- `docs/Cataclysm_GDD_v2.md`, the arenas paragraph, and its reader `tools/tests/test_psyker_matches_the_design.py`.
+- `tools/tests/test_the_second_tier_curve.py`: its description.
+- `tools/analyse_tier_curve.py`: `end_of_tier_boss`.
+- No arena constant exists in `sim/`.
+
+---
+
 ## 2026-12-19 — Tier 2's enemies hit about a fifteenth as hard, so the character that just beat tier 1's Cataclysm boss is not wrecked on entering tier 2; tiers 3 to 8 were fitted and not adopted
 
 ### SAID FIRST
