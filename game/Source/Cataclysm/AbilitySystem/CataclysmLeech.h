@@ -196,11 +196,20 @@ public:
 	 * payment is. Shared Leech, "At 8 points: 1% of the damage your minions deal is leeched to you as health", the Death
 	 * trees' slice C6d2 (2026-11-25). Nothing for a dealer that answers to nobody, or a commander with no such row.
 	 * Called beside `NoteHit` with the same figure, what got through, so overkill does not count here either.
+	 *
+	 * AND THE DEALER ITSELF leeches its commander's `MinionLifeLeechStat` share, paid over its own leech time.
 	 */
 	static void NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken);
 
 	/** The stat Shared Leech states: the per cent of a minion's damage its commander leeches as health. */
 	static constexpr const TCHAR* MinionDamageLeechedStat = TEXT("minion_damage_leeched_to_you_percent");
+
+	/**
+	 * The minion life leech affix: the per cent of a minion's or a thrall's damage dealt that THE MINION leeches as its
+	 * own health, from its commander's rows. Paid by `NoteMinionHit` beside Shared Leech. "Minions leech N% of the damage
+	 * of their own attacks as life" (minion gear step 2, 2026-12-19).
+	 */
+	static constexpr const TCHAR* MinionLifeLeechStat = TEXT("minion_life_leech");
 
 	/**
 	 * Pay one step of every outstanding payment into its pool.

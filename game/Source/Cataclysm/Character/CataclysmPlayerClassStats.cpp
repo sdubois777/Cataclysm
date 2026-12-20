@@ -538,6 +538,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And the minion damage taken reduction affix (2026-12-19): a commanded defender's cut, summed and capped at
 		// 50, read by UCataclysmDamageCalculation::MinionDamageTakenReductionPercent. No attribute and no base.
 		TEXT("minion_damage_taken_reduction"),
+		// And minion gear step 2's two (2026-12-19): the minion all resistances affix, read by
+		// UCataclysmDamageCalculation::MinionAllResistancesFromCommander, and the minion life leech affix, read by
+		// UCataclysmLeech::NoteMinionHit. No attribute and no base.
+		TEXT("minion_all_resistances"),
+		TEXT("minion_life_leech"),
 		TEXT("immune_to_slow"),
 		// And the War trees' three immunities, slice E1 (2026-11-27): whether the character is immune to all crowd
 		// control, to a stun and to a stagger, each read by UCataclysmSkillTemplate::IsImmuneTo. No attribute and no base.

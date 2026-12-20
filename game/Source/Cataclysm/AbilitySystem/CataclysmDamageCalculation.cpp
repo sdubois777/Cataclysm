@@ -38,6 +38,8 @@ const TCHAR* UCataclysmDamageCalculation::DamageOverTimeTakenStat =
 	TEXT("damage_over_time_taken");
 const TCHAR* UCataclysmDamageCalculation::MinionDamageTakenReductionStat =
 	TEXT("minion_damage_taken_reduction");
+const TCHAR* UCataclysmDamageCalculation::MinionAllResistancesStat =
+	TEXT("minion_all_resistances");
 const TCHAR* UCataclysmDamageCalculation::BlockDamageReductionStat =
 	TEXT("block_damage_reduction");
 const TCHAR* UCataclysmDamageCalculation::BlockNegationChanceStat =
@@ -444,6 +446,24 @@ float UCataclysmDamageCalculation::MinionDamageTakenReductionPercent(const AActo
 	const float Summed = Theirs->StatForSkill(FName(MinionDamageTakenReductionStat),
 											  Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f);
 	return FMath::Clamp(Summed, 0.0f, MinionDamageTakenReductionCap);
+}
+
+float UCataclysmDamageCalculation::MinionAllResistancesFromCommander(const AActor* Body)
+{
+	const AActor* Commander = Body ? UCataclysmCommand::CommanderOf(Body) : nullptr;
+	const UCataclysmAbilitySystemComponent* Theirs = IsValid(Commander)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander))
+		: nullptr;
+	if (!Theirs)
+	{
+		return 0.0f;
+	}
+	// WITH THE MINION'S OWN TAGS, or a thrall's, as `MinionDamageTakenReductionPercent` asks. NEVER BELOW NOUGHT: the
+	// row only adds, and a negative sum would be a weakness no row grants.
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
+	return FMath::Max(0.0f, Theirs->StatForSkill(FName(MinionAllResistancesStat),
+												 Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(),
+												 0.0f));
 }
 
 float UCataclysmDamageCalculation::BlockShareOf(const UAbilitySystemComponent* Defender,
@@ -1187,7 +1207,10 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	// smaller of the figure and nought is what a flagged blow meets.
 	const float ResistanceMet = EffectiveResistanceUnderCap(
 		ResistanceFor(Defender, Hit.DamageType, Tier)
-			+ InheritedResistance(Inherited, Hit.DamageType, Tier),
+			+ InheritedResistance(Inherited, Hit.DamageType, Tier)
+			// AND THE COMMANDER'S MINION ALL RESISTANCES AFFIX, beside the inherited share and under the same cap (minion
+			// gear step 2, 2026-12-19).
+			+ MinionAllResistancesFromCommander(Defender ? Defender->GetAvatarActor() : nullptr),
 		// AND THE OVERWHELM BESIDE THE PENETRATION, before the cap, which is where the design's damage order puts it "at
 		// the same point and for the same reason". Issue #2824, slice b.
 		Hit.ResistancePenetration + Hit.OverwhelmPoints
