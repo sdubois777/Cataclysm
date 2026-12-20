@@ -2,6 +2,499 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Thirty-three skill enchantments built in code get their workbook rows, so an item can roll them; Pall of Ending's wider ring is tested in Unreal
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on the branch with development
+  `fe8d283b0` merged in: the editor step, two narrow runs of 38, the whole run, 8040 of 8040 as predicted, and one
+  guard proof, proved as predicted. The figures are under "The window" below.
+- **Nobody has played it.**
+
+**What this is.** Delivery batches for War, Death and Demonic built 33 skill enchantments in code whose pool
+lines said "CODE BUILT <date> as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+accepted a dry run of the rows on 2026-12-19 and gave the workbook go-ahead once #3451 (minion affixes, step 1), which
+held an unmerged workbook edit, had merged. `tools/apply_code_built_rows_batch10_2026_12_19.py` writes them into the
+design workbook (`docs/All_Things_Cataclysm.xlsx`): 391 cells, read back. Run on development `86b0bed07`: `--check`
+"391 cell(s) would be written; nothing written", the write "391 cell(s) written, and read back", `--check` again
+"everything is already written; nothing written". Every file it and the follow-on edits produced is byte-identical to
+the accepted dry run's, except `docs/README.md`, where development's own Affixes count differs.
+
+**The rows are the ones each batch's entry named**, unchanged: each scoped by the tags named, no action and no
+condition, at the pool's weight. 37 effect rows on 33 enchantments. Every stat these rows state already has its
+refusal in `CODE_BUILT_STATS`, from the batch that built it, except `area_of_effect` and `shape_max_targets`, which
+the game read before and which are not code-built stats.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| WAR-2HXB-P-4 | Fortify | `buff_lasts_until_you_move` flat 1 | 2 |
+| WAR-AXE-P-6 | Battle Rage | `buff_press_again_blow_percent_per_second` flat 25 | 2 |
+| WAR-AXE-M-4 | Headlong Charge | `knockback_throws_into_others_percent` flat 50 | 3 |
+| WAR-XB-P-4 | Suppressing Fire | `ground_sweeps_forward_metres` flat 8 | 3 |
+| WAR-XB-M-1 | Grapple | `movement_hauls_the_enemy_in` flat 1 | 3 |
+| WAR-DAG-M-6 | Vanishing Trap | `movement_traps_beside_passed_enemies` flat 4 | 1 |
+| WAR-FST-P-1 | Iron Skin | `buff_stagger_shockwave_metres` flat 4 | 2 |
+| WAR-FST-M-3 | Bull Rush | `charge_rebounds_metres` flat 5 | 2 |
+| WAR-GAX-H-1 | Sundering Arc | `strike_recalls_the_thrown_axe_metres` flat 12 | 2 |
+| WAR-GAX-M-1 | Savage Leap | `movement_leap_chain_reach_metres` flat 8; `movement_leap_chain_leaps` flat 2 | 1 |
+| WAR-GAX-U-5 | Annihilator | `strike_final_hit_reaches_struck_metres` flat 10 | 3 |
+| WAR-SHD-P-2 | Braced Guard | `buff_store_spread_over_hits` flat 3 | 3 |
+| WAR-SPR-M-3 | Cavalry Charge | `shape_max_targets` flat 2 | 2 |
+| WAR-SPR-U-6 | Iron Fortress | `deployable_press_again_recalls` flat 1 | 2 |
+| WAR-SW-U-1 | Bladestorm | `strike_throws_beyond_reach_metres` flat 10 | 1 |
+| WAR-WHP-P-3 | Entangle | `debuff_ties_to_nearest_metres` flat 6 | 1 |
+| DTH-ALL-A-4 | Pall of Ending | `aura_stands_around_permanent_minion` flat 1; `area_of_effect` increased 30-50 | 2 |
+| DTH-XB-S-2 | Effigy | `deployable_shoots_weapon_percent` flat 40-60 | 2 |
+| DTH-FST-P-3 | Hemlock | `buff_set_on_enemy_within_metres` flat 8 | 2 |
+| DTH-GAX-S-3 | Shallow Graves | `summon_rises_at_enemies_pin_seconds` flat 1 | 2 |
+| DTH-GS-P-6 | Grave Muster | `aura_becomes_one_call` flat 1 | 3 |
+| DTH-GS-S-5 | Wailing Host | `summon_passes_through_enemies` flat 1 | 3 |
+| DTH-GS-U-4 | Barrow Guard | `summon_charges_farthest_within_metres` flat 12 | 3 |
+| DTH-STF-S-6 | Grave Mouth | `summon_released_by_your_hits` flat 1 | 2 |
+| DTH-STF-U-4 | Bone Choir | `summon_joined_by_a_line_cripple_percent` flat 40 | 2 |
+| DTH-SW-S-2 | Death Warrant | `debuff_signed_on_within_metres` flat 4; `shape_max_targets` flat 3 | 2 |
+| DTH-SW-U-4 | Danse Macabre | `movement_arrival_brings_a_minion` flat 1 | 2 |
+| DTH-WHP-P-6 | Death Grip | `blows_throw_instead_of_drag_metres` flat 1; `thrown_into_wall_damage_percent` flat 100 | 3 |
+| DEM-AXE-P-6 | Butcher's Heat | `kill_drops_a_cut_seconds` flat 5 | 3 |
+| DEM-STF-P-1 | Quarry | `quarry_brings_commanded` flat 1 | 2 |
+| DEM-SW-U-5 | Extinction | `consumed_into_one_enemy` flat 1 | 2 |
+| DEM-HAM-H-1 | Molten Crush | `knockback_throws_into_others_percent` flat 50 | 1 |
+| DEM-WHP-P-6 | Coil of Embers | `buff_catches_projectiles_metres` flat 3 | 2 |
+
+**Each row has an Unreal test that gives the player its stat with the row's own scope tags** and checks the effect on
+the skill the row names, from the batch that built it, with one exception, now closed: **Pall of Ending's width**
+(`area_of_effect` increased 30-50, scoped `Element.Death, Slot.Aura`). The building batch tested the minion half of the
+row, not the width. Ruled by the coordinating session on 2026-12-19: "A code path is not evidence. Add one Unreal test
+in this change." `Cataclysm.WarDeathDeliveryTwo.PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`
+gives the player the width at 50 (the top of the range), through the stat inputs, scoped as the row is, and uses the
+real Pall of Ending in four lanes:
+
+| Lane | Rows | Asserts |
+|---|---|---|
+| 0 | width only | the ring stands around the user and is 15 m; an enemy 12 m from the user is weakened; a permanent minion 12 m from the user carries the ring's More |
+| 1 | both halves | the ring stands around the user's permanent minion and is 15 m; an enemy 12 m from that minion is weakened; a second permanent minion 12 m from it carries the More, and so does the user, 12 m from it |
+| 2 | CONTROL, minion half only | around the minion and 10 m; nobody 12 m from it is weakened or carries the More, the user neither |
+| 3 | CONTROL, no row | 10 m; neither the enemy nor the minion 12 m away |
+
+In every lane an enemy 18 m away is not weakened. One guard proof is registered for the window: in `Pulse()`, the
+radius `ScaledRadiusCm()` becomes `Params.RadiusCm`; predicted to fail this test alone, on the two "weakens the enemy
+12 m" checks. **Not covered by a proof**: the ring's two other radius readings, where allies inside it carry
+its More (`HelpAlliesInside`, around the ring's centre, and the user's distance when the ring stands around a
+minion), are checked by the test's direct radius assertions only (accepted by the coordinating session).
+
+**Follow-on edits**, as batch 9's change made them:
+- `tools/tests/test_apply_code_built_rows_batch10.py` (new): batch 9's test, with all 37 effect rows written out,
+  the 33 weights, and the 33 scope checks.
+- `tools/tests/test_apply_code_built_rows_batch9.py` keeps only its four tests that need no copy of the workbook, as
+  batch 8's did; only the newest script keeps its workbook round trip.
+- `tools/tests/enchantment_scripts_in_order.py` (batch 10 appended) and `tools/tests/enchantment_row_names.txt`
+  (33 names appended).
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: nine yes/no stats join `FLAG_STATS`; Cavalry Charge
+  and Death Warrant join `BASE_PLUS_SINGLE_VALUES`, because their sentences state the total targets (1 + the row's 2
+  or 3), as Bolt Trap's does; "wider" joins the words that mark an increase, for Pall of Ending; the pins move,
+  effect rows 951 to 988, enchantments 757 to 790, stated ranges 440 to 442 (Pall's "30%-50%" and Effigy's "40%-60%").
+- `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp`: its own count of the stated ranges, 440 to 442, for
+  the same two; `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` reads it. The dry run missed it,
+  because no Python test reads that count; found before the window by searching the C++ tests for 440.
+- `docs/README.md`: Enchantments 557 to 590, Enchantment Effects 951 to 988.
+- `docs/Skill_Enchantments.md`: the 33 Status cells now say "BUILT 2026-12-19 as `<stat>` ... (the code <date>); its
+  workbook row was written 2026-12-19 by `tools/apply_code_built_rows_batch10_2026_12_19.py`". Cavalry Charge's,
+  which named no code date, says "BUILT 2026-12-19: its workbook row was written by ...".
+- `tools/tests/test_death_delivery_batch_3.py` and `_4.py` asserted the "CODE BUILT 2026-12-19 as" wording; each now
+  accepts that or the BUILT wording above.
+
+**Unreal work the write needs**, in the window: the editor step for `DT_EnchantmentEffects` and
+`DT_EnchantmentsPositive`; the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` re-recorded from a run, since
+33 more enchantments change what a seed draws; and the learned count in `CataclysmLearnedEnchantmentsTests.cpp`, 514,
+moved to what the run measured, 547 (514 + 33).
+
+**Sources.** No new mechanic and no new figure: the research for each row is in its batch's entry.
+
+**The window**, at `C:/b10` (0 LFS pointer files), on `70591a431` (development `fe8d283b0` merged in), under the
+coordinating session's lock grant of 2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` |
+| Editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | changed exactly `DT_EnchantmentEffects` (951 to 988 rows), `DT_EnchantmentsPositive` (556 to 589 rows) and `datatable_asset_sources.json`; `test_datatable_assets_are_current.py` then `18 passed`. Committed as `b06e19434` |
+| Narrow run 1, `Cataclysm.WarDeathDeliveryTwo.+Cataclysm.SkillEnchantmentRoll.+Cataclysm.LearnedEnchantments.+Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced+Cataclysm.Data.` | `38 tests performed, 36 succeeded, 2 failed: TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked, WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`, the two predicted. The new test and the stated-ranges test at 442 passed |
+| Recorded from run 1 | twelve golden pairs, 7, 11, 14, 15, 19, 20, 22, 26, 30, 31, 34 and 35, set to what the run drew (ten changed their positive only; 34 and 35 their negative too; the three chests unchanged), and the learned count, measured at 547. Committed as `4df6c556a` |
+| Narrow run 2, the same prefix, after a rebuild (`5 actions, 2 files compiled`) | `38 tests performed, 38 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole run | `8040 tests performed, 8040 succeeded, 0 failed`; `Test saves: 1465 written and deleted, 0 left behind`. Predicted 8040: 8034 measured on development `86b0bed07` by the tier 2 window, War batch 5's 5 (#3453), this branch's 1. 104 skipped part of what they check, for want of the Paragon art in a worktree |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.WarDeathDeliveryTwo.`: in `Pulse()` the radius `ScaledRadiusCm()` becomes `Params.RadiusCm` | `PROVED`: with the break in, 6 performed, 1 failed, exactly the predicted `PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`, on exactly the predicted "IT WEAKENS THE ENEMY 12 M FROM THE USER" and "IT WEAKENS THE ENEMY 12 M FROM M"; restored, 6 of 6 |
+
+**Not proved.**
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The ring's two other radius readings**, where allies inside it carry its More, are checked by the width test's
+  direct assertions and not by a guard proof (accepted by the coordinating session).
+
+---
+
+## 2026-12-19 — Tier 2's enemies hit about a fifteenth as hard, so the character that just beat tier 1's Cataclysm boss is not wrecked on entering tier 2; tiers 3 to 8 were fitted and not adopted
+
+### SAID FIRST
+
+- **Every figure here comes from the simulation, and nobody has played it.** Its model leaves out the player's damage
+  growing with level (except through the gate's multiples below), dodging, boss phases, adds, and the player's minions.
+- **Tier 2's enemy damage falls by about fifteen times**, the damage scale from 0.314 to 0.0208. **Tier 2's enemy
+  health does not move**: its factor stays 1.16. The owner asked that enemy health "can probably scale a little more as
+  long as they aren't hitting you so hard". The damage fit took the deaths to just under the target first, so the
+  health raise had only the gap between the fitted rate and 0.13, and no raise fitted in it. The coordinating session
+  ruled that the health raise is tuned after the owner plays tier 2.
+- **THE FIRST RUN OF THE FIT HAD A FAULT, and its tier 2 figures were replaced before anything shipped.** Its gate
+  character took the larger of its dropped gear and the boss's need for damage, but the larger of x1.00 and the boss's
+  need for health. That left the dropped gear's health out: at tier 2 it walked with health ×1.37 (646) where its gear
+  gives ×1.44 (677), and at tiers 3 to 8 with ×1.00 to ×1.26 where its gear gives ×1.34 to ×1.37. The first run gave
+  tier 2 a scale of 0.0194 and a health factor of 1.173. Re-fitted with the gate corrected, tier 2 is 0.0208 and 1.16,
+  with 0.118 deaths per dungeon. The tiers 3 to 8 figures below come from the first run, with the fault in them, and
+  are lower than a corrected run would give. The fault was found by reading the owner's log (below).
+- **Tiers 3 to 8 were fitted the same way and are NOT adopted.** Their damage scales, 0.0111 down to 0.0036, would break
+  three figures the design document derives from tier 8's scale of 1.00:
+  - an Elite Brute kills the reference character in 11 hits (why its slam does not stun);
+  - a Herald Abyssal Warden kills it in 5 (where its 12-second cooldown comes from);
+  - the Gatekeeper kills it in 2.
+  At 0.0036 the Gatekeeper would need about 550. The fit's gate character, with dropped gear only, is far weaker than
+  the reference character those figures were fitted to (the table below). Which of the two tiers 3 to 8 should be
+  fitted to is the open question at the end.
+- **The Corrupted Stalker's tier 2 damage multiplier is re-fitted**, from 1.00 to 0.07, by the rule it was fitted by: as
+  dangerous as the Boss on the same floor. Without the re-fit, a Stalker at tier 2 would hit fifteen times harder than
+  that Boss.
+- **The noise.** Each death rate comes from 103 to 127 dungeons, so it is good to about 0.03 either way. The scale was
+  bisected to about 2%, with every step walking the same dungeons.
+
+### What the owner said
+
+The project owner, 2026-12-19: "Let's fix the difficulty curve through all tiers. Enemy health can probably scale a
+little more as long as they aren't hitting you so hard. This should be the priority right now along with minion
+affixes", and "The goal is that a player knows that they're ready for the next tier if they're able to clear the
+cataclysm boss on the previous tier. So clearing the cataclysm boss and moving to the next tier shouldn't result in them
+getting wrecked every dungeon."
+
+### What was ruled
+
+The coordinating session ruled under the owner's delegation, on 2026-12-19:
+
+- **The target.** The character that just beats tier N-1's arena boss dies in at most 0.13 of tier N's opening dungeons.
+  That is the rate the same character dies at in tier 1's last surge. The fresh character's 0.74 in tier 1's first surge
+  was measured too, and kept only as a comparison.
+- **The gate character.** It is at the level a tier N-1 campaign enters its last surge at (18 for tier 1) and wears that
+  tier's dropped gear. Then its health and its damage are each the larger of the gear's multiple and what the arena
+  boss needs. For health, the boss needs its biggest critical blow (1200% at a 250% critical) to land at most 85% of
+  the pool. For damage, it needs the boss's plain health killed in 304 seconds, the length of the owner's logged
+  fight. "Dropped gear or what the boss needs, whichever is larger, for health as for damage" is the coordinating
+  session's restatement after the fault above.
+- **The Herald and Legendary cut stays a half at tier 2.** From tier 3 it could rise toward one, only as the fit
+  allowed, and never fall. The coordinating session's reason for keeping a half: a higher cut makes Commons weaker so
+  that Heralds and Legendaries can hit harder, and Heralds are what the owner reported killing minions.
+- **Then the health factor is raised as far as 0.13 still holds**, and the arena boss's two multiples hold tier 1's
+  ratios to the tier's own Common Imp on the boss floor.
+- **Not moved:** tier 1, the damage factor table, the Cataclysm boss damage cut, the rarity ladder, spawns, armour,
+  experience, drops, minion stats and the floor strength curve.
+- **Option (B) of three: tier 2 alone.** The other two were all of tiers 2 to 8 with the design's tier 8 figures
+  rewritten, and a re-fit against a character with crafted gear, which needs a model of crafted gear that does not exist.
+
+### What changed
+
+| What | Before | After | Where |
+|---|---|---|---|
+| Tier 2's damage scale, every ring | 0.314 (the line from 0.20) | **0.0208** | `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER`, `UCataclysmEnemyScore::DamageScaleAtSecondTier` |
+| Tier 2's Herald and Legendary cut | 1.00 | **0.50** | `HERALD_AND_LEGENDARY_CUT_BY_TIER`, `HeraldAndLegendaryCutByTier` |
+| Tier 2's arena boss health multiple | 5 | **1.89** | `CataclysmArenaBossHealthMultiplierByTier` |
+| Tier 2's arena boss damage multiple | 1 | **0.0699** | `CataclysmArenaBossDamageMultiplierByTier` |
+| The Corrupted Stalker's tier 2 damage multiplier | 1.00 | **0.07** | `fight.DAMAGE_MULTIPLIERS`, `CorruptedStalkerDamageMultipliers` |
+
+- **Tier 2's health factor stays 1.16**, and the comment beside it says so.
+- **The Stalker re-fit.** `fight.fitted_to_the_game(2)` gives damage ×0.9952 before and ×0.0659 after (0.06586,
+  recomputed at the shipped 0.0208), rounded to two decimals as the table's other figures are: 0.07. Its health
+  multiplier stays 0.38 (0.3761), as tier 2's health factor did not move.
+- **Rounding.** The fit gave the scale 0.020751 and the arena multiples 1.8918 and 0.069872, kept to three significant
+  figures. The arena multiples do not depend on the scale, because the boss and the Imp they are measured against both
+  take it: the first run gave the same two.
+- **The design document** says 1.89 and 0.0699 in its arena paragraph.
+
+### How it was measured
+
+The measurement is `tools/analyse_tier_curve.py`, with the dropped gear from `tools/dropped_gear_model.py`.
+
+**The method.**
+- The gate character walks the opening dungeons with the pack fight of
+  `tools/tests/test_the_starting_character_survives_a_pack.py` under its corrected rules. The opening dungeons are the first
+  five ordinary clears of every policy's tier N campaign, seeds 0 to 2.
+- For each tier, the damage scale is bisected for the largest scale at which the deaths per dungeon stay at or under
+  0.13. Then the health factor is raised as far as that still holds.
+- The pack fight's walk now takes the tier. It was tier 1 only, and is the same on 604 tier 1 walks before and after.
+
+**The dropped gear** is the median of 20,000 random loadouts from the simulation's item roll (`loot.roll_item`): one drop
+in every place except the weapon, where the starting Greataxe is kept. It counts health and attack damage only, not
+armour, resistances, energy shield or evasion. It is a rebuild of the 2026-12-16 script, which copied the game's drop
+roll by hand and had stopped matching `loot.rarity_distribution` once rarity was uncapped. Against that script's
+figures it gives health ×2.297 against 2.306 at level 1, ×1.553 against 1.557 at level 12, and hit ×1.428 against 1.424.
+
+**The fit, every tier.** Only tier 2 is adopted. "Today" is the scale before this change. Tier 2's row is the
+corrected re-fit; the first run gave it 0.0194, 1.173 (×1.01) and 0.118. Tiers 3 to 8 are the first run, with the fault.
+
+| Tier | Cut | Scale (today) | Health factor (raise) | Deaths per dungeon, dungeons | Arena health / damage | Tier ends at level |
+|---|---|---|---|---|---|---|
+| **2** | 0.5 | **0.0208** (0.314) | **1.16** (×1.00) | 0.118, 127 | 1.89 / 0.0699 | 31 |
+| 3 | 0.5 | 0.0111 (0.429) | 1.294 (×1.01) | 0.118, 110 | 1.97 / 0.0700 | 43 |
+| 4 | 0.5 | 0.0102 (0.543) | 1.290 (×1.00) | 0.125, 120 | 2.02 / 0.0697 | 52 |
+| 5 | 0.5 | 0.0073 (0.657) | 1.413 (×1.08) | 0.126, 103 | 2.05 / 0.0683 | 59 |
+| 6 | 0.5 | 0.0051 (0.771) | 1.420 (×1.00) | 0.123, 114 | 2.08 / 0.0669 | 65 |
+| 7 | 0.5 | 0.0047 (0.886) | 1.420 (×1.00) | 0.125, 104 | 2.11 / 0.0657 | 71 |
+| 8 | 0.5 | 0.0036 (1.000) | 1.520 (×1.06) | 0.126, 119 | 2.12 / 0.0641 | 75 |
+
+Points about that table:
+- **The cut stayed a half everywhere, and a higher cut was only tried at tier 4.** The script stops raising the cut once
+  the fitted damage per score point falls below the previous tier's. At tiers 3, 5, 6, 7 and 8 it had already fallen at
+  a half. At tier 4 a cut of 0.625 also met 0.13, but at a scale 34% lower (0.0067).
+- **Damage per score point (the scale times the damage factor) falls from tier to tier at the target**: 0.0382 at tier
+  2 (0.0357 in the first run), then 0.0280, 0.0300, 0.0266, 0.0242, 0.0239 and 0.0209 at tier 8. Enemy hits still rise, because enemy scores rise.
+  A per-score curve that rises cannot meet 0.13 in this model.
+- **Tier 4's health factor comes out 0.3% under tier 3's.** Had it been adopted, it would have been held at tier 3's.
+
+**The gate**, the character that just beat tier N-1's boss. "Walked" is the health the first run gave it; "corrected"
+is the larger of its gear and the boss's need, which the re-fit used at tier 2.
+
+| Tier | Gate level | Tier N-1 boss: health, plain hit | Dropped gear: health / hit | Health the boss needs × | Health walked → corrected | Gate damage × |
+|---|---|---|---|---|---|---|
+| 2 | 18 | 73,285, 21.1 | 1.44 / 1.43 | 1.37 | 646 → 677 | 6.03 |
+| 3 | 31 | 158,446, 19.8 | 1.36 / 1.50 | 1.00 | 730 → 994 | 12.29 |
+| 4 | 43 | 274,016, 24.4 | 1.34 / 1.58 | 1.00 | 970 → 1,303 | 21.57 |
+| 5 | 52 | 383,750, 36.6 | 1.34 / 1.65 | 1.00 | 1,150 → 1,541 | 30.73 |
+| 6 | 59 | 557,690, 43.0 | 1.35 / 1.70 | 1.05 | 1,353 → 1,740 | 45.68 |
+| 7 | 65 | 715,700, 50.1 | 1.36 / 1.74 | 1.12 | 1,577 → 1,912 | 59.96 |
+| 8 | 71 | 885,823, 61.1 | 1.37 / 1.79 | 1.26 | 1,925 → 2,092 | 75.96 |
+
+**The damage multiple rises from ×6 to ×76.** The gate character's damage, with dropped gear and the class line alone,
+grows far more slowly than the bosses' health. That multiple is the model standing in for the player's damage growth,
+which it does not model.
+
+**The gate against the reference character**, the character the design's tier figures were fitted to:
+
+| Tier | Reference: level, health + energy shield, armour | Gate, corrected: level, health, share of a hit taken |
+|---|---|---|
+| 2 | 25, 3,364, 2,781 | 18, 677, 0.91 |
+| 5 | 62, 10,212, 6,859 | 52, 1,541, 0.90 |
+| 8 | 100, 20,310, 12,550 | 71, 2,092, 0.90 |
+
+**The summoned Imp.** This is the Imp's health at the gate level over the mean Common or Herald hit, critical strikes
+included, across the Demonic and Death kinds on floor 1 of an 11-floor Outpost. Tier 2 is the re-fit; the first run
+gave 204.4 / 121.1.
+
+| Tier | Imp level, health | Fitted: Common / Herald hits to kill | Today's figures: Common / Herald hits to kill |
+|---|---|---|---|
+| **2** | 18, 1,820 | **191.2 / 113.2** | 12.6 / 3.7 |
+| 3 | 31, 2,990 | 191.3 / 123.3 | 5.0 / 1.6 |
+| 4 | 43, 4,070 | 142.7 / 95.7 | 2.7 / 0.9 |
+| 5 | 52, 4,880 | 133.2 / 90.6 | 1.5 / 0.5 |
+| 6 | 59, 5,510 | 120.4 / 82.8 | 0.8 / 0.3 |
+| 7 | 65, 6,050 | 101.4 / 70.5 | 0.5 / 0.2 |
+| 8 | 71, 6,590 | 101.2 / 70.6 | 0.4 / 0.1 |
+
+**Why a whole Herald and Legendary cut of one was not kept at tier 2.** One floor from full health: tier 1's last
+floor lost 0.08 of its floors, and tier 2's first floor at a scale of 0.05 lost these:
+
+| Cut at tier 2 | One | 0.75 | A half |
+|---|---|---|---|
+| Lost of tier 2's first floors | 0.80 | 0.39 | 0.03 |
+
+The 0.75 that had been planned for tier 2 was replaced by a half on this measurement. Over whole dungeons at a cut of
+0.75, a scale of 0.02 still lost 0.72 of them. **What killed the gate at tier 2 is the step itself**: a floor 1 creature
+at tier 2 has about 11 to 15 times its tier 1 health and hits 18 to 24 times as hard at the same scale. Taking each
+fight rule out in turn, at a scale of 0.05, only removing the mix of creature kinds took the losses from 30 of 30 to 0.
+
+### The genre
+
+Shipped games raise monster life faster than monster damage as difficulty rises, by a percentage per step.
+- **Path of Exile** (poedb.tw, "Monster level"): base life from level 68 to 83 is 5,642 to 15,149, ×2.685. Base damage
+  is 374.0 to 783.0, ×2.094. The map bonus adds life "+5%" at tier 1 and "+109%" at tier 16, and damage "+0%" and
+  "+15%". The page does not say how that bonus combines with the base.
+- **Diablo 4** (maxroll.gg, "Difficulty Overview", which calls them "the rough Pit scaling factors", each tier
+  multiplying the last): Pits 4 to 10 raise damage 17.4% and health 26.5% a tier; Pits 11 to 110 raise damage 4.74% and
+  health 17%.
+- **Last Epoch** (maxroll.gg, the Monolith beginner guide): corruption raises enemy health and damage together, and the
+  increase per point "is effectively linear". No per-point figure is given.
+
+The research settles the shape: health rises faster than damage. It does not settle the size of the step from one tier
+to the next. That is specific to this game, and the fit above is what answered it, at tier 2 only. **Correction to the
+plan's research:** the plan called Maxroll's Diablo 4 figures "estimates"; the page calls them "rough" factors and its
+changelog "known".
+
+### The owner's character, and the open question for tiers 3 to 8
+
+The coordinating session asked for the owner's character from the packaged game, read only. A copy of
+`Saved/Logs/Cataclysm.log` was read; the game was not running. Times are as the log writes them.
+- **What the log gives.**
+  - 19:07 to 19:12: at level 14 with 531 maximum health, the character lost tier 1's Death boss ("Run lost on day 1 at
+    tier 1").
+  - A new tier 1 run. 21:11 to 21:13: **it beat tier 1's Death boss at level 18 with 820 maximum health**, "Run won on
+    day 304 at tier 1". Level 18 is the fit's gate level. The corrected gate walks with 677 health, so the gate is a
+    little weaker than the owner's real character, which is the safe side.
+  - Tier 2: three deaths, at 840, 1,072 and 1,148 maximum health. Its energy shield held at least 244: it held 244 at
+    full health at the 21:29 death.
+- **What the log does not give.** Maximum energy shield, armour, resistances and power score are not in the log. The
+  character save holds the items as JSON, not the stats computed from them, so working them out would need the game's
+  stat pipeline run on those items. That was not done.
+- **The three deaths at tier 2.**
+  - 21:29, level 19: a Legendary Wraith's critical melee blow of 1,084, against 840 health and 244 energy shield.
+  - 22:08, level 20: a Herald Centurion's Artillery Barrage shell of 905.
+  - 22:12, level 20: a Legendary Imp's blow of 29, after health had fallen to 29.
+  
+  Two of the three are a single Legendary or Herald blow. This change halves those blows on top of cutting the damage
+  scale.
+- **Where it stands.** It beat tier 1's boss with 820 health against the corrected gate's 677. At its last tier 2 death,
+  its health of 1,148 was far below the tier 2 reference character's 3,364 health and energy shield.
+
+**THE OPEN QUESTION FOR TIERS 3 TO 8:** fit them to the dropped-gear gate character, and rewrite the design's three tier 8
+figures, or to a character nearer the reference, which needs a model of crafted gear? The owner's play of tier 2, and
+what their character's armour and resistances turn out to be, decide it.
+
+### Evidence
+
+- **`tools/tests/test_the_second_tier_curve.py`**, new.
+  - It holds the tier 2 damage scale equal in the simulation and the game, and the health factor and cut to the ruling.
+  - **The guard.** The corrected gate character, level 18 with health ×1.44 and damage ×6.03, wins the first floor of
+    all 90 of tier 2's opening dungeons on seeds 0 and 1. The median lowest health on a floor was 82% when measured,
+    and 50% with 3 floors lost at a scale of 0.05. The test requires at least 70%.
+  - **The control.** The old tier 2 figures lose all 90 of those floors, and the test requires at least 80.
+- Updated: `sim/tests/test_creature_strength.py`, `tools/tests/test_the_herald_and_legendary_cut.py` and
+  `tools/tests/test_psyker_matches_the_design.py`. The last reads the arena multiples out of the design document.
+- **Not yet run:** the whole Python suite, the Unreal build and the Unreal tests.
+
+### Not proved
+
+- Nobody has played tier 2 with these figures.
+- Tiers 3 to 8 keep the old figures, which the fit says lose most of their opening dungeons to the gate character. The
+  step from tier 2 to tier 3 is now larger than before.
+- The owner's armour, resistances, maximum energy shield and power score are not known.
+- Trap, hazard and other damage that does not come from a creature's score is not scaled by this change.
+
+---
+
+## 2026-12-19 — War skill enchantments, the fifth delivery batch: Whirlwind of Steel is left as a storm where it is cast, every melee hit during Unchained Fury chains to one more enemy, War Shout is planted as a banner, Blood and Iron strikes the most armoured enemy inside, and Shield Wall bends into a half ring; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **The first build failed**, at a4fc88559, on a mistake in this batch's own test file: line 418 of
+  `CataclysmWarDeliveryFiveTests.cpp` named the slot `ECataclysmAbilitySlot::Basic`, which does not exist (it is
+  `BasicAttack`), and the compiler stopped with C2838 and C2065. Fixed by that one name at cddee1d10; every run below
+  is at cddee1d10. The coordinating session accepted the change.
+- **Nobody has played it.**
+- **Flaying Lash's WAR-WHP-H-1 is now locked out**, as a War repeat of Unchained Fury's row: both carry a War user's
+  hit on to nearby enemies.
+- **Fortress's walking row (WAR-SHD-U-4) is not a repeat of Fortify's (WAR-2HXB-P-4)**, found by the coordinating
+  session on 2026-12-19: one lets Fortress's user walk at half speed for less protection, the other ends Fortify when
+  its user moves. Both stay open.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fifth batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 to keep building the skill enchantments. The coordinating session approved
+all five rows on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row by hand as a Flat
+Enchantment modifier whose required tags are the skill's weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-WHP-U-6 | Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile | `strike_spin_left_where_cast` | 1 | `Item.Weapon.Whip, Element.War, Slot.Ultimate` | 2 |
+| WAR-FST-U-1 | During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | `buff_melee_hits_chain_metres` | 4 | `Item.Weapon.Fist, Element.War, Slot.Ultimate` | 2 |
+| WAR-GS-P-2 | Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | `buff_planted_as_banner_metres` | 6 | `Item.Weapon.Greatsword, Element.War, Slot.Support` | 2 |
+| WAR-ALL-A-2 | Every 2 seconds Blood and Iron strikes the enemy inside it with the most armour for 40% weapon damage with 100% bleed chance | `aura_strikes_most_armoured_percent` | 40 | `Element.War, Slot.Aura` | 3 |
+| WAR-SHD-S-3 | Your Shield Wall is 8 meters long and bends around you in a half circle | `wall_bends_into_half_ring_metres` | 8 | `Item.Weapon.Shield, Element.War, Slot.Special` | 3 |
+
+All five stats are new. `strike_spin_left_where_cast` is a yes when above nought; the other four add.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Whirlwind of Steel's storm (WAR-WHP-U-6).** At the press the spin's point is fixed where the use is cast, and each
+  lash for its 4 seconds is the skill's own swing centred there, at its own 7 metres, so every other row the skill
+  wears reaches every lash (ruled). Once the first swing has landed the user is let go: the run no longer keeps the
+  user's other skills waiting, the skill-use slow is let go, and a hit the user takes no longer cuts the spin short,
+  as it does not cut short a ring already rolling out. A lash reaches each enemy's centre, not its near edge, since it
+  is not swung from the user's body. The cooldown starts at the cast, as every strike's does (ruled).
+- **Unchained Fury's chain (WAR-FST-U-1).** While the buff runs, every melee hit the wearer lands also strikes the
+  nearest other living enemy within 4 metres of the enemy struck, once, for 50% of the hit as it was dealt: the figure
+  the blow was sent at, Unchained Fury's own health bonus included, before the struck enemy's defences; the second
+  enemy's own defences then apply (ruled). A hit that counts is the one Flurry of the Dead's filter takes: landed, not
+  a tick, not a returned blow, not a row's answer to an event, and so on; and not a use a minion cast in the player's
+  name. An enemy the same blow struck is skipped unless the skill can shotgun, as Martyr's Ember's spend skips it. A
+  chained hit never chains (ruled). The same delivery as Martyr's Ember's (DEM-FST-P-3) in another element, which
+  option B allows (ruled).
+- **War Shout's banner (WAR-GS-P-2).** The banner stands where the use is cast for as long as the shout runs, and its
+  6 metre reach is drawn on the floor as a ring in War's colour; no new art was made (ruled: a placeholder banner or a
+  ring, whichever already exists). At the cast and every 0.25 seconds after, measured from the banner: the caster holds
+  the shout's grants while inside and not while outside; each ally inside, minions included, holds the whole bonus, not
+  the row's half, and gives it back on leaving or dying (ruled: full bonus inside, none outside, re-checked as they
+  move). The row's own 10 metres round the caster is not used while the banner stands. The reach is not widened by area
+  of effect, as the row's own ally radius is not (judgement).
+- **Blood and Iron's strike (WAR-ALL-A-2).** Every 2 seconds from the switching on, the living enemy inside the aura's
+  ring with the most armour is struck once for 40% of weapon damage, raised by a row making auras more effective as the
+  pulse's damage is (judgement), with bleed at 100% chance. Armour is compared as the enemy has it at that moment: its
+  armour, times what an ally's buff laid on it, less the share removed from it, the aura's own 10% included (ruled). A
+  tie goes to the enemy nearest the ring's centre; with no enemy inside, nothing happens (ruled). **Issue #2875
+  requires** that an aura deal damage only when its row states it: its pulse is still dealt, at nought, so what it
+  carries still applies. Blood and Iron's row states no damage, so its pulse stays at nought, and this strike's 40% is
+  the stated damage of the row that adds it.
+- **Shield Wall's half ring (WAR-SHD-S-3).** The wall stands as half a ring round the caster, 8 metres along its bend,
+  so its radius is 8/pi metres, about 2.55; it faces the aim and is open behind, built of eight of a whole ring's
+  sixteen pieces. It lets nobody through, its raiser included, and cuts the navigation mesh, as Shield Wall's line does
+  (judgement: it is open behind, so nobody is shut in). It shelters whoever stands inside the bend from a blow whose line
+  leaves the circle through the bend (judgement: "behind it" for a bent wall is inside its bend). Its length is not
+  widened by area of effect, as a wall's length never is. Iron Fortress's row (WAR-SPR-U-2) now raises ballistas only,
+  so the two no longer conflict (ruled).
+
+**The research.**
+
+- **War Shout.** Path of Exile's War Banner and Dread Banner, read on `poedb.tw/us/War_Banner` and
+  `poedb.tw/us/Dread_Banner` on 2026-12-19 (both pages answered). Each places a banner with an aura of its own: "Base
+  duration is 10 seconds" and a base radius of 2.4 metres; the banner ends early if its user leaves the aura or uses
+  the skill again. The pages' community notes say players and monsters must be inside the banner's radius to be
+  affected; War Banner grants accuracy and more physical melee damage to its user and allies, Dread Banner block chance
+  and life on block. Dread Banner's community note describes version 3.5.0 while its gem text is 3.25.0's, so the note
+  is out of date. It settles that a buff planted at a point and reaching only those inside it is a shipped shape; the
+  6 metres, the whole bonus and the quarter-second check are this game's.
+- **Unchained Fury.** The pool names Path of Exile's Mjolnir, "Skills Chain +1 times", as its source; it was not
+  re-read for this entry.
+- **Whirlwind of Steel, Blood and Iron and Shield Wall.** No shipped precedent was looked for; the pool marks the
+  first after Torchlight Infinite's Freezing Point and the other two "Original".
+
+**The tests,** in `CataclysmWarDeliveryFiveTests.cpp` under `Cataclysm.WarDeliveryFive.`, one per row, each with a
+control lane that has no row:
+
+- Whirlwind of Steel: the user is moved 30 metres after the first swing; with the row the enemy at the cast point
+  keeps losing health and the enemy where the user went loses none, the spin has let its user go and a hit no longer
+  cuts it short; the control does the opposite. The cooldown is the same in both after the first swing.
+- Unchained Fury: one enemy punched chains half the hit onto the enemy 3 metres from it and not onto one 5 metres
+  away; two enemies punched by one blow do not chain onto each other; the control chains nothing.
+- War Shout: the ally inside the banner holds the whole 15% more armour and the one outside nothing; an ally walking
+  in takes it, one walking out gives it back, the caster walking out loses its own line and walking back regains it;
+  at the end the ring is gone. The control gives both allies within 10 metres half.
+- Blood and Iron: at 2 seconds the enemy inside with 2000 armour is struck and bleeds, not the one with 1000 nor the
+  one outside with 5000, and its armour reads 1800 after the aura's 10%; a second strike at 4 seconds; a tie goes to
+  the nearer; with nobody inside, no strike; the control strikes nothing and its pulse deals nothing.
+- Shield Wall: the bent wall's radius is 8/pi metres, on half the circle, eight pieces, round the user; it lets nobody
+  through; the user inside is sheltered 50% from in front and in front aside and not from behind. The control's wall
+  along a line shelters from in front and not from behind.
+
+The five new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
+probes, `CODE_BUILT_STATS` and the stat lookup inventory.
+
+**What the runs printed**, at cddee1d10, 2026-12-19:
+
+- **Build:** "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.64.cpp", after the failed first build.
+- **Narrow run**, `Cataclysm.WarDeliveryFive.` and `Cataclysm.StatExemption.` in one editor start: "Tests: 42 tests
+  performed, 42 succeeded, 0 failed", 5 and 37 by group; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.WarDeliveryFive."`, each failing only its own test
+  with the break in and 5 of 5 restored. The breaks, all in `CataclysmSkillTemplates.cpp`: Whirlwind of Steel not left
+  as a storm (`bLeftAsAStormThisUse = false`), failing `WhirlwindOfSteelIsLeftAsAStormWhereItIsCastAndLetsItsUserGo`;
+  Unchained Fury chaining only onto enemies the blow already struck (the `Contains` test inverted), failing
+  `UnchainedFuryChainsEachMeleeHitToTheNearestOtherEnemyWithinFourMetresForHalf`; War Shout's whole figures read at
+  50% (`AllyFiguresAt(50.0f)`), failing `WarShoutPlantsABannerWhoseWholeBonusReachesOnlyThoseWithinSixMetresAsTheyMove`.
+- **Whole Unreal run:** "Tests: 8029 tests performed, 8029 succeeded, 0 failed", as registered (the 8024 derived for Death
+  batch 4, plus these 5); 104 skipped part of what they check, the Paragon art being absent from a worktree; "Test saves: 1464
+  written and deleted, 0 left behind".
+
+---
+
 ## 2026-12-19 — Ten minion affixes: the eight other ailment chances, life regeneration every ten seconds, and damage taken reduction summed and capped at 50; placed machines regenerate
 
 ### SAID FIRST

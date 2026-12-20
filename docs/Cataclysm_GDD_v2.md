@@ -8116,9 +8116,11 @@ add are about one in fifteen of its depth.
   enters, the boss is there, and the door seals until one of them dies.
 - **The oldest Cataclysm's boss first, the newest's last (replaced by the ruling of 2026-12-06 above: any order).** The last arena holds a boss at the Cataclysm Boss rung;
   the arenas before it hold bosses at the Boss rung.
-- **Every arena's boss holds five times the health its rung gives from tier 2, and 1.75 times at tier 1**, before
-  what the player's clearing gives it (below), **and at tier 1 its attack damage is multiplied by 0.053**; from tier 2
-  its damage is not moved. The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
+- **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
+  tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
+  and 0.0699 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+  2026-12-19, made with tier 2's lower enemy damage: tier 2's arena boss holds tier 1's ratios of health and damage to
+  the tier's own Common Imp on the boss floor (`docs/DECISIONS.md`, 2026-12-19). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
   end-game character lost the Death boss fight without landing anything on its health: "Cut to x1.75 at tier 1, but
   bosses keep rolling random modifiers", and "Keep crits, and lower damage so even a critical big hit lands about
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the

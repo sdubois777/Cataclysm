@@ -253,11 +253,15 @@ def test_the_allies_figures_are_laid_at_the_cast_and_taken_back_however_the_buff
     activate = function_body(source, "void UCataclysmSelfBuffSkill::ActivateAbility(")
     assert activate.index("LayGrants();") < activate.index("HelpAlliesAtTheCast(Lasts);")
     assert "LetAlliesGo();" in function_body(source, "void UCataclysmSelfBuffSkill::EndAbility(")
+    # EACH ALLY IS HELPED BY ONE HELPER SINCE WAR SHOUT'S BANNER (WAR-GS-P-2, 2026-12-19), which helps allies as they
+    # walk in; the cast still helps every ally it finds through it.
     helping = function_body(source, "void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(")
+    assert "HelpOneAlly(Ally, Figures, Lasts);" in helping
+    one = function_body(source, "bool UCataclysmSelfBuffSkill::HelpOneAlly(")
     # THE MAXIMUM FIRST, so the raised health is not held to the old maximum (issue #1096's order).
-    assert helping.index("SetNumericAttributeBase(Maximum, Before + Added);") < helping.index(
+    assert one.index("SetNumericAttributeBase(Maximum, Before + Added);") < one.index(
         "SetNumericAttributeBase(Health, Theirs->GetNumericAttribute(Health) + Added);")
-    assert "RefusesBuffsFromAllies(Ally)" in helping and "Gadget->IsGadget()" in helping
+    assert "RefusesBuffsFromAllies(Ally)" in one and "Gadget->IsGadget()" in one
 
 
 def test_the_two_new_stack_kinds_are_read_by_the_damage_calculation():

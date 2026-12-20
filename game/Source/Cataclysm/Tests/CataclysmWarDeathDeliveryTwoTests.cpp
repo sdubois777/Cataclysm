@@ -22,6 +22,7 @@
 #include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
+#include "Items/CataclysmItem.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestWorld.h"
 
@@ -682,6 +683,155 @@ bool FCataclysmPallStandsAroundAMinionTest::RunTest(const FString&)
 			TestTrue(TEXT("and weakens the enemy beside the user"), Carries(E0, TEXT("Weaken")));
 			TestFalse(TEXT("and not the one 20 m away"), Carries(E1, TEXT("Weaken")));
 			TestTrue(TEXT("and the user carries the More"), Pall->IsHelping(User));
+		}
+		if (UCataclysmAbilitySystemComponent* System = SystemOf(User))
+		{
+			System->CancelAbilityHandle(Pall->GetCurrentAbilitySpecHandle());
+		}
+	}
+	return true;
+}
+
+// ==========================================================================
+// Pall of Ending's width: DTH-ALL-A-4, the row's second effect
+// ==========================================================================
+
+namespace CataclysmWarDeathDeliveryTwoTest
+{
+	/**
+	 * Pall of Ending's row as an item gives it: `aura_stands_around_permanent_minion` 1 when `bStands`, and
+	 * `area_of_effect` increased by `AreaIncrease` when that is above nought, both scoped as the row is (`PallRowTags`).
+	 * Area of effect is a percentage whose baseline is 100, so its line has a base of 100, as
+	 * `Cataclysm.Skills.AScopedAreaOfEffectBonusWidensOnlyTheSkillsItNames` gives it. Both lines at once, since setting
+	 * the inputs replaces what was set before.
+	 */
+	void CarryPallRows(const AActor* Who, bool bStands, float AreaIncrease)
+	{
+		UCataclysmAbilitySystemComponent* System = SystemOf(Who);
+		if (!System)
+		{
+			return;
+		}
+		const FGameplayTagContainer Scope = UCataclysmSkillShapes::TagsFromCell(PallRowTags);
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		if (bStands)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Flat;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = 1.0f;
+			Row.RequiredTags = Scope;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat));
+			Line.Base = 0.0f;
+			Line.Modifiers.Add(Row);
+		}
+		if (AreaIncrease > 0.0f)
+		{
+			FCataclysmStatModifier Row;
+			Row.Bucket = ECataclysmStatBucket::Increased;
+			Row.Source = ECataclysmModifierSource::Enchantment;
+			Row.Value = AreaIncrease;
+			Row.RequiredTags = Scope;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmItemModifiers::AreaOfEffectStat));
+			Line.Base = 100.0f;
+			Line.Modifiers.Add(Row);
+		}
+		System->SetStatInputs(MoveTemp(Inputs));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPallWidthTest,
+	"Cataclysm.WarDeathDeliveryTwo.PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The row's second effect, `area_of_effect` increased 30-50, at the top of its roll, 50: the 10 m ring is 15 m. Bodies
+ * 12 m from the ring's centre are inside it only with the row, and bodies 18 m away are outside it either way. LANE 0,
+ * the width alone: the ring stands around the user and is 15 m; the enemy 12 m from the user is weakened and the one
+ * 18 m away is not; a permanent minion 12 m from the user carries the ring's More. LANE 1, both halves of the row: the
+ * ring stands around M, the user's permanent minion 12 m away, and is 15 m; the enemy 12 m from M is weakened and the
+ * one 18 m from M is not; M2, a second permanent minion 12 m from M, carries the More, and so does the user, 12 m from
+ * M. LANE 2, CONTROL, the minion half alone, laid out as lane 1: around M and 10 m; nobody 12 m from M is weakened or
+ * carries the More, the user neither. LANE 3, CONTROL, no row, laid out as lane 0: 10 m; neither the enemy nor the minion
+ * 12 m away.
+ *
+ * THREE READINGS OF THE RADIUS, AND LANE 1 REACHES ALL THREE: the weakening is `Pulse`'s sphere around `PulseCentre`;
+ * the More is `HelpAlliesInside`'s sphere around `RingCentre`; and the user's More, with the ring around a minion, is
+ * the user's distance from `RingCentre` against the same radius.
+ */
+bool FCataclysmPallWidthTest::RunTest(const FString&)
+{
+	using namespace CataclysmWarDeathDeliveryTwoTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	constexpr float Increase = 50.0f;
+	constexpr float Inside = 12.0f * M;
+	constexpr float Outside = 18.0f * M;
+	for (int32 Lane = 0; Lane < 4; ++Lane)
+	{
+		const bool bWidth = Lane < 2;
+		const bool bStands = Lane == 1 || Lane == 2;
+		const FVector Origin(0.0f, LaneApart * Lane, 0.0f);
+		// THE RING'S CENTRE: M with the minion half of the row, the user without it. M stands 12 m from the user in
+		// every lane, so lanes 0 and 3 have a permanent minion 12 m from their ring's centre too.
+		const FVector MAt = Origin + FVector(Inside, 0.0f, 0.0f);
+		const FVector Centre = bStands ? MAt : Origin;
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmMinion* Host = PermanentMinionAt(User, MAt);
+		ACataclysmMinion* M2 = bStands ? PermanentMinionAt(User, MAt + FVector(Inside, 0.0f, 0.0f)) : nullptr;
+		ACataclysmEnemyCharacter* Near = EnemyAt(World, Centre + FVector(0.0f, Inside, 0.0f));
+		ACataclysmEnemyCharacter* Far = EnemyAt(World, Centre + FVector(0.0f, -Outside, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user, two enemies and the minions"), User && Host && Near && Far && (!bStands || M2)))
+		{
+			return false;
+		}
+		CarryPallRows(User, bStands, bWidth ? Increase : 0.0f);
+		UCataclysmAuraSkill* Pall = Grant<UCataclysmAuraSkill>(User, ECataclysmAbilitySlot::Aura, PallCell, PallTags,
+															   TEXT("Pall of Ending"), -1.0f);
+		if (!TestTrue(TEXT("set-up: Pall of Ending goes up"), Use(User, Pall)))
+		{
+			return false;
+		}
+		Pall->Pulse();
+		const float RadiusCm = Pall->ScaledRadiusCm();
+		AddInfo(FString::Printf(TEXT("PALL WIDTH lane %d: radius %.1f cm; stands around %s; weakened near %d, far %d; "
+									 "helps the user %d, the minion 12 m from the centre %d"),
+								Lane, RadiusCm, *GetNameSafe(Pall->MinionHost.Get()), Carries(Near, TEXT("Weaken")),
+								Carries(Far, TEXT("Weaken")), Pall->IsHelping(User),
+								Pall->IsHelping(bStands ? static_cast<AActor*>(M2) : Host)));
+
+		TestTrue(bStands ? TEXT("the ring stands around M") : TEXT("the ring stands around the user"),
+				 bStands ? Pall->MinionHost.Get() == Host : !Pall->MinionHost.IsValid());
+		TestFalse(TEXT("the enemy 18 m from the centre is outside the ring either way"), Carries(Far, TEXT("Weaken")));
+		if (bWidth)
+		{
+			TestEqual(TEXT("THE RING IS 15 M: THE ROW'S 50% INCREASE ON ITS 10"), RadiusCm, 1500.0f, 1.0f);
+			TestTrue(bStands ? TEXT("IT WEAKENS THE ENEMY 12 M FROM M") : TEXT("IT WEAKENS THE ENEMY 12 M FROM THE USER"),
+					 Carries(Near, TEXT("Weaken")));
+			TestTrue(bStands ? TEXT("M2, 12 M FROM M, CARRIES THE MORE")
+							 : TEXT("THE PERMANENT MINION 12 M FROM THE USER CARRIES THE MORE"),
+					 Pall->IsHelping(bStands ? static_cast<AActor*>(M2) : Host));
+			if (bStands)
+			{
+				TestTrue(TEXT("AND SO DOES THE USER, 12 M FROM M"), Pall->IsHelping(User));
+			}
+		}
+		else
+		{
+			TestEqual(TEXT("control: without the width the ring is 10 m"), RadiusCm, 1000.0f, 1.0f);
+			TestFalse(TEXT("control: the enemy 12 m from the centre is not weakened"), Carries(Near, TEXT("Weaken")));
+			TestFalse(TEXT("control: nor does the minion 12 m from the centre carry the More"),
+					  Pall->IsHelping(bStands ? static_cast<AActor*>(M2) : Host));
+			if (bStands)
+			{
+				TestFalse(TEXT("control: nor the user, 12 m from M"), Pall->IsHelping(User));
+			}
 		}
 		if (UCataclysmAbilitySystemComponent* System = SystemOf(User))
 		{

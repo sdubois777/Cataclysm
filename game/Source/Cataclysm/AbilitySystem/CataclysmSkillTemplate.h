@@ -425,6 +425,24 @@ public:
 	float WallRingCm() const;
 
 	/**
+	 * `wall_bends_into_half_ring_metres`: "Your Shield Wall is 8 meters long and bends around you in a half circle"
+	 * (Shield Wall's skill enchantment, WAR-SHD-S-3, approved by the coordinating session 2026-12-19). Flat, the wall's
+	 * length along its bend in metres, asked with the skill's tags. Above nought, `LeaveTerrainAlong` raises the wall as
+	 * half a ring round its first point, its middle toward its second, of the radius that makes the bend that long
+	 * (`ACataclysmTerrain::SpawnWallRing` with `HalfRingDegrees`), instead of a wall along a line. Shield Wall's self
+	 * buff passes the caster and a point toward its aim, so the half ring stands round the caster, facing the aim, open
+	 * behind. NOT WIDENED BY AREA OF EFFECT, as a wall's length never is. Upthrust's whole ring
+	 * (`TerrainWallRingMetresStat`) wins when a skill has both. No gameplay attribute.
+	 */
+	static const TCHAR* WallBendsIntoHalfRingMetresStat;
+
+	/** How much of the circle a bent wall stands on: half. */
+	static constexpr float HalfRingDegrees = 180.0f;
+
+	/** The bent wall's length along its bend, in centimetres, for this skill; nought with no row or no wall. */
+	float WallHalfRingLengthCm() const;
+
+	/**
 	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
 	 * and the caster blinks after it. Smoke Bomb's skill enchantment, WAR-DAG-P-4, accepted by the coordinating session
 	 * 2026-12-10: "Your Smoke Bomb is thrown up to 10 metres and you blink into the cloud". Asked with the skill's tags,

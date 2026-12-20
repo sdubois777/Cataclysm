@@ -3516,8 +3516,10 @@ namespace
 	// did not move.
 	// RE-FITTED 2026-11-25 FROM WINDOW AR-W1'S MEASUREMENT, for the whole-number affix ranges and the enemy rebalance
 	// (issues #2883 and #2884): health 0.49 ... 1.15 and damage 0.06 ... 2.97 until then.
+	// TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07, when tier 2's damage scale fell from 0.314 to 0.0208: the same
+	// rule, as dangerous as the Boss on the same floor. Tier 2's health stays 0.38.
 	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.42f, 0.46f, 0.45f, 0.51f, 0.49f, 0.46f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 1.00f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.07f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)

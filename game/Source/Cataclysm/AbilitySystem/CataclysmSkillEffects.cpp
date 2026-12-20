@@ -1702,6 +1702,17 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		{
 			UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Instigator, Target, Arrived.Skill.Get());
 		}
+		// AND A MELEE HIT CHAINS TO THE NEAREST OTHER ENEMY, while a self buff of the striker's states it (Unchained Fury's
+		// skill enchantment, WAR-FST-U-1, 2026-12-19): the hit as it was sent, before the struck enemy's defences. The
+		// same filter as Flurry's below, a melee hit, and not a use a minion cast in the player's name. See
+		// `UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat`.
+		if (bDealt && Arrived.bIsMelee && NamedCastBy.IsExplicitlyNull() && !Landed->bEvaded
+			&& !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly && !Arrived.bIsDamageOverTime
+			&& !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation && !Arrived.bIsAnExplosionAtAnAilmentsEnd
+			&& !Arrived.bIsAShareOfDamageDoneToAnAlly && !Arrived.bIsARowsAnswerToAnEvent)
+		{
+			UCataclysmSelfBuffSkill::ChainAMeleeHit(Source, Target, Sent, DeliveredBy);
+		}
 		// AND FLURRY OF THE DEAD: "Your hits strike again once for every 10 Fervour held, up to 10 extra strikes" (the Death
 		// line's finishing slice E, 2026-11-26). The same filter as the crows' above, less the critical strike: a blow the
 		// instigator struck and landed. Each extra strike is this hit again, whole, marked a row's answer to an event, so
