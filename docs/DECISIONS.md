@@ -6,10 +6,13 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run in Unreal.** The window is registered and waits for its go; this entry gains its figures after it.
+- **Compiled and run in Unreal on add6fb39b, before the catch-up merge of development.** The forge, learned affixes,
+  learned enchantments and play-loop groups performed 169 tests, all succeeding, with 0 test saves left behind, and the
+  three guard proofs each proved, failing exactly the tests predicted (the window, below). The first window, on
+  eeba4d935, failed two of this branch's own test edits, which f7db265bd corrected.
 - **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
 - **A Tainted Shard now removes one day of the run, last, and never below one day**: the coordinating session's ruling
-  (below), which the owner is told of. In practice a shard turns a two-day craft into one.
+  (below), which the owner was told on 2026-12-20. In practice a shard turns a two-day craft into one.
 - **Nobody has played it.**
 
 **What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
@@ -18,12 +21,13 @@ day was proposed and rejected, word for word: "you can't increment the days run 
 days means nothing, that's just 8 days". The owner then chose from a list of whole-day rules, word for word: "20% of
 today, min 1 (Recommended)".
 
-**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, less
-the Tainted Shards, then the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
+**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, then
+the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
 The days of the run it takes are those times 0.2, **rounded half up by `FMath::RoundToInt`**, and at least one; a craft
 of none takes none (`UCataclysmForge::RunDaysFor`, `UCataclysmForge::ForgeDaysFactor`). Applied last, after the tree,
 as the coordinating session ruled. 0.2 times a whole number never lands on a half, so the rounding direction decides
-nothing today; it is named so a later factor does not change it unseen.
+nothing today; it is named so a later factor does not change it unseen. A Tainted Shard acts after this, on the days of
+the run (below).
 
 | Forge days | Days of the run |
 |---|---|
@@ -72,6 +76,27 @@ the run may take a day that came from its base days, and that is intended. No ti
 three days of the run (the most was 11 forge days, two).
 - The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
   record the settings they were measured at.
+
+**The window, on add6fb39b.** Build: 5 actions, 2 files compiled (the first window's build, on eeba4d935, had compiled
+the rest). Every group performed what was registered, with 0 test saves left behind:
+
+| Group | Performed | Succeeded |
+| :-- | :-: | :-: |
+| `Cataclysm.Forge` | 137 | 137 |
+| `Cataclysm.LearnedAffixes.` | 7 | 7 |
+| `Cataclysm.LearnedEnchantments.` | 12 | 12 |
+| `Cataclysm.PlayLoop.` | 13 | 13 |
+
+| Proof | Break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| A craft's days of the run are a fifth of its forge days | `RunDaysFor` returns `ForgeDays` | 4 of 5 `Cataclysm.ForgeResidueTools.`: `AnUpgradeWithBothOptionsTakesTheirMaterialsAndGoldAndSavesResidueAndADay`, `TheCleanseHalvesTheResidueInADayPer500AndLiftsNoMark`, `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold`, `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` | 5 of 5 |
+| The upgrade question says days of the run | the upgrade question prints `Upgrade.Days` for `RunDaysFor(Upgrade.Days)` | 1 of 9 `Cataclysm.Forge.`: `AnUpgradeTakesTwoStonesOfTheNextLevel25ResidueAndADayPerHundred` | 9 of 9 |
+| A Tainted Shard never takes a craft below one day | `Most` becomes `Out.Days / DaysPerTaintedShard`, dropping the minus one | 1 of 5 `Cataclysm.ForgeResidueTools.`: `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold` | 5 of 5 |
+
+**The first window, on eeba4d935**, failed two tests, both this branch's own edits. A row cost's `Days` already holds
+days of the run, so `TheForgeFootPreviewsTheActionItsResidueAndItsCost` expects "2,600 gold, 3 days" again; and the
+tree's sentence names days only when days of the run differ, so
+`AnUpgradeWithTheNodesTakesTheirResidueAndDaysAsTheQuestionSays` now asks that of `RunDaysFor` (f7db265bd).
 
 **The design.** `docs/Cataclysm_GDD_v2.md`: a paragraph after the one opening "Each level's upgrade takes days equal to
 the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal

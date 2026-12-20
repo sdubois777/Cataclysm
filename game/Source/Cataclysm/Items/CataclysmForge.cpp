@@ -2343,7 +2343,7 @@ FCataclysmForgeOptionEffect UCataclysmForge::OptionsOn(float ResidueBefore, floa
 
 	// THE EMPIRE TREE'S CRAFTING NODES, AFTER THE OPTIONS (slices C1 and C2): what the options alone give is kept for
 	// their sentences, then the residue they leave is taken down by the tree's factor (multiplied: D9), Master's Touch
-	// leaves it at 0, and the days after the Tainted Shards take the day nodes.
+	// leaves it at 0, and the forge days take the day nodes, before the fifth and the Tainted Shards.
 	Out.OptionsResidueAfter = Out.ResidueAfter;
 	Out.OptionsDays = Out.Days;
 	Out.ResidueAfter = ResidueBefore + (Out.ResidueAfter - ResidueBefore) * TreeShare;
