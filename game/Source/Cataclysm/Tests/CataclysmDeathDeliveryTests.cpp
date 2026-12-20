@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmBuriedWeapon.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
@@ -21,6 +22,7 @@
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTerrain.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWoundBurst.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "EngineUtils.h"
@@ -3285,3 +3287,351 @@ bool FCataclysmMercyStrokeByMinionTest::RunTest(const FString&)
 }
 
 #endif // WITH_AUTOMATION_TESTS
+
+namespace CataclysmLastTollAndGravetouchTest
+{
+	/** Last Toll, the Death Whip's ultimate, verbatim, and its 350%. Granted in the heavy slot, as Requiem is, so it costs
+	 * no Fervour; its tags still name its ultimate slot, which is what the row is scoped to. */
+	constexpr const TCHAR* LastTollCell =
+		TEXT("Radius=12; Angle=360; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=1.5; Ailment=Necrosis; "
+			 "KillFervour=5");
+	constexpr const TCHAR* LastTollTags = TEXT("Item.Weapon.Whip, Element.Death, Type.Strike, Type.Melee, "
+											   "Type.AOE.PointBlank, Keyword.CC, Keyword.Stagger, Keyword.DoT.Necrosis, "
+											   "Stat.Resource.ClassResource, Trigger.OnKill, Slot.Ultimate");
+	constexpr const TCHAR* LastTollRowTags = TEXT("Item.Weapon.Whip, Element.Death, Slot.Ultimate");
+	constexpr float LastTollPercent = 350.0f;
+
+	/** Gravetouch, the Death Fist's heavy, verbatim, and its 279%. */
+	constexpr const TCHAR* GravetouchCell = TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; "
+												 "BurstPercentOfMaximumHealth=10; OnDeathRange=4");
+	constexpr const TCHAR* GravetouchTags = TEXT("Item.Weapon.Fist, Element.Death, Type.Strike, Type.Melee, "
+												 "Keyword.DoT.Bleed, Trigger.OnDeath, Slot.Heavy");
+	constexpr const TCHAR* GravetouchRowTags = TEXT("Item.Weapon.Fist, Element.Death, Slot.Heavy");
+	constexpr float GravetouchPercent = 279.0f;
+
+	/** Strip an enemy's defences, so a burst's figure is what it takes. */
+	void Bare(ACataclysmEnemyCharacter* Enemy)
+	{
+		if (UAbilitySystemComponent* System = Enemy ? Enemy->GetAbilitySystemComponent() : nullptr)
+		{
+			Enemy->SetArmour(0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+			System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetBlockChanceAttribute(), 0.0f);
+		}
+	}
+
+	/** Every hit and death a world announces while it lives, kept for the test to read. */
+	struct FHeard
+	{
+		explicit FHeard(UWorld* InWorld)
+			: World(InWorld)
+		{
+			if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World))
+			{
+				HitHandle = Events->OnHit.AddLambda([this](const FCataclysmHitNotice& Notice)
+				{
+					Hits.Add({Notice.Target, Notice.SkillName, Notice.bDamageOverTime, Notice.bConsequenceOfADeath,
+							  World->GetTimeSeconds()});
+				});
+				DeathHandle = Events->OnDeath.AddLambda([this](const FCataclysmDeathNotice& Notice)
+				{
+					Deaths.Add(Notice.Victim);
+				});
+			}
+		}
+
+		~FHeard()
+		{
+			if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World))
+			{
+				Events->OnHit.Remove(HitHandle);
+				Events->OnDeath.Remove(DeathHandle);
+			}
+		}
+
+		struct FHit
+		{
+			const AActor* Target;
+			FName SkillName;
+			bool bDamageOverTime;
+			bool bConsequenceOfADeath;
+			double Seconds;
+		};
+
+		/** The blows, not ticks, `Skill` struck `Target` with. */
+		TArray<double> BlowsOf(const AActor* Target, FName Skill) const
+		{
+			TArray<double> Found;
+			for (const FHit& Hit : Hits)
+			{
+				if (Hit.Target == Target && Hit.SkillName == Skill && !Hit.bDamageOverTime)
+				{
+					Found.Add(Hit.Seconds);
+				}
+			}
+			return Found;
+		}
+
+		/** How many blows that were a death's consequence struck `Target`. */
+		int32 DeathBlowsOn(const AActor* Target) const
+		{
+			int32 Found = 0;
+			for (const FHit& Hit : Hits)
+			{
+				Found += Hit.Target == Target && Hit.bConsequenceOfADeath && !Hit.bDamageOverTime ? 1 : 0;
+			}
+			return Found;
+		}
+
+		int32 DeathsOf(const AActor* Victim) const
+		{
+			int32 Found = 0;
+			for (const AActor* Dead : Deaths)
+			{
+				Found += Dead == Victim ? 1 : 0;
+			}
+			return Found;
+		}
+
+		UWorld* World;
+		FDelegateHandle HitHandle;
+		FDelegateHandle DeathHandle;
+		TArray<FHit> Hits;
+		TArray<const AActor*> Deaths;
+	};
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLastTollHaulsOneAtATimeTest,
+	"Cataclysm.LastTollAndGravetouch.LastTollStrikesItsCatchOneAtATimeNearestFirstOverTwoSecondsEvenOneThePullMovesShort",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * DTH-WHP-U-4. With the row at 2 seconds: enemies 3 m, 4.5 m, 6 m and 9 m from the user, on four bearings, the 9 m one
+ * hauled a metre toward the user just before, so Last Toll's own pull on it is halved and moves it short. As the whip
+ * cracks nobody is struck, and the 4.5 m one is then killed, before its turn. The other three are each struck by Last
+ * Toll exactly once, nearest first, at the times four turns give: about 0.5, 1.5 and 2 seconds. THE DEAD ONE'S TURN IS
+ * SKIPPED AND THE LATER TURNS DO NOT SPEED UP (ruled 2026-12-19): the 6 m one is struck at 1.5 s, not at 1. The one the
+ * pull moved short is still struck at its turn, and ends farther from the user than the 3 m one. Then the use has
+ * ended. CONTROL, no row, in a second lane: all three are struck in the frame the swing lands.
+ */
+bool FCataclysmLastTollHaulsOneAtATimeTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+	using namespace CataclysmLastTollAndGravetouchTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	FHeard Heard(World);
+	const FName LastToll(TEXT("Last Toll"));
+
+	// THE ROW.
+	{
+		ACataclysmEnemyCharacter* User = UserAt(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Nine = EnemyAt(World, FVector(9.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, FVector(0.0f, 3.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Six = EnemyAt(World, FVector(-6.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Dies = EnemyAt(World, FVector(0.0f, -4.5f * M, 0.0f));
+		if (!TestTrue(TEXT("set-up: a user and four enemies"), User && Nine && Three && Six && Dies))
+		{
+			return false;
+		}
+		Carry(User, {{UCataclysmStrikeSkill::StrikeHaulsOneAtATimeSecondsStat, 2.0f, LastTollRowTags}});
+		UCataclysmStrikeSkill* Toll = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, LastTollCell,
+																	LastTollTags, TEXT("Last Toll"), LastTollPercent);
+		if (!TestNotNull(TEXT("set-up: Last Toll"), Toll))
+		{
+			return false;
+		}
+		TestEqual(TEXT("the row is read with Last Toll's tags"), Toll->HaulsOneAtATimeSeconds(), 2.0f, 0.01f);
+
+		// THE ENEMY THE PULL WILL MOVE SHORT: displaced once inside the window, so the next pull is halved.
+		TestTrue(TEXT("set-up: the 9 m enemy is hauled a metre first"),
+				 UCataclysmSkillEffects::ApplyPull(User, Nine, 1.0f * M));
+		CataclysmTestWorld::RunClock(World, 0.3f);
+
+		if (!TestTrue(TEXT("set-up: Last Toll is used"), Use(User, Toll))
+			|| !TestTrue(TEXT("set-up: its hauls begin"), RunUntil(World, [Toll]() { return Toll->IsHauling(); })))
+		{
+			return false;
+		}
+		const double Began = World->GetTimeSeconds();
+		TestEqual(TEXT("NOBODY IS STRUCK AS THE WHIP CRACKS"),
+				  Heard.BlowsOf(Three, LastToll).Num() + Heard.BlowsOf(Six, LastToll).Num()
+					  + Heard.BlowsOf(Nine, LastToll).Num() + Heard.BlowsOf(Dies, LastToll).Num(),
+				  0);
+
+		// THE 4.5 M ENEMY DIES BEFORE ITS TURN, the second of four, which would come at 1 second.
+		LeaveHealth(Dies, 0.0f);
+		if (!TestTrue(TEXT("set-up: the 4.5 m enemy is dead before its turn"), UCataclysmSkillEffects::IsDead(Dies)))
+		{
+			return false;
+		}
+
+		CataclysmTestWorld::RunClock(World, 4.0f);
+		const TArray<double> AtThree = Heard.BlowsOf(Three, LastToll);
+		const TArray<double> AtSix = Heard.BlowsOf(Six, LastToll);
+		const TArray<double> AtNine = Heard.BlowsOf(Nine, LastToll);
+		AddInfo(FString::Printf(TEXT("blows: 3 m %d, 6 m %d, 9 m %d; first at %.2f, %.2f, %.2f s after the crack; the 9 m "
+									 "one ends %.0f cm from the user, the 3 m one %.0f cm"),
+								AtThree.Num(), AtSix.Num(), AtNine.Num(), AtThree.IsEmpty() ? -1.0 : AtThree[0] - Began,
+								AtSix.IsEmpty() ? -1.0 : AtSix[0] - Began, AtNine.IsEmpty() ? -1.0 : AtNine[0] - Began,
+								Apart(Nine, User->GetActorLocation()), Apart(Three, User->GetActorLocation())));
+		TestEqual(TEXT("THE ENEMY DEAD BEFORE ITS TURN IS SKIPPED"), Heard.BlowsOf(Dies, LastToll).Num(), 0);
+		if (!TestEqual(TEXT("EACH IS STRUCK EXACTLY ONCE: the 3 m one"), AtThree.Num(), 1)
+			|| !TestEqual(TEXT("the 6 m one"), AtSix.Num(), 1)
+			|| !TestEqual(TEXT("AND THE 9 M ONE, WHICH THE PULL MOVED SHORT"), AtNine.Num(), 1))
+		{
+			return false;
+		}
+		TestTrue(TEXT("NEAREST FIRST: 3 m before 6 m"), AtThree[0] < AtSix[0]);
+		TestTrue(TEXT("and 6 m before 9 m"), AtSix[0] < AtNine[0]);
+		TestEqual(TEXT("the first at half a second, a quarter of 2 seconds for four caught"), AtThree[0] - Began, 0.5,
+				  0.1);
+		TestEqual(TEXT("THE LATER TURNS DO NOT SPEED UP: the 6 m one at its own 1.5 seconds, not the dead one's 1"),
+				  AtSix[0] - Began, 1.5, 0.1);
+		TestEqual(TEXT("THE LAST AT THE ROW'S 2 SECONDS"), AtNine[0] - Began, 2.0, 0.1);
+		TestTrue(TEXT("the 9 m one was moved short: it ends a metre or more farther out than the 3 m one"),
+				 Apart(Nine, User->GetActorLocation()) > Apart(Three, User->GetActorLocation()) + 1.0f * M);
+		TestFalse(TEXT("the hauls are over"), Toll->IsHauling());
+		TestFalse(TEXT("and the use has ended"), Toll->IsActive());
+	}
+
+	// CONTROL: NO ROW.
+	{
+		const FVector Origin(0.0f, 2.0f * LaneApart, 0.0f);
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Nine = EnemyAt(World, Origin + FVector(9.0f * M, 0.0f, 0.0f));
+		ACataclysmEnemyCharacter* Three = EnemyAt(World, Origin + FVector(0.0f, 3.0f * M, 0.0f));
+		ACataclysmEnemyCharacter* Six = EnemyAt(World, Origin + FVector(-6.0f * M, 0.0f, 0.0f));
+		if (!TestTrue(TEXT("set-up: the control's user and three enemies"), User && Nine && Three && Six))
+		{
+			return false;
+		}
+		UCataclysmStrikeSkill* Toll = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, LastTollCell,
+																	LastTollTags, TEXT("Last Toll"), LastTollPercent);
+		if (!TestTrue(TEXT("set-up: the control's Last Toll is used"), Use(User, Toll))
+			|| !TestTrue(TEXT("set-up: its swing lands"), RunUntil(World, [Toll]() { return Toll->SwingsMade > 0; })))
+		{
+			return false;
+		}
+		TestFalse(TEXT("control: without the row nothing is hauled"), Toll->IsHauling());
+		TestTrue(TEXT("control: all three are struck in the frame the swing lands"),
+				 LostBy(Three) > 0.0f && LostBy(Six) > 0.0f && LostBy(Nine) > 0.0f);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGravetouchBurstOpensTheWoundTest,
+	"Cataclysm.LastTollAndGravetouch.GravetouchsBurstOpensItsWoundOnEveryEnemyItHitsAndAChainThatWouldLoopBurstsEachOnce",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * DTH-FST-H-1. With the row: four enemies in a ring 2 m round a fifth, each within 4 m of its neighbours, the four left
+ * with 10 health so one burst kills them and the fifth whole. Gravetouch wounds the ring's near enemy; it is killed and
+ * bursts, and the wound its burst opens on its neighbours makes each death burst in turn. A ring that would loop: every
+ * burst reaches enemies already dying or dead. Each of the four dies once, so the fifth, inside every burst, is struck by
+ * exactly four bursts and lives, carrying Gravetouch's own wound, in the user's name. CONTROL, no row, in a second lane:
+ * the near enemy's burst kills its neighbours, which carry no wound and burst nothing, so the fifth is struck once.
+ */
+bool FCataclysmGravetouchBurstOpensTheWoundTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathDeliveryTest;
+	using namespace CataclysmLastTollAndGravetouchTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	FHeard Heard(World);
+
+	for (const bool bRow : {true, false})
+	{
+		const FVector Origin(0.0f, bRow ? 0.0f : 2.0f * LaneApart, 0.0f);
+		const TCHAR* Lane = bRow ? TEXT("") : TEXT("control: ");
+		ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+		ACataclysmEnemyCharacter* Centre = EnemyAt(World, Origin + FVector(3.5f * M, 0.0f, 0.0f));
+		TArray<ACataclysmEnemyCharacter*> Ring = {
+			EnemyAt(World, Origin + FVector(1.5f * M, 0.0f, 0.0f)), EnemyAt(World, Origin + FVector(3.5f * M, 2.0f * M, 0.0f)),
+			EnemyAt(World, Origin + FVector(5.5f * M, 0.0f, 0.0f)), EnemyAt(World, Origin + FVector(3.5f * M, -2.0f * M, 0.0f))};
+		if (!TestTrue(FString::Printf(TEXT("%sset-up: a user, a centre and a ring of four"), Lane),
+					  User && Centre && !Ring.Contains(nullptr)))
+		{
+			return false;
+		}
+		Bare(Centre);
+		for (ACataclysmEnemyCharacter* One : Ring)
+		{
+			Bare(One);
+		}
+		if (bRow)
+		{
+			Carry(User, {{UCataclysmWoundBurst::BurstOpensTheWoundStat, 1.0f, GravetouchRowTags}});
+		}
+		UCataclysmStrikeSkill* Touch = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, GravetouchCell,
+																	 GravetouchTags, TEXT("Gravetouch"), GravetouchPercent);
+		if (!TestNotNull(FString::Printf(TEXT("%sset-up: Gravetouch"), Lane), Touch))
+		{
+			return false;
+		}
+		TestTrue(FString::Printf(TEXT("%sthe row is read with Gravetouch's tags, and only with it"), Lane),
+				 UCataclysmWoundBurst::OpensTheWound(Touch) == bRow);
+
+		// THE TOUCH WOUNDS THE NEAR ENEMY, AT FULL HEALTH SO ITS BLOW DOES NOT KILL IT.
+		TestEqual(FString::Printf(TEXT("%sset-up: the touch strikes the near enemy alone"), Lane), Touch->SwingOnce(), 1);
+		if (!TestTrue(FString::Printf(TEXT("%sset-up: and opens its wound there"), Lane),
+					  UCataclysmWoundBurst::WoundThatBursts(Ring[0]) == Touch)
+			|| !TestTrue(FString::Printf(TEXT("%sset-up: and nowhere else"), Lane),
+						 UCataclysmWoundBurst::WoundThatBursts(Centre) == nullptr
+							 && UCataclysmWoundBurst::WoundThatBursts(Ring[1]) == nullptr))
+		{
+			return false;
+		}
+		for (int32 Index = 1; Index < Ring.Num(); ++Index)
+		{
+			LeaveHealth(Ring[Index], 10.0f);
+		}
+		LeaveHealth(Ring[0], 0.0f);
+		CataclysmTestWorld::RunClock(World, 0.1f);
+
+		AddInfo(FString::Printf(TEXT("%sdeaths %d %d %d %d; bursts on the centre %d; the centre lost %.0f"), Lane,
+								Heard.DeathsOf(Ring[0]), Heard.DeathsOf(Ring[1]), Heard.DeathsOf(Ring[2]),
+								Heard.DeathsOf(Ring[3]), Heard.DeathBlowsOn(Centre), LostBy(Centre)));
+		// WITH THE ROW EVERY ONE OF THE FOUR DIES, AND ONCE. Without it the far side of the ring, 4 m from the near enemy,
+		// may stand outside that one burst, so it is asked only never to die twice.
+		for (int32 Index = 0; Index < Ring.Num(); ++Index)
+		{
+			if (bRow || Index != 2)
+			{
+				TestEqual(FString::Printf(TEXT("%sring enemy %d dies exactly once"), Lane, Index),
+						  Heard.DeathsOf(Ring[Index]), 1);
+			}
+			else
+			{
+				TestTrue(TEXT("control: the far side of the ring dies at most once"), Heard.DeathsOf(Ring[Index]) <= 1);
+			}
+		}
+		TestFalse(FString::Printf(TEXT("%sthe centre lives"), Lane), UCataclysmSkillEffects::IsDead(Centre));
+		if (bRow)
+		{
+			TestEqual(TEXT("EVERY ONE OF THE FOUR BURST, EACH ONCE: the centre took four bursts"),
+					  Heard.DeathBlowsOn(Centre), 4);
+			TestTrue(TEXT("AND IT CARRIES GRAVETOUCH'S OWN WOUND, laid by the user and naming Gravetouch"),
+					 UCataclysmWoundBurst::WoundThatBursts(Centre) == Touch);
+		}
+		else
+		{
+			TestEqual(TEXT("control: only the near enemy burst, so the centre took one"), Heard.DeathBlowsOn(Centre), 1);
+			TestTrue(TEXT("control: and carries no wound of Gravetouch's"),
+					 UCataclysmWoundBurst::WoundThatBursts(Centre) == nullptr);
+		}
+	}
+	return true;
+}

@@ -1638,6 +1638,18 @@ INVENTORY = {
         "asked with the skill's tags once the press has raised them; no blow "
         "exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeHaulsOneAtATimeSecondsStat), SkillTags, 0.0f'):
+        "the seconds over which a strike takes its catch one at a time, "
+        "nearest first (Last Toll's skill enchantment, DTH-WHP-U-4, "
+        "2026-12-19), asked with the strike's tags once the swing has found "
+        "its catch and before any blow is struck; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWoundBurst.cpp',
+     'FName(BurstOpensTheWoundStat), Skill->SkillTags, 0.0f'):
+        "whether a wound's burst opens the same wound on each enemy it "
+        "strikes (Gravetouch's skill enchantment, DTH-FST-H-1, 2026-12-19), "
+        "asked of the caster with the bursting skill's tags as the wounded "
+        "creature dies, before the burst's blows; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
         "how long an enemy a minion rises beside is pinned (Shallow Graves' "
         "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "

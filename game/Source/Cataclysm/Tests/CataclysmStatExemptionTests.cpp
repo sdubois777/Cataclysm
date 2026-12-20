@@ -74,6 +74,7 @@
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmWoundBurst.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -13360,6 +13361,62 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * THE DEATH DELIVERY BATCH 5's two stats, accepted by the coordinating session 2026-12-19, each read with the
+	 * skill's tags: nought with nothing granted, the row's figure when granted on a line requiring the skill's slot,
+	 * nought once the skill is retagged off that slot. What each row does is `Cataclysm.LastTollGravetouch.`'s.
+	 */
+	void ProbeStrikeHaulsOneAtATimeSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(Holder, TEXT("Radius=12; Angle=360; ForcedMovement=Pull"),
+													 TEXT("Item.Weapon.Whip, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no hauls"), Skill->HaulsOneAtATimeSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeHaulsOneAtATimeSecondsStat, 2.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("strike_hauls_one_at_a_time_seconds is read: 2 granted on the ultimate slot"),
+					   Skill->HaulsOneAtATimeSeconds(), 2.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Whip"));
+		Test.TestEqual(TEXT("and the same strike retagged off the ultimate slot gives nought"),
+					   Skill->HaulsOneAtATimeSeconds(), 0.0f, 0.01f);
+	}
+
+	void ProbeBurstOpensTheWound(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = HeavyStrikeOn(
+			Holder, TEXT("Radius=2; Angle=60; MaxTargets=1; Ailment=Bleed; OnDeath=Burst; BurstPercentOfMaximumHealth=10; "
+						 "OnDeathRange=4"),
+			TEXT("Item.Weapon.Fist, Slot.Heavy"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the burst opens no wound"), UCataclysmWoundBurst::OpensTheWound(Skill));
+		GrantFlatRequiring(Holder.Actor, UCataclysmWoundBurst::BurstOpensTheWoundStat, 1.0f, TEXT("Slot.Heavy"));
+		Test.TestTrue(TEXT("burst_opens_the_wound is read: 1 granted on the heavy slot"),
+					  UCataclysmWoundBurst::OpensTheWound(Skill));
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Item.Weapon.Fist"));
+		Test.TestFalse(TEXT("and the same strike retagged off the heavy slot opens none"),
+					   UCataclysmWoundBurst::OpensTheWound(Skill));
+	}
+
+	/**
 	 * `charge_rebounds_metres`, read by `UCataclysmMovementSkill::ReboundsCm` through `WornRowStat` with the skill's tags
 	 * at each step of a walked charge. Bull Rush's skill enchantment, WAR-FST-M-3, accepted 2026-12-18. Nought with
 	 * nothing granted; granted 5 on a line requiring `Slot.Movement`, 500 cm for a walked charge; nought for the same
@@ -22406,6 +22463,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_arrival_brings_a_minion"), &ProbeMovementArrivalBringsAMinion},
 			{TEXT("summon_charges_farthest_within_metres"), &ProbeSummonChargesFarthestWithinMetres},
 			{TEXT("summon_passes_through_enemies"), &ProbeSummonPassesThroughEnemies},
+			{TEXT("strike_hauls_one_at_a_time_seconds"), &ProbeStrikeHaulsOneAtATimeSeconds},
+			{TEXT("burst_opens_the_wound"), &ProbeBurstOpensTheWound},
 			{TEXT("charge_rebounds_metres"), &ProbeChargeReboundsMetres},
 			{TEXT("deployable_shoots_weapon_percent"), &ProbeDeployableShootsWeaponPercent},
 			{TEXT("movement_leap_chain_reach_metres"), &ProbeMovementLeapChainReachMetres},

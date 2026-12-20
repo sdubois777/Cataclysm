@@ -380,6 +380,34 @@ public:
 	bool IsRingTravelling() const { return bRingTravelling; }
 
 	/**
+	 * `strike_hauls_one_at_a_time_seconds`: "Your Last Toll drags the enemies it catches one at a time, nearest first,
+	 * over 2 seconds, striking each for 350% as it reaches your feet" (Last Toll's skill enchantment, DTH-WHP-U-4, the
+	 * Death delivery batch 5, accepted by the coordinating session 2026-12-19). Flat, the seconds, asked with the skill's
+	 * tags, so a row scoped to the Death Whip's ultimate slot reaches Last Toll alone. The use is paid for as it always
+	 * was; then, instead of striking every enemy its swing caught at once, it takes them in turn, nearest the caster
+	 * first, one every `seconds / caught`, the last at the row's seconds. Each is struck once, for the use's own figure,
+	 * with everything the blow carries -- Last Toll's pull to the caster's feet, its knockdown, its Necrosis -- through
+	 * the swing's own blow.
+	 *
+	 * AN ENEMY THE PULL REFUSES OR MOVES SHORT IS STILL STRUCK ONCE WHEN ITS TURN COMES, WHERE IT THEN STANDS (ruled
+	 * 2026-12-19). The pull is Last Toll's own (`ApplyForcedMovementTo`), with its own refusals -- the health ceiling,
+	 * immunity to displacement -- and its shortening by crowd control resistance. No boss exception, because that pull
+	 * has none. An enemy dead before its turn is passed over. The use stays running until the last is struck, and a hit
+	 * does not interrupt it, as a ring's does not. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeHaulsOneAtATimeSecondsStat;
+
+	/** The seconds a row gives this skill to haul its catch one at a time (`StrikeHaulsOneAtATimeSecondsStat`). */
+	float HaulsOneAtATimeSeconds() const;
+
+	/** How often the hauls look whether the next is due, in seconds, as the ring looks. */
+	static constexpr float HaulTickSeconds = 0.05f;
+
+	/** Whether this use is still hauling, and how many it has struck so far. Read by tests. */
+	bool IsHauling() const { return bHauling; }
+	int32 HaulsStruck() const { return HaulsMade; }
+
+	/**
 	 * `slam_opens_bowls_in_a_line`: "Break the World opens three 6 meter bowls one after another in a line ahead of you"
 	 * (Break the World's skill enchantment, DEM-HAM-U-4, accepted by the coordinating session 2026-12-19). Flat, the
 	 * count of bowls, asked with the skill's tags as the swing connects. Above nought, the swing strikes nothing at the
@@ -1064,6 +1092,27 @@ private:
 	TArray<TWeakObjectPtr<AActor>> RingStruck;
 
 	FTimerHandle RingTimer;
+
+	/** Start this use's hauls (`StrikeHaulsOneAtATimeSecondsStat`) of `Caught`, nearest the caster first, and the timer. */
+	void BeginTheHauls(const TArray<AActor*>& Caught);
+
+	/** One look of the hauls: strike each enemy whose turn has come; end the use after the last. */
+	void HaulTheNext();
+
+	/** Stop the hauls' timer and forget what was left to haul. */
+	void StopTheHauls();
+
+	/** Whether this use is hauling, and set while a haul's own blow is struck, so `SwingOnce` starts no other. */
+	bool bHauling = false;
+	bool bStrikingForTheHauls = false;
+
+	/** The catch, nearest first, when the hauls began on the world's clock, their seconds, and how many are done. */
+	TArray<TWeakObjectPtr<AActor>> HaulQueue;
+	double HaulsBeganAtSeconds = 0.0;
+	float HaulSeconds = 0.0f;
+	int32 HaulsMade = 0;
+
+	FTimerHandle HaulTimer;
 
 	/** Start this use's bowls (`SlamOpensBowlsInALineStat`): `Count` of them, the first opened now. */
 	void BeginTheBowls(int32 Count);
