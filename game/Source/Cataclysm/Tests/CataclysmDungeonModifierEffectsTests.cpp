@@ -67340,16 +67340,16 @@ bool FCataclysmCorruptedStalkerRingTest::RunTest(const FString& Parameters)
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
 	TestEqual(TEXT("the Pillar's at tier 1 is 0.07"),
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
-	// TIER 2 GIVES THE SAME FOUR since tier 2 began to rise by ring: its table figure is 0.05 and its ring scales are
-	// tier 1's ratios. The Sanctuary's and the Pillar's are rounded to three figures and land within 0.0001.
-	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.05"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.05f, 0.0001f);
-	TestEqual(TEXT("a Bulwark's at tier 2 is 0.10"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 0.10f, 0.0001f);
-	TestEqual(TEXT("a Sanctuary's at tier 2 is 0.12"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
-	TestEqual(TEXT("the Pillar's at tier 2 is 0.07"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
+	// TIER 2 RISES BY RING on its own table figure, 0.58 since 2026-12-20 (0.05 until then, which gave tier 1's four):
+	// 0.58 times 0.368, 0.442 and 0.258 over 0.1842, to four places.
+	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.58"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.58f, 0.0001f);
+	TestEqual(TEXT("a Bulwark's at tier 2 is 1.1587"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 1.1587f, 0.0001f);
+	TestEqual(TEXT("a Sanctuary's at tier 2 is 1.3918"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 1.3918f, 0.0001f);
+	TestEqual(TEXT("the Pillar's at tier 2 is 0.8124"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.8124f, 0.0001f);
 	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),

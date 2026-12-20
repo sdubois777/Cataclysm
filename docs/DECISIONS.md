@@ -2,6 +2,124 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
+
+**SAID FIRST.**
+- **Built and run in Unreal on 84f8c7ba0, before the catch-up merge of development**: the enemy strength, arena
+  contributions and dungeon modifier effects groups performed 881 tests, all succeeding, with 0 test saves left
+  behind, and the one guard proof proved as predicted (the window, below). **Nobody has played it.**
+- **The figures rest on a fit with known limits**, listed below. **A character entering tier 2 at level 18 may find it
+  hard. The project owner chose this knowing that.**
+
+**The ruling.** The project owner chose, from the coordinating session's list of options, verbatim: **"Flat 11.7x
+now"**. Tier 2's ordinary enemy damage scale is multiplied by 11.7 on every ring, and the rings keep tier 1's ratios:
+
+| Ring | Until now | From now | Times |
+| :-- | :-: | :-: | :-: |
+| Outpost | 0.0157 | 0.1842 | 11.732 |
+| Bulwark | 0.0314 | 0.368 | 11.720 |
+| Sanctuary | 0.0377 | 0.442 | 11.724 |
+| Pillar | 0.0220 | 0.258 | 11.727 |
+
+The figures are the row at 1,497 damage per second of the coordinating session's fit to the owner's own character
+(the coordinating session names it "8f194425"; that is not a commit in this repository). **Its limits:** one Horde sample; the character's defences are assumed to be its
+dropped gear's, not measured; its energy shield is estimated.
+
+**Unchanged:** tier 2's health factor, 1.16, and the tier 2 arena boss's health multiple, 1.89.
+
+**The tier 2 arena boss's damage multiple, 0.0946 to 0.00807.** The coordinating session ruled that the arena boss's
+plain hit stays where it shipped. The plain hit is the multiple times the Pillar's tier 2 scale, the same arithmetic
+that set 0.0946 (`ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplierByTier`):
+
+| | Multiple | Pillar scale | Product | Of shipped |
+| :-- | :-: | :-: | :-: | :-: |
+| Shipped | 0.0946 | 0.0220 | 0.0020812 | 1.0000 |
+| Offered first | 0.0076 | 0.258 | 0.0019608 | 0.942 |
+| **Ruled** | **0.00807** | 0.258 | 0.0020821 | **1.0004** |
+
+The fit's 0.0076 was offered first and left the hit 5.8% below the shipped one; the coordinating session ruled 0.00807,
+because the intent is that the hit does not move.
+
+**The Corrupted Stalker's tier 2 damage multiplier, 0.05 to 0.58.** This was not in the brief and was raised before
+coding. Its rule since 2026-10-26 is that the Stalker is as dangerous as the Boss on the same floor, and the table is
+`sim/cataclysm_sim/fight.py`'s `fitted_to_the_game` to two decimals, which a test holds. At the new scales that fit gives
+0.5833 (0.0497 before), so 0.58; its health multiplier, 0.3761, does not move. **This does not contradict the held arena
+boss.** The Stalker's rule ties it to the Boss rung on an ordinary floor, which is an ordinary enemy and rises with the
+ordinary scale; the arena boss is a separate figure held on its own ruling. The time the Stalker takes to kill the
+reference player at tier 2 falls from **750.3 s to 63.95 s**. The coordinating session accepted 0.58.
+
+**What moved.**
+- `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h`: the four `DamageScaleAtSecondTierOn...` constants.
+- `sim/cataclysm_sim/enemy_stats.py`: `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, with point 7 of its notes.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv`, regenerated: all 266 tier 2 rows change, in damage alone, by 11.72
+  to 11.73 times; no other row moves.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: the arena boss's tier 2 damage multiple.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.cpp` and `sim/cataclysm_sim/fight.py`: the Stalker's
+  tier 2 damage multiplier.
+- `docs/Cataclysm_GDD_v2.md`: the ring paragraph said "from tier 2 the ring changes nothing", untrue since tier 2 began
+  to rise by ring on 2026-12-19; it now gives tier 2's figures. The arena paragraph gives 0.00807.
+- The tests that pin each figure, in C++ and in Python.
+
+**The tier 2 first-floor check now uses the owner's own character.** At 11.7 times, the simulation's check in
+`tools/tests/test_the_second_tier_curve.py` failed: its character, the fit's gate (level 18, x1.44 health and x6.03
+damage from tier 1's dropped gear), lost 63 of tier 2's 90 opening first floors. That check guards the owner's ruling of
+2026-12-19: "clearing the cataclysm boss and moving to the next tier shouldn't result in them getting wrecked every
+dungeon." The project owner ruled, verbatim: **"Keep 11.7x, the simulation should be using the character I cleared t1
+with on the fresh start since that's a reasonable gear and level for the average player."**
+
+The character, from a copy of the packaged game's `Cataclysm-backup-2026.12.19-22.21.19.log`, the tier 1 Cataclysm
+boss win in Dungeon 78 ("+25.219 empire upgrade points", 21:13:21):
+
+| Figure | Value | Source |
+| :-- | :-: | :-- |
+| Level | 18 | "level 18 reached" at 20:42:40, "level 19 reached" at 21:23:30 |
+| Maximum health | 820 | "Health 820.0 of 820.0" during the fight |
+| Energy shield | about 244, **an estimate** | The log never prints its maximum. In the fight the player took only 94, all on the shield. Two later hits at level 18 broke it after 243.7 (three hits within 0.32 s at 21:15:07) and 244 (one hit at 21:16:53, after 14 s without a hit) |
+| Damage a second | 684 | The boss's 76,588 health over the 111.9 s from its first health line (21:11:29.212, at 100%) to its death (21:13:21.127). A minion landed the last blow, so minion damage is included. The coordinating session's earlier figure was 683 |
+
+Built as the coordinating session's owner fit (`owner_fit.py`, a scratch file) builds a character: (820 + 244) over
+the class's level 18 health of 470 gives **x2.2638 health**, and **x17.1257 damage** removes 684 a second from tier
+1's Cataclysm boss in the model, where x1 removes 39.96. **One difference from the owner fit: this check uses the
+class's own defences.** The pack fight in this repository takes a health and a damage multiplier only; the owner fit
+ran on another copy of the code that also took tier 2 dropped gear's defences.
+
+Measured with the test's own walk at the new figures:
+
+| Character | First floors lost, of 90 | Median lowest health, won floors | Control: lost at the pre-2026-12-19 figures |
+| :-- | :-: | :-: | :-: |
+| The fit's gate (until now) | 63 | 37.9% | 90 |
+| **The owner's character** | **2** | **76.7%** | **51** |
+
+The coordinating session ruled that 2 of 90 meets the owner's 2026-12-19 rule, so the check now asserts at most 2 lost
+and a median of at least 70%. Its control asserts at least 40 lost (it asserted at least 80 with the old character).
+Guard proof with `tools/prove_guard.py`: with the old character put back, the first-floor test failed, and the file
+passed 5 of 5 restored.
+
+**The window, on 84f8c7ba0.** Build: 120 actions, 110 files compiled. Every group performed what was registered, with
+0 test saves left behind:
+
+| Group | Performed | Succeeded | Test saves written and deleted |
+| :-- | :-: | :-: | :-: |
+| `Cataclysm.EnemyStrength.` | 15 | 15 | 0 |
+| `Cataclysm.ArenaContributions.` | 15 | 15 | 0 |
+| `Cataclysm.DungeonModifierEffects.` | 851 | 851 | 786 |
+
+One dungeon modifier test, `TheArtilleryStrikeBoltIsSeenFallingOntoItsCircle`, skipped part of what it checks, as it
+does in any worktree without the Paragon art.
+
+Guard proof: `DamageScaleAtSecondTierOnASanctuary` put back to `0.0377` in `CataclysmEnemyScore.h`. With the break in,
+2 of 15 `Cataclysm.EnemyStrength.` tests failed, the two predicted: `EveryFigureIsTheModels` and
+`AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`. Restored, 15 of 15 passed.
+
+**A trap in measuring this outside pytest.** The root `conftest.py` holds the simulation's built Cataclysm list to
+Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that walks the floors without
+that hold gave 81 and 9 lost where pytest gives 63 and 2. The test's header now says so.
+
+**Research.** None was done for this entry: the shape (a damage scale per tier and ring) was settled by earlier
+entries, and this is the owner's choice of a constant within it.
+
+---
+
 ## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93; a Tainted Shard removes a day of the run
 
 ### SAID FIRST

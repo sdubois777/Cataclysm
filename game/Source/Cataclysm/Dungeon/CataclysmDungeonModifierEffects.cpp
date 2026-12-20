@@ -3519,9 +3519,13 @@ namespace
 	// TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07, when tier 2's damage scale fell from 0.314 to 0.0208: the same
 	// rule, as dangerous as the Boss on the same floor. Tier 2's health stays 0.38. AND 0.07 TO 0.05 LATER THAT DAY, when
 	// tier 2's Outpost scale fell from 0.0208 to 0.0157 as tier 2 began to rise by ring (0.0659 to 0.0497 before
-	// rounding); the ring rule below then gives tier 2 the same four figures as tier 1.
+	// rounding); the ring rule below then gives tier 2 the same four figures as tier 1. AND 0.05 TO 0.58 ON 2026-12-20
+	// (0.5833), when tier 2's ordinary damage rose 11.7 times, the owner's "Flat 11.7x now": the same rule, as dangerous
+	// as the Boss on the same floor, which is an ordinary floor's Boss and rises with the ordinary scale. The arena boss
+	// is held at its old plain hit; the Stalker is not tied to it. The time for it to kill the reference player falls
+	// from 750 s to 64 s.
 	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.42f, 0.46f, 0.45f, 0.51f, 0.49f, 0.46f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.05f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)

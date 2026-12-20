@@ -5082,8 +5082,10 @@ of the geometry rather than a separate decision.
 a dungeon rolled on an Outpost, 0.10 on a Bulwark and 0.12 on a Sanctuary. The Cataclysm boss dungeon, the only dungeon
 that stands on the Pillar, takes 0.07: the one exception to the rise, because the characters that win soonest reach it
 soonest and at the lowest levels. The ring is the one the dungeon's depth was rolled on, so a Quest dungeon that moves
-keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring, and from
-tier 2 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
+keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring. **At
+difficulty tier 2 the same ratios hold on a larger base**: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a Sanctuary
+and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11.7x now": 11.7 times the 0.0157, 0.0314,
+0.0377 and 0.0220 tier 2 had from 2026-12-19. From tier 3 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
 level and over leaving tier 1 flat (issue #2749); each figure is measured, and `docs/DECISIONS.md` has the measurement.
 The Bulwark's, the Sanctuary's and the Pillar's were 0.11, 0.13 and 0.10 until 2026-11-24, when the surge rulings of
 issue #2865 brought more waves and the same measurement found these; they are provisional until the gear drop rarity
@@ -8122,13 +8124,15 @@ add are about one in fifteen of its depth.
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
   tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
-  and 0.0946 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+  and 0.00807 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as
   tier 1's. The project owner, 2026-12-19: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be
   gearing up through the tier." Its health, 1.89, is tier 1's ratio to the tier's own Common Imp on the boss floor and
-  is held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
+  is held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). Its damage multiple was 0.0946 until
+  2026-12-20, when tier 2's ordinary damage rose 11.7 times and the multiple fell so that its plain hit stays where it
+  was (`docs/DECISIONS.md`, 2026-12-20). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
   end-game character lost the Death boss fight without landing anything on its health: "Cut to x1.75 at tier 1, but
   bosses keep rolling random modifiers", and "Keep crits, and lower damage so even a critical big hit lands about
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the
