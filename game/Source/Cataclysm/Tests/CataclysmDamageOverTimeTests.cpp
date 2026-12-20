@@ -399,6 +399,7 @@ namespace CataclysmStatusEffectWarningTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

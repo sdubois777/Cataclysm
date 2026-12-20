@@ -7975,7 +7975,7 @@ bool FCataclysmSaveLoadResumePlaceTest::RunTest(const FString&)
 	/** The `LogCataclysm` lines that say where a save put the character and where the load left it. */
 	struct FResumePlaceLines : public FOutputDevice
 	{
-		FResumePlaceLines() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FResumePlaceLines() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FResumePlaceLines() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{
@@ -13005,7 +13005,7 @@ bool FCataclysmTravelArriveTest::RunTest(const FString&)
 	}
 	struct FFreePlayReplacedLines : public FOutputDevice
 	{
-		FFreePlayReplacedLines() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FFreePlayReplacedLines() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FFreePlayReplacedLines() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{
@@ -13654,6 +13654,7 @@ namespace CataclysmPlayLoopTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

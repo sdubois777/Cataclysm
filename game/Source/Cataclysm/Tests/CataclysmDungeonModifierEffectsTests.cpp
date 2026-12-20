@@ -11603,7 +11603,7 @@ namespace CataclysmDungeonModifierEffectsTest
 	 */
 	struct FBloodAltarPulseLogCapture : public FOutputDevice
 	{
-		FBloodAltarPulseLogCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FBloodAltarPulseLogCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FBloodAltarPulseLogCapture() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
 
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override
@@ -34266,7 +34266,7 @@ namespace CataclysmCombatSummaryTest
 	 *  files in one translation unit and each has its own capture. */
 	struct FCombatSummaryCapture : public FOutputDevice
 	{
-		FCombatSummaryCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FCombatSummaryCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FCombatSummaryCapture() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
 
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override

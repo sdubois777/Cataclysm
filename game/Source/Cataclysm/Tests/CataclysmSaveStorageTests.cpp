@@ -549,7 +549,7 @@ namespace CataclysmSaveStorageTest
 	struct FTestSavesLines : public FOutputDevice
 	{
 		TArray<FString> Lines;
-		FTestSavesLines() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FTestSavesLines() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FTestSavesLines() { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{

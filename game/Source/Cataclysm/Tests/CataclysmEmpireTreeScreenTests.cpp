@@ -1783,6 +1783,7 @@ namespace CataclysmEmpireTreeScreenTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

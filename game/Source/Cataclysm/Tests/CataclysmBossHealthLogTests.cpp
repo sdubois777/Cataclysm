@@ -38,6 +38,7 @@ namespace CataclysmBossHealthLogTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

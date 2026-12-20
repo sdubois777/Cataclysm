@@ -17,6 +17,12 @@
 #include "GameFramework/PlayerController.h"
 #include "Misc/OutputDevice.h"
 #include "Misc/ScopeExit.h"
+#include "HAL/PlatformProcess.h"
+#include "HAL/PlatformTime.h"
+#include "HAL/PlatformTLS.h"
+#include "Tests/CataclysmTestSkip.h"
+
+#include <atomic>
 
 /**
  * THE FERVOUR LOG, the Saboteur rework's slice (a), 2026-12-02, on the project owner's request after the playtest of
@@ -27,10 +33,16 @@
  */
 namespace CataclysmFervourLogTest
 {
-	/** The `LogCataclysm` lines written while it lives. */
+	/**
+	 * The `LogCataclysm` lines written while it lives. FLUSHED BEFORE IT LISTENS, so a line written before it was made
+	 * and still queued goes only to the devices already listening. Without the flush, a whole run of 2026-12-20 failed
+	 * `PerSecondChangesAreSummedIntoOneLineASecond`: the set-up's own `FERVOUR unnamed: 0.0 -> 50.0` reached this capture
+	 * when `Read` flushed, and the test counts every line it holds. Every capture helper in these tests flushes the same
+	 * way, for the same reason: each counts its lines or reads them by position.
+	 */
 	struct FFervourLogCapture : public FOutputDevice
 	{
-		FFervourLogCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FFervourLogCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FFervourLogCapture() { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{
@@ -279,6 +291,85 @@ bool FCataclysmFervourLogReserveTest::RunTest(const FString&)
 	Turret->Destroy();
 	const FString Released = FString::Printf(TEXT("FERVOUR RESERVE BoltTurret -15.0: reserved 0.0 of %.1f"), Maximum);
 	TestEqual(*FString::Printf(TEXT("the release: %s"), *Released), FervourLogCount(Capture.Read(), Released), 1);
+	return true;
+}
+
+namespace CataclysmFervourLogTest
+{
+	/**
+	 * A log device that holds whichever thread hands it `Marker` for `HoldSeconds`, and says which thread that was. With
+	 * a dedicated logging thread, a line written while that thread is held waits in the queue, which is the state a
+	 * capture helper must not be made in without flushing first.
+	 */
+	struct FFervourLogHoldingDevice : public FOutputDevice
+	{
+		static constexpr const TCHAR* Marker = TEXT("FERVOUR LOG TEST: the logging thread is held here");
+		static constexpr float HoldSeconds = 0.3f;
+		std::atomic<bool> bHolding{false};
+		std::atomic<uint32> HeldThread{0};
+
+		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName&) override
+		{
+			if (FString(Text).StartsWith(Marker))
+			{
+				HeldThread = FPlatformTLS::GetCurrentThreadId();
+				bHolding = true;
+				FPlatformProcess::Sleep(HoldSeconds);
+			}
+		}
+	};
+}
+
+CATACLYSM_FERVOUR_LOG_TEST(FCataclysmFervourLogCaptureFlushTest,
+	"Cataclysm.FervourLog.ALineWrittenBeforeTheCaptureWasMadeNeverReachesIt")
+
+bool FCataclysmFervourLogCaptureFlushTest::RunTest(const FString&)
+{
+	// THE FAULT A WHOLE RUN OF 2026-12-20 MET BY CHANCE, MADE CERTAIN: the logging thread is held on a marker line, a
+	// `FERVOUR` line is written while it is held, so it waits in the queue, and only then is the capture made. Without
+	// the flush in `FFervourLogCapture`'s constructor the queued line reaches the capture when the thread is let go.
+	// CONTROL: a line written after the capture was made reaches it.
+	using namespace CataclysmFervourLogTest;
+	if (!GLog)
+	{
+		AddError(TEXT("set-up: there is no log"));
+		return false;
+	}
+	FFervourLogHoldingDevice Holding;
+	GLog->AddOutputDevice(&Holding);
+	ON_SCOPE_EXIT
+	{
+		GLog->Flush();
+		GLog->RemoveOutputDevice(&Holding);
+	};
+
+	const FName Category(TEXT("LogCataclysm"));
+	GLog->Log(Category, ELogVerbosity::Display, FFervourLogHoldingDevice::Marker);
+	const double GiveUpAt = FPlatformTime::Seconds() + 2.0;
+	while (!Holding.bHolding && FPlatformTime::Seconds() < GiveUpAt)
+	{
+		FPlatformProcess::Sleep(0.001f);
+	}
+	// WITH NO DEDICATED LOGGING THREAD the marker was handed over on this thread, inside the call that wrote it, so
+	// nothing can be queued behind it and this test can show nothing. Said, not passed silently.
+	if (!Holding.bHolding || Holding.HeldThread == FPlatformTLS::GetCurrentThreadId())
+	{
+		CataclysmTestSkip::ReportSkippedHalf(*this, FString::Printf(
+			TEXT("The marker line was %s, so no line could be queued behind a held logging thread."),
+			Holding.bHolding ? TEXT("handed over on the test's own thread") : TEXT("never handed over within 2 s")));
+		return true;
+	}
+
+	const FString Before(TEXT("FERVOUR LOG TEST: written before the capture was made"));
+	GLog->Log(Category, ELogVerbosity::Display, *Before);
+	FFervourLogCapture Capture;
+	TestEqual(TEXT("a line queued before the capture was made does not reach it"),
+			  FervourLogCount(Capture.Read(), Before), 0);
+
+	const FString After(TEXT("FERVOUR LOG TEST: written after the capture was made"));
+	GLog->Log(Category, ELogVerbosity::Display, *After);
+	TestEqual(TEXT("CONTROL: a line written after the capture was made reaches it"),
+			  FervourLogCount(Capture.Read(), After), 1);
 	return true;
 }
 

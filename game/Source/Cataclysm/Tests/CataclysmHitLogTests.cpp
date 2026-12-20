@@ -44,7 +44,7 @@ namespace CataclysmHitLogTest
 	 */
 	struct FHitLogCapture : public FOutputDevice
 	{
-		FHitLogCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FHitLogCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FHitLogCapture() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
 
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override

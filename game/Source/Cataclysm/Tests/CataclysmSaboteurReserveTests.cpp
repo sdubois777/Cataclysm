@@ -72,7 +72,7 @@ namespace CataclysmSaboteurReserveTest
 	/** The `LogCataclysm` lines opening "FERVOUR" written while it lives. */
 	struct FSaboteurReserveLog : public FOutputDevice
 	{
-		FSaboteurReserveLog() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FSaboteurReserveLog() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FSaboteurReserveLog() { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type, const FName& Category) override
 		{

@@ -192,6 +192,7 @@ namespace CataclysmDebuffImmuneTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

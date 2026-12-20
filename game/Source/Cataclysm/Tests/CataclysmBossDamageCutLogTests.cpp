@@ -69,6 +69,7 @@ namespace CataclysmBossDamageCutLogTest
 		{
 			if (GLog)
 			{
+				GLog->Flush();
 				GLog->AddOutputDevice(this);
 			}
 		}

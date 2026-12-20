@@ -573,7 +573,7 @@ bool FCataclysmLevelChangedInPlayAppliesOrSaysWhyNot::RunTest(const FString&)
 	// settled keeps it, and one warning names that level.
 	struct FCapture : public FOutputDevice
 	{
-		FCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		FCapture() { if (GLog) { GLog->Flush(); GLog->AddOutputDevice(this); } }
 		virtual ~FCapture() { if (GLog) { GLog->RemoveOutputDevice(this); } }
 		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override
 		{
