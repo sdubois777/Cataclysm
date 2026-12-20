@@ -76,7 +76,8 @@ The coordinating session ruled under the owner's delegation, on 2026-12-19:
 | The Corrupted Stalker's tier 2 damage multiplier | 1.00 | **0.07** | `fight.DAMAGE_MULTIPLIERS`, `CorruptedStalkerDamageMultipliers` |
 
 - **Tier 2's health factor stays 1.16**, and the comment beside it says so.
-- **The Stalker re-fit.** `fight.fitted_to_the_game(2)` gives damage ×0.9952 before and ×0.0659 after. Its health
+- **The Stalker re-fit.** `fight.fitted_to_the_game(2)` gives damage ×0.9952 before and ×0.0659 after (0.06586,
+  recomputed at the shipped 0.0208), rounded to two decimals as the table's other figures are: 0.07. Its health
   multiplier stays 0.38 (0.3761), as tier 2's health factor did not move.
 - **Rounding.** The fit gave the scale 0.020751 and the arena multiples 1.8918 and 0.069872, kept to three significant
   figures. The arena multiples do not depend on the scale, because the boss and the Imp they are measured against both
