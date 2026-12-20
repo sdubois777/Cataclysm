@@ -86,6 +86,61 @@ session's batch named two rows, and this is not one of them.
 
 ---
 
+## 2026-12-19 — A creature raised to be the Plaguebearer keeps its share of health and shield, and the three rules that raise a creature during a fight go through one function
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `aa10bcc9b`**: the floor-rule effects tests 851 of 851, Demonic delivery batch 5's
+  tests 32 of 32, the guard proof below PROVED, and the whole run 8021 of 8021. Figures at the end of this entry.
+- **The guard proof was predicted to fail 5 tests and failed 6.** The sixth,
+  `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, reads the kept health share through
+  `VolatileEvolutionIsWounded`: with the break in, the raised creature stood at 185 of 185 and was no longer wounded.
+  The prediction was made by searching the tests for share and health checks, which missed it. The coordinating
+  session accepted the proof with 6 on 2026-12-19.
+- **On the Plaguebearer's path, two steps are covered only through the other two rules' tests**: putting the floor
+  rules' health shares back, and reapplying the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest figures. The new
+  test checks the pool shares only. All three rules call the same function, and
+  `test_summons_are_built_at_their_own_rung.py` checks that each one calls it and that it does its steps in order.
+
+**What this is.** The owner ruled on 2026-12-17 that a creature at 40% health stays at 40% when its maximum changes.
+Volatile Evolution and Blood-Forged Champions kept that ruling, each with its own copy of six steps. The Plaguebearer
+raised a creature and drew its new modifiers but did not keep the shares, so a hurt Common it raised when a wave
+finished arriving (`ContinueTheWaveArriving` calls `ChooseThePlaguebearer` during a fight) was refilled.
+
+**What changed.** `ACataclysmDungeonGameMode::RaiseKeepingWhatTheFloorSet(Creature, Rung, ModifierSeed, ...)` does,
+in order: read both pool shares; raise (`RaiseAtItsNewRungsStrength`); draw the new rung's modifiers
+(`DrawModifiersForRarity`, from the seed it is given); put the floor rules' health shares back
+(`PutTheHealthSharesBack`); put the pool shares back; reapply the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest
+figures. It returns the shares it kept, for the log lines. Volatile Evolution and Blood-Forged Champions call it with
+seed 0 (the clock, as before). The Plaguebearer calls it with `ABearersModifierSeed`, the floor's seed for that bearer,
+which `DrawABearersNewModifiers` also uses now. A seed is used rather than passing a draw function, as ruled by the
+coordinating session. Nothing a player can see changes except that a hurt creature raised to be the Plaguebearer stays
+hurt.
+
+**Also in this branch.** The four "at least" damage checks in `CataclysmDemonicDeliveryB5Tests.cpp` stay "at least",
+each with a comment naming the burn that may add to the figure (the coordinating session's option A, 2026-12-19).
+
+**Guard proof.** Break: in `DungeonGameModePutPoolSharesBack`, the health share replaced with `1.0f`. Prediction: 5
+tests. Measured: 6 failed, restored 851 of 851, `proved` True:
+`ACommonRaisedToBeThePlaguebearerKeepsItsPoolShares`, `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`,
+`AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`,
+`ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`,
+`ARisingChampionKeepsTheShareOfHealthAndShieldItHad`,
+`AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad`.
+
+**Figures.**
+- Python, whole suite on `51b0652ba`: 12902 passed, 6 failed, 11 skipped (JUnit 12919/6/0/11). The 6 were all in
+  `test_summons_are_built_at_their_own_rung.py`, which looked for the steps inside each raising function; `aa10bcc9b`
+  updates it, and that file then passed 19 of 19. The whole figure for `aa10bcc9b` is derived, not measured: 12910
+  passed, 11 skipped.
+- Unreal on `aa10bcc9b`: build 66 files compiled; `Cataclysm.DungeonModifierEffects.` 851 of 851, saves 786 written
+  and deleted, 0 left behind; `Cataclysm.DemonicDeliveryB5.` 32 of 32; whole run 8021 of 8021, saves 1465 written and deleted, 0 left behind.
+- After catching up to development `c18b19212` (Death delivery batch 4, +4 tests), the whole count is 8025, derived and
+  not measured.
+- **Nobody has played it.**
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
 
 **SAID FIRST.**
