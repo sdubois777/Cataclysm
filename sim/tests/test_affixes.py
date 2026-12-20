@@ -978,7 +978,13 @@ def test_only_stats_belonging_to_something_other_than_the_character_are_off_shee
     assert af.OFF_SHEET_STATS == {"attack_damage", "minion_damage",
                                   "minion_health", "minion_attack_speed",
                                   "minion_bleed_chance", "minion_burn_chance",
-                                  "minion_necrosis_chance"}
+                                  "minion_necrosis_chance",
+                                  "minion_poison_chance", "minion_disease_chance",
+                                  "minion_void_splinter_chance", "minion_madness_chance",
+                                  "minion_cripple_chance", "minion_weaken_chance",
+                                  "minion_shred_chance", "minion_stun_chance",
+                                  "minion_health_regen_percent_per_ten_seconds",
+                                  "minion_damage_taken_reduction"}
 
 
 def test_every_off_sheet_stat_is_named_by_at_least_one_affix():

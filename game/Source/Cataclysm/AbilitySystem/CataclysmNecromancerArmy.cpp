@@ -39,6 +39,8 @@ const TCHAR* UCataclysmNecromancerArmy::ReforgedHealPercentStat = TEXT("summon_w
 const TCHAR* UCataclysmNecromancerArmy::CritShareOfYoursPercentStat = TEXT("minion_crit_share_of_yours_percent");
 const TCHAR* UCataclysmNecromancerArmy::RisesAgainChanceStat = TEXT("minion_rises_again_chance");
 const TCHAR* UCataclysmNecromancerArmy::RegenPercentPerSecondStat = TEXT("minion_health_regen_percent_per_second");
+const TCHAR* UCataclysmNecromancerArmy::RegenPercentPerTenSecondsStat =
+	TEXT("minion_health_regen_percent_per_ten_seconds");
 const TCHAR* UCataclysmNecromancerArmy::MorePermanentRaisedStat = TEXT("summon_raises_more_permanent_minions");
 const TCHAR* UCataclysmNecromancerArmy::RaisesASecondChanceStat = TEXT("permanent_minion_raises_a_second_chance");
 const TCHAR* UCataclysmNecromancerArmy::PermanentKillRisesAsHuskChanceStat =
@@ -331,12 +333,20 @@ int32 UCataclysmNecromancerArmy::KindsBeyondTheFirst(const TArray<AActor*>& Comm
 void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 {
 	const AActor* Commander = UCataclysmCommand::CommanderOf(Character);
-	if (!Commander || IsAMachine(Character) || UCataclysmSkillEffects::IsDead(Character))
+	if (!Commander || UCataclysmSkillEffects::IsDead(Character))
 	{
 		return;
 	}
 
-	HealthStep(Character);
+	// A PLACED MACHINE REGENERATES AND DOES NOTHING ELSE HERE. Its health is not a permanent minion's live figure and
+	// Master's Edge is a thrall's, so both stay a creature's. Regeneration reached no machine until 2026-12-19: the
+	// minion life regeneration affix says "minions", and the coordinating session ruled under the owner's consistency
+	// rule that a player should not have to test whether a machine is one, as the damage it takes already treats it.
+	const bool bMachine = IsAMachine(Character);
+	if (!bMachine)
+	{
+		HealthStep(Character);
+	}
 
 	UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Character);
 	if (!System || !System->HasAttributeSetForAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()))
@@ -347,7 +357,9 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 
 	// MENDING DEAD: "regenerate 1% of their maximum health per second", asked with the follower's own tags so the row's
 	// `Minion.Permanent` reaches only a permanent minion. Written straight onto health, as a thrall's heal at its take is.
-	const float Percent = CommanderStat(Commander, RegenPercentPerSecondStat, Tags);
+	// AND THE MINION LIFE REGENERATION AFFIX, every ten seconds, as a tenth of it a second (2026-12-19).
+	const float Percent = CommanderStat(Commander, RegenPercentPerSecondStat, Tags)
+		+ CommanderStat(Commander, RegenPercentPerTenSecondsStat, Tags) / 10.0f;
 	if (Percent > 0.0f && SecondsInStep > 0.0f)
 	{
 		const float Maximum = System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
@@ -357,6 +369,11 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 			System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
 											FMath::Min(Maximum, Health + Maximum * Percent / 100.0f * SecondsInStep));
 		}
+	}
+
+	if (bMachine)
+	{
+		return;
 	}
 
 	// MASTER'S EDGE ON A THRALL, whose blows read its own critical strike: the share of its commander's added to its
