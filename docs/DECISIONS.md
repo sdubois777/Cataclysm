@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **Compiled and run in Unreal on d93176dd4**, six narrow groups and one guard proof; figures below. No whole run.
 - **It changes no figure in play.** Two log lines and one running total; nothing reads the total but the line.
 - **Nobody has played it.**
 
@@ -39,16 +39,44 @@ Grab is the coordinating session's to rule on.
 **Test.** `Cataclysm.HitLog.AMinionKilledSaysWhatItWasWhatKilledItAndItsDamageOverTime`: a burn tick moves the running
 total by what it took, and a minion that lives through it and a blow says no MINION DIED line (CONTROL); the blow that
 kills it says one, naming the minion and its type, its maximum health, the creature, and the total. On a second minion
-an ordinary blow is not called a strike-back (CONTROL) and `UCataclysmRetaliation::StrikeBack` is.
+an ordinary blow through the real pipeline is not called a strike-back (CONTROL). The wording of a returned blow is
+checked on a hit notice built by hand and marked as returned, with the same notice unmarked as the second CONTROL; that
+the mark reaches the notice in a real hit is held by this file's `PayReflected` test and by `Cataclysm.ThornsOfGlass.`.
 
-| Proof | Break | Predicted to fail |
-|---|---|---|
-| P1 | a tick adds nothing to the running total | the test above |
+**Why built by hand.** The first window, on 674c6bf40, failed one check only: `UCataclysmRetaliation::StrikeBack` from
+the test's Common creature onto the minion wrote no MINION STRUCK line. The test now reports that call instead of
+asserting on it, and the second window printed "StrikeBack on the minion returned 0.00; its health moved 0.00". Why
+is not known; see Not proved.
+
+**Window on d93176dd4.** Build: 4 actions, 1 file compiled. Every group performed what was registered, with 0 test
+saves left behind:
+
+| Group | Performed and succeeded |
+|---|---|
+| `Cataclysm.HitLog.` | 16 of 16 |
+| `Cataclysm.CombatEvents.` | 26 of 26 |
+| `Cataclysm.Retaliation.` | 15 of 15 |
+| `Cataclysm.ThornsOfGlass.` | 12 of 12 |
+| `Cataclysm.NecromancerArmy.` | 20 of 20 |
+| `Cataclysm.MinionsUpdateLive.` | 10 of 10 |
+
+The test's MINION DIED line: "MINION DIED: CataclysmMinion_0 (Imp), maximum health 2000, alive 0.0 s; last struck by
+CataclysmEnemyCharacter_0 (Common), attack, 1995 to health, 0.0 s before; damage over time took 3.0 health in all".
+The necromancer army's tests wrote five more, each "no blow on record", because those tests end minions without a blow.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | a tick adds nothing to the running total | the test above | PROVED: with the break, 16 performed, 1 failed, that test; restored, 16 of 16 |
 
 ### Not proved
 
 - Nobody has played it.
 - Whether "(Thorns of Glass)" appears in play: the test's creature does not carry it, so it checks "struck back".
+- Why `UCataclysmRetaliation::StrikeBack` from a Common test creature onto a player's minion took no health and raised
+  no hit notice. The log shows no miss or evasion line, and the early exits read in `UCataclysmSkillEffects::ApplyHit`
+  do not apply. Not checked: a miss roll, the creature's attack damage at a fresh test spawn, or something that stops
+  this path reaching a minion. The owner's tier 2 log of 2026-12-19 did show 65 strike-backs on minions, so in play the
+  path reaches them.
 
 ---
 
