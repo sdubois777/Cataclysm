@@ -193,9 +193,11 @@ bool FCataclysmEnemyStrengthEveryFigureIsTheModels::RunTest(const FString& Param
 	}
 
 	TestTrue(TEXT("the fixture holds a whole grid of rows"), Checked >= 800);
-	// 133 SINCE ISSUE #2749'S RING SLICE: tier 1 on a Bulwark, a Sanctuary and the Pillar for every creature and
-	// rarity, and tier 2 on a Sanctuary for each creature's Common.
-	TestEqual(TEXT("rows on a ring other than an Outpost"), OffTheOutposts, 133);
+	// 189 SINCE 2026-12-19, WHEN TIER 2 BEGAN TO RISE BY RING: tier 1 on a Bulwark, a Sanctuary and the Pillar for every
+	// creature and rarity (126); tier 2 on a Bulwark and a Sanctuary for each creature's Common and on the Pillar at
+	// every rarity (56); and tier 4 on a Sanctuary for each creature's Common (7), which pins tiers 3 to 8 as the same on
+	// every ring. 133 from issue #2749's ring slice until then, when that last row was tier 2's.
+	TestEqual(TEXT("rows on a ring other than an Outpost"), OffTheOutposts, 189);
 	TestEqual(TEXT("rows where the game builds what the model builds"), Checked - Wrong, Checked);
 	return true;
 }
