@@ -331,6 +331,27 @@ AActor* UCataclysmCommand::TopCommanderOf(const AActor* Follower)
 	return nullptr;
 }
 
+AActor* UCataclysmCommand::CommanderCountedFor(const AActor* Follower)
+{
+	// ONLY A FOLLOWER IS ASKED, so an ordinary creature's blow costs one `GetOwner` and no stat lookup.
+	if (!CommanderOf(Follower))
+	{
+		return nullptr;
+	}
+	// THROUGH THE PIPELINE, since the stat has no attribute (`StatsWithNoAttribute`), as `KeystoneStat` below asks.
+	AActor* Top = TopCommanderOf(Follower);
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Top));
+	return Theirs && Theirs->StatForSkill(FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f) > 0.0f
+		? Top
+		: nullptr;
+}
+
+bool UCataclysmCommand::BlowsCountAsTheCommanders(const AActor* Follower)
+{
+	return CommanderCountedFor(Follower) != nullptr;
+}
+
 float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
 {
 	// A DEPLOYED GADGET NEVER WALKS, COMMANDED OR NOT. A turret, a ballista and a trap stay where they are put, and

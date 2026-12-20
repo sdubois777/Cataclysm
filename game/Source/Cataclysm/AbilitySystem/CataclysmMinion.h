@@ -2505,8 +2505,10 @@ public:
 	 * modifiers, each read now against `Target`, and a critical strike rolled now at `Figures`' chance. Nought for an own
 	 * blow of nought. A bolt calls it when it lands, against the enemy it struck, so the summoner's modifiers and the
 	 * firer's conditions are read then, up to 0.75 s after the firing (ruled by the coordinating session 2026-12-10).
+	 * `bOutCritical`, when given, says whether that roll struck critically, so the blow can be reported as a critical
+	 * strike at `Figures.CritMultiplierPercent` without being multiplied again (Master's Edge, 2026-12-20).
 	 */
-	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures);
+	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures, bool* bOutCritical = nullptr);
 
 	/**
 	 * The attack its brain chose: a SHOT OF BOLTS for a minion with a bolt speed (`BoltSpeedCmPerSecond`), and

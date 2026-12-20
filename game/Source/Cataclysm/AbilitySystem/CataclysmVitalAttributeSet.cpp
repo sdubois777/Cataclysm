@@ -1263,6 +1263,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// so that the spending, and not where the flag is set, is what refuses a blow that cannot crit.
 					// Ruled 2026-12-18; see `FCataclysmIncomingHit::bNextHitCriticalChargeHeld`.
 					Hit.bAbleToCriticallyStrike = bCanCriticallyStrike;
+					// A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, whether or not this blow could crit here, which a
+					// minion's never can: Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20).
+					// Reported at the multiplier it was priced at; `Resolve` does not multiply it again.
+					if (!Hit.bIsDamageOverTime)
+					{
+						const float Priced = Data.EffectSpec.GetSetByCallerMagnitude(
+							FName(UCataclysmSkillEffects::PricedCriticalDataName), /*WarnIfNotFound=*/false, 0.0f);
+						if (Priced > 0.0f)
+						{
+							Hit.bPricedCritical = true;
+							Hit.CritMultiplier = Priced;
+						}
+					}
 					if (const UCataclysmAbilitySystemComponent* Charged =
 							Cast<const UCataclysmAbilitySystemComponent>(Attacker))
 					{

@@ -462,6 +462,12 @@ INVENTORY = {
         'a negative row survives and nought is the fallback; held to 75 by '
         'ReservedAfterReductions. Ruled 2026-11-27',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f'):
+        "Conduit, asked of the top of a follower's chain of command for "
+        'every follower, thralls included; a keystone with no attribute, so '
+        'nought is the fallback, and no tags because it names no skill. '
+        'Moved here from the minion on 2026-12-20',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ReservedFervourSpentPercentStat), Tags, 0.0f'):
         "Bound Offering's share of a reserve held that counts as Fervour "
         "spent, asked with the making skill's tags when a skill made the "

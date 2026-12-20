@@ -578,6 +578,31 @@ public:
 	static AActor* AttackerOf(AActor* DealtBy);
 
 	/**
+	 * Whether this blow is a follower's that Conduit credits to its commander: a minion's, a machine's, a thrall's or
+	 * a thrall's own creature's, dealt by it and credited to somebody else. False for every blow of a character's own,
+	 * whose dealer is its attacker, and for every follower's blow without Conduit, which is credited to the follower.
+	 *
+	 * THE ONE QUESTION A LISTENER MAY ASK ABOUT A FOLLOWER, ruled by the coordinating session on 2026-12-20 under the
+	 * project owner's rulings of that day: every on-hit and on-kill effect of the commander's fires for such a blow,
+	 * so a listener does not exclude it. The few things that are not effects and must still tell it apart ask this,
+	 * never `Cast<ACataclysmMinion>`, which misses a thrall; `tools/tests/test_conduit_reaches_every_hit_and_kill.py`
+	 * holds the list of who asks.
+	 */
+	static bool IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy);
+
+	/**
+	 * The delivery tags a follower's blow is matched by, for the commander's rows and stat lookups only: `Type.AOE`
+	 * for an area blow, `Type.Ranged` for a bolt or a ranged swing, `Type.Melee` for a swing or a touch, and nothing
+	 * for a machine whose blow is neither. Ruled by the coordinating session on 2026-12-20, "by what the blow
+	 * physically is": Motes, Shades and Wisps fly into what they strike, so a touch; the Skeletal Mage fires a bolt.
+	 *
+	 * NEVER A SKILL'S TAG, so a row asking for `Type.Strike`, a slot or a named skill stays off: a follower's blow is
+	 * not a skill of yours. NEVER `Type.AOE.PointBlank`, which a negative row asks for. AND NEVER WRITTEN ON THE BLOW
+	 * ITSELF: `bIsMelee` and `bIsRanged` on a delivery are read by the defender, so they stay as the blow sets them.
+	 */
+	static FGameplayTagContainer FollowerBlowTags(const AActor* DealtBy, bool bArea, bool bIsMelee, bool bIsRanged);
+
+	/**
 	 * Announces a blow that has just resolved, and keeps it as the victim's last
 	 * blow. Called by `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 	 * once the damage result is known, for evaded and blocked blows as well.

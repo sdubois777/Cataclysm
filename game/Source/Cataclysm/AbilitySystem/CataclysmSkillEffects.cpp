@@ -428,6 +428,7 @@ const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.C
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
+const TCHAR* UCataclysmSkillEffects::PricedCriticalDataName = TEXT("Cataclysm.PricedCritical");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
@@ -2553,6 +2554,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	{
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName),
 									 Delivery.CarriedCritMultiplier);
+	}
+	// AND A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, at its multiplier: Master's Edge on a minion's (2026-12-20).
+	if (Delivery.PricedCriticalMultiplier > 0.0f)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PricedCriticalDataName),
+									 Delivery.PricedCriticalMultiplier);
 	}
 	if (Delivery.bCannotPenetrate)
 	{

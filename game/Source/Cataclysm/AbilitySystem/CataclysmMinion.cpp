@@ -431,12 +431,11 @@ FCataclysmHitDelivery ACataclysmMinion::OwnBlowDelivery(AActor* Follower)
 
 bool ACataclysmMinion::HitsCountAsTheSummoners(const ACataclysmMinion* Minion)
 {
-	// THE SUMMONER IS ASKED, NOT THE MINION, because the keystone is the
-	// summoner's and a minion carries no passive tree of its own. The header
-	// says what the flag means and what it leaves alone.
-	return IsValid(Minion)
-		&& SummonerStat(Minion->Summoner,
-						TEXT("minion_hits_count_as_yours")) > 0.0f;
+	// THE TOP OF ITS CHAIN OF COMMAND IS ASKED, NOT THE MINION, because the
+	// keystone is the commander's and a minion carries no passive tree of its
+	// own; `UCataclysmCommand::CommanderCountedFor` asks it for every follower,
+	// thralls included. The header says what Conduit brings across.
+	return IsValid(Minion) && UCataclysmCommand::BlowsCountAsTheCommanders(Minion);
 }
 
 ACataclysmMinion::ACataclysmMinion()
@@ -2187,6 +2186,13 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		}
 	};
 
+	// EACH SWING IS AN ATTACK OF ITS OWN, so its first landed blow raises `first_hit_of_an_attack` for a commander whose
+	// Conduit credits it: ruled by the coordinating session 2026-12-20. Taken by the commander's hit listener off this
+	// minion's own ability system, so it never uses up the commander's attack. Nothing else reads it here.
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
 }
 
@@ -2279,7 +2285,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
 		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
 		// for an extra bolt of a fan.
-		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures);
+		bool bPricedCritical = false;
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2309,6 +2316,13 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// 2b: a minion a levelling skill made earns that skill experience, as a ground zone earns the skill that left it.
 		// The struck creature's attribute set credits it, on a creature only. None for a minion no skill made.
 		BlowDelivery.SkillRowToCredit = SummoningSkillRow;
+		// AND A MASTER'S EDGE CRITICAL STRIKE IS SAID TO BE ONE, at the multiplier already in `Damage`, so the defender
+		// reports it critical and every on-critical effect hears it, and never rolls or multiplies it again. Ruled by the
+		// coordinating session 2026-12-20: until then it was dealt larger and reported as a plain hit, Conduit or not.
+		if (bPricedCritical)
+		{
+			BlowDelivery.PricedCriticalMultiplier = Figures.CritMultiplierPercent;
+		}
 		if (IsTrap())
 		{
 			if (const UCataclysmAbilitySystemComponent* NamingTraps =
@@ -2706,6 +2720,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 	{
 		return 0;
 	}
+	// A SHOT IS ONE ATTACK, its first bolt to land its first hit, as `AttackTarget`'s swing is (2026-12-20).
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 
 	// AND BOLTED TOGETHER'S ATTACKS, ONCE A SHOT, AT THE SAME TARGET, after the bolts leave (the plan's J5): each is a
 	// blow that lands at once, as `AttackTarget` fires them.
@@ -2780,8 +2799,12 @@ FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 	return Figures;
 }
 
-float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures)
+float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures, bool* bOutCritical)
 {
+	if (bOutCritical)
+	{
+		*bOutCritical = false;
+	}
 	// THE FIGURE ONE BLOW OF THIS MINION'S SENDS AT `Target`, before the enemy's defences: the own blow fixed at the
 	// firing (`Figures`), then everything read against `Target` now -- the creature level factor, the summoner's rows
 	// that name machines, the summoner's minion damage, this minion's own modifiers -- and its critical strike, rolled
@@ -2855,7 +2878,7 @@ float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionB
 														   /*AskingMinion=*/this)
 			// AND MASTER'S EDGE'S CRITICAL STRIKE, rolled for this blow: one with no such row (slice B, 2026-11-26).
 			* UCataclysmNecromancerArmy::CriticalFactorFrom(this, Figures.CritChancePercent,
-															Figures.CritMultiplierPercent),
+															Figures.CritMultiplierPercent, bOutCritical),
 		TypeTags, /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
 		/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 }
