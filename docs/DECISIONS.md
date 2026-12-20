@@ -111,7 +111,8 @@ craft qualifies and is an upper bound.
 - **Points above about four in Master Craftsman, Industrial Speed and Ancient Techniques save no day of the run on
   crafts the size of tier 2's**, because of the one-day minimum. Unlike a Tainted Shard, which refuses when it has no
   day to remove, a node that saves nothing says nothing.
-- **The project owner is to be told this, and may reword or repurpose those nodes later.** Nothing in the tree is
+- **The project owner was told this on 2026-12-20, by the coordinating session, and may reword or repurpose those nodes
+  later.** Nothing in the tree is
   changed by this entry.
 
 ---
