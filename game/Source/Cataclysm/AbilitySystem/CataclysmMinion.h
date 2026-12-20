@@ -1077,9 +1077,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	bool bBurnsWhatItHits = false;
 
-	/** How many times it has attacked. Read by tests. */
+	/** How many times it has attacked. Read by tests. An extra strike (`bStrikingAgain`) is not counted. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	int32 AttacksMade = 0;
+
+	/**
+	 * True while `DeliverBlowTo` deals one of the extra strikes its commander's `hits_strike_again` asks for under
+	 * Conduit (Flurry of the Dead, Final Cut's third option; ruled by the coordinating session 2026-12-20). The blow is
+	 * then marked an extra strike and a row's answer to an event, as `UCataclysmShadowImages::StrikeAgain` marks a
+	 * character's, so it strikes nothing again and chains nothing.
+	 */
+	bool bStrikingAgain = false;
 
 	/**
 	 * What one of this minion's own blows is worth, settled when it was

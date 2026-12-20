@@ -1664,20 +1664,14 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 				// becoming magnitude. Cold Hands and Grave Cold reach a thrall this way since the same day; they were
 				// `apply_status` rows on `minion_hit` until then, and no row lays an ailment on `minion_hit` now, so
 				// nothing is laid twice.
-				if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Landed->Landed()))
-				{
-					const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(
-						UCataclysmCommand::CommanderOf(Instigator), UCataclysmCommand::ThrallMinionTags());
-					if (!Chances.IsEmpty())
-					{
-						FCataclysmLaidByAMinion Pricing;
-						Pricing.LevelFactor = CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target);
-						Pricing.SkillRowToCredit = Thrall->TakenBySkillRow;
-						UCataclysmAilments::RollChancesOn(Chances, Instigator, Target, Landed->DealtToHealth,
-														  /*bIsBlunt=*/false, Landed->bWasCritical, /*Skill=*/nullptr,
-														  &Pricing);
-					}
-				}
+				// AND UNDER CONDUIT THE COMMANDER'S OWN CHANCES IN THE SAME ROLL, priced as the commander's
+				// (`UCataclysmAilments::RollForAFollowersBlow`, ruled by the coordinating session 2026-12-20).
+				UCataclysmAilments::RollForAFollowersBlow(
+					Instigator, Target, Landed->Landed(), Landed->DealtToHealth, Landed->bWasCritical,
+					Landed->bEvaded || Landed->bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Instigator),
+					UCataclysmCommand::ThrallMinionTags(), /*bArea=*/false,
+					CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target), Thrall->TakenBySkillRow,
+					/*bAddChancesSetOnTheDefender=*/false, /*bOnlyUnderConduit=*/false);
 			}
 		}
 		// AND A CRITICAL STRIKE THE INSTIGATOR LANDED IS TOLD TO ITS RUNNING BUFFS, ONCE THE BLOW IS WHOLLY RESOLVED. Issue

@@ -6,8 +6,11 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
+#include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmNecromancerArmy.h"
+#include "AbilitySystem/CataclysmShadowImages.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -355,6 +358,177 @@ bool FCataclysmConduitFirstHitOfAnAttackTest::RunTest(const FString&)
 		TestEqual(TEXT("CONTROL: without Conduit the swings raise nothing of the wearer's"), Heard, 0);
 		TestTrue(TEXT("CONTROL: and the wearer's attack is still its own"), bPending);
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitStrikeAgainTest,
+	"Cataclysm.ConduitEveryHit.UnderConduitAMinionsBlowStrikesAgainAsTheWearersDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `hits_strike_again` (Flurry of the Dead, Final Cut's third option) under Conduit, ruled by the coordinating session
+ * 2026-12-20: an imp's swing is struck again, whole, as many times as the wearer's rows say, so one swing with the row
+ * at 1 takes twice what it takes with the row at 0. CONTROL: without Conduit the row does nothing for the imp.
+ */
+bool FCataclysmConduitStrikeAgainTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	const auto Taken = [&](bool bConduit, float Again) -> float
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return -1.0f;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Enemy = CreatureAt(World, FVector(2 * M, 0, 0));
+		ACataclysmMinion* Imp = Wearer.IsComplete()
+			? ACataclysmMinion::Spawn(Wearer.Character, FVector(0, 2 * M, 0), 60.0f, false, TEXT("Imp"))
+			: nullptr;
+		if (!TestTrue(TEXT("set-up: the wearer, a creature and an imp"), Wearer.IsComplete() && Enemy && Imp))
+		{
+			return -1.0f;
+		}
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), bConduit ? 1.0f : 0.0f},
+										 {FName(UCataclysmShadowImages::ExtraStrikesStat), Again}});
+		const float Before = HealthOf(Enemy);
+		Imp->AttackTarget(Enemy);
+		return Before - HealthOf(Enemy);
+	};
+
+	const float Once = Taken(/*bConduit=*/true, 0.0f);
+	const float Twice = Taken(/*bConduit=*/true, 1.0f);
+	const float NotYours = Taken(/*bConduit=*/false, 1.0f);
+	AddInfo(FString::Printf(TEXT("STRIKE AGAIN: row 0 %.2f, row 1 %.2f, row 1 without Conduit %.2f"), Once, Twice,
+							NotYours));
+	if (!TestTrue(TEXT("set-up: the plain swing takes health"), Once > 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("under Conduit, with the row at 1, the swing is struck again: twice the health"), Twice / Once, 2.0f,
+			  0.01f);
+	TestEqual(TEXT("CONTROL: without Conduit the wearer's row does nothing for the imp"), NotYours / Once, 1.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitLeechTest,
+	"Cataclysm.ConduitEveryHit.UnderConduitTheWearersLeechHealsTheMinionAndNeverTheWearer",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The project owner's ruling of 2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal
+ * your minions." A wearer holding 10% life, energy shield and mana leech, under Conduit: the imp's swing pays the imp
+ * one health payment and one energy shield payment of 10% of what it took (the imp is given an energy shield), nothing
+ * for mana, and the wearer is paid nothing. CONTROL: without Conduit the imp is paid nothing from the wearer's leech.
+ */
+bool FCataclysmConduitLeechTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	const auto Run = [&](bool bConduit)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Enemy = CreatureAt(World, FVector(2 * M, 0, 0));
+		ACataclysmMinion* Imp = Wearer.IsComplete()
+			? ACataclysmMinion::Spawn(Wearer.Character, FVector(0, 2 * M, 0), 60.0f, false, TEXT("Imp"))
+			: nullptr;
+		UCataclysmAbilitySystemComponent* ImpSystem =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Imp));
+		if (!TestTrue(TEXT("set-up: the wearer, a creature and an imp"), Wearer.IsComplete() && Enemy && ImpSystem))
+		{
+			return;
+		}
+		ImpSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute(), 100.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), bConduit ? 1.0f : 0.0f},
+										 {FName(TEXT("life_leech")), 10.0f},
+										 {FName(TEXT("energy_shield_leech")), 10.0f},
+										 {FName(TEXT("mana_leech")), 10.0f}});
+		const float Before = HealthOf(Enemy);
+		Imp->AttackTarget(Enemy);
+		const float Took = Before - HealthOf(Enemy);
+		const TArray<FCataclysmLeechPayment>& Paid = ImpSystem->GetLeechPayments();
+		const FCataclysmLeechPayment* Health =
+			Paid.FindByPredicate([](const FCataclysmLeechPayment& P) { return P.Pool == ECataclysmLeechPool::Health; });
+		const FCataclysmLeechPayment* Shield = Paid.FindByPredicate(
+			[](const FCataclysmLeechPayment& P) { return P.Pool == ECataclysmLeechPool::EnergyShield; });
+		const FCataclysmLeechPayment* Mana =
+			Paid.FindByPredicate([](const FCataclysmLeechPayment& P) { return P.Pool == ECataclysmLeechPool::Mana; });
+		AddInfo(FString::Printf(TEXT("LEECH (Conduit %d): took %.2f; imp paid %d, health %.2f, shield %.2f; wearer paid %d"),
+								bConduit, Took, Paid.Num(), Health ? Health->Remaining : -1.0f,
+								Shield ? Shield->Remaining : -1.0f, Wearer.AbilitySystem->GetLeechPayments().Num()));
+		TestTrue(TEXT("set-up: the swing takes health"), Took > 1.0f);
+		TestEqual(TEXT("the wearer is never paid by its imp's blow"), Wearer.AbilitySystem->GetLeechPayments().Num(), 0);
+		TestNull(TEXT("and the imp is paid no mana"), Mana);
+		if (!bConduit)
+		{
+			TestEqual(TEXT("CONTROL: without Conduit the imp is paid nothing from the wearer's leech"), Paid.Num(), 0);
+			return;
+		}
+		if (TestNotNull(TEXT("under Conduit the imp is paid the wearer's life leech"), Health))
+		{
+			TestEqual(TEXT("10% of what the swing took"), Health->Remaining, Took * 0.1f, 0.01f);
+		}
+		if (TestNotNull(TEXT("and the wearer's energy shield leech into its own energy shield"), Shield))
+		{
+			TestEqual(TEXT("10% of what the swing took"), Shield->Remaining, Took * 0.1f, 0.01f);
+		}
+	};
+	Run(/*bConduit=*/true);
+	Run(/*bConduit=*/false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmConduitKillRowTest,
+	"Cataclysm.ConduitEveryHit.UnderConduitAMinionsKillRaisesTheWearersKillRows",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * "Any on kill effects you have should be triggered by conduit" (the project owner, 2026-12-20). An imp's swing kills a
+ * creature at 1 health: under Conduit the wearer's `kill` row, which Final Cut's first option is, is heard once.
+ * CONTROL: without Conduit it is not heard.
+ */
+bool FCataclysmConduitKillRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmConduitEveryHitTest;
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const CataclysmTestWorld::FScopedEvasionRoll NeverEvaded(100.0f);
+	const auto Heard = [&](bool bConduit) -> int32
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("set-up: a world"), World))
+		{
+			return -1;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FWearer Wearer(World);
+		ACataclysmEnemyCharacter* Enemy = CreatureAt(World, FVector(2 * M, 0, 0));
+		ACataclysmMinion* Imp = Wearer.IsComplete()
+			? ACataclysmMinion::Spawn(Wearer.Character, FVector(0, 2 * M, 0), 60.0f, false, TEXT("Imp"))
+			: nullptr;
+		if (!TestTrue(TEXT("set-up: the wearer, a creature and an imp"), Wearer.IsComplete() && Enemy && Imp))
+		{
+			return -1;
+		}
+		Enemy->SetHealth(1.0f);
+		HoldFlats(Wearer.AbilitySystem, {{FName(TEXT("minion_hits_count_as_yours")), bConduit ? 1.0f : 0.0f}});
+		const FName Key(TEXT("Test:kills"));
+		Wearer.AbilitySystem->SetPoolActions({CountOn(TEXT("kill"), Key)});
+		Imp->AttackTarget(Enemy);
+		TestTrue(TEXT("set-up: the swing killed the creature"), UCataclysmSkillEffects::IsDead(Enemy));
+		return Wearer.Count(Key);
+	};
+	TestEqual(TEXT("under Conduit the imp's kill raises the wearer's kill row once"), Heard(/*bConduit=*/true), 1);
+	TestEqual(TEXT("CONTROL: without Conduit it is not heard"), Heard(/*bConduit=*/false), 0);
 	return true;
 }
 

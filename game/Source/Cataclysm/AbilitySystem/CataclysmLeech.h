@@ -198,8 +198,15 @@ public:
 	 * Called beside `NoteHit` with the same figure, what got through, so overkill does not count here either.
 	 *
 	 * AND THE DEALER ITSELF leeches its commander's `MinionLifeLeechStat` share, paid over its own leech time.
+	 *
+	 * AND UNDER CONDUIT THE COMMANDER'S OWN LEECH, PAID TO THE DEALER, never to the commander. The project owner's ruling
+	 * of 2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions." The
+	 * commander's `life_leech` joins the dealer's health payment; its `energy_shield_leech` is paid into the dealer's
+	 * energy shield when the dealer has one and into nothing otherwise; its `mana_leech` pays nothing, a minion having no
+	 * mana. Asked with the dealer's tags and what the blow physically is (`UCataclysmCombatEvents::FollowerBlowTags`,
+	 * `bArea` for an area blow). The blow still carries the no-leech tag, so the commander is never paid by it.
 	 */
-	static void NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken);
+	static void NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken, bool bArea = false);
 
 	/** The stat Shared Leech states: the per cent of a minion's damage its commander leeches as health. */
 	static constexpr const TCHAR* MinionDamageLeechedStat = TEXT("minion_damage_leeched_to_you_percent");
