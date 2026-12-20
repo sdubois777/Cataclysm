@@ -4,6 +4,7 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
@@ -21,6 +22,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "GameplayTagContainer.h"
+#include "GameplayTagsManager.h"
 #include "Misc/ScopeExit.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Tests/CataclysmTestWorld.h"
@@ -944,6 +946,120 @@ CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogMinionStruckTest,
 	}
 	TestEqual(TEXT("**CONTROL: a blow on somebody else's minion, and one on the player, say no minion line**"),
 		AfterAll.Num(), OnOurs.Num());
+	return true;
+}
+
+/**
+ * A minion killed says one MINION DIED line: its name and type, its maximum health, who struck it last and with what,
+ * and what damage over time took from it in all. A strike-back on a minion is "struck back" in its MINION STRUCK line,
+ * not "attack". The coordinating session, 2026-12-20: the owner's tier 2 play logged no minion's death, and called
+ * Thorns of Glass strike-backs "attack". CONTROLS: the minion says no MINION DIED line while it lives through a burn
+ * tick and a blow, and an ordinary blow on the second minion is still not called a strike-back.
+ */
+CATACLYSM_HIT_LOG_TEST(FCataclysmHitLogMinionDiedTest,
+	"Cataclysm.HitLog.AMinionKilledSaysWhatItWasWhatKilledItAndItsDamageOverTime")
+{
+	using namespace CataclysmHitLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnHitLogPlayer(World);
+	ACataclysmEnemyCharacter* Creature = SpawnHitLogCreature(World, /*RarityStep=*/0);
+	if (!TestNotNull(TEXT("a player"), Player) || !TestNotNull(TEXT("a creature"), Creature))
+	{
+		return false;
+	}
+	ACataclysmMinion* Dying = ACataclysmMinion::Spawn(Player, FVector(0.0f, 400.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false, /*TypeName=*/TEXT("Imp"));
+	ACataclysmMinion* Struck = ACataclysmMinion::Spawn(Player, FVector(0.0f, -400.0f, 0.0f), /*Lifetime=*/60.0f,
+		/*bBurns=*/false, /*TypeName=*/TEXT("Imp"));
+	UCataclysmAbilitySystemComponent* DyingSystem =
+		Dying ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Dying)) : nullptr;
+	if (!TestNotNull(TEXT("the minion that dies"), DyingSystem) || !TestNotNull(TEXT("the minion struck back"), Struck))
+	{
+		return false;
+	}
+	const FGameplayTag Burn = UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Keyword.DoT.Burn")), false);
+	if (!TestTrue(TEXT("set-up: the burn tag is in the vocabulary"), Burn.IsValid()))
+	{
+		return false;
+	}
+
+	FHitLogCapture Capture;
+
+	// A BURN TICK AND A BLOW IT LIVES THROUGH: the running total moves by what the tick took, and no MINION DIED line.
+	const float BeforeTick = HitLogHealthOf(Dying);
+	TestTrue(TEXT("set-up: the burn is applied"),
+		UCataclysmSkillEffects::ApplyDamageOverTime(Creature, Dying, /*DamagePerTick=*/3.0f, /*DurationSeconds=*/4.0f,
+			Burn, /*bScalesWithInstigator=*/false));
+	TestEqual(TEXT("set-up: one burn ran a tick"), DyingSystem->ExecutePeriodicEffectsGrantingForTests(Burn), 1);
+	const float TickTook = BeforeTick - HitLogHealthOf(Dying);
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Dying, 2.0f);
+	TestTrue(TEXT("set-up: the tick reached its health"), TickTook > 0.0f);
+	TestEqual(TEXT("**the running total is what the tick took**"), DyingSystem->GetHealthLostToDamageOverTime(),
+		TickTook, 0.01f);
+	TestEqual(TEXT("**CONTROL: no MINION DIED line while it lives**"),
+		Capture.Holding({TEXT("MINION DIED: ")}).Num(), 0);
+
+	// THE BLOW THAT KILLS IT.
+	const float MaxHealth = DyingSystem->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Dying, 100000.0f);
+	TestTrue(TEXT("set-up: it is dead"), UCataclysmSkillEffects::IsDead(Dying));
+	const TArray<TPair<FString, ELogVerbosity::Type>> Died = Capture.Holding({TEXT("MINION DIED: ")});
+	// AS THE LINE WRITES A FIGURE: whole from ten up, one decimal below.
+	auto Figure = [](float Value)
+	{
+		return FMath::Abs(Value) >= 10.0f ? FString::Printf(TEXT("%.0f"), Value) : FString::Printf(TEXT("%.1f"), Value);
+	};
+	if (TestEqual(TEXT("**one MINION DIED line**"), Died.Num(), 1))
+	{
+		AddInfo(Died[0].Key);
+		TestTrue(TEXT("**naming the minion and its type**"),
+			Died[0].Key.Contains(FString::Printf(TEXT("MINION DIED: %s (Imp)"), *Dying->GetName())));
+		TestTrue(TEXT("**its maximum health**"),
+			Died[0].Key.Contains(FString::Printf(TEXT("maximum health %s"), *Figure(MaxHealth))));
+		TestTrue(TEXT("**the creature that struck it last**"),
+			Died[0].Key.Contains(FString::Printf(TEXT("last struck by %s"), *Creature->GetName())));
+		TestTrue(TEXT("**what damage over time took**"),
+			Died[0].Key.Contains(FString::Printf(TEXT("damage over time took %s health in all"), *Figure(TickTook))));
+	}
+
+	// AN ORDINARY BLOW ON THE OTHER MINION IS NOT CALLED A STRIKE-BACK (CONTROL), through the real pipeline.
+	UCataclysmSkillEffects::ApplyDirectDamage(Creature, Struck, 1.0f);
+	const TArray<TPair<FString, ELogVerbosity::Type>> OnStruck = Capture.Holding(
+		{FString::Printf(TEXT("MINION STRUCK: %s by"), *Struck->GetName())});
+	if (TestEqual(TEXT("set-up: one line on the second minion"), OnStruck.Num(), 1))
+	{
+		TestFalse(TEXT("**CONTROL: the ordinary blow is not called a strike-back**"),
+			OnStruck[0].Key.Contains(TEXT("struck back")));
+	}
+
+	// AND A BLOW MARKED AS RETURNED IS CALLED ONE. Built by hand rather than by `UCataclysmRetaliation::StrikeBack`,
+	// which goes through the creature's attack and wrote no line on this minion in the run of 2026-12-20 (it reported
+	// below, so the next run says why); the stamp reaching the notice is held by the PayReflected test above.
+	FCataclysmHitNotice Returned;
+	Returned.Attacker = Creature;
+	Returned.Target = Struck;
+	Returned.Sent = 5.0f;
+	Returned.Landed = 5.0f;
+	Returned.DealtToHealth = 5.0f;
+	Returned.bRetaliation = true;
+	const FString ReturnedLine = FCataclysmHitLog::MinionStruckLine(Returned);
+	AddInfo(ReturnedLine);
+	TestTrue(TEXT("**the strike-back is called one**"), ReturnedLine.Contains(TEXT(", struck back: ")));
+	Returned.bRetaliation = false;
+	TestFalse(TEXT("**CONTROL: the same blow unmarked is not**"),
+		FCataclysmHitLog::MinionStruckLine(Returned).Contains(TEXT("struck back")));
+
+	const float StruckHealthBefore = HitLogHealthOf(Struck);
+	const float StruckBackFor = UCataclysmRetaliation::StrikeBack(Creature, Struck);
+	AddInfo(FString::Printf(TEXT("StrikeBack on the minion returned %.2f; its health moved %.2f"), StruckBackFor,
+		StruckHealthBefore - HitLogHealthOf(Struck)));
 	return true;
 }
 

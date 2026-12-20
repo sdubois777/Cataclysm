@@ -50,6 +50,7 @@
 #include "TimerManager.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmHitLog.h"
 #include "AIController.h"
 // For the level a minion's own health and damage are raised by, and for the
 // fallback when the summoner has no player state. Issue #340.
@@ -3036,6 +3037,21 @@ void ACataclysmMinion::HandleDeath()
 	if (!UCataclysmSkillEffects::MarkDead(this))
 	{
 		return;
+	}
+
+	// A MINION KILLED IS SAID, ONCE, with what it was and what killed it. The coordinating session, 2026-12-20: the
+	// owner's tier 2 play logged no minion's death, so the cause could only be guessed from the blows. Here, after
+	// `MarkDead`, so a second call says nothing; before the explosion below, which destroys this actor.
+	if (const UCataclysmAbilitySystemComponent* Own =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this)))
+	{
+		const UWorld* World = GetWorld();
+		UE_LOG(LogCataclysm, Display, TEXT("%s"),
+			   *FCataclysmHitLog::MinionDiedLine(
+				   this, TypeName,
+				   Own->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()),
+				   GetGameTimeSinceCreation(), Own->GetLastBlow(), World ? World->GetTimeSeconds() : 0.0,
+				   Own->GetHealthLostToDamageOverTime()));
 	}
 
 	// A GADGET KILLED IS A GADGET DESTROYED, told to its summoner before the
