@@ -95,6 +95,22 @@ and a median of at least 70%. Its control asserts at least 40 lost (it asserted 
 Guard proof with `tools/prove_guard.py`: with the old character put back, the first-floor test failed, and the file
 passed 5 of 5 restored.
 
+**The window, on 84f8c7ba0.** Build: 120 actions, 110 files compiled. Every group performed what was registered, with
+0 test saves left behind:
+
+| Group | Performed | Succeeded | Test saves written and deleted |
+| :-- | :-: | :-: | :-: |
+| `Cataclysm.EnemyStrength.` | 15 | 15 | 0 |
+| `Cataclysm.ArenaContributions.` | 15 | 15 | 0 |
+| `Cataclysm.DungeonModifierEffects.` | 851 | 851 | 786 |
+
+One dungeon modifier test, `TheArtilleryStrikeBoltIsSeenFallingOntoItsCircle`, skipped part of what it checks, as it
+does in any worktree without the Paragon art.
+
+Guard proof: `DamageScaleAtSecondTierOnASanctuary` put back to `0.0377` in `CataclysmEnemyScore.h`. With the break in,
+2 of 15 `Cataclysm.EnemyStrength.` tests failed, the two predicted: `EveryFigureIsTheModels` and
+`AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`. Restored, 15 of 15 passed.
+
 **A trap in measuring this outside pytest.** The root `conftest.py` holds the simulation's built Cataclysm list to
 Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that walks the floors without
 that hold gave 81 and 9 lost where pytest gives 63 and 2. The test's header now says so.
