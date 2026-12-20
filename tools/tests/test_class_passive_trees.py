@@ -295,10 +295,12 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # rewritten and still holds "20% more damage", so it was counted before and after. The magnitude count is unchanged.
 # 105 SINCE THE OWNER'S EDIT OF THE EMPIRE TREE (2026-12-17): Imperial Command's "take 40% less Surge damage" became
 # "Cities can now have up to 5 upgrades", which was a magnitude, so both counts fall by one.
-STRINGS_CONTAINING_THE_WORD = 105
+# 106 SINCE THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE (2026-12-19), slice 2: Claimed's "+1% increased damage per
+# point" became "+1% more damage per point", a magnitude, so both counts rise by one.
+STRINGS_CONTAINING_THE_WORD = 106
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
-# Imperial Command's "40% less", as the line above says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 51
+# Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 52
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -376,7 +378,9 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 #: for each gadget in it" (the twelve approved options, written that day). It
 #: wants a separate multiplier: the merged gadget's damage grows with its count.
 # 22 SINCE 2026-11-27: Flurry and Spiteful, as above.
-NODES_RELYING_ON_THE_WIDENED_RULE = 22
+# 23 SINCE 2026-12-19: the Soul Collector's Claimed, "+1% more damage per point for 4 seconds after you kill an enemy",
+# by the owner's edit of the tree. It is a separate multiplier because the owner's sentence says "more".
+NODES_RELYING_ON_THE_WIDENED_RULE = 23
 
 
 def tree_path(tree_name: str) -> pathlib.Path:

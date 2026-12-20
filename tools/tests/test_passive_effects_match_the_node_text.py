@@ -875,7 +875,11 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1231 ON 2026-12-02, THE SABOTEUR REWORK'S SLICE (a) (`tools/reapply_saboteur_rework_workbook.py`): Scrap
 #: Mines' `gadget_expired` row taken out, since the gadgets now stand until destroyed. Thin Air's two rows are replaced
 #: by two and Tinkerer's is rewritten in place.
-AUTHORED_ROWS = 1231
+#: AND TO 1213 ON 2026-12-19, THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, slice 2
+#: (`tools/reapply_soul_collector_tree_edit_workbook.py`): eleven nodes rewritten in place, 18 rows fewer, because every
+#: "for every N points" ladder became one row a point -- Kill Chain 8 to 2, Sapping Cold 13 to 5, Soul Fuel 4 to 2,
+#: Stolen Strength and Lingering Pull 2 to 1 each.
+AUTHORED_ROWS = 1213
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3528,11 +3532,12 @@ VALUE_FORMS = {
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
     # THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel's "spend up to 10 Fervour" and
     # Deeper Draw's "spend 1 more Fervour per point"; Soul Fuel's "+1% increased
-    # damage for every 4 points for each Fervour they spend"; Pyre's "+1% increased
+    # damage for every 4 points for each Fervour they spend", one row a point since the owner's edit of 2026-12-19,
+    # "+1% increased damage per point for each Fervour they spend"; Pyre's "+1% increased
     # Area of Effect per point for every 5 Fervour"; Spirit Volley's "for 30% of
     # weapon damage".
     "skill_fervour_spend": ("spend up to {value:g} Fervour", "spend {value:g} more Fervour per point"),
-    "damage_per_skill_fervour_spent": ("+{value:g}% increased damage for every 4 points for each Fervour",),
+    "damage_per_skill_fervour_spent": ("+{value:g}% increased damage per point for each Fervour",),
     "area_of_effect_per_five_fervour_spent": ("+{value:g}% increased Area of Effect per point for every 5 Fervour",),
     "spirit_volley_weapon_percent": ("for {value:g}% of weapon damage",),
     "fervour_kill_decay_grace_seconds": ("once {value:g} seconds have passed",

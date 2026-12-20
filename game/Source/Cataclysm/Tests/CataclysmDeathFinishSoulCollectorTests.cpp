@@ -286,10 +286,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFinishASoulFuelSpendsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Soul Fuel at its 12 points, its figures read from its real rows (10 spent, and 1% for each 4 points, so 3% for each
- * Fervour): a strike on the Special key (the slot's cooldown of 5) pressed holding 25 spends 10, leaves 15, and its use
- * carries 30% increased damage for its 10 and the mark of a use that spent Fervour. THE CONTROLS: a second strike on
- * the Special key pressed holding 4 spends the 4 it holds and carries 12%; a strike on the movement key spends nothing
+ * Soul Fuel at its 12 points, its figures read from its real rows (10 spent, and 1% a point, so 12% for each Fervour
+ * since the owner's edit of 2026-12-19, where it was 1% for each 4 points, 3%): a strike on the Special key (the slot's
+ * cooldown of 5) pressed holding 25 spends 10, leaves 15, and its use carries 120% increased damage for its 10 and the
+ * mark of a use that spent Fervour. THE CONTROLS: a second strike on the Special key pressed holding 4 spends the 4 it
+ * holds and carries 48%; a strike on the movement key spends nothing
  * and is not marked; an Ultimate costing 50 is not reached by Soul Fuel (ruling 1), spends its 50 and is marked for it;
  * and a strike on the Heavy key spends nothing, having no cooldown.
  *
@@ -313,7 +314,7 @@ bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 	const float PerFervour = FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 12);
 	if (!TestEqual(TEXT("set-up: Soul Fuel's real row spends 10. If 0, DT_PassiveEffects is older than the CSV"), Spend,
 				   10.0f, FinishAAllowance)
-		|| !TestEqual(TEXT("set-up: and its real rows give 3% for each Fervour at 12 points"), PerFervour, 3.0f,
+		|| !TestEqual(TEXT("set-up: and its real rows give 12% for each Fervour at 12 points"), PerFervour, 12.0f,
 					  FinishAAllowance)
 		|| !TestTrue(TEXT("set-up: the tag table knows Use.SpentFervour"), UCataclysmSkillTemplate::SpentFervourTag().IsValid()))
 	{
@@ -364,7 +365,7 @@ bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("Soul Fuel spent its 10"), Full.SoulFuel, Spend, FinishAAllowance);
 	TestEqual(TEXT("and 15 are left"), Full.Left, 25.0f - Spend, FinishAAllowance);
-	TestEqual(TEXT("the use carries 3% increased damage for each of the 10, 30%"), Full.Increase, PerFervour * Spend,
+	TestEqual(TEXT("the use carries 12% increased damage for each of the 10, 120%"), Full.Increase, PerFervour * Spend,
 			  FinishAAllowance);
 	TestEqual(TEXT("the use spent 10 in all"), Full.SpentInAll, Spend, FinishAAllowance);
 	TestTrue(TEXT("and is marked as a use that spent Fervour"), Full.bMarked);
@@ -374,7 +375,7 @@ bool FCataclysmDeathFinishASoulFuelSpendsTest::RunTest(const FString&)
 	{
 		TestEqual(TEXT("control: holding 4, it spends the 4 it holds"), Short.SoulFuel, 4.0f, FinishAAllowance);
 		TestEqual(TEXT("and none is left"), Short.Left, 0.0f, FinishAAllowance);
-		TestEqual(TEXT("and carries 12%"), Short.Increase, PerFervour * 4.0f, FinishAAllowance);
+		TestEqual(TEXT("and carries 48%"), Short.Increase, PerFervour * 4.0f, FinishAAllowance);
 	}
 
 	const FPressed Step = Press(ECataclysmAbilitySlot::Movement, 25.0f, -1.0f, 100.0f);
@@ -494,7 +495,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathFinishARealRowsTest,
 
 /**
  * The real rows, read from the generated passive effects table: Soul Fuel spends 10 from its first point and gives 1%
- * at each of 4, 8 and 12 points; Deeper Draw 1 more a point, so its tenth point makes the 20 its sentence names; Pyre 1
+ * a point (the owner's edit of 2026-12-19; it was 1% at each of 4, 8 and 12 points); Deeper Draw 1 more a point, so its tenth point makes the 20 its sentence names; Pyre 1
  * a point; Soul Shatter 4% increased critical strike chance a point and Final Rites 3% increased damage a point against
  * rung 1 and up, both scoped to `Use.SpentFervour`; Spirit Volley 30, option 2 of the vow at 50 points.
  */
@@ -511,12 +512,13 @@ bool FCataclysmDeathFinishARealRowsTest::RunTest(const FString&)
 			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::SkillFervourSpendStat, 1), 10.0f, FinishAAllowance);
 	TestEqual(TEXT("and at 12, still 10"),
 			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::SkillFervourSpendStat, 12), 10.0f, FinishAAllowance);
-	TestEqual(TEXT("its damage at 3 points: none"),
-			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 3), 0.0f);
-	TestEqual(TEXT("at 4: 1%"),
-			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 4), 1.0f, FinishAAllowance);
-	TestEqual(TEXT("at 12: 3%"),
-			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 12), 3.0f,
+	TestEqual(TEXT("its damage at 1 point: 1%, from the first point"),
+			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 1), 1.0f,
+			  FinishAAllowance);
+	TestEqual(TEXT("at 4: 4%"),
+			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 4), 4.0f, FinishAAllowance);
+	TestEqual(TEXT("at 12: 12%"),
+			  FinishAGrantedAt(SoulFuel, UCataclysmSkillTemplate::DamagePerSoulFuelFervourStat, 12), 12.0f,
 			  FinishAAllowance);
 	TestEqual(TEXT("Deeper Draw at 10 points: 10 more, so 20 a skill with Soul Fuel's"),
 			  FinishAGrantedAt(TEXT("SoulCollector_basic_d_stem1"), UCataclysmSkillTemplate::SkillFervourSpendStat, 10)
