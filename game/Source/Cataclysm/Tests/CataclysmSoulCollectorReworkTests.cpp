@@ -269,7 +269,8 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT("kill"), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_b_kC"), TEXT("damage_taken"), TEXT("more"), -10.0f, TEXT("own_stacks"), 5.0f,
 		 TEXT("kill"), TEXT(""), 0.0f},
-		{TEXT("SoulCollector_keystone_c_kA"), TEXT("siphon_drain_weapon_percent"), TEXT("flat"), 0.5f,
+		// Hungering Siphon 1% and Claimed "more" since the owner's edit of the Soul Collector tree, 2026-12-19.
+		{TEXT("SoulCollector_keystone_c_kA"), TEXT("siphon_drain_weapon_percent"), TEXT("flat"), 1.0f,
 		 TEXT("class_resource_held"), 5.0f, TEXT(""), TEXT(""), 0.0f},
 		// THE ELEVEN SMALL NODES.
 		{TEXT("SoulCollector_basic_spine_001"), TEXT("attack_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
@@ -278,9 +279,9 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT("target_within_metres"), 6.0f},
 		{TEXT("SoulCollector_basic_spine_004"), TEXT("health"), TEXT(""), 0.2f, TEXT(""), 0.0f, TEXT("fervour_decayed"),
 		 TEXT(""), 0.0f},
-		{TEXT("SoulCollector_basic_spine_007"), TEXT("attack_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("SoulCollector_basic_spine_007"), TEXT("attack_damage"), TEXT("more"), 1.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("seconds_after_kill"), 4.0f},
-		{TEXT("SoulCollector_basic_spine_007"), TEXT("spell_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("SoulCollector_basic_spine_007"), TEXT("spell_damage"), TEXT("more"), 1.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("seconds_after_kill"), 4.0f},
 		{TEXT("SoulCollector_basic_a_b1"), TEXT("attack_damage"), TEXT("increased"), 2.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("class_resource_points_at_least"), 50.0f},
@@ -784,8 +785,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkClaimedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Claimed, 8 points: "+1% increased damage per point for 4 seconds after you kill an enemy". THE CONTROL: before any
- * kill, nothing; at 4.2 seconds after, nothing again.
+ * Claimed, 8 points: "+1% more damage per point for 4 seconds after you kill an enemy" ("increased" until the owner's
+ * edit of 2026-12-19), so attack damage on a base of 100 reads 108 just after a kill. THE CONTROL: before any kill,
+ * nothing; at 4.2 seconds after, nothing again; and the increases do not move, since the 8% is its own multiplier.
  */
 bool FCataclysmSoulCollectorReworkClaimedTest::RunTest(const FString&)
 {
@@ -804,12 +806,15 @@ bool FCataclysmSoulCollectorReworkClaimedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float Before = Player.Increases(TEXT("attack_damage"));
+	const float Before = Player.On100(TEXT("attack_damage"));
+	const float IncreasesBefore = Player.Increases(TEXT("attack_damage"));
 	UCataclysmFervour::NoteOwnKill(Player.System, Common);
-	TestEqual(TEXT("just after a kill, 8% increased"), Player.Increases(TEXT("attack_damage")) - Before, 0.08f,
+	TestEqual(TEXT("just after a kill, 8% more: 108 on a base of 100"), Player.On100(TEXT("attack_damage")),
+			  Before * 1.08f, ReworkAllowance);
+	TestEqual(TEXT("control: and not as an increase"), Player.Increases(TEXT("attack_damage")), IncreasesBefore,
 			  ReworkAllowance);
 	RunClock(World, 4.2f);
-	TestEqual(TEXT("control: 4.2 seconds after, nothing"), Player.Increases(TEXT("attack_damage")), Before,
+	TestEqual(TEXT("control: 4.2 seconds after, nothing"), Player.On100(TEXT("attack_damage")), Before,
 			  ReworkAllowance);
 	return true;
 }

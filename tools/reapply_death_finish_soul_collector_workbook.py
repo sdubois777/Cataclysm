@@ -65,9 +65,17 @@ SPENT_FERVOUR_TAG = (
 #: and Final Rites are rows scoped to the tag; "Elite and stronger" is rung 1 and up, as Soul Collector's other rows on
 #: the strong write it.
 NODES: tuple[base.Node, ...] = (
+    # SOUL FUEL, AS THE OWNER'S EDIT OF 2026-12-19 HAS IT (answer 4): "+1% increased damage per point for each Fervour
+    # they spend", one row a point where it was 1% for every 4 points, by the owner's rule of 2026-12-20 that no node
+    # may need several points before it gives anything. `before` is the rows it held on `development` 30ae9c053, so a
+    # workbook holding them is rewritten in place. The spend of 10 stays a `min_points` of 1: it is whole from the
+    # first point, which is not a ladder.
     Node(SC + "basic_spine_009", "Soul Fuel",
-         (R("skill_fervour_spend", "flat", 10, min_points=1),)
-         + tuple(R("damage_per_skill_fervour_spent", "flat", 1, min_points=points) for points in (4, 8, 12))),
+         (R("skill_fervour_spend", "flat", 10, min_points=1),
+          R("damage_per_skill_fervour_spent", "flat", 1)),
+         before=((R("skill_fervour_spend", "flat", 10, min_points=1),)
+                 + tuple(R("damage_per_skill_fervour_spent", "flat", 1, min_points=points)
+                         for points in (4, 8, 12)),)),
     Node(SC + "basic_d_stem1", "Deeper Draw", (R("skill_fervour_spend", "flat", 1),)),
     Node(SC + "basic_d_a0", "Pyre", (R("area_of_effect_per_five_fervour_spent", "flat", 1),)),
     Node(SC + "basic_d_a1", "Soul Shatter", (R("crit_chance", "increased", 4, tags=SPENT_FERVOUR_TAG[0]),)),

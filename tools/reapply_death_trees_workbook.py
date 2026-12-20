@@ -980,6 +980,72 @@ NODES = tuple(
     if node.option == 0 and node.key in _REWORKED else node
     for node in NODES)
 
+#: THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, 2026-12-19, slice 2: the nodes whose numbers change on rows that exist.
+#: The owner's sentences are in `docs/Soul_Collector_Class_Tree_Final.json`; the owner's answers 4 and 8 give Soul
+#: Fuel's and Life Siphon's (Soul Fuel's rows are `tools/reapply_death_finish_soul_collector_workbook.py`'s). WITH THE
+#: OWNER'S RULE OF 2026-12-20 that no node may need several points before it gives anything: every "for every N
+#: points" ladder of `min_points` rows becomes one row a point with the same total at full points, which is why Kill
+#: Chain and Sapping Cold are here although the owner's file did not change their numbers (their sentences say it a
+#: point now). Each node's `before` is the rows it holds on `development` 30ae9c053, so a workbook holding them is
+#: rewritten in place and one holding anything else is still refused. `docs/DECISIONS.md` has the record.
+SOUL_COLLECTOR_TREE_EDIT: tuple[Node, ...] = (
+    # Ossuary: "+5 maximum Fervour per point", a flat amount where it was 2% increased.
+    Node(SC + "basic_a_stem0", "Ossuary", (R("class_resource", "flat", 5),),
+         before=((R("class_resource", "increased", 2),),)),
+    # Claimed: "+1% more damage per point for 4 seconds after you kill an enemy", more where it was increased.
+    Node(SC + "basic_spine_007", "Claimed", damage("more", 1, cond="seconds_after_kill", cond_value=4),
+         before=(damage("increased", 1, cond="seconds_after_kill", cond_value=4),)),
+    # Kill Chain: +0.5% increased damage a point for each kill in the chain, where it was 1% for every 2 points.
+    Node(SC + "basic_b_a0", "Kill Chain",
+         damage("increased", 0.5, scale=OWN, step=1, cap=10, event="kill", stack_seconds=2),
+         before=(tuple(row for points in (2, 4, 6, 8)
+                       for row in damage("increased", 1, scale=OWN, step=1, cap=10, event="kill",
+                                         stack_seconds=2, min_points=points)),)),
+    # Sapping Cold: the slow 1.5% a point, and the damage and movement speed for each enemy 0.5% a point, where each
+    # was its figure for every 2 points. Its 1% reduced damage a point was a point already.
+    Node(SC + "basic_c_stem1", "Sapping Cold",
+         (R("siphon_enemies_deal_less_percent", "flat", 1), R("siphon_enemy_slow_percent", "flat", 1.5))
+         + damage("increased", 0.5, scale=SIPHONED, step=1, cap=10)
+         + (R("movement_speed", "increased", 0.5, scale=SIPHONED, step=1, cap=10),),
+         before=((R("siphon_enemies_deal_less_percent", "flat", 1),)
+                 + tuple(row for points in (2, 4, 6)
+                         for row in (R("siphon_enemy_slow_percent", "flat", 3, min_points=points),)
+                         + damage("increased", 1, scale=SIPHONED, step=1, cap=10, min_points=points)
+                         + (R("movement_speed", "increased", 1, scale=SIPHONED, step=1, cap=10,
+                              min_points=points),)),)),
+    # Pall of Souls: "+10% increased area of your Siphon per point for every 20 Fervour you hold", where it was 1%.
+    Node(SC + "basic_c_stem2", "Pall of Souls",
+         (R("siphon_radius_metres", "increased", 10, scale=HELD, step=20),),
+         before=((R("siphon_radius_metres", "increased", 1, scale=HELD, step=20),),)),
+    # Life Siphon, the owner's answer 8: 0.1% of maximum health a point each second for each enemy in the Siphon, up
+    # to 5, the same 1% at 10 points where it was nothing below 10.
+    Node(SC + "basic_c_a0", "Life Siphon",
+         (R("siphon_life_percent", "flat", 0.1, scale=SIPHONED, step=1, cap=5),),
+         before=((R("siphon_life_percent", "flat", 1, scale=SIPHONED, step=1, cap=5, min_points=10),),)),
+    # Stolen Strength: "+0.1% increased Damage Reduction per point for each enemy in your Siphon, up to 10 enemies".
+    Node(SC + "basic_c_b1", "Stolen Strength",
+         (R("damage_reduction", "increased", 0.1, scale=SIPHONED, step=1, cap=10),),
+         before=(tuple(R("damage_reduction", "increased", 1, scale=SIPHONED, step=1, cap=10, min_points=points)
+                       for points in (4, 8)),)),
+    # Lingering Pull: "0.5 seconds per point", where it was 1 second for every 4 points.
+    Node(SC + "basic_c_c0", "Lingering Pull", (R("siphon_linger_seconds", "flat", 0.5),),
+         before=(tuple(R("siphon_linger_seconds", "flat", 1, min_points=points) for points in (4, 8)),)),
+    # Hungering Siphon: "1% of your weapon damage each second for every 5 Fervour you hold", where it was 0.5%.
+    Node(SC + "keystone_c_kA", "Hungering Siphon",
+         (R("siphon_drain_weapon_percent", "flat", 1, scale=HELD, step=5),),
+         before=((R("siphon_drain_weapon_percent", "flat", 0.5, scale=HELD, step=5),),)),
+    # Cinders Kept: "5% per point of the Fervour you spend returns to you 4 seconds later", where it was 3%.
+    Node(SC + "basic_d_c1", "Cinders Kept", (R("fervour_spent_returned_percent", "flat", 5),),
+         before=((R("fervour_spent_returned_percent", "flat", 3),),)),
+)
+
+_EDITED = {node.key: node for node in SOUL_COLLECTOR_TREE_EDIT}
+NODES = tuple(
+    Node(node.key, _EDITED[node.key].label, _EDITED[node.key].rows, node.option,
+         before=_EDITED[node.key].before + node.before)
+    if node.option == 0 and node.key in _EDITED else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.
@@ -1216,6 +1282,15 @@ def _write(sheet, the_plan: SheetPlan) -> None:
     for offset, cells in enumerate(the_plan.new):
         for column, name in enumerate(the_plan.header, start=1):
             sheet.cell(offset + 2, column).value = cells.get(name)
+    # AND THE ROWS PAST THE NEW END DELETED, when the sheet shrinks. A node rewritten in place with fewer rows than it
+    # held (`Node.before`) leaves the sheet shorter than it was, and writing only the new rows left the old last rows
+    # below them as copies of rows already written. The Soul Collector tree edit of 2026-12-19 was the first rewrite to
+    # shrink the sheet (18 rows fewer) and `_read_back` refused it, but only after the save. Deleted rather than
+    # emptied: nothing is below them, so no other cell moves, and an emptied row still counts in `max_row`, which
+    # `tools/tests/test_war_data_rows_scripts.py` compares.
+    past_the_end = len(the_plan.new) + 2
+    if sheet.max_row >= past_the_end:
+        sheet.delete_rows(past_the_end, sheet.max_row - past_the_end + 1)
 
 
 def _read_back(book, the_plan: SheetPlan, title: str) -> None:

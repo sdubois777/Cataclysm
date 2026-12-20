@@ -166,7 +166,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidCindersTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Cinders Kept at six points, 18%: a spend of 50 returns 9 Fervour 4 seconds later, not before, and a return to a bar
+ * A returned share of 18% (Cinders Kept at six points until the owner's edit of 2026-12-19, 30% since; the share is
+ * granted here, not read from the node): a spend of 50 returns 9 Fervour 4 seconds later, not before, and a return to a bar
  * with too little room is cut to the room left. THE CONTROLS: before the stat a spend leaves nothing to return; at 3.9
  * seconds nothing is due; and a death forgets what was waiting.
  */
@@ -402,7 +403,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidRealRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real rows through the tree's own sum: Cinders Kept at six points is 18; Borrowed Step at eight is 40 less 16, 24,
+ * The real rows through the tree's own sum: Cinders Kept at six points is 30 (5% a point since the owner's edit of
+ * 2026-12-19; 3%, so 18, before it); Borrowed Step at eight is 40 less 16, 24,
  * and at one 38 (THE CONTROL that the 40 is paid once and the 2 per point); Phylactery's row is the third vow's first
  * option at 60.
  */
@@ -410,9 +412,9 @@ bool FCataclysmFervourPaidRealRowsTest::RunTest(const FString&)
 {
 	using namespace CataclysmFervourPaidTest;
 
-	TestEqual(TEXT("Cinders Kept at six points: 18"),
+	TestEqual(TEXT("Cinders Kept at six points: 30"),
 			  RealRowsTotal(FName(TEXT("SoulCollector_basic_d_c1")), 6,
-							UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat), 18.0f, 0.001f);
+							UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat), 30.0f, 0.001f);
 	TestEqual(TEXT("Borrowed Step at eight points: 24"),
 			  RealRowsTotal(FName(TEXT("Shadow_basic_c_c0")), 8,
 							UCataclysmGameplayAbility::MovementOnCooldownFervourCostStat), 24.0f, 0.001f);

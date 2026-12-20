@@ -458,6 +458,66 @@ resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge
 
 ---
 
+## 2026-12-19 — The Soul Collector tree's new numbers: eleven nodes take the owner's figures, and every node that paid only at a step of points now pays from its first point (the owner's edit of the tree, slice 2)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, under the coordinating session's lock grant**, on `24f5dbb9d` (slice 1
+  merged in): `213 tests performed, 213 succeeded, 0 failed`, as registered, and `Test saves: 0 written and deleted,
+  0 left behind`. The evidence is at the end of this entry.
+- **Soul Fuel now gives +120% increased damage to a use that spends 10 Fervour at 12 points, where it gave +30%.**
+  That is the owner's answer 4 read as written ("+1% increased damage per point for each Fervour they spend"). It is
+  listed for the owner to see before anyone tunes it.
+- **Kill Chain's and Sapping Cold's new sentences are the coordinating session's**, under the owner's rule below, and
+  are listed for the owner to see. Their totals at full points are unchanged.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Soul Collector tree file on 2026-12-19 and answered the questions it
+raised the same day. On 2026-12-20 the owner added a rule for every class tree: no node may need several points
+before it gives anything, so a "for every N points" ladder becomes one row a point with the same total at full
+points. Slice 1 of this edit changed only sentences and one position. This slice changes the numbers behind eleven
+nodes, on rows that already exist; no C++ outside the tests changes.
+
+| Node (maximum points) | Before | After | At full points, before → after |
+|---|---|---|---|
+| Ossuary (8) | +2% increased maximum Fervour per point | +5 maximum Fervour per point | 16% increased → +40 |
+| Claimed (8) | +1% increased damage per point for 4 s after a kill | +1% **more** damage per point | 8% increased → 8% more |
+| Kill Chain (8) | +1% increased damage for every 2 points, per kill in the chain | +0.5% per point | 4% per kill, unchanged |
+| Sapping Cold (6) | 3% slow, +1% damage and +1% movement speed for every 2 points | 1.5%, 0.5% and 0.5% per point | 9%, 3% and 3%, unchanged |
+| Pall of Souls (6) | +1% Siphon area per point per 20 Fervour | +10% | 6% → 60% per 20 Fervour |
+| Life Siphon (10) | 1% of maximum health a second per enemy, only at 10 points | 0.1% per point | 1% per enemy, unchanged |
+| Stolen Strength (8) | +1% Damage Reduction for every 4 points per enemy | +0.1% per point | 2% → 0.8% per enemy |
+| Lingering Pull (8) | 1 s for every 4 points | 0.5 s per point | 2 s → 4 s |
+| Hungering Siphon (1) | 0.5% of weapon damage a second per 5 Fervour | 1% | doubled |
+| Cinders Kept (6) | 3% per point of Fervour spent returns | 5% | 18% → 30% |
+| Soul Fuel (12) | +1% per Fervour spent for every 4 points | +1% per point | 3% → 12% per Fervour |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- Claimed's rows become a separate "more" multiplier because the owner's sentence says "more". It is the 23rd
+  non-keystone node relying on the widened rule of issue #344 (`tools/tests/test_class_passive_trees.py`).
+- Soul Fuel's 10-Fervour spend stays a `Min Points` 1 row: it is whole from the first point, which is not a ladder.
+- Drain stays Death damage, as slice 1's pull request says (its sentence lost only the words "as Death damage"):
+  it feeds Hungering Siphon's stat.
+
+**A FAULT FOUND IN THE WORKBOOK WRITER.** `_write` in `tools/reapply_death_trees_workbook.py` wrote only the new rows,
+so a rewrite that leaves the Passive Effects sheet shorter left the old last rows below the new end, as copies. This
+is the first rewrite to shrink the sheet (1231 rows to 1213), and the script's read-back refused the result, after
+saving, on a copy of the workbook. `_write` now deletes the rows past the new end. Nothing is below them, so no other
+cell moves. `tools/tests/test_death_rows_writer_deletes_the_rows_past_the_end.py` is the test; it fails with the delete
+taken out and passes with it in (`tools/prove_guard.py`, PROVED).
+
+**EVIDENCE.**
+- The workbook, written under the coordinating session's grant after minion gear step 2 merged: "wrote 11 change(s);
+  'Passive Effects' now holds 1213 rows (was 1231), and no other sheet changed"; run again, it writes nothing.
+  `PassiveEffects.csv` is byte-identical to the dry run's on a copy. `docs/README.md`'s sheet table says 1213.
+- Unreal build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly the three predicted
+  files, `DT_PassiveEffects.uasset`, `DT_PassiveNodes.uasset` and `game/Data/datatable_asset_sources.json`.
+- Unreal tests in seven groups: Passives 165, PassiveTreeList 4, SoulCollectorRework 17, DeathFinishSoulCollector 9,
+  DeathTrees 7, FervourPaid 6, Siphon 5; 213 of 213.
+- The whole Python suite on `a85c19aef`: `1 failed, 13016 passed, 12 skipped in 1576.22s`. The one failure was
+  `docs/README.md`'s sheet table still saying 1231 Passive Effects rows; it was corrected to 1213 and its test passes.
+- One guard proof, the writer's, of the three allowed.
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**
