@@ -498,7 +498,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkGatheredSoulsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Gathered Souls: "Each enemy that dies within 6 metres of you, whoever kills it, gives you a stack of Gathered Souls.
+ * Gathered Souls: "Each enemy that dies within 6 metres of you gives you a stack of Gathered Souls.
  * Each stack gives 2% increased Attack Speed and 2% increased Movement Speed". Two creatures are killed by having their
  * health set to nothing, which no character of the player's did, so the death reaches the player through
  * `ACataclysmPlayerCharacter`'s death listener exactly as any other death near it does. THE CONTROL: one 7 metres away
