@@ -5,9 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-19 — Thirty-three skill enchantments built in code get their workbook rows, so an item can roll them; Pall of Ending's wider ring is tested in Unreal
 
 **SAID FIRST.**
-- **Not built and not run in Unreal yet.** The workbook rows are written and the Python checks pass; the Unreal window
-  (the new test, the editor step for the two enchantment DataTables, the seeded draws and the learned count) waits for
-  the coordinating session's lock grant.
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on the branch with development
+  `fe8d283b0` merged in: the editor step, two narrow runs of 38, the whole run, 8040 of 8040 as predicted, and one
+  guard proof, proved as predicted. The figures are under "The window" below.
 - **Nobody has played it.**
 
 **What this is.** Delivery batches for War, Death and Demonic built 33 skill enchantments in code whose pool
@@ -105,11 +105,27 @@ minion), are checked by the test's direct radius assertions only (accepted by th
 **Unreal work the write needs**, in the window: the editor step for `DT_EnchantmentEffects` and
 `DT_EnchantmentsPositive`; the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` re-recorded from a run, since
 33 more enchantments change what a seed draws; and the learned count in `CataclysmLearnedEnchantmentsTests.cpp`, 514,
-moved to what the run measures (547 expected, not measured).
+moved to what the run measured, 547 (514 + 33).
 
 **Sources.** No new mechanic and no new figure: the research for each row is in its batch's entry.
 
-**Not proved.** Not built, not run in Unreal, nobody has played it. No item rolled with these rows has been seen.
+**The window**, at `C:/b10` (0 LFS pointer files), on `70591a431` (development `fe8d283b0` merged in), under the
+coordinating session's lock grant of 2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` |
+| Editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | changed exactly `DT_EnchantmentEffects` (951 to 988 rows), `DT_EnchantmentsPositive` (556 to 589 rows) and `datatable_asset_sources.json`; `test_datatable_assets_are_current.py` then `18 passed`. Committed as `b06e19434` |
+| Narrow run 1, `Cataclysm.WarDeathDeliveryTwo.+Cataclysm.SkillEnchantmentRoll.+Cataclysm.LearnedEnchantments.+Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced+Cataclysm.Data.` | `38 tests performed, 36 succeeded, 2 failed: TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked, WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`, the two predicted. The new test and the stated-ranges test at 442 passed |
+| Recorded from run 1 | twelve golden pairs, 7, 11, 14, 15, 19, 20, 22, 26, 30, 31, 34 and 35, set to what the run drew (ten changed their positive only; 34 and 35 their negative too; the three chests unchanged), and the learned count, measured at 547. Committed as `4df6c556a` |
+| Narrow run 2, the same prefix, after a rebuild (`5 actions, 2 files compiled`) | `38 tests performed, 38 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole run | `8040 tests performed, 8040 succeeded, 0 failed`; `Test saves: 1465 written and deleted, 0 left behind`. Predicted 8040: 8034 measured on development `86b0bed07` by the tier 2 window, War batch 5's 5 (#3453), this branch's 1. 104 skipped part of what they check, for want of the Paragon art in a worktree |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.WarDeathDeliveryTwo.`: in `Pulse()` the radius `ScaledRadiusCm()` becomes `Params.RadiusCm` | `PROVED`: with the break in, 6 performed, 1 failed, exactly the predicted `PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`, on exactly the predicted "IT WEAKENS THE ENEMY 12 M FROM THE USER" and "IT WEAKENS THE ENEMY 12 M FROM M"; restored, 6 of 6 |
+
+**Not proved.**
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The ring's two other radius readings**, where allies inside it carry its More, are checked by the width test's
+  direct assertions and not by a guard proof (accepted by the coordinating session).
 
 ---
 
