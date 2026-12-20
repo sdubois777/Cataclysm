@@ -3155,7 +3155,7 @@ public:
 	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.0946 at tier 2, nothing from tier 3. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, nothing from tier 3. Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3176,10 +3176,15 @@ public:
 	 * day, so 0.10005 x 0.0208 / 0.0220 = 0.0946 keeps it. It was 0.0699 earlier the same day, tier 1's ratio to the
 	 * tier's own Common Imp, which gave the boss tier 2's opening cut. Three significant figures.
 	 *
+	 * 0.00807 AT TIER 2 SINCE 2026-12-20, by the same plain hit: the Pillar's tier 2 scale rose from 0.0220 to 0.258 when
+	 * the owner chose "Flat 11.7x now" for tier 2's ordinary enemies, and the coordinating session ruled that the arena
+	 * boss's plain hit stays where it shipped. 0.0946 x 0.0220 = 0.0020812 and 0.00807 x 0.258 = 0.0020821, 1.0004 of it.
+	 * The fit's 0.0076 was offered first and left it 0.942 of the shipped hit, which the ruling did not accept.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.0946f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);

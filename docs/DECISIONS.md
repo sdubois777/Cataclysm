@@ -2,6 +2,67 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal. Nobody has played it.**
+- **The figures rest on a fit with known limits**, listed below. **A character entering tier 2 at level 18 may find it
+  hard. The project owner chose this knowing that.**
+
+**The ruling.** The project owner chose, from the coordinating session's list of options, verbatim: **"Flat 11.7x
+now"**. Tier 2's ordinary enemy damage scale is multiplied by 11.7 on every ring, and the rings keep tier 1's ratios:
+
+| Ring | Until now | From now | Times |
+| :-- | :-: | :-: | :-: |
+| Outpost | 0.0157 | 0.1842 | 11.732 |
+| Bulwark | 0.0314 | 0.368 | 11.720 |
+| Sanctuary | 0.0377 | 0.442 | 11.724 |
+| Pillar | 0.0220 | 0.258 | 11.727 |
+
+The figures are the row at 1,497 damage per second of the coordinating session's fit to the owner's own character
+(the coordinating session names it "8f194425"; that is not a commit in this repository). **Its limits:** one Horde sample; the character's defences are assumed to be its
+dropped gear's, not measured; its energy shield is estimated.
+
+**Unchanged:** tier 2's health factor, 1.16, and the tier 2 arena boss's health multiple, 1.89.
+
+**The tier 2 arena boss's damage multiple, 0.0946 to 0.00807.** The coordinating session ruled that the arena boss's
+plain hit stays where it shipped. The plain hit is the multiple times the Pillar's tier 2 scale, the same arithmetic
+that set 0.0946 (`ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplierByTier`):
+
+| | Multiple | Pillar scale | Product | Of shipped |
+| :-- | :-: | :-: | :-: | :-: |
+| Shipped | 0.0946 | 0.0220 | 0.0020812 | 1.0000 |
+| Offered first | 0.0076 | 0.258 | 0.0019608 | 0.942 |
+| **Ruled** | **0.00807** | 0.258 | 0.0020821 | **1.0004** |
+
+The fit's 0.0076 was offered first and left the hit 5.8% below the shipped one; the coordinating session ruled 0.00807,
+because the intent is that the hit does not move.
+
+**The Corrupted Stalker's tier 2 damage multiplier, 0.05 to 0.58.** This was not in the brief and was raised before
+coding. Its rule since 2026-10-26 is that the Stalker is as dangerous as the Boss on the same floor, and the table is
+`sim/cataclysm_sim/fight.py`'s `fitted_to_the_game` to two decimals, which a test holds. At the new scales that fit gives
+0.5833 (0.0497 before), so 0.58; its health multiplier, 0.3761, does not move. **This does not contradict the held arena
+boss.** The Stalker's rule ties it to the Boss rung on an ordinary floor, which is an ordinary enemy and rises with the
+ordinary scale; the arena boss is a separate figure held on its own ruling. The time the Stalker takes to kill the
+reference player at tier 2 falls from **750.3 s to 63.95 s**. The coordinating session accepted 0.58.
+
+**What moved.**
+- `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h`: the four `DamageScaleAtSecondTierOn...` constants.
+- `sim/cataclysm_sim/enemy_stats.py`: `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, with point 7 of its notes.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv`, regenerated: all 266 tier 2 rows change, in damage alone, by 11.72
+  to 11.73 times; no other row moves.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: the arena boss's tier 2 damage multiple.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.cpp` and `sim/cataclysm_sim/fight.py`: the Stalker's
+  tier 2 damage multiplier.
+- `docs/Cataclysm_GDD_v2.md`: the ring paragraph said "from tier 2 the ring changes nothing", untrue since tier 2 began
+  to rise by ring on 2026-12-19; it now gives tier 2's figures. The arena paragraph gives 0.00807.
+- The tests that pin each figure, in C++ and in Python.
+
+**Research.** None was done for this entry: the shape (a damage scale per tier and ring) was settled by earlier
+entries, and this is the owner's choice of a constant within it.
+
+---
+
 ## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
 
 **SAID FIRST.**
