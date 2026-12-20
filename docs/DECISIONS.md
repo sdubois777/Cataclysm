@@ -109,6 +109,11 @@ resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge
   `Cataclysm.WarOwnerRulings.` 1 of 1 and `Cataclysm.PlayerStats.` 14 of 14; `Cataclysm.ForgeAffixChange.` 6 of 6;
   `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel` 1 of 1; whole run 8047 of 8047 (derived:
   8040 + 7), test saves 1465 written and deleted, 0 left behind.
+- After merging development `30ae9c053` (#3456), which also changed `CataclysmPlayerClassStats.cpp` and
+  `CataclysmStatExemptionTests.cpp`, a short window on the merge `4bb6700d7`: build 60 files compiled;
+  `Cataclysm.MinionAffixesStep2.` 7 of 7, `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.OneSiteStats.` 4 of 4,
+  `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6, `Cataclysm.WarOwnerRulings.` 1 of 1,
+  `Cataclysm.PlayerStats.` 14 of 14, each with 0 test saves left behind. No proof and no whole run on the merge.
 - **Not proved by any test:** that a skill gadget's hits carry no minion stat (read only, above), and a thrall's
   resistance and leech, which reach a thrall through `ThrallMinionTags` by reading and are not run.
 
