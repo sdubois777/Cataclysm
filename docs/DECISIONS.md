@@ -5,9 +5,11 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal.** The workbook rows are written by
-  `tools/reapply_soul_collector_second_vow_workbook.py` once the rows batch 11 branch has merged, as the coordinating
-  session ruled; until then the script has run only on a copy, where it wrote 9 changes and read them back.
+- **Not yet built or run in Unreal.**
+- The workbook rows were written by `tools/reapply_soul_collector_second_vow_workbook.py` after rows batch 11 (#3462)
+  merged, as the coordinating session ruled: on development `60d64b6a8`, `--check` "9 change(s) to make; nothing
+  written", the write, then `--check` "every row of the Second Vow slice is already written; nothing written".
+  `game/Data/PassiveEffects.csv` holds 1214 rows and is byte-identical to the one the dry run on a copy produced.
 - Nothing here has been played.
 
 **WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), with the names the owner
