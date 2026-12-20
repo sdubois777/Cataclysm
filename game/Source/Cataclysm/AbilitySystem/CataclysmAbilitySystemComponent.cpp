@@ -6116,8 +6116,25 @@ const TCHAR* UCataclysmAbilitySystemComponent::ReservedFervourCountsAsHeldPercen
 
 float UCataclysmAbilitySystemComponent::ReservedFervourCountedAsHeld(float Reserved) const
 {
-	const float Percent = StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat));
+	// AT MOST THE WHOLE RESERVE: the reserve counts as held once (the Soul Collector tree's slice 5, 2026-12-20).
+	const float Percent = FMath::Min(StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat)), 100.0f);
 	return Reserved > 0.0f && Percent > 0.0f ? Reserved * Percent / 100.0f : 0.0f;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat = TEXT("attributes_at_full_fervour");
+
+bool UCataclysmAbilitySystemComponent::FervourBarIsFull() const
+{
+	using FResource = UCataclysmClassResourceAttributeSet;
+	if (!HasAttributeSetForAttribute(FResource::GetClassResourceAttribute()))
+	{
+		return false;
+	}
+	const float Held = GetNumericAttribute(FResource::GetClassResourceAttribute());
+	const float Maximum = GetNumericAttribute(FResource::GetMaxClassResourceAttribute());
+	const float Reserved = FMath::Max(0.0f, UCataclysmCommand::ReservedFervourOf(GetAvatarActor()));
+	const float Fillable = Maximum - Reserved;
+	return Maximum > 0.0f && Fillable > 0.0f && Held >= Fillable;
 }
 
 float UCataclysmAbilitySystemComponent::StatWithNoReading(FName Stat) const
@@ -10853,12 +10870,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					if (!RefusedByTouchOfNothing(Action))
 					{
-						// A PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken Chain,
-						// "A chain of kills allows 1 second more between kills", the Death trees' slice C6c (2026-11-25),
-						// as ruled. Passive rows only, told apart by the "Passive_" key prefix as Death's Toll does; an
-						// enchantment's kill stack keeps its window.
-						const float ChainSeconds = Event == FName(TEXT("kill"))
-								&& Action.StackKey.ToString().StartsWith(TEXT("Passive_"))
+						// A MARKED PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken
+						// Chain, "Kills in a chain may be 0.25 seconds further apart per point". Since the Soul Collector
+						// tree's slice 5 (2026-12-20), ruled B, only the rows marked in the data (`KillChainStackKeys`):
+						// the Death trees' slice C6c lengthened every passive row's kill stack, by the "Passive_" key
+						// prefix, which reached Trophy of the Strong too. An enchantment's kill stack keeps its window.
+						const float ChainSeconds =
+							Event == FName(TEXT("kill")) && KillChainStackKeys.Contains(Action.StackKey)
 							? KillChainSecondsHeld()
 							: 0.0f;
 						GrantOwnStack(Action.StackKey, Action.StackSeconds + ChainSeconds, Action.StackCap);

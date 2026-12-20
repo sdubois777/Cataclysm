@@ -73,6 +73,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWoundBurst.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -18725,6 +18726,102 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `ultimate_cooldown_reset_fervour_cost`, read by `UCataclysmSkillTemplate::SpendReapAgain`: Reap Again, the Soul
+	 * Collector tree's slice 5 (2026-12-20). ONE ACTOR with the class resource set holding 80 Fervour, and a skill granted
+	 * in the Ultimate slot. THE CONTROL IS THE SAME SKILL BEFORE THE STAT IS GRANTED: the spend takes nothing. Granted at
+	 * 50, it takes 50.
+	 *
+	 * WHAT THIS DOES NOT REACH. The cooldown it clears, a pool short of the cost, another slot: `Cataclysm.FirstVow.`.
+	 */
+	void ProbeUltimateCooldownResetFervourCost(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		AActor* Actor = World->SpawnActor<AActor>();
+		UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+		System->RegisterComponent();
+		System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+		System->InitAbilityActorInfo(Actor, Actor);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+			UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSkillTemplate* Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a skill in the Ultimate slot"), Skill))
+		{
+			return;
+		}
+
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 80.0f);
+		Test.TestEqual(TEXT("control: with no ultimate_cooldown_reset_fervour_cost the spend takes nothing"),
+					   Skill->SpendReapAgain(System), 0.0f, 0.001f);
+		GrantFlat(Actor, UCataclysmSkillTemplate::UltimateCooldownResetFervourCostStat, 50.0f);
+		Test.TestEqual(TEXT("with it at 50 the spend takes 50 of 80, so SpendReapAgain really reads it"),
+					   Skill->SpendReapAgain(System), 50.0f, 0.001f);
+	}
+
+	/**
+	 * `attributes_at_full_fervour`, read by `UCataclysmPlayerClassStats::ApplyTo` while it works out the eight
+	 * attributes: Full Lantern, the Soul Collector tree's slice 5 (2026-12-20). Two actors with the primary attribute
+	 * and class resource sets, each with a full Fervour bar, given the shared Default line at level 1. Only the second
+	 * holds the stat, at 10: its agility is 10 higher.
+	 *
+	 * WHAT THIS DOES NOT REACH. A bar that is not full, the rebuild when it fills, the other seven attributes:
+	 * `Cataclysm.FirstVow.`.
+	 */
+	void ProbeAttributesAtFullFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		using FResource = UCataclysmClassResourceAttributeSet;
+		const auto Make = [World]()
+		{
+			AActor* Actor = World->SpawnActor<AActor>();
+			UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+			System->RegisterComponent();
+			System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmPrimaryAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+			System->InitAbilityActorInfo(Actor, Actor);
+			System->SetNumericAttributeBase(FResource::GetMaxClassResourceAttribute(), 100.0f);
+			System->SetNumericAttributeBase(FResource::GetClassResourceAttribute(), 100.0f);
+			return System;
+		};
+		UCataclysmAbilitySystemComponent* Plain = Make();
+		UCataclysmAbilitySystemComponent* Holding = Make();
+		Test.TestTrue(TEXT("set-up: the second character's Fervour bar is full"), Holding->FervourBarIsFull());
+
+		FCataclysmStatModifier Adds;
+		Adds.Bucket = ECataclysmStatBucket::Flat;
+		Adds.Source = ECataclysmModifierSource::PassiveKeystone;
+		Adds.Value = 10.0f;
+		const TMap<FName, TArray<FCataclysmStatModifier>> None;
+		TMap<FName, TArray<FCataclysmStatModifier>> Lantern;
+		Lantern.Add(FName(UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat), {Adds});
+		UCataclysmPlayerClassStats::ApplyTo(Plain, UCataclysmPlayerClassStats::LoadTable(), TEXT("Default"),
+											/*Level=*/1, &None, ECataclysmPoolFill::LeaveAsTheyAre);
+		UCataclysmPlayerClassStats::ApplyTo(Holding, UCataclysmPlayerClassStats::LoadTable(), TEXT("Default"),
+											/*Level=*/1, &Lantern, ECataclysmPoolFill::LeaveAsTheyAre);
+
+		const float Without = Plain->GetNumericAttribute(UCataclysmPrimaryAttributeSet::GetAgilityAttribute());
+		const float With = Holding->GetNumericAttribute(UCataclysmPrimaryAttributeSet::GetAgilityAttribute());
+		Test.TestEqual(*FString::Printf(TEXT("and one holding attributes_at_full_fervour at 10 has 10 more agility (%.1f "
+											 "against %.1f), so ApplyTo really reads it"), With, Without),
+					   With - Without, 10.0f, 0.001f);
+	}
+
+	/**
 	 * `health_restored_on_kill_of_current_percent`, read by `UCataclysmFervour::RestoreHealthOnKillAtNoCost`: Last
 	 * Breath, the Soul Collector tree's slice 4 (2026-12-20). ONE ACTOR with health and the class resource set, at 500
 	 * of 1000. THE CONTROL IS THE SAME ACTOR BEFORE THE STAT IS GRANTED: a kill restores nothing. Granted at 3, a kill
@@ -22990,6 +23087,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("health_restored_on_kill_of_current_percent"), &ProbeHealthRestoredOnKillOfCurrent},
 			{TEXT("fervour_threshold_spirit_weapon_percent"), &ProbeFervourThresholdSpiritWeaponPercent},
 			{TEXT("projectile_skill_fervour_spend_percent"), &ProbeProjectileSkillFervourSpendPercent},
+			{TEXT("ultimate_cooldown_reset_fervour_cost"), &ProbeUltimateCooldownResetFervourCost},
+			{TEXT("attributes_at_full_fervour"),          &ProbeAttributesAtFullFervour},
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},

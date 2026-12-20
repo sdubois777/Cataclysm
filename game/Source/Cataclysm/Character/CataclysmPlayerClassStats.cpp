@@ -2001,6 +2001,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The Soul Collector tree's slice 7 (2026-12-20): Soul Barrage's percent of the Fervour held a projectile skill's use
 		// spends, read by `UCataclysmSkillTemplate::SpendSoulBarrage`. No attribute and no base.
 		TEXT("projectile_skill_fervour_spend_percent"),
+		// The Soul Collector tree's slice 5 (2026-12-20): Full Lantern's amount added to each attribute while the
+		// Fervour bar is full, read where the stat line is built, and Reap Again's Fervour spent to reset an Ultimate's
+		// cooldown, read by `UCataclysmSkillTemplate::SpendReapAgain`. No attribute and no base.
+		TEXT("attributes_at_full_fervour"),
+		TEXT("ultimate_cooldown_reset_fervour_cost"),
 		TEXT("cooldowns_recover_faster_percent"),
 		// The Death trees' slice C3e: Chained Souls' share of what followers hold back counted as Fervour held, read with
 		// no reading while the conditions are filled. No attribute and no base.
@@ -3434,6 +3439,30 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	// attribute points. It increases the attribute the character already has",
 	// so the spent points arrive as the base through BaseOverrides and the
 	// affixes arrive as increases through Modifiers, exactly like any other stat.
+	//
+	// AND FULL LANTERN'S +10 TO EACH, WHILE THE FERVOUR BAR IS FULL: "+10 to all attributes when at maximum Fervour"
+	// (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20). A flat amount beside the spent
+	// points, so the character's increases to an attribute multiply it as they multiply the points, and it reaches
+	// everything that attribute reaches. Judged here because an attribute is worked out only here, with no conditions;
+	// `ACataclysmPlayerCharacter::OnClassResourceChanged` builds the line again when the bar fills or stops being full.
+	float FullLantern = 0.0f;
+	if (Modifiers)
+	{
+		if (const TArray<FCataclysmStatModifier>* Rows =
+				Modifiers->Find(FName(UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat)))
+		{
+			const UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+			if (Cataclysm && Cataclysm->FervourBarIsFull())
+			{
+				FullLantern = FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(0.0f, *Rows, FGameplayTagContainer()).Final);
+			}
+		}
+	}
+	FCataclysmStatModifier FullLanternAdds;
+	FullLanternAdds.Bucket = ECataclysmStatBucket::Flat;
+	FullLanternAdds.Source = ECataclysmModifierSource::PassiveKeystone;
+	FullLanternAdds.Value = FullLantern;
+
 	FCataclysmAttributeValues Attributes;
 	const TArray<FString> AttributeNames = FCataclysmAttributePoints::Names();
 	for (const FString& Name : AttributeNames)
@@ -3445,7 +3474,11 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		}
 
 		FCataclysmStatBreakdown Breakdown;
-		const float Value = Resolve(Name, {}, Breakdown);
+		const float Value = Resolve(Name,
+									FullLantern > 0.0f
+										? TConstArrayView<FCataclysmStatModifier>(&FullLanternAdds, 1)
+										: TConstArrayView<FCataclysmStatModifier>(),
+									Breakdown);
 		Attributes.SetIn(Name, Value);
 		AbilitySystem->SetNumericAttributeBase(*Attribute, Value);
 		++Written;

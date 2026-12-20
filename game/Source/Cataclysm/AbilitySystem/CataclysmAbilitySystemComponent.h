@@ -2115,6 +2115,9 @@ public:
 	 */
 	mutable bool bCountingFervourReserve = false;
 
+	/** See `SetKillChainStackKeys`. */
+	TSet<FName> KillChainStackKeys;
+
 	/**
 	 * Move this character to a random reachable point within this many metres of where it stands, or leave it where
 	 * it stands. Ruled 2026-10-12, for "Teleport to a random location within 4 meters when hit".
@@ -5651,13 +5654,36 @@ public:
 
 	/**
 	 * The stat holding the share, in per cent, of what this character's minions, gadgets and traps hold back that counts
-	 * as Fervour held: Chained Souls, "8% per point". The Death trees' slice C3e (2026-11-25). Read with no reading
+	 * as Fervour held: Chained Souls, "8% per point", and Full Lantern's 100 ("Fervour reserved counts as Fervour
+	 * held", the Soul Collector tree's slice 5). The Death trees' slice C3e (2026-11-25). Read with no reading
 	 * (`StatWithNoReading`), because it is asked while the conditions are filled. No attribute and no base.
 	 */
 	static const TCHAR* ReservedFervourCountsAsHeldPercentStat;
 
-	/** Chained Souls' share of `Reserved` Fervour held back, counted as held: nought without the node. */
+	/**
+	 * The share of `Reserved` Fervour held back that counts as held: `ReservedFervourCountsAsHeldPercentStat`, AT MOST
+	 * 100%, so Chained Souls beside Full Lantern counts the reserve once and not 148% of it (the Soul Collector tree's
+	 * slice 5, 2026-12-20). Nought without either node.
+	 */
 	float ReservedFervourCountedAsHeld(float Reserved) const;
+
+	/**
+	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
+	 * attributes when at maximum Fervour" (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20).
+	 * Flat, 10 from its one row. Read where the stat line is built (`UCataclysmPlayerClassStats::ApplyTo`), which adds
+	 * it to each attribute as a flat modifier when the bar is full by the `class_resource_at_maximum` test; the line is
+	 * built again when the bar becomes full or stops being full
+	 * (`ACataclysmPlayerCharacter::OnClassResourceChanged`). No attribute.
+	 */
+	static const TCHAR* AttributesAtFullFervourStat;
+
+	/**
+	 * Whether this character's Fervour bar is full by the test `class_resource_at_maximum` and the full-bar crossing in
+	 * `ACataclysmPlayerCharacter::OnClassResourceChanged` both make: held at least the maximum less what its minions,
+	 * gadgets and traps hold back, with a maximum above nought and something left to fill. False with no class resource
+	 * set. Read by Full Lantern where the stat line is built (the Soul Collector tree's slice 5, 2026-12-20).
+	 */
+	bool FervourBarIsFull() const;
 
 	/**
 	 * Which of the four Fervour thresholds are reached by a character holding `Held` Fervour with `PointsSpent` passive
@@ -5744,6 +5770,16 @@ public:
 	 * 0 for a character without the node. The Death trees' slice C6c (2026-11-25).
 	 */
 	float KillChainSecondsHeld() const;
+
+	/**
+	 * The own-stack keys of the passive rows whose stacks Unbroken Chain lengthens: the rows marked `kill_chain_seconds`
+	 * in their Stack Seconds From column, handed over wholesale by the equipment refresh beside the pool actions. A stack
+	 * granted on a kill under one of these lasts `KillChainSecondsHeld` longer; any other stack keeps its window. The
+	 * Soul Collector tree's slice 5 (2026-12-20), ruled B. Before it every passive row's kill stack was lengthened,
+	 * Trophy of the Strong's included.
+	 */
+	void SetKillChainStackKeys(const TArray<FName>& Keys) { KillChainStackKeys = TSet<FName>(Keys); }
+	const TSet<FName>& GetKillChainStackKeys() const { return KillChainStackKeys; }
 
 	/**
 	 * Record that a gain could not fit `Overflow` Fervour above the full bar: one overflow stack for each whole Fervour,

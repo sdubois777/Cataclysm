@@ -1205,6 +1205,12 @@ private:
 	 *  movement component. Issue #1825. Bound in InitAbilityActorInfo. */
 	void OnClassResourceChanged(const FOnAttributeChangeData& Data);
 
+	/**
+	 * True while `OnClassResourceChanged` builds the stat line again for Full Lantern, so the writes that build makes
+	 * cannot start a second one. The Soul Collector tree's slice 5 (2026-12-20).
+	 */
+	bool bRebuildingForFullLantern = false;
+
 	/** Two handles for one handler, because the condition reads two attributes
 	 *  and each delegate hands back its own. Replaced rather than added for the
 	 *  reason the handle above is. */

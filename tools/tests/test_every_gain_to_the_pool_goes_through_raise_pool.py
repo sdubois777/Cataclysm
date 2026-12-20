@@ -59,6 +59,9 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendSoulBarrage"): (
         1, "Soul Barrage's spend on a projectile skill's use, a negative change (the Soul Collector tree's slice 7, "
            "2026-12-20)"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendReapAgain"): (
+        1, "Reap Again's spend to reset an Ultimate's cooldown, a negative change (the Soul Collector tree's slice 5, "
+           "2026-12-20)"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill::PayForAHeldThrow"): (
         1, "a held Butcher's Bill's payment for each axe after the first, a negative change (DEM-AXE-U-5, 2026-12-13)"),
     # UCataclysmAuraSkill::Pulse left this list on 2026-11-27: an aura's pulse charges nothing since auras began to

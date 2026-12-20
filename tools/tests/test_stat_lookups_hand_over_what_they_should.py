@@ -2317,6 +2317,11 @@ INVENTORY = {
         "skill's use, with the skill's tags; no blow exists yet when the use "
         "is paid for. The Soul Collector tree's slice 7",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UltimateCooldownResetFervourCostStat), SkillTags, 0.0f'):
+        "Reap Again's Fervour spent to reset an Ultimate's cooldown, with the "
+        "skill's tags; no blow exists yet when the use is paid for. The Soul "
+        "Collector tree's slice 5",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(DamagePerSoulFuelFervourStat), SkillTags, 0.0f'):
         "Soul Fuel's damage for each Fervour, asked when the use is paid for, "
         "with the skill's tags, as a next-use charge is",
