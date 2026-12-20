@@ -5719,6 +5719,24 @@ float UCataclysmSkillTemplate::WallRingCm() const
 	return Metres * 100.0f * AreaOfEffectMultiplier();
 }
 
+const TCHAR* UCataclysmSkillTemplate::WallBendsIntoHalfRingMetresStat = TEXT("wall_bends_into_half_ring_metres");
+
+float UCataclysmSkillTemplate::WallHalfRingLengthCm() const
+{
+	// ONLY FOR A ROW THAT RAISES A WALL, as `WallRingCm`.
+	if (ACataclysmTerrain::KindFromCell(Params.Terrain) != ECataclysmTerrainKind::Wall)
+	{
+		return 0.0f;
+	}
+	// ASKED WITH THE SKILL'S TAGS, so a row scoped to Shield Wall's tags reaches it alone.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(WallBendsIntoHalfRingMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
 float UCataclysmSkillTemplate::TrapWornRearmSeconds() const
 {
 	// ASKED WITH THE SKILL'S TAGS, as `TrapThrownCm` asks its stat, so a row scoped to Snare Line's tags reaches that
@@ -5975,8 +5993,14 @@ ACataclysmTerrain* UCataclysmSkillTemplate::LeaveTerrainAlong(
 	EndEarlierPersistentAreasIfOnlyOne(Self, TerrainOwnerSystem, SkillTags, /*SparesCast=*/nullptr, &TerrainKeptByThisUse);
 	// A RING OF WALL ROUND THE NEAR END INSTEAD, when a row says so (DEM-HAM-S-2, 2026-12-13). See `WallRingCm`.
 	const float RingCm = WallRingCm();
+	// OR HALF A RING ROUND THE NEAR END, ITS MIDDLE TOWARD THE FAR END, its bend as long as the row's metres (Shield
+	// Wall's skill enchantment, WAR-SHD-S-3, 2026-12-19). See `WallHalfRingLengthCm`.
+	const float BentCm = RingCm > 0.0f ? 0.0f : WallHalfRingLengthCm();
 	ACataclysmTerrain* Terrain = RingCm > 0.0f
 		? ACataclysmTerrain::SpawnWallRing(Self, Start, RingCm, Lasts, Params.ForcedMovementDuration)
+		: BentCm > 0.0f
+		? ACataclysmTerrain::SpawnWallRing(Self, Start, BentCm / UE_PI, Lasts, Params.ForcedMovementDuration,
+											 HalfRingDegrees, End - Start)
 		: ACataclysmTerrain::Spawn(
 			Self, Kind, Start, End, SizeCm, Lasts,
 			Params.ForcedMovementDuration);
