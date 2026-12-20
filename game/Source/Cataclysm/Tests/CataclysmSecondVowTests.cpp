@@ -24,7 +24,7 @@
  * 2026-12-19 and the names the owner approved ("Second Wind -> Death's Focus; Death's Focus -> Unspent").
  *
  * - `class_resource_points_above`: more than N Fervour counted as held, STRICTLY, as the owner ruled ("over 100").
- * - DEATH'S FOCUS, the Second Vow's option 1: "While above 100 Fervour, you have 100% crit chance and +200% crit multi."
+ * - DEATH'S FOCUS, the Second Vow's option 1: "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier."
  * - UNSPENT, its option 3: "When you spend Fervour there is a 15% chance to regain the full amount." Only Fervour taken
  *   from the pool (Bound Offering's reserve share is not, as the coordinating session ruled for Cinders Kept on
  *   2026-11-25), and A REGAINED SPEND RETURNS NOTHING THROUGH CINDERS KEPT (ruled 2026-12-20).

@@ -2355,7 +2355,7 @@ enum class ECataclysmStatCondition : uint8
 
 	/**
 	 * More than `ConditionValue` points of the class resource are held: the Soul Collector's Death's Focus, "While above
-	 * 100 Fervour, you have 100% crit chance and +200% crit multi", and Wearer of the Dead's gate. The Soul Collector
+	 * 100 Fervour, you have 100% crit chance and +200% crit multiplier", and Wearer of the Dead's gate. The Soul Collector
 	 * tree's slice 3 (2026-12-20); the owner's answer of 2026-12-19: "over 100" is meant strictly.
 	 *
 	 * STRICTLY ABOVE, the third of the set with `ClassResourcePointsAtLeast` (`>=`) and `ClassResourcePointsBelow` (`<`):
@@ -6890,7 +6890,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-twenty-ninth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6907,7 +6907,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-FOUR OF THE HUNDRED-AND-TWENTY-EIGHT COMPARE NOTHING. They are the case labels
+	 * SIXTY-FOUR OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

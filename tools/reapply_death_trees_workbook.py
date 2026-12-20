@@ -1052,7 +1052,7 @@ NODES = tuple(
 #: rewritten in place and anything else is refused.
 #:
 #: - The Second Vow's option 1, DEATH'S FOCUS (was Second Wind's full-bar refills): "While above 100 Fervour, you have
-#:   100% crit chance and +200% crit multi". `class_resource_points_above` is strictly above, as the owner ruled.
+#:   100% crit chance and +200% crit multiplier". `class_resource_points_above` is strictly above, as the owner ruled.
 #:   `crit_multiplier` flat 1 is "+1% critical strike multiplier" (Thrill of the Hunt's row), so +200% is 200.
 #: - The Second Vow's option 3, UNSPENT (was Death's Focus's +1% crit chance per 20 Fervour held): "When you spend
 #:   Fervour there is a 15% chance to regain the full amount", read by `NoteFervourSpent`.

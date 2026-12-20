@@ -1280,7 +1280,7 @@
         "options": [
           {
             "name": "Death's Focus",
-            "description": "While above 100 Fervour, you have 100% crit chance and +200% crit multi."
+            "description": "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier."
           },
           {
             "name": "Spirit Volley",

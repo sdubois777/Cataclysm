@@ -16,7 +16,7 @@ strictly.
 
 | Node, option | Before | After |
 |---|---|---|
-| The Second Vow (`SoulCollector_capstone_50`), option 1 | Second Wind: a full bar refills health and mana, once every 60 seconds | **Death's Focus**: "While above 100 Fervour, you have 100% crit chance and +200% crit multi." `crit_chance` flat 100 and `crit_multiplier` flat 200, each under `class_resource_points_above` 100 |
+| The Second Vow (`SoulCollector_capstone_50`), option 1 | Second Wind: a full bar refills health and mana, once every 60 seconds | **Death's Focus**: "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier." `crit_chance` flat 100 and `crit_multiplier` flat 200, each under `class_resource_points_above` 100 |
 | The Second Vow, option 3 | Death's Focus: +1% critical strike chance per 20 Fervour held | **Unspent**: "When you spend Fervour there is a 15% chance to regain the full amount." `fervour_spent_regained_chance_percent` flat 15 |
 | The Final Vow (`SoulCollector_capstone_200`), option 1 | Wearer of the Dead with no Fervour gate | **The same, gated**: "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds." `wear_modifiers_above_fervour_points` flat 100 |
 
@@ -43,6 +43,10 @@ strictly.
 - **Wearer of the Dead's gate is on the kill.** A modifier already worn keeps its 20 seconds if the Fervour then
   falls to 100 or below.
 - **"fervour" is written "Fervour" in Unspent's sentence**, as every other sentence writes it.
+
+**A JUDGEMENT OF THIS SLICE, NOT YET RULED: "crit multi" is written "crit multiplier"** in Death's Focus's sentence. The
+owner wrote "+200% crit multi"; the project replaced that name in issue #660, and
+`tools/tests/test_the_critical_strike_stat_has_one_name.py` refuses it in the tree files and the generated tables.
 
 **"ABOVE N FERVOUR" MEANS STRICTLY ABOVE EVERYWHERE** (the coordinating session, 2026-12-20, applying the owner's
 rule of one phrase, one meaning). Three Bulwark nodes said "above N Fervour" and were read as AT LEAST N, a judgement
