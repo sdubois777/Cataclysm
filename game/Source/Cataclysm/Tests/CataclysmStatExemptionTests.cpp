@@ -16534,6 +16534,151 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `strike_spin_left_where_cast` (Whirlwind of Steel, WAR-WHP-U-6), read by
+	 * `UCataclysmStrikeSkill::SpinIsLeftWhereCast` at the press.
+	 */
+	void ProbeStrikeSpinLeftWhereCast(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=7; Angle=360; Duration=4; Interval=0.5"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the spin follows its user"), Skill->SpinIsLeftWhereCast());
+		GrantFlatRequiring(Holder.Actor, UCataclysmStrikeSkill::StrikeSpinLeftWhereCastStat, 1.0f, TEXT("Slot.Ultimate"));
+		Test.TestTrue(TEXT("strike_spin_left_where_cast is read: 1 granted gives true"), Skill->SpinIsLeftWhereCast());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestFalse(TEXT("and the same strike retagged off the ultimate slot gives false"), Skill->SpinIsLeftWhereCast());
+	}
+
+	/**
+	 * `buff_melee_hits_chain_metres` (Unchained Fury, WAR-FST-U-1), read by
+	 * `UCataclysmSelfBuffSkill::MeleeHitsChainCmWithRows`.
+	 */
+	void ProbeBuffMeleeHitsChainMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Duration=6"), TEXT("Type.Buff, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no chain"), Skill->MeleeHitsChainCmWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat, 4.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("buff_melee_hits_chain_metres is read: 4 granted gives 400 cm"),
+					   Skill->MeleeHitsChainCmWithRows(), 400.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the ultimate slot gives nought"),
+					   Skill->MeleeHitsChainCmWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `buff_planted_as_banner_metres` (War Shout, WAR-GS-P-2), read by
+	 * `UCataclysmSelfBuffSkill::BannerReachCmWithRows` at the press.
+	 */
+	void ProbeBuffPlantedAsBannerMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=10"), TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no banner"), Skill->BannerReachCmWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffPlantedAsBannerMetresStat, 6.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_planted_as_banner_metres is read: 6 granted gives 600 cm"),
+					   Skill->BannerReachCmWithRows(), 600.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the support slot gives nought"),
+					   Skill->BannerReachCmWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `aura_strikes_most_armoured_percent` (Blood and Iron, WAR-ALL-A-2), read by
+	 * `UCataclysmAuraSkill::StrikesMostArmouredPercentWithRows`.
+	 */
+	void ProbeAuraStrikesMostArmouredPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmAuraSkill* Skill = ImpSnareReapingSkillOn<UCataclysmAuraSkill>(
+			Holder, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("Type.AOE.Aura, Slot.Aura"));
+		if (!Test.TestNotNull(TEXT("an aura"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no strike"), Skill->StrikesMostArmouredPercentWithRows(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmAuraSkill::AuraStrikesMostArmouredPercentStat, 40.0f,
+						   TEXT("Slot.Aura"));
+		Test.TestEqual(TEXT("aura_strikes_most_armoured_percent is read: 40 granted gives 40"),
+					   Skill->StrikesMostArmouredPercentWithRows(), 40.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.Aura"));
+		Test.TestEqual(TEXT("and the same aura retagged off the aura slot gives nought"),
+					   Skill->StrikesMostArmouredPercentWithRows(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `wall_bends_into_half_ring_metres` (Shield Wall, WAR-SHD-S-3), read by
+	 * `UCataclysmSkillTemplate::WallHalfRingLengthCm` with the skill's tags.
+	 */
+	void ProbeWallBendsIntoHalfRingMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Special,
+			TEXT("Duration=8; Terrain=Wall; TerrainSize=4; TerrainDuration=8; WallSheltersPercent=50"),
+			TEXT("Type.Buff, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a self buff that raises a wall"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a wall along a line"), Skill->WallHalfRingLengthCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::WallBendsIntoHalfRingMetresStat, 8.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("wall_bends_into_half_ring_metres is read: 8 granted gives 800 cm"),
+					   Skill->WallHalfRingLengthCm(), 800.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same buff retagged off the special slot gives nought"),
+					   Skill->WallHalfRingLengthCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -22233,6 +22378,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_store_spread_over_hits"), &ProbeBuffStoreSpreadOverHits},
 			{TEXT("buff_stagger_shockwave_metres"), &ProbeBuffStaggerShockwaveMetres},
 			{TEXT("buff_lasts_until_you_move"), &ProbeBuffLastsUntilYouMove},
+			{TEXT("strike_spin_left_where_cast"), &ProbeStrikeSpinLeftWhereCast},
+			{TEXT("buff_melee_hits_chain_metres"), &ProbeBuffMeleeHitsChainMetres},
+			{TEXT("buff_planted_as_banner_metres"), &ProbeBuffPlantedAsBannerMetres},
+			{TEXT("aura_strikes_most_armoured_percent"), &ProbeAuraStrikesMostArmouredPercent},
+			{TEXT("wall_bends_into_half_ring_metres"), &ProbeWallBendsIntoHalfRingMetres},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

@@ -1351,6 +1351,27 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "Fortify no longer has a duration and no longer stops you moving: it lasts until you move or are moved, by any
 		// means, and its cooldown starts when it ends" (WAR-2HXB-P-4).
 		TEXT("buff_lasts_until_you_move"),
+		// Whether a spinning strike is left where it was cast while its user acts freely, read by
+		// UCataclysmStrikeSkill::SpinIsLeftWhereCast at the press: "Your Whirlwind of Steel is left as a 7 meter storm where
+		// you cast it for 4 seconds, and you act freely meanwhile" (WAR-WHP-U-6).
+		TEXT("strike_spin_left_where_cast"),
+		// How far from the struck enemy a melee hit chains, in metres, while a buff runs, read by
+		// UCataclysmSelfBuffSkill::MeleeHitsChainCmWithRows: "During Unchained Fury every punch also hits the nearest
+		// other enemy within 4 metres for 50% damage" (WAR-FST-U-1).
+		TEXT("buff_melee_hits_chain_metres"),
+		// How far a buff planted as a banner reaches, in metres, read by UCataclysmSelfBuffSkill::BannerReachCmWithRows
+		// at the press: "Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your
+		// allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else"
+		// (WAR-GS-P-2).
+		TEXT("buff_planted_as_banner_metres"),
+		// The percent of weapon damage an aura strikes its most armoured enemy for every 2 seconds, read by
+		// UCataclysmAuraSkill::StrikesMostArmouredPercentWithRows: "Every 2 seconds Blood and Iron strikes the enemy
+		// inside it with the most armour for 40% weapon damage with 100% bleed chance" (WAR-ALL-A-2).
+		TEXT("aura_strikes_most_armoured_percent"),
+		// How long a wall bent into a half ring is along its bend, in metres, read by
+		// UCataclysmSkillTemplate::WallHalfRingLengthCm: "Your Shield Wall is 8 meters long and bends around you in a
+		// half circle" (WAR-SHD-S-3).
+		TEXT("wall_bends_into_half_ring_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.
