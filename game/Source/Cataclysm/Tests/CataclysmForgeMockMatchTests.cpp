@@ -651,7 +651,7 @@ bool FCataclysmForgeMockMatchPreviewTest::RunTest(const FString&)
 	TestTrue(TEXT("the key and value of the row's words, the residue, and the cost"),
 			 Pure.Num() == 3 && Pure[0].Key == TEXT("Raise tier") && Pure[0].Value == TEXT("+64 to armour, tier 3 to 4")
 				 && Pure[1].Key == TEXT("Residue") && Pure[1].Value == TEXT("87 to 117") && Pure[2].Key == TEXT("Cost")
-				 && Pure[2].Value == TEXT("2,600 gold, 1 day"));
+				 && Pure[2].Value == TEXT("2,600 gold, 3 days"));
 	TestEqual(TEXT("a free craft"), UCataclysmForgeLayout::CostWords(FCataclysmForgeRowCost()),
 			  FString(TEXT("nothing; no days pass")));
 

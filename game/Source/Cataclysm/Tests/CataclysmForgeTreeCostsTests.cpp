@@ -416,9 +416,21 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsUpgradeTest,
 			  250.0f + Tended.PlanAdded * Factor, 0.01f);
 	TestEqual(TEXT("**Master Craftsman: the plan's days less 10, at least one**"), Tended.DaysPassed,
 			  UCataclysmForge::RunDaysFor(TendedDays));
-	TestTrue(TEXT("the question says both"), Tended.Words.StartsWith(TEXT(" The empire tree's crafting nodes: residue 250 to "))
-		&& Tended.Words.Contains(FString::Printf(TEXT("%d day%s, not %d"), TendedDays, TendedDays == 1 ? TEXT("") : TEXT("s"),
-												Tended.PlanDays)));
+	// THE QUESTION SAYS THE DAYS ONLY WHERE THE DAYS OF THE RUN DIFFER (2026-12-20): a fifth of the forge days, at least
+	// one. This upgrade's 5 forge days and the node's 1 are both 1 day of the run, so it names the residue alone;
+	// `TheWordsSayWhatTheTreeChangedAfterTheOptions` covers a craft whose days of the run do differ.
+	const int32 RunTended = UCataclysmForge::RunDaysFor(TendedDays);
+	const int32 RunPlan = UCataclysmForge::RunDaysFor(Tended.PlanDays);
+	TestTrue(TEXT("the question says the residue"),
+			 Tended.Words.StartsWith(TEXT(" The empire tree's crafting nodes: residue 250 to ")));
+	TestEqual(TEXT("and the days only where the days of the run differ"), Tended.Words.Contains(TEXT(" day")),
+			  RunTended != RunPlan);
+	if (RunTended != RunPlan)
+	{
+		TestTrue(TEXT("the days of the run, with and without the nodes"),
+				 Tended.Words.Contains(FString::Printf(TEXT("%d day%s, not %d"), RunTended, RunTended == 1 ? TEXT("") : TEXT("s"),
+													  RunPlan)));
+	}
 	TestEqual(TEXT("CONTROL: with no node the question says nothing more"), Bare.Words, FString());
 	return true;
 }
