@@ -879,7 +879,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: (`tools/reapply_soul_collector_tree_edit_workbook.py`): eleven nodes rewritten in place, 18 rows fewer, because every
 #: "for every N points" ladder became one row a point -- Kill Chain 8 to 2, Sapping Cold 13 to 5, Soul Fuel 4 to 2,
 #: Stolen Strength and Lingering Pull 2 to 1 each.
-AUTHORED_ROWS = 1213
+#: AND TO 1214 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 3, THE SECOND VOW
+#: (`tools/reapply_soul_collector_second_vow_workbook.py`): Death's Focus's two rows replace Second Wind's two, Unspent's
+#: one replaces the old Death's Focus's one, and Wearer of the Dead gains its Fervour gate's row.
+AUTHORED_ROWS = 1214
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1944,6 +1947,11 @@ CONDITION_WORDS = {
     # EMPTY HANDS, the Death trees' slice C3e (2026-11-25): "while you hold
     # fewer than 20 Fervour".
     "class_resource_points_below": ("fewer than", "{value:g} fervour"),
+    # DEATH'S FOCUS, the Soul Collector tree's slice 3 (2026-12-20): "While
+    # above 100 Fervour", STRICTLY above, as the owner ruled for this node on
+    # 2026-12-19. `class_resource_points_at_least` also accepts "while above"
+    # (Steeled Resolve's, read as inclusive before this condition existed).
+    "class_resource_points_above": ("while above", "{value:g} fervour"),
 
     # "IS FULL" TOO, since the Ravager's Pressing of 2026-11-24: "While your
     # Fervour is full". The same predicate, in the words the audit wrote.
@@ -3523,6 +3531,11 @@ VALUE_FORMS = {
     # spend", Phylactery's "Once every 60 seconds", and Borrowed Step's two rows,
     # "by spending 40 Fervour" and "reduced by 2 per point".
     "fervour_spent_returned_percent": ("{value:g}% per point of the Fervour you spend",),
+    # THE SOUL COLLECTOR TREE'S SLICE 3 (2026-12-20): Unspent's "there is a 15%
+    # chance to regain the full amount", and Wearer of the Dead's gate, "While
+    # above 100 Fervour".
+    "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
+    "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
     "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
     # SLICE C3d (2026-11-25): Generous Count's "reached 1 Fervour sooner per
     # point".

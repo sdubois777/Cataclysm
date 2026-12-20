@@ -159,6 +159,7 @@ namespace
 		{ TEXT("seconds_after_fervour_spent"),  ECataclysmStatCondition::WithinSecondsOfFervourSpent },
 		{ TEXT("fervour_threshold_reached"),    ECataclysmStatCondition::FervourThresholdReached },
 		{ TEXT("class_resource_points_below"),  ECataclysmStatCondition::ClassResourcePointsBelow },
+		{ TEXT("class_resource_points_above"),  ECataclysmStatCondition::ClassResourcePointsAbove },
 		{ TEXT("target_carries_your_poison_or_bleed"), ECataclysmStatCondition::TargetCarriesYourPoisonOrBleed },
 		{ TEXT("killing_blow_was_a_hit"), ECataclysmStatCondition::KillingBlowWasAHit },
 		{ TEXT("target_near_your_kill_within_seconds"), ECataclysmStatCondition::TargetNearYourKillWithinSeconds },
@@ -584,6 +585,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::ClassResourceAbovePercent:
 	case C::ClassResourcePointsAtLeast:
 	case C::ClassResourcePointsBelow:
+	case C::ClassResourcePointsAbove:
 	// AND ITS COMPLEMENT, the Saboteur's rows of 2026-11-25.
 	case C::ClassResourceAtOrBelowPercent:
 		return EOn::ClassResource;
@@ -1895,6 +1897,12 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// STRICTLY BELOW, the Fervour counted as held, and an unknown reading refuses. See the header.
 		return State.ClassResourceHeld >= 0.0f
 			&& UCataclysmStatPipeline::FervourHeldCounted(State) < Value;
+
+	case ECataclysmStatCondition::ClassResourcePointsAbove:
+		// STRICTLY ABOVE, the Fervour counted as held, and an unknown reading refuses. See the header: at exactly 100
+		// this refuses where `ClassResourcePointsAtLeast` 100 holds.
+		return State.ClassResourceHeld >= 0.0f
+			&& UCataclysmStatPipeline::FervourHeldCounted(State) > Value;
 
 	case ECataclysmStatCondition::EnergyShieldAboveZero:
 		// NO THRESHOLD, SO `Value` IS NOT READ. Issue #1981. "You take 10%-20%
