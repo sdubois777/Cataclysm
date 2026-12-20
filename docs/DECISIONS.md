@@ -114,6 +114,105 @@ resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge
 
 ---
 
+## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on `79352d56e` (development
+  `0ab0f1992` merged in): the narrow run, 148 of 148, and two guard proofs, both proved as predicted. The figures are
+  under "The window" below. **No whole Unreal run was made**; the total is derived, not measured.
+- **Every choice the sentences leave open is ruled**, not judged: the building session's five proposals were accepted
+  by the coordinating session on 2026-12-19, each on the consistency rule (a mechanic behaves as its kind already does
+  elsewhere), and it added one: an enemy that dies before its turn is skipped, and the turns after it keep their
+  times.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives either stat yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fifth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. After batch 4 the
+building session surveyed every Death skill with no delivery row built (below); two clean rows were left, and the
+coordinating session accepted both on 2026-12-19, ruling one question on each. The tests give each row by hand as a
+Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-WHP-U-4 | Your Last Toll drags the enemies it catches one at a time, nearest first, over 2 seconds, striking each for 350% as it reaches your feet | `strike_hauls_one_at_a_time_seconds` | 2 | `Item.Weapon.Whip, Element.Death, Slot.Ultimate` |
+| DTH-FST-H-1 | Gravetouch's burst opens the same wound on every enemy it hits, so one burst can set off the next | `burst_opens_the_wound` | 1 | `Item.Weapon.Fist, Element.Death, Slot.Heavy` |
+
+Each stat is flat and asked with the skill's own tags. `burst_opens_the_wound` is a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled or
+accepted it on 2026-12-19.
+
+- **Last Toll (DTH-WHP-U-4), `UCataclysmStrikeSkill::BeginTheHauls`.** The use is paid for as it always was, and the
+  swing finds its catch as it always did, but strikes nobody at once. The catch is put in order nearest the caster
+  first, measured where the caster stands as the whip cracks, the order fixed then (ruled), and taken one at a time: with N caught, one
+  every 2/N seconds, the first at 2/N and the last at 2 seconds (the sentence's "over 2 seconds" read as the
+  last ending on the 2). Each is struck once, for the use's own 350%, with everything Last Toll's blow carries: its pull
+  to the caster's feet, its knockdown, its Necrosis. **An enemy the pull refuses or moves short is still struck once
+  for 350% when its turn comes, where it then stands. No boss exception, because Last Toll's own pull has none**
+  (ruled). Within a turn the blow lands and its pull then hauls the enemy in, the order every pulling blow in the game
+  has (ruled: the sentence's "as it reaches your feet" read as the turn, not as waiting for the haul to finish).
+  **An enemy that dies before its turn is skipped, and the remaining turns do not speed up** (ruled): with four
+  caught and the second dead, the third is still struck at 1.5 seconds. The use runs until the last turn, and a hit does not interrupt it, as
+  Requiem's ring does not (ruled); if the use ends early, the caster's death among the ways, the turns still to
+  come are not struck. The hauls strike enemies only: no share on allies, no rear strike, no deployable's wearer, as
+  the ring passes none (ruled; Last Toll's row states none of those).
+- **Gravetouch (DTH-FST-H-1), `UCataclysmWoundBurst::BurstFromDying`.** **The laid wound is Gravetouch's own Bleed,
+  as the caster would lay it at that moment, in the caster's name and naming Gravetouch** (ruled): the `Ailment` its
+  rows name now, at their magnitude and chance. It is laid on each enemy the burst strikes, **before** the burst's
+  damage (the one order that works: an enemy the burst kills must die wounded to burst in turn). The
+  rules a hit's stated ailment meets are met: a Bleed needs health to reach, and a holder of "Non-critical hits cannot
+  inflict ailments" lays none, since a burst is never a critical strike (ruled). **Each enemy's wound bursts at
+  most once a chain** (ruled): a creature dies once, `UCataclysmSkillEffects::MarkDead` refusing a death already being
+  marked (issue #2871), so a ring of enemies that would loop ends with each having burst once. The test builds exactly
+  that ring.
+
+**DEATH IS FINISHED FOR DELIVERY ROWS** (the coordinating session, 2026-12-19). No further Death delivery batch will be
+planned. The reason is the building session's survey of 2026-12-19, read at `feat/death-delivery-batch-4` ef9178e2c:
+every Death row's Status cell in `docs/Skill_Enchantments.md` (346 rows, 51 skills), every `Element.Death` row in
+`game/Data/EnchantmentEffects.csv`, the player's stat list, and this log's rulings. A delivery row is one that changes
+how or where a skill reaches enemies; a number, an ailment chance, a short pull, a burst at the end or a ground patch
+is not one. Eleven Death skills had no delivery row built, and with these two built, none of the eleven has a clean
+one left:
+
+| Skill (weapon, slot) | Why no clean delivery row is left |
+|---|---|
+| Carrion Crows (crossbow support) | P-3 repeats Hungering Soul H-1; P-6 repeats Effigy S-2 on the same weapon; P-1 is a rule change |
+| Grave Shroud (dagger support) | P-3 is the change Grave Mouth S-6 made, built in batch 3 |
+| Gravetouch (fist heavy) | H-1 built here. H-7 (the hand flies) repeats Gravepoint H-6 and Gravebell H-2; H-4 is a pull |
+| Quietus (fist ultimate) | U-6 repeats Soul Lash H-2; U-4 is a pull; the rest change numbers |
+| Death Rattle (greataxe support) | P-3 copies Pall of Ending, an aura base skill; P-2 meets the Ravager stat that spreads Cripple at death |
+| Exhume (greataxe ultimate) | U-4, U-1, U-6 and U-7 repeat built rows; U-2 is Open Grave's pit on the same weapon (batch 4) |
+| Grim Reach (spear support) | P-1 and P-2 ruled repeats in batch 4; the other four change numbers or ailments |
+| Pale Rider (spear ultimate) | U-4 ruled a repeat in batch 4; U-1 repeats Barrow Guard U-4; U-3 repeats Soul Herd M-1; U-6 needs a horse model; U-7 changes the path, not how the charge reaches enemies, and needs new movement logic |
+| Grasping Dead (staff support) | P-5 is Gallows Chain S-6's change; P-7 meets the line rows ruled against in batch 4; P-4 leans repeat of Shallow Graves S-3 |
+| Cold Blood (sword support) | P-1 and P-3 repeat Carrion Crows P-7; the other four change numbers |
+| Last Toll (whip ultimate) | U-4 built here. U-6 repeats Soul Herd M-1 and U-3 Death Grip P-6, each on the same weapon; U-5 is a pull and a burst; U-2 is a repeat cast |
+
+**Not taken: DTH-XB-U-5** (None Spared's bolts follow where you aim). It was offered as needing two rulings: whether a
+pierce row counts as delivery, and whether a cross-element repeat on the same weapon and slot is allowed, since War's
+crossbow ultimate has the same change built (`projectile_rack_follows_aim_metres_per_second`). The coordinating
+session's batch named two rows, and this is not one of them.
+
+**The window**, at `C:/db5` (0 LFS pointer files), on `79352d56e`, under the coordinating session's lock grant of
+2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` (the worktree had not been built since development moved) |
+| Narrow run, `Cataclysm.LastTollAndGravetouch.+Cataclysm.StatExemption.+Cataclysm.DeathDelivery.+Cataclysm.DeathSkills.` | `Tests: 148 tests performed, 148 succeeded, 0 failed`; by group 2, 37, 29 and 80, each all succeeded; `Test saves: 0 written and deleted, 0 left behind`. Registered as 148, a static count of the names under each prefix |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.LastTollAndGravetouch.`: in `BeginTheHauls` the sort's `<` becomes `>`, farthest first | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `LastTollStrikesItsCatchOneAtATimeNearestFirstOverTwoSecondsEvenOneThePullMovesShort`; restored, 2 of 2 |
+| P2, same prefix: in the wound burst `if (bOpensTheWound &&` becomes `if (!bOpensTheWound &&` | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `GravetouchsBurstOpensItsWoundOnEveryEnemyItHitsAndAChainThatWouldLoopBurstsEachOnce`; restored, 2 of 2 |
+
+**Not proved.**
+- **Nobody has played it.** Each behaviour is checked in Unreal automation tests, not in a played game.
+- **No whole Unreal run was made.** Derived, not measured: development `0ab0f1992`'s 8025 plus this branch's 2, so
+  8027.
+- Last Toll's 2 seconds and Gravetouch's laying order are not tuned in play.
+
+---
+
 ## 2026-12-19 — Thirty-three skill enchantments built in code get their workbook rows, so an item can roll them; Pall of Ending's wider ring is tested in Unreal
 
 **SAID FIRST.**
