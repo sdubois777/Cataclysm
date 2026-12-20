@@ -2,6 +2,42 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — A thrall's figures following its commander no longer log the "after its first frame in combat" warning (minions update live, follow-up)
+
+### SAID FIRST
+
+- **Not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **Nobody has played it.**
+
+**What this is.** The follow-up the coordinating session ruled on 2026-12-20 for step 3 of the minion gear work
+("Minions update live"). `ACataclysmEnemyCharacter::ApplyStartingAttributes` warns when it runs after a creature's first
+frame in combat, because it writes every starting figure again, health included; the warning was added after the
+owner's play of the Psyker's fight on 2026-12-06, when a boss bar refilled and the log could not say why. Step 3's
+`RewriteCommandedFiguresKeepingHealth`, which a thrall takes when its commander's level or `minion_health` moves, calls
+it and then puts health and energy shield back where they stood. No refill reaches play, so its warning was a false
+alarm, and a thrall in combat would have logged it at every gear change that moved minion health.
+
+**What changed.** `ApplyStartingAttributes` takes a second argument, `bCallerPutsHealthBack`, false by default. The
+rewrite passes true, and the warning is not written for it. Every other caller is unchanged and still warns.
+
+**The ruling, the coordinating session, 2026-12-20:** the warning should not log for this path, because the rewrite
+keeps health on purpose; done as a small change after step 3, with a test that it does not log for that path and still
+logs for the others.
+
+**Test.** `Cataclysm.BossHealthLog.AThrallsFiguresRewrittenKeepingHealthInCombatDoNotWarnButAnotherSetterStillDoes`:
+after an enemy's first frame in combat, the rewrite writes its figures (CONTROL) and logs no warning; `SetArmour` on the
+same enemy still logs one, naming itself (CONTROL).
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | the warning ignores `bCallerPutsHealthBack` | the test above |
+
+### Not proved
+
+- Nobody has played it.
+
+---
+
 ## 2026-12-19 — The Soul Collector tree's sentences and one position as the owner edited them: six sentences lose a clause, and Gathered Souls moves (the owner's edit of the tree, slice 1)
 
 **SAID FIRST.**
