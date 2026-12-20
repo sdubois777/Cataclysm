@@ -242,6 +242,64 @@ bool UCataclysmNecromancerArmy::RoseFromTheDead(const AActor* Follower)
 // The pipeline's state about one minion
 // ==========================================================================
 
+namespace CataclysmArmyLiveReRead
+{
+	/**
+	 * What the live re-read shares across one commander's minions: the conditions its stat queries are judged in, and
+	 * which of its permanent minions First Among the Dead names, judged at most once per build. Built again when the
+	 * commander's count or level moves, or after `SharedConditionsSeconds`. The coordinating session's ruling of
+	 * 2026-12-20: building the conditions walks every character in the world, and doing that for each minion was what
+	 * the step's measured cost was.
+	 */
+	struct FShared
+	{
+		uint32 Count = 0;
+		int32 Level = INDEX_NONE;
+		double BuiltAtSeconds = -1.0;
+		FCataclysmStatConditions Conditions;
+		TWeakObjectPtr<const AActor> MostHealth;
+		bool bMostHealthJudged = false;
+	};
+
+	TMap<TWeakObjectPtr<const AActor>, FShared> SharedByCommander;
+
+	/** The shared state of the commander whose follower `Step` is re-reading, and that commander; null otherwise. */
+	FShared* InUse = nullptr;
+	const AActor* InUseCommander = nullptr;
+
+	/** Hands out the quarter of the second a follower's once-a-second re-read falls in, so the army's are spread. */
+	int32 NextStaggerSlot = 0;
+
+	FShared* SharedFor(const AActor* Commander, const UCataclysmAbilitySystemComponent& Theirs, int32 Level)
+	{
+		// A COMMANDER GONE IS FORGOTTEN, checked only when the list has grown, so it costs nothing in play.
+		if (SharedByCommander.Num() > 16)
+		{
+			for (auto It = SharedByCommander.CreateIterator(); It; ++It)
+			{
+				if (!It.Key().IsValid())
+				{
+					It.RemoveCurrent();
+				}
+			}
+		}
+		const UWorld* World = Commander->GetWorld();
+		const double Now = World ? World->GetTimeSeconds() : 0.0;
+		FShared& Shared = SharedByCommander.FindOrAdd(TWeakObjectPtr<const AActor>(Commander));
+		if (Shared.BuiltAtSeconds < 0.0 || Shared.Count != Theirs.GetMinionFiguresCount() || Shared.Level != Level
+			|| Now < Shared.BuiltAtSeconds || Now - Shared.BuiltAtSeconds >= UCataclysmNecromancerArmy::SharedConditionsSeconds)
+		{
+			Shared.Conditions = Theirs.CurrentConditions();
+			Shared.Count = Theirs.GetMinionFiguresCount();
+			Shared.Level = Level;
+			Shared.BuiltAtSeconds = Now;
+			Shared.MostHealth.Reset();
+			Shared.bMostHealthJudged = false;
+		}
+		return &Shared;
+	}
+}
+
 void UCataclysmNecromancerArmy::FillAskingMinionState(FCataclysmStatConditions& State, const AActor* Commander,
 													  const AActor* AskingMinion)
 {
@@ -260,7 +318,27 @@ void UCataclysmNecromancerArmy::FillAskingMinionState(FCataclysmStatConditions& 
 		State.MinionSecondsActive = FMath::Max(0.0f, World->GetTimeSeconds() - Body->CommandedSinceSeconds);
 	}
 
+	// JUDGED ONCE PER COMMANDER WHILE THE ARMY'S LIVE RE-READ SHARES ITS STATE (the coordinating session's ruling of
+	// 2026-12-20), since the judgement walks every character in the world; for each asking minion at any other time.
+	using namespace CataclysmArmyLiveReRead;
+	if (InUse && InUseCommander == Commander)
+	{
+		if (!InUse->bMostHealthJudged)
+		{
+			InUse->MostHealth = PermanentMinionWithTheMostMaximumHealth(Commander);
+			InUse->bMostHealthJudged = true;
+		}
+		State.bAskingMinionHasTheMostMaximumHealth =
+			IsPermanentMinion(AskingMinion) && InUse->MostHealth.Get() == AskingMinion;
+		return;
+	}
 	State.bAskingMinionHasTheMostMaximumHealth = HasTheMostMaximumHealth(Commander, AskingMinion);
+}
+
+const FCataclysmStatConditions* UCataclysmNecromancerArmy::SharedConditionsFor(const AActor* Commander)
+{
+	using namespace CataclysmArmyLiveReRead;
+	return InUse && Commander && InUseCommander == Commander ? &InUse->Conditions : nullptr;
 }
 
 bool UCataclysmNecromancerArmy::HasTheMostMaximumHealth(const AActor* Commander, const AActor* Follower)
@@ -268,6 +346,15 @@ bool UCataclysmNecromancerArmy::HasTheMostMaximumHealth(const AActor* Commander,
 	if (!Commander || !IsPermanentMinion(Follower))
 	{
 		return false;
+	}
+	return PermanentMinionWithTheMostMaximumHealth(Commander) == Follower;
+}
+
+const AActor* UCataclysmNecromancerArmy::PermanentMinionWithTheMostMaximumHealth(const AActor* Commander)
+{
+	if (!Commander)
+	{
+		return nullptr;
 	}
 	const AActor* Best = nullptr;
 	float BestHealth = -1.0f;
@@ -296,7 +383,7 @@ bool UCataclysmNecromancerArmy::HasTheMostMaximumHealth(const AActor* Commander,
 			BestOrder = Order;
 		}
 	}
-	return Best == Follower;
+	return Best;
 }
 
 int32 UCataclysmNecromancerArmy::KindsBeyondTheFirst(const TArray<AActor*>& Commanded)
@@ -333,16 +420,30 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 	// EVERY FOLLOWER'S FIGURES FOLLOW ITS COMMANDER LIVE, a placed machine's included: the owner's ruling of 2026-09-13
 	// that minions update "anytime gear/passives/skills change", built by the minions-update-live slice, step 3
 	// (2026-12-20). A minion's health, blow, reach, lifetime left and level factor; a thrall's take figures.
+	// RE-READ WHEN SOMETHING MOVED, AND ONCE A SECOND ANYWAY, with the commander's conditions built once and shared: the
+	// coordinating session's ruling of 2026-12-20, after a re-read at every step measured 1,468 microseconds added to a
+	// step for 30 minions.
 	if (!bLiveReReadSwitchedOffForTiming)
 	{
-		if (ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Character))
+		ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Character);
+		const AActor* Asked = Minion ? Minion->Summoner.Get() : Commander;
+		if (IsValid(Asked) && ReReadIsDue(Character, Asked, SecondsInStep))
 		{
-			HealthStep(Minion);
-			FiguresStep(Minion);
-		}
-		else
-		{
-			ThrallStep(Character, Commander);
+			using namespace CataclysmArmyLiveReRead;
+			const UCataclysmAbilitySystemComponent* Theirs =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Asked));
+			TGuardValue<FShared*> SharedNow(
+				InUse, Theirs ? SharedFor(Asked, *Theirs, ACataclysmMinion::LevelOfSummonerFor(Asked)) : nullptr);
+			TGuardValue<const AActor*> SharedBy(InUseCommander, Asked);
+			if (Minion)
+			{
+				HealthStep(Minion);
+				FiguresStep(Minion);
+			}
+			else
+			{
+				ThrallStep(Character, Commander);
+			}
 		}
 	}
 
@@ -405,6 +506,41 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 }
 
 bool UCataclysmNecromancerArmy::bLiveReReadSwitchedOffForTiming = false;
+
+bool UCataclysmNecromancerArmy::ReReadIsDue(AActor* Follower, const AActor* Asked, float SecondsInStep)
+{
+	UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Follower);
+	if (!Mark)
+	{
+		return true;
+	}
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Asked));
+	const uint32 Count = Theirs ? Theirs->GetMinionFiguresCount() : 0;
+	const int32 Level = ACataclysmMinion::LevelOfSummonerFor(Asked);
+
+	// SOMETHING SEEN TO MOVE: the count, which its stat line and a skill's level raise, or its level, compared here
+	// rather than counted, so the console variable's starting level is seen too.
+	bool bDue = Count != Mark->SeenMinionFiguresCount || Level != Mark->SeenLevel;
+	Mark->SeenMinionFiguresCount = Count;
+	Mark->SeenLevel = Level;
+
+	// AND ONCE A SECOND ANYWAY, from a second to a second and three quarters after its first step, so an army's re-reads
+	// fall in different steps. Its first step reads, since nothing was seen before it.
+	if (Mark->SecondsToFullReRead < 0.0f)
+	{
+		Mark->SecondsToFullReRead =
+			FullReReadSeconds * (1.0f + static_cast<float>(CataclysmArmyLiveReRead::NextStaggerSlot++ % 4) / 4.0f);
+		return true;
+	}
+	Mark->SecondsToFullReRead -= FMath::Max(0.0f, SecondsInStep);
+	if (Mark->SecondsToFullReRead <= 0.0f)
+	{
+		Mark->SecondsToFullReRead = FMath::Max(Mark->SecondsToFullReRead + FullReReadSeconds, 0.01f);
+		bDue = true;
+	}
+	return bDue;
+}
 
 void UCataclysmNecromancerArmy::RecordLiveFigures(ACataclysmMinion* Minion, const FCataclysmMinionTypeRow& Type,
 												  int32 Level, float RowHealth, float DurationMultiplier)

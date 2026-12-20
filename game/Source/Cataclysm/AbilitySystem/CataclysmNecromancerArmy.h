@@ -82,6 +82,16 @@ public:
 	/** The `minion_duration` multiplier its lifetime was last kept at; nought when nothing recorded one. */
 	float DurationMultiplier = 0.0f;
 
+	/**
+	 * What its last live re-read saw: its commander's `GetMinionFiguresCount` and level. `UCataclysmNecromancerArmy::Step`
+	 * re-reads when either differs. Nought and none before the first, so the first step reads.
+	 */
+	uint32 SeenMinionFiguresCount = 0;
+	int32 SeenLevel = INDEX_NONE;
+
+	/** Seconds of steps until its once-a-second re-read is due. Below nought until its first step sets it. */
+	float SecondsToFullReRead = -1.0f;
+
 	/** What Master's Edge last added to a thrall's critical strike chance and multiplier, and what the two then read. */
 	float CritChanceAdded = 0.0f;
 	float CritMultiplierAdded = 0.0f;
@@ -205,6 +215,25 @@ public:
 	 */
 	static bool HasTheMostMaximumHealth(const AActor* Commander, const AActor* Follower);
 
+	/** The permanent minion of `Commander`'s `HasTheMostMaximumHealth` names, or null when it has none. */
+	static const AActor* PermanentMinionWithTheMostMaximumHealth(const AActor* Commander);
+
+	/**
+	 * The conditions `Commander`'s live re-read shares across its minions while `Step` re-reads one of them, or null at
+	 * any other time. `UCataclysmCommand::SummonerMultiplierFor` passes it to the stat query, so the state is built once
+	 * per commander rather than once per minion and stat.
+	 */
+	static const FCataclysmStatConditions* SharedConditionsFor(const AActor* Commander);
+
+	/**
+	 * How often a follower's figures are re-read with nothing seen to move, and how long the conditions shared across a
+	 * commander's minions are kept before they are built again. The coordinating session's ruling of 2026-12-20: a full
+	 * re-read once a second, staggered across minions, catches a row that depends on time (Old Bones, First Among the
+	 * Dead when the army changes) and any source of change that does not raise the count.
+	 */
+	static constexpr float FullReReadSeconds = 1.0f;
+	static constexpr float SharedConditionsSeconds = 1.0f;
+
 	/** How many kinds of minion `Commanded` holds beyond the first (Motley Host). Each type row is a kind; every thrall is one kind. */
 	static int32 KindsBeyondTheFirst(const TArray<AActor*>& Commanded);
 
@@ -250,6 +279,13 @@ public:
 	 * without it (the coordinating session's condition on the slice, 2026-12-20).
 	 */
 	static bool bLiveReReadSwitchedOffForTiming;
+
+	/**
+	 * Whether `Step` re-reads `Follower` now: when its commander's count or level differs from what its last re-read saw,
+	 * or its once-a-second re-read is due. Records what it saw and moves that clock on by `SecondsInStep`. Public for
+	 * tests.
+	 */
+	static bool ReReadIsDue(AActor* Follower, const AActor* Asked, float SecondsInStep);
 
 	/**
 	 * Master's Edge on a raised minion's blow: rolls its critical strike and answers what the blow is multiplied by.

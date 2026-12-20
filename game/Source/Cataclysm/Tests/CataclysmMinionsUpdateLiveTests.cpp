@@ -32,9 +32,10 @@
  * MINIONS UPDATE LIVE: the owner's ruling of 2026-09-13 that minions follow their summoner "anytime gear/passives/skills
  * change", built by the minion gear slice's step 3 (2026-12-20). Until it, a minion's health, the level part of its
  * blow, its reach, its lifetime and its skill level factor were taken once at the summoning, and a thrall's figures once
- * at its take. `UCataclysmNecromancerArmy::Step` now re-reads every one of them every quarter second, with the player's
- * own rule for a maximum that moves: a rise heals nothing and a fall takes what no longer fits (the coordinating
- * session's ruling (a), 2026-12-20).
+ * at its take. `UCataclysmNecromancerArmy::Step` now re-reads them, with the player's own rule for a maximum that moves:
+ * a rise heals nothing and a fall takes what no longer fits (the coordinating session's ruling (a), 2026-12-20). It
+ * re-reads a follower at the step after its commander's count or level moved, and once a second anyway (the
+ * coordinating session's cache ruling, 2026-12-20).
  *
  * THE LEVEL A BARE SUMMONER SUMMONS AT IS `Cataclysm.PlayerLevel` (`UCataclysmPlayerClassStats::ChosenLevel`), set
  * through the console variable and put back, as `Cataclysm.Command.ATakenHeraldIsItsKindsMultipleOfAnImpAtItsCommandersLevel`
@@ -413,8 +414,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsUpdateLiveLifetimeTest,
 
 /**
  * Test 5. A minion summoned for 60 seconds whose summoner gains half again of `minion_duration` has 90 left, and what
- * Rekindled gives again is 90; taken off, 60 again. One summoned to stand until destroyed -- a lifespan of nought --
- * stays at nought rather than being given a lifetime.
+ * Rekindled gives again is 90; taken off, 60 again. One made to stand until destroyed -- a lifespan of nought -- stays
+ * at nought rather than being given a lifetime. `ACataclysmMinion::Spawn` refuses a lifetime of nought, so that one is
+ * summoned for 60 seconds and then set to nought, as the bone giants' rise sets theirs.
  */
 bool FCataclysmMinionsUpdateLiveLifetimeTest::RunTest(const FString&)
 {
@@ -427,11 +429,12 @@ bool FCataclysmMinionsUpdateLiveLifetimeTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 	FScopedSummoner Summoner(World, FVector::ZeroVector);
 	ACataclysmMinion* Timed = SpawnOf(Summoner.Actor, TEXT("Imp"), FVector(3.0f * M, 0.0f, 0.0f), 60.0f);
-	ACataclysmMinion* Standing = SpawnOf(Summoner.Actor, TEXT("Imp"), FVector(-3.0f * M, 0.0f, 0.0f), 0.0f);
-	if (!TestNotNull(TEXT("set-up: a timed Imp"), Timed) || !TestNotNull(TEXT("set-up: a standing Imp"), Standing))
+	ACataclysmMinion* Standing = SpawnOf(Summoner.Actor, TEXT("Imp"), FVector(-3.0f * M, 0.0f, 0.0f), 60.0f);
+	if (!TestNotNull(TEXT("set-up: a timed Imp"), Timed) || !TestNotNull(TEXT("set-up: a second Imp"), Standing))
 	{
 		return false;
 	}
+	Standing->SetLifeSpan(0.0f);
 	TestEqual(TEXT("CONTROL: the timed one has its 60 seconds"), Timed->GetLifeSpan(), 60.0f, 0.1f);
 	TestEqual(TEXT("CONTROL: the standing one never runs out"), Standing->GetLifeSpan(), 0.0f, 0.001f);
 
@@ -556,19 +559,74 @@ bool FCataclysmMinionsUpdateLiveSkillLevelTest::RunTest(const FString&)
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsUpdateLiveNextStepTest,
+	"Cataclysm.MinionsUpdateLive.AGearChangeReachesAStandingMinionAtTheVeryNextStep",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Test 8. A gear change reaches a standing Imp at the army's very next step, through its commander's count: the steps
+ * here pass no time, so the once-a-second re-read cannot be what carries it. CONTROL: with nothing changed a step
+ * changes nothing and no re-read is due, and the gear change alone moves nothing before the step.
+ */
+bool FCataclysmMinionsUpdateLiveNextStepTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionsUpdateLiveTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const FScopedLevel Level(10);
+	FScopedSummoner Summoner(World, FVector::ZeroVector);
+	ACataclysmMinion* Imp = SpawnOf(Summoner.Actor, TEXT("Imp"), FVector(3.0f * M, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: an Imp"), Imp))
+	{
+		return false;
+	}
+
+	// ITS FIRST STEP, the read every follower takes, then nothing moved and no time passed.
+	UCataclysmNecromancerArmy::Step(Imp, 0.0f);
+	const float Before = Read(Imp, Vital::GetMaxHealthAttribute());
+	TestTrue(TEXT("set-up: it has a maximum"), Before > 0.0f);
+	UCataclysmNecromancerArmy::Step(Imp, 0.0f);
+	TestEqual(TEXT("CONTROL: a step with nothing changed leaves its maximum"), Read(Imp, Vital::GetMaxHealthAttribute()),
+			  Before, 0.01f);
+	TestFalse(TEXT("CONTROL: and no re-read is due with nothing changed and no time passed"),
+			  UCataclysmNecromancerArmy::ReReadIsDue(Imp, Summoner.Actor, 0.0f));
+
+	// THE GEAR CHANGE: half again of minion health.
+	SetIncreases(Summoner.AbilitySystem, {{FName(TEXT("minion_health")), 50.0f}});
+	TestEqual(TEXT("CONTROL: the gear change alone moves nothing before the step"),
+			  Read(Imp, Vital::GetMaxHealthAttribute()), Before, 0.01f);
+	UCataclysmNecromancerArmy::Step(Imp, 0.0f);
+	TestEqual(TEXT("the very next step, with no time passed, raises its maximum by the new minion health"),
+			  Read(Imp, Vital::GetMaxHealthAttribute()), Before * 1.5f, 0.05f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionsUpdateLiveTimingTest,
 	"Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * A MEASUREMENT, NOT A CHECK: the coordinating session's condition on step 3 (2026-12-20) that the live re-read's cost
- * be measured, and the slice stopped for a cache if it adds more than 50 microseconds to a step for 30 minions. It
- * fails only when it cannot measure.
+ * A MEASUREMENT, NOT A CHECK: the coordinating session's conditions on step 3 (2026-12-20). It fails only when it cannot
+ * measure. Two figures:
+ *
+ * (A) THE ROUND WITH NOTHING CHANGED, which must add no more than 50 microseconds. The world's clock moves a quarter
+ * second a round, as the army's step does in play, so each minion's once-a-second re-read and the commander's shared
+ * conditions being built again fall in the rounds they would. Off and on are measured in turn, `Trials` times each,
+ * `RoundsPerTrial` rounds a trial; the line gives the median and the mean round in each mode and what the re-read adds
+ * to each, since the once-a-second work falls in some rounds and not others.
+ *
+ * (B) ONE ROUND STRAIGHT AFTER A GEAR CHANGE, reported and not limited: `minion_health` is changed between two figures
+ * and one round timed, `Trials` times.
  *
  * Thirty minions of six kinds -- Imp, Warhound, Shade, Ballista, Bolt Turret, Barrow Guard -- under one summoner with
  * a `minion_health` row held, so the stat pipeline has a row to read. A ROUND is `UCataclysmNecromancerArmy::Step` for
- * all thirty. Off and on are measured in turn, `Trials` times each, `RoundsPerTrial` rounds a trial, and the line it
- * logs gives the median round of all the rounds in each mode, the added cost, and how many rounds each median is of.
+ * all thirty.
  */
 bool FCataclysmMinionsUpdateLiveTimingTest::RunTest(const FString&)
 {
@@ -599,6 +657,25 @@ bool FCataclysmMinionsUpdateLiveTimingTest::RunTest(const FString&)
 		Army.Add(Made);
 	}
 
+	// ONE ROUND OF THE ARMY'S STEP, the world's clock moved on a quarter second first, as in play. Microseconds.
+	const auto TimeARound = [World, &Army]()
+	{
+		World->TimeSeconds += StepSeconds;
+		const double Start = FPlatformTime::Seconds();
+		for (ACataclysmMinion* Each : Army)
+		{
+			UCataclysmNecromancerArmy::Step(Each, StepSeconds);
+		}
+		return (FPlatformTime::Seconds() - Start) * 1.0e6;
+	};
+
+	// EVERY MINION'S FIRST STEP AND THEIR ONCE-A-SECOND RE-READS UNDER WAY, before anything is timed.
+	for (int32 Round = 0; Round < 8; ++Round)
+	{
+		TimeARound();
+	}
+
+	// (A) NOTHING CHANGED.
 	TArray<double> Off;
 	TArray<double> On;
 	for (int32 Trial = 0; Trial < Trials; ++Trial)
@@ -609,29 +686,62 @@ bool FCataclysmMinionsUpdateLiveTimingTest::RunTest(const FString&)
 			TArray<double>& Into = Mode == 0 ? Off : On;
 			for (int32 Round = 0; Round < RoundsPerTrial; ++Round)
 			{
-				const double Start = FPlatformTime::Seconds();
-				for (ACataclysmMinion* Each : Army)
-				{
-					UCataclysmNecromancerArmy::Step(Each, StepSeconds);
-				}
-				Into.Add((FPlatformTime::Seconds() - Start) * 1.0e6);
+				Into.Add(TimeARound());
 			}
 		}
 	}
+	UCataclysmNecromancerArmy::bLiveReReadSwitchedOffForTiming = false;
+
+	// (B) ONE ROUND STRAIGHT AFTER A GEAR CHANGE, minion health moved between two figures each time.
+	TArray<double> AfterAChange;
+	for (int32 Trial = 0; Trial < Trials; ++Trial)
+	{
+		SetIncreases(Summoner.AbilitySystem, {{FName(TEXT("minion_health")), Trial % 2 == 0 ? 45.0f : 30.0f}});
+		AfterAChange.Add(TimeARound());
+		for (int32 Round = 0; Round < 4; ++Round)
+		{
+			TimeARound();
+		}
+	}
+
 	const auto Median = [](TArray<double> Values)
 	{
 		Values.Sort();
 		return Values.Num() == 0 ? 0.0 : Values[Values.Num() / 2];
 	};
+	const auto Mean = [](const TArray<double>& Values)
+	{
+		double Sum = 0.0;
+		for (const double Each : Values)
+		{
+			Sum += Each;
+		}
+		return Values.Num() == 0 ? 0.0 : Sum / Values.Num();
+	};
+	const auto Largest = [](const TArray<double>& Values)
+	{
+		double Most = 0.0;
+		for (const double Each : Values)
+		{
+			Most = FMath::Max(Most, Each);
+		}
+		return Most;
+	};
 	const double OffMedian = Median(Off);
 	const double OnMedian = Median(On);
+	const double OffMean = Mean(Off);
+	const double OnMean = Mean(On);
 	const FString Line = FString::Printf(
-		TEXT("LIVE RE-READ TIMING: the army step for 30 minions, median round %.1f us without the live re-read and %.1f us "
-			 "with it, %.1f us added; each median of %d rounds (%d trials of %d, off and on in turn)."),
-		OffMedian, OnMedian, OnMedian - OffMedian, Off.Num(), Trials, RoundsPerTrial);
+		TEXT("LIVE RE-READ TIMING: the army step for 30 minions. (A) nothing changed: median round %.1f us without the "
+			 "live re-read and %.1f us with it, %.1f us added; mean round %.1f us without and %.1f us with, %.1f us added; "
+			 "%d rounds each (%d trials of %d, off and on in turn, the clock moved a quarter second a round). (B) one round "
+			 "straight after a gear change: median %.1f us, largest %.1f us, of %d changes."),
+		OffMedian, OnMedian, OnMedian - OffMedian, OffMean, OnMean, OnMean - OffMean, Off.Num(), Trials, RoundsPerTrial,
+		Median(AfterAChange), Largest(AfterAChange), AfterAChange.Num());
 	AddInfo(Line);
 	UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
-	return TestTrue(TEXT("it measured"), Off.Num() == Trials * RoundsPerTrial && On.Num() == Trials * RoundsPerTrial);
+	return TestTrue(TEXT("it measured"), Off.Num() == Trials * RoundsPerTrial && On.Num() == Trials * RoundsPerTrial
+										 && AfterAChange.Num() == Trials);
 }
 
 #endif // WITH_AUTOMATION_TESTS

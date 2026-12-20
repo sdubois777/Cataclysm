@@ -766,8 +766,11 @@ float UCataclysmCommand::SummonerMultiplierFor(const AActor* Summoner, const TCH
 	// Measured 2026-09-25: no minion row in the enchantment or passive
 	// sheets carried required tags before, so none changes.
 	// AND THE MINION ASKING, WHEN THE CALLER NAMES IT, for Marshal's distance (the Death trees' slice C6d2).
+	// AND THE CONDITIONS THE ARMY'S LIVE RE-READ SHARES ACROSS THIS SUMMONER'S MINIONS, while it re-reads one of them
+	// (the minions-update-live slice, step 3, 2026-12-20); null at any other time, which builds them here as before.
 	return Theirs->MultiplierForStatAgainst(
-		FName(Stat), MinionTags, /*Target=*/nullptr, AskingMinion);
+		FName(Stat), MinionTags, /*Target=*/nullptr, AskingMinion,
+		UCataclysmNecromancerArmy::SharedConditionsFor(Summoner));
 }
 
 /**

@@ -6,12 +6,15 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run in Unreal.** This entry is written before the test window; its figures are added after it.
+- **The second version is not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **The first version re-read every follower at every step, and it cost too much.** Its window measured the army step
+  for 30 minions at a median of 34.9 microseconds without the re-read and 1,503.0 with it: 1,468.1 added, against a
+  limit of 50. The window stopped there, as the condition said, and the coordinating session ruled a cache (below).
 - **This changes built behaviour for permanent minions.** Until now a permanent minion's live health (Standing Army,
   Lone Revenant, First Among the Dead) added a rise in its maximum to its current health as well. It no longer does:
   every minion now follows the player's own rule for a maximum that moves. See ruling (a) below.
-- **The live re-read's cost is not measured yet.** The coordinating session's condition: measured in the window, and
-  if it adds more than 50 microseconds to a step for 30 minions, the slice stops and a cache is chosen instead.
+- **The cached re-read's cost is not measured yet.** The condition is the same: with nothing changed it must add no
+  more than 50 microseconds to a step for 30 minions; the round straight after a change is reported and not limited.
 - **Nobody has played it.**
 
 **What this is.** Step 3 of the minion gear work the owner made the priority on 2026-12-19, and the build of the owner's
@@ -21,7 +24,8 @@ the summoning, and a thrall's figures once at its take. A player who changed an 
 an army made from the old figures until it was summoned again.
 
 **How it works.** `UCataclysmNecromancerArmy::Step`, which every commanded character already takes every quarter
-second from the regeneration step, now re-reads, for every follower, a placed machine's included:
+second from the regeneration step, now re-reads, for every follower, a placed machine's included -- at the step after
+something it is read from moved, and once a second anyway (the cache ruling, below):
 
 | Figure | Re-read as | Function |
 |---|---|---|
@@ -63,6 +67,35 @@ of `Step` for 30 minions of mixed kinds with and without the re-read, and stop f
 microseconds a step. `Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead`
 measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the game never sets.
 
+**The cache ruling, the coordinating session, 2026-12-20, after the first window measured 1,468.1 microseconds added.**
+1. **A count per commander** (`UCataclysmAbilitySystemComponent::GetMinionFiguresCount`), raised when its stat line is
+   written (`SetStatInputs`: gear, passives, tree nodes and a level's refresh) and when a skill's level moves
+   (`ACataclysmPlayerState`). A follower whose last re-read saw the count it holds now skips every stat query.
+2. **A full re-read of each follower once a second anyway**, staggered across the army (`ReReadIsDue`): a follower's
+   first falls between one second and one and three quarters after its first step, so an army's fall in different
+   steps. It catches a row that depends on time (Old Bones' seconds stood, First Among the Dead when the army changes)
+   and any source of change that does not raise the count. Without it a missed source would leave a minion stale until
+   it was summoned again, which a player could only find by testing; the owner's consistency rule forbids that.
+3. **First Among the Dead is judged once per commander**, not once per minion.
+4. **The timing reports two figures**: the round with nothing changed, limited to 50 microseconds added, and one round
+   straight after a change, reported.
+
+**Built to that ruling, and where it goes further:**
+- **The commander's conditions are built once and shared** across its minions (`SharedConditionsFor`, passed by
+  `UCataclysmCommand::SummonerMultiplierFor` to `MultiplierForStatAgainst`), and built again when its count or level
+  moves or after a second. Reading the code, building them (`CurrentConditions`) walks every character in the world
+  (`UCataclysmCommand::ThingsCommandedBy`), at every stat query that has a row; that walk, and First Among the Dead's
+  second one for a permanent minion, are the likeliest source of the first version's cost. No profiler confirmed it.
+  Without sharing them, the once-a-second re-read alone would repeat that walk for a quarter of the army every step.
+- **A character level is compared at every step rather than counted** (a few pointer reads, no stat query), so every
+  way a level changes is seen, the console variable's starting level included.
+- **A skill's experience raises the count only when a level is gained** at a kill, and always when it is set or loaded;
+  a kill that gains no level changes no level factor, and a count raised at every kill would re-read the army at every
+  kill.
+- **A judgement:** a change that depends only on time, such as a condition on the commander's own state, reaches a
+  minion within two seconds at most: up to a second for the shared conditions to be built again, and up to a second
+  for its once-a-second re-read.
+
 **Research.**
 - **Path of Exile 1**: the wiki's *Snapshot* page (poewiki.net/wiki/Snapshot) says minions update when the stats of the
   skill that summoned them change, gem levels and support gems included, and describes snapshotting as mostly removed
@@ -78,24 +111,28 @@ measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the ga
   here:** the current-health rule on a moving maximum (ruled (a), borrowed from this game's own player), the lifetime
   rescale of the time left rather than a restart, and a step re-read rather than events.
 
-**Tests.** `Cataclysm.MinionsUpdateLive.` (8): an Imp's maximum follows `minion_health` both ways with the player's
+**Tests.** `Cataclysm.MinionsUpdateLive.` (9): an Imp's maximum follows `minion_health` both ways with the player's
 health rule; a summoner's level-up raises a standing Imp's health and blow; a placed Ballista follows; a thrall
 follows its commander's level without a refill (through `Step`, which shows a thrall reaches it); the lifetime left
 rescales and a lifespan of nought stays nought; reach and notice radius follow `minion_range`; the blow's level factor
-follows the summoning skill's level; and the timing measurement. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
+follows the summoning skill's level; a gear change reaches a standing minion at the very next step, through the count,
+with steps that pass no time so the once-a-second re-read cannot carry it; and the timing measurement. In the first
+window the lifetime test failed at its own set-up: `ACataclysmMinion::Spawn` summons nothing for a lifetime of nought,
+so its standing Imp is now summoned for 60 seconds and set to nought. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
 which pinned the snapshot and said it should be replaced when the refresh was built, is now
 `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndFollowsLaterGearAtTheArmyStep`.
 
 | Proof | Break | Predicted to fail |
 |---|---|---|
-| P1 | `HealthStep` returns before the re-read for a minion without `Minion.Permanent` | the Imp, level-up and Ballista tests |
+| P1 | a gear change does not raise the commander's count (`NoteMinionFiguresMayHaveMoved` adds nought) | the Imp test and the next-step test |
 | P2 | a rise in the maximum is added to current health | the Imp and level-up tests |
 | P3 | the lifetime left is not rescaled | the lifetime test |
 
 ### Not proved
 
 - Nobody has played it.
-- The cost of the re-read, until the window measures it.
+- The cost of the cached re-read, until the window measures it.
+- The once-a-second re-read has no test of its own; the timing measurement runs it and checks nothing about it.
 - A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
   seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
   that way.
