@@ -5579,6 +5579,33 @@ public:
 	 */
 	static const TCHAR* FervourSpentReturnedPercentStat;
 
+	/**
+	 * The stat holding the chance, in per cent, that a spend of Fervour is regained in full at once: the Soul Collector's
+	 * Unspent, "When you spend Fervour there is a 15% chance to regain the full amount". The Soul Collector tree's slice 3
+	 * (2026-12-20). Read by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as
+	 * Cinders Kept's share is (Bound Offering's reserve share is only counted as spent: nothing was taken). Rolled by the
+	 * same pinned roll as every class resource chance. A REGAINED SPEND RETURNS NOTHING THROUGH CINDERS KEPT: it cost
+	 * nothing, so there is nothing left to return (ruled by the coordinating session on 2026-12-20; otherwise a refunded
+	 * spend would give back 130% at Cinders Kept's full points). No gameplay attribute and no base.
+	 */
+	static const TCHAR* FervourSpentRegainedChancePercentStat;
+
+	/**
+	 * The stat holding the Fervour Wearer of the Dead needs STRICTLY MORE THAN for a kill to lend its modifiers: "While
+	 * above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds". The Soul Collector
+	 * tree's slice 3 (2026-12-20). A character holding no row under it is not gated, so the number lives in the data and
+	 * not here. Read by `HoldsTheFervourToWearModifiers`. No gameplay attribute and no base.
+	 */
+	static const TCHAR* WearModifiersAboveFervourPointsStat;
+
+	/**
+	 * Whether a kill may lend Wearer of the Dead's modifiers now: no row under `WearModifiersAboveFervourPointsStat`, or
+	 * strictly more Fervour counted as held (`UCataclysmStatPipeline::FervourHeldCounted`, Chained Souls' share
+	 * included) than it states. THE GATE IS ON THE KILL: a modifier already worn lasts its 20 seconds whatever happens to
+	 * the Fervour afterwards (ruled 2026-12-20).
+	 */
+	bool HoldsTheFervourToWearModifiers() const;
+
 	/** How long after a spend its returned share arrives: Cinders Kept's "4 seconds later". */
 	static constexpr float FervourReturnedAfterSeconds = 4.0f;
 

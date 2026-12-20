@@ -474,6 +474,17 @@ INVENTORY = {
         "attribute, so nought is the fallback, and no blow is in hand. The "
         "Death trees' slice C3c",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FervourSpentRegainedChancePercentStat), Tags, 0.0f'):
+        "Unspent's chance to regain a whole spend, asked with the spending "
+        "skill's tags as Cinders Kept's share is; no attribute, so nought, "
+        "no chance, is the fallback, and no blow is in hand. The Soul "
+        "Collector tree's slice 3",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f'):
+        "Wearer of the Dead's Fervour gate, asked at a kill with no skill's "
+        "tags since a kill lends to the character, not a skill; no attribute, "
+        "so nought, no gate, is the fallback. The Soul Collector tree's slice 3",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f'):
         "Phylactery's seconds between two saves, asked with no tags because "
         'the save is for dying and not for a skill; no attribute, and the '

@@ -14,9 +14,9 @@ HAND_WRITTEN_LOG = """\
 [2026.12.21-10.00.00:000][  1]LogCataclysm: Floor 1 cleared: 900 floor cells, 30.0 seconds after it was placed
 [2026.12.21-10.00.00:000][  1]LogCataclysm: COMBAT SUMMARY: floor 1 of 10, tier 2, character level 20, 10.00 seconds with a creature in combat, landed 300 by the player's skills and 700 by minions (900 of it to health), creature health removed 1000
 [2026.12.21-10.00.00:100][  2]LogAutomationController: COMBAT SUMMARY: floor 1 of 10, tier 2, character level 20, 10.00 seconds with a creature in combat, landed 300 by the player's skills and 700 by minions (900 of it to health), creature health removed 1000
-[2026.12.21-10.01.00:000][  3]LogCataclysm: COMBAT SUMMARY: floor 2 of 10, tier 2, character level 20, 0.00 seconds with a creature in combat, landed 0 by the player's skills and 0 by minions (0 of it to health), creature health removed 0
+[2026.12.21-10.01.00:000][  3]LogCataclysm: COMBAT SUMMARY: floor 2 of 10, tier 2, character level 20, 0.00 seconds with a creature in combat, landed 0 by the player's skills and 0 by minions (0 of it to health), creature health removed 0 (left with 12 creatures alive)
 [2026.12.21-10.02.00:000][  4]LogCataclysm: COMBAT SUMMARY: floor 3 of 10, tier 2, character level 21, 20.00 seconds with a creature in combat, landed 600 by the player's skills and 1600 by minions (2000 of it to health), creature health removed 2200
-[2026.12.21-10.03.00:000][  5]LogCataclysm: COMBAT SUMMARY: floor 4 of 10, tier 2, character level 22, 10.00 seconds with a creature in combat, landed 400 by the player's skills and 800 by minions (1100 of it to health), creature health removed 1210 (a Horde wave)
+[2026.12.21-10.03.00:000][  5]LogCataclysm: COMBAT SUMMARY: floor 4 of 10, tier 2, character level 22, 10.00 seconds with a creature in combat, landed 400 by the player's skills and 800 by minions (1100 of it to health), creature health removed 1210 (a Horde wave, 3 left standing)
 [2026.12.21-10.04.00:000][  6]LogCataclysm: Cataclysm boss BossA_1: 50000 health (the arena's x1.89 at tier 2 included), and a hit of 100% sends 40 before the target's defences (the arena's damage x0.095 included); the character is level 22
 [2026.12.21-10.04.10:000][  7]LogCataclysm: Cataclysm boss BossA_1 stops waiting on floor 1: the player moved 50 cm; 0 other creature(s) stop waiting with it
 [2026.12.21-10.04.20:000][  8]LogCataclysm: Display: HIT OUT: Compel on BossA_1 (Cataclysm Boss): sent 900, landed 20000, 20000 to health
@@ -44,6 +44,46 @@ def test_each_floor_is_read_once_though_the_automation_controller_repeats_it(rea
     floors, _, _ = read(HAND_WRITTEN_LOG)
     assert [f["level"] for f in floors] == [20, 20, 21, 22]
     assert [f["wave"] for f in floors] == [False, False, False, True]
+    assert [f["left_standing"] for f in floors] == [None, None, None, 3]
+    assert [f["left_alive"] for f in floors] == [None, 12, None, None]
+
+
+def test_a_wave_left_before_its_hand_over_is_a_wave_with_creatures_alive(read):
+    floors, _, _ = read(
+        "[2026.12.21-10.03.00:000][  5]LogCataclysm: COMBAT SUMMARY: floor 4 of 10, tier 2, character level 22, 10.00 "
+        "seconds with a creature in combat, landed 400 by the player's skills and 800 by minions (1100 of it to "
+        "health), creature health removed 1210 (a Horde wave, left with 40 creatures alive)\n")
+    assert [(f["wave"], f["left_standing"], f["left_alive"]) for f in floors] == [(True, None, 40)]
+
+
+def test_a_wave_logged_before_it_said_its_survivors_is_still_a_wave(read):
+    """Before 2026-12-20 a wave's line ended "(a Horde wave)" with no count, and only a dungeon's last wave said one."""
+    floors, _, _ = read(
+        "[2026.12.21-10.03.00:000][  5]LogCataclysm: COMBAT SUMMARY: floor 4 of 10, tier 2, character level 22, 10.00 "
+        "seconds with a creature in combat, landed 400 by the player's skills and 800 by minions (1100 of it to "
+        "health), creature health removed 1210 (a Horde wave)\n")
+    assert [(f["wave"], f["left_standing"], f["left_alive"]) for f in floors] == [(True, None, None)]
+
+
+def test_the_waves_words_are_the_words_the_game_writes():
+    """The reader's words for each ending are the game's format strings, read out of the C++ that writes them, so a
+    change to one is caught here rather than by a summary silently read as no wave or as a floor cleared."""
+    import pathlib
+    import re
+    cpp = (pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Dungeon"
+           / "CataclysmDungeonGameMode.cpp").read_text(encoding="utf-8")
+    body = cpp[cpp.index("FString ACataclysmDungeonGameMode::CombatSummaryEnding("):]
+    body = body[:body.index("\n}")]
+    formats = re.findall(r'TEXT\("( \([^"]*\))"\)', body)
+    assert sorted(formats) == sorted([" (a Horde wave, %d left standing)", " (a Horde wave, left with %d creatures alive)",
+                                      " (left with %d creatures alive)"]), formats
+    # AND THE READER READS EACH, filled as the game fills it, after a summary's figures.
+    head = ("[2026.12.21-10.03.00:000][  5]LogCataclysm: COMBAT SUMMARY: floor 4 of 10, tier 2, character level 22, "
+            "10.00 seconds with a creature in combat, landed 400 by the player's skills and 800 by minions (1100 of it "
+            "to health), creature health removed 1210")
+    read = [reader.floors_in([head + f % 7]) for f in formats]
+    assert sorted(str((f[0]["wave"], f[0]["left_standing"], f[0]["left_alive"])) for f in read) == \
+        sorted(str(t) for t in [(False, None, 7), (True, None, 7), (True, 7, None)])
 
 
 def test_a_tiers_rates_leave_out_the_floor_with_no_combat(read):

@@ -73,7 +73,9 @@ def test_vital_strike_is_at_full_health_and_unbroken_at_fifty_fervour():
     (_, crit_fervour) = wanted["Berserker_leech_003"]
     assert (crit_fervour.cond, crit_fervour.cond_value) == ("health_at_or_above", 100)
     (unbroken,) = wanted["Bulwark_keystone_trunk_001"]
-    assert (unbroken.cond, unbroken.cond_value) == ("class_resource_points_at_least", 50)
+    # STRICTLY ABOVE since the Soul Collector tree's slice 3 (2026-12-20): "above N Fervour" means strictly above
+    # everywhere. It was `class_resource_points_at_least` until then.
+    assert (unbroken.cond, unbroken.cond_value) == ("class_resource_points_above", 50)
 
 
 def test_each_label_is_the_nodes_own_name():
