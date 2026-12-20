@@ -6,7 +6,6 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - Nothing a node does in play changes except where Keen Edge and Light Feet can be taken from. It has not been played.
-- The whole Python suite was not run on this branch; the readers were (below).
 
 **WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, and the coordinating session corrected
 two edges (`.claude/windows/shadow_owner_answers_2026-12-20.md`). This slice carries the parts that change only text,
@@ -43,6 +42,7 @@ position and edges. The numbers, Sidestep's removal, Quick Ward and the capstone
 | Check | Result |
 |---|---|
 | Readers on the merge of development `9a3072082` (232 test files naming the Shadow tree, the passive tables, a class tree file, `DECISIONS.md` or the kill Fervour tests) | 5763 passed, 1 skipped; JUnit 5764 tests, 0 failures, 0 errors, 1 skipped; ruff passes |
+| Whole Python suite on `6aba3277c` | 13046 passed, 12 skipped in 1544.48 s; JUnit 13058 tests, 0 failures, 0 errors, 12 skipped |
 | `generate_datatables.py` after the merge | all 35 CSVs identical to the committed ones |
 | Build | 110 files compiled |
 | `run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets (`DT_PassiveEdges`, `DT_PassiveNodes`) and left 33 already current, 5900 rows |
