@@ -624,13 +624,13 @@ bool FCataclysmArenaContributionsRestoredTest::RunTest(const FString& Parameters
 
 // ---------------------------------------------------------------------------
 // The arena's multiples by tier: five times from 2026-12-05, 1.75 and 0.053 at tier 1 from 2026-12-18, and 1.89 and
-// 0.0699 at tier 2 from 2026-12-19
+// 0.0946 at tier 2 from 2026-12-19
 // ---------------------------------------------------------------------------
 
 /**
  * EVERY ARENA BOSS HOLDS ITS TIER'S MULTIPLE OF THE HEALTH AND ATTACK DAMAGE ITS RUNG GIVES, with nothing contributed:
- * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), 1.89 and 0.0699 at tier 2 (the coordinating session's
- * tier 2 curve of 2026-12-19), five and one from tier 3 (2026-12-05). Two dungeons cover
+ * 1.75 and 0.053 at tier 1 (the owner's rulings of 2026-12-18), 1.89 and 0.0946 at tier 2 (the coordinating session's
+ * tier 2 curve and end-of-tier boss rule of 2026-12-19), five and one from tier 3 (2026-12-05). Two dungeons cover
  * all three bosses at both rungs: the first's arenas are War's at the Boss rung and the Psyker's at the Cataclysm Boss
  * rung, the second's the Psyker's at the Boss rung and Death's Gatekeeper of the graveyard at the Cataclysm Boss rung.
  * Each figure is compared with the one the design's enemy score gives the boss's archetype row on that floor, at that
@@ -658,8 +658,8 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(1), 0.053f);
 	TestEqual(TEXT("the arena's tier 2 health multiple is the ruled 1.89"),
 			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(2), 1.89f);
-	TestEqual(TEXT("the arena's tier 2 damage multiple is the ruled 0.0699"),
-			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 0.0699f);
+	TestEqual(TEXT("the arena's tier 2 damage multiple is the ruled 0.0946"),
+			  ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplier(2), 0.0946f);
 	TestEqual(TEXT("the arena's tier 3 health multiple is the ruled five"),
 			  ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(3), 5.0f);
 	TestEqual(TEXT("the arena's tier 3 damage multiple is one"),
@@ -740,7 +740,7 @@ bool FCataclysmArenaContributionsMultiplesByTierTest::RunTest(const FString& Par
 					return false;
 				}
 				const float HealthMultiple = Tier == 1 ? 1.75f : 1.89f;
-				const float DamageMultiple = Tier == 1 ? 0.053f : 0.0699f;
+				const float DamageMultiple = Tier == 1 ? 0.053f : 0.0946f;
 				Seen += FString::Printf(TEXT("%s%s's boss, tier %d, rung %d: built %.1f health and %.2f damage, holds %.1f and %.2f"),
 										Seen.IsEmpty() ? TEXT("") : TEXT("; "), Arena.Boss, Tier, Boss->RarityStep,
 										Built.Health, Built.AttackDamage, Boss->GetStartingMaxHealth(),

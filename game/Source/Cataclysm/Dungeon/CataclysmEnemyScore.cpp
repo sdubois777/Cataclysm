@@ -309,16 +309,16 @@ double UCataclysmEnemyScore::DamageFactor(int32 Tier)
 double UCataclysmEnemyScore::DamageScale(int32 Tier, ECataclysmCityTier Ring)
 {
 	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
-	// TIER 1 IS ITS OWN FIGURE ON EACH RING AND TIERS 2 TO 8 ARE ON THE LINE ON EVERY RING, since issue #2749 and its
+	// TIER 1 IS ITS OWN FIGURE ON EACH RING AND TIERS 3 TO 8 ARE ON THE LINE ON EVERY RING, since issue #2749 and its
 	// ring slice: see the constants.
 	if (Held == LowestDifficultyTier)
 	{
 		return FirstTierDamageScaleOn(Ring);
 	}
-	// TIER 2 IS ITS OWN FIGURE ON EVERY RING SINCE 2026-12-19: see the constant.
+	// TIER 2 IS ITS OWN FIGURE SINCE 2026-12-19, AND ON EACH RING SINCE LATER THAT DAY: see the constants.
 	if (Held == LowestDifficultyTier + 1)
 	{
-		return DamageScaleAtSecondTier;
+		return SecondTierDamageScaleOn(Ring);
 	}
 	return DamageScaleLineAtFirstTier + (1.0 - DamageScaleLineAtFirstTier)
 		* static_cast<double>(Held - LowestDifficultyTier)
@@ -337,6 +337,20 @@ double UCataclysmEnemyScore::FirstTierDamageScaleOn(ECataclysmCityTier Ring)
 		// NO OTHER RING EXISTS. A value outside the enum is read as an Outpost, the figure every floor had before the
 		// ring did, rather than as nothing: a creature with no damage would be a worse failure than a gentle one.
 		return DamageScaleAtFirstTier;
+	}
+}
+
+double UCataclysmEnemyScore::SecondTierDamageScaleOn(ECataclysmCityTier Ring)
+{
+	switch (Ring)
+	{
+	case ECataclysmCityTier::Outpost: return DamageScaleAtSecondTierOnAnOutpost;
+	case ECataclysmCityTier::Bulwark: return DamageScaleAtSecondTierOnABulwark;
+	case ECataclysmCityTier::Sanctuary: return DamageScaleAtSecondTierOnASanctuary;
+	case ECataclysmCityTier::Pillar: return DamageScaleAtSecondTierOnThePillar;
+	default:
+		// NO OTHER RING EXISTS. Read as an Outpost, as `FirstTierDamageScaleOn` reads it.
+		return DamageScaleAtSecondTierOnAnOutpost;
 	}
 }
 

@@ -3141,16 +3141,21 @@ public:
 	 * The figure is the analysis's: that character landed 420 a second over the whole fight, so about 75,100 health
 	 * takes about 3 minutes. `docs/DECISIONS.md`, 2026-12-18.
 	 *
-	 * 1.89 AT TIER 2 SINCE 2026-12-19, with tier 2's damage scale (`UCataclysmEnemyScore::DamageScaleAtSecondTier`): the
+	 * 1.89 AT TIER 2 SINCE 2026-12-19, with tier 2's damage scale (`UCataclysmEnemyScore::DamageScale`): the
 	 * coordinating session ruled that tier 2's arena boss holds tier 1's ratio to the tier's own Common Imp on the boss
 	 * floor, and 1.89 is that ratio's figure. Three significant figures. `docs/DECISIONS.md`, 2026-12-19.
+	 *
+	 * 1.89 IS HELD, NOT FITTED, under the end-of-tier rule written above the damage table: the coordinating session
+	 * ruled on 2026-12-19 that the boss's health stays where it was, because that rule's health figure rests on the
+	 * model's weakest part, the player's damage growth across a tier. In the model the tier 2 fight then runs about 1.9
+	 * times as long as tier 1's. `docs/DECISIONS.md`, 2026-12-19, "Tier 2's Cataclysm boss hits harder".
 	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
 	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.0699 at tier 2, nothing from tier 3. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.0946 at tier 2, nothing from tier 3. Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3161,12 +3166,20 @@ public:
 	 * that run's x1.02 contributions. 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to 0.053: a critical 1200% blow then
 	 * lands about 85% of the pool and a normal one about 34%.
 	 *
-	 * 0.0699 AT TIER 2 SINCE 2026-12-19, by the ratio rule written above the health table. Three significant figures.
+	 * 0.0946 AT TIER 2 SINCE 2026-12-19, by the END-OF-TIER RULE: the tier N boss is as dangerous to the character that
+	 * has finished tier N as tier 1's boss is to the character that has finished tier 1. The measure is its biggest
+	 * critical blow (1200% at the Gatekeeper's 250% critical) as a share of that character's pool, each character wearing
+	 * its tier's dropped gear: tier 1's boss at level 18 lands 0.821, and 0.10005 gave tier 2's boss the same at level 31
+	 * on the flat tier 2 damage scale of 0.0208, a plain hit of about 30.4, 1.44 times tier 1's 21.05. The project owner,
+	 * 2026-12-19: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be gearing up through the
+	 * tier." The figure is set by that plain hit: tier 2's Pillar scale is 0.0220 since tier 2 rose by ring later that
+	 * day, so 0.10005 x 0.0208 / 0.0220 = 0.0946 keeps it. It was 0.0699 earlier the same day, tier 1's ratio to the
+	 * tier's own Common Imp, which gave the boss tier 2's opening cut. Three significant figures.
 	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.0699f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.0946f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);

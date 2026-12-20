@@ -88,7 +88,12 @@ def test_on_a_bulwark_sanctuary_or_the_pillar_its_damage_follows_the_rings_damag
     assert fight.damage_multiplier(1, "Bulwark") == pytest.approx(0.10)
     assert fight.damage_multiplier(1, "Sanctuary") == pytest.approx(0.12)
     assert fight.damage_multiplier(1, "Pillar") == pytest.approx(0.07)
-    for tier in range(2, 9):
+    # AT TIER 2 THE SAME FOUR, since tier 2 began to rise by ring on 2026-12-19 with tier 1's ratios on its own table
+    # figure of 0.05. Its Sanctuary and Pillar scales are rounded to three figures (0.0377 for 0.03768, 0.0220 for
+    # 0.02198), so those two land within 0.0001 of tier 1's rather than on them.
+    for ring, expected in (("Outpost", 0.05), ("Bulwark", 0.10), ("Sanctuary", 0.12), ("Pillar", 0.07)):
+        assert fight.damage_multiplier(2, ring) == pytest.approx(expected, abs=1e-4), ring
+    for tier in range(3, 9):
         for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar"):
             assert fight.damage_multiplier(tier, ring) == pytest.approx(fight.DAMAGE_MULTIPLIERS[tier - 1]), (tier, ring)
     # CONTROL: the ratio is not one, so the Bulwark's figure is not the Outpost's read twice. 1.5 TIMES AND NOT 2 since
