@@ -51,6 +51,13 @@ They are not changed here. A later, separate small change applies the same rule 
 like `test_every_skill_carries_the_tags_its_shape_requires.py` that covers creatures. No issue is opened for it, by the
 coordinating session's instruction.
 
+**For that change: a condition cannot read a creature hit's tags off the hit notice.** `FCataclysmHitNotice::SkillTags`
+is null for a creature ability's hit, because a notice carries the tags of a blow that names no skill only when the
+blow is named (`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The tags do reach `ApplyHit`, which sets the
+notice's melee, ranged, spell and area flags from them, so those flags can be read; `Keyword.CC` and `Keyword.Stagger`
+cannot. A condition that has to read either off a creature's hit needs the notice to carry them first. Found by this
+change's first window, 2026-12-20.
+
 **Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
 passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
 melee and none is an area hit (CONTROL); Soul Grab's three hits are melee area hits; and Soul Grab's parsed tag list
