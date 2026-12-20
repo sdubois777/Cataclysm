@@ -17,8 +17,10 @@ THE RING THE DUNGEON WAS ROLLED ON IS A COLUMN SINCE ISSUE #2749's RING SLICE, b
 at tier 1 it moves a creature's damage: 0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on
 a Sanctuary and 0.07 on the Pillar (since issue #2865; 0.11, 0.13 and 0.10 until then). The grid above is every row an Outpost's, as every
 floor was before; `RING_ROWS` adds tier 1 on the other three rings for every creature
-and rarity, and tier 2 on a Sanctuary for each creature's Common, which pins tiers 2 to
-8 as the same on every ring.
+and rarity; tier 2, which rises by ring since 2026-12-19, on a Bulwark and a Sanctuary
+for each creature's Common and on the Pillar at every rarity; and tier 4, the grid's
+next tier, on a Sanctuary for each creature's Common, which pins tiers 3 to 8 as the
+same on every ring. That last row was tier 2's until tier 2 began to rise by ring.
 
 Run from the repository root: `python tools/generate_enemy_strength_fixture.py`.
 """
@@ -55,7 +57,10 @@ RING_ROWS = (
     ("Bulwark", 1, range(6), ("Basic", "Basic", 12, 6)),
     ("Sanctuary", 1, range(6), ("Basic", "Basic", 12, 6)),
     ("Pillar", 1, range(6), ("Cataclysm", "Cataclysm", 50, 25)),
+    ("Bulwark", 2, (0,), ("Basic", "Basic", 12, 6)),
     ("Sanctuary", 2, (0,), ("Basic", "Basic", 12, 6)),
+    ("Pillar", 2, range(6), ("Cataclysm", "Cataclysm", 50, 25)),
+    ("Sanctuary", 4, (0,), ("Basic", "Basic", 12, 6)),
 )
 
 HEADER = ("Archetype", "RarityStep", "Tier", "DungeonType", "TotalFloors", "Floor", "ModifierScore", "CityTier",
