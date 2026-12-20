@@ -1840,6 +1840,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		}
 
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
+		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
+		// tree's slice 4 (2026-12-20).
 		// `Ravager_capstone_50`'s third option: "Killing an enemy restores 5% of
 		// your maximum health." A kill is this character's kill as above, its
 		// damage over time's included.

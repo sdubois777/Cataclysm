@@ -1990,9 +1990,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_lethal_save_every_seconds"),
 		TEXT("movement_on_cooldown_fervour_cost"),
 		// The Death trees' slice C3d: Generous Count's reduction of every Fervour threshold, read with no reading while
-		// the conditions are filled; and the fourth vow's faster cooldown recovery, asked on the regeneration step. No
-		// attribute and no base.
-		TEXT("fervour_threshold_reduction"),
+		// the conditions are filled, a share of each figure since the Soul Collector tree's slice 4; and the fourth vow's
+		// faster cooldown recovery, asked on the regeneration step. No attribute and no base.
+		TEXT("fervour_threshold_reduction_percent"),
+		// The Soul Collector tree's slice 4 (2026-12-20): Last Breath's share of current health a kill restores, read by
+		// `UCataclysmFervour::RestoreHealthOnKillAtNoCost`; and Tolling Count's spirits' percent of weapon damage, read on
+		// the regeneration step. No attribute and no base.
+		TEXT("health_restored_on_kill_of_current_percent"),
+		TEXT("fervour_threshold_spirit_weapon_percent"),
 		TEXT("cooldowns_recover_faster_percent"),
 		// The Death trees' slice C3e: Chained Souls' share of what followers hold back counted as Fervour held, read with
 		// no reading while the conditions are filled. No attribute and no base.

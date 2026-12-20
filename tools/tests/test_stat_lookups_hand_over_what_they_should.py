@@ -501,6 +501,18 @@ INVENTORY = {
         "the regeneration step with no tags because it reaches every skill's "
         "cooldown; no attribute, so nought is the fallback, and no blow is in "
         "hand. The Death trees' slice C3d",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FervourThresholdSpiritWeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Tolling Count's spirit, a percent of weapon damage, asked on the "
+        "regeneration step with no tags because the spirit is no skill's "
+        "hit; no attribute, so nought is the fallback, and no blow is in "
+        "hand. The Soul Collector tree's slice 4",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Last Breath's share of current health on a kill, asked with no tags "
+        "because the heal is no skill's; no attribute, so nought is the "
+        "fallback, and the blow that killed is not handed over: the heal "
+        "reads no blow's kind. The Soul Collector tree's slice 4",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnCriticalKillStat), FGameplayTagContainer(), 0.0f'):
         "Clean Kill's share of maximum health on a kill by a critical strike, "

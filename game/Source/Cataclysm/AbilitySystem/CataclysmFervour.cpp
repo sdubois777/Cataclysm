@@ -50,6 +50,8 @@ const TCHAR* UCataclysmFervour::IncreasedDamageBoughtPerExtraEnemyHitStat =
 const TCHAR* UCataclysmFervour::PerEnemyHitStat = TEXT("fervour_per_enemy_hit");
 const TCHAR* UCataclysmFervour::HealthRestoredOnKillAtNoCostStat =
 	TEXT("health_restored_on_kill_at_no_cost");
+const TCHAR* UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat =
+	TEXT("health_restored_on_kill_of_current_percent");
 const TCHAR* UCataclysmFervour::DecayGraceSecondsStat =
 	TEXT("fervour_decay_grace_seconds");
 const TCHAR* UCataclysmFervour::HealthRestoredOnFullStat =
@@ -1061,12 +1063,15 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 		return 0.0f;
 	}
 
-	// THE OPTION FIRST, BECAUSE IT REFUSES ALMOST EVERYONE. Zero for every
-	// character without Long Hold, so nobody else reads their health on a kill.
-	const float Percent = Cataclysm->StatForSkill(
+	// THE OPTIONS FIRST, BECAUSE THEY REFUSE ALMOST EVERYONE. Zero for every
+	// character without Long Hold or Last Breath, so nobody else reads their
+	// health on a kill.
+	const float OfMaximum = FMath::Max(0.0f, Cataclysm->StatForSkill(
 		FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(),
-		Resource->GetHealthRestoredOnKillAtNoCost());
-	if (Percent <= 0.0f)
+		Resource->GetHealthRestoredOnKillAtNoCost()));
+	const float OfCurrent = FMath::Max(0.0f, Cataclysm->StatForSkill(
+		FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f));
+	if (OfMaximum <= 0.0f && OfCurrent <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -1082,9 +1087,11 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 	}
 
 	// `TopUp`, FOR THE REASON `RestoreHealthOnKill` GIVES: the same ceiling and
-	// the same received-healing reductions as every other restoration.
+	// the same received-healing reductions as every other restoration. Long
+	// Hold's share of maximum and Last Breath's of the health held at the kill,
+	// as one restoration.
 	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth,
-								  Maximum * Percent / 100.0f);
+								  Maximum * OfMaximum / 100.0f + Before * OfCurrent / 100.0f);
 
 	return AbilitySystem->GetNumericAttribute(Health) - Before;
 }

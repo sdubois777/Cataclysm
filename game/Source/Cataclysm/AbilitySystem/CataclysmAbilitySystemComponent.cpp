@@ -6107,7 +6107,8 @@ bool UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers() const
 	const float Above = StatForSkill(FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f);
 	return Above <= 0.0f || UCataclysmStatPipeline::FervourHeldCounted(CurrentConditions()) > Above;
 }
-const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdReductionStat = TEXT("fervour_threshold_reduction");
+const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdReductionPercentStat =
+	TEXT("fervour_threshold_reduction_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownsRecoverFasterPercentStat =
 	TEXT("cooldowns_recover_faster_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::ReservedFervourCountsAsHeldPercentStat =
@@ -6135,7 +6136,10 @@ int32 UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor(float Held, 
 	{
 		return -1;
 	}
-	const float Reduction = FMath::Max(0.0f, StatWithNoReading(FName(FervourThresholdReductionStat)));
+	// GENEROUS COUNT'S SHARE OFF EVERY FIGURE, "10% less Fervour per point", held from none to the whole figure. The
+	// Soul Collector tree's slice 4 (2026-12-20); a flat amount before it.
+	const float Share =
+		FMath::Clamp(StatWithNoReading(FName(FervourThresholdReductionPercentStat)), 0.0f, 100.0f) / 100.0f;
 	int32 Reached = 0;
 	for (int32 Index = 0; Index < CataclysmFervourThresholds::Count(); ++Index)
 	{
@@ -6143,7 +6147,7 @@ int32 UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor(float Held, 
 		{
 			continue;
 		}
-		if (Held >= CataclysmFervourThresholds::Figure(Index) - Reduction)
+		if (Held >= CataclysmFervourThresholds::Figure(Index) * (1.0f - Share))
 		{
 			Reached |= 1 << Index;
 		}
@@ -6190,12 +6194,91 @@ int32 UCataclysmAbilitySystemComponent::RaiseFervourThresholdsReached()
 	return Raised;
 }
 
+const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdSpiritWeaponPercentStat =
+	TEXT("fervour_threshold_spirit_weapon_percent");
+
+int32 UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0;
+	}
+	const int32 Count = CataclysmFervourThresholds::Count();
+	if (FervourThresholdSpiritDueAtSeconds.Num() < Count)
+	{
+		FervourThresholdSpiritDueAtSeconds.Init(-1.0f, Count);
+	}
+	const float Percent =
+		StatForSkill(FName(FervourThresholdSpiritWeaponPercentStat), FGameplayTagContainer(), 0.0f);
+	// WITHOUT THE NODE EVERY CLOCK STANDS STILL, so taking Tolling Count later starts each from the beginning.
+	const int32 Reached = Percent > 0.0f ? FMath::Max(0, CurrentConditions().FervourThresholdsReached) : 0;
+	const float Now = World->GetTimeSeconds();
+	AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	int32 Struck = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		float& Due = FervourThresholdSpiritDueAtSeconds[Index];
+		if (!(Reached & (1 << Index)))
+		{
+			Due = -1.0f;
+			continue;
+		}
+		if (Due < 0.0f)
+		{
+			Due = Now + FervourThresholdSpiritEverySeconds;
+			continue;
+		}
+		if (Now < Due)
+		{
+			continue;
+		}
+		// ONE SPIRIT A THRESHOLD A STEP. The next is due a period after this one was, or a period from now when the steps
+		// fell more than a period behind, so a long pause sends one spirit, not a backlog.
+		Due += FervourThresholdSpiritEverySeconds;
+		if (Due <= Now)
+		{
+			Due = Now + FervourThresholdSpiritEverySeconds;
+		}
+		if (!Self || UCataclysmSkillEffects::IsDead(Self))
+		{
+			continue;
+		}
+		// THE NEAREST LIVING ENEMY THAT NEAR: the sphere search answers nearest first, as `strike_nearest_near` reads it.
+		AActor* Nearest = nullptr;
+		for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Self->GetActorLocation(),
+																	 StrongestNearReachCm))
+		{
+			if (Near && !UCataclysmSkillEffects::IsDead(Near))
+			{
+				Nearest = Near;
+				break;
+			}
+		}
+		if (!Nearest)
+		{
+			continue;
+		}
+		FCataclysmHitDelivery Delivery;
+		Delivery.DamageType = FName(TEXT("Death"));
+		UCataclysmSkillEffects::ApplyHit(Self, Nearest, Percent, FGameplayTagContainer(), Delivery);
+		++Struck;
+	}
+	if (Struck > 0)
+	{
+		UE_LOG(LogCataclysm, Verbose, TEXT("TOLLING COUNT: %d spirits struck the nearest enemy, each for %.0f%% of weapon damage."),
+			   Struck, Percent);
+	}
+	return Struck;
+}
+
 float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 {
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	if (HasAttributeSetForAttribute(Pool))
 	{
 		RaiseFervourThresholdsReached();
+		SendFervourThresholdSpirits();
 	}
 
 	// THE FOURTH VOW'S RATE: each step, that share of the step's seconds off every running cooldown once more, through
