@@ -10,7 +10,7 @@ Decisions made outside the Google Drive documents, newest first.
   Ever Moving ("While you are moving, your Evasion chance also applies to area damage, at half its value"). The owner
   is told, and may reverse it.
 - **The first reason given for the ruling, that play would not change, was wrong.** It is true of `Keyword.CC` only.
-- **Not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **Compiled and run in Unreal on 3bdad6f3d**, two narrow groups and two guard proofs; figures below. No whole run.
 - **Nobody has played it.**
 
 **What this is.** Reading the owner's tier 2 log for the minion death log ([#3466](https://github.com/sdubois777/Cataclysm/pull/3466)) found two Wraith
@@ -67,10 +67,14 @@ naming no skill only when the blow is named, and a creature ability's hit is not
 failed those three checks only; every melee check passed. `Cataclysm.EnemyTags.` holds that every tag in
 `SoulGrabTags` is in the vocabulary.
 
-| Proof | Break | Predicted to fail |
-|---|---|---|
-| P1 | Reap's arc targets are struck with no tags | the test above |
-| P2 | Soul Grab passes no tags | the test above |
+**Window on 3bdad6f3d.** Build: 4 actions, 1 file compiled. Each group performed what was registered, with 0 test
+saves left behind: `Cataclysm.Wraith.` 9 of 9, and `Cataclysm.EnemyTags.` 9 of 9. Two Wraith tests reported skipping
+part of what they check, because a worktree has no Wraith art pack.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | Reap's arc targets are struck with no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+| P2 | Soul Grab passes no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
 
 ### Not proved
 
