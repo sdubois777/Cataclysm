@@ -5,7 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal. Nobody has played it.**
+- **Built and run in Unreal on 84f8c7ba0, before the catch-up merge of development**: the enemy strength, arena
+  contributions and dungeon modifier effects groups performed 881 tests, all succeeding, with 0 test saves left
+  behind, and the one guard proof proved as predicted (the window, below). **Nobody has played it.**
 - **The figures rest on a fit with known limits**, listed below. **A character entering tier 2 at level 18 may find it
   hard. The project owner chose this knowing that.**
 
