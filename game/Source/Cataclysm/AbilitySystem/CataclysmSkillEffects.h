@@ -419,6 +419,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * summoner's name, so without this every imp would carry its summoner's
 	 * chance to bleed from gear. The design names it among what does not cross:
 	 * "A minion does not take the summoner's ... chance to apply an ailment".
+	 * That is the rule WITHOUT CONDUIT. Under Conduit the summoner's chances
+	 * still do not travel on the blow; they join the minion's own roll where it
+	 * lands (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	bool bCarriesNoAilmentChance = false;

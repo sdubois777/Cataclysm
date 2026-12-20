@@ -289,7 +289,8 @@ public:
 	 * THE SUMMONER'S `minion_<ailment>_chance` STATS, AND NOT ITS OWN CHANCES. The design document: "Everything else is
 	 * blocked unless a modifier says "minion"", and its list names "chance to apply an ailment". So a summoner's own
 	 * `bleed_chance` never reaches here, and `ACataclysmMinion`'s blow still carries none of it
-	 * (`bCarriesNoAilmentChance`). A magnitude is added beside a chance above nought, as `ChancesFor` adds one, from
+	 * (`bCarriesNoAilmentChance`). WITHOUT CONDUIT; under Conduit `RollForAFollowersBlow` adds the summoner's own chances
+	 * to this map's roll (the project owner's rulings of 2026-12-20). A magnitude is added beside a chance above nought, as `ChancesFor` adds one, from
 	 * `minion_cripple_magnitude` or `minion_weaken_magnitude`, `NormalMagnitude` with none.
 	 *
 	 * ASKED WITH THE MINION'S TYPE TAGS, so a row can scope a chance to `Minion.Melee`, `Minion.Machine` or one family.

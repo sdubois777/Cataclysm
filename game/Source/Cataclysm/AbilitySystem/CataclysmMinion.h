@@ -1042,17 +1042,27 @@ public:
 	 * `minion_hits_count_as_yours` is read for whether it stands above zero, in
 	 * the same way `minion_explodes_on_death` is.
 	 *
-	 * THE ONE CALLER IS `UCataclysmCombatEvents::NoteBlow`, which is where a
-	 * blow is turned into a notice and a record of who last hit whom. Everything
-	 * that asks "was this mine" -- nine places at the time of writing, in
-	 * `CataclysmPlayerCharacter.cpp` and `CataclysmDungeonGameMode.cpp` --
-	 * reads what that one line decided and needs no check of its own.
+	 * THE ANSWER IS `UCataclysmCommand::BlowsCountAsTheCommanders`, which a
+	 * thrall's blow asks too; the game itself asks it through
+	 * `UCataclysmCommand::CommanderCountedFor`, from
+	 * `UCataclysmCombatEvents::AttackerOf`, where a blow is turned into a notice
+	 * and a record of who last hit whom. Everything that asks "was this mine"
+	 * reads what that decided.
 	 *
-	 * WHAT THIS DOES NOT TOUCH: a minion still never critically strikes,
-	 * penetrates, leeches, carries a weapon sub-type or rolls its summoner's
-	 * ailment chances, with or without the keystone. Those are the flags on
-	 * `FCataclysmHitDelivery` that `MinionDelivery` sets, and the ruling leaves
-	 * them where they are.
+	 * EVERY ON-HIT AND ON-KILL EFFECT, since the project owner's rulings of
+	 * 2026-12-20: "any on kill effects you have should be triggered by conduit",
+	 * and "what the player expects is what we should be building". Under the
+	 * keystone a follower's blow is the summoner's hit for every row and effect
+	 * of the summoner's, matched by what the blow physically is
+	 * (`UCataclysmCombatEvents::FollowerBlowTags`); its ailment chances ride the
+	 * minion's roll, priced as the summoner's (`UCataclysmAilments::
+	 * RollForAFollowersBlow`); and the summoner's life and energy shield leech
+	 * heal the minion, never the summoner (`UCataclysmLeech::NoteMinionHit`).
+	 *
+	 * WHAT THIS STILL DOES NOT TOUCH: a minion never critically strikes with the
+	 * summoner's own chance (only Master's Edge's), penetrates, leeches into its
+	 * summoner, or carries a weapon sub-type, with or without the keystone. Those
+	 * are the flags on `FCataclysmHitDelivery` that `MinionDelivery` sets.
 	 */
 	static bool HitsCountAsTheSummoners(const ACataclysmMinion* Minion);
 

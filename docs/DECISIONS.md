@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Under Conduit a minion's blow is your hit for every on-hit and on-kill effect: your ailment chances ride its roll priced as yours, your leech heals the minion, and a Master's Edge critical is reported as a critical
+
+**SAID FIRST.**
+- **Written before any build.** When this entry was written nothing in it had been compiled, run in Unreal or proved.
+  The guard proofs and the Unreal run are recorded below only once they have run. **Nobody has played it.**
+- **One fault this change fixes is real without Conduit too.** A Master's Edge critical strike (a minion striking at a
+  share of its summoner's critical strike chance) was priced into the blow and then reported as a plain hit, so no
+  effect that listens for a critical strike heard it, with or without Conduit.
+
+**The rulings.** The project owner, 2026-12-20, verbatim:
+- "any on kill effects you have should be triggered by conduit"
+- "what the player expects is what we should be building"
+- ailment chance counts as on-hit, and a chance above 100% becomes magnitude, as it does for the player's own hits;
+- "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions."
+
+The coordinating session then ruled how each is built:
+- **Which rows a follower's blow matches.** It is matched by what the blow physically is
+  (`UCataclysmCombatEvents::FollowerBlowTags`): an area blow is area, a minion that fires bolts is ranged, a creature
+  minion's swing is melee, and anything else carries no delivery tag.
+- **Each swing of a minion is an attack of its own**, so `first_hit_of_an_attack` rows fire once per swing and never
+  use up the wearer's own attack.
+- **Ailments.** Under Conduit the summoner's own chances, asked with the minion's tags and the blow's delivery tag, are
+  added key by key into the minion's own chance map, and one roll is made. A magnitude's increases are added. Every
+  ailment that roll lays is the summoner's: applied in the summoner's name, dealt by the minion, and priced from **the
+  summoner's damage over time stats only**. `minion_damage` does not add, because the blow it came from already took
+  it. The ruling first said "the summoner's damage over time stats plus the minion-named ones"; there is no
+  minion-named damage over time stat to add, so the summoner's are the whole of it. The summoner's "Non-critical hits
+  cannot inflict ailments" and "Chance rolls on your hits are made twice and the worse result kept" apply to that roll.
+  Without Conduit nothing changes. The imp's designed burn and the ailments a minion type's own data lays stay the
+  minion's own.
+- **Where that roll is made:** a minion's own blow, a thrall's blow, the Chorus repeat, a minion's death explosion,
+  the death blast and a thrall's burst (`UCataclysmAilments::RollForAFollowersBlow`). The last four rolled nothing
+  before and still roll nothing without Conduit. Envenom's bleed on a critical melee blow reads the summoner's chance
+  for a follower's critical melee blow.
+- **Leech** (`UCataclysmLeech::NoteMinionHit`): the summoner's `life_leech` is paid to the minion's health, its
+  `energy_shield_leech` to the minion's energy shield when it has one, and its `mana_leech` to nothing, a minion having
+  no mana. The blow still carries the no-leech tag, so the summoner is never paid by it.
+- **Kept as they were:** Follow Through's text, which the coordinating session folds into a later slice of the Shadow
+  passive table; the strike-skill rows; and everything the design document's minion list blocks from the minion's own
+  damage.
+
+**What was built.** Three commits on `feat/conduit-covers-everything`:
+1. A follower's blow credited by Conduit raises every hit and kill event of the wearer's
+   (`ACataclysmPlayerCharacter::OnSomethingWasHit` and `OnSomethingDied` no longer leave minions out), each minion swing
+   sets the first-hit flag on the minion's own ability system, and a Master's Edge critical is carried to where the
+   blow lands as a critical (`FCataclysmHitDelivery::PricedCriticalMultiplier`), multiplied once.
+2. Strike again, crows and chain for a minion's blow; the shared ailment roll; Envenom; leech.
+3. Comments, the design document's paragraph on Conduit, and this entry.
+
+**Checks added.** `tools/tests/test_conduit_reaches_every_hit_and_kill.py` fails if a function that raises a hit or kill
+event casts its dealer to a minion. New Unreal tests in `CataclysmConduitEveryHitTests.cpp` and one in
+`CataclysmMinionAilmentChanceTests.cpp`.
+
+---
+
 ## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
 
 **SAID FIRST.**

@@ -36,12 +36,16 @@ struct CATACLYSM_API FCataclysmHitNotice
 	 * The character the blow is credited to, which is the effect's instigator
 	 * for every blow but a minion's. Null for damage with no instigator.
 	 *
-	 * A MINION'S BLOW IS CREDITED TO THE MINION, since issue #1515, unless its
-	 * summoner holds the Conduit keystone. The minion strikes with its summoner
-	 * as the instigator, so `UCataclysmCombatEvents::NoteBlow` puts the minion
-	 * here instead; `ACataclysmMinion::HitsCountAsTheSummoners` is the question
-	 * it asks. Everything that gates on "was this mine" reads this field, so
-	 * that one line is what decides all of them.
+	 * A FOLLOWER'S BLOW IS CREDITED TO THE FOLLOWER, since issue #1515, unless
+	 * its top commander holds the Conduit keystone, when it is credited to that
+	 * commander. `AttackerOf` decides it, asking
+	 * `UCataclysmCommand::CommanderCountedFor`. Everything that gates on "was
+	 * this mine" reads this field. A credited follower's blow is told apart from
+	 * the commander's own by `DealtBy`
+	 * (`UCataclysmCombatEvents::IsACountedFollowersBlow`), for the few effects
+	 * that are the wearer's own body's: the combat summary, the wearer's
+	 * attack's first hit and Follow Through's own melee kill. The project owner's rulings of 2026-12-20 have every
+	 * other on-hit and on-kill effect fire for it.
 	 */
 	AActor* Attacker = nullptr;
 

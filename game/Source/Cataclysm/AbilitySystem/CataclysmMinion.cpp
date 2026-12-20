@@ -288,7 +288,9 @@ namespace
 		// summoner's chance to bleed from gear reaching every imp. The design
 		// names "chance to apply an ailment" among what does not cross, and the
 		// flag says so rather than resting on a minion having no such chances of
-		// its own. Issue #899.
+		// its own. Issue #899. UNDER CONDUIT THE SUMMONER'S CHANCES STILL DO NOT
+		// TRAVEL ON THE BLOW: they are added to the minion's own roll where it
+		// lands (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
 		Delivery.bCarriesNoAilmentChance = true;
 
 		// AND IT REPORTS NO DISTANCE TO ITS TARGET, the seventh. Issue #1596.
@@ -2506,8 +2508,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 
 	// AND THE MINION'S OWN CHANCES TO APPLY AN AILMENT, rolled on a blow that landed. Issue #3098, Part 6, ruled
 	// 2026-12-06: the summoner's `minion_<ailment>_chance` stats, asked with this minion's tags
-	// (`UCataclysmAilments::MinionChancesFor`), and never the summoner's own chances, which this blow still does not
-	// carry (`bCarriesNoAilmentChance`, #899). THROUGH THE ROLL A PLAYER'S BLOW TAKES (`RollChancesOn`), so the owner's
+	// (`UCataclysmAilments::MinionChancesFor`), and WITHOUT CONDUIT never the summoner's own chances, which this blow
+	// still does not carry (`bCarriesNoAilmentChance`, #899); under Conduit they join this roll (ruled 2026-12-20). THROUGH THE ROLL A PLAYER'S BLOW TAKES (`RollChancesOn`), so the owner's
 	// rules hold as they hold there: the blow must have landed more than nought on a target still alive (asked here, as
 	// `RollOnLandedBlow` asks it), a bleed only from a blow that reached health, and a chance above 100% becomes
 	// magnitude. THE MINION APPLIES WHAT LANDS, PRICED AS ITS IMP'S BURN IS (`FCataclysmLaidByAMinion`). Not an evaded
