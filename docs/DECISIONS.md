@@ -77,6 +77,43 @@ three days of the run (the most was 11 forge days, two).
 the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal
 to the tier it reaches" and "The chosen-enchantment craft".
 
+**The empire tree's craft-day nodes stay on forge days, ruled by the coordinating session on 2026-12-20.** The first
+Unreal window on this branch found that Master Craftsman, taking a 5 forge-day upgrade to 1, saved no day of the run:
+both are one day. Moving the nodes onto days of the run, as the Tainted Shard now is, was measured first and does not
+help. The four nodes (`game/Data/EmpireTreeNodes.csv`), which `UCataclysmForge::TreeDaysFor` applies before the fifth:
+
+| Node | Most points | Sentence |
+| :-- | :-: | :-- |
+| Master Craftsman | 10 | "-1 Day to crafting time per point." |
+| Industrial Speed | 5 | "-10% of Days required for any crafting project per point." |
+| Sovereign's Assembly | 1 | "Reduce total crafting time required by 50%." |
+| Ancient Techniques | 10 | "-1 Day crafting time per point for crafts with 4 or more affixes." |
+
+Days of the run saved on the owner's 75 tier 2 actions (93 days of the run with no node), by points bought:
+
+| Node | On forge days, then the fifth (kept) | On days of the run (not adopted) |
+| :-- | :-- | :-- |
+| Master Craftsman, 0 to 10 points | 0, 6, 11, 14, 18, 18, 18, 18, 18, 18, 18 | 0, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 |
+| Ancient Techniques, 0 to 10 points | 0, 6, 11, 14, 18, then 18 | 0, 18, then 18 |
+| Industrial Speed, 0 to 5 points | 0, 6, 11, 14, 18, 18 | 0, 0, 0, 18, 18, 18 |
+| Sovereign's Assembly | 18 | 18 |
+| All four at their most | 18 | 18 |
+
+Limits: the 75 actions' forge days are as the owner's log printed them, so any day node the owner held then is already
+in them; and the log does not say which items had four or more affixes, so the Ancient Techniques row assumes every
+craft qualifies and is an upper bound.
+
+- **No node can save more than 18 days of the run here, under either rule**, because 57 of the 75 actions are already
+  one day of the run, the fewest a craft takes, and the other 18 are two.
+- **On forge days each node saves more over its first four points; on days of the run it is all or nothing.** Master
+  Craftsman's and Ancient Techniques' first point would save all 18 and the other nine nothing, and Industrial Speed's
+  first two points would save nothing, since 10% or 20% of two days rounds back to two. Graded returns were preferred.
+- **Points above about four in Master Craftsman, Industrial Speed and Ancient Techniques save no day of the run on
+  crafts the size of tier 2's**, because of the one-day minimum. Unlike a Tainted Shard, which refuses when it has no
+  day to remove, a node that saves nothing says nothing.
+- **The project owner is to be told this, and may reword or repurpose those nodes later.** Nothing in the tree is
+  changed by this entry.
+
 ---
 
 ## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
