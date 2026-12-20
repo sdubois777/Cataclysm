@@ -6,7 +6,13 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run in Unreal.** This entry is written before the test window; its figures are added after it.
+- **Compiled and run in Unreal on `bdbc7cef9`** (development `235d5d330` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8047 of 8047 with 0 test saves left behind. The
+  8047 was DERIVED before the run, not measured on `235d5d330`: 8040 measured on batch 10's branch `4df6c556a`, which
+  #3454 (no Unreal tests) does not change, plus these seven. Figures at the end of this entry.
+- **A mistake found by the Python suite and corrected.** `tools/apply_minion_affixes_step2_workbook.py` was written
+  with two carriage returns at the end of every line, so git read it as binary and stored it with CRLF;
+  `test_tracked_text_is_stored_with_one_line_ending.py` failed. It is stored with LF since `bdbc7cef9`.
 - **A skill gadget's hits are the player's hits, and minion stats do not reach them.** That was established by
   reading the code only, not by a run. See below.
 - **The Last Epoch, Diablo 4 and most Torchlight Infinite pages refused automated reading**, so the research below
@@ -76,7 +82,8 @@ ailment chances are read only where a minion's or thrall's own blow lands, and a
   not settle, and is a judgement: the bands, the slots, all resistances as one row (this game has eight damage types,
   not three elements), and a leech band equal to the player's where Path of Exile's is far smaller.
 
-**Guard proofs**, predicted before the run on `Cataclysm.MinionAffixesStep2.` (7 tests):
+**Guard proofs**, each on `Cataclysm.MinionAffixesStep2.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
 
 | Proof | Break | Predicted to fail |
 |---|---|---|
