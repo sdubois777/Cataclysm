@@ -301,9 +301,9 @@ resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge
 ## 2026-12-19 — The Soul Collector tree's new numbers: eleven nodes take the owner's figures, and every node that paid only at a step of points now pays from its first point (the owner's edit of the tree, slice 2)
 
 **SAID FIRST.**
-- **Not yet built in Unreal and not yet written to the workbook** when this entry was written. The design workbook is
-  written by `tools/reapply_soul_collector_tree_edit_workbook.py` when the coordinating session frees it, and the
-  evidence is added here after that run.
+- **Built and run in Unreal on 2026-12-20, under the coordinating session's lock grant**, on `24f5dbb9d` (slice 1
+  merged in): `213 tests performed, 213 succeeded, 0 failed`, as registered, and `Test saves: 0 written and deleted,
+  0 left behind`. The evidence is at the end of this entry.
 - **Soul Fuel now gives +120% increased damage to a use that spends 10 Fervour at 12 points, where it gave +30%.**
   That is the owner's answer 4 read as written ("+1% increased damage per point for each Fervour they spend"). It is
   listed for the owner to see before anyone tunes it.
@@ -343,6 +343,18 @@ is the first rewrite to shrink the sheet (1231 rows to 1213), and the script's r
 saving, on a copy of the workbook. `_write` now deletes the rows past the new end. Nothing is below them, so no other
 cell moves. `tools/tests/test_death_rows_writer_deletes_the_rows_past_the_end.py` is the test; it fails with the delete
 taken out and passes with it in (`tools/prove_guard.py`, PROVED).
+
+**EVIDENCE.**
+- The workbook, written under the coordinating session's grant after minion gear step 2 merged: "wrote 11 change(s);
+  'Passive Effects' now holds 1213 rows (was 1231), and no other sheet changed"; run again, it writes nothing.
+  `PassiveEffects.csv` is byte-identical to the dry run's on a copy. `docs/README.md`'s sheet table says 1213.
+- Unreal build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly the three predicted
+  files, `DT_PassiveEffects.uasset`, `DT_PassiveNodes.uasset` and `game/Data/datatable_asset_sources.json`.
+- Unreal tests in seven groups: Passives 165, PassiveTreeList 4, SoulCollectorRework 17, DeathFinishSoulCollector 9,
+  DeathTrees 7, FervourPaid 6, Siphon 5; 213 of 213.
+- The whole Python suite on `a85c19aef`: `1 failed, 13016 passed, 12 skipped in 1576.22s`. The one failure was
+  `docs/README.md`'s sheet table still saying 1231 Passive Effects rows; it was corrected to 1213 and its test passes.
+- One guard proof, the writer's, of the three allowed.
 
 ---
 
