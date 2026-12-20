@@ -2,6 +2,133 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Thirty-three skill enchantments built in code get their workbook rows, so an item can roll them; Pall of Ending's wider ring is tested in Unreal
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on the branch with development
+  `fe8d283b0` merged in: the editor step, two narrow runs of 38, the whole run, 8040 of 8040 as predicted, and one
+  guard proof, proved as predicted. The figures are under "The window" below.
+- **Nobody has played it.**
+
+**What this is.** Delivery batches for War, Death and Demonic built 33 skill enchantments in code whose pool
+lines said "CODE BUILT <date> as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+accepted a dry run of the rows on 2026-12-19 and gave the workbook go-ahead once #3451 (minion affixes, step 1), which
+held an unmerged workbook edit, had merged. `tools/apply_code_built_rows_batch10_2026_12_19.py` writes them into the
+design workbook (`docs/All_Things_Cataclysm.xlsx`): 391 cells, read back. Run on development `86b0bed07`: `--check`
+"391 cell(s) would be written; nothing written", the write "391 cell(s) written, and read back", `--check` again
+"everything is already written; nothing written". Every file it and the follow-on edits produced is byte-identical to
+the accepted dry run's, except `docs/README.md`, where development's own Affixes count differs.
+
+**The rows are the ones each batch's entry named**, unchanged: each scoped by the tags named, no action and no
+condition, at the pool's weight. 37 effect rows on 33 enchantments. Every stat these rows state already has its
+refusal in `CODE_BUILT_STATS`, from the batch that built it, except `area_of_effect` and `shape_max_targets`, which
+the game read before and which are not code-built stats.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| WAR-2HXB-P-4 | Fortify | `buff_lasts_until_you_move` flat 1 | 2 |
+| WAR-AXE-P-6 | Battle Rage | `buff_press_again_blow_percent_per_second` flat 25 | 2 |
+| WAR-AXE-M-4 | Headlong Charge | `knockback_throws_into_others_percent` flat 50 | 3 |
+| WAR-XB-P-4 | Suppressing Fire | `ground_sweeps_forward_metres` flat 8 | 3 |
+| WAR-XB-M-1 | Grapple | `movement_hauls_the_enemy_in` flat 1 | 3 |
+| WAR-DAG-M-6 | Vanishing Trap | `movement_traps_beside_passed_enemies` flat 4 | 1 |
+| WAR-FST-P-1 | Iron Skin | `buff_stagger_shockwave_metres` flat 4 | 2 |
+| WAR-FST-M-3 | Bull Rush | `charge_rebounds_metres` flat 5 | 2 |
+| WAR-GAX-H-1 | Sundering Arc | `strike_recalls_the_thrown_axe_metres` flat 12 | 2 |
+| WAR-GAX-M-1 | Savage Leap | `movement_leap_chain_reach_metres` flat 8; `movement_leap_chain_leaps` flat 2 | 1 |
+| WAR-GAX-U-5 | Annihilator | `strike_final_hit_reaches_struck_metres` flat 10 | 3 |
+| WAR-SHD-P-2 | Braced Guard | `buff_store_spread_over_hits` flat 3 | 3 |
+| WAR-SPR-M-3 | Cavalry Charge | `shape_max_targets` flat 2 | 2 |
+| WAR-SPR-U-6 | Iron Fortress | `deployable_press_again_recalls` flat 1 | 2 |
+| WAR-SW-U-1 | Bladestorm | `strike_throws_beyond_reach_metres` flat 10 | 1 |
+| WAR-WHP-P-3 | Entangle | `debuff_ties_to_nearest_metres` flat 6 | 1 |
+| DTH-ALL-A-4 | Pall of Ending | `aura_stands_around_permanent_minion` flat 1; `area_of_effect` increased 30-50 | 2 |
+| DTH-XB-S-2 | Effigy | `deployable_shoots_weapon_percent` flat 40-60 | 2 |
+| DTH-FST-P-3 | Hemlock | `buff_set_on_enemy_within_metres` flat 8 | 2 |
+| DTH-GAX-S-3 | Shallow Graves | `summon_rises_at_enemies_pin_seconds` flat 1 | 2 |
+| DTH-GS-P-6 | Grave Muster | `aura_becomes_one_call` flat 1 | 3 |
+| DTH-GS-S-5 | Wailing Host | `summon_passes_through_enemies` flat 1 | 3 |
+| DTH-GS-U-4 | Barrow Guard | `summon_charges_farthest_within_metres` flat 12 | 3 |
+| DTH-STF-S-6 | Grave Mouth | `summon_released_by_your_hits` flat 1 | 2 |
+| DTH-STF-U-4 | Bone Choir | `summon_joined_by_a_line_cripple_percent` flat 40 | 2 |
+| DTH-SW-S-2 | Death Warrant | `debuff_signed_on_within_metres` flat 4; `shape_max_targets` flat 3 | 2 |
+| DTH-SW-U-4 | Danse Macabre | `movement_arrival_brings_a_minion` flat 1 | 2 |
+| DTH-WHP-P-6 | Death Grip | `blows_throw_instead_of_drag_metres` flat 1; `thrown_into_wall_damage_percent` flat 100 | 3 |
+| DEM-AXE-P-6 | Butcher's Heat | `kill_drops_a_cut_seconds` flat 5 | 3 |
+| DEM-STF-P-1 | Quarry | `quarry_brings_commanded` flat 1 | 2 |
+| DEM-SW-U-5 | Extinction | `consumed_into_one_enemy` flat 1 | 2 |
+| DEM-HAM-H-1 | Molten Crush | `knockback_throws_into_others_percent` flat 50 | 1 |
+| DEM-WHP-P-6 | Coil of Embers | `buff_catches_projectiles_metres` flat 3 | 2 |
+
+**Each row has an Unreal test that gives the player its stat with the row's own scope tags** and checks the effect on
+the skill the row names, from the batch that built it, with one exception, now closed: **Pall of Ending's width**
+(`area_of_effect` increased 30-50, scoped `Element.Death, Slot.Aura`). The building batch tested the minion half of the
+row, not the width. Ruled by the coordinating session on 2026-12-19: "A code path is not evidence. Add one Unreal test
+in this change." `Cataclysm.WarDeathDeliveryTwo.PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`
+gives the player the width at 50 (the top of the range), through the stat inputs, scoped as the row is, and uses the
+real Pall of Ending in four lanes:
+
+| Lane | Rows | Asserts |
+|---|---|---|
+| 0 | width only | the ring stands around the user and is 15 m; an enemy 12 m from the user is weakened; a permanent minion 12 m from the user carries the ring's More |
+| 1 | both halves | the ring stands around the user's permanent minion and is 15 m; an enemy 12 m from that minion is weakened; a second permanent minion 12 m from it carries the More, and so does the user, 12 m from it |
+| 2 | CONTROL, minion half only | around the minion and 10 m; nobody 12 m from it is weakened or carries the More, the user neither |
+| 3 | CONTROL, no row | 10 m; neither the enemy nor the minion 12 m away |
+
+In every lane an enemy 18 m away is not weakened. One guard proof is registered for the window: in `Pulse()`, the
+radius `ScaledRadiusCm()` becomes `Params.RadiusCm`; predicted to fail this test alone, on the two "weakens the enemy
+12 m" checks. **Not covered by a proof**: the ring's two other radius readings, where allies inside it carry
+its More (`HelpAlliesInside`, around the ring's centre, and the user's distance when the ring stands around a
+minion), are checked by the test's direct radius assertions only (accepted by the coordinating session).
+
+**Follow-on edits**, as batch 9's change made them:
+- `tools/tests/test_apply_code_built_rows_batch10.py` (new): batch 9's test, with all 37 effect rows written out,
+  the 33 weights, and the 33 scope checks.
+- `tools/tests/test_apply_code_built_rows_batch9.py` keeps only its four tests that need no copy of the workbook, as
+  batch 8's did; only the newest script keeps its workbook round trip.
+- `tools/tests/enchantment_scripts_in_order.py` (batch 10 appended) and `tools/tests/enchantment_row_names.txt`
+  (33 names appended).
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: nine yes/no stats join `FLAG_STATS`; Cavalry Charge
+  and Death Warrant join `BASE_PLUS_SINGLE_VALUES`, because their sentences state the total targets (1 + the row's 2
+  or 3), as Bolt Trap's does; "wider" joins the words that mark an increase, for Pall of Ending; the pins move,
+  effect rows 951 to 988, enchantments 757 to 790, stated ranges 440 to 442 (Pall's "30%-50%" and Effigy's "40%-60%").
+- `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp`: its own count of the stated ranges, 440 to 442, for
+  the same two; `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` reads it. The dry run missed it,
+  because no Python test reads that count; found before the window by searching the C++ tests for 440.
+- `docs/README.md`: Enchantments 557 to 590, Enchantment Effects 951 to 988.
+- `docs/Skill_Enchantments.md`: the 33 Status cells now say "BUILT 2026-12-19 as `<stat>` ... (the code <date>); its
+  workbook row was written 2026-12-19 by `tools/apply_code_built_rows_batch10_2026_12_19.py`". Cavalry Charge's,
+  which named no code date, says "BUILT 2026-12-19: its workbook row was written by ...".
+- `tools/tests/test_death_delivery_batch_3.py` and `_4.py` asserted the "CODE BUILT 2026-12-19 as" wording; each now
+  accepts that or the BUILT wording above.
+
+**Unreal work the write needs**, in the window: the editor step for `DT_EnchantmentEffects` and
+`DT_EnchantmentsPositive`; the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` re-recorded from a run, since
+33 more enchantments change what a seed draws; and the learned count in `CataclysmLearnedEnchantmentsTests.cpp`, 514,
+moved to what the run measured, 547 (514 + 33).
+
+**Sources.** No new mechanic and no new figure: the research for each row is in its batch's entry.
+
+**The window**, at `C:/b10` (0 LFS pointer files), on `70591a431` (development `fe8d283b0` merged in), under the
+coordinating session's lock grant of 2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` |
+| Editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | changed exactly `DT_EnchantmentEffects` (951 to 988 rows), `DT_EnchantmentsPositive` (556 to 589 rows) and `datatable_asset_sources.json`; `test_datatable_assets_are_current.py` then `18 passed`. Committed as `b06e19434` |
+| Narrow run 1, `Cataclysm.WarDeathDeliveryTwo.+Cataclysm.SkillEnchantmentRoll.+Cataclysm.LearnedEnchantments.+Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced+Cataclysm.Data.` | `38 tests performed, 36 succeeded, 2 failed: TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked, WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`, the two predicted. The new test and the stated-ranges test at 442 passed |
+| Recorded from run 1 | twelve golden pairs, 7, 11, 14, 15, 19, 20, 22, 26, 30, 31, 34 and 35, set to what the run drew (ten changed their positive only; 34 and 35 their negative too; the three chests unchanged), and the learned count, measured at 547. Committed as `4df6c556a` |
+| Narrow run 2, the same prefix, after a rebuild (`5 actions, 2 files compiled`) | `38 tests performed, 38 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole run | `8040 tests performed, 8040 succeeded, 0 failed`; `Test saves: 1465 written and deleted, 0 left behind`. Predicted 8040: 8034 measured on development `86b0bed07` by the tier 2 window, War batch 5's 5 (#3453), this branch's 1. 104 skipped part of what they check, for want of the Paragon art in a worktree |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.WarDeathDeliveryTwo.`: in `Pulse()` the radius `ScaledRadiusCm()` becomes `Params.RadiusCm` | `PROVED`: with the break in, 6 performed, 1 failed, exactly the predicted `PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`, on exactly the predicted "IT WEAKENS THE ENEMY 12 M FROM THE USER" and "IT WEAKENS THE ENEMY 12 M FROM M"; restored, 6 of 6 |
+
+**Not proved.**
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The ring's two other radius readings**, where allies inside it carry its More, are checked by the width test's
+  direct assertions and not by a guard proof (accepted by the coordinating session).
+
+---
+
 ## 2026-12-19 — Tier 2's enemies hit about a fifteenth as hard, so the character that just beat tier 1's Cataclysm boss is not wrecked on entering tier 2; tiers 3 to 8 were fitted and not adopted
 
 ### SAID FIRST
