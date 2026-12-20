@@ -80,6 +80,50 @@ The necromancer army's tests wrote five more, each "no blow on record", because 
 
 ---
 
+## 2026-12-20 — A thrall's figures following its commander no longer log the "after its first frame in combat" warning (minions update live, follow-up)
+
+### SAID FIRST
+
+- **Its window passed on cc7eff597** (below): every group N of N and the one proof as predicted. No whole run, by the
+  coordinating session's ruling: the change adds a parameter that defaults to the old behaviour, and one caller passes
+  the other value.
+- **Nobody has played it.**
+
+**What this is.** The follow-up the coordinating session ruled on 2026-12-20 for step 3 of the minion gear work
+("Minions update live"). `ACataclysmEnemyCharacter::ApplyStartingAttributes` warns when it runs after a creature's first
+frame in combat, because it writes every starting figure again, health included; the warning was added after the
+owner's play of the Psyker's fight on 2026-12-06, when a boss bar refilled and the log could not say why. Step 3's
+`RewriteCommandedFiguresKeepingHealth`, which a thrall takes when its commander's level or `minion_health` moves, calls
+it and then puts health and energy shield back where they stood. No refill reaches play, so its warning was a false
+alarm, and a thrall in combat would have logged it at every gear change that moved minion health.
+
+**What changed.** `ApplyStartingAttributes` takes a second argument, `bCallerPutsHealthBack`, false by default. The
+rewrite passes true, and the warning is not written for it. Every other caller is unchanged and still warns.
+
+**The ruling, the coordinating session, 2026-12-20:** the warning should not log for this path, because the rewrite
+keeps health on purpose; done as a small change after step 3, with a test that it does not log for that path and still
+logs for the others.
+
+**Test.** `Cataclysm.BossHealthLog.AThrallsFiguresRewrittenKeepingHealthInCombatDoNotWarnButAnotherSetterStillDoes`:
+after an enemy's first frame in combat, the rewrite writes its figures (CONTROL) and logs no warning; `SetArmour` on the
+same enemy still logs one, naming itself (CONTROL).
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | the warning ignores `bCallerPutsHealthBack` | the test above |
+
+**The window, on cc7eff597 (the merge of development 3ee949a78), 2026-12-20.** The build: 120 actions, 110 files
+compiled. Each group ran N of N with no test save left behind: `Cataclysm.BossHealthLog.` 8, `Cataclysm.MinionsUpdateLive.`
+10, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33. P1 failed exactly the test above with its break in (7 of 8
+succeeded) and ran 8 of 8 with it restored. No group's log holds the warning from the rewrite; the log of P1's break holds
+it twice, so the search matches the line it looks for.
+
+### Not proved
+
+- Nobody has played it.
+
+---
+
 ## 2026-12-20 — Seven skill enchantments built in code get their workbook rows, so items can roll them: War's fifth delivery batch and Death's fifth (rows batch 11)
 
 **WHAT.** War's fifth delivery batch (five enchantments) and Death's fifth and last (two) were built in the game on
