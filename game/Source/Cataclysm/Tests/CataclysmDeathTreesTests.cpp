@@ -448,10 +448,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathTreesRealActionRowTest,
 
 /**
  * A REAL ACTION ROW, END TO END (asked by the coordinating session on 2026-11-25, the Death trees' slice C2). Kill
- * Chain's eight rows in `DT_PassiveEffects` as the generator wrote them (`own_stacks` on the `kill` event, 2 seconds,
- * up to 10), copied by the passive row port and built by the enchantment rows' builder through the equipment's
- * refresh, as the game does for a real level 10 Death character holding a Death weapon. A kill announced for the
- * character grants one stack (the four rows of a stat share it), a second kill a second later a second, and both lapse
+ * Chain's two rows in `DT_PassiveEffects` as the generator wrote them (`own_stacks` on the `kill` event, 2 seconds,
+ * up to 10, 0.5% a point; eight rows, 1% at each of 2, 4, 6 and 8 points, until the owner's edit of 2026-12-19), copied
+ * by the passive row port and built by the enchantment rows' builder through the equipment's refresh, as the game does
+ * for a real level 10 Death character holding a Death weapon. A kill announced for the character grants one stack, a
+ * second kill a second later a second, and both lapse
  * together 2 seconds after the last. THE CONTROL: the same character with only the starting node gets no action and no
  * stack from the same kill.
  */
@@ -540,7 +541,7 @@ bool FCataclysmDeathTreesRealActionRowTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("control: and a kill grants no stack"), System->OwnStacksHeld(StackKey), 0);
 
-	// KILL CHAIN, EIGHT POINTS: its rows from 2, 4, 6 and 8 points, each on attack damage and on spell damage.
+	// KILL CHAIN, EIGHT POINTS: one row a point on attack damage and one on spell damage, 0.5% a point, so 4% a stack.
 	FCataclysmPassiveAllocation WithKillChain = RootOnly;
 	WithKillChain.Add(KillChain, 8);
 	State->SetPassiveAllocation(WithKillChain, TArray<FName>());
@@ -564,15 +565,16 @@ bool FCataclysmDeathTreesRealActionRowTest::RunTest(const FString&)
 			if (Modifier.Scale == ECataclysmStatScale::PerOwnStack && Modifier.StackKey == StackKey)
 			{
 				++KeyedModifiers;
-				TestEqual(TEXT("each of attack damage's modifiers is 1% a stack"), Modifier.Value, 1.0f, 0.001f);
+				TestEqual(TEXT("attack damage's modifier is 4% a stack, 0.5% for each of 8 points"), Modifier.Value, 4.0f,
+						  0.001f);
 			}
 		}
 	}
-	TestEqual(TEXT("four attack damage modifiers read the stacks, one a step"), KeyedModifiers, 4);
+	TestEqual(TEXT("one attack damage modifier reads the stacks"), KeyedModifiers, 1);
 
 	TestEqual(TEXT("before a kill, no stack"), System->OwnStacksHeld(StackKey), 0);
 	KillOne();
-	TestEqual(TEXT("a kill grants one stack, though four rows share it"), System->OwnStacksHeld(StackKey), 1);
+	TestEqual(TEXT("a kill grants one stack"), System->OwnStacksHeld(StackKey), 1);
 	CataclysmTestWorld::RunClock(World, 1.0f);
 	KillOne();
 	TestEqual(TEXT("a kill a second later grants a second"), System->OwnStacksHeld(StackKey), 2);
