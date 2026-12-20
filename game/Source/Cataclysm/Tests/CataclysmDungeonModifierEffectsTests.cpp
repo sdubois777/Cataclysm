@@ -34260,6 +34260,209 @@ bool FCataclysmFloorClearTimeTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+namespace CataclysmCombatSummaryTest
+{
+	/** Every `LogCataclysm` line printed while it lives. Named for this test, because the unity build puts several test
+	 *  files in one translation unit and each has its own capture. */
+	struct FCombatSummaryCapture : public FOutputDevice
+	{
+		FCombatSummaryCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		virtual ~FCombatSummaryCapture() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
+
+		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override
+		{
+			if (Category == FName(TEXT("LogCataclysm")))
+			{
+				Lines.Add(FString(Text));
+			}
+		}
+
+		/** The lines holding both needles, in the order printed. */
+		TArray<FString> Holding(const FString& First, const FString& Second = FString())
+		{
+			if (GLog)
+			{
+				GLog->Flush();
+			}
+			return Lines.FilterByPredicate([&First, &Second](const FString& Line)
+			{
+				return Line.Contains(First, ESearchCase::CaseSensitive)
+					&& (Second.IsEmpty() || Line.Contains(Second, ESearchCase::CaseSensitive));
+			});
+		}
+
+		TArray<FString> Lines;
+	};
+
+	/** The number printed straight after `Words` in `Line`, or -1 when `Words` is not there. */
+	float NumberAfter(const FString& Line, const FString& Words)
+	{
+		const int32 At = Line.Find(Words, ESearchCase::CaseSensitive);
+		return At == INDEX_NONE ? -1.0f : FCString::Atof(*Line.Mid(At + Words.Len()));
+	}
+
+	/** What a HIT OUT or MINION BLOW line says landed, and what of it reached health: "landed Y, Z to health". */
+	void LandedAndToHealth(const FString& Line, float& OutLanded, float& OutToHealth)
+	{
+		OutLanded = NumberAfter(Line, TEXT("landed "));
+		const int32 At = Line.Find(TEXT("landed "), ESearchCase::CaseSensitive);
+		const int32 Comma = At == INDEX_NONE ? INDEX_NONE : Line.Find(TEXT(", "), ESearchCase::CaseSensitive,
+																	   ESearchDir::FromStart, At);
+		OutToHealth = Comma == INDEX_NONE ? -1.0f : FCString::Atof(*Line.Mid(Comma + 2));
+	}
+
+	float HealthOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		return Creature->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	}
+}
+
+// THE FLOOR'S COMBAT SUMMARY, ordered by the coordinating session on 2026-12-20 so the owner's play can say the
+// player's damage per second at each level. A scripted fight on floor 2 against a creature of 100000 health and no
+// energy shield: the player's blow at 0.5 s, an Imp's at 1.0 s, the player's killing blow at 3.0 s, the clear at 3.25 s.
+// Combat seconds are 0.5 + 2.0 (the 2.5 s gap, capped) + 0.25 = 2.75. What landed is what the HIT OUT and MINION BLOW
+// lines say. Before the killing blow the creature is wounded to 1 health BY HAND, which is not damage: the health
+// removed is what the two blows took plus the 1 the killing blow took, and not the hand's share. CONTROL: floor 3,
+// whose creature is taken away without a blow, says no combat and no damage.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryTest,
+	"Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {};
+	FCombatSummaryCapture Capture;
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* One = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("one creature on the floor"), One) || !MakeAOneBlowKillReliable(*this, One))
+	{
+		return false;
+	}
+	One->SetHealth(100000.0f);
+	One->SetEnergyShieldFraction(0.0f);
+	WoundCreatureTo(One, 100000.0f, 0.0f);
+	One->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	Beat(Mode, BeatsFor(0.5f));
+	const float HealthAtFirst = HealthOf(One);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100.0f);
+
+	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Player.Character, One->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+													/*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Imp"));
+	if (!TestNotNull(TEXT("set-up: an Imp of the player's"), Imp))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(0.5f));
+	Imp->AttackTarget(One);
+
+	Beat(Mode, BeatsFor(2.0f));
+	const float HealthBeforeTheHand = HealthOf(One);
+	TestTrue(FString::Printf(TEXT("set-up: the two blows took health (%.1f of %.1f left)"), HealthBeforeTheHand,
+							 HealthAtFirst),
+			 HealthBeforeTheHand < HealthAtFirst && HealthBeforeTheHand > 1.0f);
+	WoundCreatureTo(One, 1.0f, 0.0f);
+	const float HealthForTheKill = HealthOf(One);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the killing blow killed"), UCataclysmSkillEffects::IsDead(One)))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestEqual(TEXT("set-up: the floor cleared at 3.25 s"), Mode->FloorClearedAfterSeconds(), 3.25f, 0.001f);
+
+	// WHAT THE BLOW LINES SAID.
+	float FromPlayer = 0.0f, Minions = 0.0f, BlowsToHealth = 0.0f;
+	// EVERY HIT OUT LINE IS THE PLAYER'S BLOW ON THIS CREATURE: it is the only creature and the only blows are these.
+	const TArray<FString> Dealt = Capture.Holding(TEXT("HIT OUT: "));
+	for (const FString& Line : Dealt)
+	{
+		float Landed = 0.0f, ToHealth = 0.0f;
+		LandedAndToHealth(Line, Landed, ToHealth);
+		FromPlayer += Landed;
+		BlowsToHealth += ToHealth;
+	}
+	const TArray<FString> Struck = Capture.Holding(TEXT("MINION BLOW: "), One->GetName());
+	for (const FString& Line : Struck)
+	{
+		float Landed = 0.0f, ToHealth = 0.0f;
+		LandedAndToHealth(Line, Landed, ToHealth);
+		Minions += Landed;
+		BlowsToHealth += ToHealth;
+	}
+	TestEqual(TEXT("set-up: two HIT OUT lines on the creature"), Dealt.Num(), 2);
+	TestEqual(TEXT("set-up: one MINION BLOW line on it"), Struck.Num(), 1);
+	TestTrue(FString::Printf(TEXT("set-up: the Imp's blow landed (%.1f)"), Minions), Minions > 0.0f);
+
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of "));
+	if (!TestEqual(TEXT("one summary for floor 2"), Said.Num(), 1))
+	{
+		return false;
+	}
+	const FString& Line = Said[0];
+	AddInfo(Line);
+	const FString Leading = FString::Printf(TEXT("COMBAT SUMMARY: floor 2 of %d, tier %d, character level %d, 2.75 seconds "
+												 "with a creature in combat, landed "),
+											Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
+											Player.PlayerState->GetCharacterLevel());
+	TestTrue(FString::Printf(TEXT("the floor, its count, the tier, the level and 2.75 combat seconds: \"%s\""), *Leading),
+			 Line.StartsWith(Leading, ESearchCase::CaseSensitive));
+	// EACH BLOW LINE ROUNDS ITS FIGURE TO A WHOLE NUMBER AND THE SUMMARY ITS SUM, so half a point a figure.
+	TestEqual(TEXT("landed by the player's skills: the HIT OUT lines' sum"), NumberAfter(Line, TEXT(", landed ")), FromPlayer,
+			  1.5f);
+	TestEqual(TEXT("landed by minions: the MINION BLOW line's"), NumberAfter(Line, TEXT("by the player's skills and ")),
+			  Minions, 1.0f);
+	TestEqual(TEXT("of it to health: the blow lines' sum"), NumberAfter(Line, TEXT("by minions (")), BlowsToHealth, 2.0f);
+	const float Removed = (HealthAtFirst - HealthBeforeTheHand) + HealthForTheKill;
+	TestEqual(FString::Printf(TEXT("creature health removed: the two blows' %.1f and the killing blow's %.1f, not the "
+								   "hand's"), HealthAtFirst - HealthBeforeTheHand, HealthForTheKill),
+			  NumberAfter(Line, TEXT("creature health removed ")), Removed, 1.0f);
+
+	// CONTROL: A FLOOR CLEARED WITHOUT A BLOW SAYS NO COMBAT AND NO DAMAGE.
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* Two = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("control: one creature on floor 3"), Two))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(1.0f));
+	Two->Destroy();
+	Beat(Mode, 1);
+	const TArray<FString> Quiet = Capture.Holding(TEXT("COMBAT SUMMARY: floor 3 of "));
+	if (TestEqual(TEXT("control: one summary for floor 3"), Quiet.Num(), 1))
+	{
+		TestEqual(TEXT("CONTROL: no combat seconds, nothing landed and no health removed"), Quiet[0],
+				  ACataclysmDungeonGameMode::CombatSummaryLine(3, Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
+															 Player.PlayerState->GetCharacterLevel(), 0.0f, 0.0, 0.0,
+															 0.0, 0.0, /*bWave=*/false));
+	}
+	return true;
+}
+
 // ---------------------------------------------------------------------------
 // Void_Void_Parasite. Issues #1820 and #41.
 // ---------------------------------------------------------------------------
