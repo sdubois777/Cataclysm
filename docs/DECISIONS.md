@@ -6,7 +6,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 ### SAID FIRST
 
-- **Not yet compiled or run in Unreal.** Its figures are added after its test window.
+- **Its window passed on cc7eff597** (below): every group N of N and the one proof as predicted. No whole run, by the
+  coordinating session's ruling: the change adds a parameter that defaults to the old behaviour, and one caller passes
+  the other value.
 - **Nobody has played it.**
 
 **What this is.** The follow-up the coordinating session ruled on 2026-12-20 for step 3 of the minion gear work
@@ -31,6 +33,12 @@ same enemy still logs one, naming itself (CONTROL).
 | Proof | Break | Predicted to fail |
 |---|---|---|
 | P1 | the warning ignores `bCallerPutsHealthBack` | the test above |
+
+**The window, on cc7eff597 (the merge of development 3ee949a78), 2026-12-20.** The build: 120 actions, 110 files
+compiled. Each group ran N of N with no test save left behind: `Cataclysm.BossHealthLog.` 8, `Cataclysm.MinionsUpdateLive.`
+10, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33. P1 failed exactly the test above with its break in (7 of 8
+succeeded) and ran 8 of 8 with it restored. No group's log holds the warning from the rewrite; the log of P1's break holds
+it twice, so the search matches the line it looks for.
 
 ### Not proved
 
