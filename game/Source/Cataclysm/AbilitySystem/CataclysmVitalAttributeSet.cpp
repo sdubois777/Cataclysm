@@ -4,6 +4,7 @@
 
 // For ON_SCOPE_EXIT, which puts back the hit-in-hand critical flag around the leech (the War trees' slice E1).
 #include "Misc/ScopeExit.h"
+#include "EngineUtils.h"
 // For asking the attacker what a stat is worth with this hit's tags and the
 // attacker's own state in hand, rather than reading the attribute. Issue #959.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -13,6 +14,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Player/CataclysmPowerScore.h"
 // For where a landed blow came from, so the creature it struck flinches away from it. Issue #745.
 #include "Character/CataclysmHitReaction.h"
@@ -2033,29 +2035,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Resolved.DealtToHealth = GetHealth() - 1.0f;
 				}
 
-				// AND THE SOUL COLLECTOR'S PHYLACTERY, "A blow that would kill you instead spends all your Fervour (at
-				// least 50) and leaves you at that many percent of your health. Once every 60 seconds." The Death
-				// trees' slice C3c (2026-11-25). LAST OF THE SAVES, a judgement of that slice: it costs everything
-				// held, so a save that costs less is asked first. A TICK TOO, as the reprieve above reads "would be
-				// killed", a second judgement. The blow then takes nothing and health is SET to the share, so a
-				// character hurt below it is raised to it; the spend is raised after, so a row healing on it (Feast)
-				// heals on top. Nothing of a saved blow is delayed, as for the saves above.
-				if (!bSavedFromALethalBlow && !Guarded->IsDamageImmune()
-					&& !Guarded->IsImmuneToDamageType(Hit.DamageType)
-					&& GetHealth() > 0.0f && GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
-					&& Guarded->MaySaveLethalBlowWithFervour() && EmptiesHealthLessTheDelayedShare())
-				{
-					const float Spent = Guarded->TakeFervourForLethalSave();
-					if (Spent > 0.0f)
-					{
-						bSavedFromALethalBlow = true;
-						Resolved.DealtToHealth = 0.0f;
-						// THE WRITE IS NOTICED BY `PostAttributeBaseChange`, which every write to health reaches, so no
-						// call of its own is made here.
-						SetHealth(FMath::Clamp(GetMaxHealth() * Spent / 100.0f, 1.0f, GetMaxHealth()));
-						Guarded->NoteFervourSpent(Spent);
-					}
-				}
+				// THE SOUL COLLECTOR'S PHYLACTERY SAVED HERE UNTIL 2026-12-20 (the Death trees' slice C3c: all Fervour spent, once
+				// every 60 seconds). Its replacement, a revival once per dungeon at a full bar, is decided in
+				// `NotifyIfHealthReachedZero`, after every save here has had its turn.
 
 				// AND JURY RIGGED: A GADGET A BLOW WOULD DESTROY IS LEFT 1 HP, ONCE A PLACING (the War trees' window 2,
 				// 2026-11-28). A tick too, as "would be destroyed" is about being destroyed. Its bonus rows read the save.
@@ -3769,6 +3751,27 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 				const_cast<UAbilitySystemComponent*>(AbilitySystem)->SetNumericAttributeBase(GetHealthAttribute(), 1.0f);
 				return;
 			}
+		}
+	}
+
+	// PHYLACTERY: A PLAYER AT A FULL BAR IS REVIVED INSTEAD, ONCE PER DUNGEON. The Soul Collector tree's slice 8a
+	// (2026-12-20): "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random
+	// direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon."
+	// HERE, WHERE EVERY WRITE OF HEALTH AT NOUGHT BEGINS A DEATH, so a hit and a tick are answered alike: the sentence
+	// says "if you would be killed", where the five saves in `PostGameplayEffectExecute` that answer a hit only say "a
+	// single hit"; each does what its own sentence says (ruled 2026-12-20). AND SO AFTER EVERY ONE OF THOSE SAVES,
+	// which have already had their turn. The dungeon game mode decides and does all of it; outside a dungeon it is not
+	// asked. FOUND BY WALKING THE LEVEL RATHER THAN BY `GetAuthGameMode`, as `ACataclysmPlayerCharacter::Revive` finds
+	// it: the same object in the running game, and the only one a test world, which has no authority game mode, has.
+	if (ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(Character); Player && Player->GetWorld())
+	{
+		for (TActorIterator<ACataclysmDungeonGameMode> Dungeon(Player->GetWorld()); Dungeon; ++Dungeon)
+		{
+			if (Dungeon->RevivePlayerThroughPhylactery(Player))
+			{
+				return;
+			}
+			break;
 		}
 	}
 

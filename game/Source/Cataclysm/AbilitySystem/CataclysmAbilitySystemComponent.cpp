@@ -4276,10 +4276,11 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastOwnKillAtSeconds = -1.0f;
 	KillDecayHeldUntilSeconds = -1.0f;
 	LastFervourSpentAtSeconds = -1.0f;
-	// AND CINDERS KEPT'S SHARES STILL TO RETURN, and Phylactery's wait, as Nothing Stops It's wait is cleared (slice
-	// C3c, 2026-11-25). A share spent before a death does not arrive after the revival.
+	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as Nothing Stops It's wait is cleared (slice C3c, 2026-11-25). A share
+	// spent before a death does not arrive after the revival. Phylactery's wait was cleared here too until the Soul
+	// Collector tree's slice 8a (2026-12-20) replaced that save with a revival once per dungeon, which a death does not
+	// reset.
 	FervourToReturn.Reset();
-	FervourLethalSaveNextAllowedSeconds = -1.0f;
 	// AND WHO HAS STRUCK IT, so a revived character is "not yet struck" by
 	// everyone again. Issue #1815.
 	StruckBy.Reset();
@@ -6070,7 +6071,7 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 		RecentFervourSpent.RemoveAll([SpentAt](const TPair<float, float>& Spent) { return SpentAt - Spent.Key > 5.0f; });
 		RecentFervourSpent.Emplace(SpentAt, Amount);
 
-		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later, Phylactery's included. Not of
+		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later. Not of
 		// Bound Offering's share of a reserve, which is only counted as spent: nothing was taken, so there is nothing
 		// to return, and returning it would make every summon a source of Fervour, which no node says. Ruled by the
 		// coordinating session on 2026-11-25. Asked with the spending skill's tags, as a stat about a skill's use is.
@@ -6311,8 +6312,8 @@ float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 	ReduceCooldowns(Recovery);
 	return Recovery.Percent;
 }
-const TCHAR* UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat =
-	TEXT("fervour_lethal_save_every_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::PhylacteryStat =
+	TEXT("revive_at_full_fervour_maximums_less_percent");
 
 float UCataclysmAbilitySystemComponent::ReturnFervourDue()
 {
@@ -6360,37 +6361,6 @@ float UCataclysmAbilitySystemComponent::FervourWaitingToReturn() const
 		Waiting += Share.Value;
 	}
 	return Waiting;
-}
-
-bool UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour() const
-{
-	const UWorld* World = GetWorld();
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	if (!World || !HasAttributeSetForAttribute(Pool)
-		|| StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
-	{
-		return false;
-	}
-	if (FervourLethalSaveNextAllowedSeconds >= 0.0f && World->GetTimeSeconds() < FervourLethalSaveNextAllowedSeconds)
-	{
-		return false;
-	}
-	return GetNumericAttribute(Pool) >= FervourLethalSaveLeast;
-}
-
-float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave()
-{
-	if (!MaySaveLethalBlowWithFervour())
-	{
-		return 0.0f;
-	}
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const float Held = GetNumericAttribute(Pool);
-	const FCataclysmFervourSource FervourLogSource(this, TEXT("lethal save"));
-	ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Held);
-	FervourLethalSaveNextAllowedSeconds = GetWorld()->GetTimeSeconds()
-		+ StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f);
-	return Held;
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceFervourSpent() const

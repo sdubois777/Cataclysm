@@ -42,7 +42,6 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     (FERVOUR, "UCataclysmFervour::RestoreHealthOnKill"): (1, "Wrung Out's spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::BuyDamageForEnemiesStruckTogether"): (1, "a spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::SpendAll"): (1, "Requiem's spend of every Fervour held, a negative change"),
-    (ASC, "UCataclysmAbilitySystemComponent::TakeFervourForLethalSave"): (1, "Phylactery's spend, a negative change"),
     (ASC, "UCataclysmAbilitySystemComponent::ApplyPoolAction"): (
         1, "a row's drain of any pool, floored, a negative change; its gain branch goes through TopUp"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp", "UCataclysmRegeneration::TopUp"): (

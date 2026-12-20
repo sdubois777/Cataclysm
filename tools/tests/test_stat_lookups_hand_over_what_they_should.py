@@ -484,12 +484,13 @@ INVENTORY = {
         "Wearer of the Dead's Fervour gate, asked at a kill with no skill's "
         "tags since a kill lends to the character, not a skill; no attribute, "
         "so nought, no gate, is the fallback. The Soul Collector tree's slice 3",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
-     'FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f'):
-        "Phylactery's seconds between two saves, asked with no tags because "
-        'the save is for dying and not for a skill; no attribute, and the '
-        "blow it saves is not handed over: the save reads no blow's kind. The "
-        "Death trees' slice C3c",
+    ('game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp',
+     'FName(UCataclysmAbilitySystemComponent::PhylacteryStat), FGameplayTagContainer(), 0.0f'):
+        "Phylactery's percent off the three maxima, asked with no tags because "
+        'the revival is for dying and not for a skill; no attribute, so '
+        "nought, no revival, is the fallback, and the death it answers may be "
+        "a tick with no blow. The Soul Collector tree's slice 8a, replacing "
+        "slice C3c's seconds between two saves",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(MovementOnCooldownFervourCostStat), SkillTagsForStats(), 0.0f'):
         "Borrowed Step's Fervour for a movement skill used on cooldown, asked "

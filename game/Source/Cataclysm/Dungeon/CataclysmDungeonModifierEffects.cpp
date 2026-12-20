@@ -1552,6 +1552,15 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmDungeonModifierEffects::St
 	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxManaStat,
 								  Effects.SicknessMaxManaLessPercent);
 
+	// AND PHYLACTERY'S HALVING, ON ALL THREE MAXIMA FROM ITS OWN FIELD (the Soul Collector tree's slice 8a,
+	// 2026-12-20), for the rest of the dungeon after the revival. Nothing before it, as the helper refuses nought.
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxHealthStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxEnergyShieldStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxManaStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+
 	// AND THE STARVATION CURSE'S HEALTH STACKS, ON THE SAME STAT FROM ITS OWN FIELD, so a
 	// floor carrying Starvation, Wasting Sickness and this row multiplies all three.
 	// Issues #1820 and #41.
@@ -2380,6 +2389,13 @@ FString UCataclysmDungeonModifierEffects::Describe(const FCataclysmPlayerFloorEf
 			TEXT("maximum health and mana %.0f%% less from wasting sickness"),
 			FMath::Max(Effects.SicknessMaxHealthLessPercent,
 					   Effects.SicknessMaxManaLessPercent)));
+	}
+
+	if (Effects.PhylacteryMaximumsLessPercent > 0.0f)
+	{
+		Clauses.Add(FString::Printf(
+			TEXT("maximum health, energy shield and mana %.0f%% less since Phylactery revived you"),
+			Effects.PhylacteryMaximumsLessPercent));
 	}
 
 	// AND THE ARMOUR MARCH OF PROGRESS PAID FOR, SAID AS MORE AND NOT AS LESS. Issues

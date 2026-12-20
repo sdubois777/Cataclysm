@@ -18025,6 +18025,167 @@ void ACataclysmDungeonGameMode::NoteDeathForStarvationCurse(
 	}
 }
 
+/**
+ * Pins the first direction, in degrees, Phylactery tries when it moves the player it revived. Negative draws it at
+ * random. For tests.
+ */
+static TAutoConsoleVariable<float> CVarPhylacteryDegrees(
+	TEXT("Cataclysm.PhylacteryDegrees"), -1.0f,
+	TEXT("Pins the first direction, in degrees, Phylactery moves a revived player in. Negative draws it at random."),
+	ECVF_Default);
+
+bool ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery(ACataclysmPlayerCharacter* Player)
+{
+	// ONCE PER DUNGEON: a figure kept means this dungeon's revival is spent.
+	if (!IsValid(Player) || PhylacteryMaximumsLessPercent > 0.0f)
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent());
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	const float LessPercent = AbilitySystem->StatForSkill(
+		FName(UCataclysmAbilitySystemComponent::PhylacteryStat), FGameplayTagContainer(), 0.0f);
+	if (LessPercent <= 0.0f || !AbilitySystem->FervourBarIsFull())
+	{
+		return false;
+	}
+
+	using Vital = UCataclysmVitalAttributeSet;
+	// ONE POINT OF HEALTH FIRST, so the refresh below, which writes the maxima and clamps the pools to them, never
+	// writes health at nought and so never begins this death again.
+	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1.0f);
+
+	// THE HALVING, KEPT FOR THE DUNGEON AND WRITTEN AT ONCE, through the floor's effects as every dungeon-long rule's is.
+	PhylacteryMaximumsLessPercent = LessPercent;
+	ApplyChangingFloorEffects(Player, AbilitySystem);
+
+	// EACH POOL FULL AT ITS NEW, HALVED MAXIMUM (ruled 2026-12-20): "revived" restores them; the halving is the price.
+	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+										   FMath::Max(1.0f, AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute())));
+	AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(),
+										   AbilitySystem->GetNumericAttribute(Vital::GetMaxEnergyShieldAttribute()));
+	AbilitySystem->SetNumericAttributeBase(Vital::GetManaAttribute(),
+										   AbilitySystem->GetNumericAttribute(Vital::GetMaxManaAttribute()));
+
+	const FVector Before = Player->GetActorLocation();
+	const bool bMoved = MovePhylacteryRevived(Player);
+	UE_LOG(LogCataclysm, Display,
+		   TEXT("PHYLACTERY: %s would have been killed at a full bar and was revived, %s; maximum health, energy shield "
+				"and mana are %.0f%% less for the rest of the dungeon (health %.0f, energy shield %.0f, mana %.0f)."),
+		   *GetNameSafe(Player),
+		   bMoved ? *FString::Printf(TEXT("moved %.1f m"), FVector::Dist2D(Before, Player->GetActorLocation()) / 100.0f)
+				  : TEXT("standing where it was, as no point could be found"),
+		   LessPercent, AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()),
+		   AbilitySystem->GetNumericAttribute(Vital::GetEnergyShieldAttribute()),
+		   AbilitySystem->GetNumericAttribute(Vital::GetManaAttribute()));
+	RefreshFloorModifierPanel();
+	return true;
+}
+
+bool ACataclysmDungeonGameMode::MovePhylacteryRevived(ACataclysmPlayerCharacter* Player) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsValid(Player))
+	{
+		return false;
+	}
+	const FVector From = Player->GetActorLocation();
+	const FRotator Facing = Player->GetActorRotation();
+	const float HalfHeight = Player->GetSimpleCollisionHalfHeight();
+	const float ReachCm = PhylacteryMoveMetres * 100.0f;
+	const float Pinned = CVarPhylacteryDegrees.GetValueOnAnyThread();
+	const float FirstDegrees = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 360.0f);
+
+	// THE EXACT POINT IN EACH DIRECTION, at the character's middle, as a teleport stands it.
+	TArray<FVector> Exact;
+	for (int32 Index = 0; Index < PhylacteryMoveDirections; ++Index)
+	{
+		const float Radians =
+			FMath::DegreesToRadians(FirstDegrees + 360.0f * static_cast<float>(Index) / PhylacteryMoveDirections);
+		Exact.Add(From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * ReachCm);
+	}
+
+	// FITTED TO THE CHARACTER'S COLLISION, and refused if fitting pushed it past the metres by more than the tolerance.
+	// Unswept and unchecked, as a teleport is, and the standing-still clock starts again, as for every instant move.
+	const auto MoveTo = [World, Player, &From, &Facing, ReachCm](const FVector& Standing)
+	{
+		FVector Fitted = Standing;
+		if (!World->FindTeleportSpot(Player, Fitted, Facing)
+			|| FVector::Dist2D(From, Fitted) > ReachCm + PhylacteryMoveExactToleranceCm
+			|| !Player->TeleportTo(Fitted, Facing, /*bIsATest=*/false, /*bNoCheck=*/true))
+		{
+			return false;
+		}
+		if (UCataclysmAbilitySystemComponent* AbilitySystem =
+				Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent()))
+		{
+			AbilitySystem->NoteRelocatedInstantly(Player->GetActorLocation() - From);
+		}
+		return true;
+	};
+
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	const ANavigationData* NavData =
+		Navigation ? Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
+
+	// WITH NO NAVIGATION, THE EXACT POINTS UNCHECKED BY IT, in order: a test world has none.
+	if (!NavData)
+	{
+		for (const FVector& Point : Exact)
+		{
+			if (MoveTo(Point))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	const FVector Feet(0.0f, 0.0f, HalfHeight);
+	const auto Reachable = [Navigation, NavData, Player, &From, &Feet](const FVector& OnTheGround)
+	{
+		return Navigation->TestPathSync(FPathFindingQuery(Player, *NavData, From - Feet, OnTheGround));
+	};
+
+	// FIRST, A REACHABLE POINT EXACTLY THAT FAR: the navigation point nearest the exact point, within the tolerance.
+	for (const FVector& Point : Exact)
+	{
+		FNavLocation OnMesh;
+		if (Navigation->ProjectPointToNavigation(
+				Point - Feet, OnMesh, FVector(PhylacteryMoveExactToleranceCm, PhylacteryMoveExactToleranceCm, 250.0f))
+			&& FVector::Dist2D(OnMesh.Location, Point) <= PhylacteryMoveExactToleranceCm && Reachable(OnMesh.Location)
+			&& MoveTo(OnMesh.Location + Feet))
+		{
+			return true;
+		}
+	}
+
+	// THEN THE REACHABLE POINT WITHIN THE METRES NEAREST ONE OF THE EXACT POINTS, nearest first.
+	TArray<TPair<float, FVector>> Nearer;
+	for (const FVector& Point : Exact)
+	{
+		FNavLocation OnMesh;
+		if (Navigation->ProjectPointToNavigation(Point - Feet, OnMesh, FVector(ReachCm, ReachCm, 250.0f))
+			&& FVector::Dist2D(From, OnMesh.Location) <= ReachCm && Reachable(OnMesh.Location))
+		{
+			Nearer.Emplace(FVector::Dist2D(OnMesh.Location, Point), OnMesh.Location + Feet);
+		}
+	}
+	Nearer.Sort([](const TPair<float, FVector>& A, const TPair<float, FVector>& B) { return A.Key < B.Key; });
+	for (const TPair<float, FVector>& Candidate : Nearer)
+	{
+		if (MoveTo(Candidate.Value))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmDungeonGameMode::FeedTheFinalBoss(ACataclysmEnemyCharacter* Boss)
 {
 	if (!IsValid(Boss))
@@ -19111,6 +19272,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 	Walk.BloodDebtPaid = BloodDebtPaid;
 	Walk.BloodPriceStacks = BloodPriceStacks;
 	Walk.InfernalBeaconStacks = InfernalBeaconStacks;
+	Walk.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
 	Walk.AbyssalRiftSuccesses = AbyssalRiftSuccesses;
 	Walk.RawSewageStacks = RawSewageStacks;
 	Walk.PestilentBeaconsLeftStanding = PestilentBeaconsLeftStanding;
@@ -19220,6 +19382,7 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	BloodDebtPaid = Walk.BloodDebtPaid;
 	BloodPriceStacks = Walk.BloodPriceStacks;
 	InfernalBeaconStacks = Walk.InfernalBeaconStacks;
+	PhylacteryMaximumsLessPercent = FMath::Max(0.0f, Walk.PhylacteryMaximumsLessPercent);
 	AbyssalRiftSuccesses = Walk.AbyssalRiftSuccesses;
 	RawSewageStacks = Walk.RawSewageStacks;
 	PestilentBeaconsLeftStanding = Walk.PestilentBeaconsLeftStanding;
@@ -20840,6 +21003,8 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	// AND BLOOD PRICE: the bleed lasts until the dungeon is left. The next beat takes the keyword off. #1820, #41.
 	BloodPriceStacks = 0;
 	BloodPriceSecondsSinceBleed = 0.0f;
+	// AND PHYLACTERY'S HALVING, AND WITH IT THE DUNGEON'S SPENT REVIVAL: the next dungeon has its own.
+	PhylacteryMaximumsLessPercent = 0.0f;
 
 	// THE RUN IS OVER, AND WHAT THE PLAYER COMMANDED ENDS WITH IT. Issue
 	// #1202, ruled 2026-09-30. Their Fervour reserves go with them, because
@@ -20897,10 +21062,13 @@ bool ACataclysmDungeonGameMode::ApplyFloorRulesTo(
 	{
 		AbilitySystem->SetEmpireTreeStatModifiers(EmpireTreeStatModifiersHere());
 	}
-	return UCataclysmDungeonModifierEffects::ApplyToCharacter(
-		UCataclysmDungeonModifierEffects::PlayerEffectsFor(
-			FloorBrief.Modifiers, FloorBrief.FloorNumber, FloorBrief.RuleOfChaosChange, EdictStrengthHere()),
-		AbilitySystem, Equipment);
+	//
+	// AND PHYLACTERY'S HALVING, which is the dungeon's and not the floor's, so a floor's start does not drop it for
+	// the beat between this write and the next `ApplyChangingFloorEffects`. The Soul Collector tree's slice 8a.
+	FCataclysmPlayerFloorEffects Effects = UCataclysmDungeonModifierEffects::PlayerEffectsFor(
+		FloorBrief.Modifiers, FloorBrief.FloorNumber, FloorBrief.RuleOfChaosChange, EdictStrengthHere());
+	Effects.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
+	return UCataclysmDungeonModifierEffects::ApplyToCharacter(Effects, AbilitySystem, Equipment);
 }
 
 void ACataclysmDungeonGameMode::StepInfernalRain(
@@ -23404,6 +23572,9 @@ void ACataclysmDungeonGameMode::ApplyChangingFloorEffects(
 			WastingSicknessStacksApplied);
 	Effects.SicknessMaxHealthLessPercent = SicknessLess;
 	Effects.SicknessMaxManaLessPercent = SicknessLess;
+
+	// PHYLACTERY'S HALVING, from the revival to the dungeon's end. The Soul Collector tree's slice 8a.
+	Effects.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
 
 	// AND WHAT A TENTACLE'S GRAB IS TAKING. Issues #1786 and #41. Read
 	// unconditionally like the rest: a floor without that row never grabs, and

@@ -1,0 +1,422 @@
+// Copyright Stephen Dubois. All Rights Reserved.
+
+#include "Misc/AutomationTest.h"
+
+#if WITH_AUTOMATION_TESTS
+
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
+#include "AbilitySystem/CataclysmTeams.h"
+#include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmPassiveTree.h"
+#include "Character/CataclysmPlayerCharacter.h"
+#include "Data/CataclysmDataRows.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Items/CataclysmEquipmentComponent.h"
+#include "Player/CataclysmPlayerState.h"
+#include "Save/CataclysmSaveRecords.h"
+#include "Tests/CataclysmTestWorld.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/ScopeExit.h"
+
+/**
+ * The Soul Collector tree's slice 8a (2026-12-20): the Third Vow's first option, Phylactery, from the owner's file of
+ * 2026-12-19: "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random
+ * direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once
+ * per dungeon (owner answer 5). It replaces slice C3c's Phylactery, which spent all the Fervour held to save a blow
+ * once every 60 seconds; that save and its two tests in `Cataclysm.FervourPaid.` were deleted.
+ *
+ * RULED 2026-12-20: each pool full at its new maximum (J1); every death, hits and ticks, decided where every death
+ * begins (J2 A); exactly 6 m in up to 8 directions, then the nearest reachable point within 6 m, then where it stands
+ * (J3 A); nothing outside a dungeon (J4); no Fervour spent.
+ *
+ * THE RIG. A possessed player, as the game makes one, with a full bar of 100 Fervour, a dungeon game mode in the world
+ * (the death point finds it by walking the level, as `ACataclysmPlayerCharacter::Revive` does, because a test world
+ * has no authority game mode), and a creature to strike. A blow of 100000 is a direct one, which can be neither
+ * evaded nor critical, so it kills whatever the class's pools are. The stat is granted flat, as the exemption probes
+ * grant theirs; the last test reads the real row, which the workbook step writes.
+ */
+namespace CataclysmThirdVowTest
+{
+	using Vital = UCataclysmVitalAttributeSet;
+	using FResource = UCataclysmClassResourceAttributeSet;
+
+	/** More than any pool the class can have: a blow of this much kills. */
+	constexpr float ThirdVowKillingBlow = 100000.0f;
+
+	/** The percent the real row and these grants take off the three maxima. */
+	constexpr float ThirdVowLessPercent = 50.0f;
+
+	/** A possessed player, its Fervour bar, and a creature to strike it. */
+	struct FThirdVowRig
+	{
+		explicit FThirdVowRig(UWorld* World)
+		{
+			State = World->SpawnActor<ACataclysmPlayerState>();
+			Controller = World->SpawnActor<APlayerController>();
+			Player = World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+			Dungeon = World->SpawnActor<ACataclysmDungeonGameMode>();
+			Killer = World->SpawnActor<ACataclysmEnemyCharacter>(FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+			if (!State || !Controller || !Player || !Dungeon || !Killer)
+			{
+				return;
+			}
+			Controller->SetPlayerState(State);
+			Controller->Possess(Player);
+			System = State->GetCataclysmAbilitySystemComponent();
+			Killer->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+			Killer->SetHealth(1000.0f);
+		}
+
+		bool IsUsable() const { return Player && Dungeon && Killer && System && Player->GetEquipment(); }
+
+		/** The stats worked out as a floor's start works them out, with this dungeon's effects. */
+		void WorkOutStats() const { Dungeon->ApplyFloorRulesTo(System, Player->GetEquipment()); }
+
+		/** Fervour held, out of a bar of 100. After `WorkOutStats`, which may write the maximum. */
+		void HoldFervour(float Held) const
+		{
+			System->SetNumericAttributeBase(FResource::GetMaxClassResourceAttribute(), 100.0f);
+			System->SetNumericAttributeBase(FResource::GetClassResourceAttribute(), Held);
+		}
+
+		/** Phylactery at its real figure, flat. Replaces the stat line, so after `WorkOutStats`. */
+		void HoldPhylactery() const
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
+			Flat.Value = ThirdVowLessPercent;
+			TMap<FName, FCataclysmStatInputs> Inputs;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmAbilitySystemComponent::PhylacteryStat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Flat};
+			System->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		void Strike() const { UCataclysmSkillEffects::ApplyDirectDamage(Killer, Player, ThirdVowKillingBlow); }
+
+		void Tick() const
+		{
+			FCataclysmHitDelivery AsATick;
+			AsATick.bIsDamageOverTime = true;
+			UCataclysmSkillEffects::ApplyDirectDamage(Killer, Player, ThirdVowKillingBlow, AsATick);
+		}
+
+		float Read(const FGameplayAttribute& Attribute) const { return System->GetNumericAttribute(Attribute); }
+		bool IsDead() const { return UCataclysmSkillEffects::IsDead(Player); }
+
+		ACataclysmPlayerState* State = nullptr;
+		APlayerController* Controller = nullptr;
+		ACataclysmPlayerCharacter* Player = nullptr;
+		ACataclysmDungeonGameMode* Dungeon = nullptr;
+		ACataclysmEnemyCharacter* Killer = nullptr;
+		UCataclysmAbilitySystemComponent* System = nullptr;
+	};
+
+	/** Pins the first direction Phylactery tries, until it goes out of scope. */
+	struct FThirdVowPinnedDirection
+	{
+		explicit FThirdVowPinnedDirection(float Degrees)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.PhylacteryDegrees")))
+		{
+			if (Variable)
+			{
+				Was = Variable->GetFloat();
+				Variable->Set(Degrees, ECVF_SetByConsole);
+			}
+		}
+		~FThirdVowPinnedDirection()
+		{
+			if (Variable)
+			{
+				Variable->Set(Was, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+		float Was = -1.0f;
+	};
+}
+
+#define CATACLYSM_THIRD_VOW_TEST(TestClass, TestName) \
+	IMPLEMENT_SIMPLE_AUTOMATION_TEST(TestClass, TestName, \
+		EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter) \
+	bool TestClass::RunTest(const FString& Parameters)
+
+/**
+ * A killing blow at a full bar is answered and the player lives, with no Fervour spent. THE CONTROL: the same blow at
+ * one Fervour below full kills, in its own world so nothing carries over.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowFullBarTest,
+	"Cataclysm.ThirdVow.PhylacteryRevivesAKillingBlowOnlyAtAFullBar")
+{
+	using namespace CataclysmThirdVowTest;
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FThirdVowRig Short(World);
+		if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Short.IsUsable()))
+		{
+			return false;
+		}
+		Short.WorkOutStats();
+		Short.HoldFervour(99.0f);
+		Short.HoldPhylactery();
+		TestFalse(TEXT("control set-up: at 99 of 100 the bar is not full"), Short.System->FervourBarIsFull());
+		Short.Strike();
+		TestTrue(TEXT("control: one below a full bar, the blow kills"), Short.IsDead());
+		TestEqual(TEXT("control: and nothing was kept"), Short.Dungeon->PhylacteryMaximumsLessPercentNow(), 0.0f);
+	}
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Full(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Full.IsUsable()))
+	{
+		return false;
+	}
+	Full.WorkOutStats();
+	Full.HoldFervour(100.0f);
+	Full.HoldPhylactery();
+	TestTrue(TEXT("set-up: the bar is full"), Full.System->FervourBarIsFull());
+	Full.Strike();
+	TestFalse(TEXT("at a full bar the blow does not kill"), Full.IsDead());
+	TestTrue(TEXT("and the player has health"), Full.Read(Vital::GetHealthAttribute()) > 0.0f);
+	TestEqual(TEXT("and the dungeon keeps the halving"), Full.Dungeon->PhylacteryMaximumsLessPercentNow(),
+			  ThirdVowLessPercent, 0.001f);
+	TestEqual(TEXT("and no Fervour was spent"), Full.Read(FResource::GetClassResourceAttribute()), 100.0f, 0.001f);
+	return true;
+}
+
+/**
+ * Once per dungeon. THE CONTROL IS THE FIRST BLOW, which is answered; the second, at a full bar again, kills.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowOnceTest,
+	"Cataclysm.ThirdVow.ASecondKillingBlowInTheSameDungeonKills")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	Rig.WorkOutStats();
+	Rig.HoldFervour(100.0f);
+	Rig.HoldPhylactery();
+	Rig.Strike();
+	TestFalse(TEXT("control: the first blow is answered"), Rig.IsDead());
+
+	Rig.HoldFervour(100.0f);
+	Rig.HoldPhylactery();
+	TestTrue(TEXT("set-up: the bar is full again and the stat still held"), Rig.System->FervourBarIsFull());
+	Rig.Strike();
+	TestTrue(TEXT("the second blow in the same dungeon kills"), Rig.IsDead());
+	return true;
+}
+
+/**
+ * The three maxima are halved and each pool is full at its new maximum (J1); a floor's start keeps the halving, and
+ * leaving the dungeon gives the maxima back. THE CONTROL is the maxima worked out before the revival, the same way.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowMaximumsTest,
+	"Cataclysm.ThirdVow.TheMaximumsAreHalvedForTheRestOfTheDungeonAndWholeAfterIt")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	Rig.WorkOutStats();
+	const float WholeHealth = Rig.Read(Vital::GetMaxHealthAttribute());
+	const float WholeShield = Rig.Read(Vital::GetMaxEnergyShieldAttribute());
+	const float WholeMana = Rig.Read(Vital::GetMaxManaAttribute());
+	if (!TestTrue(TEXT("set-up: the player has maximum health and mana to halve"), WholeHealth > 0.0f && WholeMana > 0.0f))
+	{
+		return false;
+	}
+	Rig.HoldFervour(100.0f);
+	Rig.HoldPhylactery();
+	Rig.Strike();
+	if (!TestFalse(TEXT("set-up: the blow was answered"), Rig.IsDead()))
+	{
+		return false;
+	}
+
+	const float Share = 1.0f - ThirdVowLessPercent / 100.0f;
+	TestEqual(TEXT("maximum health is half"), Rig.Read(Vital::GetMaxHealthAttribute()), WholeHealth * Share, 0.01f);
+	TestEqual(TEXT("maximum energy shield is half"), Rig.Read(Vital::GetMaxEnergyShieldAttribute()),
+			  WholeShield * Share, 0.01f);
+	TestEqual(TEXT("maximum mana is half"), Rig.Read(Vital::GetMaxManaAttribute()), WholeMana * Share, 0.01f);
+	TestEqual(TEXT("health is full at the new maximum"), Rig.Read(Vital::GetHealthAttribute()),
+			  Rig.Read(Vital::GetMaxHealthAttribute()), 0.01f);
+	TestEqual(TEXT("energy shield is full at the new maximum"), Rig.Read(Vital::GetEnergyShieldAttribute()),
+			  Rig.Read(Vital::GetMaxEnergyShieldAttribute()), 0.01f);
+	TestEqual(TEXT("mana is full at the new maximum"), Rig.Read(Vital::GetManaAttribute()),
+			  Rig.Read(Vital::GetMaxManaAttribute()), 0.01f);
+
+	Rig.WorkOutStats();
+	TestEqual(TEXT("the next floor's start keeps maximum health half"), Rig.Read(Vital::GetMaxHealthAttribute()),
+			  WholeHealth * Share, 0.01f);
+
+	Rig.Dungeon->LeaveEmpireDungeon();
+	TestEqual(TEXT("leaving the dungeon clears the halving"), Rig.Dungeon->PhylacteryMaximumsLessPercentNow(), 0.0f);
+	Rig.WorkOutStats();
+	TestEqual(TEXT("and the next dungeon's maximum health is whole"), Rig.Read(Vital::GetMaxHealthAttribute()),
+			  WholeHealth, 0.01f);
+	return true;
+}
+
+/**
+ * A damage over time tick that would kill is answered too (J2 A): "if you would be killed" names no kind of damage,
+ * where the five hit-only saves say "a single hit". THE CONTROL: the same tick one below a full bar kills.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowTickTest,
+	"Cataclysm.ThirdVow.ATickThatWouldKillIsAnsweredLikeAHit")
+{
+	using namespace CataclysmThirdVowTest;
+	for (const float Held : {99.0f, 100.0f})
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("a world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(false); };
+		const FThirdVowRig Rig(World);
+		if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+		{
+			return false;
+		}
+		Rig.WorkOutStats();
+		Rig.HoldFervour(Held);
+		Rig.HoldPhylactery();
+		Rig.Tick();
+		if (Held < 100.0f)
+		{
+			TestTrue(TEXT("control: one below a full bar, the tick kills"), Rig.IsDead());
+		}
+		else
+		{
+			TestFalse(TEXT("at a full bar the tick does not kill"), Rig.IsDead());
+			TestEqual(TEXT("and the dungeon keeps the halving"), Rig.Dungeon->PhylacteryMaximumsLessPercentNow(),
+					  ThirdVowLessPercent, 0.001f);
+		}
+	}
+	return true;
+}
+
+/**
+ * The revived player stands 6 metres from where it fell (J3 A): with the first direction pinned and no navigation in
+ * a test world, the exact point in that direction. And a save keeps the halving: the walk carries it, and a dungeon
+ * that restores the walk has it. THE CONTROL: a dungeon nobody was revived in saves nought.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowMoveAndSaveTest,
+	"Cataclysm.ThirdVow.TheRevivedPlayerStandsSixMetresAwayAndASaveKeepsTheHalving")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowPinnedDirection Pinned(90.0f);
+	if (!TestNotNull(TEXT("set-up: Cataclysm.PhylacteryDegrees exists"), Pinned.Variable))
+	{
+		return false;
+	}
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a dungeon nobody was revived in saves nought"),
+			  Rig.Dungeon->WalkStateNow().PhylacteryMaximumsLessPercent, 0.0f);
+	Rig.WorkOutStats();
+	Rig.HoldFervour(100.0f);
+	Rig.HoldPhylactery();
+	const FVector Fell = Rig.Player->GetActorLocation();
+	Rig.Strike();
+	if (!TestFalse(TEXT("set-up: the blow was answered"), Rig.IsDead()))
+	{
+		return false;
+	}
+	const FVector Stands = Rig.Player->GetActorLocation();
+	TestEqual(TEXT("the player stands 6 metres from where it fell"), FVector::Dist2D(Fell, Stands),
+			  ACataclysmDungeonGameMode::PhylacteryMoveMetres * 100.0f, 1.0f);
+	TestEqual(TEXT("in the pinned direction, 90 degrees: along Y"), Stands.Y - Fell.Y,
+			  ACataclysmDungeonGameMode::PhylacteryMoveMetres * 100.0f, 1.0f);
+
+	const FCataclysmSavedWalk Walk = Rig.Dungeon->WalkStateNow();
+	TestEqual(TEXT("the walk saves the halving"), Walk.PhylacteryMaximumsLessPercent, ThirdVowLessPercent, 0.001f);
+	ACataclysmDungeonGameMode* Loaded = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (TestNotNull(TEXT("set-up: a second dungeon game mode, as after a load"), Loaded))
+	{
+		Loaded->RestoreWalkState(Walk);
+		TestEqual(TEXT("and a load restores it"), Loaded->PhylacteryMaximumsLessPercentNow(), ThirdVowLessPercent,
+				  0.001f);
+	}
+	return true;
+}
+
+/**
+ * The real row: the Third Vow's first option is one row of `revive_at_full_fervour_maximums_less_percent` at 50.
+ * PASSES AFTER THE WORKBOOK STEP, which writes it in place of slice C3c's `fervour_lethal_save_every_seconds` 60.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowRowTest,
+	"Cataclysm.ThirdVow.PhylacterysRowIsTheThirdVowsFirstOptionAtFifty")
+{
+	using namespace CataclysmThirdVowTest;
+	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
+	if (!TestNotNull(TEXT("set-up: the passive effects table"), Effects))
+	{
+		return false;
+	}
+	int32 Found = 0;
+	int32 OptionOne = 0;
+	for (const FCataclysmPassiveEffectRow* Row :
+		 UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("SoulCollector_capstone_100"))))
+	{
+		OptionOne += Row->Option == 1 ? 1 : 0;
+		if (Row->Stat == FString(UCataclysmAbilitySystemComponent::PhylacteryStat))
+		{
+			++Found;
+			TestEqual(TEXT("Phylactery is the first option"), Row->Option, 1);
+			TestEqual(TEXT("at 50"), Row->ValuePerPoint, ThirdVowLessPercent, 0.001f);
+		}
+		TestFalse(TEXT("the old save's row is gone"), Row->Stat == FString(TEXT("fervour_lethal_save_every_seconds")));
+	}
+	TestEqual(TEXT("Phylactery has one row"), Found, 1);
+	TestEqual(TEXT("and it is the first option's only row"), OptionOne, 1);
+	return true;
+}
+
+#undef CATACLYSM_THIRD_VOW_TEST
+
+#endif // WITH_AUTOMATION_TESTS

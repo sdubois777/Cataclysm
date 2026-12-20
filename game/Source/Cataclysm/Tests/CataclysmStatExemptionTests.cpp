@@ -86,6 +86,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CataclysmPlayerState.h"
@@ -18593,14 +18594,16 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `fervour_lethal_save_every_seconds`, read by `UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour`, which
-	 * the vital attribute set asks of a blow that would empty health: Phylactery, the Death trees' slice C3c. ONE FIGHTER,
-	 * given a Fervour pool holding 60. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: no save is ready.
-	 * Granted at a flat 60, one is.
+	 * `revive_at_full_fervour_maximums_less_percent`, read by `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`,
+	 * which the vital attribute set asks when a player's health reaches nought: Phylactery, the Soul Collector tree's
+	 * slice 8a (2026-12-20), replacing slice C3c's `fervour_lethal_save_every_seconds`. ONE POSSESSED PLAYER with a full
+	 * Fervour bar, and a dungeon game mode. THE CONTROL IS THE SAME PLAYER BEFORE THE STAT IS GRANTED: no revival.
+	 * Granted at a flat 50, it is revived.
 	 *
-	 * WHAT THIS DOES NOT REACH. The blow saved, the health left and the wait: `Cataclysm.FervourPaid.`.
+	 * WHAT THIS DOES NOT REACH. The death answered, the halved maxima, the move and once per dungeon:
+	 * `Cataclysm.ThirdVow.`.
 	 */
-	void ProbeFervourLethalSave(FAutomationTestBase& Test)
+	void ProbePhylactery(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -18609,17 +18612,31 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
-		Fighter.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
-		Fighter.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 60.0f);
-		Test.TestFalse(TEXT("control: with no fervour_lethal_save_every_seconds no save is ready"),
-					   Fighter.AbilitySystem->MaySaveLethalBlowWithFervour());
-		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-		Test.TestTrue(TEXT("with it at 60 one is, so MaySaveLethalBlowWithFervour really reads it"),
-					  Fighter.AbilitySystem->MaySaveLethalBlowWithFervour());
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Player =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		ACataclysmDungeonGameMode* Dungeon = World->SpawnActor<ACataclysmDungeonGameMode>();
+		if (!Test.TestTrue(TEXT("set-up: a player, its state, a controller and a dungeon"),
+						   State && Controller && Player && Dungeon))
+		{
+			return;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(Player);
+		UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+		if (!Test.TestNotNull(TEXT("set-up: the player's ability system"), System))
+		{
+			return;
+		}
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		Test.TestTrue(TEXT("set-up: the bar is full"), System->FervourBarIsFull());
+		Test.TestFalse(TEXT("control: with no revive_at_full_fervour_maximums_less_percent there is no revival"),
+					   Dungeon->RevivePlayerThroughPhylactery(Player));
+		GrantFlat(Player, UCataclysmAbilitySystemComponent::PhylacteryStat, 50.0f);
+		Test.TestTrue(TEXT("with it at 50 the player is revived, so RevivePlayerThroughPhylactery really reads it"),
+					  Dungeon->RevivePlayerThroughPhylactery(Player));
 	}
 
 	/**
@@ -23081,7 +23098,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("fervour_spent_returned_percent"), &ProbeFervourSpentReturned},
 			{TEXT("fervour_spent_regained_chance_percent"), &ProbeFervourSpentRegainedChance},
 			{TEXT("wear_modifiers_above_fervour_points"), &ProbeWearModifiersAboveFervour},
-			{TEXT("fervour_lethal_save_every_seconds"), &ProbeFervourLethalSave},
+			{TEXT("revive_at_full_fervour_maximums_less_percent"), &ProbePhylactery},
 			{TEXT("movement_on_cooldown_fervour_cost"), &ProbeMovementOnCooldownFervourCost},
 			{TEXT("fervour_threshold_reduction_percent"), &ProbeFervourThresholdReductionPercent},
 			{TEXT("health_restored_on_kill_of_current_percent"), &ProbeHealthRestoredOnKillOfCurrent},

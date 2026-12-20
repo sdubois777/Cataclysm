@@ -5623,15 +5623,15 @@ public:
 	float FervourWaitingToReturn() const;
 
 	/**
-	 * The stat holding the seconds between two lethal blows that Fervour saves: Phylactery, "A blow that would kill
-	 * you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every
-	 * 60 seconds." The Death trees' slice C3c (2026-11-25). Above nought means the save is held. No gameplay attribute
-	 * and no base.
+	 * The stat holding Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While
+	 * at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your
+	 * maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. ITS
+	 * VALUE IS THE PERCENT TAKEN OFF THE THREE MAXIMA, 50, and above nought means it is held. Read by
+	 * `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`. It replaces the Death trees' slice C3c save
+	 * (`fervour_lethal_save_every_seconds`: spend all Fervour, at least 50, once every 60 seconds), deleted here. No
+	 * gameplay attribute and no base.
 	 */
-	static const TCHAR* FervourLethalSaveEverySecondsStat;
-
-	/** The least Fervour Phylactery's save needs held: "(at least 50)". */
-	static constexpr float FervourLethalSaveLeast = 50.0f;
+	static const TCHAR* PhylacteryStat;
 
 	/**
 	 * The stat holding how much less Fervour every Fervour threshold needs, in per cent of its figure: Generous Count,
@@ -5743,20 +5743,6 @@ public:
 	 * conditions themselves are being filled, which could not ask them without asking itself. Nought with no line.
 	 */
 	float StatWithNoReading(FName Stat) const;
-
-	/**
-	 * Whether a lethal blow is saved by spending Fervour now: the stat is held, its seconds have passed since the last
-	 * such save, and at least `FervourLethalSaveLeast` is held.
-	 */
-	bool MaySaveLethalBlowWithFervour() const;
-
-	/**
-	 * Take every Fervour held for Phylactery's save and start its wait, when `MaySaveLethalBlowWithFervour`; returns
-	 * what was taken, nought when nothing was. RAISES NOTHING: the caller sets health and then calls
-	 * `NoteFervourSpent`, so a row healing on the spend heals on top of the health the save leaves rather than being
-	 * written over by it. `UCataclysmVitalAttributeSet` is the caller.
-	 */
-	float TakeFervourForLethalSave();
 
 	/**
 	 * Whether the decay after the last kill is still held off: true until the time the last kill's grace ran to, and
@@ -8412,9 +8398,6 @@ protected:
 
 	/** What Frenzy's drain has taken toward the next `frenzy_drained`. The War trees' engine slice E2. */
 	float FrenzyDrainedTowardAnEvent = 0.0f;
-
-	/** When Phylactery's save may next be made, in world seconds. Negative means now. */
-	float FervourLethalSaveNextAllowedSeconds = -1.0f;
 
 	/**
 	 * The thresholds reached at the last `FervourThresholdStep`, as `FCataclysmStatConditions::FervourThresholdsReached`

@@ -1978,16 +1978,19 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmCommand::HoldReserve with the making skill's tags. No gameplay attribute and no base.
 		TEXT("reserved_fervour_spent_percent"),
 		// The Death trees' slice C3c: Cinders Kept's share of a spend returned later, read by
-		// UCataclysmAbilitySystemComponent::NoteFervourSpent; Phylactery's seconds between two saves, read by
-		// MaySaveLethalBlowWithFervour; and Borrowed Step's Fervour for a movement skill on cooldown, read by
-		// UCataclysmGameplayAbility::FervourToUseOnCooldown, whose second row is negative. No attribute and no base.
+		// UCataclysmAbilitySystemComponent::NoteFervourSpent; and Borrowed Step's Fervour for a movement skill on
+		// cooldown, read by UCataclysmGameplayAbility::FervourToUseOnCooldown, whose second row is negative. No attribute
+		// and no base.
 		TEXT("fervour_spent_returned_percent"),
 		// The Soul Collector tree's slice 3 (2026-12-20): Unspent's chance to regain a whole spend, read by
 		// UCataclysmAbilitySystemComponent::NoteFervourSpent, and Wearer of the Dead's Fervour gate, read by
 		// UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers. No attribute and no base.
 		TEXT("fervour_spent_regained_chance_percent"),
 		TEXT("wear_modifiers_above_fervour_points"),
-		TEXT("fervour_lethal_save_every_seconds"),
+		// The Soul Collector tree's slice 8a (2026-12-20): Phylactery's percent off the three maxima after its revival,
+		// read by ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery. It replaces slice C3c's
+		// fervour_lethal_save_every_seconds, deleted with that save. No attribute and no base.
+		TEXT("revive_at_full_fervour_maximums_less_percent"),
 		TEXT("movement_on_cooldown_fervour_cost"),
 		// The Death trees' slice C3d: Generous Count's reduction of every Fervour threshold, read with no reading while
 		// the conditions are filled, a share of each figure since the Soul Collector tree's slice 4; and the fourth vow's
