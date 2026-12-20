@@ -315,7 +315,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSecondVowUnspentCindersTest,
  * As ruled on 2026-12-20: a spend Unspent regains cost nothing, so Cinders Kept returns nothing of it. Cinders Kept at its
  * full six points (the real rows' 30) and Unspent's real 15, from a pool of 80, the roll pinned at 14: a spend of 20
  * leaves the pool at 80, what it was before the spend; nothing waits to return; and 4.1 seconds later the pool is still
- * 80. THE CONTROL: the roll pinned at 15, the same spend is not regained, leaves 60, and Cinders Kept's 6 wait to return.
+ * 80. THE CONTROL: the same spend with Cinders Kept alone, Unspent not granted, leaves 60 and Cinders Kept's 6 wait to
+ * return. NOT A ROLL OF 15: that half would also fail when Unspent's chance is ignored, and this test is the guard on
+ * Cinders Kept's exclusion alone, which `Cataclysm.SecondVow.UnspentRegains...` does not reach.
  */
 bool FCataclysmSecondVowUnspentCindersTest::RunTest(const FString&)
 {
@@ -335,9 +337,19 @@ bool FCataclysmSecondVowUnspentCindersTest::RunTest(const FString&)
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FSpender Spender(World);
+
+	{
+		const FPinnedChanceRoll Pin(14.0f);
+		Spender.GrantEach({{UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat, Returned}});
+		Spender.SetFervour(80.0f);
+		Spender.Spend(20.0f);
+		TestEqual(TEXT("control: with Cinders Kept alone a spend of 20 leaves 60"), Spender.Fervour(), 60.0f, 0.001f);
+		TestEqual(TEXT("control: and its 6 wait to return"), Spender.AbilitySystem->FervourWaitingToReturn(), 6.0f,
+				  0.001f);
+		Spender.AbilitySystem->ClearWhatDeathEnds();
+	}
 	Spender.GrantEach({{UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat, Returned},
 					   {UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat, Chance}});
-
 	{
 		const FPinnedChanceRoll Pin(14.0f);
 		Spender.SetFervour(80.0f);
@@ -347,14 +359,6 @@ bool FCataclysmSecondVowUnspentCindersTest::RunTest(const FString&)
 		RunClock(World, 4.1f);
 		Spender.AbilitySystem->ReturnFervourDue();
 		TestEqual(TEXT("4.1 seconds later the pool is still 80"), Spender.Fervour(), 80.0f, 0.001f);
-	}
-	{
-		const FPinnedChanceRoll Pin(15.0f);
-		Spender.SetFervour(80.0f);
-		Spender.Spend(20.0f);
-		TestEqual(TEXT("control: a spend not regained leaves 60"), Spender.Fervour(), 60.0f, 0.001f);
-		TestEqual(TEXT("control: and Cinders Kept's 6 wait to return"), Spender.AbilitySystem->FervourWaitingToReturn(),
-				  6.0f, 0.001f);
 	}
 	return true;
 }
