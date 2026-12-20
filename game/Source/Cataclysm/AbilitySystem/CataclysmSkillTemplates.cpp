@@ -88,6 +88,7 @@
 #include "AbilitySystem/CataclysmTaunt.h"
 // For drawing the area a self buff's taunt searched, Warcry's cone or circle (WAR-HAM-P-2, 2026-12-12).
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
+#include "AbilitySystem/CataclysmElementVisuals.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -280,6 +281,18 @@ void UCataclysmStrikeSkill::ActivateAbility(
 	{
 		FixedStrikePoint = AimedPointWithin(AtAimCm);
 		bStrikesAtAFixedPoint = true;
+	}
+
+	// A ROW THAT LEAVES THE SPIN AS A STORM WHERE IT IS CAST FIXES THAT POINT NOW, AT THE PRESS (Whirlwind of Steel's
+	// skill enchantment, WAR-WHP-U-6, approved by the coordinating session 2026-12-19). A spin only, and not a free start
+	// given its own origin, which keeps that origin. See `StrikeSpinLeftWhereCastStat`.
+	bLeftAsAStormThisUse = false;
+	bStormLetItsUserGo = false;
+	if (Params.Duration > 0.0f && Params.Interval > 0.0f && !bFreeRepeatHasOrigin && SpinIsLeftWhereCast())
+	{
+		FixedStrikePoint = CastOrigin();
+		bStrikesAtAFixedPoint = true;
+		bLeftAsAStormThisUse = true;
 	}
 
 	// A ROW THAT RECALLS THE THROWN AXE DOES IT NOW, AT THE PRESS (Sundering Arc's skill enchantment, WAR-GAX-H-1, approved
@@ -501,6 +514,13 @@ void UCataclysmStrikeSkill::ActivateAbility(
 		World->GetTimerManager().SetTimer(
 			FinishTimer, this, &UCataclysmStrikeSkill::Finish,
 			Params.Duration, /*bLoop=*/false);
+
+		// AND A SPIN LEFT AS A STORM LETS ITS USER GO NOW, ITS FIRST SWING LANDED (WAR-WHP-U-6): the rest of the spin
+		// strikes from where it was cast while the user acts freely. See `StrikeSpinLeftWhereCastStat`.
+		if (bLeftAsAStormThisUse)
+		{
+			LetTheStormsUserGo();
+		}
 	});
 }
 
@@ -1077,6 +1097,34 @@ float UCataclysmStrikeSkill::FinalHitReachesStruckCm() const
 }
 
 const TCHAR* UCataclysmStrikeSkill::StrikeRecallsTheThrownAxeMetresStat = TEXT("strike_recalls_the_thrown_axe_metres");
+
+const TCHAR* UCataclysmStrikeSkill::StrikeSpinLeftWhereCastStat = TEXT("strike_spin_left_where_cast");
+
+bool UCataclysmStrikeSkill::SpinIsLeftWhereCast() const
+{
+	// ASKED WITH THE SKILL'S OWN TAGS: the row names Whirlwind of Steel's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo());
+	return Mine && Mine->StatForSkill(FName(StrikeSpinLeftWhereCastStat), SkillTags, 0.0f) > 0.0f;
+}
+
+void UCataclysmStrikeSkill::LetTheStormsUserGo()
+{
+	bStormLetItsUserGo = true;
+
+	// THE SKILL-USE SLOW, AS FAR AS THIS USE HOLDS IT: its swing's own time still runs out as any swing's does.
+	NoteTheActIsOver();
+
+	// AND THE OTHER SKILLS WAIT NO LONGER FOR THIS RUN. Only a player's press noted it (`CommitAndBegin`); for anybody
+	// else this removes nothing.
+	if (UCataclysmAbilitySystemComponent* User =
+			Cast<UCataclysmAbilitySystemComponent>(GetAbilitySystemComponentFromActorInfo()))
+	{
+		User->NoteSkillUseEnded(GetCurrentAbilitySpecHandle());
+	}
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' was left as a storm at (%.0f, %.0f), and let its user go."), *SkillName,
+		   FixedStrikePoint.X, FixedStrikePoint.Y);
+}
 
 float UCataclysmStrikeSkill::RecallsTheThrownAxeCm() const
 {
@@ -1859,8 +1907,9 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	const bool bDealtByMinion = FindTheMinionThatDealsIt(DealingMinion, MinionsTarget);
 	LastDealtBy = DealingMinion;
 	const FVector Apex = bDealtByMinion ? DealingMinion->GetActorLocation() : SwingApex();
-	const bool bToTheBodyEdge =
-		!bCentredOnAnEnemy && CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
+	// AND A STORM'S LASH IS NOT SWUNG FROM THE PLAYER'S BODY EITHER (WAR-WHP-U-6): it reaches each enemy's centre.
+	const bool bToTheBodyEdge = !bCentredOnAnEnemy && !bLeftAsAStormThisUse
+		&& CataclysmStrikeSkillReach::StrikesFromThePlayersOwnBody(Self, *this);
 	TArray<AActor*> Targets = ThisUseHitsAllWithinCm > 0.0f
 		? UCataclysmTargeting::FindEnemiesInSphere(
 			GetWorld(), Self, Apex, FMath::Max(ThisUseHitsAllWithinCm, SwingReachCm()))
@@ -3082,8 +3131,9 @@ bool UCataclysmStrikeSkill::CanBeInterruptedByAHit() const
 
 	// NOR A USE WHOSE RING IS ALREADY OUT (`StrikeRollsOutAsARingStat`, 2026-12-14), NOR ONE WHOSE WAVE IS
 	// (`StrikeWaveMetresStat`, 2026-12-14), NOR ONE WHOSE BOWLS ARE OPENING (`SlamOpensBowlsInALineStat`, 2026-12-19),
-	// NOR ONE HAULING ITS CATCH (`StrikeHaulsOneAtATimeSecondsStat`, 2026-12-19).
-	if (bRingTravelling || bWaveTravelling || bBowlsOpening || bHauling)
+	// NOR ONE HAULING ITS CATCH (`StrikeHaulsOneAtATimeSecondsStat`, 2026-12-19), NOR A SPIN LEFT AS A STORM ONCE IT HAS
+	// LET ITS USER GO (`StrikeSpinLeftWhereCastStat`, 2026-12-19).
+	if (bRingTravelling || bWaveTravelling || bBowlsOpening || bHauling || bStormLetItsUserGo)
 	{
 		return false;
 	}
@@ -6324,6 +6374,10 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	ClearCuts();
 	CutsTaken = 0;
 	ShotsCaught = 0;
+	// AND THE HITS IT HAS CHAINED (WAR-FST-U-1).
+	HitsChained = 0;
+	LastChainedAmount = 0.0f;
+	LastChainedOnto.Reset();
 	ShotsThrownBack.Reset();
 	// LENGTHENED BY `skill_duration` AND `buff_duration`, in one bucket. Issue
 	// #1833: "Buff effects you apply last 30%-60% longer" and "Your support
@@ -6371,6 +6425,14 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// skill that states only one of the two sources.
 	CountTheEnemiesAround();
 
+	// AND A ROW MAY PLANT THE BUFF AS A BANNER WHERE IT IS CAST, decided before the grants are laid (War Shout's skill
+	// enchantment, WAR-GS-P-2, 2026-12-19). The caster stands at the banner as it goes up. See
+	// `BuffPlantedAsBannerMetresStat`.
+	BannerReachCm = BannerReachCmWithRows();
+	bBannerThisUse = BannerReachCm > 0.0f;
+	BannerAt = CastOrigin();
+	bCasterAtTheBanner = false;
+
 	GrantIncrease();
 
 	// AND WHAT THE ROW'S `Grants` STATES, for as long as the buff runs. W6, the War weapon skills (issue #2972): Battle
@@ -6387,7 +6449,16 @@ void UCataclysmSelfBuffSkill::ActivateAbility(
 	// War Shout's half of the bonus, Fortress's 30% less damage, Phalanx Stance's gadgets (the War weapon skills' slice
 	// WS4b, issue #2972, P7 and P8). Taken back in `EndAbility`. AND THIS ACTIVATION'S REFLECTED TALLY STARTS AT NOUGHT.
 	BlockedDamageReflected = 0.0f;
-	HelpAlliesAtTheCast(Lasts);
+	// UNLESS THE BUFF IS PLANTED AS A BANNER: then whoever stands within the banner's reach takes the whole bonus,
+	// re-checked as they move, and nobody else takes any (WAR-GS-P-2). See `RaiseTheBanner`.
+	if (bBannerThisUse)
+	{
+		RaiseTheBanner();
+	}
+	else
+	{
+		HelpAlliesAtTheCast(Lasts);
+	}
 
 	// AND A ROW THAT LEAVES TRAPS IN A RING LEAVES THEM NOW, ONCE, round where the use is cast: the War Dagger's Death by a
 	// Thousand Cuts, "Scatter 5 proximity mines in a ring around yourself" (slice WS4c, issue #2972, P18). After the
@@ -6578,6 +6649,8 @@ void UCataclysmSelfBuffSkill::EndAbility(
 	// increase back after it was taken off. Issue #2885, N7.
 	StopWatchingTheFervourHeld();
 	RevokeIncrease();
+	// AND THE BANNER IS TAKEN DOWN FIRST, so nothing lays a grant again after the grants are lifted (WAR-GS-P-2).
+	TakeDownTheBanner();
 	// AND WHAT THE ROW'S `Grants` LAID, for the same reason: a grant left behind would outlast the buff. W6, issue #2972.
 	LiftGrants();
 	// AND WHAT IT LAID ON ITS ALLIES AT THE CAST, for the same reason, a gadget's raised health lowered again (slice WS4b).
@@ -7499,6 +7572,106 @@ float UCataclysmSelfBuffSkill::SpendStrikesNearestOtherCmWithRows() const
 	return Mine
 		? FMath::Max(0.0f, Mine->StatForSkill(FName(StoreSpendStrikesNearestOtherMetresStat), SkillTags, 0.0f)) * 100.0f
 		: 0.0f;
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat = TEXT("buff_melee_hits_chain_metres");
+
+float UCataclysmSelfBuffSkill::MeleeHitsChainCmWithRows() const
+{
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names Unchained Fury's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffMeleeHitsChainMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+AActor* UCataclysmSelfBuffSkill::ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
+												const UCataclysmSkillTemplate* Delivering)
+{
+	const UCataclysmAbilitySystemComponent* Holder = Cast<const UCataclysmAbilitySystemComponent>(Source);
+	if (!Holder || HitAsDealt <= 0.0f || !IsValid(Struck))
+	{
+		return nullptr;
+	}
+	// THE RUNNING SELF BUFF WITH THE LARGEST REACH, so two buffs worn together chain a hit once and not twice.
+	UCataclysmSelfBuffSkill* Chaining = nullptr;
+	float ReachCm = 0.0f;
+	for (const FGameplayAbilitySpec& Spec : Holder->GetActivatableAbilities())
+	{
+		UCataclysmSelfBuffSkill* Buff = Cast<UCataclysmSelfBuffSkill>(Spec.GetPrimaryInstance());
+		if (!Buff || !Spec.IsActive())
+		{
+			continue;
+		}
+		if (Buff->bChainingAHit)
+		{
+			// A HIT REACHED FROM INSIDE A CHAINED HIT NEVER CHAINS.
+			return nullptr;
+		}
+		const float Cm = Buff->MeleeHitsChainCmWithRows();
+		if (Cm > ReachCm)
+		{
+			ReachCm = Cm;
+			Chaining = Buff;
+		}
+	}
+	return Chaining ? Chaining->ChainTheHit(Struck, HitAsDealt, ReachCm, Delivering) : nullptr;
+}
+
+AActor* UCataclysmSelfBuffSkill::ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm,
+											 const UCataclysmSkillTemplate* Delivering)
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (bChainingAHit || !Self || !World || !IsValid(Struck) || HitAsDealt <= 0.0f || ReachCm <= 0.0f)
+	{
+		return nullptr;
+	}
+	TGuardValue<bool> Chaining(bChainingAHit, true);
+
+	// THE NEAREST OTHER LIVING ENEMY WITHIN REACH OF THE STRUCK ONE, skipping every enemy the same blow struck unless the
+	// delivering skill can shotgun (this buff's own answer for a blow of no known skill), as Martyr's Ember's echo does.
+	const bool bShotguns = Delivering ? Delivering->CanShotgun() : CanShotgun();
+	const TArray<AActor*>* Together = Delivering ? Delivering->TargetsBeingStruck : nullptr;
+	const FVector From = Struck->GetActorLocation();
+	AActor* Nearest = nullptr;
+	double NearestSquared = TNumericLimits<double>::Max();
+	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(World, Self, From, ReachCm))
+	{
+		if (Other == Struck || !IsValid(Other) || UCataclysmSkillEffects::IsDead(Other))
+		{
+			continue;
+		}
+		if (!bShotguns && Together && Together->Contains(Other))
+		{
+			continue;
+		}
+		const double Squared = FVector::DistSquared(Other->GetActorLocation(), From);
+		if (Squared < NearestSquared)
+		{
+			NearestSquared = Squared;
+			Nearest = Other;
+		}
+	}
+	if (!Nearest)
+	{
+		return nullptr;
+	}
+
+	// HALF THE HIT AS IT WAS SENT, BY THE DIRECT ROUTE, credited to this buff as Martyr's Ember's echo is.
+	const float Amount = HitAsDealt * ChainedHitPercent / 100.0f;
+	FCataclysmHitDelivery Delivery;
+	Delivery.Skill = this;
+	if (!UCataclysmSkillEffects::ApplyDirectDamage(Self, Nearest, Amount, Delivery))
+	{
+		return nullptr;
+	}
+	++HitsChained;
+	LastChainedAmount = Amount;
+	LastChainedOnto = Nearest;
+	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' chained a hit of %.1f from '%s' onto '%s' for %.1f."), *SkillName,
+		   HitAsDealt, *GetNameSafe(Struck), *GetNameSafe(Nearest), Amount);
+	return Nearest;
 }
 
 void UCataclysmSelfBuffSkill::EchoTheSpend(AActor* Struck, float Amount)
@@ -8531,7 +8704,12 @@ void UCataclysmSelfBuffSkill::RaiseItsWall()
 	const FVector Across(-Front.Y, Front.X, 0.0f);
 	const FVector Middle = Centre + Front * WallStandsOffCm;
 	const float HalfLengthCm = Params.TerrainSizeCm * 0.5f;
-	ACataclysmTerrain* Wall = LeaveTerrainAlong(Middle - Across * HalfLengthCm, Middle + Across * HalfLengthCm);
+	// OR HALF A RING ROUND THE CASTER, FACING THE AIM, OPEN BEHIND (Shield Wall's skill enchantment, WAR-SHD-S-3,
+	// 2026-12-19): `LeaveTerrainAlong` bends it round its first point, its middle toward its second. See
+	// `WallHalfRingLengthCm`.
+	const bool bBent = WallHalfRingLengthCm() > 0.0f;
+	ACataclysmTerrain* Wall = bBent ? LeaveTerrainAlong(Centre, Middle)
+									: LeaveTerrainAlong(Middle - Across * HalfLengthCm, Middle + Across * HalfLengthCm);
 	if (!Wall)
 	{
 		return;
@@ -8637,6 +8815,99 @@ int32 UCataclysmSelfBuffSkill::SetOffTheRing(const TArray<TWeakObjectPtr<ACatacl
 	return WentOff;
 }
 
+UCataclysmSelfBuffSkill::FAllyFigures UCataclysmSelfBuffSkill::AllyFiguresAt(float SharePercent) const
+{
+	// EVERY FIGURE FIRST, ONCE, each raised by the caster's `buff_potency` as a `Grants` figure is (a judgement). War
+	// Shout's half of its `damage:increased:20` and `armor:increased:15` is 10 and 7.5; Phalanx Stance's 15 increased
+	// damage is its `AllyIncreasedDamage`; Fortress's 30 is its `AllyDamageTakenLess`; Phalanx Stance's 20 its
+	// `GadgetHealthPercent`. AT THE SHARE ASKED: the row's `AllySharePercent` at the cast, the whole at War Shout's banner.
+	const AActor* Self = Avatar();
+	static const FName DamageStat(TEXT("damage"));
+	float SharedDamage = 0.0f;
+	float SharedArmour = 0.0f;
+	if (SharePercent > 0.0f)
+	{
+		for (const FCataclysmSkillGrant& Grant : Params.Grants)
+		{
+			if (Grant.IsSharedWithAllies())
+			{
+				(Grant.Stat == DamageStat ? SharedDamage : SharedArmour) += Grant.Value * SharePercent / 100.0f;
+			}
+		}
+	}
+	FAllyFigures Figures;
+	Figures.Damage = MorePotent(Self, SkillTags, FMath::Max(0.0f, Params.AllyIncreasedDamage) + SharedDamage);
+	Figures.Armour = MorePotent(Self, SkillTags, SharedArmour);
+	Figures.Less = MorePotent(Self, SkillTags, Params.AllyDamageTakenLess);
+	Figures.HealthShare = MorePotent(Self, SkillTags, Params.GadgetHealthPercent) / 100.0f;
+	return Figures;
+}
+
+bool UCataclysmSelfBuffSkill::HelpOneAlly(AActor* Ally, const FAllyFigures& Figures, float Lasts)
+{
+	const AActor* Self = Avatar();
+	if (!IsValid(Ally) || Ally == Self || UCataclysmSkillEffects::IsDead(Ally)
+		|| UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(Ally))
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally));
+	if (!Theirs)
+	{
+		return false;
+	}
+	using EKind = UCataclysmAbilitySystemComponent::EPlacedStackKind;
+	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	FHelpedAtTheCast Helped;
+	Helped.Ally = Ally;
+
+	// INCREASED DAMAGE ON THE ALLY'S OWN ABILITY SYSTEM, the route `UCataclysmAuraSkill::HelpAlliesInside` uses, which
+	// a minion's blow reads (issue #1771). Scoped to nothing, so it raises all of its damage.
+	if (Figures.Damage > 0.0f)
+	{
+		FCataclysmStatModifier Modifier;
+		Modifier.Bucket = ECataclysmStatBucket::Increased;
+		Modifier.Source = ECataclysmModifierSource::SkillBuff;
+		Modifier.Value = Figures.Damage;
+		Helped.DamageHandle = Theirs->AddStatModifier(Modifier);
+	}
+	// ARMOUR AND DAMAGE TAKEN AS PLACED STACKS FOR THE BUFF'S SECONDS, because a minion has no stat line; one key a
+	// skill and a cap of one, so a second cast refreshes its own and does not add to it.
+	if (Figures.Armour > 0.0f)
+	{
+		Theirs->ReceivePlacedStack(AllyArmourStackKey(), Figures.Armour, Lasts, /*Cap=*/1, EKind::ArmourIncreased);
+		Helped.bPlacedStacks = true;
+	}
+	if (Figures.Less > 0.0f)
+	{
+		Theirs->ReceivePlacedStack(AllyDamageTakenStackKey(), Figures.Less, Lasts, /*Cap=*/1, EKind::DamageTakenLess);
+		Helped.bPlacedStacks = true;
+	}
+	// AND A GADGET'S OWN MAXIMUM AND CURRENT HEALTH, RAISED BY THE SAME AMOUNT (the ruled reading of Phalanx Stance's
+	// "+20% HP"): THE MAXIMUM FIRST, so the raised health is not held to the old maximum (issue #1096's order), as
+	// `ACataclysmMinion::Spawn` writes them. A full gadget stays full.
+	const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Ally);
+	if (Figures.HealthShare > 0.0f && Gadget && Gadget->IsGadget() && Theirs->HasAttributeSetForAttribute(Maximum))
+	{
+		const float Before = Theirs->GetNumericAttribute(Maximum);
+		const float Added = Before * Figures.HealthShare;
+		if (Added > 0.0f)
+		{
+			Theirs->SetNumericAttributeBase(Maximum, Before + Added);
+			Theirs->SetNumericAttributeBase(Health, Theirs->GetNumericAttribute(Health) + Added);
+			Helped.HealthAdded = Added;
+		}
+	}
+	if (Helped.DamageHandle != 0 || Helped.bPlacedStacks || Helped.HealthAdded > 0.0f)
+	{
+		HelpedAtTheCast.Add(Helped);
+		return true;
+	}
+	return false;
+}
+
 void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 {
 	LetAlliesGo();
@@ -8648,27 +8919,7 @@ void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 		return;
 	}
 
-	// EVERY FIGURE FIRST, ONCE, each raised by the caster's `buff_potency` as a `Grants` figure is (a judgement). War
-	// Shout's half of its `damage:increased:20` and `armor:increased:15` is 10 and 7.5; Phalanx Stance's 15 increased
-	// damage is its `AllyIncreasedDamage`; Fortress's 30 is its `AllyDamageTakenLess`; Phalanx Stance's 20 its
-	// `GadgetHealthPercent`.
-	static const FName DamageStat(TEXT("damage"));
-	float SharedDamage = 0.0f;
-	float SharedArmour = 0.0f;
-	if (Params.AllySharePercent > 0.0f)
-	{
-		for (const FCataclysmSkillGrant& Grant : Params.Grants)
-		{
-			if (Grant.IsSharedWithAllies())
-			{
-				(Grant.Stat == DamageStat ? SharedDamage : SharedArmour) += Grant.Value * Params.AllySharePercent / 100.0f;
-			}
-		}
-	}
-	const float DamageFigure = MorePotent(Self, SkillTags, FMath::Max(0.0f, Params.AllyIncreasedDamage) + SharedDamage);
-	const float ArmourFigure = MorePotent(Self, SkillTags, SharedArmour);
-	const float LessFigure = MorePotent(Self, SkillTags, Params.AllyDamageTakenLess);
-	const float HealthShare = MorePotent(Self, SkillTags, Params.GadgetHealthPercent) / 100.0f;
+	const FAllyFigures Figures = AllyFiguresAt(Params.AllySharePercent);
 
 	// WHO, JUDGED ONCE, NOW, FROM THE CASTER'S OWN PLACE ("allies within 10 meters" of you): the caster's own gadgets for
 	// Phalanx Stance (`ACataclysmMinion::IsGadget`: a trap and a creature are not gadgets), every ally otherwise -- the
@@ -8690,108 +8941,177 @@ void UCataclysmSelfBuffSkill::HelpAlliesAtTheCast(float Lasts)
 		Allies = UCataclysmTargeting::FindAlliesInSphere(World, Self, Self->GetActorLocation(), Params.AllyRadiusCm);
 	}
 
-	using EKind = UCataclysmAbilitySystemComponent::EPlacedStackKind;
-	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
 	for (AActor* Ally : Allies)
 	{
-		if (!IsValid(Ally) || Ally == Self || UCataclysmSkillEffects::IsDead(Ally)
-			|| UCataclysmAbilitySystemComponent::RefusesBuffsFromAllies(Ally))
-		{
-			continue;
-		}
-		UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally));
-		if (!Theirs)
-		{
-			continue;
-		}
-		FHelpedAtTheCast Helped;
-		Helped.Ally = Ally;
-
-		// INCREASED DAMAGE ON THE ALLY'S OWN ABILITY SYSTEM, the route `UCataclysmAuraSkill::HelpAlliesInside` uses, which
-		// a minion's blow reads (issue #1771). Scoped to nothing, so it raises all of its damage.
-		if (DamageFigure > 0.0f)
-		{
-			FCataclysmStatModifier Modifier;
-			Modifier.Bucket = ECataclysmStatBucket::Increased;
-			Modifier.Source = ECataclysmModifierSource::SkillBuff;
-			Modifier.Value = DamageFigure;
-			Helped.DamageHandle = Theirs->AddStatModifier(Modifier);
-		}
-		// ARMOUR AND DAMAGE TAKEN AS PLACED STACKS FOR THE BUFF'S SECONDS, because a minion has no stat line; one key a
-		// skill and a cap of one, so a second cast refreshes its own and does not add to it.
-		if (ArmourFigure > 0.0f)
-		{
-			Theirs->ReceivePlacedStack(AllyArmourStackKey(), ArmourFigure, Lasts, /*Cap=*/1, EKind::ArmourIncreased);
-			Helped.bPlacedStacks = true;
-		}
-		if (LessFigure > 0.0f)
-		{
-			Theirs->ReceivePlacedStack(AllyDamageTakenStackKey(), LessFigure, Lasts, /*Cap=*/1, EKind::DamageTakenLess);
-			Helped.bPlacedStacks = true;
-		}
-		// AND A GADGET'S OWN MAXIMUM AND CURRENT HEALTH, RAISED BY THE SAME AMOUNT (the ruled reading of Phalanx Stance's
-		// "+20% HP"): THE MAXIMUM FIRST, so the raised health is not held to the old maximum (issue #1096's order), as
-		// `ACataclysmMinion::Spawn` writes them. A full gadget stays full.
-		const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Ally);
-		if (HealthShare > 0.0f && Gadget && Gadget->IsGadget() && Theirs->HasAttributeSetForAttribute(Maximum))
-		{
-			const float Before = Theirs->GetNumericAttribute(Maximum);
-			const float Added = Before * HealthShare;
-			if (Added > 0.0f)
-			{
-				Theirs->SetNumericAttributeBase(Maximum, Before + Added);
-				Theirs->SetNumericAttributeBase(Health, Theirs->GetNumericAttribute(Health) + Added);
-				Helped.HealthAdded = Added;
-			}
-		}
-		if (Helped.DamageHandle != 0 || Helped.bPlacedStacks || Helped.HealthAdded > 0.0f)
-		{
-			HelpedAtTheCast.Add(Helped);
-		}
+		HelpOneAlly(Ally, Figures, Lasts);
 	}
 	AlliesHelpedAtCast = HelpedAtTheCast.Num();
 	UE_LOG(LogCataclysm, Verbose, TEXT("'%s' laid its figures on %d all(y/ies) within %.0fcm for %.1fs."), *SkillName,
 		AlliesHelpedAtCast, Params.AllyRadiusCm, Lasts);
 }
 
-void UCataclysmSelfBuffSkill::LetAlliesGo()
+void UCataclysmSelfBuffSkill::LetOneAllyGo(const FHelpedAtTheCast& Helped)
 {
 	const FGameplayAttribute Maximum = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	AActor* Ally = Helped.Ally.Get();
+	UCataclysmAbilitySystemComponent* Theirs =
+		Ally ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally)) : nullptr;
+	if (!Theirs)
+	{
+		return;
+	}
+	if (Helped.DamageHandle != 0)
+	{
+		Theirs->RemoveStatModifier(Helped.DamageHandle);
+	}
+	if (Helped.bPlacedStacks)
+	{
+		Theirs->RemovePlacedStack(AllyArmourStackKey());
+		Theirs->RemovePlacedStack(AllyDamageTakenStackKey());
+	}
+	// THE MAXIMUM GOES BACK DOWN BY WHAT WAS ADDED, and current health is held at no more than it: health it had below
+	// that is kept, so the end of the buff never kills a gadget (the ruled reading). A gadget already dead is left.
+	if (Helped.HealthAdded > 0.0f && !UCataclysmSkillEffects::IsDead(Ally) && Theirs->HasAttributeSetForAttribute(Maximum)
+		&& Theirs->GetNumericAttribute(Health) > 0.0f)
+	{
+		const float Lowered = FMath::Max(1.0f, Theirs->GetNumericAttribute(Maximum) - Helped.HealthAdded);
+		Theirs->SetNumericAttributeBase(Maximum, Lowered);
+		if (Theirs->GetNumericAttribute(Health) > Lowered)
+		{
+			Theirs->SetNumericAttributeBase(Health, Lowered);
+		}
+	}
+}
+
+void UCataclysmSelfBuffSkill::LetAlliesGo()
+{
 	for (const FHelpedAtTheCast& Helped : HelpedAtTheCast)
 	{
-		AActor* Ally = Helped.Ally.Get();
-		UCataclysmAbilitySystemComponent* Theirs =
-			Ally ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Ally)) : nullptr;
-		if (!Theirs)
+		LetOneAllyGo(Helped);
+	}
+	HelpedAtTheCast.Reset();
+}
+
+const TCHAR* UCataclysmSelfBuffSkill::BuffPlantedAsBannerMetresStat = TEXT("buff_planted_as_banner_metres");
+
+const TCHAR* const UCataclysmSelfBuffSkill::BannerRingFallbackHex = TEXT("99A6B3");
+
+float UCataclysmSelfBuffSkill::BannerReachCmWithRows() const
+{
+	// ASKED WITH THE BUFF'S OWN TAGS: the row names War Shout's tag set. NOT WIDENED BY AREA OF EFFECT, as the row's own
+	// `AllyRadius` is not.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(BuffPlantedAsBannerMetresStat), SkillTags, 0.0f)) * 100.0f
+				: 0.0f;
+}
+
+void UCataclysmSelfBuffSkill::RaiseTheBanner()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	LetAlliesGo();
+	AlliesHelpedAtCast = 0;
+	if (!Self || !World || BannerReachCm <= 0.0f)
+	{
+		return;
+	}
+
+	// THE CASTER STANDS AT THE BANNER AS IT GOES UP, and `LayGrants` has laid what it holds there. A free start given
+	// another origin plants the banner there, and the first tending lifts the caster's grants if it stands outside.
+	bCasterAtTheBanner = true;
+
+	// ITS REACH DRAWN ON THE FLOOR, IN THE WAR COLOUR: the element's primary colour, as sRGB hex.
+	FLinearColor Primary;
+	FLinearColor Secondary;
+	FString Hex = BannerRingFallbackHex;
+	if (UCataclysmElementVisuals::ColoursFor(FName(TEXT("War")), Primary, Secondary))
+	{
+		const FColor Shown = Primary.ToFColor(/*bSRGB=*/true);
+		Hex = FString::Printf(TEXT("%02X%02X%02X"), Shown.R, Shown.G, Shown.B);
+	}
+	BannerRing = ACataclysmTelegraphMarker::ShowAuraRing(Self, BannerAt, BannerReachCm, *Hex);
+
+	TendTheBanner();
+	World->GetTimerManager().SetTimer(BannerTimer, this, &UCataclysmSelfBuffSkill::TendTheBanner,
+									  BannerCheckEverySeconds, /*bLoop=*/true);
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' planted its banner at (%.0f, %.0f), reaching %.0fcm."), *SkillName, BannerAt.X,
+		   BannerAt.Y, BannerReachCm);
+}
+
+void UCataclysmSelfBuffSkill::TendTheBanner()
+{
+	AActor* Self = Avatar();
+	UWorld* World = GetWorld();
+	if (!Self || !World || !bBannerThisUse || !IsActive())
+	{
+		return;
+	}
+
+	// THE CASTER: within reach of the banner, or not.
+	const bool bInside = FVector::Dist(Self->GetActorLocation(), BannerAt) <= BannerReachCm;
+	if (bInside != bCasterAtTheBanner)
+	{
+		bCasterAtTheBanner = bInside;
+		if (bInside)
 		{
-			continue;
+			LayGrants();
 		}
-		if (Helped.DamageHandle != 0)
+		else
 		{
-			Theirs->RemoveStatModifier(Helped.DamageHandle);
+			LiftGrants();
 		}
-		if (Helped.bPlacedStacks)
+	}
+
+	// THE ALLIES WITHIN REACH NOW, by the same measure as the caster's.
+	TArray<AActor*> Inside = UCataclysmTargeting::FindAlliesInSphere(World, Self, BannerAt, BannerReachCm);
+	Inside.RemoveAll([this](const AActor* Ally)
+	{
+		return !IsValid(Ally) || FVector::Dist(Ally->GetActorLocation(), BannerAt) > BannerReachCm;
+	});
+
+	// AN ALLY GONE, DEAD OR OUTSIDE GIVES THE BONUS BACK.
+	for (int32 Index = HelpedAtTheCast.Num() - 1; Index >= 0; --Index)
+	{
+		AActor* Ally = HelpedAtTheCast[Index].Ally.Get();
+		if (!Ally || UCataclysmSkillEffects::IsDead(Ally) || !Inside.Contains(Ally))
 		{
-			Theirs->RemovePlacedStack(AllyArmourStackKey());
-			Theirs->RemovePlacedStack(AllyDamageTakenStackKey());
+			LetOneAllyGo(HelpedAtTheCast[Index]);
+			HelpedAtTheCast.RemoveAt(Index);
 		}
-		// THE MAXIMUM GOES BACK DOWN BY WHAT WAS ADDED, and current health is held at no more than it: health it had below
-		// that is kept, so the end of the buff never kills a gadget (the ruled reading). A gadget already dead is left.
-		if (Helped.HealthAdded > 0.0f && !UCataclysmSkillEffects::IsDead(Ally) && Theirs->HasAttributeSetForAttribute(Maximum)
-			&& Theirs->GetNumericAttribute(Health) > 0.0f)
+	}
+
+	// AND AN ALLY INSIDE THAT HOLDS NONE TAKES THE WHOLE BONUS, for the seconds the buff has left.
+	const float Left = World->GetTimerManager().IsTimerActive(FinishTimer)
+		? World->GetTimerManager().GetTimerRemaining(FinishTimer)
+		: TotalDuration;
+	if (Left > 0.0f)
+	{
+		const FAllyFigures Whole = AllyFiguresAt(100.0f);
+		for (AActor* Ally : Inside)
 		{
-			const float Lowered = FMath::Max(1.0f, Theirs->GetNumericAttribute(Maximum) - Helped.HealthAdded);
-			Theirs->SetNumericAttributeBase(Maximum, Lowered);
-			if (Theirs->GetNumericAttribute(Health) > Lowered)
+			if (!IsHelpingAtTheCast(Ally))
 			{
-				Theirs->SetNumericAttributeBase(Health, Lowered);
+				HelpOneAlly(Ally, Whole, Left);
 			}
 		}
 	}
-	HelpedAtTheCast.Reset();
+	AlliesHelpedAtCast = HelpedAtTheCast.Num();
+}
+
+void UCataclysmSelfBuffSkill::TakeDownTheBanner()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(BannerTimer);
+	}
+	if (ACataclysmTelegraphMarker* Ring = BannerRing.Get())
+	{
+		Ring->Dismiss();
+	}
+	BannerRing.Reset();
+	bCasterAtTheBanner = false;
 }
 
 void UCataclysmSelfBuffSkill::RefreshDurationForAKill()
@@ -14727,6 +15047,17 @@ void UCataclysmAuraSkill::ActivateAbility(
 		PulseTimer, this, &UCataclysmAuraSkill::PulseTick,
 		Period, /*bLoop=*/true, /*InFirstDelay=*/Period);
 
+	// AND A ROW THAT STRIKES THE MOST ARMOURED ENEMY INSIDE DOES SO EVERY 2 SECONDS, counted from now (Blood and Iron's
+	// skill enchantment, WAR-ALL-A-2, 2026-12-19). See `AuraStrikesMostArmouredPercentStat`.
+	MostArmouredStrikes = 0;
+	LastMostArmouredStruck.Reset();
+	if (StrikesMostArmouredPercentWithRows() > 0.0f)
+	{
+		World->GetTimerManager().SetTimer(
+			MostArmouredTimer, FTimerDelegate::CreateWeakLambda(this, [this]() { StrikeTheMostArmoured(); }),
+			MostArmouredStrikeEverySeconds, /*bLoop=*/true, /*InFirstDelay=*/MostArmouredStrikeEverySeconds);
+	}
+
 	// Living Pyre is an Ultimate lasting 6 seconds. Conflagration has no
 	// duration and is held until it is switched off, or let go because it no longer fits.
 	if (Params.Duration > 0.0f)
@@ -14945,6 +15276,84 @@ int32 UCataclysmAuraSkill::Pulse()
 
 	++Pulses;
 	return Inside.Num();
+}
+
+const TCHAR* UCataclysmAuraSkill::AuraStrikesMostArmouredPercentStat = TEXT("aura_strikes_most_armoured_percent");
+
+float UCataclysmAuraSkill::StrikesMostArmouredPercentWithRows() const
+{
+	// ASKED WITH THE AURA'S OWN TAGS: the row names Blood and Iron's tag set.
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine ? FMath::Max(0.0f, Mine->StatForSkill(FName(AuraStrikesMostArmouredPercentStat), SkillTags, 0.0f))
+				: 0.0f;
+}
+
+float UCataclysmAuraSkill::ArmourNowOf(const AActor* Enemy)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Enemy));
+	if (!Theirs || !Theirs->HasAttributeSetForAttribute(UCataclysmCombatAttributeSet::GetArmorAttribute()))
+	{
+		return 0.0f;
+	}
+	// THE ATTRIBUTE, AND WHAT IS LAID ON IT AND TAKEN FROM IT, as a blow's armour step weighs them
+	// (`UCataclysmDamageCalculation`), without what only a blow can say: what the attacker ignores.
+	const float Own = FMath::Max(0.0f, Theirs->GetNumericAttribute(UCataclysmCombatAttributeSet::GetArmorAttribute()));
+	const float Increased = UCataclysmAbilitySystemComponent::PlacedArmourIncreasedPercentOn(Theirs);
+	const float Removed = FMath::Clamp(Theirs->ArmourRemovedPercentNow(), 0.0f, 100.0f);
+	return Own * (1.0f + Increased / 100.0f) * (1.0f - Removed / 100.0f);
+}
+
+AActor* UCataclysmAuraSkill::StrikeTheMostArmoured()
+{
+	AActor* Self = Avatar();
+	const float Percent = StrikesMostArmouredPercentWithRows();
+	if (!Self || Percent <= 0.0f || !IsActive())
+	{
+		return nullptr;
+	}
+
+	// THE MOST ARMOUR NOW, A TIE TO THE NEAREST THE RING'S CENTRE.
+	const FVector Centre = PulseCentre();
+	AActor* Chosen = nullptr;
+	float Most = -1.0f;
+	double NearestSquared = TNumericLimits<double>::Max();
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Centre, ScaledRadiusCm()))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			continue;
+		}
+		const float Armour = ArmourNowOf(Enemy);
+		const double Squared = FVector::DistSquared(Enemy->GetActorLocation(), Centre);
+		const bool bMore = Armour > Most + KINDA_SMALL_NUMBER;
+		const bool bTiedAndNearer = FMath::IsNearlyEqual(Armour, Most, KINDA_SMALL_NUMBER) && Squared < NearestSquared;
+		if (bMore || bTiedAndNearer)
+		{
+			Chosen = Enemy;
+			Most = Armour;
+			NearestSquared = Squared;
+		}
+	}
+	if (!Chosen)
+	{
+		return nullptr;
+	}
+
+	// ONE BLOW, A USE OF ITS OWN, WITH BLEED AT 100%: the row's ailment stated for this blow alone.
+	BeginANewUse();
+	{
+		TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+		TGuardValue<FString> Bleeds(Params.Ailment, FString(TEXT("Bleed")));
+		TGuardValue<float> Always(Params.AilmentChancePercent, 100.0f);
+		HitTargets(TArray<AActor*>{Chosen}, MoreEffective(Percent));
+	}
+	++MostArmouredStrikes;
+	LastMostArmouredStruck = Chosen;
+	UE_LOG(LogCataclysm, Log, TEXT("'%s' struck '%s', the most armoured inside (%.1f), for %.0f%%."), *SkillName,
+		   *GetNameSafe(Chosen), Most, Percent);
+	return Chosen;
 }
 
 TArray<TWeakObjectPtr<UCataclysmAuraSkill>> UCataclysmAuraSkill::SetOnEnemies;
@@ -15721,6 +16130,8 @@ void UCataclysmAuraSkill::EndAbility(
 	{
 		World->GetTimerManager().ClearTimer(PulseTimer);
 		World->GetTimerManager().ClearTimer(FinishTimer);
+		// AND THE MOST ARMOURED ENEMY IS STRUCK NO MORE (WAR-ALL-A-2).
+		World->GetTimerManager().ClearTimer(MostArmouredTimer);
 	}
 
 	// AND THE RESERVATION IS GIVEN BACK AT ONCE, ruled 2026-11-27: the mana is not refilled, only freed for

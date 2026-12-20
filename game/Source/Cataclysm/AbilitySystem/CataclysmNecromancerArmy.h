@@ -86,6 +86,12 @@ public:
 	static const TCHAR* RisesAgainChanceStat;
 	/** Mending Dead: the per cent of its maximum health a minion regenerates each second, asked with its tags. */
 	static const TCHAR* RegenPercentPerSecondStat;
+	/**
+	 * The minion life regeneration affix: the per cent of its maximum health a minion regenerates every ten seconds,
+	 * asked with its tags and added to `RegenPercentPerSecondStat` as a tenth. Ten seconds because an affix rolls whole
+	 * numbers of at least 1 (issue #2883), and 0.2 to 1.5 per cent a second is not one. 2026-12-19.
+	 */
+	static const TCHAR* RegenPercentPerTenSecondsStat;
 	/** Rise Together: the chance each permanent minion a summon skill raises raises a second one beside it. */
 	static const TCHAR* RaisesASecondChanceStat;
 	/** Bone Lord: how many more permanent minions a summon skill raises each time it raises any. */

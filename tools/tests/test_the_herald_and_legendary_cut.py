@@ -1,4 +1,8 @@
-"""The Herald and Legendary cut: at tier 1 a Legendary or Herald enemy has half its health and deals half its damage.
+"""The Herald and Legendary cut: at tiers 1 and 2 a Legendary or Herald enemy has half its health and deals half its
+damage.
+
+TIER 2 SINCE 2026-12-19. The coordinating session ruled the cut stays a half at tier 2 when tier 2's damage scale was
+fitted (`docs/DECISIONS.md`, 2026-12-19); it was nothing at tier 2 until then.
 
 WHY THIS EXISTS. The simulation's pack fight, given the floor sequence the owner's logs show, found a Herald group the
 cause of about nine deaths in ten at tier 1, and the owner had found tier 1 too hard for a fresh character. On 2026-12-16
@@ -34,7 +38,9 @@ ENEMY = SOURCE / "Character" / "CataclysmEnemyCharacter.cpp"
 sys.path.insert(0, str(REPO_ROOT / "sim"))
 from cataclysm_sim import enemy_stats  # noqa: E402
 
-RULED = (0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+RULED = (0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+#: The tiers the cut halves at, written out.
+HALVED_TIERS = (1, 2)
 
 
 def _code(path: pathlib.Path) -> str:
@@ -112,7 +118,7 @@ def test_the_starting_figures_do_not_take_the_cut_so_it_is_applied_once():
     assert "HeraldAndLegendaryCut" not in _code(STRENGTH)
 
 
-def test_a_tier_one_herald_or_legendary_has_half_its_health_shield_and_damage_and_the_same_armour():
+def test_a_tier_one_or_two_herald_or_legendary_has_half_its_health_shield_and_damage_and_the_same_armour():
     def built(rarity: str, tier: int):
         return enemy_stats.strength_on_floor(rarity, tier, "Basic", total_floors=12, floor=6, kind="Succubus",
                                              ring="Outpost")
@@ -123,17 +129,18 @@ def test_a_tier_one_herald_or_legendary_has_half_its_health_shield_and_damage_an
         return (whole.health, whole.energy_shield,
                 whole.damage_per_hit * enemy_stats.damage_scale(tier, "Outpost"), whole.armor)
 
-    for rarity in ("Legendary", "Herald"):
-        here = built(rarity, 1)
-        health, shield, damage, armour = uncut(rarity, 1)
-        assert shield > 0.0, "the Succubus carries an energy shield, so the shield's half is checked"
-        assert abs(here.health / health - 0.5) < 1e-9, rarity
-        assert abs(here.energy_shield / shield - 0.5) < 1e-9, rarity
-        assert abs(here.damage_per_hit / damage - 0.5) < 1e-9, rarity
-        assert abs(here.armor / armour - 1.0) < 1e-9, rarity
+    for tier in HALVED_TIERS:
+        for rarity in ("Legendary", "Herald"):
+            here = built(rarity, tier)
+            health, shield, damage, armour = uncut(rarity, tier)
+            assert shield > 0.0, "the Succubus carries an energy shield, so the shield's half is checked"
+            assert abs(here.health / health - 0.5) < 1e-9, (rarity, tier)
+            assert abs(here.energy_shield / shield - 0.5) < 1e-9, (rarity, tier)
+            assert abs(here.damage_per_hit / damage - 0.5) < 1e-9, (rarity, tier)
+            assert abs(here.armor / armour - 1.0) < 1e-9, (rarity, tier)
     for rarity in ("Common", "Elite", "Legendary", "Herald", "Boss"):
         for tier in range(1, 9):
-            if tier == 1 and rarity in ("Legendary", "Herald"):
+            if tier in HALVED_TIERS and rarity in ("Legendary", "Herald"):
                 continue
             here = built(rarity, tier)
             health, shield, damage, _ = uncut(rarity, tier)

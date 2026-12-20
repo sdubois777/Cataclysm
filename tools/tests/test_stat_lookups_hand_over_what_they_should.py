@@ -539,6 +539,11 @@ INVENTORY = {
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(MinionDamageTakenReductionStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+        "the minion damage taken reduction affix on the follower's commander, asked with the minion's own tags "
+        "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "
+        'on it carries a condition (2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
      'FName(Stat), Tags, FromAttribute, -1.0f, Blow'):
         "the defender's own stats, asked WITH THE BLOW so a row about "
         'the hit being melee, ranged or a spell can be judged; and, for a '
@@ -1766,6 +1771,31 @@ INVENTORY = {
         "whether a buff lasts until its caster moves (Fortify's skill "
         "enchantment, WAR-2HXB-P-4, 2026-12-19), asked with the buff's tags "
         "at the press and as it is committed; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeSpinLeftWhereCastStat), SkillTags, 0.0f'):
+        "whether a spinning strike is left where it was cast (Whirlwind of "
+        "Steel's skill enchantment, WAR-WHP-U-6, 2026-12-19), asked with the "
+        "skill's tags at the press, before any swing exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffMeleeHitsChainMetresStat), SkillTags, 0.0f'):
+        "how far from the struck enemy a melee hit chains while a buff runs "
+        "(Unchained Fury's skill enchantment, WAR-FST-U-1, 2026-12-19), "
+        "asked with the buff's tags; the hit that chains is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffPlantedAsBannerMetresStat), SkillTags, 0.0f'):
+        "how far a buff planted as a banner reaches (War Shout's skill "
+        "enchantment, WAR-GS-P-2, 2026-12-19), asked with the buff's tags at "
+        "the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraStrikesMostArmouredPercentStat), SkillTags, 0.0f'):
+        "what an aura's strike on its most armoured enemy deals (Blood and "
+        "Iron's skill enchantment, WAR-ALL-A-2, 2026-12-19), asked with the "
+        "aura's tags before the strike's blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(WallBendsIntoHalfRingMetresStat), SkillTags, 0.0f'):
+        "how long a wall bent into a half ring is (Shield Wall's skill "
+        "enchantment, WAR-SHD-S-3, 2026-12-19), asked with the skill's tags "
+        "as the wall is raised; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "

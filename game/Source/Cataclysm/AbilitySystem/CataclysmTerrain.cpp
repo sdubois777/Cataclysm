@@ -361,7 +361,11 @@ void ACataclysmTerrain::BeginPlay()
 		if (RingRadiusCm > 0.0f)
 		{
 			BuildWallRing();
-			LetItsSideThrough();
+			// A PART OF A RING LETS NOBODY THROUGH (WAR-SHD-S-3).
+			if (IsWholeRing())
+			{
+				LetItsSideThrough();
+			}
 			return;
 		}
 		BuildWall();
@@ -451,9 +455,9 @@ void ACataclysmTerrain::BuildWall()
 }
 
 ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector& Centre, float InRingRadiusCm,
-													  float Duration, float HoldSeconds)
+													  float Duration, float HoldSeconds, float ArcDegrees, const FVector& Facing)
 {
-	if (!IsValid(Owner) || InRingRadiusCm <= 0.0f || Duration <= 0.0f)
+	if (!IsValid(Owner) || InRingRadiusCm <= 0.0f || Duration <= 0.0f || ArcDegrees <= 0.0f)
 	{
 		return nullptr;
 	}
@@ -481,6 +485,10 @@ ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector
 	Terrain->Kind = ECataclysmTerrainKind::Wall;
 	Terrain->RadiusCm = WallThicknessCm / 2.0f;
 	Terrain->RingRadiusCm = InRingRadiusCm;
+	// AND HOW MUCH OF THE CIRCLE IT STANDS ON, AND WHICH WAY ITS MIDDLE FACES (WAR-SHD-S-3, 2026-12-19).
+	Terrain->RingArcDegrees = FMath::Min(ArcDegrees, 360.0f);
+	FVector Flat(Facing.X, Facing.Y, 0.0f);
+	Terrain->RingFacing = Flat.Normalize() ? Flat : FVector::ForwardVector;
 	// ROUND, SO ITS FAR END IS ITSELF, as a pit's is.
 	Terrain->FarEnd = Terrain->GetActorLocation();
 
@@ -489,7 +497,8 @@ ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector
 	// path from inside it to outside, so the player could not walk out by clicking, which the ruling of 2026-12-13
 	// requires. What it costs: an enemy outside is given a path straight through the ring, and its body, which the ring
 	// does block, presses against the rock rather than standing back. A judgement of the building session, reported.
-	if (Terrain->Blocks)
+	// A PART OF A RING IS OPEN BEHIND AND CUTS THE MESH AS A WALL ALONG A LINE DOES (WAR-SHD-S-3): nobody is shut in.
+	if (Terrain->Blocks && Terrain->IsWholeRing())
 	{
 		Terrain->Blocks->SetCanEverAffectNavigation(false);
 	}
@@ -499,6 +508,45 @@ ACataclysmTerrain* ACataclysmTerrain::SpawnWallRing(AActor* Owner, const FVector
 	return Terrain;
 }
 
+int32 ACataclysmTerrain::PiecesInTheArc() const
+{
+	return IsWholeRing()
+		? WallRingPieces
+		: FMath::Clamp(FMath::RoundToInt(static_cast<float>(WallRingPieces) * RingArcDegrees / 360.0f), 1, WallRingPieces);
+}
+
+bool ACataclysmTerrain::SheltersInsideTheBend(const FVector& DefenderAt, const FVector& AttackerAt) const
+{
+	// ALONG THE FLOOR, FROM THE MIDDLE OF THE CIRCLE.
+	const FVector Middle = GetActorLocation();
+	const FVector2D Defender(DefenderAt.X - Middle.X, DefenderAt.Y - Middle.Y);
+	const FVector2D Attacker(AttackerAt.X - Middle.X, AttackerAt.Y - Middle.Y);
+	const double Radius = RingRadiusCm;
+	if (Radius <= 0.0 || Defender.SizeSquared() >= Radius * Radius || Attacker.SizeSquared() <= Radius * Radius)
+	{
+		return false;
+	}
+
+	// WHERE THE LINE FROM THE DEFENDER TO THE ATTACKER LEAVES THE CIRCLE: Defender + Along * T, T in (0, 1], solved for
+	// the distance from the middle equal to the radius. The defender is inside, so exactly one root is in range.
+	const FVector2D Along = Attacker - Defender;
+	const double A = FVector2D::DotProduct(Along, Along);
+	const double B = 2.0 * FVector2D::DotProduct(Defender, Along);
+	const double C = FVector2D::DotProduct(Defender, Defender) - Radius * Radius;
+	const double Discriminant = B * B - 4.0 * A * C;
+	if (A <= 0.0 || Discriminant < 0.0)
+	{
+		return false;
+	}
+	const double T = (-B + FMath::Sqrt(Discriminant)) / (2.0 * A);
+	const FVector2D Leaves = Defender + Along * T;
+
+	// WITHIN THE ARC: no further round from the facing than half the arc.
+	const FVector2D Facing(RingFacing.X, RingFacing.Y);
+	const double Cosine = FVector2D::DotProduct(Leaves.GetSafeNormal(), Facing.GetSafeNormal());
+	return Cosine >= FMath::Cos(FMath::DegreesToRadians(RingArcDegrees * 0.5)) - 1.0e-4;
+}
+
 int32 ACataclysmTerrain::WallPieces() const
 {
 	return Blocks ? Blocks->GetInstanceCount() : 0;
@@ -506,7 +554,8 @@ int32 ACataclysmTerrain::WallPieces() const
 
 bool ACataclysmTerrain::LetsThrough(const AActor* Who) const
 {
-	if (RingRadiusCm <= 0.0f || !Who)
+	// A PART OF A RING LETS NOBODY THROUGH (WAR-SHD-S-3): it shuts nobody in.
+	if (RingRadiusCm <= 0.0f || !Who || !IsWholeRing())
 	{
 		return false;
 	}
@@ -543,11 +592,16 @@ void ACataclysmTerrain::BuildWallRing()
 	// EACH PIECE IS A CHORD FROM ONE SIXTEENTH OF THE CIRCLE TO THE NEXT, as long as that chord, as thick and as high
 	// as a wall along a line. Neighbouring pieces meet at their ends on the circle, so there is no gap between them
 	// (Q9): their inner faces overlap and only a sliver of each outer corner is open, too narrow for a body.
+	// A PART OF A RING (WAR-SHD-S-3) IS THE PIECES OF ITS ARC ONLY, from one side of its facing round to the other,
+	// each the same sixteenth of the circle. A whole ring starts at nought degrees, as before.
 	const float StepDegrees = 360.0f / static_cast<float>(WallRingPieces);
-	for (int32 Piece = 0; Piece < WallRingPieces; ++Piece)
+	const int32 Pieces = PiecesInTheArc();
+	const float FirstDegrees =
+		IsWholeRing() ? 0.0f : static_cast<float>(RingFacing.Rotation().Yaw) - StepDegrees * Pieces * 0.5f;
+	for (int32 Piece = 0; Piece < Pieces; ++Piece)
 	{
-		const FVector From = FRotator(0.0f, StepDegrees * Piece, 0.0f).Vector() * RingRadiusCm;
-		const FVector To = FRotator(0.0f, StepDegrees * (Piece + 1), 0.0f).Vector() * RingRadiusCm;
+		const FVector From = FRotator(0.0f, FirstDegrees + StepDegrees * Piece, 0.0f).Vector() * RingRadiusCm;
+		const FVector To = FRotator(0.0f, FirstDegrees + StepDegrees * (Piece + 1), 0.0f).Vector() * RingRadiusCm;
 		const FVector Along = To - From;
 		const float LengthCm = Along.Size2D();
 		const FVector PieceMiddle = (From + To) * 0.5f;
@@ -777,6 +831,13 @@ bool ACataclysmTerrain::Shelters(const AActor* Defender, const FVector& Attacker
 	if (Defender != Raiser && !UCataclysmTargeting::IsFriendlyTo(Defender, Raiser))
 	{
 		return false;
+	}
+
+	// A PART OF A RING SHELTERS WHOEVER STANDS INSIDE ITS BEND FROM A BLOW THAT CROSSES THE BEND (WAR-SHD-S-3). See
+	// `SheltersInsideTheBend`.
+	if (RingRadiusCm > 0.0f)
+	{
+		return SheltersInsideTheBend(Defender->GetActorLocation(), AttackerAt);
 	}
 
 	// ALONG THE FLOOR, FROM THE MIDDLE OF THE WALL'S LINE. The near end is the actor's own place, the far end `FarEnd`.

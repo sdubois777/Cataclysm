@@ -101,7 +101,10 @@ GAME_BLOW = (366.7, 505.2, 733.7, 1038.8, 1433.3, 2119.9, 2354.6, 2658.6)
 #: 1.06, 1.04, 1.19, 1.15 and damage 0.06, 0.58, 1.01, 1.39, 1.68, 1.86, 2.40, 2.97 until then. The rebalance's
 #: proposal estimated 0.22 to 0.50 and 0.05 to 13.43 from the simulation alone; the game's measurement gives these.
 HEALTH_MULTIPLIERS = (0.23, 0.38, 0.42, 0.46, 0.45, 0.51, 0.49, 0.46)
-DAMAGE_MULTIPLIERS = (0.05, 1.00, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43)
+#: TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07 (`fitted_to_the_game` gives 0.9952 before and 0.0659 after), when
+#: tier 2's damage scale fell from 0.314 to 0.0208: the same rule, as dangerous as the Boss on the same floor. Tier 2's
+#: health multiplier stays 0.38 (0.3761), since tier 2's health factor did not move.
+DAMAGE_MULTIPLIERS = (0.05, 0.07, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43)
 
 
 def damage_multiplier(tier: int, ring=es.DEFAULT_RING) -> float:

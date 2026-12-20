@@ -366,6 +366,19 @@ public:
 	static constexpr double DamageScaleLineAtFirstTier = 0.20;
 
 	/**
+	 * TIER 2'S DAMAGE SCALE, ON EVERY RING, OFF THE LINE ABOVE SINCE 2026-12-19: 0.0208, from the line's 0.314. The owner,
+	 * after beating tier 1's Cataclysm boss: "clearing the cataclysm boss and moving to the next tier shouldn't result in
+	 * them getting wrecked every dungeon." The line's 0.314 lost all 127 of tier 2's opening dungeons in the simulation to
+	 * the character that just beat tier 1's arena boss; 0.0208 is the largest scale at which it dies in 0.13 dungeons in
+	 * each, the rate it dies at in tier 1's last surge, with the Herald and Legendary cut kept at a half at tier 2. Tiers 3
+	 * to 8 stay on the line: their fit was measured and not adopted (`docs/DECISIONS.md`, 2026-12-19).
+	 *
+	 * The simulation's `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER`; `tools/tests/test_the_second_tier_curve.py` holds the
+	 * two equal.
+	 */
+	static constexpr double DamageScaleAtSecondTier = 0.0208;
+
+	/**
 	 * WHAT EVERY CREATURE'S HEALTH AND DAMAGE ARE MULTIPLIED BY AT EACH DIFFICULTY TIER, tier 1 first, since issue
 	 * #2884: the enemy rebalance that ships with the whole-number affix ranges of issue #2883.
 	 *
@@ -378,6 +391,9 @@ public:
 	 * The simulation's `enemy_stats.HEALTH_FACTOR_BY_TIER` and `DAMAGE_FACTOR_BY_TIER`, applied in its `stats_for`;
 	 * `tools/tests/test_enemy_rebalance_port.py` holds the two equal. Read by `StartingFiguresFor` alone, which is
 	 * where the game builds every creature's health and damage from a score.
+	 *
+	 * TIER 2'S STAYS 1.16 AFTER 2026-12-19: no raise above it kept the deaths per dungeon behind
+	 * `DamageScaleAtSecondTier` at 0.13.
 	 */
 	static constexpr double HealthFactorByTier[8] = { 1.00, 1.16, 1.28, 1.29, 1.31, 1.42, 1.42, 1.44 };
 	static constexpr double DamageFactorByTier[8] = { 1.00, 1.84, 2.52, 2.95, 3.65, 4.75, 5.12, 5.73 };
@@ -404,7 +420,8 @@ public:
 	static double CataclysmBossDamageCut(int32 Tier, int32 RarityStep);
 
 	/**
-	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at tier 1, nothing from tier 2. It multiplies a Legendary or
+	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at tiers 1 and 2, nothing from tier 3. Tier 2's half since
+	 * 2026-12-19, ruled by the coordinating session with `DamageScaleAtSecondTier`; nothing at tier 2 until then. It multiplies a Legendary or
 	 * Herald enemy's maximum health and its attack damage, and its energy shield through the health it is a share of.
 	 * The project owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)" from four options, after the
 	 * simulation's floor sequence found a Herald group the cause of about nine deaths in ten at tier 1. Spawn weights,
@@ -419,7 +436,7 @@ public:
 	 * The simulation's `enemy_stats.HERALD_AND_LEGENDARY_CUT_BY_TIER`, applied in its `strength_on_floor`;
 	 * `tools/tests/test_the_herald_and_legendary_cut.py` holds the two equal.
 	 */
-	static constexpr double HeraldAndLegendaryCutByTier[8] = { 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 };
+	static constexpr double HeraldAndLegendaryCutByTier[8] = { 0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 };
 
 	/** The rungs `HeraldAndLegendaryCut` reads: Legendary, step 2, and Herald, step 3. */
 	static constexpr int32 HeraldAndLegendaryCutLowestStep = 2;
@@ -444,7 +461,8 @@ public:
 
 	/**
 	 * What a creature's damage is multiplied by at this tier on a dungeon rolled on this ring: at tier 1 the ring's own
-	 * figure (`FirstTierDamageScaleOn`), then 0.314 at tier 2 rising evenly to 1.00 at tier 8 on every ring.
+	 * figure (`FirstTierDamageScaleOn`), `DamageScaleAtSecondTier` at tier 2, then the line's 0.429 at tier 3 rising
+	 * evenly to 1.00 at tier 8 on every ring.
 	 *
 	 * TIERS 2 TO 8 ARE THE SAME ON EVERY RING, ruled by the coordinating session on 2026-11-19: the gap in level between
 	 * a tier's Outpost and Sanctuary dungeons is largest at tier 1 and shrinks with the tier. The ring reaches this

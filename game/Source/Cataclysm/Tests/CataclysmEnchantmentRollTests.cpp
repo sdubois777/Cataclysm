@@ -110,7 +110,11 @@ namespace CataclysmEnchantmentRollTest
 	// (`tools/apply_data_only_drawbacks_2026_12_18.py`): "2-3 seconds", "4%-6%",
 	// "10%-20%", "30%-50% less area", the ranged drawback's "3%-5%" and "30%-50%", and
 	// "20%-35%"; the other three of the eight state single figures or none.
-	constexpr int32 StatedRanges = 440;
+	// 442 SINCE THE CODE-BUILT ROWS OF 2026-12-19
+	// (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's "30%-50%
+	// wider" and Effigy's "40%-60%"; the other thirty-one of the thirty-three state single
+	// figures or none.
+	constexpr int32 StatedRanges = 442;
 
 	/** Loads a generated table so tests read the real data, not a fixture. */
 	template <typename RowType>

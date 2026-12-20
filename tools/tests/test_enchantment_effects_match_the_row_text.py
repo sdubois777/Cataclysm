@@ -94,7 +94,7 @@ MULTIPLIER = re.compile(
 INCREASE = re.compile(
     r"\b(increase|increases|increased|increasing|reduce|reduces|reduced|reducing"
     r"|faster|slower|longer|less time"
-    r"|larger|gain|lose)\b"
+    r"|larger|wider|gain|lose)\b"
     # AND "bonus", BUT NEVER THE SET LABEL. Measured 2026-09-18: 13
     # sentences use it as an effect word, 39 carry it ONLY inside
     # "(N-Piece Bonus)" where it names a set and claims nothing about a
@@ -386,7 +386,16 @@ FLAG_STATS = {"skill_locked", "skill_cost_paid_from_health",
               "projectile_cast_through_commanded",
               # Demonic's fourth delivery batch (2026-12-19): Everywhere at Once arrives at the enemy nearest the
               # aim, and Burning Wrath is held as an aura. The game reads each as exactly 1; each row states 1.
-              "flicker_arrives_nearest_aim", "buff_held_as_aura"}
+              "flicker_arrives_nearest_aim", "buff_held_as_aura",
+              # The code-built rows of War, Death and Demonic written on 2026-12-19
+              # (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Fortify lasts until you move, Iron Fortress
+              # is recalled by a second press, Wailing Host's shades pass through enemies, Grave Mouth's wisps are
+              # let out by your hits, Grave Muster becomes one call, Pall of Ending stands around a minion, Danse
+              # Macabre brings a minion, Extinction puts every fire into one enemy, and Quarry brings the
+              # commanded. The game reads each as above nought; each row states 1.
+              "buff_lasts_until_you_move", "deployable_press_again_recalls", "summon_passes_through_enemies",
+              "summon_released_by_your_hits", "aura_becomes_one_call", "aura_stands_around_permanent_minion",
+              "movement_arrival_brings_a_minion", "consumed_into_one_enemy", "quarry_brings_commanded"}
 
 #: Stats whose row carries 100 MINUS a number the sentence states, so the row
 #: and the words say the same thing two ways round. The ruling of 2026-09-14 on
@@ -715,6 +724,11 @@ BASE_PLUS_SINGLE_VALUES = {
     # (`UCataclysmProjectileSkill::ExtraProjectilesWithRows`), so the sentence's
     # 3 is that 1 and the row's 2. War's batch 1, issue #2882, 2026-12-09.
     "Positive_Your_Bolt_Trap_fires_3_bolts_in_a_fan_at_the_ene": (1.0, "projectile_count"),
+    # "impales up to 3 enemies" and "up to 4": Cavalry Charge and Death Warrant each strike one target, and
+    # `shape_max_targets` raises `MaxTargets` by the row's value (`UCataclysmShapeParamRows`), so each
+    # sentence's total is that 1 and the row's 2 or 3. Batch 10 of the code-built rows, 2026-12-19.
+    "Positive_Your_Cavalry_Charge_impales_up_to_3_enemies_and": (1.0, "shape_max_targets"),
+    "Positive_Your_Death_Warrant_is_signed_on_every_enemy_with": (1.0, "shape_max_targets"),
 }
 
 #: How many rows are written, and over how many enchantments. Pinned so that
@@ -1364,8 +1378,12 @@ BASE_PLUS_SINGLE_VALUES = {
 #: (`tools/apply_code_built_rows_batch9_2026_12_19.py`): one row on each of
 #: Touch Off, Emberpierce, Everywhere at Once, Burning Wrath and Subjugate,
 #: built in code the same day.
-AUTHORED_ROWS = 951
-AUTHORED_ENCHANTMENTS = 757
+#: AND 988 OVER 790 SINCE THE CODE-BUILT ROWS OF WAR, DEATH AND DEMONIC OF
+#: 2026-12-19 (`tools/apply_code_built_rows_batch10_2026_12_19.py`): 33
+#: enchantments built in code by the delivery batches of 2026-12-18 and
+#: 2026-12-19 with no workbook row, 37 effect rows among them.
+AUTHORED_ROWS = 988
+AUTHORED_ENCHANTMENTS = 790
 
 #: How many rows remove their stat, measured with the 201 above. Issue #1791.
 #: Without it `test_a_removed_row_is_worded_as_a_removal` and
@@ -1496,7 +1514,11 @@ SETS_THAT_WORK = [5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
 #: (`tools/apply_data_only_drawbacks_2026_12_18.py`): "2-3 seconds", "4%-6%",
 #: "10%-20%", "30%-50% less area", the ranged drawback's "3%-5%" and "30%-50%",
 #: and "20%-35%"; the other three of the eight state single figures or none.
-STATED_RANGES = 440
+#: 442 SINCE THE CODE-BUILT ROWS OF WAR, DEATH AND DEMONIC OF 2026-12-19
+#: (`tools/apply_code_built_rows_batch10_2026_12_19.py`): Pall of Ending's
+#: "30%-50% wider" and Effigy's "40%-60% weapon damage"; the other 31 of the
+#: 33 state single figures or none.
+STATED_RANGES = 442
 
 
 def read(path: pathlib.Path) -> list[dict]:

@@ -3129,7 +3129,8 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1 and five from tier 2. Every arena of all three Cataclysms, at both rungs.
+	 * contributions: 1.75 at tier 1, 1.89 at tier 2 and five from tier 3. Every arena of all three Cataclysms, at both
+	 * rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3140,12 +3141,16 @@ public:
 	 * The figure is the analysis's: that character landed 420 a second over the whole fight, so about 75,100 health
 	 * takes about 3 minutes. `docs/DECISIONS.md`, 2026-12-18.
 	 *
+	 * 1.89 AT TIER 2 SINCE 2026-12-19, with tier 2's damage scale (`UCataclysmEnemyScore::DamageScaleAtSecondTier`): the
+	 * coordinating session ruled that tier 2's arena boss holds tier 1's ratio to the tier's own Common Imp on the boss
+	 * floor, and 1.89 is that ratio's figure. Three significant figures. `docs/DECISIONS.md`, 2026-12-19.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, nothing from tier 2. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.0699 at tier 2, nothing from tier 3. Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3156,10 +3161,12 @@ public:
 	 * that run's x1.02 contributions. 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to 0.053: a critical 1200% blow then
 	 * lands about 85% of the pool and a normal one about 34%.
 	 *
+	 * 0.0699 AT TIER 2 SINCE 2026-12-19, by the ratio rule written above the health table. Three significant figures.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.0699f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);

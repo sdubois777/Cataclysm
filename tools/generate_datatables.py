@@ -17450,6 +17450,12 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_store_spread_over_hits": CodeBuiltStat(above=0.0),
     "buff_stagger_shockwave_metres": CodeBuiltStat(above=0.0),
     "buff_lasts_until_you_move": CodeBuiltStat(exactly=1.0),
+    # War delivery batch 5, 2026-12-19 (WAR-WHP-U-6, WAR-FST-U-1, WAR-GS-P-2, WAR-ALL-A-2, WAR-SHD-S-3).
+    "strike_spin_left_where_cast": CodeBuiltStat(exactly=1.0),
+    "buff_melee_hits_chain_metres": CodeBuiltStat(above=0.0),
+    "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
+    "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
+    "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),

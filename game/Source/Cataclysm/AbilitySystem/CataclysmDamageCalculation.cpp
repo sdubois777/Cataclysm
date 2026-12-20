@@ -36,6 +36,8 @@ const TCHAR* UCataclysmDamageCalculation::DamageTakenStat =
 	TEXT("damage_taken");
 const TCHAR* UCataclysmDamageCalculation::DamageOverTimeTakenStat =
 	TEXT("damage_over_time_taken");
+const TCHAR* UCataclysmDamageCalculation::MinionDamageTakenReductionStat =
+	TEXT("minion_damage_taken_reduction");
 const TCHAR* UCataclysmDamageCalculation::BlockDamageReductionStat =
 	TEXT("block_damage_reduction");
 const TCHAR* UCataclysmDamageCalculation::BlockNegationChanceStat =
@@ -366,9 +368,11 @@ namespace
 		const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
 		// AS THE FOLLOWER ASKING, since the Death line's finishing slice B (2026-11-26), so Called to Heel's "while they are
 		// within 8 metres of you" is judged for the follower taking the blow.
+		// AND THE MINION DAMAGE TAKEN REDUCTION AFFIX, a factor of its own, summed and capped (2026-12-19).
 		return FMath::Max(0.0f, UCataclysmCommand::SummonerMultiplierFor(
 			Commander, TEXT("minion_damage_taken"), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(),
-			/*AskingMinion=*/Body));
+			/*AskingMinion=*/Body))
+			* (1.0f - UCataclysmDamageCalculation::MinionDamageTakenReductionPercent(Body) / 100.0f);
 	}
 
 	/**
@@ -423,6 +427,23 @@ namespace
 			UCataclysmDamageCalculation::ResistanceCapOf(Inherited.Summoner));
 		return FMath::Max(0.0f, Capped) * Inherited.Percent / 100.0f;
 	}
+}
+
+float UCataclysmDamageCalculation::MinionDamageTakenReductionPercent(const AActor* Body)
+{
+	const AActor* Commander = Body ? UCataclysmCommand::CommanderOf(Body) : nullptr;
+	const UCataclysmAbilitySystemComponent* Theirs = IsValid(Commander)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander))
+		: nullptr;
+	if (!Theirs)
+	{
+		return 0.0f;
+	}
+	// THE MINION'S OWN TAGS, as every minion stat is asked, so a row could scope it to one family; none does today.
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
+	const float Summed = Theirs->StatForSkill(FName(MinionDamageTakenReductionStat),
+											  Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f);
+	return FMath::Clamp(Summed, 0.0f, MinionDamageTakenReductionCap);
 }
 
 float UCataclysmDamageCalculation::BlockShareOf(const UAbilitySystemComponent* Defender,

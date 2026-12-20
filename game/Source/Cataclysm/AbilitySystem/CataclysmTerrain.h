@@ -160,7 +160,8 @@ public:
 	 * @return the ring, or null if any of the numbers is not positive
 	 */
 	static ACataclysmTerrain* SpawnWallRing(AActor* Owner, const FVector& Centre, float RingRadiusCm, float Duration,
-											float HoldSeconds);
+											float HoldSeconds, float ArcDegrees = 360.0f,
+											const FVector& Facing = FVector::ForwardVector);
 
 	/** The ring's radius in centimetres, nought for every terrain that is not a ring of wall. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
@@ -168,6 +169,33 @@ public:
 
 	/** How many straight pieces a ring of wall is built of (Q9). */
 	static constexpr int32 WallRingPieces = 16;
+
+	/**
+	 * How much of the circle a ring of wall stands on, in degrees: 360 for a whole ring. Below 360 (`SpawnWallRing`'s
+	 * `ArcDegrees`, Shield Wall's half ring, WAR-SHD-S-3, 2026-12-19) only the pieces of a whole ring within the arc are
+	 * raised, its middle facing `RingFacing`; such a part of a ring LETS NOBODY THROUGH and cuts the navigation mesh, as
+	 * a wall along a line does, since it is open behind and shuts nobody in. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	float RingArcDegrees = 360.0f;
+
+	/** The way the middle of a part of a ring faces, along the floor, unit length. */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Terrain")
+	FVector RingFacing = FVector::ForwardVector;
+
+	/** Whether this ring of wall stands on the whole circle. */
+	bool IsWholeRing() const { return RingArcDegrees >= 360.0f - KINDA_SMALL_NUMBER; }
+
+	/** How many pieces a ring of wall is raised as: `WallRingPieces` for a whole ring, those of its arc otherwise. */
+	int32 PiecesInTheArc() const;
+
+	/**
+	 * For a part of a ring that shelters (WAR-SHD-S-3): whether a defender at `DefenderAt` stands inside the bend, within
+	 * its radius of its middle along the floor, and a blow from `AttackerAt`, outside that radius, crosses the bend on
+	 * its way: the point where the line from the defender to the attacker leaves the circle lies within the arc. A
+	 * judgement of the building session: "behind it" for a bent wall is inside its bend.
+	 */
+	bool SheltersInsideTheBend(const FVector& DefenderAt, const FVector& AttackerAt) const;
 
 	/** How many pieces this wall stands as: one for a wall along a line, `WallRingPieces` for a ring. Read by tests. */
 	int32 WallPieces() const;

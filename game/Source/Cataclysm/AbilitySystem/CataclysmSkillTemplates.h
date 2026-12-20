@@ -540,6 +540,35 @@ public:
 	float RecalledAxeReachCm = 0.0f;
 
 	/**
+	 * `strike_spin_left_where_cast`: "Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds,
+	 * and you act freely meanwhile" (Whirlwind of Steel's skill enchantment, WAR-WHP-U-6, approved by the coordinating
+	 * session 2026-12-19). A flag, asked with the skill's tags at the press. Above nought, for a strike that spins (a
+	 * `Duration` and an `Interval`) and a use that is not a free start given its own origin:
+	 * - THE POINT THE USE IS CAST FROM IS FIXED AT THE PRESS (`FixedStrikePoint`), and every swing of the spin, the first
+	 *   and a closing hit included, is the skill's own swing centred there, so every row the skill wears reaches every
+	 *   lash (ruled 2026-12-19). Its reach and its duration are the skill's own: 7 metres and 4 seconds for the row.
+	 * - ONCE THE FIRST SWING HAS LANDED THE USER IS LET GO (`LetTheStormsUserGo`): the run no longer keeps the user's
+	 *   other skills waiting (`UCataclysmAbilitySystemComponent::NoteSkillUseEnded`), the skill-use slow is let go as
+	 *   far as this use holds it (`NoteTheActIsOver`), and a hit the user takes no longer cuts the spin short
+	 *   (`CanBeInterruptedByAHit`), as a ring already rolling out is not.
+	 * - ITS COOLDOWN STARTS AT THE CAST, as every strike's does (ruled 2026-12-19).
+	 * - A LASH REACHES EACH ENEMY'S CENTRE and not its near edge: it is not swung from the player's body (the owner's
+	 *   ruling of 2026-12-09 on reach).
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* StrikeSpinLeftWhereCastStat;
+
+	/** Whether a row gives this skill `StrikeSpinLeftWhereCastStat`. */
+	bool SpinIsLeftWhereCast() const;
+
+	/** For `StrikeSpinLeftWhereCastStat`: once the first swing has landed, let the user go, as described there. */
+	void LetTheStormsUserGo();
+
+	/** Whether this use's spin was left as a storm where it was cast, and whether it has let its user go. Read by tests. */
+	bool bLeftAsAStormThisUse = false;
+	bool bStormLetItsUserGo = false;
+
+	/**
 	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
 	 * everything it passes with 100% Necrosis chance and detonating every minion of yours on its path" (Gravebell's
 	 * skill enchantment, DTH-GS-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to grant, asked with the
@@ -3354,6 +3383,51 @@ public:
 	 */
 	static float HitBonusOfMaximumHealthFor(const UAbilitySystemComponent* Source);
 
+	/**
+	 * `buff_melee_hits_chain_metres`: "During Unchained Fury every punch also hits the nearest other enemy within 4
+	 * metres for 50% damage" (Unchained Fury's skill enchantment, WAR-FST-U-1, approved by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the buff's tags. While a self buff of the striker's runs with a row of it,
+	 * EVERY MELEE HIT THE STRIKER LANDS (ruled 2026-12-19: a "punch" is every melee hit the wearer lands) also strikes the
+	 * nearest other living enemy within that many metres of THE STRUCK ENEMY, once, for `ChainedHitPercent` of the hit
+	 * AS IT WAS DEALT: the figure the blow was sent at, Unchained Fury's own health bonus included, before the struck
+	 * enemy's defences; the second enemy's own defences then apply (ruled 2026-12-19). A HIT THAT COUNTS is the one
+	 * Flurry of the Dead's filter takes: landed, not evaded, not refused as immune to its attacker, not a tick, not a share
+	 * struck at an ally, not the consequence of a death, not a blow returned for one taken, not an explosion at an
+	 * ailment's end, not a share of an ally's blow and not a worn row's answer to an event; and not a use a minion cast in
+	 * the player's name. THE CHAINED HIT IS DEALT THROUGH `UCataclysmSkillEffects::ApplyDirectDamage`, which does not
+	 * reach this again, so a chained hit never chains (ruled). ONE ENEMY A HIT: the struck enemy and every enemy the same
+	 * blow struck are skipped, unless the delivering skill can shotgun (`CanShotgun`), the rule Martyr's Ember's echo keeps
+	 * (DEM-FST-P-3, the same delivery in Demonic, which option B allows in another element). With no such enemy within
+	 * reach, nothing. The largest reach among the striker's running buffs is used. Path of Exile's Mjolnir, "Skills
+	 * Chain +1 times", is the pool's source. No gameplay attribute.
+	 */
+	static const TCHAR* BuffMeleeHitsChainMetresStat;
+
+	/** The chained hit's share of the hit it chains from, in percent: the row's 50. */
+	static constexpr float ChainedHitPercent = 50.0f;
+
+	/** What `BuffMeleeHitsChainMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float MeleeHitsChainCmWithRows() const;
+
+	/**
+	 * For `BuffMeleeHitsChainMetresStat`: the running self buff of `Source`'s with the largest reach chains a melee hit
+	 * on `Struck`, sent at `HitAsDealt`, by the skill `Delivering` (null for none). Called by
+	 * `UCataclysmSkillEffects::ApplyHit` for every hit that counts; nothing with no such buff. Answers the enemy struck.
+	 */
+	static AActor* ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
+								  const UCataclysmSkillTemplate* Delivering);
+
+	/** How many hits this buff has chained this activation, the last chained hit's amount, and whom it struck. */
+	int32 HitsChained = 0;
+	float LastChainedAmount = 0.0f;
+	TWeakObjectPtr<AActor> LastChainedOnto;
+
+	/** True while this buff deals a chained hit, so nothing reached from inside it chains again. */
+	bool bChainingAHit = false;
+
+	/** Chain one hit, as `ChainAMeleeHit` describes, `ReachCm` from `Struck`. Answers the enemy struck, or null. */
+	AActor* ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm, const UCataclysmSkillTemplate* Delivering);
+
 	/** How much damage this buff has reflected at attackers for blocks, this activation. Fortress. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float BlockedDamageReflected = 0.0f;
@@ -3364,6 +3438,56 @@ public:
 
 	/** Whether this activation laid its figures on `Ally` at the cast and has not yet taken them back. Read by tests. */
 	bool IsHelpingAtTheCast(const AActor* Ally) const;
+
+	/**
+	 * `buff_planted_as_banner_metres`: "Your War Shout plants your greatsword's banner where you shout for its 10 seconds:
+	 * you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else"
+	 * (War Shout's skill enchantment, WAR-GS-P-2, approved by the coordinating session 2026-12-19). Flat, in metres, asked
+	 * with the buff's tags at the press. Above nought, the banner stands where the use is cast (`CastOrigin`) for as long
+	 * as the buff runs, and its reach is drawn on the floor as a ring in the War colour
+	 * (`ACataclysmTelegraphMarker::ShowAuraRing`): every system needs a basic UI, and no new art is made (ruled
+	 * 2026-12-19). At the cast and every `BannerCheckEverySeconds` after (`TendTheBanner`), measured from the banner:
+	 * - THE CASTER holds the `Grants` while it stands within reach, and does not while it stands outside
+	 *   (`LayGrants`, `LiftGrants`);
+	 * - EACH ALLY within reach (`UCataclysmTargeting::FindAlliesInSphere`, the caster's minions among them) holds the
+	 *   WHOLE bonus, not the row's `AllySharePercent`, laid as the cast lays an ally's share (`HelpOneAlly`), for the
+	 *   seconds the buff has left; an ally that leaves the reach, or dies, gives it back (`LetOneAllyGo`), and takes it
+	 *   again when it comes back (ruled 2026-12-19: re-checked as they move).
+	 * The row's own `AllyRadius` round the caster is not used while the banner stands. Path of Exile's War Banner and
+	 * Dread Banner place a banner whose aura reaches only those inside its radius (poedb.tw/us/War_Banner, read
+	 * 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* BuffPlantedAsBannerMetresStat;
+
+	/** How often a banner asks who stands within its reach. */
+	static constexpr float BannerCheckEverySeconds = 0.25f;
+
+	/** The banner ring's colour when the War colour cannot be read: sRGB hex, no hash. */
+	static const TCHAR* const BannerRingFallbackHex;
+
+	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float BannerReachCmWithRows() const;
+
+	/** Whether this use planted a banner, where, how far it reaches, and whether the caster stands within it. */
+	bool bBannerThisUse = false;
+	FVector BannerAt = FVector::ZeroVector;
+	float BannerReachCm = 0.0f;
+	bool bCasterAtTheBanner = false;
+
+	/** The ring drawn at the banner's reach, while it stands. Read by tests. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> BannerRing;
+
+	/** Asks every `BannerCheckEverySeconds` who stands within the banner's reach. */
+	FTimerHandle BannerTimer;
+
+	/** Draw the banner's ring, tend it once and start asking. Called once, from `ActivateAbility`. */
+	void RaiseTheBanner();
+
+	/** Lay or lift the caster's grants, and help or let go of each ally, by who stands within the banner's reach now. */
+	void TendTheBanner();
+
+	/** Stop asking and take the ring away. From `EndAbility`, however the buff ends. */
+	void TakeDownTheBanner();
 
 	/** The maximum health this activation added to `Ally` at the cast (`GadgetHealthPercent`), or nought. Read by tests. */
 	float HealthAddedTo(const AActor* Ally) const;
@@ -3620,6 +3744,27 @@ private:
 		float HealthAdded = 0.0f;
 	};
 	TArray<FHelpedAtTheCast> HelpedAtTheCast;
+
+	/** The figures laid on one ally, each raised by the caster's `buff_potency`, at a share of the shared grants. */
+	struct FAllyFigures
+	{
+		float Damage = 0.0f;
+		float Armour = 0.0f;
+		float Less = 0.0f;
+		float HealthShare = 0.0f;
+	};
+
+	/**
+	 * The figures `HelpAlliesAtTheCast` lays on each ally, with `SharePercent` of the shared `Grants`: the row's
+	 * `AllySharePercent` at the cast, the whole at War Shout's banner (WAR-GS-P-2).
+	 */
+	FAllyFigures AllyFiguresAt(float SharePercent) const;
+
+	/** Lay `Figures` on `Ally` for `Lasts` seconds and remember it, as the cast does. False for one not helped. */
+	bool HelpOneAlly(AActor* Ally, const FAllyFigures& Figures, float Lasts);
+
+	/** Take back what was laid on one ally. Does not remove it from `HelpedAtTheCast`. */
+	void LetOneAllyGo(const FHelpedAtTheCast& Helped);
 
 	/** The keys this buff's stacks on its allies are placed under: one a skill, so a second cast refreshes its own. */
 	FName AllyArmourStackKey() const;
@@ -6396,6 +6541,47 @@ public:
 	 * a hit taken: the pyre never feeds itself (DEM-FST-U-4, ruled 2026-12-17). Read by `NoteBlowTakenByItsHost`.
 	 */
 	bool bInItsOwnPulse = false;
+
+	/**
+	 * `aura_strikes_most_armoured_percent`: "Every 2 seconds Blood and Iron strikes the enemy inside it with the most
+	 * armour for 40% weapon damage with 100% bleed chance" (Blood and Iron's skill enchantment, WAR-ALL-A-2, approved by
+	 * the coordinating session 2026-12-19). Flat, a percent of weapon damage, asked with the aura's tags at each strike.
+	 * Above nought when the aura is switched on, every `MostArmouredStrikeEverySeconds` while it runs, counted from the
+	 * switching on (`StrikeTheMostArmoured`):
+	 * - WHICH ENEMY: the living enemy inside the aura's ring (`PulseCentre`, `ScaledRadiusCm`) with THE MOST ARMOUR AT
+	 *   THAT MOMENT, after what an ally's buff laid on it and less the share removed from it, the aura's own 10%
+	 *   included (ruled 2026-12-19; `ArmourNowOf`). A TIE goes to the enemy nearest the ring's centre (ruled). WITH NO
+	 *   ENEMY INSIDE nothing happens (ruled).
+	 * - THE STRIKE: one blow at that percent of weapon damage, raised by a row making the caster's auras more effective
+	 *   as the pulse's damage is (a judgement), with bleed at 100% chance, the row's stated ailment route
+	 *   (`Params.Ailment`); a use of its own (`BeginANewUse`), as each pulse is.
+	 * The aura's own pulse still deals no damage, as its row states none (issue #2875): this strike's damage is the row's
+	 * own statement. No gameplay attribute.
+	 */
+	static const TCHAR* AuraStrikesMostArmouredPercentStat;
+
+	/** How often `AuraStrikesMostArmouredPercentStat` strikes: the row's 2 seconds. */
+	static constexpr float MostArmouredStrikeEverySeconds = 2.0f;
+
+	/** What `AuraStrikesMostArmouredPercentStat` comes to for this aura: nought with no row. */
+	float StrikesMostArmouredPercentWithRows() const;
+
+	/**
+	 * `Enemy`'s armour now, as `AuraStrikesMostArmouredPercentStat` compares it: its armour attribute, times what an
+	 * ally's buff laid on it (`PlacedArmourIncreasedPercentOn`), less the share removed from it (`ArmourRemovedPercentNow`).
+	 * Nought for an actor with no ability system of this project's.
+	 */
+	static float ArmourNowOf(const AActor* Enemy);
+
+	/** For `AuraStrikesMostArmouredPercentStat`: strike the most armoured enemy inside once. Answers it, or null. */
+	AActor* StrikeTheMostArmoured();
+
+	/** The timer `StrikeTheMostArmoured` runs on, cleared in `EndAbility`. */
+	FTimerHandle MostArmouredTimer;
+
+	/** How many strikes this activation has made, and whom the last struck. Read by tests. */
+	int32 MostArmouredStrikes = 0;
+	TWeakObjectPtr<AActor> LastMostArmouredStruck;
 
 	/**
 	 * Count one blow the enemy this aura is set on took, for `HitTaken`, and give nothing back. Called by
