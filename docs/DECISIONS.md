@@ -85,7 +85,7 @@ ailment chances are read only where a minion's or thrall's own blow lands, and a
 **Guard proofs**, each on `Cataclysm.MinionAffixesStep2.` (7 tests), each predicted before the run and measured as
 predicted, `proved` True, restored 7 of 7:
 
-| Proof | Break | Predicted to fail |
+| Proof | Break | Failed with the break in |
 |---|---|---|
 | P1, the affix reaches the resistance step | the `MinionAllResistancesFromCommander` term is dropped from the step | `AnImpTakesLessOfATypedBlowFromTheAffix`, `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
 | P2, the minion's cap holds the sum | the step's cap argument `ResistanceCapOf(Defender)` becomes `100.0f` | `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
@@ -95,7 +95,22 @@ predicted, `proved` True, restored 7 of 7:
 affix rows is 89 (`CataclysmItemTests.cpp`). A helm can take 26 affixes, or 27 with a War resistance, because all
 resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge_adds_and_shifts_affixes.py`).
 
-**Figures.** To be added after the test window.
+**Figures.**
+- Python, whole suite on `aaebcf31d`: 13008 passed, 2 failed, 11 skipped (JUnit 13021/2/0/11), 1746.9 s. The two:
+  `test_datatable_assets_are_current.py`, which waited for the editor step, and the line ending check above. After
+  `bdbc7cef9`, the line ending check 2 passed; after the editor step, `test_datatable_assets_are_current.py` 18
+  passed. No whole Python figure was measured after those corrections.
+- Unreal on `bdbc7cef9`: build 109 files compiled; the editor step rebuilt `DT_Affixes` (102 rows) and its record,
+  kept; `Cataclysm.MinionAffixesStep2.` 7 of 7; the three Shared Leech tests, singly or in their group:
+  `Cataclysm.MinionLoss.SharedLeechPaysTheSummonerAShareOfAMinionsLandedBlow` 1 of 1,
+  `Cataclysm.MinionLoss.TheEightNodesRowsAreTheirSentences` 1 of 1, and `Cataclysm.StatExemption.` 37 of 37, which
+  holds `EveryStatWithNoAttributeIsActuallyRead`; the other groups in the two C++ files git merged from development,
+  `Cataclysm.OneSiteStats.` 4 of 4, `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6,
+  `Cataclysm.WarOwnerRulings.` 1 of 1 and `Cataclysm.PlayerStats.` 14 of 14; `Cataclysm.ForgeAffixChange.` 6 of 6;
+  `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel` 1 of 1; whole run 8047 of 8047 (derived:
+  8040 + 7), test saves 1465 written and deleted, 0 left behind.
+- **Not proved by any test:** that a skill gadget's hits carry no minion stat (read only, above), and a thrall's
+  resistance and leech, which reach a thrall through `ThrallMinionTags` by reading and are not run.
 
 ---
 
