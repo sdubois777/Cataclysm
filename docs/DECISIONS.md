@@ -58,6 +58,45 @@ reference player at tier 2 falls from **750.3 s to 63.95 s**. The coordinating s
   to rise by ring on 2026-12-19; it now gives tier 2's figures. The arena paragraph gives 0.00807.
 - The tests that pin each figure, in C++ and in Python.
 
+**The tier 2 first-floor check now uses the owner's own character.** At 11.7 times, the simulation's check in
+`tools/tests/test_the_second_tier_curve.py` failed: its character, the fit's gate (level 18, x1.44 health and x6.03
+damage from tier 1's dropped gear), lost 63 of tier 2's 90 opening first floors. That check guards the owner's ruling of
+2026-12-19: "clearing the cataclysm boss and moving to the next tier shouldn't result in them getting wrecked every
+dungeon." The project owner ruled, verbatim: **"Keep 11.7x, the simulation should be using the character I cleared t1
+with on the fresh start since that's a reasonable gear and level for the average player."**
+
+The character, from a copy of the packaged game's `Cataclysm-backup-2026.12.19-22.21.19.log`, the tier 1 Cataclysm
+boss win in Dungeon 78 ("+25.219 empire upgrade points", 21:13:21):
+
+| Figure | Value | Source |
+| :-- | :-: | :-- |
+| Level | 18 | "level 18 reached" at 20:42:40, "level 19 reached" at 21:23:30 |
+| Maximum health | 820 | "Health 820.0 of 820.0" during the fight |
+| Energy shield | about 244, **an estimate** | The log never prints its maximum. In the fight the player took only 94, all on the shield. Two later hits at level 18 broke it after 243.7 (three hits within 0.32 s at 21:15:07) and 244 (one hit at 21:16:53, after 14 s without a hit) |
+| Damage a second | 684 | The boss's 76,588 health over the 111.9 s from its first health line (21:11:29.212, at 100%) to its death (21:13:21.127). A minion landed the last blow, so minion damage is included. The coordinating session's earlier figure was 683 |
+
+Built as the coordinating session's owner fit (`owner_fit.py`, a scratch file) builds a character: (820 + 244) over
+the class's level 18 health of 470 gives **x2.2638 health**, and **x17.1257 damage** removes 684 a second from tier
+1's Cataclysm boss in the model, where x1 removes 39.96. **One difference from the owner fit: this check uses the
+class's own defences.** The pack fight in this repository takes a health and a damage multiplier only; the owner fit
+ran on another copy of the code that also took tier 2 dropped gear's defences.
+
+Measured with the test's own walk at the new figures:
+
+| Character | First floors lost, of 90 | Median lowest health, won floors | Control: lost at the pre-2026-12-19 figures |
+| :-- | :-: | :-: | :-: |
+| The fit's gate (until now) | 63 | 37.9% | 90 |
+| **The owner's character** | **2** | **76.7%** | **51** |
+
+The coordinating session ruled that 2 of 90 meets the owner's 2026-12-19 rule, so the check now asserts at most 2 lost
+and a median of at least 70%. Its control asserts at least 40 lost (it asserted at least 80 with the old character).
+Guard proof with `tools/prove_guard.py`: with the old character put back, the first-floor test failed, and the file
+passed 5 of 5 restored.
+
+**A trap in measuring this outside pytest.** The root `conftest.py` holds the simulation's built Cataclysm list to
+Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that walks the floors without
+that hold gave 81 and 9 lost where pytest gives 63 and 2. The test's header now says so.
+
 **Research.** None was done for this entry: the shape (a damage scale per tier and ring) was settled by earlier
 entries, and this is the owner's choice of a constant within it.
 
