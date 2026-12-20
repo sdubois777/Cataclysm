@@ -5594,6 +5594,32 @@ public:
 	static const TCHAR* FervourSpentRegainedChancePercentStat;
 
 	/**
+	 * The stat holding how many husks rise for each whole 10 Fervour spent: the Soul Collector's Spent Souls Rise, "Every
+	 * 10 fervour you spend creates a Risen minion". The Soul Collector tree's slice 8b (2026-12-20); 1 in its row. Read
+	 * by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as Unspent and Cinders
+	 * Kept are: a reserve is not a spend. A SPEND UNSPENT REGAINS STILL COUNTS: the Fervour was spent, and the husks
+	 * cost their reserves. EACH SPEND ON ITS OWN, THE REMAINDER DROPPED (ruled 2026-12-20, J5): 25 raises 2 and 9 none,
+	 * as the three "per 10 Fervour spent" rows count. Each husk is `UCataclysmDetonation::RaiseHuskAt`'s (owner answer
+	 * 3: reserves 3 Fervour, lasts `SpentSoulsRiseHuskSeconds`), stands within `SpentSoulsRiseWithinCm` of the player
+	 * (J6), and none rises when the pool has no room for its reserve. A HUSK'S OWN RESERVE NEVER RAISES ANOTHER: it is
+	 * noted as a spend only through Bound Offering's share and never as taken from the pool. No gameplay attribute and
+	 * no base.
+	 */
+	static const TCHAR* HusksPerTenFervourSpentStat;
+
+	/** How long a husk Spent Souls Rise raises lasts, in seconds: 8 (owner answer 3, 2026-12-19). */
+	static constexpr float SpentSoulsRiseHuskSeconds = 8.0f;
+
+	/** How far from the player a husk Spent Souls Rise raises stands, at most, in centimetres: 2 m (ruled J6). */
+	static constexpr float SpentSoulsRiseWithinCm = 200.0f;
+
+	/**
+	 * Raise `Count` of Spent Souls Rise's husks around the player, evenly spaced from a random first direction, each
+	 * 1.5 m out, or short of the first wall on the way there. Answers how many rose.
+	 */
+	int32 RaiseSpentSoulsHusks(int32 Count);
+
+	/**
 	 * The stat holding the Fervour Wearer of the Dead needs STRICTLY MORE THAN for a kill to lend its modifiers: "While
 	 * above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds". The Soul Collector
 	 * tree's slice 3 (2026-12-20). A character holding no row under it is not gated, so the number lives in the data and

@@ -28,6 +28,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // For the minions a scaling bonus counts. Issue #1518.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 // For Thousand Cuts' move beside the enemy it strikes (the Death trees' slice C6e).
 #include "AbilitySystem/CataclysmMovement.h"
 // For the damage reduction cap, which a reading counted by a scaling bonus
@@ -6093,13 +6094,58 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 			FervourToReturn.Emplace(World->GetTimeSeconds() + FervourReturnedAfterSeconds,
 									Amount * Returned / 100.0f);
 		}
+		// SPENT SOULS RISE: a husk for each whole 10 taken from the pool in this spend, the remainder dropped (the Soul
+		// Collector tree's slice 8b). After the pool has paid, so a husk's reserve finds the room the spend made.
+		const float HusksPerTen =
+			bTakenFromThePool ? StatForSkill(FName(HusksPerTenFervourSpentStat), Tags, 0.0f) : 0.0f;
+		const int32 Husks = HusksPerTen > 0.0f
+			? FMath::FloorToInt(Amount / 10.0f + KINDA_SMALL_NUMBER) * FMath::Max(1, FMath::RoundToInt(HusksPerTen))
+			: 0;
+		if (Husks > 0)
+		{
+			RaiseSpentSoulsHusks(Husks);
+		}
 	}
 	ActOnEvent(FName(TEXT("fervour_spent")), SpendingTags, Amount);
+}
+
+int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
+{
+	AActor* Player = GetAvatarActor();
+	UWorld* World = GetWorld();
+	if (!IsValid(Player) || !World || Count <= 0)
+	{
+		return 0;
+	}
+	const FVector From = Player->GetActorLocation();
+	const float OutCm = 150.0f;
+	const float FirstDegrees = FMath::FRandRange(0.0f, 360.0f);
+	FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(SpentSoulsRise), /*bTraceComplex=*/false, Player);
+	int32 Rose = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Radians = FMath::DegreesToRadians(FirstDegrees + 360.0f * static_cast<float>(Index) / Count);
+		FVector Where = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * OutCm;
+		// SHORT OF THE FIRST WALL ON THE WAY, half a metre back from it, so no husk rises inside one.
+		FHitResult Wall;
+		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring))
+		{
+			Where = From + (Wall.Location - From).GetSafeNormal2D() * FMath::Max(0.0f, Wall.Distance - 50.0f);
+		}
+		if (UCataclysmDetonation::RaiseHuskAt(Player, Where, SpentSoulsRiseHuskSeconds))
+		{
+			++Rose;
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("SPENT SOULS RISE: %d of %d husks rose for %s."), Rose, Count,
+		   *GetNameSafe(Player));
+	return Rose;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat = TEXT("fervour_spent_returned_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat =
 	TEXT("fervour_spent_regained_chance_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat = TEXT("husks_per_ten_fervour_spent");
 const TCHAR* UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat =
 	TEXT("wear_modifiers_above_fervour_points");
 

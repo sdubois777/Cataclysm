@@ -18564,6 +18564,38 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `husks_per_ten_fervour_spent`, read by `UCataclysmAbilitySystemComponent::NoteFervourSpent`: Spent Souls Rise, the
+	 * Soul Collector tree's slice 8b (2026-12-20). ONE FIGHTER, given a Fervour pool holding 60 of 100. THE CONTROL IS THE
+	 * SAME FIGHTER BEFORE THE STAT IS GRANTED: a spend of 20 noted reserves nothing. Granted at a flat 1, the same spend
+	 * raises husks, which reserve Fervour.
+	 *
+	 * WHAT THIS DOES NOT REACH. How many rise, where, for how long, and the spends that raise none: `Cataclysm.ThirdVow.`.
+	 */
+	void ProbeHusksPerTenFervourSpent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 60.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestEqual(TEXT("control: with no husks_per_ten_fervour_spent no husk rises, so nothing is reserved"),
+					   UCataclysmCommand::ReservedFervourOf(Fighter.Actor), 0.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestTrue(TEXT("with it at 1 husks rise and reserve Fervour, so NoteFervourSpent really reads it"),
+					  UCataclysmCommand::ReservedFervourOf(Fighter.Actor) > 0.0f);
+	}
+
+	/**
 	 * `wear_modifiers_above_fervour_points`, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`,
 	 * which `UCataclysmFervour::WearTheModifiersOf` asks at a kill: Wearer of the Dead's gate, the Soul Collector tree's
 	 * slice 3 (2026-12-20). ONE FIGHTER, given a Fervour pool holding 50. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT
@@ -23097,6 +23129,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("reserved_fervour_spent_percent"), &ProbeReservedFervourSpent},
 			{TEXT("fervour_spent_returned_percent"), &ProbeFervourSpentReturned},
 			{TEXT("fervour_spent_regained_chance_percent"), &ProbeFervourSpentRegainedChance},
+			{TEXT("husks_per_ten_fervour_spent"), &ProbeHusksPerTenFervourSpent},
 			{TEXT("wear_modifiers_above_fervour_points"), &ProbeWearModifiersAboveFervour},
 			{TEXT("revive_at_full_fervour_maximums_less_percent"), &ProbePhylactery},
 			{TEXT("movement_on_cooldown_fervour_cost"), &ProbeMovementOnCooldownFervourCost},

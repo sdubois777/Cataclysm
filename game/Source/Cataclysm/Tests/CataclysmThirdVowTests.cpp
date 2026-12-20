@@ -6,6 +6,8 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -20,12 +22,18 @@
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/ScopeExit.h"
 
 /**
- * The Soul Collector tree's slice 8a (2026-12-20): the Third Vow's first option, Phylactery, from the owner's file of
+ * The Soul Collector tree's slice 8 (2026-12-20): the Third Vow's first and third options, from the owner's file of
+ * 2026-12-19. Spent Souls Rise, option 3 (slice 8b, was Soul Haste): "Every 10 fervour you spend creates a Risen
+ * minion", a husk that reserves 3 Fervour and lasts 8 seconds (owner answer 3), within 2 m of the player (ruled J6),
+ * one for each whole 10 of a spend taken from the pool, the remainder dropped (ruled J5); its tests are the last three.
+ *
+ * Slice 8a, Phylactery, the first option, from the owner's file of
  * 2026-12-19: "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random
  * direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once
  * per dungeon (owner answer 5). It replaces slice C3c's Phylactery, which spent all the Fervour held to save a blow
@@ -85,18 +93,35 @@ namespace CataclysmThirdVowTest
 			System->SetNumericAttributeBase(FResource::GetClassResourceAttribute(), Held);
 		}
 
-		/** Phylactery at its real figure, flat. Replaces the stat line, so after `WorkOutStats`. */
-		void HoldPhylactery() const
+		/** One stat at a flat figure. Replaces the stat line, so after `WorkOutStats`. */
+		void Hold(const TCHAR* Stat, float Value) const
 		{
 			FCataclysmStatModifier Flat;
 			Flat.Bucket = ECataclysmStatBucket::Flat;
 			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
-			Flat.Value = ThirdVowLessPercent;
+			Flat.Value = Value;
 			TMap<FName, FCataclysmStatInputs> Inputs;
-			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(UCataclysmAbilitySystemComponent::PhylacteryStat));
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
 			Line.Base = 0.0f;
 			Line.Modifiers = {Flat};
 			System->SetStatInputs(MoveTemp(Inputs));
+		}
+
+		/** Phylactery at its real figure. */
+		void HoldPhylactery() const { Hold(UCataclysmAbilitySystemComponent::PhylacteryStat, ThirdVowLessPercent); }
+
+		/** The husks standing that this player raised. */
+		TArray<ACataclysmMinion*> Husks() const
+		{
+			TArray<ACataclysmMinion*> Found;
+			for (TActorIterator<ACataclysmMinion> It(Player->GetWorld()); It; ++It)
+			{
+				if (It->Summoner == Player && It->TypeName == TEXT("Husk") && !UCataclysmSkillEffects::IsDead(*It))
+				{
+					Found.Add(*It);
+				}
+			}
+			return Found;
 		}
 
 		void Strike() const { UCataclysmSkillEffects::ApplyDirectDamage(Killer, Player, ThirdVowKillingBlow); }
@@ -414,6 +439,114 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowRowTest,
 	}
 	TestEqual(TEXT("Phylactery has one row"), Found, 1);
 	TestEqual(TEXT("and it is the first option's only row"), OptionOne, 1);
+	return true;
+}
+
+/**
+ * Spent Souls Rise raises one husk for each whole 10 Fervour of a spend: 20 raises 2, then 25 raises 2 more and 9
+ * none (the remainder dropped, J5). Each is a husk lasting 8 seconds, reserving 3 Fervour, within 2 m of the player.
+ * THE CONTROL: the same spend of 20 before the stat is held raises none.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowSpentSoulsTest,
+	"Cataclysm.ThirdVow.SpentSoulsRiseRaisesAHuskForEachWholeTenFervourOfASpend")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	Rig.WorkOutStats();
+	Rig.HoldFervour(60.0f);
+	Rig.System->NoteFervourSpent(20.0f);
+	TestEqual(TEXT("control: with no husks_per_ten_fervour_spent a spend of 20 raises none"), Rig.Husks().Num(), 0);
+
+	Rig.Hold(UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+	Rig.System->NoteFervourSpent(20.0f);
+	const TArray<ACataclysmMinion*> Two = Rig.Husks();
+	if (!TestEqual(TEXT("a spend of 20 raises two. If none, DT_WeaponSkills or DT_MinionTypes is older than the CSV"),
+				   Two.Num(), 2))
+	{
+		return false;
+	}
+	for (const ACataclysmMinion* Husk : Two)
+	{
+		TestEqual(TEXT("each lasts 8 seconds"), Husk->GetLifeSpan(),
+				  UCataclysmAbilitySystemComponent::SpentSoulsRiseHuskSeconds, 0.01f);
+		TestEqual(TEXT("each reserves 3 Fervour"), Husk->ReservedFervourInAll(), 3.0f, 0.001f);
+		TestTrue(TEXT("each stands within 2 m of the player"),
+				 FVector::Dist2D(Husk->GetActorLocation(), Rig.Player->GetActorLocation())
+					 <= UCataclysmAbilitySystemComponent::SpentSoulsRiseWithinCm);
+	}
+	Rig.System->NoteFervourSpent(25.0f);
+	TestEqual(TEXT("a spend of 25 raises two more: the 5 left over is dropped"), Rig.Husks().Num(), 4);
+	Rig.System->NoteFervourSpent(9.0f);
+	TestEqual(TEXT("and a spend of 9 raises none"), Rig.Husks().Num(), 4);
+	return true;
+}
+
+/**
+ * A reserve is not a spend: a spend noted as not taken from the pool, as Bound Offering's share of a reserve is,
+ * raises none. THE CONTROL: the same 20 taken from the pool raises two.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowReserveTest,
+	"Cataclysm.ThirdVow.SpentSoulsRiseRaisesNoneForFervourNotTakenFromThePool")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	Rig.WorkOutStats();
+	Rig.HoldFervour(60.0f);
+	Rig.Hold(UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+	Rig.System->NoteFervourSpent(20.0f, nullptr, /*bTakenFromThePool=*/false);
+	TestEqual(TEXT("20 counted as spent but not taken from the pool raises none"), Rig.Husks().Num(), 0);
+	Rig.System->NoteFervourSpent(20.0f);
+	TestEqual(TEXT("control: the same 20 taken from the pool raises two"), Rig.Husks().Num(), 2);
+	return true;
+}
+
+/**
+ * No husk rises without room in the pool for its reserve: with a bar of 5, a spend of 20 raises one of its two, whose
+ * 3 leaves no room for the second. THE CONTROL is the first, which rose.
+ */
+CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowRoomTest,
+	"Cataclysm.ThirdVow.SpentSoulsRiseRaisesNoHuskThePoolHasNoRoomToReserve")
+{
+	using namespace CataclysmThirdVowTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FThirdVowRig Rig(World);
+	if (!TestTrue(TEXT("set-up: a possessed player, a dungeon and a creature"), Rig.IsUsable()))
+	{
+		return false;
+	}
+	Rig.WorkOutStats();
+	Rig.System->SetNumericAttributeBase(FResource::GetMaxClassResourceAttribute(), 5.0f);
+	Rig.System->SetNumericAttributeBase(FResource::GetClassResourceAttribute(), 0.0f);
+	Rig.Hold(UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+	Rig.System->NoteFervourSpent(20.0f);
+	TestEqual(TEXT("with a bar of 5, one of the two rises: control, the first had room"), Rig.Husks().Num(), 1);
+	TestEqual(TEXT("and 3 is reserved, leaving no room for a second 3"),
+			  UCataclysmCommand::ReservedFervourOf(Rig.Player), 3.0f, 0.001f);
 	return true;
 }
 

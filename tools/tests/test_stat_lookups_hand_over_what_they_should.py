@@ -480,6 +480,12 @@ INVENTORY = {
         "no chance, is the fallback, and no blow is in hand. The Soul "
         "Collector tree's slice 3",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HusksPerTenFervourSpentStat), Tags, 0.0f'):
+        "Spent Souls Rise's husks for each whole 10 Fervour spent, asked "
+        "with the spending skill's tags as Unspent's chance is; no attribute, "
+        "so nought, no husk, is the fallback, and no blow is in hand. The "
+        "Soul Collector tree's slice 8b",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
      'FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f'):
         "Wearer of the Dead's Fervour gate, asked at a kill with no skill's "
         "tags since a kill lends to the character, not a skill; no attribute, "

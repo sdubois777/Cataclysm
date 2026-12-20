@@ -1991,6 +1991,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// read by ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery. It replaces slice C3c's
 		// fervour_lethal_save_every_seconds, deleted with that save. No attribute and no base.
 		TEXT("revive_at_full_fervour_maximums_less_percent"),
+		// The Soul Collector tree's slice 8b (2026-12-20): Spent Souls Rise's husks for each whole 10 Fervour spent,
+		// read by UCataclysmAbilitySystemComponent::NoteFervourSpent. No attribute and no base.
+		TEXT("husks_per_ten_fervour_spent"),
 		TEXT("movement_on_cooldown_fervour_cost"),
 		// The Death trees' slice C3d: Generous Count's reduction of every Fervour threshold, read with no reading while
 		// the conditions are filled, a share of each figure since the Soul Collector tree's slice 4; and the fourth vow's
