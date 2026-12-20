@@ -167,8 +167,11 @@ E1_NODES: tuple[tuple[str, str, tuple[base.Row, ...]], ...] = (
         R("crowd_control_resistance", "flat", 15),
         R(None, "", 10, action="class_resource", action_event="crowd_control_taken", fraction_of="points",
           min_points=1))),
+    # "while above 50 Fervour": strictly above since the Soul Collector tree's slice 3 (2026-12-20), so "above N Fervour"
+    # means strictly above everywhere; `tools/reapply_soul_collector_second_vow_workbook.py` wrote the change. It was
+    # `class_resource_points_at_least` 50 until then.
     ("Bulwark_keystone_trunk_001", "Unbroken", (
-        R("immune_to_stun", "flat", 1, cond="class_resource_points_at_least", cond_value=50),)),
+        R("immune_to_stun", "flat", 1, cond="class_resource_points_above", cond_value=50),)),
     ("Bulwark_basic_tw_t1_003", "Open Wounds", (
         R("retaliation", "increased", 3, scale="bleeding_enemies_in_reach", step=1, reach=4, cap=5),
         *_damage(20, cond="target_carries_bleed", min_points=5))),

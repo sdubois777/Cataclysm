@@ -18526,6 +18526,68 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_spent_regained_chance_percent`, read by `UCataclysmAbilitySystemComponent::NoteFervourSpent`: Unspent, the
+	 * Soul Collector tree's slice 3 (2026-12-20). ONE FIGHTER, given a Fervour pool holding 60 of 100. THE CONTROL IS THE
+	 * SAME FIGHTER BEFORE THE STAT IS GRANTED: a spend of 20 noted leaves the pool at 60. Granted at a flat 100, a chance
+	 * compared rather than rolled, the same spend is regained: 80.
+	 *
+	 * WHAT THIS DOES NOT REACH. A chance below 100, the reserve share and Cinders Kept beside it: `Cataclysm.SecondVow.`.
+	 */
+	void ProbeFervourSpentRegainedChance(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
+		const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Fighter.AbilitySystem->SetNumericAttributeBase(Pool, 60.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestEqual(TEXT("control: with no fervour_spent_regained_chance_percent nothing is regained"),
+					   Fighter.AbilitySystem->GetNumericAttribute(Pool), 60.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat, 100.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestEqual(TEXT("with it at 100 the 20 are regained, so NoteFervourSpent really reads it"),
+					   Fighter.AbilitySystem->GetNumericAttribute(Pool), 80.0f, 0.001f);
+	}
+
+	/**
+	 * `wear_modifiers_above_fervour_points`, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`,
+	 * which `UCataclysmFervour::WearTheModifiersOf` asks at a kill: Wearer of the Dead's gate, the Soul Collector tree's
+	 * slice 3 (2026-12-20). ONE FIGHTER, given a Fervour pool holding 50. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT
+	 * IS GRANTED: ungated, a kill may lend. Granted at a flat 100, 50 held is not above it.
+	 *
+	 * WHAT THIS DOES NOT REACH. The kill lending or not at exactly 100 and above it: `Cataclysm.SecondVow.`.
+	 */
+	void ProbeWearModifiersAboveFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 200.0f);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 50.0f);
+		Test.TestTrue(TEXT("control: with no wear_modifiers_above_fervour_points a kill may lend"),
+					  Fighter.AbilitySystem->HoldsTheFervourToWearModifiers());
+		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat, 100.0f);
+		Test.TestFalse(TEXT("with it at 100, 50 held is not enough, so HoldsTheFervourToWearModifiers really reads it"),
+					   Fighter.AbilitySystem->HoldsTheFervourToWearModifiers());
+	}
+
+	/**
 	 * `fervour_lethal_save_every_seconds`, read by `UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour`, which
 	 * the vital attribute set asks of a blow that would empty health: Phylactery, the Death trees' slice C3c. ONE FIGHTER,
 	 * given a Fervour pool holding 60. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: no save is ready.
@@ -22774,6 +22836,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("siphon_life_percent"), &ProbeSiphonLife},
 			{TEXT("reserved_fervour_spent_percent"), &ProbeReservedFervourSpent},
 			{TEXT("fervour_spent_returned_percent"), &ProbeFervourSpentReturned},
+			{TEXT("fervour_spent_regained_chance_percent"), &ProbeFervourSpentRegainedChance},
+			{TEXT("wear_modifiers_above_fervour_points"), &ProbeWearModifiersAboveFervour},
 			{TEXT("fervour_lethal_save_every_seconds"), &ProbeFervourLethalSave},
 			{TEXT("movement_on_cooldown_fervour_cost"), &ProbeMovementOnCooldownFervourCost},
 			{TEXT("fervour_threshold_reduction"), &ProbeFervourThresholdReduction},

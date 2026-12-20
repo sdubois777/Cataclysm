@@ -85,6 +85,168 @@ JUnit tests 13056, failures 0, errors 0, skipped 11; `ruff check .` "All checks 
 
 ---
 
+## 2026-12-20 — Every hit of the Wraith's Reap is a melee hit, and Soul Grab is a melee area hit carrying Keyword.CC, so Soul Grab can no longer be evaded
+
+### SAID FIRST
+
+- **This changes play.** Soul Grab could be evaded before, at the player's full evasion. It cannot be now, except by
+  Ever Moving ("While you are moving, your Evasion chance also applies to area damage, at half its value"). The owner
+  is told, and may reverse it.
+- **The first reason given for the ruling, that play would not change, was wrong.** It is true of `Keyword.CC` only.
+- **Compiled and run in Unreal on 3bdad6f3d**, two narrow groups and two guard proofs; figures below. No whole run.
+- **Nobody has played it.**
+
+**What this is.** Reading the owner's tier 2 log for the minion death log ([#3466](https://github.com/sdubois777/Cataclysm/pull/3466)) found two Wraith
+blows that passed no tags to `UCataclysmSkillEffects::ApplyHit`, so they were neither melee, ranged nor a spell: Soul
+Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's first target goes through
+the creature's swing and was already melee. The coordinating session ruled under the owner's rule of one ability, one
+kind of hit, and of consistency first, with no exceptions a player must discover by testing.
+
+**What changed, in `CataclysmWraithCharacter.cpp/.h`.**
+
+| Blow | Tags before | Tags now |
+|---|---|---|
+| Reap, its target | `Type.Strike, Type.Melee` (the creature's basic attack) | unchanged |
+| Reap, the second and third in its arc | none | `Type.Strike, Type.Melee`, the same as its target |
+| Soul Grab, everything in its ring | none | `Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.CC` (`SoulGrabTags`) |
+
+**What each tag does in play.**
+
+- **`Type.AOE.PointBlank` makes Soul Grab an area hit**, and the damage calculation rolls evasion for an area hit only
+  for a defender holding `evasion_against_area_percent` (Ever Moving, half of evasion while moving). Every other ring
+  at a creature's feet already works this way: the Brute's Stomp, the Abyssal Warden's Molten Roar, the Diver's Dive
+  and Wing Flap. Soul Grab is marked for 1.54 seconds and can be walked out of.
+- **`Type.Melee` lets rows that ask for a melee hit act on Soul Grab and on Reap's arc targets**, for example a
+  drawback such as "Cannot evade melee attacks". Reap's arc targets stay direct hits, evaded as before.
+- **`Keyword.CC` is read by nothing.** No passive or enchantment effect row and no game code reads `Keyword.CC` or
+  `Keyword.Stagger`, measured 2026-12-20.
+
+**Why `Keyword.CC` and not `Keyword.Stagger`.** The coordinating session first ruled `Keyword.Stagger`, following the
+creature charges, and then reversed it to follow the written rule for player skills:
+`tools/apply_skill_tags_2026_12_10.py`, from the owner's direction of 2026-12-09 and enforced by
+`tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`, gives `Keyword.CC` to "Knockback, StunSeconds,
+ForcedMovement, or a Stun or Cripple effect" and `Keyword.Stagger` to "a Stagger parameter". Soul Grab's design row has
+`ForcedMovement=Pull` and no Stagger parameter.
+
+**Planned, not done: one tag rule for every creature ability.** The other creature tag strings do not follow that rule
+either: the charges carry `Keyword.Stagger` for a knockback, and Wing Flap carries neither tag although it knocks back.
+They are not changed here. A later, separate small change applies the same rule to every creature ability, with a test
+like `test_every_skill_carries_the_tags_its_shape_requires.py` that covers creatures. No issue is opened for it, by the
+coordinating session's instruction.
+
+**For that change: a condition cannot read a creature hit's tags off the hit notice.** `FCataclysmHitNotice::SkillTags`
+is null for a creature ability's hit, because a notice carries the tags of a blow that names no skill only when the
+blow is named (`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The tags do reach `ApplyHit`, which sets the
+notice's melee, ranged, spell and area flags from them, so those flags can be read; `Keyword.CC` and `Keyword.Stagger`
+cannot. A condition that has to read either off a creature's hit needs the notice to carry them first. Found by this
+change's first window, 2026-12-20.
+
+**Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
+passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
+melee and none is an area hit (CONTROL); Soul Grab's three hits are melee area hits; and Soul Grab's parsed tag list
+carries `Keyword.CC`. That last is read off the list, not the hit notice, because a notice carries the tags of a blow
+naming no skill only when the blow is named, and a creature ability's hit is not
+(`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The first window, on b4e2fdf63, read it off the notice and
+failed those three checks only; every melee check passed. `Cataclysm.EnemyTags.` holds that every tag in
+`SoulGrabTags` is in the vocabulary.
+
+**Window on 3bdad6f3d.** Build: 4 actions, 1 file compiled. Each group performed what was registered, with 0 test
+saves left behind: `Cataclysm.Wraith.` 9 of 9, and `Cataclysm.EnemyTags.` 9 of 9. Two Wraith tests reported skipping
+part of what they check, because a worktree has no Wraith art pack.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | Reap's arc targets are struck with no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+| P2 | Soul Grab passes no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+
+### Not proved
+
+- Nobody has played it.
+- That Soul Grab is now not evaded: the test checks that its hit is an area hit, not an evasion roll. The area rule it
+  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use, and `Cataclysm.EnemyTags.` holds it for
+  the Brute's Stomp.
+
+---
+
+## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal.**
+- The workbook rows were written by `tools/reapply_soul_collector_second_vow_workbook.py` after rows batch 11 (#3462)
+  merged, as the coordinating session ruled: on development `60d64b6a8`, `--check` "9 change(s) to make; nothing
+  written", the write, then `--check` "every row of the Second Vow slice is already written; nothing written".
+  `game/Data/PassiveEffects.csv` holds 1214 rows and is byte-identical to the one the dry run on a copy produced.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), with the names the owner
+approved: "Second Wind -> Death's Focus; Death's Focus -> Unspent". And the owner's answer that "over 100" is meant
+strictly.
+
+| Node, option | Before | After |
+|---|---|---|
+| The Second Vow (`SoulCollector_capstone_50`), option 1 | Second Wind: a full bar refills health and mana, once every 60 seconds | **Death's Focus**: "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier." `crit_chance` flat 100 and `crit_multiplier` flat 200, each under `class_resource_points_above` 100 |
+| The Second Vow, option 3 | Death's Focus: +1% critical strike chance per 20 Fervour held | **Unspent**: "When you spend Fervour there is a 15% chance to regain the full amount." `fervour_spent_regained_chance_percent` flat 15 |
+| The Final Vow (`SoulCollector_capstone_200`), option 1 | Wearer of the Dead with no Fervour gate | **The same, gated**: "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds." `wear_modifiers_above_fervour_points` flat 100 |
+
+- **A NEW CONDITION, `class_resource_points_above`**: more Fervour counted as held than its figure, strictly. The third
+  of the set with `class_resource_points_at_least` and `class_resource_points_below`, reading the same Fervour counted
+  as held (Chained Souls' share included); an unknown reading, every enemy's, refuses.
+- **`crit_multiplier` flat 1 is "+1% critical strike multiplier"**, as Thrill of the Hunt's row writes it, so "+200%"
+  is 200.
+- **Unspent is C++, not a pool action.** A class resource pool action pays only a flat figure, so it cannot pay "the
+  full amount", and an action on `fervour_spent` would also fire on Bound Offering's reserve share. The stat is read in
+  `UCataclysmAbilitySystemComponent::NoteFervourSpent`, beside Cinders Kept.
+- **Wearer of the Dead's 100 is a row**, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`
+  when `UCataclysmFervour::WearTheModifiersOf` is asked at a kill, so the figure is in the data and not in C++.
+- **Second Wind's full-bar event stays.** Seven other passive rows and two enchantment rows use `resource_full`.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unspent pays at once**, not after Cinders Kept's 4 seconds; the sentence names no delay.
+- **Unspent is not multiplied by Fervour generation**, as Cinders Kept's return is not; both are paid through
+  `UCataclysmFervour::RaisePool`, the helper every gain takes.
+- **Unspent regains only Fervour taken from the pool.** Bound Offering's reserve share is counted as spent and nothing
+  was taken, as ruled for Cinders Kept on 2026-11-25.
+- **A spend Unspent regains returns nothing through Cinders Kept.** It cost nothing, so nothing is left to return;
+  otherwise, with Cinders Kept at its full 30%, a regained spend would give back 130% and spending would gain Fervour.
+- **Wearer of the Dead's gate is on the kill.** A modifier already worn keeps its 20 seconds if the Fervour then
+  falls to 100 or below.
+- **"fervour" is written "Fervour" in Unspent's sentence**, as every other sentence writes it.
+
+**"crit multi" is written "crit multiplier"** in Death's Focus's sentence, as the coordinating session ruled on
+2026-12-20: it has been the project's one name for the stat since issue #660, and the owner's "crit multi" was shorthand
+for it. `tools/tests/test_the_critical_strike_stat_has_one_name.py` refuses the short form in the tree files and the
+generated tables.
+
+**"ABOVE N FERVOUR" MEANS STRICTLY ABOVE EVERYWHERE** (the coordinating session, 2026-12-20, applying the owner's
+rule of one phrase, one meaning). Three Bulwark nodes said "above N Fervour" and were read as AT LEAST N, a judgement
+recorded with the War riders before a strict condition existed. They move to `class_resource_points_above` at the
+same figure; only the Condition cell of their rows changes:
+
+| Node | Sentence | Was read as | Rows |
+|---|---|---|---|
+| Steeled Resolve (`Bulwark_basic_trunk_009`) | "While above 50 Fervour, gain +3% damage reduction per point. This bonus drains 5 Fervour per second..." | at least 50 | its damage reduction and its drain; the drain's cut from six points has no condition and is unchanged |
+| Iron Will (`Bulwark_basic_ic_resolve_001`) | "While above 75 Fervour, blocked attacks automatically negate all damage from that hit..." | at least 75 | all three |
+| Unbroken (`Bulwark_keystone_trunk_001`) | "You cannot be stunned while above 50 Fervour." | at least 50 | its one |
+
+The scripts that wrote them name the strict condition since: `tools/reapply_war_riders_workbook.py`,
+`tools/reapply_war_fervour_spends_workbook.py` and `tools/reapply_war_trees_data_rows_workbook.py`. Carnage's "while
+above 75 Fervour" was already strictly above, in code. Every other node on the inclusive condition says "or more" or
+"at least", which matches it, and is unchanged.
+
+**THE ENCHANTMENTS WERE SWEPT FOR THE SAME WORDS AND NOTHING NEEDS MOVING.** No enchantment effect row uses
+`class_resource_points_at_least` or `class_resource_points_below`, and no enchantment sentence says "above N Fervour"
+(27 sentences name Fervour). The enchantments' "above 75% Fervour" is `class_resource_above`, a share of the bar, which
+already compares strictly (issue #1981).
+
+**TESTS.** `Cataclysm.SecondVow.`, nine tests: the condition at exactly 100 against 100.5; Death's Focus's real rows
+at 100 against 100.5; Unspent with the roll pinned at 14 and at 15; a regained spend leaving the pool where it was
+before the spend, with Cinders Kept at its real six points, and nothing waiting to return; the reserve share never
+regained; Wearer of the Dead at exactly 100 against 100.5, and what is worn outlasting the Fervour; and one test for
+each Bulwark node on its real rows -- Steeled Resolve at 50 against 50.5, Iron Will at 75 against 75.5, Unbroken at 50
+against 50.5.
+
+---
+
 ## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
 
 ### SAID FIRST
@@ -160,6 +322,50 @@ The necromancer army's tests wrote five more, each "no blow on record", because 
   do not apply. Not checked: a miss roll, the creature's attack damage at a fresh test spawn, or something that stops
   this path reaching a minion. The owner's tier 2 log of 2026-12-19 did show 65 strike-backs on minions, so in play the
   path reaches them.
+
+---
+
+## 2026-12-20 — A thrall's figures following its commander no longer log the "after its first frame in combat" warning (minions update live, follow-up)
+
+### SAID FIRST
+
+- **Its window passed on cc7eff597** (below): every group N of N and the one proof as predicted. No whole run, by the
+  coordinating session's ruling: the change adds a parameter that defaults to the old behaviour, and one caller passes
+  the other value.
+- **Nobody has played it.**
+
+**What this is.** The follow-up the coordinating session ruled on 2026-12-20 for step 3 of the minion gear work
+("Minions update live"). `ACataclysmEnemyCharacter::ApplyStartingAttributes` warns when it runs after a creature's first
+frame in combat, because it writes every starting figure again, health included; the warning was added after the
+owner's play of the Psyker's fight on 2026-12-06, when a boss bar refilled and the log could not say why. Step 3's
+`RewriteCommandedFiguresKeepingHealth`, which a thrall takes when its commander's level or `minion_health` moves, calls
+it and then puts health and energy shield back where they stood. No refill reaches play, so its warning was a false
+alarm, and a thrall in combat would have logged it at every gear change that moved minion health.
+
+**What changed.** `ApplyStartingAttributes` takes a second argument, `bCallerPutsHealthBack`, false by default. The
+rewrite passes true, and the warning is not written for it. Every other caller is unchanged and still warns.
+
+**The ruling, the coordinating session, 2026-12-20:** the warning should not log for this path, because the rewrite
+keeps health on purpose; done as a small change after step 3, with a test that it does not log for that path and still
+logs for the others.
+
+**Test.** `Cataclysm.BossHealthLog.AThrallsFiguresRewrittenKeepingHealthInCombatDoNotWarnButAnotherSetterStillDoes`:
+after an enemy's first frame in combat, the rewrite writes its figures (CONTROL) and logs no warning; `SetArmour` on the
+same enemy still logs one, naming itself (CONTROL).
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | the warning ignores `bCallerPutsHealthBack` | the test above |
+
+**The window, on cc7eff597 (the merge of development 3ee949a78), 2026-12-20.** The build: 120 actions, 110 files
+compiled. Each group ran N of N with no test save left behind: `Cataclysm.BossHealthLog.` 8, `Cataclysm.MinionsUpdateLive.`
+10, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33. P1 failed exactly the test above with its break in (7 of 8
+succeeded) and ran 8 of 8 with it restored. No group's log holds the warning from the rewrite; the log of P1's break holds
+it twice, so the search matches the line it looks for.
+
+### Not proved
+
+- Nobody has played it.
 
 ---
 

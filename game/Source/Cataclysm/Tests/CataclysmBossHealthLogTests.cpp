@@ -297,6 +297,53 @@ bool FCataclysmStartingAttributesInCombatWarn::RunTest(const FString&)
 // --------------------------------------------------------------------------
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmThrallRewriteInCombatDoesNotWarn,
+	"Cataclysm.BossHealthLog.AThrallsFiguresRewrittenKeepingHealthInCombatDoNotWarnButAnotherSetterStillDoes",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The rewrite a thrall takes when its commander's level or minion health moves (`RewriteCommandedFiguresKeepingHealth`,
+ * the minions-update-live slice, step 3) puts health back itself, so after its first frame in combat it does not warn.
+ * The coordinating session's ruling of 2026-12-20. CONTROL: the rewrite did write its figures, and on the same enemy
+ * another setter still warns.
+ */
+bool FCataclysmThrallRewriteInCombatDoesNotWarn::RunTest(const FString&)
+{
+	using namespace CataclysmBossHealthLogTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("set-up: a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmEnemyCharacter* Enemy = EnemyAt(World, 0, FVector(0.0, 0.0, 100.0));
+	if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
+	{
+		return false;
+	}
+	FHealthLineCapture Capture(TEXT("ApplyStartingAttributes ran from"));
+	Enemy->NoteCombatFrame(1.0f, /*bInCombat=*/true);
+
+	const float Raised = Enemy->GetStartingMaxHealth() + 100.0f;
+	Enemy->RewriteCommandedFiguresKeepingHealth(Raised, -1.0f, -1.0f, 1.0f);
+	TestEqual(TEXT("CONTROL: the rewrite wrote its figures"), Enemy->GetStartingMaxHealth(), Raised, 0.01f);
+	TestEqual(TEXT("**no warning from the rewrite after its first frame in combat**"), Capture.Read().Num(), 0);
+
+	Enemy->SetArmour(20.0f);
+	const TArray<FString> Lines = Capture.Read();
+	if (!TestEqual(TEXT("CONTROL: another setter on the same enemy still warns"), Lines.Num(), 1))
+	{
+		return false;
+	}
+	TestTrue(TEXT("CONTROL: and names that setter"), Lines[0].Contains(TEXT("ran from SetArmour after its first frame in combat")));
+	return true;
+}
+
+// --------------------------------------------------------------------------
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FCataclysmRelentlessBossSaysWhatItRestored,
 	"Cataclysm.BossHealthLog.ARelentlessBossSaysWhatItsRegenerationRestoredInEachWindow",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

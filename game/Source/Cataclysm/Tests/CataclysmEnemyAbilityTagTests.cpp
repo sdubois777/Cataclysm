@@ -28,6 +28,7 @@
 #include "Character/CataclysmShieldbearerCharacter.h"
 #include "Character/CataclysmSuccubusCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
+#include "Character/CataclysmWraithCharacter.h"
 #include "Engine/World.h"
 #include "GameplayTagsManager.h"
 #include "Misc/ScopeExit.h"
@@ -139,6 +140,9 @@ namespace CataclysmEnemyTagTest
 		// THE WAR BOSS'S SLICE L2, 2026-12-12: the Warlord's Volley, arrows from his stands on two quarters.
 		{ TEXT("the Warlord's Volley"),
 		  ACataclysmWarlordCharacter::VolleyTags },
+		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, melee, and Keyword.CC for its pull.
+		{ TEXT("the Wraith's Soul Grab"),
+		  ACataclysmWraithCharacter::SoulGrabTags },
 	};
 
 	/**
@@ -192,6 +196,9 @@ namespace CataclysmEnemyTagTest
 		  ACataclysmSuccubusCharacter::SoulfireTags, false },
 		{ TEXT("the Gatekeeper's Soulfall"),
 		  ACataclysmGatekeeperCharacter::SoulfallTags, false },
+		// AND THE WRAITH'S SOUL GRAB, a ring at its own feet as the stomp is: melee (2026-12-20).
+		{ TEXT("the Wraith's Soul Grab"),
+		  ACataclysmWraithCharacter::SoulGrabTags, true },
 	};
 
 	/** How many names a cell lists, counted without asking the tag manager. */
@@ -656,6 +663,9 @@ CATACLYSM_TEST(FCataclysmEnemyShotsAreRangedTest,
 		// THE WAR BOSS'S SLICE L2: Type.Ranged makes it ranged, as Mind Rain's; arrows are no spell.
 		{ TEXT("the Warlord's Volley"),
 		  ACataclysmWarlordCharacter::VolleyTags, true, false },
+		// THE WRAITH'S SOUL GRAB, 2026-12-20: a ring at its own feet, neither ranged nor a spell.
+		{ TEXT("the Wraith's Soul Grab"),
+		  ACataclysmWraithCharacter::SoulGrabTags, false, false },
 	};
 
 	// EVERY LIST IN THE GAME HAS AN ANSWER HERE, or one added to the list at the
