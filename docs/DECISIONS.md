@@ -44,9 +44,10 @@ strictly.
   falls to 100 or below.
 - **"fervour" is written "Fervour" in Unspent's sentence**, as every other sentence writes it.
 
-**A JUDGEMENT OF THIS SLICE, NOT YET RULED: "crit multi" is written "crit multiplier"** in Death's Focus's sentence. The
-owner wrote "+200% crit multi"; the project replaced that name in issue #660, and
-`tools/tests/test_the_critical_strike_stat_has_one_name.py` refuses it in the tree files and the generated tables.
+**"crit multi" is written "crit multiplier"** in Death's Focus's sentence, as the coordinating session ruled on
+2026-12-20: it has been the project's one name for the stat since issue #660, and the owner's "crit multi" was shorthand
+for it. `tools/tests/test_the_critical_strike_stat_has_one_name.py` refuses the short form in the tree files and the
+generated tables.
 
 **"ABOVE N FERVOUR" MEANS STRICTLY ABOVE EVERYWHERE** (the coordinating session, 2026-12-20, applying the owner's
 rule of one phrase, one meaning). Three Bulwark nodes said "above N Fervour" and were read as AT LEAST N, a judgement
