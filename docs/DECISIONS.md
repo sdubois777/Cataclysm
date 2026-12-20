@@ -38,7 +38,8 @@ nodes, on rows that already exist; no C++ outside the tests changes.
 - Claimed's rows become a separate "more" multiplier because the owner's sentence says "more". It is the 23rd
   non-keystone node relying on the widened rule of issue #344 (`tools/tests/test_class_passive_trees.py`).
 - Soul Fuel's 10-Fervour spend stays a `Min Points` 1 row: it is whole from the first point, which is not a ladder.
-- Drain stays Death damage, as slice 1 records: it feeds Hungering Siphon's stat.
+- Drain stays Death damage, as slice 1's pull request says (its sentence lost only the words "as Death damage"):
+  it feeds Hungering Siphon's stat.
 
 **A FAULT FOUND IN THE WORKBOOK WRITER.** `_write` in `tools/reapply_death_trees_workbook.py` wrote only the new rows,
 so a rewrite that leaves the Passive Effects sheet shorter left the old last rows below the new end, as copies. This
