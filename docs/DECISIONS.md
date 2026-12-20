@@ -181,6 +181,123 @@ health.
 
 ---
 
+## 2026-12-19 — Minions take an all-resistances affix and leech their own life from their attacks (minion gear, step 2)
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `bdbc7cef9`** (development `235d5d330` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8047 of 8047 with 0 test saves left behind. The
+  8047 was DERIVED before the run, not measured on `235d5d330`: 8040 measured on batch 10's branch `4df6c556a`, which
+  #3454 (no Unreal tests) does not change, plus these seven. Figures at the end of this entry.
+- **A mistake found by the Python suite and corrected.** `tools/apply_minion_affixes_step2_workbook.py` was written
+  with two carriage returns at the end of every line, so git read it as binary and stored it with CRLF;
+  `test_tracked_text_is_stored_with_one_line_ending.py` failed. It is stored with LF since `bdbc7cef9`.
+- **A skill gadget's hits are the player's hits, and minion stats do not reach them.** That was established by
+  reading the code only, not by a run. See below.
+- **The Last Epoch, Diablo 4 and most Torchlight Infinite pages refused automated reading**, so the research below
+  rests mostly on Path of Exile 1, with one verbatim line each from Last Epoch and Torchlight Infinite.
+- **Nobody has played it.**
+
+**What this is.** Step 2 of the minion gear work the owner made the priority on 2026-12-19: one affix that gives
+minions resistance, and one that lets a minion leech life from its own attacks. Step 3 (minions update live) is
+planned and not in this change.
+
+**The two rows** (ruled by the coordinating session on 2026-12-19; written by
+`tools/apply_minion_affixes_step2_workbook.py` into `docs/All_Things_Cataclysm.xlsx`, generated into
+`game/Data/Affixes.csv`):
+
+| Row | Stat | Position | Slots | T1 | T7 | Name word |
+|---|---|---|---|---|---|---|
+| Flat minion all resistances | `minion_all_resistances` | suffix | Belt, Boots, Chest, Head, Pants, Ring, Shoulders | 5-7 | 23-25 | the Tortoise |
+| Flat minion life leech | `minion_life_leech` | suffix | Gloves, Necklace, Relic, Ring, Weapon | 1-2 | 13-14 | the Lamprey |
+
+- **All resistances is above the player's own All row (3-4 to 15-16) on purpose**: it is a minion's only gear source
+  of resistance, where the player has eight single-type rows as well. Ruled by the coordinating session.
+- **Life leech copies the player's life leech band**, 1-2 to 13-14. Not on Head.
+- Name words are judgements. "The Warden" was refused because the Abyssal Warden is an enemy.
+
+**How all resistances works.** `UCataclysmDamageCalculation::MinionAllResistancesFromCommander` asks the minion's
+commander for `minion_all_resistances` with the minion's own type tags (a thrall's are
+`UCataclysmCommand::ThrallMinionTags`), never below 0. The resistance step adds it beside `InheritedResistance` (the
+"inherit your armor and resistances" enchantment), so penetration applies to the sum and the sum is held under the
+minion's own cap, `ResistanceCap`, 70. There is no new cap. It applies to every damage type, as an enemy's
+AllResistance does. Minions take no tier penalty: `ResistancePenaltyFor` returns 0 for anything that is not the player.
+The item line says "Minions have +25% to all resistances".
+
+**How minion life leech works.** A minion's own blow still carries `bCannotLeech`, so the minion does not leech
+through the player's path. Instead `UCataclysmLeech::NoteMinionHit`, which already paid the summoner's Shared Leech, now
+also pays the minion that dealt the blow: the damage the blow did times the commander's `minion_life_leech` / 100, as
+one health payment to the minion's own leech list.
+
+- **Every limit on the player's leech applies**, because it is the same payment going through the same
+  `PayOutStep` and `TopUp`: maximum health, a held swing's no-heal, cuts to healing received, and a dead receiver is
+  skipped. There is **no per-hit or per-second cap on leech** in this game (the Last Epoch model recorded in
+  `CataclysmLeech.h`), so there is no cap to share and none to test.
+- **The payout time is the minion's own, 3 seconds**, not the summoner's `leech_payout_rate`. A judgement, ruled by
+  the coordinating session: no player stat reaches a minion.
+- **Thralls are included**, through `ThrallMinionTags`, as step 1's rows are.
+- **A Ballista's bolt is the Ballista's hit**: its instigator is the machine, so the Ballista leeches. A test runs on a
+  Ballista to confirm this in a run.
+- The item line says "Minions leech 14% of the damage of their own attacks as life".
+
+**A skill gadget's hits stay the player's.** `CastSlotSkillFromHere` starts the PLAYER's skill with the player as
+instigator, so the player's stats apply to it and minion stats do not. The rule, stated here so it is not discovered
+by testing: **a gadget casts your skill; your stats apply, minion stats do not.** Checked by reading only: minion
+ailment chances are read only where a minion's or thrall's own blow lands, and all 20 readers of
+`SummonerMultiplierFor` / `SummonerMultiplierAgainst` are minion, thrall or explosion paths.
+
+**Research.**
+- Path of Exile 1 (poedb.tw, the Minion modifiers page), verbatim: "Minions have +(10—15)% to all Elemental
+  Resistances" (Bone Ring); "Minions have +29% to Chaos Resistance"; "Minions gain added Resistances equal to (20—30)%
+  of your Resistances". In summary: minion resistance suffix tiers reach +(27—30)%, and "Minions Leech (0.2—0.7)% of
+  Damage as Life" exists.
+- Path of Exile 2 (summary only): chaos resistance and all elemental resistances for minions on a unique and a rune.
+- Last Epoch (maxroll's defences page), verbatim: "All Resistances cap at 75%, and there is no way to increase the
+  cap." Its minion affix pages refused automated reading.
+- Torchlight Infinite (tlidb.com, Summon), verbatim: "Minions are completely independent of the player and have their
+  own stats."
+- Diablo 4: no readable page.
+- What the research settles: minions carrying their own resistance from gear, under a cap, is standard. What it does
+  not settle, and is a judgement: the bands, the slots, all resistances as one row (this game has eight damage types,
+  not three elements), and a leech band equal to the player's where Path of Exile's is far smaller.
+
+**Guard proofs**, each on `Cataclysm.MinionAffixesStep2.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| P1, the affix reaches the resistance step | the `MinionAllResistancesFromCommander` term is dropped from the step | `AnImpTakesLessOfATypedBlowFromTheAffix`, `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P2, the minion's cap holds the sum | the step's cap argument `ResistanceCapOf(Defender)` becomes `100.0f` | `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P3, the minion is paid, not the commander | the payment goes to the commander's leech list instead of the minion's | `AnImpsBlowHealsTheImpFromTheAffixOverItsLeechTime`, `ABallistasBoltHealsTheBallistaFromTheAffix`, `SharedLeechAndMinionLeechEachPayTheirOwnReceiver` |
+
+**Also moved by the new rows.** The Affixes sheet holds 102 rows (`docs/README.md`). The Unreal count of non-hybrid
+affix rows is 89 (`CataclysmItemTests.cpp`). A helm can take 26 affixes, or 27 with a War resistance, because all
+resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge_adds_and_shifts_affixes.py`).
+
+**Figures.**
+- Python, whole suite on `aaebcf31d`: 13008 passed, 2 failed, 11 skipped (JUnit 13021/2/0/11), 1746.9 s. The two:
+  `test_datatable_assets_are_current.py`, which waited for the editor step, and the line ending check above. After
+  `bdbc7cef9`, the line ending check 2 passed; after the editor step, `test_datatable_assets_are_current.py` 18
+  passed. No whole Python figure was measured after those corrections.
+- Unreal on `bdbc7cef9`: build 109 files compiled; the editor step rebuilt `DT_Affixes` (102 rows) and its record,
+  kept; `Cataclysm.MinionAffixesStep2.` 7 of 7; the three Shared Leech tests, singly or in their group:
+  `Cataclysm.MinionLoss.SharedLeechPaysTheSummonerAShareOfAMinionsLandedBlow` 1 of 1,
+  `Cataclysm.MinionLoss.TheEightNodesRowsAreTheirSentences` 1 of 1, and `Cataclysm.StatExemption.` 37 of 37, which
+  holds `EveryStatWithNoAttributeIsActuallyRead`; the other groups in the two C++ files git merged from development,
+  `Cataclysm.OneSiteStats.` 4 of 4, `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6,
+  `Cataclysm.WarOwnerRulings.` 1 of 1 and `Cataclysm.PlayerStats.` 14 of 14; `Cataclysm.ForgeAffixChange.` 6 of 6;
+  `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel` 1 of 1; whole run 8047 of 8047 (derived:
+  8040 + 7), test saves 1465 written and deleted, 0 left behind.
+- After merging development `30ae9c053` (#3456), which also changed `CataclysmPlayerClassStats.cpp` and
+  `CataclysmStatExemptionTests.cpp`, a short window on the merge `4bb6700d7`: build 60 files compiled;
+  `Cataclysm.MinionAffixesStep2.` 7 of 7, `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.OneSiteStats.` 4 of 4,
+  `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6, `Cataclysm.WarOwnerRulings.` 1 of 1,
+  `Cataclysm.PlayerStats.` 14 of 14, each with 0 test saves left behind. No proof and no whole run on the merge.
+- **Not proved by any test:** that a skill gadget's hits carry no minion stat (read only, above), and a thrall's
+  resistance and leech, which reach a thrall through `ThrallMinionTags` by reading and are not run.
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**

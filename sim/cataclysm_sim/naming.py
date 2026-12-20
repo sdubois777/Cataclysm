@@ -132,6 +132,9 @@ AFFIX_NAME_WORD: dict[str, str] = {
     "Flat minion chance to shred": "the Mantis",
     "Flat minion chance to stun": "the Boar",
     "Flat minion life regeneration every ten seconds": "the Troll",
+    # And the step 2 minion suffixes, 2026-12-19. "the Warden" was refused: the Abyssal Warden is an enemy.
+    "Flat minion all resistances": "the Tortoise",
+    "Flat minion life leech": "the Lamprey",
 
     # Hybrids, named for the pairing rather than for either half
     "Attack speed and critical strike chance": "the Duelist",

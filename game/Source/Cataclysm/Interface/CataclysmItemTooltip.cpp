@@ -138,6 +138,18 @@ namespace
 			return FString::Printf(TEXT("Minions take %s%% reduced damage"),
 				*UCataclysmItemTooltip::NumberInWords(Value));
 		}
+		// AND STEP 2'S TWO (2026-12-19). "OF THEIR OWN ATTACKS" says what the leech does not cover: a skill a gadget casts
+		// is the player's skill, so the player's stats apply to it and minion stats do not.
+		if (Row.Stat.Equals(TEXT("minion_all_resistances"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions have +%s%% to all resistances"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
+		if (Row.Stat.Equals(TEXT("minion_life_leech"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions leech %s%% of the damage of their own attacks as life"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
 		if (Row.ValueKind.Equals(TEXT("flat"), ESearchCase::IgnoreCase))
 		{
 			// A FLAT ROW WHOSE NAME BEGINS "Increased" GRANTS AN INCREASE,
