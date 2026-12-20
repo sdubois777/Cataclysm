@@ -2,6 +2,27 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Follow Through's sentence says that a minion's kill repeats nothing, under the owner's Conduit ruling
+
+**SAID FIRST.** Text only. This branch changes no code, and nobody has played it.
+
+- **The owner's ruling of 2026-12-20, verbatim:** "It should just work. Remember, what the player expects is what we
+  should be building. So any on kill effects you have should be triggered by conduit."
+- **What Follow Through can do with a minion's kill.** Under the Ritualist keystone Conduit, a minion's kill is the
+  player's kill: `UCataclysmCombatEvents::AttackerOf` names the summoner. So Follow Through (`Ravager_keystone_b_kB`)
+  hears the kill. But it repeats the killing attack by finding that skill by name among the player's own skills
+  (`UCataclysmFollowThrough::NoteMeleeKill`), and a minion's blow is no skill of the player's. So it repeats nothing.
+  That is how the code reads on development; it was not run.
+- **The coordinating session ruled on 2026-12-20** that the sentence says so, rather than leaving the player to find it
+  out by testing. The sentence ends: "A minion's kill repeats nothing, having no attack of yours to repeat."
+- **The game's Conduit behaviour belongs to a separate branch built by another session.** This entry records the text
+  only.
+
+**Affects:** `docs/Ravager_Class_Tree_Final.json` (Follow Through's description) and `game/Data/PassiveNodes.csv`
+(regenerated). `DT_PassiveNodes.uasset` is rebuilt with this branch's other passive changes when its editor step runs.
+
+---
+
 ## 2026-12-20 — The Shadow tree's new numbers: ten nodes take the owner's figures, every one that paid only at a step of points pays from its first point, and Hunting Ground becomes Perfect Hunter (the owner's edit of the tree, slice S2)
 
 **SAID FIRST.**

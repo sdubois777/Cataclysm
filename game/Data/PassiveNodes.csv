@@ -332,7 +332,7 @@ Ravager_basic_b_b2,Ravager,basic_b_b2,basic,Bought With Ruin,"Each enemy your me
 Ravager_basic_b_c0,Ravager,basic_b_c0,basic,Wind Up,+3% increased Attack Speed per point for Heavy skills.,8,0,-350.0,-550.0,,,,,,
 Ravager_basic_b_c1,Ravager,basic_b_c1,basic,Whirl,+3% increased Area of Effect per point for Heavy skills. At 6 points: your Heavy skills sweep at least a half circle.,6,0,-230.0,-615.0,,,,,,
 Ravager_keystone_b_kA,Ravager,keystone_b_kA,keystone,Sundering,Your melee attacks ignore enemy Armor entirely when they hit three or more enemies at once.,1,0,-935.0,-1030.0,,,,,,
-Ravager_keystone_b_kB,Ravager,keystone_b_kB,keystone,Follow Through,"Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds.",1,0,-1025.0,-885.0,,,,,,
+Ravager_keystone_b_kB,Ravager,keystone_b_kB,keystone,Follow Through,"Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds. A minion's kill repeats nothing, having no attack of yours to repeat.",1,0,-1025.0,-885.0,,,,,,
 Ravager_keystone_b_kC,Ravager,keystone_b_kC,keystone,Overreach,Your melee attacks reach 2 metres further than the skill states.,1,0,-80.0,-650.0,,,,,,
 Ravager_basic_c_stem0,Ravager,basic_c_stem0,basic,Hobbling Blows,+3% chance to Cripple on melee hit per point.,6,0,310.0,-170.0,,,,,,
 Ravager_basic_c_stem1,Ravager,basic_c_stem1,basic,Blunting Blows,+3% chance to Weaken on melee hit per point.,6,0,470.0,-300.0,,,,,,
