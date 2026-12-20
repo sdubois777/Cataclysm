@@ -79,6 +79,8 @@ regained; Wearer of the Dead at exactly 100 against 100.5, and what is worn outl
 each Bulwark node on its real rows -- Steeled Resolve at 50 against 50.5, Iron Will at 75 against 75.5, Unbroken at 50
 against 50.5.
 
+---
+
 ## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
 
 ### SAID FIRST
