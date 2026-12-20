@@ -6934,6 +6934,22 @@ public:
 	}
 
 	/**
+	 * Adds what one damage over time tick took from this character's health. Written by
+	 * `UCataclysmCombatEvents::NoteBlow` for every tick that reached health; read by a minion's MINION DIED line. The
+	 * coordinating session, 2026-12-20: the owner's log left ticks on a minion out, so no total could be read.
+	 */
+	void NoteHealthLostToDamageOverTime(float Health)
+	{
+		HealthLostToDamageOverTime += FMath::Max(0.0f, Health);
+	}
+
+	/** What damage over time has taken from this character's health since it was made. */
+	float GetHealthLostToDamageOverTime() const
+	{
+		return HealthLostToDamageOverTime;
+	}
+
+	/**
 	 * Runs one tick, now, of every running effect that grants this tag. FOR
 	 * TESTS. Issue #41, slice 4.
 	 *
@@ -8986,4 +9002,7 @@ protected:
 
 	/** See `RecordLastBlow`. Not replicated, for the reason the record above gives. */
 	FCataclysmLastBlow LastBlow;
+
+	/** See `NoteHealthLostToDamageOverTime`. Not replicated, as `LastBlow` is not. */
+	float HealthLostToDamageOverTime = 0.0f;
 };

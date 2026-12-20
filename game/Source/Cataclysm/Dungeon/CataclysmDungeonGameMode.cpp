@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "AbilitySystem/CataclysmRisingCurse.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Items/CataclysmHoard.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
@@ -2640,6 +2641,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// gone, so what the trial wrote on them goes with them. Issues #1820 and #41.
 	FloorSecondsSincePlaced = 0.0f;
 	FloorClearedSeconds = -1.0f;
+	ForgetTheCombatSummary();
 	TrialSeconds = 0.0f;
 
 	// AND THE PLAYER'S OWN FLOOR CLOCK, for "for every 15 seconds spent on the
@@ -7359,12 +7361,15 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	// nothing on them, and nothing in the log said how hard a hit of its would have been.
 	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Boss);
 	const int32 TierNow = DifficultyTierIn(this);
+	// AND THE CHARACTER'S LEVEL, 2026-12-20, so a fight's damage per second can be set against the level it was dealt at.
+	const ACataclysmPlayerState* Facing = DungeonFloorPlayerState(GetWorld());
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s: %.0f health (the arena's x%.2f at tier %d included), and a hit of "
-								   "100%% sends %.0f before the target's defences (the arena's damage x%.3f included)"),
+								   "100%% sends %.0f before the target's defences (the arena's damage x%.3f included); "
+								   "the character is level %d"),
 		   *Boss->GetName(),
 		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
 		   CataclysmArenaBossHealthMultiplier(TierNow), TierNow, UCataclysmSkillEffects::WeaponDamageOf(Its),
-		   CataclysmArenaBossDamageMultiplier(TierNow));
+		   CataclysmArenaBossDamageMultiplier(TierNow), Facing ? Facing->GetCharacterLevel() : 0);
 }
 
 float ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(int32 Tier)
@@ -7921,6 +7926,103 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 	UE_LOG(LogCataclysm, Log, TEXT("Floor %d cleared: %d floor cells, %.1f seconds after it was placed%s"),
 		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds,
 		   FloorBrief.bWaveWalksIn ? TEXT(" (a Horde wave)") : TEXT(""));
+
+	// AND THE COMBAT SUMMARY, at the same moment and once a floor or wave as the line above: see
+	// `CombatSummaryGapSeconds`. The gap from the last moment of combat to the clear counts, capped as every gap is.
+	if (LastCombatMoment >= 0.0f)
+	{
+		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorClearedSeconds - LastCombatMoment), CombatSummaryGapSeconds);
+	}
+	const ACataclysmPlayerState* Leveled = DungeonFloorPlayerState(GetWorld());
+	UE_LOG(LogCataclysm, Log, TEXT("%s"),
+		   *CombatSummaryLine(FloorNumber, TotalFloors, DifficultyTierIn(this), Leveled ? Leveled->GetCharacterLevel() : 0,
+							  CombatSeconds, CombatLandedByPlayer, CombatLandedByMinions, CombatBlowsToHealth,
+							  CombatHealthLost, FloorBrief.bWaveWalksIn));
+	ForgetTheCombatSummary();
+}
+
+FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
+													  double LandedByPlayer, double LandedByMinions,
+													  double BlowsToHealth, double HealthLost, bool bWave)
+{
+	// H MINUS THE BLOWS' SHARE TO HEALTH IS WHAT DAMAGE OVER TIME, AND ANY OTHER SOURCE, TOOK: a tick says no HIT OUT or
+	// MINION BLOW line, and the health write counts every loss. The coordinating session's request of 2026-12-20.
+	return FString::Printf(TEXT("COMBAT SUMMARY: floor %d of %d, tier %d, character level %d, %.2f seconds with a "
+								"creature in combat, landed %.0f by the player's skills and %.0f by minions (%.0f of it "
+								"to health), creature health removed %.0f%s"),
+						   Floor, Floors, Tier, Level, Seconds, LandedByPlayer, LandedByMinions, BlowsToHealth,
+						   HealthLost, bWave ? TEXT(" (a Horde wave)") : TEXT(""));
+}
+
+void ACataclysmDungeonGameMode::NoteCombatMoment()
+{
+	if (LastCombatMoment >= 0.0f)
+	{
+		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorSecondsSincePlaced - LastCombatMoment), CombatSummaryGapSeconds);
+	}
+	LastCombatMoment = FloorSecondsSincePlaced;
+}
+
+void ACataclysmDungeonGameMode::NoteCombatBlow(bool bByMinion, float Landed, float ToHealth)
+{
+	NoteCombatMoment();
+	(bByMinion ? CombatLandedByMinions : CombatLandedByPlayer) += FMath::Max(0.0f, Landed);
+	CombatBlowsToHealth += FMath::Max(0.0f, ToHealth);
+}
+
+void ACataclysmDungeonGameMode::NoteCreatureHealthLost(float Lost)
+{
+	CombatHealthLost += FMath::Max(0.0f, Lost);
+}
+
+void ACataclysmDungeonGameMode::ForgetTheCombatSummary()
+{
+	CombatLandedByPlayer = CombatLandedByMinions = CombatBlowsToHealth = CombatHealthLost = 0.0;
+	CombatSeconds = 0.0f;
+	LastCombatMoment = -1.0f;
+}
+
+namespace
+{
+	/** The world's dungeon game mode, or null: the combat summary counts nothing without one. Named for this file,
+	 *  because two files' anonymous helpers of one name collide in a unity build. THE AUTHORITY GAME MODE FIRST, which
+	 *  is play's, and only without one `InWorld`'s walk of the level, which is a test world's. */
+	ACataclysmDungeonGameMode* CombatSummaryModeOf(const UObject* Context)
+	{
+		UWorld* World = Context && GEngine
+			? GEngine->GetWorldFromContextObject(Context, EGetWorldErrorMode::ReturnNull)
+			: nullptr;
+		if (!World)
+		{
+			return nullptr;
+		}
+		AGameModeBase* Authority = World->GetAuthGameMode();
+		return Authority ? Cast<ACataclysmDungeonGameMode>(Authority) : ACataclysmDungeonGameMode::InWorld(World);
+	}
+}
+
+void CataclysmCombatSummary::NoteBlow(const UObject* Context, bool bByMinion, float Landed, float ToHealth)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCombatBlow(bByMinion, Landed, ToHealth);
+	}
+}
+
+void CataclysmCombatSummary::NoteMoment(const UObject* Context)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCombatMoment();
+	}
+}
+
+void CataclysmCombatSummary::NoteCreatureHealthLost(const UObject* Context, float Lost)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCreatureHealthLost(Lost);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepTrialOfEndurance(ACataclysmPlayerCharacter* Player)

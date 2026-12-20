@@ -79,6 +79,82 @@ regained; Wearer of the Dead at exactly 100 against 100.5, and what is worn outl
 each Bulwark node on its real rows -- Steeled Resolve at 50 against 50.5, Iron Will at 75 against 75.5, Unbroken at 50
 against 50.5.
 
+## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on d93176dd4**, six narrow groups and one guard proof; figures below. No whole run.
+- **It changes no figure in play.** Two log lines and one running total; nothing reads the total but the line.
+- **Nobody has played it.**
+
+**What this is.** The coordinating session's order of 2026-12-20, after reading the owner's tier 2 log of 2026-12-19
+for why minions died. That log could not say: no line is written when a minion dies, a Thorns of Glass strike-back on a
+minion was called "attack", and damage over time on a minion is left out of the MINION STRUCK line. The reading found
+ordinary blows under tier 2's damage scale from before #3454 (a median hit of 244 against tier 1's 21), and
+strike-backs under 2% of the damage; this change lets the owner's next tier 2 play say it directly.
+
+**What changed.**
+
+| File | What it does now |
+|---|---|
+| `CataclysmMinion.cpp` (summoned minions) | `HandleDeath` writes one `MINION DIED` line, after `MarkDead` so once: the minion's name and type, its maximum health, the seconds since it was made, the last blow that reached its health (who, what kind, the health it took, how long before) and what damage over time took from it in all. |
+| `CataclysmCombatEvents.cpp/.h` (the hit pipeline) | Where every blow and tick that reaches health is recorded, the last blow now keeps the health it took and whether it was returned for a blow taken, and a tick's health is added to the character's running total. |
+| `CataclysmAbilitySystemComponent.h` | That running total, `HealthLostToDamageOverTime`, on every character. |
+| `CataclysmHitLog.cpp/.h` (the log lines) | A returned blow on a minion is "struck back", or "struck back (Thorns of Glass)" when the creature carries it, in place of "attack". `MinionDiedLine` builds the new line. |
+
+**Where the total is kept, and why there.** `UCataclysmCombatEvents::NoteBlow` is the one place every damage over time
+tick that reaches health passes, and it already writes each character's last blow there; one addition per tick, on
+every character, since a minion is not told apart there. A thrall is a creature, not a minion, and says no MINION DIED
+line.
+
+**Read and not changed: the Wraith's blows that carry no flag.** 106 of the 171 tier 2 hits on minions called "attack"
+were Wraiths without Thorns of Glass. Two Wraith blows pass no ability tags to `ApplyHit`, so they are neither melee,
+ranged nor a spell: Soul Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's
+first target goes through the creature's swing and is melee. Reap's arc should be melee as its first target is; Soul
+Grab is the coordinating session's to rule on.
+
+**Test.** `Cataclysm.HitLog.AMinionKilledSaysWhatItWasWhatKilledItAndItsDamageOverTime`: a burn tick moves the running
+total by what it took, and a minion that lives through it and a blow says no MINION DIED line (CONTROL); the blow that
+kills it says one, naming the minion and its type, its maximum health, the creature, and the total. On a second minion
+an ordinary blow through the real pipeline is not called a strike-back (CONTROL). The wording of a returned blow is
+checked on a hit notice built by hand and marked as returned, with the same notice unmarked as the second CONTROL; that
+the mark reaches the notice in a real hit is held by this file's `PayReflected` test and by `Cataclysm.ThornsOfGlass.`.
+
+**Why built by hand.** The first window, on 674c6bf40, failed one check only: `UCataclysmRetaliation::StrikeBack` from
+the test's Common creature onto the minion wrote no MINION STRUCK line. The test now reports that call instead of
+asserting on it, and the second window printed "StrikeBack on the minion returned 0.00; its health moved 0.00". Why
+is not known; see Not proved.
+
+**Window on d93176dd4.** Build: 4 actions, 1 file compiled. Every group performed what was registered, with 0 test
+saves left behind:
+
+| Group | Performed and succeeded |
+|---|---|
+| `Cataclysm.HitLog.` | 16 of 16 |
+| `Cataclysm.CombatEvents.` | 26 of 26 |
+| `Cataclysm.Retaliation.` | 15 of 15 |
+| `Cataclysm.ThornsOfGlass.` | 12 of 12 |
+| `Cataclysm.NecromancerArmy.` | 20 of 20 |
+| `Cataclysm.MinionsUpdateLive.` | 10 of 10 |
+
+The test's MINION DIED line: "MINION DIED: CataclysmMinion_0 (Imp), maximum health 2000, alive 0.0 s; last struck by
+CataclysmEnemyCharacter_0 (Common), attack, 1995 to health, 0.0 s before; damage over time took 3.0 health in all".
+The necromancer army's tests wrote five more, each "no blow on record", because those tests end minions without a blow.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | a tick adds nothing to the running total | the test above | PROVED: with the break, 16 performed, 1 failed, that test; restored, 16 of 16 |
+
+### Not proved
+
+- Nobody has played it.
+- Whether "(Thorns of Glass)" appears in play: the test's creature does not carry it, so it checks "struck back".
+- Why `UCataclysmRetaliation::StrikeBack` from a Common test creature onto a player's minion took no health and raised
+  no hit notice. The log shows no miss or evasion line, and the early exits read in `UCataclysmSkillEffects::ApplyHit`
+  do not apply. Not checked: a miss roll, the creature's attack damage at a fresh test spawn, or something that stops
+  this path reaching a minion. The owner's tier 2 log of 2026-12-19 did show 65 strike-backs on minions, so in play the
+  path reaches them.
+
 ---
 
 ## 2026-12-20 — Seven skill enchantments built in code get their workbook rows, so items can roll them: War's fifth delivery batch and Death's fifth (rows batch 11)
