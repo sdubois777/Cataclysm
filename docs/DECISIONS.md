@@ -2,6 +2,62 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Seven skill enchantments built in code get their workbook rows, so items can roll them: War's fifth delivery batch and Death's fifth (rows batch 11)
+
+**WHAT.** War's fifth delivery batch (five enchantments) and Death's fifth and last (two) were built in the game on
+2026-12-19 with no row in the design workbook, so no item could roll them. The rows pass of the same day
+(`tools/apply_code_built_rows_batch10_2026_12_19.py`) left exactly these seven because their batches had not merged.
+`tools/apply_code_built_rows_batch11_2026_12_20.py` writes them: 77 cells, read back. The coordinating session gave the
+workbook go-ahead once the Soul Collector tree's slice 2 (#3460) had merged, since the workbook cannot be merged and
+that slice had written it.
+
+**THE ROWS, READ RATHER THAN CHOSEN.** The sentence and the weight are each pool row's own in
+`docs/Skill_Enchantments.md`; the stat, the value and the scope are the ones each batch's own entry in this file
+records in its table. One flat effect each, no action, no condition. Each scope is the skill's three tags in
+`game/Data/WeaponSkills.csv` (weapon, element, slot) and reaches exactly one skill; Blood and Iron's names no weapon,
+being every War weapon's aura.
+
+| Pool ID | Skill | Row | Weight |
+|---|---|---|---|
+| WAR-WHP-U-6 | Whirlwind of Steel | `strike_spin_left_where_cast` flat 1 | 2 |
+| WAR-FST-U-1 | Unchained Fury | `buff_melee_hits_chain_metres` flat 4 | 2 |
+| WAR-GS-P-2 | War Shout | `buff_planted_as_banner_metres` flat 6 | 2 |
+| WAR-ALL-A-2 | Blood and Iron | `aura_strikes_most_armoured_percent` flat 40 | 3 |
+| WAR-SHD-S-3 | Shield Wall | `wall_bends_into_half_ring_metres` flat 8 | 3 |
+| DTH-WHP-U-4 | Last Toll | `strike_hauls_one_at_a_time_seconds` flat 2 | 3 |
+| DTH-FST-H-1 | Gravetouch | `burst_opens_the_wound` flat 1 | 1 |
+
+**WHAT ELSE MOVED.** The seven Status cells in `docs/Skill_Enchantments.md` say BUILT and name the script.
+`test_death_delivery_batch_5.py` accepts that wording as well as CODE BUILT. Two yes/no stats join `FLAG_STATS`
+(`strike_spin_left_where_cast`, `burst_opens_the_wound`); the pins become 995 effect rows over 797 enchantments; no
+sentence states a range, so the stated ranges stay 442. `docs/README.md`'s sheet table says Enchantments 597 and
+Enchantment Effects 995. `test_apply_code_built_rows_batch10.py` keeps only its tests that need no workbook copy, the
+owner's choice of 2026-12-11; the new `test_apply_code_built_rows_batch11.py` holds the round trip. The learned
+enchantments count in `CataclysmLearnedEnchantmentsTests.cpp` is predicted at 554 (547 and seven, none a set's), and
+the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` are recorded from the Unreal run, as batch 10 did.
+
+**EVIDENCE.**
+- Dry run on a copy of the workbook: `--check` "77 cell(s) would be written; nothing written" (exit 1); the write
+  "77 cell(s) written, and read back"; a second check "everything is already written; nothing written". The generated
+  `EnchantmentEffects.csv` and `EnchantmentsPositive.csv` each gain exactly seven rows.
+- The real workbook, on development `d10b8b58a`: the same three lines, and both tables byte-identical to the dry run's.
+- The 301 test files that read the workbook, the enchantment tables, the pool, the README or the script lists:
+  `1 failed, 6529 passed, 4 skipped in 884.62s`; the one failure is `test_every_csv_still_hashes_to_what_was_recorded`,
+  naming exactly the two enchantment tables, which the editor step clears.
+- The Unreal window, under the coordinating session's lock grant of 2026-12-20, at `C:/wb7` (0 LFS pointer files):
+  build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly `DT_EnchantmentEffects` (995
+  rows), `DT_EnchantmentsPositive` (596 rows) and `game/Data/datatable_asset_sources.json`. The first narrow run, of
+  `Cataclysm.WarDeliveryFive.`, `Cataclysm.LastTollAndGravetouch.`, `Cataclysm.SkillEnchantmentRoll.`,
+  `Cataclysm.LearnedEnchantments.`, the stated-range test and `Cataclysm.Data.`: `39 tests performed, 38 succeeded, 1
+  failed`, the one the seeded draws, as registered, with the learned count passing at 554. Pairs 10, 16, 18, 23 and 27
+  were recorded from that run, each its positive only. The second run: `39 tests performed, 39 succeeded, 0 failed`.
+  The whole suite: `8049 tests performed, 8049 succeeded, 0 failed`, `Test saves: 1465 written and deleted, 0 left
+  behind`; the 8049 was derived beforehand (tier 2's measured 8042, #3458's 7, none from #3459 or #3460, none here).
+- The whole Python suite on `7ae9fdd8b`: `13033 passed, 12 skipped in 1450.03s` (JUnit 13045 tests, 0 failures, 0
+  errors, 12 skipped). `ruff check .`: All checks passed.
+
+---
+
 ## 2026-12-19 — The Soul Collector tree's sentences and one position as the owner edited them: six sentences lose a clause, and Gathered Souls moves (the owner's edit of the tree, slice 1)
 
 **SAID FIRST.**
