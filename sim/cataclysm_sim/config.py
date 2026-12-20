@@ -1015,7 +1015,14 @@ class TuningConfig:
 
     # The forge. Far better power-per-day than looting, but it defends nothing
     # and it burns materials that only dungeon time can supply.
-    craft_days: int = 12
+    #
+    # 2 SINCE 2026-12-20: the 12 it was, times the game's
+    # `UCataclysmForge::ForgeDaysFactor` of 0.2, rounded, at least 1 (the
+    # game's `UCataclysmForge::RunDaysFor`). The owner, verbatim: "We should
+    # lower the amount of days forge actions cost", then, from a list, "20% of
+    # today, min 1 (Recommended)". The `analyse_*.py` scripts that pass 12
+    # record the settings they were measured at and keep it.
+    craft_days: int = 2
     craft_material_cost: float = 40.0
     craft_power_gain_frac: float = 0.05
 

@@ -2,6 +2,146 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93; a Tainted Shard removes a day of the run
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on add6fb39b, before the catch-up merge of development.** The forge, learned affixes,
+  learned enchantments and play-loop groups performed 169 tests, all succeeding, with 0 test saves left behind, and the
+  three guard proofs each proved, failing exactly the tests predicted (the window, below). The first window, on
+  eeba4d935, failed two of this branch's own test edits, which f7db265bd corrected.
+- **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
+- **A Tainted Shard now removes one day of the run, last, and never below one day**: the coordinating session's ruling
+  (below), which the owner was told on 2026-12-20. In practice a shard turns a two-day craft into one.
+- **Nobody has played it.**
+
+**What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
+spent 412 of its days at the forge, word for word: "We should lower the amount of days forge actions cost." A part of a
+day was proposed and rejected, word for word: "you can't increment the days run by less than a whole number value... 8.3
+days means nothing, that's just 8 days". The owner then chose from a list of whole-day rules, word for word: "20% of
+today, min 1 (Recommended)".
+
+**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, then
+the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
+The days of the run it takes are those times 0.2, **rounded half up by `FMath::RoundToInt`**, and at least one; a craft
+of none takes none (`UCataclysmForge::RunDaysFor`, `UCataclysmForge::ForgeDaysFactor`). Applied last, after the tree,
+as the coordinating session ruled. 0.2 times a whole number never lands on a half, so the rounding direction decides
+nothing today; it is named so a later factor does not change it unseen. A Tainted Shard acts after this, on the days of
+the run (below).
+
+| Forge days | Days of the run |
+|---|---|
+| 0 | 0 |
+| 1 to 7 | 1 |
+| 8 to 12 | 2 |
+| 13 to 17 | 3 |
+
+**The figure, on the owner's own run.** The 75 forge actions of the owner's tier 2 run (days 16 to 514 of the log of
+2026-12-19), each read back from its log line and each reproduced by the forge's day formula, cost 412 forge days; under
+this rule they cost **93** days of the run: 57 actions of 1 to 7 forge days at one day each, and 18 of 8 to 11 at two.
+The same run's walks took 21.5 to 34.2 days each. A whole +0 to +10 upgrade at no residue, 55 forge days, takes 13.
+
+**What the research settles, and what it does not.** Path of Exile, Last Epoch and Diablo charge currency or materials
+for a craft and no game time, to this session's knowledge; that was not searched again for this entry. So nothing
+outside this game settles the size. It is the owner's choice from a list, fitted to the owner's run.
+
+**What it changes in the game.**
+
+- `UCataclysmForge::OptionsOn` and `UCataclysmForge::CleanseOf` give `Days` as days of the run, through `RunDaysFor`
+  after `TreeDaysFor`. Every row cost, confirm button, done message and play-loop line already printed those `Days`,
+  so they now say days of the run. `OptionsDays` and `DaysBeforeTheTree` stay forge days.
+- The press-again questions and the upgrade detail line printed a plan's own `Days`, before its options; they now print
+  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") compares days of the run before the shards
+  (`DaysBeforeTheShards`, new) with `RunDaysFor(OptionsDays)`; the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
+  2.") compares `Days` with `DaysBeforeTheShards`.
+
+**The Tainted Shard, ruled by the coordinating session on 2026-12-20** under the rule that a mechanic has no exception
+a player must find by testing. With a shard removing one FORGE day, it saved a day of the run only when a craft went
+from 8 forge days to 7; most shards would have been spent for nothing, and the screen would have said "With 1 Tainted
+Shard: 1 day, not 1." The ruling, as given:
+
+- A Tainted Shard removes ONE DAY OF THE RUN, after `RunDaysFor`, never below one day. Only a craft whose residue
+  carries a penalty day may take one, as before (`if (Penalty <= 0)` still refuses).
+- A craft at one day of the run refuses a shard: "This craft takes 1 day of the run, the fewest a craft can take, so a
+  Tainted Shard has no day to remove."
+- More shards than the craft's days above one are refused, counted in days of the run: "This craft takes 2 days of the
+  run and cannot take fewer than 1, so at most 1 Tainted Shard can be used." The old refusal, counted in the residue's
+  forge penalty days ("This craft has N days of the residue's penalty"), is gone with its check.
+- `DaysSaved` is days of the run, one a shard, and the play-loop line says it.
+
+**The cap, confirmed by the coordinating session on 2026-12-20:** shards are capped at the craft's days of the run above
+one, and gated on the craft carrying any residue penalty. "Never below one day" is the rule a player sees; which of a
+craft's days a shard came from is not something a player can see, so a second shard on a craft of three or more days of
+the run may take a day that came from its base days, and that is intended. No tier 2 craft of the owner's run reached
+three days of the run (the most was 11 forge days, two).
+- The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
+  record the settings they were measured at.
+
+**The window, on add6fb39b.** Build: 5 actions, 2 files compiled (the first window's build, on eeba4d935, had compiled
+the rest). Every group performed what was registered, with 0 test saves left behind:
+
+| Group | Performed | Succeeded |
+| :-- | :-: | :-: |
+| `Cataclysm.Forge` | 137 | 137 |
+| `Cataclysm.LearnedAffixes.` | 7 | 7 |
+| `Cataclysm.LearnedEnchantments.` | 12 | 12 |
+| `Cataclysm.PlayLoop.` | 13 | 13 |
+
+| Proof | Break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| A craft's days of the run are a fifth of its forge days | `RunDaysFor` returns `ForgeDays` | 4 of 5 `Cataclysm.ForgeResidueTools.`: `AnUpgradeWithBothOptionsTakesTheirMaterialsAndGoldAndSavesResidueAndADay`, `TheCleanseHalvesTheResidueInADayPer500AndLiftsNoMark`, `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold`, `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` | 5 of 5 |
+| The upgrade question says days of the run | the upgrade question prints `Upgrade.Days` for `RunDaysFor(Upgrade.Days)` | 1 of 9 `Cataclysm.Forge.`: `AnUpgradeTakesTwoStonesOfTheNextLevel25ResidueAndADayPerHundred` | 9 of 9 |
+| A Tainted Shard never takes a craft below one day | `Most` becomes `Out.Days / DaysPerTaintedShard`, dropping the minus one | 1 of 5 `Cataclysm.ForgeResidueTools.`: `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold` | 5 of 5 |
+
+**The first window, on eeba4d935**, failed two tests, both this branch's own edits. A row cost's `Days` already holds
+days of the run, so `TheForgeFootPreviewsTheActionItsResidueAndItsCost` expects "2,600 gold, 3 days" again; and the
+tree's sentence names days only when days of the run differ, so
+`AnUpgradeWithTheNodesTakesTheirResidueAndDaysAsTheQuestionSays` now asks that of `RunDaysFor` (f7db265bd).
+
+**The design.** `docs/Cataclysm_GDD_v2.md`: a paragraph after the one opening "Each level's upgrade takes days equal to
+the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal
+to the tier it reaches" and "The chosen-enchantment craft".
+
+**The empire tree's craft-day nodes stay on forge days, ruled by the coordinating session on 2026-12-20.** The first
+Unreal window on this branch found that Master Craftsman, taking a 5 forge-day upgrade to 1, saved no day of the run:
+both are one day. Moving the nodes onto days of the run, as the Tainted Shard now is, was measured first and does not
+help. The four nodes (`game/Data/EmpireTreeNodes.csv`), which `UCataclysmForge::TreeDaysFor` applies before the fifth:
+
+| Node | Most points | Sentence |
+| :-- | :-: | :-- |
+| Master Craftsman | 10 | "-1 Day to crafting time per point." |
+| Industrial Speed | 5 | "-10% of Days required for any crafting project per point." |
+| Sovereign's Assembly | 1 | "Reduce total crafting time required by 50%." |
+| Ancient Techniques | 10 | "-1 Day crafting time per point for crafts with 4 or more affixes." |
+
+Days of the run saved on the owner's 75 tier 2 actions (93 days of the run with no node), by points bought:
+
+| Node | On forge days, then the fifth (kept) | On days of the run (not adopted) |
+| :-- | :-- | :-- |
+| Master Craftsman, 0 to 10 points | 0, 6, 11, 14, 18, 18, 18, 18, 18, 18, 18 | 0, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 |
+| Ancient Techniques, 0 to 10 points | 0, 6, 11, 14, 18, then 18 | 0, 18, then 18 |
+| Industrial Speed, 0 to 5 points | 0, 6, 11, 14, 18, 18 | 0, 0, 0, 18, 18, 18 |
+| Sovereign's Assembly | 18 | 18 |
+| All four at their most | 18 | 18 |
+
+Limits: the 75 actions' forge days are as the owner's log printed them, so any day node the owner held then is already
+in them; and the log does not say which items had four or more affixes, so the Ancient Techniques row assumes every
+craft qualifies and is an upper bound.
+
+- **No node can save more than 18 days of the run here, under either rule**, because 57 of the 75 actions are already
+  one day of the run, the fewest a craft takes, and the other 18 are two.
+- **On forge days each node saves more over its first four points; on days of the run it is all or nothing.** Master
+  Craftsman's and Ancient Techniques' first point would save all 18 and the other nine nothing, and Industrial Speed's
+  first two points would save nothing, since 10% or 20% of two days rounds back to two. Graded returns were preferred.
+- **Points above about four in Master Craftsman, Industrial Speed and Ancient Techniques save no day of the run on
+  crafts the size of tier 2's**, because of the one-day minimum. Unlike a Tainted Shard, which refuses when it has no
+  day to remove, a node that saves nothing says nothing.
+- **The project owner was told this on 2026-12-20, by the coordinating session, and may reword or repurpose those nodes
+  later.** Nothing in the tree is
+  changed by this entry.
+
+---
+
 ## 2026-12-20 — A Horde wave is cleared when it hands over to the next and counts as a dungeon floor cleared this run, and every floor writes its COMBAT SUMMARY when it ends, cleared or not
 
 **SAID FIRST.**

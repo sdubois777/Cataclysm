@@ -429,8 +429,8 @@ FString UCataclysmForgeLayout::DetailFor(const FCataclysmItem& Item, const FCata
 	const FString Cost = FString::Printf(
 		TEXT(" Raising it to +%d takes two +%d stones (%d held) and %s, adds %d residue (to %d) and costs %d day%s of the run."),
 		Plan.ToLevel, Plan.ToLevel, Plan.StonesHeld, *ACataclysmDroppedItem::GoldName(Plan.Gold),
-		FMath::RoundToInt(UCataclysmForge::ResiduePerLevel), FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-		Plan.Days == 1 ? TEXT("") : TEXT("s"));
+		FMath::RoundToInt(UCataclysmForge::ResiduePerLevel), FMath::RoundToInt(Plan.ResidueAfter),
+		UCataclysmForge::RunDaysFor(Plan.Days), UCataclysmForge::RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	return Head + Cost;
 }
 
