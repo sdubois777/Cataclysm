@@ -274,6 +274,9 @@ ACataclysmMinion* UCataclysmBoneGiants::RaiseAbomination(AActor* Player, const F
 	}
 	// IT STANDS UNTIL THE FLOOR IS LEFT: the engine's lifespan of nought never expires, as a permanent raise's.
 	Abomination->SetLifeSpan(0.0f);
+	// AND ITS FIGURES ARE THE DEAD'S, NOT ITS TYPE ROW'S, so they do not follow the row live (step 3, 2026-12-20): its
+	// health and blow are shares of what it was raised from and grow by each kill, below and in `NoteDeath`.
+	UCataclysmNecromancerArmy::StopFollowingTheRow(Abomination);
 	Abomination->SetActorScale3D(FVector(AbominationDrawnScale));
 
 	const float Revenant = BoneGiantsLoneRevenantMultiplier(Player);
@@ -360,6 +363,8 @@ void UCataclysmBoneGiants::RemainsLanded(AActor* Player, ACataclysmRemainsMarker
 		return;
 	}
 	Risen->SetLifeSpan(0.0f);
+	// ITS BLOW, SIZE AND REACH FOLLOW ITS HEALTH AGAINST WHAT IT ROSE WITH (`StepColossusOf`), not its type row live.
+	UCataclysmNecromancerArmy::StopFollowingTheRow(Risen);
 	UCataclysmCommand::HoldReserve(Player, Risen, Reserve);
 	Tally.Colossus = Risen;
 	Tally.ColossusStartHealth = BoneGiantsMaximumHealthOf(Risen);

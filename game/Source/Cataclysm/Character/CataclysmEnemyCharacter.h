@@ -502,6 +502,21 @@ public:
 	float GetCommanderHealthMultiplier() const { return CommanderHealthMultiplier; }
 
 	/**
+	 * A THRALL'S FIGURES FOLLOWING ITS COMMANDER, WITHOUT A REFILL: the starting health, attack damage and armour a take
+	 * gives (`SetHealth`, `SetAttackDamage`, `SetArmour`) and the commander's health multiplier, written together and
+	 * applied once, with its health and energy shield then put back where they stood, held at the new maximums. The
+	 * player's own rule for a maximum that moves: a rise heals nothing and a fall takes what no longer fits. The
+	 * minions-update-live slice, step 3, 2026-12-20; called by `UCataclysmNecromancerArmy::ThrallStep`.
+	 *
+	 * @param NewMaxHealth     below or at zero keeps the figure it has
+	 * @param NewAttackDamage  below zero keeps the figure it has
+	 * @param NewArmour        below zero keeps the figure it has
+	 * @param NewMultiplier    the commander's `minion_health` multiplier; below zero is read as zero
+	 */
+	void RewriteCommandedFiguresKeepingHealth(float NewMaxHealth, float NewAttackDamage, float NewArmour,
+											  float NewMultiplier);
+
+	/**
 	 * The row of `game/Data/WeaponSkills.csv` of the skill that took this creature as a thrall, read at the take, or
 	 * None. Issue #2764, slice 2b, by the coordinating session's judgement 3 (accepted 2026-11-19): "Subjugate's thralls
 	 * credit Subjugate". Set by `UCataclysmSummonSkill::Possess` once the creature is taken; while it is commanded, what

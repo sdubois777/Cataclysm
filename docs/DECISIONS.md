@@ -93,6 +93,166 @@ whole Python suite on `b25b627ef`: `13013 passed, 12 skipped in 1138.76s`, JUnit
 
 ---
 
+## 2026-12-20 — Minions update live: health, blow, reach, lifetime and level follow the summoner (minion gear, step 3)
+
+### SAID FIRST
+
+- **The second version passed its window** on 96fb332a6 (below): every test, all three proofs as predicted, and an
+  added cost of 30.1 microseconds by median and 45.2 by mean with nothing changed, under the limit of 50.
+- **The first version re-read every follower at every step, and it cost too much.** Its window measured the army step
+  for 30 minions at a median of 34.9 microseconds without the re-read and 1,503.0 with it: 1,468.1 added, against a
+  limit of 50. The window stopped there, as the condition said, and the coordinating session ruled a cache (below).
+- **This changes built behaviour for permanent minions.** Until now a permanent minion's live health (Standing Army,
+  Lone Revenant, First Among the Dead) added a rise in its maximum to its current health as well. It no longer does:
+  every minion now follows the player's own rule for a maximum that moves. See ruling (a) below.
+- **The mean is close to the limit: 45.2 microseconds added against 50.** The median is 30.1; the mean is higher
+  because the once-a-second re-reads and the shared conditions' rebuilds fall in some rounds and not others. The round
+  straight after a gear change, reported and not limited, took 354.3 microseconds by median and 448.2 at most.
+- **Nobody has played it.**
+
+**What this is.** Step 3 of the minion gear work the owner made the priority on 2026-12-19, and the build of the owner's
+ruling of 2026-09-13, "Minions update live rather than snapshotting" (recorded then as not built). Until now a minion's
+health, the level part of its blow, its reach, its lifetime and its summoning skill's level factor were taken once at
+the summoning, and a thrall's figures once at its take. A player who changed an item, took a passive or levelled kept
+an army made from the old figures until it was summoned again.
+
+**How it works.** `UCataclysmNecromancerArmy::Step`, which every commanded character already takes every quarter
+second from the regeneration step, now re-reads, for every follower, a placed machine's included -- at the step after
+something it is read from moved, and once a second anyway (the cache ruling, below):
+
+| Figure | Re-read as | Function |
+|---|---|---|
+| Maximum health | its type row's health at the summoner's level now, times `minion_health` now; only the difference is written | `HealthStep` |
+| Damage per hit | the type row's level part: the difference between the row's blow at the level now and at the level last kept | `FiguresStep` |
+| Reach, notice radius | the type row's figures times `minion_range` now | `FiguresStep` |
+| Lifetime | the time LEFT, scaled by `minion_duration` now over what it was last kept at; what Rekindled gives again scales with it; a lifespan of nought stays nought | `FiguresStep` |
+| Skill level factor | the summoning skill's level now, as `UCataclysmSkillLevels::LevelFactorOf` reads it at the summoning | `FiguresStep` |
+| A thrall's health, attack damage, armour | the take's figures at the commander's level now and its `minion_health` now, written without a refill | `ThrallStep` |
+
+- **The figures a minion follows live are recorded at the summoning** on its army mark
+  (`UCataclysmArmyMark`, `RecordLiveFigures`, called by `ACataclysmMinion::Spawn`), so the step does not look the
+  type row up.
+- **Only the difference is written**, so what any other rule added to the body stays: Bound Bones' part, the
+  Abomination's growth, a hand-raised maximum. A husk raised at a share of a husk's figures takes a change at that
+  share (`HealthShare`, `DamageShare` on the mark).
+- **Some bodies do not follow their type row**, because their figures are not their type row's
+  (`StopFollowingTheRow`): a Foul Wake decoy (its 300 is the sentence's figure), the Abomination and the Bone Colossus
+  (their health and blow come from the dead and grow by their own rules), and Second Death's husk (a copy of the dead
+  follower). Their lifetimes still follow `minion_duration`.
+- **Raised on remains** (`UCataclysmRemains::RaiseOn`) already scales health by the new tag's multiplier; it now tells
+  the mark, so the step does not apply the same change twice.
+- **A thrall** is rewritten only when its commander's level or `minion_health` moved, because the write rewrites every
+  starting figure (`ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth`). Its health and energy shield are
+  put back where they stood and held at the new maximums.
+- **Not stats, and unchanged:** a type row's attack interval, a trap's arming time. Damage per blow, attack speed and
+  every other stat a blow reads were already read at the blow.
+
+**Ruling (a), the coordinating session, 2026-12-20: one rule for every body.** The player's own rule
+(`UCataclysmVitalAttributeSet::PostAttributeChange`): a raised maximum heals nothing, and a lowered maximum lowers
+health to fit. For every minion, permanent ones included. The reason: taking an item off and putting it on again must
+not heal an army, which the old permanent-minion rule allowed. The one exception is the moment a permanent minion is
+made (`MakePermanent`), when the `Minion.Permanent` tag first lets Standing Army and Lone Revenant reach it; that is
+still its summoning, so that rise fills, as `Spawn`'s figure does.
+
+**Ruling (b), the coordinating session, 2026-12-20: re-read every step**, inside `Step`, rather than on events. There
+is a gear event (`EquipmentChanged`) but no event for a character level or a skill level. Condition: measure the cost
+of `Step` for 30 minions of mixed kinds with and without the re-read, and stop for a cache if it adds more than 50
+microseconds a step. `Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead`
+measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the game never sets.
+
+**The cache ruling, the coordinating session, 2026-12-20, after the first window measured 1,468.1 microseconds added.**
+1. **A count per commander** (`UCataclysmAbilitySystemComponent::GetMinionFiguresCount`), raised when its stat line is
+   written (`SetStatInputs`: gear, passives, tree nodes and a level's refresh) and when a skill's level moves
+   (`ACataclysmPlayerState`). A follower whose last re-read saw the count it holds now skips every stat query.
+2. **A full re-read of each follower once a second anyway**, staggered across the army (`ReReadIsDue`): a follower's
+   first falls between one second and one and three quarters after its first step, so an army's fall in different
+   steps. It catches a row that depends on time (Old Bones' seconds stood, First Among the Dead when the army changes)
+   and any source of change that does not raise the count. Without it a missed source would leave a minion stale until
+   it was summoned again, which a player could only find by testing; the owner's consistency rule forbids that.
+3. **First Among the Dead is judged once per commander**, not once per minion.
+4. **The timing reports two figures**: the round with nothing changed, limited to 50 microseconds added, and one round
+   straight after a change, reported.
+
+**Built to that ruling, and where it goes further:**
+- **The commander's conditions are built once and shared** across its minions (`SharedConditionsFor`, passed by
+  `UCataclysmCommand::SummonerMultiplierFor` to `MultiplierForStatAgainst`), and built again when its count or level
+  moves or after a second. Reading the code, building them (`CurrentConditions`) walks every character in the world
+  (`UCataclysmCommand::ThingsCommandedBy`), at every stat query that has a row; that walk, and First Among the Dead's
+  second one for a permanent minion, are the likeliest source of the first version's cost. No profiler confirmed it.
+  Without sharing them, the once-a-second re-read alone would repeat that walk for a quarter of the army every step.
+- **A character level is compared at every step rather than counted** (a few pointer reads, no stat query), so every
+  way a level changes is seen, the console variable's starting level included.
+- **A skill's experience raises the count only when a level is gained** at a kill, and always when it is set or loaded;
+  a kill that gains no level changes no level factor, and a count raised at every kill would re-read the army at every
+  kill.
+- **A judgement:** a change that depends only on time, such as a condition on the commander's own state, reaches a
+  minion within two seconds at most: up to a second for the shared conditions to be built again, and up to a second
+  for its once-a-second re-read.
+
+**Research.**
+- **Path of Exile 1**: the wiki's *Snapshot* page (poewiki.net/wiki/Snapshot) says minions update when the stats of the
+  skill that summoned them change, gem levels and support gems included, and describes snapshotting as mostly removed
+  from the game. A Grinding Gear Games forum post (pathofexile.com/forum/view-thread/951414) says minions from the
+  listed summon skills update dynamically to every stat and support gem change.
+- **Last Epoch**: minions snapshotted the player's gear at the summoning until Season 3 (players had to summon them
+  again; forum threads 72504 and 77057). The developers then said the majority of common snapshotting cases were
+  resolved and minions refresh their stats when nodes or equipment change while summoned (devtrackers.gg, the
+  developer post "The case against minion snapshotting"; Season 3 patch notes, "fixed many common cases of minion
+  snapshotting from items").
+- **What the research settles:** that minion figures should follow the summoner live; both games moved away from
+  snapshotting because players had to summon again after every change. **What it does not settle, and is judged
+  here:** the current-health rule on a moving maximum (ruled (a), borrowed from this game's own player), the lifetime
+  rescale of the time left rather than a restart, and a step re-read rather than events.
+
+**Tests.** `Cataclysm.MinionsUpdateLive.` (10): an Imp's maximum follows `minion_health` both ways with the player's
+health rule; a summoner's level-up raises a standing Imp's health and blow; a placed Ballista follows; a thrall
+follows its commander's level without a refill (through `Step`, which shows a thrall reaches it); the lifetime left
+rescales and a lifespan of nought stays nought; reach and notice radius follow `minion_range`; the blow's level factor
+follows the summoning skill's level; a gear change reaches a standing minion at the very next step, through the count,
+with steps that pass no time so the once-a-second re-read cannot carry it; a change the count does not show (the
+mark told it has seen the new count) reaches a standing minion within two seconds of steps, and not at a step of no
+time; and the timing measurement. In the first
+window the lifetime test failed at its own set-up: `ACataclysmMinion::Spawn` summons nothing for a lifetime of nought,
+so its standing Imp is now summoned for 60 seconds and set to nought. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
+which pinned the snapshot and said it should be replaced when the refresh was built, is now
+`Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndFollowsLaterGearAtTheArmyStep`.
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | a gear change does not raise the commander's count (`NoteMinionFiguresMayHaveMoved` adds nought) | the Imp test and the next-step test |
+| P2 | a rise in the maximum is added to current health | the Imp and level-up tests |
+| P3 | the lifetime left is not rescaled | the lifetime test |
+
+**The window, on 96fb332a6 (the merge of development 68eba78cc), 2026-12-20.** The build: 80 actions, 77 files
+compiled. Every narrow group ran N of N with no save left behind: `Cataclysm.MinionsUpdateLive.` 10,
+`Cataclysm.MinionAffixesStep2.` 7, `Cataclysm.MinionGear.` 14, `Cataclysm.NecromancerArmy.` 20, `Cataclysm.Remains.`
+26, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33, and three `Cataclysm.SaveLoad.` tests of a minion, a thrall and
+a gadget coming back, 1 each. Each proof failed exactly the tests predicted with its break in and ran 10 of 10 with it
+restored. The whole run: 8,059 tests performed, 8,059 succeeded, 0 failed; 1,465 test saves written and deleted, 0
+left behind; 104 skipped part of what they check, which a worktree without the Paragon art always reports. The timing
+line, whole: "(A) nothing changed: median round 34.9 us without the live re-read and 65.0 us with it, 30.1 us added;
+mean round 32.1 us without and 77.4 us with, 45.2 us added; 1800 rounds each (9 trials of 200, off and on in turn, the
+clock moved a quarter second a round). (B) one round straight after a gear change: median 354.3 us, largest 448.2 us,
+of 9 changes." No log of the window holds the warning `ApplyStartingAttributes` gives when the thrall rewrite runs
+after a thrall's first frame in combat; no test puts a thrall in combat before its commander's figures move.
+
+### Not proved
+
+- Nobody has played it.
+- The cost in play, with more characters in the world than the test's 31: building the shared conditions walks every
+  character, once a second per commander.
+- **The thrall rewrite's warning would log in play until a follow-up lands.** `ApplyStartingAttributes` warns when it
+  runs after a creature's first frame in combat, and the rewrite runs it whenever a thrall that has been in combat sees
+  its commander's level or `minion_health` move -- at every gear change that moves minion health. The rewrite keeps
+  health on purpose, so the warning is a false alarm there. The coordinating session ruled (2026-12-20) that the
+  rewrite should not raise it, as a small change after this one merges, with a test that it does not log for that path
+  and still logs for the others.
+- A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
+  seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
+  that way.
+
+---
+
 ## 2026-12-19 — Tier 2's Cataclysm boss hits 1.44 times as hard as tier 1's, and tier 2's ordinary enemies hit harder by the tier's end, rising by ring as tier 1's do
 
 ### SAID FIRST

@@ -1189,8 +1189,14 @@ bool UCataclysmAbilitySystemComponent::IsStatRemoved(
 			   .RemovedCount > 0;
 }
 
+void UCataclysmAbilitySystemComponent::NoteMinionFiguresMayHaveMoved()
+{
+	++MinionFiguresCount;
+}
+
 float UCataclysmAbilitySystemComponent::MultiplierForStatAgainst(
-	FName Stat, const FGameplayTagContainer& Tags, const AActor* Target, const AActor* AskingMinion) const
+	FName Stat, const FGameplayTagContainer& Tags, const AActor* Target, const AActor* AskingMinion,
+	const FCataclysmStatConditions* SharedConditions) const
 {
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs)
@@ -1205,7 +1211,7 @@ float UCataclysmAbilitySystemComponent::MultiplierForStatAgainst(
 	// target's readings, so every other condition is judged as it is there.
 	FCataclysmStatConditions State = WithEnemiesInReach(
 		Inputs->Modifiers,
-		WithTargetState(Inputs->Modifiers, Target, CurrentConditions()));
+		WithTargetState(Inputs->Modifiers, Target, SharedConditions ? *SharedConditions : CurrentConditions()));
 	// AND HOW FAR THE MINION ASKING STANDS FROM THIS CHARACTER, for Marshal's `minion_within_metres_of_you` (the Death
 	// trees' slice C6d2, 2026-11-25). -1, which refuses, when no minion is named.
 	const AActor* Self = GetAvatarActor();

@@ -1235,6 +1235,12 @@ void ACataclysmPlayerState::RestoreSkillExperience(const TArray<FCataclysmSkillE
 			SkillExperience.FindOrAdd(Entry.SkillRow) = FMath::Max(0.0, Entry.Experience);
 		}
 	}
+	// AND A MINION'S LEVEL FACTOR IS READ AGAIN AT ITS NEXT STEP, every skill's level having been replaced (the
+	// minions-update-live slice, step 3, 2026-12-20).
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->NoteMinionFiguresMayHaveMoved();
+	}
 }
 
 void ACataclysmPlayerState::SetSkillExperience(FName SkillRow, double Experience)
@@ -1244,6 +1250,12 @@ void ACataclysmPlayerState::SetSkillExperience(FName SkillRow, double Experience
 		const TMap<FName, int32> Before = SkillLevelsNow();
 		SkillExperience.FindOrAdd(SkillRow) = FMath::Max(0.0, Experience);
 		RepriceReservesForLevelsGained(Before); // Issue #2802.
+		// AND A MINION'S LEVEL FACTOR IS READ AGAIN AT ITS NEXT STEP, a level lowered as well as one gained (the
+		// minions-update-live slice, step 3, 2026-12-20).
+		if (AbilitySystemComponent)
+		{
+			AbilitySystemComponent->NoteMinionFiguresMayHaveMoved();
+		}
 	}
 }
 
@@ -1262,9 +1274,13 @@ void ACataclysmPlayerState::RepriceReservesForLevelsGained(const TMap<FName, int
 	}
 	// AND THE MANA A HELD AURA RESERVES, AT ONCE, ruled 2026-11-27: "A skill level gained while the aura is on lowers
 	// its reservation at once." Every held aura is asked again; one whose skill did not level answers what it did.
+	// AND EVERY MINION READS ITS SUMMONING SKILL'S LEVEL FACTOR AGAIN AT ITS NEXT STEP (the minions-update-live slice,
+	// step 3, 2026-12-20): only when a level was gained, not at every kill's experience, so a fight does not re-read the
+	// army at every kill.
 	if (bAnyGained && AbilitySystemComponent)
 	{
 		AbilitySystemComponent->RepriceAuraReservations();
+		AbilitySystemComponent->NoteMinionFiguresMayHaveMoved();
 	}
 }
 
