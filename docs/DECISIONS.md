@@ -185,8 +185,12 @@ after a thrall's first frame in combat; no test puts a thrall in combat before i
 - Nobody has played it.
 - The cost in play, with more characters in the world than the test's 31: building the shared conditions walks every
   character, once a second per commander.
-- Whether the thrall rewrite's warning appears in play: it would whenever a thrall that has been in combat sees its
-  commander's level or `minion_health` move.
+- **The thrall rewrite's warning would log in play until a follow-up lands.** `ApplyStartingAttributes` warns when it
+  runs after a creature's first frame in combat, and the rewrite runs it whenever a thrall that has been in combat sees
+  its commander's level or `minion_health` move -- at every gear change that moves minion health. The rewrite keeps
+  health on purpose, so the warning is a false alarm there. The coordinating session ruled (2026-12-20) that the
+  rewrite should not raise it, as a small change after this one merges, with a test that it does not log for that path
+  and still logs for the others.
 - A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
   seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
   that way.
