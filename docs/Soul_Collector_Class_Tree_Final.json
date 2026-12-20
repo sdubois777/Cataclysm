@@ -133,7 +133,7 @@
       "data": {
         "kind": "basic",
         "name": "Between the Dead",
-        "description": "+1% increased Movement Speed per point for 4 seconds after you kill, so you reach the next pack before your Fervour begins to decay.",
+        "description": "+1% increased Movement Speed per point for 4 seconds after you kill.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -243,7 +243,7 @@
       "data": {
         "kind": "basic",
         "name": "Held Close",
-        "description": "+3% increased Crowd Control Resistance per point while you hold 50 or more Fervour. Crowd control stops your kills, and stopped kills let your Fervour decay.",
+        "description": "+3% increased Crowd Control Resistance per point while you hold 50 or more Fervour.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -265,7 +265,7 @@
       "data": {
         "kind": "keystone",
         "name": "Gathered Souls",
-        "description": "Each enemy that dies within 6 metres of you, whoever kills it, gives you a stack of Gathered Souls. Each stack gives 2% increased Attack Speed and 2% increased Movement Speed, up to 10 stacks. Gathered Souls lasts 6 seconds, restarted by each new stack.",
+        "description": "Each enemy that dies within 6 metres of you gives you a stack of Gathered Souls. Each stack gives 2% increased Attack Speed and 2% increased Movement Speed, up to 10 stacks. Gathered Souls lasts 6 seconds, restarted by each new stack.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -661,7 +661,7 @@
       "data": {
         "kind": "basic",
         "name": "Empty Hands",
-        "description": "+2% increased Attack Speed per point while you hold fewer than 20 Fervour, to fill the bar again quickly.",
+        "description": "+2% increased Attack Speed per point while you hold fewer than 20 Fervour.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -771,7 +771,7 @@
       "data": {
         "kind": "basic",
         "name": "Quarry",
-        "description": "+2% increased damage per point against Elite and stronger creatures, which give the most Fervour.",
+        "description": "+2% increased damage per point against Elite and stronger creatures.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1035,7 +1035,7 @@
       "data": {
         "kind": "basic",
         "name": "Drain",
-        "description": "Your Siphon deals damage over time to every enemy in it: 2% of your weapon damage per point each second, as Death damage.",
+        "description": "Your Siphon deals damage over time to every enemy in it: 2% of your weapon damage per point each second.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
