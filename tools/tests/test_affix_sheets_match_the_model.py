@@ -288,4 +288,5 @@ class TestTheCountsThatAreAssertedInUnreal:
         # multiply, and a shield built entirely from gear never came back.
         # 89, not 86. A minion's chance to bleed, burn and necrose landed as
         # three suffixes on 2026-12-06 (the owner: "Yes to the minion affixes").
+        # And ten more minion rows on 2026-12-19, step 1 of the minion defence work.
         assert len(affix_sheet) == model.total_pool_size() > 0

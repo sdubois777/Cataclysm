@@ -2,6 +2,107 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — Ten minion affixes: the eight other ailment chances, life regeneration every ten seconds, and damage taken reduction summed and capped at 50; placed machines regenerate
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `5434e330c`** (development `0ab0f1992` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8032 of 8032 with 0 test saves left behind. Figures at
+  the end of this entry.
+- **A mistake in the window, corrected after it.** Its script restored `game/Data/datatable_asset_sources.json` after
+  the editor step, which had just rebuilt `DT_Affixes` and written its new record there. The record stayed stale and
+  `test_datatable_assets_are_current.py` failed. A second editor run, granted on its own, rewrote the record; the asset
+  it left was byte-identical to the one the Unreal tests ran on (SHA-256 `fdda6420...0d19` before and after).
+- **Two of the ten rows changed shape after they were accepted.** The accepted plan had regeneration at 0.2-1.5% of
+  maximum life a second and damage taken as negative increases, -3 to -16. Neither can be an affix: every affix tier
+  value must be a whole number of at least 1 (issue #2883, the owner's approval of 2026-11-24, enforced by
+  `generate_datatables.py` `_whole_number`), and the game rolls whole numbers only (`UCataclysmItemValues::AffixValue`
+  returns `WholeAtRoll`). A trial on a copy of the workbook showed it. Both became new stats in whole units, ruled by
+  the coordinating session on 2026-12-19, below.
+- **The Torchlight Infinite and Diablo 4 pages refused automated reading** (tlidb.com 403, icy-veins 403, maxroll
+  404), so the genre research below rests on Path of Exile 2 alone, and on summaries of its pages rather than verbatim
+  text.
+- **Nobody has played it.**
+
+**What this is.** The owner made minion gear the priority on 2026-12-19. This is step 1 of three, as the coordinating
+session set it out: affix rows that give minions recovery, damage reduction and the ailments the player's own affixes
+already have. Later steps are not in this change.
+
+**The ten rows** (judgements, accepted by the coordinating session on 2026-12-19; written by
+`tools/apply_minion_defence_affixes_workbook.py` into `docs/All_Things_Cataclysm.xlsx`, generated into
+`game/Data/Affixes.csv`):
+
+| Row | Stat | Position | Slots | T1 | T7 |
+|---|---|---|---|---|---|
+| Flat minion chance to poison / disease / apply void splinter / madden / cripple / weaken / shred / stun | `minion_<ailment>_chance` | suffix | Gloves, Necklace, Relic, Ring, Weapon | 5-7 | 23-25 |
+| Flat minion life regeneration every ten seconds | `minion_health_regen_percent_per_ten_seconds` | suffix | Belt, Boots, Chest, Head, Pants, Ring, Shoulders | 2-3 | 14-15 |
+| Flat minion damage taken reduction | `minion_damage_taken_reduction` | prefix | the same seven | 3-4 | 15-16 |
+
+- The eight chances copy the first three (bleed, burn, necrose, 2026-12-06) exactly. Their stats were already read
+  where a minion's blow lands (`UCataclysmAilments::MinionChancesFor`); only the rows are new. Cripple's and Weaken's
+  magnitude stats get no rows (ruled).
+- **Regeneration** is a per cent of maximum life every ten seconds, so the whole rolls 2-3 up to 14-15 are 0.2-1.5% a
+  second. `UCataclysmNecromancerArmy::Step` adds a tenth of it to Mending Dead's per-second figure. The item line says
+  "Minions regenerate 15% of their life every ten seconds" (the coordinating session's wording).
+- **Damage taken reduction** is positive. Every item's roll sums, the sum is capped at 50
+  (`UCataclysmDamageCalculation::MinionDamageTakenReductionCap`), and a minion's blow taken is multiplied by
+  (1 - capped sum / 100), in `MinionDamageTakenFactor`, so it multiplies with Grave Pact's 30% less and with the
+  increases on `minion_damage_taken` (a judgement). The cap is the coordinating session's ruling: several items each
+  rolling 16 must not stack towards immunity, as the 60% evasion cap stops evasion doing. The item line says "Minions
+  take 16% reduced damage". It is a prefix, so it competes with minion health for the prefix.
+- **The minion stun row states no stun duration** and is exempt, in a set of its own (`MINION_CHANCE_TO_APPLY` in
+  `tools/tests/test_stun_durations_are_stated.py`), for the reason the player's "Chance to stun" row is: chance past
+  100% lengthens the stun, so the row has no number to carry. Ruled by the coordinating session on 2026-12-19 under the
+  consistency rule, since the minion's chance goes through the player's roll. Its own check requires the row to roll
+  `minion_stun_chance` and to lean on the player's exempted row.
+- Name words: the Viper, the Rat, the Shade, the Harpy, the Spider, the Moth, the Mantis, the Boar, the Troll (a
+  judgement; the reduction is a prefix and has none, as minion health has none).
+
+**Placed machines now regenerate.** `UCataclysmNecromancerArmy::Step` left a machine before anything, since the Death
+finish bundle (`9c8ec3549`, 2026-11-26). That commit's decisions entry says only that a placed machine is never a
+*permanent* minion; it holds no ruling on regeneration. Under the owner's rule that a player should not have to test
+for exceptions (2026-12-16), the coordinating session ruled that a machine regenerates: the affix says "minions", and a
+machine already takes the minion damage taken rows. A machine still skips the health step and Master's Edge, which are
+a creature's.
+
+**Research.** Path of Exile 2 (poe2db.tw, the Minion modifiers page, read as summaries): the Siegebreaker belt,
+"Minions Regenerate (1—2)% of maximum Life per second"; the Vile Mending support, 3%; Panther Idol and Left Hand of
+Darkness, "Minions have 20% additional Physical Damage Reduction"; Raven's Flock, a (10—20)% chance to inflict
+Gruelling Madness on hit. Path of Exile 1 (poedb, helmets) showed minion life and block only. The regeneration band
+sits at the PoE2 belt's figure and below its support. The damage reduction is smaller per item than PoE2's 20% because
+it rolls on seven slots and sums. What the research does not settle, and is a judgement: the tier bands, the slots, the
+50 cap, and multiplying rather than adding.
+
+**Guard proofs**, each on `Cataclysm.MinionDefenceAffixes.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| P1, a placed machine regenerates | the army step leaves a machine first again: `IsAMachine(Character)` added to its first return | `APlacedMachineRegeneratesFromTheAffix` |
+| P2, the cap is 50 | `FMath::Clamp(Summed, 0.0f, MinionDamageTakenReductionCap)` clamps to 100 | `TheReductionIsSummedAndCappedAtFifty` |
+| P3, the stat is per ten seconds | the divisor `/ 10.0f` becomes `/ 1.0f` | `AMinionThatIsNotPermanentRegeneratesFromTheAffix`, `APlacedMachineRegeneratesFromTheAffix` |
+
+**Also moved by the new rows.** A helm can take 25 affixes, not 23 (26, not 24, with a War resistance), because the two
+defence rows roll on Head: `CataclysmForgeAffixChangeTests.cpp` and `test_the_forge_adds_and_shifts_affixes.py`, whose
+seeded draws are unchanged. The Unreal count of non-hybrid affix rows is 87, not 77 (`CataclysmItemTests.cpp`). The
+Affixes sheet holds 100 rows (`docs/README.md`).
+
+**Figures.**
+- Python, whole suite before the corrections above: 12922 passed, 4 failed, 11 skipped (JUnit 12937/4/0/11): the asset
+  record, the stat lookup inventory, the stun duration rule and the forge counts. After the corrections, the tests that
+  read the changed files: 4905 passed, 1 failed (the asset record, which waited for the editor), 6 skipped (JUnit
+  4912/1/0/6). After merging development `0ab0f1992`, the tests that read the merged files: 5882 passed, 4 skipped (JUnit
+  5886/0/0/4). After the second editor run, `test_datatable_assets_are_current.py` 18 passed. No whole Python figure
+  was measured after the corrections.
+- Unreal on `5434e330c`: build 109 files compiled; `Cataclysm.MinionDefenceAffixes.` 7 of 7;
+  `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead` 1 of 1; `Cataclysm.ForgeAffixChange.` 6 of 6 (6
+  registered from the Plaguebearer whole run's log); `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel`
+  1 of 1; whole run 8032 of 8032 (8025 derived + 7), test saves 1465 written and deleted, 0 left behind.
+- **Not proved by any one test:** that no other test drawing a seeded item now draws a different affix. The whole run
+  passing is the evidence.
+
+---
+
 ## 2026-12-19 — On an item card, an enchantment's drawback stays beside its benefit when both fit on one line, and otherwise goes on the line below
 
 ### SAID FIRST
