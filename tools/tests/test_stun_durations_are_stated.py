@@ -138,6 +138,21 @@ CHANCE_TO_APPLY = {
     ("Affixes", "Ailment_Chance_to_stun"),
 }
 
+#: A summoner's row granting its MINIONS a chance to stun, as (table, row key), and
+#: the player's chance row whose rule it shares.
+#:
+#: THE SAME REASON AS `CHANCE_TO_APPLY`, added 2026-12-19 with the minion stun
+#: affix. Its stat, `minion_stun_chance`, is rolled where a minion's blow lands
+#: through the roll a player's blow takes (`UCataclysmAilments::MinionChancesFor`),
+#: so chance past 100% lengthens the stun as it does for the player, and the row has
+#: no duration of its own to state. It is a Stat row, not an Ailment row, so it
+#: names no effect in its Ailment column; it is checked through the player's row
+#: instead, which `test_a_chance_row_names_an_effect_whose_definition_states_the_rule`
+#: checks in its turn.
+MINION_CHANCE_TO_APPLY = {
+    ("Affixes", "Stat_Flat_minion_chance_to_stun"): ("Affixes", "Ailment_Chance_to_stun"),
+}
+
 #: What a definition row has to say in place of a duration.
 FROM_THE_SOURCE = re.compile(
     r"stated by whatever applies it|a stated number of seconds",
@@ -340,7 +355,7 @@ def test_everything_that_applies_a_stun_states_how_long():
     DEFINITION ROWS ARE EXEMPT, and only the two named in DEFINITIONS. See the
     comment there for why, and for the test that stops the exemption being a
     hole."""
-    exempt = DEFINITIONS | CHANCE_TO_APPLY
+    exempt = DEFINITIONS | CHANCE_TO_APPLY | set(MINION_CHANCE_TO_APPLY)
     sentences = enchantment_sentences()
     built = {row["Name"]: row for row in rows_of("EnchantmentEffects")}
     nodes = node_sentences()
@@ -646,6 +661,25 @@ def test_a_skill_that_only_grants_immunity_needs_no_duration():
         "test and the IMMUNITY patterns above can go; until then its absence "
         "means the wording changed and the classifier no longer recognises it, "
         "which would make those rows fail the duration rule for no reason.")
+
+
+@pytest.mark.parametrize(("table", "key"), sorted(MINION_CHANCE_TO_APPLY))
+def test_a_minion_chance_row_rolls_the_minion_stun_stat_and_shares_an_exempted_rule(table, key):
+    """What stops MINION_CHANCE_TO_APPLY being a way to say nothing.
+
+    The row must exist, roll `minion_stun_chance`, and lean on a player's chance
+    row that is itself in CHANCE_TO_APPLY, whose own test follows it to the stun
+    definition that carries the duration rule.
+    """
+    row = next((r for r in rows_of(table) if r["Name"] == key), None)
+    assert row is not None, (
+        f"game/Data/{table}.csv has no row {key}, so its exemption should go too.")
+    assert row["Stat"] == "minion_stun_chance", (
+        f"{key} rolls {row['Stat']!r}, not minion_stun_chance, so it is not a minion's "
+        f"chance to stun and the exemption does not describe it.")
+    assert MINION_CHANCE_TO_APPLY[(table, key)] in CHANCE_TO_APPLY, (
+        f"{key} leans on {MINION_CHANCE_TO_APPLY[(table, key)]}, which is not an "
+        f"exempted chance row, so nothing carries the duration rule for it.")
 
 
 @pytest.mark.parametrize(("table", "key"), sorted(CHANCE_TO_APPLY))
