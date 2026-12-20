@@ -53,7 +53,12 @@ coordinating session's instruction.
 
 **Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
 passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
-melee; Soul Grab's three hits are melee and carry `Keyword.CC`.
+melee and none is an area hit (CONTROL); Soul Grab's three hits are melee area hits; and Soul Grab's parsed tag list
+carries `Keyword.CC`. That last is read off the list, not the hit notice, because a notice carries the tags of a blow
+naming no skill only when the blow is named, and a creature ability's hit is not
+(`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The first window, on b4e2fdf63, read it off the notice and
+failed those three checks only; every melee check passed. `Cataclysm.EnemyTags.` holds that every tag in
+`SoulGrabTags` is in the vocabulary.
 
 | Proof | Break | Predicted to fail |
 |---|---|---|
@@ -63,8 +68,9 @@ melee; Soul Grab's three hits are melee and carry `Keyword.CC`.
 ### Not proved
 
 - Nobody has played it.
-- That Soul Grab is now not evaded: the test checks the tags and the melee flag, not an evasion roll. The area rule it
-  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use.
+- That Soul Grab is now not evaded: the test checks that its hit is an area hit, not an evasion roll. The area rule it
+  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use, and `Cataclysm.EnemyTags.` holds it for
+  the Brute's Stomp.
 
 ---
 
