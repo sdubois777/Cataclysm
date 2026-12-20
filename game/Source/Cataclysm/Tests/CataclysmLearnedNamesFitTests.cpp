@@ -498,9 +498,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLearnedNamesFitAffixTest,
  * sets to nothing on that tab, less the inset every scrolling list takes from its bar
  * (`CataclysmCraftingLook::ScrollTextInsetPx`), and less the scroll bar's allowance, `ScrollBarAllowancePx`.
  *
- * WHAT A LINE NEEDS BESIDE ITS NAME. `RightLabel` is never collapsed (`UCataclysmCraftLine::RefreshDisplay`), so its
- * 12 px slot padding is taken on every line, with its text's width: the note on an `Unlearned` line, nothing on a
- * `Tier` line. `TierPips` is laid out on a `Tier` line only: its own 12 px of padding, then the pip boxes and the gaps
+ * WHAT A LINE NEEDS BESIDE ITS NAME. `RightLabel` is collapsed only on an enchantment line whose drawback has been put
+ * on the line below the benefit (`UCataclysmCraftLine::ShowDrawbackBeside`, 2026-12-19), never on an affix's line, so
+ * its 12 px slot padding is taken on every line measured here, with its text's width: the note on an `Unlearned` line,
+ * nothing on a `Tier` line. `TierPips` is laid out on a `Tier` line only: its own 12 px of padding, then the pip boxes and the gaps
  * between them. A collapsed widget takes no room in a horizontal box, padding included. Prints "LEARNED AFFIX FIT".
  */
 bool FCataclysmLearnedNamesFitAffixTest::RunTest(const FString&)

@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — On an item card, an enchantment's drawback stays beside its benefit when both fit on one line, and otherwise goes on the line below
+
+### SAID FIRST
+
+- **The owner's report, 2026-12-19:** on the crafting screen's item card, a long benefit and a long drawback drew over
+  each other.
+- **This is the coordinating session's judgement**, under the owner's rule that the screens match the mocks and that
+  text never overlaps. The approved mocks (2026-12-16) draw the drawback beside the benefit, so that layout is kept
+  wherever it fits.
+- **Compiled and run in Unreal on `22db543a0`**, a narrow run with one guard proof and no whole run. The first build
+  stopped on warning C4458 (a local named `bInitialized` hid `UUserWidget`'s member), fixed by renaming it. Then:
+  - "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.15.cpp";
+  - "Tests: 35 tests performed, 35 succeeded, 0 failed": `Cataclysm.ForgeEnchantmentLine.` 2, `Cataclysm.ForgeScreen.`
+    12, `Cataclysm.ForgeMockMatch.` 12, `Cataclysm.MerchantScreen.` 9; "Test saves: 0 written and deleted, 0 left
+    behind";
+  - measured: the long pair "benefit 568 px, drawback 508 px, row 518 px ... below"; the short pair "benefit 131 px,
+    drawback 96 px, row 518 px: beside";
+  - guard proof, `DrawbackFitsBeside` broken to `<= RowPx + 100000.0f`: "PROVED: with the break in: 2 tests performed,
+    1 succeeded, 1 failed: ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow | restored: 2 tests performed, 2
+    succeeded, 0 failed". The first assertion to fail was the always-run part's "300 px and 280 px, with the 12 px gap,
+    do not fit in a 520 px row".
+  - The whole suite was not run. Derived: 8024 plus these 2, 8026.
+- **Nobody has looked at it on screen.** The tests read the widget's layout; no capture of the card was compared.
+
+### What changes
+
+- **The cause.** An enchantment on the card is one `WBP_CraftLine`. The benefit is in `LeftLabel`, which fills the row
+  and wraps. The drawback is in `RightLabel`, which takes its own width and does not wrap. A long drawback took nearly
+  the whole row, and the wrapped benefit drew over it.
+- **The rule.** The drawback stays beside the benefit when the benefit, a 12 px gap and the drawback, each measured
+  unwrapped in its own font, fit the row's width. Otherwise it goes on its own wrapping line under the benefit, in the
+  drawback's colour, and `RightLabel` is collapsed.
+- **Before the row's width is known**, the drawback starts on the line below, so a line is never drawn with the two
+  texts over each other. It moves beside once the width is known and both fit.
+- **Where it applies.** `UCataclysmCraftLine` is the only widget that draws an enchantment this way. It covers the card
+  on every crafting tab (Forge, Enchanter, Jeweler, Dismantle, Learned) and the merchant's card. Every other kind of
+  line, and an enchantment with no drawback (the Learned tab's list), is unchanged.
+- **`WBP_CraftLine` is not regenerated.** The line under the benefit is a text block the C++ makes in the widget, under
+  the row, so no asset step is needed.
+
+### Not researched
+
+- This is a layout rule for one screen, not a formula or a mechanic, so no genre research was done for it.
+
+### Tests
+
+- `Cataclysm.ForgeEnchantmentLine.`, two tests, in `CataclysmForgeEnchantmentLineTests.cpp`:
+  - `ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow`;
+  - `AShortBenefitAndAShortDrawbackStayOnOneLine`.
+- Each has a part that always runs on stated widths: 300 px and 280 px in a 520 px row go below; 150 px and 120 px stay
+  beside. Each also has a part that measures real enchantment texts in the line's own fonts, for the row an item card
+  gives a line on the Forge tab, 518 px (the 560 px column less 21 px of card padding each side).
+
+---
+
 ## 2026-12-19 — A creature raised to be the Plaguebearer keeps its share of health and shield, and the three rules that raise a creature during a fight go through one function
 
 ### SAID FIRST
