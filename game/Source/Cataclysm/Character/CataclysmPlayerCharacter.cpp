@@ -64,6 +64,7 @@
 #include "Character/CataclysmPlayerClassStats.h"
 #include "Character/CataclysmExperience.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 #include "Empire/CataclysmEmpireRun.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerController.h"
@@ -74,6 +75,7 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
+#include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmEnemyDeath.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -1208,6 +1210,11 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	if (Notice.Target == this)
 	{
 		NoteBlowTakenInTheHitLog(Notice);
+		// AND A CREATURE'S BLOW IS A MOMENT OF COMBAT for the floor's combat summary (`CataclysmCombatSummary`).
+		if (Cast<ACataclysmEnemyCharacter>(Notice.Attacker))
+		{
+			CataclysmCombatSummary::NoteMoment(this);
+		}
 	}
 
 	// AND A BLOW SOMEBODY ELSE STRUCK ON ONE OF THIS CHARACTER'S MINIONS, said as it lands, ticks left out. 2026-12-05:
@@ -1234,6 +1241,12 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	if (!Notice.bDamageOverTime)
 	{
 		SayHitLogLines(TArray<FString>{FCataclysmHitLog::OutgoingLine(Notice)});
+		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`): what the line says
+		// landed and reached health.
+		if (Cast<ACataclysmEnemyCharacter>(Notice.Target))
+		{
+			CataclysmCombatSummary::NoteBlow(this, /*bByMinion=*/false, Notice.Landed, Notice.DealtToHealth);
+		}
 	}
 
 	// ONLY A BLOW THAT CONNECTED: NOT A DAMAGE OVER TIME TICK, AND NOT AN EVADED

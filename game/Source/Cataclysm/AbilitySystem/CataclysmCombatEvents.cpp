@@ -197,6 +197,11 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 			Blow.bIsSpell = Hit.bIsSpell;
 			Blow.bFromBoss = Hit.bFromBoss;
 			Blow.WorldSeconds = World ? World->GetTimeSeconds() : 0.0;
+			// AND WHAT IT TOOK FROM HEALTH, AND WHETHER IT WAS RETURNED FOR A BLOW TAKEN, for the MINION DIED line.
+			// The coordinating session, 2026-12-20: the owner's tier 2 play could not say what killed a minion.
+			Blow.DealtToHealth = Outcome.DealtToHealth;
+			Blow.bRetaliation = Data.EffectSpec.GetSetByCallerMagnitude(
+				FName(UCataclysmSkillEffects::RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 			// AND WHETHER IT IS THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT AN ALLY, so a death it causes raises
 			// none of its striker's rows. Ruled 2026-10-15.
 			Blow.bAreaSkillShareOnAnAlly = UCataclysmAreaShareOnAllies::IsAShare(Data.EffectSpec);
@@ -225,6 +230,12 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 				Blow.bKillingBlowWasCritical = Outcome.bWasCritical;
 			}
 
+			// AND A TICK'S HEALTH IS ADDED TO THE CHARACTER'S RUNNING TOTAL, here because this is the one place every
+			// damage over time tick that reaches health passes. Read by the MINION DIED line, 2026-12-20.
+			if (Hit.bIsDamageOverTime)
+			{
+				Cataclysm->NoteHealthLostToDamageOverTime(Outcome.DealtToHealth);
+			}
 			Cataclysm->RecordLastBlow(MoveTemp(Blow));
 		}
 	}
