@@ -261,12 +261,13 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsResidueTest,
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// K3. The days: the multipliers, then the days off, then rounded; at least one, and none stays none; after the shards.
+// K3. The days: the multipliers, then the days off, then rounded; at least one, and none stays none; the shards last.
 // --------------------------------------------------------------------------------------------------------------------
 /**
  * 10 days times 0.475 (a multiplier of 0.95, then Sovereign's Assembly's 0.5) is 4.75, rounded 5; less 2 days off,
- * 2.75, rounded 3. 1 day less 10 keeps 1; 0 days stay 0; the default leaves 3 at 3. A craft of 6 days with a residue of
- * 250 (2 days of penalty) and 1 Tainted Shard has 5 with the options alone, and 2 days off then make 3. Prints "DAYS".
+ * 2.75, rounded 3. 1 day less 10 keeps 1; 0 days stay 0; the default leaves 3 at 3. A craft of 16 forge days with a
+ * residue of 250 (2 days of penalty) and 1 Tainted Shard: 2 days off make 14, three days of the run, and the shard,
+ * last since 2026-12-20, makes them two (the name, from before, says the shards came first). Prints "DAYS".
  */
 CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsDaysTest,
 	"Cataclysm.ForgeTreeCosts.TheDaysTakeTheMultipliersThenTheDaysOffThenRoundAfterTheShards")
@@ -280,7 +281,7 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsDaysTest,
 	FCataclysmForgeCraftOptions OneShard;
 	OneShard.TaintedShards = 1;
 	const FCataclysmForgeOptionEffect Sharded = UCataclysmForge::OptionsOn(
-		250.0f, 260.0f, 6, 0, OneShard, 0, 1, 1, 1000000, FCataclysmForgePricing(), CostsWith(1.0f, 0.0f, false, 1.0f, 2.0f));
+		250.0f, 260.0f, 16, 0, OneShard, 0, 1, 1, 1000000, FCataclysmForgePricing(), CostsWith(1.0f, 0.0f, false, 1.0f, 2.0f));
 	AddInfo(FString::Printf(TEXT("DAYS: 10 at 0.475 %d, less 2 %d; 1 less 10 %d; 0 %d; default 3 %d; 6 with a shard: %d "
 								 "alone, %d with 2 off (possible %s)"),
 							Multiplied, ThenOff, KeepsOne, NoneStays, Default, Sharded.OptionsDays, Sharded.Days,
@@ -292,8 +293,9 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsDaysTest,
 	TestEqual(TEXT("**a craft of none stays at none**"), NoneStays, 0);
 	TestEqual(TEXT("CONTROL: the default leaves 3"), Default, 3);
 	TestTrue(TEXT("set-up: the shard is possible"), Sharded.bPossible);
-	TestEqual(TEXT("the shard alone: 5 days"), Sharded.OptionsDays, 5);
-	TestEqual(TEXT("**then the tree's 2 days off: 3 forge days, one of the run**"), Sharded.Days, 1);
+	TestEqual(TEXT("the forge days before the tree: 16"), Sharded.OptionsDays, 16);
+	TestEqual(TEXT("**the tree's 2 days off: 14 forge days, three of the run**"), Sharded.DaysBeforeTheShards, 3);
+	TestEqual(TEXT("**then the shard: two**"), Sharded.Days, 2);
 	return true;
 }
 
@@ -555,12 +557,15 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsWordsTest,
 	Both.ResidueAfter = 266.6f;
 	Both.OptionsDays = 15;
 	Both.Days = 1;
+	Both.DaysBeforeTheShards = 1;
 	FCataclysmForgeOptionEffect DaysOnly = Both;
 	DaysOnly.ResidueAfter = 275.0f;
 	DaysOnly.Days = 2;
+	DaysOnly.DaysBeforeTheShards = 2;
 	FCataclysmForgeOptionEffect Nothing = Both;
 	Nothing.ResidueAfter = 275.0f;
 	Nothing.Days = 3;
+	Nothing.DaysBeforeTheShards = 3;
 	AddInfo(FString::Printf(TEXT("WORDS: \"%s\"; \"%s\"; \"%s\""), *UCataclysmForge::CostsText(Both, 250.0f),
 							*UCataclysmForge::CostsText(DaysOnly, 250.0f), *UCataclysmForge::CostsText(Nothing, 250.0f)));
 

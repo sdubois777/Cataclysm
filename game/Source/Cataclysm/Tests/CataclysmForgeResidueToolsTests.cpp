@@ -148,38 +148,44 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeResidueToolsOptionsTest,
 bool FCataclysmForgeResidueToolsOptionsTest::RunTest(const FString&)
 {
 	using namespace CataclysmForgeResidueToolsTest;
-	// AN ADDED SOCKET AT 250 RESIDUE, TIER 1: 15 residue, 3 base days and 2 penalty days, 750 x 6 = 4,500 gold.
+	// A CRAFT AT 250 RESIDUE, TIER 1: 15 residue, 8 base days and 2 penalty days, 10 forge days and two days of the
+	// run (`UCataclysmForge::RunDaysFor`), so one Tainted Shard has a day of the run to remove; 4,500 gold.
 	const auto On = [](const FCataclysmForgeCraftOptions& Options, int32 Stabilizers, int32 Shards, int64 Gold = 1000000)
 	{
-		return UCataclysmForge::OptionsOn(250.0f, 265.0f, 5, 4500, Options, Stabilizers, Shards, 1, Gold);
+		return UCataclysmForge::OptionsOn(250.0f, 265.0f, 10, 4500, Options, Stabilizers, Shards, 1, Gold);
 	};
 	const FCataclysmForgeOptionEffect None = On(OptionsOf(false, 0), 1, 2);
 	TestTrue(TEXT("no option: the plan as it is, no gold, no material"),
-			 None.bPossible && None.ResidueAfter == 265.0f && None.OptionsDays == 5 && None.Days == 1 && None.Gold == 0 && None.Materials.IsEmpty());
+			 None.bPossible && None.ResidueAfter == 265.0f && None.OptionsDays == 10 && None.Days == 2 && None.Gold == 0 && None.Materials.IsEmpty());
 
 	const FCataclysmForgeOptionEffect Halved = On(OptionsOf(true, 0), 1, 0);
 	AddInfo(FString::Printf(TEXT("STABILIZER: residue %.2f, saved %.2f, days %d, gold %lld"), Halved.ResidueAfter,
 							Halved.ResidueSaved, Halved.Days, Halved.Gold));
 	TestEqual(TEXT("a Stabilizer halves the 15 added: 257.5"), Halved.ResidueAfter, 257.5f, 0.001f);
 	TestEqual(TEXT("7.5 saved"), Halved.ResidueSaved, 7.5f, 0.001f);
-	TestEqual(TEXT("the forge days are as they were"), Halved.OptionsDays, 5);
+	TestEqual(TEXT("the days are as they were"), Halved.Days, 2);
 	TestEqual(TEXT("250 x 6 = 1,500 gold"), Halved.Gold, static_cast<int64>(1500));
 	TestTrue(TEXT("one Chaos Stabilizer taken"),
 			 Halved.Materials.Num() == 1 && Halved.Materials[0].Material == Stabilizer && Halved.Materials[0].Count == 1);
 
 	const FCataclysmForgeOptionEffect One = On(OptionsOf(false, 1), 0, 2);
 	const FCataclysmForgeOptionEffect Two = On(OptionsOf(false, 2), 0, 2);
-	TestTrue(TEXT("1 Shard: 4 forge days, not 5, for 1,500 gold"), One.OptionsDays == 4 && One.DaysSaved == 1 && One.Gold == 1500);
-	TestTrue(TEXT("2 Shards: 3 forge days, the base, for 3,000 gold"), Two.OptionsDays == 3 && Two.Gold == 3000);
-	TestTrue(TEXT("2 Tainted Shards taken"),
-			 Two.Materials.Num() == 1 && Two.Materials[0].Material == Shard && Two.Materials[0].Count == 2);
+	TestTrue(TEXT("**1 Shard: 1 day of the run, not 2, for 1,500 gold**"),
+			 One.bPossible && One.DaysBeforeTheShards == 2 && One.Days == 1 && One.DaysSaved == 1 && One.Gold == 1500);
+	TestTrue(TEXT("1 Tainted Shard taken"),
+			 One.Materials.Num() == 1 && One.Materials[0].Material == Shard && One.Materials[0].Count == 1);
+	TestEqual(TEXT("**2 Shards against two days of the run: refused, never below one day**"), Two.Refusal,
+			  FString(TEXT("This craft takes 2 days of the run and cannot take fewer than 1, so at most 1 Tainted Shard can "
+						   "be used.")));
+	TestEqual(TEXT("**a craft at one day of the run refuses a Shard**"),
+			  UCataclysmForge::OptionsOn(250.0f, 265.0f, 5, 4500, OptionsOf(false, 1), 0, 1, 1, 1000000).Refusal,
+			  FString(TEXT("This craft takes 1 day of the run, the fewest a craft can take, so a Tainted Shard has no day "
+						   "to remove.")));
 	const FCataclysmForgeOptionEffect Both = On(OptionsOf(true, 1), 1, 1);
-	TestTrue(TEXT("both: 257.5 in 4 forge days for 3,000 gold, the Stabilizer then the Shard"),
-			 Both.bPossible && Both.ResidueAfter == 257.5f && Both.OptionsDays == 4 && Both.Gold == 3000 && Both.Materials.Num() == 2
+	TestTrue(TEXT("both: 257.5 in 1 day of the run for 3,000 gold, the Stabilizer then the Shard"),
+			 Both.bPossible && Both.ResidueAfter == 257.5f && Both.Days == 1 && Both.Gold == 3000 && Both.Materials.Num() == 2
 				 && Both.Materials[0].Material == Stabilizer && Both.Materials[1].Material == Shard);
 
-	TestEqual(TEXT("3 Shards against 2 penalty days"), On(OptionsOf(false, 3), 0, 3).Refusal,
-			  FString(TEXT("This craft has 2 days of the residue's penalty, so at most 2 Tainted Shards can be used.")));
 	TestEqual(TEXT("a Shard not held"), On(OptionsOf(false, 1), 0, 0).Refusal,
 			  FString(TEXT("1 Tainted Shard is asked for; 0 held.")));
 	TestEqual(TEXT("a Stabilizer not held"), On(OptionsOf(true, 0), 0, 0).Refusal,
@@ -213,8 +219,9 @@ bool FCataclysmForgeResidueToolsOptionsTest::RunTest(const FString&)
 }
 
 // --------------------------------------------------------------------------------------------------------------------
-// FR2. An upgrade with both options on a carried helm at 250 residue: the stones and both options' materials taken,
-// one payment, the residue halved, a penalty day removed.
+// FR2. An upgrade with both options on a carried helm at 750 residue: the stones and both options' materials taken,
+// one payment, the residue halved, a day of the run removed: 3 level days and 7 penalty days are 10 forge days, two
+// days of the run, and the Tainted Shard makes them one (2026-12-20).
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeResidueToolsUpgradeTest,
 	"Cataclysm.ForgeResidueTools.AnUpgradeWithBothOptionsTakesTheirMaterialsAndGoldAndSavesResidueAndADay",
@@ -234,7 +241,7 @@ bool FCataclysmForgeResidueToolsUpgradeTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const int32 Cell = Scene.Bag()->AddItem(Helm(250.0f, 2));
+	const int32 Cell = Scene.Bag()->AddItem(Helm(750.0f, 2));
 	Scene.Bag()->AddMaterial(UCataclysmForge::StoneFor(3), 2);
 	Scene.Bag()->AddMaterial(Stabilizer, 1);
 	Scene.Bag()->AddMaterial(Shard, 1);
@@ -255,11 +262,11 @@ bool FCataclysmForgeResidueToolsUpgradeTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("raised to +3"), After->GearLevel, 3);
-	TestEqual(TEXT("25 residue halved: 250 to 262.5"), After->Residue, 262.5f, 0.001f);
-	TestEqual(TEXT("3 level days and 2 penalty days, less 1: 4 forge days, one day of the run"), Scene.Run->Day(), DayBefore + 1);
-	TestEqual(TEXT("4,500 for the upgrade and 1,500 for each option: 7,500"), GoldBefore - Scene.State->GetOwnGold(),
-			  static_cast<int64>(7500));
-	TestTrue(TEXT("and the craft reports them"), Done.Days == 4 && Done.Gold == 7500);
+	TestEqual(TEXT("25 residue halved: 750 to 762.5"), After->Residue, 762.5f, 0.001f);
+	TestEqual(TEXT("10 forge days, two days of the run, less the Shard's one: 1"), Scene.Run->Day(), DayBefore + 1);
+	TestEqual(TEXT("12,000 for the upgrade and 4,000 for each option: 20,000"), GoldBefore - Scene.State->GetOwnGold(),
+			  static_cast<int64>(20000));
+	TestTrue(TEXT("and the craft reports them"), Done.Days == 1 && Done.Gold == 20000);
 	TestEqual(TEXT("the two stones are used"), Scene.Bag()->CountOfMaterial(UCataclysmForge::StoneFor(3)), 0);
 	TestEqual(TEXT("the Stabilizer is used"), Scene.Bag()->CountOfMaterial(Stabilizer), 0);
 	TestEqual(TEXT("the Shard is used"), Scene.Bag()->CountOfMaterial(Shard), 0);
@@ -443,7 +450,8 @@ bool FCataclysmForgeResidueToolsScreenTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const int32 Cell = Scene.Bag()->AddItem(Helm(250.0f));
+	// AT 750 RESIDUE: an added socket's 3 days and 7 penalty days, two days of the run, so a Tainted Shard has one.
+	const int32 Cell = Scene.Bag()->AddItem(Helm(750.0f));
 	Scene.Bag()->AddMaterial(Core, 1);
 	Scene.Bag()->AddMaterial(Stabilizer, 1);
 	Scene.Bag()->AddMaterial(Shard, 2);
@@ -487,14 +495,14 @@ bool FCataclysmForgeResidueToolsScreenTest::RunTest(const FString&)
 	Screen->ClickSocketActionForTests(AddSocket);
 	AddInfo(FString::Printf(TEXT("SCREEN ASKED: %s"), *Screen->MessageText()));
 	TestTrue(TEXT("the first press says what the options do"),
-			 Screen->MessageText().Contains(TEXT("With a Chaos Stabilizer: residue 250 to 257.5, not 265."))
-				 && Screen->MessageText().Contains(TEXT("With 1 Tainted Shard: 1 day, not 1."))
-				 && Screen->MessageText().EndsWith(TEXT("The options cost 3,000 gold more.")));
+			 Screen->MessageText().Contains(TEXT("With a Chaos Stabilizer: residue 750 to 757.5, not 765."))
+				 && Screen->MessageText().Contains(TEXT("With 1 Tainted Shard: 1 day, not 2."))
+				 && Screen->MessageText().EndsWith(TEXT("The options cost 8,000 gold more.")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->Sockets.Num(), 1);
 	Screen->ClickSocketActionForTests(AddSocket);
 	AddInfo(FString::Printf(TEXT("SCREEN DONE: %s"), *Screen->MessageText()));
 	TestEqual(TEXT("the second press adds the socket"), Scene.Bag()->ItemAt(Cell)->Sockets.Num(), 2);
-	TestEqual(TEXT("with the residue halved"), Scene.Bag()->ItemAt(Cell)->Residue, 257.5f, 0.001f);
+	TestEqual(TEXT("with the residue halved"), Scene.Bag()->ItemAt(Cell)->Residue, 757.5f, 0.001f);
 	TestTrue(TEXT("the Stabilizer and one Shard are used"),
 			 Scene.Bag()->CountOfMaterial(Stabilizer) == 0 && Scene.Bag()->CountOfMaterial(Shard) == 1);
 	TestTrue(TEXT("and the options are held to what is left: no Stabilizer, 1 Shard"),

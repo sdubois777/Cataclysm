@@ -4367,7 +4367,7 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 | Perfect Roll Attempt | Primal Spark | 50 | 5 | Forces the maximum stat roll |
 | Infuse Specific Damage Type | Sovereign Ingot | 50 | 5 | |
 | Change Enchantment Negative | Regret Essence | 100 | 7 | Draws a different drawback at random, never milder than its benefit, with a new number; the benefit and its number are kept. A set's drawback is not changed (issue #47) |
-| Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the accumulated time penalty per shard |
+| Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the run per shard, after the fifth, never below one day; only on a craft whose residue carries a penalty day (2026-12-20) |
 | Reduce CR Gain | Chaos Stabilizer | −50% of the CR of the craft it is used with | 0 | Chosen on a craft's own press, and spent by that craft |
 | CR Cleanse | Purified Essence | −50% of accumulated CR | 1 per 500 CR removed | The resource-heavy safety valve |
 | Combine | None: the two combined | 0 | 0 | Two stones of a level, or two gems of a kind and rarity, make one of the next; gold only, 50 at the lowest rung and doubled for each rung above (issue #2830) |
@@ -4378,6 +4378,8 @@ applied. Every day in the table is a forge day: the run spends a fifth of a craf
 are what makes the Consumption Threshold below avoidable. Accelerate Craft buys
 back time, Chaos Stabilizer halves what the craft it is used with costs in residue, and
 Purified Essence halves what has already accumulated.
+
+**A Tainted Shard removes one day of the run, and never takes a craft below one day.** The coordinating session's ruling of 2026-12-20, under the rule that a mechanic has no exception a player must find by testing: once a craft's forge days became a fifth of themselves, a shard that removed a forge day usually changed nothing, and was spent for nothing. So the shard acts last, on the days of the run, and only a craft whose residue carries a penalty day may take one, as before. A craft at one day of the run refuses it and says it is already at the fewest; more shards than the craft's days above one are refused. In practice a shard turns a craft of two days into one.
 
   
 

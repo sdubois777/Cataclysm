@@ -2,13 +2,14 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93
+## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93; a Tainted Shard removes a day of the run
 
 ### SAID FIRST
 
 - **Not yet compiled or run in Unreal.** The window is registered and waits for its go; this entry gains its figures after it.
 - **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
-- **A Tainted Shard now often saves no day of the run** (below). That is a consequence of the rule, not a ruling on it.
+- **A Tainted Shard now removes one day of the run, last, and never below one day**: the coordinating session's ruling
+  (below), which the owner is told of. In practice a shard turns a two-day craft into one.
 - **Nobody has played it.**
 
 **What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
@@ -46,11 +47,27 @@ outside this game settles the size. It is the owner's choice from a list, fitted
   after `TreeDaysFor`. Every row cost, confirm button, done message and play-loop line already printed those `Days`,
   so they now say days of the run. `OptionsDays` and `DaysBeforeTheTree` stay forge days.
 - The press-again questions and the upgrade detail line printed a plan's own `Days`, before its options; they now print
-  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") and the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
-  1.") compare days of the run on both sides; the play-loop line for the shards says the days of the run they saved.
-- **A Tainted Shard removes one forge day**, so it saves a day of the run only when the craft crosses a band edge (8 to
-  7 forge days, for example). Most crafts below 8 forge days gain nothing from one. The refusal "This craft has N days of
-  the residue's penalty" still counts forge days. Neither is ruled; both are for the owner.
+  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") compares days of the run before the shards
+  (`DaysBeforeTheShards`, new) with `RunDaysFor(OptionsDays)`; the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
+  2.") compares `Days` with `DaysBeforeTheShards`.
+
+**The Tainted Shard, ruled by the coordinating session on 2026-12-20** under the rule that a mechanic has no exception
+a player must find by testing. With a shard removing one FORGE day, it saved a day of the run only when a craft went
+from 8 forge days to 7; most shards would have been spent for nothing, and the screen would have said "With 1 Tainted
+Shard: 1 day, not 1." The ruling, as given:
+
+- A Tainted Shard removes ONE DAY OF THE RUN, after `RunDaysFor`, never below one day. Only a craft whose residue
+  carries a penalty day may take one, as before (`if (Penalty <= 0)` still refuses).
+- A craft at one day of the run refuses a shard: "This craft takes 1 day of the run, the fewest a craft can take, so a
+  Tainted Shard has no day to remove."
+- More shards than the craft's days above one are refused, counted in days of the run: "This craft takes 2 days of the
+  run and cannot take fewer than 1, so at most 1 Tainted Shard can be used." The old refusal, counted in the residue's
+  forge penalty days ("This craft has N days of the residue's penalty"), is gone with its check.
+- `DaysSaved` is days of the run, one a shard, and the play-loop line says it.
+
+**Read as this session read it, not ruled apart:** the cap is the craft's days of the run above one and no longer its
+penalty days, so on a craft of three or more days of the run a second shard can remove a day that came from base days.
+No tier 2 craft of the owner's run reached three days of the run (the most was 11 forge days, two).
 - The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
   record the settings they were measured at.
 

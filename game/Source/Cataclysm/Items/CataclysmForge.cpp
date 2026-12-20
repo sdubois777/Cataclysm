@@ -314,7 +314,8 @@ namespace CataclysmForgeCostsText
 FString UCataclysmForge::CostsText(const FCataclysmForgeOptionEffect& Effect, float ResidueBefore)
 {
 	return CataclysmForgeCostsText::Sentence(ResidueBefore, Effect.ResidueAfter, Effect.OptionsResidueAfter,
-											 Effect.bResidueReset, Effect.Days, RunDaysFor(Effect.OptionsDays));
+											 Effect.bResidueReset, Effect.DaysBeforeTheShards,
+											 RunDaysFor(Effect.OptionsDays));
 }
 
 FString UCataclysmForge::CleanseCostsText(const FCataclysmForgeCleanse& Plan)
@@ -2311,7 +2312,9 @@ FCataclysmForgeOptionEffect UCataclysmForge::OptionsOn(float ResidueBefore, floa
 		Out.Materials.Add({FName(ChaosStabilizerRow), 1});
 	}
 
-	// EACH TAINTED SHARD REMOVES ONE PENALTY DAY, never one of the craft's base days (Q24, G2).
+	// EACH TAINTED SHARD REMOVES ONE DAY OF THE RUN, after `RunDaysFor` below, and never below one day (the coordinating
+	// session's ruling of 2026-12-20, under the consistency rule: a shard is never spent for nothing). Only a craft whose
+	// residue carries a penalty day may take one, as before (Q24, G2).
 	const int32 Shards = FMath::Max(0, Options.TaintedShards);
 	if (Shards > 0)
 	{
@@ -2329,18 +2332,7 @@ FCataclysmForgeOptionEffect UCataclysmForge::OptionsOn(float ResidueBefore, floa
 			Out.Refusal = TEXT("This craft has no day of the residue's penalty for a Tainted Shard to remove.");
 			return Out;
 		}
-		if (Shards * DaysPerTaintedShard > Penalty)
-		{
-			Out.bPossible = false;
-			const int32 Most = Penalty / DaysPerTaintedShard;
-			Out.Refusal = FString::Printf(TEXT("This craft has %d day%s of the residue's penalty, so at most %d Tainted "
-											   "Shard%s can be used."),
-										  Penalty, Penalty == 1 ? TEXT("") : TEXT("s"), Most, Most == 1 ? TEXT("") : TEXT("s"));
-			return Out;
-		}
 		Out.ShardsUsed = Shards;
-		Out.DaysSaved = Shards * DaysPerTaintedShard;
-		Out.Days = Days - Out.DaysSaved;
 		// ITS ROW'S BASE GOLD THROUGH `GoldFor`, ONCE PER SHARD (G1).
 		const int64 GoldBeforeTheShards = Out.Gold;
 		Out.Gold += GoldFor(BaseGoldOf(AccelerateCraftOperationRow, BaseGoldFor(0)), ResidueBefore, DifficultyTier) * Shards;
@@ -2363,6 +2355,30 @@ FCataclysmForgeOptionEffect UCataclysmForge::OptionsOn(float ResidueBefore, floa
 	Out.Days = TreeDaysFor(Out.Days, Costs);
 	// THE RUN'S DAYS, A FIFTH OF THE FORGE DAYS, AT LEAST ONE (the owner's ruling of 2026-12-20, `RunDaysFor`).
 	Out.Days = RunDaysFor(Out.Days);
+	Out.DaysBeforeTheShards = Out.Days;
+
+	// THE TAINTED SHARDS' DAYS OF THE RUN: at most down to one day; a craft at one day takes none.
+	if (Shards > 0)
+	{
+		const int32 Most = FMath::Max(0, Out.Days - 1) / DaysPerTaintedShard;
+		if (Most <= 0)
+		{
+			Out.bPossible = false;
+			Out.Refusal = TEXT("This craft takes 1 day of the run, the fewest a craft can take, so a Tainted Shard has no "
+							   "day to remove.");
+			return Out;
+		}
+		if (Shards > Most)
+		{
+			Out.bPossible = false;
+			Out.Refusal = FString::Printf(TEXT("This craft takes %d days of the run and cannot take fewer than 1, so at most "
+											   "%d Tainted Shard%s can be used."),
+										  Out.Days, Most, Most == 1 ? TEXT("") : TEXT("s"));
+			return Out;
+		}
+		Out.DaysSaved = Shards * DaysPerTaintedShard;
+		Out.Days -= Out.DaysSaved;
+	}
 
 	// THE GOLD, THE CRAFT'S AND THE OPTIONS' TOGETHER.
 	if (Out.Gold > 0 && FMath::Max<int64>(0, GoldHeld) < CraftGold + Out.Gold)
@@ -2391,12 +2407,10 @@ FString UCataclysmForge::OptionsQuestion(const FCataclysmForgeOptionEffect& Effe
 	}
 	if (Effect.ShardsUsed > 0)
 	{
-		// DAYS OF THE RUN, both sides through `RunDaysFor`: the shards take forge days, and a fifth of what they take
-		// can round to no change, which this then says.
-		const int32 WithShards = RunDaysFor(Effect.OptionsDays);
+		// DAYS OF THE RUN on both sides, after the empire tree's day nodes: the shards act last (2026-12-20).
 		Out += FString::Printf(TEXT(" With %d Tainted Shard%s: %d day%s, not %d."), Effect.ShardsUsed,
-							   Effect.ShardsUsed == 1 ? TEXT("") : TEXT("s"), WithShards,
-							   WithShards == 1 ? TEXT("") : TEXT("s"), RunDaysFor(PlanDays));
+							   Effect.ShardsUsed == 1 ? TEXT("") : TEXT("s"), Effect.Days,
+							   Effect.Days == 1 ? TEXT("") : TEXT("s"), Effect.DaysBeforeTheShards);
 	}
 	if (Effect.Gold > 0)
 	{
