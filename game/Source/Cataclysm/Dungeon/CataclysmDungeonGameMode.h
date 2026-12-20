@@ -4493,6 +4493,25 @@ public:
 	 */
 	float FloorClearedAfterSeconds() const { return FloorClearedSeconds; }
 
+	/**
+	 * THE COMBAT SUMMARY'S COUNTS, noted through `CataclysmCombatSummary` and written as one line a floor or wave
+	 * when it is first found cleared, then put back to nothing; put back as well when a floor or wave is placed.
+	 *
+	 * COMBAT SECONDS ARE A JUDGEMENT, this session's of 2026-12-20, accepted by the coordinating session as one: every
+	 * blow the player or its minions dealt a creature, and every creature's blow on the player, is a moment of combat;
+	 * the seconds add each gap between two moments and the gap from the last to the clear, EACH CAPPED AT
+	 * `CombatSummaryGapSeconds`. They are read on the floor's own clock, `FloorSecondsSincePlaced`, which moves a beat at
+	 * a time, so a gap is measured to the beat.
+	 */
+	static constexpr float CombatSummaryGapSeconds = 2.0f;
+	void NoteCombatBlow(bool bByMinion, float Landed, float ToHealth);
+	void NoteCombatMoment();
+	void NoteCreatureHealthLost(float Lost);
+	/** The line, from its figures; separate so a test can read the words. */
+	static FString CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
+									 double LandedByPlayer, double LandedByMinions, double BlowsToHealth,
+									 double HealthLost, bool bWave);
+
 	/** Trial of Endurance, for the panel and tests: its clock, and whether it was cleared in time or ran out. */
 	float TrialOfEnduranceSecondsSoFar() const { return TrialSeconds; }
 	bool TrialOfEnduranceClearedInTime() const { return bTrialClearedInTime; }
@@ -7505,6 +7524,15 @@ private:
 	/** Every floor: seconds since it was placed, and when it was first found cleared (-1 not yet). */
 	float FloorSecondsSincePlaced = 0.0f;
 	float FloorClearedSeconds = -1.0f;
+
+	/** The combat summary's counts this floor or wave: see `CombatSummaryGapSeconds`. -1 for no moment yet. */
+	double CombatLandedByPlayer = 0.0;
+	double CombatLandedByMinions = 0.0;
+	double CombatBlowsToHealth = 0.0;
+	double CombatHealthLost = 0.0;
+	float CombatSeconds = 0.0f;
+	float LastCombatMoment = -1.0f;
+	void ForgetTheCombatSummary();
 
 	/**
 	 * What the rules have written on one creature's all-resistance: its own base, what was last written in its

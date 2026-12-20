@@ -484,8 +484,14 @@ public:
 	 *
 	 * `Caller` NAMES WHO ASKED, for the warning it writes when it runs after the creature's first frame in combat
 	 * (`bEnteredCombat`): it writes every starting figure again, health included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when the owner saw its boss bar refill during a Psychic Nova and the log could not say why.
+	 *
+	 * `bCallerPutsHealthBack` IS TRUE ONLY FOR A CALLER THAT WRITES HEALTH AND SHIELD BACK AFTERWARDS
+	 * (`RewriteCommandedFiguresKeepingHealth`), so no refill reaches play and the warning would be a false alarm. The
+	 * coordinating session's ruling of 2026-12-20: without it a thrall in combat logged it at every gear change that moved
+	 * its commander's minion health.
 	 */
-	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"));
+	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"),
+								 bool bCallerPutsHealthBack = false);
 
 	/**
 	 * Multiplies this creature's maximum health from now on, and fills it. Issue #1715:

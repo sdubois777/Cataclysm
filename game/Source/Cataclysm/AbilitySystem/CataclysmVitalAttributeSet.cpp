@@ -13,6 +13,7 @@
 #include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Player/CataclysmPowerScore.h"
@@ -2804,6 +2805,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					SetHealth(GetHealth());
 				}
 				TakenFromHealth = FMath::Max(0.0f, HealthBeforeTheWrite - GetHealth());
+				// AND A CREATURE'S LOSS, EVERY BLOW AND EVERY TICK, FOR THE FLOOR'S COMBAT SUMMARY
+				// (`CataclysmCombatSummary`, 2026-12-20): the one place a creature's health falls to damage.
+				if (TakenFromHealth > 0.0f && Cast<ACataclysmEnemyCharacter>(CataclysmDefendingBody(*this)))
+				{
+					CataclysmCombatSummary::NoteCreatureHealthLost(this, TakenFromHealth);
+				}
 				NotifyIfHealthReachedZero();
 				NotifyHealthChanged();
 
