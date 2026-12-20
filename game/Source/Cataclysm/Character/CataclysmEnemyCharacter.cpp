@@ -2508,6 +2508,52 @@ void ACataclysmEnemyCharacter::SetCommanderHealthMultiplier(float NewMultiplier)
 	ApplyStartingAttributes(TEXT("SetCommanderHealthMultiplier"));
 }
 
+void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMaxHealth, float NewAttackDamage,
+																   float NewArmour, float NewMultiplier)
+{
+	// NOR OVER A PLAYER'S BUILD, as `ApplyStartingAttributes` refuses for the reason it gives.
+	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
+	{
+		return;
+	}
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+	const bool bHoldsHealth = AbilitySystemComponent->HasAttributeSetForAttribute(Health);
+	const bool bHoldsShield = AbilitySystemComponent->HasAttributeSetForAttribute(Shield);
+	const float HealthBefore = bHoldsHealth ? AbilitySystemComponent->GetNumericAttribute(Health) : 0.0f;
+	const float ShieldBefore = bHoldsShield ? AbilitySystemComponent->GetNumericAttribute(Shield) : 0.0f;
+
+	if (NewMaxHealth > 0.0f)
+	{
+		StartingMaxHealth = NewMaxHealth;
+	}
+	if (NewAttackDamage >= 0.0f)
+	{
+		StartingAttackDamage = NewAttackDamage;
+	}
+	if (NewArmour >= 0.0f)
+	{
+		StartingArmour = NewArmour;
+	}
+	CommanderHealthMultiplier = FMath::Max(0.0f, NewMultiplier);
+	ApplyStartingAttributes(TEXT("RewriteCommandedFiguresKeepingHealth"));
+
+	// AND PUT BACK, because `ApplyStartingAttributes` writes health and shield at their maximums. Held at the new maximum,
+	// which the vital attribute set's clamp would do anyway; written here so the figure does not rest on it.
+	if (bHoldsHealth)
+	{
+		const float Maximum =
+			AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(Health, FMath::Min(HealthBefore, Maximum));
+	}
+	if (bHoldsShield)
+	{
+		const float Maximum =
+			AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(Shield, FMath::Min(ShieldBefore, Maximum));
+	}
+}
+
 void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.

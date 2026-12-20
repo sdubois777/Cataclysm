@@ -572,9 +572,28 @@ public:
 	 * NOTHING RECORDED MEANS ONE. The increases' half is floored at zero, as
 	 * the minion's multiplier always was, so a reduction past -100% deals
 	 * nothing rather than negative damage.
+	 *
+	 * `SharedConditions`, WHEN GIVEN, STANDS IN FOR `CurrentConditions()` with no target: the state the army's live
+	 * re-read builds once for all of one commander's minions (`UCataclysmNecromancerArmy::Step`, the minions-update-live
+	 * slice, step 3, 2026-12-20), since building it walks every character in the world. A target given with it is
+	 * still judged.
 	 */
 	float MultiplierForStatAgainst(FName Stat, const FGameplayTagContainer& Tags,
-								   const AActor* Target, const AActor* AskingMinion = nullptr) const;
+								   const AActor* Target, const AActor* AskingMinion = nullptr,
+								   const FCataclysmStatConditions* SharedConditions = nullptr) const;
+
+	/**
+	 * A count that rises whenever something its minions' live figures are read from may have moved: its stat line
+	 * (`SetStatInputs`: gear, passives, tree nodes, and a level's refresh) and a skill's level
+	 * (`ACataclysmPlayerState`). `UCataclysmNecromancerArmy::Step` re-reads a minion whose last read saw a different
+	 * count, and skips one that saw this one until its once-a-second re-read. The coordinating session's ruling of
+	 * 2026-12-20 (the minions-update-live slice, step 3), after the re-read on every step measured 1,468 microseconds
+	 * added to a step for 30 minions.
+	 */
+	uint32 GetMinionFiguresCount() const { return MinionFiguresCount; }
+
+	/** Raises `GetMinionFiguresCount`. Defined in the .cpp. */
+	void NoteMinionFiguresMayHaveMoved();
 
 	/**
 	 * A figure with only this character's modifiers on `Stat` that NAME
@@ -687,6 +706,8 @@ public:
 	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs)
 	{
 		StatInputs = MoveTemp(Inputs);
+		// AND EVERY MINION OF ITS RE-READS ITS FIGURES AT ITS NEXT STEP (the minions-update-live slice, step 3).
+		NoteMinionFiguresMayHaveMoved();
 		// AND WHETHER ANY ROW ASKS FOR THE INCREASED MAXIMUM HEALTH, so `CurrentConditions` sums it only then. The War
 		// trees' slice E1 (2026-11-27).
 		NoteWhatTheRowsAsk();
@@ -7490,6 +7511,9 @@ protected:
 	 * replicated attribute. A hit is resolved on the authority.
 	 */
 	TMap<FName, FCataclysmStatInputs> StatInputs;
+
+	/** `GetMinionFiguresCount`. One at the start, so a minion whose last read saw none (nought) reads at its first step. */
+	uint32 MinionFiguresCount = 1;
 
 	/**
 	 * A maximum's attribute, plus what the refresh could not fold into it.

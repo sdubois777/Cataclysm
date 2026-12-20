@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -45,18 +46,20 @@
  * the other half of that rule -- that a summoner's GENERAL increases still do
  * not reach a minion -- and the two files have to be read together.
  *
- * DAMAGE IS LIVE AND HEALTH IS FROZEN, which is why the two health cases below
- * are written in opposite orders: one grants the gear before the summoning and
- * one after. Damage is read at every blow, so a gear change shows on the next
- * swing. Health is a pool written once at the summoning, so it does not.
+ * DAMAGE IS READ AT EVERY BLOW AND HEALTH AT THE ARMY'S STEP, which is why the
+ * two health cases below are written in opposite orders: one grants the gear
+ * before the summoning and one after. Damage shows a gear change on the next
+ * swing. Health is a pool, written at the summoning and, since the minion gear
+ * slice's step 3 (2026-12-20), re-read by `UCataclysmNecromancerArmy::Step`
+ * every quarter second; until then it was frozen.
  *
- * THE ASYMMETRY IS THE ONE THE DESIGN ALREADY PREDICTED. The decision of
+ * THAT ASYMMETRY WAS THE ONE THE DESIGN PREDICTED. The decision of
  * 2026-09-13, section "Minions update live rather than snapshotting", records
  * the owner's ruling that minions should update "anytime gear/passives/skills
  * change", calls it "Not built, and not urgent by the same ruling", and says
  * exactly where it bites: "A per-swing read is live by construction, so this
  * constrains health, which is set once at spawn, and not a stat asked for at the
- * moment of a blow." So this is pinned here rather than left to be discovered.
+ * moment of a blow." Step 3 built it; the second case below pins it.
  *
  * EVERY EXPECTED FIGURE IS COMPUTED IN THIS FILE rather than asked of the engine.
  * A test that asks the thing under test for the expected answer agrees with it
@@ -400,34 +403,30 @@ bool FCataclysmMinionGearHealthTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionGearHealthIsSnapshotTest,
-	"Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionGearHealthFollowsLaterGearTest,
+	"Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndFollowsLaterGearAtTheArmyStep",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The snapshot, pinned deliberately rather than left to be discovered.
+ * The snapshot this test pinned is gone, and the test now pins what replaced it.
  *
- * THIS TEST ASSERTS A LIMITATION, NOT A FEATURE, AND SAYS SO. Health is a pool:
- * the maximum is written to an attribute when the minion is made, and nothing
- * re-runs that when equipment or passives change. Damage and attack speed are
- * both read fresh, so this is the one minion figure that does not follow a gear
- * change.
+ * IT USED TO ASSERT A LIMITATION: health was taken once at the summoning and
+ * nothing re-ran that when equipment or passives changed, deferred by the
+ * decision of 2026-09-13, "Minions update live rather than snapshotting". It said
+ * that when the refresh was built it should fail and be replaced. The minion gear
+ * slice's step 3 (2026-12-20) built it: `UCataclysmNecromancerArmy::Step`, which
+ * every follower takes each quarter second, re-reads its maximum health.
  *
- * IT IS DEFERRED BY A RULING RATHER THAN MISSED. The decision of 2026-09-13,
- * section "Minions update live rather than snapshotting", records it as "Not
- * built, and not urgent by the same ruling", and names health as the case a
- * per-swing read does not cover.
- *
- * WHEN THE REFRESH IS BUILT, THIS TEST SHOULD FAIL AND BE REPLACED. That is the
- * point of writing it: a change that starts updating a live minion's health will
- * be told by this test that it has changed something, rather than quietly
- * altering behaviour nobody had recorded.
+ * SO: summoned with the geared figure; the gear comes off and nothing moves until
+ * the step (the CONTROL that the change is the step's); after the step the
+ * maximum is its own figure again. Health follows the player's rule, which
+ * `Cataclysm.MinionsUpdateLive` checks in full.
  *
  * IT CANNOT PASS BY THE FEATURE BEING ABSENT. The first reading is the geared
  * figure from the test above, so a build where minion health never scaled at all
- * fails here before reaching the claim about snapshotting.
+ * fails here first.
  */
-bool FCataclysmMinionGearHealthIsSnapshotTest::RunTest(const FString&)
+bool FCataclysmMinionGearHealthFollowsLaterGearTest::RunTest(const FString&)
 {
 	using namespace CataclysmMinionGearTest;
 
@@ -458,15 +457,18 @@ bool FCataclysmMinionGearHealthIsSnapshotTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THE GEAR COMES OFF, AND THE MINION KEEPS WHAT IT WAS SUMMONED WITH.
+	// THE GEAR COMES OFF. NOTHING MOVES UNTIL THE STEP, AND THEN IT FOLLOWS.
 	{
 		TMap<FName, FCataclysmStatInputs> Nothing;
 		Summoner.AbilitySystem->SetStatInputs(MoveTemp(Nothing));
 	}
 
-	TestEqual(TEXT("and taking the gear off does not change it, because health "
-				   "is taken once at the summoning"),
+	TestEqual(TEXT("CONTROL: taking the gear off changes nothing before the army's step"),
 			  MaxHealthOf(Imp), Summoned, 0.01f);
+
+	UCataclysmNecromancerArmy::Step(Imp, 0.25f);
+	TestEqual(TEXT("and after it the maximum is the minion's own figure again"),
+			  MaxHealthOf(Imp), ItsOwn, 0.05f);
 
 	return true;
 }
