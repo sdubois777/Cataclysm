@@ -44,6 +44,17 @@ the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` are recorded from t
 - The 301 test files that read the workbook, the enchantment tables, the pool, the README or the script lists:
   `1 failed, 6529 passed, 4 skipped in 884.62s`; the one failure is `test_every_csv_still_hashes_to_what_was_recorded`,
   naming exactly the two enchantment tables, which the editor step clears.
+- The Unreal window, under the coordinating session's lock grant of 2026-12-20, at `C:/wb7` (0 LFS pointer files):
+  build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly `DT_EnchantmentEffects` (995
+  rows), `DT_EnchantmentsPositive` (596 rows) and `game/Data/datatable_asset_sources.json`. The first narrow run, of
+  `Cataclysm.WarDeliveryFive.`, `Cataclysm.LastTollAndGravetouch.`, `Cataclysm.SkillEnchantmentRoll.`,
+  `Cataclysm.LearnedEnchantments.`, the stated-range test and `Cataclysm.Data.`: `39 tests performed, 38 succeeded, 1
+  failed`, the one the seeded draws, as registered, with the learned count passing at 554. Pairs 10, 16, 18, 23 and 27
+  were recorded from that run, each its positive only. The second run: `39 tests performed, 39 succeeded, 0 failed`.
+  The whole suite: `8049 tests performed, 8049 succeeded, 0 failed`, `Test saves: 1465 written and deleted, 0 left
+  behind`; the 8049 was derived beforehand (tier 2's measured 8042, #3458's 7, none from #3459 or #3460, none here).
+- The whole Python suite on `7ae9fdd8b`: `13033 passed, 12 skipped in 1450.03s` (JUnit 13045 tests, 0 failures, 0
+  errors, 12 skipped). `ruff check .`: All checks passed.
 
 ---
 
