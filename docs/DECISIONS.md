@@ -13,7 +13,7 @@ Decisions made outside the Google Drive documents, newest first.
 - **Not yet compiled or run in Unreal.** Its figures are added after its test window.
 - **Nobody has played it.**
 
-**What this is.** Reading the owner's tier 2 log for the minion death log (the entry below this one) found two Wraith
+**What this is.** Reading the owner's tier 2 log for the minion death log ([#3466](https://github.com/sdubois777/Cataclysm/pull/3466)) found two Wraith
 blows that passed no tags to `UCataclysmSkillEffects::ApplyHit`, so they were neither melee, ranged nor a spell: Soul
 Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's first target goes through
 the creature's swing and was already melee. The coordinating session ruled under the owner's rule of one ability, one
