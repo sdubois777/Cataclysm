@@ -269,8 +269,8 @@ bool FCataclysmForgeEnchantmentsImprintRuleTest::RunTest(const FString&)
 	TestEqual(TEXT("which needs gear level 4"), Plan.GearLevelNeeded, 4);
 	TestTrue(TEXT("nothing is drawn in a plan"), Plan.Drawn.Positive.IsNone());
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::EnchantmentWorkQuestion(Plan, FString()),
-			  FString(TEXT("Press again to imprint an enchantment: one Aetherial Shard, 2,000 gold, residue 150 to 155, 3 "
-						   "days of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is "
+			  FString(TEXT("Press again to imprint an enchantment: one Aetherial Shard, 2,000 gold, residue 150 to 155, 1 "
+						   "day of the run; the piece becomes Legendary, keeps its four affixes, and the enchantment is "
 						   "drawn at random.")));
 
 	FCataclysmItem Superb = Sword;
@@ -591,7 +591,7 @@ bool FCataclysmForgeEnchantmentsImprintCraftTest::RunTest(const FString&)
 				 && Done.Drawn.PositiveRoll == Expected.PositiveRoll && Done.Drawn.NegativeRoll == Expected.NegativeRoll);
 	TestEqual(TEXT("residue 150 becomes 155"), After->Residue, 155.0f, 0.001f);
 	TestEqual(TEXT("one Aetherial Shard is used"), Scene.Bag()->CountOfMaterial(Shard), 1);
-	TestEqual(TEXT("three days passed"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("three forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("2,000 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(2000));
 
 	// A SECOND IMPRINT WOULD MAKE IT MYTHICAL, WHICH NEEDS +6: refused, and nothing moves.
@@ -641,7 +641,7 @@ bool FCataclysmForgeEnchantmentsChangeRuleTest::RunTest(const FString&)
 	TestEqual(TEXT("the first press's question"),
 			  UCataclysmForge::EnchantmentWorkQuestion(Plan, TEXT("Gain 20% increased health")),
 			  FString(TEXT("Press again to change the drawback of Gain 20% increased health: one Regret Essence, 8,750 "
-						   "gold, residue 200 to 300, 9 days of the run; a different drawback is drawn at random.")));
+						   "gold, residue 200 to 300, 2 days of the run; a different drawback is drawn at random.")));
 
 	TestEqual(TEXT("no enchantment 3"), UCataclysmForge::ChangeNegativeOf(Helm, 2, 1, Positives, 1, 1000000).Refusal,
 			  FString(TEXT("That piece has no enchantment 3.")));
@@ -807,7 +807,7 @@ bool FCataclysmForgeEnchantmentsChangeCraftTest::RunTest(const FString&)
 	TestTrue(TEXT("and the socket"), After->Sockets.Num() == 1 && After->Sockets[0].Gem == OfLife);
 	TestEqual(TEXT("residue 200 becomes 300"), After->Residue, 300.0f, 0.001f);
 	TestEqual(TEXT("the Regret Essence is used"), Scene.Bag()->CountOfMaterial(Essence), 0);
-	TestEqual(TEXT("nine days passed"), Scene.Run->Day(), DayBefore + 9);
+	TestEqual(TEXT("nine forge days: two days of the run passed"), Scene.Run->Day(), DayBefore + 2);
 	TestEqual(TEXT("8,750 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(8750));
 	AddInfo(FString::Printf(TEXT("CHANGED: %s to %s, roll %.3f; day %d to %d"), *NoArmour.ToString(),
 							*Now.Negative.ToString(), Now.NegativeRoll, DayBefore, Scene.Run->Day()));

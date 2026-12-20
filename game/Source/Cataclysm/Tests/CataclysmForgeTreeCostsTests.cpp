@@ -293,7 +293,7 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsDaysTest,
 	TestEqual(TEXT("CONTROL: the default leaves 3"), Default, 3);
 	TestTrue(TEXT("set-up: the shard is possible"), Sharded.bPossible);
 	TestEqual(TEXT("the shard alone: 5 days"), Sharded.OptionsDays, 5);
-	TestEqual(TEXT("**then the tree's 2 days off: 3**"), Sharded.Days, 3);
+	TestEqual(TEXT("**then the tree's 2 days off: 3 forge days, one of the run**"), Sharded.Days, 1);
 	return true;
 }
 
@@ -408,10 +408,12 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsUpgradeTest,
 	TestTrue(TEXT("set-up: both upgrades are done"), Bare.bDone && Tended.bDone);
 	TestTrue(TEXT("set-up: the plan adds residue and takes more than one day"), Tended.PlanAdded > 0.0f && Tended.PlanDays > 1);
 	TestEqual(TEXT("CONTROL: with no node the plan's residue"), Bare.ResidueAfter, 250.0f + Bare.PlanAdded, 0.01f);
-	TestEqual(TEXT("CONTROL: and the plan's days"), Bare.DaysPassed, Bare.PlanDays);
+	TestEqual(TEXT("CONTROL: and the plan's days, as days of the run"), Bare.DaysPassed,
+			  UCataclysmForge::RunDaysFor(Bare.PlanDays));
 	TestEqual(TEXT("**Tool Maintenance: the plan's residue times 0.95 to the 8th**"), Tended.ResidueAfter,
 			  250.0f + Tended.PlanAdded * Factor, 0.01f);
-	TestEqual(TEXT("**Master Craftsman: the plan's days less 10, at least one**"), Tended.DaysPassed, TendedDays);
+	TestEqual(TEXT("**Master Craftsman: the plan's days less 10, at least one**"), Tended.DaysPassed,
+			  UCataclysmForge::RunDaysFor(TendedDays));
 	TestTrue(TEXT("the question says both"), Tended.Words.StartsWith(TEXT(" The empire tree's crafting nodes: residue 250 to "))
 		&& Tended.Words.Contains(FString::Printf(TEXT("%d day%s, not %d"), TendedDays, TendedDays == 1 ? TEXT("") : TEXT("s"),
 												Tended.PlanDays)));
@@ -525,12 +527,13 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsCleanseTest,
 							Bare.Days, Bare.ResidueAfter, Kills, Touched.Days, Touched.ResidueAfter,
 							*UCataclysmForge::CleanseCostsText(Touched)));
 
-	TestEqual(TEXT("CONTROL: no node: 3 days"), Bare.Days, 3);
+	TestEqual(TEXT("CONTROL: no node: 3 forge days"), Bare.DaysBeforeTheTree, 3);
+	TestEqual(TEXT("CONTROL: one day of the run"), Bare.Days, 1);
 	TestEqual(TEXT("CONTROL: and half the residue"), Bare.ResidueAfter, 600.0f, 0.01f);
 	TestEqual(TEXT("**Master Craftsman: 1 day**"), Touched.Days, 1);
 	TestTrue(TEXT("**Master's Touch: residue 0**"), Touched.ResidueAfter == 0.0f && Touched.bResidueReset);
 	TestEqual(TEXT("the cleanse's words say both"), UCataclysmForge::CleanseCostsText(Touched),
-			  FString(TEXT(" Master's Touch and the empire tree's crafting nodes: residue 1200 to 0, not 600; 1 day, not 3.")));
+			  FString(TEXT(" Master's Touch and the empire tree's crafting nodes: residue 1200 to 0, not 600.")));
 	return true;
 }
 
@@ -538,8 +541,9 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsCleanseTest,
 // K8. The words: what the tree changed, after the options' sentences; nothing when nothing changed.
 // --------------------------------------------------------------------------------------------------------------------
 /**
- * An effect whose options alone leave 275 and 5 days and whose tree leaves 266.6 and 1 day says " The empire tree's
- * crafting nodes: residue 250 to 266.6, not 275; 1 day, not 5." Only the days changed, only the days are said. CONTROL:
+ * An effect whose options alone leave 275 and 15 forge days (3 of the run) and whose tree leaves 266.6 and 1 day says
+ * " The empire tree's crafting nodes: residue 250 to 266.6, not 275; 1 day, not 3." Only the days changed, only the
+ * days are said. CONTROL:
  * nothing changed, nothing said. Prints "WORDS".
  */
 CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsWordsTest,
@@ -549,21 +553,21 @@ CATACLYSM_TREE_COSTS_TEST(FCataclysmForgeTreeCostsWordsTest,
 	FCataclysmForgeOptionEffect Both;
 	Both.OptionsResidueAfter = 275.0f;
 	Both.ResidueAfter = 266.6f;
-	Both.OptionsDays = 5;
+	Both.OptionsDays = 15;
 	Both.Days = 1;
 	FCataclysmForgeOptionEffect DaysOnly = Both;
 	DaysOnly.ResidueAfter = 275.0f;
-	DaysOnly.Days = 3;
+	DaysOnly.Days = 2;
 	FCataclysmForgeOptionEffect Nothing = Both;
 	Nothing.ResidueAfter = 275.0f;
-	Nothing.Days = 5;
+	Nothing.Days = 3;
 	AddInfo(FString::Printf(TEXT("WORDS: \"%s\"; \"%s\"; \"%s\""), *UCataclysmForge::CostsText(Both, 250.0f),
 							*UCataclysmForge::CostsText(DaysOnly, 250.0f), *UCataclysmForge::CostsText(Nothing, 250.0f)));
 
 	TestEqual(TEXT("**both said**"), UCataclysmForge::CostsText(Both, 250.0f),
-			  FString(TEXT(" The empire tree's crafting nodes: residue 250 to 266.6, not 275; 1 day, not 5.")));
+			  FString(TEXT(" The empire tree's crafting nodes: residue 250 to 266.6, not 275; 1 day, not 3.")));
 	TestEqual(TEXT("only the days"), UCataclysmForge::CostsText(DaysOnly, 250.0f),
-			  FString(TEXT(" The empire tree's crafting nodes: 3 days, not 5.")));
+			  FString(TEXT(" The empire tree's crafting nodes: 2 days, not 3.")));
 	TestEqual(TEXT("CONTROL: nothing changed, nothing said"), UCataclysmForge::CostsText(Nothing, 250.0f), FString());
 	return true;
 }

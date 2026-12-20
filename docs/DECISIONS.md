@@ -2,6 +2,64 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93
+
+### SAID FIRST
+
+- **Not yet compiled or run in Unreal.** The window is registered and waits for its go; this entry gains its figures after it.
+- **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
+- **A Tainted Shard now often saves no day of the run** (below). That is a consequence of the rule, not a ruling on it.
+- **Nobody has played it.**
+
+**What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
+spent 412 of its days at the forge, word for word: "We should lower the amount of days forge actions cost." A part of a
+day was proposed and rejected, word for word: "you can't increment the days run by less than a whole number value... 8.3
+days means nothing, that's just 8 days". The owner then chose from a list of whole-day rules, word for word: "20% of
+today, min 1 (Recommended)".
+
+**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, less
+the Tainted Shards, then the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
+The days of the run it takes are those times 0.2, **rounded half up by `FMath::RoundToInt`**, and at least one; a craft
+of none takes none (`UCataclysmForge::RunDaysFor`, `UCataclysmForge::ForgeDaysFactor`). Applied last, after the tree,
+as the coordinating session ruled. 0.2 times a whole number never lands on a half, so the rounding direction decides
+nothing today; it is named so a later factor does not change it unseen.
+
+| Forge days | Days of the run |
+|---|---|
+| 0 | 0 |
+| 1 to 7 | 1 |
+| 8 to 12 | 2 |
+| 13 to 17 | 3 |
+
+**The figure, on the owner's own run.** The 75 forge actions of the owner's tier 2 run (days 16 to 514 of the log of
+2026-12-19), each read back from its log line and each reproduced by the forge's day formula, cost 412 forge days; under
+this rule they cost **93** days of the run: 57 actions of 1 to 7 forge days at one day each, and 18 of 8 to 11 at two.
+The same run's walks took 21.5 to 34.2 days each. A whole +0 to +10 upgrade at no residue, 55 forge days, takes 13.
+
+**What the research settles, and what it does not.** Path of Exile, Last Epoch and Diablo charge currency or materials
+for a craft and no game time, to this session's knowledge; that was not searched again for this entry. So nothing
+outside this game settles the size. It is the owner's choice from a list, fitted to the owner's run.
+
+**What it changes in the game.**
+
+- `UCataclysmForge::OptionsOn` and `UCataclysmForge::CleanseOf` give `Days` as days of the run, through `RunDaysFor`
+  after `TreeDaysFor`. Every row cost, confirm button, done message and play-loop line already printed those `Days`,
+  so they now say days of the run. `OptionsDays` and `DaysBeforeTheTree` stay forge days.
+- The press-again questions and the upgrade detail line printed a plan's own `Days`, before its options; they now print
+  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") and the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
+  1.") compare days of the run on both sides; the play-loop line for the shards says the days of the run they saved.
+- **A Tainted Shard removes one forge day**, so it saves a day of the run only when the craft crosses a band edge (8 to
+  7 forge days, for example). Most crafts below 8 forge days gain nothing from one. The refusal "This craft has N days of
+  the residue's penalty" still counts forge days. Neither is ruled; both are for the owner.
+- The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
+  record the settings they were measured at.
+
+**The design.** `docs/Cataclysm_GDD_v2.md`: a paragraph after the one opening "Each level's upgrade takes days equal to
+the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal
+to the tier it reaches" and "The chosen-enchantment craft".
+
+---
+
 ## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
 
 ### SAID FIRST

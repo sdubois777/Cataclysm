@@ -1622,7 +1622,10 @@ ECataclysmForgeResult UCataclysmForgeCraft::DoItemCraft(
 	if (Step.Options.bStabilizerUsed || Step.Options.ShardsUsed > 0)
 	{
 		FCataclysmPlayLoopLog::Say(FCataclysmPlayLoopLog::ForgeOptionsLine(
-			Name, Step.Options.bStabilizerUsed, Step.Options.ShardsUsed, Step.Options.ResidueSaved, Step.Options.DaysSaved,
+			Name, Step.Options.bStabilizerUsed, Step.Options.ShardsUsed, Step.Options.ResidueSaved,
+			// DAYS OF THE RUN THE SHARDS SAVED: their forge days through `RunDaysFor`, which can be none (2026-12-20).
+			UCataclysmForge::RunDaysFor(Step.Options.OptionsDays + Step.Options.DaysSaved)
+				- UCataclysmForge::RunDaysFor(Step.Options.OptionsDays),
 			Step.Options.Gold));
 	}
 	// AND WHAT THE EMPIRE TREE KEPT, only when it kept anything (N4).

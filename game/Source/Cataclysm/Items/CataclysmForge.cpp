@@ -270,6 +270,15 @@ int32 UCataclysmForge::TreeDaysFor(int32 Days, const FCataclysmForgeCosts& Costs
 	return FMath::Max(1, FMath::RoundToInt(Taken));
 }
 
+int32 UCataclysmForge::RunDaysFor(int32 ForgeDays)
+{
+	if (ForgeDays <= 0)
+	{
+		return 0; // A CRAFT OF NO DAY STAYS AT NONE.
+	}
+	return FMath::Max(1, FMath::RoundToInt(static_cast<float>(ForgeDays) * ForgeDaysFactor));
+}
+
 namespace CataclysmForgeCostsText
 {
 	/** A residue as the screen says it, as `OptionsQuestion` does: whole when whole, else to one place. */
@@ -305,14 +314,14 @@ namespace CataclysmForgeCostsText
 FString UCataclysmForge::CostsText(const FCataclysmForgeOptionEffect& Effect, float ResidueBefore)
 {
 	return CataclysmForgeCostsText::Sentence(ResidueBefore, Effect.ResidueAfter, Effect.OptionsResidueAfter,
-											 Effect.bResidueReset, Effect.Days, Effect.OptionsDays);
+											 Effect.bResidueReset, Effect.Days, RunDaysFor(Effect.OptionsDays));
 }
 
 FString UCataclysmForge::CleanseCostsText(const FCataclysmForgeCleanse& Plan)
 {
 	const float Halved = FMath::Max(0.0f, Plan.ResidueBefore) * CleansedResidueShare;
 	return CataclysmForgeCostsText::Sentence(Plan.ResidueBefore, Plan.ResidueAfter, Halved, Plan.bResidueReset, Plan.Days,
-											 Plan.DaysBeforeTheTree);
+											 RunDaysFor(Plan.DaysBeforeTheTree));
 }
 
 bool FCataclysmForgeRolls::TopTenthLands(int32 Seed) const
@@ -774,7 +783,7 @@ FString UCataclysmForge::UpgradeQuestion(const FCataclysmForgeUpgrade& Upgrade)
 	return FString::Printf(TEXT("Press again to upgrade to +%d: two +%d stones, %s, residue %d to %d, %d day%s of the run."),
 						   Upgrade.ToLevel, Upgrade.ToLevel, *ACataclysmDroppedItem::GoldName(Upgrade.Gold),
 						   FMath::RoundToInt(Upgrade.ResidueBefore), FMath::RoundToInt(Upgrade.ResidueAfter),
-						   Upgrade.Days, Upgrade.Days == 1 ? TEXT("") : TEXT("s"));
+						   RunDaysFor(Upgrade.Days), RunDaysFor(Upgrade.Days) == 1 ? TEXT("") : TEXT("s"));
 }
 
 FString UCataclysmForge::ThresholdQuestion(const FString& ItemName, float WornResidueAfter, float Threshold)
@@ -931,8 +940,8 @@ FString UCataclysmForge::SocketingQuestion(const FCataclysmForgeSocketing& Plan)
 										*UCataclysmGems::RarityName(Plan.Rarity));
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bUnsocket)
 	{
 		return FString::Printf(TEXT("Press again to unsocket %s: one Dismantling Dust, %s; the gem goes back to the bag."),
@@ -1132,8 +1141,8 @@ FString UCataclysmForge::SocketWorkQuestion(const FCataclysmForgeSocketWork& Pla
 {
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bAdd)
 	{
 		return FString::Printf(TEXT("Press again to add a socket: one Shattered Core, %s; its type is rolled."), *Cost);
@@ -1306,8 +1315,8 @@ FString UCataclysmForge::AffixWorkQuestion(const FCataclysmForgeAffixWork& Plan)
 {
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	switch (Plan.Craft)
 	{
 	case ECataclysmForgeAffixCraft::PerfectRoll:
@@ -1606,8 +1615,8 @@ FString UCataclysmForge::AffixChangeQuestion(const FCataclysmForgeAffixChange& P
 {
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bShift)
 	{
 		return FString::Printf(TEXT("Press again to shift affix %d, %s, to another stat, keeping tier %d and its roll: one "
@@ -1822,8 +1831,8 @@ FString UCataclysmForge::DamageTypeQuestion(const FCataclysmForgeDamageTypeWork&
 {
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	switch (Plan.Craft)
 	{
 	case ECataclysmForgeDamageTypeCraft::InfuseSpecific:
@@ -2177,8 +2186,8 @@ FString UCataclysmForge::EnchantmentWorkQuestion(const FCataclysmForgeEnchantmen
 {
 	const FString Cost = FString::Printf(TEXT("%s, residue %d to %d, %d day%s of the run"),
 										 *ACataclysmDroppedItem::GoldName(Plan.Gold), FMath::RoundToInt(Plan.ResidueBefore),
-										 FMath::RoundToInt(Plan.ResidueAfter), Plan.Days,
-										 Plan.Days == 1 ? TEXT("") : TEXT("s"));
+										 FMath::RoundToInt(Plan.ResidueAfter), RunDaysFor(Plan.Days),
+										 RunDaysFor(Plan.Days) == 1 ? TEXT("") : TEXT("s"));
 	if (Plan.bImprint && Plan.bChosen)
 	{
 		// THE CHOSEN ENCHANTMENT, named (crafting slice 4, issue #2919); its drawback is drawn.
@@ -2352,6 +2361,8 @@ FCataclysmForgeOptionEffect UCataclysmForge::OptionsOn(float ResidueBefore, floa
 		Out.bResidueReset = true;
 	}
 	Out.Days = TreeDaysFor(Out.Days, Costs);
+	// THE RUN'S DAYS, A FIFTH OF THE FORGE DAYS, AT LEAST ONE (the owner's ruling of 2026-12-20, `RunDaysFor`).
+	Out.Days = RunDaysFor(Out.Days);
 
 	// THE GOLD, THE CRAFT'S AND THE OPTIONS' TOGETHER.
 	if (Out.Gold > 0 && FMath::Max<int64>(0, GoldHeld) < CraftGold + Out.Gold)
@@ -2380,9 +2391,12 @@ FString UCataclysmForge::OptionsQuestion(const FCataclysmForgeOptionEffect& Effe
 	}
 	if (Effect.ShardsUsed > 0)
 	{
+		// DAYS OF THE RUN, both sides through `RunDaysFor`: the shards take forge days, and a fifth of what they take
+		// can round to no change, which this then says.
+		const int32 WithShards = RunDaysFor(Effect.OptionsDays);
 		Out += FString::Printf(TEXT(" With %d Tainted Shard%s: %d day%s, not %d."), Effect.ShardsUsed,
-							   Effect.ShardsUsed == 1 ? TEXT("") : TEXT("s"), Effect.OptionsDays,
-							   Effect.OptionsDays == 1 ? TEXT("") : TEXT("s"), PlanDays);
+							   Effect.ShardsUsed == 1 ? TEXT("") : TEXT("s"), WithShards,
+							   WithShards == 1 ? TEXT("") : TEXT("s"), RunDaysFor(PlanDays));
 	}
 	if (Effect.Gold > 0)
 	{
@@ -2406,6 +2420,8 @@ FCataclysmForgeCleanse UCataclysmForge::CleanseOf(const FCataclysmItem& Item, in
 	// Master's Touch can leave it at 0 and the day nodes take its days, as every forge item craft's (G1, G2).
 	Out.DaysBeforeTheTree = Out.Days;
 	Out.Days = TreeDaysFor(Out.Days, Costs);
+	// THE RUN'S DAYS, A FIFTH OF THE FORGE DAYS, AT LEAST ONE (the owner's ruling of 2026-12-20, `RunDaysFor`).
+	Out.Days = RunDaysFor(Out.Days);
 	if (Costs.bResidueReset)
 	{
 		Out.ResidueAfter = 0.0f;

@@ -942,8 +942,9 @@ namespace CataclysmForgeProgressiveTest
 
 /**
  * THE TAINTED SHARDS ARE THE SAME ONE SETTING ON EVERY TAB, as the Chaos Stabilizer is (the coordinating session's ruling,
- * 2026-12-18: the shared-setting rule covers both residue options). The helm of the Stabilizer tests, at residue 250 so
- * its crafts carry two penalty days (`UCataclysmForge::PenaltyDaysFor`), carried with one Tainted Shard. On the Jeweler's
+ * 2026-12-18: the shared-setting rule covers both residue options). The helm of the Stabilizer tests, at residue 750 so
+ * its crafts carry seven penalty days (`UCataclysmForge::PenaltyDaysFor`), carried with one Tainted Shard: socketing
+ * takes eight forge days, two of the run, and seven with the shard, one of the run (`UCataclysmForge::RunDaysFor`). On the Jeweler's
  * socket view the Shards' row is off; socketing Of Urgency is quoted; one press turns the Shards on there, and the same
  * row's quoted days are then EXACTLY `UCataclysmForge::DaysPerTaintedShard` fewer -- one shard removes one penalty day
  * and never a base day (`UCataclysmForge::OptionsOn`) -- from the same residue. The Forge tab then shows it on. Prints
@@ -969,7 +970,7 @@ bool FCataclysmForgeProgressiveShardsJewelerToForgeTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 	FCataclysmItem Helm = ProgressiveHelm();
-	Helm.Residue = 250.0f;
+	Helm.Residue = 750.0f;
 	FCataclysmSocket& Filled = Helm.Sockets.AddDefaulted_GetRef();
 	Filled.Type = ECataclysmSocketType::Defense;
 	Filled.Gem = FName(TEXT("Gem_Of_Life"));

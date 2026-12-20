@@ -1563,6 +1563,23 @@ public:
 	static int32 TreeDaysFor(int32 Days, const FCataclysmForgeCosts& Costs);
 
 	/**
+	 * THE SHARE OF ITS FORGE DAYS A CRAFT TAKES FROM THE RUN, since the owner's ruling of 2026-12-20. The owner, word for
+	 * word, first: "We should lower the amount of days forge actions cost." Fractions were then rejected: "you can't
+	 * increment the days run by less than a whole number value... 8.3 days means nothing, that's just 8 days". Then
+	 * chosen from a list: "20% of today, min 1 (Recommended)". The owner's tier 2 run made 75 forge actions costing 412
+	 * days; under this rule the same 75 cost 93.
+	 */
+	static constexpr float ForgeDaysFactor = 0.2f;
+
+	/**
+	 * The whole days of the run a craft of `ForgeDays` takes: `ForgeDays` times `ForgeDaysFactor`, rounded half up
+	 * (`FMath::RoundToInt`), and at least one; none when it is none. Applied AFTER `TreeDaysFor`, so every `Days` an
+	 * options effect or a cleanse plan carries is days of the run, and every figure before it (`OptionsDays`,
+	 * `DaysBeforeTheTree`, a plan's `Days` before its options) is forge days. Gold is still priced from the base days.
+	 */
+	static int32 RunDaysFor(int32 ForgeDays);
+
+	/**
 	 * The forge screen's words for what the empire tree's crafting nodes changed in a craft, said after the options'
 	 * sentences: "" when nothing; otherwise " The empire tree's crafting nodes: residue 40 to 49.5, not 55; 3 days, not
 	 * 5." Master's Touch's reset says " Master's Touch: residue 640 to 0, not 690."

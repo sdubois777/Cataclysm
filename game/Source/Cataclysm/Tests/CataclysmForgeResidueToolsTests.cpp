@@ -155,27 +155,27 @@ bool FCataclysmForgeResidueToolsOptionsTest::RunTest(const FString&)
 	};
 	const FCataclysmForgeOptionEffect None = On(OptionsOf(false, 0), 1, 2);
 	TestTrue(TEXT("no option: the plan as it is, no gold, no material"),
-			 None.bPossible && None.ResidueAfter == 265.0f && None.Days == 5 && None.Gold == 0 && None.Materials.IsEmpty());
+			 None.bPossible && None.ResidueAfter == 265.0f && None.OptionsDays == 5 && None.Days == 1 && None.Gold == 0 && None.Materials.IsEmpty());
 
 	const FCataclysmForgeOptionEffect Halved = On(OptionsOf(true, 0), 1, 0);
 	AddInfo(FString::Printf(TEXT("STABILIZER: residue %.2f, saved %.2f, days %d, gold %lld"), Halved.ResidueAfter,
 							Halved.ResidueSaved, Halved.Days, Halved.Gold));
 	TestEqual(TEXT("a Stabilizer halves the 15 added: 257.5"), Halved.ResidueAfter, 257.5f, 0.001f);
 	TestEqual(TEXT("7.5 saved"), Halved.ResidueSaved, 7.5f, 0.001f);
-	TestEqual(TEXT("the days are as they were"), Halved.Days, 5);
+	TestEqual(TEXT("the forge days are as they were"), Halved.OptionsDays, 5);
 	TestEqual(TEXT("250 x 6 = 1,500 gold"), Halved.Gold, static_cast<int64>(1500));
 	TestTrue(TEXT("one Chaos Stabilizer taken"),
 			 Halved.Materials.Num() == 1 && Halved.Materials[0].Material == Stabilizer && Halved.Materials[0].Count == 1);
 
 	const FCataclysmForgeOptionEffect One = On(OptionsOf(false, 1), 0, 2);
 	const FCataclysmForgeOptionEffect Two = On(OptionsOf(false, 2), 0, 2);
-	TestTrue(TEXT("1 Shard: 4 days, not 5, for 1,500 gold"), One.Days == 4 && One.DaysSaved == 1 && One.Gold == 1500);
-	TestTrue(TEXT("2 Shards: 3 days, the base, for 3,000 gold"), Two.Days == 3 && Two.Gold == 3000);
+	TestTrue(TEXT("1 Shard: 4 forge days, not 5, for 1,500 gold"), One.OptionsDays == 4 && One.DaysSaved == 1 && One.Gold == 1500);
+	TestTrue(TEXT("2 Shards: 3 forge days, the base, for 3,000 gold"), Two.OptionsDays == 3 && Two.Gold == 3000);
 	TestTrue(TEXT("2 Tainted Shards taken"),
 			 Two.Materials.Num() == 1 && Two.Materials[0].Material == Shard && Two.Materials[0].Count == 2);
 	const FCataclysmForgeOptionEffect Both = On(OptionsOf(true, 1), 1, 1);
-	TestTrue(TEXT("both: 257.5 in 4 days for 3,000 gold, the Stabilizer then the Shard"),
-			 Both.bPossible && Both.ResidueAfter == 257.5f && Both.Days == 4 && Both.Gold == 3000 && Both.Materials.Num() == 2
+	TestTrue(TEXT("both: 257.5 in 4 forge days for 3,000 gold, the Stabilizer then the Shard"),
+			 Both.bPossible && Both.ResidueAfter == 257.5f && Both.OptionsDays == 4 && Both.Gold == 3000 && Both.Materials.Num() == 2
 				 && Both.Materials[0].Material == Stabilizer && Both.Materials[1].Material == Shard);
 
 	TestEqual(TEXT("3 Shards against 2 penalty days"), On(OptionsOf(false, 3), 0, 3).Refusal,
@@ -256,7 +256,7 @@ bool FCataclysmForgeResidueToolsUpgradeTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("raised to +3"), After->GearLevel, 3);
 	TestEqual(TEXT("25 residue halved: 250 to 262.5"), After->Residue, 262.5f, 0.001f);
-	TestEqual(TEXT("3 level days and 2 penalty days, less 1: 4 days"), Scene.Run->Day(), DayBefore + 4);
+	TestEqual(TEXT("3 level days and 2 penalty days, less 1: 4 forge days, one day of the run"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("4,500 for the upgrade and 1,500 for each option: 7,500"), GoldBefore - Scene.State->GetOwnGold(),
 			  static_cast<int64>(7500));
 	TestTrue(TEXT("and the craft reports them"), Done.Days == 4 && Done.Gold == 7500);
@@ -371,14 +371,15 @@ bool FCataclysmForgeResidueToolsCleanseTest::RunTest(const FString&)
 	const FCataclysmForgeCleanse Plan = UCataclysmForge::CleanseOf(Helm(1200.0f), 1, 1, 1000000);
 	TestTrue(TEXT("a helm at 1,200 residue can be cleansed"), Plan.bPossible && Plan.Material == Essence);
 	TestEqual(TEXT("to 600"), Plan.ResidueAfter, 600.0f, 0.001f);
-	TestEqual(TEXT("in 3 days, one for each 500 or part of it"), Plan.Days, 3);
+	TestEqual(TEXT("in 3 forge days, one for each 500 or part of it"), Plan.DaysBeforeTheTree, 3);
+	TestEqual(TEXT("one day of the run"), Plan.Days, 1);
 	TestEqual(TEXT("250 x (1200 / 50 + 1) = 6,250 gold"), Plan.Gold, static_cast<int64>(6250));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::CleanseQuestion(Plan),
-			  FString(TEXT("Press again to cleanse half the residue: one Purified Essence, 6,250 gold, residue 1200 to 600, 3 "
-						   "days of the run.")));
-	TestEqual(TEXT("500 residue: 1 day"), UCataclysmForge::CleanseOf(Helm(500.0f), 1, 1, 1000000).Days, 1);
-	TestEqual(TEXT("1,001 residue: 3 days"), UCataclysmForge::CleanseOf(Helm(1001.0f), 1, 1, 1000000).Days, 3);
-	TestEqual(TEXT("10 residue: at least 1 day"), UCataclysmForge::CleanseOf(Helm(10.0f), 1, 1, 1000000).Days, 1);
+			  FString(TEXT("Press again to cleanse half the residue: one Purified Essence, 6,250 gold, residue 1200 to 600, 1 "
+						   "day of the run.")));
+	TestEqual(TEXT("500 residue: 1 day"), UCataclysmForge::CleanseOf(Helm(500.0f), 1, 1, 1000000).DaysBeforeTheTree, 1);
+	TestEqual(TEXT("1,001 residue: 3 days"), UCataclysmForge::CleanseOf(Helm(1001.0f), 1, 1, 1000000).DaysBeforeTheTree, 3);
+	TestEqual(TEXT("10 residue: at least 1 day"), UCataclysmForge::CleanseOf(Helm(10.0f), 1, 1, 1000000).DaysBeforeTheTree, 1);
 	TestEqual(TEXT("no residue"), UCataclysmForge::CleanseOf(Helm(0.0f), 1, 1, 1000000).Refusal,
 			  FString(TEXT("That piece carries no residue.")));
 	TestEqual(TEXT("no Purified Essence"), UCataclysmForge::CleanseOf(Helm(1200.0f), 0, 1, 1000000).Refusal,
@@ -413,7 +414,7 @@ bool FCataclysmForgeResidueToolsCleanseTest::RunTest(const FString&)
 	TestEqual(TEXT("the cleanse is done without a threshold question"), static_cast<int32>(Result),
 			  static_cast<int32>(ECataclysmForgeResult::Done));
 	TestEqual(TEXT("the worn helm carries 600"), Scene.Worn()->EquippedAt(Head)->Residue, 600.0f, 0.001f);
-	TestEqual(TEXT("3 days passed"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("3 forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("the Purified Essence is used"), Scene.Bag()->CountOfMaterial(Essence), 0);
 	TestTrue(TEXT("and the character is still marked: only killing the double clears it"),
 			 Scene.State->IsMarkedByConsumption());
@@ -487,7 +488,7 @@ bool FCataclysmForgeResidueToolsScreenTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("SCREEN ASKED: %s"), *Screen->MessageText()));
 	TestTrue(TEXT("the first press says what the options do"),
 			 Screen->MessageText().Contains(TEXT("With a Chaos Stabilizer: residue 250 to 257.5, not 265."))
-				 && Screen->MessageText().Contains(TEXT("With 1 Tainted Shard: 4 days, not 5."))
+				 && Screen->MessageText().Contains(TEXT("With 1 Tainted Shard: 1 day, not 1."))
 				 && Screen->MessageText().EndsWith(TEXT("The options cost 3,000 gold more.")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->Sockets.Num(), 1);
 	Screen->ClickSocketActionForTests(AddSocket);
