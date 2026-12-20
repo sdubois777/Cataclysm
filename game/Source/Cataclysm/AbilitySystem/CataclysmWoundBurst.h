@@ -70,6 +70,26 @@ public:
 	static int32 BurstFromDying(AActor* Dying);
 
 	/**
+	 * GRAVETOUCH'S SKILL ENCHANTMENT, DTH-FST-H-1 (the Death delivery batch 5, accepted by the coordinating session
+	 * 2026-12-19): "Gravetouch's burst opens the same wound on every enemy it hits, so one burst can set off the next".
+	 * Above nought, read with the bursting skill's own tags from its caster, `BurstFromDying` lays the skill's wound on
+	 * each enemy its burst strikes, BEFORE the burst's damage, so an enemy the burst kills dies with the wound and bursts
+	 * in turn.
+	 *
+	 * THE WOUND IS THE SKILL'S OWN, as the caster would lay it at that moment (ruled 2026-12-19): the `Ailment` its rows
+	 * name now, at their magnitude and chance, in the caster's name and naming the skill, so `WoundThatBursts` finds it.
+	 * The rules a hit's stated ailment meets are met: a bleed needs health to reach (`BlowCanCarryABleed`), and a holder
+	 * of "Non-critical hits cannot inflict ailments" lays none, since a burst is never a critical strike.
+	 *
+	 * EACH ENEMY BURSTS AT MOST ONCE A CHAIN, so a chain over a pack always ends: a creature dies once, and
+	 * `UCataclysmSkillEffects::MarkDead` refuses a death already being marked (issue #2871).
+	 */
+	static const TCHAR* BurstOpensTheWoundStat;
+
+	/** Whether `Skill`'s caster carries `BurstOpensTheWoundStat` for it. */
+	static bool OpensTheWound(const UCataclysmSkillTemplate* Skill);
+
+	/**
 	 * THE WAR WEAPON SKILLS' SLICE WS4c (issue #2972, the WS4 plan's P9): a creature A SKILL'S OWN BLOW kills explodes in
 	 * gore, when that skill's row states `OnDeath=Gore` beside `OnDeathAilment`, its magnitude and `OnDeathRange`: the
 	 * named ailment is laid at the magnitude on every enemy of the caster within the range of where it fell, and answers
