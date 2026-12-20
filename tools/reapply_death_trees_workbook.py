@@ -1046,6 +1046,52 @@ NODES = tuple(
     if node.option == 0 and node.key in _EDITED else node
     for node in NODES)
 
+#: THE SOUL COLLECTOR TREE'S SLICE 3 (2026-12-20): THE STRICT FERVOUR CONDITION AND THE SECOND VOW. Three capstone
+#: options take the owner's file of 2026-12-19, with the names the owner approved ("Second Wind -> Death's Focus; Death's
+#: Focus -> Unspent"). Each holds its rows on development `3ee949a78` as `before`, so a workbook holding them is
+#: rewritten in place and anything else is refused.
+#:
+#: - The Second Vow's option 1, DEATH'S FOCUS (was Second Wind's full-bar refills): "While above 100 Fervour, you have
+#:   100% crit chance and +200% crit multi". `class_resource_points_above` is strictly above, as the owner ruled.
+#:   `crit_multiplier` flat 1 is "+1% critical strike multiplier" (Thrill of the Hunt's row), so +200% is 200.
+#: - The Second Vow's option 3, UNSPENT (was Death's Focus's +1% crit chance per 20 Fervour held): "When you spend
+#:   Fervour there is a 15% chance to regain the full amount", read by `NoteFervourSpent`.
+#: - The Final Vow's option 1, WEARER OF THE DEAD: its five worn rows unchanged, and the gate "While above 100 Fervour",
+#:   read by `HoldsTheFervourToWearModifiers` at the kill.
+SOUL_COLLECTOR_SECOND_VOW: tuple[Node, ...] = (
+    Node(SC + "capstone_50", "Death's Focus",
+         (R("crit_chance", "flat", 100, cond="class_resource_points_above", cond_value=100),
+          R("crit_multiplier", "flat", 200, cond="class_resource_points_above", cond_value=100)),
+         option=1,
+         before=((A("health", 100, event="resource_full", fraction_of="maximum", trigger_cooldown=60),
+                  A("mana", 100, event="resource_full", fraction_of="maximum", trigger_cooldown=60)),)),
+    Node(SC + "capstone_50", "Unspent",
+         (R("fervour_spent_regained_chance_percent", "flat", 15),),
+         option=3,
+         before=((R("crit_chance", "flat", 1, scale=HELD, step=20),),)),
+    Node(SC + "capstone_200", "Wearer of the Dead",
+         (R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
+          R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
+          R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
+          R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+          R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5),
+          R("wear_modifiers_above_fervour_points", "flat", 100)),
+         option=1,
+         before=((R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
+                  R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
+                  R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
+                  R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+                  R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5)),)),
+)
+
+#: FOLDED BY NODE AND OPTION, since these are capstone options and the folds above replace option 0 only.
+_SECOND_VOW = {(node.key, node.option): node for node in SOUL_COLLECTOR_SECOND_VOW}
+NODES = tuple(
+    Node(node.key, _SECOND_VOW[(node.key, node.option)].label, _SECOND_VOW[(node.key, node.option)].rows,
+         node.option, before=_SECOND_VOW[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SECOND_VOW else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

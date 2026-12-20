@@ -2,6 +2,76 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal.** The workbook rows are written by
+  `tools/reapply_soul_collector_second_vow_workbook.py` once the rows batch 11 branch has merged, as the coordinating
+  session ruled; until then the script has run only on a copy, where it wrote 9 changes and read them back.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), with the names the owner
+approved: "Second Wind -> Death's Focus; Death's Focus -> Unspent". And the owner's answer that "over 100" is meant
+strictly.
+
+| Node, option | Before | After |
+|---|---|---|
+| The Second Vow (`SoulCollector_capstone_50`), option 1 | Second Wind: a full bar refills health and mana, once every 60 seconds | **Death's Focus**: "While above 100 Fervour, you have 100% crit chance and +200% crit multi." `crit_chance` flat 100 and `crit_multiplier` flat 200, each under `class_resource_points_above` 100 |
+| The Second Vow, option 3 | Death's Focus: +1% critical strike chance per 20 Fervour held | **Unspent**: "When you spend Fervour there is a 15% chance to regain the full amount." `fervour_spent_regained_chance_percent` flat 15 |
+| The Final Vow (`SoulCollector_capstone_200`), option 1 | Wearer of the Dead with no Fervour gate | **The same, gated**: "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds." `wear_modifiers_above_fervour_points` flat 100 |
+
+- **A NEW CONDITION, `class_resource_points_above`**: more Fervour counted as held than its figure, strictly. The third
+  of the set with `class_resource_points_at_least` and `class_resource_points_below`, reading the same Fervour counted
+  as held (Chained Souls' share included); an unknown reading, every enemy's, refuses.
+- **`crit_multiplier` flat 1 is "+1% critical strike multiplier"**, as Thrill of the Hunt's row writes it, so "+200%"
+  is 200.
+- **Unspent is C++, not a pool action.** A class resource pool action pays only a flat figure, so it cannot pay "the
+  full amount", and an action on `fervour_spent` would also fire on Bound Offering's reserve share. The stat is read in
+  `UCataclysmAbilitySystemComponent::NoteFervourSpent`, beside Cinders Kept.
+- **Wearer of the Dead's 100 is a row**, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`
+  when `UCataclysmFervour::WearTheModifiersOf` is asked at a kill, so the figure is in the data and not in C++.
+- **Second Wind's full-bar event stays.** Seven other passive rows and two enchantment rows use `resource_full`.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unspent pays at once**, not after Cinders Kept's 4 seconds; the sentence names no delay.
+- **Unspent is not multiplied by Fervour generation**, as Cinders Kept's return is not; both are paid through
+  `UCataclysmFervour::RaisePool`, the helper every gain takes.
+- **Unspent regains only Fervour taken from the pool.** Bound Offering's reserve share is counted as spent and nothing
+  was taken, as ruled for Cinders Kept on 2026-11-25.
+- **A spend Unspent regains returns nothing through Cinders Kept.** It cost nothing, so nothing is left to return;
+  otherwise, with Cinders Kept at its full 30%, a regained spend would give back 130% and spending would gain Fervour.
+- **Wearer of the Dead's gate is on the kill.** A modifier already worn keeps its 20 seconds if the Fervour then
+  falls to 100 or below.
+- **"fervour" is written "Fervour" in Unspent's sentence**, as every other sentence writes it.
+
+**"ABOVE N FERVOUR" MEANS STRICTLY ABOVE EVERYWHERE** (the coordinating session, 2026-12-20, applying the owner's
+rule of one phrase, one meaning). Three Bulwark nodes said "above N Fervour" and were read as AT LEAST N, a judgement
+recorded with the War riders before a strict condition existed. They move to `class_resource_points_above` at the
+same figure; only the Condition cell of their rows changes:
+
+| Node | Sentence | Was read as | Rows |
+|---|---|---|---|
+| Steeled Resolve (`Bulwark_basic_trunk_009`) | "While above 50 Fervour, gain +3% damage reduction per point. This bonus drains 5 Fervour per second..." | at least 50 | its damage reduction and its drain; the drain's cut from six points has no condition and is unchanged |
+| Iron Will (`Bulwark_basic_ic_resolve_001`) | "While above 75 Fervour, blocked attacks automatically negate all damage from that hit..." | at least 75 | all three |
+| Unbroken (`Bulwark_keystone_trunk_001`) | "You cannot be stunned while above 50 Fervour." | at least 50 | its one |
+
+The scripts that wrote them name the strict condition since: `tools/reapply_war_riders_workbook.py`,
+`tools/reapply_war_fervour_spends_workbook.py` and `tools/reapply_war_trees_data_rows_workbook.py`. Carnage's "while
+above 75 Fervour" was already strictly above, in code. Every other node on the inclusive condition says "or more" or
+"at least", which matches it, and is unchanged.
+
+**THE ENCHANTMENTS WERE SWEPT FOR THE SAME WORDS AND NOTHING NEEDS MOVING.** No enchantment effect row uses
+`class_resource_points_at_least` or `class_resource_points_below`, and no enchantment sentence says "above N Fervour"
+(27 sentences name Fervour). The enchantments' "above 75% Fervour" is `class_resource_above`, a share of the bar, which
+already compares strictly (issue #1981).
+
+**TESTS.** `Cataclysm.SecondVow.`, nine tests: the condition at exactly 100 against 100.5; Death's Focus's real rows
+at 100 against 100.5; Unspent with the roll pinned at 14 and at 15; a regained spend leaving the pool where it was
+before the spend, with Cinders Kept at its real six points, and nothing waiting to return; the reserve share never
+regained; Wearer of the Dead at exactly 100 against 100.5, and what is worn outlasting the Fervour; and one test for
+each Bulwark node on its real rows -- Steeled Resolve at 50 against 50.5, Iron Will at 75 against 75.5, Unbroken at 50
+against 50.5.
+
 ## 2026-12-19 — The Soul Collector tree's sentences and one position as the owner edited them: six sentences lose a clause, and Gathered Souls moves (the owner's edit of the tree, slice 1)
 
 **SAID FIRST.**

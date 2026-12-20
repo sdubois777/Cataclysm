@@ -1279,16 +1279,16 @@
         "isDecision": true,
         "options": [
           {
-            "name": "Second Wind",
-            "description": "Reaching a full bar refills your health and mana, once every 60 seconds."
+            "name": "Death's Focus",
+            "description": "While above 100 Fervour, you have 100% crit chance and +200% crit multi."
           },
           {
             "name": "Spirit Volley",
             "description": "Each Fervour you gain from a kill flies to you as a spirit that strikes the nearest enemy on its way for 30% of weapon damage. Kills make spirits, spirits make kills."
           },
           {
-            "name": "Death's Focus",
-            "description": "+1% critical strike chance for every 20 Fervour held."
+            "name": "Unspent",
+            "description": "When you spend Fervour there is a 15% chance to regain the full amount."
           }
         ],
         "selectedOption": null,
@@ -1358,7 +1358,7 @@
         "options": [
           {
             "name": "Wearer of the Dead",
-            "description": "Killing an Elite or stronger creature gives you its modifiers for 20 seconds."
+            "description": "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds."
           },
           {
             "name": "The Ferryman",

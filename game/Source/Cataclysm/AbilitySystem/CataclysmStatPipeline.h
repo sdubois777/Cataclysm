@@ -2352,6 +2352,19 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	GadgetReprievedBelowFullHealth
 		UMETA(DisplayName = "Gadget Reprieved Below Full Health"),
+
+	/**
+	 * More than `ConditionValue` points of the class resource are held: the Soul Collector's Death's Focus, "While above
+	 * 100 Fervour, you have 100% crit chance and +200% crit multi", and Wearer of the Dead's gate. The Soul Collector
+	 * tree's slice 3 (2026-12-20); the owner's answer of 2026-12-19: "over 100" is meant strictly.
+	 *
+	 * STRICTLY ABOVE, the third of the set with `ClassResourcePointsAtLeast` (`>=`) and `ClassResourcePointsBelow` (`<`):
+	 * at exactly 100 this refuses and `ClassResourcePointsAtLeast` 100 holds. Fervour is a float, so "at least 101" is
+	 * not the same question. READS THE FERVOUR COUNTED AS HELD (`UCataclysmStatPipeline::FervourHeldCounted`), as its two
+	 * siblings do. AN UNKNOWN READING (-1, every enemy) REFUSES. Appended, so no other condition's value moves.
+	 */
+	ClassResourcePointsAbove
+		UMETA(DisplayName = "Class Resource Points Above"),
 };
 
 /**
