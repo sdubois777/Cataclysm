@@ -303,7 +303,8 @@ struct FCataclysmForgeOptionEffect
 	float ResidueAfter = 0.0f;
 	int32 Days = 0;
 
-	/** What the options saved: the residue not added, and the days not spent. */
+	/** What the options saved: the residue not added, and the days of the run not spent (one for each Tainted Shard,
+	 *  since 2026-12-20). */
 	float ResidueSaved = 0.0f;
 	int32 DaysSaved = 0;
 
@@ -313,9 +314,14 @@ struct FCataclysmForgeOptionEffect
 
 	/** The residue after and the days with the options alone, before the empire tree's crafting nodes (#2741's
 	 *  crafting group, slices C1 and C2): what the options' sentences say. Equal to `ResidueAfter` and `Days` when no
-	 *  node applies. */
+	 *  node applies. SINCE 2026-12-20 `OptionsDays` is FORGE days and before the Tainted Shards, which take days of the
+	 *  run after `RunDaysFor`. */
 	float OptionsResidueAfter = 0.0f;
 	int32 OptionsDays = 0;
+
+	/** The days of the run after the empire tree's day nodes and `RunDaysFor`, before the Tainted Shards: what the
+	 *  tree's sentence ends at and the shards' sentence starts from. Equal to `Days` with no shard. */
+	int32 DaysBeforeTheShards = 0;
 
 	/** Master's Touch's draw landed: the residue after the craft is 0. */
 	bool bResidueReset = false;
@@ -1563,6 +1569,23 @@ public:
 	static int32 TreeDaysFor(int32 Days, const FCataclysmForgeCosts& Costs);
 
 	/**
+	 * THE SHARE OF ITS FORGE DAYS A CRAFT TAKES FROM THE RUN, since the owner's ruling of 2026-12-20. The owner, word for
+	 * word, first: "We should lower the amount of days forge actions cost." Fractions were then rejected: "you can't
+	 * increment the days run by less than a whole number value... 8.3 days means nothing, that's just 8 days". Then
+	 * chosen from a list: "20% of today, min 1 (Recommended)". The owner's tier 2 run made 75 forge actions costing 412
+	 * days; under this rule the same 75 cost 93.
+	 */
+	static constexpr float ForgeDaysFactor = 0.2f;
+
+	/**
+	 * The whole days of the run a craft of `ForgeDays` takes: `ForgeDays` times `ForgeDaysFactor`, rounded half up
+	 * (`FMath::RoundToInt`), and at least one; none when it is none. Applied AFTER `TreeDaysFor`, so every `Days` an
+	 * options effect or a cleanse plan carries is days of the run, and every figure before it (`OptionsDays`,
+	 * `DaysBeforeTheTree`, a plan's `Days` before its options) is forge days. Gold is still priced from the base days.
+	 */
+	static int32 RunDaysFor(int32 ForgeDays);
+
+	/**
 	 * The forge screen's words for what the empire tree's crafting nodes changed in a craft, said after the options'
 	 * sentences: "" when nothing; otherwise " The empire tree's crafting nodes: residue 40 to 49.5, not 55; 3 days, not
 	 * 5." Master's Touch's reset says " Master's Touch: residue 640 to 0, not 690."
@@ -1689,7 +1712,8 @@ public:
 	/** The share of a craft's residue a Chaos Stabilizer lets through: "-50% CR gain". */
 	static constexpr float StabilizedResidueShare = 0.5f;
 
-	/** The days one Tainted Shard removes: "-1 Day per stack". */
+	/** The days one Tainted Shard removes: "-1 Day per stack". Days of the run since 2026-12-20, taken after
+	 *  `RunDaysFor` and never below one day (`OptionsOn`). */
 	static constexpr int32 DaysPerTaintedShard = 1;
 
 	/** The share of an item's residue a cleanse leaves: "-50% CR". */
@@ -1698,7 +1722,8 @@ public:
 	/** The residue each day of a cleanse takes: "1 day per 500 CR". */
 	static constexpr float ResiduePerCleanseDay = 500.0f;
 
-	/** The residue's time penalty in days at a residue: `CR / 100`, rounded down. What the Tainted Shards can remove. */
+	/** The residue's time penalty in forge days at a residue: `CR / 100`, rounded down. A craft with none of it cannot
+	 *  take a Tainted Shard. */
 	static int32 PenaltyDaysFor(float Residue);
 
 	/**

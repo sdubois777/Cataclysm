@@ -105,8 +105,11 @@ HEALTH_MULTIPLIERS = (0.23, 0.38, 0.42, 0.46, 0.45, 0.51, 0.49, 0.46)
 #: tier 2's damage scale fell from 0.314 to 0.0208: the same rule, as dangerous as the Boss on the same floor. Tier 2's
 #: health multiplier stays 0.38 (0.3761), since tier 2's health factor did not move. AND 0.07 TO 0.05 LATER THAT DAY
 #: (0.0497), when tier 2's Outpost scale fell to 0.0157 as tier 2 began to rise by ring; `damage_multiplier` then gives
-#: tier 2 tier 1's four figures.
-DAMAGE_MULTIPLIERS = (0.05, 0.05, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43)
+#: tier 2 tier 1's four figures. AND 0.05 TO 0.58 ON 2026-12-20 (0.5833), when tier 2's ordinary damage rose 11.7 times,
+#: the owner's "Flat 11.7x now". The rule ties the Stalker to the Boss rung on an ordinary floor, which rises with the
+#: ordinary scale, and not to the arena boss, which is held at its old plain hit. Its time to kill the reference player
+#: falls from 750 s to 64 s.
+DAMAGE_MULTIPLIERS = (0.05, 0.58, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43)
 
 
 def damage_multiplier(tier: int, ring=es.DEFAULT_RING) -> float:

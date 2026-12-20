@@ -1081,6 +1081,15 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 still are.
 #      `docs/DECISIONS.md`, 2026-12-19.
 #
+#   7. TIER 2 IS 11.7 TIMES THAT SINCE 2026-12-20, on every ring: x0.1842 on an
+#      Outpost, x0.368 on a Bulwark, x0.442 on a Sanctuary and x0.258 on the
+#      Pillar. The project owner chose it from the coordinating session's
+#      options: "Flat 11.7x now". The figures are the fit to the owner's own
+#      character at 1,497 damage per second: one Horde sample, defences assumed
+#      to be its dropped gear's, energy shield estimated. A character entering
+#      tier 2 at level 18 may find it hard; the owner chose it knowing that.
+#      `docs/DECISIONS.md`, 2026-12-20.
+#
 # `stats_on_floor` ABOVE IS LEFT THE DESIGN'S FIGURE, deliberately. `affixes.py`
 # anchors every offensive number on a Common enemy's health from it, and the
 # relief exists to make tiers easier: re-deriving the player's damage from the
@@ -1104,8 +1113,9 @@ LAST_TIER = 8
 #: Tier 2's damage scale by ring, off the line since 2026-12-19 (points 5 and 6 above): tier 1's ratios to an Outpost on
 #: a base of 0.0157, each rounded to three significant figures. The game's copies are the four
 #: `UCataclysmEnemyScore::DamageScaleAtSecondTierOn...` constants; `tools/tests/test_the_second_tier_curve.py` holds them
-#: equal. A flat 0.0208 on every ring until the owner's "same with normal mobs".
-DAMAGE_SCALE_AT_SECOND_TIER_BY_RING = {"Outpost": 0.0157, "Bulwark": 0.0314, "Sanctuary": 0.0377, "Pillar": 0.0220}
+#: equal. A flat 0.0208 on every ring until the owner's "same with normal mobs". 11.7 TIMES THOSE SINCE 2026-12-20, the
+#: owner's "Flat 11.7x now" (point 7 above); 0.0157, 0.0314, 0.0377 and 0.0220 until then.
+DAMAGE_SCALE_AT_SECOND_TIER_BY_RING = {"Outpost": 0.1842, "Bulwark": 0.368, "Sanctuary": 0.442, "Pillar": 0.258}
 #: The minimum strength is what the creature scores on floor 1 of a dungeon this deep.
 MINIMUM_STRENGTH_REFERENCE_FLOORS = 12
 
@@ -1169,8 +1179,8 @@ def hellfire_aura_burn_per_tick(carrier_damage_per_hit: float) -> float:
 
 def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     """What a creature's damage is multiplied by at this difficulty tier on a dungeon rolled on this ring: at tier 1,
-    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; at tier 2, 0.0157, 0.0314, 0.0377
-    and 0.0220; then 0.429 at tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue
+    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; at tier 2, 0.1842, 0.368, 0.442
+    and 0.258 (0.0157, 0.0314, 0.0377 and 0.0220 until 2026-12-20); then 0.429 at tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue
     #2749 and tier 2 since 2026-12-19; tiers 3 to 8 are on the line from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
     ring = getattr(ring, "value", ring)
     if ring not in DAMAGE_SCALE_AT_FIRST_TIER_BY_RING:

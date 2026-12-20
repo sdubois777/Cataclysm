@@ -41,6 +41,430 @@ position and edges. The numbers, Sidestep's removal, Quick Ward and the capstone
 
 ---
 
+## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
+
+**SAID FIRST.**
+- **Built and run in Unreal on 84f8c7ba0, before the catch-up merge of development**: the enemy strength, arena
+  contributions and dungeon modifier effects groups performed 881 tests, all succeeding, with 0 test saves left
+  behind, and the one guard proof proved as predicted (the window, below). **Nobody has played it.**
+- **The figures rest on a fit with known limits**, listed below. **A character entering tier 2 at level 18 may find it
+  hard. The project owner chose this knowing that.**
+
+**The ruling.** The project owner chose, from the coordinating session's list of options, verbatim: **"Flat 11.7x
+now"**. Tier 2's ordinary enemy damage scale is multiplied by 11.7 on every ring, and the rings keep tier 1's ratios:
+
+| Ring | Until now | From now | Times |
+| :-- | :-: | :-: | :-: |
+| Outpost | 0.0157 | 0.1842 | 11.732 |
+| Bulwark | 0.0314 | 0.368 | 11.720 |
+| Sanctuary | 0.0377 | 0.442 | 11.724 |
+| Pillar | 0.0220 | 0.258 | 11.727 |
+
+The figures are the row at 1,497 damage per second of the coordinating session's fit to the owner's own character
+(the coordinating session names it "8f194425"; that is not a commit in this repository). **Its limits:** one Horde sample; the character's defences are assumed to be its
+dropped gear's, not measured; its energy shield is estimated.
+
+**Unchanged:** tier 2's health factor, 1.16, and the tier 2 arena boss's health multiple, 1.89.
+
+**The tier 2 arena boss's damage multiple, 0.0946 to 0.00807.** The coordinating session ruled that the arena boss's
+plain hit stays where it shipped. The plain hit is the multiple times the Pillar's tier 2 scale, the same arithmetic
+that set 0.0946 (`ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplierByTier`):
+
+| | Multiple | Pillar scale | Product | Of shipped |
+| :-- | :-: | :-: | :-: | :-: |
+| Shipped | 0.0946 | 0.0220 | 0.0020812 | 1.0000 |
+| Offered first | 0.0076 | 0.258 | 0.0019608 | 0.942 |
+| **Ruled** | **0.00807** | 0.258 | 0.0020821 | **1.0004** |
+
+The fit's 0.0076 was offered first and left the hit 5.8% below the shipped one; the coordinating session ruled 0.00807,
+because the intent is that the hit does not move.
+
+**The Corrupted Stalker's tier 2 damage multiplier, 0.05 to 0.58.** This was not in the brief and was raised before
+coding. Its rule since 2026-10-26 is that the Stalker is as dangerous as the Boss on the same floor, and the table is
+`sim/cataclysm_sim/fight.py`'s `fitted_to_the_game` to two decimals, which a test holds. At the new scales that fit gives
+0.5833 (0.0497 before), so 0.58; its health multiplier, 0.3761, does not move. **This does not contradict the held arena
+boss.** The Stalker's rule ties it to the Boss rung on an ordinary floor, which is an ordinary enemy and rises with the
+ordinary scale; the arena boss is a separate figure held on its own ruling. The time the Stalker takes to kill the
+reference player at tier 2 falls from **750.3 s to 63.95 s**. The coordinating session accepted 0.58.
+
+**What moved.**
+- `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h`: the four `DamageScaleAtSecondTierOn...` constants.
+- `sim/cataclysm_sim/enemy_stats.py`: `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, with point 7 of its notes.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv`, regenerated: all 266 tier 2 rows change, in damage alone, by 11.72
+  to 11.73 times; no other row moves.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: the arena boss's tier 2 damage multiple.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.cpp` and `sim/cataclysm_sim/fight.py`: the Stalker's
+  tier 2 damage multiplier.
+- `docs/Cataclysm_GDD_v2.md`: the ring paragraph said "from tier 2 the ring changes nothing", untrue since tier 2 began
+  to rise by ring on 2026-12-19; it now gives tier 2's figures. The arena paragraph gives 0.00807.
+- The tests that pin each figure, in C++ and in Python.
+
+**The tier 2 first-floor check now uses the owner's own character.** At 11.7 times, the simulation's check in
+`tools/tests/test_the_second_tier_curve.py` failed: its character, the fit's gate (level 18, x1.44 health and x6.03
+damage from tier 1's dropped gear), lost 63 of tier 2's 90 opening first floors. That check guards the owner's ruling of
+2026-12-19: "clearing the cataclysm boss and moving to the next tier shouldn't result in them getting wrecked every
+dungeon." The project owner ruled, verbatim: **"Keep 11.7x, the simulation should be using the character I cleared t1
+with on the fresh start since that's a reasonable gear and level for the average player."**
+
+The character, from a copy of the packaged game's `Cataclysm-backup-2026.12.19-22.21.19.log`, the tier 1 Cataclysm
+boss win in Dungeon 78 ("+25.219 empire upgrade points", 21:13:21):
+
+| Figure | Value | Source |
+| :-- | :-: | :-- |
+| Level | 18 | "level 18 reached" at 20:42:40, "level 19 reached" at 21:23:30 |
+| Maximum health | 820 | "Health 820.0 of 820.0" during the fight |
+| Energy shield | about 244, **an estimate** | The log never prints its maximum. In the fight the player took only 94, all on the shield. Two later hits at level 18 broke it after 243.7 (three hits within 0.32 s at 21:15:07) and 244 (one hit at 21:16:53, after 14 s without a hit) |
+| Damage a second | 684 | The boss's 76,588 health over the 111.9 s from its first health line (21:11:29.212, at 100%) to its death (21:13:21.127). A minion landed the last blow, so minion damage is included. The coordinating session's earlier figure was 683 |
+
+Built as the coordinating session's owner fit (`owner_fit.py`, a scratch file) builds a character: (820 + 244) over
+the class's level 18 health of 470 gives **x2.2638 health**, and **x17.1257 damage** removes 684 a second from tier
+1's Cataclysm boss in the model, where x1 removes 39.96. **One difference from the owner fit: this check uses the
+class's own defences.** The pack fight in this repository takes a health and a damage multiplier only; the owner fit
+ran on another copy of the code that also took tier 2 dropped gear's defences.
+
+Measured with the test's own walk at the new figures:
+
+| Character | First floors lost, of 90 | Median lowest health, won floors | Control: lost at the pre-2026-12-19 figures |
+| :-- | :-: | :-: | :-: |
+| The fit's gate (until now) | 63 | 37.9% | 90 |
+| **The owner's character** | **2** | **76.7%** | **51** |
+
+The coordinating session ruled that 2 of 90 meets the owner's 2026-12-19 rule, so the check now asserts at most 2 lost
+and a median of at least 70%. Its control asserts at least 40 lost (it asserted at least 80 with the old character).
+Guard proof with `tools/prove_guard.py`: with the old character put back, the first-floor test failed, and the file
+passed 5 of 5 restored.
+
+**The window, on 84f8c7ba0.** Build: 120 actions, 110 files compiled. Every group performed what was registered, with
+0 test saves left behind:
+
+| Group | Performed | Succeeded | Test saves written and deleted |
+| :-- | :-: | :-: | :-: |
+| `Cataclysm.EnemyStrength.` | 15 | 15 | 0 |
+| `Cataclysm.ArenaContributions.` | 15 | 15 | 0 |
+| `Cataclysm.DungeonModifierEffects.` | 851 | 851 | 786 |
+
+One dungeon modifier test, `TheArtilleryStrikeBoltIsSeenFallingOntoItsCircle`, skipped part of what it checks, as it
+does in any worktree without the Paragon art.
+
+Guard proof: `DamageScaleAtSecondTierOnASanctuary` put back to `0.0377` in `CataclysmEnemyScore.h`. With the break in,
+2 of 15 `Cataclysm.EnemyStrength.` tests failed, the two predicted: `EveryFigureIsTheModels` and
+`AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`. Restored, 15 of 15 passed.
+
+**A trap in measuring this outside pytest.** The root `conftest.py` holds the simulation's built Cataclysm list to
+Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that walks the floors without
+that hold gave 81 and 9 lost where pytest gives 63 and 2. The test's header now says so.
+
+**Research.** None was done for this entry: the shape (a damage scale per tier and ring) was settled by earlier
+entries, and this is the owner's choice of a constant within it.
+
+---
+
+## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93; a Tainted Shard removes a day of the run
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on add6fb39b, before the catch-up merge of development.** The forge, learned affixes,
+  learned enchantments and play-loop groups performed 169 tests, all succeeding, with 0 test saves left behind, and the
+  three guard proofs each proved, failing exactly the tests predicted (the window, below). The first window, on
+  eeba4d935, failed two of this branch's own test edits, which f7db265bd corrected.
+- **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
+- **A Tainted Shard now removes one day of the run, last, and never below one day**: the coordinating session's ruling
+  (below), which the owner was told on 2026-12-20. In practice a shard turns a two-day craft into one.
+- **Nobody has played it.**
+
+**What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
+spent 412 of its days at the forge, word for word: "We should lower the amount of days forge actions cost." A part of a
+day was proposed and rejected, word for word: "you can't increment the days run by less than a whole number value... 8.3
+days means nothing, that's just 8 days". The owner then chose from a list of whole-day rules, word for word: "20% of
+today, min 1 (Recommended)".
+
+**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, then
+the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
+The days of the run it takes are those times 0.2, **rounded half up by `FMath::RoundToInt`**, and at least one; a craft
+of none takes none (`UCataclysmForge::RunDaysFor`, `UCataclysmForge::ForgeDaysFactor`). Applied last, after the tree,
+as the coordinating session ruled. 0.2 times a whole number never lands on a half, so the rounding direction decides
+nothing today; it is named so a later factor does not change it unseen. A Tainted Shard acts after this, on the days of
+the run (below).
+
+| Forge days | Days of the run |
+|---|---|
+| 0 | 0 |
+| 1 to 7 | 1 |
+| 8 to 12 | 2 |
+| 13 to 17 | 3 |
+
+**The figure, on the owner's own run.** The 75 forge actions of the owner's tier 2 run (days 16 to 514 of the log of
+2026-12-19), each read back from its log line and each reproduced by the forge's day formula, cost 412 forge days; under
+this rule they cost **93** days of the run: 57 actions of 1 to 7 forge days at one day each, and 18 of 8 to 11 at two.
+The same run's walks took 21.5 to 34.2 days each. A whole +0 to +10 upgrade at no residue, 55 forge days, takes 13.
+
+**What the research settles, and what it does not.** Path of Exile, Last Epoch and Diablo charge currency or materials
+for a craft and no game time, to this session's knowledge; that was not searched again for this entry. So nothing
+outside this game settles the size. It is the owner's choice from a list, fitted to the owner's run.
+
+**What it changes in the game.**
+
+- `UCataclysmForge::OptionsOn` and `UCataclysmForge::CleanseOf` give `Days` as days of the run, through `RunDaysFor`
+  after `TreeDaysFor`. Every row cost, confirm button, done message and play-loop line already printed those `Days`,
+  so they now say days of the run. `OptionsDays` and `DaysBeforeTheTree` stay forge days.
+- The press-again questions and the upgrade detail line printed a plan's own `Days`, before its options; they now print
+  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") compares days of the run before the shards
+  (`DaysBeforeTheShards`, new) with `RunDaysFor(OptionsDays)`; the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
+  2.") compares `Days` with `DaysBeforeTheShards`.
+
+**The Tainted Shard, ruled by the coordinating session on 2026-12-20** under the rule that a mechanic has no exception
+a player must find by testing. With a shard removing one FORGE day, it saved a day of the run only when a craft went
+from 8 forge days to 7; most shards would have been spent for nothing, and the screen would have said "With 1 Tainted
+Shard: 1 day, not 1." The ruling, as given:
+
+- A Tainted Shard removes ONE DAY OF THE RUN, after `RunDaysFor`, never below one day. Only a craft whose residue
+  carries a penalty day may take one, as before (`if (Penalty <= 0)` still refuses).
+- A craft at one day of the run refuses a shard: "This craft takes 1 day of the run, the fewest a craft can take, so a
+  Tainted Shard has no day to remove."
+- More shards than the craft's days above one are refused, counted in days of the run: "This craft takes 2 days of the
+  run and cannot take fewer than 1, so at most 1 Tainted Shard can be used." The old refusal, counted in the residue's
+  forge penalty days ("This craft has N days of the residue's penalty"), is gone with its check.
+- `DaysSaved` is days of the run, one a shard, and the play-loop line says it.
+
+**The cap, confirmed by the coordinating session on 2026-12-20:** shards are capped at the craft's days of the run above
+one, and gated on the craft carrying any residue penalty. "Never below one day" is the rule a player sees; which of a
+craft's days a shard came from is not something a player can see, so a second shard on a craft of three or more days of
+the run may take a day that came from its base days, and that is intended. No tier 2 craft of the owner's run reached
+three days of the run (the most was 11 forge days, two).
+- The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
+  record the settings they were measured at.
+
+**The window, on add6fb39b.** Build: 5 actions, 2 files compiled (the first window's build, on eeba4d935, had compiled
+the rest). Every group performed what was registered, with 0 test saves left behind:
+
+| Group | Performed | Succeeded |
+| :-- | :-: | :-: |
+| `Cataclysm.Forge` | 137 | 137 |
+| `Cataclysm.LearnedAffixes.` | 7 | 7 |
+| `Cataclysm.LearnedEnchantments.` | 12 | 12 |
+| `Cataclysm.PlayLoop.` | 13 | 13 |
+
+| Proof | Break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| A craft's days of the run are a fifth of its forge days | `RunDaysFor` returns `ForgeDays` | 4 of 5 `Cataclysm.ForgeResidueTools.`: `AnUpgradeWithBothOptionsTakesTheirMaterialsAndGoldAndSavesResidueAndADay`, `TheCleanseHalvesTheResidueInADayPer500AndLiftsNoMark`, `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold`, `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` | 5 of 5 |
+| The upgrade question says days of the run | the upgrade question prints `Upgrade.Days` for `RunDaysFor(Upgrade.Days)` | 1 of 9 `Cataclysm.Forge.`: `AnUpgradeTakesTwoStonesOfTheNextLevel25ResidueAndADayPerHundred` | 9 of 9 |
+| A Tainted Shard never takes a craft below one day | `Most` becomes `Out.Days / DaysPerTaintedShard`, dropping the minus one | 1 of 5 `Cataclysm.ForgeResidueTools.`: `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold` | 5 of 5 |
+
+**The first window, on eeba4d935**, failed two tests, both this branch's own edits. A row cost's `Days` already holds
+days of the run, so `TheForgeFootPreviewsTheActionItsResidueAndItsCost` expects "2,600 gold, 3 days" again; and the
+tree's sentence names days only when days of the run differ, so
+`AnUpgradeWithTheNodesTakesTheirResidueAndDaysAsTheQuestionSays` now asks that of `RunDaysFor` (f7db265bd).
+
+**The design.** `docs/Cataclysm_GDD_v2.md`: a paragraph after the one opening "Each level's upgrade takes days equal to
+the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal
+to the tier it reaches" and "The chosen-enchantment craft".
+
+**The empire tree's craft-day nodes stay on forge days, ruled by the coordinating session on 2026-12-20.** The first
+Unreal window on this branch found that Master Craftsman, taking a 5 forge-day upgrade to 1, saved no day of the run:
+both are one day. Moving the nodes onto days of the run, as the Tainted Shard now is, was measured first and does not
+help. The four nodes (`game/Data/EmpireTreeNodes.csv`), which `UCataclysmForge::TreeDaysFor` applies before the fifth:
+
+| Node | Most points | Sentence |
+| :-- | :-: | :-- |
+| Master Craftsman | 10 | "-1 Day to crafting time per point." |
+| Industrial Speed | 5 | "-10% of Days required for any crafting project per point." |
+| Sovereign's Assembly | 1 | "Reduce total crafting time required by 50%." |
+| Ancient Techniques | 10 | "-1 Day crafting time per point for crafts with 4 or more affixes." |
+
+Days of the run saved on the owner's 75 tier 2 actions (93 days of the run with no node), by points bought:
+
+| Node | On forge days, then the fifth (kept) | On days of the run (not adopted) |
+| :-- | :-- | :-- |
+| Master Craftsman, 0 to 10 points | 0, 6, 11, 14, 18, 18, 18, 18, 18, 18, 18 | 0, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 |
+| Ancient Techniques, 0 to 10 points | 0, 6, 11, 14, 18, then 18 | 0, 18, then 18 |
+| Industrial Speed, 0 to 5 points | 0, 6, 11, 14, 18, 18 | 0, 0, 0, 18, 18, 18 |
+| Sovereign's Assembly | 18 | 18 |
+| All four at their most | 18 | 18 |
+
+Limits: the 75 actions' forge days are as the owner's log printed them, so any day node the owner held then is already
+in them; and the log does not say which items had four or more affixes, so the Ancient Techniques row assumes every
+craft qualifies and is an upper bound.
+
+- **No node can save more than 18 days of the run here, under either rule**, because 57 of the 75 actions are already
+  one day of the run, the fewest a craft takes, and the other 18 are two.
+- **On forge days each node saves more over its first four points; on days of the run it is all or nothing.** Master
+  Craftsman's and Ancient Techniques' first point would save all 18 and the other nine nothing, and Industrial Speed's
+  first two points would save nothing, since 10% or 20% of two days rounds back to two. Graded returns were preferred.
+- **Points above about four in Master Craftsman, Industrial Speed and Ancient Techniques save no day of the run on
+  crafts the size of tier 2's**, because of the one-day minimum. Unlike a Tainted Shard, which refuses when it has no
+  day to remove, a node that saves nothing says nothing.
+- **The project owner was told this on 2026-12-20, by the coordinating session, and may reword or repurpose those nodes
+  later.** Nothing in the tree is
+  changed by this entry.
+
+---
+
+## 2026-12-20 — A Horde wave is cleared when it hands over to the next and counts as a dungeon floor cleared this run, and every floor writes its COMBAT SUMMARY when it ends, cleared or not
+
+**SAID FIRST.**
+- **Built and run in Unreal on 1c4bc9591, both guard proofs PROVED** (the evidence below). It has not been played: the
+  owner's next play is the first to write a summary on a floor left uncleared.
+- **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves**, and their Siege Quest that day
+  (dungeon 165, 38 floors) none on floors 1 to 7. The summary was built on 2026-12-20 for the owner's tier 2 play, and
+  its test used an ordinary floor cleared to none. Those floors' figures are not recoverable.
+
+**WHAT WAS WRONG.** A floor is cleared once, the first time none of its own creatures is alive
+(`ACataclysmDungeonGameMode::NoteTheFloorsClearTime`): that is where the "Floor N cleared" line, the COMBAT SUMMARY and
+the player's count of floors cleared this run were. A Horde wave never gets there. The next wave arrives when a tenth
+or less of the current one is alive (`ShouldTheNextWaveArrive`, the owner's rule), and the next floor forgets the clear
+time and the combat figures. So only a dungeon's last wave, which is cleared to none, was ever cleared. In the owner's
+log of dungeon 38: fourteen waves, 162 creatures each, the next wave arriving with 16 standing, and no summary.
+
+**THE RULING.** The coordinating session, 2026-12-20: **a wave thinned to its hand-over threshold counts as "a dungeon
+floor cleared this run".** The dungeon counts each wave as a floor ("down to floor 2 of 27"), and the owner's
+consistency rule says a player should not have to find an exception by testing. It changes one enchantment:
+"Your armor is increased by 1%-2% for every dungeon floor cleared this run"
+(`game/Data/EnchantmentEffects.csv`, `Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1`, scale
+`floors_cleared`). In a Horde dungeon it now rises with each wave; before, it gained nothing until the last.
+
+**THE SECOND GAP: A FLOOR LEFT UNCLEARED WROTE NO SUMMARY.** The owner takes the stairs with creatures still alive, so
+most floors never reach "none alive", and the summary measured almost nothing of real play: the whole log of the
+Siege Quest above held one clear line. **The coordinating session's ruling, 2026-12-20:** the COMBAT SUMMARY is written
+when a floor ends for any reason, if nothing has written it, ending "(left with N creatures alive)"; such a floor is
+NOT counted cleared, and the "Floor N cleared" line and the count stay with a real clear or a wave's hand-over.
+
+**WHAT CHANGED.**
+- One function clears a floor or wave once, `NoteTheFloorOrWaveCleared`: the clear time, the count of floors cleared,
+  the "Floor N cleared" line and the COMBAT SUMMARY. `NoteTheFloorsClearTime` calls it when none is alive, as before;
+  `BringTheNextWaveIn` calls it as a wave hands over, before the next floor begins.
+- The summary is written by `WriteTheCombatSummary`, once a floor or wave (`bCombatSummaryWritten`, false again when
+  one begins), at the first of its clear, its hand-over or its end. Its end is `NoteTheFloorLeft`, called first thing
+  in `GoToFloor` (the stairs, a wave walking in, the dark floor left), in `LeaveEmpireDungeon` (the dungeon finished or
+  left for a death) and in `ReturnToTheCapital`. It counts no floor cleared.
+- The line's ending (`CombatSummaryEnding`): nothing for a floor cleared, as before; "(a Horde wave, N left standing)"
+  for a wave cleared or handed over, N its threshold or 0 for the last wave; "(left with N creatures alive)" for a
+  floor ended uncleared, N by `LivingFloorEnemies`, the count the clear reads; "(a Horde wave, left with N creatures
+  alive)" for a wave left before its hand-over.
+- `sim/read_play_log.py` reads the count as `left_standing` and the creatures left alive as `left_alive`, and still
+  reads a wave line of the older form.
+- **One edge, not changed:** a floor whose last creature dies within a beat (0.25 s) of the stairs being taken is
+  written as "left with 0 creatures alive" and not counted cleared, because the clear is noticed on the beat. That was
+  true of the count before this change too.
+
+**TESTS.**
+- `Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: a Horde dungeon's first wave is
+  thinned by hand. THE CONTROL: with one more than its threshold standing, a wave check brings nothing in, says no
+  summary and counts no floor. With the threshold standing, wave 2 arrives, floor 1 has said one clear line and one
+  summary, each with the threshold left standing, and the count of floors cleared has risen by one.
+- `Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: floor 2 holds two
+  creatures, the player hits one, and the stairs to floor 3 are taken with both alive. Floor 2 has said one summary
+  ending "(left with 2 creatures alive)" with the player's blow in it, no "Floor 2 cleared" line, and the count of
+  floors cleared has not moved.
+- `Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone`, the ordinary floor's
+  test, gains one assertion: leaving cleared floor 2 by the stairs to floor 3 writes no second summary for it.
+- `sim/tests/test_read_play_log.py`: the counts are read; an older wave line is still a wave; and the reader's words
+  for the three endings are the C++ format strings, read out of the source.
+
+**ASKED AND ANSWERED: THE SPREAD OF WAVE SIZES.** Dungeon 38's waves took twice as long as the morning's dungeon 66's
+because its arena is twice the size. A wave's size follows its arena's walkable cells, and the arena's size is a
+random draw for each dungeon, kept for every wave. By an estimate from the generator's constants (not measured), a
+wave can be about 55 to about 390 creatures; dungeon 38's were 162 and dungeon 66's 73, at the same time per creature
+(0.44 s and 0.49 s). **The owner, relayed by the coordinating session on 2026-12-20: the variety of wave sizes is
+fine.** Nothing here changes it.
+
+**EVIDENCE.** On `1c4bc9591`, in one window under the editor lock (`horde-wave-clear`):
+
+| Step | What it printed |
+|---|---|
+| Build | "Build: Succeeded - 120 actions, 110 files compiled" |
+| Tests, `Cataclysm.CombatSummary.` | "Tests: 3 tests performed, 3 succeeded, 0 failed"; "Test saves: 5 written and deleted, 0 left behind" |
+| P1: in `BringTheNextWaveIn`, the wave's clear only at none left (`if (LeftStanding == 0) NoteTheFloorOrWaveCleared(LeftStanding);`) | PROVED. With the break in, 1 failed, `AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: its summary ended "(a Horde wave, left with 2 creatures alive)", written as the floor was left, not "2 left standing"; no clear line; the count of floors cleared did not rise. Restored, 3 of 3 passed |
+| P2: in `NoteTheFloorLeft`, the written-check inverted (`bCombatSummaryWritten` read as `!bCombatSummaryWritten`) | PROVED. With the break in, 1 failed, `AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: "Expected 'one summary for floor 2' to be 1, but it was 0". Restored, 3 of 3 passed |
+
+Both proofs failed only the test predicted for each, as registered with the coordinating session. Python, on
+`1c4bc9591` before this evidence was written in: the whole suite, "13045 passed, 11 skipped in 2358.34s (0:39:18)",
+JUnit tests 13056, failures 0, errors 0, skipped 11; `ruff check .` "All checks passed!".
+
+---
+
+## 2026-12-20 — Every hit of the Wraith's Reap is a melee hit, and Soul Grab is a melee area hit carrying Keyword.CC, so Soul Grab can no longer be evaded
+
+### SAID FIRST
+
+- **This changes play.** Soul Grab could be evaded before, at the player's full evasion. It cannot be now, except by
+  Ever Moving ("While you are moving, your Evasion chance also applies to area damage, at half its value"). The owner
+  is told, and may reverse it.
+- **The first reason given for the ruling, that play would not change, was wrong.** It is true of `Keyword.CC` only.
+- **Compiled and run in Unreal on 3bdad6f3d**, two narrow groups and two guard proofs; figures below. No whole run.
+- **Nobody has played it.**
+
+**What this is.** Reading the owner's tier 2 log for the minion death log ([#3466](https://github.com/sdubois777/Cataclysm/pull/3466)) found two Wraith
+blows that passed no tags to `UCataclysmSkillEffects::ApplyHit`, so they were neither melee, ranged nor a spell: Soul
+Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's first target goes through
+the creature's swing and was already melee. The coordinating session ruled under the owner's rule of one ability, one
+kind of hit, and of consistency first, with no exceptions a player must discover by testing.
+
+**What changed, in `CataclysmWraithCharacter.cpp/.h`.**
+
+| Blow | Tags before | Tags now |
+|---|---|---|
+| Reap, its target | `Type.Strike, Type.Melee` (the creature's basic attack) | unchanged |
+| Reap, the second and third in its arc | none | `Type.Strike, Type.Melee`, the same as its target |
+| Soul Grab, everything in its ring | none | `Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.CC` (`SoulGrabTags`) |
+
+**What each tag does in play.**
+
+- **`Type.AOE.PointBlank` makes Soul Grab an area hit**, and the damage calculation rolls evasion for an area hit only
+  for a defender holding `evasion_against_area_percent` (Ever Moving, half of evasion while moving). Every other ring
+  at a creature's feet already works this way: the Brute's Stomp, the Abyssal Warden's Molten Roar, the Diver's Dive
+  and Wing Flap. Soul Grab is marked for 1.54 seconds and can be walked out of.
+- **`Type.Melee` lets rows that ask for a melee hit act on Soul Grab and on Reap's arc targets**, for example a
+  drawback such as "Cannot evade melee attacks". Reap's arc targets stay direct hits, evaded as before.
+- **`Keyword.CC` is read by nothing.** No passive or enchantment effect row and no game code reads `Keyword.CC` or
+  `Keyword.Stagger`, measured 2026-12-20.
+
+**Why `Keyword.CC` and not `Keyword.Stagger`.** The coordinating session first ruled `Keyword.Stagger`, following the
+creature charges, and then reversed it to follow the written rule for player skills:
+`tools/apply_skill_tags_2026_12_10.py`, from the owner's direction of 2026-12-09 and enforced by
+`tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`, gives `Keyword.CC` to "Knockback, StunSeconds,
+ForcedMovement, or a Stun or Cripple effect" and `Keyword.Stagger` to "a Stagger parameter". Soul Grab's design row has
+`ForcedMovement=Pull` and no Stagger parameter.
+
+**Planned, not done: one tag rule for every creature ability.** The other creature tag strings do not follow that rule
+either: the charges carry `Keyword.Stagger` for a knockback, and Wing Flap carries neither tag although it knocks back.
+They are not changed here. A later, separate small change applies the same rule to every creature ability, with a test
+like `test_every_skill_carries_the_tags_its_shape_requires.py` that covers creatures. No issue is opened for it, by the
+coordinating session's instruction.
+
+**For that change: a condition cannot read a creature hit's tags off the hit notice.** `FCataclysmHitNotice::SkillTags`
+is null for a creature ability's hit, because a notice carries the tags of a blow that names no skill only when the
+blow is named (`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The tags do reach `ApplyHit`, which sets the
+notice's melee, ranged, spell and area flags from them, so those flags can be read; `Keyword.CC` and `Keyword.Stagger`
+cannot. A condition that has to read either off a creature's hit needs the notice to carry them first. Found by this
+change's first window, 2026-12-20.
+
+**Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
+passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
+melee and none is an area hit (CONTROL); Soul Grab's three hits are melee area hits; and Soul Grab's parsed tag list
+carries `Keyword.CC`. That last is read off the list, not the hit notice, because a notice carries the tags of a blow
+naming no skill only when the blow is named, and a creature ability's hit is not
+(`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The first window, on b4e2fdf63, read it off the notice and
+failed those three checks only; every melee check passed. `Cataclysm.EnemyTags.` holds that every tag in
+`SoulGrabTags` is in the vocabulary.
+
+**Window on 3bdad6f3d.** Build: 4 actions, 1 file compiled. Each group performed what was registered, with 0 test
+saves left behind: `Cataclysm.Wraith.` 9 of 9, and `Cataclysm.EnemyTags.` 9 of 9. Two Wraith tests reported skipping
+part of what they check, because a worktree has no Wraith art pack.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | Reap's arc targets are struck with no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+| P2 | Soul Grab passes no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+
+### Not proved
+
+- Nobody has played it.
+- That Soul Grab is now not evaded: the test checks that its hit is an area hit, not an evasion roll. The area rule it
+  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use, and `Cataclysm.EnemyTags.` holds it for
+  the Brute's Stomp.
+
+---
+
 ## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
 
 **SAID FIRST.**

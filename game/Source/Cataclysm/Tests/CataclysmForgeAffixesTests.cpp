@@ -294,7 +294,7 @@ bool FCataclysmForgeAffixesPerfectTest::RunTest(const FString&)
 	TestEqual(TEXT("1,250 gold a time, at 40 residue 2,250"), Plan.Gold, static_cast<int64>(2250));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::AffixWorkQuestion(Plan),
 			  FString(TEXT("Press again to perfect affix 1, from 50 to 100 percent of tier 2's range: one Primal Spark, "
-						   "2,250 gold, residue 40 to 90, 5 days of the run.")));
+						   "2,250 gold, residue 40 to 90, 1 day of the run.")));
 	TestEqual(TEXT("a roll at the top already"), UCataclysmForge::AffixWorkOf(Helm(1.0f), Perfect, 0, 1, 1, 1000000).Refusal,
 			  FString(TEXT("That affix's roll is the top of its tier already.")));
 	TestEqual(TEXT("no Primal Spark"), UCataclysmForge::AffixWorkOf(Item, Perfect, 0, 0, 1, 1000000).Refusal,
@@ -333,7 +333,7 @@ bool FCataclysmForgeAffixesPerfectTest::RunTest(const FString&)
 	TestTrue(TEXT("affix 2 is untouched"), After->Affixes[1].Tier == 4 && After->Affixes[1].Roll == 0.25f);
 	TestEqual(TEXT("residue 40 becomes 90"), After->Residue, 90.0f, 0.001f);
 	TestEqual(TEXT("the Primal Spark is used"), Scene.Bag()->CountOfMaterial(Spark), 0);
-	TestEqual(TEXT("five days passed"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("five forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("2,250 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(2250));
 	return true;
 }
@@ -363,7 +363,7 @@ bool FCataclysmForgeAffixesRaiseTest::RunTest(const FString&)
 	TestEqual(TEXT("250 gold flat, at 40 residue 450"), Plan.Gold, static_cast<int64>(450));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::AffixWorkQuestion(Plan),
 			  FString(TEXT("Press again to raise affix 2 from tier 4 to tier 5, its roll kept at 25 percent: one Potency "
-						   "Crystal, 450 gold, residue 40 to 80, 5 days of the run.")));
+						   "Crystal, 450 gold, residue 40 to 80, 1 day of the run.")));
 
 	FCataclysmItem AtSix = Helm();
 	AtSix.Affixes[1].Tier = 6;
@@ -416,7 +416,7 @@ bool FCataclysmForgeAffixesRaiseTest::RunTest(const FString&)
 	TestTrue(TEXT("affix 1 is untouched"), After->Affixes[0].Tier == 2 && After->Affixes[0].Roll == 0.5f);
 	TestEqual(TEXT("residue 40 becomes 80"), After->Residue, 80.0f, 0.001f);
 	TestEqual(TEXT("the Potency Crystal is used"), Scene.Bag()->CountOfMaterial(Crystal), 0);
-	TestEqual(TEXT("five days passed, the tier it reached"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("five forge days, the tier it reached: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("450 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(450));
 	return true;
 }

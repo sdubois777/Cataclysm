@@ -323,7 +323,7 @@ CATACLYSM_MILESTONES_TEST(FCataclysmForgeMilestonesSoulForgeTest,
 	TestEqual(TEXT("set-up: the option gives 15%"), Chance, 0.15f, 0.0001f);
 	TestEqual(TEXT("CONTROL: without the option, a draw below 15% raises one level"), Control.Level, 3);
 	TestEqual(TEXT("**with it, a draw below 15% raises two: +2 to +4**"), Two.Level, 4);
-	TestEqual(TEXT("at the +1's 5 days"), Two.Days, 5);
+	TestEqual(TEXT("at the +1's 5 forge days, one day of the run"), Two.Days, 1);
 	TestEqual(TEXT("its 25 residue"), Two.Residue, 275.0f, 0.001f);
 	TestEqual(TEXT("and its 4,500 gold (R2)"), Two.Gold, static_cast<int64>(4500));
 	TestEqual(TEXT("**a draw at or above 15% raises one**"), One.Level, 3);

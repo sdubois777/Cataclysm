@@ -431,7 +431,8 @@ CATACLYSM_GOLD_NODES_TEST(FCataclysmForgeGoldNodesOptionsTest,
 	const float Before = 250.0f;
 	const float After = 275.0f;
 	const int32 Penalty = UCataclysmForge::PenaltyDaysFor(Before);
-	const int32 Days = 3 + Penalty;
+	// 10 FORGE DAYS, two days of the run, so the Tainted Shard has one to remove (2026-12-20).
+	const int32 Days = 8 + Penalty;
 	FCataclysmForgeCraftOptions Stabilizer;
 	Stabilizer.bChaosStabilizer = true;
 	FCataclysmForgeCraftOptions Shard;

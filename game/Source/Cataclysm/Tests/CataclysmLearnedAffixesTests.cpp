@@ -284,7 +284,7 @@ bool FCataclysmLearnedAffixesRaiseTest::RunTest(const FString&)
 		Scene.World, FCataclysmForgeTarget::Carried(Cell), Raise, 0, false, Done, Message);
 	TestEqual(TEXT("**tier 5 learned: done**"), static_cast<int32>(Raised), static_cast<int32>(ECataclysmForgeResult::Done));
 	TestEqual(TEXT("tier 5"), Scene.Bag()->ItemAt(Cell)->Affixes[0].Tier, 5);
-	TestEqual(TEXT("**5 days passed**"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("**5 forge days: one day of the run passed**"), Scene.Run->Day(), DayBefore + 1);
 	return true;
 }
 

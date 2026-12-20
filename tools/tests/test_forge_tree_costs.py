@@ -77,16 +77,21 @@ def test_the_eight_nodes_are_built_in_slice_thirteen_with_their_rows() -> None:
 
 def test_options_on_keeps_the_options_figures_then_applies_the_tree_before_its_refusal() -> None:
     options = flat(body(code(FORGE_CPP), "UCataclysmForge::OptionsOn("))
-    shards = options.find("Out.Days = Days - Out.DaysSaved;")
+    shards = options.find("Out.ShardsUsed = Shards;")
     kept_residue = options.find("Out.OptionsResidueAfter = Out.ResidueAfter;")
     kept_days = options.find("Out.OptionsDays = Out.Days;")
     factor = options.find("Out.ResidueAfter = ResidueBefore + (Out.ResidueAfter - ResidueBefore) * TreeShare;")
     reset = options.find("Out.ResidueAfter = 0.0f;")
     days = options.find("Out.Days = TreeDaysFor(Out.Days, Costs);")
+    # SINCE 2026-12-20: the run's days after the tree, then the Tainted Shards' days of the run, last.
+    run_days = options.find("Out.Days = RunDaysFor(Out.Days);")
+    before_the_shards = options.find("Out.DaysBeforeTheShards = Out.Days;")
+    shards_taken = options.find("Out.Days -= Out.DaysSaved;")
     refusal = options.find("CraftGold + Out.Gold")
-    assert -1 < shards < kept_residue < kept_days < factor < reset < days < refusal, (
-        "OptionsOn does not keep the options' figures and then apply the tree's residue, reset and days, after the shards "
-        "and before its gold refusal")
+    assert (-1 < shards < kept_residue < kept_days < factor < reset < days < run_days < before_the_shards < shards_taken
+            < refusal), (
+        "OptionsOn does not keep the options' figures, apply the tree's residue, reset and days, then the run's days, "
+        "then the Tainted Shards' days, all before its gold refusal")
     assert "StabilizedResidueShare - Costs.StabilizerShareReduced" in options, "Stable Compounds does not act on the share"
 
 
