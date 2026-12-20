@@ -61,6 +61,7 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPowerScore.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 // The floor under a gadget, which it is stood on at its placing and as it walks (2026-12-03).
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Components/CapsuleComponent.h"
@@ -2331,6 +2332,11 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			   *TypeName, *GetName(), *GetNameSafe(Target), Damage, Resolved.Landed(), Resolved.DealtToHealth,
 			   Resolved.bEvaded ? TEXT(", evaded") : TEXT(""),
 			   Resolved.bRefusedByImmunityToAttacker ? TEXT(", refused by immunity") : TEXT(""));
+		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`), 2026-12-20.
+		if (Cast<ACataclysmEnemyCharacter>(Target))
+		{
+			CataclysmCombatSummary::NoteBlow(this, /*bByMinion=*/true, Resolved.Landed(), Resolved.DealtToHealth);
+		}
 	}
 	// AND NOTHING AT ALL WITHOUT A TYPE ROW, SINCE ISSUE #1515. A minion used
 	// to fall back to 30% of its SUMMONER'S weapon damage here, which the
