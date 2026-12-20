@@ -1091,10 +1091,12 @@ public:
 	 * A percentage of the summoner's weapon is a fourth channel however it is
 	 * written, which is why this is a flat figure.
 	 *
-	 * SETTLED ONCE, AT SPAWN, rather than read on every blow. A minion's
-	 * damage rises with the summoner's LEVEL, and a level does not change
-	 * during the twenty seconds an imp exists. Reading it per blow would cost
-	 * a table lookup for every swing of every minion in a Horde wave.
+	 * SET AT SPAWN rather than read on every blow, which would cost a table
+	 * lookup for every swing of every minion in a Horde wave. A minion's
+	 * damage rises with the summoner's LEVEL, and a permanent minion outlives
+	 * a level, so since the minion gear slice's step 3 (2026-12-20) the army's
+	 * step multiplies it by the row's blow at the new level over the old
+	 * (`UCataclysmNecromancerArmy::FiguresStep`).
 	 *
 	 * ZERO MEANS NO TYPE WAS NAMED, and `AttackTarget` then falls back to the
 	 * old share of the summoner. That is reachable in the game rather than
@@ -2396,6 +2398,9 @@ public:
 	 * and a spike trap are both this class and must not share a reach or a
 	 * firing rate. They start at the defaults above so a minion spawned without
 	 * a type behaves exactly as every minion did before issue #622.
+	 *
+	 * REACH AND NOTICE RADIUS FOLLOW THE SUMMONER'S `minion_range` LIVE, re-read
+	 * by the army's step since step 3 (2026-12-20).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ReachCm = DefaultReachCm;
@@ -2670,7 +2675,8 @@ public:
 
 	/**
 	 * The lifetime this minion was given when it was made, after its summoner's `minion_duration`: what Rekindled
-	 * gives it again. Nought for one with no lifetime. Written by `Spawn`.
+	 * gives it again. Nought for one with no lifetime. Written by `Spawn`, and scaled with the time left when the
+	 * summoner's `minion_duration` moves (`UCataclysmNecromancerArmy::FiguresStep`, step 3, 2026-12-20).
 	 */
 	float GrantedLifetimeSeconds = 0.0f;
 
@@ -2745,8 +2751,9 @@ public:
 
 	/**
 	 * What this minion's own blow is multiplied by on a creature: its summoning skill's level factor
-	 * (`UCataclysmSkillLevels::DamageFactor`), READ ONCE WHEN IT WAS MADE, as a ground zone's is when it is laid. Issue
-	 * #2764, slice 2b, by judgement 4 (accepted 2026-11-19). 1 for a minion no levelling skill made.
+	 * (`UCataclysmSkillLevels::DamageFactor`). Issue #2764, slice 2b, by judgement 4 (accepted 2026-11-19), read once when
+	 * it was made, as a ground zone's is when it is laid; since step 3 (2026-12-20) the army's step re-reads it from
+	 * the skill's level now (`UCataclysmNecromancerArmy::FiguresStep`). 1 for a minion no levelling skill made.
 	 */
 	float LevelFactorOnCreatures = 1.0f;
 

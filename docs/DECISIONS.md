@@ -2,6 +2,106 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Minions update live: health, blow, reach, lifetime and level follow the summoner (minion gear, step 3)
+
+### SAID FIRST
+
+- **Not yet compiled or run in Unreal.** This entry is written before the test window; its figures are added after it.
+- **This changes built behaviour for permanent minions.** Until now a permanent minion's live health (Standing Army,
+  Lone Revenant, First Among the Dead) added a rise in its maximum to its current health as well. It no longer does:
+  every minion now follows the player's own rule for a maximum that moves. See ruling (a) below.
+- **The live re-read's cost is not measured yet.** The coordinating session's condition: measured in the window, and
+  if it adds more than 50 microseconds to a step for 30 minions, the slice stops and a cache is chosen instead.
+- **Nobody has played it.**
+
+**What this is.** Step 3 of the minion gear work the owner made the priority on 2026-12-19, and the build of the owner's
+ruling of 2026-09-13, "Minions update live rather than snapshotting" (recorded then as not built). Until now a minion's
+health, the level part of its blow, its reach, its lifetime and its summoning skill's level factor were taken once at
+the summoning, and a thrall's figures once at its take. A player who changed an item, took a passive or levelled kept
+an army made from the old figures until it was summoned again.
+
+**How it works.** `UCataclysmNecromancerArmy::Step`, which every commanded character already takes every quarter
+second from the regeneration step, now re-reads, for every follower, a placed machine's included:
+
+| Figure | Re-read as | Function |
+|---|---|---|
+| Maximum health | its type row's health at the summoner's level now, times `minion_health` now; only the difference is written | `HealthStep` |
+| Damage per hit | the type row's level part: the difference between the row's blow at the level now and at the level last kept | `FiguresStep` |
+| Reach, notice radius | the type row's figures times `minion_range` now | `FiguresStep` |
+| Lifetime | the time LEFT, scaled by `minion_duration` now over what it was last kept at; what Rekindled gives again scales with it; a lifespan of nought stays nought | `FiguresStep` |
+| Skill level factor | the summoning skill's level now, as `UCataclysmSkillLevels::LevelFactorOf` reads it at the summoning | `FiguresStep` |
+| A thrall's health, attack damage, armour | the take's figures at the commander's level now and its `minion_health` now, written without a refill | `ThrallStep` |
+
+- **The figures a minion follows live are recorded at the summoning** on its army mark
+  (`UCataclysmArmyMark`, `RecordLiveFigures`, called by `ACataclysmMinion::Spawn`), so the step does not look the
+  type row up.
+- **Only the difference is written**, so what any other rule added to the body stays: Bound Bones' part, the
+  Abomination's growth, a hand-raised maximum. A husk raised at a share of a husk's figures takes a change at that
+  share (`HealthShare`, `DamageShare` on the mark).
+- **Some bodies do not follow their type row**, because their figures are not their type row's
+  (`StopFollowingTheRow`): a Foul Wake decoy (its 300 is the sentence's figure), the Abomination and the Bone Colossus
+  (their health and blow come from the dead and grow by their own rules), and Second Death's husk (a copy of the dead
+  follower). Their lifetimes still follow `minion_duration`.
+- **Raised on remains** (`UCataclysmRemains::RaiseOn`) already scales health by the new tag's multiplier; it now tells
+  the mark, so the step does not apply the same change twice.
+- **A thrall** is rewritten only when its commander's level or `minion_health` moved, because the write rewrites every
+  starting figure (`ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth`). Its health and energy shield are
+  put back where they stood and held at the new maximums.
+- **Not stats, and unchanged:** a type row's attack interval, a trap's arming time. Damage per blow, attack speed and
+  every other stat a blow reads were already read at the blow.
+
+**Ruling (a), the coordinating session, 2026-12-20: one rule for every body.** The player's own rule
+(`UCataclysmVitalAttributeSet::PostAttributeChange`): a raised maximum heals nothing, and a lowered maximum lowers
+health to fit. For every minion, permanent ones included. The reason: taking an item off and putting it on again must
+not heal an army, which the old permanent-minion rule allowed. The one exception is the moment a permanent minion is
+made (`MakePermanent`), when the `Minion.Permanent` tag first lets Standing Army and Lone Revenant reach it; that is
+still its summoning, so that rise fills, as `Spawn`'s figure does.
+
+**Ruling (b), the coordinating session, 2026-12-20: re-read every step**, inside `Step`, rather than on events. There
+is a gear event (`EquipmentChanged`) but no event for a character level or a skill level. Condition: measure the cost
+of `Step` for 30 minions of mixed kinds with and without the re-read, and stop for a cache if it adds more than 50
+microseconds a step. `Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead`
+measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the game never sets.
+
+**Research.**
+- **Path of Exile 1**: the wiki's *Snapshot* page (poewiki.net/wiki/Snapshot) says minions update when the stats of the
+  skill that summoned them change, gem levels and support gems included, and describes snapshotting as mostly removed
+  from the game. A Grinding Gear Games forum post (pathofexile.com/forum/view-thread/951414) says minions from the
+  listed summon skills update dynamically to every stat and support gem change.
+- **Last Epoch**: minions snapshotted the player's gear at the summoning until Season 3 (players had to summon them
+  again; forum threads 72504 and 77057). The developers then said the majority of common snapshotting cases were
+  resolved and minions refresh their stats when nodes or equipment change while summoned (devtrackers.gg, the
+  developer post "The case against minion snapshotting"; Season 3 patch notes, "fixed many common cases of minion
+  snapshotting from items").
+- **What the research settles:** that minion figures should follow the summoner live; both games moved away from
+  snapshotting because players had to summon again after every change. **What it does not settle, and is judged
+  here:** the current-health rule on a moving maximum (ruled (a), borrowed from this game's own player), the lifetime
+  rescale of the time left rather than a restart, and a step re-read rather than events.
+
+**Tests.** `Cataclysm.MinionsUpdateLive.` (8): an Imp's maximum follows `minion_health` both ways with the player's
+health rule; a summoner's level-up raises a standing Imp's health and blow; a placed Ballista follows; a thrall
+follows its commander's level without a refill (through `Step`, which shows a thrall reaches it); the lifetime left
+rescales and a lifespan of nought stays nought; reach and notice radius follow `minion_range`; the blow's level factor
+follows the summoning skill's level; and the timing measurement. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
+which pinned the snapshot and said it should be replaced when the refresh was built, is now
+`Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndFollowsLaterGearAtTheArmyStep`.
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | `HealthStep` returns before the re-read for a minion without `Minion.Permanent` | the Imp, level-up and Ballista tests |
+| P2 | a rise in the maximum is added to current health | the Imp and level-up tests |
+| P3 | the lifetime left is not rescaled | the lifetime test |
+
+### Not proved
+
+- Nobody has played it.
+- The cost of the re-read, until the window measures it.
+- A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
+  seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
+  that way.
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**

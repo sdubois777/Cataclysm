@@ -1386,8 +1386,8 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 	// minion", ruled 2026-09-13. Through the creature's own figures rather than a write to
 	// the attribute, because `ApplyStartingAttributes` rewrites maximum health from them
 	// whenever anything sets a creature's figures, and a rung raised later would drop it.
-	// Fixed at the take, as a summoned minion's health is fixed at its summoning; the
-	// owner's "minions update live rather than snapshotting" is recorded and not built.
+	// Taken here and kept live after, since the minion gear slice's step 3 (2026-12-20), by
+	// `UCataclysmNecromancerArmy::ThrallStep`, which writes a change without a refill.
 	// NO TYPE TAGS, UNLIKE ITS DAMAGE. Issue #340's ruling of 2026-11-02 made a thrall a `Minion.Creature` for minion
 	// damage, which is the only stat `game/Data/MinionScaling.csv` scales; its health was left as it was asked, with no
 	// tags, so a minion_health row requiring a tag does not reach a thrall. Not ruled either way.
@@ -1402,7 +1402,8 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// Common of its kind, and the minion health below multiplies the result.
 		//
 		// SET AS ITS STARTING FIGURES, through the three setters the dungeon builds a creature with, so a rung raised
-		// later scales these and a save keeps them. FIXED AT THE TAKE, as a summoned minion's are at its summoning.
+		// later scales these and a save keeps them. TAKEN AT THE TAKE AND KEPT LIVE AFTER: a level the commander gains
+		// rebuilds them at the new level, without a refill (`UCataclysmNecromancerArmy::ThrallStep`, step 3, 2026-12-20).
 		//
 		// A CREATURE OF NO DESIGNED KIND KEEPS ITS OWN FIGURES: the sandbox's training dummy, which the tests take, has
 		// no archetype row, and a missing table leaves every creature as it was.
@@ -1428,6 +1429,13 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// `minion_health` row required `Minion.Creature`, the other tag, so nothing that existed changes.
 		AsCreature->SetCommanderHealthMultiplier(SummonerMultiplierFor(
 			Commander, TEXT("minion_health"), ThrallMinionTags()));
+
+		// AND THE LEVEL THEY WERE TAKEN AT, which `UCataclysmNecromancerArmy::ThrallStep` measures a level gained
+		// against: the minions-update-live slice, step 3 (2026-12-20).
+		if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(AsCreature))
+		{
+			Mark->LiveLevel = ACataclysmMinion::LevelOfSummonerFor(Commander);
+		}
 	}
 
 	// AND IT IS HEALED TO FULL, ONCE, AT THE MOMENT IT IS TAKEN. The project

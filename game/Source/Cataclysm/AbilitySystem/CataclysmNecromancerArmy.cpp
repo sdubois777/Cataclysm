@@ -18,8 +18,13 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "Cataclysm.h"
+#include "Character/CataclysmEnemyCharacter.h"
+#include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmSkillLevels.h"
 #include "Components/PrimitiveComponent.h"
 #include "Data/CataclysmDataRows.h"
+#include "Dungeon/CataclysmEnemyStrength.h"
+#include "Player/CataclysmPlayerState.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/IConsoleManager.h"
@@ -169,24 +174,11 @@ void UCataclysmNecromancerArmy::MakePermanent(ACataclysmMinion* Minion)
 		Minion->TypeTags.AddTag(Permanent);
 	}
 
-	// AND ITS HEALTH KEPT LIVE FROM ITS TYPE ROW FROM NOW ON, starting from what `Spawn` gave it. A judgement of this
-	// slice: the owner's ruling that minions update live (2026-09-13) is recorded as not built for health, and a minion
-	// that stands until killed is where it matters, so a row taken after it rose -- Standing Army's next point, Lone
-	// Revenant -- and First Among the Dead, whose minion changes, all reach it.
-	const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Minion);
-	const FCataclysmMinionTypeRow* Type =
-		ACataclysmMinion::FindType(ACataclysmMinion::LoadTypeTable(), Minion->TypeName);
-	UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion);
-	if (Type && System && Mark)
-	{
-		float Damage = 0.0f;
-		ACataclysmMinion::TypeFiguresAtLevel(*Type, ACataclysmMinion::LevelOfSummonerFor(Minion->Summoner),
-											 Mark->TypeHealth, Damage);
-		const UCataclysmAbilitySystemComponent* Own = Cast<UCataclysmAbilitySystemComponent>(System);
-		Mark->HealthFromRows = MaximumHealthOf(Minion) - (Own ? Own->BoundBonesHealthAdded : 0.0f);
-		Mark->bHealthKeptLive = Mark->TypeHealth > 0.0f && Mark->HealthFromRows > 0.0f;
-		HealthStep(Minion);
-	}
+	// AND ITS HEALTH TAKEN AGAIN WITH THAT TAG, AS AT ITS SUMMONING. `Spawn` keeps every minion's health live since the
+	// minions-update-live slice, step 3 (2026-12-20); a row requiring `Minion.Permanent` (Standing Army, Lone Revenant)
+	// first reaches it here, and this is still the moment it is made, so a rise FILLS, as `Spawn`'s figure does. Every
+	// later rise heals nothing, by the player's rule (`HealthStep`).
+	HealthStep(Minion, /*bFillARise=*/true);
 }
 
 bool UCataclysmNecromancerArmy::IsPermanentMinion(const AActor* Follower)
@@ -338,15 +330,27 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 		return;
 	}
 
-	// A PLACED MACHINE REGENERATES AND DOES NOTHING ELSE HERE. Its health is not a permanent minion's live figure and
-	// Master's Edge is a thrall's, so both stay a creature's. Regeneration reached no machine until 2026-12-19: the
-	// minion life regeneration affix says "minions", and the coordinating session ruled under the owner's consistency
-	// rule that a player should not have to test whether a machine is one, as the damage it takes already treats it.
-	const bool bMachine = IsAMachine(Character);
-	if (!bMachine)
+	// EVERY FOLLOWER'S FIGURES FOLLOW ITS COMMANDER LIVE, a placed machine's included: the owner's ruling of 2026-09-13
+	// that minions update "anytime gear/passives/skills change", built by the minions-update-live slice, step 3
+	// (2026-12-20). A minion's health, blow, reach, lifetime left and level factor; a thrall's take figures.
+	if (!bLiveReReadSwitchedOffForTiming)
 	{
-		HealthStep(Character);
+		if (ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Character))
+		{
+			HealthStep(Minion);
+			FiguresStep(Minion);
+		}
+		else
+		{
+			ThrallStep(Character, Commander);
+		}
 	}
+
+	// A PLACED MACHINE THEN REGENERATES AND DOES NOTHING ELSE HERE: Master's Edge is a thrall's. Regeneration reached no
+	// machine until 2026-12-19: the minion life regeneration affix says "minions", and the coordinating session ruled
+	// under the owner's consistency rule that a player should not have to test whether a machine is one, as the damage
+	// it takes already treats it.
+	const bool bMachine = IsAMachine(Character);
 
 	UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Character);
 	if (!System || !System->HasAttributeSetForAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()))
@@ -400,38 +404,200 @@ void UCataclysmNecromancerArmy::Step(AActor* Character, float SecondsInStep)
 	}
 }
 
-void UCataclysmNecromancerArmy::HealthStep(AActor* Character)
+bool UCataclysmNecromancerArmy::bLiveReReadSwitchedOffForTiming = false;
+
+void UCataclysmNecromancerArmy::RecordLiveFigures(ACataclysmMinion* Minion, const FCataclysmMinionTypeRow& Type,
+												  int32 Level, float RowHealth, float DurationMultiplier)
+{
+	UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion);
+	if (!Mark)
+	{
+		return;
+	}
+	Mark->bRowFiguresKnown = true;
+	Mark->TypeBaseHealth = Type.BaseHealth;
+	Mark->TypeHealthPerLevel = Type.HealthPerLevel;
+	Mark->TypeBaseDamage = Type.BaseDamage;
+	Mark->TypeDamagePerLevel = Type.DamagePerLevel;
+	Mark->TypeReachCm = Type.ReachCm;
+	Mark->TypeNoticeRadiusCm = Type.NoticeRadiusCm;
+	Mark->LiveLevel = Level;
+	Mark->TypeHealth = Type.BaseHealth + Type.HealthPerLevel * static_cast<float>(Level);
+	Mark->HealthFromRows = RowHealth;
+	Mark->bHealthKeptLive = RowHealth > 0.0f && Mark->TypeHealth > 0.0f;
+	if (DurationMultiplier > 0.0f)
+	{
+		Mark->DurationMultiplier = DurationMultiplier;
+	}
+}
+
+void UCataclysmNecromancerArmy::StopFollowingTheRow(AActor* Minion)
+{
+	if (UCataclysmArmyMark* Mark = Minion ? Minion->FindComponentByClass<UCataclysmArmyMark>() : nullptr)
+	{
+		Mark->bHealthKeptLive = false;
+	}
+}
+
+void UCataclysmNecromancerArmy::HealthStep(AActor* Character, bool bFillARise)
 {
 	ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Character);
 	UCataclysmArmyMark* Mark = Minion ? Minion->FindComponentByClass<UCataclysmArmyMark>() : nullptr;
 	UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Minion);
-	if (!Mark || !Mark->bHealthKeptLive || !System || UCataclysmSkillEffects::IsDead(Minion)
+	if (!Mark || !Mark->bHealthKeptLive || !Mark->bRowFiguresKnown || !System || UCataclysmSkillEffects::IsDead(Minion)
 		|| !IsValid(Minion->Summoner))
 	{
 		return;
 	}
 
-	// ITS TYPE'S HEALTH TIMES ITS SUMMONER'S `minion_health` NOW, asked with its own tags and as the minion asking, so
-	// First Among the Dead's condition is judged for it.
-	const float Wanted = Mark->TypeHealth
+	// ITS TYPE'S HEALTH AT ITS SUMMONER'S LEVEL NOW, TIMES ITS SUMMONER'S `minion_health` NOW, asked with its own tags and
+	// as the minion asking, so First Among the Dead's condition is judged for it.
+	const float AtLevel = Mark->TypeBaseHealth
+		+ Mark->TypeHealthPerLevel * static_cast<float>(ACataclysmMinion::LevelOfSummonerFor(Minion->Summoner));
+	const float Wanted = AtLevel
 		* UCataclysmCommand::SummonerMultiplierFor(Minion->Summoner, TEXT("minion_health"), Minion->TypeTags, Minion);
-	const float Change = Wanted - Mark->HealthFromRows;
-	if (Wanted <= 0.0f || FMath::IsNearlyZero(Change, 0.01f))
+	Mark->TypeHealth = AtLevel;
+	if (Wanted <= 0.0f || FMath::IsNearlyEqual(Wanted, Mark->HealthFromRows, 0.01f))
 	{
 		return;
 	}
 
-	// ONLY THE DIFFERENCE IS WRITTEN, as Bound Bones writes its own, so what another rule added stays: a rise is added to
-	// the maximum and to health, and a fall comes off the maximum with health held at the new maximum.
+	// ONLY THE DIFFERENCE IS WRITTEN, as Bound Bones writes its own, so what another rule added stays; at the share of its
+	// row a risen minion was raised with.
 	const FGameplayAttribute MaxHealth = UCataclysmVitalAttributeSet::GetMaxHealthAttribute();
 	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-	const float NewMaximum = FMath::Max(1.0f, System->GetNumericAttribute(MaxHealth) + Change);
+	const float Change = (Wanted - Mark->HealthFromRows) * Mark->HealthShare;
+	const float OldMaximum = System->GetNumericAttribute(MaxHealth);
+	const float NewMaximum = FMath::Max(1.0f, OldMaximum + Change);
 	Mark->HealthFromRows = Wanted;
 	System->SetNumericAttributeBase(MaxHealth, NewMaximum);
-	const float NewHealth = Change > 0.0f
-		? System->GetNumericAttribute(Health) + Change
-		: FMath::Min(System->GetNumericAttribute(Health), NewMaximum);
+
+	// AND THE PLAYER'S RULE FOR A MAXIMUM THAT MOVES, every minion's alike (the coordinating session's ruling (a),
+	// 2026-12-20): a rise heals nothing, and a fall takes what no longer fits. Until step 3 a permanent minion's rise was
+	// added to its health as well, which made taking an item off and on again heal an army.
+	const float Current = System->GetNumericAttribute(Health);
+	const float NewHealth = bFillARise && NewMaximum > OldMaximum ? Current + (NewMaximum - OldMaximum)
+																	: FMath::Min(Current, NewMaximum);
 	System->SetNumericAttributeBase(Health, FMath::Clamp(NewHealth, 1.0f, NewMaximum));
+
+	// AND A GADGET'S DRAIN, a percent of the maximum it was placed with, moves with it, for the reason that field gives:
+	// a gadget with more health is emptied in the same time.
+	if (Minion->SpawnedMaxHealth > 0.0f)
+	{
+		Minion->SpawnedMaxHealth = FMath::Max(1.0f, Minion->SpawnedMaxHealth + Change);
+	}
+}
+
+void UCataclysmNecromancerArmy::FiguresStep(ACataclysmMinion* Minion)
+{
+	UCataclysmArmyMark* Mark = Minion ? Minion->FindComponentByClass<UCataclysmArmyMark>() : nullptr;
+	if (!Mark || UCataclysmSkillEffects::IsDead(Minion) || !IsValid(Minion->Summoner))
+	{
+		return;
+	}
+	const AActor* Summoner = Minion->Summoner;
+
+	if (Mark->bRowFiguresKnown)
+	{
+		// ITS BLOW, BY ITS TYPE ROW'S LEVEL PART: the difference between the row's blow at the summoner's level now and at
+		// the level it was last kept at, added at the share of its row it was raised with.
+		const int32 Level = ACataclysmMinion::LevelOfSummonerFor(Summoner);
+		if (Mark->bHealthKeptLive && Mark->LiveLevel != INDEX_NONE && Level != Mark->LiveLevel)
+		{
+			const float Difference =
+				Mark->TypeDamagePerLevel * static_cast<float>(Level - Mark->LiveLevel) * Mark->DamageShare;
+			Minion->OwnDamagePerHit = FMath::Max(0.0f, Minion->OwnDamagePerHit + Difference);
+		}
+		Mark->LiveLevel = Level;
+
+		// ITS REACH AND NOTICE RADIUS, its type row's times `minion_range` now, as `Spawn` takes them.
+		if (Mark->bHealthKeptLive)
+		{
+			const float Range =
+				UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_range"), Minion->TypeTags);
+			const float Lengthened = Range > 0.0f ? Range : 1.0f;
+			Minion->ReachCm = Mark->TypeReachCm * Lengthened;
+			Minion->NoticeRadiusCm = Mark->TypeNoticeRadiusCm * Lengthened;
+		}
+	}
+
+	// THE TIME IT HAS LEFT, scaled by `minion_duration` now over what it was last kept at, and what Rekindled gives again
+	// with it. A lifespan of nought never runs out and stays nought.
+	if (Mark->DurationMultiplier > 0.0f)
+	{
+		const float Duration = UCataclysmCommand::SummonerMultiplierFor(Summoner, TEXT("minion_duration"), Minion->TypeTags);
+		const float Now = Duration > 0.0f ? Duration : 1.0f;
+		if (!FMath::IsNearlyEqual(Now, Mark->DurationMultiplier, 0.0001f))
+		{
+			const float Left = Minion->GetLifeSpan();
+			if (Left > 0.0f)
+			{
+				const float Scale = Now / Mark->DurationMultiplier;
+				Minion->SetLifeSpan(Left * Scale);
+				Minion->GrantedLifetimeSeconds *= Scale;
+			}
+			Mark->DurationMultiplier = Now;
+		}
+	}
+
+	// AND ITS SUMMONING SKILL'S LEVEL FACTOR, the skill's level now, as `UCataclysmSkillLevels::LevelFactorOf` reads it at
+	// the summoning.
+	if (!Minion->SummoningSkillRow.IsNone())
+	{
+		if (const ACataclysmPlayerState* Holder = UCataclysmSkillLevels::PlayerOf(Summoner))
+		{
+			Minion->LevelFactorOnCreatures =
+				static_cast<float>(UCataclysmSkillLevels::DamageFactor(Holder->SkillLevelOf(Minion->SummoningSkillRow)));
+		}
+	}
+}
+
+void UCataclysmNecromancerArmy::ThrallStep(AActor* Character, const AActor* Commander)
+{
+	ACataclysmEnemyCharacter* Thrall = Cast<ACataclysmEnemyCharacter>(Character);
+	if (!Thrall || !IsValid(Commander) || UCataclysmSkillEffects::IsDead(Thrall))
+	{
+		return;
+	}
+
+	// ITS TAKING SKILL'S LEVEL FACTOR, as a minion's summoning skill's.
+	if (!Thrall->TakenBySkillRow.IsNone())
+	{
+		if (const ACataclysmPlayerState* Holder = UCataclysmSkillLevels::PlayerOf(Commander))
+		{
+			Thrall->TakenLevelFactorOnCreatures =
+				static_cast<float>(UCataclysmSkillLevels::DamageFactor(Holder->SkillLevelOf(Thrall->TakenBySkillRow)));
+		}
+	}
+
+	// ITS TAKE'S FIGURES AT ITS COMMANDER'S LEVEL NOW, AND ITS `minion_health` NOW, asked as the take asks them
+	// (`UCataclysmCommand`), and written only when one of the two moved, since the write rewrites every starting figure.
+	UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Thrall);
+	if (!Mark)
+	{
+		return;
+	}
+	const int32 Level = ACataclysmMinion::LevelOfSummonerFor(Commander);
+	if (Mark->LiveLevel == INDEX_NONE)
+	{
+		Mark->LiveLevel = Level;
+	}
+	const float Multiplier = FMath::Max(0.0f, UCataclysmCommand::SummonerMultiplierFor(
+												  Commander, TEXT("minion_health"), UCataclysmCommand::ThrallMinionTags()));
+	const bool bLevelMoved = Level != Mark->LiveLevel;
+	if (!bLevelMoved && FMath::IsNearlyEqual(Multiplier, Thrall->GetCommanderHealthMultiplier(), 0.0001f))
+	{
+		return;
+	}
+	FCataclysmStartingFigures AsAMinion;
+	const bool bFigures = bLevelMoved && !Thrall->ArchetypeRow.IsNone()
+		&& UCataclysmEnemyStrength::ThrallFiguresFor(
+			UCataclysmEnemyRarity::LoadEnemyRarityTable(), UCataclysmEnemyStrength::LoadEnemyArchetypeTable(),
+			ACataclysmMinion::LoadTypeTable(), Thrall->ArchetypeRow, Level, AsAMinion);
+	Thrall->RewriteCommandedFiguresKeepingHealth(bFigures ? AsAMinion.Health : 0.0f,
+												 bFigures ? AsAMinion.AttackDamage : -1.0f,
+												 bFigures ? AsAMinion.Armour : -1.0f, Multiplier);
+	Mark->LiveLevel = Level;
 }
 
 void UCataclysmNecromancerArmy::CriticalFiguresFor(const ACataclysmMinion* Minion, float& OutChance,
@@ -666,6 +832,12 @@ ACataclysmMinion* UCataclysmNecromancerArmy::RaiseHusk(AActor* Commander, const 
 	{
 		Risen->OwnDamagePerHit *= DamageShare;
 	}
+	// AND THE SHARES KEPT, so a later change to its row's figures reaches it at the share it was raised with.
+	if (UCataclysmArmyMark* Shares = UCataclysmArmyMark::On(Risen))
+	{
+		Shares->HealthShare = HealthShare > 0.0f ? HealthShare : 1.0f;
+		Shares->DamageShare = DamageShare >= 0.0f ? DamageShare : 1.0f;
+	}
 
 	UCataclysmCommand::HoldReserve(Commander, Risen, Reserve);
 	if (bTaunts && Row.Params.bTaunts)
@@ -713,6 +885,8 @@ int32 UCataclysmNecromancerArmy::FollowerDied(AActor* Follower, AActor* Commande
 			{
 				Husk->OwnDamagePerHit = Blow;
 			}
+			// A COPY OF THE DEAD FOLLOWER'S FIGURES, NOT A HUSK ROW'S, so they do not follow the husk row live.
+			StopFollowingTheRow(Husk);
 			Husk->SetActorScale3D(Follower->GetActorScale3D());
 			return RoseAsAHusk;
 		}

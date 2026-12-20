@@ -1862,9 +1862,9 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// whose reach alone grew would still fire only at what it noticed. The
 		// two are equal on Bolt Turret and Ballista today.
 		//
-		// A SNAPSHOT AT THE SUMMONING, as health and duration are, and a
-		// multiplier of nought or less keeps the stated figures, as duration's
-		// does.
+		// TAKEN HERE AND KEPT LIVE AFTER, by `UCataclysmNecromancerArmy::FiguresStep`
+		// (the minions-update-live slice, step 3, 2026-12-20), and a multiplier of
+		// nought or less keeps the stated figures, as duration's does.
 		const float RangeMultiplier =
 			UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_range"), Minion->TypeTags);
 		const float Lengthened = RangeMultiplier > 0.0f ? RangeMultiplier : 1.0f;
@@ -1907,7 +1907,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// weapon -- and the four columns behind it have been in
 		// `game/Data/MinionTypes.csv` since, read by nothing.
 		//
-		// THE LEVEL IS READ ONCE. It cannot change while this minion exists.
+		// THE LEVEL AT THE SUMMONING. A summoner who levels while it stands raises its blow and its health by the
+		// difference: `UCataclysmNecromancerArmy::FiguresStep` and `HealthStep` (step 3, 2026-12-20).
 		const int32 Level = LevelOfSummoner(InSummoner);
 		Minion->OwnDamagePerHit =
 			RaisedByLevel(Type->BaseDamage, Type->DamagePerLevel, Level);
@@ -1925,11 +1926,15 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// `ACataclysmEnemyCharacter` sets a creature's health the same way and
 		// records the same reason.
 		//
-		// HEALTH IS TAKEN ONCE, AT THE SUMMONING, AND THAT IS A SNAPSHOT. Issue
-		// #898. Damage is read fresh at every blow and attack speed at every
-		// swing, so this is the one minion figure that does not follow a gear
-		// change. It is a pool: the maximum is written to an attribute here and
-		// nothing re-runs this when equipment or passives change.
+		// HEALTH IS TAKEN HERE AND KEPT LIVE AFTER, since the minions-update-live
+		// slice, step 3 (2026-12-20): `UCataclysmNecromancerArmy::HealthStep`
+		// re-reads it every quarter second, with the player's rule for a maximum
+		// that moves. What follows is the history of why it was a snapshot.
+		//
+		// Issue #898. Damage is read fresh at every blow and attack speed at every
+		// swing, so this was the one minion figure that did not follow a gear
+		// change. It is a pool: the maximum is written to an attribute here and,
+		// until step 3, nothing re-ran this when equipment or passives changed.
 		//
 		// AND THAT IS THE CASE THE DESIGN ALREADY NAMES. The decision of
 		// 2026-09-13, section "Minions update live rather than snapshotting",
@@ -1958,6 +1963,9 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 			Minion->AbilitySystemComponent->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetHealthAttribute(), OwnHealth);
 		}
+		// AND WHAT IT FOLLOWS LIVE FROM, its row's figures and what it was given. Step 3, 2026-12-20.
+		UCataclysmNecromancerArmy::RecordLiveFigures(
+			Minion, *Type, Level, Minion->AbilitySystemComponent && OwnHealth > 0.0f ? OwnHealth : 0.0f, 0.0f);
 
 		// AND A SHARE OF ITS SUMMONER'S SHIELD, FULL, IF THE SUMMONER HOLDS
 		// SHARED BLOOD. Issue #1515. The step keeps it in line afterwards.
@@ -1992,21 +2000,28 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// deployed machine as well as a summoned minion, and the stat belongs to the
 	// summoner, so both are "what you summon".
 	//
-	// FIXED AT THE SUMMONING, like health above and for the reason given there:
-	// the owner's ruling that minions follow later gear and passive changes is
-	// recorded as not built, and this is a second figure it covers.
+	// TAKEN HERE AND KEPT LIVE AFTER: `UCataclysmNecromancerArmy::FiguresStep`
+	// scales the time it has LEFT by the new multiplier over this one (step 3,
+	// 2026-12-20). A lifespan of nought, which never runs out, stays nought.
 	//
 	// A MULTIPLIER OF ZERO OR LESS KEEPS THE STATED LIFETIME, and this guard is
 	// not the one health has for the same case. `SetLifeSpan(0)` means "never
 	// expires", so a reduction of a hundred per cent would otherwise make a
 	// minion permanent. No shipped row reduces the duration; this says what
 	// would happen rather than leaving it to the engine's meaning of zero.
-	const float Duration =
-		Lifetime * UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
+	const float DurationMultiplier =
+		UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
+	const float Duration = Lifetime * DurationMultiplier;
 	Minion->SetLifeSpan(Duration > 0.0f ? Duration : Lifetime);
 	// AND REMEMBERED, because it is what Rekindled gives again when the time runs out. The demonic tree rework of
 	// 2026-11-24; see `LifeSpanExpired`.
 	Minion->GrantedLifetimeSeconds = Duration > 0.0f ? Duration : Lifetime;
+	// AND THE MULTIPLIER IT WAS GIVEN, which the live step measures a change against: one where the stated lifetime was
+	// kept.
+	if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion))
+	{
+		Mark->DurationMultiplier = Duration > 0.0f ? DurationMultiplier : 1.0f;
+	}
 
 	// AND A GADGET IS STOOD ON THE FLOOR UNDER WHERE IT WAS PUT, searched for from that height (C, accepted 2026-12-03).
 	// A placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`), which is inside ground
@@ -3572,6 +3587,8 @@ ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const F
 		return nullptr;
 	}
 	Made->bIsFoulWakeDecoy = true;
+	// ITS 300 IS THE SENTENCE'S FIGURE, NOT ITS TYPE ROW'S, so it does not follow the row live (step 3, 2026-12-20).
+	UCataclysmNecromancerArmy::StopFollowingTheRow(Made);
 
 	// ITS 300, NOT RAISED BY LEVEL OR BY `minion_health`, which `Spawn` applies. Maximum first, then current, as `Spawn`
 	// sets health and says why.

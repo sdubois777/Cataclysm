@@ -11,6 +11,7 @@
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmDetonation.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmNecromancerArmy.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStruckOnce.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -399,6 +400,12 @@ bool UCataclysmRemains::RaiseOn(AActor* Summoner, ACataclysmMinion* Minion, ACat
 			// MAXIMUM FIRST, for the reason `ACataclysmMinion::Spawn` gives.
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), Maximum);
 			Its->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), Current);
+			// AND THE LIVE FIGURE TOLD, since this is the change the new tag makes to it: without this the live step
+			// (`UCataclysmNecromancerArmy::HealthStep`) would measure the same change and apply it a second time.
+			if (UCataclysmArmyMark* Mark = Minion->FindComponentByClass<UCataclysmArmyMark>())
+			{
+				Mark->HealthFromRows *= Share;
+			}
 		}
 	}
 
