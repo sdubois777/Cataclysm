@@ -23,7 +23,7 @@
       "data": {
         "kind": "basic",
         "name": "Fervour",
-        "description": "Kills generate Fervour: 10 for each enemy you kill, 25 for each Elite or stronger enemy you kill, and 2 for each critical strike you land. While you have this, Fervour drains at 10 per second once 4 seconds have passed since your last kill, so a pause in the killing is what empties it and a full bar means a run of quick kills.",
+        "description": "Kills generate Fervour: 10 for each enemy you kill, 25 for each Elite or stronger enemy you kill, and 2 for each critical strike you land. While you have this, Fervour drains at 10 per second once 4 seconds have passed since your last kill.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -45,7 +45,7 @@
       "data": {
         "kind": "basic",
         "name": "Big Game",
-        "description": "+2% increased damage per point against Elite and stronger enemies, whose kills fill 25 Fervour rather than 10.",
+        "description": "+2% increased damage per point against Elite and stronger enemies.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 12
@@ -89,7 +89,7 @@
       "data": {
         "kind": "basic",
         "name": "Killing Pace",
-        "description": "For 4 seconds after you kill an enemy, +1% increased Attack Speed and +1% increased Movement Speed per point, so one kill carries you to the next.",
+        "description": "For 4 seconds after you kill an enemy, +1% increased Attack Speed and +1% increased Movement Speed per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 12
@@ -177,7 +177,7 @@
       "data": {
         "kind": "basic",
         "name": "Telling Blows",
-        "description": "+1 Fervour per point for each critical strike you land on an Elite or stronger enemy, which keeps the bar up in a long fight where kills are rare.",
+        "description": "+1 Fervour per point for each critical strike you land on an Elite or stronger enemy.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -265,7 +265,7 @@
       "data": {
         "kind": "keystone",
         "name": "Momentum",
-        "description": "Fervour begins to drain 2 seconds later after your last kill: 6 seconds rather than 4.",
+        "description": "Fervour begins to drain 6 seconds after your last kill, rather than 4.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -463,7 +463,7 @@
       "data": {
         "kind": "basic",
         "name": "Arterial",
-        "description": "+3% increased damage over time frequency per point for Bleed you apply, so more of it lands before a quick kill.",
+        "description": "+3% increased damage over time frequency per point for Bleed you apply.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -485,7 +485,7 @@
       "data": {
         "kind": "basic",
         "name": "Hit and Run",
-        "description": "Bleed you apply deals +3% increased damage per point to enemies more than 4 metres from you, which a bleeding enemy is while it chases you.",
+        "description": "Bleed you apply deals +3% increased damage per point to enemies more than 4 metres from you.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -610,8 +610,8 @@
     {
       "id": "basic_b_stem0",
       "position": {
-        "x": 150.0,
-        "y": 55.0
+        "x": 156.7268111872338,
+        "y": 1.9329339673775476
       },
       "type": "basic",
       "data": {
@@ -661,7 +661,7 @@
       "data": {
         "kind": "basic",
         "name": "Read the Giant",
-        "description": "+3% increased damage per point against Bosses, where no kill comes to reset or refill you.",
+        "description": "+3% increased damage per point against Bosses.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -918,8 +918,8 @@
     {
       "id": "keystone_b_kD",
       "position": {
-        "x": 2200.0,
-        "y": 200.0
+        "x": 2364.922586683268,
+        "y": 1.8555972942032275
       },
       "type": "keystone",
       "data": {
@@ -941,7 +941,7 @@
       "id": "basic_c_stem0",
       "position": {
         "x": -150.0,
-        "y": -55.0
+        "y": -1.1855105021293504
       },
       "type": "basic",
       "data": {
@@ -991,7 +991,7 @@
       "data": {
         "kind": "basic",
         "name": "Hunting Leap",
-        "description": "+3% increased range per point for your movement skill, doubled for 2 seconds after a kill, so the jump after a kill reaches the next target.",
+        "description": "+3% increased range per point for your movement skill, doubled for 2 seconds after a kill.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1123,7 +1123,7 @@
       "data": {
         "kind": "basic",
         "name": "Deep Cut",
-        "description": "Your movement skill's hits have a 5% chance per point to apply Bleed. An enemy you leave bleeding behind you has to chase you, and Bleed deals its damage while it moves.",
+        "description": "Your movement skill's hits have a 5% chance per point to apply Bleed.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1536,8 +1536,8 @@
     {
       "id": "keystone_d_kA",
       "position": {
-        "x": 547.0,
-        "y": -505.0
+        "x": 596.5856198358942,
+        "y": -610.932915103956
       },
       "type": "keystone",
       "data": {
@@ -2050,13 +2050,13 @@
     },
     {
       "id": "e_42",
-      "source": "basic_spine_001",
+      "source": "basic_spine_000",
       "target": "basic_b_stem0",
-      "sourceHandle": "n",
-      "targetHandle": "s",
+      "sourceHandle": "e",
+      "targetHandle": "w",
       "type": "dependency",
       "data": {
-        "requiredPoints": 2
+        "requiredPoints": 1
       },
       "selected": false
     },
@@ -2218,13 +2218,13 @@
     },
     {
       "id": "e_56",
-      "source": "basic_spine_002",
+      "source": "basic_spine_000",
       "target": "basic_c_stem0",
-      "sourceHandle": "n",
-      "targetHandle": "s",
+      "sourceHandle": "w",
+      "targetHandle": "e",
       "type": "dependency",
       "data": {
-        "requiredPoints": 2
+        "requiredPoints": 1
       },
       "selected": false
     },

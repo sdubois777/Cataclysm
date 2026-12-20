@@ -297,7 +297,9 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # "Cities can now have up to 5 upgrades", which was a magnitude, so both counts fall by one.
 # 106 SINCE THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE (2026-12-19), slice 2: Claimed's "+1% increased damage per
 # point" became "+1% more damage per point", a magnitude, so both counts rise by one.
-STRINGS_CONTAINING_THE_WORD = 106
+# 105 SINCE THE OWNER'S EDIT OF THE SHADOW TREE (2026-12-20), slice S1: Arterial lost ", so more of it lands before a
+# quick kill", which held the word and was no magnitude, so only this count falls.
+STRINGS_CONTAINING_THE_WORD = 105
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 STRINGS_USING_IT_AS_A_MAGNITUDE = 52
@@ -1270,3 +1272,26 @@ def test_the_measured_wording_counts_are_still_right():
         f"{magnitudes} tree strings use it as a percentage magnitude, and "
         f"STRINGS_USING_IT_AS_A_MAGNITUDE says "
         f"{STRINGS_USING_IT_AS_A_MAGNITUDE}. Update it.")
+
+
+# ---------------------------------------------------------------------------
+# The owner's edit of the Shadow tree, 2026-12-20, slice S1
+# ---------------------------------------------------------------------------
+
+#: The two Shadow nodes the owner moved onto Fervour. Until 2026-12-20 Keen Edge hung off Big Game and Light Feet off
+#: Quick Recovery, each at 2 points. The coordinating session's correction made both ask 1 point, because Fervour
+#: holds only 1 (`test_no_edge_asks_for_more_points_than_its_source_can_hold` would refuse 2).
+SHADOW_NODES_ON_FERVOUR = ("basic_b_stem0", "basic_c_stem0")
+
+
+@pytest.mark.parametrize("target", SHADOW_NODES_ON_FERVOUR)
+def test_the_shadows_keen_edge_and_light_feet_hang_off_fervour_at_one_point(target):
+    """Each of the two has exactly one edge leading to it, from Fervour, asking 1 point. Counting the edges, rather
+    than looking for the one from Fervour, catches the old edge left in beside the new."""
+    data = load("Shadow")
+    fervour = [n["id"] for n in data["nodes"] if n["data"]["name"] == "Fervour"]
+    assert fervour == ["basic_spine_000"], fervour
+    into = [(e["source"], e["data"]["requiredPoints"]) for e in data["edges"] if e["target"] == target]
+    assert into == [("basic_spine_000", 1)], (
+        f"Shadow {target}: the edges leading to it are {into}; the owner's edit of 2026-12-20 hangs it off "
+        f"Fervour (basic_spine_000) at 1 point, and off nothing else.")
