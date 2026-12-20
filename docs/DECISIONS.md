@@ -5,7 +5,8 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — A Horde wave is cleared when it hands over to the next and counts as a dungeon floor cleared this run, and every floor writes its COMBAT SUMMARY when it ends, cleared or not
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal.** The build and the test run wait for a lock grant; this entry is updated with them.
+- **Built and run in Unreal on 1c4bc9591, both guard proofs PROVED** (the evidence below). It has not been played: the
+  owner's next play is the first to write a summary on a floor left uncleared.
 - **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves**, and their Siege Quest that day
   (dungeon 165, 38 floors) none on floors 1 to 7. The summary was built on 2026-12-20 for the owner's tier 2 play, and
   its test used an ordinary floor cleared to none. Those floors' figures are not recoverable.
@@ -69,7 +70,18 @@ wave can be about 55 to about 390 creatures; dungeon 38's were 162 and dungeon 6
 (0.44 s and 0.49 s). **The owner, relayed by the coordinating session on 2026-12-20: the variety of wave sizes is
 fine.** Nothing here changes it.
 
-**EVIDENCE.** To be added with the build and the Unreal run.
+**EVIDENCE.** On `1c4bc9591`, in one window under the editor lock (`horde-wave-clear`):
+
+| Step | What it printed |
+|---|---|
+| Build | "Build: Succeeded - 120 actions, 110 files compiled" |
+| Tests, `Cataclysm.CombatSummary.` | "Tests: 3 tests performed, 3 succeeded, 0 failed"; "Test saves: 5 written and deleted, 0 left behind" |
+| P1: in `BringTheNextWaveIn`, the wave's clear only at none left (`if (LeftStanding == 0) NoteTheFloorOrWaveCleared(LeftStanding);`) | PROVED. With the break in, 1 failed, `AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: its summary ended "(a Horde wave, left with 2 creatures alive)", written as the floor was left, not "2 left standing"; no clear line; the count of floors cleared did not rise. Restored, 3 of 3 passed |
+| P2: in `NoteTheFloorLeft`, the written-check inverted (`bCombatSummaryWritten` read as `!bCombatSummaryWritten`) | PROVED. With the break in, 1 failed, `AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: "Expected 'one summary for floor 2' to be 1, but it was 0". Restored, 3 of 3 passed |
+
+Both proofs failed only the test predicted for each, as registered with the coordinating session. Python, on
+`1c4bc9591` before this evidence was written in: the whole suite, "13045 passed, 11 skipped in 2358.34s (0:39:18)",
+JUnit tests 13056, failures 0, errors 0, skipped 11; `ruff check .` "All checks passed!".
 
 ---
 
