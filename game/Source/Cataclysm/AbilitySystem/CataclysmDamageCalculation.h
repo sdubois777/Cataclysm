@@ -790,6 +790,22 @@ public:
 	static float MinionDamageTakenReductionPercent(const AActor* Body);
 
 	/**
+	 * The minion all resistances affix: a summoner's points, summed over every item that rolls it, added to each of its
+	 * minions' resistance to EVERY damage type, the untyped included, as an enemy's all resistance is. Minion gear step 2,
+	 * ruled by the coordinating session 2026-12-19: one row for all eight types, because the player's Single and Two rows
+	 * exist to choose types and a minion's choice would multiply rows for a niche build.
+	 *
+	 * ADDED IN THE RESISTANCE STEP BESIDE WHAT A MINION INHERITS from "Summoned minions inherit 10%-25% of your armor and
+	 * resistances", so the attacker's penetration applies to it and THE MINION'S OWN CAP, 70 unless a row moves it, holds
+	 * the sum. No cap of its own: a second number would be an exception a player finds by testing. It is not a
+	 * resistance of the summoner, so the inherited share never multiplies it.
+	 */
+	static const TCHAR* MinionAllResistancesStat;
+
+	/** The resistance `Body`'s commander's affix gives it, in points; nought for anything not commanded. Uncapped here. */
+	static float MinionAllResistancesFromCommander(const AActor* Body);
+
+	/**
 	 * What share of its damage an ATTACKER'S hit keeps when its critical roll
 	 * fails, as a percentage. Issue #1686: "Non-critical strikes deal 20%-35%
 	 * less damage" is a `more` row on it.

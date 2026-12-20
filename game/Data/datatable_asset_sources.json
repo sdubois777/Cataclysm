@@ -4,8 +4,8 @@
     {
       "asset": "DT_Affixes",
       "csv": "Affixes.csv",
-      "rows": 100,
-      "csv_sha256": "dba4cd103769fef5c341ac66b18a656693b95bdeea7296544410eba9c7b7f1bd"
+      "rows": 102,
+      "csv_sha256": "16c4864cc726a878c503c5988f8d3ba2df05599034a84b83630a0758afcde79a"
     },
     {
       "asset": "DT_AffixTiers",

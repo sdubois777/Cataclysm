@@ -74,6 +74,8 @@ PERCENTAGE_STATS = [
     ("minion_stun_chance", "the same"),
     ("minion_health_regen_percent_per_ten_seconds", "a per cent of maximum life every ten seconds"),
     ("minion_damage_taken_reduction", "a per cent cut, summed and capped at 50 in MinionDamageTakenReductionPercent"),
+    ("minion_all_resistances", "a resistance in per cent, added beside the inherited share under the cap of 70"),
+    ("minion_life_leech", "a per cent of the minion's own blow, paid to the minion as life"),
 ]
 
 #: Stats that are pools, ratings, counts or amounts per second.

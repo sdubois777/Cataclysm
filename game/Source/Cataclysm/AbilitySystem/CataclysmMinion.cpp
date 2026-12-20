@@ -262,6 +262,10 @@ namespace
 		// can produce today. It is kept so that this change moves no behaviour,
 		// and the decision to keep it is recorded rather than assumed. Issue
 		// #895.
+		//
+		// A MINION DOES LEECH SINCE MINION GEAR STEP 2 (2026-12-19), AND NOT THROUGH ITS OWN FIGURES: its commander's
+		// `minion_life_leech` rows pay it in `UCataclysmLeech::NoteMinionHit`, which runs outside this flag's check as
+		// Shared Leech does. The flag still keeps the minion's own, always nought, figures out.
 		Delivery.bCannotLeech = true;
 
 		// THE RETALIATION EXCLUSION IS GONE, AND THAT IS A DECISION RATHER THAN
