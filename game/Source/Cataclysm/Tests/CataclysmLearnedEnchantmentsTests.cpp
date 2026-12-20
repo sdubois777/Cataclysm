@@ -834,7 +834,7 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	// 547 SINCE THE WORKBOOK ROWS OF THIRTY-THREE CODE-BUILT SKILL ENCHANTMENTS (2026-12-19,
 	// `apply_code_built_rows_batch10_2026_12_19`), none of them a set's. MEASURED by the narrow run on `b06e19434`.
 	// 554 SINCE THE WORKBOOK ROWS OF WAR'S AND DEATH'S FIFTH DELIVERY BATCHES (2026-12-20,
-	// `apply_code_built_rows_batch11_2026_12_20`): seven rows, none of them a set's. PREDICTED, not yet measured.
+	// `apply_code_built_rows_batch11_2026_12_20`): seven rows, none of them a set's. MEASURED by the narrow run on `1aaa455ee`.
 	TestEqual(TEXT("as measured: 554"), List.Num(), 554);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
