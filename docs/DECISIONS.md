@@ -2,6 +2,41 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-19 — The Soul Collector tree's sentences and one position as the owner edited them: six sentences lose a clause, and Gathered Souls moves (the owner's edit of the tree, slice 1)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, under the coordinating session's lock grant**, on `6b9ab976e`:
+  `186 tests performed, 186 succeeded, 0 failed`, `Test saves: 0 written and deleted, 0 left behind`.
+- **The registration predicted 161 and 186 ran.** The groups run were the three registered (`Cataclysm.Passives.`
+  165, `Cataclysm.PassiveTreeList.` 4, `Cataclysm.SoulCollectorRework.` 17). The prediction was wrong because of how
+  it was counted: the count read each test name only up to its second dot, so the 25 tests named
+  `Cataclysm.Passives.<Subgroup>.<Name>` were left out. Counted with subgroups, the group has 165 names.
+- Nothing a node does in play changes; it has not been played.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Soul Collector tree file on 2026-12-19. This slice carries the parts
+that change only text and position; the numbers are slice 2.
+
+| Node | Words removed from its sentence |
+|---|---|
+| Quarry | ", which give the most Fervour" |
+| Empty Hands | ", to fill the bar again quickly" |
+| Between the Dead | ", so you reach the next pack before your Fervour begins to decay" |
+| Held Close | "Crowd control stops your kills, and stopped kills let your Fervour decay." |
+| Gathered Souls (keystone) | ", whoever kills it" (its row already counts any death within 6 metres) |
+| Drain | ", as Death damage" |
+
+- **Drain still deals Death damage**; only the words are removed. Its damage is the stat Hungering Siphon adds to, and
+  the coordinating session accepted keeping it.
+- **Gathered Souls (`SoulCollector_keystone_spine_001`) moves** from (-60, 200) to (-317.62, -134.64), where the
+  owner's file puts it. Its identifier and edges are unchanged, so a saved allocation loads as before.
+
+**EVIDENCE.** Unreal build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly the two
+predicted files, `DT_PassiveNodes.uasset` and `game/Data/datatable_asset_sources.json`; the Unreal run above. The
+whole Python suite on `b25b627ef`: `13013 passed, 12 skipped in 1138.76s`, JUnit 13025 tests, 0 failures, 0 errors,
+12 skipped. No guard proof: nothing in this slice is a guard.
+
+---
+
 ## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
 
 **SAID FIRST.**
