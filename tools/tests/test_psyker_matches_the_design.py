@@ -669,22 +669,23 @@ def arena_table(code, name):
 
 
 def test_every_arena_boss_holds_the_designed_multiple_of_its_health():
-    """The GDD, "The arenas": every arena's boss holds five times the health its rung gives from tier 2, and 1.75
-    times at tier 1 (the owner's ruling of 2026-12-18)."""
+    """The GDD, "The arenas": every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at
+    tier 2 (the coordinating session's of 2026-12-19) and 1.75 times at tier 1 (the owner's ruling of 2026-12-18)."""
     health = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossHealthMultiplierByTier")
-    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives from tier 2, and "
-                       r"(\d+(?:\.\d+)?) times at tier 1", read(DESIGN))
+    stated = re.search(r"Every arena's boss holds (\w+) times the health its rung gives from tier 3, "
+                       r"(\d+(?:\.\d+)?) times at tier 2 and (\d+(?:\.\d+)?) times at\s+tier 1", read(DESIGN))
     assert stated is not None, "the GDD no longer says how many times its rung's health every arena boss holds"
-    assert health == [float(stated.group(2))] + [WORDS[stated.group(1)]] * 7
+    assert health == pytest.approx([float(stated.group(3)), float(stated.group(2))] + [WORDS[stated.group(1)]] * 6)
 
 
 def test_every_arena_boss_strikes_for_the_designed_multiple_of_its_damage():
-    """The GDD, "The arenas": at tier 1 every arena boss's attack damage is multiplied by 0.053, and from tier 2 by
-    nothing (the owner's ruling of 2026-12-18)."""
+    """The GDD, "The arenas": every arena boss's attack damage is multiplied by 0.053 at tier 1 (the owner's ruling of
+    2026-12-18), by 0.0699 at tier 2 (the coordinating session's of 2026-12-19), and from tier 3 by nothing."""
     damage = arena_table(without_comments(read(DUNGEON_MODE_HEADER)), "CataclysmArenaBossDamageMultiplierByTier")
-    stated = re.search(r"at tier 1 its attack damage is multiplied by (\d+(?:\.\d+)?)", read(DESIGN))
-    assert stated is not None, "the GDD no longer says what multiplies an arena boss's damage at tier 1"
-    assert damage == [float(stated.group(1))] + [1.0] * 7
+    stated = re.search(r"its attack damage is multiplied by (\d+(?:\.\d+)?) at tier 1\s+and (\d+(?:\.\d+)?) at tier 2",
+                       read(DESIGN))
+    assert stated is not None, "the GDD no longer says what multiplies an arena boss's damage at tiers 1 and 2"
+    assert damage == pytest.approx([float(stated.group(1)), float(stated.group(2))] + [1.0] * 6)
 
 
 def test_a_critical_1200_percent_blow_lands_about_85_percent_of_the_measured_character_at_tier_1():

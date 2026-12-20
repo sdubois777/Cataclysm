@@ -333,6 +333,8 @@ BODY_SCALE_PER_STEP = 1.20
 #: `sim/analyse_enemy_rebalance_2884.py` on `analysis/enemy-rebalance-2884` measured every figure. The game holds
 #: the same two tables beside `UCataclysmEnemyScore::DamageScale`; `tools/tests/test_enemy_rebalance_port.py` holds
 #: them equal.
+#: TIER 2'S STAYS 1.16 AFTER THE TIER 2 CURVE OF 2026-12-19 (`docs/DECISIONS.md`): no raise above it kept the tier 1
+#: boss-beater's deaths per dungeon on tier 2's opening dungeons at the 0.13 the coordinating session ruled.
 HEALTH_FACTOR_BY_TIER: tuple[float, ...] = (1.00, 1.16, 1.28, 1.29, 1.31, 1.42, 1.42, 1.44)
 DAMAGE_FACTOR_BY_TIER: tuple[float, ...] = (1.00, 1.84, 2.52, 2.95, 3.65, 4.75, 5.12, 5.73)
 
@@ -1019,8 +1021,8 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      floors of a deep dungeon score nothing -- depth tension is negative below
 #      the middle floor -- and their creatures had 1 health and 0 damage.
 #   3. DAMAGE IS SCALED BY THE TIER: x0.05 at tier 1 (an Outpost's; 4 below has
-#      the other rings), then x0.314 at tier 2
-#      rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
+#      the other rings), x0.0208 at tier 2 since 2026-12-19 (5 below), then the
+#      line's x0.429 at tier 3 rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
 #      target" and then "Approve": the tier 8 figures this module's damage
 #      constants were fitted to (issue #108) are unchanged. TIER 1 WAS x0.20,
 #      the first point of the same even line, fitted so a level 20 character
@@ -1052,6 +1054,19 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      the inner rings at lower levels, and the same rule found these, fitted on
 #      seeds 0 to 59 and checked on 60 to 119. PROVISIONAL until the gear drop
 #      rarity fix (issue #2853) lands; sweep them again then.
+#   5. TIER 2 IS ITS OWN FIGURE, x0.0208, SINCE 2026-12-19. The owner, after
+#      beating tier 1's Cataclysm boss and moving to tier 2: "clearing the
+#      cataclysm boss and moving to the next tier shouldn't result in them getting
+#      wrecked every dungeon." The line's x0.314 lost all 127 of tier 2's opening
+#      dungeons to the character that just beat tier 1's arena boss. x0.0208 is
+#      the largest scale at which that character dies in 0.13 dungeons in each,
+#      the rate it dies at in tier 1's last surge; fitted with the Herald and
+#      Legendary cut kept at a half at tier 2. Tiers 3 to 8 were fitted the same
+#      way and NOT adopted: their figures (x0.0111 to x0.0036) would break the
+#      design's tier 8 figures, and that character, with dropped gear only, is
+#      far weaker than the reference character those figures were fitted to.
+#      `docs/DECISIONS.md`, 2026-12-19, has the measurement and the open
+#      question.
 #
 # `stats_on_floor` ABOVE IS LEFT THE DESIGN'S FIGURE, deliberately. `affixes.py`
 # anchors every offensive number on a Common enemy's health from it, and the
@@ -1073,6 +1088,9 @@ DEFAULT_RING = "Outpost"
 DAMAGE_SCALE_LINE_AT_FIRST_TIER = 0.20
 #: ... to one at the last tier.
 LAST_TIER = 8
+#: Tier 2's damage scale, on every ring, off the line since 2026-12-19 (point 5 above). The game's copy is
+#: `UCataclysmEnemyScore::DamageScaleAtSecondTier`; `tools/tests/test_the_second_tier_curve.py` holds them equal.
+DAMAGE_SCALE_AT_SECOND_TIER = 0.0208
 #: The minimum strength is what the creature scores on floor 1 of a dungeon this deep.
 MINIMUM_STRENGTH_REFERENCE_FLOORS = 12
 
@@ -1097,14 +1115,16 @@ def cataclysm_boss_damage_cut(rarity: str, tier: int) -> float:
     return CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER[min(max(tier, 1), LAST_TIER) - 1]
 
 
-#: THE HERALD AND LEGENDARY CUT, tier 1 first: half at tier 1, nothing from tier 2. It multiplies a Legendary or Herald
+#: THE HERALD AND LEGENDARY CUT, tier 1 first: half at tiers 1 and 2, nothing from tier 3. TIER 2'S HALF SINCE
+#: 2026-12-19, with tier 2's damage scale: the coordinating session ruled it stays a half at tier 2 (`docs/DECISIONS.md`,
+#: 2026-12-19). It was nothing at tier 2 until then. It multiplies a Legendary or Herald
 #: enemy's health and damage, and its energy shield with its health. The project owner, 2026-12-16, chose "Halve
 #: Herald/Legendary (Recommended)" from four options, after the pack fight's floor sequence found a Herald group the
 #: cause of about nine deaths in ten at tier 1. Spawn weights, drops, experience and armour are not moved.
 #: `docs/DECISIONS.md`, 2026-12-16. The game's copy is `UCataclysmEnemyScore::HeraldAndLegendaryCutByTier`, read where a
 #: creature's rung ratio is applied (`ACataclysmEnemyCharacter::RarityScaling`); `tools/tests/
 #: test_the_herald_and_legendary_cut.py` holds them equal.
-HERALD_AND_LEGENDARY_CUT_BY_TIER = (0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
+HERALD_AND_LEGENDARY_CUT_BY_TIER = (0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00)
 
 #: The rarities the cut reads, the game's steps 2 and 3.
 HERALD_AND_LEGENDARY_CUT_RARITIES = ("Legendary", "Herald")
@@ -1134,15 +1154,17 @@ def hellfire_aura_burn_per_tick(carrier_damage_per_hit: float) -> float:
 
 def damage_scale(tier: int, ring=DEFAULT_RING) -> float:
     """What a creature's damage is multiplied by at this difficulty tier on a dungeon rolled on this ring: at tier 1,
-    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; then 0.314 at tier 2 rising
-    evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue #2749; the others are on the line
-    from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
+    0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a Sanctuary and 0.07 on the Pillar; 0.0208 at tier 2; then 0.429 at
+    tier 3 rising evenly to 1.00 at tier 8 on every ring. Tier 1 is its own figure since issue #2749 and tier 2 since
+    2026-12-19; tiers 3 to 8 are on the line from 0.20. `ring` is a `CityTier` or its value; an unknown one raises rather than reading as an Outpost."""
     ring = getattr(ring, "value", ring)
     if ring not in DAMAGE_SCALE_AT_FIRST_TIER_BY_RING:
         raise ValueError(f"no ring named {ring!r}; the rings are {tuple(DAMAGE_SCALE_AT_FIRST_TIER_BY_RING)}")
     tier = min(max(tier, 1), LAST_TIER)
     if tier == 1:
         return DAMAGE_SCALE_AT_FIRST_TIER_BY_RING[ring]
+    if tier == 2:
+        return DAMAGE_SCALE_AT_SECOND_TIER
     # TIERS 2 TO 8 ARE THE SAME ON EVERY RING, ruled 2026-11-19 (issue #2749): the ring reaches this function at every
     # tier, so giving them ring figures later is a table here and in `UCataclysmEnemyScore::DamageScale`.
     return (DAMAGE_SCALE_LINE_AT_FIRST_TIER

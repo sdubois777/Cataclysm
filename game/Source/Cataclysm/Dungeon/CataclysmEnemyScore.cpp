@@ -315,6 +315,11 @@ double UCataclysmEnemyScore::DamageScale(int32 Tier, ECataclysmCityTier Ring)
 	{
 		return FirstTierDamageScaleOn(Ring);
 	}
+	// TIER 2 IS ITS OWN FIGURE ON EVERY RING SINCE 2026-12-19: see the constant.
+	if (Held == LowestDifficultyTier + 1)
+	{
+		return DamageScaleAtSecondTier;
+	}
 	return DamageScaleLineAtFirstTier + (1.0 - DamageScaleLineAtFirstTier)
 		* static_cast<double>(Held - LowestDifficultyTier)
 		/ static_cast<double>(HighestDifficultyTier - LowestDifficultyTier);

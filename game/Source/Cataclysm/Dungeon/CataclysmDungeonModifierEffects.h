@@ -8596,7 +8596,8 @@ public:
 
 	/**
 	 * What a Corrupted Stalker's attack damage is multiplied by at a tier, 1 to 8, held at the end above and below:
-	 * 0.05, 1.00, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 since the re-fit of 2026-11-25 (issues #2883 and #2884), and 0.06, 0.58, 1.01, 1.39,
+	 * 0.05, 0.07, 2.20, 3.43, 5.11, 6.93, 9.80, 13.43 since tier 2's damage scale fell from 0.314 to 0.0208 on 2026-12-19
+	 * (tier 2 was 1.00 until then); 0.05, 1.00, 2.20, ... since the re-fit of 2026-11-25 (issues #2883 and #2884), and 0.06, 0.58, 1.01, 1.39,
 	 * 1.68, 1.86, 2.40, 2.97 before it. It was 1.12, 2.12, 2.76, 3.04, 3.08, 2.95, 3.32, 3.68 until the
 	 * re-fit of 2026-10-30 for issue #1569, and 0.22 at tier 1 until issue #2749 cut tier 1's damage scale from 0.20 to
 	 * 0.05 on 2026-11-19. Ruled with the health multiplier: the multiplier at which it deals
