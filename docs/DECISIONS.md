@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — The Shadow tree's new numbers: ten nodes take the owner's figures, every one that paid only at a step of points pays from its first point, and Hunting Ground becomes Perfect Hunter (the owner's edit of the tree, slice S2)
+
+**SAID FIRST.**
+- **Not yet written to the workbook, built or run in Unreal.** The workbook waits for Soul Collector slice 3 to merge;
+  until then this branch's `PassiveEffects.csv` comes from a copy of the workbook that the new script wrote. The editor
+  step and the Unreal run wait for a lock grant. This entry is updated when they are done.
+- **Two nodes of the owner's edit are not here**: Slow Exhale ("Evading a hit restores 5 health per point") and What
+  Doesn't Kill You (more maximum energy shield for 4 seconds after an evade). The generator refused both on a dry run:
+  a flat amount of a pool other than Fervour pays nothing in the game, and nothing asks for maximum energy shield under
+  a condition. The coordinating session moved both to slice S3, which adds the C++; until then both keep their old
+  sentences and rows.
+- **Perfect Hunter's sentence is the coordinating session's rewording**, not the owner's text: the corrected copy said
+  "The stacks last 4 seconds, restarted by each new stack", a default the coordinating session had added, which
+  contradicts its ruling J1 (a) that each stack lapses alone. Chain Execution's sentence (slice S4) was reworded the same
+  way. Both are listed for the owner to see.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`), and the owner capped Deep Venom at 10 points ("For the shadow
+tree stuff, sure."). The owner's rule of 2026-12-20 applies: no node may need several points before it gives anything,
+so a "for every N points" ladder becomes one row a point. Slice S1 changed only sentences, positions and two edges.
+This slice changes the numbers behind ten nodes, on rows that already exist.
+
+| Node (maximum points) | Before | After | At full points, before → after |
+|---|---|---|---|
+| Deep Venom (12 → 10) | +2% increased Poison damage per point | a 10% chance per point that a hit applies Poison | 24% increased → a 100% chance |
+| Festering (10) | +1% increased Poison damage for every 2 points, per second poisoned, up to 10 s | +5% per point | 50% → 500% at 10 seconds |
+| Venomed Prey (8) | +2% increased damage per point against your Poison | +5% | 16% → 40% |
+| Bide (6) | against a Boss, a 3% chance per point to apply Poison | 10% | 18% → 60% |
+| Clean Kill (8) | 1% of maximum health for every 2 points, on a critical kill | 0.5% per point | 4%, unchanged |
+| Wearing Cut (8) | +1% increased damage for every 2 points, per hit in a row, up to 10 | +0.5% per point | 4% per hit, unchanged |
+| Find the Rhythm (8) | against a Boss, 1 s off the movement cooldown for every 4 points, per critical strike | 0.25 s per point | 2 s, unchanged |
+| Through and Through (8) | 1 Fervour for every 2 points, per enemy the movement skill hits | 0.5 per point | 4, unchanged |
+| Untouched (6) | +1% Evasion chance for every 2 points, per 20 Fervour held | +1% per point | 3% → 6% per 20 Fervour |
+| Hunting Ground → Perfect Hunter (1) | no Fervour drain while no enemy is within 20 metres | "Your hits cannot be evaded. Each enemy you kill gives you +5% increased Evasion chance for 4 seconds." | new |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Perfect Hunter's stacks lapse alone, with no cap** (the coordinating session's ruling J1 (a)): one stack a kill,
+  each its own 4 seconds. The game already did this for any event on an own-stack row with no cap
+  (`CataclysmItem.cpp`, the traps ruling M4 (a) of 2026-10-21); the generator allowed it on `trap_triggered` only.
+  `OWN_STACKS_LAPSING_ALONE_EVENTS` in `tools/generate_datatables.py` now names `kill` too. Evasion's 60% cap still
+  applies to the total.
+- **"Your hits cannot be evaded" is `hit_evasion_suppressed`**, the stat behind the enchantment of those words, which
+  every hit reads; the Ravager's "Your melee hits cannot be evaded" is a different stat, `melee_evasion_suppressed`.
+- **Hunting Ground's condition stays in the game** (`no_enemy_in_reach`) though no authored row reads it now.
+
+**THE ROWS.** `SHADOW_TREE_EDIT` in `tools/reapply_death_trees_workbook.py` holds the ten nodes; each node's `before` is
+its rows on `development` 6222662be. `tools/reapply_shadow_tree_edit_workbook.py` writes only those ten, refuses a node
+holding anything else, and reads the workbook back to prove no other cell moved. 18 Passive Effects rows fewer (1213 to
+1195): Festering 5 to 1, Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1,
+Untouched 3 to 1, and Perfect Hunter 1 to 2.
+
+**TESTS.**
+- `tools/tests/test_generate_datatables.py`: an own-stack row with no cap on `kill` is carried through; THE CONTROL, the
+  same row on `hit_dealt`, is still refused.
+- `CataclysmDeathTreesTests.cpp`: Perfect Hunter's real row, end to end through the port and the builder. Two kills 2
+  seconds apart, and 4.5 seconds after the first only the second stack stands; stacks that lapsed together would still
+  be two. THE CONTROL: the starting node alone grants nothing.
+- Old figures pinned elsewhere moved to the new ones: Clean Kill, Festering, Venomed Prey, Find the Rhythm and the
+  Hunting Ground row. The test of a stepped action row's own name now uses Picked Clean, a Necromancer node that still
+  has steps, since Find the Rhythm no longer has any.
+
+**EVIDENCE.** To be added when the workbook is written and the Unreal run is done.
+
+---
+
 ## 2026-12-20 — The Shadow tree's sentences, positions and two edges as the owner edited them: nine sentences lose a clause, Momentum is reworded, four nodes move, and Keen Edge and Light Feet hang off Fervour (the owner's edit of the tree, slice S1)
 
 **SAID FIRST.**

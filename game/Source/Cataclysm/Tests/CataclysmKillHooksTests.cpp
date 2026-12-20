@@ -383,13 +383,14 @@ bool FCataclysmKillHooksRealRowsTest::RunTest(const FString&)
 		TestEqual(TEXT("Flicker: resets the movement skill"), Flicker[0]->Action, FString(TEXT("cooldown_reset_movement")));
 		TestEqual(TEXT("Flicker: on a kill"), Flicker[0]->ActionEvent, FString(TEXT("kill")));
 	}
-	TArray<int32> CleanSteps;
-	for (const FCataclysmPassiveEffectRow* Row : RowsOf(TEXT("Shadow_basic_b_a1")))
+	// CLEAN KILL: one row a point, 0.5% each, since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1%
+	// at each of 2, 4, 6 and 8 points.
+	const TArray<const FCataclysmPassiveEffectRow*> Clean = RowsOf(TEXT("Shadow_basic_b_a1"));
+	if (TestEqual(TEXT("Clean Kill: one row"), Clean.Num(), 1))
 	{
-		CleanSteps.Add(Row->MinPoints);
+		TestEqual(TEXT("Clean Kill: from the first point"), Clean[0]->MinPoints, 0);
+		TestEqual(TEXT("Clean Kill: 0.5% a point"), Clean[0]->ValuePerPoint, 0.5f, 0.001f);
 	}
-	CleanSteps.Sort();
-	TestTrue(TEXT("Clean Kill: a row at each second point, 2, 4, 6 and 8"), CleanSteps == TArray<int32>({2, 4, 6, 8}));
 	int32 Leap = 0;
 	int32 LeapAfterAKill = 0;
 	for (const FCataclysmPassiveEffectRow* Row : RowsOf(TEXT("Shadow_basic_c_stem2")))

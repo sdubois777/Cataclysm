@@ -879,7 +879,11 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: (`tools/reapply_soul_collector_tree_edit_workbook.py`): eleven nodes rewritten in place, 18 rows fewer, because every
 #: "for every N points" ladder became one row a point -- Kill Chain 8 to 2, Sapping Cold 13 to 5, Soul Fuel 4 to 2,
 #: Stolen Strength and Lingering Pull 2 to 1 each.
-AUTHORED_ROWS = 1213
+#: AND TO 1195 ON 2026-12-20, THE OWNER'S EDIT OF THE SHADOW TREE, slice S2
+#: (`tools/reapply_shadow_tree_edit_workbook.py`): ten nodes rewritten in place, 18 rows fewer -- Festering 5 to 1,
+#: Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1 and Untouched 3 to 1, each
+#: ladder made one row a point, and Perfect Hunter 1 to 2.
+AUTHORED_ROWS = 1195
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3044,6 +3048,8 @@ OWN_STACK_EVENT_IN_OTHER_WORDS = {
     # Consecutive Blocks' "per successive block".
     "Berserker_dw_008": ("melee attack you have landed",),
     "Bulwark_basic_ic_t2_002": ("successive block",),
+    # The Shadow tree's slice S2 (2026-12-20): Perfect Hunter's "Each enemy you kill", one stack a kill.
+    "Shadow_keystone_spine_002": ("each enemy you kill",),
 }
 
 #: A stack whose window its sentence does not state, by node, with the judgement that chose it. The War trees' engine
@@ -3468,9 +3474,11 @@ VALUE_FORMS = {
     # rate per enemy in reach, and a bare "{value:g}" would be satisfied by
     # either.
     # AND THE SHADOW'S Through and Through, 2026-11-24: "Each enemy your movement
-    # skill hits generates 1 Fervour for every 2 points", one row per step.
+    # skill hits generates 1 Fervour for every 2 points", one row per step; since
+    # the owner's edit (slice S2, 2026-12-20) "0.5 Fervour per point", one row.
     "fervour_per_enemy_hit": ("{value:g} for each enemy your attacks hit",
-                              "{value:g} Fervour for every"),
+                              "{value:g} Fervour for every",
+                              "{value:g} Fervour per point"),
 
     # THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Long Hold reads
     # "Killing an enemy restores 5% of your maximum health", so the form carries
@@ -4158,6 +4166,10 @@ VALUE_IN_WORDS = {
         ("full circle rather than a cone", 1.0),
     ("Ravager_keystone_spine_002", "melee_evasion_suppressed"):
         ("cannot be evaded", 1.0),
+    # AND PERFECT HUNTER'S "Your hits cannot be evaded", every hit's and not only a melee one's, a flag of one: the
+    # Shadow tree's slice S2 (2026-12-20).
+    ("Shadow_keystone_spine_002", "hit_evasion_suppressed"):
+        ("your hits cannot be evaded", 1.0),
 
     # UNSTOPPABLE IS ONE SENTENCE AND TWO ROWS, so it appears twice with two
     # different phrases from it. The stun, the shove and the knockdown are one
@@ -4504,8 +4516,10 @@ ACTION_VALUE_FORMS = {
     "next_hit_critical": ("within {value:g} seconds",),
     # FIND THE RHYTHM AND SIDESTEP, the Death trees' slice C6a (2026-11-25):
     # "takes 1 second for every 4 points off your movement skill's remaining
-    # cooldown", one row at each step.
-    "cooldown_reduce_movement": ("takes {value:g} second for every",),
+    # cooldown", one row at each step; Find the Rhythm since the owner's edit
+    # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
+    "cooldown_reduce_movement": ("takes {value:g} second for every",
+                                 "takes {value:g} seconds per point"),
     # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
     # time before your Fervour begins to drain", one row at each step.
     "fervour_hold_extended": ("adds {value:g} second for every",),

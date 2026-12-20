@@ -1046,6 +1046,70 @@ NODES = tuple(
     if node.option == 0 and node.key in _EDITED else node
     for node in NODES)
 
+#: THE OWNER'S EDIT OF THE SHADOW TREE, 2026-12-20, slice S2: the ten nodes whose numbers change on rows that exist, by
+#: mechanisms that exist. Slow Exhale and What Doesn't Kill You need C++ and are slice S3 (ruled 2026-12-20). The sentences are in `docs/Shadow_Class_Tree_Final.json`, from the owner's edit as
+#: the coordinating session corrected it (`.claude/windows/shadow_owner_answers_2026-12-20.md`), with Deep Venom at
+#: 10 points (the owner's answer) and Perfect Hunter's sentence as the coordinating session reworded it under its
+#: ruling J1 (a): each stack lapses alone, with no cap. Every "for every N points" ladder becomes one row a point, by
+#: the owner's rule of 2026-12-20. Each node's `before` is the rows it holds on `development` 6222662be, so a workbook
+#: holding them is rewritten in place and one holding anything else is refused. `docs/DECISIONS.md` has the record.
+SHADOW_TREE_EDIT: tuple[Node, ...] = (
+    # Deep Venom: "Your hits have a 10% chance per point to apply Poison", where it was +2% increased Poison damage.
+    Node(SH + "basic_a_a0", "Deep Venom",
+         (A("apply_status", 10, event="hit_dealt", trigger_cooldown=0, ailment="Poison"),),
+         before=((R("dot_damage", "increased", 2, tags="Keyword.DoT.Poison"),),)),
+    # Festering: +5% a point for each second poisoned, up to 10, where it was 1% for every 2 points.
+    Node(SH + "basic_a_a1", "Festering",
+         (R("dot_damage", "increased", 5, tags="Keyword.DoT.Poison", scale="seconds_poisoned_by_you", step=1,
+            cap=10),),
+         before=(tuple(R("dot_damage", "increased", 1, tags="Keyword.DoT.Poison", scale="seconds_poisoned_by_you",
+                         step=1, min_points=points, cap=10) for points in (2, 4, 6, 8, 10)),)),
+    # Venomed Prey: +5% a point, where it was 2%.
+    Node(SH + "basic_a_a2", "Venomed Prey", damage("increased", 5, cond="target_carries_your_poison"),
+         before=(damage("increased", 2, cond="target_carries_your_poison"),)),
+    # Bide: a 10% chance a point, where it was 3%.
+    Node(SH + "basic_a_c1", "Bide",
+         (A("apply_status", 10, cond="target_is_boss", event="hit_dealt", trigger_cooldown=0, ailment="Poison"),),
+         before=((A("apply_status", 3, cond="target_is_boss", event="hit_dealt", trigger_cooldown=0,
+                    ailment="Poison"),),)),
+    # Clean Kill: 0.5% of maximum health a point, where it was 1% for every 2 points.
+    Node(SH + "basic_b_a1", "Clean Kill", (R("health_restored_on_critical_kill", "flat", 0.5),),
+         before=(tuple(R("health_restored_on_critical_kill", "flat", 1, min_points=points)
+                       for points in (2, 4, 6, 8)),)),
+    # Wearing Cut: +0.5% a point for each hit in a row, up to 10, where it was 1% for every 2 points.
+    Node(SH + "basic_b_b1", "Wearing Cut", damage("increased", 0.5, scale=HITS, step=1, cap=10, event="hit_dealt"),
+         before=(tuple(row for points in (2, 4, 6, 8)
+                       for row in damage("increased", 1, scale=HITS, step=1, min_points=points, cap=10,
+                                         event="hit_dealt")),)),
+    # Find the Rhythm: 0.25 seconds a point, where it was 1 second for every 4 points.
+    Node(SH + "basic_b_c0", "Find the Rhythm",
+         (A("cooldown_reduce_movement", 0.25, cond="target_is_boss", event="critical_strike"),),
+         before=(tuple(A("cooldown_reduce_movement", 1, cond="target_is_boss", min_points=points,
+                         event="critical_strike") for points in (4, 8)),)),
+    # Through and Through: 0.5 Fervour a point, where it was 1 for every 2 points.
+    Node(SH + "basic_c_b1", "Through and Through", (R("fervour_per_enemy_hit", "flat", 0.5, tags="Slot.Movement"),),
+         before=(tuple(R("fervour_per_enemy_hit", "flat", 1, tags="Slot.Movement", min_points=points)
+                       for points in (2, 4, 6, 8)),)),
+    # Untouched: +1% Evasion chance a point for every full 20 Fervour held, where it was 1% for every 2 points.
+    Node(SH + "basic_d_c0", "Untouched", (R("evasion", "flat", 1, scale=HELD, step=20),),
+         before=(tuple(R("evasion", "flat", 1, scale=HELD, step=20, min_points=points) for points in (2, 4, 6)),)),
+    # Perfect Hunter, which was Hunting Ground: "Your hits cannot be evaded. Each enemy you kill gives you +5% increased
+    # Evasion chance for 4 seconds." The stat behind the enchantment "Your hits cannot be evaded", and an own stack on
+    # each kill with NO CAP, whose stacks therefore lapse alone (`CataclysmItem.cpp`, traps ruling M4 (a)), as ruled
+    # (J1 (a)). The 60% evasion cap still applies.
+    Node(SH + "keystone_spine_002", "Perfect Hunter",
+         (R("hit_evasion_suppressed", "flat", 1),
+          R("evasion", "increased", 5, scale=OWN, step=1, event="kill", stack_seconds=4)),
+         before=((R(DECAY, "removed", 1, cond="no_enemy_in_reach", reach=20),),)),
+)
+
+_EDITED = {node.key: node for node in SHADOW_TREE_EDIT}
+NODES = tuple(
+    Node(node.key, _EDITED[node.key].label, _EDITED[node.key].rows, node.option,
+         before=_EDITED[node.key].before + node.before)
+    if node.option == 0 and node.key in _EDITED else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

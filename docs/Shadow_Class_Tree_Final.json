@@ -286,8 +286,8 @@
       "type": "keystone",
       "data": {
         "kind": "keystone",
-        "name": "Hunting Ground",
-        "description": "While no enemy is within 20 metres of you, your Fervour does not drain, so a full bar carries from one pack to the next.",
+        "name": "Perfect Hunter",
+        "description": "Your hits cannot be evaded. Each enemy you kill gives you +5% increased Evasion chance for 4 seconds.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -375,10 +375,10 @@
       "data": {
         "kind": "basic",
         "name": "Deep Venom",
-        "description": "Poison you apply deals +2% increased damage per point. Poison is the long fight's ailment: it pays out in full only against something that survives.",
+        "description": "Your hits have a 10% chance per point to apply Poison.",
         "currentPoints": 0,
         "color": "#94a3b8",
-        "maxPoints": 12
+        "maxPoints": 10
       },
       "measured": {
         "width": 16,
@@ -397,7 +397,7 @@
       "data": {
         "kind": "basic",
         "name": "Festering",
-        "description": "Poison you apply deals +1% increased damage for every 2 points for each second the enemy has stayed poisoned by you without a break, up to 10 seconds.",
+        "description": "Poison you apply deals +5% increased damage per point for each second the enemy has stayed poisoned by you without a break, up to 10 seconds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -419,7 +419,7 @@
       "data": {
         "kind": "basic",
         "name": "Venomed Prey",
-        "description": "Your hits deal +2% increased damage per point to enemies carrying your Poison.",
+        "description": "Your hits deal +5% increased damage per point to enemies carrying your Poison.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -529,7 +529,7 @@
       "data": {
         "kind": "basic",
         "name": "Bide",
-        "description": "Against a Boss, your hits have a 3% chance per point to apply Poison.",
+        "description": "Against a Boss, your hits have a 10% chance per point to apply Poison.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -705,7 +705,7 @@
       "data": {
         "kind": "basic",
         "name": "Clean Kill",
-        "description": "Killing an enemy with a critical strike restores 1% of your Maximum Health for every 2 points.",
+        "description": "Killing an enemy with a critical strike restores 0.5% of your Maximum Health per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -771,7 +771,7 @@
       "data": {
         "kind": "basic",
         "name": "Wearing Cut",
-        "description": "+1% increased damage for every 2 points for each hit in a row you have landed on the same enemy, up to 10 hits.",
+        "description": "+0.5% increased damage per point for each hit in a row you have landed on the same enemy, up to 10 hits.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -815,7 +815,7 @@
       "data": {
         "kind": "basic",
         "name": "Find the Rhythm",
-        "description": "Against a Boss, each critical strike takes 1 second for every 4 points off your movement skill's remaining cooldown.",
+        "description": "Against a Boss, each critical strike takes 0.25 seconds per point off your movement skill's remaining cooldown.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1101,7 +1101,7 @@
       "data": {
         "kind": "basic",
         "name": "Through and Through",
-        "description": "Each enemy your movement skill hits generates 1 Fervour for every 2 points.",
+        "description": "Each enemy your movement skill hits generates 0.5 Fervour per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1653,7 +1653,7 @@
       "data": {
         "kind": "basic",
         "name": "Untouched",
-        "description": "+1% Evasion chance for every 2 points for every full 20 Fervour you currently hold.",
+        "description": "+1% Evasion chance per point for every full 20 Fervour you currently hold.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

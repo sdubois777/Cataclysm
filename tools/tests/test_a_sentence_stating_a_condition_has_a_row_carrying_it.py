@@ -90,6 +90,10 @@ EXPRESSED_ANOTHER_WAY = {
         "Kill Chain's 'within 2 seconds of each other' is its stacks' shared 2-second window (own_stacks, Stack "
         "Seconds 2), which Unbroken Chain lengthens at the grant (the Death trees' slice C6c)",
     # THE WAR LINE'S, since the bundle 3 merge (2026-11-25), when this check first read the War trees.
+    # THE SHADOW TREE'S SLICE S2 (2026-12-20).
+    ("Shadow_keystone_spine_002", "0", "target_rarity_is"):
+        "Perfect Hunter's 'Each enemy you kill' names every kill, not a rarity: its evasion stack is granted on the "
+        "kill event with no condition",
     ("Bulwark_basic_trunk_000", "0", "target_rarity_is"):
         "the Bulwark's '1 for each enemy you kill' names every kill, not a rarity: one fervour_per_kill row with no "
         "condition (the final bundle's Bulwark kill Fervour, 2026-11-26)",
