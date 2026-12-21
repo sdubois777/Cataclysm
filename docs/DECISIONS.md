@@ -33,6 +33,11 @@ Decisions made outside the Google Drive documents, newest first.
   - Tests of only these went with them. Tests that used one as an example were moved to a live condition of the same
     kind: the passive fixture's window row now reads `seconds_after_block`, its no-value row
     `while_under_damage_over_time`, and two generator tests the same.
+  - The condition counts in the stat pipeline's comments are corrected to 63 that compare nothing of 126 named.
+- **NO NODE SAYS "FOR EVERY N POINTS" ANY MORE, AND A CHECK NOW HOLDS THAT.** Section B rewrote the last thirteen such
+  sentences, so `test_a_for_every_n_points_sentence_has_a_row_at_every_step` found nothing to check and its own control
+  failed in the whole suite on 2026-12-21. It is replaced by `test_no_node_says_for_every_n_points`, which fails on any
+  node sentence saying it, with a control that the pattern still matches the shape.
 - **SECTION D: AN EMPTY EMPIRE NODE TABLE REFUNDS NOTHING ON LOAD.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes`
   guarded only a missing table. One that loaded with no rows would have read every node as retired and refunded a
   player's whole empire allocation. It now returns nothing for an empty table too, as the passive tree's refund does

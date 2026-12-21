@@ -5753,42 +5753,21 @@ def test_a_row_stopping_at_n_points_is_on_a_node_whose_sentence_says_at_n_points
     assert not wrong, wrong
 
 
-def test_a_for_every_n_points_sentence_has_a_row_at_every_step(effects, nodes):
-    """A node saying "for every N points" carries one row at each multiple of N
-    up to its maximum, and none at any other point. 2026-11-24.
+def test_no_node_says_for_every_n_points(nodes):
+    """No passive node's sentence says "for every N points": a node pays from its first point. The project owner's
+    ruling of 2026-12-20, through the coordinating session, and the "every point pays" batch that applied it rewrote
+    the last thirteen such sentences as one row a point.
 
-    THE STEPS ARE THE ONLY PLACE THE NUMBER OF STEPS IS WRITTEN. A series
-    missing its last row grants a fifth less than the sentence at full points,
-    and one with a row at 3 in a series of 2s grants a step a point early; both
-    pass every other check here, because each row's value is right.
+    THIS REPLACES `test_a_for_every_n_points_sentence_has_a_row_at_every_step` (2026-11-24), which held each such
+    sentence to a row at every multiple of its N. With no sentence left it checked nothing, and its own control said
+    so. THE CONTROL here is that the pattern still recognises the shape it bans, so a pattern broken into matching
+    nothing cannot pass this for the wrong reason.
     """
-    #: THE DEMONIC TREES' NODES, AND ANY OTHER NODE ONCE IT HAS A ROW OF ITS OWN.
-    #: Since the Death trees of 2026-11-24, whose whole-number sentences say "for
-    #: every N points" on nodes most of which wait for code. An unwritten node is
-    #: not a series missing a step, and `test_every_demonic_at_n_points_clause_
-    #: has_a_row_from_n_points` below scopes its own check the same way.
-    demonic = {"Masochist", "Ravager", "Ritualist"}
-    authored = {row["Node"] for row in effects}
-    wrong = []
-    checked = 0
-    for name, node in nodes.items():
-        if node.get("Tree") not in demonic and name not in authored:
-            continue
-        for n in {int(x) for x in FOR_EVERY_N_POINTS.findall(node.get("Description", ""))}:
-            checked += 1
-            most = int(node["MaxPoints"])
-            wanted = list(range(n, most + 1, n))
-            by_stat: dict[str, list[int]] = {}
-            for row in effects:
-                points = int(float(row.get("MinPoints", 0) or 0))
-                if row["Node"] == name and points:
-                    by_stat.setdefault(row["Stat"], []).append(points)
-            series = [sorted(p) for p in by_stat.values() if all(x % n == 0 for x in p)]
-            if sorted(wanted) not in series:
-                wrong.append(f"{name} says 'for every {n} points' over {most} points, "
-                             f"so rows from {wanted}; its stepped rows are {by_stat}")
-    assert checked, "no node says 'for every N points', so this checks nothing"
-    assert not wrong, wrong
+    assert FOR_EVERY_N_POINTS.findall("+1% increased damage for every 2 points") == ["2"]
+    ladders = sorted(name for name, node in nodes.items()
+                     if FOR_EVERY_N_POINTS.search(node.get("Description", "")))
+    assert not ladders, (f"{ladders} say 'for every N points'. A node pays from its first point (ruled 2026-12-20): "
+                         f"write one row a point, decimals allowed, with the same total at full points.")
 
 
 def test_every_demonic_at_n_points_clause_has_a_row_from_n_points(effects, nodes):
