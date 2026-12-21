@@ -6392,15 +6392,6 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNextHitCritical = false;
 
 	/**
-	 * Set, this action lengthens a running hold before the Fervour decay by `Percent` seconds, never past the hold's full
-	 * length, as Borrowed Time's does: the Shadow's Keep the Count, "Evading a hit adds 1 second for every 3 points to
-	 * the time before your Fervour begins to drain". The Death trees' slice C6a (2026-11-25). On `dodge`. No shipped
-	 * node uses it since the Shadow tree's slice S3 (2026-12-20) made that node What Doesn't Kill You.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bExtendFervourHold = false;
-
-	/**
 	 * Set, this action starts the wearer's energy shield recharge at once, as if its refill wait were over
 	 * (`ACataclysmCharacterBase::StartShieldRechargeNow`): the Shadow's Quick Ward, "Evading a hit starts your Energy
 	 * Shield recharge at once". The Shadow tree's slice S3 (2026-12-20). On `dodge`. The value is 1 and means nothing

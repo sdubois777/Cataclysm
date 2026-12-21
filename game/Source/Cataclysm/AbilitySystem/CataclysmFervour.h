@@ -860,13 +860,6 @@ public:
 	static const TCHAR* KillChainSecondsStat;
 
 	/**
-	 * The full length of the hold before decay, in seconds, as ruled: the grace the last kill set, and before any kill
-	 * a common kill's grace (`KillDecayGraceSecondsStat` asked as if against rung 0). The Death trees' slice C4b1
-	 * (2026-11-25). Nought for an ability system that is not this game's.
-	 */
-	static float KillDecayHoldFullSeconds(const UAbilitySystemComponent* AbilitySystem);
-
-	/**
 	 * The switch that makes a follower's kill this character's for the Soul Collector tree: Death's Toll, "Enemies your
 	 * minions, gadgets and traps kill give you their Fervour, and count as your kills for everything this tree asks".
 	 * The Death trees' slice C4b2 (2026-11-25). No attribute and no base.

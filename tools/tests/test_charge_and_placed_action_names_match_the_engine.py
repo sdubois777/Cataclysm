@@ -196,9 +196,9 @@ CONSTANTS = {
     # the seconds made a critical strike, Chain Execution.
     "CriticalNextHitAction": "next_hit_critical",
     # AND THE DEATH TREES' SLICE C6a (2026-11-25): the movement skill's cooldown
-    # cut, and the hold before decay lengthened on an evasion.
+    # cut. Its hold before decay lengthened on an evasion was removed with Keep
+    # the Count's mechanism (the Shadow tree's slice S3, 2026-12-20).
     "CooldownReduceMovementAction": "cooldown_reduce_movement",
-    "FervourHoldExtendedAction": "fervour_hold_extended",
     "ShieldRechargeStartsAction": "shield_recharge_starts",
     # AND THE DEATH TREES' SLICE C6b4 (2026-11-25): an evasion's critical
     # strike charge doubled on a roll, Twice Answered.
@@ -1241,28 +1241,23 @@ def test_quick_wards_recharge_is_wired() -> None:
                      re.S)
 
 
-def test_the_movement_cut_the_longer_hold_and_brims_condition_are_wired() -> None:
-    """The Death trees' slice C6a (2026-11-25). The generator's two new action
-    names are the engine's; the item maps the movement cut to its kind and the
-    hold to its flag; the cooldown cut takes the movement skill's cooldown tags;
-    the event loop lengthens a running hold, never past its full length; and
-    Brim's condition reads the next-hit charge. Read from the code with comments
-    taken out."""
+def test_the_movement_cut_and_brims_condition_are_wired() -> None:
+    """The Death trees' slice C6a (2026-11-25). The generator's movement cut is
+    the engine's name; the item maps it to its kind; the cooldown cut takes the
+    movement skill's cooldown tags; and Brim's condition reads the next-hit
+    charge. Read from the code with comments taken out. The slice's longer hold
+    before decay, Keep the Count's, was removed under the owner's rule of
+    2026-12-20 to remove unused code: no row used it after the Shadow tree's
+    slice S3."""
     names = engine_names()
     assert "cooldown_reduce_movement" in gen.COOLDOWN_REDUCE_ACTIONS
     assert names["CooldownReduceMovementAction"] == "cooldown_reduce_movement"
-    assert gen.FERVOUR_HOLD_EXTENDED_ACTION == names["FervourHoldExtendedAction"]
-    assert gen.FERVOUR_HOLD_EXTENDED_EVENTS == ("dodge",)
-    assert gen.FERVOUR_HOLD_EXTENDED_ACTION not in gen.POOL_ACTIONS
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
     assert re.search(r"UCataclysmAbilitySystemComponent::CooldownReduceMovementAction,\s*ESearchCase::IgnoreCase\)\)\s*"
                      r"\{\s*Action\.CooldownReduce = ECataclysmCooldownReset::Movement;", item)
-    assert re.search(r"Action\.bExtendFervourHold = Effect->Action\.Equals\(\s*"
-                     r"UCataclysmAbilitySystemComponent::FervourHoldExtendedAction,", item)
     engine = code_without_comments(SOURCE)
     assert re.search(r"else if \(Action\.CooldownReduce == ECataclysmCooldownReset::Movement\)\s*\{\s*"
                      r"Reducing\.AppendTags\(CooldownTagsOfSkillsDesignedFor\(ECataclysmAbilitySlot::Movement\)\);", engine)
-    assert "ExtendKillDecayHold(Action.Percent, UCataclysmFervour::KillDecayHoldFullSeconds(this));" in engine
     assert "State.bHoldsNextHitCritical = HoldsNextHitCritical();" in engine
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::NextHitIsCritical:\s*return State\.bHoldsNextHitCritical;", pipeline)

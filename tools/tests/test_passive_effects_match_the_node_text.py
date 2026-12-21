@@ -4546,11 +4546,6 @@ ACTION_VALUE_FORMS = {
     # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
     "cooldown_reduce_movement": ("takes {value:g} second for every",
                                  "takes {value:g} seconds per point"),
-    # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
-    # time before your Fervour begins to drain", one row at each step. No
-    # shipped node says it since the Shadow tree's slice S3 (2026-12-20) made
-    # the node What Doesn't Kill You.
-    "fervour_hold_extended": ("adds {value:g} second for every",),
     # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
     # your Energy Shield recharge at once." The value is 1 and is not written.
     "shield_recharge_starts": ("starts your Energy Shield recharge at once",),

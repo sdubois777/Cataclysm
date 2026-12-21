@@ -10823,10 +10823,6 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_next_hit_critical_action(index, who, action, event,
                                         fraction_of, kind, raw, headers)
         return
-    if action == FERVOUR_HOLD_EXTENDED_ACTION:
-        _check_fervour_hold_extended_action(index, who, action, event,
-                                            fraction_of, kind, raw, headers)
-        return
     if action == SHIELD_RECHARGE_STARTS_ACTION:
         _check_shield_recharge_starts_action(index, who, action, event,
                                              fraction_of, kind, raw, headers)
@@ -10875,7 +10871,6 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {', '.join(SLAIN_BURST_ACTIONS)}; "
             f"or {BLEED_LEFT_TO_STRONGEST_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_ACTION}; "
-            f"or {FERVOUR_HOLD_EXTENDED_ACTION}; "
             f"or {SHIELD_RECHARGE_STARTS_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_TWICE_ACTION}; "
             f"or {', '.join(STRONGEST_NEAR_ACTIONS)}; "
@@ -11986,7 +11981,6 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action not in SLAIN_BURST_ACTIONS \
                 and action != BLEED_LEFT_TO_STRONGEST_ACTION \
                 and action != NEXT_HIT_CRITICAL_ACTION \
-                and action != FERVOUR_HOLD_EXTENDED_ACTION \
                 and action != SHIELD_RECHARGE_STARTS_ACTION \
                 and action != NEXT_HIT_CRITICAL_TWICE_ACTION \
                 and action not in STRONGEST_NEAR_ACTIONS \
@@ -12334,14 +12328,6 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} starts the energy "
                 f"shield recharge with the value {low:g} to {high:g}. The value "
                 f"is 1 and no other number: the recharge starts or it does not.")
-
-    # AND KEEP THE COUNT'S IS THE SECONDS IT ADDS. The Death trees' slice C6a.
-    if action == FERVOUR_HOLD_EXTENDED_ACTION:
-        if not (0 < low <= MAX_FERVOUR_HOLD_EXTENDED_SECONDS and 0 < high <= MAX_FERVOUR_HOLD_EXTENDED_SECONDS):
-            raise DataError(
-                f"Enchantment Effects row {index}: {name} lengthens the hold "
-                f"before decay by {low:g} to {high:g} seconds. The seconds are "
-                f"above 0 and up to {MAX_FERVOUR_HOLD_EXTENDED_SECONDS:g}.")
 
     # AN ACTION ON THE WEARER'S OTHER TRAPS STATES A RADIUS IN METRES, above
     # 0 and up to the bound, OR NOUGHT ON `TRAPS_NEARBY_EVERY_TRAP_EVENTS`
@@ -19601,17 +19587,6 @@ NEXT_HIT_CRITICAL_EVENTS = ("kill", "dodge", "resource_full")
 #: which states no time (slice C6a, a judgement).
 MAX_NEXT_HIT_CRITICAL_SECONDS = 10.0
 
-#: A running hold before the Fervour decay lengthened by the value's seconds,
-#: never past its full length: the Shadow's Keep the Count, the Death trees'
-#: slice C6a (2026-11-25). `UCataclysmAbilitySystemComponent::FervourHoldExtendedAction`
-#: holds the same name. ON `dodge` AND NO OTHER EVENT.
-FERVOUR_HOLD_EXTENDED_ACTION = "fervour_hold_extended"
-FERVOUR_HOLD_EXTENDED_EVENTS = ("dodge",)
-
-#: The most seconds one row may add. A bound for typing mistakes; the one
-#: sentence is 1.
-MAX_FERVOUR_HOLD_EXTENDED_SECONDS = 10.0
-
 #: The energy shield's recharge starts at once, as if the wait after the last
 #: damage taken had run out: the Shadow's Quick Ward, "Evading a hit starts your
 #: Energy Shield recharge at once.", the Shadow tree's slice S3 (2026-12-20).
@@ -19801,29 +19776,6 @@ def _check_shield_recharge_starts_action(index: int, who: str, action: str,
                 f"Enchantment Effects row {index}: {who} starts the energy "
                 f"shield recharge and states {column} {written!r}. Its value is "
                 f"1 and nothing else, so the column must be empty.")
-
-
-def _check_fervour_hold_extended_action(index: int, who: str, action: str,
-                                        event: str, fraction_of: str, kind: str,
-                                        raw, headers: dict[str, int]) -> None:
-    """Everything a Keep the Count row must say, and everything it must not.
-    The Death trees' slice C6a (2026-11-25). ON `dodge` ONLY; the seconds are
-    checked where the value is read. A fraction, a value kind and a scale each
-    mean nothing here, so each is refused rather than dropped.
-    """
-    if event not in FERVOUR_HOLD_EXTENDED_EVENTS:
-        raise DataError(
-            f"Enchantment Effects row {index}: {who} lengthens the hold before "
-            f"decay on the event {event or '(none)'!r}. Only an evasion does: "
-            f"{', '.join(FERVOUR_HOLD_EXTENDED_EVENTS)}.")
-    for column, written in (("Fraction Of", fraction_of),
-                            ("Value Kind", kind),
-                            ("Scale", clean(_cell(raw, headers, "Scale")))):
-        if written:
-            raise DataError(
-                f"Enchantment Effects row {index}: {who} lengthens the hold "
-                f"before decay and states {column} {written!r}. Its value is "
-                f"the seconds and nothing else, so the column must be empty.")
 
 
 def _check_strongest_near_action(index: int, who: str, action: str,

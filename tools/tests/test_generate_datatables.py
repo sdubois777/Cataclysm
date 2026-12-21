@@ -3632,9 +3632,10 @@ class TestDeathTreeC6aActions:
     """The Death trees' slice C6a (2026-11-25), each through the whole
     Enchantment Effects read. Chain Execution's charge is now granted on an
     evasion and a full bar too, and 0 seconds is "until used"; the movement
-    cooldown cut is a cooldown reduction like the others; Keep the Count's
-    longer hold is on `dodge` only, its seconds above 0 and up to the bound.
-    THE CONTROLS: the rows accepted are carried through."""
+    cooldown cut is a cooldown reduction like the others. Keep the Count's
+    longer hold, removed with its mechanism under the owner's rule of
+    2026-12-20 to remove unused code, is refused as an action the engine does
+    not know. THE CONTROLS: the rows accepted are carried through."""
 
     WORDS = TestDeathTreeActionBounds.WORDS
     NAME = TestDeathTreeActionBounds.NAME
@@ -3655,19 +3656,10 @@ class TestDeathTreeC6aActions:
         out = gen.enchantment_effects(self.row(tmp_path, "cooldown_reduce_movement", "dodge", 1))
         assert (out[0]["Action"], out[0]["ValueLow"]) == ("cooldown_reduce_movement", 1.0)
 
-    def test_the_longer_hold_on_an_evasion_is_carried_through(self, tmp_path):
-        out = gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", 1))
-        assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"]) == ("fervour_hold_extended", "dodge", 1.0)
-
-    @pytest.mark.parametrize("event", ["kill", "hit_dealt"])
-    def test_the_longer_hold_on_another_event_is_refused(self, tmp_path, event):
-        with pytest.raises(gen.DataError, match="Only an evasion does"):
-            gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, event, 1))
-
-    @pytest.mark.parametrize("value", [0, 10.5])
-    def test_the_longer_hold_just_outside_its_bound_is_refused(self, tmp_path, value):
-        with pytest.raises(gen.DataError, match="The seconds are above 0 and up to 10"):
-            gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", value))
+    def test_the_removed_longer_hold_is_refused(self, tmp_path):
+        assert not hasattr(gen, "FERVOUR_HOLD_EXTENDED_ACTION")
+        with pytest.raises(gen.DataError, match="fervour_hold_extended"):
+            gen.enchantment_effects(self.row(tmp_path, "fervour_hold_extended", "dodge", 1))
 
     # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): on `dodge` only, and the value is 1.
     def test_the_shield_recharge_on_an_evasion_is_carried_through_with_no_wait(self, tmp_path):

@@ -222,22 +222,6 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
 }
 
-float UCataclysmFervour::KillDecayHoldFullSeconds(const UAbilitySystemComponent* AbilitySystem)
-{
-	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Cataclysm)
-	{
-		return 0.0f;
-	}
-	if (Cataclysm->LastKillGraceSeconds() >= 0.0f)
-	{
-		return Cataclysm->LastKillGraceSeconds();
-	}
-	// BEFORE ANY KILL, A COMMON KILL'S GRACE, as ruled: the grace rows are written against the slain creature's rung,
-	// and a common creature is rung 0.
-	return FMath::Max(0.0f, Cataclysm->StatAsIfAgainstRarity(FName(KillDecayGraceSecondsStat), 0, 0.0f));
-}
-
 FGameplayTag UCataclysmFervour::LeechTag()
 {
 	// The same refusal `RegenerationTag` makes, for the same reason: a test may

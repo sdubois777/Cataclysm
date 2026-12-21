@@ -2611,14 +2611,6 @@ public:
 	static const TCHAR* CooldownReduceMovementAction;
 
 	/**
-	 * The action that lengthens a running hold before the Fervour decay: the Shadow's Keep the Count. The Death trees'
-	 * slice C6a (2026-11-25). NO SHIPPED NODE USES IT since the Shadow tree's slice S3 (2026-12-20) made that node What
-	 * Doesn't Kill You; it is kept, tested by hand-built rows. `tools/generate_datatables.py` holds the same name as
-	 * `FERVOUR_HOLD_EXTENDED_ACTION`.
-	 */
-	static const TCHAR* FervourHoldExtendedAction;
-
-	/**
 	 * The action that starts the wearer's energy shield recharge at once: the Shadow's Quick Ward, the Shadow tree's
 	 * slice S3 (2026-12-20). `tools/generate_datatables.py` holds the same name as `SHIELD_RECHARGE_STARTS_ACTION`. See
 	 * `FCataclysmPoolAction::bStartShieldRecharge`.
@@ -5809,20 +5801,6 @@ public:
 	/** The overflow stacks held now, 0 once their window has run out. See `NoteFervourOverflow`. */
 	int32 FervourOverflowStacksHeld() const;
 
-	/**
-	 * The grace the last kill set, in seconds: the full length of the hold it began. -1 for a character that has never
-	 * killed. Recorded by `NoteOwnKill`. The Death trees' slice C4b1 (2026-11-25), for Kindred Fires and Borrowed Time,
-	 * whose "full length" it is, as ruled.
-	 */
-	float LastKillGraceSeconds() const { return LastKillDecayGraceSeconds; }
-
-	/**
-	 * Lengthen a hold that is still running by `Seconds`, never past now plus `FullLengthSeconds` and never shortening
-	 * it: Borrowed Time, "the time before your Fervour begins to decay is extended by 1 second for every 3 points, never
-	 * past its full length". A hold that has ended, or never began, is not extended, as ruled: once decay has begun
-	 * there is no time before it left to lengthen. The Death trees' slice C4b1 (2026-11-25).
-	 */
-	void ExtendKillDecayHold(float Seconds, float FullLengthSeconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -5853,15 +5831,6 @@ public:
 
 	/** How much Frenzy's drain must take for one `frenzy_drained`: 10, Frenetic's sentence. */
 	static constexpr float FrenzyDrainedPerEvent = 10.0f;
-
-	/**
-	 * A stat as if asked against a creature of rarity rung `RarityStep` (0 common, 1 Elite ...) with no creature in
-	 * hand, so a row under `target_rarity_is` or `target_rarity_at_least` can be judged. The Death trees' slice C4b1
-	 * (2026-11-25): before any kill, the full length of the decay hold is a common kill's grace, as ruled, and the grace
-	 * rows are written against the slain creature's rung. Everything else is read as `StatForSkill` reads it with no
-	 * tags and no target. `Fallback` when the stat has no line.
-	 */
-	float StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const;
 
 	/**
 	 * One enemy in this character's Siphon (the Death trees' slice C2, 2026-11-25): when it entered, and when it was
@@ -8471,9 +8440,6 @@ protected:
 	 * character that has never killed. See `NoteOwnKill`.
 	 */
 	float KillDecayHeldUntilSeconds = -1.0f;
-
-	/** The grace the last kill set, in seconds; -1 before any kill. See `LastKillGraceSeconds`. */
-	float LastKillDecayGraceSeconds = -1.0f;
 
 	/** How many kill payments are open. See `BeginKillPayment`. */
 	int32 KillPaymentsOpen = 0;

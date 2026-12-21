@@ -5619,10 +5619,6 @@ void UCataclysmAbilitySystemComponent::NoteOwnKill(float GraceSeconds)
 
 	// THE HOLD NEVER SHORTENS: see the header. A grace of nothing still holds until now, which is "decays from now".
 	KillDecayHeldUntilSeconds = FMath::Max(KillDecayHeldUntilSeconds, Now + FMath::Max(0.0f, GraceSeconds));
-
-	// AND THE LENGTH OF THE HOLD THIS KILL BEGAN, the full length the Shadow's Keep the Count is capped at.
-	// The Death trees' slice C4b1 (2026-11-25).
-	LastKillDecayGraceSeconds = FMath::Max(0.0f, GraceSeconds);
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceOwnKill() const
@@ -5647,18 +5643,6 @@ bool UCataclysmAbilitySystemComponent::KillDecayIsHeld() const
 	}
 
 	return KillDecayHeldUntilSeconds >= 0.0f && World->GetTimeSeconds() < KillDecayHeldUntilSeconds;
-}
-
-void UCataclysmAbilitySystemComponent::ExtendKillDecayHold(float Seconds, float FullLengthSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || Seconds <= 0.0f || !KillDecayIsHeld())
-	{
-		return;
-	}
-	const float Capped = FMath::Min(KillDecayHeldUntilSeconds + Seconds,
-									World->GetTimeSeconds() + FMath::Max(0.0f, FullLengthSeconds));
-	KillDecayHeldUntilSeconds = FMath::Max(KillDecayHeldUntilSeconds, Capped);
 }
 
 void UCataclysmAbilitySystemComponent::NoteNearKillBy(const UAbilitySystemComponent* Killer)
@@ -6038,19 +6022,6 @@ bool UCataclysmAbilitySystemComponent::IsClassResourceFull() const
 	return Ceiling > 0.0f
 		&& GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute())
 			>= Ceiling - KINDA_SMALL_NUMBER;
-}
-
-float UCataclysmAbilitySystemComponent::StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const
-{
-	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
-	if (!Inputs)
-	{
-		return Fallback;
-	}
-	FCataclysmStatConditions State = WithEnemiesInReach(
-		Inputs->Modifiers, WithTargetState(Inputs->Modifiers, /*Target=*/nullptr, CurrentConditions()));
-	State.TargetRarityStep = RarityStep;
-	return UCataclysmStatPipeline::Evaluate(Inputs->Base, Inputs->Modifiers, FGameplayTagContainer(), State).Final;
 }
 
 // DEFINED WITH THE OTHER CHANCE ROLLS BELOW; declared here for Unspent's roll in `NoteFervourSpent`.
@@ -7735,7 +7706,6 @@ const TCHAR* UCataclysmAbilitySystemComponent::OverkillExplosionRadiusMetresStat
 const TCHAR* UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction = TEXT("pass_bleed_left_to_strongest");
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalNextHitAction = TEXT("next_hit_critical");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceMovementAction = TEXT("cooldown_reduce_movement");
-const TCHAR* UCataclysmAbilitySystemComponent::FervourHoldExtendedAction = TEXT("fervour_hold_extended");
 const TCHAR* UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction = TEXT("shield_recharge_starts");
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalTwiceOnEvasionAction = TEXT("next_hit_critical_twice");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetAction = TEXT("strike_target");
@@ -11789,19 +11759,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A RUNNING HOLD BEFORE THE FERVOUR DECAY LENGTHENED BY `Percent` SECONDS, never past its full length: Keep the
-		// Count, the Death trees' slice C6a (2026-11-25). Once per row per event, landed only.
-		if (Action.bExtendFervourHold)
-		{
-			if (bLanded && Action.Percent > 0.0f && !StackedThisEvent.Contains(Action.TriggerKey))
-			{
-				StackedThisEvent.Add(Action.TriggerKey);
-				ExtendKillDecayHold(Action.Percent, UCataclysmFervour::KillDecayHoldFullSeconds(this));
-			}
-			continue;
-		}
 		// THE ENERGY SHIELD'S RECHARGE STARTED AT ONCE: Quick Ward, the Shadow tree's slice S3 (2026-12-20). Once per
-		// row per event, landed only, as Keep the Count's above.
+		// row per event, landed only.
 		if (Action.bStartShieldRecharge)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
