@@ -1552,6 +1552,15 @@ TMap<FName, TArray<FCataclysmStatModifier>> UCataclysmDungeonModifierEffects::St
 	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxManaStat,
 								  Effects.SicknessMaxManaLessPercent);
 
+	// AND PHYLACTERY'S HALVING, ON ALL THREE MAXIMA FROM ITS OWN FIELD (the Soul Collector tree's slice 8a,
+	// 2026-12-20), for the rest of the dungeon after the revival. Nothing before it, as the helper refuses nought.
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxHealthStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxEnergyShieldStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+	DungeonModifierEffectsAddLess(Modifiers, DungeonModifierEffectsMaxManaStat,
+								  Effects.PhylacteryMaximumsLessPercent);
+
 	// AND THE STARVATION CURSE'S HEALTH STACKS, ON THE SAME STAT FROM ITS OWN FIELD, so a
 	// floor carrying Starvation, Wasting Sickness and this row multiplies all three.
 	// Issues #1820 and #41.
@@ -2380,6 +2389,13 @@ FString UCataclysmDungeonModifierEffects::Describe(const FCataclysmPlayerFloorEf
 			TEXT("maximum health and mana %.0f%% less from wasting sickness"),
 			FMath::Max(Effects.SicknessMaxHealthLessPercent,
 					   Effects.SicknessMaxManaLessPercent)));
+	}
+
+	if (Effects.PhylacteryMaximumsLessPercent > 0.0f)
+	{
+		Clauses.Add(FString::Printf(
+			TEXT("maximum health, energy shield and mana %.0f%% less since Phylactery revived you"),
+			Effects.PhylacteryMaximumsLessPercent));
 	}
 
 	// AND THE ARMOUR MARCH OF PROGRESS PAID FOR, SAID AS MORE AND NOT AS LESS. Issues
@@ -3516,8 +3532,16 @@ namespace
 	// did not move.
 	// RE-FITTED 2026-11-25 FROM WINDOW AR-W1'S MEASUREMENT, for the whole-number affix ranges and the enemy rebalance
 	// (issues #2883 and #2884): health 0.49 ... 1.15 and damage 0.06 ... 2.97 until then.
+	// TIER 2'S DAMAGE RE-FITTED 2026-12-19, 1.00 to 0.07, when tier 2's damage scale fell from 0.314 to 0.0208: the same
+	// rule, as dangerous as the Boss on the same floor. Tier 2's health stays 0.38. AND 0.07 TO 0.05 LATER THAT DAY, when
+	// tier 2's Outpost scale fell from 0.0208 to 0.0157 as tier 2 began to rise by ring (0.0659 to 0.0497 before
+	// rounding); the ring rule below then gives tier 2 the same four figures as tier 1. AND 0.05 TO 0.58 ON 2026-12-20
+	// (0.5833), when tier 2's ordinary damage rose 11.7 times, the owner's "Flat 11.7x now": the same rule, as dangerous
+	// as the Boss on the same floor, which is an ordinary floor's Boss and rises with the ordinary scale. The arena boss
+	// is held at its old plain hit; the Stalker is not tied to it. The time for it to kill the reference player falls
+	// from 750 s to 64 s.
 	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.42f, 0.46f, 0.45f, 0.51f, 0.49f, 0.46f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 1.00f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)
@@ -3528,8 +3552,8 @@ float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 D
 float UCataclysmDungeonModifierEffects::CorruptedStalkerDamageMultiplier(int32 DifficultyTier, ECataclysmCityTier Ring)
 {
 	const int32 Held = FMath::Clamp(DifficultyTier, 1, 8);
-	// THE RING'S DAMAGE SCALE OVER THE OUTPOST'S, which the table was fitted on: one at tiers 2 to 8 and on an Outpost,
-	// 2.2 on a tier 1 Bulwark. Issue #2749's ring slice.
+	// THE RING'S DAMAGE SCALE OVER THE OUTPOST'S, which the table was fitted on: one at tiers 3 to 8 and on an Outpost,
+	// two on a tier 1 or tier 2 Bulwark. Issue #2749's ring slice.
 	const double RingOverOutpost = UCataclysmEnemyScore::DamageScale(Held, Ring)
 		/ UCataclysmEnemyScore::DamageScale(Held, ECataclysmCityTier::Outpost);
 	return static_cast<float>(CorruptedStalkerDamageMultipliers[Held - 1] * RingOverOutpost);

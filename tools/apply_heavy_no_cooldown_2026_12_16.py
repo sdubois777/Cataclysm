@@ -204,9 +204,13 @@ HEAVY_ROWS = (
                      'Range=11; Radius=1.2; Bounces=3; Returns=1; Speed=2000; Burn=1; IncreasedDamagePer=20; ScalingSource=Bounce'),
              description=('Hurl your axe at an enemy up to 11 meters away. It glances from them to the next nearest and onward through three more, setting each one alight, then returns to your hand. Every enemy it touches after the first adds 20% to its damage.',
                           'Hurl your axe at an enemy up to 11 meters away. It glances from them to the next nearest and onward through three more, setting each one alight, then returns to your hand. Every enemy it touches after the first adds 20% to its damage.')),
-    HeavyRow('Molten Cleave', 1.8, cooldown=(1.8, 0), mana=(18, 14), damage=(151, 186),
+    # MOLTEN CLEAVE'S AFTER-VALUES SINCE 2026-12-18: its line of slag across its arc and the damage that gives it,
+    # written by `apply_molten_cleave_line_across_arc_2026_12_18` (186 and `GroundRadius=4` until then). The coordinating
+    # session ruled that this script's recorded after-values follow, so it still agrees with the workbook it describes.
+    HeavyRow('Molten Cleave', 1.8, cooldown=(1.8, 0), mana=(18, 14), damage=(151, 209),
              params=('Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7',
-                     'Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7'),
+                     'Radius=4; Angle=120; Burn=1; GroundRadius=1.5; GroundAcrossArc=1; GroundDuration=6; '
+                     'GroundPercent=16.7'),
              description=('Swing your greataxe in a brutal horizontal arc that hits all enemies in a wide cone, setting each one alight. The arc drags a line of molten slag across the ground behind it that burns enemies standing in it for 6 seconds.',
                           'Swing your greataxe in a brutal horizontal arc that hits all enemies in a wide cone, setting each one alight. The arc drags a line of molten slag across the ground behind it that burns enemies standing in it for 6 seconds.')),
     HeavyRow('Grim Swath', 1.8, cooldown=(1.9, 0), mana=(19, 14), damage=(208, 244),

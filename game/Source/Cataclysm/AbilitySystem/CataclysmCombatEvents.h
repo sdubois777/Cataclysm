@@ -36,12 +36,16 @@ struct CATACLYSM_API FCataclysmHitNotice
 	 * The character the blow is credited to, which is the effect's instigator
 	 * for every blow but a minion's. Null for damage with no instigator.
 	 *
-	 * A MINION'S BLOW IS CREDITED TO THE MINION, since issue #1515, unless its
-	 * summoner holds the Conduit keystone. The minion strikes with its summoner
-	 * as the instigator, so `UCataclysmCombatEvents::NoteBlow` puts the minion
-	 * here instead; `ACataclysmMinion::HitsCountAsTheSummoners` is the question
-	 * it asks. Everything that gates on "was this mine" reads this field, so
-	 * that one line is what decides all of them.
+	 * A FOLLOWER'S BLOW IS CREDITED TO THE FOLLOWER, since issue #1515, unless
+	 * its top commander holds the Conduit keystone, when it is credited to that
+	 * commander. `AttackerOf` decides it, asking
+	 * `UCataclysmCommand::CommanderCountedFor`. Everything that gates on "was
+	 * this mine" reads this field. A credited follower's blow is told apart from
+	 * the commander's own by `DealtBy`
+	 * (`UCataclysmCombatEvents::IsACountedFollowersBlow`), for the few effects
+	 * that are the wearer's own body's: the combat summary, the wearer's
+	 * attack's first hit and Follow Through's own melee kill. The project owner's rulings of 2026-12-20 have every
+	 * other on-hit and on-kill effect fire for it.
 	 */
 	AActor* Attacker = nullptr;
 
@@ -453,6 +457,12 @@ struct CATACLYSM_API FCataclysmLastBlow
 	 */
 	FGameplayTagContainer SkillTagsWithNoSkill;
 
+	/** What it took from health. For the MINION DIED line, 2026-12-20. */
+	float DealtToHealth = 0.0f;
+
+	/** Whether it was a blow returned for a blow taken (a Thorns of Glass strike-back among them). The same line. */
+	bool bRetaliation = false;
+
 	bool IsOnRecord() const { return WorldSeconds >= 0.0; }
 };
 
@@ -570,6 +580,31 @@ public:
 	 * the rule is still written once.
 	 */
 	static AActor* AttackerOf(AActor* DealtBy);
+
+	/**
+	 * Whether this blow is a follower's that Conduit credits to its commander: a minion's, a machine's, a thrall's or
+	 * a thrall's own creature's, dealt by it and credited to somebody else. False for every blow of a character's own,
+	 * whose dealer is its attacker, and for every follower's blow without Conduit, which is credited to the follower.
+	 *
+	 * THE ONE QUESTION A LISTENER MAY ASK ABOUT A FOLLOWER, ruled by the coordinating session on 2026-12-20 under the
+	 * project owner's rulings of that day: every on-hit and on-kill effect of the commander's fires for such a blow,
+	 * so a listener does not exclude it. The few things that are not effects and must still tell it apart ask this,
+	 * never `Cast<ACataclysmMinion>`, which misses a thrall; `tools/tests/test_conduit_reaches_every_hit_and_kill.py`
+	 * holds the list of who asks.
+	 */
+	static bool IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy);
+
+	/**
+	 * The delivery tags a follower's blow is matched by, for the commander's rows and stat lookups only: `Type.AOE`
+	 * for an area blow, `Type.Ranged` for a bolt or a ranged swing, `Type.Melee` for a swing or a touch, and nothing
+	 * for a machine whose blow is neither. Ruled by the coordinating session on 2026-12-20, "by what the blow
+	 * physically is": Motes, Shades and Wisps fly into what they strike, so a touch; the Skeletal Mage fires a bolt.
+	 *
+	 * NEVER A SKILL'S TAG, so a row asking for `Type.Strike`, a slot or a named skill stays off: a follower's blow is
+	 * not a skill of yours. NEVER `Type.AOE.PointBlank`, which a negative row asks for. AND NEVER WRITTEN ON THE BLOW
+	 * ITSELF: `bIsMelee` and `bIsRanged` on a delivery are read by the defender, so they stay as the blow sets them.
+	 */
+	static FGameplayTagContainer FollowerBlowTags(const AActor* DealtBy, bool bArea, bool bIsMelee, bool bIsRanged);
 
 	/**
 	 * Announces a blow that has just resolved, and keeps it as the victim's last

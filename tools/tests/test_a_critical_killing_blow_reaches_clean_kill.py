@@ -63,4 +63,6 @@ def test_the_clean_kill_rows_name_the_stat_the_code_reads():
     with EFFECTS.open(encoding="utf-8-sig", newline="") as handle:
         rows = [row for row in csv.DictReader(handle) if row["Node"] == "Shadow_basic_b_a1"]
     assert {row["Stat"] for row in rows} == {match.group(1)}
-    assert sorted(int(row["MinPoints"]) for row in rows) == [2, 4, 6, 8]
+    # One row a point, 0.5% each, since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1% at each
+    # of 2, 4, 6 and 8 points.
+    assert [(int(row["MinPoints"]), float(row["ValuePerPoint"])) for row in rows] == [(0, 0.5)]

@@ -704,7 +704,8 @@ bool FCataclysmLearnedEnchantmentsImprintTest::RunTest(const FString&)
 					 && WeightOf(Negatives, After->Enchantments[0].Negative) <= WeightOf(Positives, SwordSkill));
 	}
 	TestEqual(TEXT("the enchantment count"), After->EnchantmentCount, 1);
-	TestEqual(TEXT("**4 base days and 1 for the 150 residue passed**"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("**4 base days and 1 for the 150 residue: 5 forge days, one day of the run**"), Scene.Run->Day(),
+			  DayBefore + 1);
 	TestEqual(TEXT("**the residue rose by 10**"), After->Residue, 160.0f, 0.001f);
 	TestEqual(TEXT("**the shard left the bag**"), Scene.Bag()->CountOfMaterial(Shard), 0);
 
@@ -824,7 +825,18 @@ bool FCataclysmLearnedEnchantmentsListTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("LEARNED LIST: %d rows of %d, %d sets' left out; %d learned"), List.Num(),
 							Positives->GetRowNames().Num(), Sets, LearnedCount));
 	TestEqual(TEXT("**every row but the sets'**"), List.Num(), Positives->GetRowNames().Num() - Sets);
-	TestEqual(TEXT("as measured: 498"), List.Num(), 498);
+	// 502 SINCE DEMONIC'S SECOND DELIVERY BATCH (2026-12-18): four benefit rows, none of them a set's. It was 498.
+	// 503 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18): that batch's fifth row, DEM-GAX-H-1, not a set's.
+	// 504 SINCE PALE VAULT'S FISSURE (2026-12-19): one row, DTH-SPR-M-5, not a set's. PREDICTED, not yet measured.
+	// 509 SINCE DEMONIC'S FIFTH DELIVERY BATCH (2026-12-19): five rows, DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1,
+	// DEM-GS-H-5 and DEM-FST-P-3, none of them a set's. PREDICTED, not yet measured.
+	// 514 SINCE DEMONIC'S FOURTH DELIVERY BATCH (2026-12-19): five rows, DEM-SW-S-6, DEM-DAG-H-2, DEM-DAG-U-1,
+	// DEM-GAX-P-5 and DEM-STF-U-5, none of them a set's. PREDICTED, not yet measured.
+	// 547 SINCE THE WORKBOOK ROWS OF THIRTY-THREE CODE-BUILT SKILL ENCHANTMENTS (2026-12-19,
+	// `apply_code_built_rows_batch10_2026_12_19`), none of them a set's. MEASURED by the narrow run on `b06e19434`.
+	// 554 SINCE THE WORKBOOK ROWS OF WAR'S AND DEATH'S FIFTH DELIVERY BATCHES (2026-12-20,
+	// `apply_code_built_rows_batch11_2026_12_20`): seven rows, none of them a set's. MEASURED by the narrow run on `1aaa455ee`.
+	TestEqual(TEXT("as measured: 554"), List.Num(), 554);
 	TestEqual(TEXT("**two learned**"), LearnedCount, 2);
 	// THE SLOT TAGS ARE SINCE SLOT-SPECIFIC ENCHANTMENTS (2026-12-17): until then the health row named none and the
 	// socket row named Weapon alone.

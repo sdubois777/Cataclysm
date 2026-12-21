@@ -489,7 +489,18 @@ float UCataclysmGameplayAbility::FervourCostFor(
 float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const
 {
 	EnsureSlotNumbersLoaded();
-	if (SlotManaReserved <= 0.0f)
+	// THE AURA SLOT'S FIGURE FOR A SKILL A ROW HOLDS AS AN AURA, whatever slot it was designed for: Burning Wrath's skill
+	// enchantment, DEM-GAX-P-5, ruled by the coordinating session 2026-12-19, "Burning Wrath reserves the Aura slot's
+	// figure". Asked here, where every reservation is priced, so a reprice (`RepriceAuraReservations`) keeps it rather
+	// than asking the Support slot's nought. Read from the slot table, as the slot's own figure is.
+	float SlotFigure = SlotManaReserved;
+	if (ReservesAsAnAura(AbilitySystem))
+	{
+		const FCataclysmSkillSlotNumbers AuraSlot =
+			UCataclysmSkillSlots::NumbersFor(UCataclysmSkillSlots::LoadGeneratedTable(), ECataclysmAbilitySlot::Aura);
+		SlotFigure = AuraSlot.bFound ? AuraSlot.ManaReserved : 0.0f;
+	}
+	if (SlotFigure <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -497,7 +508,7 @@ float UCataclysmGameplayAbility::ManaReservationFor(const UAbilitySystemComponen
 	// Fervour reserve takes its level's factor before `ReserveFor`. The doubling is one for every skill not designed
 	// for the Ultimate slot, which is every toggled aura (the 2026-10-25 ruling Q7 keeps a skill's designed numbers on
 	// any key).
-	const float Stated = SlotManaReserved * static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this))
+	const float Stated = SlotFigure * static_cast<float>(UCataclysmSkillLevels::CostFactorOf(this))
 		* UltimateCostDoublingFactor(AbilitySystem);
 	return UCataclysmCommand::ManaReserveFor(AbilitySystem, Stated, SkillTagsForStats());
 }
@@ -618,9 +629,6 @@ bool UCataclysmGameplayAbility::PoolCovers(
 		: Held >= Cost;
 }
 
-const TCHAR* UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat =
-	TEXT("skill_cost_paid_from_energy_shield");
-
 const TCHAR* UCataclysmGameplayAbility::CostPaidFromHealthWhenShortStat =
 	TEXT("skill_cost_paid_from_health_when_short");
 
@@ -650,14 +658,6 @@ FGameplayAttribute UCataclysmGameplayAbility::PoolPaying(
 		&& AbilitySystem->GetNumericAttribute(Shield) + AbilitySystem->GetNumericAttribute(Pool) >= Cost)
 	{
 		return Pool;
-	}
-
-	if (Cataclysm && Pool == UCataclysmVitalAttributeSet::GetManaAttribute()
-		&& Cataclysm->StatForSkill(FName(CostPaidFromEnergyShieldStat),
-								   FGameplayTagContainer(), 0.0f) > 0.0f
-		&& PoolCovers(AbilitySystem, Shield, Cost))
-	{
-		return Shield;
 	}
 
 	// AND HEALTH, AT THE ROW'S PRICE, WHEN MANA IS SHORT. Ruled 2026-10-06. See
@@ -733,7 +733,7 @@ bool UCataclysmGameplayAbility::CheckCost(
 
 	// OUT OF WHICHEVER POOL THIS CHARACTER PAYS FROM, asked of the function above
 	// so that every payer asks exactly the same question. Issues
-	// #1067 and #1901, and #1515 for the energy shield Cast from Ward adds.
+	// #1067 and #1901.
 	return PoolPaying(AbilitySystem, Cost).IsValid();
 }
 

@@ -34,7 +34,13 @@ EXEMPT_FILES = {
 # 24 SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, from 27: Overcharge's payment (`ACataclysmMinion::Empower`),
 # Overclock's drain (`ACataclysmMinion::StepGadgetReadings`) and Reinforced Housing's payment
 # (`CataclysmWarTreesW2::TakeFervourExactly`) are reserves now and write nothing to the pool.
-WRITES_FOUND = 24
+# 25 SINCE THE SOUL COLLECTOR TREE'S SLICE 7, 2026-12-20: Soul Barrage's spend (`UCataclysmSkillTemplate::SpendSoulBarrage`).
+# 26 SINCE ITS SLICE 5, the same day: Reap Again's spend (`UCataclysmSkillTemplate::SpendReapAgain`).
+# 25 SINCE ITS SLICE 8, the same day: the old Phylactery's lethal save
+# (`UCataclysmAbilitySystemComponent::TakeFervourForLethalSave`) is deleted; the new Phylactery spends no Fervour.
+# 26 SINCE THE OWNER'S BULWARK TREE EDIT, 2026-12-21: Fervour lost to Unbroken's soak and Bloodied but Unbroken's
+# payment (`FCataclysmWarFervour::LoseFromPool`), which names its source as every other write does.
+WRITES_FOUND = 26
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

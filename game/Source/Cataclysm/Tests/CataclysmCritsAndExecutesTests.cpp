@@ -28,8 +28,12 @@
 /**
  * Critical strikes, executes and kills that speed the next one (the Death trees' slice C4d1, 2026-11-25): the Shadow's
  * "2 for each critical strike you land" and Telling Blows; the Soul Collector's Reaper's Edge; the Shadow's Relentless
- * and Chain Execution. Three tests give rows by hand; three go through a real player's hit and kill handlers, on the
- * scene `Cataclysm.Swarm.` builds; one reads the real rows.
+ * and Chain Execution. One test gives rows by hand; three go through a real player's hit and kill handlers, on a
+ * scene of a real player on a real player state; one reads the real rows. THE TEST OF RELENTLESS'S SIZING BY THE
+ * WHOLE HUNDREDS OF FERVOUR HELD WAS REMOVED with that sizing in the Shadow tree's C++ slices (2026-12-21): slice S6
+ * made Relentless a burst, and no row used it any more. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
+ * Execution is an own stack of critical strike multiplier on a kill, not the next-hit charge, and no row grants that
+ * charge on a kill: the charge test below builds its row by hand and still proves the `kill` path the generator allows.
  */
 
 namespace CataclysmCritsAndExecutesTest
@@ -123,7 +127,7 @@ namespace CataclysmCritsAndExecutesTest
 		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
 	}
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one, with a Fervour pool of 100. */
+	/** A real player on a real player state, with a Fervour pool of 100. */
 	struct FCritScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;
@@ -330,64 +334,16 @@ bool FCataclysmCritsReapersEdgeTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsRelentlessTest,
-	"Cataclysm.CritsAndExecutes.RelentlessIsSizedByTheWholeHundredsOfFervourHeld",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * As ruled, whole hundreds: `TimesSizedByFervourHeld` is 0 at 0 and at 99, 1 at 100 and at 199, 2 at 200. And through
- * the event loop, with a heal of 1% of maximum health on the same base as Relentless's cooldown cut, on `kill`: at 250
- * held the 500 of 1,000 left becomes 520. THE CONTROL: at 99 held the kill heals nothing.
- */
-bool FCataclysmCritsRelentlessTest::RunTest(const FString&)
-{
-	using namespace CataclysmCritsAndExecutesTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	UCataclysmAbilitySystemComponent* System = PoolHolderAt(World, FVector::ZeroVector, /*Maximum=*/300.0f);
-	if (!TestNotNull(TEXT("set-up: a holder"), System))
-	{
-		return false;
-	}
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const TPair<float, float> Expected[] = {{0.0f, 0.0f}, {99.0f, 0.0f}, {100.0f, 1.0f}, {199.0f, 1.0f}, {200.0f, 2.0f}};
-	for (const TPair<float, float>& Case : Expected)
-	{
-		System->SetNumericAttributeBase(Pool, Case.Key);
-		TestEqual(*FString::Printf(TEXT("%.0f held: %.0f whole hundreds"), Case.Key, Case.Value),
-				  System->TimesSizedByFervourHeld(), Case.Value, 0.001f);
-	}
-
-	FCataclysmPoolAction Heal;
-	Heal.Event = FName(TEXT("kill"));
-	Heal.Pool = FName(TEXT("health"));
-	Heal.Percent = 1.0f;
-	Heal.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;
-	Heal.TriggerKey = FName(TEXT("A_row:health"));
-	System->SetPoolActions({Heal});
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-
-	System->SetNumericAttributeBase(Health, 500.0f);
-	System->SetNumericAttributeBase(Pool, 99.0f);
-	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	TestEqual(TEXT("control: at 99 held the kill heals nothing"), System->GetNumericAttribute(Health), 500.0f, 0.01f);
-
-	System->SetNumericAttributeBase(Pool, 250.0f);
-	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	TestEqual(TEXT("at 250 held: twice 1% of 1,000, so 520"), System->GetNumericAttribute(Health), 520.0f, 0.01f);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsChainTest,
-	"Cataclysm.CritsAndExecutes.ChainExecutionMakesTheNextLandedHitCriticalAndOnlyThatOne",
+	"Cataclysm.CritsAndExecutes.AKillsChargeMakesTheNextLandedHitCriticalAndOnlyThatOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, with every roll pinned to miss a critical strike. A real player holding Chain Execution's row kills a
- * creature with a blow and holds the charge; its next blow takes more than one and a fifth of a plain blow, and the
- * charge is used; the blow after takes a plain blow. THE CONTROL: after another kill, at 2.5 seconds the charge has run
- * out and the blow is plain.
+ * The whole path, with every roll pinned to miss a critical strike. A real player holding a next-hit charge row on
+ * `kill`, built here (Chain Execution's row until the Shadow tree's slice S4, 2026-12-20; no shipped row grants it on a
+ * kill now), kills a creature with a blow and holds the charge; its next blow takes more than one and a fifth of a
+ * plain blow, and the charge is used; the blow after takes a plain blow. THE CONTROL: after another kill, at 2.5
+ * seconds the charge has run out and the blow is plain.
  */
 bool FCataclysmCritsChainTest::RunTest(const FString&)
 {
@@ -406,7 +362,7 @@ bool FCataclysmCritsChainTest::RunTest(const FString&)
 	Chain.Event = FName(TEXT("kill"));
 	Chain.Percent = 2.0f;
 	Chain.bNextHitCritical = true;
-	Chain.TriggerKey = FName(TEXT("Passive_Shadow_capstone_100_Option2:next_hit_critical:kill"));
+	Chain.TriggerKey = FName(TEXT("Test:next_hit_critical:kill"));
 	Scene.System->SetPoolActions({Chain});
 
 	const float M = CritMetre;
@@ -461,8 +417,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsRealRowsTest,
 /**
  * The real rows, read from the passive effects table: the Shadow's starting node's 2 for a critical strike; Telling
  * Blows' 1 per point on an Elite or stronger; Reaper's Edge's execute below 15% on a hit and 100% more Fervour on an
- * execute's kill; Relentless's 1 second off every cooldown at a kill for each whole hundred held; Chain Execution's 2
- * seconds.
+ * execute's kill; Relentless's burst of 50% of the slain enemy's maximum health; Chain Execution's
+ * +10% increased critical strike multiplier, one own stack a kill for 4 seconds with no cap (the Shadow tree's slice
+ * S4, 2026-12-20; it was the next-hit charge for 2 seconds).
  */
 bool FCataclysmCritsRealRowsTest::RunTest(const FString&)
 {
@@ -530,19 +487,27 @@ bool FCataclysmCritsRealRowsTest::RunTest(const FString&)
 	const TArray<const FCataclysmPassiveEffectRow*> Relentless = RowsOf(TEXT("Shadow_capstone_100"), 3);
 	if (TestEqual(TEXT("Relentless: one row"), Relentless.Num(), 1))
 	{
-		TestEqual(TEXT("Relentless: every cooldown"), Relentless[0]->Action, FString(TEXT("cooldown_reduce_all")));
+		// The burst since the Shadow tree's slice S6 (2026-12-20); it was 1 second off every cooldown at a kill for
+		// each whole hundred Fervour held.
+		TestEqual(TEXT("Relentless: the burst"), Relentless[0]->Action,
+				  FString(TEXT("burst_slain_laying_bleed_and_poison")));
 		TestEqual(TEXT("Relentless: at a kill"), Relentless[0]->ActionEvent, FString(TEXT("kill")));
-		TestEqual(TEXT("Relentless: 1 second"), Relentless[0]->ValuePerPoint, 1.0f, 0.001f);
-		TestEqual(TEXT("Relentless: for each whole hundred held"), Relentless[0]->FractionOf,
-				  FString(TEXT("for_each_hundred_class_resource_held")));
+		TestEqual(TEXT("Relentless: 50% of the slain enemy's maximum health"), Relentless[0]->ValuePerPoint, 50.0f,
+				  0.001f);
+		TestEqual(TEXT("Relentless: not sized by Fervour held"), Relentless[0]->FractionOf, FString());
 	}
 
 	const TArray<const FCataclysmPassiveEffectRow*> Chain = RowsOf(TEXT("Shadow_capstone_100"), 2);
 	if (TestEqual(TEXT("Chain Execution: one row"), Chain.Num(), 1))
 	{
-		TestEqual(TEXT("Chain Execution: the charge"), Chain[0]->Action, FString(TEXT("next_hit_critical")));
-		TestEqual(TEXT("Chain Execution: at a kill"), Chain[0]->ActionEvent, FString(TEXT("kill")));
-		TestEqual(TEXT("Chain Execution: 2 seconds"), Chain[0]->ValuePerPoint, 2.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: critical strike multiplier"), Chain[0]->Stat, FString(TEXT("crit_multiplier")));
+		TestEqual(TEXT("Chain Execution: increased"), Chain[0]->ValueKind, FString(TEXT("increased")));
+		TestEqual(TEXT("Chain Execution: 10%"), Chain[0]->ValuePerPoint, 10.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: an own stack"), Chain[0]->Scale, FString(TEXT("own_stacks")));
+		TestEqual(TEXT("Chain Execution: one a kill"), Chain[0]->ActionEvent, FString(TEXT("kill")));
+		TestEqual(TEXT("Chain Execution: 4 seconds"), Chain[0]->StackSeconds, 4.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: no cap"), Chain[0]->ScaleMaxSteps, 0);
+		TestTrue(TEXT("Chain Execution: no longer the next-hit charge"), Chain[0]->Action.IsEmpty());
 	}
 	return true;
 }

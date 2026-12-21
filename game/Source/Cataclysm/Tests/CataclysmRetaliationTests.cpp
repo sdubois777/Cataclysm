@@ -2063,4 +2063,142 @@ CATACLYSM_RETALIATION_TEST(FCataclysmSpreadingThornsCannotCritTest,
 	return true;
 }
 
+// HITS ONLY: BLOOD FOR BLOOD AND WRATHFUL PRESENCE, 2026-12-21. The owner's ruling of 2026-12-16 that whatever answers
+// being struck answers hits only -- not a damage-over-time tick and not an aura's pulse -- applied to the two Bulwark
+// keystones that counted ticks until then. No creature casts an aura, so the blow a wearer can take that is not a hit is
+// a tick; that is what these send. The pulse half is `FCataclysmIncomingHit::bIsAnAurasPulse`, which the block test in
+// the same group drives with a real Conflagration pulse.
+CATACLYSM_RETALIATION_TEST(FCataclysmBloodForBloodHitsOnlyTest,
+	"Cataclysm.AnswersHitsOnly.BloodForBloodReflectsAHitAndNotATick")
+{
+	using namespace CataclysmBloodForBloodTest;
+	using CataclysmRetaliationUnmitigatedTest::FUnmitigatedPinned;
+
+	const FUnmitigatedPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Attacker.Combat->SetAttackDamage(500.0f);
+	HoldBloodForBlood(Wearer);
+
+	// THE TICK FIRST, so nothing the hit did can be what it reads.
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+	const TPair<float, float> Tick = LostToABlow(Attacker, Wearer, OverTime);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the tick got through (%.2f)"), Tick.Value), Tick.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("Blood for Blood sends nothing back for a tick"), Tick.Key, 0.0f, 0.001f);
+
+	// THE CONTROL: a hit is answered with half of what got through.
+	const TPair<float, float> Hit = LostToABlow(Attacker, Wearer);
+	if (!TestTrue(FString::Printf(TEXT("control: the hit got through (%.2f)"), Hit.Value), Hit.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: and Blood for Blood sends half of a hit back"), Hit.Key,
+			  Hit.Value * ReflectPercent / 100.0f, 0.05f);
+	return true;
+}
+
+CATACLYSM_RETALIATION_TEST(FCataclysmWrathfulPresenceHitsOnlyTest,
+	"Cataclysm.AnswersHitsOnly.WrathfulPresenceCountsAHitTakenAndNotATick")
+{
+	using namespace CataclysmBloodForBloodTest;
+	using CataclysmRetaliationUnmitigatedTest::FUnmitigatedPinned;
+
+	const FUnmitigatedPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	// NO KEYSTONE IS NEEDED: the record is kept for every character, and Wrathful Presence's action reads it through
+	// `DamageTakenRecently`, so this reads the record itself.
+	FRetaliator Wearer(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Attacker.Combat->SetAttackDamage(500.0f);
+
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+	const TPair<float, float> Tick = LostToABlow(Attacker, Wearer, OverTime);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the tick took health (%.2f)"), Tick.Value), Tick.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a tick is not counted as damage taken"), Wearer.AbilitySystem->DamageTakenRecently(), 0.0f,
+			  0.001f);
+
+	// THE CONTROL: a hit is counted, all that got through, which here is the health it took.
+	const TPair<float, float> Hit = LostToABlow(Attacker, Wearer);
+	if (!TestTrue(FString::Printf(TEXT("control: the hit took health (%.2f)"), Hit.Value), Hit.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit is counted as damage taken"), Wearer.AbilitySystem->DamageTakenRecently(),
+			  Hit.Value, 0.05f);
+	return true;
+}
+
+// A TICK OPENS NO `seconds_after_hit_taken` WINDOW. The owner, 2026-12-21: "yes, ignore dot". A real tick, through the
+// attribute set's own call to `NoteHitTaken`; until then it opened the window as a hit does.
+CATACLYSM_RETALIATION_TEST(FCataclysmAnswersHitsOnlyHitTakenWindowTest,
+	"Cataclysm.AnswersHitsOnly.ATickOpensNoHitTakenWindowAndAHitDoes")
+{
+	using namespace CataclysmBloodForBloodTest;
+	using CataclysmRetaliationUnmitigatedTest::FUnmitigatedPinned;
+
+	const FUnmitigatedPinned NeverBlocks(TEXT("Cataclysm.BlockRoll"), 100.0f);
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world to fight in"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FRetaliator Struck(World, FVector(0.0f, 0.0f, 0.0f));
+	FRetaliator Attacker(World, FVector(300.0f, 0.0f, 0.0f));
+	Attacker.Combat->SetAttackDamage(500.0f);
+	if (!TestEqual(TEXT("set-up: no window open before any blow"), Struck.AbilitySystem->SecondsSinceHitTaken(), -1.0f,
+				   0.001f))
+	{
+		return false;
+	}
+
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+	const TPair<float, float> Tick = LostToABlow(Attacker, Struck, OverTime);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the tick took health (%.2f)"), Tick.Value), Tick.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a tick opens no hit-taken window"), Struck.AbilitySystem->SecondsSinceHitTaken(), -1.0f, 0.001f);
+	TestEqual(TEXT("and the state handed to the stat pipeline says the same"),
+			  Struck.AbilitySystem->CurrentConditions().SecondsSinceHitTaken, -1.0f, 0.001f);
+
+	// THE CONTROL: a hit opens it.
+	const TPair<float, float> Hit = LostToABlow(Attacker, Struck);
+	if (!TestTrue(FString::Printf(TEXT("control: the hit took health (%.2f)"), Hit.Value), Hit.Value > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit opens the hit-taken window"), Struck.AbilitySystem->SecondsSinceHitTaken(), 0.0f,
+			  0.001f);
+	TestEqual(TEXT("control: and the state handed to the stat pipeline says the same"),
+			  Struck.AbilitySystem->CurrentConditions().SecondsSinceHitTaken, 0.0f, 0.001f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

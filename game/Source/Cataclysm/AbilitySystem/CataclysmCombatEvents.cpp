@@ -5,6 +5,8 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 // For the stamp of a point-blank skill's share struck at an ally. Ruled 2026-10-15.
 #include "AbilitySystem/CataclysmAreaShareOnAllies.h"
+// For whose blow a follower's blow counts as, under Conduit: `CommanderCountedFor`. Ruled 2026-12-20.
+#include "AbilitySystem/CataclysmCommand.h"
 // For the one question this file asks about a minion: whether its summoner
 // holds the keystone that makes its blows the summoner's. See NoteBlow.
 #include "AbilitySystem/CataclysmMinion.h"
@@ -102,11 +104,19 @@ AActor* UCataclysmCombatEvents::AttackerOf(
 	// gained a second reason to ask -- the window a Boss strike opens on the
 	// attacker -- because a second copy is how the keystone would come to apply
 	// to the kill credit and not to the window, with nothing to say so.
-	// THE MINION RULE LIVES IN THE ACTOR VERSION BELOW, and only a minion
-	// changes the answer, so anything else keeps the effect's instigator.
+	// THE MINION RULE LIVES IN THE ACTOR VERSION BELOW, and only a follower
+	// changes the answer, so anything else keeps the effect's instigator. A
+	// minion is always asked, as it was; a thrall, a floor rule's captured
+	// ally and a thrall's own creatures change it only under Conduit, ruled
+	// 2026-12-20 ("anything that fights for you"), so without the keystone
+	// their blows keep the instigator they always had.
 	if (Cast<ACataclysmMinion>(DealtBy))
 	{
 		Attacker = AttackerOf(DealtBy);
+	}
+	else if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(DealtBy))
+	{
+		Attacker = Commander;
 	}
 
 	return Attacker;
@@ -114,14 +124,67 @@ AActor* UCataclysmCombatEvents::AttackerOf(
 
 AActor* UCataclysmCombatEvents::AttackerOf(AActor* DealtBy)
 {
-	if (const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(DealtBy))
+	// ANYTHING THAT FIGHTS FOR YOU, under Conduit: the top of its chain of
+	// command, which is the summoner for a summoned minion and the player for
+	// a thrall or a thrall's own creature (`UCataclysmCommand::CommanderCountedFor`).
+	// Everything else, and every follower without the keystone, is its own.
+	if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(DealtBy))
 	{
-		return ACataclysmMinion::HitsCountAsTheSummoners(Minion)
-				   ? Minion->Summoner.Get()
-				   : DealtBy;
+		return Commander;
 	}
 
 	return DealtBy;
+}
+
+bool UCataclysmCombatEvents::IsACountedFollowersBlow(const AActor* Attacker, const AActor* DealtBy)
+{
+	// DEALT BY ONE AND CREDITED TO ANOTHER, AND THE DEALER FOLLOWS SOMEBODY: exactly what `AttackerOf` turns over.
+	return DealtBy && Attacker && DealtBy != Attacker && UCataclysmCommand::CommanderOf(DealtBy) != nullptr;
+}
+
+FGameplayTagContainer UCataclysmCombatEvents::FollowerBlowTags(const AActor* DealtBy, bool bArea, bool bIsMelee,
+															   bool bIsRanged)
+{
+	FGameplayTagContainer Tags;
+	const auto Add = [&Tags](const FGameplayTag& Tag)
+	{
+		if (Tag.IsValid())
+		{
+			Tags.AddTag(Tag);
+		}
+	};
+	if (bArea)
+	{
+		Add(UCataclysmDamageCalculation::AreaDamageTag());
+		return Tags;
+	}
+	// A THRALL'S SWING SAYS WHAT IT IS ON THE BLOW, from the creature's own attack tags.
+	if (bIsRanged)
+	{
+		Add(UCataclysmDamageCalculation::RangedTag());
+		return Tags;
+	}
+	if (bIsMelee)
+	{
+		Add(UCataclysmDamageCalculation::MeleeTag());
+		return Tags;
+	}
+	// A MINION'S BLOW SAYS NEITHER, so its type row is read: a bolt is ranged, and a creature's blow is a swing or a
+	// touch. A machine without a bolt, a spike trap's spikes and the machines that cast your skills, is neither.
+	if (const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(DealtBy))
+	{
+		static const FGameplayTag Creature =
+			FGameplayTag::RequestGameplayTag(FName(TEXT("Minion.Creature")), /*ErrorIfNotFound=*/false);
+		if (Minion->BoltSpeedCmPerSecond > 0.0f)
+		{
+			Add(UCataclysmDamageCalculation::RangedTag());
+		}
+		else if (Creature.IsValid() && Minion->TypeTags.HasTag(Creature))
+		{
+			Add(UCataclysmDamageCalculation::MeleeTag());
+		}
+	}
+	return Tags;
 }
 
 void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data,
@@ -197,6 +260,11 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 			Blow.bIsSpell = Hit.bIsSpell;
 			Blow.bFromBoss = Hit.bFromBoss;
 			Blow.WorldSeconds = World ? World->GetTimeSeconds() : 0.0;
+			// AND WHAT IT TOOK FROM HEALTH, AND WHETHER IT WAS RETURNED FOR A BLOW TAKEN, for the MINION DIED line.
+			// The coordinating session, 2026-12-20: the owner's tier 2 play could not say what killed a minion.
+			Blow.DealtToHealth = Outcome.DealtToHealth;
+			Blow.bRetaliation = Data.EffectSpec.GetSetByCallerMagnitude(
+				FName(UCataclysmSkillEffects::RetaliationDataName), /*WarnIfNotFound=*/false, 0.0f) > 0.0f;
 			// AND WHETHER IT IS THE SHARE OF A POINT-BLANK SKILL'S BLOW STRUCK AT AN ALLY, so a death it causes raises
 			// none of its striker's rows. Ruled 2026-10-15.
 			Blow.bAreaSkillShareOnAnAlly = UCataclysmAreaShareOnAllies::IsAShare(Data.EffectSpec);
@@ -225,6 +293,12 @@ void UCataclysmCombatEvents::NoteBlow(const FGameplayEffectModCallbackData& Data
 				Blow.bKillingBlowWasCritical = Outcome.bWasCritical;
 			}
 
+			// AND A TICK'S HEALTH IS ADDED TO THE CHARACTER'S RUNNING TOTAL, here because this is the one place every
+			// damage over time tick that reaches health passes. Read by the MINION DIED line, 2026-12-20.
+			if (Hit.bIsDamageOverTime)
+			{
+				Cataclysm->NoteHealthLostToDamageOverTime(Outcome.DealtToHealth);
+			}
 			Cataclysm->RecordLastBlow(MoveTemp(Blow));
 		}
 	}

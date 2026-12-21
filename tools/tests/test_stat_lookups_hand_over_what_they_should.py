@@ -344,6 +344,11 @@ INVENTORY = {
      'FName(UCataclysmAbilitySystemComponent::AimOffsetDegreesStat), SkillTags, 0.0f'):
         "the largest angle a use's aim is turned by, read with the skill's tags as the use begins; no blow or target "
         "is in hand",
+    # THE NEW-CODE DRAWBACKS' SLICE 6 (2026-12-18): D2-2, a flag read with the blow's skill tags and nothing else.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillEffects.cpp',
+     'FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f'):
+        "whether the wearer's first hit on each enemy is refused, read on the striker with the blow's skill tags before "
+        "the blow is dealt; it decides whether there is a blow, so nothing of the blow is in hand yet",
     # ISSUE #3098: `Given` in `UCataclysmShapeParamRows`, whether a `shape_<key>_<word>` row reaches a skill, asked with
     # the skill's own tags as a use begins (`PreActivate`) or when a reader outside a use asks `CurrentParams`.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmShapeParamRows.cpp',
@@ -445,6 +450,17 @@ INVENTORY = {
         "Issue #2787, branch B. The call it replaced, the skill templates' "
         "PassiveStatFor for The Swarm's minion cap, went with the cap",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(MinionDeathTakesNearestEnemyStat), FGameplayTagContainer(), 0.0f'):
+        "Dominion's flag, asked when a follower has died and no blow is in "
+        'hand; no attribute, so nought is the fallback. The owner\'s '
+        'Ritualist tree edit of 2026-12-20',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(MinionReserveAddedStat), Tags, 0.0f'):
+        "Hive Mind's Fervour added to what one follower reserves, after every "
+        'reduction, asked with the same tags as the two beside it; no '
+        'attribute, so nought is the fallback, and no blow is in hand. The '
+        "owner's Ritualist tree edit of 2026-12-20",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ManaReserveReductionStat), Tags, 0.0f'):
         'the mana points taken off what one held aura reserves, asked with '
         "the aura's tags so a row requiring Slot.Aura reaches only auras; no "
@@ -456,6 +472,17 @@ INVENTORY = {
         "the aura's tags as the flat reduction beside it is; no attribute, so "
         'a negative row survives and nought is the fallback; held to 75 by '
         'ReservedAfterReductions. Ruled 2026-11-27',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f'):
+        "under Conduit, the commander's hits_strike_again (Flurry of the Dead, Final Cut's third option), "
+        "asked with what the minion's blow physically is; a stat with no attribute, so nought is the "
+        'fallback (ruled by the coordinating session 2026-12-20)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f'):
+        "Conduit, asked of the top of a follower's chain of command for "
+        'every follower, thralls included; a keystone with no attribute, so '
+        'nought is the fallback, and no tags because it names no skill. '
+        'Moved here from the minion on 2026-12-20',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ReservedFervourSpentPercentStat), Tags, 0.0f'):
         "Bound Offering's share of a reserve held that counts as Fervour "
@@ -469,11 +496,29 @@ INVENTORY = {
         "attribute, so nought is the fallback, and no blow is in hand. The "
         "Death trees' slice C3c",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
-     'FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f'):
-        "Phylactery's seconds between two saves, asked with no tags because "
-        'the save is for dying and not for a skill; no attribute, and the '
-        "blow it saves is not handed over: the save reads no blow's kind. The "
-        "Death trees' slice C3c",
+     'FName(FervourSpentRegainedChancePercentStat), Tags, 0.0f'):
+        "Unspent's chance to regain a whole spend, asked with the spending "
+        "skill's tags as Cinders Kept's share is; no attribute, so nought, "
+        "no chance, is the fallback, and no blow is in hand. The Soul "
+        "Collector tree's slice 3",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(HusksPerTenFervourSpentStat), Tags, 0.0f'):
+        "Spent Souls Rise's husks for each whole 10 Fervour spent, asked "
+        "with the spending skill's tags as Unspent's chance is; no attribute, "
+        "so nought, no husk, is the fallback, and no blow is in hand. The "
+        "Soul Collector tree's slice 8b",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f'):
+        "Wearer of the Dead's Fervour gate, asked at a kill with no skill's "
+        "tags since a kill lends to the character, not a skill; no attribute, "
+        "so nought, no gate, is the fallback. The Soul Collector tree's slice 3",
+    ('game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.cpp',
+     'FName(UCataclysmAbilitySystemComponent::PhylacteryStat), FGameplayTagContainer(), 0.0f'):
+        "Phylactery's percent off the three maxima, asked with no tags because "
+        'the revival is for dying and not for a skill; no attribute, so '
+        "nought, no revival, is the fallback, and the death it answers may be "
+        "a tick with no blow. The Soul Collector tree's slice 8a, replacing "
+        "slice C3c's seconds between two saves",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(MovementOnCooldownFervourCostStat), SkillTagsForStats(), 0.0f'):
         "Borrowed Step's Fervour for a movement skill used on cooldown, asked "
@@ -485,6 +530,18 @@ INVENTORY = {
         "the regeneration step with no tags because it reaches every skill's "
         "cooldown; no attribute, so nought is the fallback, and no blow is in "
         "hand. The Death trees' slice C3d",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FervourThresholdSpiritWeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Tolling Count's spirit, a percent of weapon damage, asked on the "
+        "regeneration step with no tags because the spirit is no skill's "
+        "hit; no attribute, so nought is the fallback, and no blow is in "
+        "hand. The Soul Collector tree's slice 4",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Last Breath's share of current health on a kill, asked with no tags "
+        "because the heal is no skill's; no attribute, so nought is the "
+        "fallback, and the blow that killed is not handed over: the heal "
+        "reads no blow's kind. The Soul Collector tree's slice 4",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnCriticalKillStat), FGameplayTagContainer(), 0.0f'):
         "Clean Kill's share of maximum health on a kill by a critical strike, "
@@ -534,6 +591,30 @@ INVENTORY = {
         "an aura's duration and chance, asked of the character rather "
         'than of a blow',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(MinionAllResistancesStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+        "the minion all resistances affix on the follower's commander, asked with the minion's own tags "
+        "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "
+        'on it carries a condition (minion gear step 2, 2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(MinionLifeLeechStat), ItsTags, 0.0f'):
+        "the minion life leech affix on the dealer's commander, asked with the minion's own tags (a thrall's "
+        "are the thrall minion tags); no state and no blow, because no row on it carries a condition "
+        '(minion gear step 2, 2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(TEXT("life_leech")), AsTags, TheirVitals ? TheirVitals->GetLifeLeech() : 0.0f'):
+        "under Conduit, the commander's own life leech, paid to the minion that dealt the blow; asked with the "
+        "minion's tags and what the blow physically is, the attribute as the fallback, as the commander's own "
+        'leech is asked. The project owner ruled on 2026-12-20 that it heals the minion and never the commander',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(TEXT("energy_shield_leech")), AsTags, TheirVitals ? TheirVitals->GetEnergyShieldLeech() : 0.0f'):
+        "under Conduit, the commander's own energy shield leech, paid into the dealing minion's energy shield "
+        'when it has one; asked as the life leech beside it is (2026-12-20)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
+     'FName(MinionDamageTakenReductionStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+        "the minion damage taken reduction affix on the follower's commander, asked with the minion's own tags "
+        "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "
+        'on it carries a condition (2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
      'FName(Stat), Tags, FromAttribute, -1.0f, Blow'):
         "the defender's own stats, asked WITH THE BLOW so a row about "
         'the hit being melee, ranged or a spell can be judged; and, for a '
@@ -567,6 +648,27 @@ INVENTORY = {
      'FName(OutOfCombatDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         'the War decay, asked on a timer with no blow, target or skill in '
         'hand',
+    # THE OWNER'S BULWARK TREE EDIT, 2026-12-21.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(HitShareTakenFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Unbroken's share of a hit taken, asked at the hit with the wearer's "
+        'state only; its row is stated on the Fervour held, not on the blow',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(LethalHitPaidFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Bloodied but Unbroken's flag, asked at a killing hit; an "
+        'unconditioned flag, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f'):
+        "Last Resort's cap, asked when its heal is paid; an unconditioned "
+        'share, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked when a hit is recorded, only to keep no "
+        'record for a character without it',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked at each regeneration step as `RateOf` asks, "
+        'with no blow, target or skill in hand',
     # THE BERSERKER'S STATES, 2026-11-25.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp',
      'FName(WrathOnFullFervourStat), NoTags, 0.0f'):
@@ -822,6 +924,86 @@ INVENTORY = {
         "how far away an aura can be set on an enemy instead of its caster "
         "(Living Pyre's skill enchantment, DEM-FST-U-4, 2026-12-14), asked "
         "with the aura's tags as it goes up, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(KnockbackThrowsIntoOthersPercentStat), SkillTags, 0.0f'):
+        "what share of the shoving hit each enemy a knocked-back enemy is "
+        "thrown into takes (Molten Crush's skill enchantment, DEM-HAM-H-1, "
+        "2026-12-18), asked with the skill's tags after the knockback has "
+        "moved the body, and the chained hit is a hit of its own, not the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(ConsumedIntoOneEnemyStat), SkillTags, 0.0f'):
+        "whether a strike scaled by the burns it consumed puts them all into "
+        "one enemy (Extinction's skill enchantment, DEM-SW-U-5, 2026-12-18), "
+        "asked with the skill's tags as the use chooses whom to strike, "
+        "before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(KillDropsACutSecondsStat), SkillTags, 0.0f'):
+        "how long a kill's cut lasts during a self buff (Butcher's Heat's "
+        "skill enchantment, DEM-AXE-P-6, 2026-12-18), asked with the buff's "
+        "tags at a kill, which is a death and not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffCatchesProjectilesMetresStat), SkillTags, 0.0f'):
+        "how near the caster an enemy shot is caught during a self buff "
+        "(Coil of Embers' skill enchantment, DEM-WHP-P-6, 2026-12-18), asked "
+        "with the buff's tags as it goes up and while it looks for shots, "
+        "before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(QuarryBringsCommandedStat), SkillTags, 0.0f'):
+        "whether marking a quarry brings the caster's creatures to it "
+        "(Quarry's skill enchantment, DEM-STF-P-1, 2026-12-18), asked with "
+        "the debuff's tags as it lays its marks, which is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(ConsumeSpreadConeMetresStat), SkillTags, 0.0f'):
+        "how long a consume burst's cone is (Touch Off's skill enchantment, "
+        "DEM-SW-S-6, 2026-12-19), asked with the skill's tags as the burst's "
+        "area is chosen, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(RearHitMovesBehindNextMetresStat), SkillTags, 0.0f'):
+        "how far a stab from behind moves its user to the next enemy "
+        "(Emberpierce's skill enchantment, DEM-DAG-H-2, 2026-12-19), asked "
+        "with the skill's tags after the swing's blows have resolved, and the "
+        "move is not a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(FlickerArrivesNearestAimStat), SkillTags, 0.0f'):
+        "whether a flicker's arrival goes to the enemy nearest the aim "
+        "(Everywhere at Once's skill enchantment, DEM-DAG-U-1, 2026-12-19), "
+        "asked with the skill's tags as the arrival chooses where to go, "
+        "before its blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffHeldAsAuraStat), SkillTags, 0.0f'):
+        "whether a self buff is held as an aura (Burning Wrath's skill "
+        "enchantment, DEM-GAX-P-5, 2026-12-19), asked with the buff's tags "
+        "at its cost, cooldown, activation and reservation, never at a blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ThrallIgnoredByOldPackSecondsStat), SkillTags, 0.0f'):
+        "how long a thrall's old pack leaves it alone (Subjugate's skill "
+        "enchantment, DEM-STF-U-5, 2026-12-19), asked with the skill's tags "
+        "at the take, after the blow has resolved",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SlamOpensBowlsInALineStat), SkillTags, 0.0f'):
+        "how many bowls a slam opens in a line ahead (Break the World's skill "
+        "enchantment, DEM-HAM-U-4, 2026-12-19), asked with the skill's tags "
+        "as the swing connects, before any bowl's blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ImpactEruptsAgainPercentStat), SkillTags, 0.0f'):
+        "what share of the skill's figure an impact's eruptions deal (Blood "
+        "Pyre's skill enchantment, DEM-FST-S-5, 2026-12-19), asked with the "
+        "skill's tags where a shot leaves its ground, after its blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BlinkLeavesADecoySecondsStat), SkillTags, 0.0f'):
+        "how long a blink's decoy stands (Foul Wake's skill enchantment, "
+        "DEM-WND-M-1, 2026-12-19), asked with the skill's tags after the move "
+        "and before the arrival's blow, which it plays no part in",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(HoldCutsMeleeAttackersPercentStat), SkillTags, 0.0f'):
+        "what share of a held swing's gathered figure cuts a melee attacker "
+        "(Backswing's skill enchantment, DEM-GS-H-5, 2026-12-19), asked with "
+        "the skill's tags after a blow taken has resolved, not of the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StoreSpendStrikesNearestOtherMetresStat), SkillTags, 0.0f'):
+        "how far a store's spend reaches the nearest other enemy (Martyr's "
+        "Ember's skill enchantment, DEM-FST-P-3, 2026-12-19), asked with the "
+        "buff's tags after the spend has been dealt",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(RackThrowsAddedByKillsStat), SkillTags, 0.0f'):
         "the most throws kills may add to one use of a rack (None Spared), "
@@ -948,10 +1130,6 @@ INVENTORY = {
      'FName(UCataclysmRetaliation::BlockedDamageAddedStat), FGameplayTagContainer(), 0.0f'):
         "Spiteful Guard's flag (the War vow options' second slice, V2b, 2026-11-25), asked when a block is noted; "
         "whether it holds, not a modifier of a blow, so no blow and no target are handed over",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmRetaliation::PenetrationStat), FGameplayTagContainer(), 0.0f'):
-        "Blood Oath's retaliation-only penetration (V2b, 2026-11-25), asked of the attacker of a blow stamped as "
-        "retaliation; retaliation is not a skill and carries no tags, and the stat is stated under no condition",
     # ETERNAL HUNGER'S CAP AND DECAY ARE NO LONGER ASKED HERE: since the War trees' engine slice E3 (2026-11-27,
     # R14) each takes the largest of its rows (`LargestOfItsRows`), so Open Wounds' 30% beside Eternal Hunger's 100%
     # is 100%, not 130%.
@@ -1140,14 +1318,6 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost_of_current")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(UCataclysmCommand::PossessionThresholdBonusStat), SkillTags, Mine->GetNumericAttribute(Stat)'):
-        "an aura's upkeep and a skill's own numbers, asked with no blow "
-        'in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(bForExplosion ? ReplacedOnExplosionStat : ReplacedOnDeathStat), FGameplayTagContainer(), 0.0f'):
-        "the seconds between replacements of a lost minion, a flag read off "
-        'the commander after a death, with no blow or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmStacks.cpp',
      'FName(CarnageFromDamageTakenStat), FGameplayTagContainer(), AbilitySystem->GetNumericAttribute(Flag)'):
         'how long a stack lasts and how many may be held, read off the '
@@ -1380,17 +1550,14 @@ INVENTORY = {
         'ready, asked once a frame by the controller about the character and '
         'not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
-     'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
-        "Cast from Ward's flag, asked when a cost is weighed against the pools, "
-        'which is a question about the character and not about one skill',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromHealthStat), FGameplayTagContainer(), 0.0f'):
         'the flag that moves a cost onto health, asked when the pool that pays '
         'is chosen, which is a question about the character and not one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromHealthWhenShortStat), FGameplayTagContainer(), 0.0f'):
         'the health paid for each mana when mana is short, asked when a cost is '
-        'weighed against the pools, as Cast from Ward is',
+        'weighed against the pools, which is a question about the character '
+        'and not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'WardStat, FGameplayTagContainer(), 0.0f'):
         "Sacrificial Ward's interval, a flag read off the defender when a blow "
@@ -1498,6 +1665,88 @@ INVENTORY = {
         "granted (Unbroken's skill enchantment, DEM-GS-P-6, 2026-12-14), "
         "asked with the skill's tags at the cast; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeThrowsBeyondReachMetresStat), SkillTags, 0.0f'):
+        "how far beyond a swing's reach a blade may be thrown (Bladestorm's "
+        "skill enchantment, WAR-SW-U-1, 2026-12-18), asked with the skill's "
+        "tags after each swing; the blade's own hit is priced when it lands",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffTiesToNearestMetresStat), SkillTags, 0.0f'):
+        "how near another enemy must be to a cursed one to be tied to it "
+        "(Entangle's skill enchantment, WAR-WHP-P-3, 2026-12-18), asked with "
+        "the skill's tags as the curse lands, before anything is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffSignedOnWithinMetresStat), SkillTags, 0.0f'):
+        "how near its target another enemy must be to be signed on too "
+        "(Death Warrant's skill enchantment, DTH-SW-S-2, 2026-12-19), asked "
+        "with the skill's tags as the targets are chosen, before anything is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(Stat), Tags, 0.0f'):
+        "a self buff's code-built row stat, asked by `SelfBuffRowStat` with the "
+        "skill's own tags: how far Hemlock may be set on an enemy (DTH-FST-P-3), "
+        "how far Death Grip's blows throw and what a thrown enemy takes from "
+        "a wall (DTH-WHP-P-6), 2026-12-19; read at the cast or as a blow "
+        "lands, and the wall's impact is priced by its own hit",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonReleasedByYourHitsStat), SkillTags, 0.0f'):
+        "whether a summon's wisps are let out by its caster's hits instead of "
+        "its timer (Grave Mouth's skill enchantment, DTH-STF-S-6, 2026-12-19), "
+        "asked with the skill's tags as the use opens; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraBecomesOneCallStat), SkillTags, 0.0f'):
+        "whether an aura is one call instead of a ring that lasts (Grave "
+        "Muster's skill enchantment, DTH-GS-P-6, 2026-12-19), asked with the "
+        "skill's tags as the use opens; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementArrivalBringsAMinionStat), SkillTags, 0.0f'):
+        "whether each arrival of a flicker puts one of the caster's minions "
+        "beside the enemy it struck (Danse Macabre's skill enchantment, "
+        "DTH-SW-U-4, 2026-12-19), asked with the skill's tags after the "
+        "arrival's strike has landed; it moves a minion and prices nothing",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonChargesFarthestWithinMetresStat), SkillTags, 0.0f'):
+        "how far from where they rose a summon's minions look for the farthest "
+        "enemy to charge (Barrow Guard's skill enchantment, DTH-GS-U-4, "
+        "2026-12-19), asked with the skill's tags once the press has raised "
+        "them and its burst has gone off; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonPassesThroughEnemiesStat), SkillTags, 0.0f'):
+        "whether a summon's minions pass through enemies instead of stopping "
+        "at one (Wailing Host's skill enchantment, DTH-GS-S-5, 2026-12-19), "
+        "asked with the skill's tags once the press has raised them; no blow "
+        "exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeHaulsOneAtATimeSecondsStat), SkillTags, 0.0f'):
+        "the seconds over which a strike takes its catch one at a time, "
+        "nearest first (Last Toll's skill enchantment, DTH-WHP-U-4, "
+        "2026-12-19), asked with the strike's tags once the swing has found "
+        "its catch and before any blow is struck; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWoundBurst.cpp',
+     'FName(BurstOpensTheWoundStat), Skill->SkillTags, 0.0f'):
+        "whether a wound's burst opens the same wound on each enemy it "
+        "strikes (Gravetouch's skill enchantment, DTH-FST-H-1, 2026-12-19), "
+        "asked of the caster with the bursting skill's tags as the wounded "
+        "creature dies, before the burst's blows; no blow in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonRisesAtEnemiesPinSecondsStat), SkillTags, 0.0f'):
+        "how long an enemy a minion rises beside is pinned (Shallow Graves' "
+        "skill enchantment, DTH-GAX-S-3, 2026-12-18), asked with the skill's "
+        "tags as the use raises; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(SummonJoinedByALineCripplePercentStat), SkillTags, 0.0f'):
+        "how much the line joining a summon's minions Cripples (Bone Choir's "
+        "skill enchantment, DTH-STF-U-4, 2026-12-19), asked with the skill's "
+        "tags as the use raises; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraStandsAroundPermanentMinionStat), SkillTags, 0.0f'):
+        "whether an aura stands around its caster's nearest permanent minion "
+        "(Pall of Ending's skill enchantment, DTH-ALL-A-4, 2026-12-19), asked "
+        "with the skill's tags as the ring chooses its centre; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MinionsReplicateYourAurasStat), SkillTags, 0.0f'):
+        "whether every follower carries a ring of the aura (Hive Mind, the "
+        "owner's Ritualist tree edit of 2026-12-20), asked with the skill's "
+        "tags at each pulse before any blow is dealt",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
         "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "
@@ -1539,6 +1788,101 @@ INVENTORY = {
         "whether a shot carries its caster with it and does not come back "
         "(Emberhurl's skill enchantment, DEM-GAX-S-1, 2026-12-14), asked with "
         "the skill's tags where it fires, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(PlantedWeaponRecallStrikesTheLineStat), SkillTags, 0.0f'):
+        "whether pulling a planted greatsword free strikes every enemy on the "
+        "line back to the hand (Buried Fire's skill enchantment, DEM-GS-S-2, "
+        "2026-12-18), asked with the skill's tags before the eruption's blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(ProjectileCastThroughCommandedStat), SkillTags, 0.0f'):
+        "whether a shot is cast from the commanded creature nearest the aim "
+        "(Compel's skill enchantment, DEM-STF-H-6, 2026-12-18), asked with the "
+        "skill's tags at the press, before any blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(TerrainThicketLineMetresStat), SkillTags, 0.0f'):
+        "how long a strike's round terrain runs as a line the way its caster "
+        "faces (Thicket's skill enchantment, DEM-SPR-U-5, 2026-12-18), asked "
+        "with the skill's tags as the terrain is laid",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementFissureMetresStat), SkillTags, 0.0f'):
+        "how far a leap's fissure runs on from where it landed (Pale Vault's "
+        "skill enchantment, DTH-SPR-M-5, 2026-12-19), asked with the skill's "
+        "tags once the leap has landed",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MovementTrapsBesidePassedEnemiesStat), SkillTags, 0.0f'):
+        "how many traps a blink leaves beside the enemies it passed (Vanishing "
+        "Trap's skill enchantment, WAR-DAG-M-6, 2026-12-19), asked with the "
+        "skill's tags once the move is made; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DeployablePressAgainRecallsStat), SkillTags, 0.0f'):
+        "whether a second press of a placing skill recalls its gadgets (Iron "
+        "Fortress's skill enchantment, WAR-SPR-U-6, 2026-12-19), asked with the "
+        "skill's tags as it places and as the key is pressed; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffPressAgainBlowPercentPerSecondStat), SkillTags, 0.0f'):
+        "the percent a second press of a running buff strikes for each second "
+        "left (Battle Rage's skill enchantment, WAR-AXE-P-6, 2026-12-19), "
+        "asked with the skill's tags before the blow it sizes exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeFinalHitReachesStruckMetresStat), SkillTags, 0.0f'):
+        "how far a spin's final hit reaches the enemies the spin struck "
+        "(Annihilator's skill enchantment, WAR-GAX-U-5, 2026-12-19), asked "
+        "with the skill's tags as targets are chosen, before any blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(GroundSweepsForwardMetresStat), SkillTags, 0.0f'):
+        "how far a shot's ground travels away from the user (Suppressing "
+        "Fire's skill enchantment, WAR-XB-P-4, 2026-12-19), asked with the "
+        "skill's tags as the ground is left; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeRecallsTheThrownAxeMetresStat), SkillTags, 0.0f'):
+        "how far a strike recalls its weapon's thrown axe from (Sundering "
+        "Arc's skill enchantment, WAR-GAX-H-1, 2026-12-19), asked with the "
+        "skill's tags at the press, before the swing it sizes exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffStoreSpreadOverHitsStat), SkillTags, 0.0f'):
+        "how many hits a buff's store of blocked damage is paid over (Braced "
+        "Guard's skill enchantment, WAR-SHD-P-2, 2026-12-19), asked with the "
+        "buff's tags as a block fills the store; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffStaggerShockwaveMetresStat), SkillTags, 0.0f'):
+        "how far a buff's shockwave reaches when it turns a stagger into its "
+        "bonus (Iron Skin's skill enchantment, WAR-FST-P-1, 2026-12-19), asked "
+        "with the buff's tags; the shockwave deals no damage",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffLastsUntilYouMoveStat), SkillTags, 0.0f'):
+        "whether a buff lasts until its caster moves (Fortify's skill "
+        "enchantment, WAR-2HXB-P-4, 2026-12-19), asked with the buff's tags "
+        "at the press and as it is committed; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(StrikeSpinLeftWhereCastStat), SkillTags, 0.0f'):
+        "whether a spinning strike is left where it was cast (Whirlwind of "
+        "Steel's skill enchantment, WAR-WHP-U-6, 2026-12-19), asked with the "
+        "skill's tags at the press, before any swing exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffMeleeHitsChainMetresStat), SkillTags, 0.0f'):
+        "how far from the struck enemy a melee hit chains while a buff runs "
+        "(Unchained Fury's skill enchantment, WAR-FST-U-1, 2026-12-19), "
+        "asked with the buff's tags; the hit that chains is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffPlantedAsBannerMetresStat), SkillTags, 0.0f'):
+        "how far a buff planted as a banner reaches (War Shout's skill "
+        "enchantment, WAR-GS-P-2, 2026-12-19), asked with the buff's tags at "
+        "the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(AuraStrikesMostArmouredPercentStat), SkillTags, 0.0f'):
+        "what an aura's strike on its most armoured enemy deals (Blood and "
+        "Iron's skill enchantment, WAR-ALL-A-2, 2026-12-19), asked with the "
+        "aura's tags before the strike's blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(WallBendsIntoHalfRingMetresStat), SkillTags, 0.0f'):
+        "how long a wall bent into a half ring is (Shield Wall's skill "
+        "enchantment, WAR-SHD-S-3, 2026-12-19), asked with the skill's tags "
+        "as the wall is raised; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
+        "how long a strike's burning ground runs forward as a line (Molten "
+        "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "
+        "skill's tags as the ground is laid",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(StrikeThrownLodgesSecondsStat), SkillTags, 0.0f'):
         "how long a thrown strike's weapon stays in the wound (Gravepoint's "
@@ -1728,6 +2072,12 @@ INVENTORY = {
         "the summoner's per cent less for every bolt of a machine's shot, the main bolt among them, asked by "
         "EveryBoltDamageFactor with the machine's type tags and its placing skill's row tags when it fires; the "
         "figure is the machine's, not a blow's",
+    # THE EFFIGY'S BOLT, DTH-XB-S-2, 2026-12-18: the percent of the summoner's weapon damage a machine's bolt deals.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(DeployableShootsWeaponPercentStat), TypeAndPlacingSkillTags(), 0.0f'):
+        "the percent of the summoner's weapon damage a machine's own bolt deals, asked by ShootsWeaponPercent with "
+        "the machine's type tags and its placing skill's row tags at each attack its brain chooses, before the bolt "
+        "is fired; the bolt's hit is priced as the summoner's shot when it lands",
     # THE SABOTEUR'S TRAP TIMING, 2026-11-25 (the C1 plan): Hair Trigger's flag, Delayed Fuse's extra second and
     # Volatile Casing's seconds less for each other trap.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
@@ -1841,12 +2191,6 @@ INVENTORY = {
         "Rekindled's seconds between two lifetimes renewed, asked of the "
         "summoner when a minion's time runs out (the demonic tree rework of "
         "2026-11-24); an expiry is not a skill, so no tags, and no blow",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(KillSummonsMinionStat), FGameplayTagContainer(), 0.0f'):
-        "The Swarm's flag, asked by SummonAtAKillFor of the commander at a "
-        "kill of its own or one of its minions' (the demonic tree rework of "
-        "2026-11-24); the kill has already happened and no skill of it is "
-        "in hand, so no tags and no blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(KillSpawnsMinionStat), FGameplayTagContainer(), 0.0f'):
         "the flag by which a kill spawns one minion of the first summon skill "
@@ -2010,6 +2354,16 @@ INVENTORY = {
      'FName(SkillFervourSpendStat), SkillTags, 0.0f'):
         "Soul Fuel's most spent on a use, with the skill's tags; no blow "
         "exists yet when the use is paid for",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(SoulBarrageSpendPercentStat), SkillTags, 0.0f'):
+        "Soul Barrage's share of the Fervour held spent on a projectile "
+        "skill's use, with the skill's tags; no blow exists yet when the use "
+        "is paid for. The Soul Collector tree's slice 7",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UltimateCooldownResetFervourCostStat), SkillTags, 0.0f'):
+        "Reap Again's Fervour spent to reset an Ultimate's cooldown, with the "
+        "skill's tags; no blow exists yet when the use is paid for. The Soul "
+        "Collector tree's slice 5",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(DamagePerSoulFuelFervourStat), SkillTags, 0.0f'):
         "Soul Fuel's damage for each Fervour, asked when the use is paid for, "

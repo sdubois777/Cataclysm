@@ -2,6 +2,7 @@
 
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "AbilitySystem/CataclysmRisingCurse.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Items/CataclysmHoard.h"
 #include "Character/CataclysmConsumptionDoubleCharacter.h"
@@ -1647,6 +1648,8 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 
 bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 {
+	// AND A WALK ENDED HERE, if `LeaveEmpireDungeon` did not write the last floor's summary. Ruled 2026-12-20.
+	NoteTheFloorLeft();
 	UE_LOG(LogCataclysm, Log, TEXT("The walk is over: back to the capital."));
 	// THE MERCHANT RESTOCKS AFTER EVERY WALK, won or lost, one tier above this walk's (crafting slice 5, the owner's
 	// rulings of 2026-12-17). BEFORE THE TRIP, which writes the character record (`TravelTo` hands over), so the new
@@ -2640,6 +2643,8 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	// gone, so what the trial wrote on them goes with them. Issues #1820 and #41.
 	FloorSecondsSincePlaced = 0.0f;
 	FloorClearedSeconds = -1.0f;
+	ForgetTheCombatSummary();
+	bCombatSummaryWritten = false;
 	TrialSeconds = 0.0f;
 
 	// AND THE PLAYER'S OWN FLOOR CLOCK, for "for every 15 seconds spent on the
@@ -3172,15 +3177,119 @@ void ACataclysmDungeonGameMode::RaiseAtItsNewRungsStrength(ACataclysmEnemyCharac
 	}
 }
 
+int32 ACataclysmDungeonGameMode::ABearersModifierSeed(const ACataclysmEnemyCharacter* Bearer) const
+{
+	// FROM THE FLOOR, BY ITS PLACE IN THE FLOOR'S LIST, or from the clock (nought) when it is not in it. See the header.
+	const int32 Index = FloorEnemies.IndexOfByKey(Bearer);
+	return Index != INDEX_NONE ? ModifierSeedForPlacement(Index, RaisedBearerModifiersSalt) : 0;
+}
+
 void ACataclysmDungeonGameMode::DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const
 {
 	if (!IsValid(Bearer))
 	{
 		return;
 	}
-	// FROM THE FLOOR, BY ITS PLACE IN THE FLOOR'S LIST, or from the clock when it is not in it. See the header.
-	const int32 Index = FloorEnemies.IndexOfByKey(Bearer);
-	Bearer->DrawModifiersForRarity(Index != INDEX_NONE ? ModifierSeedForPlacement(Index, RaisedBearerModifiersSalt) : 0);
+	Bearer->DrawModifiersForRarity(ABearersModifierSeed(Bearer));
+}
+
+namespace
+{
+	/**
+	 * WHAT SHARE OF EACH POOL A CREATURE HAS: its health of its maximum health and its energy shield of its maximum
+	 * energy shield, read before a rung change refills both. One where a maximum is nought, so a pool a creature did not
+	 * have comes back whole. `RaiseKeepingWhatTheFloorSet`, which every raise during a fight goes through, reads these
+	 * first and puts them back with `DungeonGameModePutPoolSharesBack`. The owner, 2026-12-17: a creature at 40% health
+	 * stays at 40% when its maximum changes. Until then the rules that kept anything kept the AMOUNT, held to the new
+	 * maximum.
+	 */
+	struct FDungeonGameModePoolShares
+	{
+		float Health = 1.0f;
+		float Shield = 1.0f;
+	};
+
+	FDungeonGameModePoolShares DungeonGameModePoolSharesOf(const UAbilitySystemComponent& Abilities)
+	{
+		using Vitals = UCataclysmVitalAttributeSet;
+		FDungeonGameModePoolShares Shares;
+		const float MaxHealth = Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute());
+		const float MaxShield = Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute());
+		if (MaxHealth > 0.0f)
+		{
+			Shares.Health = Abilities.GetNumericAttribute(Vitals::GetHealthAttribute()) / MaxHealth;
+		}
+		if (MaxShield > 0.0f)
+		{
+			Shares.Shield = Abilities.GetNumericAttribute(Vitals::GetEnergyShieldAttribute()) / MaxShield;
+		}
+		return Shares;
+	}
+
+	/** Each pool set to its share of its maximum as the maximum stands now, a share held between nought and one. */
+	void DungeonGameModePutPoolSharesBack(UAbilitySystemComponent& Abilities, const FDungeonGameModePoolShares& Shares)
+	{
+		using Vitals = UCataclysmVitalAttributeSet;
+		Abilities.SetNumericAttributeBase(
+			Vitals::GetHealthAttribute(),
+			FMath::Clamp(Shares.Health, 0.0f, 1.0f) * Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute()));
+		Abilities.SetNumericAttributeBase(
+			Vitals::GetEnergyShieldAttribute(),
+			FMath::Clamp(Shares.Shield, 0.0f, 1.0f)
+				* Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute()));
+	}
+}
+
+void ACataclysmDungeonGameMode::RaiseKeepingWhatTheFloorSet(ACataclysmEnemyCharacter* Creature, int32 Rung,
+														  int32 ModifierSeed, float* HealthShareKept,
+														  float* ShieldShareKept)
+{
+	if (!IsValid(Creature))
+	{
+		return;
+	}
+	UAbilitySystemComponent* Abilities = UCataclysmTargeting::AbilitySystemOf(Creature);
+
+	// WHAT SHARE OF BOTH POOLS IT HAD, READ BEFORE ANYTHING IS WRITTEN. The raise and `DrawModifiersForRarity` both end in
+	// `ApplyStartingAttributes`, which refills health and energy shield to the new maximums. THE SHARE AND NOT THE AMOUNT
+	// since the owner's ruling of 2026-12-17: a creature at 40% health stays at 40%. A creature with no ability system
+	// has no pools to keep, and is raised and drawn as before.
+	const FDungeonGameModePoolShares Shares =
+		Abilities ? DungeonGameModePoolSharesOf(*Abilities) : FDungeonGameModePoolShares();
+
+	// AT THE NEW RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
+	RaiseAtItsNewRungsStrength(Creature, Rung);
+
+	// AND THE MODIFIERS THE NEW RUNG CARRIES. `DrawModifiersForRarity` draws only the shortfall and never draws one the
+	// creature already holds. Nought draws from the creature's identity and the clock, as every creature made during play
+	// does; a bearer passes the floor's seed for it (`ABearersModifierSeed`).
+	Creature->DrawModifiersForRarity(ModifierSeed);
+
+	// AND THE FLOOR RULES' HEALTH SHARES GO BACK ON THE NEW RUNG'S MAXIMUM, before the pools are held to it: Carrion
+	// Feast's and Famished Beasts'. Issues #1820 and #41.
+	PutTheHealthSharesBack(Creature);
+
+	// NOW PUT BOTH POOLS' SHARES BACK, OF THE NEW MAXIMUMS, which are read again because the rung is what moved them.
+	if (Abilities)
+	{
+		DungeonGameModePutPoolSharesBack(*Abilities, Shares);
+	}
+
+	// AND IF IT IS A WRAITH, THE FIGURES THAT MAKE IT ONE GO BACK ON, and the other rows' figures with them. The calls
+	// above end in `ApplyStartingAttributes`, which has just written this creature's whole stat block over with its new
+	// rung's own. Without this a floor carrying both rows would strip a wraith of everything but its name.
+	ApplyVengefulWraithFigures(Creature);
+	ApplyNothingIsForgottenFigures(Creature);
+	ApplySoulHarvestFigures(Creature, /*bFreshBlock=*/true);
+
+	if (HealthShareKept)
+	{
+		*HealthShareKept = Shares.Health;
+	}
+	if (ShieldShareKept)
+	{
+		*ShieldShareKept = Shares.Shield;
+	}
 }
 
 ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(
@@ -3708,6 +3817,13 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	const int32 Finished = WavesArrived;
 	const int32 LeftStanding = WaveStillAlive();
 	const int32 ArrivedWith = WaveSpawned;
+
+	// **AND THE WAVE IS CLEARED, HERE, at its threshold**, before the next wave's floor forgets its clear time and its
+	// combat summary. A wave hands over with a tenth still alive, so the clear in `NoteTheFloorsClearTime`, which waits
+	// for none, never saw it: no COMBAT SUMMARY and no floor cleared this run, measured in the owner's play of
+	// 2026-12-20 (fourteen waves, no summary). Ruled by the coordinating session the same day: a wave thinned to its
+	// threshold counts as a floor cleared. The last wave, cleared to none, is cleared here too, once.
+	NoteTheFloorOrWaveCleared(LeftStanding);
 
 	// **THE LAST WAVE OF A DUNGEON FROM THE EMPIRE MAP OPENS A STAIRWELL IN THE ARENA'S MIDDLE, AND THE PLAYER STAYS.**
 	// Issue #3205, the owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not
@@ -7255,12 +7371,15 @@ void ACataclysmDungeonGameMode::GiveTheArenaBossItsContributions(ACataclysmEnemy
 	// nothing on them, and nothing in the log said how hard a hit of its would have been.
 	const UAbilitySystemComponent* Its = UCataclysmTargeting::AbilitySystemOf(Boss);
 	const int32 TierNow = DifficultyTierIn(this);
+	// AND THE CHARACTER'S LEVEL, 2026-12-20, so a fight's damage per second can be set against the level it was dealt at.
+	const ACataclysmPlayerState* Facing = DungeonFloorPlayerState(GetWorld());
 	UE_LOG(LogCataclysm, Log, TEXT("Cataclysm boss %s: %.0f health (the arena's x%.2f at tier %d included), and a hit of "
-								   "100%% sends %.0f before the target's defences (the arena's damage x%.3f included)"),
+								   "100%% sends %.0f before the target's defences (the arena's damage x%.3f included); "
+								   "the character is level %d"),
 		   *Boss->GetName(),
 		   Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f,
 		   CataclysmArenaBossHealthMultiplier(TierNow), TierNow, UCataclysmSkillEffects::WeaponDamageOf(Its),
-		   CataclysmArenaBossDamageMultiplier(TierNow));
+		   CataclysmArenaBossDamageMultiplier(TierNow), Facing ? Facing->GetCharacterLevel() : 0);
 }
 
 float ACataclysmDungeonGameMode::CataclysmArenaBossHealthMultiplier(int32 Tier)
@@ -7806,6 +7925,16 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 		return;
 	}
 	// ONCE A FLOOR OR WAVE, THE FIRST TIME NONE OF ITS CREATURES IS ALIVE.
+	NoteTheFloorOrWaveCleared(0);
+}
+
+void ACataclysmDungeonGameMode::NoteTheFloorOrWaveCleared(int32 LeftStanding)
+{
+	// ONCE A FLOOR OR WAVE, whichever call comes first. See the header.
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorClearedSeconds >= 0.0f)
+	{
+		return;
+	}
 	FloorClearedSeconds = FloorSecondsSincePlaced;
 
 	// AND THE PLAYER'S COUNT OF FLOORS CLEARED, once a floor, here where the
@@ -7814,9 +7943,138 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 	{
 		Player->NoteFloorCleared();
 	}
+	const FString Ending = CombatSummaryEnding(FloorBrief.bWaveWalksIn, /*bCleared=*/true, LeftStanding);
 	UE_LOG(LogCataclysm, Log, TEXT("Floor %d cleared: %d floor cells, %.1f seconds after it was placed%s"),
-		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds,
-		   FloorBrief.bWaveWalksIn ? TEXT(" (a Horde wave)") : TEXT(""));
+		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds, *Ending);
+
+	// AND THE COMBAT SUMMARY, at the same moment as the line above, unless something wrote it first.
+	WriteTheCombatSummary(Ending);
+}
+
+void ACataclysmDungeonGameMode::NoteTheFloorLeft()
+{
+	// See the header. NO FLOOR IS COUNTED CLEARED HERE: the coordinating session's ruling of 2026-12-20.
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || bCombatSummaryWritten)
+	{
+		return;
+	}
+	WriteTheCombatSummary(CombatSummaryEnding(FloorBrief.bWaveWalksIn, /*bCleared=*/false, LivingFloorEnemies()));
+}
+
+void ACataclysmDungeonGameMode::WriteTheCombatSummary(const FString& Ending)
+{
+	if (bCombatSummaryWritten)
+	{
+		return;
+	}
+	bCombatSummaryWritten = true;
+	// THE GAP FROM THE LAST MOMENT OF COMBAT TO NOW COUNTS, capped as every gap is: see `CombatSummaryGapSeconds`. Now
+	// is the clear, the hand-over or the floor's end, read on the floor's own clock.
+	if (LastCombatMoment >= 0.0f)
+	{
+		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorSecondsSincePlaced - LastCombatMoment),
+									CombatSummaryGapSeconds);
+	}
+	const ACataclysmPlayerState* Leveled = DungeonFloorPlayerState(GetWorld());
+	UE_LOG(LogCataclysm, Log, TEXT("%s"),
+		   *CombatSummaryLine(FloorNumber, TotalFloors, DifficultyTierIn(this), Leveled ? Leveled->GetCharacterLevel() : 0,
+							  CombatSeconds, CombatLandedByPlayer, CombatLandedByMinions, CombatBlowsToHealth,
+							  CombatHealthLost, Ending));
+	ForgetTheCombatSummary();
+}
+
+FString ACataclysmDungeonGameMode::CombatSummaryEnding(bool bWave, bool bCleared, int32 Alive)
+{
+	if (bCleared)
+	{
+		return bWave ? FString::Printf(TEXT(" (a Horde wave, %d left standing)"), Alive) : FString();
+	}
+	return bWave ? FString::Printf(TEXT(" (a Horde wave, left with %d creatures alive)"), Alive)
+				 : FString::Printf(TEXT(" (left with %d creatures alive)"), Alive);
+}
+
+FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
+													  double LandedByPlayer, double LandedByMinions,
+													  double BlowsToHealth, double HealthLost, const FString& Ending)
+{
+	// H MINUS THE BLOWS' SHARE TO HEALTH IS WHAT DAMAGE OVER TIME, AND ANY OTHER SOURCE, TOOK: a tick says no HIT OUT or
+	// MINION BLOW line, and the health write counts every loss. The coordinating session's request of 2026-12-20.
+	return FString::Printf(TEXT("COMBAT SUMMARY: floor %d of %d, tier %d, character level %d, %.2f seconds with a "
+								"creature in combat, landed %.0f by the player's skills and %.0f by minions (%.0f of it "
+								"to health), creature health removed %.0f%s"),
+						   Floor, Floors, Tier, Level, Seconds, LandedByPlayer, LandedByMinions, BlowsToHealth,
+						   HealthLost, *Ending);
+}
+
+void ACataclysmDungeonGameMode::NoteCombatMoment()
+{
+	if (LastCombatMoment >= 0.0f)
+	{
+		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorSecondsSincePlaced - LastCombatMoment), CombatSummaryGapSeconds);
+	}
+	LastCombatMoment = FloorSecondsSincePlaced;
+}
+
+void ACataclysmDungeonGameMode::NoteCombatBlow(bool bByMinion, float Landed, float ToHealth)
+{
+	NoteCombatMoment();
+	(bByMinion ? CombatLandedByMinions : CombatLandedByPlayer) += FMath::Max(0.0f, Landed);
+	CombatBlowsToHealth += FMath::Max(0.0f, ToHealth);
+}
+
+void ACataclysmDungeonGameMode::NoteCreatureHealthLost(float Lost)
+{
+	CombatHealthLost += FMath::Max(0.0f, Lost);
+}
+
+void ACataclysmDungeonGameMode::ForgetTheCombatSummary()
+{
+	CombatLandedByPlayer = CombatLandedByMinions = CombatBlowsToHealth = CombatHealthLost = 0.0;
+	CombatSeconds = 0.0f;
+	LastCombatMoment = -1.0f;
+}
+
+namespace
+{
+	/** The world's dungeon game mode, or null: the combat summary counts nothing without one. Named for this file,
+	 *  because two files' anonymous helpers of one name collide in a unity build. THE AUTHORITY GAME MODE FIRST, which
+	 *  is play's, and only without one `InWorld`'s walk of the level, which is a test world's. */
+	ACataclysmDungeonGameMode* CombatSummaryModeOf(const UObject* Context)
+	{
+		UWorld* World = Context && GEngine
+			? GEngine->GetWorldFromContextObject(Context, EGetWorldErrorMode::ReturnNull)
+			: nullptr;
+		if (!World)
+		{
+			return nullptr;
+		}
+		AGameModeBase* Authority = World->GetAuthGameMode();
+		return Authority ? Cast<ACataclysmDungeonGameMode>(Authority) : ACataclysmDungeonGameMode::InWorld(World);
+	}
+}
+
+void CataclysmCombatSummary::NoteBlow(const UObject* Context, bool bByMinion, float Landed, float ToHealth)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCombatBlow(bByMinion, Landed, ToHealth);
+	}
+}
+
+void CataclysmCombatSummary::NoteMoment(const UObject* Context)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCombatMoment();
+	}
+}
+
+void CataclysmCombatSummary::NoteCreatureHealthLost(const UObject* Context, float Lost)
+{
+	if (ACataclysmDungeonGameMode* Mode = CombatSummaryModeOf(Context))
+	{
+		Mode->NoteCreatureHealthLost(Lost);
+	}
 }
 
 void ACataclysmDungeonGameMode::StepTrialOfEndurance(ACataclysmPlayerCharacter* Player)
@@ -8780,10 +9038,12 @@ void ACataclysmDungeonGameMode::ChooseThePlaguebearer()
 	const bool bRaised = Elites.IsEmpty();
 	if (bRaised)
 	{
-		// AT THE ELITE RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`. And
-		// with that rung's modifiers, drawn from the floor: `DrawABearersNewModifiers`.
-		RaiseAtItsNewRungsStrength(Chosen, Effects::PlaguebearerRung);
-		DrawABearersNewModifiers(Chosen);
+		// AT THE ELITE RUNG'S STRENGTH, WITH THAT RUNG'S MODIFIERS DRAWN FROM THE FLOOR, KEEPING WHAT THE FLOOR HAD SET ON
+		// IT: `RaiseKeepingWhatTheFloorSet`, as Volatile Evolution and Blood-Forged Champions raise. A wave that finishes
+		// arriving during a fight chooses the Plaguebearer then (`ContinueTheWaveArriving`), so the Common raised may
+		// already be hurt: it keeps its share of both pools, under the owner's ruling of 2026-12-17. Until this a raise
+		// here refilled it.
+		RaiseKeepingWhatTheFloorSet(Chosen, Effects::PlaguebearerRung, ABearersModifierSeed(Chosen));
 	}
 	Chosen->bIsPlaguebearer = true;
 	Plaguebearer = Chosen;
@@ -17919,6 +18179,167 @@ void ACataclysmDungeonGameMode::NoteDeathForStarvationCurse(
 	}
 }
 
+/**
+ * Pins the first direction, in degrees, Phylactery tries when it moves the player it revived. Negative draws it at
+ * random. For tests.
+ */
+static TAutoConsoleVariable<float> CVarPhylacteryDegrees(
+	TEXT("Cataclysm.PhylacteryDegrees"), -1.0f,
+	TEXT("Pins the first direction, in degrees, Phylactery moves a revived player in. Negative draws it at random."),
+	ECVF_Default);
+
+bool ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery(ACataclysmPlayerCharacter* Player)
+{
+	// ONCE PER DUNGEON: a figure kept means this dungeon's revival is spent.
+	if (!IsValid(Player) || PhylacteryMaximumsLessPercent > 0.0f)
+	{
+		return false;
+	}
+	UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent());
+	if (!AbilitySystem)
+	{
+		return false;
+	}
+	const float LessPercent = AbilitySystem->StatForSkill(
+		FName(UCataclysmAbilitySystemComponent::PhylacteryStat), FGameplayTagContainer(), 0.0f);
+	if (LessPercent <= 0.0f || !AbilitySystem->FervourBarIsFull())
+	{
+		return false;
+	}
+
+	using Vital = UCataclysmVitalAttributeSet;
+	// ONE POINT OF HEALTH FIRST, so the refresh below, which writes the maxima and clamps the pools to them, never
+	// writes health at nought and so never begins this death again.
+	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1.0f);
+
+	// THE HALVING, KEPT FOR THE DUNGEON AND WRITTEN AT ONCE, through the floor's effects as every dungeon-long rule's is.
+	PhylacteryMaximumsLessPercent = LessPercent;
+	ApplyChangingFloorEffects(Player, AbilitySystem);
+
+	// EACH POOL FULL AT ITS NEW, HALVED MAXIMUM (ruled 2026-12-20): "revived" restores them; the halving is the price.
+	AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(),
+										   FMath::Max(1.0f, AbilitySystem->GetNumericAttribute(Vital::GetMaxHealthAttribute())));
+	AbilitySystem->SetNumericAttributeBase(Vital::GetEnergyShieldAttribute(),
+										   AbilitySystem->GetNumericAttribute(Vital::GetMaxEnergyShieldAttribute()));
+	AbilitySystem->SetNumericAttributeBase(Vital::GetManaAttribute(),
+										   AbilitySystem->GetNumericAttribute(Vital::GetMaxManaAttribute()));
+
+	const FVector Before = Player->GetActorLocation();
+	const bool bMoved = MovePhylacteryRevived(Player);
+	UE_LOG(LogCataclysm, Display,
+		   TEXT("PHYLACTERY: %s would have been killed at a full bar and was revived, %s; maximum health, energy shield "
+				"and mana are %.0f%% less for the rest of the dungeon (health %.0f, energy shield %.0f, mana %.0f)."),
+		   *GetNameSafe(Player),
+		   bMoved ? *FString::Printf(TEXT("moved %.1f m"), FVector::Dist2D(Before, Player->GetActorLocation()) / 100.0f)
+				  : TEXT("standing where it was, as no point could be found"),
+		   LessPercent, AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()),
+		   AbilitySystem->GetNumericAttribute(Vital::GetEnergyShieldAttribute()),
+		   AbilitySystem->GetNumericAttribute(Vital::GetManaAttribute()));
+	RefreshFloorModifierPanel();
+	return true;
+}
+
+bool ACataclysmDungeonGameMode::MovePhylacteryRevived(ACataclysmPlayerCharacter* Player) const
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsValid(Player))
+	{
+		return false;
+	}
+	const FVector From = Player->GetActorLocation();
+	const FRotator Facing = Player->GetActorRotation();
+	const float HalfHeight = Player->GetSimpleCollisionHalfHeight();
+	const float ReachCm = PhylacteryMoveMetres * 100.0f;
+	const float Pinned = CVarPhylacteryDegrees.GetValueOnAnyThread();
+	const float FirstDegrees = Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 360.0f);
+
+	// THE EXACT POINT IN EACH DIRECTION, at the character's middle, as a teleport stands it.
+	TArray<FVector> Exact;
+	for (int32 Index = 0; Index < PhylacteryMoveDirections; ++Index)
+	{
+		const float Radians =
+			FMath::DegreesToRadians(FirstDegrees + 360.0f * static_cast<float>(Index) / PhylacteryMoveDirections);
+		Exact.Add(From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * ReachCm);
+	}
+
+	// FITTED TO THE CHARACTER'S COLLISION, and refused if fitting pushed it past the metres by more than the tolerance.
+	// Unswept and unchecked, as a teleport is, and the standing-still clock starts again, as for every instant move.
+	const auto MoveTo = [World, Player, &From, &Facing, ReachCm](const FVector& Standing)
+	{
+		FVector Fitted = Standing;
+		if (!World->FindTeleportSpot(Player, Fitted, Facing)
+			|| FVector::Dist2D(From, Fitted) > ReachCm + PhylacteryMoveExactToleranceCm
+			|| !Player->TeleportTo(Fitted, Facing, /*bIsATest=*/false, /*bNoCheck=*/true))
+		{
+			return false;
+		}
+		if (UCataclysmAbilitySystemComponent* AbilitySystem =
+				Cast<UCataclysmAbilitySystemComponent>(Player->GetAbilitySystemComponent()))
+		{
+			AbilitySystem->NoteRelocatedInstantly(Player->GetActorLocation() - From);
+		}
+		return true;
+	};
+
+	UNavigationSystemV1* Navigation = FNavigationSystem::GetCurrent<UNavigationSystemV1>(World);
+	const ANavigationData* NavData =
+		Navigation ? Navigation->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) : nullptr;
+
+	// WITH NO NAVIGATION, THE EXACT POINTS UNCHECKED BY IT, in order: a test world has none.
+	if (!NavData)
+	{
+		for (const FVector& Point : Exact)
+		{
+			if (MoveTo(Point))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	const FVector Feet(0.0f, 0.0f, HalfHeight);
+	const auto Reachable = [Navigation, NavData, Player, &From, &Feet](const FVector& OnTheGround)
+	{
+		return Navigation->TestPathSync(FPathFindingQuery(Player, *NavData, From - Feet, OnTheGround));
+	};
+
+	// FIRST, A REACHABLE POINT EXACTLY THAT FAR: the navigation point nearest the exact point, within the tolerance.
+	for (const FVector& Point : Exact)
+	{
+		FNavLocation OnMesh;
+		if (Navigation->ProjectPointToNavigation(
+				Point - Feet, OnMesh, FVector(PhylacteryMoveExactToleranceCm, PhylacteryMoveExactToleranceCm, 250.0f))
+			&& FVector::Dist2D(OnMesh.Location, Point) <= PhylacteryMoveExactToleranceCm && Reachable(OnMesh.Location)
+			&& MoveTo(OnMesh.Location + Feet))
+		{
+			return true;
+		}
+	}
+
+	// THEN THE REACHABLE POINT WITHIN THE METRES NEAREST ONE OF THE EXACT POINTS, nearest first.
+	TArray<TPair<float, FVector>> Nearer;
+	for (const FVector& Point : Exact)
+	{
+		FNavLocation OnMesh;
+		if (Navigation->ProjectPointToNavigation(Point - Feet, OnMesh, FVector(ReachCm, ReachCm, 250.0f))
+			&& FVector::Dist2D(From, OnMesh.Location) <= ReachCm && Reachable(OnMesh.Location))
+		{
+			Nearer.Emplace(FVector::Dist2D(OnMesh.Location, Point), OnMesh.Location + Feet);
+		}
+	}
+	Nearer.Sort([](const TPair<float, FVector>& A, const TPair<float, FVector>& B) { return A.Key < B.Key; });
+	for (const TPair<float, FVector>& Candidate : Nearer)
+	{
+		if (MoveTo(Candidate.Value))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACataclysmDungeonGameMode::FeedTheFinalBoss(ACataclysmEnemyCharacter* Boss)
 {
 	if (!IsValid(Boss))
@@ -19005,6 +19426,7 @@ FCataclysmSavedWalk ACataclysmDungeonGameMode::WalkStateNow() const
 	Walk.BloodDebtPaid = BloodDebtPaid;
 	Walk.BloodPriceStacks = BloodPriceStacks;
 	Walk.InfernalBeaconStacks = InfernalBeaconStacks;
+	Walk.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
 	Walk.AbyssalRiftSuccesses = AbyssalRiftSuccesses;
 	Walk.RawSewageStacks = RawSewageStacks;
 	Walk.PestilentBeaconsLeftStanding = PestilentBeaconsLeftStanding;
@@ -19114,6 +19536,7 @@ void ACataclysmDungeonGameMode::RestoreWalkState(const FCataclysmSavedWalk& Walk
 	BloodDebtPaid = Walk.BloodDebtPaid;
 	BloodPriceStacks = Walk.BloodPriceStacks;
 	InfernalBeaconStacks = Walk.InfernalBeaconStacks;
+	PhylacteryMaximumsLessPercent = FMath::Max(0.0f, Walk.PhylacteryMaximumsLessPercent);
 	AbyssalRiftSuccesses = Walk.AbyssalRiftSuccesses;
 	RawSewageStacks = Walk.RawSewageStacks;
 	PestilentBeaconsLeftStanding = Walk.PestilentBeaconsLeftStanding;
@@ -20556,6 +20979,8 @@ void ACataclysmDungeonGameMode::ApplyRestoredWalkEffects()
 
 void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 {
+	// THE LAST FLOOR WALKED WRITES ITS COMBAT SUMMARY, if nothing has: the dungeon finished, or left for a death.
+	NoteTheFloorLeft();
 	if (UCataclysmEmpireRun* Run = EmpireRun())
 	{
 		// THE DAYS THE WALK SPENT RUN NOW, IN ORDER, the owner's decision of 2026-10-24: "all of the resolutions and
@@ -20734,6 +21159,8 @@ void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 	// AND BLOOD PRICE: the bleed lasts until the dungeon is left. The next beat takes the keyword off. #1820, #41.
 	BloodPriceStacks = 0;
 	BloodPriceSecondsSinceBleed = 0.0f;
+	// AND PHYLACTERY'S HALVING, AND WITH IT THE DUNGEON'S SPENT REVIVAL: the next dungeon has its own.
+	PhylacteryMaximumsLessPercent = 0.0f;
 
 	// THE RUN IS OVER, AND WHAT THE PLAYER COMMANDED ENDS WITH IT. Issue
 	// #1202, ruled 2026-09-30. Their Fervour reserves go with them, because
@@ -20791,10 +21218,13 @@ bool ACataclysmDungeonGameMode::ApplyFloorRulesTo(
 	{
 		AbilitySystem->SetEmpireTreeStatModifiers(EmpireTreeStatModifiersHere());
 	}
-	return UCataclysmDungeonModifierEffects::ApplyToCharacter(
-		UCataclysmDungeonModifierEffects::PlayerEffectsFor(
-			FloorBrief.Modifiers, FloorBrief.FloorNumber, FloorBrief.RuleOfChaosChange, EdictStrengthHere()),
-		AbilitySystem, Equipment);
+	//
+	// AND PHYLACTERY'S HALVING, which is the dungeon's and not the floor's, so a floor's start does not drop it for
+	// the beat between this write and the next `ApplyChangingFloorEffects`. The Soul Collector tree's slice 8a.
+	FCataclysmPlayerFloorEffects Effects = UCataclysmDungeonModifierEffects::PlayerEffectsFor(
+		FloorBrief.Modifiers, FloorBrief.FloorNumber, FloorBrief.RuleOfChaosChange, EdictStrengthHere());
+	Effects.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
+	return UCataclysmDungeonModifierEffects::ApplyToCharacter(Effects, AbilitySystem, Equipment);
 }
 
 void ACataclysmDungeonGameMode::StepInfernalRain(
@@ -23299,6 +23729,9 @@ void ACataclysmDungeonGameMode::ApplyChangingFloorEffects(
 	Effects.SicknessMaxHealthLessPercent = SicknessLess;
 	Effects.SicknessMaxManaLessPercent = SicknessLess;
 
+	// PHYLACTERY'S HALVING, from the revival to the dungeon's end. The Soul Collector tree's slice 8a.
+	Effects.PhylacteryMaximumsLessPercent = PhylacteryMaximumsLessPercent;
+
 	// AND WHAT A TENTACLE'S GRAB IS TAKING. Issues #1786 and #41. Read
 	// unconditionally like the rest: a floor without that row never grabs, and
 	// nothing is what the effects already hold.
@@ -24772,52 +25205,6 @@ void ACataclysmDungeonGameMode::NoteDeathForMarchOfProgress(
 	RefreshFloorModifierPanel();
 }
 
-namespace
-{
-	/**
-	 * WHAT SHARE OF EACH POOL A CREATURE HAS: its health of its maximum health and its energy shield of its maximum
-	 * energy shield, read before a rung change refills both. One where a maximum is nought, so a pool a creature did not
-	 * have comes back whole. Volatile Evolution and Blood-Forged Champions, which raise a creature during a fight, read
-	 * these first and put them back with `DungeonGameModePutPoolSharesBack`. The owner, 2026-12-17: a creature at 40%
-	 * health stays at 40% when its maximum changes. Until then both rules kept the AMOUNT, held to the new maximum.
-	 */
-	struct FDungeonGameModePoolShares
-	{
-		float Health = 1.0f;
-		float Shield = 1.0f;
-	};
-
-	FDungeonGameModePoolShares DungeonGameModePoolSharesOf(const UAbilitySystemComponent& Abilities)
-	{
-		using Vitals = UCataclysmVitalAttributeSet;
-		FDungeonGameModePoolShares Shares;
-		const float MaxHealth = Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute());
-		const float MaxShield = Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute());
-		if (MaxHealth > 0.0f)
-		{
-			Shares.Health = Abilities.GetNumericAttribute(Vitals::GetHealthAttribute()) / MaxHealth;
-		}
-		if (MaxShield > 0.0f)
-		{
-			Shares.Shield = Abilities.GetNumericAttribute(Vitals::GetEnergyShieldAttribute()) / MaxShield;
-		}
-		return Shares;
-	}
-
-	/** Each pool set to its share of its maximum as the maximum stands now, a share held between nought and one. */
-	void DungeonGameModePutPoolSharesBack(UAbilitySystemComponent& Abilities, const FDungeonGameModePoolShares& Shares)
-	{
-		using Vitals = UCataclysmVitalAttributeSet;
-		Abilities.SetNumericAttributeBase(
-			Vitals::GetHealthAttribute(),
-			FMath::Clamp(Shares.Health, 0.0f, 1.0f) * Abilities.GetNumericAttribute(Vitals::GetMaxHealthAttribute()));
-		Abilities.SetNumericAttributeBase(
-			Vitals::GetEnergyShieldAttribute(),
-			FMath::Clamp(Shares.Shield, 0.0f, 1.0f)
-				* Abilities.GetNumericAttribute(Vitals::GetMaxEnergyShieldAttribute()));
-	}
-}
-
 void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 	const FCataclysmDeathNotice& Notice)
 {
@@ -24924,36 +25311,13 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 
 	const int32 Rung = Effects::BloodForgedChampionsRungAfter(Champion->RarityStep);
 
-	// WHAT SHARE OF BOTH POOLS IT HAD, READ BEFORE ANYTHING IS WRITTEN. The raise and
-	// `DrawModifiersForRarity` both end in `ApplyStartingAttributes`, which refills health
-	// and energy shield to the new maximums. THE SAME DECISION `StepVolatileEvolution`
-	// MAKES, and for the same reason its header gives: a champion that healed itself every
-	// third death would undo the work the player had already done on it. THE SHARE AND NOT THE
-	// AMOUNT since the owner's ruling of 2026-12-17: a champion at 40% health stays at 40%.
-	const FDungeonGameModePoolShares Shares = DungeonGameModePoolSharesOf(*Abilities);
-
-	// AT THE NEW RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
-	RaiseAtItsNewRungsStrength(Champion, Rung);
-
-	// AND THE MODIFIERS THE NEW RUNG CARRIES. `DrawModifiersForRarity` draws only the
-	// shortfall and never draws one the creature already holds.
-	Champion->DrawModifiersForRarity();
-
-	// AND THE FLOOR RULES' HEALTH SHARES GO BACK ON THE NEW RUNG'S MAXIMUM, before the pools are held to it: Carrion
-	// Feast's and Famished Beasts'. Issues #1820 and #41.
-	PutTheHealthSharesBack(Champion);
-
-	// NOW PUT BOTH POOLS' SHARES BACK, OF THE NEW MAXIMUMS, which are read again because the
-	// rung is what moved them.
-	DungeonGameModePutPoolSharesBack(*Abilities, Shares);
-
-	// AND IF IT IS A WRAITH, THE FIGURES THAT MAKE IT ONE GO BACK ON. The two calls above
-	// end in `ApplyStartingAttributes`, which has just written this creature's whole stat
-	// block over with its new rung's own. Without this a floor carrying both rows would
-	// strip a wraith of everything but its name the first time it was fed.
-	ApplyVengefulWraithFigures(Champion);
-	ApplyNothingIsForgottenFigures(Champion);
-	ApplySoulHarvestFigures(Champion, /*bFreshBlock=*/true);
+	// AT THE NEW RUNG'S STRENGTH, WITH ITS MODIFIERS, KEEPING WHAT THE FLOOR HAD SET ON IT: its share of both pools, the
+	// floor rules' health shares and a wraith's figures. `RaiseKeepingWhatTheFloorSet`, shared with Volatile Evolution
+	// and the Plaguebearer. A champion that healed itself every third death would undo the work the player had already
+	// done on it.
+	float HealthShare = 1.0f;
+	float ShieldShare = 1.0f;
+	RaiseKeepingWhatTheFloorSet(Champion, Rung, /*ModifierSeed=*/0, &HealthShare, &ShieldShare);
 
 	// AND ITS TALLY STARTS AGAIN, so the next rung costs the same as this one did.
 	BloodForgedChampionsFed[Champion] = 0;
@@ -24962,8 +25326,8 @@ void ACataclysmDungeonGameMode::NoteDeathForBloodForgedChampions(
 	UE_LOG(LogCataclysm, Log,
 		   TEXT("Blood-Forged Champions: %s took %d death(s) and rose to rarity step %d, "
 				"keeping %.1f%% of its health and %.1f%% of its energy shield"),
-		   *Champion->GetName(), Effects::BloodForgedChampionsDeathsPerRung, Rung, Shares.Health * 100.0f,
-		   Shares.Shield * 100.0f);
+		   *Champion->GetName(), Effects::BloodForgedChampionsDeathsPerRung, Rung, HealthShare * 100.0f,
+		   ShieldShare * 100.0f);
 
 	RefreshFloorModifierPanel();
 }
@@ -28116,34 +28480,12 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 			continue;
 		}
 
-		// WHAT SHARE OF BOTH POOLS IT HAD, READ BEFORE ANYTHING IS WRITTEN. The two calls
-		// below each end in `ApplyStartingAttributes`, which refills health and energy
-		// shield to the new maximums. THE SHARE AND NOT THE AMOUNT since the owner's ruling
-		// of 2026-12-17: a creature at 40% health stays at 40%.
-		const FDungeonGameModePoolShares Shares = DungeonGameModePoolSharesOf(*Abilities);
-
-		// AT THE NEW RUNG'S STRENGTH, its figures rebuilt for that rung's score: `RaiseAtItsNewRungsStrength`.
-		RaiseAtItsNewRungsStrength(Creature, Rung);
-
-		// AND THE MODIFIERS THE NEW RUNG CARRIES. `DrawModifiersForRarity` draws only the
-		// shortfall and never draws one the creature already holds, so a creature that
-		// rises from Common to Elite gains exactly one.
-		Creature->DrawModifiersForRarity();
-
-		// AND THE FLOOR RULES' HEALTH SHARES GO BACK ON THE NEW RUNG'S MAXIMUM, before the pools are held
-		// to it: Carrion Feast's and Famished Beasts'. Issues #1820 and #41.
-		PutTheHealthSharesBack(Creature);
-
-		// NOW PUT BOTH POOLS' SHARES BACK, OF THE NEW MAXIMUMS. The maximums are read again
-		// because the rung is what moved them.
-		DungeonGameModePutPoolSharesBack(*Abilities, Shares);
-
-		// AND IF IT IS A WRAITH, THE FIGURES THAT MAKE IT ONE GO BACK ON, for the reason
-		// written where Blood-Forged Champions does the same: the two calls above have
-		// just written this creature's whole stat block over.
-		ApplyVengefulWraithFigures(Creature);
-		ApplyNothingIsForgottenFigures(Creature);
-		ApplySoulHarvestFigures(Creature, /*bFreshBlock=*/true);
+		// AT THE NEW RUNG'S STRENGTH, WITH ITS MODIFIERS, KEEPING WHAT THE FLOOR HAD SET ON IT:
+		// `RaiseKeepingWhatTheFloorSet`, shared with Blood-Forged Champions and the Plaguebearer. A creature that rises
+		// from Common to Elite gains exactly one modifier.
+		float HealthShare = 1.0f;
+		float ShieldShare = 1.0f;
+		RaiseKeepingWhatTheFloorSet(Creature, Rung, /*ModifierSeed=*/0, &HealthShare, &ShieldShare);
 
 		VolatileEvolutionMutated.Add(Creature);
 		++VolatileEvolutionMutations;
@@ -28151,7 +28493,7 @@ void ACataclysmDungeonGameMode::StepVolatileEvolution(ACataclysmPlayerCharacter*
 		UE_LOG(LogCataclysm, Log,
 			   TEXT("Volatile Evolution: %s mutated to rarity step %d, keeping %.1f%% "
 					"of its health and %.1f%% of its energy shield"),
-			   *Creature->GetName(), Rung, Shares.Health * 100.0f, Shares.Shield * 100.0f);
+			   *Creature->GetName(), Rung, HealthShare * 100.0f, ShieldShare * 100.0f);
 	}
 
 	// THE DESTROYED ARE FORGOTTEN. A creature that died is left where it is: it cannot
@@ -29625,6 +29967,9 @@ FString ACataclysmDungeonGameMode::DeathCostLine() const
 
 bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMove)
 {
+	// THE FLOOR BEING LEFT WRITES ITS COMBAT SUMMARY, if its clear or its wave's hand-over has not: first, while
+	// `FloorNumber` and the floor's creatures are still the old floor's. Ruled 2026-12-20; see `NoteTheFloorLeft`.
+	NoteTheFloorLeft();
 	FloorNumber = FMath::Max(1, NewFloorNumber);
 	DungeonGameModeFollowFloorAtTheConsole(FloorNumber);
 

@@ -196,11 +196,27 @@ public:
 	 * payment is. Shared Leech, "At 8 points: 1% of the damage your minions deal is leeched to you as health", the Death
 	 * trees' slice C6d2 (2026-11-25). Nothing for a dealer that answers to nobody, or a commander with no such row.
 	 * Called beside `NoteHit` with the same figure, what got through, so overkill does not count here either.
+	 *
+	 * AND THE DEALER ITSELF leeches its commander's `MinionLifeLeechStat` share, paid over its own leech time.
+	 *
+	 * AND UNDER CONDUIT THE COMMANDER'S OWN LEECH, PAID TO THE DEALER, never to the commander. The project owner's ruling
+	 * of 2026-12-20: "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions." The
+	 * commander's `life_leech` joins the dealer's health payment; its `energy_shield_leech` is paid into the dealer's
+	 * energy shield when the dealer has one and into nothing otherwise; its `mana_leech` pays nothing, a minion having no
+	 * mana. Asked with the dealer's tags and what the blow physically is (`UCataclysmCombatEvents::FollowerBlowTags`,
+	 * `bArea` for an area blow). The blow still carries the no-leech tag, so the commander is never paid by it.
 	 */
-	static void NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken);
+	static void NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken, bool bArea = false);
 
 	/** The stat Shared Leech states: the per cent of a minion's damage its commander leeches as health. */
 	static constexpr const TCHAR* MinionDamageLeechedStat = TEXT("minion_damage_leeched_to_you_percent");
+
+	/**
+	 * The minion life leech affix: the per cent of a minion's or a thrall's damage dealt that THE MINION leeches as its
+	 * own health, from its commander's rows. Paid by `NoteMinionHit` beside Shared Leech. "Minions leech N% of the damage
+	 * of their own attacks as life" (minion gear step 2, 2026-12-19).
+	 */
+	static constexpr const TCHAR* MinionLifeLeechStat = TEXT("minion_life_leech");
 
 	/**
 	 * Pay one step of every outstanding payment into its pool.

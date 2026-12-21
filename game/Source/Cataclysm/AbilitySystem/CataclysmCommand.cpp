@@ -44,8 +44,7 @@
 // WHAT DOMINION GRANTS. Issue #1718: "A blow that leaves a target below 65%
 // health can take it, rather than below half." The 50 it is added to is on the
 // Subjugate skill's own row and is not restated here.
-const TCHAR* UCataclysmCommand::PossessionThresholdBonusStat =
-	TEXT("possession_threshold_bonus");
+const TCHAR* UCataclysmCommand::MinionDeathTakesNearestEnemyStat = TEXT("minion_death_takes_nearest_enemy");
 
 // WHAT CROWNED GRANTS. Issue #1718: "Each minion reserves 5 less Fervour, never
 // less than 1." What it is subtracted from is on each skill's own row -- 30 on
@@ -56,6 +55,7 @@ const TCHAR* UCataclysmCommand::MinionReserveReductionStat =
 // AND THE PERCENT LESS A KIND RESERVES, WHICH REPLACED THE CAP BONUSES. Issue #2787: The Swarm, "Your minions reserve
 // 12% reduced Fervour", and four enchantments, one of them negative.
 const TCHAR* UCataclysmCommand::MinionReservePercentLessStat = TEXT("minion_reserve_percent_less");
+const TCHAR* UCataclysmCommand::MinionReserveAddedStat = TEXT("minion_reserve_added");
 
 // AND THE SHARE OF A RESERVE HELD THAT COUNTS AS SPENT: Bound Offering, the Death trees' slice C3b.
 const TCHAR* UCataclysmCommand::ReservedFervourSpentPercentStat = TEXT("reserved_fervour_spent_percent");
@@ -329,6 +329,27 @@ AActor* UCataclysmCommand::TopCommanderOf(const AActor* Follower)
 
 	// LONGER THAN ANY CHAIN THE GAME MAKES, which only a loop could be. Nobody stands at the top of a loop.
 	return nullptr;
+}
+
+AActor* UCataclysmCommand::CommanderCountedFor(const AActor* Follower)
+{
+	// ONLY A FOLLOWER IS ASKED, so an ordinary creature's blow costs one `GetOwner` and no stat lookup.
+	if (!CommanderOf(Follower))
+	{
+		return nullptr;
+	}
+	// THROUGH THE PIPELINE, since the stat has no attribute (`StatsWithNoAttribute`), as `KeystoneStat` below asks.
+	AActor* Top = TopCommanderOf(Follower);
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Top));
+	return Theirs && Theirs->StatForSkill(FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f) > 0.0f
+		? Top
+		: nullptr;
+}
+
+bool UCataclysmCommand::BlowsCountAsTheCommanders(const AActor* Follower)
+{
+	return CommanderCountedFor(Follower) != nullptr;
 }
 
 float UCataclysmCommand::CommandedWalkSpeedCmPerSecond(const AActor* Follower)
@@ -766,8 +787,11 @@ float UCataclysmCommand::SummonerMultiplierFor(const AActor* Summoner, const TCH
 	// Measured 2026-09-25: no minion row in the enchantment or passive
 	// sheets carried required tags before, so none changes.
 	// AND THE MINION ASKING, WHEN THE CALLER NAMES IT, for Marshal's distance (the Death trees' slice C6d2).
+	// AND THE CONDITIONS THE ARMY'S LIVE RE-READ SHARES ACROSS THIS SUMMONER'S MINIONS, while it re-reads one of them
+	// (the minions-update-live slice, step 3, 2026-12-20); null at any other time, which builds them here as before.
 	return Theirs->MultiplierForStatAgainst(
-		FName(Stat), MinionTags, /*Target=*/nullptr, AskingMinion);
+		FName(Stat), MinionTags, /*Target=*/nullptr, AskingMinion,
+		UCataclysmNecromancerArmy::SharedConditionsFor(Summoner));
 }
 
 /**
@@ -1095,6 +1119,7 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 	// its set, because reading one it does not hold raises an engine ensure.
 	float Reduction = 0.0f;
 	float PercentLess = 0.0f;
+	float Added = 0.0f;
 	const FGameplayAttribute Stat = UCataclysmCombatAttributeSet::GetMinionReserveReductionAttribute();
 	if (const UCataclysmAbilitySystemComponent* Theirs =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander)))
@@ -1107,6 +1132,8 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 		// AND THE PERCENT LESS, issue #2787: every row reaching this kind's tags, added into one figure, a negative
 		// row raising it. No attribute, so the pipeline's figure with nought as the fallback.
 		PercentLess = Theirs->StatForSkill(FName(MinionReservePercentLessStat), Tags, 0.0f);
+		// AND HIVE MIND'S FERVOUR ADDED, the owner's Ritualist tree edit of 2026-12-20. No attribute.
+		Added = Theirs->StatForSkill(FName(MinionReserveAddedStat), Tags, 0.0f);
 	}
 	// CROWNED FIRST, THEN THE PERCENTAGE, and the floor last, a judgement of issue #2787: Crowned's sentence is a
 	// number of points off the figure, the percentage a share of what is reserved. SINCE 2026-11-27 THE SUMMED PERCENT
@@ -1114,8 +1141,10 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 	// then a net 100 percent or more less was nothing reserved, which the floor turned into one point.
 	// AND ITS "MORE" ROWS LAST, a separate multiplier as every "more" is: Lone Revenant's "reserve 300% more Fervour",
 	// required to be a permanent minion's (the Death line's finishing slice B, 2026-11-26). One with no such row.
+	// AND HIVE MIND'S ADDITION AFTER ALL OF IT, ruled 2026-12-20: "exactly +10, after reductions", so nothing above
+	// scales it and the floor does not swallow it.
 	return ReservedAfterReductions(Stated, Reduction, PercentLess,
-		UCataclysmNecromancerArmy::ReserveMultiplier(Commander, Tags), SmallestMinionReserve);
+		UCataclysmNecromancerArmy::ReserveMultiplier(Commander, Tags), SmallestMinionReserve) + Added;
 }
 
 float UCataclysmCommand::ReservedAfterReductions(float Stated, float Reduction, float PercentLess, float More,
@@ -1328,6 +1357,60 @@ bool UCataclysmCommand::IsHeldAliveForATake(const AActor* Creature)
 	return Character && Character->bHeldAliveForATake;
 }
 
+AActor* UCataclysmCommand::TakeTheNearestOnAFollowersDeath(AActor* Commander, const FVector& Where, float LostReserve)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	UWorld* World = Commander ? Commander->GetWorld() : nullptr;
+	if (!Theirs || !World || UCataclysmSkillEffects::IsDead(Commander)
+		|| Theirs->StatForSkill(FName(MinionDeathTakesNearestEnemyStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// NEAREST FIRST, AND THE FIRST NOTHING REFUSES: a boss, a creature that cannot be hurt and a dead one are passed
+	// over for the next nearest. "The nearest non boss enemy".
+	TArray<AActor*> Near = UCataclysmTargeting::FindEnemiesInSphere(World, Commander, Where, DominionReachCm);
+	Near.Sort([&Where](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Where) < FVector::DistSquared(B.GetActorLocation(), Where);
+	});
+	for (AActor* Enemy : Near)
+	{
+		if (WhySubjugateRefuses(Commander, Enemy) != ECataclysmSubjugateRefusal::None)
+		{
+			continue;
+		}
+
+		// THE LARGER OF THE TWO, ruled 2026-12-20: what the lost follower held, and a Common thrall's 30 scaled by the
+		// creature's rarity, so a rare creature is never taken for an imp's price. Neither is lowered again: the lost
+		// follower's figure was lowered when it was made, and the 30 is the ruled floor.
+		const float Reserve = FMath::Max(LostReserve, DominionThrallReserve * ThrallReserveScaleFor(Enemy));
+		int32 Released = 0;
+		if (!HasRoomForAnotherThrall(Commander, Reserve))
+		{
+			Released = ReleaseOldestForAThrall(Commander, Reserve);
+		}
+		if (!HasRoomForAnotherThrall(Commander, Reserve))
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("DOMINION REFUSED: no room for '%s' reserving %.0f after releasing %d."),
+				   *GetNameSafe(Enemy), Reserve, Released);
+			return nullptr;
+		}
+		ACataclysmCharacterBase* Taken = Cast<ACataclysmCharacterBase>(Enemy);
+		if (!Taken || !Subjugate(Commander, Enemy))
+		{
+			return nullptr;
+		}
+		HoldReserve(Commander, Taken, Reserve);
+		ClampFervourToSpendable(Commander);
+		UE_LOG(LogCataclysm, Log, TEXT("DOMINION: '%s' took '%s' where a follower died, reserving %.0f, after releasing %d."),
+			   *Commander->GetName(), *Enemy->GetName(), Reserve, Released);
+		return Enemy;
+	}
+	return nullptr;
+}
+
 bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 {
 	// EVERY REFUSAL IS ONE OF `WhySubjugateRefuses`'S, which carries each reason's own comment. Issue #2856: the play
@@ -1386,8 +1469,8 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 	// minion", ruled 2026-09-13. Through the creature's own figures rather than a write to
 	// the attribute, because `ApplyStartingAttributes` rewrites maximum health from them
 	// whenever anything sets a creature's figures, and a rung raised later would drop it.
-	// Fixed at the take, as a summoned minion's health is fixed at its summoning; the
-	// owner's "minions update live rather than snapshotting" is recorded and not built.
+	// Taken here and kept live after, since the minion gear slice's step 3 (2026-12-20), by
+	// `UCataclysmNecromancerArmy::ThrallStep`, which writes a change without a refill.
 	// NO TYPE TAGS, UNLIKE ITS DAMAGE. Issue #340's ruling of 2026-11-02 made a thrall a `Minion.Creature` for minion
 	// damage, which is the only stat `game/Data/MinionScaling.csv` scales; its health was left as it was asked, with no
 	// tags, so a minion_health row requiring a tag does not reach a thrall. Not ruled either way.
@@ -1402,7 +1485,8 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// Common of its kind, and the minion health below multiplies the result.
 		//
 		// SET AS ITS STARTING FIGURES, through the three setters the dungeon builds a creature with, so a rung raised
-		// later scales these and a save keeps them. FIXED AT THE TAKE, as a summoned minion's are at its summoning.
+		// later scales these and a save keeps them. TAKEN AT THE TAKE AND KEPT LIVE AFTER: a level the commander gains
+		// rebuilds them at the new level, without a refill (`UCataclysmNecromancerArmy::ThrallStep`, step 3, 2026-12-20).
 		//
 		// A CREATURE OF NO DESIGNED KIND KEEPS ITS OWN FIGURES: the sandbox's training dummy, which the tests take, has
 		// no archetype row, and a missing table leaves every creature as it was.
@@ -1428,6 +1512,13 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// `minion_health` row required `Minion.Creature`, the other tag, so nothing that existed changes.
 		AsCreature->SetCommanderHealthMultiplier(SummonerMultiplierFor(
 			Commander, TEXT("minion_health"), ThrallMinionTags()));
+
+		// AND THE LEVEL THEY WERE TAKEN AT, which `UCataclysmNecromancerArmy::ThrallStep` measures a level gained
+		// against: the minions-update-live slice, step 3 (2026-12-20).
+		if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(AsCreature))
+		{
+			Mark->LiveLevel = ACataclysmMinion::LevelOfSummonerFor(Commander);
+		}
 	}
 
 	// AND IT IS HEALED TO FULL, ONCE, AT THE MOMENT IT IS TAKEN. The project

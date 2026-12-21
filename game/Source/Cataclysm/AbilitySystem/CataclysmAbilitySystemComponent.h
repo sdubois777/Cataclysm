@@ -572,9 +572,28 @@ public:
 	 * NOTHING RECORDED MEANS ONE. The increases' half is floored at zero, as
 	 * the minion's multiplier always was, so a reduction past -100% deals
 	 * nothing rather than negative damage.
+	 *
+	 * `SharedConditions`, WHEN GIVEN, STANDS IN FOR `CurrentConditions()` with no target: the state the army's live
+	 * re-read builds once for all of one commander's minions (`UCataclysmNecromancerArmy::Step`, the minions-update-live
+	 * slice, step 3, 2026-12-20), since building it walks every character in the world. A target given with it is
+	 * still judged.
 	 */
 	float MultiplierForStatAgainst(FName Stat, const FGameplayTagContainer& Tags,
-								   const AActor* Target, const AActor* AskingMinion = nullptr) const;
+								   const AActor* Target, const AActor* AskingMinion = nullptr,
+								   const FCataclysmStatConditions* SharedConditions = nullptr) const;
+
+	/**
+	 * A count that rises whenever something its minions' live figures are read from may have moved: its stat line
+	 * (`SetStatInputs`: gear, passives, tree nodes, and a level's refresh) and a skill's level
+	 * (`ACataclysmPlayerState`). `UCataclysmNecromancerArmy::Step` re-reads a minion whose last read saw a different
+	 * count, and skips one that saw this one until its once-a-second re-read. The coordinating session's ruling of
+	 * 2026-12-20 (the minions-update-live slice, step 3), after the re-read on every step measured 1,468 microseconds
+	 * added to a step for 30 minions.
+	 */
+	uint32 GetMinionFiguresCount() const { return MinionFiguresCount; }
+
+	/** Raises `GetMinionFiguresCount`. Defined in the .cpp. */
+	void NoteMinionFiguresMayHaveMoved();
 
 	/**
 	 * A figure with only this character's modifiers on `Stat` that NAME
@@ -687,6 +706,8 @@ public:
 	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs)
 	{
 		StatInputs = MoveTemp(Inputs);
+		// AND EVERY MINION OF ITS RE-READS ITS FIGURES AT ITS NEXT STEP (the minions-update-live slice, step 3).
+		NoteMinionFiguresMayHaveMoved();
 		// AND WHETHER ANY ROW ASKS FOR THE INCREASED MAXIMUM HEALTH, so `CurrentConditions` sums it only then. The War
 		// trees' slice E1 (2026-11-27).
 		NoteWhatTheRowsAsk();
@@ -903,14 +924,25 @@ public:
 	 * Ferryman. Read once and cleared; nought while the event loop runs. The Death trees' slice C4c1 (2026-11-25). See
 	 * `FCataclysmPoolAction::bBurstSlainForMaximumHealth`.
 	 */
-	float TakePendingSlainBurstSharePercent()
+	float TakePendingSlainBurstSharePercent(bool* OutLaysBleedAndPoison = nullptr)
 	{
+		// AND WHETHER A ROW THAT ASKED FOR IT LAYS A BLEED AND A POISON ON WHAT IT LANDS ON, Relentless (the Shadow
+		// tree's slice S6, 2026-12-20). Taken and cleared with the share, so every caller clears it.
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = false;
+		}
 		if (PoolActionDepth > 0)
 		{
 			return 0.0f;
 		}
 		const float Was = PendingSlainBurstSharePercent;
 		PendingSlainBurstSharePercent = 0.0f;
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = bPendingSlainBurstLaysBleedAndPoison;
+		}
+		bPendingSlainBurstLaysBleedAndPoison = false;
 		return Was;
 	}
 
@@ -921,6 +953,16 @@ public:
 	 */
 	void SetActingOnAKillByAHit(bool bByAHit) { bActingOnAKillByAHit = bByAHit; }
 	bool IsActingOnAKillByAHit() const { return bActingOnAKillByAHit; }
+
+	/**
+	 * Mark, around the rows a kill raises, whether that kill was made by a tick of a Bleed or a Poison: Relentless's
+	 * `ECataclysmStatCondition::KillingBlowWasBleedOrPoison` reads it. Set by the player's kill handler from the death
+	 * notice and cleared when the rows have acted. The Shadow tree's slice S6 (2026-12-20).
+	 */
+	void SetActingOnAKillByBleedOrPoison(bool bByBleedOrPoison) { bActingOnAKillByBleedOrPoison = bByBleedOrPoison; }
+
+	/** Whether this death notice's killing blow was a tick of a Bleed or a Poison: what the kill handler marks. */
+	static bool KilledByBleedOrPoison(const struct FCataclysmDeathNotice& Notice);
 
 	/**
 	 * Record, on THIS character, that it stood near an enemy `Killer` killed, now. Grim Wake's record, kept on the
@@ -963,9 +1005,10 @@ public:
 	bool IsBeingExecuted() const { return bBeingExecuted; }
 
 	/**
-	 * Whether this character's next hit is to be a critical strike: a Chain Execution charge granted on a kill and not
-	 * yet run out or used. Read by the defender's attribute set when it builds the hit; a landed critical strike made
-	 * with it uses it (`SpendNextHitCritical`). The Death trees' slice C4d1 (2026-11-25).
+	 * Whether this character's next hit is to be a critical strike: a charge granted by an evasion (Slip) or a full bar
+	 * (Brim), on a kill by Chain Execution until the Shadow tree's slice S4, 2026-12-20, and not yet run out or used.
+	 * Read by the defender's attribute set when it builds the hit; a landed critical strike made with it uses it
+	 * (`SpendNextHitCritical`). The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool HoldsNextHitCritical() const;
 
@@ -1005,13 +1048,6 @@ public:
 	 * `ECataclysmStatScale::PerSecondPoisonedByYou` takes. -1 when either is missing.
 	 */
 	static float SecondsPoisonedByAsker(const UAbilitySystemComponent* Asker, const AActor* Carrier);
-
-	/**
-	 * How many times a row based on `ForEachHundredClassResourceHeld` acts: the whole hundreds of the class resource this
-	 * character holds now, as `class_resource_held` counts it, never below nought. Relentless, the Death trees' slice
-	 * C4d1 (2026-11-25).
-	 */
-	float TimesSizedByFervourHeld() const;
 
 	/**
 	 * Mark, around a hit whose skill counts every hit as from behind (`RearHits=1`), that this character is striking from
@@ -2065,20 +2101,6 @@ public:
 	static constexpr int32 TeleportRandomlyDraws = 8;
 
 	/**
-	 * Whether the blow `NoteHitTaken` is announcing with the event `hit_taken` is a TICK of damage over time and not
-	 * a hit. Set by `NoteHitTaken` for the length of its call to `ActOnEvent` and false at every other time.
-	 *
-	 * HERE BECAUSE THE EVENT CARRIES NO SUCH FACT. `hit_taken` is raised for every blow, ticks included, with no
-	 * tags, no amount and no character, and every row on it before 2026-10-12 acts on a tick as on a hit. The action
-	 * `TeleportRandomlyAction` is ruled to act on a hit only, so the row loop reads this for that action and for no
-	 * other.
-	 *
-	 * WRITTEN BY `NoteHitTaken` ONLY. A test that raises `hit_taken` by calling `ActOnEvent` itself leaves it false,
-	 * which says "not a tick".
-	 */
-	bool bHitBeingAnnouncedIsATick = false;
-
-	/**
 	 * The share of maximum health, in per cent, that the hit being announced as `hit_taken` took from health, for
 	 * `HitTookAtLeastPercentOfMaxHealth`; -1 at every other moment. The Death trees' slice C6d2 (2026-11-25). WRITTEN BY
 	 * `NoteHitTaken` ONLY, for the length of its announcement. `hit_taken` carries the same share as its amount, as
@@ -2093,6 +2115,9 @@ public:
 	 * that count leaves the reserve at nought; the Second Self's flag is no full-bar row, so nothing it reads changes.
 	 */
 	mutable bool bCountingFervourReserve = false;
+
+	/** See `SetKillChainStackKeys`. */
+	TSet<FName> KillChainStackKeys;
 
 	/**
 	 * Move this character to a random reachable point within this many metres of where it stands, or leave it where
@@ -2236,8 +2261,9 @@ public:
 	static constexpr float RecentDamageTakenSeconds = 5.0f;
 
 	/**
-	 * Note damage this character took: what reached health, the energy shield, mana and the temporary absorb, ticks
-	 * included, evaded blows not. Called by `UCataclysmVitalAttributeSet` for every blow. The War trees' engine slice E3.
+	 * Note damage this character took: what reached health, the energy shield, mana and the temporary absorb, from a hit
+	 * only -- not a damage-over-time tick, not an aura's pulse, not an evaded blow (ticks were noted until 2026-12-21; the
+	 * owner's ruling of 2026-12-16, hits only). Called by `UCataclysmVitalAttributeSet`. The War trees' engine slice E3.
 	 */
 	void NoteDamageTakenAmount(float Amount);
 
@@ -2245,8 +2271,6 @@ public:
 	float DamageTakenRecently() const;
 	/** `strike_target_of_max_health`. The same slice. */
 	static const TCHAR* StrikeTargetOfMaximumHealthAction;
-	/** `next_attack_bonus_of_max_health`. The same slice. */
-	static const TCHAR* NextAttackBonusOfMaximumHealthAction;
 	/** `next_attack_bonus_of_armor`. The same slice. */
 	static const TCHAR* NextAttackBonusOfArmourAction;
 	/** `cooldown_reduce_all_percent`. The War trees' engine slice E2 (2026-11-27). */
@@ -2333,12 +2357,21 @@ public:
 	/** Precision Placement's reading, taken at each skill trap's placing. -1 before any. */
 	float TrapsMaximumFervourCouldHoldAtPlacing = -1.0f;
 	static const TCHAR* NextAttackBonusOfBlockedDamageAction;
+	/**
+	 * Blood Oath (`Bulwark_capstone_25`, option 3), the owner's Bulwark tree edit of 2026-12-21: "Each attack you make
+	 * also deals, to its target, all the retaliation damage you have dealt since your previous attack." On
+	 * `retaliation_dealt`, the retaliation dealt added to `NextAttackBonusStore` as Unbreakable Will's blocked damage
+	 * is (`FCataclysmPoolAction::NextAttackBonusOf` 3), and paid whole on the next attack by
+	 * `SpendStoredAbsorbedDamage`.
+	 */
+	static const TCHAR* NextAttackBonusOfRetaliationDealtAction;
 
 	/**
 	 * Blood for Blood (`Bulwark_keystone_tw_final`), ruled 2026-11-27: "50% of all damage you take is reflected back to
 	 * the attacker. This reflection ignores resistances and cannot be blocked or evaded. The reflection percentage
 	 * increases by 1% for every 2% of your maximum Fervour currently held, up to 100% at full Fervour." The stat is the
-	 * 50. Its own function, `ReflectBloodForBlood`, called by `UCataclysmVitalAttributeSet` for every blow taken.
+	 * 50. Its own function, `ReflectBloodForBlood`, called by `UCataclysmVitalAttributeSet` for every hit taken: not a
+	 * damage-over-time tick and not an aura's pulse, since 2026-12-21 (the owner's ruling of 2026-12-16, hits only).
 	 */
 	static const TCHAR* BloodForBloodReflectPercentStat;
 
@@ -2532,6 +2565,13 @@ public:
 	static const TCHAR* BurstSlainForMaximumHealthAction;
 
 	/**
+	 * The same burst, laying a Bleed and a Poison on every enemy it lands on: Relentless. The Shadow tree's slice S6
+	 * (2026-12-20). `SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION` in `tools/generate_datatables.py`. See
+	 * `FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`.
+	 */
+	static const TCHAR* BurstSlainLayingBleedAndPoisonAction;
+
+	/**
 	 * The radius, in metres, a passive node's overkill explosion reaches: Passed On's "within 3 metres of it". The Death
 	 * trees' slice C4c1 (2026-11-25). Read only for a row whose trigger key begins `Passive_`; an item's row keeps
 	 * `UCataclysmSkillEffects::OverkillExplosionRadiusCm`, and the explosion takes the largest radius any row that asked
@@ -2547,23 +2587,25 @@ public:
 	static const TCHAR* PassBleedLeftToStrongestAction;
 
 	/**
-	 * The action that makes the wearer's next landed hit within its seconds a critical strike: Chain Execution. The Death
-	 * trees' slice C4d1 (2026-11-25). `tools/generate_datatables.py` holds the same name as `NEXT_HIT_CRITICAL_ACTION`.
+	 * The action that makes the wearer's next landed hit within its seconds a critical strike: Slip and Brim, and Chain
+	 * Execution until the Shadow tree's slice S4, 2026-12-20. The Death trees' slice C4d1 (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name as `NEXT_HIT_CRITICAL_ACTION`.
 	 */
 	static const TCHAR* CriticalNextHitAction;
 
 	/**
-	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm and Sidestep.
-	 * The Death trees' slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name in
-	 * `COOLDOWN_REDUCE_ACTIONS`.
+	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm, and
+	 * Sidestep until the Shadow tree's slice S3 (2026-12-20) removed it. The Death trees' slice C6a (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name in `COOLDOWN_REDUCE_ACTIONS`.
 	 */
 	static const TCHAR* CooldownReduceMovementAction;
 
 	/**
-	 * The action that lengthens a running hold before the Fervour decay: the Shadow's Keep the Count. The Death trees'
-	 * slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name as `FERVOUR_HOLD_EXTENDED_ACTION`.
+	 * The action that starts the wearer's energy shield recharge at once: the Shadow's Quick Ward, the Shadow tree's
+	 * slice S3 (2026-12-20). `tools/generate_datatables.py` holds the same name as `SHIELD_RECHARGE_STARTS_ACTION`. See
+	 * `FCataclysmPoolAction::bStartShieldRecharge`.
 	 */
-	static const TCHAR* FervourHoldExtendedAction;
+	static const TCHAR* ShieldRechargeStartsAction;
 
 	/**
 	 * The action that makes the critical strike charge an evasion grants hold two, on a roll of its Chance Percent:
@@ -2581,12 +2623,27 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
+	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
 	static const TCHAR* DashToStrongestAndStrikeAction;
+	/**
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
+	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * in `tools/generate_datatables.py`.
+	 */
+	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
 
-	/** This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. */
+	/** Blade Echo's "100% chance to bleed" on an enemy this character has marked (the Shadow tree's slice S5). */
+	static constexpr float BladeEchoBleedChancePercent = 100.0f;
+
+	/**
+	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
+	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
+	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
+	 * longer do.
+	 */
 	AActor* MarkedOrStrongestNear(float RadiusCm) const;
 
 	/**
@@ -2979,6 +3036,17 @@ public:
 
 	/** What Nothing Wasted holds now, for the line above the skill bar. */
 	float StoredMitigatedDamageNow() const { return StoredMitigatedDamage; }
+
+	/**
+	 * Record what armour and damage reduction removed from a HIT on THIS character, for Flesh Oath (the owner's Bulwark
+	 * tree edit, 2026-12-21), if it holds `UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat`. Called for a
+	 * hit and never a tick: the sentence says "from hits". Entries older than
+	 * `UCataclysmRegeneration::MitigatedFromHitsWindowSeconds` are dropped. Death clears it.
+	 */
+	void NoteMitigatedFromHit(float Removed);
+
+	/** What armour and damage reduction removed from hits in the last `MitigatedFromHitsWindowSeconds`. */
+	float MitigatedFromHitsInWindow() const;
 
 	/**
 	 * Add what a block removed from a blow on THIS character to Spiteful Guard's store, if it holds
@@ -4113,28 +4181,9 @@ public:
 	}
 
 	/**
-	 * Whether a lost minion may be replaced now, for Press-Ganged (a death) or
-	 * Rekindled (an explosion). Issue #1515.
-	 *
-	 * TWO CLOCKS, ONE PER KEYSTONE, because the sentences give two intervals --
-	 * "no more than once every 10 seconds" and "every 5 seconds" -- and a
-	 * character holding both must not have one keystone's wait decide the
-	 * other's. The shape is `MayReleaseNova`'s: never replaced is allowed, and no
-	 * world means no clock and so no replacement.
-	 */
-	bool MayReplaceMinion(bool bForExplosion) const;
-
-	/**
-	 * Record that a lost minion was replaced, so the next waits
-	 * `IntervalSeconds`. Only a replacement actually made is recorded: one the
-	 * pool's reserve refused leaves the clock as it was.
-	 */
-	void NoteMinionReplaced(bool bForExplosion, float IntervalSeconds);
-
-	/**
 	 * Whether Rekindled may keep a minion of this character's whose time has run out, now. The demonic tree rework of
-	 * 2026-11-24: "no more than once every 5 seconds". The shape `MayReplaceMinion` has: never renewed is allowed, and
-	 * no world means no clock and so no renewal. A clock of its own, so Press-Ganged's wait does not decide it.
+	 * 2026-11-24: "no more than once every 5 seconds". The shape `MayReleaseNova` has: never renewed is allowed, and no
+	 * world means no clock and so no renewal.
 	 */
 	bool MayRenewMinionLifetime() const;
 
@@ -4747,8 +4796,8 @@ public:
 	 *   stacks                every kind, through `ClearStacks`, so a kind added
 	 *                         later is cleared with no change here
 	 *   the health debt       what is owed and when it falls due
-	 *   recent-event windows  the seconds after a health cost and after foreign
-	 *                         damage, The Breaking Point's conversion, and the
+	 *   recent-event windows  the seconds after a health cost, The Breaking
+	 *                         Point's conversion, and the
 	 *                         count that halves a second knockback
 	 *   a node's own wait     The Breaking Point's and Rock Bottom's cooldowns
 	 *                         and the intervals of the Unstable Aura's nova and
@@ -4882,33 +4931,13 @@ public:
 	TArray<FCataclysmSharedBuffCopy> SharedBuffCopies;
 
 	/**
-	 * Record that this character has just taken damage of a Cataclysm type
-	 * other than its own. Issue #975.
-	 *
-	 * CALLED FROM THE DAMAGE BRANCH OF
-	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` AND NOWHERE
-	 * ELSE, which is the one place a resolved hit and its type are both in
-	 * hand. Whether the type is foreign is decided there, because that is where
-	 * the character's own type can be read.
-	 *
-	 * A HIT THAT LANDED FOR NOTHING IS NOT DAMAGE TAKEN. The caller only
-	 * reaches this when the hit actually removed health or energy shield, so an
-	 * evaded or wholly mitigated blow opens no window.
-	 */
-	void NoteForeignDamageTaken();
-
-	/** How long ago that was, in seconds, or -1 if it has never happened. */
-	float SecondsSinceForeignDamageTaken() const;
-
-	/**
 	 * Record that this character has just used a skill carrying
 	 * `Keyword.Charge`. Issue #1826.
 	 *
 	 * CALLED FROM `UCataclysmSkillTemplate::CommitAndBegin` AND NOWHERE ELSE,
 	 * which is where every one of the eight skill shapes and the basic attack
 	 * pass through, and where the skill's own tags are in hand. Whether the
-	 * tag is present is decided there, for the same reason the foreign-damage
-	 * stamp decides its own question at its call site.
+	 * tag is present is decided there, because that is where it can be read.
 	 *
 	 * AFTER THE COST AND THE COOLDOWN HAVE BEEN PAID, because that is where
 	 * the caller sits. A press the cost refused opens no window, which is what
@@ -4935,15 +4964,13 @@ public:
 	/**
 	 * Record that this character has just blocked a blow. Issue #1826.
 	 *
-	 * CALLED FROM THE SAME BRANCH OF
-	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` AS THE
-	 * FOREIGN-DAMAGE STAMP, which is where a resolved hit's outcome is in hand.
+	 * CALLED FROM THE DAMAGE BRANCH OF
+	 * `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`, which is where a
+	 * resolved hit's outcome is in hand.
 	 *
-	 * A BLOCK THAT LEFT NOTHING TO TAKE STILL COUNTS, which is the one way
-	 * this differs from its neighbour. The foreign-damage stamp is reached only
-	 * when the hit removed health or energy shield; a block that reduced the
-	 * blow to nothing opens this window and not that one, because the row says
-	 * "blocking an attack" and says nothing about what got through.
+	 * A BLOCK THAT LEFT NOTHING TO TAKE STILL COUNTS: a block that reduced the
+	 * blow to nothing opens this window, because the row says "blocking an
+	 * attack" and says nothing about what got through.
 	 *
 	 * This form carries nobody and nothing; the one below is what a resolved blow
 	 * calls.
@@ -4985,9 +5012,7 @@ public:
 	 * CALLED FROM THE SAME BRANCH AS THE BLOCK STAMP, which is where a
 	 * resolved hit's outcome is in hand.
 	 *
-	 * AN EVADED BLOW DEALS NOTHING, so this is one of the two windows that
-	 * open on a blow the foreign-damage window cannot see: that one is reached
-	 * only when health or energy shield actually lost something.
+	 * AN EVADED BLOW DEALS NOTHING, and still opens this window.
 	 *
 	 * This form carries nobody and no tags, so a `dodge` row with Required Tags
 	 * does not act on it; the one below is what a resolved blow calls.
@@ -5073,14 +5098,19 @@ public:
 	static const TCHAR* HitTakenCancelsSkillsStat;
 
 	/**
-	 * The same, saying who threw the blow and whether it was a tick of damage
-	 * over time. Ruled 2026-10-08. This is the form a resolved blow calls, and
-	 * the one that does the work; the two beside it hand it nobody and no tick.
+	 * The same, saying who threw the blow and whether it was a hit. Ruled
+	 * 2026-10-08. This is the form a resolved blow calls, and the one that does
+	 * the work; the two beside it hand it nobody and a hit.
+	 *
+	 * A BLOW THAT IS NOT A HIT -- a damage-over-time tick or an aura's pulse --
+	 * marks the character in combat and moves Thin Air's landed-blow clock, and
+	 * NOTHING ELSE: no `hit_taken` event, no `seconds_after_hit_taken` window,
+	 * and none of the readers below. The owner, 2026-12-21: "yes, ignore dot".
 	 *
 	 * IT CUTS SHORT THE SKILLS THIS CHARACTER IS USING, for a character holding
 	 * `HitTakenCancelsSkillsStat`, when the blow LANDED, was NOT A TICK, and was
 	 * NOT THE CHARACTER'S OWN. An evaded blow is not a hit. A burn's tick is not
-	 * a hit, though it reaches here as every blow does. A blocked blow landed,
+	 * a hit, as above. A blocked blow landed,
 	 * and so did one the energy shield or the temporary absorb took whole.
 	 * Each skill is asked `UCataclysmSkillTemplate::CanBeInterruptedByAHit`
 	 * first, so a self buff, an aura and a planted weapon are left alone.
@@ -5099,9 +5129,9 @@ public:
 	 *                         for the blow. Null when nobody is named, and such
 	 *                         a blow interrupts: only this character's own does
 	 *                         not.
-	 * @param bDamageOverTime  whether the blow was a tick and not a hit
+	 * @param bNotAHit         a damage-over-time tick or an aura's pulse
 	 */
-	void NoteHitTaken(bool bLanded, const AActor* Attacker, bool bDamageOverTime,
+	void NoteHitTaken(bool bLanded, const AActor* Attacker, bool bNotAHit,
 					  float PercentOfMaxHealthLost = -1.0f, bool bBlocked = false);
 
 	/**
@@ -5329,6 +5359,27 @@ public:
 	bool AttackBeganAtFullFervour() const { return bAttackBeganAtFullFervour; }
 
 	/**
+	 * Whether the attack in hand has yet to announce its first landed blow, for the event `first_hit_of_an_attack`:
+	 * Seismic Slam's "When you attack at maximum Fervour", ruled 2026-12-18 as every attack at maximum Fervour, and the
+	 * four line enchantments' "the swing's first hit". Set by `UCataclysmSkillTemplate::BeginAttackOn` when it begins an
+	 * attack, cleared by `EndAttack`, and cleared by `TakeAttacksFirstHit` the first time it answers true. So the event
+	 * is raised once per attack, on its first landed blow, whatever that attack or an earlier one struck before.
+	 */
+	void SetAttacksFirstHitPending(bool bPending) { bAttacksFirstHitPending = bPending; }
+
+	/**
+	 * True once per attack: the first call while the flag is set clears it. Asked by
+	 * `ACataclysmPlayerCharacter::OnSomethingWasHit` BEFORE it raises `hit_dealt`, so a blow dealt by a row answering
+	 * that event finds the flag already cleared. See `SetAttacksFirstHitPending`.
+	 */
+	bool TakeAttacksFirstHit()
+	{
+		const bool bWas = bAttacksFirstHitPending;
+		bAttacksFirstHitPending = false;
+		return bWas;
+	}
+
+	/**
 	 * Whether the pool is full now, by the full-bar judgement `ClassResourceAtMaximum` makes: held at or above the
 	 * maximum less what an army reserves, with a maximum above nothing. False with no class resource attribute set.
 	 * The War trees' slice E1 (2026-11-27), for `BeginAttackOn`'s snapshot.
@@ -5387,12 +5438,20 @@ public:
 	 * this time is stored and added to your next attack as bonus damage up to a cap of 200% weapon damage". Called by
 	 * `UCataclysmSelfBuffSkill::NoteBlockedByHolder` while such a buff runs. Paid WHOLE by `SpendStoredAbsorbedDamage` on
 	 * the next hit that is not a spell and not a tick, whether or not the buff still runs; death clears it. A store
-	 * already at or above the ceiling is not lowered.
+	 * already at or above the ceiling is not lowered. A store begun from empty with `SpreadOverHits` above one is paid
+	 * over that many such hits instead (Braced Guard's skill enchantment, WAR-SHD-P-2): see `BlockedDamageHitsLeftNow`.
 	 */
-	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling);
+	void StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling, int32 SpreadOverHits = 1);
 
 	/** What Braced Guard's store holds for the next attack, or nought. Slice WS4b. Read by tests and the skill bar. */
 	float BlockedDamageForNextAttackStored() const { return BlockedDamageForNextAttack; }
+
+	/**
+	 * How many hits Braced Guard's store is still to be paid over: 1 for a store paid whole, as with no row; up to the
+	 * figure of `buff_store_spread_over_hits` (Braced Guard's skill enchantment, WAR-SHD-P-2, approved by the coordinating
+	 * session 2026-12-19) when the store filled under it; nought with nothing stored. Read by tests.
+	 */
+	int32 BlockedDamageHitsLeftNow() const { return BlockedDamageHitsLeft; }
 
 	/** The wearer's maximum health now, or nought with no vital attribute set. The War trees' engine slice E2. */
 	float MaximumHealthNow() const;
@@ -5529,6 +5588,59 @@ public:
 	 */
 	static const TCHAR* FervourSpentReturnedPercentStat;
 
+	/**
+	 * The stat holding the chance, in per cent, that a spend of Fervour is regained in full at once: the Soul Collector's
+	 * Unspent, "When you spend Fervour there is a 15% chance to regain the full amount". The Soul Collector tree's slice 3
+	 * (2026-12-20). Read by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as
+	 * Cinders Kept's share is (Bound Offering's reserve share is only counted as spent: nothing was taken). Rolled by the
+	 * same pinned roll as every class resource chance. A REGAINED SPEND RETURNS NOTHING THROUGH CINDERS KEPT: it cost
+	 * nothing, so there is nothing left to return (ruled by the coordinating session on 2026-12-20; otherwise a refunded
+	 * spend would give back 130% at Cinders Kept's full points). No gameplay attribute and no base.
+	 */
+	static const TCHAR* FervourSpentRegainedChancePercentStat;
+
+	/**
+	 * The stat holding how many husks rise for each whole 10 Fervour spent: the Soul Collector's Spent Souls Rise, "Every
+	 * 10 fervour you spend creates a Risen minion". The Soul Collector tree's slice 8b (2026-12-20); 1 in its row. Read
+	 * by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as Unspent and Cinders
+	 * Kept are: a reserve is not a spend. A SPEND UNSPENT REGAINS STILL COUNTS: the Fervour was spent, and the husks
+	 * cost their reserves. EACH SPEND ON ITS OWN, THE REMAINDER DROPPED (ruled 2026-12-20, J5): 25 raises 2 and 9 none,
+	 * as the three "per 10 Fervour spent" rows count. Each husk is `UCataclysmDetonation::RaiseHuskAt`'s (owner answer
+	 * 3: reserves 3 Fervour, lasts `SpentSoulsRiseHuskSeconds`), stands within `SpentSoulsRiseWithinCm` of the player
+	 * (J6), and none rises when the pool has no room for its reserve. A HUSK'S OWN RESERVE NEVER RAISES ANOTHER: it is
+	 * noted as a spend only through Bound Offering's share and never as taken from the pool. No gameplay attribute and
+	 * no base.
+	 */
+	static const TCHAR* HusksPerTenFervourSpentStat;
+
+	/** How long a husk Spent Souls Rise raises lasts, in seconds: 8 (owner answer 3, 2026-12-19). */
+	static constexpr float SpentSoulsRiseHuskSeconds = 8.0f;
+
+	/** How far from the player a husk Spent Souls Rise raises stands, at most, in centimetres: 2 m (ruled J6). */
+	static constexpr float SpentSoulsRiseWithinCm = 200.0f;
+
+	/**
+	 * Raise `Count` of Spent Souls Rise's husks around the player, evenly spaced from a random first direction, each
+	 * 1.5 m out, or short of the first wall on the way there. Answers how many rose.
+	 */
+	int32 RaiseSpentSoulsHusks(int32 Count);
+
+	/**
+	 * The stat holding the Fervour Wearer of the Dead needs STRICTLY MORE THAN for a kill to lend its modifiers: "While
+	 * above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds". The Soul Collector
+	 * tree's slice 3 (2026-12-20). A character holding no row under it is not gated, so the number lives in the data and
+	 * not here. Read by `HoldsTheFervourToWearModifiers`. No gameplay attribute and no base.
+	 */
+	static const TCHAR* WearModifiersAboveFervourPointsStat;
+
+	/**
+	 * Whether a kill may lend Wearer of the Dead's modifiers now: no row under `WearModifiersAboveFervourPointsStat`, or
+	 * strictly more Fervour counted as held (`UCataclysmStatPipeline::FervourHeldCounted`, Chained Souls' share
+	 * included) than it states. THE GATE IS ON THE KILL: a modifier already worn lasts its 20 seconds whatever happens to
+	 * the Fervour afterwards (ruled 2026-12-20).
+	 */
+	bool HoldsTheFervourToWearModifiers() const;
+
 	/** How long after a spend its returned share arrives: Cinders Kept's "4 seconds later". */
 	static constexpr float FervourReturnedAfterSeconds = 4.0f;
 
@@ -5543,23 +5655,25 @@ public:
 	float FervourWaitingToReturn() const;
 
 	/**
-	 * The stat holding the seconds between two lethal blows that Fervour saves: Phylactery, "A blow that would kill
-	 * you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every
-	 * 60 seconds." The Death trees' slice C3c (2026-11-25). Above nought means the save is held. No gameplay attribute
-	 * and no base.
+	 * The stat holding Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While
+	 * at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your
+	 * maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. ITS
+	 * VALUE IS THE PERCENT TAKEN OFF THE THREE MAXIMA, 50, and above nought means it is held. Read by
+	 * `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`. It replaces the Death trees' slice C3c save
+	 * (`fervour_lethal_save_every_seconds`: spend all Fervour, at least 50, once every 60 seconds), deleted here. No
+	 * gameplay attribute and no base.
 	 */
-	static const TCHAR* FervourLethalSaveEverySecondsStat;
-
-	/** The least Fervour Phylactery's save needs held: "(at least 50)". */
-	static constexpr float FervourLethalSaveLeast = 50.0f;
+	static const TCHAR* PhylacteryStat;
 
 	/**
-	 * The stat holding how much sooner every Fervour threshold is reached: Generous Count, "Each Fervour threshold is
-	 * reached 1 Fervour sooner per point". The Death trees' slice C3d (2026-11-25). No gameplay attribute and no base.
-	 * READ WITH NO READING (`StatWithNoReading`), because it is asked while the conditions are filled; so the generator
-	 * refuses a condition or a scale on it, as it does for any stat not on its asker lists.
+	 * The stat holding how much less Fervour every Fervour threshold needs, in per cent of its figure: Generous Count,
+	 * "You require 10% less Fervour per point to reach each of your Fervour related thresholds". The Soul Collector
+	 * tree's slice 4 (2026-12-20), replacing the Death trees' slice C3d's flat `fervour_threshold_reduction`. Held from
+	 * 0 to 100. The four vow thresholds only, as C3d ruled. No gameplay attribute and no base. READ WITH NO READING
+	 * (`StatWithNoReading`), because it is asked while the conditions are filled; so the generator refuses a condition
+	 * or a scale on it, as it does for any stat not on its asker lists.
 	 */
-	static const TCHAR* FervourThresholdReductionStat;
+	static const TCHAR* FervourThresholdReductionPercentStat;
 
 	/**
 	 * The stat holding how much faster running cooldowns recover, in per cent: the fourth vow's clause, "while you hold
@@ -5572,33 +5686,85 @@ public:
 
 	/**
 	 * The stat holding the share, in per cent, of what this character's minions, gadgets and traps hold back that counts
-	 * as Fervour held: Chained Souls, "8% per point". The Death trees' slice C3e (2026-11-25). Read with no reading
+	 * as Fervour held: Chained Souls, "8% per point", and Full Lantern's 100 ("Fervour reserved counts as Fervour
+	 * held", the Soul Collector tree's slice 5). The Death trees' slice C3e (2026-11-25). Read with no reading
 	 * (`StatWithNoReading`), because it is asked while the conditions are filled. No attribute and no base.
 	 */
 	static const TCHAR* ReservedFervourCountsAsHeldPercentStat;
 
-	/** Chained Souls' share of `Reserved` Fervour held back, counted as held: nought without the node. */
+	/**
+	 * The share of `Reserved` Fervour held back that counts as held: `ReservedFervourCountsAsHeldPercentStat`, AT MOST
+	 * 100%, so Chained Souls beside Full Lantern counts the reserve once and not 148% of it (the Soul Collector tree's
+	 * slice 5, 2026-12-20). Nought without either node.
+	 */
 	float ReservedFervourCountedAsHeld(float Reserved) const;
+
+	/**
+	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
+	 * attributes when at maximum Fervour" (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20).
+	 * Flat, 10 from its one row. Read where the stat line is built (`UCataclysmPlayerClassStats::ApplyTo`), which adds
+	 * it to each attribute as a flat modifier when the bar is full by the `class_resource_at_maximum` test; the line is
+	 * built again when the bar becomes full or stops being full
+	 * (`ACataclysmPlayerCharacter::OnClassResourceChanged`). No attribute.
+	 */
+	static const TCHAR* AttributesAtFullFervourStat;
+
+	/**
+	 * Whether this character's Fervour bar is full by the test `class_resource_at_maximum` and the full-bar crossing in
+	 * `ACataclysmPlayerCharacter::OnClassResourceChanged` both make: held at least the maximum less what its minions,
+	 * gadgets and traps hold back, with a maximum above nought and something left to fill. False with no class resource
+	 * set. Read by Full Lantern where the stat line is built (the Soul Collector tree's slice 5, 2026-12-20).
+	 */
+	bool FervourBarIsFull() const;
 
 	/**
 	 * Which of the four Fervour thresholds are reached by a character holding `Held` Fervour with `PointsSpent` passive
 	 * points spent: one bit each, bit 0 the threshold at 20. A threshold is reached when it is OPEN (its points spent)
-	 * and `Held` reaches its figure less `FervourThresholdReductionStat`. -1 when `Held` or `PointsSpent` is unknown
+	 * and `Held` reaches its figure less `FervourThresholdReductionPercentStat`'s share of it. -1 when `Held` or `PointsSpent` is unknown
 	 * (negative). `CurrentConditions` asks it once a fill; public for tests.
 	 */
 	int32 FervourThresholdsReachedFor(float Held, int32 PointsSpent) const;
 
 	/**
 	 * The regeneration step's work for the Fervour thresholds: raise `FervourThresholdReachedEvent` for a threshold
-	 * reached since the last step (Tolling Count), and take `CooldownsRecoverFasterPercentStat`'s share of `StepSeconds` off every running cooldown (the fourth vow). Returns
+	 * reached since the last step, send Tolling Count's spirits (`SendFervourThresholdSpirits`), and take
+	 * `CooldownsRecoverFasterPercentStat`'s share of `StepSeconds` off every running cooldown (the fourth vow). Returns
 	 * the seconds taken off, nought when none. The Death trees' slice C3d.
 	 */
 	float FervourThresholdStep(float StepSeconds);
 
 	/**
+	 * The stat holding the percent of weapon damage each of Tolling Count's spirits deals: "Every second while you have
+	 * reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This
+	 * happens for each unique threshold." The Soul Collector tree's slice 4 (2026-12-20). Read with no skill's tags. No
+	 * attribute.
+	 */
+	static const TCHAR* FervourThresholdSpiritWeaponPercentStat;
+
+	/** How often each threshold held sends a spirit, in seconds: "every second". */
+	static constexpr float FervourThresholdSpiritEverySeconds = 1.0f;
+
+	/**
+	 * Tolling Count's spirits, for this regeneration step. EACH THRESHOLD REACHED KEEPS ITS OWN CLOCK, started when it is
+	 * reached: its first spirit goes `FervourThresholdSpiritEverySeconds` later, then one each period while it stays
+	 * reached, so two thresholds held send two a second. A threshold no longer reached stops its clock, and starts again
+	 * from the beginning when it is reached again. A threshold counts once it is reached, held at or past its figure, the
+	 * test every vow clause makes; the node's sentence says "reached" and not "above", which means strictly above in the
+	 * trees since slice 3. The coordinator's ruling in the Soul Collector tree's slice 4 (2026-12-20).
+	 *
+	 * Each spirit is the character's own hit on the nearest living enemy within `StrongestNearReachCm`, the reach
+	 * `strike_nearest_near` gives "the nearest enemy", for `FervourThresholdSpiritWeaponPercentStat` percent of weapon
+	 * damage, typed Death with no skill's tags, as Spirit Volley's spirits are. So its kill is the character's. A spirit
+	 * with no enemy that near strikes nothing. Returns how many spirits struck; nought without the stat.
+	 */
+	int32 SendFervourThresholdSpirits();
+
+	/**
 	 * Raise `FervourThresholdReachedEvent` for each Fervour threshold reached now and not at the last call, each at most
 	 * once every `FervourThresholdReachedEverySeconds`, and remember what is reached now. `FervourThresholdStep` calls it
-	 * every regeneration step; the first call records and raises nothing. Tolling Count, issue #2951. Returns how many
+	 * every regeneration step; the first call records and raises nothing. Built for Tolling Count's old blast, issue
+	 * #2951; since the Soul Collector tree's slice 4 (2026-12-20) Tolling Count sends spirits instead
+	 * (`SendFervourThresholdSpirits`) and no row hangs on this event, which is kept for one that may. Returns how many
 	 * it raised.
 	 */
 	int32 RaiseFervourThresholdsReached();
@@ -5609,20 +5775,6 @@ public:
 	 * conditions themselves are being filled, which could not ask them without asking itself. Nought with no line.
 	 */
 	float StatWithNoReading(FName Stat) const;
-
-	/**
-	 * Whether a lethal blow is saved by spending Fervour now: the stat is held, its seconds have passed since the last
-	 * such save, and at least `FervourLethalSaveLeast` is held.
-	 */
-	bool MaySaveLethalBlowWithFervour() const;
-
-	/**
-	 * Take every Fervour held for Phylactery's save and start its wait, when `MaySaveLethalBlowWithFervour`; returns
-	 * what was taken, nought when nothing was. RAISES NOTHING: the caller sets health and then calls
-	 * `NoteFervourSpent`, so a row healing on the spend heals on top of the health the save leaves rather than being
-	 * written over by it. `UCataclysmVitalAttributeSet` is the caller.
-	 */
-	float TakeFervourForLethalSave();
 
 	/**
 	 * Whether the decay after the last kill is still held off: true until the time the last kill's grace ran to, and
@@ -5638,6 +5790,16 @@ public:
 	float KillChainSecondsHeld() const;
 
 	/**
+	 * The own-stack keys of the passive rows whose stacks Unbroken Chain lengthens: the rows marked `kill_chain_seconds`
+	 * in their Stack Seconds From column, handed over wholesale by the equipment refresh beside the pool actions. A stack
+	 * granted on a kill under one of these lasts `KillChainSecondsHeld` longer; any other stack keeps its window. The
+	 * Soul Collector tree's slice 5 (2026-12-20), ruled B. Before it every passive row's kill stack was lengthened,
+	 * Trophy of the Strong's included.
+	 */
+	void SetKillChainStackKeys(const TArray<FName>& Keys) { KillChainStackKeys = TSet<FName>(Keys); }
+	const TSet<FName>& GetKillChainStackKeys() const { return KillChainStackKeys; }
+
+	/**
 	 * Record that a gain could not fit `Overflow` Fervour above the full bar: one overflow stack for each whole Fervour,
 	 * and the shared window restarted at `WindowSeconds`. The fraction is lost. Overflow, the Death trees' slice C6c
 	 * (2026-11-25), as ruled. Called by `UCataclysmFervour::RaisePool`.
@@ -5647,20 +5809,6 @@ public:
 	/** The overflow stacks held now, 0 once their window has run out. See `NoteFervourOverflow`. */
 	int32 FervourOverflowStacksHeld() const;
 
-	/**
-	 * The grace the last kill set, in seconds: the full length of the hold it began. -1 for a character that has never
-	 * killed. Recorded by `NoteOwnKill`. The Death trees' slice C4b1 (2026-11-25), for Kindred Fires and Borrowed Time,
-	 * whose "full length" it is, as ruled.
-	 */
-	float LastKillGraceSeconds() const { return LastKillDecayGraceSeconds; }
-
-	/**
-	 * Lengthen a hold that is still running by `Seconds`, never past now plus `FullLengthSeconds` and never shortening
-	 * it: Borrowed Time, "the time before your Fervour begins to decay is extended by 1 second for every 3 points, never
-	 * past its full length". A hold that has ended, or never began, is not extended, as ruled: once decay has begun
-	 * there is no time before it left to lengthen. The Death trees' slice C4b1 (2026-11-25).
-	 */
-	void ExtendKillDecayHold(float Seconds, float FullLengthSeconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -5691,15 +5839,6 @@ public:
 
 	/** How much Frenzy's drain must take for one `frenzy_drained`: 10, Frenetic's sentence. */
 	static constexpr float FrenzyDrainedPerEvent = 10.0f;
-
-	/**
-	 * A stat as if asked against a creature of rarity rung `RarityStep` (0 common, 1 Elite ...) with no creature in
-	 * hand, so a row under `target_rarity_is` or `target_rarity_at_least` can be judged. The Death trees' slice C4b1
-	 * (2026-11-25): before any kill, the full length of the decay hold is a common kill's grace, as ruled, and the grace
-	 * rows are written against the slain creature's rung. Everything else is read as `StatForSkill` reads it with no
-	 * tags and no target. `Fallback` when the stat has no line.
-	 */
-	float StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const;
 
 	/**
 	 * One enemy in this character's Siphon (the Death trees' slice C2, 2026-11-25): when it entered, and when it was
@@ -6857,6 +6996,22 @@ public:
 	}
 
 	/**
+	 * Adds what one damage over time tick took from this character's health. Written by
+	 * `UCataclysmCombatEvents::NoteBlow` for every tick that reached health; read by a minion's MINION DIED line. The
+	 * coordinating session, 2026-12-20: the owner's log left ticks on a minion out, so no total could be read.
+	 */
+	void NoteHealthLostToDamageOverTime(float Health)
+	{
+		HealthLostToDamageOverTime += FMath::Max(0.0f, Health);
+	}
+
+	/** What damage over time has taken from this character's health since it was made. */
+	float GetHealthLostToDamageOverTime() const
+	{
+		return HealthLostToDamageOverTime;
+	}
+
+	/**
 	 * Runs one tick, now, of every running effect that grants this tag. FOR
 	 * TESTS. Issue #41, slice 4.
 	 *
@@ -7462,6 +7617,9 @@ protected:
 	 */
 	TMap<FName, FCataclysmStatInputs> StatInputs;
 
+	/** `GetMinionFiguresCount`. One at the start, so a minion whose last read saw none (nought) reads at its first step. */
+	uint32 MinionFiguresCount = 1;
+
 	/**
 	 * A maximum's attribute, plus what the refresh could not fold into it.
 	 * Issue #1515.
@@ -7753,6 +7911,9 @@ protected:
 	/** Nothing Wasted's store. Issue #1515. */
 	float StoredMitigatedDamage = 0.0f;
 
+	/** Flesh Oath's record: when each hit was taken, in world seconds, and what was removed from it. 2026-12-21. */
+	TArray<TPair<double, float>> MitigatedFromHits;
+
 	/** Spiteful Guard's store of blocked damage. V2b, 2026-11-25. */
 	float StoredBlockedDamage = 0.0f;
 
@@ -7773,6 +7934,9 @@ protected:
 
 	/** Braced Guard's store of blocked damage for the next attack. See `StoreBlockedDamageForNextAttack`. Slice WS4b. */
 	float BlockedDamageForNextAttack = 0.0f;
+
+	/** The hits Braced Guard's store is still to be paid over. See `BlockedDamageHitsLeftNow`. WAR-SHD-P-2. */
+	int32 BlockedDamageHitsLeft = 0;
 	float TitanfallUnkillableUntilSeconds = -1.0f;
 	float TitanfallReadyAtSeconds = 0.0f;
 	bool bTitanfallHasFired = false;
@@ -7818,6 +7982,9 @@ protected:
 
 	/** See `SetAttackBeganAtFullFervour`. The War trees' slice E1 (2026-11-27). */
 	bool bAttackBeganAtFullFervour = false;
+
+	/** See `SetAttacksFirstHitPending`. Seismic Slam, 2026-12-18. */
+	bool bAttacksFirstHitPending = false;
 
 	/** Whether the hit taken being announced was blocked: 1, 0, or -1 with none. Held by `NoteHitTaken`. War trees E2. */
 	int32 HitTakenBlockedNow = -1;
@@ -7874,6 +8041,9 @@ protected:
 	/** The same for `evasion_before_removal` (Calculated Risk) and `trap_kinds_active` (Hair Wire Expertise). Window 2. */
 	bool bSomeRowAsksEvasionBeforeRemoval = false;
 	bool bSomeRowAsksTrapKindsActive = false;
+
+	/** The same for `energy_shield_before_removal` (For the Horde, the owner's Ritualist tree edit of 2026-12-20). */
+	bool bSomeRowAsksEnergyShieldBeforeRemoval = false;
 
 	/** When and how much of the class resource was spent, pruned past 5 seconds. Hot Deploy (window 2). */
 	TArray<TPair<float, float>> RecentFervourSpent;
@@ -8198,16 +8368,6 @@ protected:
 	float LastHealthCostAtSeconds = -1.0f;
 
 	/**
-	 * When this character last took damage of a Cataclysm type other than
-	 * its own, in world seconds. Issue #975.
-	 *
-	 * NEGATIVE MEANS NEVER, told apart from world time zero for the reason
-	 * the two timestamps above it are. Not replicated and not saved: it is
-	 * worth a few seconds and the next hit rebuilds it.
-	 */
-	float LastForeignDamageAtSeconds = -1.0f;
-
-	/**
 	 * When this character last used a skill carrying `Keyword.Charge`, in world
 	 * seconds. Issue #1826.
 	 *
@@ -8260,9 +8420,6 @@ protected:
 	/** What Frenzy's drain has taken toward the next `frenzy_drained`. The War trees' engine slice E2. */
 	float FrenzyDrainedTowardAnEvent = 0.0f;
 
-	/** When Phylactery's save may next be made, in world seconds. Negative means now. */
-	float FervourLethalSaveNextAllowedSeconds = -1.0f;
-
 	/**
 	 * The thresholds reached at the last `FervourThresholdStep`, as `FCataclysmStatConditions::FervourThresholdsReached`
 	 * gives them, so the step can tell which were reached since. Negative until the first step, which records and
@@ -8274,13 +8431,16 @@ protected:
 	TArray<float> FervourThresholdRaisedAtSeconds;
 
 	/**
+	 * When each threshold's next Tolling Count spirit is due, in world seconds; negative while the threshold is not
+	 * reached. `SendFervourThresholdSpirits`. The Soul Collector tree's slice 4 (2026-12-20).
+	 */
+	TArray<float> FervourThresholdSpiritDueAtSeconds;
+
+	/**
 	 * Until when, in world seconds, the decay after the last kill is held off. Negative means never held, which is a
 	 * character that has never killed. See `NoteOwnKill`.
 	 */
 	float KillDecayHeldUntilSeconds = -1.0f;
-
-	/** The grace the last kill set, in seconds; -1 before any kill. See `LastKillGraceSeconds`. */
-	float LastKillDecayGraceSeconds = -1.0f;
 
 	/** How many kill payments are open. See `BeginKillPayment`. */
 	int32 KillPaymentsOpen = 0;
@@ -8421,8 +8581,8 @@ protected:
 	float LastEvadeAtSeconds = -1.0f;
 
 	/**
-	 * When this character was last hit, in world seconds. Issue #1815.
-	 * Negative means never, as above.
+	 * When this character was last hit, in world seconds: a blow evaded or landed, never a damage-over-time tick or an
+	 * aura's pulse (since 2026-12-21, the owner's "yes, ignore dot"). Issue #1815. Negative means never, as above.
 	 */
 	float LastHitTakenAtSeconds = -1.0f;
 
@@ -8463,8 +8623,7 @@ protected:
 	/**
 	 * When this character last attacked, in world seconds. Issue #41, slice 2.
 	 *
-	 * ITS OWN ATTACK, not a blow it took, which `LastForeignDamageAtSeconds`
-	 * above covers. Negative means it has not attacked since it spawned.
+	 * ITS OWN ATTACK, not a blow it took. Negative means it has not attacked since it spawned.
 	 */
 	float LastOwnAttackAtSeconds = -1.0f;
 
@@ -8566,12 +8725,6 @@ protected:
 	 * is still happening; the only question is when the next may come.
 	 */
 	float NovaNextAllowedSeconds = -1.0f;
-
-	/** When Press-Ganged may next replace a minion that died. -1 is never yet. */
-	float MinionDeathReplacementNextAllowedSeconds = -1.0f;
-
-	/** When Rekindled may next replace a minion that exploded. -1 is never yet. */
-	float MinionExplosionReplacementNextAllowedSeconds = -1.0f;
 
 	/** When Rekindled may next keep a minion whose time ran out (the rework of 2026-11-24). -1 is never yet. */
 	float MinionLifetimeRenewalNextAllowedSeconds = -1.0f;
@@ -8721,8 +8874,14 @@ protected:
 	/** What The Ferryman's rows recorded for the kill in hand. See `TakePendingSlainBurstSharePercent`. */
 	float PendingSlainBurstSharePercent = 0.0f;
 
+	/** Whether a row that recorded that burst lays a Bleed and a Poison with it: Relentless. Taken with the share. */
+	bool bPendingSlainBurstLaysBleedAndPoison = false;
+
 	/** Whether the kill whose rows are acting was made by a hit. See `SetActingOnAKillByAHit`. */
 	bool bActingOnAKillByAHit = false;
+
+	/** Whether it was made by a tick of a Bleed or a Poison. See `SetActingOnAKillByBleedOrPoison`. */
+	bool bActingOnAKillByBleedOrPoison = false;
 
 	/** When this character last stood near each killer's kill, in world seconds. See `NoteNearKillBy`. */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> NearKillBy;
@@ -8736,7 +8895,7 @@ protected:
 	/** Set only while `ExecuteIfLeftBelow` kills this character. See `IsBeingExecuted`. */
 	bool bBeingExecuted = false;
 
-	/** When the Chain Execution charge runs out, in world seconds; -1 for none. See `HoldsNextHitCritical`. */
+	/** When the next-hit critical strike charge runs out, in world seconds; -1 for none. See `HoldsNextHitCritical`. */
 	float NextHitCriticalUntilSeconds = -1.0f;
 
 	/** How many critical strikes that charge holds: 1, or 2 after a doubled evasion. See `SpendNextHitCritical`. */
@@ -8900,4 +9059,7 @@ protected:
 
 	/** See `RecordLastBlow`. Not replicated, for the reason the record above gives. */
 	FCataclysmLastBlow LastBlow;
+
+	/** See `NoteHealthLostToDamageOverTime`. Not replicated, as `LastBlow` is not. */
+	float HealthLostToDamageOverTime = 0.0f;
 };

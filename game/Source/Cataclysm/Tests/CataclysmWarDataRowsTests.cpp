@@ -102,8 +102,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsThresholdsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Bloodthirst, "+1% life leech on all melee attacks for every 3 points": two rows, from 3 and from 6, each paid once,
- * so 1 at 3 points and 2 at 8. Pain is Power's "At 5 points: This bonus also applies to retaliation damage": nothing at
+ * Bloodthirst, "+0.25% life leech on all melee attacks per point": one row paid every point, so 0.25 at 1 point and 2
+ * at its 8 -- the 2 its two rows from 3 and from 6 gave until the "every point pays" batch (2026-12-20), which also
+ * made its first point pay. Pain is Power's "At 5 points: This bonus also applies to retaliation damage": nothing at
  * 4, every point from 5. Aura of Pain's "Enemies within 3 meters": 3 metres at one point and at eight. Iron
  * Constitution's "At 5 points: Gain HP equal to 10% of your Armor value" and Walking Fortress's "At 6 points": nothing
  * below, one armour-scaled or health-scaled row from. THE CONTROLS are each node's per-point row, which grows with the
@@ -121,17 +122,15 @@ bool FCataclysmWarDataRowsThresholdsTest::RunTest(const FString&)
 
 	// BLOODTHIRST.
 	const TCHAR* Bloodthirst = TEXT("Berserker_trunk_002");
-	TestEqual(TEXT("Bloodthirst at 2 points grants no life leech"),
-			  OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 2), TEXT("life_leech"), ECataclysmStatBucket::Flat).Num(), 0);
-	TestEqual(TEXT("Bloodthirst at 3 points grants 1% life leech"),
+	TestEqual(TEXT("Bloodthirst at 1 point grants 0.25% life leech"),
+			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 1), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
+			  0.25f, 0.001f);
+	TestEqual(TEXT("Bloodthirst at 3 points grants 0.75%"),
 			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 3), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
-			  1.0f, 0.001f);
-	TestEqual(TEXT("Bloodthirst at 5 points still grants 1%"),
-			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 5), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
-			  1.0f, 0.001f);
+			  0.75f, 0.001f);
 	const TArray<FCataclysmStatModifier> AtEight =
 		OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 8), TEXT("life_leech"), ECataclysmStatBucket::Flat);
-	TestEqual(TEXT("Bloodthirst at 8 points grants 2%, not the 2.4 a 0.3 a point would"), Summed(AtEight), 2.0f, 0.001f);
+	TestEqual(TEXT("Bloodthirst at 8 points grants 2%, what its two steps gave"), Summed(AtEight), 2.0f, 0.001f);
 	const FGameplayTag Melee = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
 	for (const FCataclysmStatModifier& Each : AtEight)
 	{
@@ -262,7 +261,9 @@ bool FCataclysmWarDataRowsScalesTest::RunTest(const FString&)
 			   ECataclysmStatBucket::Flat);
 	if (TestEqual(TEXT("Meat Shield: one maximum Fervour row"), MeatShield.Num(), 1))
 	{
-		TestEqual(TEXT("3 maximum Fervour"), MeatShield[0].Value, 3.0f, 0.001f);
+		// 0.25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): "+0.25 maximum Fervour per point for each 1,000
+		// Maximum HP". It was 3 a point, which the old sentence gave at all 12 points.
+		TestEqual(TEXT("0.25 maximum Fervour a point"), MeatShield[0].Value, 0.25f, 0.001f);
 		TestTrue(TEXT("for every point of maximum health"),
 				 MeatShield[0].Scale == ECataclysmStatScale::PerPointOfMaximumHealth);
 		TestEqual(TEXT("in steps of 1,000"), MeatShield[0].ScaleStep, 1000.0f, 0.001f);
@@ -302,10 +303,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsOathsTest,
 
 /**
  * The Bulwark's Second Oath: Iron Aegis, "Your Block Chance is doubled while you have not attacked in the last 3
- * seconds", is option 1; Titan's Blood, "Your HP regeneration is doubled", option 2. Each grants its own row and not the
- * other's. THE CONTROLS are the Oath with nothing chosen and with Thornwall, option 3, whose one row is a stack placed
- * on an attacker (since the War vow options' third slice, V3a, 2026-11-25), not a stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): damage reduction for every 1% of life leech while
- * above 50% Fervour, which Warlord (option 1) does not grant.
+ * seconds", is option 1; Titan's Blood, "For every 10 seconds in continuous combat, you have 10% more Maximum HP, up to
+ * 50% more" since the owner's Bulwark tree edit of 2026-12-21 ("Your HP regeneration is doubled" until then), option 2.
+ * Each grants its own row and not the other's. THE CONTROLS are the Oath with nothing chosen and with Thornwall, option
+ * 3, whose one row is a stack placed on an attacker (since the War vow options' third slice, V3a, 2026-11-25), not a
+ * stat: neither grants either. And the Berserker's First Oath, Vital Strikes (option 3): damage reduction for every 1%
+ * of life leech while above 50% Fervour, which Warlord (option 1) does not grant.
  */
 bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 {
@@ -323,8 +326,9 @@ bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 		const TMap<FName, TArray<FCataclysmStatModifier>> Granted = GrantedBy(Nodes, Effects, SecondOath, 1, Option);
 		TestEqual(*FString::Printf(TEXT("the Bulwark's Second Oath, option %d: no block chance (a control)"), Option),
 				  OnStat(Granted, TEXT("block_chance"), ECataclysmStatBucket::More).Num(), 0);
-		TestEqual(*FString::Printf(TEXT("the Bulwark's Second Oath, option %d: no regeneration (a control)"), Option),
-				  OnStat(Granted, TEXT("health_regen"), ECataclysmStatBucket::More).Num(), 0);
+		TestEqual(*FString::Printf(TEXT("the Bulwark's Second Oath, option %d: no more maximum health (a control)"),
+								   Option),
+				  OnStat(Granted, TEXT("max_health"), ECataclysmStatBucket::More).Num(), 0);
 	}
 
 	const TMap<FName, TArray<FCataclysmStatModifier>> IronAegis = GrantedBy(Nodes, Effects, SecondOath, 1, 1);
@@ -336,12 +340,20 @@ bool FCataclysmWarDataRowsOathsTest::RunTest(const FString&)
 				 Doubled[0].Condition == ECataclysmStatCondition::NotAttackedForSeconds);
 		TestEqual(TEXT("in the last 3 seconds"), Doubled[0].ConditionValue, 3.0f, 0.001f);
 	}
-	TestEqual(TEXT("Iron Aegis grants no regeneration"),
-			  OnStat(IronAegis, TEXT("health_regen"), ECataclysmStatBucket::More).Num(), 0);
+	TestEqual(TEXT("Iron Aegis grants no more maximum health"),
+			  OnStat(IronAegis, TEXT("max_health"), ECataclysmStatBucket::More).Num(), 0);
 
 	const TMap<FName, TArray<FCataclysmStatModifier>> TitansBlood = GrantedBy(Nodes, Effects, SecondOath, 1, 2);
-	TestEqual(TEXT("Titan's Blood: 100% more regeneration"),
-			  Summed(OnStat(TitansBlood, TEXT("health_regen"), ECataclysmStatBucket::More)), 100.0f, 0.001f);
+	const TArray<FCataclysmStatModifier> Grows = OnStat(TitansBlood, TEXT("max_health"), ECataclysmStatBucket::More);
+	if (TestEqual(TEXT("Titan's Blood: one More maximum health row"), Grows.Num(), 1))
+	{
+		TestEqual(TEXT("10% more a step"), Grows[0].Value, 10.0f, 0.001f);
+		TestTrue(TEXT("a step for seconds in combat"), Grows[0].Scale == ECataclysmStatScale::PerSecondInCombat);
+		TestEqual(TEXT("every 10 seconds"), Grows[0].ScaleStep, 10.0f, 0.001f);
+		TestEqual(TEXT("up to 5 steps, 50% more"), Grows[0].ScaleMaxSteps, 5);
+	}
+	TestEqual(TEXT("Titan's Blood: no regeneration any more"),
+			  OnStat(TitansBlood, TEXT("health_regen"), ECataclysmStatBucket::More).Num(), 0);
 	TestEqual(TEXT("Titan's Blood grants no block chance"),
 			  OnStat(TitansBlood, TEXT("block_chance"), ECataclysmStatBucket::More).Num(), 0);
 

@@ -30,7 +30,7 @@
  * A Boss fight fills the bar without kills (the Death trees' slice C4d2, 2026-11-25): the Shadow's Patient Blade, a kill's
  * Fervour for a tick of your damage over time on a Boss once every 2 seconds, and Death by Inches, every 10th hit you
  * land on one Boss counted as a kill of it. Two tests give rows by hand; two go through a real player's hit handler, on
- * the scene `Cataclysm.Swarm.` builds; one reads the real rows.
+ * a scene of a real player on a real player state; one reads the real rows.
  */
 
 namespace CataclysmBossFervourTest
@@ -99,7 +99,7 @@ namespace CataclysmBossFervourTest
 		return System->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
 	}
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one, with an empty Fervour pool of 100. */
+	/** A real player on a real player state, with an empty Fervour pool of 100. */
 	struct FBossScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;

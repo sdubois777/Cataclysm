@@ -22,13 +22,13 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * Press-Ganged and Rekindled for a Wand Ritualist, the demonic tree rework of 2026-11-24. The owner answered that day:
- * "Press-Ganged, Rekindled and the new The Swarm work for a Wand Ritualist (Dominion stays Staff-only)".
+ * Rekindled for a Wand Ritualist, the demonic tree rework of 2026-11-24. The owner answered that day that
+ * Press-Ganged, Rekindled and The Swarm work for a Wand Ritualist, and that Dominion stayed Staff-only. The owner's
+ * Ritualist tree edit of 2026-12-20 removed Press-Ganged and The Swarm, whose Wand tests were here, and made Dominion
+ * a rule for any weapon.
  *
  * A WAND HOLDS NO SUMMON SKILL, so its only minions are the imps that rise from cursed deaths, and every commander here
- * holds none. Press-Ganged ("When one of your minions dies, a new minion is summoned where it died at no cost, no more
- * than once every 10 seconds") replaced nothing for such a commander until now; Rekindled is the keystone's new
- * sentence ("When one of your minions reaches the end of its time, it stays for that long again, no more than once
+ * holds none. Rekindled is the keystone's sentence ("When one of your minions reaches the end of its time, it stays for that long again, no more than once
  * every 5 seconds"), read by `ACataclysmMinion::LifeSpanExpired`.
  *
  * THE ROWS ARE GRANTED BY HAND. Every death goes by the route the game takes: the minion's health set to zero.
@@ -136,76 +136,6 @@ namespace CataclysmWandMinionKeystoneTest
 
 // EVERY TEST OPENS THE NAMESPACE INSIDE ITS OWN BODY, because this module is built as a unity blob and a
 // `using namespace` at file scope reaches the other files concatenated with this one.
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPressGangedWandTest,
-	"Cataclysm.PressGangedWand.ARisenImpLostWithNoSummonSkillHeldIsReplacedBySummonImpsKind",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * THE CONTROL FIRST: a commander holding no summon skill and not Press-Ganged loses a risen imp, and nothing replaces
- * it. Then Press-Ganged is taken: the next lost imp is replaced where it died by one of Summon Imp's kind, holding
- * Summon Imp's reserve, and a third lost at once is not, because the keystone's ten seconds have not passed.
- */
-bool FCataclysmPressGangedWandTest::RunTest(const FString&)
-{
-	using namespace CataclysmWandMinionKeystoneTest;
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FWandKeystoneScopedCommander Ritualist(World);
-	ACataclysmMinion* Unkept = Ritualist.RaiseImp(3.0f);
-	if (!TestNotNull(TEXT("set-up: a risen imp"), Unkept)
-		|| !TestFalse(TEXT("set-up: it is no summon skill's"), Unkept->SummonedBy.IsValid()))
-	{
-		return false;
-	}
-	Kill(Unkept);
-	if (!TestTrue(TEXT("set-up: it is recorded as dead"), UCataclysmSkillEffects::IsDead(Unkept))
-		|| !TestEqual(TEXT("control: without Press-Ganged nothing replaces it"), Ritualist.Imps().Num(), 0))
-	{
-		return false;
-	}
-
-	Ritualist.Hold(UCataclysmSummonSkill::ReplacedOnDeathStat, 10.0f);
-	ACataclysmMinion* Lost = Ritualist.RaiseImp(6.0f);
-	ACataclysmMinion* AlsoLost = Ritualist.RaiseImp(12.0f);
-	if (!TestNotNull(TEXT("set-up: a second risen imp"), Lost)
-		|| !TestNotNull(TEXT("set-up: and a third"), AlsoLost))
-	{
-		return false;
-	}
-	const FVector DiedAt = Lost->GetActorLocation();
-	Kill(Lost);
-
-	TArray<ACataclysmMinion*> Standing = Ritualist.Imps();
-	ACataclysmMinion* Replacement = nullptr;
-	for (ACataclysmMinion* Imp : Standing)
-	{
-		if (Imp != AlsoLost)
-		{
-			Replacement = Imp;
-		}
-	}
-	if (!TestEqual(TEXT("with Press-Ganged the lost imp is replaced: two stand"), Standing.Num(), 2)
-		|| !TestNotNull(TEXT("and the new one is found"), Replacement))
-	{
-		return false;
-	}
-	TestEqual(TEXT("it stands where the lost one died"),
-			  static_cast<float>(FVector::Dist2D(Replacement->GetActorLocation(), DiedAt)), 0.0f, 1.0f);
-	TestEqual(TEXT("it is Summon Imp's kind"), Replacement->TypeName, FString(TEXT("Imp")));
-	TestEqual(TEXT("and the two hold Summon Imp's reserve each"), UCataclysmCommand::ReservedFervourOf(Ritualist.Actor),
-			  2.0f * ImpReserve, 0.01f);
-
-	Kill(AlsoLost);
-	TestEqual(TEXT("a loss within the ten seconds is not replaced"), Ritualist.Imps().Num(), 1);
-	return true;
-}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRekindledKeepsTest,
 	"Cataclysm.Rekindled.AnImpWhoseTimeRunsOutStaysForItsLifetimeAgainOnceInFiveSeconds",

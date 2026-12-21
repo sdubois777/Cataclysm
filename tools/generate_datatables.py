@@ -240,6 +240,14 @@ SHAPE_RIDERS = {
                         "Absent or 0 means it burns only the caster's enemies, "
                         "which is what every player skill wants. The Hellhound's "
                         "fire trail is the only thing that sets it",
+    # MOLTEN CLEAVE'S LINE OF SLAG, 2026-12-18. Its sentence is "The arc drags a
+    # line of molten slag across the ground behind it", and the skill left a
+    # round patch at the caster's feet; the coordinating session ruled that the
+    # description wins.
+    "GroundAcrossArc": "1 if a Strike lays its burning ground as a line from one "
+                       "end of its arc to the other, at its reach, GroundRadius "
+                       "either side of the line, rather than a patch at the "
+                       "caster's feet. Molten Cleave's",
     "StunSeconds": "how long the target is stunned, if the skill stuns. The "
                    "anti-stun-lock rule in section VI still applies: it is the "
                    "duration, not a promise that a stun lands",
@@ -6552,9 +6560,9 @@ def empire_tree_effects(_book=None) -> list[dict]:
 #: The value is (lowest, highest, what the number means), or `None` for a
 #: condition that compares nothing and therefore takes no value at all.
 #:
-#: A CONDITION WITH NO NUMBER IS A REAL SHAPE, since issue #962. Four of these
-#: compare a reading against a threshold; `while_bleeding` names a kind of effect
-#: and the kind is in the name. There is no column that could hold it -- the
+#: A CONDITION WITH NO NUMBER IS A REAL SHAPE, since issue #962. Some of these
+#: compare a reading against a threshold; `while_under_damage_over_time` names a
+#: kind of effect and the kind is in the name. There is no column that could hold it -- the
 #: value column is a float and a tag name is not a number -- so the name carries
 #: it, and a value typed beside it is refused rather than quietly ignored. A
 #: range of (0, 0) would have accepted a stray zero and read as a threshold of
@@ -6641,10 +6649,10 @@ CONDITIONS = {
     # column than a deliberate window.
     "seconds_after_health_cost": (0.0, 60.0, "a number of seconds"),
 
-    # "for 5 seconds after you take damage of a Cataclysm type other than
-    # Demonic" is `seconds_after_foreign_damage` with 5. Same units and
-    # same bound as the window above; a different event opens it.
-    "seconds_after_foreign_damage": (0.0, 60.0, "a number of seconds"),
+    # `seconds_after_foreign_damage` ("for 5 seconds after you take damage of
+    # a Cataclysm type other than Demonic") was removed on 2026-12-21, by the
+    # "every point pays" batch's section C: no row named it, and the engine's
+    # foreign-damage timer went with it.
 
     # "After using a charge skill gain 20%-40% increased attack speed for 4
     # seconds" is `seconds_after_charge_skill` with 4. Issue #1826.
@@ -6669,12 +6677,8 @@ CONDITIONS = {
     "seconds_after_basic_attack": (0.0, 60.0, "a number of seconds"),
 
     # "Blocking an attack grants 10%-20% increased damage for 3 seconds" is
-    # `seconds_after_block` with 3. Issue #1826.
-    #
-    # NOT THE SAME QUESTION AS `seconds_after_foreign_damage`, though both open
-    # on a blow the character took. That one asks about the Cataclysm type and
-    # ignores whether it was blocked; this asks whether it was blocked and
-    # ignores the type.
+    # `seconds_after_block` with 3. Issue #1826. It asks whether the blow was
+    # blocked and ignores its type.
     "seconds_after_block": (0.0, 60.0, "a number of seconds"),
 
     # "Summoning a minion grants you 5%-10% increased damage for 5 seconds" is
@@ -6698,9 +6702,7 @@ CONDITIONS = {
     #
     # THE ONLY ONE OF THESE THAT OVERLAPS ITS NEIGHBOURS. A blocked hit and an
     # evaded hit are both hits, so this opens together with `seconds_after_block`
-    # and `seconds_after_dodge` rather than instead of them. It is also not the
-    # same question as `seconds_after_foreign_damage`, which asks about the
-    # Cataclysm type and is reached only when something actually got through.
+    # and `seconds_after_dodge` rather than instead of them.
     "seconds_after_hit_taken": (0.0, 60.0, "a number of seconds"),
     # AND "If you take two hits within 1 second" is `two_hits_taken_within_seconds` with a value of 1: the last two landed
     # hits taken, not ticks, came that close together. Counter Stance, the War trees' engine slice E2 (2026-11-27).
@@ -6775,19 +6777,9 @@ CONDITIONS = {
     # this threshold and correctly gets nothing.
     "skill_health_cost_above": (0.0, 100.0, "a percentage of maximum health"),
 
-    # "While you are Bleeding" is `while_bleeding`, and it takes no value.
-    # Issue #962. Thirst for Pain is the node.
-    #
-    # THE FIRST CONDITION THAT ASKS WHAT THE CHARACTER IS CARRYING rather than
-    # where one of its own numbers stands, and the first that compares nothing.
-    # `UCataclysmDebuffs::IsBleeding` is what answers it.
-    #
-    # ONE NAME PER KIND OF EFFECT, rather than one name and a column saying
-    # which. The same argument the three stack scales below make: a further
-    # column here is a row struct change, so a build has to happen before the
-    # DataTable asset can be regenerated. This one could not use a column
-    # anyway, because the value column holds a number.
-    "while_bleeding": None,
+    # `while_bleeding` ("While you are Bleeding", Thirst for Pain until the
+    # Demonic tree rework of 2026-11-24) was removed on 2026-12-21, by the
+    # "every point pays" batch's section C: no row named it.
 
     # "While your Fervour is at maximum" is `class_resource_at_maximum`, and it
     # takes no value either. Issue #1026. Communion of Pain is the node.
@@ -6932,7 +6924,7 @@ CONDITIONS = {
 
     # "Gain 50%-100% increased damage while under the effect of a DoT" is
     # `while_under_damage_over_time`, and it takes no value. Ruled 2026-10-07.
-    # The parent of the tag `while_bleeding` asks for: any effect that
+    # Any tag under `Keyword.DoT`: any effect that
     # `UCataclysmSkillEffects::ApplyDamageOverTime` laid on the character,
     # whoever laid it, the character itself included. It asks only the
     # wearer's own state, so every asker can judge it.
@@ -6993,8 +6985,7 @@ CONDITIONS = {
     # "While you have not attacked in the last 3 seconds" is
     # `not_attacked_for_seconds` with 3, also AT LEAST. Issue #41, slice 2.
     #
-    # THE CHARACTER'S OWN ATTACK, not a blow it took, which
-    # `seconds_after_foreign_damage` above covers. Every attack a character
+    # THE CHARACTER'S OWN ATTACK, not a blow it took. Every attack a character
     # makes resets it, creatures and minions included, so the reading means
     # the same thing on both sides of a fight.
     "not_attacked_for_seconds": (0.0, 60.0, "a number of seconds"),
@@ -7415,6 +7406,15 @@ CONDITIONS = {
     # else. IT TAKES NO VALUE. Read by `CurrentConditions` from that mark, so
     # not one of `CONDITIONS_OF_A_HIT_DEALT`.
     "killing_blow_was_a_hit": None,
+    # "Enemies that die from your bleed or poisons" is
+    # `killing_blow_was_bleed_or_poison`: the Shadow's Relentless, the Shadow
+    # tree's slice S6 (2026-12-20). True while the player's kill handler acts on
+    # an own kill made by a tick of a Bleed or a Poison
+    # (`UCataclysmAbilitySystemComponent::KilledByBleedOrPoison`), and nowhere
+    # else. A condition and not a Required Tag, because a kill row's tags are
+    # matched against the killing skill's and a tick's ailment is not among
+    # them. IT TAKES NO VALUE, and is read as the one above is.
+    "killing_blow_was_bleed_or_poison": None,
     # "Enemies within 3 metres of an enemy you kill ... for 3 seconds" is
     # `target_near_your_kill_within_seconds`: the Soul Collector's Grim Wake,
     # the Death trees' slice C4c2 (2026-11-25), as ruled. A record kept on the
@@ -7480,17 +7480,12 @@ CONDITIONS = {
     # Strong's "While an Elite or stronger creature is within 15 metres" and
     # Reaper's Due's "while a Boss is within 15 metres" are
     # `enemy_of_rarity_in_reach`, the value the rung, the radius the row's Reach
-    # Metres. Hunting Ground's "While no enemy is within 20 metres" is
-    # `no_enemy_in_reach`, which names a state; its radius is the Reach Metres.
+    # Metres. `no_enemy_in_reach` (Hunting Ground's "While no enemy is within
+    # 20 metres") and `kill_chain_within_seconds` (Soul Tide's "Kills within 2
+    # seconds of each other") were removed on 2026-12-21, by the "every point
+    # pays" batch's section C: no row named either once those nodes changed.
     "opponent_rarity_at_least": (0.0, 5.0, "a rarity rung, 0 Common to 5 Cataclysm Boss"),
     "enemy_of_rarity_in_reach": (0.0, 5.0, "a rarity rung, 0 Common to 5 Cataclysm Boss"),
-    "no_enemy_in_reach": None,
-    # "Kills within 2 seconds of each other ... The same applies to Soul Tide"
-    # is `kill_chain_within_seconds`: the kill clock, its value lengthened by
-    # Unbroken Chain's `kill_chain_seconds`. The Death trees' slice C6c
-    # (2026-11-25), as ruled. NOT NAMED `seconds_after_...`, which would name an
-    # action event the game does not raise. The value is the seconds.
-    "kill_chain_within_seconds": (0.0, 60.0, "a number of seconds"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25), as ruled. "While
     # three (or five) or more of your minions are within 6 metres of you" is
     # `minions_in_reach_at_least`, the value the count, the radius the row's
@@ -7568,6 +7563,13 @@ CONDITIONS = {
     # `class_resource_points_at_least`, and on the same Fervour counted as held
     # (Chained Souls' share included); the same wide bound, for its reason.
     "class_resource_points_below": (0.0, 1000.0, "a count of class resource points"),
+    # "while above 100 Fervour" is `class_resource_points_above` with 100: the
+    # Soul Collector's Death's Focus and Wearer of the Dead's gate, the Soul
+    # Collector tree's slice 3 (2026-12-20). STRICTLY ABOVE, as the owner ruled
+    # on 2026-12-19 ("over 100" is meant strictly), the third of the set with
+    # `class_resource_points_at_least` and `class_resource_points_below`, on the
+    # same Fervour counted as held; the same wide bound, for its reason.
+    "class_resource_points_above": (0.0, 1000.0, "a count of class resource points"),
 
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25, on the coordinating
     # session's rulings of that day.
@@ -7804,6 +7806,9 @@ SCALES = {
     "class_resource_above_half": (0.0, 1000.0, "points of the class resource"),
     "evasion": (0.0, 100.0, "a percentage of evasion chance"),
     "evasion_before_removal": (0.0, 100.0, "a percentage of evasion chance"),
+    # AND FOR THE HORDE'S "half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit of
+    # 2026-12-20): the `max_energy_shield` line without its removal rows, in points.
+    "energy_shield_before_removal": (0.0, 1000000.0, "maximum energy shield"),
     "trap_kinds_active": (0.0, 10.0, "a number of trap kinds"),
     "player_seconds_stationary": (0.0, 60.0, "a number of seconds"),
     # AND THE GADGET ASKED, ITS EMPOWERED AND OVERCLOCKED FERVOUR: Overcharge's "per Fervour consumed" and Overclock's
@@ -8347,8 +8352,8 @@ PASSIVE_REACH_NAMES = frozenset({"enemies_in_reach_at_least", "enemies_in_reach"
                                  "crippled_enemies_in_reach",
                                  # AND THE WAR TREES' SLICE E1'S BLEEDING ENEMIES.
                                  "bleeding_enemies_in_reach",
-                                 # AND THE DEATH TREES' SLICE C6b3'S TWO.
-                                 "enemy_of_rarity_in_reach", "no_enemy_in_reach",
+                                 # AND THE DEATH TREES' SLICE C6b3'S RARITY REACH.
+                                 "enemy_of_rarity_in_reach",
                                  # AND SLICE C6d1'S OWN MINIONS.
                                  "minions_in_reach_at_least",
                                  # AND THE DEATH FINISH'S REMAINS (slice D).
@@ -8592,6 +8597,40 @@ def _max_points(raw, headers, index: int, node: str, min_points: int) -> int:
     return int(value)
 
 
+#: The stats whose seconds may lengthen a passive row's own stacks, by the Stack Seconds From column.
+#: `UCataclysmFervour::KillChainSecondsStat` names the one.
+STACK_SECONDS_FROM_STATS = frozenset({"kill_chain_seconds"})
+
+
+def _stack_seconds_from(raw, headers, index: int, node: str, shared: dict | None) -> str:
+    """The Stack Seconds From column: the stat whose seconds lengthen this row's own stacks, or empty for none.
+
+    THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20), as the coordinating session ruled for Unbroken Chain, "Kills in a
+    chain may be 0.25 seconds further apart per point": `kill_chain_seconds` on the four chain nodes' kill-stack rows,
+    so which stacks the node lengthens is in the data and not in the code. `UCataclysmPassiveTree::EnchantmentRowsFor`
+    hands these rows' stack keys over. AN EMPTY CELL IS NONE, and a sheet without the column reads as empty.
+
+    Refused for any other stat, and on a row with no stacks of its own granted by a kill (`shared` is None for a row
+    that is not built the action way): the game lengthens only a stack a kill grants, so the mark would do nothing.
+    """
+    if "Stack Seconds From" not in headers:
+        return ""
+    written = clean(_cell(raw, headers, "Stack Seconds From"))
+    if not written:
+        return ""
+    if written not in STACK_SECONDS_FROM_STATS:
+        raise DataError(
+            f"Passive Effects row {index}: {node} has a Stack Seconds From of {written!r}, and the stats whose "
+            f"seconds lengthen a row's own stacks are {sorted(STACK_SECONDS_FROM_STATS)}. Leave the column empty "
+            f"for none.")
+    if shared is None or shared["ActionEvent"] != "kill" or not shared["StackSeconds"]:
+        raise DataError(
+            f"Passive Effects row {index}: {node} has a Stack Seconds From of {written!r} on a row with no stacks of "
+            f"its own granted by a kill (Action Event 'kill' and Stack Seconds above 0). Only such a stack is "
+            f"lengthened, so the mark would do nothing.")
+    return written
+
+
 def passive_effects(book) -> list[dict]:
     """What a passive node grants, one stat effect per row.
 
@@ -8733,6 +8772,8 @@ def passive_effects(book) -> list[dict]:
                 # AND THE CHANCE, LAST. The Death trees' slice C6b3 (2026-11-25).
                 "ChancePercent": _chance_percent(raw, headers, index, node, shared["Action"]),
                 "MaxPoints": max_points,
+                # AND THE STAT WHOSE SECONDS LENGTHEN ITS OWN STACKS, LAST. The Soul Collector tree's slice 5.
+                "StackSecondsFrom": _stack_seconds_from(raw, headers, index, node, shared),
             })
             continue
 
@@ -8839,8 +8880,8 @@ def passive_effects(book) -> list[dict]:
                           "crippled_enemies_in_reach",
                           # AND THE WAR TREES' SLICE E1'S BLEEDING ENEMIES (2026-11-27).
                           "bleeding_enemies_in_reach",
-                          # AND THE DEATH TREES' SLICE C6b3'S TWO (2026-11-25).
-                          "enemy_of_rarity_in_reach", "no_enemy_in_reach",
+                          # AND THE DEATH TREES' SLICE C6b3'S RARITY REACH (2026-11-25).
+                          "enemy_of_rarity_in_reach",
                           # AND SLICE C6d1'S OWN MINIONS.
                           "minions_in_reach_at_least",
                           # AND CLOSE PACKED'S OTHER MINIONS NEAR THE MINION
@@ -8913,6 +8954,8 @@ def passive_effects(book) -> list[dict]:
             "ChancePercent": _chance_percent(raw, headers, index, node, ""),
             # AND THE UPPER LIMIT, since the Saboteur's rows of 2026-11-25.
             "MaxPoints": max_points,
+            # AND THE STAT WHOSE SECONDS LENGTHEN ITS OWN STACKS, which a stat row has none of: refused here.
+            "StackSecondsFrom": _stack_seconds_from(raw, headers, index, node, None),
         })
 
     # THE SAME NODE AND THE SAME STAT TWICE IS A MISTAKE RATHER THAN A DOUBLE
@@ -9266,7 +9309,7 @@ NEARBY_ACTIONS = (
 #: the gadget's shot at a trap's enemy reads its own there: Pure Carnage's "melee
 #: range" is 4 (the design document's melee range) and Ragnarok's 6.
 SMITE_NEARBY_BY_HIT_ACTION = "smite_nearby_by_hit"
-SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "critical_strike")
+SMITE_NEARBY_BY_HIT_EVENTS = ("hit_dealt", "first_hit_dealt", "first_hit_of_an_attack", "critical_strike")
 MAX_SMITE_NEARBY_BY_HIT_METRES = 20.0
 
 #: The largest share a nearby action may state: a smite of ten times weapon
@@ -9873,6 +9916,8 @@ STRIKE_TARGET_EVENTS = (
     "crowd_control_refused",
     "hit_dealt",
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, raised with the enemy it struck as `first_hit_dealt` is. Seismic Slam, 2026-12-18.
+    "first_hit_of_an_attack",
     "critical_strike",
     "deployable_hit",
     "retaliation_dealt",
@@ -9939,9 +9984,9 @@ MAX_STRIKE_TARGET_PERCENT = 1000.0
 #: THE WAR TREES' ENGINE SLICE E2 (2026-11-27): actions SIZED BY THE WEARER'S OWN MAXIMUM HEALTH OR ARMOUR.
 #: `strike_target_of_max_health` is direct damage of the value's per cent of maximum health to the event's other
 #: character, on the events `STRIKE_TARGET_EVENTS` lists (Dead Weight, R27; Immovable Object, R4; Fortified Mind;
-#: Seismic Slam). `next_attack_bonus_of_max_health` and `next_attack_bonus_of_armor` store the value's per cent of the
-#: stat for the next attack, paid with Titanfall's store, the larger of it and what is held (Mountain's Wrath, R5;
-#: Shield Slam). `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
+#: Seismic Slam). `next_attack_bonus_of_armor` stores the value's per cent of the stat for the next attack, paid with
+#: Titanfall's store, the larger of it and what is held (Shield Slam). `next_attack_bonus_of_max_health`, Mountain's
+#: Wrath's (R5), was removed with that bonus by the owner's Bulwark tree edit of 2026-12-21. `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
 #: `MAX_SIZED_BY_A_STAT_PERCENT`. `UCataclysmAbilitySystemComponent` holds the same names.
 STRIKE_TARGET_OF_MAX_HEALTH_ACTION = "strike_target_of_max_health"
 #: AND TWO MORE ON THE EVENT'S OTHER CHARACTER, the same slice: `strike_target_of_target_missing_health`, direct damage of
@@ -10000,6 +10045,7 @@ RIDER_ACTIONS = (FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION, RETALIATION_BURST_ON_KI
 RIDER_ACTION_EVENTS = {RETALIATION_BURST_ON_KILL_ACTION: ("kill",), ECHO_STRIKE_LATER_ACTION: ("hit_dealt",),
                        ECHO_HIT_LATER_ACTION: ("hit_dealt",),
                        "next_attack_bonus_of_blocked_damage": ("block",),
+                       "next_attack_bonus_of_retaliation_dealt": ("retaliation_dealt",),
                        GADGETS_PULLED_TO_PLACED_ACTION: ("gadget_placed",),
                        GADGET_EMPOWERED_ACTION: ("gadget_placed",), GADGET_OVERCLOCKED_ACTION: ("gadget_placed",),
                        GADGET_EXPLODES_ACTION: ("gadget_destroyed",),
@@ -10013,9 +10059,12 @@ MOST_ECHO_DELAY_SECONDS = 5.0
 EXECUTE_NEARBY_BELOW_ACTION = "execute_nearby_below"
 KNOCK_BACK_TARGET_ACTION = "knock_back_target"
 MAX_KNOCK_BACK_METRES = 10.0
-NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_max_health", "next_attack_bonus_of_armor",
+NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_armor",
                              # AND UNBREAKABLE WILL'S, on `block` only, the blocked damage added to what is held.
-                             "next_attack_bonus_of_blocked_damage")
+                             "next_attack_bonus_of_blocked_damage",
+                             # AND BLOOD OATH'S, on `retaliation_dealt` only, the retaliation dealt added to what is
+                             # held (the owner's Bulwark tree edit, 2026-12-21).
+                             "next_attack_bonus_of_retaliation_dealt")
 MAX_SIZED_BY_A_STAT_PERCENT = 100.0
 
 #: The action that EXECUTES THE ENEMY A HIT LEAVES BELOW A SHARE OF ITS HEALTH,
@@ -10062,7 +10111,7 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == SLOW_FOR_SECONDS_ACTION
             or action == ROLL_SKILL_AILMENTS_ACTION
             or action == STRIKE_TARGET_ACTION
-            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2): Mountain's Wrath's "Once every 10 seconds".
+            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2).
             or action == STRIKE_TARGET_OF_MAX_HEALTH_ACTION or action in NEXT_ATTACK_BONUS_ACTIONS
             or action == STRIKE_TARGET_OF_TARGET_MISSING_HEALTH_ACTION or action == KNOCK_BACK_TARGET_ACTION
             or action == NEXT_RETALIATION_MORE_ACTION
@@ -10095,7 +10144,9 @@ def takes_a_trigger_cooldown(action: str) -> bool:
 #: engine already starts one at an execute, and a later sentence may state one.
 #: AND PHANTOM BLADES' ECHO (2026-11-27): "one echo per melee hit", so a quarter second between two would drop one.
 #: AND FLAYING LASH'S (2026-12-10), for the same reason: one second crack for each crack.
-ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later")
+#: AND BLOOD OATH'S (2026-12-21): "ALL the retaliation damage you have dealt", so none may be dropped.
+ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later",
+                                            "next_attack_bonus_of_retaliation_dealt")
 
 #: What a percentage on an action row is a percentage OF.
 #:
@@ -10106,21 +10157,33 @@ FRACTION_BASES = (
     "maximum",
     "current",
     "event_amount",
-    # THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE ONLY. The Death
+    # THE VALUE ITSELF, A FLAT AMOUNT, FIRST ON THE CLASS RESOURCE ONLY. The Death
     # trees' slice C6b3 (2026-11-25), as ruled by the coordinating session:
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "1 Fervour" are action rows, scaled by
     # `class_resource_generation` and paid through `UCataclysmFervour::RaisePool`
     # as every class resource gain is. War's per-event Fervour stats are kept.
+    # AND ON HEALTH since the Shadow tree's slice S3 (2026-12-20), for Slow
+    # Exhale's "restores 5 health per point": `FLAT_AMOUNT_POOLS`.
     "points",
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
+    # AND FOR EACH FERVOUR HELD, ALL OF IT SPENT, on health only: `FRACTION_OF_FERVOUR_HELD_SPENT` (2026-12-21).
+    "for_each_fervour_held_spent",
 )
 
-#: The Fraction Of value that pays the row's value itself, and the one pool it
-#: may move. The Death trees' slice C6b3 (2026-11-25).
+#: The Fraction Of value that pays the row's value itself, and the pool it was
+#: first allowed for (`FLAT_AMOUNT_POOLS` has every pool it may move). The Death
+#: trees' slice C6b3 (2026-11-25).
 FRACTION_OF_POINTS = "points"
 CLASS_RESOURCE_POOL = "class_resource"
+
+#: The pools a flat amount (`FRACTION_OF_POINTS`) may be of. The class resource
+#: since the Death trees' slice C6b3 (2026-11-25); health since the Shadow
+#: tree's slice S3 (2026-12-20), for Slow Exhale, "Evading a hit restores 5
+#: health per point". `UCataclysmAbilitySystemComponent` pays a flat amount of
+#: these two and nothing of any other.
+FLAT_AMOUNT_POOLS = (CLASS_RESOURCE_POOL, "health")
 
 #: The two Fraction Of values that SIZE A ROW BY ITS EVENT'S AMOUNT rather than
 #: naming a base: the value acts once for each whole unit, or each whole ten, of
@@ -10137,6 +10200,11 @@ FRACTION_BASES_SIZED_BY_THE_AMOUNT = (
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
 )
+
+#: THE MAXIMUM ONCE FOR EACH FERVOUR HELD, EVERY FERVOUR HELD SPENT: Last Resort, "spend all your Fervour and heal 0.25%
+#: of your Maximum HP for each Fervour spent" (the owner's Bulwark tree edit, 2026-12-21). Read where the action is
+#: applied (`ECataclysmPoolActionBase::ForEachFervourHeldSpent`), which pays health only.
+FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 
 #: The events an action may hang on, DERIVED FROM THE CLOCK CONDITIONS rather
 #: than written out again.
@@ -10420,6 +10488,15 @@ ACTION_ONLY_EVENTS = (
     # `target_not_yet_struck_by_you`, because the target records the blow
     # before it is announced, so that condition is false on every hit by then.
     "first_hit_dealt",
+    # AN ATTACK'S FIRST LANDED BLOW, ONCE PER ATTACK, raised by the player
+    # character beside `first_hit_dealt` with the same tags, target and amount,
+    # whatever the attack or an earlier one struck before. Ruled 2026-12-18 for
+    # Seismic Slam ("yes, every attack at max fervour") and the four line
+    # enchantments' "the swing's first hit". NOT IN `HIT_FIRED_EVENTS`: it is
+    # raised once an attack, so it needs no default wait to stop it repeating
+    # across a sweep's enemies, and a wait would drop the wave of a second
+    # attack made within it.
+    "first_hit_of_an_attack",
     # A SKILL'S ABILITY HAS ENDED WITHOUT BEING CANCELLED, with the skill's own
     # tags. Ruled 2026-10-06, for "After using a charge skill you are briefly
     # stunned": `skill_use` is raised when the skill is paid, before a charge
@@ -10766,7 +10843,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_killing_blow_explosion_action(index, who, action, event,
                                              fraction_of, kind, raw, headers)
         return
-    if action == SLAIN_BURST_ACTION:
+    if action in SLAIN_BURST_ACTIONS:
         _check_slain_burst_action(index, who, action, event, fraction_of,
                                   kind, raw, headers)
         return
@@ -10778,9 +10855,9 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_next_hit_critical_action(index, who, action, event,
                                         fraction_of, kind, raw, headers)
         return
-    if action == FERVOUR_HOLD_EXTENDED_ACTION:
-        _check_fervour_hold_extended_action(index, who, action, event,
-                                            fraction_of, kind, raw, headers)
+    if action == SHIELD_RECHARGE_STARTS_ACTION:
+        _check_shield_recharge_starts_action(index, who, action, event,
+                                             fraction_of, kind, raw, headers)
         return
     if action == NEXT_HIT_CRITICAL_TWICE_ACTION:
         _check_next_hit_critical_twice_action(index, who, action, event,
@@ -10823,10 +10900,10 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {END_BUFFS_ACTION}; "
             f"or {OVERKILL_EXPLOSION_ACTION}; "
             f"or {KILLING_BLOW_EXPLOSION_ACTION}; "
-            f"or {SLAIN_BURST_ACTION}; "
+            f"or {', '.join(SLAIN_BURST_ACTIONS)}; "
             f"or {BLEED_LEFT_TO_STRONGEST_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_ACTION}; "
-            f"or {FERVOUR_HOLD_EXTENDED_ACTION}; "
+            f"or {SHIELD_RECHARGE_STARTS_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_TWICE_ACTION}; "
             f"or {', '.join(STRONGEST_NEAR_ACTIONS)}; "
             f"or an action on the wearer's other traps, "
@@ -10864,12 +10941,17 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"the value kind {kind!r}. The three buckets multiply a stat and an "
             f"action has no stat, so the column must be empty on an action row.")
 
-    if fraction_of == FRACTION_OF_POINTS and action != CLASS_RESOURCE_POOL:
+    if fraction_of == FRACTION_OF_FERVOUR_HELD_SPENT and action != "health":
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} pays {action!r} for each Fervour held "
+            f"({FRACTION_OF_FERVOUR_HELD_SPENT!r}), which the game pays as health only.")
+
+    if fraction_of == FRACTION_OF_POINTS and action not in FLAT_AMOUNT_POOLS:
         raise DataError(
             f"Enchantment Effects row {index}: {who} pays a flat amount "
             f"({FRACTION_OF_POINTS!r}) of the pool {action!r}. A flat amount is "
-            f"of {CLASS_RESOURCE_POOL!r} only; every other pool is moved by a "
-            f"share of a base.")
+            f"of {' or '.join(repr(pool) for pool in FLAT_AMOUNT_POOLS)} only; "
+            f"every other pool is moved by a share of a base.")
 
     if (fraction_of in ("event_amount", *FRACTION_BASES_SIZED_BY_THE_AMOUNT)
             and event not in EVENTS_WITH_AN_AMOUNT):
@@ -11706,11 +11788,10 @@ def _check_cooldown_reset_action(index: int, who: str, action: str,
     # reset's chance may not: a chance multiplied is not a chance.
     if action in COOLDOWN_REDUCE_ACTIONS:
         fraction_of = _sized_by_the_amount(index, who, event, fraction_of)
-        # AND BY THE WHOLE HUNDREDS OF THE CLASS RESOURCE HELD, Relentless's
-        # "for every 100 Fervour held" (the Death trees' slice C4d1), on any
-        # event: it reads the character, not the event.
-        if fraction_of == FRACTION_OF_HUNDREDS_HELD:
-            fraction_of = ""
+        # "for_each_hundred_class_resource_held", Relentless's old sizing by the
+        # whole hundreds of Fervour held, was removed in the Shadow tree's C++
+        # slices (2026-12-21): slice S6 made Relentless a burst, and no row used
+        # it. It now reaches the refusal below as any other Fraction Of does.
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
                             ("Scale", clean(_cell(raw, headers, "Scale")))):
@@ -11933,10 +12014,10 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != END_BUFFS_ACTION \
                 and action != OVERKILL_EXPLOSION_ACTION \
                 and action != KILLING_BLOW_EXPLOSION_ACTION \
-                and action != SLAIN_BURST_ACTION \
+                and action not in SLAIN_BURST_ACTIONS \
                 and action != BLEED_LEFT_TO_STRONGEST_ACTION \
                 and action != NEXT_HIT_CRITICAL_ACTION \
-                and action != FERVOUR_HOLD_EXTENDED_ACTION \
+                and action != SHIELD_RECHARGE_STARTS_ACTION \
                 and action != NEXT_HIT_CRITICAL_TWICE_ACTION \
                 and action not in STRONGEST_NEAR_ACTIONS \
                 and action not in TRAPS_NEARBY_ACTIONS \
@@ -12233,7 +12314,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
 
     # AND A SLAIN CREATURE'S BURST IS A SHARE OF ITS MAXIMUM HEALTH, the same
     # way. The Death trees' slice C4c1 (2026-11-25).
-    if action == SLAIN_BURST_ACTION:
+    if action in SLAIN_BURST_ACTIONS:
         if not (0 < low <= MAX_SLAIN_BURST_SHARE and 0 < high <= MAX_SLAIN_BURST_SHARE):
             raise DataError(
                 f"Enchantment Effects row {index}: {name} bursts a killed enemy "
@@ -12276,13 +12357,13 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"critical strike charge to {low:g} to {high:g}. It holds "
                 f"{NEXT_HIT_CRITICAL_TWICE_COUNT:g} and no other number.")
 
-    # AND KEEP THE COUNT'S IS THE SECONDS IT ADDS. The Death trees' slice C6a.
-    if action == FERVOUR_HOLD_EXTENDED_ACTION:
-        if not (0 < low <= MAX_FERVOUR_HOLD_EXTENDED_SECONDS and 0 < high <= MAX_FERVOUR_HOLD_EXTENDED_SECONDS):
+    # QUICK WARD'S IS 1 AND NOTHING ELSE: the recharge starts or it does not. The Shadow tree's slice S3.
+    if action == SHIELD_RECHARGE_STARTS_ACTION:
+        if not (low == 1 and high == 1):
             raise DataError(
-                f"Enchantment Effects row {index}: {name} lengthens the hold "
-                f"before decay by {low:g} to {high:g} seconds. The seconds are "
-                f"above 0 and up to {MAX_FERVOUR_HOLD_EXTENDED_SECONDS:g}.")
+                f"Enchantment Effects row {index}: {name} starts the energy "
+                f"shield recharge with the value {low:g} to {high:g}. The value "
+                f"is 1 and no other number: the recharge starts or it does not.")
 
     # AN ACTION ON THE WEARER'S OTHER TRAPS STATES A RADIUS IN METRES, above
     # 0 and up to the bound, OR NOUGHT ON `TRAPS_NEARBY_EVERY_TRAP_EVENTS`
@@ -14264,7 +14345,9 @@ STATS_WITH_AN_ASKER = frozenset({
     # `ProbeScaledMinionAttackSpeed` measures it.
     "minion_attack_speed",
     # THE DEATH TREES' SLICE C6a (2026-11-25): extra projectiles scaled by the
-    # Fervour held, the Soul Collector's Soul Barrage. Asked through the
+    # Fervour held, built for the Soul Collector's Soul Barrage, which spends
+    # Fervour instead since that tree's slice 7 (2026-12-20); kept for any row
+    # that states the scale. Asked through the
     # pipeline with the character's state by
     # `UCataclysmProjectileSkill::ExtraProjectilesWithRows`;
     # `ProbeScaledProjectileCount` measures it.
@@ -14687,6 +14770,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "immune_to_crowd_control": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stun": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stagger": ASKER_PASSES_NOTHING_MORE,
+    # AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, under "While above 50 Fervour", the owner's Bulwark tree edit
+    # (2026-12-21). Asked by `FCataclysmWarFervour::SoakHitWithFervour` through `StatForSkill` at each hit taken;
+    # `ProbeConditionedHitShareTakenFromFervour` measures it.
+    "hit_share_taken_from_fervour": ASKER_PASSES_NOTHING_MORE,
     # AND RETALIATION THAT CANNOT BE MITIGATED, the same slice: Undying Rage's "While below 25% HP, retaliation ...
     # cannot be reduced by enemy resistances". Asked by `UCataclysmRetaliation` through `StatForSkill`;
     # `ProbeConditionedRetaliationCannotBeMitigated` measures it.
@@ -14833,6 +14920,13 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # of scaled stats, which measures that the line is asked with the state.
     "pin_suppressed": ASKER_PASSES_NOTHING_MORE,
     "class_resource": ASKER_PASSES_NOTHING_MORE,
+    # THE SHADOW TREE'S SLICE S3 (2026-12-20): What Doesn't Kill You's "For 4 seconds after you evade a hit, +1%
+    # increased Maximum Energy Shield per point", under `seconds_after_dodge`.
+    # `UCataclysmAbilitySystemComponent::MaximumEnergyShield` evaluates the line with the wearer's state
+    # (`AttributePlusWhatWasNotFolded`), which the clamp, the refill and the bar read; probed by
+    # `ProbeScaledMaximumEnergyShield` in the table of scaled stats, which measures that the line is asked with the
+    # state, as `class_resource`'s is.
+    "max_energy_shield": ASKER_PASSES_NOTHING_MORE,
     "life_leech": ASKER_PASSES_NOTHING_MORE,
     "mana_cost": ASKER_PASSES_NOTHING_MORE,
     "mana_leech": ASKER_PASSES_NOTHING_MORE,
@@ -17377,6 +17471,78 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "movement_blink_flies_seconds": CodeBuiltStat(above=0.0),
     "projectile_carries_you": CodeBuiltStat(exactly=1.0),
     "aura_set_on_enemy_within_metres": CodeBuiltStat(above=0.0),
+    # Demonic's second delivery batch, 2026-12-18 (DEM-GS-S-2, DEM-WHP-M-1, DEM-STF-H-6, DEM-SPR-U-5, DEM-GAX-H-1).
+    "planted_weapon_recall_strikes_the_line": CodeBuiltStat(exactly=1.0),
+    "movement_hauls_the_enemy_in": CodeBuiltStat(exactly=1.0),
+    "projectile_cast_through_commanded": CodeBuiltStat(exactly=1.0),
+    "terrain_thicket_line_metres": CodeBuiltStat(above=0.0),
+    "ground_forward_line_metres": CodeBuiltStat(above=0.0),
+    # The War and Death delivery batch, 2026-12-18 (WAR-SW-U-1, WAR-WHP-P-3, DTH-GAX-S-3, WAR-FST-M-3, DTH-XB-S-2).
+    "strike_throws_beyond_reach_metres": CodeBuiltStat(above=0.0),
+    "debuff_ties_to_nearest_metres": CodeBuiltStat(above=0.0),
+    "summon_rises_at_enemies_pin_seconds": CodeBuiltStat(above=0.0),
+    "charge_rebounds_metres": CodeBuiltStat(above=0.0),
+    "deployable_shoots_weapon_percent": CodeBuiltStat(above=0.0),
+    # The War and Death delivery batch 2, 2026-12-19 (WAR-GAX-M-1, DTH-ALL-A-4, DTH-STF-U-4). WAR-XB-M-1 reuses
+    # `movement_hauls_the_enemy_in`, listed above, and WAR-SPR-M-3 is `shape_max_targets`, one of the skill-shape
+    # stats (#3098), which this list does not hold.
+    "movement_leap_chain_reach_metres": CodeBuiltStat(above=0.0),
+    "movement_leap_chain_leaps": CodeBuiltStat(above=0.0),
+    "aura_stands_around_permanent_minion": CodeBuiltStat(exactly=1.0),
+    "summon_joined_by_a_line_cripple_percent": CodeBuiltStat(above=0.0),
+    # Demonic's third delivery batch, 2026-12-18 (DEM-HAM-H-1, DEM-AXE-P-6, DEM-SW-U-5, DEM-WHP-P-6, DEM-STF-P-1).
+    "knockback_throws_into_others_percent": CodeBuiltStat(above=0.0),
+    "kill_drops_a_cut_seconds": CodeBuiltStat(above=0.0),
+    "consumed_into_one_enemy": CodeBuiltStat(exactly=1.0),
+    "buff_catches_projectiles_metres": CodeBuiltStat(above=0.0),
+    "quarry_brings_commanded": CodeBuiltStat(exactly=1.0),
+    # Pale Vault's fissure, 2026-12-19 (DTH-SPR-M-5).
+    "movement_fissure_metres": CodeBuiltStat(above=0.0),
+    # The Death delivery batch 3, 2026-12-19 (DTH-STF-S-6, DTH-SW-S-2, DTH-FST-P-3, DTH-WHP-P-6, DTH-GS-P-6). Death
+    # Warrant's row also raises the stat-driven `shape_max_targets`, which is not code-built.
+    "debuff_signed_on_within_metres": CodeBuiltStat(above=0.0),
+    "buff_set_on_enemy_within_metres": CodeBuiltStat(above=0.0),
+    "blows_throw_instead_of_drag_metres": CodeBuiltStat(above=0.0),
+    "thrown_into_wall_damage_percent": CodeBuiltStat(above=0.0),
+    "summon_released_by_your_hits": CodeBuiltStat(exactly=1.0),
+    "aura_becomes_one_call": CodeBuiltStat(exactly=1.0),
+    # The Death delivery batch 4, 2026-12-19 (DTH-SW-U-4, DTH-GS-U-4, DTH-GS-S-5).
+    "movement_arrival_brings_a_minion": CodeBuiltStat(exactly=1.0),
+    "summon_charges_farthest_within_metres": CodeBuiltStat(above=0.0),
+    "summon_passes_through_enemies": CodeBuiltStat(exactly=1.0),
+    # The Death delivery batch 5, 2026-12-19 (DTH-WHP-U-4, DTH-FST-H-1).
+    "strike_hauls_one_at_a_time_seconds": CodeBuiltStat(above=0.0),
+    "burst_opens_the_wound": CodeBuiltStat(exactly=1.0),
+    # War delivery batch 3, 2026-12-19 (WAR-DAG-M-6, WAR-SPR-U-6, WAR-AXE-P-6, WAR-GAX-U-5, WAR-XB-P-4).
+    "movement_traps_beside_passed_enemies": CodeBuiltStat(above=0.0),
+    "deployable_press_again_recalls": CodeBuiltStat(exactly=1.0),
+    "buff_press_again_blow_percent_per_second": CodeBuiltStat(above=0.0),
+    "strike_final_hit_reaches_struck_metres": CodeBuiltStat(above=0.0),
+    "ground_sweeps_forward_metres": CodeBuiltStat(above=0.0),
+    # War delivery batch 4, 2026-12-19 (WAR-GAX-H-1, WAR-SHD-P-2, WAR-FST-P-1, WAR-2HXB-P-4; WAR-AXE-M-4 reuses
+    # knockback_throws_into_others_percent).
+    "strike_recalls_the_thrown_axe_metres": CodeBuiltStat(above=0.0),
+    "buff_store_spread_over_hits": CodeBuiltStat(above=0.0),
+    "buff_stagger_shockwave_metres": CodeBuiltStat(above=0.0),
+    "buff_lasts_until_you_move": CodeBuiltStat(exactly=1.0),
+    # War delivery batch 5, 2026-12-19 (WAR-WHP-U-6, WAR-FST-U-1, WAR-GS-P-2, WAR-ALL-A-2, WAR-SHD-S-3).
+    "strike_spin_left_where_cast": CodeBuiltStat(exactly=1.0),
+    "buff_melee_hits_chain_metres": CodeBuiltStat(above=0.0),
+    "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
+    "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
+    "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
+    "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
+    "impact_erupts_again_percent": CodeBuiltStat(above=0.0),
+    "blink_leaves_a_decoy_seconds": CodeBuiltStat(above=0.0),
+    "hold_cuts_melee_attackers_percent": CodeBuiltStat(above=0.0),
+    "store_spend_strikes_nearest_other_metres": CodeBuiltStat(above=0.0),
+    # Demonic's fourth delivery batch, 2026-12-19 (DEM-SW-S-6, DEM-DAG-H-2, DEM-DAG-U-1, DEM-GAX-P-5, DEM-STF-U-5).
+    "consume_spread_cone_metres": CodeBuiltStat(above=0.0),
+    "rear_hit_moves_behind_next_metres": CodeBuiltStat(above=0.0),
+    "flicker_arrives_nearest_aim": CodeBuiltStat(exactly=1.0),
+    "buff_held_as_aura": CodeBuiltStat(exactly=1.0),
+    "thrall_ignored_by_old_pack_seconds": CodeBuiltStat(above=0.0),
 }
 
 #: The code-built stats written before the table, each refused by its own function above it.
@@ -19257,7 +19423,15 @@ MAX_SLOW_PERCENT = 80.0
 #: none. Everywhere else a cap is still required: a missing one is still a row
 #: written wrong. The item reads a cap of nought as
 #: `FCataclysmPoolAction::bOwnStacksLapseAlone`.
-OWN_STACKS_LAPSING_ALONE_EVENTS = ("trap_triggered",)
+#:
+#: AND `kill`, ruled 2026-12-20 by the coordinating session for the Shadow tree
+#: (J1 (a)): Perfect Hunter's "Each enemy you kill gives you +5% increased
+#: Evasion chance for 4 seconds" and Chain Execution's "Each kill gives you +10%
+#: increased Critical Strike Multiplier for 4 seconds" are one stack per kill,
+#: each lasting its 4 seconds alone, and no cap, since neither sentence names
+#: one. The game needed nothing: the item marks a row of no cap as lapsing
+#: alone on any event.
+OWN_STACKS_LAPSING_ALONE_EVENTS = ("trap_triggered", "kill")
 
 
 def _check_roll_skill_ailments_action(index: int, who: str, fraction_of: str,
@@ -19421,6 +19595,12 @@ KILLING_BLOW_EXPLOSION_EVENTS = ("kill",)
 #: records the share and the kill handler makes the burst.
 SLAIN_BURST_ACTION = "burst_slain_for_share_of_maximum_health"
 SLAIN_BURST_EVENTS = ("kill",)
+#: AND THE SAME BURST LAYING A BLEED AND A POISON on every enemy it lands on:
+#: the Shadow's Relentless, the Shadow tree's slice S6 (2026-12-20).
+#: `UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction`
+#: holds the same name. Checked as the one above is.
+SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION = "burst_slain_laying_bleed_and_poison"
+SLAIN_BURST_ACTIONS = (SLAIN_BURST_ACTION, SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION)
 
 #: The wearer's Bleed left on an enemy that died, passed to the strongest
 #: enemy within 10 metres of the body over the value's seconds: the Shadow's
@@ -19432,13 +19612,16 @@ BLEED_LEFT_TO_STRONGEST_ACTION = "pass_bleed_left_to_strongest"
 BLEED_LEFT_TO_STRONGEST_EVENTS = ("afflicted_death",)
 
 #: The wearer's next hit that lands within the value's seconds is a critical
-#: strike: the Shadow's Chain Execution, the Death trees' slice C4d1
-#: (2026-11-25). `UCataclysmAbilitySystemComponent::CriticalNextHitAction`
-#: holds the same name. ON `kill` AND NO OTHER EVENT.
+#: strike: the Death trees' slice C4d1 (2026-11-25) made it for the Shadow's
+#: Chain Execution, on `kill`; the Shadow tree's slice S4 (2026-12-20) made
+#: Chain Execution an own stack, and Slip and Brim use it now.
+#: `UCataclysmAbilitySystemComponent::CriticalNextHitAction` holds the same name.
 NEXT_HIT_CRITICAL_ACTION = "next_hit_critical"
-#: ON A KILL, AN EVASION OR A FULL BAR: Chain Execution's `kill`, and since the
-#: Death trees' slice C6a (2026-11-25) Slip's `dodge` ("After you evade a hit")
-#: and Brim's `resource_full` ("Each time your Fervour reaches its maximum").
+#: ON A KILL, AN EVASION OR A FULL BAR: `kill` was Chain Execution's until the
+#: Shadow tree's slice S4 (2026-12-20) and no shipped row uses it now, though
+#: it stays allowed; since the Death trees' slice C6a (2026-11-25) Slip's
+#: `dodge` ("After you evade a hit") and Brim's `resource_full` ("Each time
+#: your Fervour reaches its maximum").
 NEXT_HIT_CRITICAL_EVENTS = ("kill", "dodge", "resource_full")
 
 #: The most seconds the charge may last. A bound for typing mistakes; the
@@ -19446,16 +19629,13 @@ NEXT_HIT_CRITICAL_EVENTS = ("kill", "dodge", "resource_full")
 #: which states no time (slice C6a, a judgement).
 MAX_NEXT_HIT_CRITICAL_SECONDS = 10.0
 
-#: A running hold before the Fervour decay lengthened by the value's seconds,
-#: never past its full length: the Shadow's Keep the Count, the Death trees'
-#: slice C6a (2026-11-25). `UCataclysmAbilitySystemComponent::FervourHoldExtendedAction`
-#: holds the same name. ON `dodge` AND NO OTHER EVENT.
-FERVOUR_HOLD_EXTENDED_ACTION = "fervour_hold_extended"
-FERVOUR_HOLD_EXTENDED_EVENTS = ("dodge",)
-
-#: The most seconds one row may add. A bound for typing mistakes; the one
-#: sentence is 1.
-MAX_FERVOUR_HOLD_EXTENDED_SECONDS = 10.0
+#: The energy shield's recharge starts at once, as if the wait after the last
+#: damage taken had run out: the Shadow's Quick Ward, "Evading a hit starts your
+#: Energy Shield recharge at once.", the Shadow tree's slice S3 (2026-12-20).
+#: `UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction` holds the same
+#: name. ON `dodge` AND NO OTHER EVENT, and the value is 1.
+SHIELD_RECHARGE_STARTS_ACTION = "shield_recharge_starts"
+SHIELD_RECHARGE_STARTS_EVENTS = ("dodge",)
 
 #: The critical strike charge an evasion grants holds two rather than one, on a
 #: roll of the row's Chance Percent: the Shadow's Twice Answered, the Death
@@ -19468,15 +19648,24 @@ MAX_FERVOUR_HOLD_EXTENDED_SECONDS = 10.0
 #: 10 metres, else the strongest enemy that near; Thousand Cuts moves the wearer
 #: beside it first. On `kill` only. The value is the per cent, up to
 #: `MAX_STRIKE_TARGET_PERCENT`.
+#: SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): `strike_strongest_near` takes
+#: the strongest enemy and never prefers the mark, and its hit is certain to
+#: Bleed an enemy the wearer has marked (Blade Echo); `dash_to_strongest_and_strike`
+#: is the Lunge enchantment's alone and still prefers the mark, as its sentence
+#: says; and Thousand Cuts has `dash_to_strongest_strike_if_marked`, a move to
+#: the strongest enemy on every kill and a hit only if the wearer's mark is on
+#: it. `UCataclysmAbilitySystemComponent` holds the same names.
 STRIKE_STRONGEST_NEAR_ACTION = "strike_strongest_near"
 DASH_TO_STRONGEST_AND_STRIKE_ACTION = "dash_to_strongest_and_strike"
+DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION = "dash_to_strongest_strike_if_marked"
 #: AND THE NEAREST ENEMY'S, the War trees' engine slice E2 (2026-11-27): the same strike on the nearest living enemy
 #: within the same 10 metres, for Frenetic and Unstoppable Force. Checked as the two above are.
 STRIKE_NEAREST_NEAR_ACTION = "strike_nearest_near"
 #: Its Event Value is HOW MANY STRIKES, a whole number from 1 to `MOST_NEAREST_STRIKES`; empty is one. Unstoppable Force's
 #: "strikes the nearest enemy three times".
 MOST_NEAREST_STRIKES = 10
-STRONGEST_NEAR_ACTIONS = (STRIKE_STRONGEST_NEAR_ACTION, DASH_TO_STRONGEST_AND_STRIKE_ACTION, STRIKE_NEAREST_NEAR_ACTION)
+STRONGEST_NEAR_ACTIONS = (STRIKE_STRONGEST_NEAR_ACTION, DASH_TO_STRONGEST_AND_STRIKE_ACTION, STRIKE_NEAREST_NEAR_ACTION,
+                          DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION)
 #: AND `fervour_decayed`, SINCE 2026-11-27: the Soul Collector's Unquiet
 #: Souls, "Every 5 Fervour you lose to decay strikes the strongest enemy within
 #: 10 metres" (issue #2951). The strike is the wearer's own, aimed from where it
@@ -19510,11 +19699,6 @@ WORN_ENEMY_MODIFIERS = (
 )
 CONDITIONS["wearing_enemy_modifier"] = (
     1.0, float(len(WORN_ENEMY_MODIFIERS)), CONDITIONS["wearing_enemy_modifier"][2])
-
-#: A cooldown reduction's Fraction Of that acts once for each whole hundred of
-#: the class resource held when the row acts: Relentless, the Death trees'
-#: slice C4d1 (2026-11-25). Accepted on the cooldown reductions alone.
-FRACTION_OF_HUNDREDS_HELD = "for_each_hundred_class_resource_held"
 
 #: The most seconds the Bleed left may be dealt over. A bound for typing
 #: mistakes; the one sentence is 2.
@@ -19585,9 +19769,11 @@ def _check_bleed_left_to_strongest_action(index: int, who: str, action: str,
 def _check_next_hit_critical_action(index: int, who: str, action: str,
                                     event: str, fraction_of: str, kind: str,
                                     raw, headers: dict[str, int]) -> None:
-    """Everything a Chain Execution row must say, and everything it must not.
-    The Death trees' slice C4d1 (2026-11-25). ON `kill` ONLY; the seconds are
-    checked where the value is read. A fraction, a value kind and a scale each
+    """Everything a next-hit critical strike row must say, and everything it
+    must not: Slip's and Brim's, and Chain Execution's until the Shadow tree's
+    slice S4 (2026-12-20). The Death trees' slice C4d1 (2026-11-25). ON
+    `NEXT_HIT_CRITICAL_EVENTS` ONLY; the seconds are checked where the value is
+    read. A fraction, a value kind and a scale each
     mean nothing here, so each is refused rather than dropped.
     """
     if event not in NEXT_HIT_CRITICAL_EVENTS:
@@ -19606,27 +19792,27 @@ def _check_next_hit_critical_action(index: int, who: str, action: str,
                 f"the seconds and nothing else, so the column must be empty.")
 
 
-def _check_fervour_hold_extended_action(index: int, who: str, action: str,
-                                        event: str, fraction_of: str, kind: str,
-                                        raw, headers: dict[str, int]) -> None:
-    """Everything a Keep the Count row must say, and everything it must not.
-    The Death trees' slice C6a (2026-11-25). ON `dodge` ONLY; the seconds are
-    checked where the value is read. A fraction, a value kind and a scale each
-    mean nothing here, so each is refused rather than dropped.
+def _check_shield_recharge_starts_action(index: int, who: str, action: str,
+                                         event: str, fraction_of: str, kind: str,
+                                         raw, headers: dict[str, int]) -> None:
+    """Everything a Quick Ward row must say, and everything it must not. The
+    Shadow tree's slice S3 (2026-12-20). ON `dodge` ONLY; the value is checked
+    where it is read. A fraction, a value kind and a scale each mean nothing
+    here, so each is refused rather than dropped.
     """
-    if event not in FERVOUR_HOLD_EXTENDED_EVENTS:
+    if event not in SHIELD_RECHARGE_STARTS_EVENTS:
         raise DataError(
-            f"Enchantment Effects row {index}: {who} lengthens the hold before "
-            f"decay on the event {event or '(none)'!r}. Only an evasion does: "
-            f"{', '.join(FERVOUR_HOLD_EXTENDED_EVENTS)}.")
+            f"Enchantment Effects row {index}: {who} starts the energy shield "
+            f"recharge on the event {event or '(none)'!r}. Only an evasion does: "
+            f"{', '.join(SHIELD_RECHARGE_STARTS_EVENTS)}.")
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
                             ("Scale", clean(_cell(raw, headers, "Scale")))):
         if written:
             raise DataError(
-                f"Enchantment Effects row {index}: {who} lengthens the hold "
-                f"before decay and states {column} {written!r}. Its value is "
-                f"the seconds and nothing else, so the column must be empty.")
+                f"Enchantment Effects row {index}: {who} starts the energy "
+                f"shield recharge and states {column} {written!r}. Its value is "
+                f"1 and nothing else, so the column must be empty.")
 
 
 def _check_strongest_near_action(index: int, who: str, action: str,

@@ -331,7 +331,7 @@ bool FCataclysmForgeDamageTypesSpecificTest::RunTest(const FString&)
 	TestEqual(TEXT("five days below 100 residue"), Plan.Days, 5);
 	TestEqual(TEXT("1,250 gold, at 40 residue 2,250"), Plan.Gold, static_cast<int64>(2250));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::DamageTypeQuestion(Plan),
-			  FString(TEXT("Press again to infuse Demonic: one Sovereign Ingot, 2,250 gold, residue 40 to 90, 5 days of the "
+			  FString(TEXT("Press again to infuse Demonic: one Sovereign Ingot, 2,250 gold, residue 40 to 90, 1 day of the "
 						   "run.")));
 	TestEqual(TEXT("a type no sword can carry"), Refusal(Item, Void), FString(TEXT("That weapon cannot carry Void.")));
 	TestEqual(TEXT("a type it carries"), Refusal(Item, War), FString(TEXT("That weapon carries War already.")));
@@ -372,7 +372,7 @@ bool FCataclysmForgeDamageTypesSpecificTest::RunTest(const FString&)
 	TestEqual(TEXT("War, Death, Demonic"), TypesOf(*After), FString(TEXT("War, Death, Demonic")));
 	TestEqual(TEXT("residue 40 becomes 90"), After->Residue, 90.0f, 0.001f);
 	TestEqual(TEXT("the Sovereign Ingot is used"), Scene.Bag()->CountOfMaterial(Ingot), 0);
-	TestEqual(TEXT("five days passed"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("five forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	return true;
 }
 
@@ -459,7 +459,9 @@ bool FCataclysmForgeDamageTypesChangeTest::RunTest(const FString&)
 // FD5. Weapons only, and on the weapon made at creation every craft but a change of its first type, the one chosen for
 // the character (issue #2845, option (b), ruled 2026-12-09; until then that weapon was refused every craft): the rule's
 // refusals, the screen's buttons and detail, and two presses on the screen infusing a type. THE CONTROL for the chosen
-// type is the same sword not made at creation, whose War a change does take.
+// type is the same sword not made at creation, whose War a change does take. SINCE THE PROGRESSIVE VIEWS (the owner,
+// 2026-12-18) the types a weapon lacks are one row, "Add a damage type you choose...", whose press opens their list on
+// the Enchanter tab; a type chosen there is asked, and the confirm infuses it.
 // --------------------------------------------------------------------------------------------------------------------
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeDamageTypesScreenTest,
 	"Cataclysm.ForgeDamageTypes.OnlyAWeaponIsOfferedTheCraftsAndTheTypeChosenAtCreationIsNeverChanged",
@@ -517,14 +519,13 @@ bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 	};
 	AddInfo(FString::Printf(TEXT("DAMAGE TYPE BUTTONS: sword: %s; at its 4: %s; creation: '%s'; helm: '%s'"), *Offered(Sword()),
 							*Offered(Full), *Offered(Creation), *Offered(Helm)));
-	TestEqual(TEXT("the sword: a random infusion, each type it lacks, and a change of each it carries"), Offered(Sword()),
-			  FString(TEXT("Infuse a random damage type | Infuse Demonic | Infuse Pestilence | Infuse Famine | Infuse "
-						   "Celestial | Infuse Chaos | Change War | Change Death")));
+	TestEqual(TEXT("the sword: a random infusion, one row to choose a type it lacks, and a change of each it carries"),
+			  Offered(Sword()),
+			  FString(TEXT("Infuse a random damage type | Add a damage type you choose\u2026 | Change War | Change Death")));
 	TestEqual(TEXT("at its 4: changes only"), Offered(Full),
 			  FString(TEXT("Change War | Change Death | Change Demonic | Change Chaos")));
 	TestEqual(TEXT("the weapon made at creation: the infusions, and a change of Death but not of War"), Offered(Creation),
-			  FString(TEXT("Infuse a random damage type | Infuse Demonic | Infuse Pestilence | Infuse Famine | Infuse "
-						   "Celestial | Infuse Chaos | Change Death")));
+			  FString(TEXT("Infuse a random damage type | Add a damage type you choose\u2026 | Change Death")));
 	TestEqual(TEXT("a helm: none"), Offered(Helm), FString());
 	TestEqual(TEXT("the sword's detail line"), UCataclysmForgeLayout::DamageTypesDetailFor(Sword(), 4),
 			  FString(TEXT("Damage types: War, Death; 2 of at most 4.")));
@@ -553,13 +554,16 @@ bool FCataclysmForgeDamageTypesScreenTest::RunTest(const FString&)
 	Screen->SetWorldContextForTests(Scene.World);
 	Screen->RefreshDisplay();
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Cell)));
-	TestEqual(TEXT("the chosen sword shows eight damage-type buttons"), Screen->DamageTypeActionsShown().Num(), 8);
+	TestEqual(TEXT("the chosen sword shows four damage-type buttons"), Screen->DamageTypeActionsShown().Num(), 4);
 	TestTrue(TEXT("and its types in the detail"), Screen->DetailText().Contains(TEXT("Damage types: War, Death; 2 of at most 4.")));
-	const FName InfuseCelestial(TEXT("InfuseType_Celestial"));
-	Screen->ClickDamageTypeActionForTests(InfuseCelestial);
+	// THE CHOOSER'S PRESS OPENS THE LIST ON THE ENCHANTER TAB; CELESTIAL CHOSEN THERE IS THE FIRST PRESS.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Enchanter);
+	Screen->ClickDamageTypeActionForTests(UCataclysmForgeLayout::InfuseChosenTypeButtonName());
+	TestTrue(TEXT("the chooser opens the list"), Screen->IsDamageTypeListOpen());
+	Screen->ClickActionForTests(UCataclysmForgeLayout::DamageTypeChoiceButtonNameFor(FName(TEXT("Celestial"))));
 	TestTrue(TEXT("the first press asks"), Screen->MessageText().StartsWith(TEXT("Press again to infuse Celestial")));
 	TestEqual(TEXT("and changes nothing"), Scene.Bag()->ItemAt(Cell)->DamageTypes.Num(), 2);
-	Screen->ClickDamageTypeActionForTests(InfuseCelestial);
+	Screen->ConfirmForTests();
 	AddInfo(FString::Printf(TEXT("SCREEN INFUSED: %s; %s"), *TypesOf(*Scene.Bag()->ItemAt(Cell)), *Screen->MessageText()));
 	TestEqual(TEXT("the second press does it"), TypesOf(*Scene.Bag()->ItemAt(Cell)), FString(TEXT("War, Death, Celestial")));
 	TestTrue(TEXT("and says so"), Screen->MessageText().StartsWith(TEXT("The weapon carries Celestial now.")));

@@ -135,6 +135,24 @@ TIER_RANGES: dict[str, tuple[tuple[int, int], ...]] = {
     'Flat minion chance to bleed': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
     'Flat minion chance to burn': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
     'Flat minion chance to necrose': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    # Step 1 of the minion defence work, 2026-12-19 (judgements accepted by the coordinating session): the eight other
+    # minion ailment chances as the first three; life regeneration every ten seconds and damage taken reduction, each
+    # in whole numbers because an affix rolls whole numbers (issue #2883).
+    'Flat minion chance to poison': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to disease': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to apply void splinter': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to madden': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to cripple': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to weaken': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to shred': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion chance to stun': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion life regeneration every ten seconds': ((2, 3), (4, 5), (6, 7), (8, 9), (10, 11), (12, 13), (14, 15)),
+    'Flat minion damage taken reduction': ((3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16)),
+    # Step 2 of the minion gear work, 2026-12-19 (ruled by the coordinating session): all resistances above the
+    # player's All row on purpose, because it is a minion's only gear source of resistance; life leech on the
+    # player's own life leech band.
+    'Flat minion all resistances': ((5, 7), (8, 10), (11, 13), (14, 16), (17, 19), (20, 22), (23, 25)),
+    'Flat minion life leech': ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14)),
     'Flat energy shield regeneration': ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14)),
 }
 

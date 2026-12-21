@@ -64,7 +64,7 @@ def test_every_affix_row_states_the_simulations_seven_ranges():
         stated[row["AffixName"]] = tuple(zip(numbers[0::2], numbers[1::2], strict=True))
     assert stated == affix_ranges.TIER_RANGES
     # 77 since Fervour slice A (2026-12-18) added "Increased maximum Fervour".
-    assert len(stated) == 77
+    assert len(stated) == 89
 
 
 def test_every_implicit_states_the_simulations_whole_value_at_plus_nought():

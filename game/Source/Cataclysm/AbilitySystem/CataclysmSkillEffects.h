@@ -22,6 +22,18 @@ struct FGameplayEffectSpec;
 struct FCataclysmDamageResult;
 
 /**
+ * One enemy a blow landed on and what it landed, for a caller that acts on each afterwards: Relentless's burst, which
+ * lays a Bleed and a Poison on what it lands on (`UCataclysmSkillEffects::ExplodeForOverkill`, the Shadow tree's slice
+ * S6, 2026-12-20). `Landed` is `FCataclysmDamageResult::Landed`, everything the blow dealt after mitigation.
+ */
+struct FCataclysmBlowLanded
+{
+	TWeakObjectPtr<AActor> Target;
+	float DealtToHealth = 0.0f;
+	float Landed = 0.0f;
+};
+
+/**
  * How a hit reached its target, which decides two steps of the mitigation order.
  *
  * NOT WHAT THE HIT IS -- its damage and its damage type are elsewhere. This is
@@ -294,8 +306,8 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * This blow is a critical strike whatever the roll, should it land, at the attacker's multiplier. ONE WRITER: an
 	 * `echo_hit_later` echo of a hit that was critical, Flaying Lash's second crack (WAR-WHP-H-4), ruled by the
 	 * coordinating session 2026-12-10 (J1c): the echo copies the first crack's critical outcome. Handed to the defender
-	 * as `CertainCriticalDataName`. It does not use up a Chain Execution charge, which only a hit that the charge made
-	 * critical spends. Ignored when `bCannotCriticallyStrike` is set.
+	 * as `CertainCriticalDataName`. It does not use up a next-hit critical strike charge, which only a hit that the
+	 * charge made critical spends. Ignored when `bCannotCriticallyStrike` is set.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	bool bCertainCritical = false;
@@ -310,6 +322,18 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	float CarriedCritMultiplier = 0.0f;
+
+	/**
+	 * This blow is a critical strike ALREADY PRICED at this multiplier, in per cent; nought, the default, for every other
+	 * blow. ONE WRITER: a raised minion's blow that Master's Edge made critical (`ACataclysmMinion::PriceBlowAgainst`),
+	 * whose figure already holds the multiplier. The defender reports the hit critical, should it land, at this
+	 * multiplier, and never rolls or multiplies it again. Until 2026-12-20 such a blow was dealt larger and reported as
+	 * a plain hit, so no on-critical effect heard it, with Conduit or without. Ruled by the coordinating session that
+	 * day. Handed to the defender as `PricedCriticalDataName`; it works with `bCannotCriticallyStrike` set, as a
+	 * minion's always is, because the blow does not crit here: it was critical when it was priced.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
+	float PricedCriticalMultiplier = 0.0f;
 
 	/**
 	 * This blow ignores none of the target's armour or resistance.
@@ -407,6 +431,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * summoner's name, so without this every imp would carry its summoner's
 	 * chance to bleed from gear. The design names it among what does not cross:
 	 * "A minion does not take the summoner's ... chance to apply an ailment".
+	 * That is the rule WITHOUT CONDUIT. Under Conduit the summoner's chances
+	 * still do not travel on the blow; they join the minion's own roll where it
+	 * lands (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	bool bCarriesNoAilmentChance = false;
@@ -875,6 +902,25 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 */
 	bool bPricedFromItsAppliersStats = false;
 
+	/**
+	 * Whether this blow, once it gets through, writes its attacker down as having struck the character it lands on
+	 * (`UCataclysmAbilitySystemComponent::NoteStruckBy`). FALSE FOR THE SIX BLOWS `UCataclysmVitalAttributeSet` DOES NOT
+	 * RECORD where a blow has got through, each ruled there: the consequence of a death, a worn row's answer to an
+	 * event, the explosion an ailment made when it ended, a wearer's share of a blow on an ally beside it, a point-blank
+	 * skill's share struck at an ally, and a tick of converted damage. That set reads them from the effect's stamps,
+	 * which `UCataclysmSkillEffects` writes from these fields.
+	 *
+	 * WRITTEN FOR "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6,
+	 * 2026-12-18): `UCataclysmSkillEffects::ApplyHit` marks the enemy itself for the blow it refuses, and must mark it
+	 * for exactly the blows that set would have. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` checks
+	 * the two lists name the same six.
+	 */
+	bool MayMarkItsTarget() const
+	{
+		return !bIsConsequenceOfADeath && !bIsARowsAnswerToAnEvent && !bIsAnExplosionAtAnAilmentsEnd
+			&& !bIsAShareOfDamageDoneToAnAlly && AreaSkillShareOnAnAllyPercent <= 0.0f && !bIsConvertedDamage;
+	}
+
 	/** A hit that covers ground rather than touching one target. */
 	static FCataclysmHitDelivery Area()
 	{
@@ -1294,11 +1340,14 @@ public:
 	 *                       not struck again (`FCataclysmStruckOnce`, the shotgun stat ruled 2026-12-05): a remains
 	 *                       detonation's, from `UCataclysmRemains::Detonate`. Null for every other caller, which strikes
 	 *                       every enemy in reach as before.
+	 * @param OutLanded  each enemy a blow landed on and what it landed, for Relentless's burst (the Shadow tree's slice
+	 *                   S6, 2026-12-20). Null for every other caller.
 	 * @return how many enemies a blow was sent at. Nought for an overkill or a share of nought.
 	 */
 	static int32 ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At, float Overkill,
 									float SharePercent, float RadiusCm = OverkillExplosionRadiusCm,
-									struct FCataclysmStruckOnce* OncePerTarget = nullptr);
+									struct FCataclysmStruckOnce* OncePerTarget = nullptr,
+									TArray<FCataclysmBlowLanded>* OutLanded = nullptr);
 
 	/** How far "Enemies killed by traps explode" reaches from the body: the sentence's 4 meters. Traps layer 4. */
 	static constexpr float KillingBlowExplosionRadiusCm = 400.0f;
@@ -2434,11 +2483,25 @@ public:
 	static const TCHAR* CarriedCritMultiplierDataName;
 
 	/**
+	 * The name a blow's already-priced critical strike multiplier is stamped under:
+	 * `FCataclysmHitDelivery::PricedCriticalMultiplier`, read by `UCataclysmVitalAttributeSet`. Master's Edge, 2026-12-20.
+	 */
+	static const TCHAR* PricedCriticalDataName;
+
+	/**
 	 * The name an effect is stamped under when its blow is the consequence of a death, with any value above
 	 * nought. Ruled 2026-10-07. A plain name and no gameplay tag, as `ConvertedDamageDataName` is. Read by
 	 * `UCataclysmCombatEvents::NoteBlow`. See `FCataclysmHitDelivery::bIsConsequenceOfADeath`.
 	 */
 	static const TCHAR* ConsequenceOfADeathDataName;
+
+	/**
+	 * The stat "Your first hit against each enemy deals no damage" (D2-2, the new-code drawbacks' slice 6, 2026-12-18)
+	 * gives: a flag, worn when it reads above nought. It has no gameplay attribute; `ApplyHit` reads it with
+	 * `UCataclysmAbilitySystemComponent::StatForSkill` and the blow's skill tags on the blow's instigator, as slice 1's
+	 * flags are read.
+	 */
+	static const TCHAR* FirstHitDealsNoDamageStat;
 
 	/**
 	 * The name an effect is stamped under when its blow is one returned for a blow taken, with any value above nought.
@@ -2746,7 +2809,8 @@ public:
 	 * mirrors the immunity end and keeps a drawback worn on every slot from
 	 * reaching fourteen times. Ruled 2026-09-24 under the owner's delegation.
 	 *
-	 * CALLERS DO NOT TAKE THIS AS IT IS: a stun or a knockdown asks
+	 * CALLERS DO NOT TAKE THIS AS IT IS: a stun, a knockdown, a pin (since
+	 * 2026-12-18), a fear, a silence and a taunt ask
 	 * `HeldSecondsAfterCrowdControlResistance`, and a shove asks
 	 * `ShoveAfterCrowdControlResistance`. Each puts its own bound on the
 	 * lengthening.
@@ -2769,7 +2833,8 @@ public:
 	static constexpr float MostCrowdControlLengthening = -100.0f;
 
 	/**
-	 * A stun's or a knockdown's seconds after the target's crowd control
+	 * A hold's seconds (a stun's, a knockdown's, a pin's, a fear's, a silence's
+	 * or a taunt's) after the target's crowd control
 	 * resistance, which may lengthen them, but never past
 	 * `UCataclysmDamageCalculation::LongestStunSeconds`. Issue #1951.
 	 *
@@ -3159,6 +3224,19 @@ public:
 	 * `ACataclysmEnemyController` stops ordering a pinned creature to walk and
 	 * lets it keep attacking, and `ACataclysmPlayerController` refuses movement
 	 * input and allows skills.
+	 *
+	 * REFUSED BY A TARGET IMMUNE TO A PIN, OR WHOSE CROWD CONTROL RESISTANCE
+	 * TAKES THE HOLD TO NOTHING, whatever applies it: a skill's own pin (Impale,
+	 * Nail Down), the Device wire, the Thicket, the root after a stagger and a
+	 * summon rising at an enemy all come through here. Ruled by the coordinating
+	 * session on 2026-12-18 for consistency, so a player does not find by testing
+	 * that Unyielding stops some pins and not others. Immunity is
+	 * `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")`, which
+	 * `immune_to_crowd_control` answers for every effect; a refusal for immunity
+	 * is noted as a refused crowd control, as a stun's is. A resistance below a
+	 * hundred shortens the pin, through `HeldSecondsAfterCrowdControlResistance`,
+	 * as it shortens a stun, a knockdown, a fear, a silence and a taunt: 50 holds
+	 * a 4 second pin for 2.
 	 *
 	 * A SECOND PIN ON A TARGET ALREADY PINNED AT LEAST AS STRONGLY leaves that
 	 * pin's increase standing and only refreshes how long it runs, never

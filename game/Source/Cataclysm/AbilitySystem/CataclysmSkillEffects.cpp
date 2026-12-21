@@ -428,7 +428,9 @@ const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.C
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
+const TCHAR* UCataclysmSkillEffects::PricedCriticalDataName = TEXT("Cataclysm.PricedCritical");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
+const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
 const TCHAR* UCataclysmSkillEffects::CannotBeEvadedDataName = TEXT("Cataclysm.CannotBeEvaded");
 const TCHAR* UCataclysmSkillEffects::CannotBeMitigatedDataName = TEXT("Cataclysm.CannotBeMitigated");
@@ -1076,6 +1078,41 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 		}
 	}
 
+	// "YOUR FIRST HIT AGAINST EACH ENEMY DEALS NO DAMAGE" (D2-2, the new-code drawbacks' slice 6, 2026-12-18): a hit of
+	// the wearer's on an enemy no blow of the wearer's has yet got through to is not dealt, and it marks the enemy as
+	// struck, so the next hit is dealt in full. AFTER THE ONE-ENEMY CHECK: a blow that rule refuses never reaches the
+	// enemy, so it is not that enemy's first hit.
+	//
+	// THE WEARER'S OWN HITS ONLY, read on the instigator's own ability system. A minion's blow is the minion's, so it is
+	// never refused (ruled 2026-12-18, Q6: "a minion's blow is not your hit"); a tick is not a hit, and a ground zone's
+	// pulse is dealt by `ApplyDirectDamage` and never reaches this function. Those still mark the enemy where they get
+	// through, in `UCataclysmVitalAttributeSet`, under `UCataclysmCombatEvents::AttackerOf`, which is the key this asks
+	// with.
+	//
+	// THE REFUSED HIT SETS NOTHING OFF (ruled 2026-12-18, Q5 and F1): no damage, no announcement, no ailment, no on-hit
+	// row. So no `first_hit_dealt` is raised and no "first hit" row ever acts for the wearer: the first hit is the one
+	// refused. It writes the same records any first blow writes, never as a critical (F2), and reports itself to the
+	// caller as a blow that landed on nothing, as the one-enemy check above does.
+	if (!Delivery.bIsDamageOverTime && Delivery.MayMarkItsTarget()
+		&& UCataclysmTargeting::IsHostileTo(Target, Instigator))
+	{
+		const UCataclysmAbilitySystemComponent* Wearer = Cast<UCataclysmAbilitySystemComponent>(Source);
+		UCataclysmAbilitySystemComponent* Struck = Cast<UCataclysmAbilitySystemComponent>(Defender);
+		const UAbilitySystemComponent* StrikerKey =
+			UCataclysmTargeting::AbilitySystemOf(UCataclysmCombatEvents::AttackerOf(Instigator));
+		if (Wearer && Struck && StrikerKey
+			&& Wearer->StatForSkill(FName(FirstHitDealsNoDamageStat), SkillTags, 0.0f) > 0.0f
+			&& !Struck->WasStruckBy(StrikerKey))
+		{
+			Struck->NoteStruckBy(StrikerKey, /*bCritical=*/false);
+			if (OutResolved)
+			{
+				OutResolved->bEvaded = true;
+			}
+			return 0.0f;
+		}
+	}
+
 	// AND A LEVELLED SKILL'S BLOW ON A CREATURE IS WORTH ITS LEVEL'S PERCENTAGE. Issue #2764, ruled 2026-11-19: each
 	// skill level multiplies the skill's damage percentage by 1.0567, and the percentage multiplies the weapon part of
 	// the blow before the increases and the "more" multipliers, so the factor sits in the base bucket. HERE, ONCE, for
@@ -1627,20 +1664,14 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 				// becoming magnitude. Cold Hands and Grave Cold reach a thrall this way since the same day; they were
 				// `apply_status` rows on `minion_hit` until then, and no row lays an ailment on `minion_hit` now, so
 				// nothing is laid twice.
-				if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Landed->Landed()))
-				{
-					const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(
-						UCataclysmCommand::CommanderOf(Instigator), UCataclysmCommand::ThrallMinionTags());
-					if (!Chances.IsEmpty())
-					{
-						FCataclysmLaidByAMinion Pricing;
-						Pricing.LevelFactor = CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target);
-						Pricing.SkillRowToCredit = Thrall->TakenBySkillRow;
-						UCataclysmAilments::RollChancesOn(Chances, Instigator, Target, Landed->DealtToHealth,
-														  /*bIsBlunt=*/false, Landed->bWasCritical, /*Skill=*/nullptr,
-														  &Pricing);
-					}
-				}
+				// AND UNDER CONDUIT THE COMMANDER'S OWN CHANCES IN THE SAME ROLL, priced as the commander's
+				// (`UCataclysmAilments::RollForAFollowersBlow`, ruled by the coordinating session 2026-12-20).
+				UCataclysmAilments::RollForAFollowersBlow(
+					Instigator, Target, Landed->Landed(), Landed->DealtToHealth, Landed->bWasCritical,
+					Landed->bEvaded || Landed->bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Instigator),
+					UCataclysmCommand::ThrallMinionTags(), /*bArea=*/false,
+					CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target), Thrall->TakenBySkillRow,
+					/*bAddChancesSetOnTheDefender=*/false, /*bOnlyUnderConduit=*/false);
 			}
 		}
 		// AND A CRITICAL STRIKE THE INSTIGATOR LANDED IS TOLD TO ITS RUNNING BUFFS, ONCE THE BLOW IS WHOLLY RESOLVED. Issue
@@ -1665,6 +1696,17 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			&& (!Arrived.bIsARowsAnswerToAnEvent || Arrived.bIsAnExtraStrike))
 		{
 			UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Instigator, Target, Arrived.Skill.Get());
+		}
+		// AND A MELEE HIT CHAINS TO THE NEAREST OTHER ENEMY, while a self buff of the striker's states it (Unchained Fury's
+		// skill enchantment, WAR-FST-U-1, 2026-12-19): the hit as it was sent, before the struck enemy's defences. The
+		// same filter as Flurry's below, a melee hit, and not a use a minion cast in the player's name. See
+		// `UCataclysmSelfBuffSkill::BuffMeleeHitsChainMetresStat`.
+		if (bDealt && Arrived.bIsMelee && NamedCastBy.IsExplicitlyNull() && !Landed->bEvaded
+			&& !Landed->bRefusedByImmunityToAttacker && !bAShareOnAnAlly && !Arrived.bIsDamageOverTime
+			&& !Arrived.bIsConsequenceOfADeath && !Arrived.bIsRetaliation && !Arrived.bIsAnExplosionAtAnAilmentsEnd
+			&& !Arrived.bIsAShareOfDamageDoneToAnAlly && !Arrived.bIsARowsAnswerToAnEvent)
+		{
+			UCataclysmSelfBuffSkill::ChainAMeleeHit(Source, Target, Sent, DeliveredBy);
 		}
 		// AND FLURRY OF THE DEAD: "Your hits strike again once for every 10 Fervour held, up to 10 extra strikes" (the Death
 		// line's finishing slice E, 2026-11-26). The same filter as the crows' above, less the critical strike: a blow the
@@ -1974,7 +2016,8 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 
 int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At,
 												 float Overkill, float SharePercent, float RadiusCm,
-												 FCataclysmStruckOnce* OncePerTarget)
+												 FCataclysmStruckOnce* OncePerTarget,
+												 TArray<FCataclysmBlowLanded>* OutLanded)
 {
 	const float Damage = Overkill * SharePercent / 100.0f;
 	if (!IsValid(Killer) || Overkill <= 0.0f || SharePercent <= 0.0f || Damage <= 0.0f)
@@ -2014,10 +2057,16 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		{
 			continue;
 		}
-		if (ApplyDirectDamage(Killer, Target, Damage, Delivery))
+		FCataclysmDamageResult Resolved;
+		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
 			++Struck;
+			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
+			if (OutLanded)
+			{
+				OutLanded->Add({Target, Resolved.DealtToHealth, Resolved.Landed()});
+			}
 		}
 	}
 	return Struck;
@@ -2507,6 +2556,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName),
 									 Delivery.CarriedCritMultiplier);
 	}
+	// AND A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, at its multiplier: Master's Edge on a minion's (2026-12-20).
+	if (Delivery.PricedCriticalMultiplier > 0.0f)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PricedCriticalDataName),
+									 Delivery.PricedCriticalMultiplier);
+	}
 	if (Delivery.bCannotPenetrate)
 	{
 		const FGameplayTag NoPenetration =
@@ -2970,9 +3025,11 @@ FCataclysmDamageOverTimeNumbers UCataclysmSkillEffects::DamageOverTimeNumbers(
 	// whose third line asks would have left the next reader to work out whether
 	// the difference was deliberate. `dot_duration` has a row of its own since
 	// issue #1833, "Poison you apply lasts 30%-60% longer".
-	// No row exercises `dot_frequency`, so the unchanged-behaviour control in
-	// CataclysmPlayerClassStatsTests.cpp is still what stands behind it, and it
-	// lists all three.
+	// `dot_frequency` had no row then. Two passive rows have it now: Arterial
+	// (`Shadow_basic_a_b1`), and Quickening (`Shadow_capstone_25` option 3)
+	// since the Shadow tree's slice S4 (2026-12-20), tested by
+	// `Cataclysm.DeathTrees.QuickeningHalvesTheGap...`. The unchanged-behaviour
+	// control in CataclysmPlayerClassStatsTests.cpp still lists all three.
 	const float FrequencyScale = AsMultiplierForSkill(
 		Source, UCataclysmCombatAttributeSet::GetDotFrequencyAttribute(),
 		FName(TEXT("dot_frequency")), Tags);
@@ -4684,11 +4741,11 @@ namespace
 	 * also briefly rooted for 0.5-1.5 seconds".
 	 *
 	 * A ROOT IS A PIN WITH NO INCREASE: the target cannot walk and can still
-	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL, which
-	 * `ApplyPin` does not ask for itself: one whose crowd control resistance
-	 * takes a hold to nothing, and one a running skill makes immune. A
-	 * resistance below a hundred does not shorten it, as it does not shorten
-	 * any other pin.
+	 * turn and attack. REFUSED FOR A TARGET IMMUNE TO CROWD CONTROL by
+	 * `ApplyPin` itself, since 2026-12-18, as every pin is: one whose crowd
+	 * control resistance takes a hold to nothing, and one a running skill makes
+	 * immune. A resistance below a hundred shortens it, as it shortens every
+	 * other pin and every other hold.
 	 */
 	void CataclysmSkillEffectsRootAfterStagger(AActor* Instigator, AActor* Target)
 	{
@@ -4699,9 +4756,7 @@ namespace
 			? Asking->StatForSkill(FName(UCataclysmSkillEffects::StaggerRootSecondsStat),
 								   FGameplayTagContainer(), 0.0f)
 			: 0.0f;
-		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator)
-			|| UCataclysmSkillEffects::AfterCrowdControlResistance(Target, RootSeconds) <= 0.0f
-			|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+		if (RootSeconds <= 0.0f || !UCataclysmTargeting::IsHostileTo(Target, Instigator))
 		{
 			return;
 		}
@@ -5717,6 +5772,22 @@ bool UCataclysmSkillEffects::ApplyPin(AActor* Instigator, AActor* Target,
 	UAbilitySystemComponent* Defender = UCataclysmTargeting::AbilitySystemOf(Target);
 	if (!Source || !Defender)
 	{
+		return false;
+	}
+
+	// THE TARGET'S CROWD CONTROL RESISTANCE SHORTENS IT, AND AT 100 IT DOES NOT LAND AT ALL, by whatever applies the
+	// pin, as a stun, a knockdown, a fear, a silence and a taunt are shortened. And a target immune to a pin is not
+	// pinned; that refusal is noted as a refused crowd control, as a stun's is. Ruled by the coordinating session
+	// 2026-12-18, so every pin obeys what the root after a stagger alone asked before, and is shortened as every other
+	// hold is. The header says why. In the stun's order: the resistance first, then the immunity.
+	DurationSeconds = HeldSecondsAfterCrowdControlResistance(Target, DurationSeconds);
+	if (DurationSeconds <= 0.0f)
+	{
+		return false;
+	}
+	if (UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Pin")))
+	{
+		NoteCrowdControlReceived(Instigator, Target, /*bRefused=*/true);
 		return false;
 	}
 

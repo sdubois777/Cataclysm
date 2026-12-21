@@ -309,11 +309,25 @@ public:
 	 * condition, so it is folded into the attribute, and a zero fallback would
 	 * throw it away for an ability system with no stat line recorded.
 	 *
+	 * AND LAST BREATH'S SHARE OF CURRENT HEALTH, since the Soul Collector tree's slice 4 (2026-12-20): "Each kill
+	 * restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`. Here, so every kill
+	 * that healed before still heals: the character's own, one a row's action made, and a follower's kill Death's Toll
+	 * makes the character's. BOTH SHARES ARE OF THE HEALTH AT THE KILL, before either heals, and arrive as one
+	 * `TopUp`.
+	 *
 	 * @return the health really restored, which is zero for a character
-	 *         without the option, for one already at full health, and for one
+	 *         without either option, for one already at full health, and for one
 	 *         with no class resource attribute set
 	 */
 	static float RestoreHealthOnKillAtNoCost(UAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * How much of a character's CURRENT health a kill restores at no cost, in percent: the Soul Collector's Last Breath,
+	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20), which
+	 * moved Last Breath off `HealthRestoredOnKillAtNoCostStat` (a share of maximum health, the Ravager's Long Hold's).
+	 * Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
+	 */
+	static const TCHAR* HealthRestoredOnKillOfCurrentPercentStat;
 
 	/**
 	 * The stat holding the share of maximum health, in per cent, a kill by a critical strike restores: the Shadow's Clean
@@ -846,13 +860,6 @@ public:
 	static const TCHAR* KillChainSecondsStat;
 
 	/**
-	 * The full length of the hold before decay, in seconds, as ruled: the grace the last kill set, and before any kill
-	 * a common kill's grace (`KillDecayGraceSecondsStat` asked as if against rung 0). The Death trees' slice C4b1
-	 * (2026-11-25). Nought for an ability system that is not this game's.
-	 */
-	static float KillDecayHoldFullSeconds(const UAbilitySystemComponent* AbilitySystem);
-
-	/**
 	 * The switch that makes a follower's kill this character's for the Soul Collector tree: Death's Toll, "Enemies your
 	 * minions, gadgets and traps kill give you their Fervour, and count as your kills for everything this tree asks".
 	 * The Death trees' slice C4b2 (2026-11-25). No attribute and no base.
@@ -884,9 +891,13 @@ public:
 	 * to the announcer (`UCataclysmCombatEvents::AfterThisDeathIsHeard`) so a creature it kills is `Killer`'s kill,
 	 * raises `kill`, and bursts in turn. The one place both the character's own kill and a follower's kill Death's Toll
 	 * makes its own make the burst. The Death trees' slice C4c1 (2026-11-25). Nothing for a share or a maximum of nought.
+	 *
+	 * @param bLaysBleedAndPoison  Relentless's: every enemy the burst lands on is left carrying a Bleed and a Poison of
+	 *                             `Killer`'s (`UCataclysmAilments::LayBleedAndPoisonCertainly`). The Shadow tree's
+	 *                             slice S6
 	 */
 	static void BurstTheSlain(AActor* Killer, const AActor* Slain, const FVector& At, float SlainMaximum,
-							  float SharePercent);
+							  float SharePercent, bool bLaysBleedAndPoison = false);
 
 	/**
 	 * Grim Wake: mark every enemy of the killer's within the widest `ReachMetres` of its rows under

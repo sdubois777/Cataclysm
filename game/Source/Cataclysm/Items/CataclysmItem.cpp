@@ -1732,28 +1732,39 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					// C4c1 (2026-11-25). The value is the share, in per cent.
 					Action.bBurstSlainForMaximumHealth = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::BurstSlainForMaximumHealthAction, ESearchCase::IgnoreCase);
+					// AND THE SAME BURST LAYING A BLEED AND A POISON: Relentless, the Shadow tree's slice S6
+					// (2026-12-20).
+					Action.bBurstSlainLayingBleedAndPoison = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction,
+						ESearchCase::IgnoreCase);
 					// AND WHETHER IT PASSES THE WEARER'S BLEED LEFT ON A DEAD ENEMY TO THE STRONGEST NEAR IT: Blood
 					// Debt, the Death trees' slice C4c2 (2026-11-25). The value is the seconds.
 					Action.bPassBleedLeftToStrongest = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction, ESearchCase::IgnoreCase);
-					// AND WHETHER IT MAKES THE NEXT LANDED HIT A CRITICAL STRIKE: Chain Execution, the Death trees' slice
-					// C4d1 (2026-11-25). The value is the seconds.
+					// AND WHETHER IT MAKES THE NEXT LANDED HIT A CRITICAL STRIKE: Slip and Brim, and Chain Execution
+					// from the Death trees' slice C4d1 (2026-11-25) until the Shadow tree's slice S4 (2026-12-20). The
+					// value is the seconds.
 					Action.bNextHitCritical = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::CriticalNextHitAction, ESearchCase::IgnoreCase);
-					// AND WHETHER IT LENGTHENS A RUNNING HOLD BEFORE THE FERVOUR DECAY: Keep the Count, the Death trees'
-					// slice C6a (2026-11-25). The value is the seconds.
-					Action.bExtendFervourHold = Effect->Action.Equals(
-						UCataclysmAbilitySystemComponent::FervourHoldExtendedAction, ESearchCase::IgnoreCase);
+					// AND WHETHER IT STARTS THE ENERGY SHIELD'S RECHARGE AT ONCE: Quick Ward, the Shadow tree's slice
+					// S3 (2026-12-20).
+					Action.bStartShieldRecharge = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT DOUBLES AN EVASION'S CRITICAL STRIKE CHARGE ON A ROLL OF ITS CHANCE: Twice Answered,
 					// the Death trees' slice C6b4 (2026-11-25). The chance is the row's `ChancePercent`.
 					Action.bNextHitCriticalTwice = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::CriticalTwiceOnEvasionAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT STRIKES THE STRONGEST ENEMY NEAR ON A KILL, Blade Echo, or moves beside it and
-					// strikes, Thousand Cuts: the Death trees' slice C6e (2026-11-25).
+					// strikes, Thousand Cuts until the Shadow tree's slice S5 and the Lunge enchantment: the Death
+					// trees' slice C6e (2026-11-25).
 					Action.bStrikeStrongestNear = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::StrikeStrongestNearAction, ESearchCase::IgnoreCase);
 					Action.bDashToStrongestAndStrike = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction, ESearchCase::IgnoreCase);
+					// AND THOUSAND CUTS' MOVE THAT STRIKES ONLY A MARKED ENEMY, the Shadow tree's slice S5
+					// (2026-12-20).
+					Action.bDashToStrongestStrikeIfMarked = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction, ESearchCase::IgnoreCase);
 					// AND THE NEAREST ENEMY'S, the War trees' engine slice E2 (2026-11-27).
 					Action.bStrikeNearestNear = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::StrikeNearestNearAction, ESearchCase::IgnoreCase);
@@ -1884,11 +1895,6 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 						Action.bRemoveOwnStacks = true;
 						Action.OwnStacksRemovedOf = UCataclysmAbilitySystemComponent::NodeOfRowName(Effect->Enchantment);
 					}
-					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction,
-											  ESearchCase::IgnoreCase))
-					{
-						Action.NextAttackBonusOf = 1;
-					}
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction,
 											  ESearchCase::IgnoreCase))
 					{
@@ -1896,8 +1902,12 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					}
 					// AND THE RIDERS OF 2026-11-27: Unbreakable Will's blocked damage, Carnage, Spreading Thorns and Phantom
 					// Blades.
+					// AND BLOOD OATH'S RETALIATION DEALT, added as the blocked damage is (2026-12-21).
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction,
-											  ESearchCase::IgnoreCase))
+											  ESearchCase::IgnoreCase)
+						|| Effect->Action.Equals(
+							UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction,
+							ESearchCase::IgnoreCase))
 					{
 						Action.NextAttackBonusOf = 3;
 					}
@@ -1963,11 +1973,10 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					{
 						Action.Base = ECataclysmPoolActionBase::ForEachTenOfEventAmount;
 					}
-					// AND FOR EACH WHOLE HUNDRED OF THE CLASS RESOURCE HELD: Relentless, the Death trees' slice C4d1.
-					else if (Effect->FractionOf.Equals(TEXT("for_each_hundred_class_resource_held"),
-													  ESearchCase::IgnoreCase))
+					// AND FOR EACH FERVOUR HELD, ALL OF IT SPENT: Last Resort, the Bulwark tree edit (2026-12-21).
+					else if (Effect->FractionOf.Equals(TEXT("for_each_fervour_held_spent"), ESearchCase::IgnoreCase))
 					{
-						Action.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;
+						Action.Base = ECataclysmPoolActionBase::ForEachFervourHeldSpent;
 					}
 					// AND A FLAT AMOUNT OF THE CLASS RESOURCE, with the row's chance: Opening Found, Reaper's Due and Tear
 					// Loose, the Death trees' slice C6b3 (2026-11-25).

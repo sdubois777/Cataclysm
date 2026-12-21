@@ -671,7 +671,7 @@ CATACLYSM_SHAPE_ROWS_TEST(FCataclysmShapeRowsSummonCountAndDurationTest,
 	// A SUMMON SKILL STATING ONE IMP FOR 10 SECONDS, used once. Carrying 2 of `shape_count` and 5 of `shape_duration`, the
 	// use raises three imps of 15 seconds each: the two rows combine. THE CONTROL carries neither: one imp of 10. Then the
 	// rows change to 8 of `shape_duration` alone, with nothing re-granted and the skill not pressed again, and a minion
-	// lost is replaced (`SummonReplacementAt`, which Press-Ganged and Rekindled call outside any use): it lasts 18.
+	// lost is replaced (`SummonReplacementAt`, which a re-summon calls outside any use): it lasts 18.
 	const auto Raised = [this](bool bRows, TArray<float>& OutLifetimes, float& OutReplacement) -> bool
 	{
 		FShapeRowsWorld Scope;

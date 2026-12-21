@@ -33,8 +33,9 @@
  * Marks left by a death (the Death trees' slice C4c2, 2026-11-25): the Soul Collector's Grim Wake, "Enemies within 3
  * metres of an enemy you kill take 2% increased damage from you per point for 3 seconds", and the Shadow's Blood Debt,
  * "When an enemy bleeding from you dies, the damage its Bleed had left to deal is dealt over 2 seconds to the strongest
- * enemy within 10 metres". Four tests give rows by hand, one goes through a real player's kill handler on the scene
- * `Cataclysm.Swarm.` builds, and one reads the real rows.
+ * enemy within 10 metres", and since the owner's edit of the Shadow tree (slice S3, 2026-12-20) ", doubled if that
+ * enemy is Deathmarked". Five tests give rows by hand, one goes through a real player's kill handler on a real player
+ * and its player state, and one reads the real rows.
  */
 
 namespace CataclysmKillMarksTest
@@ -151,7 +152,7 @@ namespace CataclysmKillMarksTest
 														   /*bScalesWithInstigator=*/false);
 	}
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one. */
+	/** A real player on a real player state. */
 	struct FMarkScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;
@@ -285,7 +286,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillMarksHandlerTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, on the scene `Cataclysm.Swarm.` builds. A real player holding Grim Wake's row kills a creature with a
+ * The whole path, on a real player and its player state. A real player holding Grim Wake's row kills a creature with a
  * blow: a creature 2 metres from the body is marked, and the player's attack damage against it is 102. Its real imp's
  * kill, under Death's Toll, marks a creature 2 metres from that body too, as ruled. THE CONTROLS: a creature 4 metres
  * from the player's kill is not marked; and the imp's kill without Death's Toll marks nothing.
@@ -404,6 +405,65 @@ bool FCataclysmKillMarksBloodDebtTest::RunTest(const FString&)
 	UCataclysmContagion::AnnounceAfflictedDeath(Poisoned);
 	TestFalse(TEXT("control: a death carrying only the holder's Poison passes nothing"),
 			  UCataclysmDebuffs::CarriesPoisonOrBleedLaidBy(PoisonedElite, Holder));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillMarksBloodDebtMarkedTest,
+	"Cataclysm.KillMarks.BloodDebtDoublesTheBleedPassedToAnEnemyTheHolderMarked",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Blood Debt's doubling, the owner's edit of the Shadow tree (slice S3, 2026-12-20): "doubled if that enemy is
+ * Deathmarked", read as marked by the holder's own Deathmark (`HoldsShadowMarkOn`). The holder holds one mark, which
+ * goes to an Elite 5 metres from a bleeding Common; when the Common dies, the Elite is given a Bleed holding 40, twice
+ * the 20 left. THE CONTROL: the same pair 40 metres away, beyond the mark's 15, where the Elite is unmarked, and it is
+ * given the 20. Prints "BLOOD DEBT MARKED".
+ */
+bool FCataclysmKillMarksBloodDebtMarkedTest::RunTest(const FString&)
+{
+	using namespace CataclysmKillMarksTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	UCataclysmAbilitySystemComponent* System = MarkerAt(World, FVector::ZeroVector);
+	const float M = MarkMetre;
+	ACataclysmEnemyCharacter* Dead = MarkCreature(World, FVector(5 * M, 0, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* Marked = MarkCreature(World, FVector(5 * M, -5 * M, 0), 1000.0f, 1000.0f, 1);
+	ACataclysmEnemyCharacter* FarDead = MarkCreature(World, FVector(5 * M, 40 * M, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* Unmarked = MarkCreature(World, FVector(5 * M, 45 * M, 0), 1000.0f, 1000.0f, 1);
+	if (!TestNotNull(TEXT("set-up: a holder"), System) || !Dead || !Marked || !FarDead || !Unmarked)
+	{
+		AddError(TEXT("set-up: four creatures"));
+		return false;
+	}
+	AActor* Holder = System->GetAvatarActor();
+	TMap<FName, FCataclysmStatInputs> Lines;
+	Lines.Add(FName(UCataclysmAbilitySystemComponent::ShadowMarksStat)).Modifiers = {MarkFlat(1.0f)};
+	System->SetStatInputs(MoveTemp(Lines));
+	System->MaintainShadowMarks();
+	System->SetPoolActions({BloodDebtRow()});
+	if (!TestTrue(TEXT("set-up: the holder marks the near Elite"), System->HoldsShadowMarkOn(Marked))
+		|| !TestFalse(TEXT("set-up: and not the far one"), System->HoldsShadowMarkOn(Unmarked))
+		|| !TestTrue(TEXT("set-up: the holder bleeds the near Common"),
+					 LayMarkAilment(Holder, Dead, TEXT("Keyword.DoT.Bleed")))
+		|| !TestTrue(TEXT("set-up: and the far one"), LayMarkAilment(Holder, FarDead, TEXT("Keyword.DoT.Bleed"))))
+	{
+		return false;
+	}
+	const float Left = UCataclysmDebuffs::BleedLeftLaidBy(Dead, Holder);
+	const float FarLeft = UCataclysmDebuffs::BleedLeftLaidBy(FarDead, Holder);
+
+	UCataclysmContagion::AnnounceAfflictedDeath(Dead);
+	UCataclysmContagion::AnnounceAfflictedDeath(FarDead);
+	const float Passed = UCataclysmDebuffs::BleedLeftLaidBy(Marked, Holder);
+	const float FarPassed = UCataclysmDebuffs::BleedLeftLaidBy(Unmarked, Holder);
+
+	AddInfo(FString::Printf(TEXT("BLOOD DEBT MARKED: left %.2f, passed to the marked Elite %.2f; left %.2f, passed to "
+								 "the unmarked Elite %.2f"),
+							Left, Passed, FarLeft, FarPassed));
+	TestEqual(TEXT("set-up: each Bleed has 20 left"), Left + FarLeft, 40.0f, 0.001f);
+	TestEqual(TEXT("the marked Elite is given twice the 20"), Passed, 40.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: the unmarked Elite is given the 20"), FarPassed, 20.0f, 0.001f);
 	return true;
 }
 

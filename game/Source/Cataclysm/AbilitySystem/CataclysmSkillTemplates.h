@@ -9,6 +9,8 @@
 class ACataclysmMinion;
 class ACataclysmPlantedWeapon;
 class ACataclysmProjectile;
+class ACataclysmTelegraphMarker;
+class UCataclysmProjectileSkill;
 class UAbilitySystemComponent;
 // The pool's change a self buff scaling by `Fervour` follows. Issue #2885, N7.
 struct FOnAttributeChangeData;
@@ -297,6 +299,57 @@ public:
 	float LineReachCm() const;
 
 	/**
+	 * `ground_forward_line_metres`: "Molten Cleave throws its slag forward as an 8 meter line of burning ground in the
+	 * direction you swing" (DEM-GAX-H-1, approved by the coordinating session 2026-12-18). Flat, in metres, asked with the
+	 * skill's tags, so its row names Molten Cleave alone; rows from several items ADD, by the owner's rule of 2026-12-05.
+	 * Above nought, the burning ground a strike leaves is laid INSTEAD as one line that many metres long from end to end,
+	 * its near end at the caster's feet and running the way the swing faces, the skill's `GroundRadius` either side, in
+	 * place of the patch or the line across the arc. No gameplay attribute.
+	 */
+	static const TCHAR* GroundForwardLineMetresStat;
+
+	/** What `GroundForwardLineMetresStat` comes to for this skill, in centimetres; nought for no forward line. */
+	float GroundForwardLineCm() const;
+
+	/** Where a strike's burning ground goes: a patch at `Feet`, a line across its arc, or a row's forward line. */
+	ACataclysmGroundZone* LeaveStrikeGround(const FVector& Feet, const FVector& Ahead);
+
+	/**
+	 * `terrain_thicket_line_metres`: "Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you
+	 * face" (DEM-SPR-U-5, approved by the coordinating session 2026-12-18). Flat, in metres, asked with the skill's tags,
+	 * so its row names Thicket alone; rows from several items ADD, by the owner's rule of 2026-12-05. Above nought, the
+	 * round terrain a strike leaves (a thicket or a pit, never a wall, whose own shape is already a line) is laid instead
+	 * as a line that many metres long from end to end, running from the caster's feet the way the caster faces, and
+	 * `ThicketLineHalfWidthCm` wide either side of its line, widened by area of effect as the round patch was. The
+	 * strike's own blow is unchanged. No gameplay attribute.
+	 *
+	 * NOT DONE WITH `Terrain=Wall`, which the coordinating session asked be checked first (2026-12-18): a wall is solid,
+	 * pins nothing, stops the player's own shots and has no width a row can set.
+	 */
+	static const TCHAR* TerrainThicketLineMetresStat;
+
+	/** What `TerrainThicketLineMetresStat` comes to for this skill, in centimetres; nought for round terrain. */
+	float ThicketLineCm() const;
+
+	/** Half the width of a thicket line: "4 meter wide" in the sentence, so 2 metres either side of its line. */
+	static constexpr float ThicketLineHalfWidthCm = 200.0f;
+
+	/**
+	 * `planted_weapon_recall_strikes_the_line`: "Pulling Buried Fire free throws the greatsword back to your hand through
+	 * every enemy between, at the eruption's damage" (DEM-GS-S-2, approved by the coordinating session 2026-12-18). A
+	 * switch, 1 or nothing, asked with the skill's tags. Set, the eruption of a planted weapon (`PullTheWeaponFree`) also
+	 * strikes every enemy on the line from the sword to the player, `LineWidthCm` wide, IN THE SAME ATTACK as the ring
+	 * round the sword: one blow on each enemy, at the eruption's figure, so an enemy both in the ring and on the line is
+	 * struck once. Done inside the eruption rather than as a returning projectile, because the eruption is scaled by the
+	 * seconds the sword stood, which only the standing sword answers, and a projectile's hits land after the sword is
+	 * gone. No gameplay attribute.
+	 */
+	static const TCHAR* PlantedWeaponRecallStrikesTheLineStat;
+
+	/** Whether `PlantedWeaponRecallStrikesTheLineStat` is set for this skill. */
+	bool RecallStrikesTheLineWithRows() const;
+
+	/**
 	 * `strike_rolls_out_as_a_ring`: "Your Requiem rolls out as a ring that travels 20 meters over 1 second, striking each
 	 * enemy once as it passes" (Requiem's skill enchantment, DTH-WND-U-2, accepted by the coordinating session
 	 * 2026-12-14). Flat, 1 to grant, asked with the skill's tags, so a row scoped to the Death Wand's ultimate slot
@@ -327,6 +380,80 @@ public:
 	bool IsRingTravelling() const { return bRingTravelling; }
 
 	/**
+	 * `strike_hauls_one_at_a_time_seconds`: "Your Last Toll drags the enemies it catches one at a time, nearest first,
+	 * over 2 seconds, striking each for 350% as it reaches your feet" (Last Toll's skill enchantment, DTH-WHP-U-4, the
+	 * Death delivery batch 5, accepted by the coordinating session 2026-12-19). Flat, the seconds, asked with the skill's
+	 * tags, so a row scoped to the Death Whip's ultimate slot reaches Last Toll alone. The use is paid for as it always
+	 * was; then, instead of striking every enemy its swing caught at once, it takes them in turn, nearest the caster
+	 * first, one every `seconds / caught`, the last at the row's seconds. Each is struck once, for the use's own figure,
+	 * with everything the blow carries -- Last Toll's pull to the caster's feet, its knockdown, its Necrosis -- through
+	 * the swing's own blow.
+	 *
+	 * AN ENEMY THE PULL REFUSES OR MOVES SHORT IS STILL STRUCK ONCE WHEN ITS TURN COMES, WHERE IT THEN STANDS (ruled
+	 * 2026-12-19). The pull is Last Toll's own (`ApplyForcedMovementTo`), with its own refusals -- the health ceiling,
+	 * immunity to displacement -- and its shortening by crowd control resistance. No boss exception, because that pull
+	 * has none. An enemy dead before its turn is passed over. The use stays running until the last is struck, and a hit
+	 * does not interrupt it, as a ring's does not. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeHaulsOneAtATimeSecondsStat;
+
+	/** The seconds a row gives this skill to haul its catch one at a time (`StrikeHaulsOneAtATimeSecondsStat`). */
+	float HaulsOneAtATimeSeconds() const;
+
+	/** How often the hauls look whether the next is due, in seconds, as the ring looks. */
+	static constexpr float HaulTickSeconds = 0.05f;
+
+	/** Whether this use is still hauling, and how many it has struck so far. Read by tests. */
+	bool IsHauling() const { return bHauling; }
+	int32 HaulsStruck() const { return HaulsMade; }
+
+	/**
+	 * `slam_opens_bowls_in_a_line`: "Break the World opens three 6 meter bowls one after another in a line ahead of you"
+	 * (Break the World's skill enchantment, DEM-HAM-U-4, accepted by the coordinating session 2026-12-19). Flat, the
+	 * count of bowls, asked with the skill's tags as the swing connects. Above nought, the swing strikes nothing at the
+	 * feet and leaves no 12 m pit there; instead bowls open one after another along the facing the swing connects with
+	 * (`Ahead`), centred `BowlFirstCentreCm` then every `BowlSpacingCm` further, `BowlEverySeconds` apart, the first at
+	 * once (`OpenTheNextBowl`). Each bowl leaves the row's pit `BowlRadiusCm` across its radius
+	 * (`LeaveTerrainAlong(Centre, Centre, BowlRadiusCm / TerrainSizeCm)`, so area of effect widens it), then lands the
+	 * skill's full blow -- the burn it consumes, the hit at the use's figure with its knockdown, the effects it names --
+	 * on every enemy within `BowlRadiusCm` times area of effect of its centre.
+	 * - COPIES IN SPACE ARE INSTANCES (ruled 2026-12-19): an enemy one bowl struck is not struck by a later bowl of the
+	 *   same use (`BowlsStruck`), unless the skill can shotgun (`CanShotgun`).
+	 * - THE BOWLS OF ONE USE ARE ONE AREA for `only_one_persistent_area` (ruled 2026-12-19): all three stay, and the
+	 *   first bowl still ends what earlier uses left (`TerrainKeptByThisUse`).
+	 * - The use stays open until the last bowl, and a hit does not cut it short then; `EndAbility` stops what is left.
+	 * Judgements of the proposal: the centres 6, 18 and 30 m, so the bowls touch edge to edge, and not widened by area
+	 * of effect; half a second apart, the pit's own sweep; each bowl the skill's full figure. Path of Exile's Tectonic
+	 * Slam and Diablo 3's Seismic Slam were read; neither opens areas in sequence, so this shape is this game's own.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* SlamOpensBowlsInALineStat;
+
+	/** How many bowls `SlamOpensBowlsInALineStat` opens for this skill: nought with no row, never below, floored. */
+	int32 BowlsInALineWithRows() const;
+
+	/** Each bowl's radius before area of effect, in centimetres: the sentence's 6 metres. */
+	static constexpr float BowlRadiusCm = 600.0f;
+
+	/** How far ahead the first bowl's centre is, in centimetres. A judgement: its near edge at the feet. */
+	static constexpr float BowlFirstCentreCm = 600.0f;
+
+	/** How much further ahead each next bowl's centre is, in centimetres. A judgement: touching edge to edge. */
+	static constexpr float BowlSpacingCm = 1200.0f;
+
+	/** The seconds between one bowl and the next. A judgement: the pit's own half-second sweep. */
+	static constexpr float BowlEverySeconds = 0.5f;
+
+	/** How many bowls this use has opened so far. Read by tests. */
+	int32 BowlsOpened = 0;
+
+	/** How many blows this use's bowls have struck, one per enemy per bowl that struck it. Read by tests. */
+	int32 BowlBlowsStruck = 0;
+
+	/** Whether this use's bowls are still opening. Read by tests. */
+	bool AreBowlsOpening() const { return bBowlsOpening; }
+
+	/**
 	 * `strike_pulls_you_to_farthest`: "Your Soul Lash drags you to the farthest enemy it struck instead of dragging them
 	 * to you" (Soul Lash's skill enchantment, DTH-WHP-H-2, accepted by the coordinating session 2026-12-14). Flat, 1 to
 	 * grant, asked with the skill's tags. With it, the swing's own `Pull` and `Drag` move nothing
@@ -340,6 +467,106 @@ public:
 
 	/** Whether a row gives this skill `StrikePullsYouToFarthestStat`. */
 	bool PullsYouToTheFarthest() const;
+
+	/**
+	 * `rear_hit_moves_behind_next_metres`: "An Emberpierce from behind moves you behind the nearest other enemy within
+	 * 6 meters" (Emberpierce's skill enchantment, DEM-DAG-H-2, accepted by the coordinating session 2026-12-19). Flat,
+	 * in metres, asked with the skill's tags after each swing. Above nought, a swing one of whose blows LANDED FROM
+	 * BEHIND (`bRearBlowLandedThisSwing`: sent, not evaded, carrying damage, its side asked before the blow) puts its
+	 * user behind the living enemy nearest the user within that many metres along the floor, none the swing sent a blow
+	 * at being "other" (judgements of the proposal), as Veilstep's chain puts it: `UCataclysmMovement::PlaceBehind`,
+	 * noted once as an instant relocation (`MoveBehindTheNextAfterARearBlow`). A stab from the front, an evaded stab,
+	 * or no such enemy moves nobody, and the stab is what it is without the row. A step behind the next enemy is this
+	 * game's own: Path of Exile's Flicker Strike goes TO a nearby monster, not behind it. No gameplay attribute.
+	 */
+	static const TCHAR* RearHitMovesBehindNextMetresStat;
+
+	/** What `RearHitMovesBehindNextMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float MovesBehindNextCmWithRows() const;
+
+	/** The enemy the last swing moved its user behind, or null when it moved nobody. Read by tests. */
+	TWeakObjectPtr<AActor> MovedBehindLastSwing;
+
+	/**
+	 * After a swing: for a row of `RearHitMovesBehindNextMetresStat` and a blow of the swing that landed from behind,
+	 * put the user behind the nearest other living enemy within the row's reach, and note it as an instant relocation.
+	 * Answers whether it moved the user.
+	 */
+	bool MoveBehindTheNextAfterARearBlow();
+
+	/**
+	 * `strike_final_hit_reaches_struck_metres`: "Your Annihilator's final hit lands on every enemy the spin struck,
+	 * wherever it is within 10 metres, not only those still beside you" (Annihilator's skill enchantment, WAR-GAX-U-5,
+	 * accepted by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's tags. Above nought, every
+	 * swing of a spin before its final hit records each enemy it landed on (`StruckThisSpin`), and the final hit strikes
+	 * the enemies its own reach finds AND each recorded enemy still alive within this many metres of the user: the union,
+	 * ruled 2026-12-19, so the row only adds. ONCE EACH: an enemy in both is one target of the one swing. Nothing for a
+	 * Strike with no final hit. No gameplay attribute.
+	 */
+	static const TCHAR* StrikeFinalHitReachesStruckMetresStat;
+
+	/** What `StrikeFinalHitReachesStruckMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float FinalHitReachesStruckCm() const;
+
+	/**
+	 * `strike_recalls_the_thrown_axe_metres`: "Using Sundering Arc while your Spinning Axe is in flight pulls the axe back
+	 * into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres" (Sundering Arc's skill
+	 * enchantment, WAR-GAX-H-1, approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's
+	 * tags: the cap. Above nought, AT THE PRESS (`ActivateAbility`, before the swing waits for its animation), the user's
+	 * running projectile skill of the same weapon's Special slot that returns and has a shot in flight is found
+	 * (`ThrownAxeInFlight`); its shot is ended where it is (`ACataclysmProjectile::EndRecalledToTheHand`), so that use ends
+	 * as it would at the hand and its cooldown is left as it was; and this use's swing reaches the axe's distance from
+	 * the user along the ground, capped at this many metres, or its own reach if that is further (`SwingReachCm`). The
+	 * arc's angle is its own. With no axe in flight, nothing changes. Not for a free repeat, which is not a use. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* StrikeRecallsTheThrownAxeMetresStat;
+
+	/** What `StrikeRecallsTheThrownAxeMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float RecallsTheThrownAxeCm() const;
+
+	/**
+	 * The user's projectile skill that `StrikeRecallsTheThrownAxeMetresStat` recalls from: running, of this skill's
+	 * weapon (`Item.Weapon.*`) and the Special slot, stating `Returns`, with a shot in flight that has not finished. Null
+	 * with none.
+	 */
+	UCataclysmProjectileSkill* ThrownAxeInFlight() const;
+
+	/** How far this use's swing reaches: its own reach, or the recalled axe's distance when that is further. */
+	float SwingReachCm() const;
+
+	/** Whether this use recalled a thrown axe, and the reach that gave its swing, in centimetres. Read by tests. */
+	bool bAxeRecalledThisUse = false;
+	float RecalledAxeReachCm = 0.0f;
+
+	/**
+	 * `strike_spin_left_where_cast`: "Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds,
+	 * and you act freely meanwhile" (Whirlwind of Steel's skill enchantment, WAR-WHP-U-6, approved by the coordinating
+	 * session 2026-12-19). A flag, asked with the skill's tags at the press. Above nought, for a strike that spins (a
+	 * `Duration` and an `Interval`) and a use that is not a free start given its own origin:
+	 * - THE POINT THE USE IS CAST FROM IS FIXED AT THE PRESS (`FixedStrikePoint`), and every swing of the spin, the first
+	 *   and a closing hit included, is the skill's own swing centred there, so every row the skill wears reaches every
+	 *   lash (ruled 2026-12-19). Its reach and its duration are the skill's own: 7 metres and 4 seconds for the row.
+	 * - ONCE THE FIRST SWING HAS LANDED THE USER IS LET GO (`LetTheStormsUserGo`): the run no longer keeps the user's
+	 *   other skills waiting (`UCataclysmAbilitySystemComponent::NoteSkillUseEnded`), the skill-use slow is let go as
+	 *   far as this use holds it (`NoteTheActIsOver`), and a hit the user takes no longer cuts the spin short
+	 *   (`CanBeInterruptedByAHit`), as a ring already rolling out is not.
+	 * - ITS COOLDOWN STARTS AT THE CAST, as every strike's does (ruled 2026-12-19).
+	 * - A LASH REACHES EACH ENEMY'S CENTRE and not its near edge: it is not swung from the player's body (the owner's
+	 *   ruling of 2026-12-09 on reach).
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* StrikeSpinLeftWhereCastStat;
+
+	/** Whether a row gives this skill `StrikeSpinLeftWhereCastStat`. */
+	bool SpinIsLeftWhereCast() const;
+
+	/** For `StrikeSpinLeftWhereCastStat`: once the first swing has landed, let the user go, as described there. */
+	void LetTheStormsUserGo();
+
+	/** Whether this use's spin was left as a storm where it was cast, and whether it has let its user go. Read by tests. */
+	bool bLeftAsAStormThisUse = false;
+	bool bStormLetItsUserGo = false;
 
 	/**
 	 * `strike_thrown_returns`: "Your Gravebell is thrown: the greatsword spins 10 meters out and back, striking
@@ -439,6 +666,32 @@ public:
 	 * movement skill (`Range=10`), so a spin carries its user no farther to find a pack than the weapon's leap would.
 	 */
 	static constexpr float CarriedTowardReachCm = 1000.0f;
+
+	/**
+	 * `strike_throws_beyond_reach_metres`: "Each strike of your Bladestorm also throws a blade at the nearest enemy beyond
+	 * its reach, within 10 meters" (Bladestorm's skill enchantment, WAR-SW-U-1, accepted by the coordinating session
+	 * 2026-12-18). Flat metres, asked with the skill's tags. With it, every swing of the skill ends by throwing one blade
+	 * at the nearest living enemy farther from its user than the swing reaches (`ScaledRadiusCm`) and within the stated
+	 * metres, that no blade of this use has struck. ONE BLADE PER ENEMY PER USE, unless the skill holds `can_shotgun`
+	 * (owner, 2026-12-05): a later swing then throws at the nearest again. THIS SKILL IS THE FIRING SKILL and the blade
+	 * carries its tags, so every row and stated effect that reaches a Bladestorm hit -- its Bleed, its armour removal, a
+	 * bleed chance row -- reaches the blade. It deals what the swing deals. No enemy beyond reach, no blade. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* StrikeThrowsBeyondReachMetresStat;
+
+	/** The centimetres a row's `StrikeThrowsBeyondReachMetresStat` lets a swing throw a blade to: 0 without one. */
+	float ThrowsBeyondReachCm() const;
+
+	/** How fast a thrown blade flies, and how far past its enemy it goes before it gives up. JUDGEMENTS, as a bolt's. */
+	static constexpr float BladeSpeedCmPerSecond = 3000.0f;
+	static constexpr float BladeReachPastCm = 200.0f;
+
+	/** The blades this skill has thrown, newest last, since its use began. Read by tests, which step them. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> BladesThrownThisUse;
+
+	/** The enemies a blade of this use was thrown at, so no enemy is thrown at twice unless the skill can shotgun. */
+	TArray<TWeakObjectPtr<AActor>> ThrownAtThisUse;
 
 	/**
 	 * `strike_rear_metres` and `strike_rear_damage_percent`: "Your Reaping Arc also drives the spear's butt behind you,
@@ -727,8 +980,34 @@ public:
 	 * count is cheap and a row that does not name `HitTaken` never reads it, so
 	 * gating the count on the row would only make the number wrong for anything
 	 * that later wanted to look at it.
+	 *
+	 * AND A ROW MAY CUT THE STRIKER, given who struck and whether the blow was melee: see
+	 * `HoldCutsMeleeAttackersPercentStat`. With no striker named, nothing is cut, as before.
 	 */
-	void NoteBlowTakenWhileHolding();
+	void NoteBlowTakenWhileHolding(AActor* Striker = nullptr, bool bWasMelee = false);
+
+	/**
+	 * `hold_cuts_melee_attackers_percent`: "While you hold Backswing, each enemy that strikes you in melee is cut at once
+	 * for 30% of the damage gathered so far, and the hold goes on" (Backswing's skill enchantment, DEM-GS-H-5, accepted
+	 * by the coordinating session 2026-12-19). Flat, a percentage, asked with the skill's tags at each blow taken while
+	 * the swing is held (`NoteBlowTakenWhileHolding`, told by `UCataclysmSkillTemplate::NoteBlowTaken` with the striker
+	 * and whether its blow was melee). Above nought, a MELEE blow from a LIVING HOSTILE striker is answered with one hit
+	 * on that striker at that share of what the swing would land for now (`ChargedDamagePercent(SecondsOfHoldSoFar())`),
+	 * and THE HOLD GOES ON. Damage over time and ranged blows cut nothing, as Burning Wrath refuses them. A CUT NEVER
+	 * ANSWERS A CUT (`bCuttingAMeleeAttacker`): a blow taken while a cut is being struck cuts nothing. Each melee blow is
+	 * answered, so one enemy striking twice is cut twice, and a blow that staggers is cut before the stagger breaks the
+	 * hold, the order the code already runs (judgements of the proposal). Path of Exile's Molten Shell and Diablo 3's
+	 * Mantra of Retribution answer blows taken; answering from a held swing's gathered figure is this game's own. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* HoldCutsMeleeAttackersPercentStat;
+
+	/** What `HoldCutsMeleeAttackersPercentStat` comes to for this skill: nought with no row, never below. */
+	float CutsMeleeAttackersPercentWithRows() const;
+
+	/** How many melee attackers this hold has cut, and the percent of the last cut. Read by tests. */
+	int32 MeleeAttackersCut = 0;
+	float LastCutPercent = 0.0f;
 
 	/** How many swings have landed this activation. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -759,6 +1038,19 @@ public:
 	/** How many of those swings this spin has made, its first swing and its final hit left out. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 SpinRepeatsMade = 0;
+
+	/**
+	 * How many enemies this use's final hit struck that its own reach did not find, by
+	 * `StrikeFinalHitReachesStruckMetresStat`. Nought before the final hit and with no row. Read by tests.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	int32 FinalHitReachedBeyondItsReach = 0;
+
+	/** Each enemy a swing of this use landed on before its final hit, for `StrikeFinalHitReachesStruckMetresStat`. */
+	TSet<TWeakObjectPtr<AActor>> StruckThisSpin;
+
+	/** True while this use's final hit is being swung (`Finish`). */
+	bool bSwingingTheFinalHit = false;
 
 	/** What the eruption dealt, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -800,6 +1092,51 @@ private:
 	TArray<TWeakObjectPtr<AActor>> RingStruck;
 
 	FTimerHandle RingTimer;
+
+	/** Start this use's hauls (`StrikeHaulsOneAtATimeSecondsStat`) of `Caught`, nearest the caster first, and the timer. */
+	void BeginTheHauls(const TArray<AActor*>& Caught);
+
+	/** One look of the hauls: strike each enemy whose turn has come; end the use after the last. */
+	void HaulTheNext();
+
+	/** Stop the hauls' timer and forget what was left to haul. */
+	void StopTheHauls();
+
+	/** Whether this use is hauling, and set while a haul's own blow is struck, so `SwingOnce` starts no other. */
+	bool bHauling = false;
+	bool bStrikingForTheHauls = false;
+
+	/** The catch, nearest first, when the hauls began on the world's clock, their seconds, and how many are done. */
+	TArray<TWeakObjectPtr<AActor>> HaulQueue;
+	double HaulsBeganAtSeconds = 0.0;
+	float HaulSeconds = 0.0f;
+	int32 HaulsMade = 0;
+
+	FTimerHandle HaulTimer;
+
+	/** Start this use's bowls (`SlamOpensBowlsInALineStat`): `Count` of them, the first opened now. */
+	void BeginTheBowls(int32 Count);
+
+	/** Open the next bowl: its pit and its blow. End the use after the last. */
+	void OpenTheNextBowl();
+
+	/** Stop the bowls' timer and forget what they struck. The pits stay for their own time. */
+	void StopTheBowls();
+
+	/** Whether this use's bowls are still opening. */
+	bool bBowlsOpening = false;
+
+	/** How many bowls this use opens in all. */
+	int32 BowlsToOpen = 0;
+
+	/** Where the bowls' line begins, and the way along the floor it runs. */
+	FVector BowlsFrom = FVector::ZeroVector;
+	FVector BowlsAhead = FVector::ForwardVector;
+
+	/** What this use's bowls have struck: each enemy once, unless the skill can shotgun. */
+	TArray<TWeakObjectPtr<AActor>> BowlsStruck;
+
+	FTimerHandle BowlTimer;
 
 	/** Start this use's wave (`StrikeWaveMetresStat`) once the swing has struck `SwingStruck`, and its timer. */
 	void BeginTheWave(const FVector& Apex, const FVector& Facing, float SwingPercent,
@@ -846,6 +1183,9 @@ private:
 	/** Pyroclasm's move: the user `Cm` toward the nearest enemy within `CarriedTowardReachCm`. See `StrikeTurnsCarryYouMetresStat`. */
 	void CarryTheUserTowardTheNearest(float Cm);
 
+	/** Bladestorm's blade: one, at the nearest enemy beyond reach within `Cm`, for `Percent`. See `StrikeThrowsBeyondReachMetresStat`. */
+	void ThrowABladeBeyondReach(float Cm, float Percent);
+
 	/**
 	 * Throw this swing instead of swinging it, for a strike `ThrownReachCm` reaches. See `StrikeThrownMetresStat`.
 	 * The thrown object carries this skill, so each enemy it touches is struck and held as the swing would strike and
@@ -885,6 +1225,9 @@ private:
 
 	/** True between `BeginTheHold` and whatever ends the hold. */
 	bool bHolding = false;
+
+	/** True while a cut `HoldCutsMeleeAttackersPercentStat` gives is struck, so a blow it brings back cuts nothing. */
+	bool bCuttingAMeleeAttacker = false;
 
 	/**
 	 * World time when the swing was drawn back.
@@ -1211,6 +1554,24 @@ public:
 	/** Whether a row gives this skill `ProjectileRecastGoesToItStat`. */
 	bool RecastGoesToIt() const;
 
+	/**
+	 * `ground_sweeps_forward_metres`: "Your Suppressing Fire sweeps forward 8 metres over its 4 seconds" (Suppressing
+	 * Fire's skill enchantment, WAR-XB-P-4, accepted by the coordinating session 2026-12-19). Flat, in metres, asked with
+	 * the skill's tags. Above nought, the ground a shot that does not pierce leaves where it landed travels
+	 * (`ACataclysmGroundZone::TravelAt`) along the ground, away from the user through the point it landed on, at this many
+	 * metres divided by the seconds the patch lasts, so it covers this many metres in its life whatever lengthens it. It
+	 * goes on facing the user's way when it landed at the user's feet. THROUGH WALLS, as every patch that travels does
+	 * (ruled 2026-12-19). Persistent ground: each sweep strikes what stands in it then. No gameplay attribute.
+	 */
+	static const TCHAR* GroundSweepsForwardMetresStat;
+
+	/** What `GroundSweepsForwardMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float GroundSweepsForwardCm() const;
+
+	/** The patch this use sent travelling, and its speed in centimetres a second. Read by tests. */
+	TWeakObjectPtr<ACataclysmGroundZone> GroundSweptThisUse;
+	float GroundSweepCmPerSecond = 0.0f;
+
 	/** Put the thrower where this use's one projectile is and catch it. Whether the thrower moved. */
 	bool GoToTheShot();
 
@@ -1437,6 +1798,13 @@ public:
 	int32 ExtraProjectilesWithRows() const;
 
 	/**
+	 * Whether the projectiles a row adds can reach this skill, so Soul Barrage spends on it: a skill that puts
+	 * projectiles in the air (a speed above nought), or a rack that scatters over an area. Grasping Dead, which states
+	 * no speed, cannot carry an added projectile, so it spends nothing. The Soul Collector tree's slice 7 (2026-12-20).
+	 */
+	virtual bool SoulBarrageReaches() const override;
+
+	/**
 	 * THE SPLIT OF A WEAPON THIS SKILL BURIES, ruled 2026-12-10 for the Harrower and Hungering Soul, each the LARGEST of
 	 * the user's rows on its stat with the skill's tags (`UCataclysmAbilitySystemComponent::LargestOfItsRows`), read
 	 * where the throw buries the weapon. `UCataclysmBuriedWeapon::SplitHostsStat` and its siblings say what each is.
@@ -1464,6 +1832,22 @@ public:
 
 	/** Whether a row gives this skill `ProjectileSoulReturnsStat`. */
 	bool SoulReturnsWithRows() const;
+
+	/**
+	 * `projectile_cast_through_commanded`: "Compel can be cast through a creature you command: the lance starts from the
+	 * one nearest your aim and reaches 14 meters from where it stands" (DEM-STF-H-6, approved by the coordinating session
+	 * 2026-12-18). Flat, 1 to grant, asked with the skill's tags. Set, the player's own press casts the use from the
+	 * living creature they command whose place is nearest the aimed point (`CastThrough`), at any distance from the
+	 * player. "Can": with no creature commanded, the use is cast from the player as before. Never for a free start,
+	 * which has a place of its own. No gameplay attribute.
+	 */
+	static const TCHAR* ProjectileCastThroughCommandedStat;
+
+	/** Whether a row gives this skill `ProjectileCastThroughCommandedStat`. */
+	bool CastsThroughCommandedWithRows() const;
+
+	/** The creature this use is cast through, or null to cast from the player. */
+	AActor* CommandedToCastThrough() const;
 
 	/**
 	 * How many projectiles one use of this skill puts in the air at once: one, plus `ExtraProjectilesWithRows`.
@@ -1935,11 +2319,71 @@ public:
 	 */
 	int32 SecondBurstsPending = 0;
 
+	/**
+	 * `impact_erupts_again_percent`: "Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of
+	 * the impact damage each" (Blood Pyre's skill enchantment, DEM-FST-S-5, accepted by the coordinating session
+	 * 2026-12-19). Flat, a percentage of the skill's own figure (`GetDamagePercent`), asked with the skill's tags where a
+	 * shot leaves its ground (`LeaveGroundForFlight`). Above nought, a finished shot leaves NO GROUND and no
+	 * `zone_at_impact_seconds` zone; instead its impact point erupts `EruptionsAfterImpact` times, every
+	 * `EruptionEverySeconds`, the first that long after the impact (`BeginTheEruptions`). Each eruption strikes every
+	 * enemy then within the skill's radius (`ScaledRadiusCm`) for that share, laying the row's named effects.
+	 * - REPEATS IN TIME HIT WHAT IS THERE (ruled 2026-12-19): each eruption strikes whatever stands in it, an enemy the
+	 *   impact or an earlier eruption struck among them, as Artillery Barrage's second burst does.
+	 * - COPIES IN SPACE ARE INSTANCES (ruled): with several shots, each point erupts for itself, but an enemy one shot's
+	 *   eruptions struck is not struck by another shot's in the same use (`EruptionStruckBy`), unless the skill can
+	 *   shotgun.
+	 * - THE HEAL GOES WITH THE PYRE (ruled): Blood Pyre's `OwnGroundRegenPercent` is read by its pyre, so with no pyre
+	 *   there is no doubled regeneration for its owner.
+	 * - The use stays open while eruptions wait (`EruptionsPending`), as a rack waits for its second bursts, and a hit
+	 *   does not cut it short then; health is paid once, at the cast.
+	 * Judgements of the proposal: the first eruption 1 s after impact; 50% of the skill's percent, not of a shot's figure
+	 * changed by pierce or glance. Diablo 3's Meteor Shower and Path of Exile's Explosive Arrow were read; neither repeats
+	 * at one point, so this shape is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* ImpactEruptsAgainPercentStat;
+
+	/** What `ImpactEruptsAgainPercentStat` comes to for this skill: nought with no row, never below. */
+	float EruptsAgainPercentWithRows() const;
+
+	/** How many eruptions follow each impact: the sentence's 3. */
+	static constexpr int32 EruptionsAfterImpact = 3;
+
+	/** The seconds between the impact and its first eruption, and between eruptions: the sentence's once a second. */
+	static constexpr float EruptionEverySeconds = 1.0f;
+
+	/** How many eruptions this use has set and not yet struck. Read by tests. */
+	int32 EruptionsPending = 0;
+
+	/** How many eruptions this use has struck, and how many blows they struck in all. Read by tests. */
+	int32 EruptionsThisUse = 0;
+	int32 EruptionBlowsThisUse = 0;
+
+	/** Start `EruptionsAfterImpact` eruptions at `Point` for this use. Public for tests. */
+	void BeginTheEruptions(const FVector& Point);
+
 	/** How many traps the last use's scattered rack left where its throws landed (`LeavesTrapWhereItLands`). Tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 TrapsLeftThisUse = 0;
 
 private:
+
+	/** Strike one eruption of the shot numbered `Shot` at `Point`, for `Percent`; end a use that waited on it. */
+	void EruptOnce(FVector Point, int32 Shot, float Percent);
+
+	/** Which shot's eruptions struck each enemy this use: an enemy is struck by one shot's eruptions only. */
+	TMap<TWeakObjectPtr<AActor>, int32> EruptionStruckBy;
+
+	/** How many impacts have begun eruptions this use, numbering the shots. */
+	int32 EruptingShotsThisUse = 0;
+
+	/** The timers of eruptions still to strike, so an end cut short clears them by name. */
+	TArray<FTimerHandle> EruptionTimers;
+
+	/** Forget this use's eruptions and clear their timers. */
+	void StopTheEruptions();
+
+	/** True when the use's last shot has finished and only eruptions keep it open, so the last of them ends it. */
+	bool bWaitingForEruptions = false;
 	/**
 	 * What the repeat timer calls, because a timer wants a void function and
 	 * `ThrowOne` answers whether it threw.
@@ -2343,6 +2787,143 @@ public:
 	void NoteKill();
 
 	/**
+	 * `NoteKill` for a kill of `Victim`, which `UCataclysmSkillTemplate::NoteKill` hands over from the dying enemy. With
+	 * a row of `KillDropsACutSecondsStat` and a victim, the kill adds no time and no bonus by itself: it drops a cut where
+	 * the victim stands (`CutsHeld`). Without either, it is `NoteKill`.
+	 */
+	void NoteKillOf(const AActor* Victim);
+
+	/**
+	 * `kill_drops_a_cut_seconds`: "During your Butcher's Heat, kills no longer add time by themselves: each drops a
+	 * burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more" (Butcher's Heat's skill enchantment,
+	 * DEM-AXE-P-6, accepted by the coordinating session 2026-12-18). Flat, in seconds, asked with the skill's tags at
+	 * each kill. Above nought, a kill while the buff runs neither raises `KillsCounted` nor lengthens the buff; it leaves
+	 * a cut where the enemy died, kept for that many seconds. Every `CutCheckEverySeconds` while any is kept, a cut within
+	 * `CutPickUpCm` of the caster is taken: `KillsCounted` rises by one, so the bonus is the row's `MoreDamagePer` more,
+	 * and the buff gains `CutAddsSeconds`. Each cut is taken once. A cut harms nothing, and the cuts end with the buff.
+	 * Kills by damage over time drop one, as they count today (ruled 2026-09-14). EACH CUT IS DRAWN, as a ring of
+	 * `CutPickUpCm` in `CutMarkColourHex` on the floor where it lies (`CutMarks`), taken away when the cut is taken, when
+	 * its time is up and when the buff ends; ruled by the coordinating session 2026-12-18: a pick-up the player must walk
+	 * over but cannot see is not playable. A ring and not a ground zone, so nothing that reads the caster's own ground
+	 * zones counts a cut as one.
+	 * Pick-ups that feed a timed buff are Diablo 3's health globes (Gruesome Feast); cuts that expire in seconds and
+	 * replace the kill's own reward are this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* KillDropsACutSecondsStat;
+
+	/** What `KillDropsACutSecondsStat` comes to for this skill: nought with no row, never below. */
+	float CutLastsSecondsWithRows() const;
+
+	/** "Adds 2 seconds", the sentence's own figure, given by each cut taken. */
+	static constexpr float CutAddsSeconds = 2.0f;
+
+	/** How near the caster a cut is taken: one capsule step round the mark. A judgement of the proposal (2026-12-18). */
+	static constexpr float CutPickUpCm = 150.0f;
+
+	/** How often the kept cuts are looked at while any is kept. */
+	static constexpr float CutCheckEverySeconds = 0.1f;
+
+	/** How many cuts this use still keeps, not yet taken and not yet gone. Read by tests. */
+	int32 CutsHeld() const { return Cuts.Num(); }
+
+	/**
+	 * The colour of a cut's ring, sRGB hex: a gold no element is drawn in, so a cut is not read as burning ground or as
+	 * an enemy's attack. A judgement of the building session, 2026-12-18.
+	 */
+	static const TCHAR* const CutMarkColourHex;
+
+	/** The rings drawn for the cuts this use still keeps, in the order the cuts were dropped. Read by tests. */
+	TArray<ACataclysmTelegraphMarker*> CutMarks() const;
+
+	/** How many cuts this use has taken. Read by tests. */
+	int32 CutsTaken = 0;
+
+	/** Where the last cut was dropped. Read by tests. */
+	FVector LastCutAt = FVector::ZeroVector;
+
+	/**
+	 * `buff_catches_projectiles_metres`: "While Coil of Embers lasts, an enemy projectile that comes within 3 meters of
+	 * you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage" (Coil of
+	 * Embers' skill enchantment, DEM-WHP-P-6, accepted by the coordinating session 2026-12-18, the reach and the figure
+	 * added to its sentence the same day). Flat, in metres, asked with the skill's tags as the buff goes up.
+	 * Above nought, every `CatchEverySeconds` while the buff runs, each live shot fired by a character hostile to the
+	 * caster within that many metres of the caster is caught (`CatchShots`): it ends where it is, harming nobody, and the
+	 * caster fires one shot from there at the nearest living enemy within `CaughtShotThrownWithinCm` of that point, for
+	 * `ThrownBackWeaponDamagePercent` of the caster's weapon damage, as the caster's hit with this skill's tags, so rows
+	 * that reach Coil of Embers reach it. With no enemy that near the shot is only caught. A caught shot, and a shot thrown
+	 * back, is never caught again (`ACataclysmProjectile::bCaughtByCoils`), so two coils cannot pass one back and forth;
+	 * the caster's own shots and its allies' are never caught. A lobbed shot is caught in flight. A shot crossing more
+	 * than about 2.5 m in one `CatchEverySeconds` (5,000 cm a second) could pass between two looks. Diablo 3's Wave of
+	 * Force (Impactful Wave) repels projectiles back toward their shooter. No gameplay attribute.
+	 */
+	static const TCHAR* BuffCatchesProjectilesMetresStat;
+
+	/** What `BuffCatchesProjectilesMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float CatchesProjectilesCmWithRows() const;
+
+	/**
+	 * THE THROWN-BACK SHOT'S DAMAGE, 40% OF THE CASTER'S WEAPON DAMAGE. A JUDGEMENT, ruled by the coordinating session
+	 * 2026-12-18: the sentence states no figure, and the caught shot's own damage was ruled out, so it is a share of the
+	 * caster's weapon damage, scaling with the player. 40 is the figure Coil of Embers' own pool row DEM-WHP-P-2 gives its
+	 * lash of the nearest enemy ("40% weapon damage").
+	 */
+	static constexpr float ThrownBackWeaponDamagePercent = 40.0f;
+
+	/** How far from where a shot is caught its thrower looks for "the nearest enemy": Quarry's own reach, a judgement. */
+	static constexpr float CaughtShotThrownWithinCm = 1500.0f;
+
+	/** How often the coils look for shots while the buff runs. */
+	static constexpr float CatchEverySeconds = 0.05f;
+
+	/**
+	 * `buff_held_as_aura`, a flag: "Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana
+	 * while it is on" (Burning Wrath's skill enchantment, DEM-GAX-P-5, accepted by the coordinating session 2026-12-19).
+	 * Asked with the skill's tags. Above nought, the buff is a toggle, as `UCataclysmAuraSkill` is, inside this class:
+	 * - A press turns it on, costing no mana (`ManaCostInPlaceOfTheRows`) and starting no cooldown (`ApplyCooldown`),
+	 *   refused when the holder has no room for the reservation (`CheckCost`, `HasRoomToHoldAsAnAura`). It holds the
+	 *   AURA SLOT'S reservation while it is on (`ReservesAsAnAura`, so `ManaReservationFor` and a reprice ask the Aura
+	 *   slot's 50 and not the Support slot's nought; ruled 2026-12-19), on the holder's ability system, keyed by it.
+	 * - While it is on it has no duration and no finish timer, and its count of burning enemies is taken again every
+	 *   `HeldRecountEverySeconds` (`RetakeTheBurningCount`), so the bonus follows the fire.
+	 * - The next press after a release turns it off and gives the reservation back, as an aura's does (issue #1114).
+	 * Every rule reservations already keep applies unchanged: the newest let go first when the maximum shrinks, held
+	 * from health under Water to Blood. Without the row nothing changes: the timed buff. Path of Exile's Arctic Armour
+	 * moved a cost to a reservation in 2.0.0; a timed buff made held is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* BuffHeldAsAuraStat;
+
+	/** Whether a row gives this skill `BuffHeldAsAuraStat`. */
+	bool HeldAsAuraWithRows() const;
+
+	/** How often a buff held as an aura takes its count of burning enemies again: every second, as the row's sentence. */
+	static constexpr float HeldRecountEverySeconds = 1.0f;
+
+	/** Whether this buff is on now as an aura `BuffHeldAsAuraStat` holds. Read by tests. */
+	bool IsHeldAsAura() const { return bHeldAsAura; }
+
+	/** What this buff holds reserved now, on its holder's ability system; nought when it holds nothing. Read by tests. */
+	float ReservedNow() const;
+
+	/** Whether the holder has room for this buff's reservation as an aura, against the maximum less what is reserved. */
+	bool HasRoomToHoldAsAnAura(const UAbilitySystemComponent* AbilitySystem) const;
+
+	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const override;
+	virtual float ManaCostInPlaceOfTheRows(const UAbilitySystemComponent* AbilitySystem) const override;
+	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+						   FGameplayTagContainer* OptionalRelevantTags) const override;
+	// THE COOLDOWN A HELD AURA DOES NOT START is in `ApplyCooldown`, and THE PRESS THAT TURNS IT OFF is in `InputPressed`:
+	// each declared once below, with Fortify's put-off cooldown and Battle Rage's press.
+
+	/** The speed a shot is thrown back at when the caught one had none of its own to give. */
+	static constexpr float CaughtShotFallbackSpeedCmPerSecond = 1800.0f;
+
+	/** How many shots this use has caught. Read by tests. */
+	int32 ShotsCaught = 0;
+
+	/** The shots this use has thrown back, in order. Read by tests. */
+	TArray<TWeakObjectPtr<ACataclysmProjectile>> ShotsThrownBack;
+
+	/**
 	 * React to one of this character's blows landing, if this buff's row says to.
 	 *
 	 * CALLED FROM `UCataclysmSkillTemplate::NoteBlowLanded`, which every landed
@@ -2384,6 +2965,40 @@ public:
 	void NoteBlowLanded(AActor* Target, const FVector& Where,
 						bool bFromBehind = false, bool bCritical = false);
 
+	/**
+	 * `NoteBlowLanded`, told which use of which skill the blow was (`BySkill`, `ByUse`, its `UseNumber`), which
+	 * `StoreSpendStrikesNearestOtherMetresStat` reads to know what that use has struck. Null and nought for a blow no
+	 * skill's use dealt. `UCataclysmSkillTemplate::NoteBlowLanded` calls this.
+	 */
+	void NoteBlowLandedInUse(AActor* Target, const FVector& Where, bool bFromBehind, bool bCritical,
+							 const UGameplayAbility* BySkill, int32 ByUse);
+
+	/**
+	 * `store_spend_strikes_nearest_other_metres`: "Each hit that spends Martyr's Ember's store also strikes the nearest
+	 * other enemy within 4 meters for the same amount" (Martyr's Ember's skill enchantment, DEM-FST-P-3, accepted by the
+	 * coordinating session 2026-12-19). Flat, in metres, asked with the buff's tags at each spend. Above nought, right
+	 * after a blow spends part of the store on an enemy, the nearest OTHER living enemy within that many metres of THE
+	 * STRUCK ENEMY (a judgement of the proposal) is dealt the same amount once, by the same direct route the spend takes
+	 * (`UCataclysmSkillEffects::ApplyDirectDamage`), which does not reach the spend again, so an echo never spends the
+	 * store and never echoes. The last partial spend echoes the same partial amount.
+	 * - ONCE PER ENEMY PER USE (ruled 2026-12-19): the echo skips every enemy the spending skill's use has struck,
+	 *   directly or by an earlier echo, unless that skill can shotgun (`CanShotgun`); with none left within reach there
+	 *   is no echo. "Use" is the spending skill's (`UseNumber`); the enemies a blow of `HitTargets` strikes together are
+	 *   all counted struck before the first of them spends (`UCataclysmSkillTemplate::TargetsBeingStruck`). A blow whose
+	 *   skill is not known (a buried weapon's leap) is a use of its own.
+	 * Path of Exile's Chain support was read; a store's spend passed on to a neighbour is this game's own. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* StoreSpendStrikesNearestOtherMetresStat;
+
+	/** What `StoreSpendStrikesNearestOtherMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float SpendStrikesNearestOtherCmWithRows() const;
+
+	/** How many spends this buff has echoed, the last echo's amount, and whom it struck. Read by tests. */
+	int32 SpendsEchoed = 0;
+	float LastEchoAmount = 0.0f;
+	TWeakObjectPtr<AActor> LastEchoedOnto;
+
 	/** How many cooldowns this buff has returned. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 CooldownsReturned = 0;
@@ -2394,6 +3009,9 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BlowsLaidOn = 0;
+
+	/** How many of those blows threw what they hit instead of dragging it (Death Grip, DTH-WHP-P-6). Read by tests. */
+	int32 ThrowsMade = 0;
 
 	/**
 	 * Answer one of the holder's critical strikes, for a row stating `StrikesOnCritical=1`: strike again for the row's
@@ -2498,6 +3116,19 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	float StoreCeiling() const;
+
+	/**
+	 * `buff_store_spread_over_hits`: "Your Braced Guard's store is spread over your next 3 non-spell hits, a third on
+	 * each, instead of riding one" (Braced Guard's skill enchantment, WAR-SHD-P-2, approved by the coordinating session
+	 * 2026-12-19). Flat, a number of hits, asked with the skill's tags. Above one, a store of blocked damage begun from
+	 * empty while this buff runs (`NoteBlockedByHolder`) is paid over that many next hits, each paying what is left
+	 * divided by the hits still due (`UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage`). The store's cap is
+	 * unchanged. No gameplay attribute.
+	 */
+	static const TCHAR* BuffStoreSpreadOverHitsStat;
+
+	/** How many hits this buff's store is paid over: the row's figure rounded, 1 with no row, never below 1. */
+	int32 StoreSpreadOverHits() const;
 
 	/**
 	 * The most one landed blow may take out of the store, in damage.
@@ -2670,6 +3301,62 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 StaggersTurnedIntoDamage = 0;
 
+	/**
+	 * `buff_stagger_shockwave_metres`: "While Iron Skin runs, each time it turns a stagger into its bonus damage, it also
+	 * releases a 4 metre shockwave that staggers enemies for 1 second" (Iron Skin's skill enchantment, WAR-FST-P-1,
+	 * approved by the coordinating session 2026-12-19). Flat, in metres, asked with the skill's tags. Above nought, each
+	 * time `TurnAStaggerIntoDamage` turns a stagger into this buff's bonus, every living enemy within this many metres of
+	 * the wearer is staggered for `StaggerShockwaveSeconds` through `UCataclysmSkillEffects::ApplyStagger`, the one path
+	 * every stagger takes, so its immunities, its health ceiling and its durations apply. No damage. ONE PER STAGGER TURNED:
+	 * a stagger that lands because the bonus is already on releases none (ruled 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* BuffStaggerShockwaveMetresStat;
+
+	/** The row's "staggers enemies for 1 second". */
+	static constexpr float StaggerShockwaveSeconds = 1.0f;
+
+	/** What `BuffStaggerShockwaveMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float StaggerShockwaveCm() const;
+
+	/** How many shockwaves this buff has released, and how many enemies they staggered, over its life. Read by tests. */
+	int32 StaggerShockwavesReleased = 0;
+	int32 EnemiesStaggeredByShockwaves = 0;
+
+	/**
+	 * `buff_lasts_until_you_move`: "Fortify no longer has a duration and no longer stops you moving: it lasts until you
+	 * move or are moved, by any means, and its cooldown starts when it ends" (Fortify's skill enchantment, WAR-2HXB-P-4,
+	 * approved by the coordinating session 2026-12-19). A flag, asked with the skill's tags. Above nought, a use that is
+	 * not a free repeat: pays its cost at the press and puts its cooldown off to its end (`ApplyCooldown`); lays every
+	 * `Grants` entry but `cannot_walk`; sets no finish timer; and is ended by a check every `MovedCheckEverySeconds` once
+	 * the caster stands more than `MovedFarEnoughCm` from where the buff went up, along the ground, whatever moved it
+	 * (ruled 2026-12-19: "or are moved"). Its cooldown is started by `EndAbility`, however it ends, a death included. A
+	 * second press while it runs does nothing (ruled 2026-12-19): it reaches `InputPressed`, which acts only for Battle
+	 * Rage's row. No gameplay attribute.
+	 */
+	static const TCHAR* BuffLastsUntilYouMoveStat;
+
+	/** The row's "until you move": further than this from where the buff went up, along the ground. */
+	static constexpr float MovedFarEnoughCm = 10.0f;
+
+	/** How often a buff of `BuffLastsUntilYouMoveStat` asks whether its caster has moved. */
+	static constexpr float MovedCheckEverySeconds = 0.1f;
+
+	/** Whether a row gives this skill `BuffLastsUntilYouMoveStat`. */
+	bool LastsUntilYouMove() const;
+
+	/**
+	 * A use of `BuffLastsUntilYouMoveStat` starts no cooldown at its commit and starts it at its end, as a held rack's does
+	 * (`UCataclysmProjectileSkill::ApplyCooldown`, DEM-AXE-U-5). A buff a row holds as an aura (`buff_held_as_aura`,
+	 * DEM-GAX-P-5) starts none at all, as an aura's slot has none; asked first. Every other self buff, and every call
+	 * while the buff is not running, starts it as before.
+	 */
+	virtual void ApplyCooldown(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) const override;
+
+	/** Whether this use lasts until its caster moves, and where the caster stood when it went up. Read by tests. */
+	bool bLastsUntilMovedThisUse = false;
+	FVector StoodWhenItWentUp = FVector::ZeroVector;
+
 	// ----------------------------------------------------------------------
 	// The War weapon skills' slice WS4b (issue #2972): War Shout, Fortress, Phalanx Stance, Braced Guard, Unchained Fury.
 	// ----------------------------------------------------------------------
@@ -2703,6 +3390,51 @@ public:
 	 */
 	static float HitBonusOfMaximumHealthFor(const UAbilitySystemComponent* Source);
 
+	/**
+	 * `buff_melee_hits_chain_metres`: "During Unchained Fury every punch also hits the nearest other enemy within 4
+	 * metres for 50% damage" (Unchained Fury's skill enchantment, WAR-FST-U-1, approved by the coordinating session
+	 * 2026-12-19). Flat, in metres, asked with the buff's tags. While a self buff of the striker's runs with a row of it,
+	 * EVERY MELEE HIT THE STRIKER LANDS (ruled 2026-12-19: a "punch" is every melee hit the wearer lands) also strikes the
+	 * nearest other living enemy within that many metres of THE STRUCK ENEMY, once, for `ChainedHitPercent` of the hit
+	 * AS IT WAS DEALT: the figure the blow was sent at, Unchained Fury's own health bonus included, before the struck
+	 * enemy's defences; the second enemy's own defences then apply (ruled 2026-12-19). A HIT THAT COUNTS is the one
+	 * Flurry of the Dead's filter takes: landed, not evaded, not refused as immune to its attacker, not a tick, not a share
+	 * struck at an ally, not the consequence of a death, not a blow returned for one taken, not an explosion at an
+	 * ailment's end, not a share of an ally's blow and not a worn row's answer to an event; and not a use a minion cast in
+	 * the player's name. THE CHAINED HIT IS DEALT THROUGH `UCataclysmSkillEffects::ApplyDirectDamage`, which does not
+	 * reach this again, so a chained hit never chains (ruled). ONE ENEMY A HIT: the struck enemy and every enemy the same
+	 * blow struck are skipped, unless the delivering skill can shotgun (`CanShotgun`), the rule Martyr's Ember's echo keeps
+	 * (DEM-FST-P-3, the same delivery in Demonic, which option B allows in another element). With no such enemy within
+	 * reach, nothing. The largest reach among the striker's running buffs is used. Path of Exile's Mjolnir, "Skills
+	 * Chain +1 times", is the pool's source. No gameplay attribute.
+	 */
+	static const TCHAR* BuffMeleeHitsChainMetresStat;
+
+	/** The chained hit's share of the hit it chains from, in percent: the row's 50. */
+	static constexpr float ChainedHitPercent = 50.0f;
+
+	/** What `BuffMeleeHitsChainMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float MeleeHitsChainCmWithRows() const;
+
+	/**
+	 * For `BuffMeleeHitsChainMetresStat`: the running self buff of `Source`'s with the largest reach chains a melee hit
+	 * on `Struck`, sent at `HitAsDealt`, by the skill `Delivering` (null for none). Called by
+	 * `UCataclysmSkillEffects::ApplyHit` for every hit that counts; nothing with no such buff. Answers the enemy struck.
+	 */
+	static AActor* ChainAMeleeHit(const UAbilitySystemComponent* Source, AActor* Struck, float HitAsDealt,
+								  const UCataclysmSkillTemplate* Delivering);
+
+	/** How many hits this buff has chained this activation, the last chained hit's amount, and whom it struck. */
+	int32 HitsChained = 0;
+	float LastChainedAmount = 0.0f;
+	TWeakObjectPtr<AActor> LastChainedOnto;
+
+	/** True while this buff deals a chained hit, so nothing reached from inside it chains again. */
+	bool bChainingAHit = false;
+
+	/** Chain one hit, as `ChainAMeleeHit` describes, `ReachCm` from `Struck`. Answers the enemy struck, or null. */
+	AActor* ChainTheHit(AActor* Struck, float HitAsDealt, float ReachCm, const UCataclysmSkillTemplate* Delivering);
+
 	/** How much damage this buff has reflected at attackers for blocks, this activation. Fortress. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	float BlockedDamageReflected = 0.0f;
@@ -2713,6 +3445,56 @@ public:
 
 	/** Whether this activation laid its figures on `Ally` at the cast and has not yet taken them back. Read by tests. */
 	bool IsHelpingAtTheCast(const AActor* Ally) const;
+
+	/**
+	 * `buff_planted_as_banner_metres`: "Your War Shout plants your greatsword's banner where you shout for its 10 seconds:
+	 * you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else"
+	 * (War Shout's skill enchantment, WAR-GS-P-2, approved by the coordinating session 2026-12-19). Flat, in metres, asked
+	 * with the buff's tags at the press. Above nought, the banner stands where the use is cast (`CastOrigin`) for as long
+	 * as the buff runs, and its reach is drawn on the floor as a ring in the War colour
+	 * (`ACataclysmTelegraphMarker::ShowAuraRing`): every system needs a basic UI, and no new art is made (ruled
+	 * 2026-12-19). At the cast and every `BannerCheckEverySeconds` after (`TendTheBanner`), measured from the banner:
+	 * - THE CASTER holds the `Grants` while it stands within reach, and does not while it stands outside
+	 *   (`LayGrants`, `LiftGrants`);
+	 * - EACH ALLY within reach (`UCataclysmTargeting::FindAlliesInSphere`, the caster's minions among them) holds the
+	 *   WHOLE bonus, not the row's `AllySharePercent`, laid as the cast lays an ally's share (`HelpOneAlly`), for the
+	 *   seconds the buff has left; an ally that leaves the reach, or dies, gives it back (`LetOneAllyGo`), and takes it
+	 *   again when it comes back (ruled 2026-12-19: re-checked as they move).
+	 * The row's own `AllyRadius` round the caster is not used while the banner stands. Path of Exile's War Banner and
+	 * Dread Banner place a banner whose aura reaches only those inside its radius (poedb.tw/us/War_Banner, read
+	 * 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* BuffPlantedAsBannerMetresStat;
+
+	/** How often a banner asks who stands within its reach. */
+	static constexpr float BannerCheckEverySeconds = 0.25f;
+
+	/** The banner ring's colour when the War colour cannot be read: sRGB hex, no hash. */
+	static const TCHAR* const BannerRingFallbackHex;
+
+	/** What `BuffPlantedAsBannerMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float BannerReachCmWithRows() const;
+
+	/** Whether this use planted a banner, where, how far it reaches, and whether the caster stands within it. */
+	bool bBannerThisUse = false;
+	FVector BannerAt = FVector::ZeroVector;
+	float BannerReachCm = 0.0f;
+	bool bCasterAtTheBanner = false;
+
+	/** The ring drawn at the banner's reach, while it stands. Read by tests. */
+	TWeakObjectPtr<ACataclysmTelegraphMarker> BannerRing;
+
+	/** Asks every `BannerCheckEverySeconds` who stands within the banner's reach. */
+	FTimerHandle BannerTimer;
+
+	/** Draw the banner's ring, tend it once and start asking. Called once, from `ActivateAbility`. */
+	void RaiseTheBanner();
+
+	/** Lay or lift the caster's grants, and help or let go of each ally, by who stands within the banner's reach now. */
+	void TendTheBanner();
+
+	/** Stop asking and take the ring away. From `EndAbility`, however the buff ends. */
+	void TakeDownTheBanner();
 
 	/** The maximum health this activation added to `Ally` at the cast (`GadgetHealthPercent`), or nought. Read by tests. */
 	float HealthAddedTo(const AActor* Ally) const;
@@ -2785,6 +3567,9 @@ private:
 	/** Lay this row's ring of traps at the cast (P18), into `RingTrapsThisCast`. Nothing for a row stating none. */
 	void LeaveTrapsInARing();
 
+	/** Set this use's buff on the enemy a row of `BuffSetOnEnemyWithinMetresStat` picks, if one stands in reach. */
+	void SetOnTheAimedEnemy();
+
 public:
 	/**
 	 * `buff_ring_on_aimed_enemy_metres`: "Your Death by a Thousand Cuts lays its ring of mines around the enemy nearest
@@ -2820,7 +3605,105 @@ public:
 	FVector LeaptFromThisCast = FVector::ZeroVector;
 	FVector LeaptToThisCast = FVector::ZeroVector;
 
+	/**
+	 * `buff_set_on_enemy_within_metres`: "Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds
+	 * every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it" (Hemlock's
+	 * skill enchantment, DTH-FST-P-3, accepted by the coordinating session 2026-12-19). Flat metres, asked with the
+	 * skill's tags. Above nought, and for a buff that lays a stated ailment with every blow (`Ailment` with `EveryBlow`),
+	 * the cast picks the enemy within that many metres of where it is cast that stands nearest the aim, as Death by a
+	 * Thousand Cuts' ring picks (`RingOnAimedEnemyCmWithRows`). That enemy holds the buff for as long as it lasts instead
+	 * of the caster: every blow that lands on it, from any striker, rolls a 100% chance of the stated ailment, the
+	 * striker's ailment from that blow (`UCataclysmAilments::AddChancesSetOn`), and the caster's own blows lay nothing
+	 * of the buff's. With no enemy within reach the buff is the caster's, as it is without the row. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* BuffSetOnEnemyWithinMetresStat;
+
+	/** What `BuffSetOnEnemyWithinMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float SetOnEnemyCmWithRows() const;
+
+	/** The enemy this use's buff was set on; null when it is the caster's. Read by tests. */
+	TWeakObjectPtr<AActor> SetOnEnemyThisCast;
+
+	/**
+	 * `blows_throw_instead_of_drag_metres`: "While Death Grip lasts, your blows throw what they hit 1 meter away instead,
+	 * each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or
+	 * obstacle takes 100% weapon damage" (Death Grip's skill enchantment, DTH-WHP-P-6, accepted by the coordinating
+	 * session 2026-12-19), with `ThrownIntoWallDamagePercentStat` on the same row. Flat metres, asked with the skill's
+	 * tags. Above nought, a buff whose blows pull or drag what they hit knocks it back that far from the holder instead
+	 * (`UCataclysmSkillEffects::ApplyKnockback`), through the same displacement rule every pull meets, so a throw within
+	 * five seconds of the last on the same enemy goes half as far. The buff's holds, a knockdown or a pin a row adds,
+	 * are laid as before (`ApplyForcedMovementTo` with its displacements replaced). No gameplay attribute.
+	 */
+	static const TCHAR* BlowsThrowInsteadOfDragMetresStat;
+
+	/**
+	 * `thrown_into_wall_damage_percent`: the impact of the same row. Flat per cent of weapon damage, asked with the
+	 * skill's tags. A throw that something solid stops short, "a wall, a pillar, another body that blocks, or ground
+	 * rising too steeply", strikes the thrown enemy once for it, as Haymaker's impact strikes (`StrikeTheWallImpact`):
+	 * through `ApplyHit`, so the impact is not a landed blow and throws nothing again. No gameplay attribute.
+	 */
+	static const TCHAR* ThrownIntoWallDamagePercentStat;
+
+	/** What `BlowsThrowInsteadOfDragMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float ThrowsInsteadOfDragCmWithRows() const;
+
+	/** What `ThrownIntoWallDamagePercentStat` comes to for this skill: nought with no row. */
+	float ThrownIntoWallPercentWithRows() const;
+
+	/**
+	 * `buff_press_again_blow_percent_per_second`: "Battle Rage can be used again while it runs: doing so ends it with one
+	 * axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left"
+	 * (Battle Rage's skill enchantment, WAR-AXE-P-6, accepted by the coordinating session 2026-12-19). Flat, in percent,
+	 * asked with the skill's tags. Above nought, a press of the key while the buff runs, made after the key came up
+	 * (`InputPressed`), strikes the nearest living enemy within `PressAgainBlowReachCm` of the caster once, as an
+	 * ordinary hit of the holder's with the skill's tags and its own critical strike chance (as a crow's strike is,
+	 * `CriticalStrikeLanded`), for this many percent of weapon damage times the seconds left on `FinishTimer`, and then
+	 * ends the buff as its time running out would. FREE, AND THE COOLDOWN IS LEFT AS IT WAS: a press while a use runs
+	 * reaches `InputPressed` and not the cooldown (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`, the ruling of
+	 * 2026-12-14). WITH NO ENEMY IN REACH THE PRESS DOES NOTHING and the buff goes on (ruled 2026-12-19). No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* BuffPressAgainBlowPercentPerSecondStat;
+
+	/** The row's "within 4 metres". */
+	static constexpr float PressAgainBlowReachCm = 400.0f;
+
+	/** What `BuffPressAgainBlowPercentPerSecondStat` comes to for this skill: nought with no row. */
+	float PressAgainBlowPercentPerSecond() const;
+
+	/** The enemy this use's press struck, and the percent of weapon damage it was struck for. Read by tests. */
+	TWeakObjectPtr<AActor> PressAgainStruck;
+	float PressAgainBlowPercent = 0.0f;
+
+	/**
+	 * The key went down again while the buff runs. ONE OVERRIDE FOR TWO ROWS: a buff held as an aura
+	 * (`BuffHeldAsAuraStat`) is turned off by a press after a release, and that press does nothing else; any other running
+	 * buff answers a press after a release as `BuffPressAgainBlowPercentPerSecondStat` says.
+	 */
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+
+	/** The key came up: a later press is a second press, for both rows. Every frame the key is held is a press. */
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
 private:
+	/** The skill and use of the blow `NoteBlowLandedInUse` is telling, for the length of that call. */
+	const UGameplayAbility* SpendingSkillNow = nullptr;
+	int32 SpendingUseNow = 0;
+
+	/** The use whose struck enemies `StruckInEchoUse` holds, and those enemies, directly or by an echo. */
+	TWeakObjectPtr<const UGameplayAbility> EchoUseSkill;
+	int32 EchoUseNumber = 0;
+	TArray<TWeakObjectPtr<AActor>> StruckInEchoUse;
+
+	/**
+	 * For `StoreSpendStrikesNearestOtherMetresStat`: note what the spending use has struck, then deal `Amount` to the
+	 * nearest living enemy within reach of `Struck` that it has not, unless the spending skill can shotgun.
+	 */
+	void EchoTheSpend(AActor* Struck, float Amount);
+
 	/**
 	 * Move the caster to `Where` as a self buff's blink is made: through enemy bodies when the caster clears them
 	 * (`UCataclysmMovement::ClearsBodies`), swept either way so a wall stops it, and noted as an instant relocation. Smoke
@@ -2869,6 +3752,27 @@ private:
 	};
 	TArray<FHelpedAtTheCast> HelpedAtTheCast;
 
+	/** The figures laid on one ally, each raised by the caster's `buff_potency`, at a share of the shared grants. */
+	struct FAllyFigures
+	{
+		float Damage = 0.0f;
+		float Armour = 0.0f;
+		float Less = 0.0f;
+		float HealthShare = 0.0f;
+	};
+
+	/**
+	 * The figures `HelpAlliesAtTheCast` lays on each ally, with `SharePercent` of the shared `Grants`: the row's
+	 * `AllySharePercent` at the cast, the whole at War Shout's banner (WAR-GS-P-2).
+	 */
+	FAllyFigures AllyFiguresAt(float SharePercent) const;
+
+	/** Lay `Figures` on `Ally` for `Lasts` seconds and remember it, as the cast does. False for one not helped. */
+	bool HelpOneAlly(AActor* Ally, const FAllyFigures& Figures, float Lasts);
+
+	/** Take back what was laid on one ally. Does not remove it from `HelpedAtTheCast`. */
+	void LetOneAllyGo(const FHelpedAtTheCast& Helped);
+
 	/** The keys this buff's stacks on its allies are placed under: one a skill, so a second cast refreshes its own. */
 	FName AllyArmourStackKey() const;
 	FName AllyDamageTakenStackKey() const;
@@ -2881,6 +3785,9 @@ private:
 	FTimerHandle StaggerBonusTimer;
 
 	void Finish();
+
+	/** Whether this use's key has come up since the cast, so a press is a second press. */
+	bool bKeyReleasedThisUse = false;
 
 	/**
 	 * Lay each entry of the row's `Grants` on the caster, raised by its `buff_potency`: `damage` through
@@ -2978,6 +3885,72 @@ private:
 
 	/** The caster's handle for the granted modifier. Zero means none is live. */
 	int32 IncreaseHandle = 0;
+
+	/** A cut a kill dropped (`KillDropsACutSecondsStat`): where, and the world time it goes at. */
+	struct FKillCut
+	{
+		FVector At = FVector::ZeroVector;
+		double GoesAt = 0.0;
+		/** The ring drawn where it lies, taken away with it. */
+		TWeakObjectPtr<ACataclysmTelegraphMarker> Mark;
+	};
+
+	/** This use's cuts not yet taken and not yet gone. Emptied as the buff ends. */
+	TArray<FKillCut> Cuts;
+
+	/** Looks at `Cuts` every `CutCheckEverySeconds` while any is kept. */
+	FTimerHandle CutTimer;
+
+	/** Take every kept cut within `CutPickUpCm` of the caster, and drop every one whose time is up. */
+	void LookAtTheCuts();
+
+	/** Take away the cut at `Index` and its ring. */
+	void RemoveCut(int32 Index);
+
+	/** Take away every kept cut and its ring. */
+	void ClearCuts();
+
+	/**
+	 * Lengthen the running buff by `Seconds`, as a kill's `DurationPer` does: what is left plus that, and the whole it
+	 * lasts with it. Nothing once it is finishing.
+	 */
+	void LengthenBy(float Seconds);
+
+	/** Looks for shots to catch every `CatchEverySeconds` while the buff runs with a row of the stat. */
+	FTimerHandle CatchTimer;
+
+	/** Asks every `MovedCheckEverySeconds` whether the caster has moved, for `BuffLastsUntilYouMoveStat`. */
+	FTimerHandle MovedCheckTimer;
+
+	/** End the buff when its caster stands further than `MovedFarEnoughCm` from `StoodWhenItWentUp`. */
+	void EndIfMoved();
+
+	/** Set by `ApplyCooldown` when it put this use's cooldown off to its end; `EndAbility` starts it. WAR-2HXB-P-4. */
+	mutable bool bCooldownWaitsForTheEnd = false;
+
+	/** Set while `EndAbility` starts the put-off cooldown, so `ApplyCooldown` starts it rather than waiting. */
+	mutable bool bStartingTheCooldownAtTheEnd = false;
+
+	/** Catch every shot `BuffCatchesProjectilesMetresStat` reaches now, and throw each back. */
+	void CatchShots();
+
+	/** True while this buff is on as an aura `BuffHeldAsAuraStat` holds. */
+	bool bHeldAsAura = false;
+
+	/** True while this buff holds a reservation on its holder's ability system, so its end gives it back. */
+	bool bTookAuraReservation = false;
+
+	/** True once the key that turned the held aura on has come up, so the next press turns it off. Issue #1114. */
+	bool bKeyReleasedSinceHeld = false;
+
+	/** Takes the count of burning enemies again every `HeldRecountEverySeconds` while the buff is held as an aura. */
+	FTimerHandle HeldRecountTimer;
+
+	/** Count the burning enemies near where the use is cast again, and put the bonus back to match. */
+	void RetakeTheBurningCount();
+
+	/** Count the burning, bleeding and pinned enemies within the buff's radius of where the use is cast. */
+	void CountTheEnemiesAround();
 };
 
 /**
@@ -3085,6 +4058,64 @@ public:
 
 	/** Whether the walk now under way is the way back of `MovementDriftsBackStat`. Read by tests. */
 	bool bDriftingBack = false;
+
+	/**
+	 * `movement_arrival_brings_a_minion`: "Your minions dance with you: at each arrival one of your minions appears
+	 * beside the enemy you struck" (Danse Macabre's skill enchantment, DTH-SW-U-4, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with the skill's tags. Above nought, each arrival of a circling flicker, after
+	 * its strike, puts one of the caster's minions beside the enemy it struck (`UCataclysmMovement::PlaceBeside`). WHICH
+	 * MINION (ruled 2026-12-19): the living minion nearest the caster that no arrival of this use has moved yet; when every
+	 * one has been moved, the next arrival starts again from the nearest. Minions only (`ACataclysmMinion`): a thrall the
+	 * caster commands is not moved. With no minion the arrival is what it was. NO STRIKE IS ORDERED: the sentence says the
+	 * minion appears, and what it attacks then is its brain's choice. No gameplay attribute.
+	 */
+	static const TCHAR* MovementArrivalBringsAMinionStat;
+
+	/** Whether a row gives this skill `MovementArrivalBringsAMinionStat`. */
+	bool ArrivalBringsAMinion() const;
+
+	/** The minions this use's arrivals have moved since the round last began again. */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> BroughtThisRound;
+
+	/** The minion the last arrival moved, null when it moved none. Read by tests. */
+	TWeakObjectPtr<ACataclysmMinion> LastBroughtMinion;
+
+	/** How many minions this use's arrivals have moved. Read by tests. */
+	int32 MinionsBrought = 0;
+
+	/** One of `MovementArrivalBringsAMinionStat`'s moves: a minion beside `Struck`. Answers the minion moved, or null. */
+	ACataclysmMinion* BringAMinionBeside(const AActor* Struck);
+
+	/**
+	 * `charge_rebounds_metres`: "When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected
+	 * direction" (Bull Rush's skill enchantment, WAR-FST-M-3, accepted by the coordinating session 2026-12-18). Flat
+	 * metres, asked with the skill's tags. ONLY A WALKED CHARGE (`Mode=Charge` with a `Duration`). A step of the walk
+	 * that ends with world geometry within `ReboundWallWithinCm` of the character's edge, straight along the way it runs,
+	 * has hit a wall -- square on or at a slant, which the movement would otherwise slide along; a wall the walk runs
+	 * beside is not ahead of it and is not hit: the charge turns once, along
+	 * its direction reflected about the wall's face, and runs the stated metres at the same speed before it ends as
+	 * before. AN ENEMY'S BODY IS NOT A WALL: the trace asks world geometry only. ONE REBOUND PER USE: a wall met on the
+	 * way back ends the walk as a wall always did. WHAT THE WALK HAS STRUCK STAYS STRUCK: an enemy struck before the
+	 * wall is not struck again on the way back unless the skill holds `can_shotgun`. No gameplay attribute.
+	 */
+	static const TCHAR* ChargeReboundsMetresStat;
+
+	/** The centimetres a row's `ChargeReboundsMetresStat` gives a walked charge to rebound: 0 without one, or not a charge. */
+	float ReboundsCm() const;
+
+	/**
+	 * How far past the character's edge, straight ahead, a wall counts as hit. A JUDGEMENT: a third of a metre, so a
+	 * step of the walk (`SecondsPerAdvanceStep`, about 0.9 m at Bull Rush's speed) that stops short of a wall, or slides
+	 * along one, finds it at the next step and not before contact is near.
+	 */
+	static constexpr float ReboundWallWithinCm = 30.0f;
+
+	/** Whether this use's walk has rebounded off a wall. Read by tests. */
+	bool bRebounded = false;
+
+	/** Where the walk was when it rebounded, and the way it then ran. Read by tests. */
+	FVector ReboundedAt = FVector::ZeroVector;
+	FVector ReboundedAlong = FVector::ZeroVector;
 
 	/**
 	 * `movement_returns_within_seconds`: "Within 6 seconds you may cast Open Grave again to leap back to where you
@@ -3322,6 +4353,39 @@ public:
 	static constexpr float PloughPathHalfWidthCm = 150.0f;
 
 	/**
+	 * `movement_fissure_metres`: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking
+	 * everything on it for 100% weapon damage" (DTH-SPR-M-5, accepted by the coordinating session 2026-12-19). Flat,
+	 * metres, asked with the skill's tags, a sum of rows. ONLY A LEAP. Once the leap has landed and its own blow is
+	 * dealt, every enemy within `PloughPathHalfWidthCm` (widened by area of effect) of a line from the landing point
+	 * that many metres on, the way the leap went, is struck once at `FissurePercentOfWeaponDamage` (`StrikeTheFissure`).
+	 * THE WHOLE REACH, ROUNDED ENDS INCLUDED, IS THE ROW'S LENGTH (ruled 2026-12-19, as Molten Cleave's forward line):
+	 * area of effect widens it and does not lengthen it. Six judgements of 2026-12-19, accepted by the coordinating
+	 * session, and that ruling are in `docs/DECISIONS.md`: among them, an enemy the landing struck is not struck again
+	 * UNLESS THE SKILL CAN SHOTGUN (`CanShotgun`), and the fissure fires whether or not the landing struck anything.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* MovementFissureMetresStat;
+
+	/** What the sentence states the fissure deals: "100% weapon damage". */
+	static constexpr float FissurePercentOfWeaponDamage = 100.0f;
+
+	/** What `MovementFissureMetresStat` comes to for this skill, in centimetres: nought with no row, or for a move that
+	 * is not a leap. */
+	float FissureCm() const;
+
+	/**
+	 * Pale Vault's fissure: the line from `Landed` `FissureCm` on, the way from `From` to `Landed` flattened to the floor,
+	 * or the avatar's facing when the leap moved under a centimetre. `LandingStruck` is what the leap's own blow aimed
+	 * at, left out unless the skill can shotgun. Nothing with no row.
+	 */
+	void StrikeTheFissure(const FVector& From, const FVector& Landed, const TArray<AActor*>& LandingStruck);
+
+	/** Where the last fissure's segment began and ended, a half-width inside each end of the row's length; both zero
+	 * until one is struck. Read by tests. */
+	FVector LastFissureFrom = FVector::ZeroVector;
+	FVector LastFissureTo = FVector::ZeroVector;
+
+	/**
 	 * `movement_throws_the_weapon`: "Infernal Plunge throws the greataxe instead of you: it lands at the aimed point
 	 * within 12 meters with the same slam and lava, and you stay where you are" (DEM-GAX-M-6, accepted by the
 	 * coordinating session 2026-12-13). Flat, 1 to grant, asked with the skill's tags. ONLY A LEAP. The leap does not
@@ -3333,6 +4397,34 @@ public:
 
 	/** Whether a row gives this skill `MovementThrowsTheWeaponStat`, and it is a leap. */
 	bool ThrowsTheWeapon() const;
+
+	/**
+	 * `movement_hauls_the_enemy_in`: "Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything
+	 * between" (DEM-WHP-M-1, approved by the coordinating session 2026-12-18). Flat, 1 to grant, asked with the skill's
+	 * tags. ONLY A CHARGE THAT ARRIVES IN ONE MOVE (no `Duration`), which is Reel's shape. Set, and with an enemy within
+	 * `VaultAimToleranceCm` of the aimed point and within the skill's range, the caster DOES NOT MOVE: the line from the
+	 * caster to that enemy is struck as the charge's line would be, the enemy included, and the row's own forced movement
+	 * (Reel's `Drag`) hauls everything struck to where the caster stands. "Can": with no enemy aimed at, the use is an
+	 * ordinary Reel. The use ends in the frame it hauls, as a thrown weapon's does. No gameplay attribute.
+	 *
+	 * AND GRAPPLE'S, THE SAME STAT ON A ROW NAMING GRAPPLE (WAR-XB-M-1, "Aimed at an enemy, your Grapple pulls the enemy
+	 * to you instead, and the trip mine is left where it stood", accepted by the coordinating session 2026-12-19, which
+	 * ruled that it reuses this haul rather than writing a second). Grapple is a charge that arrives in one move, so the
+	 * same rule chooses its enemy and strikes its line. TWO THINGS DIFFER, both in `HaulTheLineIn`: a skill whose row
+	 * names neither `Pull` nor `Drag` pulls THE AIMED ENEMY ALONE to the caster, the whole way, so the enemies between are
+	 * struck and stay; and a skill whose row leaves a trap at the point left (`LeavesTrapAtDeparture`) leaves it where
+	 * the aimed enemy stood.
+	 */
+	static const TCHAR* MovementHaulsTheEnemyInStat;
+
+	/** Whether a row gives this skill `MovementHaulsTheEnemyInStat`, and it is a charge that arrives in one move. */
+	bool HaulsTheEnemyIn() const;
+
+	/** The enemy this use hauls in instead of moving its caster, or null for an ordinary move. */
+	AActor* EnemyToHaulIn(const FVector& Start) const;
+
+	/** Strikes the line from `Start` to `Hauled`, `Hauled` included, as the charge's blow; the row's drag does the rest. */
+	void HaulTheLineIn(const FVector& Start, AActor* Hauled);
 
 	/** The weapon this skill threw last, while it flies. Read by tests. */
 	TWeakObjectPtr<ACataclysmProjectile> LastThrownWeapon;
@@ -3371,6 +4463,53 @@ public:
 
 	/** The enemies this use's chain has struck, in order. Read by tests. */
 	const TArray<TWeakObjectPtr<AActor>>& EnemiesChained() const { return ChainStruck; }
+
+	/**
+	 * `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps`: "After landing, your Savage Leap leaps again to
+	 * the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage" (Savage Leap's skill
+	 * enchantment, WAR-GAX-M-1, accepted by the coordinating session 2026-12-19). Flat, asked with the skill's tags, so
+	 * the rows name Savage Leap alone. ONLY A LEAP. The leaps are a whole number, rounded. No gameplay attribute.
+	 *
+	 * WITH BOTH ABOVE NOUGHT, after the landing has done everything it does (`LeapOnFromEnemyToEnemy`), the leap goes on
+	 * `SecondsPerChainedLeap` apart, divided by the attack speed ratio as a chain's steps are:
+	 * - TO THE NEAREST LIVING ENEMY WITHIN THE REACH OF WHERE IT LANDED THAT NO SLAM OF THIS USE HAS STRUCK (ruled
+	 *   2026-12-19), or, when the skill can shotgun (`CanShotgun`), the nearest other than THE ONE JUST SLAMMED, which the
+	 *   caster stands at (overruled 2026-12-19: "leaps again" is a leap, so A, B, A is possible and A, A is not). The one
+	 *   just slammed is the enemy last leapt to, or after the landing the enemy its slam struck nearest the caster;
+	 * - landing beside it, through enemy bodies, as the leap's own move passes them, and SLAMMING ITS OWN RADIUS THERE:
+	 *   every enemy in it no slam of this use has struck, unless the skill can shotgun, at `ChainedSlamShare` of the
+	 *   first slam's figure (ruled 2026-12-19: 70% of the first, not compounding). THE SLAM ONLY: the blow with what it
+	 *   lays (Savage Leap's Bleed and stagger) and the row's named effects. Ground, zones, terrain, detonations and the
+	 *   landing's other work are the first landing's, and are not repeated;
+	 * - with no such enemy in reach, or the leaps spent, the use ends where it stands. A first landing with no enemy in
+	 *   reach of it ends as it does without the rows (ruled 2026-12-19).
+	 * While it runs, the player's other skills wait (`ItsWholeRunBlocksOtherSkills`), as a chained flicker's run does.
+	 */
+	static const TCHAR* MovementLeapChainReachMetresStat;
+	static const TCHAR* MovementLeapChainLeapsStat;
+
+	/** What `MovementLeapChainReachMetresStat` comes to for this skill, in centimetres, never below nought. */
+	float LeapChainReachCm() const;
+
+	/** What `MovementLeapChainLeapsStat` comes to for this skill, rounded to a whole number, never below nought. */
+	int32 LeapChainLeaps() const;
+
+	/** Whether this move is a leap both leap chain rows reach. */
+	bool LeapsOnFromEnemyToEnemy() const;
+
+	/** "each slam dealing 30% less damage": every chained slam's share of the first slam's figure. */
+	static constexpr float ChainedSlamShare = 0.7f;
+
+	/**
+	 * Seconds between one leap of a chain and the next, for a character attacking at its weapon's own rate. A JUDGEMENT
+	 * of the building session: the sentence names none, and a third of a second leaves each slam visible as a leap of
+	 * its own where a chained flicker's 0.15 is a blur.
+	 */
+	static constexpr float SecondsPerChainedLeap = 0.3f;
+
+	/** The leaps this use has chained after its first landing, and every enemy its slams have struck. Read by tests. */
+	int32 LeapsChained = 0;
+	TArray<TWeakObjectPtr<AActor>> SlammedThisUse;
 
 	/** Whether a row gives a movement skill with `SkillTags` used by `Mover` `MovementForwardThroughEnemiesStat`. */
 	static bool GoesForwardThroughEnemiesFor(const AActor* Mover, const FGameplayTagContainer& SkillTags);
@@ -3603,6 +4742,39 @@ public:
 	int32 Arrivals = 0;
 
 	/**
+	 * `flicker_arrives_nearest_aim`, a flag: "Everywhere at Once goes where you point: each arrival is at the enemy
+	 * nearest your cursor, not the next one in turn" (Everywhere at Once's skill enchantment, DEM-DAG-U-1, accepted by
+	 * the coordinating session 2026-12-19). Asked with the skill's tags at each arrival. Above nought, each arrival of a
+	 * flicker (`FlickerOnce`) is at the living enemy whose body is nearest the aim as it is then (`AimPoint`, read again
+	 * at every arrival), when that body is within `ArrivalNearestAimCm` of it and the enemy within the flicker's own
+	 * reach (`ScaledRangeCm`) of where the run began (`FlickerBeganAt`); with none, that arrival takes the next enemy in
+	 * the circuit, as without the row. The circuit's place is not moved by an aimed arrival. REPEAT ARRIVALS AT ONE
+	 * ENEMY ARE KEPT, ruled 2026-12-19: a flicker already strikes a lone enemy at each of its arrivals. The search is
+	 * Shadow Step's shape (`UCataclysmShadowImages::ShadowStepTarget`) without its sight test, which the circuit does not
+	 * make either. Path of Exile's Flicker Strike, 3.15.0, targets "enemies near your cursor", the nearest precedent. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* FlickerArrivesNearestAimStat;
+
+	/** Whether a row gives this skill `FlickerArrivesNearestAimStat`. */
+	bool ArrivesNearestAimWithRows() const;
+
+	/** How near the aim an enemy's body must be for an aimed arrival: 4 m, the circuit's own gather. A judgement. */
+	static constexpr float ArrivalNearestAimCm = 400.0f;
+
+	/**
+	 * For `FlickerArrivesNearestAimStat`: the living enemy whose body is nearest `Aim`, within `ArrivalNearestAimCm` of
+	 * it and within the flicker's reach of `FlickerBeganAt`, or null. Public for tests.
+	 */
+	AActor* EnemyNearestTheAimForAnArrival(const FVector& Aim) const;
+
+	/** Whether the last arrival went where the aim chose rather than to the next in the circuit. Read by tests. */
+	bool bLastArrivalChoseByAim = false;
+
+	/** Where the caster stood when this flicker's circuit was gathered. */
+	FVector FlickerBeganAt = FVector::ZeroVector;
+
+	/**
 	 * The seconds between this use's arrivals: a circling flicker's row `Interval`, or a chain's `SecondsPerChainStep`,
 	 * divided by `UCataclysmBasicAttack::AttackSpeedRatioFor` and never below
 	 * `UCataclysmBasicAttack::FastestSwingSeconds`. More attack speed, more arrivals in the flicker's same `Duration`,
@@ -3803,6 +4975,74 @@ public:
 	TObjectPtr<ACataclysmMinion> DepartureTrapLeft;
 
 	/**
+	 * `movement_traps_beside_passed_enemies`: "Your Vanishing Trap leaves a blade trap beside every enemy you passed, up
+	 * to 4, not only at your start" (Vanishing Trap's skill enchantment, WAR-DAG-M-6, accepted by the coordinating session
+	 * 2026-12-19). Flat, a count, asked with the skill's tags. Above nought, for a row stating `LeavesTrapAtDeparture=1`,
+	 * the move also leaves its trap (`LeaveTrapAt`, the departure trap's own row) where each enemy stood within the row's
+	 * `DepartureTrapNeedsEnemyWithin` of the line it covered, nearest its start first, at most this many, besides the trap
+	 * at its start. EACH TRAP AN ENEMY SETS OFF STRIKES AS ITS OWN, with no record shared between them: the trap ruling
+	 * of 2026-12-05, which every trap set off on its own follows (`ACataclysmMinion::WentOffTogetherWith`, ruled for this
+	 * row 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* MovementTrapsBesidePassedEnemiesStat;
+
+	/** What `MovementTrapsBesidePassedEnemiesStat` comes to for this skill, rounded down: nought with no row. */
+	int32 TrapsBesidePassedEnemies() const;
+
+	/** The traps the last use left beside the enemies it passed, in the order placed. Emptied as each use begins. */
+	UPROPERTY()
+	TArray<TObjectPtr<ACataclysmMinion>> TrapsLeftBesidePassed;
+
+	/**
+	 * `blink_leaves_a_decoy_seconds`: "Foul Wake leaves a burning after-image at your start that every enemy within 8
+	 * meters attacks for 3 seconds, then it bursts for 80% weapon damage" (Foul Wake's skill enchantment, DEM-WND-M-1,
+	 * accepted by the coordinating session 2026-12-19). Flat, in seconds, asked with the skill's tags once a BLINK has
+	 * moved its user (`LeaveTheDecoyAt`, after the departure trap). Above nought, a decoy is left at the point the user
+	 * left (`ACataclysmMinion::LeaveFoulWakeDecoy`): its own kind, a machine of the Effigy's 300 health that does not
+	 * move and attacks nothing, seen by no gadget or device count, taunting every enemy within `DecoyTauntRadiusCm`
+	 * every `DecoyTauntEverySeconds` (bosses and the rest are refused by `UCataclysmTaunt::ApplyTaunt` as ever).
+	 * - IT RESERVES FERVOUR LIKE ANY MINION (ruled 2026-12-19), `ACataclysmMinion::FoulWakeDecoyFervourReserve`: with no
+	 *   room there is no decoy, AND THE BLINK STILL HAPPENS. The escape is never refused. The reserve goes with it.
+	 * - After its seconds, OR WHEN IT IS KILLED BEFORE THEM (ruled), it bursts once (`BurstTheDecoy`): one hit of
+	 *   `DecoyBurstPercent` weapon damage, with the skill's burn chance, on every enemy within the skill's own radius
+	 *   times area of effect (`ScaledRadiusCm`, 3.5 m: ruled), and goes.
+	 * Its timer belongs to the decoy and not to this skill, whose use has ended long before. Diablo 3's Mirror Image
+	 * (Mocking Demise) and Teleport (Fracture) leave decoys; this one taunts and bursts. No gameplay attribute.
+	 */
+	static const TCHAR* BlinkLeavesADecoySecondsStat;
+
+	/** What `BlinkLeavesADecoySecondsStat` comes to for this skill, in seconds: nought with no row, never below. */
+	float DecoySecondsWithRows() const;
+
+	/** How far the decoy's taunt reaches, in centimetres: the sentence's 8 metres, not widened by area of effect. */
+	static constexpr float DecoyTauntRadiusCm = 800.0f;
+
+	/** How often the decoy taunts again, in seconds. */
+	static constexpr float DecoyTauntEverySeconds = 1.0f;
+
+	/** The weapon damage per cent the decoy's burst deals: the sentence's 80%. */
+	static constexpr float DecoyBurstPercent = 80.0f;
+
+	/** The decoy the last use left, or null when it left none. Read by tests. */
+	TWeakObjectPtr<ACataclysmMinion> DecoyLeft;
+
+	/** How many decoys this skill's uses have burst, and how many enemies their bursts struck in all. Read by tests. */
+	int32 DecoysBurst = 0;
+	int32 DecoyBurstBlows = 0;
+
+	/** Leave a decoy at `Where` for `Seconds`, with its burst timed on the decoy itself. Answers it, or null. */
+	ACataclysmMinion* LeaveTheDecoyAt(const FVector& Where, float Seconds);
+
+	/** Burst `Decoy` once: its hit on every enemy in reach, then it goes unless it is already dead. Public for tests. */
+	void BurstTheDecoy(ACataclysmMinion* Decoy);
+
+	/** A death heard while a decoy stands: a decoy of this skill's killed before its seconds bursts now. */
+	void OnSomeoneDiedNearADecoy(const struct FCataclysmDeathNotice& Notice);
+
+	/** The handle of this skill's hearing of deaths, held while any decoy of it stands. */
+	FDelegateHandle DecoyDeathHandle;
+
+	/**
 	 * How far a lasting charge has walked, in centimetres. Read by tests.
 	 *
 	 * WHAT `ScalingSource=Meter` COUNTS. Inexorable: "the further you walked, the
@@ -3964,9 +5204,11 @@ private:
 	/**
 	 * Every living enemy on the line from `From` to `To` that `AlreadyStruck` does not hold is hit once, at the skill's
 	 * own percent, through `HitWhatThePathCrossed`. As ruled (H2): once a use, so the skill's own hit is not doubled.
+	 * `PercentOfWeaponDamage` at nought or above replaces the skill's own percent: Pale Vault's fissure states "100%
+	 * weapon damage" (DTH-SPR-M-5, 2026-12-19). Below nought, the default, the skill's own, as before.
 	 */
 	void HitTheLineOnce(const FVector& From, const FVector& To, const TArray<AActor*>& AlreadyStruck,
-						float HalfWidthCm = -1.0f);
+						float HalfWidthCm = -1.0f, float PercentOfWeaponDamage = -1.0f);
 
 public:
 	/**
@@ -4130,6 +5372,24 @@ private:
 	TWeakObjectPtr<AActor> ChainNext;
 	int32 ChainStepsLeft = 0;
 
+	/**
+	 * Start a leap chain after the first landing, which slammed `FirstSlam`: true and timed when a first enemy to leap to
+	 * stands in reach, false with nothing started otherwise. See `MovementLeapChainReachMetresStat`.
+	 */
+	bool BeginTheLeapChain(const TArray<AActor*>& FirstSlam);
+
+	/** One chained leap: to the next enemy, slam there, and end the use when there is no next or no leap left. */
+	void LeapOnOnce();
+
+	/** The enemy the next chained leap goes to, from where the caster stands, or null. */
+	AActor* NextToLeapTo() const;
+
+	/** The leaps this use's chain has left. */
+	int32 LeapChainLeft = 0;
+
+	/** The enemy just slammed, which the next leap never goes to: the one leapt to, or after the landing the one beside it. */
+	TWeakObjectPtr<AActor> LeptFrom;
+
 	/** Ends a lasting charge when its duration runs out. */
 	void FinishAdvance();
 
@@ -4138,6 +5398,12 @@ private:
 	 * walk already stands at its start.
 	 */
 	bool BeginDriftBack();
+
+	/**
+	 * Turn the walk off the wall whose face is `WallNormal`, for `ChargeReboundsMetresStat`, standing at `Here`. False,
+	 * and nothing changed, when there is no rebound to give.
+	 */
+	bool BeginRebound(const FVector& Here, const FVector& WallNormal);
 
 	/**
 	 * The lasting charge running on this character, or null.
@@ -4393,6 +5659,25 @@ public:
 	float ThrownCm() const;
 
 	/**
+	 * `thrall_ignored_by_old_pack_seconds`: "For 8 seconds after Subjugate takes it, a thrall is still counted one of its
+	 * old pack: they do not attack it while it strikes them" (Subjugate's skill enchantment, DEM-STF-U-5, accepted by
+	 * the coordinating session 2026-12-19). Flat, in seconds, asked with the skill's tags at the take (`Possess`). Above
+	 * nought, the thrall is stamped until then (`ACataclysmEnemyCharacter::IgnoredByOldPackUntilSeconds`), and while
+	 * the stamp runs a MONSTER choosing whom to attack passes over it when the monster's `PackGroup` is the thrall's, OR
+	 * the thrall had no pack (`INDEX_NONE`: a creature a wave or a rule brought, which fought beside every monster on the
+	 * floor, so every monster passes over it; ruled 2026-12-19 under the owner's consistency rule)
+	 * (`ACataclysmEnemyCharacter::OldPackPassesOver`, asked by `UCataclysmTargetCandidates::NearestHostile` and
+	 * `ACataclysmEnemyController::NearestOtherWithinBasicReach`). SEARCHER-SIDED: minions and thralls choose as before.
+	 * A taunt still outranks it; an area blow still reaches it, and its own blows land as before (judgements of the
+	 * proposal). Diablo 3's Mass Confusion and Path of Exile's Conversion Trap turn enemies; neither says the old allies
+	 * hold off, which is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* ThrallIgnoredByOldPackSecondsStat;
+
+	/** What `ThrallIgnoredByOldPackSecondsStat` comes to for this skill, in seconds: nought with no row, never below. */
+	float IgnoredByOldPackSecondsWithRows() const;
+
+	/**
 	 * The weapon damage per cent this raise's own blow deals: the row's own Damage Percent when it states one above
 	 * nought (Barrow Guard, Bone Choir, Exhume), and otherwise the caster's `summon_arrival_damage_percent` asked with
 	 * the skill's tags. Nought, no blow, for every other summon.
@@ -4450,6 +5735,124 @@ public:
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	TArray<TObjectPtr<ACataclysmMinion>> Minions;
+
+	/**
+	 * `summon_rises_at_enemies_pin_seconds`: "Shallow Graves' husks rise at the feet of the 4 enemies nearest the point,
+	 * holding each in place for 1 second" (Shallow Graves' skill enchantment, DTH-GAX-S-3, accepted by the coordinating
+	 * session 2026-12-18). Flat seconds, asked with the skill's tags. With it, each minion a use raises rises at the feet
+	 * of the next of the living enemies within `RisesAtEnemiesWithinCm` of the point, nearest the point first, one enemy
+	 * to each, and that enemy is pinned for the stated seconds through `UCataclysmSkillEffects::ApplyPin`, after the
+	 * crowd control checks the root after a stagger makes: an enemy immune to a pin, one whose crowd control resistance
+	 * takes the hold to nothing (Unyielding) and one that cannot be rooted are not pinned. No exception of this row's
+	 * own, Bosses included: ruled by the coordinating session 2026-12-18. A minion with no enemy left rises at the point. A row that raises more
+	 * minions sends each to the next enemy. No gameplay attribute.
+	 */
+	static const TCHAR* SummonRisesAtEnemiesPinSecondsStat;
+
+	/** The seconds a row's `SummonRisesAtEnemiesPinSecondsStat` pins for: 0 without one. */
+	float RisesAtEnemiesPinSeconds() const;
+
+	/**
+	 * How far from the point an enemy may stand and still have a minion rise at its feet. 6 metres: a JUDGEMENT of the
+	 * building session, accepted by the coordinating session 2026-12-18, since the row names no reach. Shallow Graves'
+	 * taunt reaches 4 metres; the point is aimed, so 6 lets an aim near a pack's edge reach the pack.
+	 */
+	static constexpr float RisesAtEnemiesWithinCm = 600.0f;
+
+	/** The enemies the last use raised a minion at, in order, and whether each was pinned. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> RoseAtEnemiesLastUse;
+	TArray<bool> PinnedLastUse;
+
+	/**
+	 * `summon_joined_by_a_line_cripple_percent`: "Your Bone Choir calls one mage at your feet and one where you aim,
+	 * joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds" (Bone Choir's skill
+	 * enchantment, DTH-STF-U-4, accepted by the coordinating session 2026-12-19). Flat per cent, asked with the skill's
+	 * tags; above nought it grants, and the figure is how much the line Cripples. No gameplay attribute.
+	 *
+	 * WITH IT, A PRESS (`StrikeAndRaiseAtTheRift`):
+	 * - THE FIRST MINION RISES AT THE CASTER'S FEET and every other where the use was aimed;
+	 * - EACH MINION RISES WITH THE BURST (ruled 2026-12-19): the row's own burst goes off at the caster's feet and at the
+	 *   aimed point. THE TWO ARE COPIES IN ONE USE, so each enemy is struck by one of them only, the first that reaches
+	 *   it, unless the skill can shotgun (`CanShotgun`);
+	 * - THE MINIONS ARE JOINED IN THE ORDER THEY ROSE, one line between each one and the next
+	 *   (`ACataclysmTether::Join`), so more than two make a chain (ruled 2026-12-19). Each line Cripples every enemy on
+	 *   it at every check, for `JoinedLineCrippleSeconds`, and holds while both its ends live. ONLY THE FIRST TWO ARE
+	 *   PLACED BY THE ROW; a third and later rise where they would without it, and TWO THAT ROSE AT ONE POINT ARE JOINED
+	 *   BY NO LINE, since a line of no length catches nothing (ruled 2026-12-19).
+	 * EVERY MINION THE PRESS RAISES IS JOINED, in the order it rose: Teeming Grave's one more and Bone Lord's two more
+	 * rise through `SummonOne`, and Rise Together's second through `SummonReplacementAt`, and both record what rises
+	 * while a press records it (`bRecordingWhatRises`). A replacement made outside a press is not joined.
+	 */
+	static const TCHAR* SummonJoinedByALineCripplePercentStat;
+
+	/** The per cent a row's `SummonJoinedByALineCripplePercentStat` Cripples by: 0 without one. */
+	float JoinedByALineCripplePercent() const;
+
+	/** "for 2 seconds": the sentence's own figure. */
+	static constexpr float JoinedLineCrippleSeconds = 2.0f;
+
+	/**
+	 * How close to the line an enemy must stand to be on it. 1.5 metres, a JUDGEMENT of the building session: the
+	 * sentence names no width, and 1.5 metres is the line every charge that strikes a line states (Grapple's, Cavalry
+	 * Charge's and Reel's `Radius=1.5`).
+	 */
+	static constexpr float JoinedLineHalfWidthCm = 150.0f;
+
+	/** The minions the last press raised while a row joined them, in the order they rose, and the joining lines. */
+	TArray<TWeakObjectPtr<ACataclysmMinion>> RoseLastUse;
+	TArray<TWeakObjectPtr<class ACataclysmTether>> LinesLastUse;
+
+	/**
+	 * `summon_charges_farthest_within_metres`: "Your Barrow Guards charge the farthest enemy within 12 meters as they
+	 * rise, with 100% Cripple chance against everything in their path" (Barrow Guard's skill enchantment, DTH-GS-U-4,
+	 * accepted by the coordinating session 2026-12-19). Flat metres, asked with the skill's tags. Above nought, a press
+	 * that raises minions all at once, once they have risen and the press's burst has gone off where they rose, sends
+	 * each of them at `GuardChargeCmPerSecond` at the farthest living enemy within that many metres of where they rose,
+	 * SIDE BY SIDE (ruled 2026-12-19), through the bodies on the way, through the minion's own charge
+	 * (`ACataclysmMinion::BeginMinionCharge`). EVERY ENEMY A MINION'S BODY MEETS ON THE WAY GETS THIS SKILL'S OWN NAMED
+	 * EFFECTS (`LayItsEffectsFromAMinionsCharge`), once a charge: Barrow Guard's Cripple, so no minion-own chance is
+	 * needed (ruled 2026-12-19, the pool's note on #899). With no enemy in reach they stand where they rose. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* SummonChargesFarthestWithinMetresStat;
+
+	/** What `SummonChargesFarthestWithinMetresStat` comes to for this skill, in centimetres: nought with no row. */
+	float ChargesFarthestWithinCm() const;
+
+	/** "12 meters ... in 1 second": the guards' charge speed, accepted by the coordinating session 2026-12-19. */
+	static constexpr float GuardChargeCmPerSecond = 1200.0f;
+
+	/** The gap left between two guards side by side, and between a guard and the enemy's body. */
+	static constexpr float SideBySideGapCm = 5.0f;
+
+	/** The enemy the last press's minions charged; null when none did. Read by tests. */
+	TWeakObjectPtr<AActor> ChargedAtLastUse;
+
+	/**
+	 * `summon_passes_through_enemies`: "Shades of your Wailing Host pass through enemies, striking each one they pass,
+	 * instead of stopping at one" (Wailing Host's skill enchantment, DTH-GS-S-5, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with the skill's tags. Above nought, every minion a press raises all at once
+	 * makes passes for as long as it lasts (`ACataclysmMinion::BeginPassesThroughEnemies`): through the nearest enemy to
+	 * `PassBeyondCm` beyond its centre, striking each enemy it passes through with its own blow, then on to the enemy
+	 * then nearest. Each pass strikes, an enemy met again on a later pass included (ruled 2026-12-19). At TWICE ITS WALK
+	 * SPEED as it rises (accepted 2026-12-19). No gameplay attribute.
+	 */
+	static const TCHAR* SummonPassesThroughEnemiesStat;
+
+	/** Whether a row gives this skill `SummonPassesThroughEnemiesStat`. */
+	bool PassesThroughEnemiesWithRows() const;
+
+	/** "2 m beyond it": how far past an enemy's centre a pass runs (ruled 2026-12-19). */
+	static constexpr float PassBeyondCm = 200.0f;
+
+	/**
+	 * This skill's own named effects on `Target`, for a minion's charge that met it (`SummonChargesFarthestWithinMetresStat`).
+	 * Public because the minion calls it; the effects are laid exactly as the press's own burst lays them.
+	 */
+	int32 LayItsEffectsFromAMinionsCharge(AActor* Target) const;
+
+	/** Each of `Risen` on its way when a row says so: the guards' charge or the shades' passes. See the two stats above. */
+	void SendWhatRoseOnItsWay(const TArray<ACataclysmMinion*>& Risen);
 
 	/**
 	 * Strike one enemy and take it if the blow left it weak enough.
@@ -4537,7 +5940,8 @@ public:
 
 	/**
 	 * Summon one minion of this skill's kind at `Location`, at no cost, for a
-	 * minion that was lost. Issue #1515: Press-Ganged and Rekindled.
+	 * minion that was lost. Issue #1515, for Press-Ganged and Rekindled, which the owner's Ritualist tree edit of
+	 * 2026-12-20 removed; a re-summon and a spawn at a kill use it now.
 	 *
 	 * NEVER BY EVICTING, ruled 2026-09-23 under the owner's delegation. When the
 	 * pool cannot hold its reserve it makes nothing and returns null; the minion
@@ -4547,38 +5951,6 @@ public:
 	ACataclysmMinion* SummonReplacementAt(const FVector& Location);
 
 	/**
-	 * Replace a minion or thrall its commander just lost, if a keystone says
-	 * to. Issue #1515. Called once per death, after the death is handled.
-	 *
-	 * ONE REPLACEMENT PER LOSS, Press-Ganged tried first, ruled 2026-09-23 under
-	 * the owner's delegation: a minion that dies and explodes in one event is
-	 * one loss. Rekindled is tried only for an explosion, and only when
-	 * Press-Ganged made nothing. A cap eviction never comes here, so it never
-	 * triggers Rekindled.
-	 *
-	 * THE KIND IS THE SUMMON SKILL THAT MADE THE LOST MINION; for a thrall or a
-	 * risen imp, which no summon skill made, the first summon skill the commander
-	 * holds that summons anything. A COMMANDER WITH NO SUMMON SKILL GETS SUMMON
-	 * IMP'S KIND, read from its row as a risen imp is
-	 * (`UCataclysmRisenImps::SummonImpKindFor`), since the demonic tree rework of
-	 * 2026-11-24: the owner answered that day that Press-Ganged and Rekindled work
-	 * for a Wand Ritualist, which holds no summon skill. Until then it got nothing.
-	 *
-	 * @param Commander  who commanded what was lost
-	 * @param Lost       the minion or thrall, possibly already destroyed
-	 * @param Where      where it was when it was lost
-	 * @param bExploded  whether the loss was an explosion
-	 * @return the replacement, or null
-	 */
-	static ACataclysmMinion* ReplaceLost(AActor* Commander, AActor* Lost,
-										 const FVector& Where, bool bExploded);
-
-	/**
-	 * The two keystones' stats. Each is the seconds between replacements, the
-	 * number its sentence states, and above zero means the keystone is held.
-	 */
-	static const TCHAR* ReplacedOnDeathStat;
-	static const TCHAR* ReplacedOnExplosionStat;
 
 	/**
 	 * How many seconds after a summoned minion dies it is summoned again, on its
@@ -4591,9 +5963,8 @@ public:
 	/**
 	 * Start the wait for a minion `Skill` summoned and `Commander` has just lost.
 	 *
-	 * A WAIT, WHICH `ReplaceLost` IS NOT: Press-Ganged and Rekindled replace at
-	 * once and their stat is the least time between two replacements. Here the
-	 * stat is how long the summoner waits for one.
+	 * A WAIT: the stat is how long the summoner waits for one. Press-Ganged's replacement at once (`ReplaceLost`) was
+	 * the other way a lost minion came back, until the owner's Ritualist tree edit of 2026-12-20 removed it.
 	 *
 	 * ONLY A SUMMON SKILL'S MINION, ruled 2026-10-02: `Skill` is the lost
 	 * minion's `SummonedBy`, which a deployable, a risen imp and a thrall do not
@@ -4620,8 +5991,9 @@ public:
 	 * The first summon skill `Commander` holds that summons anything, or null: the first entry of its ability system's
 	 * `GetActivatableAbilities()` whose instance is a summon skill and not a possession (Subjugate). THE ORDER IS THE
 	 * ENGINE'S LIST, which `GiveAbility` appends to in the order the skills are granted and from which a cleared
-	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `ReplaceLost` asks this for a thrall's
-	 * replacement, and `SpawnOneAtAKill` for every spawn. Factored out of `ReplaceLost` on 2026-10-19 (C6).
+	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `SpawnOneAtAKill` asks this for every
+	 * spawn. Factored out of `ReplaceLost`, which the owner's Ritualist tree edit of 2026-12-20 removed, on 2026-10-19
+	 * (C6).
 	 */
 	static UCataclysmSummonSkill* FirstHeldSummonSkill(AActor* Commander);
 
@@ -4644,33 +6016,6 @@ public:
 	static ACataclysmMinion* SpawnOneAtAKill(AActor* Killer, const FVector& Where);
 
 	/**
-	 * The Swarm, the Ritualist keystone, since the demonic tree rework of 2026-11-24: "When you or one of your minions
-	 * kills an enemy, a new minion is summoned where it fell, if your Fervour has room for it." A flag, flat 1, read
-	 * off the commander with no tags. No gameplay attribute.
-	 *
-	 * A STAT OF ITS OWN AND NOT `KillSpawnsMinionStat`, a judgement. That one is Reaper's Embrace's ten-piece, ruled
-	 * 2026-10-19 (C5-C7) to fire on the wearer's own kills only and to give nothing to a wearer holding no summon
-	 * skill; The Swarm's sentence answers both differently, so sharing the stat would have changed a set bonus
-	 * nobody re-ruled.
-	 */
-	static const TCHAR* KillSummonsMinionStat;
-
-	/**
-	 * Summon one minion for `Commander` at `Where`, for an enemy it or one of its minions killed there, when it holds
-	 * `KillSummonsMinionStat`. Called by `ACataclysmPlayerCharacter::OnSomethingDied` for a death whose killer is the
-	 * character or something it commands (`UCataclysmCommand::CommanderOf`), a thrall included.
-	 *
-	 * ITS FIRST SUMMON SKILL'S KIND, THROUGH `SummonReplacementAt`, so free and never by evicting; with NO SUMMON SKILL
-	 * HELD, SUMMON IMP'S KIND (`UCataclysmRisenImps::SummonImpKindFor`), so it works for a Wand Ritualist, the owner's
-	 * answer of 2026-11-24. LIMITED ONLY BY THE POOL'S ROOM: no interval, as the sentence states none. Nothing for a
-	 * commander that is dead or does not hold the flag, or for a victim that was no enemy of its.
-	 *
-	 * @param Victim  what died, asked whether it was an enemy of the commander's; null is refused
-	 * @return the minion summoned, or null
-	 */
-	static ACataclysmMinion* SummonAtAKillFor(AActor* Commander, const AActor* Victim, const FVector& Where);
-
-	/**
 	 * One spawn of an open rift, and the rift's closing: what `SpawnTimer` and `CollapseTimer` call. PUBLIC SINCE ISSUE
 	 * #2885 SLICE DS4, so a test can drive a rift without a clock, as `SummonOne` is public for.
 	 *
@@ -4686,6 +6031,28 @@ public:
 	/** How many minions this rift's last closing burst. Issue #2885, N12 (`CollapseBursts`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 BurstAtCollapse = 0;
+
+	/**
+	 * `summon_released_by_your_hits`: "Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each
+	 * of your hits lets a wisp out at the enemy struck, up to 8" (Grave Mouth's skill enchantment, DTH-STF-S-6, accepted
+	 * by the coordinating session 2026-12-19). Flat, above nought meaning held, asked with the skill's tags. With it, a
+	 * summon that spawns over time (`Interval` with `Duration`) spawns nothing on its timer and opens no ground: for its
+	 * `Duration` each blow its caster lands (`UCataclysmSkillTemplate::NoteBlowLanded`, once for each enemy a blow
+	 * strikes, accepted 2026-12-19) makes one minion at the feet of the enemy struck (`ReleaseAtTheStruck`), up to the
+	 * row's `MaxActive`, the same total for the use the timer stops at. The closing is unchanged: every wisp still out
+	 * bursts at once, one group, so an enemy in reach of several bursts is struck once unless the skill can shotgun.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* SummonReleasedByYourHitsStat;
+
+	/** Whether a row of `SummonReleasedByYourHitsStat` holds for this skill. */
+	bool ReleasedByYourHitsWithRows() const;
+
+	/** Make one minion at `Struck`'s feet, for a use opened by `SummonReleasedByYourHitsStat`. Nothing otherwise. */
+	void ReleaseAtTheStruck(AActor* Struck);
+
+	/** Whether this use lets its minions out by its caster's hits. Read by tests. */
+	bool bReleasedByHitsThisUse = false;
 
 private:
 	/**
@@ -4712,6 +6079,17 @@ private:
 
 	/** Set while `RaiseOneMoreIfRolled` raises its one, so that one does not roll again. */
 	bool bRaisingOneMore = false;
+
+	/** Set while a press records what it raises in `RoseLastUse` (`SummonJoinedByALineCripplePercentStat`). */
+	bool bRecordingWhatRises = false;
+
+	/**
+	 * Set while a press's bursts are copies of one another (`SummonJoinedByALineCripplePercentStat`): then
+	 * `StrikeAsItRises` leaves out an enemy another burst of the use struck, unless the skill can shotgun, and notes
+	 * what it struck in `StruckByTheBursts`.
+	 */
+	bool bBurstsAreCopies = false;
+	TArray<TWeakObjectPtr<AActor>> StruckByTheBursts;
 
 	/**
 	 * Whether this use of the skill has rolled for one more yet. Cleared when the skill is used (`ActivateAbility`), set
@@ -4840,9 +6218,54 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Skill")
 	int32 LivingDeployedCount();
 
+	/**
+	 * `deployable_press_again_recalls`: "Pressing Iron Fortress again while it stands picks up its ballistas and sets
+	 * them down where you stand, at full health; its traps stay where they are" (Iron Fortress's skill enchantment,
+	 * WAR-SPR-U-6, the sentence as reworded by the coordinating session 2026-12-19 to keep the owner's rule that traps
+	 * never move, V5g). Flat, 1 to grant, asked with the skill's tags. With it, a use that placed something stays running
+	 * while any gadget this skill has out still stands and its cooldown runs, so a press in that time reaches
+	 * `InputPressed` and not the cooldown (`UCataclysmAbilitySystemComponent::ProcessAbilityInput`, as Wraith Knife's
+	 * use runs while the knife is out). That press, made after the key came up, moves every living gadget this skill has
+	 * out (`Deployed`, `IsGadget`) to a ring of `ACataclysmMinion::GadgetMoveRingRadiusCm` around the user, in placing
+	 * order, the first due east, as every gadget move is laid (`MoveEveryGadgetOf`), and sets each to its full health.
+	 * NOTHING DESTROYED IS REPLACED and nothing new is placed; traps stay. FREE, AND THE COOLDOWN IS LEFT AS IT WAS. The
+	 * use ends when no gadget of this skill stands or when the cooldown is ready, so a press after that is an ordinary
+	 * use. No gameplay attribute.
+	 */
+	static const TCHAR* DeployablePressAgainRecallsStat;
+
+	/** Whether a row gives this skill `DeployablePressAgainRecallsStat`. */
+	bool PressAgainRecalls() const;
+
+	/** How many gadgets the last press again moved. Read by tests. */
+	int32 GadgetsRecalledByThePress = 0;
+
+	/**
+	 * Look whether this use still has anything to recall: ends it when no gadget of this skill stands or its cooldown is
+	 * ready. Run every `RecallCheckSeconds` while the use is kept running. Public so a test can run it.
+	 */
+	void CheckWhatStillStands();
+
+	/** How often a use kept running for `DeployablePressAgainRecallsStat` looks at what stands. */
+	static constexpr float RecallCheckSeconds = 0.25f;
+
+	virtual void InputPressed(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							  const FGameplayAbilityActivationInfo ActivationInfo) override;
+	virtual void InputReleased(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo* ActorInfo,
+							   const FGameplayAbilityActivationInfo ActivationInfo) override;
+
 private:
 	/** Fixed at activation: what is put down does not follow the cursor. */
 	FVector DeployLocation = FVector::ZeroVector;
+
+	/** Whether this use's key has come up since the use, so a press is a second press. */
+	bool bKeyReleasedThisUse = false;
+
+	/** Runs `CheckWhatStillStands` while the use is kept running. */
+	FTimerHandle RecallCheckTimer;
+
+	/** The living gadgets this skill has out, in placing order. */
+	TArray<ACataclysmMinion*> GadgetsStanding();
 };
 
 /**
@@ -5069,6 +6492,47 @@ public:
 	bool bInItsOwnPulse = false;
 
 	/**
+	 * `aura_strikes_most_armoured_percent`: "Every 2 seconds Blood and Iron strikes the enemy inside it with the most
+	 * armour for 40% weapon damage with 100% bleed chance" (Blood and Iron's skill enchantment, WAR-ALL-A-2, approved by
+	 * the coordinating session 2026-12-19). Flat, a percent of weapon damage, asked with the aura's tags at each strike.
+	 * Above nought when the aura is switched on, every `MostArmouredStrikeEverySeconds` while it runs, counted from the
+	 * switching on (`StrikeTheMostArmoured`):
+	 * - WHICH ENEMY: the living enemy inside the aura's ring (`PulseCentre`, `ScaledRadiusCm`) with THE MOST ARMOUR AT
+	 *   THAT MOMENT, after what an ally's buff laid on it and less the share removed from it, the aura's own 10%
+	 *   included (ruled 2026-12-19; `ArmourNowOf`). A TIE goes to the enemy nearest the ring's centre (ruled). WITH NO
+	 *   ENEMY INSIDE nothing happens (ruled).
+	 * - THE STRIKE: one blow at that percent of weapon damage, raised by a row making the caster's auras more effective
+	 *   as the pulse's damage is (a judgement), with bleed at 100% chance, the row's stated ailment route
+	 *   (`Params.Ailment`); a use of its own (`BeginANewUse`), as each pulse is.
+	 * The aura's own pulse still deals no damage, as its row states none (issue #2875): this strike's damage is the row's
+	 * own statement. No gameplay attribute.
+	 */
+	static const TCHAR* AuraStrikesMostArmouredPercentStat;
+
+	/** How often `AuraStrikesMostArmouredPercentStat` strikes: the row's 2 seconds. */
+	static constexpr float MostArmouredStrikeEverySeconds = 2.0f;
+
+	/** What `AuraStrikesMostArmouredPercentStat` comes to for this aura: nought with no row. */
+	float StrikesMostArmouredPercentWithRows() const;
+
+	/**
+	 * `Enemy`'s armour now, as `AuraStrikesMostArmouredPercentStat` compares it: its armour attribute, times what an
+	 * ally's buff laid on it (`PlacedArmourIncreasedPercentOn`), less the share removed from it (`ArmourRemovedPercentNow`).
+	 * Nought for an actor with no ability system of this project's.
+	 */
+	static float ArmourNowOf(const AActor* Enemy);
+
+	/** For `AuraStrikesMostArmouredPercentStat`: strike the most armoured enemy inside once. Answers it, or null. */
+	AActor* StrikeTheMostArmoured();
+
+	/** The timer `StrikeTheMostArmoured` runs on, cleared in `EndAbility`. */
+	FTimerHandle MostArmouredTimer;
+
+	/** How many strikes this activation has made, and whom the last struck. Read by tests. */
+	int32 MostArmouredStrikes = 0;
+	TWeakObjectPtr<AActor> LastMostArmouredStruck;
+
+	/**
 	 * Count one blow the enemy this aura is set on took, for `HitTaken`, and give nothing back. Called by
 	 * `UCataclysmSkillTemplate::NoteBlowTaken` for the struck enemy. Nothing unless the aura runs and that enemy lives.
 	 */
@@ -5076,6 +6540,62 @@ public:
 
 	/** Every aura now set on an enemy, so a blow on that enemy can find it. Pruned as auras end. */
 	static TArray<TWeakObjectPtr<UCataclysmAuraSkill>> SetOnEnemies;
+
+	/**
+	 * `aura_stands_around_permanent_minion`: "Your Pall of Ending stands around your nearest permanent minion instead of
+	 * you, and is 30%-50% wider" (Pall of Ending's skill enchantment, DTH-ALL-A-4, accepted by the coordinating session
+	 * 2026-12-19). Flat, 1 to grant, asked with this skill's tags as it goes up. "30%-50% wider" is not this stat: it is
+	 * the row's second line, `area_of_effect` increased, which `ScaledRadiusCm` already reads. No gameplay attribute.
+	 *
+	 * THE RING IS CENTRED ON THE CHOSEN MINION (`RingCentre`) for everything it does: the enemies it weakens, the allies
+	 * it raises, the shares it holds and the deaths it hears of. THE CASTER IS ONE OF THE ALLIES INSIDE IT ONLY WHILE IT
+	 * STANDS INSIDE, as any ally is: a judgement of the building session, since "instead of you" moves the ring off the
+	 * caster.
+	 *
+	 * WHICH MINION: the living permanent minion of the caster's nearest the caster (`IsPermanentMinion`). RULED
+	 * 2026-12-19: with none, it stands around the caster; when its minion dies it moves to the next nearest, or to the
+	 * caster with none. AND A JUDGEMENT OF THE BUILDING SESSION: it is asked again at every pulse while the ring stands
+	 * around no living minion, so one raised later takes it; while its minion lives it stays on that minion, rather than
+	 * hopping to whichever is nearest at each pulse.
+	 */
+	static const TCHAR* AuraStandsAroundPermanentMinionStat;
+
+	/** Whether a row stands this aura around a permanent minion, asked with this skill's tags. */
+	bool StandsAroundAPermanentMinion() const;
+
+	/**
+	 * `minions_replicate_your_auras`: Hive Mind's "each one replicates your auras", the owner's Ritualist tree edit of
+	 * 2026-12-20. Flat, 1 to grant, asked with this aura's tags at each pulse. No gameplay attribute.
+	 *
+	 * WHAT WAS RULED, by the coordinating session that day from the owner's three messages ("the auras your minions
+	 * carry stack on enemies otherwise there's no point"; "it can't be based on the number of minions with the aura, or
+	 * else one aura would have the power of 20 ... We don't need to scale the effects like armor reduction and stuff";
+	 * "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"): EACH LIVING
+	 * FOLLOWER'S COPY IS A SEPARATE RING around it, of the aura's own radius, under today's rules. Every ring's damage
+	 * pulse strikes what stands in it, so an enemy inside three rings is struck three times, the player instigating
+	 * every blow. A named effect and a share are laid once on every enemy inside any ring, since they are
+	 * strongest-wins, so three rings lay one Shred at its own strength. Pushes and pulls come once, from the player's
+	 * ring (`bDisplacesNothing` on the copies). Allies are helped once, from the player's ring, as before.
+	 *
+	 * NOT WHILE THE AURA IS SET ON AN ENEMY: that ring is the enemy's, not the player's. A follower the ring already
+	 * stands around (`MinionHost`) is not given a second ring.
+	 */
+	static const TCHAR* MinionsReplicateYourAurasStat;
+
+	/** Whether Hive Mind's row reaches this aura, asked with its tags. */
+	bool ReplicatedOnMinions() const;
+
+	/** How many follower rings the last pulse struck from besides the player's own. Read by tests. */
+	int32 ReplicatedRingsLastPulse = 0;
+
+	/** The minion the ring stands around now, or none. Read by tests. */
+	TWeakObjectPtr<AActor> MinionHost;
+
+	/**
+	 * Where the ring is centred for its allies, its shares and the deaths it hears of: the minion it stands around, or
+	 * the caster. Chooses a minion first when the ring stands around none and a row says it should.
+	 */
+	FVector RingCentre();
 
 	/** Health this aura has given back, in total. Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
@@ -5250,7 +6770,37 @@ public:
 	 */
 	int32 BurnPassesOnDeathCount() const;
 
+	/**
+	 * `aura_becomes_one_call`: "Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4
+	 * seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes" (Grave
+	 * Muster's skill enchantment, DTH-GS-P-6, accepted by the coordinating session 2026-12-19). Flat, above nought meaning
+	 * held, asked with the skill's tags. With it, a timed aura (`Duration` above nought) pulses nothing and reserves
+	 * nothing: at the cast it lays its named effects once on every enemy in its radius, at `OneCallEffectPercent` for
+	 * `OneCallEffectSeconds`, and gives each of the caster's minions in its radius its ally damage increase for the
+	 * skill's `Duration`, which leaving the radius does not take away (`CarryTheCall`); then the ability ends. MINIONS
+	 * ONLY, as the sentence says (ruled 2026-12-19): an ally that is not a minion is given nothing. Its cost and cooldown
+	 * are the skill's own. No gameplay attribute.
+	 */
+	static const TCHAR* AuraBecomesOneCallStat;
+
+	/** The row's own figures: "by 40% for 4 seconds". */
+	static constexpr float OneCallEffectPercent = 40.0f;
+	static constexpr float OneCallEffectSeconds = 4.0f;
+
+	/** Whether a row of `AuraBecomesOneCallStat` holds for this skill. */
+	bool BecomesOneCallWithRows() const;
+
+	/** The minions the last call gave the increase to, each with its modifier handle. Read by tests. */
+	TMap<TWeakObjectPtr<AActor>, int32> CarriedByMinions;
+
+	/** Take the last call's increase off every minion that carries it. What the call's timer runs. */
+	void LetTheCarriedGo();
+
 private:
+	/** Make the one call: the effects on the enemies in the radius, the increase on the minions in it. */
+	void CarryTheCall();
+
+	FTimerHandle CarriedTimer;
 
 	FTimerHandle PulseTimer;
 	FTimerHandle FinishTimer;
@@ -5301,4 +6851,68 @@ public:
 	/** How many held wisps the last use released and that rose (DTH-WND-P-7, `UCataclysmWispBank`). Read by tests. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
 	int32 WispsReleased = 0;
+
+	/**
+	 * `debuff_ties_to_nearest_metres`: "Your Entangle ties its target to the nearest other enemy within 6 meters; both
+	 * share its Cripple and damage taken" (Entangle's skill enchantment, WAR-WHP-P-3, accepted by the coordinating session
+	 * 2026-12-18). Flat metres, asked with the skill's tags. With it, each enemy the curse takes is tied to the nearest
+	 * other living enemy within the stated metres of it that this use has not already taken or tied; that enemy is taken
+	 * too, so it carries every effect the curse lays, for its own time, and the two are bound by a tether
+	 * (`ACataclysmTether`) for the curse's time that drags them back together when they stand more than the stated metres
+	 * apart and burns nothing. A row that makes the curse take more enemies ties each of them. When either end dies the
+	 * tether goes and the other keeps what it carries. No other enemy that near, no tie. No gameplay attribute.
+	 */
+	static const TCHAR* DebuffTiesToNearestMetresStat;
+
+	/** The centimetres a row's `DebuffTiesToNearestMetresStat` ties within: 0 without one. */
+	float TiesToNearestCm() const;
+
+	/**
+	 * `debuff_signed_on_within_metres`: "Your Death Warrant is signed on every enemy within 4 meters of its target, up to
+	 * 4" (Death Warrant's skill enchantment, DTH-SW-S-2, accepted by the coordinating session 2026-12-19), with
+	 * `shape_max_targets` 3 on the same row for "up to 4". Flat metres, asked with the skill's tags. With it, the radius
+	 * the curse takes the rest from, round the first enemy, is at least the stated metres, scaled by the skill's area of
+	 * effect as its own radius is. Each enemy taken holds its own warrant and passes it on at its death as the one did.
+	 * No gameplay attribute.
+	 */
+	static const TCHAR* DebuffSignedOnWithinMetresStat;
+
+	/** The centimetres a row's `DebuffSignedOnWithinMetresStat` reaches round the first enemy, scaled: 0 without one. */
+	float SignedOnWithinCm() const;
+
+	/** The tethers the last use bound, one per tie. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
+
+	/**
+	 * `quarry_brings_commanded`, a flag: "Marking a quarry brings every creature you command to its side at once"
+	 * (Quarry's skill enchantment, DEM-STF-P-1, accepted by the coordinating session 2026-12-18). Asked with the skill's
+	 * tags as the use lays its marks. Above nought, for each enemy this use marked, every creature the caster commands
+	 * (`UCataclysmCommand::ThingsCommandedBy`, at any distance, as written) is put at once on a ring `BroughtRingCm` from
+	 * that enemy's edge, spread evenly round it with the first on the side toward the caster, at the nearest free place
+	 * to its point on the ring (`UWorld::FindTeleportSpot`, as Vesselstep's trade and Grave Return's carry fit a body), so
+	 * none is put inside a body or a wall. A creature whose nearest free place is more than `BroughtMostOffTheRingCm`
+	 * from its point stays where it is. ONLY WHEN THE SKILL LAYS THE MARK: the mark jumping to another enemy on its
+	 * quarry's death brings nobody, since the sentence says "marking". A boss can be marked, so they are brought to one.
+	 * Path of Exile's Predator sends minions to a marked enemy by walking and Convocation brings them to the player; the
+	 * army brought to the mark is this game's own. No gameplay attribute.
+	 */
+	static const TCHAR* QuarryBringsCommandedStat;
+
+	/** Whether this skill's user holds `QuarryBringsCommandedStat` for it. */
+	bool BringsCommandedWithRows() const;
+
+	/** How far from the marked enemy's edge the creatures are put: a judgement of the proposal (2026-12-18). */
+	static constexpr float BroughtRingCm = 200.0f;
+
+	/** How far from its point on the ring a creature may be put before it stays instead: a judgement of the proposal. */
+	static constexpr float BroughtMostOffTheRingCm = 400.0f;
+
+	/** How many creatures the last use brought to its marks. Read by tests. */
+	int32 CreaturesBrought = 0;
+
+	/**
+	 * Bring every creature the caster commands to `Marked`'s side, as `QuarryBringsCommandedStat` says. Answers how many
+	 * were moved. Public for tests.
+	 */
+	int32 BringCommandedTo(const AActor* Marked);
 };

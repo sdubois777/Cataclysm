@@ -528,7 +528,8 @@ void ACataclysmEnemyCharacter::HandleDeath()
 			// debt and the stack above. All four find the player through the
 			// same controller, and the three that touch a character read the
 			// pawn.
-			UCataclysmSkillTemplate::NoteKill(Watching->GetPawn());
+			// AND WHO DIED, so Butcher's Heat's row drops its cut where this creature fell (DEM-AXE-P-6, 2026-12-18).
+			UCataclysmSkillTemplate::NoteKill(Watching->GetPawn(), this);
 
 			// AND WHAT THIS CREATURE WAS SUFFERING FROM MAY PASS TO WHATEVER
 			// STANDS BY ITS BODY. Issue #1060. The Masochist's Empathic Link:
@@ -2507,7 +2508,53 @@ void ACataclysmEnemyCharacter::SetCommanderHealthMultiplier(float NewMultiplier)
 	ApplyStartingAttributes(TEXT("SetCommanderHealthMultiplier"));
 }
 
-void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
+void ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth(float NewMaxHealth, float NewAttackDamage,
+																   float NewArmour, float NewMultiplier)
+{
+	// NOR OVER A PLAYER'S BUILD, as `ApplyStartingAttributes` refuses for the reason it gives.
+	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
+	{
+		return;
+	}
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+	const bool bHoldsHealth = AbilitySystemComponent->HasAttributeSetForAttribute(Health);
+	const bool bHoldsShield = AbilitySystemComponent->HasAttributeSetForAttribute(Shield);
+	const float HealthBefore = bHoldsHealth ? AbilitySystemComponent->GetNumericAttribute(Health) : 0.0f;
+	const float ShieldBefore = bHoldsShield ? AbilitySystemComponent->GetNumericAttribute(Shield) : 0.0f;
+
+	if (NewMaxHealth > 0.0f)
+	{
+		StartingMaxHealth = NewMaxHealth;
+	}
+	if (NewAttackDamage >= 0.0f)
+	{
+		StartingAttackDamage = NewAttackDamage;
+	}
+	if (NewArmour >= 0.0f)
+	{
+		StartingArmour = NewArmour;
+	}
+	CommanderHealthMultiplier = FMath::Max(0.0f, NewMultiplier);
+	ApplyStartingAttributes(TEXT("RewriteCommandedFiguresKeepingHealth"), /*bCallerPutsHealthBack=*/true);
+
+	// AND PUT BACK, because `ApplyStartingAttributes` writes health and shield at their maximums. Held at the new maximum,
+	// which the vital attribute set's clamp would do anyway; written here so the figure does not rest on it.
+	if (bHoldsHealth)
+	{
+		const float Maximum =
+			AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(Health, FMath::Min(HealthBefore, Maximum));
+	}
+	if (bHoldsShield)
+	{
+		const float Maximum =
+			AbilitySystemComponent->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute());
+		AbilitySystemComponent->SetNumericAttributeBase(Shield, FMath::Min(ShieldBefore, Maximum));
+	}
+}
+
+void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool bCallerPutsHealthBack)
 {
 	// NOR OVER A PLAYER'S BUILD, which every setter below would otherwise undo. See `bHoldsAPlayerBuild`.
 	if (!AbilitySystemComponent || bHoldsAPlayerBuild)
@@ -2517,8 +2564,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller)
 
 	// AFTER ITS FIRST FRAME IN COMBAT IT IS SAID OUT LOUD, because it writes every starting figure again, health
 	// included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when its boss bar was seen to
-	// refill and nothing in the log said why.
-	if (bEnteredCombat)
+	// refill and nothing in the log said why. NOT FOR A CALLER THAT PUTS HEALTH BACK, where no refill reaches play
+	// (the coordinating session's ruling of 2026-12-20).
+	if (bEnteredCombat && !bCallerPutsHealthBack)
 	{
 		UE_LOG(LogCataclysm, Warning,
 			   TEXT("%s: ApplyStartingAttributes ran from %s after its first frame in combat, with health %.0f of %.0f "
@@ -2997,6 +3045,13 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	// attack damage set deals nothing and says so once, which ApplyHit handles.
 	//
 	// AND IT CARRIES TAGS NOW, LIKE A PLAYER'S SKILL DOES. Issue #519.
+	//
+	// AND EACH SWING IS AN ATTACK, its blow the attack's first hit: read only when this creature is a thrall whose
+	// commander's Conduit credits it (`first_hit_of_an_attack`, ruled by the coordinating session 2026-12-20).
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
 		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
@@ -3079,4 +3134,26 @@ float ACataclysmEnemyCharacter::MaxHealthForTheSkillSplit() const
 {
 	const UAbilitySystemComponent* System = GetAbilitySystemComponent();
 	return System ? System->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()) : 0.0f;
+}
+
+bool ACataclysmEnemyCharacter::OldPackPassesOver(const AActor* Searcher, const AActor* Candidate)
+{
+	// A THRALL SUBJUGATE'S ROW STAMPED, AND ONLY WHILE THE STAMP RUNS (DEM-STF-U-5, 2026-12-19). Cheapest first: every
+	// candidate no stamp covers answers false before anything is asked of the searcher.
+	const ACataclysmEnemyCharacter* Thrall = Cast<ACataclysmEnemyCharacter>(Candidate);
+	const UWorld* World = Thrall ? Thrall->GetWorld() : nullptr;
+	if (!World || !Searcher || Thrall->IgnoredByOldPackUntilSeconds <= World->GetTimeSeconds())
+	{
+		return false;
+	}
+	// SEARCHER-SIDED: A MONSTER, so the player's minions and other thralls choose as before.
+	if (UCataclysmTeams::TeamOf(Searcher) != UCataclysmTeams::IdFor(ECataclysmTeam::Monsters))
+	{
+		return false;
+	}
+	// ITS OLD PACK, AND EVERY MONSTER FOR A THRALL THAT HAD NONE (ruled 2026-12-19: a creature a wave or a rule brought
+	// fought beside every monster on the floor).
+	const ACataclysmEnemyCharacter* Creature = Cast<ACataclysmEnemyCharacter>(Searcher);
+	const int32 SearchersPack = Creature ? Creature->PackGroup : INDEX_NONE;
+	return Thrall->PackGroup == INDEX_NONE || SearchersPack == Thrall->PackGroup;
 }

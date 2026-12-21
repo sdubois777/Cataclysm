@@ -223,40 +223,11 @@ FString UCataclysmWeaponSlotsComponent::SubTypeOf(const AActor* Actor)
 	return FString();
 }
 
-FString UCataclysmWeaponSlotsComponent::DamageTypeOf(const AActor* Actor)
-{
-	if (!Actor)
-	{
-		return FString();
-	}
-
-	if (const UCataclysmWeaponSlotsComponent* Slots =
-			Actor->FindComponentByClass<UCataclysmWeaponSlotsComponent>())
-	{
-		return Slots->GetDamageType();
-	}
-
-	// No weapon slots at all, which is every enemy. See the header for why
-	// empty is the right answer rather than a gap. Issue #975.
-	return FString();
-}
-
 TArray<FString> UCataclysmWeaponSlotsComponent::DamageTypesOf(const AActor* Actor)
 {
 	const UCataclysmWeaponSlotsComponent* Slots =
 		Actor ? Actor->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
 	return Slots ? Slots->GetDamageTypes() : TArray<FString>();
-}
-
-bool UCataclysmWeaponSlotsComponent::CarriesDamageType(const AActor* Actor, FName DamageType)
-{
-	if (DamageType.IsNone())
-	{
-		return false;
-	}
-	const FString Asked = DamageType.ToString();
-	return DamageTypesOf(Actor).ContainsByPredicate(
-		[&Asked](const FString& Carried) { return Carried.Equals(Asked, ESearchCase::IgnoreCase); });
 }
 
 TArray<FString> UCataclysmWeaponSlotsComponent::InFillOrder(const TArray<FName>& Carried, FName CreationDamageType)

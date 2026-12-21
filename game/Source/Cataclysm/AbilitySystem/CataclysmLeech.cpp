@@ -2,9 +2,11 @@
 
 #include "AbilitySystem/CataclysmLeech.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
 // For the tag that says a health top-up came from leech. Issue #1006.
 #include "AbilitySystem/CataclysmFervour.h"
+#include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -64,7 +66,7 @@ float UCataclysmLeech::PaidInStep(const FCataclysmLeechPayment& Payment,
 	return Payment.Remaining * SecondsInStep / Payment.SecondsLeft;
 }
 
-void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken)
+void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float DamageTaken, bool bArea)
 {
 	if (DamageTaken <= 0.0f || !Dealer)
 	{
@@ -79,15 +81,70 @@ void UCataclysmLeech::NoteMinionHit(UAbilitySystemComponent* Dealer, float Damag
 	}
 	const float Amount = AmountFrom(
 		DamageTaken, Theirs->StatForSkill(FName(MinionDamageLeechedStat), FGameplayTagContainer(), 0.0f));
-	if (Amount <= 0.0f)
+	if (Amount > 0.0f)
+	{
+		FCataclysmLeechPayment Payment;
+		Payment.Pool = ECataclysmLeechPool::Health;
+		Payment.Remaining = Amount;
+		Payment.SecondsLeft = PayoutSecondsFor(Theirs);
+		Theirs->AddLeechPayment(Payment);
+	}
+
+	// AND THE MINION'S OWN LIFE LEECH, from its commander's `minion_life_leech` rows, PAID TO THE MINION (minion gear step
+	// 2, ruled by the coordinating session 2026-12-19). Its own payment, beside the commander's Shared Leech from the same
+	// figure: two stats, two receivers, neither doubled. Asked with the minion's own tags, or a thrall's.
+	//
+	// EVERY LIMIT A PLAYER'S LIFE LEECH HAS: the figure is what got through, so overkill does not count; the caller
+	// skips converted damage; it is paid over the MINION'S OWN leech time, three seconds, because no player stat reaches
+	// a minion (a judgement, ruled), and through `PayOutStep` and `TopUp` on the minion, which hold it to its maximum
+	// health, refuse it to the dead and apply what cuts healing received. There is no per-hit or per-second cap to share:
+	// the design took Last Epoch's model, above.
+	//
+	// NOT A SKILL A GADGET CASTS: that is the player's skill, its instigator the player, so it never reaches here as the
+	// gadget's; your stats apply to it and minion stats do not, as for every minion stat.
+	UCataclysmAbilitySystemComponent* Its = Cast<UCataclysmAbilitySystemComponent>(Dealer);
+	if (!Its)
 	{
 		return;
 	}
-	FCataclysmLeechPayment Payment;
-	Payment.Pool = ECataclysmLeechPool::Health;
-	Payment.Remaining = Amount;
-	Payment.SecondsLeft = PayoutSecondsFor(Theirs);
-	Theirs->AddLeechPayment(Payment);
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Dealer->GetAvatarActor());
+	const FGameplayTagContainer ItsTags = Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags();
+	float Own = AmountFrom(DamageTaken, Theirs->StatForSkill(FName(MinionLifeLeechStat), ItsTags, 0.0f));
+
+	// AND UNDER CONDUIT THE COMMANDER'S OWN LIFE AND ENERGY SHIELD LEECH, PAID TO THE DEALER (the owner's ruling of
+	// 2026-12-20, in the header). Mana leech pays nothing: a minion has no mana.
+	float OwnShield = 0.0f;
+	if (UCataclysmCommand::CommanderCountedFor(Dealer->GetAvatarActor()))
+	{
+		FGameplayTagContainer AsTags = ItsTags;
+		AsTags.AppendTags(UCataclysmCombatEvents::FollowerBlowTags(Dealer->GetAvatarActor(), bArea,
+																	/*bIsMelee=*/false, /*bIsRanged=*/false));
+		const UCataclysmVitalAttributeSet* TheirVitals = Theirs->GetSet<UCataclysmVitalAttributeSet>();
+		Own += AmountFrom(DamageTaken, Theirs->StatForSkill(FName(TEXT("life_leech")), AsTags,
+															 TheirVitals ? TheirVitals->GetLifeLeech() : 0.0f));
+		if (Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute()) > 0.0f)
+		{
+			OwnShield = AmountFrom(DamageTaken, Theirs->StatForSkill(FName(TEXT("energy_shield_leech")), AsTags,
+				TheirVitals ? TheirVitals->GetEnergyShieldLeech() : 0.0f));
+		}
+	}
+	const float SecondsToPay = PayoutSecondsFor(Its);
+	if (Own > 0.0f)
+	{
+		FCataclysmLeechPayment ToTheMinion;
+		ToTheMinion.Pool = ECataclysmLeechPool::Health;
+		ToTheMinion.Remaining = Own;
+		ToTheMinion.SecondsLeft = SecondsToPay;
+		Its->AddLeechPayment(ToTheMinion);
+	}
+	if (OwnShield > 0.0f)
+	{
+		FCataclysmLeechPayment ToItsShield;
+		ToItsShield.Pool = ECataclysmLeechPool::EnergyShield;
+		ToItsShield.Remaining = OwnShield;
+		ToItsShield.SecondsLeft = SecondsToPay;
+		Its->AddLeechPayment(ToItsShield);
+	}
 }
 
 void UCataclysmLeech::NoteHit(UAbilitySystemComponent* Attacker,

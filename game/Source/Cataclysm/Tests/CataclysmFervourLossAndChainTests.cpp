@@ -22,7 +22,7 @@
  * How Fervour is lost, and what fills past the bar (the Death trees' slice C6c, 2026-11-25, as ruled): Miser's Grip's
  * floor stops only the decay; Overflow turns whole
  * Fervour above the bar into attack speed stacks sharing one window; Unbroken Chain lengthens a passive row's kill
- * stack and Soul Tide's window, and not an enchantment's kill stack.
+ * stack, and not an enchantment's kill stack.
  */
 
 namespace CataclysmFervourLossAndChainTest
@@ -188,10 +188,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourLossChainTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Two own stacks granted on `kill`, each lasting 5 seconds: one keyed as a passive row's, and one as the real
- * enchantment "Each kill reduces your damage by 2-4% for 5 seconds". With Unbroken Chain's 1 second, 5.5 seconds after
- * the kill the passive stack is still held and the enchantment's is not, as ruled. THE CONTROL: without the chain both
- * have lapsed.
+ * Three own stacks granted on `kill`, each lasting 5 seconds: one keyed as a chain node's passive row and handed over
+ * as marked, one keyed as Trophy of the Strong's passive row and not marked, and one as the real enchantment "Each kill
+ * reduces your damage by 2-4% for 5 seconds". With Unbroken Chain's 1 second, 5.5 seconds after the kill the marked
+ * stack is still held and the other two are not. THE CONTROLS: without the chain all three have lapsed, and Trophy of
+ * the Strong's stack, which the Death trees' slice C6c lengthened by its "Passive_" key, is no longer lengthened since
+ * the Soul Collector tree's slice 5 (2026-12-20), ruled B.
  */
 bool FCataclysmFervourLossChainTest::RunTest(const FString&)
 {
@@ -199,6 +201,7 @@ bool FCataclysmFervourLossChainTest::RunTest(const FString&)
 
 	const TCHAR* PassiveKey = TEXT("Passive_SoulCollector_basic_b_a0:attack_damage");
 	const TCHAR* EnchantmentKey = TEXT("Negative_Each_kill_reduces_your_damage_by_2_4_for_5_sec:attack_damage");
+	const TCHAR* TrophyKey = TEXT("Passive_SoulCollector_keystone_b_kB:attack_damage");
 	for (const float Chain : {1.0f, 0.0f})
 	{
 		UWorld* World = MakeWorldThatHasBegunPlay();
@@ -207,44 +210,62 @@ bool FCataclysmFervourLossChainTest::RunTest(const FString&)
 		TMap<FName, FCataclysmStatInputs> Lines;
 		AddLine(Lines, UCataclysmFervour::KillChainSecondsStat, 0.0f, LossRow(ECataclysmStatBucket::Flat, Chain));
 		Holder.AbilitySystem->SetStatInputs(MoveTemp(Lines));
-		Holder.AbilitySystem->SetPoolActions({KillStack(PassiveKey, 5.0f), KillStack(EnchantmentKey, 5.0f)});
+		Holder.AbilitySystem->SetPoolActions(
+			{KillStack(PassiveKey, 5.0f), KillStack(TrophyKey, 5.0f), KillStack(EnchantmentKey, 5.0f)});
+		Holder.AbilitySystem->SetKillChainStackKeys({FName(PassiveKey)});
 		Holder.AbilitySystem->ActOnEvent(FName(TEXT("kill")));
 		RunClock(World, 5.5f);
 		TestEqual(*FString::Printf(TEXT("chain %g: the passive stack"), Chain),
 				  Holder.AbilitySystem->OwnStacksHeld(FName(PassiveKey)), Chain > 0.0f ? 1 : 0);
 		TestEqual(*FString::Printf(TEXT("chain %g: the enchantment's stack has lapsed"), Chain),
 				  Holder.AbilitySystem->OwnStacksHeld(FName(EnchantmentKey)), 0);
+		TestEqual(*FString::Printf(TEXT("chain %g: control, Trophy of the Strong's unmarked stack has lapsed"), Chain),
+				  Holder.AbilitySystem->OwnStacksHeld(FName(TrophyKey)), 0);
 	}
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourLossSoulTideTest,
-	"Cataclysm.FervourLossAndChain.SoulTidesWindowIsLengthenedAndAKillWindowIsNot",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourLossMarkedRowsTest,
+	"Cataclysm.FervourLossAndChain.TheFourChainNodesRowsAreMarkedAndTrophyOfTheStrongsAreNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * 2.5 seconds after a kill, with Unbroken Chain's 1 second: a row under `kill_chain_within_seconds` 2 (Soul Tide's)
- * holds, and a row under `seconds_after_kill` 2 (a "for 2 seconds after a kill" row) does not. Asked of the pipeline
- * with the holder's own conditions.
+ * The stack keys the passive tree hands over as lengthened by Unbroken Chain, from the real rows: an allocation of Kill
+ * Chain, Gathering Pace, Borrowed Time, Reaper's Rhythm and Trophy of the Strong gives seven, Kill Chain's two,
+ * Gathering Pace's one, Borrowed Time's one and Reaper's Rhythm's three. THE CONTROL: none of Trophy of the Strong's,
+ * whose kill stack this lengthened before the Soul Collector tree's slice 5 (2026-12-20). Passes once that slice's
+ * Stack Seconds From column is in the DataTable assets.
  */
-bool FCataclysmFervourLossSoulTideTest::RunTest(const FString&)
+bool FCataclysmFervourLossMarkedRowsTest::RunTest(const FString&)
 {
-	using namespace CataclysmFervourLossAndChainTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FLossHolder Holder(World, 0.0f);
-	TMap<FName, FCataclysmStatInputs> Lines;
-	AddLine(Lines, UCataclysmFervour::KillChainSecondsStat, 0.0f, LossRow(ECataclysmStatBucket::Flat, 1.0f));
-	Holder.AbilitySystem->SetStatInputs(MoveTemp(Lines));
-	Holder.AbilitySystem->NoteOwnKill(/*GraceSeconds=*/0.0f);
-	RunClock(World, 2.5f);
-	const FCataclysmStatConditions State = Holder.AbilitySystem->CurrentConditions();
-	TestEqual(TEXT("set-up: the chain's 1 second is in the conditions"), State.KillChainSeconds, 1.0f, 0.001f);
-	TestTrue(TEXT("Soul Tide's window, 2 and 1 more: holds"),
-			 UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition::KillChainWithinSeconds, 2.0f, State));
-	TestFalse(TEXT("control: a plain kill window of 2 does not"),
-			  UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition::WithinSecondsOfKill, 2.0f, State));
+	FCataclysmPassiveAllocation Allocation;
+	const TCHAR* Nodes[] = {TEXT("SoulCollector_basic_b_a0"), TEXT("SoulCollector_basic_b_c0"),
+							TEXT("SoulCollector_basic_b_c1"), TEXT("SoulCollector_keystone_b_kC"),
+							TEXT("SoulCollector_keystone_b_kB")};
+	for (const TCHAR* Node : Nodes)
+	{
+		Allocation.Add(FName(Node), 1);
+	}
+	TArray<FName> Keys;
+	const TArray<FCataclysmEnchantmentEffectRow> Rows = UCataclysmPassiveTree::EnchantmentRowsFor(
+		Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
+		{FName(TEXT("Death"))}, &Keys);
+	const auto KeysOf = [&Keys](const TCHAR* Node)
+	{
+		int32 Found = 0;
+		for (const FName& Key : Keys)
+		{
+			Found += Key.ToString().Contains(Node) ? 1 : 0;
+		}
+		return Found;
+	};
+	TestTrue(*FString::Printf(TEXT("set-up: the five nodes give %d kill-stack rows"), Rows.Num()), Rows.Num() >= 9);
+	TestEqual(TEXT("seven keys in all"), Keys.Num(), 7);
+	TestEqual(TEXT("Kill Chain: two"), KeysOf(TEXT("SoulCollector_basic_b_a0")), 2);
+	TestEqual(TEXT("Gathering Pace: one"), KeysOf(TEXT("SoulCollector_basic_b_c0")), 1);
+	TestEqual(TEXT("Borrowed Time: one"), KeysOf(TEXT("SoulCollector_basic_b_c1")), 1);
+	TestEqual(TEXT("Reaper's Rhythm: three"), KeysOf(TEXT("SoulCollector_keystone_b_kC")), 3);
+	TestEqual(TEXT("control: Trophy of the Strong, none"), KeysOf(TEXT("SoulCollector_keystone_b_kB")), 0);
 	return true;
 }
 
@@ -252,7 +273,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourLossRealRowsTest,
 	"Cataclysm.FervourLossAndChain.TheFourNodesRowsAndSoulTidesAreTheirSentences",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** The real rows of the four nodes and Soul Tide's moved condition, read from the passive effects table. */
+/**
+ * The real rows of the nodes, read from the passive effects table. Soul Tide left with the Soul Collector tree's
+ * slice 5 (2026-12-20), which made the first vow's first option Full Lantern (`Cataclysm.FirstVow.`), and Unbroken
+ * Chain is one row since then: "Kills in a chain may be 0.25 seconds further apart per point".
+ */
 bool FCataclysmFervourLossRealRowsTest::RunTest(const FString&)
 {
 	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
@@ -274,8 +299,7 @@ bool FCataclysmFervourLossRealRowsTest::RunTest(const FString&)
 		// are read by `Cataclysm.SoulCollectorRework.TheTwentyNodesRowsAreTheirSentences`.
 		{TEXT("SoulCollector_keystone_a_kA"), 0, TEXT("fervour_overflow_attack_speed_seconds"), TEXT("flat"), 5.0f, 1},
 		{TEXT("SoulCollector_keystone_a_kA"), 0, TEXT("attack_speed"), TEXT("increased"), 1.0f, 1},
-		{TEXT("SoulCollector_basic_b_a1"), 0, TEXT("kill_chain_seconds"), TEXT("flat"), 1.0f, 2},
-		{TEXT("SoulCollector_capstone_25"), 1, TEXT("fervour_per_kill"), TEXT("flat"), 1.0f, 1},
+		{TEXT("SoulCollector_basic_b_a1"), 0, TEXT("kill_chain_seconds"), TEXT("flat"), 0.25f, 1},
 	};
 	for (const FExpected& Want : Expected)
 	{
@@ -290,10 +314,6 @@ bool FCataclysmFervourLossRealRowsTest::RunTest(const FString&)
 			TestEqual(*FString::Printf(TEXT("%s %s: the kind"), Want.Node, Want.Stat), Row->ValueKind, FString(Want.Kind));
 			TestEqual(*FString::Printf(TEXT("%s %s: the value"), Want.Node, Want.Stat), Row->ValuePerPoint, Want.Value,
 					  0.001f);
-			if (FString(Want.Node) == TEXT("SoulCollector_capstone_25"))
-			{
-				TestEqual(TEXT("Soul Tide: the chain's window"), Row->Condition, FString(TEXT("kill_chain_within_seconds")));
-			}
 			if (FString(Want.Stat) == TEXT("attack_speed"))
 			{
 				TestEqual(TEXT("Overflow: the scale"), Row->Scale, FString(TEXT("fervour_overflow_stacks")));

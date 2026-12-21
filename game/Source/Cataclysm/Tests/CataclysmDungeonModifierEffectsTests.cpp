@@ -15059,14 +15059,15 @@ bool FCataclysmRoyalGuardSummonTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	// AT TIER 2, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. At tier 1 the Herald and
+	// AT TIER 3, WHERE A GUARD A RUNG ABOVE ITS SUMMONER HAS THE LARGER POOL ON EVERY FLOOR. It was tier 2 until the
+	// tier 2 curve of 2026-12-19 gave tier 2 the same cut. At tier 1 the Herald and
 	// Legendary cut of 2026-12-16 halves a Legendary guard, and a halved Legendary can be smaller than an Elite: an Imp
 	// on floor 12 of a 12-floor dungeon is 120.69 at Legendary against 124.32 at Elite (`game/Tests/EnemyStrength/
 	// ExpectedFigures.csv`). The coordinator ruled the pin on 2026-12-17. Until the same day a guard was also built from a
 	// drawn rung's score, usually Common's, and had 19.89 against the Elite's 34.69 here at tier 1 (the PARTS lines
 	// below); since the owner's "Raise them at their own rarities strength" it is built from its own rung's score, which
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` tests. `Cataclysm.EnemyStrength.` tests the cut itself.
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -15223,7 +15224,7 @@ bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	// A GUARD IS BUILT FROM ITS OWN RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The owner,
 	// 2026-12-17: "Raise them at their own rarities strength". Set up as
 	// `AWoundedEliteCallsTwoGuardsOfItsOwnKindAtTheNextRung` is: an Elite of the floor's own, badly hurt, calls two
-	// guards at the Legendary rung. AT TIER 2, as that test is; `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`
+	// guards at the Legendary rung. AT TIER 3, as that test is; `ASummonedHeraldAtTierOneIsItsOwnRungsScoreHalvedOnce`
 	// is the one that reads tier 1's cut.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -15242,7 +15243,7 @@ bool FCataclysmRoyalGuardBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	}
 
 	FScopedConsoleString Roll(TEXT("Cataclysm.RoyalGuardRoll"), TEXT("0"));
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the guard roll can be pinned"), Roll.Variable)
 		|| !TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
@@ -16102,7 +16103,7 @@ bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
 	using Effects = UCataclysmDungeonModifierEffects;
 
 	// A DEMON PRINCE IS BUILT FROM THE HERALD RUNG'S SCORE ON THE FLOOR, as a Herald the floor placed is. The owner,
-	// 2026-12-17: "Raise them at their own rarities strength". At tier 2, for the reason
+	// 2026-12-17: "Raise them at their own rarities strength". At tier 3, for the reason
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -16120,7 +16121,7 @@ bool FCataclysmDemonPrinceBuiltAtItsRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -17867,7 +17868,7 @@ bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
 
 	// A PLAGUE LORD IS BUILT FROM ITS RUNG'S SCORE ON THE FLOOR, as a creature the floor placed at that rung is. The
 	// owner, 2026-12-17: "Raise them at their own rarities strength". Set up as
-	// `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord` is. At tier 2, for the reason
+	// `AChainOfFiveKillsEveryCreatureNearbyAndBringsOneLord` is. At tier 3, for the reason
 	// `ARoyalGuardsGuardIsBuiltFromItsOwnRungsScore` gives.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
@@ -17885,7 +17886,7 @@ bool FCataclysmPlagueLordBuiltAtItsRungTest::RunTest(const FString& Parameters)
 		return false;
 	}
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -34256,6 +34257,394 @@ bool FCataclysmFloorClearTimeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("cleared, noted at the beat that found it"), Mode->FloorClearedAfterSeconds(), 2.25f, 0.001f);
 	Beat(Mode, 4);
 	TestEqual(TEXT("and noted once"), Mode->FloorClearedAfterSeconds(), 2.25f, 0.001f);
+	return true;
+}
+
+namespace CataclysmCombatSummaryTest
+{
+	/** Every `LogCataclysm` line printed while it lives. Named for this test, because the unity build puts several test
+	 *  files in one translation unit and each has its own capture. */
+	struct FCombatSummaryCapture : public FOutputDevice
+	{
+		FCombatSummaryCapture() { if (GLog) { GLog->AddOutputDevice(this); } }
+		virtual ~FCombatSummaryCapture() override { if (GLog) { GLog->RemoveOutputDevice(this); } }
+
+		virtual void Serialize(const TCHAR* Text, ELogVerbosity::Type Verbosity, const FName& Category) override
+		{
+			if (Category == FName(TEXT("LogCataclysm")))
+			{
+				Lines.Add(FString(Text));
+			}
+		}
+
+		/** The lines holding both needles, in the order printed. */
+		TArray<FString> Holding(const FString& First, const FString& Second = FString())
+		{
+			if (GLog)
+			{
+				GLog->Flush();
+			}
+			return Lines.FilterByPredicate([&First, &Second](const FString& Line)
+			{
+				return Line.Contains(First, ESearchCase::CaseSensitive)
+					&& (Second.IsEmpty() || Line.Contains(Second, ESearchCase::CaseSensitive));
+			});
+		}
+
+		TArray<FString> Lines;
+	};
+
+	/** The number printed straight after `Words` in `Line`, or -1 when `Words` is not there. */
+	float NumberAfter(const FString& Line, const FString& Words)
+	{
+		const int32 At = Line.Find(Words, ESearchCase::CaseSensitive);
+		return At == INDEX_NONE ? -1.0f : FCString::Atof(*Line.Mid(At + Words.Len()));
+	}
+
+	/** What a HIT OUT or MINION BLOW line says landed, and what of it reached health: "landed Y, Z to health". */
+	void LandedAndToHealth(const FString& Line, float& OutLanded, float& OutToHealth)
+	{
+		OutLanded = NumberAfter(Line, TEXT("landed "));
+		const int32 At = Line.Find(TEXT("landed "), ESearchCase::CaseSensitive);
+		const int32 Comma = At == INDEX_NONE ? INDEX_NONE : Line.Find(TEXT(", "), ESearchCase::CaseSensitive,
+																	   ESearchDir::FromStart, At);
+		OutToHealth = Comma == INDEX_NONE ? -1.0f : FCString::Atof(*Line.Mid(Comma + 2));
+	}
+
+	float HealthOf(const ACataclysmEnemyCharacter* Creature)
+	{
+		return Creature->GetAbilitySystemComponent()->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute());
+	}
+}
+
+// THE FLOOR'S COMBAT SUMMARY, ordered by the coordinating session on 2026-12-20 so the owner's play can say the
+// player's damage per second at each level. A scripted fight on floor 2 against a creature of 100000 health and no
+// energy shield: the player's blow at 0.5 s, an Imp's at 1.0 s, the player's killing blow at 3.0 s, the clear at 3.25 s.
+// Combat seconds are 0.5 + 2.0 (the 2.5 s gap, capped) + 0.25 = 2.75. What landed is what the HIT OUT and MINION BLOW
+// lines say. Before the killing blow the creature is wounded to 1 health BY HAND, which is not damage: the health
+// removed is what the two blows took plus the 1 the killing blow took, and not the hand's share. CONTROL: floor 3,
+// whose creature is taken away without a blow, says no combat and no damage.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryTest,
+	"Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {};
+	FCombatSummaryCapture Capture;
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* One = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("one creature on the floor"), One) || !MakeAOneBlowKillReliable(*this, One))
+	{
+		return false;
+	}
+	One->SetHealth(100000.0f);
+	One->SetEnergyShieldFraction(0.0f);
+	WoundCreatureTo(One, 100000.0f, 0.0f);
+	One->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	Beat(Mode, BeatsFor(0.5f));
+	const float HealthAtFirst = HealthOf(One);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100.0f);
+
+	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(Player.Character, One->GetActorLocation() + FVector(100.0f, 0.0f, 0.0f),
+													/*Lifetime=*/600.0f, /*bBurns=*/false, TEXT("Imp"));
+	if (!TestNotNull(TEXT("set-up: an Imp of the player's"), Imp))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(0.5f));
+	Imp->AttackTarget(One);
+
+	Beat(Mode, BeatsFor(2.0f));
+	const float HealthBeforeTheHand = HealthOf(One);
+	TestTrue(FString::Printf(TEXT("set-up: the two blows took health (%.1f of %.1f left)"), HealthBeforeTheHand,
+							 HealthAtFirst),
+			 HealthBeforeTheHand < HealthAtFirst && HealthBeforeTheHand > 1.0f);
+	WoundCreatureTo(One, 1.0f, 0.0f);
+	const float HealthForTheKill = HealthOf(One);
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100000.0f);
+	if (!TestTrue(TEXT("set-up: the killing blow killed"), UCataclysmSkillEffects::IsDead(One)))
+	{
+		return false;
+	}
+	Beat(Mode, 1);
+	TestEqual(TEXT("set-up: the floor cleared at 3.25 s"), Mode->FloorClearedAfterSeconds(), 3.25f, 0.001f);
+
+	// WHAT THE BLOW LINES SAID.
+	float FromPlayer = 0.0f, Minions = 0.0f, BlowsToHealth = 0.0f;
+	// EVERY HIT OUT LINE IS THE PLAYER'S BLOW ON THIS CREATURE: it is the only creature and the only blows are these.
+	const TArray<FString> Dealt = Capture.Holding(TEXT("HIT OUT: "));
+	for (const FString& Line : Dealt)
+	{
+		float Landed = 0.0f, ToHealth = 0.0f;
+		LandedAndToHealth(Line, Landed, ToHealth);
+		FromPlayer += Landed;
+		BlowsToHealth += ToHealth;
+	}
+	const TArray<FString> Struck = Capture.Holding(TEXT("MINION BLOW: "), One->GetName());
+	for (const FString& Line : Struck)
+	{
+		float Landed = 0.0f, ToHealth = 0.0f;
+		LandedAndToHealth(Line, Landed, ToHealth);
+		Minions += Landed;
+		BlowsToHealth += ToHealth;
+	}
+	TestEqual(TEXT("set-up: two HIT OUT lines on the creature"), Dealt.Num(), 2);
+	TestEqual(TEXT("set-up: one MINION BLOW line on it"), Struck.Num(), 1);
+	TestTrue(FString::Printf(TEXT("set-up: the Imp's blow landed (%.1f)"), Minions), Minions > 0.0f);
+
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of "));
+	if (!TestEqual(TEXT("one summary for floor 2"), Said.Num(), 1))
+	{
+		return false;
+	}
+	const FString& Line = Said[0];
+	AddInfo(Line);
+	const FString Leading = FString::Printf(TEXT("COMBAT SUMMARY: floor 2 of %d, tier %d, character level %d, 2.75 seconds "
+												 "with a creature in combat, landed "),
+											Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
+											Player.PlayerState->GetCharacterLevel());
+	TestTrue(FString::Printf(TEXT("the floor, its count, the tier, the level and 2.75 combat seconds: \"%s\""), *Leading),
+			 Line.StartsWith(Leading, ESearchCase::CaseSensitive));
+	// EACH BLOW LINE ROUNDS ITS FIGURE TO A WHOLE NUMBER AND THE SUMMARY ITS SUM, so half a point a figure.
+	TestEqual(TEXT("landed by the player's skills: the HIT OUT lines' sum"), NumberAfter(Line, TEXT(", landed ")), FromPlayer,
+			  1.5f);
+	TestEqual(TEXT("landed by minions: the MINION BLOW line's"), NumberAfter(Line, TEXT("by the player's skills and ")),
+			  Minions, 1.0f);
+	TestEqual(TEXT("of it to health: the blow lines' sum"), NumberAfter(Line, TEXT("by minions (")), BlowsToHealth, 2.0f);
+	const float Removed = (HealthAtFirst - HealthBeforeTheHand) + HealthForTheKill;
+	TestEqual(FString::Printf(TEXT("creature health removed: the two blows' %.1f and the killing blow's %.1f, not the "
+								   "hand's"), HealthAtFirst - HealthBeforeTheHand, HealthForTheKill),
+			  NumberAfter(Line, TEXT("creature health removed ")), Removed, 1.0f);
+
+	// CONTROL: A FLOOR CLEARED WITHOUT A BLOW SAYS NO COMBAT AND NO DAMAGE.
+	if (!TestTrue(TEXT("floor 3 was reached"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* Two = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("control: one creature on floor 3"), Two))
+	{
+		return false;
+	}
+	Beat(Mode, BeatsFor(1.0f));
+	Two->Destroy();
+	Beat(Mode, 1);
+	const TArray<FString> Quiet = Capture.Holding(TEXT("COMBAT SUMMARY: floor 3 of "));
+	if (TestEqual(TEXT("control: one summary for floor 3"), Quiet.Num(), 1))
+	{
+		TestEqual(TEXT("CONTROL: no combat seconds, nothing landed and no health removed"), Quiet[0],
+				  ACataclysmDungeonGameMode::CombatSummaryLine(3, Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
+															 Player.PlayerState->GetCharacterLevel(), 0.0f, 0.0, 0.0,
+															 0.0, 0.0, FString()));
+	}
+	// AND ONCE A FLOOR: leaving floor 2, cleared, by the stairs to floor 3 wrote no second summary for it.
+	TestEqual(TEXT("leaving the cleared floor 2 wrote no second summary"),
+			  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 1);
+	return true;
+}
+
+// A FLOOR LEFT WITH CREATURES ALIVE SAYS ITS COMBAT, ruled by the coordinating session on 2026-12-20: the owner takes
+// the stairs with creatures still alive (dungeon 165, a Siege Quest: floors 1 to 7 logged no summary), and a summary
+// written only at a clear measured almost nothing of real play. Floor 2 holds two creatures; the player hits one, and
+// the stairs to floor 3 are taken with both alive. Floor 2 has said one COMBAT SUMMARY, ending "(left with 2 creatures
+// alive)", with the player's blow in it; it has said no "Floor 2 cleared" line, and the player's count of floors
+// cleared this run has not moved. A cleared floor's single summary is `AClearedFloorSaysTheCombatOnIt...` above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryFloorLeftTest,
+	"Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryFloorLeftTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* One = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	ACataclysmEnemyCharacter* Two = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("set-up: one creature"), One) || !TestNotNull(TEXT("set-up: and another"), Two))
+	{
+		return false;
+	}
+	One->SetHealth(100000.0f);
+	One->SetEnergyShieldFraction(0.0f);
+	WoundCreatureTo(One, 100000.0f, 0.0f);
+	One->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	// FLOOR 1'S OWN SUMMARY WAS WRITTEN AS `GoToFloor(2)` LEFT IT, so the capture starts here.
+	FCombatSummaryCapture Capture;
+	Beat(Mode, BeatsFor(0.5f));
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100.0f);
+	Beat(Mode, BeatsFor(0.5f));
+	const int32 ClearedBefore = Player.PlayerState->GetFloorsClearedThisRun();
+	if (!TestEqual(TEXT("set-up: both creatures are alive on floor 2"), Mode->LivingFloorEnemies(), 2)
+		|| !TestEqual(TEXT("set-up: no summary yet for floor 2"),
+					  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 0))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("the stairs to floor 3 were taken"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of "));
+	if (TestEqual(TEXT("one summary for floor 2"), Said.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the floor was left with both alive: %s"), *Said[0]),
+				 Said[0].EndsWith(TEXT(" (left with 2 creatures alive)")));
+		TestFalse(FString::Printf(TEXT("and the player's blow is in it: %s"), *Said[0]),
+				  Said[0].Contains(TEXT("landed 0 by the player's skills")));
+	}
+	TestEqual(TEXT("no clear line for floor 2"), Capture.Holding(TEXT("Floor 2 cleared")).Num(), 0);
+	TestEqual(TEXT("and no floor counted cleared"), Player.PlayerState->GetFloorsClearedThisRun(), ClearedBefore);
+	return true;
+}
+
+// A HORDE WAVE IS CLEARED AT ITS HAND-OVER, ruled by the coordinating session on 2026-12-20. The owner's Horde play
+// that day logged no COMBAT SUMMARY in fourteen waves: a wave hands over to the next with a tenth still alive, and the
+// clear waited for none. A Horde dungeon's first wave, arrived whole, is thinned by hand. With one more than its
+// threshold standing, a wave check brings nothing in, says no summary and counts no floor: THE CONTROL. With the
+// threshold standing, the check brings wave 2 in, and floor 1 has said one "Floor 1 cleared" line and one COMBAT SUMMARY,
+// each "(a Horde wave, N left standing)" with N the threshold, and the player's count of floors cleared this run has
+// risen by one. The ordinary floor's single summary is `AClearedFloorSaysTheCombatOnIt...` above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryHordeWaveTest,
+	"Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryHordeWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	Mode->DungeonModifiers = {};
+	// A FIFTH OF THE DENSITY, as `Cataclysm.DungeonMode.AHordeDungeonsWavesWalkInOneAfterAnotherInOneArena` takes for the
+	// same reason: a wave of ten or more, so its threshold is above nought and "left standing" is not trivially 0.
+	Mode->EnemyScale = 0.2f;
+	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
+		|| !TestTrue(TEXT("set-up: it is a Horde wave"), Mode->FloorBrief.bWaveWalksIn)
+		|| !TestTrue(TEXT("set-up: the first wave finished arriving"), LetTheWaveArrive(Mode)))
+	{
+		return false;
+	}
+	// AFTER `GoToFloor(1)`, which wrote the summary of the floor `StartPlay` built as it left it.
+	FCombatSummaryCapture Capture;
+	const int32 Arrived = Mode->WaveSpawned;
+	const int32 Threshold = FCataclysmDungeonFloorRules::NextWaveArrivesAtOrBelow(Arrived);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the wave of %d hands over at %d, above nought"), Arrived, Threshold),
+				  Threshold > 0 && Mode->WaveStillAlive() == Arrived))
+	{
+		return false;
+	}
+	const int32 ClearedBefore = Player.PlayerState->GetFloorsClearedThisRun();
+
+	// THINNED BY HAND to one more than the threshold. Taken away, which `WaveStillAlive` counts as gone.
+	TArray<ACataclysmEnemyCharacter*> Wave;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->CurrentWave)
+	{
+		Wave.Add(Creature.Get());
+	}
+	int32 Taken = 0;
+	while (Mode->WaveStillAlive() > Threshold + 1 && Taken < Wave.Num())
+	{
+		if (IsValid(Wave[Taken]))
+		{
+			Wave[Taken]->Destroy();
+		}
+		++Taken;
+	}
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
+
+	// THE CONTROL: one more than the threshold standing.
+	TestEqual(TEXT("control: with one more than the threshold standing, the wave stays"), Mode->WavesArrived, 1);
+	TestEqual(TEXT("control: and no summary is said"), Capture.Holding(TEXT("COMBAT SUMMARY: floor 1 of ")).Num(), 0);
+	TestEqual(TEXT("control: and no floor is counted cleared"), Player.PlayerState->GetFloorsClearedThisRun(),
+			  ClearedBefore);
+
+	// ONE MORE TAKEN: the threshold standing, and the wave hands over.
+	while (Taken < Wave.Num() && !IsValid(Wave[Taken]))
+	{
+		++Taken;
+	}
+	if (!TestTrue(TEXT("set-up: one more creature to take"), Taken < Wave.Num()))
+	{
+		return false;
+	}
+	Wave[Taken]->Destroy();
+	TestEqual(TEXT("set-up: the threshold is standing"), Mode->WaveStillAlive(), Threshold);
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
+	TestEqual(TEXT("the second wave has arrived"), Mode->WavesArrived, 2);
+
+	const FString LeftStanding = FString::Printf(TEXT("(a Horde wave, %d left standing)"), Threshold);
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 1 of "));
+	if (TestEqual(TEXT("one summary for the first wave"), Said.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the wave and its %d left standing: %s"), Threshold, *Said[0]),
+				 Said[0].Contains(LeftStanding));
+	}
+	const TArray<FString> Cleared = Capture.Holding(TEXT("Floor 1 cleared: "));
+	if (TestEqual(TEXT("one clear line for the first wave"), Cleared.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the same: %s"), *Cleared[0]), Cleared[0].Contains(LeftStanding));
+	}
+	TestEqual(TEXT("the player's count of floors cleared this run rose by one"),
+			  Player.PlayerState->GetFloorsClearedThisRun(), ClearedBefore + 1);
 	return true;
 }
 
@@ -66928,8 +67317,8 @@ bool FCataclysmCorruptedStalkerEntriesTest::RunTest(const FString& Parameters)
 }
 
 // ITS DAMAGE FOLLOWS THE RING ITS DUNGEON WAS ROLLED ON, AS A BOSS'S DOES: AT TIER 1 THE MULTIPLIER IS THE TABLE'S TIMES
-// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, AND AT TIERS 2 TO 8 IT IS THE SAME ON EVERY RING. Issue #2749's ring slice,
-// ruled by the coordinating session on 2026-11-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
+// THE RING'S DAMAGE SCALE OVER AN OUTPOST'S, THE SAME AT TIER 2 SINCE 2026-12-19, AND AT TIERS 3 TO 8 IT IS THE SAME ON
+// EVERY RING. Issue #2749's ring slice, ruled by the coordinating session on 2026-11-19 and for tier 2 on 2026-12-19. `sim/cataclysm_sim/fight.py`'s `damage_multiplier` is the same.
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCorruptedStalkerRingTest,
 	"Cataclysm.DungeonModifierEffects.ACorruptedStalkersDamageFollowsTheRingItsDungeonWasRolledOn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -66951,7 +67340,17 @@ bool FCataclysmCorruptedStalkerRingTest::RunTest(const FString& Parameters)
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
 	TestEqual(TEXT("the Pillar's at tier 1 is 0.07"),
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
-	for (int32 Tier = 2; Tier <= 8; ++Tier)
+	// TIER 2 RISES BY RING on its own table figure, 0.58 since 2026-12-20 (0.05 until then, which gave tier 1's four):
+	// 0.58 times 0.368, 0.442 and 0.258 over 0.1842, to four places.
+	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.58"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.58f, 0.0001f);
+	TestEqual(TEXT("a Bulwark's at tier 2 is 1.1587"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 1.1587f, 0.0001f);
+	TestEqual(TEXT("a Sanctuary's at tier 2 is 1.3918"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 1.3918f, 0.0001f);
+	TestEqual(TEXT("the Pillar's at tier 2 is 0.8124"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.8124f, 0.0001f);
+	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),
 				  Effects::CorruptedStalkerDamageMultiplier(Tier, ECataclysmCityTier::Sanctuary),
@@ -73326,7 +73725,7 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 
 	// A SUCCUBUS THE SCORE BUILT AT ELITE, AT TWO FIFTHS OF EACH POOL, FED THREE DEATHS: Legendary, on the Legendary
 	// rung's score, at two fifths of each new maximum. Set up as `ARisingChampionKeepsTheShareOfHealthAndShieldItHad` is.
-	// At tier 2, so the maximum the shares are read against is not also halved by tier 1's cut.
+	// At tier 3, so the maximum the shares are read against is not also halved by the cut tiers 1 and 2 take.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a test world was created"), World))
 	{
@@ -73334,7 +73733,7 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("2"));
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
 	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
 	{
 		return false;
@@ -73365,6 +73764,64 @@ bool FCataclysmChampionsBuiltTest::RunTest(const FString& Parameters)
 	CreatureIsBuiltFromItsRungsScore(*this, Mode, Champion, Effects::BloodForgedChampionsLowestRung + 1,
 									 TEXT("a risen champion"));
 	KeptItsPoolShares(*this, Champion, 0.4f, 0.4f, MaxHealthBefore, TEXT("a risen champion"));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPlaguebearerRaiseKeepsSharesTest,
+	"Cataclysm.DungeonModifierEffects.ACommonRaisedToBeThePlaguebearerKeepsItsPoolShares",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmPlaguebearerRaiseKeepsSharesTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using Effects = UCataclysmDungeonModifierEffects;
+
+	// A SUCCUBUS THE SCORE BUILT AT COMMON, WOUNDED TO HALF ITS HEALTH AND TWO FIFTHS OF ITS SHIELD, IS THE ONLY CREATURE
+	// OF A WAVE THAT HAS FINISHED ARRIVING, SO THE PLAGUEBEARER IS IT, RAISED TO ELITE: it keeps both shares, as a creature
+	// Volatile Evolution or Blood-Forged Champions raises does (`RaiseKeepingWhatTheFloorSet`; the owner's ruling of
+	// 2026-12-17). `ContinueTheWaveArriving` calls `ChooseThePlaguebearer` during a fight; this calls it as that does,
+	// after the floor's own choice is forgotten. Until 2026-12-19 this raise refilled it. At tier 3, for the reason
+	// `ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares` gives.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FScopedConsoleString Tier(TEXT("Cataclysm.DifficultyTier"), TEXT("3"));
+	if (!TestNotNull(TEXT("the difficulty tier can be pinned"), Tier.Variable))
+	{
+		return false;
+	}
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = APlaguebearerFloor(*this, World, Player);
+	if (!Mode
+		|| !TestTrue(TEXT("set-up: the floor carries The Plaguebearer"),
+					 Mode->FloorBrief.Modifiers.Contains(PlaguebearerRow)))
+	{
+		return false;
+	}
+
+	ACataclysmEnemyCharacter* Creature = AScoredCreatureAtRung(World, Mode, FVector(50000.0f, 0.0f, 0.0f),
+															   ECataclysmDungeonCreature::Succubus, 0);
+	if (!TestNotNull(TEXT("a Succubus built at Common"), Creature))
+	{
+		return false;
+	}
+	const float MaxHealthBefore = MaxHealthOf(Creature);
+	WoundCreatureTo(Creature, MaxHealthBefore * 0.5f, MaxShieldOf(Creature) * 0.4f);
+
+	Mode->ForgetThePlaguebearer();
+	Mode->CurrentWave = {Creature};
+	Mode->ChooseThePlaguebearer();
+
+	if (!TestTrue(TEXT("it is the Plaguebearer"), Mode->PlaguebearerOnTheFloor() == Creature)
+		|| !TestEqual(TEXT("raised to the Plaguebearer's rung"), Creature->RarityStep, Effects::PlaguebearerRung))
+	{
+		return false;
+	}
+	KeptItsPoolShares(*this, Creature, 0.5f, 0.4f, MaxHealthBefore, TEXT("a Common raised to be the Plaguebearer"));
 	return true;
 }
 

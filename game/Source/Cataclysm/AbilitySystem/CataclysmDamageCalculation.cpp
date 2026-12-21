@@ -36,6 +36,10 @@ const TCHAR* UCataclysmDamageCalculation::DamageTakenStat =
 	TEXT("damage_taken");
 const TCHAR* UCataclysmDamageCalculation::DamageOverTimeTakenStat =
 	TEXT("damage_over_time_taken");
+const TCHAR* UCataclysmDamageCalculation::MinionDamageTakenReductionStat =
+	TEXT("minion_damage_taken_reduction");
+const TCHAR* UCataclysmDamageCalculation::MinionAllResistancesStat =
+	TEXT("minion_all_resistances");
 const TCHAR* UCataclysmDamageCalculation::BlockDamageReductionStat =
 	TEXT("block_damage_reduction");
 const TCHAR* UCataclysmDamageCalculation::BlockNegationChanceStat =
@@ -366,9 +370,11 @@ namespace
 		const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
 		// AS THE FOLLOWER ASKING, since the Death line's finishing slice B (2026-11-26), so Called to Heel's "while they are
 		// within 8 metres of you" is judged for the follower taking the blow.
+		// AND THE MINION DAMAGE TAKEN REDUCTION AFFIX, a factor of its own, summed and capped (2026-12-19).
 		return FMath::Max(0.0f, UCataclysmCommand::SummonerMultiplierFor(
 			Commander, TEXT("minion_damage_taken"), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(),
-			/*AskingMinion=*/Body));
+			/*AskingMinion=*/Body))
+			* (1.0f - UCataclysmDamageCalculation::MinionDamageTakenReductionPercent(Body) / 100.0f);
 	}
 
 	/**
@@ -423,6 +429,41 @@ namespace
 			UCataclysmDamageCalculation::ResistanceCapOf(Inherited.Summoner));
 		return FMath::Max(0.0f, Capped) * Inherited.Percent / 100.0f;
 	}
+}
+
+float UCataclysmDamageCalculation::MinionDamageTakenReductionPercent(const AActor* Body)
+{
+	const AActor* Commander = Body ? UCataclysmCommand::CommanderOf(Body) : nullptr;
+	const UCataclysmAbilitySystemComponent* Theirs = IsValid(Commander)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander))
+		: nullptr;
+	if (!Theirs)
+	{
+		return 0.0f;
+	}
+	// THE MINION'S OWN TAGS, as every minion stat is asked, so a row could scope it to one family; none does today.
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
+	const float Summed = Theirs->StatForSkill(FName(MinionDamageTakenReductionStat),
+											  Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f);
+	return FMath::Clamp(Summed, 0.0f, MinionDamageTakenReductionCap);
+}
+
+float UCataclysmDamageCalculation::MinionAllResistancesFromCommander(const AActor* Body)
+{
+	const AActor* Commander = Body ? UCataclysmCommand::CommanderOf(Body) : nullptr;
+	const UCataclysmAbilitySystemComponent* Theirs = IsValid(Commander)
+		? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander))
+		: nullptr;
+	if (!Theirs)
+	{
+		return 0.0f;
+	}
+	// WITH THE MINION'S OWN TAGS, or a thrall's, as `MinionDamageTakenReductionPercent` asks. NEVER BELOW NOUGHT: the
+	// row only adds, and a negative sum would be a weakness no row grants.
+	const ACataclysmMinion* Minion = Cast<const ACataclysmMinion>(Body);
+	return FMath::Max(0.0f, Theirs->StatForSkill(FName(MinionAllResistancesStat),
+												 Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(),
+												 0.0f));
 }
 
 float UCataclysmDamageCalculation::BlockShareOf(const UAbilitySystemComponent* Defender,
@@ -933,7 +974,13 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	// not change the number by a fraction. It sits after the evasion step's early
 	// return so that a hit which never landed is never reported as a critical
 	// strike, which would put an exclamation mark on the word "Evaded".
-	if ((Hit.CritChance > 0.0f || Hit.bCertainCritical) && Hit.CritMultiplier > 0.0f)
+	// A HIT MADE CRITICAL WHERE IT WAS PRICED IS REPORTED CRITICAL AND NOT MULTIPLIED AGAIN: Master's Edge on a raised
+	// minion's blow, ruled by the coordinating session 2026-12-20. Here, after evasion, so an evaded one is not.
+	if (Hit.bPricedCritical)
+	{
+		Result.bWasCritical = true;
+	}
+	else if ((Hit.CritChance > 0.0f || Hit.bCertainCritical) && Hit.CritMultiplier > 0.0f)
 	{
 		const float Roll = CritRoll >= 0.0f ? CritRoll
 											: CataclysmPercentDraw::Draw();
@@ -965,7 +1012,12 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 
 	// 2. Block. Applies to area damage too, and removes half rather than all.
 	// Not to a blow the defender cannot mitigate, which is never blocked.
-	if (Combat && !Hit.bCannotBeMitigated && bMeetsDefences)
+	//
+	// AND ONLY TO A HIT: never a damage-over-time tick and never an aura's pulse. The owner, 2026-12-21: "block
+	// chance has no cap. And doesn't stop dots", read under the owner's ruling of 2026-12-16 that whatever answers
+	// being struck answers hits only. Until then a tick reached this step and could be blocked. So a block event, and
+	// every on-block row it feeds, comes from a hit alone.
+	if (Combat && !Hit.bCannotBeMitigated && bMeetsDefences && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
 	{
 		const float Roll = BlockRoll >= 0.0f ? BlockRoll
 											 : CataclysmPercentDraw::Draw();
@@ -981,9 +1033,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		//
 		// AND A BLOCK MAY REMOVE ALL OF IT, on a second roll: "Blocking an attack
 		// has a 20%-40% chance to fully negate all damage". Inside the block, so
-		// it covers exactly what a block covers; a damage over time tick reaches
-		// this step today, and the owner's held question on blocking damage over
-		// time decides both.
+		// it covers exactly what a block covers, which is a hit and never a tick:
+		// the owner answered the held question on 2026-12-21 (see the step's head).
 		//
 		// LESS THE OVERWHELM, held at nought. Issue #2824, slice b, ruling Q7.
 		//
@@ -1166,7 +1217,10 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 	// smaller of the figure and nought is what a flagged blow meets.
 	const float ResistanceMet = EffectiveResistanceUnderCap(
 		ResistanceFor(Defender, Hit.DamageType, Tier)
-			+ InheritedResistance(Inherited, Hit.DamageType, Tier),
+			+ InheritedResistance(Inherited, Hit.DamageType, Tier)
+			// AND THE COMMANDER'S MINION ALL RESISTANCES AFFIX, beside the inherited share and under the same cap (minion
+			// gear step 2, 2026-12-19).
+			+ MinionAllResistancesFromCommander(Defender ? Defender->GetAvatarActor() : nullptr),
 		// AND THE OVERWHELM BESIDE THE PENETRATION, before the cap, which is where the design's damage order puts it "at
 		// the same point and for the same reason". Issue #2824, slice b.
 		Hit.ResistancePenetration + Hit.OverwhelmPoints

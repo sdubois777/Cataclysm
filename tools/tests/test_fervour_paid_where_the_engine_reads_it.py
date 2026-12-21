@@ -1,9 +1,11 @@
 """Three Death nodes that pay with Fervour, read where the engine does it.
 
 WHY THIS EXISTS. The Death trees' slice C3c (2026-11-25). Cinders Kept returns a share of each spend 4 seconds later:
-`UCataclysmAbilitySystemComponent::NoteFervourSpent` queues it and the regeneration step returns it. Phylactery saves a
-lethal blow by spending all the Fervour held: `UCataclysmVitalAttributeSet` asks it last of the saves, sets health and
-then raises the spend. Borrowed Step lets a movement skill be used on cooldown for Fervour:
+`UCataclysmAbilitySystemComponent::NoteFervourSpent` queues it and the regeneration step returns it. Phylactery saved a
+lethal blow by spending all the Fervour held until the Soul Collector tree's slice 8a (2026-12-20) made it a revival
+once per dungeon at a full bar, asked by `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero` of every death and
+done by `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`. Borrowed Step lets a movement skill be used on
+cooldown for Fervour:
 `UCataclysmGameplayAbility::CheckCooldown` lets the use through and `ApplyCooldown` takes the Fervour without starting
 the cooldown again.
 
@@ -59,7 +61,10 @@ def test_a_reserve_counted_as_spent_is_not_returned():
     """Ruled by the coordinating session on 2026-11-25: Cinders Kept returns a share only of Fervour taken from the
     pool, so Bound Offering's share of a reserve, counted as spent and never taken, returns nothing."""
     spend = body_of(read(ASC), "void UCataclysmAbilitySystemComponent::NoteFervourSpent(")
-    assert re.search(r"bTakenFromThePool\s*\?\s*StatForSkill\(FName\(FervourSpentReturnedPercentStat\)", spend), (
+    # "bTakenFromThePool && !bRegained ?" since the Soul Collector tree's slice 3 (2026-12-20): a spend Unspent regains
+    # cost nothing, so Cinders Kept returns nothing of it either. Still asked only of Fervour taken from the pool.
+    assert re.search(r"bTakenFromThePool(\s*&&\s*!bRegained)?\s*\?\s*StatForSkill\(FName\(FervourSpentReturnedPercentStat\)",
+                     spend), (
         "Cinders Kept's share is asked whether or not the Fervour was taken from the pool")
     # IN THE ONE CALL BOTH HOLDS MAKE since the Saboteur rework's slice (b), 2026-12-03.
     hold = body_of(read("AbilitySystem/CataclysmCommand.cpp"), "void UCataclysmCommand::CountHeldBackAsSpent(")
@@ -67,20 +72,36 @@ def test_a_reserve_counted_as_spent_is_not_returned():
         "HoldReserve records a reserve as Fervour taken from the pool, so Cinders Kept would return it")
 
 
-def test_a_death_forgets_the_shares_and_the_save_wait():
+def test_a_death_forgets_the_shares():
     death = body_of(read(ASC), "FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds(")
     assert "FervourToReturn.Reset()" in death, "a death leaves Cinders Kept's shares to arrive after the revival"
-    assert "FervourLethalSaveNextAllowedSeconds = -1.0f" in death, "a death leaves Phylactery's wait running"
+    # PHYLACTERY'S WAIT, cleared here too until the Soul Collector tree's slice 8a (2026-12-20) deleted the old save.
+    assert "FervourLethalSave" not in death, "the old Phylactery's wait came back"
 
 
-def test_phylactery_is_the_last_save_and_raises_its_spend_after_setting_health():
+def test_phylactery_is_decided_where_every_death_begins_after_the_hit_only_saves():
+    """The Soul Collector tree's slice 8a (2026-12-20), ruled J2 A: "if you would be killed", so hits and ticks alike,
+    decided in `NotifyIfHealthReachedZero` and not among the five saves in `PostGameplayEffectExecute`, which answer
+    a hit only; after Eternal Army, which keeps a minion and never a player, and before the death is announced."""
     vital = read("AbilitySystem/CataclysmVitalAttributeSet.cpp")
-    save = vital.index("Guarded->MaySaveLethalBlowWithFervour()")
-    assert vital.index("Guarded->SavesLethalBlowByCrossing(") < save, "Phylactery is asked before a cheaper save"
-    window = vital[save - 400:save + 900]
-    assert "!bSavedFromALethalBlow" in window, "Phylactery is asked of a blow another save already saved"
-    assert window.index("SetHealth(") < window.index("NoteFervourSpent(Spent)"), (
-        "the spend is raised before health is set, so a heal on the spend is written over")
+    notify = body_of(vital, "void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero(")
+    asked = notify.index("RevivePlayerThroughPhylactery(Player)")
+    assert notify.index("MinionCannotDieAboveHealthPercentStat") < asked, "Phylactery is asked before Eternal Army"
+    assert asked < notify.index("UCataclysmFervour::GainOnMinionDeath("), (
+        "Phylactery is asked after the death has begun to be paid for")
+    execute = body_of(vital, "void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(")
+    assert "Phylactery(" not in execute, "Phylactery is asked among the hit-only saves again"
+
+
+def test_phylactery_asks_the_full_bar_once_per_dungeon_and_spends_no_fervour():
+    mode = read("Dungeon/CataclysmDungeonGameMode.cpp")
+    revive = body_of(mode, "bool ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery(")
+    assert "FervourBarIsFull()" in revive, "Phylactery revives below a full bar"
+    assert "PhylacteryMaximumsLessPercent > 0.0f" in revive, "Phylactery revives twice in one dungeon"
+    assert "NoteFervourSpent" not in revive and "ClassResource" not in revive, (
+        "Phylactery spends Fervour, which its sentence does not say")
+    assert revive.index("GetHealthAttribute(), 1.0f") < revive.index("ApplyChangingFloorEffects("), (
+        "the maxima are rewritten while health still reads nought, which begins the death again")
 
 
 def test_borrowed_step_is_let_through_and_paid_where_the_cooldown_is_kept():

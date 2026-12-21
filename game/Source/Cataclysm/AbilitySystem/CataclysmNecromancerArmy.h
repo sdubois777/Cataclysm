@@ -11,6 +11,7 @@
 class ACataclysmMinion;
 class UAbilitySystemComponent;
 class UCataclysmSummonSkill;
+struct FCataclysmMinionTypeRow;
 struct FCataclysmStatConditions;
 
 /**
@@ -38,17 +39,58 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Necromancer")
 	bool bRaisedFromTheDead = false;
 
-	/** Whether its maximum health is kept live from `TypeHealth` (a permanent minion made from a type row). */
+	/**
+	 * Whether its maximum health, its blow and its reach follow its summoner live (`HealthStep`, `FiguresStep`). Every
+	 * minion `ACataclysmMinion::Spawn` makes from a type row since the minions-update-live slice, step 3 (2026-12-20);
+	 * until then only a permanent one's health. Off for a body whose figures are not its type row's: a Foul Wake decoy,
+	 * the bone giants, a husk that copies a dead follower (`StopFollowingTheRow`). The name is the one a save records.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Necromancer")
 	bool bHealthKeptLive = false;
 
-	/** Its type row's health at its summoner's level, before any summoner's row: what the live figure multiplies. */
+	/** Its type row's health at its summoner's level, before any summoner's row, as last kept. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Necromancer")
 	float TypeHealth = 0.0f;
 
-	/** The part of its maximum health its summoner's `minion_health` rows give it, as last written. */
+	/**
+	 * `TypeHealth` times its summoner's `minion_health`, as last written: what the next change is measured against. Only
+	 * the difference is written to its maximum, times `HealthShare`, so what any other rule added stays.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Necromancer")
 	float HealthFromRows = 0.0f;
+
+	/**
+	 * The share of its type row's health and blow it was raised with: a husk raised at a share of a husk's figures
+	 * (`RaiseHusk`), so a change reaches it at that share. One for every other minion. A save does not keep them, so a
+	 * loaded risen husk takes a later change whole; it lasts seconds.
+	 */
+	float HealthShare = 1.0f;
+	float DamageShare = 1.0f;
+
+	/** Whether the type row's figures below were recorded at the summoning. A save does not keep them: `Spawn` does. */
+	bool bRowFiguresKnown = false;
+	float TypeBaseHealth = 0.0f;
+	float TypeHealthPerLevel = 0.0f;
+	float TypeBaseDamage = 0.0f;
+	float TypeDamagePerLevel = 0.0f;
+	float TypeReachCm = 0.0f;
+	float TypeNoticeRadiusCm = 0.0f;
+
+	/** The summoner's level its blow (a minion) or its figures (a thrall) were last kept at. None before the first. */
+	int32 LiveLevel = INDEX_NONE;
+
+	/** The `minion_duration` multiplier its lifetime was last kept at; nought when nothing recorded one. */
+	float DurationMultiplier = 0.0f;
+
+	/**
+	 * What its last live re-read saw: its commander's `GetMinionFiguresCount` and level. `UCataclysmNecromancerArmy::Step`
+	 * re-reads when either differs. Nought and none before the first, so the first step reads.
+	 */
+	uint32 SeenMinionFiguresCount = 0;
+	int32 SeenLevel = INDEX_NONE;
+
+	/** Seconds of steps until its once-a-second re-read is due. Below nought until its first step sets it. */
+	float SecondsToFullReRead = -1.0f;
 
 	/** What Master's Edge last added to a thrall's critical strike chance and multiplier, and what the two then read. */
 	float CritChanceAdded = 0.0f;
@@ -86,6 +128,12 @@ public:
 	static const TCHAR* RisesAgainChanceStat;
 	/** Mending Dead: the per cent of its maximum health a minion regenerates each second, asked with its tags. */
 	static const TCHAR* RegenPercentPerSecondStat;
+	/**
+	 * The minion life regeneration affix: the per cent of its maximum health a minion regenerates every ten seconds,
+	 * asked with its tags and added to `RegenPercentPerSecondStat` as a tenth. Ten seconds because an affix rolls whole
+	 * numbers of at least 1 (issue #2883), and 0.2 to 1.5 per cent a second is not one. 2026-12-19.
+	 */
+	static const TCHAR* RegenPercentPerTenSecondsStat;
 	/** Rise Together: the chance each permanent minion a summon skill raises raises a second one beside it. */
 	static const TCHAR* RaisesASecondChanceStat;
 	/** Bone Lord: how many more permanent minions a summon skill raises each time it raises any. */
@@ -167,6 +215,25 @@ public:
 	 */
 	static bool HasTheMostMaximumHealth(const AActor* Commander, const AActor* Follower);
 
+	/** The permanent minion of `Commander`'s `HasTheMostMaximumHealth` names, or null when it has none. */
+	static const AActor* PermanentMinionWithTheMostMaximumHealth(const AActor* Commander);
+
+	/**
+	 * The conditions `Commander`'s live re-read shares across its minions while `Step` re-reads one of them, or null at
+	 * any other time. `UCataclysmCommand::SummonerMultiplierFor` passes it to the stat query, so the state is built once
+	 * per commander rather than once per minion and stat.
+	 */
+	static const FCataclysmStatConditions* SharedConditionsFor(const AActor* Commander);
+
+	/**
+	 * How often a follower's figures are re-read with nothing seen to move, and how long the conditions shared across a
+	 * commander's minions are kept before they are built again. The coordinating session's ruling of 2026-12-20: a full
+	 * re-read once a second, staggered across minions, catches a row that depends on time (Old Bones, First Among the
+	 * Dead when the army changes) and any source of change that does not raise the count.
+	 */
+	static constexpr float FullReReadSeconds = 1.0f;
+	static constexpr float SharedConditionsSeconds = 1.0f;
+
 	/** How many kinds of minion `Commanded` holds beyond the first (Motley Host). Each type row is a kind; every thrall is one kind. */
 	static int32 KindsBeyondTheFirst(const TArray<AActor*>& Commanded);
 
@@ -179,8 +246,46 @@ public:
 	 */
 	static void Step(AActor* Character, float SecondsInStep);
 
-	/** The live maximum health half of `Step`. Public for tests. */
-	static void HealthStep(AActor* Character);
+	/**
+	 * The live maximum health half of `Step`, for every minion kept live: its type row's health at its summoner's level
+	 * now, times its summoner's `minion_health` now. THE PLAYER'S RULE FOR A MAXIMUM THAT MOVES: a rise heals nothing and
+	 * a fall takes what no longer fits, unless `bFillARise`, which only the moment a minion is made asks for
+	 * (`MakePermanent`). Public for tests.
+	 */
+	static void HealthStep(AActor* Character, bool bFillARise = false);
+
+	/**
+	 * The rest of the live re-read for one minion: its blow by its type row's level part, its reach and notice radius by
+	 * `minion_range`, the lifetime it has LEFT by `minion_duration`, and its summoning skill's level factor. The
+	 * minions-update-live slice, step 3 (2026-12-20). Public for tests.
+	 */
+	static void FiguresStep(ACataclysmMinion* Minion);
+
+	/**
+	 * A thrall's figures following its commander: the take's health, attack damage and armour at the commander's level
+	 * now, its `minion_health` now, written without a refill, and its taking skill's level factor. Public for tests.
+	 */
+	static void ThrallStep(AActor* Thrall, const AActor* Commander);
+
+	/** Record on a just-made minion what it follows live from. Called by `ACataclysmMinion::Spawn`. */
+	static void RecordLiveFigures(ACataclysmMinion* Minion, const FCataclysmMinionTypeRow& Type, int32 Level,
+								  float RowHealth, float DurationMultiplier);
+
+	/** Its health, blow and reach stop following its summoner: a body whose figures are not its type row's. */
+	static void StopFollowingTheRow(AActor* Minion);
+
+	/**
+	 * A TEST SWITCH, never set by the game: true makes `Step` skip the live re-read, so a test can time `Step` with and
+	 * without it (the coordinating session's condition on the slice, 2026-12-20).
+	 */
+	static bool bLiveReReadSwitchedOffForTiming;
+
+	/**
+	 * Whether `Step` re-reads `Follower` now: when its commander's count or level differs from what its last re-read saw,
+	 * or its once-a-second re-read is due. Records what it saw and moves that clock on by `SecondsInStep`. Public for
+	 * tests.
+	 */
+	static bool ReReadIsDue(AActor* Follower, const AActor* Asked, float SecondsInStep);
 
 	/**
 	 * Master's Edge on a raised minion's blow: rolls its critical strike and answers what the blow is multiplied by.

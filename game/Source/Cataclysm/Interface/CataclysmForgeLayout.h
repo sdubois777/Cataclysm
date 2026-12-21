@@ -70,6 +70,13 @@ struct FCataclysmCraftLine
 	/** The colour of the words at the left in place of the kind's own: a rarity's name in its colour, the merchant's
 	 *  enchantment line. Unset on every forge line. Crafting slice 5. */
 	TOptional<FLinearColor> LeftColour;
+
+	/** THE PROGRESSIVE FORGE (the owner, 2026-12-18, "Forge views approved, include Jeweler and Enchanter"): the affix
+	 *  this card line shows, by its place on the piece from 0, which makes the line pressable on the Forge tab; and the
+	 *  socket it shows, from 0, which makes it pressable on the Jeweler tab. INDEX_NONE on every other line, the Rough
+	 *  Draft affix's included, which no craft changes. `UCataclysmForgeLayout::CardButtonNameFor`. */
+	int32 AffixIndex = INDEX_NONE;
+	int32 SocketIndex = INDEX_NONE;
 };
 
 /**
@@ -736,6 +743,64 @@ public:
 	/** The confirm button's words on the Dismantle tab: "Dismantle", and "Press again to dismantle" after the first. */
 	static FString DismantleConfirmText(bool bWaiting);
 
+	//~ DISMANTLING BY RARITY (2026-12-18): the Dismantle tab's boxes under the carried pieces, "All rarities" and one per
+	//  rarity, and the button under them that dismantles every carried piece of the rarities ticked, after a confirm.
+
+	/** The set with every rarity ticked. */
+	static uint8 AllRaritiesTicked();
+
+	/** Whether `Rarity` is in the set `Ticked`. */
+	static bool IsRarityTickedIn(uint8 Ticked, ECataclysmRarity Rarity);
+
+	/** WHETHER "All rarities" SHOWS TICKED: exactly when every rarity is, so unticking any one clears it and ticking the
+	 *  last one ticks it. */
+	static bool AreAllRaritiesTickedIn(uint8 Ticked);
+
+	/** The set after one rarity's box is ticked or unticked. */
+	static uint8 WithRarityTicked(uint8 Ticked, ECataclysmRarity Rarity, bool bTicked);
+
+	/** The set after "All rarities" is ticked, every rarity, or unticked, none. */
+	static uint8 WithAllRaritiesTicked(bool bTicked);
+
+	/** "All rarities", and a rarity's box's words, its name ("Legendary"). */
+	static FString AllRaritiesLabel();
+	static FString RarityLabel(ECataclysmRarity Rarity);
+
+	/** The button's name, and its words: "Dismantle checked rarities (3)", `Count` the pieces it would take. */
+	static FName DismantleCheckedButtonName();
+	static FString DismantleCheckedButtonText(int32 Count);
+
+	/**
+	 * Why the button cannot be pressed now, empty when it can: `RulesRefusal` first (`UCataclysmForgeCraft::RefusalNow`,
+	 * a walk's), then no rarity ticked, then no carried piece of a ticked rarity the forge can dismantle.
+	 */
+	static FString DismantleCheckedRefusal(const FString& RulesRefusal, uint8 Ticked, int32 Count);
+
+	/** "2 Legendary, 5 Masterful, 3 Superb": each rarity with pieces, the highest first, with its count. */
+	static FString DismantleCheckedRarityWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** "4 gems returned, 6 stones refunded, about 3.20 Schematic Fragments, about 1.10 upgrade stones, about 0.04
+	 *  Dismantling Dust": the certain yields as counts and the drawn ones as their chances summed. */
+	static FString DismantleCheckedYieldWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** "raises 7 affixes (3 of them new) and teaches 2 enchantments". */
+	static FString DismantleCheckedTeachWords(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** The foot's three lines after the button's first press: "Dismantle" / the rarities and the total, "Gives" / the
+	 *  yields, "Teaches" / what it teaches. */
+	static TArray<FCataclysmForgePreviewRow> DismantleCheckedPreviewFor(const FCataclysmForgeDismantleBatch& Batch);
+
+	/** The confirm button's words while the button's press waits on it: "Dismantle 10 pieces". */
+	static FString DismantleCheckedConfirmText(int32 Count);
+
+	/**
+	 * What the press that did it says: "Dismantled 10 pieces." then what they gave and taught; or, when the dismantle of
+	 * a piece failed, how many of `Asked` were dismantled, that it stopped and why (`Stopped`), then what those gave.
+	 * `Gave` holds every finished piece's yield and teaching together.
+	 */
+	static FString DismantleCheckedDoneText(int32 Dismantled, int32 Asked, const FCataclysmForgeDismantle& Gave,
+											const FString& Stopped);
+
 	//~ The three damage-type crafts. Issue #47, slice F4.
 
 	/**
@@ -745,16 +810,91 @@ public:
 	static FString DamageTypesDetailFor(const FCataclysmItem& Item, int32 MaxTypes);
 
 	/**
-	 * The damage-type crafts for a weapon: below its maximum, "Infuse a random damage type" and "Infuse Death" for each
-	 * type in `Open`, the types designed for it that it lacks; and, while `Open` is not empty, "Change War" for each type
-	 * it carries. None for an item that is no weapon (`MaxTypes` 0) or the weapon made at creation (issue #2845).
+	 * The damage-type crafts for a weapon: below its maximum, "Infuse a random damage type" and one "Add a damage type you
+	 * choose..." row for the types in `Open`, the types designed for it that it lacks (until 2026-12-18 an "Infuse Death"
+	 * row for each); and, while `Open` is not empty, "Change War" for each type it carries but, on the weapon made at
+	 * creation, its first (issue #2845). None for an item that is no weapon (`MaxTypes` 0). No type chosen yet.
 	 */
 	static TArray<FCataclysmForgeDamageTypeAction> DamageTypeActionsFor(const FCataclysmItem& Item,
 																		 const TArray<FName>& Open, int32 MaxTypes);
 
+	/** The same, with the type chosen from the Enchanter's list (`Picked`, None for none): THE ONE CHOOSER ROW in place of
+	 *  an "Infuse <type>" row for each type in `Open` (the owner, 2026-12-18): "Add a damage type you choose..." before a
+	 *  choice, "Add a damage type you choose: Death..." after it, its craft `InfuseSpecific` and its type `Picked` while
+	 *  `Open` holds it. Its press opens the list (`DamageTypeChoiceButtonNameFor`); the confirm infuses the type chosen. */
+	static TArray<FCataclysmForgeDamageTypeAction> DamageTypeActionsFor(const FCataclysmItem& Item, const TArray<FName>& Open,
+																		 int32 MaxTypes, FName Picked);
+
 	/** The action a button stands for, among those shown. False for a button that is none of them. */
 	static bool DamageTypeActionForButton(FName ButtonName, const TArray<FCataclysmForgeDamageTypeAction>& Shown,
 										  FCataclysmForgeDamageTypeAction& OutAction);
+
+	//~ THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), the add-an-affix list's pattern: the chooser row opens it
+	//  in the actions column with Back; a type chosen there is quoted in the foot and the confirm infuses it.
+
+	/** The chooser row's button, and its words with no type chosen yet (`TypeName` empty) and with one. */
+	static FName InfuseChosenTypeButtonName();
+	static FString InfuseChosenTypeRowLabel(const FString& TypeName);
+
+	/** The list's heading, "ADD A DAMAGE TYPE TO MASTERFUL STAFF +1", from the card's name. */
+	static FString DamageTypeListHeading(const FString& CardName);
+
+	/** The list's Back row, which closes it, and the row of each type in it, and back. */
+	static FName DamageTypeListBackButtonName();
+	static FName DamageTypeChoiceButtonNameFor(FName Type);
+	static bool DamageTypeChoiceForButton(FName ButtonName, FName& OutType);
+
+	//~ THE PROGRESSIVE FORGE AND JEWELER (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`,
+	//  `9_jeweler_socket.png`): the actions column shows what acts on the whole piece first; pressing an affix on the card
+	//  (Forge tab) or a socket (Jeweler tab) shows only that one's actions, under a heading with Back.
+
+	/** A card line's button: "CardAffix_2" for affix 2 on the Forge tab, "CardSocket_1" for socket 1 on the Jeweler tab;
+	 *  None for a line that is not pressable on `Tab`. */
+	static FName CardButtonNameFor(const FCataclysmCraftLine& Line, ECataclysmCraftTab Tab);
+	static FName CardAffixButtonNameFor(int32 Affix);
+	static FName CardSocketButtonNameFor(int32 Socket);
+	static bool CardAffixForButton(FName ButtonName, int32& OutAffix);
+	static bool CardSocketForButton(FName ButtonName, int32& OutSocket);
+
+	/** The Back beside a selected affix's or socket's heading: it returns to the opening view. */
+	static FName ViewBackButtonName();
+
+	/** The Forge tab's opening view's heading, "The whole piece", and the two hints that say an affix can be pressed: the
+	 *  one at the foot of the actions and the one under the card. */
+	static FString WholePieceTitle();
+	static FString SelectAffixHint();
+	static FString SelectAffixCardNote();
+
+	/** The line under a selected affix's heading: "Tier 3 of 7, roll 86%. Learned up to tier 6." "Exalted" in place of the
+	 *  roll on an Exalted piece; "Not learned." for a known tier of 0. */
+	static FString AffixViewNote(const FCataclysmRolledAffix& Rolled, bool bExalted, int32 KnownTier);
+
+	/** A selected affix's rows' words, `8_forge_affix.png`'s: "Reroll the value", "Perfect the roll (to the top of tier
+	 *  3)", "Raise tier, 3 to 4 (roll stays 86%)", and "Shift to another affix of its kind". The heading names the affix,
+	 *  so the rows do not; the foot's preview and the confirm still read each action's own label. */
+	static FString AffixViewRowLabel(ECataclysmForgeAffixCraft Craft, const FCataclysmRolledAffix& Rolled, bool bExalted);
+	static FString ShiftViewRowLabel();
+
+	/** The selected affix view's heading over the residue options, "RESIDUE OPTION". */
+	static FString ResidueOptionHeading();
+
+	/** A selected socket's heading, "Socket 2, Utility, empty", "Socket 1, Defense, filled" or "Socket 3, any gem, empty";
+	 *  empty for no such socket. */
+	static FString SocketViewTitle(const FCataclysmItem& Item, int32 Socket);
+
+	/** The socket view's headings and words: "PUT A GEM IN", "THE SOCKET", "THE GEM"; a selected gem row's words, "Socket
+	 *  Of Life (Masterful)"; a type change's, "Make it a Defense socket"; an unsocket's, "Unsocket Of Life"; and the
+	 *  greyed lines for no gem that fits and a socket whose type is not changed. */
+	static FString SocketGemsHeading();
+	static FString SocketWorkHeading();
+	static FString SocketGemHeading();
+	static FString SocketViewRowLabel(const FCataclysmForgeSocketAction& Action);
+	static FString SocketWorkViewRowLabel(const FCataclysmForgeSocketWorkAction& Action);
+	static FString NoGemFitsText();
+	static FString SocketKeepsItsTypeText(bool bFilled);
+
+	/** The Jeweler's opening view's hint at the foot of its socket actions, for a piece with a socket. */
+	static FString SelectSocketHint();
 
 	//~ Imprinting an enchantment and changing an enchantment's drawback. Issue #47, slice F3.
 

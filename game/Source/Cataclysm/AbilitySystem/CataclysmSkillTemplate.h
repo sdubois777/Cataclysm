@@ -94,6 +94,17 @@ public:
 	FVector FreeRepeatOrigin = FVector::ZeroVector;
 
 	/**
+	 * A creature the player commands that this use is cast FROM, when a row says so: Compel's skill enchantment, "Compel
+	 * can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters
+	 * from where it stands" (DEM-STF-H-6, approved by the coordinating session 2026-12-18). `CastOrigin` answers its place
+	 * while it is set and living, after a free start's place, so every read of where the use is cast from (the aim's
+	 * direction, the range's clamp, the release's origin) starts at the creature. The player's own use is still the
+	 * player's: unlike a free start it turns, swings and pays as before. Set only by
+	 * `UCataclysmProjectileSkill::ActivateAbility`; cleared when the use ends.
+	 */
+	TWeakObjectPtr<AActor> CastThrough;
+
+	/**
 	 * A line this skill's knockback shoves away from, sideways, instead of away from the caster: set while Cinder Rush's
 	 * wave flies (DEM-FST-M-4, accepted by the coordinating session 2026-12-13), "a 10 meter wave of fire that knocks
 	 * aside everything it passes", and cleared when it finishes (`UCataclysmMovementSkill::SendTheWave`). Each enemy the
@@ -264,6 +275,10 @@ public:
 	 * `melee_reach_centimetres` together, in centimetres, or nothing. Issue #1515: `Ravager_keystone_b_kC` Overreach, "Your melee
 	 * attacks reach 2 metres further than the skill states."
 	 *
+	 * IT MAY BE BELOW NOTHING since the new-code drawbacks' slice 6 (2026-12-18): "Your melee skills reach 50-100
+	 * centimetres less far" (D3-2) is the centimetres stat at -50 to -100. Nothing adds it alone: every reader goes
+	 * through `WithMeleeReachBonusCm`, which holds a shortened reach to its floor.
+	 *
 	 * STRIKES ONLY, ruled 2026-09-23 under the owner's delegation: a Strike's
 	 * radius is how far it reaches, while a Charge's is the width of its path and
 	 * a Flicker has no reach. Asked with the skill's own tags, so the row's
@@ -275,6 +290,26 @@ public:
 	 * exactly this much longer whatever area of effect or range increase does.
 	 */
 	float MeleeReachBonusCm() const;
+
+	/**
+	 * `ReachBeforeBonusCm`, a strike's reach after every multiplier, with `MeleeReachBonusCm` added: THE ONE PLACE THE
+	 * BONUS IS ADDED, so the swing (`ScaledRadiusCm`) and the walk that stops within reach of it
+	 * (`UCataclysmBasicAttack::ReachCmOf`) cannot disagree.
+	 *
+	 * A SHORTENED REACH HAS A FLOOR (D3-2, ruled 2026-12-18, Q13 and F5): when the bonus is below nothing, the result is
+	 * never below `MeleeReachFloorShare` of the skill's stated radius. Nor does the floor raise a reach something else
+	 * set lower: when `ReachBeforeBonusCm` is already below the floor, it is the floor. So an area reduction on a melee
+	 * area strike (Backswing) keeps what it did. A bonus of nothing or more is added as it always was.
+	 */
+	float WithMeleeReachBonusCm(float ReachBeforeBonusCm) const;
+
+	/**
+	 * The share of a strike's stated radius a shortened reach is held to, D3-2's floor: "Your melee skills reach 50-100
+	 * centimetres less far". Ruled 2026-12-18 (Q13, F5). The shortest melee reach in the data is 1.5 m, so the floor is
+	 * at least 75 cm, which reaches an enemy standing against the player (a strike from the player's own body reaches the
+	 * near edge of the enemy's).
+	 */
+	static constexpr float MeleeReachFloorShare = 0.5f;
 
 	/** The stat Overreach grants: flat metres of reach on a melee strike. */
 	static const TCHAR* MeleeReachMetresStat;
@@ -388,6 +423,24 @@ public:
 	 * of effect as a wall along a line is lengthened by it. Nought for a skill whose row raises no wall, and with no row.
 	 */
 	float WallRingCm() const;
+
+	/**
+	 * `wall_bends_into_half_ring_metres`: "Your Shield Wall is 8 meters long and bends around you in a half circle"
+	 * (Shield Wall's skill enchantment, WAR-SHD-S-3, approved by the coordinating session 2026-12-19). Flat, the wall's
+	 * length along its bend in metres, asked with the skill's tags. Above nought, `LeaveTerrainAlong` raises the wall as
+	 * half a ring round its first point, its middle toward its second, of the radius that makes the bend that long
+	 * (`ACataclysmTerrain::SpawnWallRing` with `HalfRingDegrees`), instead of a wall along a line. Shield Wall's self
+	 * buff passes the caster and a point toward its aim, so the half ring stands round the caster, facing the aim, open
+	 * behind. NOT WIDENED BY AREA OF EFFECT, as a wall's length never is. Upthrust's whole ring
+	 * (`TerrainWallRingMetresStat`) wins when a skill has both. No gameplay attribute.
+	 */
+	static const TCHAR* WallBendsIntoHalfRingMetresStat;
+
+	/** How much of the circle a bent wall stands on: half. */
+	static constexpr float HalfRingDegrees = 180.0f;
+
+	/** The bent wall's length along its bend, in centimetres, for this skill; nought with no row or no wall. */
+	float WallHalfRingLengthCm() const;
 
 	/**
 	 * `buff_ground_thrown_metres`: how far a self buff whose row lays ground throws that ground toward the aim, in metres,
@@ -767,6 +820,39 @@ public:
 	float SoulFuelSpentThisUse = 0.0f;
 
 	/**
+	 * The Fervour Soul Barrage spent on this skill's last use: "spend 50% of your current Fervour to add an additional
+	 * projectile per 10 Fervour spent" (the Final Vow's third option, the owner's answer 7 of 2026-12-19). Nought for a
+	 * skill it does not reach (`SoulBarrageReaches`) and for a use that spent none. The Soul Collector tree's slice 7
+	 * (2026-12-20). Read by `UCataclysmProjectileSkill::ExtraProjectilesWithRows`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float SoulBarrageSpentThisUse = 0.0f;
+
+	/**
+	 * The percent of the Fervour held that Soul Barrage spends on a use of a skill it reaches: 50 from its one row. Asked
+	 * with the skill's tags. No attribute.
+	 */
+	static const TCHAR* SoulBarrageSpendPercentStat;
+
+	/** How much Soul Barrage's spend buys one added projectile with: "per 10 Fervour spent", whole tens only. */
+	static constexpr float FervourPerSoulBarrageProjectile = 10.0f;
+
+	/**
+	 * The Fervour Reap Again spent on this skill's last use to reset its cooldown: "When you use an Ultimate, spend 50
+	 * Fervour, if able, to reset the cooldown" (the First Vow's third option). Nought for a use that spent none. The
+	 * Soul Collector tree's slice 5 (2026-12-20).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float ReapAgainSpentThisUse = 0.0f;
+
+	/**
+	 * The Fervour Reap Again spends to reset an Ultimate's cooldown: 50 from its one row. Above nought, a paid use of a
+	 * skill made for the Ultimate slot spends it when the pool holds that much, and clears the cooldown that use started.
+	 * Asked with the skill's tags. No attribute.
+	 */
+	static const TCHAR* UltimateCooldownResetFervourCostStat;
+
+	/**
 	 * The most Fervour Soul Fuel spends on one use: Soul Fuel's 10 (one row from its first point) and Deeper Draw's 1 a
 	 * point ("up to 20 Fervour a skill", which its tenth point reaches). Asked with the skill's tags. No attribute.
 	 */
@@ -823,6 +909,34 @@ public:
 	 * cost), and answer it. Nought for a skill it does not reach, a character without the node, or an empty pool.
 	 */
 	float SpendSoulFuel(UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Whether Soul Barrage reaches this skill: no skill here; a projectile skill that added projectiles reach says so
+	 * (`UCataclysmProjectileSkill::SoulBarrageReaches`). "A melee skill spends nothing", the coordinator's ruling of
+	 * 2026-12-20.
+	 */
+	virtual bool SoulBarrageReaches() const { return false; }
+
+	/**
+	 * Soul Barrage's spend for this use: `SoulBarrageSpendPercentStat` percent of the Fervour held, recorded as a spend
+	 * as Soul Fuel records its own (`fervour_spent` with this skill's tags, `resource_consumed`, the War count), and
+	 * answered. TAKEN AFTER THE SKILL'S COST AND SOUL FUEL'S SPEND, so "your current Fervour" is what is left once every
+	 * earlier charge is paid. THE WHOLE SHARE EVEN WHEN IT BUYS NO PROJECTILE (under 20 held), as the owner's sentence
+	 * states no exception. Only the pool: Fervour counted as held beside it cannot be spent. Nought for a skill it does
+	 * not reach, a character without the row, or an empty pool. The Soul Collector tree's slice 7 (2026-12-20).
+	 */
+	float SpendSoulBarrage(UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Reap Again for this use: for a skill made for the Ultimate slot, when the pool holds at least
+	 * `UltimateCooldownResetFervourCostStat`, spend exactly that, record it as a spend as Soul Fuel records its own, and
+	 * clear the cooldown of the skills made for the Ultimate slot, refilling their charges. Called after the commit, so
+	 * the cooldown this use started is there to clear, and "if able" is judged once the Ultimate's own cost is paid: an
+	 * Ultimate costing 50 needs 100 held (owner answer 6, 2026-12-19). Answers the Fervour spent; nought for any other
+	 * skill, a character without the row, or a pool holding too little, which spends nothing. The Soul Collector tree's
+	 * slice 5 (2026-12-20).
+	 */
+	float SpendReapAgain(UCataclysmAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * The increased damage, in percent, a use buys with `Spent` Fervour of Soul Fuel's: `DamagePerSoulFuelFervourStat`,
@@ -1018,6 +1132,16 @@ public:
 	UPROPERTY()
 	TArray<TWeakObjectPtr<const AActor>> EvadedLastBlow;
 
+	/**
+	 * Whether a blow of this swing landed from behind: sent, not evaded, carrying damage (where `NoteBlowLanded` is
+	 * told), its side asked before the blow. Emptied by `UCataclysmStrikeSkill::SwingOnce` as each swing begins. For
+	 * Emberpierce's skill enchantment, DEM-DAG-H-2 (`UCataclysmStrikeSkill::RearHitMovesBehindNextMetresStat`).
+	 */
+	bool bRearBlowLandedThisSwing = false;
+
+	/** Every enemy this swing sent a blow at, landed or not, emptied with the flag above. For DEM-DAG-H-2. */
+	TArray<TWeakObjectPtr<const AActor>> StruckThisSwing;
+
 	/** Which shape this class implements. Every subclass answers. */
 	virtual ECataclysmSkillShape Shape() const PURE_VIRTUAL(UCataclysmSkillTemplate::Shape, return ECataclysmSkillShape::None;);
 
@@ -1110,6 +1234,87 @@ public:
 
 	/** Which way a knockback from this skill sends `Target`, along the floor, unit length; zero for straight away. */
 	FVector KnockbackTowardAimDirection(const AActor* Self, const AActor* Target) const;
+
+	/**
+	 * `knockback_throws_into_others_percent`: "Enemies Molten Crush knocks back are thrown into one another: each one
+	 * they land on takes 50% of the hit and is knocked back as well" (Molten Crush's skill enchantment, DEM-HAM-H-1,
+	 * accepted by the coordinating session 2026-12-18). Flat, a percent, asked with the skill's tags. Above nought, a
+	 * knockback the skill's blow lays (`LayTheLandedBlowsHolds`) is followed along the path the target actually moved,
+	 * from where it stood to where it stopped, so a shove a wall or a body cut short, or the five-second halving shortened,
+	 * is the path used. Each other living enemy that path's body touches takes one hit of this percent of what the shoving
+	 * blow sent (`ThrowIntoOthers`), and is then knocked back by the skill's own `Knockback` away from the body that
+	 * landed on it, through `UCataclysmSkillEffects::ApplyKnockbackFrom`, so immunity, resistance and the halving apply;
+	 * that move is followed the same way, so the chain goes on. ONCE PER TARGET PER USE: an enemy this use's blow struck,
+	 * or the chain has struck, is neither struck nor moved by the chain again. Diablo 4's Kick, upgrade Collide, has the
+	 * first link ("Kicked enemies deal 20% damage to enemies they collide with"); the chain is this game's own. No
+	 * gameplay attribute.
+	 */
+	static const TCHAR* KnockbackThrowsIntoOthersPercentStat;
+
+	/** What `KnockbackThrowsIntoOthersPercentStat` comes to for this skill: nought with no row, never below. */
+	float ThrowsIntoOthersPercent() const;
+
+	/**
+	 * `consumed_into_one_enemy`, a flag: "Extinction puts every fire out into one enemy: the burning enemy with the most
+	 * health takes the hit of every burn consumed, and the others take none" (Extinction's skill enchantment,
+	 * DEM-SW-U-5, accepted by the coordinating session 2026-12-18). Asked with the skill's tags in `HitScaled`. Above
+	 * nought, for a skill whose `ScalingSource` counts the use (Extinction's `Consumed`) and a use that consumed at least
+	 * one burn: every burn in reach is put out as before, and then ONE enemy, the consumed one with the most current
+	 * health (`ConsumedEnemyToHitAlone`), takes ONE hit of the use's scaled percent times the number consumed, which is
+	 * the sum of the hits the consumed enemies would each have taken; nobody else is struck. One hit and not several, so
+	 * it rolls one critical strike and keeps once per target per use. Its burn follows that hit, so only it is set alight
+	 * again. Gathering an area's fire into one enemy is this game's own: Path of Exile's Flame Pillar consumes ignites on
+	 * the enemies hit and gathers nothing. No gameplay attribute.
+	 */
+	static const TCHAR* ConsumedIntoOneEnemyStat;
+
+	/** Whether this skill's user holds `ConsumedIntoOneEnemyStat` for it. */
+	bool PutsConsumedIntoOneEnemy() const;
+
+	/**
+	 * Of `Consumed`, the living one with the most current health, ties to the one nearest where the use is cast from;
+	 * null when none is living. For `ConsumedIntoOneEnemyStat`. Public for tests.
+	 */
+	AActor* ConsumedEnemyToHitAlone(const TArray<AActor*>& Consumed) const;
+
+	/**
+	 * `consume_spread_cone_metres`: "Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing
+	 * away from you instead of a 3 meter circle" (Touch Off's skill enchantment, DEM-SW-S-6, accepted by the coordinating
+	 * session 2026-12-19, the pool sentence verbatim). Flat, in metres, asked with the skill's tags. Above nought, the
+	 * area a consume burst reaches is a cone from the burst (`BurstIsACone`, `EnemiesTheConeReaches`), pointing away from
+	 * where the use is cast (`CastOrigin`) along the floor, `ConsumeSpreadConeDegrees` wide and this many metres long
+	 * times the area multiplier, IN PLACE OF the circle of the skill's own `ConsumeRadius`. `EnemiesTheBurstReaches`
+	 * returns the cone when the row is held, so each burst's 150% hit and the fire it lays follow the cone, once per
+	 * enemy per use unless the skill can shotgun (`EnemiesTheBurstsStrike`). Ashen Edge's 4 m fire is its own circle
+	 * (`IgniteAroundConsumed`) and does not follow the cone. Judgements of the
+	 * proposal: the 60 degrees of Warcry's built cone (WAR-HAM-P-2); the circle replaced rather than kept beside it. A
+	 * cone thrown from a burst is this game's own: Path of Exile's Volatile Dead bursts in a circle. No gameplay
+	 * attribute.
+	 */
+	static const TCHAR* ConsumeSpreadConeMetresStat;
+
+	/** What `ConsumeSpreadConeMetresStat` comes to for this skill, in centimetres: nought with no row, never below. */
+	float ConsumeSpreadConeCmWithRows() const;
+
+	/** How wide the cone of `ConsumeSpreadConeMetresStat` is, in degrees, its whole width: Warcry's built cone's 60. */
+	static constexpr float ConsumeSpreadConeDegrees = 60.0f;
+
+	/**
+	 * Whether a burst of this skill's consume is a cone: whether its user holds `ConsumeSpreadConeMetresStat` above
+	 * nought with the skill's tags. `EnemiesTheBurstReaches`, the one answer to "who does a consume burst reach", asks
+	 * this and returns `EnemiesTheConeReaches` when it is true, and its circle otherwise. Public for tests.
+	 */
+	bool BurstIsACone() const;
+
+	/**
+	 * For `ConsumeSpreadConeMetresStat`: every living enemy in a `ConsumeSpreadConeDegrees` cone from `BurstFrom`, an
+	 * enemy whose fire this use put out, `BurstFrom` itself included. It points along the floor from
+	 * `CastOrigin` to `BurstFrom`, along the user's facing when the two stand in one place, and is the row's metres
+	 * long times the area multiplier. NO HELD SPREAD IS ADDED: Ashen Edge's 4 m is its own circle round a consumed
+	 * enemy, never added to a burst (ruled 2026-12-19). Empty with no row. Called by `EnemiesTheBurstReaches`. Public
+	 * for tests.
+	 */
+	TArray<AActor*> EnemiesTheConeReaches(const AActor* BurstFrom) const;
 
 	/**
 	 * `can_shotgun`, a flag: above nought, every instance of a group this skill makes may strike the same enemy. The
@@ -1302,8 +1507,12 @@ public:
 	 *
 	 * @return how many running self buffs were told, whether or not each one
 	 *         counts kills, and how many running flickers took the death in
+	 *
+	 * @param Victim  the enemy that died, handed to each running self buff for Butcher's Heat's cuts (DEM-AXE-P-6,
+	 *                2026-12-18): a kill with that row drops a cut where it died. Null for a caller with no body in hand,
+	 *                whose kill a buff with the row counts as it would without it.
 	 */
-	static int32 NoteKill(AActor* Killer);
+	static int32 NoteKill(AActor* Killer, const AActor* Victim = nullptr);
 
 	/**
 	 * The Fervour this character holds now: its class resource pool's current value, or nought for a character with no
@@ -1524,7 +1733,15 @@ public:
 	 *         does anything with it
 	 */
 	static int32 NoteBlowLanded(AActor* Attacker, AActor* Target,
-								const FVector& Where, bool bFromBehind = false, bool bCritical = false);
+								const FVector& Where, bool bFromBehind = false, bool bCritical = false,
+								const UGameplayAbility* BySkill = nullptr, int32 ByUse = 0);
+
+	/**
+	 * The targets of the blow `HitTargets` is dealing now, for the length of that call, else null: what one blow of a
+	 * use strikes together, which Martyr's Ember's echo counts struck before the first of them spends
+	 * (`UCataclysmSelfBuffSkill::StoreSpendStrikesNearestOtherMetresStat`, DEM-FST-P-3, 2026-12-19).
+	 */
+	const TArray<AActor*>* TargetsBeingStruck = nullptr;
 
 	/**
 	 * Tell this character's running buffs that one of its blows was a critical strike, once that blow is wholly
@@ -1730,6 +1947,14 @@ protected:
 	bool bHitsAfterTheCast = false;
 
 	/**
+	 * True while this skill's blows move nothing: no knockback, no row's pull toward a point, no Pull, Drag or Launch,
+	 * and nothing thrown into others. The holds, a knockdown, a pin and a stun still apply. Set around the call with
+	 * `TGuardValue` by Hive Mind's copies of an aura around the player's minions (the owner's Ritualist tree edit of
+	 * 2026-12-20): pushes and pulls come once, from the player's own ring, as ruled that day.
+	 */
+	bool bDisplacesNothing = false;
+
+	/**
 	 * How many enemies the attack whose blows are being dealt struck together,
 	 * or -1 while no attack is in progress. Issue #1515.
 	 *
@@ -1863,6 +2088,72 @@ public:  // THE STATED AILMENT AND THE WAR WEAPON SKILLS' MARKS, public so `Cata
 	 * stopped window ws2-w1's first build (C2248).
 	 */
 	mutable int32 WallImpactsStruck = 0;
+
+	/**
+	 * How many chained hits `ThrowIntoOthers` has struck, over the skill's life, for tests. Counted per enemy struck by
+	 * the chain (`KnockbackThrowsIntoOthersPercentStat`).
+	 */
+	mutable int32 ThrownIntoOthersStruck = 0;
+
+	/** What the last blow that threw a body sent, and the chained hit it gave each body it was thrown into. For tests. */
+	mutable float LastThrowingBlowSent = 0.0f;
+	mutable float LastThrownIntoOthersHit = 0.0f;
+
+	/** How many single hits `ConsumedIntoOneEnemyStat` has dealt, over the skill's life, for tests. */
+	int32 ConsumedIntoOneHits = 0;
+
+	/** The enemy the last such hit was dealt to, for tests; null before the first. */
+	TWeakObjectPtr<AActor> ConsumedIntoOneLastTarget;
+
+	/**
+	 * The chain of `KnockbackThrowsIntoOthersPercentStat` for one moved body: `Thrown` was moved from `ThrownFrom` to where
+	 * it stands by this skill's blow, which sent `Sent` before the target's mitigation. Each other living enemy the path
+	 * touched is struck and moved in turn, breadth first, at most `MostThrownIntoOthersPerUse` for one blow. Nothing with no row,
+	 * no `Knockback`, or nothing sent. Called by `LayTheLandedBlowsHolds` after the blow's knockback.
+	 */
+	void ThrowIntoOthers(AActor* Self, AActor* Thrown, const FVector& ThrownFrom, float Sent) const;
+
+	/**
+	 * The other living enemies hostile to `Self` whose bodies `Mover`'s body touched on its way from `From` to where it
+	 * stands: within the two bodies' radii and `ThrownTouchToleranceCm` of the path, and AHEAD of where it began (a body
+	 * moving away does not land on one behind it). Nearest along the path first. Public for tests.
+	 *
+	 * @param OutStruckFrom  if given, filled in the same order with where `Mover`'s middle stood as it first touched each
+	 *                       one, which is what that one is knocked back away from: the moment the two met, whether the
+	 *                       sweep then stopped at it or carried on past.
+	 */
+	static TArray<AActor*> EnemiesAMoveLandedOn(const AActor* Self, const AActor* Mover, const FVector& From,
+												TArray<FVector>* OutStruckFrom = nullptr);
+
+	/** How far past touching a moved body still lands on another, for floating point and a body stopped by a sweep. */
+	static constexpr float ThrownTouchToleranceCm = 10.0f;
+
+	/**
+	 * At most this many enemies one blow's chain strikes. The once-per-target rule already ends every chain; this
+	 * is a guard against a fault in it, never a figure a fight should reach.
+	 */
+	static constexpr int32 MostThrownIntoOthersPerUse = 64;
+
+	/** Whether the chain of this use has already struck `Enemy`, or this use's blow struck it. See `ThrowIntoOthers`. */
+	bool WasThrownIntoThisUse(const AActor* Enemy) const;
+
+	/**
+	 * Note this use's blow's own targets as struck for the chain, before the first blow: an enemy the hammer is about to
+	 * strike is not also struck by the chain of a body thrown into it. Nothing with no row. Called by `HitEveryTarget`.
+	 */
+	void NoteThrownIntoOthersTargets(const TArray<AActor*>& Targets) const;
+
+private:
+	/** The enemies struck in the chain's use `ThrownIntoUseNumber`, its blow's own targets included. */
+	mutable TSet<TWeakObjectPtr<const AActor>> ThrownIntoThisUse;
+
+	/** The use `ThrownIntoThisUse` belongs to; a blow of another use empties it first. */
+	mutable int32 ThrownIntoUseNumber = -1;
+
+	/** Empty `ThrownIntoThisUse` when this skill's use is not the one it was kept for. */
+	void KeepThrownIntoOthersForThisUse() const;
+
+public:
 
 	/**
 	 * Apply the ailment this skill's `Ailment=` names to one target, at magnitude one, through
@@ -2169,7 +2460,7 @@ protected:
 	 *
 	 * AN EXPLOSION AND NOT A DEATH: `ACataclysmMinion::Explode`, which deals the minion's own blast with the radius
 	 * its summoning row told it and destroys it, freeing its reserve at once. So nothing a minion's death raises --
-	 * Press-Ganged, Rekindled, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
+	 * a re-summon, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
 	 * slice DS2 recorded in `docs/DECISIONS.md`.
 	 */
 	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside);
@@ -2232,7 +2523,8 @@ protected:
 	 *
 	 * IT DOES NOT DAMAGE ANYTHING ITSELF. What consumption is worth is decided
 	 * by the skill that consumed -- as a damage figure through
-	 * `ScaledDamagePercent`, and as spreading fire through
+	 * `ScaledDamagePercent`, as bursts that are the skill's own hits
+	 * (`BurstsAreItsHits`, Touch Off), and as spreading fire through
 	 * `IgniteAroundConsumed`.
 	 *
 	 * @return the targets whose fire was put out, in the order they were given
@@ -2240,19 +2532,23 @@ protected:
 	TArray<AActor*> ConsumeBurnFrom(const TArray<AActor*>& Targets);
 
 	/**
-	 * Set alight everything standing near an enemy whose fire was just consumed.
+	 * Set alight everything standing near an enemy whose fire was just consumed,
+	 * WHILE A SELF BUFF THE CASTER HOLDS STATES A SPREAD: the Sword's Ashen Edge,
+	 * "consuming the burn from an enemy also sets alight everything within 4
+	 * meters of them, so the fire you spend is never wholly lost". A circle of
+	 * that radius, widened by area of effect, for whatever skill consumed.
 	 *
-	 * TWO SOURCES OF THE RADIUS AND THEY ARE ADDED RATHER THAN CHOSEN BETWEEN.
-	 * The consuming skill's own `ConsumeRadius` is one -- Touch Off states three
-	 * metres. The other is any self buff the caster is holding that states one,
-	 * which is how the Sword's Ashen Edge works: "consuming the burn from an
-	 * enemy also sets alight everything within 4 meters of them, so the fire you
-	 * spend is never wholly lost". A skill with neither spreads nothing.
+	 * ONLY THE BUFF'S RADIUS, SINCE 2026-12-19. It used to add the consuming
+	 * skill's own `ConsumeRadius` to the buff's (3 + 4 = 7 m for Touch Off under
+	 * Ashen Edge). Touch Off's three metres are now its bursts, which are its
+	 * hits and set alight through its own burn rider (`BurstsAreItsHits`), and
+	 * Ashen Edge's sentence says it sets alight a circle of its own around the
+	 * consumed enemy, not that it widens a burst. Ruled from the two sentences
+	 * by the coordinating session on 2026-12-19: `docs/DECISIONS.md`. The sum was
+	 * an unruled choice made with issue #1143.
 	 *
-	 * IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN, which is the narrower of
-	 * the two readings and what both descriptions say. Touch Off's "burst of
-	 * damage" is its own blow, dealt by the strike to everything in its eight
-	 * metre ring; this is the fire spreading outward from each one that went out.
+	 * IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN, which is what Ashen Edge's
+	 * sentence says.
 	 *
 	 * THE CONSUMED ENEMY IS NOT SET ALIGHT AGAIN BY ITS OWN SPREAD. Its fire was
 	 * just spent, and relighting it here would make consuming it free.
@@ -2261,6 +2557,51 @@ protected:
 	 */
 	int32 IgniteAroundConsumed(const TArray<AActor*>& Consumed);
 
+	// PUBLIC FROM HERE TO `LastBurstBlows`, because the tests under
+	// `Cataclysm.TouchOffBursts.` read them; protected again after.
+public:
+	/**
+	 * Whether this skill's hits are bursts around the enemies whose fire it
+	 * consumed, rather than blows to everything its own area holds: a skill that
+	 * states `ConsumeBurn` and a `ConsumeRadius` of its own. Touch Off alone
+	 * (`Radius=8; ...; ConsumeBurn=1; ConsumeRadius=3`): "Touch off every burning
+	 * enemy within 8 meters at once. Each one's fire is consumed for a burst of
+	 * damage in a 3 meter radius around them, and those bursts set alight
+	 * anything they catch."
+	 *
+	 * RULED 2026-12-19 BY THE COORDINATING SESSION, THE LITERAL DESIGN. The
+	 * skill's own area chooses which burning enemies are touched off and deals
+	 * nothing itself; each burst is the skill's hit at its own Damage Percent,
+	 * carrying every rider a hit of the skill carries (its `Burn=1` is what sets
+	 * alight what a burst catches); an enemy is struck by at most one burst a use
+	 * unless the skill can shotgun (`CanShotgun`). Ashen Edge states a
+	 * `ConsumeRadius` and no `ConsumeBurn`, so it is not one.
+	 */
+	bool BurstsAreItsHits() const;
+
+	/**
+	 * The living enemies a burst centred on `BurstFrom` reaches, `BurstFrom`
+	 * itself included: a circle of the skill's own `ConsumeRadius`, widened by
+	 * area of effect, OR, while the user holds Touch Off's cone row (DEM-SW-S-6,
+	 * `BurstIsACone`), the cone `EnemiesTheConeReaches` returns, pointing away
+	 * from `CastOrigin`, so a burst's damage and the fire its burn rider lays
+	 * follow the cone together. The signature was ruled by the coordinating
+	 * session on 2026-12-19.
+	 */
+	TArray<AActor*> EnemiesTheBurstReaches(const AActor* BurstFrom) const;
+
+	/**
+	 * Every blow this use's bursts deal, in order: for each of `Consumed`, every
+	 * enemy `EnemiesTheBurstReaches` returns, AN ENEMY AN EARLIER BURST OF THE USE
+	 * HAS ALREADY TAKEN LEFT OUT UNLESS THE SKILL CAN SHOTGUN. So an enemy appears
+	 * once, or once for each burst that reaches it when the skill can shotgun.
+	 */
+	TArray<AActor*> EnemiesTheBurstsStrike(const TArray<AActor*>& Consumed) const;
+
+	/** How many blows the last use's bursts dealt, duplicates counted; nought until one is dealt. Read by tests. */
+	int32 LastBurstBlows = 0;
+
+protected:
 	/**
 	 * Set alight everything standing near one target, if that target already
 	 * carries what this skill's `SpreadWhen` names.
@@ -2625,6 +2966,13 @@ protected:
 	 * @param SizeFraction  what share of the row's size a round kind's radius is: 1 but for a crack, which is narrower
 	 */
 	ACataclysmTerrain* LeaveTerrainAlong(const FVector& Start, const FVector& End, float SizeFraction = 1.0f);
+
+	/**
+	 * Terrain this use has left that `only_one_persistent_area` must not end when the same use leaves more: Break the
+	 * World's bowls (`UCataclysmStrikeSkill::SlamOpensBowlsInALineStat`), which count as ONE area (ruled 2026-12-19).
+	 * Empty for every other use, so every earlier terrain ends as before. Filled and emptied by the use that keeps them.
+	 */
+	TArray<TWeakObjectPtr<AActor>> TerrainKeptByThisUse;
 
 	/**
 	 * Take the health this cast costs, and generate Fervour from it.

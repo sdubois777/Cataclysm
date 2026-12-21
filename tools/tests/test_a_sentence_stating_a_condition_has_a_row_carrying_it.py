@@ -65,11 +65,10 @@ EXPRESSED_ANOTHER_WAY = {
     ("Berserker_dw_007", "0", "dual_wielding"):
         "Dancing Blades' 'Dual wield only' is carried by its rows' 'in_frenzy', for the reason Relentless gives "
         "(engine slice E1 of the War trees, 2026-11-27)",
-    ("Bulwark_basic_trunk_005", "0", "in_combat_for_seconds"):
-        "Battle Scars' 'At 8 points: Fervour no longer decays while you are in combat' has no row because it is already "
-        "true: the Bulwark's Fervour decays only out of combat (Bulwark_basic_trunk_000's "
-        "fervour_decay_out_of_combat_per_second), so there is no decay in combat to remove (the War trees' data rows, "
-        "2026-11-27)",
+    ("Bulwark_basic_trunk_005", "0", "out_of_combat"):
+        "Battle Scars' 'At 8 points: out of combat, your Fervour decays at 2.5 per second rather than 5' is carried by "
+        "its stat, fervour_decay_out_of_combat_per_second, which is the decay out of combat and nothing else (the "
+        "owner's Bulwark tree edit, 2026-12-21)",
     ("Shadow_capstone_50", "2", "target_rarity_at_least"):
         "Shadow Clone's 'Every third kill of an Elite or stronger' is the rung the kill counter asks of the slain "
         "creature (rarity rung 1 and up, UCataclysmShadowImages::NoteKillForShadowClone); its two rows are the count "
@@ -86,10 +85,11 @@ EXPRESSED_ANOTHER_WAY = {
         "Eternal Army's 'while you are above 50% health' is the commander's health share its stat "
         "minion_cannot_die_above_health_percent 50 compares, read where a follower's health reaches nought "
         "(the Death trees' slice C6d2)",
-    ("SoulCollector_basic_b_a0", "0", "kill_chain_within_seconds"):
-        "Kill Chain's 'within 2 seconds of each other' is its stacks' shared 2-second window (own_stacks, Stack "
-        "Seconds 2), which Unbroken Chain lengthens at the grant (the Death trees' slice C6c)",
     # THE WAR LINE'S, since the bundle 3 merge (2026-11-25), when this check first read the War trees.
+    # THE SHADOW TREE'S SLICE S2 (2026-12-20).
+    ("Shadow_keystone_spine_002", "0", "target_rarity_is"):
+        "Perfect Hunter's 'Each enemy you kill' names every kill, not a rarity: its evasion stack is granted on the "
+        "kill event with no condition",
     ("Bulwark_basic_trunk_000", "0", "target_rarity_is"):
         "the Bulwark's '1 for each enemy you kill' names every kill, not a rarity: one fervour_per_kill row with no "
         "condition (the final bundle's Bulwark kill Fervour, 2026-11-26)",
@@ -133,11 +133,22 @@ EXPRESSED_ANOTHER_WAY = {
         "fervour_decay_out_of_combat_per_second is read only out of combat (FCataclysmWarFervour::OutOfCombatDecayStep)",
     ("Bulwark_keystone_ic_t1", "0", "seconds_after_block"):
         "Riposte's stats are read at the block itself, 'after a successful block' being that moment",
+    ("SoulCollector_capstone_200", "1", "class_resource_points_above"):
+        "Wearer of the Dead's 'While above 100 Fervour' gates the kill, not a stat: it is judged in code at the kill "
+        "(UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers) from the option's "
+        "wear_modifiers_above_fervour_points row, which carries no condition (the Soul Collector tree's slice 3)",
+    ("SoulCollector_capstone_200", "1", "class_resource_above"):
+        "the same: Wearer of the Dead's Fervour gate is judged in code at the kill, and no row carries it",
+    ("SoulCollector_capstone_200", "1", "health_above"):
+        "the same, and its 'while above' names Fervour, not health",
     ("Masochist_keystone_fc_kA", "0", "health_above"):
         "Carnage's 'while above 75 Fervour' is judged where a kill grants its stack (UCataclysmStacks, strictly above "
         "CarnageClassResourceAbove), and names Fervour, not health",
     ("Masochist_keystone_fc_kA", "0", "class_resource_above"):
         "the same: the kill's grant of a Carnage stack judges the 75 Fervour in code, and no row carries it",
+    ("Masochist_keystone_fc_kA", "0", "class_resource_points_above"):
+        "the same, and already strictly above, as this condition is: flagged since the Soul Collector tree's slice 3 "
+        "added the condition (2026-12-20)",
     ("Saboteur_basic_trap_stem_001", "0", "while_moving"):
         "Trapsmith at 4, 'placed while moving', is true with no row: the War line's C1/C5 entry says so",
     ("Saboteur_basic_trunk_004", "0", "seconds_after_dodge"):
@@ -175,6 +186,10 @@ EXPRESSED_ANOTHER_WAY = {
         "curse_death_extra_imps is read on the death of an enemy carrying the curse",
     ("SoulCollector_basic_d_stem0", "0", "seconds_after_fervour_spent"):
         "stacks granted on fervour_spent of 10 or more, each lasting 4 seconds (own_stacks)",
+    ("SoulCollector_capstone_100", "1", "class_resource_at_maximum"):
+        "Phylactery's 'While at maximum Fervour' is asked at the death by ACataclysmDungeonGameMode::"
+        "RevivePlayerThroughPhylactery, which revives only a player whose bar is full; a row condition is read where a "
+        "stat is summed, not where a death begins (the Soul Collector tree's slice 8, 2026-12-20)",
 }
 
 

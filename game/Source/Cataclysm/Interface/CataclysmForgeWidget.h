@@ -23,8 +23,10 @@ struct TCataclysmForgeQuote
 
 class UBorder;
 class UButton;
+class UCheckBox;
 class UCataclysmChoiceButton;
 class UCataclysmCraftActionRow;
+class UCataclysmCraftCardRow;
 class UCataclysmCraftLine;
 class UCataclysmCraftPiece;
 class UCataclysmCraftTab;
@@ -243,6 +245,45 @@ public:
 	/** The gold held, as the screen's top line shows it. */
 	FString GoldText() const { return GoldWords; }
 
+	/** DISMANTLING BY RARITY (2026-12-18): the rarities ticked, as the game instance keeps them; a box's change, by the
+	 *  handler the boxes call (box 0 is "All rarities", box 1 + a rarity's value is that rarity's); and the button under
+	 *  the boxes -- the pieces it would take now, its words, why it cannot be pressed (empty when it can), and a press. */
+	uint8 TickedRarities() const;
+	void ChangeRarityBoxForTests(int32 Box, bool bTicked) { ChangeRarityBox(Box, bTicked); }
+	const FCataclysmForgeDismantleBatch& DismantleBatchShown() const { return ShownBatch; }
+	FString DismantleCheckedText() const { return DismantleCheckedWords; }
+	FString DismantleCheckedRefusalText() const { return DismantleCheckedRefusal; }
+	void ClickDismantleCheckedForTests() { HandleActionClicked(UCataclysmForgeLayout::DismantleCheckedButtonName()); }
+
+	/** What the bound widgets show of it, for a test of the generated screen: how many boxes `RarityBoxes` holds, and
+	 *  whether the button is enabled; -1 and false on a screen made with `NewObject`. */
+	int32 RarityBoxesShownForTests() const;
+	bool IsDismantleCheckedEnabledForTests() const;
+
+	/** THE PROGRESSIVE FORGE AND JEWELER (the owner, 2026-12-18; `7_forge_item.png`, `8_forge_affix.png`,
+	 *  `9_jeweler_socket.png`): the affix selected on the Forge tab's card and the socket selected on the Jeweler tab's,
+	 *  by their place on the piece (INDEX_NONE for none); a press of a card line by its button name
+	 *  (`UCataclysmForgeLayout::CardButtonNameFor`), by the handler; and the actions column's head: its title, the note
+	 *  under it and whether Back is offered, as the screen computes them and as the bound widgets show them. */
+	int32 SelectedAffixForTests() const { return SelectedAffix; }
+	int32 SelectedSocketForTests() const { return SelectedSocket; }
+	void ClickCardRowForTests(FName ButtonName) { HandleCardRowClicked(ButtonName); }
+	FString ViewTitleText() const { return ViewTitle; }
+	FString ViewNoteText() const { return ViewNote; }
+	bool IsViewBackOffered() const { return bViewBack; }
+	FString ViewTitleShownForTests() const;
+	bool IsViewHeadShownForTests() const;
+
+	/** The card line widgets that can be pressed, by button name, and whether the selected one's outline shows; null for
+	 *  none. Read back from `CardLines`, so empty on a screen made with `NewObject`. */
+	const UCataclysmCraftCardRow* CardRowForTests(FName ButtonName) const;
+
+	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), the add-an-affix list's pattern: whether it is open, the
+	 *  types it lists, and the type chosen from it (None for none). */
+	bool IsDamageTypeListOpen() const { return bDamageTypeListOpen; }
+	const TArray<FName>& DamageTypeChoicesShown() const { return ShownDamageTypesOpen; }
+	FName DamageTypePickedForTests() const { return DamageTypePicked; }
+
 protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UTextBlock> TitleLabel;
@@ -344,6 +385,40 @@ protected:
 	UPROPERTY(meta = (BindWidget))
 	TObjectPtr<UButton> CancelButton;
 
+	/** THE ACTIONS COLUMN'S HEAD (the owner, 2026-12-18; `.crumb` and `.facts` in `7_forge_item.png`,
+	 *  `8_forge_affix.png` and `9_jeweler_socket.png`): "The whole piece", a selected affix's words or "Socket 2, Utility,
+	 *  empty" at the left, Back at the right while a part is selected, and the affix's tier, roll and learned tier under
+	 *  them. Collapsed when there is nothing to title. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> ViewHead;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ViewTitleLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> ViewBackButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> ViewNoteLabel;
+
+	/** DISMANTLING BY RARITY (2026-12-18), under the carried pieces on the Dismantle tab and collapsed on every other:
+	 *  `RarityBoxes` holds "All rarities" and one box per rarity, made here once each in `ECataclysmRarity`'s order with
+	 *  its words in the rarity's colour; then the button, its words, and why it cannot be pressed, greyed under it. */
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UWidget> RarityPanel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UPanelWidget> RarityBoxes;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UButton> DismantleCheckedButton;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DismantleCheckedLabel;
+
+	UPROPERTY(meta = (BindWidget))
+	TObjectPtr<UTextBlock> DismantleCheckedReason;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
 	TSoftClassPtr<UCataclysmChoiceButton> ChoiceButtonClass =
 		TSoftClassPtr<UCataclysmChoiceButton>(FSoftObjectPath(
@@ -369,6 +444,12 @@ protected:
 	TSoftClassPtr<UCataclysmCraftActionRow> ActionRowClass = TSoftClassPtr<UCataclysmCraftActionRow>(
 		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftActionRow.WBP_CraftActionRow_C")));
 
+	/** One pressable line of the item card: an affix on the Forge tab, a socket on the Jeweler tab (the owner,
+	 *  2026-12-18). Every other line is a `WBP_CraftLine`. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cataclysm|Forge")
+	TSoftClassPtr<UCataclysmCraftCardRow> CardRowClass = TSoftClassPtr<UCataclysmCraftCardRow>(
+		FSoftObjectPath(TEXT("/Game/Interface/WBP_CraftCardRow.WBP_CraftCardRow_C")));
+
 private:
 	UFUNCTION()
 	void HandlePieceClicked(FName ButtonName);
@@ -390,6 +471,51 @@ private:
 	/** The cancel button: any other press cancels, and this one does nothing else. Crafting slice 1. */
 	UFUNCTION()
 	void HandleCancelClicked();
+
+	/** A press of a card line: selects that affix or socket, or, pressed again, returns to the opening view. */
+	UFUNCTION()
+	void HandleCardRowClicked(FName ButtonName);
+
+	/** The head's Back: returns to the opening view, as `UCataclysmForgeLayout::ViewBackButtonName`'s press does. */
+	UFUNCTION()
+	void HandleViewBackClicked();
+
+	/** Leaves the affix or socket view for the opening view. */
+	void ClearSelection();
+
+	/** Any rarity box's change: finds the box whose state differs from the rarities ticked and changes that one. */
+	UFUNCTION()
+	void HandleRarityBoxChanged(bool bIsChecked);
+
+	/** The button under the boxes, a press of `UCataclysmForgeLayout::DismantleCheckedButtonName`. */
+	UFUNCTION()
+	void HandleDismantleCheckedClicked();
+
+	/** A box ticked or unticked, box 0 being "All rarities": keeps the rarities ticked on the game instance, cancels the
+	 *  press waiting on the confirm, and refreshes. */
+	void ChangeRarityBox(int32 Box, bool bTicked);
+
+	/** Keeps the rarities ticked: on the game instance when there is one of this project's, and here. */
+	void KeepTickedRarities(uint8 Ticked);
+
+	/** The boxes, made once, ticked as the rarities are; the button's words, reason and state; shown on the Dismantle
+	 *  tab only. */
+	void BuildRarityBoxes();
+
+	/** The rows of the Forge tab's selected affix and the Jeweler tab's selected socket, in place of the tab's families. */
+	void ComposeAffixViewRows();
+	void ComposeSocketViewRows();
+
+	/**
+	 * "RESIDUE OPTION" and the Chaos Stabilizer's and the Tainted Shards' rows, on or off, after the action rows of every
+	 * view whose crafts add residue -- the Forge's affix view, the Jeweler's and the Enchanter's -- as `8_forge_affix.png`
+	 * draws it. Each reads and writes the one `Options`, so every tab shows what the next craft will use (the coordinating
+	 * session's ruling, 2026-12-18: a toggle on one tab must not change another tab's craft unseen).
+	 */
+	void AddResidueOptionRows();
+
+	/** The actions column's head on the bound widgets. */
+	void DrawViewHead();
 
 	/**
 	 * What the craft whose first press was just made will charge, kept for the confirm button's words: the craft's gold
@@ -484,6 +610,42 @@ private:
 	FName AddAffixPicked;
 	TArray<FCataclysmAddAffixChoice> ShownAddAffixChoices;
 	bool bAddAffixPressGoesThrough = false;
+
+	/** THE ENCHANTER'S DAMAGE-TYPE LIST (the owner, 2026-12-18), as the add-an-affix list: open or not, the type chosen
+	 *  from it (None until one is), the types it lists -- those designed for the weapon that it lacks -- and a press of
+	 *  the chooser row made by the confirm or by a choice, which does the craft rather than open the list. */
+	bool bDamageTypeListOpen = false;
+	FName DamageTypePicked;
+	TArray<FName> ShownDamageTypesOpen;
+	bool bDamageTypePressGoesThrough = false;
+
+	/** THE PROGRESSIVE VIEWS (the owner, 2026-12-18): the affix selected on the Forge tab and the socket selected on the
+	 *  Jeweler tab, INDEX_NONE for none; the selected affix as rolled, whether the piece is Exalted, and each affix's
+	 *  known tier, for the affix view's words; and the actions column's head. A craft keeps the selection by its place
+	 *  on the piece: no craft removes an affix or a socket, and one that changes it (a shift, a socket's type) leaves the
+	 *  view on the changed part. */
+	int32 SelectedAffix = INDEX_NONE;
+	int32 SelectedSocket = INDEX_NONE;
+	FCataclysmRolledAffix SelectedRolled;
+	bool bShownExalted = false;
+	TArray<int32> ShownKnownTiers;
+	bool bShownFilledSocket = false;
+	FString ViewTitle;
+	FString ViewNote;
+	bool bViewBack = false;
+
+	/** DISMANTLING BY RARITY: what the button would take now, its words and refusal, the rarities ticked when there is
+	 *  no game instance of this project's, and the boxes made, "All rarities" first. */
+	FCataclysmForgeDismantleBatch ShownBatch;
+	FString DismantleCheckedWords;
+	FString DismantleCheckedRefusal;
+	uint8 LocalTickedRarities = 0;
+
+	/** True while the boxes are ticked to match the rarities, so no change is read from them meanwhile. */
+	bool bSyncingRarityBoxes = false;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UCheckBox>> RarityChecks;
 
 	/** The Dismantle tab's view, the foot's preview and its warning (the forge's mock comparison, 2026-12-18). */
 	TArray<FCataclysmCraftLine> ShownDismantleLines;

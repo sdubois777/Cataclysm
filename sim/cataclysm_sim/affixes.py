@@ -71,7 +71,22 @@ DAMAGE_TYPES = ("War", "Demonic", "Death", "Pestilence",
 #: (`UCataclysmAilments::MinionChancesFor`), never by the summoner's own blows.
 OFF_SHEET_STATS = frozenset({"attack_damage", "minion_damage", "minion_health",
                              "minion_attack_speed", "minion_bleed_chance",
-                             "minion_burn_chance", "minion_necrosis_chance"})
+                             "minion_burn_chance", "minion_necrosis_chance",
+                             # And step 1 of the minion defence work, 2026-12-19: the
+                             # other eight ailment chances, read where a minion's blow
+                             # lands; regeneration every ten seconds, read by
+                             # `UCataclysmNecromancerArmy::Step`; and the damage taken
+                             # reduction, read where a minion is struck.
+                             "minion_poison_chance", "minion_disease_chance",
+                             "minion_void_splinter_chance", "minion_madness_chance",
+                             "minion_cripple_chance", "minion_weaken_chance",
+                             "minion_shred_chance", "minion_stun_chance",
+                             "minion_health_regen_percent_per_ten_seconds",
+                             "minion_damage_taken_reduction",
+                             # And step 2, 2026-12-19: all resistances, read where a
+                             # minion is struck, and life leech, read in
+                             # `UCataclysmLeech::NoteMinionHit`.
+                             "minion_all_resistances", "minion_life_leech"})
 
 #: AN ATTRIBUTE IS NOT A STAT, and an affix may still name one.
 #:
@@ -1277,6 +1292,50 @@ MINION_CHANCE_TO_NECROSE = StatAffix(
     "Flat minion chance to necrose", "minion_necrosis_chance", "flat", 25.0,
     INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
 
+#: Step 1 of the minion defence work, 2026-12-19. The owner: minions "have no recovery, ... damage reduction, the other
+#: debuffs". The eight other ailment chances as the first three; life regeneration every ten seconds and damage taken
+#: reduction on minion health's slots, each in whole numbers because an affix rolls whole numbers (issue #2883).
+MINION_CHANCE_TO_POISON = StatAffix(
+    "Flat minion chance to poison", "minion_poison_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_DISEASE = StatAffix(
+    "Flat minion chance to disease", "minion_disease_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_APPLY_VOID_SPLINTER = StatAffix(
+    "Flat minion chance to apply void splinter", "minion_void_splinter_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_MADDEN = StatAffix(
+    "Flat minion chance to madden", "minion_madness_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_CRIPPLE = StatAffix(
+    "Flat minion chance to cripple", "minion_cripple_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_WEAKEN = StatAffix(
+    "Flat minion chance to weaken", "minion_weaken_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_SHRED = StatAffix(
+    "Flat minion chance to shred", "minion_shred_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_CHANCE_TO_STUN = StatAffix(
+    "Flat minion chance to stun", "minion_stun_chance", "flat", 25.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+MINION_LIFE_REGENERATION = StatAffix(
+    "Flat minion life regeneration every ten seconds", "minion_health_regen_percent_per_ten_seconds", "flat", 15.0,
+    INCREASED_MINION_HEALTH.allowed_slots, SUFFIX)
+MINION_DAMAGE_TAKEN_REDUCTION = StatAffix(
+    "Flat minion damage taken reduction", "minion_damage_taken_reduction", "flat", 16.0,
+    INCREASED_MINION_HEALTH.allowed_slots, PREFIX)
+
+#: Step 2 of the minion gear work, 2026-12-19. All resistances on minion health's slots, above the player's All row
+#: because it is a minion's only gear source of resistance, under the minion's own cap of 70; life leech on the
+#: attack slots, on the player's life leech band, paid to the minion over its own three seconds.
+MINION_ALL_RESISTANCES = StatAffix(
+    "Flat minion all resistances", "minion_all_resistances", "flat", 25.0,
+    INCREASED_MINION_HEALTH.allowed_slots, SUFFIX)
+MINION_LIFE_LEECH = StatAffix(
+    "Flat minion life leech", "minion_life_leech", "flat", 14.0,
+    INCREASED_MINION_ATTACK_SPEED.allowed_slots, SUFFIX)
+
 #: Against the class base: baselines at 100%, being a percentage of whatever
 #: the skill itself does, so 12% is the same ratio the other increases use.
 INCREASED_AREA_OF_EFFECT = StatAffix("Increased area of effect",
@@ -1605,6 +1664,10 @@ AFFIX_POOL: tuple[StatAffix, ...] = (
     INCREASED_MINION_DAMAGE, INCREASED_MINION_HEALTH,
     INCREASED_MINION_ATTACK_SPEED,
     MINION_CHANCE_TO_BLEED, MINION_CHANCE_TO_BURN, MINION_CHANCE_TO_NECROSE,
+    MINION_CHANCE_TO_POISON, MINION_CHANCE_TO_DISEASE, MINION_CHANCE_TO_APPLY_VOID_SPLINTER, MINION_CHANCE_TO_MADDEN,
+    MINION_CHANCE_TO_CRIPPLE, MINION_CHANCE_TO_WEAKEN, MINION_CHANCE_TO_SHRED, MINION_CHANCE_TO_STUN,
+    MINION_LIFE_REGENERATION, MINION_DAMAGE_TAKEN_REDUCTION,
+    MINION_ALL_RESISTANCES, MINION_LIFE_LEECH,
     FLAT_CLASS_RESOURCE, INCREASED_CLASS_RESOURCE,
     FLAT_HEALTH_REGEN, INCREASED_HEALTH_REGEN,
     FLAT_MANA_REGEN, INCREASED_MANA_REGEN,

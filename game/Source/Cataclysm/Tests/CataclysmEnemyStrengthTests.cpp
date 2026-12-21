@@ -193,9 +193,11 @@ bool FCataclysmEnemyStrengthEveryFigureIsTheModels::RunTest(const FString& Param
 	}
 
 	TestTrue(TEXT("the fixture holds a whole grid of rows"), Checked >= 800);
-	// 133 SINCE ISSUE #2749'S RING SLICE: tier 1 on a Bulwark, a Sanctuary and the Pillar for every creature and
-	// rarity, and tier 2 on a Sanctuary for each creature's Common.
-	TestEqual(TEXT("rows on a ring other than an Outpost"), OffTheOutposts, 133);
+	// 189 SINCE 2026-12-19, WHEN TIER 2 BEGAN TO RISE BY RING: tier 1 on a Bulwark, a Sanctuary and the Pillar for every
+	// creature and rarity (126); tier 2 on a Bulwark and a Sanctuary for each creature's Common and on the Pillar at
+	// every rarity (56); and tier 4 on a Sanctuary for each creature's Common (7), which pins tiers 3 to 8 as the same on
+	// every ring. 133 from issue #2749's ring slice until then, when that last row was tier 2's.
+	TestEqual(TEXT("rows on a ring other than an Outpost"), OffTheOutposts, 189);
 	TestEqual(TEXT("rows where the game builds what the model builds"), Checked - Wrong, Checked);
 	return true;
 }
@@ -261,10 +263,14 @@ bool FCataclysmEnemyStrengthDamageScale::RunTest(const FString& Parameters)
 	using namespace CataclysmEnemyStrengthTest;
 
 	// ISSUE #2749, ruled 2026-11-19: tier 1 is a twentieth, refitted to a character that starts at level 1, and
-	// tiers 2 to 8 stay on the line rising evenly from a fifth at tier 1 to one at tier 8, where they were.
+	// tiers 3 to 8 stay on the line rising evenly from a fifth at tier 1 to one at tier 8, where they were. Tier 2 is
+	// its own figure since the coordinating session's tier 2 curve of 2026-12-19 (it was 0.20 + 0.80 / 7): 0.0208, and
+	// 0.0157 on an Outpost since tier 2 began to rise by ring later that day, and 0.1842, 11.7 times that, since the
+	// owner's "Flat 11.7x now" of 2026-12-20.
 	TestEqual(TEXT("a twentieth at tier 1"), UCataclysmEnemyScore::DamageScale(1), 0.05, 1e-9);
-	TestEqual(TEXT("tier 2 where it was, on the line from a fifth"), UCataclysmEnemyScore::DamageScale(2),
-			  0.20 + 0.80 / 7.0, 1e-9);
+	TestEqual(TEXT("tier 2's own figure on an Outpost, 0.1842"), UCataclysmEnemyScore::DamageScale(2), 0.1842, 1e-9);
+	TestEqual(TEXT("tier 3 on the line from a fifth"), UCataclysmEnemyScore::DamageScale(3), 0.20 + 0.80 * 2.0 / 7.0,
+			  1e-9);
 	TestEqual(TEXT("one at tier 8"), UCataclysmEnemyScore::DamageScale(8), 1.0, 1e-9);
 	TestEqual(TEXT("evenly between"), UCataclysmEnemyScore::DamageScale(4), 0.20 + 0.80 * 3.0 / 7.0, 1e-9);
 	TestEqual(TEXT("held at tier 1 below the tiers there are"), UCataclysmEnemyScore::DamageScale(0), 0.05, 1e-9);
@@ -390,7 +396,7 @@ bool FCataclysmEnemyStrengthAFloorBuildsIt::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyStrengthDamageByRing,
-	"Cataclysm.EnemyStrength.AtTierOneDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersTwoToEightItDoesNot",
+	"Cataclysm.EnemyStrength.AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEnemyStrengthDamageByRing::RunTest(const FString& Parameters)
@@ -408,7 +414,17 @@ bool FCataclysmEnemyStrengthDamageByRing::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Pillar's, where only the boss dungeon stands, is 0.07"),
 			  UCataclysmEnemyScore::DamageScale(1, ECataclysmCityTier::Pillar), 0.07, 1e-9);
 	TestEqual(TEXT("with no ring named, an Outpost's"), UCataclysmEnemyScore::DamageScale(1), 0.05, 1e-9);
-	for (int32 Tier = 2; Tier <= 8; ++Tier)
+	// TIER 2 RISES BY RING SINCE 2026-12-19, on tier 1's ratios: the owner's "same with normal mobs" reversed for tier 2
+	// the coordinating session's ruling of 2026-11-19 that tiers 2 to 8 do not.
+	TestEqual(TEXT("an Outpost's at tier 2 is 0.1842"),
+			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Outpost), 0.1842, 1e-9);
+	TestEqual(TEXT("a Bulwark's at tier 2 is 0.368"),
+			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Bulwark), 0.368, 1e-9);
+	TestEqual(TEXT("a Sanctuary's at tier 2 is 0.442"),
+			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Sanctuary), 0.442, 1e-9);
+	TestEqual(TEXT("the Pillar's at tier 2 is 0.258"),
+			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Pillar), 0.258, 1e-9);
+	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),
 				  UCataclysmEnemyScore::DamageScale(Tier, ECataclysmCityTier::Sanctuary),

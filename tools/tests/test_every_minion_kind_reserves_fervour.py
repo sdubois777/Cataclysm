@@ -1,15 +1,16 @@
 """Every minion, gadget and trap no skill makes reserves the figure the design document states for its kind.
 
 WHY THIS EXISTS. Issue #2787. The owner ruled on 2026-11-20: "All gadgets/traps/minions should hold some reserve.
-This amount should be different based on what is being used, but they all should reserve some." Six kinds are made by
+This amount should be different based on what is being used, but they all should reserve some." Seven kinds are made by
 something other than a skill row: the risen imp, the imp a necrosis kill raises, the Warhound, the Tyrant's Minion, the
-skill gadget and the skill trap. A skill row's reserve is checked by `test_every_gadget_skill_reserves_fervour.py`;
-these six have no row, so their figures are constants in C++ beside each kind's other numbers, and the design document
+skill gadget, the skill trap, and Foul Wake's decoy (DEM-WND-M-1, ruled by the coordinating session 2026-12-19 to
+reserve like any minion). A skill row's reserve is checked by `test_every_gadget_skill_reserves_fervour.py`;
+these seven have no row, so their figures are constants in C++ beside each kind's other numbers, and the design document
 `docs/Cataclysm_GDD_v2.md` states them in a table. Two copies of a number drift apart unless something compares them.
 
 WHAT IS CHECKED:
-- the design document's table names exactly the six kinds, so a seventh kind cannot be added to one and not the other;
-- each figure in the table is the figure the game uses: the constant in the header for five, and Summon Imp's
+- the design document's table names exactly the seven kinds, so an eighth kind cannot be added to one and not the other;
+- each figure in the table is the figure the game uses: the constant in the header for six, and Summon Imp's
   `FervourReserve` in `game/Data/WeaponSkills.csv` for the risen imp, which reads that row;
 - every figure is above zero, because "they all should reserve some", and a zero reads as the rule applied when it
   was skipped.
@@ -43,6 +44,7 @@ KINDS: dict[str, tuple[str, str] | None] = {
     "Tyrant's Minion": ("CataclysmMinion.h", "TyrantsMinionFervourReserve"),
     "Skill gadget": ("CataclysmMinion.h", "SkillGadgetFervourReserve"),
     "Skill trap": ("CataclysmMinion.h", "SkillTrapFervourReserve"),
+    "Foul Wake's decoy": ("CataclysmMinion.h", "FoulWakeDecoyFervourReserve"),
 }
 
 #: The skill whose row the risen imp reads, as `UCataclysmRisenImps` names it.

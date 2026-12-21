@@ -614,10 +614,12 @@ FCataclysmStatLine UCataclysmCharacterSheetLayout::LineFor(
 	// worn (`UCataclysmRegeneration::WornRelentlessRatePerSecond`, which the regeneration step adds to the rate). A
 	// judgement of 2026-12-16 under the owner's consistency rule: until that day the vow lent a flat 2 a second through
 	// `health_regen` itself, which this line counted while it was worn, and the line should not stop showing it.
+	// AND FLESH OATH'S, which the same step adds (`MitigationRegenerationRatePerSecond`), 2026-12-21.
 	if (Stat == TEXT("health_regen"))
 	{
 		return FCataclysmStatLine(
-			Name, Number(ReadStat(ASC, Stat) + UCataclysmRegeneration::WornRelentlessRatePerSecond(ASC))
+			Name, Number(ReadStat(ASC, Stat) + UCataclysmRegeneration::WornRelentlessRatePerSecond(ASC)
+						 + UCataclysmRegeneration::MitigationRegenerationRatePerSecond(ASC))
 				+ TEXT(" per second"));
 	}
 

@@ -257,8 +257,9 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT(""), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_a_kB"), TEXT("spell_damage"), TEXT("more"), 0.5f, TEXT("class_resource_held"), 1.0f,
 		 TEXT(""), TEXT(""), 0.0f},
-		{TEXT("SoulCollector_keystone_a_kC"), TEXT("smite_nearby"), TEXT(""), 100.0f, TEXT(""), 0.0f,
-		 TEXT("fervour_threshold_reached"), TEXT(""), 0.0f},
+		// Tolling Count's spirits since the Soul Collector tree's slice 4 (2026-12-20); a blast on the threshold event before.
+		{TEXT("SoulCollector_keystone_a_kC"), TEXT("fervour_threshold_spirit_weapon_percent"), TEXT("flat"), 30.0f,
+		 TEXT(""), 0.0f, TEXT(""), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_b_kB"), TEXT("attack_damage"), TEXT("more"), 20.0f, TEXT("own_stacks"), 1.0f,
 		 TEXT("kill"), TEXT("target_rarity_at_least"), 1.0f},
 		{TEXT("SoulCollector_keystone_b_kB"), TEXT("spell_damage"), TEXT("more"), 20.0f, TEXT("own_stacks"), 1.0f,
@@ -269,7 +270,8 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT("kill"), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_b_kC"), TEXT("damage_taken"), TEXT("more"), -10.0f, TEXT("own_stacks"), 5.0f,
 		 TEXT("kill"), TEXT(""), 0.0f},
-		{TEXT("SoulCollector_keystone_c_kA"), TEXT("siphon_drain_weapon_percent"), TEXT("flat"), 0.5f,
+		// Hungering Siphon 1% and Claimed "more" since the owner's edit of the Soul Collector tree, 2026-12-19.
+		{TEXT("SoulCollector_keystone_c_kA"), TEXT("siphon_drain_weapon_percent"), TEXT("flat"), 1.0f,
 		 TEXT("class_resource_held"), 5.0f, TEXT(""), TEXT(""), 0.0f},
 		// THE ELEVEN SMALL NODES.
 		{TEXT("SoulCollector_basic_spine_001"), TEXT("attack_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
@@ -278,9 +280,9 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT("target_within_metres"), 6.0f},
 		{TEXT("SoulCollector_basic_spine_004"), TEXT("health"), TEXT(""), 0.2f, TEXT(""), 0.0f, TEXT("fervour_decayed"),
 		 TEXT(""), 0.0f},
-		{TEXT("SoulCollector_basic_spine_007"), TEXT("attack_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("SoulCollector_basic_spine_007"), TEXT("attack_damage"), TEXT("more"), 1.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("seconds_after_kill"), 4.0f},
-		{TEXT("SoulCollector_basic_spine_007"), TEXT("spell_damage"), TEXT("increased"), 1.0f, TEXT(""), 0.0f, TEXT(""),
+		{TEXT("SoulCollector_basic_spine_007"), TEXT("spell_damage"), TEXT("more"), 1.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("seconds_after_kill"), 4.0f},
 		{TEXT("SoulCollector_basic_a_b1"), TEXT("attack_damage"), TEXT("increased"), 2.0f, TEXT(""), 0.0f, TEXT(""),
 		 TEXT("class_resource_points_at_least"), 50.0f},
@@ -497,7 +499,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkGatheredSoulsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Gathered Souls: "Each enemy that dies within 6 metres of you, whoever kills it, gives you a stack of Gathered Souls.
+ * Gathered Souls: "Each enemy that dies within 6 metres of you gives you a stack of Gathered Souls.
  * Each stack gives 2% increased Attack Speed and 2% increased Movement Speed". Two creatures are killed by having their
  * health set to nothing, which no character of the player's did, so the death reaches the player through
  * `ACataclysmPlayerCharacter`'s death listener exactly as any other death near it does. THE CONTROL: one 7 metres away
@@ -575,14 +577,15 @@ bool FCataclysmSoulCollectorReworkUnquietSoulsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkTollingCountTest,
-	"Cataclysm.SoulCollectorRework.TollingCountBlastsOnRisingToAnOpenedThresholdOnceInFiveSeconds",
+	"Cataclysm.SoulCollectorRework.TheThresholdEventRisesOnReachingAnOpenedThresholdOnceInFiveSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Tolling Count: "Each time your Fervour rises to a threshold you have opened, you release a blast dealing 100% of your
- * weapon damage to every enemy within 5 metres. Each threshold can do this once every 5 seconds." 30 points open the
- * first threshold, 20 Fervour. THE CONTROLS: the first step only records; a fall raises nothing; rising again within 5
- * seconds raises nothing; after 5 seconds it raises again.
+ * `fervour_threshold_reached`, the event raised on rising to a threshold opened, each threshold once in 5 seconds. Built
+ * for Tolling Count's old blast (issue #2951); since the Soul Collector tree's slice 4 (2026-12-20) Tolling Count sends
+ * spirits instead (`Cataclysm.ThresholdsAndKills.`) and no row hangs on the event, which is kept for one that may. 30
+ * points open the first threshold, 20 Fervour. THE CONTROLS: the first step only records; a fall raises nothing; rising
+ * again within 5 seconds raises nothing; after 5 seconds it raises again.
  */
 bool FCataclysmSoulCollectorReworkTollingCountTest::RunTest(const FString&)
 {
@@ -595,26 +598,17 @@ bool FCataclysmSoulCollectorReworkTollingCountTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Player.Wear({{TEXT("SoulCollector_keystone_a_kC"), 1}}, /*PointsBesides=*/28);
-	ACataclysmEnemyCharacter* Creature = ReworkCreature(World, FVector(3.0f * ReworkMetre, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("set-up: a creature 3 metres away"), Creature))
-	{
-		return false;
-	}
-	const float Full = CreatureHealth(Creature);
+	Player.Wear({}, /*PointsBesides=*/29);
 
 	Player.SetFervour(10.0f);
 	TestEqual(TEXT("control: the first step only records"), Player.System->RaiseFervourThresholdsReached(), 0);
 	Player.SetFervour(25.0f);
 	TestEqual(TEXT("rising to 20 raises the event once"), Player.System->RaiseFervourThresholdsReached(), 1);
-	const float AfterTheBlast = CreatureHealth(Creature);
-	TestTrue(TEXT("and the blast struck the creature 3 metres away"), AfterTheBlast < Full);
 	Player.SetFervour(10.0f);
 	TestEqual(TEXT("control: a fall raises nothing"), Player.System->RaiseFervourThresholdsReached(), 0);
 	Player.SetFervour(25.0f);
 	TestEqual(TEXT("control: rising again within 5 seconds raises nothing"),
 			  Player.System->RaiseFervourThresholdsReached(), 0);
-	TestEqual(TEXT("and strikes nothing"), CreatureHealth(Creature), AfterTheBlast, ReworkAllowance);
 	Player.SetFervour(10.0f);
 	Player.System->RaiseFervourThresholdsReached();
 	RunClock(World, 5.2f);
@@ -784,8 +778,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkClaimedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Claimed, 8 points: "+1% increased damage per point for 4 seconds after you kill an enemy". THE CONTROL: before any
- * kill, nothing; at 4.2 seconds after, nothing again.
+ * Claimed, 8 points: "+1% more damage per point for 4 seconds after you kill an enemy" ("increased" until the owner's
+ * edit of 2026-12-19), so attack damage on a base of 100 reads 108 just after a kill. THE CONTROL: before any kill,
+ * nothing; at 4.2 seconds after, nothing again; and the increases do not move, since the 8% is its own multiplier.
  */
 bool FCataclysmSoulCollectorReworkClaimedTest::RunTest(const FString&)
 {
@@ -804,12 +799,15 @@ bool FCataclysmSoulCollectorReworkClaimedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const float Before = Player.Increases(TEXT("attack_damage"));
+	const float Before = Player.On100(TEXT("attack_damage"));
+	const float IncreasesBefore = Player.Increases(TEXT("attack_damage"));
 	UCataclysmFervour::NoteOwnKill(Player.System, Common);
-	TestEqual(TEXT("just after a kill, 8% increased"), Player.Increases(TEXT("attack_damage")) - Before, 0.08f,
+	TestEqual(TEXT("just after a kill, 8% more: 108 on a base of 100"), Player.On100(TEXT("attack_damage")),
+			  Before * 1.08f, ReworkAllowance);
+	TestEqual(TEXT("control: and not as an increase"), Player.Increases(TEXT("attack_damage")), IncreasesBefore,
 			  ReworkAllowance);
 	RunClock(World, 4.2f);
-	TestEqual(TEXT("control: 4.2 seconds after, nothing"), Player.Increases(TEXT("attack_damage")), Before,
+	TestEqual(TEXT("control: 4.2 seconds after, nothing"), Player.On100(TEXT("attack_damage")), Before,
 			  ReworkAllowance);
 	return true;
 }

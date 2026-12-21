@@ -3,12 +3,13 @@
 WHY THIS EXISTS. The Death trees' slice C3e (2026-11-25). Chained Souls says "8% per point of the Fervour your minions,
 gadgets and traps hold back counts as Fervour you hold, for everything that counts Fervour held". The coordinating
 session ruled that it counts for every reading of the amount held and NOT for whether the bar is full, nor for what
-Phylactery spends. The share is `FCataclysmStatConditions::ClassResourceCountedAsHeld`, filled once a conditions fill
-from the reserve, and the readings add it through `UCataclysmStatPipeline::FervourHeldCounted`.
+Phylactery spent (a spend deleted by the Soul Collector tree's slice 8a, 2026-12-20). The share is
+`FCataclysmStatConditions::ClassResourceCountedAsHeld`, filled once a conditions fill from the reserve, and the
+readings add it through `UCataclysmStatPipeline::FervourHeldCounted`.
 
 WHAT IS ASSERTED. Read from the C++ with comments removed, because continuous integration compiles no C++: the three
-readings of the amount held, Empty Hands' new one and the Fervour thresholds use the counted figure; the full bar and
-Phylactery read the pool alone; the share is filled from the reserve, and Long Shadow's record counts it too.
+readings of the amount held, Empty Hands' new one and the Fervour thresholds use the counted figure; the full bar
+reads the pool alone; the share is filled from the reserve, and Long Shadow's record counts it too.
 `Cataclysm.FervourCounted.` checks the behaviour in the engine.
 """
 
@@ -64,12 +65,15 @@ def test_the_full_bar_and_phylactery_read_the_pool_alone():
     full = pipeline[start:pipeline.index("case ECataclysmStatCondition::", fillable)]
     assert "FervourHeldCounted" not in full, "the full bar counts Chained Souls' share"
     assert "State.ClassResourceHeld >= Fillable" in full, "re-read this check: the full bar's comparison moved"
+    # PHYLACTERY'S OLD SAVE, which spent the pool alone, was deleted by the Soul Collector tree's slice 8a
+    # (2026-12-20); this half checked it until then, and the name is kept because docs/DECISIONS.md cites it. Its
+    # revival asks `FervourBarIsFull`, the full bar Full Lantern also asks, which reads the pool alone too: the reserve
+    # shortens the bar, and the share is not added to what is held.
     asc = read("CataclysmAbilitySystemComponent.cpp")
-    for signature in ("bool UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour(",
-                      "float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave("):
-        body = body_of(asc, signature)
-        assert "FervourHeldCounted" not in body and "ReservedFervourCountedAsHeld" not in body, (
-            f"{signature} counts Chained Souls' share")
+    bar = body_of(asc, "bool UCataclysmAbilitySystemComponent::FervourBarIsFull(")
+    assert "FervourHeldCounted" not in bar and "ReservedFervourCountedAsHeld" not in bar, (
+        "FervourBarIsFull counts Chained Souls' share, so Phylactery and Full Lantern fill the bar early")
+    assert "Held >= Fillable" in bar, "re-read this check: FervourBarIsFull's comparison moved"
 
 
 def test_the_share_is_filled_from_the_reserve_and_tolling_count_counts_it():

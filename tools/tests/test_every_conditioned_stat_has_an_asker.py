@@ -138,8 +138,9 @@ def test_the_three_probe_tables_can_be_read_and_are_three_tables():
     # 48 THE SAME DAY, engine slice E3: `berserking_on_every_melee_hit` (Bloodied), `berserking_spends_half`
     # (Berserker's Rage) and `block_chance_floor` (Eye of the Storm).
     # 49 SINCE THE WAR TREES' WINDOW 2 (2026-11-28): `minion_range` (Siege Mode). 50 THE SAME DAY:
-    # `minion_attack_speed` (Last Stand Protocol, Jury Rigged).
-    assert sizes["ConditionedProbes"] == 50, sizes
+    # `minion_attack_speed` (Last Stand Protocol, Jury Rigged). 51 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
+    # `hit_share_taken_from_fervour` (Unbroken).
+    assert sizes["ConditionedProbes"] == 51, sizes
     assert sizes["ScaledProbes"] >= 20, sizes
     assert sizes["Probes"] >= 40, sizes
     assert len(set(sizes.values())) == 3, sizes

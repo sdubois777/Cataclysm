@@ -4,6 +4,7 @@
 
 // For ON_SCOPE_EXIT, which puts back the hit-in-hand critical flag around the leech (the War trees' slice E1).
 #include "Misc/ScopeExit.h"
+#include "EngineUtils.h"
 // For asking the attacker what a stat is worth with this hit's tags and the
 // attacker's own state in hand, rather than reading the attribute. Issue #959.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
@@ -12,7 +13,9 @@
 #include "AbilitySystem/CataclysmContagion.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Player/CataclysmPowerScore.h"
 // For where a landed blow came from, so the creature it struck flinches away from it. Issue #745.
 #include "Character/CataclysmHitReaction.h"
@@ -558,6 +561,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::AreaDamageTag());
 			Hit.bIsDamageOverTime = AssetTags.HasTag(
 				UCataclysmDamageCalculation::DamageOverTimeTag());
+			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
 
 			// AND WHETHER THE TICK IS A BLEED, the one kind the energy shield
 			// lets through. Issue #2014. From the GRANTED tags, where
@@ -1148,19 +1152,6 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								  /*Target=*/GetOwningActor())
 							: Offence->GetPenetration();
 
-						// AND A RETALIATION BLOW'S OWN PENETRATION, ADDED. The War vow options' second slice, V2b,
-						// 2026-11-25: Blood Oath, "Your retaliation damage ignores 25% of enemy resistances", ruled a
-						// retaliation-only penetration stat. Only for a blow stamped as retaliation, asked of the
-						// attacker with no tags and a fallback of nought; never below nought.
-						if (AskingToPenetrate
-							&& Data.EffectSpec.GetSetByCallerMagnitude(
-								   FName(UCataclysmSkillEffects::RetaliationDataName),
-								   /*WarnIfNotFound=*/false, 0.0f) > 0.0f)
-						{
-							Hit.ResistancePenetration += FMath::Max(0.0f, AskingToPenetrate->StatForSkill(
-								FName(UCataclysmRetaliation::PenetrationStat), FGameplayTagContainer(), 0.0f));
-						}
-
 						// ARMOUR PENETRATION IS ASKED WITH THE ATTACK'S COUNT, so a row
 						// conditioned on how many enemies the attack struck together
 						// is judged against this blow. Issue #1515. Sundering: "Your
@@ -1633,6 +1624,21 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// `Cataclysm.CritRoll` exactly as before, -1 included, so `Resolve` draws as it always did and a pin keeps
 			// its meaning. The drawn value is compared inside `Resolve` with `Hit.CritChance`, which the critical strike
 			// cap above has already lowered. The new-code drawbacks' slice 5, 2026-12-18.
+			// A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, whether or not this blow could crit here, which a minion's
+			// never can: Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20). Reported at the
+			// multiplier it was priced at; `Resolve` does not multiply it again. READ HERE, OUTSIDE THE ATTACKER'S
+			// COMBAT SET ABOVE: a minion, the one dealer of such a blow, has no combat attribute set, so a read inside
+			// that block never ran (found by `Cataclysm.ConduitEveryHit.AMastersEdgeCritical...` on 2026-12-21).
+			if (!Hit.bIsDamageOverTime)
+			{
+				const float Priced = Data.EffectSpec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::PricedCriticalDataName), /*WarnIfNotFound=*/false, 0.0f);
+				if (Priced > 0.0f)
+				{
+					Hit.bPricedCritical = true;
+					Hit.CritMultiplier = Priced;
+				}
+			}
 			const float CritPin = CVarCritRoll.GetValueOnAnyThread();
 			const AActor* CritRolledFor = HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime);
 			const float CritRoll = CataclysmChanceRolls::RollsTwiceWorseKept(CritRolledFor)
@@ -1729,8 +1735,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			//
 			// THE MINION DIES AS ANY DEATH DOES, ruled on 2026-09-23 under the
 			// owner's delegation: its health is written to nothing, so its own
-			// death path runs, and Every One Bursts, Press-Ganged, Rekindled and
-			// Shared Ruin each answer it as they would any other.
+			// death path runs, and Every One Bursts, a re-summon and Shared Ruin
+			// each answer it as they would any other.
 			if (UCataclysmAbilitySystemComponent* Warded =
 					Cast<UCataclysmAbilitySystemComponent>(
 						GetOwningAbilitySystemComponent()))
@@ -1899,9 +1905,29 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// AND A CHARACTER DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, any wearer since issue #2899 (a player one
 				// Wearer of the Dead lent it): "becoming immune to damage", emptied here, BEFORE THE SAVES BELOW, so no
 				// save is spent on a blow that deals nothing. A creature's is emptied again further down with the Reaper's.
-				if (Guarded->IsDamageImmune() || Guarded->IsImmuneToDamageType(Hit.DamageType)
-					|| bAbsorbed || bReflected || Rod || bIgnoredByAGadget
-					|| UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this)))
+				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
+					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
+					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
+				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
+				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
+				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
+				// emptied above, which deals nothing to take a share of. Before the
+				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
+				// the whole blow, what reached health and its overkill together, and both are worked out again from
+				// what is left.
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
+					&& GetMaxHealth() > 0.0f)
+				{
+					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
+					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
+					if (Paid > 0.0f)
+					{
+						const float Left = FMath::Max(0.0f, Whole - Paid);
+						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
+						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+					}
+				}
+				if (bEmptiedBeforeTheSaves)
 				{
 					Resolved.DealtToHealth = 0.0f;
 					Resolved.AbsorbedByShield = 0.0f;
@@ -1996,6 +2022,27 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Guarded->NoteLethalHitReprieved();
 				}
 
+				// AND BLOODIED BUT UNBROKEN, the owner's Bulwark tree edit of 2026-12-21: "While you hold Fervour, a
+				// hit cannot take your health below 1. The damage it would have dealt past that is taken from your
+				// Fervour instead ... If your Fervour cannot pay all of it, the hit kills you." A HIT, NOT A TICK OR AN
+				// AURA'S PULSE.
+				// AFTER THE SAVES THAT COST NOTHING and BEFORE UNDYING, which costs the whole pool: a judgement of
+				// the writing session, so the cheaper payment is asked first by a character holding both.
+				if (!bSavedFromALethalBlow && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& !Guarded->IsDamageImmune()
+					&& !Guarded->IsImmuneToDamageType(Hit.DamageType)
+					&& GetHealth() > 0.0f && GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
+					&& EmptiesHealthLessTheDelayedShare())
+				{
+					const float Overflow =
+						Resolved.DealtToHealth + Resolved.Overkill - FMath::Max(0.0f, GetHealth() - 1.0f);
+					if (FCataclysmWarFervour::PayLethalOverflowWithFervour(Guarded, Overflow, GetMaxHealth()))
+					{
+						bSavedFromALethalBlow = true;
+						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
+					}
+				}
+
 				// AND THE BERSERKER'S UNDYING, FOR A BLOW OR A TICK NEITHER SAVE ABOVE TOOK. The Fervour spends,
 				// 2026-11-25: "When you would be reduced to 0 HP, if you have at least 50 Fervour, you are instead
 				// reduced to 1 HP. All of your Fervour is instantly spent, restoring HP equal to 5% of your maximum HP
@@ -2033,29 +2080,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Resolved.DealtToHealth = GetHealth() - 1.0f;
 				}
 
-				// AND THE SOUL COLLECTOR'S PHYLACTERY, "A blow that would kill you instead spends all your Fervour (at
-				// least 50) and leaves you at that many percent of your health. Once every 60 seconds." The Death
-				// trees' slice C3c (2026-11-25). LAST OF THE SAVES, a judgement of that slice: it costs everything
-				// held, so a save that costs less is asked first. A TICK TOO, as the reprieve above reads "would be
-				// killed", a second judgement. The blow then takes nothing and health is SET to the share, so a
-				// character hurt below it is raised to it; the spend is raised after, so a row healing on it (Feast)
-				// heals on top. Nothing of a saved blow is delayed, as for the saves above.
-				if (!bSavedFromALethalBlow && !Guarded->IsDamageImmune()
-					&& !Guarded->IsImmuneToDamageType(Hit.DamageType)
-					&& GetHealth() > 0.0f && GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
-					&& Guarded->MaySaveLethalBlowWithFervour() && EmptiesHealthLessTheDelayedShare())
-				{
-					const float Spent = Guarded->TakeFervourForLethalSave();
-					if (Spent > 0.0f)
-					{
-						bSavedFromALethalBlow = true;
-						Resolved.DealtToHealth = 0.0f;
-						// THE WRITE IS NOTICED BY `PostAttributeBaseChange`, which every write to health reaches, so no
-						// call of its own is made here.
-						SetHealth(FMath::Clamp(GetMaxHealth() * Spent / 100.0f, 1.0f, GetMaxHealth()));
-						Guarded->NoteFervourSpent(Spent);
-					}
-				}
+				// THE SOUL COLLECTOR'S PHYLACTERY SAVED HERE UNTIL 2026-12-20 (the Death trees' slice C3c: all Fervour spent, once
+				// every 60 seconds). Its replacement, a revival once per dungeon at a full bar, is decided in
+				// `NotifyIfHealthReachedZero`, after every save here has had its turn.
 
 				// AND JURY RIGGED: A GADGET A BLOW WOULD DESTROY IS LEFT 1 HP, ONCE A PLACING (the War trees' window 2,
 				// 2026-11-28). A tick too, as "would be destroyed" is about being destroyed. Its bonus rows read the save.
@@ -2323,7 +2350,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							Data.EffectSpec.GetContext()
 								.GetInstigatorAbilitySystemComponent()),
 						Outcome.DealtToHealth + Outcome.AbsorbedByShield
-							+ Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary);
+							+ Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary,
+						Hit.bIsArea);
 				}
 
 				// AND A BLOW THAT GOT THROUGH TO A BOSS OPENS THE ATTACKER'S
@@ -2822,6 +2850,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					SetHealth(GetHealth());
 				}
 				TakenFromHealth = FMath::Max(0.0f, HealthBeforeTheWrite - GetHealth());
+				// AND A CREATURE'S LOSS, EVERY BLOW AND EVERY TICK, FOR THE FLOOR'S COMBAT SUMMARY
+				// (`CataclysmCombatSummary`, 2026-12-20): the one place a creature's health falls to damage.
+				if (TakenFromHealth > 0.0f && Cast<ACataclysmEnemyCharacter>(CataclysmDefendingBody(*this)))
+				{
+					CataclysmCombatSummary::NoteCreatureHealthLost(this, TakenFromHealth);
+				}
 				NotifyIfHealthReachedZero();
 				NotifyHealthChanged();
 
@@ -2973,67 +3007,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			UCataclysmAllyDamageShare::PayShares(
 				WearersToShareWith, Data.EffectSpec.GetContext(), TakenFromHealth, Hit.DamageType);
 
-			// AND A HIT OF A CATACLYSM TYPE THIS CHARACTER DOES NOT SHARE
-			// OPENS A WINDOW A PASSIVE NODE CAN READ. Issue #975. The
-			// Masochist's Cataclysmic Resonance grants "+1% increased damage
-			// per point for 5 seconds after you take damage of a Cataclysm
-			// type other than Demonic", and nothing recorded that anything of
-			// the sort had happened.
-			//
-			// WHAT REACHED THE CHARACTER, NOT WHAT WAS AIMED AT IT. A blow
-			// that was evaded or wholly mitigated removed nothing, and is not
-			// damage taken. A shield absorbing it IS damage taken, which is
-			// why both figures count here -- as they do for Fervour above
-			// since issue #2873, ruled 2026-11-24.
-			//
-			// OTHER THAN THE CHARACTER'S OWN TYPE, read from its weapon. An
-			// untyped hit opens nothing, which is what keeps a player's own
-			// damage -- untyped by the decision of 2026-08-12 -- from opening
-			// this every time it retaliates.
-			//
-			// NOR BY A SHARE OF AN ALLY'S BLOW, which opens no window of this character's (R7). Ruled 2026-10-15, and
-			// read by each of the windows, the counts, the stacks and the two modifiers below.
-			if (Outcome.DealtToHealth + Outcome.AbsorbedByShield
-					+ Outcome.AbsorbedByTemporary > 0.0f
-				&& !Hit.DamageType.IsNone() && !bShareOfAnAllysDamage)
-			{
-				// THE BODY'S WEAPON, NOT THE SET OWNER'S. Issue #1755. A player's
-				// weapon slots are on its character, and asked of the player state
-				// this read "" for every player, so a hit of the player's own type
-				// opened the foreign-damage window too.
-				//
-				// "OWN" IS ANY TYPE THE CHARACTER CARRIES, ruled 2026-10-25 (Q8),
-				// issue #837 layer 2: a character whose weapons carry Demonic and
-				// War opens nothing on a War hit, and opens the window on a Void one.
-				if (!UCataclysmWeaponSlotsComponent::CarriesDamageType(
-						CataclysmDefendingBody(*this), Hit.DamageType))
-				{
-					if (UCataclysmAbilitySystemComponent* Cataclysm =
-							Cast<UCataclysmAbilitySystemComponent>(
-								GetOwningAbilitySystemComponent()))
-					{
-						Cataclysm->NoteForeignDamageTaken();
-					}
-				}
-			}
-
 			// AND A BLOW THIS CHARACTER BLOCKED OPENS A WINDOW AN ENCHANTMENT
 			// CAN READ. Issue #1826. "Blocking an attack grants 10%-20%
 			// increased damage for 3 seconds" is the row.
 			//
-			// A SEPARATE BRANCH FROM THE WINDOW ABOVE, AND NOT NESTED IN IT,
-			// because the two ask different questions and the answers come
-			// apart in both directions. That one wants a Cataclysm type the
-			// character does not share, whatever became of the blow; this one
-			// wants a block, whatever type it was. A blocked hit of a foreign
-			// type opens both, an unblocked foreign one opens only that, and a
-			// blocked hit of the character's own type opens only this.
+			// A BLOCK, WHATEVER TYPE THE BLOW WAS.
 			//
-			// WHAT WAS BLOCKED, NOT WHAT GOT THROUGH, which is the one place
-			// this differs from its neighbour. That branch is gated on health
-			// or shield actually losing something; this is not, because the
+			// WHAT WAS BLOCKED, NOT WHAT GOT THROUGH: this is not gated on
+			// health or shield actually losing something, because the
 			// sentence says "blocking an attack" and says nothing about what
-			// survived. A block that stopped the blow completely still opens
+			// survived.
+			//
+			// NOR BY A SHARE OF AN ALLY'S BLOW, which opens no window of this character's (R7). Ruled 2026-10-15, and
+			// read by each of the windows, the counts, the stacks and the two modifiers below. A block that stopped the blow completely still opens
 			// the window, and this line is reachable for such a blow: the
 			// comment on the energy shield's refill wait above records that an
 			// evaded blow reaches here too.
@@ -3129,19 +3115,20 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// #1833: an evaded blow is not a hit (2026-09-04), and the clocks
 				// and pool actions go on counting it as they always did.
 				//
-				// AND WHO THREW IT AND WHETHER IT WAS A TICK, ruled 2026-10-08 for
+				// AND WHO THREW IT AND WHETHER IT WAS A HIT, ruled 2026-10-08 for
 				// `hit_taken_cancels_skills`: a landed hit cuts short the skills
 				// its wearer is using, and neither a tick nor the wearer's own
-				// blow does. A TICK REACHES THIS LINE, as the count just below
-				// says by refusing one, so it is said here and not assumed. The
-				// same `AttackerOf` the evade above passes.
+				// blow does. A TICK AND AN AURA'S PULSE REACH THIS LINE, so it is
+				// said here and not assumed, and since 2026-12-21 neither raises
+				// `hit_taken` nor opens `seconds_after_hit_taken` (the owner: "yes,
+				// ignore dot"). The same `AttackerOf` the evade above passes.
 				// AND THE SHARE OF MAXIMUM HEALTH IT TOOK FROM HEALTH, for Avenging Dead's "when a hit takes more than 5%
 				// of your maximum health" (the Death trees' slice C6d2, 2026-11-25), as ruled (Q2).
 				const float MaximumHealthNow = GetMaxHealth();
 				Cataclysm->NoteHitTaken(
 					!Outcome.bEvaded,
 					UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
-					Hit.bIsDamageOverTime,
+					/*bNotAHit=*/Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse,
 					MaximumHealthNow > 0.0f ? HealthLostToTheBlow / MaximumHealthNow * 100.0f : -1.0f,
 					// AND WHETHER IT WAS BLOCKED, for `hit_taken_was_unblocked` (the War trees' engine slice E2).
 					Outcome.bBlocked);
@@ -3156,19 +3143,25 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					const AActor* BigHitAttacker = UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext());
 					const float GotThrough = Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByMana
 						+ Outcome.AbsorbedByTemporary;
-					// AND NOTED AS DAMAGE TAKEN, ticks included, for Wrathful Presence's "all damage you have taken in the
-					// last 5 seconds" (the War trees' engine slice E3, 2026-11-27).
-					if (!Outcome.bEvaded)
+					// A HIT, AND NOT A DAMAGE-OVER-TIME TICK OR AN AURA'S PULSE: the owner's ruling of 2026-12-16 that
+					// whatever answers being struck answers hits only (`FCataclysmIncomingHit::bIsAnAurasPulse`). Read
+					// by the two keystones below, which counted ticks until 2026-12-21.
+					const bool bStruckByAHit = !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse;
+					// AND NOTED AS DAMAGE TAKEN, for Wrathful Presence's "all damage you have taken in the last 5
+					// seconds" (the War trees' engine slice E3, 2026-11-27): hits only since 2026-12-21, by the ruling
+					// above. Until then ticks were noted too.
+					if (!Outcome.bEvaded && bStruckByAHit)
 					{
 						Cataclysm->NoteDamageTakenAmount(GotThrough);
 					}
 					const bool bOwnBlow = BigHitAttacker
 						&& (BigHitAttacker == Cataclysm->GetAvatarActor() || BigHitAttacker == Cataclysm->GetOwnerActor());
-					// AND BLOOD FOR BLOOD SENDS A SHARE OF WHAT GOT THROUGH BACK (2026-11-27): any blow not evaded, ticks
-					// included ("all damage you take"), never the character's own and never a retaliation blow, so two
-					// wearers do not answer each other for ever. AND NEVER A BLOW THAT CANNOT BE RETALIATED AGAINST
-					// (ruled 2026-12-03, B): "all damage you take" excludes it, as retaliation itself does.
-					if (!Outcome.bEvaded && !bOwnBlow && BigHitAttacker && GotThrough > 0.0f
+					// AND BLOOD FOR BLOOD SENDS A SHARE OF WHAT GOT THROUGH BACK (2026-11-27): any hit not evaded, never
+					// the character's own and never a retaliation blow, so two wearers do not answer each other for ever.
+					// AND NEVER A BLOW THAT CANNOT BE RETALIATED AGAINST (ruled 2026-12-03, B): "all damage you take"
+					// excludes it, as retaliation itself does. HITS ONLY SINCE 2026-12-21, by the ruling above: a reflect
+					// answers being struck, as Thorns of Glass does. Until then ticks were reflected too.
+					if (!Outcome.bEvaded && bStruckByAHit && !bOwnBlow && BigHitAttacker && GotThrough > 0.0f
 						&& !AssetTags.HasTag(UCataclysmDamageCalculation::NoRetaliationTag())
 						&& Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
 																   /*WarnIfNotFound=*/false, 0.0f)
@@ -3279,6 +3272,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// are not in either figure.
 				Cataclysm->NoteMitigatedDamage(
 					Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				// AND FOR FLESH OATH, "prevented from hits", so A HIT AND NOT A TICK OR AN AURA'S PULSE. The owner's
+				// Bulwark tree edit, 2026-12-21.
+				if (!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+				{
+					Cataclysm->NoteMitigatedFromHit(Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				}
 
 				// AND WHAT THE ENERGY SHIELD ABSORBED IS STORED IN A STORE OF ITS
 				// OWN, for "Damage absorbed by your energy shield is converted to
@@ -3313,7 +3312,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Cast<UCataclysmAbilitySystemComponent>(
 							GetOwningAbilitySystemComponent()))
 				{
-					UCataclysmStacks::NoteDamageTaken(Cataclysm);
+					// A HIT OR NOT: Carnage and Feast answer a hit only (2026-12-21).
+					UCataclysmStacks::NoteDamageTaken(
+						Cataclysm, /*bAHit=*/!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse);
 				}
 			}
 
@@ -3483,11 +3484,26 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// it IS folded into the attribute. A later node conditioning this
 			// stat would need a `StatForSkill` call here or its row would be
 			// dropped in silence. Issue #1022.
-			if (Hit.bIsMelee && Outcome.bWasCritical
+			//
+			// AND UNDER CONDUIT A FOLLOWER'S CRITICAL MELEE BLOW READS ITS
+			// COMMANDER'S CHANCE, rolls it as the commander's hit and lays the
+			// bleed in the commander's name, dealt by the follower: ruled by the
+			// coordinating session 2026-12-20 under the project owner's rulings
+			// that day. Melee by what the blow physically is
+			// (`UCataclysmCombatEvents::FollowerBlowTags`): an imp's swing is,
+			// a bolt is not. A follower's critical is Master's Edge's.
+			AActor* const Striker = Data.EffectSpec.GetContext().GetInstigator();
+			AActor* const StrikersCommander = UCataclysmCommand::CommanderCountedFor(Striker);
+			const bool bAMeleeBlow = Hit.bIsMelee
+				|| (StrikersCommander
+					&& UCataclysmCombatEvents::FollowerBlowTags(Striker, Hit.bIsArea, Hit.bIsMelee, Hit.bIsRanged)
+						   .HasTagExact(UCataclysmDamageCalculation::MeleeTag()));
+			if (bAMeleeBlow && Outcome.bWasCritical
 				&& UCataclysmAilments::BlowCanCarryABleed(GetOwningActor(), Outcome.DealtToHealth))
 			{
-				const UAbilitySystemComponent* Attacker =
-					Data.EffectSpec.GetContext()
+				const UAbilitySystemComponent* Attacker = StrikersCommander
+					? UCataclysmTargeting::AbilitySystemOf(StrikersCommander)
+					: Data.EffectSpec.GetContext()
 						.GetInstigatorAbilitySystemComponent();
 				const UCataclysmCombatAttributeSet* Offence =
 					Attacker ? Attacker->GetSet<UCataclysmCombatAttributeSet>()
@@ -3496,8 +3512,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Offence ? Offence->GetBleedOnCritChance() : 0.0f;
 
 				if (Chance > 0.0f
-					&& CataclysmChanceRolls::WorseOfTwo(HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime),
-														 CataclysmPercentDraw::Draw()) < Chance)
+					&& CataclysmChanceRolls::WorseOfTwo(
+						   StrikersCommander ? StrikersCommander
+											 : HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime),
+						   CataclysmPercentDraw::Draw()) < Chance)
 				{
 					// THE DESIGNED NUMBERS AND NOT INVENTED ONES. The node says
 					// only "apply Bleeding" and states neither a magnitude nor a
@@ -3518,12 +3536,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// another rather than a character's own damage arriving
 						// in a different shape.
 						UCataclysmSkillEffects::ApplyDamageOverTime(
-							Data.EffectSpec.GetContext().GetEffectCauser(),
+							StrikersCommander ? StrikersCommander
+											  : Data.EffectSpec.GetContext().GetEffectCauser(),
 							GetOwningActor(), Bleed.FlatDamagePerTick,
 							Bleed.DurationSeconds,
 							UCataclysmDebuffs::BleedTag(),
 							/*bScalesWithInstigator=*/true,
-							/*DealtBy=*/Cast<AActor>(
+							/*DealtBy=*/StrikersCommander ? Striker : Cast<AActor>(
 								Data.EffectSpec.GetContext().GetSourceObject()),
 							/*Skill=*/Data.EffectSpec.GetContext()
 								.GetAbilityInstance_NotReplicated());
@@ -3772,6 +3791,27 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 		}
 	}
 
+	// PHYLACTERY: A PLAYER AT A FULL BAR IS REVIVED INSTEAD, ONCE PER DUNGEON. The Soul Collector tree's slice 8a
+	// (2026-12-20): "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random
+	// direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon."
+	// HERE, WHERE EVERY WRITE OF HEALTH AT NOUGHT BEGINS A DEATH, so a hit and a tick are answered alike: the sentence
+	// says "if you would be killed", where the five saves in `PostGameplayEffectExecute` that answer a hit only say "a
+	// single hit"; each does what its own sentence says (ruled 2026-12-20). AND SO AFTER EVERY ONE OF THOSE SAVES,
+	// which have already had their turn. The dungeon game mode decides and does all of it; outside a dungeon it is not
+	// asked. FOUND BY WALKING THE LEVEL RATHER THAN BY `GetAuthGameMode`, as `ACataclysmPlayerCharacter::Revive` finds
+	// it: the same object in the running game, and the only one a test world, which has no authority game mode, has.
+	if (ACataclysmPlayerCharacter* Player = Cast<ACataclysmPlayerCharacter>(Character); Player && Player->GetWorld())
+	{
+		for (TActorIterator<ACataclysmDungeonGameMode> Dungeon(Player->GetWorld()); Dungeon; ++Dungeon)
+		{
+			if (Dungeon->RevivePlayerThroughPhylactery(Player))
+			{
+				return;
+			}
+			break;
+		}
+	}
+
 	// WHOEVER WAS COMMANDING THIS THING GAINS FERVOUR FOR LOSING IT.
 	// Issue #1518, the Ritualist's generator: "and 5 when one of them dies".
 	//
@@ -3848,24 +3888,20 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	// 2026-11-25, as ruled), while the dying creature still stands where it fell.
 	UCataclysmAbilitySystemComponent::MoveShadowMarksOff(Character);
 
-	// WHAT A REPLACEMENT NEEDS, TAKEN BEFORE THE DEATH IS HANDLED. Issue #1515:
-	// Press-Ganged and Rekindled. A minion whose death is an explosion is
-	// destroyed inside `HandleDeath`, so where it stood and whether it exploded
-	// are read now; the commander was found above for the same reason.
+	// WHAT THE STEPS AFTER THE DEATH NEED, TAKEN BEFORE IT IS HANDLED. Issue #1515. A minion whose death is an
+	// explosion is destroyed inside `HandleDeath`, so where it stood is read now; the commander was found above for
+	// the same reason. Whether it exploded was read here too, for Rekindled's replacement of an exploded minion and
+	// then for Press-Ganged's, until the owner's Ritualist tree edit of 2026-12-20 removed the last of them.
 	const FVector Where = Character->GetActorLocation();
 	const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Character);
-	// AND A THRALL THAT EXPLODES UNDER EVERY ONE BURSTS (#2540) HAS EXPLODED, for Rekindled. Issue #2570, ruled
-	// 2026-10-28: "When a minion explodes" reaches a thrall, as Press-Ganged's "one of your minions" already does.
-	// `ThrallExplosionDamage` is above nought exactly when `ThrallBurst` below explodes it.
-	const bool bExplodes = AsMinion
-		? AsMinion->ExplodesOnDeath()
-		: (Commander && ACataclysmMinion::ThrallExplosionDamage(Character, Commander) > 0.0f);
 	// AND THE SUMMON SKILL THAT MADE IT, for the re-summon below, read now for
 	// the same reason. Null for a deployable, a risen imp and a thrall.
 	UCataclysmSummonSkill* MadeBy = AsMinion ? AsMinion->SummonedBy.Get() : nullptr;
-	// AND WHETHER IT WAS A TYRANT'S MINION, for the summon and the replacement below. Ruled 2026-10-18.
+	// AND WHAT IT RESERVED, for Dominion below, read now because a dead follower stops holding its reserve.
+	const float LostReserve = Character->ReservedFervourInAll();
+	// AND WHETHER IT WAS A TYRANT'S MINION, for the summon and the re-summon below. Ruled 2026-10-18.
 	const bool bWasTyrantsMinion = AsMinion && AsMinion->bIsTyrantsMinion;
-	// AND WHETHER IT WAS A WARHOUND, for the replacement below. Ruled 2026-10-18 (Warlord's Will's six-piece, Q3).
+	// AND WHETHER IT WAS A WARHOUND, for the re-summon below. Ruled 2026-10-18 (Warlord's Will's six-piece, Q3).
 	const bool bWasWarhound = AsMinion && AsMinion->bIsWarhound;
 
 	// AND SHARED RUIN'S BLAST, ALSO BEFORE THE DEATH IS HANDLED. Issue #1515.
@@ -3887,18 +3923,12 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 
 	Character->HandleDeath();
 
-	// AND THE REPLACEMENT AFTER IT, so the lost minion has already left the
-	// living count its summon skill's cap reads. A thrall comes through here
-	// too, which a hook inside `ACataclysmMinion::HandleDeath` would have
-	// missed: the owner's first wording of Press-Ganged was "a thrall that dies
-	// is replaced by an imp".
-	// AND WHEN NOTHING REPLACED IT AT ONCE, THE WAIT TO SUMMON IT AGAIN BEGINS.
-	// Issue #1833 group E part 4b: "When a minion dies it automatically
-	// re-summons after 3-6 seconds". Not both, or one loss would give two.
-	// AND NEITHER FOR A TYRANT'S MINION, ruled 2026-10-18 (Q4): it is outside the
-	// caps and is never replaced or re-summoned. `ReplaceLost` would otherwise take
-	// the commander's first summon skill, since no skill made it, and replace it
-	// with what that skill summons.
+	// AND AFTER IT THE WAIT TO SUMMON IT AGAIN, so the lost minion has already left the living count its summon skill
+	// reads. Issue #1833 group E part 4b: "When a minion dies it automatically re-summons after 3-6 seconds". Until the
+	// owner's Ritualist tree edit of 2026-12-20 Press-Ganged's replacement at once (`ReplaceLost`) was tried first, and
+	// the wait began only when it made nothing; that edit removed Press-Ganged.
+	// AND NEITHER FOR A TYRANT'S MINION, ruled 2026-10-18 (Q4): it is outside the caps and is never replaced or
+	// re-summoned.
 	//
 	// AND A TYRANT'S MINION IS SUMMONED, OR THE ONE STANDING REFRESHED, for the
 	// same deaths Shared Ruin's blast above fires for. Tyrant's Chains' six-piece,
@@ -3910,12 +3940,17 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	// AND NEITHER FOR A WARHOUND, ruled 2026-10-18 (Q3), for the Tyrant's Minion's reason: Warlord's Will's six-piece
 	// summons it, no skill does, and it is never replaced or re-summoned. A Warhound's death is still a minion's death
 	// above, so Shared Ruin's blast and Tyrant's Chains' summon answer it.
-	if (Commander && !bWasTyrantsMinion)
+	if (Commander && !bWasTyrantsMinion && !bWasWarhound)
 	{
-		if (!bWasWarhound && !UCataclysmSummonSkill::ReplaceLost(Commander, Character, Where, bExplodes))
-		{
-			UCataclysmSummonSkill::ScheduleResummon(Commander, MadeBy);
-		}
+		UCataclysmSummonSkill::ScheduleResummon(Commander, MadeBy);
+	}
+
+	// AND DOMINION TAKES THE NEAREST ENEMY WHERE IT DIED, for every follower's death this hook answers, the re-summon
+	// above still starting too (the owner's Ritualist tree edit of 2026-12-20). See
+	// `UCataclysmCommand::TakeTheNearestOnAFollowersDeath`.
+	if (Commander)
+	{
+		UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, LostReserve);
 	}
 
 	// AND A SOUL WHERE IT DIED, where the commander holds the flag: Reaper's Embrace's six-piece, ruled 2026-10-17 (#8)

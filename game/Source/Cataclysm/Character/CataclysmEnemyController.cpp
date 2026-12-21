@@ -472,6 +472,24 @@ AActor* ACataclysmEnemyController::ChooseTarget() const
 	{
 		return Ordered;
 	}
+	// AN ENEMY THAT HITS THE PLAYER IS THE TARGET OF EVERY MINION THE PLAYER COMMANDS, UNTIL IT DIES OR STOPS HITTING:
+	// the owner, 2026-12-18, "if an enemy hits you they instantly come back to kill it", ruled by the coordinating
+	// session the same day. BELOW THE TAUNT AND THE QUARRY ORDER, which an enemy forces and the player chose; ABOVE THE
+	// GADGET RULES AND THE THREAT SCALE. Every follower that walks, a ranged one included, and wherever it stands,
+	// travelling or not: the leash still brings back one past its break distance before it fights. A gadget stays where
+	// it is put and keeps its own rules. Null when no enemy has hit the player within the window, and the lines below
+	// then run exactly as before. `UCataclysmMinionThreat::RetaliationTargetFor` says which enemy and for how long.
+	if (!Driven->StaysWhereItIsPut())
+	{
+		ECataclysmThreatAgainst RetaliatingSide = ECataclysmThreatAgainst::Minions;
+		const AActor* Defended = UCataclysmMinionThreat::PlayerSideOf(Driven, RetaliatingSide);
+		UCataclysmMinionThreat* Threat = Defended ? UCataclysmMinionThreat::In(GetWorld()) : nullptr;
+		AActor* Attacker = Threat ? Threat->RetaliationTargetFor(Defended) : nullptr;
+		if (Attacker && Attacker != Driven && UCataclysmTargeting::IsHostileTo(Attacker, Driven))
+		{
+			return Attacker;
+		}
+	}
 
 	// WHILE ITS COMMANDER IS TRAVELLING, A FOLLOWER THAT WALKS FIGHTS ONLY WHAT IS NEAR THE COMMANDER. Issue #3039, the
 	// owner: "when they all stop to attack or wander off to attack something they lose out since I'm just rushing through
@@ -696,16 +714,16 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		ZeroEnd = Candidates->NearestHostile(Driven, DrivenAt, MinionReachCm);
 	}
 
-	// THE CANDIDATES: the strongest entries of the table, the 0 end's enemy and the current target, once each.
-	const double Now = World->GetTimeSeconds();
+	// THE CANDIDATES: the strongest entries of the tables, the 0 end's enemy and the current target, once each.
+	// THE PLAYER'S TABLE AND THIS MINION'S OWN, and no other minion's: threat against the player is shared, threat
+	// against a minion is that minion's alone, and no minion defends another (2026-12-18).
 	const UCataclysmMinionThreat* Threat = UCataclysmMinionThreat::In(World);
-	const FCataclysmThreatTable* Table = Threat ? Threat->TableOf(Player) : nullptr;
 	TArray<TPair<AActor*, FCataclysmThreat>> Scored;
-	if (Table)
+	if (Threat)
 	{
-		Table->Strongest(Now, UCataclysmMinionThreat::Scored, Scored);
+		Threat->StrongestFor(Player, Driven, Scored);
 	}
-	const float Lean = Table ? Table->Lean(Now) : 0.0f;
+	const float Lean = Threat ? Threat->LeanFor(Player, Driven) : 0.0f;
 	// MEASURED AS `NearestHostile` MEASURES, any part of the capsule inside the sphere, so a candidate one search
 	// finds is never dropped by a second, different measure: window B of slice M2 found a monster whose centre was
 	// 15.13 m from the player found by the search and dropped by a centre-distance filter. Anything not a character,
@@ -734,7 +752,7 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 		if (bAllowed && !Scored.ContainsByPredicate([Also](const TPair<AActor*, FCataclysmThreat>& Each)
 														  { return Each.Key == Also; }))
 		{
-			Scored.Emplace(Also, Table ? Table->Read(Also, Now) : FCataclysmThreat());
+			Scored.Emplace(Also, Threat ? Threat->ThreatFor(Player, Driven, Also) : FCataclysmThreat());
 		}
 	}
 
@@ -2161,7 +2179,9 @@ AActor* ACataclysmEnemyController::NearestOtherWithinBasicReach(const ACataclysm
 	double NearestCm = TNumericLimits<double>::Max();
 	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(World, Driven, Driven->GetActorLocation(), Reach))
 	{
-		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other))
+		// AND A THRALL ITS OLD PACK STILL COUNTS ONE OF THEIRS IS NOT SWUNG AT BY THAT PACK (DEM-STF-U-5, 2026-12-19).
+		if (!IsValid(Other) || Other == Target || UCataclysmSkillEffects::IsDead(Other)
+			|| ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other))
 		{
 			continue;
 		}

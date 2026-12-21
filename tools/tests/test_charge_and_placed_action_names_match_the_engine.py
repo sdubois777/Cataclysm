@@ -188,6 +188,7 @@ CONSTANTS = {
     # AND THE DEATH TREES' SLICE C4c1 (2026-11-25): an enemy killed bursts for a
     # share of its maximum health, The Ferryman.
     "BurstSlainForMaximumHealthAction": "burst_slain_for_share_of_maximum_health",
+    "BurstSlainLayingBleedAndPoisonAction": "burst_slain_laying_bleed_and_poison",
     # AND THE DEATH TREES' SLICE C4c2 (2026-11-25): the wearer's Bleed left on an
     # enemy that died passed to the strongest enemy near it, Blood Debt.
     "PassBleedLeftToStrongestAction": "pass_bleed_left_to_strongest",
@@ -195,9 +196,10 @@ CONSTANTS = {
     # the seconds made a critical strike, Chain Execution.
     "CriticalNextHitAction": "next_hit_critical",
     # AND THE DEATH TREES' SLICE C6a (2026-11-25): the movement skill's cooldown
-    # cut, and the hold before decay lengthened on an evasion.
+    # cut. Its hold before decay lengthened on an evasion was removed with Keep
+    # the Count's mechanism (the Shadow tree's slice S3, 2026-12-20).
     "CooldownReduceMovementAction": "cooldown_reduce_movement",
-    "FervourHoldExtendedAction": "fervour_hold_extended",
+    "ShieldRechargeStartsAction": "shield_recharge_starts",
     # AND THE DEATH TREES' SLICE C6b4 (2026-11-25): an evasion's critical
     # strike charge doubled on a roll, Twice Answered.
     "CriticalTwiceOnEvasionAction": "next_hit_critical_twice",
@@ -205,6 +207,7 @@ CONSTANTS = {
     # Cuts' strikes on the strongest enemy near a kill.
     "StrikeStrongestNearAction": "strike_strongest_near",
     "DashToStrongestAndStrikeAction": "dash_to_strongest_and_strike",
+    "DashToStrongestStrikeIfMarkedAction": "dash_to_strongest_strike_if_marked",
     # AND THE TWO OF TRAPS LAYER 5, ruled 2026-10-22: the wearer's other traps
     # armed, or set off.
     "ArmTrapsNearbyAction": "arm_traps_nearby",
@@ -510,10 +513,11 @@ def test_the_generator_accepts_exactly_the_damage_immunity_name_the_engine_has()
 
 
 def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has() -> None:
-    """Ruled 2026-10-12. And the three lines of code the action needs are in the
-    engine as code and not only named in a comment: the item sets the flag from
-    the name, the row loop asks the flag and whether the blow was a tick, and
-    `NoteHitTaken` says whether it was for the length of its call."""
+    """Ruled 2026-10-12. And the code the action needs is in the engine as
+    code and not only named in a comment: the item sets the flag from the name,
+    the row loop asks the flag and whether the blow landed, and `NoteHitTaken`
+    returns before raising `hit_taken` for a blow that is not a hit -- a tick
+    or an aura's pulse, since 2026-12-21 -- which is how a tick moves nobody."""
     assert gen.TELEPORT_RANDOMLY_ACTION == engine_names()["TeleportRandomlyAction"]
     assert gen.TELEPORT_RANDOMLY_ACTION not in gen.POOL_ACTIONS
     source = SOURCE.read_text(encoding="utf-8")
@@ -521,9 +525,11 @@ def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has
                      if not line.lstrip().startswith(("//", "*", "/*")))
     assert re.search(
         r"if \(Action\.bTeleportRandomly\)\s*\{\s*"
-        r"if \(bLanded && !bHitBeingAnnouncedIsATick && ", code)
-    assert ("TGuardValue<bool> SaysWhetherATick(bHitBeingAnnouncedIsATick, bDamageOverTime);"
-            in code)
+        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\)", code)
+    note = code[code.index("void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor*"):]
+    assert re.search(r"if \(bNotAHit\)\s*\{\s*return;\s*\}", note)
+    assert (note.index("if (bNotAHit)")
+            < note.index('ActOnEvent(FName(TEXT("hit_taken"))'))
     item = (SOURCE.parents[1] / "Items" / "CataclysmItem.cpp").read_text(encoding="utf-8")
     assert re.search(
         r"Action\.bTeleportRandomly = Effect->Action\.Equals\(\s*"
@@ -801,6 +807,43 @@ def test_the_killing_blow_explosion_of_traps_layer_four_is_recorded_and_made_at_
     assert "Notice.KillingBlowDamage = Blow.KillingBlowDamage;" in events
 
 
+def test_relentless_bursts_on_a_bleed_or_poison_kill_and_lays_both_on_what_it_lands_on() -> None:
+    """The Shadow tree's slice S6 (2026-12-20). The generator's action and
+    condition are the engine's; the item maps the action to its flag; the event
+    loop records the share with The Ferryman's and marks that it lays the two
+    ailments; the kill mark reads the tick's ailment from the killing tags, exactly;
+    the burst lands, then lays both on each enemy it landed on; and the laying is
+    the certain roll, refused to a non-critical blow under D2-4 (J9). Read from
+    the code with comments taken out."""
+    names = engine_names()
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION == names["BurstSlainLayingBleedAndPoisonAction"]
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION in gen.SLAIN_BURST_ACTIONS
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION not in gen.POOL_ACTIONS
+    assert "killing_blow_was_bleed_or_poison" in gen.CONDITIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bBurstSlainLayingBleedAndPoison = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bBurstSlainForMaximumHealth \|\| Action\.bBurstSlainLayingBleedAndPoison\)", engine)
+    assert "bPendingSlainBurstLaysBleedAndPoison |= Action.bBurstSlainLayingBleedAndPoison;" in engine
+    assert "State.bKillingBlowWasBleedOrPoison = bActingOnAKillByBleedOrPoison;" in engine
+    assert re.search(r"return Notice\.bByDamageOverTime && Notice\.KillingTags\s*"
+                     r"&& \(\(Bleed\.IsValid\(\) && Notice\.KillingTags->HasTagExact\(Bleed\)\)\s*"
+                     r"\|\| \(Poison\.IsValid\(\) && Notice\.KillingTags->HasTagExact\(Poison\)\)\);", engine)
+    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
+    assert re.search(r"\{ TEXT\(\"killing_blow_was_bleed_or_poison\"\), ECataclysmStatCondition::KillingBlowWasBleedOrPoison \}",
+                     pipeline)
+    assert re.search(r"case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:\s*"
+                     r"return State\.bKillingBlowWasBleedOrPoison;", pipeline)
+    fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
+    assert re.search(r"bLaysBleedAndPoison \? &Struck : nullptr\);", fervour)
+    assert re.search(r"UCataclysmAilments::LayBleedAndPoisonCertainly\(Burster\.Get\(\), One\.Target\.Get\(\), "
+                     r"One\.DealtToHealth,\s*One\.Landed\);", fervour)
+    ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")
+    assert re.search(r"!CataclysmChanceRolls::HitMayInflictAilments\(Applier, false\)\s*"
+                     r"\|\| !BlowCanCarryAnAilment\(Defender, Landed\)", ailments)
+
+
 def test_the_ferrymans_burst_is_recorded_and_made_at_the_kill_by_the_same_explosion() -> None:
     """The Death trees' slice C4c1 (2026-11-25). The generator's name is the
     engine's; the item recognises the row by its constant; the event loop
@@ -820,11 +863,13 @@ def test_the_ferrymans_burst_is_recorded_and_made_at_the_kill_by_the_same_explos
     assert re.search(r"PendingSlainBurstSharePercent = FMath::Max\(PendingSlainBurstSharePercent, Action\.Percent\);",
                      engine)
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"UCataclysmFervour::BurstTheSlain\(this, Notice\.Victim, Notice\.Location, SlainMaximum,\s*"
-                     r"Acting->TakePendingSlainBurstSharePercent\(\)\);", player)
+    # SINCE THE SHADOW TREE'S SLICE S6 (2026-12-20) the share is taken with whether it lays a Bleed and a Poison.
+    assert re.search(r"const float SlainBurstShare = Acting->TakePendingSlainBurstSharePercent\(&bBurstLaysBleedAndPoison\);"
+                     r"\s*UCataclysmFervour::BurstTheSlain\(this, Notice\.Victim, Notice\.Location, SlainMaximum, "
+                     r"SlainBurstShare,\s*bBurstLaysBleedAndPoison\);", player)
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
     assert re.search(r"UCataclysmSkillEffects::ExplodeForOverkill\(Burster\.Get\(\), Body\.Get\(\), At, SlainMaximum, "
-                     r"SharePercent,\s*UCataclysmSkillEffects::SlainBurstRadiusCm\);", fervour)
+                     r"SharePercent,\s*UCataclysmSkillEffects::SlainBurstRadiusCm,", fervour)
     assert re.search(r"Events->AfterThisDeathIsHeard\(MoveTemp\(Burst\)\);", fervour)
     assert re.search(r"UCataclysmSkillEffects::ExplodeForOverkill\(Killer\.Get\(\), SlainActor\.Get\(\), At, "
                      r"Overkill,", player)
@@ -838,10 +883,14 @@ def test_passed_on_reads_the_hit_mark_and_takes_the_largest_radius_any_row_gives
     radius, and keeps the largest; and the kill site hands that radius to the
     explosion. Read from the code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
+    # AND, SINCE THE SHADOW TREE'S SLICE S6 (2026-12-20), Relentless's mark beside it.
     assert re.search(r"Acting->SetActingOnAKillByAHit\(!Notice\.bByDamageOverTime\);\s*"
-                     r"Acting->ActOnEvent\(FName\(TEXT\(\"kill\"\)\), Notice\.KillingSkillTags, SlainMaximum,\s*"
+                     r"Acting->SetActingOnAKillByBleedOrPoison\(\s*"
+                     r"UCataclysmAbilitySystemComponent::KilledByBleedOrPoison\(Notice\)\);\s*"
+                     r"Acting->ActOnEvent\(FName\(TEXT\(\"kill\"\)\), KillTags, SlainMaximum,\s*"
                      r"\s*true, Notice\.Victim\);\s*"
-                     r"Acting->SetActingOnAKillByAHit\(false\);", player)
+                     r"Acting->SetActingOnAKillByAHit\(false\);\s*"
+                     r"Acting->SetActingOnAKillByBleedOrPoison\(false\);", player)
     assert "const float OverkillRadiusCm = Acting->TakePendingOverkillExplosionRadiusCm();" in player
     assert re.search(r"Overkill,\s*OverkillShare, OverkillRadiusCm\);", player)
     engine = code_without_comments(SOURCE)
@@ -900,18 +949,20 @@ def test_every_target_question_reaches_both_lists_in_with_target_state() -> None
     assert set(re.findall(r"bWants\w+", early_return.group(1))) == declared
 
 
-def test_a_critical_strike_pays_fervour_and_a_minions_does_not() -> None:
+def test_a_critical_strike_pays_fervour_and_a_followers_under_conduit_does_too() -> None:
     """The Death trees' slice C4d1 (2026-11-25), as ruled (Q2): the Shadow's
     starting node's "2 for each critical strike you land" and Telling Blows.
-    The hit handler pays a landed critical strike of the character's own, not
-    a minion's, before the `critical_strike` rows act; the payment asks the new
-    stat against the character struck and goes through `RaisePool`. Read from
-    the code with comments taken out."""
+    The hit handler pays a landed critical strike credited to the character,
+    before the `critical_strike` rows act; the payment asks the new stat
+    against the character struck and goes through `RaisePool`. A FOLLOWER'S
+    UNDER CONDUIT PAYS IT TOO since the owner's ruling of 2026-12-20, read with
+    the tags of what its blow physically is (`EventTags`); until then a
+    minion's was left out. Read from the code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"if \(Notice\.bCritical\)\s*\{\s*if \(!Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*\{\s*"
-                     r"UCataclysmFervour::GainOnCriticalStrike\(Acting, Notice\.Target,\s*"
-                     r"Notice\.SkillTags \? \*Notice\.SkillTags : FGameplayTagContainer\(\)\);\s*\}\s*"
-                     r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\)", player)
+    assert re.search(r"if \(Notice\.bCritical\)\s*\{\s*"
+                     r"UCataclysmFervour::GainOnCriticalStrike\(Acting, Notice\.Target, "
+                     r"EventTags \? \*EventTags : FGameplayTagContainer\(\)\);\s*"
+                     r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\), EventTags,", player)
     # ONE PAYMENT, since the bundle 3 merge (obligation 5): the War line's second reader of the same stat is not called
     # from the hit handler, and its own function hands on to this one.
     assert "FCataclysmWarFervour::GainOnCriticalStrike" not in player
@@ -948,32 +999,54 @@ def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
     assert re.search(r"Acting->SetActingOnAKillByAnExecute\(Notice\.bByAnExecute\);\s*"
                      r"UCataclysmFervour::GainOnOwnKill\(Acting, Notice\.Victim\);", player)
-    assert re.search(r"Acting->SetActingOnAKillByAHit\(false\);\s*\}\s*"
+    assert re.search(r"Acting->SetActingOnAKillByBleedOrPoison\(false\);\s*\}\s*"
                      r"Acting->SetActingOnAKillByAnExecute\(false\);", player)
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::KillWasAnExecute:\s*return State\.bKillWasAnExecute;", pipeline)
 
 
-def test_relentless_is_sized_by_the_whole_hundreds_of_fervour_held() -> None:
-    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q4): whole hundreds,
-    read when the row acts. The item maps the generator's Fraction Of to the new
-    base; the event loop multiplies a row on that base by the whole hundreds of
-    Fervour counted as held, as it does the two event-amount bases; and the
-    generator keeps the base off the pool rows' list. Read from the code with
-    comments taken out."""
-    assert gen.FRACTION_OF_HUNDREDS_HELD == "for_each_hundred_class_resource_held"
-    assert gen.FRACTION_OF_HUNDREDS_HELD not in gen.FRACTION_BASES
-    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
-    assert re.search(r"Effect->FractionOf\.Equals\(TEXT\(\"for_each_hundred_class_resource_held\"\),\s*"
-                     r"ESearchCase::IgnoreCase\)\)\s*\{\s*"
-                     r"Action\.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;", item)
+def test_the_four_conditions_no_row_named_are_gone() -> None:
+    """The "every point pays" batch's section C (2026-12-21) removed four conditions no effect row named, and what only
+    they used: `seconds_after_foreign_damage` with the whole foreign-damage timer, `while_bleeding` with its reading,
+    `no_enemy_in_reach` with the walked-distances flag, and `kill_chain_within_seconds` with its reading; and the weapon
+    slots' single-type `DamageTypeOf`, which nothing in the game called after that. Neither the
+    generator nor the engine names any of them, read with comments taken out. THE CONTROL: the neighbours they sat
+    beside are still there, so a reader that found nothing would fail here rather than pass."""
+    for name in ("seconds_after_foreign_damage", "while_bleeding", "no_enemy_in_reach", "kill_chain_within_seconds"):
+        assert name not in gen.CONDITIONS, name
+        assert name not in gen.PASSIVE_REACH_NAMES, name
+    for control in ("seconds_after_block", "while_under_damage_over_time", "enemy_of_rarity_in_reach",
+                    "seconds_after_kill"):
+        assert control in gen.CONDITIONS, control
     engine = code_without_comments(SOURCE)
-    assert re.search(r"const float Times = Listed\.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld\s*"
-                     r"\? TimesSizedByFervourHeld\(\)\s*: TimesSizedByEventAmount\(Listed\.Base, EventAmount\);", engine)
-    assert re.search(r"\|\| Listed\.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld\)\s*\{\s*"
-                     r"Sized\.Emplace\(Listed\);", engine)
-    assert re.search(r"const float Held = UCataclysmStatPipeline::FervourHeldCounted\(CurrentConditions\(\)\);\s*"
-                     r"return FMath::Max\(0\.0f, FMath::FloorToFloat\(Held / 100\.0f \+ Allowance\)\);", engine)
+    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
+    header = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.h")
+    engine_header = code_without_comments(SOURCE.with_suffix(".h"))
+    vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
+    slots = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmWeaponSlotsComponent.cpp")
+    gone = ("WithinSecondsOfForeignDamage", "SecondsSinceForeignDamage", "NoteForeignDamageTaken",
+            "LastForeignDamageAtSeconds", "foreign_damage", "WhileBleeding", "bIsBleeding", "NoEnemyInReach",
+            "bHostileDistancesRead", "KillChainWithinSeconds", "State.KillChainSeconds", "CarriesDamageType")
+    for text in (engine, pipeline, header, engine_header, vitals, slots):
+        for name in gone:
+            assert name not in text, name
+    assert "WithinSecondsOfBlock" in header and "WhileUnderDamageOverTime" in pipeline
+    assert "KillChainSecondsHeld()" in engine and "DamageTypesOf" in slots
+    # AND THE SINGLE-TYPE READER OF THE WEAPON SLOTS, which no game code called once the foreign-damage stamp went.
+    assert "UCataclysmWeaponSlotsComponent::DamageTypeOf(" not in slots
+    assert "UCataclysmWeaponSlotsComponent::DamageTypesOf(" in slots
+
+
+def test_relentless_old_sizing_by_fervour_held_is_gone() -> None:
+    """Relentless's sizing by the whole hundreds of Fervour held (the Death trees' slice C4d1) was removed in the
+    Shadow tree's C++ slices (2026-12-21), when slice S6 made Relentless a burst and no row used it. Neither the
+    generator, the item nor the engine names it, read with comments taken out."""
+    assert not hasattr(gen, "FRACTION_OF_HUNDREDS_HELD")
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert "for_each_hundred_class_resource_held" not in item
+    engine = code_without_comments(SOURCE)
+    assert "ForEachHundredClassResourceHeld" not in engine
+    assert "TimesSizedByFervourHeld" not in engine
 
 
 def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_is_spent_by_it() -> None:
@@ -1019,13 +1092,14 @@ def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_i
 
 def test_patient_blade_pays_a_kill_for_a_boss_tick_once_every_its_seconds() -> None:
     """The Death trees' slice C4d2 (2026-11-25), as ruled (Q6): Fervour only,
-    one clock per character. The hit handler pays a tick of the character's own
-    damage over time, not a minion's, before ticks are dropped; the payment asks
+    one clock per character. The hit handler pays a tick of damage over time
+    credited to the character, a follower's under Conduit included since the
+    owner's ruling of 2026-12-20, before ticks are dropped; the payment asks
     the stat against the creature ticked, refuses inside the seconds, notes the
     clock and pays one own kill's Fervour, and raises no kill. Read from the
     code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"if \(Notice\.bDamageOverTime && !Notice\.bEvaded && !Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*"
+    assert re.search(r"if \(Notice\.bDamageOverTime && !Notice\.bEvaded\)\s*"
                      r"\{\s*UCataclysmFervour::PayForABossTick\(GetAbilitySystemComponent\(\), Notice\.Target\);\s*\}\s*"
                      r"if \(Notice\.bDamageOverTime \|\| Notice\.bEvaded\)", player)
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
@@ -1039,7 +1113,9 @@ def test_patient_blade_pays_a_kill_for_a_boss_tick_once_every_its_seconds() -> N
 
 def test_death_by_inches_credits_every_nth_hit_on_a_boss_as_a_kill_without_a_death() -> None:
     """The Death trees' slice C4d2 (2026-11-25), as ruled (Q7). The hit handler
-    counts each landed hit of the character's own, after the hit's rows; the
+    counts each landed hit credited to the character, a follower's under
+    Conduit included since the owner's ruling of 2026-12-20, after the hit's
+    rows; the
     count is kept per creature; at every Nth a kill is credited without a
     death, in the kill handler's order, with `kill` raised against the Boss;
     and the shares that need a body are taken and dropped. Read from the code
@@ -1051,7 +1127,6 @@ def test_death_by_inches_credits_every_nth_hit_on_a_boss_as_a_kill_without_a_dea
     # kill rows do not read the hit's figure.
     assert re.search(r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\)[^;]*;[\s\S]*?\n\t\}\s*"
                      r"Acting->SetHitBeingAnnouncedLanded\(WasHitLanded\);\s*"
-                     r"if \(!Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*\{\s*"
                      r"UCataclysmFervour::CountAHitOnABoss\(Acting, Notice\.Target\);", player)
     engine = code_without_comments(SOURCE)
     assert "return ++BossHitsCounted.FindOrAdd(Boss);" in engine
@@ -1173,28 +1248,41 @@ def test_a_stepped_action_row_is_keyed_apart_in_the_engine_and_the_generator() -
                      r'row\["MinPoints"\]\)', generator)
 
 
-def test_the_movement_cut_the_longer_hold_and_brims_condition_are_wired() -> None:
-    """The Death trees' slice C6a (2026-11-25). The generator's two new action
-    names are the engine's; the item maps the movement cut to its kind and the
-    hold to its flag; the cooldown cut takes the movement skill's cooldown tags;
-    the event loop lengthens a running hold, never past its full length; and
-    Brim's condition reads the next-hit charge. Read from the code with comments
-    taken out."""
+def test_quick_wards_recharge_is_wired() -> None:
+    """The Shadow tree's slice S3 (2026-12-20), Quick Ward's "Evading a hit
+    starts your Energy Shield recharge at once.": the generator's action name
+    is the engine's, on `dodge` only and not a pool; the item maps it to its
+    flag; and the event loop starts the wearer's recharge through the
+    character's own wait. Read from the code with comments taken out."""
+    names = engine_names()
+    assert gen.SHIELD_RECHARGE_STARTS_ACTION == names["ShieldRechargeStartsAction"]
+    assert gen.SHIELD_RECHARGE_STARTS_EVENTS == ("dodge",)
+    assert gen.SHIELD_RECHARGE_STARTS_ACTION not in gen.POOL_ACTIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bStartShieldRecharge = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bStartShieldRecharge\)\s*\{.*?Wearer->StartShieldRechargeNow\(\);", engine,
+                     re.S)
+
+
+def test_the_movement_cut_and_brims_condition_are_wired() -> None:
+    """The Death trees' slice C6a (2026-11-25). The generator's movement cut is
+    the engine's name; the item maps it to its kind; the cooldown cut takes the
+    movement skill's cooldown tags; and Brim's condition reads the next-hit
+    charge. Read from the code with comments taken out. The slice's longer hold
+    before decay, Keep the Count's, was removed under the owner's rule of
+    2026-12-20 to remove unused code: no row used it after the Shadow tree's
+    slice S3."""
     names = engine_names()
     assert "cooldown_reduce_movement" in gen.COOLDOWN_REDUCE_ACTIONS
     assert names["CooldownReduceMovementAction"] == "cooldown_reduce_movement"
-    assert gen.FERVOUR_HOLD_EXTENDED_ACTION == names["FervourHoldExtendedAction"]
-    assert gen.FERVOUR_HOLD_EXTENDED_EVENTS == ("dodge",)
-    assert gen.FERVOUR_HOLD_EXTENDED_ACTION not in gen.POOL_ACTIONS
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
     assert re.search(r"UCataclysmAbilitySystemComponent::CooldownReduceMovementAction,\s*ESearchCase::IgnoreCase\)\)\s*"
                      r"\{\s*Action\.CooldownReduce = ECataclysmCooldownReset::Movement;", item)
-    assert re.search(r"Action\.bExtendFervourHold = Effect->Action\.Equals\(\s*"
-                     r"UCataclysmAbilitySystemComponent::FervourHoldExtendedAction,", item)
     engine = code_without_comments(SOURCE)
     assert re.search(r"else if \(Action\.CooldownReduce == ECataclysmCooldownReset::Movement\)\s*\{\s*"
                      r"Reducing\.AppendTags\(CooldownTagsOfSkillsDesignedFor\(ECataclysmAbilitySlot::Movement\)\);", engine)
-    assert "ExtendKillDecayHold(Action.Percent, UCataclysmFervour::KillDecayHoldFullSeconds(this));" in engine
     assert "State.bHoldsNextHitCritical = HoldsNextHitCritical();" in engine
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::NextHitIsCritical:\s*return State\.bHoldsNextHitCritical;", pipeline)
@@ -1279,7 +1367,9 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
     row of one node on one action and event `_Row2`. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"if \(Action\.Base == ECataclysmPoolActionBase::Points\)\s*\{\s*"
-                     r"if \(Action\.Pool != ClassResourcePoolName\)\s*\{\s*return;\s*\}\s*Amount = Action\.Percent;",
+                     r"if \(Action\.Pool != ClassResourcePoolName && Action\.Pool != HealthPoolName\)"
+                     r"\s*\{\s*return;\s*\}\s*"
+                     r"Amount = Action\.Percent;",
                      engine)
     assert re.search(r"Amount = ClassResourceGainScaled\(this, Amount\);\s*\}\s*"
                      r"if \(FMath::IsNearlyZero\(Amount\)\)\s*\{\s*return;\s*\}\s*if \(Amount > 0\.0f\)\s*\{\s*"
@@ -1314,23 +1404,18 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
 def test_the_attackers_rung_and_the_enemies_near_are_filled_and_judged() -> None:
     """The Death trees' slice C6b3 (2026-11-25). Read the Blow: the creature that threw a blow puts its rung on the
     hit, and the blow context carries it. Vigil Over the Strong and Reaper's Due: the walk keeps each hostile's rung
-    beside its distance. Hunting Ground: the distances walk says it was made, and "no enemy in reach" holds only then.
-    Read from the code with comments taken out."""
+    beside its distance. (Hunting Ground's "no enemy in reach" was removed on 2026-12-21, unused; see
+    `test_the_four_conditions_no_row_named_are_gone`.) Read from the code with comments taken out."""
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bFromBoss = Striker->IsBoss\(\);\s*Hit\.AttackerRarityStep = Striker->RarityStep;", vitals)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     assert "Blow.OpponentRarityStep = Hit.AttackerRarityStep;" in calc
     engine = code_without_comments(SOURCE)
-    assert re.search(r"State\.HostileDistancesMetres\);\s*State\.bHostileDistancesRead = true;", engine)
     assert re.search(r"State\.HostileRarityRungs\.Add\(Creature \? Creature->RarityStep : -1\);", engine)
-    assert re.search(r"if \(Asked == ECataclysmStatCondition::NoEnemyInReach\)\s*\{\s*"
-                     r"Widest = FMath::Max\(Widest, Modifier\.ReachMetres\);", engine)
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::OpponentRarityAtLeast:\s*"
                      r"return State\.Blow\.OpponentRarityStep >= 0 && State\.Blow\.OpponentRarityStep >= "
                      r"FMath::RoundToInt\(Value\);", pipeline)
-    assert re.search(r"case ECataclysmStatCondition::NoEnemyInReach:\s*return ReachMetres > 0\.0f && "
-                     r"State\.bHostileDistancesRead && EnemiesInReach\(State, ReachMetres\) == 0;", pipeline)
     assert re.search(r"State\.HostileRarityDistancesMetres\[Index\] <= ReachMetres\s*"
                      r"&& State\.HostileRarityRungs\.IsValidIndex\(Index\) && State\.HostileRarityRungs\[Index\] >= Rung",
                      pipeline)
@@ -1373,8 +1458,10 @@ def test_a_doubled_evasion_and_an_unbroken_poison_are_recorded_and_read() -> Non
 def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
     """The Death trees' slice C6c (2026-11-25), as ruled. The decay floor (Miser's Grip's before issue #2951): the kill
     decay stops at a share of the full bar after reserves. Overflow: RaisePool measures what did not fit and records
-    whole Fervour of it. Soulbound's loss was retired by issue #2951, and the Masochist's gain from damage stands alone. Unbroken Chain: a passive row's stack granted on a kill lasts the
-    chain's extra seconds, and Soul Tide's condition adds them. Read from the code with comments taken out."""
+    whole Fervour of it. Soulbound's loss was retired by issue #2951, and the Masochist's gain from damage stands alone. Unbroken Chain: a marked passive row's stack granted on a kill lasts the
+    chain's extra seconds (only the rows marked in Stack Seconds From since the Soul Collector tree's slice 5,
+    2026-12-20; before it every passive row's, Trophy of the Strong's included). The kill-chain condition that also
+    added them was removed on 2026-12-21, unused. Read from the code with comments taken out."""
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
     assert re.search(r"const float Floor = Resource->MaximumClassResourceAsked\(\) \* FloorPercent / 100\.0f;\s*"
                      r"if \(Before <= Floor\)\s*\{\s*return 0\.0f;\s*\}", fervour)
@@ -1388,15 +1475,10 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
-    assert re.search(r'const float ChainSeconds = Event == FName\(TEXT\("kill"\)\)\s*'
-                     r'&& Action\.StackKey\.ToString\(\)\.StartsWith\(TEXT\("Passive_"\)\)\s*\? KillChainSecondsHeld\(\)\s*'
+    assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '
+                     r'&& KillChainStackKeys\.Contains\(Action\.StackKey\)\s*\? KillChainSecondsHeld\(\)\s*'
                      r": 0\.0f;\s*GrantOwnStack\(Action\.StackKey, Action\.StackSeconds \+ ChainSeconds, Action\.StackCap\);",
                      engine)
-    assert "State.KillChainSeconds = KillChainSecondsHeld();" in engine
-    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
-    assert re.search(r"case ECataclysmStatCondition::KillChainWithinSeconds:\s*return State\.SecondsSinceOwnKill >= 0\.0f\s*"
-                     r"&& State\.SecondsSinceOwnKill <= Value \+ FMath::Max\(0\.0f, State\.KillChainSeconds\);", pipeline)
-    assert not any(name.startswith(gen.ACTION_EVENT_PREFIX) for name in ("kill_chain_within_seconds",))
 
 
 def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body() -> None:
@@ -1419,8 +1501,14 @@ def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body()
     assert "UCataclysmDebuffs::PassBleedLeftToStrongest(Self, Dead, Action.Percent);" in engine
     debuffs = code_without_comments(SOURCE.parent / "CataclysmDebuffs.cpp")
     assert "StrongestEnemyNear(Dead, Applier, BloodDebtReachCm)" in debuffs
-    assert re.search(r"ApplyDamageOverTime\(Applier, Strongest, Left / Seconds, Seconds, BleedTag\(\),\s*"
+    # DOUBLED ON AN ENEMY THE WEARER HAS MARKED, the Shadow tree's slice S3 (2026-12-20): "doubled if that enemy is
+    # Deathmarked".
+    assert re.search(r"const float Passed = \(Wearers && Wearers->HoldsShadowMarkOn\(Strongest\)\)\s*"
+                     r"\? Left \* BloodDebtDeathmarkedMultiplier\s*: Left;", debuffs)
+    assert re.search(r"ApplyDamageOverTime\(Applier, Strongest, Passed / Seconds, Seconds, BleedTag\(\),\s*"
                      r"false\)", debuffs)
+    assert "static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;" in code_without_comments(
+        SOURCE.parent / "CataclysmDebuffs.h")
     assert re.search(r"if \(Rung > BestRung \|\| \(Rung == BestRung && Health > BestHealth\)\)", debuffs)
     header = code_without_comments(SOURCE.parent / "CataclysmDebuffs.h")
     assert "static constexpr float BloodDebtReachCm = 1000.0f;" in header
@@ -1524,9 +1612,11 @@ def test_a_used_up_traps_shot_landing_and_held_back_swing_look_for_its_wearer_by
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Destination, "
                      r"ScaledRadiusCm\(\), FreeRepeatCastBy\);", templates)
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Apex, "
-                     r"FMath::Max\(ThisUseHitsAllWithinCm, ScaledRadiusCm\(\)\),\s*FreeRepeatCastBy\)", templates)
+                     r"FMath::Max\(ThisUseHitsAllWithinCm, SwingReachCm\(\)\),\s*FreeRepeatCastBy\)", templates)
+    # The swing's reach is `SwingReachCm` since Sundering Arc's skill enchantment (WAR-GAX-H-1, 2026-12-19), which is
+    # `ScaledRadiusCm` unless the swing recalled a thrown axe.
     assert re.search(r"WearerInCone\(\s*GetWorld\(\), Self, FreeRepeatCastBy\.Get\(\), Apex, AimDirection\(\), "
-                     r"ScaledRadiusCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
+                     r"SwingReachCm\(\), ArcDegrees\(\),\s*FreeRepeatCastBy\);", templates)
     assert "WearerInSphere(World, Wearer, CastFrom, Apex, RadiusCm, UsedUpCastBy);" in blast
     minion = code_without_comments(SOURCE.parent / "CataclysmMinion.cpp")
     assert re.search(r"WearerInSphere\(\s*GetWorld\(\), Summoner\.Get\(\), this, GetActorLocation\(\),\s*"
@@ -1651,8 +1741,9 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
     assert re.search(r"TGuardValue<float> SaysHowMuchItTook\(HitBeingAnnouncedPercentOfMaxHealth, "
                      r"PercentOfMaxHealthLost\);\s*ActOnEvent\(FName\(TEXT\(\"hit_taken\"\)\), nullptr, "
                      r"FMath::Max\(0\.0f, PercentOfMaxHealthLost\), bLanded,\s*"
-                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge.
-                     r"bDamageOverTime \|\| bOwnBlow \? nullptr : Attacker\);", engine)
+                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge. A tick never reaches
+                     # this call since 2026-12-21 ("yes, ignore dot"), so only the character's own blow names nobody.
+                     r"bOwnBlow \? nullptr : Attacker\);", engine)
     assert "State.HitTakenPercentOfMaxHealth = HitBeingAnnouncedPercentOfMaxHealth;" in engine
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
     # THROUGH `IsJudgedWhereItsStackIsGranted` SINCE THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951), which asks
@@ -1761,7 +1852,35 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
     start = templates.index("void UCataclysmMovementSkill::HitTheLineOnce(")
     line = templates[start:templates.index("\n}\n", start)]
     assert "if (!AlreadyStruck.Contains(OnTheLine))" in line
-    assert "HitWhatThePathCrossed(Crossed, PercentHitScaledGivesAnAlly(TArray<AActor*>()));" in line
+    # SINCE 2026-12-19 A CALLER MAY NAME A PER CENT (Pale Vault's fissure, "100% weapon damage", DTH-SPR-M-5); with none
+    # named, the default below nought, it is the skill's own, as before.
+    assert re.search(r"HitWhatThePathCrossed\(Crossed, PercentOfWeaponDamage >= 0\.0f \? PercentOfWeaponDamage\s*"
+                     r": PercentHitScaledGivesAnAlly\(TArray<AActor\*>\(\)\)\);", line)
+
+
+def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> None:
+    """The Shadow tree's slice S5 (2026-12-20). Thousand Cuts' new action is the
+    engine's and is a strongest-near action; the item maps it to its flag; the
+    event loop strikes only an enemy the wearer has marked, and raises Blade
+    Echo's Bleed chance to at least 100 on such an enemy for the blade's hit
+    alone; and the ailments add a set chance before they apply a floor. Read
+    from the code with comments taken out."""
+    names = engine_names()
+    assert gen.DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION == names["DashToStrongestStrikeIfMarkedAction"]
+    assert gen.DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION in gen.STRONGEST_NEAR_ACTIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bDashToStrongestStrikeIfMarked = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn\(Struck\)\)\s*"
+                     r"\{\s*continue;\s*\}", engine)
+    assert re.search(r"const bool bCertainBleed = Action\.bStrikeStrongestNear && HoldsShadowMarkOn\(Struck\);\s*"
+                     r"if \(bCertainBleed\)\s*\{\s*UCataclysmAilments::SetChanceAtLeastOn\(Struck, this, "
+                     r"TEXT\(\"Bleed\"\), BladeEchoBleedChancePercent\);", engine)
+    assert re.search(r"if \(bCertainBleed\)\s*\{\s*UCataclysmAilments::ClearChanceSetBy\(this\);", engine)
+    ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")
+    assert "for (const bool bFloors : {false, true})" in ailments
+    assert "Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;" in ailments
 
 
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
@@ -1776,9 +1895,12 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert "Action.bStrikeStrongestNear = Effect->Action.Equals(" in item
     assert "Action.bDashToStrongestAndStrike = Effect->Action.Equals(" in item
     engine = code_without_comments(SOURCE)
-    assert re.search(r"if \(Action\.bDashToStrongestAndStrike\)\s*\{\s*UCataclysmMovement::PlaceBeside\(Self, Struck\);"
-                     r"\s*\}", engine)
-    assert "? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;" in engine
+    # SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): Thousand Cuts' own action moves the wearer too, and only the Lunge
+    # enchantment's dash asks for the mark first.
+    assert re.search(r"if \(Action\.bDashToStrongestAndStrike \|\| Action\.bDashToStrongestStrikeIfMarked\)\s*\{\s*"
+                     r"UCataclysmMovement::PlaceBeside\(Self, Struck\);\s*\}", engine)
+    assert re.search(r": Action\.bDashToStrongestAndStrike \? MarkedOrStrongestNear\(StrongestNearReachCm\)\s*"
+                     r": UCataclysmDebuffs::StrongestEnemyNear\(Self, Self, StrongestNearReachCm\);", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)

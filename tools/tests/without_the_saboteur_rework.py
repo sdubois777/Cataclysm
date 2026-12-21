@@ -62,10 +62,14 @@ RENAMED = {rework.OLD_LONGER: rework.NEW_LONGER}
 def docs() -> pathlib.Path:
     """A folder holding the workbook and the Saboteur's tree file, the rework taken out. Made once a run."""
     from before_heavy_no_cooldown import workbook as before_heavy
+    # FROM A COPY WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, the latest of all: it rewrote Overkill's and
+    # Chain Reaction's rows and sentences, which the War trees' data rows wrote.
+    from without_the_every_point_pays_batch import docs as without_every_point_pays
 
+    source = without_every_point_pays()
     folder = pathlib.Path(tempfile.mkdtemp(prefix="without_saboteur_rework_"))
-    shutil.copyfile(before_heavy(folder), folder / "All_Things_Cataclysm.xlsx")
-    shutil.copyfile(DOCS / rework.TREE, folder / rework.TREE)
+    shutil.copyfile(before_heavy(folder, source / "All_Things_Cataclysm.xlsx"), folder / "All_Things_Cataclysm.xlsx")
+    shutil.copyfile(source / rework.TREE, folder / rework.TREE)
     rework.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
     return folder
 
@@ -77,8 +81,10 @@ def workbook() -> pathlib.Path:
 @functools.lru_cache(maxsize=1)
 def every_tree() -> pathlib.Path:
     """A folder holding every class tree file, the Saboteur's with the rework taken out. Made once a run."""
+    from without_the_every_point_pays_batch import every_tree as without_every_point_pays
+
     folder = pathlib.Path(tempfile.mkdtemp(prefix="without_saboteur_rework_trees_"))
-    for tree in DOCS.glob("*_Class_Tree_*.json"):
+    for tree in without_every_point_pays().glob("*_Class_Tree_*.json"):
         shutil.copyfile(tree, folder / tree.name)
     shutil.copyfile(docs() / rework.TREE, folder / rework.TREE)
     return folder

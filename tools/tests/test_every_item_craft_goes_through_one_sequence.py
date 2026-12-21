@@ -162,7 +162,10 @@ def test_the_options_halve_the_residue_and_remove_only_penalty_days_each_at_its_
     assert "Out.ResidueAfter = ResidueBefore + Added * StabilizedResidueShare;" in rule, "the Stabilizer no longer halves"
     assert "Random" not in rule and "FRand" not in rule, "an option draws; Q27 makes the halving certain"
     assert "const int32 Penalty = PenaltyDaysFor(ResidueBefore);" in rule, "the Shards no longer read the penalty days"
-    assert "if (Shards * DaysPerTaintedShard > Penalty)" in rule, "more Shards than penalty days are not refused (Q24, G2)"
+    assert "if (Penalty <= 0)" in rule, "a Shard on a craft with no penalty day is not refused (Q24, G2)"
+    # SINCE 2026-12-20 a Shard removes a day of the run and never below one (the coordinating session's ruling).
+    assert "const int32 Most = FMath::Max(0, Out.Days - 1) / DaysPerTaintedShard;" in rule, (
+        "more Shards than the craft's days of the run above one are not refused")
     assert ("GoldFor(BaseGoldOf(ReduceResidueGainOperationRow, BaseGoldFor(0)), ResidueBefore, DifficultyTier);" in rule
             and "GoldFor(BaseGoldOf(AccelerateCraftOperationRow, BaseGoldFor(0)), ResidueBefore, DifficultyTier) * Shards;"
             in rule), "an option no longer charges its row's Base Gold through GoldFor, the Shards once per shard (G1)"

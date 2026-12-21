@@ -6,6 +6,7 @@
 
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Data/CataclysmDataRows.h"
 #include "DayClock/CataclysmDayClock.h"
 #include "Dom/JsonObject.h"
 #include "Dom/JsonValue.h"
@@ -390,8 +391,8 @@ bool FCataclysmEmpireTreeOwnRespecTest::RunTest(const FString&)
  * point spent on a run-time node became a floor point without the player choosing it; the owner's account held 22
  * points in the two old keys. The coordinating session ruled that day that such points are returned rather than lost
  * or moved, and `docs/DECISIONS.md` has the entry. CONTROLS: an allocation whose every node
- * is in the table returns nothing and keeps both nodes, and with no table nothing is returned or forgotten. Prints
- * "RETIRED".
+ * is in the table returns nothing and keeps both nodes, and with no table, or an empire node table with no rows,
+ * nothing is returned or forgotten. Prints "RETIRED".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEmpireTreeRetiredNodesTest,
 	"Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree",
@@ -432,10 +433,20 @@ bool FCataclysmEmpireTreeRetiredNodesTest::RunTest(const FString&)
 	double NoTableBank = 0.0;
 	const int32 NoTableReturned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(nullptr, NoTable, NoTableBank);
 
+	// AN EMPTY EMPIRE NODE TABLE, as an asset that failed to read its rows would load: it must refund nothing either
+	// (the "every point pays" batch's section D, 2026-12-21).
+	UDataTable* Empty = NewObject<UDataTable>();
+	Empty->RowStruct = FCataclysmEmpireTreeNodeRow::StaticStruct();
+	FCataclysmPassiveAllocation EmptyTable;
+	EmptyTable.Add(StructuralIntegrity, 3);
+	EmptyTable.Add(RetiredOverclock, 20);
+	double EmptyBank = 1.5;
+	const int32 EmptyReturned = UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(Empty, EmptyTable, EmptyBank);
+
 	AddInfo(FString::Printf(TEXT("RETIRED: returned %d, bank %g, left %s; control returned %d, bank %g, left %s; no table "
-								 "returned %d, left %s"),
+								 "returned %d, left %s; empty table returned %d, bank %g, left %s"),
 							Returned, Bank, *Describe(Tree), LiveReturned, LiveBank, *Describe(Live), NoTableReturned,
-							*Describe(NoTable)));
+							*Describe(NoTable), EmptyReturned, EmptyBank, *Describe(EmptyTable)));
 	TestEqual(TEXT("the 22 points of the two retired nodes come back"), Returned, 22);
 	TestTrue(TEXT("into the bank, free: 1.5 + 22"), Bank == 23.5);
 	TestEqual(TEXT("the retired nodes leave the allocation"),
@@ -448,6 +459,9 @@ bool FCataclysmEmpireTreeRetiredNodesTest::RunTest(const FString&)
 	TestEqual(TEXT("and all 4 points"), Live.Total(), 4);
 	TestEqual(TEXT("with no table, nothing is returned"), NoTableReturned, 0);
 	TestEqual(TEXT("and nothing is forgotten"), NoTable.PointsIn(RetiredOverclock), 20);
+	TestEqual(TEXT("with an empty empire node table, nothing is returned"), EmptyReturned, 0);
+	TestTrue(TEXT("the bank is unchanged"), EmptyBank == 1.5);
+	TestEqual(TEXT("and the whole allocation is kept"), EmptyTable.Total(), 23);
 	return true;
 }
 

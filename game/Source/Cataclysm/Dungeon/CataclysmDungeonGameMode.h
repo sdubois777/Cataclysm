@@ -1664,8 +1664,9 @@ public:
 	 * ONLY THE RUNG WHEN THE SCORE CANNOT BUILD THE CREATURE -- a table missing, or a creature with no archetype row,
 	 * which is a floor source or a test's plain creature -- which is what every one of these raises did before.
 	 *
-	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. The two rules that raise a creature during a fight put each
-	 * pool's share back afterwards, as the owner ruled the same day: a creature at 40% health stays at 40%.
+	 * IT REFILLS BOTH POOLS, as `SetRarityStep` does. A raise that can happen during a fight goes through
+	 * `RaiseKeepingWhatTheFloorSet`, which puts each pool's share back afterwards, as the owner ruled the same day: a
+	 * creature at 40% health stays at 40%.
 	 */
 	void RaiseAtItsNewRungsStrength(ACataclysmEnemyCharacter* Creature, int32 Rung) const;
 
@@ -1682,6 +1683,26 @@ public:
 	 * not raised gains nothing.
 	 */
 	void DrawABearersNewModifiers(ACataclysmEnemyCharacter* Bearer) const;
+
+	/** The seed `DrawABearersNewModifiers` draws a bearer's modifiers from: see there. Nought for one not on the floor's list. */
+	int32 ABearersModifierSeed(const ACataclysmEnemyCharacter* Bearer) const;
+
+	/**
+	 * A creature raised to `Rung` during play, keeping what the floor had set on it. The three rules that can raise a
+	 * creature during a fight call this: Volatile Evolution, Blood-Forged Champions and the Plaguebearer (a wave that
+	 * finishes arriving chooses it then). In order: read its share of health and of energy shield;
+	 * `RaiseAtItsNewRungsStrength`; `DrawModifiersForRarity(ModifierSeed)`; `PutTheHealthSharesBack`; put both shares
+	 * back on the new maximums; then the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest figures, which the raise
+	 * wrote over. ONE PLACE, so the three cannot drift apart: until 2026-12-19 the Plaguebearer did only the raise and the
+	 * draw, and refilled a hurt Common it raised (the owner's ruling of 2026-12-17: a creature at 40% stays at 40%).
+	 *
+	 * @param ModifierSeed     nought to draw from the creature's identity and the clock; a bearer passes
+	 *                         `ABearersModifierSeed`.
+	 * @param HealthShareKept  when set, the share of health it had and kept, one when it had no ability system.
+	 * @param ShieldShareKept  the same for energy shield.
+	 */
+	void RaiseKeepingWhatTheFloorSet(ACataclysmEnemyCharacter* Creature, int32 Rung, int32 ModifierSeed,
+									 float* HealthShareKept = nullptr, float* ShieldShareKept = nullptr);
 
 	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
@@ -3108,7 +3129,8 @@ public:
 
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
-	 * contributions: 1.75 at tier 1 and five from tier 2. Every arena of all three Cataclysms, at both rungs.
+	 * contributions: 1.75 at tier 1, 1.89 at tier 2 and five from tier 3. Every arena of all three Cataclysms, at both
+	 * rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3119,12 +3141,21 @@ public:
 	 * The figure is the analysis's: that character landed 420 a second over the whole fight, so about 75,100 health
 	 * takes about 3 minutes. `docs/DECISIONS.md`, 2026-12-18.
 	 *
+	 * 1.89 AT TIER 2 SINCE 2026-12-19, with tier 2's damage scale (`UCataclysmEnemyScore::DamageScale`): the
+	 * coordinating session ruled that tier 2's arena boss holds tier 1's ratio to the tier's own Common Imp on the boss
+	 * floor, and 1.89 is that ratio's figure. Three significant figures. `docs/DECISIONS.md`, 2026-12-19.
+	 *
+	 * 1.89 IS HELD, NOT FITTED, under the end-of-tier rule written above the damage table: the coordinating session
+	 * ruled on 2026-12-19 that the boss's health stays where it was, because that rule's health figure rests on the
+	 * model's weakest part, the player's damage growth across a tier. In the model the tier 2 fight then runs about 1.9
+	 * times as long as tier 1's. `docs/DECISIONS.md`, 2026-12-19, "Tier 2's Cataclysm boss hits harder".
+	 *
 	 * Written by `GiveTheArenaBossItsContributions`, never on a restored boss, whose saved health already holds it.
 	 */
-	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+	static constexpr float CataclysmArenaBossHealthMultiplierByTier[8] = { 1.75f, 1.89f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
 
 	/**
-	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, nothing from tier 2. Every arena of
+	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, nothing from tier 3. Every arena of
 	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
@@ -3135,10 +3166,25 @@ public:
 	 * that run's x1.02 contributions. 0.85 x 708 / 0.915 / 30 / 415 = 0.0528, rounded to 0.053: a critical 1200% blow then
 	 * lands about 85% of the pool and a normal one about 34%.
 	 *
+	 * 0.0946 AT TIER 2 SINCE 2026-12-19, by the END-OF-TIER RULE: the tier N boss is as dangerous to the character that
+	 * has finished tier N as tier 1's boss is to the character that has finished tier 1. The measure is its biggest
+	 * critical blow (1200% at the Gatekeeper's 250% critical) as a share of that character's pool, each character wearing
+	 * its tier's dropped gear: tier 1's boss at level 18 lands 0.821, and 0.10005 gave tier 2's boss the same at level 31
+	 * on the flat tier 2 damage scale of 0.0208, a plain hit of about 30.4, 1.44 times tier 1's 21.05. The project owner,
+	 * 2026-12-19: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be gearing up through the
+	 * tier." The figure is set by that plain hit: tier 2's Pillar scale is 0.0220 since tier 2 rose by ring later that
+	 * day, so 0.10005 x 0.0208 / 0.0220 = 0.0946 keeps it. It was 0.0699 earlier the same day, tier 1's ratio to the
+	 * tier's own Common Imp, which gave the boss tier 2's opening cut. Three significant figures.
+	 *
+	 * 0.00807 AT TIER 2 SINCE 2026-12-20, by the same plain hit: the Pillar's tier 2 scale rose from 0.0220 to 0.258 when
+	 * the owner chose "Flat 11.7x now" for tier 2's ordinary enemies, and the coordinating session ruled that the arena
+	 * boss's plain hit stays where it shipped. 0.0946 x 0.0220 = 0.0020812 and 0.00807 x 0.258 = 0.0020821, 1.0004 of it.
+	 * The fit's 0.0076 was offered first and left it 0.942 of the shipped hit, which the ruling did not accept.
+	 *
 	 * Written by `GiveTheArenaBossItsContributions` with the contributions' damage, never on a restored boss, whose saved
 	 * attack damage already holds it.
 	 */
-	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
+	static constexpr float CataclysmArenaBossDamageMultiplierByTier[8] = { 0.053f, 0.00807f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f };
 
 	/** The tables' figures at this tier, held to tiers 1 to 8. */
 	static float CataclysmArenaBossHealthMultiplier(int32 Tier);
@@ -3951,6 +3997,50 @@ public:
 	int32 BloodPriceStacksHeld() const { return BloodPriceStacks; }
 
 	/**
+	 * Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While at maximum
+	 * fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum
+	 * health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. Asked by
+	 * `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero` for a player whose health has reached nought, after every
+	 * lethal save has had its turn, a hit and a tick alike. Answers whether the player was revived; false leaves the
+	 * death to go on.
+	 *
+	 * REVIVES WHEN the player holds `UCataclysmAbilitySystemComponent::PhylacteryStat`, its bar is full
+	 * (`FervourBarIsFull`, the reserve counted as that test counts it), and no revival has been spent in this dungeon.
+	 * THEN, in order: health is set to 1 so nothing below reads a death; the stat's figure is kept as the dungeon's
+	 * `PhylacteryMaximumsLessPercent` and the floor's effects are written again, which takes it off the three maxima;
+	 * health, energy shield and mana are filled to their new maxima (ruled 2026-12-20); and the player is moved by
+	 * `MovePhylacteryRevived`. NO FERVOUR IS SPENT: the sentence states no cost. The game mode is the dungeon, so a
+	 * level with another game mode never asks this (ruled 2026-12-20: nothing outside a dungeon). Leaving the dungeon
+	 * clears the figure, and with it the spent revival; a save keeps both.
+	 */
+	bool RevivePlayerThroughPhylactery(class ACataclysmPlayerCharacter* Player);
+
+	/** Phylactery's percent off the three maxima in this dungeon, nought before its revival. For tests and the panel. */
+	float PhylacteryMaximumsLessPercentNow() const { return PhylacteryMaximumsLessPercent; }
+
+	/** How far Phylactery moves the player it revives, in metres: "revived 6 meters in a random direction". */
+	static constexpr float PhylacteryMoveMetres = 6.0f;
+
+	/** How many directions, evenly spaced from a random first one, Phylactery tries for a point exactly that far. */
+	static constexpr int32 PhylacteryMoveDirections = 8;
+
+	/** How far from the exact point a navigation point may lie and still count as exactly that far, in centimetres. */
+	static constexpr float PhylacteryMoveExactToleranceCm = 50.0f;
+
+	/**
+	 * Move a player Phylactery revived (ruled 2026-12-20): to a reachable point exactly `PhylacteryMoveMetres` away,
+	 * trying `PhylacteryMoveDirections` directions evenly spaced from a random first one; failing every one, to the
+	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
+	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
+	 * the character's collision, and refused if that pushed it past the metres by more than
+	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
+	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
+	 * same.
+	 * Answers whether the player moved.
+	 */
+	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
+
+	/**
 	 * Where a rule standing an altar at the floor's exit puts it: THE EXIT CELL FOR THE FIRST, and for each after it the
 	 * next walkable cell beside the exit, so two altars never share a cell. The first is the earliest in a fixed order
 	 * of such rows the floor carries: Blood Altar, then Forced Tithes, then Pact of Temptation, then Sanctioned
@@ -4407,6 +4497,32 @@ public:
 	 * on, so the time Trial of Endurance allows can be tuned from play. Issues #1820 and #41.
 	 */
 	float FloorClearedAfterSeconds() const { return FloorClearedSeconds; }
+
+	/**
+	 * THE COMBAT SUMMARY'S COUNTS, noted through `CataclysmCombatSummary` and written as one line a floor or wave
+	 * when it is first found cleared, then put back to nothing; put back as well when a floor or wave is placed.
+	 *
+	 * COMBAT SECONDS ARE A JUDGEMENT, this session's of 2026-12-20, accepted by the coordinating session as one: every
+	 * blow the player or its minions dealt a creature, and every creature's blow on the player, is a moment of combat;
+	 * the seconds add each gap between two moments and the gap from the last to the clear, EACH CAPPED AT
+	 * `CombatSummaryGapSeconds`. They are read on the floor's own clock, `FloorSecondsSincePlaced`, which moves a beat at
+	 * a time, so a gap is measured to the beat.
+	 */
+	static constexpr float CombatSummaryGapSeconds = 2.0f;
+	void NoteCombatBlow(bool bByMinion, float Landed, float ToHealth);
+	void NoteCombatMoment();
+	void NoteCreatureHealthLost(float Lost);
+	/** The line, from its figures and `Ending` (`CombatSummaryEnding`); separate so a test can read the words. */
+	static FString CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
+									 double LandedByPlayer, double LandedByMinions, double BlowsToHealth,
+									 double HealthLost, const FString& Ending);
+
+	/**
+	 * What the line ends with: nothing for a floor cleared; " (a Horde wave, N left standing)" for a wave cleared or
+	 * handed over, N being how many of it stood (the hand-over threshold's count, or 0); " (left with N creatures
+	 * alive)" for a floor ended before it was cleared, and " (a Horde wave, left with N creatures alive)" for a wave.
+	 */
+	static FString CombatSummaryEnding(bool bWave, bool bCleared, int32 Alive);
 
 	/** Trial of Endurance, for the panel and tests: its clock, and whether it was cleared in time or ran out. */
 	float TrialOfEnduranceSecondsSoFar() const { return TrialSeconds; }
@@ -5364,6 +5480,34 @@ private:
 	 * is found cleared. Issues #1820 and #41.
 	 */
 	void NoteTheFloorsClearTime();
+
+	/**
+	 * THE FLOOR OR WAVE IS CLEARED, ONCE: its clear time, the player's count of floors cleared this run, the "Floor N
+	 * cleared" line and the COMBAT SUMMARY. Called by `NoteTheFloorsClearTime` the first time none of a floor's own
+	 * creatures is alive, with `LeftStanding` 0, AND BY `BringTheNextWaveIn` as a Horde wave hands over at its
+	 * threshold, with the wave's creatures still alive. Until 2026-12-20 only the first call existed, and a Horde wave,
+	 * which hands over at a tenth still alive (`ShouldTheNextWaveArrive`), was never cleared: no summary, and no floor
+	 * counted for "for every dungeon floor cleared this run" except the dungeon's last wave. The coordinating session
+	 * ruled that a wave thinned to its threshold counts as a floor cleared. A floor already cleared is not cleared again.
+	 */
+	void NoteTheFloorOrWaveCleared(int32 LeftStanding);
+
+	/**
+	 * THE FLOOR OR WAVE IS ENDING, CLEARED OR NOT: writes its COMBAT SUMMARY if nothing has, ending "(left with N
+	 * creatures alive)", and counts NO floor cleared. Called first thing in `GoToFloor` (the stairs, a wave walking in,
+	 * the dark floor left), in `LeaveEmpireDungeon` (the dungeon finished, or left for a death) and in
+	 * `ReturnToTheCapital`. The coordinating session's ruling of 2026-12-20: the owner takes the stairs with creatures
+	 * still alive, so a summary written only at a clear measured almost nothing of real play (dungeon 165, a Siege
+	 * Quest: floors 1 to 7 logged no summary). The summary is written once a floor, at the first of its clear, its wave's
+	 * hand-over or its end; the clear's own bookkeeping stays with a real clear or a hand-over.
+	 */
+	void NoteTheFloorLeft();
+
+	/** Writes the floor's COMBAT SUMMARY with `Ending` after it, once a floor; see `bCombatSummaryWritten`. */
+	void WriteTheCombatSummary(const FString& Ending);
+
+	/** Whether this floor's or wave's COMBAT SUMMARY is written. False again when a floor or wave begins. */
+	bool bCombatSummaryWritten = false;
 
 	/**
 	 * Trial of Endurance, on the beat: its clock until the floor is cleared or it runs out, and once run
@@ -7421,6 +7565,15 @@ private:
 	float FloorSecondsSincePlaced = 0.0f;
 	float FloorClearedSeconds = -1.0f;
 
+	/** The combat summary's counts this floor or wave: see `CombatSummaryGapSeconds`. -1 for no moment yet. */
+	double CombatLandedByPlayer = 0.0;
+	double CombatLandedByMinions = 0.0;
+	double CombatBlowsToHealth = 0.0;
+	double CombatHealthLost = 0.0;
+	float CombatSeconds = 0.0f;
+	float LastCombatMoment = -1.0f;
+	void ForgetTheCombatSummary();
+
 	/**
 	 * What the rules have written on one creature's all-resistance: its own base, what was last written in its
 	 * place, and each rule's points and multiplier under the rule's own key. See `SetRuleResistance`.
@@ -7580,6 +7733,13 @@ private:
 	 * carries the bleed keyword, and what the panel last showed. The dungeon's, cleared on leaving it. Issues #1820, #41.
 	 */
 	int32 BloodPriceStacks = 0;
+
+	/**
+	 * Phylactery: the percent off the player's three maxima since its revival in this dungeon, nought before it; above
+	 * nought also means the dungeon's one revival is spent. Kept from the stat at the revival. The dungeon's, cleared on
+	 * leaving it, and saved with the walk.
+	 */
+	float PhylacteryMaximumsLessPercent = 0.0f;
 	float BloodPriceSecondsSinceBleed = 0.0f;
 	bool bBloodPriceTagged = false;
 	int32 BloodPricePanelStacks = -1;

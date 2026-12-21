@@ -327,11 +327,11 @@ bool FCataclysmMinionLossAvengingDeadTest::RunTest(const FString&)
 	PerStack.StackKey = Key;
 	Summoner.Lines({{TEXT("minion_attack_speed"), PerStack}});
 
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 4.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 4.0f);
 	const int32 AfterFour = Summoner.AbilitySystem->OwnStacksHeld(Key);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/true, 6.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/true, 6.0f);
 	const int32 AfterTick = Summoner.AbilitySystem->OwnStacksHeld(Key);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 6.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 6.0f);
 	const int32 AfterSix = Summoner.AbilitySystem->OwnStacksHeld(Key);
 	const float Increases =
 		Summoner.AbilitySystem->IncreasesForStat(FName(TEXT("minion_attack_speed")), FGameplayTagContainer());
@@ -378,10 +378,10 @@ bool FCataclysmMinionLossHitTakenRowTest::RunTest(const FString&)
 	Drawback.TriggerKey = FName(TEXT("Negative_drawback:hit_taken"));
 	Summoner.AbilitySystem->SetPoolActions({Drawback});
 
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 1.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 1.0f);
 	const float AfterSmall = Summoner.Health();
 	Summoner.SetHealthShare(1.0f);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 50.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 50.0f);
 	const float AfterLarge = Summoner.Health();
 
 	AddInfo(FString::Printf(TEXT("HIT TAKEN DRAWBACK: %.1f after a 1%% hit, %.1f after a 50%% hit"), AfterSmall,
@@ -644,7 +644,8 @@ bool FCataclysmMinionLossRealRowsTest::RunTest(const FString&)
 		{TEXT("Necromancer_keystone_gr_kB"), 0, TEXT("health"), 1.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_basic_gr_stem2"), 0, TEXT("minion_attack_speed"), 3.0f, TEXT("hit_took_at_least_percent_of_max_health"), 5.0f},
 		{TEXT("Necromancer_basic_gr_stem1"), 0, TEXT("minion_damage"), 2.0f, TEXT("minion_within_metres_of_you"), 10.0f},
-		{TEXT("Necromancer_basic_gr_b0"), 0, TEXT("minion_damage_leeched_to_you_percent"), 1.0f, TEXT(""), 0.0f},
+		// 0.125% a point since the "every point pays" batch (2026-12-20); it was 1% at 8 points only.
+		{TEXT("Necromancer_basic_gr_b0"), 0, TEXT("minion_damage_leeched_to_you_percent"), 0.125f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_capstone_200"), 2, TEXT("minion_cannot_die_above_health_percent"), 50.0f, TEXT(""), 0.0f},
 		{TEXT("Necromancer_capstone_100"), 3, TEXT("minion_health_percent_of_yours_per_other_minion"), 5.0f, TEXT(""), 0.0f},
 	};

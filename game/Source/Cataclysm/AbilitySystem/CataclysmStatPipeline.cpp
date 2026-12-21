@@ -76,7 +76,6 @@ namespace
 		{ TEXT("health_above"),                 ECataclysmStatCondition::HealthAbovePercent },
 		{ TEXT("health_at_or_above"),           ECataclysmStatCondition::HealthAtOrAbovePercent },
 		{ TEXT("seconds_after_health_cost"),    ECataclysmStatCondition::WithinSecondsOfHealthCost },
-		{ TEXT("seconds_after_foreign_damage"), ECataclysmStatCondition::WithinSecondsOfForeignDamage },
 		{ TEXT("seconds_after_charge_skill"),   ECataclysmStatCondition::WithinSecondsOfChargeSkill },
 		{ TEXT("seconds_after_basic_attack"),   ECataclysmStatCondition::WithinSecondsOfBasicAttack },
 		{ TEXT("seconds_after_block"),          ECataclysmStatCondition::WithinSecondsOfBlock },
@@ -101,7 +100,6 @@ namespace
 		{ TEXT("wielding_two_handed_weapon"),   ECataclysmStatCondition::WieldingTwoHandedWeapon },
 		{ TEXT("target_damaged_by_you_within_seconds"), ECataclysmStatCondition::TargetDamagedByYouWithinSeconds },
 		{ TEXT("skill_health_cost_above"),      ECataclysmStatCondition::SkillHealthCostAbovePercent },
-		{ TEXT("while_bleeding"),               ECataclysmStatCondition::WhileBleeding },
 		{ TEXT("class_resource_at_maximum"),    ECataclysmStatCondition::ClassResourceAtMaximum },
 		{ TEXT("hit_is_melee_attack"),          ECataclysmStatCondition::HitIsMeleeAttack },
 		{ TEXT("hit_is_ranged_attack"),         ECataclysmStatCondition::HitIsRangedAttack },
@@ -159,8 +157,10 @@ namespace
 		{ TEXT("seconds_after_fervour_spent"),  ECataclysmStatCondition::WithinSecondsOfFervourSpent },
 		{ TEXT("fervour_threshold_reached"),    ECataclysmStatCondition::FervourThresholdReached },
 		{ TEXT("class_resource_points_below"),  ECataclysmStatCondition::ClassResourcePointsBelow },
+		{ TEXT("class_resource_points_above"),  ECataclysmStatCondition::ClassResourcePointsAbove },
 		{ TEXT("target_carries_your_poison_or_bleed"), ECataclysmStatCondition::TargetCarriesYourPoisonOrBleed },
 		{ TEXT("killing_blow_was_a_hit"), ECataclysmStatCondition::KillingBlowWasAHit },
+		{ TEXT("killing_blow_was_bleed_or_poison"), ECataclysmStatCondition::KillingBlowWasBleedOrPoison },
 		{ TEXT("target_near_your_kill_within_seconds"), ECataclysmStatCondition::TargetNearYourKillWithinSeconds },
 		{ TEXT("kill_was_an_execute"), ECataclysmStatCondition::KillWasAnExecute },
 		{ TEXT("wearing_enemy_modifier"), ECataclysmStatCondition::WearingEnemyModifier },
@@ -174,8 +174,6 @@ namespace
 		  ECataclysmStatCondition::TargetStruckByYourMovementSkillWithinSeconds },
 		{ TEXT("opponent_rarity_at_least"), ECataclysmStatCondition::OpponentRarityAtLeast },
 		{ TEXT("enemy_of_rarity_in_reach"), ECataclysmStatCondition::EnemyOfRarityInReach },
-		{ TEXT("no_enemy_in_reach"), ECataclysmStatCondition::NoEnemyInReach },
-		{ TEXT("kill_chain_within_seconds"), ECataclysmStatCondition::KillChainWithinSeconds },
 		{ TEXT("minions_in_reach_at_least"), ECataclysmStatCondition::MinionsInReachAtLeast },
 		{ TEXT("target_carries_necrosis"), ECataclysmStatCondition::TargetCarriesNecrosis },
 		{ TEXT("seconds_after_minion_death"), ECataclysmStatCondition::WithinSecondsOfMinionDeath },
@@ -241,6 +239,7 @@ namespace
 		{ TEXT("class_resource_above_half"), ECataclysmStatScale::PerPointOfClassResourceAboveHalf },
 		{ TEXT("evasion"), ECataclysmStatScale::PerPercentOfEvasion },
 		{ TEXT("evasion_before_removal"), ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval },
+		{ TEXT("energy_shield_before_removal"), ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval },
 		{ TEXT("trap_kinds_active"), ECataclysmStatScale::PerTrapKindActive },
 		{ TEXT("player_seconds_stationary"), ECataclysmStatScale::PerSecondPlayerStationary },
 		{ TEXT("gadget_empowered_fervour"), ECataclysmStatScale::PerFervourGadgetEmpowered },
@@ -425,7 +424,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 {
 	switch (Condition)
 	{
-	case ECataclysmStatCondition::WhileBleeding:
 	case ECataclysmStatCondition::ClassResourceAtMaximum:
 	case ECataclysmStatCondition::EnergyShieldAtMaximum:
 	case ECataclysmStatCondition::HitIsMeleeAttack:
@@ -463,12 +461,12 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::TargetCarriesYourCurse:
 	case ECataclysmStatCondition::TargetCarriesYourPoisonOrBleed:
 	case ECataclysmStatCondition::KillingBlowWasAHit:
+	case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:
 	case ECataclysmStatCondition::KillWasAnExecute:
 	case ECataclysmStatCondition::NextHitIsCritical:
 	case ECataclysmStatCondition::TargetStruckFromBehind:
 	case ECataclysmStatCondition::TargetAtFullHealth:
 	case ECataclysmStatCondition::TargetCarriesYourPoison:
-	case ECataclysmStatCondition::NoEnemyInReach:
 	case ECataclysmStatCondition::TargetCarriesNecrosis:
 	case ECataclysmStatCondition::TargetMarkedByYou:
 	case ECataclysmStatCondition::TargetHasThreatAgainstYou:
@@ -492,7 +490,7 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-four says
+		// nothing for a number to be compared against. Each of the sixty-three says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -584,6 +582,7 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::ClassResourceAbovePercent:
 	case C::ClassResourcePointsAtLeast:
 	case C::ClassResourcePointsBelow:
+	case C::ClassResourcePointsAbove:
 	// AND ITS COMPLEMENT, the Saboteur's rows of 2026-11-25.
 	case C::ClassResourceAtOrBelowPercent:
 		return EOn::ClassResource;
@@ -629,10 +628,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 		return EOn::Time;
 
 	// EVERY WINDOW AFTER AN EVENT, and the three that measure how long
-	// something has or has not happened. Bleeding is here too: it ends when
-	// the ailment wears off, and nothing is written to the character then.
+	// something has or has not happened.
 	case C::WithinSecondsOfHealthCost:
-	case C::WithinSecondsOfForeignDamage:
 	case C::WithinSecondsOfChargeSkill:
 	case C::WithinSecondsOfBasicAttack:
 	case C::WithinSecondsOfBlock:
@@ -659,10 +656,9 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::GadgetFellBelowQuarterWithinSeconds:
 	case C::NotAttackedForSeconds:
 	case C::MovedWithinSeconds:
-	case C::WhileBleeding:
 	case C::InCombat:
 	case C::OutOfCombat:
-	// AND THE TWO OF 2026-10-07. Any damage over time ends as bleeding does,
+	// AND THE TWO OF 2026-10-07. Any damage over time ends when it wears off,
 	// with nothing written to the character; a combat's length is a clock.
 	case C::WhileUnderDamageOverTime:
 	case C::InCombatForSeconds:
@@ -673,7 +669,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// AND THE WINDOW AFTER A KILL, the Death trees of 2026-11-24: it opens at a kill and closes when its seconds run
 	// out, which nothing announces.
 	case C::WithinSecondsOfKill:
-	case C::KillChainWithinSeconds:
 	case C::WithinSecondsOfFervourSpent:
 	// AND A WORN ENEMY MODIFIER, the Death trees' slice C4d3 (2026-11-25): it runs out after its seconds with nothing
 	// announcing it, as the kill's clock does.
@@ -698,7 +693,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 
 	case C::EnemiesInReachAtLeast:
 	case C::EnemyOfRarityInReach:
-	case C::NoEnemyInReach:
 	case C::MinionsInReachAtLeast:
 		return EOn::Surroundings;
 
@@ -794,6 +788,11 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// WHETHER THE KILL BEING ACTED ON WAS MADE BY A HIT, the Death trees' slice C4c1 (2026-11-25): a fact of the kill in
 	// hand, set only while the player's kill handler acts on it.
 	case C::KillingBlowWasAHit:
+		return EOn::TheBlowOrSkill;
+
+	// AND WHETHER IT WAS MADE BY A TICK OF A BLEED OR A POISON, the Shadow tree's slice S6 (2026-12-20), as the one
+	// above.
+	case C::KillingBlowWasBleedOrPoison:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE KILL BEING ACTED ON WAS AN EXECUTE, the Death trees' slice C4d1 (2026-11-25): a fact of the kill in
@@ -920,15 +919,8 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return State.SecondsSinceHealthCost >= 0.0f
 			&& State.SecondsSinceHealthCost <= Value;
 
-	case ECataclysmStatCondition::WithinSecondsOfForeignDamage:
-		// THE SAME TWO RULES AS THE WINDOW ABOVE: a negative reading means
-		// never or not known, and the window includes its last instant.
-		// Issue #975.
-		return State.SecondsSinceForeignDamage >= 0.0f
-			&& State.SecondsSinceForeignDamage <= Value;
-
 	case ECataclysmStatCondition::WithinSecondsOfChargeSkill:
-		// THE SAME TWO RULES AS THE TWO WINDOWS ABOVE: a negative reading means
+		// THE SAME TWO RULES AS THE WINDOW ABOVE: a negative reading means
 		// never or not known, and the window includes its last instant.
 		// Issue #1826.
 		return State.SecondsSinceChargeSkill >= 0.0f
@@ -1029,31 +1021,26 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return State.SkillHealthCostPercent >= 0.0f
 			&& State.SkillHealthCostPercent > Value;
 
-	case ECataclysmStatCondition::WhileBleeding:
-		// NO THRESHOLD, SO `Value` IS NOT READ. Issue #962. The other four
-		// predicates compare a reading against a number; this one asks whether
-		// the character is carrying a kind of effect, and the kind is the
+	case ECataclysmStatCondition::WhileUnderDamageOverTime:
+		// NO THRESHOLD, SO `Value` IS NOT READ. Ruled 2026-10-07. This asks
+		// whether the character is carrying a kind of effect, and the kind is the
 		// enumerator. `tools/generate_datatables.py` refuses to write a value on
 		// a row carrying this, so ignoring it here cannot hide one.
 		//
 		// NOTHING TO REFUSE AS UNKNOWN, WHICH IS WHY THERE IS NO NEGATIVE GUARD.
-		// A caller with no character in hand is not bleeding and neither is an
-		// unhurt character, and a bonus that applies while bleeding is correctly
-		// withheld from both. The readings above need the distinction because a
-		// health percentage of zero is a corpse and an unknown one is the
-		// character sheet; there is no such pair here.
-		return State.bIsBleeding;
-
-	case ECataclysmStatCondition::WhileUnderDamageOverTime:
-		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown,
-		// both for the reasons the case above gives. Ruled 2026-10-07. The field
-		// is the parent of the tag the case above asks for, read on the character
-		// itself; `TargetCarriesADot` below asks the same of the character struck.
+		// A caller with no character in hand is not under damage over time and
+		// neither is an unhurt character, and a bonus that applies while under
+		// one is correctly withheld from both. The readings above need the
+		// distinction because a health percentage of zero is a corpse and an
+		// unknown one is the character sheet; there is no such pair here.
+		//
+		// Read on the character itself; `TargetCarriesADot` below asks the same
+		// of the character struck.
 		return State.bIsUnderDamageOverTime;
 
 	case ECataclysmStatCondition::WhileChannelling:
 		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown,
-		// for the reasons `WhileBleeding` gives above. Ruled 2026-10-08. The
+		// for the reasons `WhileUnderDamageOverTime` gives above. Ruled 2026-10-08. The
 		// field is written in one place, `CurrentConditions`, from the count of
 		// channelled skills the character's ability system keeps.
 		return State.bIsChannelling;
@@ -1160,7 +1147,7 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown.
 		// Issue #666. A caller with no blow in hand leaves every fact false, and
 		// a bonus for being hit in melee is correctly withheld from it, the same
-		// argument `WhileBleeding` makes. An attack is a hit that is not a spell.
+		// argument `WhileUnderDamageOverTime` makes. An attack is a hit that is not a spell.
 		return State.Blow.bIsMelee && !State.Blow.bIsSpell;
 
 	case ECataclysmStatCondition::HitIsRangedAttack:
@@ -1438,7 +1425,7 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::WhileMoving:
 		// NO THRESHOLD, SO `Value` IS NOT READ. A caller with no character leaves
-		// this false and is refused, the argument `WhileBleeding` makes.
+		// this false and is refused, the argument `WhileUnderDamageOverTime` makes.
 		return State.bIsMoving;
 
 	case ECataclysmStatCondition::WhileStationary:
@@ -1649,6 +1636,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// Death trees' slice C4c1 (2026-11-25). False outside such a kill, which refuses.
 		return State.bKillingBlowWasAHit;
 
+	case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:
+		// FILLED BY `CurrentConditions` FROM THE MARK THE KILL HANDLER SETS while it acts on a kill made by a tick of a
+		// Bleed or a Poison, the Shadow tree's slice S6 (2026-12-20). False outside such a kill, which refuses.
+		return State.bKillingBlowWasBleedOrPoison;
+
 	case ECataclysmStatCondition::KillWasAnExecute:
 		// FILLED BY `CurrentConditions` FROM THE MARK THE KILL HANDLER SETS while it pays for and acts on a kill made by
 		// an execute, the Death trees' slice C4d1 (2026-11-25). False outside such a kill, which refuses.
@@ -1709,10 +1701,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return false;
 	}
 
-	case ECataclysmStatCondition::NoEnemyInReach:
-		// ONLY A WALK THAT WAS MADE CAN SAY NOBODY IS NEAR. A row with no reach refuses.
-		return ReachMetres > 0.0f && State.bHostileDistancesRead && EnemiesInReach(State, ReachMetres) == 0;
-
 	case ECataclysmStatCondition::TargetRarityAtLeast:
 		// FILLED ONLY WHEN A ROW ASKS, by `WithTargetState`. The Death trees of 2026-11-24. -1 is "not a creature",
 		// "no target in hand" and "nothing asked", and all refuse together; the rung compared is a whole number.
@@ -1729,11 +1717,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// trees of 2026-11-24.
 		return State.SecondsSinceOwnKill >= 0.0f
 			&& State.SecondsSinceOwnKill <= Value;
-
-	case ECataclysmStatCondition::KillChainWithinSeconds:
-		// THE SAME CLOCK, ITS WINDOW LENGTHENED BY THE CHAIN'S EXTRA SECONDS (the Death trees' slice C6c, 2026-11-25).
-		return State.SecondsSinceOwnKill >= 0.0f
-			&& State.SecondsSinceOwnKill <= Value + FMath::Max(0.0f, State.KillChainSeconds);
 
 	// THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25).
 	case ECataclysmStatCondition::MinionsInReachAtLeast:
@@ -1895,6 +1878,12 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// STRICTLY BELOW, the Fervour counted as held, and an unknown reading refuses. See the header.
 		return State.ClassResourceHeld >= 0.0f
 			&& UCataclysmStatPipeline::FervourHeldCounted(State) < Value;
+
+	case ECataclysmStatCondition::ClassResourcePointsAbove:
+		// STRICTLY ABOVE, the Fervour counted as held, and an unknown reading refuses. See the header: at exactly 100
+		// this refuses where `ClassResourcePointsAtLeast` 100 holds.
+		return State.ClassResourceHeld >= 0.0f
+			&& UCataclysmStatPipeline::FervourHeldCounted(State) > Value;
 
 	case ECataclysmStatCondition::EnergyShieldAboveZero:
 		// NO THRESHOLD, SO `Value` IS NOT READ. Issue #1981. "You take 10%-20%
@@ -2501,6 +2490,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	case ECataclysmStatScale::PerPointOfClassResourceAboveHalf:
 	case ECataclysmStatScale::PerPercentOfEvasion:
 	case ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval:
+	case ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval:
 	case ECataclysmStatScale::PerSecondPlayerStationary:
 	case ECataclysmStatScale::PerFervourGadgetEmpowered:
 	case ECataclysmStatScale::PerFervourGadgetOverclocked:
@@ -2523,6 +2513,9 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			break;
 		case ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval:
 			Reading = State.EvasionBeforeRemoval;
+			break;
+		case ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval:
+			Reading = State.EnergyShieldBeforeRemoval;
 			break;
 		case ECataclysmStatScale::PerFervourGadgetEmpowered:
 			Reading = State.GadgetEmpoweredFervour;
@@ -2875,9 +2868,7 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	// window but a nonsensical one. Issue #962. Either is a modifier that grants
 	// nothing while looking as though it grants something, which is the same
 	// class of silent failure the threshold check above exists for.
-	if ((Modifier.Condition == ECataclysmStatCondition::WithinSecondsOfHealthCost
-			|| Modifier.Condition
-				== ECataclysmStatCondition::WithinSecondsOfForeignDamage)
+	if (Modifier.Condition == ECataclysmStatCondition::WithinSecondsOfHealthCost
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(

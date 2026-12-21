@@ -31,7 +31,7 @@
 /**
  * Wearer of the Dead (the Death trees' slice C4d3, 2026-11-25): killing an Elite or stronger creature lends its modifiers
  * for 20 seconds, for the five built ones that are a plain number on a player stat, as ruled. Three tests record by hand;
- * one goes through a real player's kill handler, on the scene `Cataclysm.Swarm.` builds; one reads the real rows.
+ * one goes through a real player's kill handler, on a real player and its player state; one reads the real rows.
  */
 
 namespace CataclysmWornModifiersTest
@@ -238,7 +238,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersHandlerTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, on the scene `Cataclysm.Swarm.` builds: a real player holding Overpowered's worn row kills an Elite
+ * The whole path, on a real player and its player state: a real player holding Overpowered's worn row kills an Elite
  * carrying Overpowered with a blow, and its crit chance of 5 reads 105. THE CONTROL: the same kill of a Common creature
  * carrying Overpowered leaves it at 5.
  */
@@ -306,7 +306,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersRealRowsTest,
 /**
  * The real rows, read from the passive effects table: the Soul Collector's 200 vow, option 1, has one row for each place
  * of `UCataclysmFervour::WornEnemyModifierRows`, each under `wearing_enemy_modifier` at its place, with the figure of the
- * modifier it copies.
+ * modifier it copies. AND ONE MORE SINCE THE SOUL COLLECTOR TREE'S SLICE 3 (2026-12-20): the gate, "While above 100
+ * Fervour", `wear_modifiers_above_fervour_points` at 100 with no condition, read at the kill rather than by a stat.
  */
 bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 {
@@ -330,11 +331,19 @@ bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 								  {TEXT("relentless_regeneration_held"), TEXT("flat"), 1.0f}};
 	TestEqual(TEXT("the engine's list has five places"), UCataclysmFervour::WornEnemyModifierRows().Num(), 5);
 	int32 Found = 0;
+	int32 Gates = 0;
 	for (const FCataclysmPassiveEffectRow* Row :
 		 UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("SoulCollector_capstone_200"))))
 	{
 		if (Row->Option != 1)
 		{
+			continue;
+		}
+		if (Row->Stat == FString(UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat))
+		{
+			++Gates;
+			TestEqual(TEXT("the gate is 100 Fervour"), Row->ValuePerPoint, 100.0f, 0.001f);
+			TestTrue(TEXT("and carries no condition: it is read at the kill"), Row->Condition.IsEmpty());
 			continue;
 		}
 		++Found;
@@ -351,6 +360,7 @@ bool FCataclysmWornModifiersRealRowsTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("place %d: the figure"), Place), Row->ValuePerPoint, Want.Value, 0.001f);
 	}
 	TestEqual(TEXT("five worn rows"), Found, 5);
+	TestEqual(TEXT("and one gate"), Gates, 1);
 	return true;
 }
 

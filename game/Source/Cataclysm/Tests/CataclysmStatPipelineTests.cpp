@@ -229,24 +229,6 @@ namespace CataclysmStatTest
 		return State;
 	}
 
-	/** An increase that applies only inside a window after foreign damage. */
-	FCataclysmStatModifier IncreasedAfterForeignDamage(float Value, float Seconds)
-	{
-		FCataclysmStatModifier Modifier = Increased(Value);
-		Modifier.Condition =
-			ECataclysmStatCondition::WithinSecondsOfForeignDamage;
-		Modifier.ConditionValue = Seconds;
-		return Modifier;
-	}
-
-	/** A character that took damage of a foreign type this many seconds ago. */
-	FCataclysmStatConditions SinceForeignDamage(float Seconds)
-	{
-		FCataclysmStatConditions State;
-		State.SecondsSinceForeignDamage = Seconds;
-		return State;
-	}
-
 	/** An increase worth `Value` per whole `Step` percent of health missing. */
 	FCataclysmStatModifier IncreasedPerHealthMissing(float Value, float Step)
 	{
@@ -358,14 +340,6 @@ namespace CataclysmStatTest
 		return State;
 	}
 
-	/** An increase that applies only while the character is Bleeding. #962. */
-	FCataclysmStatModifier IncreasedWhileBleeding(float Value)
-	{
-		FCataclysmStatModifier Modifier = Increased(Value);
-		Modifier.Condition = ECataclysmStatCondition::WhileBleeding;
-		return Modifier;
-	}
-
 	/** An increase worth `Value` per whole `Step` debuffs carried. #962. */
 	FCataclysmStatModifier IncreasedPerDebuff(float Value, float Step)
 	{
@@ -376,19 +350,14 @@ namespace CataclysmStatTest
 	}
 
 	/**
-	 * A character under this many debuffs, one of which may be Bleeding.
-	 *
-	 * THE TWO ARE SET SEPARATELY BECAUSE NEITHER IMPLIES THE OTHER, which is
-	 * what the tests below check. A stunned character carries one debuff and is
-	 * not Bleeding.
+	 * A character under this many debuffs.
 	 *
 	 * NO NEGATIVE "UNKNOWN", for the reason `Holding` above gives about stacks.
 	 */
-	FCataclysmStatConditions Carrying(int32 Debuffs, bool bBleeding = false)
+	FCataclysmStatConditions Carrying(int32 Debuffs)
 	{
 		FCataclysmStatConditions State;
 		State.DebuffsCarried = Debuffs;
-		State.bIsBleeding = bBleeding;
 		return State;
 	}
 
@@ -945,65 +914,6 @@ bool FCataclysmPipelineMovementStepsTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPipelineForeignDamageWindowTest,
-	"Cataclysm.StatPipeline.AnIncreaseCanDependOnAWindowAfterForeignDamage",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmPipelineForeignDamageWindowTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmStatTest;
-
-	// THE MASOCHIST'S CATACLYSMIC RESONANCE NODE, held at its full eight
-	// points: "+1% increased damage per point for 5 seconds after you take
-	// damage of a Cataclysm type other than Demonic". Issue #975.
-	TArray<FCataclysmStatModifier> Modifiers = {
-		IncreasedAfterForeignDamage(8.0f, 5.0f) };
-
-	TestEqual(TEXT("just after the hit, the bonus applies"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceForeignDamage(0.0f)).Final, 108.0f, 0.01f);
-	TestEqual(TEXT("and part way through the window"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceForeignDamage(4.0f)).Final, 108.0f, 0.01f);
-	TestEqual(TEXT("and at exactly its last instant"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceForeignDamage(5.0f)).Final, 108.0f, 0.01f);
-	TestEqual(TEXT("a moment later it is gone"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceForeignDamage(5.1f)).Final, 100.0f, 0.01f);
-
-	// A CHARACTER THAT HAS TAKEN NO SUCH HIT DOES NOT GET IT, and neither does
-	// a caller that knows nothing. Both are a negative reading.
-	TestEqual(TEXT("a character that has taken no foreign hit does not get it"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceForeignDamage(-1.0f)).Final, 100.0f, 0.01f);
-	TestEqual(TEXT("nor does the character sheet, which knows nothing"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags).Final, 100.0f, 0.01f);
-
-	// THE TWO WINDOWS ARE SEPARATE EVENTS AND SEPARATE READINGS. A character
-	// that paid a health cost a moment ago has not thereby taken foreign
-	// damage, and this is what says one enumerator per event is doing real
-	// work rather than being two names for one timer.
-	TestEqual(TEXT("paying a health cost does not open the foreign damage window"),
-		FPipeline::Evaluate(100.0f, Modifiers, NoTags,
-							SinceHealthCost(0.0f)).Final, 100.0f, 0.01f);
-
-	TArray<FCataclysmStatModifier> AfterCost = {
-		IncreasedAfterHealthCost(8.0f, 5.0f) };
-	TestEqual(TEXT("and taking foreign damage does not open the health cost one"),
-		FPipeline::Evaluate(100.0f, AfterCost, NoTags,
-							SinceForeignDamage(0.0f)).Final, 100.0f, 0.01f);
-
-	// AND A WINDOW OF NO LENGTH IS REFUSED WHEN THE DATA IS CHECKED.
-	TestTrue(TEXT("a window of zero seconds is reported as illegal"),
-		!FPipeline::ValidateModifier(
-			IncreasedAfterForeignDamage(8.0f, 0.0f)).IsEmpty());
-	TestTrue(TEXT("a real one is not"),
-		FPipeline::ValidateModifier(Modifiers[0]).IsEmpty());
-
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPipelineHealthMissingScaleTest,
 	"Cataclysm.StatPipeline.AnIncreaseCanGrowWithHowMuchHealthIsMissing",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -1467,78 +1377,6 @@ bool FCataclysmPipelineDebuffScaleTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("three debuffs multiply once by 1.12, not three times"),
 		FPipeline::Evaluate(100.0f, Multiplying, NoTags, Carrying(3)).Final,
 		112.0f, 0.01f);
-
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPipelineBleedingConditionTest,
-	"Cataclysm.StatPipeline.AnIncreaseCanDependOnTheCharacterBleeding",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FCataclysmPipelineBleedingConditionTest::RunTest(const FString& Parameters)
-{
-	using namespace CataclysmStatTest;
-
-	// THE MASOCHIST'S THIRST FOR PAIN NODE at its full eight points: "While you
-	// are Bleeding, +2% increased Attack Speed per point". Issue #962.
-	TArray<FCataclysmStatModifier> Thirst = { IncreasedWhileBleeding(16.0f) };
-
-	TestEqual(TEXT("a character that is not bleeding gets nothing"),
-		FPipeline::Evaluate(100.0f, Thirst, NoTags, Carrying(0)).Final,
-		100.0f, 0.01f);
-	TestEqual(TEXT("and one that is bleeding gets the whole bonus"),
-		FPipeline::Evaluate(100.0f, Thirst, NoTags, Carrying(1, true)).Final,
-		116.0f, 0.01f);
-
-	// CARRYING A DEBUFF IS NOT THE SAME AS BLEEDING, WHICH IS THE WHOLE REASON
-	// THE STATE HOLDS TWO READINGS. A stunned character carries one debuff and
-	// is not Bleeding, and the node says Bleeding. A build that answered this
-	// condition from the count would hand the bonus to a character the sentence
-	// never promises it to, and no arithmetic would report it.
-	TestEqual(TEXT("three debuffs and none of them Bleeding is still nothing"),
-		FPipeline::Evaluate(100.0f, Thirst, NoTags, Carrying(3)).Final,
-		100.0f, 0.01f);
-
-	// AND BLEEDING IS NOT THE SAME AS CARRYING A DEBUFF, the other direction. A
-	// scaling bonus must not read the Bleeding flag as a count of one.
-	TArray<FCataclysmStatModifier> Scarred = { IncreasedPerDebuff(16.0f, 1.0f) };
-	TestEqual(TEXT("a bleeding character with no counted debuff scales to none"),
-		FPipeline::Evaluate(100.0f, Scarred, NoTags, Carrying(0, true)).Final,
-		100.0f, 0.01f);
-
-	// A CALLER WITH NO CHARACTER IN HAND REFUSES, the same as every other
-	// condition. That is what keeps a conditional row out of the gameplay
-	// attribute: `UCataclysmPlayerClassStats::ApplyTo` evaluates with a default
-	// state, so the attribute holds the unconditional answer and only
-	// `StatForSkill` can see this bonus.
-	TestEqual(TEXT("a caller with no character in hand gets nothing"),
-		FPipeline::Evaluate(100.0f, Thirst, NoTags).Final, 100.0f, 0.01f);
-
-	// THE CONDITION READS NO VALUE, so a modifier carrying one behaves exactly
-	// as one that does not. The data check refuses a value beside this
-	// condition; this pins that the engine ignores one if it ever arrives.
-	FCataclysmStatModifier WithAStrayValue = IncreasedWhileBleeding(16.0f);
-	WithAStrayValue.ConditionValue = 99.0f;
-	TArray<FCataclysmStatModifier> Stray = { WithAStrayValue };
-	TestEqual(TEXT("a stray condition value changes nothing when bleeding"),
-		FPipeline::Evaluate(100.0f, Stray, NoTags, Carrying(1, true)).Final,
-		116.0f, 0.01f);
-	TestEqual(TEXT("and changes nothing when not bleeding"),
-		FPipeline::Evaluate(100.0f, Stray, NoTags, Carrying(0)).Final,
-		100.0f, 0.01f);
-
-	// A CONDITION AND A SCALE ARE TWO AXES AND A ROW MAY CARRY BOTH, which no
-	// authored row does today. The condition decides whether the modifier is in
-	// the sum at all and the scale decides how large it is when it is.
-	FCataclysmStatModifier BothAxes = IncreasedPerDebuff(10.0f, 1.0f);
-	BothAxes.Condition = ECataclysmStatCondition::WhileBleeding;
-	TArray<FCataclysmStatModifier> Both = { BothAxes };
-	TestEqual(TEXT("both axes: not bleeding is nothing whatever the count"),
-		FPipeline::Evaluate(100.0f, Both, NoTags, Carrying(3)).Final,
-		100.0f, 0.01f);
-	TestEqual(TEXT("and bleeding with three debuffs is three steps"),
-		FPipeline::Evaluate(100.0f, Both, NoTags, Carrying(3, true)).Final,
-		130.0f, 0.01f);
 
 	return true;
 }

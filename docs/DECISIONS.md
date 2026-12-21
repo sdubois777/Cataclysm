@@ -2,6 +2,5042 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-21.** The first build failed on one error (a call to a private Fervour
+  function), fixed before anything ran; then "Build: Succeeded - 21 actions, 17 files compiled". DT_PassiveEffects
+  and DT_PassiveNodes were rebuilt from their CSVs. Five tests then failed on set-up errors in this edit's own tests
+  and one on a War vows check that still expected Bloodied but Unbroken's old row; each was corrected. At ef8c3d659:
+  Cataclysm.BulwarkEdit. 5 of 5, Cataclysm.WarVowsV1. 3 of 3, Cataclysm.WarVowsV2b. 4 of 4, Cataclysm.StatExemption.
+  37 of 37. Three guard proofs, each PROVED and failing only its predicted test: Unbroken's share asking for no
+  Fervour failed `UnbrokenTakesFifteenPercentOfEachHitFromFervourAboveFifty`; Flesh Oath's record taking ticks and
+  aura pulses failed `FleshOathRegeneratesTwoPercentOfWhatArmourAndReductionRemovedFromHits`; a `retaliation_dealt`
+  event adding nothing failed `BloodOathAddsAllRetaliationDealtSinceTheLastAttackToTheNext`. The whole run at
+  ef8c3d659: "8108 tests performed, 8107 succeeded, 1 failed", "1470 written and deleted, 0 left behind", every
+  declared test reported. The one failure was a set-up error in Blood and Sweat's test, corrected in a222d9ae4
+  without changing what it expects; Cataclysm.WarFervour. there: 16 of 16, 0 saves left behind.
+- **The design workbook was written on 2026-12-21, after the hit-taken change (#3482) merged**, by
+  `tools/reapply_bulwark_tree_edit_workbook.py` on the merged workbook. The Passive Effects sheet then held 1155 rows
+  (1151 before), and the regenerated tables matched the ones made earlier from a copy byte for byte.
+- **Nobody has played it.**
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/bulwark_proposal_2026-12-21.md` and
+`Bulwark_Class_Tree_Proposed.json`: "this looks really good", every change approved except Last Resort as written
+("basically saying you full heal every 60 seconds"). The coordinating session ruled Last Resort's figures the same day,
+which the owner may override: 0.25% of Maximum HP for each Fervour spent, at most 30% of Maximum HP, once every 60
+seconds. The open questions the owner did not answer take the proposal's recommendations. The owner also ruled that
+day that the `hit_taken` event and the `seconds_after_hit_taken` condition ignore damage over time.
+
+**WHAT CHANGED, NODE BY NODE.**
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Battle Scars (`basic_trunk_005`) | At 8 points, Fervour no longer decays in combat (it never does for the Bulwark) | At 8 points, Fervour decays at 2.5 a second out of combat rather than 5 | `fervour_decay_out_of_combat_per_second` -2.5 from 8 points |
+| Meat Shield (`basic_jg_stem_001`) | "Each 1,000 Maximum HP increases your maximum Fervour by 3", given 3 a point | +0.25 maximum Fervour a point for each 1,000 Maximum HP: the stated 3 at 12 points | `class_resource` 0.25 scaled by `max_health` step 1000 |
+| Aura of Pain, Spreading Thorns (`basic_tw_t3_001`, `_002`) | "aura retaliation" | retaliation, and "reduced" mana reserved | text only |
+| Unbroken (`keystone_trunk_001`) | Cannot be stunned above 50 Fervour | and 15% of each hit is taken from Fervour, 1 Fervour for each 1% of Maximum HP | `hit_share_taken_from_fervour` 15 above 50 points |
+| Blood and Sweat (`keystone_trunk_002`) | 1 Fervour a kill | 3 Fervour a second while hit in the last 4 seconds | `fervour_per_second` 3 under `seconds_after_hit_taken` 4 |
+| Last Resort (`keystone_trunk_003`) | 50 Fervour below 20% health | spend all Fervour, heal 0.25% of Maximum HP for each, at most 30% | a `health` action of `for_each_fervour_held_spent`, and `fervour_spent_heal_cap_percent` 30 |
+| Mountain's Wrath (`keystone_jg_t2`) | Next attack every 10 s gains 5% of Maximum HP | Every third hit within 4 s strikes every enemy within 4 m for 3% of Maximum HP | `smite_nearby_of_max_health` 3, every 3rd `hit_dealt` |
+| Shield Oath (`capstone_25`, 1) | Block restores 2% of Maximum HP | Block chance doubled; each block removes half as much | `block_chance` more 100, `block_damage_reduction` more -50 |
+| Flesh Oath (`capstone_25`, 2) | 1% of current health a second | 2% of what armour and damage reduction removed from hits in the last 10 s, regenerated each second | `regeneration_of_mitigated_from_hits` 2 |
+| Blood Oath (`capstone_25`, 3) | Retaliation ignores 25% of resistances | Each attack also deals all the retaliation dealt since the previous attack | `next_attack_bonus_of_retaliation_dealt` 100 on `retaliation_dealt` |
+| Titan's Blood (`capstone_50`, 2) | Health regeneration doubled | 10% more Maximum HP for each 10 s of continuous combat, up to 50% | `max_health` more 10 scaled by `seconds_in_combat`, 5 steps |
+| Bloodied but Unbroken (`capstone_100`, 2) | Retaliation increased by health missing | While Fervour is held a hit cannot take health below 1; the rest is taken from Fervour, all or nothing | `lethal_hit_paid_from_fervour` 1 |
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.**
+- `next_attack_bonus_of_max_health` (Mountain's Wrath's only row): the action, its dispatch and the generator's name.
+  The generator now refuses the row.
+- `retaliation_penetration` (Blood Oath's only row): the stat, its read for a blow stamped as retaliation in
+  `CataclysmVitalAttributeSet.cpp`, its stat-list entry, its probe and its two test checks. The retaliation stamp
+  stays: other code reads it.
+
+**RULINGS AND JUDGEMENTS MADE WHILE BUILDING IT.** Each was accepted by the coordinating session on 2026-12-21.
+- **Fervour taken by the soak or by Bloodied's payment is LOST, as decay is.** It goes through
+  `FCataclysmWarFervour::LoseFromPool` and raises no `fervour_spent` event, so nothing that pays for spending Fervour
+  pays for it.
+- **Bloodied but Unbroken is asked AFTER the saves that cost nothing and BEFORE Undying**, which costs the whole pool,
+  so a character holding both pays the cheaper one first. A judgement.
+- **Unbroken's soak runs BEFORE the saves**, so no save is spent on a blow the soak brings under the health held.
+- **Last Resort spends through `TakeFromPool` and counts as a spend, as Undying does, and raises no `fervour_spent`
+  event, as Undying does.** With no Fervour held it heals nothing and does not save a killing blow.
+- **Last Resort saves a killing blow** (option a): a heal on a fall below a health line is a crossing save, by the
+  Archon's Aegis ruling of 2026-09-30. The blow leaves 1 health and the heal follows, at most once every 60 seconds.
+- **Flesh Oath is real regeneration**: a stat added to the health rate in `UCataclysmRegeneration::ApplyStep`, as a
+  borrowed Relentless is, and shown on the character sheet's health regeneration line. Death clears its record.
+- **Blood Oath's action takes no trigger cooldown by default.** "All the retaliation damage" drops none, so two
+  payments a quarter second apart both count.
+- **Mountain's Wrath counts hits.** The Last Resort cap is a stat row. Titan's Blood's sentence says what happens to
+  health when maximum health rises.
+- **Hits only.** The soak, Bloodied's payment and Flesh Oath's record answer hits, not damage-over-time ticks or aura
+  pulses, by the owner's ruling of 2026-12-16 and its build in #3481.
+
+**RESEARCH.** Every quote was fetched again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Unbroken, Bloodied but Unbroken | Path of Exile 2 Warbringer, Wooden Wall: "30% of Damage from Hits is taken from your nearest Totem's Life before you" (poe2db.tw/us/Warbringer); Unwavering Stance, "Cannot be Stunned" (poedb.tw/us/Unwavering_Stance); Diablo III Crusader, Indestructible, a fatal-damage save once every 60 seconds (us.diablo3.blizzard.com/en-us/class/crusader/passive/) | a share of each hit taken from another pool first | the pool is Fervour; 15%; 1 Fervour for 1% of Maximum HP; Bloodied applies only to a killing hit |
+| Blood and Sweat | Path of Exile Juggernaut, Unflinching: a charge "every second if you've been Hit Recently", Recently being the past 4 seconds (poedb.tw/us/Juggernaut) | the shape and the 4 seconds | 3 Fervour |
+| Last Resort | Diablo III Crusader, Wrathful: "Each point of Wrath spent heals you for 1341 Life." (us.diablo3.blizzard.com) | a class resource spent for healing | all at once on a low-health line; the coordinating session's 0.25% and 30% |
+| Mountain's Wrath | Path of Exile 2 Titan, Mountain Splitter: every third Slam causes 3 additional Aftershocks (poe2db.tw/us/Titan) | an area blow on every Nth use | sized by Maximum HP |
+| Shield Oath | Path of Exile Glancing Blows: block chance "is doubled", "You take 65% of Damage from Blocked Hits" (poedb.tw/us/Glancing_Blows) | the trade | half the removal |
+| Flesh Oath | Path of Exile Juggernaut, Untiring: "1.5% of Physical Damage prevented from Hits in the past 10 seconds is Regenerated as Life per second" (poedb.tw/us/Juggernaut) | the shape and the 10 seconds | 2%, and damage reduction counted with armour |
+| Blood Oath | Diablo III Thorns of the Invoker: Punish deals "675 times your Thorns as damage" (a guide's wording, maxroll.gg/d3/guides/invoker-thorns-crusader-guide) | retaliation released through the character's own attack | the sum dealt since the last attack, not a multiple |
+| Titan's Blood | Path of Exile Gladiator, War of Attrition: 1% more damage a second against rare and unique enemies, up to 100%; the page's Ascendant version gives 1% every 2 seconds, up to 50% (poedb.tw/us/Gladiator) | a bonus that grows with time, capped | applied to Maximum HP; 10% each 10 seconds, up to 50% |
+| Hits only | Diablo IV Thorns: "Deals damage to attackers when hit by direct attacks", excluding attacks that are entirely damage over time (diablo4.wiki.fextralife.com/Thorns, image text) | completely, with the owner's ruling | none |
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. Blood and Sweat's test assumes a character
+without a `class_resource_generation` stat gains at the plain rate. Last Resort's figures are the coordinating
+session's ruling, untested against play. The whole Unreal run was one commit before the branch's head; the commit
+after it changes one test's set-up, and only that test's group was run again.
+
+---
+
+## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
+
+**SAID FIRST.**
+- **The design workbook was written on 2026-12-21, after the Ritualist edit (#3479) merged**, by
+  `tools/reapply_every_point_pays_workbook.py` on the merged workbook. The Passive Effects sheet then held 1151 rows,
+  and the regenerated tables matched the ones made earlier from a copy.
+- **Nobody has played it.** Built and run in Unreal in one window on 2026-12-21 at 9025337ea: the build compiled 111
+  files; the DataTable assets were regenerated; nine groups passed at their predicted counts (EmpireTree. 26,
+  ShadowEdit. 5, StatPipeline. 49, ConditionalDamage. 37, FervourOnEvents. 7, FervourLossAndChain. 6, SkillPool. 13,
+  Death. 30, EvadeAndFull. 4); and the whole run printed "8096 tests performed, 8096 succeeded, 0 failed", 1470
+  saves written and deleted, 0 left behind, every declared test reported.
+- **TWO GUARD PROOFS, BOTH AS PREDICTED.** Each changed an empty-table guard's `Num() == 0` to `Num() < 0`. The passive
+  tree's (`CataclysmPassiveTree.cpp`) failed only `Cataclysm.ShadowEdit.ARemovedNodesPointsAreReturned` and passed all
+  5 restored; the empire tree's (`CataclysmEmpireTree.cpp`, section D) failed only
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` and passed all 26 restored.
+- **SECTION C: FOUR CONDITIONS NO ROW NAMED ARE REMOVED**, with what only they used, by the owner's rule of 2026-12-20
+  that a mechanism kept for a future row is removed in the same change. The coordinating session accepted the list on
+  2026-12-21. No row in either effects table named any of them, measured that day on the tables regenerated with this
+  batch.
+  - `seconds_after_foreign_damage` and THE WHOLE FOREIGN-DAMAGE TIMER: the stamp a hit of a type the character does
+    not carry made (`NoteForeignDamageTaken`, its call in `CataclysmVitalAttributeSet.cpp`, the timestamp and its
+    reader), the `foreign_damage` event, which no row acted on, and `UCataclysmWeaponSlotsComponent::CarriesDamageType`,
+    whose only caller it was. `UCataclysmWeaponSlotsComponent::DamageTypeOf`, the single-type reader, went too: no game
+    code called it, only a SkillPool test, and the coordinating session ruled on 2026-12-21 that a test-only caller
+    does not make code used. That test reads the first carried type off the slots instead. Cataclysmic Resonance was its only row, until the Demonic tree rework of 2026-11-24.
+  - `while_bleeding` and the bleeding reading of the conditions. Thirst for Pain was its only row, until the same
+    rework. `UCataclysmDebuffs::IsBleeding` stays: other code asks it.
+  - `no_enemy_in_reach` and the flag saying the enemy distances were walked. Hunting Ground was its only row, until the
+    owner's Shadow edit of 2026-12-20. The walk stays: `enemies_in_reach_at_least` reads it.
+  - `kill_chain_within_seconds` and its reading. Soul Tide was its only row, until the Soul Collector tree's slice 5.
+    The `kill_chain_seconds` stat and `KillChainSecondsHeld` stay: the chain nodes' kill stacks are lengthened by it,
+    and its stat probe now reads it directly.
+  - **No design document plans any of them.** `docs/` outside this log was searched on 2026-12-21 for "foreign
+    damage", "foreign_damage", "type you do not carry", "other than your own" and "Cataclysm type other than": no hit.
+    The only mentions are this log's own entries, chiefly 2026-08-25 ("A Cataclysm type other than Demonic" is read
+    as "other than the character's own"), which record the removed node.
+  - Tests of only these went with them. Tests that used one as an example were moved to a live condition of the same
+    kind: the passive fixture's window row now reads `seconds_after_block`, its no-value row
+    `while_under_damage_over_time`, and two generator tests the same.
+  - The condition counts in the stat pipeline's comments are corrected to 63 that compare nothing of 126 named.
+- **NO NODE SAYS "FOR EVERY N POINTS" ANY MORE, AND A CHECK NOW HOLDS THAT.** Section B rewrote the last thirteen such
+  sentences, so `test_a_for_every_n_points_sentence_has_a_row_at_every_step` found nothing to check and its own control
+  failed in the whole suite on 2026-12-21. It is replaced by `test_no_node_says_for_every_n_points`, which fails on any
+  node sentence saying it, with a control that the pattern still matches the shape.
+- **SECTION D: AN EMPTY EMPIRE NODE TABLE REFUNDS NOTHING ON LOAD.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes`
+  guarded only a missing table. One that loaded with no rows would have read every node as retired and refunded a
+  player's whole empire allocation. It now returns nothing for an empty table too, as the passive tree's refund does
+  since the Shadow tree's C++ slices (2026-12-21). The coordinating session ruled it into this batch on 2026-12-21.
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` checks an empty table: nothing returned, the bank
+  unchanged, all 23 points kept.
+
+**WHAT THE OWNER DECIDED.** 2026-12-20, through the coordinating session: a passive node pays from its first point. No
+multi-point ladders: a "for every N points" sentence becomes one row a point, and a decimal is allowed. A threshold
+bonus is still welcome where every point also pays. The brief is `.claude/windows/every_point_pays_batch_2026-12-20.md`.
+
+**THE SHAPE IS THE OWNER'S RULING, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. The figures
+follow from one rule: the total at the node's full points stays what the ladder gave, divided evenly over the points.
+
+**SECTION B: A LADDER BECOMES ONE ROW A POINT.**
+
+| Node | Points | Rows replaced | Row written | At full points |
+|---|---|---|---|---|
+| Bloodthirst | 8 | life leech 1 from 3 and from 6 | life leech 0.25 a point | 2 |
+| Crimson Tide | 8 | life leech 1 from 2, 4, 6, 8; heal per 10 Fervour 1 from 2, 4, 6, 8 | life leech 0.5 a point; heal per 10 Fervour 0.5 a point | 4; 4 |
+| Brutal Determination | 10 | life leech 1 from 2, 4, 6, 8, 10 | life leech 0.5 a point | 5 |
+| Deeper Cuts | 10 | added health cost 1 from 2, 4, 6, 8, 10 | added health cost 0.5 a point | 5 |
+| Battle-Scarred | 8 | life leech 1 from 2, 4, 6, 8, at or below half health | life leech 0.5 a point, at or below half health | 4 |
+| The Breaking Point | 8 | window 1 second from 2, 4, 6, 8 | window 0.5 seconds a point | 4, on a 3 second base |
+| Bloodletting | 8 | Fervour a second 1 from 2, 4, 6, 8, at or below half health | Fervour a second 0.5 a point, at or below half health | 4 |
+| Blood Coin | 12 | Fervour a cast 1 from 3, 6, 9, 12 | Fervour a cast 0.3333 a point | 3.9996 |
+| Rolling Debt | 6 | delay 1 second from 2, 4, 6 | delay 0.5 seconds a point | 3 |
+| Mending Dead | 6 | permanent minion regeneration 1% from 2, 4, 6 | 0.5% a point | 3% |
+| Lingering Rot | 8 | ground 1 second from 2, 4, 6, 8; its damage 10% from 2 | ground 4 seconds from the first point; its damage 1.25% a point | 4 seconds; 10% |
+| Mantle of Bone | 12 | detonation 1% of maximum health from 2 to 12; armour 1% a remains from 2 to 12 | detonation 0.5% a point; armour 0.5% a point a remains | 6%; 6% a remains |
+| Picked Clean | 8 | restore 1% of maximum health from 3 and from 6 | restore 0.25% a point | 2% |
+
+61 rows are replaced by 16. Three rows are kept as they were: Crimson Tide's instant leech at 5 points (a threshold the
+owner's rule allows, and the first point already pays), The Breaking Point's flag, and Mantle of Bone's detonation flag.
+The Passive Effects sheet goes from 1194 rows to 1149. Each sentence in the class tree files now says "per point".
+
+**SECTION A: A PER-POINT PART ADDED.** The coordinating session's rulings of 2026-12-20, each as proposed.
+
+| Node | Points | Before | After | At full points |
+|---|---|---|---|---|
+| Shared Leech | 8 | 1% of minion damage leeched, at 8 points only | 0.125% a point; the threshold is removed | 1% |
+| Blood Tithe (Bulwark) | 6 | +50% increased Maximum HP above half Fervour, from the first point | 20% from the first point, plus 5% a point | 50% |
+| Overkill | 8 | +5% increased attack and spell damage a stack, from the first point | 0.625% a stack a point | 5% a stack |
+| Chain Reaction | 6 | the 8 metre chain, from the first point | the same chain, plus 3% increased trap damage a point | 18% |
+
+Blood Tithe's cheaper cost at 6 points stays: a threshold is allowed once every point pays. Chain Reaction's trap damage
+is `minion_damage` increased under `Type.Trap`, as every other trap damage row of the Saboteur tree is written, with the
+sentence "+3% trap damage per point." Blood Tithe's sentence says "plus 5% per point" and not "5% more per point":
+"more" names the multiplying bucket, and `test_the_bucket_matches_the_nodes_own_wording` refuses it on an increased
+row. The sheet goes from 1149 rows to 1151.
+
+**CHAIN REACTION'S "AT 4 POINTS: THIS CHAIN CAN OCCUR ONCE PER SECOND" IS TAKEN OUT OF ITS SENTENCE.** The game does
+not do it: the generator refuses a trigger cooldown on `trigger_traps_nearby`, because the War trees' engine slice E2,
+which would build it, is unbuilt. The owner's rule that players should not have to find out by testing means a
+sentence may not promise what the game does not do. The coordinating session ruled it on 2026-12-20 and tells the owner.
+
+**THE COORDINATING SESSION'S RULINGS OF 2026-12-20 ON TWO SECTION B FIGURES**, each as proposed:
+- **Lingering Rot's ground is a fixed 4 seconds from the first point, and its damage is what grows.** Half a second of
+  ground a point would give a first point that does nothing: a ground zone first deals damage one second after it
+  appears (`ACataclysmGroundZone`, the sweep timer's first delay is its tick of 1 second), so ground shorter than a
+  second never deals damage. `test_lingering_rot_ground_outlasts_the_first_damage_sweep` holds that reason.
+- **Blood Coin is 0.3333 a point**, which gives 3.9996 Fervour a cast at 12 points rather than 4. The sentence says
+  "0.3333", to match the row.
+
+**HOW THE OLDER SCRIPTS STAY TRUE.** Six older scripts wrote these nodes' rows (the Demonic tree rework, the War data
+rows, the Riposte, Discharge and Tide rows, and the Death finish B, finish C and remains rows). They are not changed.
+The new script has a `take_out` that puts the ladders and the old sentences back, and
+`tools/tests/without_the_every_point_pays_batch.py` gives those scripts' tests a copy of the workbook and the tree files
+with the batch taken out. Their checks on the generated tables, which are not taken back, hold the batch's rows in
+place of the steps it replaced. `without_the_war_trees_rows.py` takes this batch out first, so every take-out helper
+that starts from it does too. This follows the Saboteur rework's `without_the_saboteur_rework.py`.
+
+**THREE OTHER NODES WITH SEVERAL THRESHOLD ROWS WERE CHECKED AND LEFT OUT.** Keep the Count (`Shadow_basic_d_c1`, from
+3 and 6) and Sidestep (`Shadow_keystone_d_kC`, from 5 and 10) are rewritten by the Shadow tree's own branch (slice S3).
+Open Wound (`Berserker_dw_006`) looked like a ladder and is not: its six rows are bands, one for each point count, each
+paying 3% a point, because the wound's seconds (2 a point) sit in a column that does not grow with points. Every point
+already pays. `Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName`, which needs a node whose action
+rows start at different point counts, now reads Open Wound in place of Picked Clean.
+
+---
+
+## 2026-12-20 — The Ritualist tree as the owner edited it: Hive Mind's minions carry the player's auras, Dominion takes the nearest enemy when a minion dies, For the Horde turns energy shield into Fervour, and Press-Ganged's replacement is gone
+
+**SAID FIRST.** Nobody has played it. Built and run in Unreal in two windows on 2026-12-21. The first, at d848cc5ee, ran
+three guard proofs, each as predicted: Hive Mind's copies standing around each follower (both Cataclysm.HiveMind. tests
+failed with it broken), Dominion's taking on a follower's death (all four Cataclysm.Dominion. tests), and For the Horde
+reading the shield before its removal (its Cataclysm.DemonicRows. test); its whole run performed 8080 tests, 8080
+succeeded. The second, at 186ec3622 after the Shadow batch merged, ran no proofs: Cataclysm.HiveMind. 2 of 2,
+Cataclysm.Dominion. 4 of 4, Cataclysm.DemonicRows. 15 of 15, and the whole run 8103 performed, 8103 succeeded, 0 saves
+left behind, every declared test reported. `tools/reapply_ritualist_tree_edit_workbook.py` wrote the five row changes
+into `docs/All_Things_Cataclysm.xlsx` after that merge ('Passive Effects' 1192 to 1194 rows).
+
+- **Room for One More** says "+30 maximum Fervour." Wording only.
+- **The Swarm becomes The Maddening Swarm**: "Your minions have a 30% chance to inflict Madness on hit."
+  (`minion_madness_chance` 30, in place of the kill-summons flag.)
+- **Cast from Ward becomes For the Horde**, the Second Pact's third option, in the sentence the coordinating session
+  ruled from the owner's words: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum
+  Energy Shield you would otherwise have." Read off the shield as it would be without the removal
+  (`energy_shield_before_removal`), so removing it does not also remove the Fervour. **The gain is a flat amount of
+  maximum Fervour, so increases to maximum Fervour multiply it** like every other flat source:
+  (base + flat) x (1 + increases) x more. The coordinating session ruled this on 2026-12-21 for consistency, after the
+  first Unreal run of the test expected the half alone and read 154.38 against 124.5: the filled tree's 24% increased
+  maximum Fervour had multiplied it. The owner's sentence does not say either way; the coordinating session tells the
+  owner.
+- **Press-Ganged becomes Hive Mind**, in the owner's sentence: "All of your minions reserve 10 more fervour than they
+  normally would, but each one replicates your auras." The 10 is added after every reduction, as the coordinating
+  session ruled. **What "replicates" means, from the owner's three messages that day, in order:**
+  1. "the auras your minions carry stack on enemies otherwise there's no point"
+  2. "it can't be based on the number of minions with the aura, or else one aura would have the power of 20. Just start
+     by putting all of the player's auras that are on the active skill bar on their minions and see where we land. We
+     don't need to scale the effects like armor reduction and stuff"
+  3. "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"
+
+  **So each follower's copy is a separate aura source with the aura's own radius around that follower, under exactly
+  today's rules, and there is no exception to them.** Every copy's damage pulse hits, so an enemy inside three rings
+  takes three. A named effect or ailment is strongest-wins, as it already is between sources, so three Shred rings lay
+  one Shred at its normal strength. Blood and Iron's share is the larger, not the sum. The player instigates every
+  copy's blow. Pulls and knockbacks come once, from the player's own ring, and allies are helped once, from the player's
+  ring. Every pulsing aura the player has up counts as on the active skill bar; a timed aura is copied while it is
+  active.
+- **Dominion keeps its name and takes the owner's sentence**: "When one of your minions dies, it possesses the nearest
+  non boss enemy. The possessed enemy reserves the same amount of fervour as the original minion." **As the
+  coordinating session ruled that day:** the nearest enemy within 10 metres of where the follower died that Subjugate
+  would take (never a boss), on any weapon; chains are allowed, since a thrall it took is a follower; the thrall reserves
+  the larger of the lost follower's reserve and 30 times the creature's rarity scale (30, 45, 60, 90), so a rare creature
+  is never taken for an imp's price; with no room the oldest follower is released, as Subjugate releases one. The
+  re-summon still starts too. The old 15 points on Subjugate's health threshold, `possession_threshold_bonus`, and its
+  attribute are removed.
+- **The replacement on a minion's death is removed entirely** (Press-Ganged's flag, `minion_death_replaced_every_seconds`,
+  and the two stats beside it), as the coordinating session ruled.
+- **Quick Ward becomes Renewing Ward**, a name only, from the owner through the coordinating session: the Shadow tree's
+  new keystone keeps "Quick Ward". Its row, "+3% increased Energy Shield Regeneration per point.", is unchanged.
+- **Every mechanic the edit leaves with no row is removed, with its stat registration, tests and probes**, under the
+  owner's rule: "Remove any unused code, no need to make the game a maintenance nightmare." That is the kill-summons
+  flag (`kill_summons_minion_where_it_fell`), the shield-pays-the-cost flag (`skill_cost_paid_from_energy_shield`),
+  the two replacement clocks, and `possession_threshold_bonus` with its attribute.
+
+**Judgements to check.** The 10 more Fervour reaches whatever reserves through the minion reserve, which includes skill
+gadgets and traps, by the 2026-10-06 rule that `Type.Minion` means "your minions". A Hive Mind copy stands around every
+follower: minions, thralls, and any turret or trap that is a character. A Tyrant's Minion or Warhound that dies under
+Dominion also takes the nearest enemy.
+
+**Affects:** `docs/Ritualist_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv` and `PassiveNodes.csv`
+(regenerated), the aura pulse (`UCataclysmAuraSkill::Pulse`), the death hook
+(`UCataclysmVitalAttributeSet`), `UCataclysmCommand`, `docs/Cataclysm_GDD_v2.md`, and the two scripts above.
+
+---
+
+## 2026-12-20 — Relentless: an enemy that dies of your Bleed or Poison bursts for 50% of its maximum health within 4 metres, and every enemy the burst lands on is left bleeding and poisoned (the owner's edit of the Shadow tree, slice S6)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **J6, how strong the Bleed and Poison are, was misstated in the plan and ruled again.** The plan's J6 (a), accepted,
+  said "sized from what the burst dealt each enemy, as apply_status sizes an ailment from its event's amount". The
+  second half is not true: `apply_status` lays an ailment at its row's size in `game/Data/StatusEffects.csv`, scaled by
+  the applier's damage over time stats (`UCataclysmAilments::Apply` at magnitude 1), as every Bleed and Poison a hit
+  lays is; nothing in it reads an event's amount. The plan's writer (this session) described it without reading it. So
+  the two halves named different sizes. THE COORDINATING SESSION RULED (a2), 2026-12-20: "Each struck enemy gets an
+  ordinary Bleed and Poison at the wearer's usual size, as if the burst rolled 100% for each, under the same rules as a
+  hit's, J9 included. It is literal to the owner's sentence and consistent with Blade Echo." The other reading, a Bleed
+  and a Poison each worth what the burst dealt, would roughly have tripled the burst.
+- **The trigger is one row with a condition, not the plan's two rows with tags** (accepted by the coordinating session,
+  2026-12-20). A kill row's Required Tags are
+  matched against the killing skill's tags, and a tick's ailment is not among them: it is in the death notice's killing
+  tags (`FCataclysmLastBlow::KillingTags`, to which a lethal tick's granted tags are added). So the plan's rows would
+  have burst for a hit from any skill tagged Bleed and never for the Bleed itself.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`).
+
+| Option | Before | After |
+|---|---|---|
+| Relentless (The Third Cut, option 3) | "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held." | "Enemies that die from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and poisoned." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J5, "total health" is maximum health**, as The Ferryman reads it. The burst is The Ferryman's: through
+  `UCataclysmSkillEffects::ExplodeForOverkill`, untyped, area damage so not evaded, never a critical strike, unscaled
+  by the killer's increases, met by the enemy's block, armour, damage reduction and shield, reaching 4 metres
+  (`SlainBurstRadiusCm`). The coordinating session accepted following The Ferryman's precedent.
+- **J8, a delayed chain only.** A creature the burst's blow kills was killed by a hit, so it does not burst at once. A
+  creature that later dies of the Bleed or Poison the burst laid does burst, because those are the wearer's.
+- **J9, the drawback "Non-critical hits cannot inflict ailments" applies to the burst**, which is never a critical
+  strike, so a holder of it lays neither.
+- **One burst, not two.** A kill that both The Ferryman and Relentless answer makes one burst, of the larger share,
+  laying the two ailments if Relentless asked. The pending share already took the larger; the mark that it lays them
+  is taken with it.
+- **A minion's Bleed or Poison under Conduit: expected to count, not tested here.** Conduit's rulings of 2026-12-20
+  make a minion's ailment the summoner's, applied in the summoner's name (`FCataclysmLaidByAMinion`), so its killing
+  tick should name the summoner and reach this kill handler. Nothing in this slice changes that path, and no test here
+  runs it.
+
+**WHERE IT IS.**
+- The condition `killing_blow_was_bleed_or_poison` (`ECataclysmStatCondition::KillingBlowWasBleedOrPoison`): the
+  player's kill handler marks its rows with `UCataclysmAbilitySystemComponent::KilledByBleedOrPoison`, true for a death
+  notice by a tick whose killing tags hold `Keyword.DoT.Bleed` or `Keyword.DoT.Poison` exactly, and clears the mark
+  after, as Passed On's `killing_blow_was_a_hit` is marked.
+- The action `burst_slain_laying_bleed_and_poison` (`FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`): recorded
+  with The Ferryman's share, with a mark that it lays the ailments; `TakePendingSlainBurstSharePercent` hands both over
+  and clears both, at both places that make a burst.
+- `UCataclysmFervour::BurstTheSlain` asks `ExplodeForOverkill` for what each blow landed (`FCataclysmBlowLanded`) and,
+  after the whole burst, calls `UCataclysmAilments::LayBleedAndPoisonCertainly` on each enemy it landed on: refused
+  under the drawback and on a dead enemy or a blow that landed nothing, and a Bleed only where health was reached, as
+  any of the wearer's Bleeds.
+- `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S6` rewrites `Shadow_capstone_100#1` from the
+  `cooldown_reduce_all` row and refuses anything else.
+
+**TESTS.** `Cataclysm.DeathBursts.RelentlessBurstsOnlyForABleedOrPoisonKillAndLeavesBothOnWhatItHits` (deaths by a
+Bleed and by a Poison burst; the struck enemy carries both; a creature the burst kills does not burst; deaths by a hit
+and by a Burn burst nothing) and Relentless's row in `Cataclysm.DeathBursts.TheTwoNodesRowsAreTheirSentences`. Python:
+`test_relentless_bursts_on_a_bleed_or_poison_kill_and_lays_both_on_what_it_lands_on`, the generator's bounds and event
+checks, and the node-text forms. Not yet run in Unreal; the guard proof planned for this slice makes the condition accept
+a kill by a hit.
+
+---
+
+## 2026-12-20 — Blade Echo strikes the strongest enemy and is certain to Bleed a marked one, and Thousand Cuts moves to the strongest enemy on every kill and strikes it only if it is marked (the owner's edit of the Shadow tree, slice S5)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **`MarkedOrStrongestNear` is kept, against the plan.** The plan (J12) said it would have no caller left and be
+  removed. It missed that the Lunge enchantment `Positive_When_your_Lunge_kills_you_move_beside_the_stron` uses
+  `dash_to_strongest_and_strike` too, and its sentence still says "(the enemy Deathmark marked, if you have Deathmark)".
+  So Thousand Cuts has a new action, `dash_to_strongest_strike_if_marked`, and the old one is now the Lunge
+  enchantment's alone and still prefers the mark. Whether that enchantment should lose the preference too, as Blade
+  Echo and Blood Debt did, is for the owner; nothing here changes it.
+- **Without the Deathmark keystone Thousand Cuts only moves, and Blade Echo never Bleeds for certain** (J11), because
+  only that keystone lays marks.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`),
+which wins over the corrected copy for these two sentences (X2 in the plan). Only "deathmarked" is capitalised, as
+Blood Debt's sentence writes it.
+
+| Option | Before | After |
+|---|---|---|
+| Blade Echo (The Second Cut, option 1) | "Each kill throws a spectral blade at the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) for 100% weapon damage, so the next fight starts before you arrive." | "Each kill throws a spectral blade at the strongest enemy within 10 metres for 100% weapon damage. If they are also Deathmarked it has 100% chance to bleed." |
+| Thousand Cuts (The Final Cut, option 1) | "Each kill moves you straight to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) and strikes it." | "Each kill moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J10 (a), Thousand Cuts' enemy: the strongest within 10 metres, moved to on every kill and struck only if it
+  carries the wearer's mark.** The literal reading. A marked enemy that is not the strongest within 10 metres is not
+  chosen.
+- **J12, Blade Echo's target: the strongest within 10 metres, the mark no longer preferred**, as the owner's sentence
+  says and as Blood Debt's already was (slice S3).
+- **J7, Blade Echo's certain Bleed, built differently from the plan's wording and to the same end.** The plan said a
+  Bleed laid in the action after the blade's hit, sized from what the blade dealt. Built: the action raises the Bleed
+  chance on the marked enemy to at least 100 for the blade's one hit (`UCataclysmAilments::SetChanceAtLeastOn`), and
+  clears it after. So the Bleed is the one the hit's own roll lays and sized as any Bleed from that hit is, a hit that
+  already carried more than 100 keeps its higher chance (and magnitude), and there is never a second Bleed from the
+  same hit. A floor rather than an addition: Hemlock's set chance adds 100; this one does not raise the magnitude.
+- **Consequences of laying it through the hit's own roll, stated rather than chosen separately:** a blade that lands
+  nothing on health (a shield that absorbs it all) lays no Bleed, as no hit's Bleed does since the owner's ruling of
+  2026-11-26; and under the drawback "Non-critical hits cannot inflict ailments" a non-critical blade lays none, which
+  is how slice S6 treats Relentless's burst (J9).
+- **A minion's kill sets off both under Conduit, so Thousand Cuts moves the player on a minion's kill.** The
+  coordinating session, 2026-12-20, relaying the earlier Final Cut ruling: "The owner was asked this very thing for
+  Final Cut option 1's dash on minion kills, said moving on minion hits "might be funny" and left it to me, and I ruled
+  it fires. Thousand Cuts follows the same ruling, for consistency." That ruling was not found written in this file
+  when this entry was made. Nothing in this slice changes the path a minion's kill takes; both actions are `kill`
+  rows, which Conduit already feeds.
+
+**WHERE IT IS.**
+- `UCataclysmAbilitySystemComponent::ActOnEvent`, the kill-strike handler: Blade Echo and Thousand Cuts choose with
+  `UCataclysmDebuffs::StrongestEnemyNear`; only `bDashToStrongestAndStrike` (the Lunge enchantment) asks
+  `MarkedOrStrongestNear`. Thousand Cuts (`bDashToStrongestStrikeIfMarked`) is placed beside its enemy and stops there
+  unless `HoldsShadowMarkOn` it. Blade Echo raises the Bleed chance on a marked enemy for its hit
+  (`BladeEchoBleedChancePercent`, 100).
+- `UCataclysmAilments::SetChanceAtLeastOn`: a chance set on one enemy as a floor. `AddChancesSetOn` adds every set
+  chance first and applies floors after.
+- The generator: `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION` joins `STRONGEST_NEAR_ACTIONS` and is checked as the
+  others are. `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S5` rewrites `Shadow_capstone_200#4`
+  from `dash_to_strongest_and_strike` and refuses anything else.
+
+**TESTS.** `Cataclysm.ShadowStrikes.BladeEchoStrikesTheStrongestWithinTenMetresAndBleedsItIfMarked` and
+`Cataclysm.ShadowStrikes.ThousandCutsMovesBesideTheStrongestAndStrikesItOnlyIfMarked` replace the two tests that held
+the mark preference. Python: `test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them` and the name map in
+`tools/tests/test_charge_and_placed_action_names_match_the_engine.py`, and Thousand Cuts' phrase in
+`tools/tests/test_passive_effects_match_the_node_text.py`. Not yet run in Unreal; the guard proof planned for this slice
+breaks Thousand Cuts' mark check.
+
+---
+
+## 2026-12-20 — Sidestep is removed and its points returned, Quick Ward starts the shield's recharge on an evasion, Slow Exhale heals 5 a point on an evasion, What Doesn't Kill You raises maximum energy shield after one, and Blood Debt doubles on a marked enemy (the owner's edit of the Shadow tree, slice S3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The rows were written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **The Shadow has 16 keystones**, against the design's 15: Quick Ward is a one-point keystone and Sidestep, which it
+  replaces, was a 10-point basic node. The coordinating session accepted 16 (its ruling C2), and the design document's
+  sentence now says so.
+- **The Ritualist tree already has a node called Quick Ward.** The Shadow's has the same name, the owner's. Nothing in
+  the game requires names to differ between trees; it is listed for the owner to see.
+- **TWO MECHANISMS LEFT WITH NO ROW ARE REMOVED, by the owner's rule of 2026-12-20 that unused code goes in the same
+  change.** Keep the Count's longer hold before Fervour decays after an evasion (`fervour_hold_extended`, with
+  `ExtendKillDecayHold`, `KillDecayHoldFullSeconds` and their test); What Doesn't Kill You took its node. And
+  Relentless's old sizing by the whole hundreds of Fervour held (`for_each_hundred_class_resource_held`, with
+  `ForEachHundredClassResourceHeld`, `TimesSizedByFervourHeld` and its test); slice S6 made Relentless a burst. The
+  generator now refuses both names. A sweep of every column of both effects tables, against `development`
+  `6a243aff6`, found no other name that lost its last row. The first sweep compared six columns and missed the
+  second; the coordinating session asked for every column.
+- **AN EMPTY PASSIVE NODE TABLE REFUNDS NOTHING ON LOAD.** The refund already did nothing with no table. A table that
+  loaded with no rows would have read every node as removed and refunded a player's whole allocation; the coordinating
+  session asked for the guard on 2026-12-21. The empire tree's refund has the same gap and is guarded in the "every
+  point pays" batch, not here.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Shadow tree, 2026-12-20, as the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`). Slice S2 left these nodes out because each needed C++.
+
+| Node | Before | After |
+|---|---|---|
+| Sidestep (`keystone_d_kC`, a 10-point basic node despite its id) | 1 second off the movement skill's cooldown on an evasion, for every 5 points | removed |
+| Quick Ward (`keystone_d_kD`, new, keystone, 1 point, after What Doesn't Kill You at 6 points) | none | "Evading a hit starts your Energy Shield recharge at once." |
+| Slow Exhale (`basic_spine_006`, 8 points) | "Fervour drains 5% slower per point once it has begun to drain." | "Evading a hit restores 5 health per point." The owner kept it flat: "I've built a high evasion character and you evade a lot". |
+| What Doesn't Kill You (`basic_d_c1`, 6 points; Keep the Count until now) | 1 second longer Fervour hold on an evasion, for every 3 points | "For 4 seconds after you evade a hit, +1% increased Maximum Energy Shield per point." |
+| Blood Debt (`keystone_a_kB`) | "... to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark)." | "... to the strongest enemy within 10 metres, doubled if that enemy is Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Sidestep's saved points are returned (the coordinating session's ruling, 2026-12-20)**, as the empire tree's
+  retired nodes are. `UCataclysmPassiveTree::ReturnPointsOfRetiredNodes` drops every node the node table no longer has
+  from an allocation and returns their points; `FCataclysmSaveApply::CharacterInto` calls it on every load. A
+  character's unspent points are its available points less those spent, so dropping the node is the whole refund. With
+  no node table it changes nothing, so a missing table never empties an allocation.
+- **Quick Ward's id is `keystone_d_kD`** (the coordinating session's ruling): the editor gave it `keystone_FcNT5pEncr`,
+  and `keystone_d_kC` would hand a saved Sidestep's 10 points to a one-point keystone.
+- **Quick Ward's recharge starts by counting the wait as run** (mine): `ACataclysmCharacterBase::StartShieldRechargeNow`
+  moves the time of the last damage back to the wait of 3 seconds, so the next regeneration step refills the shield as
+  it would after a quiet 3 seconds. A character never hurt is left as it was. A new action, `shield_recharge_starts`,
+  on `dodge` only, its value 1.
+- **Slow Exhale is a flat amount of health** (Fraction Of `points`), which until now only Fervour could be. It is paid
+  as healing through `TopUp`, as a share of maximum health is, and takes the quarter-second trigger wait every action on
+  a hit-fired event takes.
+- **What Doesn't Kill You is an increase under `seconds_after_dodge` 4** (mine), the condition Slipstream, a Saboteur
+  node and two enchantments already use, rather than a stack: an evasion within the 4 seconds starts them again. The generator now
+  lists `max_energy_shield` as a stat asked with a condition, because `MaximumEnergyShield` evaluates its line with the
+  wearer's state; its probe, `ProbeScaledMaximumEnergyShield`, already measures that ask.
+- **"Deathmarked" is the wearer's own mark** (`HoldsShadowMarkOn`), as the build plan reads it for Blade Echo and
+  Thousand Cuts (J10, J11). Without the Deathmark keystone Blood Debt is never doubled.
+
+**THE ROWS.** `SHADOW_TREE_C_PLUS_PLUS_S3` in `tools/reapply_death_trees_workbook.py`, folded over `NODES`; each node's
+`before` is its rows on `development` `fe0f7a709`. `tools/reapply_shadow_tree_c_plus_plus_workbook.py` writes the
+combined branch's rows. Sidestep's node keeps an empty entry, so its rows are removed, and a node already without them
+is now left alone rather than counted as a change. Passive Effects goes from 1194 rows to 1192.
+
+**TESTS.**
+- `CataclysmShadowEditTests.cpp`, new, group `Cataclysm.ShadowEdit.`: Quick Ward against a character without the row
+  and one never hurt; Slow Exhale's 40 health at 8 points against no row and a flat row on mana; What Doesn't Kill You's
+  106 just after an evasion and 100 before it and 4.5 seconds after; the refund through the function on the real table,
+  with no table, with an empty node table and with only live nodes; and the refund through `CharacterInto`, against a
+  record of live nodes.
+- `CataclysmKillMarksTests.cpp`: `BloodDebtDoublesTheBleedPassedToAnEnemyTheHolderMarked`, a marked Elite given 40
+  against an unmarked one given 20.
+- `CataclysmEvadeAndFullTests.cpp`: the real-rows test reads Quick Ward, What Doesn't Kill You and Slow Exhale, and
+  that Sidestep and Keep the Count have no rows.
+- Python: the generator's new action and its refusals, the flat health amount and its refusal on mana, the engine names
+  and wiring, the node text, the keystone count with the Shadow at 16 and the design sentence saying so, and the
+  authored row count.
+
+---
+
+## 2026-12-20 — Phylactery revives you once a dungeon at a full bar and halves your maxima for the rest of it, and Soul Haste becomes Spent Souls Rise, a husk for each 10 Fervour spent (the Soul Collector tree, slice 8)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 5, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and this slice's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.ThirdVow.` 9 of 9. Proofs: Phylactery's once-a-dungeon check and its full-bar check, each PROVED.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), the Third Vow
+(`SoulCollector_capstone_100`):
+
+| Option | Before | After |
+|---|---|---|
+| 1 | Phylactery: a blow that would kill you instead spends all your Fervour (at least 50), once every 60 seconds. `fervour_lethal_save_every_seconds` 60 | **Phylactery**: "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." `revive_at_full_fervour_maximums_less_percent` 50 |
+| 3 | Soul Haste: 3% increased attack speed per 10 Fervour held | **Spent Souls Rise**: "Every 10 fervour you spend creates a Risen minion." (8b) |
+
+And the owner's answers: Phylactery is once per dungeon (answer 5); the Risen minion is a husk that reserves 3
+Fervour and lasts 8 seconds (answer 3).
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Each pool is full at its new, halved maximum** after the revival (J1). "Revived" restores them; the halving is
+  the price.
+- **Every death, hits and ticks alike** (J2 A). PHYLACTERY'S SENTENCE SAYS "IF YOU WOULD BE KILLED", WHILE THE FIVE
+  LETHAL SAVES IN `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` (a reprieve, War's Undying, the crossing
+  saves, a gadget's Jury Rig, Undying Will) ANSWER "A SINGLE HIT", AND A DAMAGE OVER TIME TICK IS NOT A SINGLE HIT
+  (ruled 2026-09-23). EACH DOES WHAT ITS OWN SENTENCE SAYS: theirs name a hit and answer only hits; this one names no
+  kind of damage and answers every death. So Phylactery is decided in
+  `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`, where every write of health at nought begins a death,
+  after Eternal Army and after every one of those saves has had its turn, so a cheaper save is used first.
+- **Exactly 6 metres** (J3 A): a reachable point exactly 6 m away, trying 8 directions evenly spaced from a random
+  first one; failing every one, the reachable point within 6 m nearest one of those exact points; failing that, where
+  the player stands. Reachable means on the navigation mesh with a path from where the player fell; the point is then
+  fitted to the character's collision. `TeleportTheWearerRandomly` was not reused: it takes any point within the
+  metres, which can be 1 m, and refuses during a movement skill.
+- **Nothing outside a dungeon** (J4): no dungeon to be once in or to last the remainder of. The revival is done by the
+  dungeon game mode, so the sandbox level, which has another game mode, never asks it.
+- **Spent Souls Rise counts each spend on its own and drops the remainder** (J5), as the three "per 10 Fervour
+  spent" nodes already do.
+- **The husk appears within 2 metres of the player** (J6). Every minion is drawn as a placeholder static mesh, so the
+  default's "takes the shape of the last enemy you killed" has nothing to build on and was dropped.
+- Recorded and accepted: the revival spends no Fervour (the sentence states no cost); no cap on husks beyond the
+  pool's room for their reserves; a revival inside a boss fight is allowed (it is not an exit, and the fight goes
+  on); the old Phylactery is deleted, not kept for any other row; the dungeon's figure is saved with the walk in
+  `FCataclysmSavedWalk` without a save version bump; the halving is a Less 50 on each maximum.
+
+**HOW IT IS BUILT (8a).**
+- `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery` revives when the player holds the stat, its bar is full
+  (`FervourBarIsFull`, which reads the pool alone, the reserve shortening the bar) and the dungeon has not revived it.
+  In order: health is set to 1, so nothing below reads a death again; the stat's figure is kept as the dungeon's
+  `PhylacteryMaximumsLessPercent` and the floor's effects are written again, which takes it off the three maxima;
+  health, energy shield and mana are filled to the new maxima; the player is moved; a `PHYLACTERY:` line is logged.
+- THE FIGURE IS THE STAT, 50, AND NOT A FLAG. The plan named `revive_at_full_fervour_once_per_dungeon` at a flat 1;
+  the row carries the 50 instead, so the figure is in the data. Above nought also means this dungeon's revival is
+  spent.
+- The halving is `FCataclysmPlayerFloorEffects::PhylacteryMaximumsLessPercent`, its own field, a Less multiplier on
+  `max_health`, `max_energy_shield` and `max_mana` multiplied with Starvation's and Wasting Sickness's. The game mode
+  writes it at every floor's start (`ApplyFloorRulesTo`) and on every beat (`ApplyChangingFloorEffects`), clears it in
+  `LeaveEmpireDungeon`, and saves it in `FCataclysmSavedWalk::PhylacteryMaximumsLessPercent`. The floor's panel says
+  "maximum health, energy shield and mana 50% less since Phylactery revived you".
+- THE DEATH POINT FINDS THE DUNGEON BY WALKING THE LEVEL, as `ACataclysmPlayerCharacter::Revive` does, rather than by
+  `GetAuthGameMode`: the same object in the running game, and the only one a test world, which has no authority game
+  mode, has.
+- `Cataclysm.PhylacteryDegrees` pins the first direction for tests.
+- DELETED: `fervour_lethal_save_every_seconds`, `MaySaveLethalBlowWithFervour`, `TakeFervourForLethalSave`,
+  `FervourLethalSaveLeast`, the wait and its clearing on death, and the save block in `PostGameplayEffectExecute`.
+  `Cataclysm.FervourPaid.PhylacterySavesALethalBlowBySpendingAllTheFervourHeld` and
+  `Cataclysm.FervourPaid.PhylacteryWaitsItsSecondsAndNeedsFiftyHeld` are deleted with it (two fewer tests);
+  `TheRealRowsGiveEighteenSixtyAndTwentyFour` keeps its name, cited above, and no longer checks Phylactery's row.
+  The exemption probe `ProbeFervourLethalSave` became `ProbePhylactery`. The Python checks moved:
+  `test_fervour_paid_where_the_engine_reads_it.py` (`test_a_death_forgets_the_shares`, renamed from
+  `..._and_the_save_wait`; `test_phylactery_is_decided_where_every_death_begins_after_the_hit_only_saves` and
+  `test_phylactery_asks_the_full_bar_once_per_dungeon_and_spends_no_fervour`, replacing
+  `test_phylactery_is_the_last_save_and_raises_its_spend_after_setting_health`);
+  `test_chained_souls_counts_as_held.py::test_the_full_bar_and_phylactery_read_the_pool_alone` keeps its name and
+  checks `FervourBarIsFull` in place of the deleted save; the inventories in
+  `test_every_gain_to_the_pool_goes_through_raise_pool.py` and `test_stat_lookups_hand_over_what_they_should.py`.
+  The C3c entry's proof table names the old tests as they were when those proofs ran.
+
+**HOW IT IS BUILT (8b).**
+- `husks_per_ten_fervour_spent` (1 in its row) is read in `UCataclysmAbilitySystemComponent::NoteFervourSpent` for
+  Fervour TAKEN FROM THE POOL only, as Unspent and Cinders Kept are; a reserve, which Bound Offering's share counts as
+  spent, raises none. That also means a husk's own reserve can never raise another. A SPEND UNSPENT REGAINS STILL
+  COUNTS: the Fervour was spent, and each husk costs its reserve (ruled by the coordinating session, 2026-12-20).
+- `floor(spent / 10)` husks per spend, each `UCataclysmDetonation::RaiseHuskAt`'s husk for 8 seconds, reserving 3;
+  none rises when the pool has no room for its reserve. `RaiseSpentSoulsHusks` stands each 1.5 m from the player,
+  evenly spaced from a random first direction, or half a metre short of the first wall on the way.
+- ONLY SPENDS `NoteFervourSpent` HEARS COUNT. Requiem's spend of every Fervour held and the other spends in
+  `UCataclysmFervour` do not note a spend, so Cinders Kept, Unspent and Spent Souls Rise all ignore them.
+
+**TESTS.** `Cataclysm.ThirdVow.` (nine): Spent Souls Rise's three -- 20 raises two husks of 8 seconds reserving 3 within
+2 m, 25 two more and 9 none (control: before the stat, none); Fervour not taken from the pool raises none (control:
+taken, two); a bar of 5 raises one of two (the control is the first). And Phylactery's six: a revival only at a full bar
+(control: one below full dies); a second killing blow in the same dungeon kills; the maxima halved and the pools full,
+kept by the next floor's start and whole after leaving; a tick answered like a hit (control: one below full dies); 6 m
+in the pinned direction and the figure kept by a save (control: a dungeon nobody was revived in saves nought); the real
+row, which passes after the workbook step.
+
+**PROOFS.** Three for slices 7, 5 and 8 together, the owner's cap for one change; two are this slice's, run in the
+window with `.claude/windows/sc_tree_slices_758_cpp_breaks.py`: Phylactery's once-per-dungeon check removed (the
+revival spends no Fervour, so the bar stays full and the player could not die), and its full-bar check removed. The
+third is slice 5's Reap Again. Written and not run: the halving not written on the beat, Spent Souls Rise's rounding
+down made rounding up, its taken-from-the-pool check removed, and the husk's 8 seconds not passed. Their tests are in
+`Cataclysm.ThirdVow.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Tide becomes Full Lantern, +10 to every attribute at a full Fervour bar with the reserve counted as held; Swift Reaper becomes Reap Again, 50 more Fervour to reset an Ultimate; and Unbroken Chain lengthens only the four chain nodes, by 0.25 seconds a point (the Soul Collector tree, slice 5)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.FirstVow.` 6 of 6. Proof: Reap Again's "if able" removed, PROVED.
+- **TROPHY OF THE STRONG WAS LENGTHENED BY UNBROKEN CHAIN BEFORE THIS SLICE, AND IS NO LONGER.** Its sentence, "20%
+  more damage for 10 seconds" after an Elite kill, says nothing of a chain; the engine lengthened every passive stack a
+  kill grants. Now only the rows marked `kill_chain_seconds` are lengthened.
+- Rehearsed on a copy of the workbook with slices 7 and 8: `--check` "11 change(s) to make", the write "'Passive
+  Effects' now holds 1194 rows (was 1194)", then `--check` "every row of slices 7, 5 and 8 is already written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19). The First Vow
+(`SoulCollector_capstone_25`) and Unbroken Chain (`SoulCollector_basic_b_a1`):
+
+| Node | Before | After |
+|---|---|---|
+| First Vow, option 1 | Soul Tide: +1 Fervour a kill when kills come within 2 seconds of each other. `fervour_per_kill` 1 under `kill_chain_within_seconds` 2 | **Full Lantern**: "+10 to all attributes when at maximum Fervour. Fervour reserved counts as Fervour held." `attributes_at_full_fervour` 10 and `reserved_fervour_counts_as_held_percent` 100 |
+| First Vow, option 3 | Swift Reaper: 2% increased movement speed per 10 Fervour held | **Reap Again**: "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown." `ultimate_cooldown_reset_fervour_cost` 50 |
+| Unbroken Chain | "allows 1 second more between kills for every 4 points": `kill_chain_seconds` 1 at 4 points and 1 at 8 | "Kills in a chain may be 0.25 seconds further apart per point." `kill_chain_seconds` 0.25, one row |
+
+Owner answer 6 (2026-12-19): Reap Again's cost is intended; most Ultimates cost 50, so a second cast needs 100 held.
+The row count stays 1194: Full Lantern one row more, Unbroken Chain one fewer.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unbroken Chain lengthens only the rows marked for it (ruling B).** A new column on the Passive Effects sheet,
+  `Stack Seconds From`, holds `kill_chain_seconds` on the seven kill-stack rows of the four chain nodes: Kill Chain
+  (`basic_b_a0`, two rows), Gathering Pace (`basic_b_c0`), Borrowed Time (`basic_b_c1`) and Reaper's Rhythm
+  (`keystone_b_kC`, three rows). The other two choices were the column through the enchantment table as well, which
+  would have put `DT_EnchantmentEffects` into the editor step, and a list of the four nodes in C++, which the C1 build
+  note advised against because the choice would then be in code rather than in the data.
+- Accepted as written: Full Lantern's +10 is flat on each attribute, so gear's increases to an attribute multiply it
+  and it reaches everything an attribute reaches, minion scaling included; the stat line is rebuilt each time the bar
+  becomes full or stops being full, for a holder only, and a reserve that changes without the pool or its maximum
+  moving is picked up at the next rebuild; the share of the reserve counted as held is capped at 100%, so Chained
+  Souls' 48% and Full Lantern's 100% count it once; Reap Again's "if able" is judged after the Ultimate's own cost is
+  paid, its 50 is a spend everywhere (`fervour_spent`, Cinders Kept, Unspent, the use's Fervour-spent mark), it runs
+  before Soul Barrage's spend, and a free start (Follow Through and the like) is not a use and resets nothing.
+
+**HOW IT IS BUILT.**
+- Full Lantern: `UCataclysmAbilitySystemComponent::FervourBarIsFull`; `UCataclysmPlayerClassStats::ApplyTo` adds the
+  stat to each of the eight attributes while the bar is full; `ACataclysmPlayerCharacter::OnClassResourceChanged`
+  rebuilds the stat line when a holder's bar fills or stops being full, guarded against re-entry.
+  `ReservedFervourCountedAsHeld` is capped at 100%. A cost: a holder rebuilds the whole stat line at each crossing.
+- Reap Again: `UCataclysmSkillTemplate::SpendReapAgain`, in `CommitAndBegin` after Soul Fuel's spend and before Soul
+  Barrage's, for a paid use of a skill made for the Ultimate slot. It spends the whole cost or nothing, records the
+  spend as Soul Fuel's is recorded, refills the Ultimate's charges and removes the effects granting its cooldown tag.
+- The chain marking: `FCataclysmPassiveEffectRow::StackSecondsFrom`; `UCataclysmPassiveTree::EnchantmentRowsFor`
+  records the stack key of each marked row; the equipment component hands the keys to the ability system with
+  `SetKillChainStackKeys`; `ActOnEvent`'s kill-stack grant lengthens only those keys, where before it lengthened every
+  key beginning "Passive_". `tools/generate_datatables.py` reads the column and refuses any other stat in it, and a
+  mark on a row with no stacks of its own granted by a kill.
+
+**TESTS.** `Cataclysm.FirstVow.` (six): +10 to each attribute while the bar is full (control: one below full adds
+nothing); the bonus comes and goes as a player's bar fills and empties; the reserve counts as held at most once; Reap
+Again spends 50 more and clears the cooldown at 100 held, and spends nothing with 40 left (control: without the stat
+the cooldown runs); a skill in another slot is left alone; the real rows, which pass once the rows are written.
+`Cataclysm.FervourLossAndChain.UnbrokenChainLengthensAPassiveKillStackAndNotAnEnchantments` gains the Trophy control,
+and `TheFourChainNodesRowsAreMarkedAndTrophyOfTheStrongsAreNot` reads the real rows. `Cataclysm.StatExemption.` probes
+both new stats. In Python, `tools/tests/test_passive_rows_carry_the_action_columns.py` holds the column's order and
+its refusals.
+
+**PROOFS.** One of the three for slices 7, 5 and 8 together: Reap Again's "if able" removed, so a use holding less than
+50 spends what it holds and still clears the cooldown. Not run: the reserve not counted as held, and the chain seconds
+added to every passive kill stack again. Their tests are in `Cataclysm.FirstVow.` and
+`Cataclysm.FervourLossAndChain.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Barrage spends half the Fervour held on each use of a projectile skill and adds a projectile for every whole 10 spent (the Soul Collector tree, slice 7)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 5 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (this slice's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.SoulBarrage.` 4 of 4.
+- Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'
+  now holds 1194 rows (was 1194)", then `--check` "every row of the Soul Barrage slice is already written; nothing
+  written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** Answer 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile
+per 10 Fervour spent. This gives the Final Vow a spending choice." The coordinating session ruled on 2026-12-20 that it
+reaches projectile skills only, adds one projectile for every whole 10 spent, and that a melee skill spends nothing.
+
+| Option | Before | After |
+|---|---|---|
+| Soul Barrage (`SoulCollector_capstone_200`, the Final Vow's third option) | "+1 projectile for every 10 Fervour held." `projectile_count` flat 1, scaled by Fervour held, step 10; nothing spent | "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent." `projectile_skill_fervour_spend_percent` flat 50 |
+
+The sentence is the owner's words with "When you use a projectile skill, you" put in front, for the ruling that only
+projectile skills spend. The coordinating session accepted it on 2026-12-20: "per 10" already says only whole tens
+count, as the tree's other "per 10" sentences do. The row count stays 1194: one row out, one in.
+
+**HOW IT WORKS.** `UCataclysmSkillTemplate::SpendSoulBarrage` runs in `CommitAndBegin` straight after Soul Fuel's
+spend, so "current" Fervour is what is held once the skill's own cost and Soul Fuel are paid. It takes the share of
+the pool, records it as a spend (`fervour_spent` with the skill's tags, `resource_consumed`, the War count) and adds it
+to `FervourSpentByThisUse`, so the use is marked as one that spent Fervour.
+`UCataclysmProjectileSkill::ExtraProjectilesWithRows` then adds one projectile for every whole 10 spent
+(`FervourPerSoulBarrageProjectile`), to a single throw and to every throw of a rack.
+
+**JUDGEMENTS.** Judgement 1 was ruled by the coordinating session on 2026-12-20 (choice A); the others were accepted as
+written the same day.
+- **A use spends 50% even when that buys no projectile** (ruled A): holding 15, the use spends 7.5 and fires no extra
+  projectile. The owner's sentence names no exception, and the spend still counts for every node that reads one. The
+  coordinating session tells the owner, who can change it.
+- **Which uses spend**: a paid use of a projectile skill the added projectiles reach, one with a speed above nought or a
+  rack that scatters over an area (`UCataclysmProjectileSkill::SoulBarrageReaches`, the test `ProjectilesOfOneUse` and
+  `ProjectilesOfOneThrow` make). Grasping Dead, with no speed, spends nothing. A free repeat is not a use. A skill whose
+  own row holds or spends all Fervour is skipped, as Soul Fuel skips it. Heavy and Ultimate projectile skills spend.
+- **The share is of the pool**: Fervour counted as held but reserved (Chained Souls) cannot be spent.
+- **The spend is a spend everywhere**: Cinders Kept, Unspent, the War count, Soul Shatter, Final Rites and Pyre's area
+  per 5 spent all read it.
+- **A rack spends once a use**, and every throw carries the extra projectiles, by the ruling for issue #3098.
+- **Whole tens, rounded down**: 17.5 spent adds 1; 9.9 adds none.
+
+**TESTS.** `Cataclysm.SoulBarrage.`: holding 35, a projectile skill spends 17.5 and fires 2, and the use is marked;
+holding 40 it spends 20 and fires 3; holding 15 it spends 7.5 and fires 1; without the row it spends nothing and fires
+1. A melee skill and a projectile skill with no speed spend nothing, against one with a speed that spends 17.5. A rack
+holding 40 spends 20 once and puts 3 in the air with every throw. The real row, which passes only once this row is in
+the tables, has no `projectile_count` row left on the option. `Cataclysm.StatExemption.` probes the new stat.
+`tools/tests/test_passive_effects_match_the_node_text.py` names this slice's script beside its row count, still 1194.
+
+**PROOFS.** None of the three for slices 7, 5 and 8 together is this slice's; slice 8's Phylactery and slice 5's Reap
+Again guard larger changes to play. Written and not run (`.claude/windows/sc_tree_slice7_cpp_breaks.py`): the
+projectile-skill check removed, so a melee skill would spend half the Fervour held, and the rounding made rounding up.
+Their tests are in `Cataclysm.SoulBarrage.` and pass in the window.
+
+---
+
+## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
+
+**SAID FIRST.**
+- **Written to the workbook after Soul Collector slice 4 merged, then built and run in Unreal; evidence at the end.**
+  The registered count of the Unreal tests was a static count, 182; the run performed 207, all passed. The difference is
+  the `Cataclysm.Passives.` group, 165 run against 140 counted by name literals.
+- **Quickening doubles every damage over time's total.** Frequency shortens the gap between ticks and leaves each tick
+  and the duration alone. The owner was told (J2 (a)).
+- **Both sentences are the coordinating session's wording, not the owner's text.** The owner's capstone file decides
+  what each option does; the tree's standard stat names decide how it is worded.
+
+**WHAT THE OWNER DECIDED.** The owner sent the four Shadow capstones' new options on 2026-12-20
+(`.claude/windows/shadow_owner_cuts_2026-12-20.json`). Two of them are rows on mechanisms that already exist, and this
+slice builds them. Blade Echo, Thousand Cuts (slice S5) and Relentless (slice S6) need C++ and come later. The rulings
+are the coordinating session's on its Shadow build plan, 2026-12-20 (`.claude/windows/shadow_owner_answers_2026-12-20.md`).
+
+| Option | Owner's file, verbatim | Sentence written | Before | Row |
+|---|---|---|---|---|
+| The First Cut, option 3: Quickening | "+100% increased dot tick rate" | "+100% increased damage over time frequency." | +3% increased Movement Speed for every 10 Fervour held | `dot_frequency` increased 100, no required tag |
+| The Third Cut, option 2: Chain Execution | "Each kill adds 10% crit multiplier for 4 seconds." | "Each kill gives you +10% increased Critical Strike Multiplier for 4 seconds." | A kill makes your next hit within 2 seconds a critical strike | `crit_multiplier` increased 10, scaled by `own_stacks` step 1, on `kill`, Stack Seconds 4, no cap |
+
+**WHY THE WORDING DIFFERS FROM THE OWNER'S FILE.** The coordinating session ruled on 2026-12-20: the owner's file
+decides WHAT each option does, and the tree's standard stat names decide HOW it is worded. "dot tick rate" beside
+Arterial's "damage over time frequency" would read as two different stats, which breaks the owner's rule that players
+should not have to find out by testing. The coordinating session tells the owner.
+
+**JUDGEMENTS, LABELLED AS SUCH.** All are the coordinating session's rulings of 2026-12-20.
+- **J1 (a), Chain Execution's stacks lapse alone, with no cap**: one stack a kill, each its own 4 seconds, as Perfect
+  Hunter's (slice S2). The generator already allows an uncapped own stack on `kill` since slice S2.
+- **J2 (a), Quickening is `dot_frequency` +100%**, which doubles each damage over time's total, rather than the same
+  total in half the time, which would need new C++.
+- **J3 (a), Quickening is unscoped**: it reaches every damage over time the character applies, not only Bleed and Poison.
+- **J4, "increased"**: the Shadow's other critical strike multiplier rows are increased (`basic_b_stem1` and
+  `basic_b_a0`).
+
+**A MINION'S KILL UNDER CONDUIT.** Once the Ritualist keystone Conduit merges, a minion's kill is the summoner's kill and
+grants a Chain Execution stack, by the owner's rule of 2026-12-20 that every on-kill effect is triggered under Conduit.
+This needs no special handling: Chain Execution's row is an ordinary own stack on `kill`.
+
+**THE NEXT-HIT CRITICAL STRIKE CHARGE STAYS.** Chain Execution was the only row that granted it on `kill`. Slip (on
+`dodge`) and Brim (on `resource_full`) still use it, and `kill` stays an allowed event. The C++ comments that called it
+Chain Execution's charge now name Slip and Brim, and say Chain Execution used it until this slice; dated history is left
+as it was. `CataclysmStatPipeline.h` also said "On `kill` and no other event", which has been false since slice C6a; it
+is corrected.
+
+**THE ROWS.** `SHADOW_CAPSTONE_DATA` in `tools/reapply_death_trees_workbook.py` holds the two options, folded by node and
+option as the Second Vow's are; each option's `before` is its row on `development` `f4dd97c15`.
+`tools/reapply_shadow_capstone_data_workbook.py` writes only those two, refuses an option holding anything else, and
+reads the workbook back to prove no other cell moved. Passive Effects stays at 1196 rows: each option's one row is
+replaced by one.
+
+**TESTS.**
+- `CataclysmDeathTreesTests.cpp`, new:
+  - `ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone`: the real row through the player's allocation. Three
+    kills a second apart hold three stacks; 4.5 seconds after the first, two; later, none. THE CONTROL: Shadow Step
+    chosen hands over no action under Chain Execution's key.
+  - `QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime`: against Opening Strike chosen, the gap between
+    ticks halves, the tick and the duration are unchanged, and the total doubles, both unscoped and for Poison.
+- `CataclysmCritsAndExecutesTests.cpp`: the real-rows test pins Chain Execution's new row. The hand-built charge test is
+  renamed `AKillsChargeMakesTheNextLandedHitCriticalAndOnlyThatOne`, since its row is no longer Chain Execution's.
+- `tools/tests/test_passive_effects_match_the_node_text.py`: Chain Execution's "each kill" is recorded as how its
+  sentence states the own stack's event, as Perfect Hunter's "each enemy you kill" is.
+
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| The new script, `--check` on the real workbook after merging `development` `fe0f7a709` | 2 changes planned, exactly the two options |
+| Passive Effects after the write | 1194 rows; the CSVs regenerated from it byte-identical to the committed ones |
+| Whole Python suite, at the workbook state | `1 failed, 13051 passed, 11 skipped in 1120.80s`; JUnit 13063 tests, 1 failure, 0 errors, 11 skipped. The failure was the asset check, before the editor step |
+| The 46 test files reading `CataclysmSkillEffects`, after a comment correction there | `2841 passed in 116.16s` |
+| `ruff check .` | All checks passed |
+| Unreal build | `Build: Succeeded - 121 actions, 111 files compiled` |
+| Editor step | rebuilt `DT_PassiveEffects` and `DT_PassiveNodes`; `test_datatable_assets_are_current.py` 18 passed |
+| Unreal tests, seven groups | `207 tests performed, 207 succeeded, 0 failed`: DeathTrees 10, CritsAndExecutes 6, ShadowVows 9, HitTargetFacts 5, BossFervour 5, CriticalCap 7, Passives 165. `Test saves: 0 written and deleted, 0 left behind` |
+
+Guard proofs (2), both with `test_prefix="Cataclysm.DeathTrees."`:
+
+| Break | With it in | Restored |
+|---|---|---|
+| `CataclysmSkillEffects.cpp`: `const float FrequencyScale = 1.0f + 0.0f * AsMultiplierForSkill(` (frequency ignores every row) | PROVED: 10 performed, 1 failed: `QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime` | 10 performed, 10 succeeded |
+| `CataclysmItem.cpp`: `Effect->ScaleMaxSteps < 0` for `<= 0` (an uncapped own stack no longer lapses alone) | PROVED: 10 performed, 2 failed: `ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone`, `PerfectHuntersKillStacksEachLapseAloneThroughThePortsBuilder` | 10 performed, 10 succeeded |
+
+Both failed tests were predicted; the second was predicted as "very likely".
+
+---
+
+## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, narrow groups and three guard proofs; no whole run.** Build "Succeeded -
+  120 actions, 110 files compiled". The editor step changed exactly `DT_PassiveEffects`, `DT_PassiveNodes` and
+  `datatable_asset_sources.json`, and `tools/tests/test_datatable_assets_are_current.py` then "18 passed". Eight
+  groups: "76 tests performed, 76 succeeded, 0 failed", none skipping part of what it checks, "Test saves: 0 written
+  and deleted, 0 left behind".
+- The workbook rows were written by `tools/reapply_soul_collector_thresholds_and_kills_workbook.py` after the Shadow
+  tree's slice S2 (#3473) merged, as the coordinating session ordered: on development `f4dd97c15`, `--check` "3
+  change(s) to make; nothing written", the write, then `--check` "every row of the thresholds and kills slice is
+  already written; nothing written". `game/Data/PassiveEffects.csv` holds 1194 rows, from 1196.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), "fervour" written "Fervour"
+and trailing spaces dropped, as slice 3 did. Each node needed C++, because no data row can say it:
+
+| Node | Before | After |
+|---|---|---|
+| Generous Count (`SoulCollector_basic_a_c0`, 6 points) | each threshold reached 1 Fervour sooner a point | "You require 10% less Fervour per point to reach each of your Fervour related thresholds." `fervour_threshold_reduction_percent` flat 10 |
+| Tolling Count (`SoulCollector_keystone_a_kC`, 1 point) | a 100% weapon damage blast within 5 metres on rising to a threshold, each threshold once in 5 seconds | "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This happens for each unique threshold." `fervour_threshold_spirit_weapon_percent` flat 30 |
+| Last Breath (`SoulCollector_basic_spine_002`, 6 points) | 1% of maximum health a kill for every 2 points, three rows | "Each kill restores 0.5% of your current health per point." `health_restored_on_kill_of_current_percent` flat 0.5, one row |
+
+**JUDGEMENTS, ACCEPTED BY THE COORDINATING SESSION ON 2026-12-20.**
+- **Generous Count is a percent and replaces the flat stat.** Each threshold's figure is multiplied by 1 less the
+  share, held from 0 to 100, in `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`: at 6 points, 60%, the
+  40 threshold is reached at 16. It reaches the four vow thresholds only, as the Death trees' slice C3d ruled; Steeled
+  Resolve's "above 50" and Held Close's "hold 50 or more" are conditions, not thresholds. The flat
+  `fervour_threshold_reduction` is removed, since no row uses it.
+- **Tolling Count keeps one clock per threshold** (`SendFervourThresholdSpirits`). A threshold reached starts its
+  clock; the first spirit goes 1 second later, then one a second while it stays reached; a threshold lost stops it.
+  "The nearest enemy" is the nearest living enemy within 10 metres, the reach `strike_nearest_near` uses; with none that
+  near the spirit strikes nothing. Each spirit is the character's own hit, typed Death, as Spirit Volley's are, so a
+  spirit's kill is the character's. The old blast's event `fervour_threshold_reached` stays in the code with no row.
+- **"Reached", not "above"**, in Tolling Count's sentence (ruled J2): the owner wrote "remain above a fervour
+  threshold", and since slice 3 "above" means strictly above. The test is the one every vow clause uses, at or past the
+  figure, so the sentence says "while you have reached a Fervour threshold".
+- **Last Breath is paid where Long Hold is**, by `UCataclysmFervour::RestoreHealthOnKillAtNoCost`, so every kill that
+  healed still heals: an own kill, a kill by a row's action, and a follower's kill that Death's Toll makes the
+  character's (and, under Conduit, a minion's kill, which names the character as killer). "Current health" is the
+  health at the kill, before Long Hold or Last Breath heals, paid through `TopUp`, so capped at maximum and reduced by
+  received-healing reductions like every heal. The Ravager's Long Hold keeps `health_restored_on_kill_at_no_cost`, of
+  maximum health; the two nodes no longer share a stat.
+
+**PROVED**, three guard proofs with `prove_cpp_guard`, each failing exactly the one test predicted and passing restored:
+
+| Break | Prefix | Failed with the break in |
+|---|---|---|
+| Generous Count's percent read as a flat amount | `Cataclysm.FervourThreshold.` | `GenerousCountReachesEachThresholdSooner` (5 performed, 1 failed; restored 5 of 5) |
+| Tolling Count's spirits sent once in total, not per threshold | `Cataclysm.ThresholdsAndKills.` | `TollingCountSendsOneSpiritASecondForEachThresholdHeld` (4 performed, 1 failed; restored 4 of 4) |
+| Last Breath's share read off maximum health | `Cataclysm.ThresholdsAndKills.` | `LastBreathRestoresAShareOfTheHealthHeldAtTheKill` (4 performed, 1 failed; restored 4 of 4) |
+
+**TESTS.** `Cataclysm.ThresholdsAndKills.`: Generous Count at 60% (the 40 threshold not reached at 15.9 and reached
+at 16, and 39.9 against 40 with no grant); Tolling Count with two thresholds held (two spirits after one second, four
+after two) and with one; Tolling Count striking nothing beyond 10 metres and the nearer of two enemies; Last Breath at
+3% healing 15 at 500 of 1000 health and nothing at full; and each node's real rows, which pass only once these rows
+are in the tables. `tools/tests/test_passive_effects_match_the_node_text.py` counts 1194 rows and lists Generous Count
+among the nodes whose "less" the engine multiplies; `tools/tests/test_class_passive_trees.py` counts its "10% less" as
+one more magnitude and one more non-keystone node relying on the widened rule.
+
+---
+
+## 2026-12-20 — Follow Through's sentence says that a minion's kill repeats nothing, under the owner's Conduit ruling
+
+**SAID FIRST.** Text only. This branch changes no code, and nobody has played it.
+
+- **The owner's ruling of 2026-12-20, verbatim:** "It should just work. Remember, what the player expects is what we
+  should be building. So any on kill effects you have should be triggered by conduit."
+- **What Follow Through can do with a minion's kill.** Under the Ritualist keystone Conduit, a minion's kill is the
+  player's kill: `UCataclysmCombatEvents::AttackerOf` names the summoner. So Follow Through (`Ravager_keystone_b_kB`)
+  hears the kill. But it repeats the killing attack by finding that skill by name among the player's own skills
+  (`UCataclysmFollowThrough::NoteMeleeKill`), and a minion's blow is no skill of the player's. So it repeats nothing.
+  That is how the code reads on development; it was not run.
+- **The coordinating session ruled on 2026-12-20** that the sentence says so, rather than leaving the player to find it
+  out by testing. The sentence ends: "A minion's kill repeats nothing, having no attack of yours to repeat."
+- **The game's Conduit behaviour belongs to a separate branch built by another session.** This entry records the text
+  only.
+
+**Affects:** `docs/Ravager_Class_Tree_Final.json` (Follow Through's description) and `game/Data/PassiveNodes.csv`
+(regenerated). `DT_PassiveNodes.uasset` is rebuilt with this branch's other passive changes when its editor step runs.
+
+---
+
+## 2026-12-20 — The Shadow tree's new numbers: ten nodes take the owner's figures, every one that paid only at a step of points pays from its first point, and Hunting Ground becomes Perfect Hunter (the owner's edit of the tree, slice S2)
+
+**SAID FIRST.**
+- **Nobody has played it.** The rows are written to `docs/All_Things_Cataclysm.xlsx` on the merge of development
+  `0b76fbd9c`, after Soul Collector slice 3 and Shadow slice S1 merged; the evidence is below.
+- **Two nodes of the owner's edit are not here**: Slow Exhale ("Evading a hit restores 5 health per point") and What
+  Doesn't Kill You (more maximum energy shield for 4 seconds after an evade). The generator refused both on a dry run:
+  a flat amount of a pool other than Fervour pays nothing in the game, and nothing asks for maximum energy shield under
+  a condition. The coordinating session moved both to slice S3, which adds the C++; until then both keep their old
+  sentences and rows.
+- **Perfect Hunter's sentence is the coordinating session's rewording**, not the owner's text: the corrected copy said
+  "The stacks last 4 seconds, restarted by each new stack", a default the coordinating session had added, which
+  contradicts its ruling J1 (a) that each stack lapses alone. Chain Execution's sentence (slice S4) was reworded the same
+  way. Both are listed for the owner to see.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`), and the owner capped Deep Venom at 10 points ("For the shadow
+tree stuff, sure."). The owner's rule of 2026-12-20 applies: no node may need several points before it gives anything,
+so a "for every N points" ladder becomes one row a point. Slice S1 changed only sentences, positions and two edges.
+This slice changes the numbers behind ten nodes, on rows that already exist.
+
+| Node (maximum points) | Before | After | At full points, before → after |
+|---|---|---|---|
+| Deep Venom (12 → 10) | +2% increased Poison damage per point | a 10% chance per point that a hit applies Poison | 24% increased → a 100% chance |
+| Festering (10) | +1% increased Poison damage for every 2 points, per second poisoned, up to 10 s | +5% per point | 50% → 500% at 10 seconds |
+| Venomed Prey (8) | +2% increased damage per point against your Poison | +5% | 16% → 40% |
+| Bide (6) | against a Boss, a 3% chance per point to apply Poison | 10% | 18% → 60% |
+| Clean Kill (8) | 1% of maximum health for every 2 points, on a critical kill | 0.5% per point | 4%, unchanged |
+| Wearing Cut (8) | +1% increased damage for every 2 points, per hit in a row, up to 10 | +0.5% per point | 4% per hit, unchanged |
+| Find the Rhythm (8) | against a Boss, 1 s off the movement cooldown for every 4 points, per critical strike | 0.25 s per point | 2 s, unchanged |
+| Through and Through (8) | 1 Fervour for every 2 points, per enemy the movement skill hits | 0.5 per point | 4, unchanged |
+| Untouched (6) | +1% Evasion chance for every 2 points, per 20 Fervour held | +1% per point | 3% → 6% per 20 Fervour |
+| Hunting Ground → Perfect Hunter (1) | no Fervour drain while no enemy is within 20 metres | "Your hits cannot be evaded. Each enemy you kill gives you +5% increased Evasion chance for 4 seconds." | new |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Perfect Hunter's stacks lapse alone, with no cap** (the coordinating session's ruling J1 (a)): one stack a kill,
+  each its own 4 seconds. The game already did this for any event on an own-stack row with no cap
+  (`CataclysmItem.cpp`, the traps ruling M4 (a) of 2026-10-21); the generator allowed it on `trap_triggered` only.
+  `OWN_STACKS_LAPSING_ALONE_EVENTS` in `tools/generate_datatables.py` now names `kill` too. Evasion's 60% cap still
+  applies to the total.
+- **"Your hits cannot be evaded" is `hit_evasion_suppressed`**, the stat behind the enchantment of those words, which
+  every hit reads; the Ravager's "Your melee hits cannot be evaded" is a different stat, `melee_evasion_suppressed`.
+- **Hunting Ground's condition stays in the game** (`no_enemy_in_reach`) though no authored row reads it now. The
+  coordinating session ruled on 2026-12-20 to list it as built ahead rather than remove it: "kept for a future row: the
+  mechanism is built and tested, and Hunting Ground's row went with the owner's Shadow edit of 2026-12-20". So it is in
+  `BUILT_AHEAD_OF_THEIR_ROWS` in `tools/tests/test_every_condition_has_a_row_or_is_listed_as_built_ahead.py`, and its
+  C++ is unchanged.
+
+**THE ROWS.** `SHADOW_TREE_EDIT` in `tools/reapply_death_trees_workbook.py` holds the ten nodes; each node's `before` is
+its rows on `development` 6222662be. `tools/reapply_shadow_tree_edit_workbook.py` writes only those ten, refuses a node
+holding anything else, and reads the workbook back to prove no other cell moved. 18 Passive Effects rows fewer (1214 to
+1196 on the merge of development `0b76fbd9c`; 1213 to 1195 before it): Festering 5 to 1, Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1,
+Untouched 3 to 1, and Perfect Hunter 1 to 2.
+
+**TESTS.**
+- `tools/tests/test_generate_datatables.py`: an own-stack row with no cap on `kill` is carried through; THE CONTROL, the
+  same row on `hit_dealt`, is still refused.
+- `CataclysmDeathTreesTests.cpp`: Perfect Hunter's real row, end to end through the port and the builder. Two kills 2
+  seconds apart, and 4.5 seconds after the first only the second stack stands; stacks that lapsed together would still
+  be two. THE CONTROL: the starting node alone grants nothing.
+- Old figures pinned elsewhere moved to the new ones: Clean Kill, Festering, Venomed Prey, Find the Rhythm and the
+  Hunting Ground row. The test of a stepped action row's own name now uses Picked Clean, a Necromancer node that still
+  has steps, since Find the Rhythm no longer has any.
+- `tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py`: the passive spell damage increases that are the
+  spell half of a pair go from 71 to 68, because Wearing Cut's four spell rows became one. Development and this branch
+  were compared node by node, and only `Shadow_basic_b_b1` changed, 4 to 1.
+
+**EVIDENCE.** On the merge of development `0b76fbd9c` (merge commit `9975ef021`), and its asset commit.
+
+| Check | Result |
+|---|---|
+| `python tools/reapply_shadow_tree_edit_workbook.py --check`, before writing | 10 changes to make, the ten nodes |
+| The write, then `--check` again | "every row of the Shadow tree edit is already written; nothing written" |
+| `python tools/generate_datatables.py --check` | exit 0; Passive Effects 1196 rows |
+| Whole Python suite, `python -u -m pytest` | 13047 passed, 11 skipped, 1 failed in 1254.77 s; JUnit 13059 tests, 1 failure, 0 errors, 11 skipped. The failure is the asset check, naming only `PassiveEffects.csv` and `PassiveNodes.csv`, before the editor step |
+| `ruff check .` | All checks passed |
+| `python tools/check_resolved_cpp.py --changed` | 40 files read, 0 with complaints |
+| Build | Succeeded, 120 actions, 110 files compiled |
+| `python tools/run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets and left 33 already current, 5882 rows in total |
+| `tools/tests/test_datatable_assets_are_current.py` after the editor step | 18 passed |
+| Unreal tests, 107 groups in one editor start: every group in the 42 test files that read the passive tables or that this branch changes | 1792 performed, 1792 succeeded, 0 failed; 5 skipped part of what they check, because the art packs are absent from the worktree: four in `Cataclysm.Effects.` and `Cataclysm.FollowThrough.ABasicAttackKillRepeatsOnTheNextFrameAndKeepsTheSwingInterval` |
+| Unreal test saves | 12 written and deleted, 0 left behind |
+| C++ guard proof | none; no C++ source outside the tests changed |
+
+---
+
+## 2026-12-20 — The Shadow tree's sentences, positions and two edges as the owner edited them: nine sentences lose a clause, Momentum is reworded, four nodes move, and Keen Edge and Light Feet hang off Fervour (the owner's edit of the tree, slice S1)
+
+**SAID FIRST.**
+- Nothing a node does in play changes except where Keen Edge and Light Feet can be taken from. It has not been played.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, and the coordinating session corrected
+two edges (`.claude/windows/shadow_owner_answers_2026-12-20.md`). This slice carries the parts that change only text,
+position and edges. The numbers, Sidestep's removal, Quick Ward and the capstones are later slices
+(`.claude/windows/shadow_build_plan_2026-12-20.md`).
+
+| Node | Words removed from its sentence |
+|---|---|
+| Fervour | ", so a pause in the killing is what empties it and a full bar means a run of quick kills" |
+| Big Game | ", whose kills fill 25 Fervour rather than 10" |
+| Killing Pace | ", so one kill carries you to the next" |
+| Telling Blows | ", which keeps the bar up in a long fight where kills are rare" |
+| Arterial | ", so more of it lands before a quick kill" |
+| Hit and Run | ", which a bleeding enemy is while it chases you" |
+| Read the Giant | ", where no kill comes to reset or refill you" |
+| Hunting Leap | ", so the jump after a kill reaches the next target" |
+| Deep Cut | "An enemy you leave bleeding behind you has to chase you, and Bleed deals its damage while it moves." |
+
+- **Momentum is reworded with the same figure**: "Fervour begins to drain 6 seconds after your last kill, rather than 4",
+  where it said "2 seconds later after your last kill: 6 seconds rather than 4". Its row still adds 2 seconds to the 4
+  the Fervour node grants. `tools/tests/test_passive_effects_match_the_node_text.py` now checks the sentence's 6 and 4
+  against the two rows (`VALUE_IS_A_DIFFERENCE_FROM_A_ROW`).
+- **Keen Edge (`basic_b_stem0`) and Light Feet (`basic_c_stem0`) hang off Fervour at 1 point**, where they hung off Big
+  Game and Quick Recovery at 2. The two edges keep their identifiers `e_42` and `e_56`, so the edge rows keep their
+  names, as `e_43` and `e_57` do (ruled 2026-12-20); the owner's file gave them new random ones. A new test,
+  `test_the_shadows_keen_edge_and_light_feet_hang_off_fervour_at_one_point`, holds both.
+- **Four nodes move** where the owner's file puts them: Keen Edge, Light Feet, Two Marks (`keystone_b_kD`) and Riposte
+  (`keystone_d_kA`). Identifiers are unchanged, so a saved allocation loads as before.
+- Hit and Run's earlier judgement that it is judged at each tick (the entry quoting "which a bleeding enemy is while it
+  chases you") stands; only the sentence's explanation is gone.
+
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| Readers on the merge of development `9a3072082` (232 test files naming the Shadow tree, the passive tables, a class tree file, `DECISIONS.md` or the kill Fervour tests) | 5763 passed, 1 skipped; JUnit 5764 tests, 0 failures, 0 errors, 1 skipped; ruff passes |
+| Whole Python suite on `6aba3277c` | 13046 passed, 12 skipped in 1544.48 s; JUnit 13058 tests, 0 failures, 0 errors, 12 skipped |
+| `generate_datatables.py` after the merge | all 35 CSVs identical to the committed ones |
+| Build | 110 files compiled |
+| `run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets (`DT_PassiveEdges`, `DT_PassiveNodes`) and left 33 already current, 5900 rows |
+| `test_datatable_assets_are_current.py` | 1 failed before the editor step, naming only `PassiveEdges.csv` and `PassiveNodes.csv`; 18 passed after it |
+| Unreal, one editor start | 191 of 191: `Cataclysm.Passives.` 165, `Cataclysm.ClassKillFervour.` 8, `Cataclysm.ShadowVows.` 9, `Cataclysm.StartingNodeDisplay.` 2, `Cataclysm.DeathTrees.` 7; test saves 0 written, 0 left behind |
+| C++ guard proof | none: no C++ behaviour changed; the one C++ line changed is a comment quoting Momentum's sentence |
+
+---
+
+## 2026-12-20 — Under Conduit a minion's blow is your hit for every on-hit and on-kill effect: your ailment chances ride its roll priced as yours, your leech heals the minion, and a Master's Edge critical is reported as a critical
+
+**SAID FIRST.**
+- **Written before any build.** When this entry was written nothing in it had been compiled, run in Unreal or proved.
+  The guard proofs and the Unreal run are recorded below only once they have run. **Nobody has played it.**
+- **One fault this change fixes is real without Conduit too.** A Master's Edge critical strike (a minion striking at a
+  share of its summoner's critical strike chance) was priced into the blow and then reported as a plain hit, so no
+  effect that listens for a critical strike heard it, with or without Conduit.
+
+**The rulings.** The project owner, 2026-12-20, verbatim:
+- "any on kill effects you have should be triggered by conduit"
+- "what the player expects is what we should be building"
+- ailment chance counts as on-hit, and a chance above 100% becomes magnitude, as it does for the player's own hits;
+- "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions."
+
+The coordinating session then ruled how each is built:
+- **Which rows a follower's blow matches.** It is matched by what the blow physically is
+  (`UCataclysmCombatEvents::FollowerBlowTags`): an area blow is area, a minion that fires bolts is ranged, a creature
+  minion's swing is melee, and anything else carries no delivery tag.
+- **Each swing of a minion is an attack of its own**, so `first_hit_of_an_attack` rows fire once per swing and never
+  use up the wearer's own attack.
+- **Ailments.** Under Conduit the summoner's own chances, asked with the minion's tags and the blow's delivery tag, are
+  added key by key into the minion's own chance map, and one roll is made. A magnitude's increases are added. Every
+  ailment that roll lays is the summoner's: applied in the summoner's name, dealt by the minion, and priced from **the
+  summoner's damage over time stats only**. `minion_damage` does not add, because the blow it came from already took
+  it. The ruling first said "the summoner's damage over time stats plus the minion-named ones"; there is no
+  minion-named damage over time stat to add, so the summoner's are the whole of it. The summoner's "Non-critical hits
+  cannot inflict ailments" and "Chance rolls on your hits are made twice and the worse result kept" apply to that roll.
+  Without Conduit nothing changes. The imp's designed burn and the ailments a minion type's own data lays stay the
+  minion's own.
+- **Where that roll is made:** a minion's own blow, a thrall's blow, the Chorus repeat, a minion's death explosion,
+  the death blast and a thrall's burst (`UCataclysmAilments::RollForAFollowersBlow`). The last four rolled nothing
+  before and still roll nothing without Conduit. Envenom's bleed on a critical melee blow reads the summoner's chance
+  for a follower's critical melee blow.
+- **Leech** (`UCataclysmLeech::NoteMinionHit`): the summoner's `life_leech` is paid to the minion's health, its
+  `energy_shield_leech` to the minion's energy shield when it has one, and its `mana_leech` to nothing, a minion having
+  no mana. The blow still carries the no-leech tag, so the summoner is never paid by it.
+- **Kept as they were:** Follow Through's text, which the coordinating session folds into a later slice of the Shadow
+  passive table; the strike-skill rows; and everything the design document's minion list blocks from the minion's own
+  damage.
+
+**What was built.** Three commits on `feat/conduit-covers-everything`:
+1. A follower's blow credited by Conduit raises every hit and kill event of the wearer's
+   (`ACataclysmPlayerCharacter::OnSomethingWasHit` and `OnSomethingDied` no longer leave minions out), each minion swing
+   sets the first-hit flag on the minion's own ability system, and a Master's Edge critical is carried to where the
+   blow lands as a critical (`FCataclysmHitDelivery::PricedCriticalMultiplier`), multiplied once.
+2. Strike again, crows and chain for a minion's blow; the shared ailment roll; Envenom; leech.
+3. Comments, the design document's paragraph on Conduit, and this entry.
+
+**Checks added.** `tools/tests/test_conduit_reaches_every_hit_and_kill.py` fails if a function that raises a hit or kill
+event casts its dealer to a minion. New Unreal tests in `CataclysmConduitEveryHitTests.cpp` and one in
+`CataclysmMinionAilmentChanceTests.cpp`.
+
+---
+
+## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
+
+**SAID FIRST.**
+- **Built and run in Unreal on 84f8c7ba0, before the catch-up merge of development**: the enemy strength, arena
+  contributions and dungeon modifier effects groups performed 881 tests, all succeeding, with 0 test saves left
+  behind, and the one guard proof proved as predicted (the window, below). **Nobody has played it.**
+- **The figures rest on a fit with known limits**, listed below. **A character entering tier 2 at level 18 may find it
+  hard. The project owner chose this knowing that.**
+
+**The ruling.** The project owner chose, from the coordinating session's list of options, verbatim: **"Flat 11.7x
+now"**. Tier 2's ordinary enemy damage scale is multiplied by 11.7 on every ring, and the rings keep tier 1's ratios:
+
+| Ring | Until now | From now | Times |
+| :-- | :-: | :-: | :-: |
+| Outpost | 0.0157 | 0.1842 | 11.732 |
+| Bulwark | 0.0314 | 0.368 | 11.720 |
+| Sanctuary | 0.0377 | 0.442 | 11.724 |
+| Pillar | 0.0220 | 0.258 | 11.727 |
+
+The figures are the row at 1,497 damage per second of the coordinating session's fit to the owner's own character
+(the coordinating session names it "8f194425"; that is not a commit in this repository). **Its limits:** one Horde sample; the character's defences are assumed to be its
+dropped gear's, not measured; its energy shield is estimated.
+
+**Unchanged:** tier 2's health factor, 1.16, and the tier 2 arena boss's health multiple, 1.89.
+
+**The tier 2 arena boss's damage multiple, 0.0946 to 0.00807.** The coordinating session ruled that the arena boss's
+plain hit stays where it shipped. The plain hit is the multiple times the Pillar's tier 2 scale, the same arithmetic
+that set 0.0946 (`ACataclysmDungeonGameMode::CataclysmArenaBossDamageMultiplierByTier`):
+
+| | Multiple | Pillar scale | Product | Of shipped |
+| :-- | :-: | :-: | :-: | :-: |
+| Shipped | 0.0946 | 0.0220 | 0.0020812 | 1.0000 |
+| Offered first | 0.0076 | 0.258 | 0.0019608 | 0.942 |
+| **Ruled** | **0.00807** | 0.258 | 0.0020821 | **1.0004** |
+
+The fit's 0.0076 was offered first and left the hit 5.8% below the shipped one; the coordinating session ruled 0.00807,
+because the intent is that the hit does not move.
+
+**The Corrupted Stalker's tier 2 damage multiplier, 0.05 to 0.58.** This was not in the brief and was raised before
+coding. Its rule since 2026-10-26 is that the Stalker is as dangerous as the Boss on the same floor, and the table is
+`sim/cataclysm_sim/fight.py`'s `fitted_to_the_game` to two decimals, which a test holds. At the new scales that fit gives
+0.5833 (0.0497 before), so 0.58; its health multiplier, 0.3761, does not move. **This does not contradict the held arena
+boss.** The Stalker's rule ties it to the Boss rung on an ordinary floor, which is an ordinary enemy and rises with the
+ordinary scale; the arena boss is a separate figure held on its own ruling. The time the Stalker takes to kill the
+reference player at tier 2 falls from **750.3 s to 63.95 s**. The coordinating session accepted 0.58.
+
+**What moved.**
+- `game/Source/Cataclysm/Dungeon/CataclysmEnemyScore.h`: the four `DamageScaleAtSecondTierOn...` constants.
+- `sim/cataclysm_sim/enemy_stats.py`: `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, with point 7 of its notes.
+- `game/Tests/EnemyStrength/ExpectedFigures.csv`, regenerated: all 266 tier 2 rows change, in damage alone, by 11.72
+  to 11.73 times; no other row moves.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: the arena boss's tier 2 damage multiple.
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonModifierEffects.cpp` and `sim/cataclysm_sim/fight.py`: the Stalker's
+  tier 2 damage multiplier.
+- `docs/Cataclysm_GDD_v2.md`: the ring paragraph said "from tier 2 the ring changes nothing", untrue since tier 2 began
+  to rise by ring on 2026-12-19; it now gives tier 2's figures. The arena paragraph gives 0.00807.
+- The tests that pin each figure, in C++ and in Python.
+
+**The tier 2 first-floor check now uses the owner's own character.** At 11.7 times, the simulation's check in
+`tools/tests/test_the_second_tier_curve.py` failed: its character, the fit's gate (level 18, x1.44 health and x6.03
+damage from tier 1's dropped gear), lost 63 of tier 2's 90 opening first floors. That check guards the owner's ruling of
+2026-12-19: "clearing the cataclysm boss and moving to the next tier shouldn't result in them getting wrecked every
+dungeon." The project owner ruled, verbatim: **"Keep 11.7x, the simulation should be using the character I cleared t1
+with on the fresh start since that's a reasonable gear and level for the average player."**
+
+The character, from a copy of the packaged game's `Cataclysm-backup-2026.12.19-22.21.19.log`, the tier 1 Cataclysm
+boss win in Dungeon 78 ("+25.219 empire upgrade points", 21:13:21):
+
+| Figure | Value | Source |
+| :-- | :-: | :-- |
+| Level | 18 | "level 18 reached" at 20:42:40, "level 19 reached" at 21:23:30 |
+| Maximum health | 820 | "Health 820.0 of 820.0" during the fight |
+| Energy shield | about 244, **an estimate** | The log never prints its maximum. In the fight the player took only 94, all on the shield. Two later hits at level 18 broke it after 243.7 (three hits within 0.32 s at 21:15:07) and 244 (one hit at 21:16:53, after 14 s without a hit) |
+| Damage a second | 684 | The boss's 76,588 health over the 111.9 s from its first health line (21:11:29.212, at 100%) to its death (21:13:21.127). A minion landed the last blow, so minion damage is included. The coordinating session's earlier figure was 683 |
+
+Built as the coordinating session's owner fit (`owner_fit.py`, a scratch file) builds a character: (820 + 244) over
+the class's level 18 health of 470 gives **x2.2638 health**, and **x17.1257 damage** removes 684 a second from tier
+1's Cataclysm boss in the model, where x1 removes 39.96. **One difference from the owner fit: this check uses the
+class's own defences.** The pack fight in this repository takes a health and a damage multiplier only; the owner fit
+ran on another copy of the code that also took tier 2 dropped gear's defences.
+
+Measured with the test's own walk at the new figures:
+
+| Character | First floors lost, of 90 | Median lowest health, won floors | Control: lost at the pre-2026-12-19 figures |
+| :-- | :-: | :-: | :-: |
+| The fit's gate (until now) | 63 | 37.9% | 90 |
+| **The owner's character** | **2** | **76.7%** | **51** |
+
+The coordinating session ruled that 2 of 90 meets the owner's 2026-12-19 rule, so the check now asserts at most 2 lost
+and a median of at least 70%. Its control asserts at least 40 lost (it asserted at least 80 with the old character).
+Guard proof with `tools/prove_guard.py`: with the old character put back, the first-floor test failed, and the file
+passed 5 of 5 restored.
+
+**The window, on 84f8c7ba0.** Build: 120 actions, 110 files compiled. Every group performed what was registered, with
+0 test saves left behind:
+
+| Group | Performed | Succeeded | Test saves written and deleted |
+| :-- | :-: | :-: | :-: |
+| `Cataclysm.EnemyStrength.` | 15 | 15 | 0 |
+| `Cataclysm.ArenaContributions.` | 15 | 15 | 0 |
+| `Cataclysm.DungeonModifierEffects.` | 851 | 851 | 786 |
+
+One dungeon modifier test, `TheArtilleryStrikeBoltIsSeenFallingOntoItsCircle`, skipped part of what it checks, as it
+does in any worktree without the Paragon art.
+
+Guard proof: `DamageScaleAtSecondTierOnASanctuary` put back to `0.0377` in `CataclysmEnemyScore.h`. With the break in,
+2 of 15 `Cataclysm.EnemyStrength.` tests failed, the two predicted: `EveryFigureIsTheModels` and
+`AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`. Restored, 15 of 15 passed.
+
+**A trap in measuring this outside pytest.** The root `conftest.py` holds the simulation's built Cataclysm list to
+Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that walks the floors without
+that hold gave 81 and 9 lost where pytest gives 63 and 2. The test's header now says so.
+
+**Research.** None was done for this entry: the shape (a damage scale per tier and ring) was settled by earlier
+entries, and this is the owner's choice of a constant within it.
+
+---
+
+## 2026-12-20 — A forge craft takes a fifth of its forge days from the run, rounded and at least one, so the owner's 412 forge days at tier 2 become 93; a Tainted Shard removes a day of the run
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on add6fb39b, before the catch-up merge of development.** The forge, learned affixes,
+  learned enchantments and play-loop groups performed 169 tests, all succeeding, with 0 test saves left behind, and the
+  three guard proofs each proved, failing exactly the tests predicted (the window, below). The first window, on
+  eeba4d935, failed two of this branch's own test edits, which f7db265bd corrected.
+- **It changes the days every forge craft takes from the run**, and nothing else: gold is still priced from the base days.
+- **A Tainted Shard now removes one day of the run, last, and never below one day**: the coordinating session's ruling
+  (below), which the owner was told on 2026-12-20. In practice a shard turns a two-day craft into one.
+- **Nobody has played it.**
+
+**What this is.** The owner's ruling of 2026-12-20, after the coordinating session showed that the owner's tier 2 run
+spent 412 of its days at the forge, word for word: "We should lower the amount of days forge actions cost." A part of a
+day was proposed and rejected, word for word: "you can't increment the days run by less than a whole number value... 8.3
+days means nothing, that's just 8 days". The owner then chose from a list of whole-day rules, word for word: "20% of
+today, min 1 (Recommended)".
+
+**The rule.** A craft's days are counted as before -- its base days, one penalty day for each whole 100 of residue, then
+the empire tree's day nodes (`UCataclysmForge::TreeDaysFor`) -- and are now called forge days.
+The days of the run it takes are those times 0.2, **rounded half up by `FMath::RoundToInt`**, and at least one; a craft
+of none takes none (`UCataclysmForge::RunDaysFor`, `UCataclysmForge::ForgeDaysFactor`). Applied last, after the tree,
+as the coordinating session ruled. 0.2 times a whole number never lands on a half, so the rounding direction decides
+nothing today; it is named so a later factor does not change it unseen. A Tainted Shard acts after this, on the days of
+the run (below).
+
+| Forge days | Days of the run |
+|---|---|
+| 0 | 0 |
+| 1 to 7 | 1 |
+| 8 to 12 | 2 |
+| 13 to 17 | 3 |
+
+**The figure, on the owner's own run.** The 75 forge actions of the owner's tier 2 run (days 16 to 514 of the log of
+2026-12-19), each read back from its log line and each reproduced by the forge's day formula, cost 412 forge days; under
+this rule they cost **93** days of the run: 57 actions of 1 to 7 forge days at one day each, and 18 of 8 to 11 at two.
+The same run's walks took 21.5 to 34.2 days each. A whole +0 to +10 upgrade at no residue, 55 forge days, takes 13.
+
+**What the research settles, and what it does not.** Path of Exile, Last Epoch and Diablo charge currency or materials
+for a craft and no game time, to this session's knowledge; that was not searched again for this entry. So nothing
+outside this game settles the size. It is the owner's choice from a list, fitted to the owner's run.
+
+**What it changes in the game.**
+
+- `UCataclysmForge::OptionsOn` and `UCataclysmForge::CleanseOf` give `Days` as days of the run, through `RunDaysFor`
+  after `TreeDaysFor`. Every row cost, confirm button, done message and play-loop line already printed those `Days`,
+  so they now say days of the run. `OptionsDays` and `DaysBeforeTheTree` stay forge days.
+- The press-again questions and the upgrade detail line printed a plan's own `Days`, before its options; they now print
+  `RunDaysFor` of it. The tree's sentence ("1 day, not 3") compares days of the run before the shards
+  (`DaysBeforeTheShards`, new) with `RunDaysFor(OptionsDays)`; the Tainted Shard's ("With 1 Tainted Shard: 1 day, not
+  2.") compares `Days` with `DaysBeforeTheShards`.
+
+**The Tainted Shard, ruled by the coordinating session on 2026-12-20** under the rule that a mechanic has no exception
+a player must find by testing. With a shard removing one FORGE day, it saved a day of the run only when a craft went
+from 8 forge days to 7; most shards would have been spent for nothing, and the screen would have said "With 1 Tainted
+Shard: 1 day, not 1." The ruling, as given:
+
+- A Tainted Shard removes ONE DAY OF THE RUN, after `RunDaysFor`, never below one day. Only a craft whose residue
+  carries a penalty day may take one, as before (`if (Penalty <= 0)` still refuses).
+- A craft at one day of the run refuses a shard: "This craft takes 1 day of the run, the fewest a craft can take, so a
+  Tainted Shard has no day to remove."
+- More shards than the craft's days above one are refused, counted in days of the run: "This craft takes 2 days of the
+  run and cannot take fewer than 1, so at most 1 Tainted Shard can be used." The old refusal, counted in the residue's
+  forge penalty days ("This craft has N days of the residue's penalty"), is gone with its check.
+- `DaysSaved` is days of the run, one a shard, and the play-loop line says it.
+
+**The cap, confirmed by the coordinating session on 2026-12-20:** shards are capped at the craft's days of the run above
+one, and gated on the craft carrying any residue penalty. "Never below one day" is the rule a player sees; which of a
+craft's days a shard came from is not something a player can see, so a second shard on a craft of three or more days of
+the run may take a day that came from its base days, and that is intended. No tier 2 craft of the owner's run reached
+three days of the run (the most was 11 forge days, two).
+- The simulation's `craft_days` is 2, the 12 it was times 0.2. The `analyse_*.py` scripts that pass 12 keep it: they
+  record the settings they were measured at.
+
+**The window, on add6fb39b.** Build: 5 actions, 2 files compiled (the first window's build, on eeba4d935, had compiled
+the rest). Every group performed what was registered, with 0 test saves left behind:
+
+| Group | Performed | Succeeded |
+| :-- | :-: | :-: |
+| `Cataclysm.Forge` | 137 | 137 |
+| `Cataclysm.LearnedAffixes.` | 7 | 7 |
+| `Cataclysm.LearnedEnchantments.` | 12 | 12 |
+| `Cataclysm.PlayLoop.` | 13 | 13 |
+
+| Proof | Break | Failed with the break in | Restored |
+| :-- | :-- | :-- | :-- |
+| A craft's days of the run are a fifth of its forge days | `RunDaysFor` returns `ForgeDays` | 4 of 5 `Cataclysm.ForgeResidueTools.`: `AnUpgradeWithBothOptionsTakesTheirMaterialsAndGoldAndSavesResidueAndADay`, `TheCleanseHalvesTheResidueInADayPer500AndLiftsNoMark`, `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold`, `TheScreenSaysWhatTheOptionsDoBeforeACraftAndUsesThem` | 5 of 5 |
+| The upgrade question says days of the run | the upgrade question prints `Upgrade.Days` for `RunDaysFor(Upgrade.Days)` | 1 of 9 `Cataclysm.Forge.`: `AnUpgradeTakesTwoStonesOfTheNextLevel25ResidueAndADayPerHundred` | 9 of 9 |
+| A Tainted Shard never takes a craft below one day | `Most` becomes `Out.Days / DaysPerTaintedShard`, dropping the minus one | 1 of 5 `Cataclysm.ForgeResidueTools.`: `TheOptionsHalveTheResidueAndRemovePenaltyDaysEachAtItsRowsGold` | 5 of 5 |
+
+**The first window, on eeba4d935**, failed two tests, both this branch's own edits. A row cost's `Days` already holds
+days of the run, so `TheForgeFootPreviewsTheActionItsResidueAndItsCost` expects "2,600 gold, 3 days" again; and the
+tree's sentence names days only when days of the run differ, so
+`AnUpgradeWithTheNodesTakesTheirResidueAndDaysAsTheQuestionSays` now asks that of `RunDaysFor` (f7db265bd).
+
+**The design.** `docs/Cataclysm_GDD_v2.md`: a paragraph after the one opening "Each level's upgrade takes days equal to
+the level it reaches", a sentence after the crafting table's lead-in, and the bullets opening "A craft takes days equal
+to the tier it reaches" and "The chosen-enchantment craft".
+
+**The empire tree's craft-day nodes stay on forge days, ruled by the coordinating session on 2026-12-20.** The first
+Unreal window on this branch found that Master Craftsman, taking a 5 forge-day upgrade to 1, saved no day of the run:
+both are one day. Moving the nodes onto days of the run, as the Tainted Shard now is, was measured first and does not
+help. The four nodes (`game/Data/EmpireTreeNodes.csv`), which `UCataclysmForge::TreeDaysFor` applies before the fifth:
+
+| Node | Most points | Sentence |
+| :-- | :-: | :-- |
+| Master Craftsman | 10 | "-1 Day to crafting time per point." |
+| Industrial Speed | 5 | "-10% of Days required for any crafting project per point." |
+| Sovereign's Assembly | 1 | "Reduce total crafting time required by 50%." |
+| Ancient Techniques | 10 | "-1 Day crafting time per point for crafts with 4 or more affixes." |
+
+Days of the run saved on the owner's 75 tier 2 actions (93 days of the run with no node), by points bought:
+
+| Node | On forge days, then the fifth (kept) | On days of the run (not adopted) |
+| :-- | :-- | :-- |
+| Master Craftsman, 0 to 10 points | 0, 6, 11, 14, 18, 18, 18, 18, 18, 18, 18 | 0, 18, 18, 18, 18, 18, 18, 18, 18, 18, 18 |
+| Ancient Techniques, 0 to 10 points | 0, 6, 11, 14, 18, then 18 | 0, 18, then 18 |
+| Industrial Speed, 0 to 5 points | 0, 6, 11, 14, 18, 18 | 0, 0, 0, 18, 18, 18 |
+| Sovereign's Assembly | 18 | 18 |
+| All four at their most | 18 | 18 |
+
+Limits: the 75 actions' forge days are as the owner's log printed them, so any day node the owner held then is already
+in them; and the log does not say which items had four or more affixes, so the Ancient Techniques row assumes every
+craft qualifies and is an upper bound.
+
+- **No node can save more than 18 days of the run here, under either rule**, because 57 of the 75 actions are already
+  one day of the run, the fewest a craft takes, and the other 18 are two.
+- **On forge days each node saves more over its first four points; on days of the run it is all or nothing.** Master
+  Craftsman's and Ancient Techniques' first point would save all 18 and the other nine nothing, and Industrial Speed's
+  first two points would save nothing, since 10% or 20% of two days rounds back to two. Graded returns were preferred.
+- **Points above about four in Master Craftsman, Industrial Speed and Ancient Techniques save no day of the run on
+  crafts the size of tier 2's**, because of the one-day minimum. Unlike a Tainted Shard, which refuses when it has no
+  day to remove, a node that saves nothing says nothing.
+- **The project owner was told this on 2026-12-20, by the coordinating session, and may reword or repurpose those nodes
+  later.** Nothing in the tree is
+  changed by this entry.
+
+---
+
+## 2026-12-20 — A Horde wave is cleared when it hands over to the next and counts as a dungeon floor cleared this run, and every floor writes its COMBAT SUMMARY when it ends, cleared or not
+
+**SAID FIRST.**
+- **Built and run in Unreal on 1c4bc9591, both guard proofs PROVED** (the evidence below). It has not been played: the
+  owner's next play is the first to write a summary on a floor left uncleared.
+- **The owner's Horde play of 2026-12-20 logged no COMBAT SUMMARY in fourteen waves**, and their Siege Quest that day
+  (dungeon 165, 38 floors) none on floors 1 to 7. The summary was built on 2026-12-20 for the owner's tier 2 play, and
+  its test used an ordinary floor cleared to none. Those floors' figures are not recoverable.
+
+**WHAT WAS WRONG.** A floor is cleared once, the first time none of its own creatures is alive
+(`ACataclysmDungeonGameMode::NoteTheFloorsClearTime`): that is where the "Floor N cleared" line, the COMBAT SUMMARY and
+the player's count of floors cleared this run were. A Horde wave never gets there. The next wave arrives when a tenth
+or less of the current one is alive (`ShouldTheNextWaveArrive`, the owner's rule), and the next floor forgets the clear
+time and the combat figures. So only a dungeon's last wave, which is cleared to none, was ever cleared. In the owner's
+log of dungeon 38: fourteen waves, 162 creatures each, the next wave arriving with 16 standing, and no summary.
+
+**THE RULING.** The coordinating session, 2026-12-20: **a wave thinned to its hand-over threshold counts as "a dungeon
+floor cleared this run".** The dungeon counts each wave as a floor ("down to floor 2 of 27"), and the owner's
+consistency rule says a player should not have to find an exception by testing. It changes one enchantment:
+"Your armor is increased by 1%-2% for every dungeon floor cleared this run"
+(`game/Data/EnchantmentEffects.csv`, `Positive_Your_armor_is_increased_by_1_2_for_every_dunge#1`, scale
+`floors_cleared`). In a Horde dungeon it now rises with each wave; before, it gained nothing until the last.
+
+**THE SECOND GAP: A FLOOR LEFT UNCLEARED WROTE NO SUMMARY.** The owner takes the stairs with creatures still alive, so
+most floors never reach "none alive", and the summary measured almost nothing of real play: the whole log of the
+Siege Quest above held one clear line. **The coordinating session's ruling, 2026-12-20:** the COMBAT SUMMARY is written
+when a floor ends for any reason, if nothing has written it, ending "(left with N creatures alive)"; such a floor is
+NOT counted cleared, and the "Floor N cleared" line and the count stay with a real clear or a wave's hand-over.
+
+**WHAT CHANGED.**
+- One function clears a floor or wave once, `NoteTheFloorOrWaveCleared`: the clear time, the count of floors cleared,
+  the "Floor N cleared" line and the COMBAT SUMMARY. `NoteTheFloorsClearTime` calls it when none is alive, as before;
+  `BringTheNextWaveIn` calls it as a wave hands over, before the next floor begins.
+- The summary is written by `WriteTheCombatSummary`, once a floor or wave (`bCombatSummaryWritten`, false again when
+  one begins), at the first of its clear, its hand-over or its end. Its end is `NoteTheFloorLeft`, called first thing
+  in `GoToFloor` (the stairs, a wave walking in, the dark floor left), in `LeaveEmpireDungeon` (the dungeon finished or
+  left for a death) and in `ReturnToTheCapital`. It counts no floor cleared.
+- The line's ending (`CombatSummaryEnding`): nothing for a floor cleared, as before; "(a Horde wave, N left standing)"
+  for a wave cleared or handed over, N its threshold or 0 for the last wave; "(left with N creatures alive)" for a
+  floor ended uncleared, N by `LivingFloorEnemies`, the count the clear reads; "(a Horde wave, left with N creatures
+  alive)" for a wave left before its hand-over.
+- `sim/read_play_log.py` reads the count as `left_standing` and the creatures left alive as `left_alive`, and still
+  reads a wave line of the older form.
+- **One edge, not changed:** a floor whose last creature dies within a beat (0.25 s) of the stairs being taken is
+  written as "left with 0 creatures alive" and not counted cleared, because the clear is noticed on the beat. That was
+  true of the count before this change too.
+
+**TESTS.**
+- `Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: a Horde dungeon's first wave is
+  thinned by hand. THE CONTROL: with one more than its threshold standing, a wave check brings nothing in, says no
+  summary and counts no floor. With the threshold standing, wave 2 arrives, floor 1 has said one clear line and one
+  summary, each with the threshold left standing, and the count of floors cleared has risen by one.
+- `Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: floor 2 holds two
+  creatures, the player hits one, and the stairs to floor 3 are taken with both alive. Floor 2 has said one summary
+  ending "(left with 2 creatures alive)" with the player's blow in it, no "Floor 2 cleared" line, and the count of
+  floors cleared has not moved.
+- `Cataclysm.CombatSummary.AClearedFloorSaysTheCombatOnItAndAFloorClearedWithoutABlowSaysNone`, the ordinary floor's
+  test, gains one assertion: leaving cleared floor 2 by the stairs to floor 3 writes no second summary for it.
+- `sim/tests/test_read_play_log.py`: the counts are read; an older wave line is still a wave; and the reader's words
+  for the three endings are the C++ format strings, read out of the source.
+
+**ASKED AND ANSWERED: THE SPREAD OF WAVE SIZES.** Dungeon 38's waves took twice as long as the morning's dungeon 66's
+because its arena is twice the size. A wave's size follows its arena's walkable cells, and the arena's size is a
+random draw for each dungeon, kept for every wave. By an estimate from the generator's constants (not measured), a
+wave can be about 55 to about 390 creatures; dungeon 38's were 162 and dungeon 66's 73, at the same time per creature
+(0.44 s and 0.49 s). **The owner, relayed by the coordinating session on 2026-12-20: the variety of wave sizes is
+fine.** Nothing here changes it.
+
+**EVIDENCE.** On `1c4bc9591`, in one window under the editor lock (`horde-wave-clear`):
+
+| Step | What it printed |
+|---|---|
+| Build | "Build: Succeeded - 120 actions, 110 files compiled" |
+| Tests, `Cataclysm.CombatSummary.` | "Tests: 3 tests performed, 3 succeeded, 0 failed"; "Test saves: 5 written and deleted, 0 left behind" |
+| P1: in `BringTheNextWaveIn`, the wave's clear only at none left (`if (LeftStanding == 0) NoteTheFloorOrWaveCleared(LeftStanding);`) | PROVED. With the break in, 1 failed, `AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted`: its summary ended "(a Horde wave, left with 2 creatures alive)", written as the floor was left, not "2 left standing"; no clear line; the count of floors cleared did not rise. Restored, 3 of 3 passed |
+| P2: in `NoteTheFloorLeft`, the written-check inverted (`bCombatSummaryWritten` read as `!bCombatSummaryWritten`) | PROVED. With the break in, 1 failed, `AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared`: "Expected 'one summary for floor 2' to be 1, but it was 0". Restored, 3 of 3 passed |
+
+Both proofs failed only the test predicted for each, as registered with the coordinating session. Python, on
+`1c4bc9591` before this evidence was written in: the whole suite, "13045 passed, 11 skipped in 2358.34s (0:39:18)",
+JUnit tests 13056, failures 0, errors 0, skipped 11; `ruff check .` "All checks passed!".
+
+---
+
+## 2026-12-20 — Every hit of the Wraith's Reap is a melee hit, and Soul Grab is a melee area hit carrying Keyword.CC, so Soul Grab can no longer be evaded
+
+### SAID FIRST
+
+- **This changes play.** Soul Grab could be evaded before, at the player's full evasion. It cannot be now, except by
+  Ever Moving ("While you are moving, your Evasion chance also applies to area damage, at half its value"). The owner
+  is told, and may reverse it.
+- **The first reason given for the ruling, that play would not change, was wrong.** It is true of `Keyword.CC` only.
+- **Compiled and run in Unreal on 3bdad6f3d**, two narrow groups and two guard proofs; figures below. No whole run.
+- **Nobody has played it.**
+
+**What this is.** Reading the owner's tier 2 log for the minion death log ([#3466](https://github.com/sdubois777/Cataclysm/pull/3466)) found two Wraith
+blows that passed no tags to `UCataclysmSkillEffects::ApplyHit`, so they were neither melee, ranged nor a spell: Soul
+Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's first target goes through
+the creature's swing and was already melee. The coordinating session ruled under the owner's rule of one ability, one
+kind of hit, and of consistency first, with no exceptions a player must discover by testing.
+
+**What changed, in `CataclysmWraithCharacter.cpp/.h`.**
+
+| Blow | Tags before | Tags now |
+|---|---|---|
+| Reap, its target | `Type.Strike, Type.Melee` (the creature's basic attack) | unchanged |
+| Reap, the second and third in its arc | none | `Type.Strike, Type.Melee`, the same as its target |
+| Soul Grab, everything in its ring | none | `Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.CC` (`SoulGrabTags`) |
+
+**What each tag does in play.**
+
+- **`Type.AOE.PointBlank` makes Soul Grab an area hit**, and the damage calculation rolls evasion for an area hit only
+  for a defender holding `evasion_against_area_percent` (Ever Moving, half of evasion while moving). Every other ring
+  at a creature's feet already works this way: the Brute's Stomp, the Abyssal Warden's Molten Roar, the Diver's Dive
+  and Wing Flap. Soul Grab is marked for 1.54 seconds and can be walked out of.
+- **`Type.Melee` lets rows that ask for a melee hit act on Soul Grab and on Reap's arc targets**, for example a
+  drawback such as "Cannot evade melee attacks". Reap's arc targets stay direct hits, evaded as before.
+- **`Keyword.CC` is read by nothing.** No passive or enchantment effect row and no game code reads `Keyword.CC` or
+  `Keyword.Stagger`, measured 2026-12-20.
+
+**Why `Keyword.CC` and not `Keyword.Stagger`.** The coordinating session first ruled `Keyword.Stagger`, following the
+creature charges, and then reversed it to follow the written rule for player skills:
+`tools/apply_skill_tags_2026_12_10.py`, from the owner's direction of 2026-12-09 and enforced by
+`tools/tests/test_every_skill_carries_the_tags_its_shape_requires.py`, gives `Keyword.CC` to "Knockback, StunSeconds,
+ForcedMovement, or a Stun or Cripple effect" and `Keyword.Stagger` to "a Stagger parameter". Soul Grab's design row has
+`ForcedMovement=Pull` and no Stagger parameter.
+
+**Planned, not done: one tag rule for every creature ability.** The other creature tag strings do not follow that rule
+either: the charges carry `Keyword.Stagger` for a knockback, and Wing Flap carries neither tag although it knocks back.
+They are not changed here. A later, separate small change applies the same rule to every creature ability, with a test
+like `test_every_skill_carries_the_tags_its_shape_requires.py` that covers creatures. No issue is opened for it, by the
+coordinating session's instruction.
+
+**For that change: a condition cannot read a creature hit's tags off the hit notice.** `FCataclysmHitNotice::SkillTags`
+is null for a creature ability's hit, because a notice carries the tags of a blow that names no skill only when the
+blow is named (`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The tags do reach `ApplyHit`, which sets the
+notice's melee, ranged, spell and area flags from them, so those flags can be read; `Keyword.CC` and `Keyword.Stagger`
+cannot. A condition that has to read either off a creature's hit needs the notice to carry them first. Found by this
+change's first window, 2026-12-20.
+
+**Test.** `Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit`, listening to the hit notices: a hit from the Wraith
+passed no tags is not melee (CONTROL, the state of the two blows before this change); all three of Reap's hits are
+melee and none is an area hit (CONTROL); Soul Grab's three hits are melee area hits; and Soul Grab's parsed tag list
+carries `Keyword.CC`. That last is read off the list, not the hit notice, because a notice carries the tags of a blow
+naming no skill only when the blow is named, and a creature ability's hit is not
+(`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`). The first window, on b4e2fdf63, read it off the notice and
+failed those three checks only; every melee check passed. `Cataclysm.EnemyTags.` holds that every tag in
+`SoulGrabTags` is in the vocabulary.
+
+**Window on 3bdad6f3d.** Build: 4 actions, 1 file compiled. Each group performed what was registered, with 0 test
+saves left behind: `Cataclysm.Wraith.` 9 of 9, and `Cataclysm.EnemyTags.` 9 of 9. Two Wraith tests reported skipping
+part of what they check, because a worktree has no Wraith art pack.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | Reap's arc targets are struck with no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+| P2 | Soul Grab passes no tags | the test above | PROVED: with the break, 9 performed, 1 failed, that test; restored, 9 of 9 |
+
+### Not proved
+
+- Nobody has played it.
+- That Soul Grab is now not evaded: the test checks that its hit is an area hit, not an evasion roll. The area rule it
+  relies on is the one Stomp, Molten Roar, Dive and Wing Flap already use, and `Cataclysm.EnemyTags.` holds it for
+  the Brute's Stomp.
+
+---
+
+## 2026-12-20 — "Above N Fervour" means strictly above, and the Second Vow becomes Death's Focus and Unspent (the Soul Collector tree, slice 3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal.**
+- The workbook rows were written by `tools/reapply_soul_collector_second_vow_workbook.py` after rows batch 11 (#3462)
+  merged, as the coordinating session ruled: on development `60d64b6a8`, `--check` "9 change(s) to make; nothing
+  written", the write, then `--check` "every row of the Second Vow slice is already written; nothing written".
+  `game/Data/PassiveEffects.csv` holds 1214 rows and is byte-identical to the one the dry run on a copy produced.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), with the names the owner
+approved: "Second Wind -> Death's Focus; Death's Focus -> Unspent". And the owner's answer that "over 100" is meant
+strictly.
+
+| Node, option | Before | After |
+|---|---|---|
+| The Second Vow (`SoulCollector_capstone_50`), option 1 | Second Wind: a full bar refills health and mana, once every 60 seconds | **Death's Focus**: "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier." `crit_chance` flat 100 and `crit_multiplier` flat 200, each under `class_resource_points_above` 100 |
+| The Second Vow, option 3 | Death's Focus: +1% critical strike chance per 20 Fervour held | **Unspent**: "When you spend Fervour there is a 15% chance to regain the full amount." `fervour_spent_regained_chance_percent` flat 15 |
+| The Final Vow (`SoulCollector_capstone_200`), option 1 | Wearer of the Dead with no Fervour gate | **The same, gated**: "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds." `wear_modifiers_above_fervour_points` flat 100 |
+
+- **A NEW CONDITION, `class_resource_points_above`**: more Fervour counted as held than its figure, strictly. The third
+  of the set with `class_resource_points_at_least` and `class_resource_points_below`, reading the same Fervour counted
+  as held (Chained Souls' share included); an unknown reading, every enemy's, refuses.
+- **`crit_multiplier` flat 1 is "+1% critical strike multiplier"**, as Thrill of the Hunt's row writes it, so "+200%"
+  is 200.
+- **Unspent is C++, not a pool action.** A class resource pool action pays only a flat figure, so it cannot pay "the
+  full amount", and an action on `fervour_spent` would also fire on Bound Offering's reserve share. The stat is read in
+  `UCataclysmAbilitySystemComponent::NoteFervourSpent`, beside Cinders Kept.
+- **Wearer of the Dead's 100 is a row**, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`
+  when `UCataclysmFervour::WearTheModifiersOf` is asked at a kill, so the figure is in the data and not in C++.
+- **Second Wind's full-bar event stays.** Seven other passive rows and two enchantment rows use `resource_full`.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unspent pays at once**, not after Cinders Kept's 4 seconds; the sentence names no delay.
+- **Unspent is not multiplied by Fervour generation**, as Cinders Kept's return is not; both are paid through
+  `UCataclysmFervour::RaisePool`, the helper every gain takes.
+- **Unspent regains only Fervour taken from the pool.** Bound Offering's reserve share is counted as spent and nothing
+  was taken, as ruled for Cinders Kept on 2026-11-25.
+- **A spend Unspent regains returns nothing through Cinders Kept.** It cost nothing, so nothing is left to return;
+  otherwise, with Cinders Kept at its full 30%, a regained spend would give back 130% and spending would gain Fervour.
+- **Wearer of the Dead's gate is on the kill.** A modifier already worn keeps its 20 seconds if the Fervour then
+  falls to 100 or below.
+- **"fervour" is written "Fervour" in Unspent's sentence**, as every other sentence writes it.
+
+**"crit multi" is written "crit multiplier"** in Death's Focus's sentence, as the coordinating session ruled on
+2026-12-20: it has been the project's one name for the stat since issue #660, and the owner's "crit multi" was shorthand
+for it. `tools/tests/test_the_critical_strike_stat_has_one_name.py` refuses the short form in the tree files and the
+generated tables.
+
+**"ABOVE N FERVOUR" MEANS STRICTLY ABOVE EVERYWHERE** (the coordinating session, 2026-12-20, applying the owner's
+rule of one phrase, one meaning). Three Bulwark nodes said "above N Fervour" and were read as AT LEAST N, a judgement
+recorded with the War riders before a strict condition existed. They move to `class_resource_points_above` at the
+same figure; only the Condition cell of their rows changes:
+
+| Node | Sentence | Was read as | Rows |
+|---|---|---|---|
+| Steeled Resolve (`Bulwark_basic_trunk_009`) | "While above 50 Fervour, gain +3% damage reduction per point. This bonus drains 5 Fervour per second..." | at least 50 | its damage reduction and its drain; the drain's cut from six points has no condition and is unchanged |
+| Iron Will (`Bulwark_basic_ic_resolve_001`) | "While above 75 Fervour, blocked attacks automatically negate all damage from that hit..." | at least 75 | all three |
+| Unbroken (`Bulwark_keystone_trunk_001`) | "You cannot be stunned while above 50 Fervour." | at least 50 | its one |
+
+The scripts that wrote them name the strict condition since: `tools/reapply_war_riders_workbook.py`,
+`tools/reapply_war_fervour_spends_workbook.py` and `tools/reapply_war_trees_data_rows_workbook.py`. Carnage's "while
+above 75 Fervour" was already strictly above, in code. Every other node on the inclusive condition says "or more" or
+"at least", which matches it, and is unchanged.
+
+**THE ENCHANTMENTS WERE SWEPT FOR THE SAME WORDS AND NOTHING NEEDS MOVING.** No enchantment effect row uses
+`class_resource_points_at_least` or `class_resource_points_below`, and no enchantment sentence says "above N Fervour"
+(27 sentences name Fervour). The enchantments' "above 75% Fervour" is `class_resource_above`, a share of the bar, which
+already compares strictly (issue #1981).
+
+**TESTS.** `Cataclysm.SecondVow.`, nine tests: the condition at exactly 100 against 100.5; Death's Focus's real rows
+at 100 against 100.5; Unspent with the roll pinned at 14 and at 15; a regained spend leaving the pool where it was
+before the spend, with Cinders Kept at its real six points, and nothing waiting to return; the reserve share never
+regained; Wearer of the Dead at exactly 100 against 100.5, and what is worn outlasting the Fervour; and one test for
+each Bulwark node on its real rows -- Steeled Resolve at 50 against 50.5, Iron Will at 75 against 75.5, Unbroken at 50
+against 50.5.
+
+---
+
+## 2026-12-20 — A minion killed says what it was and what killed it, a strike-back on a minion is named, and damage over time on a minion is totalled
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on d93176dd4**, six narrow groups and one guard proof; figures below. No whole run.
+- **It changes no figure in play.** Two log lines and one running total; nothing reads the total but the line.
+- **Nobody has played it.**
+
+**What this is.** The coordinating session's order of 2026-12-20, after reading the owner's tier 2 log of 2026-12-19
+for why minions died. That log could not say: no line is written when a minion dies, a Thorns of Glass strike-back on a
+minion was called "attack", and damage over time on a minion is left out of the MINION STRUCK line. The reading found
+ordinary blows under tier 2's damage scale from before #3454 (a median hit of 244 against tier 1's 21), and
+strike-backs under 2% of the damage; this change lets the owner's next tier 2 play say it directly.
+
+**What changed.**
+
+| File | What it does now |
+|---|---|
+| `CataclysmMinion.cpp` (summoned minions) | `HandleDeath` writes one `MINION DIED` line, after `MarkDead` so once: the minion's name and type, its maximum health, the seconds since it was made, the last blow that reached its health (who, what kind, the health it took, how long before) and what damage over time took from it in all. |
+| `CataclysmCombatEvents.cpp/.h` (the hit pipeline) | Where every blow and tick that reaches health is recorded, the last blow now keeps the health it took and whether it was returned for a blow taken, and a tick's health is added to the character's running total. |
+| `CataclysmAbilitySystemComponent.h` | That running total, `HealthLostToDamageOverTime`, on every character. |
+| `CataclysmHitLog.cpp/.h` (the log lines) | A returned blow on a minion is "struck back", or "struck back (Thorns of Glass)" when the creature carries it, in place of "attack". `MinionDiedLine` builds the new line. |
+
+**Where the total is kept, and why there.** `UCataclysmCombatEvents::NoteBlow` is the one place every damage over time
+tick that reaches health passes, and it already writes each character's last blow there; one addition per tick, on
+every character, since a minion is not told apart there. A thrall is a creature, not a minion, and says no MINION DIED
+line.
+
+**Read and not changed: the Wraith's blows that carry no flag.** 106 of the 171 tier 2 hits on minions called "attack"
+were Wraiths without Thorns of Glass. Two Wraith blows pass no ability tags to `ApplyHit`, so they are neither melee,
+ranged nor a spell: Soul Grab's hit on everything in its ring, and Reap's second and third targets in its arc. Reap's
+first target goes through the creature's swing and is melee. Reap's arc should be melee as its first target is; Soul
+Grab is the coordinating session's to rule on.
+
+**Test.** `Cataclysm.HitLog.AMinionKilledSaysWhatItWasWhatKilledItAndItsDamageOverTime`: a burn tick moves the running
+total by what it took, and a minion that lives through it and a blow says no MINION DIED line (CONTROL); the blow that
+kills it says one, naming the minion and its type, its maximum health, the creature, and the total. On a second minion
+an ordinary blow through the real pipeline is not called a strike-back (CONTROL). The wording of a returned blow is
+checked on a hit notice built by hand and marked as returned, with the same notice unmarked as the second CONTROL; that
+the mark reaches the notice in a real hit is held by this file's `PayReflected` test and by `Cataclysm.ThornsOfGlass.`.
+
+**Why built by hand.** The first window, on 674c6bf40, failed one check only: `UCataclysmRetaliation::StrikeBack` from
+the test's Common creature onto the minion wrote no MINION STRUCK line. The test now reports that call instead of
+asserting on it, and the second window printed "StrikeBack on the minion returned 0.00; its health moved 0.00". Why
+is not known; see Not proved.
+
+**Window on d93176dd4.** Build: 4 actions, 1 file compiled. Every group performed what was registered, with 0 test
+saves left behind:
+
+| Group | Performed and succeeded |
+|---|---|
+| `Cataclysm.HitLog.` | 16 of 16 |
+| `Cataclysm.CombatEvents.` | 26 of 26 |
+| `Cataclysm.Retaliation.` | 15 of 15 |
+| `Cataclysm.ThornsOfGlass.` | 12 of 12 |
+| `Cataclysm.NecromancerArmy.` | 20 of 20 |
+| `Cataclysm.MinionsUpdateLive.` | 10 of 10 |
+
+The test's MINION DIED line: "MINION DIED: CataclysmMinion_0 (Imp), maximum health 2000, alive 0.0 s; last struck by
+CataclysmEnemyCharacter_0 (Common), attack, 1995 to health, 0.0 s before; damage over time took 3.0 health in all".
+The necromancer army's tests wrote five more, each "no blow on record", because those tests end minions without a blow.
+
+| Proof | Break | Predicted to fail | Result |
+|---|---|---|---|
+| P1 | a tick adds nothing to the running total | the test above | PROVED: with the break, 16 performed, 1 failed, that test; restored, 16 of 16 |
+
+### Not proved
+
+- Nobody has played it.
+- Whether "(Thorns of Glass)" appears in play: the test's creature does not carry it, so it checks "struck back".
+- Why `UCataclysmRetaliation::StrikeBack` from a Common test creature onto a player's minion took no health and raised
+  no hit notice. The log shows no miss or evasion line, and the early exits read in `UCataclysmSkillEffects::ApplyHit`
+  do not apply. Not checked: a miss roll, the creature's attack damage at a fresh test spawn, or something that stops
+  this path reaching a minion. The owner's tier 2 log of 2026-12-19 did show 65 strike-backs on minions, so in play the
+  path reaches them.
+
+---
+
+## 2026-12-20 — A thrall's figures following its commander no longer log the "after its first frame in combat" warning (minions update live, follow-up)
+
+### SAID FIRST
+
+- **Its window passed on cc7eff597** (below): every group N of N and the one proof as predicted. No whole run, by the
+  coordinating session's ruling: the change adds a parameter that defaults to the old behaviour, and one caller passes
+  the other value.
+- **Nobody has played it.**
+
+**What this is.** The follow-up the coordinating session ruled on 2026-12-20 for step 3 of the minion gear work
+("Minions update live"). `ACataclysmEnemyCharacter::ApplyStartingAttributes` warns when it runs after a creature's first
+frame in combat, because it writes every starting figure again, health included; the warning was added after the
+owner's play of the Psyker's fight on 2026-12-06, when a boss bar refilled and the log could not say why. Step 3's
+`RewriteCommandedFiguresKeepingHealth`, which a thrall takes when its commander's level or `minion_health` moves, calls
+it and then puts health and energy shield back where they stood. No refill reaches play, so its warning was a false
+alarm, and a thrall in combat would have logged it at every gear change that moved minion health.
+
+**What changed.** `ApplyStartingAttributes` takes a second argument, `bCallerPutsHealthBack`, false by default. The
+rewrite passes true, and the warning is not written for it. Every other caller is unchanged and still warns.
+
+**The ruling, the coordinating session, 2026-12-20:** the warning should not log for this path, because the rewrite
+keeps health on purpose; done as a small change after step 3, with a test that it does not log for that path and still
+logs for the others.
+
+**Test.** `Cataclysm.BossHealthLog.AThrallsFiguresRewrittenKeepingHealthInCombatDoNotWarnButAnotherSetterStillDoes`:
+after an enemy's first frame in combat, the rewrite writes its figures (CONTROL) and logs no warning; `SetArmour` on the
+same enemy still logs one, naming itself (CONTROL).
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | the warning ignores `bCallerPutsHealthBack` | the test above |
+
+**The window, on cc7eff597 (the merge of development 3ee949a78), 2026-12-20.** The build: 120 actions, 110 files
+compiled. Each group ran N of N with no test save left behind: `Cataclysm.BossHealthLog.` 8, `Cataclysm.MinionsUpdateLive.`
+10, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33. P1 failed exactly the test above with its break in (7 of 8
+succeeded) and ran 8 of 8 with it restored. No group's log holds the warning from the rewrite; the log of P1's break holds
+it twice, so the search matches the line it looks for.
+
+### Not proved
+
+- Nobody has played it.
+
+---
+
+## 2026-12-20 — Seven skill enchantments built in code get their workbook rows, so items can roll them: War's fifth delivery batch and Death's fifth (rows batch 11)
+
+**WHAT.** War's fifth delivery batch (five enchantments) and Death's fifth and last (two) were built in the game on
+2026-12-19 with no row in the design workbook, so no item could roll them. The rows pass of the same day
+(`tools/apply_code_built_rows_batch10_2026_12_19.py`) left exactly these seven because their batches had not merged.
+`tools/apply_code_built_rows_batch11_2026_12_20.py` writes them: 77 cells, read back. The coordinating session gave the
+workbook go-ahead once the Soul Collector tree's slice 2 (#3460) had merged, since the workbook cannot be merged and
+that slice had written it.
+
+**THE ROWS, READ RATHER THAN CHOSEN.** The sentence and the weight are each pool row's own in
+`docs/Skill_Enchantments.md`; the stat, the value and the scope are the ones each batch's own entry in this file
+records in its table. One flat effect each, no action, no condition. Each scope is the skill's three tags in
+`game/Data/WeaponSkills.csv` (weapon, element, slot) and reaches exactly one skill; Blood and Iron's names no weapon,
+being every War weapon's aura.
+
+| Pool ID | Skill | Row | Weight |
+|---|---|---|---|
+| WAR-WHP-U-6 | Whirlwind of Steel | `strike_spin_left_where_cast` flat 1 | 2 |
+| WAR-FST-U-1 | Unchained Fury | `buff_melee_hits_chain_metres` flat 4 | 2 |
+| WAR-GS-P-2 | War Shout | `buff_planted_as_banner_metres` flat 6 | 2 |
+| WAR-ALL-A-2 | Blood and Iron | `aura_strikes_most_armoured_percent` flat 40 | 3 |
+| WAR-SHD-S-3 | Shield Wall | `wall_bends_into_half_ring_metres` flat 8 | 3 |
+| DTH-WHP-U-4 | Last Toll | `strike_hauls_one_at_a_time_seconds` flat 2 | 3 |
+| DTH-FST-H-1 | Gravetouch | `burst_opens_the_wound` flat 1 | 1 |
+
+**WHAT ELSE MOVED.** The seven Status cells in `docs/Skill_Enchantments.md` say BUILT and name the script.
+`test_death_delivery_batch_5.py` accepts that wording as well as CODE BUILT. Two yes/no stats join `FLAG_STATS`
+(`strike_spin_left_where_cast`, `burst_opens_the_wound`); the pins become 995 effect rows over 797 enchantments; no
+sentence states a range, so the stated ranges stay 442. `docs/README.md`'s sheet table says Enchantments 597 and
+Enchantment Effects 995. `test_apply_code_built_rows_batch10.py` keeps only its tests that need no workbook copy, the
+owner's choice of 2026-12-11; the new `test_apply_code_built_rows_batch11.py` holds the round trip. The learned
+enchantments count in `CataclysmLearnedEnchantmentsTests.cpp` is predicted at 554 (547 and seven, none a set's), and
+the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` are recorded from the Unreal run, as batch 10 did.
+
+**EVIDENCE.**
+- Dry run on a copy of the workbook: `--check` "77 cell(s) would be written; nothing written" (exit 1); the write
+  "77 cell(s) written, and read back"; a second check "everything is already written; nothing written". The generated
+  `EnchantmentEffects.csv` and `EnchantmentsPositive.csv` each gain exactly seven rows.
+- The real workbook, on development `d10b8b58a`: the same three lines, and both tables byte-identical to the dry run's.
+- The 301 test files that read the workbook, the enchantment tables, the pool, the README or the script lists:
+  `1 failed, 6529 passed, 4 skipped in 884.62s`; the one failure is `test_every_csv_still_hashes_to_what_was_recorded`,
+  naming exactly the two enchantment tables, which the editor step clears.
+- The Unreal window, under the coordinating session's lock grant of 2026-12-20, at `C:/wb7` (0 LFS pointer files):
+  build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly `DT_EnchantmentEffects` (995
+  rows), `DT_EnchantmentsPositive` (596 rows) and `game/Data/datatable_asset_sources.json`. The first narrow run, of
+  `Cataclysm.WarDeliveryFive.`, `Cataclysm.LastTollAndGravetouch.`, `Cataclysm.SkillEnchantmentRoll.`,
+  `Cataclysm.LearnedEnchantments.`, the stated-range test and `Cataclysm.Data.`: `39 tests performed, 38 succeeded, 1
+  failed`, the one the seeded draws, as registered, with the learned count passing at 554. Pairs 10, 16, 18, 23 and 27
+  were recorded from that run, each its positive only. The second run: `39 tests performed, 39 succeeded, 0 failed`.
+  The whole suite: `8049 tests performed, 8049 succeeded, 0 failed`, `Test saves: 1465 written and deleted, 0 left
+  behind`; the 8049 was derived beforehand (tier 2's measured 8042, #3458's 7, none from #3459 or #3460, none here).
+- The whole Python suite on `7ae9fdd8b`: `13033 passed, 12 skipped in 1450.03s` (JUnit 13045 tests, 0 failures, 0
+  errors, 12 skipped). `ruff check .`: All checks passed.
+
+---
+
+## 2026-12-19 — The Soul Collector tree's sentences and one position as the owner edited them: six sentences lose a clause, and Gathered Souls moves (the owner's edit of the tree, slice 1)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, under the coordinating session's lock grant**, on `6b9ab976e`:
+  `186 tests performed, 186 succeeded, 0 failed`, `Test saves: 0 written and deleted, 0 left behind`.
+- **The registration predicted 161 and 186 ran.** The groups run were the three registered (`Cataclysm.Passives.`
+  165, `Cataclysm.PassiveTreeList.` 4, `Cataclysm.SoulCollectorRework.` 17). The prediction was wrong because of how
+  it was counted: the count read each test name only up to its second dot, so the 25 tests named
+  `Cataclysm.Passives.<Subgroup>.<Name>` were left out. Counted with subgroups, the group has 165 names.
+- Nothing a node does in play changes; it has not been played.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Soul Collector tree file on 2026-12-19. This slice carries the parts
+that change only text and position; the numbers are slice 2.
+
+| Node | Words removed from its sentence |
+|---|---|
+| Quarry | ", which give the most Fervour" |
+| Empty Hands | ", to fill the bar again quickly" |
+| Between the Dead | ", so you reach the next pack before your Fervour begins to decay" |
+| Held Close | "Crowd control stops your kills, and stopped kills let your Fervour decay." |
+| Gathered Souls (keystone) | ", whoever kills it" (its row already counts any death within 6 metres) |
+| Drain | ", as Death damage" |
+
+- **Drain still deals Death damage**; only the words are removed. Its damage is the stat Hungering Siphon adds to, and
+  the coordinating session accepted keeping it.
+- **Gathered Souls (`SoulCollector_keystone_spine_001`) moves** from (-60, 200) to (-317.62, -134.64), where the
+  owner's file puts it. Its identifier and edges are unchanged, so a saved allocation loads as before.
+
+**EVIDENCE.** Unreal build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly the two
+predicted files, `DT_PassiveNodes.uasset` and `game/Data/datatable_asset_sources.json`; the Unreal run above. The
+whole Python suite on `b25b627ef`: `13013 passed, 12 skipped in 1138.76s`, JUnit 13025 tests, 0 failures, 0 errors,
+12 skipped. No guard proof: nothing in this slice is a guard.
+
+---
+
+## 2026-12-20 — Minions update live: health, blow, reach, lifetime and level follow the summoner (minion gear, step 3)
+
+### SAID FIRST
+
+- **The second version passed its window** on 96fb332a6 (below): every test, all three proofs as predicted, and an
+  added cost of 30.1 microseconds by median and 45.2 by mean with nothing changed, under the limit of 50.
+- **The first version re-read every follower at every step, and it cost too much.** Its window measured the army step
+  for 30 minions at a median of 34.9 microseconds without the re-read and 1,503.0 with it: 1,468.1 added, against a
+  limit of 50. The window stopped there, as the condition said, and the coordinating session ruled a cache (below).
+- **This changes built behaviour for permanent minions.** Until now a permanent minion's live health (Standing Army,
+  Lone Revenant, First Among the Dead) added a rise in its maximum to its current health as well. It no longer does:
+  every minion now follows the player's own rule for a maximum that moves. See ruling (a) below.
+- **The mean is close to the limit: 45.2 microseconds added against 50.** The median is 30.1; the mean is higher
+  because the once-a-second re-reads and the shared conditions' rebuilds fall in some rounds and not others. The round
+  straight after a gear change, reported and not limited, took 354.3 microseconds by median and 448.2 at most.
+- **Nobody has played it.**
+
+**What this is.** Step 3 of the minion gear work the owner made the priority on 2026-12-19, and the build of the owner's
+ruling of 2026-09-13, "Minions update live rather than snapshotting" (recorded then as not built). Until now a minion's
+health, the level part of its blow, its reach, its lifetime and its summoning skill's level factor were taken once at
+the summoning, and a thrall's figures once at its take. A player who changed an item, took a passive or levelled kept
+an army made from the old figures until it was summoned again.
+
+**How it works.** `UCataclysmNecromancerArmy::Step`, which every commanded character already takes every quarter
+second from the regeneration step, now re-reads, for every follower, a placed machine's included -- at the step after
+something it is read from moved, and once a second anyway (the cache ruling, below):
+
+| Figure | Re-read as | Function |
+|---|---|---|
+| Maximum health | its type row's health at the summoner's level now, times `minion_health` now; only the difference is written | `HealthStep` |
+| Damage per hit | the type row's level part: the difference between the row's blow at the level now and at the level last kept | `FiguresStep` |
+| Reach, notice radius | the type row's figures times `minion_range` now | `FiguresStep` |
+| Lifetime | the time LEFT, scaled by `minion_duration` now over what it was last kept at; what Rekindled gives again scales with it; a lifespan of nought stays nought | `FiguresStep` |
+| Skill level factor | the summoning skill's level now, as `UCataclysmSkillLevels::LevelFactorOf` reads it at the summoning | `FiguresStep` |
+| A thrall's health, attack damage, armour | the take's figures at the commander's level now and its `minion_health` now, written without a refill | `ThrallStep` |
+
+- **The figures a minion follows live are recorded at the summoning** on its army mark
+  (`UCataclysmArmyMark`, `RecordLiveFigures`, called by `ACataclysmMinion::Spawn`), so the step does not look the
+  type row up.
+- **Only the difference is written**, so what any other rule added to the body stays: Bound Bones' part, the
+  Abomination's growth, a hand-raised maximum. A husk raised at a share of a husk's figures takes a change at that
+  share (`HealthShare`, `DamageShare` on the mark).
+- **Some bodies do not follow their type row**, because their figures are not their type row's
+  (`StopFollowingTheRow`): a Foul Wake decoy (its 300 is the sentence's figure), the Abomination and the Bone Colossus
+  (their health and blow come from the dead and grow by their own rules), and Second Death's husk (a copy of the dead
+  follower). Their lifetimes still follow `minion_duration`.
+- **Raised on remains** (`UCataclysmRemains::RaiseOn`) already scales health by the new tag's multiplier; it now tells
+  the mark, so the step does not apply the same change twice.
+- **A thrall** is rewritten only when its commander's level or `minion_health` moved, because the write rewrites every
+  starting figure (`ACataclysmEnemyCharacter::RewriteCommandedFiguresKeepingHealth`). Its health and energy shield are
+  put back where they stood and held at the new maximums.
+- **Not stats, and unchanged:** a type row's attack interval, a trap's arming time. Damage per blow, attack speed and
+  every other stat a blow reads were already read at the blow.
+
+**Ruling (a), the coordinating session, 2026-12-20: one rule for every body.** The player's own rule
+(`UCataclysmVitalAttributeSet::PostAttributeChange`): a raised maximum heals nothing, and a lowered maximum lowers
+health to fit. For every minion, permanent ones included. The reason: taking an item off and putting it on again must
+not heal an army, which the old permanent-minion rule allowed. The one exception is the moment a permanent minion is
+made (`MakePermanent`), when the `Minion.Permanent` tag first lets Standing Army and Lone Revenant reach it; that is
+still its summoning, so that rise fills, as `Spawn`'s figure does.
+
+**Ruling (b), the coordinating session, 2026-12-20: re-read every step**, inside `Step`, rather than on events. There
+is a gear event (`EquipmentChanged`) but no event for a character level or a skill level. Condition: measure the cost
+of `Step` for 30 minions of mixed kinds with and without the re-read, and stop for a cache if it adds more than 50
+microseconds a step. `Cataclysm.MinionsUpdateLive.TimingTheArmyStepForThirtyMinionsWithAndWithoutTheLiveReRead`
+measures it, using a test switch (`bLiveReReadSwitchedOffForTiming`) that the game never sets.
+
+**The cache ruling, the coordinating session, 2026-12-20, after the first window measured 1,468.1 microseconds added.**
+1. **A count per commander** (`UCataclysmAbilitySystemComponent::GetMinionFiguresCount`), raised when its stat line is
+   written (`SetStatInputs`: gear, passives, tree nodes and a level's refresh) and when a skill's level moves
+   (`ACataclysmPlayerState`). A follower whose last re-read saw the count it holds now skips every stat query.
+2. **A full re-read of each follower once a second anyway**, staggered across the army (`ReReadIsDue`): a follower's
+   first falls between one second and one and three quarters after its first step, so an army's fall in different
+   steps. It catches a row that depends on time (Old Bones' seconds stood, First Among the Dead when the army changes)
+   and any source of change that does not raise the count. Without it a missed source would leave a minion stale until
+   it was summoned again, which a player could only find by testing; the owner's consistency rule forbids that.
+3. **First Among the Dead is judged once per commander**, not once per minion.
+4. **The timing reports two figures**: the round with nothing changed, limited to 50 microseconds added, and one round
+   straight after a change, reported.
+
+**Built to that ruling, and where it goes further:**
+- **The commander's conditions are built once and shared** across its minions (`SharedConditionsFor`, passed by
+  `UCataclysmCommand::SummonerMultiplierFor` to `MultiplierForStatAgainst`), and built again when its count or level
+  moves or after a second. Reading the code, building them (`CurrentConditions`) walks every character in the world
+  (`UCataclysmCommand::ThingsCommandedBy`), at every stat query that has a row; that walk, and First Among the Dead's
+  second one for a permanent minion, are the likeliest source of the first version's cost. No profiler confirmed it.
+  Without sharing them, the once-a-second re-read alone would repeat that walk for a quarter of the army every step.
+- **A character level is compared at every step rather than counted** (a few pointer reads, no stat query), so every
+  way a level changes is seen, the console variable's starting level included.
+- **A skill's experience raises the count only when a level is gained** at a kill, and always when it is set or loaded;
+  a kill that gains no level changes no level factor, and a count raised at every kill would re-read the army at every
+  kill.
+- **A judgement:** a change that depends only on time, such as a condition on the commander's own state, reaches a
+  minion within two seconds at most: up to a second for the shared conditions to be built again, and up to a second
+  for its once-a-second re-read.
+
+**Research.**
+- **Path of Exile 1**: the wiki's *Snapshot* page (poewiki.net/wiki/Snapshot) says minions update when the stats of the
+  skill that summoned them change, gem levels and support gems included, and describes snapshotting as mostly removed
+  from the game. A Grinding Gear Games forum post (pathofexile.com/forum/view-thread/951414) says minions from the
+  listed summon skills update dynamically to every stat and support gem change.
+- **Last Epoch**: minions snapshotted the player's gear at the summoning until Season 3 (players had to summon them
+  again; forum threads 72504 and 77057). The developers then said the majority of common snapshotting cases were
+  resolved and minions refresh their stats when nodes or equipment change while summoned (devtrackers.gg, the
+  developer post "The case against minion snapshotting"; Season 3 patch notes, "fixed many common cases of minion
+  snapshotting from items").
+- **What the research settles:** that minion figures should follow the summoner live; both games moved away from
+  snapshotting because players had to summon again after every change. **What it does not settle, and is judged
+  here:** the current-health rule on a moving maximum (ruled (a), borrowed from this game's own player), the lifetime
+  rescale of the time left rather than a restart, and a step re-read rather than events.
+
+**Tests.** `Cataclysm.MinionsUpdateLive.` (10): an Imp's maximum follows `minion_health` both ways with the player's
+health rule; a summoner's level-up raises a standing Imp's health and blow; a placed Ballista follows; a thrall
+follows its commander's level without a refill (through `Step`, which shows a thrall reaches it); the lifetime left
+rescales and a lifespan of nought stays nought; reach and notice radius follow `minion_range`; the blow's level factor
+follows the summoning skill's level; a gear change reaches a standing minion at the very next step, through the count,
+with steps that pass no time so the once-a-second re-read cannot carry it; a change the count does not show (the
+mark told it has seen the new count) reaches a standing minion within two seconds of steps, and not at a step of no
+time; and the timing measurement. In the first
+window the lifetime test failed at its own set-up: `ACataclysmMinion::Spawn` summons nothing for a lifetime of nought,
+so its standing Imp is now summoned for 60 seconds and set to nought. `Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndLaterGearDoesNotChangeIt`,
+which pinned the snapshot and said it should be replaced when the refresh was built, is now
+`Cataclysm.MinionGear.HealthIsTakenAtTheSummoningAndFollowsLaterGearAtTheArmyStep`.
+
+| Proof | Break | Predicted to fail |
+|---|---|---|
+| P1 | a gear change does not raise the commander's count (`NoteMinionFiguresMayHaveMoved` adds nought) | the Imp test and the next-step test |
+| P2 | a rise in the maximum is added to current health | the Imp and level-up tests |
+| P3 | the lifetime left is not rescaled | the lifetime test |
+
+**The window, on 96fb332a6 (the merge of development 68eba78cc), 2026-12-20.** The build: 80 actions, 77 files
+compiled. Every narrow group ran N of N with no save left behind: `Cataclysm.MinionsUpdateLive.` 10,
+`Cataclysm.MinionAffixesStep2.` 7, `Cataclysm.MinionGear.` 14, `Cataclysm.NecromancerArmy.` 20, `Cataclysm.Remains.`
+26, `Cataclysm.ThrallSave.` 2, `Cataclysm.Command.` 33, and three `Cataclysm.SaveLoad.` tests of a minion, a thrall and
+a gadget coming back, 1 each. Each proof failed exactly the tests predicted with its break in and ran 10 of 10 with it
+restored. The whole run: 8,059 tests performed, 8,059 succeeded, 0 failed; 1,465 test saves written and deleted, 0
+left behind; 104 skipped part of what they check, which a worktree without the Paragon art always reports. The timing
+line, whole: "(A) nothing changed: median round 34.9 us without the live re-read and 65.0 us with it, 30.1 us added;
+mean round 32.1 us without and 77.4 us with, 45.2 us added; 1800 rounds each (9 trials of 200, off and on in turn, the
+clock moved a quarter second a round). (B) one round straight after a gear change: median 354.3 us, largest 448.2 us,
+of 9 changes." No log of the window holds the warning `ApplyStartingAttributes` gives when the thrall rewrite runs
+after a thrall's first frame in combat; no test puts a thrall in combat before its commander's figures move.
+
+### Not proved
+
+- Nobody has played it.
+- The cost in play, with more characters in the world than the test's 31: building the shared conditions walks every
+  character, once a second per commander.
+- **The thrall rewrite's warning would log in play until a follow-up lands.** `ApplyStartingAttributes` warns when it
+  runs after a creature's first frame in combat, and the rewrite runs it whenever a thrall that has been in combat sees
+  its commander's level or `minion_health` move -- at every gear change that moves minion health. The rewrite keeps
+  health on purpose, so the warning is a false alarm there. The coordinating session ruled (2026-12-20) that the
+  rewrite should not raise it, as a small change after this one merges, with a test that it does not log for that path
+  and still logs for the others.
+- A risen husk loaded from a save takes a later change whole, because a save does not keep its shares; it lasts
+  seconds. A minion loaded from a save written before this change, whose mark said its health was not kept live, stays
+  that way.
+
+---
+
+## 2026-12-19 — Tier 2's Cataclysm boss hits 1.44 times as hard as tier 1's, and tier 2's ordinary enemies hit harder by the tier's end, rising by ring as tier 1's do
+
+### SAID FIRST
+
+- **Tier 2's arena boss's damage multiple goes from 0.0699 to 0.0946.** Its plain hit goes from about 21, the same as
+  tier 1's boss, to about 30, 1.44 times tier 1's. The rule below gave 0.100 on the flat tier 2 scale of 0.0208; the
+  figure is 0.0946 because the boss dungeon's tier 2 scale is now 0.0220 (the second section). **Its health multiple
+  stays 1.89**: it is held there, not fitted by the rule below.
+- **Tier 2's ordinary enemies rise by ring, as tier 1's do**: the damage scale is 0.0157 on an Outpost, 0.0314 on a
+  Bulwark, 0.0377 on a Sanctuary and 0.0220 on the Pillar, where it was 0.0208 on every ring. A Common's hit across
+  tier 2 now rises ×1.47, where it was flat. This reverses, for tier 2, a ruling of 2026-11-19 (the second section).
+- **THE FLAW, found by the project owner in the tier 2 curve merged earlier the same day (#3454).** The owner,
+  verbatim: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be gearing up through the tier."
+  The tier 2 curve gave tier 2's arena boss tier 1's ratios to the tier's own Common Imp. Tier 2's ordinary enemies'
+  damage was fitted for the character *entering* tier 2, so the boss inherited that cut. It hit no harder than tier 1's
+  boss, and it is fought by a character who has geared through tier 2.
+- **THE END-OF-TIER RULE**, the coordinating session's of 2026-12-19: tier N's Cataclysm boss is as dangerous to the
+  character that has finished tier N as tier 1's boss, at the owner's ×1.75 and ×0.053, is to the character that has
+  finished tier 1. It uses two measures. Damage is the boss's biggest critical blow as a share of that character's
+  health pool. Health is the seconds that character takes to kill the boss's plain health.
+- **What is uncertain.** The end-of-tier-2 character is a model figure: level 31, the median level of a tier 2
+  campaign's last 5 clears, wearing tier 2's dropped gear, a pool of 981. The owner already had 1,148 maximum health
+  at level 20, partway through tier 2. Against a larger real pool, the new blow is a smaller share, so the error is on
+  the player's side. Scaled by the owner's tier 1 ratio of real to model health (820 / 677 = 1.211), the same rule
+  gives 0.121 rather than 0.100.
+
+### The measures
+
+`tools/analyse_tier_curve.py`'s `end_of_tier_boss` computes them. Both characters wear their own tier's dropped gear
+only (`tools/dropped_gear_model.py`). The fit's gate character is not used here: its damage is defined as what kills
+the previous tier's boss in 304 seconds, so fitting a boss's health to it would give 304 seconds whatever the health
+was. Using dropped gear on both sides avoids that. Scaling both sides by tier 1's gate's damage over its gear (×4.248)
+gives the same multiple, because the factor cancels. The coordinating session confirmed this reading.
+
+| | Tier 1, the reference | Tier 2 |
+|---|---|---|
+| The character | level 18, class health 470, tier 1 dropped gear health ×1.4235, hit ×1.4200, takes 0.8696 of a hit | level 31, class health 730, tier 2 dropped gear health ×1.3437, hit ×1.4967, takes 0.8832 of a hit |
+| The boss's plain health and hit at ×1 | 41,877 and 397.24 | 82,851 and 303.74 (damage scale 0.0208) |
+| Damage: the biggest critical blow's share of the pool | 0.8210 at ×0.053 | 0.8210 at **×0.1001** on the flat 0.0208, adopted as **0.0946** on the Pillar's 0.0220 (the same plain hit); it was 0.5735 at 0.0699 |
+| Health: seconds to kill the plain health | 1,292 at ×1.75 | 1,292 at ×0.9894, **not adopted**; 2,468 at the held 1.89 |
+
+The 1,292 seconds is a dropped-gear-only figure. Tier 1's gate needed ×6.03 damage, not ×1.42, to kill the boss in
+the owner's logged 304 seconds, and the same factor applies to both sides.
+
+**Why health is held at 1.89**, the coordinating session's judgement:
+- The rule's health figure rests on the model's weakest part, the player's damage growth across a tier: about ×1.1 in
+  damage per second across tier 2 here, while the gates need ×6 to ×76 damage.
+- The owner said enemy health "can probably scale a little more", and the rule would halve this boss's health.
+- Fight length is easy to tune after play, and the owner has not reached this boss yet.
+
+In the model, the tier 2 fight at 1.89 runs about 1.9 times as long as tier 1's: 1.89 / 0.9894 = 1.91. That is
+2,468 seconds against 1,292 on the dropped-gear measure, or 581 against 304 with tier 1's gate damage factor on both
+sides. **The coordinating session was first told 2.2 times, and that was wrong**: it compared the 581 seconds, which
+includes that factor, with the 1,292, which does not.
+
+**The dropped gear moved.** On development a4242ca1e, `dropped_gear_model.multipliers(1, 470)` gives health ×1.4235 and
+hit ×1.4200. The tier 2 curve's run, before minion gear step 1 (#3451), gave ×1.4406 and ×1.4281. The likely cause is
+#3451's ten new affixes changing the random loadouts; that is not proved. Tier 1's reference share uses the new figure.
+
+**Tiers 3 to 8** are not changed here. `analyse_tier_curve.py` now applies the rule's damage to every tier it fits, and
+records the rule's health figure beside the held ratio.
+
+### Ordinary enemies: tier 2 rises by ring, as tier 1 does
+
+**THE OWNER, 2026-12-19, after the tier 2 boss was raised: "same with normal mobs".** Tier 2's ordinary enemies should
+hit harder by the tier's end, as the player gears up through it.
+
+**THIS REVERSES A RULING FOR TIER 2.** The coordinating session ruled on 2026-11-19 (issue #2749) that tiers 2 to 8 are
+the same on every ring; that was its ruling, not the owner's, and the owner has now asked for the opposite. Tiers 3 to
+8 stay the same on every ring until their own fit.
+
+**What is uncertain.** The same model characters as the boss above: the end-of-tier-2 pool is 981, where the owner had
+1,148 at level 20. The opening's deaths were measured on the four figures as the base times tier 1's exact ratios
+(0.0157, 0.0314, 0.03768 and 0.02198), not on the rounded 0.0377 and 0.0220. The opening is almost all Outpost
+dungeons: of the first 5 ordinary clears of the 27 tier 2 campaigns measured, 114 of 135 were rolled on an Outpost. The tables below for the ring proposal were measured at a base of
+0.01567, the fit's point, before it was written as 0.0157. The control does not reproduce the shipped fit exactly: the
+flat 0.0208 gives 0.1102 deaths per dungeon on today's tree against the re-fit's 0.1181 (that run was 0.020751, before
+#3451 and #3453); every comparison below is on today's tree.
+
+**The measures.** `analyse_tier_curve.py`'s models; the mean hit with critical strikes over the Demonic and Death kinds
+on each clear's first, middle and last floors; the share of the pool a hit takes, through the character's armour.
+
+| | Common hit | share of the pool | Herald hit | share |
+|---|---|---|---|---|
+| (a) tier 1's last 5 clears, against tier 1's gate (level 18, pool 669) | 18.48 | 2.40% | 30.77 | 4.00% |
+| (b) tier 2's first 5, flat 0.0208, against the same | 18.65 | 2.55% | 28.64 | 3.91% |
+| (c) tier 2's last 5, flat 0.0208, against the end-of-tier-2 gate (level 31, pool 981) | 18.72 | 1.69% | 28.73 | 2.59% |
+| (b) with the ring figures | 16.50 | 2.25% | 25.34 | 3.46% |
+| (c) with the ring figures | 23.53 | 2.12% | 36.12 | 3.25% |
+
+A Common's hit by fifth of each campaign's clears:
+- Tier 1: 10.55, 14.74, 17.44, 19.78, 21.49, which is ×2.04. Floors rise from 11.0 to 34.5. The rings move from 139 of
+  148 Outpost dungeons to 79 of 166 Sanctuary dungeons.
+- Tier 2 at the flat 0.0208: 18.69, 18.73, 19.14, 18.83, 18.87, which is ×1.01. Its rings move the same way, so tier 1's
+  growth comes mostly from its ring figures.
+- Tier 2 with the ring figures: 18.54, 25.00, 27.91, 27.15, 27.17, which is ×1.47.
+
+**The fit.** Tier 1's ratios to an Outpost (2, 2.4 and 1.4) on a base fitted, by bisection, to the largest at which the
+gate dies in 0.13 dungeons or fewer in tier 2's 127 opening dungeons:
+
+| base | 0.00912 | 0.01377 | 0.01527 | 0.01567 | 0.0157 | 0.01587 | 0.01608 | 0.01693 | 0.0208 |
+|---|---|---|---|---|---|---|---|---|---|
+| deaths per dungeon | 0.0157 | 0.1102 | 0.1260 | 0.1260 | 0.1260 | 0.1339 | 0.1339 | 0.1417 | 0.2441 |
+
+The written figures are 0.0157 on an Outpost, 0.0314 on a Bulwark, 0.0377 on a Sanctuary and 0.0220 on the Pillar:
+the base times tier 1's ratios, rounded to three significant figures. The opening target, 0.13, is not lowered.
+**Result: (c) hits harder in absolute terms than (a), by 27% for a Common and 17% for a Herald.** As a share of the
+pool it is still a little below tier 1's end (2.12% against 2.40%), because the end-of-tier-2 character has 47% more
+health.
+
+**What follows from it.**
+- **The arena boss is set by its plain hit.** The boss dungeon stands on the Pillar, whose tier 2 scale is 0.0220
+  rather than 0.0208. So the end-of-tier rule's 0.10005 becomes 0.10005 × 0.0208 / 0.0220 = **0.0946**, which keeps
+  the plain hit at about 30.4.
+- **The Corrupted Stalker's tier 2 damage multiplier goes from 0.07 to 0.05.** `fight.fitted_to_the_game(2)` gives
+  0.0497 at the Outpost's 0.0157, against 0.0659 at the flat 0.0208. Its ring rule already multiplies by the ring's
+  scale over the Outpost's at every tier. So tier 2 now gives 0.05, 0.10, 0.12 and 0.07 on the four rings, tier 1's
+  figures; the rounded Sanctuary and Pillar scales put two of them within 0.0001 of those.
+- **The design's expected creature figures** (`game/Tests/EnemyStrength/ExpectedFigures.csv`) were regenerated. They
+  gain tier 2 rows on a Bulwark, on a Sanctuary and on the Pillar. The row that pins the later tiers as the same on
+  every ring moves from tier 2 to tier 4, the grid's next tier.
+
+**Files.**
+- `game/Source/Cataclysm/Dungeon/CataclysmDungeonGameMode.h`: `CataclysmArenaBossDamageMultiplierByTier[1]` 0.0699f to
+  0.0946f, and both tables' comments.
+- `sim/cataclysm_sim/enemy_stats.py` `DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`, and the game's four
+  `UCataclysmEnemyScore::DamageScaleAtSecondTierOn...` constants with `SecondTierDamageScaleOn`
+  (`CataclysmEnemyScore.h/.cpp`).
+- The Corrupted Stalker's tier 2 damage multiplier: `sim/cataclysm_sim/fight.py` `DAMAGE_MULTIPLIERS` and
+  `CataclysmDungeonModifierEffects.cpp` `CorruptedStalkerDamageMultipliers`.
+- `tools/generate_enemy_strength_fixture.py` and `game/Tests/EnemyStrength/ExpectedFigures.csv`.
+- The tests that pinned tier 2 as the same on every ring: `sim/tests/test_creature_strength.py`,
+  `sim/tests/test_the_corrupted_stalker_fight.py`, `tools/tests/test_enemy_strength_fixture_is_current.py`,
+  `CataclysmEnemyStrengthTests.cpp` (its ring test is renamed to say tiers 3 to 8) and
+  `CataclysmDungeonModifierEffectsTests.cpp`.
+- `game/Source/Cataclysm/Tests/CataclysmArenaContributionsTests.cpp`: the tier 2 damage check and the multiple its
+  arena loop expects.
+- `docs/Cataclysm_GDD_v2.md`, the arenas paragraph, and its reader `tools/tests/test_psyker_matches_the_design.py`.
+- `tools/tests/test_the_second_tier_curve.py`: its description.
+- `tools/analyse_tier_curve.py`: `end_of_tier_boss`.
+- No arena constant exists in `sim/`.
+
+---
+
+## 2026-12-19 — Minions take an all-resistances affix and leech their own life from their attacks (minion gear, step 2)
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `bdbc7cef9`** (development `235d5d330` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8047 of 8047 with 0 test saves left behind. The
+  8047 was DERIVED before the run, not measured on `235d5d330`: 8040 measured on batch 10's branch `4df6c556a`, which
+  #3454 (no Unreal tests) does not change, plus these seven. Figures at the end of this entry.
+- **A mistake found by the Python suite and corrected.** `tools/apply_minion_affixes_step2_workbook.py` was written
+  with two carriage returns at the end of every line, so git read it as binary and stored it with CRLF;
+  `test_tracked_text_is_stored_with_one_line_ending.py` failed. It is stored with LF since `bdbc7cef9`.
+- **A skill gadget's hits are the player's hits, and minion stats do not reach them.** That was established by
+  reading the code only, not by a run. See below.
+- **The Last Epoch, Diablo 4 and most Torchlight Infinite pages refused automated reading**, so the research below
+  rests mostly on Path of Exile 1, with one verbatim line each from Last Epoch and Torchlight Infinite.
+- **Nobody has played it.**
+
+**What this is.** Step 2 of the minion gear work the owner made the priority on 2026-12-19: one affix that gives
+minions resistance, and one that lets a minion leech life from its own attacks. Step 3 (minions update live) is
+planned and not in this change.
+
+**The two rows** (ruled by the coordinating session on 2026-12-19; written by
+`tools/apply_minion_affixes_step2_workbook.py` into `docs/All_Things_Cataclysm.xlsx`, generated into
+`game/Data/Affixes.csv`):
+
+| Row | Stat | Position | Slots | T1 | T7 | Name word |
+|---|---|---|---|---|---|---|
+| Flat minion all resistances | `minion_all_resistances` | suffix | Belt, Boots, Chest, Head, Pants, Ring, Shoulders | 5-7 | 23-25 | the Tortoise |
+| Flat minion life leech | `minion_life_leech` | suffix | Gloves, Necklace, Relic, Ring, Weapon | 1-2 | 13-14 | the Lamprey |
+
+- **All resistances is above the player's own All row (3-4 to 15-16) on purpose**: it is a minion's only gear source
+  of resistance, where the player has eight single-type rows as well. Ruled by the coordinating session.
+- **Life leech copies the player's life leech band**, 1-2 to 13-14. Not on Head.
+- Name words are judgements. "The Warden" was refused because the Abyssal Warden is an enemy.
+
+**How all resistances works.** `UCataclysmDamageCalculation::MinionAllResistancesFromCommander` asks the minion's
+commander for `minion_all_resistances` with the minion's own type tags (a thrall's are
+`UCataclysmCommand::ThrallMinionTags`), never below 0. The resistance step adds it beside `InheritedResistance` (the
+"inherit your armor and resistances" enchantment), so penetration applies to the sum and the sum is held under the
+minion's own cap, `ResistanceCap`, 70. There is no new cap. It applies to every damage type, as an enemy's
+AllResistance does. Minions take no tier penalty: `ResistancePenaltyFor` returns 0 for anything that is not the player.
+The item line says "Minions have +25% to all resistances".
+
+**How minion life leech works.** A minion's own blow still carries `bCannotLeech`, so the minion does not leech
+through the player's path. Instead `UCataclysmLeech::NoteMinionHit`, which already paid the summoner's Shared Leech, now
+also pays the minion that dealt the blow: the damage the blow did times the commander's `minion_life_leech` / 100, as
+one health payment to the minion's own leech list.
+
+- **Every limit on the player's leech applies**, because it is the same payment going through the same
+  `PayOutStep` and `TopUp`: maximum health, a held swing's no-heal, cuts to healing received, and a dead receiver is
+  skipped. There is **no per-hit or per-second cap on leech** in this game (the Last Epoch model recorded in
+  `CataclysmLeech.h`), so there is no cap to share and none to test.
+- **The payout time is the minion's own, 3 seconds**, not the summoner's `leech_payout_rate`. A judgement, ruled by
+  the coordinating session: no player stat reaches a minion.
+- **Thralls are included**, through `ThrallMinionTags`, as step 1's rows are.
+- **A Ballista's bolt is the Ballista's hit**: its instigator is the machine, so the Ballista leeches. A test runs on a
+  Ballista to confirm this in a run.
+- The item line says "Minions leech 14% of the damage of their own attacks as life".
+
+**A skill gadget's hits stay the player's.** `CastSlotSkillFromHere` starts the PLAYER's skill with the player as
+instigator, so the player's stats apply to it and minion stats do not. The rule, stated here so it is not discovered
+by testing: **a gadget casts your skill; your stats apply, minion stats do not.** Checked by reading only: minion
+ailment chances are read only where a minion's or thrall's own blow lands, and all 20 readers of
+`SummonerMultiplierFor` / `SummonerMultiplierAgainst` are minion, thrall or explosion paths.
+
+**Research.**
+- Path of Exile 1 (poedb.tw, the Minion modifiers page), verbatim: "Minions have +(10—15)% to all Elemental
+  Resistances" (Bone Ring); "Minions have +29% to Chaos Resistance"; "Minions gain added Resistances equal to (20—30)%
+  of your Resistances". In summary: minion resistance suffix tiers reach +(27—30)%, and "Minions Leech (0.2—0.7)% of
+  Damage as Life" exists.
+- Path of Exile 2 (summary only): chaos resistance and all elemental resistances for minions on a unique and a rune.
+- Last Epoch (maxroll's defences page), verbatim: "All Resistances cap at 75%, and there is no way to increase the
+  cap." Its minion affix pages refused automated reading.
+- Torchlight Infinite (tlidb.com, Summon), verbatim: "Minions are completely independent of the player and have their
+  own stats."
+- Diablo 4: no readable page.
+- What the research settles: minions carrying their own resistance from gear, under a cap, is standard. What it does
+  not settle, and is a judgement: the bands, the slots, all resistances as one row (this game has eight damage types,
+  not three elements), and a leech band equal to the player's where Path of Exile's is far smaller.
+
+**Guard proofs**, each on `Cataclysm.MinionAffixesStep2.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| P1, the affix reaches the resistance step | the `MinionAllResistancesFromCommander` term is dropped from the step | `AnImpTakesLessOfATypedBlowFromTheAffix`, `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P2, the minion's cap holds the sum | the step's cap argument `ResistanceCapOf(Defender)` becomes `100.0f` | `TheAffixAndTheInheritedShareSumUnderTheMinionsCap` |
+| P3, the minion is paid, not the commander | the payment goes to the commander's leech list instead of the minion's | `AnImpsBlowHealsTheImpFromTheAffixOverItsLeechTime`, `ABallistasBoltHealsTheBallistaFromTheAffix`, `SharedLeechAndMinionLeechEachPayTheirOwnReceiver` |
+
+**Also moved by the new rows.** The Affixes sheet holds 102 rows (`docs/README.md`). The Unreal count of non-hybrid
+affix rows is 89 (`CataclysmItemTests.cpp`). A helm can take 26 affixes, or 27 with a War resistance, because all
+resistances rolls on Head (`CataclysmForgeAffixChangeTests.cpp`, `test_the_forge_adds_and_shifts_affixes.py`).
+
+**Figures.**
+- Python, whole suite on `aaebcf31d`: 13008 passed, 2 failed, 11 skipped (JUnit 13021/2/0/11), 1746.9 s. The two:
+  `test_datatable_assets_are_current.py`, which waited for the editor step, and the line ending check above. After
+  `bdbc7cef9`, the line ending check 2 passed; after the editor step, `test_datatable_assets_are_current.py` 18
+  passed. No whole Python figure was measured after those corrections.
+- Unreal on `bdbc7cef9`: build 109 files compiled; the editor step rebuilt `DT_Affixes` (102 rows) and its record,
+  kept; `Cataclysm.MinionAffixesStep2.` 7 of 7; the three Shared Leech tests, singly or in their group:
+  `Cataclysm.MinionLoss.SharedLeechPaysTheSummonerAShareOfAMinionsLandedBlow` 1 of 1,
+  `Cataclysm.MinionLoss.TheEightNodesRowsAreTheirSentences` 1 of 1, and `Cataclysm.StatExemption.` 37 of 37, which
+  holds `EveryStatWithNoAttributeIsActuallyRead`; the other groups in the two C++ files git merged from development,
+  `Cataclysm.OneSiteStats.` 4 of 4, `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6,
+  `Cataclysm.WarOwnerRulings.` 1 of 1 and `Cataclysm.PlayerStats.` 14 of 14; `Cataclysm.ForgeAffixChange.` 6 of 6;
+  `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel` 1 of 1; whole run 8047 of 8047 (derived:
+  8040 + 7), test saves 1465 written and deleted, 0 left behind.
+- After merging development `30ae9c053` (#3456), which also changed `CataclysmPlayerClassStats.cpp` and
+  `CataclysmStatExemptionTests.cpp`, a short window on the merge `4bb6700d7`: build 60 files compiled;
+  `Cataclysm.MinionAffixesStep2.` 7 of 7, `Cataclysm.StatExemption.` 37 of 37, `Cataclysm.OneSiteStats.` 4 of 4,
+  `Cataclysm.RackStatLine.` 2 of 2, `Cataclysm.Shotgun.` 6 of 6, `Cataclysm.WarOwnerRulings.` 1 of 1,
+  `Cataclysm.PlayerStats.` 14 of 14, each with 0 test saves left behind. No proof and no whole run on the merge.
+- **Not proved by any test:** that a skill gadget's hits carry no minion stat (read only, above), and a thrall's
+  resistance and leech, which reach a thrall through `ThrallMinionTags` by reading and are not run.
+
+---
+
+## 2026-12-19 — The Soul Collector tree's new numbers: eleven nodes take the owner's figures, and every node that paid only at a step of points now pays from its first point (the owner's edit of the tree, slice 2)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, under the coordinating session's lock grant**, on `24f5dbb9d` (slice 1
+  merged in): `213 tests performed, 213 succeeded, 0 failed`, as registered, and `Test saves: 0 written and deleted,
+  0 left behind`. The evidence is at the end of this entry.
+- **Soul Fuel now gives +120% increased damage to a use that spends 10 Fervour at 12 points, where it gave +30%.**
+  That is the owner's answer 4 read as written ("+1% increased damage per point for each Fervour they spend"). It is
+  listed for the owner to see before anyone tunes it.
+- **Kill Chain's and Sapping Cold's new sentences are the coordinating session's**, under the owner's rule below, and
+  are listed for the owner to see. Their totals at full points are unchanged.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Soul Collector tree file on 2026-12-19 and answered the questions it
+raised the same day. On 2026-12-20 the owner added a rule for every class tree: no node may need several points
+before it gives anything, so a "for every N points" ladder becomes one row a point with the same total at full
+points. Slice 1 of this edit changed only sentences and one position. This slice changes the numbers behind eleven
+nodes, on rows that already exist; no C++ outside the tests changes.
+
+| Node (maximum points) | Before | After | At full points, before → after |
+|---|---|---|---|
+| Ossuary (8) | +2% increased maximum Fervour per point | +5 maximum Fervour per point | 16% increased → +40 |
+| Claimed (8) | +1% increased damage per point for 4 s after a kill | +1% **more** damage per point | 8% increased → 8% more |
+| Kill Chain (8) | +1% increased damage for every 2 points, per kill in the chain | +0.5% per point | 4% per kill, unchanged |
+| Sapping Cold (6) | 3% slow, +1% damage and +1% movement speed for every 2 points | 1.5%, 0.5% and 0.5% per point | 9%, 3% and 3%, unchanged |
+| Pall of Souls (6) | +1% Siphon area per point per 20 Fervour | +10% | 6% → 60% per 20 Fervour |
+| Life Siphon (10) | 1% of maximum health a second per enemy, only at 10 points | 0.1% per point | 1% per enemy, unchanged |
+| Stolen Strength (8) | +1% Damage Reduction for every 4 points per enemy | +0.1% per point | 2% → 0.8% per enemy |
+| Lingering Pull (8) | 1 s for every 4 points | 0.5 s per point | 2 s → 4 s |
+| Hungering Siphon (1) | 0.5% of weapon damage a second per 5 Fervour | 1% | doubled |
+| Cinders Kept (6) | 3% per point of Fervour spent returns | 5% | 18% → 30% |
+| Soul Fuel (12) | +1% per Fervour spent for every 4 points | +1% per point | 3% → 12% per Fervour |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- Claimed's rows become a separate "more" multiplier because the owner's sentence says "more". It is the 23rd
+  non-keystone node relying on the widened rule of issue #344 (`tools/tests/test_class_passive_trees.py`).
+- Soul Fuel's 10-Fervour spend stays a `Min Points` 1 row: it is whole from the first point, which is not a ladder.
+- Drain stays Death damage, as slice 1's pull request says (its sentence lost only the words "as Death damage"):
+  it feeds Hungering Siphon's stat.
+
+**A FAULT FOUND IN THE WORKBOOK WRITER.** `_write` in `tools/reapply_death_trees_workbook.py` wrote only the new rows,
+so a rewrite that leaves the Passive Effects sheet shorter left the old last rows below the new end, as copies. This
+is the first rewrite to shrink the sheet (1231 rows to 1213), and the script's read-back refused the result, after
+saving, on a copy of the workbook. `_write` now deletes the rows past the new end. Nothing is below them, so no other
+cell moves. `tools/tests/test_death_rows_writer_deletes_the_rows_past_the_end.py` is the test; it fails with the delete
+taken out and passes with it in (`tools/prove_guard.py`, PROVED).
+
+**EVIDENCE.**
+- The workbook, written under the coordinating session's grant after minion gear step 2 merged: "wrote 11 change(s);
+  'Passive Effects' now holds 1213 rows (was 1231), and no other sheet changed"; run again, it writes nothing.
+  `PassiveEffects.csv` is byte-identical to the dry run's on a copy. `docs/README.md`'s sheet table says 1213.
+- Unreal build `Succeeded - 119 actions, 109 files compiled`; the editor step changed exactly the three predicted
+  files, `DT_PassiveEffects.uasset`, `DT_PassiveNodes.uasset` and `game/Data/datatable_asset_sources.json`.
+- Unreal tests in seven groups: Passives 165, PassiveTreeList 4, SoulCollectorRework 17, DeathFinishSoulCollector 9,
+  DeathTrees 7, FervourPaid 6, Siphon 5; 213 of 213.
+- The whole Python suite on `a85c19aef`: `1 failed, 13016 passed, 12 skipped in 1576.22s`. The one failure was
+  `docs/README.md`'s sheet table still saying 1231 Passive Effects rows; it was corrected to 1213 and its test passes.
+- One guard proof, the writer's, of the three allowed.
+
+---
+
+## 2026-12-19 — Death skill enchantments, the fifth and last delivery batch: Last Toll strikes its catch one at a time, and Gravetouch's burst opens its wound on what it hits; Death is finished for delivery rows
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on `79352d56e` (development
+  `0ab0f1992` merged in): the narrow run, 148 of 148, and two guard proofs, both proved as predicted. The figures are
+  under "The window" below. **No whole Unreal run was made**; the total is derived, not measured.
+- **Every choice the sentences leave open is ruled**, not judged: the building session's five proposals were accepted
+  by the coordinating session on 2026-12-19, each on the consistency rule (a mechanic behaves as its kind already does
+  elsewhere), and it added one: an enemy that dies before its turn is skipped, and the turns after it keep their
+  times.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives either stat yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fifth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. After batch 4 the
+building session surveyed every Death skill with no delivery row built (below); two clean rows were left, and the
+coordinating session accepted both on 2026-12-19, ruling one question on each. The tests give each row by hand as a
+Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-WHP-U-4 | Your Last Toll drags the enemies it catches one at a time, nearest first, over 2 seconds, striking each for 350% as it reaches your feet | `strike_hauls_one_at_a_time_seconds` | 2 | `Item.Weapon.Whip, Element.Death, Slot.Ultimate` |
+| DTH-FST-H-1 | Gravetouch's burst opens the same wound on every enemy it hits, so one burst can set off the next | `burst_opens_the_wound` | 1 | `Item.Weapon.Fist, Element.Death, Slot.Heavy` |
+
+Each stat is flat and asked with the skill's own tags. `burst_opens_the_wound` is a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled or
+accepted it on 2026-12-19.
+
+- **Last Toll (DTH-WHP-U-4), `UCataclysmStrikeSkill::BeginTheHauls`.** The use is paid for as it always was, and the
+  swing finds its catch as it always did, but strikes nobody at once. The catch is put in order nearest the caster
+  first, measured where the caster stands as the whip cracks, the order fixed then (ruled), and taken one at a time: with N caught, one
+  every 2/N seconds, the first at 2/N and the last at 2 seconds (the sentence's "over 2 seconds" read as the
+  last ending on the 2). Each is struck once, for the use's own 350%, with everything Last Toll's blow carries: its pull
+  to the caster's feet, its knockdown, its Necrosis. **An enemy the pull refuses or moves short is still struck once
+  for 350% when its turn comes, where it then stands. No boss exception, because Last Toll's own pull has none**
+  (ruled). Within a turn the blow lands and its pull then hauls the enemy in, the order every pulling blow in the game
+  has (ruled: the sentence's "as it reaches your feet" read as the turn, not as waiting for the haul to finish).
+  **An enemy that dies before its turn is skipped, and the remaining turns do not speed up** (ruled): with four
+  caught and the second dead, the third is still struck at 1.5 seconds. The use runs until the last turn, and a hit does not interrupt it, as
+  Requiem's ring does not (ruled); if the use ends early, the caster's death among the ways, the turns still to
+  come are not struck. The hauls strike enemies only: no share on allies, no rear strike, no deployable's wearer, as
+  the ring passes none (ruled; Last Toll's row states none of those).
+- **Gravetouch (DTH-FST-H-1), `UCataclysmWoundBurst::BurstFromDying`.** **The laid wound is Gravetouch's own Bleed,
+  as the caster would lay it at that moment, in the caster's name and naming Gravetouch** (ruled): the `Ailment` its
+  rows name now, at their magnitude and chance. It is laid on each enemy the burst strikes, **before** the burst's
+  damage (the one order that works: an enemy the burst kills must die wounded to burst in turn). The
+  rules a hit's stated ailment meets are met: a Bleed needs health to reach, and a holder of "Non-critical hits cannot
+  inflict ailments" lays none, since a burst is never a critical strike (ruled). **Each enemy's wound bursts at
+  most once a chain** (ruled): a creature dies once, `UCataclysmSkillEffects::MarkDead` refusing a death already being
+  marked (issue #2871), so a ring of enemies that would loop ends with each having burst once. The test builds exactly
+  that ring.
+
+**DEATH IS FINISHED FOR DELIVERY ROWS** (the coordinating session, 2026-12-19). No further Death delivery batch will be
+planned. The reason is the building session's survey of 2026-12-19, read at `feat/death-delivery-batch-4` ef9178e2c:
+every Death row's Status cell in `docs/Skill_Enchantments.md` (346 rows, 51 skills), every `Element.Death` row in
+`game/Data/EnchantmentEffects.csv`, the player's stat list, and this log's rulings. A delivery row is one that changes
+how or where a skill reaches enemies; a number, an ailment chance, a short pull, a burst at the end or a ground patch
+is not one. Eleven Death skills had no delivery row built, and with these two built, none of the eleven has a clean
+one left:
+
+| Skill (weapon, slot) | Why no clean delivery row is left |
+|---|---|
+| Carrion Crows (crossbow support) | P-3 repeats Hungering Soul H-1; P-6 repeats Effigy S-2 on the same weapon; P-1 is a rule change |
+| Grave Shroud (dagger support) | P-3 is the change Grave Mouth S-6 made, built in batch 3 |
+| Gravetouch (fist heavy) | H-1 built here. H-7 (the hand flies) repeats Gravepoint H-6 and Gravebell H-2; H-4 is a pull |
+| Quietus (fist ultimate) | U-6 repeats Soul Lash H-2; U-4 is a pull; the rest change numbers |
+| Death Rattle (greataxe support) | P-3 copies Pall of Ending, an aura base skill; P-2 meets the Ravager stat that spreads Cripple at death |
+| Exhume (greataxe ultimate) | U-4, U-1, U-6 and U-7 repeat built rows; U-2 is Open Grave's pit on the same weapon (batch 4) |
+| Grim Reach (spear support) | P-1 and P-2 ruled repeats in batch 4; the other four change numbers or ailments |
+| Pale Rider (spear ultimate) | U-4 ruled a repeat in batch 4; U-1 repeats Barrow Guard U-4; U-3 repeats Soul Herd M-1; U-6 needs a horse model; U-7 changes the path, not how the charge reaches enemies, and needs new movement logic |
+| Grasping Dead (staff support) | P-5 is Gallows Chain S-6's change; P-7 meets the line rows ruled against in batch 4; P-4 leans repeat of Shallow Graves S-3 |
+| Cold Blood (sword support) | P-1 and P-3 repeat Carrion Crows P-7; the other four change numbers |
+| Last Toll (whip ultimate) | U-4 built here. U-6 repeats Soul Herd M-1 and U-3 Death Grip P-6, each on the same weapon; U-5 is a pull and a burst; U-2 is a repeat cast |
+
+**Not taken: DTH-XB-U-5** (None Spared's bolts follow where you aim). It was offered as needing two rulings: whether a
+pierce row counts as delivery, and whether a cross-element repeat on the same weapon and slot is allowed, since War's
+crossbow ultimate has the same change built (`projectile_rack_follows_aim_metres_per_second`). The coordinating
+session's batch named two rows, and this is not one of them.
+
+**The window**, at `C:/db5` (0 LFS pointer files), on `79352d56e`, under the coordinating session's lock grant of
+2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` (the worktree had not been built since development moved) |
+| Narrow run, `Cataclysm.LastTollAndGravetouch.+Cataclysm.StatExemption.+Cataclysm.DeathDelivery.+Cataclysm.DeathSkills.` | `Tests: 148 tests performed, 148 succeeded, 0 failed`; by group 2, 37, 29 and 80, each all succeeded; `Test saves: 0 written and deleted, 0 left behind`. Registered as 148, a static count of the names under each prefix |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.LastTollAndGravetouch.`: in `BeginTheHauls` the sort's `<` becomes `>`, farthest first | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `LastTollStrikesItsCatchOneAtATimeNearestFirstOverTwoSecondsEvenOneThePullMovesShort`; restored, 2 of 2 |
+| P2, same prefix: in the wound burst `if (bOpensTheWound &&` becomes `if (!bOpensTheWound &&` | `PROVED`: with the break in, 2 performed, 1 failed, exactly the predicted `GravetouchsBurstOpensItsWoundOnEveryEnemyItHitsAndAChainThatWouldLoopBurstsEachOnce`; restored, 2 of 2 |
+
+**Not proved.**
+- **Nobody has played it.** Each behaviour is checked in Unreal automation tests, not in a played game.
+- **No whole Unreal run was made.** Derived, not measured: development `0ab0f1992`'s 8025 plus this branch's 2, so
+  8027.
+- Last Toll's 2 seconds and Gravetouch's laying order are not tuned in play.
+
+---
+
+## 2026-12-19 — Thirty-three skill enchantments built in code get their workbook rows, so an item can roll them; Pall of Ending's wider ring is tested in Unreal
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-19, under the coordinating session's lock grant**, on the branch with development
+  `fe8d283b0` merged in: the editor step, two narrow runs of 38, the whole run, 8040 of 8040 as predicted, and one
+  guard proof, proved as predicted. The figures are under "The window" below.
+- **Nobody has played it.**
+
+**What this is.** Delivery batches for War, Death and Demonic built 33 skill enchantments in code whose pool
+lines said "CODE BUILT <date> as `<stat>`; its workbook row waits": no item could roll them. The coordinating session
+accepted a dry run of the rows on 2026-12-19 and gave the workbook go-ahead once #3451 (minion affixes, step 1), which
+held an unmerged workbook edit, had merged. `tools/apply_code_built_rows_batch10_2026_12_19.py` writes them into the
+design workbook (`docs/All_Things_Cataclysm.xlsx`): 391 cells, read back. Run on development `86b0bed07`: `--check`
+"391 cell(s) would be written; nothing written", the write "391 cell(s) written, and read back", `--check` again
+"everything is already written; nothing written". Every file it and the follow-on edits produced is byte-identical to
+the accepted dry run's, except `docs/README.md`, where development's own Affixes count differs.
+
+**The rows are the ones each batch's entry named**, unchanged: each scoped by the tags named, no action and no
+condition, at the pool's weight. 37 effect rows on 33 enchantments. Every stat these rows state already has its
+refusal in `CODE_BUILT_STATS`, from the batch that built it, except `area_of_effect` and `shape_max_targets`, which
+the game read before and which are not code-built stats.
+
+| Pool ID | Skill | Rows | Weight |
+|---|---|---|---|
+| WAR-2HXB-P-4 | Fortify | `buff_lasts_until_you_move` flat 1 | 2 |
+| WAR-AXE-P-6 | Battle Rage | `buff_press_again_blow_percent_per_second` flat 25 | 2 |
+| WAR-AXE-M-4 | Headlong Charge | `knockback_throws_into_others_percent` flat 50 | 3 |
+| WAR-XB-P-4 | Suppressing Fire | `ground_sweeps_forward_metres` flat 8 | 3 |
+| WAR-XB-M-1 | Grapple | `movement_hauls_the_enemy_in` flat 1 | 3 |
+| WAR-DAG-M-6 | Vanishing Trap | `movement_traps_beside_passed_enemies` flat 4 | 1 |
+| WAR-FST-P-1 | Iron Skin | `buff_stagger_shockwave_metres` flat 4 | 2 |
+| WAR-FST-M-3 | Bull Rush | `charge_rebounds_metres` flat 5 | 2 |
+| WAR-GAX-H-1 | Sundering Arc | `strike_recalls_the_thrown_axe_metres` flat 12 | 2 |
+| WAR-GAX-M-1 | Savage Leap | `movement_leap_chain_reach_metres` flat 8; `movement_leap_chain_leaps` flat 2 | 1 |
+| WAR-GAX-U-5 | Annihilator | `strike_final_hit_reaches_struck_metres` flat 10 | 3 |
+| WAR-SHD-P-2 | Braced Guard | `buff_store_spread_over_hits` flat 3 | 3 |
+| WAR-SPR-M-3 | Cavalry Charge | `shape_max_targets` flat 2 | 2 |
+| WAR-SPR-U-6 | Iron Fortress | `deployable_press_again_recalls` flat 1 | 2 |
+| WAR-SW-U-1 | Bladestorm | `strike_throws_beyond_reach_metres` flat 10 | 1 |
+| WAR-WHP-P-3 | Entangle | `debuff_ties_to_nearest_metres` flat 6 | 1 |
+| DTH-ALL-A-4 | Pall of Ending | `aura_stands_around_permanent_minion` flat 1; `area_of_effect` increased 30-50 | 2 |
+| DTH-XB-S-2 | Effigy | `deployable_shoots_weapon_percent` flat 40-60 | 2 |
+| DTH-FST-P-3 | Hemlock | `buff_set_on_enemy_within_metres` flat 8 | 2 |
+| DTH-GAX-S-3 | Shallow Graves | `summon_rises_at_enemies_pin_seconds` flat 1 | 2 |
+| DTH-GS-P-6 | Grave Muster | `aura_becomes_one_call` flat 1 | 3 |
+| DTH-GS-S-5 | Wailing Host | `summon_passes_through_enemies` flat 1 | 3 |
+| DTH-GS-U-4 | Barrow Guard | `summon_charges_farthest_within_metres` flat 12 | 3 |
+| DTH-STF-S-6 | Grave Mouth | `summon_released_by_your_hits` flat 1 | 2 |
+| DTH-STF-U-4 | Bone Choir | `summon_joined_by_a_line_cripple_percent` flat 40 | 2 |
+| DTH-SW-S-2 | Death Warrant | `debuff_signed_on_within_metres` flat 4; `shape_max_targets` flat 3 | 2 |
+| DTH-SW-U-4 | Danse Macabre | `movement_arrival_brings_a_minion` flat 1 | 2 |
+| DTH-WHP-P-6 | Death Grip | `blows_throw_instead_of_drag_metres` flat 1; `thrown_into_wall_damage_percent` flat 100 | 3 |
+| DEM-AXE-P-6 | Butcher's Heat | `kill_drops_a_cut_seconds` flat 5 | 3 |
+| DEM-STF-P-1 | Quarry | `quarry_brings_commanded` flat 1 | 2 |
+| DEM-SW-U-5 | Extinction | `consumed_into_one_enemy` flat 1 | 2 |
+| DEM-HAM-H-1 | Molten Crush | `knockback_throws_into_others_percent` flat 50 | 1 |
+| DEM-WHP-P-6 | Coil of Embers | `buff_catches_projectiles_metres` flat 3 | 2 |
+
+**Each row has an Unreal test that gives the player its stat with the row's own scope tags** and checks the effect on
+the skill the row names, from the batch that built it, with one exception, now closed: **Pall of Ending's width**
+(`area_of_effect` increased 30-50, scoped `Element.Death, Slot.Aura`). The building batch tested the minion half of the
+row, not the width. Ruled by the coordinating session on 2026-12-19: "A code path is not evidence. Add one Unreal test
+in this change." `Cataclysm.WarDeathDeliveryTwo.PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`
+gives the player the width at 50 (the top of the range), through the stat inputs, scoped as the row is, and uses the
+real Pall of Ending in four lanes:
+
+| Lane | Rows | Asserts |
+|---|---|---|
+| 0 | width only | the ring stands around the user and is 15 m; an enemy 12 m from the user is weakened; a permanent minion 12 m from the user carries the ring's More |
+| 1 | both halves | the ring stands around the user's permanent minion and is 15 m; an enemy 12 m from that minion is weakened; a second permanent minion 12 m from it carries the More, and so does the user, 12 m from it |
+| 2 | CONTROL, minion half only | around the minion and 10 m; nobody 12 m from it is weakened or carries the More, the user neither |
+| 3 | CONTROL, no row | 10 m; neither the enemy nor the minion 12 m away |
+
+In every lane an enemy 18 m away is not weakened. One guard proof is registered for the window: in `Pulse()`, the
+radius `ScaledRadiusCm()` becomes `Params.RadiusCm`; predicted to fail this test alone, on the two "weakens the enemy
+12 m" checks. **Not covered by a proof**: the ring's two other radius readings, where allies inside it carry
+its More (`HelpAlliesInside`, around the ring's centre, and the user's distance when the ring stands around a
+minion), are checked by the test's direct radius assertions only (accepted by the coordinating session).
+
+**Follow-on edits**, as batch 9's change made them:
+- `tools/tests/test_apply_code_built_rows_batch10.py` (new): batch 9's test, with all 37 effect rows written out,
+  the 33 weights, and the 33 scope checks.
+- `tools/tests/test_apply_code_built_rows_batch9.py` keeps only its four tests that need no copy of the workbook, as
+  batch 8's did; only the newest script keeps its workbook round trip.
+- `tools/tests/enchantment_scripts_in_order.py` (batch 10 appended) and `tools/tests/enchantment_row_names.txt`
+  (33 names appended).
+- `tools/tests/test_enchantment_effects_match_the_row_text.py`: nine yes/no stats join `FLAG_STATS`; Cavalry Charge
+  and Death Warrant join `BASE_PLUS_SINGLE_VALUES`, because their sentences state the total targets (1 + the row's 2
+  or 3), as Bolt Trap's does; "wider" joins the words that mark an increase, for Pall of Ending; the pins move,
+  effect rows 951 to 988, enchantments 757 to 790, stated ranges 440 to 442 (Pall's "30%-50%" and Effigy's "40%-60%").
+- `game/Source/Cataclysm/Tests/CataclysmEnchantmentRollTests.cpp`: its own count of the stated ranges, 440 to 442, for
+  the same two; `Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced` reads it. The dry run missed it,
+  because no Python test reads that count; found before the window by searching the C++ tests for 440.
+- `docs/README.md`: Enchantments 557 to 590, Enchantment Effects 951 to 988.
+- `docs/Skill_Enchantments.md`: the 33 Status cells now say "BUILT 2026-12-19 as `<stat>` ... (the code <date>); its
+  workbook row was written 2026-12-19 by `tools/apply_code_built_rows_batch10_2026_12_19.py`". Cavalry Charge's,
+  which named no code date, says "BUILT 2026-12-19: its workbook row was written by ...".
+- `tools/tests/test_death_delivery_batch_3.py` and `_4.py` asserted the "CODE BUILT 2026-12-19 as" wording; each now
+  accepts that or the BUILT wording above.
+
+**Unreal work the write needs**, in the window: the editor step for `DT_EnchantmentEffects` and
+`DT_EnchantmentsPositive`; the seeded draws in `CataclysmSkillEnchantmentRollTests.cpp` re-recorded from a run, since
+33 more enchantments change what a seed draws; and the learned count in `CataclysmLearnedEnchantmentsTests.cpp`, 514,
+moved to what the run measured, 547 (514 + 33).
+
+**Sources.** No new mechanic and no new figure: the research for each row is in its batch's entry.
+
+**The window**, at `C:/b10` (0 LFS pointer files), on `70591a431` (development `fe8d283b0` merged in), under the
+coordinating session's lock grant of 2026-12-19:
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 119 actions, 109 files compiled` |
+| Editor step, `tools/run_editor_python.py tools/generate_datatable_assets.py` | changed exactly `DT_EnchantmentEffects` (951 to 988 rows), `DT_EnchantmentsPositive` (556 to 589 rows) and `datatable_asset_sources.json`; `test_datatable_assets_are_current.py` then `18 passed`. Committed as `b06e19434` |
+| Narrow run 1, `Cataclysm.WarDeathDeliveryTwo.+Cataclysm.SkillEnchantmentRoll.+Cataclysm.LearnedEnchantments.+Cataclysm.Enchantments.EveryRangeTheTablesStateIsFoundAndReplaced+Cataclysm.Data.` | `38 tests performed, 36 succeeded, 2 failed: TheLearnedListHoldsEveryRowButASetsWithTheLearnedMarked, WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`, the two predicted. The new test and the stated-ranges test at 442 passed |
+| Recorded from run 1 | twelve golden pairs, 7, 11, 14, 15, 19, 20, 22, 26, 30, 31, 34 and 35, set to what the run drew (ten changed their positive only; 34 and 35 their negative too; the three chests unchanged), and the learned count, measured at 547. Committed as `4df6c556a` |
+| Narrow run 2, the same prefix, after a rebuild (`5 actions, 2 files compiled`) | `38 tests performed, 38 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| Whole run | `8040 tests performed, 8040 succeeded, 0 failed`; `Test saves: 1465 written and deleted, 0 left behind`. Predicted 8040: 8034 measured on development `86b0bed07` by the tier 2 window, War batch 5's 5 (#3453), this branch's 1. 104 skipped part of what they check, for want of the Paragon art in a worktree |
+| P1, `prove_cpp_guard`, prefix `Cataclysm.WarDeathDeliveryTwo.`: in `Pulse()` the radius `ScaledRadiusCm()` becomes `Params.RadiusCm` | `PROVED`: with the break in, 6 performed, 1 failed, exactly the predicted `PallOfEndingsWidthRowWidensItsRingByHalfAroundYouAndAroundItsMinion`, on exactly the predicted "IT WEAKENS THE ENEMY 12 M FROM THE USER" and "IT WEAKENS THE ENEMY 12 M FROM M"; restored, 6 of 6 |
+
+**Not proved.**
+- **Nobody has played it.** No item rolled with these rows has been seen in a game.
+- **The ring's two other radius readings**, where allies inside it carry its More, are checked by the width test's
+  direct assertions and not by a guard proof (accepted by the coordinating session).
+
+---
+
+## 2026-12-19 — Tier 2's enemies hit about a fifteenth as hard, so the character that just beat tier 1's Cataclysm boss is not wrecked on entering tier 2; tiers 3 to 8 were fitted and not adopted
+
+### SAID FIRST
+
+- **Every figure here comes from the simulation, and nobody has played it.** Its model leaves out the player's damage
+  growing with level (except through the gate's multiples below), dodging, boss phases, adds, and the player's minions.
+- **Tier 2's enemy damage falls by about fifteen times**, the damage scale from 0.314 to 0.0208. **Tier 2's enemy
+  health does not move**: its factor stays 1.16. The owner asked that enemy health "can probably scale a little more as
+  long as they aren't hitting you so hard". The damage fit took the deaths to just under the target first, so the
+  health raise had only the gap between the fitted rate and 0.13, and no raise fitted in it. The coordinating session
+  ruled that the health raise is tuned after the owner plays tier 2.
+- **THE FIRST RUN OF THE FIT HAD A FAULT, and its tier 2 figures were replaced before anything shipped.** Its gate
+  character took the larger of its dropped gear and the boss's need for damage, but the larger of x1.00 and the boss's
+  need for health. That left the dropped gear's health out: at tier 2 it walked with health ×1.37 (646) where its gear
+  gives ×1.44 (677), and at tiers 3 to 8 with ×1.00 to ×1.26 where its gear gives ×1.34 to ×1.37. The first run gave
+  tier 2 a scale of 0.0194 and a health factor of 1.173. Re-fitted with the gate corrected, tier 2 is 0.0208 and 1.16,
+  with 0.118 deaths per dungeon. The tiers 3 to 8 figures below come from the first run, with the fault in them, and
+  are lower than a corrected run would give. The fault was found by reading the owner's log (below).
+- **Tiers 3 to 8 were fitted the same way and are NOT adopted.** Their damage scales, 0.0111 down to 0.0036, would break
+  three figures the design document derives from tier 8's scale of 1.00:
+  - an Elite Brute kills the reference character in 11 hits (why its slam does not stun);
+  - a Herald Abyssal Warden kills it in 5 (where its 12-second cooldown comes from);
+  - the Gatekeeper kills it in 2.
+  At 0.0036 the Gatekeeper would need about 550. The fit's gate character, with dropped gear only, is far weaker than
+  the reference character those figures were fitted to (the table below). Which of the two tiers 3 to 8 should be
+  fitted to is the open question at the end.
+- **The Corrupted Stalker's tier 2 damage multiplier is re-fitted**, from 1.00 to 0.07, by the rule it was fitted by: as
+  dangerous as the Boss on the same floor. Without the re-fit, a Stalker at tier 2 would hit fifteen times harder than
+  that Boss.
+- **The noise.** Each death rate comes from 103 to 127 dungeons, so it is good to about 0.03 either way. The scale was
+  bisected to about 2%, with every step walking the same dungeons.
+
+### What the owner said
+
+The project owner, 2026-12-19: "Let's fix the difficulty curve through all tiers. Enemy health can probably scale a
+little more as long as they aren't hitting you so hard. This should be the priority right now along with minion
+affixes", and "The goal is that a player knows that they're ready for the next tier if they're able to clear the
+cataclysm boss on the previous tier. So clearing the cataclysm boss and moving to the next tier shouldn't result in them
+getting wrecked every dungeon."
+
+### What was ruled
+
+The coordinating session ruled under the owner's delegation, on 2026-12-19:
+
+- **The target.** The character that just beats tier N-1's arena boss dies in at most 0.13 of tier N's opening dungeons.
+  That is the rate the same character dies at in tier 1's last surge. The fresh character's 0.74 in tier 1's first surge
+  was measured too, and kept only as a comparison.
+- **The gate character.** It is at the level a tier N-1 campaign enters its last surge at (18 for tier 1) and wears that
+  tier's dropped gear. Then its health and its damage are each the larger of the gear's multiple and what the arena
+  boss needs. For health, the boss needs its biggest critical blow (1200% at a 250% critical) to land at most 85% of
+  the pool. For damage, it needs the boss's plain health killed in 304 seconds, the length of the owner's logged
+  fight. "Dropped gear or what the boss needs, whichever is larger, for health as for damage" is the coordinating
+  session's restatement after the fault above.
+- **The Herald and Legendary cut stays a half at tier 2.** From tier 3 it could rise toward one, only as the fit
+  allowed, and never fall. The coordinating session's reason for keeping a half: a higher cut makes Commons weaker so
+  that Heralds and Legendaries can hit harder, and Heralds are what the owner reported killing minions.
+- **Then the health factor is raised as far as 0.13 still holds**, and the arena boss's two multiples hold tier 1's
+  ratios to the tier's own Common Imp on the boss floor.
+- **Not moved:** tier 1, the damage factor table, the Cataclysm boss damage cut, the rarity ladder, spawns, armour,
+  experience, drops, minion stats and the floor strength curve.
+- **Option (B) of three: tier 2 alone.** The other two were all of tiers 2 to 8 with the design's tier 8 figures
+  rewritten, and a re-fit against a character with crafted gear, which needs a model of crafted gear that does not exist.
+
+### What changed
+
+| What | Before | After | Where |
+|---|---|---|---|
+| Tier 2's damage scale, every ring | 0.314 (the line from 0.20) | **0.0208** | `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER`, `UCataclysmEnemyScore::DamageScaleAtSecondTier` |
+| Tier 2's Herald and Legendary cut | 1.00 | **0.50** | `HERALD_AND_LEGENDARY_CUT_BY_TIER`, `HeraldAndLegendaryCutByTier` |
+| Tier 2's arena boss health multiple | 5 | **1.89** | `CataclysmArenaBossHealthMultiplierByTier` |
+| Tier 2's arena boss damage multiple | 1 | **0.0699** | `CataclysmArenaBossDamageMultiplierByTier` |
+| The Corrupted Stalker's tier 2 damage multiplier | 1.00 | **0.07** | `fight.DAMAGE_MULTIPLIERS`, `CorruptedStalkerDamageMultipliers` |
+
+- **Tier 2's health factor stays 1.16**, and the comment beside it says so.
+- **The Stalker re-fit.** `fight.fitted_to_the_game(2)` gives damage ×0.9952 before and ×0.0659 after (0.06586,
+  recomputed at the shipped 0.0208), rounded to two decimals as the table's other figures are: 0.07. Its health
+  multiplier stays 0.38 (0.3761), as tier 2's health factor did not move.
+- **Rounding.** The fit gave the scale 0.020751 and the arena multiples 1.8918 and 0.069872, kept to three significant
+  figures. The arena multiples do not depend on the scale, because the boss and the Imp they are measured against both
+  take it: the first run gave the same two.
+- **The design document** says 1.89 and 0.0699 in its arena paragraph.
+
+### How it was measured
+
+The measurement is `tools/analyse_tier_curve.py`, with the dropped gear from `tools/dropped_gear_model.py`.
+
+**The method.**
+- The gate character walks the opening dungeons with the pack fight of
+  `tools/tests/test_the_starting_character_survives_a_pack.py` under its corrected rules. The opening dungeons are the first
+  five ordinary clears of every policy's tier N campaign, seeds 0 to 2.
+- For each tier, the damage scale is bisected for the largest scale at which the deaths per dungeon stay at or under
+  0.13. Then the health factor is raised as far as that still holds.
+- The pack fight's walk now takes the tier. It was tier 1 only, and is the same on 604 tier 1 walks before and after.
+
+**The dropped gear** is the median of 20,000 random loadouts from the simulation's item roll (`loot.roll_item`): one drop
+in every place except the weapon, where the starting Greataxe is kept. It counts health and attack damage only, not
+armour, resistances, energy shield or evasion. It is a rebuild of the 2026-12-16 script, which copied the game's drop
+roll by hand and had stopped matching `loot.rarity_distribution` once rarity was uncapped. Against that script's
+figures it gives health ×2.297 against 2.306 at level 1, ×1.553 against 1.557 at level 12, and hit ×1.428 against 1.424.
+
+**The fit, every tier.** Only tier 2 is adopted. "Today" is the scale before this change. Tier 2's row is the
+corrected re-fit; the first run gave it 0.0194, 1.173 (×1.01) and 0.118. Tiers 3 to 8 are the first run, with the fault.
+
+| Tier | Cut | Scale (today) | Health factor (raise) | Deaths per dungeon, dungeons | Arena health / damage | Tier ends at level |
+|---|---|---|---|---|---|---|
+| **2** | 0.5 | **0.0208** (0.314) | **1.16** (×1.00) | 0.118, 127 | 1.89 / 0.0699 | 31 |
+| 3 | 0.5 | 0.0111 (0.429) | 1.294 (×1.01) | 0.118, 110 | 1.97 / 0.0700 | 43 |
+| 4 | 0.5 | 0.0102 (0.543) | 1.290 (×1.00) | 0.125, 120 | 2.02 / 0.0697 | 52 |
+| 5 | 0.5 | 0.0073 (0.657) | 1.413 (×1.08) | 0.126, 103 | 2.05 / 0.0683 | 59 |
+| 6 | 0.5 | 0.0051 (0.771) | 1.420 (×1.00) | 0.123, 114 | 2.08 / 0.0669 | 65 |
+| 7 | 0.5 | 0.0047 (0.886) | 1.420 (×1.00) | 0.125, 104 | 2.11 / 0.0657 | 71 |
+| 8 | 0.5 | 0.0036 (1.000) | 1.520 (×1.06) | 0.126, 119 | 2.12 / 0.0641 | 75 |
+
+Points about that table:
+- **The cut stayed a half everywhere, and a higher cut was only tried at tier 4.** The script stops raising the cut once
+  the fitted damage per score point falls below the previous tier's. At tiers 3, 5, 6, 7 and 8 it had already fallen at
+  a half. At tier 4 a cut of 0.625 also met 0.13, but at a scale 34% lower (0.0067).
+- **Damage per score point (the scale times the damage factor) falls from tier to tier at the target**: 0.0382 at tier
+  2 (0.0357 in the first run), then 0.0280, 0.0300, 0.0266, 0.0242, 0.0239 and 0.0209 at tier 8. Enemy hits still rise, because enemy scores rise.
+  A per-score curve that rises cannot meet 0.13 in this model.
+- **Tier 4's health factor comes out 0.3% under tier 3's.** Had it been adopted, it would have been held at tier 3's.
+
+**The gate**, the character that just beat tier N-1's boss. "Walked" is the health the first run gave it; "corrected"
+is the larger of its gear and the boss's need, which the re-fit used at tier 2.
+
+| Tier | Gate level | Tier N-1 boss: health, plain hit | Dropped gear: health / hit | Health the boss needs × | Health walked → corrected | Gate damage × |
+|---|---|---|---|---|---|---|
+| 2 | 18 | 73,285, 21.1 | 1.44 / 1.43 | 1.37 | 646 → 677 | 6.03 |
+| 3 | 31 | 158,446, 19.8 | 1.36 / 1.50 | 1.00 | 730 → 994 | 12.29 |
+| 4 | 43 | 274,016, 24.4 | 1.34 / 1.58 | 1.00 | 970 → 1,303 | 21.57 |
+| 5 | 52 | 383,750, 36.6 | 1.34 / 1.65 | 1.00 | 1,150 → 1,541 | 30.73 |
+| 6 | 59 | 557,690, 43.0 | 1.35 / 1.70 | 1.05 | 1,353 → 1,740 | 45.68 |
+| 7 | 65 | 715,700, 50.1 | 1.36 / 1.74 | 1.12 | 1,577 → 1,912 | 59.96 |
+| 8 | 71 | 885,823, 61.1 | 1.37 / 1.79 | 1.26 | 1,925 → 2,092 | 75.96 |
+
+**The damage multiple rises from ×6 to ×76.** The gate character's damage, with dropped gear and the class line alone,
+grows far more slowly than the bosses' health. That multiple is the model standing in for the player's damage growth,
+which it does not model.
+
+**The gate against the reference character**, the character the design's tier figures were fitted to:
+
+| Tier | Reference: level, health + energy shield, armour | Gate, corrected: level, health, share of a hit taken |
+|---|---|---|
+| 2 | 25, 3,364, 2,781 | 18, 677, 0.91 |
+| 5 | 62, 10,212, 6,859 | 52, 1,541, 0.90 |
+| 8 | 100, 20,310, 12,550 | 71, 2,092, 0.90 |
+
+**The summoned Imp.** This is the Imp's health at the gate level over the mean Common or Herald hit, critical strikes
+included, across the Demonic and Death kinds on floor 1 of an 11-floor Outpost. Tier 2 is the re-fit; the first run
+gave 204.4 / 121.1.
+
+| Tier | Imp level, health | Fitted: Common / Herald hits to kill | Today's figures: Common / Herald hits to kill |
+|---|---|---|---|
+| **2** | 18, 1,820 | **191.2 / 113.2** | 12.6 / 3.7 |
+| 3 | 31, 2,990 | 191.3 / 123.3 | 5.0 / 1.6 |
+| 4 | 43, 4,070 | 142.7 / 95.7 | 2.7 / 0.9 |
+| 5 | 52, 4,880 | 133.2 / 90.6 | 1.5 / 0.5 |
+| 6 | 59, 5,510 | 120.4 / 82.8 | 0.8 / 0.3 |
+| 7 | 65, 6,050 | 101.4 / 70.5 | 0.5 / 0.2 |
+| 8 | 71, 6,590 | 101.2 / 70.6 | 0.4 / 0.1 |
+
+**Why a whole Herald and Legendary cut of one was not kept at tier 2.** One floor from full health: tier 1's last
+floor lost 0.08 of its floors, and tier 2's first floor at a scale of 0.05 lost these:
+
+| Cut at tier 2 | One | 0.75 | A half |
+|---|---|---|---|
+| Lost of tier 2's first floors | 0.80 | 0.39 | 0.03 |
+
+The 0.75 that had been planned for tier 2 was replaced by a half on this measurement. Over whole dungeons at a cut of
+0.75, a scale of 0.02 still lost 0.72 of them. **What killed the gate at tier 2 is the step itself**: a floor 1 creature
+at tier 2 has about 11 to 15 times its tier 1 health and hits 18 to 24 times as hard at the same scale. Taking each
+fight rule out in turn, at a scale of 0.05, only removing the mix of creature kinds took the losses from 30 of 30 to 0.
+
+### The genre
+
+Shipped games raise monster life faster than monster damage as difficulty rises, by a percentage per step.
+- **Path of Exile** (poedb.tw, "Monster level"): base life from level 68 to 83 is 5,642 to 15,149, ×2.685. Base damage
+  is 374.0 to 783.0, ×2.094. The map bonus adds life "+5%" at tier 1 and "+109%" at tier 16, and damage "+0%" and
+  "+15%". The page does not say how that bonus combines with the base.
+- **Diablo 4** (maxroll.gg, "Difficulty Overview", which calls them "the rough Pit scaling factors", each tier
+  multiplying the last): Pits 4 to 10 raise damage 17.4% and health 26.5% a tier; Pits 11 to 110 raise damage 4.74% and
+  health 17%.
+- **Last Epoch** (maxroll.gg, the Monolith beginner guide): corruption raises enemy health and damage together, and the
+  increase per point "is effectively linear". No per-point figure is given.
+
+The research settles the shape: health rises faster than damage. It does not settle the size of the step from one tier
+to the next. That is specific to this game, and the fit above is what answered it, at tier 2 only. **Correction to the
+plan's research:** the plan called Maxroll's Diablo 4 figures "estimates"; the page calls them "rough" factors and its
+changelog "known".
+
+### The owner's character, and the open question for tiers 3 to 8
+
+The coordinating session asked for the owner's character from the packaged game, read only. A copy of
+`Saved/Logs/Cataclysm.log` was read; the game was not running. Times are as the log writes them.
+- **What the log gives.**
+  - 19:07 to 19:12: at level 14 with 531 maximum health, the character lost tier 1's Death boss ("Run lost on day 1 at
+    tier 1").
+  - A new tier 1 run. 21:11 to 21:13: **it beat tier 1's Death boss at level 18 with 820 maximum health**, "Run won on
+    day 304 at tier 1". Level 18 is the fit's gate level. The corrected gate walks with 677 health, so the gate is a
+    little weaker than the owner's real character, which is the safe side.
+  - Tier 2: three deaths, at 840, 1,072 and 1,148 maximum health. Its energy shield held at least 244: it held 244 at
+    full health at the 21:29 death.
+- **What the log does not give.** Maximum energy shield, armour, resistances and power score are not in the log. The
+  character save holds the items as JSON, not the stats computed from them, so working them out would need the game's
+  stat pipeline run on those items. That was not done.
+- **The three deaths at tier 2.**
+  - 21:29, level 19: a Legendary Wraith's critical melee blow of 1,084, against 840 health and 244 energy shield.
+  - 22:08, level 20: a Herald Centurion's Artillery Barrage shell of 905.
+  - 22:12, level 20: a Legendary Imp's blow of 29, after health had fallen to 29.
+  
+  Two of the three are a single Legendary or Herald blow. This change halves those blows on top of cutting the damage
+  scale.
+- **Where it stands.** It beat tier 1's boss with 820 health against the corrected gate's 677. At its last tier 2 death,
+  its health of 1,148 was far below the tier 2 reference character's 3,364 health and energy shield.
+
+**THE OPEN QUESTION FOR TIERS 3 TO 8:** fit them to the dropped-gear gate character, and rewrite the design's three tier 8
+figures, or to a character nearer the reference, which needs a model of crafted gear? The owner's play of tier 2, and
+what their character's armour and resistances turn out to be, decide it.
+
+### Evidence
+
+- **`tools/tests/test_the_second_tier_curve.py`**, new.
+  - It holds the tier 2 damage scale equal in the simulation and the game, and the health factor and cut to the ruling.
+  - **The guard.** The corrected gate character, level 18 with health ×1.44 and damage ×6.03, wins the first floor of
+    all 90 of tier 2's opening dungeons on seeds 0 and 1. The median lowest health on a floor was 82% when measured,
+    and 50% with 3 floors lost at a scale of 0.05. The test requires at least 70%.
+  - **The control.** The old tier 2 figures lose all 90 of those floors, and the test requires at least 80.
+- Updated: `sim/tests/test_creature_strength.py`, `tools/tests/test_the_herald_and_legendary_cut.py` and
+  `tools/tests/test_psyker_matches_the_design.py`. The last reads the arena multiples out of the design document.
+- **Not yet run:** the whole Python suite, the Unreal build and the Unreal tests.
+
+### Not proved
+
+- Nobody has played tier 2 with these figures.
+- Tiers 3 to 8 keep the old figures, which the fit says lose most of their opening dungeons to the gate character. The
+  step from tier 2 to tier 3 is now larger than before.
+- The owner's armour, resistances, maximum energy shield and power score are not known.
+- Trap, hazard and other damage that does not come from a creature's score is not scaled by this change.
+
+---
+
+## 2026-12-19 — War skill enchantments, the fifth delivery batch: Whirlwind of Steel is left as a storm where it is cast, every melee hit during Unchained Fury chains to one more enemy, War Shout is planted as a banner, Blood and Iron strikes the most armoured enemy inside, and Shield Wall bends into a half ring; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **The first build failed**, at a4fc88559, on a mistake in this batch's own test file: line 418 of
+  `CataclysmWarDeliveryFiveTests.cpp` named the slot `ECataclysmAbilitySlot::Basic`, which does not exist (it is
+  `BasicAttack`), and the compiler stopped with C2838 and C2065. Fixed by that one name at cddee1d10; every run below
+  is at cddee1d10. The coordinating session accepted the change.
+- **Nobody has played it.**
+- **Flaying Lash's WAR-WHP-H-1 is now locked out**, as a War repeat of Unchained Fury's row: both carry a War user's
+  hit on to nearby enemies.
+- **Fortress's walking row (WAR-SHD-U-4) is not a repeat of Fortify's (WAR-2HXB-P-4)**, found by the coordinating
+  session on 2026-12-19: one lets Fortress's user walk at half speed for less protection, the other ends Fortify when
+  its user moves. Both stay open.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fifth batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 to keep building the skill enchantments. The coordinating session approved
+all five rows on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row by hand as a Flat
+Enchantment modifier whose required tags are the skill's weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-WHP-U-6 | Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile | `strike_spin_left_where_cast` | 1 | `Item.Weapon.Whip, Element.War, Slot.Ultimate` | 2 |
+| WAR-FST-U-1 | During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage | `buff_melee_hits_chain_metres` | 4 | `Item.Weapon.Fist, Element.War, Slot.Ultimate` | 2 |
+| WAR-GS-P-2 | Your War Shout plants your greatsword's banner where you shout for its 10 seconds: you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else | `buff_planted_as_banner_metres` | 6 | `Item.Weapon.Greatsword, Element.War, Slot.Support` | 2 |
+| WAR-ALL-A-2 | Every 2 seconds Blood and Iron strikes the enemy inside it with the most armour for 40% weapon damage with 100% bleed chance | `aura_strikes_most_armoured_percent` | 40 | `Element.War, Slot.Aura` | 3 |
+| WAR-SHD-S-3 | Your Shield Wall is 8 meters long and bends around you in a half circle | `wall_bends_into_half_ring_metres` | 8 | `Item.Weapon.Shield, Element.War, Slot.Special` | 3 |
+
+All five stats are new. `strike_spin_left_where_cast` is a yes when above nought; the other four add.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Whirlwind of Steel's storm (WAR-WHP-U-6).** At the press the spin's point is fixed where the use is cast, and each
+  lash for its 4 seconds is the skill's own swing centred there, at its own 7 metres, so every other row the skill
+  wears reaches every lash (ruled). Once the first swing has landed the user is let go: the run no longer keeps the
+  user's other skills waiting, the skill-use slow is let go, and a hit the user takes no longer cuts the spin short,
+  as it does not cut short a ring already rolling out. A lash reaches each enemy's centre, not its near edge, since it
+  is not swung from the user's body. The cooldown starts at the cast, as every strike's does (ruled).
+- **Unchained Fury's chain (WAR-FST-U-1).** While the buff runs, every melee hit the wearer lands also strikes the
+  nearest other living enemy within 4 metres of the enemy struck, once, for 50% of the hit as it was dealt: the figure
+  the blow was sent at, Unchained Fury's own health bonus included, before the struck enemy's defences; the second
+  enemy's own defences then apply (ruled). A hit that counts is the one Flurry of the Dead's filter takes: landed, not
+  a tick, not a returned blow, not a row's answer to an event, and so on; and not a use a minion cast in the player's
+  name. An enemy the same blow struck is skipped unless the skill can shotgun, as Martyr's Ember's spend skips it. A
+  chained hit never chains (ruled). The same delivery as Martyr's Ember's (DEM-FST-P-3) in another element, which
+  option B allows (ruled).
+- **War Shout's banner (WAR-GS-P-2).** The banner stands where the use is cast for as long as the shout runs, and its
+  6 metre reach is drawn on the floor as a ring in War's colour; no new art was made (ruled: a placeholder banner or a
+  ring, whichever already exists). At the cast and every 0.25 seconds after, measured from the banner: the caster holds
+  the shout's grants while inside and not while outside; each ally inside, minions included, holds the whole bonus, not
+  the row's half, and gives it back on leaving or dying (ruled: full bonus inside, none outside, re-checked as they
+  move). The row's own 10 metres round the caster is not used while the banner stands. The reach is not widened by area
+  of effect, as the row's own ally radius is not (judgement).
+- **Blood and Iron's strike (WAR-ALL-A-2).** Every 2 seconds from the switching on, the living enemy inside the aura's
+  ring with the most armour is struck once for 40% of weapon damage, raised by a row making auras more effective as the
+  pulse's damage is (judgement), with bleed at 100% chance. Armour is compared as the enemy has it at that moment: its
+  armour, times what an ally's buff laid on it, less the share removed from it, the aura's own 10% included (ruled). A
+  tie goes to the enemy nearest the ring's centre; with no enemy inside, nothing happens (ruled). **Issue #2875
+  requires** that an aura deal damage only when its row states it: its pulse is still dealt, at nought, so what it
+  carries still applies. Blood and Iron's row states no damage, so its pulse stays at nought, and this strike's 40% is
+  the stated damage of the row that adds it.
+- **Shield Wall's half ring (WAR-SHD-S-3).** The wall stands as half a ring round the caster, 8 metres along its bend,
+  so its radius is 8/pi metres, about 2.55; it faces the aim and is open behind, built of eight of a whole ring's
+  sixteen pieces. It lets nobody through, its raiser included, and cuts the navigation mesh, as Shield Wall's line does
+  (judgement: it is open behind, so nobody is shut in). It shelters whoever stands inside the bend from a blow whose line
+  leaves the circle through the bend (judgement: "behind it" for a bent wall is inside its bend). Its length is not
+  widened by area of effect, as a wall's length never is. Iron Fortress's row (WAR-SPR-U-2) now raises ballistas only,
+  so the two no longer conflict (ruled).
+
+**The research.**
+
+- **War Shout.** Path of Exile's War Banner and Dread Banner, read on `poedb.tw/us/War_Banner` and
+  `poedb.tw/us/Dread_Banner` on 2026-12-19 (both pages answered). Each places a banner with an aura of its own: "Base
+  duration is 10 seconds" and a base radius of 2.4 metres; the banner ends early if its user leaves the aura or uses
+  the skill again. The pages' community notes say players and monsters must be inside the banner's radius to be
+  affected; War Banner grants accuracy and more physical melee damage to its user and allies, Dread Banner block chance
+  and life on block. Dread Banner's community note describes version 3.5.0 while its gem text is 3.25.0's, so the note
+  is out of date. It settles that a buff planted at a point and reaching only those inside it is a shipped shape; the
+  6 metres, the whole bonus and the quarter-second check are this game's.
+- **Unchained Fury.** The pool names Path of Exile's Mjolnir, "Skills Chain +1 times", as its source; it was not
+  re-read for this entry.
+- **Whirlwind of Steel, Blood and Iron and Shield Wall.** No shipped precedent was looked for; the pool marks the
+  first after Torchlight Infinite's Freezing Point and the other two "Original".
+
+**The tests,** in `CataclysmWarDeliveryFiveTests.cpp` under `Cataclysm.WarDeliveryFive.`, one per row, each with a
+control lane that has no row:
+
+- Whirlwind of Steel: the user is moved 30 metres after the first swing; with the row the enemy at the cast point
+  keeps losing health and the enemy where the user went loses none, the spin has let its user go and a hit no longer
+  cuts it short; the control does the opposite. The cooldown is the same in both after the first swing.
+- Unchained Fury: one enemy punched chains half the hit onto the enemy 3 metres from it and not onto one 5 metres
+  away; two enemies punched by one blow do not chain onto each other; the control chains nothing.
+- War Shout: the ally inside the banner holds the whole 15% more armour and the one outside nothing; an ally walking
+  in takes it, one walking out gives it back, the caster walking out loses its own line and walking back regains it;
+  at the end the ring is gone. The control gives both allies within 10 metres half.
+- Blood and Iron: at 2 seconds the enemy inside with 2000 armour is struck and bleeds, not the one with 1000 nor the
+  one outside with 5000, and its armour reads 1800 after the aura's 10%; a second strike at 4 seconds; a tie goes to
+  the nearer; with nobody inside, no strike; the control strikes nothing and its pulse deals nothing.
+- Shield Wall: the bent wall's radius is 8/pi metres, on half the circle, eight pieces, round the user; it lets nobody
+  through; the user inside is sheltered 50% from in front and in front aside and not from behind. The control's wall
+  along a line shelters from in front and not from behind.
+
+The five new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
+probes, `CODE_BUILT_STATS` and the stat lookup inventory.
+
+**What the runs printed**, at cddee1d10, 2026-12-19:
+
+- **Build:** "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.64.cpp", after the failed first build.
+- **Narrow run**, `Cataclysm.WarDeliveryFive.` and `Cataclysm.StatExemption.` in one editor start: "Tests: 42 tests
+  performed, 42 succeeded, 0 failed", 5 and 37 by group; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.WarDeliveryFive."`, each failing only its own test
+  with the break in and 5 of 5 restored. The breaks, all in `CataclysmSkillTemplates.cpp`: Whirlwind of Steel not left
+  as a storm (`bLeftAsAStormThisUse = false`), failing `WhirlwindOfSteelIsLeftAsAStormWhereItIsCastAndLetsItsUserGo`;
+  Unchained Fury chaining only onto enemies the blow already struck (the `Contains` test inverted), failing
+  `UnchainedFuryChainsEachMeleeHitToTheNearestOtherEnemyWithinFourMetresForHalf`; War Shout's whole figures read at
+  50% (`AllyFiguresAt(50.0f)`), failing `WarShoutPlantsABannerWhoseWholeBonusReachesOnlyThoseWithinSixMetresAsTheyMove`.
+- **Whole Unreal run:** "Tests: 8029 tests performed, 8029 succeeded, 0 failed", as registered (the 8024 derived for Death
+  batch 4, plus these 5); 104 skipped part of what they check, the Paragon art being absent from a worktree; "Test saves: 1464
+  written and deleted, 0 left behind".
+
+---
+
+## 2026-12-19 — Ten minion affixes: the eight other ailment chances, life regeneration every ten seconds, and damage taken reduction summed and capped at 50; placed machines regenerate
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `5434e330c`** (development `0ab0f1992` merged in): the seven new tests 7 of 7, the
+  three guard proofs below PROVED as predicted, and the whole run 8032 of 8032 with 0 test saves left behind. Figures at
+  the end of this entry.
+- **A mistake in the window, corrected after it.** Its script restored `game/Data/datatable_asset_sources.json` after
+  the editor step, which had just rebuilt `DT_Affixes` and written its new record there. The record stayed stale and
+  `test_datatable_assets_are_current.py` failed. A second editor run, granted on its own, rewrote the record; the asset
+  it left was byte-identical to the one the Unreal tests ran on (SHA-256 `fdda6420...0d19` before and after).
+- **Two of the ten rows changed shape after they were accepted.** The accepted plan had regeneration at 0.2-1.5% of
+  maximum life a second and damage taken as negative increases, -3 to -16. Neither can be an affix: every affix tier
+  value must be a whole number of at least 1 (issue #2883, the owner's approval of 2026-11-24, enforced by
+  `generate_datatables.py` `_whole_number`), and the game rolls whole numbers only (`UCataclysmItemValues::AffixValue`
+  returns `WholeAtRoll`). A trial on a copy of the workbook showed it. Both became new stats in whole units, ruled by
+  the coordinating session on 2026-12-19, below.
+- **The Torchlight Infinite and Diablo 4 pages refused automated reading** (tlidb.com 403, icy-veins 403, maxroll
+  404), so the genre research below rests on Path of Exile 2 alone, and on summaries of its pages rather than verbatim
+  text.
+- **Nobody has played it.**
+
+**What this is.** The owner made minion gear the priority on 2026-12-19. This is step 1 of three, as the coordinating
+session set it out: affix rows that give minions recovery, damage reduction and the ailments the player's own affixes
+already have. Later steps are not in this change.
+
+**The ten rows** (judgements, accepted by the coordinating session on 2026-12-19; written by
+`tools/apply_minion_defence_affixes_workbook.py` into `docs/All_Things_Cataclysm.xlsx`, generated into
+`game/Data/Affixes.csv`):
+
+| Row | Stat | Position | Slots | T1 | T7 |
+|---|---|---|---|---|---|
+| Flat minion chance to poison / disease / apply void splinter / madden / cripple / weaken / shred / stun | `minion_<ailment>_chance` | suffix | Gloves, Necklace, Relic, Ring, Weapon | 5-7 | 23-25 |
+| Flat minion life regeneration every ten seconds | `minion_health_regen_percent_per_ten_seconds` | suffix | Belt, Boots, Chest, Head, Pants, Ring, Shoulders | 2-3 | 14-15 |
+| Flat minion damage taken reduction | `minion_damage_taken_reduction` | prefix | the same seven | 3-4 | 15-16 |
+
+- The eight chances copy the first three (bleed, burn, necrose, 2026-12-06) exactly. Their stats were already read
+  where a minion's blow lands (`UCataclysmAilments::MinionChancesFor`); only the rows are new. Cripple's and Weaken's
+  magnitude stats get no rows (ruled).
+- **Regeneration** is a per cent of maximum life every ten seconds, so the whole rolls 2-3 up to 14-15 are 0.2-1.5% a
+  second. `UCataclysmNecromancerArmy::Step` adds a tenth of it to Mending Dead's per-second figure. The item line says
+  "Minions regenerate 15% of their life every ten seconds" (the coordinating session's wording).
+- **Damage taken reduction** is positive. Every item's roll sums, the sum is capped at 50
+  (`UCataclysmDamageCalculation::MinionDamageTakenReductionCap`), and a minion's blow taken is multiplied by
+  (1 - capped sum / 100), in `MinionDamageTakenFactor`, so it multiplies with Grave Pact's 30% less and with the
+  increases on `minion_damage_taken` (a judgement). The cap is the coordinating session's ruling: several items each
+  rolling 16 must not stack towards immunity, as the 60% evasion cap stops evasion doing. The item line says "Minions
+  take 16% reduced damage". It is a prefix, so it competes with minion health for the prefix.
+- **The minion stun row states no stun duration** and is exempt, in a set of its own (`MINION_CHANCE_TO_APPLY` in
+  `tools/tests/test_stun_durations_are_stated.py`), for the reason the player's "Chance to stun" row is: chance past
+  100% lengthens the stun, so the row has no number to carry. Ruled by the coordinating session on 2026-12-19 under the
+  consistency rule, since the minion's chance goes through the player's roll. Its own check requires the row to roll
+  `minion_stun_chance` and to lean on the player's exempted row.
+- Name words: the Viper, the Rat, the Shade, the Harpy, the Spider, the Moth, the Mantis, the Boar, the Troll (a
+  judgement; the reduction is a prefix and has none, as minion health has none).
+
+**Placed machines now regenerate.** `UCataclysmNecromancerArmy::Step` left a machine before anything, since the Death
+finish bundle (`9c8ec3549`, 2026-11-26). That commit's decisions entry says only that a placed machine is never a
+*permanent* minion; it holds no ruling on regeneration. Under the owner's rule that a player should not have to test
+for exceptions (2026-12-16), the coordinating session ruled that a machine regenerates: the affix says "minions", and a
+machine already takes the minion damage taken rows. A machine still skips the health step and Master's Edge, which are
+a creature's.
+
+**Research.** Path of Exile 2 (poe2db.tw, the Minion modifiers page, read as summaries): the Siegebreaker belt,
+"Minions Regenerate (1—2)% of maximum Life per second"; the Vile Mending support, 3%; Panther Idol and Left Hand of
+Darkness, "Minions have 20% additional Physical Damage Reduction"; Raven's Flock, a (10—20)% chance to inflict
+Gruelling Madness on hit. Path of Exile 1 (poedb, helmets) showed minion life and block only. The regeneration band
+sits at the PoE2 belt's figure and below its support. The damage reduction is smaller per item than PoE2's 20% because
+it rolls on seven slots and sums. What the research does not settle, and is a judgement: the tier bands, the slots, the
+50 cap, and multiplying rather than adding.
+
+**Guard proofs**, each on `Cataclysm.MinionDefenceAffixes.` (7 tests), each predicted before the run and measured as
+predicted, `proved` True, restored 7 of 7:
+
+| Proof | Break | Failed with the break in |
+|---|---|---|
+| P1, a placed machine regenerates | the army step leaves a machine first again: `IsAMachine(Character)` added to its first return | `APlacedMachineRegeneratesFromTheAffix` |
+| P2, the cap is 50 | `FMath::Clamp(Summed, 0.0f, MinionDamageTakenReductionCap)` clamps to 100 | `TheReductionIsSummedAndCappedAtFifty` |
+| P3, the stat is per ten seconds | the divisor `/ 10.0f` becomes `/ 1.0f` | `AMinionThatIsNotPermanentRegeneratesFromTheAffix`, `APlacedMachineRegeneratesFromTheAffix` |
+
+**Also moved by the new rows.** A helm can take 25 affixes, not 23 (26, not 24, with a War resistance), because the two
+defence rows roll on Head: `CataclysmForgeAffixChangeTests.cpp` and `test_the_forge_adds_and_shifts_affixes.py`, whose
+seeded draws are unchanged. The Unreal count of non-hybrid affix rows is 87, not 77 (`CataclysmItemTests.cpp`). The
+Affixes sheet holds 100 rows (`docs/README.md`).
+
+**Figures.**
+- Python, whole suite before the corrections above: 12922 passed, 4 failed, 11 skipped (JUnit 12937/4/0/11): the asset
+  record, the stat lookup inventory, the stun duration rule and the forge counts. After the corrections, the tests that
+  read the changed files: 4905 passed, 1 failed (the asset record, which waited for the editor), 6 skipped (JUnit
+  4912/1/0/6). After merging development `0ab0f1992`, the tests that read the merged files: 5882 passed, 4 skipped (JUnit
+  5886/0/0/4). After the second editor run, `test_datatable_assets_are_current.py` 18 passed. No whole Python figure
+  was measured after the corrections.
+- Unreal on `5434e330c`: build 109 files compiled; `Cataclysm.MinionDefenceAffixes.` 7 of 7;
+  `Cataclysm.StatExemption.EveryStatWithNoAttributeIsActuallyRead` 1 of 1; `Cataclysm.ForgeAffixChange.` 6 of 6 (6
+  registered from the Plaguebearer whole run's log); `Cataclysm.Item.EveryAffixsTiersAreWholeAndSeparateAtEveryUpgradeLevel`
+  1 of 1; whole run 8032 of 8032 (8025 derived + 7), test saves 1465 written and deleted, 0 left behind.
+- **Not proved by any one test:** that no other test drawing a seeded item now draws a different affix. The whole run
+  passing is the evidence.
+
+---
+
+## 2026-12-19 — On an item card, an enchantment's drawback stays beside its benefit when both fit on one line, and otherwise goes on the line below
+
+### SAID FIRST
+
+- **The owner's report, 2026-12-19:** on the crafting screen's item card, a long benefit and a long drawback drew over
+  each other.
+- **This is the coordinating session's judgement**, under the owner's rule that the screens match the mocks and that
+  text never overlaps. The approved mocks (2026-12-16) draw the drawback beside the benefit, so that layout is kept
+  wherever it fits.
+- **Compiled and run in Unreal on `22db543a0`**, a narrow run with one guard proof and no whole run. The first build
+  stopped on warning C4458 (a local named `bInitialized` hid `UUserWidget`'s member), fixed by renaming it. Then:
+  - "Build: Succeeded - 5 actions, 1 file compiled: Module.Cataclysm.15.cpp";
+  - "Tests: 35 tests performed, 35 succeeded, 0 failed": `Cataclysm.ForgeEnchantmentLine.` 2, `Cataclysm.ForgeScreen.`
+    12, `Cataclysm.ForgeMockMatch.` 12, `Cataclysm.MerchantScreen.` 9; "Test saves: 0 written and deleted, 0 left
+    behind";
+  - measured: the long pair "benefit 568 px, drawback 508 px, row 518 px ... below"; the short pair "benefit 131 px,
+    drawback 96 px, row 518 px: beside";
+  - guard proof, `DrawbackFitsBeside` broken to `<= RowPx + 100000.0f`: "PROVED: with the break in: 2 tests performed,
+    1 succeeded, 1 failed: ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow | restored: 2 tests performed, 2
+    succeeded, 0 failed". The first assertion to fail was the always-run part's "300 px and 280 px, with the 12 px gap,
+    do not fit in a 520 px row".
+  - The whole suite was not run. Derived: 8024 plus these 2, 8026.
+- **Nobody has looked at it on screen.** The tests read the widget's layout; no capture of the card was compared.
+
+### What changes
+
+- **The cause.** An enchantment on the card is one `WBP_CraftLine`. The benefit is in `LeftLabel`, which fills the row
+  and wraps. The drawback is in `RightLabel`, which takes its own width and does not wrap. A long drawback took nearly
+  the whole row, and the wrapped benefit drew over it.
+- **The rule.** The drawback stays beside the benefit when the benefit, a 12 px gap and the drawback, each measured
+  unwrapped in its own font, fit the row's width. Otherwise it goes on its own wrapping line under the benefit, in the
+  drawback's colour, and `RightLabel` is collapsed.
+- **Before the row's width is known**, the drawback starts on the line below, so a line is never drawn with the two
+  texts over each other. It moves beside once the width is known and both fit.
+- **Where it applies.** `UCataclysmCraftLine` is the only widget that draws an enchantment this way. It covers the card
+  on every crafting tab (Forge, Enchanter, Jeweler, Dismantle, Learned) and the merchant's card. Every other kind of
+  line, and an enchantment with no drawback (the Learned tab's list), is unchanged.
+- **`WBP_CraftLine` is not regenerated.** The line under the benefit is a text block the C++ makes in the widget, under
+  the row, so no asset step is needed.
+
+### Not researched
+
+- This is a layout rule for one screen, not a formula or a mechanic, so no genre research was done for it.
+
+### Tests
+
+- `Cataclysm.ForgeEnchantmentLine.`, two tests, in `CataclysmForgeEnchantmentLineTests.cpp`:
+  - `ALongBenefitAndALongDrawbackPutTheDrawbackOnTheLineBelow`;
+  - `AShortBenefitAndAShortDrawbackStayOnOneLine`.
+- Each has a part that always runs on stated widths: 300 px and 280 px in a 520 px row go below; 150 px and 120 px stay
+  beside. Each also has a part that measures real enchantment texts in the line's own fonts, for the row an item card
+  gives a line on the Forge tab, 518 px (the 560 px column less 21 px of card padding each side).
+
+---
+
+## 2026-12-19 — A creature raised to be the Plaguebearer keeps its share of health and shield, and the three rules that raise a creature during a fight go through one function
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `aa10bcc9b`**: the floor-rule effects tests 851 of 851, Demonic delivery batch 5's
+  tests 32 of 32, the guard proof below PROVED, and the whole run 8021 of 8021. Figures at the end of this entry.
+- **The guard proof was predicted to fail 5 tests and failed 6.** The sixth,
+  `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`, reads the kept health share through
+  `VolatileEvolutionIsWounded`: with the break in, the raised creature stood at 185 of 185 and was no longer wounded.
+  The prediction was made by searching the tests for share and health checks, which missed it. The coordinating
+  session accepted the proof with 6 on 2026-12-19.
+- **On the Plaguebearer's path, two steps are covered only through the other two rules' tests**: putting the floor
+  rules' health shares back, and reapplying the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest figures. The new
+  test checks the pool shares only. All three rules call the same function, and
+  `test_summons_are_built_at_their_own_rung.py` checks that each one calls it and that it does its steps in order.
+
+**What this is.** The owner ruled on 2026-12-17 that a creature at 40% health stays at 40% when its maximum changes.
+Volatile Evolution and Blood-Forged Champions kept that ruling, each with its own copy of six steps. The Plaguebearer
+raised a creature and drew its new modifiers but did not keep the shares, so a hurt Common it raised when a wave
+finished arriving (`ContinueTheWaveArriving` calls `ChooseThePlaguebearer` during a fight) was refilled.
+
+**What changed.** `ACataclysmDungeonGameMode::RaiseKeepingWhatTheFloorSet(Creature, Rung, ModifierSeed, ...)` does,
+in order: read both pool shares; raise (`RaiseAtItsNewRungsStrength`); draw the new rung's modifiers
+(`DrawModifiersForRarity`, from the seed it is given); put the floor rules' health shares back
+(`PutTheHealthSharesBack`); put the pool shares back; reapply the Vengeful Wraith, Nothing Is Forgotten and Soul Harvest
+figures. It returns the shares it kept, for the log lines. Volatile Evolution and Blood-Forged Champions call it with
+seed 0 (the clock, as before). The Plaguebearer calls it with `ABearersModifierSeed`, the floor's seed for that bearer,
+which `DrawABearersNewModifiers` also uses now. A seed is used rather than passing a draw function, as ruled by the
+coordinating session. Nothing a player can see changes except that a hurt creature raised to be the Plaguebearer stays
+hurt.
+
+**Also in this branch.** The four "at least" damage checks in `CataclysmDemonicDeliveryB5Tests.cpp` stay "at least",
+each with a comment naming the burn that may add to the figure (the coordinating session's option A, 2026-12-19).
+
+**Guard proof.** Break: in `DungeonGameModePutPoolSharesBack`, the health share replaced with `1.0f`. Prediction: 5
+tests. Measured: 6 failed, restored 851 of 851, `proved` True:
+`ACommonRaisedToBeThePlaguebearerKeepsItsPoolShares`, `ACreatureMutatesOnlyOnceHoweverLongTheFightLasts`,
+`AMutatedCreatureIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`,
+`ARisingChampionIsBuiltFromItsNewRungsScoreAndKeepsItsPoolShares`,
+`ARisingChampionKeepsTheShareOfHealthAndShieldItHad`,
+`AWoundedCreatureRisesARungAndKeepsTheShareOfHealthAndShieldItHad`.
+
+**Figures.**
+- Python, whole suite on `51b0652ba`: 12902 passed, 6 failed, 11 skipped (JUnit 12919/6/0/11). The 6 were all in
+  `test_summons_are_built_at_their_own_rung.py`, which looked for the steps inside each raising function; `aa10bcc9b`
+  updates it, and that file then passed 19 of 19. The whole figure for `aa10bcc9b` is derived, not measured: 12910
+  passed, 11 skipped.
+- Unreal on `aa10bcc9b`: build 66 files compiled; `Cataclysm.DungeonModifierEffects.` 851 of 851, saves 786 written
+  and deleted, 0 left behind; `Cataclysm.DemonicDeliveryB5.` 32 of 32; whole run 8021 of 8021, saves 1465 written and deleted, 0 left behind.
+- After catching up to development `c18b19212` (Death delivery batch 4, +4 tests), the whole count is 8025, derived and
+  not measured.
+- **Nobody has played it.**
+
+---
+
+## 2026-12-19 — Death skill enchantments, the fourth delivery batch: Danse Macabre brings a minion to each arrival, Barrow Guards charge the farthest enemy, and Wailing Host's shades pass through enemies
+
+**SAID FIRST.**
+- **The first Unreal run failed three of the four new tests**, at 2b2239a41: "Tests: 44 tests performed, 41
+  succeeded, 3 failed". Two of the failures were faults in the minion charge, found and fixed in the window (below,
+  "Two faults in the shared charge"); one was a fault of the Danse Macabre test's own layout. Every line below is of
+  the fixed build, 628631916.
+- **Narrow run:** "Tests: 44 tests performed, 44 succeeded, 0 failed"; `Cataclysm.DeadMarch.` 4 of 4;
+  `Cataclysm.StatExemption.` 37 of 37; "Test saves: 0 written and deleted, 0 left behind".
+- **Three guard proofs, each PROVED** with `test_prefix="Cataclysm.DeadMarch."`, each failing only its own test with the
+  break in and "4 tests performed, 4 succeeded, 0 failed" restored. D1, Danse Macabre's minion put beside the caster
+  instead of the enemy struck: `DanseMacabreBringsTheNearestMinionBesideEachEnemyItStrikes`. D2, the guards' search
+  keeping the first enemy instead of the farthest: `BarrowGuardsChargeTheFarthestEnemyAndCrippleTheirPath`. D3, the
+  shades' passes not going through bodies: `WailingHostShadesPassThroughEnemiesStrikingEachOnePassed`.
+- **Whole Unreal run:** "Tests: 7993 tests performed, 7993 succeeded, 0 failed", as registered (7989 + 4); "Test
+  saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has
+  no Paragon art.
+- **Python:** the whole run on this branch, "12883 passed, 11 skipped"; after the charge fixes, the readers of the
+  changed files, "5958 passed, 6 skipped" (JUnit 5964 tests, 0 failures, 0 errors, 6 skipped).
+- **Merged with Demonic batch 4 (cd31ced1b) after the window.** That batch moved a flicker's arrival into one
+  function, `ArriveAt` in `FlickerOnce`, used both by an arrival its aim row chose (DEM-DAG-U-1) and by the circuit.
+  Danse Macabre's "bring a minion beside the enemy struck" is called at the end of `ArriveAt`, after the row's effects,
+  so an arrival the aim chose brings a minion too. Because that function was joined by hand, a short window ran it at
+  the merge commit c33bf0989, with no proofs and no whole run: "Build: Succeeded - 85 actions, 80 files compiled";
+  "Tests: 41 tests performed, 41 succeeded, 0 failed" (`Cataclysm.DeadMarch.` 4, `Cataclysm.DemonicDeliveryB4.` 29,
+  and the 8 other flicker tests under seven prefixes); "Test saves: 0 written and deleted, 0 left behind". The
+  whole suite after the merge was not run; derived, it is development's 8020 plus this branch's 4, so 8024.
+- **Nobody has played it.**
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them. Each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+- **One new mechanism, shared by two rows.** A minion that charges along a line, stepped in its own tick, did not
+  exist. The coordinating session ruled, 2026-12-19: "The minion charge state on ACataclysmMinion, stepped in Tick with
+  MoveWithoutSticking, is accepted as the one shared mechanism for both rows. Barrow Guard and Wailing Host must use it,
+  not two copies." `tools/tests/test_death_delivery_batch_4.py` checks that both rows hand their minions to it and
+  that its step is defined once.
+
+**What this is.** The fourth batch of skill enchantments that change how a Death skill is delivered, under the owner's
+instructions of 2026-12-13 and 2026-12-18 that the child sessions work on skill enchantments. The building session
+proposed rows for Death skills with no built enchantment. Each was checked against every built row for a repeat, and
+four were found to repeat one and were dropped (below). The coordinating session accepted three on 2026-12-19. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-SW-U-4 | Your minions dance with you: at each arrival one of your minions appears beside the enemy you struck | `movement_arrival_brings_a_minion` | 1 | `Item.Weapon.Sword, Element.Death, Slot.Ultimate` |
+| DTH-GS-U-4 | Your Barrow Guards charge the farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path | `summon_charges_farthest_within_metres` | 12 | `Item.Weapon.Greatsword, Element.Death, Slot.Ultimate` |
+| DTH-GS-S-5 | Shades of your Wailing Host pass through enemies, striking each one they pass, instead of stopping at one | `summon_passes_through_enemies` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Special` |
+
+Each stat is flat and asked with the skill's own tags. `movement_arrival_brings_a_minion` and
+`summon_passes_through_enemies` are a yes when above nought.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and reported it to the coordinating session.
+
+- **Danse Macabre (DTH-SW-U-4).** After each arrival's strike, one of the caster's minions is put beside the enemy that
+  arrival struck, with `UCataclysmMovement::PlaceBeside`. Which one (ruled): the living minion nearest the caster that
+  no arrival of this use has moved yet; when every one has been moved, the next arrival begins the round again from the
+  nearest. Minions only, not thralls. With no minion, nothing changes (ruled). No strike is ordered: the minion arrives
+  and fights as its brain chooses.
+- **Barrow Guard (DTH-GS-U-4).** Once the guards have risen and the press's burst has gone off where they rose, each
+  guard charges at 12 m a second, so 12 m in 1 second (ruled), at the farthest living enemy within 12 m of where they
+  rose (judgement: measured from the rise point, which is the caster, since Barrow Guard has no range). Both guards
+  charge side by side (ruled), each ending beside that enemy, one to each side of the line. Every enemy a guard's body
+  meets on the way gets Barrow Guard's own named effect, its Cripple, once a charge (ruled: the skill's effect along
+  each path, not a minion's chance; the player's chances do not cross to a minion's blow, #899). The guards pass
+  through enemies' bodies on the charge (judgement), and step out of any they end inside. A wall stops a guard. With no
+  enemy in reach, the guards stand where they rose.
+- **Wailing Host (DTH-GS-S-5).** Each shade, for as long as it lasts, runs through the nearest living enemy to 2 m past
+  its centre, then on to the enemy nearest it then, until its 6 seconds end (ruled). Each pass strikes each enemy it
+  passes through, once a pass, with the shade's ordinary blow (ruled), so an enemy passed again on a later pass is
+  struck again. Shades move at double their walk speed (ruled), taken as twice `MaxWalkSpeed` at the moment the shade
+  rises (judgement). A shade making passes does not take its brain's own attacks.
+
+**Two faults in the shared charge, found by the branch's first Unreal run and fixed** (both fixes ruled by the
+coordinating session, 2026-12-19). That run failed the Barrow Guard and Wailing Host tests: no guard or shade moved.
+Diagnostic lines then showed each minion's tick running, nothing stopping it acting, and a lone guard in empty space
+moving 20 cm a frame with its brain detached or attached. Two causes, both in `ACataclysmMinion`:
+
+- **A leftover too small to move ended the charge as if a wall had.** A frame is stepped in pieces of at most 25 cm.
+  A shade passes at twice its 750 cm/s walk, and 1500 x (1/60) in floating point is 25.000002 cm: a 25 cm step and
+  then one of 0.000002 cm, which the engine does not move at all. "Moved less than half its step" read that as a wall,
+  every frame. In play it would end any charge on a frame just over a multiple of 25 cm. Fixed: less than 0.1 cm left
+  of a frame is not stepped (`SmallestMinionChargeStepCm`), and only a step of at least 1 cm can be stopped by a wall
+  (`ShortestStepAWallStopsCm`).
+- **Minions that rise on one spot pushed each other aside.** Both guards rise on the caster and all five shades on one
+  point, and two bodies the player commands block each other by design (#2861). A guard's first 20 cm step moved it
+  80 cm, to one side; a shade's put it 60 cm aside and 60 cm up. Whether the Barrow test passed depended on which guard
+  stepped first. Fixed: during a charge's step, and only then, the minion also moves through the bodies of the
+  player's other minions and thralls, as it moves through enemies' (`CommandedBodyMaskBit` added to its capsule's
+  move-ignore mask for the step). Walking keeps #2861's blocking. The reason, as ruled: the charge is a ruled straight
+  run, and minions that always rise on one spot must not deflect each other. **And at its end** the minion steps back
+  along its line out of any body its summoner commands that it stands inside, as it steps out of an enemy's
+  (`StepOutOfBodiesAfterACharge`), so two guards side by side do not end inside each other (ruled 2026-12-19, an
+  addition to judgement 1).
+
+The Barrow Guard test asserts the guards end at least one body width apart. The Wailing Host test asserts a shade's
+first frame leaves it still passing, having moved about 25 cm, and that all five shades' first passes ran their whole
+5 m and met both enemies in order. Each shade's run is read as the distance walked, not where it ends, since five
+shades running one line to one point step back out of one another there. The first run also failed the Danse Macabre
+test for a fault of the test: it placed a minion off to the side that was nearer the caster where the caster arrives.
+Both minions are now on the caster's line.
+
+**Rows locked out by this batch** (ruled):
+- **DTH-GS-S-1** (the shades circle you) and **DTH-GS-S-5** both set how the shades move.
+- **DTH-GS-S-6** spends a shade fighting the enemy you hit; a shade making passes fights no single enemy.
+
+**Rows proposed and dropped as repeats**, each found by the building session before building and each dropped by the
+coordinating session, 2026-12-19 ("Grim Reach P-1 is a repeat of Soul Lance. Three rows ... No Grim Reach row; P-6 is a
+number change and not wanted in a delivery batch."):
+- **Pale Rider, DTH-SPR-U-4** (ride back along the charge) repeats Wraithwalk's built DTH-STF-M-5,
+  `movement_drifts_back`.
+- **Exhume, DTH-GAX-U-2** (the Reaper's swings open a pit) repeats Open Grave's own pit on the same weapon, the rule
+  the coordinating session applied to Braced Guard P-4 the same day.
+- **Grim Reach, DTH-SPR-P-2** (attacks strike a line) repeats Reaping Arc's DTH-SPR-H-1 line and Pale Vault's
+  fissure, DTH-SPR-M-5, on the same weapon.
+- **Grim Reach, DTH-SPR-P-1** (every 4th hit throws a Soul Lance) is a copy of a base skill: Soul Lance is the Death
+  spear's own Special (`Death_Spear_Special`, a projectile thrown through a 14 m line).
+
+**Not proved.** Nobody has played it.
+
+---
+
+## 2026-12-19 — Demonic skill enchantments, the fourth delivery batch: Touch Off's bursts become cones thrown away from you, Emberpierce from behind moves you behind the next enemy, Everywhere at Once goes where you point, Burning Wrath becomes an aura you hold, and Subjugate's thrall is left alone by its old pack; built in code, with their workbook rows
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `707db14d5` and `da0ef8db8`**: batch 4's 29 tests pass, the three guard proofs below
+  each failed exactly their predicted tests, and the whole run was 8015 of 8015. The figures are at the end of this
+  entry. The first window, on `771ab1896`, stopped at 19 of 29; what it found is there too. This branch has merged the change that makes Touch Off's bursts deal damage (#3441,
+  `cf402e85f`).
+- **Touch Off's sentence is true because its bursts now deal damage.** Touch Off's own description (`game/Data/WeaponSkills.csv`, `Demonic_Sword_Special`) says each consumed fire
+  is "a burst of damage in a 3 meter radius". On development at `2808ed825` the burst only sets alight
+  (`IgniteAroundConsumed`, "IT SETS ALIGHT AND DEALS NO DAMAGE OF ITS OWN"). The coordinating session ruled on
+  2026-12-19 that the description is the design, assigned the burst damage to its own branch, and kept this row's
+  sentence verbatim. With this row the burst's DAMAGE follows the cone as well as its fire: the sentence says
+  "instead of a 3 meter circle". After the merge `EnemiesTheBurstReaches` returns the cone when the row is held, and two
+  tests in `Cataclysm.TouchOffBursts.` use Touch Off from its table row with the row carried: a burst strikes an enemy
+  5 m beyond at 150% and sets it alight while one 2 m on the user's side takes nothing, and an enemy in two cones takes
+  one burst unless the skill can shotgun.
+- **Ashen Edge's 4 metres are not part of the cone.** Ruled by the coordinating session, 2026-12-19: Ashen Edge's fire
+  is its own circle around each consumed enemy, never added to a burst and never cone-shaped.
+- **A family ruling, by the coordinating session for the owner to review.** Every first pick and every reserve had a
+  built row of the same delivery shape on another element. The coordinating session ruled (its option B, 2026-12-19)
+  that the owner's rule of 2026-12-03 is aimed at generic effects repeated across skills with only the name changed
+  (kills explode, cooldowns refund, a skill leaves ground), and that the owner named delivery changes grown from what the
+  skill already does ("melee to throw, single to chain") as what they want. So a delivery shape may recur when it grows
+  from a different skill's own action on a different element; it is a repeat when a build of the same element would
+  meet the same effect twice. **The owner has not ruled on this.**
+- **Two shapes have no shipped precedent found**: a burst thrown as a cone away from the user (Touch Off) and a blow
+  from behind that moves the user behind the next enemy (Emberpierce). Three have partial ones. Table below.
+
+**What this is.** The fourth batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 and
+2026-12-18 (skill enchantments for War, Death and Demonic). Each is for a Demonic skill with no enchantment built. The
+building session proposed them; the coordinating session accepted them on 2026-12-19. Under option B these were kept
+although a built row of another element has the same shape: Touch Off's cone (Warcry's cone, WAR-HAM-P-2), Emberpierce's
+move (Veilstep, DTH-DAG-M-6), Everywhere at Once by aim (Death by a Thousand Cuts, WAR-DAG-U-7, and Reaping Hour,
+DTH-DAG-U-1). Two picks were swapped out because their twin is also Demonic: Hex of Cinders' ricochet (DEM-WND-P-2, twin
+Malefice DEM-WND-H-2) and Blood Pyre's split (DEM-FST-S-1, twin Harrower DEM-AXE-S-1).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch9_2026_12_19.py`.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-SW-S-6 | Touch Off's bursts are thrown away from you: each one fires a 6 meter cone pointing away from you instead of a 3 meter circle | `consume_spread_cone_metres` | 6 | `Item.Weapon.Sword, Element.Demonic, Slot.Special` |
+| DEM-DAG-H-2 | An Emberpierce from behind moves you behind the nearest other enemy within 6 meters | `rear_hit_moves_behind_next_metres` | 6 | `Item.Weapon.Dagger, Element.Demonic, Slot.Heavy` |
+| DEM-DAG-U-1 | Everywhere at Once goes where you point: each arrival is at the enemy nearest your cursor, not the next one in turn | `flicker_arrives_nearest_aim` | 1 | `Item.Weapon.Dagger, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-P-5 | Burning Wrath becomes an aura you hold: no duration and no cooldown, reserving mana while it is on | `buff_held_as_aura` | 1 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Support` |
+| DEM-STF-U-5 | For 8 seconds after Subjugate takes it, a thrall is still counted one of its old pack: they do not attack it while it strikes them | `thrall_ignored_by_old_pack_seconds` | 8 | `Item.Weapon.Staff, Element.Demonic, Slot.Ultimate` |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Bursts as cones (DEM-SW-S-6).** `BurstIsACone()` says whether the row is held, and `EnemiesTheConeReaches(BurstFrom)`
+  returns the living enemies in a cone from the consumed enemy, pointing along the line from the cast origin
+  (`CastOrigin()`, which is what Touch Off's own swing measures from) through that enemy, flattened; the consumed enemy
+  itself is included. Its length is 6 metres times the area multiplier. `EnemiesTheBurstReaches`, added by the burst
+  damage branch, answers who a burst reaches for both its damage and its fire, and with this row asks the cone. Once
+  per enemy per use, unless the user can shotgun: ruled, and held by the burst branch's set of enemies struck.
+  Judgement: the cone is 60 degrees wide, Warcry's built cone; with no length to the line, the user's forward is used.
+- **Behind the next enemy (DEM-DAG-H-2).** Whether a blow is from behind is measured before the blow lands, as the
+  skill's own rear bonus is. After a swing in which a blow from behind landed, the user is put behind the nearest
+  other living enemy within 6 metres (`UCataclysmMovement::PlaceBehind`), and the move is announced as an instant
+  relocation. A blow that misses or is evaded does not count. **With no other enemy in reach, or no blow from behind,
+  nothing moves** and the stab is what it is without the row (tested). Judgements: "other" excludes every enemy the
+  swing struck; the 6 metres are measured along the floor from the user.
+- **Arrivals where you point (DEM-DAG-U-1).** Each arrival goes to the living enemy whose body is nearest the aim, read
+  again at every arrival, within 4 metres of the aim and within the run's own 10 metre reach of where it began. With no
+  such enemy, that arrival takes the next enemy in turn, as without the row (tested). **Ruled: a run that arrives at one
+  enemy many times is kept**: the repeated arrivals over the skill's 4 seconds are that skill's own design as a run, not
+  one use landing several instances at once, so the once-per-use rule does not apply. Judgements: the 4 metres; an
+  arrival chosen by the aim does not move the run's place in its turn order. **Since the flicker fix merged (#3445,
+  2026-12-19)** an arrival chosen by the aim is made exactly as the turn order's are, through one `ArriveAt` in
+  `FlickerOnce`: put behind its enemy, and refused when a wall stands between. A judgement made at that merge: an
+  enemy nearest the aim that the caster cannot see is passed over for that arrival, and the next in turn is taken, as
+  with no enemy near the aim.
+- **A buff held as an aura (DEM-GAX-P-5).** A press turns it on, a second press turns it off (**ruled by the
+  coordinating session, 2026-12-19: that second press does nothing else.** War batch 3's Battle Rage row also answers
+  a second press of a self buff, in the same `UCataclysmSelfBuffSkill::InputPressed`; the merge of development
+  b4ef9919f joined the two overrides into one, and a buff held as an aura takes the press before Battle Rage's blow is
+  asked); it has no duration, costs
+  no mana and starts no cooldown. While on, it reserves mana through the same reservation every aura uses
+  (`HoldAuraReservation`), refused when there is no room. The bonus counts the burning enemies again every second.
+  **Ruled: it reserves the Aura slot's figure (50 in `SkillSlots.csv`).** Because a reservation is repriced by asking
+  the skill what it reserves, and a Support skill's slot reserves nothing, `ManaReservationFor` answers with the Aura
+  slot's figure for a skill held as an aura; a test checks that a reprice keeps it (ruled). The other reservation rules
+  apply unchanged: maximum mana is the only cap, and the most recently switched-on holder is dropped first when the
+  maximum shrinks. No other row sets Burning Wrath's duration, cooldown or reservation, so the at-most-one rule holds.
+- **A thrall left alone by its old pack (DEM-STF-U-5).** When Subjugate takes a creature with the row, the creature is
+  stamped for 8 seconds. While the stamp runs, a monster choosing a target passes over it if the monster is of its old
+  pack (`PackGroup`). **Ruled: a creature spawned with no pack (wave and rule-spawned creatures) fought beside every
+  monster on the floor, so every monster passes over it**, under the owner's rule that no exception should have to be
+  found by testing. The rule is in the two places a monster chooses a target (`NearestHostile`,
+  `NearestOtherWithinBasicReach`); a taunt still outranks it. Monsters' area blows still reach the thrall, and its own
+  blows land: the row changes whom they choose.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through a research agent; what each page says. Last
+Epoch, Grim Dawn, Torchlight Infinite and Path of Exile 2 could not be read, nor Diablo 4's Shadow Step page.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A burst thrown as a cone (Touch Off) | `poedb.tw/us/Dominating_Blow` | Its Sentinels perform "a Crusade Slam, which deals area of effect damage in a cone in front of them." A cone from a minion, not a burst |
+| Moved to an enemy by a blow (Emberpierce) | `poedb.tw/us/Flicker_Strike` | "Teleports the character to a nearby monster and attacks with a melee weapon." To the enemy, not behind it |
+| Arrivals chosen by the cursor (Everywhere at Once) | `poedb.tw/us/Flicker_Strike` | Version 3.15.0: it targets "namelocked enemies, then enemies near your cursor, then enemies in range" |
+| A buff held by reserving mana (Burning Wrath) | `poedb.tw/us/Arctic_Armour` | "Reservation: 25% Mana"; version 2.0.0: "It will reserve mana instead of draining mana." |
+| An enemy turned to your side (Subjugate) | `poedb.tw/us/Conversion_Trap` | "converts that enemy to your side for a short duration." Nothing on what its old allies do |
+
+**What the research settles and what it does not.** Moving to an enemy as part of an attack, choosing targets near the
+cursor first, auras that reserve mana, and enemies turned to the player's side are all in shipped games. A burst thrown
+as a cone away from the user, landing behind the next enemy, turning a timed buff into a held one, and an old pack
+holding off a turned enemy for a time are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB4.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | Touch Off's cone points toward the user: `At - CastOrigin()` becomes `CastOrigin() - At` | `TouchOffsConeReachesAnEnemyFiveMetresBeyondTheBurst`, `TouchOffsConeDoesNotReachAnEnemyOnTheUsersSide`, `TouchOffsConeDoesNotReachAnEnemyOutsideSixtyDegrees`, `TouchOffsConeIsSixMetresLong` |
+| P2 | Emberpierce counts every landed blow as one from behind: `bFromBehind` becomes `true` | `AnEmberpierceFromTheFrontMovesNobody` |
+| P3 | Subjugate's old-pack test asks for a different pack: `SearchersPack == Thrall->PackGroup` becomes `!=` | `ItsOldPackDoesNotChooseTheThrallForEightSeconds`, `AnotherPackChoosesTheThrallAtOnce`, `TheThrallsBlowsOnItsOldPackLand` |
+
+`TheThrallsBlowsOnItsOldPackLand` is a neighbour check: it passes with or without the row, and P3 trips only its
+set-up assert. The predictions were re-registered before the window, once the burst branch had merged.
+
+**The first window, on `771ab1896`, stopped at 19 of 29.** Two causes, neither in the five rows' code:
+
+- **Subjugate (6 tests): the test's own set-up.** It hurt the creature to 5200 and then set its attack damage;
+  `ACataclysmEnemyCharacter::SetAttackDamage` re-applies the starting attributes, which write health to the full
+  maximum, so every take was refused above half. Fixed in `c9a37e428`: attack damage first, and a set-up check that the
+  creature reads 5200 before the cast.
+- **Everywhere at Once (4 tests, the two without the row among them): a bug in every flicker.** Each arrival was a
+  sweep toward its creature, so a real enemy standing between stopped the caster short. Ruled a bug by the coordinating
+  session and fixed on its own branch (#3445), which this branch merged; the four tests were not changed.
+
+A second attempt on `d2da1fb2d` did not compile: batch 4 and War batch 3 (#3444) had each overridden
+`UCataclysmSelfBuffSkill::InputPressed` and `InputReleased` in different places of the class, and the merge kept both.
+Joined into one pair in `f57f6cb99` (above, under the aura row).
+
+**The merge of War batch 4 (#3447, `4b0926715`) joined a third override the same way.** Batch 4 and War batch 4 had
+each added `UCataclysmSelfBuffSkill::ApplyCooldown`: batch 4's starts no cooldown for a buff held as an aura, and War
+batch 4's puts Fortify's cooldown off to the end of its use. The merge keeps one function that asks the held aura first
+and then Fortify's case; a buff with neither row starts its cooldown as before. Fortify's second press is unchanged by
+the held aura's early return in `InputPressed`, because only a buff carrying `buff_held_as_aura` is ever held as an
+aura. **A second window ran on that merged tree, `b9b4e0527`**, with no guard proofs: `Build: Succeeded - 80 actions, 77
+files compiled`, then the whole run, registered as 8015 plus War batch 4's 5: `Tests: 8020 tests performed, 8020
+succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`.
+
+**The window, measured.** Part A on `707db14d5` (development `f98348274` merged), part B on `da0ef8db8`:
+
+| Step | Measured |
+|---|---|
+| Build (part A) | `Build: Succeeded - 70 actions, 67 files compiled` |
+| The DataTable assets, rebuilt in the editor | 2 changed, `DT_EnchantmentEffects` and `DT_EnchantmentsPositive`; then `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB4.` | 29 of 29, 0 test saves left behind |
+| `Cataclysm.TouchOffBursts.` | 5 of 5 |
+| #3445's flicker tests, seven prefixes in one run | 8 of 8 |
+| `Cataclysm.StatExemption.` | 37 of 37 |
+| `Cataclysm.LearnedEnchantments.` | 12 of 12, the count of 514 learned enchantments included |
+| `Cataclysm.SkillEnchantmentRoll.` | 11 of 12, the registered `WhileNoSkillRowIsACandidateASeedDrawsWhatItDrewBefore`; pairs 3, 16, 23, 28 and 31 re-recorded from the run (`da0ef8db8`), then 12 of 12 |
+| P1 | PROVED: with the break in, exactly the four predicted tests failed; restored, 29 of 29 |
+| P2 | PROVED: exactly `AnEmberpierceFromTheFrontMovesNobody`; restored, 29 of 29 |
+| P3 | PROVED: exactly the three predicted tests; restored, 29 of 29 |
+| The whole run | `Tests: 8015 tests performed, 8015 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+---
+
+## 2026-12-19 — War skill enchantments, the fourth delivery batch: Headlong Charge throws what it knocks aside into others, Sundering Arc recalls the Spinning Axe and reaches as far as it was, Braced Guard's store is paid over three hits, Iron Skin's turned stagger releases a shockwave, and Fortify lasts until you move; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Built and run, and all five tests pass; nobody has played it.** Measured at `0c686684e`, the run on the stat
+  probes and these tests printed "Tests: 42 tests performed, 42 succeeded, 0 failed", and the whole run printed "Tests:
+  7982 tests performed, 7982 succeeded, 0 failed" and "Test saves: 1464 written and deleted, 0 left behind". Three
+  guard proofs each PROVED, each failing only its own test: Sundering Arc's reach cap, Braced Guard's share per hit, and
+  Fortify's cooldown started at the end. Iron Skin's and Headlong Charge's rows have no proof of their own (three at
+  most per change).
+- **The first run failed one test, and the test was wrong, not the row.** Headlong Charge's lane with an enemy inside
+  the charge's lane assumed the first enemy is pushed clear. It is not: its push aside stops against the enemy inside
+  the lane, and the charge goes no further, by the knock aside rule of 2026-12-13. A control lane on the same ground
+  with no row now shows the charge stops at the same place, (300, 57), either way. **One difference the row does make
+  there:** the chain throws the enemy inside the lane out of it before the charge reaches it, so that enemy takes the
+  chained hit, 50, and not a charge hit, 100. Accepted as a result of the throw by the coordinating session.
+- **Nobody has played it.**
+- **Four of the five sentences were reworded before any code was written**, and the coordinating session approved the
+  reworded sentences on 2026-12-19. Headlong Charge's described a burst where a body lands, and now uses the path rule
+  Molten Crush (DEM-HAM-H-1) already built. Sundering Arc's said "as far as the axe had flown", and now says "as far as
+  the axe was from you", the distance the code measures. Iron Skin's said a stagger "instead" releases the shockwave,
+  which would replace its own bonus; the bonus is kept. Fortify's said "until you take a step", while Fortify's own
+  `cannot_walk` grant stops every step, so the buff could never have ended.
+- **Two of the five shapes have a shipped precedent the research found, and three do not.** See "The research" below.
+- **Haymaker's WAR-FST-H-2 is not built**, as a War repeat of Iron Skin's row.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The fourth batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for War skills with no built enchantment, checked against every built row and every stat name for a repeat in
+the same element under the family rule (option B, 2026-12-19: the same effect twice in one element is a repeat; a
+delivery may recur in another element). The coordinating session approved all five on 2026-12-19 and ruled the points
+marked "ruled" below. The tests give each row by hand as a Flat Enchantment modifier whose required tags are the
+skill's weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-AXE-M-4 | Enemies your Headlong Charge knocks aside are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | `knockback_throws_into_others_percent` | 50 | `Item.Weapon.Axe, Element.War, Slot.Movement` | 3 |
+| WAR-GAX-H-1 | Using Sundering Arc while your Spinning Axe is in flight pulls the axe back into your hands at once, and the arc reaches as far as the axe was from you, up to 12 metres | `strike_recalls_the_thrown_axe_metres` | 12 | `Item.Weapon.Greataxe, Element.War, Slot.Heavy` | 2 |
+| WAR-SHD-P-2 | Your Braced Guard's store is spread over your next 3 non-spell hits, a third on each, instead of riding one | `buff_store_spread_over_hits` | 3 | `Item.Weapon.Shield, Element.War, Slot.Support` | 3 |
+| WAR-FST-P-1 | While Iron Skin runs, each time it turns a stagger into its bonus damage, it also releases a 4 metre shockwave that staggers enemies for 1 second | `buff_stagger_shockwave_metres` | 4 | `Item.Weapon.Fist, Element.War, Slot.Support` | 2 |
+| WAR-2HXB-P-4 | Fortify no longer has a duration and no longer stops you moving: it lasts until you move or are moved, by any means, and its cooldown starts when it ends | `buff_lasts_until_you_move` | 1 | `Item.Weapon.2HCrossbow, Element.War, Slot.Support` | 2 |
+
+Four stats are new. Headlong Charge's row reuses Molten Crush's stat, which already adds when two rows give it. Of the
+new ones, `buff_store_spread_over_hits` is rounded to a whole number of hits, and `buff_lasts_until_you_move` is a yes
+when above nought; the other two are distances that add.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Headlong Charge thrown into others (WAR-AXE-M-4).** No new code: Molten Crush's rule already follows every body a
+  skill's knockback moved, Headlong Charge's push aside included, and strikes each enemy on its path for the row's
+  share of the hit the charge sent, then knocks it back away from the body that landed on it. Once per enemy per use,
+  and an enemy the charge itself struck is not struck by the chain. **If the test shows an enemy struck twice, it is
+  reported before anything is fixed** (ruled). The test watches for one case: an enemy inside the charge's lane, ahead
+  of the enemy pushed into it, which the chain reaches before the charge does.
+- **Sundering Arc recalls the axe (WAR-GAX-H-1).** At the press, before the swing, the arc looks for a running skill of
+  its own weapon (`Item.Weapon.Greataxe`) from the Special slot whose shot returns, with that shot still flying. If one
+  is found, the shot ends where it is with no further effect (no burst, no return, no split), and this use's arc reaches
+  the larger of its own 4 metres and the shot's distance from the user along the ground, capped at 12 metres. Judgement:
+  "your Spinning Axe" is read as that skill, by its weapon, slot and returning shot, rather than by its name. A free
+  repeat recalls nothing.
+- **Braced Guard's store spread (WAR-SHD-P-2).** A store begun from empty while the buff runs with the row is paid over
+  the next 3 hits that are not spells, ticks or ally shares, each paying what the store holds divided by the hits still
+  due (3, 2, then 1), so a block landing between those hits joins the shares still due (judgement). The cap is
+  unchanged; death clears the store and its count. With no row the store is paid whole on the next hit, as before.
+- **Iron Skin's shockwave (WAR-FST-P-1).** Each time Iron Skin turns a stagger into its 10% bonus, every living enemy
+  within 4 metres of the wearer is staggered for 1 second. **The bonus is kept, one shockwave is released per stagger
+  turned, and a stagger that lands while the bonus runs releases none** (ruled). The shockwave deals no damage. Each
+  enemy is staggered through `UCataclysmSkillEffects::ApplyStagger`, the one path every stagger takes (ruled: "the same
+  immunity and resistance path as every other stagger"). That path refuses an enemy immune to stagger or to all crowd
+  control, applies the staggering character's health ceiling, and scales the length by the wearer's `stagger_duration`
+  and the enemy's `debuff_duration_taken`. `crowd_control_resistance` does not shorten it, because no stagger is
+  shortened by it (ruled 2026-09-23).
+- **Fortify until you move (WAR-2HXB-P-4).** With the row, every grant but `cannot_walk` is laid, no finish timer is
+  set, and a check every 0.1 seconds ends the buff once the user stands more than 10 cm from where it went up, along
+  the ground, whatever moved the user (ruled). The mana is paid at the cast; the cooldown is not started then, and is
+  started when the buff ends, however it ends: moved, cancelled, or refused by Touch of Nothing. **A second press while
+  it runs does nothing: it starts no second use and does not end the first** (ruled). The cooldown is put off and
+  started the way a held axe rack's is (DEM-AXE-U-5): the self buff's `ApplyCooldown` puts it off at the commit, and
+  `EndAbility` starts it (ruled: one mechanism for a cooldown that starts when the use ends, not two).
+
+**The research.**
+
+- **Headlong Charge.** Diablo IV's Mighty Kick, a Barbarian upgrade of Kick, read on
+  `purediablo.com/diablo4/Mighty_Kick` on 2026-12-19: "Kicked enemies deal 100% damage to enemies they collide with
+  while being Knocked Back", and the enemies so damaged are knocked down for 4 seconds. The page says the upgrade has
+  since been removed from the game. It settles that a knocked-back enemy striking the enemies it collides with is a
+  shipped shape; the 50% share and the knockback in place of a knockdown are the pool's and Molten Crush's.
+- **Fortify.** Path of Exile 2's Dauntless support, read on `poe2db.tw/us/Dauntless` on 2026-12-19: its damage bonus
+  builds while the user is stationary and "resets when you move". That is a bonus lost by moving, not a buff that ends
+  on moving with its cooldown starting then; the second half of the row is this game's own.
+- **Sundering Arc, Braced Guard and Iron Skin.** No shipped precedent was found; the pool marks all three "Original".
+  A strike that recalls a thrown weapon and reaches as far as it was, a block store paid over three hits, and a turned
+  stagger that staggers others are this game's own, and their figures are the pool's.
+
+**The tests,** in `CataclysmWarDeliveryFourTests.cpp` under `Cataclysm.WarDeliveryFour.`, one per row, each with a
+control lane that has no row:
+
+- Headlong Charge: an enemy on the lane knocked aside into an enemy beside it gives that enemy one chained hit of half
+  what the charge sent, and no charge hit; an enemy inside the lane that the chain reaches first is struck at most once;
+  the control strikes nothing beside the lane; a second control on the inside-the-lane ground shows the charge stops
+  where it stops with the row.
+- Sundering Arc: with the axe 8 metres out, the axe's flight ends and an enemy 7 metres out is struck; with the axe
+  moved 20 metres out, the reach is 12 metres; with no axe, it is 4; the control leaves the axe flying. The near
+  enemies stand 50 degrees off the axe's line, out of its flight, and each loses what the lane with no axe loses.
+- Braced Guard: a store of one and a half weapon damage is paid half on each of three hits and nothing on the fourth; a
+  block after the first joins the two shares due; the control pays it whole on the first.
+- Iron Skin: the turned stagger staggers the enemy at 3 metres for 1 second and not the one at 5 metres, nor one at 2
+  metres immune to stagger; a second stagger while the bonus runs releases none; the control releases none.
+- Fortify: `cannot_walk` is not laid; no cooldown at the cast; still running at 20 seconds standing; a second press
+  changes nothing; moved 1 metre it ends and its 10 second cooldown starts; 5 cm leaves it running; a cancel starts the
+  cooldown; the control lays `cannot_walk`, starts the cooldown at the cast and ends at 10 seconds.
+
+The four new stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption
+probes, `CODE_BUILT_STATS` and the stat lookup inventory.
+
+---
+
+## 2026-12-19 — Death skill enchantments, the third delivery batch: Grave Mouth's wisps come out of your hits, Death Warrant is signed on a group, Hemlock is set on an enemy every attacker feeds, Death Grip throws instead of dragging, and Grave Muster becomes one call; built in code with their workbook rows waiting
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development d257bd1c4, before development
+  2d4c877ef (Demonic's fifth batch) was merged in; that merge was not compiled again here.** The first narrow run
+  (`Cataclysm.GraveCalls.+Cataclysm.StatExemption.`) failed 1 of 43, a fault of the code: Grave Muster's one call
+  ended its ability at once, and `UGameplayAbility::EndAbility` clears every timer bound to the ability, so the timer
+  that takes the carried increase back never fired and a minion kept the 25% for good. The timer was bound to the
+  caster's body and the run below passed. **After the window, by source only, the removal was made independent of the
+  skill and of the caster** (asked by the coordinating session): the ability object can be gone within the 8 seconds
+  (another skill put in its slot) and so can the caster's body, and either would have left the increase on for good.
+  The timer is now bound to no object, holds the minions by weak pointer, and removes each minion's increase through
+  that minion's own ability system. The Grave Muster test gained a lane for it: the skill taken away at 1.1 s, and one
+  of the two minions destroyed at 3 s. A short window to run it (build, then `Cataclysm.GraveCalls.` only) **failed at
+  the build**, a fault of the test file: `CataclysmGraveCallsTests.cpp` had its `using namespace` at file scope, and the
+  unity build, grouped differently since Demonic batch 5 merged, carried it into the Ground tests after it, where `M`
+  and `SystemOf` became ambiguous (118 errors). The directive is now inside each test. A second short window then
+  printed `Build: Succeeded - 5 actions, 1 file compiled`, `Tests: 6 tests performed, 6 succeeded, 0 failed` and `Test
+  saves: 0 written and deleted, 0 left behind`. No guard proof and no whole run for it: the source change is inside one
+  function that group's tests cover. The pull request's runner compile is the only build of the full tree with the
+  final files. The runs below are of the earlier build.
+  Then: the narrow run 43 of 43, 0 test saves; guard proofs (a) a wisp rises at the enemy struck, (b)
+  the enemy Hemlock is set on gains the chance and (c) an ally that is not a minion gets no increase, each PROVED, each
+  failing only its row's own test with the break in; the whole run 7946 of 7946, 1464 test saves written and deleted,
+  0 left behind. Death Warrant and Death Grip have no proof, under the owner's limit of three per change.
+- **Nobody has played it.**
+- **Four of the five shapes have a shipped precedent and one does not.** A minion released by the player's own hits, a
+  curse on an area, a mark on one enemy that changes what every hit on it does, and a one-time cast that gives minions a
+  timed buff are all in Path of Exile. Damage for an enemy knocked into a wall was found only as something Path of
+  Exile 2 removed, so keeping it here is a judgement.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; the workbook is held by
+  another batch. Each Status cell in `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The third batch of skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session
+proposed five rows from Death's pool for skills with no built enchantment, each checked against every built row for a
+repeat; the coordinating session accepted all five on 2026-12-19 and ruled the points marked "ruled" below. The tests
+give each row by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim (ruled) | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DTH-STF-S-6 | Your Grave Mouth opens in your staff instead of on the ground: for 4 seconds each of your hits lets a wisp out at the enemy struck, up to 8 | `summon_released_by_your_hits` | 1 | `Item.Weapon.Staff, Element.Death, Slot.Special` |
+| DTH-SW-S-2 | Your Death Warrant is signed on every enemy within 4 meters of its target, up to 4 | `debuff_signed_on_within_metres`, and the skill-shape stat `shape_max_targets` on the same row | 4, and 3 | `Item.Weapon.Sword, Element.Death, Slot.Special` |
+| DTH-FST-P-3 | Hemlock can be flicked onto an enemy within 8 meters instead: for 6 seconds every blow that lands on it, from you, your minions or your allies, rolls 100% Poison chance on it | `buff_set_on_enemy_within_metres` | 8 | `Item.Weapon.Fist, Element.Death, Slot.Support` |
+| DTH-WHP-P-6 | While Death Grip lasts, your blows throw what they hit 1 meter away instead, each throw within 5 seconds of the last on the same enemy going half as far, and an enemy thrown into a wall or obstacle takes 100% weapon damage | `blows_throw_instead_of_drag_metres` and `thrown_into_wall_damage_percent` | 1 and 100 | `Item.Weapon.Whip, Element.Death, Slot.Support` |
+| DTH-GS-P-6 | Your Grave Muster becomes one call: it Cripples every enemy within 8 meters by 40% for 4 seconds at once, and each minion within it carries the 25% increased damage for 8 seconds wherever it goes | `aura_becomes_one_call` | 1 | `Item.Weapon.Greatsword, Element.Death, Slot.Support` |
+
+Each stat is flat, asked with the skill's own tags, and adds when two rows give it; `summon_released_by_your_hits` and
+`aura_becomes_one_call` are a yes when above nought. Death Warrant states `MaxTargets=1`, so a flat 3 gives the
+sentence's 4. Hemlock's pool row stated no range; "within 8 meters" was added and ruled, 8 being Living Pyre's.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it and the coordinating session accepted it.
+
+- **Grave Mouth (DTH-STF-S-6).** The use lays no ground and its timer lets nothing out. For its 4 seconds each landed
+  blow of the caster's (`UCataclysmSkillTemplate::NoteBlowLanded`) lets one wisp out at the feet of the enemy struck,
+  so 3 enemies struck by one blow let 3 out (ruled). **The 8 is a total the use makes, not a count alive at once**: the
+  cap reads the use's own list of minions, which the timer's cap also reads and which nothing empties until the use
+  closes. The building session first wrote "8 at once" in its plan; the code it read says a total, and the timer
+  without the row has always stopped at a total. The close bursts the wisps as it does without the row, as one group,
+  so an enemy in two bursts takes one unless the skill can shotgun (ruled: no new code). Cost, cooldown and Fervour
+  reserve unchanged.
+- **Death Warrant (DTH-SW-S-2).** The skill's own 1.5 m around the enemy nearest the aim becomes the row's 4 m
+  (widened by area of effect, as the 1.5 m is), and its one target becomes four: that enemy and the three nearest it.
+  Each holds its own warrant, which passes on at its death as one does, to the nearest enemy within 10 m.
+- **Hemlock (DTH-FST-P-3).** At the cast, Hemlock is set on the living enemy nearest the aim within 8 m of the caster.
+  For its 6 seconds every landed blow on that enemy rolls 100% Poison chance on it, whoever deals it (ruled: "from you,
+  your minions or your allies"), and the Poison is priced as that striker's own, from that blow (judgement). The
+  caster's blows on other enemies lay nothing from Hemlock. **With no enemy in reach Hemlock stays the caster's buff
+  and does exactly what it does without the row** (ruled: the skill must still act). Wiring, checked before building
+  (ruled): `UCataclysmAilments::RollOnLandedBlow` runs for every landed blow that is not damage over time, the
+  caster's, an ally's and a minion's alike; a minion with damage of its own rolls its chances in `ACataclysmMinion`
+  rather than there, so the 100% is added in that one place for such a minion and in `RollOnLandedBlow` for every other
+  striker, and no blow rolls it twice.
+- **Death Grip (DTH-WHP-P-6).** Each landed blow while Death Grip lasts knocks the enemy 1 m directly away from the
+  caster instead of dragging it (judgement: the direction). The halving is the game's shared rule for any displacement
+  within 5 seconds of the last on the same enemy, so the throw keeps it, as the drag did (ruled). An enemy stopped short
+  by a wall, a pillar, another body that blocks or ground rising too steeply takes one 100% weapon damage hit
+  (ruled: "wall or obstacle", verbatim, as Haymaker's). That hit is dealt through `ApplyHit`, so it does not count as a
+  blow and cannot throw again. The drag's other riders, its stated ailment, marks and named effects, are laid as before.
+- **Grave Muster (DTH-GS-P-6).** The use ends at once. Every living enemy within 8 m (widened by area of effect) is
+  Crippled 40% for 4 seconds, once. **Every minion of the caster's within 8 m is given the 25% increased damage for 8
+  seconds and keeps it wherever it goes. Allies that are not minions get none of it** (ruled: "minions only, literally,
+  as the ruled sentence says"). The increase is taken back after 8 seconds by a timer that holds its own list of
+  the minions and removes it through each one, so it comes off whether or not the skill or the caster is still there
+  (ending the ability clears every timer bound to it, so the timer is bound to none). **Taking the skill away does not
+  take the increase off early** (ruled by the coordinating session, 2026-12-19: "The sentence says the muster lasts 8
+  seconds, so it lasts 8 seconds"); only the 8 seconds ending, or a second call, takes it off. The figure is made more by the caster's buff-potency and aura-effect rows as the
+  standing aura's is, and a minion that refuses buffs from allies gets none. A second call takes the first call's
+  buffs back before giving its own (judgement). **Cost and cooldown unchanged** (ruled): 24 mana on use and 10 seconds,
+  and with its 8 second duration the aura reserved nothing before.
+
+**The rows reworded by ruling, each written into the pool verbatim.**
+
+| Pool ID | Sentence now |
+|---|---|
+| DTH-WHP-P-1 | While Death Grip lasts, every enemy within 4 meters of the one you hit is dragged or thrown with it, half as far |
+| DTH-WHP-P-2 | While Death Grip lasts, an enemy your blows move to within 1.5 meters of you is Pinned there until Death Grip ends |
+| DTH-WHP-P-4 | While Death Grip lasts, an enemy dragged or thrown into another enemy deals 50% weapon damage to both |
+| DTH-WHP-P-5 | While Death Grip lasts, repeat drags or throws on an enemy do not go half as far; instead each one rolls 100% Necrosis chance on it |
+| DTH-GS-P-3 | When your Grave Muster ends, every minion of yours holding its damage increase explodes |
+| DTH-GS-P-4 | Your minions holding Grave Muster's damage increase turn every enemy within 3 meters of them on themselves; Bosses are not fooled |
+
+DTH-GS-P-2 is unchanged: the one Duration drives the carried buff. **Locked out** (ruled), each Status cell saying so:
+DTH-WHP-P-3 (both it and the throw set where Death Grip's blows move what they hit), DTH-GS-P-5 and DTH-GS-P-7 (a
+one-time call has no running aura to widen or hold). DTH-GS-P-1 stays out as a repeat of batch 2's DTH-ALL-A-4. The
+proposal also named three more; the coordinating session ruled the test for them: lock only a row that cannot work
+alongside the picked row, and say why in its cell. **DTH-STF-S-2 is locked**: with DTH-STF-S-6 the use lays no grave on
+the ground, so nothing stays in one place that could follow the caster. **DTH-FST-P-1 is locked**: a mark held on the
+enemy while Fervour pays would work in code, but DTH-FST-P-3's ruled sentence says "for 6 seconds" and DTH-FST-P-1's
+says "Hemlock no longer has a duration", so both sentences cannot be true together. **DTH-SW-S-1 stays open**: it sets
+where a warrant goes when its holder dies, DTH-SW-S-2 sets how many enemies it is signed on at the cast; they set
+different things and combine, four warrants each passing to two enemies.
+
+**DTH-WHP-P-2 lost "; Bosses are not" (ruled), because it was false.** `ApplyPin` gives bosses no exemption (#1149):
+a pin is refused only by a target immune to it or at 100% crowd control resistance, and no enemy's data gives either
+(`game/Data` searched for `Immune=Pin`, `Immune=CrowdControl` and `immune_to_crowd_control`; `EnemyRarities.csv` has
+no resistance column). The ruling asked for every pin or crowd-control row in the pool that says bosses are spared;
+the sweep found that one only. The taunt rows (DTH-GS-P-4, DTH-WND-M-4, DTH-FST-M-3, DTH-XB-S-6) and the fear row
+DTH-GS-S-4 say bosses are spared and are true (`CataclysmTaunt.cpp` and `CataclysmFear.cpp` refuse a boss);
+executes are not crowd control.
+
+**Repeats: the family rule, as the coordinating session ruled it on 2026-12-19 for the delivery batches.** A delivery mechanic may recur when it
+grows from a different skill's own action on a different element; it is a repeat when a build of one element would
+meet the same effect twice; generic effects are never wanted. Cross-element twins are allowed and are listed, found by
+stat in `CataclysmPlayerClassStats.cpp`. The owner's one-row-per-skill rule of 2026-12-05 still applies, and passive
+and gear affixes are not skill-enchantment repeats.
+
+| Pick | Twin | Element or source | Verdict |
+|---|---|---|---|
+| Grave Mouth | `snare_banked_wisps_most`, Soul Snare stores wisps and lets them loose at the aim (DTH-WND-P-7) | Death, skill row | Not a repeat: a stored release at the aim against one wisp per hit at the enemy struck (ruled) |
+| Grave Mouth | `warhound_summon_chance` (a set bonus); `kill_summons_minion_where_it_fell` (passive) | Gear; passive | Not skill rows; a hit taken or a kill, not a hit dealt |
+| Death Warrant | `debuff_ties_to_nearest_metres`, Entangle | War, skill row | Cross-element twin |
+| Death Warrant | `cripple_and_weaken_spread_on_death_metres`, Deeper Hurt | Death, passive | Near-match named by ruling: a pass on death, which the warrant already has |
+| Hemlock | `aura_set_on_enemy_within_metres`, Living Pyre | Demonic, skill row | Cross-element twin |
+| Hemlock | `death_marks_held`, `deathmark_damage_taken_percent`, Two Marks and Deathmark | Death, passive | Near-match named by ruling: a mark for more damage taken, against every blow rolling Poison |
+| Death Grip | `strike_knockback_toward_aim_degrees` (Haymaker), `charge_rebounds_metres` (Bull Rush) | War, skill rows | Cross-element twins |
+| Death Grip | `knockback_throws_into_others_percent`, Molten Crush | Demonic, skill row | Cross-element twin |
+| Grave Muster | `aura_set_on_enemy_within_metres`; batch 2's `aura_stands_around_permanent_minion` | Demonic; Death | Different change: how long an aura lasts, not where it stands |
+
+**Research** (pages fetched 2026-12-19; quotes verbatim).
+
+| Pick | Source | Text | What it settles |
+|---|---|---|---|
+| Grave Mouth | Path of Exile, Summon Phantasm Support, poedb.tw/us/Summon_Phantasm_Support | "20% chance to Summon a Phantasm when Supported Skills..." | Minions released by the player's own hits are a shipped shape. Path of Exile gates it by chance; this row by a 4 second window and a total of 8, a judgement |
+| Death Warrant | Path of Exile, Vulnerability, poedb.tw/us/Vulnerability | "Curse all targets in an area, causing them to take increased physical damage." | A curse cast on an area is the genre's usual shape |
+| Hemlock | Path of Exile, Sniper's Mark, poedb.tw/us/Snipers_Mark | "Curses a single enemy, increasing the damage they take from projectiles," | A mark on one enemy that changes what hits on it do is shipped; one marked enemy at a time agrees |
+| Death Grip | Path of Exile 2, poe2db.tw/us/Knockback, 0.3.0 notes for Wind Serpent's Fury | "No longer causes shockwaves when enemies are hit into walls or larger enemies." | **Not settled.** The only wall payoff found was removed; Diablo IV's Charge and Trample pages (diablo4.wiki.fextralife.com) say nothing of walls. Keeping it is this game's judgement |
+| Grave Muster | Path of Exile, Rallying Cry, poedb.tw/us/Rallying_Cry | "Buff has 100% more Effect on your Minions" | A one-time cast that gives minions a timed buff is shipped |
+
+**Not proved.** Nobody has played it. The tests give each stat by hand rather than rolling a written row, because no
+workbook row exists yet. The Unreal suite has not run at the head with Demonic's fifth batch merged in.
+
+---
+
+## 2026-12-19 — A flicker's arrival is put behind the enemy it strikes, rather than swept toward it
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 2d4c877ef**, before development
+  d2f47ee44 (War batch 3) was merged in; that merge was not compiled here. The flicker groups: 8 of 8, 0 test saves. The
+  whole run: 7973 of 7973, 1464 test saves written and deleted, 0 left behind. One guard proof, the old sweep put back
+  in `FlickerOnce`: PROVED, failing only `FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt` with the break in and
+  passing it restored. With the sweep, the caster stopped at X 202.7 cm, in front of the enemy at 3 m, on every arrival,
+  and struck the enemies at 6 and 9 m from there: the bug as reported.
+- **Ruled a bug by the coordinating session, 2026-12-19:** each arrival of a flicker (`Mode=Flicker`: the Dagger's
+  Everywhere at Once, the Sword's Danse Macabre) must teleport to a free spot by its enemy, as the swaps and
+  `GoToTheShot` place a body with `UWorld::FindTeleportSpot`.
+- **Behind, falling back to beside: accepted by the coordinating session, 2026-12-19** ("The row says 'from behind',
+  and Shadow Step already places that way"). The arrival uses `UCataclysmMovement::PlaceBehind`, Shadow Step's move,
+  which falls back to the nearest free spot and then to beside the enemy.
+- **An enemy behind a wall is not arrived at, ruled by the coordinating session, 2026-12-19:** "do not leave this as a
+  new way through walls. Follow what the existing teleports do." An arrival that is put rather than swept would
+  otherwise carry the caster through a wall. Shadow Step's choice of target (`UCataclysmShadowImages::ShadowStepTarget`)
+  requires a clear line on the visibility channel; `GoToTheShot` checks none, but goes to a projectile, which a wall
+  stops. The flicker takes Shadow Step's check: an enemy with a wall between it and where the caster stands is passed
+  over for that arrival, and tried again on a later one. A character between is no cover, because the capsule's and the
+  mesh's collision profiles ignore that channel.
+
+### What was wrong
+
+`UCataclysmMovementSkill::FlickerOnce` moved each arrival with `UCataclysmMovement::MoveWithoutSticking`, aimed at the
+enemy's feet. That is a sweep, and a real enemy standing between the caster and the one it was going to stopped it
+short: the caster arrived behind the wrong enemy and struck the chosen one from metres away. Demonic batch 4's Unreal
+window found it. The flicker's first test (`Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`) used
+fighters with overlap-only collision, which a sweep passes through, so it could not see it.
+
+### What it does now
+
+Each arrival goes to the next enemy in the circle that is alive and that the caster can see from where it stands:
+nothing on the visibility channel between the two middles, the two bodies left out, as Shadow Step checks. It calls
+`UCataclysmMovement::PlaceBehind(Self, Next)`:
+
+1. The caster is put behind the enemy, opposite its facing, the two capsules touching (their radii and 5 cm apart), at
+   the caster's own height, without a sweep.
+2. Where that spot has no room, `FindTeleportSpot` gives the nearest free spot; with none, the caster is put beside the
+   enemy (`PlaceBeside`).
+3. It is stepped out of any other enemy's body, further behind.
+4. It is turned to face the enemy.
+
+Everything else an arrival does is unchanged: one blow at the enemy arrived at, the row's effects on it, the
+pass-through-enemies row's line hit from where the caster was to where it arrived, and the arrival noted as an instant
+relocation.
+
+### Tests
+
+- **New, `Cataclysm.FlickerArrivals.FlickerArrivesBehindEachRealEnemyInALineAndStrikesIt`.** Three real characters in
+  a line at 3, 6 and 9 m, facing the caster. Four arrivals. After each, exactly one enemy has newly lost health, and
+  the caster stands behind that enemy with their capsules touching. Three in a line and four arrivals mean at least one
+  arrival crosses another enemy's body. A wall lane in the same test: an enemy 3 m ahead in the open and one 6 m to the
+  side with a wall between, both inside the 10 m; both are gathered, all four arrivals are behind the one in the open,
+  and the one behind the wall is never struck.
+- **Changed, `Cataclysm.Skills.AFlickerArrivesAtEachEnemyInTurnAndCannotBeHit`.** Its two position checks read the
+  caster's X as the enemy's X, within 1 cm. They now read the caster as behind the enemy and touching it.
+
+**Not proved.** Nobody has played it.
+
+---
+
+## 2026-12-19 — War skill enchantments, the third delivery batch: Vanishing Trap leaves a trap beside each enemy it passed, Iron Fortress picks its ballistas up again, Battle Rage ends in one blow, Annihilator's final hit reaches what the spin struck, and Suppressing Fire's ground sweeps forward; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on f70f4863a, after development 2d4c877ef (Demonic
+  batch 5) was merged in.** Two cycles went to faults of the building session, neither in what the skills do. The
+  first build failed: moving the five stat probes below the helper they use cut the last of them short, and Iron
+  Fortress's cooldown check passed two arguments where the project's `CheckCooldown` takes three. The first narrow
+  run (`Cataclysm.WarDeliveryThree.+Cataclysm.StatExemption.`) failed 1 of 42, the Battle Rage test's own bound: a
+  test world's timer starts one clock step after it is set, so the press found 5.05 s left and dealt 126.25% x 1.15 =
+  145.19, over a bound of 144. The test now bounds the damage by the percent recorded, and still pins that percent
+  to 125 within 1.5 on its own. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Annihilator's final
+  hit reaches struck enemies within its reach, (b) Iron Fortress sets its ballistas down at full health and (c) Battle
+  Rage's blow is priced by the seconds left, each PROVED, each failing only its row's own test with the break in;
+  the whole run 7977 of 7977, 1464 test saves written and deleted, 0 left behind. Vanishing Trap and Suppressing Fire
+  have no proof, under the owner's limit of three per change.
+- **Nobody has played it.**
+- **The proposal was wrong twice, and both were corrected before any code was written.** It said Battle Rage's use
+  ends at once, so a second press could not reach it; a self buff's use runs for its duration, so a press made while
+  the rage runs does reach it. It said no ground area in this game moves; `ACataclysmGroundZone::TravelAt` moves one,
+  and the dungeon modifiers already use it (issue #1649).
+- **One of the five shapes has a shipped precedent the research found and four do not.** Diablo IV's Gravitational
+  Aspect changes the path of a lasting damage area, which is what Suppressing Fire's row does, though there it circles
+  the user rather than sweeping forward. The other four are marked "Original" in `docs/Skill_Enchantments.md` and are
+  this game's own.
+- **Iron Fortress's sentence was reworded** so that it keeps the owner's rule that traps never move (V5g).
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19".
+
+**What this is.** The third batch of War skill enchantments that change how a skill is delivered, under the owner's
+instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic") and
+2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for War skills with no built enchantment, checked against every built row and against every stat name for a
+repeat in the same element; the coordinating session accepted all five on 2026-12-19 and ruled the points marked
+"ruled" below. The tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's
+weapon, element and slot.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-DAG-M-6 | Your Vanishing Trap leaves a blade trap beside every enemy you passed, up to 4, not only at your start | `movement_traps_beside_passed_enemies` | 4 | `Item.Weapon.Dagger, Element.War, Slot.Movement` | 1 |
+| WAR-SPR-U-6 | Pressing Iron Fortress again while it stands picks up its ballistas and sets them down where you stand, at full health; its traps stay where they are | `deployable_press_again_recalls` | 1 | `Item.Weapon.Spear, Element.War, Slot.Ultimate` | 2 |
+| WAR-AXE-P-6 | Battle Rage can be used again while it runs: doing so ends it with one axe blow on the nearest enemy within 4 metres, dealing 25% weapon damage for each second the rage had left | `buff_press_again_blow_percent_per_second` | 25 | `Item.Weapon.Axe, Element.War, Slot.Support` | 2 |
+| WAR-GAX-U-5 | Your Annihilator's final hit lands on every enemy the spin struck, wherever it is within 10 metres, not only those still beside you | `strike_final_hit_reaches_struck_metres` | 10 | `Item.Weapon.Greataxe, Element.War, Slot.Ultimate` | 3 |
+| WAR-XB-P-4 | Your Suppressing Fire sweeps forward 8 metres over its 4 seconds | `ground_sweeps_forward_metres` | 8 | `Item.Weapon.Crossbow, Element.War, Slot.Support` | 3 |
+
+Every new stat adds when two rows give it, and `deployable_press_again_recalls` is a yes when above nought. None sets
+a field that holds a single value.
+
+**How a second press reaches a skill.** `UCataclysmAbilitySystemComponent::ProcessAbilityInput` sends a press of a
+skill whose use is still running to that skill's `InputPressed`, which is free and starts no cooldown (the ruling of
+2026-12-14), and treats a press of a skill not running as a use, which the cooldown can refuse. Iron Fortress and
+Battle Rage therefore keep their use running while there is something for a second press to act on, and count as a
+second press only a press made after the key came up, so the frame of the press that used the skill is not one.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-19; "judgement" means the building session chose it.
+
+- **Traps beside the enemies passed (WAR-DAG-M-6).** Where the trap at the start is left, a blade trap is also left
+  where each enemy within 1.5 metres of the line from start to arrival stands, nearest the start first, up to the
+  row's count; the line and the 1.5 metres are the ones the start trap already asks about. Each trap is its own and
+  strikes the enemy that sets it off: **traps that enemies set off one at a time each strike, with no record shared
+  between them** (ruled: the condition proposed for a shared record was withdrawn, keeping the trap ruling of
+  2026-12-05).
+- **Iron Fortress picked up again (WAR-SPR-U-6).** The sentence was "folds up everything it placed and sets it down
+  where you stand, at full health". Everything it places includes three spike traps, and the owner's rule is that
+  traps never move (V5g), so it was reworded to the sentence in the table (ruled). While a ballista stands and the
+  cooldown runs, the use stays running. A second press sets each ballista still standing down on a 1.5 metre ring round
+  the caster, the ring every gadget move is laid on, and restores its health to full; with Bolted Together held, what
+  it sets down bolts as after any gadget move. **Nothing destroyed is replaced, the traps stay where they are, and the
+  cooldown is not touched** (ruled). Once no ballista stands or the cooldown is ready, the use ends, and the next press
+  is an ordinary use. Phalanx Stance's WAR-SPR-P-3 ("pulls every gadget you have within 20 meters to your side") is not
+  built: it is a War repeat of this row (ruled).
+- **Battle Rage cashed in (WAR-AXE-P-6).** A second press while the rage runs strikes the nearest living enemy within
+  4 metres for 25% weapon damage for each second the rage had left, read before the blow, under the rage's own
+  increases as every blow it covers is, and ends the rage; the cooldown is not touched. **With no enemy within
+  4 metres the press does nothing and the rage goes on** (ruled). Combat Stance's WAR-SW-P-7 ("ends it with a lunge
+  ... for each hit you blocked") is not built: it is a War repeat of this row (ruled).
+- **Annihilator's final hit (WAR-GAX-U-5).** Each swing before the final hit records what it landed on. The final hit
+  strikes what is within its own radius, as before, and besides that each recorded enemy still alive within 10 metres
+  of the caster: **the union, once each** (ruled). An enemy beside the caster is struck by it once, not twice.
+- **Suppressing Fire's ground (WAR-XB-P-4).** The ground the volley leaves travels away from the caster, straight on
+  along the line from the caster to where it landed, at the row's metres divided by the ground's life, 200 cm a second
+  for 8 metres over 4 seconds. It is moved as the dungeon modifiers move ground (`TravelAt`), and **passes through
+  walls as that ground does** (ruled). Judgement: when the caster stands on the landing point, the caster's facing is
+  the direction.
+
+**The research.** Diablo IV's Gravitational Aspect, read on `diablo4.wiki.fextralife.com/Gravitational+Aspect` on
+2026-12-19: "Ball Lightning orbits around you" (a Sorceress aspect; the page says it is no longer available since the
+Lord of Hatred expansion). It is a shipped item that changes the path a lasting damage area takes. It settles that the
+shape exists in the genre and nothing about direction, distance or speed: the sweep forward and its 8 metres are the
+pool's sentence. No shipped precedent was looked for again for the other four rows, which the pool marks "Original":
+a trap per enemy passed, a recall of placed machines on a second press, a buff ended into a blow priced by its time
+left, and a final hit that reaches what a spin struck are this game's own, and their figures are the pool's.
+
+**The tests,** in `CataclysmWarDeliveryThreeTests.cpp` under `Cataclysm.WarDeliveryThree.`, one per row, each with a
+control lane that has no row, all passing in the window:
+
+- Vanishing Trap: three enemies on the line and one 4 metres off it give a trap beside each of the three, in order,
+  none beside the fourth, and each enemy beside a trap is struck; five on the line give four traps.
+- Iron Fortress: after a press, both ballistas stand 1.5 metres from the caster at full health, the spike traps have
+  not moved, the same five things stand and the cooldown left is unchanged; with one ballista destroyed first, four
+  things stand; without the row, or with a press while the key is still down, nothing moves.
+- Battle Rage: three seconds into an eight second rage, a press strikes the enemy at 3 metres for 125% and not the one
+  at 6 metres, ends the rage and leaves the cooldown; with no enemy within 4 metres the rage goes on.
+- Annihilator: an enemy struck and then moved 8 metres away takes the final hit; one moved 12 metres away does not;
+  one beside the caster takes it once.
+- Suppressing Fire: two seconds on, the ground's centre is 4 metres past where it landed, and an enemy 7 metres past
+  is struck.
+
+The five stats are in the four lists every stat is registered in: `StatsWithNoAttribute`, the stat exemption probes,
+`CODE_BUILT_STATS` and the stat lookup inventory.
+
+---
+
+## 2026-12-19 — Demonic skill enchantments, the fifth delivery batch: Break the World opens three bowls in a line, Blood Pyre erupts again instead of leaving a pyre, Foul Wake leaves a decoy that enemies attack, Backswing cuts melee attackers while held, and Martyr's Ember's spend also strikes the nearest other enemy; built in code, with their workbook rows
+
+### SAID FIRST
+
+- **Compiled and run in Unreal on `92be83ce3`**: batch 5's 32 tests pass, the three guard proofs below each failed
+  exactly their predicted test, and the whole run was 7967 of 7967. The figures are at the end of this entry.
+- **A rule for every delivery, ruled by the coordinating session on 2026-12-19: repeats in time are not copies in
+  space.** A delivery that strikes again at the SAME place on a timer is a frequency effect: each strike hits whatever
+  is there, as persistent ground does (Blood Pyre's eruptions). Copies at DIFFERENT places in one use are instances: an
+  enemy is struck once per use unless the skill can shotgun (Break the World's three bowls, even one after another).
+  This states in words what Artillery Barrage's second burst (WAR-XB-U-3) already does in code: it strikes every enemy
+  then within its radius, an enemy the first burst struck included.
+- **Blood Pyre's heal to its owner goes with its pyre.** The pyre healed its owner (`OwnGroundRegenPercent=200`); the
+  sentence says the skill leaves no pyre, so there is no heal. Accepted by the coordinating session, 2026-12-19.
+- **Foul Wake's decoy reserves Fervour, as a seventh kind in the design document's table.** Ruled by the coordinating
+  session, 2026-12-19: the owner's rule of 2026-11-20 is that every minion, gadget and trap reserves Fervour, and a
+  stated exception is still one players would have to learn. If Fervour is short, the blink still happens and no decoy
+  is left, as any summon refused for Fervour: the escape is never refused. **The 5 it reserves is a judgement**, the
+  skill trap's and the Effigy's figure, for a decoy that stands 3 seconds; the coordinating session accepted it.
+- **Backswing's cut stays beside retaliation.** Ruled by the coordinating session, 2026-12-19: the generic retaliation
+  stat is a gear and passive affix, not a skill enchantment, and Backswing's cut grows from its own hold, as a share of
+  the damage it has gathered. A Demonic build meets at most one "hit back when struck" skill enchantment: Martyr's
+  Ember's retaliation row (DEM-FST-P-6) was swapped for its chain row for that reason.
+- **Three shapes have no close shipped precedent**: bowls opening one after another along a line, repeated eruptions
+  at one spot, and a store's spend that also strikes the nearest other enemy. Table below.
+
+**What this is.** The fifth batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 and
+2026-12-18. Each is for a Demonic skill with no enchantment built. Proposed by the building session and accepted by the
+coordinating session on 2026-12-19, under its family ruling of that day, for the owner to review: a delivery shape may recur when it grows from a
+different skill's own action on a different element, and is a repeat when a build of the same element would meet it
+twice. Kept although a built row of another element has the same shape: Break the World's bowls (War's Thrown Axe lands 3 times, WAR-AXE-S-4),
+Blood Pyre's eruptions (War's Artillery Barrage bursts twice, WAR-XB-U-3), Foul Wake's decoy (Death's Effigy, Shallow
+Graves and Barrow Guard, and War's Warcry and its cone row, taunt), Martyr's Ember's echo (War's Entangle and Bladestorm
+reach the nearest other). Set aside as Demonic repeats: Backswing's timed full circle (DEM-GS-H-4; The Whole Weight and
+Quench strike full circles), Vesselstep bringing the army (DEM-STF-M-4; Quarry), Slipstream's after-image (DEM-DAG-P-1;
+Echo).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; written into the workbook by
+`tools/apply_code_built_rows_batch8_2026_12_19.py`.
+
+| Pool ID | Sentence, verbatim | Stat | Value |
+|---|---|---|---|
+| DEM-HAM-U-4 | Break the World opens three 6 meter bowls one after another in a line ahead of you | `slam_opens_bowls_in_a_line` | 3 |
+| DEM-FST-S-5 | Blood Pyre leaves no pyre: its impact erupts 3 more times, once a second, for 50% of the impact damage each | `impact_erupts_again_percent` | 50 |
+| DEM-WND-M-1 | Foul Wake leaves a burning after-image at your start that every enemy within 8 meters attacks for 3 seconds, then it bursts for 80% weapon damage | `blink_leaves_a_decoy_seconds` | 3 |
+| DEM-GS-H-5 | While you hold Backswing, each enemy that strikes you in melee is cut at once for 30% of the damage gathered so far, and the hold goes on | `hold_cuts_melee_attackers_percent` | 30 |
+| DEM-FST-P-3 | Each hit that spends Martyr's Ember's store also strikes the nearest other enemy within 4 meters for the same amount | `store_spend_strikes_nearest_other_metres` | 4 |
+
+**What each row does.** "Ruled" means the coordinating session ruled it on 2026-12-19; "judgement" means the building
+session chose it.
+
+- **Three bowls (DEM-HAM-U-4).** As the slam connects, a 6 metre pit opens 6 metres ahead, then one 18 metres ahead 0.5
+  seconds later and one 30 metres ahead 0.5 seconds after that; each strikes with the skill's full blow every enemy in
+  it. Ruled: once per enemy per use unless the skill can shotgun, so an enemy in two bowls is struck by the first; and
+  the three bowls of one use count as one area for `only_one_persistent_area`, so all three stay. Judgements: the
+  spacing (the bowls touch), the 0.5 seconds (the pit's own sweep), full damage each; the centres are not scaled by
+  area of effect, the radius is.
+- **Eruptions instead of a pyre (DEM-FST-S-5).** The impact leaves no ground. 1, 2 and 3 seconds after it, the impact
+  point erupts for 50% of the skill's own percent on every enemy then within its radius, laying the skill's named
+  effects. Ruled: each eruption strikes whatever is there. With several shots, each point erupts for itself, and an
+  enemy is struck by one shot's eruptions only unless the skill can shotgun (copies in space). Health is paid once.
+- **A decoy at the start (DEM-WND-M-1).** As the user blinks away, a burning decoy is left where they stood. For 3 seconds
+  it taunts every enemy within 8 metres once a second (`BeginTaunting`, which already refuses bosses and enemies
+  immune to taunt), then bursts for 80% weapon damage on every enemy within the skill's 3.5 metres times the area
+  multiplier, and is gone. Ruled: it bursts when killed early; the burst radius; it reserves Fervour, released when it
+  bursts or dies. Judgements: 300 health, not raised by level. **Its own minion type, `FoulWakeDecoy`**, ruled by the
+  coordinating session on 2026-12-19, because anything the player or a log names must say what it is: it was first
+  made from the Effigy's row with the gadget tags taken off in code, and so was named an Effigy. Its row
+  (`tools/apply_foul_wake_decoy_type_2026_12_19.py`) is the Effigy's but for its name, nothing per level, and its tags,
+  `Type.Minion, Minion.Machine` with no `Type.Deployable` or `Type.Gadget`, so no count of the player's devices sees
+  it.
+- **The 2026-09-25 rule on Machines is amended, not excepted.** Ruled by the coordinating session on 2026-12-19, verbatim:
+  "a Machine is a minion with no body of flesh: every placed device (Type.Deployable) and every decoy a skill leaves
+  (FoulWakeDecoy today)". The rule had been "a Machine exactly when Type.Deployable". The decoy is a Machine because
+  the game keeps machines out of six things that would otherwise reach it: own-minion detonations
+  (`CataclysmDetonation.cpp` and the skill template's detonation of the caster's minions), remains on death
+  (`CataclysmRemains.cpp`), commanded strikes (`CataclysmCommand.cpp`), A Second Self's choice of followers, the Horde
+  Ascendant's copies, and rows that count other minions near a minion. So a burning after-image is not detonated, leaves
+  no remains and takes no commands, as with every non-living minion; what differs is in data, not in play. It is not
+  `Type.Deployable` because it is not placed, and so no device count sees it. `test_a_machine_minion_is_a_deployable.py`
+  and `test_minion_stat_blocks.py` name the decoys a skill leaves, and a test checks each is still needed.
+- **Melee attackers cut while holding (DEM-GS-H-5).** While Backswing is held, each blow that reaches the user in melee
+  from a living enemy is answered at once with one hit on that enemy of 30% of the damage the hold has gathered so far,
+  and the hold goes on. Ranged blows and damage over time are not answered; a blow a cut provokes is not cut again.
+  Judgement: an enemy is cut every time it strikes, since each cut answers a different blow.
+- **The spend's echo (DEM-FST-P-3).** Each time Martyr's Ember spends its store on a hit, the nearest other living enemy
+  within 4 metres of the struck one takes the same amount. Ruled: the echo skips any enemy already struck in that use,
+  directly or by an earlier echo, unless the skill can shotgun; with none left, there is no echo. The echo never spends
+  the store. Judgements: the 4 metres are measured from the struck enemy; "use" is the spending skill's use.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through a research agent. Diablo 4, Last Epoch, Grim
+Dawn and Torchlight Infinite were not read.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| Bowls in a line (Break the World) | `poedb.tw/us/Tectonic_Slam` | "unleashing a fiery fissure in front of you, dealing area damage and randomly releasing a number of smaller fissures branching off from it." |
+| Repeated strikes from one cast (Blood Pyre) | `us.diablo3.blizzard.com/en-us/class/wizard/active/meteor` | Meteor Shower: "Unleash a volley of 7 small Meteors that each strike for 277% weapon damage as Fire." A volley, not one spot again |
+| A decoy that explodes (Foul Wake) | `us.diablo3.blizzard.com/en-us/class/wizard/active/mirror-image` | Mocking Demise: "When a Mirror Image is destroyed, it explodes, dealing 309% weapon damage as Arcane" |
+| Decoys from a blink (Foul Wake) | `us.diablo3.blizzard.com/en-us/class/wizard/active/teleport` | Fracture: "Summon 2 decoys for 6 seconds after teleporting." |
+| Stored damage returned (Backswing) | `poedb.tw/us/Molten_Shell` | "the skill deals reflected damage to enemies around you based on the total damage that was taken from the buff." |
+| Attackers struck back (Backswing) | `us.diablo3.blizzard.com/en-us/class/monk/active/mantra-of-retribution` | "...deal 101% of your weapon damage as Holy to attackers when blocking, dodging or getting hit." |
+| A hit that reaches another enemy (Martyr's Ember) | `poedb.tw/us/Chain_Support` | "causes any projectile created by the linked skill to chain when they hit an enemy." No store |
+
+**What the research settles and what it does not.** A decoy that enemies attack and that explodes, decoys left by a
+blink, and attackers struck back are in shipped games. Bowls opening in sequence along a line, a cast that strikes the
+same spot again each second instead of leaving ground, a hold that answers each melee blow from what it has gathered,
+and a stored-damage spend that also reaches the nearest other enemy are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB5.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | The bowls' once-per-use test lets every enemy through: `bShotguns` becomes `true` | `AnEnemyInTwoBowlsIsStruckOnce` |
+| P2 | Backswing answers blows that are not melee: `!bWasMelee` becomes `false` | `ARangedBlowOrADamageOverTimeTickWhileHoldingCutsNothing` |
+| P3 | Martyr's echo ignores the use's struck enemies: `!bShotguns` becomes `false` | `OneWideHitOnTwoEnemiesEchoesOntoNeither` |
+
+**What the window measured**, on `92be83ce3` at `C:/de5`, under the coordinating session's lock grant:
+
+| Step | Printed |
+|---|---|
+| The three DataTable assets, `run_editor_python.py generate_datatable_assets.py` | exactly `DT_EnchantmentEffects`, `DT_EnchantmentsPositive` and `DT_MinionTypes` changed; `test_datatable_assets_are_current.py` 18 passed |
+| `Cataclysm.DemonicDeliveryB5.` | 32 performed, 32 succeeded, 0 failed |
+| `Cataclysm.StatExemption.`, `Cataclysm.LearnedEnchantments.`, `Cataclysm.KindReserves.` | 37/37, 12/12 (the 509 included), 14/14 |
+| `Cataclysm.SkillEnchantmentRoll.` | 11/12 with the one registered failure, then 12/12 after the seven moved pairs were re-recorded **from the run, not predicted** |
+| P1, P2, P3 | each PROVED with only its predicted test failing, restored 32/32. P2 took two attempts: the first restored run's log ended before its 32nd test finished, with no count and no crash report |
+| Whole run | 7967 performed, 7967 succeeded, 0 failed; test saves 1464 written and deleted, 0 left behind |
+| Whole Python suite, on `92be83ce3` | 12865 passed, 12 skipped; JUnit 12877 tests, 0 failures, 0 errors, 12 skipped |
+
+The first window stopped on two Backswing tests: the test's user, a spawned character with an AI controller and 100
+attack damage, attacked the enemy behind it while the clock ran. `UserAt` now detaches the user's controller, and the
+answering test checks the striker loses exactly the answer.
+
+---
+
+## 2026-12-19 — War and Death skill enchantments, the second delivery batch: Savage Leap leaps on from enemy to enemy, Grapple pulls the enemy to you, Cavalry Charge carries three, Pall of Ending stands around a permanent minion, and Bone Choir's mages are joined by a crippling line; built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on 15df3d6e1, before development 7768955f5 (Pale
+  Vault) was merged in; the merge touched no file this entry's code reads except the four stat lists, and was not
+  compiled again.** The first narrow run (`Cataclysm.WarDeathDeliveryTwo.+Cataclysm.StatExemption.`) failed 2 of 42,
+  both faults of the tests: the user body's own brain struck enemy A while the clock ran, and Grapple's test assumed a
+  clear path where an enemy stood between (the pull stops at that body, now ruled). The tests now stop the user's
+  brain and give Grapple a lane of each. Then: the narrow run 42 of 42, 0 test saves; guard proofs (a) Savage Leap
+  leaps only to an enemy no slam struck, (b) Pall of Ending chooses a permanent minion and (c) Bone Choir's line
+  Cripples, each PROVED, each failing only the row's own test with the break in; the whole run 7936 of 7936, 1464 test
+  saves written and deleted, 0 left behind. Grapple and Cavalry Charge have no proof, under the owner's limit of three
+  per change; Cavalry Charge has no code to break.
+- **Nobody has played it.**
+- **Two of the five shapes have a shipped precedent the research found and three do not.** Pulling an enemy to you and
+  a line between a caster's summoned things that harms enemies touching it are in Diablo III. A leap that goes on to
+  more enemies, a charge that carries several enemies, and an aura that stands around a minion were found in no page
+  read, and are this game's own. One page could not be read: Last Epoch's Dread Shade guide (Maxroll 404, Icy Veins
+  403).
+- **Cavalry Charge's row needs no code.** The existing `shape_max_targets` already raises a movement skill's target
+  count (#3098), and the test shows a flat 2 makes the charge strike three enemies and carry all three.
+- **Code only.** No workbook row gives any of these stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-19", or "DATA ONLY" for Cavalry Charge.
+
+**What this is.** The second batch of War and Death skill enchantments that change how a skill is delivered, under the
+owner's instructions of 2026-12-13 ("have the child sessions focus on the skill enchantments for war/death/demonic")
+and 2026-12-18 ("the next big chunk is still the skill enchantments"). The building session proposed five rows from the
+pool for skills with no built enchantment, checked against every built row for a repeat in the same element; the
+coordinating session accepted all five on 2026-12-19 and ruled the points marked "ruled" below. The tests give each row
+by hand as a Flat Enchantment modifier whose required tags are the skill's own.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-GAX-M-1 | After landing, your Savage Leap leaps again to the nearest enemy within 8 metres, up to 2 more times, each slam dealing 30% less damage | `movement_leap_chain_reach_metres` and `movement_leap_chain_leaps` | 8 and 2 | `Item.Weapon.Greataxe, Element.War, Slot.Movement` | 1 |
+| WAR-XB-M-1 | Aimed at an enemy, your Grapple pulls the enemy to you instead, and the trip mine is left where it stood | `movement_hauls_the_enemy_in` (Reel's, DEM-WHP-M-1) | 1 | `Item.Weapon.Crossbow, Element.War, Slot.Movement` | 3 |
+| WAR-SPR-M-3 | Your Cavalry Charge impales up to 3 enemies and carries them all | `shape_max_targets` | 2 | `Item.Weapon.Spear, Element.War, Slot.Movement` | 2 |
+| DTH-ALL-A-4 | Your Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider | `aura_stands_around_permanent_minion`, and `area_of_effect` increased on the same row | 1, and 30-50 | `Element.Death, Slot.Aura` (every weapon's aura, so no weapon tag) | 2 |
+| DTH-STF-U-4 | Your Bone Choir calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy crossing it 40% for 2 seconds | `summon_joined_by_a_line_cripple_percent` | 40 | `Item.Weapon.Staff, Element.Death, Slot.Ultimate` | 2 |
+
+Cavalry Charge states `MaxTargets=1`, so a flat 2 gives the sentence's 3. Every new stat adds when two rows give it, and
+`aura_stands_around_permanent_minion` is a yes when above nought. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-19; "judgement" means the building session chose it.
+
+- **A leap that leaps on (WAR-GAX-M-1).** After the landing's slam, the leap goes on to the nearest living enemy within
+  the row's metres of where the caster stands that no slam of the use has struck (ruled), lands beside it, and slams the
+  skill's own radius there; it stops after the row's number of leaps or when no such enemy is in reach, and with none in
+  reach the landing stands as it does without the row (ruled). Each later slam is 70% of the first slam's figure, not
+  compounding (ruled). A slam leaves out what an earlier slam of the use struck unless the skill holds `can_shotgun`.
+  **A leap never goes to the enemy just slammed, which the caster stands at** (overruled 2026-12-19: "leaps again"
+  is a leap). The building session first read the ruling literally, so that with `can_shotgun` each leap went to the
+  nearest enemy at all, usually the one just slammed, and one enemy took 100% + 70% + 70%; the coordinating session
+  overruled that. So with `can_shotgun` an enemy an earlier slam struck may be leapt to again, A, B, A, and the one
+  just slammed may not, A, A; without it, only an enemy no slam has struck, as ruled. The one just slammed is the enemy
+  last leapt to, or after the landing the enemy the landing's slam struck nearest the caster. Judgement: a later slam repeats the slam's blow and what it lays (its Bleed, its stagger, its named effects) and not
+  the landing's ground, zones or detonations. Judgement: 0.3 seconds between leaps, shortened by attack speed. While it
+  chains, the caster cannot use another skill, as with Veilstep's chain.
+- **A grapple that pulls (WAR-XB-M-1).** Ruled: reuse Reel's haul rather than write a second one. Aimed at an enemy,
+  the caster stays where they are, the line to the aimed enemy is struck as a charge strikes, and that enemy alone is
+  pulled to the caster; Grapple has no `Drag`, so enemies between are struck and stay. **The pull stops at a body in
+  its way, as every pull does (`CataclysmDisplace`), so with an enemy between, the aimed enemy is pulled up to that
+  enemy and not to the caster's feet** (ruled 2026-12-19: an exception would be one players must discover; the first
+  run showed it: pulled 402 cm, stopping 98 cm from the enemy between). The trip mine is left where the aimed enemy stood before the
+  pull.
+- **A charge that carries three (WAR-SPR-M-3).** Data only, as above. The charge stops at the first body it meets as it
+  does now, and the row's own `Drag` brings every enemy it struck to where it stopped. The coordinating session ruled
+  that Headlong Charge's WAR-AXE-M-1 ("carries the first enemy it hits to the end of the charge") is not built: it is a
+  War repeat of this row.
+- **An aura around a minion (DTH-ALL-A-4).** The ring is centred on the caster's nearest living permanent minion
+  (`UCataclysmNecromancerArmy::IsPermanentMinion`, which counts a taken creature too) for everything it does: the enemies it weakens, the allies it helps,
+  the immunities it shares and the deaths it counts. With no permanent minion it stands around the caster; when its
+  minion dies it moves to the next nearest, or to the caster if there is none (ruled). Judgement: while it has no host
+  it looks for one at every pulse, so a minion raised later takes the ring; while its host lives it does not move to a
+  nearer one. Judgement: the caster carries the aura's More damage only while standing inside the ring. "30%-50% wider"
+  is the row's `area_of_effect` line, which already works. The coordinating session ruled that Grave Muster's
+  DTH-GS-P-1 ("spreads 4 meters around each of your minions") is not built: it is a Death repeat of this row.
+- **Mages joined by a line (DTH-STF-U-4).** The first mage rises at the caster's feet and the rest where the caster
+  aimed; each place has the summon's burst (ruled), and the two bursts are copies in one use, so each enemy is struck
+  once unless the skill holds `can_shotgun` (ruled). Only the first two are placed by the row; a third and later rise
+  where they would without it, which is the aimed point (ruled). Every mage the press raises is joined to the next in
+  the order they rose, one line between each pair (ruled), including what Teeming Grave, Bone Lord or Rise Together add,
+  **except that two which rose at one point are joined by no line, since a line of no length catches nothing** (ruled
+  2026-12-19). A line is the
+  Whip's tether between two minions (`ACataclysmTether::Join`), and at each check, four a second, it Cripples every
+  enemy on it 40% for 2 seconds (ruled: each crossing Cripples), so an enemy that stays on the line stays Crippled. It
+  does not drag and does not burn. **Judgement: 1.5 metres either side of the line**, the width of the charge lines.
+  The line lasts while both mages live; when one dies its lines go and the ends are not rejoined (judgement). So with
+  three mages, two of them at the aimed point, one line joins the mage at the feet to the second, and the third has
+  none.
+
+**Grave Mouth and the generic follow row.** The coordinating session asked whether "Your persistent AOE zones follow
+you as you move" (`zone_follows_owner_percent`) reaches Grave Mouth (DTH-STF-S-2). **It does not, for two reasons**:
+the row requires `Type.AOE.Persistent`, which Grave Mouth's tags do not carry; and the grave is a point the summon
+skill keeps (`UCataclysmSummonSkill::RiftLocation`), not a ground zone, and `ACataclysmGroundZone::FollowItsOwnerAt` is
+the only thing the stat moves. No change in this batch.
+
+**What the genre does with these shapes.** Fetched 2026-12-19 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A line between summoned things that harms enemies on it (Bone Choir) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry`, rune Chain of Torment | "Create a chain between you and the Sentry and between each Sentry"; enemies touching it take damage each second |
+| Pulling an enemy to you (Grapple) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear`, rune Harpoon | "drag all enemies hit back to you" |
+| A hook the other way (Grapple) | `poedb.tw/us/Chain_Hook` | "pulling you to the enemy hit dealing damage in an area behind them" |
+| Moving to an enemy and striking it (Savage Leap) | `poedb.tw/us/Flicker_Strike` | One teleport a use; "If no specific monster is targeted, one is picked at random." |
+| A leap (Savage Leap) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/leap` | No rune repeats or chains the leap |
+| A charge (Cavalry Charge) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/furious-charge`; `poedb.tw/us/Shield_Charge` | Both knock or push enemies away; neither carries them |
+| An aura placed on a minion (Pall of Ending) | Last Epoch Dread Shade: `maxroll.gg` 404, `icy-veins.com` 403 | Not read |
+
+**What the research settles and what it does not.** Pulling an enemy to you and a harmful line between a caster's
+summoned things are shipped (Diablo III); a Cripple on the line rather than damage, and joining in the order the mages
+rose, are this game's own. Moving to an enemy and striking is shipped as one move a use; leaping on several times with
+a falling share was found in no page read. No charge read carries enemies. Whether a shipped aura can stand on a minion
+was not settled, because the page that would answer it could not be read.
+
+---
+
+## 2026-12-19 — Touch Off's bursts are its hits: the 8 m area chooses the burning enemies and strikes nothing, each burst deals the skill's 150% to what is within 3 m of a consumed enemy and sets it alight, and an enemy takes one burst a use unless the skill can shotgun
+
+### SAID FIRST
+
+- **The Unreal window ran at `74be064a6`, before the branch's catch-up merge.** Every registered figure was met; the
+  table at the end of this entry gives each. Nobody has played it.
+- **This changes Touch Off with Ashen Edge in today's game: its fire reached 7 m from a consumed enemy and now reaches
+  4 m.** Ruled by the coordinating session on 2026-12-19; the paragraph on Ashen Edge below quotes the sentence.
+- **The price does not move.** No cell of `game/Data/WeaponSkills.csv` changes.
+
+**What was wrong.** Touch Off's sentence (`Demonic_Sword_Special`): "Touch off every burning enemy within 8 meters at
+once. Each one's fire is consumed for a burst of damage in a 3 meter radius around them, and those bursts set alight
+anything they catch." Until this change the skill struck everything in its 8 m ring at 150%, burning or not, and its
+3 m was a spread of fire around each consumed enemy that dealt no damage. The bursts of damage did not exist.
+
+**Ruled by the coordinating session on 2026-12-19: the literal design.** The building session recommended a split
+(the ring at a share, the bursts at the rest); the coordinating session ruled against it:
+
+- The 8 m area chooses which burning enemies are touched off and deals nothing itself.
+- The bursts are the skill's hits, at its full figure (the Special slot's 150%), each centred on a consumed enemy, with
+  a 3 m radius widened by area of effect. The consumed enemy is inside its own burst (the building session's judgement,
+  accepted).
+- An enemy is struck by at most one burst a use, wherever several reach it, unless the skill can shotgun
+  (`can_shotgun`), when it takes every burst that reaches it. This is the multi-instance rule.
+- Because the bursts are the skill's hits, they carry what any hit of the skill carries: on-hit effects and riders. The
+  row's `Burn=1` is what "set alight anything they catch" is, so a burst sets alight what it strikes.
+
+**The price: 375, unchanged (ruled).** The cost method's value of one use is 150 x `area_factor(8 m, 360)` = 375, which
+gives the row's 19 mana and 1.9 s. The bursts are priced at the 8 m area's population, because with one burst an enemy
+a use they strike each enemy in and around the area at most once. `tools/tests/test_touch_off_bursts_are_its_hits.py`
+holds the 375.
+
+**Ashen Edge: 4 m, not 7 m (ruled by the coordinating session, 2026-12-19).** Its sentence: "While it lasts,
+consuming the burn from an enemy also sets alight everything within 4 meters of them, so the fire you spend is never
+wholly lost." It describes a circle of its own around the consumed enemy, for every skill that consumes, and names fire
+and no damage. So it is a separate 4 m circle of fire and does not widen Touch Off's 3 m burst. Before this change the
+two radii were added, so Touch Off with Ashen Edge set alight everything within 7 m of a consumed enemy; that sum was a
+choice made with issue #1143 and never ruled. With both held now, the burst strikes and sets alight within 3 m and
+Ashen Edge sets alight within 4 m. The consumed enemy is not set alight again by Ashen Edge's circle. It IS set alight
+again by its own burst, which follows from two rulings above (it is inside its own burst, and a burst carries the
+skill's `Burn=1`): a Touch Off spends each fire for a burst and leaves a fresh burn behind.
+
+**Judgements of the building session, accepted by the coordinating session on 2026-12-19.**
+
+- **Melee reach** (Grim Reach's +3 m and the like) widens the 8 m area that chooses, as it widened the ring before, and
+  not the 3 m bursts, which are areas around enemies rather than the reach of the swing.
+- **The share on allies and the wearer of a deployable** are found inside the bursts, where the hits are.
+- **The uses counted** (`attack_use`, `skill_use`, `melee_attack_use`) are raised once per paid use when the skill is
+  committed, so a use counts once however many bursts it makes. A kill by a burst is a kill by the skill, so Follow
+  Through repeats the skill on it.
+
+**Research.** Path of Exile 2's Flame Pillar support (read at https://poe2db.tw/us/Flame_Pillar on 2026-12-19): a
+supported skill consumes Ignite on the enemies it hits and makes a pillar of flame of 1.5 m radius there, which deals
+fire damage in an area. That settles the shape of consuming a fire for a burst of area damage around the consumed
+enemy. It does not settle whether the choosing area should also strike, since Flame Pillar's skill hits first and Touch
+Off's sentence names only the bursts; that is this game's sentence, read literally. Last Epoch's Scorching Tide was
+named in a search and its page could not be read (403 and 402 responses), so it is not cited.
+
+**Where it is built.** `UCataclysmSkillTemplate::BurstsAreItsHits` (a skill that consumes burn and states a
+`ConsumeRadius` of its own; Touch Off alone), `EnemiesTheBurstReaches` (the circle around one consumed enemy; the session
+building Touch Off's cone row, DEM-SW-S-6, adds its cone inside it later) and `EnemiesTheBurstsStrike` (the one-burst-a-use rule), used by
+`UCataclysmStrikeSkill::SwingOnce`. `IgniteAroundConsumed` reads the held buff's radius alone.
+
+**Tests.** `Cataclysm.TouchOffBursts.` (three, on Touch Off's row read from `DT_WeaponSkills`), and
+`Cataclysm.Skills.ConsumingAFireSpreadsItToEnemiesStandingNearby`, moved to the bursts: it asserted that its hand-built
+strike's 3 m dealt no damage, and now asserts that the burst strikes the enemy 2 m from the burning one and sets it
+alight, and that an enemy inside the skill's own 5 m and outside every burst takes nothing.
+
+**The window, at `74be064a6` (2026-12-19), every figure registered before it ran.**
+
+| Step | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.TouchOffBursts.` | `Tests: 3 tests performed, 3 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| The lanes | A burning enemy 6.5 m out lost 150 in 1 blow and is alight again; one 9 m out, inside its burst, lost 150 and is alight; one inside the 8 m and outside every burst lost 0 and is not alight. Two burning enemies 2 m apart and one between them: 150 each in 1 blow (3 blows); with `can_shotgun`, 300 each in 2 (6 blows). With Ashen Edge: 1 burst blow; the enemy 3.6 m from the consumed one is alight and lost 0 in 0 blows; the one 5.5 m away is not alight. |
+| The moved test | `Tests: 1 tests performed, 1 succeeded, 0 failed` |
+| Proof C1, the one-burst rule inverted | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AnEnemyInTwoBurstsTakesOneUnlessTheSkillCanShotgun`; restored, 3 of 3 |
+| Proof C2, the swing does not deal its bursts | PROVED: with the break in, all three failed; restored, 3 of 3 |
+| Proof C3, Ashen Edge's radius added to the burst's again (7 m) | PROVED: with the break in, 3 performed, 2 succeeded, 1 failed: `AshenEdgeSetsAlight4MetresAroundAConsumedEnemyAndDoesNotWidenTheBurst`; restored, 3 of 3 |
+| Whole run | `Tests: 7932 tests performed, 7932 succeeded, 0 failed. 104 skipped part of what they check`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+**Not proved.** Nobody has played it. The Unreal suite ran at `74be064a6`, before the branch's catch-up merge of
+development; the whole run at the merged head is expected, not measured.
+
+---
+
+## 2026-12-19 — Pale Vault drives a fissure 8 m on from where it lands, the way it vaulted, built in code, with its workbook row
+
+**SAID FIRST.**
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development b21f2ea1e; the pull request has every
+  line printed.** The new test caught a fault in the first build: the line search strikes within the half-width of a
+  segment's ends as well as its sides, so an 8 m segment reached 9.5 m, and an enemy 9 m on was struck. The segment
+  now lies a half-width inside each end, ruling 7 below. Re-run, 13 of 13. Pair 2 of the seeded draws in
+  `Cataclysm.SkillEnchantmentRoll.` moved, as registered, and was recorded from the run, not predicted. The whole run,
+  after both: 7903 performed, 7903 succeeded. Guard proofs C1 (the segment's length as if the row said 16 m) and P1
+  (the script's weight 3) are each PROVED, each failing only its own tests.
+- **It is the reserve list's row, not a new one.** DTH-SPR-M-5 was approved in Death's pool and ruled on 2026-12-05 to
+  need code: `smite_line_by_hit` fires only when the landing hits something, is sized by what that hit took rather
+  than by weapon damage, and runs the way the wearer faces. It leaves the reserve list in `docs/Skill_Enchantments.md`.
+
+The sentence: "Your Pale Vault drives a fissure 8 meters on in the direction you vaulted, striking everything on it for
+100% weapon damage". Weight 2, scoped `Item.Weapon.Spear, Element.Death, Slot.Movement`, which only Pale Vault carries.
+
+| Piece | What it does |
+|---|---|
+| `movement_fissure_metres` (flat, metres, asked with the skill's tags, a sum of rows) | `UCataclysmMovementSkill::FissureCm`: nought unless the move is a leap |
+| `UCataclysmMovementSkill::StrikeTheFissure` | After the landing's own blow, beside the plough's path: every enemy within the half-width of a segment that starts a half-width on from the landing point and ends a half-width short of the row's length, so the whole reach is that length, is struck once through `HitTheLineOnce`, at `FissurePercentOfWeaponDamage` (100) |
+| `HitTheLineOnce` | Gains an optional per cent; below nought, the default, it is the skill's own as before, so Hollow Step and the plough are unchanged |
+| The workbook | One enchantment row and one effect row, by `tools/apply_pale_vault_fissure_2026_12_19.py` |
+
+**SIX JUDGEMENTS, each the building session's, each accepted by the coordinating session on 2026-12-19, AND ONE RULING,
+the seventh. The sentence does not settle them.**
+
+1. **The width: 1.5 m either side, widened by area of effect.** `PloughPathHalfWidthCm`, the width of Shockwave Leap's
+   plough path (2026-12-13), the nearest shipped line of hits a leap makes; Molten Cleave's line is also 1.5 m either
+   side. Pale Vault's own 3 m radius would strike a strip 6 m wide.
+2. **An enemy the landing struck is not struck again by the fissure, unless the skill can shotgun.** The
+   once-per-target-per-use default, as the plough keeps it (ruled 2026-12-13). The coordinating session added the
+   exception: the owner ruled that the shotgun stat (`can_shotgun`) lifts that default at every decision point, so with
+   it the fissure strikes an enemy the landing struck.
+3. **The 8 m does not grow with area of effect; the width does.** As the plough's 9 m path is the leap's range and its
+   width grows. Molten Cleave's 8 m forward line is not lengthened by area of effect either.
+4. **It fires whether or not the landing struck anything.** The sentence states no condition; that condition was the
+   reason `smite_line_by_hit` was refused.
+5. **The fissure's hits carry none of Pale Vault's riders: no Cripple.** `HitWhatThePathCrossed` lays none, as for the
+   plough and Hollow Step; the sentence names only damage.
+6. **Walls do not stop the line.** `HitTheLineOnce` searches with `FindEnemiesInLine`, which makes no wall test, as the
+   plough and Hollow Step do today. Not changed here.
+
+7. **RULED by the coordinating session on 2026-12-19, in the Unreal window: the fissure's whole reach, rounded ends
+   included, is the row's 8 m, as Molten Cleave's forward line does** (`UCataclysmStrikeSkill::LeaveStrikeGround`,
+   `LineCm = Max(0, Forward - 2 * HalfWidth)`). Area of effect widens the fissure and does not lengthen its reach. The
+   first build laid an 8 m segment, and the search's rounded ends took it to 9.5 m; the Unreal test caught an enemy 9 m
+   on being struck. A row shorter than twice the half-width is a round patch a half-width on.
+
+**AND ONE CHOICE THAT FOLLOWS FROM THE SENTENCE:** "in the direction you vaulted" is the way from where the leap began
+to where it landed, on the floor. A leap that moved under a centimetre (stopped at once by a wall) uses the way the
+character faces, the nearest thing to the way it vaulted.
+
+**Research.** The pool names Path of Exile's Earthshatter, whose fissures run outward from where the slam lands. This is
+that shape: a line from the landing point onward, in the direction of travel.
+
+**Tests.**
+- Unreal, `Cataclysm.PaleVaultFissure.` (one test, four lanes), reading Pale Vault's row from `DT_WeaponSkills`: no row,
+  nothing beyond the landing is struck; with the row, an enemy 4 m on loses two thirds of the landing's 150% blow, an
+  enemy 9 m on and one 2.5 m to the side are not struck, and an enemy inside the landing circle and on the line loses
+  one landing blow; with the shotgun stat, that enemy loses five thirds; the segment ends 6.5 m on, so the reach is 8 m;
+  called directly, the line follows the way the leap went and not the way the character faces, and the facing when it
+  moved nowhere.
+- Unreal, `Cataclysm.StatExemption.`: a probe that reads the stat on a leap, on the movement slot, and not on a charge.
+- Python, `tools/tests/test_apply_pale_vault_fissure.py`: the round trip, the refusals, the effect row written out,
+  the stat named in game code, the pool's sentence and weight, the scope reaching Pale Vault alone.
+- The pins that move with one more row: `AUTHORED_ROWS` 941 and `AUTHORED_ENCHANTMENTS` 747, `docs/README.md`, the
+  row names list. `test_apply_molten_cleave_line_across_arc.py` keeps only its tests that need no copy, as the newest
+  script's predecessor does.
+
+**Not proved.** Nobody has played it. The Unreal test gives the stat by hand rather than rolling the written row on an
+item; the written row is checked by the Python tests.
+
+---
+
+## 2026-12-18 — Every pin is refused by a target immune to a pin or with 100% crowd control resistance, and shortened by a lower resistance as a stun is, Impale, Nail Down, the Device wire and the Thicket included (amends the entries that say `ApplyPin` asks no immunity)
+
+### SAID FIRST
+
+- **Built and run on 4ca8a1567 (development 2808ed825 merged in). Nobody has played it.** The narrow run over
+  `Cataclysm.EveryPin.`, `Cataclysm.WarDeathDelivery.`, `Cataclysm.CrowdControl.`, `Cataclysm.DebuffImmune.` and
+  `Cataclysm.ForcedMovement.`: `Tests: 38 tests performed, 38 succeeded, 0 failed`. One guard proof, prefix
+  `Cataclysm.EveryPin.`, with `IsImmuneTo(Target, TEXT("Pin"))` in `ApplyPin` changed to `TEXT("")`: PROVED. With the
+  break in, both EveryPin tests failed, each only at "... DOES NOT PIN an enemy immune to crowd control"; restored,
+  both passed. The resistance check was not proved: with it broken, a 100%-resistant target reaches the rest of
+  `ApplyPin` with 0 seconds, and both of its paths refuse 0 seconds, so no test could fail. The whole run:
+  `Tests: 7931 tests performed, 7931 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind`;
+  104 tests skipped part of what they check, because the worktree has no Paragon art.
+- **This changes four ways of pinning, not two.** The ruling named Impale and Nail Down; the plan put to the
+  coordinating session said the check would go into `ApplyPin` itself and so reach the Device wire and the Thicket
+  too, and it approved that.
+- **What this changes in play.** A War creature under its Hold order (100 resistance,
+  `FCataclysmWarOrderRules::HoldCrowdControlResistance`) and an enemy with the Unyielding modifier (100,
+  `UCataclysmEnemyModifiers::UnyieldingCrowdControlResistance`) can no longer be pinned by Impale, Nail Down, the
+  Device wire or the Thicket, just as they already cannot be stunned. Those are the only two ways an enemy gets crowd
+  control resistance, and both give 100, so no enemy is pinned for a shorter time. A player's resistance, from affixes,
+  passives or a drawback that lengthens crowd control, would shorten or lengthen a pin on the player the same way;
+  whether any enemy pins a player today was not checked.
+- **A pin is now shortened by crowd control resistance below 100, and lengthened by resistance below 0.** The
+  coordinating session asked, for the same consistency, whether the other holds last the shortened time. They do: a
+  stun, a knockdown, a fear, a silence and a taunt each ask `HeldSecondsAfterCrowdControlResistance`, and a shove's
+  distance is shortened the same way. So a pin asks it too. That function also lengthens a hold for resistance below
+  0, to at most twice, and never past 3 seconds (`LongestStunSeconds`) unless the hold was stated longer: a 1 second
+  pin on a creature at -100 lasts 2 seconds, and Impale's 4 second pin is never lengthened.
+- **Shallow Graves' own copy of the two checks (the War and Death delivery batch, #3436) is removed here**, after
+  development carrying it was merged in, so its pin goes through `ApplyPin` alone and is now also shortened by a
+  resistance below 100, as every pin is.
+
+**What happened.** Building Shallow Graves' pin (DTH-GAX-S-3), the War and Death delivery session found that
+`UCataclysmSkillEffects::ApplyPin` refused only a target that cannot be rooted (`PinSuppressedStat`). A skill's own pin
+(`ApplyForcedMovementTo`, which Impale and Nail Down use), the Device wire and the Thicket called it with no other
+check, so a creature with 100% crowd control resistance, such as one with the Unyielding modifier, or one immune to
+crowd control, was still pinned by them. Only the root after a stagger asked `IsImmuneTo(Target, "Pin")` and
+`AfterCrowdControlResistance` first.
+
+**The ruling.** The coordinating session, 2026-12-18, under the owner's rule that players should not have to discover
+exceptions by testing: every pin must check immunity and crowd control resistance the way the root after a stagger
+does. The plan was approved as proposed: both checks move into `ApplyPin`, and the copy in the root after a stagger is
+removed.
+
+**The rule.** `ApplyPin` refuses, before anything is applied:
+- a target `UCataclysmSkillTemplate::IsImmuneTo(Target, "Pin")` answers for: a running skill stating `Immune=Pin` or
+  `Immune=CrowdControl`, an immunity granted by another character's skill, or `immune_to_crowd_control`. The refusal
+  is noted as a refused crowd control (`NoteCrowdControlReceived(..., bRefused=true)`), as a stun's is;
+- a target whose crowd control resistance takes the hold to nothing (100).
+
+Otherwise the pin lasts `HeldSecondsAfterCrowdControlResistance` of its stated time, as a stun does: 50 resistance
+holds a 4 second pin for 2. The resistance is asked first and the immunity second, in a stun's order. The pin still takes no damage threshold, no immunity
+window and no boss exemption (issue #1149's judgement is unchanged).
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmEveryPinTests.cpp`, group `Cataclysm.EveryPin.`: Impale and Nail
+Down, each used at a plain enemy (pinned), one carrying `immune_to_crowd_control` (not pinned), one with 100 crowd
+control resistance (not pinned) and one with 50 (pinned for half the time: at three quarters of the stated time the
+plain enemy is still pinned and the one with 50 is not). Every enemy must be struck, so a pin that is not there was
+refused rather than missed.
+
+---
+
+## 2026-12-18 — Demonic skill enchantments, the third delivery batch: Molten Crush throws enemies into others, Butcher's Heat drops cuts to walk over, Extinction puts every fire into one enemy, Coil of Embers catches enemy shots and throws them back, Quarry brings the commanded creatures; built in code, workbook rows waiting
+
+### SAID FIRST
+
+- **The Unreal window ran at `90f11f0e3`, before the branch's last merge.** Every registered figure was met; the
+  table after the proofs gives each. The whole run at the merged head is expected, not measured.
+- **Coil of Embers' sentence changed.** The coordinating session ruled on 2026-12-18 that the thrown-back shot deals a
+  share of the caster's weapon damage, as every other enchantment hit does, so that no player has to discover that one
+  row scales with the enemy rather than with their gear; and that the figure must be in the sentence so the player can
+  read it. The pool line now carries the new sentence and says it was reworded.
+- **Two shapes are this game's own.** No shipped skill found gathers a whole area's burning into one enemy (Extinction),
+  or moves the player's minions to a marked enemy (Quarry). The research found partial matches only, below.
+- **Butcher's Heat's cut is drawn as a gold ring, a ruling added after the first registration.** The coordinating
+  session ruled on 2026-12-18 that a pick-up the player must walk over but cannot see is not playable, under the owner's
+  rule that every system needs a basic UI. Each cut is shown as a ring that warns of nothing
+  (`ACataclysmTelegraphMarker::ShowAuraRing`), taken away with the cut.
+
+**What this is.** The third batch of Demonic skill enchantments, under the owner's instructions of 2026-12-13 ("have
+the child sessions focus on the skill enchantments for war/death/demonic") and 2026-12-18 ("the next big chunk is
+still the skill enchantments"). Each is for a Demonic skill with no enchantment built. The building session proposed
+the five; the coordinating session accepted all five and three guard proofs on 2026-12-18. Eight pool rows were set
+aside as repeats of built rows: Emberpierce's thrown dagger (DEM-DAG-H-7), Molten Crush hurled and returning
+(DEM-HAM-H-6), Backswing's crescent (DEM-GS-H-1), Vesselstep trading with an enemy (DEM-STF-M-2), Break the World's
+leap (DEM-HAM-U-5), The Gathering's heap at the aim (DEM-WHP-U-2), Slipstream's after-image (DEM-DAG-P-1) and Coil of
+Embers' lash (DEM-WHP-P-2).
+
+**The rows.** Every row is one flat effect, scoped by the skill's three tags; the workbook rows wait.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-HAM-H-1 | Enemies Molten Crush knocks back are thrown into one another: each one they land on takes 50% of the hit and is knocked back as well | `knockback_throws_into_others_percent` | 50 | `Item.Weapon.Warhammer, Element.Demonic, Slot.Heavy` |
+| DEM-AXE-P-6 | During your Butcher's Heat, kills no longer add time by themselves: each drops a burning cut, and walking over one within 5 seconds adds 2 seconds and 1% more | `kill_drops_a_cut_seconds` | 5 | `Item.Weapon.Axe, Element.Demonic, Slot.Support` |
+| DEM-SW-U-5 | Extinction puts every fire out into one enemy: the burning enemy with the most health takes the hit of every burn consumed, and the others take none | `consumed_into_one_enemy` | 1 | `Item.Weapon.Sword, Element.Demonic, Slot.Ultimate` |
+| DEM-WHP-P-6 | While Coil of Embers lasts, an enemy projectile that comes within 3 meters of you is caught in the coils and thrown back at the nearest enemy within 15 meters for 40% weapon damage | `buff_catches_projectiles_metres` | 3 | `Item.Weapon.Whip, Element.Demonic, Slot.Support` |
+| DEM-STF-P-1 | Marking a quarry brings every creature you command to its side at once | `quarry_brings_commanded` | 1 | `Item.Weapon.Staff, Element.Demonic, Slot.Support` |
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it
+on 2026-12-18; "judgement" means the building session chose it.
+
+- **Bodies thrown into bodies (DEM-HAM-H-1).** After a knockback the row's skill applies has moved an enemy, the path it
+  actually moved is swept for other living enemies, so a halved or wall-shortened shove sweeps only what it covered.
+  Each enemy touched takes one hit of 50% of what the shoving blow sent, through `ApplyDirectDamage`, and is knocked
+  back by the skill's own distance away from where the thrown enemy stood when they touched, and its move is swept the
+  same way. Once per target per use: one set holds every enemy the use has struck. Judgements: the chained hit neither
+  critically strikes nor burns, since the sentence gives it neither; at most 64 chained strikes a blow.
+- **A kill's reward left on the ground (DEM-AXE-P-6).** The dying enemy now passes itself to the kill notice
+  (`UCataclysmSkillTemplate::NoteKill(Killer, Victim)`). With the row, a kill neither adds the buff's 1% nor its time;
+  it leaves a cut where the enemy died for 5 seconds. Every 0.1 seconds the buff takes any cut within 1.5 metres of
+  the caster along the floor: 1% more and 2 seconds more. Cuts end with the buff. Judgements: the 1.5 metre pick-up; a
+  kill reported with no victim counts as it does without the row. **Each cut is drawn** where it lies, as a ring of the
+  1.5 metre pick-up reach that harms nothing, and the ring is taken away when the cut is taken, when its 5 seconds are
+  up and when the buff ends (ruled by the coordinating session, 2026-12-18). A ring rather than a ground zone, so
+  nothing that reads the caster's own ground zones counts a cut as one. Judgement: the ring is gold (`FFC83D`), a
+  colour no element is drawn in, so it is not read as burning ground or as an enemy's attack.
+- **Every fire into one enemy (DEM-SW-U-5).** Every burn in reach is consumed as before. Of the consumed enemies still
+  alive, the one with the most health takes ONE hit of the per-enemy percent times the number consumed; nobody else is
+  hit. One hit rather than one for each burn, to keep the once-per-target rule and one critical roll. Only that enemy is
+  relit, since the relight follows the hit. Judgement: ties go to the enemy nearest the user.
+- **Enemy shots caught and thrown back (DEM-WHP-P-6).** Every 0.05 seconds while the buff runs, each live shot fired by a
+  character hostile to the caster within 3 metres of the caster, measured through the air, is ended where it is,
+  harming nobody. The caster fires one shot from that point at the nearest living enemy within 15 metres, as the
+  caster's hit with Coil of Embers' tags, so rows that reach Coil of Embers reach it. A caught shot is never caught
+  again, and the caster's own shots never are. **Ruled: a share of the caster's weapon damage, not the caught shot's.**
+  **Judgement, accepted by the coordinating session: 40%, the figure Coil of Embers' own pool row DEM-WHP-P-2 gives its
+  lash of the nearest enemy.** Judgement: the thrown-back shot keeps the caught shot's speed and size.
+- **The commanded creatures brought to the mark (DEM-STF-P-1).** As Quarry lays its mark, each creature the caster
+  commands is moved to a free point 2 metres from the marked enemy's edge, by `FindTeleportSpot`, and the move is
+  announced as an instant relocation. A jump of the mark when its enemy dies brings nobody: the sentence says
+  "marking". Judgements: a creature whose nearest free point is more than 4 metres from its place on the ring stays
+  where it is; there is no distance limit.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through a research agent; what each page says. Last
+Epoch's pages, the Diablo Fandom wiki and poe2wiki refused every fetch.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| Knocked-back enemies strike others (Molten Crush) | `purediablo.com/diablo4/Kick` | The Collide upgrade: "Kicked enemies deal 20% damage to enemies they collide with." No chain on that page |
+| A kill's reward on the ground (Butcher's Heat) | `us.diablo3.blizzard.com/en-us/class/witch-doctor/passive/gruesome-feast` | "When you are healed by a health globe, gain 10% of your maximum Mana and 10% Intelligence for 15 seconds." |
+| A kill streak (Butcher's Heat) | `poedb.tw/us/Rampage` | "Rampage is a kill streak mechanic that provides rewards for killing increasing numbers of enemies without stopping." |
+| Burning consumed into one burst (Extinction) | `poe2db.tw/us/Flame_Pillar` | "Supported Skills Consume Ignite on Enemies they Hit, creating 1 Flame Pillars" |
+| Shots sent back (Coil of Embers) | `us.diablo3.blizzard.com/en-us/class/wizard/active/wave-of-force` | Impactful Wave: "Wave of Force repels projectiles back toward their shooter" |
+| Minions to a marked enemy (Quarry) | `poedb.tw/us/Predator_Support` | "Minions from Supported Skills always target the Prey if possible" |
+| Minions brought somewhere at once (Quarry) | `poedb.tw/us/Convocation` | "Recalls all minions that are following you to your location" |
+
+**What the research settles and what it does not.** Knocked-back enemies harming those they meet, shots sent back at
+enemies, a pick-up that feeds a timed buff, and minions sent to a marked enemy are all in shipped games. The chain of
+knockbacks, cuts that replace a kill's own reward and expire in 5 seconds, gathering a whole area's burning into one
+enemy, and moving the minions to the mark at once are this game's own.
+
+**The guard proofs registered**, each with `prove_cpp_guard`, prefix `Cataclysm.DemonicDeliveryB3.`:
+
+| | Break | Predicted to fail |
+|---|---|---|
+| P1 | Molten Crush's "already struck this use" test answers no for every enemy | `NoEnemyIsStruckTwiceByOneCrush` |
+| P2 | Extinction chooses the consumed enemy with the least health | `TheBurningEnemyWithTheMostHealthTakesTheSumAndTheOthersTakeNothing`, `ASurvivingTargetIsRelitAndTheOthersAreNot`, `EveryBurnInReachIsStillPutOut`, `TheOneEnemyTakesOneHitNotThree` |
+| P3 | A kill under Butcher's Heat's row still adds its own time and 1% | `AKillWithTheRowAddsNoTimeAndNoBonusUntilItsCutIsTaken`, `WalkingOverTheCutAddsTwoSecondsAndOnePercent`, `ACutNotTakenWithinFiveSecondsIsGone`, `EachCutIsTakenOnce`, `CutsEndWithTheBuff` |
+
+**What the Unreal window measured**, at `90f11f0e3` on 2026-12-19, with `python tools/unreal_build.py` under the lock:
+
+| Run | Printed |
+|---|---|
+| Build | `Build: Succeeded - 117 actions, 107 files compiled` |
+| `Cataclysm.DemonicDeliveryB3.` | `Tests: 27 tests performed, 27 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| `Cataclysm.StatExemption.` | `Tests: 37 tests performed, 37 succeeded, 0 failed`; `Test saves: 0 written and deleted, 0 left behind` |
+| P1 | PROVED: with the break in, 27 performed, 1 failed: `NoEnemyIsStruckTwiceByOneCrush`; restored, 27 of 27 succeeded |
+| P2 | PROVED: with the break in, 27 performed, 4 failed, the four predicted; restored, 27 of 27 succeeded |
+| P3 | PROVED: with the break in, 27 performed, 5 failed, the five predicted; restored, 27 of 27 succeeded |
+| Whole run | `Tests: 7921 tests performed, 7921 succeeded, 0 failed`; `Test saves: 1464 written and deleted, 0 left behind` |
+
+`EachCutIsDrawnWhereItLiesUntilItIsTakenOrGone` is the 27th test, added with the cut's ring after the first registration.
+**Not run:** the branch merged development `b21f2ea1e` (#3436, 8 Unreal tests) after the window, so the whole run at the
+merged head is expected to be 7902 + 27 = 7929, and was not measured there.
+
+---
+
+## 2026-12-18 — Molten Cleave's slag lies in a line across its arc, its row states 209%, and the enchantment that throws the line forward gets its workbook row
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-19, on development 3fe858d15; the pull request has
+  every line printed.** The whole run performed 7894 tests, 7891 succeeded and **3 failed that were not predicted**:
+  two `Cataclysm.Traps.` tests and one `Cataclysm.SkillLevelSources.` test that use the Greataxe's real Molten Cleave
+  row, cast by a Heavy trap, as their burning ground, and stood their bodies behind the trap inside the old round 4 m
+  patch. The prediction had searched the tests for Molten Cleave's cells and name, not for tests that reach its row
+  through a Greataxe. Only their set-ups changed: the bodies stand 2 m east and 4.5 m north or south of the trap, on
+  the line and outside the cleave, and "on the ground" is asked of the zone's own `Covers`. Re-run, 3 of 3. **The
+  seeded draws moved, as registered, and were recorded from the run, not predicted**: pairs 2, 4, 19 and 33 of
+  `Cataclysm.SkillEnchantmentRoll.`, all four back to what they drew before Demonic's second delivery batch; re-run,
+  12 of 12. **The whole run was not repeated.** Guard proofs: C1 (the forward line 3 m longer than 8 m) and P1
+  (`skill_costs.ground_radius` ignoring the line) are each PROVED, each failing only its own test.
+- **Molten Cleave's base damage goes up for every player, from 186% to 209%.** Its ground is now a 1.5 m line, worth
+  less than the 4 m patch it was, and the per-skill damage method gives the hit what the ground no longer takes. No
+  other row's figure moves. Its mana does not change: a Heavy's mana is ten a second of its use time.
+- **The Heavy cost scale is not moved.** `skill_damage.COST_SCALE["Heavy"]`, 1.3067, is a record: the average value
+  the per-skill cost method (#3081) priced over the Heavy rows, over their average budget, held so each Heavy's cost
+  stays where #3081 put it. Its test rebuilds that average from the rows' Shape Params; read with Molten Cleave's new
+  cells it gives 1.2936. The test now reads Molten Cleave as #3081 priced it, its 4 m patch, and the pin stays.
+  Moving it would have re-priced every Heavy's cost for one row's ground.
+
+### What changed, and why
+
+Molten Cleave's sentence says "The arc drags a line of molten slag across the ground behind it", and in play it left a
+round 4 m patch at the user's feet (`docs/Skill_Enchantments.md`, the table of skills doing less than their sentence).
+Demonic's second delivery batch built the line in the game on 2026-12-18 (`GroundAcrossArc=1`, read by
+`UCataclysmStrikeSkill::LeaveStrikeGround`), and the coordinating session ruled that the row's cells and the repricing
+they bring are their own change, this one, with the batch's fifth enchantment row, verbatim: "No row ships that does
+something other than its sentence. DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the
+width it needs". `tools/apply_molten_cleave_line_across_arc_2026_12_18.py` writes, in 13 cells:
+
+| Where | Before | After |
+|---|---|---|
+| Weapon Skills, Molten Cleave, Shape Params | `Radius=4; Angle=120; Burn=1; GroundRadius=4; GroundDuration=6; GroundPercent=16.7` | `Radius=4; Angle=120; Burn=1; GroundRadius=1.5; GroundAcrossArc=1; GroundDuration=6; GroundPercent=16.7` |
+| Weapon Skills, Molten Cleave, Damage Percent | 186 | 209 |
+| Enchantments and Enchantment Effects | no row | DEM-GAX-H-1, "Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing", weight 4, flat `ground_forward_line_metres` 8, scoped by `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**The line is 1.5 m either side**, the width the batch's entry gave it: 4 m either side of the arc's 6.93 m chord
+would cover more ground than the round patch did. With the forward-line row, 8 m less a rounded end of 1.5 m at each
+end leaves 5 m of line; at 4 m it left none.
+
+**How the method values the line, a judgement labelled as one.** The coordinating session ruled that `GroundAcrossArc`
+is valued, with the reason, not listed as adding nothing. `skill_costs.ground_radius` prices a line across a Strike's
+arc as the disc of its own area: the chord 2 x Radius x sin(Angle / 2), times twice `GroundRadius`, plus one disc of
+`GroundRadius` for the rounded ends. Molten Cleave's: 27.85 square metres, a disc of 2.98 m, which `area_factor` puts
+in its 1.5 band, the band 1.5 m alone is in. So the figure is 209 either way; the judgement is that a line is priced by
+the ground it covers, as every other ground is by its disc, and a wider or longer line would price higher. Both
+`skill_damage` (the ground term) and `skill_costs.value_of` read it. At 360 degrees the two ends meet and the line is
+the disc alone, as it is in the game.
+
+**The scripts that recorded Molten Cleave's cells.** `tools/apply_heavy_no_cooldown_2026_12_16.py` wrote its
+Damage Percent and recorded its Shape Params; its after-values are now 209 and the new cell, as the coordinating
+session ruled, so it still agrees with the workbook it describes. `tools/reapply_skill_damage_workbook.py` records no
+figure for Molten Cleave: it computes the method's figure from the row, which now holds it.
+
+### Tests
+
+- `tools/tests/test_apply_molten_cleave_line_across_arc.py`: the round trip, now the newest enchantment script's (so
+  `tools/tests/test_apply_code_built_rows_batch7.py` keeps only the tests that need no copy, under the owner's choice of
+  2026-12-11, and drops the two that held Molten Cleave's row and its forward-line row back); the method's figures,
+  186 before and 209 after, read from `skill_damage.figures`, and no other Heavy figure moving; the line's price; the
+  forward line having a length at the row's own `GroundRadius`, read from `game/Data/WeaponSkills.csv`.
+- `tools/tests/test_skill_damage.py`: the cost-scale test reads Molten Cleave as #3081 priced it.
+- `Cataclysm.DemonicDeliveryTwo.MoltenCleavesSlagLiesAcrossItsArcAndARowThrowsItForwardAsAn8MetreLine`: lanes 1 and 2
+  now read Molten Cleave's row from `DT_WeaponSkills`, not a cell written in the test, as the ruling asked ("Its test
+  must use the workbook's GroundRadius rather than a value given by hand"); it checks the row states `GroundAcrossArc`
+  and that 8 m is more than a rounded end of its `GroundRadius` at each end. The control lane keeps the former cell.
+- The pins that move with one more benefit row: `AUTHORED_ROWS` 940 and `AUTHORED_ENCHANTMENTS` 746; the learned
+  enchantment list 503.
+- The pins that read Molten Cleave's figures: the starting character's fight reads its Heavy at 2.09, not 1.86
+  (`tools/tests/test_the_starting_character_survives_a_pack.py`, two tests; every other test in that file, the fight's
+  outcomes among them, passes unchanged); and the War squads' armoured-share control
+  (`tools/tests/test_apply_war_squads_heavy_share.py`) no longer lists Molten Cleave among the rows whose figure moves
+  between the two shares: 170 under both now, 152 and 151 before. Nine rows still move.
+
+### Not proved
+
+- **Nobody has played it.** Whether a 1.5 m line across the arc burns as many enemies as the round patch did, and
+  whether 209% feels right for the swing, is not measured.
+- The golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` may move: the row is a weight 4 benefit, and a row's
+  weight is its band's frequency shared over every row the table holds at that band. Not predicted pair by pair.
+
+---
+
+## 2026-12-18 — War and Death skill enchantments, a delivery batch: Bull Rush rebounds off walls, Bladestorm throws blades, Entangle ties two enemies, Shallow Graves raises its husks at enemies, and the Effigy shoots, built in code with their workbook rows waiting
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on 375717fe7 (development 3fe858d15 merged in), with
+  two test-file fixes after it; the pull request has every line printed.** The first build failed: the new test file
+  read three private members (`ACataclysmProjectile::SkillTags`, `UCataclysmSummonSkill::RiftLocation` and
+  `StrikeAndRaiseAtTheRift`), 5 errors and none in game code; the tests now read `FiringSkillTags()` and use Shallow
+  Graves aimed at its point. The first narrow run failed 2 of 45, both faults of the tests: a projectile is destroyed
+  when it strikes, so its tags were read after it was gone; and the Effigy's own brain also attacks while the clock
+  runs, so one attack by hand showed two bolts. The tests now read the tags while the projectile flies and count the
+  bolts each attack by hand adds before the clock runs, comparing the damage bolt for bolt. Then: the narrow run
+  (`Cataclysm.WarDeathDelivery.+Cataclysm.StatExemption.`) 45 of 45; the whole run 7902 of 7902, 1464 test saves
+  written and deleted, 0 left behind. Guard proofs (c) Shallow Graves' pin immunity, (d) Bull Rush's reflection and
+  (e) the Effigy's firing are each PROVED; Bladestorm's and Entangle's are not run, under the owner's limit of three
+  per change.
+- **Nobody has played it.**
+- **Two of the five shapes have no shipped precedent that the research found: Bull Rush rebounding off a wall, and
+  Entangle tying two enemies together. They are this game's own.** The coordinating session ruled on 2026-12-18 that
+  they be recorded so. Some pages could not be read: Last Epoch's refused the fetch and Diablo IV's returned 404.
+- **A skill's own pin does not check crowd control resistance or `immune_to_crowd_control`; the root after a stagger
+  checks both.** Shallow Graves' pin was ruled to hold whatever every other pin holds and to leave a creature immune to
+  pins (Unyielding and the like) immune, which only the root after a stagger's checks do, so it makes those checks.
+  Whether a skill's own pin (Impale, Nail Down) should make them too is reported to the coordinating session and not
+  changed here.
+- **Code only.** No workbook row gives any of the five stats yet, so no item can roll them; each Status cell in
+  `docs/Skill_Enchantments.md` says "CODE BUILT 2026-12-18".
+
+**What this is.** A batch of War and Death skill enchantments that change how a skill is delivered, under the owner's
+instruction of 2026-12-13, "have the child sessions focus on the skill enchantments for war/death/demonic". The building
+session proposed five rows from the pool for skills with no built enchantment, avoiding the delivery shapes already
+built (a wave sent forward, an orbit, out and back, splitting on a death, a placed thing worn, enemy to enemy, a skill
+set on an enemy, dragging enemies in, a fan, madness). The coordinating session accepted all five on 2026-12-18. The
+tests give each row by hand as a Flat Enchantment modifier whose required tags are the skill's three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags | Weight |
+|---|---|---|---|---|---|
+| WAR-FST-M-3 | When your Bull Rush hits a wall, you rebound and charge 5 metres back in the reflected direction | `charge_rebounds_metres` | 5 | `Item.Weapon.Fist, Element.War, Slot.Movement` | 2 |
+| WAR-SW-U-1 | Each strike of your Bladestorm also throws a blade at the nearest enemy beyond its reach, within 10 meters | `strike_throws_beyond_reach_metres` | 10 | `Item.Weapon.Sword, Element.War, Slot.Ultimate` | 1 |
+| WAR-WHP-P-3 | Your Entangle ties its target to the nearest other enemy within 6 meters; both share its Cripple and damage taken | `debuff_ties_to_nearest_metres` | 6 | `Item.Weapon.Whip, Element.War, Slot.Support` | 1 |
+| DTH-GAX-S-3 | Shallow Graves' husks rise at the feet of the 4 enemies nearest the point, holding each in place for 1 second | `summon_rises_at_enemies_pin_seconds` | 1 | `Item.Weapon.Greataxe, Element.Death, Slot.Special` | 2 |
+| DTH-XB-S-2 | Your Effigy looses a bolt at the nearest enemy within 14 meters every second for 40%-60% weapon damage | `deployable_shoots_weapon_percent` | 40-60 | `Item.Weapon.Crossbow, Element.Death, Slot.Special` | 2 |
+
+Every stat is a number that adds when two rows give it. None sets a field that holds a single value.
+
+**What each row does, and the figures its sentence does not state.** "Ruled" means the coordinating session ruled it on
+2026-12-18; "judgement" means the building session chose it.
+
+- **A charge that rebounds (WAR-FST-M-3).** At each step of the walked charge, a line traced against world geometry
+  only, straight along the way it runs, that meets a wall within 30 cm of the character's edge means the charge has hit
+  it. Judgement: 30 cm, so a step that stops short of a wall, or slides along one at a slant, finds it at the next step.
+  An enemy's body is not a wall. The charge then turns once, along its direction reflected about the wall's face, and
+  runs the row's metres at the same speed before it ends as before. One rebound per use (judgement); a wall on the way
+  back ends the walk. What the walk struck before the wall is not struck again on the way back unless the skill holds
+  `can_shotgun`. A shortfall in the ground a step covered was the first test proposed, and was dropped before any run:
+  a character meeting a wall at a slant slides along it, so its steps barely fall short.
+- **A spin that throws (WAR-SW-U-1).** At the end of each swing, one blade is thrown at the nearest living enemy farther
+  from the user than the swing reaches and within the row's metres, that no blade of the use has struck. Unless the
+  skill holds `can_shotgun`, when each swing throws at the nearest. The blade is a shot of Bladestorm's, carrying its
+  tags, priced as the swing and laying what the swing lays (its Bleed and armour removal), so a row scoped to
+  Bladestorm reaches it. Judgement: 3000 cm a second, as Parting Shot's bolt.
+- **A curse that ties (WAR-WHP-P-3).** Each enemy the curse takes is tied to the nearest other living enemy within the
+  row's metres of it that the use has not already taken; that enemy is taken too and carries every effect the curse
+  lays, for its own time. The two are bound by the Demonic whip's tether for the curse's time, with no burning line;
+  it drags them back together when they stand more than the row's metres apart. When either end dies the tether goes
+  and the other keeps what it carries (judgement). A row that makes the curse take more enemies ties each of them.
+- **Graves that open under enemies (DTH-GAX-S-3).** Each husk rises at the feet of the next of the living enemies
+  within 6 metres of the aimed point, nearest the point first, and that enemy is pinned for the row's seconds. Husks
+  with no enemy left rise at the point; a row that raises more husks sends each to the next enemy. **Judgement,
+  accepted: 6 metres**, since the row names no reach; the taunt reaches 4 and the point is aimed. **Ruled: no Boss
+  exception of the row's own**, and a creature immune to pins stays immune: the pin is the shared one
+  (`UCataclysmSkillEffects::ApplyPin`), after the checks the root after a stagger makes, `IsImmuneTo(..., "Pin")` and
+  crowd control resistance that takes the hold to nothing.
+- **A decoy that shoots (DTH-XB-S-2).** Each attack the Effigy's brain chooses (its type attacks once a second) also
+  looses one bolt at its target when the target is within the placing skill's range, 14 metres. The bolt is a shot of
+  the user's, fired from the machine, priced as the row's percent of the user's weapon damage with the Effigy skill's
+  row tags, as a shot of the player's skill is priced, so every row scoped to the Effigy reaches it. **Ruled: each bolt
+  is fired alone**, since a machine firing on a frequency is a persistent effect; the built Bolt Turret matches, as each
+  of its shots keeps its own record and a later shot may strike an enemy an earlier one struck. The Effigy's own blow
+  is unchanged (none), and this code does not touch its taunt. Judgement: 3000 cm a second. The range and the skill are recorded when the
+  machine is placed and not saved; a machine loaded from a save uses its type's own reach (15 metres) and its bolts
+  name no skill.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A spin that sends damage outward (Bladestorm) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/whirlwind`, rune Dust Devils | "Generate harsh tornadoes that deal 180% weapon damage to enemies in their path." |
+| A melee strike that also fires projectiles (Bladestorm) | `poedb.tw/us/Frost_Blades` | "releasing icy blades from the first enemy hit" |
+| A taunting decoy (Effigy) | `poedb.tw/us/Decoy_Totem` | "Summons a totem that taunts nearby monsters to attack it." |
+| A placed turret (Effigy) | `us.diablo3.blizzard.com/en-us/class/demon-hunter/active/sentry` | "Summon a turret that fires at nearby enemies for 280% weapon damage." |
+| Minions rising at enemies (Shallow Graves) | `us.diablo3.blizzard.com/en-us/class/necromancer/active/army-of-the-dead`, rune Unconventional Warfare | "Skeletons will rise from the ground and attack random targets" |
+| A charge (Bull Rush) | `poedb.tw/us/Shield_Charge` | "Charges at a targeted location or enemy, pushing away enemies in your path"; nothing on walls |
+| A link between two (Entangle) | `poedb.tw/us/Soul_Link` | "You die if Linked target dies"; a link between caster and ally, not two enemies |
+
+**What the research settles and what it does not.** A spin that reaches beyond itself, a decoy and a turret, and minions
+that rise among enemies are in shipped games; joining the decoy and the turret in one machine, and the nearest-first
+choice and the pin, are this game's own. A charge that rebounds off a wall and a debuff that ties two enemies were found
+in no shipped game, and are this game's own.
+
+---
+
+## 2026-12-18 — Demonic skill enchantments, the second delivery batch: Buried Fire, Reel, Compel, Thicket and Molten Cleave change how they reach enemies, built in code, four of them with their workbook rows; and Molten Cleave's slag can become the line its sentence describes, once its own row says so in a later change
+
+### SAID FIRST
+
+- **Compiled and run in the branch's Unreal window on 2026-12-18, on development ede41d302; the pull request has every
+  line printed.** The first build failed (C2666: Thicket's test passed a double to `TestEqual` with float literals;
+  fixed by passing doubles). The whole run performed 7887 tests, 7885 succeeded and 2 failed that were not predicted,
+  both pins that move when benefit rows are added: the learned enchantment list is 502 long, not 498 (four rows), and
+  five golden seeded draws in `Cataclysm.SkillEnchantmentRoll.` land on other benefits, because since d7f3a2808 a
+  row's weight is its band's frequency shared over every row the table holds at that band and the four add two rows
+  at weight 2 and two at weight 3 (the data-only drawbacks batch re-recorded that test for the same cause). Both were
+  re-recorded with the reason beside each, and those two groups re-run, 24 of 24; **the whole run was not repeated.**
+  Guard proofs B2 (Reel's haul), B3 (Compel's choice of creature) and B5 (Molten Cleave's line across its arc) are
+  each PROVED, each failing only its own test; B1, B4 and B6 are not run, under the owner's limit of three per change.
+- **Development 68c24d8f7 ("Dismantle all", #3434, +7 Unreal tests) was merged after the window** (9c80c1a2b), with
+  no conflict outside this file, and was not compiled on this branch; the Unreal figures above stand as measured on
+  ede41d302. The 383 Python test files that read what it brought: `7392 passed, 8 skipped`; JUnit tests=7400,
+  failures=0, errors=0, skipped=8.
+- **Four of the five enchantment rows are written** by `tools/apply_code_built_rows_batch7_2026_12_18.py`, after
+  Seismic Slam merged and the design workbook passed to this branch (2026-12-18): 44 cells, and no other cell of the
+  workbook changed. Their Status cells in `docs/Skill_Enchantments.md` now say "BUILT 2026-12-18 as `<stat>`".
+- **The fifth, Molten Cleave's forward line (DEM-GAX-H-1), is not written; its Status cell still says its workbook
+  row waits.** Its line is laid `GroundRadius` wide either side, and Molten Cleave's row states 4 m until its own
+  change: 4 m either side of an 8 m line leaves it no length, so the row would lay a round patch 8 m across, not its
+  line. Ruled by the coordinating session, verbatim: "No row ships that does something other than its sentence.
+  DEM-GAX-H-1's row moves to fix/molten-cleave-line-across-arc, together with the width it needs". And: "Its test
+  must use the workbook's GroundRadius rather than a value given by hand, so the width it depends on is tested." The
+  Unreal test in this branch gives `GroundRadius=1.5` by hand; that later change replaces it.
+- **Molten Cleave's own row is NOT changed in this batch; the coordinating session ruled it a change of its own
+  (2026-12-18).** The skill now reads a new ShapeParams key, `GroundAcrossArc`, and does what its description says
+  once its row states `GroundAcrossArc=1` and `GroundRadius=1.5`. Measured in a scratch copy of this branch with those
+  two cells written: the damage method then gives Molten Cleave 209% rather than its stated 186%
+  (`test_every_heavy_row_states_the_methods_figure`), because a 1.5 m ground is valued in a smaller area bucket than
+  4 m, and `GroundAcrossArc` is a key `skill_damage.py` neither values nor excuses. That moves the base skill's damage
+  for every player, so it is not part of an enchantment batch. Ruled, verbatim: "Molten Cleave's two cells and their
+  repricing become their own change straight after batch 2 merges, on fix/molten-cleave-line-across-arc". **Until
+  then, in play,** Molten Cleave still leaves its round 4 m patch at the caster's feet. The Unreal tests give
+  `GroundAcrossArc=1` and `GroundRadius=1.5` by hand, so they show the line as it will be, not as it is in play now.
+- **Molten Cleave's reading and width are the coordinating session's ruling under the owner's delegation
+  (2026-12-18), not the building session's.** The sentence is "The arc drags a line of molten slag across the ground
+  behind it". Ruled, verbatim: "reading A. 'The arc drags a line ... behind it' has the arc as its subject, so the
+  line follows the axe head's path across the swing at the swing's reach." And the width: "if other built skills lay
+  a line of ground (LeaveGroundAlong users), use their half-width so every line of ground reads the same; if they
+  differ or none set one, use 1.5 m." **They differ, so 1.5 m applied**: each line of ground is as wide as its row's
+  `GroundRadius`, which is 1.5 m for Emberhaul's charge and Emberhurl's piercing throw, and 2 m for Cinder Rush's
+  walked charge, Retch Rush's charge and Earthquake's star of fissures.
+- **Thicket in code keeping its pin sweep, and Buried Fire's recall struck by the eruption's own blow, were approved by
+  the coordinating session on 2026-12-18**, Buried Fire "since the seconds-planted scaling is part of the eruption's
+  damage the sentence names".
+
+**What this is.** The second batch of Demonic delivery enchantments, under the owner's instruction relayed on
+2026-12-18, verbatim: "I think the next big chunk is still the skill enchantments so if the boss fixes and UI fixes get
+done go back to doing those." The building session proposed these five pool lines; the coordinating session approved
+them the same day, "the five rows as listed". The tests give each row by hand as a Flat Enchantment modifier whose
+required tags are the skill's three tags, as the workbook's rows are.
+
+**The rows, as the workbook turn is to write them** (the first four written as listed; DEM-GAX-H-1 waits, above). Every row is one effect, bucket Flat, scoped by the three tags.
+
+| Pool ID | Sentence, verbatim | Stat | Value | Scope tags |
+|---|---|---|---|---|
+| DEM-GS-S-2 | Pulling Buried Fire free throws the greatsword back to your hand through every enemy between, at the eruption's damage | `planted_weapon_recall_strikes_the_line` | 1 | `Item.Weapon.Greatsword, Element.Demonic, Slot.Special` |
+| DEM-WHP-M-1 | Reel can be thrown at an enemy: you stay put and haul it to you, dragging everything between | `movement_hauls_the_enemy_in` | 1 | `Item.Weapon.Whip, Element.Demonic, Slot.Movement` |
+| DEM-STF-H-6 | Compel can be cast through a creature you command: the lance starts from the one nearest your aim and reaches 14 meters from where it stands | `projectile_cast_through_commanded` | 1 | `Item.Weapon.Staff, Element.Demonic, Slot.Heavy` |
+| DEM-SPR-U-5 | Thicket rises as a 30 meter long, 4 meter wide wall of spears in the direction you face | `terrain_thicket_line_metres` | 30 | `Item.Weapon.Spear, Element.Demonic, Slot.Ultimate` |
+| DEM-GAX-H-1 | Molten Cleave throws its slag forward as an 8 meter line of burning ground in the direction you swing | `ground_forward_line_metres` | 8 | `Item.Weapon.Greataxe, Element.Demonic, Slot.Heavy` |
+
+**What each row does, and the figures its sentence does not state.**
+
+- **A recall that strikes its line (DEM-GS-S-2).** When the planted greatsword is pulled free, the eruption's targets
+  are the enemies in its 4 m ring round the sword AND every enemy on the line from the sword to the player, 2 m wide
+  (`UCataclysmStrikeSkill::LineWidthCm`, Rending Strike's line). One list, one blow: each enemy is struck once, at the
+  eruption's figure (scaled by the seconds the sword stood), and burns as the eruption burns. It is done
+  inside the eruption rather than as a projectile flying back, because the eruption's figure is read from the standing
+  sword, which is gone once a projectile could land (approved, see above). An enemy off the segment is not struck.
+- **A charge that hauls (DEM-WHP-M-1).** With the row, Reel looks for the enemy nearest the aimed point within 2 m of it
+  (`VaultAimToleranceCm`, the rule Pale Vault uses for "the enemy you aim at") and within the skill's range. With one,
+  the user does not move: the line from the user to that enemy is struck as Reel's charge strikes its line, that enemy
+  included, and Reel's own `ForcedMovement=Drag` pulls every enemy struck to the user's feet, the whole way. The use
+  ends in that frame. With no enemy aimed at, Reel charges as it does without the row ("can").
+- **A lance cast through a creature (DEM-STF-H-6).** With the row, the player's own press casts Compel from the living
+  creature they command whose place is nearest the aimed point, at any distance from the player (the sentence names no
+  limit). Every read of where the use is cast from (`CastOrigin`) answers that creature's place for the use, so the
+  14 m is measured from it and the release fires from it. With nothing commanded, it is cast from the player. A free
+  repeat, which has a place of its own, is never cast through a creature. The command strike is unchanged.
+- **A thicket in a line (DEM-SPR-U-5).** With the row, the strike's thicket is laid as one line 30 m from end to end,
+  2 m either side ("4 meter wide"), its rounded near end at the user's feet and running the way the user faces,
+  instead of a 12 m circle round the user. It pins what stands in it and what walks into it for the row's 6 seconds,
+  as the circle does. **`Terrain=Wall` was checked first, as the coordinating session asked**: a wall is solid, pins
+  nothing, stops the player's own shots, and no stat sets its width, so data rows could not do it. The strike's own
+  12 m blow, which pins what it strikes, is unchanged (approved).
+- **Molten Cleave's own line (its row, not an enchantment).** The coordinating session ruled on 2026-12-18: "the
+  design text wins, so make the skill do what its description says". The description reads "The arc drags a line of
+  molten slag across the ground behind it"; the skill left a 4 m round patch at the caster's feet. With
+  `GroundAcrossArc=1` a Strike lays its ground as one line from one end of its arc to the other at its reach:
+  Molten Cleave's 120 degree arc at 4 m gives a line about 6.9 m long, 2 m in front of the feet, 1.5 m either side
+  (about 28 square metres, against the round patch's 50). Both are the coordinating session's ruling, quoted above.
+- **Slag thrown forward (DEM-GAX-H-1).** With the row, the strike's burning ground is one line 8 m from end to end,
+  its rounded near end at the feet, running the way the swing faces, `GroundRadius` either side. It replaces the
+  line across the arc, which is not laid (and a round patch, for any other strike the row were scoped to reach). The
+  replacement is the coordinating session's ruling of 2026-12-18.
+
+**What the genre does with these shapes.** Fetched 2026-12-18 through the web-fetch agent; what each page says.
+
+| Shape | Page read | What it says |
+|---|---|---|
+| A weapon returning through enemies (Buried Fire) | `poedb.tw/us/Spectral_Throw` | "The projectile pierces enemies and returns back to the player, potentially hitting an enemy a second time." Path of Exile strikes on the way back as a second hit; here one blow strikes each enemy once, because the sentence says "at the eruption's damage" |
+| A throw that pulls the enemy to you (Reel) | `us.diablo3.blizzard.com/en-us/class/barbarian/active/ancient-spear` | the Harpoon rune: "Add a chain to the spear to drag all enemies hit back to you and Slow them by 60% for 1 second." A rune of a spear, not the base skill |
+| A spell cast from something else's place (Compel) | `poedb.tw/us/Spell_Totem_Support` | "Instead of casting that spell, you will summon a totem that casts the spell for you." A totem the player places, not a creature already commanded; no shipped skill was found that casts from an existing minion, so choosing the minion by the aim is this game's own |
+| A barrier laid as a line (Thicket) | `poedb.tw/us/Frost_Wall` | "Creates a wall of ice which holds back enemies." A wall that blocks, where Thicket's line pins |
+| Burning ground laid as a line (Molten Cleave) | `poedb.tw/us/Flame_Wall` | "Create a wall of fire for a duration, which deals burning damage to everything in its area." |
+
+**Where each is in the code.** All in `game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp` unless named:
+`UCataclysmStrikeSkill::PullTheWeaponFree` (Buried Fire); `UCataclysmMovementSkill::EnemyToHaulIn` and
+`HaulTheLineIn`, branched in `ActivateAbility` beside the thrown weapon (Reel); `UCataclysmProjectileSkill::
+CommandedToCastThrough`, set in `ActivateAbility` before the press reads its origin, and `CastThrough` in
+`UCataclysmSkillTemplate::CastOrigin` (`CataclysmSkillTemplate.cpp`), cleared in `EndAbility` (Compel); the terrain
+branch of the strike's blow with `ThicketLineCm` (Thicket); `UCataclysmStrikeSkill::LeaveStrikeGround` (Molten
+Cleave, both). The new key is parsed in `CataclysmSkillShape.cpp` and listed in the generator's `SHAPE_RIDERS`, the
+simulation's `RIDERS` and section V of `docs/Cataclysm_GDD_v2.md`.
+
+**Tests.** `game/Source/Cataclysm/Tests/CataclysmDemonicDeliveryTwoTests.cpp`, group `Cataclysm.DemonicDeliveryTwo.`,
+one test per row, each with a control lane without the row and, for the two "can" rows, a lane with the row and
+nothing to aim at or command. Buried Fire's test has an enemy 5 m off the segment that is not struck; Molten Cleave's
+shows that with the enchantment held no ground covers either end of the arc, so the base line is not laid. A probe per stat in `CataclysmStatExemptionTests.cpp`. Python: each stat is in
+`CODE_BUILT_STATS` and the four `StatForSkill` reads are in the lookup inventory. The three switches are in `FLAG_STATS`
+since their rows were written: `test_every_flag_stat_is_still_used` refuses a switch there that no row grants.
+`tools/tests/test_apply_code_built_rows_batch7.py` runs the rows' script on a copy of the workbook, and holds that it
+writes no cell of Molten Cleave's own row and no forward-line row; `test_apply_data_only_drawbacks.py`, no longer the newest, keeps only its
+checks that need no copy. **The pins:** 939 effect rows over 745 enchantments (935 over 741 before), in
+`test_enchantment_effects_match_the_row_text.py`; no stated range is added, since every row is one figure.
+
+---
+
+## 2026-12-18 — The Dismantle tab dismantles every carried piece of the rarities the player ticks, after a second press that names what goes; the item card's frame reaches its column's edge on the forge and the merchant
+
+**Affects:**
+- The batch dismantle (`Player/CataclysmForgeCraft.h`, `Player/CataclysmForgeCraft.cpp`) and the ticked rarities kept until the game closes (`Player/CataclysmGameInstance.h`).
+- The forge's screen (`Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`), the merchant's screen (`Interface/CataclysmMerchantWidget.cpp`) and the captures (`Interface/CataclysmForgeShots.cpp`).
+- The generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, and the comparison against the mocks (`tools/compare_crafting_mocks.py`).
+- The tests (`Tests/CataclysmDismantleByRarityTests.cpp`, new; `Tests/CataclysmLearnedNamesFitTests.cpp`).
+
+### Why
+
+The owner asked for a way to dismantle many carried pieces at once, and then ruled that it be chosen by rarity, with a checkbox per rarity and one for all of them, rather than one "Dismantle all carried" button.
+
+The research named in the plan (not re-fetched for this entry): Diablo 4's "Salvage All" takes the inventory and not what is worn, and its Season 4 change, which made it take legendaries and uniques, cost players items they did not expect to lose. Diablo 3 offers salvage of all Normal, Magic or Rare items. The research settles which pieces a batch takes (carried only) and that it needs protection. This game has no lock or favourite mark on an item, so the protection is a second press that names what is destroyed; that wording is a judgement.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | Which pieces does it take? | Every carried piece of a ticked rarity that a single dismantle accepts. Never a worn piece, never the weapon made at character creation, never a stashed piece | Coordinating session, 2026-12-18, from the research and the single dismantle's existing rule |
+| 2 | How are they chosen? | Under the carried list: "All rarities", then one checkbox per rarity in `ECataclysmRarity` order, each label in its rarity's colour. "All rarities" is ticked exactly when every rarity is. Nothing is ticked when the forge opens; the choice lasts until the game closes and is not saved | Owner, 2026-12-18 (checkboxes). "All rarities" following the eight is a judgement |
+| 3 | What does the first press do? | Nothing is destroyed. The button "Dismantle checked rarities (N)" shows a confirm naming the count per rarity, the total yield and what it teaches, with "Dismantle N pieces". Changing a box, Cancel, another tab or another piece clears the confirm | Coordinating session, 2026-12-18 |
+| 4 | What does it give and teach? | Exactly what dismantling the same pieces one by one, in bag order, would: it is a loop of single dismantles. Chance gifts are shown as "about N" in total. Nothing is paid and no days pass | Coordinating session, 2026-12-18 |
+| 5 | Where does the item card's frame end? | At its column's edge, as the mocks draw it: x 1081 at 1920 x 1080, on the forge and the merchant. Inside the frame the card's text keeps 20 + 1 pixels, as mock 8 draws it. A list whose rows are the list itself (pieces, actions, the Learned tab's card) keeps the 24-unit gap from the scroll bar | Coordinating session, 2026-12-18; the merchant included "for consistency" by a later ruling the same day |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `a9cd7beeb`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.DismantleByRarity.` 7, `ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 65 performed, 65 succeeded; 0 test saves |
+| Guard proofs D1 to D3, with `prove_cpp_guard`, prefix `Cataclysm.DismantleByRarity.` | each failed exactly its predicted tests with the break in, and 7 of 7 passed restored |
+| Whole Unreal run | 7885 performed, 7885 succeeded; 1464 test saves, 0 left behind |
+| The item card's frame, right edge, against the mocks | 1081 against 1081 on 10 captures: forge tabs, views 7 to 9 and the merchant's Sell, Buy and Buy back |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+| Capture 12, the confirm | Legendary ticked; "Dismantle checked rarities (1)"; confirm "Dismantle 1 piece"; carried 2 before and 2 after |
+
+The breaks:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| D1 | the batch takes a piece the single dismantle refuses (`Player/CataclysmForgeCraft.cpp`) | `WornPiecesAndTheCreationWeaponStay` |
+| D2 | the batch takes every rarity whenever any one box is ticked (`Player/CataclysmForgeCraft.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `WithNothingTickedTheButtonCountsNoneAndSaysWhy`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm` |
+| D3 | the first press dismantles (`Interface/CataclysmForgeWidget.cpp`) | `TheFirstPressDestroysNothingAndNamesEachTickedRaritysCount`, `OnlyTheTickedRaritiesPiecesGo`, `ABoxChangedCancelATabOrAPieceClearsTheConfirm`, `TheYieldAndTeachingEqualOneByOneDismantlesInBagOrder` |
+
+**A fault of the change's own, found by the run.** Run 1, at `4813b92d4`, stopped at the forge groups: 64 of 65, `EveryScrollingListEndsItsTextAnInsetBeforeTheScrollBar` failed. The merchant's card was still checked as a scrolling list, which requires 24 before the scroll bar, while ruling 5 gives it 21. The list check was removed and the card-frame check kept; run 2 is at that commit.
+
+### Not proved
+
+- That the batch stops at a piece whose gift fails, keeping the pieces before it dismantled. No test makes a gift fail: a dismantle asks for no room, and its gifts go to stores that never refuse.
+- In capture 12 the chosen piece's panel says "This piece cannot be dismantled." above the batch confirm. Both are correct; whether they belong on one screen is left to the owner after play.
+- Nobody has played the screen.
+
+---
+
+## 2026-12-18 — Seismic Slam sends its shockwave on every attack at maximum Fervour, through a new event raised once per attack; the four line enchantments move onto it
+
+**Affects:**
+- A new event, `first_hit_of_an_attack`, raised by `ACataclysmPlayerCharacter::OnSomethingWasHit` (`Character/CataclysmPlayerCharacter.cpp`).
+- The flag behind it on the ability system component: `SetAttacksFirstHitPending` and `TakeAttacksFirstHit` (`AbilitySystem/CataclysmAbilitySystemComponent.h`), set by `UCataclysmSkillTemplate::BeginAttackOn` and cleared by `EndAttack` (`AbilitySystem/CataclysmSkillTemplate.cpp`).
+- The generator's event lists: `ACTION_ONLY_EVENTS`, `STRIKE_TARGET_EVENTS` and `SMITE_NEARBY_BY_HIT_EVENTS` (`tools/generate_datatables.py`).
+- Five rows, moved by `tools/apply_first_hit_of_an_attack_rows_2026_12_18.py`: Seismic Slam (`Berserker_twoh_012`) on the Passive Effects sheet, and Reaping Arc's line (DTH-SPR-H-1), Executioner's Arc's wave (WAR-GS-H-4), Leaping Cleave's wave (WAR-GS-M-2) and Shield Bash's shockwave (WAR-SHD-H-4) on the Enchantment Effects sheet.
+
+### What the owner ruled
+
+Seismic Slam's node reads: "Two-handed weapons only. When you attack at maximum Fervour, the shockwave from the attack travels along the ground dealing 30% per point of the hit's damage to all enemies in a line." Its row hung on `first_hit_dealt`, which is raised on the wearer's first blow on EACH CREATURE. So a second attack on a creature already struck sent no shockwave, even at full Fervour.
+
+Two readings were taken to the owner: once per creature, as the row did, or once per attack made at maximum Fervour. The owner, 2026-12-18: **"yes, every attack at max fervour"**.
+
+### Why a new event
+
+No event the game raised was both once per attack and sized by a hit:
+
+| Event | Raised | Why it does not fit |
+| :-- | :-- | :-- |
+| `attack_at_full_fervour`, `attack_use`, `melee_attack_use` | once per attack, in `BeginAttackOn` and the use's handling | before any blow lands, with no amount: the line deals 30% of the event's amount, so it would deal nothing |
+| `hit_dealt` | once for every enemy each blow strikes | a sweep striking three would send three shockwaves |
+| `first_hit_dealt` | the first blow on each creature | the reading the owner overruled |
+
+`first_hit_of_an_attack` is raised once per attack, on that attack's first landed blow, whatever it or an earlier attack struck before. It carries that blow's tags, its amount (what it took from health) and its target, as `first_hit_dealt` does.
+
+### The rules
+
+| Rule | Why |
+| :-- | :-- |
+| `BeginAttackOn` sets the flag when it begins an attack; `EndAttack` clears it; the first landed blow clears it | once per attack. A blow outside an attack window never raises the event, as `attack_at_full_fervour` is false outside one |
+| An evaded blow does not clear it | the event is the first LANDED blow, which is what "the hit's damage" needs |
+| The flag is taken BEFORE `hit_dealt` is raised | a row answering `hit_dealt` may deal a blow of its own, which comes back through `OnSomethingWasHit` while `hit_dealt` is still being acted on. Taken after, that blow would use the attack's one event up while the event itself is dropped (`ActOnEvent` acts at depth one) |
+| A blow refused by "Your first hit against each enemy deals no damage" does not take the flag; the next blow of the attack that lands takes it | ruled by the coordinating session on 2026-12-18: a refused blow is not a hit. Nothing had to change: the refusal returns in `UCataclysmSkillEffects::ApplyHit` before any damage is written, so the blow is never announced and never reaches `OnSomethingWasHit`. An attack whose only blow is refused sends no wave |
+| Never for a minion's blow or a retaliation | neither is the attack's own blow. The minion half was approved with the proposal; the retaliation half is my judgement, approved by the coordinating session |
+| NOT in `HIT_FIRED_EVENTS`, so a row on it takes no default trigger cooldown | the 0.25 second default stops a row firing for every enemy of one blow; this event fires once an attack already, and a wait would drop the shockwave of a second attack made within it. A judgement, approved by the coordinating session |
+| In `STRIKE_TARGET_EVENTS`, as `first_hit_dealt` is | it is raised with the struck enemy, and `test_every_event_a_strike_may_hang_on_is_fired_with_a_character` requires every such event in that list or in the list of events whose character cannot be struck |
+
+Seismic Slam's generated row also loses the default 0.25 second wait it took on `first_hit_dealt` (`PassiveEffects.csv`, `TriggerCooldown` 0.25 to 0).
+
+### The four line enchantments
+
+Reaping Arc's line, Executioner's Arc's and Leaping Cleave's blade waves, and Shield Bash's shockwave each deal a share of "the damage the swing's first hit dealt" (Shield Bash's: "of the hit"). They hung on `hit_dealt`, and a trigger cooldown stood in for "once a swing". This log said so: "The two blade waves state 0.5, one wave a swing, as Reaping Arc's line does", and "A 0.5 second trigger cooldown makes it one line a swing, since `hit_dealt` is raised for every enemy". Shield Bash took the default 0.25 seconds, and its script said "Shield Bash strikes one enemy, so the default wait is one line a use".
+
+The coordinating session ruled the same day that they move to the new event, and that the cooldown goes if it existed only to stand in for "the swing's first hit"; it did, for all four. On the new event a quick second swing lays its own line, and a slow sweep cannot lay two.
+
+### How the rows were moved
+
+The scripts that first wrote the five rows only append, and refuse a row that holds other values. So a reword script, as `tools/apply_heavy_cooldown_rows_to_attack_speed_2026_12_16.py` is, rewrites the seven cells: each cell must hold the old value or the new, anything else is refused and nothing saved, and the workbook is read back after saving. The scripts that first wrote the rows state the new values, because their tests check the repository's workbook holds what they write: `tools/reapply_war_trees_data_rows_workbook.py`, `apply_death_skill_enchantments_slice1_2026_12_05.py`, `apply_war_skill_enchantments_batch1_2026_12_09.py` and `apply_skill_enchantments_batch3_2026_12_09.py`.
+
+### Evidence
+
+- The rewrite script's dry run named exactly the seven cells, and the generated tables changed in exactly five rows, each in its event and its wait only.
+- `tools/tests/test_apply_first_hit_of_an_attack_rows.py`: the round trip on a copy, a refused third value, each generated row on the new event with no wait, and the War script stating the new event.
+- The four scripts' own tests, the script-order chain and the enchantment wording tests: "90 passed in 74.77s".
+- `Cataclysm.FirstHitOfAnAttack.ARowsBlowAnsweringTheHitLeavesTheAttacksOneWaveSizedByTheAttacksOwnBlow`, added at the coordinating session's request: a hand-built row answers `hit_dealt` with a blow of its own on the struck creature, and the attack still sends one wave, of 30% of its own blow. The control: that row's blow alone, outside any attack and with the line row given no condition, sends none. The guard proof S4 takes the flag after `hit_dealt` instead of before, and is predicted to fail that test only.
+- `Cataclysm.FirstHitOfAnAttack.AFirstHitTheDrawbackRefusesLeavesTheAttacksWaveToItsNextBlowThatLands`, added at the coordinating session's request: with the drawback given by hand, a sweep whose first blow (on the nearer, fresh creature) is refused and whose second (on a creature struck before) lands sends one wave, of 30% of the blow that landed. The controls: a lone swing whose only blow is refused sends none, and the same swing without the drawback sends its wave. The guard proof S5 makes the refusal take the flag, and is predicted to fail that test only.
+- Measured on 2026-12-18 on 27ebac059 (this branch with development d0692e8f9 merged):
+  - `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+  - `python tools/run_editor_python.py tools/generate_datatable_assets.py`: `rebuilt 2 DataTable assets and left 33 already current, 5788 rows in total across /Game/Data` (committed as 64a9c3d1c); then `tools/tests/test_datatable_assets_are_current.py`: `18 passed`.
+  - `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitOfAnAttack.+Cataclysm.DeathEnchantmentActionsInPlay."`: `Tests: 10 tests performed, 10 succeeded, 0 failed` (4 and 6 by group); `Test saves: 0 written and deleted, 0 left behind`.
+  - `python tools/unreal_build.py tests`: `Tests: 7861 tests performed, 7861 succeeded, 0 failed. 104 skipped part of what they check` (the worktree has no Paragon art); `Test saves: 1464 written and deleted, 0 left behind`. 7861 is what was registered: development's 7857 and this branch's 4.
+  - Five C++ guard proofs with the same prefix, all PROVED, every restored run `10 tests performed, 10 succeeded, 0 failed`. S2, S4 and S5 failed exactly the tests predicted (2, 1 and 1). **S1 and S3 each failed one test more than predicted (7 against 6, 4 against 3): the refused-first-hit test, which reads the same flag.** Their predictions were written before that test was added and were not updated when it was; that is a prediction error of the building session's. With S1 the event is never raised, so its wave is 0; with S3 its landing blow is on a creature struck before, so the old rule raises nothing.
+- Python: the one whole run, on 4f58c2ee9, `1 failed, 12713 passed, 11 skipped`; its failure was `test_datatable_assets_are_current`, the two CSVs this branch changes not yet rebuilt into assets, which the window's asset step did. After development 4efcf8c77 (#3431) was merged as 2ba9228c7, after the window and not compiled on this branch, the 286 files that read what it brought: `5869 passed, 6 skipped`; JUnit tests=5875, failures=0, errors=0, skipped=6. After development c1eaabcb0 (#3432, minion retaliation, +9 Unreal tests) was merged as ba6dc43cd, with no conflict and not compiled on this branch, the 433 files that read what it brought: `8403 passed, 10 skipped`; JUnit tests=8413, failures=0, errors=0, skipped=10.
+
+### Not proved
+
+- Nobody has played with any of the five rows.
+- A blow outside any attack window never raises the event; no test checks it.
+
+### Found and not changed
+
+`python tools/reapply_war_trees_data_rows_workbook.py --check` refuses on `Saboteur_basic_gadget_sus_001` ("which are not the rows the War trees' data rows writes; somebody has written it since"). It refuses the same way on development d91c6cd50 with development's own copy of the script, so it is older than this change.
+
+---
+
+## 2026-12-18 — The Forge, Jeweler and Enchanter tabs show the whole piece first and one part on request, and the residue options are one setting shown on all three
+
+**Affects:**
+- The forge's screen (`Interface/CataclysmForgeWidget.cpp`, `Interface/CataclysmForgeWidget.h`, `Interface/CataclysmForgeLayout.h`, `Interface/CataclysmForgeLayout.cpp`) and the new card line it shows (`Interface/CataclysmCraftCardRow.h`, `Interface/CataclysmCraftCardRow.cpp`).
+- The look constants' Python copy (`tools/crafting_screen_spec.py`), the generator of the crafting widgets (`tools/generate_crafting_screen_assets.py`) and the widgets it writes, with the new `game/Content/Interface/WBP_CraftCardRow.uasset`.
+- The captures (`Interface/CataclysmForgeShots.cpp`) and the comparison against the mocks (`tools/compare_crafting_mocks.py`, which gains `--screen progressive`).
+
+### Why
+
+The owner approved three more mocks on 2026-12-18, views 7 to 9: "Forge views approved, include Jeweler and Enchanter, before checkboxes". In them the Forge tab first lists only what acts on the whole piece, and an affix's own actions appear only after the affix is chosen on the item card. Before this change every affix's actions were listed at once, one long list per piece.
+
+This is layout to an approved image, so no genre research applies. Ruling 3 below is a judgement by the coordinating session, labelled as one.
+
+### What was decided
+
+| # | Question | Ruling | Who |
+| :-- | :-- | :-- | :-- |
+| 1 | What does the Forge tab list first? | Only what acts on the whole piece: the upgrade, "Add a learned affix...", and the residue options. Choosing an affix on the card shows only that affix's reroll, perfect, raise tier and shift, with Back. Back, or choosing the same affix again, returns to the first list. Changing the piece or the tab clears the choice. | Owner, 2026-12-18 (mocks 7 and 8) |
+| 2 | Do the Jeweler and Enchanter tabs work the same way? | Yes. Choosing a socket on the card shows only that socket's gems, type changes and unsocket. On the Enchanter the "Infuse <type>" rows become one "Add a damage type you choose..." row that opens a list of types. | Owner, 2026-12-18 ("include Jeweler and Enchanter") |
+| 3 | Where do the Chaos Stabilizer and the Tainted Shards show? | On every tab whose crafts they change, Forge, Enchanter and Jeweler, under RESIDUE OPTION. Each is one setting: turning it on at one tab shows it on at the others, so a setting made on one tab never changes a craft on another without being shown there. | Coordinating session, 2026-12-18; the Shards included by a later ruling the same day |
+| 4 | Where does the scroll-bar gap go on a chosen card line? | Lines inside a framed card keep the card's gap, as mock 8 draws them: the line's outline ends 20 px inside the frame's right edge. A list whose rows are the list itself (pieces, actions) keeps the earlier rule, highlight to the scroll bar. | Coordinating session, 2026-12-18 |
+
+### Proof
+
+Run on 2026-12-18 in one Unreal window, run 2, at `1d7cdf31a`. Every figure below is copied from what the run printed.
+
+| Check | Result |
+| :-- | :-- |
+| Forge groups (`Cataclysm.ForgeProgressive.` 12, `ForgeMockMatch.` 12, `ForgeAffixChange.` 6, `ForgeScreen.` 12, `Dismantle.` 10, `ForgeDamageTypes.` 6) | 58 performed, 58 succeeded; 0 test saves |
+| Guard proofs B1 to B5, with `prove_cpp_guard`, prefix `Cataclysm.ForgeProgressive.` | each failed only its predicted tests with the break in, and 12 of 12 passed restored |
+| Whole Unreal run | 7858 performed, 7858 succeeded; 1473 test saves, 0 left behind |
+| Gap between the Learned list's text and its scroll bar | 29.0, 29.0 and 28.5 panel units at 1920 x 1080, 2560 x 1080 and 1280 x 720 |
+| Chosen piece's highlight against the mocks | 378 pixels against 380 on all 5 forge tabs, all 3 merchant tabs and views 7 to 9 |
+| Chosen card line's inset from the card frame, views 8 and 9 | 21 pixels against the mock's 20 |
+
+The breaks, all in `Interface/CataclysmForgeWidget.cpp`:
+
+| | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| B1 | a second press on a chosen affix keeps it chosen | `SelectingAnAffixShowsExactlyItsRowsAndBackOrReselectionReturns` |
+| B2 | the first list also shows each affix's own shift rows, which belong to the affix's view | `TheForgeOpeningViewListsNoAffixsOwnRows` |
+| B3 | the socket view lists every socket but the chosen one | `TheJewelerSocketViewListsOnlyThatSocketsRows`, `AJewelerCraftsQuotedResidueIsHalvedWhileTheStabilizerIsOn`, `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+| B4 | the Stabilizer shows on only at the Forge | `TheStabilizerTurnedOnAtTheJewelerShowsOnAtTheForge`, `TheStabilizerTurnedOnAtTheForgeShowsOnAtTheJeweler`, `TheEnchanterShowsTheSameStabilizerSetting` |
+| B5 | the Forge shows the Shards on only when two or more are used | `TheTaintedShardsTurnedOnAtTheJewelerShowOnAtTheForgeAndShortenItsQuotedDays` |
+
+**Two faults of the run's own registration, both found by the run.** Run 1 stopped at B3, because its prediction named two tests and the Shards test, added after the prediction was written, failed too, correctly. Run 2 ended with its last gate failed, because that gate failed on any "not checked" line, and the new card-line row prints "not checked" on every tab whose mock has no chosen card line. With the gate narrowed to exclude those lines, run 2's saved outputs pass every gate.
+
+### Not proved
+
+- The item card's frame in views 8 and 9 ends at x 1057, and the mock's at x 1081: 24 pixels short of the column edge. The coordinating session ruled that the frame must reach the column edge, as the mock draws it, with the card's text keeping its 24-unit gap inside the frame. That lands with the rarity checkboxes, as a gated comparison row.
+- Nobody has played the screen.
+
+---
+
+## 2026-12-18 — "Your first hit against each enemy deals no damage" refuses the wearer's first hit on each enemy, and "Your melee skills reach 50-100 centimetres less far" shortens a melee strike to no less than half its stated reach (new-code drawbacks slice 6)
+
+**Affects:** `UCataclysmSkillEffects::ApplyHit` (the first-hit check) and the new stat name
+`UCataclysmSkillEffects::FirstHitDealsNoDamageStat`; the new `FCataclysmHitDelivery::MayMarkItsTarget`;
+`UCataclysmSkillTemplate::MeleeReachBonusCm`, `ScaledRadiusCm`, the new `WithMeleeReachBonusCm` and
+`MeleeReachFloorShare`; `UCataclysmBasicAttack::ReachCmOf`; one new stat with no attribute, `first_hit_deals_no_damage`.
+
+**What the owner approved** (2026-12-18, through the coordinating session): all 22 drawbacks of the "more drawbacks"
+proposal. This slice is two of them:
+- D2-2 "Your first hit against each enemy deals no damage";
+- D3-2 "Your melee skills reach 50-100 centimetres less far", the existing stat `melee_reach_centimetres` at -50 to
+  -100, scoped to `Type.Melee` like the benefit it mirrors.
+
+**No workbook rows in this slice**, as in slices 1 to 5: each test gives the character the stat by hand, and the rows of
+all fourteen new-code drawbacks land later in one workbook slice.
+
+### The rules
+
+| Question | Rule | Settled by |
+|---|---|---|
+| What the refused first hit does | Nothing: no damage, no announcement, no ailment, no on-hit row, no leech, no retaliation against it, no Fervour, and no critical strike charge spent. Its caller is told it landed on nothing (`bEvaded`), as slice 1's refused blow is | Ruling Q5 of the drawbacks plan, kept by ruling F1 of this slice, 2026-12-18 |
+| The "first hit" rows a wearer holds | They never act for the wearer. Eleven rows read "first hit": six enchantment benefits and five passive rows (Onset, The First Cut's three, `Berserker_twoh_012`). The refused blow is the first hit, raises no `first_hit_dealt`, and every later blow is not the first | Ruling F1: the alternative, setting them off from a blow of 0, is a second rule a player would have to find by testing |
+| What the refused hit records | Everything any first blow records (`NoteStruckBy`): the enemy is struck, the time of its first blow (the "5 seconds after first being hit" row) and the time the striker's combat with it began. Never as a critical strike | Ruling F2 |
+| Which blows are refused | The wearer's own hits on an enemy, read on the instigator's own ability system. Not a tick, which is not a hit. Not a ground zone's pulse, which is dealt by `ApplyDirectDamage` and never reaches `ApplyHit`. Not a minion's blow, which is the minion's, dealt by `ApplyDirectDamage` too | Ruling Q6 of the drawbacks plan: a tick, a zone's pulse and a minion's blow are not your hits |
+| Which blows use the first hit up | Every blow the vital attribute set records as a first blow: the wearer's tick, a zone's pulse, and a minion's blow when its summoner holds Conduit, because then it counts as the summoner's (`UCataclysmCombatEvents::AttackerOf`). Not the six it does not record (a consequence of a death, a row's answer to an event, an ailment's explosion at its end, a share of a blow on an ally, a point-blank skill's share at an ally, converted damage); the refused-hit check leaves those six alone too | The vital set's own rulings of 2026-10-07 to 2026-11-01 |
+| How the two lists of six stay the same | `ApplyHit` asks `FCataclysmHitDelivery::MayMarkItsTarget`; the vital set reads the stamps those fields write. `tools/tests/test_first_hit_exclusions_match_the_vital_set.py` fails when the two differ | Ruling F3: one function and a test, rather than moving the vital set onto the delivery in this slice |
+| "Each enemy" | For that enemy's whole life: the record is cleared only when it is revived | The record's existing rule |
+| This drawback with a "first hit" benefit on one item | Not excluded. The roll has no mechanism that keeps a benefit and a drawback apart (its only pairing rules: a drawback no milder than its benefit, no drawback twice on one item, a set's fixed pair), and the Forge rerolls either | Ruling F6, 2026-12-18 |
+| What D3-2 shortens | Every melee strike, the basic attack included: the same stat and scope as the benefit it mirrors, which lengthens the basic attack, so the two cancel everywhere | Ruling F4. Ruling Q1 (the basic attack is not one of "your skills") is about drawbacks that could leave nothing to press, which a shorter swing does not |
+| How far it can shorten | To no less than half the skill's stated radius (`MeleeReachFloorShare`, 0.5), and only when the reach rows add up to less than nothing. The floor never raises a reach something else set lower: a melee area strike made smaller by its area keeps that reach | Ruling Q13 of the drawbacks plan, kept by ruling F5. The shortest melee reach in the data is 1.5 m, so the floor is at least 75 cm, and a strike from the player's own body reaches an enemy standing against it at 42 cm |
+| Where the bonus is added | Only in `WithMeleeReachBonusCm`, which the swing (`ScaledRadiusCm`) and the basic attack's walk (`ReachCmOf`) both call, so the walk stops where the swing reaches | This slice's design |
+
+### Evidence
+
+Measured on 2026-12-18, on 8786c2d67 (this branch with development 02f0da2f5 merged).
+
+- `python tools/unreal_build.py build`: `Build: Succeeded - 117 actions, 107 files compiled`.
+- `python tools/unreal_build.py tests --prefix "Cataclysm.FirstHitAndReach.+Cataclysm.StatExemption.+Cataclysm.NewCodeDrawbacks."`:
+  `Tests: 54 tests performed, 54 succeeded, 0 failed` (11, 37 and 6 by group); `Test saves: 0 written and deleted, 0
+  left behind`.
+- `python tools/unreal_build.py tests`: `Tests: 7845 tests performed, 7845 succeeded, 0 failed. 104 skipped part of what
+  they check` (the worktree has no Paragon art); `Test saves: 1473 written and deleted, 0 left behind`. 7845 is what was
+  registered before the run: development's 7834 and this slice's 11.
+- Six C++ guard proofs, `prove_cpp_guard` with the prefix `Cataclysm.FirstHitAndReach.`. Each changes a condition or a
+  value, each failed exactly the tests predicted before the window, and each restored run was `11 tests performed, 11
+  succeeded, 0 failed`:
+
+  | Break | Failed with the break in |
+  | :-- | :-- |
+  | The "not yet struck" check inverted (`&& !Struck->WasStruckBy(StrikerKey)` to `&& Struck->WasStruckBy(StrikerKey)`) | 7: all seven first-hit tests; only the four reach tests passed |
+  | The refused hit reported as landed (`bEvaded = true` to `false`) | 1: `TheFirstHitOnEachEnemyDealsNothingAndMarksItAndTheNextIsDealtInFull` |
+  | The refused hit marks the enemy under the defender's key instead of the wearer's | 5: `TheFirstHitOnEachEnemy...`, `AStrikesFirstUse...`, `ARowsAnswerToAnEvent...`, `ARefusedFirstHitDrawsNoRetaliation...`, `ARefusedFirstHitIsAnnouncedToNobody...` |
+  | `MayMarkItsTarget` reads `bIsAnExtraStrike` in place of `bIsARowsAnswerToAnEvent` | 1: `ARowsAnswerToAnEventIsDealtAndDoesNotUseTheFirstHitUp` |
+  | `MeleeReachFloorShare` set from 0.5 to 0 | 3: the three `AShortenedReach...` tests |
+  | The reach rows' sum floored at nothing again (`FMath::Max(0.0f, ...)`) | 3: `AShortenedReachIsTakenOffAMeleeStrike...`, `AShortenedReachShortensTheBasicAttack...`, `TheShortestReachAtItsFloorStillStrikes...` |
+
+- The Python tests that read what the merge of 02f0da2f5 brought (559 files): `10386 passed, 10 skipped`; JUnit
+  tests=10396, failures=0, errors=0, skipped=10.
+- Development 618563197 merged after the window: it changes one C++ test file, `CataclysmPassiveTreeTests.cpp`, and
+  adds no test, so the Unreal figures above stand. The three Python files that read it: `53 passed`.
+- Development 2c8f5f0e6 (#3428, the forge and merchant screens) merged after that, as eccf5981b. It adds 12 Unreal
+  tests of its own and was not compiled or run on this branch; the Unreal figures above were measured on base
+  02f0da2f5 and stay as measured. The only file both it and this slice change is this one, the merge's one conflict,
+  resolved as development's file with this entry first. The 286 Python files that read what it brought:
+  `5866 passed, 6 skipped`; JUnit tests=5872, failures=0, errors=0, skipped=6.
+- Development 427b6963a (#3430, the Cataclysm bosses at tier 1) merged after that, as edecc81b4. It adds no Unreal
+  test (development's whole run is 7846) and was not compiled or run on this branch. The only file both it and this
+  slice change is this one, the merge's one conflict, resolved the same way. The 397 Python files that read what it
+  brought: `7425 passed, 9 skipped`; JUnit tests=7434, failures=0, errors=0, skipped=9.
+- `python -m pytest tools/tests/test_first_hit_exclusions_match_the_vital_set.py`: `3 passed`.
+- Its guard proof, `break_and_run` with `!bIsAnExplosionAtAnAilmentsEnd` in `MayMarkItsTarget` changed to
+  `!bIsAnExtraStrike`: `PROVED: 1 failed, 2 passed | restored: 3 passed`. The test that failed:
+  `test_may_mark_its_target_reads_exactly_the_six_fields_they_are_stamped_from`.
+
+### Not proved
+
+- Nobody has played either drawback.
+- The rows themselves do not exist yet. Each test gives the character the stat directly.
+- No test drives one of the eleven "first hit" rows with the drawback worn. The tests show the refused hit is not
+  announced, that the next hit's announcement says it is not the wearer's first, and that the enemy is recorded as
+  struck, which is what those rows read.
+- No test lays a skill's stated ailment with the drawback worn. The refused hit reports `bEvaded`, which is how slice
+  1's refused blow keeps its caller from laying one.
+- A trap's or a gadget's copy of a skill is the wearer's hit under this rule, as in slice 1, and has no test.
+
+### Left for later
+
+- The workbook rows for the two drawbacks land in the one workbook slice that carries all fourteen new-code
+  drawbacks.
+
+---
+
 ## 2026-12-18 — At tier 1 an arena boss holds 1.75 times its rung's health, not five, and strikes for 0.053 times its damage
 
 **Affects:** `CataclysmArenaBossHealthMultiplierByTier` and `CataclysmArenaBossDamageMultiplierByTier` in `ACataclysmDungeonGameMode` (`CataclysmDungeonGameMode.h`), read by `GiveTheArenaBossItsContributions`, which replace the single `CataclysmArenaBossHealthMultiplier`; the design document's arenas bullet; every arena boss of all three Cataclysms at both rungs, at tier 1 only. Tier 2 and above are unchanged.
@@ -174,6 +5210,83 @@ and this slice's 10); `Test saves: 1473 written and deleted, 0 left behind`.
 ruff "All checks passed!". After development `16df895f6` was merged in (`7d5209f22`), the 405 test files that read what
 it brought printed `7538 passed, 9 skipped`; after `d24b17a76` (`5c88fadeb`), its 368 printed `7565 passed, 10 skipped`.
 Neither merge has run in Unreal with this slice.
+
+---
+
+## 2026-12-18 — An enemy that hits the player becomes the target of every minion the player commands, until it dies or stops hitting, and each minion keeps its own threat (amends the threat entries of 2026-12-09)
+
+**Affects:** `UCataclysmMinionThreat`'s new `RetaliationTargetFor`, `RetaliationSecondsFor` and record of who hit each player, and its new table per minion (`MinionTableOf`, `MinionThreatOf`, `ThreatFor`, `StrongestFor`, the two-table `LeanFor`, `FCataclysmThreatTable::LeanOf` and `Capacity`) (`Character/CataclysmMinionThreat.h`, `Character/CataclysmMinionThreat.cpp`); `ACataclysmEnemyController::ChooseTarget` and `ChooseByThreat` (`Character/CataclysmEnemyController.cpp`); the new tests `Tests/CataclysmMinionRetaliationTests.cpp` and two new tests in `Tests/CataclysmMinionChoiceTests.cpp`; two threat-scale tests that now forget the record after their blows (`Tests/CataclysmMinionChoiceTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); three tests that now read threat against a minion from that minion's table (`Tests/CataclysmMinionThreatTests.cpp`, `Tests/CataclysmGuardTheMasterTests.cpp`); Guard the Master's text (`docs/Necromancer_Class_Tree_Final.json`, which generates `game/Data/PassiveNodes.csv`); the GDD's minion paragraph (the one that opens "What a minion or thrall the player commands attacks is chosen by threat"). It amends the three entries of 2026-12-09 below on minion threat: the threat scale stays, this rule comes before it, and threat against a minion is now that minion's own.
+
+### Why
+
+The owner, playing on 2026-12-18, relayed verbatim by the coordinating session: "It doesn't seem like our dynamic minion targeting is working correctly. I'm getting wailed on and they're just running off doing their own thing. Either that or the threat weighting isn't correct. I think it should be if an enemy hits you they instantly come back to kill it."
+
+**It was the weighting, not a fault in the wiring.** The owner's packaged log was read, read only. Of 753 blows on the player, the minions struck that attacker within 3 seconds after 327, struck only other enemies after 395, and struck nothing after 31; 19 of the 73 enemies that hit the player more than once were never struck. The minions struck enemies 9,940 times in that log against the player's 753 blows taken, so threat against the minions outweighed threat against the player: an estimated lean of about 0.58, where the minions' side weighs about 0.84 and the player's about 0.16. Those two figures are estimates from the log's counts, not read from the game.
+
+### What was decided
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Which minions | Every minion and thrall the player commands that walks, ranged ones included. A gadget or a trap keeps its own rules: it is a machine the player placed, not a follower | The plan, approved by the coordinating session, 2026-12-18 |
+| What counts | An enemy's blow on the player, landed, blocked or evaded: the same blows the threat table counts. Not a tick of damage over time, and not an attack only begun | The coordinating session, 2026-12-18 ("an evaded or blocked blow counts (yes)") |
+| How long | The enemy stays the target while it lives, stands within 20 metres of the player (the leash's break distance) and has hit the player within the last 4 seconds | The coordinating session, 2026-12-18 ("4 s window") |
+| Several attackers | One at a time. When the target dies or goes quiet, the enemy that hit the player most recently since takes over, if that blow is within the window; with none, the threat scale decides again | The coordinating session, 2026-12-18 |
+| Guard the Master | Lengthens the window to 8 seconds, and keeps doubling a blow's threat for the threat scale | The coordinating session, 2026-12-18 |
+| Order in the choice | A taunt, then a Quarry order, then this rule, then a gadget's own rules, then the threat scale | The coordinating session, 2026-12-18 |
+| A player travelling by blinks and dashes | The rule still applies; the leash still brings back a minion past its break distance before it fights | The plan, approved by the coordinating session, 2026-12-18 |
+| The log | One line at each change of target: "MINION RETALIATION: <player>'s minions take <enemy>, which hit it N.N s ago." | The coordinating session, 2026-12-18 |
+
+**The first attacker is taken when its blow is noted**, when the minions hold no target, so that two attackers striking before any minion next chooses cannot lose the first. A judgement of this session, in keeping with "one at a time".
+
+**Guard the Master's text states the 8 seconds**, ruled by the coordinating session the same day ("a player must not have to test to find it"). It now reads: "Enemies that hit you build twice the threat with your minions, your minions keep attacking an enemy that hit you for 8 seconds after its last hit rather than 4, and your minions deal +3% increased damage per point to enemies with threat against you." The sentence is in `docs/Necromancer_Class_Tree_Final.json`, not the design workbook, so the workbook was not taken; `tools/generate_datatables.py` regenerated `game/Data/PassiveNodes.csv`, and that one row changed.
+
+### Each minion keeps its own threat
+
+The owner, the same day, relayed verbatim by the coordinating session: "also, each individual minion should have it's own dynamic threat tracker. It makes them play better and prevents minions spawning immediately rushing to help the one minion getting attacked".
+
+| Question | Ruling | Who |
+| :-- | :-- | :-- |
+| Threat against the player | Stays in one table per player, shared: a blow on the player 10 (20 with Guard the Master), an attack begun at the player 5, standing within 4 m of the player 2 a second. Every minion reads it; it is not copied into each minion | The amendment, approved by the coordinating session, 2026-12-18 |
+| Threat against a minion | In that minion's or thrall's own table only: a blow on it 4, an attack begun at it 2. No nearness to a minion is counted. A table keeps at most 8 enemies, and goes when its minion dies | The same, with the cap of 8 approved |
+| A minion summoned later | Starts with an empty table of its own | The owner's request |
+| Each minion's lean | Its own: (0.5 x M + 1 x P) / (5 + M + P), with P the player's total against the player and M its own total. The candidates are the strongest 16 of the player's table and the strongest 8 of its own | The amendment, approved |
+| A minion struck itself | Answers its attacker through its own lean, as before: one blow leans it to 2/9, and about five turn it when another enemy stands nearer the player. Only the player's attacker is taken at once | The coordinating session chose option (a), 2026-12-18 |
+| Defending another minion | No minion defends another. A minion may still take an enemy fighting another minion because it is nearest the player, ahead of the walk, or within its own sight | The coordinating session, 2026-12-18 |
+| Guard the Master | Unchanged: it doubles a blow on the player in the player's table, its damage reads threat against the player, and it lengthens the window to 8 seconds | The amendment, approved |
+
+**Cost, estimated and not measured:** a minion's choice reads two tables, at most 32 and 8 entries, against one of at most 32 before, and makes no new spatial search.
+
+### Sources
+
+The rule is the owner's own. The plan's research found no shipped game whose minions switch at once to whatever hit their owner; Path of Exile and Last Epoch put the player's command first and favour enemies near the player. That research is not re-checked here and is cited only as the background to the plan, not as evidence for the rule.
+
+### Evidence
+
+Run in Unreal on 2026-12-18 at 8c3b38ac0 (this branch with development 427b6963a merged), in the window the coordinating session gave, every figure registered before the run.
+
+| Step | Registered | Printed |
+| :-- | :-- | :-- |
+| Build | incremental | "Build: Succeeded - 117 actions, 107 files compiled" |
+| `tools/generate_datatable_assets.py` in the editor | rebuilt 1 DataTable asset | "rebuilt 1 DataTable assets and left 34 already current, 5788 rows in total across /Game/Data"; it changed `DT_PassiveNodes.uasset` and the recorded hash of `PassiveNodes.csv` only, committed as ee77f174a |
+| The four minion groups (prefix `Cataclysm.MinionRetaliation.+Cataclysm.MinionChoice.+Cataclysm.GuardTheMaster.+Cataclysm.MinionThreat.`) | 24 | "24 tests performed, 24 succeeded, 0 failed" (7, 7, 4, 6); test saves 0 written, 0 left behind |
+| Whole run, at ee77f174a | 7855 | "7855 tests performed, 7855 succeeded, 0 failed"; "Test saves: 1464 written and deleted, 0 left behind". 104 tests skipped part of what they check, because a worktree has no Paragon art |
+
+Eight guard proofs (`prove_cpp_guard`), each a change to a condition, a value or an argument. Each failed exactly the tests registered for it with the break in, and passed all 7 of its group once restored.
+
+| Proof | Break | Failed with the break in |
+| :-- | :-- | :-- |
+| Retaliation off | `ChooseTarget`: `Attacker != Driven` made `==` | 5 of 7 `Cataclysm.MinionRetaliation.`: OneBlowOnThePlayerTurnsAMinionFromTheMonsterStrikingIt, TheMinionsLetGoFourSecondsAfterTheLastBlowOrEightWithGuardTheMaster, OneAttackerAtATimeAndTheLatestTakesOverWhenItGoesQuietOrDies, ASkeletalMageTurnsToAnAttackerBeyondItsBoltsReach, ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| The 4-second window | `StillRetaliatedAgainst`: 10 seconds added to the window | 2: TheMinionsLetGo..., OneAttackerAtATime... |
+| Guard the Master's 8 seconds | `RetaliationSecondsFor`: the passive's check made `> 1.0f` | 1: TheMinionsLetGo... |
+| One attacker at a time | `Note`: a later attacker replaces a target still hitting | 1: OneAttackerAtATime... |
+| No tick of damage over time | `CataclysmCombatEvents.cpp`: a tick counted as a blow | 1: ATickOfDamageOverTimeOnThePlayerTurnsNoMinion |
+| A gadget keeps its own rules | both guards broken: `ChooseTarget` and `PlayerSideOf` | 1: AGadgetKeepsItsOwnChoiceWhenThePlayerIsHit |
+| A minion reads its own table | `MinionTableOf` finds no table for a minion | 3 of 7 `Cataclysm.MinionChoice.`: WithOnlyTheMinionsUnderAttackAMinionTakesTheirAttacker, AMinionSummonedLaterIgnoresAnEnemyStrikingAnotherMinion, AMinionStruckItselfAnswersItsAttackerAndTheMinionBesideItDoesNot |
+| One table per minion, not one shared | the four reads and writes of a minion's table pointed at the player's key | 2: AMinionSummonedLaterIgnores..., AMinionStruckItselfAnswers... |
+
+Python: the whole suite at 90bdc2bd9 printed "2 failed, 12694 passed, 11 skipped" (JUnit: 12707 tests, 2 failures). One failure was `test_datatable_assets_are_current`, expected until the editor step above. The other was `test_no_local_hides_a_class_member`, which found a local `Kept` hiding the class's constant; aa6ad86b5 renamed it, and that file then passed 14 of 14. After each merge of development, the test files that read what the merge changed were run, with ruff: after `d24b17a76` (540 test files) `1 failed, 9734 passed, 10 skipped`, the one failure the expected table check; after `427b6963a` (511) `1 failed, 9266 passed, 11 skipped`, the same expected failure; after `d0692e8f9` (332), past the window, `7284 passed, 7 skipped`. Ruff printed "All checks passed!" each time.
+
+**Not proved.** The order of the Quarry check before this rule: its test (`AQuarryOrderComesBeforeRetaliation`) passes, but no break was run, because one would mean moving code. The cap of 8 enemies in a minion's table: no test fills one. **Nobody has played it.**
 
 ---
 

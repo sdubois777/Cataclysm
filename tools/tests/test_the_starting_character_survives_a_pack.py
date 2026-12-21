@@ -785,9 +785,10 @@ def make_creature(kind: str, rarity: str, context: tuple, modifiers: list[str], 
     strike too (`ApplyModifierAttributes`), at the kind's own multiplier; and Armored Juggernaut's armour and Battle
     Scarred's critical strike chance and resistance. A Gunner's `volley` is its three pellets of 40%.
 
-    `played`, under the rules as the owner's logs were played: a tier-1 Legendary or Herald at its full health, energy
-    shield and damage. The logs were written before #3388 halved them (`enemy_stats.herald_and_legendary_cut`), so
-    the cut `strength_on_floor` applies is divided out again (the coordinating session, 2026-12-18)."""
+    `played`, under the rules as the owner's logs were played: a tier-1 or tier-2 Legendary or Herald at its full
+    health, energy shield and damage. The logs were written before #3388 halved them at tier 1 and before the tier 2
+    curve of 2026-12-19 halved them at tier 2 (`enemy_stats.herald_and_legendary_cut`), so the cut `strength_on_floor`
+    applies is divided out again at whatever tier it applies (the coordinating session, 2026-12-18)."""
     from cataclysm_sim import damage as dm
     from cataclysm_sim import enemy_stats as es
 
@@ -1913,11 +1914,12 @@ def test_a_blow_reaches_the_imps_its_shape_covers(constants, weapon) -> None:
 
 
 def test_the_starting_skills_are_the_default_pairs_own_rows(constants) -> None:
-    """The corrected fight reads Greataxe and Demonic's rows: Molten Cleave states 186% at 1.8 swings, its hits are
-    area damage and Emberhurl's, a projectile's, are not."""
+    """The corrected fight reads Greataxe and Demonic's rows: Molten Cleave states 209% at 1.8 swings, its hits are
+    area damage and Emberhurl's, a projectile's, are not. 209 SINCE 2026-12-18, when its slag became a line across its
+    arc (`apply_molten_cleave_line_across_arc_2026_12_18`); it was 186."""
     skills = read_starting_skills(constants)
     assert skills["Heavy"]["skill"] == "Molten Cleave"
-    assert skills["Heavy"]["damage"] == pytest.approx(1.86) and skills["Heavy"]["use_time"] == pytest.approx(1.8)
+    assert skills["Heavy"]["damage"] == pytest.approx(2.09) and skills["Heavy"]["use_time"] == pytest.approx(1.8)
     assert skills["Heavy"]["area_damage"] is True and skills["Special"]["area_damage"] is False
     assert skills["Aura"]["skill"] == "Conflagration"
 
@@ -2382,20 +2384,23 @@ def test_a_floor_of_the_sequence_fights_groups_until_its_kill_share_is_killed(mo
 
 
 def test_the_rules_as_played_leave_out_the_tier_one_herald_and_legendary_cut() -> None:
-    """Under "played", a tier-1 Herald or Legendary has the health, energy shield and damage it had before #3388 halved
-    them, since the owner's logs were written before; a tier-2 one, and every other rarity, is the same under both."""
+    """Under "played", a tier-1 or tier-2 Herald or Legendary has the health, energy shield and damage it had before
+    #3388 and the tier 2 curve of 2026-12-19 halved them, since the owner's logs were written before both; a tier-3
+    one, and every other rarity, is the same under both."""
     from cataclysm_sim import enemy_stats as es
 
-    for rarity in es.HERALD_AND_LEGENDARY_CUT_RARITIES:
-        cut = es.herald_and_legendary_cut(rarity, 1)
-        assert cut == 0.5
-        now = make_creature("Corrupted Sentinel", rarity, TEST_CONTEXT, [])
-        then = make_creature("Corrupted Sentinel", rarity, TEST_CONTEXT, [], played=True)
-        for key in ("health", "shield", "damage"):
-            assert now[key] == pytest.approx(then[key] * cut), (rarity, key)
-        assert then["health"] > now["health"]
-    tier_two = (2,) + TEST_CONTEXT[1:]
-    for kind, rarity, context in (("Corrupted Sentinel", "Herald", tier_two), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
+    for tier in (1, 2):
+        context = (tier,) + TEST_CONTEXT[1:]
+        for rarity in es.HERALD_AND_LEGENDARY_CUT_RARITIES:
+            cut = es.herald_and_legendary_cut(rarity, tier)
+            assert cut == 0.5
+            now = make_creature("Corrupted Sentinel", rarity, context, [])
+            then = make_creature("Corrupted Sentinel", rarity, context, [], played=True)
+            for key in ("health", "shield", "damage"):
+                assert now[key] == pytest.approx(then[key] * cut), (tier, rarity, key)
+            assert then["health"] > now["health"]
+    tier_three = (3,) + TEST_CONTEXT[1:]
+    for kind, rarity, context in (("Corrupted Sentinel", "Herald", tier_three), ("Corrupted Sentinel", "Elite", TEST_CONTEXT)):
         assert make_creature(kind, rarity, context, []) == make_creature(kind, rarity, context, [], played=True)
     key = next(f"played/{n}" for n in range(500)
                if any(c["rarity"] in ("Herald", "Legendary") for c in draw_pack(f"played/{n}", "Demonic", floors=8, floor=4)))
@@ -2423,7 +2428,8 @@ def test_the_rules_as_the_logs_were_played(constants, class_lines, slots, weapon
     assert modifier_figures()["RelentlessHealthPerSecondShare"] == 0.005
     now = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL)["Heavy"]
     then = skills_for_the_fight(slots, constants, weapon, CORRECTED_MODEL | {"played"})["Heavy"]
-    assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(1.86)
+    # 2.09 SINCE MOLTEN CLEAVE'S LINE ACROSS ITS ARC (2026-12-18), the row's figure; it was 1.86. "played" is not.
+    assert now["cooldown"] == 0.0 and now["damage"] == pytest.approx(2.09)
     assert {key: then[key] for key in PLAYED_HEAVY} == PLAYED_HEAVY
     assert seconds_until_ready(then, 1.0) == 1.8
 
@@ -2923,12 +2929,14 @@ def draw_stretch(key: str, cataclysm: str, *, size: int, rules, **floor) -> list
 
 
 def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHARE, first_tier_scale=None,
-         dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None, gear=None,
+         dungeon_type="Basic", ring="Outpost", banked=0.0, fight_model=None, gear=None, tier: int = 1,
          sender_weights: dict[str, float] | None = None, logged_stretches: bool = False) -> dict:
     """A character through one dungeon, floor by floor: it fights the floor's pack at the level it held when the floor
     began, then banks `kill_share` of the floor's experience. A new character by default: an Outpost's Basic dungeon
     and nothing banked; a campaign's clear passes its own type, ring and the experience banked before it.
-    `first_tier_scale` replaces tier 1's damage scale on that ring when given, for the controls. Returns whether every
+    `first_tier_scale` replaces the damage scale of `tier` on that ring when given, for the controls and the tier
+    curve's fit. `tier` IS THE DIFFICULTY TIER THE DUNGEON IS WALKED AT, 1 unless told: every creature is built at it,
+    the armour that cuts the character's blows reads it, and the experience banked is paid at it. Returns whether every
     floor was won, the first floor lost, the share of health left on the last floor, the level at the end, and each
     floor's lowest share of health with the level it was fought at (`lows`).
 
@@ -2970,10 +2978,10 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
                 stretch = draw_stretch(f"{key}/{floor}" if index == 0 else f"{key}/{floor}/{index}", sender,
                                        size=size, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                                        subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
-                                       first_tier_scale=first_tier_scale, rules=rules)
+                                       first_tier_scale=first_tier_scale, rules=rules, tier=tier)
                 result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
                                constants=constants, pack=stretch, gear=gear(level) if callable(gear) else gear,
-                               carry=carry)
+                               carry=carry, tier=tier)
                 low = min(low, result["lowest"])
                 if result["won"] is not True:
                     lows.append((level, low))
@@ -2984,31 +2992,31 @@ def walk(dungeon, *, model, lines, constants, slots, weapon, kill_share=KILL_SHA
             lows.append((level, low))
             left = carry["health"]
             banked += kill_share * floor_experience(model, dungeon.subtype, dungeon.floors, floor,
-                                                    dungeon.modifier_score, dungeon_type)
+                                                    dungeon.modifier_score, dungeon_type, tier)
             carry["rest"] = band_figure(FLOOR_GAP_SECONDS, level_for(banked, model))
             continue
         if "kinds" in rules:
             pack = draw_pack(f"{key}/{floor}", sender, floors=dungeon.floors, floor=floor, dungeon_type=dungeon_type,
                              subtype=dungeon.subtype, modifier_score=dungeon.modifier_score, ring=ring,
                              first_tier_scale=first_tier_scale, modifiers="modifiers" in rules,
-                             squads="squads" in rules, played="played" in rules)
+                             squads="squads" in rules, played="played" in rules, tier=tier)
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=rules,
-                           constants=constants, pack=pack, gear=gear(level) if callable(gear) else gear)
+                           constants=constants, pack=pack, gear=gear(level) if callable(gear) else gear, tier=tier)
         else:
-            imp = es.strength_on_floor("Common", 1, dungeon_type, dungeon.subtype, dungeon.floors, floor,
+            imp = es.strength_on_floor("Common", tier, dungeon_type, dungeon.subtype, dungeon.floors, floor,
                                        dungeon.modifier_score, kind="Imp", ring=ring)
             damage = imp.damage_per_hit
             if first_tier_scale is not None:
-                damage = damage / es.damage_scale(1, ring) * first_tier_scale
+                damage = damage / es.damage_scale(tier, ring) * first_tier_scale
             result = fight(class_name, level=level, lines=lines, slots=slots, weapon=weapon, fight_model=fight_model,
                            constants=dict(constants, imp_health=str(imp.health), imp_damage=str(damage)),
-                           gear=gear(level) if callable(gear) else gear)
+                           gear=gear(level) if callable(gear) else gear, tier=tier)
         lows.append((level, result["lowest"]))
         if result["won"] is not True:
             return {"won": False, "lost_on": floor, "left": 0.0, "level": level, "lows": lows}
         left = result["health_left"] / result["max_health"]
         banked += kill_share * floor_experience(model, dungeon.subtype, dungeon.floors, floor,
-                                                dungeon.modifier_score, dungeon_type)
+                                                dungeon.modifier_score, dungeon_type, tier)
     return {"won": True, "lost_on": None, "left": left, "level": level_for(banked, model), "lows": lows}
 
 
@@ -3100,10 +3108,11 @@ SCORING_TYPE = {"Basic": "Basic", "Quest": "Quest", "FallenCity": "Fallen City",
 class Clear:
     """One dungeon a campaign cleared: what `walk` needs, the ring its depth was rolled on, the ring of the city it
     stood on when cleared (None for the boss dungeon, which stands on no city), and the experience the character had
-    banked when it entered."""
+    banked when it entered, and the tier its campaign was played at."""
 
-    def __init__(self, policy, seed, dungeon, banked, standing_on=None, is_rift=False):
+    def __init__(self, policy, seed, dungeon, banked, standing_on=None, is_rift=False, tier=1):
         self.policy, self.seed = policy, seed
+        self.tier = tier
         self.is_rift = is_rift
         self.dungeon_type = SCORING_TYPE[dungeon.dtype.value]
         self.ring = dungeon.city_tier.value
@@ -3139,7 +3148,7 @@ def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1
             sim.run(policy)
             banked = banked_at_start
             for dungeon, standing_on, rift in sim.cleared_in_order:
-                clear = Clear(name, seed, dungeon, banked, standing_on, rift)
+                clear = Clear(name, seed, dungeon, banked, standing_on, rift, tier)
                 out.append(clear)
                 banked += kill_share * sum(
                     floor_experience(model, clear.subtype, clear.floors, floor, clear.modifier_score,
@@ -3150,8 +3159,9 @@ def campaign_clears(model, seeds=RING_GUARD_SEEDS, kill_share=KILL_SHARE, tier=1
 
 def walk_clear(clear, *, model, lines, constants, slots, weapon, first_tier_scale=None, fight_model=None,
                gear=None, sender_weights=None, logged_stretches=False) -> dict:
-    """A campaign's clear walked again from the experience banked when it was entered, on its own ring."""
-    return walk(clear, model=model, lines=lines, constants=constants, slots=slots, weapon=weapon,
+    """A campaign's clear walked again from the experience banked when it was entered, on its own ring, at the tier its
+    campaign was played at."""
+    return walk(clear, model=model, lines=lines, constants=constants, slots=slots, weapon=weapon, tier=clear.tier,
                 first_tier_scale=first_tier_scale, dungeon_type=clear.dungeon_type, ring=clear.ring,
                 banked=clear.banked, fight_model=fight_model, gear=gear, sender_weights=sender_weights,
                 logged_stretches=logged_stretches)

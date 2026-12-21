@@ -484,8 +484,14 @@ public:
 	 *
 	 * `Caller` NAMES WHO ASKED, for the warning it writes when it runs after the creature's first frame in combat
 	 * (`bEnteredCombat`): it writes every starting figure again, health included. Added after the owner's seventh play of the Psyker's fight, 2026-12-06, when the owner saw its boss bar refill during a Psychic Nova and the log could not say why.
+	 *
+	 * `bCallerPutsHealthBack` IS TRUE ONLY FOR A CALLER THAT WRITES HEALTH AND SHIELD BACK AFTERWARDS
+	 * (`RewriteCommandedFiguresKeepingHealth`), so no refill reaches play and the warning would be a false alarm. The
+	 * coordinating session's ruling of 2026-12-20: without it a thrall in combat logged it at every gear change that moved
+	 * its commander's minion health.
 	 */
-	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"));
+	void ApplyStartingAttributes(const TCHAR* Caller = TEXT("a caller that did not name itself"),
+								 bool bCallerPutsHealthBack = false);
 
 	/**
 	 * Multiplies this creature's maximum health from now on, and fills it. Issue #1715:
@@ -500,6 +506,21 @@ public:
 
 	/** See `SetCommanderHealthMultiplier`. */
 	float GetCommanderHealthMultiplier() const { return CommanderHealthMultiplier; }
+
+	/**
+	 * A THRALL'S FIGURES FOLLOWING ITS COMMANDER, WITHOUT A REFILL: the starting health, attack damage and armour a take
+	 * gives (`SetHealth`, `SetAttackDamage`, `SetArmour`) and the commander's health multiplier, written together and
+	 * applied once, with its health and energy shield then put back where they stood, held at the new maximums. The
+	 * player's own rule for a maximum that moves: a rise heals nothing and a fall takes what no longer fits. The
+	 * minions-update-live slice, step 3, 2026-12-20; called by `UCataclysmNecromancerArmy::ThrallStep`.
+	 *
+	 * @param NewMaxHealth     below or at zero keeps the figure it has
+	 * @param NewAttackDamage  below zero keeps the figure it has
+	 * @param NewArmour        below zero keeps the figure it has
+	 * @param NewMultiplier    the commander's `minion_health` multiplier; below zero is read as zero
+	 */
+	void RewriteCommandedFiguresKeepingHealth(float NewMaxHealth, float NewAttackDamage, float NewArmour,
+											  float NewMultiplier);
 
 	/**
 	 * The row of `game/Data/WeaponSkills.csv` of the skill that took this creature as a thrall, read at the take, or
@@ -2066,6 +2087,23 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")
 	int32 PackGroup = INDEX_NONE;
+
+	/**
+	 * The world time until which this thrall's old pack still counts it one of theirs, or below nought for none: stamped
+	 * at the take by Subjugate's skill enchantment, DEM-STF-U-5, 2026-12-19
+	 * (`UCataclysmSummonSkill::ThrallIgnoredByOldPackSecondsStat`). Read by `OldPackPassesOver`. Not saved.
+	 */
+	double IgnoredByOldPackUntilSeconds = -1.0;
+
+	/**
+	 * Whether `Searcher`, choosing whom to attack, passes over `Candidate` because the candidate is a thrall its old pack
+	 * still counts one of theirs: the candidate's `IgnoredByOldPackUntilSeconds` has not run out, the searcher is on the
+	 * monsters' side, and either the candidate had no pack (`INDEX_NONE`, so every monster passes over it; ruled
+	 * 2026-12-19) or the searcher's `PackGroup` is the candidate's. A searcher that is not a creature has no pack. False
+	 * for every candidate no stamp covers. Asked by `UCataclysmTargetCandidates::NearestHostile` and
+	 * `ACataclysmEnemyController::NearestOtherWithinBasicReach`.
+	 */
+	static bool OldPackPassesOver(const AActor* Searcher, const AActor* Candidate);
 
 	/** The cell at the middle of that group, where the population put its first creature. (-1, -1) with no group. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cataclysm|Enemy")

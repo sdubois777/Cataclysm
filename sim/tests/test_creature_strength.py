@@ -12,7 +12,8 @@ the design's enemy score on each floor. Ruled 2026-10-30, and all three live in
    dungeon was rolled on (0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a
    Sanctuary, 0.07 on the Pillar, since issue #2865; the ring since issue #2749;
    it was 0.20 until then),
-   then 0.314 at tier 2 rising evenly to 1.00 at tier 8 on every ring.
+   0.0208 at tier 2 since 2026-12-19, then the line's 0.429 at tier 3 rising
+   evenly to 1.00 at tier 8 on every ring.
 
 `stats_on_floor` stays the design's figure, because `affixes.py` anchors the
 player's offence on it.
@@ -26,14 +27,17 @@ from cataclysm_sim import scoring
 from cataclysm_sim.config import TuningConfig
 
 
-def test_the_damage_scale_is_a_twentieth_at_tier_one_and_tiers_two_to_eight_are_on_the_line_from_a_fifth():
-    """Issue #2749, ruled 2026-11-19: tier 1 is 0.05, refitted to a character that starts at level 1; tiers 2 to 8
-    stay where they were, on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed rather than read
-    from the constants, so a moved constant fails here."""
+def test_the_damage_scale_is_a_twentieth_at_tier_one_its_own_at_tier_two_and_on_the_line_from_a_fifth_after():
+    """Issue #2749, ruled 2026-11-19: tier 1 is 0.05, refitted to a character that starts at level 1. Tier 2 is its
+    own figure since 2026-12-19 (`docs/DECISIONS.md`), fitted to the character that just beat tier 1's arena boss: 0.0208
+    on every ring, then later that day 0.0157 on an Outpost, rising by ring; it was the line's 0.314. Tiers 3 to 8 stay on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed rather
+    than read from the constants, so a moved constant fails here."""
     assert es.damage_scale(1) == pytest.approx(0.05)
-    assert [es.damage_scale(t) for t in range(2, 9)] == pytest.approx(
-        [0.20 + 0.80 * (t - 1) / 7 for t in range(2, 9)])
-    assert es.damage_scale(2) == pytest.approx(0.3142857)
+    # 11.7 TIMES 0.0157 SINCE 2026-12-20, the owner's "Flat 11.7x now".
+    assert es.damage_scale(2) == pytest.approx(0.1842)
+    assert [es.damage_scale(t) for t in range(3, 9)] == pytest.approx(
+        [0.20 + 0.80 * (t - 1) / 7 for t in range(3, 9)])
+    assert es.damage_scale(3) == pytest.approx(0.4285714)
     assert es.damage_scale(8) == pytest.approx(1.0)
     # Held at the ends, as the game's DamageScale clamps.
     assert es.damage_scale(0) == es.damage_scale(1)
@@ -56,9 +60,11 @@ def test_at_tier_one_the_damage_scale_rises_by_the_ring_the_dungeon_was_rolled_o
     assert es.damage_scale(1, CityTier.SANCTUARY) == es.damage_scale(1, "Sanctuary")
 
 
-def test_tiers_two_to_eight_are_the_same_on_every_ring():
-    """Ruled 2026-11-19: tiers 2 to 8 do not rise by ring in this slice."""
-    for tier in range(2, 9):
+def test_tiers_three_to_eight_are_the_same_on_every_ring_and_tier_two_is_not():
+    """Ruled 2026-11-19: tiers 2 to 8 do not rise by ring in this slice. Reversed for tier 2 on 2026-12-19, after the
+    owner's "same with normal mobs": tier 2 rises by ring on tier 1's ratios."""
+    assert len({es.damage_scale(2, ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")}) == 4
+    for tier in range(3, 9):
         assert {es.damage_scale(tier, ring) for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar")} == {
             es.damage_scale(tier)}, tier
 

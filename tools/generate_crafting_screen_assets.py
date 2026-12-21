@@ -16,6 +16,10 @@ WHAT IT MAKES, under `/Game/Interface`:
     WBP_CraftActionRow   one action: its words, its material with the count held, its gold and its days, a lifted,
                          framed ground while it waits on its confirm, and its reason greyed under it when it cannot be
                          done. Derives from `UCataclysmCraftActionRow`. Crafting screen slice 2b.
+    WBP_CraftCardRow     one pressable line of the item card, an affix on the Forge tab or a socket on the Jeweler
+                         tab: its words, its note and an arrow at the right, a rule under it, and a lifted ground and
+                         ink outline while it is the part selected. Derives from `UCataclysmCraftCardRow`. The
+                         progressive views, the owner's of 2026-12-18.
     WBP_Merchant         the merchant's screen: the same panel and top row as the crafting screen, its three tabs
                          (Sell, Buy, Buy back), the list, the card, what the trade is, the preview and Cancel and
                          confirm. Derives from `UCataclysmMerchantWidget`. Crafting slice 5, which moved it here from
@@ -71,6 +75,8 @@ LINE_PARENT = "CataclysmCraftLine"
 LINE_ASSET = "WBP_CraftLine"
 ACTION_ROW_PARENT = "CataclysmCraftActionRow"
 ACTION_ROW_ASSET = "WBP_CraftActionRow"
+CARD_ROW_PARENT = "CataclysmCraftCardRow"
+CARD_ROW_ASSET = "WBP_CraftCardRow"
 MERCHANT_PARENT = "CataclysmMerchantWidget"
 MERCHANT_ASSET = "WBP_Merchant"
 
@@ -511,6 +517,72 @@ def make_craft_line():
     finish(blueprint, parent, LINE_ASSET)
 
 
+def make_craft_card_row():
+    """One pressable line of the item card, the progressive mocks' `.row.part` (the owner, 2026-12-18): the line's words
+    at the left, its grey note and an arrow at the right (`.part .arrow`), the card line's rule under it; and
+    `.part.picked`'s lifted ground and ink outline, which the C++ shows only while it is the part selected. A choice
+    button, so its press selects the part. The arrow is U+203A, the nearest the font draws to the mock's U+25B8."""
+    parent = parent_class(CARD_ROW_PARENT)
+    blueprint = fresh_blueprint(CARD_ROW_ASSET, parent)
+
+    button = add(blueprint, unreal.Button, "ChoiceButton")
+    style_button(button, nothing(), solid(colour("tab_hover")), solid(colour("panel")),
+                 unreal.Margin(0.0, 0.0, 0.0, 0.0))
+    stack = add(blueprint, unreal.Overlay, "CardRowStack", "ChoiceButton")
+    align(stack, horizontal=H_FILL, vertical=V_FILL)
+    # NO PADDING INSIDE THE BUTTON, as for a piece and an action row (`PieceStack`, `RowStack`): a button slot's default
+    # padding held a piece's ground 4 short of its edge. Here that edge is the card's padding, not the scroll bar: lines
+    # inside a framed card keep the card's gap on `CardFrame`, as mock 8 draws the picked one (2026-12-18).
+    pad(stack, 0.0, 0.0, 0.0, 0.0)
+    ground = add(blueprint, unreal.Border, "CardRowGround", "CardRowStack")
+    ground.set_editor_property("background", framed("lift", "ink", spec.CARD_ROW_FRAME))
+    align(ground, horizontal=H_FILL, vertical=V_FILL)
+
+    lines = add(blueprint, unreal.VerticalBox, "CardRowLines", "CardRowStack")
+    align(lines, horizontal=H_FILL, vertical=V_FILL)
+    row = add(blueprint, unreal.HorizontalBox, "CardRowColumns", "CardRowLines")
+    pad(row, spec.CARD_ROW_PICKED_PADDING_X, spec.LINE_PADDING_Y, spec.CARD_ROW_PICKED_PADDING_X, spec.LINE_PADDING_Y)
+    words = add(blueprint, unreal.TextBlock, "ChoiceLabel", "CardRowColumns")
+    style_text(words, "", spec.FONT_PX["row"], "ink", wrap=True)
+    fill(words)
+    note = add(blueprint, unreal.TextBlock, "NoteLabel", "CardRowColumns")
+    style_text(note, "", spec.FONT_PX["note"], "grey")
+    pad(note, left=12.0)
+    align(note, vertical=V_CENTRE)
+    arrow = add(blueprint, unreal.TextBlock, "ArrowLabel", "CardRowColumns")
+    style_text(arrow, "\u203a", spec.FONT_PX["note"], "off")
+    pad(arrow, left=spec.CARD_ROW_ARROW_GAP)
+    align(arrow, vertical=V_CENTRE)
+    align(rule(blueprint, "CardRowRule", "CardRowLines", spec.LINE_RULE, "lift"), horizontal=H_FILL)
+
+    finish(blueprint, parent, CARD_ROW_ASSET)
+
+
+def view_head(blueprint, parent):
+    """The actions column's head, the progressive mocks' `.crumb` and `.facts` (the owner, 2026-12-18): the view's title
+    at the left and Back, the plain button, at the right; the selected affix's tier, roll and learned tier under them.
+    The C++ collapses it with nothing to title, and Back and the facts when a view has none."""
+    head = add(blueprint, unreal.VerticalBox, "ViewHead", parent)
+    pad(head, spec.ACTION_PADDING_X, 0.0, spec.ACTION_PADDING_X, 0.0)
+    crumb = add(blueprint, unreal.HorizontalBox, "ViewCrumb", "ViewHead")
+    pad(crumb, bottom=spec.VIEW_HEAD_MARGIN_BOTTOM)
+    title = add(blueprint, unreal.TextBlock, "ViewTitleLabel", "ViewCrumb")
+    style_text(title, "The whole piece", spec.FONT_PX["view_title"], "ink", wrap=True)
+    fill(title)
+    align(title, vertical=V_CENTRE)
+    back = add(blueprint, unreal.Button, "ViewBackButton", "ViewCrumb")
+    frame = spec.BUTTON_FRAME
+    back_x, back_y = spec.BACK_PADDING
+    style_button(back, framed("lift", "edge", frame), framed("plain_hover", "edge", frame), framed("panel", "edge", frame),
+                 unreal.Margin(back_x + frame, back_y + frame, back_x + frame, back_y + frame))
+    align(back, vertical=V_CENTRE)
+    back_label = add(blueprint, unreal.TextBlock, "ViewBackLabel", "ViewBackButton")
+    style_text(back_label, "Back", spec.FONT_PX["back"], "ink")
+    facts = add(blueprint, unreal.TextBlock, "ViewNoteLabel", "ViewHead")
+    style_text(facts, "", spec.FONT_PX["facts"], "grey", wrap=True)
+    pad(facts, bottom=spec.FACTS_MARGIN_BOTTOM)
+
+
 def close_button(blueprint, parent):
     """Close, the merchant's mock's `.close`: the plain button's face and frame, 4 px by 16 px of padding, the 16 px
     words, and the mocks' 40 px top-row gap before it. ONE CLOSE FOR BOTH SCREENS (crafting slice 5): the forge's mocks
@@ -615,11 +687,15 @@ def card_column(blueprint):
     card_scroll = add(blueprint, unreal.ScrollBox, "CardScroll", "CardStack")
     fill(card_scroll)
     pad(card_scroll, top=spec.COLUMN_PADDING_TOP)
+    # NO INSET FROM THE SCROLL BAR ON THE CARD'S SLOT (ruled 2026-12-18): the framed card reaches its column's right edge,
+    # x 1081 at 1920 by 1080 as every framed mock draws it; with `spec.SCROLL_TEXT_INSET` here the frame ended 24 px short,
+    # at 1057, in run 2's captures. The card's words keep their gap inside the frame, its padding of CARD_PADDING_X +
+    # CARD_FRAME. The forge's Learned tab takes the frame and that padding away, and there the C++ (`BuildCard`) gives
+    # the list the inset as its own right padding instead, so its text still ends 24 before the bar. THE MERCHANT'S SCREEN
+    # SHARES THIS CARD, and its C++ (`UCataclysmMerchantWidget::Refresh`) still puts the inset back on this slot, as
+    # ruled: the merchant's card is left as it was.
     card = add(blueprint, unreal.Border, "CardFrame", "CardScroll")
-    # THE INSET FROM THE SCROLL BAR (`spec.SCROLL_TEXT_INSET`), on the slot, so it holds on the Learned tab too, where the
-    # C++ takes the card's own padding away. The card, the merchant's lines and the grey notes have no ground that should
-    # reach the bar and take it this way; the pieces and the action rows take it inside their ground (2026-12-18).
-    pad(card, right=spec.SCROLL_TEXT_INSET)
+    pad(card, right=0.0)
     card.set_editor_property("background", framed("card", "edge", spec.CARD_FRAME))
     card.set_padding(unreal.Margin(spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME,
                                    spec.CARD_PADDING_X + spec.CARD_FRAME, spec.CARD_PADDING_Y + spec.CARD_FRAME))
@@ -694,6 +770,22 @@ def make_crafting_screen():
     # NO INSET ON THE PIECES' SLOT: each piece takes it inside its ground (`make_craft_piece`) and the heading on its own
     # slot (the C++), so the chosen piece's ground keeps the list's whole width (2026-12-18).
     add(blueprint, unreal.VerticalBox, "PieceBox", "PieceScroll")
+    # DISMANTLING BY RARITY (2026-12-18), under the carried pieces and outside their scroll box, so it stays put; the C++
+    # collapses it on every tab but Dismantle. THE BOXES ARE MADE AT RUN TIME into `RarityBoxes`, "All rarities" and one
+    # per rarity, so they follow `ECataclysmRarity` and take each rarity's colour from the gear rarity table as the
+    # pieces' names do. The button under them is the plain button; why it cannot be pressed is the reason line's grey.
+    rarity_panel = add(blueprint, unreal.VerticalBox, "RarityPanel", "PiecesStack")
+    pad(rarity_panel, top=spec.HEADING_MARGIN_TOP)
+    add(blueprint, unreal.VerticalBox, "RarityBoxes", "RarityPanel")
+    checked = add(blueprint, unreal.Button, "DismantleCheckedButton", "RarityPanel")
+    plain_button(checked)
+    pad(checked, top=spec.BUTTON_GAP)
+    align(checked, horizontal=H_FILL)
+    checked_label = add(blueprint, unreal.TextBlock, "DismantleCheckedLabel", "DismantleCheckedButton")
+    style_text(checked_label, "Dismantle checked rarities (0)", spec.FONT_PX["row"], "ink")
+    checked_reason = add(blueprint, unreal.TextBlock, "DismantleCheckedReason", "RarityPanel")
+    style_text(checked_reason, "", spec.FONT_PX["reason"], "off", wrap=True)
+    pad(checked_reason, top=spec.REASON_PADDING_BOTTOM)
     stones = add(blueprint, unreal.TextBlock, "StonesLabel", "PiecesStack")
     style_text(stones, "", spec.FONT_PX["reason"], "grey", wrap=True)
     pad(stones, top=spec.HEADING_MARGIN_TOP)
@@ -737,6 +829,8 @@ def make_crafting_screen():
     cost_column(blueprint, "ActionHeaderDaysColumn", "ActionHeader", days)
     cost_words(add(blueprint, unreal.TextBlock, "ActionHeaderDays", "ActionHeaderDaysColumn"), days_words, "grey",
                head_px, right=True, letter_spacing=spacing)
+    # THE VIEW'S HEAD (the owner, 2026-12-18), under the column header and above the scroll box, as the mocks place it.
+    view_head(blueprint, "ActionsColumn")
     action_scroll = add(blueprint, unreal.ScrollBox, "ActionScroll", "ActionsColumn")
     fill(action_scroll)
     # NO INSET ON THE ACTIONS' SLOT: each action row takes it inside its ground (`make_craft_action_row`) and every
@@ -832,6 +926,7 @@ def main():
     make_craft_piece()
     make_craft_line()
     make_craft_action_row()
+    make_craft_card_row()
     make_crafting_screen()
     make_merchant_screen()
     delete_if_present(RETIRED_ASSET)

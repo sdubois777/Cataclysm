@@ -25,8 +25,11 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_death_finish_c_workbook as reapply  # noqa: E402
+import without_the_every_point_pays_batch  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+# THE WORKBOOK WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, which rewrote Lingering Rot's rows;
+# `without_the_every_point_pays_batch.py` says why.
+WORKBOOK = without_the_every_point_pays_batch.workbook()
 NODES_CSV = REPO_ROOT / "game" / "Data" / "PassiveNodes.csv"
 SHEET = reapply.EFFECTS_SHEET
 

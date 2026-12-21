@@ -64,6 +64,18 @@ PERCENTAGE_STATS = [
     ("minion_bleed_chance", "a minion's ailment chance, capped at 100 in UCataclysmAilments::Application"),
     ("minion_burn_chance", "the same"),
     ("minion_necrosis_chance", "the same"),
+    ("minion_poison_chance", "the same"),
+    ("minion_disease_chance", "the same"),
+    ("minion_void_splinter_chance", "the same"),
+    ("minion_madness_chance", "the same"),
+    ("minion_cripple_chance", "the same"),
+    ("minion_weaken_chance", "the same"),
+    ("minion_shred_chance", "the same"),
+    ("minion_stun_chance", "the same"),
+    ("minion_health_regen_percent_per_ten_seconds", "a per cent of maximum life every ten seconds"),
+    ("minion_damage_taken_reduction", "a per cent cut, summed and capped at 50 in MinionDamageTakenReductionPercent"),
+    ("minion_all_resistances", "a resistance in per cent, added beside the inherited share under the cap of 70"),
+    ("minion_life_leech", "a per cent of the minion's own blow, paid to the minion as life"),
 ]
 
 #: Stats that are pools, ratings, counts or amounts per second.

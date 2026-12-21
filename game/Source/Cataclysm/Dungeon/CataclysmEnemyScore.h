@@ -366,6 +366,45 @@ public:
 	static constexpr double DamageScaleLineAtFirstTier = 0.20;
 
 	/**
+	 * TIER 2'S DAMAGE SCALE, ON EVERY RING, OFF THE LINE ABOVE SINCE 2026-12-19: 0.0208, from the line's 0.314. The owner,
+	 * after beating tier 1's Cataclysm boss: "clearing the cataclysm boss and moving to the next tier shouldn't result in
+	 * them getting wrecked every dungeon." The line's 0.314 lost all 127 of tier 2's opening dungeons in the simulation to
+	 * the character that just beat tier 1's arena boss; 0.0208 is the largest scale at which it dies in 0.13 dungeons in
+	 * each, the rate it dies at in tier 1's last surge, with the Herald and Legendary cut kept at a half at tier 2. Tiers 3
+	 * to 8 stay on the line: their fit was measured and not adopted (`docs/DECISIONS.md`, 2026-12-19).
+	 *
+	 * AN OUTPOST'S SINCE LATER ON 2026-12-19, when tier 2 began to rise by ring as tier 1 does: 0.0157, with tier 1's
+	 * ratios to an Outpost on the other three rings, each rounded to three significant figures. The owner, after tier
+	 * 2's Cataclysm boss was raised: "same with normal mobs". At the flat 0.0208 a tier 2 Common hit about as hard at the
+	 * tier's end as at its start; tier 1's rises about twice over, mostly from its ring figures. 0.0157 keeps tier 2's
+	 * opening at 0.126 deaths per dungeon. This reverses for tier 2 the coordinating session's ruling of 2026-11-19 that
+	 * tiers 2 to 8 are the same on every ring (`docs/DECISIONS.md`, 2026-12-19).
+	 *
+	 * 11.7 TIMES THAT ON EVERY RING SINCE 2026-12-20: 0.1842 on an Outpost, from 0.0157. The project owner chose it from
+	 * the coordinating session's options, verbatim: "Flat 11.7x now". The figures are the owner-character fit's row at
+	 * 1,497 damage per second, the owner's own character measured after their tier 2 play: one Horde sample, its
+	 * defences assumed to be its dropped gear's and its energy shield estimated. The ring ratios are kept. A character
+	 * entering tier 2 at level 18 may find it hard, and the owner chose it knowing that (`docs/DECISIONS.md`,
+	 * 2026-12-20).
+	 *
+	 * The simulation's `enemy_stats.DAMAGE_SCALE_AT_SECOND_TIER_BY_RING`; `tools/tests/test_the_second_tier_curve.py`
+	 * holds the four equal.
+	 */
+	static constexpr double DamageScaleAtSecondTierOnAnOutpost = 0.1842;
+
+	/** A Bulwark's at tier 2: about an Outpost's times two, tier 1's ratio (0.0314 until 2026-12-20). See
+	 *  `DamageScaleAtSecondTierOnAnOutpost`. */
+	static constexpr double DamageScaleAtSecondTierOnABulwark = 0.368;
+
+	/** A Sanctuary's at tier 2: about an Outpost's times 2.4 (0.0377 until 2026-12-20). See
+	 *  `DamageScaleAtSecondTierOnAnOutpost`. */
+	static constexpr double DamageScaleAtSecondTierOnASanctuary = 0.442;
+
+	/** The Pillar's at tier 2: about an Outpost's times 1.4, below a Bulwark's as tier 1's is (0.0220 until 2026-12-20).
+	 *  See `DamageScaleAtSecondTierOnAnOutpost`. */
+	static constexpr double DamageScaleAtSecondTierOnThePillar = 0.258;
+
+	/**
 	 * WHAT EVERY CREATURE'S HEALTH AND DAMAGE ARE MULTIPLIED BY AT EACH DIFFICULTY TIER, tier 1 first, since issue
 	 * #2884: the enemy rebalance that ships with the whole-number affix ranges of issue #2883.
 	 *
@@ -378,6 +417,9 @@ public:
 	 * The simulation's `enemy_stats.HEALTH_FACTOR_BY_TIER` and `DAMAGE_FACTOR_BY_TIER`, applied in its `stats_for`;
 	 * `tools/tests/test_enemy_rebalance_port.py` holds the two equal. Read by `StartingFiguresFor` alone, which is
 	 * where the game builds every creature's health and damage from a score.
+	 *
+	 * TIER 2'S STAYS 1.16 AFTER 2026-12-19: no raise above it kept the deaths per dungeon behind
+	 * tier 2's damage scale at 0.13.
 	 */
 	static constexpr double HealthFactorByTier[8] = { 1.00, 1.16, 1.28, 1.29, 1.31, 1.42, 1.42, 1.44 };
 	static constexpr double DamageFactorByTier[8] = { 1.00, 1.84, 2.52, 2.95, 3.65, 4.75, 5.12, 5.73 };
@@ -404,7 +446,8 @@ public:
 	static double CataclysmBossDamageCut(int32 Tier, int32 RarityStep);
 
 	/**
-	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at tier 1, nothing from tier 2. It multiplies a Legendary or
+	 * THE HERALD AND LEGENDARY CUT, tier 1 first: half at tiers 1 and 2, nothing from tier 3. Tier 2's half since
+	 * 2026-12-19, ruled by the coordinating session with tier 2's damage scale; nothing at tier 2 until then. It multiplies a Legendary or
 	 * Herald enemy's maximum health and its attack damage, and its energy shield through the health it is a share of.
 	 * The project owner, 2026-12-16, chose "Halve Herald/Legendary (Recommended)" from four options, after the
 	 * simulation's floor sequence found a Herald group the cause of about nine deaths in ten at tier 1. Spawn weights,
@@ -419,7 +462,7 @@ public:
 	 * The simulation's `enemy_stats.HERALD_AND_LEGENDARY_CUT_BY_TIER`, applied in its `strength_on_floor`;
 	 * `tools/tests/test_the_herald_and_legendary_cut.py` holds the two equal.
 	 */
-	static constexpr double HeraldAndLegendaryCutByTier[8] = { 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 };
+	static constexpr double HeraldAndLegendaryCutByTier[8] = { 0.50, 0.50, 1.00, 1.00, 1.00, 1.00, 1.00, 1.00 };
 
 	/** The rungs `HeraldAndLegendaryCut` reads: Legendary, step 2, and Herald, step 3. */
 	static constexpr int32 HeraldAndLegendaryCutLowestStep = 2;
@@ -444,17 +487,24 @@ public:
 
 	/**
 	 * What a creature's damage is multiplied by at this tier on a dungeon rolled on this ring: at tier 1 the ring's own
-	 * figure (`FirstTierDamageScaleOn`), then 0.314 at tier 2 rising evenly to 1.00 at tier 8 on every ring.
+	 * figure (`FirstTierDamageScaleOn`), at tier 2 the ring's own figure (`SecondTierDamageScaleOn`), then the line's
+	 * 0.429 at tier 3 rising evenly to 1.00 at tier 8 on every ring.
 	 *
-	 * TIERS 2 TO 8 ARE THE SAME ON EVERY RING, ruled by the coordinating session on 2026-11-19: the gap in level between
-	 * a tier's Outpost and Sanctuary dungeons is largest at tier 1 and shrinks with the tier. The ring reaches this
-	 * function at every tier, so giving tiers 2 to 8 ring figures later is a table here, not a new path.
+	 * TIERS 3 TO 8 ARE THE SAME ON EVERY RING. The coordinating session ruled on 2026-11-19 that tiers 2 to 8 were: the
+	 * gap in level between a tier's Outpost and Sanctuary dungeons is largest at tier 1 and shrinks with the tier. It
+	 * reversed that for tier 2 on 2026-12-19, after the owner's "same with normal mobs" (see
+	 * `DamageScaleAtSecondTierOnAnOutpost`). The ring reaches this function at every tier, so giving tiers 3 to 8 ring
+	 * figures later is a table here, not a new path.
 	 */
 	static double DamageScale(int32 Tier, ECataclysmCityTier Ring = ECataclysmCityTier::Outpost);
 
 	/** Tier 1's damage scale on a dungeon rolled on this ring: 0.05 on an Outpost, 0.11 on a Bulwark, 0.13 on a
 	 *  Sanctuary, 0.10 on the Pillar. */
 	static double FirstTierDamageScaleOn(ECataclysmCityTier Ring);
+
+	/** Tier 2's damage scale on a dungeon rolled on this ring: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a
+	 *  Sanctuary, 0.258 on the Pillar, since 2026-12-20. */
+	static double SecondTierDamageScaleOn(ECataclysmCityTier Ring);
 
 	/**
 	 * The score a creature on this floor is BUILT from: `ScoreFor` less the

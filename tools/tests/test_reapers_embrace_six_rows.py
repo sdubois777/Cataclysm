@@ -210,14 +210,15 @@ def test_the_engine_raises_the_event_once_and_only_where_a_soul_is_taken():
 def test_the_hook_leaves_a_soul_after_the_death_for_every_kind_it_answers():
     """R1, read from the C++: one call, after the death is handled, and not
     inside the block a Tyrant's Minion's death skips. THE CONTROL is the
-    replacement, which is inside that block."""
+    re-summon, which is inside that block. It was Press-Ganged's replacement
+    until the owner's Ritualist tree edit of 2026-12-20 removed it."""
     hook = body_of(HOOK.read_text(encoding="utf-8"),
                    "void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero()")
     call = "ACataclysmReaperSoul::LeaveFor(Commander, Where);"
     assert hook.count(call) == 1
     assert hook.index("Character->HandleDeath();") < hook.index(call)
-    skipped = hook.index("if (Commander && !bWasTyrantsMinion)")
-    replaced = hook.index("UCataclysmSummonSkill::ReplaceLost(")
+    skipped = hook.index("if (Commander && !bWasTyrantsMinion && !bWasWarhound)")
+    replaced = hook.index("UCataclysmSummonSkill::ScheduleResummon(")
     closing = hook.index("\n\t}\n", skipped)
     assert skipped < replaced < closing
     assert not skipped < hook.index(call) < closing

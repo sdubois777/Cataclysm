@@ -171,9 +171,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiphonSappingColdTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Sapping Cold, six points: "Each enemy in your Siphon deals 1% reduced damage per point and has 3% reduced Movement
- * Speed and Attack Speed for every 2 points, and you gain +1% increased damage ... for every 2 points for each of
- * them". Two members each deal 6% less and are slowed 9%, and the holder's damage is 6% higher. THE CONTROL: a
+ * Sapping Cold, six points: "Each enemy in your Siphon deals 1% reduced damage per point and has 1.5% reduced Movement
+ * Speed and Attack Speed per point, and you gain +0.5% increased damage ... per point for each of them" (one row a
+ * point since the owner's edit of 2026-12-19, the same figures at six points as the steps of 2 points before it). Two
+ * members each deal 6% less and are slowed 9%, and the holder's damage is 6% higher. THE CONTROL: a
  * creature outside the Siphon carries neither.
  */
 bool FCataclysmSiphonSappingColdTest::RunTest(const FString&)
@@ -220,8 +221,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiphonHungeringTest,
 
 /**
  * Hungering Siphon, the Soul Collector keystone rework (issue #2951): "Your Siphon deals damage over time to every enemy
- * in it: 0.5% of your weapon damage each second for every 5 Fervour you hold". Its real row, on a holder of weapon damage
- * 100 with one member: 10 a second at 100 Fervour and 5 at 50. THE CONTROL: at no Fervour it sends nothing, and the
+ * in it: 1% of your weapon damage each second for every 5 Fervour you hold" (0.5% until the owner's edit of
+ * 2026-12-19). Its real row, on a holder of weapon damage 100 with one member: 20 a second at 100 Fervour and 10 at 50. THE CONTROL: at no Fervour it sends nothing, and the
  * holder has no other row that drains. It replaced Living Harvest, whose row this test read until that day.
  */
 bool FCataclysmSiphonHungeringTest::RunTest(const FString&)
@@ -247,10 +248,10 @@ bool FCataclysmSiphonHungeringTest::RunTest(const FString&)
 	TestEqual(TEXT("control: at no Fervour the Siphon drains nothing"), FCataclysmSiphon::DrainOnce(Holder), 0.0f,
 			  0.001f);
 	System->SetNumericAttributeBase(Pool, 50.0f);
-	TestEqual(TEXT("at 50 Fervour it sends 5, ten steps of 0.5% of 100"), FCataclysmSiphon::DrainOnce(Holder), 5.0f,
+	TestEqual(TEXT("at 50 Fervour it sends 10, ten steps of 1% of 100"), FCataclysmSiphon::DrainOnce(Holder), 10.0f,
 			  0.01f);
 	System->SetNumericAttributeBase(Pool, 100.0f);
-	TestEqual(TEXT("and at 100 it sends 10"), FCataclysmSiphon::DrainOnce(Holder), 10.0f, 0.01f);
+	TestEqual(TEXT("and at 100 it sends 20"), FCataclysmSiphon::DrainOnce(Holder), 20.0f, 0.01f);
 	return true;
 }
 
@@ -296,12 +297,13 @@ bool FCataclysmSiphonSoulHeavyAirTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSiphonLingeringPullTest,
-	"Cataclysm.Siphon.LingeringPullsRealRowsKeepALeaverInTheSiphonForTwoSeconds",
+	"Cataclysm.Siphon.LingeringPullsRealRowsKeepALeaverInTheSiphonForFourSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Lingering Pull, eight points: "Enemies stay in your Siphon for 1 second for every 4 points after they leave its
- * area": 2 seconds. A creature that steps out is still in at 1.75 seconds and gone at 2. THE CONTROL: without the
+ * Lingering Pull, eight points: "Enemies stay in your Siphon for 0.5 seconds per point after they leave its area": 4
+ * seconds (2, at 1 second for every 4 points, until the owner's edit of 2026-12-19). A creature that steps out is still
+ * in at 3.75 seconds and gone at 4. THE CONTROL: without the
  * node it is gone on the first step out.
  */
 bool FCataclysmSiphonLingeringPullTest::RunTest(const FString&)
@@ -334,13 +336,13 @@ bool FCataclysmSiphonLingeringPullTest::RunTest(const FString&)
 	}
 	TestEqual(TEXT("the creature is in again"), SiphonStepOf(World, Holder), 1);
 	Creature->SetActorLocation(Far);
-	for (int32 Step = 1; Step <= 7; ++Step)
+	for (int32 Step = 1; Step <= 15; ++Step)
 	{
 		SiphonStepOf(World, Holder);
 	}
-	TestTrue(TEXT("with Lingering Pull it is still in at 1.75 seconds out"), System->HasInSiphon(Creature));
+	TestTrue(TEXT("with Lingering Pull it is still in at 3.75 seconds out"), System->HasInSiphon(Creature));
 	SiphonStepOf(World, Holder);
-	TestFalse(TEXT("and gone at 2"), System->HasInSiphon(Creature));
+	TestFalse(TEXT("and gone at 4"), System->HasInSiphon(Creature));
 	return true;
 }
 

@@ -95,13 +95,15 @@ SKILL_ENCHANTMENTS = (
     # WORDED TO THE ACTION, the coordinating session's ruling of 2026-12-05: `smite_line_by_hit` searches from the
     # wearer along the way it faces, 2 metres wide, for Event Value metres, and deals each enemy a per cent of what the
     # triggering hit took from health (`UCataclysmAbilitySystemComponent::ActOnNearby`). The pool's crescent thrown from
-    # the arc's edge is new code. 17 is the 7 m sweep and the pool's 10 m on. THE HALF-SECOND TRIGGER COOLDOWN MAKES IT
-    # ONE LINE A SWING: `hit_dealt` is raised once for every enemy the sweep strikes.
+    # the arc's edge is new code. 17 is the 7 m sweep and the pool's 10 m on. ONE LINE A SWING BY ITS EVENT since
+    # 2026-12-18: `first_hit_of_an_attack` is raised once an attack, on its first landed blow. Until then the row hung on
+    # `hit_dealt`, raised for every enemy the sweep strikes, with a half-second trigger cooldown standing in for "once a
+    # swing" (`tools/apply_first_hit_of_an_attack_rows_2026_12_18.py` moved it).
     SkillEnchantment(
         "DTH-SPR-H-1", "Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing "
         "every enemy on it 50% of the damage the sweep's first hit dealt", 1, SPEAR_HEAVY,
-        ((("Value Low", 50), ("Value High", 50), ("Action", "smite_line_by_hit"), ("Action Event", "hit_dealt"),
-          ("Event Value", 17), ("Trigger Cooldown", 0.5)),)),
+        ((("Value Low", 50), ("Value High", 50), ("Action", "smite_line_by_hit"),
+          ("Action Event", "first_hit_of_an_attack"), ("Event Value", 17)),)),
     SkillEnchantment(
         "DTH-SPR-H-2", "Your Reaping Arc sweeps a full circle when you use it within 1 second after your movement "
         "skill ends", 3, SPEAR_HEAVY,

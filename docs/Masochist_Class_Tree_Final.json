@@ -111,7 +111,7 @@
       "data": {
         "kind": "basic",
         "name": "Brutal Determination",
-        "description": "+1% Life Leech for every 2 points. The Masochist has no Life Leech of its own, so this is what the tree's other Life Leech nodes increase.",
+        "description": "+0.5% Life Leech per point. The Masochist has no Life Leech of its own, so this is what the tree's other Life Leech nodes increase.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -177,7 +177,7 @@
       "data": {
         "kind": "basic",
         "name": "Deeper Cuts",
-        "description": "Your skills also cost 1% of your current health for every 2 points, in addition to any other cost. This cost generates Fervour like any other.",
+        "description": "Your skills also cost 0.5% of your current health per point, in addition to any other cost. This cost generates Fervour like any other.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -463,7 +463,7 @@
       "data": {
         "kind": "basic",
         "name": "Battle-Scarred",
-        "description": "While you are at or below 50% health, +1% Life Leech for every 2 points.",
+        "description": "While you are at or below 50% health, +0.5% Life Leech per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1101,7 +1101,7 @@
       "data": {
         "kind": "basic",
         "name": "The Breaking Point",
-        "description": "Dropping below 50% health converts all damage you take into Bleeding over 5 seconds. The conversion lasts 3 seconds, and 1 second longer for every 2 points, and cannot happen more than once every 10 seconds.",
+        "description": "Dropping below 50% health converts all damage you take into Bleeding over 5 seconds. The conversion lasts 3 seconds, and 0.5 seconds longer per point, and cannot happen more than once every 10 seconds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1145,7 +1145,7 @@
       "data": {
         "kind": "basic",
         "name": "Bloodletting",
-        "description": "While you are at or below 50% health, you gain 1 Fervour per second for every 2 points.",
+        "description": "While you are at or below 50% health, you gain 0.5 Fervour per second per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1411,7 +1411,7 @@
       "data": {
         "kind": "basic",
         "name": "Blood Coin",
-        "description": "Each skill you cast grants 1 Fervour for every 3 points.",
+        "description": "Each skill you cast grants 0.3333 Fervour per point.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 12
@@ -1521,7 +1521,7 @@
       "data": {
         "kind": "basic",
         "name": "Rolling Debt",
-        "description": "Paying a health cost while one is still owed extends the delay on what is owed by 1 second for every 2 points, to a maximum of 3 seconds.",
+        "description": "Paying a health cost while one is still owed extends the delay on what is owed by 0.5 seconds per point, to a maximum of 3 seconds.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 6

@@ -24,7 +24,7 @@
  *  - "You recover health only through leech" (D1-3), `health_recovered_only_from_leech`.
  *  - "Healing you receive arrives over 4 seconds instead of at once" (D3-5), `healing_received_over_time`.
  *  - "Your energy shield protects your mana instead of your health" (D1-5), `energy_shield_protects_mana`. Its skill
- *    cost is tested in `CataclysmSkillTemplateTests.cpp`, beside Cast from Ward, where a real skill can be cast.
+ *    cost is tested in `CataclysmSkillTemplateTests.cpp`, where a real skill can be cast.
  *
  * A NAMED NAMESPACE, as every test file here needs under the unity build.
  */

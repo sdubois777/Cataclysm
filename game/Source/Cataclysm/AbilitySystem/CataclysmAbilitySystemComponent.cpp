@@ -28,6 +28,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // For the minions a scaling bonus counts. Issue #1518.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 // For Thousand Cuts' move beside the enemy it strikes (the Death trees' slice C6e).
 #include "AbilitySystem/CataclysmMovement.h"
 // For the damage reduction cap, which a reading counted by a scaling bonus
@@ -1189,8 +1190,14 @@ bool UCataclysmAbilitySystemComponent::IsStatRemoved(
 			   .RemovedCount > 0;
 }
 
+void UCataclysmAbilitySystemComponent::NoteMinionFiguresMayHaveMoved()
+{
+	++MinionFiguresCount;
+}
+
 float UCataclysmAbilitySystemComponent::MultiplierForStatAgainst(
-	FName Stat, const FGameplayTagContainer& Tags, const AActor* Target, const AActor* AskingMinion) const
+	FName Stat, const FGameplayTagContainer& Tags, const AActor* Target, const AActor* AskingMinion,
+	const FCataclysmStatConditions* SharedConditions) const
 {
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs)
@@ -1205,7 +1212,7 @@ float UCataclysmAbilitySystemComponent::MultiplierForStatAgainst(
 	// target's readings, so every other condition is judged as it is there.
 	FCataclysmStatConditions State = WithEnemiesInReach(
 		Inputs->Modifiers,
-		WithTargetState(Inputs->Modifiers, Target, CurrentConditions()));
+		WithTargetState(Inputs->Modifiers, Target, SharedConditions ? *SharedConditions : CurrentConditions()));
 	// AND HOW FAR THE MINION ASKING STANDS FROM THIS CHARACTER, for Marshal's `minion_within_metres_of_you` (the Death
 	// trees' slice C6d2, 2026-11-25). -1, which refuses, when no minion is named.
 	const AActor* Self = GetAvatarActor();
@@ -1461,7 +1468,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	}
 
 	State.SecondsSinceHealthCost = SecondsSinceHealthCostPaid();
-	State.SecondsSinceForeignDamage = SecondsSinceForeignDamageTaken();
 	State.SecondsSinceChargeSkill = SecondsSinceChargeSkillUsed();
 	State.SecondsSinceBasicAttack = SecondsSinceBasicAttackUsed();
 	State.SecondsSinceBlock = SecondsSinceBlocked();
@@ -1473,12 +1479,13 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceClassResourceEmpty = SecondsSinceClassResourceEmptied();
 	State.SecondsSinceStruckABoss = SecondsSinceStruckABoss();
 	State.SecondsSinceOwnKill = SecondsSinceOwnKill();
-	// AND THE SECONDS UNBROKEN CHAIN ADDS TO A CHAIN OF KILLS (the Death trees' slice C6c, 2026-11-25).
-	State.KillChainSeconds = KillChainSecondsHeld();
 
 	// AND WHETHER THE KILL WHOSE ROWS ARE ACTING WAS MADE BY A HIT, for Passed On's `killing_blow_was_a_hit`. The Death
 	// trees' slice C4c1 (2026-11-25).
 	State.bKillingBlowWasAHit = bActingOnAKillByAHit;
+	// AND WHETHER IT WAS MADE BY A TICK OF A BLEED OR A POISON, for Relentless (the Shadow tree's slice S6,
+	// 2026-12-20).
+	State.bKillingBlowWasBleedOrPoison = bActingOnAKillByBleedOrPoison;
 
 	// AND WHETHER THAT KILL WAS AN EXECUTE, for Reaper's Edge's `kill_was_an_execute`. The Death trees' slice C4d1
 	// (2026-11-25).
@@ -1713,9 +1720,10 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.CarnageStacks =
 		UCataclysmStacks::Held(this, ECataclysmStackKind::Carnage);
 
-	// AND WHAT HARMFUL EFFECTS THE CHARACTER IS UNDER. Issue #962. Five
-	// Masochist nodes ask one of these two questions: four count the debuffs and
-	// one asks whether the character is Bleeding.
+	// AND HOW MANY HARMFUL EFFECTS THE CHARACTER IS UNDER. Issue #962. Masochist
+	// nodes count the debuffs. (A second reading, whether the character was
+	// Bleeding, was removed on 2026-12-21 with the `while_bleeding` condition,
+	// which no row used.)
 	//
 	// READ FROM THE ABILITY SYSTEM'S OWN TAG LIST, so there is no state here to
 	// keep and nothing to cancel when a character dies. A lasting effect grants
@@ -1723,11 +1731,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// a moment ago has already taken its tag off and both readings are right
 	// with nothing having run in the meantime. That is the same argument the
 	// stack counts above make for themselves.
-	//
-	// BOTH ASKED, THOUGH ONE LOOKS DERIVABLE FROM THE OTHER. A character with
-	// one debuff may or may not be Bleeding, and a bleeding character may carry
-	// three debuffs; neither reading can be worked out from the other.
-	State.bIsBleeding = UCataclysmDebuffs::IsBleeding(this);
 	// TWICE OVER FOR A HOLDER OF VESSEL OF PLAGUES, approved by the project
 	// owner on 2026-11-24: "each debuff on you counts twice for everything that
 	// counts the debuffs on you". This reading is what every node paying per
@@ -2006,6 +2009,30 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 								   .Final)
 			: (Combat ? Combat->GetEvasion() : 0.0f);
 	}
+	// AND THE MAXIMUM ENERGY SHIELD BEFORE REMOVAL, the same reading of the `max_energy_shield` line, for For the Horde's
+	// "maximum Fervour equal to half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit
+	// of 2026-12-20). With no line, the attribute: nothing removed it.
+	if (bSomeRowAsksEnergyShieldBeforeRemoval)
+	{
+		const FCataclysmStatInputs* Line = StatInputs.Find(FName(TEXT("max_energy_shield")));
+		TArray<FCataclysmStatModifier> Kept;
+		if (Line)
+		{
+			for (const FCataclysmStatModifier& Row : Line->Modifiers)
+			{
+				if (Row.Bucket != ECataclysmStatBucket::Removed)
+				{
+					Kept.Add(Row);
+				}
+			}
+		}
+		const UCataclysmVitalAttributeSet* Vital = GetSet<UCataclysmVitalAttributeSet>();
+		State.EnergyShieldBeforeRemoval = Line
+			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(),
+																FCataclysmStatConditions())
+								   .Final)
+			: (Vital ? Vital->GetMaxEnergyShield() : 0.0f);
+	}
 	if (bSomeRowAsksTrapKindsActive)
 	{
 		TSet<ECataclysmAbilitySlot> Kinds;
@@ -2266,15 +2293,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 		{
 			WidestRemains = FMath::Max(WidestRemains, Modifier.ReachMetres);
 		}
-		// AND THE TWO OF THE DEATH TREES' SLICE C6b3 (2026-11-25), on either condition: no enemy within the reach reads
-		// the distances walk the other way, and an enemy of a rung within it walks the bodies.
+		// AND THE DEATH TREES' SLICE C6b3 (2026-11-25), on either condition: an enemy of a rung within the reach walks
+		// the bodies.
 		for (const ECataclysmStatCondition Asked : {Modifier.Condition, Modifier.Condition2})
 		{
-			if (Asked == ECataclysmStatCondition::NoEnemyInReach)
-			{
-				Widest = FMath::Max(Widest, Modifier.ReachMetres);
-			}
-			else if (Asked == ECataclysmStatCondition::EnemyOfRarityInReach)
+			if (Asked == ECataclysmStatCondition::EnemyOfRarityInReach)
 			{
 				WidestRarity = FMath::Max(WidestRarity, Modifier.ReachMetres);
 			}
@@ -2431,8 +2454,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 			Candidates->HostileDistancesWithinMetres(
 				Character, Character->GetActorLocation(), Widest,
 				State.HostileDistancesMetres);
-			// THE WALK WAS MADE, so an empty list now means nobody is near. See `NoEnemyInReach`.
-			State.bHostileDistancesRead = true;
 		}
 
 		// AND EACH HOSTILE'S RARITY RUNG, WHILE ITS BODY IS IN HAND, for `EnemyOfRarityInReach`. The Death trees'
@@ -3277,35 +3298,6 @@ bool UCataclysmAbilitySystemComponent::OutOfContactFor(float Seconds) const
 	}
 
 	return World->GetTimeSeconds() - EnemyLastInReachSeconds >= Seconds;
-}
-
-bool UCataclysmAbilitySystemComponent::MayReplaceMinion(bool bForExplosion) const
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	const float NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	return NextAllowed < 0.0f || World->GetTimeSeconds() >= NextAllowed;
-}
-
-void UCataclysmAbilitySystemComponent::NoteMinionReplaced(bool bForExplosion,
-														   float IntervalSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || IntervalSeconds <= 0.0f)
-	{
-		return;
-	}
-
-	float& NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	NextAllowed = World->GetTimeSeconds() + IntervalSeconds;
 }
 
 bool UCataclysmAbilitySystemComponent::MayRenewMinionLifetime() const
@@ -4183,6 +4175,8 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND NOTHING WASTED'S STORE, which waits, like a charge, until a melee
 	// blow spends it or the character dies. Issue #1515.
 	StoredMitigatedDamage = 0.0f;
+	// AND FLESH OATH'S RECORD OF HITS, which a death ends as it ends the fight. 2026-12-21.
+	MitigatedFromHits.Reset();
 
 	// AND THE TWO STORES OF ABSORBED DAMAGE, which wait the same way for the
 	// next attack. Ruled 2026-10-07.
@@ -4199,6 +4193,7 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND BRACED GUARD'S, which waits for the next attack (the War weapon skills' slice WS4b, issue #2972): a judgement,
 	// as Spiteful Guard's above, that a store waiting for the next blow does not outlive its holder's death.
 	BlockedDamageForNextAttack = 0.0f;
+	BlockedDamageHitsLeft = 0;
 
 	// AND THE TEMPORARY ABSORB. Ruled 2026-10-07: it has no duration and lasts
 	// until damage removes it. A judgement by the writing session that a respawn
@@ -4240,7 +4235,6 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// cost timestamp's own comment already said that carrying it across a respawn
 	// "would only let a character keep a window it did not earn".
 	LastHealthCostAtSeconds = -1.0f;
-	LastForeignDamageAtSeconds = -1.0f;
 	LastChargeSkillAtSeconds = -1.0f;
 	LastBasicAttackAtSeconds = -1.0f;
 	LastBlockAtSeconds = -1.0f;
@@ -4269,10 +4263,11 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastOwnKillAtSeconds = -1.0f;
 	KillDecayHeldUntilSeconds = -1.0f;
 	LastFervourSpentAtSeconds = -1.0f;
-	// AND CINDERS KEPT'S SHARES STILL TO RETURN, and Phylactery's wait, as Nothing Stops It's wait is cleared (slice
-	// C3c, 2026-11-25). A share spent before a death does not arrive after the revival.
+	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as Nothing Stops It's wait is cleared (slice C3c, 2026-11-25). A share
+	// spent before a death does not arrive after the revival. Phylactery's wait was cleared here too until the Soul
+	// Collector tree's slice 8a (2026-12-20) replaced that save with a revival once per dungeon, which a death does not
+	// reset.
 	FervourToReturn.Reset();
-	FervourLethalSaveNextAllowedSeconds = -1.0f;
 	// AND WHO HAS STRUCK IT, so a revived character is "not yet struck" by
 	// everyone again. Issue #1815.
 	StruckBy.Reset();
@@ -4312,8 +4307,6 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LowHealthReliefNextAllowedSeconds = -1.0f;
 	NovaNextAllowedSeconds = -1.0f;
 	AuraNextAllowedSeconds = -1.0f;
-	MinionDeathReplacementNextAllowedSeconds = -1.0f;
-	MinionExplosionReplacementNextAllowedSeconds = -1.0f;
 	LethalHitSurvivalNextAllowedSeconds = -1.0f;
 	DamageImmuneUntilSeconds = -1.0f;
 	// AND THE WINDOWS AGAINST ONE DAMAGE TYPE, as the no-damage window above. Ruled 2026-10-12.
@@ -4383,33 +4376,6 @@ float UCataclysmAbilitySystemComponent::ExtendHealthDebtDueBy(
 	HealthDebtDueAtSeconds += Moved;
 	HealthDebtExtensionAppliedSeconds += Moved;
 	return Moved;
-}
-
-void UCataclysmAbilitySystemComponent::NoteForeignDamageTaken()
-{
-	// NO WORLD MEANS NO CLOCK, so there is nothing to record and nothing
-	// that could read it back. The same reasoning as the health cost stamp.
-	if (const UWorld* World = GetWorld())
-	{
-		LastForeignDamageAtSeconds = World->GetTimeSeconds();
-	}
-
-	ActOnEvent(FName(TEXT("foreign_damage")));
-}
-
-float UCataclysmAbilitySystemComponent::SecondsSinceForeignDamageTaken() const
-{
-	const UWorld* World = GetWorld();
-	if (!World || LastForeignDamageAtSeconds < 0.0f)
-	{
-		return -1.0f;
-	}
-
-	// Clamped at zero for the reason the health cost reading is: a test that
-	// sets world time by hand can move it backwards, and a negative answer
-	// would read as "never" and shut a window that had just opened.
-	return FMath::Max(
-		0.0f, World->GetTimeSeconds() - LastForeignDamageAtSeconds);
 }
 
 void UCataclysmAbilitySystemComponent::NoteChargeSkillUsed()
@@ -4796,40 +4762,55 @@ const TCHAR* UCataclysmAbilitySystemComponent::HitTakenCancelsSkillsStat = TEXT(
 
 void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded)
 {
-	// NOBODY NAMED AND NOT A TICK. A blow nobody is named for interrupts as any
+	// NOBODY NAMED AND A HIT. A blow nobody is named for interrupts as any
 	// other landed blow does; see the form below.
-	NoteHitTaken(bLanded, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	NoteHitTaken(bLanded, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 }
 
-void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* Attacker, bool bDamageOverTime,
+void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* Attacker, bool bNotAHit,
 												float PercentOfMaxHealthLost, bool bBlocked)
 {
-	// WHETHER A LANDED HIT THAT IS NOT A TICK WAS BLOCKED, HELD WHILE THE ROWS ACT, for `hit_taken_was_unblocked`
-	// (Consecutive Blocks, the War trees' engine slice E2, 2026-11-27). -1 for anything else, which refuses.
-	TGuardValue<int32> SaysWhetherBlocked(HitTakenBlockedNow, bLanded && !bDamageOverTime ? (bBlocked ? 1 : 0) : -1);
-	if (const UWorld* World = GetWorld())
+	// THE LANDED BLOWS, TICKS INCLUDED, for Thin Air's "Taking damage" (2026-11-25): damage includes a tick, and an
+	// evaded blow is not damage. The one reading here that a tick still moves; left as it is on 2026-12-21, when the
+	// owner's "yes, ignore dot" was ruled for hits.
+	const UWorld* World = GetWorld();
+	if (World && bLanded)
+	{
+		LastLandedHitTakenAtSeconds = World->GetTimeSeconds();
+	}
+
+	// AND A BLOW TAKEN, TICK OR NOT, IS HALF OF WHAT "IN COMBAT" MEANS. Issue #1815.
+	NoteCombatEvent();
+
+	// A DAMAGE-OVER-TIME TICK OR AN AURA'S PULSE IS NOT A HIT, AND NOTHING BELOW ANSWERS IT. The owner, 2026-12-21:
+	// "yes, ignore dot", for the `hit_taken` event and the `seconds_after_hit_taken` condition, with an aura's pulse
+	// read as a tick is, as the owner's ruling of 2026-12-16 reads them for whatever answers being struck. Until then
+	// both counted a tick, and five readers below refused one each on their own.
+	if (bNotAHit)
+	{
+		return;
+	}
+
+	// WHETHER A LANDED HIT WAS BLOCKED, HELD WHILE THE ROWS ACT, for `hit_taken_was_unblocked` (Consecutive Blocks, the
+	// War trees' engine slice E2, 2026-11-27). -1 for an evaded blow, which refuses.
+	TGuardValue<int32> SaysWhetherBlocked(HitTakenBlockedNow, bLanded ? (bBlocked ? 1 : 0) : -1);
+	if (World)
 	{
 		LastHitTakenAtSeconds = World->GetTimeSeconds();
-		// AND THE GAP BETWEEN THE LAST TWO LANDED HITS THAT WERE NOT TICKS, for `two_hits_taken_within_seconds` (Counter
-		// Stance, the War trees' engine slice E2, 2026-11-27). Set before the rows below act, so the second hit counts.
-		if (bLanded && !bDamageOverTime)
+		// AND THE GAP BETWEEN THE LAST TWO LANDED HITS, for `two_hits_taken_within_seconds` (Counter Stance, the War
+		// trees' engine slice E2, 2026-11-27). Set before the rows below act, so the second hit counts.
+		if (bLanded)
 		{
 			SecondsBetweenLastTwoHitsTaken = LastNonTickHitTakenAtSeconds >= 0.0f
 				? LastHitTakenAtSeconds - LastNonTickHitTakenAtSeconds
 				: -1.0f;
 			LastNonTickHitTakenAtSeconds = LastHitTakenAtSeconds;
 		}
-		// AND THE LANDED BLOWS APART, for Thin Air's "Taking damage" (2026-11-25): an evaded blow is a hit and not damage.
-		if (bLanded)
-		{
-			LastLandedHitTakenAtSeconds = LastHitTakenAtSeconds;
-		}
 	}
 
-	// AND A GADGET'S LANDED BLOW IS ITS SUMMONER'S "UNDER ATTACK". The Saboteur's device conditions, 2026-11-25
-	// (Overcautious): a landed blow and not a tick, on a gadget (`ACataclysmMinion::IsGadget`), told to the summoner's
-	// ability system.
-	if (bLanded && !bDamageOverTime)
+	// AND A GADGET'S LANDED HIT IS ITS SUMMONER'S "UNDER ATTACK". The Saboteur's device conditions, 2026-11-25
+	// (Overcautious): a landed hit on a gadget (`ACataclysmMinion::IsGadget`), told to the summoner's ability system.
+	if (bLanded)
 	{
 		const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(GetAvatarActor());
 		if (Gadget && Gadget->IsGadget())
@@ -4842,17 +4823,14 @@ void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* 
 		}
 	}
 
-	// AND A HIT TAKEN IS HALF OF WHAT "IN COMBAT" MEANS. Issue #1815.
-	NoteCombatEvent();
-
 	// AND IT CUTS SHORT THE SKILLS THIS CHARACTER IS USING, IF A ROW SAYS SO.
-	// Ruled 2026-10-08. A LANDED HIT, NOT A TICK, AND NOT THE CHARACTER'S OWN.
+	// Ruled 2026-10-08. A LANDED HIT, AND NOT THE CHARACTER'S OWN.
 	//
 	// THE CHARACTER'S OWN IS ITS BODY OR ITS OWNER. A player's ability system is
 	// owned by the player state and worn by the pawn, and a blow may name
 	// either as its instigator.
 	const bool bOwnBlow = Attacker && (Attacker == GetAvatarActor() || Attacker == GetOwnerActor());
-	if (bLanded && !bDamageOverTime && !bOwnBlow)
+	if (bLanded && !bOwnBlow)
 	{
 		// ASKED FOR EACH RUNNING SKILL WITH ITS OWN TAGS, so a row requiring
 		// `Type.Channel` reaches a channelled skill and no other, and a row with
@@ -4890,31 +4868,25 @@ void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* 
 	// AFTER THE CANCEL, AND THE ORDER IS DELIBERATE. A row that answers a hit by
 	// starting something was not running when the hit landed, so what it starts
 	// here is not among the skills collected above.
-	//
-	// AND WHETHER THE BLOW WAS A TICK IS HELD WHILE THE ROWS ACT, for the one action ruled to act on a hit and not
-	// on a tick: `TeleportRandomlyAction`, 2026-10-12. The event itself carries no such fact. Put back when this
-	// call returns, so it reads false at every other time.
-	TGuardValue<bool> SaysWhetherATick(bHitBeingAnnouncedIsATick, bDamageOverTime);
 	// AND HOW MUCH OF MAXIMUM HEALTH IT TOOK, for Avenging Dead (the Death trees' slice C6d2), as ruled (Q2): held while
 	// announced, for the condition, and carried as the event's amount, nought when unknown. No row on `hit_taken` read
 	// the amount before (it was nought): its pool actions take a share of the maximum, its own stacks count, and its
 	// status lands on the wearer, none of them sized by the amount.
 	TGuardValue<float> SaysHowMuchItTook(HitBeingAnnouncedPercentOfMaxHealth, PercentOfMaxHealthLost);
 	// AND WHO STRUCK, since the War vow options' third slice, V3a (2026-11-25), ruled "any hit: pass the attacker on
-	// hit taken" for Thornwall's stack. NOT FOR A TICK, which is not a hit (ruled the same day: "a landed hit only"),
-	// and not for the character's own blow, which has no other character to place anything on. A row that places a
+	// hit taken" for Thornwall's stack. Not for the character's own blow, which has no other character to place
+	// anything on (a tick never reaches here: see the return above). A row that places a
 	// stack acts only on a landed event naming a character, so an evaded blow places nothing either. NO SHIPPED ROW
 	// ON `hit_taken` READ A TARGET BEFORE THIS: its three action rows (`health`, `apply_status_to_self`,
 	// `teleport_randomly`) and Feasting's own-stack row all act on the wearer, and none carries a target condition.
 	ActOnEvent(FName(TEXT("hit_taken")), nullptr, FMath::Max(0.0f, PercentOfMaxHealthLost), bLanded,
-			   bDamageOverTime || bOwnBlow ? nullptr : Attacker);
+			   bOwnBlow ? nullptr : Attacker);
 
-	// AND A LANDED BLOW THAT IS NOT A TICK MAY SUMMON A WARHOUND, Warlord's Will's six-piece. Ruled 2026-10-18 (Q4):
-	// "10% per blow taken through hit_taken with its 0.25 s trigger cooldown; damage-over-time ticks do not count". The
-	// blows that raise `hit_taken` above as landed, less the ticks, as `TeleportRandomlyAction` reads them. The roll,
-	// the quarter second and the summon are `ACataclysmMinion::RollForWarhoundOnHitTaken`'s; a character with no such
-	// row stops at its first stat.
-	if (bLanded && !bDamageOverTime)
+	// AND A LANDED HIT MAY SUMMON A WARHOUND, Warlord's Will's six-piece. Ruled 2026-10-18 (Q4): "10% per blow taken
+	// through hit_taken with its 0.25 s trigger cooldown; damage-over-time ticks do not count". The blows that raise
+	// `hit_taken` above as landed. The roll, the quarter second and the summon are
+	// `ACataclysmMinion::RollForWarhoundOnHitTaken`'s; a character with no such row stops at its first stat.
+	if (bLanded)
 	{
 		ACataclysmMinion::RollForWarhoundOnHitTaken(GetAvatarActor());
 	}
@@ -5609,10 +5581,6 @@ void UCataclysmAbilitySystemComponent::NoteOwnKill(float GraceSeconds)
 
 	// THE HOLD NEVER SHORTENS: see the header. A grace of nothing still holds until now, which is "decays from now".
 	KillDecayHeldUntilSeconds = FMath::Max(KillDecayHeldUntilSeconds, Now + FMath::Max(0.0f, GraceSeconds));
-
-	// AND THE LENGTH OF THE HOLD THIS KILL BEGAN, the full length the Shadow's Keep the Count is capped at.
-	// The Death trees' slice C4b1 (2026-11-25).
-	LastKillDecayGraceSeconds = FMath::Max(0.0f, GraceSeconds);
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceOwnKill() const
@@ -5637,18 +5605,6 @@ bool UCataclysmAbilitySystemComponent::KillDecayIsHeld() const
 	}
 
 	return KillDecayHeldUntilSeconds >= 0.0f && World->GetTimeSeconds() < KillDecayHeldUntilSeconds;
-}
-
-void UCataclysmAbilitySystemComponent::ExtendKillDecayHold(float Seconds, float FullLengthSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || Seconds <= 0.0f || !KillDecayIsHeld())
-	{
-		return;
-	}
-	const float Capped = FMath::Min(KillDecayHeldUntilSeconds + Seconds,
-									World->GetTimeSeconds() + FMath::Max(0.0f, FullLengthSeconds));
-	KillDecayHeldUntilSeconds = FMath::Max(KillDecayHeldUntilSeconds, Capped);
 }
 
 void UCataclysmAbilitySystemComponent::NoteNearKillBy(const UAbilitySystemComponent* Killer)
@@ -5868,14 +5824,6 @@ float UCataclysmAbilitySystemComponent::SecondsPoisonedByAsker(const UAbilitySys
 	return Carried && Applier ? Carried->SecondsPoisonedBy(Applier) : -1.0f;
 }
 
-float UCataclysmAbilitySystemComponent::TimesSizedByFervourHeld() const
-{
-	// A TEN-THOUSANDTH ABOVE, as `TimesSizedByEventAmount` allows, so 199.99998 held is one hundred and not none.
-	constexpr float Allowance = 1.0e-4f;
-	const float Held = UCataclysmStatPipeline::FervourHeldCounted(CurrentConditions());
-	return FMath::Max(0.0f, FMath::FloorToFloat(Held / 100.0f + Allowance));
-}
-
 float UCataclysmAbilitySystemComponent::WidestReachOfCondition(ECataclysmStatCondition Condition) const
 {
 	float Widest = 0.0f;
@@ -5993,6 +5941,7 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 	bSomeRowAsksMaximumHealthFromOtherSources = false;
 	bSomeRowAsksEvasionBeforeRemoval = false;
 	bSomeRowAsksTrapKindsActive = false;
+	bSomeRowAsksEnergyShieldBeforeRemoval = false;
 	for (const TPair<FName, FCataclysmStatInputs>& Line : StatInputs)
 	{
 		for (const FCataclysmStatModifier& Row : Line.Value.Modifiers)
@@ -6002,6 +5951,8 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 				Row.Scale == ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources;
 			bSomeRowAsksEvasionBeforeRemoval |= Row.Scale == ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval;
 			bSomeRowAsksTrapKindsActive |= Row.Scale == ECataclysmStatScale::PerTrapKindActive;
+			bSomeRowAsksEnergyShieldBeforeRemoval |=
+				Row.Scale == ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval;
 		}
 	}
 }
@@ -6030,18 +5981,8 @@ bool UCataclysmAbilitySystemComponent::IsClassResourceFull() const
 			>= Ceiling - KINDA_SMALL_NUMBER;
 }
 
-float UCataclysmAbilitySystemComponent::StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const
-{
-	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
-	if (!Inputs)
-	{
-		return Fallback;
-	}
-	FCataclysmStatConditions State = WithEnemiesInReach(
-		Inputs->Modifiers, WithTargetState(Inputs->Modifiers, /*Target=*/nullptr, CurrentConditions()));
-	State.TargetRarityStep = RarityStep;
-	return UCataclysmStatPipeline::Evaluate(Inputs->Base, Inputs->Modifiers, FGameplayTagContainer(), State).Final;
-}
+// DEFINED WITH THE OTHER CHANCE ROLLS BELOW; declared here for Unspent's roll in `NoteFervourSpent`.
+static bool ChancePercentComesUp(float ChancePercent, const AActor* HitOf);
 
 void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGameplayTagContainer* SpendingTags,
 														 bool bTakenFromThePool)
@@ -6060,24 +6001,90 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 		RecentFervourSpent.RemoveAll([SpentAt](const TPair<float, float>& Spent) { return SpentAt - Spent.Key > 5.0f; });
 		RecentFervourSpent.Emplace(SpentAt, Amount);
 
-		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later, Phylactery's included. Not of
+		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later. Not of
 		// Bound Offering's share of a reserve, which is only counted as spent: nothing was taken, so there is nothing
 		// to return, and returning it would make every summon a source of Fervour, which no node says. Ruled by the
 		// coordinating session on 2026-11-25. Asked with the spending skill's tags, as a stat about a skill's use is.
 		const FGameplayTagContainer& Tags = SpendingTags ? *SpendingTags : FGameplayTagContainer::EmptyContainer;
-		const float Returned =
-			bTakenFromThePool ? StatForSkill(FName(FervourSpentReturnedPercentStat), Tags, 0.0f) : 0.0f;
+		// UNSPENT FIRST: a chance to regain the whole spend at once, of Fervour taken from the pool only, through
+		// `RaisePool` as Cinders Kept's return is (a gain, the Death trees' slice C4b1), and not multiplied by
+		// generation, as that return is not. A regained spend cost nothing, so Cinders Kept returns nothing of it.
+		const float RegainChance =
+			bTakenFromThePool ? StatForSkill(FName(FervourSpentRegainedChancePercentStat), Tags, 0.0f) : 0.0f;
+		const bool bRegained = RegainChance > 0.0f && ChancePercentComesUp(RegainChance, nullptr);
+		if (bRegained)
+		{
+			UCataclysmFervour::RaisePool(this, Amount);
+		}
+		const float Returned = bTakenFromThePool && !bRegained
+			? StatForSkill(FName(FervourSpentReturnedPercentStat), Tags, 0.0f) : 0.0f;
 		if (Returned > 0.0f)
 		{
 			FervourToReturn.Emplace(World->GetTimeSeconds() + FervourReturnedAfterSeconds,
 									Amount * Returned / 100.0f);
 		}
+		// SPENT SOULS RISE: a husk for each whole 10 taken from the pool in this spend, the remainder dropped (the Soul
+		// Collector tree's slice 8b). After the pool has paid, so a husk's reserve finds the room the spend made.
+		const float HusksPerTen =
+			bTakenFromThePool ? StatForSkill(FName(HusksPerTenFervourSpentStat), Tags, 0.0f) : 0.0f;
+		const int32 Husks = HusksPerTen > 0.0f
+			? FMath::FloorToInt(Amount / 10.0f + KINDA_SMALL_NUMBER) * FMath::Max(1, FMath::RoundToInt(HusksPerTen))
+			: 0;
+		if (Husks > 0)
+		{
+			RaiseSpentSoulsHusks(Husks);
+		}
 	}
 	ActOnEvent(FName(TEXT("fervour_spent")), SpendingTags, Amount);
 }
 
+int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
+{
+	AActor* Player = GetAvatarActor();
+	UWorld* World = GetWorld();
+	if (!IsValid(Player) || !World || Count <= 0)
+	{
+		return 0;
+	}
+	const FVector From = Player->GetActorLocation();
+	const float OutCm = 150.0f;
+	const float FirstDegrees = FMath::FRandRange(0.0f, 360.0f);
+	FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(SpentSoulsRise), /*bTraceComplex=*/false, Player);
+	int32 Rose = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Radians = FMath::DegreesToRadians(FirstDegrees + 360.0f * static_cast<float>(Index) / Count);
+		FVector Where = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * OutCm;
+		// SHORT OF THE FIRST WALL ON THE WAY, half a metre back from it, so no husk rises inside one.
+		FHitResult Wall;
+		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring))
+		{
+			Where = From + (Wall.Location - From).GetSafeNormal2D() * FMath::Max(0.0f, Wall.Distance - 50.0f);
+		}
+		if (UCataclysmDetonation::RaiseHuskAt(Player, Where, SpentSoulsRiseHuskSeconds))
+		{
+			++Rose;
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("SPENT SOULS RISE: %d of %d husks rose for %s."), Rose, Count,
+		   *GetNameSafe(Player));
+	return Rose;
+}
+
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat = TEXT("fervour_spent_returned_percent");
-const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdReductionStat = TEXT("fervour_threshold_reduction");
+const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat =
+	TEXT("fervour_spent_regained_chance_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat = TEXT("husks_per_ten_fervour_spent");
+const TCHAR* UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat =
+	TEXT("wear_modifiers_above_fervour_points");
+
+bool UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers() const
+{
+	const float Above = StatForSkill(FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f);
+	return Above <= 0.0f || UCataclysmStatPipeline::FervourHeldCounted(CurrentConditions()) > Above;
+}
+const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdReductionPercentStat =
+	TEXT("fervour_threshold_reduction_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownsRecoverFasterPercentStat =
 	TEXT("cooldowns_recover_faster_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::ReservedFervourCountsAsHeldPercentStat =
@@ -6085,8 +6092,25 @@ const TCHAR* UCataclysmAbilitySystemComponent::ReservedFervourCountsAsHeldPercen
 
 float UCataclysmAbilitySystemComponent::ReservedFervourCountedAsHeld(float Reserved) const
 {
-	const float Percent = StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat));
+	// AT MOST THE WHOLE RESERVE: the reserve counts as held once (the Soul Collector tree's slice 5, 2026-12-20).
+	const float Percent = FMath::Min(StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat)), 100.0f);
 	return Reserved > 0.0f && Percent > 0.0f ? Reserved * Percent / 100.0f : 0.0f;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat = TEXT("attributes_at_full_fervour");
+
+bool UCataclysmAbilitySystemComponent::FervourBarIsFull() const
+{
+	using FResource = UCataclysmClassResourceAttributeSet;
+	if (!HasAttributeSetForAttribute(FResource::GetClassResourceAttribute()))
+	{
+		return false;
+	}
+	const float Held = GetNumericAttribute(FResource::GetClassResourceAttribute());
+	const float Maximum = GetNumericAttribute(FResource::GetMaxClassResourceAttribute());
+	const float Reserved = FMath::Max(0.0f, UCataclysmCommand::ReservedFervourOf(GetAvatarActor()));
+	const float Fillable = Maximum - Reserved;
+	return Maximum > 0.0f && Fillable > 0.0f && Held >= Fillable;
 }
 
 float UCataclysmAbilitySystemComponent::StatWithNoReading(FName Stat) const
@@ -6105,7 +6129,10 @@ int32 UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor(float Held, 
 	{
 		return -1;
 	}
-	const float Reduction = FMath::Max(0.0f, StatWithNoReading(FName(FervourThresholdReductionStat)));
+	// GENEROUS COUNT'S SHARE OFF EVERY FIGURE, "10% less Fervour per point", held from none to the whole figure. The
+	// Soul Collector tree's slice 4 (2026-12-20); a flat amount before it.
+	const float Share =
+		FMath::Clamp(StatWithNoReading(FName(FervourThresholdReductionPercentStat)), 0.0f, 100.0f) / 100.0f;
 	int32 Reached = 0;
 	for (int32 Index = 0; Index < CataclysmFervourThresholds::Count(); ++Index)
 	{
@@ -6113,7 +6140,7 @@ int32 UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor(float Held, 
 		{
 			continue;
 		}
-		if (Held >= CataclysmFervourThresholds::Figure(Index) - Reduction)
+		if (Held >= CataclysmFervourThresholds::Figure(Index) * (1.0f - Share))
 		{
 			Reached |= 1 << Index;
 		}
@@ -6160,12 +6187,91 @@ int32 UCataclysmAbilitySystemComponent::RaiseFervourThresholdsReached()
 	return Raised;
 }
 
+const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdSpiritWeaponPercentStat =
+	TEXT("fervour_threshold_spirit_weapon_percent");
+
+int32 UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits()
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0;
+	}
+	const int32 Count = CataclysmFervourThresholds::Count();
+	if (FervourThresholdSpiritDueAtSeconds.Num() < Count)
+	{
+		FervourThresholdSpiritDueAtSeconds.Init(-1.0f, Count);
+	}
+	const float Percent =
+		StatForSkill(FName(FervourThresholdSpiritWeaponPercentStat), FGameplayTagContainer(), 0.0f);
+	// WITHOUT THE NODE EVERY CLOCK STANDS STILL, so taking Tolling Count later starts each from the beginning.
+	const int32 Reached = Percent > 0.0f ? FMath::Max(0, CurrentConditions().FervourThresholdsReached) : 0;
+	const float Now = World->GetTimeSeconds();
+	AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
+	int32 Struck = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		float& Due = FervourThresholdSpiritDueAtSeconds[Index];
+		if (!(Reached & (1 << Index)))
+		{
+			Due = -1.0f;
+			continue;
+		}
+		if (Due < 0.0f)
+		{
+			Due = Now + FervourThresholdSpiritEverySeconds;
+			continue;
+		}
+		if (Now < Due)
+		{
+			continue;
+		}
+		// ONE SPIRIT A THRESHOLD A STEP. The next is due a period after this one was, or a period from now when the steps
+		// fell more than a period behind, so a long pause sends one spirit, not a backlog.
+		Due += FervourThresholdSpiritEverySeconds;
+		if (Due <= Now)
+		{
+			Due = Now + FervourThresholdSpiritEverySeconds;
+		}
+		if (!Self || UCataclysmSkillEffects::IsDead(Self))
+		{
+			continue;
+		}
+		// THE NEAREST LIVING ENEMY THAT NEAR: the sphere search answers nearest first, as `strike_nearest_near` reads it.
+		AActor* Nearest = nullptr;
+		for (AActor* Near : UCataclysmTargeting::FindEnemiesInSphere(GetWorld(), Self, Self->GetActorLocation(),
+																	 StrongestNearReachCm))
+		{
+			if (Near && !UCataclysmSkillEffects::IsDead(Near))
+			{
+				Nearest = Near;
+				break;
+			}
+		}
+		if (!Nearest)
+		{
+			continue;
+		}
+		FCataclysmHitDelivery Delivery;
+		Delivery.DamageType = FName(TEXT("Death"));
+		UCataclysmSkillEffects::ApplyHit(Self, Nearest, Percent, FGameplayTagContainer(), Delivery);
+		++Struck;
+	}
+	if (Struck > 0)
+	{
+		UE_LOG(LogCataclysm, Verbose, TEXT("TOLLING COUNT: %d spirits struck the nearest enemy, each for %.0f%% of weapon damage."),
+			   Struck, Percent);
+	}
+	return Struck;
+}
+
 float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 {
 	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
 	if (HasAttributeSetForAttribute(Pool))
 	{
 		RaiseFervourThresholdsReached();
+		SendFervourThresholdSpirits();
 	}
 
 	// THE FOURTH VOW'S RATE: each step, that share of the step's seconds off every running cooldown once more, through
@@ -6181,8 +6287,8 @@ float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 	ReduceCooldowns(Recovery);
 	return Recovery.Percent;
 }
-const TCHAR* UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat =
-	TEXT("fervour_lethal_save_every_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::PhylacteryStat =
+	TEXT("revive_at_full_fervour_maximums_less_percent");
 
 float UCataclysmAbilitySystemComponent::ReturnFervourDue()
 {
@@ -6230,37 +6336,6 @@ float UCataclysmAbilitySystemComponent::FervourWaitingToReturn() const
 		Waiting += Share.Value;
 	}
 	return Waiting;
-}
-
-bool UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour() const
-{
-	const UWorld* World = GetWorld();
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	if (!World || !HasAttributeSetForAttribute(Pool)
-		|| StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
-	{
-		return false;
-	}
-	if (FervourLethalSaveNextAllowedSeconds >= 0.0f && World->GetTimeSeconds() < FervourLethalSaveNextAllowedSeconds)
-	{
-		return false;
-	}
-	return GetNumericAttribute(Pool) >= FervourLethalSaveLeast;
-}
-
-float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave()
-{
-	if (!MaySaveLethalBlowWithFervour())
-	{
-		return 0.0f;
-	}
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const float Held = GetNumericAttribute(Pool);
-	const FCataclysmFervourSource FervourLogSource(this, TEXT("lethal save"));
-	ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Held);
-	FervourLethalSaveNextAllowedSeconds = GetWorld()->GetTimeSeconds()
-		+ StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f);
-	return Held;
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceFervourSpent() const
@@ -7599,17 +7674,34 @@ const TCHAR* UCataclysmAbilitySystemComponent::ExplodeVictimForOverkillAction =
 	TEXT("explode_victim_for_overkill");
 const TCHAR* UCataclysmAbilitySystemComponent::BurstSlainForMaximumHealthAction =
 	TEXT("burst_slain_for_share_of_maximum_health");
+const TCHAR* UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction =
+	TEXT("burst_slain_laying_bleed_and_poison");
+
+bool UCataclysmAbilitySystemComponent::KilledByBleedOrPoison(const FCataclysmDeathNotice& Notice)
+{
+	// A TICK, WHOSE KILLING TAGS HOLD THE AILMENT IT GRANTS (`FCataclysmLastBlow::KillingTags`). Exact tags, so the
+	// bare `Keyword.DoT` parent every tick carries matches neither.
+	static const FGameplayTag Bleed =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	static const FGameplayTag Poison =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	return Notice.bByDamageOverTime && Notice.KillingTags
+		&& ((Bleed.IsValid() && Notice.KillingTags->HasTagExact(Bleed))
+			|| (Poison.IsValid() && Notice.KillingTags->HasTagExact(Poison)));
+}
 const TCHAR* UCataclysmAbilitySystemComponent::OverkillExplosionRadiusMetresStat =
 	TEXT("overkill_explosion_radius_metres");
 const TCHAR* UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction = TEXT("pass_bleed_left_to_strongest");
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalNextHitAction = TEXT("next_hit_critical");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceMovementAction = TEXT("cooldown_reduce_movement");
-const TCHAR* UCataclysmAbilitySystemComponent::FervourHoldExtendedAction = TEXT("fervour_hold_extended");
+const TCHAR* UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction = TEXT("shield_recharge_starts");
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalTwiceOnEvasionAction = TEXT("next_hit_critical_twice");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetAction = TEXT("strike_target");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeStrongestNearAction = TEXT("strike_strongest_near");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeNearestNearAction = TEXT("strike_nearest_near");
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction = TEXT("dash_to_strongest_and_strike");
+const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction =
+	TEXT("dash_to_strongest_strike_if_marked");
 const TCHAR* UCataclysmAbilitySystemComponent::CritIncreasesToAilmentsStat =
 	TEXT("crit_multiplier_increases_to_poison_and_bleed_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::InterposeChanceStat = TEXT("interpose_chance");
@@ -7711,8 +7803,6 @@ float UCataclysmAbilitySystemComponent::DamageTakenRecently() const
 }
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetOfMaximumHealthAction =
 	TEXT("strike_target_of_max_health");
-const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction =
-	TEXT("next_attack_bonus_of_max_health");
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction =
 	TEXT("next_attack_bonus_of_armor");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceAllPercentAction =
@@ -7920,6 +8010,8 @@ bool UCataclysmAbilitySystemComponent::IsEmpowermentFree(const AActor* Gadget)
 }
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction =
 	TEXT("next_attack_bonus_of_blocked_damage");
+const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction =
+	TEXT("next_attack_bonus_of_retaliation_dealt");
 const TCHAR* UCataclysmAbilitySystemComponent::BloodForBloodReflectPercentStat = TEXT("blood_for_blood_reflect_percent");
 
 void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor* Attacker)
@@ -8107,7 +8199,12 @@ bool UCataclysmAbilitySystemComponent::SavesLethalBlowByCrossing(
 			&& Action.PlacedKey.IsNone() && Action.NthKind == ECataclysmEveryNth::None
 			&& Action.CooldownReset == ECataclysmCooldownReset::None
 			&& Action.CooldownReduce == ECataclysmCooldownReset::None;
-		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f
+		// A HEAL SIZED BY FERVOUR SPENT RESTORES NOTHING WITHOUT FERVOUR, so it saves nothing then, for the reason
+		// above: Last Resort, the owner's Bulwark tree edit (2026-12-21).
+		const bool bHasSomethingToSpend = Action.Base != ECataclysmPoolActionBase::ForEachFervourHeldSpent
+			|| (GetSet<UCataclysmClassResourceAttributeSet>()
+				&& GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) > 0.0f);
+		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f && bHasSomethingToSpend
 			&& HealthPercentBefore >= Action.EventValue && TriggerReady(Action)
 			&& PoolActionAllowed(Action, nullptr))
 		{
@@ -8171,7 +8268,8 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 		// THE SKILL MADE FOR THE HEAVY SLOT, ON WHICHEVER KEY IT SITS (O1, issue #837 layer 3).
 		Reducing.AppendTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Heavy));
 	}
-	// AND THE MOVEMENT SKILL'S, the Death trees' slice C6a (2026-11-25): Find the Rhythm and Sidestep.
+	// AND THE MOVEMENT SKILL'S, the Death trees' slice C6a (2026-11-25): Find the Rhythm, and Sidestep until the Shadow
+	// tree's slice S3 (2026-12-20) removed it.
 	else if (Action.CooldownReduce == ECataclysmCooldownReset::Movement)
 	{
 		Reducing.AppendTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Movement));
@@ -8930,14 +9028,14 @@ void UCataclysmAbilitySystemComponent::StepTimedGrants()
 				// slice E3, 2026-11-27).
 				ActOnNearby(Action, 0.0f);
 			}
-			// AND A NEXT-ATTACK BONUS ON ONE: Mountain's Wrath's "Once every 10 seconds, your next attack deals bonus
-			// damage equal to 5% of your Maximum HP" (the same slice). The larger of it and what is held.
-			else if (Action.NextAttackBonusOf > 0)
+			// AND A NEXT-ATTACK BONUS OF ARMOUR ON ONE (the same slice), the larger of it and what is held. Mountain's
+			// Wrath's share of maximum health was the row that used this until the owner's Bulwark tree edit of
+			// 2026-12-21, which removed that bonus; no row uses it now, and it is the event path's rule on a clock.
+			else if (Action.NextAttackBonusOf == 2)
 			{
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			// AND A ROW WITH A CHANCE PAYS ON ITS ROLL (the Death trees' slice C6b3).
@@ -9077,6 +9175,40 @@ float UCataclysmAbilitySystemComponent::SpendStoredMitigatedDamage(float HitDama
 	const float Added = FMath::Min(StoredMitigatedDamage, HitDamage * CapPercent / 100.0f);
 	StoredMitigatedDamage = 0.0f;
 	return Added;
+}
+
+void UCataclysmAbilitySystemComponent::NoteMitigatedFromHit(float Removed)
+{
+	const UWorld* World = GetWorld();
+	if (Removed <= 0.0f || !World
+		|| StatForSkill(FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(),
+						0.0f) <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const double Window = UCataclysmRegeneration::MitigatedFromHitsWindowSeconds;
+	MitigatedFromHits.RemoveAll([Now, Window](const TPair<double, float>& Each) { return Now - Each.Key > Window; });
+	MitigatedFromHits.Emplace(Now, Removed);
+}
+
+float UCataclysmAbilitySystemComponent::MitigatedFromHitsInWindow() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	const double Now = World->GetTimeSeconds();
+	float Sum = 0.0f;
+	for (const TPair<double, float>& Each : MitigatedFromHits)
+	{
+		if (Now - Each.Key <= UCataclysmRegeneration::MitigatedFromHitsWindowSeconds)
+		{
+			Sum += Each.Value;
+		}
+	}
+	return Sum;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::ShieldAbsorbedAddedCapStat =
@@ -9670,8 +9802,9 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		Added += TitanfallStore;
 		TitanfallStore = 0.0f;
 	}
-	// AND A NEXT-ATTACK BONUS SIZED BY MAXIMUM HEALTH OR ARMOUR, WHOLE AND WITH NO CAP, as Titanfall's is: Mountain's
-	// Wrath and Shield Slam (the War trees' engine slice E2, 2026-11-27).
+	// AND THE NEXT-ATTACK BONUS, WHOLE AND WITH NO CAP, as Titanfall's is: Shield Slam's share of armour (the War
+	// trees' engine slice E2, 2026-11-27), Unbreakable Will's blocked damage, and Blood Oath's retaliation dealt
+	// (2026-12-21). Mountain's Wrath's share of maximum health was here until that edit removed it.
 	if (NextAttackBonusStore > 0.0f)
 	{
 		Added += NextAttackBonusStore;
@@ -9679,19 +9812,34 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 	}
 	// AND BRACED GUARD'S STORE OF BLOCKED DAMAGE, WHOLE, its cap applied as it filled (the War weapon skills' slice WS4b,
 	// issue #2972): "added to your next attack as bonus damage up to a cap of 200% weapon damage".
+	//
+	// OR A SHARE OF IT, when it filled under `buff_store_spread_over_hits` (Braced Guard's skill enchantment, WAR-SHD-P-2,
+	// approved by the coordinating session 2026-12-19): "spread over your next 3 non-spell hits, a third on each". Each
+	// hit pays what the store holds divided by the hits still due, 3, 2 and then 1, so a store that stopped filling before
+	// the first is paid a third on each, and a block landing between those hits joins the shares still due.
 	if (BlockedDamageForNextAttack > 0.0f)
 	{
-		Added += BlockedDamageForNextAttack;
-		BlockedDamageForNextAttack = 0.0f;
+		const int32 Due = FMath::Max(1, BlockedDamageHitsLeft);
+		const float Share = BlockedDamageForNextAttack / static_cast<float>(Due);
+		Added += Share;
+		BlockedDamageHitsLeft = Due - 1;
+		BlockedDamageForNextAttack = BlockedDamageHitsLeft > 0 ? BlockedDamageForNextAttack - Share : 0.0f;
 	}
 	return Added;
 }
 
-void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling)
+void UCataclysmAbilitySystemComponent::StoreBlockedDamageForNextAttack(float DamageBlocked, float Ceiling,
+																	   int32 SpreadOverHits)
 {
 	if (DamageBlocked <= 0.0f || Ceiling <= 0.0f || BlockedDamageForNextAttack >= Ceiling)
 	{
 		return;
+	}
+	// A STORE BEGUN FROM EMPTY IS PAID OVER THE BUFF'S HITS (WAR-SHD-P-2): 1, whole, with no row. A store already being
+	// paid keeps the hits it still has due.
+	if (BlockedDamageForNextAttack <= 0.0f)
+	{
+		BlockedDamageHitsLeft = FMath::Max(1, SpreadOverHits);
 	}
 	BlockedDamageForNextAttack = FMath::Min(BlockedDamageForNextAttack + DamageBlocked, Ceiling);
 }
@@ -10540,6 +10688,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// AND THE OVERKILL EXPLOSION'S RADIUS AND THE FERRYMAN'S BURST, for the same reason (the Death trees' slice C4c1).
 		PendingOverkillExplosionRadiusCm = 0.0f;
 		PendingSlainBurstSharePercent = 0.0f;
+		bPendingSlainBurstLaysBleedAndPoison = false;
 	}
 
 	// A COPY, because applying one writes an attribute, and an attribute write
@@ -10586,18 +10735,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// the event carried, and whose base is the maximum again, so everything below reads an ordinary row: Feast's
 		// heal, Spirit to Mana's mana, Soul Furnace's smite and Turn of the Wheel's seconds. The Death trees' slice C3b.
 		// NONE TO MULTIPLY IS NOTHING DONE, and starts no wait: a spend of 9 against "every 10".
-		// AND RELENTLESS'S, BY THE WHOLE HUNDREDS OF FERVOUR HELD when the row acts (the Death trees' slice C4d1).
-		const float Times = Listed.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld
-			? TimesSizedByFervourHeld()
-			: TimesSizedByEventAmount(Listed.Base, EventAmount);
+		const float Times = TimesSizedByEventAmount(Listed.Base, EventAmount);
 		if (Times <= 0.0f)
 		{
 			continue;
 		}
 		TOptional<FCataclysmPoolAction> Sized;
 		if (Listed.Base == ECataclysmPoolActionBase::ForEachOfEventAmount
-			|| Listed.Base == ECataclysmPoolActionBase::ForEachTenOfEventAmount
-			|| Listed.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld)
+			|| Listed.Base == ECataclysmPoolActionBase::ForEachTenOfEventAmount)
 		{
 			Sized.Emplace(Listed);
 			Sized->Percent *= Times;
@@ -10705,11 +10850,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			// AND A COOLDOWN, WHEN THE ROW'S SENTENCE STATES ONE. Issue #1833
 			// group D part 2, ruled 2026-09-30: an own stack takes none by
 			// default, and an explicit one starts when the stack is granted.
-			// AND NO STACK FOR A TICK TAKEN, on `hit_taken` only. Ruled 2026-10-26 for Feasting's random buff (issue
-			// #2538, batch 3): "Only a landed blow counts; damage-over-time ticks and evaded blows do not." No authored
-			// own-stack row was on `hit_taken` that day, and every other event is left as it was.
-			if (bLanded && !(bHitBeingAnnouncedIsATick && Event == FName(TEXT("hit_taken")))
-				&& !StackedThisEvent.Contains(Action.StackKey)
+			// A TICK TAKEN GRANTS NO STACK ON `hit_taken` (Feasting's random buff, ruled 2026-10-26, issue #2538 batch
+			// 3) because `NoteHitTaken` no longer raises the event for a tick, since 2026-12-21.
+			if (bLanded && !StackedThisEvent.Contains(Action.StackKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.StackKey);
@@ -10725,12 +10868,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					if (!RefusedByTouchOfNothing(Action))
 					{
-						// A PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken Chain,
-						// "A chain of kills allows 1 second more between kills", the Death trees' slice C6c (2026-11-25),
-						// as ruled. Passive rows only, told apart by the "Passive_" key prefix as Death's Toll does; an
-						// enchantment's kill stack keeps its window.
-						const float ChainSeconds = Event == FName(TEXT("kill"))
-								&& Action.StackKey.ToString().StartsWith(TEXT("Passive_"))
+						// A MARKED PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken
+						// Chain, "Kills in a chain may be 0.25 seconds further apart per point". Since the Soul Collector
+						// tree's slice 5 (2026-12-20), ruled B, only the rows marked in the data (`KillChainStackKeys`):
+						// the Death trees' slice C6c lengthened every passive row's kill stack, by the "Passive_" key
+						// prefix, which reached Trophy of the Strong too. An enchantment's kill stack keeps its window.
+						const float ChainSeconds =
+							Event == FName(TEXT("kill")) && KillChainStackKeys.Contains(Action.StackKey)
 							? KillChainSecondsHeld()
 							: 0.0f;
 						GrantOwnStack(Action.StackKey, Action.StackSeconds + ChainSeconds, Action.StackCap);
@@ -10909,14 +11053,19 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// while this call is running and are dropped: it acts on none of the wearer's `hit_dealt`,
 		// `first_hit_dealt`, `critical_strike` or `kill` rows.
 		// BLADE ECHO AND THOUSAND CUTS, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit
-		// of the row's per cent of weapon damage on the wearer's own mark within 10 metres, else the strongest enemy that
-		// near, the one just slain left out; Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as
-		// the strike below is, so its own kill acts on none of the wearer's rows and cannot chain.
-		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear)
+		// of the row's per cent of weapon damage on the strongest enemy within 10 metres, the one just slain left out;
+		// Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as the strike below is, so its own
+		// kill acts on none of the wearer's rows and cannot chain. SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20)
+		// neither prefers the wearer's own mark; only the Lunge enchantment's `dash_to_strongest_and_strike` still
+		// does, as its sentence says.
+		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear
+			|| Action.bDashToStrongestStrikeIfMarked)
 		{
 			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
-			AActor* Struck = (bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self))
-				? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;
+			const bool bMayAct = bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self);
+			AActor* Struck = !bMayAct ? nullptr
+				: Action.bDashToStrongestAndStrike ? MarkedOrStrongestNear(StrongestNearReachCm)
+				: UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm);
 			// OR THE NEAREST LIVING ENEMY THAT NEAR, for `strike_nearest_near` (the War trees' engine slice E2,
 			// 2026-11-27). The sphere search answers nearest first; the event's own character, dead on a kill, is passed
 			// over.
@@ -10943,9 +11092,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				if (Action.bDashToStrongestAndStrike)
+				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
 					UCataclysmMovement::PlaceBeside(Self, Struck);
+				}
+				// THOUSAND CUTS STRIKES ONLY AN ENEMY THE WEARER HAS MARKED, and has moved the wearer either way (J10
+				// (a)).
+				if (Action.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn(Struck))
+				{
+					continue;
+				}
+				// AND BLADE ECHO'S BLADE IS CERTAIN TO BLEED AN ENEMY THE WEARER HAS MARKED: the blow's own Bleed
+				// chance is raised to 100 for this one hit, so the Bleed is laid and sized as any Bleed of that hit is
+				// (J7 (a)), and a higher chance is kept as it was. A Soul Collector's Gleaning holds no mark and is
+				// unchanged.
+				const bool bCertainBleed = Action.bStrikeStrongestNear && HoldsShadowMarkOn(Struck);
+				if (bCertainBleed)
+				{
+					UCataclysmAilments::SetChanceAtLeastOn(Struck, this, TEXT("Bleed"), BladeEchoBleedChancePercent);
 				}
 				FCataclysmHitDelivery Delivery;
 				Delivery.bCannotBeEvaded = true;
@@ -10958,6 +11122,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				for (int32 Strike = 0; Strike < Strikes && !UCataclysmSkillEffects::IsDead(Struck); ++Strike)
 				{
 					UCataclysmSkillEffects::ApplyHit(Self, Struck, Action.Percent, FGameplayTagContainer(), Delivery);
+				}
+				if (bCertainBleed)
+				{
+					UCataclysmAilments::ClearChanceSetBy(this);
 				}
 			}
 			continue;
@@ -11309,23 +11477,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A NEXT-ATTACK BONUS OF A SHARE OF MAXIMUM HEALTH OR ARMOUR, the larger of it and what is held. The same slice.
+		// A NEXT-ATTACK BONUS OF A SHARE OF ARMOUR, the larger of it and what is held. The same slice. (A share of
+		// maximum health was the other until the owner's Bulwark tree edit of 2026-12-21 removed Mountain's Wrath's.)
 		if (Action.NextAttackBonusOf > 0)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				// THE BLOCKED DAMAGE IS ADDED TO WHAT IS HELD: Unbreakable Will (2026-11-27).
+				// THE EVENT'S AMOUNT IS ADDED TO WHAT IS HELD: the blocked damage, Unbreakable Will (2026-11-27), and
+				// the retaliation dealt, Blood Oath (the owner's Bulwark tree edit, 2026-12-21).
 				if (Action.NextAttackBonusOf == 3)
 				{
 					NextAttackBonusStore += FMath::Max(0.0f, EventAmount) * Action.Percent / 100.0f;
 					continue;
 				}
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			continue;
@@ -11561,12 +11730,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// (2026-11-25). ONLY RECORDED HERE, once per row per event, the largest share of the rows that asked, as the
 		// overkill explosion is above and for its reason; the kill handler takes it and makes the burst. See
 		// `TakePendingSlainBurstSharePercent`. No roll and no trigger cooldown: the sentence has neither.
-		if (Action.bBurstSlainForMaximumHealth)
+		// AND RELENTLESS'S, which lays a Bleed and a Poison on what it lands on (the Shadow tree's slice S6,
+		// 2026-12-20): one burst still, of the largest share, laying them if any row that asked lays them.
+		if (Action.bBurstSlainForMaximumHealth || Action.bBurstSlainLayingBleedAndPoison)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				PendingSlainBurstSharePercent = FMath::Max(PendingSlainBurstSharePercent, Action.Percent);
+				bPendingSlainBurstLaysBleedAndPoison |= Action.bBurstSlainLayingBleedAndPoison;
 			}
 			continue;
 		}
@@ -11584,9 +11756,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A KILL MAKES THE NEXT LANDED HIT WITHIN `Percent` SECONDS A CRITICAL STRIKE: Chain Execution, the Death trees'
-		// slice C4d1 (2026-11-25). Once per row per event, landed only; a grant inside the window sets it to the full
-		// window again rather than adding a second charge, as ruled.
+		// THE EVENT MAKES THE NEXT LANDED HIT WITHIN `Percent` SECONDS A CRITICAL STRIKE: the Shadow's Slip on an
+		// evasion and Brim at a full bar; Chain Execution on a kill from the Death trees' slice C4d1 (2026-11-25) until
+		// the Shadow tree's slice S4, 2026-12-20, which made it an own stack of critical strike multiplier. Once per
+		// row per event, landed only; a grant inside the window sets it to the full window again rather than adding a
+		// second charge, as ruled.
 		// TWICE ANSWERED'S OWN ROW DOES NOTHING HERE: it was rolled before the loop.
 		if (Action.bNextHitCriticalTwice)
 		{
@@ -11609,14 +11783,17 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A RUNNING HOLD BEFORE THE FERVOUR DECAY LENGTHENED BY `Percent` SECONDS, never past its full length: Keep the
-		// Count, the Death trees' slice C6a (2026-11-25). Once per row per event, landed only.
-		if (Action.bExtendFervourHold)
+		// THE ENERGY SHIELD'S RECHARGE STARTED AT ONCE: Quick Ward, the Shadow tree's slice S3 (2026-12-20). Once per
+		// row per event, landed only.
+		if (Action.bStartShieldRecharge)
 		{
-			if (bLanded && Action.Percent > 0.0f && !StackedThisEvent.Contains(Action.TriggerKey))
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
-				ExtendKillDecayHold(Action.Percent, UCataclysmFervour::KillDecayHoldFullSeconds(this));
+				if (ACataclysmCharacterBase* Wearer = Cast<ACataclysmCharacterBase>(GetAvatarActor()))
+				{
+					Wearer->StartShieldRechargeNow();
+				}
 			}
 			continue;
 		}
@@ -11684,9 +11861,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// THE WEARER IS MOVED TO A RANDOM REACHABLE POINT NEARBY. Ruled 2026-10-12 under the owner's delegation, for
-		// "Teleport to a random location within 4 meters when hit". Landed only, once per row per event, and NOT ON A
-		// TICK of damage over time, which reaches `hit_taken` as every blow does and is said by
-		// `bHitBeingAnnouncedIsATick`. The row's value is the furthest it may be moved, in metres.
+		// "Teleport to a random location within 4 meters when hit". Landed only, once per row per event. Not on a tick
+		// of damage over time, which since 2026-12-21 does not raise `hit_taken` at all. The row's value is the furthest
+		// it may be moved, in metres.
 		//
 		// ITS COOLDOWN STARTS ONLY WHEN THE WEARER WAS MOVED. A hit that finds no point starts no wait.
 		//
@@ -11694,7 +11871,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// health, so the hit that moves the wearer is taken in full where the wearer stood.
 		if (Action.bTeleportRandomly)
 		{
-			if (bLanded && !bHitBeingAnnouncedIsATick && !StackedThisEvent.Contains(Action.TriggerKey)
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
@@ -11714,13 +11891,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// seconds form and the times form always apply.
 		if (Action.ApplyStatus != ECataclysmApplyStatus::None && Action.bStatusOnTheWearer)
 		{
-			// AND NO DRAW FOR A TICK TAKEN, for Chaotic Barrier's `RandomBuffStatus` on `hit_taken` only. Ruled 2026-10-26
-			// (issue #2538, batch 4): "a landed blow taken. Damage-over-time ticks and evaded blows do not trigger it", as
-			// batch 3's own-stack clause reads a tick. Scoped to the status, so the authored "Random Debuff" row on
-			// `hit_taken` (`Negative_Taking_a_hit_has_a_15_25_chance_to_trigger_a_r#1`) is left as it was.
-			const bool bATickDrawsNoBuff = bHitBeingAnnouncedIsATick && Event == FName(TEXT("hit_taken"))
-				&& Action.StatusName.Equals(RandomBuffStatus, ESearchCase::IgnoreCase);
-			if (bLanded && !bATickDrawsNoBuff && !StackedThisEvent.Contains(Action.TriggerKey)
+			// A TICK TAKEN DRAWS NO STATUS ON `hit_taken` (Chaotic Barrier's random buff, ruled 2026-10-26, issue #2538
+			// batch 4, and since 2026-12-21 the "Random Debuff" row too), because `NoteHitTaken` no longer raises the
+			// event for a tick.
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
@@ -13620,6 +13794,15 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	case ECataclysmPoolActionBase::EventAmount:
 		Base = EventAmount;
 		break;
+	// LAST RESORT: every Fervour held is spent (a spend, through `FCataclysmWarFervour::SpendAllHeld`, as Undying's
+	// is) and the maximum is paid once for each. Health only. The owner's Bulwark tree edit, 2026-12-21.
+	case ECataclysmPoolActionBase::ForEachFervourHeldSpent:
+		if (Action.Pool != HealthPoolName || !GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			return;
+		}
+		Base = GetNumericAttribute(Maximum) * FCataclysmWarFervour::SpendAllHeld(this);
+		break;
 	case ECataclysmPoolActionBase::Maximum:
 	default:
 		Base = GetNumericAttribute(Maximum);
@@ -13627,12 +13810,24 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	}
 	(void)EventTags;
 	float Amount = Base * Action.Percent / 100.0f;
+	// "UP TO 30% OF YOUR MAXIMUM HP": the cap is a stat row, asked with no tags.
+	if (Action.Base == ECataclysmPoolActionBase::ForEachFervourHeldSpent)
+	{
+		const float CapPercent =
+			StatForSkill(FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f);
+		if (CapPercent > 0.0f)
+		{
+			Amount = FMath::Min(Amount, GetNumericAttribute(Maximum) * CapPercent / 100.0f);
+		}
+	}
 
-	// A FLAT AMOUNT, THE CLASS RESOURCE ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25). Any other
-	// pool pays nothing for it; the generator refuses one.
+	// A FLAT AMOUNT, THE CLASS RESOURCE AND HEALTH ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25),
+	// and health since the Shadow tree's slice S3 (2026-12-20) for Slow Exhale, "Evading a hit restores 5 health per
+	// point". A health amount is healing, through `TopUp` below, as a share of the maximum is. Any other pool pays
+	// nothing for it; the generator refuses one.
 	if (Action.Base == ECataclysmPoolActionBase::Points)
 	{
-		if (Action.Pool != ClassResourcePoolName)
+		if (Action.Pool != ClassResourcePoolName && Action.Pool != HealthPoolName)
 		{
 			return;
 		}

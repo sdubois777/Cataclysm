@@ -28,8 +28,9 @@
  * A minion's own chances to apply an ailment. Issue #3098, Part 6, ruled by the coordinating session on 2026-12-06:
  * one summoner stat per ailment, `minion_<ailment>_chance`, asked with the minion's tags; rolled where a minion's blow
  * lands, through the roll a player's blow takes, with the minion as the applier; priced as the summoned imp's burn is
- * (`FCataclysmLaidByAMinion`). The summoner's own chances still never reach a minion's blow (the design document:
- * "Everything else is blocked unless a modifier says "minion"").
+ * (`FCataclysmLaidByAMinion`). Without Conduit the summoner's own chances still never reach a minion's blow (the design
+ * document: "Everything else is blocked unless a modifier says "minion""). Under Conduit they do, priced as the
+ * summoner's: the project owner's rulings of 2026-12-20, "ailment chance counts as on-hit".
  *
  * EVERY CHANCE HERE IS 100 OR MORE, which `RollChancesOn` does not roll (issue #2201), so no case depends on the
  * ailment roll.
@@ -300,6 +301,54 @@ bool FCataclysmMinionAilmentsOwnChanceTest::RunTest(const FString&)
 	TestTrue(TEXT("PREMISE: THE IMP'S BLOW LANDED"),
 			 Target.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) < HealthPool);
 	TestNull(TEXT("THE SUMMONER'S OWN POISON CHANCE DOES NOT REACH ITS IMP'S BLOW"), RunningOn(Target.Actor, PoisonTag()));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmMinionAilmentsOwnChanceUnderConduitTest,
+	"Cataclysm.MinionAilments.UnderConduitASummonersOwnChanceRidesItsMinionsBlowPricedAsTheSummoners",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * The twin of the test above, with Conduit: ruled by the coordinating session 2026-12-20 under the project owner's
+ * rulings that day ("ailment chance counts as on-hit"). A summoner holding the player's own `poison_chance` 100 and no
+ * minion stat: its imp's blow lays a poison, IN THE SUMMONER'S NAME (the instigator), dealt by the imp (the source
+ * object), so it is priced from the summoner's damage over time stats as the summoner's own poison is.
+ */
+bool FCataclysmMinionAilmentsOwnChanceUnderConduitTest::RunTest(const FString&)
+{
+	using namespace CataclysmMinionAilmentChanceTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	FMinionAilmentsFighter Summoner(World, FVector::ZeroVector);
+	FMinionAilmentsFighter Target(World, FVector(2.0f * M, 0.0f, 0.0f));
+	Summoner.AbilitySystem->SetNumericAttributeBase(Combat::GetPoisonChanceAttribute(), 100.0f);
+	HoldFlats(Summoner.AbilitySystem, {{TEXT("poison_chance"), 100.0f}, {TEXT("minion_hits_count_as_yours"), 1.0f}});
+
+	ACataclysmMinion* Imp = SummonImp(*this, Summoner.Actor);
+	if (!Imp)
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
+	TestTrue(TEXT("PREMISE: THE IMP'S BLOWS COUNT AS ITS SUMMONER'S"), ACataclysmMinion::HitsCountAsTheSummoners(Imp));
+	Imp->AttackTarget(Target.Actor);
+
+	TestTrue(TEXT("PREMISE: THE IMP'S BLOW LANDED"),
+			 Target.AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()) < HealthPool);
+	const FActiveGameplayEffect* Laid = RunningOn(Target.Actor, PoisonTag());
+	TestNotNull(TEXT("UNDER CONDUIT THE SUMMONER'S OWN POISON CHANCE RIDES ITS IMP'S BLOW"), Laid);
+	if (Laid)
+	{
+		TestTrue(TEXT("LAID IN THE SUMMONER'S NAME, SO PRICED AS THE SUMMONER'S"),
+				 Laid->Spec.GetContext().GetInstigator() == Summoner.Actor);
+		TestTrue(TEXT("AND DEALT BY THE IMP"), Laid->Spec.GetContext().GetSourceObject() == Imp);
+	}
 	return true;
 }
 

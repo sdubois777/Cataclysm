@@ -228,6 +228,25 @@ public:
 	static const FCataclysmPassiveNodeRow* FindNode(const UDataTable* NodeTable,
 													FName Node);
 
+	/**
+	 * Forget every node the node table no longer has, which returns its points: a character's unspent points are the
+	 * points it has earned less the allocation's total (`ACataclysmPlayerState::PassivePointsUnspent`), so there is no
+	 * bank to add to. Forget an extra option held on such a node as well. Called as a saved character is loaded, in
+	 * `FCataclysmSaveApply::CharacterInto`, as `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes` is for the empire
+	 * tree.
+	 *
+	 * WHY: the Shadow's Sidestep (`Shadow_keystone_d_kC`, a 10-point basic node despite its id) was removed in the
+	 * owner's edit of the Shadow tree, built in the Shadow tree's slice S3 (2026-12-20). A saved allocation naming it
+	 * kept its points spent and granting nothing (`AccumulateInto`), and the coordinating session ruled they are
+	 * refunded on load, as the empire tree's are.
+	 *
+	 * NO TABLE, OR AN EMPTY ONE, NO CHANGE: against either every node would read as retired, and a player's whole
+	 * allocation would be refunded on load.
+	 *
+	 * @return how many points were returned
+	 */
+	static int32 ReturnPointsOfRetiredNodes(const UDataTable* NodeTable, FCataclysmPassiveAllocation& Allocation);
+
 	/** Which tree a node belongs to, or empty for a node that does not exist. */
 	static FString TreeOf(const UDataTable* NodeTable, FName Node);
 
@@ -632,10 +651,15 @@ public:
 	 *
 	 * RETURNED RATHER THAN BUILT HERE, so the builder stays the only code that turns a row into an action, and a test
 	 * can read what the tree hands over.
+	 *
+	 * @param OutKillChainStackKeys  when given, receives the own-stack key (`UCataclysmItemModifiers::OwnStackKeyFor`)
+	 *        of each copied row whose `StackSecondsFrom` names `kill_chain_seconds`: the stacks Unbroken Chain
+	 *        lengthens (the Soul Collector tree's slice 5, 2026-12-20).
 	 */
 	static TArray<FCataclysmEnchantmentEffectRow> EnchantmentRowsFor(
 		const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
-		const UDataTable* EffectTable, const TArray<FName>& DamageTypes);
+		const UDataTable* EffectTable, const TArray<FName>& DamageTypes,
+		TArray<FName>* OutKillChainStackKeys = nullptr);
 
 	/**
 	 * The name of the node, or of the capstone option, whose counted stat row for `Stat` is the largest this

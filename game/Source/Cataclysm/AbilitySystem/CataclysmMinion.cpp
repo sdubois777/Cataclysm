@@ -44,12 +44,16 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTaunt.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmShadowImages.h"
 // For the allowance a beat may come early by, which a minion's own taunt shares. Issue #2885, C3.
 #include "AbilitySystem/CataclysmTauntAura.h"
 #include "HAL/IConsoleManager.h"
 #include "TimerManager.h"
 #include "Cataclysm.h"
 #include "Character/CataclysmEnemyController.h"
+#include "Character/CataclysmHitLog.h"
+#include "AIController.h"
 // For the level a minion's own health and damage are raised by, and for the
 // fallback when the summoner has no player state. Issue #340.
 #include "Character/CataclysmPlayerClassStats.h"
@@ -60,6 +64,7 @@
 #include "Player/CataclysmGameMode.h"
 #include "Player/CataclysmPowerScore.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "Dungeon/CataclysmCombatSummary.h"
 // The floor under a gadget, which it is stood on at its placing and as it walks (2026-12-03).
 #include "AbilitySystem/CataclysmEffectPlacement.h"
 #include "Components/CapsuleComponent.h"
@@ -261,6 +266,10 @@ namespace
 		// can produce today. It is kept so that this change moves no behaviour,
 		// and the decision to keep it is recorded rather than assumed. Issue
 		// #895.
+		//
+		// A MINION DOES LEECH SINCE MINION GEAR STEP 2 (2026-12-19), AND NOT THROUGH ITS OWN FIGURES: its commander's
+		// `minion_life_leech` rows pay it in `UCataclysmLeech::NoteMinionHit`, which runs outside this flag's check as
+		// Shared Leech does. The flag still keeps the minion's own, always nought, figures out.
 		Delivery.bCannotLeech = true;
 
 		// THE RETALIATION EXCLUSION IS GONE, AND THAT IS A DECISION RATHER THAN
@@ -279,7 +288,9 @@ namespace
 		// summoner's chance to bleed from gear reaching every imp. The design
 		// names "chance to apply an ailment" among what does not cross, and the
 		// flag says so rather than resting on a minion having no such chances of
-		// its own. Issue #899.
+		// its own. Issue #899. UNDER CONDUIT THE SUMMONER'S CHANCES STILL DO NOT
+		// TRAVEL ON THE BLOW: they are added to the minion's own roll where it
+		// lands (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
 		Delivery.bCarriesNoAilmentChance = true;
 
 		// AND IT REPORTS NO DISTANCE TO ITS TARGET, the seventh. Issue #1596.
@@ -424,12 +435,11 @@ FCataclysmHitDelivery ACataclysmMinion::OwnBlowDelivery(AActor* Follower)
 
 bool ACataclysmMinion::HitsCountAsTheSummoners(const ACataclysmMinion* Minion)
 {
-	// THE SUMMONER IS ASKED, NOT THE MINION, because the keystone is the
-	// summoner's and a minion carries no passive tree of its own. The header
-	// says what the flag means and what it leaves alone.
-	return IsValid(Minion)
-		&& SummonerStat(Minion->Summoner,
-						TEXT("minion_hits_count_as_yours")) > 0.0f;
+	// THE TOP OF ITS CHAIN OF COMMAND IS ASKED, NOT THE MINION, because the
+	// keystone is the commander's and a minion carries no passive tree of its
+	// own; `UCataclysmCommand::CommanderCountedFor` asks it for every follower,
+	// thralls included. The header says what Conduit brings across.
+	return IsValid(Minion) && UCataclysmCommand::BlowsCountAsTheCommanders(Minion);
 }
 
 ACataclysmMinion::ACataclysmMinion()
@@ -1861,9 +1871,9 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// whose reach alone grew would still fire only at what it noticed. The
 		// two are equal on Bolt Turret and Ballista today.
 		//
-		// A SNAPSHOT AT THE SUMMONING, as health and duration are, and a
-		// multiplier of nought or less keeps the stated figures, as duration's
-		// does.
+		// TAKEN HERE AND KEPT LIVE AFTER, by `UCataclysmNecromancerArmy::FiguresStep`
+		// (the minions-update-live slice, step 3, 2026-12-20), and a multiplier of
+		// nought or less keeps the stated figures, as duration's does.
 		const float RangeMultiplier =
 			UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_range"), Minion->TypeTags);
 		const float Lengthened = RangeMultiplier > 0.0f ? RangeMultiplier : 1.0f;
@@ -1906,7 +1916,8 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// weapon -- and the four columns behind it have been in
 		// `game/Data/MinionTypes.csv` since, read by nothing.
 		//
-		// THE LEVEL IS READ ONCE. It cannot change while this minion exists.
+		// THE LEVEL AT THE SUMMONING. A summoner who levels while it stands raises its blow and its health by the
+		// difference: `UCataclysmNecromancerArmy::FiguresStep` and `HealthStep` (step 3, 2026-12-20).
 		const int32 Level = LevelOfSummoner(InSummoner);
 		Minion->OwnDamagePerHit =
 			RaisedByLevel(Type->BaseDamage, Type->DamagePerLevel, Level);
@@ -1924,11 +1935,15 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 		// `ACataclysmEnemyCharacter` sets a creature's health the same way and
 		// records the same reason.
 		//
-		// HEALTH IS TAKEN ONCE, AT THE SUMMONING, AND THAT IS A SNAPSHOT. Issue
-		// #898. Damage is read fresh at every blow and attack speed at every
-		// swing, so this is the one minion figure that does not follow a gear
-		// change. It is a pool: the maximum is written to an attribute here and
-		// nothing re-runs this when equipment or passives change.
+		// HEALTH IS TAKEN HERE AND KEPT LIVE AFTER, since the minions-update-live
+		// slice, step 3 (2026-12-20): `UCataclysmNecromancerArmy::HealthStep`
+		// re-reads it every quarter second, with the player's rule for a maximum
+		// that moves. What follows is the history of why it was a snapshot.
+		//
+		// Issue #898. Damage is read fresh at every blow and attack speed at every
+		// swing, so this was the one minion figure that did not follow a gear
+		// change. It is a pool: the maximum is written to an attribute here and,
+		// until step 3, nothing re-ran this when equipment or passives changed.
 		//
 		// AND THAT IS THE CASE THE DESIGN ALREADY NAMES. The decision of
 		// 2026-09-13, section "Minions update live rather than snapshotting",
@@ -1957,6 +1972,9 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 			Minion->AbilitySystemComponent->SetNumericAttributeBase(
 				UCataclysmVitalAttributeSet::GetHealthAttribute(), OwnHealth);
 		}
+		// AND WHAT IT FOLLOWS LIVE FROM, its row's figures and what it was given. Step 3, 2026-12-20.
+		UCataclysmNecromancerArmy::RecordLiveFigures(
+			Minion, *Type, Level, Minion->AbilitySystemComponent && OwnHealth > 0.0f ? OwnHealth : 0.0f, 0.0f);
 
 		// AND A SHARE OF ITS SUMMONER'S SHIELD, FULL, IF THE SUMMONER HOLDS
 		// SHARED BLOOD. Issue #1515. The step keeps it in line afterwards.
@@ -1991,21 +2009,28 @@ ACataclysmMinion* ACataclysmMinion::Spawn(AActor* InSummoner, const FVector& Loc
 	// deployed machine as well as a summoned minion, and the stat belongs to the
 	// summoner, so both are "what you summon".
 	//
-	// FIXED AT THE SUMMONING, like health above and for the reason given there:
-	// the owner's ruling that minions follow later gear and passive changes is
-	// recorded as not built, and this is a second figure it covers.
+	// TAKEN HERE AND KEPT LIVE AFTER: `UCataclysmNecromancerArmy::FiguresStep`
+	// scales the time it has LEFT by the new multiplier over this one (step 3,
+	// 2026-12-20). A lifespan of nought, which never runs out, stays nought.
 	//
 	// A MULTIPLIER OF ZERO OR LESS KEEPS THE STATED LIFETIME, and this guard is
 	// not the one health has for the same case. `SetLifeSpan(0)` means "never
 	// expires", so a reduction of a hundred per cent would otherwise make a
 	// minion permanent. No shipped row reduces the duration; this says what
 	// would happen rather than leaving it to the engine's meaning of zero.
-	const float Duration =
-		Lifetime * UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
+	const float DurationMultiplier =
+		UCataclysmCommand::SummonerMultiplierFor(InSummoner, TEXT("minion_duration"), Minion->TypeTags);
+	const float Duration = Lifetime * DurationMultiplier;
 	Minion->SetLifeSpan(Duration > 0.0f ? Duration : Lifetime);
 	// AND REMEMBERED, because it is what Rekindled gives again when the time runs out. The demonic tree rework of
 	// 2026-11-24; see `LifeSpanExpired`.
 	Minion->GrantedLifetimeSeconds = Duration > 0.0f ? Duration : Lifetime;
+	// AND THE MULTIPLIER IT WAS GIVEN, which the live step measures a change against: one where the stated lifetime was
+	// kept.
+	if (UCataclysmArmyMark* Mark = UCataclysmArmyMark::On(Minion))
+	{
+		Mark->DurationMultiplier = Duration > 0.0f ? DurationMultiplier : 1.0f;
+	}
 
 	// AND A GADGET IS STOOD ON THE FLOOR UNDER WHERE IT WAS PUT, searched for from that height (C, accepted 2026-12-03).
 	// A placing is held at the caster's height (`UCataclysmSkillTemplate::AimedPointWithin`), which is inside ground
@@ -2032,6 +2057,8 @@ void ACataclysmMinion::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	RefreshWalkSpeed();
+	// AND ITS CHARGE, OR THE NEXT OF ITS PASSES, every frame: Barrow Guard's and Wailing Host's (2026-12-19).
+	AdvanceMinionCharge(DeltaSeconds);
 	// A WORN TRAP GOES WHERE ITS WEARER GOES, every frame, so it is drawn on the player and not a quarter second behind.
 	KeepOnItsWearer();
 }
@@ -2132,6 +2159,11 @@ void ACataclysmMinion::AttackOnce()
 
 void ACataclysmMinion::AttackTarget(AActor* Target)
 {
+	// FOUL WAKE'S DECOY ATTACKS NOTHING (DEM-WND-M-1, 2026-12-19): it stands and is attacked; its burst is its skill's.
+	if (bIsFoulWakeDecoy)
+	{
+		return;
+	}
 	// A SCRAP TRAP DEALS NOTHING BUT ITS ONE SHOT (V5b1): its controller would otherwise swing it as the gadget it was.
 	if (bIsScrapTrap && !bScrapTrapFiring)
 	{
@@ -2158,6 +2190,13 @@ void ACataclysmMinion::AttackTarget(AActor* Target)
 		}
 	};
 
+	// EACH SWING IS AN ATTACK OF ITS OWN, so its first landed blow raises `first_hit_of_an_attack` for a commander whose
+	// Conduit credits it: ruled by the coordinating session 2026-12-20. Taken by the commander's hit listener off this
+	// minion's own ability system, so it never uses up the commander's attack. Nothing else reads it here.
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 	DeliverBlowTo(Target, /*DamageFactor=*/1.0f);
 }
 
@@ -2250,7 +2289,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// PRICED NOW, AGAINST THE ENEMY STRUCK (`PriceBlowAgainst`), from the figures fixed at the firing (ruled by the
 		// coordinating session 2026-12-10). AND THE FACTOR ITS CALLER GAVE IT: 1 for a direct blow and a main bolt, less
 		// for an extra bolt of a fan.
-		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures);
+		bool bPricedCritical = false;
+		const float Damage = FMath::Max(0.0f, DamageFactor) * PriceBlowAgainst(Target, Figures, &bPricedCritical);
 
 		// THE MINION IS THE INSTIGATOR OF ITS OWN BLOW, SINCE ISSUE #1515. It
 		// was the summoner until 2026-09-17, which is why everything read off
@@ -2280,6 +2320,19 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 		// 2b: a minion a levelling skill made earns that skill experience, as a ground zone earns the skill that left it.
 		// The struck creature's attribute set credits it, on a creature only. None for a minion no skill made.
 		BlowDelivery.SkillRowToCredit = SummoningSkillRow;
+		// AND AN EXTRA STRIKE SAYS IT IS ONE, as a character's does (`UCataclysmShadowImages::StrikeAgain`).
+		if (bStrikingAgain)
+		{
+			BlowDelivery.bIsAnExtraStrike = true;
+			BlowDelivery.bIsARowsAnswerToAnEvent = true;
+		}
+		// AND A MASTER'S EDGE CRITICAL STRIKE IS SAID TO BE ONE, at the multiplier already in `Damage`, so the defender
+		// reports it critical and every on-critical effect hears it, and never rolls or multiplies it again. Ruled by the
+		// coordinating session 2026-12-20: until then it was dealt larger and reported as a plain hit, Conduit or not.
+		if (bPricedCritical)
+		{
+			BlowDelivery.PricedCriticalMultiplier = Figures.CritMultiplierPercent;
+		}
 		if (IsTrap())
 		{
 			if (const UCataclysmAbilitySystemComponent* NamingTraps =
@@ -2304,6 +2357,11 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			   *TypeName, *GetName(), *GetNameSafe(Target), Damage, Resolved.Landed(), Resolved.DealtToHealth,
 			   Resolved.bEvaded ? TEXT(", evaded") : TEXT(""),
 			   Resolved.bRefusedByImmunityToAttacker ? TEXT(", refused by immunity") : TEXT(""));
+		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`), 2026-12-20.
+		if (Cast<ACataclysmEnemyCharacter>(Target))
+		{
+			CataclysmCombatSummary::NoteBlow(this, /*bByMinion=*/true, Resolved.Landed(), Resolved.DealtToHealth);
+		}
 	}
 	// AND NOTHING AT ALL WITHOUT A TYPE ROW, SINCE ISSUE #1515. A minion used
 	// to fall back to 30% of its SUMMONER'S weapon damage here, which the
@@ -2450,29 +2508,74 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 
 	// AND THE MINION'S OWN CHANCES TO APPLY AN AILMENT, rolled on a blow that landed. Issue #3098, Part 6, ruled
 	// 2026-12-06: the summoner's `minion_<ailment>_chance` stats, asked with this minion's tags
-	// (`UCataclysmAilments::MinionChancesFor`), and never the summoner's own chances, which this blow still does not
-	// carry (`bCarriesNoAilmentChance`, #899). THROUGH THE ROLL A PLAYER'S BLOW TAKES (`RollChancesOn`), so the owner's
+	// (`UCataclysmAilments::MinionChancesFor`), and WITHOUT CONDUIT never the summoner's own chances, which this blow
+	// still does not carry (`bCarriesNoAilmentChance`, #899); under Conduit they join this roll (ruled 2026-12-20). THROUGH THE ROLL A PLAYER'S BLOW TAKES (`RollChancesOn`), so the owner's
 	// rules hold as they hold there: the blow must have landed more than nought on a target still alive (asked here, as
 	// `RollOnLandedBlow` asks it), a bleed only from a blow that reached health, and a chance above 100% becomes
 	// magnitude. THE MINION APPLIES WHAT LANDS, PRICED AS ITS IMP'S BURN IS (`FCataclysmLaidByAMinion`). Not an evaded
 	// blow and not one refused as immune to its attacker, as the effects above. A machine's blow too: every minion type
 	// carries `Type.Minion`, and a row scopes to `Minion.Machine` or `Minion.Creature` by the tags.
-	if (OwnDamagePerHit > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker
-		&& UCataclysmAilments::BlowCanCarryAnAilment(Target, Resolved.Landed()))
+	// AND WHAT A SKILL SET ON THE TARGET (Hemlock, DTH-FST-P-3): "every blow that lands on it, from you, your minions or
+	// your allies, rolls 100% Poison chance on it". Here and not in `RollOnLandedBlow` for a minion's blow, so it is
+	// priced as the minion's own chances are and rolled once. AND UNDER CONDUIT THE SUMMONER'S OWN CHANCES TOO, in the
+	// same roll, priced as the summoner's (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
+	if (OwnDamagePerHit > 0.0f)
 	{
-		const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(Summoner.Get(), TypeTags);
-		if (!Chances.IsEmpty())
+		UCataclysmAilments::RollForAFollowersBlow(
+			this, Target, Resolved.Landed(), Resolved.DealtToHealth, Resolved.bWasCritical,
+			Resolved.bEvaded || Resolved.bRefusedByImmunityToAttacker, Summoner.Get(), TypeTags, /*bArea=*/false,
+			Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f, SummoningSkillRow,
+			/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/false);
+	}
+
+	// AND UNDER CONDUIT, WHAT A HIT OF THE COMMANDER'S DOES ONCE IT HAS LANDED, which `UCataclysmSkillEffects::ApplyHit`
+	// does for the commander's own: the project owner's rulings of 2026-12-20, every on-hit effect of the commander's
+	// fires for a follower's blow. Each reads the commander's stats and running buffs; a minion holds none of its own.
+	// - Carrion Crows, on a critical strike, an extra strike's included (`NoteCriticalStrikeLanded`).
+	// - Unchained Fury's chain, on a melee blow, never an extra strike's (`ChainAMeleeHit`).
+	// - Flurry of the Dead and Final Cut's third option (`hits_strike_again`): this blow again, whole, that many times,
+	//   each marked an extra strike, so none strikes again.
+	// A blow that landed: not evaded, not refused as immune to its attacker. Nothing without Conduit.
+	if (OwnBlow > 0.0f && !Resolved.bEvaded && !Resolved.bRefusedByImmunityToAttacker)
+	{
+		if (AActor* Commander = UCataclysmCommand::CommanderCountedFor(this))
 		{
-			FCataclysmLaidByAMinion Pricing;
-			Pricing.LevelFactor = Cast<const ACataclysmEnemyCharacter>(Target) ? LevelFactorOnCreatures : 1.0f;
-			Pricing.SkillRowToCredit = SummoningSkillRow;
-			UCataclysmAilments::RollChancesOn(
-				Chances, this, Target, Resolved.DealtToHealth, /*bIsBlunt=*/false, Resolved.bWasCritical,
-				/*Skill=*/nullptr, &Pricing);
+			UCataclysmAbilitySystemComponent* Commanders =
+				Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+			const FGameplayTagContainer AsTags =
+				UCataclysmCombatEvents::FollowerBlowTags(this, /*bArea=*/false, /*bIsMelee=*/false, /*bIsRanged=*/false);
+			if (Resolved.bWasCritical)
+			{
+				UCataclysmSkillTemplate::NoteCriticalStrikeLanded(Commander, Target, /*BySkill=*/nullptr);
+			}
+			if (Commanders && !bStrikingAgain && Dealt > 0.0f
+				&& AsTags.HasTagExact(UCataclysmDamageCalculation::MeleeTag()))
+			{
+				UCataclysmSelfBuffSkill::ChainAMeleeHit(Commanders, Target, Dealt, /*Delivering=*/nullptr);
+			}
+			const int32 Times = Commanders && !bStrikingAgain
+				? FMath::Max(0, FMath::FloorToInt(Commanders->StatForSkill(
+					  FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f)))
+				: 0;
+			if (Times > 0)
+			{
+				TGuardValue<bool> Again(bStrikingAgain, true);
+				for (int32 Strike = 0; Strike < Times; ++Strike)
+				{
+					if (UCataclysmSkillEffects::IsDead(Target) || UCataclysmSkillEffects::IsDead(this))
+					{
+						break;
+					}
+					DeliverBlowTo(Target, DamageFactor, &Figures);
+				}
+			}
 		}
 	}
 
-	++AttacksMade;
+	if (!bStrikingAgain)
+	{
+		++AttacksMade;
+	}
 
 	// AND A GADGET WHOSE BLOW KILLED FIRES A BURST, WHERE ITS SUMMONER'S ROW SAYS SO. Ruled 2026-10-13 by the
 	// coordinating session under the owner's delegation, for "When a gadget kills an enemy, it fires an additional
@@ -2519,8 +2622,79 @@ const TCHAR* ACataclysmMinion::MachineExtraBoltsStat = TEXT("machine_extra_bolts
 const TCHAR* ACataclysmMinion::MachineExtraBoltLessPercentStat = TEXT("machine_extra_bolt_less_percent");
 const TCHAR* ACataclysmMinion::MachineEveryBoltLessPercentStat = TEXT("machine_every_bolt_less_percent");
 
+const TCHAR* ACataclysmMinion::DeployableShootsWeaponPercentStat = TEXT("deployable_shoots_weapon_percent");
+
+float ACataclysmMinion::ShootsWeaponPercent() const
+{
+	if (!IsValid(Summoner))
+	{
+		return 0.0f;
+	}
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	// ASKED WITH THIS MACHINE'S TYPE TAGS AND ITS PLACING SKILL'S ROW TAGS, as Ballista's fan is, so a row requiring
+	// `Item.Weapon.Crossbow, Element.Death, Slot.Special` reaches the Effigy and nothing else.
+	return Theirs
+		? FMath::Max(0.0f, Theirs->StatForSkill(FName(DeployableShootsWeaponPercentStat), TypeAndPlacingSkillTags(), 0.0f))
+		: 0.0f;
+}
+
+float ACataclysmMinion::WeaponBoltReachCm() const
+{
+	return PlacingSkillRangeCm > 0.0f ? PlacingSkillRangeCm : ReachCm;
+}
+
+ACataclysmProjectile* ACataclysmMinion::LooseAWeaponBoltAt(AActor* Target, float Percent)
+{
+	if (Percent <= 0.0f || !IsValid(Summoner) || !IsValid(Target) || UCataclysmSkillEffects::IsDead(Target))
+	{
+		return nullptr;
+	}
+	const FVector From = GetActorLocation();
+	FVector Along = Target->GetActorLocation() - From;
+	Along.Z = 0.0f;
+	const float DistanceCm = Along.Size();
+	const FVector Toward = Along.GetSafeNormal();
+	if (Toward.IsNearlyZero() || DistanceCm > WeaponBoltReachCm())
+	{
+		return nullptr;
+	}
+	// THE SUMMONER'S SHOT, FIRED FROM HERE: priced as `Percent` of the summoner's weapon damage, with the placing skill's
+	// row tags, and that skill as its firing skill while it is known. Never joined to a use: each bolt is fired alone.
+	ACataclysmProjectile* Bolt = ACataclysmProjectile::Fire(
+		Summoner, From, From + Toward * (DistanceCm + WeaponBoltReachPastCm), ACataclysmProjectile::DefaultBodyRadiusCm,
+		WeaponBoltSpeedCmPerSecond, /*InPierce=*/0, /*bInReturns=*/false, Percent, SummoningSkillTags,
+		/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
+		/*InSkillHealthCostPercent=*/-1.0f, PlacedBySkill.Get());
+	if (!Bolt)
+	{
+		return nullptr;
+	}
+	// THAT ENEMY AND NO OTHER, turning toward it as it flies; a bolt that never touches it strikes nobody.
+	Bolt->StrikeOnly(Target);
+	Bolt->bDetonatesWhenItStops = false;
+	WeaponBoltsLoosed.Add(Bolt);
+	UE_LOG(LogCataclysm, Verbose, TEXT("MACHINE WEAPON BOLT: %s (%s) loosed a bolt at %s for %.1f%% weapon damage"),
+		   *TypeName, *GetName(), *GetNameSafe(Target), Percent);
+	return Bolt;
+}
+
 void ACataclysmMinion::AttackChosenByItsBrain(AActor* Target)
 {
+	// NOTHING WHILE IT CHARGES, AND NOTHING FROM ITS BRAIN AT ALL WHILE IT MAKES PASSES: the charge's meeting is its
+	// attack (Barrow Guard's and Wailing Host's skill enchantments, DTH-GS-U-4 and DTH-GS-S-5, 2026-12-19).
+	if (bMinionCharging || bMakesPasses)
+	{
+		return;
+	}
+
+	// AND A BOLT OF THE SUMMONER'S, WHEN A ROW SAYS SO, with every attack its brain chooses, before the attack itself,
+	// which is unchanged (Effigy's skill enchantment, DTH-XB-S-2, 2026-12-18). See `DeployableShootsWeaponPercentStat`.
+	if (const float Percent = ShootsWeaponPercent(); Percent > 0.0f)
+	{
+		LooseAWeaponBoltAt(Target, Percent);
+	}
+
 	// A BLOW AT ONCE FOR EVERY MINION BUT ONE THAT FIRES ITS SHOT AS A BOLT, and for that minion too wherever its shot
 	// could not be a bolt: a scrap trap's one shot, a skill gadget's cast, a living bomb's contact. Ruled by the
 	// coordinating session 2026-12-10: only this attack fires a bolt. ANY MINION WITH A BOLT SPEED, machine or creature:
@@ -2597,6 +2771,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 	{
 		return 0;
 	}
+	// A SHOT IS ONE ATTACK, its first bolt to land its first hit, as `AttackTarget`'s swing is (2026-12-20).
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 
 	// AND BOLTED TOGETHER'S ATTACKS, ONCE A SHOT, AT THE SAME TARGET, after the bolts leave (the plan's J5): each is a
 	// blow that lands at once, as `AttackTarget` fires them.
@@ -2671,8 +2850,12 @@ FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 	return Figures;
 }
 
-float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures)
+float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures, bool* bOutCritical)
 {
+	if (bOutCritical)
+	{
+		*bOutCritical = false;
+	}
 	// THE FIGURE ONE BLOW OF THIS MINION'S SENDS AT `Target`, before the enemy's defences: the own blow fixed at the
 	// firing (`Figures`), then everything read against `Target` now -- the creature level factor, the summoner's rows
 	// that name machines, the summoner's minion damage, this minion's own modifiers -- and its critical strike, rolled
@@ -2746,7 +2929,7 @@ float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionB
 														   /*AskingMinion=*/this)
 			// AND MASTER'S EDGE'S CRITICAL STRIKE, rolled for this blow: one with no such row (slice B, 2026-11-26).
 			* UCataclysmNecromancerArmy::CriticalFactorFrom(this, Figures.CritChancePercent,
-															Figures.CritMultiplierPercent),
+															Figures.CritMultiplierPercent, bOutCritical),
 		TypeTags, /*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
 		/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 }
@@ -2798,8 +2981,7 @@ bool ACataclysmMinion::RenewLifetimeIfRekindled()
 		return false;
 	}
 
-	// THE KEYSTONE'S INTERVAL IS ITS ROW'S FIGURE, and above nought IS the keystone being held, the shape
-	// Press-Ganged's stat takes. The clock is the summoner's, so one renewal in five seconds whatever is expiring.
+	// THE KEYSTONE'S INTERVAL IS ITS ROW'S FIGURE, and above nought IS the keystone being held. The clock is the summoner's, so one renewal in five seconds whatever is expiring.
 	const float Every = Theirs->StatForSkill(FName(LifetimeRenewedEverySecondsStat), FGameplayTagContainer(), 0.0f);
 	if (Every <= 0.0f || !Theirs->MayRenewMinionLifetime())
 	{
@@ -2928,6 +3110,21 @@ void ACataclysmMinion::HandleDeath()
 	if (!UCataclysmSkillEffects::MarkDead(this))
 	{
 		return;
+	}
+
+	// A MINION KILLED IS SAID, ONCE, with what it was and what killed it. The coordinating session, 2026-12-20: the
+	// owner's tier 2 play logged no minion's death, so the cause could only be guessed from the blows. Here, after
+	// `MarkDead`, so a second call says nothing; before the explosion below, which destroys this actor.
+	if (const UCataclysmAbilitySystemComponent* Own =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(this)))
+	{
+		const UWorld* World = GetWorld();
+		UE_LOG(LogCataclysm, Display, TEXT("%s"),
+			   *FCataclysmHitLog::MinionDiedLine(
+				   this, TypeName,
+				   Own->GetNumericAttribute(UCataclysmVitalAttributeSet::GetMaxHealthAttribute()),
+				   GetGameTimeSinceCreation(), Own->GetLastBlow(), World ? World->GetTimeSeconds() : 0.0,
+				   Own->GetHealthLostToDamageOverTime()));
 	}
 
 	// A GADGET KILLED IS A GADGET DESTROYED, told to its summoner before the
@@ -3201,9 +3398,17 @@ void ACataclysmMinion::ExplodeAsOneOf(FCataclysmStruckOnce* OncePerTarget)
 				/*SkillHealthCostPercent=*/-1.0f, /*MetresMovedBeforeBlow=*/-1.0f,
 				/*TargetDistanceMetres=*/-1.0f, /*bTargetIsStaggered=*/false, Target);
 			float Dealt = 0.0f;
-			if (UCataclysmSkillEffects::ApplyDirectDamage(this, Target, Landed, MinionDelivery(this, /*bIsArea=*/true)))
+			FCataclysmDamageResult Exploded;
+			if (UCataclysmSkillEffects::ApplyDirectDamage(this, Target, Landed, MinionDelivery(this, /*bIsArea=*/true),
+														  &Exploded))
 			{
 				FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
+				// AND UNDER CONDUIT ITS AILMENT ROLL, as any follower's blow makes (ruled 2026-12-20). Nothing without.
+				UCataclysmAilments::RollForAFollowersBlow(
+					this, Target, Exploded.Landed(), Exploded.DealtToHealth, Exploded.bWasCritical,
+					Exploded.bEvaded || Exploded.bRefusedByImmunityToAttacker, Summoner.Get(), TypeTags, /*bArea=*/true,
+					/*LevelFactor=*/1.0f, SummoningSkillRow, /*bAddChancesSetOnTheDefender=*/true,
+					/*bOnlyUnderConduit=*/true);
 			}
 			Dealt = Landed;
 			// Designed, for the reason the melee attack above records.
@@ -3313,7 +3518,17 @@ int32 ACataclysmMinion::DeathBlast(AActor* Lost, const AActor* Commander)
 			Its, Damage, LostTags, /*SkillHealthCostPercent=*/-1.0f,
 			/*MetresMovedBeforeBlow=*/-1.0f, /*TargetDistanceMetres=*/-1.0f,
 			/*bTargetIsStaggered=*/false, Target);
-		UCataclysmSkillEffects::ApplyDirectDamage(Lost, Target, Landed, Delivery);
+		FCataclysmDamageResult Blasted;
+		if (UCataclysmSkillEffects::ApplyDirectDamage(Lost, Target, Landed, Delivery, &Blasted))
+		{
+			// AND UNDER CONDUIT ITS AILMENT ROLL, as any follower's blow makes (ruled 2026-12-20). Nothing without.
+			UCataclysmAilments::RollForAFollowersBlow(
+				Lost, Target, Blasted.Landed(), Blasted.DealtToHealth, Blasted.bWasCritical,
+				Blasted.bEvaded || Blasted.bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Lost),
+				AsMinion ? LostTags : UCataclysmCommand::ThrallMinionTags(), /*bArea=*/true, /*LevelFactor=*/1.0f,
+				AsMinion ? AsMinion->SummoningSkillRow : NAME_None, /*bAddChancesSetOnTheDefender=*/true,
+				/*bOnlyUnderConduit=*/true);
+		}
 	}
 
 	// AND THE DYING DEPLOYABLE'S SUMMONER, WHEN IT HOLDS THE ROW AND STANDS INSIDE THE SAME SPHERE. Ruled 2026-10-19 (B2,
@@ -3380,7 +3595,16 @@ int32 ACataclysmMinion::ThrallBurst(AActor* Lost, const AActor* Commander)
 			Its, Damage, FGameplayTagContainer(), /*SkillHealthCostPercent=*/-1.0f,
 			/*MetresMovedBeforeBlow=*/-1.0f, /*TargetDistanceMetres=*/-1.0f,
 			/*bTargetIsStaggered=*/false, Target);
-		UCataclysmSkillEffects::ApplyDirectDamage(Lost, Target, Landed, Delivery);
+		FCataclysmDamageResult Burst;
+		if (UCataclysmSkillEffects::ApplyDirectDamage(Lost, Target, Landed, Delivery, &Burst))
+		{
+			// AND UNDER CONDUIT ITS AILMENT ROLL, as any follower's blow makes (ruled 2026-12-20). Nothing without.
+			UCataclysmAilments::RollForAFollowersBlow(
+				Lost, Target, Burst.Landed(), Burst.DealtToHealth, Burst.bWasCritical,
+				Burst.bEvaded || Burst.bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Lost),
+				UCataclysmCommand::ThrallMinionTags(), /*bArea=*/true, /*LevelFactor=*/1.0f, NAME_None,
+				/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/true);
+		}
 	}
 	return Caught.Num();
 }
@@ -3460,6 +3684,51 @@ const TCHAR* ACataclysmMinion::WarhoundSecondsStat = TEXT("warhound_seconds");
 const TCHAR* ACataclysmMinion::WarhoundArmourPercentStat = TEXT("warhound_percent_of_armor");
 const TCHAR* ACataclysmMinion::WarhoundTauntSecondsStat = TEXT("warhound_taunt_seconds");
 const TCHAR* ACataclysmMinion::WarhoundTypeName = TEXT("Warhound");
+
+const TCHAR* ACataclysmMinion::FoulWakeDecoyTypeName = TEXT("FoulWakeDecoy");
+
+ACataclysmMinion* ACataclysmMinion::LeaveFoulWakeDecoy(AActor* Summoner, const FVector& Where, float Seconds,
+														float TauntRadiusCm, float TauntEverySeconds)
+{
+	if (!IsValid(Summoner) || UCataclysmSkillEffects::IsDead(Summoner) || Seconds <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// AND THE POOL MUST HOLD ITS RESERVE, as for every minion (ruled 2026-12-19): when it cannot, no decoy is left.
+	const FGameplayTagContainer Tags = TagsOfType(FoulWakeDecoyTypeName);
+	const float Reserve = UCataclysmCommand::ReserveFor(Summoner, FoulWakeDecoyFervourReserve, Tags);
+	if (!UCataclysmCommand::HasRoomToReserve(Summoner, Reserve))
+	{
+		UE_LOG(LogCataclysm, Verbose,
+			TEXT("%s has no room in its pool for Foul Wake's decoy reserving %.0f Fervour, so none was left."),
+			*Summoner->GetName(), Reserve);
+		return nullptr;
+	}
+
+	// A LITTLE LONGER THAN ITS SECONDS, so its own lifetime never takes it before the burst that removes it.
+	ACataclysmMinion* Made = Spawn(Summoner, Where, Seconds + 1.0f, /*bBurns=*/false, FString(FoulWakeDecoyTypeName));
+	if (!Made)
+	{
+		return nullptr;
+	}
+	Made->bIsFoulWakeDecoy = true;
+	// ITS 300 IS THE SENTENCE'S FIGURE, NOT ITS TYPE ROW'S, so it does not follow the row live (step 3, 2026-12-20).
+	UCataclysmNecromancerArmy::StopFollowingTheRow(Made);
+
+	// ITS 300, NOT RAISED BY LEVEL OR BY `minion_health`, which `Spawn` applies. Maximum first, then current, as `Spawn`
+	// sets health and says why.
+	if (Made->AbilitySystemComponent)
+	{
+		Made->AbilitySystemComponent->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(),
+															  FoulWakeDecoyHealth);
+		Made->AbilitySystemComponent->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(),
+															  FoulWakeDecoyHealth);
+	}
+	UCataclysmCommand::HoldReserve(Summoner, Made, Reserve);
+	Made->BeginTaunting(TauntRadiusCm, TauntEverySeconds);
+	return Made;
+}
 
 /**
  * Pins the roll `RollForWarhoundOnHitTaken` makes against its chance, 0 to 100, for tests. Negative, the default, rolls
@@ -5438,4 +5707,253 @@ int32 ACataclysmMinion::PullEnemiesToThisSkillTrap(AActor* Player)
 		}
 	}
 	return Pulled;
+}
+
+void ACataclysmMinion::BeginMinionCharge(const FVector& ToPoint, float SpeedCmPerSecond, ECataclysmMinionChargeLays Lays,
+										 bool bThroughBodies)
+{
+	if (SpeedCmPerSecond <= 0.0f || UCataclysmSkillEffects::IsDead(this))
+	{
+		return;
+	}
+	MinionChargeStart = GetActorLocation();
+	MinionChargeEnd = FVector(ToPoint.X, ToPoint.Y, MinionChargeStart.Z);
+	MinionChargeSpeedCmPerSecond = SpeedCmPerSecond;
+	MinionChargeLays = Lays;
+	bMinionChargeThroughBodies = bThroughBodies;
+	MinionChargeTravelledCm = 0.0f;
+	MetThisCharge.Reset();
+	bMinionCharging = true;
+	++MinionChargesBegun;
+	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charges from %s to %s at %.0f cm/s."), *GetName(),
+		   *MinionChargeStart.ToCompactString(), *MinionChargeEnd.ToCompactString(), SpeedCmPerSecond);
+}
+
+void ACataclysmMinion::BeginPassesThroughEnemies(float SpeedCmPerSecond, float BeyondCm)
+{
+	if (SpeedCmPerSecond <= 0.0f)
+	{
+		return;
+	}
+	bMakesPasses = true;
+	PassSpeedCmPerSecond = SpeedCmPerSecond;
+	PassBeyondCm = FMath::Max(0.0f, BeyondCm);
+	BeginNextPass();
+}
+
+bool ACataclysmMinion::BeginNextPass()
+{
+	UWorld* World = GetWorld();
+	if (!World || UCataclysmSkillEffects::IsDead(this))
+	{
+		return false;
+	}
+	// THE NEAREST LIVING ENEMY IT WOULD NOTICE, as its brain would choose one (`TargetMode=Nearest` for a shade).
+	AActor* Nearest = nullptr;
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, GetActorLocation(), NoticeRadiusCm))
+	{
+		if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy))
+		{
+			Nearest = Enemy;
+			break;
+		}
+	}
+	if (!Nearest)
+	{
+		return false;
+	}
+	// THROUGH IT TO `PassBeyondCm` PAST ITS CENTRE, along the line from where the minion stands.
+	FVector Way = Nearest->GetActorLocation() - GetActorLocation();
+	Way.Z = 0.0f;
+	if (!Way.Normalize())
+	{
+		Way = GetActorForwardVector();
+		Way.Z = 0.0f;
+		Way = Way.GetSafeNormal();
+	}
+	BeginMinionCharge(Nearest->GetActorLocation() + Way * PassBeyondCm, PassSpeedCmPerSecond,
+					  ECataclysmMinionChargeLays::ItsOwnBlow, /*bThroughBodies=*/true);
+	return bMinionCharging;
+}
+
+void ACataclysmMinion::AdvanceMinionCharge(float DeltaSeconds)
+{
+	if (!bMinionCharging && bMakesPasses)
+	{
+		BeginNextPass();
+	}
+	if (!bMinionCharging || DeltaSeconds <= 0.0f)
+	{
+		return;
+	}
+	// A STUNNED, KNOCKED-DOWN OR PINNED MINION STOPS, as a creature's charge does (`ACataclysmEnemyCharacter`).
+	if (UCataclysmSkillEffects::IsDead(this) || UCataclysmSkillEffects::CannotAct(this)
+		|| UCataclysmSkillEffects::IsPinned(this))
+	{
+		EndMinionCharge();
+		return;
+	}
+	float LeftThisFrameCm = MinionChargeSpeedCmPerSecond * DeltaSeconds;
+	while (bMinionCharging && LeftThisFrameCm >= SmallestMinionChargeStepCm)
+	{
+		const float StepCm = FMath::Min(LeftThisFrameCm, LongestMinionChargeStepCm);
+		LeftThisFrameCm -= StepCm;
+		StepMinionCharge(StepCm);
+	}
+}
+
+void ACataclysmMinion::StepMinionCharge(float StepCm)
+{
+	UWorld* World = GetWorld();
+	const FVector From = GetActorLocation();
+	FVector Way = MinionChargeEnd - From;
+	Way.Z = 0.0f;
+	const float RemainingCm = static_cast<float>(Way.Size());
+	if (!World || RemainingCm <= 1.0f)
+	{
+		EndMinionCharge();
+		return;
+	}
+	const float ThisStepCm = FMath::Min(StepCm, RemainingCm);
+
+	// THROUGH ENEMIES' BODIES ONLY FOR THE STEP, so nothing else this minion does passes through them.
+	if (bMinionChargeThroughBodies)
+	{
+		SetMovesThroughHostiles(true);
+	}
+	// AND THROUGH ITS FELLOW MINIONS' AND THRALLS' BODIES, ALSO ONLY FOR THE STEP (ruled 2026-12-19). They rise on one
+	// spot, and two commanded bodies otherwise block each other (#2861), which pushed a guard 60 cm aside on its first
+	// step and a shade 60 cm up. Walking keeps that blocking.
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	const uint8 IgnoredBefore = Capsule ? Capsule->GetMoveIgnoreMask() : static_cast<uint8>(0);
+	if (Capsule)
+	{
+		Capsule->SetMoveIgnoreMask(IgnoredBefore | CommandedBodyMaskBit);
+	}
+	UCataclysmMovement::MoveWithoutSticking(this, Way / RemainingCm * ThisStepCm);
+	if (Capsule)
+	{
+		Capsule->SetMoveIgnoreMask(IgnoredBefore);
+	}
+	if (bMinionChargeThroughBodies)
+	{
+		SetMovesThroughHostiles(false);
+	}
+	const FVector To = GetActorLocation();
+	const float MovedCm = static_cast<float>(FVector::Dist2D(From, To));
+	MinionChargeTravelledCm += MovedCm;
+
+	// THE BRAIN DOES NOT STEER IT: its walk is stopped each step, so the path it was following adds nothing.
+	if (AAIController* Brain = Cast<AAIController>(GetController()))
+	{
+		Brain->StopMovement();
+	}
+
+	// EACH ENEMY ITS BODY TOUCHES, ONCE A CHARGE: the two bodies' edges meet, measured along the ground.
+	const float OwnRadiusCm = UCataclysmTargeting::BodyRadiusOf(this);
+	for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, To, OwnRadiusCm + MeetsBodiesWithinCm))
+	{
+		if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy)
+			|| MetThisCharge.Contains(TWeakObjectPtr<AActor>(Enemy))
+			|| FVector::Dist2D(To, Enemy->GetActorLocation()) > OwnRadiusCm + UCataclysmTargeting::BodyRadiusOf(Enemy))
+		{
+			continue;
+		}
+		MetThisCharge.Add(Enemy);
+		if (MinionChargeLays == ECataclysmMinionChargeLays::ItsOwnBlow)
+		{
+			DeliverBlowTo(Enemy, /*DamageFactor=*/1.0f);
+		}
+		else if (UCataclysmSummonSkill* Raiser = SummonedBy.Get())
+		{
+			Raiser->LayItsEffectsFromAMinionsCharge(Enemy);
+		}
+	}
+
+	// A WALL OR PILLAR STOPPED IT, when the step moved it less than half of what it asked; never for a step too short
+	// for the engine to move at all (`ShortestStepAWallStopsCm`).
+	if (ThisStepCm >= ShortestStepAWallStopsCm && MovedCm < ThisStepCm * 0.5f)
+	{
+		EndMinionCharge();
+	}
+}
+
+void ACataclysmMinion::EndMinionCharge()
+{
+	if (!bMinionCharging)
+	{
+		return;
+	}
+	bMinionCharging = false;
+	// OUT OF ANY ENEMY'S BODY IT ENDED IN, AND ANY FELLOW'S, back along the line it came.
+	StepOutOfBodiesAfterACharge();
+	UE_LOG(LogCataclysm, Verbose, TEXT("Minion '%s' charged %.0f cm and met %d."), *GetName(), MinionChargeTravelledCm,
+		   MetThisCharge.Num());
+}
+
+bool ACataclysmMinion::StepOutOfBodiesAfterACharge()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const float OwnRadiusCm = UCataclysmTargeting::BodyRadiusOf(this);
+
+	// THE BODIES IT MAY NOT END INSIDE: a living enemy's, when it went through them (judgement 1, accepted 2026-12-19),
+	// and every other body its summoner commands (ruled 2026-12-19). Touching is not inside, hence the half centimetre.
+	TArray<AActor*> Fellows;
+	for (AActor* Fellow : UCataclysmCommand::ThingsCommandedBy(Summoner.Get()))
+	{
+		if (Fellow != this)
+		{
+			Fellows.Add(Fellow);
+		}
+	}
+	const auto Inside = [this, World, OwnRadiusCm, &Fellows](const FVector& At)
+	{
+		const auto Overlaps = [&At, OwnRadiusCm](const AActor* Other)
+		{
+			return IsValid(Other) && !UCataclysmSkillEffects::IsDead(Other)
+				&& FVector::Dist2D(At, Other->GetActorLocation())
+				< OwnRadiusCm + UCataclysmTargeting::BodyRadiusOf(Other) - 0.5f;
+		};
+		if (bMinionChargeThroughBodies)
+		{
+			for (const AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, this, At, OwnRadiusCm + MeetsBodiesWithinCm))
+			{
+				if (Overlaps(Enemy))
+				{
+					return true;
+				}
+			}
+		}
+		for (const AActor* Fellow : Fellows)
+		{
+			if (Overlaps(Fellow))
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+
+	const FVector Ended = GetActorLocation();
+	const FVector Toward(MinionChargeStart.X - Ended.X, MinionChargeStart.Y - Ended.Y, 0.0f);
+	const float LengthCm = static_cast<float>(Toward.Size());
+	const FVector Back = LengthCm > 0.0f ? Toward / LengthCm : FVector::ZeroVector;
+	for (float WalkedCm = 0.0f; WalkedCm <= LengthCm + 1.0f; WalkedCm += 10.0f)
+	{
+		const FVector At = Ended + Back * FMath::Min(WalkedCm, LengthCm);
+		if (!Inside(At))
+		{
+			if (WalkedCm > 0.0f)
+			{
+				SetActorLocation(At, /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+				return true;
+			}
+			return false;
+		}
+	}
+	return false;
 }

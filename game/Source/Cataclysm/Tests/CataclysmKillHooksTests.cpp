@@ -336,8 +336,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillHooksRealRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The seven nodes' real rows, read from the passive effects table: Soul Tide as the first vow's first option under a
- * 2-second kill clock; Gleaning's 5; Thinning the Herd scaled by the enemies within 8 metres, up to 10; Death's Patience
+ * The nodes' real rows, read from the passive effects table. Soul Tide, the first vow's first option, left this test
+ * when the Soul Collector tree's slice 5 (2026-12-20) made that option Full Lantern: `Cataclysm.FirstVow.` reads it.
+ * Gleaning's 5; Thinning the Herd scaled by the enemies within 8 metres, up to 10; Death's Patience
  * under the new condition; Flicker resetting the movement skill on a kill; Clean Kill at each second point; Hunting Leap's
  * two rows for the movement skill, one under the kill clock.
  */
@@ -353,22 +354,6 @@ bool FCataclysmKillHooksRealRowsTest::RunTest(const FString&)
 		return UCataclysmPassiveTree::EffectsFor(Effects, FName(Node));
 	};
 
-	int32 Tide = 0;
-	for (const FCataclysmPassiveEffectRow* Row : RowsOf(TEXT("SoulCollector_capstone_25")))
-	{
-		if (Row->Option == 1)
-		{
-			++Tide;
-			TestEqual(TEXT("Soul Tide: Fervour a kill"), Row->Stat, FString(UCataclysmFervour::PerKillStat));
-			// UNDER THE KILL-CHAIN CLOCK SINCE SLICE C6c, which Unbroken Chain lengthens; this read the plain kill clock
-			// until window death3-w2 ran it.
-			TestEqual(TEXT("Soul Tide: under the kill-chain clock"), Row->Condition,
-					  FString(TEXT("kill_chain_within_seconds")));
-			TestEqual(TEXT("Soul Tide: 2 seconds"), Row->ConditionValue, 2.0f, 0.001f);
-		}
-	}
-	TestEqual(TEXT("Soul Tide: one row"), Tide, 1);
-
 	// THINNING THE HERD LEFT THIS TEST WITH THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951): its new rows are read by
 	// `Cataclysm.SoulCollectorRework.TheTwentyNodesRowsAreTheirSentences`.
 	const TArray<const FCataclysmPassiveEffectRow*> Patience = RowsOf(TEXT("Shadow_basic_a_stem0"));
@@ -383,13 +368,14 @@ bool FCataclysmKillHooksRealRowsTest::RunTest(const FString&)
 		TestEqual(TEXT("Flicker: resets the movement skill"), Flicker[0]->Action, FString(TEXT("cooldown_reset_movement")));
 		TestEqual(TEXT("Flicker: on a kill"), Flicker[0]->ActionEvent, FString(TEXT("kill")));
 	}
-	TArray<int32> CleanSteps;
-	for (const FCataclysmPassiveEffectRow* Row : RowsOf(TEXT("Shadow_basic_b_a1")))
+	// CLEAN KILL: one row a point, 0.5% each, since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1%
+	// at each of 2, 4, 6 and 8 points.
+	const TArray<const FCataclysmPassiveEffectRow*> Clean = RowsOf(TEXT("Shadow_basic_b_a1"));
+	if (TestEqual(TEXT("Clean Kill: one row"), Clean.Num(), 1))
 	{
-		CleanSteps.Add(Row->MinPoints);
+		TestEqual(TEXT("Clean Kill: from the first point"), Clean[0]->MinPoints, 0);
+		TestEqual(TEXT("Clean Kill: 0.5% a point"), Clean[0]->ValuePerPoint, 0.5f, 0.001f);
 	}
-	CleanSteps.Sort();
-	TestTrue(TEXT("Clean Kill: a row at each second point, 2, 4, 6 and 8"), CleanSteps == TArray<int32>({2, 4, 6, 8}));
 	int32 Leap = 0;
 	int32 LeapAfterAKill = 0;
 	for (const FCataclysmPassiveEffectRow* Row : RowsOf(TEXT("Shadow_basic_c_stem2")))

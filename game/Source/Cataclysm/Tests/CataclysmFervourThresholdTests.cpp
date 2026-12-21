@@ -179,8 +179,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourThresholdGenerousTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Generous Count at six points: every threshold 6 sooner, so 34 held reaches the second, at 40 less 6. THE CONTROL: the
- * same holding without the node reaches only the first.
+ * Generous Count at six points, 60%: every threshold needs 60% less of its figure, so 16 held reaches the second, at
+ * 40 less 24, and 15.9 does not. The Soul Collector tree's slice 4 (2026-12-20); a flat 6 before it. THE CONTROL: the
+ * same holdings without the node reach only the first, and 40 reaches the second.
  */
 bool FCataclysmFervourThresholdGenerousTest::RunTest(const FString&)
 {
@@ -189,12 +190,19 @@ bool FCataclysmFervourThresholdGenerousTest::RunTest(const FString&)
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const FThresholdHolder Holder(World);
-	TestEqual(TEXT("control: 34 held without Generous Count reaches only the first"),
-			  Holder.AbilitySystem->FervourThresholdsReachedFor(34.0f, 200), Bits({20}));
-	Holder.Grant(UCataclysmAbilitySystemComponent::FervourThresholdReductionStat, 6.0f);
-	TestEqual(TEXT("with it at 6, 34 held reaches the second too"),
-			  Holder.AbilitySystem->FervourThresholdsReachedFor(34.0f, 200), Bits({20, 40}));
-	TestEqual(TEXT("and 33 does not"), Holder.AbilitySystem->FervourThresholdsReachedFor(33.0f, 200), Bits({20}));
+	TestEqual(TEXT("control: 39.9 held without Generous Count reaches only the first"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(39.9f, 200), Bits({20}));
+	TestEqual(TEXT("control: and 40 reaches the second"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(40.0f, 200), Bits({20, 40}));
+	TestEqual(TEXT("control: 16 held without it reaches nothing"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(16.0f, 200), 0);
+	Holder.Grant(UCataclysmAbilitySystemComponent::FervourThresholdReductionPercentStat, 60.0f);
+	TestEqual(TEXT("with it at 60%, 16 held reaches the second too"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(16.0f, 200), Bits({20, 40}));
+	TestEqual(TEXT("and 15.9 reaches only the first"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(15.9f, 200), Bits({20}));
+	TestEqual(TEXT("and 40 reaches the 100 threshold, at 100 less 60"),
+			  Holder.AbilitySystem->FervourThresholdsReachedFor(40.0f, 200), Bits({20, 40, 60, 100}));
 	return true;
 }
 

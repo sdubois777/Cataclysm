@@ -101,6 +101,8 @@ namespace CataclysmProjectileStopReasons
 	static const TCHAR* const SentBack = TEXT("the one it reached sent it back");
 	static const TCHAR* const CircledItsTime = TEXT("it circled its thrower for its seconds");
 	static const TCHAR* const ThrowerGone = TEXT("the thrower it circled is gone");
+	static const TCHAR* const CaughtByCoils = TEXT("a coil caught it");
+	static const TCHAR* const RecalledToTheHand = TEXT("its thrower took it back into the hand");
 
 }
 
@@ -1369,7 +1371,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 			// ONCE PER CONTACT, as the Fervour above: a piercing shot through five
 			// enemies spends Martyr's Ember's store five times.
 			UCataclysmSkillTemplate::NoteBlowLanded(
-				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical);
+				Firer, Target, Target->GetActorLocation(), bFromBehind, Resolved.bWasCritical, FiringSkill.Get(), UseNumber);
 
 			// AND WHAT THE FIRING ROW'S BLOW CARRIES BEYOND ITS DAMAGE: the shove, the stun, the forced movement, a
 			// knockdown the firer's rows carry, and the named effects. Ruled by the coordinating session 2026-11-17,
@@ -2018,6 +2020,44 @@ void ACataclysmProjectile::StopWhereItIs(const TCHAR* Why)
 		return;
 	}
 	StopReason = Why;
+	Finish();
+}
+
+void ACataclysmProjectile::EndCaughtByCoils()
+{
+	if (bFinished)
+	{
+		return;
+	}
+	// CAUGHT: IT ENDS HERE AND DELIVERS NOTHING, as a void aura's consumed shot does. Coil of Embers' skill enchantment,
+	// DEM-WHP-P-6, 2026-12-18. Nothing it would do where it stops is done: no blast, no end burst, no splinters, no
+	// bounce on from a break, and it does not come back. No split either.
+	bCaughtByCoils = true;
+	bDetonatesWhenItStops = false;
+	EndBurstRadiusCm = 0.0f;
+	SplintersAtEndInto = 0;
+	BreakBounces = 0;
+	bWillReturn = false;
+	bSplitsWhereItStops = false;
+	StopReason = CataclysmProjectileStopReasons::CaughtByCoils;
+	Finish();
+}
+
+void ACataclysmProjectile::EndRecalledToTheHand()
+{
+	if (bFinished)
+	{
+		return;
+	}
+	// TAKEN BACK INTO THE HAND: IT ENDS HERE AND DELIVERS NOTHING MORE, as a caught shot does (Sundering Arc's skill
+	// enchantment, WAR-GAX-H-1, 2026-12-19). The arc that recalled it is the blow.
+	bDetonatesWhenItStops = false;
+	EndBurstRadiusCm = 0.0f;
+	SplintersAtEndInto = 0;
+	BreakBounces = 0;
+	bWillReturn = false;
+	bSplitsWhereItStops = false;
+	StopReason = CataclysmProjectileStopReasons::RecalledToTheHand;
 	Finish();
 }
 

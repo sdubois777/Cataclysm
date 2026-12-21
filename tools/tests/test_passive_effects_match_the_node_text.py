@@ -508,8 +508,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: nothing.
 #:
 #: THREE ARE `flat` AND ONE IS `increased`, for the reason the entry above
-#: gives. `possession_threshold_bonus`, `minion_reserve_reduction` and
-#: `minion_cap_bonus` all start at zero, so an increase against them would grant
+#: gives. `possession_threshold_bonus` (removed 2026-12-20), `minion_reserve_reduction`
+#: and `minion_cap_bonus` all start at zero, so an increase against them would grant
 #: nothing; `area_of_effect` starts at 100, so a flat row would add four
 #: percentage points instead of four per cent.
 #:
@@ -875,7 +875,43 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1231 ON 2026-12-02, THE SABOTEUR REWORK'S SLICE (a) (`tools/reapply_saboteur_rework_workbook.py`): Scrap
 #: Mines' `gadget_expired` row taken out, since the gadgets now stand until destroyed. Thin Air's two rows are replaced
 #: by two and Tinkerer's is rewritten in place.
-AUTHORED_ROWS = 1231
+#: AND TO 1213 ON 2026-12-19, THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, slice 2
+#: (`tools/reapply_soul_collector_tree_edit_workbook.py`): eleven nodes rewritten in place, 18 rows fewer, because every
+#: "for every N points" ladder became one row a point -- Kill Chain 8 to 2, Sapping Cold 13 to 5, Soul Fuel 4 to 2,
+#: Stolen Strength and Lingering Pull 2 to 1 each.
+#: AND TO 1214 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 3, THE SECOND VOW
+#: (`tools/reapply_soul_collector_second_vow_workbook.py`): Death's Focus's two rows replace Second Wind's two, Unspent's
+#: one replaces the old Death's Focus's one, and Wearer of the Dead gains its Fervour gate's row.
+#: AND TO 1196 ON 2026-12-20, THE OWNER'S EDIT OF THE SHADOW TREE, slice S2
+#: (`tools/reapply_shadow_tree_edit_workbook.py`): ten nodes rewritten in place, 18 rows fewer -- Festering 5 to 1,
+#: Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1 and Untouched 3 to 1, each
+#: ladder made one row a point, and Perfect Hunter 1 to 2.
+#: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
+#: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
+#: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
+#: AND STILL 1194 AFTER THE SOUL COLLECTOR TREE'S SLICES 7, 5 AND 8, IN ONE WRITE
+#: (`tools/reapply_soul_collector_vows_workbook.py`): ten nodes and options rewritten in place, Full Lantern one row
+#: more and Unbroken Chain one fewer.
+#: AND TO 1192 ON 2026-12-20, THE SHADOW TREE'S SLICE S3 (`tools/reapply_shadow_tree_c_plus_plus_workbook.py`):
+#: Sidestep's two rows removed with the node, Keep the Count's two become What Doesn't Kill You's one, Slow Exhale's one
+#: is rewritten in place, and Quick Ward adds one.
+#: AND TO 1194 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
+#: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
+#: The Maddening Swarm's one row replaces The Swarm's, and Hive Mind's two (the reserve added and the auras its
+#: minions carry) replace Press-Ganged's one.
+#: AND THEN, ON 2026-12-21, THE "EVERY POINT PAYS" BATCH'S SECTION B
+#: (`tools/reapply_every_point_pays_workbook.py`): thirteen nodes' "for every N points" ladders. 61 rows are replaced
+#: by 16 -- one row a point for each ladder, Lingering Rot's 4 seconds fixed from the first point among them -- and 3
+#: are kept as they were (Crimson Tide's instant leech at 5, The Breaking Point's flag, Mantle of Bone's): 45 fewer.
+#: AND ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
+#: Reaction gains 3% trap damage a point, two more; Shared Leech and Overkill keep their counts.
+#: Together: 1194, less 45, plus 2.
+#: 1153 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Battle Scars gains its slower decay out of combat and Shield
+#: Oath's one row becomes two (block chance doubled, half removed by each block); every other node rewritten keeps its
+#: count. 1154 SINCE ITS SLICE 2: Unbroken gains the share of each hit taken from Fervour beside its stun immunity,
+#: and Bloodied but Unbroken's one row is replaced by one. 1155 SINCE ITS SLICE 3: Last Resort's cap on its heal is a
+#: stat row beside the heal.
+AUTHORED_ROWS = 1155
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1831,10 +1867,10 @@ def test_no_node_grants_the_same_stat_twice(effects):
 #:
 #: A VALUE FORM OF `None` MEANS THE CONDITION COMPARES NOTHING, so there is no
 #: number to find and the value is asserted to be zero instead. Issue #962.
-#: `while_bleeding` names a kind of effect rather than a threshold, and looking
-#: for any number in "While you are Bleeding, +2% increased Attack Speed per
-#: point" would find the 2 belonging to the bonus itself and pass for the wrong
-#: reason. `SCALE_WORDS` below already carries the same convention.
+#: Such a condition names a state rather than a threshold, and looking for any
+#: number in a sentence like "While you are Bleeding, +2% increased Attack Speed
+#: per point" would find the 2 belonging to the bonus itself and pass for the
+#: wrong reason. `SCALE_WORDS` below already carries the same convention.
 CONDITION_WORDS = {
     "health_at_or_below": ("at or below", "{value:g}%"),
 
@@ -1877,9 +1913,6 @@ CONDITION_WORDS = {
 
     "seconds_after_health_cost": ("after you pay a health cost",
                                   "{value:g} second"),
-    "seconds_after_foreign_damage": ("after you take damage of a cataclysm "
-                                     "type",
-                                     "{value:g} second"),
     # THE WORDS INCLUDE "above", WHICH IS THE POINT. Issue #983. This is the one
     # threshold in the tree written the other way round from every health
     # threshold, and a node reworded to "at or below" while the row kept saying
@@ -1894,13 +1927,6 @@ CONDITION_WORDS = {
     # the same day) only as "2%"; a third threshold needs its own entry here.
     "skill_health_cost_above": (("health cost is above", "costs health"),
                                 {0.0: "costs health", 2.0: "2%"}),
-
-    # THE WORDS NAME THE EFFECT, BECAUSE THE NAME IS ALL THAT SAYS WHICH ONE.
-    # Issue #962. A row reading `while_bleeding` on a node that says "While you
-    # are Poisoned" would grant its bonus in a situation the sentence never
-    # promises, and nothing at run time would report it: the character simply
-    # gets the bonus at the wrong times.
-    "while_bleeding": ("while you are bleeding", None),
 
     # THE WORDS ARE THE STATE WORDING AND NOT THE EVENT ONE, and that is the
     # whole of what this entry guards. Issue #1026. Seventeen nodes across the
@@ -1940,6 +1966,11 @@ CONDITION_WORDS = {
     # EMPTY HANDS, the Death trees' slice C3e (2026-11-25): "while you hold
     # fewer than 20 Fervour".
     "class_resource_points_below": ("fewer than", "{value:g} fervour"),
+    # DEATH'S FOCUS, the Soul Collector tree's slice 3 (2026-12-20): "While
+    # above 100 Fervour", STRICTLY above, as the owner ruled for this node on
+    # 2026-12-19. `class_resource_points_at_least` also accepts "while above"
+    # (Steeled Resolve's, read as inclusive before this condition existed).
+    "class_resource_points_above": ("while above", "{value:g} fervour"),
 
     # "IS FULL" TOO, since the Ravager's Pressing of 2026-11-24: "While your
     # Fervour is full". The same predicate, in the words the audit wrote.
@@ -1956,6 +1987,8 @@ CONDITION_WORDS = {
     # PASSED ON, the Death trees' slice C4c1 (2026-11-25): "the damage your hit
     # deals beyond what killing an enemy needed".
     "killing_blow_was_a_hit": ("damage your hit deals", None),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "Enemies that die from your bleed or poisons".
+    "killing_blow_was_bleed_or_poison": ("die from your bleed or poisons", None),
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Sentry Network's "while
     # within 15 meters of at least one active gadget"; Ambush's "enemies that
     # have not yet triggered one of your traps"; Overcautious's "while any of your
@@ -1988,7 +2021,9 @@ CONDITION_WORDS = {
     #   Subjugator, Long Servitude      "enemies carrying your curse", a condition
     #     (Ritualist)                   the rework added to the game
     # AND COUNTER STANCE'S "for 3 seconds after taking a hit" (the War trees' engine slice E2, 2026-11-27).
-    "seconds_after_hit_taken": (("after you are hit", "after taking a hit"), "{value:g} second"),
+    # AND "IF YOU HAVE BEEN HIT IN THE LAST 4 SECONDS": Blood and Sweat, the owner's Bulwark tree edit of 2026-12-21.
+    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last"),
+                                "{value:g} second"),
     # COUNTER STANCE'S "If you take two hits within 1 second", the War trees' engine slice E2 (2026-11-27).
     "two_hits_taken_within_seconds": ("take two hits within", "{value:g} second"),
     # AND ENGINE SLICE E2'S OTHER TWO (2026-11-27): Death Strike's and Feeding Frenzy's "Dual wield only" outside
@@ -2118,7 +2153,7 @@ CONDITION_WORDS = {
     # THE THREE PREDICATES THAT READ AN AILMENT ON THE OTHER CHARACTER. Issue
     # #1515. Each names its ailment, so the value form is None: there is no
     # threshold, and looking for a number would find the 2 belonging to the
-    # bonus itself, which is the trap `while_bleeding` above records.
+    # bonus itself, which is the trap the header above records.
     #
     # THE FRAGMENTS ARE WHOLE PHRASES RATHER THAN THE AILMENT'S NAME, and that
     # is what keeps each off the other two nodes. All three sentences contain
@@ -2231,17 +2266,14 @@ CONDITION_WORDS = {
     # THE THREE OF THE DEATH TREES' SLICE C6b3 (2026-11-25): Read the Blow's
     # "attacks from Elite and stronger enemies"; Vigil Over the Strong's "While
     # an Elite or stronger creature is within 15 metres" and Reaper's Due's
-    # "while a Boss is within 15 metres", the value the rung; Hunting Ground's
-    # "While no enemy is within 20 metres".
+    # "while a Boss is within 15 metres", the value the rung. (Hunting Ground's
+    # "While no enemy is within 20 metres", `no_enemy_in_reach`, was removed on
+    # 2026-12-21, unused.)
     "opponent_rarity_at_least": ("attacks from elite",
                                  {1.0: "attacks from elite and stronger enemies"}),
     "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
                                  {1.0: "elite or stronger creature is within",
                                   4.0: "a boss is within"}),
-    "no_enemy_in_reach": ("no enemy is within", None),
-    # SOUL TIDE'S "Kills within 2 seconds of each other", the kill clock that
-    # Unbroken Chain lengthens (the Death trees' slice C6c, 2026-11-25).
-    "kill_chain_within_seconds": ("of each other", "{value:g} second"),
     "target_struck_by_your_movement_skill_within_seconds": ("your movement skill hits", "{value:g} second"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25): Gravekeeper's Hide's
     # "while three or more of your minions are within 6 metres of you", and
@@ -2366,7 +2398,7 @@ CONDITION_WORDS = {
     #
     # THE VALUE FORM IS None BECAUSE "FULL" NAMES THE TOP OF THE BAR. Looking
     # for a number would find the 2 belonging to the bonus itself, which is the
-    # trap `while_bleeding` records above.
+    # trap the header above records.
     "energy_shield_at_maximum": ("energy shield is full", None),
 }
 
@@ -2507,7 +2539,7 @@ def test_a_condition_matches_the_words_of_the_node_it_is_on(effects, nodes):
         if value_form is None:
             # THE CONDITION COMPARES NOTHING, SO THE VALUE MUST BE NOTHING.
             # Issue #962. `tools/generate_datatables.py` refuses to write one on
-            # a row carrying `while_bleeding`, and the engine ignores the column
+            # a row carrying such a condition, and the engine ignores the column
             # for that predicate, so a number here would be a number that does
             # nothing while looking as though it did.
             assert value == 0.0, (
@@ -2926,6 +2958,9 @@ SCALE_WORDS = {
     "class_resource_spent_recently": (("fervour spent in the last",), "for every {value:g} fervour", None),
     "evasion": (("of your evasion chance",), "for every {value:g}% of your evasion", None),
     "evasion_before_removal": (("you would have had",), "for every {value:g}% of evasion", None),
+    # AND FOR THE HORDE'S "half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit of
+    # 2026-12-20), a step of one, the half being the row's value.
+    "energy_shield_before_removal": (("energy shield you would otherwise have",), None, None),
     "trap_kinds_active": (("unique trap type",), None, None),
     "player_seconds_stationary": (("second you have stood still",), None, None),
     # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, Overcharge's "per Fervour reserved" and Overclock's "for each
@@ -3040,6 +3075,11 @@ OWN_STACK_EVENT_IN_OTHER_WORDS = {
     # Consecutive Blocks' "per successive block".
     "Berserker_dw_008": ("melee attack you have landed",),
     "Bulwark_basic_ic_t2_002": ("successive block",),
+    # The Shadow tree's slice S2 (2026-12-20): Perfect Hunter's "Each enemy you kill", one stack a kill.
+    "Shadow_keystone_spine_002": ("each enemy you kill",),
+    # And its slice S4 (2026-12-20): Chain Execution's "Each kill gives you", one stack a kill. The node is the Third
+    # Cut; its other two options have no own stack.
+    "Shadow_capstone_100": ("each kill",),
 }
 
 #: A stack whose window its sentence does not state, by node, with the judgement that chose it. The War trees' engine
@@ -3250,7 +3290,8 @@ VALUE_FORMS = {
     # one node each, told apart by the words after each number. Lingering Rot's "1 second for every 2 points" and "10% of
     # the detonation's damage"; Mass Grave's "within 3 metres" and "each for 40% damage"; Living Bombs' "a 50% chance to
     # raise a husk" and "lasts 8 seconds"; The Horde Ascendant's "within 10 metres" and "at 10% of its damage".
-    "minion_detonation_rot_seconds": ("{value:g} second for every",),
+    # AND, SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Lingering Rot's fixed "rotting ground for 4 seconds".
+    "minion_detonation_rot_seconds": ("{value:g} second for every", "rotting ground for {value:g} seconds"),
     "minion_detonation_rot_percent": ("{value:g}% of the detonation",),
     "minion_detonation_spreads_percent": ("each for {value:g}% damage",),
     "minion_detonation_spread_radius_metres": ("within {value:g} metres",),
@@ -3260,7 +3301,9 @@ VALUE_FORMS = {
     "minion_skill_copy_damage_percent": ("at {value:g}% of its damage",),
     # MANTLE OF BONE'S DETONATION, the Death finish's slice D (2026-11-26): "dealing 1% for every 2 points of the dead
     # creature's maximum health", a row at each step, beside its flag's 1.
-    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",),
+    # "PER POINT" SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Mantle of Bone's 0.5% a point.
+    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",
+                                                     "{value:g}% per point of the dead creature's maximum"),
     # AND GRAVEFINDER'S REACH, the same slice: "within 1 metre per point of remains".
     "remains_raise_reach_metres": ("{value:g} metre per point",),
     # AND MANY MADE ONE, the same slice: "each point takes 2 off the percentage".
@@ -3273,8 +3316,10 @@ VALUE_FORMS = {
     # seconds of attack speed".
     "fervour_overflow_attack_speed_seconds": ("{value:g} seconds of attack speed",),
     # UNBROKEN CHAIN, the same slice: "allows 1 second more between kills for
-    # every 4 points", a row at each step.
-    "kill_chain_seconds": ("{value:g} second more between kills",),
+    # every 4 points", a row at each step. SINCE THE SOUL COLLECTOR TREE'S SLICE 5
+    # (2026-12-20), ruling C1: "Kills in a chain may be 0.25 seconds further apart
+    # per point", one row a point.
+    "kill_chain_seconds": ("{value:g} seconds further apart",),
     # THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Shadow Clone's "fights for 5
     # seconds", Shadow Step's "any enemy within 15 metres", Flurry of the Dead's
     # "strike again once", one extra strike a step.
@@ -3305,11 +3350,11 @@ VALUE_FORMS = {
     # distance, written with its unit. Overreach, issue #1515.
     "melee_reach_metres": "{value:g} metres",
 
-    # "no more than once every 10 seconds" and "once every 5 seconds": the
-    # interval between replacements, in seconds. Press-Ganged and Rekindled,
-    # issue #1515. The singular matches the plural, as the entry above does.
-    "minion_death_replaced_every_seconds": "{value:g} second",
-    "minion_explosion_replaced_every_seconds": "{value:g} second",
+    # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
+    # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
+    # and Rekindled's replacement intervals stood here until that edit removed
+    # them.
+    "minion_reserve_added": "{value:g} more fervour",
 
     # A PLAIN COUNT OF FERVOUR, which is the last form issue #990 named and had
     # no entry for. Low Life reads "you gain 10 Fervour per second", so the
@@ -3464,9 +3509,11 @@ VALUE_FORMS = {
     # rate per enemy in reach, and a bare "{value:g}" would be satisfied by
     # either.
     # AND THE SHADOW'S Through and Through, 2026-11-24: "Each enemy your movement
-    # skill hits generates 1 Fervour for every 2 points", one row per step.
+    # skill hits generates 1 Fervour for every 2 points", one row per step; since
+    # the owner's edit (slice S2, 2026-12-20) "0.5 Fervour per point", one row.
     "fervour_per_enemy_hit": ("{value:g} for each enemy your attacks hit",
-                              "{value:g} Fervour for every"),
+                              "{value:g} Fervour for every",
+                              "{value:g} Fervour per point"),
 
     # THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Long Hold reads
     # "Killing an enemy restores 5% of your maximum health", so the form carries
@@ -3519,20 +3566,27 @@ VALUE_FORMS = {
     # spend", Phylactery's "Once every 60 seconds", and Borrowed Step's two rows,
     # "by spending 40 Fervour" and "reduced by 2 per point".
     "fervour_spent_returned_percent": ("{value:g}% per point of the Fervour you spend",),
-    "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
-    # SLICE C3d (2026-11-25): Generous Count's "reached 1 Fervour sooner per
-    # point".
-    "fervour_threshold_reduction": ("reached {value:g} Fervour sooner per point",),
+    # THE SOUL COLLECTOR TREE'S SLICE 3 (2026-12-20): Unspent's "there is a 15%
+    # chance to regain the full amount", and Wearer of the Dead's gate, "While
+    # above 100 Fervour".
+    "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
+    "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
     # CHAINED SOULS, slice C3e: "8% per point of the Fervour your minions ...".
     "reserved_fervour_counts_as_held_percent": ("{value:g}% per point of the Fervour your minions",),
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
+    # THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): Full Lantern's "+10 to all attributes when at maximum Fervour",
+    # and Reap Again's "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown". The old
+    # Phylactery's "Once every 60 seconds" left with its stat, in slice 8.
+    "attributes_at_full_fervour": ("+{value:g} to all attributes",),
+    "ultimate_cooldown_reset_fervour_cost": ("spend {value:g} Fervour",),
     # THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel's "spend up to 10 Fervour" and
     # Deeper Draw's "spend 1 more Fervour per point"; Soul Fuel's "+1% increased
-    # damage for every 4 points for each Fervour they spend"; Pyre's "+1% increased
+    # damage for every 4 points for each Fervour they spend", one row a point since the owner's edit of 2026-12-19,
+    # "+1% increased damage per point for each Fervour they spend"; Pyre's "+1% increased
     # Area of Effect per point for every 5 Fervour"; Spirit Volley's "for 30% of
     # weapon damage".
     "skill_fervour_spend": ("spend up to {value:g} Fervour", "spend {value:g} more Fervour per point"),
-    "damage_per_skill_fervour_spent": ("+{value:g}% increased damage for every 4 points for each Fervour",),
+    "damage_per_skill_fervour_spent": ("+{value:g}% increased damage per point for each Fervour",),
     "area_of_effect_per_five_fervour_spent": ("+{value:g}% increased Area of Effect per point for every 5 Fervour",),
     "spirit_volley_weapon_percent": ("for {value:g}% of weapon damage",),
     "fervour_kill_decay_grace_seconds": ("once {value:g} seconds have passed",
@@ -3720,6 +3774,14 @@ VALUE_IN_WORDS = {
     # Strike's 4-point "triggers for all active gadgets"; Power Surge's charge; Precision Placement's one trap; and The
     # Last Surprise's blow.
     ("Saboteur_basic_gadget_mid_005", "evasion"): ("your evasion chance is permanently set to 0%", 1.0),
+    # AND FOR THE HORDE'S "You have no energy shield" (removed, 1), the owner's Ritualist tree edit of 2026-12-20.
+    ("Ritualist_capstone_50", "max_energy_shield"): ("you have no energy shield", 1.0),
+    # And its "equal to half the maximum Energy Shield", half a point of Fervour a point of that shield.
+    ("Ritualist_capstone_50", "class_resource"): ("equal to half the maximum energy shield", 0.5),
+    # AND HIVE MIND'S "each one replicates your auras", a flag of 1, the same edit.
+    ("Ritualist_keystone_a_kB", "minions_replicate_your_auras"): ("each one replicates your auras", 1.0),
+    ("Ritualist_keystone_a_kA", "minion_death_takes_nearest_enemy"):
+        ("it possesses the nearest non boss enemy", 1.0),
     ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
     ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
         ("this effect triggers for all active gadgets simultaneously", 1.0),
@@ -3794,10 +3856,19 @@ VALUE_IN_WORDS = {
         ("double damage", 100.0),
 
     # THE BULWARK'S SECOND OATH, slice D, 2026-11-24: Iron Aegis' "Your Block
-    # Chance is doubled ..." and Titan's Blood's "Your HP regeneration is
-    # doubled", each a More of 100 stated as "doubled".
+    # Chance is doubled ...", a More of 100 stated as "doubled". Titan's Blood's
+    # "Your HP regeneration is doubled" was the other until the owner's Bulwark
+    # tree edit of 2026-12-21 gave it maximum health in steps, stated in digits.
     ("Bulwark_capstone_50", "block_chance"): ("is doubled", 100.0),
-    ("Bulwark_capstone_50", "health_regen"): ("is doubled", 100.0),
+    # THE BULWARK'S FIRST OATH'S SHIELD OATH, the same edit: "Your Block Chance is
+    # doubled. Each block removes half as much of the hit as it otherwise would",
+    # a More of 100 and a More of -50 on what a block removes.
+    ("Bulwark_capstone_25", "block_chance"): ("is doubled", 100.0),
+    ("Bulwark_capstone_25", "block_damage_reduction"): ("removes half as much", -50.0),
+    # BATTLE SCARS, the same edit: "out of combat, your Fervour decays at 2.5 per second rather than 5" is the
+    # Fervour node's 5 a second less 2.5, so the sentence states the result and the row the change.
+    ("Bulwark_basic_trunk_005", "fervour_decay_out_of_combat_per_second"): ("decays at 2.5 per second rather than 5",
+                                                                           -2.5),
     # VITAL STRIKES, the Berserker's First Oath, slice D, 2026-11-24: "all
     # incoming damage is reduced by your current life leech percentage" is 1
     # damage reduction for every 1% of leech, the 1 stated by "percentage".
@@ -4153,6 +4224,10 @@ VALUE_IN_WORDS = {
         ("full circle rather than a cone", 1.0),
     ("Ravager_keystone_spine_002", "melee_evasion_suppressed"):
         ("cannot be evaded", 1.0),
+    # AND PERFECT HUNTER'S "Your hits cannot be evaded", every hit's and not only a melee one's, a flag of one: the
+    # Shadow tree's slice S2 (2026-12-20).
+    ("Shadow_keystone_spine_002", "hit_evasion_suppressed"):
+        ("your hits cannot be evaded", 1.0),
 
     # UNSTOPPABLE IS ONE SENTENCE AND TWO ROWS, so it appears twice with two
     # different phrases from it. The stun, the shove and the knockdown are one
@@ -4297,12 +4372,6 @@ VALUE_IN_WORDS = {
     ("Ravager_keystone_b_kA", "armor_penetration"):
         ("ignore enemy armor entirely", 100.0),
 
-    # AND CAST FROM WARD, A FLAG OF 1. Issue #1515. The Ritualist's 50-point
-    # capstone's third option reads "A skill may be paid for with Energy Shield
-    # when your mana is not enough", and the sentence has no digit.
-    ("Ritualist_capstone_50", "skill_cost_paid_from_energy_shield"):
-        ("may be paid for with energy shield", 1.0),
-
     # AND FOUR MORE DEMONIC FLAGS OF 1, 2026-09-25. Issue #1515. None of the
     # four sentences states its option as a number. Chorus's does hold one --
     # "dealing 30% of its damage" -- and that 30% is the engine's
@@ -4332,8 +4401,6 @@ VALUE_IN_WORDS = {
         ("at least a half circle", 180.0),
     ("Ravager_keystone_d_kC", "fervour_decay_per_second"):
         ("your fervour does not decay", 1.0),
-    ("Ritualist_keystone_b_kA", "kill_summons_minion_where_it_fell"):
-        ("a new minion is summoned where it fell", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4351,6 +4418,13 @@ VALUE_IN_WORDS = {
     ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed",
      "class_resource_points_at_least"):
         ("no crowd control can be applied", 1.0),
+    # THE SOUL COLLECTOR TREE'S SLICES 5 AND 8 (2026-12-20). Full Lantern's second clause, "Fervour reserved counts as
+    # Fervour held", all of it, Chained Souls' stat at 100; and Spent Souls Rise's "Every 10 Fervour you spend creates
+    # a Risen minion", one husk for each 10, the 10 written in `UCataclysmAbilitySystemComponent::NoteFervourSpent`.
+    ("SoulCollector_capstone_25", "reserved_fervour_counts_as_held_percent"):
+        ("fervour reserved counts as fervour held", 100.0),
+    ("SoulCollector_capstone_100", "husks_per_ten_fervour_spent"):
+        ("every 10 fervour you spend creates a risen minion", 1.0),
 }
 
 
@@ -4385,8 +4459,12 @@ def in_words(row: dict):
 #:
 #: A THIRD SHAPE, AND NOT AN EXEMPTION. The two above are about a value the
 #: sentence gives in words. This one gives it in digits -- but the digit in the
-#: sentence is the RESULT, not the change. Dominion says "below 65% health" while
-#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook holds 15.
+#: sentence is the RESULT, not the change. Dominion said "below 65% health" while
+#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook held 15.
+#:
+#: NONE SINCE 2026-12-20, when the owner's Ritualist tree edit made Dominion take
+#: the nearest enemy when a minion dies and removed `possession_threshold_bonus`.
+#: The table and its check are kept for the next node worded by its result.
 #:
 #: THERE WERE THREE UNTIL 2026-09-16. Crowned said "reserves 25 Fervour" against
 #: `FervourReserve=30` and The Swarm "5 imps" against `MaxActive=3`. The owner
@@ -4405,9 +4483,18 @@ def in_words(row: dict):
 #:
 #: KEYED BY NODE AND STAT, naming the skill, the parameter in its `ShapeParams`,
 #: and the figure the node's own sentence states.
-VALUE_IS_A_DIFFERENCE = {
-    ("Ritualist_keystone_a_kA", "possession_threshold_bonus"):
-        ("Subjugate", "HealthThresholdPercent", 65.0),
+VALUE_IS_A_DIFFERENCE: dict[tuple[str, str], tuple[str, str, float]] = {}
+
+
+#: THE SAME, WHEN THE FIGURE ADJUSTED IS ANOTHER NODE'S ROW RATHER THAN A SKILL'S. The owner's edit of the Shadow tree
+#: (2026-12-20) words Momentum by the outcome, "Fervour begins to drain 6 seconds after your last kill, rather than 4",
+#: where it said "2 seconds later" before. Its row still adds 2 to the 4 the Shadow's Fervour node grants, so the row
+#: stays the one place each figure is written.
+#:
+#: KEYED BY NODE AND STAT, naming the node whose row of the same stat is the base, and the total the sentence states.
+#: The sentence must carry the total and "rather than" the base, and the row must be the gap between them.
+VALUE_IS_A_DIFFERENCE_FROM_A_ROW = {
+    ("Shadow_keystone_spine_001", "fervour_kill_decay_grace_seconds"): ("Shadow_basic_spine_000", 6.0),
 }
 
 
@@ -4422,7 +4509,6 @@ ACTION_VALUE_FORMS = {
     "enemy_damage_reduction_removed": ("damage reduction by {value:g}%",),
     # AND SHATTER'S "reduce enemy armor by 5% per point" (`enemy_armor_removed`, placed on a critical strike).
     "enemy_armor_removed": ("armor by {value:g}%",),
-    "next_attack_bonus_of_max_health": ("{value:g}% of your Maximum HP",),
     "next_attack_bonus_of_armor": ("{value:g}% of your Armor",),
     "strike_target_of_max_health": ("{value:g}% of your Maximum HP",),
     "smite_nearby_of_max_health": ("{value:g}% of your Maximum HP",),
@@ -4432,7 +4518,9 @@ ACTION_VALUE_FORMS = {
     "nth_attack_more_damage": ("{value:g}% more damage",),
     "next_retaliation_more": ("{value:g}% more damage",),
     "execute_nearby_below": ("below {value:g}% HP",),
-    "smite_nearby_of_recent_damage_taken": ("{value:g}% of all damage you have taken",),
+    # AND "OF THE DAMAGE THAT HITS HAVE DEALT YOU": Wrathful Presence, the owner's Bulwark tree edit of 2026-12-21.
+    "smite_nearby_of_recent_damage_taken": ("{value:g}% of all damage you have taken",
+                                            "{value:g}% of the damage that hits have dealt you"),
     "smite_line_by_hit": ("{value:g}% per point of the hit's damage",),
     "next_attack_bonus_of_blocked_damage": ("+{value:g}% of blocked damage",),
     "fervour_of_frenzy_drain_seconds": ("{value:g} second of Frenzy's drain",),
@@ -4456,6 +4544,8 @@ ACTION_VALUE_FORMS = {
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of
     # its maximum health".
     "burst_slain_for_share_of_maximum_health": ("bursts for {value:g}% of its maximum health",),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "explode for 50% of their total health".
+    "burst_slain_laying_bleed_and_poison": ("explode for {value:g}% of their total health",),
     # BLOOD DEBT, the Death trees' slice C4c2 (2026-11-25): "is dealt over 2
     # seconds to the strongest enemy within 10 metres". The value is the seconds.
     "pass_bleed_left_to_strongest": ("dealt over {value:g} seconds",),
@@ -4473,6 +4563,9 @@ ACTION_VALUE_FORMS = {
                "{value:g}% of your Maximum HP", "{value:g}% of your current HP",
                # AND FEAST'S "you instantly leech 1% per point of your maximum HP" (the War trees' data rows, 2026-11-27).
                "leech {value:g}% per point of your maximum HP",
+               # AND SLOW EXHALE'S FLAT AMOUNT, "Evading a hit restores 5 health per point" (the Shadow tree's slice S3,
+               # 2026-12-20).
+               "restores {value:g} health per point",
                # AND PICKED CLEAN'S "restores 1% of your maximum health for every 3 points" (the Death finish's
                # slice D, 2026-11-26).
                "restores {value:g}% of your maximum health"),
@@ -4487,11 +4580,13 @@ ACTION_VALUE_FORMS = {
     "next_hit_critical": ("within {value:g} seconds",),
     # FIND THE RHYTHM AND SIDESTEP, the Death trees' slice C6a (2026-11-25):
     # "takes 1 second for every 4 points off your movement skill's remaining
-    # cooldown", one row at each step.
-    "cooldown_reduce_movement": ("takes {value:g} second for every",),
-    # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
-    # time before your Fervour begins to drain", one row at each step.
-    "fervour_hold_extended": ("adds {value:g} second for every",),
+    # cooldown", one row at each step; Find the Rhythm since the owner's edit
+    # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
+    "cooldown_reduce_movement": ("takes {value:g} second for every",
+                                 "takes {value:g} seconds per point"),
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
+    # your Energy Shield recharge at once." The value is 1 and is not written.
+    "shield_recharge_starts": ("starts your Energy Shield recharge at once",),
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour".
@@ -4538,6 +4633,8 @@ ACTION_VALUE_IN_WORDS = {
     # Unbreakable Will's "three times the rate" (2 and 4 more from 5 points), and Weaving's "costs 3 Fervour" (-3).
     ("Berserker_crit_ks_001", "strike_target_of_target_missing_health", 4.0): ("this bonus is tripled", 4.0),
     ("Bulwark_basic_ic_t1_003", "next_attack_bonus_of_blocked_damage", 4.0): ("three times the rate", 4.0),
+    # BLOOD OATH (the owner's Bulwark tree edit, 2026-12-21): its 100% is "all the retaliation damage".
+    ("Bulwark_capstone_25", "next_attack_bonus_of_retaliation_dealt"): ("all the retaliation damage", 100.0),
     ("Berserker_dw_003", "class_resource", -3.0): ("costs 3 fervour", -3.0),
     ("Berserker_dw_003", "own_stacks_removed"): ("removes the stacks", 100.0),
     ("Berserker_crit_005", "own_stacks_removed"): ("resets the streak", 100.0),
@@ -4567,8 +4664,9 @@ ACTION_VALUE_IN_WORDS = {
     ("Saboteur_capstone_50", "scrap_mine"): ("at double damage", 200.0),
     # THOUSAND CUTS, the Death trees' slice C6e (2026-11-25): "moves you straight
     # to the strongest enemy within 10 metres ... and strikes it", a hit of 100%
-    # of weapon damage, as ruled (Q6).
-    ("Shadow_capstone_200", "dash_to_strongest_and_strike"): ("and strikes it", 100.0),
+    # of weapon damage, as ruled (Q6). Its own action since the Shadow tree's
+    # slice S5 (2026-12-20): "and strikes it if they are Deathmarked".
+    ("Shadow_capstone_200", "dash_to_strongest_strike_if_marked"): ("and strikes it if they are deathmarked", 100.0),
     # SECOND WIND: "Reaching a full bar refills your health and mana", 100% of
     # each maximum.
     ("SoulCollector_capstone_50", "health"): ("refills your health", 100.0),
@@ -4704,6 +4802,23 @@ def test_every_value_appears_in_the_nodes_own_description(
                 f"should be {abs(states - base):g} and the workbook grants "
                 f"{value:g}."
             )
+            continue
+
+        # AND A DIFFERENCE FROM ANOTHER NODE'S ROW. See `VALUE_IS_A_DIFFERENCE_FROM_A_ROW`.
+        from_row = VALUE_IS_A_DIFFERENCE_FROM_A_ROW.get((row["Node"], row["Stat"]))
+        if from_row is not None:
+            base_node, states = from_row
+            bases = [float(other["ValuePerPoint"]) for other in effects
+                     if other["Node"] == base_node and other["Stat"] == row["Stat"]]
+            assert len(bases) == 1, (
+                f"{row['Node']}: {row['Stat']} is a difference from {base_node}'s row of the same stat, and that "
+                f"node has {len(bases)} such rows. Either a row moved or this entry is stale.")
+            assert f"{states:g}" in described and f"rather than {bases[0]:g}" in described, (
+                f"{row['Node']}: the node should state {states:g} rather than {bases[0]:g}, and it says:\n"
+                f"    {described}\nEither the node was reworded or this entry is stale.")
+            assert value == pytest.approx(states - bases[0]), (
+                f"{row['Node']}: the node states {states:g} against {base_node}'s {bases[0]:g}, so {row['Stat']} "
+                f"should be {states - bases[0]:g} and the workbook grants {value:g}.")
             continue
 
         # "3" and not "3.0", because a description writes 3% and 1.5%. `%g`
@@ -4854,7 +4969,11 @@ TAKES_AWAY = ("reduce", "less", "fewer", "lower", "removed by")
 
 #: A node that takes something away in other words, by node. Weaving (R12, 2026-11-27): "each stack you gain costs 3
 #: Fervour", a class_resource row of -3.
-TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour"}
+TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour",
+                             # SHIELD OATH, the owner's Bulwark tree edit of 2026-12-21: a block "removes half as much".
+                             "Bulwark_capstone_25": "removes half as much",
+                             # BATTLE SCARS, the same edit: Fervour "decays at 2.5 per second rather than 5".
+                             "Bulwark_basic_trunk_005": "rather than 5"}
 
 
 def test_a_negative_value_is_on_a_node_that_says_it_takes_something_away(
@@ -4959,7 +5078,12 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # The War trees' engine slice E2 (2026-11-27): Spiteful's "your next retaliation
                                       # deals 50% more damage" (next_retaliation_more) and Flurry's "deals 50% more
                                       # damage" (nth_attack_more_damage), each a More the engine applies to the use.
-                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0)})
+                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0),
+                                      # The Soul Collector tree's slice 4 (2026-12-20): Generous Count's "10% less
+                                      # Fervour per point to reach each ... threshold", a flat percent the engine
+                                      # multiplies each threshold's figure by, 1 less the share
+                                      # (`FervourThresholdsReachedFor`).
+                                      ("SoulCollector_basic_a_c0", 0)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO
@@ -5528,6 +5652,9 @@ STATED_ONCE_BESIDE_A_PER_POINT_ROW = {
 ONE_ROW_FOR_EACH_POINT_COUNT = {"Berserker_dw_006": "Open Wound's wound lasts 2 seconds per point"}
 
 FIXED_FROM_THE_FIRST_POINT = frozenset({
+    # LINGERING ROT'S "rotting ground for 4 seconds" (the "every point pays" batch, 2026-12-20): one figure from the
+    # first point, because half a second of ground is gone before its first damage; its damage is the per-point part.
+    ("Necromancer_basic_ch_a1", "minion_detonation_rot_seconds"),
     # MADE ROOM'S DETONATION ON RELEASE (the finishing of the Death Cataclysm, slice C, 2026-11-26): "A minion of yours
     # that is released to make room for another detonates as it goes" is one switch whatever the points; the two
     # increases beside it are the per-point figures.
@@ -5658,42 +5785,21 @@ def test_a_row_stopping_at_n_points_is_on_a_node_whose_sentence_says_at_n_points
     assert not wrong, wrong
 
 
-def test_a_for_every_n_points_sentence_has_a_row_at_every_step(effects, nodes):
-    """A node saying "for every N points" carries one row at each multiple of N
-    up to its maximum, and none at any other point. 2026-11-24.
+def test_no_node_says_for_every_n_points(nodes):
+    """No passive node's sentence says "for every N points": a node pays from its first point. The project owner's
+    ruling of 2026-12-20, through the coordinating session, and the "every point pays" batch that applied it rewrote
+    the last thirteen such sentences as one row a point.
 
-    THE STEPS ARE THE ONLY PLACE THE NUMBER OF STEPS IS WRITTEN. A series
-    missing its last row grants a fifth less than the sentence at full points,
-    and one with a row at 3 in a series of 2s grants a step a point early; both
-    pass every other check here, because each row's value is right.
+    THIS REPLACES `test_a_for_every_n_points_sentence_has_a_row_at_every_step` (2026-11-24), which held each such
+    sentence to a row at every multiple of its N. With no sentence left it checked nothing, and its own control said
+    so. THE CONTROL here is that the pattern still recognises the shape it bans, so a pattern broken into matching
+    nothing cannot pass this for the wrong reason.
     """
-    #: THE DEMONIC TREES' NODES, AND ANY OTHER NODE ONCE IT HAS A ROW OF ITS OWN.
-    #: Since the Death trees of 2026-11-24, whose whole-number sentences say "for
-    #: every N points" on nodes most of which wait for code. An unwritten node is
-    #: not a series missing a step, and `test_every_demonic_at_n_points_clause_
-    #: has_a_row_from_n_points` below scopes its own check the same way.
-    demonic = {"Masochist", "Ravager", "Ritualist"}
-    authored = {row["Node"] for row in effects}
-    wrong = []
-    checked = 0
-    for name, node in nodes.items():
-        if node.get("Tree") not in demonic and name not in authored:
-            continue
-        for n in {int(x) for x in FOR_EVERY_N_POINTS.findall(node.get("Description", ""))}:
-            checked += 1
-            most = int(node["MaxPoints"])
-            wanted = list(range(n, most + 1, n))
-            by_stat: dict[str, list[int]] = {}
-            for row in effects:
-                points = int(float(row.get("MinPoints", 0) or 0))
-                if row["Node"] == name and points:
-                    by_stat.setdefault(row["Stat"], []).append(points)
-            series = [sorted(p) for p in by_stat.values() if all(x % n == 0 for x in p)]
-            if sorted(wanted) not in series:
-                wrong.append(f"{name} says 'for every {n} points' over {most} points, "
-                             f"so rows from {wanted}; its stepped rows are {by_stat}")
-    assert checked, "no node says 'for every N points', so this checks nothing"
-    assert not wrong, wrong
+    assert FOR_EVERY_N_POINTS.findall("+1% increased damage for every 2 points") == ["2"]
+    ladders = sorted(name for name, node in nodes.items()
+                     if FOR_EVERY_N_POINTS.search(node.get("Description", "")))
+    assert not ladders, (f"{ladders} say 'for every N points'. A node pays from its first point (ruled 2026-12-20): "
+                         f"write one row a point, decimals allowed, with the same total at full points.")
 
 
 def test_every_demonic_at_n_points_clause_has_a_row_from_n_points(effects, nodes):

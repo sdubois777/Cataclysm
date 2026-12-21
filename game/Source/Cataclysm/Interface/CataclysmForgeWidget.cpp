@@ -9,6 +9,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CheckBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/PanelWidget.h"
 #include "Components/SizeBox.h"
@@ -16,6 +17,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "Interface/CataclysmChoiceButton.h"
 #include "Interface/CataclysmCraftActionRow.h"
+#include "Interface/CataclysmCraftCardRow.h"
 #include "Interface/CataclysmCraftLine.h"
 #include "Interface/CataclysmCraftPiece.h"
 #include "Interface/CataclysmCraftTab.h"
@@ -60,6 +62,16 @@ void UCataclysmForgeWidget::NativeConstruct()
 	{
 		ConfirmButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleConfirmClicked);
 	}
+	// THE HEAD'S BACK, beside a selected affix's or socket's title (the owner, 2026-12-18).
+	if (ViewBackButton)
+	{
+		ViewBackButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleViewBackClicked);
+	}
+	// THE BUTTON UNDER THE RARITY BOXES (2026-12-18).
+	if (DismantleCheckedButton)
+	{
+		DismantleCheckedButton->OnClicked.AddUniqueDynamic(this, &UCataclysmForgeWidget::HandleDismantleCheckedClicked);
+	}
 	RefreshDisplay();
 }
 
@@ -82,14 +94,18 @@ FString UCataclysmForgeWidget::WhatTheDaysDid() const
 
 void UCataclysmForgeWidget::RefreshDisplay()
 {
-	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE CARD takes it on its scroll-box slot: it has no ground that
-	// should reach the bar. THE PIECES AND THE ACTIONS take it row by row, a piece and an action row inside their ground
-	// and a heading, a line or a text on its own slot, so a chosen row's ground keeps the list's whole width (the mock
-	// comparison of run 4 found the chosen piece's 24 px narrower while the lists carried it). Their own slots are set to
-	// none, for a screen generated while they carried it. The column header over the actions takes it as the rows'
-	// columns do. Here rather than in `NativeConstruct`, which a test's screen never receives.
+	// THE LISTS' INSET FROM THEIR SCROLL BARS (2026-12-18). THE FRAMED CARD DOES NOT TAKE IT ON ITS SLOT (ruled
+	// 2026-12-18): its frame reaches the column's right edge, x 1081 at 1920 by 1080 as the mocks draw it, and its words
+	// keep their gap inside the frame's padding; with the inset on the slot it ended 24 px short in run 2's captures. On
+	// the Learned tab, where the card is a list with no frame, `BuildCard` gives it the inset as its own padding. Set to
+	// none here for a screen generated while the slot carried it. THE PIECES AND THE ACTIONS take it row by row, a piece
+	// and an action row inside their ground and a heading, a line or a text on its own slot, so a chosen row's ground
+	// keeps the list's whole width (the mock comparison of run 4 found the chosen piece's 24 px narrower while the lists
+	// carried it). Their own slots are set to none, for a screen generated while they carried it. The column header over
+	// the actions takes it as the rows' columns do. Here rather than in `NativeConstruct`, which a test's screen never
+	// receives.
 	UCataclysmForgeLayout::SetRightPadding(PieceBox, 0.0f);
-	UCataclysmForgeLayout::InsetFromScrollBar(CardFrame);
+	UCataclysmForgeLayout::SetRightPadding(CardFrame, 0.0f);
 	UCataclysmForgeLayout::SetRightPadding(ActionBox, 0.0f);
 	UCataclysmForgeLayout::InsetFromScrollBar(ActionHeader, CataclysmCraftingLook::ActionPaddingXPx);
 
@@ -151,6 +167,7 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			KnownTiers.Add(UCataclysmForgeCraft::KnownAffixTierFor(Context(), Rolled.Affix));
 		}
 		ShownAffixActions = UCataclysmForgeLayout::AffixActionsFor(*Item, KnownTiers);
+		ShownKnownTiers = KnownTiers;
 		// AND ITS ENCHANTMENTS, under the tool tip's heading, four slots of their own since 2026-12-09.
 		const FString Enchantments = UCataclysmForgeLayout::EnchantmentsDetailFor(
 			*Item, UCataclysmDropRoll::LoadPositiveEnchantmentTable(), UCataclysmDropRoll::LoadNegativeEnchantmentTable());
@@ -221,8 +238,19 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		}
 		// IN THE CARD AS A SECTION OF ITS OWN, the one part of the old sentence nothing else shows (2026-12-18).
 		ShownCard.Lines.Append(UCataclysmForgeLayout::DamageTypesCardLinesFor(*Item, MaxTypes));
-		ShownDamageTypeActions = UCataclysmForgeLayout::DamageTypeActionsFor(
-			*Item, UCataclysmForge::DamageTypesOpenTo(*Item, SkillTable, BaseTable), MaxTypes);
+		// ONE ROW FOR THE TYPE THE PLAYER CHOOSES, which opens the list of the open types (the owner, 2026-12-18). The
+		// type chosen from it stays chosen while the weapon still lacks it; the list stays open on the Enchanter tab
+		// while the row is offered.
+		ShownDamageTypesOpen = UCataclysmForge::DamageTypesOpenTo(*Item, SkillTable, BaseTable);
+		if (!ShownDamageTypesOpen.Contains(DamageTypePicked))
+		{
+			DamageTypePicked = NAME_None;
+		}
+		ShownDamageTypeActions =
+			UCataclysmForgeLayout::DamageTypeActionsFor(*Item, ShownDamageTypesOpen, MaxTypes, DamageTypePicked);
+		bDamageTypeListOpen = bDamageTypeListOpen && ShownTab == ECataclysmCraftTab::Enchanter
+			&& ShownDamageTypeActions.ContainsByPredicate([](const FCataclysmForgeDamageTypeAction& Each)
+														  { return Each.ButtonName == UCataclysmForgeLayout::InfuseChosenTypeButtonName(); });
 		// AND THE RESIDUE TOOLS: the two options the next craft uses, and the cleanse. Issue #47, slice F5.
 		const int32 Stabilizers = Inventory ? Inventory->CountOfMaterial(FName(UCataclysmForge::ChaosStabilizerRow)) : 0;
 		ShardsHeldNow = Inventory ? Inventory->CountOfMaterial(FName(UCataclysmForge::TaintedShardRow)) : 0;
@@ -237,6 +265,53 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		if (!Dismantle.IsEmpty())
 		{
 			ShownDismantleActions.Add({UCataclysmForgeLayout::DismantleButtonName(), Dismantle});
+		}
+		// THE PART SELECTED STAYS SELECTED BY ITS PLACE while the piece has it and its tab is shown (the owner,
+		// 2026-12-18): a craft that changes it leaves the view on the changed part, which the view's words then name.
+		if (ShownTab != ECataclysmCraftTab::Forge || !Item->Affixes.IsValidIndex(SelectedAffix))
+		{
+			SelectedAffix = INDEX_NONE;
+		}
+		if (ShownTab != ECataclysmCraftTab::Jeweler || !Item->Sockets.IsValidIndex(SelectedSocket))
+		{
+			SelectedSocket = INDEX_NONE;
+		}
+		if (SelectedAffix != INDEX_NONE)
+		{
+			// THE ADD-AN-AFFIX LIST AND AN AFFIX'S VIEW ARE NOT OPEN TOGETHER: each replaces the opening view.
+			bAddAffixListOpen = false;
+			ShownAddAffixChoices.Reset();
+		}
+		SelectedRolled = Item->Affixes.IsValidIndex(SelectedAffix) ? Item->Affixes[SelectedAffix] : FCataclysmRolledAffix();
+		bShownExalted = Item->bExalted;
+		bShownFilledSocket = Item->Sockets.IsValidIndex(SelectedSocket) && !Item->Sockets[SelectedSocket].Gem.IsNone();
+		ViewTitle.Reset();
+		ViewNote.Reset();
+		bViewBack = false;
+		if (SelectedAffix != INDEX_NONE)
+		{
+			const FCataclysmCraftLine* Shown = ShownCard.Lines.FindByPredicate(
+				[this](const FCataclysmCraftLine& Each) { return Each.AffixIndex == SelectedAffix; });
+			ViewTitle = Shown != nullptr ? Shown->Left : SelectedRolled.Affix.ToString();
+			ViewNote = UCataclysmForgeLayout::AffixViewNote(
+				SelectedRolled, bShownExalted,
+				ShownKnownTiers.IsValidIndex(SelectedAffix) ? ShownKnownTiers[SelectedAffix] : 0);
+			bViewBack = true;
+		}
+		else if (SelectedSocket != INDEX_NONE)
+		{
+			ViewTitle = UCataclysmForgeLayout::SocketViewTitle(*Item, SelectedSocket);
+			bViewBack = true;
+		}
+		else if (ShownTab == ECataclysmCraftTab::Forge && !bAddAffixListOpen)
+		{
+			ViewTitle = UCataclysmForgeLayout::WholePieceTitle();
+		}
+		// UNDER THE CARD ON THE FORGE TAB, while no affix is selected, what pressing one does (`7_forge_item.png`).
+		if (ShownTab == ECataclysmCraftTab::Forge && SelectedAffix == INDEX_NONE && !Item->Affixes.IsEmpty()
+			&& CardNote.IsEmpty())
+		{
+			CardNote = UCataclysmForgeLayout::SelectAffixCardNote();
 		}
 		// AND ON THE DISMANTLE TAB, WHAT IT GIVES BACK AND TEACHES (`4_dismantle.png`), from the plan its press uses.
 		ShownDismantleLines.Reset();
@@ -271,6 +346,15 @@ void UCataclysmForgeWidget::RefreshDisplay()
 		ShownDismantleLines.Reset();
 		bAddAffixListOpen = false;
 		ShownAddAffixChoices.Reset();
+		bDamageTypeListOpen = false;
+		DamageTypePicked = NAME_None;
+		ShownDamageTypesOpen.Reset();
+		ShownKnownTiers.Reset();
+		SelectedAffix = INDEX_NONE;
+		SelectedSocket = INDEX_NONE;
+		ViewTitle.Reset();
+		ViewNote.Reset();
+		bViewBack = false;
 	}
 
 	// THE LEARNED TAB (`5_learned.png`): every affix with its known tier, the item slots they name, and the chosen slot's
@@ -291,9 +375,19 @@ void UCataclysmForgeWidget::RefreshDisplay()
 			UCataclysmForgeCraft::LearnedEnchantmentListFor(Context()), ChosenSlot);
 	}
 
+	// DISMANTLING BY RARITY (2026-12-18): what the button under the boxes would take now, on the Dismantle tab only, and
+	// why it cannot be pressed -- the rules' refusal, then no rarity ticked, then no piece of one.
+	ShownBatch = ShownTab == ECataclysmCraftTab::Dismantle
+		? UCataclysmForgeCraft::DismantleBatchFor(Context(), TickedRarities())
+		: FCataclysmForgeDismantleBatch();
+	DismantleCheckedWords = UCataclysmForgeLayout::DismantleCheckedButtonText(ShownBatch.Num());
+	DismantleCheckedRefusal = UCataclysmForgeLayout::DismantleCheckedRefusal(UCataclysmForgeCraft::RefusalNow(Context()),
+																			 TickedRarities(), ShownBatch.Num());
+
 	// THE TAB'S ROWS AND THE CONFIRM'S WORDS, from the lists above (crafting slice 1).
 	ComposeRows();
 	BuildPieceButtons();
+	BuildRarityBoxes();
 	BuildCard();
 	BuildActionButtons();
 	WriteLines();
@@ -370,10 +464,161 @@ void UCataclysmForgeWidget::BuildPieceButtons()
 	}
 }
 
+uint8 UCataclysmForgeWidget::TickedRarities() const
+{
+	// ON THE GAME INSTANCE, so the boxes stand as they were left when the forge opens again, until the game closes.
+	const UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(Context());
+	return Instance != nullptr ? Instance->ForgeDismantleRarities : LocalTickedRarities;
+}
+
+void UCataclysmForgeWidget::KeepTickedRarities(uint8 Ticked)
+{
+	LocalTickedRarities = Ticked;
+	if (UCataclysmGameInstance* Instance = UCataclysmGameInstance::In(Context()))
+	{
+		Instance->ForgeDismantleRarities = Ticked;
+	}
+}
+
+void UCataclysmForgeWidget::ChangeRarityBox(int32 Box, bool bTicked)
+{
+	if (Box < 0 || Box > FCataclysmForgeDismantleBatch::Rarities)
+	{
+		return;
+	}
+	// "All rarities" TICKS OR UNTICKS EVERY RARITY; a rarity's box changes that one, and "All rarities" follows from the
+	// set (`UCataclysmForgeLayout::AreAllRaritiesTickedIn`).
+	KeepTickedRarities(Box == 0 ? UCataclysmForgeLayout::WithAllRaritiesTicked(bTicked)
+								: UCataclysmForgeLayout::WithRarityTicked(TickedRarities(),
+																		  static_cast<ECataclysmRarity>(Box - 1), bTicked));
+	// ANY BOX CHANGED CANCELS THE PRESS WAITING ON THE CONFIRM, as any other press does (ruling h).
+	CancelThePendingUpgrade();
+	Message.Reset();
+	RefreshDisplay();
+}
+
+void UCataclysmForgeWidget::HandleRarityBoxChanged(bool bIsChecked)
+{
+	if (bSyncingRarityBoxes)
+	{
+		return;
+	}
+	// THE BOX PRESSED IS THE ONE WHOSE STATE NO LONGER MATCHES THE RARITIES TICKED.
+	const uint8 Ticked = TickedRarities();
+	for (int32 Box = 0; Box < RarityChecks.Num(); ++Box)
+	{
+		const UCheckBox* Check = RarityChecks[Box];
+		if (Check == nullptr)
+		{
+			continue;
+		}
+		const bool bWas = Box == 0 ? UCataclysmForgeLayout::AreAllRaritiesTickedIn(Ticked)
+								   : UCataclysmForgeLayout::IsRarityTickedIn(Ticked, static_cast<ECataclysmRarity>(Box - 1));
+		if (Check->IsChecked() != bWas && Check->IsChecked() == bIsChecked)
+		{
+			ChangeRarityBox(Box, bIsChecked);
+			return;
+		}
+	}
+}
+
+void UCataclysmForgeWidget::HandleDismantleCheckedClicked()
+{
+	HandleActionClicked(UCataclysmForgeLayout::DismantleCheckedButtonName());
+}
+
+void UCataclysmForgeWidget::BuildRarityBoxes()
+{
+	namespace Look = CataclysmCraftingLook;
+	// ON THE DISMANTLE TAB ONLY, under the carried pieces.
+	if (RarityPanel)
+	{
+		RarityPanel->SetVisibility(ShownTab == ECataclysmCraftTab::Dismantle ? ESlateVisibility::SelfHitTestInvisible
+																			  : ESlateVisibility::Collapsed);
+	}
+	// THE BUTTON, GREYED WITH ITS REASON UNDER IT when it cannot be pressed.
+	if (DismantleCheckedLabel)
+	{
+		DismantleCheckedLabel->SetText(FText::FromString(DismantleCheckedWords));
+		// GREYED BY ITS WORDS, NOT ITS FACE, as every crafting button is (`style_button` in the generator).
+		DismantleCheckedLabel->SetColorAndOpacity(FSlateColor(DismantleCheckedRefusal.IsEmpty() ? Look::Ink() : Look::Greyed()));
+	}
+	if (DismantleCheckedReason)
+	{
+		DismantleCheckedReason->SetText(FText::FromString(DismantleCheckedRefusal));
+		DismantleCheckedReason->SetVisibility(DismantleCheckedRefusal.IsEmpty() ? ESlateVisibility::Collapsed
+																				: ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (DismantleCheckedButton)
+	{
+		DismantleCheckedButton->SetIsEnabled(DismantleCheckedRefusal.IsEmpty());
+	}
+	if (RarityBoxes == nullptr || WidgetTree == nullptr)
+	{
+		return;
+	}
+	// THE BOXES, MADE ONCE: "All rarities", then one per rarity in `ECataclysmRarity`'s order, its words in the colour the
+	// screen draws a piece of that rarity's name in (`UCataclysmDropSpawner::ColourFor`, as the piece list's).
+	if (RarityChecks.IsEmpty())
+	{
+		RarityBoxes->ClearChildren();
+		const UDataTable* GearRarities = UCataclysmDropRoll::LoadGearRarityTable();
+		for (int32 Box = 0; Box <= FCataclysmForgeDismantleBatch::Rarities; ++Box)
+		{
+			UCheckBox* Check = WidgetTree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass());
+			UTextBlock* Words = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+			if (Check == nullptr || Words == nullptr)
+			{
+				continue;
+			}
+			const ECataclysmRarity Rarity = static_cast<ECataclysmRarity>(FMath::Max(0, Box - 1));
+			Words->SetText(FText::FromString(Box == 0 ? UCataclysmForgeLayout::AllRaritiesLabel()
+													  : UCataclysmForgeLayout::RarityLabel(Rarity)));
+			// THE SCREEN'S OWN FONT, the button's, at the row size.
+			if (DismantleCheckedLabel)
+			{
+				FSlateFontInfo RowFont = DismantleCheckedLabel->GetFont();
+				RowFont.Size = Look::Points(Look::RowFontPx);
+				Words->SetFont(RowFont);
+			}
+			Words->SetColorAndOpacity(FSlateColor(Box == 0 ? Look::Ink() : UCataclysmDropSpawner::ColourFor(GearRarities, Rarity)));
+			Check->SetContent(Words);
+			Check->OnCheckStateChanged.AddDynamic(this, &UCataclysmForgeWidget::HandleRarityBoxChanged);
+			if (UVerticalBoxSlot* BoxSlot = Cast<UVerticalBoxSlot>(RarityBoxes->AddChild(Check)))
+			{
+				BoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, Look::RowGapPx));
+			}
+			RarityChecks.Add(Check);
+		}
+	}
+	// TICKED AS THE RARITIES ARE, "All rarities" exactly when every one is.
+	TGuardValue<bool> Syncing(bSyncingRarityBoxes, true);
+	const uint8 Ticked = TickedRarities();
+	for (int32 Box = 0; Box < RarityChecks.Num(); ++Box)
+	{
+		if (UCheckBox* Check = RarityChecks[Box])
+		{
+			Check->SetIsChecked(Box == 0 ? UCataclysmForgeLayout::AreAllRaritiesTickedIn(Ticked)
+										 : UCataclysmForgeLayout::IsRarityTickedIn(Ticked, static_cast<ECataclysmRarity>(Box - 1)));
+		}
+	}
+}
+
+int32 UCataclysmForgeWidget::RarityBoxesShownForTests() const
+{
+	return RarityBoxes ? RarityBoxes->GetChildrenCount() : -1;
+}
+
+bool UCataclysmForgeWidget::IsDismantleCheckedEnabledForTests() const
+{
+	return DismantleCheckedButton != nullptr && DismantleCheckedButton->GetIsEnabled();
+}
+
 void UCataclysmForgeWidget::BuildCard()
 {
-	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line. THE
-	// BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
+	// ON THE LEARNED TAB THE CARD IS A LIST: no frame, no ground, no room inside a frame, and no name or grey line; its
+	// only padding is the scrolling list's inset from its bar, on the right, since the card's slot has none (2026-12-18).
+	// THE BRUSH IS SWAPPED, NOT TINTED: a transparent tint hid the ground and left the frame's outline drawn, as the first
 	// capture of the filled tab showed. The Blueprint's brush and padding are kept to put back on the other tabs.
 	const bool bLearned = ShownTab == ECataclysmCraftTab::Learned;
 	if (CardFrame)
@@ -385,7 +630,8 @@ void UCataclysmForgeWidget::BuildCard()
 			bCardFrameKept = true;
 		}
 		CardFrame->SetBrush(bLearned ? FSlateBrush(FSlateNoResource()) : CardFrameBrush);
-		CardFrame->SetPadding(bLearned ? FMargin(0.0f) : CardFramePadding);
+		CardFrame->SetPadding(bLearned ? FMargin(0.0f, 0.0f, CataclysmCraftingLook::ScrollTextInsetPx, 0.0f)
+								: CardFramePadding);
 	}
 	const ESlateVisibility NameShown = bLearned ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 	if (CardName)
@@ -409,8 +655,24 @@ void UCataclysmForgeWidget::BuildCard()
 	{
 		return;
 	}
+	// AN AFFIX ON THE FORGE TAB AND A SOCKET ON THE JEWELER TAB ARE PRESSABLE, with an arrow, the one selected outlined
+	// (the owner, 2026-12-18); every other line is a plain `WBP_CraftLine`, as is every line when the row asset is absent.
+	TSubclassOf<UCataclysmCraftCardRow> CardRowWidgetClass = CardRowClass.LoadSynchronous();
 	for (const FCataclysmCraftLine& Each : ShownCard.Lines)
 	{
+		const FName Pressed = UCataclysmForgeLayout::CardButtonNameFor(Each, ShownTab);
+		if (!Pressed.IsNone() && CardRowWidgetClass)
+		{
+			if (UCataclysmCraftCardRow* Row = CreateWidget<UCataclysmCraftCardRow>(this, CardRowWidgetClass))
+			{
+				const bool bPicked = (Each.AffixIndex != INDEX_NONE && Each.AffixIndex == SelectedAffix)
+					|| (Each.SocketIndex != INDEX_NONE && Each.SocketIndex == SelectedSocket);
+				Row->SetCardLine(Each, Pressed, bPicked);
+				Row->OnChoiceClicked.AddDynamic(this, &UCataclysmForgeWidget::HandleCardRowClicked);
+				CardLines->AddChild(Row);
+				continue;
+			}
+		}
 		if (UCataclysmCraftLine* Line = CreateWidget<UCataclysmCraftLine>(this, LineWidgetClass))
 		{
 			Line->SetLine(Each);
@@ -466,10 +728,49 @@ void UCataclysmForgeWidget::ComposeRows()
 		}
 	}
 
+	// THE ENCHANTER'S DAMAGE-TYPE LIST IN PLACE OF ITS ROWS while it is open (the owner, 2026-12-18), as the add-an-affix
+	// list: its heading, Back, then each type the weapon can be given, the one chosen on the chosen ground.
+	if (bDamageTypeListOpen)
+	{
+		FCataclysmCraftRow Heading;
+		Heading.Label = UCataclysmForgeLayout::DamageTypeListHeading(ShownCard.Name);
+		Heading.Family = ECataclysmCraftFamily::DamageTypes;
+		Heading.bHeading = true;
+		Heading.bAvailable = false;
+		ShownRows.Add(Heading);
+		FCataclysmCraftRow Back;
+		Back.ButtonName = UCataclysmForgeLayout::DamageTypeListBackButtonName();
+		Back.Label = TEXT("Back");
+		Back.Family = ECataclysmCraftFamily::DamageTypes;
+		ShownRows.Add(Back);
+		for (const FName& Type : ShownDamageTypesOpen)
+		{
+			FCataclysmCraftRow Row;
+			Row.ButtonName = UCataclysmForgeLayout::DamageTypeChoiceButtonNameFor(Type);
+			Row.Label = Type.ToString();
+			Row.Family = ECataclysmCraftFamily::DamageTypes;
+			Row.bChosen = Type == DamageTypePicked;
+			ShownRows.Add(Row);
+		}
+	}
+
+	// A SELECTED AFFIX OR SOCKET IN PLACE OF THE TAB'S FAMILIES (the owner, 2026-12-18): only that part's actions.
+	const bool bAffixView = ShownTab == ECataclysmCraftTab::Forge && SelectedAffix != INDEX_NONE;
+	const bool bSocketView = ShownTab == ECataclysmCraftTab::Jeweler && SelectedSocket != INDEX_NONE;
+	if (bAffixView)
+	{
+		ComposeAffixViewRows();
+	}
+	else if (bSocketView)
+	{
+		ComposeSocketViewRows();
+	}
+	const bool bFamilies = !bAddAffixListOpen && !bDamageTypeListOpen && !bAffixView && !bSocketView;
+
 	// EACH FAMILY ON THE TAB: its heading, then its actions in the order the screen offered them before tabs, or the
 	// reason it offers none, greyed (the coordinating session, 2026-12-17: never an empty column).
-	for (const ECataclysmCraftFamily Family : bAddAffixListOpen ? TArray<ECataclysmCraftFamily>()
-																: UCataclysmForgeLayout::FamiliesOn(ShownTab))
+	for (const ECataclysmCraftFamily Family : bFamilies ? UCataclysmForgeLayout::FamiliesOn(ShownTab)
+														 : TArray<ECataclysmCraftFamily>())
 	{
 		FCataclysmCraftRow Heading;
 		Heading.Label = UCataclysmForgeLayout::FamilyHeading(Family);
@@ -495,13 +796,14 @@ void UCataclysmForgeWidget::ComposeRows()
 			}
 			break;
 		case ECataclysmCraftFamily::Affixes:
-			for (const FCataclysmForgeAffixAction& Action : ShownAffixActions)
-			{
-				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
-			}
+			// THE OPENING VIEW ACTS ON THE WHOLE PIECE (`7_forge_item.png`): only the add row. An affix's reroll, perfect,
+			// raise and shift are its own view's, opened by pressing it on the card (the owner, 2026-12-18).
 			for (const FCataclysmForgeAffixChangeAction& Action : ShownAffixChangeActions)
 			{
-				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+				if (!Action.bShift)
+				{
+					AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+				}
 			}
 			break;
 		case ECataclysmCraftFamily::Residue:
@@ -527,13 +829,14 @@ void UCataclysmForgeWidget::ComposeRows()
 			}
 			break;
 		case ECataclysmCraftFamily::Sockets:
-			for (const FCataclysmForgeSocketAction& Action : ShownSocketActions)
-			{
-				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
-			}
+			// THE OPENING VIEW ADDS A SOCKET ONLY; a socket's gems, its unsocket and its type are its own view's, opened
+			// by pressing it on the card (the owner, 2026-12-18; `9_jeweler_socket.png`).
 			for (const FCataclysmForgeSocketWorkAction& Action : ShownSocketWorkActions)
 			{
-				AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+				if (Action.bAdd)
+				{
+					AddRow(Family, Action.ButtonName, Action.Label, Action.ButtonName == PendingSocketAction);
+				}
 			}
 			break;
 		case ECataclysmCraftFamily::Combine:
@@ -595,6 +898,29 @@ void UCataclysmForgeWidget::ComposeRows()
 			Reason.bAvailable = false;
 			ShownRows.Add(Reason);
 		}
+		// THE HINT THAT A PART OF THE CARD CAN BE PRESSED, after the family it stands in for: the affixes' on the Forge
+		// tab (`7_forge_item.png` writes it at the foot; here it follows the residue, the last family), the sockets' on
+		// the Jeweler tab.
+		const bool bAffixHint = Family == ECataclysmCraftFamily::Residue && ShownTab == ECataclysmCraftTab::Forge
+			&& ShownCard.Lines.ContainsByPredicate([](const FCataclysmCraftLine& Line) { return Line.AffixIndex != INDEX_NONE; });
+		const bool bSocketHint = Family == ECataclysmCraftFamily::Sockets
+			&& ShownCard.Lines.ContainsByPredicate([](const FCataclysmCraftLine& Line) { return Line.SocketIndex != INDEX_NONE; });
+		if (bAffixHint || bSocketHint)
+		{
+			FCataclysmCraftRow Hint;
+			Hint.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(Reasons++);
+			Hint.Label = bAffixHint ? UCataclysmForgeLayout::SelectAffixHint() : UCataclysmForgeLayout::SelectSocketHint();
+			Hint.Family = Family;
+			Hint.bAvailable = false;
+			ShownRows.Add(Hint);
+		}
+	}
+	// THE JEWELER'S AND THE ENCHANTER'S CRAFTS ADD RESIDUE TOO, so their opening views end with the same options the
+	// Forge's Residue family holds (the coordinating session's ruling, 2026-12-18).
+	if (bFamilies && bHasChosen
+		&& (ShownTab == ECataclysmCraftTab::Jeweler || ShownTab == ECataclysmCraftTab::Enchanter))
+	{
+		AddResidueOptionRows();
 	}
 
 	// THE CONFIRM'S WORDS: the action waiting on it, by the label its row shows, and what it will charge. ON THE
@@ -635,9 +961,22 @@ void UCataclysmForgeWidget::ComposeRows()
 	{
 		ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(TEXT("Add affix"), PendingGold, PendingDays);
 	}
+	// THE DAMAGE-TYPE CHOOSER'S CONFIRM AND PREVIEW NAME THE TYPE CHOSEN, its row's words being the list's (the owner,
+	// 2026-12-18): "Infuse Death" on the confirm, "Infuse | Death" in the foot.
+	else if (PendingSocketAction == UCataclysmForgeLayout::InfuseChosenTypeButtonName() && !DamageTypePicked.IsNone())
+	{
+		Action = FString::Printf(TEXT("Infuse: %s"), *DamageTypePicked.ToString());
+		ConfirmWords = UCataclysmForgeLayout::ConfirmButtonText(TEXT("Infuse ") + DamageTypePicked.ToString(), PendingGold,
+																PendingDays);
+	}
 	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleButtonName())
 	{
 		ConfirmWords = UCataclysmForgeLayout::DismantleConfirmText(/*bWaiting*/ true);
+	}
+	// DISMANTLING BY RARITY'S CONFIRM NAMES HOW MANY PIECES GO, "Dismantle 10 pieces" (2026-12-18).
+	else if (PendingSocketAction == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		ConfirmWords = UCataclysmForgeLayout::DismantleCheckedConfirmText(ShownBatch.Num());
 	}
 	ComposePreview(Action);
 }
@@ -648,6 +987,13 @@ void UCataclysmForgeWidget::ComposePreview(const FString& Action)
 	PreviewWarning.Reset();
 	if (ShownTab == ECataclysmCraftTab::Learned)
 	{
+		return;
+	}
+	// DISMANTLING BY RARITY, WAITING ON ITS CONFIRM: each ticked rarity's pieces and the total, what they give and what
+	// they teach (2026-12-18). Before the chosen piece's lines, which it replaces until it is done or cancelled.
+	if (PendingSocketAction == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		ShownPreview = UCataclysmForgeLayout::DismantleCheckedPreviewFor(ShownBatch);
 		return;
 	}
 	// THE DISMANTLE TAB'S TWO LINES, before its press and after it (`4_dismantle.png`).
@@ -721,8 +1067,9 @@ void UCataclysmForgeWidget::BuildActionButtons()
 	{
 		const bool bAnyAction = ShownRows.ContainsByPredicate([](const FCataclysmCraftRow& Row)
 															  { return !Row.bHeading && Row.bAvailable && !Row.bListed; });
-		ActionHeader->SetVisibility(bAnyAction && !bDismantleView && !bAddAffixListOpen ? ESlateVisibility::HitTestInvisible
-																						 : ESlateVisibility::Collapsed);
+		ActionHeader->SetVisibility(bAnyAction && !bDismantleView && !bAddAffixListOpen && !bDamageTypeListOpen
+										? ESlateVisibility::HitTestInvisible
+										: ESlateVisibility::Collapsed);
 	}
 
 	// THE DISMANTLE TAB'S VIEW IN PLACE OF ITS ROWS (`4_dismantle.png`): a `WBP_CraftLine` per line, headings with the gap
@@ -916,14 +1263,19 @@ void UCataclysmForgeWidget::HandleTabClicked(FName ButtonName)
 	CancelThePendingUpgrade();
 	Message.Reset();
 	bAddAffixListOpen = false;
+	// AND A SELECTED PART AND THE DAMAGE-TYPE LIST: a tab opens on its opening view (the owner, 2026-12-18).
+	bDamageTypeListOpen = false;
+	ClearSelection();
 	ShownTab = Next;
 	RefreshDisplay();
 }
 
 void UCataclysmForgeWidget::HandleConfirmClicked()
 {
-	// THE ADD ROW'S PRESS FROM HERE DOES THE CRAFT, rather than open the list as a press of the row does (2026-12-18).
+	// THE ADD ROW'S PRESS FROM HERE DOES THE CRAFT, rather than open the list as a press of the row does (2026-12-18);
+	// AND THE DAMAGE-TYPE CHOOSER'S, the same way.
 	TGuardValue<bool> GoesThrough(bAddAffixPressGoesThrough, true);
+	TGuardValue<bool> TypeGoesThrough(bDamageTypePressGoesThrough, true);
 	// THE DISMANTLE TAB'S CONFIRM IS ALSO ITS FIRST PRESS, the view having no row to press (`4_dismantle.png`).
 	if (!IsConfirmWaiting() && IsConfirmPressable())
 	{
@@ -950,6 +1302,215 @@ void UCataclysmForgeWidget::HandleCancelClicked()
 	RefreshDisplay();
 }
 
+void UCataclysmForgeWidget::ClearSelection()
+{
+	SelectedAffix = INDEX_NONE;
+	SelectedSocket = INDEX_NONE;
+}
+
+void UCataclysmForgeWidget::HandleViewBackClicked()
+{
+	HandleActionClicked(UCataclysmForgeLayout::ViewBackButtonName());
+}
+
+void UCataclysmForgeWidget::HandleCardRowClicked(FName ButtonName)
+{
+	int32 Index = INDEX_NONE;
+	const bool bAffix = UCataclysmForgeLayout::CardAffixForButton(ButtonName, Index);
+	const bool bSocket = !bAffix && UCataclysmForgeLayout::CardSocketForButton(ButtonName, Index);
+	// ONLY THE TAB'S OWN PART: an affix on the Forge tab, a socket on the Jeweler tab.
+	if ((bAffix && ShownTab != ECataclysmCraftTab::Forge) || (bSocket && ShownTab != ECataclysmCraftTab::Jeweler)
+		|| (!bAffix && !bSocket) || !bHasChosen)
+	{
+		return;
+	}
+	// ANY OTHER PRESS CANCELS THE CRAFT WAITING (ruling h). THE PART SELECTED, PRESSED AGAIN, RETURNS TO THE OPENING VIEW.
+	CancelThePendingUpgrade();
+	Message.Reset();
+	bAddAffixListOpen = false;
+	int32& Selected = bAffix ? SelectedAffix : SelectedSocket;
+	Selected = Selected == Index ? INDEX_NONE : Index;
+	RefreshDisplay();
+}
+
+void UCataclysmForgeWidget::ComposeAffixViewRows()
+{
+	const auto Add = [this](ECataclysmCraftFamily Family, FName ButtonName, const FString& Label, bool bChosen)
+	{
+		FCataclysmCraftRow Row;
+		Row.ButtonName = ButtonName;
+		Row.Label = Label;
+		Row.Family = Family;
+		Row.bChosen = bChosen;
+		Row.Cost = RowCostFor(ButtonName);
+		ShownRows.Add(Row);
+	};
+	// THE AFFIX'S REROLL, PERFECT AND RAISE, THEN ITS SHIFT, in `8_forge_affix.png`'s words; each with the cost, refusal
+	// and greying its row had in the one list. The heading names the affix, so the rows do not.
+	const int32 Before = ShownRows.Num();
+	for (const FCataclysmForgeAffixAction& Action : ShownAffixActions)
+	{
+		if (Action.Affix == SelectedAffix)
+		{
+			Add(ECataclysmCraftFamily::Affixes, Action.ButtonName,
+				UCataclysmForgeLayout::AffixViewRowLabel(Action.Craft, SelectedRolled, bShownExalted),
+				Action.ButtonName == PendingSocketAction);
+		}
+	}
+	for (const FCataclysmForgeAffixChangeAction& Action : ShownAffixChangeActions)
+	{
+		if (Action.bShift && Action.Affix == SelectedAffix)
+		{
+			Add(ECataclysmCraftFamily::Affixes, Action.ButtonName, UCataclysmForgeLayout::ShiftViewRowLabel(),
+				Action.ButtonName == PendingSocketAction);
+		}
+	}
+	if (ShownRows.Num() == Before)
+	{
+		FCataclysmCraftRow Reason;
+		Reason.ButtonName = UCataclysmForgeLayout::UnavailableButtonNameFor(0);
+		Reason.Label = UCataclysmForgeLayout::UnavailableReasonFor(ECataclysmCraftFamily::Affixes, bHasChosen, ChosenTarget.bWorn);
+		Reason.Family = ECataclysmCraftFamily::Affixes;
+		Reason.bAvailable = false;
+		ShownRows.Add(Reason);
+	}
+	AddResidueOptionRows();
+}
+
+void UCataclysmForgeWidget::AddResidueOptionRows()
+{
+	// THE RESIDUE OPTIONS THAT APPLY TO THESE CRAFTS (`8_forge_affix.png`'s "Residue option"): the Chaos Stabilizer and
+	// the Tainted Shards, on or off as on every other tab. Not the cleanse, which is a craft on the whole piece. Both
+	// apply to every craft that adds residue: the upgrade, the affixes', the sockets' and gems', the damage types' and
+	// the enchantments' (`UCataclysmForge::OptionsOn`); not to a combine or a dismantle.
+	bool bHeaded = false;
+	for (const FCataclysmForgeOptionAction& Action : ShownOptionActions)
+	{
+		const bool bStabilizer = Action.ButtonName == UCataclysmForgeLayout::StabilizerButtonName();
+		const bool bShards = Action.ButtonName == UCataclysmForgeLayout::ShardsButtonName();
+		if (!bStabilizer && !bShards)
+		{
+			continue;
+		}
+		if (!bHeaded)
+		{
+			FCataclysmCraftRow Heading;
+			Heading.Label = UCataclysmForgeLayout::ResidueOptionHeading();
+			Heading.Family = ECataclysmCraftFamily::Residue;
+			Heading.bHeading = true;
+			Heading.bAvailable = false;
+			ShownRows.Add(Heading);
+			bHeaded = true;
+		}
+		const bool bOn = (bStabilizer && Options.bChaosStabilizer) || (bShards && Options.TaintedShards > 0);
+		FCataclysmCraftRow Row;
+		Row.ButtonName = Action.ButtonName;
+		Row.Label = Action.Label;
+		Row.Family = ECataclysmCraftFamily::Residue;
+		Row.bChosen = bOn;
+		Row.Cost = RowCostFor(Action.ButtonName);
+		ShownRows.Add(Row);
+	}
+}
+
+void UCataclysmForgeWidget::ComposeSocketViewRows()
+{
+	const auto Add = [this](FName ButtonName, const FString& Label)
+	{
+		FCataclysmCraftRow Row;
+		Row.ButtonName = ButtonName;
+		Row.Label = Label;
+		Row.Family = ECataclysmCraftFamily::Sockets;
+		Row.bChosen = ButtonName == PendingSocketAction;
+		Row.Cost = RowCostFor(ButtonName);
+		ShownRows.Add(Row);
+	};
+	const auto Line = [this](const FString& Words, bool bHeading)
+	{
+		FCataclysmCraftRow Row;
+		Row.Label = Words;
+		Row.Family = ECataclysmCraftFamily::Sockets;
+		Row.bHeading = bHeading;
+		Row.bAvailable = false;
+		ShownRows.Add(Row);
+	};
+	// `9_jeweler_socket.png`: AN EMPTY SOCKET'S GEMS THAT FIT, or A FILLED ONE'S UNSOCKET; then the socket's own type
+	// changes. Each part says why it offers nothing rather than leave a heading with nothing under it.
+	Line(bShownFilledSocket ? UCataclysmForgeLayout::SocketGemHeading() : UCataclysmForgeLayout::SocketGemsHeading(),
+		 /*bHeading*/ true);
+	int32 Before = ShownRows.Num();
+	for (const FCataclysmForgeSocketAction& Action : ShownSocketActions)
+	{
+		if (Action.Socket == SelectedSocket)
+		{
+			Add(Action.ButtonName, UCataclysmForgeLayout::SocketViewRowLabel(Action));
+		}
+	}
+	if (ShownRows.Num() == Before && !bShownFilledSocket)
+	{
+		Line(UCataclysmForgeLayout::NoGemFitsText(), /*bHeading*/ false);
+	}
+	Line(UCataclysmForgeLayout::SocketWorkHeading(), /*bHeading*/ true);
+	Before = ShownRows.Num();
+	for (const FCataclysmForgeSocketWorkAction& Action : ShownSocketWorkActions)
+	{
+		if (!Action.bAdd && Action.Socket == SelectedSocket)
+		{
+			Add(Action.ButtonName, UCataclysmForgeLayout::SocketWorkViewRowLabel(Action));
+		}
+	}
+	if (ShownRows.Num() == Before)
+	{
+		Line(UCataclysmForgeLayout::SocketKeepsItsTypeText(bShownFilledSocket), /*bHeading*/ false);
+	}
+	AddResidueOptionRows();
+}
+
+void UCataclysmForgeWidget::DrawViewHead()
+{
+	if (ViewHead)
+	{
+		ViewHead->SetVisibility(ViewTitle.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+	if (ViewTitleLabel)
+	{
+		ViewTitleLabel->SetText(FText::FromString(ViewTitle));
+	}
+	if (ViewBackButton)
+	{
+		ViewBackButton->SetVisibility(bViewBack ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	if (ViewNoteLabel)
+	{
+		ViewNoteLabel->SetText(FText::FromString(ViewNote));
+		ViewNoteLabel->SetVisibility(ViewNote.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+	}
+}
+
+FString UCataclysmForgeWidget::ViewTitleShownForTests() const
+{
+	return ViewTitleLabel ? ViewTitleLabel->GetText().ToString() : FString();
+}
+
+bool UCataclysmForgeWidget::IsViewHeadShownForTests() const
+{
+	return ViewHead != nullptr && ViewHead->GetVisibility() != ESlateVisibility::Collapsed
+		&& ViewHead->GetVisibility() != ESlateVisibility::Hidden;
+}
+
+const UCataclysmCraftCardRow* UCataclysmForgeWidget::CardRowForTests(FName ButtonName) const
+{
+	for (int32 Index = 0; CardLines != nullptr && Index < CardLines->GetChildrenCount(); ++Index)
+	{
+		const UCataclysmCraftCardRow* Row = Cast<UCataclysmCraftCardRow>(CardLines->GetChildAt(Index));
+		if (Row != nullptr && Row->GetChoiceValue() == ButtonName)
+		{
+			return Row;
+		}
+	}
+	return nullptr;
+}
+
 void UCataclysmForgeWidget::WriteLines()
 {
 	if (StonesLabel)
@@ -964,6 +1525,7 @@ void UCataclysmForgeWidget::WriteLines()
 		DetailLabel->SetText(FText::FromString(CardNote));
 		DetailLabel->SetVisibility(CardNote.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
 	}
+	DrawViewHead();
 	DrawPreview();
 	if (MessageLabel)
 	{
@@ -1040,6 +1602,11 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 			bAddAffixListOpen = false;
 			// AND THE ENCHANTER'S CHOOSER, at its first enchantment (crafting slice 4, issue #2919).
 			ChosenEnchantmentIndex = 0;
+			// AND THE DAMAGE-TYPE LIST, closed with nothing chosen, and the part selected: a piece opens on its opening
+			// view (the owner, 2026-12-18).
+			bDamageTypeListOpen = false;
+			DamageTypePicked = NAME_None;
+			ClearSelection();
 			// AND THE OPTIONS, which belong to the piece they were asked for (slice F5).
 			Options = FCataclysmForgeCraftOptions();
 		}
@@ -1051,6 +1618,91 @@ void UCataclysmForgeWidget::HandlePieceClicked(FName ButtonName)
 
 void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 {
+	// THE HEAD'S BACK RETURNS TO THE OPENING VIEW (the owner, 2026-12-18), cancelling the craft waiting as any other
+	// press does.
+	if (ButtonName == UCataclysmForgeLayout::ViewBackButtonName())
+	{
+		CancelThePendingUpgrade();
+		Message.Reset();
+		ClearSelection();
+		RefreshDisplay();
+		return;
+	}
+	// THE ENCHANTER'S DAMAGE-TYPE LIST'S ROWS (the owner, 2026-12-18), as the add-an-affix list's: Back closes it; a type
+	// closes it, names itself on the chooser row and makes the row's first press, so the foot quotes the craft.
+	if (ButtonName == UCataclysmForgeLayout::DamageTypeListBackButtonName())
+	{
+		bDamageTypeListOpen = false;
+		Message.Reset();
+		RefreshDisplay();
+		return;
+	}
+	FName ChosenType;
+	if (UCataclysmForgeLayout::DamageTypeChoiceForButton(ButtonName, ChosenType))
+	{
+		if (!bDamageTypeListOpen || !ShownDamageTypesOpen.Contains(ChosenType))
+		{
+			return;
+		}
+		CancelThePendingUpgrade();
+		Message.Reset();
+		DamageTypePicked = ChosenType;
+		bDamageTypeListOpen = false;
+		RefreshDisplay();
+		TGuardValue<bool> TypeGoesThrough(bDamageTypePressGoesThrough, true);
+		HandleActionClicked(UCataclysmForgeLayout::InfuseChosenTypeButtonName());
+		return;
+	}
+	// THE CHOOSER ROW'S OWN PRESS OPENS THE LIST, the type chosen on its ground; the confirm's press and a choice from the
+	// list go through to the craft below, which is not made with no type chosen.
+	if (ButtonName == UCataclysmForgeLayout::InfuseChosenTypeButtonName() && bHasChosen)
+	{
+		if (!bDamageTypePressGoesThrough)
+		{
+			CancelThePendingUpgrade();
+			Message.Reset();
+			bDamageTypeListOpen = ShownDamageTypeActions.ContainsByPredicate(
+				[ButtonName](const FCataclysmForgeDamageTypeAction& Each) { return Each.ButtonName == ButtonName; });
+			RefreshDisplay();
+			return;
+		}
+		if (DamageTypePicked.IsNone())
+		{
+			return;
+		}
+	}
+	// A PRESS OF ONE AFFIX'S OR ONE SOCKET'S ACTION SHOWS THAT PART'S VIEW, on its own tab, as pressing the part on the
+	// card would: a press from a test's seam, or a confirm, then reads the view the row was in.
+	{
+		FCataclysmForgeAffixAction ForAffix;
+		FCataclysmForgeAffixChangeAction ForShift;
+		FCataclysmForgeSocketAction ForSocket;
+		FCataclysmForgeSocketWorkAction ForSocketWork;
+		if (ShownTab == ECataclysmCraftTab::Forge && bHasChosen)
+		{
+			if (UCataclysmForgeLayout::AffixActionForButton(ButtonName, ShownAffixActions, ForAffix))
+			{
+				SelectedAffix = ForAffix.Affix;
+			}
+			else if (UCataclysmForgeLayout::AffixChangeActionForButton(ButtonName, ShownAffixChangeActions, ForShift)
+					 && ForShift.bShift)
+			{
+				SelectedAffix = ForShift.Affix;
+			}
+		}
+		if (ShownTab == ECataclysmCraftTab::Jeweler && bHasChosen)
+		{
+			if (UCataclysmForgeLayout::SocketActionForButton(ButtonName, ShownSocketActions, ForSocket))
+			{
+				SelectedSocket = ForSocket.Socket;
+			}
+			else if (UCataclysmForgeLayout::SocketWorkActionForButton(ButtonName, ShownSocketWorkActions, ForSocketWork)
+					 && !ForSocketWork.bAdd)
+			{
+				SelectedSocket = ForSocketWork.Socket;
+			}
+		}
+	}
 	// THE ADD-AN-AFFIX LIST'S ROWS (2026-12-18, the owner's request). Back closes it. A choosable affix closes it, names
 	// itself on the add row and makes the add row's first press, so the preview and the confirm fill as for any action.
 	// A GREYED ONE DOES NOTHING: it cannot be chosen.
@@ -1426,6 +2078,64 @@ void UCataclysmForgeWidget::HandleActionClicked(FName ButtonName)
 		{
 			Options.TaintedShards = (FMath::Max(0, Options.TaintedShards) + 1) % (FMath::Max(0, ShardsHeldNow) + 1);
 		}
+		RefreshDisplay();
+		return;
+	}
+
+	// DISMANTLING BY RARITY (2026-12-18), ASKED ON ITS FIRST PRESS, WHICH DESTROYS NOTHING, AND DONE ON THE CONFIRM: every
+	// carried piece of the rarities ticked that the single dismantle takes, by that dismantle, one by one in bag order.
+	if (ButtonName == UCataclysmForgeLayout::DismantleCheckedButtonName())
+	{
+		const bool bSecondPress = PendingSocketAction == ButtonName;
+		CancelThePendingUpgrade();
+		Message.Reset();
+		if (ShownTab != ECataclysmCraftTab::Dismantle)
+		{
+			RefreshDisplay();
+			return;
+		}
+		// THE PIECES AS THE BOXES AND THE BAG STAND NOW, and the button's refusal from them.
+		const FCataclysmForgeDismantleBatch Batch = UCataclysmForgeCraft::DismantleBatchFor(Context(), TickedRarities());
+		const FString Refusal = UCataclysmForgeLayout::DismantleCheckedRefusal(UCataclysmForgeCraft::RefusalNow(Context()),
+																			   TickedRarities(), Batch.Num());
+		if (!Refusal.IsEmpty())
+		{
+			Message = Refusal;
+			RefreshDisplay();
+			return;
+		}
+		if (!bSecondPress)
+		{
+			PendingSocketAction = ButtonName;
+			SetPendingCost(0, 0);
+			RefreshDisplay();
+			return;
+		}
+		// THE SINGLE DISMANTLE, PIECE BY PIECE; THE FIRST THAT FAILS STOPS IT, and those before it stay dismantled.
+		FCataclysmForgeDismantle Gave;
+		int32 Dismantled = 0;
+		FString Stopped;
+		for (const int32 Cell : Batch.CarriedSlots)
+		{
+			FCataclysmForgeDismantle Done;
+			FString Said;
+			if (UCataclysmForgeCraft::Dismantle(Context(), FCataclysmForgeTarget::Carried(Cell), Done, Said)
+				!= ECataclysmForgeResult::Done)
+			{
+				Stopped = Said.IsEmpty() ? FString(TEXT("a piece could not be dismantled")) : Said;
+				break;
+			}
+			++Dismantled;
+			Gave.Fragments += Done.Fragments;
+			Gave.Dust += Done.Dust;
+			Gave.RefundStones.Append(Done.RefundStones);
+			Gave.BaseStones.Append(Done.BaseStones);
+			Gave.Gems.Append(Done.Gems);
+			Gave.Teaches.Append(Done.Teaches);
+			Gave.TeachesEnchantments.Append(Done.TeachesEnchantments);
+		}
+		Message = UCataclysmForgeLayout::DismantleCheckedDoneText(Dismantled, Batch.Num(), Gave, Stopped);
+		// A CHOSEN PIECE THAT WENT IS NO LONGER LISTED, so the refresh leaves nothing chosen.
 		RefreshDisplay();
 		return;
 	}
@@ -1849,6 +2559,11 @@ TArray<FCataclysmCraftLine> UCataclysmForgeWidget::CardLinesForTests() const
 		{
 			Out.Add(Line->LineShown());
 		}
+		// AND THE PRESSABLE ONES, an affix on the Forge tab and a socket on the Jeweler tab (2026-12-18).
+		else if (const UCataclysmCraftCardRow* Row = Cast<UCataclysmCraftCardRow>(CardLines->GetChildAt(Index)))
+		{
+			Out.Add(Row->LineShown());
+		}
 	}
 	return Out;
 }
@@ -2140,6 +2855,12 @@ FCataclysmForgeRowCost UCataclysmForgeWidget::RowCostFor(FName ButtonName) const
 	FCataclysmForgeDamageTypeAction DamageTypeWork;
 	if (UCataclysmForgeLayout::DamageTypeActionForButton(ButtonName, ShownDamageTypeActions, DamageTypeWork))
 	{
+		// THE CHOOSER BEFORE A CHOICE IS QUOTED FOR THE FIRST TYPE IT LISTS: every specific infusion costs the same.
+		if (DamageTypeWork.Craft == ECataclysmForgeDamageTypeCraft::InfuseSpecific && DamageTypeWork.Type.IsNone()
+			&& !ShownDamageTypesOpen.IsEmpty())
+		{
+			DamageTypeWork.Type = ShownDamageTypesOpen[0];
+		}
 		const auto Quote = QuoteDamageTypeWork(DamageTypeWork);
 		Costed(Quote.Refusal, Quote.Plan.Material, 1, Quote.Plan.MaterialHeld, Quote.Plan.Gold + Quote.Effect.Gold,
 			   Quote.Effect.Days);

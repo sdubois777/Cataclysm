@@ -387,8 +387,9 @@ public:
 
 	/**
 	 * A mana cost a worn row states in place of everything `ManaCostFor` would otherwise work out, or below nought for
-	 * none, which is every ability but one. `UCataclysmProjectileSkill` answers for a held rack (DEM-AXE-U-5, accepted
+	 * none, which is every ability but two. `UCataclysmProjectileSkill` answers for a held rack (DEM-AXE-U-5, accepted
 	 * 2026-12-13): the price of one axe, which the commit charges for the first and each later throw charges for its own.
+	 * `UCataclysmSelfBuffSkill` answers nought for a buff held as an aura (DEM-GAX-P-5, 2026-12-19).
 	 * Asked by `ManaCostFor` after a free next use, so a free use still pays nothing, and before every share and
 	 * doubling, so the price the row states is the price paid.
 	 */
@@ -422,6 +423,13 @@ public:
 	 * under the owner's choice "Reserve, don't drain". `UCataclysmAuraSkill` holds it; the skill bar shows it.
 	 */
 	float ManaReservationFor(const UAbilitySystemComponent* AbilitySystem) const;
+
+	/**
+	 * Whether a worn row makes this skill an aura its holder turns on and off, so `ManaReservationFor` prices it at the
+	 * Aura slot's figure whatever slot it was designed for. False for every ability but one: `UCataclysmSelfBuffSkill`
+	 * answers for Burning Wrath's skill enchantment (DEM-GAX-P-5, 2026-12-19).
+	 */
+	virtual bool ReservesAsAnAura(const UAbilitySystemComponent* AbilitySystem) const { return false; }
 
 	/** Whether this character holds at least `Cost` Fervour. */
 	static bool FervourCovers(const UAbilitySystemComponent* AbilitySystem, float Cost);
@@ -557,13 +565,6 @@ public:
 						   const FGameplayAttribute& Pool, float Cost);
 
 	/**
-	 * Cast from Ward's flag, the Ritualist's 50 point option 3. Issue #1515: "A
-	 * skill may be paid for with Energy Shield when your mana is not enough."
-	 * Above zero means the option is held.
-	 */
-	static const TCHAR* CostPaidFromEnergyShieldStat;
-
-	/**
 	 * Above zero, a skill's mana cost is paid from HEALTH, the same number out
 	 * of a different pool, and NOTHING ELSE CHANGES: the mana pool keeps its
 	 * maximum and what it holds. Issue #2228, ruled 2026-10-06. "While below
@@ -620,19 +621,16 @@ public:
 	 * The pool that pays `Cost` for this character now, or an invalid attribute
 	 * if none can. Issue #1515.
 	 *
-	 * `CostPool` FIRST, AS IT ALWAYS WAS. Then, when that pool is mana and cannot
-	 * cover the cost, the ENERGY SHIELD if Cast from Ward is held and the shield
-	 * can cover it. JUDGEMENT: the whole cost from one pool, the mana left
-	 * untouched, since the sentence says the skill is "paid for with Energy
-	 * Shield". A character whose mana became health (Water to Blood) never
-	 * reaches the shield: "when your mana is not enough" asks about mana.
+	 * `CostPool` FIRST, AS IT ALWAYS WAS. Then, when that pool is mana, mana and
+	 * the energy shield together when the shield protects mana (D1-5). Cast from
+	 * Ward, which paid a cost the mana could not cover from the shield alone, was
+	 * removed with the owner's Ritualist tree edit of 2026-12-20.
 	 *
 	 * ONE ANSWER FOR EVERY PAYER, as `CostPool` is: the cast's check and payment
 	 * and the skill bar all ask this.
 	 *
 	 * AND THEN HEALTH, AT A PRICE, when `CostPaidFromHealthWhenShortStat` is held
-	 * and health can cover that price. After the shield, a judgement: a shield
-	 * is not life. Health must stay above what is taken, as for every cost paid
+	 * and health can cover that price. Health must stay above what is taken, as for every cost paid
 	 * from health.
 	 *
 	 * @param OutAmount  what the pool answered is to be charged: `Cost`, or for
@@ -647,7 +645,7 @@ public:
 	 * skill's cost; above zero means the option is held. Ruled 2026-10-06:
 	 * "Skills can spend HP instead of mana at a 3:1 ratio" is 3, three health for
 	 * one mana, and "can spend" is an option the skill takes ONLY WHEN MANA IS
-	 * SHORT, as `CostPaidFromEnergyShieldStat` is. The cost is the one this
+	 * SHORT. The cost is the one this
 	 * character pays, after its mana cost reductions.
 	 *
 	 * THE SECOND OF TWO READINGS OF "PAID FROM HEALTH". `CostPaidFromHealthStat`

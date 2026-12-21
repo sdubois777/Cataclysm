@@ -4,8 +4,8 @@
     {
       "asset": "DT_Affixes",
       "csv": "Affixes.csv",
-      "rows": 90,
-      "csv_sha256": "1993979f7c7f2df60272ecba66223eebbf8196535c1e12888264d9c5b0feb6e4"
+      "rows": 102,
+      "csv_sha256": "16c4864cc726a878c503c5988f8d3ba2df05599034a84b83630a0758afcde79a"
     },
     {
       "asset": "DT_AffixTiers",
@@ -82,8 +82,8 @@
     {
       "asset": "DT_EnchantmentEffects",
       "csv": "EnchantmentEffects.csv",
-      "rows": 935,
-      "csv_sha256": "8b94a19c406333ddca2097ad727403b565bb5a8e92538815e42f9115d2f06059"
+      "rows": 995,
+      "csv_sha256": "6c9a8d07343efda0dae43fabb34bf81292109f87a6373c142c4bd274871f9952"
     },
     {
       "asset": "DT_EnchantmentsNegative",
@@ -94,8 +94,8 @@
     {
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
-      "rows": 540,
-      "csv_sha256": "8434fc2b193b4505b6f5ae6b1b327f8a50bd9b3e006943fee658e6422177ea35"
+      "rows": 596,
+      "csv_sha256": "2e2c367892e674133805dd9c4401f1efd62fa281b1ebcf179ce8726696bbcb41"
     },
     {
       "asset": "DT_EnemyArchetypes",
@@ -154,8 +154,8 @@
     {
       "asset": "DT_MinionTypes",
       "csv": "MinionTypes.csv",
-      "rows": 16,
-      "csv_sha256": "3ade3cdec1214324cf24b8ff3cde9eb6cabe8c15dce114de56e7cad496c20634"
+      "rows": 17,
+      "csv_sha256": "f86065bc2a131c6b8e083eb7cfc6f445236829ccb429752e7e1c843ace622b33"
     },
     {
       "asset": "DT_MaterialTiers",
@@ -173,19 +173,19 @@
       "asset": "DT_PassiveEdges",
       "csv": "PassiveEdges.csv",
       "rows": 621,
-      "csv_sha256": "cc8732e0335192c79c1d76147ccd3e57debaafdf6ae78611eb19aa3ab56e947a"
+      "csv_sha256": "d6f118d101d6cb87e8830f77d25e9a5e22299da5f9de96714de1292611daa403"
     },
     {
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
-      "rows": 1231,
-      "csv_sha256": "cc67019a9c277cb0a7e97289e2833bce4e5bbe20833b8a1a90224e5b784aa668"
+      "rows": 1155,
+      "csv_sha256": "e9c7942334d71be4540e44bfe995b87e0e4195f622d008f9476d1fb07fd67371"
     },
     {
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
       "rows": 661,
-      "csv_sha256": "dcc0fee164688392b78e35ba86573d3c7dd90d0b5f2981d2bd4eac77a47dc90d"
+      "csv_sha256": "cab24b477c7fd5d1d678fddf60f3e90b0ae09450f7524d94cd418ed6023201b0"
     },
     {
       "asset": "DT_SkillSlots",
@@ -209,7 +209,7 @@
       "asset": "DT_WeaponSkills",
       "csv": "WeaponSkills.csv",
       "rows": 408,
-      "csv_sha256": "3cddc024546c7b5ea5cd03b072fb4f67634ec0ea0d5ca3f48ef282939970ad4a"
+      "csv_sha256": "82cdc16a86e57f67dab0c17db749ef5e6a747b6ed41794b7b1a25740bbdfbd83"
     }
   ]
 }

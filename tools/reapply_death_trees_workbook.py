@@ -82,10 +82,13 @@ OPTIONAL_EFFECT_COLUMNS = (
     ("Ailment", "ailment"), ("Damage Share", "damage_share"),
     ("Per Point From", "per_point_from"),
     # AND THE DEATH TREES' SLICE C6b3'S CHANCE (2026-11-25), ruled for Tear Loose.
-    ("Chance Percent", "chance_percent"))
+    ("Chance Percent", "chance_percent"),
+    # AND THE STAT WHOSE SECONDS LENGTHEN A ROW'S OWN STACKS: the Soul Collector tree's slice 5 (2026-12-20), ruled B
+    # for Unbroken Chain. `tools/generate_datatables.py` reads it in `_stack_seconds_from`.
+    ("Stack Seconds From", "stack_seconds_from"))
 
 #: Of those, the ones that hold words rather than numbers.
-TEXT_FIELDS = frozenset({"action", "event", "fraction_of", "cond2", "ailment"})
+TEXT_FIELDS = frozenset({"action", "event", "fraction_of", "cond2", "ailment", "stack_seconds_from"})
 
 CLASS_COLUMNS = ("Class", "Stat", "Base", "Per Level")
 
@@ -131,6 +134,7 @@ class Row:
     damage_share: float | None = None
     per_point_from: int | None = None
     chance_percent: float | None = None
+    stack_seconds_from: str | None = None
 
     def key(self) -> tuple:
         def num(v):
@@ -980,6 +984,388 @@ NODES = tuple(
     if node.option == 0 and node.key in _REWORKED else node
     for node in NODES)
 
+#: THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, 2026-12-19, slice 2: the nodes whose numbers change on rows that exist.
+#: The owner's sentences are in `docs/Soul_Collector_Class_Tree_Final.json`; the owner's answers 4 and 8 give Soul
+#: Fuel's and Life Siphon's (Soul Fuel's rows are `tools/reapply_death_finish_soul_collector_workbook.py`'s). WITH THE
+#: OWNER'S RULE OF 2026-12-20 that no node may need several points before it gives anything: every "for every N
+#: points" ladder of `min_points` rows becomes one row a point with the same total at full points, which is why Kill
+#: Chain and Sapping Cold are here although the owner's file did not change their numbers (their sentences say it a
+#: point now). Each node's `before` is the rows it holds on `development` 30ae9c053, so a workbook holding them is
+#: rewritten in place and one holding anything else is still refused. `docs/DECISIONS.md` has the record.
+SOUL_COLLECTOR_TREE_EDIT: tuple[Node, ...] = (
+    # Ossuary: "+5 maximum Fervour per point", a flat amount where it was 2% increased.
+    Node(SC + "basic_a_stem0", "Ossuary", (R("class_resource", "flat", 5),),
+         before=((R("class_resource", "increased", 2),),)),
+    # Claimed: "+1% more damage per point for 4 seconds after you kill an enemy", more where it was increased.
+    Node(SC + "basic_spine_007", "Claimed", damage("more", 1, cond="seconds_after_kill", cond_value=4),
+         before=(damage("increased", 1, cond="seconds_after_kill", cond_value=4),)),
+    # Kill Chain: +0.5% increased damage a point for each kill in the chain, where it was 1% for every 2 points.
+    Node(SC + "basic_b_a0", "Kill Chain",
+         damage("increased", 0.5, scale=OWN, step=1, cap=10, event="kill", stack_seconds=2),
+         before=(tuple(row for points in (2, 4, 6, 8)
+                       for row in damage("increased", 1, scale=OWN, step=1, cap=10, event="kill",
+                                         stack_seconds=2, min_points=points)),)),
+    # Sapping Cold: the slow 1.5% a point, and the damage and movement speed for each enemy 0.5% a point, where each
+    # was its figure for every 2 points. Its 1% reduced damage a point was a point already.
+    Node(SC + "basic_c_stem1", "Sapping Cold",
+         (R("siphon_enemies_deal_less_percent", "flat", 1), R("siphon_enemy_slow_percent", "flat", 1.5))
+         + damage("increased", 0.5, scale=SIPHONED, step=1, cap=10)
+         + (R("movement_speed", "increased", 0.5, scale=SIPHONED, step=1, cap=10),),
+         before=((R("siphon_enemies_deal_less_percent", "flat", 1),)
+                 + tuple(row for points in (2, 4, 6)
+                         for row in (R("siphon_enemy_slow_percent", "flat", 3, min_points=points),)
+                         + damage("increased", 1, scale=SIPHONED, step=1, cap=10, min_points=points)
+                         + (R("movement_speed", "increased", 1, scale=SIPHONED, step=1, cap=10,
+                              min_points=points),)),)),
+    # Pall of Souls: "+10% increased area of your Siphon per point for every 20 Fervour you hold", where it was 1%.
+    Node(SC + "basic_c_stem2", "Pall of Souls",
+         (R("siphon_radius_metres", "increased", 10, scale=HELD, step=20),),
+         before=((R("siphon_radius_metres", "increased", 1, scale=HELD, step=20),),)),
+    # Life Siphon, the owner's answer 8: 0.1% of maximum health a point each second for each enemy in the Siphon, up
+    # to 5, the same 1% at 10 points where it was nothing below 10.
+    Node(SC + "basic_c_a0", "Life Siphon",
+         (R("siphon_life_percent", "flat", 0.1, scale=SIPHONED, step=1, cap=5),),
+         before=((R("siphon_life_percent", "flat", 1, scale=SIPHONED, step=1, cap=5, min_points=10),),)),
+    # Stolen Strength: "+0.1% increased Damage Reduction per point for each enemy in your Siphon, up to 10 enemies".
+    Node(SC + "basic_c_b1", "Stolen Strength",
+         (R("damage_reduction", "increased", 0.1, scale=SIPHONED, step=1, cap=10),),
+         before=(tuple(R("damage_reduction", "increased", 1, scale=SIPHONED, step=1, cap=10, min_points=points)
+                       for points in (4, 8)),)),
+    # Lingering Pull: "0.5 seconds per point", where it was 1 second for every 4 points.
+    Node(SC + "basic_c_c0", "Lingering Pull", (R("siphon_linger_seconds", "flat", 0.5),),
+         before=(tuple(R("siphon_linger_seconds", "flat", 1, min_points=points) for points in (4, 8)),)),
+    # Hungering Siphon: "1% of your weapon damage each second for every 5 Fervour you hold", where it was 0.5%.
+    Node(SC + "keystone_c_kA", "Hungering Siphon",
+         (R("siphon_drain_weapon_percent", "flat", 1, scale=HELD, step=5),),
+         before=((R("siphon_drain_weapon_percent", "flat", 0.5, scale=HELD, step=5),),)),
+    # Cinders Kept: "5% per point of the Fervour you spend returns to you 4 seconds later", where it was 3%.
+    Node(SC + "basic_d_c1", "Cinders Kept", (R("fervour_spent_returned_percent", "flat", 5),),
+         before=((R("fervour_spent_returned_percent", "flat", 3),),)),
+)
+
+_EDITED = {node.key: node for node in SOUL_COLLECTOR_TREE_EDIT}
+NODES = tuple(
+    Node(node.key, _EDITED[node.key].label, _EDITED[node.key].rows, node.option,
+         before=_EDITED[node.key].before + node.before)
+    if node.option == 0 and node.key in _EDITED else node
+    for node in NODES)
+
+#: THE OWNER'S EDIT OF THE SHADOW TREE, 2026-12-20, slice S2: the ten nodes whose numbers change on rows that exist, by
+#: mechanisms that exist. Slow Exhale and What Doesn't Kill You need C++ and are slice S3 (ruled 2026-12-20). The sentences are in `docs/Shadow_Class_Tree_Final.json`, from the owner's edit as
+#: the coordinating session corrected it (`.claude/windows/shadow_owner_answers_2026-12-20.md`), with Deep Venom at
+#: 10 points (the owner's answer) and Perfect Hunter's sentence as the coordinating session reworded it under its
+#: ruling J1 (a): each stack lapses alone, with no cap. Every "for every N points" ladder becomes one row a point, by
+#: the owner's rule of 2026-12-20. Each node's `before` is the rows it holds on `development` 6222662be, so a workbook
+#: holding them is rewritten in place and one holding anything else is refused. `docs/DECISIONS.md` has the record.
+SHADOW_TREE_EDIT: tuple[Node, ...] = (
+    # Deep Venom: "Your hits have a 10% chance per point to apply Poison", where it was +2% increased Poison damage.
+    Node(SH + "basic_a_a0", "Deep Venom",
+         (A("apply_status", 10, event="hit_dealt", trigger_cooldown=0, ailment="Poison"),),
+         before=((R("dot_damage", "increased", 2, tags="Keyword.DoT.Poison"),),)),
+    # Festering: +5% a point for each second poisoned, up to 10, where it was 1% for every 2 points.
+    Node(SH + "basic_a_a1", "Festering",
+         (R("dot_damage", "increased", 5, tags="Keyword.DoT.Poison", scale="seconds_poisoned_by_you", step=1,
+            cap=10),),
+         before=(tuple(R("dot_damage", "increased", 1, tags="Keyword.DoT.Poison", scale="seconds_poisoned_by_you",
+                         step=1, min_points=points, cap=10) for points in (2, 4, 6, 8, 10)),)),
+    # Venomed Prey: +5% a point, where it was 2%.
+    Node(SH + "basic_a_a2", "Venomed Prey", damage("increased", 5, cond="target_carries_your_poison"),
+         before=(damage("increased", 2, cond="target_carries_your_poison"),)),
+    # Bide: a 10% chance a point, where it was 3%.
+    Node(SH + "basic_a_c1", "Bide",
+         (A("apply_status", 10, cond="target_is_boss", event="hit_dealt", trigger_cooldown=0, ailment="Poison"),),
+         before=((A("apply_status", 3, cond="target_is_boss", event="hit_dealt", trigger_cooldown=0,
+                    ailment="Poison"),),)),
+    # Clean Kill: 0.5% of maximum health a point, where it was 1% for every 2 points.
+    Node(SH + "basic_b_a1", "Clean Kill", (R("health_restored_on_critical_kill", "flat", 0.5),),
+         before=(tuple(R("health_restored_on_critical_kill", "flat", 1, min_points=points)
+                       for points in (2, 4, 6, 8)),)),
+    # Wearing Cut: +0.5% a point for each hit in a row, up to 10, where it was 1% for every 2 points.
+    Node(SH + "basic_b_b1", "Wearing Cut", damage("increased", 0.5, scale=HITS, step=1, cap=10, event="hit_dealt"),
+         before=(tuple(row for points in (2, 4, 6, 8)
+                       for row in damage("increased", 1, scale=HITS, step=1, min_points=points, cap=10,
+                                         event="hit_dealt")),)),
+    # Find the Rhythm: 0.25 seconds a point, where it was 1 second for every 4 points.
+    Node(SH + "basic_b_c0", "Find the Rhythm",
+         (A("cooldown_reduce_movement", 0.25, cond="target_is_boss", event="critical_strike"),),
+         before=(tuple(A("cooldown_reduce_movement", 1, cond="target_is_boss", min_points=points,
+                         event="critical_strike") for points in (4, 8)),)),
+    # Through and Through: 0.5 Fervour a point, where it was 1 for every 2 points.
+    Node(SH + "basic_c_b1", "Through and Through", (R("fervour_per_enemy_hit", "flat", 0.5, tags="Slot.Movement"),),
+         before=(tuple(R("fervour_per_enemy_hit", "flat", 1, tags="Slot.Movement", min_points=points)
+                       for points in (2, 4, 6, 8)),)),
+    # Untouched: +1% Evasion chance a point for every full 20 Fervour held, where it was 1% for every 2 points.
+    Node(SH + "basic_d_c0", "Untouched", (R("evasion", "flat", 1, scale=HELD, step=20),),
+         before=(tuple(R("evasion", "flat", 1, scale=HELD, step=20, min_points=points) for points in (2, 4, 6)),)),
+    # Perfect Hunter, which was Hunting Ground: "Your hits cannot be evaded. Each enemy you kill gives you +5% increased
+    # Evasion chance for 4 seconds." The stat behind the enchantment "Your hits cannot be evaded", and an own stack on
+    # each kill with NO CAP, whose stacks therefore lapse alone (`CataclysmItem.cpp`, traps ruling M4 (a)), as ruled
+    # (J1 (a)). The 60% evasion cap still applies.
+    Node(SH + "keystone_spine_002", "Perfect Hunter",
+         (R("hit_evasion_suppressed", "flat", 1),
+          R("evasion", "increased", 5, scale=OWN, step=1, event="kill", stack_seconds=4)),
+         before=((R(DECAY, "removed", 1, cond="no_enemy_in_reach", reach=20),),)),
+)
+
+_EDITED = {node.key: node for node in SHADOW_TREE_EDIT}
+NODES = tuple(
+    Node(node.key, _EDITED[node.key].label, _EDITED[node.key].rows, node.option,
+         before=_EDITED[node.key].before + node.before)
+    if node.option == 0 and node.key in _EDITED else node
+    for node in NODES)
+
+#: THE SOUL COLLECTOR TREE'S SLICE 3 (2026-12-20): THE STRICT FERVOUR CONDITION AND THE SECOND VOW. Three capstone
+#: options take the owner's file of 2026-12-19, with the names the owner approved ("Second Wind -> Death's Focus; Death's
+#: Focus -> Unspent"). Each holds its rows on development `3ee949a78` as `before`, so a workbook holding them is
+#: rewritten in place and anything else is refused.
+#:
+#: - The Second Vow's option 1, DEATH'S FOCUS (was Second Wind's full-bar refills): "While above 100 Fervour, you have
+#:   100% crit chance and +200% crit multiplier". `class_resource_points_above` is strictly above, as the owner ruled.
+#:   `crit_multiplier` flat 1 is "+1% critical strike multiplier" (Thrill of the Hunt's row), so +200% is 200.
+#: - The Second Vow's option 3, UNSPENT (was Death's Focus's +1% crit chance per 20 Fervour held): "When you spend
+#:   Fervour there is a 15% chance to regain the full amount", read by `NoteFervourSpent`.
+#: - The Final Vow's option 1, WEARER OF THE DEAD: its five worn rows unchanged, and the gate "While above 100 Fervour",
+#:   read by `HoldsTheFervourToWearModifiers` at the kill.
+SOUL_COLLECTOR_SECOND_VOW: tuple[Node, ...] = (
+    Node(SC + "capstone_50", "Death's Focus",
+         (R("crit_chance", "flat", 100, cond="class_resource_points_above", cond_value=100),
+          R("crit_multiplier", "flat", 200, cond="class_resource_points_above", cond_value=100)),
+         option=1,
+         before=((A("health", 100, event="resource_full", fraction_of="maximum", trigger_cooldown=60),
+                  A("mana", 100, event="resource_full", fraction_of="maximum", trigger_cooldown=60)),)),
+    Node(SC + "capstone_50", "Unspent",
+         (R("fervour_spent_regained_chance_percent", "flat", 15),),
+         option=3,
+         before=((R("crit_chance", "flat", 1, scale=HELD, step=20),),)),
+    Node(SC + "capstone_200", "Wearer of the Dead",
+         (R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
+          R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
+          R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
+          R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+          R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5),
+          R("wear_modifiers_above_fervour_points", "flat", 100)),
+         option=1,
+         before=((R("max_health", "more", 50, cond="wearing_enemy_modifier", cond_value=1),
+                  R("crit_chance", "flat", 100, cond="wearing_enemy_modifier", cond_value=2),
+                  R("life_leech", "flat", 10, cond="wearing_enemy_modifier", cond_value=3),
+                  R("crowd_control_resistance", "flat", 100, cond="wearing_enemy_modifier", cond_value=4),
+                  R("relentless_regeneration_held", "flat", 1, cond="wearing_enemy_modifier", cond_value=5)),)),
+)
+
+#: FOLDED BY NODE AND OPTION, since these are capstone options and the folds above replace option 0 only.
+_SECOND_VOW = {(node.key, node.option): node for node in SOUL_COLLECTOR_SECOND_VOW}
+NODES = tuple(
+    Node(node.key, _SECOND_VOW[(node.key, node.option)].label, _SECOND_VOW[(node.key, node.option)].rows,
+         node.option, before=_SECOND_VOW[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SECOND_VOW else node
+    for node in NODES)
+
+#: THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): THE THRESHOLDS AND THE KILLS. Three nodes take the owner's file of
+#: 2026-12-19; each needed C++, built in the slice's code commit, and holds its rows on development `f4dd97c15` as
+#: `before`, so a workbook holding them is rewritten in place and anything else is refused.
+#:
+#: - GENEROUS COUNT: "You require 10% less Fervour per point to reach each of your Fervour related thresholds." A share
+#:   of each threshold's figure, read by `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`, where it was
+#:   one Fervour sooner a point.
+#: - TOLLING COUNT: "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest
+#:   enemy for 30% of your weapon damage. This happens for each unique threshold." Sent by
+#:   `SendFervourThresholdSpirits`, where it was a 100% blast within 5 metres on rising to a threshold.
+#: - LAST BREATH: "Each kill restores 0.5% of your current health per point", paid by
+#:   `UCataclysmFervour::RestoreHealthOnKillAtNoCost`, where it was 1% of maximum health for every 2 points.
+SOUL_COLLECTOR_THRESHOLDS_AND_KILLS: tuple[Node, ...] = (
+    Node(SC + "basic_a_c0", "Generous Count", (R("fervour_threshold_reduction_percent", "flat", 10),),
+         before=((R("fervour_threshold_reduction", "flat", 1),),)),
+    Node(SC + "keystone_a_kC", "Tolling Count", (R("fervour_threshold_spirit_weapon_percent", "flat", 30),),
+         before=((A("smite_nearby", 100, event="fervour_threshold_reached"),),)),
+    Node(SC + "basic_spine_002", "Last Breath", (R("health_restored_on_kill_of_current_percent", "flat", 0.5),),
+         before=(tuple(R("health_restored_on_kill_at_no_cost", "flat", 1, min_points=points) for points in (2, 4, 6)),)),
+)
+
+_THRESHOLDS_AND_KILLS = {node.key: node for node in SOUL_COLLECTOR_THRESHOLDS_AND_KILLS}
+NODES = tuple(
+    Node(node.key, _THRESHOLDS_AND_KILLS[node.key].label, _THRESHOLDS_AND_KILLS[node.key].rows, node.option,
+         before=_THRESHOLDS_AND_KILLS[node.key].before + node.before)
+    if node.option == 0 and node.key in _THRESHOLDS_AND_KILLS else node
+    for node in NODES)
+
+#: THE SOUL COLLECTOR TREE'S SLICE 7 (2026-12-20): THE FINAL VOW'S SOUL BARRAGE, its third option. The owner's answer
+#: 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent". Each paid
+#: use of a projectile skill spends half the Fervour in the pool, read by `UCataclysmSkillTemplate::SpendSoulBarrage`,
+#: and adds one projectile for every whole 10 spent, in `UCataclysmProjectileSkill::ExtraProjectilesWithRows`. It was
+#: one projectile for every 10 Fervour held, which spent nothing. The old row is held as `before`, so a workbook holding
+#: it is rewritten in place and anything else is refused.
+SOUL_COLLECTOR_SOUL_BARRAGE: tuple[Node, ...] = (
+    Node(SC + "capstone_200", "Soul Barrage", (R("projectile_skill_fervour_spend_percent", "flat", 50),), option=3,
+         before=((R("projectile_count", "flat", 1, scale=HELD, step=10),),)),
+)
+
+#: FOLDED BY NODE AND OPTION, as the Second Vow's are: a capstone's options share one key.
+_SOUL_BARRAGE = {(node.key, node.option): node for node in SOUL_COLLECTOR_SOUL_BARRAGE}
+NODES = tuple(
+    Node(node.key, _SOUL_BARRAGE[(node.key, node.option)].label, _SOUL_BARRAGE[(node.key, node.option)].rows,
+         node.option, before=_SOUL_BARRAGE[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SOUL_BARRAGE else node
+    for node in NODES)
+
+#: THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): THE FIRST VOW'S FULL LANTERN AND REAP AGAIN, AND UNBROKEN CHAIN.
+#:
+#: - FULL LANTERN (was Soul Tide, option 1): "+10 to all attributes when at maximum Fervour. Fervour reserved counts as
+#:   Fervour held." The attributes are added in `UCataclysmPlayerClassStats::ApplyTo` while the bar is full, the line
+#:   rebuilt as the bar fills and empties; the reserve's share is the Chained Souls stat, at 100, capped at 100%.
+#: - REAP AGAIN (was Swift Reaper, option 3): "When you use an Ultimate, spend 50 Fervour, if able, to reset the
+#:   cooldown." `UCataclysmSkillTemplate::SpendReapAgain`, after the Ultimate's own cost (owner answer 6).
+#: - UNBROKEN CHAIN: "Kills in a chain may be 0.25 seconds further apart per point" (ruling C1), one row a point.
+#: - THE FOUR CHAIN NODES' KILL-STACK ROWS are marked `kill_chain_seconds` in Stack Seconds From, ruled B: Unbroken
+#:   Chain lengthens those stacks and no other. Trophy of the Strong's stack, lengthened before this slice although its
+#:   sentence says nothing about a chain, is not marked and is no longer lengthened.
+#:
+#: Each holds its rows on development `fe0f7a709` as `before`, so a workbook holding them is rewritten in place and
+#: anything else is refused.
+def _chain_marked(rows: tuple) -> tuple:
+    return tuple(dataclasses.replace(row, stack_seconds_from="kill_chain_seconds") for row in rows)
+
+
+_CHAIN_ROWS = {node.key: node.rows for node in NODES
+               if node.option == 0 and node.key in {SC + "basic_b_a0", SC + "basic_b_c0", SC + "basic_b_c1",
+                                                     SC + "keystone_b_kC"}}
+_CHAIN_LABELS = {SC + "basic_b_a0": "Kill Chain", SC + "basic_b_c0": "Gathering Pace",
+                 SC + "basic_b_c1": "Borrowed Time", SC + "keystone_b_kC": "Reaper's Rhythm"}
+
+SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN: tuple[Node, ...] = (
+    Node(SC + "capstone_25", "Full Lantern",
+         (R("attributes_at_full_fervour", "flat", 10), R("reserved_fervour_counts_as_held_percent", "flat", 100)),
+         option=1, before=((R("fervour_per_kill", "flat", 1, cond="kill_chain_within_seconds", cond_value=2),),)),
+    Node(SC + "capstone_25", "Reap Again", (R("ultimate_cooldown_reset_fervour_cost", "flat", 50),), option=3,
+         before=((R("movement_speed", "increased", 2, scale=HELD, step=10),),)),
+    Node(SC + "basic_b_a1", "Unbroken Chain", (R("kill_chain_seconds", "flat", 0.25),),
+         before=(tuple(R("kill_chain_seconds", "flat", 1, min_points=points) for points in (4, 8)),)),
+) + tuple(Node(key, _CHAIN_LABELS[key], _chain_marked(rows), before=(rows,)) for key, rows in _CHAIN_ROWS.items())
+
+#: THE SOUL COLLECTOR TREE'S SLICE 8 (2026-12-20): THE THIRD VOW'S PHYLACTERY AND SPENT SOULS RISE.
+#:
+#: - PHYLACTERY, option 1: "While at maximum Fervour, if you would be killed you are immediately revived 6 meters in a
+#:   random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the
+#:   dungeon." Once per dungeon (owner answer 5), decided by the dungeon game mode from
+#:   `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`. It was a lethal save spending all Fervour, once every 60
+#:   seconds, whose code is deleted.
+#: - SPENT SOULS RISE (was Soul Haste), option 3: "Every 10 Fervour you spend creates a Risen minion." A husk for each
+#:   whole 10 of a spend, reserving 3 Fervour and lasting 8 seconds (owner answer 3), raised in `NoteFervourSpent`.
+#:   It was 3% increased attack speed for every 10 Fervour held.
+#:
+#: Each holds its row on development `fe0f7a709` as `before`.
+SOUL_COLLECTOR_THIRD_VOW: tuple[Node, ...] = (
+    Node(SC + "capstone_100", "Phylactery", (R("revive_at_full_fervour_maximums_less_percent", "flat", 50),), option=1,
+         before=((R("fervour_lethal_save_every_seconds", "flat", 60),),)),
+    Node(SC + "capstone_100", "Spent Souls Rise", (R("husks_per_ten_fervour_spent", "flat", 1),), option=3,
+         before=((R("attack_speed", "increased", 3, scale=HELD, step=10),),)),
+)
+
+#: FOLDED BY NODE AND OPTION: two of slice 5's and both of slice 8's are capstone options sharing one key.
+_SLICES_5_AND_8 = {(node.key, node.option): node
+                   for node in SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN + SOUL_COLLECTOR_THIRD_VOW}
+NODES = tuple(
+    Node(node.key, _SLICES_5_AND_8[(node.key, node.option)].label, _SLICES_5_AND_8[(node.key, node.option)].rows,
+         node.option, before=_SLICES_5_AND_8[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SLICES_5_AND_8 else node
+    for node in NODES)
+
+#: THE SHADOW TREE'S CAPSTONES MADE OF DATA, slice S4 (2026-12-20): two capstone options take the owner's capstone file
+#: of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`), as the coordinating session ruled (J1 (a), J2 (a),
+#: J3 (a), J4) and worded with the tree's own stat names. Each holds its row on development `f4dd97c15` as `before`, so a
+#: workbook holding it is rewritten in place and anything else is refused.
+#:
+#: - The First Cut's option 3, QUICKENING: "+100% increased damage over time frequency." (owner: "+100% increased dot
+#:   tick rate"). `dot_frequency` increased 100, unscoped, so it reaches every damage over time the character applies
+#:   (J3 (a)). Frequency shortens the gap between ticks and leaves each tick and the duration alone, so it DOUBLES each
+#:   one's total (J2 (a)); Arterial's row is the same stat, scoped to Bleed.
+#: - The Third Cut's option 2, CHAIN EXECUTION: "Each kill gives you +10% increased Critical Strike Multiplier for 4
+#:   seconds." (owner: "Each kill adds 10% crit multiplier for 4 seconds."). An own stack on `kill`, 4 seconds, NO CAP,
+#:   so each stack lapses alone (J1 (a), as Perfect Hunter's). "increased", as the Shadow's other critical strike
+#:   multiplier rows are (J4). It was the `next_hit_critical` charge on `kill`; two other Shadow nodes still use that
+#:   charge, on `resource_full` and on `dodge`.
+SHADOW_CAPSTONE_DATA: tuple[Node, ...] = (
+    Node(SH + "capstone_25", "Quickening", (R("dot_frequency", "increased", 100),), option=3,
+         before=((R("movement_speed", "increased", 3, scale=HELD, step=10),),)),
+    Node(SH + "capstone_100", "Chain Execution",
+         (R("crit_multiplier", "increased", 10, scale=OWN, step=1, event="kill", stack_seconds=4),), option=2,
+         before=((A("next_hit_critical", 2, event="kill"),),)),
+)
+
+#: FOLDED BY NODE AND OPTION, as the Second Vow's are.
+_CAPSTONE_DATA = {(node.key, node.option): node for node in SHADOW_CAPSTONE_DATA}
+NODES = tuple(
+    Node(node.key, _CAPSTONE_DATA[(node.key, node.option)].label, _CAPSTONE_DATA[(node.key, node.option)].rows,
+         node.option, before=_CAPSTONE_DATA[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _CAPSTONE_DATA else node
+    for node in NODES)
+
+#: THE SHADOW TREE'S SLICE S3 (2026-12-20): THE OWNER'S EDIT OF THE SHADOW TREE THAT NEEDED C++, part of the combined
+#: Shadow branch (S3, S5 and S6) the coordinating session ordered that day. Each holds its rows on development
+#: `fe0f7a709` as `before`, so a workbook holding them is rewritten in place and anything else is refused.
+#:
+#: - SIDESTEP (`keystone_d_kC`, a 10-point basic node despite its id) IS REMOVED: no rows. A saved allocation's points
+#:   in it are returned when the character loads (`UCataclysmPassiveTree::ReturnPointsOfRetiredNodes`), as ruled.
+#: - QUICK WARD (`keystone_d_kD`, new, the editor's `keystone_FcNT5pEncr` renamed as ruled): "Evading a hit starts your
+#:   Energy Shield recharge at once." A new action, `shield_recharge_starts`, on `dodge`.
+#: - SLOW EXHALE (`basic_spine_006`): "Evading a hit restores 5 health per point." A flat health payment on `dodge`,
+#:   Fraction Of `points`, which slice S2's dry run refused because a flat amount was Fervour's alone.
+#: - WHAT DOESN'T KILL YOU (`basic_d_c1`, Keep the Count until now): "For 4 seconds after you evade a hit, +1% increased
+#:   Maximum Energy Shield per point." An increase under `seconds_after_dodge` 4, a condition Slipstream, a Saboteur
+#:   node and two enchantments already use, so an evasion inside the 4 seconds starts them again; `max_energy_shield` is
+#:   asked through the stat pipeline (`MaximumEnergyShield`), so a conditioned row reaches play.
+#: - BLOOD DEBT (`keystone_a_kB`) keeps its row: its doubling on a Deathmarked enemy is C++.
+SHADOW_TREE_C_PLUS_PLUS_S3: tuple[Node, ...] = (
+    Node(SH + "keystone_d_kC", "Sidestep", (),
+         before=(tuple(A("cooldown_reduce_movement", 1, event="dodge", min_points=points) for points in (5, 10)),)),
+    Node(SH + "keystone_d_kD", "Quick Ward", (A("shield_recharge_starts", 1, event="dodge"),)),
+    Node(SH + "basic_spine_006", "Slow Exhale", (A("health", 5, event="dodge", fraction_of="points"),),
+         before=((R(DECAY, "increased", -5),),)),
+    Node(SH + "basic_d_c1", "What Doesn't Kill You",
+         (R("max_energy_shield", "increased", 1, cond="seconds_after_dodge", cond_value=4),),
+         before=(tuple(A("fervour_hold_extended", 1, event="dodge", min_points=points) for points in (3, 6)),)),
+)
+_S3 = {node.key: node for node in SHADOW_TREE_C_PLUS_PLUS_S3}
+NODES = tuple(
+    Node(node.key, _S3[node.key].label, _S3[node.key].rows, node.option,
+         before=_S3[node.key].before + node.before)
+    if node.option == 0 and node.key in _S3 else node
+    for node in NODES) + tuple(node for node in SHADOW_TREE_C_PLUS_PLUS_S3
+                               if not any(old.key == node.key for old in NODES))
+
+#: THE SHADOW TREE'S SLICE S5 (2026-12-20), the same branch: Thousand Cuts (the Final Cut's option 1), "Each kill moves
+#: you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked", takes its own action,
+#: `dash_to_strongest_strike_if_marked`, a move on every kill and a hit only on an enemy the wearer has marked (J10 (a)).
+#: `dash_to_strongest_and_strike` stays the Lunge enchantment's. Blade Echo (the Second Cut's option 1) keeps its row;
+#: its changes are C++ and its sentence. Folded by node and option, as the capstone data is.
+SHADOW_TREE_C_PLUS_PLUS_S5: tuple[Node, ...] = (
+    Node(SH + "capstone_200", "Thousand Cuts", (A("dash_to_strongest_strike_if_marked", 100, event="kill"),), option=1,
+         before=((A("dash_to_strongest_and_strike", 100, event="kill"),),)),
+)
+_S5 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S5}
+NODES = tuple(
+    Node(node.key, _S5[(node.key, node.option)].label, _S5[(node.key, node.option)].rows, node.option,
+         before=_S5[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S5 else node
+    for node in NODES)
+
+#: THE SHADOW TREE'S SLICE S6 (2026-12-20), the same branch: Relentless (the Third Cut's option 3), "Enemies that die
+#: from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are
+#: bleeding and poisoned." One row: The Ferryman's burst (J5, maximum health; 4 m, `SlainBurstRadiusCm`) at 50, laying a
+#: Bleed and a Poison on what it lands on, on a kill made by a tick of the wearer's Bleed or Poison. It replaces the
+#: `cooldown_reduce_all` row, a second off every cooldown per 100 Fervour held on a kill.
+SHADOW_TREE_C_PLUS_PLUS_S6: tuple[Node, ...] = (
+    Node(SH + "capstone_100", "Relentless",
+         (A("burst_slain_laying_bleed_and_poison", 50, event="kill", cond="killing_blow_was_bleed_or_poison"),),
+         option=3,
+         before=((A("cooldown_reduce_all", 1, event="kill", fraction_of="for_each_hundred_class_resource_held"),),)),
+)
+_S6 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S6}
+NODES = tuple(
+    Node(node.key, _S6[(node.key, node.option)].label, _S6[(node.key, node.option)].rows, node.option,
+         before=_S6[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S6 else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.
@@ -1106,9 +1492,12 @@ class SheetPlan:
     changed: int
 
 
-def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
+def plan_effects(sheet, nodes: tuple[Node, ...] = NODES, any_tree: bool = False) -> SheetPlan:
     """Work out the Passive Effects sheet's new rows. Raises ReapplyError on a node
-    holding rows this script did not write."""
+    holding rows this script did not write.
+
+    `any_tree` lets a script that rewrites nodes of several trees use this planner, the "every point pays" batch's
+    (`tools/reapply_every_point_pays_workbook.py`, 2026-12-20); this script itself writes Death nodes only."""
     header, old = _read(sheet, EFFECT_COLUMNS)
     report: list[str] = []
     added: list[dict[str, object]] = []
@@ -1125,7 +1514,7 @@ def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
     replace: dict[int, list[dict[str, object]]] = {}
     drop: set[int] = set()
     for node in nodes:
-        if not node.key.startswith(DEATH_PREFIXES):
+        if not any_tree and not node.key.startswith(DEATH_PREFIXES):
             raise ReapplyError(f"{node.key} is not a Death node; this script writes Death rows only")
         if (node.key, node.option) in seen:
             raise ReapplyError(f"{node.key} option {node.option} is listed twice")
@@ -1136,6 +1525,9 @@ def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
                    and (_number(cells.get("Option")) or 0) == node.option]
         current = [row_from_cells(old[index]) for index in indices]
         if current and _multiset(current) == _multiset(node.rows):
+            continue
+        # A NODE WHOSE ROWS ARE REMOVED, ALREADY WITHOUT THEM: nothing to do. The Shadow's Sidestep, slice S3.
+        if not current and not node.rows:
             continue
         # AN EARLIER STATE THIS SCRIPT WROTE IS REWRITTEN IN PLACE, at the node's
         # first row, the rest dropped. See `Node.before`.
@@ -1216,6 +1608,15 @@ def _write(sheet, the_plan: SheetPlan) -> None:
     for offset, cells in enumerate(the_plan.new):
         for column, name in enumerate(the_plan.header, start=1):
             sheet.cell(offset + 2, column).value = cells.get(name)
+    # AND THE ROWS PAST THE NEW END DELETED, when the sheet shrinks. A node rewritten in place with fewer rows than it
+    # held (`Node.before`) leaves the sheet shorter than it was, and writing only the new rows left the old last rows
+    # below them as copies of rows already written. The Soul Collector tree edit of 2026-12-19 was the first rewrite to
+    # shrink the sheet (18 rows fewer) and `_read_back` refused it, but only after the save. Deleted rather than
+    # emptied: nothing is below them, so no other cell moves, and an emptied row still counts in `max_row`, which
+    # `tools/tests/test_war_data_rows_scripts.py` compares.
+    past_the_end = len(the_plan.new) + 2
+    if sheet.max_row >= past_the_end:
+        sheet.delete_rows(past_the_end, sheet.max_row - past_the_end + 1)
 
 
 def _read_back(book, the_plan: SheetPlan, title: str) -> None:

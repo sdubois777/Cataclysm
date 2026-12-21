@@ -308,7 +308,7 @@ bool FCataclysmClassKillFervourSlowerDecayTest::RunTest(const FString&)
 	// HOARDER AND COLD STORAGE, WHICH SLOWED THE SOUL COLLECTOR'S DECAY, were here until the Soul Collector keystone rework
 	// (issue #2951) gave both nodes other rows. Their new rows are read by `Cataclysm.SoulCollectorRework.`.
 
-	// MOMENTUM, "2 seconds later after your last kill: 6 seconds rather than 4", on the Shadow.
+	// MOMENTUM, "Fervour begins to drain 6 seconds after your last kill, rather than 4", on the Shadow.
 	FCataclysmPassiveAllocation Pacing;
 	Pacing.Add(FName(TEXT("Shadow_basic_spine_000")), 1);
 	Pacing.Add(FName(TEXT("Shadow_keystone_spine_001")), 1);

@@ -295,10 +295,28 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # rewritten and still holds "20% more damage", so it was counted before and after. The magnitude count is unchanged.
 # 105 SINCE THE OWNER'S EDIT OF THE EMPIRE TREE (2026-12-17): Imperial Command's "take 40% less Surge damage" became
 # "Cities can now have up to 5 upgrades", which was a magnitude, so both counts fall by one.
+# 106 SINCE THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE (2026-12-19), slice 2: Claimed's "+1% increased damage per
+# point" became "+1% more damage per point", a magnitude, so both counts rise by one.
+# 105 SINCE THE OWNER'S EDIT OF THE SHADOW TREE (2026-12-20), slice S1: Arterial lost ", so more of it lands before a
+# quick kill", which held the word and was no magnitude, so only this count falls.
+# 106 SINCE THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): Generous Count's "Each Fervour threshold is reached 1 Fervour
+# sooner per point" became "You require 10% less Fervour per point to reach each of your Fervour related thresholds", a
+# magnitude, so both counts rise by one.
+# 105 SINCE THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): Unbroken Chain's "allows 1 second more between kills" became
+# "Kills in a chain may be 0.25 seconds further apart per point", and its "more" was ordinary English, so only this
+# count falls.
+# 104 SINCE THE OWNER'S RITUALIST TREE EDIT (2026-12-20): Room for One More lost ", which is 30 more for your minions
+# to reserve", which held the word and was no magnitude, so only this count falls.
+# 105 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "Your HP regeneration is doubled" became "For
+# every 10 seconds in continuous combat, you have 10% more Maximum HP, up to 50% more", a magnitude, so this count and
+# NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
 STRINGS_CONTAINING_THE_WORD = 105
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
-# Imperial Command's "40% less", as the line above says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 51
+# Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
+# 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
+# 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
+# STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 54
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -376,7 +394,15 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 #: for each gadget in it" (the twelve approved options, written that day). It
 #: wants a separate multiplier: the merged gadget's damage grows with its count.
 # 22 SINCE 2026-11-27: Flurry and Spiteful, as above.
-NODES_RELYING_ON_THE_WIDENED_RULE = 22
+# 23 SINCE 2026-12-19: the Soul Collector's Claimed, "+1% more damage per point for 4 seconds after you kill an enemy",
+# by the owner's edit of the tree. It is a separate multiplier because the owner's sentence says "more".
+# 24 SINCE 2026-12-20: the Soul Collector's Generous Count, "You require 10% less Fervour per point to reach each of
+# your Fervour related thresholds", by the owner's edit of the tree (slice 4). Its "less" multiplies each threshold's
+# figure, by 1 less the share (`FervourThresholdsReachedFor`).
+# 25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the Bulwark's Second Oath, for its option Titan's Blood, "you
+# have 10% more Maximum HP, up to 50% more" for every 10 seconds in combat. A separate multiplier: the approved sentence
+# says "more", and its row is a More of 10 on maximum health a step.
+NODES_RELYING_ON_THE_WIDENED_RULE = 25
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
@@ -429,15 +455,36 @@ def test_the_node_count_is_about_seventy_four(tree):
         f"approximately 74 and the existing trees are 71 to 74.")
 
 
+#: How many keystones each tree has where it is not the design's 15. The Shadow
+#: has 16 since its slice S3 (2026-12-20): the owner's edit removed Sidestep, a
+#: 10-point BASIC node, and added Quick Ward, a one-point keystone, and the
+#: coordinating session accepted 16 (C2) and amended the design document's
+#: sentence to say so.
+KEYSTONES_WHERE_NOT_FIFTEEN = {"Shadow": 16}
+
+
 def test_there_are_exactly_fifteen_keystones(tree):
     """"15 keystones" is stated as a number rather than an approximation, and
-    all four trees hit it exactly."""
+    every tree hits it exactly, except the trees the design document names
+    with their own count (`KEYSTONES_WHERE_NOT_FIFTEEN`)."""
     name, data = tree
     keystones = nodes_of(data, "keystone")
-    assert len(keystones) == 15, (
-        f"{name}: {len(keystones)} keystones, not 15. Keystones are the "
+    expected = next((count for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items()
+                     if tree_name.lower() in name.lower()), 15)
+    assert len(keystones) == expected, (
+        f"{name}: {len(keystones)} keystones, not {expected}. Keystones are the "
         f"build-defining single-point nodes and the design document fixes the "
         f"count.")
+
+
+def test_the_design_document_states_the_trees_with_their_own_keystone_count():
+    """Each tree in `KEYSTONES_WHERE_NOT_FIFTEEN` is named in the design
+    document's sentence with its count, so the exception is the design's and not
+    only this file's."""
+    design = (REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
+    for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items():
+        assert f"the {tree_name} has {count}" in design, (
+            f"docs/Cataclysm_GDD_v2.md does not say the {tree_name} has {count} keystones")
 
 
 def test_there_are_exactly_four_capstones(tree):
@@ -1266,3 +1313,26 @@ def test_the_measured_wording_counts_are_still_right():
         f"{magnitudes} tree strings use it as a percentage magnitude, and "
         f"STRINGS_USING_IT_AS_A_MAGNITUDE says "
         f"{STRINGS_USING_IT_AS_A_MAGNITUDE}. Update it.")
+
+
+# ---------------------------------------------------------------------------
+# The owner's edit of the Shadow tree, 2026-12-20, slice S1
+# ---------------------------------------------------------------------------
+
+#: The two Shadow nodes the owner moved onto Fervour. Until 2026-12-20 Keen Edge hung off Big Game and Light Feet off
+#: Quick Recovery, each at 2 points. The coordinating session's correction made both ask 1 point, because Fervour
+#: holds only 1 (`test_no_edge_asks_for_more_points_than_its_source_can_hold` would refuse 2).
+SHADOW_NODES_ON_FERVOUR = ("basic_b_stem0", "basic_c_stem0")
+
+
+@pytest.mark.parametrize("target", SHADOW_NODES_ON_FERVOUR)
+def test_the_shadows_keen_edge_and_light_feet_hang_off_fervour_at_one_point(target):
+    """Each of the two has exactly one edge leading to it, from Fervour, asking 1 point. Counting the edges, rather
+    than looking for the one from Fervour, catches the old edge left in beside the new."""
+    data = load("Shadow")
+    fervour = [n["id"] for n in data["nodes"] if n["data"]["name"] == "Fervour"]
+    assert fervour == ["basic_spine_000"], fervour
+    into = [(e["source"], e["data"]["requiredPoints"]) for e in data["edges"] if e["target"] == target]
+    assert into == [("basic_spine_000", 1)], (
+        f"Shadow {target}: the edges leading to it are {into}; the owner's edit of 2026-12-20 hangs it off "
+        f"Fervour (basic_spine_000) at 1 point, and off nothing else.")

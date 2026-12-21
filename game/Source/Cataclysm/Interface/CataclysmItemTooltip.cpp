@@ -125,6 +125,31 @@ namespace
 	 */
 	FString TooltipStatPhrase(const FCataclysmAffixRow& Row, float Value)
 	{
+		// TWO MINION AFFIXES SAY THEIR WHOLE SENTENCE, because "+N% to <name>" would not say what they do: each rolls a
+		// stat in a unit chosen only because an affix rolls whole numbers (issue #2883). The coordinating session's
+		// wording, 2026-12-19.
+		if (Row.Stat.Equals(TEXT("minion_health_regen_percent_per_ten_seconds"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions regenerate %s%% of their life every ten seconds"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
+		if (Row.Stat.Equals(TEXT("minion_damage_taken_reduction"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions take %s%% reduced damage"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
+		// AND STEP 2'S TWO (2026-12-19). "OF THEIR OWN ATTACKS" says what the leech does not cover: a skill a gadget casts
+		// is the player's skill, so the player's stats apply to it and minion stats do not.
+		if (Row.Stat.Equals(TEXT("minion_all_resistances"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions have +%s%% to all resistances"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
+		if (Row.Stat.Equals(TEXT("minion_life_leech"), ESearchCase::IgnoreCase))
+		{
+			return FString::Printf(TEXT("Minions leech %s%% of the damage of their own attacks as life"),
+				*UCataclysmItemTooltip::NumberInWords(Value));
+		}
 		if (Row.ValueKind.Equals(TEXT("flat"), ESearchCase::IgnoreCase))
 		{
 			// A FLAT ROW WHOSE NAME BEGINS "Increased" GRANTS AN INCREASE,

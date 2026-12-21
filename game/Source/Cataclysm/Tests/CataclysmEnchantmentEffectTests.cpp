@@ -29393,9 +29393,9 @@ bool FCataclysmRandomBuffFeastingTest::RunTest(const FString&)
 	TestEqual(TEXT("the buff wears one row, built as an own-stack grant under its own name. If not, the row written in "
 		"code was left out"), ActionsOfTheBuff(System, Buff), 1);
 	TestEqual(TEXT("control: held, with no blow taken, no attack speed is added"), Increases(), Before, 0.0001f);
-	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bNotAHit=*/false);
 	TestEqual(TEXT("control: held, an evaded blow adds no attack speed"), Increases(), Before, 0.0001f);
-	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/true);
+	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/true);
 	TestEqual(TEXT("control: held, a damage-over-time tick taken adds no attack speed, as ruled"), Increases(), Before,
 		0.0001f);
 
@@ -29877,10 +29877,10 @@ bool FCataclysmRandomBuffChaoticBarrierTest::RunTest(const FString&)
 	// FROM HERE THE DRAW IS PINNED TO CHAOTIC BARRIER'S OWN PLACE. An evaded blow and a tick draw nothing.
 	CataclysmShardOfAnarchyRowsTest::FWholePin Pin(TEXT("Cataclysm.RandomBuffPick"), OwnPlace);
 	World->TimeSeconds = DrawnAt + 1.0;
-	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bNotAHit=*/false);
 	TestTrue(TEXT("control: held, an evaded blow draws nothing: Chaotic Barrier is still held"),
 		System->HeldRandomBuff() == Barrier);
-	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/true);
+	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/true);
 	TestTrue(TEXT("control: held, a damage-over-time tick taken draws nothing, as ruled"),
 		System->HeldRandomBuff() == Barrier);
 
@@ -31029,8 +31029,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReapingArcLineRowTest,
 
 /**
  * "Your Reaping Arc also cleaves a line 17 meters straight ahead of you, 2 meters wide, dealing every enemy on it 50% of
- * the damage the sweep's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 50 per cent, 17 m, at most
- * once every half second, for Reaping Arc's events and not another Death heavy's.
+ * the damage the sweep's first hit dealt": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 50 per cent, 17 m,
+ * with no trigger cooldown: the event is raised once a swing (2026-12-18; until then `hit_dealt` with a half-second
+ * wait standing in for it). For Reaping Arc's events and not another Death heavy's.
  */
 bool FCataclysmReapingArcLineRowTest::RunTest(const FString&)
 {
@@ -31042,10 +31043,10 @@ bool FCataclysmReapingArcLineRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 50 per cent"), Action->Percent, 50.0f, 0.001f);
 	TestEqual(TEXT("17 metres long"), Action->EventValue, 17.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a swing"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -31803,8 +31804,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmExecutionersArcWaveRowTest,
 
 /**
  * "Your Executioner's Arc also sends a blade wave 8 meters straight ahead of you, 2 meters wide, dealing every enemy on
- * it 40%-60% of the damage the swing's first hit dealt": one `smite_line_by_hit` action on `hit_dealt`, 60 per cent at the
- * top, 8 m, at most once every half second, for Executioner's Arc's events and not another War heavy's.
+ * it 40%-60% of the damage the swing's first hit dealt": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 60
+ * per cent at the top, 8 m, with no trigger cooldown (2026-12-18; until then `hit_dealt` with a half-second wait), for
+ * Executioner's Arc's events and not another War heavy's.
  */
 bool FCataclysmExecutionersArcWaveRowTest::RunTest(const FString&)
 {
@@ -31816,10 +31818,10 @@ bool FCataclysmExecutionersArcWaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 60 per cent, the top of 40%-60%"), Action->Percent, 60.0f, 0.001f);
 	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a swing"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a swing"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -31842,10 +31844,10 @@ bool FCataclysmLeapingCleaveWaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 80 per cent, the top of 50%-80%"), Action->Percent, 80.0f, 0.001f);
 	TestEqual(TEXT("8 metres long"), Action->EventValue, 8.0f, 0.001f);
-	TestEqual(TEXT("once every half second, so once a slam"), Action->TriggerCooldownSeconds, 0.5f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a slam"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -32632,8 +32634,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldBashShockwaveRowTest,
 
 /**
  * "Your Shield Bash sends a shockwave 6 meters on from you the way you face, dealing 60%-80% of the hit to every enemy in
- * it": one `smite_line_by_hit` action on `hit_dealt`, 80 per cent at the top, 6 m, with the default quarter-second wait,
- * for Shield Bash's events and not another War heavy's.
+ * it": one `smite_line_by_hit` action on `first_hit_of_an_attack`, 80 per cent at the top, 6 m, with no trigger cooldown
+ * (2026-12-18; until then `hit_dealt` with the default quarter-second wait), for Shield Bash's events and not another
+ * War heavy's.
  */
 bool FCataclysmShieldBashShockwaveRowTest::RunTest(const FString&)
 {
@@ -32645,10 +32648,10 @@ bool FCataclysmShieldBashShockwaveRowTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("a line sized by the hit"), Action->Nearby == ECataclysmNearbyAction::SmiteLineByHit);
-	TestEqual(TEXT("on a hit dealt"), Action->Event, FName(TEXT("hit_dealt")));
+	TestEqual(TEXT("on an attack's first hit"), Action->Event, FName(TEXT("first_hit_of_an_attack")));
 	TestEqual(TEXT("at 80 per cent, the top of 60%-80%"), Action->Percent, 80.0f, 0.001f);
 	TestEqual(TEXT("6 metres long"), Action->EventValue, 6.0f, 0.001f);
-	TestEqual(TEXT("the default wait, so one line a bash"), Action->TriggerCooldownSeconds, 0.25f, 0.001f);
+	TestEqual(TEXT("with no wait: the event itself is once a bash"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
 
@@ -32939,7 +32942,38 @@ bool FCataclysmPartingShotTargetsRowTest::RunTest(const FString&)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
+// A TICK RAISES NO `hit_taken`. The owner, 2026-12-21: "yes, ignore dot", for the event and for
+// `seconds_after_hit_taken`. "Every hit you take deals an additional 5-10% of your maximum health" acted on a tick until
+// then. The blow is said by hand, as the attribute set says one to `NoteHitTaken`; the attribute set's own call, with a
+// real tick, is `Cataclysm.AnswersHitsOnly.ATickOpensNoHitTakenWindowAndAHitDoes`.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAnswersHitsOnlyEveryHitTakenRowTest,
+	"Cataclysm.AnswersHitsOnly.TheEveryHitTakenRowTakesNothingForATickAndTenPercentForAHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAnswersHitsOnlyEveryHitTakenRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSmallHalvesTest;
+	FWorn Worn(TEXT("Negative_Every_hit_you_take_deals_an_additional_5_10_of"), false);
+	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	Worn.ASC()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	Worn.ASC()->SetNumericAttributeBase(Health, 1000.0f);
+
+	Worn.ASC()->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/true);
+	TestEqual(TEXT("a landed tick takes nothing"), Worn.ASC()->GetNumericAttribute(Health), 1000.0f, 0.01f);
+	TestEqual(TEXT("and opens no hit-taken window"), Worn.ASC()->SecondsSinceHitTaken(), -1.0f, 0.001f);
+
+	// THE CONTROL: a landed hit still takes 10% of the maximum.
+	Worn.ASC()->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
+	TestEqual(TEXT("control: a landed hit takes 10% of the maximum"), Worn.ASC()->GetNumericAttribute(Health), 900.0f,
+		0.01f);
+	TestEqual(TEXT("control: and opens the hit-taken window"), Worn.ASC()->SecondsSinceHitTaken(), 0.0f, 0.001f);
+	return true;
+}
+
 
 namespace CataclysmThrownMineRowTest
 {
@@ -33932,3 +33966,5 @@ bool FCataclysmWhipSwingThrowRowTest::RunTest(const FString&)
 	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

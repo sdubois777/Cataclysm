@@ -200,10 +200,18 @@ struct CATACLYSM_API FCataclysmIncomingHit
 
 	/**
 	 * Whether `bCertainCritical` was asked for by the blow itself (`FCataclysmHitDelivery::bCertainCritical`, an echo of
-	 * a critical hit, 2026-12-10) rather than by a held Chain Execution charge. Such a hit does not spend the charge.
+	 * a critical hit, 2026-12-10) rather than by a held next-hit charge. Such a hit does not spend the charge.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bCertainByItsDelivery = false;
+
+	/**
+	 * Whether this hit was made critical where it was priced, its multiplier already in its damage: a raised minion's
+	 * blow under Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20). `Resolve` reports it
+	 * critical should it land, at `CritMultiplier`, and does not multiply it. An evaded hit is never critical.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bPricedCritical = false;
 
 	/**
 	 * Whether this blow is able to critically strike: not a damage over time tick, and not a blow tagged
@@ -215,7 +223,7 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bAbleToCriticallyStrike = false;
 
 	/**
-	 * Whether the attacker held a "next hit is a critical strike" charge (Chain Execution, Slip, Brim, Twice Answered)
+	 * Whether the attacker held a "next hit is a critical strike" charge (Slip, Brim, Twice Answered)
 	 * when this blow was priced, whatever the blow. Ruled 2026-12-18: a held charge raises the chance of a blow able to
 	 * crit to the attacker's critical strike ceiling, so under no cap it is certain as before, under a cap of C it is a
 	 * C% roll, and under a cap of 0 it is never critical; and the first such blow to land spends it, critical or not.
@@ -255,6 +263,19 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bIsDamageOverTime = false;
+
+	/**
+	 * An aura's pulse: `UCataclysmSkillEffects::IsAnAurasPulse` on the blow's context, the test the owner's
+	 * "hits only" ruling for Thorns of Glass (2026-12-16) uses. With `bIsDamageOverTime` it says the blow is not a hit,
+	 * so nothing that answers being struck answers it.
+	 *
+	 * `Resolve` NEVER BLOCKS IT, nor a tick: "block chance has no cap. And doesn't stop dots" (the owner, 2026-12-21),
+	 * read under the same ruling, so a block answers hits only.
+	 *
+	 * FILLED BY `UCataclysmVitalAttributeSet` where it fills `bIsDamageOverTime`.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bIsAnAurasPulse = false;
 
 	/**
 	 * A damage-over-time tick that is a bleed. Issue #2014.
@@ -774,6 +795,36 @@ public:
 	 */
 	static const TCHAR* DamageTakenStat;
 	static const TCHAR* DamageOverTimeTakenStat;
+
+	/**
+	 * The minion damage taken reduction affix: a summoner's per cent, summed over every item that rolls it, by which
+	 * each of its minions' blows taken is cut. 2026-12-19, the coordinating session's ruling: "Minions take 16% reduced
+	 * damage" from each item, the rolls summed and the sum capped at `MinionDamageTakenReductionCap`, so several items
+	 * cannot stack towards immunity. A factor of its own, (1 - capped sum / 100), multiplying with Grave Pact's "more"
+	 * and the increases on `minion_damage_taken` (a judgement). A positive stat and not a negative increase because an
+	 * affix rolls whole numbers of at least 1 (issue #2883).
+	 */
+	static const TCHAR* MinionDamageTakenReductionStat;
+	static constexpr float MinionDamageTakenReductionCap = 50.0f;
+
+	/** The reduction `Body`'s commander gives it, summed and capped, in per cent; nought for anything not commanded. */
+	static float MinionDamageTakenReductionPercent(const AActor* Body);
+
+	/**
+	 * The minion all resistances affix: a summoner's points, summed over every item that rolls it, added to each of its
+	 * minions' resistance to EVERY damage type, the untyped included, as an enemy's all resistance is. Minion gear step 2,
+	 * ruled by the coordinating session 2026-12-19: one row for all eight types, because the player's Single and Two rows
+	 * exist to choose types and a minion's choice would multiply rows for a niche build.
+	 *
+	 * ADDED IN THE RESISTANCE STEP BESIDE WHAT A MINION INHERITS from "Summoned minions inherit 10%-25% of your armor and
+	 * resistances", so the attacker's penetration applies to it and THE MINION'S OWN CAP, 70 unless a row moves it, holds
+	 * the sum. No cap of its own: a second number would be an exception a player finds by testing. It is not a
+	 * resistance of the summoner, so the inherited share never multiplies it.
+	 */
+	static const TCHAR* MinionAllResistancesStat;
+
+	/** The resistance `Body`'s commander's affix gives it, in points; nought for anything not commanded. Uncapped here. */
+	static float MinionAllResistancesFromCommander(const AActor* Body);
 
 	/**
 	 * What share of its damage an ATTACKER'S hit keeps when its critical roll

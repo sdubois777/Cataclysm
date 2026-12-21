@@ -24,6 +24,8 @@ import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
 
 #: THE WORKBOOK AND THE TREE FILES WITH THE SABOTEUR REWORK TAKEN OUT: its slice (b), 2026-12-03, rewrote Steady Power's,
@@ -73,7 +75,9 @@ def test_vital_strike_is_at_full_health_and_unbroken_at_fifty_fervour():
     (_, crit_fervour) = wanted["Berserker_leech_003"]
     assert (crit_fervour.cond, crit_fervour.cond_value) == ("health_at_or_above", 100)
     (unbroken,) = wanted["Bulwark_keystone_trunk_001"]
-    assert (unbroken.cond, unbroken.cond_value) == ("class_resource_points_at_least", 50)
+    # STRICTLY ABOVE since the Soul Collector tree's slice 3 (2026-12-20): "above N Fervour" means strictly above
+    # everywhere. It was `class_resource_points_at_least` until then.
+    assert (unbroken.cond, unbroken.cond_value) == ("class_resource_points_above", 50)
 
 
 def test_each_label_is_the_nodes_own_name():
@@ -88,6 +92,12 @@ def test_every_node_had_no_row_before_this_script():
     with open(DATA / "PassiveEffects.csv", encoding="utf-8", newline="") as handle:
         effects = list(csv.DictReader(handle))
     for node, _, wanted in rows.NODES:
+        # A NODE THE "EVERY POINT PAYS" BATCH (2026-12-20) REWROTE holds the batch's rows instead.
+        if node in without_the_every_point_pays_batch.REPLACED:
+            (wanted,) = [each.rows for each in without_the_every_point_pays_batch.batch.NODES if each.key == node]
+        # AND A NODE THE OWNER'S BULWARK TREE EDIT (2026-12-21) REWROTE holds the edit's rows.
+        if node in without_the_bulwark_tree_edit.REPLACED_NODES:
+            wanted = without_the_bulwark_tree_edit.rows_now(node)
         assert sum(1 for row in effects if row["Node"] == node) == len(wanted), node
 
 
@@ -115,6 +125,11 @@ def test_the_generated_csv_holds_every_row_once():
                   row.cond2 or "", float(row.max_points or 0))
         # A ROW THE SABOTEUR REWORK REWROTE IS GONE FROM THE TABLE, held rather than skipped.
         replaced = (node, row.stat or "", row.action_event or "") in without_the_saboteur_rework.REPLACED
+        # AND A ROW THE "EVERY POINT PAYS" BATCH (2026-12-20) REPLACED.
+        if node in without_the_every_point_pays_batch.REPLACED:
+            replaced = replaced or not without_the_every_point_pays_batch.batch_still_writes(node, row)
+        # AND A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED.
+        replaced = replaced or without_the_bulwark_tree_edit.replaced(node, 0, row)
         assert written.count(wanted) == (0 if replaced else 1), wanted
 
 
@@ -180,7 +195,9 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
         described = {row["Name"]: row["Description"] for row in csv.DictReader(handle)}
     for each in sentences.SENTENCES:
         # THE REWORK'S OWN SENTENCE where it rewrote this one: Reinforced Housing's, slice (b).
-        assert described[f"{each.tree}_{each.node}"] == without_the_saboteur_rework.sentence_now(each.after), each.ruling
+        # AND THE OWNER'S BULWARK TREE EDIT'S (2026-12-21) where it rewrote one.
+        now = without_the_bulwark_tree_edit.sentence_now(without_the_saboteur_rework.sentence_now(each.after))
+        assert described[f"{each.tree}_{each.node}"] == now, each.ruling
 
 
 def _tree_files_before(tmp_path) -> pathlib.Path:

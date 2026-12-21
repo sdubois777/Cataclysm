@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
@@ -50,6 +51,8 @@ const TCHAR* UCataclysmFervour::IncreasedDamageBoughtPerExtraEnemyHitStat =
 const TCHAR* UCataclysmFervour::PerEnemyHitStat = TEXT("fervour_per_enemy_hit");
 const TCHAR* UCataclysmFervour::HealthRestoredOnKillAtNoCostStat =
 	TEXT("health_restored_on_kill_at_no_cost");
+const TCHAR* UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat =
+	TEXT("health_restored_on_kill_of_current_percent");
 const TCHAR* UCataclysmFervour::DecayGraceSecondsStat =
 	TEXT("fervour_decay_grace_seconds");
 const TCHAR* UCataclysmFervour::HealthRestoredOnFullStat =
@@ -76,7 +79,7 @@ FString UCataclysmFervour::SoulCollectorRowKeyPrefix()
 }
 
 void UCataclysmFervour::BurstTheSlain(AActor* Killer, const AActor* Slain, const FVector& At, float SlainMaximum,
-									  float SharePercent)
+									  float SharePercent, bool bLaysBleedAndPoison)
 {
 	if (!Killer || SlainMaximum <= 0.0f || SharePercent <= 0.0f)
 	{
@@ -84,12 +87,25 @@ void UCataclysmFervour::BurstTheSlain(AActor* Killer, const AActor* Slain, const
 	}
 	const TWeakObjectPtr<AActor> Burster(Killer);
 	const TWeakObjectPtr<const AActor> Body(Slain);
-	TFunction<void()> Burst = [Burster, Body, At, SlainMaximum, SharePercent]()
+	TFunction<void()> Burst = [Burster, Body, At, SlainMaximum, SharePercent, bLaysBleedAndPoison]()
 	{
 		if (Burster.IsValid())
 		{
+			TArray<FCataclysmBlowLanded> Struck;
 			UCataclysmSkillEffects::ExplodeForOverkill(Burster.Get(), Body.Get(), At, SlainMaximum, SharePercent,
-													   UCataclysmSkillEffects::SlainBurstRadiusCm);
+													   UCataclysmSkillEffects::SlainBurstRadiusCm,
+													   /*OncePerTarget=*/nullptr,
+													   bLaysBleedAndPoison ? &Struck : nullptr);
+			// RELENTLESS: "Enemies hit by the explosion are bleeding and poisoned" (the Shadow tree's slice S6,
+			// 2026-12-20). After the whole burst, on each enemy it landed on that still lives, by what it landed.
+			for (const FCataclysmBlowLanded& One : Struck)
+			{
+				if (One.Target.IsValid() && Burster.IsValid())
+				{
+					UCataclysmAilments::LayBleedAndPoisonCertainly(Burster.Get(), One.Target.Get(), One.DealtToHealth,
+																   One.Landed);
+				}
+			}
 		}
 	};
 	if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Killer->GetWorld()))
@@ -161,8 +177,9 @@ bool UCataclysmFervour::CreditAFollowersKill(UAbilitySystemComponent* AbilitySys
 		// AND THE FERRYMAN'S BURST, which a Soul Collector row on `kill` asked for: this kill is the character's for
 		// this tree, so the burst is the character's and its kills are too (the Death trees' slice C4c1). Passed On's
 		// explosion is not made: its row asks for the character's own hit, which this kill was not.
-		BurstTheSlain(Commander, Notice.Victim, Notice.Location, SlainMaximum,
-					  Cataclysm->TakePendingSlainBurstSharePercent());
+		bool bLaysBleedAndPoison = false;
+		const float Share = Cataclysm->TakePendingSlainBurstSharePercent(&bLaysBleedAndPoison);
+		BurstTheSlain(Commander, Notice.Victim, Notice.Location, SlainMaximum, Share, bLaysBleedAndPoison);
 	}
 
 	// AND LAST BREATH, the Soul Collector's health on a kill at no cost.
@@ -203,22 +220,6 @@ float UCataclysmFervour::RaisePool(UAbilitySystemComponent* AbilitySystem, float
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain"));
 	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, Added);
 	return AbilitySystem->GetNumericAttribute(Pool) - Before;
-}
-
-float UCataclysmFervour::KillDecayHoldFullSeconds(const UAbilitySystemComponent* AbilitySystem)
-{
-	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Cataclysm)
-	{
-		return 0.0f;
-	}
-	if (Cataclysm->LastKillGraceSeconds() >= 0.0f)
-	{
-		return Cataclysm->LastKillGraceSeconds();
-	}
-	// BEFORE ANY KILL, A COMMON KILL'S GRACE, as ruled: the grace rows are written against the slain creature's rung,
-	// and a common creature is rung 0.
-	return FMath::Max(0.0f, Cataclysm->StatAsIfAgainstRarity(FName(KillDecayGraceSecondsStat), 0, 0.0f));
 }
 
 FGameplayTag UCataclysmFervour::LeechTag()
@@ -1061,12 +1062,15 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 		return 0.0f;
 	}
 
-	// THE OPTION FIRST, BECAUSE IT REFUSES ALMOST EVERYONE. Zero for every
-	// character without Long Hold, so nobody else reads their health on a kill.
-	const float Percent = Cataclysm->StatForSkill(
+	// THE OPTIONS FIRST, BECAUSE THEY REFUSE ALMOST EVERYONE. Zero for every
+	// character without Long Hold or Last Breath, so nobody else reads their
+	// health on a kill.
+	const float OfMaximum = FMath::Max(0.0f, Cataclysm->StatForSkill(
 		FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(),
-		Resource->GetHealthRestoredOnKillAtNoCost());
-	if (Percent <= 0.0f)
+		Resource->GetHealthRestoredOnKillAtNoCost()));
+	const float OfCurrent = FMath::Max(0.0f, Cataclysm->StatForSkill(
+		FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f));
+	if (OfMaximum <= 0.0f && OfCurrent <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -1082,9 +1086,11 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 	}
 
 	// `TopUp`, FOR THE REASON `RestoreHealthOnKill` GIVES: the same ceiling and
-	// the same received-healing reductions as every other restoration.
+	// the same received-healing reductions as every other restoration. Long
+	// Hold's share of maximum and Last Breath's of the health held at the kill,
+	// as one restoration.
 	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth,
-								  Maximum * Percent / 100.0f);
+								  Maximum * OfMaximum / 100.0f + Before * OfCurrent / 100.0f);
 
 	return AbilitySystem->GetNumericAttribute(Health) - Before;
 }
@@ -1741,6 +1747,12 @@ int32 UCataclysmFervour::WearTheModifiersOf(UAbilitySystemComponent* AbilitySyst
 	UCataclysmAbilitySystemComponent* Wearer = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
 	const ACataclysmEnemyCharacter* Creature = Cast<const ACataclysmEnemyCharacter>(Slain);
 	if (!Wearer || !Creature || Creature->RarityStep < 1)
+	{
+		return 0;
+	}
+	// "WHILE ABOVE 100 FERVOUR": the gate is on the kill, read from the vow's own row (the Soul Collector tree's slice 3,
+	// 2026-12-20). A modifier already worn keeps its 20 seconds.
+	if (!Wearer->HoldsTheFervourToWearModifiers())
 	{
 		return 0;
 	}

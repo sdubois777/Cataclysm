@@ -945,7 +945,7 @@ bool FCataclysmReaperTenOrdinaryMinionTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperTenWhoseHitsTest,
-	"Cataclysm.SetBonus.Reaper10.TheWearersOwnHitsCullAndAMinionsOwnBlowDoesNot",
+	"Cataclysm.SetBonus.Reaper10.TheWearersOwnHitsCullAndUnderConduitAMinionsOwnBlowDoesToo",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
@@ -955,7 +955,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmReaperTenWhoseHitsTest,
  * THE CONTROL IS READ FIRST: a skill's blow culls. Then the basic attack's blow (a skill in the basic attack's slot), the
  * blow of a cast a skill gadget made (the use's `FreeRepeatCastBy` and the delivery's `CastBy` the gadget) and the blow
  * of a cast a Tyrant's Minion made (the same, the Tyrant's Minion) each cull. AN IMP'S OWN BLOW raises the player's
- * `hit_dealt` once, which is the control for what follows, and leaves its creature below 10% alive.
+ * `hit_dealt` once, which is the control for what follows, AND CULLS TOO: under Conduit every on-hit effect fires for
+ * a follower's blow, the project owner's ruling of 2026-12-20. Until then C2 refused a minion's own blow, and this
+ * test was `...AndAMinionsOwnBlowDoesNot`.
  *
  * WHAT THESE BLOWS ARE: each is `ApplyHit` or `ApplyDirectDamage` with the delivery the kind of blow carries, not the
  * cast itself. A gadget's and a Tyrant's Minion's cast are granted to the player and strike as the player's skill
@@ -1055,8 +1057,8 @@ bool FCataclysmReaperTenWhoseHitsTest::RunTest(const FString&)
 	UCataclysmSkillEffects::ApplyDirectDamage(Imp, Creatures[4], /*Damage=*/100.0f, ImpBlow);
 	TestEqual(TEXT("control: with Conduit the imp's blow raised the player's hit_dealt once"),
 			  Scene.System->OwnStacksHeld(Hits) - HitsBefore, 1);
-	TestFalse(TEXT("an imp's own blow leaving a creature below 10% does not cull it"), ReaperCullIsGone(Creatures[4]));
-	TestTrue(TEXT("and it was left below 10%"), ReaperCullHealthOf(Creatures[4]) < Share);
+	TestTrue(TEXT("under Conduit an imp's own blow leaving a creature below 10% culls it"),
+			 ReaperCullIsGone(Creatures[4]));
 	return true;
 }
 

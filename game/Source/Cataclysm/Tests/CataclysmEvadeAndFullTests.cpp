@@ -6,7 +6,6 @@
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
-#include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "Character/CataclysmEnemyCharacter.h"
@@ -20,9 +19,11 @@
 
 /**
  * Evasions and a full bar that speed the next thing (the Death trees' slice C6a, 2026-11-25): Slip's and Brim's next-hit
- * critical strike charge on `dodge` and `resource_full`, Brim's damage while the charge is held, Keep the Count's longer
- * hold before decay, and the stepped action rows of Find the Rhythm, Sidestep and Keep the Count each keyed apart. Three
- * tests give rows by hand; two read the real tables.
+ * critical strike charge on `dodge` and `resource_full`, Brim's damage while the charge is held, and the stepped action
+ * rows of Find the Rhythm, Sidestep and Keep the Count each keyed apart. SINCE THE SHADOW TREE'S SLICE S3 (2026-12-20)
+ * Sidestep is removed and Keep the Count's node is What Doesn't Kill You, so the real-rows test reads Quick Ward, What
+ * Doesn't Kill You and Slow Exhale in their places. Keep the Count's longer hold before decay, which no row used after
+ * that, was removed with its test under the owner's rule of 2026-12-20 to remove unused code.
  */
 
 namespace CataclysmEvadeAndFullTest
@@ -166,60 +167,18 @@ bool FCataclysmEvadeAndFullBrimDamageTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadeAndFullHoldTest,
-	"Cataclysm.EvadeAndFull.KeepTheCountLengthensARunningHoldOnAnEvasion",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Keep the Count's row, 1 second on `dodge`, with a full hold of 4 seconds after a kill: a kill at 0, an evasion at 1,
- * and at 4.5 seconds the decay is still held (until 5, never past the full length from the evasion). THE CONTROL: the
- * same kill and evasion without the row, and at 4.5 seconds the decay is no longer held.
- */
-bool FCataclysmEvadeAndFullHoldTest::RunTest(const FString&)
-{
-	using namespace CataclysmEvadeAndFullTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	UCataclysmAbilitySystemComponent* System = EvaderAt(World, FVector::ZeroVector);
-	UCataclysmAbilitySystemComponent* Bare = EvaderAt(World, FVector(0.0f, 2000.0f, 0.0f));
-	if (!TestNotNull(TEXT("set-up: an evader"), System) || !TestNotNull(TEXT("set-up: one with no row"), Bare))
-	{
-		return false;
-	}
-	for (UCataclysmAbilitySystemComponent* Each : {System, Bare})
-	{
-		TMap<FName, FCataclysmStatInputs> Lines;
-		Lines.Add(FName(UCataclysmFervour::KillDecayGraceSecondsStat)).Modifiers = {
-			EvadeRow(ECataclysmStatBucket::Flat, 4.0f)};
-		Each->SetStatInputs(MoveTemp(Lines));
-	}
-	FCataclysmPoolAction Keep;
-	Keep.Event = FName(TEXT("dodge"));
-	Keep.Percent = 1.0f;
-	Keep.bExtendFervourHold = true;
-	Keep.TriggerKey = FName(TEXT("Passive_Shadow_basic_d_c1_From3:fervour_hold_extended:dodge"));
-	System->SetPoolActions({Keep});
-
-	UCataclysmFervour::NoteOwnKill(System, nullptr);
-	UCataclysmFervour::NoteOwnKill(Bare, nullptr);
-	RunClock(World, 1.0f);
-	System->NoteEvaded();
-	Bare->NoteEvaded();
-	RunClock(World, 3.5f);
-	TestTrue(TEXT("with the row, at 4.5 seconds the decay is still held"), System->KillDecayIsHeld());
-	TestFalse(TEXT("control: without it, at 4.5 seconds it is not"), Bare->KillDecayIsHeld());
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadeAndFullSteppedTest,
 	"Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real tables: Find the Rhythm at 8 points copies two movement cooldown cuts, one named for its step at 4 and one
- * for its step at 8, each of 1 second, so they hold two keys and both act. At 5 points only the first. THE CONTROL: Brim's
- * damage, a stat row at every point, is not copied, and its action keeps the node's own name.
+ * The real tables: Open Wound's damage-taken action is six rows, one for each point count from 1 to 6 (each from its
+ * count and below the next), because the wound's seconds, 2 a point, sit in a column that does not grow with points.
+ * Each row is named for the count it starts at, so each holds its own keys. At 6 points only the row from 6 is copied,
+ * paying 3% a point, 18%; at 4 points only the row from 4, 12%. THE CONTROL: Brim's damage, a stat row at every point,
+ * is not copied, and its action keeps the node's own name. THIS WAS FIND THE RHYTHM, whose two steps at 4 and 8 became
+ * one row a point in the owner's edit of the Shadow tree (slice S2, 2026-12-20), and then Picked Clean, whose steps at 3
+ * and 6 became one row a point in the "every point pays" batch (2026-12-20).
  */
 bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 {
@@ -231,33 +190,39 @@ bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const TArray<FName> Death = {FName(TEXT("Death"))};
+	const TArray<FName> Trees = {FName(TEXT("War")), FName(TEXT("Death"))};
 
-	FCataclysmPassiveAllocation Eight;
-	Eight.Add(FName(TEXT("Shadow_basic_b_c0")), 8);
-	Eight.Add(FName(TEXT("Shadow_basic_spine_010")), 6);
-	const TArray<FCataclysmEnchantmentEffectRow> AtEight =
-		UCataclysmPassiveTree::EnchantmentRowsFor(Eight, Nodes, Effects, Death);
-	TestEqual(TEXT("at 8 points: the step at 4, under its own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_b_c0_From4")), 1);
-	TestEqual(TEXT("and the step at 8, under its own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_b_c0_From8")), 1);
-	for (const FCataclysmEnchantmentEffectRow& Row : AtEight)
+	FCataclysmPassiveAllocation Six;
+	Six.Add(FName(TEXT("Berserker_dw_006")), 6);
+	Six.Add(FName(TEXT("Shadow_basic_spine_010")), 6);
+	const TArray<FCataclysmEnchantmentEffectRow> AtSix =
+		UCataclysmPassiveTree::EnchantmentRowsFor(Six, Nodes, Effects, Trees);
+	TestEqual(TEXT("at 6 points: the row from 6, under its own name"),
+			  CopiesNamed(AtSix, TEXT("Passive_Berserker_dw_006_From6")), 1);
+	TestEqual(TEXT("and not the row from 3"), CopiesNamed(AtSix, TEXT("Passive_Berserker_dw_006_From3")), 0);
+	for (const FCataclysmEnchantmentEffectRow& Row : AtSix)
 	{
-		if (Row.Enchantment.StartsWith(TEXT("Passive_Shadow_basic_b_c0")))
+		if (Row.Enchantment.StartsWith(TEXT("Passive_Berserker_dw_006")))
 		{
-			TestEqual(TEXT("each step takes 1 second"), Row.ValueLow, 1.0f, 0.001f);
+			TestEqual(TEXT("it pays 3% a point, 18%"), Row.ValueLow, 18.0f, 0.001f);
 		}
 	}
 	TestEqual(TEXT("control: Brim's action keeps the node's own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_spine_010")), 1);
+			  CopiesNamed(AtSix, TEXT("Passive_Shadow_basic_spine_010")), 1);
 
-	FCataclysmPassiveAllocation Five;
-	Five.Add(FName(TEXT("Shadow_basic_b_c0")), 5);
-	const TArray<FCataclysmEnchantmentEffectRow> AtFive =
-		UCataclysmPassiveTree::EnchantmentRowsFor(Five, Nodes, Effects, Death);
-	TestEqual(TEXT("at 5 points: the step at 4"), CopiesNamed(AtFive, TEXT("Passive_Shadow_basic_b_c0_From4")), 1);
-	TestEqual(TEXT("and not the step at 8"), CopiesNamed(AtFive, TEXT("Passive_Shadow_basic_b_c0_From8")), 0);
+	FCataclysmPassiveAllocation Four;
+	Four.Add(FName(TEXT("Berserker_dw_006")), 4);
+	const TArray<FCataclysmEnchantmentEffectRow> AtFour =
+		UCataclysmPassiveTree::EnchantmentRowsFor(Four, Nodes, Effects, Trees);
+	TestEqual(TEXT("at 4 points: the row from 4"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From4")), 1);
+	TestEqual(TEXT("and not the row from 6"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From6")), 0);
+	for (const FCataclysmEnchantmentEffectRow& Row : AtFour)
+	{
+		if (Row.Enchantment.StartsWith(TEXT("Passive_Berserker_dw_006")))
+		{
+			TestEqual(TEXT("it pays 12%"), Row.ValueLow, 12.0f, 0.001f);
+		}
+	}
 	return true;
 }
 
@@ -286,10 +251,17 @@ bool FCataclysmEvadeAndFullRealRowsTest::RunTest(const FString&)
 		{TEXT("Shadow_basic_spine_010"), 0, TEXT("next_hit_critical"), TEXT("resource_full"), 0.0f, 1},
 		{TEXT("Shadow_basic_spine_010"), 0, TEXT("attack_damage"), TEXT(""), 5.0f, 1},
 		{TEXT("Shadow_basic_d_stem0"), 0, TEXT("next_hit_critical"), TEXT("dodge"), 3.0f, 1},
-		{TEXT("Shadow_basic_b_c0"), 0, TEXT("cooldown_reduce_movement"), TEXT("critical_strike"), 1.0f, 2},
-		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 2},
-		{TEXT("Shadow_basic_d_c1"), 0, TEXT("fervour_hold_extended"), TEXT("dodge"), 1.0f, 2},
-		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_count"), TEXT(""), 1.0f, 1},
+		// One row a point at 0.25 s since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1 s at 4 and 8.
+		{TEXT("Shadow_basic_b_c0"), 0, TEXT("cooldown_reduce_movement"), TEXT("critical_strike"), 0.25f, 1},
+		// The Shadow tree's slice S3 (2026-12-20): Quick Ward in Sidestep's place, What Doesn't Kill You in Keep the
+		// Count's, and Slow Exhale's flat health. Sidestep's node has no rows at all.
+		{TEXT("Shadow_keystone_d_kD"), 0, TEXT("shield_recharge_starts"), TEXT("dodge"), 1.0f, 1},
+		{TEXT("Shadow_basic_d_c1"), 0, TEXT("max_energy_shield"), TEXT(""), 1.0f, 1},
+		{TEXT("Shadow_basic_spine_006"), 0, TEXT("health"), TEXT("dodge"), 5.0f, 1},
+		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 0},
+		// Soul Barrage spends half the Fervour held since the Soul Collector tree's slice 7 (2026-12-20); it was one
+		// projectile for every 10 Fervour held.
+		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_skill_fervour_spend_percent"), TEXT(""), 50.0f, 1},
 		{TEXT("Shadow_basic_a_stem2"), 0, TEXT("dot_duration"), TEXT(""), 4.0f, 2},
 		{TEXT("Shadow_keystone_c_kC"), 0, TEXT("skill_charges_bonus"), TEXT(""), 1.0f, 1},
 		{TEXT("Shadow_keystone_d_kA"), 0, TEXT("strike_target"), TEXT("dodge"), 100.0f, 1},

@@ -55,6 +55,15 @@ struct FCataclysmMinionBlowFigures
 	float CritMultiplierPercent = 0.0f;
 };
 
+/** What a minion's charge (`ACataclysmMinion::BeginMinionCharge`) does to each enemy its body meets, once a charge. */
+enum class ECataclysmMinionChargeLays : uint8
+{
+	/** The summoning skill's own named effects: Barrow Guard's Cripple (DTH-GS-U-4). */
+	TheSummonsEffects,
+	/** The minion's own blow, `DeliverBlowTo`: a Wailing Host shade's (DTH-GS-S-5). */
+	ItsOwnBlow,
+};
+
 UCLASS()
 class CATACLYSM_API ACataclysmMinion : public ACataclysmCharacterBase
 {
@@ -1033,17 +1042,27 @@ public:
 	 * `minion_hits_count_as_yours` is read for whether it stands above zero, in
 	 * the same way `minion_explodes_on_death` is.
 	 *
-	 * THE ONE CALLER IS `UCataclysmCombatEvents::NoteBlow`, which is where a
-	 * blow is turned into a notice and a record of who last hit whom. Everything
-	 * that asks "was this mine" -- nine places at the time of writing, in
-	 * `CataclysmPlayerCharacter.cpp` and `CataclysmDungeonGameMode.cpp` --
-	 * reads what that one line decided and needs no check of its own.
+	 * THE ANSWER IS `UCataclysmCommand::BlowsCountAsTheCommanders`, which a
+	 * thrall's blow asks too; the game itself asks it through
+	 * `UCataclysmCommand::CommanderCountedFor`, from
+	 * `UCataclysmCombatEvents::AttackerOf`, where a blow is turned into a notice
+	 * and a record of who last hit whom. Everything that asks "was this mine"
+	 * reads what that decided.
 	 *
-	 * WHAT THIS DOES NOT TOUCH: a minion still never critically strikes,
-	 * penetrates, leeches, carries a weapon sub-type or rolls its summoner's
-	 * ailment chances, with or without the keystone. Those are the flags on
-	 * `FCataclysmHitDelivery` that `MinionDelivery` sets, and the ruling leaves
-	 * them where they are.
+	 * EVERY ON-HIT AND ON-KILL EFFECT, since the project owner's rulings of
+	 * 2026-12-20: "any on kill effects you have should be triggered by conduit",
+	 * and "what the player expects is what we should be building". Under the
+	 * keystone a follower's blow is the summoner's hit for every row and effect
+	 * of the summoner's, matched by what the blow physically is
+	 * (`UCataclysmCombatEvents::FollowerBlowTags`); its ailment chances ride the
+	 * minion's roll, priced as the summoner's (`UCataclysmAilments::
+	 * RollForAFollowersBlow`); and the summoner's life and energy shield leech
+	 * heal the minion, never the summoner (`UCataclysmLeech::NoteMinionHit`).
+	 *
+	 * WHAT THIS STILL DOES NOT TOUCH: a minion never critically strikes with the
+	 * summoner's own chance (only Master's Edge's), penetrates, leeches into its
+	 * summoner, or carries a weapon sub-type, with or without the keystone. Those
+	 * are the flags on `FCataclysmHitDelivery` that `MinionDelivery` sets.
 	 */
 	static bool HitsCountAsTheSummoners(const ACataclysmMinion* Minion);
 
@@ -1068,9 +1087,17 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	bool bBurnsWhatItHits = false;
 
-	/** How many times it has attacked. Read by tests. */
+	/** How many times it has attacked. Read by tests. An extra strike (`bStrikingAgain`) is not counted. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	int32 AttacksMade = 0;
+
+	/**
+	 * True while `DeliverBlowTo` deals one of the extra strikes its commander's `hits_strike_again` asks for under
+	 * Conduit (Flurry of the Dead, Final Cut's third option; ruled by the coordinating session 2026-12-20). The blow is
+	 * then marked an extra strike and a row's answer to an event, as `UCataclysmShadowImages::StrikeAgain` marks a
+	 * character's, so it strikes nothing again and chains nothing.
+	 */
+	bool bStrikingAgain = false;
 
 	/**
 	 * What one of this minion's own blows is worth, settled when it was
@@ -1082,10 +1109,12 @@ public:
 	 * A percentage of the summoner's weapon is a fourth channel however it is
 	 * written, which is why this is a flat figure.
 	 *
-	 * SETTLED ONCE, AT SPAWN, rather than read on every blow. A minion's
-	 * damage rises with the summoner's LEVEL, and a level does not change
-	 * during the twenty seconds an imp exists. Reading it per blow would cost
-	 * a table lookup for every swing of every minion in a Horde wave.
+	 * SET AT SPAWN rather than read on every blow, which would cost a table
+	 * lookup for every swing of every minion in a Horde wave. A minion's
+	 * damage rises with the summoner's LEVEL, and a permanent minion outlives
+	 * a level, so since the minion gear slice's step 3 (2026-12-20) the army's
+	 * step multiplies it by the row's blow at the new level over the old
+	 * (`UCataclysmNecromancerArmy::FiguresStep`).
 	 *
 	 * ZERO MEANS NO TYPE WAS NAMED, and `AttackTarget` then falls back to the
 	 * old share of the summoner. That is reachable in the game rather than
@@ -1261,8 +1290,8 @@ public:
 
 	/**
 	 * True for a Tyrant's Minion. WHAT TELLS IT FROM AN IMP, since it is made from the Imp's row: its own death
-	 * summons none (ruling #3), and the two replacement paths, Press-Ganged's and Rekindled's `ReplaceLost` and the
-	 * re-summon `ScheduleResummon`, are not asked at its death (Q4).
+	 * summons none (ruling #3), and the re-summon `ScheduleResummon` is not asked at its death (Q4). Press-Ganged's
+	 * replacement `ReplaceLost` was not asked either, until the owner's Ritualist tree edit of 2026-12-20 removed it.
 	 */
 	bool bIsTyrantsMinion = false;
 
@@ -1313,6 +1342,46 @@ public:
 	 * taken rather than a choice. Each one summoned reserves it; several may stand (#2787).
 	 */
 	static constexpr float WarhoundFervourReserve = 5.0f;
+
+	/**
+	 * FOUL WAKE'S DECOY, the seventh kind no skill row makes (`UCataclysmMovementSkill::BlinkLeavesADecoySecondsStat`,
+	 * DEM-WND-M-1, accepted by the coordinating session 2026-12-19). The Fervour one reserves while it stands, before
+	 * Crowned: 5, a judgement, the skill trap's and the Effigy's figure, for a decoy that stands 3 seconds. IT RESERVES
+	 * LIKE ANY MINION (ruled 2026-12-19): with no room, no decoy is left, and the blink still happens. The reserve is
+	 * released when the decoy goes, as every follower's is (`UCataclysmCommand::ReservedFervourOf` counts the living).
+	 */
+	static constexpr float FoulWakeDecoyFervourReserve = 5.0f;
+
+	/**
+	 * A decoy's health, 300, fixed and not raised by level or by the summoner's `minion_health`: a judgement of the
+	 * proposal. Its type row states the same, 300 with nothing per level; `LeaveFoulWakeDecoy` sets it after `Spawn`.
+	 */
+	static constexpr float FoulWakeDecoyHealth = 300.0f;
+
+	/**
+	 * The type row a decoy is made from: `FoulWakeDecoy`, ITS OWN ROW in `game/Data/MinionTypes.csv`, from the design
+	 * workbook's Minion Types sheet (`tools/apply_foul_wake_decoy_type_2026_12_19.py`). Ruled by the coordinating
+	 * session, 2026-12-19: anything the player or a log names must say what it is, so a decoy is not made from the
+	 * Effigy's row and named an Effigy. A machine that does not move and deals nothing, tagged `Type.Minion` and
+	 * `Minion.Machine` only: not `Type.Deployable` or `Type.Gadget`, so no gadget, trap or device count (`IsGadget`,
+	 * `DevicesOf`, Counterfire) sees it, and its reserve is asked with its row's tags.
+	 */
+	static const TCHAR* FoulWakeDecoyTypeName;
+
+	/** True for Foul Wake's decoy: it stands, taunts and attacks nothing (`AttackTarget`). */
+	bool bIsFoulWakeDecoy = false;
+
+	/** True once this decoy has burst, at its seconds or at its death, so it bursts once. */
+	bool bFoulWakeDecoyHasBurst = false;
+
+	/**
+	 * Leave Foul Wake's decoy for `Summoner` at `Where`, standing `Seconds` (its burst is its skill's, which removes it):
+	 * reserving `FoulWakeDecoyFervourReserve` through `UCataclysmCommand::ReserveFor`, and taunting every enemy within
+	 * `TauntRadiusCm` every `TauntEverySeconds`. Null, with nothing made, when the summoner is dead or its pool has no
+	 * room for the reserve.
+	 */
+	static ACataclysmMinion* LeaveFoulWakeDecoy(AActor* Summoner, const FVector& Where, float Seconds,
+												float TauntRadiusCm, float TauntEverySeconds);
 
 	/**
 	 * How long after a blow summons or refreshes a Warhound the next blow may not (Q4: "with its 0.25 s trigger
@@ -2347,6 +2416,9 @@ public:
 	 * and a spike trap are both this class and must not share a reach or a
 	 * firing rate. They start at the defaults above so a minion spawned without
 	 * a type behaves exactly as every minion did before issue #622.
+	 *
+	 * REACH AND NOTICE RADIUS FOLLOW THE SUMMONER'S `minion_range` LIVE, re-read
+	 * by the army's step since step 3 (2026-12-20).
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Minion")
 	float ReachCm = DefaultReachCm;
@@ -2451,8 +2523,10 @@ public:
 	 * modifiers, each read now against `Target`, and a critical strike rolled now at `Figures`' chance. Nought for an own
 	 * blow of nought. A bolt calls it when it lands, against the enemy it struck, so the summoner's modifiers and the
 	 * firer's conditions are read then, up to 0.75 s after the firing (ruled by the coordinating session 2026-12-10).
+	 * `bOutCritical`, when given, says whether that roll struck critically, so the blow can be reported as a critical
+	 * strike at `Figures.CritMultiplierPercent` without being multiplied again (Master's Edge, 2026-12-20).
 	 */
-	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures);
+	float PriceBlowAgainst(AActor* Target, const FCataclysmMinionBlowFigures& Figures, bool* bOutCritical = nullptr);
 
 	/**
 	 * The attack its brain chose: a SHOT OF BOLTS for a minion with a bolt speed (`BoltSpeedCmPerSecond`), and
@@ -2494,6 +2568,49 @@ public:
 
 	/** The bolts the last shot fired, the main bolt first. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmProjectile>> BoltsOfTheLastShot;
+
+	/**
+	 * `deployable_shoots_weapon_percent`: "Your Effigy looses a bolt at the nearest enemy within 14 meters every second
+	 * for 40%-60% weapon damage" (Effigy's skill enchantment, DTH-XB-S-2, accepted by the coordinating session
+	 * 2026-12-18). Flat percent, asked of the summoner with `TypeAndPlacingSkillTags` at every attack the machine's brain
+	 * chooses, so a row written on the Effigy's tags reaches the Effigy and no other machine. Above nought, every such
+	 * attack also looses one bolt at its target when the target is within `WeaponBoltReachCm`: a shot of the SUMMONER'S,
+	 * fired from the machine, priced as that percent of the summoner's weapon damage with the placing skill's tags, as a
+	 * shot of the player's skill is priced (`ACataclysmProjectile::Fire`). So every row and chance scoped to the placing
+	 * skill reaches each bolt. EACH BOLT IS FIRED ALONE: one bolt a shot, and a later shot may strike an enemy an earlier
+	 * one struck, as each shot of the Bolt Turret may (`FireShotOfBolts` keeps a record a shot) -- a machine firing on a
+	 * frequency is a persistent effect (ruled by the coordinating session 2026-12-18). The machine's own blow is
+	 * unchanged. No gameplay attribute.
+	 */
+	static const TCHAR* DeployableShootsWeaponPercentStat;
+
+	/** The percent of the summoner's weapon damage `DeployableShootsWeaponPercentStat` gives this machine's bolt now: 0 without one. */
+	float ShootsWeaponPercent() const;
+
+	/**
+	 * Loose one bolt of the summoner's at `Target`, for `Percent`, when it stands within `WeaponBoltReachCm`. Public so a
+	 * test can drive it. @return the bolt, or null when none was loosed
+	 */
+	class ACataclysmProjectile* LooseAWeaponBoltAt(AActor* Target, float Percent);
+
+	/**
+	 * How far the bolt reaches: the placing skill's range when it was placed, recorded by `UCataclysmDeployableSkill::
+	 * DeployOne` (the Effigy's 14 m); the machine's own reach for a machine placed before a load, which records none.
+	 */
+	float WeaponBoltReachCm() const;
+
+	/** The placing skill's range, recorded at the placing. Nought until then, and after a load. NOT SAVED. */
+	float PlacingSkillRangeCm = 0.0f;
+
+	/** The skill that placed this machine, recorded at the placing; null after a load. The bolt's firing skill. NOT SAVED. */
+	TWeakObjectPtr<const class UGameplayAbility> PlacedBySkill;
+
+	/** How fast the bolt flies, and how far past its enemy it goes. JUDGEMENTS, as Parting Shot's bolt's. */
+	static constexpr float WeaponBoltSpeedCmPerSecond = 3000.0f;
+	static constexpr float WeaponBoltReachPastCm = 200.0f;
+
+	/** The bolts `LooseAWeaponBoltAt` has loosed, oldest first. Read by tests. */
+	TArray<TWeakObjectPtr<class ACataclysmProjectile>> WeaponBoltsLoosed;
 
 	/** The stat for how many more bolts each shot fires. Ballista's fan, WAR-SPR-S-1. */
 	static const TCHAR* MachineExtraBoltsStat;
@@ -2578,7 +2695,8 @@ public:
 
 	/**
 	 * The lifetime this minion was given when it was made, after its summoner's `minion_duration`: what Rekindled
-	 * gives it again. Nought for one with no lifetime. Written by `Spawn`.
+	 * gives it again. Nought for one with no lifetime. Written by `Spawn`, and scaled with the time left when the
+	 * summoner's `minion_duration` moves (`UCataclysmNecromancerArmy::FiguresStep`, step 3, 2026-12-20).
 	 */
 	float GrantedLifetimeSeconds = 0.0f;
 
@@ -2596,19 +2714,21 @@ public:
 	 * Whether this minion's death will be an explosion. Issue #1515.
 	 *
 	 * THE SAME TEST `HandleDeath` MAKES, stated once so a caller can ask it
-	 * BEFORE the death: the death hook for Press-Ganged and Rekindled has to
-	 * know whether the minion it is replacing died quietly or exploded, and an
-	 * exploded minion has been destroyed by the time `HandleDeath` returns.
+	 * BEFORE the death, since an exploded minion has been destroyed by the time
+	 * `HandleDeath` returns. The death hook asked it for Press-Ganged's and
+	 * Rekindled's replacement, until the owner's Ritualist tree edit of
+	 * 2026-12-20 removed the last of them; tests ask it now.
 	 */
 	bool ExplodesOnDeath() const;
 
 	/**
 	 * The summon skill that made this minion, or null. Issue #1515.
 	 *
-	 * A REPLACEMENT IS THE KIND THIS SKILL MAKES, ruled 2026-09-23 under the
-	 * owner's delegation: Press-Ganged and Rekindled summon what the summon skill
-	 * that made the lost minion summons. Weak, because the skill belongs to the
-	 * summoner and can go before the minion does.
+	 * A RE-SUMMON IS THE KIND THIS SKILL MAKES: the wait to summon a lost minion
+	 * again summons what the summon skill that made it summons, as Press-Ganged's
+	 * replacement did (ruled 2026-09-23) until the owner's Ritualist tree edit of
+	 * 2026-12-20 removed it. Weak, because the skill belongs to the summoner and
+	 * can go before the minion does.
 	 */
 	TWeakObjectPtr<UCataclysmSummonSkill> SummonedBy;
 
@@ -2653,8 +2773,9 @@ public:
 
 	/**
 	 * What this minion's own blow is multiplied by on a creature: its summoning skill's level factor
-	 * (`UCataclysmSkillLevels::DamageFactor`), READ ONCE WHEN IT WAS MADE, as a ground zone's is when it is laid. Issue
-	 * #2764, slice 2b, by judgement 4 (accepted 2026-11-19). 1 for a minion no levelling skill made.
+	 * (`UCataclysmSkillLevels::DamageFactor`). Issue #2764, slice 2b, by judgement 4 (accepted 2026-11-19), read once when
+	 * it was made, as a ground zone's is when it is laid; since step 3 (2026-12-20) the army's step re-reads it from
+	 * the skill's level now (`UCataclysmNecromancerArmy::FiguresStep`). 1 for a minion no levelling skill made.
 	 */
 	float LevelFactorOnCreatures = 1.0f;
 
@@ -2693,10 +2814,106 @@ public:
 	 * a blow that landed. Public so a test can lay them without a swing.
 	 */
 	int32 LayTheEffectsItsBlowsLay(AActor* Target);
+
+	/**
+	 * A MINION'S CHARGE, the one mechanism Barrow Guard's skill enchantment (DTH-GS-U-4, "Your Barrow Guards charge the
+	 * farthest enemy within 12 meters as they rise, with 100% Cripple chance against everything in their path") and
+	 * Wailing Host's (DTH-GS-S-5, "Shades of your Wailing Host pass through enemies, striking each one they pass") share,
+	 * as the coordinating session ruled 2026-12-19. Before it nothing in the project moved a minion over time: Summon
+	 * Imp's throw only chooses where it rises, and a knockback is one move.
+	 *
+	 * The body walks straight toward `ToPoint` at `SpeedCmPerSecond`, in steps of at most `LongestMinionChargeStepCm`,
+	 * each a `UCataclysmMovement::MoveWithoutSticking`, so a wall or pillar stops it. Through enemies' bodies when
+	 * `bThroughBodies`, as a charge that passes through enemies goes; it is put out of any body it ends in. THROUGH THE
+	 * BODIES OF THE PLAYER'S OTHER MINIONS AND THRALLS ON EVERY STEP, which otherwise block one another (#2861): Barrow
+	 * Guard's guards and Wailing Host's shades rise on one spot, and the charge is a ruled straight run, so a fellow
+	 * minion must not push it sideways or up (ruled 2026-12-19); walking keeps the blocking. At its end it steps out of
+	 * any such body it stands inside, as it does out of an enemy's, so two guards side by side do not end inside each
+	 * other (ruled 2026-12-19). Each enemy its
+	 * body touches on a step, for the first time this charge, gets what `Lays` says, once. While it runs the brain's
+	 * attacks are refused (`AttackChosenByItsBrain`) and its walk is stopped each step, so the brain does not steer it.
+	 * It ends at `ToPoint`, at a wall, or when the minion is stunned, knocked down or pinned.
+	 *
+	 * ON THE MINION, NOT ON THE SKILL THAT RAISED IT: Barrow Guard's use has ended by the time its guards charge.
+	 */
+	void BeginMinionCharge(const FVector& ToPoint, float SpeedCmPerSecond, ECataclysmMinionChargeLays Lays,
+						   bool bThroughBodies);
+
+	/**
+	 * Wailing Host's passes (DTH-GS-S-5). From now until it is gone, the minion makes charges through enemies' bodies:
+	 * each runs through the nearest living enemy within its notice radius to `BeyondCm` past that enemy's centre,
+	 * striking each enemy it passes through with its own blow, and when one ends the next sets out toward the enemy then
+	 * nearest. EACH PASS STRIKES: an enemy met again on a later pass is struck again (ruled 2026-12-19: a lasting
+	 * minion). Its brain's attacks are refused for good, because the passes are how it attacks.
+	 */
+	void BeginPassesThroughEnemies(float SpeedCmPerSecond, float BeyondCm);
+
+	/**
+	 * One frame of the charge, and the start of the next pass when passes are on and none runs. Called by `Tick`.
+	 * PUBLIC SO A TEST CAN DRIVE IT WITHOUT TICKING A WORLD, as `ACataclysmEnemyCharacter::AdvanceCharge` is.
+	 */
+	void AdvanceMinionCharge(float DeltaSeconds);
+
+	/** Whether a charge is running now. */
+	bool IsMinionCharging() const { return bMinionCharging; }
+
+	/** Whether this minion makes Wailing Host's passes (`BeginPassesThroughEnemies`). */
+	bool MakesPasses() const { return bMakesPasses; }
+
+	/** How far the running or last charge has walked, in centimetres. Read by tests. */
+	float MinionChargeTravelledCm = 0.0f;
+
+	/** How many charges this minion has begun, passes included. Read by tests. */
+	int32 MinionChargesBegun = 0;
+
+	/** The enemies the running or last charge has met, in the order it met them. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> MetThisCharge;
+
+	/** The longest single step of a minion's charge, so a fast charge cannot step past a body it should meet. */
+	static constexpr float LongestMinionChargeStepCm = 25.0f;
+
+	/**
+	 * Less than this left of a frame's distance is not stepped. A shade's pass at 1500 cm/s covers 25.000002 cm in a
+	 * sixtieth of a second in floating point: a 25 cm step and then one of 0.000002 cm, which the engine does not move
+	 * at all. Found 2026-12-19; until then that leftover step ended every such frame's charge as if a wall had.
+	 */
+	static constexpr float SmallestMinionChargeStepCm = 0.1f;
+
+	/** A step shorter than this is never read as stopped by a wall, however little it moved. */
+	static constexpr float ShortestStepAWallStopsCm = 1.0f;
+
+	/** How far past its own body's edge a charge looks for bodies to meet: wider than the widest enemy's radius. */
+	static constexpr float MeetsBodiesWithinCm = 200.0f;
 	//~ End
 
 protected:
 	virtual void BeginPlay() override;
+
+	/** One step of the charge, of at most `StepCm`. See `BeginMinionCharge`. */
+	void StepMinionCharge(float StepCm);
+
+	/** The charge stops where it is; out of any enemy's body when it went through bodies, and out of any fellow's. */
+	void EndMinionCharge();
+
+	/**
+	 * Back along the line toward `MinionChargeStart`, in steps of 10 cm and never past it, to the first point where
+	 * this body overlaps no living enemy (only when the charge went through bodies) and no other body its summoner
+	 * commands; unswept. Answers whether it moved.
+	 */
+	bool StepOutOfBodiesAfterACharge();
+
+	/** The next of `BeginPassesThroughEnemies`' passes, toward the nearest living enemy; false with none in reach. */
+	bool BeginNextPass();
+
+	bool bMinionCharging = false;
+	bool bMakesPasses = false;
+	bool bMinionChargeThroughBodies = false;
+	ECataclysmMinionChargeLays MinionChargeLays = ECataclysmMinionChargeLays::TheSummonsEffects;
+	FVector MinionChargeEnd = FVector::ZeroVector;
+	FVector MinionChargeStart = FVector::ZeroVector;
+	float MinionChargeSpeedCmPerSecond = 0.0f;
+	float PassSpeedCmPerSecond = 0.0f;
+	float PassBeyondCm = 0.0f;
 
 	UPROPERTY(VisibleAnywhere, Category = "Cataclysm|Minion")
 	TObjectPtr<UCataclysmAbilitySystemComponent> AbilitySystemComponent;

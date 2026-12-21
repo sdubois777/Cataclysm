@@ -1019,6 +1019,26 @@ public:
 	TWeakObjectPtr<AActor> SentBackBy;
 
 	/**
+	 * Whether Coil of Embers' row has caught this shot, or threw it back (`UCataclysmSelfBuffSkill::CatchShots`,
+	 * DEM-WHP-P-6, 2026-12-18). A shot holding it is never caught again, so two coils cannot pass one back and forth.
+	 */
+	bool bCaughtByCoils = false;
+
+	/**
+	 * End this shot where it is, caught in a coil: no blast, no hit, no split, no splinters and no bounce, and it does not
+	 * come back; `OnFinished` is still broadcast. Marks it `bCaughtByCoils`. Nothing once it has finished.
+	 */
+	void EndCaughtByCoils();
+
+	/**
+	 * End this shot where it is because its thrower has taken it back into the hand: Sundering Arc's skill enchantment
+	 * (WAR-GAX-H-1, approved by the coordinating session 2026-12-19) recalls a Spinning Axe in flight at once. As
+	 * `EndCaughtByCoils` ends a shot: no blast, no hit, no split, no splinters and no bounce, and it does not fly back;
+	 * `OnFinished` is still broadcast, so the use that threw it ends as it would at the hand. Nothing once it has finished.
+	 */
+	void EndRecalledToTheHand();
+
+	/**
 	 * Whether the stretch `From` to `To` of this sub-step brought it within a void aura that consumes it, and if so
 	 * end it there with no blast and no hit. See `UCataclysmVoidAura`. Asked by `Step` after it moves and before it
 	 * hits anything, so a shot consumed on the step it would land delivers nothing. Never for a shot that deals

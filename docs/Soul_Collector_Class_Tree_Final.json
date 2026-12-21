@@ -67,7 +67,7 @@
       "data": {
         "kind": "basic",
         "name": "Last Breath",
-        "description": "Each kill restores 1% of your maximum health for every 2 points.",
+        "description": "Each kill restores 0.5% of your current health per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -133,7 +133,7 @@
       "data": {
         "kind": "basic",
         "name": "Between the Dead",
-        "description": "+1% increased Movement Speed per point for 4 seconds after you kill, so you reach the next pack before your Fervour begins to decay.",
+        "description": "+1% increased Movement Speed per point for 4 seconds after you kill.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -177,7 +177,7 @@
       "data": {
         "kind": "basic",
         "name": "Claimed",
-        "description": "+1% increased damage per point for 4 seconds after you kill an enemy.",
+        "description": "+1% more damage per point for 4 seconds after you kill an enemy.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -221,7 +221,7 @@
       "data": {
         "kind": "basic",
         "name": "Soul Fuel",
-        "description": "Your skills that have a cooldown, other than movement skills, spend up to 10 Fervour when you use them, and deal +1% increased damage for every 4 points for each Fervour they spend.",
+        "description": "Your skills that have a cooldown, other than movement skills, spend up to 10 Fervour when you use them, and deal +1% increased damage per point for each Fervour they spend.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 12
@@ -243,7 +243,7 @@
       "data": {
         "kind": "basic",
         "name": "Held Close",
-        "description": "+3% increased Crowd Control Resistance per point while you hold 50 or more Fervour. Crowd control stops your kills, and stopped kills let your Fervour decay.",
+        "description": "+3% increased Crowd Control Resistance per point while you hold 50 or more Fervour.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -258,14 +258,14 @@
     {
       "id": "keystone_spine_001",
       "position": {
-        "x": -60.0,
-        "y": 200.0
+        "x": -317.6228564637503,
+        "y": -134.64412282920142
       },
       "type": "keystone",
       "data": {
         "kind": "keystone",
         "name": "Gathered Souls",
-        "description": "Each enemy that dies within 6 metres of you, whoever kills it, gives you a stack of Gathered Souls. Each stack gives 2% increased Attack Speed and 2% increased Movement Speed, up to 10 stacks. Gathered Souls lasts 6 seconds, restarted by each new stack.",
+        "description": "Each enemy that dies within 6 metres of you gives you a stack of Gathered Souls. Each stack gives 2% increased Attack Speed and 2% increased Movement Speed, up to 10 stacks. Gathered Souls lasts 6 seconds, restarted by each new stack.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -331,7 +331,7 @@
       "data": {
         "kind": "basic",
         "name": "Ossuary",
-        "description": "+2% increased maximum Fervour per point.",
+        "description": "+5 maximum Fervour per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -529,7 +529,7 @@
       "data": {
         "kind": "basic",
         "name": "Generous Count",
-        "description": "Each Fervour threshold is reached 1 Fervour sooner per point.",
+        "description": "You require 10% less Fervour per point to reach each of your Fervour related thresholds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -617,7 +617,7 @@
       "data": {
         "kind": "keystone",
         "name": "Tolling Count",
-        "description": "Each time your Fervour rises to a threshold you have opened, you release a blast dealing 100% of your weapon damage to every enemy within 5 metres. Each threshold can do this once every 5 seconds.",
+        "description": "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This happens for each unique threshold.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -661,7 +661,7 @@
       "data": {
         "kind": "basic",
         "name": "Empty Hands",
-        "description": "+2% increased Attack Speed per point while you hold fewer than 20 Fervour, to fill the bar again quickly.",
+        "description": "+2% increased Attack Speed per point while you hold fewer than 20 Fervour.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -705,7 +705,7 @@
       "data": {
         "kind": "basic",
         "name": "Kill Chain",
-        "description": "Kills within 2 seconds of each other form a chain. +1% increased damage for every 2 points for each kill in your current chain, up to 10 kills.",
+        "description": "Kills within 2 seconds of each other form a chain. +0.5% increased damage per point for each kill in your current chain, up to 10 kills.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -727,7 +727,7 @@
       "data": {
         "kind": "basic",
         "name": "Unbroken Chain",
-        "description": "A chain of kills allows 1 second more between kills for every 4 points. The same applies to Soul Tide.",
+        "description": "Kills in a chain may be 0.25 seconds further apart per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -771,7 +771,7 @@
       "data": {
         "kind": "basic",
         "name": "Quarry",
-        "description": "+2% increased damage per point against Elite and stronger creatures, which give the most Fervour.",
+        "description": "+2% increased damage per point against Elite and stronger creatures.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -969,7 +969,7 @@
       "data": {
         "kind": "basic",
         "name": "Sapping Cold",
-        "description": "Each enemy in your Siphon deals 1% reduced damage per point and has 3% reduced Movement Speed and Attack Speed for every 2 points, and you gain +1% increased damage and +1% increased Movement Speed for every 2 points for each of them, up to 10 enemies.",
+        "description": "Each enemy in your Siphon deals 1% reduced damage per point and has 1.5% reduced Movement Speed and Attack Speed per point, and you gain +0.5% increased damage and +0.5% increased Movement Speed per point for each of them, up to 10 enemies.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -991,7 +991,7 @@
       "data": {
         "kind": "basic",
         "name": "Pall of Souls",
-        "description": "+1% increased area of your Siphon per point for every 20 Fervour you hold.",
+        "description": "+10% increased area of your Siphon per point for every 20 Fervour you hold.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1013,7 +1013,7 @@
       "data": {
         "kind": "basic",
         "name": "Life Siphon",
-        "description": "At 10 points: each enemy in your Siphon restores 1% of your maximum health each second, up to 5 enemies.",
+        "description": "Each enemy in your Siphon restores 0.1% of your maximum health per point each second, up to 5 enemies.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -1035,7 +1035,7 @@
       "data": {
         "kind": "basic",
         "name": "Drain",
-        "description": "Your Siphon deals damage over time to every enemy in it: 2% of your weapon damage per point each second, as Death damage.",
+        "description": "Your Siphon deals damage over time to every enemy in it: 2% of your weapon damage per point each second.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1101,7 +1101,7 @@
       "data": {
         "kind": "basic",
         "name": "Stolen Strength",
-        "description": "+1% increased Damage Reduction for every 4 points for each enemy in your Siphon, up to 10 enemies.",
+        "description": "+0.1% increased Damage Reduction per point for each enemy in your Siphon, up to 10 enemies.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1145,7 +1145,7 @@
       "data": {
         "kind": "basic",
         "name": "Lingering Pull",
-        "description": "Enemies stay in your Siphon for 1 second for every 4 points after they leave its area.",
+        "description": "Enemies stay in your Siphon for 0.5 seconds per point after they leave its area.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1189,7 +1189,7 @@
       "data": {
         "kind": "keystone",
         "name": "Hungering Siphon",
-        "description": "Your Siphon deals damage over time to every enemy in it: 0.5% of your weapon damage each second for every 5 Fervour you hold, as Death damage.",
+        "description": "Your Siphon deals damage over time to every enemy in it: 1% of your weapon damage each second for every 5 Fervour you hold, as Death damage.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1240,16 +1240,16 @@
         "isDecision": true,
         "options": [
           {
-            "name": "Soul Tide",
-            "description": "Kills within 2 seconds of each other give 1 extra Fervour each, so chains of kills fill the bar fast."
+            "name": "Full Lantern",
+            "description": "+10 to all attributes when at maximum Fervour. Fervour reserved counts as Fervour held."
           },
           {
             "name": "Reaper's Due",
             "description": "Each hit on a Boss gives 5 Fervour (at most twice a second), and Fervour does not decay while a Boss is within 15 metres."
           },
           {
-            "name": "Swift Reaper",
-            "description": "+2% increased Movement Speed for every 10 Fervour held."
+            "name": "Reap Again",
+            "description": "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown."
           }
         ],
         "selectedOption": null,
@@ -1279,16 +1279,16 @@
         "isDecision": true,
         "options": [
           {
-            "name": "Second Wind",
-            "description": "Reaching a full bar refills your health and mana, once every 60 seconds."
+            "name": "Death's Focus",
+            "description": "While above 100 Fervour, you have 100% crit chance and +200% crit multiplier."
           },
           {
             "name": "Spirit Volley",
             "description": "Each Fervour you gain from a kill flies to you as a spirit that strikes the nearest enemy on its way for 30% of weapon damage. Kills make spirits, spirits make kills."
           },
           {
-            "name": "Death's Focus",
-            "description": "+1% critical strike chance for every 20 Fervour held."
+            "name": "Unspent",
+            "description": "When you spend Fervour there is a 15% chance to regain the full amount."
           }
         ],
         "selectedOption": null,
@@ -1319,15 +1319,15 @@
         "options": [
           {
             "name": "Phylactery",
-            "description": "A blow that would kill you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every 60 seconds."
+            "description": "While at maximum Fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon."
           },
           {
             "name": "Reaper's Edge",
             "description": "Your hits kill a non-Boss enemy below 15% health outright, and those kills give double Fervour."
           },
           {
-            "name": "Soul Haste",
-            "description": "+3% increased Attack Speed for every 10 Fervour held."
+            "name": "Spent Souls Rise",
+            "description": "Every 10 Fervour you spend creates a Risen minion."
           }
         ],
         "selectedOption": null,
@@ -1358,7 +1358,7 @@
         "options": [
           {
             "name": "Wearer of the Dead",
-            "description": "Killing an Elite or stronger creature gives you its modifiers for 20 seconds."
+            "description": "While above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds."
           },
           {
             "name": "The Ferryman",
@@ -1366,7 +1366,7 @@
           },
           {
             "name": "Soul Barrage",
-            "description": "+1 projectile for every 10 Fervour held."
+            "description": "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent."
           }
         ],
         "selectedOption": null,
@@ -1653,7 +1653,7 @@
       "data": {
         "kind": "basic",
         "name": "Cinders Kept",
-        "description": "3% per point of the Fervour you spend returns to you 4 seconds later.",
+        "description": "5% per point of the Fervour you spend returns to you 4 seconds later.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

@@ -312,7 +312,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const int32 Due = ScreenDungeonDueIn(*Scene.Run, 3.0f);
+	const int32 Due = ScreenDungeonDueIn(*Scene.Run, 2.0f);
 	const FCataclysmDungeon* Dungeon = Due != INDEX_NONE ? Scene.Run->FindDungeon(Due) : nullptr;
 	const FCataclysmCity* City = Dungeon != nullptr ? Scene.Run->Map->Find(Dungeon->CityId) : nullptr;
 	if (!TestNotNull(TEXT("set-up: the opening wave stood an ordinary dungeon on a standing city"), City))
@@ -325,7 +325,8 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 
 	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
 	const int32 Gloves = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 0.0f));
-	const int32 Boots = Bag->AddItem(PlainOf(TEXT("Boots_Treads"), 0, 250.0f));
+	// THE BOOTS AT 750 RESIDUE: a level day and seven penalty days, eight forge days, two days of the run (2026-12-20).
+	const int32 Boots = Bag->AddItem(PlainOf(TEXT("Boots_Treads"), 0, 750.0f));
 	Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
 	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
 	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
@@ -339,7 +340,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	const FString Short = Screen->MessageText();
 	const FCataclysmForgeUpgrade ShortPlan = UCataclysmForgeCraft::PlanFor(Scene.World, FCataclysmForgeTarget::Carried(Gloves));
 
-	// AN UPGRADE WHOSE THREE DAYS RUN THE DUNGEON'S TIMER OUT: the question names it.
+	// AN UPGRADE WHOSE TWO DAYS RUN THE DUNGEON'S TIMER OUT: the question names it.
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Boots)));
 	Screen->ClickUpgradeForTests();
 	const FString Warned = Screen->MessageText();
@@ -349,9 +350,9 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	Screen->ClickUpgradeForTests();
 	const FString Done = Screen->MessageText();
 
-	const FString Warning = FString::Printf(TEXT(" Within 3 days, 1 dungeon's timer runs out: dungeon %d (%s) hits %s on day %d."),
-											Due, *DueName, *CityName, Today + 3);
-	AddInfo(FString::Printf(TEXT("FORGE TIMERS: dungeon %d (%s) due in 3 on %s; one day: '%s'; three days: '%s'; done: '%s'"),
+	const FString Warning = FString::Printf(TEXT(" Within 2 days, 1 dungeon's timer runs out: dungeon %d (%s) hits %s on day %d."),
+											Due, *DueName, *CityName, Today + 2);
+	AddInfo(FString::Printf(TEXT("FORGE TIMERS: dungeon %d (%s) due in 2 on %s; one day: '%s'; two days: '%s'; done: '%s'"),
 							Due, *DueName, *CityName, *Short, *Warned, *Done));
 
 	TestEqual(TEXT("set-up: the gloves' upgrade costs one day"), ShortPlan.Days, 1);
@@ -364,7 +365,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	TestEqual(TEXT("the second press raises the boots"), Bag->ItemAt(Boots)->GearLevel, 1);
 	TestTrue(TEXT("and says what it cost"), Done.StartsWith(TEXT("Raised to +1. It cost ")));
 	TestTrue(TEXT("then what the days did: the dungeon resolved, by its number and name, which only that part says"),
-			 Done.Contains(FString::Printf(TEXT(" Meanwhile, days %d to %d: dungeons resolved: "), Today, Today + 3))
+			 Done.Contains(FString::Printf(TEXT(" Meanwhile, days %d to %d: dungeons resolved: "), Today, Today + 2))
 				 && Done.Contains(FString::Printf(TEXT("%d (%s)"), Due, *DueName)));
 	TestTrue(TEXT("and the city it hit"), Done.Contains(FString::Printf(TEXT("%s lost "), *CityName)));
 	TestNull(TEXT("CONTROL: the dungeon is gone from the run"), Scene.Run->FindDungeon(Due));
@@ -491,10 +492,9 @@ bool FCataclysmForgeScreenMapButtonPressTest::RunTest(const FString&)
 
 namespace CataclysmForgeScreenTest
 {
-	/** The action rows a tab shows: neither a heading nor a greyed reason. Crafting slice 1. */
-	TArray<FName> ActionRowsOn(UCataclysmForgeWidget& Screen, ECataclysmCraftTab Tab)
+	/** The action rows the screen shows now: neither a heading nor a greyed reason. Crafting slice 1. */
+	TArray<FName> ActionRowsShown(const UCataclysmForgeWidget& Screen)
 	{
-		Screen.SelectTabForTests(Tab);
 		TArray<FName> Out;
 		for (const FCataclysmCraftRow& Row : Screen.RowsShown())
 		{
@@ -504,6 +504,13 @@ namespace CataclysmForgeScreenTest
 			}
 		}
 		return Out;
+	}
+
+	/** The action rows a tab shows on its opening view. */
+	TArray<FName> ActionRowsOn(UCataclysmForgeWidget& Screen, ECataclysmCraftTab Tab)
+	{
+		Screen.SelectTabForTests(Tab);
+		return ActionRowsShown(Screen);
 	}
 
 	/** Every action the screen offers for the piece chosen, from its lists, as before tabs existed. */
@@ -532,6 +539,12 @@ namespace CataclysmForgeScreenTest
  * Crafting slice 1, issue #2919: the tabs between them show every action the screen offers, each on exactly one
  * tab, and the tab the mocks put it on -- the upgrade and the affixes on the Forge, the combines on the Jeweler. A
  * carried helm with two affixes, and upgrade stones to combine. Prints "TABS".
+ *
+ * THE PROGRESSIVE VIEWS (the owner, 2026-12-18): an affix's reroll, perfect, raise and shift are no longer on the Forge
+ * tab's opening view but on the view of that affix, which pressing it on the card opens; so the views are counted with
+ * the tabs, each affix's once, and every action is still in exactly one place. The residue options an affix's view
+ * repeats under "RESIDUE OPTION" are the opening view's own rows by design and are not counted again (none is held
+ * here).
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenTabsHoldEveryActionOnceTest,
 	"Cataclysm.ForgeScreen.TheTabsShowEveryActionOnceAndWhereTheMocksPutIt",
@@ -581,15 +594,41 @@ bool FCataclysmForgeScreenTabsHoldEveryActionOnceTest::RunTest(const FString&)
 
 	TMap<FName, ECataclysmCraftTab> TabOfAction;
 	int32 Shown = 0;
-	for (const ECataclysmCraftTab Tab : UCataclysmForgeLayout::CraftTabs())
+	const auto Count = [this, &TabOfAction, &Shown](const TArray<FName>& Names, ECataclysmCraftTab Tab)
 	{
-		for (const FName Name : ActionRowsOn(*Screen, Tab))
+		for (const FName Name : Names)
 		{
+			if (Name == UCataclysmForgeLayout::StabilizerButtonName() || Name == UCataclysmForgeLayout::ShardsButtonName())
+			{
+				if (TabOfAction.Contains(Name))
+				{
+					continue;
+				}
+			}
 			++Shown;
-			TestFalse(FString::Printf(TEXT("%s is on one tab only"), *Name.ToString()), TabOfAction.Contains(Name));
+			TestFalse(FString::Printf(TEXT("%s is in one place only"), *Name.ToString()), TabOfAction.Contains(Name));
 			TabOfAction.Add(Name, Tab);
 		}
+	};
+	for (const ECataclysmCraftTab Tab : UCataclysmForgeLayout::CraftTabs())
+	{
+		Count(ActionRowsOn(*Screen, Tab), Tab);
 	}
+	// EACH AFFIX'S VIEW ON THE FORGE TAB, opened by pressing the affix on the card.
+	Screen->SelectTabForTests(ECataclysmCraftTab::Forge);
+	const TArray<FName> Opening = ActionRowsShown(*Screen);
+	for (const FCataclysmForgeAffixAction& Action : Screen->AffixActionsShown())
+	{
+		TestFalse(FString::Printf(TEXT("%s is not on the opening view"), *Action.ButtonName.ToString()),
+				  Opening.Contains(Action.ButtonName));
+	}
+	for (int32 Affix = 0; Affix < Helm.Affixes.Num(); ++Affix)
+	{
+		Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardAffixButtonNameFor(Affix));
+		TestEqual(FString::Printf(TEXT("affix %d is selected"), Affix), Screen->SelectedAffixForTests(), Affix);
+		Count(ActionRowsShown(*Screen), ECataclysmCraftTab::Forge);
+	}
+	Screen->ClickActionForTests(UCataclysmForgeLayout::ViewBackButtonName());
 	TestEqual(TEXT("the tabs show as many actions as the screen offers"), Shown, Offered.Num());
 	for (const FName Name : Offered)
 	{
@@ -1127,8 +1166,8 @@ bool FCataclysmForgeScreenGeneratedAssetTest::RunTest(const FString&)
  * CRAFTING SCREEN SLICE 2b: every action row shows what its press asks. On the generated screen, the upgrade's row shows
  * the stone it takes with the count held, the gold and the days, read from the same quote the press uses: the first
  * press asks for that gold and those days, and lifts the row's ground. With no stone held the row is greyed with its
- * refusal under it, and the press gives the same refusal. An Exalted piece's Reroll and Perfect rows are greyed with the
- * press's own refusal. The column header shows over a tab with actions and not over the Learned tab's. Prints
+ * refusal under it, and the press gives the same refusal. An Exalted piece's Reroll and Perfect rows, on its affix's
+ * view since the progressive views (2026-12-18), are greyed with the press's own refusal. The column header shows over a tab with actions and not over the Learned tab's. Prints
  * "ACTION ROWS".
  */
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmForgeScreenActionRowsTest,
@@ -1263,6 +1302,9 @@ bool FCataclysmForgeScreenActionRowsTest::RunTest(const FString&)
 	Exalted.bExalted = true;
 	const int32 ExaltedCell = Bag->AddItem(Exalted);
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(ExaltedCell)));
+	// THE AFFIX'S ROWS ARE ON ITS OWN VIEW, opened by pressing it on the card (the progressive views, 2026-12-18).
+	Screen->ClickCardRowForTests(UCataclysmForgeLayout::CardAffixButtonNameFor(0));
+	TestEqual(TEXT("set-up: the Exalted piece's affix is selected"), Screen->SelectedAffixForTests(), 0);
 	FString ExaltedReasons;
 	for (const FCataclysmForgeAffixAction& Action : UCataclysmForgeLayout::AffixActionsFor(Exalted))
 	{
