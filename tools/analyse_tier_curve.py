@@ -190,7 +190,7 @@ def end_of_tier_boss(tier, level, scale):
     the same seconds to kill its plain health. Both sides wear dropped gear only, so the gate's damage, which is fitted
     to kill the boss in 304 seconds and would make the health measure circular, is not used.
 
-    At tier 2 the damage figure is adopted, 0.10005 on the flat 0.0208 and so 0.0946 by the same plain hit on the Pillar's
+    At tier 2 the damage figure is adopted, 0.10005 on the flat 0.0208 and so 0.0946 (0.00807 since 2026-12-20) by the same plain hit on the Pillar's
     0.0220 since tier 2 rose by ring, and the health figure is not: the coordinating session held tier 2's
     1.89, because this health figure rests on the player's damage growth across a tier, the model's weakest part.
     Returns {"damage": ..., "health": ..., "reference": (share, seconds)}."""

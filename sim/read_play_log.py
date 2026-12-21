@@ -50,7 +50,14 @@ TS = re.compile(r"^\[(\d{4}\.\d{2}\.\d{2}-\d{2}\.\d{2}\.\d{2}):(\d{3})\]")
 SUMMARY = re.compile(
     r"COMBAT SUMMARY: floor (\d+) of (\d+), tier (\d+), character level (\d+), ([\d.]+) seconds with a creature in "
     r"combat, landed (\d+) by the player's skills and (\d+) by minions \((\d+) of it to health\), creature health "
-    r"removed (\d+)( \(a Horde wave\))?")
+    r"removed (\d+)(?: \(([^)]*)\))?")
+# WHAT THE LINE ENDS WITH, inside its brackets (`ACataclysmDungeonGameMode::CombatSummaryEnding`): nothing for a floor
+# cleared; "a Horde wave, N left standing" for a wave cleared or handed over; "left with N creatures alive" for a floor
+# ended before it was cleared, and "a Horde wave, left with N creatures alive" for a wave. Before 2026-12-20 a wave's
+# said "a Horde wave" alone, and a floor not cleared wrote no line at all.
+WAVE = "a Horde wave"
+LEFT_STANDING = re.compile(r"(\d+) left standing")
+LEFT_ALIVE = re.compile(r"left with (\d+) creatures alive")
 BOSS = re.compile(r"LogCataclysm: .*Cataclysm boss (\S+): (\d+) health \(the arena's x([\d.]+)(?: at tier (\d+))? included\)"
                   r"(?:.*; the character is level (\d+))?")
 
@@ -69,9 +76,16 @@ def floors_in(lines):
         m = SUMMARY.search(line)
         if m:
             g = m.groups()
+            ending = g[9] or ""
+            standing, alive = LEFT_STANDING.search(ending), LEFT_ALIVE.search(ending)
             out.append(dict(floor=int(g[0]), floors=int(g[1]), tier=int(g[2]), level=int(g[3]), seconds=float(g[4]),
                             player=float(g[5]), minions=float(g[6]), blows_to_health=float(g[7]),
-                            removed=float(g[8]), wave=bool(g[9])))
+                            removed=float(g[8]), wave=ending.startswith(WAVE),
+                            # HOW MANY OF A WAVE STOOD AT ITS HAND-OVER; None on a floor that is not a wave, on one
+                            # left before it was cleared, and on a wave logged before 2026-12-20.
+                            left_standing=int(standing.group(1)) if standing else None,
+                            # HOW MANY WERE ALIVE WHEN A FLOOR OR WAVE WAS LEFT UNCLEARED; None when it was cleared.
+                            left_alive=int(alive.group(1)) if alive else None))
     return out
 
 

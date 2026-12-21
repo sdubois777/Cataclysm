@@ -150,7 +150,7 @@ bool FCataclysmForgeSocketsAddTest::RunTest(const FString&)
 	TestEqual(TEXT("three days below 100 residue"), Plan.Days, 3);
 	TestEqual(TEXT("750 gold a time, at 87 residue 2,055"), Plan.Gold, static_cast<int64>(2055));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::SocketWorkQuestion(Plan),
-			  FString(TEXT("Press again to add a socket: one Shattered Core, 2,055 gold, residue 87 to 102, 3 days of "
+			  FString(TEXT("Press again to add a socket: one Shattered Core, 2,055 gold, residue 87 to 102, 1 day of "
 						   "the run; its type is rolled.")));
 	TestEqual(TEXT("no Shattered Core"), UCataclysmForge::AddSocketOf(OneSocket, 2, 0, 1, 1000000).Refusal,
 			  FString(TEXT("Adding a socket takes a Shattered Core; 0 held.")));
@@ -192,7 +192,7 @@ bool FCataclysmForgeSocketsAddTest::RunTest(const FString&)
 	TestTrue(TEXT("socket 1 is as it was"), After->Sockets[0].Type == ECataclysmSocketType::Defense);
 	TestEqual(TEXT("residue 87 becomes 102"), After->Residue, 102.0f, 0.001f);
 	TestEqual(TEXT("the Shattered Core is used"), Scene.Bag()->CountOfMaterial(Core), 0);
-	TestEqual(TEXT("three days passed"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("three forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("2,055 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(2055));
 
 	// A SECOND ADDITION: the helm holds its 2 now, so it is refused and nothing moves.
@@ -201,7 +201,7 @@ bool FCataclysmForgeSocketsAddTest::RunTest(const FString&)
 	TestEqual(TEXT("a third socket on a helm is refused"), static_cast<int32>(Refused),
 			  static_cast<int32>(ECataclysmForgeResult::Refused));
 	TestEqual(TEXT("saying so"), Message, FString(TEXT("That piece holds its most sockets, 2.")));
-	TestEqual(TEXT("and no day passed"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("and no day passed"), Scene.Run->Day(), DayBefore + 1);
 	AddInfo(FString::Printf(TEXT("SOCKET ADDED: %s socket, residue %.0f, day %d to %d, gold %lld; then '%s'"),
 							*UCataclysmGems::SocketTypeName(Added.Type), After->Residue, DayBefore, Scene.Run->Day(),
 							GoldBefore - Scene.State->GetOwnGold(), *Message));
@@ -325,7 +325,7 @@ bool FCataclysmForgeSocketsChangeTest::RunTest(const FString&)
 	TestEqual(TEXT("500 gold a time, at 87 residue 1,370"), Plan.Gold, static_cast<int64>(1370));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::SocketWorkQuestion(Plan),
 			  FString(TEXT("Press again to make socket 1 a Utility socket: one Focusing Lens, 1,370 gold, residue 87 to "
-						   "97, 2 days of the run.")));
+						   "97, 1 day of the run.")));
 
 	FForgeSocketsScene Scene = MakeScene();
 	if (!TestTrue(TEXT("set-up: the scene was built"), Scene.IsUsable()))
@@ -356,7 +356,7 @@ bool FCataclysmForgeSocketsChangeTest::RunTest(const FString&)
 	TestEqual(TEXT("and still the only one"), After->Sockets.Num(), 1);
 	TestEqual(TEXT("residue 87 becomes 97"), After->Residue, 97.0f, 0.001f);
 	TestEqual(TEXT("the Focusing Lens is used"), Scene.Bag()->CountOfMaterial(Lens), 0);
-	TestEqual(TEXT("two days passed"), Scene.Run->Day(), DayBefore + 2);
+	TestEqual(TEXT("two forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	TestEqual(TEXT("1,370 gold was paid"), GoldBefore - Scene.State->GetOwnGold(), static_cast<int64>(1370));
 	AddInfo(FString::Printf(TEXT("SOCKET CHANGED: %s, residue %.0f, day %d to %d"),
 							*UCataclysmGems::SocketTypeName(After->Sockets[0].Type), After->Residue, DayBefore,

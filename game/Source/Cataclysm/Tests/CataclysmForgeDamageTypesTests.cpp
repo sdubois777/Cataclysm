@@ -331,7 +331,7 @@ bool FCataclysmForgeDamageTypesSpecificTest::RunTest(const FString&)
 	TestEqual(TEXT("five days below 100 residue"), Plan.Days, 5);
 	TestEqual(TEXT("1,250 gold, at 40 residue 2,250"), Plan.Gold, static_cast<int64>(2250));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::DamageTypeQuestion(Plan),
-			  FString(TEXT("Press again to infuse Demonic: one Sovereign Ingot, 2,250 gold, residue 40 to 90, 5 days of the "
+			  FString(TEXT("Press again to infuse Demonic: one Sovereign Ingot, 2,250 gold, residue 40 to 90, 1 day of the "
 						   "run.")));
 	TestEqual(TEXT("a type no sword can carry"), Refusal(Item, Void), FString(TEXT("That weapon cannot carry Void.")));
 	TestEqual(TEXT("a type it carries"), Refusal(Item, War), FString(TEXT("That weapon carries War already.")));
@@ -372,7 +372,7 @@ bool FCataclysmForgeDamageTypesSpecificTest::RunTest(const FString&)
 	TestEqual(TEXT("War, Death, Demonic"), TypesOf(*After), FString(TEXT("War, Death, Demonic")));
 	TestEqual(TEXT("residue 40 becomes 90"), After->Residue, 90.0f, 0.001f);
 	TestEqual(TEXT("the Sovereign Ingot is used"), Scene.Bag()->CountOfMaterial(Ingot), 0);
-	TestEqual(TEXT("five days passed"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("five forge days: one day of the run passed"), Scene.Run->Day(), DayBefore + 1);
 	return true;
 }
 

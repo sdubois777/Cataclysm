@@ -11830,6 +11830,25 @@ class TestTheSlowTheSizedBleedAndTheStacksThatLapseAlone(GadgetRowsOnAMadeUpShee
             ("attack_damage", "own_stacks", "trap_triggered", 0, 10.0),
             ("spell_damage", "own_stacks", "trap_triggered", 0, 10.0)]
 
+    KILL_WORDS = ("Each enemy you kill gives you +5% increased Evasion chance "
+                  "for 4 seconds")
+    KILL = {"Stat": "evasion", "Value Kind": "increased", "Value Low": 5,
+            "Value High": 5, "Scale": "own_stacks", "Scale Step": 1,
+            "Action Event": "kill", "Stack Seconds": 4}
+
+    def test_an_own_stack_with_no_cap_on_a_kill_is_carried_through(self, tmp_path):
+        """Perfect Hunter's shape, ruled 2026-12-20 (the Shadow tree, J1 (a)):
+        one stack a kill, 4 seconds each, no cap, so its stacks lapse alone.
+        THE CONTROL: the same row on `hit_dealt` is still refused for its
+        missing cap."""
+        out = self.out(tmp_path, self.KILL_WORDS, [self.KILL])
+        assert [(row["Stat"], row["ValueKind"], row["Scale"], row["ActionEvent"],
+                 row["ScaleMaxSteps"], row["StackSeconds"]) for row in out] == [
+            ("evasion", "increased", "own_stacks", "kill", 0, 4.0)]
+        with pytest.raises(gen.DataError, match="states no cap in Scale Max Steps"):
+            self.out(tmp_path, self.KILL_WORDS,
+                     [dict(self.KILL, **{"Action Event": "hit_dealt"})])
+
     def test_an_own_stack_with_no_cap_is_still_refused_on_any_other_event(self, tmp_path):
         """The guard against a cap forgotten stays everywhere else. THE CONTROL
         is the evasion row on `trap_placed`, which states its cap of 1."""
@@ -11842,14 +11861,15 @@ class TestTheSlowTheSizedBleedAndTheStacksThatLapseAlone(GadgetRowsOnAMadeUpShee
             self.out(tmp_path, self.EVASION_WORDS,
                      [dict(self.EVASION, **{"Scale Max Steps": None})])
 
-    def test_the_lists_hold_one_event_each_and_the_item_reads_no_cap_as_lapsing_alone(self):
-        """The two events lists this layer adds name `trap_triggered` alone, and
-        the item marks an own-stack row of no cap as lapsing alone, read out of
-        the C++ that does it. THE CONTROL: a count of hits in a row is not
-        marked."""
+    def test_the_lists_hold_their_events_and_the_item_reads_no_cap_as_lapsing_alone(self):
+        """The slow's events list names `trap_triggered` alone, the list of
+        events whose uncapped stacks lapse alone names it and `kill` (the
+        Shadow tree, ruled 2026-12-20), and the item marks an own-stack row of
+        no cap as lapsing alone on any event, read out of the C++ that does it.
+        THE CONTROL: a count of hits in a row is not marked."""
         import re
         assert gen.SLOW_FOR_SECONDS_EVENTS == ("trap_triggered",)
-        assert gen.OWN_STACKS_LAPSING_ALONE_EVENTS == ("trap_triggered",)
+        assert gen.OWN_STACKS_LAPSING_ALONE_EVENTS == ("trap_triggered", "kill")
         item = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "Items"
                 / "CataclysmItem.cpp").read_text(encoding="utf-8")
         assert re.search(r"Stack\.bOwnStacksLapseAlone = !bConsecutive && "

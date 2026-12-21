@@ -34458,8 +34458,193 @@ bool FCataclysmCombatSummaryTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("CONTROL: no combat seconds, nothing landed and no health removed"), Quiet[0],
 				  ACataclysmDungeonGameMode::CombatSummaryLine(3, Mode->TotalFloors, ACataclysmGameMode::DifficultyTierIn(Mode),
 															 Player.PlayerState->GetCharacterLevel(), 0.0f, 0.0, 0.0,
-															 0.0, 0.0, /*bWave=*/false));
+															 0.0, 0.0, FString()));
 	}
+	// AND ONCE A FLOOR: leaving floor 2, cleared, by the stairs to floor 3 wrote no second summary for it.
+	TestEqual(TEXT("leaving the cleared floor 2 wrote no second summary"),
+			  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 1);
+	return true;
+}
+
+// A FLOOR LEFT WITH CREATURES ALIVE SAYS ITS COMBAT, ruled by the coordinating session on 2026-12-20: the owner takes
+// the stairs with creatures still alive (dungeon 165, a Siege Quest: floors 1 to 7 logged no summary), and a summary
+// written only at a clear measured almost nothing of real play. Floor 2 holds two creatures; the player hits one, and
+// the stairs to floor 3 are taken with both alive. Floor 2 has said one COMBAT SUMMARY, ending "(left with 2 creatures
+// alive)", with the player's blow in it; it has said no "Floor 2 cleared" line, and the player's count of floors
+// cleared this run has not moved. A cleared floor's single summary is `AClearedFloorSaysTheCombatOnIt...` above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryFloorLeftTest,
+	"Cataclysm.CombatSummary.AFloorLeftWithCreaturesAliveSaysItsCombatAndCountsNoFloorCleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryFloorLeftTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = ACurseDungeon(*this, World, Player);
+	if (!Mode)
+	{
+		return false;
+	}
+	Mode->DungeonModifiers = {};
+	if (!TestTrue(TEXT("floor 2 was reached"), Mode->GoToFloor(2)))
+	{
+		return false;
+	}
+	Mode->ClearFloorEnemies();
+	ACataclysmEnemyCharacter* One = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	ACataclysmEnemyCharacter* Two = PlaceCreatureAtRung(World, Mode, Mode->CurrentFloor->EntranceWorld(), 0);
+	if (!TestNotNull(TEXT("set-up: one creature"), One) || !TestNotNull(TEXT("set-up: and another"), Two))
+	{
+		return false;
+	}
+	One->SetHealth(100000.0f);
+	One->SetEnergyShieldFraction(0.0f);
+	WoundCreatureTo(One, 100000.0f, 0.0f);
+	One->GetAbilitySystemComponent()->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetEvasionAttribute(), 0.0f);
+
+	// FLOOR 1'S OWN SUMMARY WAS WRITTEN AS `GoToFloor(2)` LEFT IT, so the capture starts here.
+	FCombatSummaryCapture Capture;
+	Beat(Mode, BeatsFor(0.5f));
+	UCataclysmSkillEffects::ApplyHit(Player.Character, One, 100.0f);
+	Beat(Mode, BeatsFor(0.5f));
+	const int32 ClearedBefore = Player.PlayerState->GetFloorsClearedThisRun();
+	if (!TestEqual(TEXT("set-up: both creatures are alive on floor 2"), Mode->LivingFloorEnemies(), 2)
+		|| !TestEqual(TEXT("set-up: no summary yet for floor 2"),
+					  Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of ")).Num(), 0))
+	{
+		return false;
+	}
+
+	if (!TestTrue(TEXT("the stairs to floor 3 were taken"), Mode->GoToFloor(3)))
+	{
+		return false;
+	}
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 2 of "));
+	if (TestEqual(TEXT("one summary for floor 2"), Said.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the floor was left with both alive: %s"), *Said[0]),
+				 Said[0].EndsWith(TEXT(" (left with 2 creatures alive)")));
+		TestFalse(FString::Printf(TEXT("and the player's blow is in it: %s"), *Said[0]),
+				  Said[0].Contains(TEXT("landed 0 by the player's skills")));
+	}
+	TestEqual(TEXT("no clear line for floor 2"), Capture.Holding(TEXT("Floor 2 cleared")).Num(), 0);
+	TestEqual(TEXT("and no floor counted cleared"), Player.PlayerState->GetFloorsClearedThisRun(), ClearedBefore);
+	return true;
+}
+
+// A HORDE WAVE IS CLEARED AT ITS HAND-OVER, ruled by the coordinating session on 2026-12-20. The owner's Horde play
+// that day logged no COMBAT SUMMARY in fourteen waves: a wave hands over to the next with a tenth still alive, and the
+// clear waited for none. A Horde dungeon's first wave, arrived whole, is thinned by hand. With one more than its
+// threshold standing, a wave check brings nothing in, says no summary and counts no floor: THE CONTROL. With the
+// threshold standing, the check brings wave 2 in, and floor 1 has said one "Floor 1 cleared" line and one COMBAT SUMMARY,
+// each "(a Horde wave, N left standing)" with N the threshold, and the player's count of floors cleared this run has
+// risen by one. The ordinary floor's single summary is `AClearedFloorSaysTheCombatOnIt...` above.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCombatSummaryHordeWaveTest,
+	"Cataclysm.CombatSummary.AHordeWaveIsClearedAtItsHandOverWithItsSurvivorsCounted",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmCombatSummaryHordeWaveTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmDungeonModifierEffectsTest;
+	using namespace CataclysmCombatSummaryTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a test world was created"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	const FPossessedPlayer Player(World);
+	ACataclysmDungeonGameMode* Mode = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("the dungeon game mode spawned"), Mode)
+		|| !TestTrue(TEXT("a possessed player with an ability system"), Player.IsUsable()))
+	{
+		return false;
+	}
+	Mode->StartPlay();
+	Mode->DungeonSubType = ECataclysmDungeonSubType::Horde;
+	Mode->DungeonModifiers = {};
+	// A FIFTH OF THE DENSITY, as `Cataclysm.DungeonMode.AHordeDungeonsWavesWalkInOneAfterAnotherInOneArena` takes for the
+	// same reason: a wave of ten or more, so its threshold is above nought and "left standing" is not trivially 0.
+	Mode->EnemyScale = 0.2f;
+	if (!TestTrue(TEXT("the first floor was reached"), Mode->GoToFloor(1))
+		|| !TestTrue(TEXT("set-up: it is a Horde wave"), Mode->FloorBrief.bWaveWalksIn)
+		|| !TestTrue(TEXT("set-up: the first wave finished arriving"), LetTheWaveArrive(Mode)))
+	{
+		return false;
+	}
+	// AFTER `GoToFloor(1)`, which wrote the summary of the floor `StartPlay` built as it left it.
+	FCombatSummaryCapture Capture;
+	const int32 Arrived = Mode->WaveSpawned;
+	const int32 Threshold = FCataclysmDungeonFloorRules::NextWaveArrivesAtOrBelow(Arrived);
+	if (!TestTrue(FString::Printf(TEXT("set-up: the wave of %d hands over at %d, above nought"), Arrived, Threshold),
+				  Threshold > 0 && Mode->WaveStillAlive() == Arrived))
+	{
+		return false;
+	}
+	const int32 ClearedBefore = Player.PlayerState->GetFloorsClearedThisRun();
+
+	// THINNED BY HAND to one more than the threshold. Taken away, which `WaveStillAlive` counts as gone.
+	TArray<ACataclysmEnemyCharacter*> Wave;
+	for (const TObjectPtr<ACataclysmEnemyCharacter>& Creature : Mode->CurrentWave)
+	{
+		Wave.Add(Creature.Get());
+	}
+	int32 Taken = 0;
+	while (Mode->WaveStillAlive() > Threshold + 1 && Taken < Wave.Num())
+	{
+		if (IsValid(Wave[Taken]))
+		{
+			Wave[Taken]->Destroy();
+		}
+		++Taken;
+	}
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
+
+	// THE CONTROL: one more than the threshold standing.
+	TestEqual(TEXT("control: with one more than the threshold standing, the wave stays"), Mode->WavesArrived, 1);
+	TestEqual(TEXT("control: and no summary is said"), Capture.Holding(TEXT("COMBAT SUMMARY: floor 1 of ")).Num(), 0);
+	TestEqual(TEXT("control: and no floor is counted cleared"), Player.PlayerState->GetFloorsClearedThisRun(),
+			  ClearedBefore);
+
+	// ONE MORE TAKEN: the threshold standing, and the wave hands over.
+	while (Taken < Wave.Num() && !IsValid(Wave[Taken]))
+	{
+		++Taken;
+	}
+	if (!TestTrue(TEXT("set-up: one more creature to take"), Taken < Wave.Num()))
+	{
+		return false;
+	}
+	Wave[Taken]->Destroy();
+	TestEqual(TEXT("set-up: the threshold is standing"), Mode->WaveStillAlive(), Threshold);
+	Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks * 4.0f);
+	TestEqual(TEXT("the second wave has arrived"), Mode->WavesArrived, 2);
+
+	const FString LeftStanding = FString::Printf(TEXT("(a Horde wave, %d left standing)"), Threshold);
+	const TArray<FString> Said = Capture.Holding(TEXT("COMBAT SUMMARY: floor 1 of "));
+	if (TestEqual(TEXT("one summary for the first wave"), Said.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the wave and its %d left standing: %s"), Threshold, *Said[0]),
+				 Said[0].Contains(LeftStanding));
+	}
+	const TArray<FString> Cleared = Capture.Holding(TEXT("Floor 1 cleared: "));
+	if (TestEqual(TEXT("one clear line for the first wave"), Cleared.Num(), 1))
+	{
+		TestTrue(FString::Printf(TEXT("and it says the same: %s"), *Cleared[0]), Cleared[0].Contains(LeftStanding));
+	}
+	TestEqual(TEXT("the player's count of floors cleared this run rose by one"),
+			  Player.PlayerState->GetFloorsClearedThisRun(), ClearedBefore + 1);
 	return true;
 }
 
@@ -67155,16 +67340,16 @@ bool FCataclysmCorruptedStalkerRingTest::RunTest(const FString& Parameters)
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
 	TestEqual(TEXT("the Pillar's at tier 1 is 0.07"),
 			  Effects::CorruptedStalkerDamageMultiplier(1, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
-	// TIER 2 GIVES THE SAME FOUR since tier 2 began to rise by ring: its table figure is 0.05 and its ring scales are
-	// tier 1's ratios. The Sanctuary's and the Pillar's are rounded to three figures and land within 0.0001.
-	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.05"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.05f, 0.0001f);
-	TestEqual(TEXT("a Bulwark's at tier 2 is 0.10"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 0.10f, 0.0001f);
-	TestEqual(TEXT("a Sanctuary's at tier 2 is 0.12"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 0.12f, 0.0001f);
-	TestEqual(TEXT("the Pillar's at tier 2 is 0.07"),
-			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.07f, 0.0001f);
+	// TIER 2 RISES BY RING on its own table figure, 0.58 since 2026-12-20 (0.05 until then, which gave tier 1's four):
+	// 0.58 times 0.368, 0.442 and 0.258 over 0.1842, to four places.
+	TestEqual(TEXT("an Outpost's at tier 2 is the table's 0.58"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Outpost), 0.58f, 0.0001f);
+	TestEqual(TEXT("a Bulwark's at tier 2 is 1.1587"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Bulwark), 1.1587f, 0.0001f);
+	TestEqual(TEXT("a Sanctuary's at tier 2 is 1.3918"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Sanctuary), 1.3918f, 0.0001f);
+	TestEqual(TEXT("the Pillar's at tier 2 is 0.8124"),
+			  Effects::CorruptedStalkerDamageMultiplier(2, ECataclysmCityTier::Pillar), 0.8124f, 0.0001f);
 	for (int32 Tier = 3; Tier <= 8; ++Tier)
 	{
 		TestEqual(FString::Printf(TEXT("tier %d: a Sanctuary's is an Outpost's"), Tier),
