@@ -23,8 +23,8 @@ reaches projectile skills only, adds one projectile for every whole 10 spent, an
 | Soul Barrage (`SoulCollector_capstone_200`, the Final Vow's third option) | "+1 projectile for every 10 Fervour held." `projectile_count` flat 1, scaled by Fervour held, step 10; nothing spent | "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent." `projectile_skill_fervour_spend_percent` flat 50 |
 
 The sentence is the owner's words with "When you use a projectile skill, you" put in front, for the ruling that only
-projectile skills spend. It is this slice's proposal, for the coordinating session to accept or reword. The row count
-stays 1194: one row out, one in.
+projectile skills spend. The coordinating session accepted it on 2026-12-20: "per 10" already says only whole tens
+count, as the tree's other "per 10" sentences do. The row count stays 1194: one row out, one in.
 
 **HOW IT WORKS.** `UCataclysmSkillTemplate::SpendSoulBarrage` runs in `CommitAndBegin` straight after Soul Fuel's
 spend, so "current" Fervour is what is held once the skill's own cost and Soul Fuel are paid. It takes the share of
