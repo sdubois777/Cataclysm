@@ -7,8 +7,10 @@ a second run writes nothing; a cell holding some third sentence is refused with 
 branch is still found. The generated table the game reads is checked by `test_thorns_of_glass_strikes_back.py` and
 `test_answers_hits_only.py`.
 
-THE ROUND TRIP NEEDS NO OTHER SCRIPT TAKEN OUT FIRST. This script appends no row, so it is not in
-`tools/tests/enchantment_scripts_in_order.py`; it changes three cells that no other script writes.
+THE ROUND TRIP NEEDS ONE LATER SCRIPT TAKEN OUT FIRST. This script appends no row, so it is not in
+`tools/tests/enchantment_scripts_in_order.py`. `tools/apply_thorns_cannot_kill_2026_12_21.py` rewrote the Thorns of
+Glass cell this one wrote, adding "It cannot kill you." (the owner's ruling of 2026-12-21), so every copy here, and the
+repository's sheet it is compared with, has that edit taken out first.
 """
 
 from __future__ import annotations
@@ -24,6 +26,23 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_answers_hits_only_2026_12_16 as script  # noqa: E402
+import apply_thorns_cannot_kill_2026_12_21 as later  # noqa: E402
+
+
+def _without_later(path: pathlib.Path) -> pathlib.Path:
+    """Take the 2026-12-21 Thorns of Glass sentence out of the copy at `path`, when it holds it. Returns `path`."""
+    if later.apply(path, check_only=True)[-1] == "everything is already written; nothing written":
+        later.take_out(path)
+    return path
+
+
+@pytest.fixture
+def repository(tmp_path) -> pathlib.Path:
+    """A copy of the repository's workbook as this script left it: later edits to its cells taken out."""
+    workbook = tmp_path / "repository" / "All_Things_Cataclysm.xlsx"
+    workbook.parent.mkdir()
+    shutil.copyfile(script.WORKBOOK, workbook)
+    return _without_later(workbook)
 
 
 @pytest.fixture
@@ -31,6 +50,7 @@ def taken_out(tmp_path) -> pathlib.Path:
     """A copy of the repository's workbook holding the OLD sentences, whichever the repository holds."""
     workbook = tmp_path / "All_Things_Cataclysm.xlsx"
     shutil.copyfile(script.WORKBOOK, workbook)
+    _without_later(workbook)
     if script.apply(workbook, check_only=True)[-1] == "everything is already written; nothing written":
         script.take_out(workbook)
     return workbook
@@ -50,8 +70,8 @@ def _values(path: pathlib.Path) -> list[tuple]:
     return rows
 
 
-def test_the_repository_holds_the_new_sentences():
-    assert script.apply(script.WORKBOOK, check_only=True)[-1] == "everything is already written; nothing written"
+def test_the_repository_holds_the_new_sentences(repository):
+    assert script.apply(repository, check_only=True)[-1] == "everything is already written; nothing written"
 
 
 def test_every_new_sentence_ends_with_the_one_rule_and_keeps_its_name():
@@ -85,10 +105,10 @@ def test_a_run_writes_them_reads_them_back_and_a_second_run_writes_nothing(taken
     assert taken_out.read_bytes() == after_first
 
 
-def test_a_run_reproduces_the_repository(taken_out):
+def test_a_run_reproduces_the_repository(taken_out, repository):
     """Holds once the repository's workbook has been run; until then it fails with the first test."""
     script.apply(taken_out)
-    assert _values(taken_out) == _values(script.WORKBOOK)
+    assert _values(taken_out) == _values(repository)
 
 
 def test_a_cell_holding_a_third_sentence_is_refused_and_nothing_is_saved(taken_out):

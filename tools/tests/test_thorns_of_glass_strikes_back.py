@@ -33,8 +33,11 @@ RETALIATION_HEADER = SOURCE / "AbilitySystem" / "CataclysmRetaliation.h"
 #: "Hits only" ("Your attacks and skills set it off. Auras, burns, poison and other damage-over-time effects don't."),
 #: as the design workbook's Enemy Modifiers sheet carries them and the generator copies them. Before it, from
 #: 2026-11-19: "Strikes back at whatever hits it, at most once per its own attack interval, for its own attack damage."
+#: "It cannot kill you." was added by the owner's ruling of 2026-12-21 ("I think we just need to make it so it can't kill
+#: you"), written by `tools/apply_thorns_cannot_kill_2026_12_21.py`.
 RULED_SENTENCE = ("Strikes back at whatever hits it with an attack or a skill, at most once per its own attack "
-                  "interval, for its own attack damage. Auras and damage over time do not set it off.")
+                  "interval, for its own attack damage. Auras and damage over time do not set it off. It cannot kill "
+                  "you.")
 VITAL = SOURCE / "AbilitySystem" / "CataclysmVitalAttributeSet.cpp"
 
 
