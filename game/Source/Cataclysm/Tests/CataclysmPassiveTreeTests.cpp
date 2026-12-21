@@ -23103,8 +23103,37 @@ bool FCataclysmDemonicRowsForTheHordeTest::RunTest(const FString&)
 			  0.0f, 0.001f);
 	TestEqual(TEXT("and the shield held is nothing, not only its ceiling"), AbilitySystem->GetNumericAttribute(Shield),
 			  0.0f, 0.001f);
-	TestEqual(TEXT("and the maximum Fervour rose by half the shield it would otherwise have"),
-			  AbilitySystem->MaximumClassResource() - FervourBefore, 0.5f * FMath::FloorToFloat(ShieldAttribute), 0.01f);
+	// THE GAIN IS A FLAT AMOUNT, SO THE CHARACTER'S INCREASES TO MAXIMUM FERVOUR MULTIPLY IT, as they multiply every
+	// flat source: (base + flat) x (1 + increases) x more. Ruled by the coordinator 2026-12-21, after this test expected
+	// the flat half alone and read 154.38 against 124.5 (the tree's 24% increased maximum Fervour). The multiplier is
+	// read from the character's own stat line, not written here.
+	float IncreasedPercent = 0.0f;
+	float More = 1.0f;
+	if (const FCataclysmStatInputs* Inputs = AbilitySystem->GetStatInputs(FName(TEXT("class_resource"))))
+	{
+		for (const FCataclysmStatModifier& Modifier : Inputs->Modifiers)
+		{
+			if (Modifier.Condition != ECataclysmStatCondition::Always || !Modifier.RequiredTags.IsEmpty())
+			{
+				continue;
+			}
+			if (Modifier.Bucket == ECataclysmStatBucket::Increased)
+			{
+				IncreasedPercent += Modifier.Value;
+			}
+			else if (Modifier.Bucket == ECataclysmStatBucket::More)
+			{
+				More *= 1.0f + Modifier.Value / 100.0f;
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: the filled tree gives some increased maximum Fervour (%.1f%%), so the "
+								  "multiplying is measured"),
+							 IncreasedPercent),
+			 IncreasedPercent > 0.0f);
+	TestEqual(TEXT("and the maximum Fervour rose by half the shield it would otherwise have, times its increases"),
+			  AbilitySystem->MaximumClassResource() - FervourBefore,
+			  0.5f * FMath::FloorToFloat(ShieldAttribute) * (1.0f + IncreasedPercent / 100.0f) * More, 0.01f);
 	return true;
 }
 

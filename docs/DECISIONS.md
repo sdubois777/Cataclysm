@@ -16,7 +16,12 @@ copy it was run on.
 - **Cast from Ward becomes For the Horde**, the Second Pact's third option, in the sentence the coordinating session
   ruled from the owner's words: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum
   Energy Shield you would otherwise have." Read off the shield as it would be without the removal
-  (`energy_shield_before_removal`), so removing it does not also remove the Fervour.
+  (`energy_shield_before_removal`), so removing it does not also remove the Fervour. **The gain is a flat amount of
+  maximum Fervour, so increases to maximum Fervour multiply it** like every other flat source:
+  (base + flat) x (1 + increases) x more. The coordinating session ruled this on 2026-12-21 for consistency, after the
+  first Unreal run of the test expected the half alone and read 154.38 against 124.5: the filled tree's 24% increased
+  maximum Fervour had multiplied it. The owner's sentence does not say either way; the coordinating session tells the
+  owner.
 - **Press-Ganged becomes Hive Mind**, in the owner's sentence: "All of your minions reserve 10 more fervour than they
   normally would, but each one replicates your auras." The 10 is added after every reduction, as the coordinating
   session ruled. **What "replicates" means, from the owner's three messages that day, in order:**
