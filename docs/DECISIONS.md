@@ -5,9 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
 
 **SAID FIRST.**
-- **Not yet written to the workbook, built or run in Unreal.** The workbook waits for Soul Collector slice 4 to merge;
-  until then this branch's `PassiveEffects.csv` comes from a copy of the workbook that the new script wrote. The editor
-  step and the Unreal run wait for a lock grant. This entry is updated when they are done.
+- **Written to the workbook after Soul Collector slice 4 merged, then built and run in Unreal; evidence at the end.**
+  The registered count of the Unreal tests was a static count, 182; the run performed 207, all passed. The difference is
+  the `Cataclysm.Passives.` group, 165 run against 140 counted by name literals.
 - **Quickening doubles every damage over time's total.** Frequency shortens the gap between ticks and leaves each tick
   and the duration alone. The owner was told (J2 (a)).
 - **Both sentences are the coordinating session's wording, not the owner's text.** The owner's capstone file decides
@@ -65,7 +65,27 @@ replaced by one.
 - `tools/tests/test_passive_effects_match_the_node_text.py`: Chain Execution's "each kill" is recorded as how its
   sentence states the own stack's event, as Perfect Hunter's "each enemy you kill" is.
 
-**EVIDENCE.** To be added when the workbook is written and the Unreal run is done.
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| The new script, `--check` on the real workbook after merging `development` `fe0f7a709` | 2 changes planned, exactly the two options |
+| Passive Effects after the write | 1194 rows; the CSVs regenerated from it byte-identical to the committed ones |
+| Whole Python suite, at the workbook state | `1 failed, 13051 passed, 11 skipped in 1120.80s`; JUnit 13063 tests, 1 failure, 0 errors, 11 skipped. The failure was the asset check, before the editor step |
+| The 46 test files reading `CataclysmSkillEffects`, after a comment correction there | `2841 passed in 116.16s` |
+| `ruff check .` | All checks passed |
+| Unreal build | `Build: Succeeded - 121 actions, 111 files compiled` |
+| Editor step | rebuilt `DT_PassiveEffects` and `DT_PassiveNodes`; `test_datatable_assets_are_current.py` 18 passed |
+| Unreal tests, seven groups | `207 tests performed, 207 succeeded, 0 failed`: DeathTrees 10, CritsAndExecutes 6, ShadowVows 9, HitTargetFacts 5, BossFervour 5, CriticalCap 7, Passives 165. `Test saves: 0 written and deleted, 0 left behind` |
+
+Guard proofs (2), both with `test_prefix="Cataclysm.DeathTrees."`:
+
+| Break | With it in | Restored |
+|---|---|---|
+| `CataclysmSkillEffects.cpp`: `const float FrequencyScale = 1.0f + 0.0f * AsMultiplierForSkill(` (frequency ignores every row) | PROVED: 10 performed, 1 failed: `QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime` | 10 performed, 10 succeeded |
+| `CataclysmItem.cpp`: `Effect->ScaleMaxSteps < 0` for `<= 0` (an uncapped own stack no longer lapses alone) | PROVED: 10 performed, 2 failed: `ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone`, `PerfectHuntersKillStacksEachLapseAloneThroughThePortsBuilder` | 10 performed, 10 succeeded |
+
+Both failed tests were predicted; the second was predicted as "very likely".
 
 ---
 
