@@ -97,14 +97,16 @@ def test_tier_twos_damage_scale_is_its_own_figure_on_each_ring_in_the_simulation
 
 def test_tier_two_rises_by_ring_on_tier_ones_ratios():
     """The owner, 2026-12-19, after tier 2's Cataclysm boss was raised: "same with normal mobs". Tier 2 takes tier 1's
-    ratios to an Outpost, each rounded to three significant figures; tiers 3 to 8 stay the same on every ring."""
+    ratios to an Outpost, each rounded to three significant figures. Tiers 3 to 8 stayed the same on every ring until
+    2026-12-21, when they were scaled from tier 2 and took tier 1's ratios too
+    (`tools/tests/test_tiers_scaled_from_tier_2.py`)."""
     first = enemy_stats.DAMAGE_SCALE_AT_FIRST_TIER_BY_RING
     second = SECOND_TIER_DAMAGE_SCALE_BY_RING
     for ring in ("Bulwark", "Sanctuary", "Pillar"):
         assert second[ring] / second["Outpost"] == pytest.approx(first[ring] / first["Outpost"], abs=0.005), ring
         assert second[ring] > second["Outpost"], ring
     for tier in range(3, 9):
-        assert enemy_stats.damage_scale(tier, "Sanctuary") == enemy_stats.damage_scale(tier, "Outpost"), tier
+        assert enemy_stats.damage_scale(tier, "Sanctuary") > enemy_stats.damage_scale(tier, "Outpost"), tier
 
 
 def test_tier_twos_health_factor_and_cut_are_the_ruling():

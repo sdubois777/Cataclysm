@@ -15,6 +15,7 @@ import pytest
 
 from cataclysm_sim import affixes as af
 from cataclysm_sim import damage as dmg
+from cataclysm_sim import enemy_stats as es
 from cataclysm_sim import fight
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -80,7 +81,8 @@ def test_the_ruled_tables_are_the_games():
 
 def test_on_a_bulwark_sanctuary_or_the_pillar_its_damage_follows_the_rings_damage_scale():
     """ISSUE #2749'S RING SLICE: the Stalker keeps pace with a Boss on the same floor, whose damage rises by ring at
-    tier 1, so its multiplier rises by the same ratio there and nowhere else."""
+    tier 1, so its multiplier rises by the same ratio: at tier 1, at tier 2 since 2026-12-19 and at tiers 3 to 8 since
+    2026-12-21."""
     assert fight.damage_multiplier(1) == pytest.approx(fight.DAMAGE_MULTIPLIERS[0])
     # 0.05 SINCE THE RE-FIT OF 2026-11-25 (window ar-w1), and the ring figures follow it: 0.10, 0.12 and 0.07.
     assert fight.damage_multiplier(1, "Outpost") == pytest.approx(0.05)
@@ -93,9 +95,13 @@ def test_on_a_bulwark_sanctuary_or_the_pillar_its_damage_follows_the_rings_damag
     # 0.258 over 0.1842, to four places.
     for ring, expected in (("Outpost", 0.58), ("Bulwark", 1.1587), ("Sanctuary", 1.3918), ("Pillar", 0.8124)):
         assert fight.damage_multiplier(2, ring) == pytest.approx(expected, abs=1e-4), ring
+    # AT TIERS 3 TO 8, BY RING ON EACH TIER'S TABLE FIGURE, since they were scaled from tier 2 on 2026-12-21.
     for tier in range(3, 9):
         for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar"):
-            assert fight.damage_multiplier(tier, ring) == pytest.approx(fight.DAMAGE_MULTIPLIERS[tier - 1]), (tier, ring)
+            assert fight.damage_multiplier(tier, ring) == pytest.approx(
+                fight.DAMAGE_MULTIPLIERS[tier - 1] * es.damage_scale(tier, ring) / es.damage_scale(tier)), (tier, ring)
+        assert fight.damage_multiplier(tier, "Bulwark") == pytest.approx(
+            fight.DAMAGE_MULTIPLIERS[tier - 1] * 2.0, rel=1e-3), tier
     # CONTROL: the ratio is not one, so the Bulwark's figure is not the Outpost's read twice. 1.5 TIMES AND NOT 2 since
     # issue #2865: the ratio is now exactly 2, 0.10 over 0.05, and a strict "more than twice" fails on equality.
     assert fight.damage_multiplier(1, "Bulwark") > 1.5 * fight.damage_multiplier(1, "Outpost")

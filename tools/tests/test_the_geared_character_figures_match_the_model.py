@@ -13,7 +13,9 @@ WHERE THE FIGURES COME FROM, so a reader can recompute any of them:
     each layer                     `damage.armor_reduction`, `effective_resistance`, `BLOCK_DAMAGE_REDUCTION` and
                                    `effective_damage_reduction`, `sim/cataclysm_sim/damage.py`
     all four together              one less `reference_build.damage_taken_fraction(8)`
-    each enemy                     `enemy_stats.stats_on_floor(rarity, 8, "Cataclysm", kind=name)`, at the rarity it
+    each enemy                     `enemy_stats.strength_on_floor(rarity, 8, "Cataclysm", kind=name)`, the
+                                   creature the game builds (since 2026-12-21; the design's `stats_on_floor` until
+                                   then), the Cataclysm Boss on the Pillar times its arena multiple, at the rarity it
                                    is normally met at: the seven `sim/tests/test_survivability.py` names
     its hits                       `damage.hits_to_kill` with one of its average hits, as that file computes them
     its seconds                    those hits, rounded up, times its attack interval
@@ -123,11 +125,28 @@ def layers() -> dict[str, float]:
     }
 
 
+def arena_damage_multiple(tier: int) -> float:
+    """The game's `CataclysmArenaBossDamageMultiplierByTier` at this tier, read from the header."""
+    header = (pathlib.Path(__file__).resolve().parents[2] / "game" / "Source" / "Cataclysm" / "Dungeon"
+              / "CataclysmDungeonGameMode.h").read_text(encoding="utf-8")
+    cells = re.search(r"CataclysmArenaBossDamageMultiplierByTier\[8\]\s*=\s*\{([^}]*)\}", header).group(1)
+    return [float(cell.strip().rstrip("f")) for cell in cells.split(",")][tier - 1]
+
+
 def enemy_row(name: str, rarity: str) -> tuple[int, float]:
-    """Hits, rounded up, and seconds for one enemy to kill the reference character at tier 8."""
-    e = es.stats_on_floor(rarity, TIER, "Cataclysm", kind=name)
-    hits = dmg.hits_to_kill(dmg.Attacker(damage=e.average_damage_per_hit, damage_type=e.damage_type),
-                            rb.defender(TIER))
+    """Hits, rounded up, and seconds for one enemy to kill the reference character at tier 8.
+
+    AS THE GAME BUILDS IT SINCE 2026-12-21 (`enemy_stats.strength_on_floor`), when tiers 3 to 8 were scaled from tier 2
+    and the table became a result of that curve rather than its target: the last floor of a 50-floor Cataclysm dungeon
+    rolled on an Outpost, and a Cataclysm Boss on the Pillar with its arena's damage multiple, where it is met. The
+    design's creature (`stats_on_floor`) until then."""
+    if rarity == "Cataclysm Boss":
+        e = es.strength_on_floor(rarity, TIER, "Cataclysm", kind=name, ring="Pillar")
+        hit = e.average_damage_per_hit * arena_damage_multiple(TIER)
+    else:
+        e = es.strength_on_floor(rarity, TIER, "Cataclysm", kind=name)
+        hit = e.average_damage_per_hit
+    hits = dmg.hits_to_kill(dmg.Attacker(damage=hit, damage_type=e.damage_type), rb.defender(TIER))
     return math.ceil(hits), math.ceil(hits) * e.attack_interval
 
 
