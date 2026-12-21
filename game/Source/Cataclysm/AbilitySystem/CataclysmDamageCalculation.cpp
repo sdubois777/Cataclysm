@@ -1012,7 +1012,12 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 
 	// 2. Block. Applies to area damage too, and removes half rather than all.
 	// Not to a blow the defender cannot mitigate, which is never blocked.
-	if (Combat && !Hit.bCannotBeMitigated && bMeetsDefences)
+	//
+	// AND ONLY TO A HIT: never a damage-over-time tick and never an aura's pulse. The owner, 2026-12-21: "block
+	// chance has no cap. And doesn't stop dots", read under the owner's ruling of 2026-12-16 that whatever answers
+	// being struck answers hits only. Until then a tick reached this step and could be blocked. So a block event, and
+	// every on-block row it feeds, comes from a hit alone.
+	if (Combat && !Hit.bCannotBeMitigated && bMeetsDefences && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
 	{
 		const float Roll = BlockRoll >= 0.0f ? BlockRoll
 											 : CataclysmPercentDraw::Draw();
@@ -1028,9 +1033,8 @@ FCataclysmDamageResult UCataclysmDamageCalculation::Resolve(
 		//
 		// AND A BLOCK MAY REMOVE ALL OF IT, on a second roll: "Blocking an attack
 		// has a 20%-40% chance to fully negate all damage". Inside the block, so
-		// it covers exactly what a block covers; a damage over time tick reaches
-		// this step today, and the owner's held question on blocking damage over
-		// time decides both.
+		// it covers exactly what a block covers, which is a hit and never a tick:
+		// the owner answered the held question on 2026-12-21 (see the step's head).
 		//
 		// LESS THE OVERWHELM, held at nought. Issue #2824, slice b, ruling Q7.
 		//

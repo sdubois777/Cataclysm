@@ -561,6 +561,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				UCataclysmDamageCalculation::AreaDamageTag());
 			Hit.bIsDamageOverTime = AssetTags.HasTag(
 				UCataclysmDamageCalculation::DamageOverTimeTag());
+			Hit.bIsAnAurasPulse = UCataclysmSkillEffects::IsAnAurasPulse(Data.EffectSpec.GetContext());
 
 			// AND WHETHER THE TICK IS A BLEED, the one kind the energy shield
 			// lets through. Issue #2014. From the GRANTED tags, where
@@ -3150,19 +3151,25 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					const AActor* BigHitAttacker = UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext());
 					const float GotThrough = Outcome.DealtToHealth + Outcome.AbsorbedByShield + Outcome.AbsorbedByMana
 						+ Outcome.AbsorbedByTemporary;
-					// AND NOTED AS DAMAGE TAKEN, ticks included, for Wrathful Presence's "all damage you have taken in the
-					// last 5 seconds" (the War trees' engine slice E3, 2026-11-27).
-					if (!Outcome.bEvaded)
+					// A HIT, AND NOT A DAMAGE-OVER-TIME TICK OR AN AURA'S PULSE: the owner's ruling of 2026-12-16 that
+					// whatever answers being struck answers hits only (`FCataclysmIncomingHit::bIsAnAurasPulse`). Read
+					// by the two keystones below, which counted ticks until 2026-12-21.
+					const bool bStruckByAHit = !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse;
+					// AND NOTED AS DAMAGE TAKEN, for Wrathful Presence's "all damage you have taken in the last 5
+					// seconds" (the War trees' engine slice E3, 2026-11-27): hits only since 2026-12-21, by the ruling
+					// above. Until then ticks were noted too.
+					if (!Outcome.bEvaded && bStruckByAHit)
 					{
 						Cataclysm->NoteDamageTakenAmount(GotThrough);
 					}
 					const bool bOwnBlow = BigHitAttacker
 						&& (BigHitAttacker == Cataclysm->GetAvatarActor() || BigHitAttacker == Cataclysm->GetOwnerActor());
-					// AND BLOOD FOR BLOOD SENDS A SHARE OF WHAT GOT THROUGH BACK (2026-11-27): any blow not evaded, ticks
-					// included ("all damage you take"), never the character's own and never a retaliation blow, so two
-					// wearers do not answer each other for ever. AND NEVER A BLOW THAT CANNOT BE RETALIATED AGAINST
-					// (ruled 2026-12-03, B): "all damage you take" excludes it, as retaliation itself does.
-					if (!Outcome.bEvaded && !bOwnBlow && BigHitAttacker && GotThrough > 0.0f
+					// AND BLOOD FOR BLOOD SENDS A SHARE OF WHAT GOT THROUGH BACK (2026-11-27): any hit not evaded, never
+					// the character's own and never a retaliation blow, so two wearers do not answer each other for ever.
+					// AND NEVER A BLOW THAT CANNOT BE RETALIATED AGAINST (ruled 2026-12-03, B): "all damage you take"
+					// excludes it, as retaliation itself does. HITS ONLY SINCE 2026-12-21, by the ruling above: a reflect
+					// answers being struck, as Thorns of Glass does. Until then ticks were reflected too.
+					if (!Outcome.bEvaded && bStruckByAHit && !bOwnBlow && BigHitAttacker && GotThrough > 0.0f
 						&& !AssetTags.HasTag(UCataclysmDamageCalculation::NoRetaliationTag())
 						&& Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::RetaliationDataName),
 																   /*WarnIfNotFound=*/false, 0.0f)

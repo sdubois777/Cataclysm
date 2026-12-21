@@ -23,6 +23,7 @@
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "EngineUtils.h"
 #include "GameplayTagContainer.h"
 #include "Misc/ScopeExit.h"
@@ -1144,6 +1145,105 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassSpinBlowTest,
 	TestTrue(TEXT("set-up: the spin blow landed"), ThornsHealthOf(Thorned) < CreatureBefore);
 	TestEqual(TEXT("a spin blow is struck back for the creature's attack damage"), Before - ThornsHealthOf(Player),
 			  ThornsCreatureAttackDamage, 0.01f);
+	return true;
+}
+
+/**
+ * A BLOCK ANSWERS HITS ONLY. The owner, 2026-12-21: "block chance has no cap. And doesn't stop dots", read under the
+ * owner's ruling of 2026-12-16 that whatever answers being struck answers hits only, so neither a damage-over-time tick
+ * nor an aura's pulse reaches the block roll. Until then a tick could be blocked.
+ *
+ * A CREATURE AT A BLOCK CHANCE OF 100, with the block roll pinned at 0 so every blow the step sees is blocked. Each blow
+ * is sent twice, at a chance of 0 and then of 100, and the two are compared. THE PULSE IS A REAL CONFLAGRATION PULSE, so
+ * the reading is about the path a pulse really takes (see `ThornsOfGlassDoesNotStrikeBackAnAurasPulse`). THE CONTROL
+ * FIRST: a hit at a chance of 100 keeps half of itself, the base share a block removes.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyBlockTest,
+	"Cataclysm.AnswersHitsOnly.ABlockStopsAHitAndNotATickOrAnAurasPulse")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	IConsoleVariable* BlockRoll = IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.BlockRoll"));
+	if (!TestNotNull(TEXT("set-up: the block roll's console variable"), BlockRoll))
+	{
+		return false;
+	}
+	const float RollBefore = BlockRoll->GetFloat();
+	BlockRoll->Set(0.0f, ECVF_SetByConsole);
+	ON_SCOPE_EXIT { BlockRoll->Set(RollBefore, ECVF_SetByConsole); };
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Blocker = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Blocker)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+
+	const auto LostTo = [Blocker](const TFunctionRef<void()>& Blow)
+	{
+		const float Before = ThornsHealthOf(Blocker);
+		Blow();
+		return Before - ThornsHealthOf(Blocker);
+	};
+	const auto Blocking = [this, Blocker](float Chance)
+	{
+		ThornsSet(Blocker, Combat::GetBlockChanceAttribute(), Chance);
+		const UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Blocker);
+		return TestEqual(TEXT("set-up: the creature's block chance"),
+						 System ? System->GetNumericAttribute(Combat::GetBlockChanceAttribute()) : -1.0f, Chance, 0.001f);
+	};
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+
+	// THE CONTROL: A HIT.
+	if (!Blocking(0.0f))
+	{
+		return false;
+	}
+	const float HitOpen = LostTo([Player, Blocker] { ThornsPlayerHits(Player, Blocker); });
+	if (!Blocking(100.0f))
+	{
+		return false;
+	}
+	const float HitBlocked = LostTo([Player, Blocker] { ThornsPlayerHits(Player, Blocker); });
+	if (!TestTrue(FString::Printf(TEXT("set-up: the hit took health (%.2f)"), HitOpen), HitOpen > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit at a block chance of 100 is blocked and keeps half"), HitBlocked, HitOpen * 0.5f,
+			  0.01f);
+
+	// A TICK.
+	Blocking(0.0f);
+	const float TickOpen = LostTo([Player, Blocker, &OverTime] { ThornsPlayerHits(Player, Blocker, OverTime); });
+	Blocking(100.0f);
+	const float TickAtFull = LostTo([Player, Blocker, &OverTime] { ThornsPlayerHits(Player, Blocker, OverTime); });
+	if (!TestTrue(FString::Printf(TEXT("set-up: the tick took health (%.2f)"), TickOpen), TickOpen > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a tick is never blocked"), TickAtFull, TickOpen, 0.01f);
+
+	// AN AURA'S PULSE, last, since a pulse may lay its aura's ailments.
+	Blocking(0.0f);
+	const float PulseOpen = LostTo([Aura] { Aura->Pulse(); });
+	Blocking(100.0f);
+	const float PulseAtFull = LostTo([Aura] { Aura->Pulse(); });
+	if (!TestTrue(FString::Printf(TEXT("set-up: the pulse took health (%.2f)"), PulseOpen), PulseOpen > 0.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("an aura's pulse is never blocked"), PulseAtFull, PulseOpen, 0.01f);
 	return true;
 }
 
