@@ -2,6 +2,109 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Five faults a player would notice: minions that stand and are struck, the Gatekeeper's Imps that hit for nothing, Necrotic Ground's fog that was never drawn, warnings the fog would colour, and a walk read frame by frame (#3024, #3040, #3251, #3023, #3256)
+
+**SAID FIRST.**
+- **No Unreal build and no Unreal test has been run on this when it was written.** What the window prints replaces this
+  line.
+- **Nobody has played it.**
+- **#3023, the stuttering walk, is measured here and not repaired.** See its section.
+
+**Affects:** `CataclysmEnemyController.h` and `.cpp`; `CataclysmGatekeeperCharacter.cpp`; `CataclysmGameMode.h`;
+`CataclysmDungeonGameMode.h` and `.cpp`; `tools/generate_telegraph_material.py` and
+`tools/generate_hazard_ground_material.py`, with the two materials they build; the tests named below.
+
+### A minion that cannot move on its way back attacks what is beside it (#3024)
+
+**The owner, 2026-12-02:** "My skelly mages seem to be dumb and get stuck staring at walls for entire floors. Something
+with their pathing isn't working right."
+
+**What the logs show.** The leash's log lines, added on 2026-12-03 for this issue, were read in the owner's packaged-game
+logs of 2026-12-18 to 2026-12-21. A minion on its way back to its player stood for four seconds or more 68 times, 1,015
+seconds in all, the longest 67 seconds. **An enemy struck it in 67 of the 68.** So the common case is not a wall: a
+returning minion notices nobody, by the leash's rule of 2026-11-29, and one shut in by enemies cannot walk either.
+
+**The rule.** A returning minion that has not moved a metre in one second makes its basic attack on the nearest enemy in
+its reach, and goes on doing so until it has moved a metre. Its walk back stays asked for the whole time, it chooses no
+target to go after, and it is still returning. A minion that can walk is unchanged: it fights nobody on the way back.
+The second and the metre are judgements. **The coordinating session was asked (option A of three) and had not answered
+when this was written.**
+
+**Its basic attack only.** A thrall whose basic attack is an ability with a wind-up (a Succubus's Soulfire) begins that
+and is no longer walked out of it. A charge, a leap or any other ability is not used, because it would carry on after a
+way had opened.
+
+**Tests**, `Cataclysm.MinionHeldBack.`, five: a held Imp attacks after a second and stops once it has moved; a walking one
+attacks nobody (control); one held with nobody in reach only walks back (control); a held Skeletal Mage casts at an enemy
+six metres off; a held Succubus thrall fires the bolt it began. **No test here blocks a minion with bodies.** A minion
+that is not moved between two thinking passes is what a blocked one looks like to its brain.
+
+### The Gatekeeper's called Imps hit, and have an Imp's health (#3040)
+
+**The fault.** Call the Damned never gave its Imps an attack damage. The attribute starts at 0 and a creature's blow is
+priced from it, so they swiped for nothing. Their health was the attribute set's starting 100 on every floor.
+
+**The rulings, 2026-12-02.** The coordinating session: the world's tier, Common, no modifiers; the sandbox keeps its fixed
+figures; a taken Gatekeeper's Imps follow the thrall rule. **The owner: "Scale their health too."**
+
+**What was built.** A free Gatekeeper's Imp gets the health and attack damage `ApplyDesignedStats` builds a floor Imp with
+(`CalledImpHealth`, `CalledImpAttackDamage`). A taken one's get `UCataclysmEnemyStrength::ThrallFiguresFor` at the
+commander's level, which is what `Subjugate` gives a thrall. Both go through `SetHealth` and `SetAttackDamage`, so a
+change of rarity rewrites them. The code was written on 2026-12-02 on a branch that was never merged, and was checked
+against today's `ApplyDesignedStats` and `Subjugate` before it was taken.
+
+**This makes the Gatekeeper's fight harder.** Its Imps have never dealt damage in any build the owner has played.
+
+**Four new tests** in `Cataclysm.Gatekeeper.`, and one changed: `ACalledImpHasAStartingMaximumSoARungChangeRewritesIt`
+held a called Imp to a bare Imp's 100 health and now holds it to the floor Imp's.
+
+**Not done here:** a floor's placement rules, and the rules that read the floor's own list of creatures, still miss called
+Imps. That is #3051.
+
+### Necrotic Ground's fog is drawn, and does not colour the warnings under it (#3251)
+
+**The owner, 2026-12-09:** "the necrotic fog might be a thing, but it has definitely never been viewable in game."
+
+**The fault.** The dungeon game mode owned the fog. A game mode is hidden in game, and a component whose owner is hidden
+is not drawn. The fog is now held by a plain actor spawned for the floor and destroyed with it.
+
+**The warnings.** Every marker on the ground is drawn with one of two translucent materials, `M_TelegraphMarker` and
+`M_HazardGround`, and the engine colours a translucent material with the fog unless told not to. By the arithmetic in the
+issue the fog would replace 33 to 55 percent of a marker's colour. The owner's rule of 2026-12-09 is that every boss
+attack is visible, and the Death boss's arena always has this fog. So both materials are built with "Apply Fogging" off.
+That is the issue's own recommendation; lowering the fog's opacity instead would have thinned a fog nobody has yet seen.
+
+**Tests:** the fog test now asks whether the fog renders, with the hidden game mode as its control; and
+`Cataclysm.MarkerFog.` reads both built materials, with a new material, which is fogged, as its control. **Neither shows
+how it looks**: nothing is drawn in an automation run, and the fog has never been seen.
+
+### The stuttering walk is measured (#3023)
+
+**The owner, 2026-12-02:** "Brutes have stopped walking fluidly, instead they're kinda stutter stepping. The skelly mages
+and risen minions appear to do the same".
+
+**The build the owner played had no usable navigation mesh.** That was repaired the same day (#3055), and no
+later issue repeats the report. A walk refused by the mesh is asked for a second time without it, four times a second. **That
+this is what was seen is an inference and not shown.**
+
+`Cataclysm.SteadyWalk.` runs the whole world, brain and crowd included, on a real mesh and reads the walking speed on
+every frame. A chasing Brute may have no settled frame under half its speed; the same Brute stopped four times a second
+is the control. The walk with no mesh is printed only.
+
+**A following minion is printed and not asserted.** It walks at 1.25 times its player's speed, the owner's ruling of
+2026-11-20, and stops 3 metres from it, so it is expected to catch up, stop and set off again, over and over. What it
+should do instead is a question put to the coordinating session with that measurement.
+
+### Every Unreal test is inside its guard (#3256)
+
+`CataclysmBossFloorTests.cpp` closed `#if WITH_AUTOMATION_TESTS` and went on for more tests. Two more files did the same,
+`CataclysmDeathDeliveryTests.cpp` and `CataclysmTouchOffBurstsTests.cpp`, and eleven had no guard at all. All fourteen are
+corrected. No test changed and none was added or removed by it. A build without automation tests, a Shipping build, has
+never been made and was not made here. `tools/tests/test_every_unreal_test_is_inside_its_guard.py` reads every C++ file
+and fails on the next one.
+
+---
+
 ## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
 
 **SAID FIRST.**
