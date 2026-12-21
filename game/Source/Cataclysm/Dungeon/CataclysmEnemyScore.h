@@ -362,7 +362,7 @@ public:
 	 * them getting wrecked every dungeon." The line's 0.314 lost all 127 of tier 2's opening dungeons in the simulation to
 	 * the character that just beat tier 1's arena boss; 0.0208 is the largest scale at which it dies in 0.13 dungeons in
 	 * each, the rate it dies at in tier 1's last surge, with the Herald and Legendary cut kept at a half at tier 2. Tiers 3
-	 * to 8 stay on the line: their fit was measured and not adopted (`docs/DECISIONS.md`, 2026-12-19).
+	 * to 8 stayed on the line then: their fit was measured and not adopted (`docs/DECISIONS.md`, 2026-12-19).
 	 *
 	 * AN OUTPOST'S SINCE LATER ON 2026-12-19, when tier 2 began to rise by ring as tier 1 does: 0.0157, with tier 1's
 	 * ratios to an Outpost on the other three rings, each rounded to three significant figures. The owner, after tier

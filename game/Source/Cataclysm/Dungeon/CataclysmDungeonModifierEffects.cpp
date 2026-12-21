@@ -3555,8 +3555,8 @@ float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 D
 float UCataclysmDungeonModifierEffects::CorruptedStalkerDamageMultiplier(int32 DifficultyTier, ECataclysmCityTier Ring)
 {
 	const int32 Held = FMath::Clamp(DifficultyTier, 1, 8);
-	// THE RING'S DAMAGE SCALE OVER THE OUTPOST'S, which the table was fitted on: one at tiers 3 to 8 and on an Outpost,
-	// two on a tier 1 or tier 2 Bulwark. Issue #2749's ring slice.
+	// THE RING'S DAMAGE SCALE OVER THE OUTPOST'S, which the table was fitted on: one on an Outpost and about two on a
+	// Bulwark, at every tier since 2026-12-21 (one on every ring at tiers 3 to 8 until then). Issue #2749's ring slice.
 	const double RingOverOutpost = UCataclysmEnemyScore::DamageScale(Held, Ring)
 		/ UCataclysmEnemyScore::DamageScale(Held, ECataclysmCityTier::Outpost);
 	return static_cast<float>(CorruptedStalkerDamageMultipliers[Held - 1] * RingOverOutpost);

@@ -10,7 +10,8 @@ times its rung's health and strikes for 0.00807 of its damage (0.0699 until the 
 2026-12-20, when the same plain hit was kept on the Pillar's new scale).
 Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below), and on
 2026-12-20 the owner chose 11.7 times that: "Flat 11.7x now".
-Tiers 3 to 8 were fitted and not adopted.
+Tiers 3 to 8 were fitted and not adopted; they were scaled from tier 2 on 2026-12-21
+(`tools/tests/test_tiers_scaled_from_tier_2.py`).
 
 THE CHARACTER IS THE OWNER'S OWN, SINCE 2026-12-20: the one that cleared tier 1 on a fresh start. The project owner,
 2026-12-20, keeping tier 2's damage at 11.7 times: "Keep 11.7x, the simulation should be using the character I cleared

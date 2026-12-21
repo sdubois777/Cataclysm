@@ -1,7 +1,8 @@
-"""What the game builds a creature with: the design's enemy score, eased three ways.
+"""What the game builds a creature with: the design's enemy score, eased four ways.
 
 ISSUE #1569. The project owner, 2026-09-11: creature health and damage come from
-the design's enemy score on each floor. Ruled 2026-10-30, and all three live in
+the design's enemy score on each floor. Ruled 2026-10-30, the fourth on
+2026-12-21, and all four live in
 `enemy_stats.strength_score` / `strength_on_floor` and the game's copy, never in
 `scoring.py`:
 
@@ -12,8 +13,11 @@ the design's enemy score on each floor. Ruled 2026-10-30, and all three live in
    dungeon was rolled on (0.05 on an Outpost, 0.10 on a Bulwark, 0.12 on a
    Sanctuary, 0.07 on the Pillar, since issue #2865; the ring since issue #2749;
    it was 0.20 until then),
-   0.0208 at tier 2 since 2026-12-19, then the line's 0.429 at tier 3 rising
-   evenly to 1.00 at tier 8 on every ring.
+   by the ring at tier 2 too since 2026-12-19, and at tiers 3 to 8 since
+   2026-12-21 (0.429 at tier 3 rising evenly to 1.00 at tier 8, on every ring,
+   until then);
+4. health is multiplied by a figure for the tier since 2026-12-21, one at tiers
+   1 and 2.
 
 `stats_on_floor` stays the design's figure, because `affixes.py` anchors the
 player's offence on it.

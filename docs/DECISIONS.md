@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Nobody has played past tier 2.** Every figure for tiers 3 to 8 carries one measured step, tier 1's boss win to
-  tier 2's middle floors, forward five more times. **Each tier is to be re-fitted from the owner's play when the owner
+  tier 2's middle floors, forward six more times. **Each tier is to be re-fitted from the owner's play when the owner
   reaches it**, as tier 2 was.
 - **Not yet built in Unreal when this was written.** The game's tables were edited and the Python suite reads them;
   no automation test had run against them.
@@ -20,6 +20,10 @@ Decisions made outside the Google Drive documents, newest first.
 - **The design's tier 8 table is a result now, not a target, and it moved a long way.** The reference character takes
   about 13 times as many hits to die from a Common or an Elite (770 from an Imp where it was 60), about 25 times from
   a Legendary or a Herald, and 1450 from the arena Gatekeeper where it was 2. The Elite Brute's slam (0.7% of its pool) and stomp (1.8%) no longer stun it at tier 8.
+- **A level 100 character with no gear is no longer killed by one plain hit of the tier 8 arena boss.**
+  `sim/tests/test_survivability.py` records that as the project owner's wish and still holds it, but for the design's
+  creature and not for the one the game builds. The game's hit averages 475 before defences, about 317,700 until this
+  entry; a level 100 Ravager with no gear has 2,110 health with no attribute points and 6,330 with 100 in Vitality.
 - **The owner's energy shield, 290, is a lower bound**: the most any hit in the log broke.
 
 **The ruling.** The project owner, 2026-12-21, after playing tier 2 on the packaged game: "the t2 difficulty felt
@@ -65,8 +69,9 @@ the design's creature (`affixes.damage_target` reads `stats_on_floor`), so movin
 the player's affix damage with it. Tiers 1 and 2 are 1.0.
 
 **The Corrupted Stalker is re-fitted by its existing rule**, "as dangerous as the Boss rung on the same floor"
-(`fight.fitted_to_the_game`): health multipliers 0.36, 0.37, 0.38, 0.46, 0.49 and 0.47 at tiers 3 to 8 (0.38 at each
-before), damage 0.58, 0.60, 0.66, 0.68, 0.93 and 1.26. Not in the brief; required by the rule, since the Boss rung it
+(`fight.fitted_to_the_game`): health multipliers 0.36, 0.37, 0.38, 0.46, 0.49 and 0.47 at tiers 3 to 8 (0.42, 0.46,
+0.45, 0.51, 0.49 and 0.46 before), damage 0.58, 0.60, 0.66, 0.68, 0.93 and 1.26 (2.20, 3.43, 5.11, 6.93, 9.80 and
+13.43 before). Not in the brief; required by the rule, since the Boss rung it
 is measured against moved. Its damage on a ring follows the ring's damage scale over the Outpost's, as at tiers 1 and
 2. Tiers 1 and 2 reproduce their table.
 

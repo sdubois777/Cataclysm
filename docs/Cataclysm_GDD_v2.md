@@ -5707,7 +5707,7 @@ both tables and the pack figures below, so a change to the model fails there rat
 
   
 
-**A geared character is never one-shot, and a gearless one still is.** Nothing in the table above kills in a single hit. Until 2026-12-21 the Gatekeeper's hit was several times a level 100 character's health before any gear, which is what the design intended for a character who arrives unequipped; scaled from tier 2, its arena hit at tier 8 averages about 475 before defences.
+**A geared character is never one-shot, and since 2026-12-21 a gearless one is not either, by a plain hit.** Nothing in the table above kills in a single hit. The Gatekeeper's arena hit at tier 8 averages 475 before defences, and a Ravager at level 100 with no gear and no attribute points has 2,110 health. Until tiers 3 to 8 were scaled from tier 2 that hit was many times such a character's health, which is what the design intended for a character who arrives unequipped.
 
 **Below tier 8 a Cataclysm Boss's plain hit is cut, and its big attacks can still kill from full health.** The project owner, 2026-12-12, chose "No cap, readable attacks" after the Death boss and the Warlord each killed a tier 2 character from full health: no blow is capped, every attack above a plain hit is warned for at least 1.1 seconds and drawn on the ground, and the Cataclysm Boss rung's damage is multiplied by 0.82 at tier 2, rising by 0.03 a tier to 1.00 at tier 8 (`UCataclysmEnemyScore::CataclysmBossDamageCutByTier`, the simulation's `enemy_stats.CATACLYSM_BOSS_DAMAGE_CUT_BY_TIER`). The tier 2 figure is a prototype, fitted to one character: a plain Cataclysm Boss hit landed about 61% of the owner's level 24 character's health and now lands about half. The table above is at tier 8, where the cut is 1.00. `docs/DECISIONS.md`, 2026-12-12, has the measurement.
 
@@ -7859,8 +7859,8 @@ were read for principles only, by the owner's "Inspiration is fine, copying is n
   the standard 0.48 metre body's cap and smaller than the Psyker's.
 
 - **Its health, its pillars and its steady damage, 2026-12-05.** After playing the fight the project owner said,
-  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it holds five
-  times its rung's health, as every arena's boss does ("The arenas"); each anchor and conduit holds
+  verbatim: "I did the boss fight, and it was extremely easy. That guy needs a lot more health"; "the things that spawn that you have to destroy need a lot more health as well. They died in seconds"; and "Also, make sure that boss actually does damage. Not everything needs to be some slow wind up ability the player can dodge, it's ok if they get hit by stuff. This is a gear check as well as a boss fight". So it held five
+  times its rung's health from that day, and it now holds its tier's multiple, as every arena's boss does ("The arenas"); each anchor and conduit holds
   30% of its maximum health; and three sources of damage land without a long warning, Psychic Bolt, Psychic
   Pressure and the pillar beams, which became dodgeable shots the same day (above). Their percentages are provisional until a play of the fight measures the boss's
   real hit. Ruled by the coordinating session under the owner's delegation; `docs/DECISIONS.md` has the reasons.

@@ -1021,8 +1021,9 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      floors of a deep dungeon score nothing -- depth tension is negative below
 #      the middle floor -- and their creatures had 1 health and 0 damage.
 #   3. DAMAGE IS SCALED BY THE TIER: x0.05 at tier 1 (an Outpost's; 4 below has
-#      the other rings), x0.0208 at tier 2 since 2026-12-19 (5 below), then the
-#      line's x0.429 at tier 3 rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
+#      the other rings), tier 2's own figure since 2026-12-19 (5 to 7 below) and
+#      each later tier's own since 2026-12-21 (8 below); until then a line, x0.429
+#      at tier 3 rising evenly to x1.00 at tier 8. The project owner, "Scale damage to a
 #      target" and then "Approve": the tier 8 figures this module's damage
 #      constants were fitted to (issue #108) are unchanged. TIER 1 WAS x0.20,
 #      the first point of the same even line, fitted so a level 20 character
@@ -1032,7 +1033,7 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      levelling as it kills half of each floor's creatures, wins every floor
 #      of every first-surge Outpost dungeon the engine's seeds 0 to 299 make,
 #      with at least 10% of its health left on the last floor. Tiers 2 to 8
-#      stay on the line from x0.20, as the coordinating session ruled on
+#      stayed on the line from x0.20 then, as the coordinating session ruled on
 #      2026-11-19: a new character always begins at tier 1.
 #      `sim/analyse_opening.py` is the measurement.
 #   4. AT TIER 1 THE DAMAGE SCALE RISES BY CITY RING, since issue #2749's ring
@@ -1047,7 +1048,8 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      health left: x0.10 on a Bulwark, x0.12 on a Sanctuary, and x0.07 on the
 #      Pillar, where only the Cataclysm boss dungeon stands -- the one exception
 #      to "rises by ring", because it is reached soonest by the characters that
-#      win soonest. Tiers 2 to 8 do not rise by ring, ruled the same day.
+#      win soonest. Tiers 2 to 8 did not rise by ring until 6 and
+#      8 below, ruled the same day.
 #      `sim/analyse_opening.py` section 5 is the measurement. THE THREE WERE
 #      x0.11, x0.13 AND x0.10 UNTIL ISSUE #2865 (2026-11-24): the surge rulings
 #      of 2026-11-23 and 2026-11-24 brought more waves, the campaigns reached
@@ -1078,7 +1080,7 @@ def stats_on_floor(rarity: str, tier: int, dungeon_type: str = "Basic",
 #      mostly from its ring figures, because deeper dungeons stand on inner
 #      rings. x0.0157 keeps the opening at 0.126 deaths per dungeon. This
 #      REVERSES, FOR TIER 2, the coordinating session's ruling of 2026-11-19
-#      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 still are.
+#      that tiers 2 to 8 are the same on every ring; tiers 3 to 8 were until 8 below.
 #      `docs/DECISIONS.md`, 2026-12-19.
 #
 #   7. TIER 2 IS 11.7 TIMES THAT SINCE 2026-12-20, on every ring: x0.1842 on an

@@ -70,7 +70,7 @@ bool UCataclysmEnemyStrength::StartingFiguresFor(const UDataTable* EnemyRarityTa
 	Out.Health = FMath::Max(1.0f, static_cast<float>(Strength * Common->HealthPerScore * Kind->HealthShare
 		* UCataclysmEnemyScore::HealthFactor(Floor.DifficultyTier)
 		* UCataclysmEnemyScore::HealthScale(Floor.DifficultyTier)));
-	// THE RING MOVES THE DAMAGE ALONE, at tier 1 (issue #2749's ring slice): health and armour are the same on every
+	// THE RING MOVES THE DAMAGE ALONE, at every tier since 2026-12-21 (issue #2749's ring slice): health and armour are the same on every
 	// ring, and so is the strength they are built from. THE CATACLYSM BOSS RUNG'S CUT (2026-12-12) moves a Cataclysm
 	// Boss's damage alone, by the tier, and nothing else's.
 	Out.AttackDamage = static_cast<float>(Strength * Common->DamagePerScore * Kind->DamageShare

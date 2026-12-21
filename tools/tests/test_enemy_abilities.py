@@ -1305,7 +1305,7 @@ def test_the_brute_ability_table_matches_the_data(brute_section,
         assert_row_matches(brute_section, ability, "Brute")
 
 
-def test_the_slam_lands_just_under_the_stun_damage_threshold(brute_section):
+def test_the_slam_lands_under_the_stun_damage_threshold(brute_section):
     """The reason the slam does not stun, recomputed against the reference build
     rather than quoted. An Elite Brute's ordinary hit is 0.7% of that character's
     effective health and the threshold is 10%.
@@ -1337,14 +1337,13 @@ def test_the_slam_lands_just_under_the_stun_damage_threshold(brute_section):
     assert share < 10.0, (
         f"an Elite Brute's ordinary slam is now {share:.1f}% of the reference "
         "build's effective health, which is at or above the 10% stun threshold. "
-        "The design document says the slam does not stun and only the stomp "
-        "does. Issue #351.")
+        "The design document says the slam does not stun. Issue #351.")
     assert "0.7% of the reference build" in brute_section, (
         "the Brute subsection no longer states where its slam lands against the "
         "stun damage threshold. Issue #351.")
 
 
-def test_the_stomp_clears_the_threshold_at_the_heavy_slot_percent(brute_section):
+def test_the_stomp_lands_at_the_heavy_slot_percent_of_the_slam(brute_section):
     """250% of a hit that is 0.7% of the pool is 1.8%, under the threshold since
     2026-12-21 (22.7% of a 9.1% hit until then). The slot percent is read out of
     the data."""
@@ -1365,6 +1364,8 @@ def test_the_stomp_clears_the_threshold_at_the_heavy_slot_percent(brute_section)
     assert f"the Heavy slot's {percent:.0f}%" in brute_section, (
         "the Brute subsection no longer states which slot percent the stomp "
         "uses.")
+    assert "which lands at 1.8% of the same pool" in brute_section, (
+        "the Brute subsection no longer states where the stomp lands.")
 
 
 def test_the_stomp_cooldown_clears_the_stun_immunity_window(brute_abilities,
