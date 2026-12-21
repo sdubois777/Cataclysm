@@ -265,7 +265,7 @@
       "data": {
         "kind": "keystone",
         "name": "Room for One More",
-        "description": "+30 maximum Fervour, which is 30 more for your minions to reserve.",
+        "description": "+30 maximum Fervour.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -880,8 +880,8 @@
       "type": "keystone",
       "data": {
         "kind": "keystone",
-        "name": "The Swarm",
-        "description": "When you or one of your minions kills an enemy, a new minion is summoned where it fell, if your Fervour has room for it.",
+        "name": "The Maddening Swarm",
+        "description": "Your minions have a 30% chance to inflict Madness on hit.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

@@ -4362,8 +4362,6 @@ VALUE_IN_WORDS = {
         ("at least a half circle", 180.0),
     ("Ravager_keystone_d_kC", "fervour_decay_per_second"):
         ("your fervour does not decay", 1.0),
-    ("Ritualist_keystone_b_kA", "kill_summons_minion_where_it_fell"):
-        ("a new minion is summoned where it fell", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no

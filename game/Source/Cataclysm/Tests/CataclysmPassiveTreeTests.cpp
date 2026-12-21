@@ -11101,7 +11101,7 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 // `UCataclysmPassiveTree::AccumulateInto`.
 //
 // THREE READ AN ATTRIBUTE AND THE FOURTH MUST NOT, which is the one thing to
-// get right here. Dominion, Crowned and The Swarm are unconditioned flat rows,
+// get right here. Dominion, Crowned and The Maddening Swarm (The Swarm until 2026-12-20) are unconditioned flat rows,
 // so they are folded into an attribute. Spreading Hurt carries
 // `can_cripple_or_weaken`, and a CONDITIONAL ROW IS NEVER FOLDED INTO AN
 // ATTRIBUTE -- it would be stale the moment the character's state moved -- so
@@ -11487,26 +11487,23 @@ bool FCataclysmPassiveCrownedOnARealCharacterTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSwarmOnARealCharacterTest,
-	"Cataclysm.Passives.TheSwarmGivesARealRitualistAMinionWhereItsKillFell",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveMaddeningSwarmOnARealCharacterTest,
+	"Cataclysm.Passives.TheMaddeningSwarmGivesARealRitualistsMinionsAThirtyPercentMadnessChance",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_b_kA` The Swarm on a real character. Issue #1718, issue #2787's branch B, and the demonic tree
- * rework of 2026-11-24.
+ * `Ritualist_keystone_b_kA` The Maddening Swarm on a real character. The owner's Ritualist tree edit of 2026-12-20.
  *
- * "When you or one of your minions kills an enemy, a new minion is summoned where it fell, if your Fervour has room
- * for it."
+ * "Your minions have a 30% chance to inflict madness on hit."
  *
- * IT WAS "Your minions reserve 12% reduced Fervour", flat 12 on `minion_reserve_percent_less`, from issue #2787 until
- * the rework, which found it a far weaker copy of Crowned (two more imps in 150 Fervour, where Crowned fits fifteen
- * more) and the owner approved the change on 2026-11-24.
+ * IT WAS THE SWARM until that edit, a flag on `kill_summons_minion_where_it_fell` that summoned a minion where a kill
+ * fell. The owner ruled the replaced mechanic used nowhere else and removed with its code.
  *
- * THE ROW HOLDS 1, a flag, on `kill_summons_minion_where_it_fell`. Read where a kill is heard,
- * `UCataclysmSummonSkill::SummonAtAKillFor`: with the node, a kill of an enemy summons a minion where it fell; without
- * it, nothing. Which kills (a minion's too) and the Wand's kind are `Cataclysm.Swarm.`.
+ * THE ROW HOLDS 30, flat, on `minion_madness_chance`, the stat the minion ailment affixes already grant (issue #3098,
+ * Part 6). Read by `UCataclysmAilments::MinionChancesFor` when a minion's blow lands, so this asks that function: with
+ * the node a minion's chances carry Madness at 30; without it, none.
  */
-bool FCataclysmPassiveSwarmOnARealCharacterTest::RunTest(const FString&)
+bool FCataclysmPassiveMaddeningSwarmOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmFourRowTest;
@@ -11535,44 +11532,38 @@ bool FCataclysmPassiveSwarmOnARealCharacterTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("The Swarm grants one stat"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("The Maddening Swarm grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("and it is the flag that summons a minion at a kill"),
-			  Effects[0]->Stat, FString(UCataclysmSummonSkill::KillSummonsMinionStat));
+	TestEqual(TEXT("and it is a minion's chance to inflict Madness"),
+			  Effects[0]->Stat, FString(TEXT("minion_madness_chance")));
 	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind,
 			  FString(TEXT("flat")));
-	TestEqual(TEXT("of one"), Effects[0]->ValuePerPoint, 1.0f);
+	TestEqual(TEXT("of thirty"), Effects[0]->ValuePerPoint, 30.0f);
 	TestEqual(TEXT("and carrying no condition"),
 			  Effects[0]->Condition, FString());
 
-	ACataclysmEnemyCharacter* Enemy =
-		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(500.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
-	{
-		return false;
-	}
-	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-	const FVector Fell(500.0f, 300.0f, 0.0f);
+	FGameplayTagContainer MinionTags;
+	MinionTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion"))));
+	const FName Madness(TEXT("Cataclysm.AilmentChance.Madness"));
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestNull(TEXT("an unspent Ritualist's kill summons nothing"),
-			 UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell));
+	TestFalse(TEXT("an unspent Ritualist's minions carry no Madness chance"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).Contains(Madness));
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	ACataclysmMinion* Summoned = UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell);
-	TestTrue(TEXT("taking The Swarm summons a minion where the kill fell"),
-			 IsValid(Summoned) && FVector::Dist2D(Summoned->GetActorLocation(), Fell) < 1.0);
+	TestEqual(TEXT("taking The Maddening Swarm gives its minions a 30% Madness chance"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).FindRef(Madness), 30.0f);
 
 	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
 									   TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestNull(TEXT("and giving the point back summons nothing again"),
-			 UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell));
+	TestFalse(TEXT("and giving the point back takes it away again"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).Contains(Madness));
 
 	return true;
 }

@@ -13887,35 +13887,6 @@ ACataclysmMinion* UCataclysmSummonSkill::SpawnOneAtAKill(AActor* Killer, const F
 	return Skill ? Skill->SummonReplacementAt(Where) : nullptr;
 }
 
-const TCHAR* UCataclysmSummonSkill::KillSummonsMinionStat = TEXT("kill_summons_minion_where_it_fell");
-
-ACataclysmMinion* UCataclysmSummonSkill::SummonAtAKillFor(AActor* Commander, const AActor* Victim,
-														  const FVector& Where)
-{
-	const UCataclysmAbilitySystemComponent* Theirs =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-	// ASKED FIRST AND CHEAPLY: every death in the game reaches the caller, and a character without the keystone pays
-	// one stat read. NOTHING FOR A DEAD COMMANDER, as `SpawnOneAtAKill` makes nothing for a dead killer.
-	if (!Theirs || !IsValid(Commander) || UCataclysmSkillEffects::IsDead(Commander)
-		|| Theirs->StatForSkill(FName(KillSummonsMinionStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
-	{
-		return nullptr;
-	}
-
-	// "KILLS AN ENEMY": the victim must have been an enemy of the commander's. ASKED OF THE TEAMS AND NOT OF
-	// `UCataclysmTargeting::IsHostileTo`, which answers no for anything dead, and the victim is dead by now -- the
-	// reading `UCataclysmRisenImps::RiseOnNecrosisKill` takes for the same reason.
-	if (!Victim || UCataclysmTeams::AttitudeBetween(Commander, Victim) != ETeamAttitude::Hostile)
-	{
-		return nullptr;
-	}
-
-	UCataclysmSummonSkill* Skill = FirstHeldSummonSkill(Commander);
-	return Skill
-		? Skill->SummonReplacementAt(Where)
-		: UCataclysmRisenImps::SummonImpKindFor(Commander, Where, /*bRisen=*/false);
-}
-
 bool UCataclysmSummonSkill::Possess()
 {
 	bTookIt = false;

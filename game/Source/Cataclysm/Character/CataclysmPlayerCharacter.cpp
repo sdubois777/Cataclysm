@@ -1870,18 +1870,6 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			UCataclysmFervour::CreditAFollowersKill(Acting, this, Notice);
 		}
 
-		// AND THE SWARM: A MINION WHERE AN ENEMY THIS CHARACTER OR ONE OF ITS MINIONS KILLED FELL. The demonic tree
-		// rework of 2026-11-24: "When you or one of your minions kills an enemy, a new minion is summoned where it fell,
-		// if your Fervour has room for it." OUTSIDE THE KILLER TEST ABOVE, because a minion's kill is the minion's own
-		// unless Conduit is taken: with Conduit the killer is this character, without it the killer is a minion (or a
-		// thrall) this character commands, and either way it is heard once. Nothing without the keystone; the enemy
-		// test and the pool's room are `UCataclysmSummonSkill::SummonAtAKillFor`'s.
-		if (Notice.Killer
-			&& (Notice.Killer == this || UCataclysmCommand::CommanderOf(Notice.Killer) == this))
-		{
-			UCataclysmSummonSkill::SummonAtAKillFor(this, Notice.Victim, Notice.Location);
-		}
-
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
 		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
 		// tree's slice 4 (2026-12-20).

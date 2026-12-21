@@ -18053,44 +18053,6 @@ namespace CataclysmStatExemptionTest
 					   Imp->GetLifeSpan(), 20.0f, 0.01f);
 	}
 
-	/**
-	 * `kill_summons_minion_where_it_fell`, read off the commander with no tags by
-	 * `UCataclysmSummonSkill::SummonAtAKillFor`. The Swarm, the demonic tree rework of 2026-11-24. ONE COMMANDER HOLDING
-	 * NO SUMMON SKILL, AND A DEAD ENEMY. THE CONTROL IS THE CALL BEFORE THE STAT IS GRANTED: nothing is summoned.
-	 * Granted at a flat 1, the same call summons Summon Imp's kind where the enemy fell.
-	 *
-	 * WHAT THIS DOES NOT REACH. A minion's kill and a summon skill's kind: `Cataclysm.Swarm.`.
-	 */
-	void ProbeKillSummonsMinion(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		FScopedSwinger Commander(World, FVector::ZeroVector);
-		GiveRoomForImps(Commander);
-		ACataclysmEnemyCharacter* Enemy =
-			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(5 * M, 0, 0), FRotator::ZeroRotator);
-		if (!Test.TestNotNull(TEXT("kill_summons_minion_where_it_fell: an enemy"), Enemy))
-		{
-			return;
-		}
-		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-		ON_SCOPE_EXIT { if (IsValid(Enemy)) { Enemy->Destroy(); } };
-
-		Test.TestNull(TEXT("control: with no kill_summons_minion_where_it_fell a kill summons nothing"),
-					  UCataclysmSummonSkill::SummonAtAKillFor(Commander.Actor, Enemy, FVector(5 * M, 0, 0)));
-		GrantFlat(Commander.Actor, UCataclysmSummonSkill::KillSummonsMinionStat, 1.0f);
-		ACataclysmMinion* Summoned =
-			UCataclysmSummonSkill::SummonAtAKillFor(Commander.Actor, Enemy, FVector(5 * M, 0, 0));
-		Test.TestTrue(TEXT("with kill_summons_minion_where_it_fell at 1 the same kill summons an imp, so "
-						   "UCataclysmSummonSkill::SummonAtAKillFor really reads it"),
-					  IsValid(Summoned) && Summoned->TypeName == TEXT("Imp"));
-	}
-
 	/** What one temporal rift did, for the seven probes below. */
 	struct FTimeLockRiftProbeOutcome
 	{
@@ -22921,7 +22883,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("curse_death_extra_imps"), &ProbeCurseDeathExtraImps},
 			{TEXT("energy_shield_on_minion_death_percent"), &ProbeShieldOnMinionDeath},
 			{TEXT("minion_lifetime_renewed_every_seconds"), &ProbeLifetimeRenewed},
-			{TEXT("kill_summons_minion_where_it_fell"), &ProbeKillSummonsMinion},
 			{TEXT("armor_overwhelm_halved"), &ProbeArmorOverwhelmHalved},
 			{TEXT("ultimate_fervour_cost_reduction"), &ProbeUltimateFervourCostReduction},
 			{TEXT("fervour_decay_grace_seconds"), &ProbeFervourDecayGraceSeconds},
