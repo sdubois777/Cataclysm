@@ -29,9 +29,14 @@ DOCS = REPO_ROOT / "docs"
 WORKBOOK = DOCS / "All_Things_Cataclysm.xlsx"
 
 #: The thresholds the owner keeps ("threshold bonuses are welcome"): Crimson Tide's instant leech at 5 points, and
-#: Lingering Rot's ground, a fixed 4 seconds from the first point.
+#: Lingering Rot's ground, a fixed 4 seconds from the first point; Blood Tithe's cheaper cost at 6.
 KEPT_THRESHOLDS = {("Berserker_leech_001", "leech_payout_rate"): 5,
-                   ("Necromancer_basic_ch_a1", "minion_detonation_rot_seconds"): 1}
+                   ("Necromancer_basic_ch_a1", "minion_detonation_rot_seconds"): 1,
+                   ("Bulwark_basic_jg_resolve_001", "fervour_lost_to_regeneration"): 6,
+                   ("Bulwark_basic_jg_resolve_001", "regeneration_per_fervour_loss"): 6}
+
+#: What section A adds that the node did not have before: Chain Reaction's trap damage, as ruled 2026-12-20.
+ADDED = {"Saboteur_basic_trap_qty_002": {("minion_damage", None, None, "Type.Trap", None, None, None)}}
 
 
 def _max_points() -> dict[str, int]:
@@ -55,9 +60,9 @@ def _totals(rows, points: int) -> dict[tuple, float]:
     return totals
 
 
-def test_there_are_thirteen_nodes_in_section_b_and_section_a_waits_for_its_ruling():
+def test_there_are_thirteen_nodes_in_section_b_and_four_in_section_a():
     assert len(batch.SECTION_B) == 13
-    assert batch.SECTION_A == ()
+    assert [node.label for node in batch.SECTION_A] == ["Shared Leech", "Blood Tithe", "Overkill", "Chain Reaction"]
     assert {node.key for node in batch.NODES} == {each.node for each in batch.SENTENCES}
 
 
@@ -73,11 +78,13 @@ def test_the_first_point_gives_something(node):
 
 @pytest.mark.parametrize("node", batch.NODES, ids=lambda node: node.label)
 def test_each_total_at_full_points_is_what_the_ladder_gave(node):
-    """The same total at full points as the rows replaced, stat by stat. Blood Coin's third of a Fervour a point is
-    0.3333, so 3.9996 at 12 points against 4: the one figure held to a thousandth rather than exactly."""
+    """The same total at full points as the rows replaced, stat by stat, and nothing else new but what section A adds.
+    Blood Coin's third of a Fervour a point is 0.3333, so 3.9996 at 12 points against 4: the one figure held to a
+    thousandth rather than exactly."""
     points = _max_points()[node.key]
     old, new = _totals(node.before[0], points), _totals(node.rows, points)
-    assert old.keys() == new.keys(), node.key
+    assert set(new) - set(old) == ADDED.get(node.key, set()), node.key
+    assert set(old) <= set(new), node.key
     for what, total in old.items():
         assert new[what] == pytest.approx(total, abs=0.001), (node.key, what, points)
 

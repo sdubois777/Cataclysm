@@ -893,7 +893,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: (`tools/reapply_every_point_pays_workbook.py`): thirteen nodes' "for every N points" ladders. 61 rows are replaced
 #: by 16 -- one row a point for each ladder, Lingering Rot's 4 seconds fixed from the first point among them -- and 3
 #: are kept as they were (Crimson Tide's instant leech at 5, The Breaking Point's flag, Mantle of Bone's): 45 fewer.
-AUTHORED_ROWS = 1149
+#: AND TO 1151, ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
+#: Reaction gains 3% trap damage a point, two more; Shared Leech and Overkill keep their counts.
+AUTHORED_ROWS = 1151
 
 #: How many of the 441 nodes have an authored effect.
 #:

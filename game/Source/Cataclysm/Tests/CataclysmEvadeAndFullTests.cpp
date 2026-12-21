@@ -217,12 +217,13 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadeAndFullSteppedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real tables: Open Wound at 6 points copies a damage-taken action for each of its steps at 2 to 6, each named for
- * its step and each of 3%, so they hold their own keys and all act. At 4 points the step at 3 and not the one at 6. THE
- * CONTROL: Brim's damage, a stat row at every point, is not copied, and its action keeps the node's own name. THIS WAS
- * FIND THE RHYTHM, whose two steps at 4 and 8 became one row a point in the owner's edit of the Shadow tree (slice S2,
- * 2026-12-20), and then Picked Clean, whose steps at 3 and 6 became one row a point in the "every point pays" batch
- * (2026-12-20); Open Wound is a node that still has steps.
+ * The real tables: Open Wound's damage-taken action is six rows, one for each point count from 1 to 6 (each from its
+ * count and below the next), because the wound's seconds, 2 a point, sit in a column that does not grow with points.
+ * Each row is named for the count it starts at, so each holds its own keys. At 6 points only the row from 6 is copied,
+ * paying 3% a point, 18%; at 4 points only the row from 4, 12%. THE CONTROL: Brim's damage, a stat row at every point,
+ * is not copied, and its action keeps the node's own name. THIS WAS FIND THE RHYTHM, whose two steps at 4 and 8 became
+ * one row a point in the owner's edit of the Shadow tree (slice S2, 2026-12-20), and then Picked Clean, whose steps at 3
+ * and 6 became one row a point in the "every point pays" batch (2026-12-20).
  */
 bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 {
@@ -241,15 +242,14 @@ bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 	Six.Add(FName(TEXT("Shadow_basic_spine_010")), 6);
 	const TArray<FCataclysmEnchantmentEffectRow> AtSix =
 		UCataclysmPassiveTree::EnchantmentRowsFor(Six, Nodes, Effects, Trees);
-	TestEqual(TEXT("at 6 points: the step at 3, under its own name"),
-			  CopiesNamed(AtSix, TEXT("Passive_Berserker_dw_006_From3")), 1);
-	TestEqual(TEXT("and the step at 6, under its own name"),
+	TestEqual(TEXT("at 6 points: the row from 6, under its own name"),
 			  CopiesNamed(AtSix, TEXT("Passive_Berserker_dw_006_From6")), 1);
+	TestEqual(TEXT("and not the row from 3"), CopiesNamed(AtSix, TEXT("Passive_Berserker_dw_006_From3")), 0);
 	for (const FCataclysmEnchantmentEffectRow& Row : AtSix)
 	{
 		if (Row.Enchantment.StartsWith(TEXT("Passive_Berserker_dw_006")))
 		{
-			TestEqual(TEXT("each step adds 3%"), Row.ValueLow, 3.0f, 0.001f);
+			TestEqual(TEXT("it pays 3% a point, 18%"), Row.ValueLow, 18.0f, 0.001f);
 		}
 	}
 	TestEqual(TEXT("control: Brim's action keeps the node's own name"),
@@ -259,8 +259,15 @@ bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 	Four.Add(FName(TEXT("Berserker_dw_006")), 4);
 	const TArray<FCataclysmEnchantmentEffectRow> AtFour =
 		UCataclysmPassiveTree::EnchantmentRowsFor(Four, Nodes, Effects, Trees);
-	TestEqual(TEXT("at 4 points: the step at 3"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From3")), 1);
-	TestEqual(TEXT("and not the step at 6"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From6")), 0);
+	TestEqual(TEXT("at 4 points: the row from 4"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From4")), 1);
+	TestEqual(TEXT("and not the row from 6"), CopiesNamed(AtFour, TEXT("Passive_Berserker_dw_006_From6")), 0);
+	for (const FCataclysmEnchantmentEffectRow& Row : AtFour)
+	{
+		if (Row.Enchantment.StartsWith(TEXT("Passive_Berserker_dw_006")))
+		{
+			TestEqual(TEXT("it pays 12%"), Row.ValueLow, 12.0f, 0.001f);
+		}
+	}
 	return true;
 }
 

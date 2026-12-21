@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-20 — Thirteen passive nodes that paid only at a step of points pay from their first point, with the same total at full points (the "every point pays" batch, section B)
+## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
 
 **SAID FIRST.**
 - **The design workbook is not written yet.** The rows are in `tools/reapply_every_point_pays_workbook.py` and in the
@@ -11,9 +11,8 @@ Decisions made outside the Google Drive documents, newest first.
   `test_reapply_every_point_pays_workbook.py::test_the_committed_workbook_holds_the_batch` fails, as it should.
 - **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
   steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
-- **Sections A and C are not in this entry.** Section A, four nodes that need a per-point part added, waits for the
-  coordinating session's figures. Section C, removing the conditions kept for a future row, waits for its answer on
-  `kill_chain_within_seconds`, which Soul Tide's row uses.
+- **Section C is not in this entry.** It removes the conditions kept for a future row. It waits for the Soul Collector
+  batch (#3477) to merge, which removes Soul Tide's row, the one row that uses `kill_chain_within_seconds`.
 
 **WHAT THE OWNER DECIDED.** 2026-12-20, through the coordinating session: a passive node pays from its first point. No
 multi-point ladders: a "for every N points" sentence becomes one row a point, and a decimal is allowed. A threshold
@@ -21,6 +20,8 @@ bonus is still welcome where every point also pays. The brief is `.claude/window
 
 **THE SHAPE IS THE OWNER'S RULING, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. The figures
 follow from one rule: the total at the node's full points stays what the ladder gave, divided evenly over the points.
+
+**SECTION B: A LADDER BECOMES ONE ROW A POINT.**
 
 | Node | Points | Rows replaced | Row written | At full points |
 |---|---|---|---|---|
@@ -42,14 +43,33 @@ follow from one rule: the total at the node's full points stays what the ladder 
 owner's rule allows, and the first point already pays), The Breaking Point's flag, and Mantle of Bone's detonation flag.
 The Passive Effects sheet goes from 1194 rows to 1149. Each sentence in the class tree files now says "per point".
 
-**JUDGEMENTS, LABELLED AS SUCH.** Both were put to the coordinating session on 2026-12-20; no answer had arrived when
-this was written.
+**SECTION A: A PER-POINT PART ADDED.** The coordinating session's rulings of 2026-12-20, each as proposed.
+
+| Node | Points | Before | After | At full points |
+|---|---|---|---|---|
+| Shared Leech | 8 | 1% of minion damage leeched, at 8 points only | 0.125% a point; the threshold is removed | 1% |
+| Blood Tithe (Bulwark) | 6 | +50% increased Maximum HP above half Fervour, from the first point | 20% from the first point, plus 5% a point | 50% |
+| Overkill | 8 | +5% increased attack and spell damage a stack, from the first point | 0.625% a stack a point | 5% a stack |
+| Chain Reaction | 6 | the 8 metre chain, from the first point | the same chain, plus 3% increased trap damage a point | 18% |
+
+Blood Tithe's cheaper cost at 6 points stays: a threshold is allowed once every point pays. Chain Reaction's trap damage
+is `minion_damage` increased under `Type.Trap`, as every other trap damage row of the Saboteur tree is written, with the
+sentence "+3% trap damage per point." Blood Tithe's sentence says "plus 5% per point" and not "5% more per point":
+"more" names the multiplying bucket, and `test_the_bucket_matches_the_nodes_own_wording` refuses it on an increased
+row. The sheet goes from 1149 rows to 1151.
+
+**CHAIN REACTION'S "AT 4 POINTS: THIS CHAIN CAN OCCUR ONCE PER SECOND" IS TAKEN OUT OF ITS SENTENCE.** The game does
+not do it: the generator refuses a trigger cooldown on `trigger_traps_nearby`, because the War trees' engine slice E2,
+which would build it, is unbuilt. The owner's rule that players should not have to find out by testing means a
+sentence may not promise what the game does not do. The coordinating session ruled it on 2026-12-20 and tells the owner.
+
+**THE COORDINATING SESSION'S RULINGS OF 2026-12-20 ON TWO SECTION B FIGURES**, each as proposed:
 - **Lingering Rot's ground is a fixed 4 seconds from the first point, and its damage is what grows.** Half a second of
   ground a point would give a first point that does nothing: a ground zone first deals damage one second after it
   appears (`ACataclysmGroundZone`, the sweep timer's first delay is its tick of 1 second), so ground shorter than a
   second never deals damage. `test_lingering_rot_ground_outlasts_the_first_damage_sweep` holds that reason.
 - **Blood Coin is 0.3333 a point**, which gives 3.9996 Fervour a cast at 12 points rather than 4. The sentence says
-  "0.3333". The alternative was 0.25 a point with a threshold, which changes the total.
+  "0.3333", to match the row.
 
 **HOW THE OLDER SCRIPTS STAY TRUE.** Six older scripts wrote these nodes' rows (the Demonic tree rework, the War data
 rows, the Riposte, Discharge and Tide rows, and the Death finish B, finish C and remains rows). They are not changed.
@@ -59,11 +79,12 @@ with the batch taken out. Their checks on the generated tables, which are not ta
 place of the steps it replaced. `without_the_war_trees_rows.py` takes this batch out first, so every take-out helper
 that starts from it does too. This follows the Saboteur rework's `without_the_saboteur_rework.py`.
 
-**OTHER LADDERS NOT IN THIS BATCH.** The generated table still holds stepped action rows on three nodes the brief does
-not name: Open Wound (`Berserker_dw_006`, 3% from each of 2 to 6 points), Keep the Count (`Shadow_basic_d_c1`, from 3
-and 6) and the Shadow keystone `Shadow_keystone_d_kC` (from 5 and 10). Keep the Count is changed by the Shadow tree's
-own branch. `Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName`, which needs a node with steps, now
-reads Open Wound in place of Picked Clean.
+**THREE OTHER NODES WITH SEVERAL THRESHOLD ROWS WERE CHECKED AND LEFT OUT.** Keep the Count (`Shadow_basic_d_c1`, from
+3 and 6) and Sidestep (`Shadow_keystone_d_kC`, from 5 and 10) are rewritten by the Shadow tree's own branch (slice S3).
+Open Wound (`Berserker_dw_006`) looked like a ladder and is not: its six rows are bands, one for each point count, each
+paying 3% a point, because the wound's seconds (2 a point) sit in a column that does not grow with points. Every point
+already pays. `Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName`, which needs a node whose action
+rows start at different point counts, now reads Open Wound in place of Picked Clean.
 
 ---
 

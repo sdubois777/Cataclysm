@@ -1543,7 +1543,7 @@
       "data": {
         "kind": "basic",
         "name": "Shared Leech",
-        "description": "At 8 points: 1% of the damage your minions deal is leeched to you as health.",
+        "description": "0.125% per point of the damage your minions deal is leeched to you as health.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8

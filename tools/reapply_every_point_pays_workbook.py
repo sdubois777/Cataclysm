@@ -133,8 +133,47 @@ SECTION_B: tuple[Node, ...] = (
                          min_points=step) for step in (3, 6)),)),
 )
 
-# ---- SECTION A: a per-point part added, the threshold kept. Added once the coordinating session rules the figures. ----
-SECTION_A: tuple[Node, ...] = ()
+# ---- SECTION A: a per-point part added. The coordinating session's rulings of 2026-12-20, each as proposed. ----
+FULL_FERVOUR_ABOVE_HALF = {"cond": "class_resource_above", "cond_value": 50}
+OVERKILL_STACKS = {"scale": "fervour_overflow_stacks", "step": 1, "cap": 4}
+TRAP = "Type.Trap"
+
+SECTION_A: tuple[Node, ...] = (
+    # Necromancer. "At 8 points: 1%" had nothing below 8; the threshold is removed as ruled: 0.125% a point, 1% at 8.
+    Node("Necromancer_basic_gr_b0", "Shared Leech",
+         (R("minion_damage_leeched_to_you_percent", "flat", 0.125),),
+         before=((R("minion_damage_leeched_to_you_percent", "flat", 1, min_points=8),),)),
+    # Bulwark. 50% Maximum HP from the first point did not grow: 20% from the first point and 5% a point, 50% at 6.
+    # The cost's threshold at 6 points stays, as the owner's rule allows once every point pays.
+    Node("Bulwark_basic_jg_resolve_001", "Blood Tithe",
+         (R("max_health", "increased", 20, min_points=1, **FULL_FERVOUR_ABOVE_HALF),
+          R("max_health", "increased", 5, **FULL_FERVOUR_ABOVE_HALF),
+          R("fervour_lost_to_regeneration", "flat", 5, min_points=1),
+          R("fervour_lost_to_regeneration", "flat", -4, min_points=6),
+          R("regeneration_per_fervour_loss", "flat", 100, min_points=1),
+          R("regeneration_per_fervour_loss", "flat", 50, min_points=6)),
+         before=((R("max_health", "increased", 50, min_points=1, **FULL_FERVOUR_ABOVE_HALF),
+                  R("fervour_lost_to_regeneration", "flat", 5, min_points=1),
+                  R("fervour_lost_to_regeneration", "flat", -4, min_points=6),
+                  R("regeneration_per_fervour_loss", "flat", 100, min_points=1),
+                  R("regeneration_per_fervour_loss", "flat", 50, min_points=6)),)),
+    # Saboteur. 5% a stack from the first point did not grow: 0.625% a stack a point, 5% at 8.
+    Node("Saboteur_basic_trunk_002", "Overkill",
+         (R("attack_damage", "increased", 0.625, **OVERKILL_STACKS),
+          R("spell_damage", "increased", 0.625, **OVERKILL_STACKS),
+          R("fervour_overflow_attack_speed_seconds", "flat", 2, min_points=1)),
+         before=((R("attack_damage", "increased", 5, min_points=1, **OVERKILL_STACKS),
+                  R("spell_damage", "increased", 5, min_points=1, **OVERKILL_STACKS),
+                  R("fervour_overflow_attack_speed_seconds", "flat", 2, min_points=1)),)),
+    # The 8 metre chain stays fixed from the first point, and trap damage is the per-point part: 3% a point, written as
+    # every other trap damage row of this tree is, `minion_damage` under `Type.Trap`. "At 4 points: This chain can occur
+    # once per second" is taken out of the sentence: the generator refuses a trigger cooldown on this action, so the
+    # game does not do it (the War trees' engine slice E2, unbuilt).
+    Node("Saboteur_basic_trap_qty_002", "Chain Reaction",
+         (A("trigger_traps_nearby", 8, event="trap_triggered", min_points=1, cap=1),
+          R("minion_damage", "increased", 3, tags=TRAP)),
+         before=((A("trigger_traps_nearby", 8, event="trap_triggered", min_points=1, cap=1),),)),
+)
 
 NODES: tuple[Node, ...] = SECTION_B + SECTION_A
 
@@ -207,6 +246,25 @@ SENTENCES: tuple[Sentence, ...] = (
              "for every 3 points.",
              "Consuming remains, by raising a minion on them or by detonating them, restores 0.25% of your maximum "
              "health per point."),
+    # Section A.
+    Sentence("Necromancer", "Necromancer_basic_gr_b0",
+             "At 8 points: 1% of the damage your minions deal is leeched to you as health.",
+             "0.125% per point of the damage your minions deal is leeched to you as health."),
+    Sentence("Bulwark", "Bulwark_basic_jg_resolve_001",
+             "Lose 5 Fervour for every 100 flat HP regenerated. While above 50% Fervour, gain 50% Maximum HP. At 6 "
+             "points: The Fervour cost is reduced to 1 per 150 HP regenerated.",
+             "Lose 5 Fervour for every 100 flat HP regenerated. While above 50% Fervour, gain 20% Maximum HP, plus 5% "
+             "per point. At 6 points: The Fervour cost is reduced to 1 per 150 HP regenerated."),
+    Sentence("Saboteur", "Saboteur_basic_trunk_002",
+             "When Fervour is generated while already at maximum, gain a stack of Overkill granting +5% damage. Stacks "
+             "up to 4 times and lasts 2 seconds.",
+             "When Fervour is generated while already at maximum, gain a stack of Overkill granting +0.625% damage per "
+             "point. Stacks up to 4 times and lasts 2 seconds."),
+    Sentence("Saboteur", "Saboteur_basic_trap_qty_002",
+             "When a trap is triggered, the nearest inactive trap within 8 meters is also triggered. At 4 points: This "
+             "chain can occur once per second.",
+             "When a trap is triggered, the nearest inactive trap within 8 meters is also triggered. +3% trap damage per "
+             "point."),
 )
 
 
