@@ -302,7 +302,9 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 106 SINCE THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): Generous Count's "Each Fervour threshold is reached 1 Fervour
 # sooner per point" became "You require 10% less Fervour per point to reach each of your Fervour related thresholds", a
 # magnitude, so both counts rise by one.
-STRINGS_CONTAINING_THE_WORD = 106
+# 105 SINCE THE OWNER'S RITUALIST TREE EDIT (2026-12-20): Room for One More lost ", which is 30 more for your minions
+# to reserve", which held the word and was no magnitude, so only this count falls.
+STRINGS_CONTAINING_THE_WORD = 105
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
