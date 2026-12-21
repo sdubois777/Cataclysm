@@ -1634,6 +1634,21 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// `Cataclysm.CritRoll` exactly as before, -1 included, so `Resolve` draws as it always did and a pin keeps
 			// its meaning. The drawn value is compared inside `Resolve` with `Hit.CritChance`, which the critical strike
 			// cap above has already lowered. The new-code drawbacks' slice 5, 2026-12-18.
+			// A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, whether or not this blow could crit here, which a minion's
+			// never can: Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20). Reported at the
+			// multiplier it was priced at; `Resolve` does not multiply it again. READ HERE, OUTSIDE THE ATTACKER'S
+			// COMBAT SET ABOVE: a minion, the one dealer of such a blow, has no combat attribute set, so a read inside
+			// that block never ran (found by `Cataclysm.ConduitEveryHit.AMastersEdgeCritical...` on 2026-12-21).
+			if (!Hit.bIsDamageOverTime)
+			{
+				const float Priced = Data.EffectSpec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::PricedCriticalDataName), /*WarnIfNotFound=*/false, 0.0f);
+				if (Priced > 0.0f)
+				{
+					Hit.bPricedCritical = true;
+					Hit.CritMultiplier = Priced;
+				}
+			}
 			const float CritPin = CVarCritRoll.GetValueOnAnyThread();
 			const AActor* CritRolledFor = HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime);
 			const float CritRoll = CataclysmChanceRolls::RollsTwiceWorseKept(CritRolledFor)
@@ -2324,7 +2339,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							Data.EffectSpec.GetContext()
 								.GetInstigatorAbilitySystemComponent()),
 						Outcome.DealtToHealth + Outcome.AbsorbedByShield
-							+ Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary);
+							+ Outcome.AbsorbedByMana + Outcome.AbsorbedByTemporary,
+						Hit.bIsArea);
 				}
 
 				// AND A BLOW THAT GOT THROUGH TO A BOSS OPENS THE ATTACKER'S
@@ -3490,11 +3506,26 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// it IS folded into the attribute. A later node conditioning this
 			// stat would need a `StatForSkill` call here or its row would be
 			// dropped in silence. Issue #1022.
-			if (Hit.bIsMelee && Outcome.bWasCritical
+			//
+			// AND UNDER CONDUIT A FOLLOWER'S CRITICAL MELEE BLOW READS ITS
+			// COMMANDER'S CHANCE, rolls it as the commander's hit and lays the
+			// bleed in the commander's name, dealt by the follower: ruled by the
+			// coordinating session 2026-12-20 under the project owner's rulings
+			// that day. Melee by what the blow physically is
+			// (`UCataclysmCombatEvents::FollowerBlowTags`): an imp's swing is,
+			// a bolt is not. A follower's critical is Master's Edge's.
+			AActor* const Striker = Data.EffectSpec.GetContext().GetInstigator();
+			AActor* const StrikersCommander = UCataclysmCommand::CommanderCountedFor(Striker);
+			const bool bAMeleeBlow = Hit.bIsMelee
+				|| (StrikersCommander
+					&& UCataclysmCombatEvents::FollowerBlowTags(Striker, Hit.bIsArea, Hit.bIsMelee, Hit.bIsRanged)
+						   .HasTagExact(UCataclysmDamageCalculation::MeleeTag()));
+			if (bAMeleeBlow && Outcome.bWasCritical
 				&& UCataclysmAilments::BlowCanCarryABleed(GetOwningActor(), Outcome.DealtToHealth))
 			{
-				const UAbilitySystemComponent* Attacker =
-					Data.EffectSpec.GetContext()
+				const UAbilitySystemComponent* Attacker = StrikersCommander
+					? UCataclysmTargeting::AbilitySystemOf(StrikersCommander)
+					: Data.EffectSpec.GetContext()
 						.GetInstigatorAbilitySystemComponent();
 				const UCataclysmCombatAttributeSet* Offence =
 					Attacker ? Attacker->GetSet<UCataclysmCombatAttributeSet>()
@@ -3503,8 +3534,10 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Offence ? Offence->GetBleedOnCritChance() : 0.0f;
 
 				if (Chance > 0.0f
-					&& CataclysmChanceRolls::WorseOfTwo(HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime),
-														 CataclysmPercentDraw::Draw()) < Chance)
+					&& CataclysmChanceRolls::WorseOfTwo(
+						   StrikersCommander ? StrikersCommander
+											 : HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime),
+						   CataclysmPercentDraw::Draw()) < Chance)
 				{
 					// THE DESIGNED NUMBERS AND NOT INVENTED ONES. The node says
 					// only "apply Bleeding" and states neither a magnitude nor a
@@ -3525,12 +3558,13 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// another rather than a character's own damage arriving
 						// in a different shape.
 						UCataclysmSkillEffects::ApplyDamageOverTime(
-							Data.EffectSpec.GetContext().GetEffectCauser(),
+							StrikersCommander ? StrikersCommander
+											  : Data.EffectSpec.GetContext().GetEffectCauser(),
 							GetOwningActor(), Bleed.FlatDamagePerTick,
 							Bleed.DurationSeconds,
 							UCataclysmDebuffs::BleedTag(),
 							/*bScalesWithInstigator=*/true,
-							/*DealtBy=*/Cast<AActor>(
+							/*DealtBy=*/StrikersCommander ? Striker : Cast<AActor>(
 								Data.EffectSpec.GetContext().GetSourceObject()),
 							/*Skill=*/Data.EffectSpec.GetContext()
 								.GetAbilityInstance_NotReplicated());

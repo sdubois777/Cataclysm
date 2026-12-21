@@ -206,6 +206,14 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bCertainByItsDelivery = false;
 
 	/**
+	 * Whether this hit was made critical where it was priced, its multiplier already in its damage: a raised minion's
+	 * blow under Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20). `Resolve` reports it
+	 * critical should it land, at `CritMultiplier`, and does not multiply it. An evaded hit is never critical.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bPricedCritical = false;
+
+	/**
 	 * Whether this blow is able to critically strike: not a damage over time tick, and not a blow tagged
 	 * `NoCriticalStrikeTag` (a minion's, retaliation, the echo of a plain hit). Set where the chance is set, in
 	 * `UCataclysmVitalAttributeSet`, and read there again by the spending of a held charge: only a blow able to crit

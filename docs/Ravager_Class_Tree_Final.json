@@ -903,7 +903,7 @@
       "data": {
         "kind": "keystone",
         "name": "Follow Through",
-        "description": "Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds.",
+        "description": "Killing an enemy with a melee attack immediately repeats that attack at no cost, no more than once every 3 seconds. A minion's kill repeats nothing, having no attack of yours to repeat.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

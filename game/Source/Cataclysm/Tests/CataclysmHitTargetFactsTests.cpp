@@ -286,7 +286,8 @@ bool FCataclysmHitTargetFactsRealRowsTest::RunTest(const FString&)
 		{TEXT("Shadow_basic_b_b0"), 0, TEXT("crit_chance"), TEXT("target_struck_from_behind"), 3.0f, 1},
 		{TEXT("Shadow_capstone_25"), 1, TEXT("crit_chance"), TEXT("target_not_yet_struck_by_you"), 100.0f, 1},
 		{TEXT("Shadow_capstone_25"), 1, TEXT("attack_damage"), TEXT("target_not_yet_struck_by_you"), 50.0f, 1},
-		{TEXT("Shadow_basic_a_a2"), 0, TEXT("attack_damage"), TEXT("target_carries_your_poison"), 2.0f, 1},
+		// 5% a point since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 2%.
+		{TEXT("Shadow_basic_a_a2"), 0, TEXT("attack_damage"), TEXT("target_carries_your_poison"), 5.0f, 1},
 		{TEXT("Shadow_basic_a_b2"), 0, TEXT("dot_damage"), TEXT("target_beyond_metres"), 3.0f, 1},
 	};
 	for (const FExpected& Want : Expected)

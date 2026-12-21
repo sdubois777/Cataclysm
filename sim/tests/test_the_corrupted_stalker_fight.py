@@ -88,10 +88,10 @@ def test_on_a_bulwark_sanctuary_or_the_pillar_its_damage_follows_the_rings_damag
     assert fight.damage_multiplier(1, "Bulwark") == pytest.approx(0.10)
     assert fight.damage_multiplier(1, "Sanctuary") == pytest.approx(0.12)
     assert fight.damage_multiplier(1, "Pillar") == pytest.approx(0.07)
-    # AT TIER 2 THE SAME FOUR, since tier 2 began to rise by ring on 2026-12-19 with tier 1's ratios on its own table
-    # figure of 0.05. Its Sanctuary and Pillar scales are rounded to three figures (0.0377 for 0.03768, 0.0220 for
-    # 0.02198), so those two land within 0.0001 of tier 1's rather than on them.
-    for ring, expected in (("Outpost", 0.05), ("Bulwark", 0.10), ("Sanctuary", 0.12), ("Pillar", 0.07)):
+    # AT TIER 2, BY RING ON ITS OWN TABLE FIGURE: tier 2 rises by ring with tier 1's ratios since 2026-12-19, and its
+    # table figure is 0.58 since 2026-12-20 (0.05, which gave tier 1's four, until then). 0.58 times 0.368, 0.442 and
+    # 0.258 over 0.1842, to four places.
+    for ring, expected in (("Outpost", 0.58), ("Bulwark", 1.1587), ("Sanctuary", 1.3918), ("Pillar", 0.8124)):
         assert fight.damage_multiplier(2, ring) == pytest.approx(expected, abs=1e-4), ring
     for tier in range(3, 9):
         for ring in ("Outpost", "Bulwark", "Sanctuary", "Pillar"):

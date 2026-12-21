@@ -704,7 +704,8 @@ bool FCataclysmLearnedEnchantmentsImprintTest::RunTest(const FString&)
 					 && WeightOf(Negatives, After->Enchantments[0].Negative) <= WeightOf(Positives, SwordSkill));
 	}
 	TestEqual(TEXT("the enchantment count"), After->EnchantmentCount, 1);
-	TestEqual(TEXT("**4 base days and 1 for the 150 residue passed**"), Scene.Run->Day(), DayBefore + 5);
+	TestEqual(TEXT("**4 base days and 1 for the 150 residue: 5 forge days, one day of the run**"), Scene.Run->Day(),
+			  DayBefore + 1);
 	TestEqual(TEXT("**the residue rose by 10**"), After->Residue, 160.0f, 0.001f);
 	TestEqual(TEXT("**the shard left the bag**"), Scene.Bag()->CountOfMaterial(Shard), 0);
 

@@ -882,7 +882,14 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1214 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 3, THE SECOND VOW
 #: (`tools/reapply_soul_collector_second_vow_workbook.py`): Death's Focus's two rows replace Second Wind's two, Unspent's
 #: one replaces the old Death's Focus's one, and Wearer of the Dead gains its Fervour gate's row.
-AUTHORED_ROWS = 1214
+#: AND TO 1196 ON 2026-12-20, THE OWNER'S EDIT OF THE SHADOW TREE, slice S2
+#: (`tools/reapply_shadow_tree_edit_workbook.py`): ten nodes rewritten in place, 18 rows fewer -- Festering 5 to 1,
+#: Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1 and Untouched 3 to 1, each
+#: ladder made one row a point, and Perfect Hunter 1 to 2.
+#: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
+#: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
+#: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
+AUTHORED_ROWS = 1194
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3052,6 +3059,8 @@ OWN_STACK_EVENT_IN_OTHER_WORDS = {
     # Consecutive Blocks' "per successive block".
     "Berserker_dw_008": ("melee attack you have landed",),
     "Bulwark_basic_ic_t2_002": ("successive block",),
+    # The Shadow tree's slice S2 (2026-12-20): Perfect Hunter's "Each enemy you kill", one stack a kill.
+    "Shadow_keystone_spine_002": ("each enemy you kill",),
 }
 
 #: A stack whose window its sentence does not state, by node, with the judgement that chose it. The War trees' engine
@@ -3476,9 +3485,11 @@ VALUE_FORMS = {
     # rate per enemy in reach, and a bare "{value:g}" would be satisfied by
     # either.
     # AND THE SHADOW'S Through and Through, 2026-11-24: "Each enemy your movement
-    # skill hits generates 1 Fervour for every 2 points", one row per step.
+    # skill hits generates 1 Fervour for every 2 points", one row per step; since
+    # the owner's edit (slice S2, 2026-12-20) "0.5 Fervour per point", one row.
     "fervour_per_enemy_hit": ("{value:g} for each enemy your attacks hit",
-                              "{value:g} Fervour for every"),
+                              "{value:g} Fervour for every",
+                              "{value:g} Fervour per point"),
 
     # THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Long Hold reads
     # "Killing an enemy restores 5% of your maximum health", so the form carries
@@ -3537,9 +3548,6 @@ VALUE_FORMS = {
     "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
     "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
     "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
-    # SLICE C3d (2026-11-25): Generous Count's "reached 1 Fervour sooner per
-    # point".
-    "fervour_threshold_reduction": ("reached {value:g} Fervour sooner per point",),
     # CHAINED SOULS, slice C3e: "8% per point of the Fervour your minions ...".
     "reserved_fervour_counts_as_held_percent": ("{value:g}% per point of the Fervour your minions",),
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
@@ -4171,6 +4179,10 @@ VALUE_IN_WORDS = {
         ("full circle rather than a cone", 1.0),
     ("Ravager_keystone_spine_002", "melee_evasion_suppressed"):
         ("cannot be evaded", 1.0),
+    # AND PERFECT HUNTER'S "Your hits cannot be evaded", every hit's and not only a melee one's, a flag of one: the
+    # Shadow tree's slice S2 (2026-12-20).
+    ("Shadow_keystone_spine_002", "hit_evasion_suppressed"):
+        ("your hits cannot be evaded", 1.0),
 
     # UNSTOPPABLE IS ONE SENTENCE AND TWO ROWS, so it appears twice with two
     # different phrases from it. The stun, the shove and the knockdown are one
@@ -4429,6 +4441,18 @@ VALUE_IS_A_DIFFERENCE = {
 }
 
 
+#: THE SAME, WHEN THE FIGURE ADJUSTED IS ANOTHER NODE'S ROW RATHER THAN A SKILL'S. The owner's edit of the Shadow tree
+#: (2026-12-20) words Momentum by the outcome, "Fervour begins to drain 6 seconds after your last kill, rather than 4",
+#: where it said "2 seconds later" before. Its row still adds 2 to the 4 the Shadow's Fervour node grants, so the row
+#: stays the one place each figure is written.
+#:
+#: KEYED BY NODE AND STAT, naming the node whose row of the same stat is the base, and the total the sentence states.
+#: The sentence must carry the total and "rather than" the base, and the row must be the gap between them.
+VALUE_IS_A_DIFFERENCE_FROM_A_ROW = {
+    ("Shadow_keystone_spine_001", "fervour_kill_decay_grace_seconds"): ("Shadow_basic_spine_000", 6.0),
+}
+
+
 #: AN ACTION ROW'S NUMBER, BY ITS ACTION. The passive row port (2026-11-24) lets
 #: a passive row act, and the Death trees' slice C1 (2026-11-25) wrote the first
 #: ones. An action row has no stat, so `VALUE_FORMS` cannot key it.
@@ -4505,8 +4529,10 @@ ACTION_VALUE_FORMS = {
     "next_hit_critical": ("within {value:g} seconds",),
     # FIND THE RHYTHM AND SIDESTEP, the Death trees' slice C6a (2026-11-25):
     # "takes 1 second for every 4 points off your movement skill's remaining
-    # cooldown", one row at each step.
-    "cooldown_reduce_movement": ("takes {value:g} second for every",),
+    # cooldown", one row at each step; Find the Rhythm since the owner's edit
+    # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
+    "cooldown_reduce_movement": ("takes {value:g} second for every",
+                                 "takes {value:g} seconds per point"),
     # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
     # time before your Fervour begins to drain", one row at each step.
     "fervour_hold_extended": ("adds {value:g} second for every",),
@@ -4722,6 +4748,23 @@ def test_every_value_appears_in_the_nodes_own_description(
                 f"should be {abs(states - base):g} and the workbook grants "
                 f"{value:g}."
             )
+            continue
+
+        # AND A DIFFERENCE FROM ANOTHER NODE'S ROW. See `VALUE_IS_A_DIFFERENCE_FROM_A_ROW`.
+        from_row = VALUE_IS_A_DIFFERENCE_FROM_A_ROW.get((row["Node"], row["Stat"]))
+        if from_row is not None:
+            base_node, states = from_row
+            bases = [float(other["ValuePerPoint"]) for other in effects
+                     if other["Node"] == base_node and other["Stat"] == row["Stat"]]
+            assert len(bases) == 1, (
+                f"{row['Node']}: {row['Stat']} is a difference from {base_node}'s row of the same stat, and that "
+                f"node has {len(bases)} such rows. Either a row moved or this entry is stale.")
+            assert f"{states:g}" in described and f"rather than {bases[0]:g}" in described, (
+                f"{row['Node']}: the node should state {states:g} rather than {bases[0]:g}, and it says:\n"
+                f"    {described}\nEither the node was reworded or this entry is stale.")
+            assert value == pytest.approx(states - bases[0]), (
+                f"{row['Node']}: the node states {states:g} against {base_node}'s {bases[0]:g}, so {row['Stat']} "
+                f"should be {states - bases[0]:g} and the workbook grants {value:g}.")
             continue
 
         # "3" and not "3.0", because a description writes 3% and 1.5%. `%g`
@@ -4977,7 +5020,12 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # The War trees' engine slice E2 (2026-11-27): Spiteful's "your next retaliation
                                       # deals 50% more damage" (next_retaliation_more) and Flurry's "deals 50% more
                                       # damage" (nth_attack_more_damage), each a More the engine applies to the use.
-                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0)})
+                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0),
+                                      # The Soul Collector tree's slice 4 (2026-12-20): Generous Count's "10% less
+                                      # Fervour per point to reach each ... threshold", a flat percent the engine
+                                      # multiplies each threshold's figure by, 1 less the share
+                                      # (`FervourThresholdsReachedFor`).
+                                      ("SoulCollector_basic_a_c0", 0)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO

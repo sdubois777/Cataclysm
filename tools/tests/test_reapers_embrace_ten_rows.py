@@ -215,8 +215,10 @@ def test_the_cull_is_acted_on_after_the_execute_in_the_damage_branch():
 
 def test_the_pawn_asks_the_cull_on_its_own_hits_and_spawns_at_its_kills():
     """C2 and C5, read from the C++: the cull is asked before `hit_dealt` is
-    raised, refused for a minion's own blow; the spawn is made beside the
-    death sentence's lift, heard for the kills that raise `kill`."""
+    raised; the spawn is made beside the death sentence's lift, heard for the
+    kills that raise `kill`. A MINION'S OWN BLOW ASKS IT TOO UNDER CONDUIT since
+    the owner's ruling of 2026-12-20, which credits every on-hit effect to a
+    follower's blow; C2 had refused it until then."""
     source = PAWN.read_text(encoding="utf-8")
     hit = body_of(source, "void ACataclysmPlayerCharacter::OnSomethingWasHit(")
     died = body_of(source, "void ACataclysmPlayerCharacter::OnSomethingDied(")
@@ -224,7 +226,7 @@ def test_the_pawn_asks_the_cull_on_its_own_hits_and_spawns_at_its_kills():
     raise_hit = 'Acting->ActOnEvent(FName(TEXT("hit_dealt"))'
     assert hit.count(ask) == 1
     assert hit.index(ask) < hit.index(raise_hit)
-    assert "!Cast<ACataclysmMinion>(Notice.DealtBy)" in hit
+    assert "Cast<ACataclysmMinion>(Notice.DealtBy)" not in hit
     spawn = "UCataclysmSummonSkill::SpawnOneAtAKill(this, Notice.Location);"
     lift = "Acting->NoteKillUnderDeathSentence(Notice.Victim);"
     assert died.count(spawn) == 1

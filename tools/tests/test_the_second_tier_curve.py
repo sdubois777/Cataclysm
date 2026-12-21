@@ -6,16 +6,29 @@ shouldn't result in them getting wrecked every dungeon." In the simulation the c
 boss lost all 127 of tier 2's opening dungeons at the old figures, on their first floor. The coordinating session ruled
 the fix on 2026-12-19 (`docs/DECISIONS.md`): tier 2's damage scale is its own figure, 0.0208 rather than the line's 0.314;
 the Herald and Legendary cut stays a half at tier 2; tier 2's health factor stays 1.16; tier 2's arena boss holds 1.89
-times its rung's health and strikes for 0.0946 of its damage (0.0699 until the end-of-tier boss rule later that day).
-Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below).
+times its rung's health and strikes for 0.00807 of its damage (0.0699 until the end-of-tier boss rule later that day, then 0.0946 until
+2026-12-20, when the same plain hit was kept on the Pillar's new scale).
+Later the same day tier 2 rose by ring as tier 1 does, on a base of 0.0157 (see the ring checks below), and on
+2026-12-20 the owner chose 11.7 times that: "Flat 11.7x now".
 Tiers 3 to 8 were fitted and not adopted.
 
-THE CHARACTER IS THE GATE THE FIT USED: level 18, the median level a tier 1 campaign enters its last surge at, with its
-health multiplied by 1.44 and its damage by 6.03. Each is its tier 1 dropped gear's multiple or what tier 1's arena boss
-needs, whichever is larger: the health its gear gives (the boss needs x1.37, enough that its biggest critical blow
-lands at most 85% of the pool), and the damage that kills that boss in 304 seconds, the owner's logged fight. The
-owner's own level 18 character beat that boss on 2026-12-19 with 820 maximum health; this one has about 680.
-`tools/analyse_tier_curve.py` measured them; they are written out here so this file does not run that model.
+THE CHARACTER IS THE OWNER'S OWN, SINCE 2026-12-20: the one that cleared tier 1 on a fresh start. The project owner,
+2026-12-20, keeping tier 2's damage at 11.7 times: "Keep 11.7x, the simulation should be using the character I cleared
+t1 with on the fresh start since that's a reasonable gear and level for the average player." Its figures are the
+packaged game's log of that win, `Cataclysm-backup-2026.12.19-22.21.19.log`, Dungeon 78 ("+25.219 empire upgrade
+points"): level 18; 820 maximum health; an energy shield of about 244, AN ESTIMATE, because the log never prints its
+maximum (two later hits at level 18 broke it after 243.7 and 244); and 684 damage a second, the boss's 76,588 health
+over the 111.9 seconds from its first health line to its death, minion damage included. Built as the coordinating
+session's owner fit builds a character: health and shield over the class's level 18 health of 470 gives x2.2638, and
+x17.1257 damage removes 684 a second from tier 1's Cataclysm boss in this model. ITS DEFENCES ARE THE CLASS'S OWN: the
+pack fight takes a health and a damage multiplier only, where the owner fit also took tier 2 dropped gear's defences.
+Until 2026-12-20 the character was the fit's gate, level 18 with x1.44 health and x6.03 damage, from tier 1's dropped
+gear; at 11.7 times it lost 63 of these 90 floors. `docs/DECISIONS.md`, 2026-12-20.
+
+A TRAP FOR ANYONE MEASURING THIS OUTSIDE PYTEST: the root `conftest.py` holds the simulation's built Cataclysm list to
+Demonic and Death under pytest, which changes which dungeons a campaign rolls. A script that imports this file and walks
+the floors without that hold measures different dungeons: on 2026-12-20 it said 81 and 9 lost where pytest says 63 and 2.
+Apply `conftest.pytest_configure` first, or run it through pytest.
 
 THE GUARD IS ONE FLOOR, NOT WHOLE DUNGEONS. The fit's measure, deaths per whole dungeon, walked 127 dungeons in minutes
 of parallel work. Here the character walks the first floor of each of tier 2's 90 opening dungeons on seeds 0 and 1 from
@@ -39,8 +52,9 @@ SCORE_HEADER = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "Catacl
 SCORE_SOURCE = REPO_ROOT / "game" / "Source" / "Cataclysm" / "Dungeon" / "CataclysmEnemyScore.cpp"
 
 #: The ruled figures, written out so a moved constant fails here. Tier 2's damage scale by ring: a flat 0.0208 until
-#: tier 2 began to rise by ring later on 2026-12-19, with tier 1's ratios (2, 2.4 and 1.4) on a base of 0.0157.
-SECOND_TIER_DAMAGE_SCALE_BY_RING = {"Outpost": 0.0157, "Bulwark": 0.0314, "Sanctuary": 0.0377, "Pillar": 0.0220}
+#: tier 2 began to rise by ring later on 2026-12-19, with tier 1's ratios (2, 2.4 and 1.4) on a base of 0.0157; 11.7 times
+#: those since 2026-12-20, the owner's "Flat 11.7x now".
+SECOND_TIER_DAMAGE_SCALE_BY_RING = {"Outpost": 0.1842, "Bulwark": 0.368, "Sanctuary": 0.442, "Pillar": 0.258}
 #: The game's constant for each ring.
 SECOND_TIER_CONSTANT = {"Outpost": "DamageScaleAtSecondTierOnAnOutpost", "Bulwark": "DamageScaleAtSecondTierOnABulwark",
                         "Sanctuary": "DamageScaleAtSecondTierOnASanctuary", "Pillar": "DamageScaleAtSecondTierOnThePillar"}
@@ -50,7 +64,7 @@ OLD_SECOND_TIER_DAMAGE_SCALE = 0.20 + 0.80 / 7
 
 #: The gate character (see the module's docstring).
 GATE_LEVEL = 18
-GATE_GEAR = (1.44, 6.03)
+GATE_GEAR = (2.2638, 17.1257)
 #: Tier 2's opening dungeons: the first five ordinary clears of every policy's tier 2 campaign on these seeds.
 SEEDS = range(2)
 OPENING_CLEARS = 5
@@ -143,25 +157,27 @@ def first_floors():
 
 
 def test_the_tier_one_boss_beater_wins_the_first_floor_of_every_tier_two_opening_dungeon(first_floors):
-    """MEASURED 2026-12-19 at the shipped figures: 90 floors, none lost, the lowest health on a floor a median 82% of
-    the pool. At the old figures (below) all 90 were lost. A median floor of 70% leaves room for unrelated tuning and
-    fails well before the old figures: at a damage scale of 0.05 with the cut, 3 of 90 were lost and the median was 49%."""
+    """MEASURED 2026-12-20 at 11.7 times tier 2's damage, with the owner's character: 90 floors, 2 lost, the lowest
+    health on a won floor a median 76.7% of the pool. The owner's rule of 2026-12-19 is "not wrecked every dungeon", and
+    the coordinating session ruled that 2 of 90 meets it. At most 2, and a median of at least 70%. Until 2026-12-20, with
+    the fit's gate character at tier 2's earlier figures: none lost, a median of 82%."""
     model, opening, tables = first_floors
     assert len(opening) == 90, f"{len(opening)} opening dungeons on seeds 0 and 1, not the 90 measured"
     walked = [_first_floor(clear, model, tables, None) for clear in opening]
     lost = sum(1 for won, _ in walked if not won)
     median_lowest = statistics.median(low for won, low in walked if won)
-    assert lost == 0, f"the tier 1 boss-beater lost {lost} of tier 2's {len(opening)} first floors"
+    assert lost <= 2, f"the tier 1 boss-beater lost {lost} of tier 2's {len(opening)} first floors, not at most 2"
     assert median_lowest >= 0.70, f"the median lowest health on a tier 2 first floor is {median_lowest:.0%}"
 
 
 def test_the_old_tier_two_figures_lose_those_floors(first_floors, monkeypatch):
     """THE CONTROL: the same walk at tier 2's figures before 2026-12-19 -- the line's damage scale and no Herald and
-    Legendary cut; the health factor was 1.16 then as now -- loses all 90 of them, as it lost all 127 whole dungeons in the fit.
-    Without it, the test above could pass because the walk had stopped reaching the tier's figures at all."""
+    Legendary cut; the health factor was 1.16 then as now -- loses 51 of them with the owner's character (measured
+    2026-12-20; the fit's gate character lost all 90). At least 40, far above the 2 the test above allows. Without it,
+    the test above could pass because the walk had stopped reaching the tier's figures at all."""
     model, opening, tables = first_floors
     monkeypatch.setattr(enemy_stats, "HERALD_AND_LEGENDARY_CUT_BY_TIER",
                         (0.5, 1.0) + enemy_stats.HERALD_AND_LEGENDARY_CUT_BY_TIER[2:])
     walked = [_first_floor(clear, model, tables, OLD_SECOND_TIER_DAMAGE_SCALE) for clear in opening]
     lost = sum(1 for won, _ in walked if not won)
-    assert lost >= 80, f"the old tier 2 figures lost only {lost} of {len(opening)} first floors, not about all 90"
+    assert lost >= 40, f"the old tier 2 figures lost only {lost} of {len(opening)} first floors, not at least 40"

@@ -2606,6 +2606,10 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
   
 
+**The Ritualist's Conduit keystone does not open that list; it makes a minion's blow count as yours.** "Damage dealt by your minions counts as damage you dealt, for every effect of yours that asks." The project owner ruled on 2026-12-20 that every on-hit and on-kill effect you have fires for it ("any on kill effects you have should be triggered by conduit"), matched by what the blow is: an imp's swing is a melee hit, a turret's bolt a ranged one, an explosion an area one. Your chance to apply an ailment counts as on-hit, so under Conduit it is added to the minion's own roll on the blow, and an ailment that lands is yours, priced from your damage over time stats. Your leech counts as on-hit too, and "it shouldn't heal you, it should heal your minions": your life and energy shield leech are paid to the minion, and your mana leech to nothing. The minion's damage itself is still priced as the list above says.
+
+  
+
 **A minion's chance to apply an ailment is a stat that names minions, one per ailment.** `minion_bleed_chance`, `minion_poison_chance`, `minion_disease_chance`, `minion_void_splinter_chance`, `minion_necrosis_chance`, `minion_burn_chance`, `minion_madness_chance`, `minion_cripple_chance`, `minion_weaken_chance`, `minion_shred_chance` and `minion_stun_chance`, each the player's own chance stat with "minion_" in front (issue #3184). They are the summoner's stats, read with the minion's own tags, so one can be scoped to creatures, to machines or to one family. The summoner's own chances still do not reach a minion, as the paragraph above says.
 
   
@@ -4214,6 +4218,8 @@ Gear can be upgraded from +1 to +10 using upgrade stones obtained as dungeon dro
 
 **Each level's upgrade takes days equal to the level it reaches**, plus the time penalty below: raising a piece from +0 to +10 takes 55 base days. The owner's ruling of 2026-11-21, word for word: "+0 to +10 takes 55 days per item (1+2+...+10)", reading the workbook's "1 day per tier. (Max of 10)". Until then one day a level was built (issue #2830).
 
+**Every craft's days are forge days, and the run spends a fifth of them, rounded, and at least one.** The owner's ruling of 2026-12-20, word for word: "We should lower the amount of days forge actions cost." A part of a day was then put to the owner and rejected: "you can't increment the days run by less than a whole number value... 8.3 days means nothing, that's just 8 days". The owner then chose, from a list: "20% of today, min 1 (Recommended)". A craft's forge days are counted as before (its base days, the residue's time penalty, the Tainted Shards, then the empire tree's crafting nodes); the days of the run it takes are those times 0.2, rounded half up, and at least one; a craft of none takes none. Its gold is still priced from its base days. A craft of 1 to 7 forge days takes one day of the run, 8 to 12 take two, and 13 to 17 three. The owner's tier 2 run made 75 forge actions costing 412 days, against walks of 21.5 to 34.2 days; the same 75 under this rule cost 93.
+
 **Every craft costs gold**, issue #2830, after the owner's answer of 2026-11-21: "I have costs set in the crafting excel sheet. Something like that should be implemented". The sheet gives the multiplier, `(CR / 50) + 1`, and no base price, so the base was set by the coordinating session under the owner's delegation of numbers: **250 gold for each base day of the craft at difficulty tier 1**, one day's price for a craft of none, times the tier's gold scale (1, 3, 6, 10, 14, 19, 24, 30), times the multiplier, rounded to whole gold. The 250 is a judgement: about a third of one walk day's gold by the only estimate there is (7,000 to 14,000 gold for a 12-floor tier 1 walk, #2742; nothing measured). A craft without its gold is refused and nothing moves.
 
 **Combining two stones into one of the next level costs gold and no day, and adds no residue**, because it changes no item; the operations table has no row for it. The no-day judgement is of 2026-11-19 against "All capital services cost time", recorded in `docs/DECISIONS.md`; the gold is the owner's answer of 2026-11-21, "Gold only (Recommended)": **50 gold at the lowest rung (a +1 stone), doubled for each rung above it**, times the tier's gold scale, for stones and gems alike. Climbing one gem from Everyday to Ascendant takes 63 combines and 9,600 gold at tier 1.
@@ -4343,7 +4349,7 @@ it is 1.2, and only the final gold figure is rounded, to whole gold.
 
 Nineteen operations, and Combine. Each names the material it consumes, the residue it adds to
 the item, and its base craft time in days before the CR time penalty above is
-applied.
+applied. Every day in the table is a forge day: the run spends a fifth of a craft's forge days, rounded, and at least one (above).
 
   
 
@@ -4365,7 +4371,7 @@ applied.
 | Perfect Roll Attempt | Primal Spark | 50 | 5 | Forces the maximum stat roll |
 | Infuse Specific Damage Type | Sovereign Ingot | 50 | 5 | |
 | Change Enchantment Negative | Regret Essence | 100 | 7 | Draws a different drawback at random, never milder than its benefit, with a new number; the benefit and its number are kept. A set's drawback is not changed (issue #47) |
-| Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the accumulated time penalty per shard |
+| Accelerate Craft | Tainted Shard | 0 | −1 | Removes one day of the run per shard, after the fifth, never below one day; only on a craft whose residue carries a penalty day (2026-12-20) |
 | Reduce CR Gain | Chaos Stabilizer | −50% of the CR of the craft it is used with | 0 | Chosen on a craft's own press, and spent by that craft |
 | CR Cleanse | Purified Essence | −50% of accumulated CR | 1 per 500 CR removed | The resource-heavy safety valve |
 | Combine | None: the two combined | 0 | 0 | Two stones of a level, or two gems of a kind and rarity, make one of the next; gold only, 50 at the lowest rung and doubled for each rung above (issue #2830) |
@@ -4376,6 +4382,8 @@ applied.
 are what makes the Consumption Threshold below avoidable. Accelerate Craft buys
 back time, Chaos Stabilizer halves what the craft it is used with costs in residue, and
 Purified Essence halves what has already accumulated.
+
+**A Tainted Shard removes one day of the run, and never takes a craft below one day.** The coordinating session's ruling of 2026-12-20, under the rule that a mechanic has no exception a player must find by testing: once a craft's forge days became a fifth of themselves, a shard that removed a forge day usually changed nothing, and was spent for nothing. So the shard acts last, on the days of the run, and only a craft whose residue carries a penalty day may take one, as before. A craft at one day of the run refuses it and says it is already at the fewest; more shards than the craft's days above one are refused. In practice a shard turns a craft of two days into one.
 
   
 
@@ -4407,8 +4415,8 @@ by itself takes a new item to the break point where days start being charged.
 - **Dismantling teaches every enchantment on the piece**, identified by its benefit row. Set enchantments are never learned and stay random only. Skill enchantments are learned like any other.
 - **What is learned is kept per lethality mode, beside gold**, and a Solo Self-Found character keeps its own (owner, 2026-12-16: "Per mode, like gold"). Saves from before learning start with nothing learned (owner: "Start empty").
 - **Tiers are crafted in order** (owner, 2026-12-16): the chosen-affix craft adds at tier 1, and Raise Tier moves one tier at a time, never past the tier learned for that affix. A dropped affix above its learned tier keeps its tier and cannot be raised until that tier is learned.
-- **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table).
-- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base days and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
+- **A craft takes days equal to the tier it reaches**: adding an affix takes 1 day and raising to tier N takes N days, so one affix from nothing to T7 takes 28 base days, the same shape as the item level's 1 + 2 + ... + 10 = 55. The empire tree's Industrial Speed, Sovereign's Assembly, Master Craftsman and Ancient Techniques lower it, and every craft still takes at least one day (`docs/DECISIONS.md`, 2026-12-17, has the table). Since 2026-12-20 these are forge days, and the run spends a fifth of them, rounded, and at least one.
+- **The chosen-enchantment craft**, at the Enchanter, offers learned enchantments only: one Aetherial Shard, 10 CR, 4 base forge days (one day of the run) and 1,000 base gold (the sheet's 250 a day), a judgement to tune. The benefit is chosen and the drawback is drawn as a drop draws it. The random Imprint stays, drawing from every enchantment.
 - **Two empire tree nodes act on learning, by the owner's text of 2026-12-17.** Apprentice Smith raises a random affix one tier after a craft, and "if you don't know the next tier, this trigger learns it for you". Rough Draft gives a crafted item a chance of a fifth affix, at the best tier a drop can roll for the run (difficulty tier + 1, at most 7, as built), which "cannot be modified" by any craft. The fifth affix has a slot of its own beside the four, so any crafted piece can gain it however many of the four are filled, it does not change the rarity, and no craft reaches it; it counts for the stats, the price and dismantling like any other (empire tree slices 6 and 7, the coordinating session's rulings of 2026-12-17). Imprint treats a piece with that fifth affix as it treats one with four: "Imprint does the same thing with a 5 affix item as it does with 4" (the owner, 2026-12-17). The merchant pays for the fifth affix like any other, 100 gold a tier (the owner confirmed, 2026-12-17).
 - **Exalted items, by the owner's texts of 2026-12-17.** Flawless Production gives a crafted item a chance to "become Exalted (all rolls to +50 of their max values)", and Residue Mastery adds to that chance for every 500 residue worn, at most 20%. An Exalted piece reads every affix, its fifth included, at its tier's maximum times 1.5, whatever the roll (the owner chose "50% above max"). It is one mark on the piece, not one per affix, so an affix added later is Exalted too. Rerolling or perfecting an affix on an Exalted piece would change nothing, so both are refused; raising a tier is not (the coordinating session's rulings of 2026-12-17).
 - **A Learned tab lists what is known**: affixes by item slot with their known tier, then enchantments; an unlearned entry is listed greyed out with "dismantle a piece that has it". The play-loop log names what each dismantle taught.
@@ -5078,8 +5086,10 @@ of the geometry rather than a separate decision.
 a dungeon rolled on an Outpost, 0.10 on a Bulwark and 0.12 on a Sanctuary. The Cataclysm boss dungeon, the only dungeon
 that stands on the Pillar, takes 0.07: the one exception to the rise, because the characters that win soonest reach it
 soonest and at the lowest levels. The ring is the one the dungeon's depth was rolled on, so a Quest dungeon that moves
-keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring, and from
-tier 2 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
+keeps it, as it keeps its depth. Health, armour and the experience a kill grants do not change with the ring. **At
+difficulty tier 2 the same ratios hold on a larger base**: 0.1842 on an Outpost, 0.368 on a Bulwark, 0.442 on a Sanctuary
+and 0.258 on the Pillar, since 2026-12-20, when the project owner chose "Flat 11.7x now": 11.7 times the 0.0157, 0.0314,
+0.0377 and 0.0220 tier 2 had from 2026-12-19. From tier 3 the ring changes nothing. The project owner chose the rise by ring on 2026-11-19, over a rise with the character's
 level and over leaving tier 1 flat (issue #2749); each figure is measured, and `docs/DECISIONS.md` has the measurement.
 The Bulwark's, the Sanctuary's and the Pillar's were 0.11, 0.13 and 0.10 until 2026-11-24, when the surge rulings of
 issue #2865 brought more waves and the same measurement found these; they are provisional until the gear drop rarity
@@ -8118,13 +8128,15 @@ add are about one in fifteen of its depth.
   the arenas before it hold bosses at the Boss rung.
 - **Every arena's boss holds five times the health its rung gives from tier 3, 1.89 times at tier 2 and 1.75 times at
   tier 1**, before what the player's clearing gives it (below), **and its attack damage is multiplied by 0.053 at tier 1
-  and 0.0946 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
+  and 0.00807 at tier 2**; from tier 3 its damage is not moved. The tier 2 figures are the coordinating session's of
   2026-12-19, made with tier 2's lower enemy damage. Its damage follows the end-of-tier rule: the tier 2 boss is as
   dangerous to the character that has finished tier 2 as tier 1's boss is to the character that has finished tier 1,
   measured by its biggest critical blow as a share of that character's health, so it hits about 1.44 times as hard as
   tier 1's. The project owner, 2026-12-19: "the t2 boss definitely should be hitting harder than a t1 boss as you'll be
   gearing up through the tier." Its health, 1.89, is tier 1's ratio to the tier's own Common Imp on the boss floor and
-  is held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
+  is held there rather than fitted by that rule (`docs/DECISIONS.md`, 2026-12-19). Its damage multiple was 0.0946 until
+  2026-12-20, when tier 2's ordinary damage rose 11.7 times and the multiple fell so that its plain hit stays where it
+  was (`docs/DECISIONS.md`, 2026-12-20). The tier 1 figures are the project owner's rulings of 2026-12-18, after their tier 1
   end-game character lost the Death boss fight without landing anything on its health: "Cut to x1.75 at tier 1, but
   bosses keep rolling random modifiers", and "Keep crits, and lower damage so even a critical big hit lands about
   85%. A normal big hit then lands about 35%, so it takes three normal big hits to kill, not two." The 1.75 and the

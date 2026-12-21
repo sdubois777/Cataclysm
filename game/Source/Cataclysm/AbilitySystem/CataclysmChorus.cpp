@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmChorus.h"
 
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
@@ -60,10 +61,20 @@ int32 UCataclysmChorus::Repeat(AActor* Caster, AActor* Target, float Sent,
 		{
 			continue;
 		}
+		FCataclysmDamageResult Resolved;
 		if (UCataclysmSkillEffects::ApplyDirectDamage(
-				Minion, Target, Each, ACataclysmMinion::OwnBlowDelivery(Minion)))
+				Minion, Target, Each, ACataclysmMinion::OwnBlowDelivery(Minion), &Resolved))
 		{
 			++Repeats;
+			// AND UNDER CONDUIT, ITS AILMENT ROLL, the summoner's chances and the minions', as any follower's blow under
+			// Conduit makes (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20). Nothing without Conduit.
+			const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Minion);
+			UCataclysmAilments::RollForAFollowersBlow(
+				Minion, Target, Resolved.Landed(), Resolved.DealtToHealth, Resolved.bWasCritical,
+				Resolved.bEvaded || Resolved.bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Minion),
+				AsMinion ? AsMinion->TypeTags : UCataclysmCommand::ThrallMinionTags(), /*bArea=*/false,
+				/*LevelFactor=*/1.0f, AsMinion ? AsMinion->SummoningSkillRow : NAME_None,
+				/*bAddChancesSetOnTheDefender=*/true, /*bOnlyUnderConduit=*/true);
 		}
 	}
 	return Repeats;

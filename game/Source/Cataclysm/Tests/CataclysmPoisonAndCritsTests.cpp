@@ -418,8 +418,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPoisonAndCritsRealRowsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real rows: Festering's five, each 1 on Poison damage scaled by `seconds_poisoned_by_you`, a step of 1, at most
- * 10, from 2, 4, 6, 8 and 10 points; Twice Answered's one, `next_hit_critical_twice` on `dodge`, worth 2, a chance of 5.
+ * The real rows: Festering's one, 5 a point on Poison damage scaled by `seconds_poisoned_by_you`, a step of 1, at most
+ * 10, from the first point (five rows of 1 from 2, 4, 6, 8 and 10 points until the owner's edit of the Shadow tree,
+ * slice S2, 2026-12-20); Twice Answered's one, `next_hit_critical_twice` on `dodge`, worth 2, a chance of 5.
  */
 bool FCataclysmPoisonAndCritsRealRowsTest::RunTest(const FString&)
 {
@@ -434,12 +435,12 @@ bool FCataclysmPoisonAndCritsRealRowsTest::RunTest(const FString&)
 		Steps.Add(Row->MinPoints);
 		TestEqual(TEXT("Festering: dot_damage"), Row->Stat, FString(TEXT("dot_damage")));
 		TestEqual(TEXT("Festering: the scale"), Row->Scale, FString(TEXT("seconds_poisoned_by_you")));
-		TestEqual(TEXT("Festering: 1"), Row->ValuePerPoint, 1.0f, 0.001f);
+		TestEqual(TEXT("Festering: 5"), Row->ValuePerPoint, 5.0f, 0.001f);
 		TestEqual(TEXT("Festering: a step of 1"), Row->ScaleStep, 1.0f, 0.001f);
 		TestEqual(TEXT("Festering: at most 10"), Row->ScaleMaxSteps, 10);
 	}
 	Steps.Sort();
-	TestEqual(TEXT("Festering: from 2, 4, 6, 8 and 10 points"), Steps, TArray<int32>({2, 4, 6, 8, 10}));
+	TestEqual(TEXT("Festering: one row, from the first point"), Steps, TArray<int32>({0}));
 
 	int32 Found = 0;
 	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("Shadow_basic_d_a1"))))

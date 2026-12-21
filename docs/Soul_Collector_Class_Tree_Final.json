@@ -67,7 +67,7 @@
       "data": {
         "kind": "basic",
         "name": "Last Breath",
-        "description": "Each kill restores 1% of your maximum health for every 2 points.",
+        "description": "Each kill restores 0.5% of your current health per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -529,7 +529,7 @@
       "data": {
         "kind": "basic",
         "name": "Generous Count",
-        "description": "Each Fervour threshold is reached 1 Fervour sooner per point.",
+        "description": "You require 10% less Fervour per point to reach each of your Fervour related thresholds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -617,7 +617,7 @@
       "data": {
         "kind": "keystone",
         "name": "Tolling Count",
-        "description": "Each time your Fervour rises to a threshold you have opened, you release a blast dealing 100% of your weapon damage to every enemy within 5 metres. Each threshold can do this once every 5 seconds.",
+        "description": "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This happens for each unique threshold.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
