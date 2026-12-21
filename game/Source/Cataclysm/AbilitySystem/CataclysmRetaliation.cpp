@@ -18,7 +18,6 @@ const TCHAR* UCataclysmRetaliation::RadiusMetresStat =
 const TCHAR* UCataclysmRetaliation::LeechesStat = TEXT("retaliation_leeches");
 const TCHAR* UCataclysmRetaliation::CannotBeMitigatedStat =
 	TEXT("retaliation_cannot_be_mitigated");
-const TCHAR* UCataclysmRetaliation::PenetrationStat = TEXT("retaliation_penetration");
 const TCHAR* UCataclysmRetaliation::BlockedDamageAddedStat = TEXT("blocked_damage_added_to_next_retaliation");
 const TCHAR* UCataclysmRetaliation::BigHitShareStat = TEXT("retaliation_for_big_hits");
 
