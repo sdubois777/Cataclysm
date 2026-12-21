@@ -1238,9 +1238,22 @@ private:
 	 * WHY A GAP BETWEEN THE TWO DISTANCES: a minion that turned back at one distance would turn again the moment it
 	 * crossed it, running back and forth, which Last Epoch patched out of its minions in Season 3 (`docs/DECISIONS.md`).
 	 *
+	 * ONE THAT CANNOT GET BACK ATTACKS WHAT IS BESIDE IT, issue #3024: see `AttackWhileHeldOnTheWayBack`.
+	 *
 	 * @return true when the leash acted this pass and `LastAction` says what it did
 	 */
 	bool LeashToCommander(ACataclysmCharacterBase* Driven);
+
+	/**
+	 * A returning minion that has not moved `LeashHeldCm` in `LeashHeldSeconds` attacks the nearest enemy in its reach,
+	 * its basic attack only, while the walk back stays asked for. It stops as soon as it has moved that far.
+	 *
+	 * WHY. Issue #3024, the owner, 2026-12-02: "My skelly mages seem to be dumb and get stuck staring at walls for entire
+	 * floors." A returning minion notices nobody, and one shut in by enemies cannot walk either. In the owner's logs of
+	 * 2026-12-18 to 2026-12-21 a returning minion stood for four seconds or more 68 times, the longest 67 s, and an
+	 * enemy struck it in 67 of them.
+	 */
+	void AttackWhileHeldOnTheWayBack(ACataclysmCharacterBase* Driven);
 
 	/** Whether the guide's last move to the exit was accepted, so a refusal is logged once after it. #3005. */
 	bool bGuideMoveAccepted = true;
@@ -1282,6 +1295,27 @@ private:
 	float LeashProgressSince = 0.0f;
 	float LeashProgressFromCm = 0.0f;
 	bool bLeashNotClosingSaid = false;
+
+	/** A returning minion is held when it has not moved this far in this long. See `AttackWhileHeldOnTheWayBack`. */
+	static constexpr float LeashHeldSeconds = 1.0f;
+	static constexpr float LeashHeldCm = 100.0f;
+
+	/** Where a returning minion was when it last got a metre further, when that was, and whether its line was said. */
+	FVector LeashHeldFrom = FVector::ZeroVector;
+	float LeashHeldSince = 0.0f;
+	bool bLeashHeldSaid = false;
+
+	/** Starts the held clock again from `Where`. */
+	void NoteLeashProgressFrom(const FVector& Where);
+
+	/** The nearest living enemy `IsInReach` of `Driven` that it has a clear shot at, or null. */
+	static AActor* NearestEnemyInReach(const ACataclysmCharacterBase* Driven);
+
+	/**
+	 * Its ordinary attack at `Target`, when its attack interval has passed: the end of `Think`, and what a held minion
+	 * does on its way back. It neither turns nor stops the creature.
+	 */
+	ECataclysmBrainAction OrderTheOrdinaryAttack(ACataclysmCharacterBase* Driven, AActor* Target);
 
 	/** Writes one leash line, `Lead` first, with every field the two lines carry. */
 	void ReportTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander, float DistanceCm,

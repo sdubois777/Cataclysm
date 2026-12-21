@@ -1041,6 +1041,7 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 
 	// THE LEASH, issue #2998: a minion left more than 20 m behind breaks off whatever it is doing, a charge or a
 	// wind-up included, and walks back noticing nobody until within 10 m. After a stun and fear, which keep their hold.
+	// One that cannot move on the way attacks what is beside it (`AttackWhileHeldOnTheWayBack`, issue #3024).
 	if (LeashToCommander(Driven))
 	{
 		return LastAction;
@@ -1466,6 +1467,11 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 	// nothing while its target stands behind it.
 	FaceTarget(Driven, Target);
 
+	return OrderTheOrdinaryAttack(Driven, Target);
+}
+
+ECataclysmBrainAction ACataclysmEnemyController::OrderTheOrdinaryAttack(ACataclysmCharacterBase* Driven, AActor* Target)
+{
 	// AND A CREATURE THAT STARTS NOTHING HOSTILE STOPS HERE. Issue #1680.
 	//
 	// AFTER `StopMovement` AND `FaceTarget`, WHICH IS THE WHOLE SHAPE OF THIS.
@@ -2852,6 +2858,7 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 			Charger->CancelCharge();
 		}
 		DismissWindUpMarker();
+		NoteLeashProgressFrom(Driven->GetActorLocation());
 		// THE SPEED IT IS GIVEN, read after the flag is set so it is the returning speed, and what it was measured from.
 		// The given speed is recomputed every frame while it walks back (`RefreshWalkSpeed`); this is its first.
 		// THE WALK THE RETURNING SPEED WAS MEASURED FROM (`UCataclysmCommand::CommandedWalkSpeedCmPerSecond`), the speed
@@ -2872,12 +2879,99 @@ bool ACataclysmEnemyController::LeashToCommander(ACataclysmCharacterBase* Driven
 		return false;
 	}
 
+	// AN ATTACK IT BEGAN WHILE HELD IS FINISHED FIRST, as every wind-up is: it was begun below, on what stood beside it.
+	// A wind-up it had when it broke off was dropped above. Issue #3024.
+	if (ContinueWindUp(Driven))
+	{
+		return true;
+	}
+
 	// TO THE COMMANDER AND NOT TO ITS LEAD POINT: the leash is unchanged by the lead (2026-12-02).
 	FollowCommander(Driven, /*bMayLead=*/false);
 	LastAction = ECataclysmBrainAction::Returning;
 	// AFTER THE WALK IS ASKED, so the lines carry what this think's `MoveTo` answered. Issue #3024.
 	WatchTheLeash(Driven, Commander, Distance, bJustBrokeOff);
+	AttackWhileHeldOnTheWayBack(Driven);
 	return true;
+}
+
+void ACataclysmEnemyController::NoteLeashProgressFrom(const FVector& Where)
+{
+	const UWorld* World = GetWorld();
+	LeashHeldFrom = Where;
+	LeashHeldSince = World ? World->GetTimeSeconds() : 0.0f;
+	bLeashHeldSaid = false;
+}
+
+void ACataclysmEnemyController::AttackWhileHeldOnTheWayBack(ACataclysmCharacterBase* Driven)
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Driven || Driven->TakesNoHostileAction())
+	{
+		return;
+	}
+
+	// IT IS STILL GETTING THERE: a metre from where it last was starts the second again.
+	const FVector Here = Driven->GetActorLocation();
+	if (FVector::Dist2D(Here, LeashHeldFrom) >= LeashHeldCm)
+	{
+		NoteLeashProgressFrom(Here);
+		return;
+	}
+	const float HeldFor = World->GetTimeSeconds() - LeashHeldSince;
+	if (HeldFor < LeashHeldSeconds)
+	{
+		return;
+	}
+
+	AActor* Near = NearestEnemyInReach(Driven);
+	if (!Near)
+	{
+		return;
+	}
+	if (!bLeashHeldSaid)
+	{
+		bLeashHeldSaid = true;
+		UE_LOG(LogCataclysm, Log,
+			   TEXT("Minion leash: %s has not moved a metre in %.1f s on its way back, and attacks %s until it can."),
+			   *Driven->GetName(), HeldFor, *Near->GetName());
+	}
+
+	// ITS BASIC ATTACK ONLY, and `CurrentTarget` stays empty: it is still walking back and has chosen nobody. A thrall
+	// whose basic attack is one of its abilities begins that; a charge or any other ability would carry on after a way
+	// opened. Then the ordinary attack, which does not stop the walk asked for above, so it leaves as soon as it can.
+	bChoosingTheBasicAttackOnly = true;
+	const ECataclysmBrainAction Used =
+		UseAbilitiesOn(Driven, Near, FVector::Dist2D(Here, Near->GetActorLocation()));
+	bChoosingTheBasicAttackOnly = false;
+	if (Used != ECataclysmBrainAction::Idle)
+	{
+		return;
+	}
+	FaceTarget(Driven, Near);
+	OrderTheOrdinaryAttack(Driven, Near);
+}
+
+AActor* ACataclysmEnemyController::NearestEnemyInReach(const ACataclysmCharacterBase* Driven)
+{
+	const UWorld* World = Driven ? Driven->GetWorld() : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	// THE SPHERE FINDS ANY ENEMY BODY THAT REACHES INTO IT, nearest first, and never the dead or Demonic Guide's guide.
+	// `IsInReach`, the swing's own test, then decides. No target is named for the sphere's size, so it is the attacker's
+	// own reach, without the width a target adds; that width is what the sphere finds a body by.
+	for (AActor* Other : UCataclysmTargeting::FindEnemiesInSphere(
+			 World, Driven, Driven->GetActorLocation(), ReachAgainstCm(Driven, nullptr) + ContactToleranceCm))
+	{
+		if (IsInReach(Driven, Other) && Driven->HasAClearShotAt(Other)
+			&& !ACataclysmEnemyCharacter::OldPackPassesOver(Driven, Other))
+		{
+			return Other;
+		}
+	}
+	return nullptr;
 }
 
 void ACataclysmEnemyController::WatchTheLeash(const ACataclysmCharacterBase* Driven, const AActor* Commander,
