@@ -657,6 +657,10 @@ INVENTORY = {
      'FName(LethalHitPaidFromFervourStat), FGameplayTagContainer(), 0.0f'):
         "Bloodied but Unbroken's flag, asked at a killing hit; an "
         'unconditioned flag, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f'):
+        "Last Resort's cap, asked when its heal is paid; an unconditioned "
+        'share, so nothing more is handed over',
     # THE BERSERKER'S STATES, 2026-11-25.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp',
      'FName(WrathOnFullFervourStat), NoTags, 0.0f'):

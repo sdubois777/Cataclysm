@@ -185,6 +185,14 @@ public:
 	 */
 	static const TCHAR* LethalHitPaidFromFervourStat;
 
+	/**
+	 * Last Resort's "up to 30% of your Maximum HP", the owner's Bulwark tree edit of 2026-12-21: the most a heal sized
+	 * by Fervour spent (`ECataclysmPoolActionBase::ForEachFervourHeldSpent`) restores, as a share of maximum health, in
+	 * per cent. A stat row rather than a figure in the code, as the coordinating session accepted that day. Nought or
+	 * none means no cap.
+	 */
+	static const TCHAR* FervourSpentHealCapStat;
+
 	/** THE RATE BOTH SENTENCES STATE: Fervour for each 1% of maximum health paid. Fixed by the sentences. */
 	static constexpr float FervourPerPercentOfMaximumHealth = 1.0f;
 

@@ -14823,6 +14823,48 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `fervour_spent_heal_cap_percent`, read by `UCataclysmAbilitySystemComponent::ApplyPoolAction` for a heal sized by
+	 * Fervour spent. The owner's Bulwark tree edit (2026-12-21): Last Resort's "up to 30% of your Maximum HP". Two
+	 * characters at 1,000 of 10,000 health holding 160 of 200 Fervour each spend it all on a kill for 0.25% of maximum
+	 * health a Fervour, 4,000. Only the second holds the cap at 30, and it heals 3,000.
+	 */
+	void ProbeFervourSpentHealCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(FCataclysmWarFervour::FervourSpentHealCapStat), 30.0f}});
+		for (FScopedFighter* Healed : {&Plain, &Holding})
+		{
+			GiveAFervourPool(*Healed);
+			Healed->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 200.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 160.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 10000.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1000.0f);
+			FCataclysmPoolAction Action;
+			Action.Event = FName(TEXT("kill"));
+			Action.Pool = FName(TEXT("health"));
+			Action.Base = ECataclysmPoolActionBase::ForEachFervourHeldSpent;
+			Action.Percent = 0.25f;
+			Healed->AbilitySystem->SetPoolActions({Action});
+			Healed->AbilitySystem->ActOnEvent(FName(TEXT("kill")));
+		}
+
+		Test.TestEqual(TEXT("a character without fervour_spent_heal_cap_percent heals 4,000"), Plain.Health(), 5000.0f,
+					   0.5f);
+		Test.TestEqual(TEXT("and one holding it at 30 heals 3,000, so the heal really reads it"), Holding.Health(),
+					   4000.0f, 0.5f);
+	}
+
+	/**
 	 * `max_health_increases_count_twice`, read by `UCataclysmPlayerClassStats::ApplyTo` while it works out
 	 * `max_health`. The War vow options' third slice, second half, V3b, 2026-11-25: Colossus Eternal. Two characters on
 	 * the shared Default line at level 1, each with one 50% increase to maximum health. Only the second holds the flag:
@@ -22929,6 +22971,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
 			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
+			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
 			{TEXT("max_health_increases_count_twice"), &ProbeMaxHealthIncreasesCountTwice},
 			{TEXT("eldest_gadget_casts_every_skill"), &ProbeEldestGadgetCastsEverySkill},
 			{TEXT("trap_creep_metres_per_second"), &ProbeTrapCreepSpeed},

@@ -56,6 +56,7 @@ const TCHAR* FCataclysmWarFervour::BloodPricePercentStat = TEXT("blood_price_per
 const TCHAR* FCataclysmWarFervour::BloodPriceSecondsStat = TEXT("blood_price_seconds");
 const TCHAR* FCataclysmWarFervour::HitShareTakenFromFervourStat = TEXT("hit_share_taken_from_fervour");
 const TCHAR* FCataclysmWarFervour::LethalHitPaidFromFervourStat = TEXT("lethal_hit_paid_from_fervour");
+const TCHAR* FCataclysmWarFervour::FervourSpentHealCapStat = TEXT("fervour_spent_heal_cap_percent");
 
 float FCataclysmWarFervour::TakeFromPool(UAbilitySystemComponent* AbilitySystem, float Amount)
 {

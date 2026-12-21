@@ -1969,6 +1969,11 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					{
 						Action.Base = ECataclysmPoolActionBase::ForEachTenOfEventAmount;
 					}
+					// AND FOR EACH FERVOUR HELD, ALL OF IT SPENT: Last Resort, the Bulwark tree edit (2026-12-21).
+					else if (Effect->FractionOf.Equals(TEXT("for_each_fervour_held_spent"), ESearchCase::IgnoreCase))
+					{
+						Action.Base = ECataclysmPoolActionBase::ForEachFervourHeldSpent;
+					}
 					// AND A FLAT AMOUNT OF THE CLASS RESOURCE, with the row's chance: Opening Found, Reaper's Due and Tear
 					// Loose, the Death trees' slice C6b3 (2026-11-25).
 					else if (Effect->FractionOf.Equals(TEXT("points"), ESearchCase::IgnoreCase))

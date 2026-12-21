@@ -66,6 +66,10 @@ TITANS_BLOOD_MORE_PER_STEP = 10
 TITANS_BLOOD_STEP_SECONDS = 10
 TITANS_BLOOD_STEPS = 5
 
+#: Last Resort's "heal 0.25% of your Maximum HP for each Fervour spent, up to 30% of your Maximum HP".
+LAST_RESORT_PERCENT_PER_FERVOUR = 0.25
+LAST_RESORT_CAP_PERCENT = 30
+
 #: Unbroken's "15% of the damage of each hit you take is taken from your Fervour instead of your health".
 UNBROKEN_SHARE_PERCENT = 15
 
@@ -109,6 +113,15 @@ NODES: tuple[Node, ...] = (
             step=TITANS_BLOOD_STEP_SECONDS, cap=TITANS_BLOOD_STEPS),),
          option=2,
          before=((R("health_regen", "more", 100),),)),
+    # SLICE 3, LAST RESORT: 50 Fervour gained below 20% health becomes all Fervour spent for a heal, 0.25% of maximum
+    # health for each, at most 30% of it, once a minute. A heal on a fall below a threshold, so it also saves a killing
+    # blow, by the Archon's Aegis ruling of 2026-09-30, while Fervour is held.
+    Node(B + "keystone_trunk_003", "Last Resort",
+         (A("health", LAST_RESORT_PERCENT_PER_FERVOUR, event="health_falls_below", event_value=20,
+            fraction_of="for_each_fervour_held_spent", trigger_cooldown=60),
+          R("fervour_spent_heal_cap_percent", "flat", LAST_RESORT_CAP_PERCENT)),
+         before=((A("class_resource", 50, event="health_falls_below", event_value=20, fraction_of="points",
+                    trigger_cooldown=60),),)),
     # SLICE 2, THE FERVOUR SOAK. UNBROKEN keeps its stun immunity above 50 Fervour and gains the share of each hit
     # taken from Fervour, under the same condition (`FCataclysmWarFervour::SoakHitWithFervour`).
     Node(B + "keystone_trunk_001", "Unbroken",

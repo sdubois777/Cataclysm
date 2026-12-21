@@ -103,6 +103,12 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      '"description": "While you hold Fervour, a hit cannot take your health below 1. The damage it would have '
      'dealt past that is taken from your Fervour instead, 1 Fervour for each 1% of your Maximum HP. If your '
      'Fervour cannot pay all of it, the hit kills you."'),
+    # SLICE 3, LAST RESORT.
+    # LAST RESORT.
+    ('"description": "When you drop below 20% HP, instantly gain 50 Fervour. Can only trigger once every 60 '
+     'seconds."',
+     '"description": "When you drop below 20% HP, spend all your Fervour and heal 0.25% of your Maximum HP for '
+     'each Fervour spent, up to 30% of your Maximum HP. Can only trigger once every 60 seconds."'),
 )
 
 

@@ -5474,6 +5474,16 @@ enum class ECataclysmPoolActionBase : uint8
 	ForEachTenOfEventAmount UMETA(DisplayName = "For each ten of the event's amount"),
 
 	/**
+	 * THE MAXIMUM, ONCE FOR EACH FERVOUR HELD, AND EVERY FERVOUR HELD IS SPENT: Last Resort, "spend all your Fervour
+	 * and heal 0.25% of your Maximum HP for each Fervour spent, up to 30% of your Maximum HP" (the owner's Bulwark tree
+	 * edit, 2026-12-21). READ WHERE THE ACTION IS APPLIED, by `ApplyPoolAction`, which empties the pool through
+	 * `FCataclysmWarFervour::TakeFromPool` (a spend, as Undying's is) and holds the amount to
+	 * `FCataclysmWarFervour::FervourSpentHealCapStat`'s share of the maximum. Health only; the generator refuses
+	 * another pool.
+	 */
+	ForEachFervourHeldSpent UMETA(DisplayName = "For each Fervour held, all of it spent"),
+
+	/**
 	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE AND ON HEALTH: Opening Found's "generates 1 Fervour per
 	 * point", Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25),
 	 * as ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every

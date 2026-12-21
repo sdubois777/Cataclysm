@@ -8189,7 +8189,12 @@ bool UCataclysmAbilitySystemComponent::SavesLethalBlowByCrossing(
 			&& Action.PlacedKey.IsNone() && Action.NthKind == ECataclysmEveryNth::None
 			&& Action.CooldownReset == ECataclysmCooldownReset::None
 			&& Action.CooldownReduce == ECataclysmCooldownReset::None;
-		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f
+		// A HEAL SIZED BY FERVOUR SPENT RESTORES NOTHING WITHOUT FERVOUR, so it saves nothing then, for the reason
+		// above: Last Resort, the owner's Bulwark tree edit (2026-12-21).
+		const bool bHasSomethingToSpend = Action.Base != ECataclysmPoolActionBase::ForEachFervourHeldSpent
+			|| (GetSet<UCataclysmClassResourceAttributeSet>()
+				&& GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) > 0.0f);
+		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f && bHasSomethingToSpend
 			&& HealthPercentBefore >= Action.EventValue && TriggerReady(Action)
 			&& PoolActionAllowed(Action, nullptr))
 		{
@@ -13748,6 +13753,17 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	case ECataclysmPoolActionBase::EventAmount:
 		Base = EventAmount;
 		break;
+	// LAST RESORT: every Fervour held is spent (a spend, through `TakeFromPool`, as Undying's is) and the maximum is
+	// paid once for each. Health only. The owner's Bulwark tree edit, 2026-12-21.
+	case ECataclysmPoolActionBase::ForEachFervourHeldSpent:
+		if (Action.Pool != HealthPoolName || !GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			return;
+		}
+		Base = GetNumericAttribute(Maximum)
+			* FCataclysmWarFervour::TakeFromPool(
+				this, GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()));
+		break;
 	case ECataclysmPoolActionBase::Maximum:
 	default:
 		Base = GetNumericAttribute(Maximum);
@@ -13755,6 +13771,16 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	}
 	(void)EventTags;
 	float Amount = Base * Action.Percent / 100.0f;
+	// "UP TO 30% OF YOUR MAXIMUM HP": the cap is a stat row, asked with no tags.
+	if (Action.Base == ECataclysmPoolActionBase::ForEachFervourHeldSpent)
+	{
+		const float CapPercent =
+			StatForSkill(FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f);
+		if (CapPercent > 0.0f)
+		{
+			Amount = FMath::Min(Amount, GetNumericAttribute(Maximum) * CapPercent / 100.0f);
+		}
+	}
 
 	// A FLAT AMOUNT, THE CLASS RESOURCE AND HEALTH ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25),
 	// and health since the Shadow tree's slice S3 (2026-12-20) for Slow Exhale, "Evading a hit restores 5 health per

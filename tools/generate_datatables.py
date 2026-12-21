@@ -10162,6 +10162,8 @@ FRACTION_BASES = (
     "points",
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
+    # AND FOR EACH FERVOUR HELD, ALL OF IT SPENT, on health only: `FRACTION_OF_FERVOUR_HELD_SPENT` (2026-12-21).
+    "for_each_fervour_held_spent",
 )
 
 #: The Fraction Of value that pays the row's value itself, and the pool it was
@@ -10192,6 +10194,11 @@ FRACTION_BASES_SIZED_BY_THE_AMOUNT = (
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
 )
+
+#: THE MAXIMUM ONCE FOR EACH FERVOUR HELD, EVERY FERVOUR HELD SPENT: Last Resort, "spend all your Fervour and heal 0.25%
+#: of your Maximum HP for each Fervour spent" (the owner's Bulwark tree edit, 2026-12-21). Read where the action is
+#: applied (`ECataclysmPoolActionBase::ForEachFervourHeldSpent`), which pays health only.
+FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 
 #: The events an action may hang on, DERIVED FROM THE CLOCK CONDITIONS rather
 #: than written out again.
@@ -10927,6 +10934,11 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"Enchantment Effects row {index}: {who} moves a pool and also has "
             f"the value kind {kind!r}. The three buckets multiply a stat and an "
             f"action has no stat, so the column must be empty on an action row.")
+
+    if fraction_of == FRACTION_OF_FERVOUR_HELD_SPENT and action != "health":
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} pays {action!r} for each Fervour held "
+            f"({FRACTION_OF_FERVOUR_HELD_SPENT!r}), which the game pays as health only.")
 
     if fraction_of == FRACTION_OF_POINTS and action not in FLAT_AMOUNT_POOLS:
         raise DataError(

@@ -60,12 +60,18 @@ namespace CataclysmBulwarkTreeEditTest
 		}
 		float Health() const { return AbilitySystem->GetNumericAttribute(Vital::GetHealthAttribute()); }
 		float Fervour() const { return AbilitySystem->GetNumericAttribute(Resource::GetClassResourceAttribute()); }
+		void FervourPool(float Maximum, float Held) const
+		{
+			AbilitySystem->SetNumericAttributeBase(Resource::GetMaxClassResourceAttribute(), Maximum);
+			AbilitySystem->SetNumericAttributeBase(Resource::GetClassResourceAttribute(), Held);
+		}
 		AActor* Actor = nullptr;
 		UCataclysmAbilitySystemComponent* AbilitySystem = nullptr;
 	};
 
 	/** The stat lines `Node`'s generated rows give, at `Option` when it is a capstone option, folded by the real path. */
-	TMap<FName, TArray<FCataclysmStatModifier>> RowsOf(const TCHAR* Node, int32 Option, int32& OutActions)
+	TMap<FName, TArray<FCataclysmStatModifier>> RowsOf(const TCHAR* Node, int32 Option,
+													   TArray<FCataclysmPoolAction>& OutActions)
 	{
 		FCataclysmPassiveAllocation Allocation;
 		Allocation.Add(FName(Node), 1);
@@ -77,12 +83,10 @@ namespace CataclysmBulwarkTreeEditTest
 			Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
 			{FName(TEXT("War"))});
 		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
-		TArray<FCataclysmPoolAction> Actions;
 		TArray<FCataclysmSkillTagChange> TagChanges;
 		UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, TArray<FCataclysmItem>(),
 			UCataclysmItemModifiers::LoadEnchantmentEffectTable(), UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
-			UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &Actions, &Rows, &TagChanges);
-		OutActions = Actions.Num();
+			UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &OutActions, &Rows, &TagChanges);
 		return Totals;
 	}
 
@@ -118,9 +122,8 @@ bool FCataclysmBulwarkUnbrokenSoakTest::RunTest(const FString& Parameters)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	int32 ActionCount = 0;
-	const TMap<FName, TArray<FCataclysmStatModifier>> Lines =
-		RowsOf(TEXT("Bulwark_keystone_trunk_001"), 0, ActionCount);
+	TArray<FCataclysmPoolAction> Actions;
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_keystone_trunk_001"), 0, Actions);
 	const TArray<FCataclysmStatModifier>* Share = Lines.Find(FName(FCataclysmWarFervour::HitShareTakenFromFervourStat));
 	if (!TestTrue(TEXT("set-up: Unbroken gives one share row"), Share && Share->Num() == 1)
 		|| !TestEqual(TEXT("set-up: of 15"), (*Share)[0].Value, 15.0f, 0.0001f)
@@ -166,13 +169,13 @@ bool FCataclysmBulwarkBloodiedPaysTest::RunTest(const FString& Parameters)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 
-	int32 ActionCount = 0;
-	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_capstone_100"), 2, ActionCount);
+	TArray<FCataclysmPoolAction> Actions;
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_capstone_100"), 2, Actions);
 	const TArray<FCataclysmStatModifier>* Flag = Lines.Find(FName(FCataclysmWarFervour::LethalHitPaidFromFervourStat));
 	if (!TestTrue(TEXT("set-up: Bloodied but Unbroken gives one flag row"), Flag && Flag->Num() == 1)
 		|| !TestEqual(TEXT("set-up: of 1"), (*Flag)[0].Value, 1.0f, 0.0001f)
 		|| !TestFalse(TEXT("set-up: and no longer raises retaliation"), Lines.Contains(FName(TEXT("retaliation"))))
-		|| !TestEqual(TEXT("set-up: and gives no action"), ActionCount, 0))
+		|| !TestEqual(TEXT("set-up: and gives no action"), Actions.Num(), 0))
 	{
 		return false;
 	}
@@ -193,6 +196,85 @@ bool FCataclysmBulwarkBloodiedPaysTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("control: 5 Fervour cannot pay all of it, so the hit kills"), Short.Health(), 0.0f, 0.01f);
 	TestEqual(TEXT("control: and none of the 5 is taken"), Short.Fervour(), 5.0f, 0.001f);
 	TestEqual(TEXT("control: without the row, the hit kills"), Without.Health(), 0.0f, 0.01f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBulwarkLastResortTest,
+	"Cataclysm.BulwarkEdit.LastResortSpendsAllFervourBelowTwentyPercentToHealAndSavesAKillingBlow",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmBulwarkLastResortTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBulwarkTreeEditTest;
+	// LAST RESORT (Bulwark_keystone_trunk_003): "When you drop below 20% HP, spend all your Fervour and heal 0.25% of
+	// your Maximum HP for each Fervour spent, up to 30% of your Maximum HP. Can only trigger once every 60 seconds."
+	// Each defender has 10,000 health.
+	// - AN ORDINARY FALL: a hit of 9,000 leaves 1,000 (10%); 80 Fervour are spent and heal 2,000.
+	// - THE CAP: 160 Fervour of 200 would heal 4,000, and 30% holds it to 3,000.
+	// - A KILLING BLOW, by the Archon's Aegis ruling of 2026-09-30 that a heal on such a fall saves one: a hit of
+	//   20,000 leaves 1, and 40 Fervour heal 1,000.
+	// THE CONTROL: holding no Fervour, the heal would restore nothing, so the same killing blow kills.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	TArray<FCataclysmPoolAction> Actions;
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_keystone_trunk_003"), 0, Actions);
+	const TArray<FCataclysmStatModifier>* Cap = Lines.Find(FName(FCataclysmWarFervour::FervourSpentHealCapStat));
+	if (!TestEqual(TEXT("set-up: Last Resort gives one action"), Actions.Num(), 1)
+		|| !TestEqual(TEXT("set-up: on health"), Actions[0].Pool, FName(TEXT("health")))
+		|| !TestTrue(TEXT("set-up: for each Fervour held, all spent"),
+					 Actions[0].Base == ECataclysmPoolActionBase::ForEachFervourHeldSpent)
+		|| !TestEqual(TEXT("set-up: 0.25% each"), Actions[0].Percent, 0.25f, 0.0001f)
+		|| !TestEqual(TEXT("set-up: below 20%"), Actions[0].EventValue, 20.0f, 0.0001f)
+		|| !TestEqual(TEXT("set-up: once every 60 seconds"), Actions[0].TriggerCooldownSeconds, 60.0f, 0.0001f)
+		|| !TestTrue(TEXT("set-up: and one cap row"), Cap && Cap->Num() == 1)
+		|| !TestEqual(TEXT("set-up: of 30"), (*Cap)[0].Value, 30.0f, 0.0001f))
+	{
+		return false;
+	}
+
+	const FBulwarkFighter Attacker(World, 1000.0f, 1000.0f, 0.0f);
+	const FBulwarkFighter Falling(World, 10000.0f, 10000.0f, 80.0f);
+	const FBulwarkFighter Capped(World, 10000.0f, 10000.0f, 0.0f);
+	const FBulwarkFighter Saved(World, 10000.0f, 10000.0f, 40.0f);
+	const FBulwarkFighter Empty(World, 10000.0f, 10000.0f, 0.0f);
+	Capped.FervourPool(200.0f, 160.0f);
+	for (const FBulwarkFighter* Defender : {&Falling, &Capped, &Saved, &Empty})
+	{
+		Wear(*Defender, Lines);
+		TArray<FCataclysmPoolAction> Copy = Actions;
+		Defender->AbilitySystem->SetPoolActions(MoveTemp(Copy));
+	}
+
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Falling.Actor, 9000.0f);
+	TestEqual(TEXT("**a fall to 10% spends all 80 Fervour**"), Falling.Fervour(), 0.0f, 0.001f);
+	TestEqual(TEXT("**and heals 2,000**"), Falling.Health(), 3000.0f, 0.5f);
+
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Capped.Actor, 9000.0f);
+	TestEqual(TEXT("160 Fervour are all spent"), Capped.Fervour(), 0.0f, 0.001f);
+	TestEqual(TEXT("**and the heal stops at 30%, 3,000**"), Capped.Health(), 4000.0f, 0.5f);
+
+	float Lowest = TNumericLimits<float>::Max();
+	const FDelegateHandle Watching = Saved.AbilitySystem->GetGameplayAttributeValueChangeDelegate(
+		Vital::GetHealthAttribute()).AddLambda(
+		[&Lowest](const FOnAttributeChangeData& Change) { Lowest = FMath::Min(Lowest, Change.NewValue); });
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Saved.Actor, 20000.0f);
+	Saved.AbilitySystem->GetGameplayAttributeValueChangeDelegate(Vital::GetHealthAttribute()).Remove(Watching);
+	TestEqual(TEXT("**a killing blow leaves 1 health**"), Lowest, 1.0f, 0.01f);
+	TestEqual(TEXT("**and 40 Fervour then heal 1,000**"), Saved.Health(), 1001.0f, 0.5f);
+
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Empty.Actor, 20000.0f);
+	TestEqual(TEXT("control: holding no Fervour, the killing blow kills"), Empty.Health(), 0.0f, 0.01f);
+
+	World->TimeSeconds += 30.0;
+	Falling.FervourPool(100.0f, 80.0f);
+	Falling.AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 10000.0f);
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Falling.Actor, 9000.0f);
+	TestEqual(TEXT("control: a second fall 30 seconds later spends nothing"), Falling.Fervour(), 80.0f, 0.001f);
+	TestEqual(TEXT("control: and heals nothing"), Falling.Health(), 1000.0f, 0.5f);
 	return true;
 }
 

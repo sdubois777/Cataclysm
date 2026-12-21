@@ -917,6 +917,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
 		TEXT("hit_share_taken_from_fervour"),
 		TEXT("lethal_hit_paid_from_fervour"),
+		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
+		TEXT("fervour_spent_heal_cap_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.
