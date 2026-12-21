@@ -398,7 +398,7 @@ bool FCataclysmEnemyStrengthAFloorBuildsIt::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEnemyStrengthDamageByRing,
-	"Cataclysm.EnemyStrength.AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot",
+	"Cataclysm.EnemyStrength.AtEveryTierDamageRisesByTheRingTheDungeonWasRolledOn",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmEnemyStrengthDamageByRing::RunTest(const FString& Parameters)
@@ -427,7 +427,8 @@ bool FCataclysmEnemyStrengthDamageByRing::RunTest(const FString& Parameters)
 	TestEqual(TEXT("the Pillar's at tier 2 is 0.258"),
 			  UCataclysmEnemyScore::DamageScale(2, ECataclysmCityTier::Pillar), 0.258, 1e-9);
 	// TIERS 3 TO 8 RISE BY RING SINCE 2026-12-21, on tier 1's ratios to each tier's own Outpost figure, to four places:
-	// they were the same on every ring until then.
+	// they were the same on every ring until then, and this test was named
+	// `AtTiersOneAndTwoDamageRisesByTheRingTheDungeonWasRolledOnAndAtTiersThreeToEightItDoesNot`.
 	TestEqual(TEXT("a Sanctuary's at tier 3 is 0.2690"),
 			  UCataclysmEnemyScore::DamageScale(3, ECataclysmCityTier::Sanctuary), 0.2690, 1e-9);
 	TestEqual(TEXT("the Pillar's at tier 8 is 0.1312"),
