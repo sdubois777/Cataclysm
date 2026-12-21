@@ -29772,9 +29772,9 @@ bool FCataclysmTeleportWhenHitIsNotMovementTest::RunTest(const FString&)
 	// THE WEARER: TOLD OF A TICK, THEN OF A LANDED HIT, AND MOVED BY ITS ROW.
 	const FVector WearerStart = Wearer->GetActorLocation();
 	WearerSystem->SetPoolActions({TheRow()});
-	WearerSystem->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/true);
+	WearerSystem->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/true);
 	TestEqual(TEXT("told of a tick, the wearer is not moved"), CmFrom(Wearer, WearerStart), 0.0f, 0.01f);
-	WearerSystem->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/false);
+	WearerSystem->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/false);
 	if (!TestEqual(TEXT("set-up: told of a landed hit, the wearer's row moved it 4 metres along X"),
 				   CmFrom(Wearer, WearerStart + FVector(4 * M, 0, 0)), 0.0f, 0.01f))
 	{

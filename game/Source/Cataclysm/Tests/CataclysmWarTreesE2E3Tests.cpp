@@ -161,11 +161,11 @@ bool FCataclysmWarTreesE2E3ReadingsTest::RunTest(const FString&)
 	UCataclysmAbilitySystemComponent* System = Holder.System;
 
 	// THE GAP: a hit, a tick 0.3 s later, a hit 0.5 s after that. The gap is 0.8, not 0.5.
-	System->NoteHitTaken(true, nullptr, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(true, nullptr, /*bNotAHit=*/false);
 	World->TimeSeconds += 0.3f;
-	System->NoteHitTaken(true, nullptr, /*bDamageOverTime=*/true);
+	System->NoteHitTaken(true, nullptr, /*bNotAHit=*/true);
 	World->TimeSeconds += 0.5f;
-	System->NoteHitTaken(true, nullptr, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(true, nullptr, /*bNotAHit=*/false);
 	FCataclysmStatModifier Double;
 	Double.Bucket = ECataclysmStatBucket::Flat;
 	Double.Value = 1.0f;

@@ -124,6 +124,9 @@ enum class ECataclysmStackKind : uint8
 	 * character not carrying `Status.Buff.Feasting`, so a creature that gains
 	 * the buff part way through a fight starts at nothing rather than
 	 * inheriting a count from blows it took before.
+	 *
+	 * A HIT ONLY, since 2026-12-21: never a damage-over-time tick or an aura's
+	 * pulse (the owner: "yes, ignore dot"). See `NoteDamageTaken`.
 	 */
 	Feast				UMETA(DisplayName = "Feasting"),
 
@@ -299,11 +302,17 @@ public:
 	 * event, which is the first time that has happened, and they stay two kinds:
 	 * they last different lengths of time and different nodes read each.
 	 *
+	 * CARNAGE AND FEAST ANSWER A HIT ONLY, since 2026-12-21 (the owner: "yes,
+	 * ignore dot"): not a damage-over-time tick and not an aura's pulse, which
+	 * grant Bloodlust alone. Their sentences say "hit"; Bloodlust's says
+	 * "Taking damage".
+	 *
+	 * @param bAHit  false for a damage-over-time tick or an aura's pulse
 	 * @return whether a Bloodlust stack was granted, which is always. The
 	 *         Carnage stack is reported by `Held` rather than here, because a
 	 *         single yes or no could not say which of the two was meant.
 	 */
-	static bool NoteDamageTaken(UCataclysmAbilitySystemComponent* AbilitySystem);
+	static bool NoteDamageTaken(UCataclysmAbilitySystemComponent* AbilitySystem, bool bAHit = true);
 
 	/**
 	 * This character killed an enemy. Grants a Carnage stack if it is holding

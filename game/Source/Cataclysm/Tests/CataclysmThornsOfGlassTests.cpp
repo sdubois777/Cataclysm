@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
+#include "AbilitySystem/CataclysmStacks.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -1244,6 +1245,126 @@ CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyBlockTest,
 		return false;
 	}
 	TestEqual(TEXT("an aura's pulse is never blocked"), PulseAtFull, PulseOpen, 0.01f);
+	return true;
+}
+
+/**
+ * AN AURA'S PULSE OPENS NO HIT-TAKEN WINDOW AND RAISES NO `hit_taken`. The owner, 2026-12-21: "yes, ignore dot", with an
+ * aura's pulse read as a tick is. No creature holds an aura skill, so a pulse lands only on a creature, which wears no
+ * rows; this reads the window itself, which the event is raised beside, through the attribute set's own call to
+ * `NoteHitTaken`. A REAL CONFLAGRATION PULSE, as `ThornsOfGlassDoesNotStrikeBackAnAurasPulse` sends one. THE CONTROL: a
+ * hit opens the window.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyPulseHitTakenTest,
+	"Cataclysm.AnswersHitsOnly.AnAurasPulseOpensNoHitTakenWindowAndAHitDoes")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Struck = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	const UCataclysmAbilitySystemComponent* System =
+		Struck ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Struck)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Struck)
+		|| !TestNotNull(TEXT("set-up: this project's ability system on the creature"), System)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+	if (!TestEqual(TEXT("set-up: no window open before any blow"), System->SecondsSinceHitTaken(), -1.0f, 0.001f))
+	{
+		return false;
+	}
+
+	const float HealthBeforePulse = ThornsHealthOf(Struck);
+	Aura->Pulse();
+	if (!TestTrue(TEXT("set-up: the pulse took health"), ThornsHealthOf(Struck) < HealthBeforePulse))
+	{
+		return false;
+	}
+	TestEqual(TEXT("an aura's pulse opens no hit-taken window"), System->SecondsSinceHitTaken(), -1.0f, 0.001f);
+
+	// THE CONTROL: A HIT OPENS IT.
+	const float HealthBeforeHit = ThornsHealthOf(Struck);
+	ThornsPlayerHits(Player, Struck);
+	if (!TestTrue(TEXT("set-up: the hit took health"), ThornsHealthOf(Struck) < HealthBeforeHit))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit opens the hit-taken window"), System->SecondsSinceHitTaken(), 0.0f, 0.001f);
+	return true;
+}
+
+/**
+ * A CREATURE CARRYING FEASTING GAINS A STACK FROM A HIT AND NOT FROM A TICK OR AN AURA'S PULSE. "This enemy gains a stack
+ * of "Feasting" every time it is hit"; the owner, 2026-12-21: "yes, ignore dot", with an aura's pulse read as a tick is.
+ * Until then `UCataclysmStacks::NoteDamageTaken` granted one for any blow that took health. The buff is put on as its
+ * tag, which is all the grant asks. A REAL TICK AND A REAL CONFLAGRATION PULSE, through the attribute set. THE CONTROL: a
+ * hit gives one.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyFeastTest,
+	"Cataclysm.AnswersHitsOnly.AFeastingCreatureGainsAStackFromAHitAndNotFromATickOrAnAurasPulse")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Feaster = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	UCataclysmAbilitySystemComponent* System =
+		Feaster ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Feaster)) : nullptr;
+	const FGameplayTag Feasting = UCataclysmSkillShapes::StatusTagFor(TEXT("Feasting"));
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Feaster)
+		|| !TestNotNull(TEXT("set-up: this project's ability system on the creature"), System)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura)
+		|| !TestTrue(TEXT("set-up: Feasting's status tag"), Feasting.IsValid()))
+	{
+		return false;
+	}
+	System->AddLooseGameplayTag(Feasting);
+	const auto Feasts = [System]() { return UCataclysmStacks::Held(System, ECataclysmStackKind::Feast); };
+
+	FCataclysmHitDelivery OverTime;
+	OverTime.bIsDamageOverTime = true;
+	const float HealthBeforeTick = ThornsHealthOf(Feaster);
+	ThornsPlayerHits(Player, Feaster, OverTime);
+	if (!TestTrue(TEXT("set-up: the tick took health"), ThornsHealthOf(Feaster) < HealthBeforeTick))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a tick gives Feasting no stack"), Feasts(), 0);
+
+	const float HealthBeforePulse = ThornsHealthOf(Feaster);
+	Aura->Pulse();
+	if (!TestTrue(TEXT("set-up: the pulse took health"), ThornsHealthOf(Feaster) < HealthBeforePulse))
+	{
+		return false;
+	}
+	TestEqual(TEXT("an aura's pulse gives Feasting no stack"), Feasts(), 0);
+
+	// THE CONTROL: A HIT GIVES ONE.
+	const float HealthBeforeHit = ThornsHealthOf(Feaster);
+	ThornsPlayerHits(Player, Feaster);
+	if (!TestTrue(TEXT("set-up: the hit took health"), ThornsHealthOf(Feaster) < HealthBeforeHit))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit gives Feasting one stack"), Feasts(), 1);
 	return true;
 }
 

@@ -3087,19 +3087,20 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// #1833: an evaded blow is not a hit (2026-09-04), and the clocks
 				// and pool actions go on counting it as they always did.
 				//
-				// AND WHO THREW IT AND WHETHER IT WAS A TICK, ruled 2026-10-08 for
+				// AND WHO THREW IT AND WHETHER IT WAS A HIT, ruled 2026-10-08 for
 				// `hit_taken_cancels_skills`: a landed hit cuts short the skills
 				// its wearer is using, and neither a tick nor the wearer's own
-				// blow does. A TICK REACHES THIS LINE, as the count just below
-				// says by refusing one, so it is said here and not assumed. The
-				// same `AttackerOf` the evade above passes.
+				// blow does. A TICK AND AN AURA'S PULSE REACH THIS LINE, so it is
+				// said here and not assumed, and since 2026-12-21 neither raises
+				// `hit_taken` nor opens `seconds_after_hit_taken` (the owner: "yes,
+				// ignore dot"). The same `AttackerOf` the evade above passes.
 				// AND THE SHARE OF MAXIMUM HEALTH IT TOOK FROM HEALTH, for Avenging Dead's "when a hit takes more than 5%
 				// of your maximum health" (the Death trees' slice C6d2, 2026-11-25), as ruled (Q2).
 				const float MaximumHealthNow = GetMaxHealth();
 				Cataclysm->NoteHitTaken(
 					!Outcome.bEvaded,
 					UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
-					Hit.bIsDamageOverTime,
+					/*bNotAHit=*/Hit.bIsDamageOverTime || Hit.bIsAnAurasPulse,
 					MaximumHealthNow > 0.0f ? HealthLostToTheBlow / MaximumHealthNow * 100.0f : -1.0f,
 					// AND WHETHER IT WAS BLOCKED, for `hit_taken_was_unblocked` (the War trees' engine slice E2).
 					Outcome.bBlocked);
@@ -3277,7 +3278,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Cast<UCataclysmAbilitySystemComponent>(
 							GetOwningAbilitySystemComponent()))
 				{
-					UCataclysmStacks::NoteDamageTaken(Cataclysm);
+					// A HIT OR NOT: Carnage and Feast answer a hit only (2026-12-21).
+					UCataclysmStacks::NoteDamageTaken(
+						Cataclysm, /*bAHit=*/!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse);
 				}
 			}
 

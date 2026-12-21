@@ -2101,20 +2101,6 @@ public:
 	static constexpr int32 TeleportRandomlyDraws = 8;
 
 	/**
-	 * Whether the blow `NoteHitTaken` is announcing with the event `hit_taken` is a TICK of damage over time and not
-	 * a hit. Set by `NoteHitTaken` for the length of its call to `ActOnEvent` and false at every other time.
-	 *
-	 * HERE BECAUSE THE EVENT CARRIES NO SUCH FACT. `hit_taken` is raised for every blow, ticks included, with no
-	 * tags, no amount and no character, and every row on it before 2026-10-12 acts on a tick as on a hit. The action
-	 * `TeleportRandomlyAction` is ruled to act on a hit only, so the row loop reads this for that action and for no
-	 * other.
-	 *
-	 * WRITTEN BY `NoteHitTaken` ONLY. A test that raises `hit_taken` by calling `ActOnEvent` itself leaves it false,
-	 * which says "not a tick".
-	 */
-	bool bHitBeingAnnouncedIsATick = false;
-
-	/**
 	 * The share of maximum health, in per cent, that the hit being announced as `hit_taken` took from health, for
 	 * `HitTookAtLeastPercentOfMaxHealth`; -1 at every other moment. The Death trees' slice C6d2 (2026-11-25). WRITTEN BY
 	 * `NoteHitTaken` ONLY, for the length of its announcement. `hit_taken` carries the same share as its amount, as
@@ -5095,14 +5081,19 @@ public:
 	static const TCHAR* HitTakenCancelsSkillsStat;
 
 	/**
-	 * The same, saying who threw the blow and whether it was a tick of damage
-	 * over time. Ruled 2026-10-08. This is the form a resolved blow calls, and
-	 * the one that does the work; the two beside it hand it nobody and no tick.
+	 * The same, saying who threw the blow and whether it was a hit. Ruled
+	 * 2026-10-08. This is the form a resolved blow calls, and the one that does
+	 * the work; the two beside it hand it nobody and a hit.
+	 *
+	 * A BLOW THAT IS NOT A HIT -- a damage-over-time tick or an aura's pulse --
+	 * marks the character in combat and moves Thin Air's landed-blow clock, and
+	 * NOTHING ELSE: no `hit_taken` event, no `seconds_after_hit_taken` window,
+	 * and none of the readers below. The owner, 2026-12-21: "yes, ignore dot".
 	 *
 	 * IT CUTS SHORT THE SKILLS THIS CHARACTER IS USING, for a character holding
 	 * `HitTakenCancelsSkillsStat`, when the blow LANDED, was NOT A TICK, and was
 	 * NOT THE CHARACTER'S OWN. An evaded blow is not a hit. A burn's tick is not
-	 * a hit, though it reaches here as every blow does. A blocked blow landed,
+	 * a hit, as above. A blocked blow landed,
 	 * and so did one the energy shield or the temporary absorb took whole.
 	 * Each skill is asked `UCataclysmSkillTemplate::CanBeInterruptedByAHit`
 	 * first, so a self buff, an aura and a planted weapon are left alone.
@@ -5121,9 +5112,9 @@ public:
 	 *                         for the blow. Null when nobody is named, and such
 	 *                         a blow interrupts: only this character's own does
 	 *                         not.
-	 * @param bDamageOverTime  whether the blow was a tick and not a hit
+	 * @param bNotAHit         a damage-over-time tick or an aura's pulse
 	 */
-	void NoteHitTaken(bool bLanded, const AActor* Attacker, bool bDamageOverTime,
+	void NoteHitTaken(bool bLanded, const AActor* Attacker, bool bNotAHit,
 					  float PercentOfMaxHealthLost = -1.0f, bool bBlocked = false);
 
 	/**
@@ -8570,8 +8561,8 @@ protected:
 	float LastEvadeAtSeconds = -1.0f;
 
 	/**
-	 * When this character was last hit, in world seconds. Issue #1815.
-	 * Negative means never, as above.
+	 * When this character was last hit, in world seconds: a blow evaded or landed, never a damage-over-time tick or an
+	 * aura's pulse (since 2026-12-21, the owner's "yes, ignore dot"). Issue #1815. Negative means never, as above.
 	 */
 	float LastHitTakenAtSeconds = -1.0f;
 
