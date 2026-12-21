@@ -1468,7 +1468,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	}
 
 	State.SecondsSinceHealthCost = SecondsSinceHealthCostPaid();
-	State.SecondsSinceForeignDamage = SecondsSinceForeignDamageTaken();
 	State.SecondsSinceChargeSkill = SecondsSinceChargeSkillUsed();
 	State.SecondsSinceBasicAttack = SecondsSinceBasicAttackUsed();
 	State.SecondsSinceBlock = SecondsSinceBlocked();
@@ -1480,8 +1479,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.SecondsSinceClassResourceEmpty = SecondsSinceClassResourceEmptied();
 	State.SecondsSinceStruckABoss = SecondsSinceStruckABoss();
 	State.SecondsSinceOwnKill = SecondsSinceOwnKill();
-	// AND THE SECONDS UNBROKEN CHAIN ADDS TO A CHAIN OF KILLS (the Death trees' slice C6c, 2026-11-25).
-	State.KillChainSeconds = KillChainSecondsHeld();
 
 	// AND WHETHER THE KILL WHOSE ROWS ARE ACTING WAS MADE BY A HIT, for Passed On's `killing_blow_was_a_hit`. The Death
 	// trees' slice C4c1 (2026-11-25).
@@ -1723,9 +1720,10 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	State.CarnageStacks =
 		UCataclysmStacks::Held(this, ECataclysmStackKind::Carnage);
 
-	// AND WHAT HARMFUL EFFECTS THE CHARACTER IS UNDER. Issue #962. Five
-	// Masochist nodes ask one of these two questions: four count the debuffs and
-	// one asks whether the character is Bleeding.
+	// AND HOW MANY HARMFUL EFFECTS THE CHARACTER IS UNDER. Issue #962. Masochist
+	// nodes count the debuffs. (A second reading, whether the character was
+	// Bleeding, was removed on 2026-12-21 with the `while_bleeding` condition,
+	// which no row used.)
 	//
 	// READ FROM THE ABILITY SYSTEM'S OWN TAG LIST, so there is no state here to
 	// keep and nothing to cancel when a character dies. A lasting effect grants
@@ -1733,11 +1731,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// a moment ago has already taken its tag off and both readings are right
 	// with nothing having run in the meantime. That is the same argument the
 	// stack counts above make for themselves.
-	//
-	// BOTH ASKED, THOUGH ONE LOOKS DERIVABLE FROM THE OTHER. A character with
-	// one debuff may or may not be Bleeding, and a bleeding character may carry
-	// three debuffs; neither reading can be worked out from the other.
-	State.bIsBleeding = UCataclysmDebuffs::IsBleeding(this);
 	// TWICE OVER FOR A HOLDER OF VESSEL OF PLAGUES, approved by the project
 	// owner on 2026-11-24: "each debuff on you counts twice for everything that
 	// counts the debuffs on you". This reading is what every node paying per
@@ -2276,15 +2269,11 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 		{
 			WidestRemains = FMath::Max(WidestRemains, Modifier.ReachMetres);
 		}
-		// AND THE TWO OF THE DEATH TREES' SLICE C6b3 (2026-11-25), on either condition: no enemy within the reach reads
-		// the distances walk the other way, and an enemy of a rung within it walks the bodies.
+		// AND THE DEATH TREES' SLICE C6b3 (2026-11-25), on either condition: an enemy of a rung within the reach walks
+		// the bodies.
 		for (const ECataclysmStatCondition Asked : {Modifier.Condition, Modifier.Condition2})
 		{
-			if (Asked == ECataclysmStatCondition::NoEnemyInReach)
-			{
-				Widest = FMath::Max(Widest, Modifier.ReachMetres);
-			}
-			else if (Asked == ECataclysmStatCondition::EnemyOfRarityInReach)
+			if (Asked == ECataclysmStatCondition::EnemyOfRarityInReach)
 			{
 				WidestRarity = FMath::Max(WidestRarity, Modifier.ReachMetres);
 			}
@@ -2441,8 +2430,6 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::WithEnemiesInReach(
 			Candidates->HostileDistancesWithinMetres(
 				Character, Character->GetActorLocation(), Widest,
 				State.HostileDistancesMetres);
-			// THE WALK WAS MADE, so an empty list now means nobody is near. See `NoEnemyInReach`.
-			State.bHostileDistancesRead = true;
 		}
 
 		// AND EACH HOSTILE'S RARITY RUNG, WHILE ITS BODY IS IN HAND, for `EnemyOfRarityInReach`. The Death trees'
@@ -4251,7 +4238,6 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// cost timestamp's own comment already said that carrying it across a respawn
 	// "would only let a character keep a window it did not earn".
 	LastHealthCostAtSeconds = -1.0f;
-	LastForeignDamageAtSeconds = -1.0f;
 	LastChargeSkillAtSeconds = -1.0f;
 	LastBasicAttackAtSeconds = -1.0f;
 	LastBlockAtSeconds = -1.0f;
@@ -4395,33 +4381,6 @@ float UCataclysmAbilitySystemComponent::ExtendHealthDebtDueBy(
 	HealthDebtDueAtSeconds += Moved;
 	HealthDebtExtensionAppliedSeconds += Moved;
 	return Moved;
-}
-
-void UCataclysmAbilitySystemComponent::NoteForeignDamageTaken()
-{
-	// NO WORLD MEANS NO CLOCK, so there is nothing to record and nothing
-	// that could read it back. The same reasoning as the health cost stamp.
-	if (const UWorld* World = GetWorld())
-	{
-		LastForeignDamageAtSeconds = World->GetTimeSeconds();
-	}
-
-	ActOnEvent(FName(TEXT("foreign_damage")));
-}
-
-float UCataclysmAbilitySystemComponent::SecondsSinceForeignDamageTaken() const
-{
-	const UWorld* World = GetWorld();
-	if (!World || LastForeignDamageAtSeconds < 0.0f)
-	{
-		return -1.0f;
-	}
-
-	// Clamped at zero for the reason the health cost reading is: a test that
-	// sets world time by hand can move it backwards, and a negative answer
-	// would read as "never" and shut a window that had just opened.
-	return FMath::Max(
-		0.0f, World->GetTimeSeconds() - LastForeignDamageAtSeconds);
 }
 
 void UCataclysmAbilitySystemComponent::NoteChargeSkillUsed()

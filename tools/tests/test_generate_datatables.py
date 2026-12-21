@@ -1733,7 +1733,7 @@ class TestARowCountingNearbyEnemiesCarriesItsOwnRadius:
             self, tmp_path):
         rows = self.book(tmp_path, [
             ["A_node", "armor", "increased", 3,
-             "while_bleeding", 5, None, None, None],
+             "while_under_damage_over_time", 5, None, None, None],
         ])
         with pytest.raises(gen.DataError, match="compares nothing"):
             gen.passive_effects(rows)
@@ -5287,7 +5287,7 @@ class TestEnchantmentEffects:
 
     def test_a_value_beside_a_condition_that_compares_nothing_is_refused(
             self, tmp_path):
-        book = self.book(tmp_path, [self.row({"Condition": "while_bleeding",
+        book = self.book(tmp_path, [self.row({"Condition": "while_under_damage_over_time",
                                               "Condition Value": 5})])
         with pytest.raises(gen.DataError, match="compares nothing"):
             gen.enchantment_effects(book)

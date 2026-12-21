@@ -248,17 +248,6 @@ TArray<FString> UCataclysmWeaponSlotsComponent::DamageTypesOf(const AActor* Acto
 	return Slots ? Slots->GetDamageTypes() : TArray<FString>();
 }
 
-bool UCataclysmWeaponSlotsComponent::CarriesDamageType(const AActor* Actor, FName DamageType)
-{
-	if (DamageType.IsNone())
-	{
-		return false;
-	}
-	const FString Asked = DamageType.ToString();
-	return DamageTypesOf(Actor).ContainsByPredicate(
-		[&Asked](const FString& Carried) { return Carried.Equals(Asked, ESearchCase::IgnoreCase); });
-}
-
 TArray<FString> UCataclysmWeaponSlotsComponent::InFillOrder(const TArray<FName>& Carried, FName CreationDamageType)
 {
 	// THE CREATION TYPE FIRST, WHEN IT IS CARRIED (Q11), and then the rest as the worn weapons list them.

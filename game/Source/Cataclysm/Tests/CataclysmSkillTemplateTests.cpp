@@ -26384,15 +26384,11 @@ bool FCataclysmDotCombatLeechNamesTest::RunTest(const FString&)
 	TestFalse(TEXT("an unread character has not been in combat for any time, a value of nought included"),
 			  UCataclysmStatPipeline::ConditionHolds(ForSeconds, 0.0f, Unread));
 
-	// UNDER DAMAGE OVER TIME reads its own field, and not the bleed's.
+	// UNDER DAMAGE OVER TIME reads its own field.
 	FCataclysmStatConditions Carrying;
 	Carrying.bIsUnderDamageOverTime = true;
 	TestTrue(TEXT("a character under damage over time holds the condition"),
 			 UCataclysmStatPipeline::ConditionHolds(UnderDot, 0.0f, Carrying));
-	FCataclysmStatConditions OnlyTheBleedField;
-	OnlyTheBleedField.bIsBleeding = true;
-	TestFalse(TEXT("the bleeding field alone does not hold it: the component fills both"),
-			  UCataclysmStatPipeline::ConditionHolds(UnderDot, 0.0f, OnlyTheBleedField));
 
 	// IN COMBAT FOR SECONDS, at least.
 	FCataclysmStatConditions Fighting;

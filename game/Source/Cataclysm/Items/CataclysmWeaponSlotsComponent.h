@@ -278,9 +278,8 @@ public:
 	 * neither answers for the other's subject.
 	 *
 	 * THE FIRST CARRIED TYPE, SINCE ISSUE #837 LAYER 2, when a character carries several: the first in fill order, which
-	 * is the creation type whenever it is carried. A reader asking "is this the character's own type" asks
-	 * `CarriesDamageType`, and one asking for the character's skills of its types asks `DamageTypesOf`: ruled
-	 * 2026-10-25 (Q8), "own type" means any carried type.
+	 * is the creation type whenever it is carried. A reader asking for the character's skills of its types asks
+	 * `DamageTypesOf`: ruled 2026-10-25 (Q8), "own type" means any carried type.
 	 */
 	static FString DamageTypeOf(const AActor* Actor);
 
@@ -289,12 +288,6 @@ public:
 	 * layer 2. An enemy answers none, as `DamageTypeOf` answers it empty and for the same reason.
 	 */
 	static TArray<FString> DamageTypesOf(const AActor* Actor);
-
-	/**
-	 * Whether an actor carries this damage type: its "own" type, ruled 2026-10-25 (Q8) to mean any type it carries.
-	 * False for an actor with no weapon slots, and for an empty or none type. The case ignored.
-	 */
-	static bool CarriesDamageType(const AActor* Actor, FName DamageType);
 
 	/**
 	 * The carried types in fill order: the creation type first when it is carried, then the others in their own order,

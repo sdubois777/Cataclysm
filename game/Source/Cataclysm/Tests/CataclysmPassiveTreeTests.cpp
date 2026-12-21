@@ -2887,10 +2887,12 @@ namespace CataclysmPassiveEffectTest
 			// off with it. Issue #968. A third row on the same node, for the same
 			// reason the second one is.
 			"Ravager_low#3,Ravager_low,max_health,increased,2.0,,,0,health_missing,5,0,-1,0,0\r\n"
-			// AND ONE UNDER THE SECOND KIND OF TIMED WINDOW. Issue #975. The
+			// AND ONE UNDER A SECOND KIND OF TIMED WINDOW. Issue #975. The
 			// two windows are separate names and separate enumerators, so
-			// covering one says nothing at all about the other.
-			"Ravager_low#4,Ravager_low,movement_speed,increased,1.0,,seconds_after_foreign_damage,5,,0,0,-1,0,0\r\n"
+			// covering one says nothing at all about the other. It read the
+			// foreign-damage window until that was removed on 2026-12-21 (the
+			// "every point pays" batch, section C), and reads the block window now.
+			"Ravager_low#4,Ravager_low,movement_speed,increased,1.0,,seconds_after_block,5,,0,0,-1,0,0\r\n"
 			// AND ONE THAT GROWS WITH WHAT THE CHARACTER OWES. Issue #994. A
 			// SECOND scale, and telling it apart from the one above is the
 			// point: health missing and health owed are different states of one
@@ -2914,10 +2916,11 @@ namespace CataclysmPassiveEffectTest
 			// being DONE to it, and every check above would still pass.
 			"Ravager_low#9,Ravager_low,spell_damage,increased,1.0,,,0,debuffs_carried,1,0,-1,0,0\r\n"
 			// AND A CONDITION THAT NAMES AN EFFECT RATHER THAN A THRESHOLD.
-			// Issue #962. It is the only condition that reads no value, so it is
-			// the only one where the value column could be carried across and
-			// compared against with nothing reporting it.
-			"Ravager_low#10,Ravager_low,evasion,increased,3.0,,while_bleeding,0,,0,0,-1,0,0\r\n"
+			// Issue #962. It reads no value, so it is one where the value column
+			// could be carried across and compared against with nothing reporting
+			// it. It read `while_bleeding` until that was removed on 2026-12-21
+			// (the "every point pays" batch, section C).
+			"Ravager_low#10,Ravager_low,evasion,increased,3.0,,while_under_damage_over_time,0,,0,0,-1,0,0\r\n"
 			// AND A THRESHOLD THAT POINTS UPWARDS. Issue #1070. Ceaseless
 			// Penance is the only node in the game asking whether health is
 			// still HIGH, and the failure if the name goes unrecognised is the
@@ -3363,19 +3366,19 @@ bool FCataclysmPassiveConditionReachesTheModifierTest::RunTest(const FString&)
 				  (*Speed)[0].ConditionValue, 2.0f);
 	}
 
-	// AND THE SECOND KIND OF WINDOW MAKES THE SAME TRIP. Issue #975. A
+	// AND A SECOND KIND OF WINDOW MAKES THE SAME TRIP. Issue #975. A
 	// name left unrecognised is applied with NO condition at all -- a bonus
-	// that holds all the time instead of for five seconds after one kind of
-	// hit -- so each name needs its own check.
+	// that holds all the time instead of for five seconds after a block --
+	// so each name needs its own check.
 	const TArray<FCataclysmStatModifier>* Movement =
 		Modifiers.Find(FName(TEXT("movement_speed")));
 	if (TestNotNull(TEXT("the node also granted movement speed"), Movement)
 		&& TestEqual(TEXT("exactly one of it"), Movement->Num(), 1))
 	{
-		TestEqual(TEXT("and it carries the foreign damage window"),
+		TestEqual(TEXT("and it carries the block window"),
 				  static_cast<int32>((*Movement)[0].Condition),
 				  static_cast<int32>(
-					  ECataclysmStatCondition::WithinSecondsOfForeignDamage));
+					  ECataclysmStatCondition::WithinSecondsOfBlock));
 		TestEqual(TEXT("for the number of seconds the table states"),
 				  (*Movement)[0].ConditionValue, 5.0f);
 	}
@@ -3414,20 +3417,20 @@ bool FCataclysmPassiveConditionReachesTheModifierTest::RunTest(const FString&)
 			  (*Chance)[0].ReachMetres, -1.0f);
 
 	// AND A CONDITION THAT NAMES AN EFFECT MAKES THE TRIP TOO. Issue #962. The
-	// same node carries `while_bleeding`, which is the shape Thirst for Pain
-	// uses, and it is the only condition in the vocabulary that compares
-	// nothing. Two things could go wrong quietly: the name could be left
-	// unrecognised, which applies the bonus at ALL times rather than while
-	// bleeding, and the value column could be carried across, which would make
-	// the predicate compare against a number it is not supposed to have.
+	// same node carries `while_under_damage_over_time`, a condition that
+	// compares nothing. Two things could go wrong quietly: the name could be
+	// left unrecognised, which applies the bonus at ALL times rather than under
+	// damage over time, and the value column could be carried across, which
+	// would make the predicate compare against a number it is not supposed to
+	// have.
 	const TArray<FCataclysmStatModifier>* Evasion =
 		Modifiers.Find(FName(TEXT("evasion")));
 	if (TestNotNull(TEXT("the node also granted evasion"), Evasion)
 		&& TestEqual(TEXT("exactly one of it"), Evasion->Num(), 1))
 	{
-		TestEqual(TEXT("and it carries the bleeding condition"),
+		TestEqual(TEXT("and it carries the damage-over-time condition"),
 				  static_cast<int32>((*Evasion)[0].Condition),
-				  static_cast<int32>(ECataclysmStatCondition::WhileBleeding));
+				  static_cast<int32>(ECataclysmStatCondition::WhileUnderDamageOverTime));
 		TestEqual(TEXT("carrying no value, because it compares nothing"),
 				  (*Evasion)[0].ConditionValue, 0.0f);
 		TestTrue(TEXT("and it is not left unconditional"),
@@ -3518,10 +3521,8 @@ namespace CataclysmPassiveConditionTest
 	 */
 	bool ComparesNothing(const FString& Name)
 	{
-		return Name == TEXT("while_bleeding")
-			// RULED 2026-10-07: under any damage over time. A state, as the
-			// name above is, so no value.
-			|| Name == TEXT("while_under_damage_over_time")
+		// RULED 2026-10-07: under any damage over time. A state, so no value.
+		return Name == TEXT("while_under_damage_over_time")
 			// RULED 2026-10-08: a channelled skill of the character's own is
 			// running. A state too, so no value. `channelling_for_under_seconds`
 			// compares its seconds and is deliberately absent.
@@ -3632,8 +3633,6 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("target_struck_from_behind")
 			|| Name == TEXT("target_at_full_health")
 			|| Name == TEXT("target_carries_your_poison")
-			// AND HUNTING GROUND'S "no enemy within", the Death trees' slice C6b3: a state, its radius the reach.
-			|| Name == TEXT("no_enemy_in_reach")
 			// AND GRAVE COLD'S "enemies that have Necrosis", the Death trees' slice C6d1: a state of the target.
 			|| Name == TEXT("target_carries_necrosis")
 			// AND THE SHADOW'S DEATHMARK'S "It takes 30% more damage from you", the Death trees' slice C6e: a state.
@@ -21318,73 +21317,6 @@ bool FCataclysmNearbyEnemiesDistanceTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmOwnTypeOnAPlayerTest,
-	"Cataclysm.DefenderBody.AHitOfAPlayersOwnDamageTypeOpensNoForeignWindow",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The foreign-damage window, which Cataclysmic Resonance (`Masochist_basic_
- * spine_003`) reads, on a real player. The window opens on a hit of a Cataclysm
- * type the character does not wield, and the character's own type is read off
- * its weapon slots -- which are on the character, not on the player state the
- * vital set lives on.
- *
- * `Cataclysm.ConditionalDamage.DamageOfTheCharactersOwnTypeOpensNoWindow` makes
- * the same check on an actor that owns its own ability system, which is why it
- * passed while a player read no type at all.
- */
-bool FCataclysmOwnTypeOnAPlayerTest::RunTest(const FString&)
-{
-	using namespace CataclysmDefenderDistanceTest;
-
-	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRitualist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = Spawn(World);
-	if (!Ready(*this, Player))
-	{
-		return false;
-	}
-	UCataclysmWeaponSlotsComponent* Slots =
-		Player.Character->FindComponentByClass<UCataclysmWeaponSlotsComponent>();
-	if (!TestNotNull(TEXT("the player character carries weapon slots"), Slots))
-	{
-		return false;
-	}
-	Slots->SetDamageType(TEXT("Demonic"));
-	if (!TestEqual(TEXT("and wields Demonic damage"),
-				   UCataclysmWeaponSlotsComponent::DamageTypeOf(Player.Character),
-				   FString(TEXT("Demonic"))))
-	{
-		return false;
-	}
-
-	StandAt(Player, 20.0f);
-	ACataclysmEnemyCharacter* Kin = AttackerAt(World, Player, 22.0f);
-	ACataclysmEnemyCharacter* Stranger = AttackerAt(World, Player, 18.0f);
-	if (!TestNotNull(TEXT("a Demonic attacker"), Kin)
-		|| !TestNotNull(TEXT("and a War one"), Stranger))
-	{
-		return false;
-	}
-	Kin->DamageType = FName(TEXT("Demonic"));
-	Stranger->DamageType = FName(TEXT("War"));
-
-	TestTrue(TEXT("the Demonic hit landed"), Received(Player, Kin) > 0.0f);
-	TestEqual(TEXT("a Demonic hit on a Demonic player opens no window"),
-			  Player.AbilitySystem->SecondsSinceForeignDamageTaken(), -1.0f, 0.001f);
-
-	TestTrue(TEXT("the War hit landed"), Received(Player, Stranger) > 0.0f);
-	TestEqual(TEXT("and a War hit on the same player opens it, now"),
-			  Player.AbilitySystem->SecondsSinceForeignDamageTaken(), 0.0f, 0.001f);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTormentAroundAPlayerTest,
 	"Cataclysm.DefenderBody.ADebuffTickOnAPlayerSpreadsToEnemiesNearThePlayer",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -22105,14 +22037,8 @@ bool FCataclysmDemonicRowsNothingStopsItTest::RunTest(const FString&)
 // THE EVENTS ARE THE GAME'S OWN. Damage arrives as real hits and ticks from a
 // creature, regeneration as `UCataclysmRegeneration::ApplyStep`, and leech as a
 // payment paid out by `UCataclysmLeech::PayOutStep`. What each reading depends
-// on -- the health a hit took, the health a heal restored, the window a foreign
-// hit opened -- is asserted as set-up before the reading.
-//
-// "OTHER THAN DEMONIC" IS NOT CHECKED HERE. On development the foreign-damage
-// check compares the hit's type with the player STATE's, which has no weapon,
-// so a Demonic hit also opens the window. Branch
-// fix/defender-distance-from-avatar changes that and carries the test for it,
-// `Cataclysm.DefenderBody.AHitOfAPlayersOwnDamageTypeOpensNoForeignWindow`.
+// on -- the health a hit took, the health a heal restored -- is asserted as
+// set-up before the reading.
 // ---------------------------------------------------------------------------
 
 namespace CataclysmHealingRowTest

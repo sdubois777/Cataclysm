@@ -1857,10 +1857,10 @@ def test_no_node_grants_the_same_stat_twice(effects):
 #:
 #: A VALUE FORM OF `None` MEANS THE CONDITION COMPARES NOTHING, so there is no
 #: number to find and the value is asserted to be zero instead. Issue #962.
-#: `while_bleeding` names a kind of effect rather than a threshold, and looking
-#: for any number in "While you are Bleeding, +2% increased Attack Speed per
-#: point" would find the 2 belonging to the bonus itself and pass for the wrong
-#: reason. `SCALE_WORDS` below already carries the same convention.
+#: Such a condition names a state rather than a threshold, and looking for any
+#: number in a sentence like "While you are Bleeding, +2% increased Attack Speed
+#: per point" would find the 2 belonging to the bonus itself and pass for the
+#: wrong reason. `SCALE_WORDS` below already carries the same convention.
 CONDITION_WORDS = {
     "health_at_or_below": ("at or below", "{value:g}%"),
 
@@ -1903,9 +1903,6 @@ CONDITION_WORDS = {
 
     "seconds_after_health_cost": ("after you pay a health cost",
                                   "{value:g} second"),
-    "seconds_after_foreign_damage": ("after you take damage of a cataclysm "
-                                     "type",
-                                     "{value:g} second"),
     # THE WORDS INCLUDE "above", WHICH IS THE POINT. Issue #983. This is the one
     # threshold in the tree written the other way round from every health
     # threshold, and a node reworded to "at or below" while the row kept saying
@@ -1920,13 +1917,6 @@ CONDITION_WORDS = {
     # the same day) only as "2%"; a third threshold needs its own entry here.
     "skill_health_cost_above": (("health cost is above", "costs health"),
                                 {0.0: "costs health", 2.0: "2%"}),
-
-    # THE WORDS NAME THE EFFECT, BECAUSE THE NAME IS ALL THAT SAYS WHICH ONE.
-    # Issue #962. A row reading `while_bleeding` on a node that says "While you
-    # are Poisoned" would grant its bonus in a situation the sentence never
-    # promises, and nothing at run time would report it: the character simply
-    # gets the bonus at the wrong times.
-    "while_bleeding": ("while you are bleeding", None),
 
     # THE WORDS ARE THE STATE WORDING AND NOT THE EVENT ONE, and that is the
     # whole of what this entry guards. Issue #1026. Seventeen nodes across the
@@ -2151,7 +2141,7 @@ CONDITION_WORDS = {
     # THE THREE PREDICATES THAT READ AN AILMENT ON THE OTHER CHARACTER. Issue
     # #1515. Each names its ailment, so the value form is None: there is no
     # threshold, and looking for a number would find the 2 belonging to the
-    # bonus itself, which is the trap `while_bleeding` above records.
+    # bonus itself, which is the trap the header above records.
     #
     # THE FRAGMENTS ARE WHOLE PHRASES RATHER THAN THE AILMENT'S NAME, and that
     # is what keeps each off the other two nodes. All three sentences contain
@@ -2264,17 +2254,14 @@ CONDITION_WORDS = {
     # THE THREE OF THE DEATH TREES' SLICE C6b3 (2026-11-25): Read the Blow's
     # "attacks from Elite and stronger enemies"; Vigil Over the Strong's "While
     # an Elite or stronger creature is within 15 metres" and Reaper's Due's
-    # "while a Boss is within 15 metres", the value the rung; Hunting Ground's
-    # "While no enemy is within 20 metres".
+    # "while a Boss is within 15 metres", the value the rung. (Hunting Ground's
+    # "While no enemy is within 20 metres", `no_enemy_in_reach`, was removed on
+    # 2026-12-21, unused.)
     "opponent_rarity_at_least": ("attacks from elite",
                                  {1.0: "attacks from elite and stronger enemies"}),
     "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
                                  {1.0: "elite or stronger creature is within",
                                   4.0: "a boss is within"}),
-    "no_enemy_in_reach": ("no enemy is within", None),
-    # SOUL TIDE'S "Kills within 2 seconds of each other", the kill clock that
-    # Unbroken Chain lengthens (the Death trees' slice C6c, 2026-11-25).
-    "kill_chain_within_seconds": ("of each other", "{value:g} second"),
     "target_struck_by_your_movement_skill_within_seconds": ("your movement skill hits", "{value:g} second"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25): Gravekeeper's Hide's
     # "while three or more of your minions are within 6 metres of you", and
@@ -2399,7 +2386,7 @@ CONDITION_WORDS = {
     #
     # THE VALUE FORM IS None BECAUSE "FULL" NAMES THE TOP OF THE BAR. Looking
     # for a number would find the 2 belonging to the bonus itself, which is the
-    # trap `while_bleeding` records above.
+    # trap the header above records.
     "energy_shield_at_maximum": ("energy shield is full", None),
 }
 
@@ -2540,7 +2527,7 @@ def test_a_condition_matches_the_words_of_the_node_it_is_on(effects, nodes):
         if value_form is None:
             # THE CONDITION COMPARES NOTHING, SO THE VALUE MUST BE NOTHING.
             # Issue #962. `tools/generate_datatables.py` refuses to write one on
-            # a row carrying `while_bleeding`, and the engine ignores the column
+            # a row carrying such a condition, and the engine ignores the column
             # for that predicate, so a number here would be a number that does
             # nothing while looking as though it did.
             assert value == 0.0, (

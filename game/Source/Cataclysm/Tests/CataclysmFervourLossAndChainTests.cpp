@@ -22,7 +22,7 @@
  * How Fervour is lost, and what fills past the bar (the Death trees' slice C6c, 2026-11-25, as ruled): Miser's Grip's
  * floor stops only the decay; Overflow turns whole
  * Fervour above the bar into attack speed stacks sharing one window; Unbroken Chain lengthens a passive row's kill
- * stack and Soul Tide's window, and not an enchantment's kill stack.
+ * stack, and not an enchantment's kill stack.
  */
 
 namespace CataclysmFervourLossAndChainTest
@@ -266,37 +266,6 @@ bool FCataclysmFervourLossMarkedRowsTest::RunTest(const FString&)
 	TestEqual(TEXT("Borrowed Time: one"), KeysOf(TEXT("SoulCollector_basic_b_c1")), 1);
 	TestEqual(TEXT("Reaper's Rhythm: three"), KeysOf(TEXT("SoulCollector_keystone_b_kC")), 3);
 	TestEqual(TEXT("control: Trophy of the Strong, none"), KeysOf(TEXT("SoulCollector_keystone_b_kB")), 0);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourLossSoulTideTest,
-	"Cataclysm.FervourLossAndChain.SoulTidesWindowIsLengthenedAndAKillWindowIsNot",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * 2.5 seconds after a kill, with Unbroken Chain's 1 second: a row under `kill_chain_within_seconds` 2 (Soul Tide's,
- * until the Soul Collector tree's slice 5 made that option Full Lantern; the condition is kept for any row) holds, and
- * a row under `seconds_after_kill` 2 (a "for 2 seconds after a kill" row) does not. Asked of the pipeline with the
- * holder's own conditions.
- */
-bool FCataclysmFervourLossSoulTideTest::RunTest(const FString&)
-{
-	using namespace CataclysmFervourLossAndChainTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FLossHolder Holder(World, 0.0f);
-	TMap<FName, FCataclysmStatInputs> Lines;
-	AddLine(Lines, UCataclysmFervour::KillChainSecondsStat, 0.0f, LossRow(ECataclysmStatBucket::Flat, 1.0f));
-	Holder.AbilitySystem->SetStatInputs(MoveTemp(Lines));
-	Holder.AbilitySystem->NoteOwnKill(/*GraceSeconds=*/0.0f);
-	RunClock(World, 2.5f);
-	const FCataclysmStatConditions State = Holder.AbilitySystem->CurrentConditions();
-	TestEqual(TEXT("set-up: the chain's 1 second is in the conditions"), State.KillChainSeconds, 1.0f, 0.001f);
-	TestTrue(TEXT("a kill chain's window, 2 and 1 more: holds"),
-			 UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition::KillChainWithinSeconds, 2.0f, State));
-	TestFalse(TEXT("control: a plain kill window of 2 does not"),
-			  UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition::WithinSecondsOfKill, 2.0f, State));
 	return true;
 }
 

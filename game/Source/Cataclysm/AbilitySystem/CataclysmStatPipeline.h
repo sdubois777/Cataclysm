@@ -271,30 +271,6 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Within Seconds Of A Health Cost"),
 
 	/**
-	 * The character took damage of a Cataclysm type other than its own
-	 * within the last `ConditionValue` seconds.
-	 *
-	 * THE SECOND WINDOW THE DESIGN USES, and the reason there is one
-	 * enumerator per event rather than a general timer: this one opens on
-	 * something entirely different from a health cost. Cataclysmic Resonance
-	 * is the node: "+1% increased damage per point for 5 seconds after you
-	 * take damage of a Cataclysm type other than Demonic". Issue #975.
-	 *
-	 * OTHER THAN ITS OWN, NOT LITERALLY OTHER THAN DEMONIC. The two cannot
-	 * differ for any character that can take the node -- the Masochist tree
-	 * needs a Demonic weapon to grant anything -- and hard-coding one of the
-	 * eight type names into an enumerator would be unreusable.
-	 * `docs/DECISIONS.md` carries the reading.
-	 *
-	 * A HIT THE CHARACTER DEALS NEVER OPENS IT. A player's own hit is
-	 * untyped in the field this reads, by the design decision of 2026-08-12
-	 * that a player's damage arrives untyped because an enemy holds one
-	 * generic resistance.
-	 */
-	WithinSecondsOfForeignDamage
-		UMETA(DisplayName = "Within Seconds Of Foreign Damage"),
-
-	/**
 	 * The character used a skill carrying `Keyword.Charge` within the last
 	 * `ConditionValue` seconds. Issue #1826.
 	 *
@@ -343,13 +319,8 @@ enum class ECataclysmStatCondition : uint8
 	 * Issue #1826. "Blocking an attack grants 10%-20% increased damage for 3
 	 * seconds" is the row.
 	 *
-	 * A BLOW IT TOOK, NOT ONE IT DEALT, which is the same side as
-	 * `WithinSecondsOfForeignDamage` and a different question. That one opens
-	 * on damage of a Cataclysm type the character does not share, whatever
-	 * became of it; this one opens on a block, whatever type it was. A blocked
-	 * hit of a foreign type opens both, an unblocked one of a foreign type
-	 * opens only that one, and a blocked hit of the character's own type opens
-	 * only this one. The three cases are why both exist.
+	 * A BLOW IT TOOK, NOT ONE IT DEALT. It opens on a block, whatever the
+	 * blow's type was.
 	 *
 	 * A BLOCK THAT REDUCED THE BLOW TO NOTHING STILL COUNTS. The sentence says
 	 * "blocking an attack" and says nothing about what got through, so the
@@ -381,13 +352,9 @@ enum class ECataclysmStatCondition : uint8
 	 * Issue #1815. "When you dodge an attack gain 15%-30% increased damage for
 	 * 3 seconds" is the row.
 	 *
-	 * THE THIRD QUESTION ASKED OF ONE RESOLVED BLOW, beside
-	 * `WithinSecondsOfBlock` and `WithinSecondsOfForeignDamage`, and the three
-	 * are deliberately independent. A blow is evaded or it is not; blocked or
-	 * not; of a foreign Cataclysm type or not. **An evaded blow deals nothing,
-	 * so it opens this window and NOT the foreign-damage one**, which is gated
-	 * on health or shield actually losing something. That is the case which
-	 * separates them.
+	 * A SECOND QUESTION ASKED OF ONE RESOLVED BLOW, beside
+	 * `WithinSecondsOfBlock`, and the two are independent: a blow is evaded or
+	 * it is not, and blocked or not.
 	 */
 	WithinSecondsOfEvade
 		UMETA(DisplayName = "Within Seconds Of An Evade"),
@@ -399,15 +366,13 @@ enum class ECataclysmStatCondition : uint8
 	 *
 	 * THIS ONE DELIBERATELY OVERLAPS ITS NEIGHBOURS, and it is the only window
 	 * here that does. A blocked hit is still a hit and opens both; an evaded
-	 * hit is still a hit and opens both; a hit of a foreign type opens this and
-	 * the foreign-damage window. So "opens on its own event and nothing else"
-	 * is false of it, and a test written to that rule would assert something
-	 * untrue. The three-way table in the tests is what states it instead.
+	 * hit is still a hit and opens both. So "opens on its own event and nothing
+	 * else" is false of it, and a test written to that rule would assert
+	 * something untrue. The table in the tests is what states it instead.
 	 *
 	 * ANY BLOW THAT REACHED THE CHARACTER, INCLUDING ONE THAT DEALT NOTHING.
 	 * The sentence says "taking a hit" and says nothing about damage, so this
-	 * is stamped beside the block window rather than inside the branch that
-	 * asks what got through.
+	 * is stamped beside the block window and does not ask what got through.
 	 */
 	WithinSecondsOfHitTaken
 		UMETA(DisplayName = "Within Seconds Of A Hit Taken"),
@@ -505,46 +470,13 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Skill Health Cost Above Percent"),
 
 	/**
-	 * The character is Bleeding. Issue #962.
-	 *
-	 * THE FIRST PREDICATE THAT ASKS WHAT THE CHARACTER IS CARRYING rather than
-	 * where a number of its own stands. Thirst for Pain is the node: "While you
-	 * are Bleeding, +2% increased Attack Speed per point."
-	 *
-	 * `ConditionValue` IS UNUSED, AND IT IS THE ONLY PREDICATE HERE THAT NEEDS
-	 * NO NUMBER. The other four compare a reading against a threshold; this one
-	 * names a kind of effect, and the kind is in the enumerator rather than in a
-	 * float. `tools/generate_datatables.py` refuses to write a value on a row
-	 * carrying it, so a number typed into that column is caught when the file is
-	 * written rather than being quietly ignored here.
-	 *
-	 * ONE ENUMERATOR PER NAMED EFFECT, rather than one enumerator and a column
-	 * saying which. That is what the three stack scales below already do, and
-	 * the argument is the same: a further column on the effects sheet is a row
-	 * struct change, which means a build before the DataTable asset can be
-	 * regenerated. This one could not use a column anyway -- `ConditionValue` is
-	 * a float and a tag name is not a number. The design's other sentences of
-	 * this shape name Poison, Chill and being Stunned, and each would be its own
-	 * enumerator here.
-	 *
-	 * BLEEDING RATHER THAN "ANY DEBUFF", BECAUSE THE NODE SAYS BLEEDING. A
-	 * character that is stunned and not bleeding must not get this bonus.
-	 * `ECataclysmStatScale::PerDebuffCarried` below is the separate question of
-	 * how many harmful effects of any kind the character is under, and four
-	 * other nodes ask that one.
-	 */
-	WhileBleeding
-		UMETA(DisplayName = "While Bleeding"),
-
-	/**
 	 * The character's class resource is full. Issue #1026.
 	 *
 	 * Communion of Pain is the node: "While your Fervour is at maximum you deal
 	 * 20% more damage and take 20% more damage."
 	 *
-	 * `ConditionValue` IS UNUSED, the second predicate here needing no number and
-	 * for the reason `WhileBleeding` above needs none: the sentence names a state
-	 * rather than a threshold. "At maximum" is the top of whatever pool the class
+	 * `ConditionValue` IS UNUSED, because the sentence names a state rather than
+	 * a threshold. "At maximum" is the top of whatever pool the class
 	 * has, not a figure a designer types. `tools/generate_datatables.py` refuses a
 	 * value on a row carrying it, so a number typed into that column is caught
 	 * when the file is written rather than being quietly ignored here.
@@ -574,8 +506,7 @@ enum class ECataclysmStatCondition : uint8
 	 * character. They read `FCataclysmStatConditions::Blow`, which only the
 	 * damage taken lookup in `UCataclysmDamageCalculation::Resolve` fills in.
 	 * Every other caller, the character sheet included, has no blow in hand and
-	 * is refused, the same as a character that is not Bleeding is refused
-	 * `WhileBleeding`.
+	 * is refused.
 	 *
 	 * AN ATTACK IS A HIT THAT IS NOT A SPELL, which is where Path of Exile draws
 	 * the line: a skill is an attack or a spell, and melee and projectile are
@@ -583,7 +514,7 @@ enum class ECataclysmStatCondition : uint8
 	 * spell today; the rule is here so the three predicates agree on what an
 	 * attack is.
 	 *
-	 * `ConditionValue` IS UNUSED by all four, as it is by `WhileBleeding`, and
+	 * `ConditionValue` IS UNUSED by all four, and
 	 * `tools/generate_datatables.py` refuses a value on a row carrying one.
 	 */
 	HitIsMeleeAttack
@@ -632,7 +563,7 @@ enum class ECataclysmStatCondition : uint8
 	 * recall, a position swap, a Flicker, the Phasewalker modifier, the placement
 	 * of the player at a floor's start -- is not moving and adds no distance.
 	 *
-	 * `ConditionValue` IS UNUSED, as it is by `WhileBleeding`.
+	 * `ConditionValue` IS UNUSED.
 	 */
 	WhileMoving
 		UMETA(DisplayName = "While Moving"),
@@ -709,8 +640,7 @@ enum class ECataclysmStatCondition : uint8
 	 * "While you have not attacked in the last 3 seconds" is a row.
 	 * `ConditionValue` IS SECONDS and the comparison is at least.
 	 *
-	 * ITS OWN ATTACK, NOT A BLOW IT TOOK, which `WithinSecondsOfForeignDamage`
-	 * already covers. Every attack a character makes resets it, creatures and
+	 * ITS OWN ATTACK, NOT A BLOW IT TOOK. Every attack a character makes resets it, creatures and
 	 * minions included, so the reading means the same thing on both sides of a
 	 * fight. That is a judgement recorded in `docs/DECISIONS.md`.
 	 */
@@ -1608,9 +1538,8 @@ enum class ECataclysmStatCondition : uint8
 	 * by anybody, itself included. Ruled 2026-10-07 for "Gain 50%-100% increased
 	 * damage while under the effect of a DoT".
 	 *
-	 * WHAT MAKES IT TRUE IS A TAG UNDER `Keyword.DoT` ON THE CHARACTER, the
-	 * question `WhileBleeding` asks of one child of that parent, asked of the
-	 * parent. `UCataclysmSkillEffects::ApplyDamageOverTime` grants its effect's
+	 * WHAT MAKES IT TRUE IS A TAG UNDER `Keyword.DoT` ON THE CHARACTER.
+	 * `UCataclysmSkillEffects::ApplyDamageOverTime` grants its effect's
 	 * tag to the target for as long as the effect runs, so a bleed, a burn, a
 	 * poison, a disease, a necrosis and a void splinter all answer yes, and so
 	 * does the bleed the Masochist's conversion lays on its own character.
@@ -2047,27 +1976,6 @@ enum class ECataclysmStatCondition : uint8
 	 */
 	EnemyOfRarityInReach
 		UMETA(DisplayName = "Enemy Of Rarity In Reach"),
-
-	/**
-	 * No enemy stands within the row's own `ReachMetres` of the character: Hunting Ground, "While no enemy is within 20
-	 * metres of you". The Death trees' slice C6b3 (2026-11-25). The distances `EnemiesInReachAtLeast` counts, read the
-	 * other way, AND ONLY WHEN THE WALK WAS MADE: an empty list is also what a lookup that walked nothing holds, and
-	 * read as "nobody near" it would grant everywhere, so `bHostileDistancesRead` must be set. IT TAKES NO VALUE.
-	 */
-	NoEnemyInReach
-		UMETA(DisplayName = "No Enemy In Reach"),
-
-	/**
-	 * The character killed an enemy at most `ConditionValue` seconds ago PLUS the chain's extra seconds
-	 * (`kill_chain_seconds`, `FCataclysmStatConditions::KillChainSeconds`): Soul Tide's "Kills within 2 seconds of each
-	 * other", which Unbroken Chain lengthens, "The same applies to Soul Tide". The Death trees' slice C6c (2026-11-25), as
-	 * ruled. The kill clock `WithinSecondsOfKill` reads, and its rules: never killed reads -1 and refuses; inclusive. The
-	 * other "for N seconds after a kill" rows stay on `WithinSecondsOfKill`, which the chain does not lengthen.
-	 *
-	 * IT TAKES A VALUE: the seconds.
-	 */
-	KillChainWithinSeconds
-		UMETA(DisplayName = "Kill Chain Within Seconds"),
 
 	/**
 	 * At least `ConditionValue` of the character's own followers stand within the row's own `ReachMetres` of it: its
@@ -3470,7 +3378,7 @@ enum class ECataclysmStatScale : uint8
  * `UCataclysmDamageCalculation::Resolve` builds one from the hit it is resolving
  * and hands it to the damage taken lookup, the only caller with a hit in hand.
  *
- * FALSE IS THE ONLY "NOTHING" THESE NEED, the argument `bIsBleeding` makes. A
+ * FALSE IS THE ONLY "NOTHING" THESE NEED, the argument `bIsUnderDamageOverTime` makes. A
  * caller with no blow and a blow from no such source both answer no, and a
  * bonus for being hit by a spell is correctly withheld from both.
  *
@@ -3620,21 +3528,11 @@ struct CATACLYSM_API FCataclysmStatConditions
 	float SecondsSinceHealthCost = -1.0f;
 
 	/**
-	 * Seconds since the character took damage of a Cataclysm type other than
-	 * its own. Issue #975.
-	 *
-	 * NEGATIVE MEANS NEITHER KNOWN NOR EVER, the same as the reading above and
-	 * for the same reason: both answer no.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	float SecondsSinceForeignDamage = -1.0f;
-
-	/**
 	 * Seconds since the character last used a skill carrying `Keyword.Charge`.
 	 * Issue #1826.
 	 *
-	 * NEGATIVE MEANS NEITHER KNOWN NOR EVER, the same convention as the two
-	 * readings above and for the same reason: both answer no.
+	 * NEGATIVE MEANS NEITHER KNOWN NOR EVER, the same convention as the
+	 * health cost reading above and for the same reason: both answer no.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceChargeSkill = -1.0f;
@@ -3713,13 +3611,6 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsSinceOwnKill = -1.0f;
-
-	/**
-	 * The seconds Unbroken Chain adds to a chain of kills (`kill_chain_seconds`), or 0. The Death trees' slice C6c
-	 * (2026-11-25). Filled by `CurrentConditions`; read by `ECataclysmStatCondition::KillChainWithinSeconds`.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	float KillChainSeconds = 0.0f;
 
 	/**
 	 * The distance, in metres, to each of the character's own followers within the widest reach a
@@ -4137,35 +4028,15 @@ struct CATACLYSM_API FCataclysmStatConditions
 	int32 CarnageStacks = 0;
 
 	/**
-	 * Whether the character is Bleeding, and how many distinct debuffs of any
-	 * kind it is carrying. Issue #962.
+	 * Whether the character carries any tag under `Keyword.DoT`. Ruled
+	 * 2026-10-07. See `ECataclysmStatCondition::WhileUnderDamageOverTime` for
+	 * what does and does not set it.
 	 *
-	 * FALSE AND ZERO ARE THE ONLY "NOTHING" THESE NEED, exactly as the three
-	 * stack counts above. A caller with no character in hand carries no debuffs,
-	 * a character nothing has hurt carries no debuffs, and every bonus that
-	 * counts them is worth nothing for both. Nothing can act differently on the
-	 * two, so there is nothing to distinguish, and the negative "unknown" the
+	 * FALSE IS THE ONLY "NOTHING" IT NEEDS. A caller with no character in hand
+	 * is not under damage over time and neither is an unhurt character, and a
+	 * bonus that applies while under one is correctly withheld from both.
+	 * Nothing can act differently on the two, so the negative "unknown" the
 	 * readings further up carry would buy nothing here.
-	 *
-	 * TWO READINGS RATHER THAN ONE, because they answer different questions and
-	 * neither implies the other. A character that is stunned and not bleeding
-	 * has one debuff and is not Bleeding; one that is bleeding has one debuff and
-	 * is Bleeding. Deriving either from the other would give a node somebody
-	 * else's answer.
-	 *
-	 * AN INTEGER, BECAUSE A DEBUFF IS A WHOLE THING, the same as a stack. The
-	 * continuous readings above count whole steps of something and round down to
-	 * get there; this is already whole.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bIsBleeding = false;
-
-	/**
-	 * Whether the character carries any tag under `Keyword.DoT`, the parent of
-	 * the bleed tag the reading above asks for. Ruled 2026-10-07. False is the
-	 * only "nothing" it needs, for the reason `bIsBleeding` gives. See
-	 * `ECataclysmStatCondition::WhileUnderDamageOverTime` for what does and does
-	 * not set it.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bIsUnderDamageOverTime = false;
@@ -4173,7 +4044,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/**
 	 * Whether a skill of the character's own tagged `Type.Channel` is running.
 	 * Ruled 2026-10-08. False is the only "nothing" it needs, for the reason
-	 * `bIsBleeding` gives: a caller with no character in hand is not
+	 * `bIsUnderDamageOverTime` gives: a caller with no character in hand is not
 	 * channelling. See `ECataclysmStatCondition::WhileChannelling`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
@@ -4216,6 +4087,15 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	float SecondsChannelling = -1.0f;
 
+	/**
+	 * How many distinct debuffs of any kind the character is carrying. Issue #962.
+	 *
+	 * ZERO IS THE ONLY "NOTHING" IT NEEDS, exactly as the three stack counts. A
+	 * caller with no character in hand and a character nothing has hurt both
+	 * carry none, and every bonus that counts them is worth nothing for both.
+	 *
+	 * AN INTEGER, BECAUSE A DEBUFF IS A WHOLE THING, the same as a stack.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	int32 DebuffsCarried = 0;
 
@@ -4232,7 +4112,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 	 * What can be known is whether this character's attacks are ones that
 	 * cripple or weaken, and the two chance stats are what say so.
 	 *
-	 * FALSE IS THE ONLY "NOTHING" THIS NEEDS, the argument `bIsBleeding` above
+	 * FALSE IS THE ONLY "NOTHING" THIS NEEDS, the argument `bIsUnderDamageOverTime` above
 	 * makes. A character with no combat attribute set and one whose chances are
 	 * both zero are alike here: neither can apply either ailment, and a bonus
 	 * for attacks that do is correctly worth nothing to both.
@@ -4371,7 +4251,7 @@ struct CATACLYSM_API FCataclysmStatConditions
 	/**
 	 * Whether the character moved in the last sample. Issue #41, slice 2.
 	 *
-	 * FALSE IS THE ONLY "NOTHING" THIS NEEDS, the argument `bIsBleeding` makes: a
+	 * FALSE IS THE ONLY "NOTHING" THIS NEEDS, the argument `bIsUnderDamageOverTime` makes: a
 	 * caller with no character and a character standing still both answer no, and
 	 * a bonus for moving is correctly withheld from both. `WhileStationary` cannot
 	 * be this field negated, for that reason, and asks the clock below for a
@@ -4862,12 +4742,6 @@ struct CATACLYSM_API FCataclysmStatConditions
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	TArray<float> HostileDistancesMetres;
 
-	/**
-	 * Whether `HostileDistancesMetres` was walked for this lookup. The Death trees' slice C6b3 (2026-11-25), for
-	 * `NoEnemyInReach`, which must tell "nobody is near" from "nobody looked": the list is empty in both.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bHostileDistancesRead = false;
 
 	/**
 	 * The distance, in metres, to each hostile creature within the widest reach an `EnemyOfRarityInReach` row asks

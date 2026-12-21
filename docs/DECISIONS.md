@@ -11,9 +11,28 @@ Decisions made outside the Google Drive documents, newest first.
   `test_reapply_every_point_pays_workbook.py::test_the_committed_workbook_holds_the_batch` fails, as it should.
 - **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
   steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
-- **Section C is not in this entry yet.** It removes the conditions kept for a future row. The Soul Collector batch
-  (#3477) has merged and removed Soul Tide's row, the last row that used `kill_chain_within_seconds`; its removal plan
-  is with the coordinating session.
+- **SECTION C: FOUR CONDITIONS NO ROW NAMED ARE REMOVED**, with what only they used, by the owner's rule of 2026-12-20
+  that a mechanism kept for a future row is removed in the same change. The coordinating session accepted the list on
+  2026-12-21. No row in either effects table named any of them, measured that day on the tables regenerated with this
+  batch.
+  - `seconds_after_foreign_damage` and THE WHOLE FOREIGN-DAMAGE TIMER: the stamp a hit of a type the character does
+    not carry made (`NoteForeignDamageTaken`, its call in `CataclysmVitalAttributeSet.cpp`, the timestamp and its
+    reader), the `foreign_damage` event, which no row acted on, and `UCataclysmWeaponSlotsComponent::CarriesDamageType`,
+    whose only caller it was. Cataclysmic Resonance was its only row, until the Demonic tree rework of 2026-11-24.
+  - `while_bleeding` and the bleeding reading of the conditions. Thirst for Pain was its only row, until the same
+    rework. `UCataclysmDebuffs::IsBleeding` stays: other code asks it.
+  - `no_enemy_in_reach` and the flag saying the enemy distances were walked. Hunting Ground was its only row, until the
+    owner's Shadow edit of 2026-12-20. The walk stays: `enemies_in_reach_at_least` reads it.
+  - `kill_chain_within_seconds` and its reading. Soul Tide was its only row, until the Soul Collector tree's slice 5.
+    The `kill_chain_seconds` stat and `KillChainSecondsHeld` stay: the chain nodes' kill stacks are lengthened by it,
+    and its stat probe now reads it directly.
+  - **No design document plans any of them.** `docs/` outside this log was searched on 2026-12-21 for "foreign
+    damage", "foreign_damage", "type you do not carry", "other than your own" and "Cataclysm type other than": no hit.
+    The only mentions are this log's own entries, chiefly 2026-08-25 ("A Cataclysm type other than Demonic" is read
+    as "other than the character's own"), which record the removed node.
+  - Tests of only these went with them. Tests that used one as an example were moved to a live condition of the same
+    kind: the passive fixture's window row now reads `seconds_after_block`, its no-value row
+    `while_under_damage_over_time`, and two generator tests the same.
 - **SECTION D: AN EMPTY EMPIRE NODE TABLE REFUNDS NOTHING ON LOAD.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes`
   guarded only a missing table. One that loaded with no rows would have read every node as retired and refunded a
   player's whole empire allocation. It now returns nothing for an empty table too, as the passive tree's refund does

@@ -76,7 +76,6 @@ namespace
 		{ TEXT("health_above"),                 ECataclysmStatCondition::HealthAbovePercent },
 		{ TEXT("health_at_or_above"),           ECataclysmStatCondition::HealthAtOrAbovePercent },
 		{ TEXT("seconds_after_health_cost"),    ECataclysmStatCondition::WithinSecondsOfHealthCost },
-		{ TEXT("seconds_after_foreign_damage"), ECataclysmStatCondition::WithinSecondsOfForeignDamage },
 		{ TEXT("seconds_after_charge_skill"),   ECataclysmStatCondition::WithinSecondsOfChargeSkill },
 		{ TEXT("seconds_after_basic_attack"),   ECataclysmStatCondition::WithinSecondsOfBasicAttack },
 		{ TEXT("seconds_after_block"),          ECataclysmStatCondition::WithinSecondsOfBlock },
@@ -101,7 +100,6 @@ namespace
 		{ TEXT("wielding_two_handed_weapon"),   ECataclysmStatCondition::WieldingTwoHandedWeapon },
 		{ TEXT("target_damaged_by_you_within_seconds"), ECataclysmStatCondition::TargetDamagedByYouWithinSeconds },
 		{ TEXT("skill_health_cost_above"),      ECataclysmStatCondition::SkillHealthCostAbovePercent },
-		{ TEXT("while_bleeding"),               ECataclysmStatCondition::WhileBleeding },
 		{ TEXT("class_resource_at_maximum"),    ECataclysmStatCondition::ClassResourceAtMaximum },
 		{ TEXT("hit_is_melee_attack"),          ECataclysmStatCondition::HitIsMeleeAttack },
 		{ TEXT("hit_is_ranged_attack"),         ECataclysmStatCondition::HitIsRangedAttack },
@@ -176,8 +174,6 @@ namespace
 		  ECataclysmStatCondition::TargetStruckByYourMovementSkillWithinSeconds },
 		{ TEXT("opponent_rarity_at_least"), ECataclysmStatCondition::OpponentRarityAtLeast },
 		{ TEXT("enemy_of_rarity_in_reach"), ECataclysmStatCondition::EnemyOfRarityInReach },
-		{ TEXT("no_enemy_in_reach"), ECataclysmStatCondition::NoEnemyInReach },
-		{ TEXT("kill_chain_within_seconds"), ECataclysmStatCondition::KillChainWithinSeconds },
 		{ TEXT("minions_in_reach_at_least"), ECataclysmStatCondition::MinionsInReachAtLeast },
 		{ TEXT("target_carries_necrosis"), ECataclysmStatCondition::TargetCarriesNecrosis },
 		{ TEXT("seconds_after_minion_death"), ECataclysmStatCondition::WithinSecondsOfMinionDeath },
@@ -427,7 +423,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 {
 	switch (Condition)
 	{
-	case ECataclysmStatCondition::WhileBleeding:
 	case ECataclysmStatCondition::ClassResourceAtMaximum:
 	case ECataclysmStatCondition::EnergyShieldAtMaximum:
 	case ECataclysmStatCondition::HitIsMeleeAttack:
@@ -471,7 +466,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::TargetStruckFromBehind:
 	case ECataclysmStatCondition::TargetAtFullHealth:
 	case ECataclysmStatCondition::TargetCarriesYourPoison:
-	case ECataclysmStatCondition::NoEnemyInReach:
 	case ECataclysmStatCondition::TargetCarriesNecrosis:
 	case ECataclysmStatCondition::TargetMarkedByYou:
 	case ECataclysmStatCondition::TargetHasThreatAgainstYou:
@@ -633,10 +627,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 		return EOn::Time;
 
 	// EVERY WINDOW AFTER AN EVENT, and the three that measure how long
-	// something has or has not happened. Bleeding is here too: it ends when
-	// the ailment wears off, and nothing is written to the character then.
+	// something has or has not happened.
 	case C::WithinSecondsOfHealthCost:
-	case C::WithinSecondsOfForeignDamage:
 	case C::WithinSecondsOfChargeSkill:
 	case C::WithinSecondsOfBasicAttack:
 	case C::WithinSecondsOfBlock:
@@ -663,10 +655,9 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::GadgetFellBelowQuarterWithinSeconds:
 	case C::NotAttackedForSeconds:
 	case C::MovedWithinSeconds:
-	case C::WhileBleeding:
 	case C::InCombat:
 	case C::OutOfCombat:
-	// AND THE TWO OF 2026-10-07. Any damage over time ends as bleeding does,
+	// AND THE TWO OF 2026-10-07. Any damage over time ends when it wears off,
 	// with nothing written to the character; a combat's length is a clock.
 	case C::WhileUnderDamageOverTime:
 	case C::InCombatForSeconds:
@@ -677,7 +668,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// AND THE WINDOW AFTER A KILL, the Death trees of 2026-11-24: it opens at a kill and closes when its seconds run
 	// out, which nothing announces.
 	case C::WithinSecondsOfKill:
-	case C::KillChainWithinSeconds:
 	case C::WithinSecondsOfFervourSpent:
 	// AND A WORN ENEMY MODIFIER, the Death trees' slice C4d3 (2026-11-25): it runs out after its seconds with nothing
 	// announcing it, as the kill's clock does.
@@ -702,7 +692,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 
 	case C::EnemiesInReachAtLeast:
 	case C::EnemyOfRarityInReach:
-	case C::NoEnemyInReach:
 	case C::MinionsInReachAtLeast:
 		return EOn::Surroundings;
 
@@ -929,15 +918,8 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return State.SecondsSinceHealthCost >= 0.0f
 			&& State.SecondsSinceHealthCost <= Value;
 
-	case ECataclysmStatCondition::WithinSecondsOfForeignDamage:
-		// THE SAME TWO RULES AS THE WINDOW ABOVE: a negative reading means
-		// never or not known, and the window includes its last instant.
-		// Issue #975.
-		return State.SecondsSinceForeignDamage >= 0.0f
-			&& State.SecondsSinceForeignDamage <= Value;
-
 	case ECataclysmStatCondition::WithinSecondsOfChargeSkill:
-		// THE SAME TWO RULES AS THE TWO WINDOWS ABOVE: a negative reading means
+		// THE SAME TWO RULES AS THE WINDOW ABOVE: a negative reading means
 		// never or not known, and the window includes its last instant.
 		// Issue #1826.
 		return State.SecondsSinceChargeSkill >= 0.0f
@@ -1038,31 +1020,26 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return State.SkillHealthCostPercent >= 0.0f
 			&& State.SkillHealthCostPercent > Value;
 
-	case ECataclysmStatCondition::WhileBleeding:
-		// NO THRESHOLD, SO `Value` IS NOT READ. Issue #962. The other four
-		// predicates compare a reading against a number; this one asks whether
-		// the character is carrying a kind of effect, and the kind is the
+	case ECataclysmStatCondition::WhileUnderDamageOverTime:
+		// NO THRESHOLD, SO `Value` IS NOT READ. Ruled 2026-10-07. This asks
+		// whether the character is carrying a kind of effect, and the kind is the
 		// enumerator. `tools/generate_datatables.py` refuses to write a value on
 		// a row carrying this, so ignoring it here cannot hide one.
 		//
 		// NOTHING TO REFUSE AS UNKNOWN, WHICH IS WHY THERE IS NO NEGATIVE GUARD.
-		// A caller with no character in hand is not bleeding and neither is an
-		// unhurt character, and a bonus that applies while bleeding is correctly
-		// withheld from both. The readings above need the distinction because a
-		// health percentage of zero is a corpse and an unknown one is the
-		// character sheet; there is no such pair here.
-		return State.bIsBleeding;
-
-	case ECataclysmStatCondition::WhileUnderDamageOverTime:
-		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown,
-		// both for the reasons the case above gives. Ruled 2026-10-07. The field
-		// is the parent of the tag the case above asks for, read on the character
-		// itself; `TargetCarriesADot` below asks the same of the character struck.
+		// A caller with no character in hand is not under damage over time and
+		// neither is an unhurt character, and a bonus that applies while under
+		// one is correctly withheld from both. The readings above need the
+		// distinction because a health percentage of zero is a corpse and an
+		// unknown one is the character sheet; there is no such pair here.
+		//
+		// Read on the character itself; `TargetCarriesADot` below asks the same
+		// of the character struck.
 		return State.bIsUnderDamageOverTime;
 
 	case ECataclysmStatCondition::WhileChannelling:
 		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown,
-		// for the reasons `WhileBleeding` gives above. Ruled 2026-10-08. The
+		// for the reasons `WhileUnderDamageOverTime` gives above. Ruled 2026-10-08. The
 		// field is written in one place, `CurrentConditions`, from the count of
 		// channelled skills the character's ability system keeps.
 		return State.bIsChannelling;
@@ -1169,7 +1146,7 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// NO THRESHOLD, SO `Value` IS NOT READ, and nothing to refuse as unknown.
 		// Issue #666. A caller with no blow in hand leaves every fact false, and
 		// a bonus for being hit in melee is correctly withheld from it, the same
-		// argument `WhileBleeding` makes. An attack is a hit that is not a spell.
+		// argument `WhileUnderDamageOverTime` makes. An attack is a hit that is not a spell.
 		return State.Blow.bIsMelee && !State.Blow.bIsSpell;
 
 	case ECataclysmStatCondition::HitIsRangedAttack:
@@ -1447,7 +1424,7 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 
 	case ECataclysmStatCondition::WhileMoving:
 		// NO THRESHOLD, SO `Value` IS NOT READ. A caller with no character leaves
-		// this false and is refused, the argument `WhileBleeding` makes.
+		// this false and is refused, the argument `WhileUnderDamageOverTime` makes.
 		return State.bIsMoving;
 
 	case ECataclysmStatCondition::WhileStationary:
@@ -1723,10 +1700,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		return false;
 	}
 
-	case ECataclysmStatCondition::NoEnemyInReach:
-		// ONLY A WALK THAT WAS MADE CAN SAY NOBODY IS NEAR. A row with no reach refuses.
-		return ReachMetres > 0.0f && State.bHostileDistancesRead && EnemiesInReach(State, ReachMetres) == 0;
-
 	case ECataclysmStatCondition::TargetRarityAtLeast:
 		// FILLED ONLY WHEN A ROW ASKS, by `WithTargetState`. The Death trees of 2026-11-24. -1 is "not a creature",
 		// "no target in hand" and "nothing asked", and all refuse together; the rung compared is a whole number.
@@ -1743,11 +1716,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// trees of 2026-11-24.
 		return State.SecondsSinceOwnKill >= 0.0f
 			&& State.SecondsSinceOwnKill <= Value;
-
-	case ECataclysmStatCondition::KillChainWithinSeconds:
-		// THE SAME CLOCK, ITS WINDOW LENGTHENED BY THE CHAIN'S EXTRA SECONDS (the Death trees' slice C6c, 2026-11-25).
-		return State.SecondsSinceOwnKill >= 0.0f
-			&& State.SecondsSinceOwnKill <= Value + FMath::Max(0.0f, State.KillChainSeconds);
 
 	// THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25).
 	case ECataclysmStatCondition::MinionsInReachAtLeast:
@@ -2895,9 +2863,7 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 	// window but a nonsensical one. Issue #962. Either is a modifier that grants
 	// nothing while looking as though it grants something, which is the same
 	// class of silent failure the threshold check above exists for.
-	if ((Modifier.Condition == ECataclysmStatCondition::WithinSecondsOfHealthCost
-			|| Modifier.Condition
-				== ECataclysmStatCondition::WithinSecondsOfForeignDamage)
+	if (Modifier.Condition == ECataclysmStatCondition::WithinSecondsOfHealthCost
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(

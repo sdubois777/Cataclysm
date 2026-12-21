@@ -1372,7 +1372,6 @@ CATACLYSM_TEST(FCataclysmRespawnClosesWindowsTest,
 		//
 		// EACH ONE OPENED THROUGH THE CALL THE GAME MAKES WHEN THE EVENT HAPPENS.
 		System->NoteHealthCostPaid();
-		System->NoteForeignDamageTaken();
 		System->NoteDamageConversionStarted(/*WindowSeconds=*/4.0f,
 											/*CooldownSeconds=*/10.0f);
 		System->TakeNextDisplacementShare();
@@ -1391,8 +1390,6 @@ CATACLYSM_TEST(FCataclysmRespawnClosesWindowsTest,
 
 		TestTrue(TEXT("a health cost counts as recent"),
 			System->SecondsSinceHealthCostPaid() >= 0.0f);
-		TestTrue(TEXT("so does foreign damage"),
-			System->SecondsSinceForeignDamageTaken() >= 0.0f);
 		TestTrue(TEXT("damage is being turned into Bleeding"),
 			System->IsConvertingDamageToBleeding());
 		TestEqual(TEXT("one shove is counted"), System->DisplacementsInWindow(), 1);
@@ -1412,8 +1409,6 @@ CATACLYSM_TEST(FCataclysmRespawnClosesWindowsTest,
 
 		TestTrue(TEXT("no health cost counts as recent any more"),
 			System->SecondsSinceHealthCostPaid() < 0.0f);
-		TestTrue(TEXT("nor any foreign damage"),
-			System->SecondsSinceForeignDamageTaken() < 0.0f);
 		TestFalse(TEXT("damage is no longer turned into Bleeding"),
 			System->IsConvertingDamageToBleeding());
 		TestEqual(TEXT("the next shove moves it the whole distance"),
@@ -1478,8 +1473,6 @@ bool FCataclysmDeathClosesEveryEventWindow::RunTest(const FString&)
 		};
 
 		const FWindow Windows[] = {
-			{TEXT("foreign damage"), &FSystem::NoteForeignDamageTaken,
-			 &FSystem::SecondsSinceForeignDamageTaken},
 			{TEXT("a charge skill"), &FSystem::NoteChargeSkillUsed,
 			 &FSystem::SecondsSinceChargeSkillUsed},
 			{TEXT("a basic attack"), &FSystem::NoteBasicAttackUsed,

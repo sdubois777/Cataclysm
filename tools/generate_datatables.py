@@ -6560,9 +6560,9 @@ def empire_tree_effects(_book=None) -> list[dict]:
 #: The value is (lowest, highest, what the number means), or `None` for a
 #: condition that compares nothing and therefore takes no value at all.
 #:
-#: A CONDITION WITH NO NUMBER IS A REAL SHAPE, since issue #962. Four of these
-#: compare a reading against a threshold; `while_bleeding` names a kind of effect
-#: and the kind is in the name. There is no column that could hold it -- the
+#: A CONDITION WITH NO NUMBER IS A REAL SHAPE, since issue #962. Some of these
+#: compare a reading against a threshold; `while_under_damage_over_time` names a
+#: kind of effect and the kind is in the name. There is no column that could hold it -- the
 #: value column is a float and a tag name is not a number -- so the name carries
 #: it, and a value typed beside it is refused rather than quietly ignored. A
 #: range of (0, 0) would have accepted a stray zero and read as a threshold of
@@ -6649,10 +6649,10 @@ CONDITIONS = {
     # column than a deliberate window.
     "seconds_after_health_cost": (0.0, 60.0, "a number of seconds"),
 
-    # "for 5 seconds after you take damage of a Cataclysm type other than
-    # Demonic" is `seconds_after_foreign_damage` with 5. Same units and
-    # same bound as the window above; a different event opens it.
-    "seconds_after_foreign_damage": (0.0, 60.0, "a number of seconds"),
+    # `seconds_after_foreign_damage` ("for 5 seconds after you take damage of
+    # a Cataclysm type other than Demonic") was removed on 2026-12-21, by the
+    # "every point pays" batch's section C: no row named it, and the engine's
+    # foreign-damage timer went with it.
 
     # "After using a charge skill gain 20%-40% increased attack speed for 4
     # seconds" is `seconds_after_charge_skill` with 4. Issue #1826.
@@ -6677,12 +6677,8 @@ CONDITIONS = {
     "seconds_after_basic_attack": (0.0, 60.0, "a number of seconds"),
 
     # "Blocking an attack grants 10%-20% increased damage for 3 seconds" is
-    # `seconds_after_block` with 3. Issue #1826.
-    #
-    # NOT THE SAME QUESTION AS `seconds_after_foreign_damage`, though both open
-    # on a blow the character took. That one asks about the Cataclysm type and
-    # ignores whether it was blocked; this asks whether it was blocked and
-    # ignores the type.
+    # `seconds_after_block` with 3. Issue #1826. It asks whether the blow was
+    # blocked and ignores its type.
     "seconds_after_block": (0.0, 60.0, "a number of seconds"),
 
     # "Summoning a minion grants you 5%-10% increased damage for 5 seconds" is
@@ -6706,9 +6702,7 @@ CONDITIONS = {
     #
     # THE ONLY ONE OF THESE THAT OVERLAPS ITS NEIGHBOURS. A blocked hit and an
     # evaded hit are both hits, so this opens together with `seconds_after_block`
-    # and `seconds_after_dodge` rather than instead of them. It is also not the
-    # same question as `seconds_after_foreign_damage`, which asks about the
-    # Cataclysm type and is reached only when something actually got through.
+    # and `seconds_after_dodge` rather than instead of them.
     "seconds_after_hit_taken": (0.0, 60.0, "a number of seconds"),
     # AND "If you take two hits within 1 second" is `two_hits_taken_within_seconds` with a value of 1: the last two landed
     # hits taken, not ticks, came that close together. Counter Stance, the War trees' engine slice E2 (2026-11-27).
@@ -6783,19 +6777,9 @@ CONDITIONS = {
     # this threshold and correctly gets nothing.
     "skill_health_cost_above": (0.0, 100.0, "a percentage of maximum health"),
 
-    # "While you are Bleeding" is `while_bleeding`, and it takes no value.
-    # Issue #962. Thirst for Pain is the node.
-    #
-    # THE FIRST CONDITION THAT ASKS WHAT THE CHARACTER IS CARRYING rather than
-    # where one of its own numbers stands, and the first that compares nothing.
-    # `UCataclysmDebuffs::IsBleeding` is what answers it.
-    #
-    # ONE NAME PER KIND OF EFFECT, rather than one name and a column saying
-    # which. The same argument the three stack scales below make: a further
-    # column here is a row struct change, so a build has to happen before the
-    # DataTable asset can be regenerated. This one could not use a column
-    # anyway, because the value column holds a number.
-    "while_bleeding": None,
+    # `while_bleeding` ("While you are Bleeding", Thirst for Pain until the
+    # Demonic tree rework of 2026-11-24) was removed on 2026-12-21, by the
+    # "every point pays" batch's section C: no row named it.
 
     # "While your Fervour is at maximum" is `class_resource_at_maximum`, and it
     # takes no value either. Issue #1026. Communion of Pain is the node.
@@ -6940,7 +6924,7 @@ CONDITIONS = {
 
     # "Gain 50%-100% increased damage while under the effect of a DoT" is
     # `while_under_damage_over_time`, and it takes no value. Ruled 2026-10-07.
-    # The parent of the tag `while_bleeding` asks for: any effect that
+    # Any tag under `Keyword.DoT`: any effect that
     # `UCataclysmSkillEffects::ApplyDamageOverTime` laid on the character,
     # whoever laid it, the character itself included. It asks only the
     # wearer's own state, so every asker can judge it.
@@ -7001,8 +6985,7 @@ CONDITIONS = {
     # "While you have not attacked in the last 3 seconds" is
     # `not_attacked_for_seconds` with 3, also AT LEAST. Issue #41, slice 2.
     #
-    # THE CHARACTER'S OWN ATTACK, not a blow it took, which
-    # `seconds_after_foreign_damage` above covers. Every attack a character
+    # THE CHARACTER'S OWN ATTACK, not a blow it took. Every attack a character
     # makes resets it, creatures and minions included, so the reading means
     # the same thing on both sides of a fight.
     "not_attacked_for_seconds": (0.0, 60.0, "a number of seconds"),
@@ -7497,17 +7480,12 @@ CONDITIONS = {
     # Strong's "While an Elite or stronger creature is within 15 metres" and
     # Reaper's Due's "while a Boss is within 15 metres" are
     # `enemy_of_rarity_in_reach`, the value the rung, the radius the row's Reach
-    # Metres. Hunting Ground's "While no enemy is within 20 metres" is
-    # `no_enemy_in_reach`, which names a state; its radius is the Reach Metres.
+    # Metres. `no_enemy_in_reach` (Hunting Ground's "While no enemy is within
+    # 20 metres") and `kill_chain_within_seconds` (Soul Tide's "Kills within 2
+    # seconds of each other") were removed on 2026-12-21, by the "every point
+    # pays" batch's section C: no row named either once those nodes changed.
     "opponent_rarity_at_least": (0.0, 5.0, "a rarity rung, 0 Common to 5 Cataclysm Boss"),
     "enemy_of_rarity_in_reach": (0.0, 5.0, "a rarity rung, 0 Common to 5 Cataclysm Boss"),
-    "no_enemy_in_reach": None,
-    # "Kills within 2 seconds of each other ... The same applies to Soul Tide"
-    # is `kill_chain_within_seconds`: the kill clock, its value lengthened by
-    # Unbroken Chain's `kill_chain_seconds`. The Death trees' slice C6c
-    # (2026-11-25), as ruled. NOT NAMED `seconds_after_...`, which would name an
-    # action event the game does not raise. The value is the seconds.
-    "kill_chain_within_seconds": (0.0, 60.0, "a number of seconds"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25), as ruled. "While
     # three (or five) or more of your minions are within 6 metres of you" is
     # `minions_in_reach_at_least`, the value the count, the radius the row's
@@ -8371,8 +8349,8 @@ PASSIVE_REACH_NAMES = frozenset({"enemies_in_reach_at_least", "enemies_in_reach"
                                  "crippled_enemies_in_reach",
                                  # AND THE WAR TREES' SLICE E1'S BLEEDING ENEMIES.
                                  "bleeding_enemies_in_reach",
-                                 # AND THE DEATH TREES' SLICE C6b3'S TWO.
-                                 "enemy_of_rarity_in_reach", "no_enemy_in_reach",
+                                 # AND THE DEATH TREES' SLICE C6b3'S RARITY REACH.
+                                 "enemy_of_rarity_in_reach",
                                  # AND SLICE C6d1'S OWN MINIONS.
                                  "minions_in_reach_at_least",
                                  # AND THE DEATH FINISH'S REMAINS (slice D).
@@ -8899,8 +8877,8 @@ def passive_effects(book) -> list[dict]:
                           "crippled_enemies_in_reach",
                           # AND THE WAR TREES' SLICE E1'S BLEEDING ENEMIES (2026-11-27).
                           "bleeding_enemies_in_reach",
-                          # AND THE DEATH TREES' SLICE C6b3'S TWO (2026-11-25).
-                          "enemy_of_rarity_in_reach", "no_enemy_in_reach",
+                          # AND THE DEATH TREES' SLICE C6b3'S RARITY REACH (2026-11-25).
+                          "enemy_of_rarity_in_reach",
                           # AND SLICE C6d1'S OWN MINIONS.
                           "minions_in_reach_at_least",
                           # AND CLOSE PACKED'S OTHER MINIONS NEAR THE MINION

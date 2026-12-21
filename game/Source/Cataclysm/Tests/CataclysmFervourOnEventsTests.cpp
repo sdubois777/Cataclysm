@@ -301,29 +301,19 @@ bool FCataclysmFervourOnEventsConditionsTest::RunTest(const FString&)
 	Near.HostileRarityDistancesMetres = {20.0f};
 	Near.HostileRarityRungs = {1};
 	TestFalse(TEXT("control: an Elite at 20, no"), Holds(C::EnemyOfRarityInReach, 1.0f, Near, 15.0f));
-
-	FCataclysmStatConditions Alone;
-	Alone.bHostileDistancesRead = true;
-	TestTrue(TEXT("nobody, walked, reach 20: holds"), Holds(C::NoEnemyInReach, 0.0f, Alone, 20.0f));
-	Alone.HostileDistancesMetres = {25.0f};
-	TestTrue(TEXT("somebody at 25: holds"), Holds(C::NoEnemyInReach, 0.0f, Alone, 20.0f));
-	Alone.HostileDistancesMetres = {10.0f};
-	TestFalse(TEXT("control: somebody at 10, no"), Holds(C::NoEnemyInReach, 0.0f, Alone, 20.0f));
-	FCataclysmStatConditions NotWalked;
-	TestFalse(TEXT("control: nobody walked, no"), Holds(C::NoEnemyInReach, 0.0f, NotWalked, 20.0f));
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourOnEventsWalkTest,
-	"Cataclysm.FervourOnEvents.VigilAndHuntingGroundReadARealWalk",
+	"Cataclysm.FervourOnEvents.VigilReadsARealWalk",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * A character of the players' side with a decay line of 10 carrying Vigil Over the Strong's row (5% increased decay
- * taken off while an Elite or stronger is within 15 metres) and Hunting Ground's (decay removed while no enemy is within
- * 20 metres). Alone: Hunting Ground holds, so 0. A Common creature at 10 metres: 10, neither row. The same creature made
- * Elite: 9.5, Vigil's row. THE ROWS ARE BUILT HERE, not read: Hunting Ground became Perfect Hunter in the owner's edit
- * of the Shadow tree (slice S2, 2026-12-20), and no authored row reads `no_enemy_in_reach` since; the condition stays.
+ * taken off while an Elite or stronger is within 15 metres). Alone: 10. A Common creature at 10 metres: 10. The same
+ * creature made Elite: 9.5, Vigil's row. THE ROW IS BUILT HERE, not read. Hunting Ground's row ("decay removed while no
+ * enemy is within 20 metres") was here too until `no_enemy_in_reach` was removed on 2026-12-21, unused since Hunting
+ * Ground became Perfect Hunter in the owner's edit of the Shadow tree (slice S2, 2026-12-20).
  */
 bool FCataclysmFervourOnEventsWalkTest::RunTest(const FString&)
 {
@@ -342,15 +332,14 @@ bool FCataclysmFervourOnEventsWalkTest::RunTest(const FString&)
 	FCataclysmStatInputs& Decay = Lines.Add(FName(UCataclysmFervour::KillDecayPerSecondStat));
 	Decay.Base = 10.0f;
 	Decay.Modifiers = {
-		EventsRow(ECataclysmStatBucket::Increased, -5.0f, ECataclysmStatCondition::EnemyOfRarityInReach, 1.0f, 15.0f),
-		EventsRow(ECataclysmStatBucket::Removed, 1.0f, ECataclysmStatCondition::NoEnemyInReach, 0.0f, 20.0f)};
+		EventsRow(ECataclysmStatBucket::Increased, -5.0f, ECataclysmStatCondition::EnemyOfRarityInReach, 1.0f, 15.0f)};
 	System->SetStatInputs(MoveTemp(Lines));
 	const auto DecayNow = [System]()
 	{
 		return System->StatForSkill(FName(UCataclysmFervour::KillDecayPerSecondStat), FGameplayTagContainer(), 0.0f);
 	};
 
-	TestEqual(TEXT("alone: no decay"), DecayNow(), 0.0f, 0.001f);
+	TestEqual(TEXT("control: alone, 10"), DecayNow(), 10.0f, 0.001f);
 	ACataclysmEnemyCharacter* Creature = SpawnOn(World, FVector(10.0f * EventMetre, 0, 0), ECataclysmTeam::Monsters);
 	if (!TestNotNull(TEXT("set-up: a creature"), Creature))
 	{
