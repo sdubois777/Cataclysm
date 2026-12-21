@@ -32,7 +32,7 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
-#include "Items/CataclysmItemModifiers.h"
+#include "Items/CataclysmItem.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
@@ -414,7 +414,7 @@ namespace CataclysmFrameBenchmarkRun
 				if (Apart.X * Apart.X + Apart.Y * Apart.Y <= PackRadiusCells * PackRadiusCells)
 				{
 					MakeLast(*Enemy);
-					Run.Pack.Add(Enemy);
+					Run.Pack.Add(Enemy.Get());
 				}
 			}
 		}
