@@ -4429,6 +4429,18 @@ VALUE_IS_A_DIFFERENCE = {
 }
 
 
+#: THE SAME, WHEN THE FIGURE ADJUSTED IS ANOTHER NODE'S ROW RATHER THAN A SKILL'S. The owner's edit of the Shadow tree
+#: (2026-12-20) words Momentum by the outcome, "Fervour begins to drain 6 seconds after your last kill, rather than 4",
+#: where it said "2 seconds later" before. Its row still adds 2 to the 4 the Shadow's Fervour node grants, so the row
+#: stays the one place each figure is written.
+#:
+#: KEYED BY NODE AND STAT, naming the node whose row of the same stat is the base, and the total the sentence states.
+#: The sentence must carry the total and "rather than" the base, and the row must be the gap between them.
+VALUE_IS_A_DIFFERENCE_FROM_A_ROW = {
+    ("Shadow_keystone_spine_001", "fervour_kill_decay_grace_seconds"): ("Shadow_basic_spine_000", 6.0),
+}
+
+
 #: AN ACTION ROW'S NUMBER, BY ITS ACTION. The passive row port (2026-11-24) lets
 #: a passive row act, and the Death trees' slice C1 (2026-11-25) wrote the first
 #: ones. An action row has no stat, so `VALUE_FORMS` cannot key it.
@@ -4722,6 +4734,23 @@ def test_every_value_appears_in_the_nodes_own_description(
                 f"should be {abs(states - base):g} and the workbook grants "
                 f"{value:g}."
             )
+            continue
+
+        # AND A DIFFERENCE FROM ANOTHER NODE'S ROW. See `VALUE_IS_A_DIFFERENCE_FROM_A_ROW`.
+        from_row = VALUE_IS_A_DIFFERENCE_FROM_A_ROW.get((row["Node"], row["Stat"]))
+        if from_row is not None:
+            base_node, states = from_row
+            bases = [float(other["ValuePerPoint"]) for other in effects
+                     if other["Node"] == base_node and other["Stat"] == row["Stat"]]
+            assert len(bases) == 1, (
+                f"{row['Node']}: {row['Stat']} is a difference from {base_node}'s row of the same stat, and that "
+                f"node has {len(bases)} such rows. Either a row moved or this entry is stale.")
+            assert f"{states:g}" in described and f"rather than {bases[0]:g}" in described, (
+                f"{row['Node']}: the node should state {states:g} rather than {bases[0]:g}, and it says:\n"
+                f"    {described}\nEither the node was reworded or this entry is stale.")
+            assert value == pytest.approx(states - bases[0]), (
+                f"{row['Node']}: the node states {states:g} against {base_node}'s {bases[0]:g}, so {row['Stat']} "
+                f"should be {states - bases[0]:g} and the workbook grants {value:g}.")
             continue
 
         # "3" and not "3.0", because a description writes 3% and 1.5%. `%g`

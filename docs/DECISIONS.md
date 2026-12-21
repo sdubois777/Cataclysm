@@ -2,6 +2,56 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — The Shadow tree's sentences, positions and two edges as the owner edited them: nine sentences lose a clause, Momentum is reworded, four nodes move, and Keen Edge and Light Feet hang off Fervour (the owner's edit of the tree, slice S1)
+
+**SAID FIRST.**
+- Nothing a node does in play changes except where Keen Edge and Light Feet can be taken from. It has not been played.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, and the coordinating session corrected
+two edges (`.claude/windows/shadow_owner_answers_2026-12-20.md`). This slice carries the parts that change only text,
+position and edges. The numbers, Sidestep's removal, Quick Ward and the capstones are later slices
+(`.claude/windows/shadow_build_plan_2026-12-20.md`).
+
+| Node | Words removed from its sentence |
+|---|---|
+| Fervour | ", so a pause in the killing is what empties it and a full bar means a run of quick kills" |
+| Big Game | ", whose kills fill 25 Fervour rather than 10" |
+| Killing Pace | ", so one kill carries you to the next" |
+| Telling Blows | ", which keeps the bar up in a long fight where kills are rare" |
+| Arterial | ", so more of it lands before a quick kill" |
+| Hit and Run | ", which a bleeding enemy is while it chases you" |
+| Read the Giant | ", where no kill comes to reset or refill you" |
+| Hunting Leap | ", so the jump after a kill reaches the next target" |
+| Deep Cut | "An enemy you leave bleeding behind you has to chase you, and Bleed deals its damage while it moves." |
+
+- **Momentum is reworded with the same figure**: "Fervour begins to drain 6 seconds after your last kill, rather than 4",
+  where it said "2 seconds later after your last kill: 6 seconds rather than 4". Its row still adds 2 seconds to the 4
+  the Fervour node grants. `tools/tests/test_passive_effects_match_the_node_text.py` now checks the sentence's 6 and 4
+  against the two rows (`VALUE_IS_A_DIFFERENCE_FROM_A_ROW`).
+- **Keen Edge (`basic_b_stem0`) and Light Feet (`basic_c_stem0`) hang off Fervour at 1 point**, where they hung off Big
+  Game and Quick Recovery at 2. The two edges keep their identifiers `e_42` and `e_56`, so the edge rows keep their
+  names, as `e_43` and `e_57` do (ruled 2026-12-20); the owner's file gave them new random ones. A new test,
+  `test_the_shadows_keen_edge_and_light_feet_hang_off_fervour_at_one_point`, holds both.
+- **Four nodes move** where the owner's file puts them: Keen Edge, Light Feet, Two Marks (`keystone_b_kD`) and Riposte
+  (`keystone_d_kA`). Identifiers are unchanged, so a saved allocation loads as before.
+- Hit and Run's earlier judgement that it is judged at each tick (the entry quoting "which a bleeding enemy is while it
+  chases you") stands; only the sentence's explanation is gone.
+
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| Readers on the merge of development `9a3072082` (232 test files naming the Shadow tree, the passive tables, a class tree file, `DECISIONS.md` or the kill Fervour tests) | 5763 passed, 1 skipped; JUnit 5764 tests, 0 failures, 0 errors, 1 skipped; ruff passes |
+| Whole Python suite on `6aba3277c` | 13046 passed, 12 skipped in 1544.48 s; JUnit 13058 tests, 0 failures, 0 errors, 12 skipped |
+| `generate_datatables.py` after the merge | all 35 CSVs identical to the committed ones |
+| Build | 110 files compiled |
+| `run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets (`DT_PassiveEdges`, `DT_PassiveNodes`) and left 33 already current, 5900 rows |
+| `test_datatable_assets_are_current.py` | 1 failed before the editor step, naming only `PassiveEdges.csv` and `PassiveNodes.csv`; 18 passed after it |
+| Unreal, one editor start | 191 of 191: `Cataclysm.Passives.` 165, `Cataclysm.ClassKillFervour.` 8, `Cataclysm.ShadowVows.` 9, `Cataclysm.StartingNodeDisplay.` 2, `Cataclysm.DeathTrees.` 7; test saves 0 written, 0 left behind |
+| C++ guard proof | none: no C++ behaviour changed; the one C++ line changed is a comment quoting Momentum's sentence |
+
+---
+
 ## 2026-12-20 — Tier 2's ordinary enemies hit 11.7 times as hard, the owner's "Flat 11.7x now"; the tier 2 arena boss keeps its plain hit at 0.00807, and the Corrupted Stalker's tier 2 damage follows its own rule to 0.58
 
 **SAID FIRST.**
