@@ -1204,6 +1204,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider" (DTH-ALL-A-4,
 		// accepted 2026-12-19). No gameplay attribute and no base.
 		TEXT("aura_stands_around_permanent_minion"),
+		// Hive Mind's "each one replicates your auras" (the owner's Ritualist tree edit of 2026-12-20), read by
+		// UCataclysmAuraSkill::ReplicatedOnMinions with the aura's tags at each pulse. No gameplay attribute.
+		TEXT("minions_replicate_your_auras"),
 		// How much the line joining a summon's minions Cripples, in percent, read by
 		// UCataclysmSummonSkill::JoinedByALineCripplePercent with the skill's tags as the use raises: "Your Bone Choir
 		// calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy

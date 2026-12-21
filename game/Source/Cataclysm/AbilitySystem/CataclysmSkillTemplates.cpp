@@ -15120,6 +15120,35 @@ int32 UCataclysmAuraSkill::Pulse()
 		HitTargets(Inside, Percent * Period);
 	}
 
+	// AND A RING AROUND EVERY FOLLOWER, for Hive Mind (the owner's Ritualist tree edit of 2026-12-20; see
+	// `MinionsReplicateYourAurasStat`): each strikes what stands in it, at the same figure, moving nothing. `Struck` is
+	// every enemy inside any ring, for the effects and shares below, which are laid once.
+	TArray<AActor*> Struck = Inside;
+	ReplicatedRingsLastPulse = 0;
+	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	{
+		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
+		{
+			if (!IsValid(Follower) || Follower == MinionHost.Get())
+			{
+				continue;
+			}
+			const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
+			{
+				TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+				TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
+				TGuardValue<bool> Still(bDisplacesNothing, true);
+				HitTargets(InsideItsRing, Percent * Period);
+			}
+			for (AActor* Enemy : InsideItsRing)
+			{
+				Struck.AddUnique(Enemy);
+			}
+			++ReplicatedRingsLastPulse;
+		}
+	}
+
 	// AND THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
 	// Conflagration: "enemies within it are continuously set alight AND have
 	// their Demonic resistance reduced by 15%." The second half of that sentence
@@ -15153,14 +15182,15 @@ int32 UCataclysmAuraSkill::Pulse()
 	{
 		TGuardValue<float> Raised(Params.EffectMagnitude,
 								  MoreEffective(Params.EffectMagnitude));
-		for (AActor* Target : Inside)
+		for (AActor* Target : Struck)
 		{
 			ApplyNamedEffectsTo(Target);
 		}
 	}
 
-	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25.
-	HoldSharesInside(Inside);
+	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25. Inside any ring, Hive Mind's
+	// included: a share is the larger, not the sum, so it is held once.
+	HoldSharesInside(Struck);
 
 	// AND THE ALLIES INSIDE ARE HELPED. Conflagration: "allies within it deal 8%
 	// increased fire damage." The aura never looked for an ally at all before
@@ -15322,6 +15352,14 @@ FVector UCataclysmAuraSkill::PulseCentre()
 }
 
 const TCHAR* UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat = TEXT("aura_stands_around_permanent_minion");
+const TCHAR* UCataclysmAuraSkill::MinionsReplicateYourAurasStat = TEXT("minions_replicate_your_auras");
+
+bool UCataclysmAuraSkill::ReplicatedOnMinions() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine && Mine->StatForSkill(FName(MinionsReplicateYourAurasStat), SkillTags, 0.0f) > 0.0f;
+}
 
 bool UCataclysmAuraSkill::StandsAroundAPermanentMinion() const
 {

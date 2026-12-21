@@ -889,10 +889,11 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
-#: AND TO 1195 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
+#: AND TO 1196 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
 #: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
-#: and The Maddening Swarm's one row replaces The Swarm's.
-AUTHORED_ROWS = 1195
+#: The Maddening Swarm's one row replaces The Swarm's, and Hive Mind's two (the reserve added and the auras its
+#: minions carry) replace Press-Ganged's one.
+AUTHORED_ROWS = 1196
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3756,6 +3757,8 @@ VALUE_IN_WORDS = {
     ("Ritualist_capstone_50", "max_energy_shield"): ("you have no energy shield", 1.0),
     # And its "equal to half the maximum Energy Shield", half a point of Fervour a point of that shield.
     ("Ritualist_capstone_50", "class_resource"): ("equal to half the maximum energy shield", 0.5),
+    # AND HIVE MIND'S "each one replicates your auras", a flag of 1, the same edit.
+    ("Ritualist_keystone_a_kB", "minions_replicate_your_auras"): ("each one replicates your auras", 1.0),
     ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
     ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
         ("this effect triggers for all active gadgets simultaneously", 1.0),

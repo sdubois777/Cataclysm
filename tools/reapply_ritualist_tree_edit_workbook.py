@@ -59,10 +59,11 @@ CHANGES: tuple[base.Change, ...] = (
                    step=1, option=3)),
                 label="For the Horde"),
     # PRESS-GANGED BECOMES HIVE MIND. Press-Ganged replaced a minion where it died, no more than once every 10 seconds;
-    # Hive Mind's minions reserve 10 more Fervour, added after every reduction as ruled on 2026-12-20.
+    # Hive Mind's minions reserve 10 more Fervour, added after every reduction as ruled on 2026-12-20, and each carries
+    # a copy of every aura the player has up (a flag of 1).
     base.node(T + "keystone_a_kB",
               (R("minion_death_replaced_every_seconds", "flat", 10),),
-              (R("minion_reserve_added", "flat", 10),),
+              (R("minion_reserve_added", "flat", 10), R("minions_replicate_your_auras", "flat", 1)),
               label="Hive Mind"),
 )
 

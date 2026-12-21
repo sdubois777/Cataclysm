@@ -1886,6 +1886,14 @@ protected:
 	bool bHitsAfterTheCast = false;
 
 	/**
+	 * True while this skill's blows move nothing: no knockback, no row's pull toward a point, no Pull, Drag or Launch,
+	 * and nothing thrown into others. The holds, a knockdown, a pin and a stun still apply. Set around the call with
+	 * `TGuardValue` by Hive Mind's copies of an aura around the player's minions (the owner's Ritualist tree edit of
+	 * 2026-12-20): pushes and pulls come once, from the player's own ring, as ruled that day.
+	 */
+	bool bDisplacesNothing = false;
+
+	/**
 	 * How many enemies the attack whose blows are being dealt struck together,
 	 * or -1 while no attack is in progress. Issue #1515.
 	 *

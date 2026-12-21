@@ -1717,6 +1717,11 @@ INVENTORY = {
         "(Pall of Ending's skill enchantment, DTH-ALL-A-4, 2026-12-19), asked "
         "with the skill's tags as the ring chooses its centre; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MinionsReplicateYourAurasStat), SkillTags, 0.0f'):
+        "whether every follower carries a ring of the aura (Hive Mind, the "
+        "owner's Ritualist tree edit of 2026-12-20), asked with the skill's "
+        "tags at each pulse before any blow is dealt",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
         "(Death by a Thousand Cuts' skill enchantment, WAR-DAG-U-7, "

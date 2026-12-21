@@ -13391,6 +13391,33 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `minions_replicate_your_auras`, read by `UCataclysmAuraSkill::ReplicatedOnMinions` with the aura's tags at each
+	 * pulse. Hive Mind, the owner's Ritualist tree edit of 2026-12-20. False with nothing granted; granted 1 on a line
+	 * requiring `Slot.Aura`, true; false once retagged off that slot. What the rings then do is `Cataclysm.HiveMind.`'s.
+	 */
+	void ProbeMinionsReplicateYourAuras(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmAuraSkill* Skill = ImpSnareReapingSkillOn<UCataclysmAuraSkill>(
+			Holder, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("Type.AOE.Aura, Slot.Aura"));
+		if (!Test.TestNotNull(TEXT("an aura"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: no follower carries the aura"), Skill->ReplicatedOnMinions());
+		GrantFlatRequiring(Holder.Actor, UCataclysmAuraSkill::MinionsReplicateYourAurasStat, 1.0f, TEXT("Slot.Aura"));
+		Test.TestTrue(TEXT("minions_replicate_your_auras is read: 1 granted gives true"), Skill->ReplicatedOnMinions());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.Aura"));
+		Test.TestFalse(TEXT("and the same aura retagged off the aura slot gives false"), Skill->ReplicatedOnMinions());
+	}
+
+	/**
 	 * `summon_joined_by_a_line_cripple_percent`, read by `UCataclysmSummonSkill::JoinedByALineCripplePercent` with the
 	 * skill's tags as the use raises. Bone Choir's skill enchantment, DTH-STF-U-4, accepted 2026-12-19. Nought with
 	 * nothing granted; granted 40 on a line requiring `Slot.Ultimate`, 40; nought once retagged off that slot. Where the
@@ -22539,6 +22566,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_leap_chain_reach_metres"), &ProbeMovementLeapChainReachMetres},
 			{TEXT("movement_leap_chain_leaps"), &ProbeMovementLeapChainLeaps},
 			{TEXT("aura_stands_around_permanent_minion"), &ProbeAuraStandsAroundPermanentMinion},
+			{TEXT("minions_replicate_your_auras"), &ProbeMinionsReplicateYourAuras},
 			{TEXT("summon_joined_by_a_line_cripple_percent"), &ProbeSummonJoinedByALineCripplePercent},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},

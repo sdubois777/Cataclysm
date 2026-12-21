@@ -6556,6 +6556,31 @@ public:
 	/** Whether a row stands this aura around a permanent minion, asked with this skill's tags. */
 	bool StandsAroundAPermanentMinion() const;
 
+	/**
+	 * `minions_replicate_your_auras`: Hive Mind's "each one replicates your auras", the owner's Ritualist tree edit of
+	 * 2026-12-20. Flat, 1 to grant, asked with this aura's tags at each pulse. No gameplay attribute.
+	 *
+	 * WHAT WAS RULED, by the coordinating session that day from the owner's three messages ("the auras your minions
+	 * carry stack on enemies otherwise there's no point"; "it can't be based on the number of minions with the aura, or
+	 * else one aura would have the power of 20 ... We don't need to scale the effects like armor reduction and stuff";
+	 * "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"): EACH LIVING
+	 * FOLLOWER'S COPY IS A SEPARATE RING around it, of the aura's own radius, under today's rules. Every ring's damage
+	 * pulse strikes what stands in it, so an enemy inside three rings is struck three times, the player instigating
+	 * every blow. A named effect and a share are laid once on every enemy inside any ring, since they are
+	 * strongest-wins, so three rings lay one Shred at its own strength. Pushes and pulls come once, from the player's
+	 * ring (`bDisplacesNothing` on the copies). Allies are helped once, from the player's ring, as before.
+	 *
+	 * NOT WHILE THE AURA IS SET ON AN ENEMY: that ring is the enemy's, not the player's. A follower the ring already
+	 * stands around (`MinionHost`) is not given a second ring.
+	 */
+	static const TCHAR* MinionsReplicateYourAurasStat;
+
+	/** Whether Hive Mind's row reaches this aura, asked with its tags. */
+	bool ReplicatedOnMinions() const;
+
+	/** How many follower rings the last pulse struck from besides the player's own. Read by tests. */
+	int32 ReplicatedRingsLastPulse = 0;
+
 	/** The minion the ring stands around now, or none. Read by tests. */
 	TWeakObjectPtr<AActor> MinionHost;
 
