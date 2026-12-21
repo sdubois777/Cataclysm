@@ -239,6 +239,44 @@ bool UCataclysmSkillTemplate::SoulFuelReaches() const
 
 const TCHAR* UCataclysmSkillTemplate::SoulBarrageSpendPercentStat = TEXT("projectile_skill_fervour_spend_percent");
 
+const TCHAR* UCataclysmSkillTemplate::UltimateCooldownResetFervourCostStat =
+	TEXT("ultimate_cooldown_reset_fervour_cost");
+
+float UCataclysmSkillTemplate::SpendReapAgain(UCataclysmAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem || GetDesignedSlot() != ECataclysmAbilitySlot::Ultimate
+		|| !AbilitySystem->HasAttributeSetForAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()))
+	{
+		return 0.0f;
+	}
+	const float Cost = AbilitySystem->StatForSkill(FName(UltimateCooldownResetFervourCostStat), SkillTags, 0.0f);
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Held = AbilitySystem->GetNumericAttribute(Pool);
+	// "IF ABLE": the whole cost or nothing, so a pool short of it keeps what it holds and the cooldown runs.
+	if (Cost <= 0.0f || Held < Cost)
+	{
+		return 0.0f;
+	}
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("reap again"));
+	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Cost);
+	const float Spent = FMath::Max(0.0f, Held - AbilitySystem->GetNumericAttribute(Pool));
+
+	// A SPEND LIKE SOUL FUEL'S, recorded as `SpendSoulFuel` records one.
+	AbilitySystem->NoteResourceConsumed(Spent, &SkillTags);
+	AbilitySystem->NoteFervourSpent(Spent, &SkillTags);
+	FCataclysmWarFervour::NoteFervourSpentOrDrained(AbilitySystem, Spent);
+
+	// AND THE COOLDOWN THIS USE STARTED, CLEARED as a reset clears one (`RollAndResetCooldowns`): its charges refilled,
+	// then every effect granting the Ultimate key's cooldown tag removed.
+	const FGameplayTagContainer Clearing =
+		AbilitySystem->CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Ultimate);
+	AbilitySystem->RefillSkillCharges(Clearing);
+	const int32 Cleared = Clearing.IsEmpty() ? 0 : AbilitySystem->RemoveActiveEffectsWithGrantedTags(Clearing);
+	UE_LOG(LogCataclysm, Log, TEXT("REAP AGAIN: '%s' spent %.0f Fervour of %.0f held and cleared %d cooldown(s)."),
+		   *SkillName, Spent, Held, Cleared);
+	return Spent;
+}
+
 float UCataclysmSkillTemplate::SpendSoulBarrage(UCataclysmAbilitySystemComponent* AbilitySystem)
 {
 	// "A MELEE SKILL SPENDS NOTHING", and neither does a skill whose own row holds or spends all its Fervour, as Soul Fuel
@@ -453,6 +491,7 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 	FervourPaidThisCommit = 0.0f;
 	SoulFuelSpentThisUse = 0.0f;
 	SoulBarrageSpentThisUse = 0.0f;
+	ReapAgainSpentThisUse = 0.0f;
 	FervourSpentByThisUse = 0.0f;
 	MarkTheUseAsSpendingFervour();
 
@@ -630,6 +669,9 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 		// AND SOUL BARRAGE'S SPEND, LAST, so "your current Fervour" is what the cost and Soul Fuel left. The Soul
 		// Collector tree's slice 7 (2026-12-20). Past the commit for the reason Soul Fuel's spend is; the projectiles it
 		// buys are read where the skill fires (`UCataclysmProjectileSkill::ExtraProjectilesWithRows`).
+		// AND REAP AGAIN'S, FOR AN ULTIMATE, BEFORE SOUL BARRAGE'S, so Soul Barrage's half is of what it left. The Soul
+		// Collector tree's slice 5 (2026-12-20).
+		ReapAgainSpentThisUse = SpendReapAgain(Cataclysm);
 		SoulBarrageSpentThisUse = SpendSoulBarrage(Cataclysm);
 		// AND THE FREE, EMPOWERED NEXT ABILITY A WORN ROW'S KEPT STACKS BUY AT THEIR CAP: SPENT HERE, BY EVERY PAID USE
 		// BUT THE BASIC ATTACK. Ruled 2026-10-17 (O7 c, O8), for the Null Emperor 6-piece: "At 10 stacks, your next
@@ -792,7 +834,8 @@ bool UCataclysmSkillTemplate::CommitAndBegin(
 
 	// AND WHAT THIS USE SPENT IN ALL, AND ITS MARK. The Death finish slice A (2026-11-26): the cost the commit took and
 	// Soul Fuel's spend; Requiem adds its rest when it spends it. "Skills that spend Fervour" are the uses this marks.
-	FervourSpentByThisUse = FervourPaidThisCommit + SoulFuelSpentThisUse + SoulBarrageSpentThisUse;
+	FervourSpentByThisUse =
+		FervourPaidThisCommit + SoulFuelSpentThisUse + ReapAgainSpentThisUse + SoulBarrageSpentThisUse;
 	MarkTheUseAsSpendingFervour();
 
 	// THE BURST AT THE CASTER, AND THIS IS THE ONLY PLACE IT IS ASKED FOR.

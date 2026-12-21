@@ -35,6 +35,9 @@ EXEMPT_FILES = {
 # Overclock's drain (`ACataclysmMinion::StepGadgetReadings`) and Reinforced Housing's payment
 # (`CataclysmWarTreesW2::TakeFervourExactly`) are reserves now and write nothing to the pool.
 # 25 SINCE THE SOUL COLLECTOR TREE'S SLICE 7, 2026-12-20: Soul Barrage's spend (`UCataclysmSkillTemplate::SpendSoulBarrage`).
+# 26 SINCE ITS SLICE 5, the same day: Reap Again's spend (`UCataclysmSkillTemplate::SpendReapAgain`).
+# 25 SINCE ITS SLICE 8, the same day: the old Phylactery's lethal save
+# (`UCataclysmAbilitySystemComponent::TakeFervourForLethalSave`) is deleted; the new Phylactery spends no Fervour.
 WRITES_FOUND = 25
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)

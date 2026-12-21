@@ -28,6 +28,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 // For the minions a scaling bonus counts. Issue #1518.
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDetonation.h"
 // For Thousand Cuts' move beside the enemy it strikes (the Death trees' slice C6e).
 #include "AbilitySystem/CataclysmMovement.h"
 // For the damage reduction cap, which a reading counted by a scaling bonus
@@ -4276,10 +4277,11 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastOwnKillAtSeconds = -1.0f;
 	KillDecayHeldUntilSeconds = -1.0f;
 	LastFervourSpentAtSeconds = -1.0f;
-	// AND CINDERS KEPT'S SHARES STILL TO RETURN, and Phylactery's wait, as Nothing Stops It's wait is cleared (slice
-	// C3c, 2026-11-25). A share spent before a death does not arrive after the revival.
+	// AND CINDERS KEPT'S SHARES STILL TO RETURN, as Nothing Stops It's wait is cleared (slice C3c, 2026-11-25). A share
+	// spent before a death does not arrive after the revival. Phylactery's wait was cleared here too until the Soul
+	// Collector tree's slice 8a (2026-12-20) replaced that save with a revival once per dungeon, which a death does not
+	// reset.
 	FervourToReturn.Reset();
-	FervourLethalSaveNextAllowedSeconds = -1.0f;
 	// AND WHO HAS STRUCK IT, so a revived character is "not yet struck" by
 	// everyone again. Issue #1815.
 	StruckBy.Reset();
@@ -6070,7 +6072,7 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 		RecentFervourSpent.RemoveAll([SpentAt](const TPair<float, float>& Spent) { return SpentAt - Spent.Key > 5.0f; });
 		RecentFervourSpent.Emplace(SpentAt, Amount);
 
-		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later, Phylactery's included. Not of
+		// CINDERS KEPT: a share of every spend TAKEN FROM THE POOL comes back later. Not of
 		// Bound Offering's share of a reserve, which is only counted as spent: nothing was taken, so there is nothing
 		// to return, and returning it would make every summon a source of Fervour, which no node says. Ruled by the
 		// coordinating session on 2026-11-25. Asked with the spending skill's tags, as a stat about a skill's use is.
@@ -6092,13 +6094,58 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 			FervourToReturn.Emplace(World->GetTimeSeconds() + FervourReturnedAfterSeconds,
 									Amount * Returned / 100.0f);
 		}
+		// SPENT SOULS RISE: a husk for each whole 10 taken from the pool in this spend, the remainder dropped (the Soul
+		// Collector tree's slice 8b). After the pool has paid, so a husk's reserve finds the room the spend made.
+		const float HusksPerTen =
+			bTakenFromThePool ? StatForSkill(FName(HusksPerTenFervourSpentStat), Tags, 0.0f) : 0.0f;
+		const int32 Husks = HusksPerTen > 0.0f
+			? FMath::FloorToInt(Amount / 10.0f + KINDA_SMALL_NUMBER) * FMath::Max(1, FMath::RoundToInt(HusksPerTen))
+			: 0;
+		if (Husks > 0)
+		{
+			RaiseSpentSoulsHusks(Husks);
+		}
 	}
 	ActOnEvent(FName(TEXT("fervour_spent")), SpendingTags, Amount);
+}
+
+int32 UCataclysmAbilitySystemComponent::RaiseSpentSoulsHusks(int32 Count)
+{
+	AActor* Player = GetAvatarActor();
+	UWorld* World = GetWorld();
+	if (!IsValid(Player) || !World || Count <= 0)
+	{
+		return 0;
+	}
+	const FVector From = Player->GetActorLocation();
+	const float OutCm = 150.0f;
+	const float FirstDegrees = FMath::FRandRange(0.0f, 360.0f);
+	FCollisionQueryParams Ignoring(SCENE_QUERY_STAT(SpentSoulsRise), /*bTraceComplex=*/false, Player);
+	int32 Rose = 0;
+	for (int32 Index = 0; Index < Count; ++Index)
+	{
+		const float Radians = FMath::DegreesToRadians(FirstDegrees + 360.0f * static_cast<float>(Index) / Count);
+		FVector Where = From + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * OutCm;
+		// SHORT OF THE FIRST WALL ON THE WAY, half a metre back from it, so no husk rises inside one.
+		FHitResult Wall;
+		if (World->LineTraceSingleByChannel(Wall, From, Where, ECC_WorldStatic, Ignoring))
+		{
+			Where = From + (Wall.Location - From).GetSafeNormal2D() * FMath::Max(0.0f, Wall.Distance - 50.0f);
+		}
+		if (UCataclysmDetonation::RaiseHuskAt(Player, Where, SpentSoulsRiseHuskSeconds))
+		{
+			++Rose;
+		}
+	}
+	UE_LOG(LogCataclysm, Display, TEXT("SPENT SOULS RISE: %d of %d husks rose for %s."), Rose, Count,
+		   *GetNameSafe(Player));
+	return Rose;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat = TEXT("fervour_spent_returned_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat =
 	TEXT("fervour_spent_regained_chance_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat = TEXT("husks_per_ten_fervour_spent");
 const TCHAR* UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat =
 	TEXT("wear_modifiers_above_fervour_points");
 
@@ -6116,8 +6163,25 @@ const TCHAR* UCataclysmAbilitySystemComponent::ReservedFervourCountsAsHeldPercen
 
 float UCataclysmAbilitySystemComponent::ReservedFervourCountedAsHeld(float Reserved) const
 {
-	const float Percent = StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat));
+	// AT MOST THE WHOLE RESERVE: the reserve counts as held once (the Soul Collector tree's slice 5, 2026-12-20).
+	const float Percent = FMath::Min(StatWithNoReading(FName(ReservedFervourCountsAsHeldPercentStat)), 100.0f);
 	return Reserved > 0.0f && Percent > 0.0f ? Reserved * Percent / 100.0f : 0.0f;
+}
+
+const TCHAR* UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat = TEXT("attributes_at_full_fervour");
+
+bool UCataclysmAbilitySystemComponent::FervourBarIsFull() const
+{
+	using FResource = UCataclysmClassResourceAttributeSet;
+	if (!HasAttributeSetForAttribute(FResource::GetClassResourceAttribute()))
+	{
+		return false;
+	}
+	const float Held = GetNumericAttribute(FResource::GetClassResourceAttribute());
+	const float Maximum = GetNumericAttribute(FResource::GetMaxClassResourceAttribute());
+	const float Reserved = FMath::Max(0.0f, UCataclysmCommand::ReservedFervourOf(GetAvatarActor()));
+	const float Fillable = Maximum - Reserved;
+	return Maximum > 0.0f && Fillable > 0.0f && Held >= Fillable;
 }
 
 float UCataclysmAbilitySystemComponent::StatWithNoReading(FName Stat) const
@@ -6294,8 +6358,8 @@ float UCataclysmAbilitySystemComponent::FervourThresholdStep(float StepSeconds)
 	ReduceCooldowns(Recovery);
 	return Recovery.Percent;
 }
-const TCHAR* UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat =
-	TEXT("fervour_lethal_save_every_seconds");
+const TCHAR* UCataclysmAbilitySystemComponent::PhylacteryStat =
+	TEXT("revive_at_full_fervour_maximums_less_percent");
 
 float UCataclysmAbilitySystemComponent::ReturnFervourDue()
 {
@@ -6343,37 +6407,6 @@ float UCataclysmAbilitySystemComponent::FervourWaitingToReturn() const
 		Waiting += Share.Value;
 	}
 	return Waiting;
-}
-
-bool UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour() const
-{
-	const UWorld* World = GetWorld();
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	if (!World || !HasAttributeSetForAttribute(Pool)
-		|| StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
-	{
-		return false;
-	}
-	if (FervourLethalSaveNextAllowedSeconds >= 0.0f && World->GetTimeSeconds() < FervourLethalSaveNextAllowedSeconds)
-	{
-		return false;
-	}
-	return GetNumericAttribute(Pool) >= FervourLethalSaveLeast;
-}
-
-float UCataclysmAbilitySystemComponent::TakeFervourForLethalSave()
-{
-	if (!MaySaveLethalBlowWithFervour())
-	{
-		return 0.0f;
-	}
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const float Held = GetNumericAttribute(Pool);
-	const FCataclysmFervourSource FervourLogSource(this, TEXT("lethal save"));
-	ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Held);
-	FervourLethalSaveNextAllowedSeconds = GetWorld()->GetTimeSeconds()
-		+ StatForSkill(FName(FervourLethalSaveEverySecondsStat), FGameplayTagContainer(), 0.0f);
-	return Held;
 }
 
 float UCataclysmAbilitySystemComponent::SecondsSinceFervourSpent() const
@@ -10853,12 +10886,13 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					if (!RefusedByTouchOfNothing(Action))
 					{
-						// A PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken Chain,
-						// "A chain of kills allows 1 second more between kills", the Death trees' slice C6c (2026-11-25),
-						// as ruled. Passive rows only, told apart by the "Passive_" key prefix as Death's Toll does; an
-						// enchantment's kill stack keeps its window.
-						const float ChainSeconds = Event == FName(TEXT("kill"))
-								&& Action.StackKey.ToString().StartsWith(TEXT("Passive_"))
+						// A MARKED PASSIVE ROW'S STACK GRANTED BY A KILL LASTS THE CHAIN'S EXTRA SECONDS LONGER: Unbroken
+						// Chain, "Kills in a chain may be 0.25 seconds further apart per point". Since the Soul Collector
+						// tree's slice 5 (2026-12-20), ruled B, only the rows marked in the data (`KillChainStackKeys`):
+						// the Death trees' slice C6c lengthened every passive row's kill stack, by the "Passive_" key
+						// prefix, which reached Trophy of the Strong too. An enchantment's kill stack keeps its window.
+						const float ChainSeconds =
+							Event == FName(TEXT("kill")) && KillChainStackKeys.Contains(Action.StackKey)
 							? KillChainSecondsHeld()
 							: 0.0f;
 						GrantOwnStack(Action.StackKey, Action.StackSeconds + ChainSeconds, Action.StackCap);
