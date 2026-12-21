@@ -26,9 +26,8 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — The Shadow tree's new numbers: ten nodes take the owner's figures, every one that paid only at a step of points pays from its first point, and Hunting Ground becomes Perfect Hunter (the owner's edit of the tree, slice S2)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal.** The rows are written to `docs/All_Things_Cataclysm.xlsx` on the merge of
-  development `0b76fbd9c`, after Soul Collector slice 3 and Shadow slice S1 merged. The editor step and the Unreal run
-  wait for a lock grant. This entry is updated when they are done.
+- **Nobody has played it.** The rows are written to `docs/All_Things_Cataclysm.xlsx` on the merge of development
+  `0b76fbd9c`, after Soul Collector slice 3 and Shadow slice S1 merged; the evidence is below.
 - **Two nodes of the owner's edit are not here**: Slow Exhale ("Evading a hit restores 5 health per point") and What
   Doesn't Kill You (more maximum energy shield for 4 seconds after an evade). The generator refused both on a dry run:
   a flat amount of a pool other than Fervour pays nothing in the game, and nothing asks for maximum energy shield under
@@ -91,7 +90,22 @@ Untouched 3 to 1, and Perfect Hunter 1 to 2.
   spell half of a pair go from 71 to 68, because Wearing Cut's four spell rows became one. Development and this branch
   were compared node by node, and only `Shadow_basic_b_b1` changed, 4 to 1.
 
-**EVIDENCE.** To be added when the workbook is written and the Unreal run is done.
+**EVIDENCE.** On the merge of development `0b76fbd9c` (merge commit `9975ef021`), and its asset commit.
+
+| Check | Result |
+|---|---|
+| `python tools/reapply_shadow_tree_edit_workbook.py --check`, before writing | 10 changes to make, the ten nodes |
+| The write, then `--check` again | "every row of the Shadow tree edit is already written; nothing written" |
+| `python tools/generate_datatables.py --check` | exit 0; Passive Effects 1196 rows |
+| Whole Python suite, `python -u -m pytest` | 13047 passed, 11 skipped, 1 failed in 1254.77 s; JUnit 13059 tests, 1 failure, 0 errors, 11 skipped. The failure is the asset check, naming only `PassiveEffects.csv` and `PassiveNodes.csv`, before the editor step |
+| `ruff check .` | All checks passed |
+| `python tools/check_resolved_cpp.py --changed` | 40 files read, 0 with complaints |
+| Build | Succeeded, 120 actions, 110 files compiled |
+| `python tools/run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets and left 33 already current, 5882 rows in total |
+| `tools/tests/test_datatable_assets_are_current.py` after the editor step | 18 passed |
+| Unreal tests, 107 groups in one editor start: every group in the 42 test files that read the passive tables or that this branch changes | 1792 performed, 1792 succeeded, 0 failed; 5 skipped part of what they check, because the art packs are absent from the worktree: four in `Cataclysm.Effects.` and `Cataclysm.FollowThrough.ABasicAttackKillRepeatsOnTheNextFrameAndKeepsTheSwingInterval` |
+| Unreal test saves | 12 written and deleted, 0 left behind |
+| C++ guard proof | none; no C++ source outside the tests changed |
 
 ---
 
