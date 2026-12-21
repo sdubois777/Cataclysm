@@ -6,7 +6,7 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Not yet built or run in Unreal, and the workbook row is not yet written.** The row is written by
-  `tools/reapply_soul_collector_soul_barrage_workbook.py` when the coordinating session hands this slice the workbook,
+  `tools/reapply_soul_collector_vows_workbook.py` when the coordinating session hands this slice the workbook,
   after the Shadow tree's slice S4. The build, the editor step and the tests run in a window after that; this line is
   replaced by their figures when they run.
 - Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'

@@ -82,10 +82,13 @@ OPTIONAL_EFFECT_COLUMNS = (
     ("Ailment", "ailment"), ("Damage Share", "damage_share"),
     ("Per Point From", "per_point_from"),
     # AND THE DEATH TREES' SLICE C6b3'S CHANCE (2026-11-25), ruled for Tear Loose.
-    ("Chance Percent", "chance_percent"))
+    ("Chance Percent", "chance_percent"),
+    # AND THE STAT WHOSE SECONDS LENGTHEN A ROW'S OWN STACKS: the Soul Collector tree's slice 5 (2026-12-20), ruled B
+    # for Unbroken Chain. `tools/generate_datatables.py` reads it in `_stack_seconds_from`.
+    ("Stack Seconds From", "stack_seconds_from"))
 
 #: Of those, the ones that hold words rather than numbers.
-TEXT_FIELDS = frozenset({"action", "event", "fraction_of", "cond2", "ailment"})
+TEXT_FIELDS = frozenset({"action", "event", "fraction_of", "cond2", "ailment", "stack_seconds_from"})
 
 CLASS_COLUMNS = ("Class", "Stat", "Base", "Per Level")
 
@@ -131,6 +134,7 @@ class Row:
     damage_share: float | None = None
     per_point_from: int | None = None
     chance_percent: float | None = None
+    stack_seconds_from: str | None = None
 
     def key(self) -> tuple:
         def num(v):
@@ -1201,6 +1205,68 @@ NODES = tuple(
     Node(node.key, _SOUL_BARRAGE[(node.key, node.option)].label, _SOUL_BARRAGE[(node.key, node.option)].rows,
          node.option, before=_SOUL_BARRAGE[(node.key, node.option)].before + node.before)
     if (node.key, node.option) in _SOUL_BARRAGE else node
+    for node in NODES)
+
+#: THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): THE FIRST VOW'S FULL LANTERN AND REAP AGAIN, AND UNBROKEN CHAIN.
+#:
+#: - FULL LANTERN (was Soul Tide, option 1): "+10 to all attributes when at maximum Fervour. Fervour reserved counts as
+#:   Fervour held." The attributes are added in `UCataclysmPlayerClassStats::ApplyTo` while the bar is full, the line
+#:   rebuilt as the bar fills and empties; the reserve's share is the Chained Souls stat, at 100, capped at 100%.
+#: - REAP AGAIN (was Swift Reaper, option 3): "When you use an Ultimate, spend 50 Fervour, if able, to reset the
+#:   cooldown." `UCataclysmSkillTemplate::SpendReapAgain`, after the Ultimate's own cost (owner answer 6).
+#: - UNBROKEN CHAIN: "Kills in a chain may be 0.25 seconds further apart per point" (ruling C1), one row a point.
+#: - THE FOUR CHAIN NODES' KILL-STACK ROWS are marked `kill_chain_seconds` in Stack Seconds From, ruled B: Unbroken
+#:   Chain lengthens those stacks and no other. Trophy of the Strong's stack, lengthened before this slice although its
+#:   sentence says nothing about a chain, is not marked and is no longer lengthened.
+#:
+#: Each holds its rows on development `fe0f7a709` as `before`, so a workbook holding them is rewritten in place and
+#: anything else is refused.
+def _chain_marked(rows: tuple) -> tuple:
+    return tuple(dataclasses.replace(row, stack_seconds_from="kill_chain_seconds") for row in rows)
+
+
+_CHAIN_ROWS = {node.key: node.rows for node in NODES
+               if node.option == 0 and node.key in {SC + "basic_b_a0", SC + "basic_b_c0", SC + "basic_b_c1",
+                                                     SC + "keystone_b_kC"}}
+_CHAIN_LABELS = {SC + "basic_b_a0": "Kill Chain", SC + "basic_b_c0": "Gathering Pace",
+                 SC + "basic_b_c1": "Borrowed Time", SC + "keystone_b_kC": "Reaper's Rhythm"}
+
+SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN: tuple[Node, ...] = (
+    Node(SC + "capstone_25", "Full Lantern",
+         (R("attributes_at_full_fervour", "flat", 10), R("reserved_fervour_counts_as_held_percent", "flat", 100)),
+         option=1, before=((R("fervour_per_kill", "flat", 1, cond="kill_chain_within_seconds", cond_value=2),),)),
+    Node(SC + "capstone_25", "Reap Again", (R("ultimate_cooldown_reset_fervour_cost", "flat", 50),), option=3,
+         before=((R("movement_speed", "increased", 2, scale=HELD, step=10),),)),
+    Node(SC + "basic_b_a1", "Unbroken Chain", (R("kill_chain_seconds", "flat", 0.25),),
+         before=(tuple(R("kill_chain_seconds", "flat", 1, min_points=points) for points in (4, 8)),)),
+) + tuple(Node(key, _CHAIN_LABELS[key], _chain_marked(rows), before=(rows,)) for key, rows in _CHAIN_ROWS.items())
+
+#: THE SOUL COLLECTOR TREE'S SLICE 8 (2026-12-20): THE THIRD VOW'S PHYLACTERY AND SPENT SOULS RISE.
+#:
+#: - PHYLACTERY, option 1: "While at maximum Fervour, if you would be killed you are immediately revived 6 meters in a
+#:   random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the
+#:   dungeon." Once per dungeon (owner answer 5), decided by the dungeon game mode from
+#:   `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`. It was a lethal save spending all Fervour, once every 60
+#:   seconds, whose code is deleted.
+#: - SPENT SOULS RISE (was Soul Haste), option 3: "Every 10 Fervour you spend creates a Risen minion." A husk for each
+#:   whole 10 of a spend, reserving 3 Fervour and lasting 8 seconds (owner answer 3), raised in `NoteFervourSpent`.
+#:   It was 3% increased attack speed for every 10 Fervour held.
+#:
+#: Each holds its row on development `fe0f7a709` as `before`.
+SOUL_COLLECTOR_THIRD_VOW: tuple[Node, ...] = (
+    Node(SC + "capstone_100", "Phylactery", (R("revive_at_full_fervour_maximums_less_percent", "flat", 50),), option=1,
+         before=((R("fervour_lethal_save_every_seconds", "flat", 60),),)),
+    Node(SC + "capstone_100", "Spent Souls Rise", (R("husks_per_ten_fervour_spent", "flat", 1),), option=3,
+         before=((R("attack_speed", "increased", 3, scale=HELD, step=10),),)),
+)
+
+#: FOLDED BY NODE AND OPTION: two of slice 5's and both of slice 8's are capstone options sharing one key.
+_SLICES_5_AND_8 = {(node.key, node.option): node
+                   for node in SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN + SOUL_COLLECTOR_THIRD_VOW}
+NODES = tuple(
+    Node(node.key, _SLICES_5_AND_8[(node.key, node.option)].label, _SLICES_5_AND_8[(node.key, node.option)].rows,
+         node.option, before=_SLICES_5_AND_8[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SLICES_5_AND_8 else node
     for node in NODES)
 
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).

@@ -1,17 +1,21 @@
-"""Write the Soul Collector tree's Soul Barrage, the Final Vow's third option, into the design workbook's Passive Effects.
+"""Write the Soul Collector tree's slices 7, 5 and 8 (the three vows and Unbroken Chain) into the Passive Effects sheet.
 
-    python tools/reapply_soul_collector_soul_barrage_workbook.py
-    python tools/reapply_soul_collector_soul_barrage_workbook.py --check
-    python tools/reapply_soul_collector_soul_barrage_workbook.py --workbook <copy.xlsx> --no-generate
+    python tools/reapply_soul_collector_vows_workbook.py
+    python tools/reapply_soul_collector_vows_workbook.py --check
+    python tools/reapply_soul_collector_vows_workbook.py --workbook <copy.xlsx> --no-generate
 
-THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, 2026-12-19, slice 7: Soul Barrage spends half the Fervour held on each
-paid use of a projectile skill and adds a projectile for every whole 10 spent, built in the slice's code commit. It is
-`SOUL_COLLECTOR_SOUL_BARRAGE` in `tools/reapply_death_trees_workbook.py`; this script holds no rows of its own and
-writes only that option. The sentences are in
-`docs/Soul_Collector_Class_Tree_Final.json`; `docs/DECISIONS.md` has the record.
+THE OWNER'S EDIT OF THE SOUL COLLECTOR TREE, 2026-12-19, slices 7, 5 and 8, in one write: the coordinating session
+put the three on one branch, one workbook write and one pull request (2026-12-20). Ten nodes and options, each built in
+its slice's code commit:
+- slice 7, `SOUL_COLLECTOR_SOUL_BARRAGE`: the Final Vow's Soul Barrage;
+- slice 5, `SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN`: the First Vow's Full Lantern and Reap Again, Unbroken Chain, and the
+  four chain nodes' kill-stack rows marked in the new Stack Seconds From column, which this write adds to the sheet;
+- slice 8, `SOUL_COLLECTOR_THIRD_VOW`: the Third Vow's Phylactery and Spent Souls Rise.
+They are in `tools/reapply_death_trees_workbook.py`; this script holds no rows of its own and writes only those. The
+sentences are in `docs/Soul_Collector_Class_Tree_Final.json`; `docs/DECISIONS.md` has the record.
 
-THE WORKBOOK CANNOT BE MERGED, so this script is how the change reaches it: it rewrites the option only when it holds
-exactly the row it held on `development` 299ada12c (the option's `before`), leaves alone one already holding the new
+THE WORKBOOK CANNOT BE MERGED, so this script is how the change reaches it: it rewrites a node or option only when it
+holds exactly the rows it held on `development` fe0f7a709 (its `before`), leaves alone one already holding the new
 rows, and refuses anything else. It uses the machinery of `tools/reapply_death_trees_workbook.py` (`plan_effects`),
 checks by reading the workbook back that no other sheet or cell moved, and `--check` writes nothing and exits 1 when
 something would be written.
@@ -39,21 +43,21 @@ GENERATOR = REPO_ROOT / "tools" / "generate_datatables.py"
 
 ReapplyError = base.ReapplyError
 
-#: The one capstone option, as the base script holds it.
+#: The ten nodes and options, as the base script holds them.
+SLICES = base.SOUL_COLLECTOR_SOUL_BARRAGE + base.SOUL_COLLECTOR_FIRST_VOW_AND_CHAIN + base.SOUL_COLLECTOR_THIRD_VOW
 NODES: tuple[base.Node, ...] = tuple(
-    node for node in base.NODES
-    if (node.key, node.option) in {(barrage.key, barrage.option) for barrage in base.SOUL_COLLECTOR_SOUL_BARRAGE})
+    node for node in base.NODES if (node.key, node.option) in {(each.key, each.option) for each in SLICES})
 
 
 def apply(path: pathlib.Path = WORKBOOK, check_only: bool = False) -> list[str]:
-    """Rewrite the option's rows in the workbook at `path`; return the report."""
-    if len(NODES) != 1:
-        raise ReapplyError(f"expected the one option of the Soul Barrage slice and found {len(NODES)}")
+    """Rewrite the ten nodes' and options' rows in the workbook at `path`; return the report."""
+    if len(NODES) != 10:
+        raise ReapplyError(f"expected the ten nodes and options of slices 7, 5 and 8 and found {len(NODES)}")
     book = openpyxl.load_workbook(path)
     base.refuse_what_a_save_would_lose(book)
     effects = base.plan_effects(book[base.EFFECTS_SHEET], NODES)
     if not effects.changed:
-        return ["every row of the Soul Barrage slice is already written; nothing written"]
+        return ["every row of slices 7, 5 and 8 is already written; nothing written"]
     if check_only:
         return effects.report + [f"{effects.changed} change(s) to make; nothing written (--check)"]
 
