@@ -393,9 +393,9 @@ CATACLYSM_THIRD_VOW_TEST(FCataclysmThirdVowMoveAndSaveTest,
 		return false;
 	}
 	const FVector Stands = Rig.Player->GetActorLocation();
-	TestEqual(TEXT("the player stands 6 metres from where it fell"), FVector::Dist2D(Fell, Stands),
+	TestEqual(TEXT("the player stands 6 metres from where it fell"), static_cast<float>(FVector::Dist2D(Fell, Stands)),
 			  ACataclysmDungeonGameMode::PhylacteryMoveMetres * 100.0f, 1.0f);
-	TestEqual(TEXT("in the pinned direction, 90 degrees: along Y"), Stands.Y - Fell.Y,
+	TestEqual(TEXT("in the pinned direction, 90 degrees: along Y"), static_cast<float>(Stands.Y - Fell.Y),
 			  ACataclysmDungeonGameMode::PhylacteryMoveMetres * 100.0f, 1.0f);
 
 	const FCataclysmSavedWalk Walk = Rig.Dungeon->WalkStateNow();
