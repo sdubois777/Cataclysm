@@ -132,6 +132,12 @@ NODES: tuple[Node, ...] = (
          (R("regeneration_of_mitigated_from_hits", "flat", FLESH_OATH_SHARE_PERCENT),),
          option=2,
          before=((A("health", 1, event="every_seconds", fraction_of="current", every_seconds=1),),)),
+    # SLICE 5, BLOOD OATH (THE FIRST OATH, OPTION 3): retaliation that ignores 25% of resistances becomes all the
+    # retaliation dealt added to the next attack. `retaliation_penetration` had no other row and is removed.
+    Node(B + "capstone_25", "First Oath",
+         (A("next_attack_bonus_of_retaliation_dealt", 100, event="retaliation_dealt"),),
+         option=3,
+         before=((R("retaliation_penetration", "flat", 25),),)),
     # SLICE 2, THE FERVOUR SOAK. UNBROKEN keeps its stun immunity above 50 Fervour and gains the share of each hit
     # taken from Fervour, under the same condition (`FCataclysmWarFervour::SoakHitWithFervour`).
     Node(B + "keystone_trunk_001", "Unbroken",

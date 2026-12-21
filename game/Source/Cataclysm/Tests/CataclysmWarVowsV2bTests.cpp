@@ -425,13 +425,11 @@ CATACLYSM_WAR_VOWS_V2B_TEST(FCataclysmWarVowsV2bHandedOverTest,
 		return Bulwark.System->StatForSkill(FName(Name), FGameplayTagContainer(), 0.0f);
 	};
 	Bulwark.Take({{TEXT("Bulwark_capstone_25"), 1}, {TEXT("Bulwark_capstone_100"), 1}});
-	TestEqual(TEXT("control: Shield Oath hands over no retaliation penetration"),
-			  Stat(UCataclysmRetaliation::PenetrationStat), 0.0f, 0.001f);
-	TestEqual(TEXT("control: and Bastion no store of blocked damage"),
+	TestEqual(TEXT("control: Bastion hands over no store of blocked damage"),
 			  Stat(UCataclysmRetaliation::BlockedDamageAddedStat), 0.0f, 0.001f);
 	Bulwark.Take({{TEXT("Bulwark_capstone_25"), 3}, {TEXT("Bulwark_capstone_100"), 3}});
-	TestEqual(TEXT("Blood Oath hands over 25 retaliation penetration"), Stat(UCataclysmRetaliation::PenetrationStat),
-			  25.0f, 0.001f);
+	// BLOOD OATH'S 25 RETALIATION PENETRATION WAS CHECKED HERE until the owner's Bulwark tree edit of 2026-12-21
+	// replaced it with an action; `Cataclysm.BulwarkEdit.BloodOath...` tests that.
 	TestEqual(TEXT("and Spiteful Guard the flag"), Stat(UCataclysmRetaliation::BlockedDamageAddedStat), 1.0f, 0.001f);
 	return true;
 }

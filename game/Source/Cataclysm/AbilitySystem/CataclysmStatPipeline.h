@@ -6368,7 +6368,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 */
 	int32 NextAttackBonusOf = 0;
 	// AND 3, THE BLOCKED DAMAGE THE `block` EVENT CARRIES, ADDED TO WHAT IS HELD rather than the larger kept: Unbreakable
-	// Will's "+2% of blocked damage is added to your next attack per point" (2026-11-27).
+	// Will's "+2% of blocked damage is added to your next attack per point" (2026-11-27). AND THE RETALIATION DEALT THE
+	// `retaliation_dealt` EVENT CARRIES, the same way: Blood Oath, the owner's Bulwark tree edit of 2026-12-21.
 
 	/**
 	 * Set, this action EXECUTES THE ENEMY A HIT OF ITS WEARER'S LEAVES BELOW A SHARE OF ITS HEALTH. `Percent` is the

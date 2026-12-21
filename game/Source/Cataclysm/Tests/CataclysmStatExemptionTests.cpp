@@ -14561,46 +14561,6 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `retaliation_penetration`, read with the attacker's penetration by `UCataclysmVitalAttributeSet` for a blow
-	 * stamped as retaliation. The War vow options' second slice, V2b, 2026-11-25: Blood Oath. Two retaliators, each
-	 * with retaliation at 20, each pay once for a blow of 500 struck by an attacker holding 50 resistance to all
-	 * damage. Only the second holds 25 of the stat. Its payment loses less to the resistance.
-	 *
-	 * A RELATIVE CHECK, NOT A FIGURE: the payment carries no damage type, so it meets the resistance to all damage, and
-	 * the figure it lands at is that step's arithmetic, which its own tests hold. What this holds is that the stat is
-	 * read.
-	 */
-	void ProbeRetaliationPenetration(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
-		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
-		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
-		Attacker.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 50.0f);
-		Plain.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
-		Holding.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
-		GrantFlats(Holding.Actor, {{FName(UCataclysmRetaliation::PenetrationStat), 25.0f}});
-
-		const float Resisted =
-			UCataclysmRetaliation::Pay(Plain.AbilitySystem, Plain.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
-		const float Penetrating =
-			UCataclysmRetaliation::Pay(Holding.AbilitySystem, Holding.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
-		Test.TestTrue(*FString::Printf(TEXT("control: with none of the stat the resistance takes a share of the 100 "
-											"sent: %.2f reached health"), Resisted),
-					  Resisted > 0.0f && Resisted < 99.0f);
-		Test.TestTrue(*FString::Printf(TEXT("and with retaliation_penetration at 25 more reaches health, %.2f against "
-											"%.2f, so the resistance step really reads it"), Penetrating, Resisted),
-					  Penetrating > Resisted + 1.0f);
-	}
-
-	/**
 	 * `blocked_damage_added_to_next_retaliation`, read by `UCataclysmAbilitySystemComponent::
 	 * NoteBlockedDamageForRetaliation` when a block is noted, and spent by `UCataclysmRetaliation::Pay`. The War vow
 	 * options' second slice, V2b, 2026-11-25: Spiteful Guard. Two retaliators, each with retaliation at 20, each block
@@ -22994,7 +22954,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("damage_type_immunity_on_hit_chance"), &ProbeDamageTypeImmunityOnHitChance},
 			{TEXT("damage_type_immunity_on_hit_seconds"), &ProbeDamageTypeImmunityOnHitSeconds},
 			{TEXT("retaliation_cannot_be_mitigated"), &ProbeRetaliationCannotBeMitigated},
-			{TEXT("retaliation_penetration"), &ProbeRetaliationPenetration},
 			{TEXT("blocked_damage_added_to_next_retaliation"), &ProbeBlockedDamageAddedToNextRetaliation},
 			{TEXT("retaliation_for_big_hits"), &ProbeRetaliationForBigHits},
 			{TEXT("leech_overheal_absorb_percent_of_maximum_health"), &ProbeLeechOverhealAbsorbCap},

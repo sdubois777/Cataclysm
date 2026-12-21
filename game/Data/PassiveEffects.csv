@@ -533,7 +533,7 @@ Berserker_capstone_100#3,Berserker_capstone_100,,,30.0,,in_frenzy,0.0,,0.0,2,-1.
 Berserker_capstone_200#1,Berserker_capstone_200,fervour_drain_per_second,removed,1.0,,in_wrath,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Berserker_capstone_200#2,Berserker_capstone_200,class_resource,more,100.0,,wielding_two_handed_weapon,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Berserker_capstone_200#3,Berserker_capstone_200,,,50.0,,in_wrath,0.0,,0.0,1,-1.0,0,0,smite_nearby_by_hit,hit_dealt,,0.0,0.0,0.0,0,,0.0,0.25,6.0,,0.0,0,0.0,0,
-Bulwark_capstone_25#4,Bulwark_capstone_25,retaliation_penetration,flat,25.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
+Bulwark_capstone_25#4,Bulwark_capstone_25,,,100.0,,,0.0,,0.0,3,-1.0,0,0,next_attack_bonus_of_retaliation_dealt,retaliation_dealt,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_100#3,Bulwark_capstone_100,blocked_damage_added_to_next_retaliation,flat,1.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_200#1,Bulwark_capstone_200,every_block_negates,flat,1.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_50#3,Bulwark_capstone_50,,,5.0,,,0.0,,0.0,3,-1.0,0,10,attacker_retaliation_taken,hit_taken,,10.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,

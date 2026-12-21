@@ -114,6 +114,11 @@ SENTENCES: tuple[tuple[str, str], ...] = (
     ('"description": "Regenerate 1% of your current HP per second."',
      '"description": "Every second, regenerate health equal to 2% of the damage your Armor and damage reduction '
      'prevented from hits in the last 10 seconds."'),
+    # SLICE 5.
+    # BLOOD OATH (THE FIRST OATH, OPTION 3).
+    ('"description": "Your retaliation damage ignores 25% of enemy resistances."',
+     '"description": "Each attack you make also deals, to its target, all the retaliation damage you have dealt '
+     'since your previous attack."'),
 )
 
 

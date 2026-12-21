@@ -1130,10 +1130,6 @@ INVENTORY = {
      'FName(UCataclysmRetaliation::BlockedDamageAddedStat), FGameplayTagContainer(), 0.0f'):
         "Spiteful Guard's flag (the War vow options' second slice, V2b, 2026-11-25), asked when a block is noted; "
         "whether it holds, not a modifier of a blow, so no blow and no target are handed over",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmRetaliation::PenetrationStat), FGameplayTagContainer(), 0.0f'):
-        "Blood Oath's retaliation-only penetration (V2b, 2026-11-25), asked of the attacker of a blow stamped as "
-        "retaliation; retaliation is not a skill and carries no tags, and the stat is stated under no condition",
     # ETERNAL HUNGER'S CAP AND DECAY ARE NO LONGER ASKED HERE: since the War trees' engine slice E3 (2026-11-27,
     # R14) each takes the largest of its rows (`LargestOfItsRows`), so Open Wounds' 30% beside Eternal Hunger's 100%
     # is 100%, not 130%.

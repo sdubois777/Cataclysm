@@ -10045,6 +10045,7 @@ RIDER_ACTIONS = (FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION, RETALIATION_BURST_ON_KI
 RIDER_ACTION_EVENTS = {RETALIATION_BURST_ON_KILL_ACTION: ("kill",), ECHO_STRIKE_LATER_ACTION: ("hit_dealt",),
                        ECHO_HIT_LATER_ACTION: ("hit_dealt",),
                        "next_attack_bonus_of_blocked_damage": ("block",),
+                       "next_attack_bonus_of_retaliation_dealt": ("retaliation_dealt",),
                        GADGETS_PULLED_TO_PLACED_ACTION: ("gadget_placed",),
                        GADGET_EMPOWERED_ACTION: ("gadget_placed",), GADGET_OVERCLOCKED_ACTION: ("gadget_placed",),
                        GADGET_EXPLODES_ACTION: ("gadget_destroyed",),
@@ -10060,7 +10061,10 @@ KNOCK_BACK_TARGET_ACTION = "knock_back_target"
 MAX_KNOCK_BACK_METRES = 10.0
 NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_armor",
                              # AND UNBREAKABLE WILL'S, on `block` only, the blocked damage added to what is held.
-                             "next_attack_bonus_of_blocked_damage")
+                             "next_attack_bonus_of_blocked_damage",
+                             # AND BLOOD OATH'S, on `retaliation_dealt` only, the retaliation dealt added to what is
+                             # held (the owner's Bulwark tree edit, 2026-12-21).
+                             "next_attack_bonus_of_retaliation_dealt")
 MAX_SIZED_BY_A_STAT_PERCENT = 100.0
 
 #: The action that EXECUTES THE ENEMY A HIT LEAVES BELOW A SHARE OF ITS HEALTH,
@@ -10140,7 +10144,9 @@ def takes_a_trigger_cooldown(action: str) -> bool:
 #: engine already starts one at an execute, and a later sentence may state one.
 #: AND PHANTOM BLADES' ECHO (2026-11-27): "one echo per melee hit", so a quarter second between two would drop one.
 #: AND FLAYING LASH'S (2026-12-10), for the same reason: one second crack for each crack.
-ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later")
+#: AND BLOOD OATH'S (2026-12-21): "ALL the retaliation damage you have dealt", so none may be dropped.
+ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later",
+                                            "next_attack_bonus_of_retaliation_dealt")
 
 #: What a percentage on an action row is a percentage OF.
 #:

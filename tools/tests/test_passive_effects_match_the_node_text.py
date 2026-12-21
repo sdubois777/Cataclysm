@@ -4633,6 +4633,8 @@ ACTION_VALUE_IN_WORDS = {
     # Unbreakable Will's "three times the rate" (2 and 4 more from 5 points), and Weaving's "costs 3 Fervour" (-3).
     ("Berserker_crit_ks_001", "strike_target_of_target_missing_health", 4.0): ("this bonus is tripled", 4.0),
     ("Bulwark_basic_ic_t1_003", "next_attack_bonus_of_blocked_damage", 4.0): ("three times the rate", 4.0),
+    # BLOOD OATH (the owner's Bulwark tree edit, 2026-12-21): its 100% is "all the retaliation damage".
+    ("Bulwark_capstone_25", "next_attack_bonus_of_retaliation_dealt"): ("all the retaliation damage", 100.0),
     ("Berserker_dw_003", "class_resource", -3.0): ("costs 3 fervour", -3.0),
     ("Berserker_dw_003", "own_stacks_removed"): ("removes the stacks", 100.0),
     ("Berserker_crit_005", "own_stacks_removed"): ("resets the streak", 100.0),

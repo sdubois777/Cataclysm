@@ -8004,6 +8004,8 @@ bool UCataclysmAbilitySystemComponent::IsEmpowermentFree(const AActor* Gadget)
 }
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction =
 	TEXT("next_attack_bonus_of_blocked_damage");
+const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction =
+	TEXT("next_attack_bonus_of_retaliation_dealt");
 const TCHAR* UCataclysmAbilitySystemComponent::BloodForBloodReflectPercentStat = TEXT("blood_for_blood_reflect_percent");
 
 void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor* Attacker)
@@ -9794,8 +9796,9 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		Added += TitanfallStore;
 		TitanfallStore = 0.0f;
 	}
-	// AND A NEXT-ATTACK BONUS SIZED BY MAXIMUM HEALTH OR ARMOUR, WHOLE AND WITH NO CAP, as Titanfall's is: Mountain's
-	// Wrath and Shield Slam (the War trees' engine slice E2, 2026-11-27).
+	// AND THE NEXT-ATTACK BONUS, WHOLE AND WITH NO CAP, as Titanfall's is: Shield Slam's share of armour (the War
+	// trees' engine slice E2, 2026-11-27), Unbreakable Will's blocked damage, and Blood Oath's retaliation dealt
+	// (2026-12-21). Mountain's Wrath's share of maximum health was here until that edit removed it.
 	if (NextAttackBonusStore > 0.0f)
 	{
 		Added += NextAttackBonusStore;
@@ -11478,7 +11481,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				// THE BLOCKED DAMAGE IS ADDED TO WHAT IS HELD: Unbreakable Will (2026-11-27).
+				// THE EVENT'S AMOUNT IS ADDED TO WHAT IS HELD: the blocked damage, Unbreakable Will (2026-11-27), and
+				// the retaliation dealt, Blood Oath (the owner's Bulwark tree edit, 2026-12-21).
 				if (Action.NextAttackBonusOf == 3)
 				{
 					NextAttackBonusStore += FMath::Max(0.0f, EventAmount) * Action.Percent / 100.0f;

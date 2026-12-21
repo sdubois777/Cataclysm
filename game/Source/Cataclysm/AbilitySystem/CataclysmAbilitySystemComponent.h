@@ -2371,6 +2371,14 @@ public:
 	/** Precision Placement's reading, taken at each skill trap's placing. -1 before any. */
 	float TrapsMaximumFervourCouldHoldAtPlacing = -1.0f;
 	static const TCHAR* NextAttackBonusOfBlockedDamageAction;
+	/**
+	 * Blood Oath (`Bulwark_capstone_25`, option 3), the owner's Bulwark tree edit of 2026-12-21: "Each attack you make
+	 * also deals, to its target, all the retaliation damage you have dealt since your previous attack." On
+	 * `retaliation_dealt`, the retaliation dealt added to `NextAttackBonusStore` as Unbreakable Will's blocked damage
+	 * is (`FCataclysmPoolAction::NextAttackBonusOf` 3), and paid whole on the next attack by
+	 * `SpendStoredAbsorbedDamage`.
+	 */
+	static const TCHAR* NextAttackBonusOfRetaliationDealtAction;
 
 	/**
 	 * Blood for Blood (`Bulwark_keystone_tw_final`), ruled 2026-11-27: "50% of all damage you take is reflected back to

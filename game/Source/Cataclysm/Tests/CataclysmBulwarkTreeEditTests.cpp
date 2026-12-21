@@ -10,6 +10,7 @@
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmRegeneration.h"
+#include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -351,6 +352,64 @@ bool FCataclysmBulwarkFleshOathTest::RunTest(const FString& Parameters)
 
 	World->TimeSeconds += 10.5;
 	TestEqual(TEXT("control: 10.5 seconds on, the hit is out of the record"), Rate(Oathed), 0.0f, 0.0001f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBulwarkBloodOathTest,
+	"Cataclysm.BulwarkEdit.BloodOathAddsAllRetaliationDealtSinceTheLastAttackToTheNext",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmBulwarkBloodOathTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBulwarkTreeEditTest;
+	// BLOOD OATH (Bulwark_capstone_25, option 3): "Each attack you make also deals, to its target, all the retaliation
+	// damage you have dealt since your previous attack." Two retaliators with retaliation at 20 each pay twice for a
+	// blow of 500 struck by one attacker. The one holding the row has all four payments' health taken added to the
+	// next attack: the sum of the two, not the larger. THE CONTROLS: the retaliator without the row has nothing added,
+	// and the attack after the first has nothing added ("since your previous attack").
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	TArray<FCataclysmPoolAction> Actions;
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_capstone_25"), 3, Actions);
+	if (!TestEqual(TEXT("set-up: Blood Oath gives one action"), Actions.Num(), 1)
+		|| !TestEqual(TEXT("set-up: on retaliation dealt"), Actions[0].Event, FName(TEXT("retaliation_dealt")))
+		|| !TestEqual(TEXT("set-up: adding the event's amount"), Actions[0].NextAttackBonusOf, 3)
+		|| !TestEqual(TEXT("set-up: all of it"), Actions[0].Percent, 100.0f, 0.0001f)
+		|| !TestFalse(TEXT("set-up: and no retaliation penetration"),
+					  Lines.Contains(FName(TEXT("retaliation_penetration")))))
+	{
+		return false;
+	}
+
+	const FBulwarkFighter Attacker(World, 100000.0f, 100000.0f, 0.0f);
+	const FBulwarkFighter Oathed(World, 10000.0f, 10000.0f, 0.0f);
+	const FBulwarkFighter Plain(World, 10000.0f, 10000.0f, 0.0f);
+	for (const FBulwarkFighter* Retaliator : {&Oathed, &Plain})
+	{
+		Retaliator->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetRetaliationAttribute(),
+														   20.0f);
+	}
+	Wear(Oathed, Lines);
+	Oathed.AbilitySystem->SetPoolActions(MoveTemp(Actions));
+
+	const float First = UCataclysmRetaliation::Pay(Oathed.AbilitySystem, Oathed.Actor, Attacker.Actor, 500.0f);
+	const float Second = UCataclysmRetaliation::Pay(Oathed.AbilitySystem, Oathed.Actor, Attacker.Actor, 500.0f);
+	UCataclysmRetaliation::Pay(Plain.AbilitySystem, Plain.Actor, Attacker.Actor, 500.0f);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: each payment took health, %.2f and %.2f"), First, Second),
+				  First > 1.0f && Second > 1.0f))
+	{
+		return false;
+	}
+	TestEqual(TEXT("**the next attack has all the retaliation dealt added, both payments summed**"),
+			  Oathed.AbilitySystem->SpendStoredAbsorbedDamage(1000.0f), First + Second, 0.01f);
+	TestEqual(TEXT("**control: the attack after it has nothing added**"),
+			  Oathed.AbilitySystem->SpendStoredAbsorbedDamage(1000.0f), 0.0f, 0.0001f);
+	TestEqual(TEXT("control: without the row nothing is added"),
+			  Plain.AbilitySystem->SpendStoredAbsorbedDamage(1000.0f), 0.0f, 0.0001f);
 	return true;
 }
 

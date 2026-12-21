@@ -1902,8 +1902,12 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					}
 					// AND THE RIDERS OF 2026-11-27: Unbreakable Will's blocked damage, Carnage, Spreading Thorns and Phantom
 					// Blades.
+					// AND BLOOD OATH'S RETALIATION DEALT, added as the blocked damage is (2026-12-21).
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction,
-											  ESearchCase::IgnoreCase))
+											  ESearchCase::IgnoreCase)
+						|| Effect->Action.Equals(
+							UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction,
+							ESearchCase::IgnoreCase))
 					{
 						Action.NextAttackBonusOf = 3;
 					}

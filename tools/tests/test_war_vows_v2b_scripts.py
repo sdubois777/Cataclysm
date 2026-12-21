@@ -26,6 +26,9 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import generate_datatables as gen  # noqa: E402
 import reapply_war_vows_v2b_workbook as rows  # noqa: E402
 
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
 #: Every row the script lists, Ragnarok's two earlier ones included.
 ROW_COUNT = 7
@@ -98,7 +101,10 @@ def test_the_generated_csv_holds_the_rows():
             key = (node, row.stat or "", float(row.value), float(row.option or 0), row.cond or "", row.cond2 or "",
                    row.action or "", row.action_event or "", float(row.event_value or 0),
                    float(row.stack_seconds or 0))
-            assert written.count(key) == 1, key
+            # A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED IS GONE, held rather than skipped: Blood
+            # Oath's retaliation penetration.
+            gone = without_the_bulwark_tree_edit.replaced(node, int(row.option or 0), row)
+            assert written.count(key) == (0 if gone else 1), key
 
 
 # ---------------------------------------------------------------------------

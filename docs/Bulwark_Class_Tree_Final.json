@@ -1584,7 +1584,7 @@
           {
             "name": "Blood Oath",
             "identity": "Retaliation/Thorns",
-            "description": "Your retaliation damage ignores 25% of enemy resistances."
+            "description": "Each attack you make also deals, to its target, all the retaliation damage you have dealt since your previous attack."
           }
         ],
         "pointThreshold": 25
