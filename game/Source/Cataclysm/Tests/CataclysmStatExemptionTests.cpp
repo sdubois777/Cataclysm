@@ -16728,6 +16728,183 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `buff_rear_hits_after_moving_seconds` (Slipstream, DEM-DAG-P-2), read by
+	 * `UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds`.
+	 */
+	void ProbeBuffRearHitsAfterMovingSeconds(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; Requires=RearHit; RefundsCooldown=Movement"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no such second"), Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffRearHitsAfterMovingSecondsStat, 1.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_rear_hits_after_moving_seconds is read: 1 granted gives 1 second"),
+					   Skill->RearHitsAfterMovingSeconds(), 1.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->RearHitsAfterMovingSeconds(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `swap_ground_follows_partner` (Vesselstep, DEM-STF-M-6), read by
+	 * `UCataclysmMovementSkill::SwapGroundFollowsPartner`.
+	 */
+	void ProbeSwapGroundFollowsPartner(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Movement, TEXT("Mode=Swap; Range=14; Radius=3; GroundRadius=3; GroundDuration=4; GroundPercent=25"),
+			TEXT("Type.Spell, Slot.Movement"));
+		if (!Test.TestNotNull(TEXT("a trade"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: the ground stays"), Skill->SwapGroundFollowsPartner());
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::SwapGroundFollowsPartnerStat, 1.0f, TEXT("Slot.Movement"));
+		Test.TestTrue(TEXT("swap_ground_follows_partner is read: 1 granted gives true"), Skill->SwapGroundFollowsPartner());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestFalse(TEXT("and the same skill retagged off the movement slot gives false"), Skill->SwapGroundFollowsPartner());
+	}
+
+	/**
+	 * `gathers_at_aim_within_metres` (The Gathering, DEM-WHP-U-2), read by
+	 * `UCataclysmSkillTemplate::GathersAtAimWithinCm`.
+	 */
+	void ProbeGathersAtAimWithinMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmStrikeSkill* Skill = ImpSnareReapingSkillOn<UCataclysmStrikeSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Radius=14; Angle=360; ForcedMovement=Pull, Knockdown; ForcedMovementDuration=2"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a strike"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: the heap is at the feet"), Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSkillTemplate::GathersAtAimWithinMetresStat, 12.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("gathers_at_aim_within_metres is read: 12 granted gives 1200 cm"),
+					   Skill->GathersAtAimWithinCm(), 1200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->GathersAtAimWithinCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `debuff_passes_to_more_enemies` (Whisper of Madness, DEM-WND-S-1), read by
+	 * `UCataclysmDebuffSkill::PassesToMoreEnemies`.
+	 */
+	void ProbeDebuffPassesToMoreEnemies(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmDebuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmDebuffSkill>(
+			Holder, ECataclysmAbilitySlot::Special, TEXT("Range=15; MaxTargets=1; EffectDuration=6; Effect=Madness"),
+			TEXT("Type.Spell, Slot.Special"));
+		if (!Test.TestNotNull(TEXT("a curse"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: it passes to nobody"), Skill->PassesToMoreEnemies(), 0);
+		GrantFlatRequiring(Holder.Actor, UCataclysmDebuffSkill::DebuffPassesToMoreEnemiesStat, 3.0f,
+						   TEXT("Slot.Special"));
+		Test.TestEqual(TEXT("debuff_passes_to_more_enemies is read: 3 granted gives 3"),
+					   Skill->PassesToMoreEnemies(), 3);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Spell"));
+		Test.TestEqual(TEXT("and the same skill retagged off the special slot gives nought"),
+					   Skill->PassesToMoreEnemies(), 0);
+	}
+
+	/**
+	 * `buff_gadgets_volley_metres` (Phalanx Stance, WAR-SPR-P-1), read by
+	 * `UCataclysmSelfBuffSkill::GadgetsVolleyCm`.
+	 */
+	void ProbeBuffGadgetsVolleyMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmSelfBuffSkill* Skill = ImpSnareReapingSkillOn<UCataclysmSelfBuffSkill>(
+			Holder, ECataclysmAbilitySlot::Support, TEXT("Duration=8; AllyRadius=10; AllyGadgetsOnly=1; AllyIncreasedDamage=15"),
+			TEXT("Type.Buff, Slot.Support"));
+		if (!Test.TestNotNull(TEXT("a self buff"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: no volley"), Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmSelfBuffSkill::BuffGadgetsVolleyMetresStat, 10.0f,
+						   TEXT("Slot.Support"));
+		Test.TestEqual(TEXT("buff_gadgets_volley_metres is read: 10 granted gives 1000 cm"),
+					   Skill->GadgetsVolleyCm(), 1000.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Buff"));
+		Test.TestEqual(TEXT("and the same skill retagged off the support slot gives nought"),
+					   Skill->GadgetsVolleyCm(), 0.0f, 0.01f);
+	}
+
+	/**
+	 * `charge_extends_per_kill_metres` (Pale Rider, DTH-SPR-U-2), read by
+	 * `UCataclysmMovementSkill::ExtendsPerKillCm`.
+	 */
+	void ProbeChargeExtendsPerKillMetres(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmMovementSkill* Skill = ImpSnareReapingSkillOn<UCataclysmMovementSkill>(
+			Holder, ECataclysmAbilitySlot::Ultimate, TEXT("Mode=Charge; Range=14; Duration=1.5; Radius=2.5"),
+			TEXT("Type.Melee, Slot.Ultimate"));
+		if (!Test.TestNotNull(TEXT("a walked charge"), Skill))
+		{
+			return;
+		}
+		Test.TestEqual(TEXT("nothing granted: a kill adds nothing"), Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+		GrantFlatRequiring(Holder.Actor, UCataclysmMovementSkill::ChargeExtendsPerKillMetresStat, 2.0f,
+						   TEXT("Slot.Ultimate"));
+		Test.TestEqual(TEXT("charge_extends_per_kill_metres is read: 2 granted gives 200 cm"),
+					   Skill->ExtendsPerKillCm(), 200.0f, 0.01f);
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.Melee"));
+		Test.TestEqual(TEXT("and the same skill retagged off the ultimate slot gives nought"),
+					   Skill->ExtendsPerKillCm(), 0.0f, 0.01f);
+	}
+
+	/**
 	 * `gadgets_take_no_damage`, a flag on a summoner, read by `ACataclysmMinion::StepNoDamageAndDrain` on the
 	 * gadget's step. Ruled 2026-10-13: "Your gadgets are invincible but lose 5% of their maximum HP per second
 	 * passively". The flag is granted after the turrets are placed, so each turret's step is called once by hand,
@@ -22851,6 +23028,12 @@ namespace CataclysmStatExemptionTest
 			{TEXT("buff_planted_as_banner_metres"), &ProbeBuffPlantedAsBannerMetres},
 			{TEXT("aura_strikes_most_armoured_percent"), &ProbeAuraStrikesMostArmouredPercent},
 			{TEXT("wall_bends_into_half_ring_metres"), &ProbeWallBendsIntoHalfRingMetres},
+			{TEXT("buff_rear_hits_after_moving_seconds"), &ProbeBuffRearHitsAfterMovingSeconds},
+			{TEXT("swap_ground_follows_partner"), &ProbeSwapGroundFollowsPartner},
+			{TEXT("gathers_at_aim_within_metres"), &ProbeGathersAtAimWithinMetres},
+			{TEXT("debuff_passes_to_more_enemies"), &ProbeDebuffPassesToMoreEnemies},
+			{TEXT("buff_gadgets_volley_metres"), &ProbeBuffGadgetsVolleyMetres},
+			{TEXT("charge_extends_per_kill_metres"), &ProbeChargeExtendsPerKillMetres},
 			{TEXT("movement_throws_the_weapon"), &ProbeMovementThrowsTheWeapon},
 			{TEXT("projectile_swung_around_metres"), &ProbeProjectileSwungAroundMetres},
 			{TEXT("skill_cooldown_seconds"), &ProbeSkillCooldownSeconds},

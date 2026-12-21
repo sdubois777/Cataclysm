@@ -17531,6 +17531,14 @@ CODE_BUILT_STATS: dict[str, CodeBuiltStat] = {
     "buff_planted_as_banner_metres": CodeBuiltStat(above=0.0),
     "aura_strikes_most_armoured_percent": CodeBuiltStat(above=0.0),
     "wall_bends_into_half_ring_metres": CodeBuiltStat(above=0.0),
+    # The first batch for skills that had no enchantment an item could roll, 2026-12-21 (DEM-DAG-P-2, DEM-STF-M-6,
+    # DEM-WHP-U-2, DEM-WND-S-1, WAR-SPR-P-1, DTH-SPR-U-2).
+    "buff_rear_hits_after_moving_seconds": CodeBuiltStat(above=0.0),
+    "swap_ground_follows_partner": CodeBuiltStat(exactly=1.0),
+    "gathers_at_aim_within_metres": CodeBuiltStat(above=0.0),
+    "debuff_passes_to_more_enemies": CodeBuiltStat(above=0.0),
+    "buff_gadgets_volley_metres": CodeBuiltStat(above=0.0),
+    "charge_extends_per_kill_metres": CodeBuiltStat(above=0.0),
     # Demonic's fifth delivery batch, 2026-12-19 (DEM-HAM-U-4, DEM-FST-S-5, DEM-WND-M-1, DEM-GS-H-5, DEM-FST-P-3).
     "slam_opens_bowls_in_a_line": CodeBuiltStat(above=0.0),
     "impact_erupts_again_percent": CodeBuiltStat(above=0.0),

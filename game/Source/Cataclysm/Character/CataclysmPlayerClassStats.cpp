@@ -1385,6 +1385,29 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmSkillTemplate::WallHalfRingLengthCm: "Your Shield Wall is 8 meters long and bends around you in a
 		// half circle" (WAR-SHD-S-3).
 		TEXT("wall_bends_into_half_ring_metres"),
+		// For how many seconds after a movement skill ends every hit counts as from behind, while a buff runs, read by
+		// UCataclysmSelfBuffSkill::RearHitsAfterMovingSeconds: "While Slipstream lasts, every hit you land in the 1 second
+		// after a movement skill counts as from behind" (DEM-DAG-P-2).
+		TEXT("buff_rear_hits_after_moving_seconds"),
+		// Whether the ground a trade leaves goes with the creature traded with, read by
+		// UCataclysmMovementSkill::SwapGroundFollowsPartner: "Vesselstep's burning ground follows the creature you traded
+		// with for its 4 seconds" (DEM-STF-M-6).
+		TEXT("swap_ground_follows_partner"),
+		// How far away, in metres, a strike may gather what it catches at the aimed point, read by
+		// UCataclysmSkillTemplate::GathersAtAimWithinCm: "The Gathering gathers the heap at the aimed point up to 12
+		// meters away instead of at your feet" (DEM-WHP-U-2).
+		TEXT("gathers_at_aim_within_metres"),
+		// How many more enemies a curse passes to while it lasts, read by UCataclysmDebuffSkill::PassesToMoreEnemies at
+		// the use: "Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy within 4 meters, up to
+		// 3" (DEM-WND-S-1).
+		TEXT("debuff_passes_to_more_enemies"),
+		// Within how many metres of the caster a buff's cast has the caster's gadgets fire a volley, read by
+		// UCataclysmSelfBuffSkill::GadgetsVolleyCm: "Your Phalanx Stance makes every gadget within 10 meters fire at every
+		// enemy in its range at once" (WAR-SPR-P-1).
+		TEXT("buff_gadgets_volley_metres"),
+		// How many metres each enemy a walked charge kills adds to it, read by UCataclysmMovementSkill::ExtendsPerKillCm:
+		// "Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters" (DTH-SPR-U-2).
+		TEXT("charge_extends_per_kill_metres"),
 		// Whether a leap throws the weapon to where it would have landed instead
 		// of moving the player, read by
 		// UCataclysmMovementSkill::ThrowsTheWeapon with the skill's tags.

@@ -1879,6 +1879,26 @@ INVENTORY = {
         "enchantment, WAR-SHD-S-3, 2026-12-19), asked with the skill's tags "
         "as the wall is raised; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffRearHitsAfterMovingSecondsStat), SkillTags, 0.0f'):
+        "for how long after a movement skill a hit counts as from behind "
+        "while a buff runs (Slipstream's skill enchantment, DEM-DAG-P-2, "
+        "2026-12-21), asked with the buff's tags; the hit is another skill's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(BuffGadgetsVolleyMetresStat), SkillTags, 0.0f'):
+        "how near a gadget must stand to fire a volley at a buff's cast "
+        "(Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21), "
+        "asked with the buff's tags at the press; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(DebuffPassesToMoreEnemiesStat), SkillTags, 0.0f'):
+        "how many more enemies a curse passes to (Whisper of Madness's skill "
+        "enchantment, DEM-WND-S-1, 2026-12-21), asked with the skill's tags "
+        "as the curse is laid; a curse deals no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(GathersAtAimWithinMetresStat), SkillTags, 0.0f'):
+        "how far away a strike may gather what it catches (The Gathering's "
+        "skill enchantment, DEM-WHP-U-2, 2026-12-21), asked with the skill's "
+        "tags after the blow has landed, for where the target is put",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(GroundForwardLineMetresStat), SkillTags, 0.0f'):
         "how long a strike's burning ground runs forward as a line (Molten "
         "Cleave's skill enchantment, DEM-GAX-H-1, 2026-12-18), asked with the "

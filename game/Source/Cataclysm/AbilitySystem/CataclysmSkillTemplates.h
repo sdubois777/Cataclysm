@@ -3447,6 +3447,43 @@ public:
 	bool IsHelpingAtTheCast(const AActor* Ally) const;
 
 	/**
+	 * `buff_rear_hits_after_moving_seconds`: "While Slipstream lasts, every hit you land in the 1 second after a movement
+	 * skill counts as from behind" (Slipstream's skill enchantment, DEM-DAG-P-2, 2026-12-21). Seconds, asked with the
+	 * buff's tags. While a buff whose rows give it runs, and no more than these seconds after the character's last
+	 * Movement skill ended (`UCataclysmAbilitySystemComponent::SecondsSinceMovementSkillEnded`), every hit it lands
+	 * counts as from behind wherever it stands: for the buff's own refund, for a skill's more damage from behind and for
+	 * every condition that asks it. Asked by `UCataclysmSkillEffects::IsBehind`. A hit landed DURING the move is judged by
+	 * where the character stands, since the sentence says "after". No gameplay attribute.
+	 */
+	static const TCHAR* BuffRearHitsAfterMovingSecondsStat;
+
+	/** What `BuffRearHitsAfterMovingSecondsStat` comes to for this buff, in seconds: nought with no row. */
+	float RearHitsAfterMovingSeconds() const;
+
+	/** Whether a buff running on `Attacker` counts a hit it lands now as from behind. See the stat above. */
+	static bool StrikesFromBehindAfterMoving(const AActor* Attacker);
+
+	/**
+	 * `buff_gadgets_volley_metres`: "Your Phalanx Stance makes every gadget within 10 meters fire at every enemy in its
+	 * range at once" (Phalanx Stance's skill enchantment, WAR-SPR-P-1, 2026-12-21). Flat metres, asked with the buff's
+	 * tags. At the cast, after the buff's figures are laid on them, each of the caster's own gadgets within the metres
+	 * strikes every enemy within its reach once (`ACataclysmMinion::FireVolley`, which a Machinist's timed volley already
+	 * calls). A gadget that cannot act fires nothing. It starts no clock and moves none: a gadget goes on with its own
+	 * attacks and its own timed volley as before. No gameplay attribute.
+	 */
+	static const TCHAR* BuffGadgetsVolleyMetresStat;
+
+	/** What `BuffGadgetsVolleyMetresStat` comes to for this buff, in centimetres: nought with no row. */
+	float GadgetsVolleyCm() const;
+
+	/** How many gadgets this activation had fire a volley, and how many blows those volleys struck. Read by tests. */
+	int32 GadgetsFiredAtCast = 0;
+	int32 GadgetVolleyBlows = 0;
+
+	/** Have the caster's gadgets near fire their volley, for `BuffGadgetsVolleyMetresStat`. */
+	void FireTheGadgetsVolley();
+
+	/**
 	 * `buff_planted_as_banner_metres`: "Your War Shout plants your greatsword's banner where you shout for its 10 seconds:
 	 * you and your allies (minions) within 6 meters of the banner get the full bonus, and nobody gets it anywhere else"
 	 * (War Shout's skill enchantment, WAR-GS-P-2, approved by the coordinating session 2026-12-19). Flat, in metres, asked
@@ -4116,6 +4153,37 @@ public:
 	/** Where the walk was when it rebounded, and the way it then ran. Read by tests. */
 	FVector ReboundedAt = FVector::ZeroVector;
 	FVector ReboundedAlong = FVector::ZeroVector;
+
+	/**
+	 * `charge_extends_per_kill_metres`: "Each enemy your Pale Rider kills adds 2 meters to the charge, up to 28 meters"
+	 * (Pale Rider's skill enchantment, DTH-SPR-U-2, 2026-12-21). Flat metres, asked with the skill's tags. ONLY A WALKED
+	 * CHARGE (`Mode=Charge` with a `Duration`). Each enemy a step of the walk strikes and kills makes the walk these
+	 * metres longer, on along the way it runs and at the same speed, so it lasts longer too. `MostExtendedChargeCm` is
+	 * the most the whole charge comes to, its own range included. A walk that has rebounded or is drifting back is not
+	 * lengthened. No gameplay attribute.
+	 */
+	static const TCHAR* ChargeExtendsPerKillMetresStat;
+
+	/** The centimetres a row's `ChargeExtendsPerKillMetresStat` adds a kill: 0 without one, or not a walked charge. */
+	float ExtendsPerKillCm() const;
+
+	/** The most a charge lengthened by its kills runs in all, from the sentence: "up to 28 meters". */
+	static constexpr float MostExtendedChargeCm = 2800.0f;
+
+	/** How far this use's kills have lengthened its walk so far. Read by tests. */
+	float ExtendedCm = 0.0f;
+
+	/**
+	 * `swap_ground_follows_partner`, a flag: "Vesselstep's burning ground follows the creature you traded with for its 4
+	 * seconds" (Vesselstep's skill enchantment, DEM-STF-M-6, 2026-12-21). Asked with the skill's tags. Above nought, the
+	 * ground a trade leaves where the caster stood, which is where the creature now stands, follows that creature
+	 * (`ACataclysmGroundZone::FollowTheCreature`) for the seconds it lasts. The ground at the caster's own arrival stays,
+	 * as it always did. No gameplay attribute.
+	 */
+	static const TCHAR* SwapGroundFollowsPartnerStat;
+
+	/** Whether a row makes this trade's ground follow the creature: false without one, or for any other movement. */
+	bool SwapGroundFollowsPartner() const;
 
 	/**
 	 * `movement_returns_within_seconds`: "Within 6 seconds you may cast Open Grave again to leap back to where you
@@ -5404,6 +5472,15 @@ private:
 	 * and nothing changed, when there is no rebound to give.
 	 */
 	bool BeginRebound(const FVector& Here, const FVector& WallNormal);
+
+	/** Lengthen the walk for each of `Struck` this step's blow killed, for `ChargeExtendsPerKillMetresStat`. */
+	void LengthenTheWalkForKills(const TArray<AActor*>& Struck);
+
+	/**
+	 * Replace the force carrying the walk by one along `Advance`, for `Seconds` from now, and end the walk then. What a
+	 * rebound, a drift back and a lengthened walk share.
+	 */
+	void CarryTheWalkOnFor(float Seconds);
 
 	/**
 	 * The lasting charge running on this character, or null.
@@ -6880,6 +6957,28 @@ public:
 	/** The centimetres a row's `DebuffSignedOnWithinMetresStat` reaches round the first enemy, scaled: 0 without one. */
 	float SignedOnWithinCm() const;
 
+	/**
+	 * `debuff_passes_to_more_enemies`: "Madness spreads: every 2 seconds it passes from a mad enemy to one more enemy
+	 * within 4 meters, up to 3" (Whisper of Madness's skill enchantment, DEM-WND-S-1, 2026-12-21). How many more enemies,
+	 * asked with the skill's tags at the use. Every `PassesOnEverySeconds` after the curse lands, one enemy still
+	 * carrying it from this use passes it to the nearest living enemy within `PassesOnWithinCm` that this use has not
+	 * already taken; the one cursed last is asked first. The new enemy carries it as if the skill had been cast on it: the
+	 * whole time, doubled if it is already burning. The one it came from keeps it. A beat that finds nobody near passes
+	 * nothing and the next tries again. It ends when it has passed that many times, or nobody this use cursed still
+	 * carries the curse. Each use passes on for itself. No gameplay attribute.
+	 */
+	static const TCHAR* DebuffPassesToMoreEnemiesStat;
+
+	/** How many more enemies a row's `DebuffPassesToMoreEnemiesStat` passes the curse to: 0 without one. */
+	int32 PassesToMoreEnemies() const;
+
+	/** The sentence's "every 2 seconds" and "within 4 meters". */
+	static constexpr float PassesOnEverySeconds = 2.0f;
+	static constexpr float PassesOnWithinCm = 400.0f;
+
+	/** Who the last use's curse was passed to, in order. Read by tests. */
+	TArray<TWeakObjectPtr<AActor>> PassedOnTo;
+
 	/** The tethers the last use bound, one per tie. Read by tests. */
 	TArray<TWeakObjectPtr<class ACataclysmTether>> TiesBoundLastUse;
 
@@ -6915,4 +7014,22 @@ public:
 	 * were moved. Public for tests.
 	 */
 	int32 BringCommandedTo(const AActor* Marked);
+
+protected:
+	/** One use's curse passing on: who it has taken, in order, and how many more it may take. */
+	struct FPassingOn
+	{
+		TArray<TWeakObjectPtr<AActor>> Taken;
+		int32 Left = 0;
+		FTimerHandle Timer;
+	};
+
+	/** Start the curse laid on `Marked` passing on, for `DebuffPassesToMoreEnemiesStat`. Nothing with no row. */
+	void BeginPassingOn(const TArray<AActor*>& Marked);
+
+	/** One beat of it. False when it is over. */
+	bool PassItOnOnce(FPassingOn& Passing);
+
+	/** How long the curse lasts on `Target`, as a share of its stated time: 2 on an enemy already burning. */
+	static float CurseScaleOn(const AActor* Target);
 };

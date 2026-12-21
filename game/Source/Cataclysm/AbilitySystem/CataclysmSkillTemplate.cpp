@@ -4364,8 +4364,11 @@ float UCataclysmSkillTemplate::HitEveryTarget(const TArray<AActor*>& Targets, fl
 		// depending on which way each creature happened to turn.
 		//
 		// MEASURED FROM WHERE THE USE IS CAST, ruled 2026-10-14: a gadget's copy strikes from the gadget's place.
+		// `IsBehind` ALSO ANSWERS YES FOR A STRIKER WHOSE BUFF COUNTS ITS HITS AFTER A MOVE AS FROM BEHIND (DEM-DAG-P-2);
+		// a use cast from another place asks that beside the place.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Target)
+										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Target));
 
 		// AND A ROW MAY ASK FOR MORE DAMAGE WHEN IT IS. The Dagger's Emberpierce:
@@ -4702,6 +4705,7 @@ float UCataclysmSkillTemplate::ShareTheBlowWithAllies(const TArray<AActor*>& All
 		// what the blow is worth where the ally stands, and not a rider.
 		const bool bFromBehind = Params.bRearHits
 			|| (bFreeRepeatHasOrigin ? UCataclysmSkillEffects::IsBehindFrom(FreeRepeatOrigin, Ally)
+										   || UCataclysmSelfBuffSkill::StrikesFromBehindAfterMoving(Self)
 									 : UCataclysmSkillEffects::IsBehind(Self, Ally));
 		const float PercentThisBlow =
 			bFromBehind && Params.MoreDamageFromBehind > 0.0f
@@ -4907,10 +4911,17 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// (`CataclysmDisplace`) and leave the pull shorter. THROUGH `ApplyPullFrom`, so crowd control resistance, the
 	// health ceiling, displacement immunity and the share all apply as they do to every pull.
 	// AND NOTHING MOVES AT ALL WHILE `bDisplacesNothing` IS SET: Hive Mind's copies of an aura (2026-12-20).
-	const float RowPullCm = bDisplacesNothing ? 0.0f : PullTowardAimCm();
-	const bool bRowPulls = RowPullCm > 0.0f;
+	// AND A ROW THAT GATHERS AT THE AIM COMES BEFORE THAT ONE, all the way to the point (DEM-WHP-U-2, 2026-12-21). A
+	// distance of nought is the whole way (`ApplyPullFrom`).
+	const float GatherCm = bDisplacesNothing ? 0.0f : GathersAtAimWithinCm();
+	const float RowPullCm = bDisplacesNothing || GatherCm > 0.0f ? 0.0f : PullTowardAimCm();
+	const bool bRowPulls = RowPullCm > 0.0f || GatherCm > 0.0f;
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
-	if (bRowPulls)
+	if (GatherCm > 0.0f)
+	{
+		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, AimedPointWithin(GatherCm), /*DistanceCm=*/0.0f);
+	}
+	else if (bRowPulls)
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
 	}
@@ -5841,6 +5852,20 @@ float UCataclysmSkillTemplate::PullTowardAimCm() const
 		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
 		: nullptr;
 	const float Metres = Mine ? Mine->StatForSkill(FName(PullTowardAimMetresStat), SkillTags, 0.0f) : 0.0f;
+	return FMath::Max(0.0f, Metres) * 100.0f;
+}
+
+const TCHAR* UCataclysmSkillTemplate::GathersAtAimWithinMetresStat = TEXT("gathers_at_aim_within_metres");
+
+float UCataclysmSkillTemplate::GathersAtAimWithinCm() const
+{
+	// ASKED WITH THE SKILL'S TAGS, as `PullTowardAimCm` asks its stat, so a row scoped to The Gathering's tags reaches
+	// that skill alone. NEVER BELOW NOUGHT.
+	const FGameplayAbilityActorInfo* Info = GetCurrentActorInfo();
+	const UCataclysmAbilitySystemComponent* Mine = Info
+		? Cast<UCataclysmAbilitySystemComponent>(Info->AbilitySystemComponent.Get())
+		: nullptr;
+	const float Metres = Mine ? Mine->StatForSkill(FName(GathersAtAimWithinMetresStat), SkillTags, 0.0f) : 0.0f;
 	return FMath::Max(0.0f, Metres) * 100.0f;
 }
 
