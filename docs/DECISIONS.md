@@ -48,7 +48,8 @@ at 16, and 39.9 against 40 with no grant); Tolling Count with two thresholds hel
 after two) and with one; Tolling Count striking nothing beyond 10 metres and the nearer of two enemies; Last Breath at
 3% healing 15 at 500 of 1000 health and nothing at full; and each node's real rows, which pass only once these rows
 are in the tables. `tools/tests/test_passive_effects_match_the_node_text.py` counts 1194 rows and lists Generous Count
-among the nodes whose "less" the engine multiplies.
+among the nodes whose "less" the engine multiplies; `tools/tests/test_class_passive_trees.py` counts its "10% less" as
+one more magnitude and one more non-keystone node relying on the widened rule.
 
 ---
 

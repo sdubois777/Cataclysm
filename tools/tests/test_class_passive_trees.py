@@ -299,10 +299,14 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # point" became "+1% more damage per point", a magnitude, so both counts rise by one.
 # 105 SINCE THE OWNER'S EDIT OF THE SHADOW TREE (2026-12-20), slice S1: Arterial lost ", so more of it lands before a
 # quick kill", which held the word and was no magnitude, so only this count falls.
-STRINGS_CONTAINING_THE_WORD = 105
+# 106 SINCE THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): Generous Count's "Each Fervour threshold is reached 1 Fervour
+# sooner per point" became "You require 10% less Fervour per point to reach each of your Fervour related thresholds", a
+# magnitude, so both counts rise by one.
+STRINGS_CONTAINING_THE_WORD = 106
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 52
+# 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 53
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -382,7 +386,10 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 22 SINCE 2026-11-27: Flurry and Spiteful, as above.
 # 23 SINCE 2026-12-19: the Soul Collector's Claimed, "+1% more damage per point for 4 seconds after you kill an enemy",
 # by the owner's edit of the tree. It is a separate multiplier because the owner's sentence says "more".
-NODES_RELYING_ON_THE_WIDENED_RULE = 23
+# 24 SINCE 2026-12-20: the Soul Collector's Generous Count, "You require 10% less Fervour per point to reach each of
+# your Fervour related thresholds", by the owner's edit of the tree (slice 4). Its "less" multiplies each threshold's
+# figure, by 1 less the share (`FervourThresholdsReachedFor`).
+NODES_RELYING_ON_THE_WIDENED_RULE = 24
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
