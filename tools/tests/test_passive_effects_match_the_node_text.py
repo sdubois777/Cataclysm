@@ -3332,11 +3332,11 @@ VALUE_FORMS = {
     # distance, written with its unit. Overreach, issue #1515.
     "melee_reach_metres": "{value:g} metres",
 
-    # "no more than once every 10 seconds" and "once every 5 seconds": the
-    # interval between replacements, in seconds. Press-Ganged and Rekindled,
-    # issue #1515. The singular matches the plural, as the entry above does.
-    "minion_death_replaced_every_seconds": "{value:g} second",
-    "minion_explosion_replaced_every_seconds": "{value:g} second",
+    # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
+    # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
+    # and Rekindled's replacement intervals stood here until that edit removed
+    # them.
+    "minion_reserve_added": "{value:g} more fervour",
 
     # A PLAIN COUNT OF FERVOUR, which is the last form issue #990 named and had
     # no entry for. Low Life reads "you gain 10 Fervour per second", so the

@@ -719,6 +719,16 @@ public:
 	static const TCHAR* MinionReservePercentLessStat;
 
 	/**
+	 * The Fervour ADDED to what one follower reserves, after every reduction, the floor and the "more" rows: Hive
+	 * Mind's "All of your minions reserve 10 more fervour than they normally would", the owner's Ritualist tree edit of
+	 * 2026-12-20, ruled that day to be exactly that many more whatever lowered the reserve before it. Read by
+	 * `ReserveFor` with the kind's tags, and only for a follower that reserves something: one that reserves nothing
+	 * stays at nothing, for `ReserveFor`'s reason. No gameplay attribute and no base: it is listed in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute`.
+	 */
+	static const TCHAR* MinionReserveAddedStat;
+
+	/**
 	 * The stat holding the share of a reserve held that counts as Fervour spent,
 	 * in per cent: Bound Offering, 15 a point. The Death trees' slice C3b. Read by
 	 * `HoldReserve` with the making skill's tags. No gameplay attribute and no

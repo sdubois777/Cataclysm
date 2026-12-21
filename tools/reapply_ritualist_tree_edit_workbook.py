@@ -58,6 +58,12 @@ CHANGES: tuple[base.Change, ...] = (
                  R("class_resource", "flat", FOR_THE_HORDE_FERVOUR_PER_SHIELD, scale="energy_shield_before_removal",
                    step=1, option=3)),
                 label="For the Horde"),
+    # PRESS-GANGED BECOMES HIVE MIND. Press-Ganged replaced a minion where it died, no more than once every 10 seconds;
+    # Hive Mind's minions reserve 10 more Fervour, added after every reduction as ruled on 2026-12-20.
+    base.node(T + "keystone_a_kB",
+              (R("minion_death_replaced_every_seconds", "flat", 10),),
+              (R("minion_reserve_added", "flat", 10),),
+              label="Hive Mind"),
 )
 
 

@@ -298,12 +298,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// function and added to the metres. The reach enchantment's stat since
 		// issue #2883 (D8), so its roll is a whole number.
 		TEXT("melee_reach_centimetres"),
-		// The seconds between replacements, read by
-		// UCataclysmSummonSkill::ReplaceLost after a commanded death: above zero
-		// means the keystone is held. Press-Ganged replaces a minion or thrall
-		// that died, Rekindled one that exploded. Issue #1515.
-		TEXT("minion_death_replaced_every_seconds"),
-		TEXT("minion_explosion_replaced_every_seconds"),
 		// Shared Ruin's two figures, read by ACataclysmMinion::DeathBlast off
 		// the commander when a minion or thrall dies: the share of that
 		// creature's maximum health dealt, and the radius in metres. Issue #1515.
@@ -1857,6 +1851,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// kind's tags by UCataclysmCommand::ReserveFor. No gameplay attribute and no
 		// base: a negative figure would be floored at nought in the combat set.
 		TEXT("minion_reserve_percent_less"),
+		// AND THE FERVOUR ADDED AFTER IT, Hive Mind's "reserve 10 more fervour than they normally would" (the owner's
+		// Ritualist tree edit of 2026-12-20), read by UCataclysmCommand::ReserveFor after every reduction.
+		TEXT("minion_reserve_added"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
 		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a

@@ -58,12 +58,20 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      '"name": "For the Horde",\n'
      '            "description": "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum '
      'Energy Shield you would otherwise have."'),
+    # PRESS-GANGED BECOMES HIVE MIND, in the owner's own sentence.
+    ('"name": "Press-Ganged",\n'
+     '        "description": "When one of your minions dies, a new minion is summoned where it died at no cost, no more '
+     'than once every 10 seconds."',
+     '"name": "Hive Mind",\n'
+     '        "description": "All of your minions reserve 10 more fervour than they normally would, but each one '
+     'replicates your auras."'),
 )
 
 #: The `Node Name` each node's rows carried before the edit, for putting the workbook back.
 LABELS_BEFORE: dict[tuple[str, int], str] = {
     (rows.T + "keystone_b_kA", 0): "The Swarm",
     (rows.T + "capstone_50", 3): "Cast from Ward",
+    (rows.T + "keystone_a_kB", 0): "Press-Ganged",
 }
 
 

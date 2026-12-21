@@ -52,11 +52,8 @@
 // For which flicker counts the deaths during it. Issue #2885, N10.
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmCommand.h"
-// For Summon Imp's kind, made for a commander that holds no summon skill: a Wand
-// Ritualist's Press-Ganged replacement and The Swarm's minion at a kill. The
-// demonic tree rework of 2026-11-24.
+// For the remains a raise stands on and takes its reserve from.
 #include "AbilitySystem/CataclysmRemains.h"
-#include "AbilitySystem/CataclysmRisenImps.h"
 // For whether a kill's victim was an enemy of the commander's. The same rework.
 #include "AbilitySystem/CataclysmTeams.h"
 // For what a rack's spawn-less throw resolved to, and the Fervour it earns.
@@ -13467,10 +13464,6 @@ int32 UCataclysmSummonSkill::LivingMinionCount()
 	return Minions.Num();
 }
 
-const TCHAR* UCataclysmSummonSkill::ReplacedOnDeathStat =
-	TEXT("minion_death_replaced_every_seconds");
-const TCHAR* UCataclysmSummonSkill::ReplacedOnExplosionStat =
-	TEXT("minion_explosion_replaced_every_seconds");
 const TCHAR* UCataclysmSummonSkill::ResummonedAfterSecondsStat =
 	TEXT("minion_resummoned_after_seconds");
 
@@ -13791,65 +13784,6 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	}
 	StruckAsItRose = Struck.Num();
 	return StruckAsItRose;
-}
-
-ACataclysmMinion* UCataclysmSummonSkill::ReplaceLost(AActor* Commander,
-													 AActor* Lost,
-													 const FVector& Where,
-													 bool bExploded)
-{
-	UCataclysmAbilitySystemComponent* Theirs =
-		Cast<UCataclysmAbilitySystemComponent>(
-			UCataclysmTargeting::AbilitySystemOf(Commander));
-	if (!Theirs)
-	{
-		return nullptr;
-	}
-
-	// WHICH SUMMON SKILL'S KIND. The one that made the lost minion; failing
-	// that -- a thrall, a risen imp, or a skill since taken away -- the first the
-	// commander holds that summons anything.
-	UCataclysmSummonSkill* Skill = nullptr;
-	if (const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Lost))
-	{
-		Skill = Minion->SummonedBy.Get();
-	}
-	if (!Skill)
-	{
-		Skill = FirstHeldSummonSkill(Commander);
-	}
-
-	// AND WITH NO SUMMON SKILL HELD AT ALL, SUMMON IMP'S KIND, read from its row as a risen imp is. The demonic tree
-	// rework of 2026-11-24 and the owner's answer that day: "Press-Ganged, Rekindled and the new The Swarm work for a
-	// Wand Ritualist (Dominion stays Staff-only)". A Wand holds no summon skill, so its only minions are risen imps
-	// and this used to replace none of them. It reserves what a risen imp reserves, and is refused when the pool has
-	// no room, as every replacement is.
-
-	// PRESS-GANGED FIRST, THEN REKINDLED FOR AN EXPLOSION, AND ONE AT MOST.
-	const auto Try = [&](bool bForExplosion) -> ACataclysmMinion*
-	{
-		const float Every = Theirs->StatForSkill(
-			FName(bForExplosion ? ReplacedOnExplosionStat : ReplacedOnDeathStat),
-			FGameplayTagContainer(), 0.0f);
-		if (Every <= 0.0f || !Theirs->MayReplaceMinion(bForExplosion))
-		{
-			return nullptr;
-		}
-		ACataclysmMinion* Made = Skill
-			? Skill->SummonReplacementAt(Where)
-			: UCataclysmRisenImps::SummonImpKindFor(Commander, Where, /*bRisen=*/false);
-		if (Made)
-		{
-			Theirs->NoteMinionReplaced(bForExplosion, Every);
-		}
-		return Made;
-	};
-
-	if (ACataclysmMinion* Made = Try(/*bForExplosion=*/false))
-	{
-		return Made;
-	}
-	return bExploded ? Try(/*bForExplosion=*/true) : nullptr;
 }
 
 UCataclysmSummonSkill* UCataclysmSummonSkill::FirstHeldSummonSkill(AActor* Commander)

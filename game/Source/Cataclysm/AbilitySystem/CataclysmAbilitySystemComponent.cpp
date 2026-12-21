@@ -3309,35 +3309,6 @@ bool UCataclysmAbilitySystemComponent::OutOfContactFor(float Seconds) const
 	return World->GetTimeSeconds() - EnemyLastInReachSeconds >= Seconds;
 }
 
-bool UCataclysmAbilitySystemComponent::MayReplaceMinion(bool bForExplosion) const
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	const float NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	return NextAllowed < 0.0f || World->GetTimeSeconds() >= NextAllowed;
-}
-
-void UCataclysmAbilitySystemComponent::NoteMinionReplaced(bool bForExplosion,
-														   float IntervalSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || IntervalSeconds <= 0.0f)
-	{
-		return;
-	}
-
-	float& NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	NextAllowed = World->GetTimeSeconds() + IntervalSeconds;
-}
-
 bool UCataclysmAbilitySystemComponent::MayRenewMinionLifetime() const
 {
 	const UWorld* World = GetWorld();
@@ -4343,8 +4314,6 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LowHealthReliefNextAllowedSeconds = -1.0f;
 	NovaNextAllowedSeconds = -1.0f;
 	AuraNextAllowedSeconds = -1.0f;
-	MinionDeathReplacementNextAllowedSeconds = -1.0f;
-	MinionExplosionReplacementNextAllowedSeconds = -1.0f;
 	LethalHitSurvivalNextAllowedSeconds = -1.0f;
 	DamageImmuneUntilSeconds = -1.0f;
 	// AND THE WINDOWS AGAINST ONE DAMAGE TYPE, as the no-damage window above. Ruled 2026-10-12.

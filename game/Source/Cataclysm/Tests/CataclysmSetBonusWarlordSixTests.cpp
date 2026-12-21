@@ -854,10 +854,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarlordSixNotReplacedTest,
 /**
  * Q3: the Warhound is never replaced or re-summoned, as the Tyrant's Minion is not.
  *
- * THE CONTROL IS READ FIRST, A HUNDRED METRES AWAY: a summoner holding a Summon Imp skill and Press-Ganged
- * (`minion_death_replaced_every_seconds`) loses an imp no skill made, and `ReplaceLost` replaces it with one of the
- * skill's imps. That is what would happen to a Warhound, which no skill makes either. Then a Warhound beside the same
- * skill and Press-Ganged is killed: no Warhound stands and the skill holds no replacement.
+ * NOT RE-SUMMONED, SINCE THE OWNER'S RITUALIST TREE EDIT OF 2026-12-20, which removed Press-Ganged and with it the
+ * only way a lost minion was replaced at once (`ReplaceLost`). Until then this test's control was a Press-Ganged
+ * summoner. What is left that could bring a lost minion back is the wait to summon it again
+ * (`minion_resummoned_after_seconds`), so the control is now that: A HUNDRED METRES AWAY, a summoner holding a Summon
+ * Imp skill and the wait loses an imp the skill made, and a wait begins. Then a Warhound beside the same skill and the
+ * same wait is killed: no Warhound stands, the skill holds no replacement, and no wait begins.
  */
 bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 {
@@ -870,7 +872,7 @@ bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	// SUMMON IMP'S OWN FIGURES, as Tyrant's Chains' test grants them for Press-Ganged.
+	// SUMMON IMP'S OWN FIGURES, as Tyrant's Chains' test grants them.
 	const auto GrantSummon = [](FWarhoundBody& Who) -> UCataclysmSummonSkill*
 	{
 		const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
@@ -888,13 +890,14 @@ bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 
 	FWarhoundBody Control(World, FVector(0, 100 * M, 0));
 	UCataclysmSummonSkill* ControlSkill = GrantSummon(Control);
-	Control.AbilitySystem->SetStatInputs(WarhoundFlats({{FName(UCataclysmSummonSkill::ReplacedOnDeathStat), 10.0f}}));
+	Control.AbilitySystem->SetStatInputs(
+		WarhoundFlats({{FName(UCataclysmSummonSkill::ResummonedAfterSecondsStat), 3.0f}}));
 
 	FWarhoundBody Summoner(World, FVector::ZeroVector);
 	UCataclysmSummonSkill* Skill = GrantSummon(Summoner);
 	Summoner.AbilitySystem->SetStatInputs(WarhoundFlats({
 		{FName(ACataclysmMinion::WarhoundSecondsStat), WarhoundSeconds},
-		{FName(UCataclysmSummonSkill::ReplacedOnDeathStat), 10.0f}}));
+		{FName(UCataclysmSummonSkill::ResummonedAfterSecondsStat), 3.0f}}));
 
 	if (!TestNotNull(TEXT("set-up: the control's summon skill"), ControlSkill)
 		|| !TestNotNull(TEXT("set-up: a summon skill"), Skill))
@@ -902,11 +905,15 @@ bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 		return false;
 	}
 
-	ACataclysmMinion* Unmade = ImpOf(Control.Actor, FVector(3 * M, 100 * M, 0));
+	ACataclysmMinion* Made = ControlSkill->SummonOne();
+	if (Made)
+	{
+		Made->SetActorLocation(FVector(3 * M, 100 * M, 0));
+	}
 	ACataclysmMinion* Warhound = ACataclysmMinion::SummonWarhound(Summoner.Actor);
 	ON_SCOPE_EXIT
 	{
-		TArray<ACataclysmMinion*> Left = {Unmade, Warhound};
+		TArray<ACataclysmMinion*> Left = {Made, Warhound};
 		for (UCataclysmSummonSkill* Each : {ControlSkill, Skill})
 		{
 			for (const TObjectPtr<ACataclysmMinion>& Made : Each->Minions)
@@ -916,14 +923,14 @@ bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 		}
 		Clear(Left);
 	};
-	if (!TestNotNull(TEXT("set-up: the control's imp"), Unmade))
+	if (!TestNotNull(TEXT("set-up: the control's imp, made by its skill"), Made))
 	{
 		return false;
 	}
 
-	Kill(Unmade);
-	TestEqual(TEXT("control: Press-Ganged replaces a dying imp that no skill made with one of the skill's"),
-			  ControlSkill->LivingMinionCount(), 1);
+	Kill(Made);
+	TestEqual(TEXT("control: an imp the skill made dies, and the wait to summon it again begins"),
+			  Control.AbilitySystem->PendingResummons.Num(), 1);
 
 	if (!TestNotNull(TEXT("set-up: a Warhound"), Warhound)
 		|| !TestEqual(TEXT("set-up: the skill holds no imp"), Skill->LivingMinionCount(), 0))
@@ -932,7 +939,8 @@ bool FCataclysmWarlordSixNotReplacedTest::RunTest(const FString&)
 	}
 	Kill(Warhound);
 	TestEqual(TEXT("the Warhound's death leaves no Warhound standing"), WarhoundsStanding(Summoner.Actor), 0);
-	TestEqual(TEXT("and Press-Ganged does not replace it"), Skill->LivingMinionCount(), 0);
+	TestEqual(TEXT("and it is not replaced"), Skill->LivingMinionCount(), 0);
+	TestEqual(TEXT("nor is it summoned again: no wait begins"), Summoner.AbilitySystem->PendingResummons.Num(), 0);
 	return true;
 }
 

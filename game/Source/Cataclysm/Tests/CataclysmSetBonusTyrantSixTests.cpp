@@ -351,14 +351,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmTyrantSixOwnDeathTest,
 /**
  * Ruling #3 and Q4: the Tyrant's Minion's own death explodes, summons none, and is not replaced.
  *
- * THE CONTROL IS READ FIRST, A HUNDRED METRES AWAY: a summoner holding a Summon Imp skill and Press-Ganged
- * (`minion_death_replaced_every_seconds`) loses an imp no skill made, and `ReplaceLost` replaces it with one of the
- * skill's imps. That is what would happen to a Tyrant's Minion, which no skill makes either, if its death were handed
- * to the replacement paths.
+ * NOT RE-SUMMONED, SINCE THE OWNER'S RITUALIST TREE EDIT OF 2026-12-20, which removed Press-Ganged and with it the
+ * only way a lost minion was replaced at once (`ReplaceLost`). Until then this test's control was a Press-Ganged
+ * summoner. What is left that could bring a lost minion back is the wait to summon it again
+ * (`minion_resummoned_after_seconds`), so the control is now that: A HUNDRED METRES AWAY, a summoner holding a Summon
+ * Imp skill and the wait loses an imp the skill made, and a wait begins.
  *
- * THEN THE BONUS, beside the same skill and Press-Ganged: a Tyrant's Minion summoned 3 m from a target is killed. The
- * target loses half the Tyrant's Minion's maximum health, no Tyrant's Minion stands afterwards, and the skill holds no
- * replacement.
+ * THEN THE BONUS, beside the same skill and the same wait: a Tyrant's Minion summoned 3 m from a target is killed. The
+ * target loses half the Tyrant's Minion's maximum health, no Tyrant's Minion stands afterwards, and no wait begins.
  */
 bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 {
@@ -371,7 +371,7 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	// SUMMON IMP'S OWN FIGURES, as `CataclysmCommandTests.cpp` grants them for Press-Ganged.
+	// SUMMON IMP'S OWN FIGURES, as `CataclysmCommandTests.cpp` grants them.
 	const auto GrantSummon = [](FScopedBody& Who) -> UCataclysmSummonSkill*
 	{
 		const FGameplayAbilitySpecHandle Handle = Who.AbilitySystem->GiveAbilityInSlot(
@@ -389,7 +389,7 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 
 	FScopedBody Control(World, FVector(0, 100 * M, 0));
 	UCataclysmSummonSkill* ControlSkill = GrantSummon(Control);
-	GiveFlats(Control, {{FName(UCataclysmSummonSkill::ReplacedOnDeathStat), 10.0f}});
+	GiveFlats(Control, {{FName(UCataclysmSummonSkill::ResummonedAfterSecondsStat), 3.0f}});
 
 	FScopedBody Summoner(World, FVector::ZeroVector);
 	UCataclysmSummonSkill* Skill = GrantSummon(Summoner);
@@ -398,7 +398,7 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 		{FName(ACataclysmMinion::DeathBlastRadiusMetresStat), BlastMetres},
 		{FName(ACataclysmMinion::DeathBlastDealsDeathStat), 1.0f},
 		{FName(ACataclysmMinion::TyrantsMinionSecondsStat), TyrantsSeconds},
-		{FName(UCataclysmSummonSkill::ReplacedOnDeathStat), 10.0f}});
+		{FName(UCataclysmSummonSkill::ResummonedAfterSecondsStat), 3.0f}});
 	FScopedBody Target(World, FVector(30 * M, 0, 0));
 
 	if (!TestNotNull(TEXT("set-up: the control's summon skill"), ControlSkill)
@@ -407,18 +407,18 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 		return false;
 	}
 
-	ACataclysmMinion* Unmade = ImpOf(Control, FVector(3 * M, 100 * M, 0));
-	if (!TestNotNull(TEXT("set-up: the control's imp"), Unmade))
+	ACataclysmMinion* Made = ControlSkill->SummonOne();
+	if (!TestNotNull(TEXT("set-up: the control's imp, made by its skill"), Made))
 	{
 		return false;
 	}
-	// SUMMONED BY THE CALL THE DEATH HOOK MAKES, AND NOT BY A DEATH, so Press-Ganged's one replacement in ten seconds
-	// is unspent when the Tyrant's Minion dies: "not replaced" below cannot be that clock's refusal.
+	Made->SetActorLocation(FVector(3 * M, 100 * M, 0));
+	// SUMMONED BY THE CALL THE DEATH HOOK MAKES, AND NOT BY A DEATH.
 	ACataclysmMinion* Tyrants = ACataclysmMinion::SummonTyrantsMinion(
 		Summoner.Actor, /*bLostWasTyrantsMinion=*/false, FVector(27 * M, 0, 0));
 	ON_SCOPE_EXIT
 	{
-		TArray<ACataclysmMinion*> Left = {Unmade, Tyrants};
+		TArray<ACataclysmMinion*> Left = {Made, Tyrants};
 		for (UCataclysmSummonSkill* Each : {ControlSkill, Skill})
 		{
 			for (const TObjectPtr<ACataclysmMinion>& Made : Each->Minions)
@@ -429,9 +429,9 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 		Clear(Left);
 	};
 
-	Kill(Unmade);
-	TestEqual(TEXT("control: Press-Ganged replaces a dying imp that no skill made with one of the skill's"),
-			  ControlSkill->LivingMinionCount(), 1);
+	Kill(Made);
+	TestEqual(TEXT("control: an imp the skill made dies, and the wait to summon it again begins"),
+			  Control.AbilitySystem->PendingResummons.Num(), 1);
 
 	if (!TestNotNull(TEXT("set-up: a Tyrant's Minion 3 m from the target"), Tyrants)
 		|| !TestEqual(TEXT("set-up: the skill holds no imp"), Skill->LivingMinionCount(), 0))
@@ -449,7 +449,8 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 	TestEqual(TEXT("its own death explodes: a target 3 m away loses half its maximum health, as Death"),
 			  Target.Lost(), Maximum * 0.5f, 0.01f);
 	TestEqual(TEXT("and it summons none"), TyrantsStanding(Summoner.Actor), 0);
-	TestEqual(TEXT("and Press-Ganged does not replace it"), Skill->LivingMinionCount(), 0);
+	TestEqual(TEXT("and it is not replaced"), Skill->LivingMinionCount(), 0);
+	TestEqual(TEXT("nor is it summoned again: no wait begins"), Summoner.AbilitySystem->PendingResummons.Num(), 0);
 	return true;
 }
 

@@ -2391,7 +2391,7 @@ protected:
 	 *
 	 * AN EXPLOSION AND NOT A DEATH: `ACataclysmMinion::Explode`, which deals the minion's own blast with the radius
 	 * its summoning row told it and destroys it, freeing its reserve at once. So nothing a minion's death raises --
-	 * Press-Ganged, Rekindled, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
+	 * a re-summon, Shared Ruin, Fervour for a lost minion -- is raised by a detonation, a judgement of
 	 * slice DS2 recorded in `docs/DECISIONS.md`.
 	 */
 	int32 DetonateOwnMinionsWhere(TFunctionRef<bool(const AActor&)> IsInside);

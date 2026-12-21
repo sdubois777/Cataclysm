@@ -56,6 +56,7 @@ const TCHAR* UCataclysmCommand::MinionReserveReductionStat =
 // AND THE PERCENT LESS A KIND RESERVES, WHICH REPLACED THE CAP BONUSES. Issue #2787: The Swarm, "Your minions reserve
 // 12% reduced Fervour", and four enchantments, one of them negative.
 const TCHAR* UCataclysmCommand::MinionReservePercentLessStat = TEXT("minion_reserve_percent_less");
+const TCHAR* UCataclysmCommand::MinionReserveAddedStat = TEXT("minion_reserve_added");
 
 // AND THE SHARE OF A RESERVE HELD THAT COUNTS AS SPENT: Bound Offering, the Death trees' slice C3b.
 const TCHAR* UCataclysmCommand::ReservedFervourSpentPercentStat = TEXT("reserved_fervour_spent_percent");
@@ -1119,6 +1120,7 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 	// its set, because reading one it does not hold raises an engine ensure.
 	float Reduction = 0.0f;
 	float PercentLess = 0.0f;
+	float Added = 0.0f;
 	const FGameplayAttribute Stat = UCataclysmCombatAttributeSet::GetMinionReserveReductionAttribute();
 	if (const UCataclysmAbilitySystemComponent* Theirs =
 			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander)))
@@ -1131,6 +1133,8 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 		// AND THE PERCENT LESS, issue #2787: every row reaching this kind's tags, added into one figure, a negative
 		// row raising it. No attribute, so the pipeline's figure with nought as the fallback.
 		PercentLess = Theirs->StatForSkill(FName(MinionReservePercentLessStat), Tags, 0.0f);
+		// AND HIVE MIND'S FERVOUR ADDED, the owner's Ritualist tree edit of 2026-12-20. No attribute.
+		Added = Theirs->StatForSkill(FName(MinionReserveAddedStat), Tags, 0.0f);
 	}
 	// CROWNED FIRST, THEN THE PERCENTAGE, and the floor last, a judgement of issue #2787: Crowned's sentence is a
 	// number of points off the figure, the percentage a share of what is reserved. SINCE 2026-11-27 THE SUMMED PERCENT
@@ -1138,8 +1142,10 @@ float UCataclysmCommand::ReserveFor(const AActor* Commander, float Stated,
 	// then a net 100 percent or more less was nothing reserved, which the floor turned into one point.
 	// AND ITS "MORE" ROWS LAST, a separate multiplier as every "more" is: Lone Revenant's "reserve 300% more Fervour",
 	// required to be a permanent minion's (the Death line's finishing slice B, 2026-11-26). One with no such row.
+	// AND HIVE MIND'S ADDITION AFTER ALL OF IT, ruled 2026-12-20: "exactly +10, after reductions", so nothing above
+	// scales it and the floor does not swallow it.
 	return ReservedAfterReductions(Stated, Reduction, PercentLess,
-		UCataclysmNecromancerArmy::ReserveMultiplier(Commander, Tags), SmallestMinionReserve);
+		UCataclysmNecromancerArmy::ReserveMultiplier(Commander, Tags), SmallestMinionReserve) + Added;
 }
 
 float UCataclysmCommand::ReservedAfterReductions(float Stated, float Reduction, float PercentLess, float More,

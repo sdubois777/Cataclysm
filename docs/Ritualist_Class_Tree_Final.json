@@ -594,8 +594,8 @@
       "type": "keystone",
       "data": {
         "kind": "keystone",
-        "name": "Press-Ganged",
-        "description": "When one of your minions dies, a new minion is summoned where it died at no cost, no more than once every 10 seconds.",
+        "name": "Hive Mind",
+        "description": "All of your minions reserve 10 more fervour than they normally would, but each one replicates your auras.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

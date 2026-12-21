@@ -112,9 +112,9 @@ public:
 	 * commander is gone.
 	 *
 	 * WHAT EVERY RITUALIST RULE THAT MAKES A MINION WITH NO SUMMON SKILL IN HAND USES, the demonic tree rework of
-	 * 2026-11-24 and the owner's answer that day: "Press-Ganged, Rekindled and the new The Swarm work for a Wand
-	 * Ritualist (Dominion stays Staff-only)". A risen imp (`RiseOnDeath`), Press-Ganged's replacement and The Swarm's
-	 * kill when no summon skill is held (`UCataclysmSummonSkill::ReplaceLost`, `SummonAtAKillFor`).
+	 * 2026-11-24 and the owner's answer that day that the Ritualist's minion keystones work for a Wand Ritualist. A
+	 * risen imp (`RiseOnDeath`). Press-Ganged's replacement and The Swarm's kill used it too, until the owner's
+	 * Ritualist tree edit of 2026-12-20 removed both.
 	 *
 	 * @param bRisen  whether it rose from a cursed death, which shows "Risen" over it (`RisenAtSeconds`)
 	 */

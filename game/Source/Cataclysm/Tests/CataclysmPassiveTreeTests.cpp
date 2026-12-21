@@ -50,8 +50,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 // For the flag saying a character's skills cost no health. Issue #1051.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
-// For Summon Imp and the two stats Press-Ganged and Rekindled are read by.
-// Issue #1515.
+// For Summon Imp. Issue #1515.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 // For the weapon skill table, which says which damage types a weapon type can
 // carry and so which creation choices are legal. Issue #1055.
@@ -11568,6 +11567,85 @@ bool FCataclysmPassiveMaddeningSwarmOnARealCharacterTest::RunTest(const FString&
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHiveMindReserveOnARealCharacterTest,
+	"Cataclysm.Passives.HiveMindMakesARealRitualistsMinionsReserveTenMoreFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `Ritualist_keystone_a_kB` Hive Mind's reserve, on a real character. The owner's Ritualist tree edit of 2026-12-20:
+ *
+ * "All of your minions reserve 10 more fervour than they normally would, but each one replicates your auras."
+ *
+ * IT WAS PRESS-GANGED until that edit, which replaced a minion where it died; the edit removed it.
+ *
+ * THE RESERVE ROW HOLDS 10, flat, on `minion_reserve_added`, which `UCataclysmCommand::ReserveFor` adds after every
+ * reduction (ruled that day: "exactly +10, after reductions"). So this asks that function what an imp's stated 10
+ * comes to: 10 unspent, 20 with the node, 10 again with the point given back. The auras half of the sentence has
+ * tests of its own.
+ */
+bool FCataclysmPassiveHiveMindReserveOnARealCharacterTest::RunTest(const FString&)
+{
+	using namespace CataclysmPassiveTest;
+	using namespace CataclysmFourRowTest;
+
+	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
+	if (!TestTrue(TEXT("the class console variable exists"),
+				  AsRitualist.IsUsable()))
+	{
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FRealCharacter Player = Spawn(World);
+	if (!TestTrue(TEXT("a possessed Ritualist with an effect table"),
+				  Player.IsComplete()))
+	{
+		AddError(TEXT("If the effect table is what is missing, run  python "
+					  "tools/run_editor_python.py "
+					  "tools/generate_datatable_assets.py"));
+		return false;
+	}
+
+	const FName Node(TEXT("Ritualist_keystone_a_kB"));
+	const FCataclysmPassiveEffectRow* Reserve = nullptr;
+	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node))
+	{
+		if (Row->Stat == UCataclysmCommand::MinionReserveAddedStat)
+		{
+			Reserve = Row;
+		}
+	}
+	if (!TestNotNull(TEXT("Hive Mind carries a row on minion_reserve_added"), Reserve))
+	{
+		return false;
+	}
+	TestEqual(TEXT("stated as a flat amount"), Reserve->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of ten"), Reserve->ValuePerPoint, 10.0f);
+	TestEqual(TEXT("and carrying no condition"), Reserve->Condition, FString());
+
+	const FGameplayTagContainer ImpTags = ACataclysmMinion::TagsOfType(TEXT("Imp"));
+
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("an unspent Ritualist's imp reserves its stated 10"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 10.0f, 0.0001f);
+
+	FCataclysmPassiveAllocation Allocation;
+	Allocation.Add(Node, 1);
+	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("taking Hive Mind makes it 20"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 20.0f, 0.0001f);
+
+	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(), TArray<FName>());
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("and giving the point back makes it 10 again"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 10.0f, 0.0001f);
+
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSpreadingHurtOnARealCharacterTest,
 	"Cataclysm.Passives.SpreadingHurtWidensARealRavagersAreaOnlyWhenItCanCrippleOrWeaken",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -18671,7 +18749,8 @@ bool FCataclysmMeleeArcTargetLimitTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Press-Ganged and Rekindled, from their rows. Issue #1515.
+// Rekindled, from its row. Issue #1515. Press-Ganged was here too, until the owner's Ritualist tree edit of
+// 2026-12-20 removed it.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -19060,25 +19139,29 @@ bool FCataclysmWoundChannelingTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReplacementRowsTest,
-	"Cataclysm.Passives.PressGangedReplacesAndRekindledKeepsARealRitualistsImp",
+	"Cataclysm.Passives.RekindledKeepsARealRitualistsImpWhoseTimeRunsOut",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_a_kB` Press-Ganged and `Ritualist_keystone_b_kC`
- * Rekindled, from their rows, on a real Ritualist holding Summon Imp.
+ * `Ritualist_keystone_b_kC` Rekindled, from its row, on a real Ritualist holding
+ * Summon Imp. Until the owner's Ritualist tree edit of 2026-12-20 this test was
+ * `...PressGangedReplacesAndRekindledKeepsARealRitualistsImp` and read
+ * `Ritualist_keystone_a_kB` Press-Ganged's replacement as well; that edit made
+ * the node Hive Mind and removed the replacement.
  *
- * READ FROM THE ROWS AND SPENT THROUGH THE PLAYER STATE, not granted by hand,
- * so this fails while either row is missing. Each row's value is the seconds
- * between two, the number its sentence states.
+ * READ FROM THE ROW AND SPENT THROUGH THE PLAYER STATE, not granted by hand,
+ * so this fails while the row is missing. Its value is the seconds between
+ * two, the number its sentence states.
  *
  * REKINDLED IS THE DEMONIC TREE REWORK'S OF 2026-11-24: "When one of your
  * minions reaches the end of its time, it stays for that long again, no more
  * than once every 5 seconds", on `minion_lifetime_renewed_every_seconds`. It
  * replaced an exploded minion until then, on
- * `minion_explosion_replaced_every_seconds`, which no row grants now.
+ * `minion_explosion_replaced_every_seconds`, which the Ritualist tree edit
+ * removed with Press-Ganged.
  *
- * AN IMP THAT DIES, with Press-Ganged held, is replaced; AN IMP WHOSE TIME RUNS
- * OUT, with Rekindled held, stays. With nothing spent, neither.
+ * AN IMP WHOSE TIME RUNS OUT, with Rekindled held, stays. With nothing spent,
+ * it does not.
  */
 bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 {
@@ -19105,7 +19188,6 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		return false;
 	}
 
-	const FName PressGanged(TEXT("Ritualist_keystone_a_kB"));
 	const FName Rekindled(TEXT("Ritualist_keystone_b_kC"));
 
 	const auto OneRow = [&](FName Node, const TCHAR* Stat) -> bool
@@ -19128,8 +19210,7 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		return TestTrue(TEXT("of the seconds between two, above nothing"),
 						Effects[0]->ValuePerPoint > 0.0f);
 	};
-	if (!OneRow(PressGanged, UCataclysmSummonSkill::ReplacedOnDeathStat)
-		|| !OneRow(Rekindled, ACataclysmMinion::LifetimeRenewedEverySecondsStat))
+	if (!OneRow(Rekindled, ACataclysmMinion::LifetimeRenewedEverySecondsStat))
 	{
 		return false;
 	}
@@ -19159,39 +19240,6 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 		Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	};
-
-	// ONE LOSS: summon an imp, kill it, and say how many the skill holds after.
-	const auto LivingAfterALoss = [&]()
-	{
-		ACataclysmMinion* Imp = Skill->SummonOne();
-		UAbilitySystemComponent* ImpSystem =
-			UCataclysmTargeting::AbilitySystemOf(Imp);
-		if (!ImpSystem)
-		{
-			AddError(TEXT("The imp has no ability system."));
-			return -1;
-		}
-		ImpSystem->SetNumericAttributeBase(
-			UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
-		const int32 Living = Skill->LivingMinionCount();
-		for (ACataclysmMinion* Left : Skill->Minions)
-		{
-			if (IsValid(Left))
-			{
-				Left->Destroy();
-			}
-		}
-		Skill->LivingMinionCount();
-		return Living;
-	};
-
-	Spend({});
-	TestEqual(TEXT("with nothing spent a dead imp is not replaced"),
-			  LivingAfterALoss(), 0);
-
-	Spend({PressGanged});
-	TestEqual(TEXT("with Press-Ganged a dead imp is replaced"),
-			  LivingAfterALoss(), 1);
 
 	// AN IMP WHOSE TIME RUNS OUT: kept with Rekindled, gone without it.
 	const auto StaysWhenItsTimeRunsOut = [&]()
@@ -21606,8 +21654,9 @@ bool FCataclysmDemonicRowsSharedRuinTest::RunTest(const FString&)
 // EACH NODE BELOW ALREADY HAS A TEST THROUGH ITS REAL ROW, AND EACH OF THOSE
 // SHOWS PART OF ITS SENTENCE. Unstoppable's shows the stun half and not the
 // slow; Never Lets Go's reads the Cripple chance off the attribute and never
-// lands a blow; Press-Ganged's and Rekindled's show a replacement and not "no
-// more than once every N seconds"; Hollow Crown's shows the shield and not the
+// lands a blow; Rekindled's shows a minion kept and not "no more than once every
+// N seconds" (Press-Ganged's was here too, until the owner's Ritualist tree edit
+// of 2026-12-20 removed it); Hollow Crown's shows the shield and not the
 // 4% more damage. These show the rest, on a real character.
 // ---------------------------------------------------------------------------
 
@@ -21840,7 +21889,7 @@ namespace CataclysmPartialClauseTest
 	/**
 	 * A real Ritualist holding Summon Imp and these nodes, and a way to lose an
 	 * imp: summon one, take it to nothing, and say how many the skill then holds.
-	 * The same steps `PressGangedReplacesAndRekindledKeepsARealRitualistsImp`
+	 * The same steps `RekindledKeepsARealRitualistsImpWhoseTimeRunsOut`
 	 * takes, and a way to let an imp's time run out.
 	 */
 	struct FReplacer
@@ -21920,44 +21969,6 @@ namespace CataclysmPartialClauseTest
 			return bStayed;
 		}
 	};
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPressGangedLimitTest,
-	"Cataclysm.PartialClauses.PressGangedReplacesARealRitualistsLostImpNoMoreThanOnceEveryTenSeconds",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ritualist_keystone_a_kB` Press-Ganged: "... a new minion is summoned where it
- * died at no cost, no more than once every 10 seconds." Replaced; a second loss
- * at once, not; nine seconds on, still not; ten and a little, replaced again.
- */
-bool FCataclysmPressGangedLimitTest::RunTest(const FString&)
-{
-	using namespace CataclysmPartialClauseTest;
-
-	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRitualist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FReplacer Ritualist;
-	if (!Ritualist.Start(*this, World, {FName(TEXT("Ritualist_keystone_a_kB"))}))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("the first loss is replaced"), Ritualist.LivingAfterALoss(*this), 1);
-	TestEqual(TEXT("a second loss at once is not"), Ritualist.LivingAfterALoss(*this), 0);
-	CataclysmTestWorld::RunClock(World, 9.0f);
-	TestEqual(TEXT("nor nine seconds after the replacement"),
-			  Ritualist.LivingAfterALoss(*this), 0);
-	CataclysmTestWorld::RunClock(World, 1.1f);
-	TestEqual(TEXT("and ten seconds and a little after it, one is again"),
-			  Ritualist.LivingAfterALoss(*this), 1);
-	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRekindledLimitTest,

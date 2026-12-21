@@ -5933,7 +5933,8 @@ public:
 
 	/**
 	 * Summon one minion of this skill's kind at `Location`, at no cost, for a
-	 * minion that was lost. Issue #1515: Press-Ganged and Rekindled.
+	 * minion that was lost. Issue #1515, for Press-Ganged and Rekindled, which the owner's Ritualist tree edit of
+	 * 2026-12-20 removed; a re-summon and a spawn at a kill use it now.
 	 *
 	 * NEVER BY EVICTING, ruled 2026-09-23 under the owner's delegation. When the
 	 * pool cannot hold its reserve it makes nothing and returns null; the minion
@@ -5943,38 +5944,6 @@ public:
 	ACataclysmMinion* SummonReplacementAt(const FVector& Location);
 
 	/**
-	 * Replace a minion or thrall its commander just lost, if a keystone says
-	 * to. Issue #1515. Called once per death, after the death is handled.
-	 *
-	 * ONE REPLACEMENT PER LOSS, Press-Ganged tried first, ruled 2026-09-23 under
-	 * the owner's delegation: a minion that dies and explodes in one event is
-	 * one loss. Rekindled is tried only for an explosion, and only when
-	 * Press-Ganged made nothing. A cap eviction never comes here, so it never
-	 * triggers Rekindled.
-	 *
-	 * THE KIND IS THE SUMMON SKILL THAT MADE THE LOST MINION; for a thrall or a
-	 * risen imp, which no summon skill made, the first summon skill the commander
-	 * holds that summons anything. A COMMANDER WITH NO SUMMON SKILL GETS SUMMON
-	 * IMP'S KIND, read from its row as a risen imp is
-	 * (`UCataclysmRisenImps::SummonImpKindFor`), since the demonic tree rework of
-	 * 2026-11-24: the owner answered that day that Press-Ganged and Rekindled work
-	 * for a Wand Ritualist, which holds no summon skill. Until then it got nothing.
-	 *
-	 * @param Commander  who commanded what was lost
-	 * @param Lost       the minion or thrall, possibly already destroyed
-	 * @param Where      where it was when it was lost
-	 * @param bExploded  whether the loss was an explosion
-	 * @return the replacement, or null
-	 */
-	static ACataclysmMinion* ReplaceLost(AActor* Commander, AActor* Lost,
-										 const FVector& Where, bool bExploded);
-
-	/**
-	 * The two keystones' stats. Each is the seconds between replacements, the
-	 * number its sentence states, and above zero means the keystone is held.
-	 */
-	static const TCHAR* ReplacedOnDeathStat;
-	static const TCHAR* ReplacedOnExplosionStat;
 
 	/**
 	 * How many seconds after a summoned minion dies it is summoned again, on its
@@ -5987,9 +5956,8 @@ public:
 	/**
 	 * Start the wait for a minion `Skill` summoned and `Commander` has just lost.
 	 *
-	 * A WAIT, WHICH `ReplaceLost` IS NOT: Press-Ganged and Rekindled replace at
-	 * once and their stat is the least time between two replacements. Here the
-	 * stat is how long the summoner waits for one.
+	 * A WAIT: the stat is how long the summoner waits for one. Press-Ganged's replacement at once (`ReplaceLost`) was
+	 * the other way a lost minion came back, until the owner's Ritualist tree edit of 2026-12-20 removed it.
 	 *
 	 * ONLY A SUMMON SKILL'S MINION, ruled 2026-10-02: `Skill` is the lost
 	 * minion's `SummonedBy`, which a deployable, a risen imp and a thrall do not
@@ -6016,8 +5984,9 @@ public:
 	 * The first summon skill `Commander` holds that summons anything, or null: the first entry of its ability system's
 	 * `GetActivatableAbilities()` whose instance is a summon skill and not a possession (Subjugate). THE ORDER IS THE
 	 * ENGINE'S LIST, which `GiveAbility` appends to in the order the skills are granted and from which a cleared
-	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `ReplaceLost` asks this for a thrall's
-	 * replacement, and `SpawnOneAtAKill` for every spawn. Factored out of `ReplaceLost` on 2026-10-19 (C6).
+	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `SpawnOneAtAKill` asks this for every
+	 * spawn. Factored out of `ReplaceLost`, which the owner's Ritualist tree edit of 2026-12-20 removed, on 2026-10-19
+	 * (C6).
 	 */
 	static UCataclysmSummonSkill* FirstHeldSummonSkill(AActor* Commander);
 
