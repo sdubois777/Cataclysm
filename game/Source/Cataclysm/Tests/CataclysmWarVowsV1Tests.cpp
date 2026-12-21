@@ -122,8 +122,10 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1StatRowsTest,
 	// AND 4, 3 AND 3 SINCE V2b, the same day: Ragnarok's shockwaves, Blood Oath and Spiteful Guard.
 	// AND 6 AND 4 SINCE V3a, the same day: Eternal Hunger's cap and decay, and Wrath Incarnate's pulse.
 	// AND 7 AND 7 SINCE V3b, the same day: Thousand Deaths' chain, and Colossus Eternal's three.
+	// AND 4 FOR THE FIRST OATH SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Shield Oath's one action became two
+	// stat rows, and Flesh Oath's and Blood Oath's are one each.
 	for (const FCapstoneRows& Each : TArray<FCapstoneRows>{{TEXT("Berserker_capstone_200"), 7},
-														   {TEXT("Bulwark_capstone_25"), 3},
+														   {TEXT("Bulwark_capstone_25"), 4},
 														   {TEXT("Bulwark_capstone_100"), 3},
 														   {TEXT("Bulwark_capstone_200"), 7}})
 	{
@@ -175,12 +177,14 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1StatRowsTest,
 	TestEqual(TEXT("control: Colossus Eternal gives none"),
 			  Stat(TEXT("Bulwark_capstone_200"), 2, TEXT("retaliation"), 0.0f, Armoured).SumOfIncreases, 0.0f, 0.001f);
 
-	FCataclysmStatConditions Hurt;
-	Hurt.HealthPercent = 70.0f;
-	TestEqual(TEXT("Bloodied but Unbroken: 30% retaliation at 30% of maximum health missing"),
-			  Stat(TEXT("Bulwark_capstone_100"), 2, TEXT("retaliation"), 0.0f, Hurt).SumOfIncreases, 30.0f, 0.001f);
+	// BLOODIED BUT UNBROKEN SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the flag that pays a killing hit's damage
+	// past 1 health from Fervour, in place of retaliation increased by the health missing.
+	TestEqual(TEXT("Bloodied but Unbroken: the lethal-hit payment flag"),
+			  Stat(TEXT("Bulwark_capstone_100"), 2, TEXT("lethal_hit_paid_from_fervour"), 0.0f, Anywhere).Final, 1.0f,
+			  0.001f);
 	TestEqual(TEXT("control: Bastion gives none"),
-			  Stat(TEXT("Bulwark_capstone_100"), 1, TEXT("retaliation"), 0.0f, Hurt).SumOfIncreases, 0.0f, 0.001f);
+			  Stat(TEXT("Bulwark_capstone_100"), 1, TEXT("lethal_hit_paid_from_fervour"), 0.0f, Anywhere).Final, 0.0f,
+			  0.001f);
 	return true;
 }
 
