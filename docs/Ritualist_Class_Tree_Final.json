@@ -968,7 +968,7 @@
       "type": "basic",
       "data": {
         "kind": "basic",
-        "name": "Quick Ward",
+        "name": "Renewing Ward",
         "description": "+3% increased Energy Shield Regeneration per point.",
         "currentPoints": 0,
         "color": "#94a3b8",

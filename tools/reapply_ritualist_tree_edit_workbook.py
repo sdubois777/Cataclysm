@@ -71,6 +71,11 @@ CHANGES: tuple[base.Change, ...] = (
               (R("possession_threshold_bonus", "flat", 15),),
               (R("minion_death_takes_nearest_enemy", "flat", 1),),
               label="Dominion"),
+    # QUICK WARD BECOMES RENEWING WARD: the same row, relabelled, as the owner gave "Quick Ward" to the Shadow tree.
+    base.node(T + "basic_c_stem1",
+              (R("energy_shield_regen", "increased", 3),),
+              (R("energy_shield_regen", "increased", 3),),
+              label="Renewing Ward"),
 )
 
 

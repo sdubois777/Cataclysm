@@ -21903,10 +21903,9 @@ bool FCataclysmNeverLetsGoRealHitTest::RunTest(const FString&)
 namespace CataclysmPartialClauseTest
 {
 	/**
-	 * A real Ritualist holding Summon Imp and these nodes, and a way to lose an
-	 * imp: summon one, take it to nothing, and say how many the skill then holds.
-	 * The same steps `RekindledKeepsARealRitualistsImpWhoseTimeRunsOut`
-	 * takes, and a way to let an imp's time run out.
+	 * A real Ritualist holding Summon Imp and these nodes, and a way to let an
+	 * imp's time run out. (Its way to lose an imp went with Press-Ganged's
+	 * replacement in the owner's Ritualist tree edit of 2026-12-20.)
 	 */
 	struct FReplacer
 	{
@@ -21940,30 +21939,6 @@ namespace CataclysmPartialClauseTest
 			Skill->Params = UCataclysmSkillShapes::ParseParams(
 				TEXT("Count=1; Duration=20; Radius=3; Minions=Imp:1"));
 			return true;
-		}
-
-		/** Lose one imp; how many are living after, with every one then cleared. */
-		int32 LivingAfterALoss(FAutomationTestBase& Test)
-		{
-			ACataclysmMinion* Imp = Skill->SummonOne();
-			UAbilitySystemComponent* ImpSystem = UCataclysmTargeting::AbilitySystemOf(Imp);
-			if (!ImpSystem)
-			{
-				Test.AddError(TEXT("The imp has no ability system."));
-				return -1;
-			}
-			ImpSystem->SetNumericAttributeBase(
-				UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
-			const int32 Living = Skill->LivingMinionCount();
-			for (ACataclysmMinion* Left : Skill->Minions)
-			{
-				if (IsValid(Left))
-				{
-					Left->Destroy();
-				}
-			}
-			Skill->LivingMinionCount();
-			return Living;
 		}
 
 		/** Summon one imp and let its time run out; whether it stayed, with it then cleared. */

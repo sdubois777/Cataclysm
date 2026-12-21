@@ -409,7 +409,7 @@ Ritualist_keystone_b_kA,Ritualist,keystone_b_kA,keystone,The Maddening Swarm,You
 Ritualist_keystone_b_kB,Ritualist,keystone_b_kB,keystone,Every One Bursts,"Every minion explodes when it dies, with the radius and damage of the skill that brought it.",1,0,-280.7,918.1,,,,,,
 Ritualist_keystone_b_kC,Ritualist,keystone_b_kC,keystone,Rekindled,"When one of your minions reaches the end of its time, it stays for that long again, no more than once every 5 seconds.",1,0,-461.6,-31.3,,,,,,
 Ritualist_basic_c_stem0,Ritualist,basic_c_stem0,basic,Thin Ward,+3% increased Maximum Energy Shield per point.,6,0,564.3,296.7,,,,,,
-Ritualist_basic_c_stem1,Ritualist,basic_c_stem1,basic,Quick Ward,+3% increased Energy Shield Regeneration per point.,6,0,913.0,296.7,,,,,,
+Ritualist_basic_c_stem1,Ritualist,basic_c_stem1,basic,Renewing Ward,+3% increased Energy Shield Regeneration per point.,6,0,913.0,296.7,,,,,,
 Ritualist_basic_c_stem2,Ritualist,basic_c_stem2,basic,Distance,+1% increased Spell Damage per point for every 2 metres between you and the enemy your spell hits.,6,0,800.2,214.7,,,,,,
 Ritualist_basic_c_a0,Ritualist,basic_c_a0,basic,Layered Ward,+3% increased Maximum Energy Shield per point.,10,0,943.2,179.1,,,,,,
 Ritualist_basic_c_a1,Ritualist,basic_c_a1,basic,Recovered,+3% increased Energy Shield Regeneration per point.,8,0,958.2,58.6,,,,,,

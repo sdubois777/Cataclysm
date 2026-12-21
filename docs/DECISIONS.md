@@ -43,6 +43,12 @@ copy it was run on.
   attribute are removed.
 - **The replacement on a minion's death is removed entirely** (Press-Ganged's flag, `minion_death_replaced_every_seconds`,
   and the two stats beside it), as the coordinating session ruled.
+- **Quick Ward becomes Renewing Ward**, a name only, from the owner through the coordinating session: the Shadow tree's
+  new keystone keeps "Quick Ward". Its row, "+3% increased Energy Shield Regeneration per point.", is unchanged.
+- **Every mechanic the edit leaves with no row is removed, with its stat registration, tests and probes**, under the
+  owner's rule: "Remove any unused code, no need to make the game a maintenance nightmare." That is the kill-summons
+  flag (`kill_summons_minion_where_it_fell`), the shield-pays-the-cost flag (`skill_cost_paid_from_energy_shield`),
+  the two replacement clocks, and `possession_threshold_bonus` with its attribute.
 
 **Judgements to check.** The 10 more Fervour reaches whatever reserves through the minion reserve, which includes skill
 gadgets and traps, by the 2026-10-06 rule that `Type.Minion` means "your minions". A Hive Mind copy stands around every

@@ -72,6 +72,11 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      '"name": "Dominion",\n'
      '        "description": "When one of your minions dies, it possesses the nearest non boss enemy. The possessed '
      'enemy reserves the same amount of fervour as the original minion."'),
+    # QUICK WARD BECOMES RENEWING WARD, a name only: the owner gave "Quick Ward" to the Shadow tree's new keystone.
+    ('"name": "Quick Ward",\n'
+     '        "description": "+3% increased Energy Shield Regeneration per point."',
+     '"name": "Renewing Ward",\n'
+     '        "description": "+3% increased Energy Shield Regeneration per point."'),
 )
 
 #: The `Node Name` each node's rows carried before the edit, for putting the workbook back.
@@ -79,6 +84,7 @@ LABELS_BEFORE: dict[tuple[str, int], str] = {
     (rows.T + "keystone_b_kA", 0): "The Swarm",
     (rows.T + "capstone_50", 3): "Cast from Ward",
     (rows.T + "keystone_a_kB", 0): "Press-Ganged",
+    (rows.T + "basic_c_stem1", 0): "Quick Ward",
 }
 
 
