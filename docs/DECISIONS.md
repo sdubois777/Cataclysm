@@ -71,6 +71,98 @@ for Pacing, 0.025 for Rapid Descent and 0.12 for Fleet Footed are the empire tre
 
 ---
 
+## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-21.** The first build failed on one error (a call to a private Fervour
+  function), fixed before anything ran; then "Build: Succeeded - 21 actions, 17 files compiled". DT_PassiveEffects
+  and DT_PassiveNodes were rebuilt from their CSVs. Five tests then failed on set-up errors in this edit's own tests
+  and one on a War vows check that still expected Bloodied but Unbroken's old row; each was corrected. At ef8c3d659:
+  Cataclysm.BulwarkEdit. 5 of 5, Cataclysm.WarVowsV1. 3 of 3, Cataclysm.WarVowsV2b. 4 of 4, Cataclysm.StatExemption.
+  37 of 37. Three guard proofs, each PROVED and failing only its predicted test: Unbroken's share asking for no
+  Fervour failed `UnbrokenTakesFifteenPercentOfEachHitFromFervourAboveFifty`; Flesh Oath's record taking ticks and
+  aura pulses failed `FleshOathRegeneratesTwoPercentOfWhatArmourAndReductionRemovedFromHits`; a `retaliation_dealt`
+  event adding nothing failed `BloodOathAddsAllRetaliationDealtSinceTheLastAttackToTheNext`. The whole run at
+  ef8c3d659: "8108 tests performed, 8107 succeeded, 1 failed", "1470 written and deleted, 0 left behind", every
+  declared test reported. The one failure was a set-up error in Blood and Sweat's test, corrected in a222d9ae4
+  without changing what it expects; Cataclysm.WarFervour. there: 16 of 16, 0 saves left behind.
+- **The design workbook was written on 2026-12-21, after the hit-taken change (#3482) merged**, by
+  `tools/reapply_bulwark_tree_edit_workbook.py` on the merged workbook. The Passive Effects sheet then held 1155 rows
+  (1151 before), and the regenerated tables matched the ones made earlier from a copy byte for byte.
+- **Nobody has played it.**
+
+**WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/bulwark_proposal_2026-12-21.md` and
+`Bulwark_Class_Tree_Proposed.json`: "this looks really good", every change approved except Last Resort as written
+("basically saying you full heal every 60 seconds"). The coordinating session ruled Last Resort's figures the same day,
+which the owner may override: 0.25% of Maximum HP for each Fervour spent, at most 30% of Maximum HP, once every 60
+seconds. The open questions the owner did not answer take the proposal's recommendations. The owner also ruled that
+day that the `hit_taken` event and the `seconds_after_hit_taken` condition ignore damage over time.
+
+**WHAT CHANGED, NODE BY NODE.**
+
+| Node | Was | Is | Rows |
+|---|---|---|---|
+| Battle Scars (`basic_trunk_005`) | At 8 points, Fervour no longer decays in combat (it never does for the Bulwark) | At 8 points, Fervour decays at 2.5 a second out of combat rather than 5 | `fervour_decay_out_of_combat_per_second` -2.5 from 8 points |
+| Meat Shield (`basic_jg_stem_001`) | "Each 1,000 Maximum HP increases your maximum Fervour by 3", given 3 a point | +0.25 maximum Fervour a point for each 1,000 Maximum HP: the stated 3 at 12 points | `class_resource` 0.25 scaled by `max_health` step 1000 |
+| Aura of Pain, Spreading Thorns (`basic_tw_t3_001`, `_002`) | "aura retaliation" | retaliation, and "reduced" mana reserved | text only |
+| Unbroken (`keystone_trunk_001`) | Cannot be stunned above 50 Fervour | and 15% of each hit is taken from Fervour, 1 Fervour for each 1% of Maximum HP | `hit_share_taken_from_fervour` 15 above 50 points |
+| Blood and Sweat (`keystone_trunk_002`) | 1 Fervour a kill | 3 Fervour a second while hit in the last 4 seconds | `fervour_per_second` 3 under `seconds_after_hit_taken` 4 |
+| Last Resort (`keystone_trunk_003`) | 50 Fervour below 20% health | spend all Fervour, heal 0.25% of Maximum HP for each, at most 30% | a `health` action of `for_each_fervour_held_spent`, and `fervour_spent_heal_cap_percent` 30 |
+| Mountain's Wrath (`keystone_jg_t2`) | Next attack every 10 s gains 5% of Maximum HP | Every third hit within 4 s strikes every enemy within 4 m for 3% of Maximum HP | `smite_nearby_of_max_health` 3, every 3rd `hit_dealt` |
+| Shield Oath (`capstone_25`, 1) | Block restores 2% of Maximum HP | Block chance doubled; each block removes half as much | `block_chance` more 100, `block_damage_reduction` more -50 |
+| Flesh Oath (`capstone_25`, 2) | 1% of current health a second | 2% of what armour and damage reduction removed from hits in the last 10 s, regenerated each second | `regeneration_of_mitigated_from_hits` 2 |
+| Blood Oath (`capstone_25`, 3) | Retaliation ignores 25% of resistances | Each attack also deals all the retaliation dealt since the previous attack | `next_attack_bonus_of_retaliation_dealt` 100 on `retaliation_dealt` |
+| Titan's Blood (`capstone_50`, 2) | Health regeneration doubled | 10% more Maximum HP for each 10 s of continuous combat, up to 50% | `max_health` more 10 scaled by `seconds_in_combat`, 5 steps |
+| Bloodied but Unbroken (`capstone_100`, 2) | Retaliation increased by health missing | While Fervour is held a hit cannot take health below 1; the rest is taken from Fervour, all or nothing | `lethal_hit_paid_from_fervour` 1 |
+
+**REMOVED, BY THE OWNER'S RULE OF 2026-12-20 THAT A MECHANISM WITH NO ROW GOES IN THE SAME CHANGE.**
+- `next_attack_bonus_of_max_health` (Mountain's Wrath's only row): the action, its dispatch and the generator's name.
+  The generator now refuses the row.
+- `retaliation_penetration` (Blood Oath's only row): the stat, its read for a blow stamped as retaliation in
+  `CataclysmVitalAttributeSet.cpp`, its stat-list entry, its probe and its two test checks. The retaliation stamp
+  stays: other code reads it.
+
+**RULINGS AND JUDGEMENTS MADE WHILE BUILDING IT.** Each was accepted by the coordinating session on 2026-12-21.
+- **Fervour taken by the soak or by Bloodied's payment is LOST, as decay is.** It goes through
+  `FCataclysmWarFervour::LoseFromPool` and raises no `fervour_spent` event, so nothing that pays for spending Fervour
+  pays for it.
+- **Bloodied but Unbroken is asked AFTER the saves that cost nothing and BEFORE Undying**, which costs the whole pool,
+  so a character holding both pays the cheaper one first. A judgement.
+- **Unbroken's soak runs BEFORE the saves**, so no save is spent on a blow the soak brings under the health held.
+- **Last Resort spends through `TakeFromPool` and counts as a spend, as Undying does, and raises no `fervour_spent`
+  event, as Undying does.** With no Fervour held it heals nothing and does not save a killing blow.
+- **Last Resort saves a killing blow** (option a): a heal on a fall below a health line is a crossing save, by the
+  Archon's Aegis ruling of 2026-09-30. The blow leaves 1 health and the heal follows, at most once every 60 seconds.
+- **Flesh Oath is real regeneration**: a stat added to the health rate in `UCataclysmRegeneration::ApplyStep`, as a
+  borrowed Relentless is, and shown on the character sheet's health regeneration line. Death clears its record.
+- **Blood Oath's action takes no trigger cooldown by default.** "All the retaliation damage" drops none, so two
+  payments a quarter second apart both count.
+- **Mountain's Wrath counts hits.** The Last Resort cap is a stat row. Titan's Blood's sentence says what happens to
+  health when maximum health rises.
+- **Hits only.** The soak, Bloodied's payment and Flesh Oath's record answer hits, not damage-over-time ticks or aura
+  pulses, by the owner's ruling of 2026-12-16 and its build in #3481.
+
+**RESEARCH.** Every quote was fetched again on 2026-12-21 before this entry was written.
+
+| Node | Source | Settled by it | Judgement |
+|---|---|---|---|
+| Unbroken, Bloodied but Unbroken | Path of Exile 2 Warbringer, Wooden Wall: "30% of Damage from Hits is taken from your nearest Totem's Life before you" (poe2db.tw/us/Warbringer); Unwavering Stance, "Cannot be Stunned" (poedb.tw/us/Unwavering_Stance); Diablo III Crusader, Indestructible, a fatal-damage save once every 60 seconds (us.diablo3.blizzard.com/en-us/class/crusader/passive/) | a share of each hit taken from another pool first | the pool is Fervour; 15%; 1 Fervour for 1% of Maximum HP; Bloodied applies only to a killing hit |
+| Blood and Sweat | Path of Exile Juggernaut, Unflinching: a charge "every second if you've been Hit Recently", Recently being the past 4 seconds (poedb.tw/us/Juggernaut) | the shape and the 4 seconds | 3 Fervour |
+| Last Resort | Diablo III Crusader, Wrathful: "Each point of Wrath spent heals you for 1341 Life." (us.diablo3.blizzard.com) | a class resource spent for healing | all at once on a low-health line; the coordinating session's 0.25% and 30% |
+| Mountain's Wrath | Path of Exile 2 Titan, Mountain Splitter: every third Slam causes 3 additional Aftershocks (poe2db.tw/us/Titan) | an area blow on every Nth use | sized by Maximum HP |
+| Shield Oath | Path of Exile Glancing Blows: block chance "is doubled", "You take 65% of Damage from Blocked Hits" (poedb.tw/us/Glancing_Blows) | the trade | half the removal |
+| Flesh Oath | Path of Exile Juggernaut, Untiring: "1.5% of Physical Damage prevented from Hits in the past 10 seconds is Regenerated as Life per second" (poedb.tw/us/Juggernaut) | the shape and the 10 seconds | 2%, and damage reduction counted with armour |
+| Blood Oath | Diablo III Thorns of the Invoker: Punish deals "675 times your Thorns as damage" (a guide's wording, maxroll.gg/d3/guides/invoker-thorns-crusader-guide) | retaliation released through the character's own attack | the sum dealt since the last attack, not a multiple |
+| Titan's Blood | Path of Exile Gladiator, War of Attrition: 1% more damage a second against rare and unique enemies, up to 100%; the page's Ascendant version gives 1% every 2 seconds, up to 50% (poedb.tw/us/Gladiator) | a bonus that grows with time, capped | applied to Maximum HP; 10% each 10 seconds, up to 50% |
+| Hits only | Diablo IV Thorns: "Deals damage to attackers when hit by direct attacks", excluding attacks that are entirely damage over time (diablo4.wiki.fextralife.com/Thorns, image text) | completely, with the owner's ruling | none |
+
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. Blood and Sweat's test assumes a character
+without a `class_resource_generation` stat gains at the plain rate. Last Resort's figures are the coordinating
+session's ruling, untested against play. The whole Unreal run was one commit before the branch's head; the commit
+after it changes one test's set-up, and only that test's group was run again.
+
+---
+
 ## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
 
 **SAID FIRST.**

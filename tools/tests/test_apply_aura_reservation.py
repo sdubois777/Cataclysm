@@ -19,12 +19,14 @@ script is run on a copy with rows inserted above every row it edits, and must st
 from __future__ import annotations
 
 import pathlib
+import shutil
 import sys
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_aura_reservation_2026_11_27 as ruling  # noqa: E402
+import apply_bulwark_tree_edit_2026_12_21 as bulwark_edit  # noqa: E402
 
 def test_the_new_keys_are_the_generator_s_row_names():
     """The keys are computed with the generator's own `row_name`, from the first 48 characters."""
@@ -36,8 +38,18 @@ def test_the_new_keys_are_the_generator_s_row_names():
         "Positive_Your_gadgets_reserve_15_30_reduced_Fervour"]
 
 
-def test_the_repository_holds_the_ruling():
+def test_the_repository_holds_the_ruling(tmp_path):
     """The committed workbook and tree files already hold everything the ruling writes: the check that still fails if
-    a later edit changes a cell or a tree line this ruling wrote."""
-    report = ruling.apply(ruling.WORKBOOK, ruling.DOCS, check_only=True)
+    a later edit changes a cell or a tree line this ruling wrote.
+
+    THE OWNER'S BULWARK TREE EDIT (2026-12-21) REWROTE AURA OF PAIN'S SENTENCE after this ruling wrote its clause, so
+    the tree files are read from a copy with that edit's sentences taken back out, as the other older scripts' checks
+    read them (`without_the_bulwark_tree_edit.py`). Every other tree file is copied as it is."""
+    for tree in ruling.DOCS.glob("*_Class_Tree_Final.json"):
+        shutil.copy(tree, tmp_path / tree.name)
+    edited = tmp_path / bulwark_edit.TREE
+    text = edited.read_bytes().decode("utf-8")
+    edited.write_bytes(bulwark_edit._swap(text, bulwark_edit.SENTENCES, backwards=True, where=str(edited))
+                       .encode("utf-8"))
+    report = ruling.apply(ruling.WORKBOOK, tmp_path, check_only=True)
     assert report[-1] == "everything is already written; nothing written", report

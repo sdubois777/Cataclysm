@@ -9626,6 +9626,38 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `hit_share_taken_from_fervour`, read by `FCataclysmWarFervour::SoakHitWithFervour` at each hit taken. The owner's
+	 * Bulwark tree edit (2026-12-21), shipped under `class_resource_points_above` (Unbroken); a health condition stands
+	 * for it here, as for every conditioned probe: this measures the ask. A holder of 100 Fervour and 10,000 health
+	 * soaks a hit of 1,000 at a share of 50: nothing at full health, and below half health 500, paid by 5 Fervour.
+	 */
+	void ProbeConditionedHitShareTakenFromFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		ConditionedBelowHalf(Fighter, TEXT("hit_share_taken_from_fervour"), ECataclysmStatBucket::Flat, 50.0f, 0.0f);
+		AtHealthShare(Fighter, 1.0f);
+		const float AtFull = FCataclysmWarFervour::SoakHitWithFervour(Fighter.AbilitySystem, 1000.0f, TargetHealthPool);
+		AtHealthShare(Fighter, 0.4f);
+		const float Below = FCataclysmWarFervour::SoakHitWithFervour(Fighter.AbilitySystem, 1000.0f, TargetHealthPool);
+		Test.TestEqual(TEXT("hit_share_taken_from_fervour at full health: nothing is soaked"), AtFull, 0.0f, 0.001f);
+		Test.TestEqual(TEXT("it is asked for, so below half health half the hit, 500, is soaked"), Below, 500.0f,
+					   0.01f);
+		Test.TestEqual(TEXT("and paid by 5 Fervour"),
+					   Fighter.AbilitySystem->GetNumericAttribute(
+						   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()),
+					   95.0f, 0.001f);
+	}
+
+	/**
 	 * `immune_to_stagger`, read by `UCataclysmSkillTemplate::IsImmuneTo`. The War trees' slice E1 (2026-11-27); a health
 	 * condition stands for the shipped one, as for every conditioned probe: this measures the ask.
 	 */
@@ -14529,46 +14561,6 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `retaliation_penetration`, read with the attacker's penetration by `UCataclysmVitalAttributeSet` for a blow
-	 * stamped as retaliation. The War vow options' second slice, V2b, 2026-11-25: Blood Oath. Two retaliators, each
-	 * with retaliation at 20, each pay once for a blow of 500 struck by an attacker holding 50 resistance to all
-	 * damage. Only the second holds 25 of the stat. Its payment loses less to the resistance.
-	 *
-	 * A RELATIVE CHECK, NOT A FIGURE: the payment carries no damage type, so it meets the resistance to all damage, and
-	 * the figure it lands at is that step's arithmetic, which its own tests hold. What this holds is that the stat is
-	 * read.
-	 */
-	void ProbeRetaliationPenetration(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
-		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
-		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
-		Attacker.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 50.0f);
-		Plain.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
-		Holding.AbilitySystem->SetNumericAttributeBase(Combat::GetRetaliationAttribute(), 20.0f);
-		GrantFlats(Holding.Actor, {{FName(UCataclysmRetaliation::PenetrationStat), 25.0f}});
-
-		const float Resisted =
-			UCataclysmRetaliation::Pay(Plain.AbilitySystem, Plain.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
-		const float Penetrating =
-			UCataclysmRetaliation::Pay(Holding.AbilitySystem, Holding.Actor, Attacker.Actor, /*DamageTaken=*/500.0f);
-		Test.TestTrue(*FString::Printf(TEXT("control: with none of the stat the resistance takes a share of the 100 "
-											"sent: %.2f reached health"), Resisted),
-					  Resisted > 0.0f && Resisted < 99.0f);
-		Test.TestTrue(*FString::Printf(TEXT("and with retaliation_penetration at 25 more reaches health, %.2f against "
-											"%.2f, so the resistance step really reads it"), Penetrating, Resisted),
-					  Penetrating > Resisted + 1.0f);
-	}
-
-	/**
 	 * `blocked_damage_added_to_next_retaliation`, read by `UCataclysmAbilitySystemComponent::
 	 * NoteBlockedDamageForRetaliation` when a block is noted, and spent by `UCataclysmRetaliation::Pay`. The War vow
 	 * options' second slice, V2b, 2026-11-25: Spiteful Guard. Two retaliators, each with retaliation at 20, each block
@@ -14750,6 +14742,116 @@ namespace CataclysmStatExemptionTest
 					   0.0f, 0.01f);
 		Test.TestEqual(TEXT("and one holding it at 50, above half health, is left at 1, so the save really reads it"),
 					   Holding.Health(), 1.0f, 0.01f);
+	}
+
+	/**
+	 * `lethal_hit_paid_from_fervour`, read by `FCataclysmWarFervour::PayLethalOverflowWithFervour` from
+	 * `UCataclysmVitalAttributeSet` at a killing hit. The owner's Bulwark tree edit (2026-12-21): Bloodied but
+	 * Unbroken. Two defenders at 600 of 1,000 health, each holding 100 Fervour, take a hit of 700. Only the second
+	 * holds the flag: it is left at 1 and pays 10.1 Fervour for the 101 past it, and the first is left at nothing.
+	 */
+	void ProbeLethalHitPaidFromFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(FCataclysmWarFervour::LethalHitPaidFromFervourStat), 1.0f}});
+		for (FScopedFighter* Defender : {&Plain, &Holding})
+		{
+			GiveAFervourPool(*Defender);
+			Defender->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+			Defender->AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Defender->AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 600.0f);
+			UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Defender->Actor, 700.0f);
+		}
+
+		Test.TestEqual(TEXT("a defender without lethal_hit_paid_from_fervour is left at nothing"), Plain.Health(),
+					   0.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding it is left at 1, so the payment really reads it"), Holding.Health(), 1.0f,
+					   0.01f);
+		Test.TestEqual(TEXT("paying 10.1 Fervour"),
+					   Holding.AbilitySystem->GetNumericAttribute(
+						   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()),
+					   89.9f, 0.001f);
+	}
+
+	/**
+	 * `fervour_spent_heal_cap_percent`, read by `UCataclysmAbilitySystemComponent::ApplyPoolAction` for a heal sized by
+	 * Fervour spent. The owner's Bulwark tree edit (2026-12-21): Last Resort's "up to 30% of your Maximum HP". Two
+	 * characters at 1,000 of 10,000 health holding 160 of 200 Fervour each spend it all on a kill for 0.25% of maximum
+	 * health a Fervour, 4,000. Only the second holds the cap at 30, and it heals 3,000.
+	 */
+	void ProbeFervourSpentHealCap(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(FCataclysmWarFervour::FervourSpentHealCapStat), 30.0f}});
+		for (FScopedFighter* Healed : {&Plain, &Holding})
+		{
+			GiveAFervourPool(*Healed);
+			Healed->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 200.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 160.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 10000.0f);
+			Healed->AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 1000.0f);
+			FCataclysmPoolAction Action;
+			Action.Event = FName(TEXT("kill"));
+			Action.Pool = FName(TEXT("health"));
+			Action.Base = ECataclysmPoolActionBase::ForEachFervourHeldSpent;
+			Action.Percent = 0.25f;
+			Healed->AbilitySystem->SetPoolActions({Action});
+			Healed->AbilitySystem->ActOnEvent(FName(TEXT("kill")));
+		}
+
+		Test.TestEqual(TEXT("a character without fervour_spent_heal_cap_percent heals 4,000"), Plain.Health(), 5000.0f,
+					   0.5f);
+		Test.TestEqual(TEXT("and one holding it at 30 heals 3,000, so the heal really reads it"), Holding.Health(),
+					   4000.0f, 0.5f);
+	}
+
+	/**
+	 * `regeneration_of_mitigated_from_hits`, read by `UCataclysmRegeneration::MitigationRegenerationRatePerSecond`, and
+	 * by `UCataclysmAbilitySystemComponent::NoteMitigatedFromHit`, which records nothing without it. The owner's
+	 * Bulwark tree edit (2026-12-21): Flesh Oath. Two characters each have 1,000 noted as removed from a hit. Only the
+	 * second holds the stat at 2: it records the 1,000 and regenerates 20 a second, and the first regenerates nothing
+	 * from it.
+	 */
+	void ProbeRegenerationOfMitigatedFromHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), 2.0f}});
+		Plain.AbilitySystem->NoteMitigatedFromHit(1000.0f);
+		Holding.AbilitySystem->NoteMitigatedFromHit(1000.0f);
+
+		Test.TestEqual(TEXT("a character without regeneration_of_mitigated_from_hits regenerates nothing from it"),
+					   UCataclysmRegeneration::MitigationRegenerationRatePerSecond(Plain.AbilitySystem), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and one holding it at 2 regenerates 20 a second, so the rate really reads it"),
+					   UCataclysmRegeneration::MitigationRegenerationRatePerSecond(Holding.AbilitySystem), 20.0f,
+					   0.001f);
 	}
 
 	/**
@@ -19702,6 +19804,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("immune_to_crowd_control"), &ProbeConditionedImmuneToCrowdControl},
 			{TEXT("immune_to_stun"), &ProbeConditionedImmuneToStun},
 			{TEXT("immune_to_stagger"), &ProbeConditionedImmuneToStagger},
+			// AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, the owner's Bulwark tree edit (2026-12-21).
+			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
 			{TEXT("retaliation_cannot_be_mitigated"), &ProbeConditionedRetaliationCannotBeMitigated},
 			{TEXT("retaliation_radius_metres"), &ProbeConditionedRetaliationRadius},
 			{TEXT("melee_arc_full_circle"), &ProbeConditionedMeleeArcFullCircle},
@@ -22850,12 +22954,17 @@ namespace CataclysmStatExemptionTest
 			{TEXT("damage_type_immunity_on_hit_chance"), &ProbeDamageTypeImmunityOnHitChance},
 			{TEXT("damage_type_immunity_on_hit_seconds"), &ProbeDamageTypeImmunityOnHitSeconds},
 			{TEXT("retaliation_cannot_be_mitigated"), &ProbeRetaliationCannotBeMitigated},
-			{TEXT("retaliation_penetration"), &ProbeRetaliationPenetration},
 			{TEXT("blocked_damage_added_to_next_retaliation"), &ProbeBlockedDamageAddedToNextRetaliation},
 			{TEXT("retaliation_for_big_hits"), &ProbeRetaliationForBigHits},
 			{TEXT("leech_overheal_absorb_percent_of_maximum_health"), &ProbeLeechOverhealAbsorbCap},
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
+			// UNBROKEN'S SOAK IS STATED UNDER A CONDITION, so its probe is the conditioned one, as Fervour per
+			// kill's is.
+			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
+			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
+			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
+			{TEXT("regeneration_of_mitigated_from_hits"), &ProbeRegenerationOfMitigatedFromHits},
 			{TEXT("max_health_increases_count_twice"), &ProbeMaxHealthIncreasesCountTwice},
 			{TEXT("eldest_gadget_casts_every_skill"), &ProbeEldestGadgetCastsEverySkill},
 			{TEXT("trap_creep_metres_per_second"), &ProbeTrapCreepSpeed},
@@ -23446,8 +23555,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// FORTY-EIGHT SINCE THE WAR TREES' ENGINE SLICES E1 TO E3 (2026-11-27): E1's three immunities, unmitigated
 	// retaliation and the retaliation radius, E2's full-circle swing and Fervour per enemy hit, and E3's Bloodied,
 	// Berserker's Rage and Eye of the Storm. FORTY-NINE SINCE WINDOW 2 (2026-11-28): Siege Mode's gadget range. FIFTY THE SAME DAY: Last Stand
-	// Protocol's and Jury Rigged's gadget attack speed.
-	if (!TestEqual(TEXT("the fifty probes are all here"), ConditionedProbes().Num(), 50))
+	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
+	// Unbroken's share of a hit taken from Fervour.
+	if (!TestEqual(TEXT("the fifty-one probes are all here"), ConditionedProbes().Num(), 51))
 	{
 		return false;
 	}

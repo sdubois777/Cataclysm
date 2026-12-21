@@ -1895,11 +1895,6 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 						Action.bRemoveOwnStacks = true;
 						Action.OwnStacksRemovedOf = UCataclysmAbilitySystemComponent::NodeOfRowName(Effect->Enchantment);
 					}
-					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction,
-											  ESearchCase::IgnoreCase))
-					{
-						Action.NextAttackBonusOf = 1;
-					}
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction,
 											  ESearchCase::IgnoreCase))
 					{
@@ -1907,8 +1902,12 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					}
 					// AND THE RIDERS OF 2026-11-27: Unbreakable Will's blocked damage, Carnage, Spreading Thorns and Phantom
 					// Blades.
+					// AND BLOOD OATH'S RETALIATION DEALT, added as the blocked damage is (2026-12-21).
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction,
-											  ESearchCase::IgnoreCase))
+											  ESearchCase::IgnoreCase)
+						|| Effect->Action.Equals(
+							UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction,
+							ESearchCase::IgnoreCase))
 					{
 						Action.NextAttackBonusOf = 3;
 					}
@@ -1973,6 +1972,11 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 													  ESearchCase::IgnoreCase))
 					{
 						Action.Base = ECataclysmPoolActionBase::ForEachTenOfEventAmount;
+					}
+					// AND FOR EACH FERVOUR HELD, ALL OF IT SPENT: Last Resort, the Bulwark tree edit (2026-12-21).
+					else if (Effect->FractionOf.Equals(TEXT("for_each_fervour_held_spent"), ESearchCase::IgnoreCase))
+					{
+						Action.Base = ECataclysmPoolActionBase::ForEachFervourHeldSpent;
 					}
 					// AND A FLAT AMOUNT OF THE CLASS RESOURCE, with the row's chance: Opening Found, Reaper's Due and Tear
 					// Loose, the Death trees' slice C6b3 (2026-11-25).

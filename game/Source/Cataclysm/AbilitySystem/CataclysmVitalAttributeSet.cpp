@@ -1152,19 +1152,6 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 								  /*Target=*/GetOwningActor())
 							: Offence->GetPenetration();
 
-						// AND A RETALIATION BLOW'S OWN PENETRATION, ADDED. The War vow options' second slice, V2b,
-						// 2026-11-25: Blood Oath, "Your retaliation damage ignores 25% of enemy resistances", ruled a
-						// retaliation-only penetration stat. Only for a blow stamped as retaliation, asked of the
-						// attacker with no tags and a fallback of nought; never below nought.
-						if (AskingToPenetrate
-							&& Data.EffectSpec.GetSetByCallerMagnitude(
-								   FName(UCataclysmSkillEffects::RetaliationDataName),
-								   /*WarnIfNotFound=*/false, 0.0f) > 0.0f)
-						{
-							Hit.ResistancePenetration += FMath::Max(0.0f, AskingToPenetrate->StatForSkill(
-								FName(UCataclysmRetaliation::PenetrationStat), FGameplayTagContainer(), 0.0f));
-						}
-
 						// ARMOUR PENETRATION IS ASKED WITH THE ATTACK'S COUNT, so a row
 						// conditioned on how many enemies the attack struck together
 						// is judged against this blow. Issue #1515. Sundering: "Your
@@ -1918,9 +1905,29 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// AND A CHARACTER DEATH'S SPECTRAL SHIFT HAS OUT OF EXISTENCE, any wearer since issue #2899 (a player one
 				// Wearer of the Dead lent it): "becoming immune to damage", emptied here, BEFORE THE SAVES BELOW, so no
 				// save is spent on a blow that deals nothing. A creature's is emptied again further down with the Reaper's.
-				if (Guarded->IsDamageImmune() || Guarded->IsImmuneToDamageType(Hit.DamageType)
-					|| bAbsorbed || bReflected || Rod || bIgnoredByAGadget
-					|| UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this)))
+				const bool bEmptiedBeforeTheSaves = Guarded->IsDamageImmune()
+					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
+					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
+				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
+				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
+				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
+				// emptied above, which deals nothing to take a share of. Before the
+				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
+				// the whole blow, what reached health and its overkill together, and both are worked out again from
+				// what is left.
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
+					&& GetMaxHealth() > 0.0f)
+				{
+					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
+					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
+					if (Paid > 0.0f)
+					{
+						const float Left = FMath::Max(0.0f, Whole - Paid);
+						Resolved.DealtToHealth = FMath::Min(Left, GetHealth());
+						Resolved.Overkill = FMath::Max(0.0f, Left - GetHealth());
+					}
+				}
+				if (bEmptiedBeforeTheSaves)
 				{
 					Resolved.DealtToHealth = 0.0f;
 					Resolved.AbsorbedByShield = 0.0f;
@@ -2013,6 +2020,27 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					bSavedFromALethalBlow = true;
 					Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
 					Guarded->NoteLethalHitReprieved();
+				}
+
+				// AND BLOODIED BUT UNBROKEN, the owner's Bulwark tree edit of 2026-12-21: "While you hold Fervour, a
+				// hit cannot take your health below 1. The damage it would have dealt past that is taken from your
+				// Fervour instead ... If your Fervour cannot pay all of it, the hit kills you." A HIT, NOT A TICK OR AN
+				// AURA'S PULSE.
+				// AFTER THE SAVES THAT COST NOTHING and BEFORE UNDYING, which costs the whole pool: a judgement of
+				// the writing session, so the cheaper payment is asked first by a character holding both.
+				if (!bSavedFromALethalBlow && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& !Guarded->IsDamageImmune()
+					&& !Guarded->IsImmuneToDamageType(Hit.DamageType)
+					&& GetHealth() > 0.0f && GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
+					&& EmptiesHealthLessTheDelayedShare())
+				{
+					const float Overflow =
+						Resolved.DealtToHealth + Resolved.Overkill - FMath::Max(0.0f, GetHealth() - 1.0f);
+					if (FCataclysmWarFervour::PayLethalOverflowWithFervour(Guarded, Overflow, GetMaxHealth()))
+					{
+						bSavedFromALethalBlow = true;
+						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
+					}
 				}
 
 				// AND THE BERSERKER'S UNDYING, FOR A BLOW OR A TICK NEITHER SAVE ABOVE TOOK. The Fervour spends,
@@ -3244,6 +3272,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// are not in either figure.
 				Cataclysm->NoteMitigatedDamage(
 					Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				// AND FOR FLESH OATH, "prevented from hits", so A HIT AND NOT A TICK OR AN AURA'S PULSE. The owner's
+				// Bulwark tree edit, 2026-12-21.
+				if (!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
+				{
+					Cataclysm->NoteMitigatedFromHit(Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				}
 
 				// AND WHAT THE ENERGY SHIELD ABSORBED IS STORED IN A STORE OF ITS
 				// OWN, for "Damage absorbed by your energy shield is converted to
