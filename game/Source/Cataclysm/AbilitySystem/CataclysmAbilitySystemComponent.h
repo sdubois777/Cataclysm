@@ -924,14 +924,25 @@ public:
 	 * Ferryman. Read once and cleared; nought while the event loop runs. The Death trees' slice C4c1 (2026-11-25). See
 	 * `FCataclysmPoolAction::bBurstSlainForMaximumHealth`.
 	 */
-	float TakePendingSlainBurstSharePercent()
+	float TakePendingSlainBurstSharePercent(bool* OutLaysBleedAndPoison = nullptr)
 	{
+		// AND WHETHER A ROW THAT ASKED FOR IT LAYS A BLEED AND A POISON ON WHAT IT LANDS ON, Relentless (the Shadow
+		// tree's slice S6, 2026-12-20). Taken and cleared with the share, so every caller clears it.
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = false;
+		}
 		if (PoolActionDepth > 0)
 		{
 			return 0.0f;
 		}
 		const float Was = PendingSlainBurstSharePercent;
 		PendingSlainBurstSharePercent = 0.0f;
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = bPendingSlainBurstLaysBleedAndPoison;
+		}
+		bPendingSlainBurstLaysBleedAndPoison = false;
 		return Was;
 	}
 
@@ -942,6 +953,16 @@ public:
 	 */
 	void SetActingOnAKillByAHit(bool bByAHit) { bActingOnAKillByAHit = bByAHit; }
 	bool IsActingOnAKillByAHit() const { return bActingOnAKillByAHit; }
+
+	/**
+	 * Mark, around the rows a kill raises, whether that kill was made by a tick of a Bleed or a Poison: Relentless's
+	 * `ECataclysmStatCondition::KillingBlowWasBleedOrPoison` reads it. Set by the player's kill handler from the death
+	 * notice and cleared when the rows have acted. The Shadow tree's slice S6 (2026-12-20).
+	 */
+	void SetActingOnAKillByBleedOrPoison(bool bByBleedOrPoison) { bActingOnAKillByBleedOrPoison = bByBleedOrPoison; }
+
+	/** Whether this death notice's killing blow was a tick of a Bleed or a Poison: what the kill handler marks. */
+	static bool KilledByBleedOrPoison(const struct FCataclysmDeathNotice& Notice);
 
 	/**
 	 * Record, on THIS character, that it stood near an enemy `Killer` killed, now. Grim Wake's record, kept on the
@@ -1027,13 +1048,6 @@ public:
 	 * `ECataclysmStatScale::PerSecondPoisonedByYou` takes. -1 when either is missing.
 	 */
 	static float SecondsPoisonedByAsker(const UAbilitySystemComponent* Asker, const AActor* Carrier);
-
-	/**
-	 * How many times a row based on `ForEachHundredClassResourceHeld` acts: the whole hundreds of the class resource this
-	 * character holds now, as `class_resource_held` counts it, never below nought. Relentless, the Death trees' slice
-	 * C4d1 (2026-11-25).
-	 */
-	float TimesSizedByFervourHeld() const;
 
 	/**
 	 * Mark, around a hit whose skill counts every hit as from behind (`RearHits=1`), that this character is striking from
@@ -2557,6 +2571,13 @@ public:
 	static const TCHAR* BurstSlainForMaximumHealthAction;
 
 	/**
+	 * The same burst, laying a Bleed and a Poison on every enemy it lands on: Relentless. The Shadow tree's slice S6
+	 * (2026-12-20). `SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION` in `tools/generate_datatables.py`. See
+	 * `FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`.
+	 */
+	static const TCHAR* BurstSlainLayingBleedAndPoisonAction;
+
+	/**
 	 * The radius, in metres, a passive node's overkill explosion reaches: Passed On's "within 3 metres of it". The Death
 	 * trees' slice C4c1 (2026-11-25). Read only for a row whose trigger key begins `Passive_`; an item's row keeps
 	 * `UCataclysmSkillEffects::OverkillExplosionRadiusCm`, and the explosion takes the largest radius any row that asked
@@ -2579,17 +2600,18 @@ public:
 	static const TCHAR* CriticalNextHitAction;
 
 	/**
-	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm and Sidestep.
-	 * The Death trees' slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name in
-	 * `COOLDOWN_REDUCE_ACTIONS`.
+	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm, and
+	 * Sidestep until the Shadow tree's slice S3 (2026-12-20) removed it. The Death trees' slice C6a (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name in `COOLDOWN_REDUCE_ACTIONS`.
 	 */
 	static const TCHAR* CooldownReduceMovementAction;
 
 	/**
-	 * The action that lengthens a running hold before the Fervour decay: the Shadow's Keep the Count. The Death trees'
-	 * slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name as `FERVOUR_HOLD_EXTENDED_ACTION`.
+	 * The action that starts the wearer's energy shield recharge at once: the Shadow's Quick Ward, the Shadow tree's
+	 * slice S3 (2026-12-20). `tools/generate_datatables.py` holds the same name as `SHIELD_RECHARGE_STARTS_ACTION`. See
+	 * `FCataclysmPoolAction::bStartShieldRecharge`.
 	 */
-	static const TCHAR* FervourHoldExtendedAction;
+	static const TCHAR* ShieldRechargeStartsAction;
 
 	/**
 	 * The action that makes the critical strike charge an evasion grants hold two, on a roll of its Chance Percent:
@@ -2607,12 +2629,27 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
+	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
 	static const TCHAR* DashToStrongestAndStrikeAction;
+	/**
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
+	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * in `tools/generate_datatables.py`.
+	 */
+	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
 
-	/** This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. */
+	/** Blade Echo's "100% chance to bleed" on an enemy this character has marked (the Shadow tree's slice S5). */
+	static constexpr float BladeEchoBleedChancePercent = 100.0f;
+
+	/**
+	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
+	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
+	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
+	 * longer do.
+	 */
 	AActor* MarkedOrStrongestNear(float RadiusCm) const;
 
 	/**
@@ -5805,20 +5842,6 @@ public:
 	/** The overflow stacks held now, 0 once their window has run out. See `NoteFervourOverflow`. */
 	int32 FervourOverflowStacksHeld() const;
 
-	/**
-	 * The grace the last kill set, in seconds: the full length of the hold it began. -1 for a character that has never
-	 * killed. Recorded by `NoteOwnKill`. The Death trees' slice C4b1 (2026-11-25), for Kindred Fires and Borrowed Time,
-	 * whose "full length" it is, as ruled.
-	 */
-	float LastKillGraceSeconds() const { return LastKillDecayGraceSeconds; }
-
-	/**
-	 * Lengthen a hold that is still running by `Seconds`, never past now plus `FullLengthSeconds` and never shortening
-	 * it: Borrowed Time, "the time before your Fervour begins to decay is extended by 1 second for every 3 points, never
-	 * past its full length". A hold that has ended, or never began, is not extended, as ruled: once decay has begun
-	 * there is no time before it left to lengthen. The Death trees' slice C4b1 (2026-11-25).
-	 */
-	void ExtendKillDecayHold(float Seconds, float FullLengthSeconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -5849,15 +5872,6 @@ public:
 
 	/** How much Frenzy's drain must take for one `frenzy_drained`: 10, Frenetic's sentence. */
 	static constexpr float FrenzyDrainedPerEvent = 10.0f;
-
-	/**
-	 * A stat as if asked against a creature of rarity rung `RarityStep` (0 common, 1 Elite ...) with no creature in
-	 * hand, so a row under `target_rarity_is` or `target_rarity_at_least` can be judged. The Death trees' slice C4b1
-	 * (2026-11-25): before any kill, the full length of the decay hold is a common kill's grace, as ruled, and the grace
-	 * rows are written against the slain creature's rung. Everything else is read as `StatForSkill` reads it with no
-	 * tags and no target. `Fallback` when the stat has no line.
-	 */
-	float StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const;
 
 	/**
 	 * One enemy in this character's Siphon (the Death trees' slice C2, 2026-11-25): when it entered, and when it was
@@ -8465,9 +8479,6 @@ protected:
 	 */
 	float KillDecayHeldUntilSeconds = -1.0f;
 
-	/** The grace the last kill set, in seconds; -1 before any kill. See `LastKillGraceSeconds`. */
-	float LastKillDecayGraceSeconds = -1.0f;
-
 	/** How many kill payments are open. See `BeginKillPayment`. */
 	int32 KillPaymentsOpen = 0;
 
@@ -8907,8 +8918,14 @@ protected:
 	/** What The Ferryman's rows recorded for the kill in hand. See `TakePendingSlainBurstSharePercent`. */
 	float PendingSlainBurstSharePercent = 0.0f;
 
+	/** Whether a row that recorded that burst lays a Bleed and a Poison with it: Relentless. Taken with the share. */
+	bool bPendingSlainBurstLaysBleedAndPoison = false;
+
 	/** Whether the kill whose rows are acting was made by a hit. See `SetActingOnAKillByAHit`. */
 	bool bActingOnAKillByAHit = false;
+
+	/** Whether it was made by a tick of a Bleed or a Poison. See `SetActingOnAKillByBleedOrPoison`. */
+	bool bActingOnAKillByBleedOrPoison = false;
 
 	/** When this character last stood near each killer's kill, in world seconds. See `NoteNearKillBy`. */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> NearKillBy;

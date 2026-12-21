@@ -892,7 +892,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND STILL 1194 AFTER THE SOUL COLLECTOR TREE'S SLICES 7, 5 AND 8, IN ONE WRITE
 #: (`tools/reapply_soul_collector_vows_workbook.py`): ten nodes and options rewritten in place, Full Lantern one row
 #: more and Unbroken Chain one fewer.
-AUTHORED_ROWS = 1194
+#: AND TO 1192 ON 2026-12-20, THE SHADOW TREE'S SLICE S3 (`tools/reapply_shadow_tree_c_plus_plus_workbook.py`):
+#: Sidestep's two rows removed with the node, Keep the Count's two become What Doesn't Kill You's one, Slow Exhale's one
+#: is rewritten in place, and Quick Ward adds one.
+AUTHORED_ROWS = 1192
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1978,6 +1981,8 @@ CONDITION_WORDS = {
     # PASSED ON, the Death trees' slice C4c1 (2026-11-25): "the damage your hit
     # deals beyond what killing an enemy needed".
     "killing_blow_was_a_hit": ("damage your hit deals", None),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "Enemies that die from your bleed or poisons".
+    "killing_blow_was_bleed_or_poison": ("die from your bleed or poisons", None),
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Sentry Network's "while
     # within 15 meters of at least one active gadget"; Ambush's "enemies that
     # have not yet triggered one of your traps"; Overcautious's "while any of your
@@ -4517,6 +4522,8 @@ ACTION_VALUE_FORMS = {
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of
     # its maximum health".
     "burst_slain_for_share_of_maximum_health": ("bursts for {value:g}% of its maximum health",),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "explode for 50% of their total health".
+    "burst_slain_laying_bleed_and_poison": ("explode for {value:g}% of their total health",),
     # BLOOD DEBT, the Death trees' slice C4c2 (2026-11-25): "is dealt over 2
     # seconds to the strongest enemy within 10 metres". The value is the seconds.
     "pass_bleed_left_to_strongest": ("dealt over {value:g} seconds",),
@@ -4534,6 +4541,9 @@ ACTION_VALUE_FORMS = {
                "{value:g}% of your Maximum HP", "{value:g}% of your current HP",
                # AND FEAST'S "you instantly leech 1% per point of your maximum HP" (the War trees' data rows, 2026-11-27).
                "leech {value:g}% per point of your maximum HP",
+               # AND SLOW EXHALE'S FLAT AMOUNT, "Evading a hit restores 5 health per point" (the Shadow tree's slice S3,
+               # 2026-12-20).
+               "restores {value:g} health per point",
                # AND PICKED CLEAN'S "restores 1% of your maximum health for every 3 points" (the Death finish's
                # slice D, 2026-11-26).
                "restores {value:g}% of your maximum health"),
@@ -4552,9 +4562,9 @@ ACTION_VALUE_FORMS = {
     # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
     "cooldown_reduce_movement": ("takes {value:g} second for every",
                                  "takes {value:g} seconds per point"),
-    # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
-    # time before your Fervour begins to drain", one row at each step.
-    "fervour_hold_extended": ("adds {value:g} second for every",),
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
+    # your Energy Shield recharge at once." The value is 1 and is not written.
+    "shield_recharge_starts": ("starts your Energy Shield recharge at once",),
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour".
@@ -4630,8 +4640,9 @@ ACTION_VALUE_IN_WORDS = {
     ("Saboteur_capstone_50", "scrap_mine"): ("at double damage", 200.0),
     # THOUSAND CUTS, the Death trees' slice C6e (2026-11-25): "moves you straight
     # to the strongest enemy within 10 metres ... and strikes it", a hit of 100%
-    # of weapon damage, as ruled (Q6).
-    ("Shadow_capstone_200", "dash_to_strongest_and_strike"): ("and strikes it", 100.0),
+    # of weapon damage, as ruled (Q6). Its own action since the Shadow tree's
+    # slice S5 (2026-12-20): "and strikes it if they are Deathmarked".
+    ("Shadow_capstone_200", "dash_to_strongest_strike_if_marked"): ("and strikes it if they are deathmarked", 100.0),
     # SECOND WIND: "Reaching a full bar refills your health and mana", 100% of
     # each maximum.
     ("SoulCollector_capstone_50", "health"): ("refills your health", 100.0),

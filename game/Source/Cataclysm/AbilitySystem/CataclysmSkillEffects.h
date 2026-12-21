@@ -22,6 +22,18 @@ struct FGameplayEffectSpec;
 struct FCataclysmDamageResult;
 
 /**
+ * One enemy a blow landed on and what it landed, for a caller that acts on each afterwards: Relentless's burst, which
+ * lays a Bleed and a Poison on what it lands on (`UCataclysmSkillEffects::ExplodeForOverkill`, the Shadow tree's slice
+ * S6, 2026-12-20). `Landed` is `FCataclysmDamageResult::Landed`, everything the blow dealt after mitigation.
+ */
+struct FCataclysmBlowLanded
+{
+	TWeakObjectPtr<AActor> Target;
+	float DealtToHealth = 0.0f;
+	float Landed = 0.0f;
+};
+
+/**
  * How a hit reached its target, which decides two steps of the mitigation order.
  *
  * NOT WHAT THE HIT IS -- its damage and its damage type are elsewhere. This is
@@ -1328,11 +1340,14 @@ public:
 	 *                       not struck again (`FCataclysmStruckOnce`, the shotgun stat ruled 2026-12-05): a remains
 	 *                       detonation's, from `UCataclysmRemains::Detonate`. Null for every other caller, which strikes
 	 *                       every enemy in reach as before.
+	 * @param OutLanded  each enemy a blow landed on and what it landed, for Relentless's burst (the Shadow tree's slice
+	 *                   S6, 2026-12-20). Null for every other caller.
 	 * @return how many enemies a blow was sent at. Nought for an overkill or a share of nought.
 	 */
 	static int32 ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At, float Overkill,
 									float SharePercent, float RadiusCm = OverkillExplosionRadiusCm,
-									struct FCataclysmStruckOnce* OncePerTarget = nullptr);
+									struct FCataclysmStruckOnce* OncePerTarget = nullptr,
+									TArray<FCataclysmBlowLanded>* OutLanded = nullptr);
 
 	/** How far "Enemies killed by traps explode" reaches from the body: the sentence's 4 meters. Traps layer 4. */
 	static constexpr float KillingBlowExplosionRadiusCm = 400.0f;

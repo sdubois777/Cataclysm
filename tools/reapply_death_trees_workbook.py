@@ -1299,6 +1299,73 @@ NODES = tuple(
     if (node.key, node.option) in _CAPSTONE_DATA else node
     for node in NODES)
 
+#: THE SHADOW TREE'S SLICE S3 (2026-12-20): THE OWNER'S EDIT OF THE SHADOW TREE THAT NEEDED C++, part of the combined
+#: Shadow branch (S3, S5 and S6) the coordinating session ordered that day. Each holds its rows on development
+#: `fe0f7a709` as `before`, so a workbook holding them is rewritten in place and anything else is refused.
+#:
+#: - SIDESTEP (`keystone_d_kC`, a 10-point basic node despite its id) IS REMOVED: no rows. A saved allocation's points
+#:   in it are returned when the character loads (`UCataclysmPassiveTree::ReturnPointsOfRetiredNodes`), as ruled.
+#: - QUICK WARD (`keystone_d_kD`, new, the editor's `keystone_FcNT5pEncr` renamed as ruled): "Evading a hit starts your
+#:   Energy Shield recharge at once." A new action, `shield_recharge_starts`, on `dodge`.
+#: - SLOW EXHALE (`basic_spine_006`): "Evading a hit restores 5 health per point." A flat health payment on `dodge`,
+#:   Fraction Of `points`, which slice S2's dry run refused because a flat amount was Fervour's alone.
+#: - WHAT DOESN'T KILL YOU (`basic_d_c1`, Keep the Count until now): "For 4 seconds after you evade a hit, +1% increased
+#:   Maximum Energy Shield per point." An increase under `seconds_after_dodge` 4, a condition Slipstream, a Saboteur
+#:   node and two enchantments already use, so an evasion inside the 4 seconds starts them again; `max_energy_shield` is
+#:   asked through the stat pipeline (`MaximumEnergyShield`), so a conditioned row reaches play.
+#: - BLOOD DEBT (`keystone_a_kB`) keeps its row: its doubling on a Deathmarked enemy is C++.
+SHADOW_TREE_C_PLUS_PLUS_S3: tuple[Node, ...] = (
+    Node(SH + "keystone_d_kC", "Sidestep", (),
+         before=(tuple(A("cooldown_reduce_movement", 1, event="dodge", min_points=points) for points in (5, 10)),)),
+    Node(SH + "keystone_d_kD", "Quick Ward", (A("shield_recharge_starts", 1, event="dodge"),)),
+    Node(SH + "basic_spine_006", "Slow Exhale", (A("health", 5, event="dodge", fraction_of="points"),),
+         before=((R(DECAY, "increased", -5),),)),
+    Node(SH + "basic_d_c1", "What Doesn't Kill You",
+         (R("max_energy_shield", "increased", 1, cond="seconds_after_dodge", cond_value=4),),
+         before=(tuple(A("fervour_hold_extended", 1, event="dodge", min_points=points) for points in (3, 6)),)),
+)
+_S3 = {node.key: node for node in SHADOW_TREE_C_PLUS_PLUS_S3}
+NODES = tuple(
+    Node(node.key, _S3[node.key].label, _S3[node.key].rows, node.option,
+         before=_S3[node.key].before + node.before)
+    if node.option == 0 and node.key in _S3 else node
+    for node in NODES) + tuple(node for node in SHADOW_TREE_C_PLUS_PLUS_S3
+                               if not any(old.key == node.key for old in NODES))
+
+#: THE SHADOW TREE'S SLICE S5 (2026-12-20), the same branch: Thousand Cuts (the Final Cut's option 1), "Each kill moves
+#: you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked", takes its own action,
+#: `dash_to_strongest_strike_if_marked`, a move on every kill and a hit only on an enemy the wearer has marked (J10 (a)).
+#: `dash_to_strongest_and_strike` stays the Lunge enchantment's. Blade Echo (the Second Cut's option 1) keeps its row;
+#: its changes are C++ and its sentence. Folded by node and option, as the capstone data is.
+SHADOW_TREE_C_PLUS_PLUS_S5: tuple[Node, ...] = (
+    Node(SH + "capstone_200", "Thousand Cuts", (A("dash_to_strongest_strike_if_marked", 100, event="kill"),), option=1,
+         before=((A("dash_to_strongest_and_strike", 100, event="kill"),),)),
+)
+_S5 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S5}
+NODES = tuple(
+    Node(node.key, _S5[(node.key, node.option)].label, _S5[(node.key, node.option)].rows, node.option,
+         before=_S5[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S5 else node
+    for node in NODES)
+
+#: THE SHADOW TREE'S SLICE S6 (2026-12-20), the same branch: Relentless (the Third Cut's option 3), "Enemies that die
+#: from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are
+#: bleeding and poisoned." One row: The Ferryman's burst (J5, maximum health; 4 m, `SlainBurstRadiusCm`) at 50, laying a
+#: Bleed and a Poison on what it lands on, on a kill made by a tick of the wearer's Bleed or Poison. It replaces the
+#: `cooldown_reduce_all` row, a second off every cooldown per 100 Fervour held on a kill.
+SHADOW_TREE_C_PLUS_PLUS_S6: tuple[Node, ...] = (
+    Node(SH + "capstone_100", "Relentless",
+         (A("burst_slain_laying_bleed_and_poison", 50, event="kill", cond="killing_blow_was_bleed_or_poison"),),
+         option=3,
+         before=((A("cooldown_reduce_all", 1, event="kill", fraction_of="for_each_hundred_class_resource_held"),),)),
+)
+_S6 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S6}
+NODES = tuple(
+    Node(node.key, _S6[(node.key, node.option)].label, _S6[(node.key, node.option)].rows, node.option,
+         before=_S6[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S6 else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.
@@ -1455,6 +1522,9 @@ def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
                    and (_number(cells.get("Option")) or 0) == node.option]
         current = [row_from_cells(old[index]) for index in indices]
         if current and _multiset(current) == _multiset(node.rows):
+            continue
+        # A NODE WHOSE ROWS ARE REMOVED, ALREADY WITHOUT THEM: nothing to do. The Shadow's Sidestep, slice S3.
+        if not current and not node.rows:
             continue
         # AN EARLIER STATE THIS SCRIPT WROTE IS REWRITTEN IN PLACE, at the node's
         # first row, the rest dropped. See `Node.before`.

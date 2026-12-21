@@ -445,15 +445,36 @@ def test_the_node_count_is_about_seventy_four(tree):
         f"approximately 74 and the existing trees are 71 to 74.")
 
 
+#: How many keystones each tree has where it is not the design's 15. The Shadow
+#: has 16 since its slice S3 (2026-12-20): the owner's edit removed Sidestep, a
+#: 10-point BASIC node, and added Quick Ward, a one-point keystone, and the
+#: coordinating session accepted 16 (C2) and amended the design document's
+#: sentence to say so.
+KEYSTONES_WHERE_NOT_FIFTEEN = {"Shadow": 16}
+
+
 def test_there_are_exactly_fifteen_keystones(tree):
     """"15 keystones" is stated as a number rather than an approximation, and
-    all four trees hit it exactly."""
+    every tree hits it exactly, except the trees the design document names
+    with their own count (`KEYSTONES_WHERE_NOT_FIFTEEN`)."""
     name, data = tree
     keystones = nodes_of(data, "keystone")
-    assert len(keystones) == 15, (
-        f"{name}: {len(keystones)} keystones, not 15. Keystones are the "
+    expected = next((count for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items()
+                     if tree_name.lower() in name.lower()), 15)
+    assert len(keystones) == expected, (
+        f"{name}: {len(keystones)} keystones, not {expected}. Keystones are the "
         f"build-defining single-point nodes and the design document fixes the "
         f"count.")
+
+
+def test_the_design_document_states_the_trees_with_their_own_keystone_count():
+    """Each tree in `KEYSTONES_WHERE_NOT_FIFTEEN` is named in the design
+    document's sentence with its count, so the exception is the design's and not
+    only this file's."""
+    design = (REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
+    for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items():
+        assert f"the {tree_name} has {count}" in design, (
+            f"docs/Cataclysm_GDD_v2.md does not say the {tree_name} has {count} keystones")
 
 
 def test_there_are_exactly_four_capstones(tree):

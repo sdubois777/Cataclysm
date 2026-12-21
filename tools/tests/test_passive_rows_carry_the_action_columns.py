@@ -351,10 +351,18 @@ def test_a_chance_outside_above_0_to_100_is_refused(tmp_path, chance):
                             Fraction_Of="points", Chance_Percent=chance)])
 
 
-def test_a_flat_amount_is_refused_on_any_pool_but_the_class_resource(tmp_path):
-    with pytest.raises(gen.DataError, match="A flat amount is of 'class_resource' only"):
-        read(tmp_path, [row(Node=BLOCK_NODE, Action="health", Action_Event="block", Value_Per_Point=50,
+def test_a_flat_amount_is_refused_on_any_pool_but_the_class_resource_and_health(tmp_path):
+    with pytest.raises(gen.DataError, match="A flat amount is of 'class_resource' or 'health' only"):
+        read(tmp_path, [row(Node=BLOCK_NODE, Action="mana", Action_Event="block", Value_Per_Point=50,
                             Fraction_Of="points")])
+
+
+def test_a_flat_amount_of_health_is_carried_through(tmp_path):
+    """Slow Exhale's "Evading a hit restores 5 health per point", the Shadow tree's slice S3 (2026-12-20). THE
+    CONTROL for the refusal above: the same row on health is accepted."""
+    out = read(tmp_path, [row(Node=BLOCK_NODE, Action="health", Action_Event="block", Value_Per_Point=50,
+                              Fraction_Of="points")])
+    assert (out[0]["Action"], out[0]["FractionOf"], out[0]["ValuePerPoint"]) == ("health", "points", 50.0)
 
 
 def test_the_engine_names_the_same_two_scales_an_action_grants():
