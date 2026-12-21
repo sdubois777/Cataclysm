@@ -358,6 +358,14 @@ public:
 	 */
 	static float ArmBloodPrice(UAbilitySystemComponent* AbilitySystem);
 
+	/**
+	 * Last Resort (`Bulwark_keystone_trunk_003`), the owner's Bulwark tree edit of 2026-12-21: spend every Fervour
+	 * held, through `TakeFromPool`, so it is a spend as Undying's is (and, as Undying's, raises no `fervour_spent`
+	 * event). Called by `UCataclysmAbilitySystemComponent::ApplyPoolAction` for a `ForEachFervourHeldSpent` action.
+	 * @return the Fervour spent, nought for a character with no pool
+	 */
+	static float SpendAllHeld(UAbilitySystemComponent* AbilitySystem);
+
 private:
 	/** Take up to `Amount` from the pool, clamped at nought, and return what was taken. */
 	static float TakeFromPool(UAbilitySystemComponent* AbilitySystem, float Amount);

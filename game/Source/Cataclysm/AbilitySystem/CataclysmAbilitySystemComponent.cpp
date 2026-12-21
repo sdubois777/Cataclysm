@@ -13794,16 +13794,14 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	case ECataclysmPoolActionBase::EventAmount:
 		Base = EventAmount;
 		break;
-	// LAST RESORT: every Fervour held is spent (a spend, through `TakeFromPool`, as Undying's is) and the maximum is
-	// paid once for each. Health only. The owner's Bulwark tree edit, 2026-12-21.
+	// LAST RESORT: every Fervour held is spent (a spend, through `FCataclysmWarFervour::SpendAllHeld`, as Undying's
+	// is) and the maximum is paid once for each. Health only. The owner's Bulwark tree edit, 2026-12-21.
 	case ECataclysmPoolActionBase::ForEachFervourHeldSpent:
 		if (Action.Pool != HealthPoolName || !GetSet<UCataclysmClassResourceAttributeSet>())
 		{
 			return;
 		}
-		Base = GetNumericAttribute(Maximum)
-			* FCataclysmWarFervour::TakeFromPool(
-				this, GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()));
+		Base = GetNumericAttribute(Maximum) * FCataclysmWarFervour::SpendAllHeld(this);
 		break;
 	case ECataclysmPoolActionBase::Maximum:
 	default:

@@ -58,6 +58,17 @@ const TCHAR* FCataclysmWarFervour::HitShareTakenFromFervourStat = TEXT("hit_shar
 const TCHAR* FCataclysmWarFervour::LethalHitPaidFromFervourStat = TEXT("lethal_hit_paid_from_fervour");
 const TCHAR* FCataclysmWarFervour::FervourSpentHealCapStat = TEXT("fervour_spent_heal_cap_percent");
 
+float FCataclysmWarFervour::SpendAllHeld(UAbilitySystemComponent* AbilitySystem)
+{
+	if (!AbilitySystem || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+	{
+		return 0.0f;
+	}
+	const float Held =
+		AbilitySystem->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+	return TakeFromPool(AbilitySystem, Held);
+}
+
 float FCataclysmWarFervour::TakeFromPool(UAbilitySystemComponent* AbilitySystem, float Amount)
 {
 	if (!AbilitySystem || Amount <= 0.0f || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
