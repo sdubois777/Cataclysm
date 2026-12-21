@@ -1492,9 +1492,12 @@ class SheetPlan:
     changed: int
 
 
-def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
+def plan_effects(sheet, nodes: tuple[Node, ...] = NODES, any_tree: bool = False) -> SheetPlan:
     """Work out the Passive Effects sheet's new rows. Raises ReapplyError on a node
-    holding rows this script did not write."""
+    holding rows this script did not write.
+
+    `any_tree` lets a script that rewrites nodes of several trees use this planner, the "every point pays" batch's
+    (`tools/reapply_every_point_pays_workbook.py`, 2026-12-20); this script itself writes Death nodes only."""
     header, old = _read(sheet, EFFECT_COLUMNS)
     report: list[str] = []
     added: list[dict[str, object]] = []
@@ -1511,7 +1514,7 @@ def plan_effects(sheet, nodes: tuple[Node, ...] = NODES) -> SheetPlan:
     replace: dict[int, list[dict[str, object]]] = {}
     drop: set[int] = set()
     for node in nodes:
-        if not node.key.startswith(DEATH_PREFIXES):
+        if not any_tree and not node.key.startswith(DEATH_PREFIXES):
             raise ReapplyError(f"{node.key} is not a Death node; this script writes Death rows only")
         if (node.key, node.option) in seen:
             raise ReapplyError(f"{node.key} option {node.option} is listed twice")

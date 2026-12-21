@@ -771,7 +771,7 @@
       "data": {
         "kind": "basic",
         "name": "Blood Tithe",
-        "description": "Lose 5 Fervour for every 100 flat HP regenerated. While above 50% Fervour, gain 50% Maximum HP. At 6 points: The Fervour cost is reduced to 1 per 150 HP regenerated.",
+        "description": "Lose 5 Fervour for every 100 flat HP regenerated. While above 50% Fervour, gain 20% Maximum HP, plus 5% per point. At 6 points: The Fervour cost is reduced to 1 per 150 HP regenerated.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

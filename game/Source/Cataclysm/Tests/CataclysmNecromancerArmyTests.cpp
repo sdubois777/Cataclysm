@@ -1280,13 +1280,14 @@ bool FCataclysmArmyMendingDeadTest::RunTest(const FString&)
 		return false;
 	}
 	const TCHAR* Node = TEXT("Necromancer_basic_lg_c0");
-	// EVERY STEP'S ROW, one each 2 points: the rows of a "for every 2 points" sentence are fixed figures from their
-	// points, so the node at its full points holds them all.
+	// WHAT THE NODE'S ROWS PAY AT ITS FULL POINTS, as the tree pays them (`PointsPaid`): since the "every point pays"
+	// batch (2026-12-20) one row of 0.5% a point, 3% at 6, where it was a row at each of 2, 4 and 6 points.
 	float Percent = 0.0f;
 	for (const FCataclysmPassiveEffectRow* Effect :
 		 UCataclysmPassiveTree::EffectsFor(UCataclysmPassiveTree::LoadEffectTable(), FName(Node)))
 	{
-		Percent += Effect->MinPoints <= MaxPointsOf(Node) ? Effect->ValuePerPoint : 0.0f;
+		Percent += Effect->ValuePerPoint
+			* static_cast<float>(UCataclysmPassiveTree::PointsPaid(*Effect, MaxPointsOf(Node)));
 	}
 	GiveNodes(Commander, {Node});
 	SetHealthOf(Guard, HealthOf(Guard, true) * 0.5f);

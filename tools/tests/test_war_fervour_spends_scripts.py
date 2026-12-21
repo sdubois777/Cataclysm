@@ -21,7 +21,12 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import reapply_war_fervour_spends_workbook as rows  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+# THE WORKBOOK WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT, which rewrote Blood Tithe's Maximum HP row;
+# `without_the_every_point_pays_batch.py` says why.
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_every_point_pays_batch  # noqa: E402
+
+WORKBOOK = without_the_every_point_pays_batch.workbook()
 
 
 def _all_rows():
@@ -66,7 +71,11 @@ def test_the_generated_csv_holds_the_rows():
         wanted = (node, row.stat, row.kind, float(row.value), row.tags or "", row.cond or "",
                   float(row.cond_value or 0), row.scale or "", float(row.option or 0), float(row.min_points or 0),
                   float(row.reach or 0))
-        assert written.count(wanted) == 1, wanted
+        # A ROW THE "EVERY POINT PAYS" BATCH REPLACED IS GONE FROM THE TABLE, held rather than skipped.
+        held = 1
+        if node in without_the_every_point_pays_batch.REPLACED:
+            held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
+        assert written.count(wanted) == held, wanted
 
 
 def _workbook_without_the_rows(tmp_path) -> pathlib.Path:

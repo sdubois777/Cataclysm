@@ -899,7 +899,14 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
 #: The Maddening Swarm's one row replaces The Swarm's, and Hive Mind's two (the reserve added and the auras its
 #: minions carry) replace Press-Ganged's one.
-AUTHORED_ROWS = 1194
+#: AND THEN, ON 2026-12-21, THE "EVERY POINT PAYS" BATCH'S SECTION B
+#: (`tools/reapply_every_point_pays_workbook.py`): thirteen nodes' "for every N points" ladders. 61 rows are replaced
+#: by 16 -- one row a point for each ladder, Lingering Rot's 4 seconds fixed from the first point among them -- and 3
+#: are kept as they were (Crimson Tide's instant leech at 5, The Breaking Point's flag, Mantle of Bone's): 45 fewer.
+#: AND ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
+#: Reaction gains 3% trap damage a point, two more; Shared Leech and Overkill keep their counts.
+#: Together: 1194, less 45, plus 2.
+AUTHORED_ROWS = 1151
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1855,10 +1862,10 @@ def test_no_node_grants_the_same_stat_twice(effects):
 #:
 #: A VALUE FORM OF `None` MEANS THE CONDITION COMPARES NOTHING, so there is no
 #: number to find and the value is asserted to be zero instead. Issue #962.
-#: `while_bleeding` names a kind of effect rather than a threshold, and looking
-#: for any number in "While you are Bleeding, +2% increased Attack Speed per
-#: point" would find the 2 belonging to the bonus itself and pass for the wrong
-#: reason. `SCALE_WORDS` below already carries the same convention.
+#: Such a condition names a state rather than a threshold, and looking for any
+#: number in a sentence like "While you are Bleeding, +2% increased Attack Speed
+#: per point" would find the 2 belonging to the bonus itself and pass for the
+#: wrong reason. `SCALE_WORDS` below already carries the same convention.
 CONDITION_WORDS = {
     "health_at_or_below": ("at or below", "{value:g}%"),
 
@@ -1901,9 +1908,6 @@ CONDITION_WORDS = {
 
     "seconds_after_health_cost": ("after you pay a health cost",
                                   "{value:g} second"),
-    "seconds_after_foreign_damage": ("after you take damage of a cataclysm "
-                                     "type",
-                                     "{value:g} second"),
     # THE WORDS INCLUDE "above", WHICH IS THE POINT. Issue #983. This is the one
     # threshold in the tree written the other way round from every health
     # threshold, and a node reworded to "at or below" while the row kept saying
@@ -1918,13 +1922,6 @@ CONDITION_WORDS = {
     # the same day) only as "2%"; a third threshold needs its own entry here.
     "skill_health_cost_above": (("health cost is above", "costs health"),
                                 {0.0: "costs health", 2.0: "2%"}),
-
-    # THE WORDS NAME THE EFFECT, BECAUSE THE NAME IS ALL THAT SAYS WHICH ONE.
-    # Issue #962. A row reading `while_bleeding` on a node that says "While you
-    # are Poisoned" would grant its bonus in a situation the sentence never
-    # promises, and nothing at run time would report it: the character simply
-    # gets the bonus at the wrong times.
-    "while_bleeding": ("while you are bleeding", None),
 
     # THE WORDS ARE THE STATE WORDING AND NOT THE EVENT ONE, and that is the
     # whole of what this entry guards. Issue #1026. Seventeen nodes across the
@@ -2149,7 +2146,7 @@ CONDITION_WORDS = {
     # THE THREE PREDICATES THAT READ AN AILMENT ON THE OTHER CHARACTER. Issue
     # #1515. Each names its ailment, so the value form is None: there is no
     # threshold, and looking for a number would find the 2 belonging to the
-    # bonus itself, which is the trap `while_bleeding` above records.
+    # bonus itself, which is the trap the header above records.
     #
     # THE FRAGMENTS ARE WHOLE PHRASES RATHER THAN THE AILMENT'S NAME, and that
     # is what keeps each off the other two nodes. All three sentences contain
@@ -2262,17 +2259,14 @@ CONDITION_WORDS = {
     # THE THREE OF THE DEATH TREES' SLICE C6b3 (2026-11-25): Read the Blow's
     # "attacks from Elite and stronger enemies"; Vigil Over the Strong's "While
     # an Elite or stronger creature is within 15 metres" and Reaper's Due's
-    # "while a Boss is within 15 metres", the value the rung; Hunting Ground's
-    # "While no enemy is within 20 metres".
+    # "while a Boss is within 15 metres", the value the rung. (Hunting Ground's
+    # "While no enemy is within 20 metres", `no_enemy_in_reach`, was removed on
+    # 2026-12-21, unused.)
     "opponent_rarity_at_least": ("attacks from elite",
                                  {1.0: "attacks from elite and stronger enemies"}),
     "enemy_of_rarity_in_reach": (("stronger creature is within", "a boss is within"),
                                  {1.0: "elite or stronger creature is within",
                                   4.0: "a boss is within"}),
-    "no_enemy_in_reach": ("no enemy is within", None),
-    # SOUL TIDE'S "Kills within 2 seconds of each other", the kill clock that
-    # Unbroken Chain lengthens (the Death trees' slice C6c, 2026-11-25).
-    "kill_chain_within_seconds": ("of each other", "{value:g} second"),
     "target_struck_by_your_movement_skill_within_seconds": ("your movement skill hits", "{value:g} second"),
     # THE TWO OF THE DEATH TREES' SLICE C6d1 (2026-11-25): Gravekeeper's Hide's
     # "while three or more of your minions are within 6 metres of you", and
@@ -2397,7 +2391,7 @@ CONDITION_WORDS = {
     #
     # THE VALUE FORM IS None BECAUSE "FULL" NAMES THE TOP OF THE BAR. Looking
     # for a number would find the 2 belonging to the bonus itself, which is the
-    # trap `while_bleeding` records above.
+    # trap the header above records.
     "energy_shield_at_maximum": ("energy shield is full", None),
 }
 
@@ -2538,7 +2532,7 @@ def test_a_condition_matches_the_words_of_the_node_it_is_on(effects, nodes):
         if value_form is None:
             # THE CONDITION COMPARES NOTHING, SO THE VALUE MUST BE NOTHING.
             # Issue #962. `tools/generate_datatables.py` refuses to write one on
-            # a row carrying `while_bleeding`, and the engine ignores the column
+            # a row carrying such a condition, and the engine ignores the column
             # for that predicate, so a number here would be a number that does
             # nothing while looking as though it did.
             assert value == 0.0, (
@@ -3289,7 +3283,8 @@ VALUE_FORMS = {
     # one node each, told apart by the words after each number. Lingering Rot's "1 second for every 2 points" and "10% of
     # the detonation's damage"; Mass Grave's "within 3 metres" and "each for 40% damage"; Living Bombs' "a 50% chance to
     # raise a husk" and "lasts 8 seconds"; The Horde Ascendant's "within 10 metres" and "at 10% of its damage".
-    "minion_detonation_rot_seconds": ("{value:g} second for every",),
+    # AND, SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Lingering Rot's fixed "rotting ground for 4 seconds".
+    "minion_detonation_rot_seconds": ("{value:g} second for every", "rotting ground for {value:g} seconds"),
     "minion_detonation_rot_percent": ("{value:g}% of the detonation",),
     "minion_detonation_spreads_percent": ("each for {value:g}% damage",),
     "minion_detonation_spread_radius_metres": ("within {value:g} metres",),
@@ -3299,7 +3294,9 @@ VALUE_FORMS = {
     "minion_skill_copy_damage_percent": ("at {value:g}% of its damage",),
     # MANTLE OF BONE'S DETONATION, the Death finish's slice D (2026-11-26): "dealing 1% for every 2 points of the dead
     # creature's maximum health", a row at each step, beside its flag's 1.
-    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",),
+    # "PER POINT" SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Mantle of Bone's 0.5% a point.
+    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",
+                                                     "{value:g}% per point of the dead creature's maximum"),
     # AND GRAVEFINDER'S REACH, the same slice: "within 1 metre per point of remains".
     "remains_raise_reach_metres": ("{value:g} metre per point",),
     # AND MANY MADE ONE, the same slice: "each point takes 2 off the percentage".
@@ -5632,6 +5629,9 @@ STATED_ONCE_BESIDE_A_PER_POINT_ROW = {
 ONE_ROW_FOR_EACH_POINT_COUNT = {"Berserker_dw_006": "Open Wound's wound lasts 2 seconds per point"}
 
 FIXED_FROM_THE_FIRST_POINT = frozenset({
+    # LINGERING ROT'S "rotting ground for 4 seconds" (the "every point pays" batch, 2026-12-20): one figure from the
+    # first point, because half a second of ground is gone before its first damage; its damage is the per-point part.
+    ("Necromancer_basic_ch_a1", "minion_detonation_rot_seconds"),
     # MADE ROOM'S DETONATION ON RELEASE (the finishing of the Death Cataclysm, slice C, 2026-11-26): "A minion of yours
     # that is released to make room for another detonates as it goes" is one switch whatever the points; the two
     # increases beside it are the per-point figures.
@@ -5762,42 +5762,21 @@ def test_a_row_stopping_at_n_points_is_on_a_node_whose_sentence_says_at_n_points
     assert not wrong, wrong
 
 
-def test_a_for_every_n_points_sentence_has_a_row_at_every_step(effects, nodes):
-    """A node saying "for every N points" carries one row at each multiple of N
-    up to its maximum, and none at any other point. 2026-11-24.
+def test_no_node_says_for_every_n_points(nodes):
+    """No passive node's sentence says "for every N points": a node pays from its first point. The project owner's
+    ruling of 2026-12-20, through the coordinating session, and the "every point pays" batch that applied it rewrote
+    the last thirteen such sentences as one row a point.
 
-    THE STEPS ARE THE ONLY PLACE THE NUMBER OF STEPS IS WRITTEN. A series
-    missing its last row grants a fifth less than the sentence at full points,
-    and one with a row at 3 in a series of 2s grants a step a point early; both
-    pass every other check here, because each row's value is right.
+    THIS REPLACES `test_a_for_every_n_points_sentence_has_a_row_at_every_step` (2026-11-24), which held each such
+    sentence to a row at every multiple of its N. With no sentence left it checked nothing, and its own control said
+    so. THE CONTROL here is that the pattern still recognises the shape it bans, so a pattern broken into matching
+    nothing cannot pass this for the wrong reason.
     """
-    #: THE DEMONIC TREES' NODES, AND ANY OTHER NODE ONCE IT HAS A ROW OF ITS OWN.
-    #: Since the Death trees of 2026-11-24, whose whole-number sentences say "for
-    #: every N points" on nodes most of which wait for code. An unwritten node is
-    #: not a series missing a step, and `test_every_demonic_at_n_points_clause_
-    #: has_a_row_from_n_points` below scopes its own check the same way.
-    demonic = {"Masochist", "Ravager", "Ritualist"}
-    authored = {row["Node"] for row in effects}
-    wrong = []
-    checked = 0
-    for name, node in nodes.items():
-        if node.get("Tree") not in demonic and name not in authored:
-            continue
-        for n in {int(x) for x in FOR_EVERY_N_POINTS.findall(node.get("Description", ""))}:
-            checked += 1
-            most = int(node["MaxPoints"])
-            wanted = list(range(n, most + 1, n))
-            by_stat: dict[str, list[int]] = {}
-            for row in effects:
-                points = int(float(row.get("MinPoints", 0) or 0))
-                if row["Node"] == name and points:
-                    by_stat.setdefault(row["Stat"], []).append(points)
-            series = [sorted(p) for p in by_stat.values() if all(x % n == 0 for x in p)]
-            if sorted(wanted) not in series:
-                wrong.append(f"{name} says 'for every {n} points' over {most} points, "
-                             f"so rows from {wanted}; its stepped rows are {by_stat}")
-    assert checked, "no node says 'for every N points', so this checks nothing"
-    assert not wrong, wrong
+    assert FOR_EVERY_N_POINTS.findall("+1% increased damage for every 2 points") == ["2"]
+    ladders = sorted(name for name, node in nodes.items()
+                     if FOR_EVERY_N_POINTS.search(node.get("Description", "")))
+    assert not ladders, (f"{ladders} say 'for every N points'. A node pays from its first point (ruled 2026-12-20): "
+                         f"write one row a point, decimals allowed, with the same total at full points.")
 
 
 def test_every_demonic_at_n_points_clause_has_a_row_from_n_points(effects, nodes):

@@ -240,8 +240,8 @@ public:
 	static float RetaliationPulseDrainStep(ACataclysmCharacterBase* Character, float SecondsInStep);
 
 	/**
-	 * Crimson Tide (`Berserker_leech_001`): "Every 10 Fervour you spend or drain generates a heal equal to 1% of your
-	 * maximum HP for every 2 points." The share of maximum health healed for each whole 10 spent or drained; 10 is the
+	 * Crimson Tide (`Berserker_leech_001`): "Every 10 Fervour you spend or drain generates a heal equal to 0.5% of your
+	 * maximum HP per point." (1% for every 2 points until the "every point pays" batch of 2026-12-20.) The share of maximum health healed for each whole 10 spent or drained; 10 is the
 	 * stat's unit, as it is Undying's.
 	 */
 	static const TCHAR* HealthPerTenFervourSpentStat;

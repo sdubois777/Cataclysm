@@ -2978,67 +2978,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			UCataclysmAllyDamageShare::PayShares(
 				WearersToShareWith, Data.EffectSpec.GetContext(), TakenFromHealth, Hit.DamageType);
 
-			// AND A HIT OF A CATACLYSM TYPE THIS CHARACTER DOES NOT SHARE
-			// OPENS A WINDOW A PASSIVE NODE CAN READ. Issue #975. The
-			// Masochist's Cataclysmic Resonance grants "+1% increased damage
-			// per point for 5 seconds after you take damage of a Cataclysm
-			// type other than Demonic", and nothing recorded that anything of
-			// the sort had happened.
-			//
-			// WHAT REACHED THE CHARACTER, NOT WHAT WAS AIMED AT IT. A blow
-			// that was evaded or wholly mitigated removed nothing, and is not
-			// damage taken. A shield absorbing it IS damage taken, which is
-			// why both figures count here -- as they do for Fervour above
-			// since issue #2873, ruled 2026-11-24.
-			//
-			// OTHER THAN THE CHARACTER'S OWN TYPE, read from its weapon. An
-			// untyped hit opens nothing, which is what keeps a player's own
-			// damage -- untyped by the decision of 2026-08-12 -- from opening
-			// this every time it retaliates.
-			//
-			// NOR BY A SHARE OF AN ALLY'S BLOW, which opens no window of this character's (R7). Ruled 2026-10-15, and
-			// read by each of the windows, the counts, the stacks and the two modifiers below.
-			if (Outcome.DealtToHealth + Outcome.AbsorbedByShield
-					+ Outcome.AbsorbedByTemporary > 0.0f
-				&& !Hit.DamageType.IsNone() && !bShareOfAnAllysDamage)
-			{
-				// THE BODY'S WEAPON, NOT THE SET OWNER'S. Issue #1755. A player's
-				// weapon slots are on its character, and asked of the player state
-				// this read "" for every player, so a hit of the player's own type
-				// opened the foreign-damage window too.
-				//
-				// "OWN" IS ANY TYPE THE CHARACTER CARRIES, ruled 2026-10-25 (Q8),
-				// issue #837 layer 2: a character whose weapons carry Demonic and
-				// War opens nothing on a War hit, and opens the window on a Void one.
-				if (!UCataclysmWeaponSlotsComponent::CarriesDamageType(
-						CataclysmDefendingBody(*this), Hit.DamageType))
-				{
-					if (UCataclysmAbilitySystemComponent* Cataclysm =
-							Cast<UCataclysmAbilitySystemComponent>(
-								GetOwningAbilitySystemComponent()))
-					{
-						Cataclysm->NoteForeignDamageTaken();
-					}
-				}
-			}
-
 			// AND A BLOW THIS CHARACTER BLOCKED OPENS A WINDOW AN ENCHANTMENT
 			// CAN READ. Issue #1826. "Blocking an attack grants 10%-20%
 			// increased damage for 3 seconds" is the row.
 			//
-			// A SEPARATE BRANCH FROM THE WINDOW ABOVE, AND NOT NESTED IN IT,
-			// because the two ask different questions and the answers come
-			// apart in both directions. That one wants a Cataclysm type the
-			// character does not share, whatever became of the blow; this one
-			// wants a block, whatever type it was. A blocked hit of a foreign
-			// type opens both, an unblocked foreign one opens only that, and a
-			// blocked hit of the character's own type opens only this.
+			// A BLOCK, WHATEVER TYPE THE BLOW WAS.
 			//
-			// WHAT WAS BLOCKED, NOT WHAT GOT THROUGH, which is the one place
-			// this differs from its neighbour. That branch is gated on health
-			// or shield actually losing something; this is not, because the
+			// WHAT WAS BLOCKED, NOT WHAT GOT THROUGH: this is not gated on
+			// health or shield actually losing something, because the
 			// sentence says "blocking an attack" and says nothing about what
-			// survived. A block that stopped the blow completely still opens
+			// survived.
+			//
+			// NOR BY A SHARE OF AN ALLY'S BLOW, which opens no window of this character's (R7). Ruled 2026-10-15, and
+			// read by each of the windows, the counts, the stacks and the two modifiers below. A block that stopped the blow completely still opens
 			// the window, and this line is reachable for such a blow: the
 			// comment on the energy shield's refill wait above records that an
 			// evaded blow reaches here too.

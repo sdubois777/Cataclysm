@@ -1846,114 +1846,6 @@ namespace CataclysmConditionalDamageTest
 	}
 }
 
-CATACLYSM_CONDITIONAL_TEST(FCataclysmForeignDamageOpensAWindowTest,
-	"Cataclysm.ConditionalDamage.DamageOfAnotherCataclysmTypeOpensAWindow")
-{
-	using namespace CataclysmConditionalDamageTest;
-
-	CataclysmTestWorld::SilenceCriticalStrikes();
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world to fight in"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	FCaster Defender(World);
-	MakeReachable(Defender);
-	GiveOwnDamageType(Defender, TEXT("Demonic"));
-
-	ACataclysmEnemyCharacter* Attacker = SpawnAttacker(World, TEXT("War"));
-	if (!TestNotNull(TEXT("a War attacker"), Attacker))
-	{
-		return false;
-	}
-
-	// NOTHING HAS HAPPENED YET, asserted before the hit. Without this the check
-	// afterwards would pass just as well if the window were open from birth.
-	TestEqual(TEXT("a character that has taken nothing has no window"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), -1.0f, 0.001f);
-
-	const float Before = Defender.Vitals->GetHealth();
-	UCataclysmSkillEffects::ApplyHit(Attacker, Defender.Actor,
-									 /*DamagePercent=*/100.0f);
-	if (!TestTrue(TEXT("the hit reached the defender"),
-				  Defender.Vitals->GetHealth() < Before))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("a War hit on a Demonic character opens the window, now"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), 0.0f, 0.001f);
-
-	// AND IT AGES BY ITSELF, with nothing else happening.
-	World->TimeSeconds += 6.0f;
-	TestEqual(TEXT("and six seconds later it has been open that long"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), 6.0f, 0.01f);
-
-	// AND THE STATE THE PIPELINE IS HANDED CARRIES IT, which is the join
-	// between this timestamp and the bonus that reads it.
-	TestEqual(TEXT("and the state handed to the pipeline says the same"),
-		Defender.AbilitySystem->CurrentConditions().SecondsSinceForeignDamage,
-		6.0f, 0.01f);
-
-	return true;
-}
-
-CATACLYSM_CONDITIONAL_TEST(FCataclysmOwnTypeDoesNotOpenAWindowTest,
-	"Cataclysm.ConditionalDamage.DamageOfTheCharactersOwnTypeOpensNoWindow")
-{
-	using namespace CataclysmConditionalDamageTest;
-
-	// THE SAME HIT, THE SAME DEFENDER, AND ONLY THE TYPE DIFFERENT. This is
-	// what says the node is about a FOREIGN Cataclysm rather than about being
-	// hit at all. Without it the test above would pass just as well for a
-	// window that opened on any damage whatsoever.
-	CataclysmTestWorld::SilenceCriticalStrikes();
-
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("a world to fight in"), World))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-	FCaster Defender(World);
-	MakeReachable(Defender);
-	GiveOwnDamageType(Defender, TEXT("Demonic"));
-
-	ACataclysmEnemyCharacter* Attacker = SpawnAttacker(World, TEXT("Demonic"));
-	if (!TestNotNull(TEXT("a Demonic attacker"), Attacker))
-	{
-		return false;
-	}
-
-	const float Before = Defender.Vitals->GetHealth();
-	UCataclysmSkillEffects::ApplyHit(Attacker, Defender.Actor,
-									 /*DamagePercent=*/100.0f);
-	if (!TestTrue(TEXT("the hit reached the defender"),
-				  Defender.Vitals->GetHealth() < Before))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("a Demonic hit on a Demonic character opens no window"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), -1.0f, 0.001f);
-
-	// AND YET IT STILL BUILDS A BLOODLUST STACK. Issue #1003. The two rules sit
-	// side by side in the same branch of the vital attribute set and ask
-	// different questions: the window wants a Cataclysm type the character does
-	// NOT share, and the stack wants damage of any kind from anything. A hit of
-	// the character's own type is the case that separates them, which is why
-	// this assertion is here rather than in a test of its own.
-	TestEqual(TEXT("but it does build a Bloodlust stack"),
-		UCataclysmStacks::Held(Defender.AbilitySystem,
-							   ECataclysmStackKind::Bloodlust), 1);
-
-	return true;
-}
-
 CATACLYSM_CONDITIONAL_TEST(FCataclysmDamageTakenBuildsAStackTest,
 	"Cataclysm.ConditionalDamage.TakingDamageBuildsABloodlustStack")
 {
@@ -2064,7 +1956,7 @@ namespace CataclysmConditionalDamageTest
 }
 
 CATACLYSM_CONDITIONAL_TEST(FCataclysmBlockOpensAWindowTest,
-	"Cataclysm.ConditionalDamage.ABlockedBlowOpensTheBlockWindowAndNotTheForeignOne")
+	"Cataclysm.ConditionalDamage.ABlockedBlowOpensTheBlockWindow")
 {
 	using namespace CataclysmConditionalDamageTest;
 
@@ -2085,10 +1977,6 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmBlockOpensAWindowTest,
 	// it, so the defender still loses health and the hit still resolves.
 	Defender.Combat->SetBlockChance(100.0f);
 
-	// AND THE ATTACKER SHARES THE DEFENDER'S TYPE, which is what makes this the
-	// negative half of the collision test. A Demonic blow on a Demonic
-	// character opens no foreign-damage window, so anything that stamps that
-	// clock here is stamping clocks it was not asked to.
 	ACataclysmEnemyCharacter* Attacker = SpawnAttacker(World, TEXT("Demonic"));
 	if (!TestNotNull(TEXT("a Demonic attacker"), Attacker))
 	{
@@ -2118,22 +2006,15 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmBlockOpensAWindowTest,
 		Defender.AbilitySystem->CurrentConditions().SecondsSinceBlock,
 		0.0f, 0.001f);
 
-	// AND IT OPENED NOTHING ELSE. Half of the collision test.
-	TestEqual(TEXT("and a blow of the character's own type opens no "
-				   "foreign-damage window"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), -1.0f, 0.001f);
-
 	return true;
 }
 
 CATACLYSM_CONDITIONAL_TEST(FCataclysmUnblockedOpensNoBlockWindowTest,
-	"Cataclysm.ConditionalDamage.AnUnblockedBlowOpensTheForeignWindowAndNotTheBlockOne")
+	"Cataclysm.ConditionalDamage.AnUnblockedBlowOpensNoBlockWindow")
 {
 	using namespace CataclysmConditionalDamageTest;
 
-	// THE OTHER HALF OF THE COLLISION TEST, and the two together are what say
-	// the two clocks ask different questions. This one takes a blow that is
-	// NOT blocked and IS of a foreign type: the exact mirror of the test above.
+	// THE MIRROR OF THE TEST ABOVE: a blow that is NOT blocked.
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -2172,11 +2053,11 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmUnblockedOpensNoBlockWindowTest,
 		Defender.AbilitySystem->CurrentConditions().SecondsSinceBlock,
 		-1.0f, 0.001f);
 
-	// AND THE NEIGHBOURING WINDOW DID OPEN, which is the positive control. A
+	// AND THE HIT-TAKEN WINDOW DID OPEN, which is the positive control. A
 	// change that simply stopped stamping anything would pass the assertions
 	// above and fail this one.
-	TestEqual(TEXT("and a foreign blow still opens the foreign window"),
-		Defender.AbilitySystem->SecondsSinceForeignDamageTaken(), 0.0f, 0.001f);
+	TestEqual(TEXT("and the blow still opens the hit-taken window"),
+		Defender.AbilitySystem->SecondsSinceHitTaken(), 0.0f, 0.001f);
 
 	return true;
 }
@@ -2332,13 +2213,6 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 	// TOGETHER with its neighbours rather than instead of them. A test written
 	// to the old rule would assert something untrue about it, so the shape of
 	// the assertion has to change with the thing it asserts.
-	//
-	// AND THE FOREIGN-DAMAGE WINDOW IS IN THE TABLE THOUGH THIS CHANGE DOES NOT
-	// TOUCH IT, because it is the one that comes apart from the others most
-	// sharply: it is reached only when health or energy shield actually lost
-	// something, so an evaded blow -- which deals nothing by definition --
-	// opens every other window on this list and not that one. Leaving it out
-	// would leave the most interesting column unwritten.
 	CataclysmTestWorld::SilenceCriticalStrikes();
 
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
@@ -2357,7 +2231,6 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 		bool bBlockWindow;
 		bool bDodgeWindow;
 		bool bHitTakenWindow;
-		bool bForeignWindow;
 	};
 
 	// A FRESH DEFENDER PER ROW, because the clocks live on the character and a
@@ -2365,16 +2238,13 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 	// from "still open from the last".
 	const FCase Cases[] = {
 		{TEXT("an evaded blow"), /*Evasion=*/100.0f, /*Block=*/0.0f, TEXT("War"),
-		 /*block=*/false, /*dodge=*/true, /*hit=*/true, /*foreign=*/false},
+		 /*block=*/false, /*dodge=*/true, /*hit=*/true},
 
-		{TEXT("a blocked blow of a foreign type"), 0.0f, 100.0f, TEXT("War"),
-		 true, false, true, true},
+		{TEXT("a blocked blow"), 0.0f, 100.0f, TEXT("War"),
+		 true, false, true},
 
-		{TEXT("a plain blow of a foreign type"), 0.0f, 0.0f, TEXT("War"),
-		 false, false, true, true},
-
-		{TEXT("a plain blow of the character's own type"), 0.0f, 0.0f, TEXT("Demonic"),
-		 false, false, true, false},
+		{TEXT("a plain blow"), 0.0f, 0.0f, TEXT("War"),
+		 false, false, true},
 	};
 
 	// EVASION IS CAPPED AT 60 SINCE 2026-12-16, so high evasion alone no longer makes an evade certain: the roll is pinned at 0.
@@ -2410,8 +2280,6 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 		const float Block = Defender.AbilitySystem->SecondsSinceBlocked();
 		const float Dodge = Defender.AbilitySystem->SecondsSinceEvaded();
 		const float Hit = Defender.AbilitySystem->SecondsSinceHitTaken();
-		const float Foreign =
-			Defender.AbilitySystem->SecondsSinceForeignDamageTaken();
 
 		TestEqual(FString::Printf(TEXT("%s and the block window"), Case.What),
 				  Block, Case.bBlockWindow ? 0.0f : -1.0f, 0.001f);
@@ -2419,9 +2287,6 @@ CATACLYSM_CONDITIONAL_TEST(FCataclysmOneBlowOpensExactlyTheRightWindowsByTableTe
 				  Dodge, Case.bDodgeWindow ? 0.0f : -1.0f, 0.001f);
 		TestEqual(FString::Printf(TEXT("%s and the hit-taken window"), Case.What),
 				  Hit, Case.bHitTakenWindow ? 0.0f : -1.0f, 0.001f);
-		TestEqual(FString::Printf(TEXT("%s and the foreign-damage window"),
-								  Case.What),
-				  Foreign, Case.bForeignWindow ? 0.0f : -1.0f, 0.001f);
 
 		// AND THE STATE THE PIPELINE IS HANDED AGREES WITH THE READERS, which
 		// is the join between a timestamp and the row that reads it.

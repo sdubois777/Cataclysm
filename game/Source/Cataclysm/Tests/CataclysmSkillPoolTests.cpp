@@ -45,11 +45,11 @@
  * and `DefaultFillFrom` (each slot's first entry); `UCataclysmWeaponSlotsComponent::InFillOrder` (the creation type
  * first when carried); the pawn handing the slots every worn weapon type in slot order and every carried type
  * (`ACataclysmPlayerCharacter::FillAbilitySlotsFromWornWeapon`); and the two readers of a character's "own" damage
- * type moved to the set question: the foreign-damage window and a triggered skill's lookup.
+ * type moved to the set question: a triggered skill's lookup. (The foreign-damage window was the other reader until it
+ * was removed on 2026-12-21, unused, by the "every point pays" batch's section C.)
  *
  * WHAT THEY DO NOT GUARD. The three readers in `CataclysmDungeonGameMode.cpp` (Echo Chamber's and Wild Magic's lookups
- * and the Wild Magic panel line), which still ask `DamageTypeOf`, the first carried type: that file was outside this
- * layer's brief. Choosing a skill (layer 3) and a screen (layer 4).
+ * and the Wild Magic panel line), which ask `DamageTypesOf`: that file was outside this layer's brief. Choosing a skill (layer 3) and a screen (layer 4).
  *
  * THE REAL TABLE, `DT_WeaponSkills`, and every expected list is read from `SkillsFor` on it rather than written here,
  * so a designed row changing moves both sides. Only Demonic and War have designed rows on 2026-10-25, five per weapon
@@ -704,113 +704,6 @@ bool FCataclysmSkillPoolFillOrderTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolForeignWindowTest,
-	"Cataclysm.SkillPool.AHitOfAnyCarriedTypeIsTheCharactersOwnAndOpensNoForeignWindow",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Q8 on the first reader, `UCataclysmVitalAttributeSet`'s foreign-damage window (Cataclysmic Resonance): a character
- * carrying Demonic and War is not hit by a foreign type when struck by War, and is when struck by Void. The control is
- * the same character carrying Demonic alone, whom the War hit opens the window for.
- *
- * A BARE DEFENDER WITH ITS OWN ABILITY SYSTEM, as `Cataclysm.ConditionalDamage.DamageOfAnotherCataclysmTypeOpensAWindow`
- * builds one, and the types handed to its weapon slots as the pawn hands them. The world's clock is moved by hand so a
- * window that did not reopen reads its age.
- */
-bool FCataclysmSkillPoolForeignWindowTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillPoolTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	// THE DEFENDER, AT THE ORIGIN: nothing of its own stops a hit.
-	AActor* Defender = World->SpawnActor<AActor>();
-	if (!TestNotNull(TEXT("set-up: a defender"), Defender))
-	{
-		return false;
-	}
-	UCataclysmAbilitySystemComponent* Abilities = NewObject<UCataclysmAbilitySystemComponent>(Defender);
-	Abilities->RegisterComponent();
-	UCataclysmCombatAttributeSet* Combat = NewObject<UCataclysmCombatAttributeSet>(Defender);
-	UCataclysmVitalAttributeSet* Vitals = NewObject<UCataclysmVitalAttributeSet>(Defender);
-	Abilities->AddAttributeSetSubobject(Combat);
-	Abilities->AddAttributeSetSubobject(Vitals);
-	Abilities->InitAbilityActorInfo(Defender, Defender);
-	Combat->SetArmor(0.0f);
-	Combat->SetEvasion(0.0f);
-	Combat->SetBlockChance(0.0f);
-	Combat->SetDamageReduction(0.0f);
-	Vitals->SetMaxHealth(1'000'000.0f);
-	Vitals->SetHealth(1'000'000.0f);
-	UCataclysmWeaponSlotsComponent* Slots = NewObject<UCataclysmWeaponSlotsComponent>(Defender);
-	Slots->RegisterComponent();
-
-	// TWO ATTACKERS, FIVE METRES EITHER SIDE.
-	const auto Attacker = [World](const FVector& Where, FName Type)
-	{
-		ACataclysmEnemyCharacter* Made = World->SpawnActor<ACataclysmEnemyCharacter>(Where, FRotator::ZeroRotator);
-		if (Made)
-		{
-			Made->DamageType = Type;
-			if (UAbilitySystemComponent* System = Made->GetAbilitySystemComponent())
-			{
-				System->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), 1'000.0f);
-			}
-		}
-		return Made;
-	};
-	ACataclysmEnemyCharacter* WarAttacker = Attacker(FVector(500.0f, 0.0f, 0.0f), War);
-	ACataclysmEnemyCharacter* VoidAttacker = Attacker(FVector(-500.0f, 0.0f, 0.0f), VoidName);
-	if (!TestNotNull(TEXT("set-up: a War attacker"), WarAttacker)
-		|| !TestNotNull(TEXT("set-up: a Void attacker"), VoidAttacker))
-	{
-		return false;
-	}
-	const auto Strike = [this, Defender, Vitals](ACataclysmEnemyCharacter* By)
-	{
-		const float Before = Vitals->GetHealth();
-		UCataclysmSkillEffects::ApplyHit(By, Defender, /*DamagePercent=*/100.0f);
-		return TestTrue(TEXT("set-up: the hit reached the defender"), Vitals->GetHealth() < Before);
-	};
-
-	// THE CONTROL: CARRYING DEMONIC ALONE, a War hit is foreign.
-	Slots->UseDamageTypes({TEXT("Demonic")});
-	TestFalse(TEXT("control: carrying Demonic alone, War is not its own"),
-			  UCataclysmWeaponSlotsComponent::CarriesDamageType(Defender, War));
-	TestEqual(TEXT("control: nothing has opened the window yet"), Abilities->SecondsSinceForeignDamageTaken(), -1.0f,
-			  0.001f);
-	if (!Strike(WarAttacker))
-	{
-		return false;
-	}
-	TestEqual(TEXT("control: a War hit on a Demonic carrier opens the window, now"),
-			  Abilities->SecondsSinceForeignDamageTaken(), 0.0f, 0.001f);
-	World->TimeSeconds += 6.0f;
-	TestEqual(TEXT("control: and six seconds later it is six seconds old"), Abilities->SecondsSinceForeignDamageTaken(),
-			  6.0f, 0.01f);
-
-	// CARRYING DEMONIC AND WAR: a War hit is its own, and the window is not opened again.
-	Slots->UseDamageTypes({TEXT("Demonic"), TEXT("War")});
-	TestTrue(TEXT("carrying Demonic and War, War is its own"),
-			 UCataclysmWeaponSlotsComponent::CarriesDamageType(Defender, War));
-	if (!Strike(WarAttacker))
-	{
-		return false;
-	}
-	TestEqual(TEXT("a War hit on a Demonic and War carrier opens nothing: the window is still six seconds old"),
-			  Abilities->SecondsSinceForeignDamageTaken(), 6.0f, 0.01f);
-
-	// AND A TYPE IT DOES NOT CARRY STILL OPENS IT.
-	if (!Strike(VoidAttacker))
-	{
-		return false;
-	}
-	TestEqual(TEXT("a Void hit on the same carrier opens it, now"), Abilities->SecondsSinceForeignDamageTaken(), 0.0f,
-			  0.001f);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolRepeatLookupTest,
 	"Cataclysm.SkillPool.ARepeatFindsASkillOfTheSecondCarriedType",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -819,7 +712,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillPoolRepeatLookupTest,
  * Q8 on the second reader, `UCataclysmTriggeredSkill`'s lookup of a used skill's row (`FindTheSkillUsed`, which a
  * repeat row and a kept-stack cast both ask): a skill of any carried type is found. Carom is a Demonic skill. A
  * possessed player carrying War alone cannot repeat it (the control), and carrying War then Demonic can, though War is
- * the first carried type and `DamageTypeOf` names War.
+ * the first carried type.
  *
  * THE REPEAT ROW IS MADE BY HAND, as `Cataclysm.Enchantments.ARepeatRowRepeatsTheSkillJustUsedFreeAtTheSameAim` makes
  * it, with the roll pinned. Nothing is worn or taken off after the row is handed over, so no refresh replaces it.
@@ -871,10 +764,9 @@ bool FCataclysmSkillPoolRepeatLookupTest::RunTest(const FString&)
 	TestFalse(TEXT("control: carrying War alone, the repeat is not made"),
 			  UCataclysmTriggeredSkill::MakePendingRepeat(Carrier.Character));
 
-	// CARRYING WAR AND THEN DEMONIC: War first, as `DamageTypeOf` reads it, and Carom is found under Demonic.
+	// CARRYING WAR AND THEN DEMONIC: War first, and Carom is found under Demonic.
 	Carrier.Slots->UseDamageTypes({TEXT("War"), TEXT("Demonic")});
-	TestEqual(TEXT("War is the first carried type"), UCataclysmWeaponSlotsComponent::DamageTypeOf(Carrier.Character),
-			  FString(TEXT("War")));
+	TestEqual(TEXT("War is the first carried type"), Carrier.Slots->GetDamageType(), FString(TEXT("War")));
 	UseCarom();
 	TestEqual(TEXT("the use records a repeat of Carom again"), Carrier.AbilitySystem->PendingRepeatSkill(),
 			  FName(*Carom->Name));

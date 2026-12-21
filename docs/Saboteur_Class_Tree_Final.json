@@ -67,7 +67,7 @@
       "data": {
         "kind": "basic",
         "name": "Overkill",
-        "description": "When Fervour is generated while already at maximum, gain a stack of Overkill granting +5% damage. Stacks up to 4 times and lasts 2 seconds.",
+        "description": "When Fervour is generated while already at maximum, gain a stack of Overkill granting +0.625% damage per point. Stacks up to 4 times and lasts 2 seconds.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -397,7 +397,7 @@
       "data": {
         "kind": "basic",
         "name": "Chain Reaction",
-        "description": "When a trap is triggered, the nearest inactive trap within 8 meters is also triggered. At 4 points: This chain can occur once per second.",
+        "description": "When a trap is triggered, the nearest inactive trap within 8 meters is also triggered. +3% trap damage per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6

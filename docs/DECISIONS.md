@@ -2,6 +2,131 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
+
+**SAID FIRST.**
+- **The design workbook was written on 2026-12-21, after the Ritualist edit (#3479) merged**, by
+  `tools/reapply_every_point_pays_workbook.py` on the merged workbook. The Passive Effects sheet then held 1151 rows,
+  and the regenerated tables matched the ones made earlier from a copy.
+- **Nobody has played it.** Built and run in Unreal in one window on 2026-12-21 at 9025337ea: the build compiled 111
+  files; the DataTable assets were regenerated; nine groups passed at their predicted counts (EmpireTree. 26,
+  ShadowEdit. 5, StatPipeline. 49, ConditionalDamage. 37, FervourOnEvents. 7, FervourLossAndChain. 6, SkillPool. 13,
+  Death. 30, EvadeAndFull. 4); and the whole run printed "8096 tests performed, 8096 succeeded, 0 failed", 1470
+  saves written and deleted, 0 left behind, every declared test reported.
+- **TWO GUARD PROOFS, BOTH AS PREDICTED.** Each changed an empty-table guard's `Num() == 0` to `Num() < 0`. The passive
+  tree's (`CataclysmPassiveTree.cpp`) failed only `Cataclysm.ShadowEdit.ARemovedNodesPointsAreReturned` and passed all
+  5 restored; the empire tree's (`CataclysmEmpireTree.cpp`, section D) failed only
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` and passed all 26 restored.
+- **SECTION C: FOUR CONDITIONS NO ROW NAMED ARE REMOVED**, with what only they used, by the owner's rule of 2026-12-20
+  that a mechanism kept for a future row is removed in the same change. The coordinating session accepted the list on
+  2026-12-21. No row in either effects table named any of them, measured that day on the tables regenerated with this
+  batch.
+  - `seconds_after_foreign_damage` and THE WHOLE FOREIGN-DAMAGE TIMER: the stamp a hit of a type the character does
+    not carry made (`NoteForeignDamageTaken`, its call in `CataclysmVitalAttributeSet.cpp`, the timestamp and its
+    reader), the `foreign_damage` event, which no row acted on, and `UCataclysmWeaponSlotsComponent::CarriesDamageType`,
+    whose only caller it was. `UCataclysmWeaponSlotsComponent::DamageTypeOf`, the single-type reader, went too: no game
+    code called it, only a SkillPool test, and the coordinating session ruled on 2026-12-21 that a test-only caller
+    does not make code used. That test reads the first carried type off the slots instead. Cataclysmic Resonance was its only row, until the Demonic tree rework of 2026-11-24.
+  - `while_bleeding` and the bleeding reading of the conditions. Thirst for Pain was its only row, until the same
+    rework. `UCataclysmDebuffs::IsBleeding` stays: other code asks it.
+  - `no_enemy_in_reach` and the flag saying the enemy distances were walked. Hunting Ground was its only row, until the
+    owner's Shadow edit of 2026-12-20. The walk stays: `enemies_in_reach_at_least` reads it.
+  - `kill_chain_within_seconds` and its reading. Soul Tide was its only row, until the Soul Collector tree's slice 5.
+    The `kill_chain_seconds` stat and `KillChainSecondsHeld` stay: the chain nodes' kill stacks are lengthened by it,
+    and its stat probe now reads it directly.
+  - **No design document plans any of them.** `docs/` outside this log was searched on 2026-12-21 for "foreign
+    damage", "foreign_damage", "type you do not carry", "other than your own" and "Cataclysm type other than": no hit.
+    The only mentions are this log's own entries, chiefly 2026-08-25 ("A Cataclysm type other than Demonic" is read
+    as "other than the character's own"), which record the removed node.
+  - Tests of only these went with them. Tests that used one as an example were moved to a live condition of the same
+    kind: the passive fixture's window row now reads `seconds_after_block`, its no-value row
+    `while_under_damage_over_time`, and two generator tests the same.
+  - The condition counts in the stat pipeline's comments are corrected to 63 that compare nothing of 126 named.
+- **NO NODE SAYS "FOR EVERY N POINTS" ANY MORE, AND A CHECK NOW HOLDS THAT.** Section B rewrote the last thirteen such
+  sentences, so `test_a_for_every_n_points_sentence_has_a_row_at_every_step` found nothing to check and its own control
+  failed in the whole suite on 2026-12-21. It is replaced by `test_no_node_says_for_every_n_points`, which fails on any
+  node sentence saying it, with a control that the pattern still matches the shape.
+- **SECTION D: AN EMPTY EMPIRE NODE TABLE REFUNDS NOTHING ON LOAD.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes`
+  guarded only a missing table. One that loaded with no rows would have read every node as retired and refunded a
+  player's whole empire allocation. It now returns nothing for an empty table too, as the passive tree's refund does
+  since the Shadow tree's C++ slices (2026-12-21). The coordinating session ruled it into this batch on 2026-12-21.
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` checks an empty table: nothing returned, the bank
+  unchanged, all 23 points kept.
+
+**WHAT THE OWNER DECIDED.** 2026-12-20, through the coordinating session: a passive node pays from its first point. No
+multi-point ladders: a "for every N points" sentence becomes one row a point, and a decimal is allowed. A threshold
+bonus is still welcome where every point also pays. The brief is `.claude/windows/every_point_pays_batch_2026-12-20.md`.
+
+**THE SHAPE IS THE OWNER'S RULING, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. The figures
+follow from one rule: the total at the node's full points stays what the ladder gave, divided evenly over the points.
+
+**SECTION B: A LADDER BECOMES ONE ROW A POINT.**
+
+| Node | Points | Rows replaced | Row written | At full points |
+|---|---|---|---|---|
+| Bloodthirst | 8 | life leech 1 from 3 and from 6 | life leech 0.25 a point | 2 |
+| Crimson Tide | 8 | life leech 1 from 2, 4, 6, 8; heal per 10 Fervour 1 from 2, 4, 6, 8 | life leech 0.5 a point; heal per 10 Fervour 0.5 a point | 4; 4 |
+| Brutal Determination | 10 | life leech 1 from 2, 4, 6, 8, 10 | life leech 0.5 a point | 5 |
+| Deeper Cuts | 10 | added health cost 1 from 2, 4, 6, 8, 10 | added health cost 0.5 a point | 5 |
+| Battle-Scarred | 8 | life leech 1 from 2, 4, 6, 8, at or below half health | life leech 0.5 a point, at or below half health | 4 |
+| The Breaking Point | 8 | window 1 second from 2, 4, 6, 8 | window 0.5 seconds a point | 4, on a 3 second base |
+| Bloodletting | 8 | Fervour a second 1 from 2, 4, 6, 8, at or below half health | Fervour a second 0.5 a point, at or below half health | 4 |
+| Blood Coin | 12 | Fervour a cast 1 from 3, 6, 9, 12 | Fervour a cast 0.3333 a point | 3.9996 |
+| Rolling Debt | 6 | delay 1 second from 2, 4, 6 | delay 0.5 seconds a point | 3 |
+| Mending Dead | 6 | permanent minion regeneration 1% from 2, 4, 6 | 0.5% a point | 3% |
+| Lingering Rot | 8 | ground 1 second from 2, 4, 6, 8; its damage 10% from 2 | ground 4 seconds from the first point; its damage 1.25% a point | 4 seconds; 10% |
+| Mantle of Bone | 12 | detonation 1% of maximum health from 2 to 12; armour 1% a remains from 2 to 12 | detonation 0.5% a point; armour 0.5% a point a remains | 6%; 6% a remains |
+| Picked Clean | 8 | restore 1% of maximum health from 3 and from 6 | restore 0.25% a point | 2% |
+
+61 rows are replaced by 16. Three rows are kept as they were: Crimson Tide's instant leech at 5 points (a threshold the
+owner's rule allows, and the first point already pays), The Breaking Point's flag, and Mantle of Bone's detonation flag.
+The Passive Effects sheet goes from 1194 rows to 1149. Each sentence in the class tree files now says "per point".
+
+**SECTION A: A PER-POINT PART ADDED.** The coordinating session's rulings of 2026-12-20, each as proposed.
+
+| Node | Points | Before | After | At full points |
+|---|---|---|---|---|
+| Shared Leech | 8 | 1% of minion damage leeched, at 8 points only | 0.125% a point; the threshold is removed | 1% |
+| Blood Tithe (Bulwark) | 6 | +50% increased Maximum HP above half Fervour, from the first point | 20% from the first point, plus 5% a point | 50% |
+| Overkill | 8 | +5% increased attack and spell damage a stack, from the first point | 0.625% a stack a point | 5% a stack |
+| Chain Reaction | 6 | the 8 metre chain, from the first point | the same chain, plus 3% increased trap damage a point | 18% |
+
+Blood Tithe's cheaper cost at 6 points stays: a threshold is allowed once every point pays. Chain Reaction's trap damage
+is `minion_damage` increased under `Type.Trap`, as every other trap damage row of the Saboteur tree is written, with the
+sentence "+3% trap damage per point." Blood Tithe's sentence says "plus 5% per point" and not "5% more per point":
+"more" names the multiplying bucket, and `test_the_bucket_matches_the_nodes_own_wording` refuses it on an increased
+row. The sheet goes from 1149 rows to 1151.
+
+**CHAIN REACTION'S "AT 4 POINTS: THIS CHAIN CAN OCCUR ONCE PER SECOND" IS TAKEN OUT OF ITS SENTENCE.** The game does
+not do it: the generator refuses a trigger cooldown on `trigger_traps_nearby`, because the War trees' engine slice E2,
+which would build it, is unbuilt. The owner's rule that players should not have to find out by testing means a
+sentence may not promise what the game does not do. The coordinating session ruled it on 2026-12-20 and tells the owner.
+
+**THE COORDINATING SESSION'S RULINGS OF 2026-12-20 ON TWO SECTION B FIGURES**, each as proposed:
+- **Lingering Rot's ground is a fixed 4 seconds from the first point, and its damage is what grows.** Half a second of
+  ground a point would give a first point that does nothing: a ground zone first deals damage one second after it
+  appears (`ACataclysmGroundZone`, the sweep timer's first delay is its tick of 1 second), so ground shorter than a
+  second never deals damage. `test_lingering_rot_ground_outlasts_the_first_damage_sweep` holds that reason.
+- **Blood Coin is 0.3333 a point**, which gives 3.9996 Fervour a cast at 12 points rather than 4. The sentence says
+  "0.3333", to match the row.
+
+**HOW THE OLDER SCRIPTS STAY TRUE.** Six older scripts wrote these nodes' rows (the Demonic tree rework, the War data
+rows, the Riposte, Discharge and Tide rows, and the Death finish B, finish C and remains rows). They are not changed.
+The new script has a `take_out` that puts the ladders and the old sentences back, and
+`tools/tests/without_the_every_point_pays_batch.py` gives those scripts' tests a copy of the workbook and the tree files
+with the batch taken out. Their checks on the generated tables, which are not taken back, hold the batch's rows in
+place of the steps it replaced. `without_the_war_trees_rows.py` takes this batch out first, so every take-out helper
+that starts from it does too. This follows the Saboteur rework's `without_the_saboteur_rework.py`.
+
+**THREE OTHER NODES WITH SEVERAL THRESHOLD ROWS WERE CHECKED AND LEFT OUT.** Keep the Count (`Shadow_basic_d_c1`, from
+3 and 6) and Sidestep (`Shadow_keystone_d_kC`, from 5 and 10) are rewritten by the Shadow tree's own branch (slice S3).
+Open Wound (`Berserker_dw_006`) looked like a ladder and is not: its six rows are bands, one for each point count, each
+paying 3% a point, because the wound's seconds (2 a point) sit in a column that does not grow with points. Every point
+already pays. `Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName`, which needs a node whose action
+rows start at different point counts, now reads Open Wound in place of Picked Clean.
+
+---
+
 ## 2026-12-20 — The Ritualist tree as the owner edited it: Hive Mind's minions carry the player's auras, Dominion takes the nearest enemy when a minion dies, For the Horde turns energy shield into Fervour, and Press-Ganged's replacement is gone
 
 **SAID FIRST.** Nobody has played it. Built and run in Unreal in two windows on 2026-12-21. The first, at d848cc5ee, ran

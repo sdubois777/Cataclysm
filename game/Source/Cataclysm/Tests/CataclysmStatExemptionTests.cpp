@@ -19352,10 +19352,10 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `kill_chain_seconds`, read by `UCataclysmAbilitySystemComponent::KillChainSecondsHeld` into the conditions: the
-	 * Soul Collector's Unbroken Chain, the Death trees' slice C6c (2026-11-25). A fighter that killed 2.5 seconds ago,
-	 * with an attack damage line of 100 and a row of 10 increased under `kill_chain_within_seconds` 2. THE CONTROL: with
-	 * no chain the window has passed, 100. With 1 second more, 110.
+	 * `kill_chain_seconds`, read by `UCataclysmAbilitySystemComponent::KillChainSecondsHeld`: the Soul Collector's
+	 * Unbroken Chain, which lengthens a chain node's kill stacks (the Soul Collector tree's slice 5, 2026-12-20). THE
+	 * CONTROL: with no stat, 0. With 1 granted, 1. It was read through the `kill_chain_within_seconds` condition until
+	 * that was removed on 2026-12-21, unused, by the "every point pays" batch's section C.
 	 */
 	void ProbeKillChainSeconds(FAutomationTestBase& Test)
 	{
@@ -19366,34 +19366,11 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		Fighter.AbilitySystem->NoteOwnKill(/*GraceSeconds=*/0.0f);
-		CataclysmTestWorld::RunClock(World, 2.5f);
-		const auto DamageWithChain = [&Fighter](float ChainSeconds)
-		{
-			TMap<FName, FCataclysmStatInputs> Inputs;
-			FCataclysmStatModifier Row;
-			Row.Bucket = ECataclysmStatBucket::Increased;
-			Row.Source = ECataclysmModifierSource::PassiveKeystone;
-			Row.Value = 10.0f;
-			Row.Condition = ECataclysmStatCondition::KillChainWithinSeconds;
-			Row.ConditionValue = 2.0f;
-			FCataclysmStatInputs& Damage = Inputs.FindOrAdd(FName(TEXT("attack_damage")));
-			Damage.Base = 100.0f;
-			Damage.Modifiers = {Row};
-			FCataclysmStatModifier Chain;
-			Chain.Bucket = ECataclysmStatBucket::Flat;
-			Chain.Source = ECataclysmModifierSource::PassiveKeystone;
-			Chain.Value = ChainSeconds;
-			FCataclysmStatInputs& Seconds = Inputs.FindOrAdd(FName(UCataclysmFervour::KillChainSecondsStat));
-			Seconds.Base = 0.0f;
-			Seconds.Modifiers = {Chain};
-			Fighter.AbilitySystem->SetStatInputs(MoveTemp(Inputs));
-			return Fighter.AbilitySystem->StatForSkill(FName(TEXT("attack_damage")), FGameplayTagContainer(), 0.0f);
-		};
-		Test.TestEqual(TEXT("control: with no chain, 2.5 seconds after a kill is outside 2"), DamageWithChain(0.0f),
-					   100.0f, 0.001f);
-		Test.TestEqual(TEXT("with 1 second more, it is inside 3, so the chain is really read"), DamageWithChain(1.0f),
-					   110.0f, 0.001f);
+		Test.TestEqual(TEXT("control: with no stat, no chain seconds"), Fighter.AbilitySystem->KillChainSecondsHeld(),
+					   0.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmFervour::KillChainSecondsStat, 1.0f);
+		Test.TestEqual(TEXT("at 1, 1 second, so KillChainSecondsHeld really reads it"),
+					   Fighter.AbilitySystem->KillChainSecondsHeld(), 1.0f, 0.001f);
 	}
 
 	/**

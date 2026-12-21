@@ -24,6 +24,7 @@ import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
 
 #: THE WORKBOOK AND THE TREE FILES WITH THE SABOTEUR REWORK TAKEN OUT: its slice (b), 2026-12-03, rewrote Steady Power's,
@@ -90,6 +91,9 @@ def test_every_node_had_no_row_before_this_script():
     with open(DATA / "PassiveEffects.csv", encoding="utf-8", newline="") as handle:
         effects = list(csv.DictReader(handle))
     for node, _, wanted in rows.NODES:
+        # A NODE THE "EVERY POINT PAYS" BATCH (2026-12-20) REWROTE holds the batch's rows instead.
+        if node in without_the_every_point_pays_batch.REPLACED:
+            (wanted,) = [each.rows for each in without_the_every_point_pays_batch.batch.NODES if each.key == node]
         assert sum(1 for row in effects if row["Node"] == node) == len(wanted), node
 
 
@@ -117,6 +121,9 @@ def test_the_generated_csv_holds_every_row_once():
                   row.cond2 or "", float(row.max_points or 0))
         # A ROW THE SABOTEUR REWORK REWROTE IS GONE FROM THE TABLE, held rather than skipped.
         replaced = (node, row.stat or "", row.action_event or "") in without_the_saboteur_rework.REPLACED
+        # AND A ROW THE "EVERY POINT PAYS" BATCH (2026-12-20) REPLACED.
+        if node in without_the_every_point_pays_batch.REPLACED:
+            replaced = replaced or not without_the_every_point_pays_batch.batch_still_writes(node, row)
         assert written.count(wanted) == (0 if replaced else 1), wanted
 
 

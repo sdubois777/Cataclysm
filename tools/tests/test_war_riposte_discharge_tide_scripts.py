@@ -22,9 +22,13 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_war_riposte_discharge_tide_2026_11_25 as sentences  # noqa: E402
 import reapply_war_riposte_discharge_tide_workbook as rows  # noqa: E402
+import without_the_every_point_pays_batch  # noqa: E402
 
-DOCS = REPO_ROOT / "docs"
-WORKBOOK = DOCS / "All_Things_Cataclysm.xlsx"
+# THE WORKBOOK AND THE TREE FILES WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT: it rewrote Crimson Tide's
+# rows and sentence, which the scripts here wrote. `without_the_every_point_pays_batch.py` says why. The generated table
+# is not taken back, so the check on it holds the batch's version of what it rewrote.
+DOCS = without_the_every_point_pays_batch.docs()
+WORKBOOK = without_the_every_point_pays_batch.workbook()
 
 
 def _sentence(path: pathlib.Path, name: str) -> str:
@@ -108,7 +112,11 @@ def test_the_generated_csv_holds_the_rows():
         for row in wanted:
             key = (node, row.stat, row.kind, float(row.value), row.tags or "", row.cond or "",
                    float(row.min_points or 0))
-            assert written.count(key) == 1, key
+            # A ROW THE "EVERY POINT PAYS" BATCH REPLACED IS GONE FROM THE TABLE, held rather than skipped.
+            held = 1
+            if node in without_the_every_point_pays_batch.REPLACED:
+                held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
+            assert written.count(key) == held, key
 
 
 def _workbook_without_the_rows(tmp_path) -> pathlib.Path:

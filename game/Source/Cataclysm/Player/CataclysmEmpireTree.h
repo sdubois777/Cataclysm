@@ -1009,7 +1009,8 @@ public:
 	 * points in the two old keys. The coordinating session ruled that day that such points are returned rather than lost
 	 * or moved, and `docs/DECISIONS.md` has the entry.
 	 *
-	 * NO TABLE, NO CHANGE: without the table every node would read as retired.
+	 * NO TABLE, OR AN EMPTY ONE, NO CHANGE: against either every node would read as retired, and a player's whole
+	 * empire allocation would be refunded on load.
 	 *
 	 * @return how many points went back to the bank
 	 */

@@ -66,7 +66,9 @@ EFFECT_TABLES = (REPO_ROOT / "game" / "Data" / "EnchantmentEffects.csv",
 #: AND IT LEFT ON 2026-09-23, when its row landed with issue #1994.
 #: TWO JOINED AND LEFT THE SAME DAY in one change, `enemies_hit_at_most` and
 #: `opponent_is_crowd_controlled` for issue #1686, with their rows.
-BUILT_AHEAD_OF_THEIR_ROWS = {
+#: EMPTY SINCE 2026-12-21, and therefore written as `set()` rather than as
+#: braces, which with nothing inside would be an empty dict.
+BUILT_AHEAD_OF_THEIR_ROWS: set[str] = set(
     # `not_holding_shield` AND `while_crowd_controlled` WERE BUILT AHEAD BY THE WAR TREES' ENGINE SLICE E1 AND LEFT THE
     # SAME DAY (2026-11-27), when Flesh Fortress' (R16) and Dead Weight's (R27) rows were written in slices E3 and E2.
     # NOT BUILT AHEAD BUT LEFT BEHIND, since the Demonic tree rework the project
@@ -76,18 +78,14 @@ BUILT_AHEAD_OF_THEIR_ROWS = {
     # than Demonic" (the node is now Gathered Pain, which counts Fervour held)
     # and Thirst for Pain's "While you are Bleeding" (now a speed per stack of
     # Bloodlust; the audit said in as many words that this leaves `while_bleeding`
-    # with no passive row). The engine still judges both, and a row may name
-    # either again.
-    "seconds_after_foreign_damage",
-    "while_bleeding",
-    # `no_enemy_in_reach` LEFT BEHIND ON 2026-12-20, as the coordinating session ruled that day: kept for a future row:
-    # the mechanism is built and tested, and Hunting Ground's row went with the owner's Shadow edit of 2026-12-20
-    # (Hunting Ground became Perfect Hunter, slice S2). The engine still judges it, and a row may name it again.
-    "no_enemy_in_reach",
-    # `kill_chain_within_seconds` LEFT BEHIND ON 2026-12-20, by the same precedent: the Soul Collector tree's slice 5
-    # rewrote Soul Tide, its only row, as Full Lantern (the owner's edit of 2026-12-19). The engine still judges it
-    # (`ECataclysmStatCondition::KillChainWithinSeconds`), and a row may name it again.
-    "kill_chain_within_seconds",
+    # with no passive row).
+    # `no_enemy_in_reach` LEFT BEHIND ON 2026-12-20, when Hunting Ground's row went with the owner's Shadow edit of
+    # 2026-12-20 (Hunting Ground became Perfect Hunter, slice S2).
+    # `kill_chain_within_seconds` LEFT BEHIND ON 2026-12-20, when the Soul Collector tree's slice 5 rewrote Soul Tide,
+    # its only row, as Full Lantern (the owner's edit of 2026-12-19).
+    # ALL FOUR REMOVED ON 2026-12-21 by the "every point pays" batch's section C, from the generator and the engine
+    # with their tests: the project owner's rule of 2026-12-20 is that a mechanism kept for a future row is removed in
+    # the same change rather than kept. A row that wants one again builds it again.
     # `not_attacked_for_seconds` LEFT ON 2026-11-25 with Iron Aegis's row, the
     # Bulwark's Second Oath (slice D of `plan_death_and_war.md`).
     # TWO JOINED ON 2026-10-07, ruled that day and built ahead of their rows
@@ -127,7 +125,7 @@ BUILT_AHEAD_OF_THEIR_ROWS = {
     # enemy is moving, your DoTs on them deal 20%-40% more damage". The data
     # commit on the same branch rewrites the row and takes this name out.
     # TAKEN OUT ON 2026-10-24 by that data commit: the row names it now.
-}
+)
 
 #: A condition several enchantment effect rows name. The control.
 KNOWN_USED = "target_within_metres"

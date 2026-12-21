@@ -86,9 +86,6 @@ EXPRESSED_ANOTHER_WAY = {
         "Eternal Army's 'while you are above 50% health' is the commander's health share its stat "
         "minion_cannot_die_above_health_percent 50 compares, read where a follower's health reaches nought "
         "(the Death trees' slice C6d2)",
-    ("SoulCollector_basic_b_a0", "0", "kill_chain_within_seconds"):
-        "Kill Chain's 'within 2 seconds of each other' is its stacks' shared 2-second window (own_stacks, Stack "
-        "Seconds 2), which Unbroken Chain lengthens at the grant (the Death trees' slice C6c)",
     # THE WAR LINE'S, since the bundle 3 merge (2026-11-25), when this check first read the War trees.
     # THE SHADOW TREE'S SLICE S2 (2026-12-20).
     ("Shadow_keystone_spine_002", "0", "target_rarity_is"):

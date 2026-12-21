@@ -1792,7 +1792,11 @@ int32 UCataclysmEmpireTree::Respec(FCataclysmPassiveAllocation& Allocation, doub
 int32 UCataclysmEmpireTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
 														FCataclysmPassiveAllocation& Allocation, double& Bank)
 {
-	if (NodeTable == nullptr)
+	// NO TABLE, OR A TABLE WITH NO ROWS: NOTHING IS RETURNED. Against an empty table every node would read as retired
+	// and the player's whole empire allocation would be refunded on load. A table loads with no rows when its asset
+	// fails to read them, and nothing in the load path stops that. The passive tree's refund has the same guard (the
+	// Shadow tree's C++ slices, 2026-12-21); this is the "every point pays" batch's section D.
+	if (NodeTable == nullptr || NodeTable->GetRowMap().Num() == 0)
 	{
 		return 0;
 	}

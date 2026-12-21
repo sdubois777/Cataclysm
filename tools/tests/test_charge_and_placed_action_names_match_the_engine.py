@@ -1002,6 +1002,38 @@ def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
     assert re.search(r"case ECataclysmStatCondition::KillWasAnExecute:\s*return State\.bKillWasAnExecute;", pipeline)
 
 
+def test_the_four_conditions_no_row_named_are_gone() -> None:
+    """The "every point pays" batch's section C (2026-12-21) removed four conditions no effect row named, and what only
+    they used: `seconds_after_foreign_damage` with the whole foreign-damage timer, `while_bleeding` with its reading,
+    `no_enemy_in_reach` with the walked-distances flag, and `kill_chain_within_seconds` with its reading; and the weapon
+    slots' single-type `DamageTypeOf`, which nothing in the game called after that. Neither the
+    generator nor the engine names any of them, read with comments taken out. THE CONTROL: the neighbours they sat
+    beside are still there, so a reader that found nothing would fail here rather than pass."""
+    for name in ("seconds_after_foreign_damage", "while_bleeding", "no_enemy_in_reach", "kill_chain_within_seconds"):
+        assert name not in gen.CONDITIONS, name
+        assert name not in gen.PASSIVE_REACH_NAMES, name
+    for control in ("seconds_after_block", "while_under_damage_over_time", "enemy_of_rarity_in_reach",
+                    "seconds_after_kill"):
+        assert control in gen.CONDITIONS, control
+    engine = code_without_comments(SOURCE)
+    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
+    header = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.h")
+    engine_header = code_without_comments(SOURCE.with_suffix(".h"))
+    vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
+    slots = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmWeaponSlotsComponent.cpp")
+    gone = ("WithinSecondsOfForeignDamage", "SecondsSinceForeignDamage", "NoteForeignDamageTaken",
+            "LastForeignDamageAtSeconds", "foreign_damage", "WhileBleeding", "bIsBleeding", "NoEnemyInReach",
+            "bHostileDistancesRead", "KillChainWithinSeconds", "State.KillChainSeconds", "CarriesDamageType")
+    for text in (engine, pipeline, header, engine_header, vitals, slots):
+        for name in gone:
+            assert name not in text, name
+    assert "WithinSecondsOfBlock" in header and "WhileUnderDamageOverTime" in pipeline
+    assert "KillChainSecondsHeld()" in engine and "DamageTypesOf" in slots
+    # AND THE SINGLE-TYPE READER OF THE WEAPON SLOTS, which no game code called once the foreign-damage stamp went.
+    assert "UCataclysmWeaponSlotsComponent::DamageTypeOf(" not in slots
+    assert "UCataclysmWeaponSlotsComponent::DamageTypesOf(" in slots
+
+
 def test_relentless_old_sizing_by_fervour_held_is_gone() -> None:
     """Relentless's sizing by the whole hundreds of Fervour held (the Death trees' slice C4d1) was removed in the
     Shadow tree's C++ slices (2026-12-21), when slice S6 made Relentless a burst and no row used it. Neither the
@@ -1369,23 +1401,18 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
 def test_the_attackers_rung_and_the_enemies_near_are_filled_and_judged() -> None:
     """The Death trees' slice C6b3 (2026-11-25). Read the Blow: the creature that threw a blow puts its rung on the
     hit, and the blow context carries it. Vigil Over the Strong and Reaper's Due: the walk keeps each hostile's rung
-    beside its distance. Hunting Ground: the distances walk says it was made, and "no enemy in reach" holds only then.
-    Read from the code with comments taken out."""
+    beside its distance. (Hunting Ground's "no enemy in reach" was removed on 2026-12-21, unused; see
+    `test_the_four_conditions_no_row_named_are_gone`.) Read from the code with comments taken out."""
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bFromBoss = Striker->IsBoss\(\);\s*Hit\.AttackerRarityStep = Striker->RarityStep;", vitals)
     calc = code_without_comments(SOURCE.parent / "CataclysmDamageCalculation.cpp")
     assert "Blow.OpponentRarityStep = Hit.AttackerRarityStep;" in calc
     engine = code_without_comments(SOURCE)
-    assert re.search(r"State\.HostileDistancesMetres\);\s*State\.bHostileDistancesRead = true;", engine)
     assert re.search(r"State\.HostileRarityRungs\.Add\(Creature \? Creature->RarityStep : -1\);", engine)
-    assert re.search(r"if \(Asked == ECataclysmStatCondition::NoEnemyInReach\)\s*\{\s*"
-                     r"Widest = FMath::Max\(Widest, Modifier\.ReachMetres\);", engine)
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::OpponentRarityAtLeast:\s*"
                      r"return State\.Blow\.OpponentRarityStep >= 0 && State\.Blow\.OpponentRarityStep >= "
                      r"FMath::RoundToInt\(Value\);", pipeline)
-    assert re.search(r"case ECataclysmStatCondition::NoEnemyInReach:\s*return ReachMetres > 0\.0f && "
-                     r"State\.bHostileDistancesRead && EnemiesInReach\(State, ReachMetres\) == 0;", pipeline)
     assert re.search(r"State\.HostileRarityDistancesMetres\[Index\] <= ReachMetres\s*"
                      r"&& State\.HostileRarityRungs\.IsValidIndex\(Index\) && State\.HostileRarityRungs\[Index\] >= Rung",
                      pipeline)
@@ -1430,8 +1457,8 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
     decay stops at a share of the full bar after reserves. Overflow: RaisePool measures what did not fit and records
     whole Fervour of it. Soulbound's loss was retired by issue #2951, and the Masochist's gain from damage stands alone. Unbroken Chain: a marked passive row's stack granted on a kill lasts the
     chain's extra seconds (only the rows marked in Stack Seconds From since the Soul Collector tree's slice 5,
-    2026-12-20; before it every passive row's, Trophy of the Strong's included), and the kill-chain condition adds them.
-    Read from the code with comments taken out."""
+    2026-12-20; before it every passive row's, Trophy of the Strong's included). The kill-chain condition that also
+    added them was removed on 2026-12-21, unused. Read from the code with comments taken out."""
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
     assert re.search(r"const float Floor = Resource->MaximumClassResourceAsked\(\) \* FloorPercent / 100\.0f;\s*"
                      r"if \(Before <= Floor\)\s*\{\s*return 0\.0f;\s*\}", fervour)
@@ -1449,11 +1476,6 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r'&& KillChainStackKeys\.Contains\(Action\.StackKey\)\s*\? KillChainSecondsHeld\(\)\s*'
                      r": 0\.0f;\s*GrantOwnStack\(Action\.StackKey, Action\.StackSeconds \+ ChainSeconds, Action\.StackCap\);",
                      engine)
-    assert "State.KillChainSeconds = KillChainSecondsHeld();" in engine
-    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
-    assert re.search(r"case ECataclysmStatCondition::KillChainWithinSeconds:\s*return State\.SecondsSinceOwnKill >= 0\.0f\s*"
-                     r"&& State\.SecondsSinceOwnKill <= Value \+ FMath::Max\(0\.0f, State\.KillChainSeconds\);", pipeline)
-    assert not any(name.startswith(gen.ACTION_EVENT_PREFIX) for name in ("kill_chain_within_seconds",))
 
 
 def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body() -> None:
