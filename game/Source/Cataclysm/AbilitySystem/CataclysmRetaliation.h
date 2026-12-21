@@ -315,6 +315,12 @@ public:
 	 * leech. And it is marked `FCataclysmHitDelivery::bIsRetaliation`, so the player's hit log says it was returned.
 	 * Ruled by the coordinating session on 2026-11-18 (Q2).
 	 *
+	 * IT CANNOT KILL THE PLAYER, the owner's ruling of 2026-12-21: "thorns of glass is still ridiculous. I think we just
+	 * need to make it so it can't kill you." Marked `FCataclysmHitDelivery::bCannotKillThePlayer`, so a strike-back that
+	 * would empty the player's health leaves 1; a minion it lands on can still die. And it carries no ailment chance
+	 * (`bCarriesNoAilmentChance`), ruled by the coordinating session that day, so no bleed or burn it laid could kill
+	 * the player afterwards. No creature had an ailment chance on that day, so that half changed nothing in play.
+	 *
 	 * CALLED BY `UCataclysmVitalAttributeSet` where it decides retaliation, under the same conditions: a hit that got
 	 * through, not a damage over time tick, not an aura's pulse, and not a blow that cannot be retaliated against. The
 	 * pulse joined the list on 2026-12-16, the owner's ruling for this modifier ("Your attacks and skills set it off.

@@ -2,6 +2,52 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, and the strike-back carries no ailment chance
+
+**SAID FIRST.**
+- **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
+- **The description in the design workbook is not yet changed.** The workbook cannot be merged, and another branch held
+  an edited copy, so "It cannot kill you." is written after that branch merges, in this same pull request.
+
+**THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
+think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
+- A strike-back that would take the player to 0 health leaves the player at 1 health instead.
+- Everything else stays: its damage (the creature's own attack damage), at most once per the creature's own attack
+  interval, and hits only.
+- **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
+- **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
+  player afterwards, which would contradict the description "It cannot kill you."
+
+**WHAT IT CHANGES IN PLAY.**
+- A strike-back larger than the player's health now leaves 1 health rather than killing.
+- The ailment half changes nothing today: no creature has an ailment chance. Every creature's eleven ailment-chance
+  attributes start at 0 (`UCataclysmCombatAttributeSet`), and only the player's class stats write them
+  (`CataclysmPlayerClassStats.cpp`). It is there so a future creature with a chance cannot break the description.
+
+**THE SHAPE, AND WHY.**
+- A new flag on the blow, `FCataclysmHitDelivery::bCannotKillThePlayer`, stamped on the effect as
+  `Cataclysm.CannotKillThePlayer`. `UCataclysmRetaliation::StrikeBack` is the only place that sets it.
+- **Not `bIsRetaliation`**, which the strike-back already carries: that mark is also on the player's own retaliation,
+  War Fervour's bursts and reflected blows, so reading it would have changed blows the ruling does not name.
+- `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` reads it as **the first of its saves from a lethal blow**, a
+  judgement: it costs nothing, so no save after it (Final Onslaught's cooldown, the Berserker's Fervour, the Demon
+  King's reprieve, Titanfall) is spent on a blow that could not have killed. It sets health to 1 the way every other
+  save there does (`DealtToHealth = Health - 1`).
+- **The player only**: the save asks that the defending body is an `ACataclysmPlayerCharacter`.
+- A hit only, as the other blow saves: a damage over time tick is never saved by it, which is why the ailment chance
+  goes too.
+
+**EVIDENCE.** Five new tests in `Cataclysm.ThornsOfGlass.`:
+- `AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne`
+- `AStrikeBackSmallerThanThePlayersHealthIsUnchanged`
+- `AMinionCanStillBeKilledByAStrikeBack`
+- `AnOrdinaryHitByTheSameCreatureCanStillKillThePlayer`
+- `AStrikeBackFromACreatureWithAnAilmentChanceAppliesNoAilment`
+
+Their run, and two guard proofs, are recorded in the pull request.
+
+---
+
 ## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
 
 **SAID FIRST.**

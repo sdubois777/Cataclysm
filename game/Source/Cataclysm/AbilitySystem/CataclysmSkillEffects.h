@@ -118,6 +118,19 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	bool bIsRetaliation = false;
 
 	/**
+	 * This blow cannot kill the player: when it would take the player's health to nought it leaves 1 instead. A minion,
+	 * a gadget or a creature it lands on is not saved. The owner's ruling of 2026-12-21 for Thorns of Glass: "thorns of
+	 * glass is still ridiculous. I think we just need to make it so it can't kill you."
+	 *
+	 * SET IN ONE PLACE: `UCataclysmRetaliation::StrikeBack`. The effect is stamped with
+	 * `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
+	 * reads it as the first of its saves from a lethal blow, so a save that costs something (a cooldown, the Fervour
+	 * pool, the Demon King's reprieve) is never spent on a blow that could not have killed. A hit only: a damage over
+	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance.
+	 */
+	bool bCannotKillThePlayer = false;
+
+	/**
 	 * This blow cannot be evaded, whatever the target's evasion is. Ruled 2026-10-07 for the action
 	 * `strike_target`: "When you evade a ranged attack, throw an attack dealing 20-70% of your attack damage at
 	 * that enemy", whose thrown attack "cannot be evaded back into a loop and raises no dodge event of its own".
@@ -2525,6 +2538,14 @@ public:
 	 * `FCataclysmHitDelivery::bCannotBeMitigated`.
 	 */
 	static const TCHAR* CannotBeMitigatedDataName;
+
+	/**
+	 * The name an effect is stamped under when its blow cannot kill the player, with any value above nought. The
+	 * owner's ruling of 2026-12-21 for Thorns of Glass. A plain name and no gameplay tag, as `CannotBeMitigatedDataName`
+	 * is. Read by `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` among its saves from a lethal blow. See
+	 * `FCataclysmHitDelivery::bCannotKillThePlayer`.
+	 */
+	static const TCHAR* CannotKillThePlayerDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow ignores a share of armour that a modifier naming its

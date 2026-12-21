@@ -1927,6 +1927,18 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Resolved.AbsorbedByMana = 0.0f;
 					Resolved.AbsorbedByTemporary = 0.0f;
 				}
+				// A BLOW THAT CANNOT KILL THE PLAYER, FIRST OF THE SAVES: Thorns of Glass's strike-back, the owner's ruling
+				// of 2026-12-21, "I think we just need to make it so it can't kill you". It leaves the player 1 health. FIRST
+				// because it costs nothing, so no save below spends its cooldown, its Fervour or its reprieve on a blow that
+				// could not have killed. THE PLAYER ONLY: a minion or gadget is not "you", and can still die to it.
+				else if (!Hit.bIsDamageOverTime && GetHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
+					&& Data.EffectSpec.GetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CannotKillThePlayerDataName),
+															   /*WarnIfNotFound=*/false, 0.0f) > 0.0f
+					&& Cast<ACataclysmPlayerCharacter>(CataclysmDefendingBody(*this)) != nullptr && EmptiesHealthLessTheDelayedShare())
+				{
+					bSavedFromALethalBlow = true;
+					Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
+				}
 				else if (!Hit.bIsDamageOverTime && GetHealth() > 0.0f
 					&& Resolved.DealtToHealth >= GetHealth())
 				{
