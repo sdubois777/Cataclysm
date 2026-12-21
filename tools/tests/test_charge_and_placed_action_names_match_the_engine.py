@@ -206,6 +206,7 @@ CONSTANTS = {
     # Cuts' strikes on the strongest enemy near a kill.
     "StrikeStrongestNearAction": "strike_strongest_near",
     "DashToStrongestAndStrikeAction": "dash_to_strongest_and_strike",
+    "DashToStrongestStrikeIfMarkedAction": "dash_to_strongest_strike_if_marked",
     # AND THE TWO OF TRAPS LAYER 5, ruled 2026-10-22: the wearer's other traps
     # armed, or set off.
     "ArmTrapsNearbyAction": "arm_traps_nearby",
@@ -1800,6 +1801,31 @@ def test_hollow_step_passes_through_for_the_move_only_and_hits_the_line_once() -
                      r": PercentHitScaledGivesAnAlly\(TArray<AActor\*>\(\)\)\);", line)
 
 
+def test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them() -> None:
+    """The Shadow tree's slice S5 (2026-12-20). Thousand Cuts' new action is the
+    engine's and is a strongest-near action; the item maps it to its flag; the
+    event loop strikes only an enemy the wearer has marked, and raises Blade
+    Echo's Bleed chance to at least 100 on such an enemy for the blade's hit
+    alone; and the ailments add a set chance before they apply a floor. Read
+    from the code with comments taken out."""
+    names = engine_names()
+    assert gen.DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION == names["DashToStrongestStrikeIfMarkedAction"]
+    assert gen.DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION in gen.STRONGEST_NEAR_ACTIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bDashToStrongestStrikeIfMarked = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn\(Struck\)\)\s*"
+                     r"\{\s*continue;\s*\}", engine)
+    assert re.search(r"const bool bCertainBleed = Action\.bStrikeStrongestNear && HoldsShadowMarkOn\(Struck\);\s*"
+                     r"if \(bCertainBleed\)\s*\{\s*UCataclysmAilments::SetChanceAtLeastOn\(Struck, this, "
+                     r"TEXT\(\"Bleed\"\), BladeEchoBleedChancePercent\);", engine)
+    assert re.search(r"if \(bCertainBleed\)\s*\{\s*UCataclysmAilments::ClearChanceSetBy\(this\);", engine)
+    ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")
+    assert "for (const bool bFloors : {false, true})" in ailments
+    assert "Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;" in ailments
+
+
 def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     """The Death trees' slice C6e (2026-11-25), as ruled (Q6, Q8, Q9). The two
     kill actions are converted from their rows and strike the mark or the
@@ -1812,9 +1838,12 @@ def test_the_last_five_shadow_and_necromancer_nodes_are_wired() -> None:
     assert "Action.bStrikeStrongestNear = Effect->Action.Equals(" in item
     assert "Action.bDashToStrongestAndStrike = Effect->Action.Equals(" in item
     engine = code_without_comments(SOURCE)
-    assert re.search(r"if \(Action\.bDashToStrongestAndStrike\)\s*\{\s*UCataclysmMovement::PlaceBeside\(Self, Struck\);"
-                     r"\s*\}", engine)
-    assert "? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;" in engine
+    # SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): Thousand Cuts' own action moves the wearer too, and only the Lunge
+    # enchantment's dash asks for the mark first.
+    assert re.search(r"if \(Action\.bDashToStrongestAndStrike \|\| Action\.bDashToStrongestStrikeIfMarked\)\s*\{\s*"
+                     r"UCataclysmMovement::PlaceBeside\(Self, Struck\);\s*\}", engine)
+    assert re.search(r": Action\.bDashToStrongestAndStrike \? MarkedOrStrongestNear\(StrongestNearReachCm\)\s*"
+                     r": UCataclysmDebuffs::StrongestEnemyNear\(Self, Self, StrongestNearReachCm\);", engine)
     vitals = code_without_comments(SOURCE.parent / "CataclysmVitalAttributeSet.cpp")
     assert re.search(r"Hit\.bIsBlunt && !bAreaSkillShareOnAnAlly,\s*Outcome\.bWasCritical,\s*"
                      r"HitOfItsInstigator\(Data\.EffectSpec, Hit\.bIsDamageOverTime\)\);", vitals)

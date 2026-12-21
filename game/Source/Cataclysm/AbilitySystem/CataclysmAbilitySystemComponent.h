@@ -2613,12 +2613,27 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
+	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
 	static const TCHAR* DashToStrongestAndStrikeAction;
+	/**
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
+	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * in `tools/generate_datatables.py`.
+	 */
+	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
 
-	/** This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. */
+	/** Blade Echo's "100% chance to bleed" on an enemy this character has marked (the Shadow tree's slice S5). */
+	static constexpr float BladeEchoBleedChancePercent = 100.0f;
+
+	/**
+	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
+	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
+	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
+	 * longer do.
+	 */
 	AActor* MarkedOrStrongestNear(float RadiusCm) const;
 
 	/**

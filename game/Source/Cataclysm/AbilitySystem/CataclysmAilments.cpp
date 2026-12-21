@@ -555,6 +555,8 @@ namespace
 		TWeakObjectPtr<AActor> Defender;
 		TWeakObjectPtr<const UObject> By;
 		FString Ailment;
+		/** Above nought, the chance is raised to at least this (`SetChanceAtLeastOn`); else 100 is added. */
+		float AtLeast = 0.0f;
 	};
 
 	/** Every chance set on an enemy and not yet cleared. A handful at most: one a running skill. */
@@ -574,6 +576,16 @@ void UCataclysmAilments::SetChanceOn(AActor* Defender, const UObject* By, const 
 	}
 }
 
+void UCataclysmAilments::SetChanceAtLeastOn(AActor* Defender, const UObject* By, const FString& Ailment,
+											float AtLeastPercent)
+{
+	ClearChanceSetBy(By);
+	if (IsValid(Defender) && By && !Ailment.IsEmpty() && AtLeastPercent > 0.0f)
+	{
+		AilmentChancesSetOnEnemies().Add({Defender, By, Ailment, AtLeastPercent});
+	}
+}
+
 void UCataclysmAilments::ClearChanceSetBy(const UObject* By)
 {
 	AilmentChancesSetOnEnemies().RemoveAll([By](const FAilmentChanceSetOnAnEnemy& One)
@@ -588,15 +600,22 @@ void UCataclysmAilments::AddChancesSetOn(const AActor* Defender, TMap<FName, flo
 	{
 		return;
 	}
-	for (const FAilmentChanceSetOnAnEnemy& One : AilmentChancesSetOnEnemies())
+	// THE CHANCES ADDED FIRST, THEN THE FLOORS, so a floor of 100 on a blow that Hemlock also raised by 100 leaves the
+	// sum, and a floor never lowers what was added.
+	for (const bool bFloors : {false, true})
 	{
-		if (One.By.IsValid() && One.Defender.Get() == Defender)
+		for (const FAilmentChanceSetOnAnEnemy& One : AilmentChancesSetOnEnemies())
 		{
+			if (!One.By.IsValid() || One.Defender.Get() != Defender || (One.AtLeast > 0.0f) != bFloors)
+			{
+				continue;
+			}
 			for (const FCataclysmAilmentKind& Kind : EveryKind)
 			{
 				if (One.Ailment.Equals(Kind.Ailment, ESearchCase::IgnoreCase))
 				{
-					Chances.FindOrAdd(FName(Kind.DataName)) += ChanceSetOnAnEnemyPercent;
+					float& Chance = Chances.FindOrAdd(FName(Kind.DataName));
+					Chance = bFloors ? FMath::Max(Chance, One.AtLeast) : Chance + ChanceSetOnAnEnemyPercent;
 				}
 			}
 		}

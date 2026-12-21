@@ -1247,6 +1247,22 @@ NODES = tuple(
     for node in NODES) + tuple(node for node in SHADOW_TREE_C_PLUS_PLUS_S3
                                if not any(old.key == node.key for old in NODES))
 
+#: THE SHADOW TREE'S SLICE S5 (2026-12-20), the same branch: Thousand Cuts (the Final Cut's option 1), "Each kill moves
+#: you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked", takes its own action,
+#: `dash_to_strongest_strike_if_marked`, a move on every kill and a hit only on an enemy the wearer has marked (J10 (a)).
+#: `dash_to_strongest_and_strike` stays the Lunge enchantment's. Blade Echo (the Second Cut's option 1) keeps its row;
+#: its changes are C++ and its sentence. Folded by node and option, as the capstone data is.
+SHADOW_TREE_C_PLUS_PLUS_S5: tuple[Node, ...] = (
+    Node(SH + "capstone_200", "Thousand Cuts", (A("dash_to_strongest_strike_if_marked", 100, event="kill"),), option=1,
+         before=((A("dash_to_strongest_and_strike", 100, event="kill"),),)),
+)
+_S5 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S5}
+NODES = tuple(
+    Node(node.key, _S5[(node.key, node.option)].label, _S5[(node.key, node.option)].rows, node.option,
+         before=_S5[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S5 else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

@@ -40,7 +40,7 @@ GENERATOR = REPO_ROOT / "tools" / "generate_datatables.py"
 ReapplyError = base.ReapplyError
 
 #: The slices' blocks in the base script, in the order they were built.
-BLOCKS: tuple[tuple[base.Node, ...], ...] = (base.SHADOW_TREE_C_PLUS_PLUS_S3,)
+BLOCKS: tuple[tuple[base.Node, ...], ...] = (base.SHADOW_TREE_C_PLUS_PLUS_S3, base.SHADOW_TREE_C_PLUS_PLUS_S5)
 
 #: Every node and option the blocks name.
 WRITES: frozenset[tuple[str, int]] = frozenset((node.key, node.option) for block in BLOCKS for node in block)

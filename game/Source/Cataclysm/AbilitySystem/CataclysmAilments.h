@@ -382,6 +382,15 @@ public:
 	/** Set `Ailment`'s chance on `Defender` for `By`, replacing what `By` set before. */
 	static void SetChanceOn(AActor* Defender, const UObject* By, const FString& Ailment);
 
+	/**
+	 * Set `Ailment`'s chance on `Defender` for `By` to AT LEAST `AtLeastPercent`, replacing what `By` set before: the
+	 * blow's own chance is raised to the figure and is kept if it is already higher, so the ailment is certain at 100
+	 * and its magnitude is not raised by the setting. Blade Echo on an enemy the wearer has marked, "If they are also
+	 * Deathmarked it has 100% chance to bleed" (the Shadow tree's slice S5, 2026-12-20). A floor is applied after every
+	 * chance `SetChanceOn` adds.
+	 */
+	static void SetChanceAtLeastOn(AActor* Defender, const UObject* By, const FString& Ailment, float AtLeastPercent);
+
 	/** Clear whatever `By` set. */
 	static void ClearChanceSetBy(const UObject* By);
 

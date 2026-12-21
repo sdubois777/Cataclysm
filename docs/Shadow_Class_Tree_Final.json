@@ -1302,7 +1302,7 @@
         "options": [
           {
             "name": "Blade Echo",
-            "description": "Each kill throws a spectral blade at the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) for 100% weapon damage, so the next fight starts before you arrive."
+            "description": "Each kill throws a spectral blade at the strongest enemy within 10 metres for 100% weapon damage. If they are also Deathmarked it has 100% chance to bleed."
           },
           {
             "name": "Shadow Clone",
@@ -1380,7 +1380,7 @@
         "options": [
           {
             "name": "Thousand Cuts",
-            "description": "Each kill moves you straight to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) and strikes it."
+            "description": "Each kill moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked."
           },
           {
             "name": "Death Sentence",

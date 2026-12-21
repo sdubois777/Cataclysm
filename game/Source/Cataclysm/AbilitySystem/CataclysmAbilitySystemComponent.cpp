@@ -7724,6 +7724,8 @@ const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetAction = TEXT("strike
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeStrongestNearAction = TEXT("strike_strongest_near");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeNearestNearAction = TEXT("strike_nearest_near");
 const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction = TEXT("dash_to_strongest_and_strike");
+const TCHAR* UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction =
+	TEXT("dash_to_strongest_strike_if_marked");
 const TCHAR* UCataclysmAbilitySystemComponent::CritIncreasesToAilmentsStat =
 	TEXT("crit_multiplier_increases_to_poison_and_bleed_percent");
 const TCHAR* UCataclysmAbilitySystemComponent::InterposeChanceStat = TEXT("interpose_chance");
@@ -11039,14 +11041,19 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// while this call is running and are dropped: it acts on none of the wearer's `hit_dealt`,
 		// `first_hit_dealt`, `critical_strike` or `kill` rows.
 		// BLADE ECHO AND THOUSAND CUTS, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit
-		// of the row's per cent of weapon damage on the wearer's own mark within 10 metres, else the strongest enemy that
-		// near, the one just slain left out; Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as
-		// the strike below is, so its own kill acts on none of the wearer's rows and cannot chain.
-		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear)
+		// of the row's per cent of weapon damage on the strongest enemy within 10 metres, the one just slain left out;
+		// Thousand Cuts puts the wearer beside it first. Dealt inside this loop, as the strike below is, so its own
+		// kill acts on none of the wearer's rows and cannot chain. SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20)
+		// neither prefers the wearer's own mark; only the Lunge enchantment's `dash_to_strongest_and_strike` still
+		// does, as its sentence says.
+		if (Action.bStrikeStrongestNear || Action.bDashToStrongestAndStrike || Action.bStrikeNearestNear
+			|| Action.bDashToStrongestStrikeIfMarked)
 		{
 			AActor* Self = GetAvatarActor() ? GetAvatarActor() : GetOwnerActor();
-			AActor* Struck = (bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self))
-				? MarkedOrStrongestNear(StrongestNearReachCm) : nullptr;
+			const bool bMayAct = bLanded && Self && Action.Percent > 0.0f && !UCataclysmSkillEffects::IsDead(Self);
+			AActor* Struck = !bMayAct ? nullptr
+				: Action.bDashToStrongestAndStrike ? MarkedOrStrongestNear(StrongestNearReachCm)
+				: UCataclysmDebuffs::StrongestEnemyNear(Self, Self, StrongestNearReachCm);
 			// OR THE NEAREST LIVING ENEMY THAT NEAR, for `strike_nearest_near` (the War trees' engine slice E2,
 			// 2026-11-27). The sphere search answers nearest first; the event's own character, dead on a kill, is passed
 			// over.
@@ -11073,9 +11080,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				if (Action.bDashToStrongestAndStrike)
+				if (Action.bDashToStrongestAndStrike || Action.bDashToStrongestStrikeIfMarked)
 				{
 					UCataclysmMovement::PlaceBeside(Self, Struck);
+				}
+				// THOUSAND CUTS STRIKES ONLY AN ENEMY THE WEARER HAS MARKED, and has moved the wearer either way (J10
+				// (a)).
+				if (Action.bDashToStrongestStrikeIfMarked && !HoldsShadowMarkOn(Struck))
+				{
+					continue;
+				}
+				// AND BLADE ECHO'S BLADE IS CERTAIN TO BLEED AN ENEMY THE WEARER HAS MARKED: the blow's own Bleed
+				// chance is raised to 100 for this one hit, so the Bleed is laid and sized as any Bleed of that hit is
+				// (J7 (a)), and a higher chance is kept as it was. A Soul Collector's Gleaning holds no mark and is
+				// unchanged.
+				const bool bCertainBleed = Action.bStrikeStrongestNear && HoldsShadowMarkOn(Struck);
+				if (bCertainBleed)
+				{
+					UCataclysmAilments::SetChanceAtLeastOn(Struck, this, TEXT("Bleed"), BladeEchoBleedChancePercent);
 				}
 				FCataclysmHitDelivery Delivery;
 				Delivery.bCannotBeEvaded = true;
@@ -11088,6 +11110,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				for (int32 Strike = 0; Strike < Strikes && !UCataclysmSkillEffects::IsDead(Struck); ++Strike)
 				{
 					UCataclysmSkillEffects::ApplyHit(Self, Struck, Action.Percent, FGameplayTagContainer(), Delivery);
+				}
+				if (bCertainBleed)
+				{
+					UCataclysmAilments::ClearChanceSetBy(this);
 				}
 			}
 			continue;

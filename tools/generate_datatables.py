@@ -19616,15 +19616,24 @@ SHIELD_RECHARGE_STARTS_EVENTS = ("dodge",)
 #: 10 metres, else the strongest enemy that near; Thousand Cuts moves the wearer
 #: beside it first. On `kill` only. The value is the per cent, up to
 #: `MAX_STRIKE_TARGET_PERCENT`.
+#: SINCE THE SHADOW TREE'S SLICE S5 (2026-12-20): `strike_strongest_near` takes
+#: the strongest enemy and never prefers the mark, and its hit is certain to
+#: Bleed an enemy the wearer has marked (Blade Echo); `dash_to_strongest_and_strike`
+#: is the Lunge enchantment's alone and still prefers the mark, as its sentence
+#: says; and Thousand Cuts has `dash_to_strongest_strike_if_marked`, a move to
+#: the strongest enemy on every kill and a hit only if the wearer's mark is on
+#: it. `UCataclysmAbilitySystemComponent` holds the same names.
 STRIKE_STRONGEST_NEAR_ACTION = "strike_strongest_near"
 DASH_TO_STRONGEST_AND_STRIKE_ACTION = "dash_to_strongest_and_strike"
+DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION = "dash_to_strongest_strike_if_marked"
 #: AND THE NEAREST ENEMY'S, the War trees' engine slice E2 (2026-11-27): the same strike on the nearest living enemy
 #: within the same 10 metres, for Frenetic and Unstoppable Force. Checked as the two above are.
 STRIKE_NEAREST_NEAR_ACTION = "strike_nearest_near"
 #: Its Event Value is HOW MANY STRIKES, a whole number from 1 to `MOST_NEAREST_STRIKES`; empty is one. Unstoppable Force's
 #: "strikes the nearest enemy three times".
 MOST_NEAREST_STRIKES = 10
-STRONGEST_NEAR_ACTIONS = (STRIKE_STRONGEST_NEAR_ACTION, DASH_TO_STRONGEST_AND_STRIKE_ACTION, STRIKE_NEAREST_NEAR_ACTION)
+STRONGEST_NEAR_ACTIONS = (STRIKE_STRONGEST_NEAR_ACTION, DASH_TO_STRONGEST_AND_STRIKE_ACTION, STRIKE_NEAREST_NEAR_ACTION,
+                          DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION)
 #: AND `fervour_decayed`, SINCE 2026-11-27: the Soul Collector's Unquiet
 #: Souls, "Every 5 Fervour you lose to decay strikes the strongest enemy within
 #: 10 metres" (issue #2951). The strike is the wearer's own, aimed from where it

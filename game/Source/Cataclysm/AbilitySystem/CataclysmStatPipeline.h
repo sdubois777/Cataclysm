@@ -6390,9 +6390,11 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNextHitCriticalTwice = false;
 
 	/**
-	 * Blade Echo and Thousand Cuts, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit
-	 * of `Percent` of the wearer's weapon damage on the strongest enemy within 10 metres, the wearer's own Shadow mark
-	 * first if it is that near; Thousand Cuts moves the wearer beside it first. No projectile is drawn.
+	 * Blade Echo, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit of `Percent` of the
+	 * wearer's weapon damage on the strongest enemy within 10 metres. No projectile is drawn. SINCE THE SHADOW TREE'S
+	 * SLICE S5 (2026-12-20) it no longer prefers the wearer's own Shadow mark, and on an enemy the wearer has marked
+	 * the hit's chance to Bleed is at least 100%: "If they are also Deathmarked it has 100% chance to bleed". Also the
+	 * Soul Collector's Gleaning and Unquiet Souls, which hold no mark.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bStrikeStrongestNear = false;
@@ -6404,8 +6406,21 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 */
 	bool bStrikeNearestNear = false;
 
+	/**
+	 * The Lunge enchantment's move beside the strongest enemy within 10 metres, the wearer's own Shadow mark first if
+	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestAndStrike = false;
+
+	/**
+	 * Thousand Cuts since the Shadow tree's slice S5 (2026-12-20), "Each kill moves you straight to the strongest enemy
+	 * within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside the strongest
+	 * enemy within 10 metres, and struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10
+	 * (a)).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bDashToStrongestStrikeIfMarked = false;
 
 	/**
 	 * Set, this action pays `Percent` of the damage its block removed back to the

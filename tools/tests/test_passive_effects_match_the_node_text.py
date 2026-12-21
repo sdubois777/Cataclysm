@@ -4625,8 +4625,9 @@ ACTION_VALUE_IN_WORDS = {
     ("Saboteur_capstone_50", "scrap_mine"): ("at double damage", 200.0),
     # THOUSAND CUTS, the Death trees' slice C6e (2026-11-25): "moves you straight
     # to the strongest enemy within 10 metres ... and strikes it", a hit of 100%
-    # of weapon damage, as ruled (Q6).
-    ("Shadow_capstone_200", "dash_to_strongest_and_strike"): ("and strikes it", 100.0),
+    # of weapon damage, as ruled (Q6). Its own action since the Shadow tree's
+    # slice S5 (2026-12-20): "and strikes it if they are Deathmarked".
+    ("Shadow_capstone_200", "dash_to_strongest_strike_if_marked"): ("and strikes it if they are deathmarked", 100.0),
     # SECOND WIND: "Reaching a full bar refills your health and mana", 100% of
     # each maximum.
     ("SoulCollector_capstone_50", "health"): ("refills your health", 100.0),

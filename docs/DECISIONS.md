@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Blade Echo strikes the strongest enemy and is certain to Bleed a marked one, and Thousand Cuts moves to the strongest enemy on every kill and strikes it only if it is marked (the owner's edit of the Shadow tree, slice S5)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **`MarkedOrStrongestNear` is kept, against the plan.** The plan (J12) said it would have no caller left and be
+  removed. It missed that the Lunge enchantment `Positive_When_your_Lunge_kills_you_move_beside_the_stron` uses
+  `dash_to_strongest_and_strike` too, and its sentence still says "(the enemy Deathmark marked, if you have Deathmark)".
+  So Thousand Cuts has a new action, `dash_to_strongest_strike_if_marked`, and the old one is now the Lunge
+  enchantment's alone and still prefers the mark. Whether that enchantment should lose the preference too, as Blade
+  Echo and Blood Debt did, is for the owner; nothing here changes it.
+- **Without the Deathmark keystone Thousand Cuts only moves, and Blade Echo never Bleeds for certain** (J11), because
+  only that keystone lays marks.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`),
+which wins over the corrected copy for these two sentences (X2 in the plan). Only "deathmarked" is capitalised, as
+Blood Debt's sentence writes it.
+
+| Option | Before | After |
+|---|---|---|
+| Blade Echo (The Second Cut, option 1) | "Each kill throws a spectral blade at the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) for 100% weapon damage, so the next fight starts before you arrive." | "Each kill throws a spectral blade at the strongest enemy within 10 metres for 100% weapon damage. If they are also Deathmarked it has 100% chance to bleed." |
+| Thousand Cuts (The Final Cut, option 1) | "Each kill moves you straight to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) and strikes it." | "Each kill moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J10 (a), Thousand Cuts' enemy: the strongest within 10 metres, moved to on every kill and struck only if it
+  carries the wearer's mark.** The literal reading. A marked enemy that is not the strongest within 10 metres is not
+  chosen.
+- **J12, Blade Echo's target: the strongest within 10 metres, the mark no longer preferred**, as the owner's sentence
+  says and as Blood Debt's already was (slice S3).
+- **J7, Blade Echo's certain Bleed, built differently from the plan's wording and to the same end.** The plan said a
+  Bleed laid in the action after the blade's hit, sized from what the blade dealt. Built: the action raises the Bleed
+  chance on the marked enemy to at least 100 for the blade's one hit (`UCataclysmAilments::SetChanceAtLeastOn`), and
+  clears it after. So the Bleed is the one the hit's own roll lays and sized as any Bleed from that hit is, a hit that
+  already carried more than 100 keeps its higher chance (and magnitude), and there is never a second Bleed from the
+  same hit. A floor rather than an addition: Hemlock's set chance adds 100; this one does not raise the magnitude.
+- **Consequences of laying it through the hit's own roll, stated rather than chosen separately:** a blade that lands
+  nothing on health (a shield that absorbs it all) lays no Bleed, as no hit's Bleed does since the owner's ruling of
+  2026-11-26; and under the drawback "Non-critical hits cannot inflict ailments" a non-critical blade lays none, which
+  is how slice S6 treats Relentless's burst (J9).
+- **A minion's kill sets off both under Conduit, so Thousand Cuts moves the player on a minion's kill.** The
+  coordinating session, 2026-12-20, relaying the earlier Final Cut ruling: "The owner was asked this very thing for
+  Final Cut option 1's dash on minion kills, said moving on minion hits "might be funny" and left it to me, and I ruled
+  it fires. Thousand Cuts follows the same ruling, for consistency." That ruling was not found written in this file
+  when this entry was made. Nothing in this slice changes the path a minion's kill takes; both actions are `kill`
+  rows, which Conduit already feeds.
+
+**WHERE IT IS.**
+- `UCataclysmAbilitySystemComponent::ActOnEvent`, the kill-strike handler: Blade Echo and Thousand Cuts choose with
+  `UCataclysmDebuffs::StrongestEnemyNear`; only `bDashToStrongestAndStrike` (the Lunge enchantment) asks
+  `MarkedOrStrongestNear`. Thousand Cuts (`bDashToStrongestStrikeIfMarked`) is placed beside its enemy and stops there
+  unless `HoldsShadowMarkOn` it. Blade Echo raises the Bleed chance on a marked enemy for its hit
+  (`BladeEchoBleedChancePercent`, 100).
+- `UCataclysmAilments::SetChanceAtLeastOn`: a chance set on one enemy as a floor. `AddChancesSetOn` adds every set
+  chance first and applies floors after.
+- The generator: `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION` joins `STRONGEST_NEAR_ACTIONS` and is checked as the
+  others are. `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S5` rewrites `Shadow_capstone_200#4`
+  from `dash_to_strongest_and_strike` and refuses anything else.
+
+**TESTS.** `Cataclysm.ShadowStrikes.BladeEchoStrikesTheStrongestWithinTenMetresAndBleedsItIfMarked` and
+`Cataclysm.ShadowStrikes.ThousandCutsMovesBesideTheStrongestAndStrikesItOnlyIfMarked` replace the two tests that held
+the mark preference. Python: `test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them` and the name map in
+`tools/tests/test_charge_and_placed_action_names_match_the_engine.py`, and Thousand Cuts' phrase in
+`tools/tests/test_passive_effects_match_the_node_text.py`. Not yet run in Unreal; the guard proof planned for this slice
+breaks Thousand Cuts' mark check.
+
+---
+
 ## 2026-12-20 — Sidestep is removed and its points returned, Quick Ward starts the shield's recharge on an evasion, Slow Exhale heals 5 a point on an evasion, What Doesn't Kill You raises maximum energy shield after one, and Blood Debt doubles on a marked enemy (the owner's edit of the Shadow tree, slice S3)
 
 **SAID FIRST.**

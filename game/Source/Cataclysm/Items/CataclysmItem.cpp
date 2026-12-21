@@ -1755,11 +1755,16 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					Action.bNextHitCriticalTwice = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::CriticalTwiceOnEvasionAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT STRIKES THE STRONGEST ENEMY NEAR ON A KILL, Blade Echo, or moves beside it and
-					// strikes, Thousand Cuts: the Death trees' slice C6e (2026-11-25).
+					// strikes, Thousand Cuts until the Shadow tree's slice S5 and the Lunge enchantment: the Death
+					// trees' slice C6e (2026-11-25).
 					Action.bStrikeStrongestNear = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::StrikeStrongestNearAction, ESearchCase::IgnoreCase);
 					Action.bDashToStrongestAndStrike = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction, ESearchCase::IgnoreCase);
+					// AND THOUSAND CUTS' MOVE THAT STRIKES ONLY A MARKED ENEMY, the Shadow tree's slice S5
+					// (2026-12-20).
+					Action.bDashToStrongestStrikeIfMarked = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction, ESearchCase::IgnoreCase);
 					// AND THE NEAREST ENEMY'S, the War trees' engine slice E2 (2026-11-27).
 					Action.bStrikeNearestNear = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::StrikeNearestNearAction, ESearchCase::IgnoreCase);
