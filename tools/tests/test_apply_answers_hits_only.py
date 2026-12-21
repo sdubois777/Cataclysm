@@ -9,8 +9,8 @@ branch is still found. The generated table the game reads is checked by `test_th
 
 THE ROUND TRIP NEEDS ONE LATER SCRIPT TAKEN OUT FIRST. This script appends no row, so it is not in
 `tools/tests/enchantment_scripts_in_order.py`. `tools/apply_thorns_cannot_kill_2026_12_21.py` rewrote the Thorns of
-Glass cell this one wrote, adding "It cannot kill you." (the owner's ruling of 2026-12-21), so every copy here, and the
-repository's sheet it is compared with, has that edit taken out first.
+Glass cell this one wrote, adding that it cannot kill you and is never delayed or turned into Bleeding (the rulings of
+2026-12-21), so every copy here, and the repository's sheet it is compared with, has that edit taken out first.
 """
 
 from __future__ import annotations

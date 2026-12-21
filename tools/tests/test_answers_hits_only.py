@@ -73,7 +73,8 @@ def test_the_generated_row_says_auras_and_damage_over_time_do_not_set_it_off(nam
     with ENEMY_MODIFIERS_CSV.open(encoding="utf-8-sig", newline="") as handle:
         rows = [row for row in csv.DictReader(handle) if row["ModifierName"] == name]
     assert len(rows) == 1, f"expected one {name} row in {ENEMY_MODIFIERS_CSV.name}, found {len(rows)}"
-    # THORNS OF GLASS ENDS WITH ONE SENTENCE MORE since the owner's ruling of 2026-12-21, "It cannot kill you."
+    # THORNS OF GLASS ENDS WITH ONE SENTENCE MORE since the rulings of 2026-12-21
     # (`tools/apply_thorns_cannot_kill_2026_12_21.py`); the hits-only sentence is still the one before it.
-    after = " It cannot kill you." if name == "Thorns of Glass" else ""
+    after = " It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
+    after = after if name == "Thorns of Glass" else ""
     assert rows[0]["Description"].endswith(" " + HITS_ONLY + after), rows[0]["Description"]

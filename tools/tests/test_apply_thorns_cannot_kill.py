@@ -1,7 +1,7 @@
 """`tools/apply_thorns_cannot_kill_2026_12_21.py`, run on copies of the real workbook.
 
-WHAT IS HELD. The repository's workbook holds the sentence of 2026-12-21: Thorns of Glass ends "It cannot kill you."
-On a copy holding the 2026-12-16 sentence, `--check` reports work pending and writes nothing; a run writes it,
+WHAT IS HELD. The repository's workbook holds the sentence of 2026-12-21: Thorns of Glass ends
+"It cannot kill you, and its damage to you is never delayed or turned into Bleeding." On a copy holding the 2026-12-16 sentence, `--check` reports work pending and writes nothing; a run writes it,
 reproducing the repository's Enemy Modifiers sheet value for value; a second run writes nothing; a cell holding some
 third sentence is refused with nothing saved; a row moved by another branch is still found. The generated table the
 game reads is checked by `test_thorns_of_glass_strikes_back.py`.
@@ -54,7 +54,8 @@ def test_the_new_sentence_is_the_hits_only_one_with_the_ruling_added():
     assert script.CELL.old == ("Thorns of Glass: Strikes back at whatever hits it with an attack or a skill, at most "
                                "once per its own attack interval, for its own attack damage. Auras and damage over "
                                "time do not set it off.")
-    assert script.CELL.new == script.CELL.old + " It cannot kill you."
+    assert script.CELL.new == script.CELL.old + (" It cannot kill you, and its damage to you is never delayed or turned "
+                                                 "into Bleeding.")
 
 
 def test_check_reports_work_pending_on_a_copy_without_it_and_writes_nothing(taken_out):

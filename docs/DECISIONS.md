@@ -6,8 +6,9 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
-- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends "It cannot kill
-  you." (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
+- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
+  "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
+  (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
 
 **THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
 think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
@@ -16,13 +17,16 @@ think we just need to make it so it can't kill you." The coordinating session ru
   interval, and hits only.
 - **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
 - **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
-  player afterwards, which would contradict the description "It cannot kill you."
+  player afterwards, which would contradict a description that says it cannot kill you.
 - **On the player it is neither delayed nor turned into bleeding: it lands at once.** Ruled by the coordinating session
   under the owner's delegation, 2026-12-21, after a review of this change found that either could still kill. The other two
   options were to cover only a single delayed strike-back, and to record both as known exceptions; each left a death the
   player could only find by testing.
   - **Its cost:** "25%-50% of damage taken is dealt over 4-8 seconds" and the Masochist's The Breaking Point ("converts
-    all damage you take into Bleeding over 5 seconds") do not soften a strike-back. Neither sentence says so.
+    all damage you take into Bleeding over 5 seconds") do not soften a strike-back.
+  - **Thorns of Glass's description names the exception, and those two keep their text.** The coordinating session's
+    ruling: a player must not have to test to find an exception, and one modifier naming its own is better than two
+    player effects each naming it.
   - A minion is unchanged, any delay or bleed of its own included.
 
 **WHAT IT CHANGES IN PLAY.**

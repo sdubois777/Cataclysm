@@ -1,4 +1,4 @@
-"""Say in the design workbook that a Thorns of Glass strike-back cannot kill you.
+"""Say in the design workbook that a Thorns of Glass strike-back cannot kill you, and is never delayed or a bleed.
 
     python tools/apply_thorns_cannot_kill_2026_12_21.py
     python tools/apply_thorns_cannot_kill_2026_12_21.py --check
@@ -8,8 +8,13 @@ just need to make it so it can't kill you." The engine holds it in `UCataclysmRe
 blow `FCataclysmHitDelivery::bCannotKillThePlayer` and gives it no ailment chance, and in
 `UCataclysmVitalAttributeSet`, which leaves the player 1 health. `docs/DECISIONS.md` has the record.
 
+THE SECOND HALF OF THE SENTENCE is the coordinating session's ruling of the same day, under the owner's delegation: a
+strike-back on the player is neither delayed nor turned into bleeding, and the modifier that causes the exception names
+it, so that no player has to find it by testing. The two player effects it is an exception to keep their own text.
+
 ONE CELL OF THE ENEMY MODIFIERS SHEET CHANGES: Thorns of Glass, in the Generic Modifiers column. The sentence
-`tools/apply_answers_hits_only_2026_12_16.py` wrote gains " It cannot kill you." at its end.
+`tools/apply_answers_hits_only_2026_12_16.py` wrote gains, at its end:
+" It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
 
 IDEMPOTENT AND REFUSING, as the earlier dated scripts are: a cell holding the new sentence is left alone, one holding
 the old sentence is replaced, and a cell holding anything else is refused with nothing saved. AFTER SAVING, IT READS THE
@@ -38,7 +43,7 @@ from apply_skill_enchantments_2026_12_04 import RulingError  # noqa: E402
 ENEMY_MODIFIERS = hits_only.ENEMY_MODIFIERS
 
 #: The sentence this script adds, last in the cell.
-CANNOT_KILL = "It cannot kill you."
+CANNOT_KILL = "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
 
 #: The Thorns of Glass cell, as the 2026-12-16 script left it and as this one leaves it.
 CELL = hits_only.Cell("Generic Modifiers", "Thorns of Glass", hits_only.CELLS[0].new,

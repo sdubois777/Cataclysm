@@ -222,7 +222,7 @@ float UCataclysmRetaliation::StrikeBack(AActor* Creature, AActor* Attacker)
 	// AND IT CANNOT KILL THE PLAYER, NOR LEAVE AN AILMENT THAT COULD. The owner's ruling of 2026-12-21: "thorns of glass
 	// is still ridiculous. I think we just need to make it so it can't kill you." The blow leaves the player at 1
 	// health; a minion can still die to it. NO AILMENT CHANCE, ruled by the coordinating session that day: the
-	// description says "It cannot kill you", and a bleed or burn laid by the blow ticks on after it and could.
+	// description says it cannot kill you, and a bleed or burn laid by the blow ticks on after it and could.
 	Delivery.bCannotKillThePlayer = true;
 	Delivery.bCarriesNoAilmentChance = true;
 
