@@ -8,6 +8,7 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -26,10 +27,11 @@
 
 /**
  * The Shadow's kill strikes, Lethal Dose, and the Necromancer's Interpose and Guard the Master (the Death trees' slice
- * C6e, 2026-11-25, as ruled): Blade Echo and Thousand Cuts strike the wearer's mark within 10 metres, else the
- * strongest enemy that near, and Thousand Cuts moves beside it first (Q6); a critical strike's Poison or Bleed takes
- * half the critical strike multiplier's increases (Q8); a hit is taken by the nearest minion within 3 metres on a roll
- * (Q9); minions turn on the last enemy that hit their commander and deal more to it.
+ * C6e, 2026-11-25, as ruled): Blade Echo and Thousand Cuts strike the strongest enemy within 10 metres, and Thousand
+ * Cuts moves beside it first (Q6); since the Shadow tree's slice S5 (2026-12-20) neither prefers the wearer's mark,
+ * Blade Echo is certain to Bleed a marked enemy and Thousand Cuts strikes only a marked one; a critical strike's Poison
+ * or Bleed takes half the critical strike multiplier's increases (Q8); a hit is taken by the nearest minion within 3
+ * metres on a roll (Q9); minions turn on the last enemy that hit their commander and deal more to it.
  */
 
 namespace CataclysmShadowStrikesTest
@@ -89,11 +91,11 @@ namespace CataclysmShadowStrikesTest
 	{
 		FCataclysmPoolAction Action;
 		Action.Event = FName(TEXT("kill"));
-		Action.Pool = FName(bDash ? UCataclysmAbilitySystemComponent::DashToStrongestAndStrikeAction
+		Action.Pool = FName(bDash ? UCataclysmAbilitySystemComponent::DashToStrongestStrikeIfMarkedAction
 								  : UCataclysmAbilitySystemComponent::StrikeStrongestNearAction);
 		Action.Percent = 100.0f;
 		Action.bStrikeStrongestNear = !bDash;
-		Action.bDashToStrongestAndStrike = bDash;
+		Action.bDashToStrongestStrikeIfMarked = bDash;
 		Action.TriggerKey = FName(TEXT("Passive_kill_strike:kill"));
 		return Action;
 	}
@@ -148,14 +150,16 @@ namespace CataclysmShadowStrikesTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesBladeEchoTest,
-	"Cataclysm.ShadowStrikes.BladeEchoStrikesTheStrongestWithinTenMetresAndTheMarkFirst",
+	"Cataclysm.ShadowStrikes.BladeEchoStrikesTheStrongestWithinTenMetresAndBleedsItIfMarked",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Blade Echo's action by hand on a kill. The wearer's own mark first: a weak creature 3 metres away is marked while it
- * is the only one in reach, then a stronger one arrives 8 metres away; the mark is sticky, and a kill strikes the
- * marked creature. With the mark lifted, the next kill strikes the strongest within 10 metres, and a stronger one at
- * 20 metres is beyond the reach either way.
+ * Blade Echo's action by hand on a kill, as the owner edited it (the Shadow tree's slice S5, 2026-12-20): "Each kill
+ * throws a spectral blade at the strongest enemy within 10 metres for 100% weapon damage. If they are also Deathmarked
+ * it has 100% chance to bleed." A weak creature 3 metres away is marked while it is the only one in reach, then a
+ * stronger one arrives 8 metres away; the mark is sticky, and a kill strikes the stronger, unmarked one, which does not
+ * bleed: the wearer has no chance to Bleed of its own. Then the mark is moved to the stronger one, and the next kill
+ * strikes it and leaves a Bleed of the wearer's on it. A stronger one at 20 metres is beyond the reach throughout.
  */
 bool FCataclysmShadowStrikesBladeEchoTest::RunTest(const FString&)
 {
@@ -185,71 +189,108 @@ bool FCataclysmShadowStrikesBladeEchoTest::RunTest(const FString&)
 		return false;
 	}
 	System->MaintainShadowMarks();
+	const bool bStrongUnmarked = !System->HoldsShadowMarkOn(Strong);
 
-	float WeakWas = HealthOf(Weak), StrongWas = HealthOf(Strong), FarWas = HealthOf(Far);
+	float WeakWas = HealthOf(Weak), StrongWas = HealthOf(Strong);
+	const float FarWas = HealthOf(Far);
 	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
 	const float MarkedWeakLost = WeakWas - HealthOf(Weak);
-	const float StrongLostWhileMarked = StrongWas - HealthOf(Strong);
+	const float UnmarkedStrongLost = StrongWas - HealthOf(Strong);
+	const float UnmarkedStrongBleed = UCataclysmDebuffs::BleedLeftLaidBy(Strong, Wearer);
 
+	// THE MARK MOVED TO THE STRONGER: lifted, then laid again on the strongest within 15 metres.
 	Lines(System, {});
 	System->MaintainShadowMarks();
+	Lines(System, {{UCataclysmAbilitySystemComponent::ShadowMarksStat, Row(ECataclysmStatBucket::Flat, 1.0f)}});
+	System->MaintainShadowMarks();
+	const bool bStrongMarked = System->HoldsShadowMarkOn(Strong);
 	WeakWas = HealthOf(Weak);
 	StrongWas = HealthOf(Strong);
 	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	const float StrongLost = StrongWas - HealthOf(Strong);
-	const float WeakLostUnmarked = WeakWas - HealthOf(Weak);
+	const float MarkedStrongLost = StrongWas - HealthOf(Strong);
+	const float MarkedStrongBleed = UCataclysmDebuffs::BleedLeftLaidBy(Strong, Wearer);
+	const float WeakLostSecond = WeakWas - HealthOf(Weak);
 
-	AddInfo(FString::Printf(TEXT("BLADE ECHO: with the mark on the weak, it lost %.1f and the strong %.1f; unmarked, the "
-								 "strong lost %.1f and the weak %.1f; the far lost %.1f in all"),
-							MarkedWeakLost, StrongLostWhileMarked, StrongLost, WeakLostUnmarked, FarWas - HealthOf(Far)));
+	AddInfo(FString::Printf(TEXT("BLADE ECHO: with the mark on the weak, it lost %.1f and the unmarked strong "
+								 "%.1f, bleeding %.1f; with the mark on the strong, it lost %.1f, bleeding %.1f, "
+								 "and the weak %.1f; the far lost %.1f in all"),
+							MarkedWeakLost, UnmarkedStrongLost, UnmarkedStrongBleed, MarkedStrongLost,
+							MarkedStrongBleed, WeakLostSecond, FarWas - HealthOf(Far)));
 	TestTrue(TEXT("set-up: the weak creature was marked while it was the only one in reach"), bWeakMarked);
-	TestTrue(TEXT("the wearer's own mark is struck first"), MarkedWeakLost > 0.0f);
-	TestEqual(TEXT("CONTROL: and the stronger one is not"), StrongLostWhileMarked, 0.0f, 0.001f);
-	TestTrue(TEXT("with no mark, the strongest within 10 metres is struck"), StrongLost > 0.0f);
-	TestEqual(TEXT("CONTROL: and the weaker one is not"), WeakLostUnmarked, 0.0f, 0.001f);
+	TestTrue(TEXT("set-up: and the stronger one was not marked when it arrived"), bStrongUnmarked);
+	TestTrue(TEXT("the strongest within 10 metres is struck, marked or not"), UnmarkedStrongLost > 0.0f);
+	TestEqual(TEXT("CONTROL: and the marked weaker one is not"), MarkedWeakLost, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: an unmarked one struck does not bleed"), UnmarkedStrongBleed, 0.0f, 0.001f);
+	TestTrue(TEXT("set-up: the mark moved to the stronger one"), bStrongMarked);
+	TestTrue(TEXT("a marked one is struck"), MarkedStrongLost > 0.0f);
+	TestTrue(TEXT("**and bleeds**"), MarkedStrongBleed > 0.0f);
+	TestEqual(TEXT("CONTROL: the weaker one is not struck either time"), WeakLostSecond, 0.0f, 0.001f);
 	TestEqual(TEXT("CONTROL: a stronger one at 20 metres is beyond the reach"), FarWas - HealthOf(Far), 0.0f, 0.001f);
 	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowStrikesThousandCutsTest,
-	"Cataclysm.ShadowStrikes.ThousandCutsMovesBesideTheStrongestAndStrikesIt",
+	"Cataclysm.ShadowStrikes.ThousandCutsMovesBesideTheStrongestAndStrikesItOnlyIfMarked",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Thousand Cuts' action by hand on a kill: the wearer is moved from the origin to stand beside a creature 7 metres
- * away, its capsule touching and not inside the creature's, and the creature is struck.
+ * Thousand Cuts' action by hand on a kill, as the owner edited it (the Shadow tree's slice S5, 2026-12-20): "Each kill
+ * moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked". Twice, in a fresh
+ * world each time: the wearer is moved from the origin to stand beside a creature 7 metres away, its capsule touching
+ * and not inside the creature's, both times. With the wearer's mark on the creature it is struck; with no mark it is
+ * not.
  */
 bool FCataclysmShadowStrikesThousandCutsTest::RunTest(const FString&)
 {
 	using namespace CataclysmShadowStrikesTest;
 
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	if (!TestNotNull(TEXT("world"), World))
+	float Lost[2] = {0.0f, 0.0f};
+	float MovedTo[2] = {0.0f, 0.0f};
+	bool bBeside[2] = {false, false};
+	bool bMarked[2] = {false, false};
+	for (int32 WithMark = 0; WithMark < 2; ++WithMark)
 	{
-		return false;
+		UWorld* World = MakeWorldThatHasBegunPlay();
+		if (!TestNotNull(TEXT("world"), World))
+		{
+			return false;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		ACataclysmEnemyCharacter* Wearer = WearerAt(World, FVector::ZeroVector);
+		ACataclysmEnemyCharacter* Target = CreatureAt(World, FVector(7.0f * M, 0, 0), 5000.0f);
+		UCataclysmAbilitySystemComponent* System = SystemOf(Wearer);
+		if (!TestNotNull(TEXT("set-up: a wearer and a creature"), Target ? System : nullptr))
+		{
+			return false;
+		}
+		System->SetPoolActions({KillStrike(/*bDash=*/true)});
+		if (WithMark)
+		{
+			Lines(System, {{UCataclysmAbilitySystemComponent::ShadowMarksStat, Row(ECataclysmStatBucket::Flat, 1.0f)}});
+			System->MaintainShadowMarks();
+		}
+		bMarked[WithMark] = System->HoldsShadowMarkOn(Target);
+		const float Was = HealthOf(Target);
+		System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
+		const float Apart = FVector::Dist2D(Wearer->GetActorLocation(), Target->GetActorLocation());
+		const float Touching = Wearer->GetCapsuleComponent()->GetScaledCapsuleRadius()
+			+ Target->GetCapsuleComponent()->GetScaledCapsuleRadius();
+		Lost[WithMark] = Was - HealthOf(Target);
+		MovedTo[WithMark] = Wearer->GetActorLocation().X;
+		bBeside[WithMark] = Apart >= Touching - 0.5f && Apart <= Touching + 10.5f;
 	}
-	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-	ACataclysmEnemyCharacter* Wearer = WearerAt(World, FVector::ZeroVector);
-	ACataclysmEnemyCharacter* Target = CreatureAt(World, FVector(7.0f * M, 0, 0), 5000.0f);
-	UCataclysmAbilitySystemComponent* System = SystemOf(Wearer);
-	if (!TestNotNull(TEXT("set-up: a wearer and a creature"), Target ? System : nullptr))
-	{
-		return false;
-	}
-	System->SetPoolActions({KillStrike(/*bDash=*/true)});
-	const float Was = HealthOf(Target);
-	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	const float Apart = FVector::Dist2D(Wearer->GetActorLocation(), Target->GetActorLocation());
-	const float Touching = Wearer->GetCapsuleComponent()->GetScaledCapsuleRadius()
-		+ Target->GetCapsuleComponent()->GetScaledCapsuleRadius();
 
-	AddInfo(FString::Printf(TEXT("THOUSAND CUTS: the wearer at %.0f cm, %.1f cm from the creature's centre (radii %.1f); "
-								 "the creature lost %.1f"),
-							Wearer->GetActorLocation().X, Apart, Touching, Was - HealthOf(Target)));
-	TestTrue(TEXT("the wearer is moved toward the creature"), Wearer->GetActorLocation().X > 5.0f * M);
-	TestTrue(TEXT("and stands outside it"), Apart >= Touching - 0.5f);
-	TestTrue(TEXT("beside it, within one 10 cm step"), Apart <= Touching + 10.5f);
-	TestTrue(TEXT("and strikes it"), Was - HealthOf(Target) > 0.0f);
+	AddInfo(FString::Printf(TEXT("THOUSAND CUTS: unmarked, the wearer moved to %.0f cm and the creature lost %.1f; "
+								 "marked, %.0f cm and %.1f"),
+							MovedTo[0], Lost[0], MovedTo[1], Lost[1]));
+	TestFalse(TEXT("set-up: the first creature is not marked"), bMarked[0]);
+	TestTrue(TEXT("set-up: the second is"), bMarked[1]);
+	TestTrue(TEXT("the wearer is moved toward an unmarked creature"), MovedTo[0] > 5.0f * M);
+	TestTrue(TEXT("and stands beside it, outside it and within one 10 cm step"), bBeside[0]);
+	TestEqual(TEXT("**and does not strike it**"), Lost[0], 0.0f, 0.001f);
+	TestTrue(TEXT("the wearer is moved toward a marked creature"), MovedTo[1] > 5.0f * M);
+	TestTrue(TEXT("and stands beside it"), bBeside[1]);
+	TestTrue(TEXT("**and strikes it**"), Lost[1] > 0.0f);
 	return true;
 }
 

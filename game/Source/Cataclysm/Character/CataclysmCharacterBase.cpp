@@ -557,6 +557,17 @@ void ACataclysmCharacterBase::NoteDamageTaken()
 	LastDamagedAtSeconds = World ? World->GetTimeSeconds() : 0.0f;
 }
 
+void ACataclysmCharacterBase::StartShieldRechargeNow()
+{
+	const UWorld* World = GetWorld();
+	if (!World || LastDamagedAtSeconds < 0.0f)
+	{
+		return;
+	}
+	LastDamagedAtSeconds = FMath::Min(LastDamagedAtSeconds,
+									  World->GetTimeSeconds() - UCataclysmRegeneration::ShieldRefillDelaySeconds);
+}
+
 bool ACataclysmCharacterBase::IsRegenerating() const
 {
 	const UWorld* World = GetWorld();

@@ -102,6 +102,11 @@ def test_every_node_named_is_a_node_of_its_tree_and_a_capstone_row_names_an_opti
 
     nodes = {row["Name"]: row for row in gen.passive_nodes()}
     for node in reapply.NODES:
+        # A NODE THE TREE NO LONGER HOLDS, NAMED WITH NO ROWS so its old rows are removed: Sidestep, removed by the
+        # Shadow tree's slice S3 (2026-12-20). It writes nothing, so nothing is refused.
+        if node.key not in nodes and not node.rows:
+            assert node.before, f"{node.key} names no rows and no rows to remove"
+            continue
         assert node.key in nodes, f"{node.key} is not a node of any tree"
         kind = nodes[node.key]["Kind"]
         if node.option:

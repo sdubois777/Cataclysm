@@ -924,14 +924,25 @@ public:
 	 * Ferryman. Read once and cleared; nought while the event loop runs. The Death trees' slice C4c1 (2026-11-25). See
 	 * `FCataclysmPoolAction::bBurstSlainForMaximumHealth`.
 	 */
-	float TakePendingSlainBurstSharePercent()
+	float TakePendingSlainBurstSharePercent(bool* OutLaysBleedAndPoison = nullptr)
 	{
+		// AND WHETHER A ROW THAT ASKED FOR IT LAYS A BLEED AND A POISON ON WHAT IT LANDS ON, Relentless (the Shadow
+		// tree's slice S6, 2026-12-20). Taken and cleared with the share, so every caller clears it.
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = false;
+		}
 		if (PoolActionDepth > 0)
 		{
 			return 0.0f;
 		}
 		const float Was = PendingSlainBurstSharePercent;
 		PendingSlainBurstSharePercent = 0.0f;
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = bPendingSlainBurstLaysBleedAndPoison;
+		}
+		bPendingSlainBurstLaysBleedAndPoison = false;
 		return Was;
 	}
 
@@ -942,6 +953,16 @@ public:
 	 */
 	void SetActingOnAKillByAHit(bool bByAHit) { bActingOnAKillByAHit = bByAHit; }
 	bool IsActingOnAKillByAHit() const { return bActingOnAKillByAHit; }
+
+	/**
+	 * Mark, around the rows a kill raises, whether that kill was made by a tick of a Bleed or a Poison: Relentless's
+	 * `ECataclysmStatCondition::KillingBlowWasBleedOrPoison` reads it. Set by the player's kill handler from the death
+	 * notice and cleared when the rows have acted. The Shadow tree's slice S6 (2026-12-20).
+	 */
+	void SetActingOnAKillByBleedOrPoison(bool bByBleedOrPoison) { bActingOnAKillByBleedOrPoison = bByBleedOrPoison; }
+
+	/** Whether this death notice's killing blow was a tick of a Bleed or a Poison: what the kill handler marks. */
+	static bool KilledByBleedOrPoison(const struct FCataclysmDeathNotice& Notice);
 
 	/**
 	 * Record, on THIS character, that it stood near an enemy `Killer` killed, now. Grim Wake's record, kept on the
@@ -1027,13 +1048,6 @@ public:
 	 * `ECataclysmStatScale::PerSecondPoisonedByYou` takes. -1 when either is missing.
 	 */
 	static float SecondsPoisonedByAsker(const UAbilitySystemComponent* Asker, const AActor* Carrier);
-
-	/**
-	 * How many times a row based on `ForEachHundredClassResourceHeld` acts: the whole hundreds of the class resource this
-	 * character holds now, as `class_resource_held` counts it, never below nought. Relentless, the Death trees' slice
-	 * C4d1 (2026-11-25).
-	 */
-	float TimesSizedByFervourHeld() const;
 
 	/**
 	 * Mark, around a hit whose skill counts every hit as from behind (`RearHits=1`), that this character is striking from
@@ -2116,6 +2130,9 @@ public:
 	 */
 	mutable bool bCountingFervourReserve = false;
 
+	/** See `SetKillChainStackKeys`. */
+	TSet<FName> KillChainStackKeys;
+
 	/**
 	 * Move this character to a random reachable point within this many metres of where it stands, or leave it where
 	 * it stands. Ruled 2026-10-12, for "Teleport to a random location within 4 meters when hit".
@@ -2554,6 +2571,13 @@ public:
 	static const TCHAR* BurstSlainForMaximumHealthAction;
 
 	/**
+	 * The same burst, laying a Bleed and a Poison on every enemy it lands on: Relentless. The Shadow tree's slice S6
+	 * (2026-12-20). `SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION` in `tools/generate_datatables.py`. See
+	 * `FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`.
+	 */
+	static const TCHAR* BurstSlainLayingBleedAndPoisonAction;
+
+	/**
 	 * The radius, in metres, a passive node's overkill explosion reaches: Passed On's "within 3 metres of it". The Death
 	 * trees' slice C4c1 (2026-11-25). Read only for a row whose trigger key begins `Passive_`; an item's row keeps
 	 * `UCataclysmSkillEffects::OverkillExplosionRadiusCm`, and the explosion takes the largest radius any row that asked
@@ -2576,17 +2600,18 @@ public:
 	static const TCHAR* CriticalNextHitAction;
 
 	/**
-	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm and Sidestep.
-	 * The Death trees' slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name in
-	 * `COOLDOWN_REDUCE_ACTIONS`.
+	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm, and
+	 * Sidestep until the Shadow tree's slice S3 (2026-12-20) removed it. The Death trees' slice C6a (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name in `COOLDOWN_REDUCE_ACTIONS`.
 	 */
 	static const TCHAR* CooldownReduceMovementAction;
 
 	/**
-	 * The action that lengthens a running hold before the Fervour decay: the Shadow's Keep the Count. The Death trees'
-	 * slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name as `FERVOUR_HOLD_EXTENDED_ACTION`.
+	 * The action that starts the wearer's energy shield recharge at once: the Shadow's Quick Ward, the Shadow tree's
+	 * slice S3 (2026-12-20). `tools/generate_datatables.py` holds the same name as `SHIELD_RECHARGE_STARTS_ACTION`. See
+	 * `FCataclysmPoolAction::bStartShieldRecharge`.
 	 */
-	static const TCHAR* FervourHoldExtendedAction;
+	static const TCHAR* ShieldRechargeStartsAction;
 
 	/**
 	 * The action that makes the critical strike charge an evasion grants hold two, on a roll of its Chance Percent:
@@ -2604,12 +2629,27 @@ public:
 	static const TCHAR* StrikeStrongestNearAction;
 	/** `strike_nearest_near`. The War trees' engine slice E2 (2026-11-27). */
 	static const TCHAR* StrikeNearestNearAction;
+	/** The Lunge enchantment's since the Shadow tree's slice S5 (2026-12-20), which gave Thousand Cuts its own. */
 	static const TCHAR* DashToStrongestAndStrikeAction;
+	/**
+	 * Thousand Cuts' since the Shadow tree's slice S5 (2026-12-20): a move beside the strongest enemy within 10 metres
+	 * on every kill, and a hit only if this character's own mark is on it. `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION`
+	 * in `tools/generate_datatables.py`.
+	 */
+	static const TCHAR* DashToStrongestStrikeIfMarkedAction;
 
 	/** "The strongest enemy within 10 metres": Blade Echo's and Thousand Cuts' reach. */
 	static constexpr float StrongestNearReachCm = 1000.0f;
 
-	/** This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. */
+	/** Blade Echo's "100% chance to bleed" on an enemy this character has marked (the Shadow tree's slice S5). */
+	static constexpr float BladeEchoBleedChancePercent = 100.0f;
+
+	/**
+	 * This character's own Shadow mark if it is alive and within `RadiusCm`, else the strongest enemy that near. ONLY
+	 * THE LUNGE ENCHANTMENT'S `dash_to_strongest_and_strike` ASKS IT since the Shadow tree's slice S5 (2026-12-20): its
+	 * sentence still says "(the enemy Deathmark marked, if you have Deathmark)", and Blade Echo's and Thousand Cuts' no
+	 * longer do.
+	 */
 	AActor* MarkedOrStrongestNear(float RadiusCm) const;
 
 	/**
@@ -5593,6 +5633,32 @@ public:
 	static const TCHAR* FervourSpentRegainedChancePercentStat;
 
 	/**
+	 * The stat holding how many husks rise for each whole 10 Fervour spent: the Soul Collector's Spent Souls Rise, "Every
+	 * 10 fervour you spend creates a Risen minion". The Soul Collector tree's slice 8b (2026-12-20); 1 in its row. Read
+	 * by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as Unspent and Cinders
+	 * Kept are: a reserve is not a spend. A SPEND UNSPENT REGAINS STILL COUNTS: the Fervour was spent, and the husks
+	 * cost their reserves. EACH SPEND ON ITS OWN, THE REMAINDER DROPPED (ruled 2026-12-20, J5): 25 raises 2 and 9 none,
+	 * as the three "per 10 Fervour spent" rows count. Each husk is `UCataclysmDetonation::RaiseHuskAt`'s (owner answer
+	 * 3: reserves 3 Fervour, lasts `SpentSoulsRiseHuskSeconds`), stands within `SpentSoulsRiseWithinCm` of the player
+	 * (J6), and none rises when the pool has no room for its reserve. A HUSK'S OWN RESERVE NEVER RAISES ANOTHER: it is
+	 * noted as a spend only through Bound Offering's share and never as taken from the pool. No gameplay attribute and
+	 * no base.
+	 */
+	static const TCHAR* HusksPerTenFervourSpentStat;
+
+	/** How long a husk Spent Souls Rise raises lasts, in seconds: 8 (owner answer 3, 2026-12-19). */
+	static constexpr float SpentSoulsRiseHuskSeconds = 8.0f;
+
+	/** How far from the player a husk Spent Souls Rise raises stands, at most, in centimetres: 2 m (ruled J6). */
+	static constexpr float SpentSoulsRiseWithinCm = 200.0f;
+
+	/**
+	 * Raise `Count` of Spent Souls Rise's husks around the player, evenly spaced from a random first direction, each
+	 * 1.5 m out, or short of the first wall on the way there. Answers how many rose.
+	 */
+	int32 RaiseSpentSoulsHusks(int32 Count);
+
+	/**
 	 * The stat holding the Fervour Wearer of the Dead needs STRICTLY MORE THAN for a kill to lend its modifiers: "While
 	 * above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds". The Soul Collector
 	 * tree's slice 3 (2026-12-20). A character holding no row under it is not gated, so the number lives in the data and
@@ -5622,15 +5688,15 @@ public:
 	float FervourWaitingToReturn() const;
 
 	/**
-	 * The stat holding the seconds between two lethal blows that Fervour saves: Phylactery, "A blow that would kill
-	 * you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every
-	 * 60 seconds." The Death trees' slice C3c (2026-11-25). Above nought means the save is held. No gameplay attribute
-	 * and no base.
+	 * The stat holding Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While
+	 * at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your
+	 * maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. ITS
+	 * VALUE IS THE PERCENT TAKEN OFF THE THREE MAXIMA, 50, and above nought means it is held. Read by
+	 * `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`. It replaces the Death trees' slice C3c save
+	 * (`fervour_lethal_save_every_seconds`: spend all Fervour, at least 50, once every 60 seconds), deleted here. No
+	 * gameplay attribute and no base.
 	 */
-	static const TCHAR* FervourLethalSaveEverySecondsStat;
-
-	/** The least Fervour Phylactery's save needs held: "(at least 50)". */
-	static constexpr float FervourLethalSaveLeast = 50.0f;
+	static const TCHAR* PhylacteryStat;
 
 	/**
 	 * The stat holding how much less Fervour every Fervour threshold needs, in per cent of its figure: Generous Count,
@@ -5653,13 +5719,36 @@ public:
 
 	/**
 	 * The stat holding the share, in per cent, of what this character's minions, gadgets and traps hold back that counts
-	 * as Fervour held: Chained Souls, "8% per point". The Death trees' slice C3e (2026-11-25). Read with no reading
+	 * as Fervour held: Chained Souls, "8% per point", and Full Lantern's 100 ("Fervour reserved counts as Fervour
+	 * held", the Soul Collector tree's slice 5). The Death trees' slice C3e (2026-11-25). Read with no reading
 	 * (`StatWithNoReading`), because it is asked while the conditions are filled. No attribute and no base.
 	 */
 	static const TCHAR* ReservedFervourCountsAsHeldPercentStat;
 
-	/** Chained Souls' share of `Reserved` Fervour held back, counted as held: nought without the node. */
+	/**
+	 * The share of `Reserved` Fervour held back that counts as held: `ReservedFervourCountsAsHeldPercentStat`, AT MOST
+	 * 100%, so Chained Souls beside Full Lantern counts the reserve once and not 148% of it (the Soul Collector tree's
+	 * slice 5, 2026-12-20). Nought without either node.
+	 */
 	float ReservedFervourCountedAsHeld(float Reserved) const;
+
+	/**
+	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
+	 * attributes when at maximum Fervour" (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20).
+	 * Flat, 10 from its one row. Read where the stat line is built (`UCataclysmPlayerClassStats::ApplyTo`), which adds
+	 * it to each attribute as a flat modifier when the bar is full by the `class_resource_at_maximum` test; the line is
+	 * built again when the bar becomes full or stops being full
+	 * (`ACataclysmPlayerCharacter::OnClassResourceChanged`). No attribute.
+	 */
+	static const TCHAR* AttributesAtFullFervourStat;
+
+	/**
+	 * Whether this character's Fervour bar is full by the test `class_resource_at_maximum` and the full-bar crossing in
+	 * `ACataclysmPlayerCharacter::OnClassResourceChanged` both make: held at least the maximum less what its minions,
+	 * gadgets and traps hold back, with a maximum above nought and something left to fill. False with no class resource
+	 * set. Read by Full Lantern where the stat line is built (the Soul Collector tree's slice 5, 2026-12-20).
+	 */
+	bool FervourBarIsFull() const;
 
 	/**
 	 * Which of the four Fervour thresholds are reached by a character holding `Held` Fervour with `PointsSpent` passive
@@ -5721,20 +5810,6 @@ public:
 	float StatWithNoReading(FName Stat) const;
 
 	/**
-	 * Whether a lethal blow is saved by spending Fervour now: the stat is held, its seconds have passed since the last
-	 * such save, and at least `FervourLethalSaveLeast` is held.
-	 */
-	bool MaySaveLethalBlowWithFervour() const;
-
-	/**
-	 * Take every Fervour held for Phylactery's save and start its wait, when `MaySaveLethalBlowWithFervour`; returns
-	 * what was taken, nought when nothing was. RAISES NOTHING: the caller sets health and then calls
-	 * `NoteFervourSpent`, so a row healing on the spend heals on top of the health the save leaves rather than being
-	 * written over by it. `UCataclysmVitalAttributeSet` is the caller.
-	 */
-	float TakeFervourForLethalSave();
-
-	/**
 	 * Whether the decay after the last kill is still held off: true until the time the last kill's grace ran to, and
 	 * false for a character that has never killed, whose Fervour came from somewhere else and decays at once.
 	 */
@@ -5748,6 +5823,16 @@ public:
 	float KillChainSecondsHeld() const;
 
 	/**
+	 * The own-stack keys of the passive rows whose stacks Unbroken Chain lengthens: the rows marked `kill_chain_seconds`
+	 * in their Stack Seconds From column, handed over wholesale by the equipment refresh beside the pool actions. A stack
+	 * granted on a kill under one of these lasts `KillChainSecondsHeld` longer; any other stack keeps its window. The
+	 * Soul Collector tree's slice 5 (2026-12-20), ruled B. Before it every passive row's kill stack was lengthened,
+	 * Trophy of the Strong's included.
+	 */
+	void SetKillChainStackKeys(const TArray<FName>& Keys) { KillChainStackKeys = TSet<FName>(Keys); }
+	const TSet<FName>& GetKillChainStackKeys() const { return KillChainStackKeys; }
+
+	/**
 	 * Record that a gain could not fit `Overflow` Fervour above the full bar: one overflow stack for each whole Fervour,
 	 * and the shared window restarted at `WindowSeconds`. The fraction is lost. Overflow, the Death trees' slice C6c
 	 * (2026-11-25), as ruled. Called by `UCataclysmFervour::RaisePool`.
@@ -5757,20 +5842,6 @@ public:
 	/** The overflow stacks held now, 0 once their window has run out. See `NoteFervourOverflow`. */
 	int32 FervourOverflowStacksHeld() const;
 
-	/**
-	 * The grace the last kill set, in seconds: the full length of the hold it began. -1 for a character that has never
-	 * killed. Recorded by `NoteOwnKill`. The Death trees' slice C4b1 (2026-11-25), for Kindred Fires and Borrowed Time,
-	 * whose "full length" it is, as ruled.
-	 */
-	float LastKillGraceSeconds() const { return LastKillDecayGraceSeconds; }
-
-	/**
-	 * Lengthen a hold that is still running by `Seconds`, never past now plus `FullLengthSeconds` and never shortening
-	 * it: Borrowed Time, "the time before your Fervour begins to decay is extended by 1 second for every 3 points, never
-	 * past its full length". A hold that has ended, or never began, is not extended, as ruled: once decay has begun
-	 * there is no time before it left to lengthen. The Death trees' slice C4b1 (2026-11-25).
-	 */
-	void ExtendKillDecayHold(float Seconds, float FullLengthSeconds);
 
 	/**
 	 * Mark the start and the end of paying a kill's Fervour (`UCataclysmFervour::GainOnOwnKill`). The Death trees' slice
@@ -5801,15 +5872,6 @@ public:
 
 	/** How much Frenzy's drain must take for one `frenzy_drained`: 10, Frenetic's sentence. */
 	static constexpr float FrenzyDrainedPerEvent = 10.0f;
-
-	/**
-	 * A stat as if asked against a creature of rarity rung `RarityStep` (0 common, 1 Elite ...) with no creature in
-	 * hand, so a row under `target_rarity_is` or `target_rarity_at_least` can be judged. The Death trees' slice C4b1
-	 * (2026-11-25): before any kill, the full length of the decay hold is a common kill's grace, as ruled, and the grace
-	 * rows are written against the slain creature's rung. Everything else is read as `StatForSkill` reads it with no
-	 * tags and no target. `Fallback` when the stat has no line.
-	 */
-	float StatAsIfAgainstRarity(FName Stat, int32 RarityStep, float Fallback) const;
 
 	/**
 	 * One enemy in this character's Siphon (the Death trees' slice C2, 2026-11-25): when it entered, and when it was
@@ -8395,9 +8457,6 @@ protected:
 	/** What Frenzy's drain has taken toward the next `frenzy_drained`. The War trees' engine slice E2. */
 	float FrenzyDrainedTowardAnEvent = 0.0f;
 
-	/** When Phylactery's save may next be made, in world seconds. Negative means now. */
-	float FervourLethalSaveNextAllowedSeconds = -1.0f;
-
 	/**
 	 * The thresholds reached at the last `FervourThresholdStep`, as `FCataclysmStatConditions::FervourThresholdsReached`
 	 * gives them, so the step can tell which were reached since. Negative until the first step, which records and
@@ -8419,9 +8478,6 @@ protected:
 	 * character that has never killed. See `NoteOwnKill`.
 	 */
 	float KillDecayHeldUntilSeconds = -1.0f;
-
-	/** The grace the last kill set, in seconds; -1 before any kill. See `LastKillGraceSeconds`. */
-	float LastKillDecayGraceSeconds = -1.0f;
 
 	/** How many kill payments are open. See `BeginKillPayment`. */
 	int32 KillPaymentsOpen = 0;
@@ -8862,8 +8918,14 @@ protected:
 	/** What The Ferryman's rows recorded for the kill in hand. See `TakePendingSlainBurstSharePercent`. */
 	float PendingSlainBurstSharePercent = 0.0f;
 
+	/** Whether a row that recorded that burst lays a Bleed and a Poison with it: Relentless. Taken with the share. */
+	bool bPendingSlainBurstLaysBleedAndPoison = false;
+
 	/** Whether the kill whose rows are acting was made by a hit. See `SetActingOnAKillByAHit`. */
 	bool bActingOnAKillByAHit = false;
+
+	/** Whether it was made by a tick of a Bleed or a Poison. See `SetActingOnAKillByBleedOrPoison`. */
+	bool bActingOnAKillByBleedOrPoison = false;
 
 	/** When this character last stood near each killer's kill, in world seconds. See `NoteNearKillBy`. */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> NearKillBy;

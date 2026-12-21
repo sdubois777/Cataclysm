@@ -73,6 +73,7 @@
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmSkillTemplate.h"
+#include "AbilitySystem/CataclysmPrimaryAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmWoundBurst.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -85,6 +86,7 @@
 #include "Character/CataclysmImpCharacter.h"
 #include "Character/CataclysmMinionThreat.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Character/CataclysmPlayerClassStats.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CataclysmPlayerState.h"
@@ -6880,7 +6882,8 @@ namespace CataclysmStatExemptionTest
 			// THE FINISHING OF THE DEATH CATACLYSM, SLICE C (2026-11-26): a detonation's damage, scaled three ways.
 			{TEXT("minion_detonation_damage"),   &ProbeScaledMinionDetonationDamage},
 			{TEXT("crowd_control_resistance"),   &ProbeScaledCrowdControlResistance},
-			// THE DEATH TREES' SLICE C6a (2026-11-25): Soul Barrage's projectiles by the Fervour held.
+			// THE DEATH TREES' SLICE C6a (2026-11-25): projectiles by the Fervour held, built for Soul Barrage, which spends
+			// Fervour instead since the Soul Collector tree's slice 7 (2026-12-20); the scale is kept for any row.
 			{TEXT("projectile_count"),           &ProbeScaledProjectileCount},
 			// AND SLICE C6b4: Festering's Poison damage by the seconds the creature has stayed poisoned.
 			{TEXT("dot_damage"),                 &ProbeScaledDotDamage},
@@ -8873,8 +8876,10 @@ namespace CataclysmStatExemptionTest
 
 	/**
 	 * `projectile_count`, read by `UCataclysmProjectileSkill::ExtraProjectilesWithRows` through the pipeline, scaled by
-	 * the class resource held: the Soul Collector's Soul Barrage, "+1 projectile for every 10 Fervour held". The Death
-	 * trees' slice C6a (2026-11-25). The holder is given a Fervour pool: at 0 held no projectile is added, at 20 two.
+	 * the class resource held: built for the Soul Collector's Soul Barrage, "+1 projectile for every 10 Fervour held", in
+	 * the Death trees' slice C6a (2026-11-25). Since the Soul Collector tree's slice 7 (2026-12-20) Soul Barrage spends
+	 * Fervour instead (`Cataclysm.SoulBarrage.`), and the scale is kept for any row that states it. The holder is given
+	 * a Fervour pool: at 0 held no projectile is added, at 20 two.
 	 */
 	void ProbeScaledProjectileCount(FAutomationTestBase& Test)
 	{
@@ -18559,6 +18564,38 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `husks_per_ten_fervour_spent`, read by `UCataclysmAbilitySystemComponent::NoteFervourSpent`: Spent Souls Rise, the
+	 * Soul Collector tree's slice 8b (2026-12-20). ONE FIGHTER, given a Fervour pool holding 60 of 100. THE CONTROL IS THE
+	 * SAME FIGHTER BEFORE THE STAT IS GRANTED: a spend of 20 noted reserves nothing. Granted at a flat 1, the same spend
+	 * raises husks, which reserve Fervour.
+	 *
+	 * WHAT THIS DOES NOT REACH. How many rise, where, for how long, and the spends that raise none: `Cataclysm.ThirdVow.`.
+	 */
+	void ProbeHusksPerTenFervourSpent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 60.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestEqual(TEXT("control: with no husks_per_ten_fervour_spent no husk rises, so nothing is reserved"),
+					   UCataclysmCommand::ReservedFervourOf(Fighter.Actor), 0.0f, 0.001f);
+		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::HusksPerTenFervourSpentStat, 1.0f);
+		Fighter.AbilitySystem->NoteFervourSpent(20.0f);
+		Test.TestTrue(TEXT("with it at 1 husks rise and reserve Fervour, so NoteFervourSpent really reads it"),
+					  UCataclysmCommand::ReservedFervourOf(Fighter.Actor) > 0.0f);
+	}
+
+	/**
 	 * `wear_modifiers_above_fervour_points`, read by `UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers`,
 	 * which `UCataclysmFervour::WearTheModifiersOf` asks at a kill: Wearer of the Dead's gate, the Soul Collector tree's
 	 * slice 3 (2026-12-20). ONE FIGHTER, given a Fervour pool holding 50. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT
@@ -18589,14 +18626,16 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `fervour_lethal_save_every_seconds`, read by `UCataclysmAbilitySystemComponent::MaySaveLethalBlowWithFervour`, which
-	 * the vital attribute set asks of a blow that would empty health: Phylactery, the Death trees' slice C3c. ONE FIGHTER,
-	 * given a Fervour pool holding 60. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: no save is ready.
-	 * Granted at a flat 60, one is.
+	 * `revive_at_full_fervour_maximums_less_percent`, read by `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`,
+	 * which the vital attribute set asks when a player's health reaches nought: Phylactery, the Soul Collector tree's
+	 * slice 8a (2026-12-20), replacing slice C3c's `fervour_lethal_save_every_seconds`. ONE POSSESSED PLAYER with a full
+	 * Fervour bar, and a dungeon game mode. THE CONTROL IS THE SAME PLAYER BEFORE THE STAT IS GRANTED: no revival.
+	 * Granted at a flat 50, it is revived.
 	 *
-	 * WHAT THIS DOES NOT REACH. The blow saved, the health left and the wait: `Cataclysm.FervourPaid.`.
+	 * WHAT THIS DOES NOT REACH. The death answered, the halved maxima, the move and once per dungeon:
+	 * `Cataclysm.ThirdVow.`.
 	 */
-	void ProbeFervourLethalSave(FAutomationTestBase& Test)
+	void ProbePhylactery(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -18605,17 +18644,31 @@ namespace CataclysmStatExemptionTest
 		}
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		Fighter.AbilitySystem->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Fighter.Actor));
-		Fighter.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
-		Fighter.AbilitySystem->SetNumericAttributeBase(
-			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 60.0f);
-		Test.TestFalse(TEXT("control: with no fervour_lethal_save_every_seconds no save is ready"),
-					   Fighter.AbilitySystem->MaySaveLethalBlowWithFervour());
-		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-		Test.TestTrue(TEXT("with it at 60 one is, so MaySaveLethalBlowWithFervour really reads it"),
-					  Fighter.AbilitySystem->MaySaveLethalBlowWithFervour());
+		ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Player =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		ACataclysmDungeonGameMode* Dungeon = World->SpawnActor<ACataclysmDungeonGameMode>();
+		if (!Test.TestTrue(TEXT("set-up: a player, its state, a controller and a dungeon"),
+						   State && Controller && Player && Dungeon))
+		{
+			return;
+		}
+		Controller->SetPlayerState(State);
+		Controller->Possess(Player);
+		UCataclysmAbilitySystemComponent* System = State->GetCataclysmAbilitySystemComponent();
+		if (!Test.TestNotNull(TEXT("set-up: the player's ability system"), System))
+		{
+			return;
+		}
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 100.0f);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		Test.TestTrue(TEXT("set-up: the bar is full"), System->FervourBarIsFull());
+		Test.TestFalse(TEXT("control: with no revive_at_full_fervour_maximums_less_percent there is no revival"),
+					   Dungeon->RevivePlayerThroughPhylactery(Player));
+		GrantFlat(Player, UCataclysmAbilitySystemComponent::PhylacteryStat, 50.0f);
+		Test.TestTrue(TEXT("with it at 50 the player is revived, so RevivePlayerThroughPhylactery really reads it"),
+					  Dungeon->RevivePlayerThroughPhylactery(Player));
 	}
 
 	/**
@@ -18677,6 +18730,144 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourThresholdReductionPercentStat, 20.0f);
 		Test.TestEqual(TEXT("with it at 20% the second too, so FervourThresholdsReachedFor really reads it"),
 					   Fighter.AbilitySystem->FervourThresholdsReachedFor(34.0f, 200), 3);
+	}
+
+	/**
+	 * `projectile_skill_fervour_spend_percent`, read by `UCataclysmSkillTemplate::SpendSoulBarrage`: Soul Barrage, the
+	 * Soul Collector tree's slice 7 (2026-12-20). ONE ACTOR with the class resource set holding 40 Fervour, and a
+	 * projectile skill with a speed granted to it. THE CONTROL IS THE SAME SKILL BEFORE THE STAT IS GRANTED: the spend
+	 * takes nothing. Granted at 50, it takes 20.
+	 *
+	 * WHAT THIS DOES NOT REACH. The projectiles the spend buys, a melee skill, a rack: `Cataclysm.SoulBarrage.`.
+	 */
+	void ProbeProjectileSkillFervourSpendPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		AActor* Actor = World->SpawnActor<AActor>();
+		UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+		System->RegisterComponent();
+		System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+		System->InitAbilityActorInfo(Actor, Actor);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+			UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Special, /*Level=*/100, Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmProjectileSkill* Skill = Spec ? Cast<UCataclysmProjectileSkill>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a projectile skill"), Skill))
+		{
+			return;
+		}
+		Skill->Params = UCataclysmSkillShapes::ParseParams(TEXT("Range=12; Radius=1; Speed=2400"));
+
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 40.0f);
+		Test.TestEqual(TEXT("control: with no projectile_skill_fervour_spend_percent the spend takes nothing"),
+					   Skill->SpendSoulBarrage(System), 0.0f, 0.001f);
+		GrantFlat(Actor, UCataclysmSkillTemplate::SoulBarrageSpendPercentStat, 50.0f);
+		Test.TestEqual(TEXT("with it at 50 the spend takes 20 of 40, so SpendSoulBarrage really reads it"),
+					   Skill->SpendSoulBarrage(System), 20.0f, 0.001f);
+	}
+
+	/**
+	 * `ultimate_cooldown_reset_fervour_cost`, read by `UCataclysmSkillTemplate::SpendReapAgain`: Reap Again, the Soul
+	 * Collector tree's slice 5 (2026-12-20). ONE ACTOR with the class resource set holding 80 Fervour, and a skill granted
+	 * in the Ultimate slot. THE CONTROL IS THE SAME SKILL BEFORE THE STAT IS GRANTED: the spend takes nothing. Granted at
+	 * 50, it takes 50.
+	 *
+	 * WHAT THIS DOES NOT REACH. The cooldown it clears, a pool short of the cost, another slot: `Cataclysm.FirstVow.`.
+	 */
+	void ProbeUltimateCooldownResetFervourCost(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		AActor* Actor = World->SpawnActor<AActor>();
+		UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+		System->RegisterComponent();
+		System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+		System->InitAbilityActorInfo(Actor, Actor);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
+			UCataclysmProjectileSkill::StaticClass(), ECataclysmAbilitySlot::Ultimate, /*Level=*/100, Actor);
+		FGameplayAbilitySpec* Spec = Handle.IsValid() ? System->FindAbilitySpecFromHandle(Handle) : nullptr;
+		UCataclysmSkillTemplate* Skill = Spec ? Cast<UCataclysmSkillTemplate>(Spec->GetPrimaryInstance()) : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a skill in the Ultimate slot"), Skill))
+		{
+			return;
+		}
+
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 80.0f);
+		Test.TestEqual(TEXT("control: with no ultimate_cooldown_reset_fervour_cost the spend takes nothing"),
+					   Skill->SpendReapAgain(System), 0.0f, 0.001f);
+		GrantFlat(Actor, UCataclysmSkillTemplate::UltimateCooldownResetFervourCostStat, 50.0f);
+		Test.TestEqual(TEXT("with it at 50 the spend takes 50 of 80, so SpendReapAgain really reads it"),
+					   Skill->SpendReapAgain(System), 50.0f, 0.001f);
+	}
+
+	/**
+	 * `attributes_at_full_fervour`, read by `UCataclysmPlayerClassStats::ApplyTo` while it works out the eight
+	 * attributes: Full Lantern, the Soul Collector tree's slice 5 (2026-12-20). Two actors with the primary attribute
+	 * and class resource sets, each with a full Fervour bar, given the shared Default line at level 1. Only the second
+	 * holds the stat, at 10: its agility is 10 higher.
+	 *
+	 * WHAT THIS DOES NOT REACH. A bar that is not full, the rebuild when it fills, the other seven attributes:
+	 * `Cataclysm.FirstVow.`.
+	 */
+	void ProbeAttributesAtFullFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		using FResource = UCataclysmClassResourceAttributeSet;
+		const auto Make = [World]()
+		{
+			AActor* Actor = World->SpawnActor<AActor>();
+			UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+			System->RegisterComponent();
+			System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmPrimaryAttributeSet>(Actor));
+			System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+			System->InitAbilityActorInfo(Actor, Actor);
+			System->SetNumericAttributeBase(FResource::GetMaxClassResourceAttribute(), 100.0f);
+			System->SetNumericAttributeBase(FResource::GetClassResourceAttribute(), 100.0f);
+			return System;
+		};
+		UCataclysmAbilitySystemComponent* Plain = Make();
+		UCataclysmAbilitySystemComponent* Holding = Make();
+		Test.TestTrue(TEXT("set-up: the second character's Fervour bar is full"), Holding->FervourBarIsFull());
+
+		FCataclysmStatModifier Adds;
+		Adds.Bucket = ECataclysmStatBucket::Flat;
+		Adds.Source = ECataclysmModifierSource::PassiveKeystone;
+		Adds.Value = 10.0f;
+		const TMap<FName, TArray<FCataclysmStatModifier>> None;
+		TMap<FName, TArray<FCataclysmStatModifier>> Lantern;
+		Lantern.Add(FName(UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat), {Adds});
+		UCataclysmPlayerClassStats::ApplyTo(Plain, UCataclysmPlayerClassStats::LoadTable(), TEXT("Default"),
+											/*Level=*/1, &None, ECataclysmPoolFill::LeaveAsTheyAre);
+		UCataclysmPlayerClassStats::ApplyTo(Holding, UCataclysmPlayerClassStats::LoadTable(), TEXT("Default"),
+											/*Level=*/1, &Lantern, ECataclysmPoolFill::LeaveAsTheyAre);
+
+		const float Without = Plain->GetNumericAttribute(UCataclysmPrimaryAttributeSet::GetAgilityAttribute());
+		const float With = Holding->GetNumericAttribute(UCataclysmPrimaryAttributeSet::GetAgilityAttribute());
+		Test.TestEqual(*FString::Printf(TEXT("and one holding attributes_at_full_fervour at 10 has 10 more agility (%.1f "
+											 "against %.1f), so ApplyTo really reads it"), With, Without),
+					   With - Without, 10.0f, 0.001f);
 	}
 
 	/**
@@ -22938,12 +23129,16 @@ namespace CataclysmStatExemptionTest
 			{TEXT("reserved_fervour_spent_percent"), &ProbeReservedFervourSpent},
 			{TEXT("fervour_spent_returned_percent"), &ProbeFervourSpentReturned},
 			{TEXT("fervour_spent_regained_chance_percent"), &ProbeFervourSpentRegainedChance},
+			{TEXT("husks_per_ten_fervour_spent"), &ProbeHusksPerTenFervourSpent},
 			{TEXT("wear_modifiers_above_fervour_points"), &ProbeWearModifiersAboveFervour},
-			{TEXT("fervour_lethal_save_every_seconds"), &ProbeFervourLethalSave},
+			{TEXT("revive_at_full_fervour_maximums_less_percent"), &ProbePhylactery},
 			{TEXT("movement_on_cooldown_fervour_cost"), &ProbeMovementOnCooldownFervourCost},
 			{TEXT("fervour_threshold_reduction_percent"), &ProbeFervourThresholdReductionPercent},
 			{TEXT("health_restored_on_kill_of_current_percent"), &ProbeHealthRestoredOnKillOfCurrent},
 			{TEXT("fervour_threshold_spirit_weapon_percent"), &ProbeFervourThresholdSpiritWeaponPercent},
+			{TEXT("projectile_skill_fervour_spend_percent"), &ProbeProjectileSkillFervourSpendPercent},
+			{TEXT("ultimate_cooldown_reset_fervour_cost"), &ProbeUltimateCooldownResetFervourCost},
+			{TEXT("attributes_at_full_fervour"),          &ProbeAttributesAtFullFervour},
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},

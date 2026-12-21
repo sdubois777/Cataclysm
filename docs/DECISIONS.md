@@ -88,6 +88,467 @@ rows start at different point counts, now reads Open Wound in place of Picked Cl
 
 ---
 
+## 2026-12-20 — Relentless: an enemy that dies of your Bleed or Poison bursts for 50% of its maximum health within 4 metres, and every enemy the burst lands on is left bleeding and poisoned (the owner's edit of the Shadow tree, slice S6)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **J6, how strong the Bleed and Poison are, was misstated in the plan and ruled again.** The plan's J6 (a), accepted,
+  said "sized from what the burst dealt each enemy, as apply_status sizes an ailment from its event's amount". The
+  second half is not true: `apply_status` lays an ailment at its row's size in `game/Data/StatusEffects.csv`, scaled by
+  the applier's damage over time stats (`UCataclysmAilments::Apply` at magnitude 1), as every Bleed and Poison a hit
+  lays is; nothing in it reads an event's amount. The plan's writer (this session) described it without reading it. So
+  the two halves named different sizes. THE COORDINATING SESSION RULED (a2), 2026-12-20: "Each struck enemy gets an
+  ordinary Bleed and Poison at the wearer's usual size, as if the burst rolled 100% for each, under the same rules as a
+  hit's, J9 included. It is literal to the owner's sentence and consistent with Blade Echo." The other reading, a Bleed
+  and a Poison each worth what the burst dealt, would roughly have tripled the burst.
+- **The trigger is one row with a condition, not the plan's two rows with tags** (accepted by the coordinating session,
+  2026-12-20). A kill row's Required Tags are
+  matched against the killing skill's tags, and a tick's ailment is not among them: it is in the death notice's killing
+  tags (`FCataclysmLastBlow::KillingTags`, to which a lethal tick's granted tags are added). So the plan's rows would
+  have burst for a hit from any skill tagged Bleed and never for the Bleed itself.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`).
+
+| Option | Before | After |
+|---|---|---|
+| Relentless (The Third Cut, option 3) | "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held." | "Enemies that die from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and poisoned." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J5, "total health" is maximum health**, as The Ferryman reads it. The burst is The Ferryman's: through
+  `UCataclysmSkillEffects::ExplodeForOverkill`, untyped, area damage so not evaded, never a critical strike, unscaled
+  by the killer's increases, met by the enemy's block, armour, damage reduction and shield, reaching 4 metres
+  (`SlainBurstRadiusCm`). The coordinating session accepted following The Ferryman's precedent.
+- **J8, a delayed chain only.** A creature the burst's blow kills was killed by a hit, so it does not burst at once. A
+  creature that later dies of the Bleed or Poison the burst laid does burst, because those are the wearer's.
+- **J9, the drawback "Non-critical hits cannot inflict ailments" applies to the burst**, which is never a critical
+  strike, so a holder of it lays neither.
+- **One burst, not two.** A kill that both The Ferryman and Relentless answer makes one burst, of the larger share,
+  laying the two ailments if Relentless asked. The pending share already took the larger; the mark that it lays them
+  is taken with it.
+- **A minion's Bleed or Poison under Conduit: expected to count, not tested here.** Conduit's rulings of 2026-12-20
+  make a minion's ailment the summoner's, applied in the summoner's name (`FCataclysmLaidByAMinion`), so its killing
+  tick should name the summoner and reach this kill handler. Nothing in this slice changes that path, and no test here
+  runs it.
+
+**WHERE IT IS.**
+- The condition `killing_blow_was_bleed_or_poison` (`ECataclysmStatCondition::KillingBlowWasBleedOrPoison`): the
+  player's kill handler marks its rows with `UCataclysmAbilitySystemComponent::KilledByBleedOrPoison`, true for a death
+  notice by a tick whose killing tags hold `Keyword.DoT.Bleed` or `Keyword.DoT.Poison` exactly, and clears the mark
+  after, as Passed On's `killing_blow_was_a_hit` is marked.
+- The action `burst_slain_laying_bleed_and_poison` (`FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`): recorded
+  with The Ferryman's share, with a mark that it lays the ailments; `TakePendingSlainBurstSharePercent` hands both over
+  and clears both, at both places that make a burst.
+- `UCataclysmFervour::BurstTheSlain` asks `ExplodeForOverkill` for what each blow landed (`FCataclysmBlowLanded`) and,
+  after the whole burst, calls `UCataclysmAilments::LayBleedAndPoisonCertainly` on each enemy it landed on: refused
+  under the drawback and on a dead enemy or a blow that landed nothing, and a Bleed only where health was reached, as
+  any of the wearer's Bleeds.
+- `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S6` rewrites `Shadow_capstone_100#1` from the
+  `cooldown_reduce_all` row and refuses anything else.
+
+**TESTS.** `Cataclysm.DeathBursts.RelentlessBurstsOnlyForABleedOrPoisonKillAndLeavesBothOnWhatItHits` (deaths by a
+Bleed and by a Poison burst; the struck enemy carries both; a creature the burst kills does not burst; deaths by a hit
+and by a Burn burst nothing) and Relentless's row in `Cataclysm.DeathBursts.TheTwoNodesRowsAreTheirSentences`. Python:
+`test_relentless_bursts_on_a_bleed_or_poison_kill_and_lays_both_on_what_it_lands_on`, the generator's bounds and event
+checks, and the node-text forms. Not yet run in Unreal; the guard proof planned for this slice makes the condition accept
+a kill by a hit.
+
+---
+
+## 2026-12-20 — Blade Echo strikes the strongest enemy and is certain to Bleed a marked one, and Thousand Cuts moves to the strongest enemy on every kill and strikes it only if it is marked (the owner's edit of the Shadow tree, slice S5)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **`MarkedOrStrongestNear` is kept, against the plan.** The plan (J12) said it would have no caller left and be
+  removed. It missed that the Lunge enchantment `Positive_When_your_Lunge_kills_you_move_beside_the_stron` uses
+  `dash_to_strongest_and_strike` too, and its sentence still says "(the enemy Deathmark marked, if you have Deathmark)".
+  So Thousand Cuts has a new action, `dash_to_strongest_strike_if_marked`, and the old one is now the Lunge
+  enchantment's alone and still prefers the mark. Whether that enchantment should lose the preference too, as Blade
+  Echo and Blood Debt did, is for the owner; nothing here changes it.
+- **Without the Deathmark keystone Thousand Cuts only moves, and Blade Echo never Bleeds for certain** (J11), because
+  only that keystone lays marks.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`),
+which wins over the corrected copy for these two sentences (X2 in the plan). Only "deathmarked" is capitalised, as
+Blood Debt's sentence writes it.
+
+| Option | Before | After |
+|---|---|---|
+| Blade Echo (The Second Cut, option 1) | "Each kill throws a spectral blade at the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) for 100% weapon damage, so the next fight starts before you arrive." | "Each kill throws a spectral blade at the strongest enemy within 10 metres for 100% weapon damage. If they are also Deathmarked it has 100% chance to bleed." |
+| Thousand Cuts (The Final Cut, option 1) | "Each kill moves you straight to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark) and strikes it." | "Each kill moves you straight to the strongest enemy within 10 metres and strikes it if they are Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J10 (a), Thousand Cuts' enemy: the strongest within 10 metres, moved to on every kill and struck only if it
+  carries the wearer's mark.** The literal reading. A marked enemy that is not the strongest within 10 metres is not
+  chosen.
+- **J12, Blade Echo's target: the strongest within 10 metres, the mark no longer preferred**, as the owner's sentence
+  says and as Blood Debt's already was (slice S3).
+- **J7, Blade Echo's certain Bleed, built differently from the plan's wording and to the same end.** The plan said a
+  Bleed laid in the action after the blade's hit, sized from what the blade dealt. Built: the action raises the Bleed
+  chance on the marked enemy to at least 100 for the blade's one hit (`UCataclysmAilments::SetChanceAtLeastOn`), and
+  clears it after. So the Bleed is the one the hit's own roll lays and sized as any Bleed from that hit is, a hit that
+  already carried more than 100 keeps its higher chance (and magnitude), and there is never a second Bleed from the
+  same hit. A floor rather than an addition: Hemlock's set chance adds 100; this one does not raise the magnitude.
+- **Consequences of laying it through the hit's own roll, stated rather than chosen separately:** a blade that lands
+  nothing on health (a shield that absorbs it all) lays no Bleed, as no hit's Bleed does since the owner's ruling of
+  2026-11-26; and under the drawback "Non-critical hits cannot inflict ailments" a non-critical blade lays none, which
+  is how slice S6 treats Relentless's burst (J9).
+- **A minion's kill sets off both under Conduit, so Thousand Cuts moves the player on a minion's kill.** The
+  coordinating session, 2026-12-20, relaying the earlier Final Cut ruling: "The owner was asked this very thing for
+  Final Cut option 1's dash on minion kills, said moving on minion hits "might be funny" and left it to me, and I ruled
+  it fires. Thousand Cuts follows the same ruling, for consistency." That ruling was not found written in this file
+  when this entry was made. Nothing in this slice changes the path a minion's kill takes; both actions are `kill`
+  rows, which Conduit already feeds.
+
+**WHERE IT IS.**
+- `UCataclysmAbilitySystemComponent::ActOnEvent`, the kill-strike handler: Blade Echo and Thousand Cuts choose with
+  `UCataclysmDebuffs::StrongestEnemyNear`; only `bDashToStrongestAndStrike` (the Lunge enchantment) asks
+  `MarkedOrStrongestNear`. Thousand Cuts (`bDashToStrongestStrikeIfMarked`) is placed beside its enemy and stops there
+  unless `HoldsShadowMarkOn` it. Blade Echo raises the Bleed chance on a marked enemy for its hit
+  (`BladeEchoBleedChancePercent`, 100).
+- `UCataclysmAilments::SetChanceAtLeastOn`: a chance set on one enemy as a floor. `AddChancesSetOn` adds every set
+  chance first and applies floors after.
+- The generator: `DASH_TO_STRONGEST_STRIKE_IF_MARKED_ACTION` joins `STRONGEST_NEAR_ACTIONS` and is checked as the
+  others are. `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S5` rewrites `Shadow_capstone_200#4`
+  from `dash_to_strongest_and_strike` and refuses anything else.
+
+**TESTS.** `Cataclysm.ShadowStrikes.BladeEchoStrikesTheStrongestWithinTenMetresAndBleedsItIfMarked` and
+`Cataclysm.ShadowStrikes.ThousandCutsMovesBesideTheStrongestAndStrikesItOnlyIfMarked` replace the two tests that held
+the mark preference. Python: `test_blade_echo_and_thousand_cuts_are_wired_as_the_owner_edited_them` and the name map in
+`tools/tests/test_charge_and_placed_action_names_match_the_engine.py`, and Thousand Cuts' phrase in
+`tools/tests/test_passive_effects_match_the_node_text.py`. Not yet run in Unreal; the guard proof planned for this slice
+breaks Thousand Cuts' mark check.
+
+---
+
+## 2026-12-20 — Sidestep is removed and its points returned, Quick Ward starts the shield's recharge on an evasion, Slow Exhale heals 5 a point on an evasion, What Doesn't Kill You raises maximum energy shield after one, and Blood Debt doubles on a marked enemy (the owner's edit of the Shadow tree, slice S3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The rows were written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **The Shadow has 16 keystones**, against the design's 15: Quick Ward is a one-point keystone and Sidestep, which it
+  replaces, was a 10-point basic node. The coordinating session accepted 16 (its ruling C2), and the design document's
+  sentence now says so.
+- **The Ritualist tree already has a node called Quick Ward.** The Shadow's has the same name, the owner's. Nothing in
+  the game requires names to differ between trees; it is listed for the owner to see.
+- **TWO MECHANISMS LEFT WITH NO ROW ARE REMOVED, by the owner's rule of 2026-12-20 that unused code goes in the same
+  change.** Keep the Count's longer hold before Fervour decays after an evasion (`fervour_hold_extended`, with
+  `ExtendKillDecayHold`, `KillDecayHoldFullSeconds` and their test); What Doesn't Kill You took its node. And
+  Relentless's old sizing by the whole hundreds of Fervour held (`for_each_hundred_class_resource_held`, with
+  `ForEachHundredClassResourceHeld`, `TimesSizedByFervourHeld` and its test); slice S6 made Relentless a burst. The
+  generator now refuses both names. A sweep of every column of both effects tables, against `development`
+  `6a243aff6`, found no other name that lost its last row. The first sweep compared six columns and missed the
+  second; the coordinating session asked for every column.
+- **AN EMPTY PASSIVE NODE TABLE REFUNDS NOTHING ON LOAD.** The refund already did nothing with no table. A table that
+  loaded with no rows would have read every node as removed and refunded a player's whole allocation; the coordinating
+  session asked for the guard on 2026-12-21. The empire tree's refund has the same gap and is guarded in the "every
+  point pays" batch, not here.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Shadow tree, 2026-12-20, as the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`). Slice S2 left these nodes out because each needed C++.
+
+| Node | Before | After |
+|---|---|---|
+| Sidestep (`keystone_d_kC`, a 10-point basic node despite its id) | 1 second off the movement skill's cooldown on an evasion, for every 5 points | removed |
+| Quick Ward (`keystone_d_kD`, new, keystone, 1 point, after What Doesn't Kill You at 6 points) | none | "Evading a hit starts your Energy Shield recharge at once." |
+| Slow Exhale (`basic_spine_006`, 8 points) | "Fervour drains 5% slower per point once it has begun to drain." | "Evading a hit restores 5 health per point." The owner kept it flat: "I've built a high evasion character and you evade a lot". |
+| What Doesn't Kill You (`basic_d_c1`, 6 points; Keep the Count until now) | 1 second longer Fervour hold on an evasion, for every 3 points | "For 4 seconds after you evade a hit, +1% increased Maximum Energy Shield per point." |
+| Blood Debt (`keystone_a_kB`) | "... to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark)." | "... to the strongest enemy within 10 metres, doubled if that enemy is Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Sidestep's saved points are returned (the coordinating session's ruling, 2026-12-20)**, as the empire tree's
+  retired nodes are. `UCataclysmPassiveTree::ReturnPointsOfRetiredNodes` drops every node the node table no longer has
+  from an allocation and returns their points; `FCataclysmSaveApply::CharacterInto` calls it on every load. A
+  character's unspent points are its available points less those spent, so dropping the node is the whole refund. With
+  no node table it changes nothing, so a missing table never empties an allocation.
+- **Quick Ward's id is `keystone_d_kD`** (the coordinating session's ruling): the editor gave it `keystone_FcNT5pEncr`,
+  and `keystone_d_kC` would hand a saved Sidestep's 10 points to a one-point keystone.
+- **Quick Ward's recharge starts by counting the wait as run** (mine): `ACataclysmCharacterBase::StartShieldRechargeNow`
+  moves the time of the last damage back to the wait of 3 seconds, so the next regeneration step refills the shield as
+  it would after a quiet 3 seconds. A character never hurt is left as it was. A new action, `shield_recharge_starts`,
+  on `dodge` only, its value 1.
+- **Slow Exhale is a flat amount of health** (Fraction Of `points`), which until now only Fervour could be. It is paid
+  as healing through `TopUp`, as a share of maximum health is, and takes the quarter-second trigger wait every action on
+  a hit-fired event takes.
+- **What Doesn't Kill You is an increase under `seconds_after_dodge` 4** (mine), the condition Slipstream, a Saboteur
+  node and two enchantments already use, rather than a stack: an evasion within the 4 seconds starts them again. The generator now
+  lists `max_energy_shield` as a stat asked with a condition, because `MaximumEnergyShield` evaluates its line with the
+  wearer's state; its probe, `ProbeScaledMaximumEnergyShield`, already measures that ask.
+- **"Deathmarked" is the wearer's own mark** (`HoldsShadowMarkOn`), as the build plan reads it for Blade Echo and
+  Thousand Cuts (J10, J11). Without the Deathmark keystone Blood Debt is never doubled.
+
+**THE ROWS.** `SHADOW_TREE_C_PLUS_PLUS_S3` in `tools/reapply_death_trees_workbook.py`, folded over `NODES`; each node's
+`before` is its rows on `development` `fe0f7a709`. `tools/reapply_shadow_tree_c_plus_plus_workbook.py` writes the
+combined branch's rows. Sidestep's node keeps an empty entry, so its rows are removed, and a node already without them
+is now left alone rather than counted as a change. Passive Effects goes from 1194 rows to 1192.
+
+**TESTS.**
+- `CataclysmShadowEditTests.cpp`, new, group `Cataclysm.ShadowEdit.`: Quick Ward against a character without the row
+  and one never hurt; Slow Exhale's 40 health at 8 points against no row and a flat row on mana; What Doesn't Kill You's
+  106 just after an evasion and 100 before it and 4.5 seconds after; the refund through the function on the real table,
+  with no table, with an empty node table and with only live nodes; and the refund through `CharacterInto`, against a
+  record of live nodes.
+- `CataclysmKillMarksTests.cpp`: `BloodDebtDoublesTheBleedPassedToAnEnemyTheHolderMarked`, a marked Elite given 40
+  against an unmarked one given 20.
+- `CataclysmEvadeAndFullTests.cpp`: the real-rows test reads Quick Ward, What Doesn't Kill You and Slow Exhale, and
+  that Sidestep and Keep the Count have no rows.
+- Python: the generator's new action and its refusals, the flat health amount and its refusal on mana, the engine names
+  and wiring, the node text, the keystone count with the Shadow at 16 and the design sentence saying so, and the
+  authored row count.
+
+---
+
+## 2026-12-20 — Phylactery revives you once a dungeon at a full bar and halves your maxima for the rest of it, and Soul Haste becomes Spent Souls Rise, a husk for each 10 Fervour spent (the Soul Collector tree, slice 8)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 5, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and this slice's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.ThirdVow.` 9 of 9. Proofs: Phylactery's once-a-dungeon check and its full-bar check, each PROVED.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), the Third Vow
+(`SoulCollector_capstone_100`):
+
+| Option | Before | After |
+|---|---|---|
+| 1 | Phylactery: a blow that would kill you instead spends all your Fervour (at least 50), once every 60 seconds. `fervour_lethal_save_every_seconds` 60 | **Phylactery**: "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." `revive_at_full_fervour_maximums_less_percent` 50 |
+| 3 | Soul Haste: 3% increased attack speed per 10 Fervour held | **Spent Souls Rise**: "Every 10 fervour you spend creates a Risen minion." (8b) |
+
+And the owner's answers: Phylactery is once per dungeon (answer 5); the Risen minion is a husk that reserves 3
+Fervour and lasts 8 seconds (answer 3).
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Each pool is full at its new, halved maximum** after the revival (J1). "Revived" restores them; the halving is
+  the price.
+- **Every death, hits and ticks alike** (J2 A). PHYLACTERY'S SENTENCE SAYS "IF YOU WOULD BE KILLED", WHILE THE FIVE
+  LETHAL SAVES IN `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` (a reprieve, War's Undying, the crossing
+  saves, a gadget's Jury Rig, Undying Will) ANSWER "A SINGLE HIT", AND A DAMAGE OVER TIME TICK IS NOT A SINGLE HIT
+  (ruled 2026-09-23). EACH DOES WHAT ITS OWN SENTENCE SAYS: theirs name a hit and answer only hits; this one names no
+  kind of damage and answers every death. So Phylactery is decided in
+  `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`, where every write of health at nought begins a death,
+  after Eternal Army and after every one of those saves has had its turn, so a cheaper save is used first.
+- **Exactly 6 metres** (J3 A): a reachable point exactly 6 m away, trying 8 directions evenly spaced from a random
+  first one; failing every one, the reachable point within 6 m nearest one of those exact points; failing that, where
+  the player stands. Reachable means on the navigation mesh with a path from where the player fell; the point is then
+  fitted to the character's collision. `TeleportTheWearerRandomly` was not reused: it takes any point within the
+  metres, which can be 1 m, and refuses during a movement skill.
+- **Nothing outside a dungeon** (J4): no dungeon to be once in or to last the remainder of. The revival is done by the
+  dungeon game mode, so the sandbox level, which has another game mode, never asks it.
+- **Spent Souls Rise counts each spend on its own and drops the remainder** (J5), as the three "per 10 Fervour
+  spent" nodes already do.
+- **The husk appears within 2 metres of the player** (J6). Every minion is drawn as a placeholder static mesh, so the
+  default's "takes the shape of the last enemy you killed" has nothing to build on and was dropped.
+- Recorded and accepted: the revival spends no Fervour (the sentence states no cost); no cap on husks beyond the
+  pool's room for their reserves; a revival inside a boss fight is allowed (it is not an exit, and the fight goes
+  on); the old Phylactery is deleted, not kept for any other row; the dungeon's figure is saved with the walk in
+  `FCataclysmSavedWalk` without a save version bump; the halving is a Less 50 on each maximum.
+
+**HOW IT IS BUILT (8a).**
+- `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery` revives when the player holds the stat, its bar is full
+  (`FervourBarIsFull`, which reads the pool alone, the reserve shortening the bar) and the dungeon has not revived it.
+  In order: health is set to 1, so nothing below reads a death again; the stat's figure is kept as the dungeon's
+  `PhylacteryMaximumsLessPercent` and the floor's effects are written again, which takes it off the three maxima;
+  health, energy shield and mana are filled to the new maxima; the player is moved; a `PHYLACTERY:` line is logged.
+- THE FIGURE IS THE STAT, 50, AND NOT A FLAG. The plan named `revive_at_full_fervour_once_per_dungeon` at a flat 1;
+  the row carries the 50 instead, so the figure is in the data. Above nought also means this dungeon's revival is
+  spent.
+- The halving is `FCataclysmPlayerFloorEffects::PhylacteryMaximumsLessPercent`, its own field, a Less multiplier on
+  `max_health`, `max_energy_shield` and `max_mana` multiplied with Starvation's and Wasting Sickness's. The game mode
+  writes it at every floor's start (`ApplyFloorRulesTo`) and on every beat (`ApplyChangingFloorEffects`), clears it in
+  `LeaveEmpireDungeon`, and saves it in `FCataclysmSavedWalk::PhylacteryMaximumsLessPercent`. The floor's panel says
+  "maximum health, energy shield and mana 50% less since Phylactery revived you".
+- THE DEATH POINT FINDS THE DUNGEON BY WALKING THE LEVEL, as `ACataclysmPlayerCharacter::Revive` does, rather than by
+  `GetAuthGameMode`: the same object in the running game, and the only one a test world, which has no authority game
+  mode, has.
+- `Cataclysm.PhylacteryDegrees` pins the first direction for tests.
+- DELETED: `fervour_lethal_save_every_seconds`, `MaySaveLethalBlowWithFervour`, `TakeFervourForLethalSave`,
+  `FervourLethalSaveLeast`, the wait and its clearing on death, and the save block in `PostGameplayEffectExecute`.
+  `Cataclysm.FervourPaid.PhylacterySavesALethalBlowBySpendingAllTheFervourHeld` and
+  `Cataclysm.FervourPaid.PhylacteryWaitsItsSecondsAndNeedsFiftyHeld` are deleted with it (two fewer tests);
+  `TheRealRowsGiveEighteenSixtyAndTwentyFour` keeps its name, cited above, and no longer checks Phylactery's row.
+  The exemption probe `ProbeFervourLethalSave` became `ProbePhylactery`. The Python checks moved:
+  `test_fervour_paid_where_the_engine_reads_it.py` (`test_a_death_forgets_the_shares`, renamed from
+  `..._and_the_save_wait`; `test_phylactery_is_decided_where_every_death_begins_after_the_hit_only_saves` and
+  `test_phylactery_asks_the_full_bar_once_per_dungeon_and_spends_no_fervour`, replacing
+  `test_phylactery_is_the_last_save_and_raises_its_spend_after_setting_health`);
+  `test_chained_souls_counts_as_held.py::test_the_full_bar_and_phylactery_read_the_pool_alone` keeps its name and
+  checks `FervourBarIsFull` in place of the deleted save; the inventories in
+  `test_every_gain_to_the_pool_goes_through_raise_pool.py` and `test_stat_lookups_hand_over_what_they_should.py`.
+  The C3c entry's proof table names the old tests as they were when those proofs ran.
+
+**HOW IT IS BUILT (8b).**
+- `husks_per_ten_fervour_spent` (1 in its row) is read in `UCataclysmAbilitySystemComponent::NoteFervourSpent` for
+  Fervour TAKEN FROM THE POOL only, as Unspent and Cinders Kept are; a reserve, which Bound Offering's share counts as
+  spent, raises none. That also means a husk's own reserve can never raise another. A SPEND UNSPENT REGAINS STILL
+  COUNTS: the Fervour was spent, and each husk costs its reserve (ruled by the coordinating session, 2026-12-20).
+- `floor(spent / 10)` husks per spend, each `UCataclysmDetonation::RaiseHuskAt`'s husk for 8 seconds, reserving 3;
+  none rises when the pool has no room for its reserve. `RaiseSpentSoulsHusks` stands each 1.5 m from the player,
+  evenly spaced from a random first direction, or half a metre short of the first wall on the way.
+- ONLY SPENDS `NoteFervourSpent` HEARS COUNT. Requiem's spend of every Fervour held and the other spends in
+  `UCataclysmFervour` do not note a spend, so Cinders Kept, Unspent and Spent Souls Rise all ignore them.
+
+**TESTS.** `Cataclysm.ThirdVow.` (nine): Spent Souls Rise's three -- 20 raises two husks of 8 seconds reserving 3 within
+2 m, 25 two more and 9 none (control: before the stat, none); Fervour not taken from the pool raises none (control:
+taken, two); a bar of 5 raises one of two (the control is the first). And Phylactery's six: a revival only at a full bar
+(control: one below full dies); a second killing blow in the same dungeon kills; the maxima halved and the pools full,
+kept by the next floor's start and whole after leaving; a tick answered like a hit (control: one below full dies); 6 m
+in the pinned direction and the figure kept by a save (control: a dungeon nobody was revived in saves nought); the real
+row, which passes after the workbook step.
+
+**PROOFS.** Three for slices 7, 5 and 8 together, the owner's cap for one change; two are this slice's, run in the
+window with `.claude/windows/sc_tree_slices_758_cpp_breaks.py`: Phylactery's once-per-dungeon check removed (the
+revival spends no Fervour, so the bar stays full and the player could not die), and its full-bar check removed. The
+third is slice 5's Reap Again. Written and not run: the halving not written on the beat, Spent Souls Rise's rounding
+down made rounding up, its taken-from-the-pool check removed, and the husk's 8 seconds not passed. Their tests are in
+`Cataclysm.ThirdVow.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Tide becomes Full Lantern, +10 to every attribute at a full Fervour bar with the reserve counted as held; Swift Reaper becomes Reap Again, 50 more Fervour to reset an Ultimate; and Unbroken Chain lengthens only the four chain nodes, by 0.25 seconds a point (the Soul Collector tree, slice 5)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.FirstVow.` 6 of 6. Proof: Reap Again's "if able" removed, PROVED.
+- **TROPHY OF THE STRONG WAS LENGTHENED BY UNBROKEN CHAIN BEFORE THIS SLICE, AND IS NO LONGER.** Its sentence, "20%
+  more damage for 10 seconds" after an Elite kill, says nothing of a chain; the engine lengthened every passive stack a
+  kill grants. Now only the rows marked `kill_chain_seconds` are lengthened.
+- Rehearsed on a copy of the workbook with slices 7 and 8: `--check` "11 change(s) to make", the write "'Passive
+  Effects' now holds 1194 rows (was 1194)", then `--check` "every row of slices 7, 5 and 8 is already written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19). The First Vow
+(`SoulCollector_capstone_25`) and Unbroken Chain (`SoulCollector_basic_b_a1`):
+
+| Node | Before | After |
+|---|---|---|
+| First Vow, option 1 | Soul Tide: +1 Fervour a kill when kills come within 2 seconds of each other. `fervour_per_kill` 1 under `kill_chain_within_seconds` 2 | **Full Lantern**: "+10 to all attributes when at maximum Fervour. Fervour reserved counts as Fervour held." `attributes_at_full_fervour` 10 and `reserved_fervour_counts_as_held_percent` 100 |
+| First Vow, option 3 | Swift Reaper: 2% increased movement speed per 10 Fervour held | **Reap Again**: "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown." `ultimate_cooldown_reset_fervour_cost` 50 |
+| Unbroken Chain | "allows 1 second more between kills for every 4 points": `kill_chain_seconds` 1 at 4 points and 1 at 8 | "Kills in a chain may be 0.25 seconds further apart per point." `kill_chain_seconds` 0.25, one row |
+
+Owner answer 6 (2026-12-19): Reap Again's cost is intended; most Ultimates cost 50, so a second cast needs 100 held.
+The row count stays 1194: Full Lantern one row more, Unbroken Chain one fewer.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unbroken Chain lengthens only the rows marked for it (ruling B).** A new column on the Passive Effects sheet,
+  `Stack Seconds From`, holds `kill_chain_seconds` on the seven kill-stack rows of the four chain nodes: Kill Chain
+  (`basic_b_a0`, two rows), Gathering Pace (`basic_b_c0`), Borrowed Time (`basic_b_c1`) and Reaper's Rhythm
+  (`keystone_b_kC`, three rows). The other two choices were the column through the enchantment table as well, which
+  would have put `DT_EnchantmentEffects` into the editor step, and a list of the four nodes in C++, which the C1 build
+  note advised against because the choice would then be in code rather than in the data.
+- Accepted as written: Full Lantern's +10 is flat on each attribute, so gear's increases to an attribute multiply it
+  and it reaches everything an attribute reaches, minion scaling included; the stat line is rebuilt each time the bar
+  becomes full or stops being full, for a holder only, and a reserve that changes without the pool or its maximum
+  moving is picked up at the next rebuild; the share of the reserve counted as held is capped at 100%, so Chained
+  Souls' 48% and Full Lantern's 100% count it once; Reap Again's "if able" is judged after the Ultimate's own cost is
+  paid, its 50 is a spend everywhere (`fervour_spent`, Cinders Kept, Unspent, the use's Fervour-spent mark), it runs
+  before Soul Barrage's spend, and a free start (Follow Through and the like) is not a use and resets nothing.
+
+**HOW IT IS BUILT.**
+- Full Lantern: `UCataclysmAbilitySystemComponent::FervourBarIsFull`; `UCataclysmPlayerClassStats::ApplyTo` adds the
+  stat to each of the eight attributes while the bar is full; `ACataclysmPlayerCharacter::OnClassResourceChanged`
+  rebuilds the stat line when a holder's bar fills or stops being full, guarded against re-entry.
+  `ReservedFervourCountedAsHeld` is capped at 100%. A cost: a holder rebuilds the whole stat line at each crossing.
+- Reap Again: `UCataclysmSkillTemplate::SpendReapAgain`, in `CommitAndBegin` after Soul Fuel's spend and before Soul
+  Barrage's, for a paid use of a skill made for the Ultimate slot. It spends the whole cost or nothing, records the
+  spend as Soul Fuel's is recorded, refills the Ultimate's charges and removes the effects granting its cooldown tag.
+- The chain marking: `FCataclysmPassiveEffectRow::StackSecondsFrom`; `UCataclysmPassiveTree::EnchantmentRowsFor`
+  records the stack key of each marked row; the equipment component hands the keys to the ability system with
+  `SetKillChainStackKeys`; `ActOnEvent`'s kill-stack grant lengthens only those keys, where before it lengthened every
+  key beginning "Passive_". `tools/generate_datatables.py` reads the column and refuses any other stat in it, and a
+  mark on a row with no stacks of its own granted by a kill.
+
+**TESTS.** `Cataclysm.FirstVow.` (six): +10 to each attribute while the bar is full (control: one below full adds
+nothing); the bonus comes and goes as a player's bar fills and empties; the reserve counts as held at most once; Reap
+Again spends 50 more and clears the cooldown at 100 held, and spends nothing with 40 left (control: without the stat
+the cooldown runs); a skill in another slot is left alone; the real rows, which pass once the rows are written.
+`Cataclysm.FervourLossAndChain.UnbrokenChainLengthensAPassiveKillStackAndNotAnEnchantments` gains the Trophy control,
+and `TheFourChainNodesRowsAreMarkedAndTrophyOfTheStrongsAreNot` reads the real rows. `Cataclysm.StatExemption.` probes
+both new stats. In Python, `tools/tests/test_passive_rows_carry_the_action_columns.py` holds the column's order and
+its refusals.
+
+**PROOFS.** One of the three for slices 7, 5 and 8 together: Reap Again's "if able" removed, so a use holding less than
+50 spends what it holds and still clears the cooldown. Not run: the reserve not counted as held, and the chain seconds
+added to every passive kill stack again. Their tests are in `Cataclysm.FirstVow.` and
+`Cataclysm.FervourLossAndChain.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Barrage spends half the Fervour held on each use of a projectile skill and adds a projectile for every whole 10 spent (the Soul Collector tree, slice 7)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 5 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (this slice's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.SoulBarrage.` 4 of 4.
+- Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'
+  now holds 1194 rows (was 1194)", then `--check` "every row of the Soul Barrage slice is already written; nothing
+  written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** Answer 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile
+per 10 Fervour spent. This gives the Final Vow a spending choice." The coordinating session ruled on 2026-12-20 that it
+reaches projectile skills only, adds one projectile for every whole 10 spent, and that a melee skill spends nothing.
+
+| Option | Before | After |
+|---|---|---|
+| Soul Barrage (`SoulCollector_capstone_200`, the Final Vow's third option) | "+1 projectile for every 10 Fervour held." `projectile_count` flat 1, scaled by Fervour held, step 10; nothing spent | "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent." `projectile_skill_fervour_spend_percent` flat 50 |
+
+The sentence is the owner's words with "When you use a projectile skill, you" put in front, for the ruling that only
+projectile skills spend. The coordinating session accepted it on 2026-12-20: "per 10" already says only whole tens
+count, as the tree's other "per 10" sentences do. The row count stays 1194: one row out, one in.
+
+**HOW IT WORKS.** `UCataclysmSkillTemplate::SpendSoulBarrage` runs in `CommitAndBegin` straight after Soul Fuel's
+spend, so "current" Fervour is what is held once the skill's own cost and Soul Fuel are paid. It takes the share of
+the pool, records it as a spend (`fervour_spent` with the skill's tags, `resource_consumed`, the War count) and adds it
+to `FervourSpentByThisUse`, so the use is marked as one that spent Fervour.
+`UCataclysmProjectileSkill::ExtraProjectilesWithRows` then adds one projectile for every whole 10 spent
+(`FervourPerSoulBarrageProjectile`), to a single throw and to every throw of a rack.
+
+**JUDGEMENTS.** Judgement 1 was ruled by the coordinating session on 2026-12-20 (choice A); the others were accepted as
+written the same day.
+- **A use spends 50% even when that buys no projectile** (ruled A): holding 15, the use spends 7.5 and fires no extra
+  projectile. The owner's sentence names no exception, and the spend still counts for every node that reads one. The
+  coordinating session tells the owner, who can change it.
+- **Which uses spend**: a paid use of a projectile skill the added projectiles reach, one with a speed above nought or a
+  rack that scatters over an area (`UCataclysmProjectileSkill::SoulBarrageReaches`, the test `ProjectilesOfOneUse` and
+  `ProjectilesOfOneThrow` make). Grasping Dead, with no speed, spends nothing. A free repeat is not a use. A skill whose
+  own row holds or spends all Fervour is skipped, as Soul Fuel skips it. Heavy and Ultimate projectile skills spend.
+- **The share is of the pool**: Fervour counted as held but reserved (Chained Souls) cannot be spent.
+- **The spend is a spend everywhere**: Cinders Kept, Unspent, the War count, Soul Shatter, Final Rites and Pyre's area
+  per 5 spent all read it.
+- **A rack spends once a use**, and every throw carries the extra projectiles, by the ruling for issue #3098.
+- **Whole tens, rounded down**: 17.5 spent adds 1; 9.9 adds none.
+
+**TESTS.** `Cataclysm.SoulBarrage.`: holding 35, a projectile skill spends 17.5 and fires 2, and the use is marked;
+holding 40 it spends 20 and fires 3; holding 15 it spends 7.5 and fires 1; without the row it spends nothing and fires
+1. A melee skill and a projectile skill with no speed spend nothing, against one with a speed that spends 17.5. A rack
+holding 40 spends 20 once and puts 3 in the air with every throw. The real row, which passes only once this row is in
+the tables, has no `projectile_count` row left on the option. `Cataclysm.StatExemption.` probes the new stat.
+`tools/tests/test_passive_effects_match_the_node_text.py` names this slice's script beside its row count, still 1194.
+
+**PROOFS.** None of the three for slices 7, 5 and 8 together is this slice's; slice 8's Phylactery and slice 5's Reap
+Again guard larger changes to play. Written and not run (`.claude/windows/sc_tree_slice7_cpp_breaks.py`): the
+projectile-skill check removed, so a melee skill would spend half the Fervour held, and the rounding made rounding up.
+Their tests are in `Cataclysm.SoulBarrage.` and pass in the window.
+
+---
+
 ## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
 
 **SAID FIRST.**

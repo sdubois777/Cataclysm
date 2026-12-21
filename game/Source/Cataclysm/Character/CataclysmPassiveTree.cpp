@@ -8,6 +8,9 @@
 // through, rather than a chain of comparisons kept in this file. Issue #1581.
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "Data/CataclysmDataRows.h"
+// For the stat Unbroken Chain's marked rows name, and the stack key the builder gives a copied row.
+#include "AbilitySystem/CataclysmFervour.h"
+#include "Items/CataclysmItem.h"
 #include "Cataclysm.h"
 #include "Engine/DataTable.h"
 
@@ -297,6 +300,34 @@ const FCataclysmPassiveNodeRow* UCataclysmPassiveTree::FindNode(
 
 	return NodeTable->FindRow<FCataclysmPassiveNodeRow>(
 		Node, TEXT("UCataclysmPassiveTree::FindNode"), /*bWarnIfMissing=*/false);
+}
+
+int32 UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
+														  FCataclysmPassiveAllocation& Allocation)
+{
+	// NO TABLE, OR A TABLE WITH NO ROWS: NOTHING IS RETURNED. Against an empty table every node would read as retired
+	// and the whole allocation would be forgotten on load. A table loads with no rows when its asset fails to read them,
+	// and nothing in the load path stops that.
+	if (NodeTable == nullptr || NodeTable->GetRowMap().Num() == 0)
+	{
+		return 0;
+	}
+
+	int32 Returned = 0;
+	Allocation.Nodes.RemoveAll([NodeTable, &Returned](const FCataclysmSpentNode& Spent)
+	{
+		if (FindNode(NodeTable, Spent.Node) != nullptr)
+		{
+			return false;
+		}
+		Returned += FMath::Max(0, Spent.Points);
+		return true;
+	});
+	if (Allocation.ExtraOption > 0 && FindNode(NodeTable, Allocation.ExtraOptionNode) == nullptr)
+	{
+		Allocation.SetExtraOption(NAME_None, 0);
+	}
+	return Returned;
 }
 
 FString UCataclysmPassiveTree::TreeOf(const UDataTable* NodeTable, FName Node)
@@ -1104,14 +1135,15 @@ FString UCataclysmPassiveTree::EnchantmentNameFor(FName Node, int32 Option)
 
 TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor(
 	const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
-	const UDataTable* EffectTable, const TArray<FName>& DamageTypes)
+	const UDataTable* EffectTable, const TArray<FName>& DamageTypes, TArray<FName>* OutKillChainStackKeys)
 {
 	TArray<FCataclysmEnchantmentEffectRow> Rows;
 	// HOW MANY ACTION ROWS OF ONE NODE, OPTION, ACTION, EVENT AND THRESHOLD HAVE BEEN COPIED, for the name below.
 	TMap<FString, int32> ActionRowsSeen;
 	ForEachCountedPassiveEffectRow(
 		Allocation, NodeTable, EffectTable, DamageTypes,
-		[&Rows, &ActionRowsSeen](const FCataclysmPassiveEffectRow& Effect, FName Node, int32 Paid)
+		[&Rows, &ActionRowsSeen, OutKillChainStackKeys](const FCataclysmPassiveEffectRow& Effect, FName Node,
+														 int32 Paid)
 		{
 			if (!UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow(Effect))
 			{
@@ -1123,7 +1155,8 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 			// AN ACTION ROW GRANTED FROM A POINT THRESHOLD IS KEYED APART, so "1 second for every 4 points" can be one row
 			// at 4 points and another at 8 that each act: an action row's trigger, reset and charge keys begin with this
 			// name, and two rows sharing one would share one key. The Death trees' slice C6a (2026-11-25): Find the
-			// Rhythm, Sidestep and Keep the Count. Stat rows sum and need no such key; no stat row is renamed.
+			// Rhythm, Sidestep and Keep the Count, the last two until the Shadow tree's slice S3 (2026-12-20). Stat
+			// rows sum and need no such key; no stat row is renamed.
 			if (!Effect.Action.IsEmpty() && Effect.MinPoints > 0)
 			{
 				Row.Enchantment += FString::Printf(TEXT("_From%d"), Effect.MinPoints);
@@ -1178,6 +1211,14 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 				Row.ChancePercent = FMath::Min(100.0f, Effect.ChancePercent * static_cast<float>(Paid));
 				Row.ValueLow = Effect.ValuePerPoint;
 				Row.ValueHigh = Row.ValueLow;
+			}
+
+			// AND THE STACK KEY OF A ROW MARKED AS LENGTHENED BY UNBROKEN CHAIN, as the builder will key its stacks:
+			// the Soul Collector tree's slice 5 (2026-12-20), ruled B. Read after the name is final.
+			if (OutKillChainStackKeys
+				&& Effect.StackSecondsFrom.Equals(UCataclysmFervour::KillChainSecondsStat, ESearchCase::IgnoreCase))
+			{
+				OutKillChainStackKeys->AddUnique(UCataclysmItemModifiers::OwnStackKeyFor(Row));
 			}
 		});
 	return Rows;

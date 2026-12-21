@@ -2016,7 +2016,8 @@ bool UCataclysmSkillEffects::ApplyDirectDamage(AActor* Instigator, AActor* Targe
 
 int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* Victim, const FVector& At,
 												 float Overkill, float SharePercent, float RadiusCm,
-												 FCataclysmStruckOnce* OncePerTarget)
+												 FCataclysmStruckOnce* OncePerTarget,
+												 TArray<FCataclysmBlowLanded>* OutLanded)
 {
 	const float Damage = Overkill * SharePercent / 100.0f;
 	if (!IsValid(Killer) || Overkill <= 0.0f || SharePercent <= 0.0f || Damage <= 0.0f)
@@ -2056,10 +2057,16 @@ int32 UCataclysmSkillEffects::ExplodeForOverkill(AActor* Killer, const AActor* V
 		{
 			continue;
 		}
-		if (ApplyDirectDamage(Killer, Target, Damage, Delivery))
+		FCataclysmDamageResult Resolved;
+		if (ApplyDirectDamage(Killer, Target, Damage, Delivery, OutLanded ? &Resolved : nullptr))
 		{
 			FCataclysmStruckOnce::NoteStruck(OncePerTarget, Target);
 			++Struck;
+			// AND WHAT IT LANDED, for a caller that asked (Relentless's burst, the Shadow tree's slice S6).
+			if (OutLanded)
+			{
+				OutLanded->Add({Target, Resolved.DealtToHealth, Resolved.Landed()});
+			}
 		}
 	}
 	return Struck;

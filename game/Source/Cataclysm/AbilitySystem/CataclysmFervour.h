@@ -860,13 +860,6 @@ public:
 	static const TCHAR* KillChainSecondsStat;
 
 	/**
-	 * The full length of the hold before decay, in seconds, as ruled: the grace the last kill set, and before any kill
-	 * a common kill's grace (`KillDecayGraceSecondsStat` asked as if against rung 0). The Death trees' slice C4b1
-	 * (2026-11-25). Nought for an ability system that is not this game's.
-	 */
-	static float KillDecayHoldFullSeconds(const UAbilitySystemComponent* AbilitySystem);
-
-	/**
 	 * The switch that makes a follower's kill this character's for the Soul Collector tree: Death's Toll, "Enemies your
 	 * minions, gadgets and traps kill give you their Fervour, and count as your kills for everything this tree asks".
 	 * The Death trees' slice C4b2 (2026-11-25). No attribute and no base.
@@ -898,9 +891,13 @@ public:
 	 * to the announcer (`UCataclysmCombatEvents::AfterThisDeathIsHeard`) so a creature it kills is `Killer`'s kill,
 	 * raises `kill`, and bursts in turn. The one place both the character's own kill and a follower's kill Death's Toll
 	 * makes its own make the burst. The Death trees' slice C4c1 (2026-11-25). Nothing for a share or a maximum of nought.
+	 *
+	 * @param bLaysBleedAndPoison  Relentless's: every enemy the burst lands on is left carrying a Bleed and a Poison of
+	 *                             `Killer`'s (`UCataclysmAilments::LayBleedAndPoisonCertainly`). The Shadow tree's
+	 *                             slice S6
 	 */
 	static void BurstTheSlain(AActor* Killer, const AActor* Slain, const FVector& At, float SlainMaximum,
-							  float SharePercent);
+							  float SharePercent, bool bLaysBleedAndPoison = false);
 
 	/**
 	 * Grim Wake: mark every enemy of the killer's within the widest `ReachMetres` of its rows under

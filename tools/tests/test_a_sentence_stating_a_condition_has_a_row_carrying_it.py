@@ -190,6 +190,10 @@ EXPRESSED_ANOTHER_WAY = {
         "curse_death_extra_imps is read on the death of an enemy carrying the curse",
     ("SoulCollector_basic_d_stem0", "0", "seconds_after_fervour_spent"):
         "stacks granted on fervour_spent of 10 or more, each lasting 4 seconds (own_stacks)",
+    ("SoulCollector_capstone_100", "1", "class_resource_at_maximum"):
+        "Phylactery's 'While at maximum Fervour' is asked at the death by ACataclysmDungeonGameMode::"
+        "RevivePlayerThroughPhylactery, which revives only a player whose bar is full; a row condition is read where a "
+        "stat is summed, not where a death begins (the Soul Collector tree's slice 8, 2026-12-20)",
 }
 
 

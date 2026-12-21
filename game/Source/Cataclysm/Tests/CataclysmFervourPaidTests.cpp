@@ -120,14 +120,6 @@ namespace CataclysmFervourPaidTest
 		UCataclysmAbilitySystemComponent* AbilitySystem = nullptr;
 	};
 
-	/** A blow of this much attack damage from a fresh attacker standing beside `Struck`. */
-	void StrikePayer(UWorld* World, const FPayer& Struck, float AttackDamage)
-	{
-		const FPayer Attacker(World, FVector(200.0f, 0.0f, 0.0f));
-		Attacker.Set(UCataclysmCombatAttributeSet::GetAttackDamageAttribute(), AttackDamage);
-		UCataclysmSkillEffects::ApplyHit(Attacker.Actor, Struck.Actor, /*DamagePercent=*/100.0f);
-	}
-
 	/** The longest time left on the movement key's cooldown, or nought. */
 	float MovementSecondsLeft(const UAbilitySystemComponent* System)
 	{
@@ -244,106 +236,9 @@ bool FCataclysmFervourPaidReserveNotReturnedTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidPhylacteryTest,
-	"Cataclysm.FervourPaid.PhylacterySavesALethalBlowBySpendingAllTheFervourHeld",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Phylactery, given by hand at its 60 seconds: holding 70 Fervour, a blow of 5000 against 1000 health takes nothing,
- * leaves 70% of health, empties the bar and is a spend of 70. Holding 60 with a Feast-like row on the spend (0.5% of
- * maximum health for each Fervour), a second holder is left at 600 and the row heals 300 on top: the spend is raised
- * after the health is set. THE CONTROL: the same blow on a holder without the stat kills it.
- */
-bool FCataclysmFervourPaidPhylacteryTest::RunTest(const FString&)
-{
-	using namespace CataclysmFervourPaidTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-
-	{
-		const FPayer Plain(World, FVector(0.0f, 500.0f, 0.0f));
-		Plain.Set(Pool, 70.0f);
-		StrikePayer(World, Plain, 5000.0f);
-		TestEqual(TEXT("control: without Phylactery the blow kills"), Plain.Health(), 0.0f, 0.001f);
-		TestEqual(TEXT("control: and the bar is untouched"), Plain.Fervour(), 70.0f, 0.001f);
-	}
-
-	{
-		const FPayer Saved(World, FVector::ZeroVector);
-		Saved.Set(Pool, 70.0f);
-		Saved.Grant(UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-		StrikePayer(World, Saved, 5000.0f);
-		TestEqual(TEXT("holding 70, the blow leaves 70% of health"), Saved.Health(), 700.0f, 0.01f);
-		TestEqual(TEXT("and empties the bar"), Saved.Fervour(), 0.0f, 0.001f);
-		TestEqual(TEXT("and is a spend of Fervour"), Saved.AbilitySystem->SecondsSinceFervourSpent(), 0.0f, 0.001f);
-	}
-
-	{
-		const FPayer Fed(World, FVector(0.0f, -500.0f, 0.0f));
-		Fed.Set(Pool, 60.0f);
-		Fed.Grant(UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-		FCataclysmPoolAction Feast;
-		Feast.Event = FName(TEXT("fervour_spent"));
-		Feast.Pool = FName(TEXT("health"));
-		Feast.Percent = 0.5f;
-		Feast.Base = ECataclysmPoolActionBase::ForEachOfEventAmount;
-		Feast.TriggerKey = FName(TEXT("A_row:health"));
-		Fed.AbilitySystem->SetPoolActions({Feast});
-		StrikePayer(World, Fed, 5000.0f);
-		TestEqual(TEXT("holding 60 with a heal on the spend: 600 left, and 300 healed on top"), Fed.Health(), 900.0f,
-				  0.01f);
-	}
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidPhylacteryWaitTest,
-	"Cataclysm.FervourPaid.PhylacteryWaitsItsSecondsAndNeedsFiftyHeld",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Phylactery's two limits. A holder saved once and holding 80 again 30 seconds later is not saved a second time; 61
- * seconds after the first save it is. A holder with 49 Fervour is not saved. And a death clears the wait, as it clears
- * Nothing Stops It's.
- */
-bool FCataclysmFervourPaidPhylacteryWaitTest::RunTest(const FString&)
-{
-	using namespace CataclysmFervourPaidTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-
-	{
-		const FPayer Short(World, FVector(0.0f, 500.0f, 0.0f));
-		Short.Set(Pool, 49.0f);
-		Short.Grant(UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-		TestFalse(TEXT("holding 49, no save is ready"), Short.AbilitySystem->MaySaveLethalBlowWithFervour());
-		StrikePayer(World, Short, 5000.0f);
-		TestEqual(TEXT("and the blow kills"), Short.Health(), 0.0f, 0.001f);
-	}
-
-	const FPayer Saved(World, FVector::ZeroVector);
-	Saved.Grant(UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat, 60.0f);
-	Saved.Set(Pool, 80.0f);
-	TestTrue(TEXT("set-up: holding 80, a save is ready"), Saved.AbilitySystem->MaySaveLethalBlowWithFervour());
-	TestEqual(TEXT("the first save takes all 80"), Saved.AbilitySystem->TakeFervourForLethalSave(), 80.0f, 0.001f);
-	RunClock(World, 30.0f);
-	Saved.Set(Pool, 80.0f);
-	TestFalse(TEXT("30 seconds later, holding 80 again, none is ready"),
-			  Saved.AbilitySystem->MaySaveLethalBlowWithFervour());
-	TestEqual(TEXT("and none is taken"), Saved.AbilitySystem->TakeFervourForLethalSave(), 0.0f);
-	TestEqual(TEXT("so the bar is untouched"), Saved.Fervour(), 80.0f, 0.001f);
-	RunClock(World, 31.0f);
-	TestTrue(TEXT("61 seconds after the first, it is ready"), Saved.AbilitySystem->MaySaveLethalBlowWithFervour());
-
-	TestEqual(TEXT("set-up: a second save"), Saved.AbilitySystem->TakeFervourForLethalSave(), 80.0f, 0.001f);
-	Saved.AbilitySystem->ClearWhatDeathEnds();
-	Saved.Set(Pool, 80.0f);
-	TestTrue(TEXT("a death clears the wait"), Saved.AbilitySystem->MaySaveLethalBlowWithFervour());
-	return true;
-}
+// PHYLACTERY'S TWO TESTS STOOD HERE UNTIL 2026-12-20: `PhylacterySavesALethalBlowBySpendingAllTheFervourHeld` and
+// `PhylacteryWaitsItsSecondsAndNeedsFiftyHeld`, of the Death trees' slice C3c save. The Soul Collector tree's slice 8a
+// replaced that save with a revival once per dungeon and deleted both; its tests are `Cataclysm.ThirdVow.`.
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidBorrowedStepTest,
 	"Cataclysm.FervourPaid.BorrowedStepUsesTheMovementSkillOnCooldownForFervour",
@@ -405,8 +300,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourPaidRealRowsTest,
 /**
  * The real rows through the tree's own sum: Cinders Kept at six points is 30 (5% a point since the owner's edit of
  * 2026-12-19; 3%, so 18, before it); Borrowed Step at eight is 40 less 16, 24,
- * and at one 38 (THE CONTROL that the 40 is paid once and the 2 per point); Phylactery's row is the third vow's first
- * option at 60.
+ * and at one 38 (THE CONTROL that the 40 is paid once and the 2 per point). Phylactery's row, the third vow's first
+ * option at 60 seconds, was checked here too until the Soul Collector tree's slice 8a replaced it (2026-12-20); its
+ * new row is checked by `Cataclysm.ThirdVow.`. The name keeps the sixty because the decisions log cites it.
  */
 bool FCataclysmFervourPaidRealRowsTest::RunTest(const FString&)
 {
@@ -422,23 +318,6 @@ bool FCataclysmFervourPaidRealRowsTest::RunTest(const FString&)
 			  RealRowsTotal(FName(TEXT("Shadow_basic_c_c0")), 1,
 							UCataclysmGameplayAbility::MovementOnCooldownFervourCostStat), 38.0f, 0.001f);
 
-	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
-	if (!TestNotNull(TEXT("set-up: the passive effects table"), Effects))
-	{
-		return false;
-	}
-	int32 Found = 0;
-	for (const FCataclysmPassiveEffectRow* Row :
-		 UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("SoulCollector_capstone_100"))))
-	{
-		if (Row->Stat == FString(UCataclysmAbilitySystemComponent::FervourLethalSaveEverySecondsStat))
-		{
-			++Found;
-			TestEqual(TEXT("Phylactery is the first option"), Row->Option, 1);
-			TestEqual(TEXT("once every 60 seconds"), Row->ValuePerPoint, 60.0f, 0.001f);
-		}
-	}
-	TestEqual(TEXT("Phylactery has one row"), Found, 1);
 	return true;
 }
 

@@ -7,6 +7,8 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmDebuffs.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
@@ -524,6 +526,127 @@ bool FCataclysmDeathBurstsRealRowsTest::RunTest(const FString&)
 		}
 	}
 	TestEqual(TEXT("The Ferryman: one row"), Bursts, 1);
+
+	// AND RELENTLESS'S, the Shadow tree's slice S6 (2026-12-20): the Third Cut's option 3, a burst of 50 laying a Bleed
+	// and a Poison, on a kill by a tick of the wearer's Bleed or Poison.
+	int32 Relentless = 0;
+	for (const FCataclysmPassiveEffectRow* Row :
+		 UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("Shadow_capstone_100"))))
+	{
+		if (Row->Option == 3)
+		{
+			++Relentless;
+			TestEqual(TEXT("Relentless: the burst laying a Bleed and a Poison"), Row->Action,
+					  FString(UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction));
+			TestEqual(TEXT("Relentless: 50%"), Row->ValuePerPoint, 50.0f, 0.001f);
+			TestEqual(TEXT("Relentless: on a kill"), Row->ActionEvent, FString(TEXT("kill")));
+			TestEqual(TEXT("Relentless: by a Bleed or a Poison"), Row->Condition,
+					  FString(TEXT("killing_blow_was_bleed_or_poison")));
+		}
+	}
+	TestEqual(TEXT("Relentless: one row, the cooldown row gone"), Relentless, 1);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathBurstsRelentlessTest,
+	"Cataclysm.DeathBursts.RelentlessBurstsOnlyForABleedOrPoisonKillAndLeavesBothOnWhatItHits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * Relentless, the Shadow tree's slice S6 (2026-12-20): "Enemies that die from your bleed or poisons explode for 50% of
+ * their total health in a 4m area. Enemies hit by the explosion are bleeding and poisoned." Its row by hand on a real
+ * player, and four deaths heard by the real kill handler, each a notice built as the announcer builds one.
+ *
+ * - A death by a tick of the player's Bleed: a body of 1,000 maximum health bursts for 500. A creature of 10,000 health
+ *   3 metres off is struck and left carrying a Bleed and a Poison of the player's. A creature 3 metres off on the other
+ *   side with 20 health left dies of the burst; that death is by a hit, so it does NOT burst in turn (J8), and a third
+ *   creature 3.5 metres beyond it, more than 4 metres from the first body, with 20 left, lives.
+ * - A death by a tick of the player's Poison bursts too.
+ * - THE CONTROLS: a death by a hit and a death by a tick of a Burn burst nothing, so a creature of 10,000 health 3
+ *   metres off each loses nothing.
+ */
+bool FCataclysmDeathBurstsRelentlessTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathBurstsTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+	FBurstScene Scene;
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!BuildBurstScene(*this, World, Scene) || !TestNotNull(TEXT("set-up: the announcer"), Events))
+	{
+		return false;
+	}
+	WearBurstLines(Scene, /*RadiusMetres=*/0.0f);
+	FCataclysmPoolAction Row;
+	Row.Event = FName(TEXT("kill"));
+	Row.Percent = 50.0f;
+	Row.bBurstSlainLayingBleedAndPoison = true;
+	Row.TriggerKey = FName(TEXT("Passive_Shadow_capstone_100_Option3:burst:kill"));
+	Row.Condition = ECataclysmStatCondition::KillingBlowWasBleedOrPoison;
+	Scene.System->SetPoolActions({Row});
+
+	// A DEATH HEARD BY THE KILL HANDLER, by a tick carrying `Ailment`'s tag, or by a hit when `Ailment` is empty.
+	const auto Dies = [this, Events, &Scene](ACataclysmEnemyCharacter* Victim, const TCHAR* Ailment)
+	{
+		FGameplayTagContainer KillingTags;
+		if (*Ailment)
+		{
+			KillingTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT"))));
+			KillingTags.AddTag(FGameplayTag::RequestGameplayTag(FName(Ailment)));
+		}
+		FCataclysmDeathNotice Notice;
+		Notice.Victim = Victim;
+		Notice.Location = Victim->GetActorLocation();
+		Notice.Killer = Scene.Player;
+		Notice.KillingTags = &KillingTags;
+		Notice.bByDamageOverTime = *Ailment != 0;
+		Events->OnDeath.Broadcast(Notice);
+	};
+
+	const float M = BurstMetre;
+	ACataclysmEnemyCharacter* Bled = BurstCreature(World, FVector(6 * M, 0, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* Sturdy = BurstCreature(World, FVector(6 * M, -3 * M, 0), 10'000.0f, 10'000.0f);
+	ACataclysmEnemyCharacter* Weak = BurstCreature(World, FVector(6 * M, 3 * M, 0), 600.0f, 20.0f);
+	ACataclysmEnemyCharacter* Beyond = BurstCreature(World, FVector(6 * M, 6.5f * M, 0), 600.0f, 20.0f);
+	ACataclysmEnemyCharacter* Poisoned = BurstCreature(World, FVector(-20 * M, 0, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* NearPoisoned = BurstCreature(World, FVector(-20 * M, 3 * M, 0), 10'000.0f, 10'000.0f);
+	ACataclysmEnemyCharacter* Hit = BurstCreature(World, FVector(0, 20 * M, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* NearHit = BurstCreature(World, FVector(0, 23 * M, 0), 10'000.0f, 10'000.0f);
+	ACataclysmEnemyCharacter* Burnt = BurstCreature(World, FVector(0, -20 * M, 0), 1000.0f, 1000.0f);
+	ACataclysmEnemyCharacter* NearBurnt = BurstCreature(World, FVector(0, -23 * M, 0), 10'000.0f, 10'000.0f);
+	if (!Bled || !Sturdy || !Weak || !Beyond || !Poisoned || !NearPoisoned || !Hit || !NearHit || !Burnt || !NearBurnt)
+	{
+		AddError(TEXT("set-up: ten creatures"));
+		return false;
+	}
+	const auto Health = [](const AActor* Who)
+	{
+		const UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Who);
+		return Theirs ? Theirs->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f;
+	};
+
+	Dies(Bled, TEXT("Keyword.DoT.Bleed"));
+	const float SturdyLost = 10'000.0f - Health(Sturdy);
+	Dies(Poisoned, TEXT("Keyword.DoT.Poison"));
+	const float NearPoisonedLost = 10'000.0f - Health(NearPoisoned);
+	Dies(Hit, TEXT(""));
+	const float NearHitLost = 10'000.0f - Health(NearHit);
+	Dies(Burnt, TEXT("Keyword.DoT.Burn"));
+	const float NearBurntLost = 10'000.0f - Health(NearBurnt);
+
+	AddInfo(FString::Printf(TEXT("RELENTLESS: by a Bleed, the sturdy one lost %.1f; by a Poison, its neighbour lost "
+								 "%.1f; by a hit, %.1f; by a Burn, %.1f"),
+							SturdyLost, NearPoisonedLost, NearHitLost, NearBurntLost));
+	TestTrue(TEXT("a death by your Bleed bursts: the sturdy one 3 metres off is struck"), SturdyLost > 0.0f);
+	TestTrue(TEXT("and is left bleeding from you"), UCataclysmDebuffs::BleedLeftLaidBy(Sturdy, Scene.Player) > 0.0f);
+	TestTrue(TEXT("and poisoned by you"), UCataclysmDebuffs::CarriesPoisonLaidBy(Sturdy, Scene.Player));
+	TestTrue(TEXT("the weak one 3 metres off dies of the burst"), IsBurstDead(Weak));
+	TestFalse(TEXT("**J8: whose death by a hit does not burst, so the one beyond it lives**"), IsBurstDead(Beyond));
+	TestTrue(TEXT("a death by your Poison bursts too"), NearPoisonedLost > 0.0f);
+	TestEqual(TEXT("**CONTROL: a death by a hit bursts nothing**"), NearHitLost, 0.0f, 0.001f);
+	TestEqual(TEXT("CONTROL: a death by a Burn bursts nothing"), NearBurntLost, 0.0f, 0.001f);
 	return true;
 }
 

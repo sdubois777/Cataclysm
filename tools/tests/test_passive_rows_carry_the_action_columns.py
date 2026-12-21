@@ -34,7 +34,7 @@ HEADERS = ["Node", "Stat", "Value Kind", "Value Per Point", "Required Tags", "Co
            "Scale Max Steps", "Action", "Action Event", "Fraction Of", "Stack Seconds",
            "Scale Offset", "Every Seconds", "Every Nth", "Condition 2", "Condition Value 2",
            "Trigger Cooldown", "Event Value", "Ailment", "Damage Share", "Per Point From",
-           "Chance Percent", "Max Points"]
+           "Chance Percent", "Max Points", "Stack Seconds From"]
 
 #: Real nodes, so a row's words can be read from the tree files. Their own sentences do not matter here.
 BLOCK_NODE = "Bulwark_basic_ic_t2_002"
@@ -286,14 +286,14 @@ def test_the_struct_carries_the_port_fields_in_the_csv_order():
     the fourteen, so a reader of either file finds the port's fields after `ScaleMaxSteps`, as both say."""
     fields = _passive_row_struct_fields()
     assert fields[fields.index("ScaleMaxSteps") + 1:] == [*gen.PASSIVE_PORT_FIELDS, "PerPointFrom", "ChancePercent",
-                                                        "MaxPoints"]
+                                                        "MaxPoints", "StackSecondsFrom"]
 
 
 def test_the_written_csv_has_the_port_columns_last():
     with open(REPO_ROOT / "game/Data/PassiveEffects.csv", encoding="utf-8", newline="") as handle:
         header = next(csv.reader(handle))
     assert header[header.index("ScaleMaxSteps") + 1:] == [*gen.PASSIVE_PORT_FIELDS, "PerPointFrom", "ChancePercent",
-                                                        "MaxPoints"]
+                                                        "MaxPoints", "StackSecondsFrom"]
 
 
 # ---------------------------------------------------------------------------
@@ -351,10 +351,18 @@ def test_a_chance_outside_above_0_to_100_is_refused(tmp_path, chance):
                             Fraction_Of="points", Chance_Percent=chance)])
 
 
-def test_a_flat_amount_is_refused_on_any_pool_but_the_class_resource(tmp_path):
-    with pytest.raises(gen.DataError, match="A flat amount is of 'class_resource' only"):
-        read(tmp_path, [row(Node=BLOCK_NODE, Action="health", Action_Event="block", Value_Per_Point=50,
+def test_a_flat_amount_is_refused_on_any_pool_but_the_class_resource_and_health(tmp_path):
+    with pytest.raises(gen.DataError, match="A flat amount is of 'class_resource' or 'health' only"):
+        read(tmp_path, [row(Node=BLOCK_NODE, Action="mana", Action_Event="block", Value_Per_Point=50,
                             Fraction_Of="points")])
+
+
+def test_a_flat_amount_of_health_is_carried_through(tmp_path):
+    """Slow Exhale's "Evading a hit restores 5 health per point", the Shadow tree's slice S3 (2026-12-20). THE
+    CONTROL for the refusal above: the same row on health is accepted."""
+    out = read(tmp_path, [row(Node=BLOCK_NODE, Action="health", Action_Event="block", Value_Per_Point=50,
+                              Fraction_Of="points")])
+    assert (out[0]["Action"], out[0]["FractionOf"], out[0]["ValuePerPoint"]) == ("health", "points", 50.0)
 
 
 def test_the_engine_names_the_same_two_scales_an_action_grants():
@@ -368,3 +376,44 @@ def test_the_engine_names_the_same_two_scales_an_action_grants():
     body = tree[start:tree.index("\n}", start)]
     asked = set(re.findall(r"Scale == ECataclysmStatScale::(\w+)", body))
     assert {name for name, value in named.items() if value in asked} == set(gen.SCALES_AN_ACTION_GRANTS)
+
+
+# ---------------------------------------------------------------------------
+# The Soul Collector tree's slice 5 (2026-12-20): the stat whose seconds lengthen a row's own stacks
+# ---------------------------------------------------------------------------
+
+def _kill_stack(stat: str = "attack_speed", **more) -> list:
+    """A kill-stack row of the chain nodes' shape: its own stacks, granted on a kill, lasting 2 seconds."""
+    return row(Node=STACK_NODE, Stat=stat, Value_Kind="increased", Value_Per_Point=0.5, Scale="own_stacks",
+               Scale_Step=1, Scale_Max_Steps=10, Action_Event="kill", Stack_Seconds=2, **more)
+
+
+def test_a_kill_stack_row_marked_by_the_kill_chain_is_read_and_an_unmarked_one_is_not(tmp_path):
+    """Unbroken Chain's ruling B: the four chain nodes' kill-stack rows carry `kill_chain_seconds`, and a row left
+    empty (Trophy of the Strong's) carries nothing, so the game lengthens the one and not the other."""
+    marked, unmarked = read(tmp_path, [_kill_stack(Stack_Seconds_From="kill_chain_seconds"),
+                                       _kill_stack("attack_damage")])
+    assert (marked["StackSecondsFrom"], unmarked["StackSecondsFrom"]) == ("kill_chain_seconds", "")
+
+
+def test_a_sheet_without_the_stack_seconds_column_reads_as_unmarked(tmp_path):
+    without = [header for header in HEADERS if header != "Stack Seconds From"]
+    cells = [cell for header, cell in zip(HEADERS, _kill_stack(), strict=True) if header != "Stack Seconds From"]
+    assert read(tmp_path, [cells], headers=without)[0]["StackSecondsFrom"] == ""
+
+
+def test_another_stat_in_the_stack_seconds_column_is_refused(tmp_path):
+    with pytest.raises(gen.DataError, match=r"Stack Seconds From of 'stack_duration'"):
+        read(tmp_path, [_kill_stack(Stack_Seconds_From="stack_duration")])
+
+
+def test_a_mark_on_a_row_with_no_stack_granted_by_a_kill_is_refused(tmp_path):
+    """The game lengthens only a stack a kill grants, so the mark on any other row would do nothing: refused on a
+    stat row, and on a stack granted by being hit."""
+    with pytest.raises(gen.DataError, match="no stacks of its own granted by a kill"):
+        read(tmp_path, [row(Node=STACK_NODE, Stat="attack_speed", Value_Kind="increased", Value_Per_Point=1,
+                            Stack_Seconds_From="kill_chain_seconds")])
+    with pytest.raises(gen.DataError, match="no stacks of its own granted by a kill"):
+        read(tmp_path, [row(Node=STACK_NODE, Stat="retaliation", Value_Kind="increased", Value_Per_Point=1,
+                            Scale="own_stacks", Scale_Step=1, Scale_Max_Steps=10, Action_Event="hit_taken",
+                            Stack_Seconds=5, Stack_Seconds_From="kill_chain_seconds")])

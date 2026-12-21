@@ -32,6 +32,7 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmInventoryComponent.h"
+#include "Character/CataclysmPassiveTree.h"
 #include "Player/CataclysmEmpireTree.h"
 #include "Player/CataclysmPlayerState.h"
 #include "UObject/UObjectIterator.h"
@@ -1032,8 +1033,11 @@ bool FCataclysmSaveApply::CharacterInto(const UCataclysmCharacterSave& Record, A
 	Inventory->RestoreSlots(Record.CarriedSlots);
 
 	// THE PASSIVE ALLOCATION, THE BOSSES AND THE FIGURE, after the gear, and not
-	// computed again.
-	State->RestorePassiveAllocation(Record.PassiveAllocation, Record.DefeatedCataclysmBosses,
+	// computed again. A NODE THE TREE NO LONGER HAS IS FORGOTTEN, WHICH RETURNS ITS POINTS: the Shadow's Sidestep, the
+	// Shadow tree's slice S3 (2026-12-20), as the empire tree's retired nodes are below.
+	FCataclysmPassiveAllocation Allocation = Record.PassiveAllocation;
+	UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(UCataclysmPassiveTree::LoadNodeTable(), Allocation);
+	State->RestorePassiveAllocation(Allocation, Record.DefeatedCataclysmBosses,
 									Record.PassivePointsAnAllocationWasHandedWith);
 
 	// THE SKILL CHOICES AND THE REMEMBERED DEFAULTS, AS DATA, BEFORE THE ANNOUNCEMENT, so its one fill reads both

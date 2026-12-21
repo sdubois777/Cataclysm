@@ -1897,6 +1897,20 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Killing Blow Was A Hit"),
 
 	/**
+	 * The kill being acted on was made by a tick of a Bleed or a Poison: the Shadow's Relentless, "Enemies that die
+	 * from your bleed or poisons explode". The Shadow tree's slice S6 (2026-12-20). The tick's ailment is in the death
+	 * notice's killing tags (`FCataclysmLastBlow::KillingTags`, which add a lethal tick's granted tags), not in the
+	 * killing skill's tags a row's Required Tags are matched against, so it is a condition and not a tag.
+	 *
+	 * READ FROM A MARK THE PLAYER'S KILL HANDLER SETS while its rows act on an own kill
+	 * (`UCataclysmAbilitySystemComponent::SetActingOnAKillByBleedOrPoison`), as `KillingBlowWasAHit` is.
+	 *
+	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
+	 */
+	KillingBlowWasBleedOrPoison
+		UMETA(DisplayName = "Killing Blow Was Bleed Or Poison"),
+
+	/**
 	 * The character struck stood within reach of an enemy the asker killed, at most `ConditionValue` seconds ago: the
 	 * Soul Collector's Grim Wake, "Enemies within 3 metres of an enemy you kill take 2% increased damage from you per
 	 * point for 3 seconds". The Death trees' slice C4c2 (2026-11-25), as ruled.
@@ -4593,6 +4607,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	bool bKillingBlowWasAHit = false;
 
 	/**
+	 * Whether the kill being acted on was made by a tick of a Bleed or a Poison. The Shadow tree's slice S6
+	 * (2026-12-20). Filled as `bKillingBlowWasAHit` is. See `ECataclysmStatCondition::KillingBlowWasBleedOrPoison`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bKillingBlowWasBleedOrPoison = false;
+
+	/**
 	 * How long ago the character struck stood near a kill of the asker's, in seconds; -1 for never, and for a target
 	 * nobody read. The Death trees' slice C4c2 (2026-11-25). See `ECataclysmStatCondition::TargetNearYourKillWithinSeconds`.
 	 */
@@ -5566,20 +5587,13 @@ enum class ECataclysmPoolActionBase : uint8
 	ForEachTenOfEventAmount UMETA(DisplayName = "For each ten of the event's amount"),
 
 	/**
-	 * THE VALUE ONCE FOR EACH WHOLE HUNDRED OF THE CLASS RESOURCE HELD, read when the row acts: the Shadow's Relentless,
-	 * "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held". The Death trees' slice C4d1
-	 * (2026-11-25), as ruled: whole hundreds, so 99 held takes nothing off. Held as `class_resource_held` counts it
-	 * (`UCataclysmStatPipeline::FervourHeldCounted`). Multiplied in `ActOnEvent` beside the two bases above, by
-	 * `UCataclysmAbilitySystemComponent::TimesSizedByFervourHeld`.
-	 */
-	ForEachHundredClassResourceHeld UMETA(DisplayName = "For each hundred of the class resource held"),
-
-	/**
-	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE ONLY: Opening Found's "generates 1 Fervour per point",
-	 * Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25), as
-	 * ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every class
-	 * resource gain is, scaled by `class_resource_generation` and through `UCataclysmFervour::RaisePool`. The generator
-	 * refuses it on any other pool, and `ApplyPoolAction` pays nothing for one that reaches the game anyway.
+	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE AND ON HEALTH: Opening Found's "generates 1 Fervour per
+	 * point", Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25),
+	 * as ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every
+	 * class resource gain is, scaled by `class_resource_generation` and through `UCataclysmFervour::RaisePool`. And
+	 * health since the Shadow tree's slice S3 (2026-12-20), Slow Exhale's "Evading a hit restores 5 health per point",
+	 * paid as healing through `TopUp`. The generator refuses it on any other pool, and `ApplyPoolAction` pays nothing
+	 * for one that reaches the game anyway.
 	 */
 	Points UMETA(DisplayName = "A flat amount"),
 };
@@ -6340,6 +6354,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bBurstSlainForMaximumHealth = false;
 
 	/**
+	 * The same burst, and every enemy it lands on is left carrying a Bleed and a Poison of the wearer's: the Shadow's
+	 * Relentless, "explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and
+	 * poisoned". The Shadow tree's slice S6 (2026-12-20). Recorded as `bBurstSlainForMaximumHealth` is, with the mark
+	 * that the burst lays them (`UCataclysmAilments::LayBleedAndPoisonCertainly`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bBurstSlainLayingBleedAndPoison = false;
+
+	/**
 	 * Set, this action passes the damage the wearer's Bleed on an enemy that just died had left to deal to the strongest
 	 * enemy near the body, over `Percent` seconds: the Shadow's Blood Debt. The Death trees' slice C4c2 (2026-11-25). On
 	 * `afflicted_death` and no other event, under the required tag `Keyword.DoT.Bleed`. See
@@ -6360,12 +6383,13 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNextHitCritical = false;
 
 	/**
-	 * Set, this action lengthens a running hold before the Fervour decay by `Percent` seconds, never past the hold's full
-	 * length, as Borrowed Time's does: the Shadow's Keep the Count, "Evading a hit adds 1 second for every 3 points to
-	 * the time before your Fervour begins to drain". The Death trees' slice C6a (2026-11-25). On `dodge`.
+	 * Set, this action starts the wearer's energy shield recharge at once, as if its refill wait were over
+	 * (`ACataclysmCharacterBase::StartShieldRechargeNow`): the Shadow's Quick Ward, "Evading a hit starts your Energy
+	 * Shield recharge at once". The Shadow tree's slice S3 (2026-12-20). On `dodge`. The value is 1 and means nothing
+	 * more.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bExtendFervourHold = false;
+	bool bStartShieldRecharge = false;
 
 	/**
 	 * Whether this row makes the critical strike charge an evasion grants hold TWO rather than one, on a roll of its
@@ -6378,9 +6402,11 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNextHitCriticalTwice = false;
 
 	/**
-	 * Blade Echo and Thousand Cuts, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit
-	 * of `Percent` of the wearer's weapon damage on the strongest enemy within 10 metres, the wearer's own Shadow mark
-	 * first if it is that near; Thousand Cuts moves the wearer beside it first. No projectile is drawn.
+	 * Blade Echo, the Death trees' slice C6e (2026-11-25), as ruled (Q6): on a kill, an instant hit of `Percent` of the
+	 * wearer's weapon damage on the strongest enemy within 10 metres. No projectile is drawn. SINCE THE SHADOW TREE'S
+	 * SLICE S5 (2026-12-20) it no longer prefers the wearer's own Shadow mark, and on an enemy the wearer has marked
+	 * the hit's chance to Bleed is at least 100%: "If they are also Deathmarked it has 100% chance to bleed". Also the
+	 * Soul Collector's Gleaning and Unquiet Souls, which hold no mark.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bStrikeStrongestNear = false;
@@ -6392,8 +6418,21 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 */
 	bool bStrikeNearestNear = false;
 
+	/**
+	 * The Lunge enchantment's move beside the strongest enemy within 10 metres, the wearer's own Shadow mark first if
+	 * it is that near, and its hit: `dash_to_strongest_and_strike`, Thousand Cuts' until the Shadow tree's slice S5.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bDashToStrongestAndStrike = false;
+
+	/**
+	 * Thousand Cuts since the Shadow tree's slice S5 (2026-12-20), "Each kill moves you straight to the strongest enemy
+	 * within 10 metres and strikes it if they are Deathmarked": on a kill, the wearer is moved beside the strongest
+	 * enemy within 10 metres, and struck for `Percent` of weapon damage only if the wearer's own mark is on it (J10
+	 * (a)).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bDashToStrongestStrikeIfMarked = false;
 
 	/**
 	 * Set, this action pays `Percent` of the damage its block removed back to the
@@ -6892,7 +6931,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirty-first, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6909,7 +6948,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-FOUR OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
+	 * SIXTY-FIVE OF THE HUNDRED-AND-THIRTY COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by
