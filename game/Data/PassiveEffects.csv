@@ -684,7 +684,7 @@ Shadow_basic_d_b0#1,Shadow_basic_d_b0,evasion,increased,3.0,,while_moving,0.0,,0
 Shadow_basic_d_b1#1,Shadow_basic_d_b1,evasion,flat,3.0,,seconds_after_movement_skill,2.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_d_b2#1,Shadow_basic_d_b2,movement_speed,increased,2.0,,seconds_after_dodge,3.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_d_c0#1,Shadow_basic_d_c0,evasion,flat,1.0,,,0.0,class_resource_held,20.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Shadow_capstone_25#1,Shadow_capstone_25,movement_speed,increased,3.0,,,0.0,class_resource_held,10.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Shadow_capstone_25#1,Shadow_capstone_25,dot_frequency,increased,100.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_capstone_50#1,Shadow_capstone_50,crit_chance,flat,1.0,,,0.0,class_resource_held,10.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 SoulCollector_basic_spine_002#1,SoulCollector_basic_spine_002,health_restored_on_kill_at_no_cost,flat,1.0,,,0.0,,0.0,0,-1.0,2,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 SoulCollector_basic_spine_002#2,SoulCollector_basic_spine_002,health_restored_on_kill_at_no_cost,flat,1.0,,,0.0,,0.0,0,-1.0,4,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
@@ -783,7 +783,7 @@ Shadow_basic_spine_007#1,Shadow_basic_spine_007,fervour_per_critical_strike,flat
 SoulCollector_capstone_100#4,SoulCollector_capstone_100,,,100.0,,target_health_below,15.0,,0.0,2,-1.0,0,0,execute_target,hit_dealt,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 SoulCollector_capstone_100#5,SoulCollector_capstone_100,fervour_per_kill,more,100.0,,kill_was_an_execute,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_capstone_100#1,Shadow_capstone_100,,,1.0,,,0.0,,0.0,3,-1.0,0,0,cooldown_reduce_all,kill,for_each_hundred_class_resource_held,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Shadow_capstone_100#2,Shadow_capstone_100,,,2.0,,,0.0,,0.0,2,-1.0,0,0,next_hit_critical,kill,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Shadow_capstone_100#2,Shadow_capstone_100,crit_multiplier,increased,10.0,,,0.0,own_stacks,1.0,2,-1.0,0,0,,kill,,4.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_keystone_a_kC#1,Shadow_keystone_a_kC,boss_ticks_pay_a_kill_every_seconds,flat,2.0,,target_is_boss,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_keystone_b_kC#1,Shadow_keystone_b_kC,boss_hits_counted_as_a_kill_every,flat,10.0,,target_is_boss,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 SoulCollector_capstone_200#3,SoulCollector_capstone_200,max_health,more,50.0,,wearing_enemy_modifier,1.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0

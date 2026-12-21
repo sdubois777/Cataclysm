@@ -11629,9 +11629,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A KILL MAKES THE NEXT LANDED HIT WITHIN `Percent` SECONDS A CRITICAL STRIKE: Chain Execution, the Death trees'
-		// slice C4d1 (2026-11-25). Once per row per event, landed only; a grant inside the window sets it to the full
-		// window again rather than adding a second charge, as ruled.
+		// THE EVENT MAKES THE NEXT LANDED HIT WITHIN `Percent` SECONDS A CRITICAL STRIKE: the Shadow's Slip on an
+		// evasion and Brim at a full bar; Chain Execution on a kill from the Death trees' slice C4d1 (2026-11-25) until
+		// the Shadow tree's slice S4, 2026-12-20, which made it an own stack of critical strike multiplier. Once per
+		// row per event, landed only; a grant inside the window sets it to the full window again rather than adding a
+		// second charge, as ruled.
 		// TWICE ANSWERED'S OWN ROW DOES NOTHING HERE: it was rolled before the loop.
 		if (Action.bNextHitCriticalTwice)
 		{

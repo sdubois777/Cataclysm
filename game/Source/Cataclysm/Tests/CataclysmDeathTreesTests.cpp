@@ -11,6 +11,7 @@
 // For the bucket, condition and scale an authored row's modifier carries.
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Data/CataclysmDataRows.h"
@@ -21,6 +22,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "GameplayTagContainer.h"
 #include "Misc/ScopeExit.h"
 
 /**
@@ -705,6 +707,207 @@ bool FCataclysmDeathTreesPerfectHunterTest::RunTest(const FString&)
 			  System->OwnStacksHeld(StackKey), 1);
 	CataclysmTestWorld::RunClock(World, 2.0f);
 	TestEqual(TEXT("and 4.5 seconds after the second kill, the second has lapsed too"), System->OwnStacksHeld(StackKey), 0);
+	return true;
+}
+
+namespace CataclysmDeathTreesTest
+{
+	/** One point in the Shadow capstone `Node`, `Option` chosen, as the War vows' tests take one. */
+	FCataclysmPassiveAllocation ShadowCapstoneTaking(const TCHAR* Node, int32 Option)
+	{
+		FCataclysmPassiveAllocation Allocation;
+		Allocation.Add(FName(Node), 1);
+		Allocation.SetChosenOption(FName(Node), Option);
+		return Allocation;
+	}
+
+	/**
+	 * A possessed level 10 Death character holding nothing, so its creation type carries it to the Shadow tree, as
+	 * Perfect Hunter's test above builds it. False, with an error, when any part is missing.
+	 */
+	bool BuildShadowCharacter(FAutomationTestBase& Test, UWorld* World, ACataclysmPlayerCharacter*& Character,
+							  ACataclysmPlayerState*& State, UCataclysmEquipmentComponent*& Equipment,
+							  UCataclysmAbilitySystemComponent*& System)
+	{
+		Character = SpawnPossessedDeathTreesPlayer(World);
+		State = Character ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+		Equipment = Character ? Character->GetEquipment() : nullptr;
+		System = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+		if (!Test.TestNotNull(TEXT("set-up: a possessed player"), Character)
+			|| !Test.TestNotNull(TEXT("set-up: the player state"), State)
+			|| !Test.TestNotNull(TEXT("set-up: equipment"), Equipment)
+			|| !Test.TestNotNull(TEXT("set-up: the ability system"), System))
+		{
+			return false;
+		}
+		State->SetCreationChoice(FName(TEXT("Dagger")), FName(TEXT("Death")));
+		Equipment->UnequipEverything();
+		State->SetLevelAndExperience(10, 0);
+		Equipment->RefreshAttributes(System);
+		return Test.TestTrue(TEXT("set-up: a Death character reaches the Shadow tree"),
+							 State->ReachableTrees().Contains(TEXT("Shadow")));
+	}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathTreesChainExecutionTest,
+	"Cataclysm.DeathTrees.ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SHADOW TREE'S SLICE S4 (2026-12-20): Chain Execution, the Third Cut's option 2, "Each kill gives you +10%
+ * increased Critical Strike Multiplier for 4 seconds." Its row in `DT_PassiveEffects` as the generator wrote it, through
+ * the player's real allocation: one own stack a kill, 4 seconds, NO CAP, each lapsing alone (J1 (a), as Perfect
+ * Hunter's above). Three kills a second apart hold three stacks; 4.5 seconds after the first, the first has lapsed alone
+ * and two stand -- stacks that lapse together would still be three; 6.5 seconds after it, none. THE CONTROL: the same
+ * capstone with Shadow Step chosen hands over no action under Chain Execution's key, and a kill grants nothing.
+ */
+bool FCataclysmDeathTreesChainExecutionTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathTreesTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Character = nullptr;
+	ACataclysmPlayerState* State = nullptr;
+	UCataclysmEquipmentComponent* Equipment = nullptr;
+	UCataclysmAbilitySystemComponent* System = nullptr;
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!BuildShadowCharacter(*this, World, Character, State, Equipment, System)
+		|| !TestNotNull(TEXT("set-up: the combat events"), Events))
+	{
+		return false;
+	}
+
+	const TCHAR* const ThirdCut = TEXT("Shadow_capstone_100");
+	const FString KeyPrefix(TEXT("Passive_Shadow_capstone_100_Option2:"));
+	const auto ChainActions = [System, &KeyPrefix]()
+	{
+		TArray<FCataclysmPoolAction> Found;
+		for (const FCataclysmPoolAction& Action : System->GetPoolActions())
+		{
+			if (Action.StackKey.ToString().StartsWith(KeyPrefix))
+			{
+				Found.Add(Action);
+			}
+		}
+		return Found;
+	};
+	float AlongX = 600.0f;
+	const auto KillOne = [World, Events, Character, &AlongX]()
+	{
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(AlongX, 0.0f, 0.0f), FRotator::ZeroRotator);
+		AlongX += 300.0f;
+		if (!Creature)
+		{
+			return false;
+		}
+		FCataclysmDeathNotice Notice;
+		Notice.Victim = Creature;
+		Notice.Killer = Character;
+		Events->OnDeath.Broadcast(Notice);
+		return true;
+	};
+
+	// THE CONTROL FIRST: Shadow Step chosen.
+	State->SetPassiveAllocation(ShadowCapstoneTaking(ThirdCut, 1), TArray<FName>());
+	Equipment->RefreshAttributes(System);
+	TestEqual(TEXT("control: with Shadow Step chosen no action is handed over under Chain Execution's key"),
+			  ChainActions().Num(), 0);
+
+	State->SetPassiveAllocation(ShadowCapstoneTaking(ThirdCut, 2), TArray<FName>());
+	Equipment->RefreshAttributes(System);
+	const TArray<FCataclysmPoolAction> Granting = ChainActions();
+	if (!TestEqual(TEXT("Chain Execution's row is handed over as one action"), Granting.Num(), 1))
+	{
+		return false;
+	}
+	const FName StackKey = Granting[0].StackKey;
+	TestEqual(TEXT("its key names the critical strike multiplier"), StackKey,
+			  FName(TEXT("Passive_Shadow_capstone_100_Option2:crit_multiplier")));
+	TestEqual(TEXT("on a kill"), Granting[0].Event, FName(TEXT("kill")));
+	TestEqual(TEXT("with a 4 second window"), Granting[0].StackSeconds, 4.0f, 0.001f);
+	TestEqual(TEXT("no cap"), Granting[0].StackCap, 0);
+	TestTrue(TEXT("and its stacks lapse alone"), Granting[0].bOwnStacksLapseAlone);
+	TestFalse(TEXT("and it is no longer the next-hit charge"), Granting[0].bNextHitCritical);
+
+	TestEqual(TEXT("before a kill, no stack"), System->OwnStacksHeld(StackKey), 0);
+	if (!TestTrue(TEXT("set-up: a kill"), KillOne()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("a kill grants one stack"), System->OwnStacksHeld(StackKey), 1);
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	KillOne();
+	CataclysmTestWorld::RunClock(World, 1.0f);
+	KillOne();
+	TestEqual(TEXT("three kills a second apart hold three stacks"), System->OwnStacksHeld(StackKey), 3);
+	CataclysmTestWorld::RunClock(World, 2.5f);
+	TestEqual(TEXT("4.5 seconds after the first kill, the first stack has lapsed alone and two stand"),
+			  System->OwnStacksHeld(StackKey), 2);
+	CataclysmTestWorld::RunClock(World, 2.0f);
+	TestEqual(TEXT("and 4.5 seconds after the third kill, all three have lapsed"), System->OwnStacksHeld(StackKey), 0);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathTreesQuickeningTest,
+	"Cataclysm.DeathTrees.QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * THE SHADOW TREE'S SLICE S4 (2026-12-20): Quickening, the First Cut's option 3, "+100% increased damage over time
+ * frequency." Its row in `DT_PassiveEffects` as the generator wrote it, unscoped (J3 (a)), through the player's real
+ * allocation and `UCataclysmSkillEffects::DamageOverTimeNumbers`. Against the same capstone with Opening Strike chosen,
+ * THE CONTROL: the gap between ticks is half, each tick deals the same, the duration is the same, and so the total is
+ * twice (J2 (a)). Asked with no tags, which asks only unscoped rows, and with Poison's tag, so it reaches an ailment's
+ * own question too.
+ */
+bool FCataclysmDeathTreesQuickeningTest::RunTest(const FString&)
+{
+	using namespace CataclysmDeathTreesTest;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmPlayerCharacter* Character = nullptr;
+	ACataclysmPlayerState* State = nullptr;
+	UCataclysmEquipmentComponent* Equipment = nullptr;
+	UCataclysmAbilitySystemComponent* System = nullptr;
+	if (!BuildShadowCharacter(*this, World, Character, State, Equipment, System))
+	{
+		return false;
+	}
+
+	const TCHAR* const FirstCut = TEXT("Shadow_capstone_25");
+	FGameplayTagContainer Poison;
+	Poison.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison"))));
+	const FGameplayTagContainer Unscoped;
+	const auto Numbers = [System](const FGameplayTagContainer& Tags)
+	{
+		return UCataclysmSkillEffects::DamageOverTimeNumbers(System, /*DamagePerTick=*/20.0f,
+															 /*DurationSeconds=*/4.0f, Tags);
+	};
+
+	State->SetPassiveAllocation(ShadowCapstoneTaking(FirstCut, 1), TArray<FName>());
+	Equipment->RefreshAttributes(System);
+	const FCataclysmDamageOverTimeNumbers Control = Numbers(Unscoped);
+	const FCataclysmDamageOverTimeNumbers ControlPoison = Numbers(Poison);
+	if (!TestTrue(TEXT("set-up: with Opening Strike chosen the effect ticks"), Control.SecondsPerTick > 0.0f)
+		|| !TestTrue(TEXT("set-up: and deals something"), Control.TotalDamage > 0.0f))
+	{
+		return false;
+	}
+
+	State->SetPassiveAllocation(ShadowCapstoneTaking(FirstCut, 3), TArray<FName>());
+	Equipment->RefreshAttributes(System);
+	const FCataclysmDamageOverTimeNumbers Quick = Numbers(Unscoped);
+	TestEqual(TEXT("Quickening halves the gap between ticks"), Quick.SecondsPerTick, Control.SecondsPerTick / 2.0f,
+			  0.0001f);
+	TestEqual(TEXT("and leaves what one tick deals alone"), Quick.DamagePerTick, Control.DamagePerTick, 0.001f);
+	TestEqual(TEXT("and the duration alone"), Quick.DurationSeconds, Control.DurationSeconds, 0.001f);
+	TestEqual(TEXT("so the total is twice"), Quick.TotalDamage, Control.TotalDamage * 2.0f, 0.01f);
+	const FCataclysmDamageOverTimeNumbers QuickPoison = Numbers(Poison);
+	TestEqual(TEXT("and a Poison's total is twice too"), QuickPoison.TotalDamage, ControlPoison.TotalDamage * 2.0f,
+			  0.01f);
 	return true;
 }
 
