@@ -10,7 +10,7 @@
 // For the map from a stat name to the attribute it drives. Issue #954.
 #include "Character/CataclysmPlayerClassStats.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
-// For the stat Cast from Ward's row carries. Issue #1515.
+// For the stat Cast from Ward's row carried until 2026-12-20, and the gameplay ability's own names.
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 // For the swing time Thirst for Pain shortens. Issue #962.
 #include "AbilitySystem/CataclysmBasicAttack.h"
@@ -23001,17 +23001,109 @@ bool FCataclysmThreadbareRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsCastFromWardTest,
-	"Cataclysm.DemonicRows.CastFromWardReachesARealRitualistFromItsRow",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsForTheHordeTest,
+	"Cataclysm.DemonicRows.ForTheHordeTakesARealRitualistsShieldAndGivesHalfItAsMaximumFervour",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ritualist_capstone_50` option 3, Cast from Ward: "A skill may be paid for
- *  with Energy Shield when your mana is not enough." A flag of 1. */
-bool FCataclysmDemonicRowsCastFromWardTest::RunTest(const FString&)
+/**
+ * `Ritualist_capstone_50` option 3, For the Horde, which replaced Cast from Ward in the owner's Ritualist tree edit of
+ * 2026-12-20: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum Energy Shield you
+ * would otherwise have."
+ *
+ * TWO ROWS: `max_energy_shield` removed, and `class_resource` flat 0.5 scaled by `energy_shield_before_removal` with a
+ * step of 1, so half a point of Fervour a point of the shield the line would hold without its removal row.
+ *
+ * ON A REAL RITUALIST FILLED TO THE CAPSTONE'S 50 POINTS. With the points spent and no option chosen, the shield is
+ * there and is the control. Choosing the option takes the maximum and the held shield to nothing and raises the
+ * maximum Fervour by half the shield's attribute, the line's unconditional, unscaled figure, which is what the reading
+ * evaluates. Giving the option back would need a respec, which this does not test.
+ */
+bool FCataclysmDemonicRowsForTheHordeTest::RunTest(const FString&)
 {
-	return CataclysmDemonicRowsTest::WearsTheRows(
-		*this, TEXT("Ritualist"), FName(TEXT("Ritualist_capstone_50")), 3,
-		{{UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat, 1.0f}});
+	using namespace CataclysmDemonicRowsTest;
+
+	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
+	if (!TestTrue(TEXT("the class console variable exists"), AsRitualist.IsUsable()))
+	{
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
+	ACataclysmPlayerState* State = Character ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
+	UCataclysmAbilitySystemComponent* AbilitySystem = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
+	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
+	if (!State || !Equipment || !AbilitySystem || !TestNotNull(TEXT("the effect table loads"), EffectTable)
+		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
+	{
+		AddError(TEXT("A possessed Ritualist with both passive tables was not built. If a table is missing, run  "
+					  "python tools/run_editor_python.py tools/generate_datatable_assets.py"));
+		return false;
+	}
+
+	const FName Node(TEXT("Ritualist_capstone_50"));
+	const TArray<const FCataclysmPassiveEffectRow*> Rows = CataclysmDamagedByYouRowTest::RowsOf(EffectTable, Node, 3);
+	if (!TestEqual(TEXT("For the Horde carries two rows"), Rows.Num(), 2))
+	{
+		return false;
+	}
+	const FCataclysmPassiveEffectRow* const* Removal = Rows.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Row) { return Row->Stat == TEXT("max_energy_shield"); });
+	const FCataclysmPassiveEffectRow* const* Gain = Rows.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Row) { return Row->Stat == TEXT("class_resource"); });
+	if (!TestNotNull(TEXT("a row removes the maximum energy shield"), Removal)
+		|| !TestNotNull(TEXT("a row grants maximum Fervour"), Gain))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the shield's row is a removal"), (*Removal)->ValueKind, FString(TEXT("removed")));
+	TestEqual(TEXT("the Fervour row is flat"), (*Gain)->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of a half"), (*Gain)->ValuePerPoint, 0.5f, 0.0001f);
+	TestEqual(TEXT("for each point of the shield before its removal"), (*Gain)->Scale,
+			  FString(TEXT("energy_shield_before_removal")));
+
+	FCataclysmPassiveAllocation Allocation;
+	int32 Filled = 0;
+	const int32 Threshold = FillClassTreeToOpen(NodeTable, TEXT("Ritualist"), Node, Allocation, Filled);
+	if (!TestEqual(TEXT("the tree holds the points the capstone opens at"), Filled, Threshold))
+	{
+		return false;
+	}
+	Allocation.Add(Node, 1);
+	State->SetPassiveAllocation(Allocation, TArray<FName>());
+	Equipment->RefreshAttributes(AbilitySystem);
+
+	const FGameplayAttribute ShieldMaximum = UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute();
+	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+	AbilitySystem->SetNumericAttributeBase(Shield, AbilitySystem->MaximumEnergyShield());
+	const float ShieldAttribute = AbilitySystem->GetNumericAttribute(ShieldMaximum);
+	const float FervourBefore = AbilitySystem->MaximumClassResource();
+	if (!TestTrue(FString::Printf(TEXT("the control: with no option chosen the Ritualist has a shield (%.1f)"),
+								  ShieldAttribute),
+				  ShieldAttribute > 0.0f && AbilitySystem->GetNumericAttribute(Shield) > 0.0f))
+	{
+		return false;
+	}
+
+	FString Refusal;
+	if (!TestTrue(TEXT("the option can be chosen"), State->ChoosePassiveOption(Node, 3, Refusal)))
+	{
+		AddError(Refusal);
+		return false;
+	}
+	Equipment->RefreshAttributes(AbilitySystem);
+
+	TestEqual(TEXT("with For the Horde the maximum energy shield is nothing"), AbilitySystem->MaximumEnergyShield(),
+			  0.0f, 0.001f);
+	TestEqual(TEXT("and the shield held is nothing, not only its ceiling"), AbilitySystem->GetNumericAttribute(Shield),
+			  0.0f, 0.001f);
+	TestEqual(TEXT("and the maximum Fervour rose by half the shield it would otherwise have"),
+			  AbilitySystem->MaximumClassResource() - FervourBefore, 0.5f * FMath::FloorToFloat(ShieldAttribute), 0.01f);
+	return true;
 }
 
 // ---------------------------------------------------------------------------

@@ -17954,34 +17954,12 @@ bool FCataclysmAurasHeldCountTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Cast from Ward, the Ritualist's 50 point option 3. Issue #1515.
+// The pools a cost is paid from. Cast from Ward's tests stood here until the owner's Ritualist tree edit of
+// 2026-12-20 removed it; the shield that protects mana (D1-5) keeps their pools.
 // ---------------------------------------------------------------------------
 
-namespace CataclysmCastFromWardTest
+namespace CataclysmCostPoolsTest
 {
-	/** Give the caster Cast from Ward's flag, and optionally Sacrificial Ward's. */
-	void HoldCastFromWard(CataclysmSkillTest::FScopedFighter& Caster, bool bAndTheWard)
-	{
-		TMap<FName, FCataclysmStatInputs> Stats;
-		const auto Flat = [&Stats](const TCHAR* Name, float Value)
-		{
-			FCataclysmStatModifier Modifier;
-			Modifier.Bucket = ECataclysmStatBucket::Flat;
-			Modifier.Source = ECataclysmModifierSource::PassiveKeystone;
-			Modifier.Value = Value;
-			FCataclysmStatInputs& Line = Stats.FindOrAdd(FName(Name));
-			Line.Base = 0.0f;
-			Line.Modifiers = {Modifier};
-		};
-		Flat(UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat, 1.0f);
-		if (bAndTheWard)
-		{
-			Flat(UCataclysmAbilitySystemComponent::ShieldBreakDestroysMinionEverySecondsStat,
-				 3.0f);
-		}
-		Caster.AbilitySystem->SetStatInputs(MoveTemp(Stats));
-	}
-
 	void SetPools(CataclysmSkillTest::FScopedFighter& Caster, float Mana, float Shield)
 	{
 		Caster.AbilitySystem->SetNumericAttributeBase(
@@ -17999,48 +17977,6 @@ namespace CataclysmCastFromWardTest
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardPaysTest,
-	"Cataclysm.Skills.CastFromWardPaysACostTheManaCannotCoverFromTheShield",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * "A skill may be paid for with Energy Shield when your mana is not enough."
- * One point of mana short of the Heavy slot's cost, with a shield of 500: the
- * strike activates, the shield pays the whole cost, and the mana is untouched.
- */
-bool FCataclysmSkillCastFromWardPaysTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
-
-	UWorld* World = MakeWorld();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FScopedFighter Caster(World, FVector::ZeroVector);
-	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
-	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
-		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
-	if (!Strike)
-	{
-		AddError(TEXT("Could not grant the strike."));
-		return false;
-	}
-	const float Cost = Strike->GetManaCost();
-	if (!TestTrue(FString::Printf(TEXT("The Heavy slot costs more than one (%.1f)"), Cost),
-				  Cost > 1.0f))
-	{
-		return false;
-	}
-
-	HoldCastFromWard(Caster, /*bAndTheWard=*/false);
-	SetPools(Caster, Cost - 1.0f, 500.0f);
-
-	TestTrue(TEXT("the strike activates one point of mana short"), Activate(Caster, Strike));
-	TestEqual(TEXT("the shield paid the whole cost"), ShieldOf(Caster), 500.0f - Cost, 0.01f);
-	TestEqual(TEXT("and the mana was left alone"), Caster.Mana(), Cost - 1.0f, 0.01f);
-	return true;
-}
-
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldPaysManaCostFirstTest,
 	"Cataclysm.HealingShieldDrawbacks.AShieldThatProtectsManaPaysASkillCostFirst",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -18048,7 +17984,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldPaysManaCostFirstTest,
 /**
  * "Your energy shield protects your mana instead of your health" (D1-5, the new-code drawbacks' slice 4,
  * 2026-12-18). H1, ruled by the coordinating session: the shield pays what it holds and mana the rest, and the cast
- * is allowed when the two together cover the cost. Here, beside Cast from Ward, because a real skill is cast.
+ * is allowed when the two together cover the cost. Here because a real skill is cast.
  *
  * Four casters, each casting the Heavy strike once, with the cost C read off the skill:
  *  - with the row, mana C and shield C/2: the shield goes to nought and mana to C/2;
@@ -18059,7 +17995,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShieldPaysManaCostFirstTest,
 bool FCataclysmShieldPaysManaCostFirstTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
+	using namespace CataclysmCostPoolsTest;
 
 	UWorld* World = MakeWorld();
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
@@ -18124,185 +18060,6 @@ bool FCataclysmShieldPaysManaCostFirstTest::RunTest(const FString&)
 		TestEqual(FString::Printf(TEXT("%s: shield after"), Case.Name), ShieldOf(Caster),
 				  Cost * Case.ShieldAfterShare, 0.01f);
 	}
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardOnlyWhenShortTest,
-	"Cataclysm.Skills.CastFromWardTakesNothingFromTheShieldWhileManaIsEnough",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The shield pays only "when your mana is not enough". With mana to spare the
- * mana pays and the shield is untouched; and without the option, a caster one
- * point short is refused and its shield is untouched.
- */
-bool FCataclysmSkillCastFromWardOnlyWhenShortTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
-
-	UWorld* World = MakeWorld();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FScopedFighter Held(World, FVector::ZeroVector);
-	FScopedFighter Plain(World, FVector(0, 50 * M, 0));
-	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
-	UCataclysmStrikeSkill* HeldStrike = GrantSkill<UCataclysmStrikeSkill>(
-		Held, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
-	UCataclysmStrikeSkill* PlainStrike = GrantSkill<UCataclysmStrikeSkill>(
-		Plain, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
-	if (!HeldStrike || !PlainStrike)
-	{
-		AddError(TEXT("Could not grant the strikes."));
-		return false;
-	}
-	const float Cost = HeldStrike->GetManaCost();
-	if (!TestTrue(FString::Printf(TEXT("The Heavy slot costs more than one (%.1f)"), Cost),
-				  Cost > 1.0f))
-	{
-		return false;
-	}
-
-	HoldCastFromWard(Held, /*bAndTheWard=*/false);
-	SetPools(Held, 1000.0f, 500.0f);
-	SetPools(Plain, Cost - 1.0f, 500.0f);
-
-	TestTrue(TEXT("with mana to spare the strike activates"), Activate(Held, HeldStrike));
-	TestEqual(TEXT("and the mana pays"), Held.Mana(), 1000.0f - Cost, 0.01f);
-	TestEqual(TEXT("and the shield is untouched"), ShieldOf(Held), 500.0f, 0.01f);
-
-	TestFalse(TEXT("without the option, one point short is refused"),
-			  Activate(Plain, PlainStrike));
-	TestEqual(TEXT("and its shield is untouched"), ShieldOf(Plain), 500.0f, 0.01f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardNotABreakTest,
-	"Cataclysm.Skills.CastFromWardEmptyingTheShieldIsNotABreak",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Ruled 2026-09-24 under the owner's delegation: a cost that empties the shield
- * is not "breaking" it. A caster holding Cast from Ward and Sacrificial Ward,
- * with no mana, a shield of exactly the cost and an imp, casts: the shield is
- * emptied, the imp lives, and the ward's clock was never started.
- */
-bool FCataclysmSkillCastFromWardNotABreakTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
-
-	// A WORLD THAT HAS BEGUN PLAY, because this test spawns a minion: a minion
-	// registers its attribute sets in `BeginPlay`, and without it the spawn
-	// writes maximum health to an ability system that has no vital set.
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FScopedFighter Caster(World, FVector::ZeroVector);
-	FScopedFighter Enemy(World, FVector(2 * M, 0, 0));
-	UCataclysmStrikeSkill* Strike = GrantSkill<UCataclysmStrikeSkill>(
-		Caster, ECataclysmAbilitySlot::Heavy, TEXT("Radius=4; Angle=360"));
-	if (!Strike)
-	{
-		AddError(TEXT("Could not grant the strike."));
-		return false;
-	}
-	const float Cost = Strike->GetManaCost();
-	ACataclysmMinion* Imp = ACataclysmMinion::Spawn(
-		Caster.Actor, FVector(0, 3 * M, 0), /*Lifetime=*/60.0f, /*bBurns=*/false,
-		TEXT("Imp"));
-	if (!TestNotNull(TEXT("an imp"), Imp))
-	{
-		return false;
-	}
-	ON_SCOPE_EXIT { if (IsValid(Imp)) { Imp->Destroy(); } };
-
-	HoldCastFromWard(Caster, /*bAndTheWard=*/true);
-	SetPools(Caster, 0.0f, Cost);
-
-	TestTrue(TEXT("with no mana the strike activates, paid from the shield"),
-			 Activate(Caster, Strike));
-	TestEqual(TEXT("the cost emptied the shield"), ShieldOf(Caster), 0.0f, 0.01f);
-	TestTrue(TEXT("the imp lives"),
-			 IsValid(Imp) && !UCataclysmSkillEffects::IsDead(Imp));
-	TestTrue(TEXT("and Sacrificial Ward's clock was never started"),
-			 Caster.AbilitySystem->ShieldWardAllowedAt() < 0.0f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardSkillBarTest,
-	"Cataclysm.Skills.CastFromWardTheSkillBarShowsACostTheShieldCoversAsAffordable",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * The skill bar asks the question the cast asks. With 10 mana, a shield of 500
- * and a cost of 40, a caster holding Cast from Ward is shown the skill as
- * affordable, and one without it is not. Ruled 2026-09-24: every payer routes
- * through `UCataclysmGameplayAbility::PoolPaying`, so the bar never shows as
- * unaffordable a skill the cast would pay for.
- */
-bool FCataclysmSkillCastFromWardSkillBarTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
-
-	UWorld* World = MakeWorld();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FScopedFighter Held(World, FVector::ZeroVector);
-	FScopedFighter Plain(World, FVector(0, 50 * M, 0));
-	HoldCastFromWard(Held, /*bAndTheWard=*/false);
-	SetPools(Held, 10.0f, 500.0f);
-	SetPools(Plain, 10.0f, 500.0f);
-
-	TestTrue(TEXT("holding the option, the bar shows a cost of 40 as affordable"),
-		UCataclysmSkillBar::CanAfford(Held.AbilitySystem,
-			UCataclysmGameplayAbility::CostPool(Held.AbilitySystem), 40.0f));
-	TestFalse(TEXT("and without it, it does not"),
-		UCataclysmSkillBar::CanAfford(Plain.AbilitySystem,
-			UCataclysmGameplayAbility::CostPool(Plain.AbilitySystem), 40.0f));
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSkillCastFromWardAuraTest,
-	"Cataclysm.Skills.CastFromWardAnAurasReservationTakesNothingFromTheShield",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Cast from Ward does not reach an aura's reservation, ruled 2026-11-27 with it: a reservation is a standing claim on
- * the maximum, not a payment that runs short. With 10 mana in hand and a shield of 500 the aura switches on -- its room
- * is measured against the maximum -- and neither switching on nor a pulse takes anything from the shield or the mana.
- * Until then this test was `CastFromWardAnAurasUpkeepIsPaidFromTheShieldWhenManaIsShort`, ruled 2026-09-24 for the drain.
- */
-bool FCataclysmSkillCastFromWardAuraTest::RunTest(const FString&)
-{
-	using namespace CataclysmSkillTest;
-	using namespace CataclysmCastFromWardTest;
-
-	UWorld* World = MakeWorld();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FScopedFighter Caster(World, FVector::ZeroVector);
-	UCataclysmAuraSkill* Aura = GrantSkill<UCataclysmAuraSkill>(
-		Caster, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1; Burn=1"),
-		TEXT("Conflagration"));
-	if (!Aura)
-	{
-		AddError(TEXT("Could not grant the aura."));
-		return false;
-	}
-	HoldCastFromWard(Caster, /*bAndTheWard=*/false);
-	SetPools(Caster, 10.0f, 500.0f);
-
-	TestTrue(TEXT("with 10 mana in hand it switches on: its room is against the maximum"), Activate(Caster, Aura));
-	TestEqual(TEXT("and holds 50 of the maximum"), Caster.AbilitySystem->ManaReserved(), 50.0f, 0.001f);
-	TestEqual(TEXT("taking nothing from the shield"), ShieldOf(Caster), 500.0f, 0.01f);
-	TestEqual(TEXT("or the mana"), Caster.Mana(), 10.0f, 0.01f);
-
-	Aura->Pulse();
-	TestTrue(TEXT("a pulse later it is still on"), Aura->IsHeld());
-	TestEqual(TEXT("and the pulse took nothing from the shield"), ShieldOf(Caster), 500.0f, 0.01f);
-	TestEqual(TEXT("or the mana"), Caster.Mana(), 10.0f, 0.01f);
 	return true;
 }
 
@@ -35967,7 +35724,7 @@ bool FCataclysmAbstinenceTakesAShareTest::RunTest(const FString&)
 // NOTHING MORE FOR A CAST THAT TOOK NO MANA FROM THE MANA POOL: a cost paid from health or from the energy shield, a
 // free cast, the basic attack, and an aura (an aura's upkeep until 2026-11-27, when auras began to reserve mana).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAbstinenceOnlyManaTakenTest,
-	"Cataclysm.Skills.UnderTheEdictOfAbstinenceACostPaidFromHealthOrShieldAFreeCastTheBasicAttackAndAnAuraPayNoHealth",
+	"Cataclysm.Skills.UnderTheEdictOfAbstinenceACostPaidFromHealthAFreeCastTheBasicAttackAndAnAuraPayNoHealth",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FCataclysmAbstinenceOnlyManaTakenTest::RunTest(const FString&)
@@ -35995,23 +35752,6 @@ bool FCataclysmAbstinenceOnlyManaTakenTest::RunTest(const FString&)
 	TestEqual(TEXT("and takes no mana"), FromHealth.Mana(), 1000.0f, 0.01f);
 	TestEqual(TEXT("and its cost from health, and nothing beside it"), FromHealth.Health(), 100000.0f - Cost, 0.01f);
 	TestEqual(TEXT("and owes nothing"), FromHealthStep->ManaAlsoTakenAsHealthThisCast(), 0.0f, 0.001f);
-
-	// A COST PAID FROM THE ENERGY SHIELD, with no mana to pay it: Cast from Ward.
-	FScopedFighter FromShield(World, FVector(30 * M, 0, 0));
-	UnderAbstinence(FromShield, true, 1.0f, {{FName(UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat), 1.0f}});
-	FromShield.Set(Vital::GetManaAttribute(), 0.0f);
-	FromShield.Set(Vital::GetMaxEnergyShieldAttribute(), 1000.0f);
-	FromShield.Set(Vital::GetEnergyShieldAttribute(), 1000.0f);
-	UCataclysmMovementSkill* FromShieldStep = GrantAbstinenceStep(FromShield);
-	if (!FromShieldStep)
-	{
-		AddError(TEXT("Could not grant the movement skill."));
-		return false;
-	}
-	TestTrue(TEXT("a cast paid from the shield goes off"), Activate(FromShield, FromShieldStep));
-	TestEqual(TEXT("and takes its cost from the shield"), FromShield.Get(Vital::GetEnergyShieldAttribute()),
-			  1000.0f - Cost, 0.01f);
-	TestEqual(TEXT("and no health"), FromShield.Health(), 100000.0f, 0.01f);
 
 	// A FREE CAST: the character's own reduction removed the cost.
 	FScopedFighter Free(World, FVector(60 * M, 0, 0));

@@ -889,7 +889,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
-AUTHORED_ROWS = 1194
+#: AND TO 1195 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
+#: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
+#: and The Maddening Swarm's one row replaces The Swarm's.
+AUTHORED_ROWS = 1195
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -2945,6 +2948,9 @@ SCALE_WORDS = {
     "class_resource_spent_recently": (("fervour spent in the last",), "for every {value:g} fervour", None),
     "evasion": (("of your evasion chance",), "for every {value:g}% of your evasion", None),
     "evasion_before_removal": (("you would have had",), "for every {value:g}% of evasion", None),
+    # AND FOR THE HORDE'S "half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit of
+    # 2026-12-20), a step of one, the half being the row's value.
+    "energy_shield_before_removal": (("energy shield you would otherwise have",), None, None),
     "trap_kinds_active": (("unique trap type",), None, None),
     "player_seconds_stationary": (("second you have stood still",), None, None),
     # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, Overcharge's "per Fervour reserved" and Overclock's "for each
@@ -3746,6 +3752,10 @@ VALUE_IN_WORDS = {
     # Strike's 4-point "triggers for all active gadgets"; Power Surge's charge; Precision Placement's one trap; and The
     # Last Surprise's blow.
     ("Saboteur_basic_gadget_mid_005", "evasion"): ("your evasion chance is permanently set to 0%", 1.0),
+    # AND FOR THE HORDE'S "You have no energy shield" (removed, 1), the owner's Ritualist tree edit of 2026-12-20.
+    ("Ritualist_capstone_50", "max_energy_shield"): ("you have no energy shield", 1.0),
+    # And its "equal to half the maximum Energy Shield", half a point of Fervour a point of that shield.
+    ("Ritualist_capstone_50", "class_resource"): ("equal to half the maximum energy shield", 0.5),
     ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
     ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
         ("this effect triggers for all active gadgets simultaneously", 1.0),
@@ -4326,12 +4336,6 @@ VALUE_IN_WORDS = {
     # has no digit for it.
     ("Ravager_keystone_b_kA", "armor_penetration"):
         ("ignore enemy armor entirely", 100.0),
-
-    # AND CAST FROM WARD, A FLAG OF 1. Issue #1515. The Ritualist's 50-point
-    # capstone's third option reads "A skill may be paid for with Energy Shield
-    # when your mana is not enough", and the sentence has no digit.
-    ("Ritualist_capstone_50", "skill_cost_paid_from_energy_shield"):
-        ("may be paid for with energy shield", 1.0),
 
     # AND FOUR MORE DEMONIC FLAGS OF 1, 2026-09-25. Issue #1515. None of the
     # four sentences states its option as a number. Chorus's does hold one --

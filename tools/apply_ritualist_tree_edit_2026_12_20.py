@@ -51,11 +51,19 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      'if your Fervour has room for it."',
      '"name": "The Maddening Swarm",\n'
      '        "description": "Your minions have a 30% chance to inflict Madness on hit."'),
+    # CAST FROM WARD BECOMES FOR THE HORDE, in the sentence the coordinating session ruled on 2026-12-20 from the owner's
+    # "Instead you gain maximum Fervour equal to half of your maximum energy shield".
+    ('"name": "Cast from Ward",\n'
+     '            "description": "A skill may be paid for with Energy Shield when your mana is not enough."',
+     '"name": "For the Horde",\n'
+     '            "description": "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum '
+     'Energy Shield you would otherwise have."'),
 )
 
 #: The `Node Name` each node's rows carried before the edit, for putting the workbook back.
 LABELS_BEFORE: dict[tuple[str, int], str] = {
     (rows.T + "keystone_b_kA", 0): "The Swarm",
+    (rows.T + "capstone_50", 3): "Cast from Ward",
 }
 
 
@@ -76,10 +84,14 @@ def apply(folder: pathlib.Path = DOCS, check_only: bool = False) -> bool:
     """Write the edit into the tree file in `folder`; return whether anything was (or would be) written."""
     path = folder / TREE
     text = path.read_bytes().decode("utf-8")
-    if all(text.count(after.replace("\n", "\r\n" if "\r\n" in text else "\n")) == 1 for _, after in SENTENCES):
+    newline = "\r\n" if "\r\n" in text else "\n"
+    # A SENTENCE ALREADY WRITTEN IS LEFT ALONE, so the edit can be applied a node at a time; every other must be found
+    # exactly once as it was.
+    pending = tuple(pair for pair in SENTENCES if text.count(pair[1].replace("\n", newline)) != 1)
+    if not pending:
         return False
     if not check_only:
-        path.write_bytes(_swap(text, SENTENCES, backwards=False, where=str(path)).encode("utf-8"))
+        path.write_bytes(_swap(text, pending, backwards=False, where=str(path)).encode("utf-8"))
     return True
 
 

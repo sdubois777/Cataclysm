@@ -38,6 +38,11 @@ T = "Ritualist_"
 #: affixes already grant (issue #3098, Part 6).
 MADDENING_SWARM_CHANCE = 30
 
+#: For the Horde's "maximum Fervour equal to half the maximum Energy Shield you would otherwise have": half a point of
+#: Fervour for each point of the shield before its removal, so a step of one, which the node text check holds a
+#: sentence with no step number in it to.
+FOR_THE_HORDE_FERVOUR_PER_SHIELD = 0.5
+
 #: One change a node (option 0) or capstone option, before and after, as `base.Change` holds it.
 CHANGES: tuple[base.Change, ...] = (
     # THE SWARM BECOMES THE MADDENING SWARM. Its flag summoned a minion where a kill fell.
@@ -45,6 +50,14 @@ CHANGES: tuple[base.Change, ...] = (
               (R("kill_summons_minion_where_it_fell", "flat", 1),),
               (R("minion_madness_chance", "flat", MADDENING_SWARM_CHANCE),),
               label="The Maddening Swarm"),
+    # CAST FROM WARD BECOMES FOR THE HORDE, the Second Pact's third option. Cast from Ward's flag paid a skill cost the
+    # mana could not cover from the energy shield.
+    base.option(T + "capstone_50", 3,
+                (R("skill_cost_paid_from_energy_shield", "flat", 1, option=3),),
+                (R("max_energy_shield", "removed", 1, option=3),
+                 R("class_resource", "flat", FOR_THE_HORDE_FERVOUR_PER_SHIELD, scale="energy_shield_before_removal",
+                   step=1, option=3)),
+                label="For the Horde"),
 )
 
 

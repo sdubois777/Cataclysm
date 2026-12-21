@@ -3381,6 +3381,16 @@ enum class ECataclysmStatScale : uint8
 	PerPercentOfEvasionBeforeRemoval
 		UMETA(DisplayName = "Per Percent Of Evasion Before Removal"),
 
+	/**
+	 * `Value` per `ScaleStep` points of MAXIMUM ENERGY SHIELD AS IT WOULD HAVE BEEN WITHOUT A ROW THAT REMOVES IT (For
+	 * the Horde's "maximum Fervour equal to half the maximum Energy Shield you would otherwise have", the owner's
+	 * Ritualist tree edit of 2026-12-20), from `EnergyShieldBeforeRemoval`: the `max_energy_shield` line evaluated with
+	 * an empty state and its removal rows left out, as `PerPercentOfEvasionBeforeRemoval` reads evasion. Filled only for
+	 * a component some row of which asks.
+	 */
+	PerPointOfEnergyShieldBeforeRemoval
+		UMETA(DisplayName = "Per Point Of Energy Shield Before Removal"),
+
 	/** `Value` per DISTINCT KIND OF TRAP the character has standing, a slot each (Hair Wire Expertise), from `TrapKindsActive`. */
 	PerTrapKindActive
 		UMETA(DisplayName = "Per Trap Kind Active"),
@@ -4392,6 +4402,9 @@ struct CATACLYSM_API FCataclysmStatConditions
 
 	/** Evasion as it would have been without its removal rows, or -1 unread. Calculated Risk (window 2). */
 	float EvasionBeforeRemoval = -1.0f;
+
+	/** Maximum energy shield as it would have been without its removal rows, or -1 unread. For the Horde (2026-12-20). */
+	float EnergyShieldBeforeRemoval = -1.0f;
 
 	/** How many distinct kinds of trap stand, a slot each, or -1 unread. Hair Wire Expertise (window 2). */
 	int32 TrapKindsActive = -1;

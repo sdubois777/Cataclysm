@@ -345,14 +345,15 @@ Ritualist_capstone_100#4,Ritualist_capstone_100,minion_death_blast_radius_metres
 Ravager_capstone_200#1,Ravager_capstone_200,lethal_hit_survived_every_seconds,flat,20.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_200#2,Ravager_capstone_200,damage_immunity_after_lethal_hit_seconds,flat,2.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ritualist_keystone_c_kC#1,Ritualist_keystone_c_kC,shield_break_destroys_minion_every_seconds,flat,3.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Ritualist_capstone_50#2,Ritualist_capstone_50,skill_cost_paid_from_energy_shield,flat,1.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Ritualist_capstone_50#2,Ritualist_capstone_50,max_energy_shield,removed,1.0,,,0.0,,0.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Ritualist_capstone_50#3,Ritualist_capstone_50,class_resource,flat,0.5,,,0.0,energy_shield_before_removal,1.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_keystone_c_kB#1,Ravager_keystone_c_kB,applied_cripple_and_weaken_held_within_metres,flat,4.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_50#2,Ravager_capstone_50,third_melee_hit_armour_removed_percent,flat,20.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_50#3,Ravager_capstone_50,third_melee_hit_armour_removed_seconds,flat,6.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_100#2,Ravager_capstone_100,enemies_near_slowed_within_metres,flat,4.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_100#3,Ravager_capstone_100,enemies_near_slowed_percent,flat,15.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_50#4,Ravager_capstone_50,mitigated_damage_added_to_next_melee_cap_percent,flat,100.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Ritualist_capstone_50#3,Ritualist_capstone_50,minion_energy_shield_percent_of_yours,flat,20.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Ritualist_capstone_50#4,Ritualist_capstone_50,minion_energy_shield_percent_of_yours,flat,20.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_200#3,Ravager_capstone_200,enemies_cannot_move_away_within_metres,flat,8.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_200#4,Ravager_capstone_200,attack_damage,more,2.0,,,0.0,enemies_in_reach,1.0,1,8.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Ravager_capstone_200#5,Ravager_capstone_200,spell_damage,more,2.0,,,0.0,enemies_in_reach,1.0,1,8.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0

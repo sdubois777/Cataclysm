@@ -320,10 +320,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// would break the energy shield: above zero means the keystone is held.
 		// Issue #1515.
 		TEXT("shield_break_destroys_minion_every_seconds"),
-		// Cast from Ward's flag, read by UCataclysmGameplayAbility::PoolPaying:
-		// above zero, a skill cost the mana cannot cover is paid from the energy
-		// shield. Issue #1515.
-		TEXT("skill_cost_paid_from_energy_shield"),
 		// The flag that moves a skill's cost onto health and leaves the mana
 		// pool alone, read by UCataclysmGameplayAbility::CostPool. Issue #2228.
 		TEXT("skill_cost_paid_from_health"),
@@ -3678,6 +3674,17 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 										FGameplayTagContainer()))
 		{
 			AbilitySystem->SetNumericAttributeBase(Mana, 0.0f);
+		}
+
+		// AND THE ENERGY SHIELD, FOR THE SAME REASON: "You have no energy shield" (For the Horde, the owner's
+		// Ritualist tree edit of 2026-12-20) says the pool is gone, which a lowered ceiling alone would not do.
+		const FGameplayAttribute Shield =
+			UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+		if (AbilitySystem->HasAttributeSetForAttribute(Shield)
+			&& Cataclysm->IsStatRemoved(FName(TEXT("max_energy_shield")),
+										FGameplayTagContainer()))
+		{
+			AbilitySystem->SetNumericAttributeBase(Shield, 0.0f);
 		}
 	}
 

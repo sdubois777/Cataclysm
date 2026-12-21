@@ -8008,6 +8008,9 @@ protected:
 	bool bSomeRowAsksEvasionBeforeRemoval = false;
 	bool bSomeRowAsksTrapKindsActive = false;
 
+	/** The same for `energy_shield_before_removal` (For the Horde, the owner's Ritualist tree edit of 2026-12-20). */
+	bool bSomeRowAsksEnergyShieldBeforeRemoval = false;
+
 	/** When and how much of the class resource was spent, pruned past 5 seconds. Hot Deploy (window 2). */
 	TArray<TPair<float, float>> RecentFervourSpent;
 
