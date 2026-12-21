@@ -839,7 +839,7 @@ def test_passed_on_reads_the_hit_mark_and_takes_the_largest_radius_any_row_gives
     explosion. Read from the code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
     assert re.search(r"Acting->SetActingOnAKillByAHit\(!Notice\.bByDamageOverTime\);\s*"
-                     r"Acting->ActOnEvent\(FName\(TEXT\(\"kill\"\)\), Notice\.KillingSkillTags, SlainMaximum,\s*"
+                     r"Acting->ActOnEvent\(FName\(TEXT\(\"kill\"\)\), KillTags, SlainMaximum,\s*"
                      r"\s*true, Notice\.Victim\);\s*"
                      r"Acting->SetActingOnAKillByAHit\(false\);", player)
     assert "const float OverkillRadiusCm = Acting->TakePendingOverkillExplosionRadiusCm();" in player
@@ -900,18 +900,20 @@ def test_every_target_question_reaches_both_lists_in_with_target_state() -> None
     assert set(re.findall(r"bWants\w+", early_return.group(1))) == declared
 
 
-def test_a_critical_strike_pays_fervour_and_a_minions_does_not() -> None:
+def test_a_critical_strike_pays_fervour_and_a_followers_under_conduit_does_too() -> None:
     """The Death trees' slice C4d1 (2026-11-25), as ruled (Q2): the Shadow's
     starting node's "2 for each critical strike you land" and Telling Blows.
-    The hit handler pays a landed critical strike of the character's own, not
-    a minion's, before the `critical_strike` rows act; the payment asks the new
-    stat against the character struck and goes through `RaisePool`. Read from
-    the code with comments taken out."""
+    The hit handler pays a landed critical strike credited to the character,
+    before the `critical_strike` rows act; the payment asks the new stat
+    against the character struck and goes through `RaisePool`. A FOLLOWER'S
+    UNDER CONDUIT PAYS IT TOO since the owner's ruling of 2026-12-20, read with
+    the tags of what its blow physically is (`EventTags`); until then a
+    minion's was left out. Read from the code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"if \(Notice\.bCritical\)\s*\{\s*if \(!Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*\{\s*"
-                     r"UCataclysmFervour::GainOnCriticalStrike\(Acting, Notice\.Target,\s*"
-                     r"Notice\.SkillTags \? \*Notice\.SkillTags : FGameplayTagContainer\(\)\);\s*\}\s*"
-                     r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\)", player)
+    assert re.search(r"if \(Notice\.bCritical\)\s*\{\s*"
+                     r"UCataclysmFervour::GainOnCriticalStrike\(Acting, Notice\.Target, "
+                     r"EventTags \? \*EventTags : FGameplayTagContainer\(\)\);\s*"
+                     r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\), EventTags,", player)
     # ONE PAYMENT, since the bundle 3 merge (obligation 5): the War line's second reader of the same stat is not called
     # from the hit handler, and its own function hands on to this one.
     assert "FCataclysmWarFervour::GainOnCriticalStrike" not in player
@@ -1019,13 +1021,14 @@ def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_i
 
 def test_patient_blade_pays_a_kill_for_a_boss_tick_once_every_its_seconds() -> None:
     """The Death trees' slice C4d2 (2026-11-25), as ruled (Q6): Fervour only,
-    one clock per character. The hit handler pays a tick of the character's own
-    damage over time, not a minion's, before ticks are dropped; the payment asks
+    one clock per character. The hit handler pays a tick of damage over time
+    credited to the character, a follower's under Conduit included since the
+    owner's ruling of 2026-12-20, before ticks are dropped; the payment asks
     the stat against the creature ticked, refuses inside the seconds, notes the
     clock and pays one own kill's Fervour, and raises no kill. Read from the
     code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"if \(Notice\.bDamageOverTime && !Notice\.bEvaded && !Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*"
+    assert re.search(r"if \(Notice\.bDamageOverTime && !Notice\.bEvaded\)\s*"
                      r"\{\s*UCataclysmFervour::PayForABossTick\(GetAbilitySystemComponent\(\), Notice\.Target\);\s*\}\s*"
                      r"if \(Notice\.bDamageOverTime \|\| Notice\.bEvaded\)", player)
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
@@ -1039,7 +1042,9 @@ def test_patient_blade_pays_a_kill_for_a_boss_tick_once_every_its_seconds() -> N
 
 def test_death_by_inches_credits_every_nth_hit_on_a_boss_as_a_kill_without_a_death() -> None:
     """The Death trees' slice C4d2 (2026-11-25), as ruled (Q7). The hit handler
-    counts each landed hit of the character's own, after the hit's rows; the
+    counts each landed hit credited to the character, a follower's under
+    Conduit included since the owner's ruling of 2026-12-20, after the hit's
+    rows; the
     count is kept per creature; at every Nth a kill is credited without a
     death, in the kill handler's order, with `kill` raised against the Boss;
     and the shares that need a body are taken and dropped. Read from the code
@@ -1051,7 +1056,6 @@ def test_death_by_inches_credits_every_nth_hit_on_a_boss_as_a_kill_without_a_dea
     # kill rows do not read the hit's figure.
     assert re.search(r"Acting->ActOnEvent\(FName\(TEXT\(\"critical_strike\"\)\)[^;]*;[\s\S]*?\n\t\}\s*"
                      r"Acting->SetHitBeingAnnouncedLanded\(WasHitLanded\);\s*"
-                     r"if \(!Cast<ACataclysmMinion>\(Notice\.DealtBy\)\)\s*\{\s*"
                      r"UCataclysmFervour::CountAHitOnABoss\(Acting, Notice\.Target\);", player)
     engine = code_without_comments(SOURCE)
     assert "return ++BossHitsCounted.FindOrAdd(Boss);" in engine

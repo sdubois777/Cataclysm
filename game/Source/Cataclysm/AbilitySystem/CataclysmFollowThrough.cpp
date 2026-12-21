@@ -35,9 +35,14 @@ bool UCataclysmFollowThrough::IsOwnMeleeKill(const FCataclysmDeathNotice& Notice
 {
 	// A TICK IS NOT "A MELEE ATTACK", even one a melee skill's bleed finished:
 	// the kill notice keeps the killing blow's melee flag either way, so the
-	// tick is ruled out on its own flag.
+	// tick is ruled out on its own flag. AND A FOLLOWER'S KILL, credited here
+	// under Conduit, repeats nothing: it has no attack of this character's to
+	// repeat (ruled by the coordinating session on 2026-12-20). A thrall's swing
+	// carries the melee flag, so this is said rather than left to the skill
+	// lookup below finding no skill of the blow's name.
 	return Character && Notice.Killer == Character && Notice.bIsMelee
-		&& !Notice.bByDamageOverTime;
+		&& !Notice.bByDamageOverTime
+		&& !UCataclysmCombatEvents::IsACountedFollowersBlow(Notice.Killer, Notice.KillingCauser);
 }
 
 UCataclysmSkillTemplate* UCataclysmFollowThrough::SkillNamed(
