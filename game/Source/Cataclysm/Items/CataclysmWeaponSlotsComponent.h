@@ -263,29 +263,13 @@ public:
 	static FString SubTypeOf(const AActor* Actor);
 
 	/**
-	 * The Cataclysm damage type an actor's own hits carry, or empty when it has
-	 * no weapon slots at all. Issue #975.
-	 *
-	 * A STATIC FOR THE SAME REASON `SubTypeOf` ABOVE IS ONE: the attribute set
-	 * that resolves a hit needs to know whether the hit's type is the
-	 * character's own, and should not have to know how a character stores its
-	 * weapons.
-	 *
-	 * AN ENEMY ANSWERS EMPTY, because it has no weapon slots component. That is
-	 * right rather than a gap: an enemy's own type lives on the enemy and is
-	 * read by `UCataclysmSkillEffects::DamageTypeOf`, which answers empty for a
-	 * player. The two functions are opposite halves of the same question and
-	 * neither answers for the other's subject.
-	 *
-	 * THE FIRST CARRIED TYPE, SINCE ISSUE #837 LAYER 2, when a character carries several: the first in fill order, which
-	 * is the creation type whenever it is carried. A reader asking for the character's skills of its types asks
-	 * `DamageTypesOf`: ruled 2026-10-25 (Q8), "own type" means any carried type.
-	 */
-	static FString DamageTypeOf(const AActor* Actor);
-
-	/**
 	 * Every Cataclysm damage type an actor carries, in fill order, or none when it has no weapon slots. Issue #837
-	 * layer 2. An enemy answers none, as `DamageTypeOf` answers it empty and for the same reason.
+	 * layer 2. A STATIC so a reader need not know how a character stores its weapons.
+	 *
+	 * AN ENEMY ANSWERS NONE, because it has no weapon slots component. That is right rather than a gap: an enemy's
+	 * own type lives on the enemy and is read by `UCataclysmSkillEffects::DamageTypeOf`, which answers empty for a
+	 * player. The two functions answer the same question for different subjects. (A single-type reader beside this one,
+	 * `DamageTypeOf`, was removed on 2026-12-21: no game code called it.)
 	 */
 	static TArray<FString> DamageTypesOf(const AActor* Actor);
 

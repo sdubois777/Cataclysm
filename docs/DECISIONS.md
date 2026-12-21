@@ -18,7 +18,9 @@ Decisions made outside the Google Drive documents, newest first.
   - `seconds_after_foreign_damage` and THE WHOLE FOREIGN-DAMAGE TIMER: the stamp a hit of a type the character does
     not carry made (`NoteForeignDamageTaken`, its call in `CataclysmVitalAttributeSet.cpp`, the timestamp and its
     reader), the `foreign_damage` event, which no row acted on, and `UCataclysmWeaponSlotsComponent::CarriesDamageType`,
-    whose only caller it was. Cataclysmic Resonance was its only row, until the Demonic tree rework of 2026-11-24.
+    whose only caller it was. `UCataclysmWeaponSlotsComponent::DamageTypeOf`, the single-type reader, went too: no game
+    code called it, only a SkillPool test, and the coordinating session ruled on 2026-12-21 that a test-only caller
+    does not make code used. That test reads the first carried type off the slots instead. Cataclysmic Resonance was its only row, until the Demonic tree rework of 2026-11-24.
   - `while_bleeding` and the bleeding reading of the conditions. Thirst for Pain was its only row, until the same
     rework. `UCataclysmDebuffs::IsBleeding` stays: other code asks it.
   - `no_enemy_in_reach` and the flag saying the enemy distances were walked. Hunting Ground was its only row, until the

@@ -223,24 +223,6 @@ FString UCataclysmWeaponSlotsComponent::SubTypeOf(const AActor* Actor)
 	return FString();
 }
 
-FString UCataclysmWeaponSlotsComponent::DamageTypeOf(const AActor* Actor)
-{
-	if (!Actor)
-	{
-		return FString();
-	}
-
-	if (const UCataclysmWeaponSlotsComponent* Slots =
-			Actor->FindComponentByClass<UCataclysmWeaponSlotsComponent>())
-	{
-		return Slots->GetDamageType();
-	}
-
-	// No weapon slots at all, which is every enemy. See the header for why
-	// empty is the right answer rather than a gap. Issue #975.
-	return FString();
-}
-
 TArray<FString> UCataclysmWeaponSlotsComponent::DamageTypesOf(const AActor* Actor)
 {
 	const UCataclysmWeaponSlotsComponent* Slots =

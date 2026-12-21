@@ -1005,7 +1005,8 @@ def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
 def test_the_four_conditions_no_row_named_are_gone() -> None:
     """The "every point pays" batch's section C (2026-12-21) removed four conditions no effect row named, and what only
     they used: `seconds_after_foreign_damage` with the whole foreign-damage timer, `while_bleeding` with its reading,
-    `no_enemy_in_reach` with the walked-distances flag, and `kill_chain_within_seconds` with its reading. Neither the
+    `no_enemy_in_reach` with the walked-distances flag, and `kill_chain_within_seconds` with its reading; and the weapon
+    slots' single-type `DamageTypeOf`, which nothing in the game called after that. Neither the
     generator nor the engine names any of them, read with comments taken out. THE CONTROL: the neighbours they sat
     beside are still there, so a reader that found nothing would fail here rather than pass."""
     for name in ("seconds_after_foreign_damage", "while_bleeding", "no_enemy_in_reach", "kill_chain_within_seconds"):
@@ -1028,6 +1029,9 @@ def test_the_four_conditions_no_row_named_are_gone() -> None:
             assert name not in text, name
     assert "WithinSecondsOfBlock" in header and "WhileUnderDamageOverTime" in pipeline
     assert "KillChainSecondsHeld()" in engine and "DamageTypesOf" in slots
+    # AND THE SINGLE-TYPE READER OF THE WEAPON SLOTS, which no game code called once the foreign-damage stamp went.
+    assert "UCataclysmWeaponSlotsComponent::DamageTypeOf(" not in slots
+    assert "UCataclysmWeaponSlotsComponent::DamageTypesOf(" in slots
 
 
 def test_relentless_old_sizing_by_fervour_held_is_gone() -> None:
