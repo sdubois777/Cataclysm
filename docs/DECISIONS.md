@@ -7,8 +7,9 @@ Decisions made outside the Google Drive documents, newest first.
 **SAID FIRST.**
 - **NOT YET BUILT OR RUN IN UNREAL.** <TO FILL AFTER THE WINDOW: build line, DataTable regeneration, group counts, the
   whole run's line, the saves line, and the three guard proofs with their named failures.>
-- **The design workbook is not yet written.** <TO FILL: written by `tools/reapply_bulwark_tree_edit_workbook.py` on the
-  real workbook on <date>; the Passive Effects sheet then held N rows.>
+- **The design workbook was written on 2026-12-21, after the hit-taken change (#3482) merged**, by
+  `tools/reapply_bulwark_tree_edit_workbook.py` on the merged workbook. The Passive Effects sheet then held 1155 rows
+  (1151 before), and the regenerated tables matched the ones made earlier from a copy byte for byte.
 - **Nobody has played it.**
 
 **WHAT THE OWNER DECIDED.** 2026-12-21, on `.claude/windows/bulwark_proposal_2026-12-21.md` and
