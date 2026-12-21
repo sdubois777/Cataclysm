@@ -11,8 +11,15 @@ Decisions made outside the Google Drive documents, newest first.
   `test_reapply_every_point_pays_workbook.py::test_the_committed_workbook_holds_the_batch` fails, as it should.
 - **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
   steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
-- **Section C is not in this entry.** It removes the conditions kept for a future row. It waits for the Soul Collector
-  batch (#3477) to merge, which removes Soul Tide's row, the one row that uses `kill_chain_within_seconds`.
+- **Section C is not in this entry yet.** It removes the conditions kept for a future row. The Soul Collector batch
+  (#3477) has merged and removed Soul Tide's row, the last row that used `kill_chain_within_seconds`; its removal plan
+  is with the coordinating session.
+- **SECTION D: AN EMPTY EMPIRE NODE TABLE REFUNDS NOTHING ON LOAD.** `UCataclysmEmpireTree::ReturnPointsOfRetiredNodes`
+  guarded only a missing table. One that loaded with no rows would have read every node as retired and refunded a
+  player's whole empire allocation. It now returns nothing for an empty table too, as the passive tree's refund does
+  since the Shadow tree's C++ slices (2026-12-21). The coordinating session ruled it into this batch on 2026-12-21.
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` checks an empty table: nothing returned, the bank
+  unchanged, all 23 points kept.
 
 **WHAT THE OWNER DECIDED.** 2026-12-20, through the coordinating session: a passive node pays from its first point. No
 multi-point ladders: a "for every N points" sentence becomes one row a point, and a decimal is allowed. A threshold
