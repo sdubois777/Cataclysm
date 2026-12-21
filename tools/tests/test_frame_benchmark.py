@@ -1,0 +1,145 @@
+"""tools/frame_benchmark.py: what it reads out of the engine's CSV, and when it says a run is no good.
+
+NOTHING HERE STARTS THE GAME OR TOUCHES THE REAL LOCK. The game is a small
+Python script that writes the log a run would.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import frame_benchmark as bench
+import pytest
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
+
+HEADER = "EVENTS,FrameTime,GameThreadTime,GPUTime,CataclysmBenchmark/Measured,Exclusive/GameThread/Animation"
+
+
+def write(path: pathlib.Path, lines: list[str]) -> pathlib.Path:
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def capture(tmp_path: pathlib.Path) -> bench.Capture:
+    """Two warm-up frames, then a hundred measured ones of 1 to 100 ms, with a column first seen on the last."""
+    rows = [",500,400,9,0,1", "a event,300,200,9,0,1"]
+    rows += [f",{number},{number / 2},4,1,2" for number in range(1, 100)]
+    rows.append(",100,50,4,1,22,7")
+    end = [HEADER + ",Exclusive/GameThread/Physics", "[Platform],Windows,[HasHeaderRowAtEnd],1"]
+    return bench.read_capture(write(tmp_path / "a.csv", [HEADER, *rows, *end]))
+
+
+def test_the_warm_up_is_kept_out_of_the_measured_figures(capture: bench.Capture) -> None:
+    assert len(capture.part(True)) == 100
+    assert len(capture.part(False)) == 2
+    assert bench.headline(capture)["FrameTime"].worst == 100
+    assert bench.headline(capture, measured=False)["FrameTime"].worst == 500
+
+
+def test_the_percentiles_are_between_neighbours(capture: bench.Capture) -> None:
+    frame = bench.headline(capture)["FrameTime"]
+    assert frame.median == pytest.approx(50.5)
+    assert frame.p95 == pytest.approx(95.05)
+    assert frame.p99 == pytest.approx(99.01)
+
+
+def test_a_column_first_seen_late_is_nought_before_it(capture: bench.Capture) -> None:
+    physics = capture.column("Exclusive/GameThread/Physics")
+    assert physics is not None
+    assert physics[-1] == 7
+    assert set(physics[:-1]) == {0.0}
+    assert capture.metadata["platform"] == "Windows"
+
+
+def test_a_missing_column_is_said_to_be_missing(capture: bench.Capture) -> None:
+    assert bench.headline(capture)["RenderThreadTime"] is None
+    assert re.search(r"render thread\s+not in this capture", bench.report(capture))
+
+
+def test_costs_are_ranked_by_their_mean(capture: bench.Capture) -> None:
+    assert [name for name, _, _ in bench.costs(capture)] == [
+        "Exclusive/GameThread/Animation", "Exclusive/GameThread/Physics"]
+
+
+def test_a_stall_names_the_cost_that_was_above_its_usual(capture: bench.Capture) -> None:
+    number, length, over = bench.stalls(capture)[-1]
+    assert (number, length) == (99, 100)
+    assert over[0] == ("Exclusive/GameThread/Animation", 20.0)
+
+
+def test_a_comparison_gives_the_change_and_its_share(tmp_path: pathlib.Path) -> None:
+    before = bench.read_capture(write(tmp_path / "b.csv", [HEADER, ",20,10,4,1,2", ",20,10,4,1,2"]))
+    after = bench.read_capture(write(tmp_path / "c.csv", [HEADER, ",15,10,4,1,1", ",15,10,4,1,1"]))
+    text = bench.compare(before, after)
+    assert re.search(r"whole frame, median\s+20\.00\s+15\.00\s+-5\.00\s+-25\.0%", text)
+    assert re.search(r"Exclusive/GameThread/Animation\s+2\.000\s+1\.000\s+-1\.000", text)
+
+
+def test_a_file_that_is_not_the_benchmarks_is_refused(tmp_path: pathlib.Path) -> None:
+    with pytest.raises(ValueError, match="FrameTime"):
+        bench.read_capture(write(tmp_path / "d.csv", ["a,b", "1,2"]))
+    other = bench.read_capture(write(tmp_path / "e.csv", ["FrameTime", "16"]))
+    with pytest.raises(ValueError, match="Measured"):
+        other.part(True)
+
+
+def fake_game(tmp_path: pathlib.Path, log: str, code: int) -> tuple[list[str], pathlib.Path]:
+    """A command that writes `log` where a run's log goes and exits with `code`."""
+    folder = tmp_path / "run1"
+    script = write(tmp_path / "game.py", [
+        "import pathlib, sys",
+        f"at = pathlib.Path({str(folder)!r}) / 'user' / 'Saved' / 'Logs'",
+        "at.mkdir(parents=True)",
+        f"(at / 'Cataclysm.log').write_text({log!r})",
+        f"sys.exit({code})",
+    ])
+    return [sys.executable, str(script)], folder
+
+
+GOOD = "LogCataclysm: FRAME BENCHMARK SETTINGS: viewport 2560x1080, x\nLogCataclysm: FRAME BENCHMARK DONE: 5400 frames"
+
+
+@pytest.mark.parametrize(("log", "code", "wrong"), [
+    (GOOD, 0, None),
+    (GOOD, 4, "exited with 4"),
+    ("nothing", 0, "does not say the benchmark finished"),
+    (GOOD.replace("2560x1080", "1280x720"), 0, "1280x720"),
+])
+def test_a_run_is_good_only_when_its_exit_its_log_and_its_size_all_say_so(
+        tmp_path: pathlib.Path, log: str, code: int, wrong: str | None) -> None:
+    command, folder = fake_game(tmp_path, log, code)
+    said = bench.run_once(command, folder)
+    if wrong is None:
+        assert said is None
+    else:
+        assert wrong in said
+
+
+def test_a_run_never_writes_over_another(tmp_path: pathlib.Path) -> None:
+    command, folder = fake_game(tmp_path, GOOD, 0)
+    folder.mkdir()
+    write(folder / "kept.txt", ["x"])
+    assert "not empty" in bench.run_once(command, folder)
+
+
+def test_the_command_starts_the_benchmark_in_a_user_folder_of_its_own(tmp_path: pathlib.Path) -> None:
+    command = bench.command_for(pathlib.Path("Cataclysm.exe"), tmp_path, ["Cataclysm.ShowSkillBar=0"])
+    assert "-CataclysmBenchmark=fight" in command
+    assert "-FixedSeed" in command
+    assert f"-UserDir={tmp_path.as_posix()}/user/" in command
+    assert "-dpcvars=Cataclysm.ShowSkillBar=0" in command
+    assert not any(part.startswith("-trace") for part in command)
+
+
+def test_the_tool_and_the_game_spell_the_switches_and_the_file_alike() -> None:
+    """The two halves meet only on these words, and a run that misses one records nothing."""
+    source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
+    for word in ('TEXT("-CataclysmBenchmark=")', 'TEXT("-CataclysmBenchmarkOut=")', f'TEXT("{bench.CSV_NAME}")',
+                 'Scene != TEXT("fight")', "FRAME BENCHMARK SETTINGS: viewport %dx%d", "FRAME BENCHMARK DONE"):
+        assert word in source
+    category, stat = bench.MEASURED.split("/")
+    assert f"CSV_CUSTOM_STAT({category}, {stat}," in source
