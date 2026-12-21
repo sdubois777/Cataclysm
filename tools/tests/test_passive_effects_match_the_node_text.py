@@ -889,11 +889,17 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
-#: AND TO 1196 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
+#: AND STILL 1194 AFTER THE SOUL COLLECTOR TREE'S SLICES 7, 5 AND 8, IN ONE WRITE
+#: (`tools/reapply_soul_collector_vows_workbook.py`): ten nodes and options rewritten in place, Full Lantern one row
+#: more and Unbroken Chain one fewer.
+#: AND TO 1192 ON 2026-12-20, THE SHADOW TREE'S SLICE S3 (`tools/reapply_shadow_tree_c_plus_plus_workbook.py`):
+#: Sidestep's two rows removed with the node, Keep the Count's two become What Doesn't Kill You's one, Slow Exhale's one
+#: is rewritten in place, and Quick Ward adds one.
+#: AND TO 1194 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
 #: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
 #: The Maddening Swarm's one row replaces The Swarm's, and Hive Mind's two (the reserve added and the auras its
 #: minions carry) replace Press-Ganged's one.
-AUTHORED_ROWS = 1196
+AUTHORED_ROWS = 1194
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1979,6 +1985,8 @@ CONDITION_WORDS = {
     # PASSED ON, the Death trees' slice C4c1 (2026-11-25): "the damage your hit
     # deals beyond what killing an enemy needed".
     "killing_blow_was_a_hit": ("damage your hit deals", None),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "Enemies that die from your bleed or poisons".
+    "killing_blow_was_bleed_or_poison": ("die from your bleed or poisons", None),
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Sentry Network's "while
     # within 15 meters of at least one active gadget"; Ambush's "enemies that
     # have not yet triggered one of your traps"; Overcautious's "while any of your
@@ -3304,8 +3312,10 @@ VALUE_FORMS = {
     # seconds of attack speed".
     "fervour_overflow_attack_speed_seconds": ("{value:g} seconds of attack speed",),
     # UNBROKEN CHAIN, the same slice: "allows 1 second more between kills for
-    # every 4 points", a row at each step.
-    "kill_chain_seconds": ("{value:g} second more between kills",),
+    # every 4 points", a row at each step. SINCE THE SOUL COLLECTOR TREE'S SLICE 5
+    # (2026-12-20), ruling C1: "Kills in a chain may be 0.25 seconds further apart
+    # per point", one row a point.
+    "kill_chain_seconds": ("{value:g} seconds further apart",),
     # THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Shadow Clone's "fights for 5
     # seconds", Shadow Step's "any enemy within 15 metres", Flurry of the Dead's
     # "strike again once", one extra strike a step.
@@ -3557,10 +3567,14 @@ VALUE_FORMS = {
     # above 100 Fervour".
     "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
     "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
-    "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
     # CHAINED SOULS, slice C3e: "8% per point of the Fervour your minions ...".
     "reserved_fervour_counts_as_held_percent": ("{value:g}% per point of the Fervour your minions",),
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
+    # THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): Full Lantern's "+10 to all attributes when at maximum Fervour",
+    # and Reap Again's "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown". The old
+    # Phylactery's "Once every 60 seconds" left with its stat, in slice 8.
+    "attributes_at_full_fervour": ("+{value:g} to all attributes",),
+    "ultimate_cooldown_reset_fervour_cost": ("spend {value:g} Fervour",),
     # THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel's "spend up to 10 Fervour" and
     # Deeper Draw's "spend 1 more Fervour per point"; Soul Fuel's "+1% increased
     # damage for every 4 points for each Fervour they spend", one row a point since the owner's edit of 2026-12-19,
@@ -4391,6 +4405,13 @@ VALUE_IN_WORDS = {
     ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed",
      "class_resource_points_at_least"):
         ("no crowd control can be applied", 1.0),
+    # THE SOUL COLLECTOR TREE'S SLICES 5 AND 8 (2026-12-20). Full Lantern's second clause, "Fervour reserved counts as
+    # Fervour held", all of it, Chained Souls' stat at 100; and Spent Souls Rise's "Every 10 Fervour you spend creates
+    # a Risen minion", one husk for each 10, the 10 written in `UCataclysmAbilitySystemComponent::NoteFervourSpent`.
+    ("SoulCollector_capstone_25", "reserved_fervour_counts_as_held_percent"):
+        ("fervour reserved counts as fervour held", 100.0),
+    ("SoulCollector_capstone_100", "husks_per_ten_fervour_spent"):
+        ("every 10 fervour you spend creates a risen minion", 1.0),
 }
 
 
@@ -4509,6 +4530,8 @@ ACTION_VALUE_FORMS = {
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of
     # its maximum health".
     "burst_slain_for_share_of_maximum_health": ("bursts for {value:g}% of its maximum health",),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "explode for 50% of their total health".
+    "burst_slain_laying_bleed_and_poison": ("explode for {value:g}% of their total health",),
     # BLOOD DEBT, the Death trees' slice C4c2 (2026-11-25): "is dealt over 2
     # seconds to the strongest enemy within 10 metres". The value is the seconds.
     "pass_bleed_left_to_strongest": ("dealt over {value:g} seconds",),
@@ -4526,6 +4549,9 @@ ACTION_VALUE_FORMS = {
                "{value:g}% of your Maximum HP", "{value:g}% of your current HP",
                # AND FEAST'S "you instantly leech 1% per point of your maximum HP" (the War trees' data rows, 2026-11-27).
                "leech {value:g}% per point of your maximum HP",
+               # AND SLOW EXHALE'S FLAT AMOUNT, "Evading a hit restores 5 health per point" (the Shadow tree's slice S3,
+               # 2026-12-20).
+               "restores {value:g} health per point",
                # AND PICKED CLEAN'S "restores 1% of your maximum health for every 3 points" (the Death finish's
                # slice D, 2026-11-26).
                "restores {value:g}% of your maximum health"),
@@ -4544,9 +4570,9 @@ ACTION_VALUE_FORMS = {
     # (the Shadow tree's slice S2, 2026-12-20) "takes 0.25 seconds per point", one row.
     "cooldown_reduce_movement": ("takes {value:g} second for every",
                                  "takes {value:g} seconds per point"),
-    # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
-    # time before your Fervour begins to drain", one row at each step.
-    "fervour_hold_extended": ("adds {value:g} second for every",),
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
+    # your Energy Shield recharge at once." The value is 1 and is not written.
+    "shield_recharge_starts": ("starts your Energy Shield recharge at once",),
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour".
@@ -4622,8 +4648,9 @@ ACTION_VALUE_IN_WORDS = {
     ("Saboteur_capstone_50", "scrap_mine"): ("at double damage", 200.0),
     # THOUSAND CUTS, the Death trees' slice C6e (2026-11-25): "moves you straight
     # to the strongest enemy within 10 metres ... and strikes it", a hit of 100%
-    # of weapon damage, as ruled (Q6).
-    ("Shadow_capstone_200", "dash_to_strongest_and_strike"): ("and strikes it", 100.0),
+    # of weapon damage, as ruled (Q6). Its own action since the Shadow tree's
+    # slice S5 (2026-12-20): "and strikes it if they are Deathmarked".
+    ("Shadow_capstone_200", "dash_to_strongest_strike_if_marked"): ("and strikes it if they are deathmarked", 100.0),
     # SECOND WIND: "Reaching a full bar refills your health and mana", 100% of
     # each maximum.
     ("SoulCollector_capstone_50", "health"): ("refills your health", 100.0),

@@ -162,6 +162,7 @@ namespace
 		{ TEXT("class_resource_points_above"),  ECataclysmStatCondition::ClassResourcePointsAbove },
 		{ TEXT("target_carries_your_poison_or_bleed"), ECataclysmStatCondition::TargetCarriesYourPoisonOrBleed },
 		{ TEXT("killing_blow_was_a_hit"), ECataclysmStatCondition::KillingBlowWasAHit },
+		{ TEXT("killing_blow_was_bleed_or_poison"), ECataclysmStatCondition::KillingBlowWasBleedOrPoison },
 		{ TEXT("target_near_your_kill_within_seconds"), ECataclysmStatCondition::TargetNearYourKillWithinSeconds },
 		{ TEXT("kill_was_an_execute"), ECataclysmStatCondition::KillWasAnExecute },
 		{ TEXT("wearing_enemy_modifier"), ECataclysmStatCondition::WearingEnemyModifier },
@@ -465,6 +466,7 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::TargetCarriesYourCurse:
 	case ECataclysmStatCondition::TargetCarriesYourPoisonOrBleed:
 	case ECataclysmStatCondition::KillingBlowWasAHit:
+	case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:
 	case ECataclysmStatCondition::KillWasAnExecute:
 	case ECataclysmStatCondition::NextHitIsCritical:
 	case ECataclysmStatCondition::TargetStruckFromBehind:
@@ -494,7 +496,7 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-four says
+		// nothing for a number to be compared against. Each of the sixty-five says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -797,6 +799,11 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	// WHETHER THE KILL BEING ACTED ON WAS MADE BY A HIT, the Death trees' slice C4c1 (2026-11-25): a fact of the kill in
 	// hand, set only while the player's kill handler acts on it.
 	case C::KillingBlowWasAHit:
+		return EOn::TheBlowOrSkill;
+
+	// AND WHETHER IT WAS MADE BY A TICK OF A BLEED OR A POISON, the Shadow tree's slice S6 (2026-12-20), as the one
+	// above.
+	case C::KillingBlowWasBleedOrPoison:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE KILL BEING ACTED ON WAS AN EXECUTE, the Death trees' slice C4d1 (2026-11-25): a fact of the kill in
@@ -1651,6 +1658,11 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// FILLED BY `CurrentConditions` FROM THE MARK THE KILL HANDLER SETS while it acts on a kill made by a hit, the
 		// Death trees' slice C4c1 (2026-11-25). False outside such a kill, which refuses.
 		return State.bKillingBlowWasAHit;
+
+	case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:
+		// FILLED BY `CurrentConditions` FROM THE MARK THE KILL HANDLER SETS while it acts on a kill made by a tick of a
+		// Bleed or a Poison, the Shadow tree's slice S6 (2026-12-20). False outside such a kill, which refuses.
+		return State.bKillingBlowWasBleedOrPoison;
 
 	case ECataclysmStatCondition::KillWasAnExecute:
 		// FILLED BY `CurrentConditions` FROM THE MARK THE KILL HANDLER SETS while it pays for and acts on a kill made by

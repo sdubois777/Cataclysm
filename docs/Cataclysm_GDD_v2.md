@@ -892,7 +892,7 @@ Each damage type unlocks three class passive trees. Players can spec into one cl
 
   
 
-Each class tree has approximately 74 nodes, 15 keystones, 4 capstone tiers (at 25/50/100/200 points), and a total of ~440 spendable points. The per-character point budget is 230, meaning players invest in roughly 53% of any tree — specialization is required.
+Each class tree has approximately 74 nodes, 15 keystones (the Shadow has 16: Quick Ward replaced a basic node, the owner's edit of 2026-12-20), 4 capstone tiers (at 25/50/100/200 points), and a total of ~440 spendable points. The per-character point budget is 230, meaning players invest in roughly 53% of any tree — specialization is required.
 
   
 

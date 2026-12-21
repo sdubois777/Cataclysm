@@ -1195,6 +1195,7 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 	// character that swapped a helmet must act on what it is wearing now, and
 	// nothing should walk a DataTable on every block.
 	TArray<FCataclysmPoolAction> Actions;
+	TArray<FName> KillChainStackKeys;
 	// AND WHAT THE WORN TAG ROWS DO TO THE SKILLS' TAGS, gathered on the same walk and handed over with the actions,
 	// below. Ruled by the owner 2026-12-09: an enchantment can add or remove a skill's tags.
 	TArray<FCataclysmSkillTagChange> TagChanges;
@@ -1337,8 +1338,11 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 		//
 		// THE BUILDER ASKS FOR THE THREE ENCHANTMENT TABLES, which every game holds, and grants nothing without them;
 		// the loaders report a missing one, as they do for the worn rows' call above.
-		const TArray<FCataclysmEnchantmentEffectRow> PassiveRows =
-			UCataclysmPassiveTree::EnchantmentRowsFor(Counted, PassiveNodeTable, PassiveEffectTable, Carried);
+		//
+		// AND THE STACK KEYS OF THE ROWS UNBROKEN CHAIN LENGTHENS, which the tree reads off the rows' Stack Seconds From
+		// (the Soul Collector tree's slice 5, 2026-12-20), handed over below with the actions.
+		const TArray<FCataclysmEnchantmentEffectRow> PassiveRows = UCataclysmPassiveTree::EnchantmentRowsFor(
+			Counted, PassiveNodeTable, PassiveEffectTable, Carried, &KillChainStackKeys);
 		if (!PassiveRows.IsEmpty())
 		{
 			UCataclysmItemModifiers::AccumulateEnchantmentsInto(
@@ -1354,6 +1358,8 @@ int32 UCataclysmEquipmentComponent::RefreshAttributesAs(
 	if (UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
 		Cataclysm->SetPoolActions(MoveTemp(Actions));
+		// AND THE STACKS UNBROKEN CHAIN LENGTHENS, WHOLESALE TOO, so a node taken off stops being lengthened.
+		Cataclysm->SetKillChainStackKeys(KillChainStackKeys);
 		// AND THE TAG ROWS, WHOLESALE TOO: a tag row that came off with the gear must stop changing the skill.
 		Cataclysm->SetSkillTagChanges(MoveTemp(TagChanges));
 	}

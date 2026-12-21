@@ -3235,7 +3235,16 @@ int32 UCataclysmProjectileSkill::ExtraProjectilesWithRows() const
 	const float Added = Mine
 		? Mine->StatForSkill(FName(ProjectileCountStat), SkillTags, 0.0f)
 		: 0.0f;
-	return FMath::Max(0, FMath::RoundToInt(Added));
+	// AND SOUL BARRAGE'S, ONE FOR EACH WHOLE 10 FERVOUR THIS USE SPENT (the Soul Collector tree's slice 7, 2026-12-20):
+	// 17.5 spent adds one. Every throw of a rack carries them, as it carries the rows' (issue #3098).
+	const int32 Bought = FMath::FloorToInt(SoulBarrageSpentThisUse / FervourPerSoulBarrageProjectile + KINDA_SMALL_NUMBER);
+	return FMath::Max(0, FMath::RoundToInt(Added)) + FMath::Max(0, Bought);
+}
+
+bool UCataclysmProjectileSkill::SoulBarrageReaches() const
+{
+	// THE SAME TEST `ProjectilesOfOneUse` AND `ProjectilesOfOneThrow` MAKE before they add a projectile.
+	return ScaledProjectileSpeed() > 0.0f || (ThrowsRepeatedly() && Params.ScatterRadiusCm > 0.0f);
 }
 
 namespace CataclysmProjectileSkillSplit

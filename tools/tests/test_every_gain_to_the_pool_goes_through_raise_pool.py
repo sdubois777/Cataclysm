@@ -42,7 +42,6 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
     (FERVOUR, "UCataclysmFervour::RestoreHealthOnKill"): (1, "Wrung Out's spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::BuyDamageForEnemiesStruckTogether"): (1, "a spend of Fervour, a negative change"),
     (FERVOUR, "UCataclysmFervour::SpendAll"): (1, "Requiem's spend of every Fervour held, a negative change"),
-    (ASC, "UCataclysmAbilitySystemComponent::TakeFervourForLethalSave"): (1, "Phylactery's spend, a negative change"),
     (ASC, "UCataclysmAbilitySystemComponent::ApplyPoolAction"): (
         1, "a row's drain of any pool, floored, a negative change; its gain branch goes through TopUp"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp", "UCataclysmRegeneration::TopUp"): (
@@ -56,6 +55,12 @@ INVENTORY: dict[tuple[str, str], tuple[int, str]] = {
         1, "Mercy Stroke's refund of the mana its use took (RefundsMana, 2026-12-16): mana, not the class resource"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendSoulFuel"): (
         1, "Soul Fuel's spend on a skill's use, a negative change (the Death finish slice A, 2026-11-26)"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendSoulBarrage"): (
+        1, "Soul Barrage's spend on a projectile skill's use, a negative change (the Soul Collector tree's slice 7, "
+           "2026-12-20)"),
+    ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp", "UCataclysmSkillTemplate::SpendReapAgain"): (
+        1, "Reap Again's spend to reset an Ultimate's cooldown, a negative change (the Soul Collector tree's slice 5, "
+           "2026-12-20)"),
     ("game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp", "UCataclysmProjectileSkill::PayForAHeldThrow"): (
         1, "a held Butcher's Bill's payment for each axe after the first, a negative change (DEM-AXE-U-5, 2026-12-13)"),
     # UCataclysmAuraSkill::Pulse left this list on 2026-11-27: an aura's pulse charges nothing since auras began to

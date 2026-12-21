@@ -302,9 +302,12 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # 106 SINCE THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): Generous Count's "Each Fervour threshold is reached 1 Fervour
 # sooner per point" became "You require 10% less Fervour per point to reach each of your Fervour related thresholds", a
 # magnitude, so both counts rise by one.
-# 105 SINCE THE OWNER'S RITUALIST TREE EDIT (2026-12-20): Room for One More lost ", which is 30 more for your minions
+# 105 SINCE THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): Unbroken Chain's "allows 1 second more between kills" became
+# "Kills in a chain may be 0.25 seconds further apart per point", and its "more" was ordinary English, so only this
+# count falls.
+# 104 SINCE THE OWNER'S RITUALIST TREE EDIT (2026-12-20): Room for One More lost ", which is 30 more for your minions
 # to reserve", which held the word and was no magnitude, so only this count falls.
-STRINGS_CONTAINING_THE_WORD = 105
+STRINGS_CONTAINING_THE_WORD = 104
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
@@ -444,15 +447,36 @@ def test_the_node_count_is_about_seventy_four(tree):
         f"approximately 74 and the existing trees are 71 to 74.")
 
 
+#: How many keystones each tree has where it is not the design's 15. The Shadow
+#: has 16 since its slice S3 (2026-12-20): the owner's edit removed Sidestep, a
+#: 10-point BASIC node, and added Quick Ward, a one-point keystone, and the
+#: coordinating session accepted 16 (C2) and amended the design document's
+#: sentence to say so.
+KEYSTONES_WHERE_NOT_FIFTEEN = {"Shadow": 16}
+
+
 def test_there_are_exactly_fifteen_keystones(tree):
     """"15 keystones" is stated as a number rather than an approximation, and
-    all four trees hit it exactly."""
+    every tree hits it exactly, except the trees the design document names
+    with their own count (`KEYSTONES_WHERE_NOT_FIFTEEN`)."""
     name, data = tree
     keystones = nodes_of(data, "keystone")
-    assert len(keystones) == 15, (
-        f"{name}: {len(keystones)} keystones, not 15. Keystones are the "
+    expected = next((count for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items()
+                     if tree_name.lower() in name.lower()), 15)
+    assert len(keystones) == expected, (
+        f"{name}: {len(keystones)} keystones, not {expected}. Keystones are the "
         f"build-defining single-point nodes and the design document fixes the "
         f"count.")
+
+
+def test_the_design_document_states_the_trees_with_their_own_keystone_count():
+    """Each tree in `KEYSTONES_WHERE_NOT_FIFTEEN` is named in the design
+    document's sentence with its count, so the exception is the design's and not
+    only this file's."""
+    design = (REPO_ROOT / "docs" / "Cataclysm_GDD_v2.md").read_text(encoding="utf-8")
+    for tree_name, count in KEYSTONES_WHERE_NOT_FIFTEEN.items():
+        assert f"the {tree_name} has {count}" in design, (
+            f"docs/Cataclysm_GDD_v2.md does not say the {tree_name} has {count} keystones")
 
 
 def test_there_are_exactly_four_capstones(tree):

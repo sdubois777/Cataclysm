@@ -779,6 +779,14 @@ public:
 	void NoteDamageTaken();
 
 	/**
+	 * Treats the energy shield's refill wait as already over, so the shield recharges from now: the Shadow's Quick
+	 * Ward, "Evading a hit starts your Energy Shield recharge at once" (the Shadow tree's slice S3, 2026-12-20). The
+	 * next damage taken restarts the wait as usual. Never moves the record later, and leaves a character never hurt as
+	 * it is, since its shield already recharges.
+	 */
+	void StartShieldRechargeNow();
+
+	/**
 	 * Seconds since this character last took damage.
 	 *
 	 * A LARGE NUMBER RATHER THAN ZERO WHEN IT HAS NEVER BEEN HURT, because zero

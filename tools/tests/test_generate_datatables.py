@@ -3557,6 +3557,17 @@ class TestDeathTreeActionBounds:
         with pytest.raises(gen.DataError, match="The share is above 0 and up to 100"):
             gen.enchantment_effects(self.row(tmp_path, gen.SLAIN_BURST_ACTION, "kill", value))
 
+    def test_relentless_share_at_its_bound_is_carried_through(self, tmp_path):
+        """The Shadow tree's slice S6 (2026-12-20): Relentless's burst has The Ferryman's bounds."""
+        out = gen.enchantment_effects(self.row(
+            tmp_path, gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION, "kill", gen.MAX_SLAIN_BURST_SHARE))
+        assert (out[0]["ValueLow"], out[0]["ValueHigh"]) == (100.0, 100.0)
+
+    @pytest.mark.parametrize("value", [0, 100.5])
+    def test_relentless_share_just_outside_is_refused(self, tmp_path, value):
+        with pytest.raises(gen.DataError, match="The share is above 0 and up to 100"):
+            gen.enchantment_effects(self.row(tmp_path, gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION, "kill", value))
+
     def test_blood_debts_seconds_at_their_bound_are_carried_through(self, tmp_path):
         out = gen.enchantment_effects(self.row(
             tmp_path, gen.BLEED_LEFT_TO_STRONGEST_ACTION, "afflicted_death", gen.MAX_BLEED_LEFT_SECONDS))
@@ -3604,26 +3615,24 @@ class TestDeathTreeC4d1Actions:
         with pytest.raises(gen.DataError, match="Only a kill, an evasion or a full bar grants it"):
             gen.enchantment_effects(self.row(tmp_path, gen.NEXT_HIT_CRITICAL_ACTION, event, 2))
 
-    @pytest.mark.parametrize("event", ["kill", "hit_dealt"])
-    def test_relentless_base_on_a_cooldown_reduction_is_carried_through(self, tmp_path, event):
-        out = gen.enchantment_effects(self.row(
-            tmp_path, "cooldown_reduce_all", event, 1, gen.FRACTION_OF_HUNDREDS_HELD))
-        assert (out[0]["Action"], out[0]["FractionOf"]) == (
-            "cooldown_reduce_all", "for_each_hundred_class_resource_held")
-
-    @pytest.mark.parametrize("action", ["class_resource", "cooldown_reset_movement"])
-    def test_relentless_base_anywhere_else_is_refused(self, tmp_path, action):
-        with pytest.raises(gen.DataError):
-            gen.enchantment_effects(self.row(tmp_path, action, "kill", 1, gen.FRACTION_OF_HUNDREDS_HELD))
+    # RELENTLESS'S OLD SIZING BY THE WHOLE HUNDREDS OF FERVOUR HELD was removed in the Shadow tree's C++ slices
+    # (2026-12-21): no row used it once slice S6 made Relentless a burst. It is refused now, on the cooldown reduction
+    # it was accepted on as on any other action.
+    @pytest.mark.parametrize("action", ["cooldown_reduce_all", "class_resource", "cooldown_reset_movement"])
+    def test_the_removed_relentless_sizing_is_refused(self, tmp_path, action):
+        assert not hasattr(gen, "FRACTION_OF_HUNDREDS_HELD")
+        with pytest.raises(gen.DataError, match="for_each_hundred_class_resource_held"):
+            gen.enchantment_effects(self.row(tmp_path, action, "kill", 1, "for_each_hundred_class_resource_held"))
 
 
 class TestDeathTreeC6aActions:
     """The Death trees' slice C6a (2026-11-25), each through the whole
     Enchantment Effects read. Chain Execution's charge is now granted on an
     evasion and a full bar too, and 0 seconds is "until used"; the movement
-    cooldown cut is a cooldown reduction like the others; Keep the Count's
-    longer hold is on `dodge` only, its seconds above 0 and up to the bound.
-    THE CONTROLS: the rows accepted are carried through."""
+    cooldown cut is a cooldown reduction like the others. Keep the Count's
+    longer hold, removed with its mechanism under the owner's rule of
+    2026-12-20 to remove unused code, is refused as an action the engine does
+    not know. THE CONTROLS: the rows accepted are carried through."""
 
     WORDS = TestDeathTreeActionBounds.WORDS
     NAME = TestDeathTreeActionBounds.NAME
@@ -3644,19 +3653,26 @@ class TestDeathTreeC6aActions:
         out = gen.enchantment_effects(self.row(tmp_path, "cooldown_reduce_movement", "dodge", 1))
         assert (out[0]["Action"], out[0]["ValueLow"]) == ("cooldown_reduce_movement", 1.0)
 
-    def test_the_longer_hold_on_an_evasion_is_carried_through(self, tmp_path):
-        out = gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", 1))
-        assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"]) == ("fervour_hold_extended", "dodge", 1.0)
+    def test_the_removed_longer_hold_is_refused(self, tmp_path):
+        assert not hasattr(gen, "FERVOUR_HOLD_EXTENDED_ACTION")
+        with pytest.raises(gen.DataError, match="fervour_hold_extended"):
+            gen.enchantment_effects(self.row(tmp_path, "fervour_hold_extended", "dodge", 1))
 
-    @pytest.mark.parametrize("event", ["kill", "hit_dealt"])
-    def test_the_longer_hold_on_another_event_is_refused(self, tmp_path, event):
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): on `dodge` only, and the value is 1.
+    def test_the_shield_recharge_on_an_evasion_is_carried_through_with_no_wait(self, tmp_path):
+        out = gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, "dodge", 1))
+        assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"], out[0]["TriggerCooldown"]) == (
+            "shield_recharge_starts", "dodge", 1.0, 0.0)
+
+    @pytest.mark.parametrize("event", ["kill", "hit_taken"])
+    def test_the_shield_recharge_on_another_event_is_refused(self, tmp_path, event):
         with pytest.raises(gen.DataError, match="Only an evasion does"):
-            gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, event, 1))
+            gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, event, 1))
 
-    @pytest.mark.parametrize("value", [0, 10.5])
-    def test_the_longer_hold_just_outside_its_bound_is_refused(self, tmp_path, value):
-        with pytest.raises(gen.DataError, match="The seconds are above 0 and up to 10"):
-            gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", value))
+    @pytest.mark.parametrize("value", [0.5, 2])
+    def test_the_shield_recharge_at_any_value_but_1_is_refused(self, tmp_path, value):
+        with pytest.raises(gen.DataError, match="The value is 1 and no other number"):
+            gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, "dodge", value))
 
 
 class TestEchoHitLater:
@@ -11543,6 +11559,21 @@ def test_a_slain_burst_row_is_refused_where_the_game_would_burst_nothing() -> No
         check(1, "a row", gen.SLAIN_BURST_ACTION, "kill", "maximum", "", (), {})
     with pytest.raises(gen.DataError, match="states Value Kind 'flat'"):
         check(1, "a row", gen.SLAIN_BURST_ACTION, "kill", "", "flat", (), {})
+
+
+def test_relentless_burst_row_is_refused_where_the_game_would_burst_nothing() -> None:
+    """The Shadow tree's slice S6 (2026-12-20), Relentless's action, checked as
+    The Ferryman's is: on `kill` only, and a fraction is refused. THE CONTROL:
+    the same row on `kill` passes. The bounds tests above reach the check
+    through the dispatch."""
+    action = gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION
+    assert action in gen.SLAIN_BURST_ACTIONS
+    check = gen._check_slain_burst_action
+    check(1, "a row", action, "kill", "", "", (), {})
+    with pytest.raises(gen.DataError, match="Only a kill has a slain creature"):
+        check(1, "a row", action, "dodge", "", "", (), {})
+    with pytest.raises(gen.DataError, match="states Fraction Of 'maximum'"):
+        check(1, "a row", action, "kill", "maximum", "", (), {})
 
 
 def test_a_bleed_left_row_is_refused_where_the_game_would_pass_nothing() -> None:

@@ -1798,6 +1798,13 @@ public:
 	int32 ExtraProjectilesWithRows() const;
 
 	/**
+	 * Whether the projectiles a row adds can reach this skill, so Soul Barrage spends on it: a skill that puts
+	 * projectiles in the air (a speed above nought), or a rack that scatters over an area. Grasping Dead, which states
+	 * no speed, cannot carry an added projectile, so it spends nothing. The Soul Collector tree's slice 7 (2026-12-20).
+	 */
+	virtual bool SoulBarrageReaches() const override;
+
+	/**
 	 * THE SPLIT OF A WEAPON THIS SKILL BURIES, ruled 2026-12-10 for the Harrower and Hungering Soul, each the LARGEST of
 	 * the user's rows on its stat with the skill's tags (`UCataclysmAbilitySystemComponent::LargestOfItsRows`), read
 	 * where the throw buries the weapon. `UCataclysmBuriedWeapon::SplitHostsStat` and its siblings say what each is.

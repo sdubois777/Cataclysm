@@ -3617,6 +3617,9 @@ namespace CataclysmPassiveConditionTest
 			// THE DEATH TREES' SLICE C4c1 (2026-11-25), PASSED ON'S "YOUR HIT": the kill being acted on was made by a hit.
 			// It names a state, so it compares nothing.
 			|| Name == TEXT("killing_blow_was_a_hit")
+			// THE SHADOW TREE'S SLICE S6 (2026-12-20), RELENTLESS'S "DIE FROM YOUR BLEED OR POISONS": the kill being
+			// acted on was made by a tick of a Bleed or a Poison. It names a state, so it compares nothing.
+			|| Name == TEXT("killing_blow_was_bleed_or_poison")
 			// THE DEATH TREES' SLICE C4d1 (2026-11-25), REAPER'S EDGE'S "THOSE KILLS": the kill being paid for and acted
 			// on was an execute. It names a state, so it compares nothing.
 			|| Name == TEXT("kill_was_an_execute")

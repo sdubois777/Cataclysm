@@ -376,8 +376,13 @@ bool UCataclysmDebuffs::PassBleedLeftToStrongest(AActor* Applier, AActor* Dead, 
 	{
 		return false;
 	}
+	// DOUBLED WHEN THE WEARER HOLDS ITS DEATHMARK ON THAT ENEMY, the Shadow tree's slice S3 (2026-12-20).
+	const UCataclysmAbilitySystemComponent* Wearers =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Applier));
+	const float Passed = (Wearers && Wearers->HoldsShadowMarkOn(Strongest)) ? Left * BloodDebtDeathmarkedMultiplier
+																			  : Left;
 	// ONE TICK A SECOND, as an unscaled application is (`ApplySpreadCopy`), so the whole is dealt over the seconds.
-	return UCataclysmSkillEffects::ApplyDamageOverTime(Applier, Strongest, Left / Seconds, Seconds, BleedTag(),
+	return UCataclysmSkillEffects::ApplyDamageOverTime(Applier, Strongest, Passed / Seconds, Seconds, BleedTag(),
 													   /*bScalesWithInstigator=*/false);
 }
 
