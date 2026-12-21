@@ -2510,7 +2510,7 @@ public:
 	 * NOTHING THE GAME CHARGES ADDS TO IT SINCE 2026-12-21, the owner's rule that
 	 * a day is "either a day or it isn't": every floor is charged whole days
 	 * (`UCataclysmEmpireRun::WalkDaysForFloor`), so a run begun since then holds
-	 * 0 here. Before issue #1266 every floor cost exactly one day and this was 0 too.
+	 * 0 here. Before issue #1266 every floor was charged a whole day and this was 0 too.
 	 * Between the two a shortened walk charged each floor the same part of a day,
 	 * and a run saved in that time can hold one. It is kept as it was and never
 	 * becomes a day, because only whole days are added to it.
