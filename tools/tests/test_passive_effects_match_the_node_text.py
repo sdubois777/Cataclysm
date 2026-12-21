@@ -508,8 +508,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: nothing.
 #:
 #: THREE ARE `flat` AND ONE IS `increased`, for the reason the entry above
-#: gives. `possession_threshold_bonus`, `minion_reserve_reduction` and
-#: `minion_cap_bonus` all start at zero, so an increase against them would grant
+#: gives. `possession_threshold_bonus` (removed 2026-12-20), `minion_reserve_reduction`
+#: and `minion_cap_bonus` all start at zero, so an increase against them would grant
 #: nothing; `area_of_effect` starts at 100, so a flat row would add four
 #: percentage points instead of four per cent.
 #:
@@ -895,13 +895,18 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1192 ON 2026-12-20, THE SHADOW TREE'S SLICE S3 (`tools/reapply_shadow_tree_c_plus_plus_workbook.py`):
 #: Sidestep's two rows removed with the node, Keep the Count's two become What Doesn't Kill You's one, Slow Exhale's one
 #: is rewritten in place, and Quick Ward adds one.
-#: AND TO 1147 ON 2026-12-21, THE "EVERY POINT PAYS" BATCH'S SECTION B
+#: AND TO 1194 ON 2026-12-20, THE OWNER'S RITUALIST TREE EDIT (`tools/reapply_ritualist_tree_edit_workbook.py`): For the
+#: Horde's two rows (the shield removed, and Fervour from the shield before its removal) replace Cast from Ward's one,
+#: The Maddening Swarm's one row replaces The Swarm's, and Hive Mind's two (the reserve added and the auras its
+#: minions carry) replace Press-Ganged's one.
+#: AND THEN, ON 2026-12-21, THE "EVERY POINT PAYS" BATCH'S SECTION B
 #: (`tools/reapply_every_point_pays_workbook.py`): thirteen nodes' "for every N points" ladders. 61 rows are replaced
 #: by 16 -- one row a point for each ladder, Lingering Rot's 4 seconds fixed from the first point among them -- and 3
 #: are kept as they were (Crimson Tide's instant leech at 5, The Breaking Point's flag, Mantle of Bone's): 45 fewer.
-#: AND TO 1149, ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
+#: AND ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
 #: Reaction gains 3% trap damage a point, two more; Shared Leech and Overkill keep their counts.
-AUTHORED_ROWS = 1149
+#: Together: 1194, less 45, plus 2.
+AUTHORED_ROWS = 1151
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -2946,6 +2951,9 @@ SCALE_WORDS = {
     "class_resource_spent_recently": (("fervour spent in the last",), "for every {value:g} fervour", None),
     "evasion": (("of your evasion chance",), "for every {value:g}% of your evasion", None),
     "evasion_before_removal": (("you would have had",), "for every {value:g}% of evasion", None),
+    # AND FOR THE HORDE'S "half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit of
+    # 2026-12-20), a step of one, the half being the row's value.
+    "energy_shield_before_removal": (("energy shield you would otherwise have",), None, None),
     "trap_kinds_active": (("unique trap type",), None, None),
     "player_seconds_stationary": (("second you have stood still",), None, None),
     # SINCE THE SABOTEUR REWORK'S SLICE (b), 2026-12-03, Overcharge's "per Fervour reserved" and Overclock's "for each
@@ -3335,11 +3343,11 @@ VALUE_FORMS = {
     # distance, written with its unit. Overreach, issue #1515.
     "melee_reach_metres": "{value:g} metres",
 
-    # "no more than once every 10 seconds" and "once every 5 seconds": the
-    # interval between replacements, in seconds. Press-Ganged and Rekindled,
-    # issue #1515. The singular matches the plural, as the entry above does.
-    "minion_death_replaced_every_seconds": "{value:g} second",
-    "minion_explosion_replaced_every_seconds": "{value:g} second",
+    # "reserve 10 more fervour": Hive Mind's Fervour added to each minion's
+    # reserve, the owner's Ritualist tree edit of 2026-12-20. Press-Ganged's
+    # and Rekindled's replacement intervals stood here until that edit removed
+    # them.
+    "minion_reserve_added": "{value:g} more fervour",
 
     # A PLAIN COUNT OF FERVOUR, which is the last form issue #990 named and had
     # no entry for. Low Life reads "you gain 10 Fervour per second", so the
@@ -3759,6 +3767,14 @@ VALUE_IN_WORDS = {
     # Strike's 4-point "triggers for all active gadgets"; Power Surge's charge; Precision Placement's one trap; and The
     # Last Surprise's blow.
     ("Saboteur_basic_gadget_mid_005", "evasion"): ("your evasion chance is permanently set to 0%", 1.0),
+    # AND FOR THE HORDE'S "You have no energy shield" (removed, 1), the owner's Ritualist tree edit of 2026-12-20.
+    ("Ritualist_capstone_50", "max_energy_shield"): ("you have no energy shield", 1.0),
+    # And its "equal to half the maximum Energy Shield", half a point of Fervour a point of that shield.
+    ("Ritualist_capstone_50", "class_resource"): ("equal to half the maximum energy shield", 0.5),
+    # AND HIVE MIND'S "each one replicates your auras", a flag of 1, the same edit.
+    ("Ritualist_keystone_a_kB", "minions_replicate_your_auras"): ("each one replicates your auras", 1.0),
+    ("Ritualist_keystone_a_kA", "minion_death_takes_nearest_enemy"):
+        ("it possesses the nearest non boss enemy", 1.0),
     ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
     ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
         ("this effect triggers for all active gadgets simultaneously", 1.0),
@@ -4340,12 +4356,6 @@ VALUE_IN_WORDS = {
     ("Ravager_keystone_b_kA", "armor_penetration"):
         ("ignore enemy armor entirely", 100.0),
 
-    # AND CAST FROM WARD, A FLAG OF 1. Issue #1515. The Ritualist's 50-point
-    # capstone's third option reads "A skill may be paid for with Energy Shield
-    # when your mana is not enough", and the sentence has no digit.
-    ("Ritualist_capstone_50", "skill_cost_paid_from_energy_shield"):
-        ("may be paid for with energy shield", 1.0),
-
     # AND FOUR MORE DEMONIC FLAGS OF 1, 2026-09-25. Issue #1515. None of the
     # four sentences states its option as a number. Chorus's does hold one --
     # "dealing 30% of its damage" -- and that 30% is the engine's
@@ -4375,8 +4385,6 @@ VALUE_IN_WORDS = {
         ("at least a half circle", 180.0),
     ("Ravager_keystone_d_kC", "fervour_decay_per_second"):
         ("your fervour does not decay", 1.0),
-    ("Ritualist_keystone_b_kA", "kill_summons_minion_where_it_fell"):
-        ("a new minion is summoned where it fell", 1.0),
     ("Ritualist_capstone_25", "curse_death_extra_imps"):
         ("two imps rather than one", 1.0),
     # AND SET STANCE'S KNOCKBACK CLAUSE, a switch since issue #1755 that needed no
@@ -4435,8 +4443,12 @@ def in_words(row: dict):
 #:
 #: A THIRD SHAPE, AND NOT AN EXEMPTION. The two above are about a value the
 #: sentence gives in words. This one gives it in digits -- but the digit in the
-#: sentence is the RESULT, not the change. Dominion says "below 65% health" while
-#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook holds 15.
+#: sentence is the RESULT, not the change. Dominion said "below 65% health" while
+#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook held 15.
+#:
+#: NONE SINCE 2026-12-20, when the owner's Ritualist tree edit made Dominion take
+#: the nearest enemy when a minion dies and removed `possession_threshold_bonus`.
+#: The table and its check are kept for the next node worded by its result.
 #:
 #: THERE WERE THREE UNTIL 2026-09-16. Crowned said "reserves 25 Fervour" against
 #: `FervourReserve=30` and The Swarm "5 imps" against `MaxActive=3`. The owner
@@ -4455,10 +4467,7 @@ def in_words(row: dict):
 #:
 #: KEYED BY NODE AND STAT, naming the skill, the parameter in its `ShapeParams`,
 #: and the figure the node's own sentence states.
-VALUE_IS_A_DIFFERENCE = {
-    ("Ritualist_keystone_a_kA", "possession_threshold_bonus"):
-        ("Subjugate", "HealthThresholdPercent", 65.0),
-}
+VALUE_IS_A_DIFFERENCE: dict[tuple[str, str], tuple[str, str, float]] = {}
 
 
 #: THE SAME, WHEN THE FIGURE ADJUSTED IS ANOTHER NODE'S ROW RATHER THAN A SKILL'S. The owner's edit of the Shadow tree

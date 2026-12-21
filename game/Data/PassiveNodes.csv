@@ -377,7 +377,7 @@ Ritualist_basic_spine_007,Ritualist,basic_spine_007,basic,Ash and Cinder,+3% inc
 Ritualist_basic_spine_008,Ritualist,basic_spine_008,basic,Warded Mind,+3% increased Energy Shield Regeneration per point.,8,0,-456.5,-445.0,,,,,,
 Ritualist_basic_spine_009,Ritualist,basic_spine_009,basic,Deeper Pact,+2% increased Minion Damage per point.,6,0,420.6,-334.4,,,,,,
 Ritualist_basic_spine_010,Ritualist,basic_spine_010,basic,Attendant,+1% increased Spell Damage per point for each minion you have.,6,0,-551.2,-315.1,,,,,,
-Ritualist_keystone_spine_001,Ritualist,keystone_spine_001,keystone,Room for One More,"+30 maximum Fervour, which is 30 more for your minions to reserve.",1,0,0.0,0.0,,,,,,
+Ritualist_keystone_spine_001,Ritualist,keystone_spine_001,keystone,Room for One More,+30 maximum Fervour.,1,0,0.0,0.0,,,,,,
 Ritualist_keystone_spine_002,Ritualist,keystone_spine_002,keystone,Behind the Veil,"Enemies within 10 metres attack your minions rather than you, while you have three or more minions.",1,0,-174.4,-240.0,,,,,,
 Ritualist_keystone_spine_003,Ritualist,keystone_spine_003,keystone,Conduit,"Your minions' hits and kills count as yours: they set off your on-hit and on-kill effects, and an enemy a minion hits counts as one you have damaged.",1,0,-646.0,-185.2,,,,,,
 Ritualist_basic_a_stem0,Ritualist,basic_a_stem0,basic,Grip of the Pact,+2% increased Spell Damage per point. At 4 points: enemies carrying a curse or a burn you laid deal 10% less damage.,8,0,-510.4,-610.8,,,,,,
@@ -391,8 +391,8 @@ Ritualist_basic_a_b1,Ritualist,basic_a_b1,basic,Driven On,+2% increased Minion A
 Ritualist_basic_a_b2,Ritualist,basic_a_b2,basic,Press the Advantage,+2% increased Spell Damage per point for each minion you have.,8,0,-811.9,-512.3,,,,,,
 Ritualist_basic_a_c0,Ritualist,basic_a_c0,basic,Held Fast,+3% increased Minion Health per point.,6,0,-390.0,-877.2,,,,,,
 Ritualist_basic_a_c1,Ritualist,basic_a_c1,basic,Room to Grow,+2% increased maximum Fervour per point.,6,0,-250.0,-926.9,,,,,,
-Ritualist_keystone_a_kA,Ritualist,keystone_a_kA,keystone,Dominion,"A blow that leaves a target below 65% health can take it, rather than below half.",1,0,-135.4,-465.1,,,,,,
-Ritualist_keystone_a_kB,Ritualist,keystone_a_kB,keystone,Press-Ganged,"When one of your minions dies, a new minion is summoned where it died at no cost, no more than once every 10 seconds.",1,0,-870.1,-405.7,,,,,,
+Ritualist_keystone_a_kA,Ritualist,keystone_a_kA,keystone,Dominion,"When one of your minions dies, it possesses the nearest non boss enemy. The possessed enemy reserves the same amount of fervour as the original minion.",1,0,-135.4,-465.1,,,,,,
+Ritualist_keystone_a_kB,Ritualist,keystone_a_kB,keystone,Hive Mind,"All of your minions reserve 10 more fervour than they normally would, but each one replicates your auras.",1,0,-870.1,-405.7,,,,,,
 Ritualist_keystone_a_kC,Ritualist,keystone_a_kC,keystone,Crowned,"Each minion reserves 5 less Fervour, never less than 1.",1,0,-105.0,-954.2,,,,,,
 Ritualist_basic_b_stem0,Ritualist,basic_b_stem0,basic,Brood,+3% increased Minion Health per point.,6,0,-564.3,296.7,,,,,,
 Ritualist_basic_b_stem1,Ritualist,basic_b_stem1,basic,Restless,+2% increased Minion Attack Speed per point.,6,0,-913.0,296.7,,,,,,
@@ -405,11 +405,11 @@ Ritualist_basic_b_b1,Ritualist,basic_b_b1,basic,Goaded,+2% increased Minion Atta
 Ritualist_basic_b_b2,Ritualist,basic_b_b2,basic,Volatile,+3% increased damage of the explosion a minion leaves per point.,8,0,-490.8,825.0,,,,,,
 Ritualist_basic_b_c0,Ritualist,basic_b_c0,basic,Kept Longer,+3% increased duration of what you summon per point.,8,0,-687.3,132.7,,,,,,
 Ritualist_basic_b_c1,Ritualist,basic_b_c1,basic,Overflow,+2% increased maximum Fervour per point.,6,0,-574.4,50.7,,,,,,
-Ritualist_keystone_b_kA,Ritualist,keystone_b_kA,keystone,The Swarm,"When you or one of your minions kills an enemy, a new minion is summoned where it fell, if your Fervour has room for it.",1,0,-942.4,-183.2,,,,,,
+Ritualist_keystone_b_kA,Ritualist,keystone_b_kA,keystone,The Maddening Swarm,Your minions have a 30% chance to inflict Madness on hit.,1,0,-942.4,-183.2,,,,,,
 Ritualist_keystone_b_kB,Ritualist,keystone_b_kB,keystone,Every One Bursts,"Every minion explodes when it dies, with the radius and damage of the skill that brought it.",1,0,-280.7,918.1,,,,,,
 Ritualist_keystone_b_kC,Ritualist,keystone_b_kC,keystone,Rekindled,"When one of your minions reaches the end of its time, it stays for that long again, no more than once every 5 seconds.",1,0,-461.6,-31.3,,,,,,
 Ritualist_basic_c_stem0,Ritualist,basic_c_stem0,basic,Thin Ward,+3% increased Maximum Energy Shield per point.,6,0,564.3,296.7,,,,,,
-Ritualist_basic_c_stem1,Ritualist,basic_c_stem1,basic,Quick Ward,+3% increased Energy Shield Regeneration per point.,6,0,913.0,296.7,,,,,,
+Ritualist_basic_c_stem1,Ritualist,basic_c_stem1,basic,Renewing Ward,+3% increased Energy Shield Regeneration per point.,6,0,913.0,296.7,,,,,,
 Ritualist_basic_c_stem2,Ritualist,basic_c_stem2,basic,Distance,+1% increased Spell Damage per point for every 2 metres between you and the enemy your spell hits.,6,0,800.2,214.7,,,,,,
 Ritualist_basic_c_a0,Ritualist,basic_c_a0,basic,Layered Ward,+3% increased Maximum Energy Shield per point.,10,0,943.2,179.1,,,,,,
 Ritualist_basic_c_a1,Ritualist,basic_c_a1,basic,Recovered,+3% increased Energy Shield Regeneration per point.,8,0,958.2,58.6,,,,,,
@@ -423,7 +423,7 @@ Ritualist_keystone_c_kA,Ritualist,keystone_c_kA,keystone,Warded,Your Energy Shie
 Ritualist_keystone_c_kB,Ritualist,keystone_c_kB,keystone,Ablative,"Your Energy Shield recharges while you are taking damage, at half its usual rate.",1,0,280.7,918.1,,,,,,
 Ritualist_keystone_c_kC,Ritualist,keystone_c_kC,keystone,Sacrificial Ward,"Damage that would break your Energy Shield instead destroys the minion with the least health remaining, no more than once every 3 seconds.",1,0,461.6,-31.3,,,,,,
 Ritualist_capstone_25,Ritualist,capstone_25,capstone,The First Pact,Unlocks at 25 points spent. Choose one. The choice is permanent.,1,25,-1408.2,960.0,Bound Servants,Your minions deal 5% increased damage and have 5% increased health for each minion you have.,Warded Flesh,"Each time one of your minions dies, you regain 10% of your Maximum Energy Shield.",Open Channel,An enemy that dies carrying your curse raises two imps rather than one.
-Ritualist_capstone_50,Ritualist,capstone_50,capstone,The Second Pact,Unlocks at 50 points spent. Choose one. The choice is permanent.,1,50,-1408.2,720.0,Shared Blood,"Your minions each have 20% of your Maximum Energy Shield as their own, and it recharges when yours does.",Wall of Servants,"You take 1% less damage for each minion you have, up to 20% less.",Cast from Ward,A skill may be paid for with Energy Shield when your mana is not enough.
+Ritualist_capstone_50,Ritualist,capstone_50,capstone,The Second Pact,Unlocks at 50 points spent. Choose one. The choice is permanent.,1,50,-1408.2,720.0,Shared Blood,"Your minions each have 20% of your Maximum Energy Shield as their own, and it recharges when yours does.",Wall of Servants,"You take 1% less damage for each minion you have, up to 20% less.",For the Horde,You have no energy shield. Instead you gain maximum Fervour equal to half the maximum Energy Shield you would otherwise have.
 Ritualist_capstone_100,Ritualist,capstone_100,capstone,The Third Pact,Unlocks at 100 points spent. Choose one. The choice is permanent.,1,100,-1408.2,480.0,Set the Pack On,Enemies you have damaged in the last 2 seconds take 3% more damage from your minions for each minion you have.,Shared Ruin,"When a minion of yours dies, everything within 4 metres takes damage equal to 20% of that minion's maximum health.",Standing Apart,You take 25% less damage from enemies more than 6 metres away from you.
 Ritualist_capstone_200,Ritualist,capstone_200,capstone,The Final Pact,Unlocks at 200 points spent. Choose one. The choice is permanent.,1,200,-1408.2,240.0,A Second Self,"The minion you have held longest becomes your equal: it has your Maximum Health, your Spell Damage and your Area of Effect, and reserves twice the Fervour it would. When it is gone, the next longest-held takes its place.",Hollow Crown,Each minion you have grants you 4% more damage and 4% increased Maximum Energy Shield.,Chorus,"Your minions repeat each skill you cast, dealing 30% of its damage."
 Ritualist_basic_d_stem0,Ritualist,basic_d_stem0,basic,Deep Well,+2% increased Maximum Mana per point.,12,0,492.4,-555.5,,,,,,

@@ -34,8 +34,8 @@
  * metres of an enemy you kill take 2% increased damage from you per point for 3 seconds", and the Shadow's Blood Debt,
  * "When an enemy bleeding from you dies, the damage its Bleed had left to deal is dealt over 2 seconds to the strongest
  * enemy within 10 metres", and since the owner's edit of the Shadow tree (slice S3, 2026-12-20) ", doubled if that
- * enemy is Deathmarked". Five tests give rows by hand, one goes through a real player's kill handler on the scene
- * `Cataclysm.Swarm.` builds, and one reads the real rows.
+ * enemy is Deathmarked". Five tests give rows by hand, one goes through a real player's kill handler on a real player
+ * and its player state, and one reads the real rows.
  */
 
 namespace CataclysmKillMarksTest
@@ -152,7 +152,7 @@ namespace CataclysmKillMarksTest
 														   /*bScalesWithInstigator=*/false);
 	}
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one. */
+	/** A real player on a real player state. */
 	struct FMarkScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;
@@ -286,7 +286,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmKillMarksHandlerTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, on the scene `Cataclysm.Swarm.` builds. A real player holding Grim Wake's row kills a creature with a
+ * The whole path, on a real player and its player state. A real player holding Grim Wake's row kills a creature with a
  * blow: a creature 2 metres from the body is marked, and the player's attack damage against it is 102. Its real imp's
  * kill, under Death's Toll, marks a creature 2 metres from that body too, as ruled. THE CONTROLS: a creature 4 metres
  * from the player's kill is not marked; and the imp's kill without Death's Toll marks nothing.

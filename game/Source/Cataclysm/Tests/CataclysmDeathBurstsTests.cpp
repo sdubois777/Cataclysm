@@ -33,7 +33,7 @@
  * Explosions at a kill (the Death trees' slice C4c1, 2026-11-25): the Soul Collector's Passed On, the existing overkill
  * explosion at half for a kill by a hit, reaching the largest radius any source gives; and The Ferryman, a burst of 10%
  * of the slain creature's maximum health while the bar is full, whose kills burst too. Three tests drive the event loop
- * with rows given by hand; two go through a real player's kill handler, on the scene `Cataclysm.Swarm.` builds; one
+ * with rows given by hand; two go through a real player's kill handler, on a real player and its player state; one
  * reads the real rows.
  */
 
@@ -128,7 +128,7 @@ namespace CataclysmDeathBurstsTest
 	static const TCHAR* const PassedOnKey = TEXT("Passive_SoulCollector_keystone_b_kA:explode_victim_for_overkill:kill");
 	static const TCHAR* const ItemKey = TEXT("Positive_Enemies_killed_by_you_explode_for_the_overkill_a:explode_victim_for_overkill:kill");
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one. */
+	/** A real player on a real player state. */
 	struct FBurstScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;

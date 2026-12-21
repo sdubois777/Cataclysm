@@ -121,6 +121,73 @@ rows start at different point counts, now reads Open Wound in place of Picked Cl
 
 ---
 
+## 2026-12-20 — The Ritualist tree as the owner edited it: Hive Mind's minions carry the player's auras, Dominion takes the nearest enemy when a minion dies, For the Horde turns energy shield into Fervour, and Press-Ganged's replacement is gone
+
+**SAID FIRST.** Nobody has played it. Built and run in Unreal in two windows on 2026-12-21. The first, at d848cc5ee, ran
+three guard proofs, each as predicted: Hive Mind's copies standing around each follower (both Cataclysm.HiveMind. tests
+failed with it broken), Dominion's taking on a follower's death (all four Cataclysm.Dominion. tests), and For the Horde
+reading the shield before its removal (its Cataclysm.DemonicRows. test); its whole run performed 8080 tests, 8080
+succeeded. The second, at 186ec3622 after the Shadow batch merged, ran no proofs: Cataclysm.HiveMind. 2 of 2,
+Cataclysm.Dominion. 4 of 4, Cataclysm.DemonicRows. 15 of 15, and the whole run 8103 performed, 8103 succeeded, 0 saves
+left behind, every declared test reported. `tools/reapply_ritualist_tree_edit_workbook.py` wrote the five row changes
+into `docs/All_Things_Cataclysm.xlsx` after that merge ('Passive Effects' 1192 to 1194 rows).
+
+- **Room for One More** says "+30 maximum Fervour." Wording only.
+- **The Swarm becomes The Maddening Swarm**: "Your minions have a 30% chance to inflict Madness on hit."
+  (`minion_madness_chance` 30, in place of the kill-summons flag.)
+- **Cast from Ward becomes For the Horde**, the Second Pact's third option, in the sentence the coordinating session
+  ruled from the owner's words: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum
+  Energy Shield you would otherwise have." Read off the shield as it would be without the removal
+  (`energy_shield_before_removal`), so removing it does not also remove the Fervour. **The gain is a flat amount of
+  maximum Fervour, so increases to maximum Fervour multiply it** like every other flat source:
+  (base + flat) x (1 + increases) x more. The coordinating session ruled this on 2026-12-21 for consistency, after the
+  first Unreal run of the test expected the half alone and read 154.38 against 124.5: the filled tree's 24% increased
+  maximum Fervour had multiplied it. The owner's sentence does not say either way; the coordinating session tells the
+  owner.
+- **Press-Ganged becomes Hive Mind**, in the owner's sentence: "All of your minions reserve 10 more fervour than they
+  normally would, but each one replicates your auras." The 10 is added after every reduction, as the coordinating
+  session ruled. **What "replicates" means, from the owner's three messages that day, in order:**
+  1. "the auras your minions carry stack on enemies otherwise there's no point"
+  2. "it can't be based on the number of minions with the aura, or else one aura would have the power of 20. Just start
+     by putting all of the player's auras that are on the active skill bar on their minions and see where we land. We
+     don't need to scale the effects like armor reduction and stuff"
+  3. "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"
+
+  **So each follower's copy is a separate aura source with the aura's own radius around that follower, under exactly
+  today's rules, and there is no exception to them.** Every copy's damage pulse hits, so an enemy inside three rings
+  takes three. A named effect or ailment is strongest-wins, as it already is between sources, so three Shred rings lay
+  one Shred at its normal strength. Blood and Iron's share is the larger, not the sum. The player instigates every
+  copy's blow. Pulls and knockbacks come once, from the player's own ring, and allies are helped once, from the player's
+  ring. Every pulsing aura the player has up counts as on the active skill bar; a timed aura is copied while it is
+  active.
+- **Dominion keeps its name and takes the owner's sentence**: "When one of your minions dies, it possesses the nearest
+  non boss enemy. The possessed enemy reserves the same amount of fervour as the original minion." **As the
+  coordinating session ruled that day:** the nearest enemy within 10 metres of where the follower died that Subjugate
+  would take (never a boss), on any weapon; chains are allowed, since a thrall it took is a follower; the thrall reserves
+  the larger of the lost follower's reserve and 30 times the creature's rarity scale (30, 45, 60, 90), so a rare creature
+  is never taken for an imp's price; with no room the oldest follower is released, as Subjugate releases one. The
+  re-summon still starts too. The old 15 points on Subjugate's health threshold, `possession_threshold_bonus`, and its
+  attribute are removed.
+- **The replacement on a minion's death is removed entirely** (Press-Ganged's flag, `minion_death_replaced_every_seconds`,
+  and the two stats beside it), as the coordinating session ruled.
+- **Quick Ward becomes Renewing Ward**, a name only, from the owner through the coordinating session: the Shadow tree's
+  new keystone keeps "Quick Ward". Its row, "+3% increased Energy Shield Regeneration per point.", is unchanged.
+- **Every mechanic the edit leaves with no row is removed, with its stat registration, tests and probes**, under the
+  owner's rule: "Remove any unused code, no need to make the game a maintenance nightmare." That is the kill-summons
+  flag (`kill_summons_minion_where_it_fell`), the shield-pays-the-cost flag (`skill_cost_paid_from_energy_shield`),
+  the two replacement clocks, and `possession_threshold_bonus` with its attribute.
+
+**Judgements to check.** The 10 more Fervour reaches whatever reserves through the minion reserve, which includes skill
+gadgets and traps, by the 2026-10-06 rule that `Type.Minion` means "your minions". A Hive Mind copy stands around every
+follower: minions, thralls, and any turret or trap that is a character. A Tyrant's Minion or Warhound that dies under
+Dominion also takes the nearest enemy.
+
+**Affects:** `docs/Ritualist_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv` and `PassiveNodes.csv`
+(regenerated), the aura pulse (`UCataclysmAuraSkill::Pulse`), the death hook
+(`UCataclysmVitalAttributeSet`), `UCataclysmCommand`, `docs/Cataclysm_GDD_v2.md`, and the two scripts above.
+
+---
+
 ## 2026-12-20 — Relentless: an enemy that dies of your Bleed or Poison bursts for 50% of its maximum health within 4 metres, and every enemy the burst lands on is left bleeding and poisoned (the owner's edit of the Shadow tree, slice S6)
 
 **SAID FIRST.**

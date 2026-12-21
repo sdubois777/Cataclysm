@@ -5940,7 +5940,8 @@ public:
 
 	/**
 	 * Summon one minion of this skill's kind at `Location`, at no cost, for a
-	 * minion that was lost. Issue #1515: Press-Ganged and Rekindled.
+	 * minion that was lost. Issue #1515, for Press-Ganged and Rekindled, which the owner's Ritualist tree edit of
+	 * 2026-12-20 removed; a re-summon and a spawn at a kill use it now.
 	 *
 	 * NEVER BY EVICTING, ruled 2026-09-23 under the owner's delegation. When the
 	 * pool cannot hold its reserve it makes nothing and returns null; the minion
@@ -5950,38 +5951,6 @@ public:
 	ACataclysmMinion* SummonReplacementAt(const FVector& Location);
 
 	/**
-	 * Replace a minion or thrall its commander just lost, if a keystone says
-	 * to. Issue #1515. Called once per death, after the death is handled.
-	 *
-	 * ONE REPLACEMENT PER LOSS, Press-Ganged tried first, ruled 2026-09-23 under
-	 * the owner's delegation: a minion that dies and explodes in one event is
-	 * one loss. Rekindled is tried only for an explosion, and only when
-	 * Press-Ganged made nothing. A cap eviction never comes here, so it never
-	 * triggers Rekindled.
-	 *
-	 * THE KIND IS THE SUMMON SKILL THAT MADE THE LOST MINION; for a thrall or a
-	 * risen imp, which no summon skill made, the first summon skill the commander
-	 * holds that summons anything. A COMMANDER WITH NO SUMMON SKILL GETS SUMMON
-	 * IMP'S KIND, read from its row as a risen imp is
-	 * (`UCataclysmRisenImps::SummonImpKindFor`), since the demonic tree rework of
-	 * 2026-11-24: the owner answered that day that Press-Ganged and Rekindled work
-	 * for a Wand Ritualist, which holds no summon skill. Until then it got nothing.
-	 *
-	 * @param Commander  who commanded what was lost
-	 * @param Lost       the minion or thrall, possibly already destroyed
-	 * @param Where      where it was when it was lost
-	 * @param bExploded  whether the loss was an explosion
-	 * @return the replacement, or null
-	 */
-	static ACataclysmMinion* ReplaceLost(AActor* Commander, AActor* Lost,
-										 const FVector& Where, bool bExploded);
-
-	/**
-	 * The two keystones' stats. Each is the seconds between replacements, the
-	 * number its sentence states, and above zero means the keystone is held.
-	 */
-	static const TCHAR* ReplacedOnDeathStat;
-	static const TCHAR* ReplacedOnExplosionStat;
 
 	/**
 	 * How many seconds after a summoned minion dies it is summoned again, on its
@@ -5994,9 +5963,8 @@ public:
 	/**
 	 * Start the wait for a minion `Skill` summoned and `Commander` has just lost.
 	 *
-	 * A WAIT, WHICH `ReplaceLost` IS NOT: Press-Ganged and Rekindled replace at
-	 * once and their stat is the least time between two replacements. Here the
-	 * stat is how long the summoner waits for one.
+	 * A WAIT: the stat is how long the summoner waits for one. Press-Ganged's replacement at once (`ReplaceLost`) was
+	 * the other way a lost minion came back, until the owner's Ritualist tree edit of 2026-12-20 removed it.
 	 *
 	 * ONLY A SUMMON SKILL'S MINION, ruled 2026-10-02: `Skill` is the lost
 	 * minion's `SummonedBy`, which a deployable, a risen imp and a thrall do not
@@ -6023,8 +5991,9 @@ public:
 	 * The first summon skill `Commander` holds that summons anything, or null: the first entry of its ability system's
 	 * `GetActivatableAbilities()` whose instance is a summon skill and not a possession (Subjugate). THE ORDER IS THE
 	 * ENGINE'S LIST, which `GiveAbility` appends to in the order the skills are granted and from which a cleared
-	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `ReplaceLost` asks this for a thrall's
-	 * replacement, and `SpawnOneAtAKill` for every spawn. Factored out of `ReplaceLost` on 2026-10-19 (C6).
+	 * ability is taken by `RemoveAtSwap`, moving the last entry into its place. `SpawnOneAtAKill` asks this for every
+	 * spawn. Factored out of `ReplaceLost`, which the owner's Ritualist tree edit of 2026-12-20 removed, on 2026-10-19
+	 * (C6).
 	 */
 	static UCataclysmSummonSkill* FirstHeldSummonSkill(AActor* Commander);
 
@@ -6045,33 +6014,6 @@ public:
 	 * @return the minion spawned, or null
 	 */
 	static ACataclysmMinion* SpawnOneAtAKill(AActor* Killer, const FVector& Where);
-
-	/**
-	 * The Swarm, the Ritualist keystone, since the demonic tree rework of 2026-11-24: "When you or one of your minions
-	 * kills an enemy, a new minion is summoned where it fell, if your Fervour has room for it." A flag, flat 1, read
-	 * off the commander with no tags. No gameplay attribute.
-	 *
-	 * A STAT OF ITS OWN AND NOT `KillSpawnsMinionStat`, a judgement. That one is Reaper's Embrace's ten-piece, ruled
-	 * 2026-10-19 (C5-C7) to fire on the wearer's own kills only and to give nothing to a wearer holding no summon
-	 * skill; The Swarm's sentence answers both differently, so sharing the stat would have changed a set bonus
-	 * nobody re-ruled.
-	 */
-	static const TCHAR* KillSummonsMinionStat;
-
-	/**
-	 * Summon one minion for `Commander` at `Where`, for an enemy it or one of its minions killed there, when it holds
-	 * `KillSummonsMinionStat`. Called by `ACataclysmPlayerCharacter::OnSomethingDied` for a death whose killer is the
-	 * character or something it commands (`UCataclysmCommand::CommanderOf`), a thrall included.
-	 *
-	 * ITS FIRST SUMMON SKILL'S KIND, THROUGH `SummonReplacementAt`, so free and never by evicting; with NO SUMMON SKILL
-	 * HELD, SUMMON IMP'S KIND (`UCataclysmRisenImps::SummonImpKindFor`), so it works for a Wand Ritualist, the owner's
-	 * answer of 2026-11-24. LIMITED ONLY BY THE POOL'S ROOM: no interval, as the sentence states none. Nothing for a
-	 * commander that is dead or does not hold the flag, or for a victim that was no enemy of its.
-	 *
-	 * @param Victim  what died, asked whether it was an enemy of the commander's; null is refused
-	 * @return the minion summoned, or null
-	 */
-	static ACataclysmMinion* SummonAtAKillFor(AActor* Commander, const AActor* Victim, const FVector& Where);
 
 	/**
 	 * One spawn of an open rift, and the rift's closing: what `SpawnTimer` and `CollapseTimer` call. PUBLIC SINCE ISSUE
@@ -6620,6 +6562,31 @@ public:
 
 	/** Whether a row stands this aura around a permanent minion, asked with this skill's tags. */
 	bool StandsAroundAPermanentMinion() const;
+
+	/**
+	 * `minions_replicate_your_auras`: Hive Mind's "each one replicates your auras", the owner's Ritualist tree edit of
+	 * 2026-12-20. Flat, 1 to grant, asked with this aura's tags at each pulse. No gameplay attribute.
+	 *
+	 * WHAT WAS RULED, by the coordinating session that day from the owner's three messages ("the auras your minions
+	 * carry stack on enemies otherwise there's no point"; "it can't be based on the number of minions with the aura, or
+	 * else one aura would have the power of 20 ... We don't need to scale the effects like armor reduction and stuff";
+	 * "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"): EACH LIVING
+	 * FOLLOWER'S COPY IS A SEPARATE RING around it, of the aura's own radius, under today's rules. Every ring's damage
+	 * pulse strikes what stands in it, so an enemy inside three rings is struck three times, the player instigating
+	 * every blow. A named effect and a share are laid once on every enemy inside any ring, since they are
+	 * strongest-wins, so three rings lay one Shred at its own strength. Pushes and pulls come once, from the player's
+	 * ring (`bDisplacesNothing` on the copies). Allies are helped once, from the player's ring, as before.
+	 *
+	 * NOT WHILE THE AURA IS SET ON AN ENEMY: that ring is the enemy's, not the player's. A follower the ring already
+	 * stands around (`MinionHost`) is not given a second ring.
+	 */
+	static const TCHAR* MinionsReplicateYourAurasStat;
+
+	/** Whether Hive Mind's row reaches this aura, asked with its tags. */
+	bool ReplicatedOnMinions() const;
+
+	/** How many follower rings the last pulse struck from besides the player's own. Read by tests. */
+	int32 ReplicatedRingsLastPulse = 0;
 
 	/** The minion the ring stands around now, or none. Read by tests. */
 	TWeakObjectPtr<AActor> MinionHost;

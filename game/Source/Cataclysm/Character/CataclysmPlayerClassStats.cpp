@@ -298,12 +298,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// function and added to the metres. The reach enchantment's stat since
 		// issue #2883 (D8), so its roll is a whole number.
 		TEXT("melee_reach_centimetres"),
-		// The seconds between replacements, read by
-		// UCataclysmSummonSkill::ReplaceLost after a commanded death: above zero
-		// means the keystone is held. Press-Ganged replaces a minion or thrall
-		// that died, Rekindled one that exploded. Issue #1515.
-		TEXT("minion_death_replaced_every_seconds"),
-		TEXT("minion_explosion_replaced_every_seconds"),
 		// Shared Ruin's two figures, read by ACataclysmMinion::DeathBlast off
 		// the commander when a minion or thrall dies: the share of that
 		// creature's maximum health dealt, and the radius in metres. Issue #1515.
@@ -320,10 +314,6 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// would break the energy shield: above zero means the keystone is held.
 		// Issue #1515.
 		TEXT("shield_break_destroys_minion_every_seconds"),
-		// Cast from Ward's flag, read by UCataclysmGameplayAbility::PoolPaying:
-		// above zero, a skill cost the mana cannot cover is paid from the energy
-		// shield. Issue #1515.
-		TEXT("skill_cost_paid_from_energy_shield"),
 		// The flag that moves a skill's cost onto health and leaves the mana
 		// pool alone, read by UCataclysmGameplayAbility::CostPool. Issue #2228.
 		TEXT("skill_cost_paid_from_health"),
@@ -1214,6 +1204,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Pall of Ending stands around your nearest permanent minion instead of you, and is 30%-50% wider" (DTH-ALL-A-4,
 		// accepted 2026-12-19). No gameplay attribute and no base.
 		TEXT("aura_stands_around_permanent_minion"),
+		// Hive Mind's "each one replicates your auras" (the owner's Ritualist tree edit of 2026-12-20), read by
+		// UCataclysmAuraSkill::ReplicatedOnMinions with the aura's tags at each pulse. No gameplay attribute.
+		TEXT("minions_replicate_your_auras"),
 		// How much the line joining a summon's minions Cripples, in percent, read by
 		// UCataclysmSummonSkill::JoinedByALineCripplePercent with the skill's tags as the use raises: "Your Bone Choir
 		// calls one mage at your feet and one where you aim, joined by a line of grave-cold that Cripples every enemy
@@ -1861,6 +1854,12 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// kind's tags by UCataclysmCommand::ReserveFor. No gameplay attribute and no
 		// base: a negative figure would be floored at nought in the combat set.
 		TEXT("minion_reserve_percent_less"),
+		// AND THE FERVOUR ADDED AFTER IT, Hive Mind's "reserve 10 more fervour than they normally would" (the owner's
+		// Ritualist tree edit of 2026-12-20), read by UCataclysmCommand::ReserveFor after every reduction.
+		TEXT("minion_reserve_added"),
+		// Dominion's flag (the same edit): above nought, a follower's death takes the nearest enemy, read by
+		// UCataclysmCommand::TakeTheNearestOnAFollowersDeath from the death hook.
+		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
 		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
@@ -1910,13 +1909,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmRegeneration::GiveShieldOnMinionDeath. Flat. No gameplay attribute and no base.
 		TEXT("curse_death_extra_imps"),
 		TEXT("energy_shield_on_minion_death_percent"),
-		// And two more of the same rework, each read off the summoner with no tags: Rekindled's seconds between two
+		// And one more of the same rework, read off the summoner with no tags: Rekindled's seconds between two
 		// lifetimes renewed, read by ACataclysmMinion::RenewLifetimeIfRekindled when a minion's time runs out, above
-		// nought meaning the keystone is held; and The Swarm's flag by which a kill of the summoner's or of one of its
-		// minions summons a minion where the enemy fell, read by UCataclysmSummonSkill::SummonAtAKillFor. Flat. No
-		// gameplay attribute and no base.
+		// nought meaning the keystone is held. Flat. No gameplay attribute and no base. (The Swarm's flag stood here
+		// until the owner's Ritualist tree edit of 2026-12-20 replaced The Swarm with The Maddening Swarm.)
 		TEXT("minion_lifetime_renewed_every_seconds"),
-		TEXT("kill_summons_minion_where_it_fell"),
 		// THE RAVAGER TREE REWORK OF 2026-11-24, six stats its rows grant and code
 		// reads by name. None has a gameplay attribute or a base.
 		// Ironhide's second row, a flag read on the defender at the armour step
@@ -2994,10 +2991,6 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// read through this map like every other modifier.
 			{TEXT("cripple_magnitude"), Combat::GetCrippleMagnitudeAttribute()},
 			{TEXT("weaken_magnitude"), Combat::GetWeakenMagnitudeAttribute()},
-			// AND THE PERCENTAGE POINTS ADDED TO THE HEALTH THRESHOLD A BLOW
-			// MUST LEAVE A TARGET UNDER TO TAKE IT AS A THRALL. Issue #1718.
-			{UCataclysmCommand::PossessionThresholdBonusStat,
-			 Combat::GetPossessionThresholdBonusAttribute()},
 			// AND WHAT ONE MINION RESERVES. Issue #1718. Applied to a figure the
 			// skill's own row states. (How many minions may be active had a stat
 			// here too, until issue #2787 removed the count caps.)
@@ -3722,6 +3715,17 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 										FGameplayTagContainer()))
 		{
 			AbilitySystem->SetNumericAttributeBase(Mana, 0.0f);
+		}
+
+		// AND THE ENERGY SHIELD, FOR THE SAME REASON: "You have no energy shield" (For the Horde, the owner's
+		// Ritualist tree edit of 2026-12-20) says the pool is gone, which a lowered ceiling alone would not do.
+		const FGameplayAttribute Shield =
+			UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+		if (AbilitySystem->HasAttributeSetForAttribute(Shield)
+			&& Cataclysm->IsStatRemoved(FName(TEXT("max_energy_shield")),
+										FGameplayTagContainer()))
+		{
+			AbilitySystem->SetNumericAttributeBase(Shield, 0.0f);
 		}
 	}
 

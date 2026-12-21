@@ -644,24 +644,6 @@ public:
 	 */
 	static FString KindForLog(const AActor* Follower);
 
-	/**
-	 * The stat holding percentage points ADDED to the health threshold a blow
-	 * must leave a target under for it to be taken. Issue #1718.
-	 *
-	 * `Ritualist_keystone_a_kA` Dominion is the only source: "A blow that leaves
-	 * a target below 65% health can take it, rather than below half."
-	 *
-	 * HERE RATHER THAN WHERE IT IS READ, so the name is written once. It is
-	 * needed by the comparison in `UCataclysmSummonSkill::Possess` and by
-	 * `UCataclysmPlayerClassStats::StatToAttribute`, and a second spelling is how
-	 * a renamed stat leaves a keystone granting nothing while every test passes.
-	 *
-	 * A BONUS AND NOT THE THRESHOLD. The Subjugate skill's row states the
-	 * threshold itself, as `HealthThresholdPercent`, and is the only place that
-	 * number appears; this is added to it so a re-tune of the row follows
-	 * through.
-	 */
-	static const TCHAR* PossessionThresholdBonusStat;
 
 	/**
 	 * The stat holding Fervour points TAKEN OFF what one minion reserves. Issue
@@ -719,6 +701,16 @@ public:
 	static const TCHAR* MinionReservePercentLessStat;
 
 	/**
+	 * The Fervour ADDED to what one follower reserves, after every reduction, the floor and the "more" rows: Hive
+	 * Mind's "All of your minions reserve 10 more fervour than they normally would", the owner's Ritualist tree edit of
+	 * 2026-12-20, ruled that day to be exactly that many more whatever lowered the reserve before it. Read by
+	 * `ReserveFor` with the kind's tags, and only for a follower that reserves something: one that reserves nothing
+	 * stays at nothing, for `ReserveFor`'s reason. No gameplay attribute and no base: it is listed in
+	 * `UCataclysmPlayerClassStats::StatsWithNoAttribute`.
+	 */
+	static const TCHAR* MinionReserveAddedStat;
+
+	/**
 	 * The stat holding the share of a reserve held that counts as Fervour spent,
 	 * in per cent: Bound Offering, 15 a point. The Death trees' slice C3b. Read by
 	 * `HoldReserve` with the making skill's tags. No gameplay attribute and no
@@ -764,6 +756,33 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Command")
 	static bool Subjugate(AActor* Commander, AActor* Enemy);
+
+	/**
+	 * Dominion, `Ritualist_keystone_a_kA`, the owner's Ritualist tree edit of 2026-12-20: "When one of your minions
+	 * dies, it possesses the nearest non boss enemy. The possessed enemy reserves the same amount of fervour as the
+	 * original minion." Called by the death hook (`UCataclysmVitalAttributeSet`) after a follower's death is handled.
+	 *
+	 * AS THE COORDINATING SESSION RULED THAT DAY: the nearest enemy within `DominionReachCm` of where the follower died
+	 * that `WhySubjugateRefuses` takes (so never a boss), on any weapon. It reserves the larger of what the lost follower
+	 * reserved and `DominionThrallReserve` times the creature's rarity scale (`ThrallReserveScaleFor`: 30, 45, 60, 90).
+	 * With no room in the pool the oldest followers are released first, as Subjugate releases them; with no room even
+	 * then nothing is taken. A thrall taken this way is a follower, so its own death takes the next: chains are allowed.
+	 *
+	 * NOTHING UNLESS THE COMMANDER HOLDS `MinionDeathTakesNearestEnemyStat` and is alive.
+	 *
+	 * @param LostReserve  what the follower that died reserved, read before its death was handled
+	 * @return the creature taken, or null
+	 */
+	static AActor* TakeTheNearestOnAFollowersDeath(AActor* Commander, const FVector& Where, float LostReserve);
+
+	/** Dominion's flag: above nought, a follower's death takes the nearest enemy. No gameplay attribute. */
+	static const TCHAR* MinionDeathTakesNearestEnemyStat;
+
+	/** How far from where the follower died Dominion looks: 10 m, ruled 2026-12-20. */
+	static constexpr float DominionReachCm = 1000.0f;
+
+	/** What a Common creature taken by Dominion reserves at the least, before its rarity scale: 30, ruled 2026-12-20. */
+	static constexpr float DominionThrallReserve = 30.0f;
 
 	/**
 	 * The first reason `Subjugate` would refuse to take `Enemy` for `Commander`, in the order of

@@ -31,7 +31,7 @@
  * the starting node grants since the keystone rework (issue #2951), when Reclaimed and Claimed were retired. Its
  * mechanism is read with stats given by hand, so each figure is exact. `tools/tests/test_kill_credit_reaches_the_soul_collector.py` checks the order the
  * player's kill handler calls them in. ONE CASE GOES THROUGH THE WHOLE PLAYER, as the coordinating session asked:
- * `AMinionsKillPaysTheRealPlayerUnderDeathsToll`, on the scene `Cataclysm.Swarm.` builds, a real player on a real player
+ * `AMinionsKillPaysTheRealPlayerUnderDeathsToll`, on a real player on a real player
  * state whose real imp kills a creature, heard by `ACataclysmPlayerCharacter::OnSomethingDied` as the game hears it.
  */
 
@@ -229,7 +229,7 @@ namespace CataclysmKillCreditEndToEndTest
 {
 	constexpr float CreditMetre = 100.0f;
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one. */
+	/** A real player on a real player state. */
 	struct FKillCreditScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;
@@ -257,7 +257,7 @@ namespace CataclysmKillCreditEndToEndTest
 		Scene.System->SetStatInputs(MoveTemp(Lines));
 	}
 
-	/** The scene `Cataclysm.Swarm.`'s `BuildSwarmScene` builds, with a Fervour pool of 100. */
+	/** A real player on a real player state, with a Fervour pool of 100. */
 	bool BuildCreditScene(FAutomationTestBase& Test, UWorld* World, FKillCreditScene& Out)
 	{
 		Out.State = World->SpawnActor<ACataclysmPlayerState>();

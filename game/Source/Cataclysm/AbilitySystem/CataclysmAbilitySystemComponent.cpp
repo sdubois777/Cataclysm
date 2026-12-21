@@ -2009,6 +2009,30 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 								   .Final)
 			: (Combat ? Combat->GetEvasion() : 0.0f);
 	}
+	// AND THE MAXIMUM ENERGY SHIELD BEFORE REMOVAL, the same reading of the `max_energy_shield` line, for For the Horde's
+	// "maximum Fervour equal to half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit
+	// of 2026-12-20). With no line, the attribute: nothing removed it.
+	if (bSomeRowAsksEnergyShieldBeforeRemoval)
+	{
+		const FCataclysmStatInputs* Line = StatInputs.Find(FName(TEXT("max_energy_shield")));
+		TArray<FCataclysmStatModifier> Kept;
+		if (Line)
+		{
+			for (const FCataclysmStatModifier& Row : Line->Modifiers)
+			{
+				if (Row.Bucket != ECataclysmStatBucket::Removed)
+				{
+					Kept.Add(Row);
+				}
+			}
+		}
+		const UCataclysmVitalAttributeSet* Vital = GetSet<UCataclysmVitalAttributeSet>();
+		State.EnergyShieldBeforeRemoval = Line
+			? FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(Line->Base, Kept, FGameplayTagContainer(),
+																FCataclysmStatConditions())
+								   .Final)
+			: (Vital ? Vital->GetMaxEnergyShield() : 0.0f);
+	}
 	if (bSomeRowAsksTrapKindsActive)
 	{
 		TSet<ECataclysmAbilitySlot> Kinds;
@@ -3276,35 +3300,6 @@ bool UCataclysmAbilitySystemComponent::OutOfContactFor(float Seconds) const
 	return World->GetTimeSeconds() - EnemyLastInReachSeconds >= Seconds;
 }
 
-bool UCataclysmAbilitySystemComponent::MayReplaceMinion(bool bForExplosion) const
-{
-	const UWorld* World = GetWorld();
-	if (!World)
-	{
-		return false;
-	}
-
-	const float NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	return NextAllowed < 0.0f || World->GetTimeSeconds() >= NextAllowed;
-}
-
-void UCataclysmAbilitySystemComponent::NoteMinionReplaced(bool bForExplosion,
-														   float IntervalSeconds)
-{
-	const UWorld* World = GetWorld();
-	if (!World || IntervalSeconds <= 0.0f)
-	{
-		return;
-	}
-
-	float& NextAllowed = bForExplosion
-		? MinionExplosionReplacementNextAllowedSeconds
-		: MinionDeathReplacementNextAllowedSeconds;
-	NextAllowed = World->GetTimeSeconds() + IntervalSeconds;
-}
-
 bool UCataclysmAbilitySystemComponent::MayRenewMinionLifetime() const
 {
 	const UWorld* World = GetWorld();
@@ -4310,8 +4305,6 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LowHealthReliefNextAllowedSeconds = -1.0f;
 	NovaNextAllowedSeconds = -1.0f;
 	AuraNextAllowedSeconds = -1.0f;
-	MinionDeathReplacementNextAllowedSeconds = -1.0f;
-	MinionExplosionReplacementNextAllowedSeconds = -1.0f;
 	LethalHitSurvivalNextAllowedSeconds = -1.0f;
 	DamageImmuneUntilSeconds = -1.0f;
 	// AND THE WINDOWS AGAINST ONE DAMAGE TYPE, as the no-damage window above. Ruled 2026-10-12.
@@ -5940,6 +5933,7 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 	bSomeRowAsksMaximumHealthFromOtherSources = false;
 	bSomeRowAsksEvasionBeforeRemoval = false;
 	bSomeRowAsksTrapKindsActive = false;
+	bSomeRowAsksEnergyShieldBeforeRemoval = false;
 	for (const TPair<FName, FCataclysmStatInputs>& Line : StatInputs)
 	{
 		for (const FCataclysmStatModifier& Row : Line.Value.Modifiers)
@@ -5949,6 +5943,8 @@ void UCataclysmAbilitySystemComponent::NoteWhatTheRowsAsk()
 				Row.Scale == ECataclysmStatScale::PerPointOfMaximumHealthFromOtherSources;
 			bSomeRowAsksEvasionBeforeRemoval |= Row.Scale == ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval;
 			bSomeRowAsksTrapKindsActive |= Row.Scale == ECataclysmStatScale::PerTrapKindActive;
+			bSomeRowAsksEnergyShieldBeforeRemoval |=
+				Row.Scale == ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval;
 		}
 	}
 }

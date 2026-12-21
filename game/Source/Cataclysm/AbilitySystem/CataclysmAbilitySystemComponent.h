@@ -4176,28 +4176,9 @@ public:
 	}
 
 	/**
-	 * Whether a lost minion may be replaced now, for Press-Ganged (a death) or
-	 * Rekindled (an explosion). Issue #1515.
-	 *
-	 * TWO CLOCKS, ONE PER KEYSTONE, because the sentences give two intervals --
-	 * "no more than once every 10 seconds" and "every 5 seconds" -- and a
-	 * character holding both must not have one keystone's wait decide the
-	 * other's. The shape is `MayReleaseNova`'s: never replaced is allowed, and no
-	 * world means no clock and so no replacement.
-	 */
-	bool MayReplaceMinion(bool bForExplosion) const;
-
-	/**
-	 * Record that a lost minion was replaced, so the next waits
-	 * `IntervalSeconds`. Only a replacement actually made is recorded: one the
-	 * pool's reserve refused leaves the clock as it was.
-	 */
-	void NoteMinionReplaced(bool bForExplosion, float IntervalSeconds);
-
-	/**
 	 * Whether Rekindled may keep a minion of this character's whose time has run out, now. The demonic tree rework of
-	 * 2026-11-24: "no more than once every 5 seconds". The shape `MayReplaceMinion` has: never renewed is allowed, and
-	 * no world means no clock and so no renewal. A clock of its own, so Press-Ganged's wait does not decide it.
+	 * 2026-11-24: "no more than once every 5 seconds". The shape `MayReleaseNova` has: never renewed is allowed, and no
+	 * world means no clock and so no renewal.
 	 */
 	bool MayRenewMinionLifetime() const;
 
@@ -8048,6 +8029,9 @@ protected:
 	bool bSomeRowAsksEvasionBeforeRemoval = false;
 	bool bSomeRowAsksTrapKindsActive = false;
 
+	/** The same for `energy_shield_before_removal` (For the Horde, the owner's Ritualist tree edit of 2026-12-20). */
+	bool bSomeRowAsksEnergyShieldBeforeRemoval = false;
+
 	/** When and how much of the class resource was spent, pruned past 5 seconds. Hot Deploy (window 2). */
 	TArray<TPair<float, float>> RecentFervourSpent;
 
@@ -8728,12 +8712,6 @@ protected:
 	 * is still happening; the only question is when the next may come.
 	 */
 	float NovaNextAllowedSeconds = -1.0f;
-
-	/** When Press-Ganged may next replace a minion that died. -1 is never yet. */
-	float MinionDeathReplacementNextAllowedSeconds = -1.0f;
-
-	/** When Rekindled may next replace a minion that exploded. -1 is never yet. */
-	float MinionExplosionReplacementNextAllowedSeconds = -1.0f;
 
 	/** When Rekindled may next keep a minion whose time ran out (the rework of 2026-11-24). -1 is never yet. */
 	float MinionLifetimeRenewalNextAllowedSeconds = -1.0f;

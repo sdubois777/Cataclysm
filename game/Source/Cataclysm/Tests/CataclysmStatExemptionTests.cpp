@@ -445,110 +445,6 @@ namespace CataclysmStatExemptionTest
 	 * move, so a fresh debuff's time left is the whole of what it was given.
 	 */
 	/**
-	 * A summoner holding Summon Imp, with these stats on its line, and the
-	 * living count its skill holds after one of its imps dies. Issue #1515.
-	 */
-	int32 LivingAfterALoss(FAutomationTestBase& Test, UWorld* World,
-						   const TMap<FName, float>& Stats)
-	{
-		FScopedFighter Summoner(World, /*AttackDamage=*/0.0f);
-		UCataclysmAbilitySystemComponent* System = Summoner.AbilitySystem;
-		const FGameplayAbilitySpecHandle Handle = System->GiveAbilityInSlot(
-			UCataclysmSummonSkill::StaticClass(), ECataclysmAbilitySlot::Special,
-			/*Level=*/100, Summoner.Actor);
-		FGameplayAbilitySpec* Spec = System->FindAbilitySpecFromHandle(Handle);
-		UCataclysmSummonSkill* Skill =
-			Spec ? Cast<UCataclysmSummonSkill>(Spec->GetPrimaryInstance()) : nullptr;
-		if (!Test.TestNotNull(TEXT("a summon skill"), Skill))
-		{
-			return -1;
-		}
-		Skill->Params = UCataclysmSkillShapes::ParseParams(
-			TEXT("Count=1; Duration=20; Radius=3; Minions=Imp:1"));
-
-		TMap<FName, FCataclysmStatInputs> Inputs;
-		for (const TPair<FName, float>& Stat : Stats)
-		{
-			FCataclysmStatModifier Flat;
-			Flat.Bucket = ECataclysmStatBucket::Flat;
-			Flat.Source = ECataclysmModifierSource::PassiveKeystone;
-			Flat.Value = Stat.Value;
-			FCataclysmStatInputs& Line = Inputs.FindOrAdd(Stat.Key);
-			Line.Base = 0.0f;
-			Line.Modifiers = {Flat};
-		}
-		System->SetStatInputs(MoveTemp(Inputs));
-
-		ACataclysmMinion* Imp = Skill->SummonOne();
-		UAbilitySystemComponent* ImpSystem = UCataclysmTargeting::AbilitySystemOf(Imp);
-		if (!Test.TestNotNull(TEXT("an imp with an ability system"), ImpSystem))
-		{
-			return -1;
-		}
-		ImpSystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 0.0f);
-		const int32 Living = Skill->LivingMinionCount();
-		for (ACataclysmMinion* Left : Skill->Minions)
-		{
-			if (IsValid(Left))
-			{
-				Left->Destroy();
-			}
-		}
-		return Living;
-	}
-
-	/**
-	 * `minion_death_replaced_every_seconds`, read by
-	 * `UCataclysmSummonSkill::ReplaceLost` after a commanded death. Issue #1515,
-	 * Press-Ganged. A summoner holding it has its dead imp replaced; a plain one
-	 * does not.
-	 */
-	void ProbeReplacedOnDeath(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		const int32 Plain = LivingAfterALoss(Test, World, {});
-		const int32 Held = LivingAfterALoss(Test, World,
-			{{FName(UCataclysmSummonSkill::ReplacedOnDeathStat), 10.0f}});
-		Test.TestEqual(TEXT("a plain summoner's dead imp is not replaced"), Plain, 0);
-		Test.TestEqual(
-			TEXT("minion_death_replaced_every_seconds replaces it, so "
-				 "UCataclysmSummonSkill::ReplaceLost really reads it"),
-			Held, 1);
-	}
-
-	/**
-	 * `minion_explosion_replaced_every_seconds`, the same for an imp whose
-	 * death is an explosion. Issue #1515, Rekindled.
-	 */
-	void ProbeReplacedOnExplosion(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		const FName Explodes(TEXT("minion_explodes_on_death"));
-		const int32 Plain = LivingAfterALoss(Test, World, {{Explodes, 1.0f}});
-		const int32 Held = LivingAfterALoss(Test, World,
-			{{Explodes, 1.0f},
-			 {FName(UCataclysmSummonSkill::ReplacedOnExplosionStat), 5.0f}});
-		Test.TestEqual(TEXT("a plain summoner's exploded imp is not replaced"),
-			Plain, 0);
-		Test.TestEqual(
-			TEXT("minion_explosion_replaced_every_seconds replaces it, so "
-				 "UCataclysmSummonSkill::ReplaceLost really reads it"),
-			Held, 1);
-	}
-
-	/**
 	 * A reach stat, read by `UCataclysmSkillTemplate::MeleeReachBonusCm` into a
 	 * melee strike's reach. The same melee strike on two fighters, one granted
 	 * `Granted` of `Stat` flat: its reach is longer.
@@ -1167,45 +1063,6 @@ namespace CataclysmStatExemptionTest
 			TEXT("and one holding shield_break_destroys_minion_every_seconds keeps "
 				 "it, so PostGameplayEffectExecute really reads it"),
 			Held, 100.0f, 0.001f);
-	}
-
-	/**
-	 * `skill_cost_paid_from_energy_shield`, read by
-	 * `UCataclysmGameplayAbility::PoolPaying`. Issue #1515, Cast from Ward. A
-	 * character with no mana and a full shield: a cost of 20 finds no pool to pay
-	 * it, and with the stat held the shield pays.
-	 */
-	void ProbeCostPaidFromShield(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		const auto Paying = [World](bool bHeld)
-		{
-			FScopedFighter Caster(World, /*AttackDamage=*/0.0f);
-			Caster.AbilitySystem->SetNumericAttributeBase(Vital::GetManaAttribute(), 0.0f);
-			Caster.AbilitySystem->SetNumericAttributeBase(
-				Vital::GetMaxEnergyShieldAttribute(), 100.0f);
-			Caster.AbilitySystem->SetNumericAttributeBase(
-				Vital::GetEnergyShieldAttribute(), 100.0f);
-			if (bHeld)
-			{
-				GrantFlats(Caster.Actor,
-					{{FName(UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat), 1.0f}});
-			}
-			return UCataclysmGameplayAbility::PoolPaying(Caster.AbilitySystem, 20.0f);
-		};
-
-		Test.TestFalse(TEXT("with no mana, a plain caster finds nothing to pay 20 from"),
-					   Paying(false).IsValid());
-		Test.TestTrue(
-			TEXT("and one holding skill_cost_paid_from_energy_shield pays it from the "
-				 "shield, so UCataclysmGameplayAbility::PoolPaying really reads it"),
-			Paying(true) == Vital::GetEnergyShieldAttribute());
 	}
 
 	/**
@@ -13539,6 +13396,33 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `minions_replicate_your_auras`, read by `UCataclysmAuraSkill::ReplicatedOnMinions` with the aura's tags at each
+	 * pulse. Hive Mind, the owner's Ritualist tree edit of 2026-12-20. False with nothing granted; granted 1 on a line
+	 * requiring `Slot.Aura`, true; false once retagged off that slot. What the rings then do is `Cataclysm.HiveMind.`'s.
+	 */
+	void ProbeMinionsReplicateYourAuras(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedSwinger Holder(World, FVector::ZeroVector);
+		UCataclysmAuraSkill* Skill = ImpSnareReapingSkillOn<UCataclysmAuraSkill>(
+			Holder, ECataclysmAbilitySlot::Aura, TEXT("Radius=10; Interval=1"), TEXT("Type.AOE.Aura, Slot.Aura"));
+		if (!Test.TestNotNull(TEXT("an aura"), Skill))
+		{
+			return;
+		}
+		Test.TestFalse(TEXT("nothing granted: no follower carries the aura"), Skill->ReplicatedOnMinions());
+		GrantFlatRequiring(Holder.Actor, UCataclysmAuraSkill::MinionsReplicateYourAurasStat, 1.0f, TEXT("Slot.Aura"));
+		Test.TestTrue(TEXT("minions_replicate_your_auras is read: 1 granted gives true"), Skill->ReplicatedOnMinions());
+		Skill->SkillTags = UCataclysmSkillShapes::TagsFromCell(TEXT("Type.AOE.Aura"));
+		Test.TestFalse(TEXT("and the same aura retagged off the aura slot gives false"), Skill->ReplicatedOnMinions());
+	}
+
+	/**
 	 * `summon_joined_by_a_line_cripple_percent`, read by `UCataclysmSummonSkill::JoinedByALineCripplePercent` with the
 	 * skill's tags as the use raises. Bone Choir's skill enchantment, DTH-STF-U-4, accepted 2026-12-19. Nought with
 	 * nothing granted; granted 40 on a line requiring `Slot.Ultimate`, 40; nought once retagged off that slot. Where the
@@ -18058,44 +17942,6 @@ namespace CataclysmStatExemptionTest
 					   Imp->GetLifeSpan(), 20.0f, 0.01f);
 	}
 
-	/**
-	 * `kill_summons_minion_where_it_fell`, read off the commander with no tags by
-	 * `UCataclysmSummonSkill::SummonAtAKillFor`. The Swarm, the demonic tree rework of 2026-11-24. ONE COMMANDER HOLDING
-	 * NO SUMMON SKILL, AND A DEAD ENEMY. THE CONTROL IS THE CALL BEFORE THE STAT IS GRANTED: nothing is summoned.
-	 * Granted at a flat 1, the same call summons Summon Imp's kind where the enemy fell.
-	 *
-	 * WHAT THIS DOES NOT REACH. A minion's kill and a summon skill's kind: `Cataclysm.Swarm.`.
-	 */
-	void ProbeKillSummonsMinion(FAutomationTestBase& Test)
-	{
-		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-		if (!Test.TestNotNull(TEXT("a world"), World))
-		{
-			return;
-		}
-		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
-
-		FScopedSwinger Commander(World, FVector::ZeroVector);
-		GiveRoomForImps(Commander);
-		ACataclysmEnemyCharacter* Enemy =
-			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(5 * M, 0, 0), FRotator::ZeroRotator);
-		if (!Test.TestNotNull(TEXT("kill_summons_minion_where_it_fell: an enemy"), Enemy))
-		{
-			return;
-		}
-		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-		ON_SCOPE_EXIT { if (IsValid(Enemy)) { Enemy->Destroy(); } };
-
-		Test.TestNull(TEXT("control: with no kill_summons_minion_where_it_fell a kill summons nothing"),
-					  UCataclysmSummonSkill::SummonAtAKillFor(Commander.Actor, Enemy, FVector(5 * M, 0, 0)));
-		GrantFlat(Commander.Actor, UCataclysmSummonSkill::KillSummonsMinionStat, 1.0f);
-		ACataclysmMinion* Summoned =
-			UCataclysmSummonSkill::SummonAtAKillFor(Commander.Actor, Enemy, FVector(5 * M, 0, 0));
-		Test.TestTrue(TEXT("with kill_summons_minion_where_it_fell at 1 the same kill summons an imp, so "
-						   "UCataclysmSummonSkill::SummonAtAKillFor really reads it"),
-					  IsValid(Summoned) && Summoned->TypeName == TEXT("Imp"));
-	}
-
 	/** What one temporal rift did, for the seven probes below. */
 	struct FTimeLockRiftProbeOutcome
 	{
@@ -18437,6 +18283,78 @@ namespace CataclysmStatExemptionTest
 		GrantFlat(Fighter.Actor, UCataclysmCommand::MinionReservePercentLessStat, 50.0f);
 		Test.TestEqual(TEXT("with minion_reserve_percent_less at 50 it is 5, so ReserveFor really reads it"),
 					   UCataclysmCommand::ReserveFor(Fighter.Actor, 10.0f, ImpTags), 5.0f, 0.0001f);
+	}
+
+	/**
+	 * `minion_reserve_added`, Hive Mind's "reserve 10 more fervour than they normally would" (the owner's Ritualist
+	 * tree edit of 2026-12-20), read by `UCataclysmCommand::ReserveFor` after every reduction. ONE FIGHTER. THE CONTROL
+	 * IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: an imp's stated 10 is reserved whole. Granted at a flat 10, it is
+	 * 20. Then, with `minion_reserve_percent_less` at 50 beside it, 15 and not 10: the 10 is added after the halving,
+	 * as ruled, and not halved with it.
+	 */
+	void ProbeReserveAdded(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		const FGameplayTagContainer ImpTags = ACataclysmMinion::TagsOfType(TEXT("Imp"));
+		Test.TestEqual(TEXT("control: with no minion_reserve_added an imp reserves its 10"),
+					   UCataclysmCommand::ReserveFor(Fighter.Actor, 10.0f, ImpTags), 10.0f, 0.0001f);
+		GrantFlats(Fighter.Actor, {{FName(UCataclysmCommand::MinionReserveAddedStat), 10.0f}});
+		Test.TestEqual(TEXT("with minion_reserve_added at 10 it is 20, so ReserveFor really reads it"),
+					   UCataclysmCommand::ReserveFor(Fighter.Actor, 10.0f, ImpTags), 20.0f, 0.0001f);
+		GrantFlats(Fighter.Actor, {{FName(UCataclysmCommand::MinionReserveAddedStat), 10.0f},
+								   {FName(UCataclysmCommand::MinionReservePercentLessStat), 50.0f}});
+		Test.TestEqual(TEXT("and with half less beside it, 15: the 10 is added after the reduction"),
+					   UCataclysmCommand::ReserveFor(Fighter.Actor, 10.0f, ImpTags), 15.0f, 0.0001f);
+	}
+
+	/**
+	 * `minion_death_takes_nearest_enemy`, read by `UCataclysmCommand::TakeTheNearestOnAFollowersDeath`. Dominion, the
+	 * owner's Ritualist tree edit of 2026-12-20. A commander on the players' side with a pool of 150 and a Common enemy
+	 * 3 m from where a follower died, reserving 10: nothing taken with nothing granted; granted 1, the enemy is taken.
+	 * Who is taken, and the reserve, the reach, the room and the chains are `Cataclysm.Dominion.`'s.
+	 */
+	void ProbeMinionDeathTakesNearestEnemy(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Commander = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector(2300.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+		UAbilitySystemComponent* Pool = Commander ? Commander->GetAbilitySystemComponent() : nullptr;
+		if (!Test.TestTrue(TEXT("set-up: a commander and an enemy"), Pool && Enemy))
+		{
+			return;
+		}
+		Commander->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(1000.0f);
+		if (!Pool->GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			Pool->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Commander));
+		}
+		Pool->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FVector Where(2000.0f, 0.0f, 0.0f);
+
+		Test.TestNull(TEXT("nothing granted: a follower's death takes nobody"),
+					  UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, 10.0f));
+		GrantFlats(Commander, {{FName(UCataclysmCommand::MinionDeathTakesNearestEnemyStat), 1.0f}});
+		Test.TestTrue(TEXT("minion_death_takes_nearest_enemy is read: 1 granted takes the enemy 3 m away"),
+					  UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, 10.0f) == Enemy);
 	}
 
 	/**
@@ -22633,14 +22551,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("cripple_and_weaken_duration"), &ProbeCrippleAndWeakenDuration},
 			{TEXT("melee_reach_metres"),  &ProbeMeleeReach},
 			{TEXT("melee_reach_centimetres"), &ProbeMeleeReachCentimetres},
-			{TEXT("minion_death_replaced_every_seconds"), &ProbeReplacedOnDeath},
-			{TEXT("minion_explosion_replaced_every_seconds"), &ProbeReplacedOnExplosion},
 			{TEXT("minion_death_blast_percent_of_maximum_health"), &ProbeDeathBlastPercent},
 			{TEXT("minion_death_blast_radius_metres"), &ProbeDeathBlastRadius},
 			{TEXT("lethal_hit_survived_every_seconds"), &ProbeLethalHitSurvived},
 			{TEXT("damage_immunity_after_lethal_hit_seconds"), &ProbeImmuneAfterLethalHit},
 			{TEXT("shield_break_destroys_minion_every_seconds"), &ProbeShieldWard},
-			{TEXT("skill_cost_paid_from_energy_shield"), &ProbeCostPaidFromShield},
 			{TEXT("skill_cost_paid_from_health"), &ProbeCostPaidFromHealth},
 			{TEXT("one_enemy_per_use"), &ProbeOneEnemyPerUse},
 			{TEXT("same_skill_twice_refused"), &ProbeSameSkillTwiceRefused},
@@ -22862,6 +22777,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("movement_leap_chain_reach_metres"), &ProbeMovementLeapChainReachMetres},
 			{TEXT("movement_leap_chain_leaps"), &ProbeMovementLeapChainLeaps},
 			{TEXT("aura_stands_around_permanent_minion"), &ProbeAuraStandsAroundPermanentMinion},
+			{TEXT("minions_replicate_your_auras"), &ProbeMinionsReplicateYourAuras},
 			{TEXT("summon_joined_by_a_line_cripple_percent"), &ProbeSummonJoinedByALineCripplePercent},
 			{TEXT("projectile_rack_follows_aim_metres_per_second"), &ProbeProjectileRackFollowsAim},
 			{TEXT("projectile_rack_bursts_twice_percent"), &ProbeProjectileRackBurstsTwicePercent},
@@ -23066,6 +22982,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_arming_speed"), [](FAutomationTestBase& Test) { ProbeTrapIncrease(Test, /*bArming=*/true); }},
 			{TEXT("trap_trigger_radius"), [](FAutomationTestBase& Test) { ProbeTrapIncrease(Test, /*bArming=*/false); }},
 			{TEXT("minion_reserve_percent_less"), &ProbeReservePercentLess},
+			{TEXT("minion_reserve_added"), &ProbeReserveAdded},
+			{TEXT("minion_death_takes_nearest_enemy"), &ProbeMinionDeathTakesNearestEnemy},
 			{TEXT("mana_reserve_reduction"), [](FAutomationTestBase& Test)
 			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 40.0f); }},
 			{TEXT("mana_reserve_percent_less"), [](FAutomationTestBase& Test)
@@ -23089,7 +23007,6 @@ namespace CataclysmStatExemptionTest
 			{TEXT("curse_death_extra_imps"), &ProbeCurseDeathExtraImps},
 			{TEXT("energy_shield_on_minion_death_percent"), &ProbeShieldOnMinionDeath},
 			{TEXT("minion_lifetime_renewed_every_seconds"), &ProbeLifetimeRenewed},
-			{TEXT("kill_summons_minion_where_it_fell"), &ProbeKillSummonsMinion},
 			{TEXT("armor_overwhelm_halved"), &ProbeArmorOverwhelmHalved},
 			{TEXT("ultimate_fervour_cost_reduction"), &ProbeUltimateFervourCostReduction},
 			{TEXT("fervour_decay_grace_seconds"), &ProbeFervourDecayGraceSeconds},

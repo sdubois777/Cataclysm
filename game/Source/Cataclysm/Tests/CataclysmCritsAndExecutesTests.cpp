@@ -28,10 +28,10 @@
 /**
  * Critical strikes, executes and kills that speed the next one (the Death trees' slice C4d1, 2026-11-25): the Shadow's
  * "2 for each critical strike you land" and Telling Blows; the Soul Collector's Reaper's Edge; the Shadow's Relentless
- * and Chain Execution. One test gives rows by hand; three go through a real player's hit and kill handlers, on the
- * scene `Cataclysm.Swarm.` builds; one reads the real rows. THE TEST OF RELENTLESS'S SIZING BY THE WHOLE HUNDREDS OF
- * FERVOUR HELD WAS REMOVED with that sizing in the Shadow tree's C++ slices (2026-12-21): slice S6 made Relentless a
- * burst, and no row used it any more. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
+ * and Chain Execution. One test gives rows by hand; three go through a real player's hit and kill handlers, on a
+ * scene of a real player on a real player state; one reads the real rows. THE TEST OF RELENTLESS'S SIZING BY THE
+ * WHOLE HUNDREDS OF FERVOUR HELD WAS REMOVED with that sizing in the Shadow tree's C++ slices (2026-12-21): slice S6
+ * made Relentless a burst, and no row used it any more. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
  * Execution is an own stack of critical strike multiplier on a kill, not the next-hit charge, and no row grants that
  * charge on a kill: the charge test below builds its row by hand and still proves the `kill` path the generator allows.
  */
@@ -127,7 +127,7 @@ namespace CataclysmCritsAndExecutesTest
 		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 0.0f);
 	}
 
-	/** A real player on a real player state, as `Cataclysm.Swarm.` builds one, with a Fervour pool of 100. */
+	/** A real player on a real player state, with a Fervour pool of 100. */
 	struct FCritScene
 	{
 		ACataclysmPlayerCharacter* Player = nullptr;
