@@ -1942,8 +1942,6 @@ bool FCataclysmPlacedBossWarChampionLoadTest::RunTest(const FString& Parameters)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
-
 // ---------------------------------------------------------------------------
 // A boss floor's stairs stay sealed until its placed Boss dies, and a boss whose death does not win the run takes the
 // last floor's guaranteed items. Issue #3047 B-2.
@@ -10155,3 +10153,5 @@ bool FCataclysmBossFloorLoadedBossWaitsTest::RunTest(const FString& Parameters)
 							Saved->bWaitsForThePlayersFirstAction ? 1 : 0));
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS
