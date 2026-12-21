@@ -1741,8 +1741,9 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
     assert re.search(r"TGuardValue<float> SaysHowMuchItTook\(HitBeingAnnouncedPercentOfMaxHealth, "
                      r"PercentOfMaxHealthLost\);\s*ActOnEvent\(FName\(TEXT\(\"hit_taken\"\)\), nullptr, "
                      r"FMath::Max\(0\.0f, PercentOfMaxHealthLost\), bLanded,\s*"
-                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge.
-                     r"bDamageOverTime \|\| bOwnBlow \? nullptr : Attacker\);", engine)
+                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge. A tick never reaches
+                     # this call since 2026-12-21 ("yes, ignore dot"), so only the character's own blow names nobody.
+                     r"bOwnBlow \? nullptr : Attacker\);", engine)
     assert "State.HitTakenPercentOfMaxHealth = HitBeingAnnouncedPercentOfMaxHealth;" in engine
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
     # THROUGH `IsJudgedWhereItsStackIsGranted` SINCE THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951), which asks

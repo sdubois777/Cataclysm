@@ -32974,7 +32974,6 @@ bool FCataclysmAnswersHitsOnlyEveryHitTakenRowTest::RunTest(const FString&)
 	return true;
 }
 
-#endif // WITH_AUTOMATION_TESTS
 
 namespace CataclysmThrownMineRowTest
 {
@@ -33967,3 +33966,5 @@ bool FCataclysmWhipSwingThrowRowTest::RunTest(const FString&)
 	TestEqual(TEXT("with no wait between targets"), Action->TriggerCooldownSeconds, 0.0f, 0.001f);
 	return true;
 }
+
+#endif // WITH_AUTOMATION_TESTS

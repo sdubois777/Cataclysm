@@ -3278,7 +3278,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Cast<UCataclysmAbilitySystemComponent>(
 							GetOwningAbilitySystemComponent()))
 				{
-					UCataclysmStacks::NoteDamageTaken(Cataclysm);
+					// A HIT OR NOT: Carnage and Feast answer a hit only (2026-12-21).
+					UCataclysmStacks::NoteDamageTaken(
+						Cataclysm, /*bAHit=*/!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse);
 				}
 			}
 
