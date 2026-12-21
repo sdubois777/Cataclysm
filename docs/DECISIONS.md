@@ -4,11 +4,14 @@ Decisions made outside the Google Drive documents, newest first.
 
 ## 2026-12-20 — The Ritualist tree as the owner edited it: Hive Mind's minions carry the player's auras, Dominion takes the nearest enemy when a minion dies, For the Horde turns energy shield into Fervour, and Press-Ganged's replacement is gone
 
-**SAID FIRST.** Not yet built or run in Unreal: the build, the editor step, the whole Unreal suite and three guard proofs
-are a later window, and its figures are added here when they are printed. Nobody has played it. The design workbook,
-`docs/All_Things_Cataclysm.xlsx`, is not changed by this branch: `tools/reapply_ritualist_tree_edit_workbook.py` writes
-the four row changes into it after the Soul Collector and Shadow batches, and the CSVs here were generated from a scratch
-copy it was run on.
+**SAID FIRST.** Nobody has played it. Built and run in Unreal in two windows on 2026-12-21. The first, at d848cc5ee, ran
+three guard proofs, each as predicted: Hive Mind's copies standing around each follower (both Cataclysm.HiveMind. tests
+failed with it broken), Dominion's taking on a follower's death (all four Cataclysm.Dominion. tests), and For the Horde
+reading the shield before its removal (its Cataclysm.DemonicRows. test); its whole run performed 8080 tests, 8080
+succeeded. The second, at 186ec3622 after the Shadow batch merged, ran no proofs: Cataclysm.HiveMind. 2 of 2,
+Cataclysm.Dominion. 4 of 4, Cataclysm.DemonicRows. 15 of 15, and the whole run 8103 performed, 8103 succeeded, 0 saves
+left behind, every declared test reported. `tools/reapply_ritualist_tree_edit_workbook.py` wrote the five row changes
+into `docs/All_Things_Cataclysm.xlsx` after that merge ('Passive Effects' 1192 to 1194 rows).
 
 - **Room for One More** says "+30 maximum Fervour." Wording only.
 - **The Swarm becomes The Maddening Swarm**: "Your minions have a 30% chance to inflict Madness on hit."
