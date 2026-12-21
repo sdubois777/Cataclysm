@@ -243,6 +243,7 @@ namespace
 		{ TEXT("class_resource_above_half"), ECataclysmStatScale::PerPointOfClassResourceAboveHalf },
 		{ TEXT("evasion"), ECataclysmStatScale::PerPercentOfEvasion },
 		{ TEXT("evasion_before_removal"), ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval },
+		{ TEXT("energy_shield_before_removal"), ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval },
 		{ TEXT("trap_kinds_active"), ECataclysmStatScale::PerTrapKindActive },
 		{ TEXT("player_seconds_stationary"), ECataclysmStatScale::PerSecondPlayerStationary },
 		{ TEXT("gadget_empowered_fervour"), ECataclysmStatScale::PerFervourGadgetEmpowered },
@@ -2521,6 +2522,7 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	case ECataclysmStatScale::PerPointOfClassResourceAboveHalf:
 	case ECataclysmStatScale::PerPercentOfEvasion:
 	case ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval:
+	case ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval:
 	case ECataclysmStatScale::PerSecondPlayerStationary:
 	case ECataclysmStatScale::PerFervourGadgetEmpowered:
 	case ECataclysmStatScale::PerFervourGadgetOverclocked:
@@ -2543,6 +2545,9 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 			break;
 		case ECataclysmStatScale::PerPercentOfEvasionBeforeRemoval:
 			Reading = State.EvasionBeforeRemoval;
+			break;
+		case ECataclysmStatScale::PerPointOfEnergyShieldBeforeRemoval:
+			Reading = State.EnergyShieldBeforeRemoval;
 			break;
 		case ECataclysmStatScale::PerFervourGadgetEmpowered:
 			Reading = State.GadgetEmpoweredFervour;

@@ -983,8 +983,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsTauntRenewsAndEndsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * C3's beat, through the replacement path (`UCataclysmSummonSkill::SummonReplacementAt`, which Press-Ganged, Rekindled
- * and a re-summon take): the first beat as it appears leaves the enemy 3 m off 3 s. Half a second on, a step lands
+ * C3's beat, through the replacement path (`UCataclysmSummonSkill::SummonReplacementAt`, which a re-summon takes, as
+ * Press-Ganged and Rekindled did until they were removed): the first beat as it appears leaves the enemy 3 m off 3 s. Half a second on, a step lands
  * nothing (THE CONTROL: not due) and 2.5 s are left; a second after the first beat it lands again and 3 s are left.
  * Then the minion dies: the taunt ends at once (`UCataclysmTaunt`, Q1) and a corpse beats no more.
  */
@@ -1746,7 +1746,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDeathSkillsPermanentRaiseTest,
 /**
  * N1 (`Permanent=1`, read in `UCataclysmSummonSkill::RecordTheSkillOn`): a summon stating it raises an imp with no
  * lifespan, which the engine reads as one that never expires, and a replacement of it (`SummonReplacementAt`, the route
- * Press-Ganged, a re-summon and a spawn at a kill take) has none either; the raise holds its reserve while it stands.
+ * a re-summon and a spawn at a kill take) has none either; the raise holds its reserve while it stands.
  * THE CONTROL: the same cell stating `Duration=8` and no `Permanent` raises an imp with its 8 seconds to live.
  */
 bool FCataclysmDeathSkillsPermanentRaiseTest::RunTest(const FString&)

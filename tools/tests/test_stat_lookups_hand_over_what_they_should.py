@@ -450,6 +450,17 @@ INVENTORY = {
         "Issue #2787, branch B. The call it replaced, the skill templates' "
         "PassiveStatFor for The Swarm's minion cap, went with the cap",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(MinionDeathTakesNearestEnemyStat), FGameplayTagContainer(), 0.0f'):
+        "Dominion's flag, asked when a follower has died and no blow is in "
+        'hand; no attribute, so nought is the fallback. The owner\'s '
+        'Ritualist tree edit of 2026-12-20',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(MinionReserveAddedStat), Tags, 0.0f'):
+        "Hive Mind's Fervour added to what one follower reserves, after every "
+        'reduction, asked with the same tags as the two beside it; no '
+        'attribute, so nought is the fallback, and no blow is in hand. The '
+        "owner's Ritualist tree edit of 2026-12-20",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ManaReserveReductionStat), Tags, 0.0f'):
         'the mana points taken off what one held aura reserves, asked with '
         "the aura's tags so a row requiring Slot.Aura reaches only auras; no "
@@ -1290,14 +1301,6 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost_of_current")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(UCataclysmCommand::PossessionThresholdBonusStat), SkillTags, Mine->GetNumericAttribute(Stat)'):
-        "an aura's upkeep and a skill's own numbers, asked with no blow "
-        'in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(bForExplosion ? ReplacedOnExplosionStat : ReplacedOnDeathStat), FGameplayTagContainer(), 0.0f'):
-        "the seconds between replacements of a lost minion, a flag read off "
-        'the commander after a death, with no blow or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmStacks.cpp',
      'FName(CarnageFromDamageTakenStat), FGameplayTagContainer(), AbilitySystem->GetNumericAttribute(Flag)'):
         'how long a stack lasts and how many may be held, read off the '
@@ -1530,17 +1533,14 @@ INVENTORY = {
         'ready, asked once a frame by the controller about the character and '
         'not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
-     'FName(CostPaidFromEnergyShieldStat), FGameplayTagContainer(), 0.0f'):
-        "Cast from Ward's flag, asked when a cost is weighed against the pools, "
-        'which is a question about the character and not about one skill',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromHealthStat), FGameplayTagContainer(), 0.0f'):
         'the flag that moves a cost onto health, asked when the pool that pays '
         'is chosen, which is a question about the character and not one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
      'FName(CostPaidFromHealthWhenShortStat), FGameplayTagContainer(), 0.0f'):
         'the health paid for each mana when mana is short, asked when a cost is '
-        'weighed against the pools, as Cast from Ward is',
+        'weighed against the pools, which is a question about the character '
+        'and not about one skill',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'WardStat, FGameplayTagContainer(), 0.0f'):
         "Sacrificial Ward's interval, a flag read off the defender when a blow "
@@ -1724,6 +1724,11 @@ INVENTORY = {
         "whether an aura stands around its caster's nearest permanent minion "
         "(Pall of Ending's skill enchantment, DTH-ALL-A-4, 2026-12-19), asked "
         "with the skill's tags as the ring chooses its centre; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
+     'FName(MinionsReplicateYourAurasStat), SkillTags, 0.0f'):
+        "whether every follower carries a ring of the aura (Hive Mind, the "
+        "owner's Ritualist tree edit of 2026-12-20), asked with the skill's "
+        "tags at each pulse before any blow is dealt",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(BuffRingOnAimedEnemyMetresStat), SkillTags, 0.0f'):
         "how far a ring of traps may be centred on the enemy nearest the aim "
@@ -2169,12 +2174,6 @@ INVENTORY = {
         "Rekindled's seconds between two lifetimes renewed, asked of the "
         "summoner when a minion's time runs out (the demonic tree rework of "
         "2026-11-24); an expiry is not a skill, so no tags, and no blow",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(KillSummonsMinionStat), FGameplayTagContainer(), 0.0f'):
-        "The Swarm's flag, asked by SummonAtAKillFor of the commander at a "
-        "kill of its own or one of its minions' (the demonic tree rework of "
-        "2026-11-24); the kill has already happened and no skill of it is "
-        "in hand, so no tags and no blow",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
      'FName(KillSpawnsMinionStat), FGameplayTagContainer(), 0.0f'):
         "the flag by which a kill spawns one minion of the first summon skill "

@@ -7828,6 +7828,9 @@ SCALES = {
     "class_resource_above_half": (0.0, 1000.0, "points of the class resource"),
     "evasion": (0.0, 100.0, "a percentage of evasion chance"),
     "evasion_before_removal": (0.0, 100.0, "a percentage of evasion chance"),
+    # AND FOR THE HORDE'S "half the maximum Energy Shield you would otherwise have" (the owner's Ritualist tree edit of
+    # 2026-12-20): the `max_energy_shield` line without its removal rows, in points.
+    "energy_shield_before_removal": (0.0, 1000000.0, "maximum energy shield"),
     "trap_kinds_active": (0.0, 10.0, "a number of trap kinds"),
     "player_seconds_stationary": (0.0, 60.0, "a number of seconds"),
     # AND THE GADGET ASKED, ITS EMPOWERED AND OVERCLOCKED FERVOUR: Overcharge's "per Fervour consumed" and Overclock's

@@ -2981,8 +2981,7 @@ bool ACataclysmMinion::RenewLifetimeIfRekindled()
 		return false;
 	}
 
-	// THE KEYSTONE'S INTERVAL IS ITS ROW'S FIGURE, and above nought IS the keystone being held, the shape
-	// Press-Ganged's stat takes. The clock is the summoner's, so one renewal in five seconds whatever is expiring.
+	// THE KEYSTONE'S INTERVAL IS ITS ROW'S FIGURE, and above nought IS the keystone being held. The clock is the summoner's, so one renewal in five seconds whatever is expiring.
 	const float Every = Theirs->StatForSkill(FName(LifetimeRenewedEverySecondsStat), FGameplayTagContainer(), 0.0f);
 	if (Every <= 0.0f || !Theirs->MayRenewMinionLifetime())
 	{

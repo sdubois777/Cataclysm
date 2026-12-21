@@ -629,9 +629,6 @@ bool UCataclysmGameplayAbility::PoolCovers(
 		: Held >= Cost;
 }
 
-const TCHAR* UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat =
-	TEXT("skill_cost_paid_from_energy_shield");
-
 const TCHAR* UCataclysmGameplayAbility::CostPaidFromHealthWhenShortStat =
 	TEXT("skill_cost_paid_from_health_when_short");
 
@@ -661,14 +658,6 @@ FGameplayAttribute UCataclysmGameplayAbility::PoolPaying(
 		&& AbilitySystem->GetNumericAttribute(Shield) + AbilitySystem->GetNumericAttribute(Pool) >= Cost)
 	{
 		return Pool;
-	}
-
-	if (Cataclysm && Pool == UCataclysmVitalAttributeSet::GetManaAttribute()
-		&& Cataclysm->StatForSkill(FName(CostPaidFromEnergyShieldStat),
-								   FGameplayTagContainer(), 0.0f) > 0.0f
-		&& PoolCovers(AbilitySystem, Shield, Cost))
-	{
-		return Shield;
 	}
 
 	// AND HEALTH, AT THE ROW'S PRICE, WHEN MANA IS SHORT. Ruled 2026-10-06. See
@@ -744,7 +733,7 @@ bool UCataclysmGameplayAbility::CheckCost(
 
 	// OUT OF WHICHEVER POOL THIS CHARACTER PAYS FROM, asked of the function above
 	// so that every payer asks exactly the same question. Issues
-	// #1067 and #1901, and #1515 for the energy shield Cast from Ward adds.
+	// #1067 and #1901.
 	return PoolPaying(AbilitySystem, Cost).IsValid();
 }
 

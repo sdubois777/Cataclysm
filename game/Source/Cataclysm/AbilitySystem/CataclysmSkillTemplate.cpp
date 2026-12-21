@@ -4906,14 +4906,15 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// you"). The row states where the enemy ends up, and a shove first would spend the target's displacement share
 	// (`CataclysmDisplace`) and leave the pull shorter. THROUGH `ApplyPullFrom`, so crowd control resistance, the
 	// health ceiling, displacement immunity and the share all apply as they do to every pull.
-	const float RowPullCm = PullTowardAimCm();
+	// AND NOTHING MOVES AT ALL WHILE `bDisplacesNothing` IS SET: Hive Mind's copies of an aura (2026-12-20).
+	const float RowPullCm = bDisplacesNothing ? 0.0f : PullTowardAimCm();
 	const bool bRowPulls = RowPullCm > 0.0f;
 	const FVector StoodBeforeTheShove = Target->GetActorLocation();
 	if (bRowPulls)
 	{
 		UCataclysmSkillEffects::ApplyPullFrom(Self, Target, PullTowardAimPoint(), RowPullCm);
 	}
-	else if (ApplyKnockbackTo(Self, Target))
+	else if (!bDisplacesNothing && ApplyKnockbackTo(Self, Target))
 	{
 		StrikeTheWallImpact(Self, Target);
 	}
@@ -4921,7 +4922,7 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// AND A BODY THE KNOCKBACK MOVED IS THROWN INTO THE ENEMIES ON ITS PATH, for a row of
 	// `KnockbackThrowsIntoOthersPercentStat` (Molten Crush, DEM-HAM-H-1, 2026-12-18): after the shove and its wall impact,
 	// along the path the target actually moved. Not for a row's pull, which replaced the knockback. Nothing with no row.
-	if (!bRowPulls)
+	if (!bRowPulls && !bDisplacesNothing)
 	{
 		ThrowIntoOthers(Self, Target, StoodBeforeTheShove, Dealt);
 	}
@@ -4969,7 +4970,8 @@ bool UCataclysmSkillTemplate::LayTheLandedBlowsHolds(AActor* Self, AActor* Targe
 	// AND NOT ON A BLOW THAT WAS EVADED, for the reason the knockback above
 	// records. A haul, a drag or a pull is something the blow carries, and an
 	// evaded blow carries nothing to its target.
-	const bool bPinned = ApplyForcedMovementTo(Self, Target, Dealt, /*bDisplacementsReplaced=*/bRowPulls);
+	const bool bPinned =
+		ApplyForcedMovementTo(Self, Target, Dealt, /*bDisplacementsReplaced=*/bRowPulls || bDisplacesNothing);
 
 	// AND A KNOCKDOWN THIS CHARACTER CARRIES RATHER THAN THE ROW STATING
 	// ONE. Issue #45, for "Charge skills knock down enemies they hit for 1-2

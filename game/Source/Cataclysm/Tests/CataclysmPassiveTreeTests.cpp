@@ -10,7 +10,7 @@
 // For the map from a stat name to the attribute it drives. Issue #954.
 #include "Character/CataclysmPlayerClassStats.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
-// For the stat Cast from Ward's row carries. Issue #1515.
+// For the stat Cast from Ward's row carried until 2026-12-20, and the gameplay ability's own names.
 #include "AbilitySystem/CataclysmGameplayAbility.h"
 // For the swing time Thirst for Pain shortens. Issue #962.
 #include "AbilitySystem/CataclysmBasicAttack.h"
@@ -50,8 +50,7 @@
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
 // For the flag saying a character's skills cost no health. Issue #1051.
 #include "AbilitySystem/CataclysmSkillTemplate.h"
-// For Summon Imp and the two stats Press-Ganged and Rekindled are read by.
-// Issue #1515.
+// For Summon Imp. Issue #1515.
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 // For the weapon skill table, which says which damage types a weapon type can
 // carry and so which creation choices are legal. Issue #1055.
@@ -11104,7 +11103,7 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 // `UCataclysmPassiveTree::AccumulateInto`.
 //
 // THREE READ AN ATTRIBUTE AND THE FOURTH MUST NOT, which is the one thing to
-// get right here. Dominion, Crowned and The Swarm are unconditioned flat rows,
+// get right here. Dominion, Crowned and The Maddening Swarm (The Swarm until 2026-12-20) are unconditioned flat rows,
 // so they are folded into an attribute. Spreading Hurt carries
 // `can_cripple_or_weaken`, and a CONDITIONAL ROW IS NEVER FOLDED INTO AN
 // ATTRIBUTE -- it would be stale the moment the character's state moved -- so
@@ -11159,26 +11158,28 @@ namespace CataclysmFourRowTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveDominionOnARealCharacterTest,
-	"Cataclysm.Passives.DominionRaisesARealRitualistsPossessionThreshold",
+	"Cataclysm.Passives.DominionTakesTheNearestEnemyWhenARealRitualistsMinionDies",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_a_kA` Dominion on a real character. Issue #1718.
+ * `Ritualist_keystone_a_kA` Dominion on a real character, the owner's Ritualist tree edit of 2026-12-20:
  *
- * "A blow that leaves a target below 65% health can take it, rather than below
- * half."
+ * "When one of your minions dies, it possesses the nearest non boss enemy. The possessed enemy reserves the same amount
+ * of fervour as the original minion."
  *
- * THE ROW HOLDS 15 AND NOT 65, AND THAT IS THE WHOLE SHAPE. Subjugate's own row
- * states `HealthThresholdPercent=50` and is the only place that figure is
- * written; this stat is ADDED to it. A stat holding 65 outright would state the
- * skill's number a second time and win, so re-tuning the skill row would
- * silently do nothing.
+ * IT RAISED SUBJUGATE'S HEALTH THRESHOLD until that edit, on `possession_threshold_bonus` flat 15 (issue #1718); the
+ * edit removed the stat and its attribute. THE ROW IS NOW A FLAG of 1 on `minion_death_takes_nearest_enemy`, read by
+ * `UCataclysmCommand::TakeTheNearestOnAFollowersDeath` from the death hook.
+ *
+ * READ FROM THE ROW AND SPENT THROUGH THE PLAYER STATE. An imp of the Ritualist's, reserving 10, dies 3 m from an
+ * enemy: with nothing spent the enemy is still an enemy; with Dominion it is the Ritualist's thrall, reserving 30, the
+ * larger of the imp's 10 and a Common's 30. The rest of the rule -- the boss passed over, the reach, the rarity, the
+ * room, the chains -- is `Cataclysm.Dominion.`'s.
  */
 bool FCataclysmPassiveDominionOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmFourRowTest;
-	using Combat = UCataclysmCombatAttributeSet;
 
 	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
 	if (!TestTrue(TEXT("the class console variable exists"),
@@ -11201,56 +11202,70 @@ bool FCataclysmPassiveDominionOnARealCharacterTest::RunTest(const FString&)
 	}
 
 	const FName Node(TEXT("Ritualist_keystone_a_kA"));
-
-	// WHAT THE ROW IS AUTHORED AS, CHECKED BEFORE ANYTHING IS SPENT. The stat
-	// starts at zero, so an `increased` row would multiply nothing and grant
-	// nothing, and the assertion below would read the same zero it started from
-	// without saying why.
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
 	if (!TestEqual(TEXT("Dominion grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("and it is the bonus to the possession threshold"),
-			  Effects[0]->Stat, FString(TEXT("possession_threshold_bonus")));
-	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind,
-			  FString(TEXT("flat")));
-	TestEqual(TEXT("of fifteen"), Effects[0]->ValuePerPoint, 15.0f);
-	TestEqual(TEXT("and carrying no condition, which is what lets the "
-				   "possession read the attribute directly"),
-			  Effects[0]->Condition, FString());
+	TestEqual(TEXT("and it is the flag that a follower's death takes the nearest enemy"),
+			  Effects[0]->Stat, FString(UCataclysmCommand::MinionDeathTakesNearestEnemyStat));
+	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of one"), Effects[0]->ValuePerPoint, 1.0f);
 
-	const FGameplayAttribute Bonus =
-		Combat::GetPossessionThresholdBonusAttribute();
+	// ONE LOSS BESIDE ONE ENEMY: an imp of the player's reserving 10 dies 3 m from a fresh enemy. Answers the enemy.
+	const auto EnemyBesideALoss = [&](float Across) -> ACataclysmEnemyCharacter*
+	{
+		const FVector Where = Player.Character->GetActorLocation() + FVector(Across, 20.0f * 100.0f, 0.0f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Where + FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+		ACataclysmMinion* Imp =
+			ACataclysmMinion::Spawn(Player.Character, Where, /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Imp"));
+		if (!Enemy || !Imp)
+		{
+			AddError(TEXT("Could not place the enemy or the imp."));
+			return nullptr;
+		}
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(1000.0f);
+		UCataclysmCommand::HoldReserve(Player.Character, Imp, 10.0f);
+		if (UAbilitySystemComponent* ImpSystem = UCataclysmTargeting::AbilitySystemOf(Imp))
+		{
+			ImpSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		}
+		return Enemy;
+	};
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("an unspent Ritualist gets no bonus to the threshold"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 0.0f, 0.001f);
+	// A POOL WITH ROOM FOR THE THRALL, so the room is not what decides: what a fresh Ritualist's pool holds is not this
+	// test's subject.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+												  150.0f);
+	ACataclysmEnemyCharacter* Untaken = EnemyBesideALoss(0.0f);
+	if (!Untaken)
+	{
+		return false;
+	}
+	TestTrue(TEXT("with nothing spent the enemy beside the dead imp is still an enemy"),
+			 UCataclysmCommand::CommanderOf(Untaken) == nullptr);
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-
-	TestEqual(TEXT("taking Dominion is worth fifteen points of threshold"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 15.0f, 0.001f);
-
-	// AND FIFTEEN ON TOP OF SUBJUGATE'S OWN FIFTY IS THE SIXTY-FIVE THE NODE
-	// PROMISES. The fifty is written here rather than read from the skill row
-	// because this test has no skill; `test_every_value_appears_in_the_nodes_own_description`
-	// in tools/tests/ is what ties the workbook value to the skill's own figure,
-	// and it fails if either moves.
-	TestEqual(TEXT("which with Subjugate's own 50 is the 65% the node states"),
-			  50.0f + Player.AbilitySystem->GetNumericAttribute(Bonus),
-			  65.0f, 0.001f);
-
-	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
-									   TArray<FName>());
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("and giving the point back takes it away again"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 0.0f, 0.001f);
-
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+												  150.0f);
+	ACataclysmEnemyCharacter* Taken = EnemyBesideALoss(40.0f * 100.0f);
+	if (!Taken)
+	{
+		return false;
+	}
+	TestTrue(TEXT("WITH DOMINION THE ENEMY BESIDE THE DEAD IMP IS THE RITUALIST'S THRALL"),
+			 UCataclysmCommand::CommanderOf(Taken) == Player.Character);
+	TestEqual(TEXT("reserving 30, the larger of the imp's 10 and a Common's 30"), Taken->ReservedFervour, 30.0f,
+			  0.001f);
 	return true;
 }
 
@@ -11490,26 +11505,23 @@ bool FCataclysmPassiveCrownedOnARealCharacterTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSwarmOnARealCharacterTest,
-	"Cataclysm.Passives.TheSwarmGivesARealRitualistAMinionWhereItsKillFell",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveMaddeningSwarmOnARealCharacterTest,
+	"Cataclysm.Passives.TheMaddeningSwarmGivesARealRitualistsMinionsAThirtyPercentMadnessChance",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_b_kA` The Swarm on a real character. Issue #1718, issue #2787's branch B, and the demonic tree
- * rework of 2026-11-24.
+ * `Ritualist_keystone_b_kA` The Maddening Swarm on a real character. The owner's Ritualist tree edit of 2026-12-20.
  *
- * "When you or one of your minions kills an enemy, a new minion is summoned where it fell, if your Fervour has room
- * for it."
+ * "Your minions have a 30% chance to inflict madness on hit."
  *
- * IT WAS "Your minions reserve 12% reduced Fervour", flat 12 on `minion_reserve_percent_less`, from issue #2787 until
- * the rework, which found it a far weaker copy of Crowned (two more imps in 150 Fervour, where Crowned fits fifteen
- * more) and the owner approved the change on 2026-11-24.
+ * IT WAS THE SWARM until that edit, a flag on `kill_summons_minion_where_it_fell` that summoned a minion where a kill
+ * fell. The owner ruled the replaced mechanic used nowhere else and removed with its code.
  *
- * THE ROW HOLDS 1, a flag, on `kill_summons_minion_where_it_fell`. Read where a kill is heard,
- * `UCataclysmSummonSkill::SummonAtAKillFor`: with the node, a kill of an enemy summons a minion where it fell; without
- * it, nothing. Which kills (a minion's too) and the Wand's kind are `Cataclysm.Swarm.`.
+ * THE ROW HOLDS 30, flat, on `minion_madness_chance`, the stat the minion ailment affixes already grant (issue #3098,
+ * Part 6). Read by `UCataclysmAilments::MinionChancesFor` when a minion's blow lands, so this asks that function: with
+ * the node a minion's chances carry Madness at 30; without it, none.
  */
-bool FCataclysmPassiveSwarmOnARealCharacterTest::RunTest(const FString&)
+bool FCataclysmPassiveMaddeningSwarmOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmFourRowTest;
@@ -11538,44 +11550,117 @@ bool FCataclysmPassiveSwarmOnARealCharacterTest::RunTest(const FString&)
 
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
-	if (!TestEqual(TEXT("The Swarm grants one stat"), Effects.Num(), 1))
+	if (!TestEqual(TEXT("The Maddening Swarm grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("and it is the flag that summons a minion at a kill"),
-			  Effects[0]->Stat, FString(UCataclysmSummonSkill::KillSummonsMinionStat));
+	TestEqual(TEXT("and it is a minion's chance to inflict Madness"),
+			  Effects[0]->Stat, FString(TEXT("minion_madness_chance")));
 	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind,
 			  FString(TEXT("flat")));
-	TestEqual(TEXT("of one"), Effects[0]->ValuePerPoint, 1.0f);
+	TestEqual(TEXT("of thirty"), Effects[0]->ValuePerPoint, 30.0f);
 	TestEqual(TEXT("and carrying no condition"),
 			  Effects[0]->Condition, FString());
 
-	ACataclysmEnemyCharacter* Enemy =
-		World->SpawnActor<ACataclysmEnemyCharacter>(FVector(500.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: an enemy"), Enemy))
-	{
-		return false;
-	}
-	Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
-	const FVector Fell(500.0f, 300.0f, 0.0f);
+	FGameplayTagContainer MinionTags;
+	MinionTags.AddTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Minion"))));
+	const FName Madness(TEXT("Cataclysm.AilmentChance.Madness"));
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestNull(TEXT("an unspent Ritualist's kill summons nothing"),
-			 UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell));
+	TestFalse(TEXT("an unspent Ritualist's minions carry no Madness chance"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).Contains(Madness));
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	ACataclysmMinion* Summoned = UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell);
-	TestTrue(TEXT("taking The Swarm summons a minion where the kill fell"),
-			 IsValid(Summoned) && FVector::Dist2D(Summoned->GetActorLocation(), Fell) < 1.0);
+	TestEqual(TEXT("taking The Maddening Swarm gives its minions a 30% Madness chance"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).FindRef(Madness), 30.0f);
 
 	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
 									   TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestNull(TEXT("and giving the point back summons nothing again"),
-			 UCataclysmSummonSkill::SummonAtAKillFor(Player.Character, Enemy, Fell));
+	TestFalse(TEXT("and giving the point back takes it away again"),
+			  UCataclysmAilments::MinionChancesFor(Player.Character, MinionTags).Contains(Madness));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHiveMindReserveOnARealCharacterTest,
+	"Cataclysm.Passives.HiveMindMakesARealRitualistsMinionsReserveTenMoreFervour",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * `Ritualist_keystone_a_kB` Hive Mind's reserve, on a real character. The owner's Ritualist tree edit of 2026-12-20:
+ *
+ * "All of your minions reserve 10 more fervour than they normally would, but each one replicates your auras."
+ *
+ * IT WAS PRESS-GANGED until that edit, which replaced a minion where it died; the edit removed it.
+ *
+ * THE RESERVE ROW HOLDS 10, flat, on `minion_reserve_added`, which `UCataclysmCommand::ReserveFor` adds after every
+ * reduction (ruled that day: "exactly +10, after reductions"). So this asks that function what an imp's stated 10
+ * comes to: 10 unspent, 20 with the node, 10 again with the point given back. The auras half of the sentence has
+ * tests of its own.
+ */
+bool FCataclysmPassiveHiveMindReserveOnARealCharacterTest::RunTest(const FString&)
+{
+	using namespace CataclysmPassiveTest;
+	using namespace CataclysmFourRowTest;
+
+	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
+	if (!TestTrue(TEXT("the class console variable exists"),
+				  AsRitualist.IsUsable()))
+	{
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	FRealCharacter Player = Spawn(World);
+	if (!TestTrue(TEXT("a possessed Ritualist with an effect table"),
+				  Player.IsComplete()))
+	{
+		AddError(TEXT("If the effect table is what is missing, run  python "
+					  "tools/run_editor_python.py "
+					  "tools/generate_datatable_assets.py"));
+		return false;
+	}
+
+	const FName Node(TEXT("Ritualist_keystone_a_kB"));
+	const FCataclysmPassiveEffectRow* Reserve = nullptr;
+	for (const FCataclysmPassiveEffectRow* Row : UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node))
+	{
+		if (Row->Stat == UCataclysmCommand::MinionReserveAddedStat)
+		{
+			Reserve = Row;
+		}
+	}
+	if (!TestNotNull(TEXT("Hive Mind carries a row on minion_reserve_added"), Reserve))
+	{
+		return false;
+	}
+	TestEqual(TEXT("stated as a flat amount"), Reserve->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of ten"), Reserve->ValuePerPoint, 10.0f);
+	TestEqual(TEXT("and carrying no condition"), Reserve->Condition, FString());
+
+	const FGameplayTagContainer ImpTags = ACataclysmMinion::TagsOfType(TEXT("Imp"));
+
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("an unspent Ritualist's imp reserves its stated 10"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 10.0f, 0.0001f);
+
+	FCataclysmPassiveAllocation Allocation;
+	Allocation.Add(Node, 1);
+	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("taking Hive Mind makes it 20"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 20.0f, 0.0001f);
+
+	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(), TArray<FName>());
+	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
+	TestEqual(TEXT("and giving the point back makes it 10 again"),
+			  UCataclysmCommand::ReserveFor(Player.Character, 10.0f, ImpTags), 10.0f, 0.0001f);
 
 	return true;
 }
@@ -18683,7 +18768,8 @@ bool FCataclysmMeleeArcTargetLimitTest::RunTest(const FString&)
 }
 
 // ---------------------------------------------------------------------------
-// Press-Ganged and Rekindled, from their rows. Issue #1515.
+// Rekindled, from its row. Issue #1515. Press-Ganged was here too, until the owner's Ritualist tree edit of
+// 2026-12-20 removed it.
 // ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
@@ -19072,25 +19158,29 @@ bool FCataclysmWoundChannelingTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveReplacementRowsTest,
-	"Cataclysm.Passives.PressGangedReplacesAndRekindledKeepsARealRitualistsImp",
+	"Cataclysm.Passives.RekindledKeepsARealRitualistsImpWhoseTimeRunsOut",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_a_kB` Press-Ganged and `Ritualist_keystone_b_kC`
- * Rekindled, from their rows, on a real Ritualist holding Summon Imp.
+ * `Ritualist_keystone_b_kC` Rekindled, from its row, on a real Ritualist holding
+ * Summon Imp. Until the owner's Ritualist tree edit of 2026-12-20 this test was
+ * `...PressGangedReplacesAndRekindledKeepsARealRitualistsImp` and read
+ * `Ritualist_keystone_a_kB` Press-Ganged's replacement as well; that edit made
+ * the node Hive Mind and removed the replacement.
  *
- * READ FROM THE ROWS AND SPENT THROUGH THE PLAYER STATE, not granted by hand,
- * so this fails while either row is missing. Each row's value is the seconds
- * between two, the number its sentence states.
+ * READ FROM THE ROW AND SPENT THROUGH THE PLAYER STATE, not granted by hand,
+ * so this fails while the row is missing. Its value is the seconds between
+ * two, the number its sentence states.
  *
  * REKINDLED IS THE DEMONIC TREE REWORK'S OF 2026-11-24: "When one of your
  * minions reaches the end of its time, it stays for that long again, no more
  * than once every 5 seconds", on `minion_lifetime_renewed_every_seconds`. It
  * replaced an exploded minion until then, on
- * `minion_explosion_replaced_every_seconds`, which no row grants now.
+ * `minion_explosion_replaced_every_seconds`, which the Ritualist tree edit
+ * removed with Press-Ganged.
  *
- * AN IMP THAT DIES, with Press-Ganged held, is replaced; AN IMP WHOSE TIME RUNS
- * OUT, with Rekindled held, stays. With nothing spent, neither.
+ * AN IMP WHOSE TIME RUNS OUT, with Rekindled held, stays. With nothing spent,
+ * it does not.
  */
 bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 {
@@ -19117,7 +19207,6 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		return false;
 	}
 
-	const FName PressGanged(TEXT("Ritualist_keystone_a_kB"));
 	const FName Rekindled(TEXT("Ritualist_keystone_b_kC"));
 
 	const auto OneRow = [&](FName Node, const TCHAR* Stat) -> bool
@@ -19140,8 +19229,7 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		return TestTrue(TEXT("of the seconds between two, above nothing"),
 						Effects[0]->ValuePerPoint > 0.0f);
 	};
-	if (!OneRow(PressGanged, UCataclysmSummonSkill::ReplacedOnDeathStat)
-		|| !OneRow(Rekindled, ACataclysmMinion::LifetimeRenewedEverySecondsStat))
+	if (!OneRow(Rekindled, ACataclysmMinion::LifetimeRenewedEverySecondsStat))
 	{
 		return false;
 	}
@@ -19171,39 +19259,6 @@ bool FCataclysmPassiveReplacementRowsTest::RunTest(const FString&)
 		Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 		Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	};
-
-	// ONE LOSS: summon an imp, kill it, and say how many the skill holds after.
-	const auto LivingAfterALoss = [&]()
-	{
-		ACataclysmMinion* Imp = Skill->SummonOne();
-		UAbilitySystemComponent* ImpSystem =
-			UCataclysmTargeting::AbilitySystemOf(Imp);
-		if (!ImpSystem)
-		{
-			AddError(TEXT("The imp has no ability system."));
-			return -1;
-		}
-		ImpSystem->SetNumericAttributeBase(
-			UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
-		const int32 Living = Skill->LivingMinionCount();
-		for (ACataclysmMinion* Left : Skill->Minions)
-		{
-			if (IsValid(Left))
-			{
-				Left->Destroy();
-			}
-		}
-		Skill->LivingMinionCount();
-		return Living;
-	};
-
-	Spend({});
-	TestEqual(TEXT("with nothing spent a dead imp is not replaced"),
-			  LivingAfterALoss(), 0);
-
-	Spend({PressGanged});
-	TestEqual(TEXT("with Press-Ganged a dead imp is replaced"),
-			  LivingAfterALoss(), 1);
 
 	// AN IMP WHOSE TIME RUNS OUT: kept with Rekindled, gone without it.
 	const auto StaysWhenItsTimeRunsOut = [&]()
@@ -21618,8 +21673,9 @@ bool FCataclysmDemonicRowsSharedRuinTest::RunTest(const FString&)
 // EACH NODE BELOW ALREADY HAS A TEST THROUGH ITS REAL ROW, AND EACH OF THOSE
 // SHOWS PART OF ITS SENTENCE. Unstoppable's shows the stun half and not the
 // slow; Never Lets Go's reads the Cripple chance off the attribute and never
-// lands a blow; Press-Ganged's and Rekindled's show a replacement and not "no
-// more than once every N seconds"; Hollow Crown's shows the shield and not the
+// lands a blow; Rekindled's shows a minion kept and not "no more than once every
+// N seconds" (Press-Ganged's was here too, until the owner's Ritualist tree edit
+// of 2026-12-20 removed it); Hollow Crown's shows the shield and not the
 // 4% more damage. These show the rest, on a real character.
 // ---------------------------------------------------------------------------
 
@@ -21850,10 +21906,9 @@ bool FCataclysmNeverLetsGoRealHitTest::RunTest(const FString&)
 namespace CataclysmPartialClauseTest
 {
 	/**
-	 * A real Ritualist holding Summon Imp and these nodes, and a way to lose an
-	 * imp: summon one, take it to nothing, and say how many the skill then holds.
-	 * The same steps `PressGangedReplacesAndRekindledKeepsARealRitualistsImp`
-	 * takes, and a way to let an imp's time run out.
+	 * A real Ritualist holding Summon Imp and these nodes, and a way to let an
+	 * imp's time run out. (Its way to lose an imp went with Press-Ganged's
+	 * replacement in the owner's Ritualist tree edit of 2026-12-20.)
 	 */
 	struct FReplacer
 	{
@@ -21889,30 +21944,6 @@ namespace CataclysmPartialClauseTest
 			return true;
 		}
 
-		/** Lose one imp; how many are living after, with every one then cleared. */
-		int32 LivingAfterALoss(FAutomationTestBase& Test)
-		{
-			ACataclysmMinion* Imp = Skill->SummonOne();
-			UAbilitySystemComponent* ImpSystem = UCataclysmTargeting::AbilitySystemOf(Imp);
-			if (!ImpSystem)
-			{
-				Test.AddError(TEXT("The imp has no ability system."));
-				return -1;
-			}
-			ImpSystem->SetNumericAttributeBase(
-				UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
-			const int32 Living = Skill->LivingMinionCount();
-			for (ACataclysmMinion* Left : Skill->Minions)
-			{
-				if (IsValid(Left))
-				{
-					Left->Destroy();
-				}
-			}
-			Skill->LivingMinionCount();
-			return Living;
-		}
-
 		/** Summon one imp and let its time run out; whether it stayed, with it then cleared. */
 		bool StaysWhenItsTimeRunsOut(FAutomationTestBase& Test)
 		{
@@ -21932,44 +21963,6 @@ namespace CataclysmPartialClauseTest
 			return bStayed;
 		}
 	};
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPressGangedLimitTest,
-	"Cataclysm.PartialClauses.PressGangedReplacesARealRitualistsLostImpNoMoreThanOnceEveryTenSeconds",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * `Ritualist_keystone_a_kB` Press-Ganged: "... a new minion is summoned where it
- * died at no cost, no more than once every 10 seconds." Replaced; a second loss
- * at once, not; nine seconds on, still not; ten and a little, replaced again.
- */
-bool FCataclysmPressGangedLimitTest::RunTest(const FString&)
-{
-	using namespace CataclysmPartialClauseTest;
-
-	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
-	if (!TestTrue(TEXT("the class console variable exists"), AsRitualist.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FReplacer Ritualist;
-	if (!Ritualist.Start(*this, World, {FName(TEXT("Ritualist_keystone_a_kB"))}))
-	{
-		return false;
-	}
-
-	TestEqual(TEXT("the first loss is replaced"), Ritualist.LivingAfterALoss(*this), 1);
-	TestEqual(TEXT("a second loss at once is not"), Ritualist.LivingAfterALoss(*this), 0);
-	CataclysmTestWorld::RunClock(World, 9.0f);
-	TestEqual(TEXT("nor nine seconds after the replacement"),
-			  Ritualist.LivingAfterALoss(*this), 0);
-	CataclysmTestWorld::RunClock(World, 1.1f);
-	TestEqual(TEXT("and ten seconds and a little after it, one is again"),
-			  Ritualist.LivingAfterALoss(*this), 1);
-	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRekindledLimitTest,
@@ -23013,17 +23006,138 @@ bool FCataclysmThreadbareRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsCastFromWardTest,
-	"Cataclysm.DemonicRows.CastFromWardReachesARealRitualistFromItsRow",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsForTheHordeTest,
+	"Cataclysm.DemonicRows.ForTheHordeTakesARealRitualistsShieldAndGivesHalfItAsMaximumFervour",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ritualist_capstone_50` option 3, Cast from Ward: "A skill may be paid for
- *  with Energy Shield when your mana is not enough." A flag of 1. */
-bool FCataclysmDemonicRowsCastFromWardTest::RunTest(const FString&)
+/**
+ * `Ritualist_capstone_50` option 3, For the Horde, which replaced Cast from Ward in the owner's Ritualist tree edit of
+ * 2026-12-20: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum Energy Shield you
+ * would otherwise have."
+ *
+ * TWO ROWS: `max_energy_shield` removed, and `class_resource` flat 0.5 scaled by `energy_shield_before_removal` with a
+ * step of 1, so half a point of Fervour a point of the shield the line would hold without its removal row.
+ *
+ * ON A REAL RITUALIST FILLED TO THE CAPSTONE'S 50 POINTS. With the points spent and no option chosen, the shield is
+ * there and is the control. Choosing the option takes the maximum and the held shield to nothing and raises the
+ * maximum Fervour by half the shield's attribute, the line's unconditional, unscaled figure, which is what the reading
+ * evaluates. Giving the option back would need a respec, which this does not test.
+ */
+bool FCataclysmDemonicRowsForTheHordeTest::RunTest(const FString&)
 {
-	return CataclysmDemonicRowsTest::WearsTheRows(
-		*this, TEXT("Ritualist"), FName(TEXT("Ritualist_capstone_50")), 3,
-		{{UCataclysmGameplayAbility::CostPaidFromEnergyShieldStat, 1.0f}});
+	using namespace CataclysmDemonicRowsTest;
+
+	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
+	if (!TestTrue(TEXT("the class console variable exists"), AsRitualist.IsUsable()))
+	{
+		return false;
+	}
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	ACataclysmPlayerCharacter* Character = SpawnPossessedPlayer(World);
+	ACataclysmPlayerState* State = Character ? Character->GetPlayerState<ACataclysmPlayerState>() : nullptr;
+	UCataclysmEquipmentComponent* Equipment = Character ? Character->GetEquipment() : nullptr;
+	UCataclysmAbilitySystemComponent* AbilitySystem = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
+	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
+	if (!State || !Equipment || !AbilitySystem || !TestNotNull(TEXT("the effect table loads"), EffectTable)
+		|| !TestNotNull(TEXT("the node table loads"), NodeTable))
+	{
+		AddError(TEXT("A possessed Ritualist with both passive tables was not built. If a table is missing, run  "
+					  "python tools/run_editor_python.py tools/generate_datatable_assets.py"));
+		return false;
+	}
+
+	const FName Node(TEXT("Ritualist_capstone_50"));
+	const TArray<const FCataclysmPassiveEffectRow*> Rows = CataclysmDamagedByYouRowTest::RowsOf(EffectTable, Node, 3);
+	if (!TestEqual(TEXT("For the Horde carries two rows"), Rows.Num(), 2))
+	{
+		return false;
+	}
+	const FCataclysmPassiveEffectRow* const* Removal = Rows.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Row) { return Row->Stat == TEXT("max_energy_shield"); });
+	const FCataclysmPassiveEffectRow* const* Gain = Rows.FindByPredicate(
+		[](const FCataclysmPassiveEffectRow* Row) { return Row->Stat == TEXT("class_resource"); });
+	if (!TestNotNull(TEXT("a row removes the maximum energy shield"), Removal)
+		|| !TestNotNull(TEXT("a row grants maximum Fervour"), Gain))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the shield's row is a removal"), (*Removal)->ValueKind, FString(TEXT("removed")));
+	TestEqual(TEXT("the Fervour row is flat"), (*Gain)->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of a half"), (*Gain)->ValuePerPoint, 0.5f, 0.0001f);
+	TestEqual(TEXT("for each point of the shield before its removal"), (*Gain)->Scale,
+			  FString(TEXT("energy_shield_before_removal")));
+
+	FCataclysmPassiveAllocation Allocation;
+	int32 Filled = 0;
+	const int32 Threshold = FillClassTreeToOpen(NodeTable, TEXT("Ritualist"), Node, Allocation, Filled);
+	if (!TestEqual(TEXT("the tree holds the points the capstone opens at"), Filled, Threshold))
+	{
+		return false;
+	}
+	Allocation.Add(Node, 1);
+	State->SetPassiveAllocation(Allocation, TArray<FName>());
+	Equipment->RefreshAttributes(AbilitySystem);
+
+	const FGameplayAttribute ShieldMaximum = UCataclysmVitalAttributeSet::GetMaxEnergyShieldAttribute();
+	const FGameplayAttribute Shield = UCataclysmVitalAttributeSet::GetEnergyShieldAttribute();
+	AbilitySystem->SetNumericAttributeBase(Shield, AbilitySystem->MaximumEnergyShield());
+	const float ShieldAttribute = AbilitySystem->GetNumericAttribute(ShieldMaximum);
+	const float FervourBefore = AbilitySystem->MaximumClassResource();
+	if (!TestTrue(FString::Printf(TEXT("the control: with no option chosen the Ritualist has a shield (%.1f)"),
+								  ShieldAttribute),
+				  ShieldAttribute > 0.0f && AbilitySystem->GetNumericAttribute(Shield) > 0.0f))
+	{
+		return false;
+	}
+
+	FString Refusal;
+	if (!TestTrue(TEXT("the option can be chosen"), State->ChoosePassiveOption(Node, 3, Refusal)))
+	{
+		AddError(Refusal);
+		return false;
+	}
+	Equipment->RefreshAttributes(AbilitySystem);
+
+	TestEqual(TEXT("with For the Horde the maximum energy shield is nothing"), AbilitySystem->MaximumEnergyShield(),
+			  0.0f, 0.001f);
+	TestEqual(TEXT("and the shield held is nothing, not only its ceiling"), AbilitySystem->GetNumericAttribute(Shield),
+			  0.0f, 0.001f);
+	// THE GAIN IS A FLAT AMOUNT, SO THE CHARACTER'S INCREASES TO MAXIMUM FERVOUR MULTIPLY IT, as they multiply every
+	// flat source: (base + flat) x (1 + increases) x more. Ruled by the coordinator 2026-12-21, after this test expected
+	// the flat half alone and read 154.38 against 124.5 (the tree's 24% increased maximum Fervour). The multiplier is
+	// read from the character's own stat line, not written here.
+	float IncreasedPercent = 0.0f;
+	float More = 1.0f;
+	if (const FCataclysmStatInputs* Inputs = AbilitySystem->GetStatInputs(FName(TEXT("class_resource"))))
+	{
+		for (const FCataclysmStatModifier& Modifier : Inputs->Modifiers)
+		{
+			if (Modifier.Condition != ECataclysmStatCondition::Always || !Modifier.RequiredTags.IsEmpty())
+			{
+				continue;
+			}
+			if (Modifier.Bucket == ECataclysmStatBucket::Increased)
+			{
+				IncreasedPercent += Modifier.Value;
+			}
+			else if (Modifier.Bucket == ECataclysmStatBucket::More)
+			{
+				More *= 1.0f + Modifier.Value / 100.0f;
+			}
+		}
+	}
+	TestTrue(FString::Printf(TEXT("set-up: the filled tree gives some increased maximum Fervour (%.1f%%), so the "
+								  "multiplying is measured"),
+							 IncreasedPercent),
+			 IncreasedPercent > 0.0f);
+	TestEqual(TEXT("and the maximum Fervour rose by half the shield it would otherwise have, times its increases"),
+			  AbilitySystem->MaximumClassResource() - FervourBefore,
+			  0.5f * FMath::FloorToFloat(ShieldAttribute) * (1.0f + IncreasedPercent / 100.0f) * More, 0.01f);
+	return true;
 }
 
 // ---------------------------------------------------------------------------

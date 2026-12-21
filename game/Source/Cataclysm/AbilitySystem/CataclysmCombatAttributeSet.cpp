@@ -99,12 +99,7 @@ UCataclysmCombatAttributeSet::UCataclysmCombatAttributeSet()
 	InitCrippleMagnitude(100.0f);
 	InitWeakenMagnitude(100.0f);
 
-	// ZERO, BECAUSE IT IS A BONUS AND NOT THE FIGURE. Issue #1718. The
-	// Subjugate row states the threshold it is added to, so this starting at
-	// anything else would state that number a second time.
-	InitPossessionThresholdBonus(0.0f);
-
-	// ZERO FOR BOTH, FOR THE SAME REASON. Issue #1718. Each is applied to a
+	// ZERO, BECAUSE IT IS A BONUS AND NOT THE FIGURE. Issue #1718. It is applied to a
 	// figure a skill's own row states -- what a minion reserves -- so a
 	// starting value of anything else would state that number a second time.
 	// Zero also decides that a row moving it takes `flat`: an increase against
@@ -247,7 +242,6 @@ void UCataclysmCombatAttributeSet::GetLifetimeReplicatedProps(
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, StunChance);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, CrippleMagnitude);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, WeakenMagnitude);
-	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, PossessionThresholdBonus);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, MinionReserveReduction);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, BleedDrainsEnergyShield);
 	CATACLYSM_REPLICATE(UCataclysmCombatAttributeSet, ShieldAbsorbsWhatBypassesIt);
@@ -453,10 +447,6 @@ TArray<FGameplayAttribute> UCataclysmCombatAttributeSet::GetAllAttributes()
 		GetStunChanceAttribute(),
 		// HOW LARGE, WHERE THE ELEVEN ABOVE ARE HOW OFTEN. Issue #1767.
 		GetCrippleMagnitudeAttribute(), GetWeakenMagnitudeAttribute(),
-		// AND THE HEALTH THRESHOLD A BLOW MUST LEAVE A TARGET UNDER TO TAKE
-		// IT AS A THRALL, in percentage points added to the skill row's own
-		// figure. Issue #1718.
-		GetPossessionThresholdBonusAttribute(),
 		// AND WHAT ONE MINION RESERVES, applied to a figure the skill's own row
 		// states. Issue #1718.
 		GetMinionReserveReductionAttribute(),
@@ -528,7 +518,6 @@ CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, ShredChance)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, StunChance)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, CrippleMagnitude)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, WeakenMagnitude)
-CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, PossessionThresholdBonus)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, MinionReserveReduction)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, BleedDrainsEnergyShield)
 CATACLYSM_ON_REP(UCataclysmCombatAttributeSet, ShieldAbsorbsWhatBypassesIt)

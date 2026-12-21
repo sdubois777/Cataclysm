@@ -245,7 +245,9 @@ KNOWN_USED = "debuffs_carried"
 #: `traps_maximum_fervour_could_hold`. 69 sources; `damage_reduction` is still the one no row names.
 #: STILL 68 AFTER THE SABOTEUR REWORK'S SLICE (b) (2026-12-03): `gadget_reserved_fervour` arrived with Hot Deploy's row
 #: and `class_resource_spent_recently` lost it. 70 sources; those two are the ones no row names.
-EXPECTED_NAMED_BY_A_ROW = 68
+#: AND 69 WITH THE OWNER'S RITUALIST TREE EDIT (2026-12-20): `energy_shield_before_removal`, For the Horde's. 72 sources;
+#: those two and one more are the ones no row names.
+EXPECTED_NAMED_BY_A_ROW = 69
 
 
 def scales_named_by_a_row() -> set[str]:

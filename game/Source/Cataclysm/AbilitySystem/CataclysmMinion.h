@@ -1290,8 +1290,8 @@ public:
 
 	/**
 	 * True for a Tyrant's Minion. WHAT TELLS IT FROM AN IMP, since it is made from the Imp's row: its own death
-	 * summons none (ruling #3), and the two replacement paths, Press-Ganged's and Rekindled's `ReplaceLost` and the
-	 * re-summon `ScheduleResummon`, are not asked at its death (Q4).
+	 * summons none (ruling #3), and the re-summon `ScheduleResummon` is not asked at its death (Q4). Press-Ganged's
+	 * replacement `ReplaceLost` was not asked either, until the owner's Ritualist tree edit of 2026-12-20 removed it.
 	 */
 	bool bIsTyrantsMinion = false;
 
@@ -2714,19 +2714,21 @@ public:
 	 * Whether this minion's death will be an explosion. Issue #1515.
 	 *
 	 * THE SAME TEST `HandleDeath` MAKES, stated once so a caller can ask it
-	 * BEFORE the death: the death hook for Press-Ganged and Rekindled has to
-	 * know whether the minion it is replacing died quietly or exploded, and an
-	 * exploded minion has been destroyed by the time `HandleDeath` returns.
+	 * BEFORE the death, since an exploded minion has been destroyed by the time
+	 * `HandleDeath` returns. The death hook asked it for Press-Ganged's and
+	 * Rekindled's replacement, until the owner's Ritualist tree edit of
+	 * 2026-12-20 removed the last of them; tests ask it now.
 	 */
 	bool ExplodesOnDeath() const;
 
 	/**
 	 * The summon skill that made this minion, or null. Issue #1515.
 	 *
-	 * A REPLACEMENT IS THE KIND THIS SKILL MAKES, ruled 2026-09-23 under the
-	 * owner's delegation: Press-Ganged and Rekindled summon what the summon skill
-	 * that made the lost minion summons. Weak, because the skill belongs to the
-	 * summoner and can go before the minion does.
+	 * A RE-SUMMON IS THE KIND THIS SKILL MAKES: the wait to summon a lost minion
+	 * again summons what the summon skill that made it summons, as Press-Ganged's
+	 * replacement did (ruled 2026-09-23) until the owner's Ritualist tree edit of
+	 * 2026-12-20 removed it. Weak, because the skill belongs to the summoner and
+	 * can go before the minion does.
 	 */
 	TWeakObjectPtr<UCataclysmSummonSkill> SummonedBy;
 

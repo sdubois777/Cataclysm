@@ -293,8 +293,8 @@ bool UCataclysmSkillBar::CanAfford(const UAbilitySystemComponent* AbilitySystem,
 	}
 
 	// AND WHAT THE CAST ITSELF WOULD ACCEPT, when the pool asked about is the one
-	// the cast pays from: Cast from Ward pays a cost the mana cannot cover out of
-	// the energy shield. Issue #1515.
+	// the cast pays from: a shield that protects mana pays beside it (D1-5), and
+	// health pays at its price when mana is short. Issue #1515.
 	return Pool == UCataclysmGameplayAbility::CostPool(AbilitySystem)
 		&& UCataclysmGameplayAbility::PoolPaying(AbilitySystem, ManaCost).IsValid();
 }

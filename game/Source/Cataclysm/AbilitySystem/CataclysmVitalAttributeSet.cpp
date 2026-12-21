@@ -1747,8 +1747,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			//
 			// THE MINION DIES AS ANY DEATH DOES, ruled on 2026-09-23 under the
 			// owner's delegation: its health is written to nothing, so its own
-			// death path runs, and Every One Bursts, Press-Ganged, Rekindled and
-			// Shared Ruin each answer it as they would any other.
+			// death path runs, and Every One Bursts, a re-summon and Shared Ruin
+			// each answer it as they would any other.
 			if (UCataclysmAbilitySystemComponent* Warded =
 					Cast<UCataclysmAbilitySystemComponent>(
 						GetOwningAbilitySystemComponent()))
@@ -3892,24 +3892,20 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	// 2026-11-25, as ruled), while the dying creature still stands where it fell.
 	UCataclysmAbilitySystemComponent::MoveShadowMarksOff(Character);
 
-	// WHAT A REPLACEMENT NEEDS, TAKEN BEFORE THE DEATH IS HANDLED. Issue #1515:
-	// Press-Ganged and Rekindled. A minion whose death is an explosion is
-	// destroyed inside `HandleDeath`, so where it stood and whether it exploded
-	// are read now; the commander was found above for the same reason.
+	// WHAT THE STEPS AFTER THE DEATH NEED, TAKEN BEFORE IT IS HANDLED. Issue #1515. A minion whose death is an
+	// explosion is destroyed inside `HandleDeath`, so where it stood is read now; the commander was found above for
+	// the same reason. Whether it exploded was read here too, for Rekindled's replacement of an exploded minion and
+	// then for Press-Ganged's, until the owner's Ritualist tree edit of 2026-12-20 removed the last of them.
 	const FVector Where = Character->GetActorLocation();
 	const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Character);
-	// AND A THRALL THAT EXPLODES UNDER EVERY ONE BURSTS (#2540) HAS EXPLODED, for Rekindled. Issue #2570, ruled
-	// 2026-10-28: "When a minion explodes" reaches a thrall, as Press-Ganged's "one of your minions" already does.
-	// `ThrallExplosionDamage` is above nought exactly when `ThrallBurst` below explodes it.
-	const bool bExplodes = AsMinion
-		? AsMinion->ExplodesOnDeath()
-		: (Commander && ACataclysmMinion::ThrallExplosionDamage(Character, Commander) > 0.0f);
 	// AND THE SUMMON SKILL THAT MADE IT, for the re-summon below, read now for
 	// the same reason. Null for a deployable, a risen imp and a thrall.
 	UCataclysmSummonSkill* MadeBy = AsMinion ? AsMinion->SummonedBy.Get() : nullptr;
-	// AND WHETHER IT WAS A TYRANT'S MINION, for the summon and the replacement below. Ruled 2026-10-18.
+	// AND WHAT IT RESERVED, for Dominion below, read now because a dead follower stops holding its reserve.
+	const float LostReserve = Character->ReservedFervourInAll();
+	// AND WHETHER IT WAS A TYRANT'S MINION, for the summon and the re-summon below. Ruled 2026-10-18.
 	const bool bWasTyrantsMinion = AsMinion && AsMinion->bIsTyrantsMinion;
-	// AND WHETHER IT WAS A WARHOUND, for the replacement below. Ruled 2026-10-18 (Warlord's Will's six-piece, Q3).
+	// AND WHETHER IT WAS A WARHOUND, for the re-summon below. Ruled 2026-10-18 (Warlord's Will's six-piece, Q3).
 	const bool bWasWarhound = AsMinion && AsMinion->bIsWarhound;
 
 	// AND SHARED RUIN'S BLAST, ALSO BEFORE THE DEATH IS HANDLED. Issue #1515.
@@ -3931,18 +3927,12 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 
 	Character->HandleDeath();
 
-	// AND THE REPLACEMENT AFTER IT, so the lost minion has already left the
-	// living count its summon skill's cap reads. A thrall comes through here
-	// too, which a hook inside `ACataclysmMinion::HandleDeath` would have
-	// missed: the owner's first wording of Press-Ganged was "a thrall that dies
-	// is replaced by an imp".
-	// AND WHEN NOTHING REPLACED IT AT ONCE, THE WAIT TO SUMMON IT AGAIN BEGINS.
-	// Issue #1833 group E part 4b: "When a minion dies it automatically
-	// re-summons after 3-6 seconds". Not both, or one loss would give two.
-	// AND NEITHER FOR A TYRANT'S MINION, ruled 2026-10-18 (Q4): it is outside the
-	// caps and is never replaced or re-summoned. `ReplaceLost` would otherwise take
-	// the commander's first summon skill, since no skill made it, and replace it
-	// with what that skill summons.
+	// AND AFTER IT THE WAIT TO SUMMON IT AGAIN, so the lost minion has already left the living count its summon skill
+	// reads. Issue #1833 group E part 4b: "When a minion dies it automatically re-summons after 3-6 seconds". Until the
+	// owner's Ritualist tree edit of 2026-12-20 Press-Ganged's replacement at once (`ReplaceLost`) was tried first, and
+	// the wait began only when it made nothing; that edit removed Press-Ganged.
+	// AND NEITHER FOR A TYRANT'S MINION, ruled 2026-10-18 (Q4): it is outside the caps and is never replaced or
+	// re-summoned.
 	//
 	// AND A TYRANT'S MINION IS SUMMONED, OR THE ONE STANDING REFRESHED, for the
 	// same deaths Shared Ruin's blast above fires for. Tyrant's Chains' six-piece,
@@ -3954,12 +3944,17 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	// AND NEITHER FOR A WARHOUND, ruled 2026-10-18 (Q3), for the Tyrant's Minion's reason: Warlord's Will's six-piece
 	// summons it, no skill does, and it is never replaced or re-summoned. A Warhound's death is still a minion's death
 	// above, so Shared Ruin's blast and Tyrant's Chains' summon answer it.
-	if (Commander && !bWasTyrantsMinion)
+	if (Commander && !bWasTyrantsMinion && !bWasWarhound)
 	{
-		if (!bWasWarhound && !UCataclysmSummonSkill::ReplaceLost(Commander, Character, Where, bExplodes))
-		{
-			UCataclysmSummonSkill::ScheduleResummon(Commander, MadeBy);
-		}
+		UCataclysmSummonSkill::ScheduleResummon(Commander, MadeBy);
+	}
+
+	// AND DOMINION TAKES THE NEAREST ENEMY WHERE IT DIED, for every follower's death this hook answers, the re-summon
+	// above still starting too (the owner's Ritualist tree edit of 2026-12-20). See
+	// `UCataclysmCommand::TakeTheNearestOnAFollowersDeath`.
+	if (Commander)
+	{
+		UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, LostReserve);
 	}
 
 	// AND A SOUL WHERE IT DIED, where the commander holds the flag: Reaper's Embrace's six-piece, ruled 2026-10-17 (#8)

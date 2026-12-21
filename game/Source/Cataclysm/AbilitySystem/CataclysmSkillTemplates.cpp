@@ -52,11 +52,8 @@
 // For which flicker counts the deaths during it. Issue #2885, N10.
 #include "AbilitySystem/CataclysmKillFervour.h"
 #include "AbilitySystem/CataclysmCommand.h"
-// For Summon Imp's kind, made for a commander that holds no summon skill: a Wand
-// Ritualist's Press-Ganged replacement and The Swarm's minion at a kill. The
-// demonic tree rework of 2026-11-24.
+// For the remains a raise stands on and takes its reserve from.
 #include "AbilitySystem/CataclysmRemains.h"
-#include "AbilitySystem/CataclysmRisenImps.h"
 // For whether a kill's victim was an enemy of the commander's. The same rework.
 #include "AbilitySystem/CataclysmTeams.h"
 // For what a rack's spawn-less throw resolved to, and the Fervour it earns.
@@ -13476,10 +13473,6 @@ int32 UCataclysmSummonSkill::LivingMinionCount()
 	return Minions.Num();
 }
 
-const TCHAR* UCataclysmSummonSkill::ReplacedOnDeathStat =
-	TEXT("minion_death_replaced_every_seconds");
-const TCHAR* UCataclysmSummonSkill::ReplacedOnExplosionStat =
-	TEXT("minion_explosion_replaced_every_seconds");
 const TCHAR* UCataclysmSummonSkill::ResummonedAfterSecondsStat =
 	TEXT("minion_resummoned_after_seconds");
 
@@ -13802,65 +13795,6 @@ int32 UCataclysmSummonSkill::StrikeAsItRises()
 	return StruckAsItRose;
 }
 
-ACataclysmMinion* UCataclysmSummonSkill::ReplaceLost(AActor* Commander,
-													 AActor* Lost,
-													 const FVector& Where,
-													 bool bExploded)
-{
-	UCataclysmAbilitySystemComponent* Theirs =
-		Cast<UCataclysmAbilitySystemComponent>(
-			UCataclysmTargeting::AbilitySystemOf(Commander));
-	if (!Theirs)
-	{
-		return nullptr;
-	}
-
-	// WHICH SUMMON SKILL'S KIND. The one that made the lost minion; failing
-	// that -- a thrall, a risen imp, or a skill since taken away -- the first the
-	// commander holds that summons anything.
-	UCataclysmSummonSkill* Skill = nullptr;
-	if (const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Lost))
-	{
-		Skill = Minion->SummonedBy.Get();
-	}
-	if (!Skill)
-	{
-		Skill = FirstHeldSummonSkill(Commander);
-	}
-
-	// AND WITH NO SUMMON SKILL HELD AT ALL, SUMMON IMP'S KIND, read from its row as a risen imp is. The demonic tree
-	// rework of 2026-11-24 and the owner's answer that day: "Press-Ganged, Rekindled and the new The Swarm work for a
-	// Wand Ritualist (Dominion stays Staff-only)". A Wand holds no summon skill, so its only minions are risen imps
-	// and this used to replace none of them. It reserves what a risen imp reserves, and is refused when the pool has
-	// no room, as every replacement is.
-
-	// PRESS-GANGED FIRST, THEN REKINDLED FOR AN EXPLOSION, AND ONE AT MOST.
-	const auto Try = [&](bool bForExplosion) -> ACataclysmMinion*
-	{
-		const float Every = Theirs->StatForSkill(
-			FName(bForExplosion ? ReplacedOnExplosionStat : ReplacedOnDeathStat),
-			FGameplayTagContainer(), 0.0f);
-		if (Every <= 0.0f || !Theirs->MayReplaceMinion(bForExplosion))
-		{
-			return nullptr;
-		}
-		ACataclysmMinion* Made = Skill
-			? Skill->SummonReplacementAt(Where)
-			: UCataclysmRisenImps::SummonImpKindFor(Commander, Where, /*bRisen=*/false);
-		if (Made)
-		{
-			Theirs->NoteMinionReplaced(bForExplosion, Every);
-		}
-		return Made;
-	};
-
-	if (ACataclysmMinion* Made = Try(/*bForExplosion=*/false))
-	{
-		return Made;
-	}
-	return bExploded ? Try(/*bForExplosion=*/true) : nullptr;
-}
-
 UCataclysmSummonSkill* UCataclysmSummonSkill::FirstHeldSummonSkill(AActor* Commander)
 {
 	UAbilitySystemComponent* Theirs = UCataclysmTargeting::AbilitySystemOf(Commander);
@@ -13894,35 +13828,6 @@ ACataclysmMinion* UCataclysmSummonSkill::SpawnOneAtAKill(AActor* Killer, const F
 	}
 	UCataclysmSummonSkill* Skill = FirstHeldSummonSkill(Killer);
 	return Skill ? Skill->SummonReplacementAt(Where) : nullptr;
-}
-
-const TCHAR* UCataclysmSummonSkill::KillSummonsMinionStat = TEXT("kill_summons_minion_where_it_fell");
-
-ACataclysmMinion* UCataclysmSummonSkill::SummonAtAKillFor(AActor* Commander, const AActor* Victim,
-														  const FVector& Where)
-{
-	const UCataclysmAbilitySystemComponent* Theirs =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
-	// ASKED FIRST AND CHEAPLY: every death in the game reaches the caller, and a character without the keystone pays
-	// one stat read. NOTHING FOR A DEAD COMMANDER, as `SpawnOneAtAKill` makes nothing for a dead killer.
-	if (!Theirs || !IsValid(Commander) || UCataclysmSkillEffects::IsDead(Commander)
-		|| Theirs->StatForSkill(FName(KillSummonsMinionStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
-	{
-		return nullptr;
-	}
-
-	// "KILLS AN ENEMY": the victim must have been an enemy of the commander's. ASKED OF THE TEAMS AND NOT OF
-	// `UCataclysmTargeting::IsHostileTo`, which answers no for anything dead, and the victim is dead by now -- the
-	// reading `UCataclysmRisenImps::RiseOnNecrosisKill` takes for the same reason.
-	if (!Victim || UCataclysmTeams::AttitudeBetween(Commander, Victim) != ETeamAttitude::Hostile)
-	{
-		return nullptr;
-	}
-
-	UCataclysmSummonSkill* Skill = FirstHeldSummonSkill(Commander);
-	return Skill
-		? Skill->SummonReplacementAt(Where)
-		: UCataclysmRisenImps::SummonImpKindFor(Commander, Where, /*bRisen=*/false);
 }
 
 bool UCataclysmSummonSkill::Possess()
@@ -14077,46 +13982,8 @@ bool UCataclysmSummonSkill::Possess()
 	const float MaxHealth = AbilitySystem->GetNumericAttribute(
 		UCataclysmVitalAttributeSet::GetMaxHealthAttribute());
 
-	// AND WHAT THIS CHARACTER'S OWN PASSIVES ADD TO THAT THRESHOLD. Issue #1718.
-	// `Ritualist_keystone_a_kA` Dominion is the node: "A blow that leaves a
-	// target below 65% health can take it, rather than below half."
-	//
-	// ADDED TO THE ROW'S FIGURE RATHER THAN REPLACING IT, which is the whole
-	// reason the stat is a bonus starting at zero. The row above states 50 and is
-	// the only place that number appears; a stat holding 50 of its own would
-	// state it twice and win, so re-tuning the row would silently do nothing.
-	//
-	// READ WITH THIS SKILL'S OWN TAGS, so a future row scoped to a keyword counts
-	// only for the skills it names. This is the same shape
-	// `UCataclysmAilments::ChancesFor` uses for its eleven chances: ask the
-	// component, pass the attribute's value as the fallback, and let
-	// `StatForSkill` answer with that whenever nothing was recorded -- which is
-	// the right answer for an enemy and for a character before its first refresh.
-	//
-	// THE THRESHOLD IS NOT CAPPED HERE. Nothing else grants this stat and one
-	// keystone taken once reads 65; a ceiling invented now would be a number the
-	// design states nowhere. `docs/DECISIONS.md` records that, so a second source
-	// arriving is a decision somebody makes rather than a surprise.
-	float ThresholdBonus = 0.0f;
-	if (const UCataclysmAbilitySystemComponent* Mine =
-			Cast<UCataclysmAbilitySystemComponent>(
-				UCataclysmTargeting::AbilitySystemOf(Self)))
-	{
-		const FGameplayAttribute Stat =
-			UCataclysmCombatAttributeSet::GetPossessionThresholdBonusAttribute();
-
-		// THE CHECK IS NOT OPTIONAL. Reading an attribute whose set the component
-		// does not hold raises an engine ensure rather than answering zero, and a
-		// test may build a component without the combat set.
-		if (Mine->HasAttributeSetForAttribute(Stat))
-		{
-			ThresholdBonus = Mine->StatForSkill(
-				FName(UCataclysmCommand::PossessionThresholdBonusStat),
-				SkillTags, Mine->GetNumericAttribute(Stat));
-		}
-	}
-
-	const float ThresholdPercent = Params.HealthThresholdPercent + ThresholdBonus;
+	// THE ROW'S OWN THRESHOLD. Dominion's 15 points on top of it went with the owner's Ritualist tree edit of 2026-12-20.
+	const float ThresholdPercent = Params.HealthThresholdPercent;
 
 	if (MaxHealth <= 0.0f
 		|| Health > MaxHealth * ThresholdPercent / 100.0f)
@@ -14124,19 +13991,11 @@ bool UCataclysmSummonSkill::Possess()
 		// IT SURVIVED TOO WELL. The row makes this the ordinary outcome against
 		// anything healthy, which is what stops Subjugate being a button that
 		// takes whatever it is pointed at.
-		//
-		// THE COMBINED THRESHOLD AND NOT THE ROW'S OWN FIGURE. This line reported
-		// `Params.HealthThresholdPercent` while the comparison above used it too,
-		// and the two parted company when the passive bonus was added. A
-		// diagnostic naming a number the code did not use is worse than none,
-		// because it is read as the reason for the refusal.
 		// AT `Log` SINCE ISSUE #2801, as every outcome of a cast here is: one line a cast, which a play log holds.
 		UE_LOG(LogCataclysm, Log,
 			TEXT("TAKE REFUSED: '%s' left '%s' at %.0f of %.0f health, above the %.0f%% it "
-				 "must be under to be taken (%.0f%% from the row and %.0f%% from "
-				 "this character)."),
-			*SkillName, *Target->GetName(), Health, MaxHealth, ThresholdPercent,
-			Params.HealthThresholdPercent, ThresholdBonus);
+				 "must be under to be taken."),
+			*SkillName, *Target->GetName(), Health, MaxHealth, ThresholdPercent);
 		return false;
 	}
 
@@ -15224,6 +15083,35 @@ int32 UCataclysmAuraSkill::Pulse()
 		HitTargets(Inside, Percent * Period);
 	}
 
+	// AND A RING AROUND EVERY FOLLOWER, for Hive Mind (the owner's Ritualist tree edit of 2026-12-20; see
+	// `MinionsReplicateYourAurasStat`): each strikes what stands in it, at the same figure, moving nothing. `Struck` is
+	// every enemy inside any ring, for the effects and shares below, which are laid once.
+	TArray<AActor*> Struck = Inside;
+	ReplicatedRingsLastPulse = 0;
+	if (!bSetOnAnEnemy && ReplicatedOnMinions())
+	{
+		for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Self))
+		{
+			if (!IsValid(Follower) || Follower == MinionHost.Get())
+			{
+				continue;
+			}
+			const TArray<AActor*> InsideItsRing = UCataclysmTargeting::FindEnemiesInSphere(
+				GetWorld(), Self, Follower->GetActorLocation(), ScaledRadiusCm());
+			{
+				TGuardValue<bool> AfterTheCast(bHitsAfterTheCast, true);
+				TGuardValue<bool> OwnPulse(bInItsOwnPulse, true);
+				TGuardValue<bool> Still(bDisplacesNothing, true);
+				HitTargets(InsideItsRing, Percent * Period);
+			}
+			for (AActor* Enemy : InsideItsRing)
+			{
+				Struck.AddUnique(Enemy);
+			}
+			++ReplicatedRingsLastPulse;
+		}
+	}
+
 	// AND THE EFFECT THE ROW NAMES GOES ON WHAT IS STANDING IN THE RING.
 	// Conflagration: "enemies within it are continuously set alight AND have
 	// their Demonic resistance reduced by 15%." The second half of that sentence
@@ -15257,14 +15145,15 @@ int32 UCataclysmAuraSkill::Pulse()
 	{
 		TGuardValue<float> Raised(Params.EffectMagnitude,
 								  MoreEffective(Params.EffectMagnitude));
-		for (AActor* Target : Inside)
+		for (AActor* Target : Struck)
 		{
 			ApplyNamedEffectsTo(Target);
 		}
 	}
 
-	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25.
-	HoldSharesInside(Inside);
+	// AND WHAT A ROW HOLDS ON WHAT STANDS INSIDE: War's Blood and Iron, 2026-11-25. Inside any ring, Hive Mind's
+	// included: a share is the larger, not the sum, so it is held once.
+	HoldSharesInside(Struck);
 
 	// AND THE ALLIES INSIDE ARE HELPED. Conflagration: "allies within it deal 8%
 	// increased fire damage." The aura never looked for an ally at all before
@@ -15426,6 +15315,14 @@ FVector UCataclysmAuraSkill::PulseCentre()
 }
 
 const TCHAR* UCataclysmAuraSkill::AuraStandsAroundPermanentMinionStat = TEXT("aura_stands_around_permanent_minion");
+const TCHAR* UCataclysmAuraSkill::MinionsReplicateYourAurasStat = TEXT("minions_replicate_your_auras");
+
+bool UCataclysmAuraSkill::ReplicatedOnMinions() const
+{
+	const UCataclysmAbilitySystemComponent* Mine =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Avatar()));
+	return Mine && Mine->StatForSkill(FName(MinionsReplicateYourAurasStat), SkillTags, 0.0f) > 0.0f;
+}
 
 bool UCataclysmAuraSkill::StandsAroundAPermanentMinion() const
 {
