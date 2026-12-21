@@ -171,6 +171,42 @@ public:
 	static float SpendAllOnLethalBlow(UAbilitySystemComponent* AbilitySystem);
 
 	/**
+	 * Unbroken (`Bulwark_keystone_trunk_001`), the owner's Bulwark tree edit of 2026-12-21: "While above 50 Fervour,
+	 * you cannot be stunned, and 15% of the damage of each hit you take is taken from your Fervour instead of your
+	 * health: 1 Fervour for each 1% of your Maximum HP." The share of a hit's damage to health taken from Fervour, in
+	 * per cent; the row is stated under `class_resource_points_above` 50.
+	 */
+	static const TCHAR* HitShareTakenFromFervourStat;
+
+	/**
+	 * Bloodied but Unbroken (`Bulwark_capstone_100`, option 2), the same edit: "While you hold Fervour, a hit cannot
+	 * take your health below 1. The damage it would have dealt past that is taken from your Fervour instead, 1 Fervour
+	 * for each 1% of your Maximum HP. If your Fervour cannot pay all of it, the hit kills you." A flag.
+	 */
+	static const TCHAR* LethalHitPaidFromFervourStat;
+
+	/** THE RATE BOTH SENTENCES STATE: Fervour for each 1% of maximum health paid. Fixed by the sentences. */
+	static constexpr float FervourPerPercentOfMaximumHealth = 1.0f;
+
+	/**
+	 * Unbroken's soak: take `HitShareTakenFromFervourStat`'s share of `WholeToHealth`, a hit's damage to health with
+	 * its overkill, from the pool at `FervourPerPercentOfMaximumHealth`, as far as the Fervour held pays.
+	 * LOST, NOT SPENT, ruled by the coordinating session on 2026-12-21: the pool is lowered as decay lowers it, with no
+	 * `resource_consumed` event and nothing a "spent" rule reads. Call it for a hit, never a tick.
+	 * @return the health the Fervour paid for, nought or more, which the caller takes off the hit
+	 */
+	static float SoakHitWithFervour(UAbilitySystemComponent* AbilitySystem, float WholeToHealth, float MaximumHealth);
+
+	/**
+	 * Bloodied but Unbroken's save: when `LethalHitPaidFromFervourStat` holds and the pool holds Fervour, pay
+	 * `Overflow`, the damage past one point of health, at `FervourPerPercentOfMaximumHealth`. All or nothing: a pool
+	 * that cannot pay the whole of it pays nothing and the hit kills. Lost, not spent, as the soak's.
+	 * @return whether it paid, so the hit leaves one point
+	 */
+	static bool PayLethalOverflowWithFervour(UAbilitySystemComponent* AbilitySystem, float Overflow,
+											 float MaximumHealth);
+
+	/**
 	 * Cleave (`Berserker_twoh_004`): "Each enemy hit beyond the first costs 5 Fervour and generates 3 Fervour per point if
 	 * Fervour was available to pay the cost." The cost for each enemy an attack strikes beyond the first, and the
 	 * Fervour gained for each one paid for; both on `Type.Melee`, stated under `wielding_two_handed_weapon`.
@@ -317,6 +353,9 @@ public:
 private:
 	/** Take up to `Amount` from the pool, clamped at nought, and return what was taken. */
 	static float TakeFromPool(UAbilitySystemComponent* AbilitySystem, float Amount);
+
+	/** Lower the pool by `Amount`, at most what it holds, as a decay does: no spend is noted. @return what left it */
+	static float LoseFromPool(UAbilitySystemComponent* AbilitySystem, float Amount, const TCHAR* Source);
 
 	/** The one gain every function above makes: the rate `Stat` grants, read with `Tags`, scaled, clamped, and written
 	 *  through `UCataclysmFervour::RaisePool` since the Death trees' bundle 3 merge. */

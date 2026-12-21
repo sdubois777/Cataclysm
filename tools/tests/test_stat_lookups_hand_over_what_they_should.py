@@ -648,6 +648,15 @@ INVENTORY = {
      'FName(OutOfCombatDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         'the War decay, asked on a timer with no blow, target or skill in '
         'hand',
+    # THE OWNER'S BULWARK TREE EDIT, 2026-12-21.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(HitShareTakenFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Unbroken's share of a hit taken, asked at the hit with the wearer's "
+        'state only; its row is stated on the Fervour held, not on the blow',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(LethalHitPaidFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Bloodied but Unbroken's flag, asked at a killing hit; an "
+        'unconditioned flag, so nothing more is handed over',
     # THE BERSERKER'S STATES, 2026-11-25.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp',
      'FName(WrathOnFullFervourStat), NoTags, 0.0f'):

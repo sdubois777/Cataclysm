@@ -54,6 +54,8 @@ const TCHAR* FCataclysmWarFervour::DeathmarkFervourCostStat = TEXT("deathmark_fe
 const TCHAR* FCataclysmWarFervour::DeathmarkSecondsStat = TEXT("deathmark_seconds");
 const TCHAR* FCataclysmWarFervour::BloodPricePercentStat = TEXT("blood_price_percent_of_maximum_fervour");
 const TCHAR* FCataclysmWarFervour::BloodPriceSecondsStat = TEXT("blood_price_seconds");
+const TCHAR* FCataclysmWarFervour::HitShareTakenFromFervourStat = TEXT("hit_share_taken_from_fervour");
+const TCHAR* FCataclysmWarFervour::LethalHitPaidFromFervourStat = TEXT("lethal_hit_paid_from_fervour");
 
 float FCataclysmWarFervour::TakeFromPool(UAbilitySystemComponent* AbilitySystem, float Amount)
 {
@@ -75,6 +77,70 @@ float FCataclysmWarFervour::TakeFromPool(UAbilitySystemComponent* AbilitySystem,
 	const float Spent = Before - AbilitySystem->GetNumericAttribute(Pool);
 	NoteFervourSpentOrDrained(AbilitySystem, Spent);
 	return Spent;
+}
+
+float FCataclysmWarFervour::LoseFromPool(UAbilitySystemComponent* AbilitySystem, float Amount, const TCHAR* Source)
+{
+	if (!AbilitySystem || Amount <= 0.0f || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+	{
+		return 0.0f;
+	}
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Before = AbilitySystem->GetNumericAttribute(Pool);
+	const float Lost = FMath::Min(Amount, FMath::Max(0.0f, Before));
+	if (Lost <= 0.0f)
+	{
+		return 0.0f;
+	}
+	// AS `OutOfCombatDecayStep` WRITES IT, and with no `NoteFervourSpentOrDrained`: Fervour lost, not spent.
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, Source);
+	AbilitySystem->ApplyModToAttribute(Pool, EGameplayModOp::Additive, -Lost);
+	return Before - AbilitySystem->GetNumericAttribute(Pool);
+}
+
+float FCataclysmWarFervour::SoakHitWithFervour(UAbilitySystemComponent* AbilitySystem, float WholeToHealth,
+											   float MaximumHealth)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || WholeToHealth <= 0.0f || MaximumHealth <= 0.0f
+		|| !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>())
+	{
+		return 0.0f;
+	}
+	// THE ROW IS STATED UNDER "ABOVE 50 FERVOUR", so a character holding 50 or less reads nought and soaks nothing.
+	const float Share = FMath::Clamp(
+		Cataclysm->StatForSkill(FName(HitShareTakenFromFervourStat), FGameplayTagContainer(), 0.0f), 0.0f, 100.0f);
+	if (Share <= 0.0f)
+	{
+		return 0.0f;
+	}
+	const float HealthPerFervour = MaximumHealth / 100.0f / FervourPerPercentOfMaximumHealth;
+	const float Wanted = WholeToHealth * Share / 100.0f / HealthPerFervour;
+	// AS FAR AS THE FERVOUR HELD PAYS: a pool short of the whole share pays what it holds, and the rest of the share
+	// reaches health with the hit.
+	const float Lost = LoseFromPool(AbilitySystem, Wanted, TEXT("Unbroken's soak"));
+	return FMath::Min(WholeToHealth, Lost * HealthPerFervour);
+}
+
+bool FCataclysmWarFervour::PayLethalOverflowWithFervour(UAbilitySystemComponent* AbilitySystem, float Overflow,
+														 float MaximumHealth)
+{
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm || MaximumHealth <= 0.0f || !AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>()
+		|| Cataclysm->StatForSkill(FName(LethalHitPaidFromFervourStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return false;
+	}
+	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
+	const float Held = FMath::Max(0.0f, AbilitySystem->GetNumericAttribute(Pool));
+	const float Cost = FMath::Max(0.0f, Overflow) / (MaximumHealth / 100.0f) * FervourPerPercentOfMaximumHealth;
+	// "WHILE YOU HOLD FERVOUR", and "IF YOUR FERVOUR CANNOT PAY ALL OF IT, THE HIT KILLS YOU": nothing is taken then.
+	if (Held <= 0.0f || Held < Cost)
+	{
+		return false;
+	}
+	LoseFromPool(AbilitySystem, Cost, TEXT("Bloodied but Unbroken"));
+	return true;
 }
 
 float FCataclysmWarFervour::NoteFervourSpentOrDrained(UAbilitySystemComponent* AbilitySystem, float Spent)

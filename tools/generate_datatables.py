@@ -14752,6 +14752,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "immune_to_crowd_control": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stun": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stagger": ASKER_PASSES_NOTHING_MORE,
+    # AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, under "While above 50 Fervour", the owner's Bulwark tree edit
+    # (2026-12-21). Asked by `FCataclysmWarFervour::SoakHitWithFervour` through `StatForSkill` at each hit taken;
+    # `ProbeConditionedHitShareTakenFromFervour` measures it.
+    "hit_share_taken_from_fervour": ASKER_PASSES_NOTHING_MORE,
     # AND RETALIATION THAT CANNOT BE MITIGATED, the same slice: Undying Rage's "While below 25% HP, retaliation ...
     # cannot be reduced by enemy resistances". Asked by `UCataclysmRetaliation` through `StatForSkill`;
     # `ProbeConditionedRetaliationCannotBeMitigated` measures it.

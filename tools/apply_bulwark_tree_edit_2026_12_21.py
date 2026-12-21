@@ -92,6 +92,17 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      '"description": "For every 10 seconds in continuous combat, you have 10% more Maximum HP, up to 50% more. '
      'Leaving combat loses it. The extra Maximum HP starts empty; health above your Maximum HP when it is lost is '
      'lost."'),
+    # SLICE 2, THE FERVOUR SOAK.
+    # UNBROKEN.
+    ('"description": "You cannot be stunned while above 50 Fervour."',
+     '"description": "While above 50 Fervour, you cannot be stunned, and 15% of the damage of each hit you take '
+     'is taken from your Fervour instead of your health: 1 Fervour for each 1% of your Maximum HP."'),
+    # BLOODIED BUT UNBROKEN (THE THIRD OATH, OPTION 2).
+    ('"description": "Your retaliation damage is increased by 1% for every 1% of your Maximum HP you are '
+     'missing."',
+     '"description": "While you hold Fervour, a hit cannot take your health below 1. The damage it would have '
+     'dealt past that is taken from your Fervour instead, 1 Fervour for each 1% of your Maximum HP. If your '
+     'Fervour cannot pay all of it, the hit kills you."'),
 )
 
 

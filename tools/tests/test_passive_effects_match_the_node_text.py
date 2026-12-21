@@ -908,8 +908,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: Together: 1194, less 45, plus 2.
 #: 1153 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Battle Scars gains its slower decay out of combat and Shield
 #: Oath's one row becomes two (block chance doubled, half removed by each block); every other node rewritten keeps its
-#: count.
-AUTHORED_ROWS = 1153
+#: count. 1154 SINCE ITS SLICE 2: Unbroken gains the share of each hit taken from Fervour beside its stun immunity,
+#: and Bloodied but Unbroken's one row is replaced by one.
+AUTHORED_ROWS = 1154
 
 #: How many of the 441 nodes have an authored effect.
 #:

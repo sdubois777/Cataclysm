@@ -912,6 +912,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Colossus Eternal's save above a share of health, read by UCataclysmVitalAttributeSet at a lethal hit, and its
 		// flag doubling the increases to maximum health, read by ApplyTo below. V3b, 2026-11-25. No gameplay attribute.
 		TEXT("lethal_hit_survived_above_health"),
+		// Unbroken's share of a hit taken from Fervour and Bloodied but Unbroken's flag, read by
+		// FCataclysmWarFervour::SoakHitWithFervour and PayLethalOverflowWithFervour from UCataclysmVitalAttributeSet.
+		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
+		TEXT("hit_share_taken_from_fervour"),
+		TEXT("lethal_hit_paid_from_fervour"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.

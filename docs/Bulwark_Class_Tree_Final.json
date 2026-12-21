@@ -221,7 +221,7 @@
       "data": {
         "kind": "keystone",
         "name": "Unbroken",
-        "description": "You cannot be stunned while above 50 Fervour.",
+        "description": "While above 50 Fervour, you cannot be stunned, and 15% of the damage of each hit you take is taken from your Fervour instead of your health: 1 Fervour for each 1% of your Maximum HP.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1665,7 +1665,7 @@
           {
             "name": "Bloodied but Unbroken",
             "identity": "HP \u00d7 Retaliation",
-            "description": "Your retaliation damage is increased by 1% for every 1% of your Maximum HP you are missing."
+            "description": "While you hold Fervour, a hit cannot take your health below 1. The damage it would have dealt past that is taken from your Fervour instead, 1 Fervour for each 1% of your Maximum HP. If your Fervour cannot pay all of it, the hit kills you."
           },
           {
             "name": "Spiteful Guard",

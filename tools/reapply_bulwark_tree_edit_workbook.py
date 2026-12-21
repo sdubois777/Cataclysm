@@ -66,6 +66,9 @@ TITANS_BLOOD_MORE_PER_STEP = 10
 TITANS_BLOOD_STEP_SECONDS = 10
 TITANS_BLOOD_STEPS = 5
 
+#: Unbroken's "15% of the damage of each hit you take is taken from your Fervour instead of your health".
+UNBROKEN_SHARE_PERCENT = 15
+
 #: Each node and capstone option this edit rewrites, with the rows it held on development 960a577c7.
 NODES: tuple[Node, ...] = (
     # BATTLE SCARS: the threshold that did nothing (the Bulwark's Fervour never decays in combat) becomes a slower
@@ -106,6 +109,19 @@ NODES: tuple[Node, ...] = (
             step=TITANS_BLOOD_STEP_SECONDS, cap=TITANS_BLOOD_STEPS),),
          option=2,
          before=((R("health_regen", "more", 100),),)),
+    # SLICE 2, THE FERVOUR SOAK. UNBROKEN keeps its stun immunity above 50 Fervour and gains the share of each hit
+    # taken from Fervour, under the same condition (`FCataclysmWarFervour::SoakHitWithFervour`).
+    Node(B + "keystone_trunk_001", "Unbroken",
+         (R("immune_to_stun", "flat", 1, cond="class_resource_points_above", cond_value=50),
+          R("hit_share_taken_from_fervour", "flat", UNBROKEN_SHARE_PERCENT,
+            cond="class_resource_points_above", cond_value=50)),
+         before=((R("immune_to_stun", "flat", 1, cond="class_resource_points_above", cond_value=50),),)),
+    # THE THIRD OATH'S BLOODIED BUT UNBROKEN: retaliation increased by the health missing becomes the flag that pays a
+    # killing hit's damage past 1 health from Fervour (`FCataclysmWarFervour::PayLethalOverflowWithFervour`).
+    Node(B + "capstone_100", "Third Oath",
+         (R("lethal_hit_paid_from_fervour", "flat", 1),),
+         option=2,
+         before=((R("retaliation", "increased", 1, scale="health_missing", step=1),),)),
 )
 
 

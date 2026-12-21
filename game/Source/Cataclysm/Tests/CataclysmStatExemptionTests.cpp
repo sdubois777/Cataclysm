@@ -9626,6 +9626,37 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `hit_share_taken_from_fervour`, read by `FCataclysmWarFervour::SoakHitWithFervour` at each hit taken. The owner's
+	 * Bulwark tree edit (2026-12-21), shipped under `class_resource_points_above` (Unbroken); a health condition stands
+	 * for it here, as for every conditioned probe: this measures the ask. A holder of 100 Fervour and 10,000 health
+	 * soaks a hit of 1,000 at a share of 50: nothing at full health, and below half health 500, paid by 5 Fervour.
+	 */
+	void ProbeConditionedHitShareTakenFromFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
+		GiveAFervourPool(Fighter);
+		Fighter.AbilitySystem->SetNumericAttributeBase(
+			UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+		ConditionedBelowHalf(Fighter, TEXT("hit_share_taken_from_fervour"), ECataclysmStatBucket::Flat, 50.0f, 0.0f);
+		AtHealthShare(Fighter, 1.0f);
+		const float AtFull = FCataclysmWarFervour::SoakHitWithFervour(Fighter.AbilitySystem, 1000.0f, TargetHealthPool);
+		AtHealthShare(Fighter, 0.4f);
+		const float Below = FCataclysmWarFervour::SoakHitWithFervour(Fighter.AbilitySystem, 1000.0f, TargetHealthPool);
+		Test.TestEqual(TEXT("hit_share_taken_from_fervour at full health: nothing is soaked"), AtFull, 0.0f, 0.001f);
+		Test.TestEqual(TEXT("it is asked for, so below half health half the hit, 500, is soaked"), Below, 500.0f, 0.01f);
+		Test.TestEqual(TEXT("and paid by 5 Fervour"),
+					   Fighter.AbilitySystem->GetNumericAttribute(
+						   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()),
+					   95.0f, 0.001f);
+	}
+
+	/**
 	 * `immune_to_stagger`, read by `UCataclysmSkillTemplate::IsImmuneTo`. The War trees' slice E1 (2026-11-27); a health
 	 * condition stands for the shipped one, as for every conditioned probe: this measures the ask.
 	 */
@@ -14753,6 +14784,45 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `lethal_hit_paid_from_fervour`, read by `FCataclysmWarFervour::PayLethalOverflowWithFervour` from
+	 * `UCataclysmVitalAttributeSet` at a killing hit. The owner's Bulwark tree edit (2026-12-21): Bloodied but Unbroken.
+	 * Two defenders at 600 of 1,000 health, each holding 100 Fervour, take a hit of 700. Only the second holds the flag:
+	 * it is left at 1 and pays 10.1 Fervour for the 101 past it, and the first is left at nothing.
+	 */
+	void ProbeLethalHitPaidFromFervour(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Attacker(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(FCataclysmWarFervour::LethalHitPaidFromFervourStat), 1.0f}});
+		for (FScopedFighter* Defender : {&Plain, &Holding})
+		{
+			GiveAFervourPool(*Defender);
+			Defender->AbilitySystem->SetNumericAttributeBase(
+				UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 100.0f);
+			Defender->AbilitySystem->SetNumericAttributeBase(Vital::GetMaxHealthAttribute(), 1000.0f);
+			Defender->AbilitySystem->SetNumericAttributeBase(Vital::GetHealthAttribute(), 600.0f);
+			UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Defender->Actor, 700.0f);
+		}
+
+		Test.TestEqual(TEXT("a defender without lethal_hit_paid_from_fervour is left at nothing"), Plain.Health(),
+					   0.0f, 0.01f);
+		Test.TestEqual(TEXT("and one holding it is left at 1, so the payment really reads it"), Holding.Health(), 1.0f,
+					   0.01f);
+		Test.TestEqual(TEXT("paying 10.1 Fervour"),
+					   Holding.AbilitySystem->GetNumericAttribute(
+						   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()),
+					   89.9f, 0.001f);
+	}
+
+	/**
 	 * `max_health_increases_count_twice`, read by `UCataclysmPlayerClassStats::ApplyTo` while it works out
 	 * `max_health`. The War vow options' third slice, second half, V3b, 2026-11-25: Colossus Eternal. Two characters on
 	 * the shared Default line at level 1, each with one 50% increase to maximum health. Only the second holds the flag:
@@ -19702,6 +19772,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("immune_to_crowd_control"), &ProbeConditionedImmuneToCrowdControl},
 			{TEXT("immune_to_stun"), &ProbeConditionedImmuneToStun},
 			{TEXT("immune_to_stagger"), &ProbeConditionedImmuneToStagger},
+			// AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, the owner's Bulwark tree edit (2026-12-21).
+			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
 			{TEXT("retaliation_cannot_be_mitigated"), &ProbeConditionedRetaliationCannotBeMitigated},
 			{TEXT("retaliation_radius_metres"), &ProbeConditionedRetaliationRadius},
 			{TEXT("melee_arc_full_circle"), &ProbeConditionedMeleeArcFullCircle},
@@ -22856,6 +22928,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leech_overheal_absorb_percent_of_maximum_health"), &ProbeLeechOverhealAbsorbCap},
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
+			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
 			{TEXT("max_health_increases_count_twice"), &ProbeMaxHealthIncreasesCountTwice},
 			{TEXT("eldest_gadget_casts_every_skill"), &ProbeEldestGadgetCastsEverySkill},
 			{TEXT("trap_creep_metres_per_second"), &ProbeTrapCreepSpeed},
@@ -23446,8 +23519,9 @@ bool FCataclysmEveryConditionedProbeTest::RunTest(const FString&)
 	// FORTY-EIGHT SINCE THE WAR TREES' ENGINE SLICES E1 TO E3 (2026-11-27): E1's three immunities, unmitigated
 	// retaliation and the retaliation radius, E2's full-circle swing and Fervour per enemy hit, and E3's Bloodied,
 	// Berserker's Rage and Eye of the Storm. FORTY-NINE SINCE WINDOW 2 (2026-11-28): Siege Mode's gadget range. FIFTY THE SAME DAY: Last Stand
-	// Protocol's and Jury Rigged's gadget attack speed.
-	if (!TestEqual(TEXT("the fifty probes are all here"), ConditionedProbes().Num(), 50))
+	// Protocol's and Jury Rigged's gadget attack speed. FIFTY-ONE SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21):
+	// Unbroken's share of a hit taken from Fervour.
+	if (!TestEqual(TEXT("the fifty-one probes are all here"), ConditionedProbes().Num(), 51))
 	{
 		return false;
 	}
