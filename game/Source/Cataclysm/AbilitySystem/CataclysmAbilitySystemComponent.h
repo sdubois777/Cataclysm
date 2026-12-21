@@ -2275,8 +2275,9 @@ public:
 	static constexpr float RecentDamageTakenSeconds = 5.0f;
 
 	/**
-	 * Note damage this character took: what reached health, the energy shield, mana and the temporary absorb, ticks
-	 * included, evaded blows not. Called by `UCataclysmVitalAttributeSet` for every blow. The War trees' engine slice E3.
+	 * Note damage this character took: what reached health, the energy shield, mana and the temporary absorb, from a hit
+	 * only -- not a damage-over-time tick, not an aura's pulse, not an evaded blow (ticks were noted until 2026-12-21; the
+	 * owner's ruling of 2026-12-16, hits only). Called by `UCataclysmVitalAttributeSet`. The War trees' engine slice E3.
 	 */
 	void NoteDamageTakenAmount(float Amount);
 
@@ -2377,7 +2378,8 @@ public:
 	 * Blood for Blood (`Bulwark_keystone_tw_final`), ruled 2026-11-27: "50% of all damage you take is reflected back to
 	 * the attacker. This reflection ignores resistances and cannot be blocked or evaded. The reflection percentage
 	 * increases by 1% for every 2% of your maximum Fervour currently held, up to 100% at full Fervour." The stat is the
-	 * 50. Its own function, `ReflectBloodForBlood`, called by `UCataclysmVitalAttributeSet` for every blow taken.
+	 * 50. Its own function, `ReflectBloodForBlood`, called by `UCataclysmVitalAttributeSet` for every hit taken: not a
+	 * damage-over-time tick and not an aura's pulse, since 2026-12-21 (the owner's ruling of 2026-12-16, hits only).
 	 */
 	static const TCHAR* BloodForBloodReflectPercentStat;
 
