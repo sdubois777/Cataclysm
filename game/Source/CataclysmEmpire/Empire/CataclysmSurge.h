@@ -444,11 +444,11 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 FloorsWalked() const;
 
 	/**
-	 * What one floor of this dungeon costs, in days.
+	 * The stored walk's average days a floor: the walk divided by the floors
+	 * walked (`FloorsWalked`), before the empire tree and any rounding.
 	 *
-	 * THE WHOLE WALK DIVIDED BY THE FLOORS WALKED (`FloorsWalked`). A fifty floor
-	 * dungeon costing two days charges a twenty-fifth of a day per floor, and
-	 * `UCataclysmDayClock::SpendDays` is what turns those into whole days.
+	 * NOT WHAT A FLOOR IS CHARGED. That is `UCataclysmEmpireRun::WalkDaysForFloor`,
+	 * whole days since 2026-12-21. No game code reads this one; tests do.
 	 */
 	float WalkDaysPerFloor() const;
 

@@ -1985,14 +1985,14 @@ public:
 	TArray<FCataclysmDayReport> AdvanceDays(int32 Days);
 
 	/**
-	 * One floor's worth of time passes, which is usually less than a day.
+	 * One floor's worth of time passes, which can be no day at all.
 	 *
 	 * WHY A FLOOR IS NOT ALWAYS A DAY. One floor costs one day to begin with,
-	 * and a city upgrade lowers that rate for the dungeons that city receives
-	 * **without lowering their floor count**. A fifty floor dungeon can be made
-	 * to cost two days rather than fifty: still fifty floors deep, still worth
-	 * what that is worth, still biting on the same schedule, and a quarter of a
-	 * month quicker to walk. `FCataclysmDungeon::WalkDaysPerFloor` is the rate.
+	 * and city upgrades and the empire tree shorten a dungeon's walk **without
+	 * lowering its floor count**. A fifty floor dungeon can be made to cost
+	 * twenty-five days rather than fifty: still fifty floors deep, still worth
+	 * what that is worth, still biting on the same schedule. The game passes
+	 * whole days since 2026-12-21, `WalkDaysForFloor` of the floor reached.
 	 *
 	 * IT SPENDS WHOLE DAYS THROUGH `AdvanceDay` AND NOTHING ELSE, so a day that
 	 * accumulates out of twenty-five floors fires its surge, repairs its cities

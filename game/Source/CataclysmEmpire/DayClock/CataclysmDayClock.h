@@ -117,15 +117,15 @@ public:
 	 * PROJECT A MERGED PULL REQUEST. City upgrades and the empire upgrade tree
 	 * lower the days a dungeon takes to walk **while its floor count stays where
 	 * it is**, which is the point of those upgrades rather than a loophole in
-	 * them. A fifty floor dungeon an invested player runs in two days is still
+	 * them. A fifty floor dungeon an invested player runs in 25 days is still
 	 * fifty floors deep and still worth what that is worth.
 	 *
 	 * WHAT THIS CONSTANT DOES AND DOES NOT DECIDE. `RunDaysFor` below answers
 	 * what a depth costs at this rate and nothing lowers it here, because the
 	 * upgrades live on a city. `FCataclysmDungeon::WalkDays` is where a real
-	 * dungeon's shortened walk is held and `WalkDaysPerFloor` is the rate it
-	 * actually charges. `PartialDay` further down exists precisely because that
-	 * rate can be a fraction of a day.
+	 * dungeon's shortened walk is held, and `UCataclysmEmpireRun::WalkDaysForFloor`
+	 * is what each floor is charged: whole days since 2026-12-21, so some floors
+	 * of a shortened walk cost none.
 	 *
 	 * DEPTH AND REWARD ARE THE SAME AXIS. DEPTH AND TIME ARE NOT, once a player
 	 * has invested in separating them. `CLAUDE.md` states this at length and
@@ -284,14 +284,15 @@ public:
 	/**
 	 * Time spent that has not yet added up to a whole day.
 	 *
-	 * WHY A DAY CAN BE SPENT IN PIECES. A floor costs one day by default and
-	 * upgrades can lower that rate, so a fifty floor dungeon a player has
-	 * invested in may cost two days rather than fifty. Walking one of its floors
-	 * then costs a twenty-fifth of a day, and there has to be somewhere to keep
-	 * the part of a day that has been spent but has not yet turned into one.
+	 * THE GAME SPENDS NO PART OF A DAY SINCE 2026-12-21, the owner's rule: "It's
+	 * either a day or it isn't." Every floor is charged whole days
+	 * (`UCataclysmEmpireRun::WalkDaysForFloor`), so a run begun since then holds
+	 * 0 here. From issue #1266 until then a shortened walk charged each floor the
+	 * same part of a day, and this kept what had not yet turned into one; a run
+	 * saved in that time can still hold it.
 	 *
-	 * ALWAYS BETWEEN 0 AND 1. `SpendDays` advances a whole day for each whole
-	 * day that accumulates, so this never reaches one.
+	 * ALWAYS BETWEEN 0 AND 1. `TakeAWholeDay` takes a whole day out for each one
+	 * that accumulates, so this never reaches one.
 	 *
 	 * THE DAY ITSELF IS STILL A WHOLE NUMBER. Nothing else in the empire layer
 	 * has to know about fractions: surges, timers and city falls all happen on
@@ -432,11 +433,10 @@ public:
 	/**
 	 * Adds part of a day to the carry, and says whether a whole day came out.
 	 *
-	 * WHY THIS EXISTS. A floor costs one day by default, and a city upgrade can
-	 * lower that rate while the floor count stays where it is -- a fifty floor
-	 * dungeon a player has invested in may cost two days rather than fifty. A
-	 * floor of that dungeon then costs a twenty-fifth of a day, and something has
-	 * to hold the part of a day spent so far.
+	 * WHY THIS EXISTS. From issue #1266 until 2026-12-21 a floor of a shortened
+	 * walk cost part of a day, and something had to hold the part spent so far.
+	 * The game hands it whole days since (`UCataclysmEmpireRun::WalkDaysForFloor`),
+	 * nought included, and it hands each of them back.
 	 *
 	 * IT DOES NOT ADVANCE THE DAY, AND THAT IS DELIBERATE. `AdvanceDay` here
 	 * moves this clock's timers and nothing else; the day loop that fires surges,

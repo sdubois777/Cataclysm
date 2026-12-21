@@ -11,8 +11,9 @@ Decisions made outside the Google Drive documents, newest first.
 - **A TIMER WHOSE FRACTION WAS BELOW A HALF NOW BITES A DAY SOONER.** The clock bit on the first whole day at or after
   the timer, so a timer of 12.3 days bit on day 13 while the screens printed "12". It is now rolled as 12 and bites on
   day 12. A fraction of a half or more bites on the same day as before.
-- **Timers and part-days already in a saved game keep their fractions** until those dungeons resolve. Nothing rounds a
-  loaded save.
+- **Nothing rounds a loaded save.** A timer already in one keeps its fraction until that dungeon resolves. A part of a
+  day already spent stays on the run's clock for the rest of that run and never becomes a day, because only whole days
+  are added to it now.
 
 **WHAT THE OWNER DECIDED.** 2026-12-21, verbatim: "for some reason i'm getting dungeon walk times of decimals. We've been
 over this, you can't have .x of a day. It's either a day or it isn't. So we need to fix that. It's from the run time
@@ -37,6 +38,10 @@ because `FMath::RoundToFloat` is the floor of the figure plus a half.
   (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
 - **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.
   `experiments.py` was not run.
+- **The design document's paragraph on a floor's starting rate states the whole-day rule and the shortest walk**, half
+  the starting depth. It still said an invested player could run a fifty floor dungeon "in a couple of days", which the
+  owner's ruling of 2026-12-17 had ended. `game/README.md` and the comments that said a floor costs part of a day are
+  corrected with it.
 
 **THE TWO EXPLORER ANALYSIS SCRIPTS KEEP ROUNDING UP**, as records of the 2026-12-06 sizing of the walk-time nodes
 (`sim/analyse_explorer_rate.py`, `sim/analyse_explorer_shape.py`), and are unchanged. Moving them to the new rounding

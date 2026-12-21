@@ -2491,8 +2491,8 @@ public:
 	 * grounds that one floor cost exactly one day so the day count and the
 	 * progress count were the same number. That is no longer true: a floor costs
 	 * one day only as a starting rate, and once a city upgrade or the empire
-	 * tree has shortened a walk, `UCataclysmDayClock::PartialDay` holds time
-	 * that has been spent and has not yet added up to a day.
+	 * tree has shortened a walk some floors cost none. From issue #1266 until
+	 * 2026-12-21 a floor could cost part of a day, and `PartialDay` below held it.
 	 *
 	 * WRITTEN FROM `UCataclysmEmpireRun::Day` by
 	 * `UCataclysmSaveWriter::WriteTheRunRecord`, and only when there is a run to
@@ -2507,18 +2507,13 @@ public:
 	 * Time spent that has not yet added up to a whole day, from
 	 * `UCataclysmDayClock::PartialDay`. Always at least 0 and below 1.
 	 *
-	 * WHY THE DAY ALONE IS NOT ENOUGH. A city upgrade can lower the days a
-	 * dungeon takes to walk while its floor count stays where it is, so a fifty
-	 * floor dungeon may cost two days and each of its floors a twenty-fifth of a
-	 * day. The carry is then almost never zero at the moment a save is written,
-	 * and dropping it loses up to just under a whole day of empire progress on
-	 * every save -- or grants one, depending on which way a later rounding
-	 * falls. That is drift nobody would attribute to the save system.
-	 *
-	 * IT WOULD HAVE BEEN WORTH NOTHING BEFORE ISSUE #1266. While a floor always
-	 * cost exactly one day the carry was zero at every floor boundary, so a save
-	 * could not catch it holding anything. Separating a dungeon's walk time from
-	 * its floor count is what made it real.
+	 * NOTHING THE GAME CHARGES ADDS TO IT SINCE 2026-12-21, the owner's rule that
+	 * a day is "either a day or it isn't": every floor is charged whole days
+	 * (`UCataclysmEmpireRun::WalkDaysForFloor`), so a run begun since then holds
+	 * 0 here. Before issue #1266 every floor cost exactly one day and this was 0 too.
+	 * Between the two a shortened walk charged each floor the same part of a day,
+	 * and a run saved in that time can hold one. It is kept as it was and never
+	 * becomes a day, because only whole days are added to it.
 	 *
 	 * ZERO IS THE HONEST DEFAULT, and it is what a save written before this
 	 * field existed reads back as -- which is also what it meant at the time, for
