@@ -839,7 +839,8 @@ public:
 	 * damage." on 2026-11-18; "at most once per its own attack interval" replaced "once per hit" on 2026-11-19, and on
 	 * 2026-12-16 it became "Strikes back at whatever hits it with an attack or a skill, at most once per its own attack
 	 * interval, for its own attack damage. Auras and damage over time do not set it off." (the owner's ruling of that
-	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`).
+	 * day, chosen as "Hits only"; see `UCataclysmSkillEffects::IsAnAurasPulse`). On 2026-12-21 "It cannot kill you." was
+	 * added at its end, the owner's ruling of that day; see `UCataclysmRetaliation::StrikeBack`.
 	 *
 	 * THE OWNER'S RULING OF 2026-11-18, the option chosen: "When struck, a reflecting creature hits back for its own
 	 * attack damage, sized by its strength like any other hit and reduced by your defences. Your own damage no longer

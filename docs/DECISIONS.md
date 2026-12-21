@@ -6,8 +6,8 @@ Decisions made outside the Google Drive documents, newest first.
 
 **SAID FIRST.**
 - **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
-- **The description in the design workbook is not yet changed.** The workbook cannot be merged, and another branch held
-  an edited copy, so "It cannot kill you." is written after that branch merges, in this same pull request.
+- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends "It cannot kill
+  you." (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
 
 **THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
 think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
