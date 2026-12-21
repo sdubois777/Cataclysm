@@ -1184,6 +1184,25 @@ NODES = tuple(
     if node.option == 0 and node.key in _THRESHOLDS_AND_KILLS else node
     for node in NODES)
 
+#: THE SOUL COLLECTOR TREE'S SLICE 7 (2026-12-20): THE FINAL VOW'S SOUL BARRAGE, its third option. The owner's answer
+#: 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent". Each paid
+#: use of a projectile skill spends half the Fervour in the pool, read by `UCataclysmSkillTemplate::SpendSoulBarrage`,
+#: and adds one projectile for every whole 10 spent, in `UCataclysmProjectileSkill::ExtraProjectilesWithRows`. It was
+#: one projectile for every 10 Fervour held, which spent nothing. The old row is held as `before`, so a workbook holding
+#: it is rewritten in place and anything else is refused.
+SOUL_COLLECTOR_SOUL_BARRAGE: tuple[Node, ...] = (
+    Node(SC + "capstone_200", "Soul Barrage", (R("projectile_skill_fervour_spend_percent", "flat", 50),), option=3,
+         before=((R("projectile_count", "flat", 1, scale=HELD, step=10),),)),
+)
+
+#: FOLDED BY NODE AND OPTION, as the Second Vow's are: a capstone's options share one key.
+_SOUL_BARRAGE = {(node.key, node.option): node for node in SOUL_COLLECTOR_SOUL_BARRAGE}
+NODES = tuple(
+    Node(node.key, _SOUL_BARRAGE[(node.key, node.option)].label, _SOUL_BARRAGE[(node.key, node.option)].rows,
+         node.option, before=_SOUL_BARRAGE[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _SOUL_BARRAGE else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

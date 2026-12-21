@@ -889,6 +889,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
+#: AND STILL 1194 AFTER THE SOUL COLLECTOR TREE'S SLICE 7, SOUL BARRAGE
+#: (`tools/reapply_soul_collector_soul_barrage_workbook.py`): the option's one row is rewritten in place.
 AUTHORED_ROWS = 1194
 
 #: How many of the 441 nodes have an authored effect.

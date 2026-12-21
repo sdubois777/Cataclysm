@@ -2,6 +2,61 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Soul Barrage spends half the Fervour held on each use of a projectile skill and adds a projectile for every whole 10 spent (the Soul Collector tree, slice 7)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and the workbook row is not yet written.** The row is written by
+  `tools/reapply_soul_collector_soul_barrage_workbook.py` when the coordinating session hands this slice the workbook,
+  after the Shadow tree's slice S4. The build, the editor step and the tests run in a window after that; this line is
+  replaced by their figures when they run.
+- Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'
+  now holds 1194 rows (was 1194)", then `--check` "every row of the Soul Barrage slice is already written; nothing
+  written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** Answer 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile
+per 10 Fervour spent. This gives the Final Vow a spending choice." The coordinating session ruled on 2026-12-20 that it
+reaches projectile skills only, adds one projectile for every whole 10 spent, and that a melee skill spends nothing.
+
+| Option | Before | After |
+|---|---|---|
+| Soul Barrage (`SoulCollector_capstone_200`, the Final Vow's third option) | "+1 projectile for every 10 Fervour held." `projectile_count` flat 1, scaled by Fervour held, step 10; nothing spent | "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent." `projectile_skill_fervour_spend_percent` flat 50 |
+
+The sentence is the owner's words with "When you use a projectile skill, you" put in front, for the ruling that only
+projectile skills spend. It is this slice's proposal, for the coordinating session to accept or reword. The row count
+stays 1194: one row out, one in.
+
+**HOW IT WORKS.** `UCataclysmSkillTemplate::SpendSoulBarrage` runs in `CommitAndBegin` straight after Soul Fuel's
+spend, so "current" Fervour is what is held once the skill's own cost and Soul Fuel are paid. It takes the share of
+the pool, records it as a spend (`fervour_spent` with the skill's tags, `resource_consumed`, the War count) and adds it
+to `FervourSpentByThisUse`, so the use is marked as one that spent Fervour.
+`UCataclysmProjectileSkill::ExtraProjectilesWithRows` then adds one projectile for every whole 10 spent
+(`FervourPerSoulBarrageProjectile`), to a single throw and to every throw of a rack.
+
+**JUDGEMENTS.** Judgement 1 was ruled by the coordinating session on 2026-12-20 (choice A); the others were accepted as
+written the same day.
+- **A use spends 50% even when that buys no projectile** (ruled A): holding 15, the use spends 7.5 and fires no extra
+  projectile. The owner's sentence names no exception, and the spend still counts for every node that reads one. The
+  coordinating session tells the owner, who can change it.
+- **Which uses spend**: a paid use of a projectile skill the added projectiles reach, one with a speed above nought or a
+  rack that scatters over an area (`UCataclysmProjectileSkill::SoulBarrageReaches`, the test `ProjectilesOfOneUse` and
+  `ProjectilesOfOneThrow` make). Grasping Dead, with no speed, spends nothing. A free repeat is not a use. A skill whose
+  own row holds or spends all Fervour is skipped, as Soul Fuel skips it. Heavy and Ultimate projectile skills spend.
+- **The share is of the pool**: Fervour counted as held but reserved (Chained Souls) cannot be spent.
+- **The spend is a spend everywhere**: Cinders Kept, Unspent, the War count, Soul Shatter, Final Rites and Pyre's area
+  per 5 spent all read it.
+- **A rack spends once a use**, and every throw carries the extra projectiles, by the ruling for issue #3098.
+- **Whole tens, rounded down**: 17.5 spent adds 1; 9.9 adds none.
+
+**TESTS.** `Cataclysm.SoulBarrage.`: holding 35, a projectile skill spends 17.5 and fires 2, and the use is marked;
+holding 40 it spends 20 and fires 3; holding 15 it spends 7.5 and fires 1; without the row it spends nothing and fires
+1. A melee skill and a projectile skill with no speed spend nothing, against one with a speed that spends 17.5. A rack
+holding 40 spends 20 once and puts 3 in the air with every throw. The real row, which passes only once this row is in
+the tables, has no `projectile_count` row left on the option. `Cataclysm.StatExemption.` probes the new stat.
+`tools/tests/test_passive_effects_match_the_node_text.py` names this slice's script beside its row count, still 1194.
+
+---
+
 ## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
 
 **SAID FIRST.**
