@@ -12,6 +12,7 @@
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPassiveTree.h"
 #include "Character/CataclysmPlayerCharacter.h"
+#include "Data/CataclysmDataRows.h"
 #include "Player/CataclysmGameInstance.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
@@ -244,7 +245,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmShadowEditRetiredNodeTest,
 /**
  * `UCataclysmPassiveTree::ReturnPointsOfRetiredNodes` on the real node table: an allocation of Sidestep 10 and What
  * Doesn't Kill You 6 returns Sidestep's 10 and keeps the 6. THE CONTROLS: an allocation of only nodes the table has
- * returns nothing and keeps both, and with no table nothing is returned or forgotten. Prints "RETIRED PASSIVE".
+ * returns nothing and keeps both, and with no table, or a node table with no rows, nothing is returned or forgotten.
+ * Prints "RETIRED PASSIVE".
  */
 bool FCataclysmShadowEditRetiredNodeTest::RunTest(const FString&)
 {
@@ -276,10 +278,18 @@ bool FCataclysmShadowEditRetiredNodeTest::RunTest(const FString&)
 	NoTable.Add(Sidestep, 10);
 	const int32 NoTableReturned = UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(nullptr, NoTable);
 
+	// AN EMPTY NODE TABLE, as an asset that failed to read its rows would load: it must refund nothing either.
+	UDataTable* Empty = NewObject<UDataTable>();
+	Empty->RowStruct = FCataclysmPassiveNodeRow::StaticStruct();
+	FCataclysmPassiveAllocation EmptyTable;
+	EmptyTable.Add(WhatDoesntKillYou, 6);
+	EmptyTable.Add(Sidestep, 10);
+	const int32 EmptyReturned = UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(Empty, EmptyTable);
+
 	AddInfo(FString::Printf(TEXT("RETIRED PASSIVE: returned %d, left %s; control returned %d, left %s; no table "
-								 "returned %d, left %s"),
+								 "returned %d, left %s; empty table returned %d, left %s"),
 							Returned, *Describe(Held), LiveReturned, *Describe(Live), NoTableReturned,
-							*Describe(NoTable)));
+							*Describe(NoTable), EmptyReturned, *Describe(EmptyTable)));
 	TestEqual(TEXT("Sidestep's 10 points come back"), Returned, 10);
 	TestEqual(TEXT("Sidestep leaves the allocation"), Held.PointsIn(Sidestep), 0);
 	TestEqual(TEXT("What Doesn't Kill You is left alone"), Held.Nodes.Num(), 1);
@@ -288,6 +298,8 @@ bool FCataclysmShadowEditRetiredNodeTest::RunTest(const FString&)
 	TestEqual(TEXT("and keeps all 14 points"), Live.Total(), 14);
 	TestEqual(TEXT("with no table, nothing is returned"), NoTableReturned, 0);
 	TestEqual(TEXT("and nothing is forgotten"), NoTable.PointsIn(Sidestep), 10);
+	TestEqual(TEXT("with an empty node table, nothing is returned"), EmptyReturned, 0);
+	TestEqual(TEXT("and the whole allocation is kept"), EmptyTable.Total(), 16);
 	return true;
 }
 

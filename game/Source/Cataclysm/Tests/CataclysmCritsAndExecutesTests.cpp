@@ -464,7 +464,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsRealRowsTest,
 /**
  * The real rows, read from the passive effects table: the Shadow's starting node's 2 for a critical strike; Telling
  * Blows' 1 per point on an Elite or stronger; Reaper's Edge's execute below 15% on a hit and 100% more Fervour on an
- * execute's kill; Relentless's 1 second off every cooldown at a kill for each whole hundred held; Chain Execution's
+ * execute's kill; Relentless's burst of 50% of the slain enemy's maximum health; Chain Execution's
  * +10% increased critical strike multiplier, one own stack a kill for 4 seconds with no cap (the Shadow tree's slice
  * S4, 2026-12-20; it was the next-hit charge for 2 seconds).
  */
@@ -534,11 +534,14 @@ bool FCataclysmCritsRealRowsTest::RunTest(const FString&)
 	const TArray<const FCataclysmPassiveEffectRow*> Relentless = RowsOf(TEXT("Shadow_capstone_100"), 3);
 	if (TestEqual(TEXT("Relentless: one row"), Relentless.Num(), 1))
 	{
-		TestEqual(TEXT("Relentless: every cooldown"), Relentless[0]->Action, FString(TEXT("cooldown_reduce_all")));
+		// The burst since the Shadow tree's slice S6 (2026-12-20); it was 1 second off every cooldown at a kill for
+		// each whole hundred Fervour held.
+		TestEqual(TEXT("Relentless: the burst"), Relentless[0]->Action,
+				  FString(TEXT("burst_slain_laying_bleed_and_poison")));
 		TestEqual(TEXT("Relentless: at a kill"), Relentless[0]->ActionEvent, FString(TEXT("kill")));
-		TestEqual(TEXT("Relentless: 1 second"), Relentless[0]->ValuePerPoint, 1.0f, 0.001f);
-		TestEqual(TEXT("Relentless: for each whole hundred held"), Relentless[0]->FractionOf,
-				  FString(TEXT("for_each_hundred_class_resource_held")));
+		TestEqual(TEXT("Relentless: 50% of the slain enemy's maximum health"), Relentless[0]->ValuePerPoint, 50.0f,
+				  0.001f);
+		TestEqual(TEXT("Relentless: not sized by Fervour held"), Relentless[0]->FractionOf, FString());
 	}
 
 	const TArray<const FCataclysmPassiveEffectRow*> Chain = RowsOf(TEXT("Shadow_capstone_100"), 2);

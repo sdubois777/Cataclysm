@@ -305,7 +305,10 @@ const FCataclysmPassiveNodeRow* UCataclysmPassiveTree::FindNode(
 int32 UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
 														  FCataclysmPassiveAllocation& Allocation)
 {
-	if (NodeTable == nullptr)
+	// NO TABLE, OR A TABLE WITH NO ROWS: NOTHING IS RETURNED. Against an empty table every node would read as retired
+	// and the whole allocation would be forgotten on load. A table loads with no rows when its asset fails to read them,
+	// and nothing in the load path stops that.
+	if (NodeTable == nullptr || NodeTable->GetRowMap().Num() == 0)
 	{
 		return 0;
 	}

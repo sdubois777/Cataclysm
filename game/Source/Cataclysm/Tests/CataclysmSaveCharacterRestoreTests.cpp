@@ -52,8 +52,13 @@ namespace CataclysmSaveCharacterRestoreTest
 		}
 	};
 
-	/** The fake node and boss the allocation is handed with. A node no tree holds adds nothing to the stat line. */
-	const TCHAR* TestNode = TEXT("Restore_test_node");
+	/**
+	 * The node and boss the allocation is handed with. THE NODE MUST BE REAL: a load forgets a node the node table does
+	 * not have and returns its points (`UCataclysmPassiveTree::ReturnPointsOfRetiredNodes`, the Shadow tree's slice S3,
+	 * 2026-12-20), and this was an invented `Restore_test_node` until then. A Shadow node, in a Death tree, which the
+	 * War character played here does not have active, so it still adds nothing to the stat line.
+	 */
+	const TCHAR* TestNode = TEXT("Shadow_basic_spine_010");
 	const TCHAR* TestBoss = TEXT("Test_boss");
 
 	/** An item of a named base carrying one top-tier flat health affix, so it moves the stat line. */

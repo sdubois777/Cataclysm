@@ -240,7 +240,8 @@ public:
 	 * kept its points spent and granting nothing (`AccumulateInto`), and the coordinating session ruled they are
 	 * refunded on load, as the empire tree's are.
 	 *
-	 * NO TABLE, NO CHANGE: without the table every node would read as retired.
+	 * NO TABLE, OR AN EMPTY ONE, NO CHANGE: against either every node would read as retired, and a player's whole
+	 * allocation would be refunded on load.
 	 *
 	 * @return how many points were returned
 	 */
