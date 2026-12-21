@@ -2946,9 +2946,11 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 {
 	// THE STORED FIGURE: the depth less any city upgrade, never below one day; or, where nothing stored one -- a Fallen
 	// City, a dungeon built by hand -- one day a floor, which is what `WalkDaysPerFloor` charges then.
-	const float Stored = Dungeon.WalkDays > 0.0f
+	// WHOLE DAYS, the owner's rule of 2026-12-21 (`UCataclysmDayClock::WholeDays`): the stored figure is whole when the
+	// run makes it, and this holds a hand-built or restored one to the same rule.
+	const float Stored = UCataclysmDayClock::WholeDays(Dungeon.WalkDays > 0.0f
 		? Dungeon.WalkDays
-		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor;
+		: static_cast<float>(FMath::Max(1, Dungeon.Floors)) * UCataclysmDayClock::DaysPerFloor);
 
 	// A COW LEVEL, WHOSE "Time to complete is doubled and cannot be reduced": the stored figure, exactly.
 	if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
@@ -3005,15 +3007,24 @@ float UCataclysmEmpireRun::EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon
 
 	// THEN THE SHARE LEFT, THEN THE MINIMUM (W1). Tactical Entry halved the walk here until 2026-12-17; it halves the
 	// dungeon's floors where the dungeon is made since, so the walk and the minimum both start from the halved depth.
+	// ROUNDED TO THE NEAREST WHOLE DAY BEFORE THE MINIMUM, the owner, 2026-12-21: the share left is what makes a
+	// fraction, and "you can't have .x of a day". The minimum is whole already, at least one day.
 	const float Days = (Stored - Flat) * TreeBonuses.WalkTimeFactor;
-	return FMath::Max(Minimum, Days);
+	return FMath::Max(Minimum, UCataclysmDayClock::WholeDays(Days));
 }
 
-float UCataclysmEmpireRun::WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const
+int32 UCataclysmEmpireRun::WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const
 {
 	// OVER THE FLOORS WALKED, not the depth: a per-Cataclysm boss dungeon is 125 floors deep and walks one arena, so its
 	// one day is charged on that arena (per-Cataclysm bosses, 2026-12-09).
-	return EffectiveWalkDaysFor(Dungeon) / static_cast<float>(FMath::Max(1, Dungeon.FloorsWalked()));
+	const int64 Walked = FMath::Max(1, Dungeon.FloorsWalked());
+	const int64 Whole = FMath::RoundToInt64(static_cast<double>(EffectiveWalkDaysFor(Dungeon)));
+	const int64 Reached = FMath::Clamp<int64>(Floor, 1, Walked);
+
+	// THE WHOLE DAYS DUE BY THE END OF THIS FLOOR, LESS THOSE DUE BY THE END OF THE ONE BEFORE, in integers, so the
+	// floors of a whole walk add up to its figure exactly. A float rate did not: 0.7 added ten times is not 7.0 in
+	// float, and the clock spent 6 days and carried the rest into the next walk. The owner, 2026-12-21.
+	return static_cast<int32>(Reached * Whole / Walked - (Reached - 1) * Whole / Walked);
 }
 
 float UCataclysmEmpireRun::ScheduledDefenceLossOn(int32 CityId, int32 Days) const
@@ -4013,7 +4024,8 @@ FString UCataclysmEmpireRun::Describe() const
 				: FString(TEXT("on no city"));
 			const FString Timer = Dungeon.CityId == INDEX_NONE
 				? FString(TEXT("it never resolves"))
-				: FString::Printf(TEXT("%.1f days until it resolves"),
+				// WHOLE DAYS, the owner's rule of 2026-12-21; it printed a tenth until then.
+				: FString::Printf(TEXT("%.0f days until it resolves"),
 								  Clock->DaysUntilResolveFor(Dungeon.DungeonId));
 
 			Lines.Add(FString::Printf(

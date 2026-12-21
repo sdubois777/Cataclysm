@@ -924,14 +924,22 @@ public:
 	 * above 50 floors, until then) -- the coordinating session's W1 of 2026-11-19, the simulation's order. A Cow Level is
 	 * not reduced ("cannot be reduced"). The Last Stand option makes it one day, whatever else applies (W5).
 	 *
+	 * ALWAYS A WHOLE NUMBER OF DAYS, the owner, 2026-12-21: the reduced figure is rounded to the nearest whole day
+	 * (`UCataclysmDayClock::WholeDays`) before the minimum, so the screens and the clock read the same whole figure.
+	 *
 	 * READ WHERE IT IS CHARGED AND NOT STORED, so a bought node reaches a dungeon already standing and a respec takes it
 	 * away at once (Q10); the tree cannot change during a walk, so a walk is charged one figure throughout. With no walk
 	 * node held it is exactly the stored figure.
 	 */
 	float EffectiveWalkDaysFor(const FCataclysmDungeon& Dungeon) const;
 
-	/** `EffectiveWalkDaysFor` over the dungeon's floors: the rate the game mode charges each floor. */
-	float WalkDaysPerFloorFor(const FCataclysmDungeon& Dungeon) const;
+	/**
+	 * The whole days the game mode charges for arriving on floor `Floor` (1 is the first) of this dungeon: its share of
+	 * `EffectiveWalkDaysFor`, spread over the floors walked so that every floor costs a whole number of days and the
+	 * floors of a whole walk add up to exactly that figure. A floor past the last is charged as the last. A floor the
+	 * player falls past (the dark floor) is charged nothing, as before.
+	 */
+	int32 WalkDaysForFloor(const FCataclysmDungeon& Dungeon, int32 Floor) const;
 
 	/**
 	 * The defence the hits already scheduled on a city over the next `Days` days would take, as the run deals them: an

@@ -1719,7 +1719,12 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// came out earlier, and nothing about a Quest dungeon should change what
 	// the dungeon after it looks like. Making the Quest timer read the depth
 	// added no draw and removed none, so a run's random stream is unchanged.
-	Dungeon.ResolveDays = Base * Jitter;
+	//
+	// A WHOLE NUMBER OF DAYS, the owner's rule of 2026-12-21 for every day figure: the jittered timer is rounded to
+	// the nearest whole day. Until then it kept its fraction and bit on the first whole day at or after it, while the
+	// screens printed it rounded to the nearest, so "3 days until it bites" could be shown for a timer that bit in 4.
+	// The jitter is still drawn, so the run's random stream is unchanged.
+	Dungeon.ResolveDays = UCataclysmDayClock::WholeDays(Base * Jitter);
 
 	return Dungeon;
 }

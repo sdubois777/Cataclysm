@@ -797,6 +797,7 @@ bool FCataclysmSurgeTimerTest::RunTest(const FString& Parameters)
 	}
 
 	TSet<int32> Timers;
+	TMap<int32, TSet<int32>> TimersAtDepth;
 	for (int32 Roll = 0; Roll < 200; ++Roll)
 	{
 		const FCataclysmDungeon Dungeon =
@@ -809,21 +810,35 @@ bool FCataclysmSurgeTimerTest::RunTest(const FString& Parameters)
 		const float Least = Base * (1.0f - UCataclysmSurgeScheduler::ResolveJitter);
 		const float Most = Base * (1.0f + UCataclysmSurgeScheduler::ResolveJitter);
 
+		// WITHIN HALF A DAY OF THE BAND, because the timer is rounded to the
+		// nearest whole day since 2026-12-21 (`UCataclysmDayClock::WholeDays`),
+		// and IS that whole day.
 		TestTrue(FString::Printf(
 			TEXT("a %d-floor dungeon's timer of %.2f days is within 15%% of "
 				 "%.2f"), Dungeon.Floors, Dungeon.ResolveDays, Base),
-			Dungeon.ResolveDays >= Least - 0.001f
-			&& Dungeon.ResolveDays <= Most + 0.001f);
+			Dungeon.ResolveDays >= Least - 0.5f
+			&& Dungeon.ResolveDays <= Most + 0.5f);
+		TestEqual(TEXT("and it is a whole number of days"), Dungeon.ResolveDays,
+				  FMath::RoundToFloat(Dungeon.ResolveDays));
 
 		Timers.Add(FMath::RoundToInt(Dungeon.ResolveDays * 100.0f));
+		TimersAtDepth.FindOrAdd(Dungeon.Floors).Add(FMath::RoundToInt(Dungeon.ResolveDays));
 	}
 
-	// AND THEY ARE NOT ALL THE SAME. Without the jitter every dungeon of a given
-	// depth would come due on exactly the same day as every other, and triage
-	// would be arithmetic rather than a judgement.
+	// AND THEY ARE NOT ALL THE SAME, AT ONE DEPTH, which only the jitter does.
+	// Without it every dungeon of a given depth would come due on exactly the
+	// same day as every other, and triage would be arithmetic rather than a
+	// judgement. Until 2026-12-21 this asked for more than 100 different
+	// timers in 200 rolls, which whole days cannot give.
+	int32 DepthsThatVary = 0;
+	for (const TPair<int32, TSet<int32>>& Depth : TimersAtDepth)
+	{
+		DepthsThatVary += Depth.Value.Num() > 1 ? 1 : 0;
+	}
 	TestTrue(FString::Printf(
-		TEXT("200 rolls gave %d different timers"), Timers.Num()),
-		Timers.Num() > 100);
+		TEXT("200 rolls gave %d different timers, and %d depths held more "
+			 "than one"), Timers.Num(), DepthsThatVary),
+		Timers.Num() > 1 && DepthsThatVary > 0);
 
 	// A DEEPER DUNGEON IS ALWAYS SLOWER TO BITE THAN A SHALLOW ONE, even at the
 	// extremes of the jitter. 15% is small enough that the ranges of an
@@ -1897,9 +1912,10 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	// as a ratio of about two rather than one.
 	const float Earned = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
 
+	// WITHIN HALF A DAY MORE, for the rounding to whole days (2026-12-21).
 	TestTrue(TEXT("the timer is within the jitter of what its depth gives"),
-			 FMath::Abs(Plain.ResolveDays / Earned - 1.0f) <=
-				 UCataclysmSurgeScheduler::ResolveJitter + 0.0001f);
+			 FMath::Abs(Plain.ResolveDays - Earned) <=
+				 Earned * UCataclysmSurgeScheduler::ResolveJitter + 0.5001f);
 
 	TestEqual(TEXT("and the upgraded city's Cow Level has the same timer"),
 			  Hurried.ResolveDays, Plain.ResolveDays, 0.0001f);
@@ -2918,8 +2934,9 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 					 "within the jitter of %.2f"),
 				*UCataclysmEmpireMap::TierName(Tier), Made.Floors,
 				Made.ResolveDays, Base),
-				Made.ResolveDays >= Least - 0.001f
-				&& Made.ResolveDays <= Most + 0.001f);
+				// HALF A DAY MORE EACH WAY: whole days since 2026-12-21.
+				Made.ResolveDays >= Least - 0.5f
+				&& Made.ResolveDays <= Most + 0.5f);
 
 			const int32 Hundredths = FMath::RoundToInt(Made.ResolveDays * 100.0f);
 			Timers.Add(Hundredths);
@@ -3020,8 +3037,9 @@ bool FCataclysmSurgeQuestDungeonTest::RunTest(const FString& Parameters)
 		TestTrue(FString::Printf(
 			TEXT("and its timer of %.2f days came from its %d floors: within "
 				 "the jitter of %.2f"), Made.ResolveDays, Made.Floors, Base),
-			Made.ResolveDays >= Least - 0.001f
-			&& Made.ResolveDays <= Most + 0.001f);
+			// HALF A DAY MORE EACH WAY: whole days since 2026-12-21.
+			Made.ResolveDays >= Least - 0.5f
+			&& Made.ResolveDays <= Most + 0.5f);
 	}
 
 	return true;

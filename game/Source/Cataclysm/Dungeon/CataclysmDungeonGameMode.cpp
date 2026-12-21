@@ -19186,9 +19186,14 @@ void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()
 	// them: nothing resolves until the player leaves, the owner's decision of
 	// 2026-10-24. `LeaveEmpireDungeon` runs them, and adds their reports here.
 	//
-	// AS THE RUN READS IT WITH THE EMPIRE UPGRADE TREE, since issue #2741 slice 4: the stored rate, less the tree's
-	// walk nodes, which cannot change during a walk, so every floor of it is charged the same rate.
-	DaysSpentWalking.Append(Run->SpendFloorTime(Run->WalkDaysPerFloorFor(*Dungeon)));
+	// AS THE RUN READS IT WITH THE EMPIRE UPGRADE TREE, since issue #2741 slice 4: the stored walk, less the tree's
+	// walk nodes, which cannot change during a walk.
+	//
+	// WHOLE DAYS FOR THE FLOOR JUST REACHED, since 2026-12-21: the walk's whole figure spread over its floors, so a
+	// whole walk spends exactly the days the map shows and no part of a day is carried into the next one. The owner:
+	// "It's either a day or it isn't."
+	DaysSpentWalking.Append(
+		Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(*Dungeon, ChooseFloorNumber()))));
 }
 
 bool ACataclysmDungeonGameMode::EnterEmpireDungeon(int32 DungeonId)

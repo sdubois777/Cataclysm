@@ -195,6 +195,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static float ResolveDaysFor(int32 Floors);
 
+	/**
+	 * A day figure as a player meets it: the nearest whole day, a half rounded up, and never below 0. The project
+	 * owner, 2026-12-21: "you can't have .x of a day. It's either a day or it isn't. ... it needs to round to the
+	 * nearest whole number." A dungeon's walk (`UCataclysmEmpireRun::EffectiveWalkDaysFor`) and a dungeon's timer
+	 * (`UCataclysmSurgeScheduler::MakeDungeon`) are rounded by this, once, where they are worked out, so every screen
+	 * and the clock read the same whole figure.
+	 */
+	static float WholeDays(float Days);
+
 	// ----------------------------------------------------------------------
 	// Two rules the clock obeys
 	// ----------------------------------------------------------------------
