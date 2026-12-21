@@ -895,13 +895,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// "Retaliation damage cannot be reduced or mitigated by the attacker". A
 		// flag. No gameplay attribute and no base.
 		TEXT("retaliation_cannot_be_mitigated"),
-		// Blood Oath's resistance points a retaliation blow ignores, read with
-		// the attacker's penetration in UCataclysmVitalAttributeSet for a blow
-		// stamped as retaliation; and Spiteful Guard's flag, read by
+		// Spiteful Guard's flag, read by
 		// UCataclysmAbilitySystemComponent::NoteBlockedDamageForRetaliation. The
 		// War vow options' second slice, V2b, 2026-11-25. No gameplay attribute
-		// and no base.
-		TEXT("retaliation_penetration"),
+		// and no base. (Blood Oath's `retaliation_penetration` was listed here
+		// until the owner's Bulwark tree edit of 2026-12-21 removed it.)
 		TEXT("blocked_damage_added_to_next_retaliation"),
 		// Absorb and Return's share for a big hit, read by UCataclysmRetaliation::AmountFor while a big hit is paid
 		// for; and Eternal Hunger's cap and decay, read by UCataclysmAbilitySystemComponent::NoteLeechHealed and
@@ -912,6 +910,13 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// Colossus Eternal's save above a share of health, read by UCataclysmVitalAttributeSet at a lethal hit, and its
 		// flag doubling the increases to maximum health, read by ApplyTo below. V3b, 2026-11-25. No gameplay attribute.
 		TEXT("lethal_hit_survived_above_health"),
+		// Unbroken's share of a hit taken from Fervour and Bloodied but Unbroken's flag, read by
+		// FCataclysmWarFervour::SoakHitWithFervour and PayLethalOverflowWithFervour from UCataclysmVitalAttributeSet.
+		// The owner's Bulwark tree edit, 2026-12-21. No gameplay attribute and no base.
+		TEXT("hit_share_taken_from_fervour"),
+		TEXT("lethal_hit_paid_from_fervour"),
+		// And Last Resort's cap, read by UCataclysmAbilitySystemComponent::ApplyPoolAction. The same edit.
+		TEXT("fervour_spent_heal_cap_percent"),
 		TEXT("max_health_increases_count_twice"),
 		// Magnum Opus's flag, read by ACataclysmMinion::EldestGadgetCastsEverySkillFor at each skill use. V4b,
 		// 2026-11-25. No gameplay attribute.
@@ -2055,6 +2060,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And a borrowed Relentless's flag (2026-12-16), read by UCataclysmRegeneration::WornRelentlessRatePerSecond:
 		// the share of maximum health is the creature's constant, so the row holds no rate. No attribute and no base.
 		TEXT("relentless_regeneration_held"),
+		// And Flesh Oath's share (the owner's Bulwark tree edit, 2026-12-21), read by
+		// UCataclysmRegeneration::MitigationRegenerationRatePerSecond. No attribute and no base.
+		TEXT("regeneration_of_mitigated_from_hits"),
 		// And Rise Together's chance, rolled once for each permanent minion a summon raises, a stat of its own by the
 		// coordinating session's ruling of 2026-11-26 (Teeming Grave's, rolled once a use, is another).
 		TEXT("permanent_minion_raises_a_second_chance"),

@@ -2271,8 +2271,6 @@ public:
 	float DamageTakenRecently() const;
 	/** `strike_target_of_max_health`. The same slice. */
 	static const TCHAR* StrikeTargetOfMaximumHealthAction;
-	/** `next_attack_bonus_of_max_health`. The same slice. */
-	static const TCHAR* NextAttackBonusOfMaximumHealthAction;
 	/** `next_attack_bonus_of_armor`. The same slice. */
 	static const TCHAR* NextAttackBonusOfArmourAction;
 	/** `cooldown_reduce_all_percent`. The War trees' engine slice E2 (2026-11-27). */
@@ -2359,6 +2357,14 @@ public:
 	/** Precision Placement's reading, taken at each skill trap's placing. -1 before any. */
 	float TrapsMaximumFervourCouldHoldAtPlacing = -1.0f;
 	static const TCHAR* NextAttackBonusOfBlockedDamageAction;
+	/**
+	 * Blood Oath (`Bulwark_capstone_25`, option 3), the owner's Bulwark tree edit of 2026-12-21: "Each attack you make
+	 * also deals, to its target, all the retaliation damage you have dealt since your previous attack." On
+	 * `retaliation_dealt`, the retaliation dealt added to `NextAttackBonusStore` as Unbreakable Will's blocked damage
+	 * is (`FCataclysmPoolAction::NextAttackBonusOf` 3), and paid whole on the next attack by
+	 * `SpendStoredAbsorbedDamage`.
+	 */
+	static const TCHAR* NextAttackBonusOfRetaliationDealtAction;
 
 	/**
 	 * Blood for Blood (`Bulwark_keystone_tw_final`), ruled 2026-11-27: "50% of all damage you take is reflected back to
@@ -3030,6 +3036,17 @@ public:
 
 	/** What Nothing Wasted holds now, for the line above the skill bar. */
 	float StoredMitigatedDamageNow() const { return StoredMitigatedDamage; }
+
+	/**
+	 * Record what armour and damage reduction removed from a HIT on THIS character, for Flesh Oath (the owner's Bulwark
+	 * tree edit, 2026-12-21), if it holds `UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat`. Called for a
+	 * hit and never a tick: the sentence says "from hits". Entries older than
+	 * `UCataclysmRegeneration::MitigatedFromHitsWindowSeconds` are dropped. Death clears it.
+	 */
+	void NoteMitigatedFromHit(float Removed);
+
+	/** What armour and damage reduction removed from hits in the last `MitigatedFromHitsWindowSeconds`. */
+	float MitigatedFromHitsInWindow() const;
 
 	/**
 	 * Add what a block removed from a blow on THIS character to Spiteful Guard's store, if it holds
@@ -7893,6 +7910,9 @@ protected:
 
 	/** Nothing Wasted's store. Issue #1515. */
 	float StoredMitigatedDamage = 0.0f;
+
+	/** Flesh Oath's record: when each hit was taken, in world seconds, and what was removed from it. 2026-12-21. */
+	TArray<TPair<double, float>> MitigatedFromHits;
 
 	/** Spiteful Guard's store of blocked damage. V2b, 2026-11-25. */
 	float StoredBlockedDamage = 0.0f;

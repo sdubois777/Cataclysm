@@ -1029,16 +1029,16 @@ CATACLYSM_WAR_FERVOUR_TEST(FCataclysmWarFervourDecayFloorTest,
 }
 
 CATACLYSM_WAR_FERVOUR_TEST(FCataclysmWarFervourBloodAndSweatTest,
-	"Cataclysm.WarFervour.BloodAndSweatPaysOneFervourAKillAtMostOnceEveryFifthOfASecond")
+	"Cataclysm.WarFervour.BloodAndSweatPaysThreeFervourASecondForFourSecondsAfterAHitTaken")
 {
 	using namespace CataclysmWarFervourTest;
-	// THE REAL ROW OF BLOOD AND SWEAT (Bulwark_keystone_trunk_002#1), "Killing an enemy generates 1 Fervour, up to 5 per
-	// second", built as 1 Fervour on `kill` with a trigger cooldown of 0.2 seconds: the reading the coordinating session
-	// accepted under the owner's delegation when it closed issue #2935 on 2026-12-11. A cooldown, not a budget: five
-	// kills in one instant pay 1. The row is read out of `DT_PassiveEffects` and made an action by the path the
-	// equipment component takes (`EnchantmentRowsFor`, then `AccumulateEnchantmentsInto`). A kill pays 1; a second kill
-	// 0.1 seconds later pays nothing; a third 0.3 seconds after the first pays 1. THE CONTROL: with no row, a kill pays
-	// nothing.
+	// THE REAL ROW OF BLOOD AND SWEAT (Bulwark_keystone_trunk_002#1) since the owner's Bulwark tree edit of 2026-12-21:
+	// "Every second, if you have been hit in the last 4 seconds, gain 3 Fervour", built as `fervour_per_second` 3 under
+	// `seconds_after_hit_taken` 4. (It was 1 Fervour a kill, at most once every fifth of a second, until then.) The row
+	// is read out of `DT_PassiveEffects` and folded by the path the equipment component takes (`AccumulateInto` for the
+	// stat rows, then `EnchantmentRowsFor` and `AccumulateEnchantmentsInto`), and the second's gain is
+	// `UCataclysmFervour::GainPerSecondStep`, the step the character's own job list runs. THE CONTROLS: before any hit
+	// a second pays nothing, and so does a second more than 4 seconds after the last hit.
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -1048,47 +1048,51 @@ CATACLYSM_WAR_FERVOUR_TEST(FCataclysmWarFervourBloodAndSweatTest,
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(FName(TEXT("Bulwark_keystone_trunk_002")), 1);
+	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+	UCataclysmPassiveTree::AccumulateInto(Totals, Allocation, UCataclysmPassiveTree::LoadNodeTable(),
+										  UCataclysmPassiveTree::LoadEffectTable(), {FName(TEXT("War"))});
 	const TArray<FCataclysmEnchantmentEffectRow> Rows = UCataclysmPassiveTree::EnchantmentRowsFor(
 		Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
 		{FName(TEXT("War"))});
-	TMap<FName, TArray<FCataclysmStatModifier>> Totals;
 	TArray<FCataclysmPoolAction> Actions;
 	TArray<FCataclysmSkillTagChange> TagChanges;
 	UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, TArray<FCataclysmItem>(),
 		UCataclysmItemModifiers::LoadEnchantmentEffectTable(), UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
 		UCataclysmDropRoll::LoadNegativeEnchantmentTable(), &Actions, &Rows, &TagChanges);
-	if (!TestEqual(TEXT("set-up: Blood and Sweat gives one action"), Actions.Num(), 1)
-		|| !TestEqual(TEXT("set-up: on a kill"), Actions[0].Event, FName(TEXT("kill")))
-		|| !TestEqual(TEXT("set-up: with the row's trigger cooldown of 0.2 seconds"), Actions[0].TriggerCooldownSeconds,
-					  0.2f, 0.0001f))
+	const TArray<FCataclysmStatModifier>* PerSecond = Totals.Find(FName(UCataclysmFervour::PerSecondStat));
+	if (!TestEqual(TEXT("set-up: Blood and Sweat gives no action"), Actions.Num(), 0)
+		|| !TestTrue(TEXT("set-up: and one per-second Fervour row"), PerSecond && PerSecond->Num() == 1)
+		|| !TestEqual(TEXT("set-up: of 3"), (*PerSecond)[0].Value, 3.0f, 0.0001f)
+		|| !TestTrue(TEXT("set-up: within seconds of a hit taken"),
+					 (*PerSecond)[0].Condition == ECataclysmStatCondition::WithinSecondsOfHitTaken)
+		|| !TestEqual(TEXT("set-up: 4 of them"), (*PerSecond)[0].ConditionValue, 4.0f, 0.0001f))
 	{
 		return false;
 	}
 
-	ACataclysmEnemyCharacter* Slain = World->SpawnActor<ACataclysmEnemyCharacter>(
-		FVector(800.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
-	if (!TestNotNull(TEXT("set-up: a creature to be killed"), Slain))
-	{
-		return false;
-	}
 	const FWarFervourFighter Bulwark(World, 100.0f);
+	TMap<FName, FCataclysmStatInputs> Stats;
+	for (const TPair<FName, TArray<FCataclysmStatModifier>>& Line : Totals)
+	{
+		FCataclysmStatInputs& Inputs = Stats.FindOrAdd(Line.Key);
+		Inputs.Base = 0.0f;
+		Inputs.Modifiers.Append(Line.Value);
+	}
+	Bulwark.AbilitySystem->SetStatInputs(MoveTemp(Stats));
 	const double Began = World->TimeSeconds;
-	const auto KillAt = [&](float Seconds)
+	const auto SecondAt = [&](float Seconds)
 	{
 		World->TimeSeconds = Began + Seconds;
-		const float Before = Bulwark.Fervour();
-		Bulwark.AbilitySystem->ActOnEvent(FName(TEXT("kill")), nullptr, /*EventAmount=*/100.0f, /*bLanded=*/true,
-										  Slain);
-		return Bulwark.Fervour() - Before;
+		Bulwark.SetFervour(10.0f);
+		return UCataclysmFervour::GainPerSecondStep(Bulwark.AbilitySystem, 1.0f);
 	};
 
-	Bulwark.AbilitySystem->SetPoolActions({});
-	TestEqual(TEXT("control: with no row, a kill pays nothing"), KillAt(1.0f), 0.0f, 0.001f);
-
-	Bulwark.AbilitySystem->SetPoolActions(TArray<FCataclysmPoolAction>(Actions));
-	TestEqual(TEXT("**a kill pays 1**"), KillAt(2.0f), 1.0f, 0.001f);
-	TestEqual(TEXT("**a second kill 0.1 seconds later pays nothing**"), KillAt(2.1f), 0.0f, 0.001f);
-	TestEqual(TEXT("**a third, 0.3 seconds after the first, pays 1**"), KillAt(2.3f), 1.0f, 0.001f);
+	TestEqual(TEXT("control: before any hit, a second pays nothing"), SecondAt(1.0f), 0.0f, 0.001f);
+	World->TimeSeconds = Began + 2.0;
+	Bulwark.AbilitySystem->NoteHitTaken(/*bLanded=*/true);
+	TestEqual(TEXT("**a second just after a hit pays 3**"), SecondAt(2.5f), 3.0f, 0.001f);
+	TestEqual(TEXT("**and so does one 4 seconds after it**"), SecondAt(6.0f), 3.0f, 0.001f);
+	TestEqual(TEXT("control: one more than 4 seconds after the hit pays nothing"), SecondAt(6.5f), 0.0f, 0.001f);
 	return true;
 }
 
