@@ -22,7 +22,9 @@
  * Evasions and a full bar that speed the next thing (the Death trees' slice C6a, 2026-11-25): Slip's and Brim's next-hit
  * critical strike charge on `dodge` and `resource_full`, Brim's damage while the charge is held, Keep the Count's longer
  * hold before decay, and the stepped action rows of Find the Rhythm, Sidestep and Keep the Count each keyed apart. Three
- * tests give rows by hand; two read the real tables.
+ * tests give rows by hand; two read the real tables. SINCE THE SHADOW TREE'S SLICE S3 (2026-12-20) Sidestep is removed
+ * and Keep the Count's node is What Doesn't Kill You, so the real-rows test reads Quick Ward, What Doesn't Kill You and
+ * Slow Exhale in their places; the hand-built rows still test the mechanisms.
  */
 
 namespace CataclysmEvadeAndFullTest
@@ -290,8 +292,13 @@ bool FCataclysmEvadeAndFullRealRowsTest::RunTest(const FString&)
 		{TEXT("Shadow_basic_d_stem0"), 0, TEXT("next_hit_critical"), TEXT("dodge"), 3.0f, 1},
 		// One row a point at 0.25 s since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1 s at 4 and 8.
 		{TEXT("Shadow_basic_b_c0"), 0, TEXT("cooldown_reduce_movement"), TEXT("critical_strike"), 0.25f, 1},
-		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 2},
-		{TEXT("Shadow_basic_d_c1"), 0, TEXT("fervour_hold_extended"), TEXT("dodge"), 1.0f, 2},
+		// The Shadow tree's slice S3 (2026-12-20): Quick Ward in Sidestep's place, What Doesn't Kill You in Keep the
+		// Count's, and Slow Exhale's flat health. Sidestep's node has no rows at all.
+		{TEXT("Shadow_keystone_d_kD"), 0, TEXT("shield_recharge_starts"), TEXT("dodge"), 1.0f, 1},
+		{TEXT("Shadow_basic_d_c1"), 0, TEXT("max_energy_shield"), TEXT(""), 1.0f, 1},
+		{TEXT("Shadow_basic_spine_006"), 0, TEXT("health"), TEXT("dodge"), 5.0f, 1},
+		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 0},
+		{TEXT("Shadow_basic_d_c1"), 0, TEXT("fervour_hold_extended"), TEXT("dodge"), 1.0f, 0},
 		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_count"), TEXT(""), 1.0f, 1},
 		{TEXT("Shadow_basic_a_stem2"), 0, TEXT("dot_duration"), TEXT(""), 4.0f, 2},
 		{TEXT("Shadow_keystone_c_kC"), 0, TEXT("skill_charges_bonus"), TEXT(""), 1.0f, 1},

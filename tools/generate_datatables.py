@@ -10123,21 +10123,31 @@ FRACTION_BASES = (
     "maximum",
     "current",
     "event_amount",
-    # THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE ONLY. The Death
+    # THE VALUE ITSELF, A FLAT AMOUNT, FIRST ON THE CLASS RESOURCE ONLY. The Death
     # trees' slice C6b3 (2026-11-25), as ruled by the coordinating session:
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "1 Fervour" are action rows, scaled by
     # `class_resource_generation` and paid through `UCataclysmFervour::RaisePool`
     # as every class resource gain is. War's per-event Fervour stats are kept.
+    # AND ON HEALTH since the Shadow tree's slice S3 (2026-12-20), for Slow
+    # Exhale's "restores 5 health per point": `FLAT_AMOUNT_POOLS`.
     "points",
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
 )
 
-#: The Fraction Of value that pays the row's value itself, and the one pool it
-#: may move. The Death trees' slice C6b3 (2026-11-25).
+#: The Fraction Of value that pays the row's value itself, and the pool it was
+#: first allowed for (`FLAT_AMOUNT_POOLS` has every pool it may move). The Death
+#: trees' slice C6b3 (2026-11-25).
 FRACTION_OF_POINTS = "points"
 CLASS_RESOURCE_POOL = "class_resource"
+
+#: The pools a flat amount (`FRACTION_OF_POINTS`) may be of. The class resource
+#: since the Death trees' slice C6b3 (2026-11-25); health since the Shadow
+#: tree's slice S3 (2026-12-20), for Slow Exhale, "Evading a hit restores 5
+#: health per point". `UCataclysmAbilitySystemComponent` pays a flat amount of
+#: these two and nothing of any other.
+FLAT_AMOUNT_POOLS = (CLASS_RESOURCE_POOL, "health")
 
 #: The two Fraction Of values that SIZE A ROW BY ITS EVENT'S AMOUNT rather than
 #: naming a base: the value acts once for each whole unit, or each whole ten, of
@@ -10808,6 +10818,10 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_fervour_hold_extended_action(index, who, action, event,
                                             fraction_of, kind, raw, headers)
         return
+    if action == SHIELD_RECHARGE_STARTS_ACTION:
+        _check_shield_recharge_starts_action(index, who, action, event,
+                                             fraction_of, kind, raw, headers)
+        return
     if action == NEXT_HIT_CRITICAL_TWICE_ACTION:
         _check_next_hit_critical_twice_action(index, who, action, event,
                                               fraction_of, kind, raw, headers)
@@ -10853,6 +10867,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {BLEED_LEFT_TO_STRONGEST_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_ACTION}; "
             f"or {FERVOUR_HOLD_EXTENDED_ACTION}; "
+            f"or {SHIELD_RECHARGE_STARTS_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_TWICE_ACTION}; "
             f"or {', '.join(STRONGEST_NEAR_ACTIONS)}; "
             f"or an action on the wearer's other traps, "
@@ -10890,12 +10905,12 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"the value kind {kind!r}. The three buckets multiply a stat and an "
             f"action has no stat, so the column must be empty on an action row.")
 
-    if fraction_of == FRACTION_OF_POINTS and action != CLASS_RESOURCE_POOL:
+    if fraction_of == FRACTION_OF_POINTS and action not in FLAT_AMOUNT_POOLS:
         raise DataError(
             f"Enchantment Effects row {index}: {who} pays a flat amount "
             f"({FRACTION_OF_POINTS!r}) of the pool {action!r}. A flat amount is "
-            f"of {CLASS_RESOURCE_POOL!r} only; every other pool is moved by a "
-            f"share of a base.")
+            f"of {' or '.join(repr(pool) for pool in FLAT_AMOUNT_POOLS)} only; "
+            f"every other pool is moved by a share of a base.")
 
     if (fraction_of in ("event_amount", *FRACTION_BASES_SIZED_BY_THE_AMOUNT)
             and event not in EVENTS_WITH_AN_AMOUNT):
@@ -11963,6 +11978,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != BLEED_LEFT_TO_STRONGEST_ACTION \
                 and action != NEXT_HIT_CRITICAL_ACTION \
                 and action != FERVOUR_HOLD_EXTENDED_ACTION \
+                and action != SHIELD_RECHARGE_STARTS_ACTION \
                 and action != NEXT_HIT_CRITICAL_TWICE_ACTION \
                 and action not in STRONGEST_NEAR_ACTIONS \
                 and action not in TRAPS_NEARBY_ACTIONS \
@@ -12301,6 +12317,14 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} doubles an evasion's "
                 f"critical strike charge to {low:g} to {high:g}. It holds "
                 f"{NEXT_HIT_CRITICAL_TWICE_COUNT:g} and no other number.")
+
+    # QUICK WARD'S IS 1 AND NOTHING ELSE: the recharge starts or it does not. The Shadow tree's slice S3.
+    if action == SHIELD_RECHARGE_STARTS_ACTION:
+        if not (low == 1 and high == 1):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} starts the energy "
+                f"shield recharge with the value {low:g} to {high:g}. The value "
+                f"is 1 and no other number: the recharge starts or it does not.")
 
     # AND KEEP THE COUNT'S IS THE SECONDS IT ADDS. The Death trees' slice C6a.
     if action == FERVOUR_HOLD_EXTENDED_ACTION:
@@ -14859,6 +14883,13 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     # of scaled stats, which measures that the line is asked with the state.
     "pin_suppressed": ASKER_PASSES_NOTHING_MORE,
     "class_resource": ASKER_PASSES_NOTHING_MORE,
+    # THE SHADOW TREE'S SLICE S3 (2026-12-20): What Doesn't Kill You's "For 4 seconds after you evade a hit, +1%
+    # increased Maximum Energy Shield per point", under `seconds_after_dodge`.
+    # `UCataclysmAbilitySystemComponent::MaximumEnergyShield` evaluates the line with the wearer's state
+    # (`AttributePlusWhatWasNotFolded`), which the clamp, the refill and the bar read; probed by
+    # `ProbeScaledMaximumEnergyShield` in the table of scaled stats, which measures that the line is asked with the
+    # state, as `class_resource`'s is.
+    "max_energy_shield": ASKER_PASSES_NOTHING_MORE,
     "life_leech": ASKER_PASSES_NOTHING_MORE,
     "mana_cost": ASKER_PASSES_NOTHING_MORE,
     "mana_leech": ASKER_PASSES_NOTHING_MORE,
@@ -19566,6 +19597,14 @@ FERVOUR_HOLD_EXTENDED_EVENTS = ("dodge",)
 #: sentence is 1.
 MAX_FERVOUR_HOLD_EXTENDED_SECONDS = 10.0
 
+#: The energy shield's recharge starts at once, as if the wait after the last
+#: damage taken had run out: the Shadow's Quick Ward, "Evading a hit starts your
+#: Energy Shield recharge at once.", the Shadow tree's slice S3 (2026-12-20).
+#: `UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction` holds the same
+#: name. ON `dodge` AND NO OTHER EVENT, and the value is 1.
+SHIELD_RECHARGE_STARTS_ACTION = "shield_recharge_starts"
+SHIELD_RECHARGE_STARTS_EVENTS = ("dodge",)
+
 #: The critical strike charge an evasion grants holds two rather than one, on a
 #: roll of the row's Chance Percent: the Shadow's Twice Answered, the Death
 #: trees' slice C6b4 (2026-11-25), as ruled. Its value is the count, 2.
@@ -19715,6 +19754,29 @@ def _check_next_hit_critical_action(index: int, who: str, action: str,
                 f"Enchantment Effects row {index}: {who} makes the next hit a "
                 f"critical strike and states {column} {written!r}. Its value is "
                 f"the seconds and nothing else, so the column must be empty.")
+
+
+def _check_shield_recharge_starts_action(index: int, who: str, action: str,
+                                         event: str, fraction_of: str, kind: str,
+                                         raw, headers: dict[str, int]) -> None:
+    """Everything a Quick Ward row must say, and everything it must not. The
+    Shadow tree's slice S3 (2026-12-20). ON `dodge` ONLY; the value is checked
+    where it is read. A fraction, a value kind and a scale each mean nothing
+    here, so each is refused rather than dropped.
+    """
+    if event not in SHIELD_RECHARGE_STARTS_EVENTS:
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} starts the energy shield "
+            f"recharge on the event {event or '(none)'!r}. Only an evasion does: "
+            f"{', '.join(SHIELD_RECHARGE_STARTS_EVENTS)}.")
+    for column, written in (("Fraction Of", fraction_of),
+                            ("Value Kind", kind),
+                            ("Scale", clean(_cell(raw, headers, "Scale")))):
+        if written:
+            raise DataError(
+                f"Enchantment Effects row {index}: {who} starts the energy "
+                f"shield recharge and states {column} {written!r}. Its value is "
+                f"1 and nothing else, so the column must be empty.")
 
 
 def _check_fervour_hold_extended_action(index: int, who: str, action: str,

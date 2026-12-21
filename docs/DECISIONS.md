@@ -2,6 +2,74 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Sidestep is removed and its points returned, Quick Ward starts the shield's recharge on an evasion, Slow Exhale heals 5 a point on an evasion, What Doesn't Kill You raises maximum energy shield after one, and Blood Debt doubles on a marked enemy (the owner's edit of the Shadow tree, slice S3)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The rows were written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **The Shadow has 16 keystones**, against the design's 15: Quick Ward is a one-point keystone and Sidestep, which it
+  replaces, was a 10-point basic node. The coordinating session accepted 16 (its ruling C2), and the design document's
+  sentence now says so.
+- **The Ritualist tree already has a node called Quick Ward.** The Shadow's has the same name, the owner's. Nothing in
+  the game requires names to differ between trees; it is listed for the owner to see.
+- **Keep the Count's mechanism has no node now.** `fervour_hold_extended` stays in the game and its hand-built test
+  stays; What Doesn't Kill You took its node.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Shadow tree, 2026-12-20, as the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`). Slice S2 left these nodes out because each needed C++.
+
+| Node | Before | After |
+|---|---|---|
+| Sidestep (`keystone_d_kC`, a 10-point basic node despite its id) | 1 second off the movement skill's cooldown on an evasion, for every 5 points | removed |
+| Quick Ward (`keystone_d_kD`, new, keystone, 1 point, after What Doesn't Kill You at 6 points) | none | "Evading a hit starts your Energy Shield recharge at once." |
+| Slow Exhale (`basic_spine_006`, 8 points) | "Fervour drains 5% slower per point once it has begun to drain." | "Evading a hit restores 5 health per point." The owner kept it flat: "I've built a high evasion character and you evade a lot". |
+| What Doesn't Kill You (`basic_d_c1`, 6 points; Keep the Count until now) | 1 second longer Fervour hold on an evasion, for every 3 points | "For 4 seconds after you evade a hit, +1% increased Maximum Energy Shield per point." |
+| Blood Debt (`keystone_a_kB`) | "... to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark)." | "... to the strongest enemy within 10 metres, doubled if that enemy is Deathmarked." |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Sidestep's saved points are returned (the coordinating session's ruling, 2026-12-20)**, as the empire tree's
+  retired nodes are. `UCataclysmPassiveTree::ReturnPointsOfRetiredNodes` drops every node the node table no longer has
+  from an allocation and returns their points; `FCataclysmSaveApply::CharacterInto` calls it on every load. A
+  character's unspent points are its available points less those spent, so dropping the node is the whole refund. With
+  no node table it changes nothing, so a missing table never empties an allocation.
+- **Quick Ward's id is `keystone_d_kD`** (the coordinating session's ruling): the editor gave it `keystone_FcNT5pEncr`,
+  and `keystone_d_kC` would hand a saved Sidestep's 10 points to a one-point keystone.
+- **Quick Ward's recharge starts by counting the wait as run** (mine): `ACataclysmCharacterBase::StartShieldRechargeNow`
+  moves the time of the last damage back to the wait of 3 seconds, so the next regeneration step refills the shield as
+  it would after a quiet 3 seconds. A character never hurt is left as it was. A new action, `shield_recharge_starts`,
+  on `dodge` only, its value 1.
+- **Slow Exhale is a flat amount of health** (Fraction Of `points`), which until now only Fervour could be. It is paid
+  as healing through `TopUp`, as a share of maximum health is, and takes the quarter-second trigger wait every action on
+  a hit-fired event takes.
+- **What Doesn't Kill You is an increase under `seconds_after_dodge` 4** (mine), the condition Slipstream, a Saboteur
+  node and two enchantments already use, rather than a stack: an evasion within the 4 seconds starts them again. The generator now
+  lists `max_energy_shield` as a stat asked with a condition, because `MaximumEnergyShield` evaluates its line with the
+  wearer's state; its probe, `ProbeScaledMaximumEnergyShield`, already measures that ask.
+- **"Deathmarked" is the wearer's own mark** (`HoldsShadowMarkOn`), as the build plan reads it for Blade Echo and
+  Thousand Cuts (J10, J11). Without the Deathmark keystone Blood Debt is never doubled.
+
+**THE ROWS.** `SHADOW_TREE_C_PLUS_PLUS_S3` in `tools/reapply_death_trees_workbook.py`, folded over `NODES`; each node's
+`before` is its rows on `development` `fe0f7a709`. `tools/reapply_shadow_tree_c_plus_plus_workbook.py` writes the
+combined branch's rows. Sidestep's node keeps an empty entry, so its rows are removed, and a node already without them
+is now left alone rather than counted as a change. Passive Effects goes from 1194 rows to 1192.
+
+**TESTS.**
+- `CataclysmShadowEditTests.cpp`, new, group `Cataclysm.ShadowEdit.`: Quick Ward against a character without the row
+  and one never hurt; Slow Exhale's 40 health at 8 points against no row and a flat row on mana; What Doesn't Kill You's
+  106 just after an evasion and 100 before it and 4.5 seconds after; the refund through the function on the real table,
+  with no table and with only live nodes; and the refund through `CharacterInto`, against a record of live nodes.
+- `CataclysmKillMarksTests.cpp`: `BloodDebtDoublesTheBleedPassedToAnEnemyTheHolderMarked`, a marked Elite given 40
+  against an unmarked one given 20.
+- `CataclysmEvadeAndFullTests.cpp`: the real-rows test reads Quick Ward, What Doesn't Kill You and Slow Exhale, and
+  that Sidestep and Keep the Count have no rows.
+- Python: the generator's new action and its refusals, the flat health amount and its refusal on mana, the engine names
+  and wiring, the node text, the keystone count with the Shadow at 16 and the design sentence saying so, and the
+  authored row count.
+
+---
+
 ## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
 
 **SAID FIRST.**

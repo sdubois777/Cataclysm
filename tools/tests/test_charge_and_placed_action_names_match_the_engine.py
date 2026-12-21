@@ -198,6 +198,7 @@ CONSTANTS = {
     # cut, and the hold before decay lengthened on an evasion.
     "CooldownReduceMovementAction": "cooldown_reduce_movement",
     "FervourHoldExtendedAction": "fervour_hold_extended",
+    "ShieldRechargeStartsAction": "shield_recharge_starts",
     # AND THE DEATH TREES' SLICE C6b4 (2026-11-25): an evasion's critical
     # strike charge doubled on a roll, Twice Answered.
     "CriticalTwiceOnEvasionAction": "next_hit_critical_twice",
@@ -1177,6 +1178,24 @@ def test_a_stepped_action_row_is_keyed_apart_in_the_engine_and_the_generator() -
                      r'row\["MinPoints"\]\)', generator)
 
 
+def test_quick_wards_recharge_is_wired() -> None:
+    """The Shadow tree's slice S3 (2026-12-20), Quick Ward's "Evading a hit
+    starts your Energy Shield recharge at once.": the generator's action name
+    is the engine's, on `dodge` only and not a pool; the item maps it to its
+    flag; and the event loop starts the wearer's recharge through the
+    character's own wait. Read from the code with comments taken out."""
+    names = engine_names()
+    assert gen.SHIELD_RECHARGE_STARTS_ACTION == names["ShieldRechargeStartsAction"]
+    assert gen.SHIELD_RECHARGE_STARTS_EVENTS == ("dodge",)
+    assert gen.SHIELD_RECHARGE_STARTS_ACTION not in gen.POOL_ACTIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bStartShieldRecharge = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bStartShieldRecharge\)\s*\{.*?Wearer->StartShieldRechargeNow\(\);", engine,
+                     re.S)
+
+
 def test_the_movement_cut_the_longer_hold_and_brims_condition_are_wired() -> None:
     """The Death trees' slice C6a (2026-11-25). The generator's two new action
     names are the engine's; the item maps the movement cut to its kind and the
@@ -1283,7 +1302,9 @@ def test_a_flat_amount_and_a_chance_of_class_resource_are_paid_as_every_gain_is(
     row of one node on one action and event `_Row2`. Read from the code with comments taken out."""
     engine = code_without_comments(SOURCE)
     assert re.search(r"if \(Action\.Base == ECataclysmPoolActionBase::Points\)\s*\{\s*"
-                     r"if \(Action\.Pool != ClassResourcePoolName\)\s*\{\s*return;\s*\}\s*Amount = Action\.Percent;",
+                     r"if \(Action\.Pool != ClassResourcePoolName && Action\.Pool != HealthPoolName\)"
+                     r"\s*\{\s*return;\s*\}\s*"
+                     r"Amount = Action\.Percent;",
                      engine)
     assert re.search(r"Amount = ClassResourceGainScaled\(this, Amount\);\s*\}\s*"
                      r"if \(FMath::IsNearlyZero\(Amount\)\)\s*\{\s*return;\s*\}\s*if \(Amount > 0\.0f\)\s*\{\s*"
@@ -1423,8 +1444,14 @@ def test_blood_debt_passes_the_bleed_left_to_the_strongest_enemy_near_the_body()
     assert "UCataclysmDebuffs::PassBleedLeftToStrongest(Self, Dead, Action.Percent);" in engine
     debuffs = code_without_comments(SOURCE.parent / "CataclysmDebuffs.cpp")
     assert "StrongestEnemyNear(Dead, Applier, BloodDebtReachCm)" in debuffs
-    assert re.search(r"ApplyDamageOverTime\(Applier, Strongest, Left / Seconds, Seconds, BleedTag\(\),\s*"
+    # DOUBLED ON AN ENEMY THE WEARER HAS MARKED, the Shadow tree's slice S3 (2026-12-20): "doubled if that enemy is
+    # Deathmarked".
+    assert re.search(r"const float Passed = \(Wearers && Wearers->HoldsShadowMarkOn\(Strongest\)\)\s*"
+                     r"\? Left \* BloodDebtDeathmarkedMultiplier\s*: Left;", debuffs)
+    assert re.search(r"ApplyDamageOverTime\(Applier, Strongest, Passed / Seconds, Seconds, BleedTag\(\),\s*"
                      r"false\)", debuffs)
+    assert "static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;" in code_without_comments(
+        SOURCE.parent / "CataclysmDebuffs.h")
     assert re.search(r"if \(Rung > BestRung \|\| \(Rung == BestRung && Health > BestHealth\)\)", debuffs)
     header = code_without_comments(SOURCE.parent / "CataclysmDebuffs.h")
     assert "static constexpr float BloodDebtReachCm = 1000.0f;" in header

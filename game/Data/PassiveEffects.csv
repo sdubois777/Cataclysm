@@ -648,7 +648,7 @@ Shadow_basic_spine_001#2,Shadow_basic_spine_001,spell_damage,increased,2.0,,targ
 Shadow_basic_spine_003#1,Shadow_basic_spine_003,attack_speed,increased,1.0,,seconds_after_kill,4.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_spine_003#2,Shadow_basic_spine_003,movement_speed,increased,1.0,,seconds_after_kill,4.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_spine_004#1,Shadow_basic_spine_004,fervour_per_kill,increased,2.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Shadow_basic_spine_006#1,Shadow_basic_spine_006,fervour_kill_decay_per_second,increased,-5.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Shadow_basic_spine_006#1,Shadow_basic_spine_006,,,5.0,,,0.0,,0.0,0,-1.0,0,0,health,dodge,points,0.0,0.0,0.0,0,,0.0,0.25,0.0,,0.0,0,0.0,0
 Shadow_keystone_spine_001#1,Shadow_keystone_spine_001,fervour_kill_decay_grace_seconds,flat,2.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_spine_002#1,Shadow_basic_spine_002,cooldown_reduction,flat,3.0,Slot.Movement,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_spine_005#1,Shadow_basic_spine_005,attack_damage,increased,1.0,,,0.0,class_resource_held,20.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
@@ -795,10 +795,7 @@ Shadow_basic_spine_010#2,Shadow_basic_spine_010,attack_damage,increased,5.0,,nex
 Shadow_basic_spine_010#3,Shadow_basic_spine_010,spell_damage,increased,5.0,,next_hit_is_critical,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_d_stem0#1,Shadow_basic_d_stem0,,,3.0,,,0.0,,0.0,0,-1.0,0,0,next_hit_critical,dodge,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_b_c0#1,Shadow_basic_b_c0,,,0.25,,target_is_boss,0.0,,0.0,0,-1.0,0,0,cooldown_reduce_movement,critical_strike,,0.0,0.0,0.0,0,,0.0,0.25,0.0,,0.0,0,0.0,0
-Shadow_keystone_d_kC#1,Shadow_keystone_d_kC,,,1.0,,,0.0,,0.0,0,-1.0,5,0,cooldown_reduce_movement,dodge,,0.0,0.0,0.0,0,,0.0,0.25,0.0,,0.0,0,0.0,0
-Shadow_keystone_d_kC#2,Shadow_keystone_d_kC,,,1.0,,,0.0,,0.0,0,-1.0,10,0,cooldown_reduce_movement,dodge,,0.0,0.0,0.0,0,,0.0,0.25,0.0,,0.0,0,0.0,0
-Shadow_basic_d_c1#1,Shadow_basic_d_c1,,,1.0,,,0.0,,0.0,0,-1.0,3,0,fervour_hold_extended,dodge,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
-Shadow_basic_d_c1#2,Shadow_basic_d_c1,,,1.0,,,0.0,,0.0,0,-1.0,6,0,fervour_hold_extended,dodge,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
+Shadow_basic_d_c1#1,Shadow_basic_d_c1,max_energy_shield,increased,1.0,,seconds_after_dodge,4.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 SoulCollector_capstone_200#9,SoulCollector_capstone_200,projectile_count,flat,1.0,,,0.0,class_resource_held,10.0,3,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_a_stem2#1,Shadow_basic_a_stem2,dot_duration,increased,4.0,Keyword.DoT.Poison,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Shadow_basic_a_stem2#2,Shadow_basic_a_stem2,dot_duration,increased,4.0,Keyword.DoT.Bleed,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
@@ -1193,3 +1190,4 @@ Saboteur_keystone_trap_deep_001#1,Saboteur_keystone_trap_deep_001,trap_last_surp
 Saboteur_keystone_trap_deep_002#1,Saboteur_keystone_trap_deep_002,trap_unreserved_drain_per_second,flat,5.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Saboteur_basic_trap_mid_003#1,Saboteur_basic_trap_mid_003,trap_first_trigger_stun_seconds,flat,1.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0
 Berserker_twoh_ks_001#1,Berserker_twoh_ks_001,,,25.0,,in_wrath,0.0,,0.0,0,-1.0,0,0,cast_earthquake_by_fervour,movement_skill_ends,,0.0,0.0,0.0,0,wielding_two_handed_weapon,0.0,0.0,0.0,,0.0,0,0.0,0
+Shadow_keystone_d_kD#1,Shadow_keystone_d_kD,,,1.0,,,0.0,,0.0,0,-1.0,0,0,shield_recharge_starts,dodge,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0

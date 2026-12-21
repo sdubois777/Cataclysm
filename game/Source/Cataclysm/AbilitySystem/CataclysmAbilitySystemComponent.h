@@ -2576,17 +2576,26 @@ public:
 	static const TCHAR* CriticalNextHitAction;
 
 	/**
-	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm and Sidestep.
-	 * The Death trees' slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name in
-	 * `COOLDOWN_REDUCE_ACTIONS`.
+	 * The action that takes seconds off the movement skill's running cooldown: the Shadow's Find the Rhythm, and
+	 * Sidestep until the Shadow tree's slice S3 (2026-12-20) removed it. The Death trees' slice C6a (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name in `COOLDOWN_REDUCE_ACTIONS`.
 	 */
 	static const TCHAR* CooldownReduceMovementAction;
 
 	/**
 	 * The action that lengthens a running hold before the Fervour decay: the Shadow's Keep the Count. The Death trees'
-	 * slice C6a (2026-11-25). `tools/generate_datatables.py` holds the same name as `FERVOUR_HOLD_EXTENDED_ACTION`.
+	 * slice C6a (2026-11-25). NO SHIPPED NODE USES IT since the Shadow tree's slice S3 (2026-12-20) made that node What
+	 * Doesn't Kill You; it is kept, tested by hand-built rows. `tools/generate_datatables.py` holds the same name as
+	 * `FERVOUR_HOLD_EXTENDED_ACTION`.
 	 */
 	static const TCHAR* FervourHoldExtendedAction;
+
+	/**
+	 * The action that starts the wearer's energy shield recharge at once: the Shadow's Quick Ward, the Shadow tree's
+	 * slice S3 (2026-12-20). `tools/generate_datatables.py` holds the same name as `SHIELD_RECHARGE_STARTS_ACTION`. See
+	 * `FCataclysmPoolAction::bStartShieldRecharge`.
+	 */
+	static const TCHAR* ShieldRechargeStartsAction;
 
 	/**
 	 * The action that makes the critical strike charge an evasion grants hold two, on a roll of its Chance Percent:

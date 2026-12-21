@@ -5575,11 +5575,13 @@ enum class ECataclysmPoolActionBase : uint8
 	ForEachHundredClassResourceHeld UMETA(DisplayName = "For each hundred of the class resource held"),
 
 	/**
-	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE ONLY: Opening Found's "generates 1 Fervour per point",
-	 * Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25), as
-	 * ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every class
-	 * resource gain is, scaled by `class_resource_generation` and through `UCataclysmFervour::RaisePool`. The generator
-	 * refuses it on any other pool, and `ApplyPoolAction` pays nothing for one that reaches the game anyway.
+	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE AND ON HEALTH: Opening Found's "generates 1 Fervour per
+	 * point", Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25),
+	 * as ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every
+	 * class resource gain is, scaled by `class_resource_generation` and through `UCataclysmFervour::RaisePool`. And
+	 * health since the Shadow tree's slice S3 (2026-12-20), Slow Exhale's "Evading a hit restores 5 health per point",
+	 * paid as healing through `TopUp`. The generator refuses it on any other pool, and `ApplyPoolAction` pays nothing
+	 * for one that reaches the game anyway.
 	 */
 	Points UMETA(DisplayName = "A flat amount"),
 };
@@ -6362,10 +6364,20 @@ struct CATACLYSM_API FCataclysmPoolAction
 	/**
 	 * Set, this action lengthens a running hold before the Fervour decay by `Percent` seconds, never past the hold's full
 	 * length, as Borrowed Time's does: the Shadow's Keep the Count, "Evading a hit adds 1 second for every 3 points to
-	 * the time before your Fervour begins to drain". The Death trees' slice C6a (2026-11-25). On `dodge`.
+	 * the time before your Fervour begins to drain". The Death trees' slice C6a (2026-11-25). On `dodge`. No shipped
+	 * node uses it since the Shadow tree's slice S3 (2026-12-20) made that node What Doesn't Kill You.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bExtendFervourHold = false;
+
+	/**
+	 * Set, this action starts the wearer's energy shield recharge at once, as if its refill wait were over
+	 * (`ACataclysmCharacterBase::StartShieldRechargeNow`): the Shadow's Quick Ward, "Evading a hit starts your Energy
+	 * Shield recharge at once". The Shadow tree's slice S3 (2026-12-20). On `dodge`. The value is 1 and means nothing
+	 * more.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bStartShieldRecharge = false;
 
 	/**
 	 * Whether this row makes the critical strike charge an evasion grants hold TWO rather than one, on a roll of its

@@ -3658,6 +3658,22 @@ class TestDeathTreeC6aActions:
         with pytest.raises(gen.DataError, match="The seconds are above 0 and up to 10"):
             gen.enchantment_effects(self.row(tmp_path, gen.FERVOUR_HOLD_EXTENDED_ACTION, "dodge", value))
 
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): on `dodge` only, and the value is 1.
+    def test_the_shield_recharge_on_an_evasion_is_carried_through_with_no_wait(self, tmp_path):
+        out = gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, "dodge", 1))
+        assert (out[0]["Action"], out[0]["ActionEvent"], out[0]["ValueLow"], out[0]["TriggerCooldown"]) == (
+            "shield_recharge_starts", "dodge", 1.0, 0.0)
+
+    @pytest.mark.parametrize("event", ["kill", "hit_taken"])
+    def test_the_shield_recharge_on_another_event_is_refused(self, tmp_path, event):
+        with pytest.raises(gen.DataError, match="Only an evasion does"):
+            gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, event, 1))
+
+    @pytest.mark.parametrize("value", [0.5, 2])
+    def test_the_shield_recharge_at_any_value_but_1_is_refused(self, tmp_path, value):
+        with pytest.raises(gen.DataError, match="The value is 1 and no other number"):
+            gen.enchantment_effects(self.row(tmp_path, gen.SHIELD_RECHARGE_STARTS_ACTION, "dodge", value))
+
 
 class TestEchoHitLater:
     """Flaying Lash's second crack, WAR-WHP-H-4, ruled 2026-12-10: "Your Flaying Lash cracks a second time 0.4 seconds

@@ -317,9 +317,16 @@ public:
 	 * Blood Debt: the damage `Applier`'s Bleed on `Dead` had left, laid on the strongest enemy within
 	 * `BloodDebtReachCm` of it as a Bleed of `Applier`'s over `Seconds`, unscaled. As a Bleed, so "the stronger
 	 * application wins" holds: on an enemy already carrying a stronger Bleed of `Applier`'s it only refreshes, as ruled.
-	 * Answers whether a Bleed was laid. The Deathmark half is not built.
+	 * Answers whether a Bleed was laid.
+	 *
+	 * DOUBLED ON AN ENEMY `Applier` HOLDS ITS DEATHMARK ON (`UCataclysmAbilitySystemComponent::HoldsShadowMarkOn`):
+	 * "doubled if that enemy is Deathmarked", the owner's edit of the Shadow tree, built in the Shadow tree's slice S3
+	 * (2026-12-20). The enemy is still chosen as the strongest, with no preference for the mark.
 	 */
 	static bool PassBleedLeftToStrongest(AActor* Applier, AActor* Dead, float Seconds);
+
+	/** What Blood Debt multiplies the damage passed by when the enemy it reaches is Deathmarked. */
+	static constexpr float BloodDebtDeathmarkedMultiplier = 2.0f;
 
 	/**
 	 * How many seconds of movement one bleed ticks through before it stops: "ticks only while the affected target is

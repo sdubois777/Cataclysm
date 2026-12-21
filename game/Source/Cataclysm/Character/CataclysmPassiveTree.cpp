@@ -299,6 +299,31 @@ const FCataclysmPassiveNodeRow* UCataclysmPassiveTree::FindNode(
 		Node, TEXT("UCataclysmPassiveTree::FindNode"), /*bWarnIfMissing=*/false);
 }
 
+int32 UCataclysmPassiveTree::ReturnPointsOfRetiredNodes(const UDataTable* NodeTable,
+														  FCataclysmPassiveAllocation& Allocation)
+{
+	if (NodeTable == nullptr)
+	{
+		return 0;
+	}
+
+	int32 Returned = 0;
+	Allocation.Nodes.RemoveAll([NodeTable, &Returned](const FCataclysmSpentNode& Spent)
+	{
+		if (FindNode(NodeTable, Spent.Node) != nullptr)
+		{
+			return false;
+		}
+		Returned += FMath::Max(0, Spent.Points);
+		return true;
+	});
+	if (Allocation.ExtraOption > 0 && FindNode(NodeTable, Allocation.ExtraOptionNode) == nullptr)
+	{
+		Allocation.SetExtraOption(NAME_None, 0);
+	}
+	return Returned;
+}
+
 FString UCataclysmPassiveTree::TreeOf(const UDataTable* NodeTable, FName Node)
 {
 	const FCataclysmPassiveNodeRow* Row = FindNode(NodeTable, Node);
@@ -1123,7 +1148,8 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 			// AN ACTION ROW GRANTED FROM A POINT THRESHOLD IS KEYED APART, so "1 second for every 4 points" can be one row
 			// at 4 points and another at 8 that each act: an action row's trigger, reset and charge keys begin with this
 			// name, and two rows sharing one would share one key. The Death trees' slice C6a (2026-11-25): Find the
-			// Rhythm, Sidestep and Keep the Count. Stat rows sum and need no such key; no stat row is renamed.
+			// Rhythm, Sidestep and Keep the Count, the last two until the Shadow tree's slice S3 (2026-12-20). Stat
+			// rows sum and need no such key; no stat row is renamed.
 			if (!Effect.Action.IsEmpty() && Effect.MinPoints > 0)
 			{
 				Row.Enchantment += FString::Printf(TEXT("_From%d"), Effect.MinPoints);

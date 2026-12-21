@@ -155,7 +155,7 @@
       "data": {
         "kind": "basic",
         "name": "Slow Exhale",
-        "description": "Fervour drains 5% slower per point once it has begun to drain.",
+        "description": "Evading a hit restores 5 health per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -573,7 +573,7 @@
       "data": {
         "kind": "keystone",
         "name": "Blood Debt",
-        "description": "When an enemy bleeding from you dies, the damage its Bleed had left to deal is dealt over 2 seconds to the strongest enemy within 10 metres (the enemy Deathmark marked, if you have Deathmark).",
+        "description": "When an enemy bleeding from you dies, the damage its Bleed had left to deal is dealt over 2 seconds to the strongest enemy within 10 metres, doubled if that enemy is Deathmarked.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1674,8 +1674,8 @@
       "type": "basic",
       "data": {
         "kind": "basic",
-        "name": "Keep the Count",
-        "description": "Evading a hit adds 1 second for every 3 points to the time before your Fervour begins to drain.",
+        "name": "What Doesn't Kill You",
+        "description": "For 4 seconds after you evade a hit, +1% increased Maximum Energy Shield per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1688,19 +1688,19 @@
       "dragging": false
     },
     {
-      "id": "keystone_d_kC",
+      "id": "keystone_d_kD",
       "position": {
-        "x": -182.0,
-        "y": -548.0
+        "x": -37.6660729418237,
+        "y": -778.4405437268182
       },
-      "type": "basic",
+      "type": "keystone",
       "data": {
-        "kind": "basic",
-        "name": "Sidestep",
-        "description": "Evading a hit takes 1 second for every 5 points off your movement skill's remaining cooldown.",
+        "kind": "keystone",
+        "name": "Quick Ward",
+        "description": "Evading a hit starts your Energy Shield recharge at once.",
         "currentPoints": 0,
-        "color": "#94a3b8",
-        "maxPoints": 10
+        "color": "#cbd5e1",
+        "maxPoints": 1
       },
       "measured": {
         "width": 16,
@@ -2543,9 +2543,9 @@
     {
       "id": "e_83",
       "source": "basic_d_c1",
-      "target": "keystone_d_kC",
+      "target": "keystone_d_kD",
       "sourceHandle": "n",
-      "targetHandle": "s",
+      "targetHandle": "e",
       "type": "dependency",
       "data": {
         "requiredPoints": 6

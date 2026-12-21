@@ -1742,9 +1742,14 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					Action.bNextHitCritical = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::CriticalNextHitAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT LENGTHENS A RUNNING HOLD BEFORE THE FERVOUR DECAY: Keep the Count, the Death trees'
-					// slice C6a (2026-11-25). The value is the seconds.
+					// slice C6a (2026-11-25), which no shipped node uses since the Shadow tree's slice S3 (2026-12-20).
+					// The value is the seconds.
 					Action.bExtendFervourHold = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::FervourHoldExtendedAction, ESearchCase::IgnoreCase);
+					// AND WHETHER IT STARTS THE ENERGY SHIELD'S RECHARGE AT ONCE: Quick Ward, the Shadow tree's slice
+					// S3 (2026-12-20).
+					Action.bStartShieldRecharge = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT DOUBLES AN EVASION'S CRITICAL STRIKE CHARGE ON A ROLL OF ITS CHANCE: Twice Answered,
 					// the Death trees' slice C6b4 (2026-11-25). The chance is the row's `ChancePercent`.
 					Action.bNextHitCriticalTwice = Effect->Action.Equals(

@@ -889,7 +889,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
-AUTHORED_ROWS = 1194
+#: AND TO 1192 ON 2026-12-20, THE SHADOW TREE'S SLICE S3 (`tools/reapply_shadow_tree_c_plus_plus_workbook.py`):
+#: Sidestep's two rows removed with the node, Keep the Count's two become What Doesn't Kill You's one, Slow Exhale's one
+#: is rewritten in place, and Quick Ward adds one.
+AUTHORED_ROWS = 1192
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -4518,6 +4521,9 @@ ACTION_VALUE_FORMS = {
                "{value:g}% of your Maximum HP", "{value:g}% of your current HP",
                # AND FEAST'S "you instantly leech 1% per point of your maximum HP" (the War trees' data rows, 2026-11-27).
                "leech {value:g}% per point of your maximum HP",
+               # AND SLOW EXHALE'S FLAT AMOUNT, "Evading a hit restores 5 health per point" (the Shadow tree's slice S3,
+               # 2026-12-20).
+               "restores {value:g} health per point",
                # AND PICKED CLEAN'S "restores 1% of your maximum health for every 3 points" (the Death finish's
                # slice D, 2026-11-26).
                "restores {value:g}% of your maximum health"),
@@ -4537,8 +4543,13 @@ ACTION_VALUE_FORMS = {
     "cooldown_reduce_movement": ("takes {value:g} second for every",
                                  "takes {value:g} seconds per point"),
     # KEEP THE COUNT, the same slice: "adds 1 second for every 3 points to the
-    # time before your Fervour begins to drain", one row at each step.
+    # time before your Fervour begins to drain", one row at each step. No
+    # shipped node says it since the Shadow tree's slice S3 (2026-12-20) made
+    # the node What Doesn't Kill You.
     "fervour_hold_extended": ("adds {value:g} second for every",),
+    # QUICK WARD, the Shadow tree's slice S3 (2026-12-20): "Evading a hit starts
+    # your Energy Shield recharge at once." The value is 1 and is not written.
+    "shield_recharge_starts": ("starts your Energy Shield recharge at once",),
     # A FLAT AMOUNT OF FERVOUR, the Death trees' slice C6b3 (2026-11-25):
     # Opening Found's "generates 1 Fervour per point", Reaper's Due's "gives 5
     # Fervour" and Tear Loose's "to give you 1 Fervour".

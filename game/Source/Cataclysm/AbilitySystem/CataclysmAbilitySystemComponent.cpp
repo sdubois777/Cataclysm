@@ -7718,6 +7718,7 @@ const TCHAR* UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction = 
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalNextHitAction = TEXT("next_hit_critical");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceMovementAction = TEXT("cooldown_reduce_movement");
 const TCHAR* UCataclysmAbilitySystemComponent::FervourHoldExtendedAction = TEXT("fervour_hold_extended");
+const TCHAR* UCataclysmAbilitySystemComponent::ShieldRechargeStartsAction = TEXT("shield_recharge_starts");
 const TCHAR* UCataclysmAbilitySystemComponent::CriticalTwiceOnEvasionAction = TEXT("next_hit_critical_twice");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetAction = TEXT("strike_target");
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeStrongestNearAction = TEXT("strike_strongest_near");
@@ -8284,7 +8285,8 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 		// THE SKILL MADE FOR THE HEAVY SLOT, ON WHICHEVER KEY IT SITS (O1, issue #837 layer 3).
 		Reducing.AppendTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Heavy));
 	}
-	// AND THE MOVEMENT SKILL'S, the Death trees' slice C6a (2026-11-25): Find the Rhythm and Sidestep.
+	// AND THE MOVEMENT SKILL'S, the Death trees' slice C6a (2026-11-25): Find the Rhythm, and Sidestep until the Shadow
+	// tree's slice S3 (2026-12-20) removed it.
 	else if (Action.CooldownReduce == ECataclysmCooldownReset::Movement)
 	{
 		Reducing.AppendTags(CooldownTagsOfSkillsDesignedFor(ECataclysmAbilitySlot::Movement));
@@ -11750,6 +11752,20 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
+		// THE ENERGY SHIELD'S RECHARGE STARTED AT ONCE: Quick Ward, the Shadow tree's slice S3 (2026-12-20). Once per
+		// row per event, landed only, as Keep the Count's above.
+		if (Action.bStartShieldRecharge)
+		{
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
+			{
+				StackedThisEvent.Add(Action.TriggerKey);
+				if (ACataclysmCharacterBase* Wearer = Cast<ACataclysmCharacterBase>(GetAvatarActor()))
+				{
+					Wearer->StartShieldRechargeNow();
+				}
+			}
+			continue;
+		}
 		// AN ENEMY KILLED EXPLODES FOR A SHARE OF THE BLOW THAT KILLED IT. Ruled 2026-10-21 (traps layer 4, F10 to F12), for
 		// "Enemies killed by traps explode", whose row requires `Type.Trap`. ONLY RECORDED HERE, once per row per event,
 		// the largest share of the rows that asked, as the overkill explosion is above and for its reason; the kill site
@@ -13758,11 +13774,13 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	(void)EventTags;
 	float Amount = Base * Action.Percent / 100.0f;
 
-	// A FLAT AMOUNT, THE CLASS RESOURCE ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25). Any other
-	// pool pays nothing for it; the generator refuses one.
+	// A FLAT AMOUNT, THE CLASS RESOURCE AND HEALTH ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25),
+	// and health since the Shadow tree's slice S3 (2026-12-20) for Slow Exhale, "Evading a hit restores 5 health per
+	// point". A health amount is healing, through `TopUp` below, as a share of the maximum is. Any other pool pays
+	// nothing for it; the generator refuses one.
 	if (Action.Base == ECataclysmPoolActionBase::Points)
 	{
-		if (Action.Pool != ClassResourcePoolName)
+		if (Action.Pool != ClassResourcePoolName && Action.Pool != HealthPoolName)
 		{
 			return;
 		}
