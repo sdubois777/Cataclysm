@@ -1156,6 +1156,34 @@ NODES = tuple(
     if (node.key, node.option) in _SECOND_VOW else node
     for node in NODES)
 
+#: THE SOUL COLLECTOR TREE'S SLICE 4 (2026-12-20): THE THRESHOLDS AND THE KILLS. Three nodes take the owner's file of
+#: 2026-12-19; each needed C++, built in the slice's code commit, and holds its rows on development `f4dd97c15` as
+#: `before`, so a workbook holding them is rewritten in place and anything else is refused.
+#:
+#: - GENEROUS COUNT: "You require 10% less Fervour per point to reach each of your Fervour related thresholds." A share
+#:   of each threshold's figure, read by `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`, where it was
+#:   one Fervour sooner a point.
+#: - TOLLING COUNT: "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest
+#:   enemy for 30% of your weapon damage. This happens for each unique threshold." Sent by
+#:   `SendFervourThresholdSpirits`, where it was a 100% blast within 5 metres on rising to a threshold.
+#: - LAST BREATH: "Each kill restores 0.5% of your current health per point", paid by
+#:   `UCataclysmFervour::RestoreHealthOnKillAtNoCost`, where it was 1% of maximum health for every 2 points.
+SOUL_COLLECTOR_THRESHOLDS_AND_KILLS: tuple[Node, ...] = (
+    Node(SC + "basic_a_c0", "Generous Count", (R("fervour_threshold_reduction_percent", "flat", 10),),
+         before=((R("fervour_threshold_reduction", "flat", 1),),)),
+    Node(SC + "keystone_a_kC", "Tolling Count", (R("fervour_threshold_spirit_weapon_percent", "flat", 30),),
+         before=((A("smite_nearby", 100, event="fervour_threshold_reached"),),)),
+    Node(SC + "basic_spine_002", "Last Breath", (R("health_restored_on_kill_of_current_percent", "flat", 0.5),),
+         before=(tuple(R("health_restored_on_kill_at_no_cost", "flat", 1, min_points=points) for points in (2, 4, 6)),)),
+)
+
+_THRESHOLDS_AND_KILLS = {node.key: node for node in SOUL_COLLECTOR_THRESHOLDS_AND_KILLS}
+NODES = tuple(
+    Node(node.key, _THRESHOLDS_AND_KILLS[node.key].label, _THRESHOLDS_AND_KILLS[node.key].rows, node.option,
+         before=_THRESHOLDS_AND_KILLS[node.key].before + node.before)
+    if node.option == 0 and node.key in _THRESHOLDS_AND_KILLS else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

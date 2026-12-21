@@ -5631,12 +5631,14 @@ public:
 	static constexpr float FervourLethalSaveLeast = 50.0f;
 
 	/**
-	 * The stat holding how much sooner every Fervour threshold is reached: Generous Count, "Each Fervour threshold is
-	 * reached 1 Fervour sooner per point". The Death trees' slice C3d (2026-11-25). No gameplay attribute and no base.
-	 * READ WITH NO READING (`StatWithNoReading`), because it is asked while the conditions are filled; so the generator
-	 * refuses a condition or a scale on it, as it does for any stat not on its asker lists.
+	 * The stat holding how much less Fervour every Fervour threshold needs, in per cent of its figure: Generous Count,
+	 * "You require 10% less Fervour per point to reach each of your Fervour related thresholds". The Soul Collector
+	 * tree's slice 4 (2026-12-20), replacing the Death trees' slice C3d's flat `fervour_threshold_reduction`. Held from
+	 * 0 to 100. The four vow thresholds only, as C3d ruled. No gameplay attribute and no base. READ WITH NO READING
+	 * (`StatWithNoReading`), because it is asked while the conditions are filled; so the generator refuses a condition
+	 * or a scale on it, as it does for any stat not on its asker lists.
 	 */
-	static const TCHAR* FervourThresholdReductionStat;
+	static const TCHAR* FervourThresholdReductionPercentStat;
 
 	/**
 	 * The stat holding how much faster running cooldowns recover, in per cent: the fourth vow's clause, "while you hold
@@ -5660,22 +5662,51 @@ public:
 	/**
 	 * Which of the four Fervour thresholds are reached by a character holding `Held` Fervour with `PointsSpent` passive
 	 * points spent: one bit each, bit 0 the threshold at 20. A threshold is reached when it is OPEN (its points spent)
-	 * and `Held` reaches its figure less `FervourThresholdReductionStat`. -1 when `Held` or `PointsSpent` is unknown
+	 * and `Held` reaches its figure less `FervourThresholdReductionPercentStat`'s share of it. -1 when `Held` or `PointsSpent` is unknown
 	 * (negative). `CurrentConditions` asks it once a fill; public for tests.
 	 */
 	int32 FervourThresholdsReachedFor(float Held, int32 PointsSpent) const;
 
 	/**
 	 * The regeneration step's work for the Fervour thresholds: raise `FervourThresholdReachedEvent` for a threshold
-	 * reached since the last step (Tolling Count), and take `CooldownsRecoverFasterPercentStat`'s share of `StepSeconds` off every running cooldown (the fourth vow). Returns
+	 * reached since the last step, send Tolling Count's spirits (`SendFervourThresholdSpirits`), and take
+	 * `CooldownsRecoverFasterPercentStat`'s share of `StepSeconds` off every running cooldown (the fourth vow). Returns
 	 * the seconds taken off, nought when none. The Death trees' slice C3d.
 	 */
 	float FervourThresholdStep(float StepSeconds);
 
 	/**
+	 * The stat holding the percent of weapon damage each of Tolling Count's spirits deals: "Every second while you have
+	 * reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This
+	 * happens for each unique threshold." The Soul Collector tree's slice 4 (2026-12-20). Read with no skill's tags. No
+	 * attribute.
+	 */
+	static const TCHAR* FervourThresholdSpiritWeaponPercentStat;
+
+	/** How often each threshold held sends a spirit, in seconds: "every second". */
+	static constexpr float FervourThresholdSpiritEverySeconds = 1.0f;
+
+	/**
+	 * Tolling Count's spirits, for this regeneration step. EACH THRESHOLD REACHED KEEPS ITS OWN CLOCK, started when it is
+	 * reached: its first spirit goes `FervourThresholdSpiritEverySeconds` later, then one each period while it stays
+	 * reached, so two thresholds held send two a second. A threshold no longer reached stops its clock, and starts again
+	 * from the beginning when it is reached again. A threshold counts once it is reached, held at or past its figure, the
+	 * test every vow clause makes; the node's sentence says "reached" and not "above", which means strictly above in the
+	 * trees since slice 3. The coordinator's ruling in the Soul Collector tree's slice 4 (2026-12-20).
+	 *
+	 * Each spirit is the character's own hit on the nearest living enemy within `StrongestNearReachCm`, the reach
+	 * `strike_nearest_near` gives "the nearest enemy", for `FervourThresholdSpiritWeaponPercentStat` percent of weapon
+	 * damage, typed Death with no skill's tags, as Spirit Volley's spirits are. So its kill is the character's. A spirit
+	 * with no enemy that near strikes nothing. Returns how many spirits struck; nought without the stat.
+	 */
+	int32 SendFervourThresholdSpirits();
+
+	/**
 	 * Raise `FervourThresholdReachedEvent` for each Fervour threshold reached now and not at the last call, each at most
 	 * once every `FervourThresholdReachedEverySeconds`, and remember what is reached now. `FervourThresholdStep` calls it
-	 * every regeneration step; the first call records and raises nothing. Tolling Count, issue #2951. Returns how many
+	 * every regeneration step; the first call records and raises nothing. Built for Tolling Count's old blast, issue
+	 * #2951; since the Soul Collector tree's slice 4 (2026-12-20) Tolling Count sends spirits instead
+	 * (`SendFervourThresholdSpirits`) and no row hangs on this event, which is kept for one that may. Returns how many
 	 * it raised.
 	 */
 	int32 RaiseFervourThresholdsReached();
@@ -8374,6 +8405,12 @@ protected:
 
 	/** When each threshold last raised `FervourThresholdReachedEvent`, in world seconds; negative means never. */
 	TArray<float> FervourThresholdRaisedAtSeconds;
+
+	/**
+	 * When each threshold's next Tolling Count spirit is due, in world seconds; negative while the threshold is not
+	 * reached. `SendFervourThresholdSpirits`. The Soul Collector tree's slice 4 (2026-12-20).
+	 */
+	TArray<float> FervourThresholdSpiritDueAtSeconds;
 
 	/**
 	 * Until when, in world seconds, the decay after the last kill is held off. Negative means never held, which is a

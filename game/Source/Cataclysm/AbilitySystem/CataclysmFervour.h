@@ -309,11 +309,25 @@ public:
 	 * condition, so it is folded into the attribute, and a zero fallback would
 	 * throw it away for an ability system with no stat line recorded.
 	 *
+	 * AND LAST BREATH'S SHARE OF CURRENT HEALTH, since the Soul Collector tree's slice 4 (2026-12-20): "Each kill
+	 * restores 0.5% of your current health per point", `HealthRestoredOnKillOfCurrentPercentStat`. Here, so every kill
+	 * that healed before still heals: the character's own, one a row's action made, and a follower's kill Death's Toll
+	 * makes the character's. BOTH SHARES ARE OF THE HEALTH AT THE KILL, before either heals, and arrive as one
+	 * `TopUp`.
+	 *
 	 * @return the health really restored, which is zero for a character
-	 *         without the option, for one already at full health, and for one
+	 *         without either option, for one already at full health, and for one
 	 *         with no class resource attribute set
 	 */
 	static float RestoreHealthOnKillAtNoCost(UAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * How much of a character's CURRENT health a kill restores at no cost, in percent: the Soul Collector's Last Breath,
+	 * "Each kill restores 0.5% of your current health per point". The Soul Collector tree's slice 4 (2026-12-20), which
+	 * moved Last Breath off `HealthRestoredOnKillAtNoCostStat` (a share of maximum health, the Ravager's Long Hold's).
+	 * Read by `RestoreHealthOnKillAtNoCost` with no tags. No attribute.
+	 */
+	static const TCHAR* HealthRestoredOnKillOfCurrentPercentStat;
 
 	/**
 	 * The stat holding the share of maximum health, in per cent, a kill by a critical strike restores: the Shadow's Clean

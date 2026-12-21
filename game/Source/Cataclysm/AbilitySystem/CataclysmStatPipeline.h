@@ -1847,7 +1847,7 @@ enum class ECataclysmStatCondition : uint8
 	 *
 	 * WORKED OUT ONCE A CONDITIONS FILL, by `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`, into
 	 * `FCataclysmStatConditions::FervourThresholdsReached`: the threshold is OPEN (25, 50, 100 or 200 passive points
-	 * spent, as the vows' sentences say), and the Fervour held reaches its figure less Generous Count's reduction. A
+	 * spent, as the vows' sentences say), and the Fervour held reaches its figure less Generous Count's share of it. A
 	 * figure that is none of the four is never
 	 * reached, and the generator refuses one. See `CataclysmFervourThresholds`.
 	 */
