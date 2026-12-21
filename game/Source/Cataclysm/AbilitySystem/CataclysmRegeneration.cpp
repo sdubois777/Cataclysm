@@ -33,6 +33,7 @@
 
 const TCHAR* UCataclysmRegeneration::HealthRegenStat = TEXT("health_regen");
 const TCHAR* UCataclysmRegeneration::RelentlessRegenerationHeldStat = TEXT("relentless_regeneration_held");
+const TCHAR* UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat = TEXT("regeneration_of_mitigated_from_hits");
 const TCHAR* UCataclysmRegeneration::HealingReceivedStat = TEXT("healing_received");
 const TCHAR* UCataclysmRegeneration::HealthRecoveredOnlyFromLeechStat = TEXT("health_recovered_only_from_leech");
 const TCHAR* UCataclysmRegeneration::HealingReceivedOverTimeStat = TEXT("healing_received_over_time");
@@ -564,6 +565,19 @@ float UCataclysmRegeneration::WornRelentlessRatePerSecond(const UAbilitySystemCo
 		* UCataclysmEnemyModifiers::RelentlessHealthPerSecondShare;
 }
 
+float UCataclysmRegeneration::MitigationRegenerationRatePerSecond(const UAbilitySystemComponent* AbilitySystem)
+{
+	// ASKED LIKE `RateOf` ASKS, with no tags.
+	const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
+	if (!Cataclysm)
+	{
+		return 0.0f;
+	}
+	const float Share =
+		Cataclysm->StatForSkill(FName(RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f);
+	return Share > 0.0f ? Cataclysm->MitigatedFromHitsInWindow() * Share / 100.0f : 0.0f;
+}
+
 float UCataclysmRegeneration::GainPerStep(float RatePerSecond,
 										  float SecondsInStep)
 {
@@ -702,9 +716,10 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 	// multiplies a rate, and nought multiplied is nought. A rate below nought is
 	// treated as none, as `GainPerStep` treats it.
 	// AND A BORROWED RELENTLESS, a share of the live maximum, the creature's own constant. 2026-12-16.
+	// AND FLESH OATH, a share of what armour and damage reduction removed from hits in the last 10 seconds. 2026-12-21.
 	const float HealthRate =
 		RateOf(HealthRegenStat, UCataclysmVitalAttributeSet::GetHealthRegenAttribute())
-		+ WornRelentlessRatePerSecond(AbilitySystem);
+		+ WornRelentlessRatePerSecond(AbilitySystem) + MitigationRegenerationRatePerSecond(AbilitySystem);
 	const float ExtraRateFromOwnGround = FMath::Max(0.0f, HealthRate) * (FromOwnGround - 1.0f);
 
 	// AND A ROW MAY MAKE A HEALING SKILL RESTORE MORE. Ruled 2026-10-09:

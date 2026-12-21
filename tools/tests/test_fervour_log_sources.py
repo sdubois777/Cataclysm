@@ -38,7 +38,9 @@ EXEMPT_FILES = {
 # 26 SINCE ITS SLICE 5, the same day: Reap Again's spend (`UCataclysmSkillTemplate::SpendReapAgain`).
 # 25 SINCE ITS SLICE 8, the same day: the old Phylactery's lethal save
 # (`UCataclysmAbilitySystemComponent::TakeFervourForLethalSave`) is deleted; the new Phylactery spends no Fervour.
-WRITES_FOUND = 25
+# 26 SINCE THE OWNER'S BULWARK TREE EDIT, 2026-12-21: Fervour lost to Unbroken's soak and Bloodied but Unbroken's
+# payment (`FCataclysmWarFervour::LoseFromPool`), which names its source as every other write does.
+WRITES_FOUND = 26
 
 _WRITE = re.compile(r"\b(ApplyModToAttribute|SetNumericAttributeBase)\(\s*([^,]+?)\s*,", re.S)
 _BODY_OPEN = re.compile(r"^(\t?)\{\r?$", re.M)

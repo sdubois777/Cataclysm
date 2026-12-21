@@ -9984,9 +9984,9 @@ MAX_STRIKE_TARGET_PERCENT = 1000.0
 #: THE WAR TREES' ENGINE SLICE E2 (2026-11-27): actions SIZED BY THE WEARER'S OWN MAXIMUM HEALTH OR ARMOUR.
 #: `strike_target_of_max_health` is direct damage of the value's per cent of maximum health to the event's other
 #: character, on the events `STRIKE_TARGET_EVENTS` lists (Dead Weight, R27; Immovable Object, R4; Fortified Mind;
-#: Seismic Slam). `next_attack_bonus_of_max_health` and `next_attack_bonus_of_armor` store the value's per cent of the
-#: stat for the next attack, paid with Titanfall's store, the larger of it and what is held (Mountain's Wrath, R5;
-#: Shield Slam). `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
+#: Seismic Slam). `next_attack_bonus_of_armor` stores the value's per cent of the stat for the next attack, paid with
+#: Titanfall's store, the larger of it and what is held (Shield Slam). `next_attack_bonus_of_max_health`, Mountain's
+#: Wrath's (R5), was removed with that bonus by the owner's Bulwark tree edit of 2026-12-21. `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
 #: `MAX_SIZED_BY_A_STAT_PERCENT`. `UCataclysmAbilitySystemComponent` holds the same names.
 STRIKE_TARGET_OF_MAX_HEALTH_ACTION = "strike_target_of_max_health"
 #: AND TWO MORE ON THE EVENT'S OTHER CHARACTER, the same slice: `strike_target_of_target_missing_health`, direct damage of
@@ -10045,6 +10045,7 @@ RIDER_ACTIONS = (FERVOUR_OF_FRENZY_DRAIN_SECONDS_ACTION, RETALIATION_BURST_ON_KI
 RIDER_ACTION_EVENTS = {RETALIATION_BURST_ON_KILL_ACTION: ("kill",), ECHO_STRIKE_LATER_ACTION: ("hit_dealt",),
                        ECHO_HIT_LATER_ACTION: ("hit_dealt",),
                        "next_attack_bonus_of_blocked_damage": ("block",),
+                       "next_attack_bonus_of_retaliation_dealt": ("retaliation_dealt",),
                        GADGETS_PULLED_TO_PLACED_ACTION: ("gadget_placed",),
                        GADGET_EMPOWERED_ACTION: ("gadget_placed",), GADGET_OVERCLOCKED_ACTION: ("gadget_placed",),
                        GADGET_EXPLODES_ACTION: ("gadget_destroyed",),
@@ -10058,9 +10059,12 @@ MOST_ECHO_DELAY_SECONDS = 5.0
 EXECUTE_NEARBY_BELOW_ACTION = "execute_nearby_below"
 KNOCK_BACK_TARGET_ACTION = "knock_back_target"
 MAX_KNOCK_BACK_METRES = 10.0
-NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_max_health", "next_attack_bonus_of_armor",
+NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_armor",
                              # AND UNBREAKABLE WILL'S, on `block` only, the blocked damage added to what is held.
-                             "next_attack_bonus_of_blocked_damage")
+                             "next_attack_bonus_of_blocked_damage",
+                             # AND BLOOD OATH'S, on `retaliation_dealt` only, the retaliation dealt added to what is
+                             # held (the owner's Bulwark tree edit, 2026-12-21).
+                             "next_attack_bonus_of_retaliation_dealt")
 MAX_SIZED_BY_A_STAT_PERCENT = 100.0
 
 #: The action that EXECUTES THE ENEMY A HIT LEAVES BELOW A SHARE OF ITS HEALTH,
@@ -10107,7 +10111,7 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == SLOW_FOR_SECONDS_ACTION
             or action == ROLL_SKILL_AILMENTS_ACTION
             or action == STRIKE_TARGET_ACTION
-            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2): Mountain's Wrath's "Once every 10 seconds".
+            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2).
             or action == STRIKE_TARGET_OF_MAX_HEALTH_ACTION or action in NEXT_ATTACK_BONUS_ACTIONS
             or action == STRIKE_TARGET_OF_TARGET_MISSING_HEALTH_ACTION or action == KNOCK_BACK_TARGET_ACTION
             or action == NEXT_RETALIATION_MORE_ACTION
@@ -10140,7 +10144,9 @@ def takes_a_trigger_cooldown(action: str) -> bool:
 #: engine already starts one at an execute, and a later sentence may state one.
 #: AND PHANTOM BLADES' ECHO (2026-11-27): "one echo per melee hit", so a quarter second between two would drop one.
 #: AND FLAYING LASH'S (2026-12-10), for the same reason: one second crack for each crack.
-ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later")
+#: AND BLOOD OATH'S (2026-12-21): "ALL the retaliation damage you have dealt", so none may be dropped.
+ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN = (EXECUTE_TARGET_ACTION, "echo_strike_later", "echo_hit_later",
+                                            "next_attack_bonus_of_retaliation_dealt")
 
 #: What a percentage on an action row is a percentage OF.
 #:
@@ -10162,6 +10168,8 @@ FRACTION_BASES = (
     "points",
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
+    # AND FOR EACH FERVOUR HELD, ALL OF IT SPENT, on health only: `FRACTION_OF_FERVOUR_HELD_SPENT` (2026-12-21).
+    "for_each_fervour_held_spent",
 )
 
 #: The Fraction Of value that pays the row's value itself, and the pool it was
@@ -10192,6 +10200,11 @@ FRACTION_BASES_SIZED_BY_THE_AMOUNT = (
     "for_each_of_event_amount",
     "for_each_ten_of_event_amount",
 )
+
+#: THE MAXIMUM ONCE FOR EACH FERVOUR HELD, EVERY FERVOUR HELD SPENT: Last Resort, "spend all your Fervour and heal 0.25%
+#: of your Maximum HP for each Fervour spent" (the owner's Bulwark tree edit, 2026-12-21). Read where the action is
+#: applied (`ECataclysmPoolActionBase::ForEachFervourHeldSpent`), which pays health only.
+FRACTION_OF_FERVOUR_HELD_SPENT = "for_each_fervour_held_spent"
 
 #: The events an action may hang on, DERIVED FROM THE CLOCK CONDITIONS rather
 #: than written out again.
@@ -10927,6 +10940,11 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"Enchantment Effects row {index}: {who} moves a pool and also has "
             f"the value kind {kind!r}. The three buckets multiply a stat and an "
             f"action has no stat, so the column must be empty on an action row.")
+
+    if fraction_of == FRACTION_OF_FERVOUR_HELD_SPENT and action != "health":
+        raise DataError(
+            f"Enchantment Effects row {index}: {who} pays {action!r} for each Fervour held "
+            f"({FRACTION_OF_FERVOUR_HELD_SPENT!r}), which the game pays as health only.")
 
     if fraction_of == FRACTION_OF_POINTS and action not in FLAT_AMOUNT_POOLS:
         raise DataError(
@@ -14752,6 +14770,10 @@ CONDITIONED_STATS_WITH_AN_ASKER: dict[str, frozenset[str]] = {
     "immune_to_crowd_control": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stun": ASKER_PASSES_NOTHING_MORE,
     "immune_to_stagger": ASKER_PASSES_NOTHING_MORE,
+    # AND UNBROKEN'S SHARE OF A HIT TAKEN FROM FERVOUR, under "While above 50 Fervour", the owner's Bulwark tree edit
+    # (2026-12-21). Asked by `FCataclysmWarFervour::SoakHitWithFervour` through `StatForSkill` at each hit taken;
+    # `ProbeConditionedHitShareTakenFromFervour` measures it.
+    "hit_share_taken_from_fervour": ASKER_PASSES_NOTHING_MORE,
     # AND RETALIATION THAT CANNOT BE MITIGATED, the same slice: Undying Rage's "While below 25% HP, retaliation ...
     # cannot be reduced by enemy resistances". Asked by `UCataclysmRetaliation` through `StatForSkill`;
     # `ProbeConditionedRetaliationCannotBeMitigated` measures it.
