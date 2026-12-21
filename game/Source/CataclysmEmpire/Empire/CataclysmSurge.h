@@ -393,10 +393,10 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	 * SEPARATE FROM THE FLOOR COUNT, AND THAT IS THE WHOLE POINT. One floor
 	 * costs one day to begin with, so this starts equal to `Floors`. City
 	 * upgrades and the empire tree lower it **while the floor count stays where
-	 * it is**, which is what lets a player who has invested make a fifty floor
-	 * dungeon cost two days rather than fifty. The dungeon is still fifty floors
-	 * deep, still worth what fifty floors are worth, and still bites on the same
-	 * schedule; only the time to walk it moved.
+	 * it is**, which is what lets a player who has invested walk a fifty floor
+	 * dungeon in as few as 25 days, half its starting depth. The dungeon is still
+	 * fifty floors deep, still worth what fifty floors are worth, and still bites
+	 * on the same schedule; only the time to walk it moved.
 	 *
 	 * ZERO MEANS NOBODY SET IT, and then a floor costs the ordinary one day. A
 	 * dungeon built by hand in a test, or one from before this field existed,
@@ -2010,7 +2010,7 @@ public:
 	 *
 	 * DEPTH AND TIME ARE A DIFFERENT MATTER. A third upgrade lowers `WalkDays`
 	 * alone, leaving the floor count, the reward and the timer where they are.
-	 * A fifty floor dungeon that costs two days to walk is still fifty floors
+	 * A fifty floor dungeon that costs 25 days to walk is still fifty floors
 	 * deep and still bites on the same schedule.
 	 *
 	 * WHAT A QUEST DUNGEON DOES DIFFERENTLY, and it is less than it looks. Its

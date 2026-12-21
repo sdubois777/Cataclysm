@@ -1016,16 +1016,24 @@ bool FCataclysmSurgeFloorUpgradeTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and holding both gives the difference"), Both.Floors,
 			  Plain.Floors + 3);
 
+	// THE SAME DRAWS FOR BOTH, the jitter among them: two streams that began at
+	// one seed and stand at one seed have drawn equally often.
+	TestEqual(TEXT("both dungeons took the same draws"), B.GetCurrentSeed(),
+			  A.GetCurrentSeed());
+
 	// AND THE TIMER FOLLOWED THE DEPTH. Depth and reward are the same axis, so a
-	// deeper dungeon is worth more and slower to bite. Checked as a ratio, which
-	// also proves the jitter draw was the same for both: a different jitter would
-	// break the ratio even if the depth were right.
+	// deeper dungeon is worth more and slower to bite. With one jitter, the plain
+	// timer times the growth is the deeper timer, within what rounding each to a
+	// whole day can move: half a day on the deeper one, and half a day times the
+	// growth on the plain one. Until 2026-12-21 a timer kept its fraction and the
+	// ratio was exact.
 	const float PlainBase = UCataclysmDayClock::ResolveDaysFor(Plain.Floors);
 	const float DeeperBase = UCataclysmDayClock::ResolveDaysFor(Deeper.Floors);
+	const float Growth = DeeperBase / PlainBase;
 
 	TestEqual(TEXT("the deeper dungeon's timer grew in step with its depth"),
-			  Deeper.ResolveDays / Plain.ResolveDays, DeeperBase / PlainBase,
-			  0.0001f);
+			  Deeper.ResolveDays, Plain.ResolveDays * Growth,
+			  0.5f * Growth + 0.5f + 0.001f);
 
 	TestTrue(TEXT("so a deeper dungeon takes longer to bite"),
 			 Deeper.ResolveDays > Plain.ResolveDays);

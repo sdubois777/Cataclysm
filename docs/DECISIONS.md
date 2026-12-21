@@ -34,6 +34,12 @@ because `FMath::RoundToFloat` is the floor of the figure plus a half.
   not add up exactly, and `UCataclysmDayClock::TakeAWholeDay` carried the remainder into the next walk. Its only caller
   in game code is `UCataclysmEmpireRun::SpendFloorTime`, which the game mode now calls with whole days.
 - `UCataclysmSurgeScheduler::MakeDungeon` rounds the jittered timer where it is rolled.
+- **Two empire tree rewards read the rounded walk**, because they read `EffectiveWalkDaysFor`. The days a walk was
+  shortened by, which Speed Runner and Efficiency Premium count in whole days, are now the default walk less the figure
+  on the screen: a 20-day walk cut to 10.4 counts 10 days removed, where it counted 9. A walk that rounds to its minimum
+  now is at its minimum for One-Day Specialist, so 10.4 against a minimum of 10 doubles, where it did not.
+- **Two dungeons on one city now often have the same days left**, because timers are whole. The city screen's order and
+  the upgrades that remove the soonest dungeons take tied dungeons in an order nothing states. Not changed here.
 - The map's walk text prints whole days; its surge label reads the status bar's whole figure
   (`UCataclysmEmpireStatusBar::DaysToNextSurgeIn`), so the two cannot differ by a day; two debug lines print whole days.
 - **The simulation's `run_days_for` rounds to the nearest whole day, at least 1.** It rounded up until this entry.

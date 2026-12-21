@@ -1656,10 +1656,10 @@ FCataclysmDungeon UCataclysmSurgeScheduler::MakeDungeon(
 	// AND HOW LONG WALKING IT COSTS, WHICH IS NOT THE SAME QUESTION AS HOW DEEP
 	// IT IS. One floor costs one day to begin with, so this starts at the floor
 	// count; "Dungeons here take 4 less days to beat" lowers it WITHOUT lowering
-	// the floor count, which is what lets an invested player make a fifty floor
-	// dungeon cost two days rather than fifty. The dungeon is still fifty floors
-	// deep, still worth what that is worth, and still bites on the schedule
-	// below.
+	// the floor count, which is what lets an invested player walk a fifty floor
+	// dungeon in as few as 25 days, half its starting depth. The dungeon is still
+	// fifty floors deep, still worth what that is worth, and still bites on the
+	// schedule below.
 	//
 	// A MINIMUM OF ONE DAY, which the sheet states. A dungeon that cost no time
 	// at all would be free, and the empire layer's whole tension is that nothing
