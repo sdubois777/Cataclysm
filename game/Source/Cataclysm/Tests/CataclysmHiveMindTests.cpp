@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmMinion.h"
+#include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
@@ -296,6 +297,13 @@ bool FCataclysmHiveMindShredTest::RunTest(const FString&)
 		{
 			if (UAbilitySystemComponent* System = UCataclysmTargeting::AbilitySystemOf(Each))
 			{
+				// A CREATURE'S BODY HOLDS NO PER-ELEMENT RESISTANCE, only the all-resistance set, so it is given one here:
+				// without it the write below raises an engine ensure and every resistance reads nought (the first window's
+				// run of this test, 2026-12-21).
+				if (!System->GetSet<UCataclysmResistanceAttributeSet>())
+				{
+					System->AddAttributeSetSubobject(NewObject<UCataclysmResistanceAttributeSet>(const_cast<AActor*>(Each)));
+				}
 				System->SetNumericAttributeBase(Demonic, 40.0f);
 			}
 		}
