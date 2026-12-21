@@ -178,14 +178,14 @@
     {
       "asset": "DT_PassiveEffects",
       "csv": "PassiveEffects.csv",
-      "rows": 1192,
-      "csv_sha256": "32bda46a1e853eb5bac23b0ea38d67927a62f678dac2903f8775b777e77cd6ac"
+      "rows": 1194,
+      "csv_sha256": "d971a451098d456ee20c11a8c167c9dfca211355e3fb35098bb62b6a20bb0eba"
     },
     {
       "asset": "DT_PassiveNodes",
       "csv": "PassiveNodes.csv",
       "rows": 661,
-      "csv_sha256": "cb0772317c83a7e727a8519a30a59addb3c9feba455f09ab2df09baeb1fede3e"
+      "csv_sha256": "944ebdcfece2af3710dede362fc2c41351bc17a5ab27c5b5ddd30c6c8e6e6870"
     },
     {
       "asset": "DT_SkillSlots",
