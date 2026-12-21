@@ -1822,8 +1822,7 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	/**
 	 * `HitBonusOfMaximumHealth=<percent>` (slice WS4b, P12): while the buff runs, every hit of its caster's that is not a
 	 * tick and not a share struck at an ally deals bonus damage equal to that percent of the caster's maximum health,
-	 * added whole to the finished figure, as Mountain's Wrath's "bonus damage equal to 5% of your Maximum HP" is. The War
-	 * Fist's Unchained Fury, "Every hit deals bonus damage equal to 10% of your maximum HP". Nought for every row that
+	 * added whole to the finished figure, as a next-attack bonus is. The War Fist's Unchained Fury, "Every hit deals bonus damage equal to 10% of your maximum HP". Nought for every row that
 	 * states none; the parser refuses nought or less.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")

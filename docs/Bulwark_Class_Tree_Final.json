@@ -155,7 +155,7 @@
       "data": {
         "kind": "basic",
         "name": "Battle Scars",
-        "description": "+10% Maximum Fervour per point. At 8 points: Fervour no longer decays while you are in combat.",
+        "description": "+10% Maximum Fervour per point. At 8 points: out of combat, your Fervour decays at 2.5 per second rather than 5.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 10
@@ -243,7 +243,7 @@
       "data": {
         "kind": "keystone",
         "name": "Blood and Sweat",
-        "description": "Killing an enemy generates 1 Fervour, up to 5 per second.",
+        "description": "Every second, if you have been hit in the last 4 seconds, gain 3 Fervour.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -727,7 +727,7 @@
       "data": {
         "kind": "basic",
         "name": "Meat Shield",
-        "description": "+4% Maximum HP per point. Each 1,000 Maximum HP increases your maximum Fervour by 3.",
+        "description": "+4% Maximum HP per point. +0.25 maximum Fervour per point for each 1,000 Maximum HP you have.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 12
@@ -1079,7 +1079,7 @@
       "data": {
         "kind": "keystone",
         "name": "Mountain's Wrath",
-        "description": "Once every 10 seconds, your next attack deals bonus damage equal to 5% of your Maximum HP.",
+        "description": "Every third hit you deal within 4 seconds also strikes every enemy within 4 metres of you for 3% of your Maximum HP.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1343,7 +1343,7 @@
       "data": {
         "kind": "basic",
         "name": "Aura of Pain",
-        "description": "+5% aura retaliation damage per point. Enemies within 3 meters take retaliation damage equal to a percentage of damage dealt to you. Your auras reserve 2% reduced mana per point.",
+        "description": "+5% retaliation damage per point. Your retaliation also strikes every enemy within 3 metres of you, not only your attacker. Your auras reserve 2% reduced mana per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1387,7 +1387,7 @@
       "data": {
         "kind": "basic",
         "name": "Spreading Thorns",
-        "description": "+1 meter to retaliation aura radius per point. At 4 points: Enemies killed within the aura explode, dealing 100% of your retaliation damage to every enemy within 4 meters.",
+        "description": "+1 metre to your retaliation radius per point. At 4 points: Enemies killed within that radius explode, dealing 100% of your retaliation damage to every enemy within 4 metres.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 6
@@ -1519,7 +1519,7 @@
       "data": {
         "kind": "keystone",
         "name": "Wrathful Presence",
-        "description": "Your retaliation aura now pulses every second, dealing damage equal to 5% of all damage you have taken in the last 5 seconds to all nearby enemies.",
+        "description": "Every second, you strike every enemy within 4 metres (or your retaliation radius, if larger) for 5% of the damage that hits have dealt you in the last 5 seconds. Damage over time does not count.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1541,7 +1541,7 @@
       "data": {
         "kind": "keystone",
         "name": "Blood for Blood",
-        "description": "50% of all damage you take is reflected back to the attacker. This reflection ignores resistances, armour and damage reduction and cannot be blocked or evaded. The reflection percentage increases by 1% for every 2% of your maximum Fervour currently held, up to 100% at full Fervour.",
+        "description": "50% of the damage of every hit you take is reflected back to the attacker. Auras and damage over time are not reflected. This reflection ignores resistances, armour and damage reduction and cannot be blocked or evaded. The reflection percentage increases by 1% for every 2% of your maximum Fervour currently held, up to 100% at full Fervour.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1
@@ -1574,7 +1574,7 @@
           {
             "name": "Shield Oath",
             "identity": "Block/Shield",
-            "description": "Blocking an attack restores 2% of your Maximum HP."
+            "description": "Your Block Chance is doubled. Each block removes half as much of the hit as it otherwise would."
           },
           {
             "name": "Flesh Oath",
@@ -1622,7 +1622,7 @@
           {
             "name": "Titan's Blood",
             "identity": "Juggernaut/HP",
-            "description": "Your HP regeneration is doubled."
+            "description": "For every 10 seconds in continuous combat, you have 10% more Maximum HP, up to 50% more. Leaving combat loses it. The extra Maximum HP starts empty; health above your Maximum HP when it is lost is lost."
           },
           {
             "name": "Thornwall",

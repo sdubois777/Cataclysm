@@ -9984,9 +9984,9 @@ MAX_STRIKE_TARGET_PERCENT = 1000.0
 #: THE WAR TREES' ENGINE SLICE E2 (2026-11-27): actions SIZED BY THE WEARER'S OWN MAXIMUM HEALTH OR ARMOUR.
 #: `strike_target_of_max_health` is direct damage of the value's per cent of maximum health to the event's other
 #: character, on the events `STRIKE_TARGET_EVENTS` lists (Dead Weight, R27; Immovable Object, R4; Fortified Mind;
-#: Seismic Slam). `next_attack_bonus_of_max_health` and `next_attack_bonus_of_armor` store the value's per cent of the
-#: stat for the next attack, paid with Titanfall's store, the larger of it and what is held (Mountain's Wrath, R5;
-#: Shield Slam). `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
+#: Seismic Slam). `next_attack_bonus_of_armor` stores the value's per cent of the stat for the next attack, paid with
+#: Titanfall's store, the larger of it and what is held (Shield Slam). `next_attack_bonus_of_max_health`, Mountain's
+#: Wrath's (R5), was removed with that bonus by the owner's Bulwark tree edit of 2026-12-21. `smite_nearby_of_max_health` is in `NEARBY_ACTIONS`. Each value is a per cent above 0 and up to
 #: `MAX_SIZED_BY_A_STAT_PERCENT`. `UCataclysmAbilitySystemComponent` holds the same names.
 STRIKE_TARGET_OF_MAX_HEALTH_ACTION = "strike_target_of_max_health"
 #: AND TWO MORE ON THE EVENT'S OTHER CHARACTER, the same slice: `strike_target_of_target_missing_health`, direct damage of
@@ -10058,7 +10058,7 @@ MOST_ECHO_DELAY_SECONDS = 5.0
 EXECUTE_NEARBY_BELOW_ACTION = "execute_nearby_below"
 KNOCK_BACK_TARGET_ACTION = "knock_back_target"
 MAX_KNOCK_BACK_METRES = 10.0
-NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_max_health", "next_attack_bonus_of_armor",
+NEXT_ATTACK_BONUS_ACTIONS = ("next_attack_bonus_of_armor",
                              # AND UNBREAKABLE WILL'S, on `block` only, the blocked damage added to what is held.
                              "next_attack_bonus_of_blocked_damage")
 MAX_SIZED_BY_A_STAT_PERCENT = 100.0
@@ -10107,7 +10107,7 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == SLOW_FOR_SECONDS_ACTION
             or action == ROLL_SKILL_AILMENTS_ACTION
             or action == STRIKE_TARGET_ACTION
-            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2): Mountain's Wrath's "Once every 10 seconds".
+            # AND THE WAR TREES' ACTIONS SIZED BY A STAT (engine slice E2).
             or action == STRIKE_TARGET_OF_MAX_HEALTH_ACTION or action in NEXT_ATTACK_BONUS_ACTIONS
             or action == STRIKE_TARGET_OF_TARGET_MISSING_HEALTH_ACTION or action == KNOCK_BACK_TARGET_ACTION
             or action == NEXT_RETALIATION_MORE_ACTION

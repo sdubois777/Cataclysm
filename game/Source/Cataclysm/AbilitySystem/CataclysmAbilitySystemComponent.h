@@ -2284,8 +2284,6 @@ public:
 	float DamageTakenRecently() const;
 	/** `strike_target_of_max_health`. The same slice. */
 	static const TCHAR* StrikeTargetOfMaximumHealthAction;
-	/** `next_attack_bonus_of_max_health`. The same slice. */
-	static const TCHAR* NextAttackBonusOfMaximumHealthAction;
 	/** `next_attack_bonus_of_armor`. The same slice. */
 	static const TCHAR* NextAttackBonusOfArmourAction;
 	/** `cooldown_reduce_all_percent`. The War trees' engine slice E2 (2026-11-27). */

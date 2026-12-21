@@ -6350,10 +6350,11 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bStrikeTargetOfMaximumHealth = false;
 
 	/**
-	 * What a next-attack bonus is sized by: nought for none, 1 the wearer's maximum health, 2 its armour. The War trees'
-	 * engine slice E2 (2026-11-27): Mountain's Wrath's "your next attack deals bonus damage equal to 5% of your Maximum HP"
-	 * and Shield Slam's "equal to 5% of your Armor". `Percent` of the stat is stored for the next attack
-	 * (`UCataclysmAbilitySystemComponent::NextAttackBonusStore`), the larger of it and what was stored.
+	 * What a next-attack bonus is sized by: nought for none, 2 the wearer's armour. The War trees' engine slice E2
+	 * (2026-11-27): Shield Slam's "equal to 5% of your Armor". `Percent` of the stat is stored for the next attack
+	 * (`UCataclysmAbilitySystemComponent::NextAttackBonusStore`), the larger of it and what was stored. 1, the wearer's
+	 * maximum health, was Mountain's Wrath's until the owner's Bulwark tree edit of 2026-12-21 removed it; the other
+	 * numbers kept their meaning.
 	 */
 	int32 NextAttackBonusOf = 0;
 	// AND 3, THE BLOCKED DAMAGE THE `block` EVENT CARRIES, ADDED TO WHAT IS HELD rather than the larger kept: Unbreakable

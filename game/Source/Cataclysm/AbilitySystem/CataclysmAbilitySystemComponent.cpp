@@ -7795,8 +7795,6 @@ float UCataclysmAbilitySystemComponent::DamageTakenRecently() const
 }
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetOfMaximumHealthAction =
 	TEXT("strike_target_of_max_health");
-const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction =
-	TEXT("next_attack_bonus_of_max_health");
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction =
 	TEXT("next_attack_bonus_of_armor");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceAllPercentAction =
@@ -9015,14 +9013,14 @@ void UCataclysmAbilitySystemComponent::StepTimedGrants()
 				// slice E3, 2026-11-27).
 				ActOnNearby(Action, 0.0f);
 			}
-			// AND A NEXT-ATTACK BONUS ON ONE: Mountain's Wrath's "Once every 10 seconds, your next attack deals bonus
-			// damage equal to 5% of your Maximum HP" (the same slice). The larger of it and what is held.
-			else if (Action.NextAttackBonusOf > 0)
+			// AND A NEXT-ATTACK BONUS OF ARMOUR ON ONE (the same slice), the larger of it and what is held. Mountain's
+			// Wrath's share of maximum health was the row that used this until the owner's Bulwark tree edit of
+			// 2026-12-21, which removed that bonus; no row uses it now, and it is the event path's rule on a clock.
+			else if (Action.NextAttackBonusOf == 2)
 			{
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			// AND A ROW WITH A CHANCE PAYS ON ITS ROLL (the Death trees' slice C6b3).
@@ -11431,7 +11429,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A NEXT-ATTACK BONUS OF A SHARE OF MAXIMUM HEALTH OR ARMOUR, the larger of it and what is held. The same slice.
+		// A NEXT-ATTACK BONUS OF A SHARE OF ARMOUR, the larger of it and what is held. The same slice. (A share of maximum
+		// health was the other until the owner's Bulwark tree edit of 2026-12-21 removed Mountain's Wrath's.)
 		if (Action.NextAttackBonusOf > 0)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
@@ -11445,9 +11444,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					continue;
 				}
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			continue;

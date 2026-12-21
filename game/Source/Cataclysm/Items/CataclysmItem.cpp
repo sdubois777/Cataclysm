@@ -1895,11 +1895,6 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 						Action.bRemoveOwnStacks = true;
 						Action.OwnStacksRemovedOf = UCataclysmAbilitySystemComponent::NodeOfRowName(Effect->Enchantment);
 					}
-					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction,
-											  ESearchCase::IgnoreCase))
-					{
-						Action.NextAttackBonusOf = 1;
-					}
 					if (Effect->Action.Equals(UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction,
 											  ESearchCase::IgnoreCase))
 					{

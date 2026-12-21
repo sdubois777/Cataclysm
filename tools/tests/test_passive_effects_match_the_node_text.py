@@ -906,7 +906,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND ITS SECTION A: Blood Tithe's 50% Maximum HP becomes 20% from the first point and 5% a point, and Chain
 #: Reaction gains 3% trap damage a point, two more; Shared Leech and Overkill keep their counts.
 #: Together: 1194, less 45, plus 2.
-AUTHORED_ROWS = 1151
+#: 1153 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Battle Scars gains its slower decay out of combat and Shield
+#: Oath's one row becomes two (block chance doubled, half removed by each block); every other node rewritten keeps its
+#: count.
+AUTHORED_ROWS = 1153
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -2016,7 +2019,9 @@ CONDITION_WORDS = {
     #   Subjugator, Long Servitude      "enemies carrying your curse", a condition
     #     (Ritualist)                   the rework added to the game
     # AND COUNTER STANCE'S "for 3 seconds after taking a hit" (the War trees' engine slice E2, 2026-11-27).
-    "seconds_after_hit_taken": (("after you are hit", "after taking a hit"), "{value:g} second"),
+    # AND "IF YOU HAVE BEEN HIT IN THE LAST 4 SECONDS": Blood and Sweat, the owner's Bulwark tree edit of 2026-12-21.
+    "seconds_after_hit_taken": (("after you are hit", "after taking a hit", "been hit in the last"),
+                                "{value:g} second"),
     # COUNTER STANCE'S "If you take two hits within 1 second", the War trees' engine slice E2 (2026-11-27).
     "two_hits_taken_within_seconds": ("take two hits within", "{value:g} second"),
     # AND ENGINE SLICE E2'S OTHER TWO (2026-11-27): Death Strike's and Feeding Frenzy's "Dual wield only" outside
@@ -3849,10 +3854,19 @@ VALUE_IN_WORDS = {
         ("double damage", 100.0),
 
     # THE BULWARK'S SECOND OATH, slice D, 2026-11-24: Iron Aegis' "Your Block
-    # Chance is doubled ..." and Titan's Blood's "Your HP regeneration is
-    # doubled", each a More of 100 stated as "doubled".
+    # Chance is doubled ...", a More of 100 stated as "doubled". Titan's Blood's
+    # "Your HP regeneration is doubled" was the other until the owner's Bulwark
+    # tree edit of 2026-12-21 gave it maximum health in steps, stated in digits.
     ("Bulwark_capstone_50", "block_chance"): ("is doubled", 100.0),
-    ("Bulwark_capstone_50", "health_regen"): ("is doubled", 100.0),
+    # THE BULWARK'S FIRST OATH'S SHIELD OATH, the same edit: "Your Block Chance is
+    # doubled. Each block removes half as much of the hit as it otherwise would",
+    # a More of 100 and a More of -50 on what a block removes.
+    ("Bulwark_capstone_25", "block_chance"): ("is doubled", 100.0),
+    ("Bulwark_capstone_25", "block_damage_reduction"): ("removes half as much", -50.0),
+    # BATTLE SCARS, the same edit: "out of combat, your Fervour decays at 2.5 per second rather than 5" is the
+    # Fervour node's 5 a second less 2.5, so the sentence states the result and the row the change.
+    ("Bulwark_basic_trunk_005", "fervour_decay_out_of_combat_per_second"): ("decays at 2.5 per second rather than 5",
+                                                                           -2.5),
     # VITAL STRIKES, the Berserker's First Oath, slice D, 2026-11-24: "all
     # incoming damage is reduced by your current life leech percentage" is 1
     # damage reduction for every 1% of leech, the 1 stated by "percentage".
@@ -4493,7 +4507,6 @@ ACTION_VALUE_FORMS = {
     "enemy_damage_reduction_removed": ("damage reduction by {value:g}%",),
     # AND SHATTER'S "reduce enemy armor by 5% per point" (`enemy_armor_removed`, placed on a critical strike).
     "enemy_armor_removed": ("armor by {value:g}%",),
-    "next_attack_bonus_of_max_health": ("{value:g}% of your Maximum HP",),
     "next_attack_bonus_of_armor": ("{value:g}% of your Armor",),
     "strike_target_of_max_health": ("{value:g}% of your Maximum HP",),
     "smite_nearby_of_max_health": ("{value:g}% of your Maximum HP",),
@@ -4503,7 +4516,9 @@ ACTION_VALUE_FORMS = {
     "nth_attack_more_damage": ("{value:g}% more damage",),
     "next_retaliation_more": ("{value:g}% more damage",),
     "execute_nearby_below": ("below {value:g}% HP",),
-    "smite_nearby_of_recent_damage_taken": ("{value:g}% of all damage you have taken",),
+    # AND "OF THE DAMAGE THAT HITS HAVE DEALT YOU": Wrathful Presence, the owner's Bulwark tree edit of 2026-12-21.
+    "smite_nearby_of_recent_damage_taken": ("{value:g}% of all damage you have taken",
+                                            "{value:g}% of the damage that hits have dealt you"),
     "smite_line_by_hit": ("{value:g}% per point of the hit's damage",),
     "next_attack_bonus_of_blocked_damage": ("+{value:g}% of blocked damage",),
     "fervour_of_frenzy_drain_seconds": ("{value:g} second of Frenzy's drain",),
@@ -4950,7 +4965,11 @@ TAKES_AWAY = ("reduce", "less", "fewer", "lower", "removed by")
 
 #: A node that takes something away in other words, by node. Weaving (R12, 2026-11-27): "each stack you gain costs 3
 #: Fervour", a class_resource row of -3.
-TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour"}
+TAKES_AWAY_IN_OTHER_WORDS = {"Berserker_dw_003": "costs 3 fervour",
+                             # SHIELD OATH, the owner's Bulwark tree edit of 2026-12-21: a block "removes half as much".
+                             "Bulwark_capstone_25": "removes half as much",
+                             # BATTLE SCARS, the same edit: Fervour "decays at 2.5 per second rather than 5".
+                             "Bulwark_basic_trunk_005": "rather than 5"}
 
 
 def test_a_negative_value_is_on_a_node_that_says_it_takes_something_away(

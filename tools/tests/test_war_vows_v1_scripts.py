@@ -25,15 +25,20 @@ import apply_war_vow_sentences_2026_11_25 as sentences  # noqa: E402
 import reapply_war_vows_v1_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
 
 WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
-#: THE TREE FILES AS THIS SCRIPT LEFT THEM: Berserker's and Bulwark's from `docs/`, and the Saboteur's with the
-#: Saboteur rework of 2026-12-02 taken out, which rewrote Scrap Mines' sentence after this script wrote it.
+#: THE TREE FILES AS THIS SCRIPT LEFT THEM: Berserker's from `docs/`, the Bulwark's with the owner's Bulwark tree edit
+#: of 2026-12-21 taken out, which rewrote Shield Oath's, Flesh Oath's and Bloodied but Unbroken's sentences after this
+#: script wrote them (`without_the_bulwark_tree_edit.py` says why), and the Saboteur's with the Saboteur rework of
+#: 2026-12-02 taken out, which rewrote Scrap Mines' sentence after this script wrote it.
 #: `without_the_saboteur_rework.py` says why.
 DOCS = pathlib.Path(tempfile.mkdtemp(prefix="war_vows_v1_trees_"))
-for _tree in ("Berserker", "Bulwark"):
-    shutil.copy(REPO_ROOT / "docs" / f"{_tree}_Class_Tree_Final.json", DOCS / f"{_tree}_Class_Tree_Final.json")
+shutil.copy(REPO_ROOT / "docs" / "Berserker_Class_Tree_Final.json", DOCS / "Berserker_Class_Tree_Final.json")
+shutil.copy(without_the_every_point_pays_batch.every_tree() / "Bulwark_Class_Tree_Final.json",
+            DOCS / "Bulwark_Class_Tree_Final.json")
 shutil.copy(without_the_saboteur_rework.docs() / "Saboteur_Class_Tree_Final.json",
             DOCS / "Saboteur_Class_Tree_Final.json")
 #: 9 until the second slice, V2a, took over Unstoppable's two rows and Ragnarok's drain row the same day
@@ -170,7 +175,9 @@ def test_the_generated_csv_holds_the_rows():
         for row in wanted:
             key = (node, row.stat or "", row.kind, float(row.value), float(row.option or 0), row.action or "",
                    row.action_event or "", row.fraction_of or "", float(row.every_seconds or 0))
-            assert written.count(key) == 1, key
+            # A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED IS GONE, held rather than skipped.
+            gone = without_the_bulwark_tree_edit.replaced(node, int(row.option or 0), row)
+            assert written.count(key) == (0 if gone else 1), key
 
 
 def _workbook_without_ours(tmp_path, drop_columns: bool) -> pathlib.Path:

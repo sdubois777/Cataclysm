@@ -24,6 +24,7 @@ import apply_war_trees_sentences_2026_11_27 as sentences  # noqa: E402
 import reapply_war_trees_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import without_the_bulwark_tree_edit  # noqa: E402
 import without_the_every_point_pays_batch  # noqa: E402
 import without_the_saboteur_rework  # noqa: E402
 
@@ -94,6 +95,9 @@ def test_every_node_had_no_row_before_this_script():
         # A NODE THE "EVERY POINT PAYS" BATCH (2026-12-20) REWROTE holds the batch's rows instead.
         if node in without_the_every_point_pays_batch.REPLACED:
             (wanted,) = [each.rows for each in without_the_every_point_pays_batch.batch.NODES if each.key == node]
+        # AND A NODE THE OWNER'S BULWARK TREE EDIT (2026-12-21) REWROTE holds the edit's rows.
+        if node in without_the_bulwark_tree_edit.REPLACED_NODES:
+            wanted = without_the_bulwark_tree_edit.rows_now(node)
         assert sum(1 for row in effects if row["Node"] == node) == len(wanted), node
 
 
@@ -124,6 +128,8 @@ def test_the_generated_csv_holds_every_row_once():
         # AND A ROW THE "EVERY POINT PAYS" BATCH (2026-12-20) REPLACED.
         if node in without_the_every_point_pays_batch.REPLACED:
             replaced = replaced or not without_the_every_point_pays_batch.batch_still_writes(node, row)
+        # AND A ROW THE OWNER'S BULWARK TREE EDIT (2026-12-21) REPLACED.
+        replaced = replaced or without_the_bulwark_tree_edit.replaced(node, 0, row)
         assert written.count(wanted) == (0 if replaced else 1), wanted
 
 
@@ -189,7 +195,9 @@ def test_the_generated_node_table_holds_the_ruled_sentences():
         described = {row["Name"]: row["Description"] for row in csv.DictReader(handle)}
     for each in sentences.SENTENCES:
         # THE REWORK'S OWN SENTENCE where it rewrote this one: Reinforced Housing's, slice (b).
-        assert described[f"{each.tree}_{each.node}"] == without_the_saboteur_rework.sentence_now(each.after), each.ruling
+        # AND THE OWNER'S BULWARK TREE EDIT'S (2026-12-21) where it rewrote one.
+        now = without_the_bulwark_tree_edit.sentence_now(without_the_saboteur_rework.sentence_now(each.after))
+        assert described[f"{each.tree}_{each.node}"] == now, each.ruling
 
 
 def _tree_files_before(tmp_path) -> pathlib.Path:

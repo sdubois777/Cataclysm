@@ -65,11 +65,10 @@ EXPRESSED_ANOTHER_WAY = {
     ("Berserker_dw_007", "0", "dual_wielding"):
         "Dancing Blades' 'Dual wield only' is carried by its rows' 'in_frenzy', for the reason Relentless gives "
         "(engine slice E1 of the War trees, 2026-11-27)",
-    ("Bulwark_basic_trunk_005", "0", "in_combat_for_seconds"):
-        "Battle Scars' 'At 8 points: Fervour no longer decays while you are in combat' has no row because it is already "
-        "true: the Bulwark's Fervour decays only out of combat (Bulwark_basic_trunk_000's "
-        "fervour_decay_out_of_combat_per_second), so there is no decay in combat to remove (the War trees' data rows, "
-        "2026-11-27)",
+    ("Bulwark_basic_trunk_005", "0", "out_of_combat"):
+        "Battle Scars' 'At 8 points: out of combat, your Fervour decays at 2.5 per second rather than 5' is carried by "
+        "its stat, fervour_decay_out_of_combat_per_second, which is the decay out of combat and nothing else (the "
+        "owner's Bulwark tree edit, 2026-12-21)",
     ("Shadow_capstone_50", "2", "target_rarity_at_least"):
         "Shadow Clone's 'Every third kill of an Elite or stronger' is the rung the kill counter asks of the slain "
         "creature (rarity rung 1 and up, UCataclysmShadowImages::NoteKillForShadowClone); its two rows are the count "
