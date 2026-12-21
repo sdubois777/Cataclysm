@@ -29393,9 +29393,9 @@ bool FCataclysmRandomBuffFeastingTest::RunTest(const FString&)
 	TestEqual(TEXT("the buff wears one row, built as an own-stack grant under its own name. If not, the row written in "
 		"code was left out"), ActionsOfTheBuff(System, Buff), 1);
 	TestEqual(TEXT("control: held, with no blow taken, no attack speed is added"), Increases(), Before, 0.0001f);
-	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bNotAHit=*/false);
 	TestEqual(TEXT("control: held, an evaded blow adds no attack speed"), Increases(), Before, 0.0001f);
-	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/true);
+	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/true);
 	TestEqual(TEXT("control: held, a damage-over-time tick taken adds no attack speed, as ruled"), Increases(), Before,
 		0.0001f);
 
@@ -29877,10 +29877,10 @@ bool FCataclysmRandomBuffChaoticBarrierTest::RunTest(const FString&)
 	// FROM HERE THE DRAW IS PINNED TO CHAOTIC BARRIER'S OWN PLACE. An evaded blow and a tick draw nothing.
 	CataclysmShardOfAnarchyRowsTest::FWholePin Pin(TEXT("Cataclysm.RandomBuffPick"), OwnPlace);
 	World->TimeSeconds = DrawnAt + 1.0;
-	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bDamageOverTime=*/false);
+	System->NoteHitTaken(/*bLanded=*/false, Attacker.Actor, /*bNotAHit=*/false);
 	TestTrue(TEXT("control: held, an evaded blow draws nothing: Chaotic Barrier is still held"),
 		System->HeldRandomBuff() == Barrier);
-	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bDamageOverTime=*/true);
+	System->NoteHitTaken(/*bLanded=*/true, Attacker.Actor, /*bNotAHit=*/true);
 	TestTrue(TEXT("control: held, a damage-over-time tick taken draws nothing, as ruled"),
 		System->HeldRandomBuff() == Barrier);
 
@@ -32939,6 +32939,38 @@ bool FCataclysmPartingShotTargetsRowTest::RunTest(const FString&)
 	TestEqual(TEXT("CONTROL: the other movement skill's count is as it states"),
 			  UCataclysmShapeParamRows::ParamsFor(Control->Params, Control->Shape, Control->Tags, Worn.ASC()).MaxTargets,
 			  Control->Params.MaxTargets);
+	return true;
+}
+
+// A TICK RAISES NO `hit_taken`. The owner, 2026-12-21: "yes, ignore dot", for the event and for
+// `seconds_after_hit_taken`. "Every hit you take deals an additional 5-10% of your maximum health" acted on a tick until
+// then. The blow is said by hand, as the attribute set says one to `NoteHitTaken`; the attribute set's own call, with a
+// real tick, is `Cataclysm.AnswersHitsOnly.ATickOpensNoHitTakenWindowAndAHitDoes`.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmAnswersHitsOnlyEveryHitTakenRowTest,
+	"Cataclysm.AnswersHitsOnly.TheEveryHitTakenRowTakesNothingForATickAndTenPercentForAHit",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmAnswersHitsOnlyEveryHitTakenRowTest::RunTest(const FString&)
+{
+	using namespace CataclysmSmallHalvesTest;
+	FWorn Worn(TEXT("Negative_Every_hit_you_take_deals_an_additional_5_10_of"), false);
+	if (!TestNotNull(TEXT("a wearer in a world"), Worn.ASC()))
+	{
+		return false;
+	}
+	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
+	Worn.ASC()->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+	Worn.ASC()->SetNumericAttributeBase(Health, 1000.0f);
+
+	Worn.ASC()->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/true);
+	TestEqual(TEXT("a landed tick takes nothing"), Worn.ASC()->GetNumericAttribute(Health), 1000.0f, 0.01f);
+	TestEqual(TEXT("and opens no hit-taken window"), Worn.ASC()->SecondsSinceHitTaken(), -1.0f, 0.001f);
+
+	// THE CONTROL: a landed hit still takes 10% of the maximum.
+	Worn.ASC()->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
+	TestEqual(TEXT("control: a landed hit takes 10% of the maximum"), Worn.ASC()->GetNumericAttribute(Health), 900.0f,
+		0.01f);
+	TestEqual(TEXT("control: and opens the hit-taken window"), Worn.ASC()->SecondsSinceHitTaken(), 0.0f, 0.001f);
 	return true;
 }
 

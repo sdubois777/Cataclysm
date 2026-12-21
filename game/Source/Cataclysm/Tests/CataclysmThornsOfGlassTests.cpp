@@ -1247,4 +1247,59 @@ CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyBlockTest,
 	return true;
 }
 
+/**
+ * AN AURA'S PULSE OPENS NO HIT-TAKEN WINDOW AND RAISES NO `hit_taken`. The owner, 2026-12-21: "yes, ignore dot", with an
+ * aura's pulse read as a tick is. No creature holds an aura skill, so a pulse lands only on a creature, which wears no
+ * rows; this reads the window itself, which the event is raised beside, through the attribute set's own call to
+ * `NoteHitTaken`. A REAL CONFLAGRATION PULSE, as `ThornsOfGlassDoesNotStrikeBackAnAurasPulse` sends one. THE CONTROL: a
+ * hit opens the window.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmAnswersHitsOnlyPulseHitTakenTest,
+	"Cataclysm.AnswersHitsOnly.AnAurasPulseOpensNoHitTakenWindowAndAHitDoes")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Struck = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), false);
+	UCataclysmAuraSkill* Aura = Player ? ThornsConflagration(Player) : nullptr;
+	const UCataclysmAbilitySystemComponent* System =
+		Struck ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Struck)) : nullptr;
+	if (!TestNotNull(TEXT("set-up: a player"), Player) || !TestNotNull(TEXT("set-up: a creature"), Struck)
+		|| !TestNotNull(TEXT("set-up: this project's ability system on the creature"), System)
+		|| !TestNotNull(TEXT("set-up: Conflagration granted and switched on. If null, DT_WeaponSkills may be old"), Aura))
+	{
+		return false;
+	}
+	if (!TestEqual(TEXT("set-up: no window open before any blow"), System->SecondsSinceHitTaken(), -1.0f, 0.001f))
+	{
+		return false;
+	}
+
+	const float HealthBeforePulse = ThornsHealthOf(Struck);
+	Aura->Pulse();
+	if (!TestTrue(TEXT("set-up: the pulse took health"), ThornsHealthOf(Struck) < HealthBeforePulse))
+	{
+		return false;
+	}
+	TestEqual(TEXT("an aura's pulse opens no hit-taken window"), System->SecondsSinceHitTaken(), -1.0f, 0.001f);
+
+	// THE CONTROL: A HIT OPENS IT.
+	const float HealthBeforeHit = ThornsHealthOf(Struck);
+	ThornsPlayerHits(Player, Struck);
+	if (!TestTrue(TEXT("set-up: the hit took health"), ThornsHealthOf(Struck) < HealthBeforeHit))
+	{
+		return false;
+	}
+	TestEqual(TEXT("control: a hit opens the hit-taken window"), System->SecondsSinceHitTaken(), 0.0f, 0.001f);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

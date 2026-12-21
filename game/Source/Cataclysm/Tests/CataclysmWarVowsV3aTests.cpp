@@ -237,17 +237,17 @@ CATACLYSM_WAR_VOWS_V3A_TEST(FCataclysmWarVowsV3aThornwallTest,
 	Thorns.bPlacedRaisesRetaliationTaken = true;
 	Wearer.System->SetPoolActions({Thorns});
 
-	Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bDamageOverTime=*/true);
+	Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bNotAHit=*/true);
 	TestEqual(TEXT("control: a tick places no stack"), WarVowsV3aRetaliationTakenBy(Striker), 0.0f, 0.001f);
-	Wearer.System->NoteHitTaken(/*bLanded=*/false, Striker, /*bDamageOverTime=*/false);
+	Wearer.System->NoteHitTaken(/*bLanded=*/false, Striker, /*bNotAHit=*/false);
 	TestEqual(TEXT("control: an evaded blow places none"), WarVowsV3aRetaliationTakenBy(Striker), 0.0f, 0.001f);
 
-	Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bDamageOverTime=*/false);
+	Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bNotAHit=*/false);
 	TestEqual(TEXT("one landed hit places one stack, 5%"), WarVowsV3aRetaliationTakenBy(Striker), 5.0f, 0.001f);
 	for (int32 Hit = 0; Hit < 11; ++Hit)
 	{
 		World->TimeSeconds += 0.1f;
-		Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bDamageOverTime=*/false);
+		Wearer.System->NoteHitTaken(/*bLanded=*/true, Striker, /*bNotAHit=*/false);
 	}
 	TestEqual(TEXT("twelve landed hits place the cap of ten, 50%"), WarVowsV3aRetaliationTakenBy(Striker), 50.0f,
 			  0.001f);

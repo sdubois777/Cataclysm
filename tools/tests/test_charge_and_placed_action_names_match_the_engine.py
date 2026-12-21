@@ -513,10 +513,11 @@ def test_the_generator_accepts_exactly_the_damage_immunity_name_the_engine_has()
 
 
 def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has() -> None:
-    """Ruled 2026-10-12. And the three lines of code the action needs are in the
-    engine as code and not only named in a comment: the item sets the flag from
-    the name, the row loop asks the flag and whether the blow was a tick, and
-    `NoteHitTaken` says whether it was for the length of its call."""
+    """Ruled 2026-10-12. And the code the action needs is in the engine as
+    code and not only named in a comment: the item sets the flag from the name,
+    the row loop asks the flag and whether the blow landed, and `NoteHitTaken`
+    returns before raising `hit_taken` for a blow that is not a hit -- a tick
+    or an aura's pulse, since 2026-12-21 -- which is how a tick moves nobody."""
     assert gen.TELEPORT_RANDOMLY_ACTION == engine_names()["TeleportRandomlyAction"]
     assert gen.TELEPORT_RANDOMLY_ACTION not in gen.POOL_ACTIONS
     source = SOURCE.read_text(encoding="utf-8")
@@ -524,9 +525,11 @@ def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has
                      if not line.lstrip().startswith(("//", "*", "/*")))
     assert re.search(
         r"if \(Action\.bTeleportRandomly\)\s*\{\s*"
-        r"if \(bLanded && !bHitBeingAnnouncedIsATick && ", code)
-    assert ("TGuardValue<bool> SaysWhetherATick(bHitBeingAnnouncedIsATick, bDamageOverTime);"
-            in code)
+        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\)", code)
+    note = code[code.index("void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor*"):]
+    assert re.search(r"if \(bNotAHit\)\s*\{\s*return;\s*\}", note)
+    assert (note.index("if (bNotAHit)")
+            < note.index('ActOnEvent(FName(TEXT("hit_taken"))'))
     item = (SOURCE.parents[1] / "Items" / "CataclysmItem.cpp").read_text(encoding="utf-8")
     assert re.search(
         r"Action\.bTeleportRandomly = Effect->Action\.Equals\(\s*"

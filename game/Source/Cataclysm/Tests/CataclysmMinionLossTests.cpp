@@ -327,11 +327,11 @@ bool FCataclysmMinionLossAvengingDeadTest::RunTest(const FString&)
 	PerStack.StackKey = Key;
 	Summoner.Lines({{TEXT("minion_attack_speed"), PerStack}});
 
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 4.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 4.0f);
 	const int32 AfterFour = Summoner.AbilitySystem->OwnStacksHeld(Key);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/true, 6.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/true, 6.0f);
 	const int32 AfterTick = Summoner.AbilitySystem->OwnStacksHeld(Key);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 6.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 6.0f);
 	const int32 AfterSix = Summoner.AbilitySystem->OwnStacksHeld(Key);
 	const float Increases =
 		Summoner.AbilitySystem->IncreasesForStat(FName(TEXT("minion_attack_speed")), FGameplayTagContainer());
@@ -378,10 +378,10 @@ bool FCataclysmMinionLossHitTakenRowTest::RunTest(const FString&)
 	Drawback.TriggerKey = FName(TEXT("Negative_drawback:hit_taken"));
 	Summoner.AbilitySystem->SetPoolActions({Drawback});
 
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 1.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 1.0f);
 	const float AfterSmall = Summoner.Health();
 	Summoner.SetHealthShare(1.0f);
-	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bDamageOverTime=*/false, 50.0f);
+	Summoner.AbilitySystem->NoteHitTaken(/*bLanded=*/true, nullptr, /*bNotAHit=*/false, 50.0f);
 	const float AfterLarge = Summoner.Health();
 
 	AddInfo(FString::Printf(TEXT("HIT TAKEN DRAWBACK: %.1f after a 1%% hit, %.1f after a 50%% hit"), AfterSmall,
