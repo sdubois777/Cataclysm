@@ -11,6 +11,7 @@
 #include "Empire/CataclysmEmpireRun.h"
 #include "Engine/World.h"
 #include "Player/CataclysmGameInstance.h"
+#include "ProfilingDebugging/CsvProfiler.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSavePartition.h"
 #include "Save/CataclysmSaveRecords.h"
@@ -295,6 +296,9 @@ bool UCataclysmSaveWriter::WriteTheRunRecord(ECataclysmSaveTrigger Trigger)
 		return false;
 	}
 	LastRunWriteFrame = GFrameCounter;
+
+	// NAMED IN A CSV CAPTURE: the gather and the JSON run on the game thread, inside whatever raised the trigger.
+	CSV_SCOPED_TIMING_STAT_EXCLUSIVE(RunRecordWrite);
 
 	if (!LastRun)
 	{

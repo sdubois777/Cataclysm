@@ -33,14 +33,18 @@
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmEquipmentComponent.h"
 #include "Items/CataclysmItem.h"
+#include "LegacyScreenPercentageDriver.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
 #include "Misc/CoreDelegates.h"
 #include "Misc/DelayedAutoRegister.h"
+#include "Player/CataclysmGameUserSettings.h"
 #include "Player/CataclysmPlayerController.h"
 #include "Player/CataclysmPlayerState.h"
 #include "ProfilingDebugging/CsvProfiler.h"
 #include "Save/CataclysmSaveApply.h"
+#include "Save/CataclysmSaveWriter.h"
+#include "UnrealEngine.h"
 
 #include <atomic>
 #endif // !UE_BUILD_SHIPPING
@@ -155,6 +159,7 @@ namespace CataclysmFrameBenchmarkRun
 		int32 OtherDeaths = 0;
 		int32 Swings = 0;
 		int32 LastDrops = 0;
+		int32 SavesBefore = 0;
 		std::atomic<bool> bWritten{false};
 		bool bEnding = false;
 	};
@@ -351,6 +356,39 @@ namespace CataclysmFrameBenchmarkRun
 		Run.LastDrops = FMath::Min(Drops.Num(), MostDrops);
 	}
 
+	/** What the picture is drawn with, as `name=value`. tools/frame_benchmark.py refuses a run whose values are not the
+	 *  ones the owner plays with. */
+	void LogSettings()
+	{
+		const UGameViewportClient* Client = GEngine->GameViewport;
+		const FIntPoint Size = Client && Client->Viewport ? Client->Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+
+		// THE ENGINE'S OWN ANSWER to what a resolution quality of 0 draws at: it is not 0 and not 100 percent.
+		FStaticResolutionFractionHeuristic Drawn;
+		Drawn.Settings.PullRunTimeRenderingSettings(EViewStatusForScreenPercentage::Desktop);
+		Drawn.TotalDisplayedPixelCount = FMath::Max(Size.X * Size.Y, 1);
+		Drawn.DPIScale = Client ? Client->GetDPIScale() : 1.0f;
+
+		const UGameUserSettings* Settings = GEngine->GetGameUserSettings();
+		const UCataclysmGameUserSettings* Ours = UCataclysmGameUserSettings::Get();
+		FString Line = FString::Printf(
+			TEXT("viewport=%dx%d window_mode=%d render_percent=%.1f dynamic_resolution=%d interface_size=%d"), Size.X, Size.Y,
+			static_cast<int32>(GSystemResolution.WindowMode), 100.0f * Drawn.ResolveResolutionFraction(),
+			Settings && Settings->IsDynamicResolutionEnabled() ? 1 : 0, Ours ? Ours->GetInterfaceSizePercent() : 0);
+		static const TCHAR* Variables[] = {
+			TEXT("sg.ResolutionQuality"), TEXT("sg.ViewDistanceQuality"), TEXT("sg.AntiAliasingQuality"),
+			TEXT("sg.ShadowQuality"), TEXT("sg.GlobalIlluminationQuality"), TEXT("sg.ReflectionQuality"),
+			TEXT("sg.PostProcessQuality"), TEXT("sg.TextureQuality"), TEXT("sg.EffectsQuality"),
+			TEXT("sg.FoliageQuality"), TEXT("sg.ShadingQuality"), TEXT("sg.LandscapeQuality"), TEXT("r.VSync"),
+			TEXT("t.MaxFPS"),
+		};
+		for (const TCHAR* Variable : Variables)
+		{
+			Line += FString::Printf(TEXT(" %s=%s"), Variable, *Read(Variable));
+		}
+		UE_LOG(LogCataclysm, Display, TEXT("FRAME BENCHMARK SETTINGS: %s"), *Line);
+	}
+
 	/** Builds the scene on a floor that is ready. False, having ended the run, when any part of it cannot be made. */
 	bool Begin(FRun& Run, UWorld& World, ACataclysmDungeonGameMode& Mode, ACataclysmPlayerCharacter& Player)
 	{
@@ -427,11 +465,16 @@ namespace CataclysmFrameBenchmarkRun
 		PutDropsDown(Run);
 		KeepTheDrops(Run);
 
-		FIntPoint Size = FIntPoint::ZeroValue;
-		if (GEngine->GameViewport && GEngine->GameViewport->Viewport)
+		// THE FLOOR IS SAVED AS IT IS IN PLAY, on every fight begun, every death and the clock. That happens on the game
+		// thread, so a scene that wrote nothing would leave out something the player pays for.
+		const UCataclysmSaveWriter* Writer = UCataclysmSaveWriter::In(&World);
+		if (!Writer || !Writer->IsWriting())
 		{
-			Size = GEngine->GameViewport->Viewport->GetSizeXY();
+			End(ExitSceneBroke, TEXT("the game is not saving this run, so the cost of a save would be missing"));
+			return false;
 		}
+		Run.SavesBefore = Writer->WritesStarted();
+
 		TArray<FString> Modifiers;
 		for (const FName& Key : Mode.FloorBrief.Modifiers)
 		{
@@ -442,15 +485,7 @@ namespace CataclysmFrameBenchmarkRun
 					"%d minions, %d drops, level %d, %d of 17 pieces worn, %d passive points spent, dungeon modifiers [%s]"),
 			   Seed, Spot.X, Spot.Y, Mode.FloorEnemies.Num(), Run.Pack.Num(), FromTheFloor, Run.Minions.Num(),
 			   Run.LastDrops, State->GetCharacterLevel(), Worn, Points, *FString::Join(Modifiers, TEXT(", ")));
-		UE_LOG(LogCataclysm, Display,
-			   TEXT("FRAME BENCHMARK SETTINGS: viewport %dx%d, screen percentage %s, view distance %s, shadows %s, global "
-					"illumination %s, reflections %s, anti-aliasing %s, effects %s, textures %s, post %s, shading %s, "
-					"vsync %s, frame cap %s"),
-			   Size.X, Size.Y, *Read(TEXT("r.ScreenPercentage")), *Read(TEXT("sg.ViewDistanceQuality")),
-			   *Read(TEXT("sg.ShadowQuality")), *Read(TEXT("sg.GlobalIlluminationQuality")),
-			   *Read(TEXT("sg.ReflectionQuality")), *Read(TEXT("sg.AntiAliasingQuality")),
-			   *Read(TEXT("sg.EffectsQuality")), *Read(TEXT("sg.TextureQuality")), *Read(TEXT("sg.PostProcessQuality")),
-			   *Read(TEXT("sg.ShadingQuality")), *Read(TEXT("r.VSync")), *Read(TEXT("t.MaxFPS")));
+		LogSettings();
 		if (Run.Pack.Num() < PackSize || Run.Minions.Num() < MinionCount)
 		{
 			End(ExitSceneBroke, TEXT("the pack or the minions could not all be made"));
@@ -571,10 +606,11 @@ namespace CataclysmFrameBenchmarkRun
 		ACataclysmDungeonGameMode* Mode = World ? World->GetAuthGameMode<ACataclysmDungeonGameMode>() : nullptr;
 		if (Run.bWritten)
 		{
+			const UCataclysmSaveWriter* Writer = UCataclysmSaveWriter::In(World);
 			End(0, FString::Printf(TEXT("%d frames, %d scheduled deaths, %d other deaths, %d creatures made, %d minions "
-										"made, %d basic attacks"),
+										"made, %d basic attacks, %d saves"),
 								   Run.Frame, Run.ScheduledDeaths, Run.OtherDeaths, Run.Spawned, Run.MinionsSpawned,
-								   Run.Swings));
+								   Run.Swings, Writer ? Writer->WritesStarted() - Run.SavesBefore : 0));
 			return false;
 		}
 		if (!Mode || !Run.Player.IsValid() || UCataclysmSkillEffects::IsDead(Run.Player.Get())
@@ -613,11 +649,23 @@ namespace CataclysmFrameBenchmarkRun
 			return;
 		}
 
+		// A FOLDER OF ITS OWN, because the scene saves its run as play does, and those files must not join the player's.
+		FString UserFolder;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("-UserDir="), UserFolder) || UserFolder.IsEmpty())
+		{
+			End(ExitBadScene, TEXT("it needs -UserDir= naming a folder of its own; tools/frame_benchmark.py passes it"));
+			return;
+		}
+
 		// QUALITY STATED HERE rather than taken from whatever settings file is there, and NOT SAVED: a run must
 		// not change what the next ordinary start of the game looks like.
 		if (UGameUserSettings* Settings = GEngine->GetGameUserSettings())
 		{
 			Settings->SetOverallScalabilityLevel(3);
+			// AND 0, WHICH IS WHAT AN ORDINARY START OF THE GAME HAS: the engine then picks the drawn size from the
+			// window's. The line above may set 100, which would draw more pixels than a player's game does.
+			Settings->SetResolutionScaleValueEx(0.0f);
+			Settings->SetDynamicResolutionEnabled(false);
 			Settings->SetVSyncEnabled(false);
 			Settings->SetFrameRateLimit(0.0f);
 			Settings->ApplyNonResolutionSettings();

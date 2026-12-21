@@ -100,7 +100,8 @@ def fake_game(tmp_path: pathlib.Path, log: str, code: int) -> tuple[list[str], p
     return [sys.executable, str(script)], folder
 
 
-GOOD = "LogCataclysm: FRAME BENCHMARK SETTINGS: viewport 2560x1080, x\nLogCataclysm: FRAME BENCHMARK DONE: 5400 frames"
+SETTINGS = " ".join(f"{name}={value}" for name, value in bench.OWNERS_SETTINGS.items()) + " render_percent=66.1"
+GOOD = f"LogCataclysm: FRAME BENCHMARK SETTINGS: {SETTINGS}\nLogCataclysm: FRAME BENCHMARK DONE: 5400 frames"
 
 
 @pytest.mark.parametrize(("log", "code", "wrong"), [
@@ -108,8 +109,12 @@ GOOD = "LogCataclysm: FRAME BENCHMARK SETTINGS: viewport 2560x1080, x\nLogCatacl
     (GOOD, 4, "exited with 4"),
     ("nothing", 0, "does not say the benchmark finished"),
     (GOOD.replace("2560x1080", "1280x720"), 0, "1280x720"),
+    (GOOD.replace("window_mode=1", "window_mode=2"), 0, "window_mode was 2 and not 1"),
+    (GOOD.replace("sg.ResolutionQuality=0", "sg.ResolutionQuality=100"), 0, "sg.ResolutionQuality was 100 and not 0"),
+    (GOOD.replace("sg.ResolutionQuality=0", "sg.ResolutionQuality=0.000000"), 0, None),
+    (GOOD.replace(" r.VSync=0", ""), 0, "r.VSync was not logged"),
 ])
-def test_a_run_is_good_only_when_its_exit_its_log_and_its_size_all_say_so(
+def test_a_run_is_good_only_when_its_exit_its_log_and_its_settings_all_say_so(
         tmp_path: pathlib.Path, log: str, code: int, wrong: str | None) -> None:
     command, folder = fake_game(tmp_path, log, code)
     said = bench.run_once(command, folder)
@@ -139,7 +144,9 @@ def test_the_tool_and_the_game_spell_the_switches_and_the_file_alike() -> None:
     """The two halves meet only on these words, and a run that misses one records nothing."""
     source = (REPO_ROOT / "game/Source/Cataclysm/Dungeon/CataclysmFrameBenchmark.cpp").read_text(encoding="utf-8")
     for word in ('TEXT("-CataclysmBenchmark=")', 'TEXT("-CataclysmBenchmarkOut=")', f'TEXT("{bench.CSV_NAME}")',
-                 'Scene != TEXT("fight")', "FRAME BENCHMARK SETTINGS: viewport %dx%d", "FRAME BENCHMARK DONE"):
+                 'Scene != TEXT("fight")', "FRAME BENCHMARK SETTINGS: %s", "FRAME BENCHMARK DONE", 'TEXT("-UserDir=")'):
         assert word in source
+    for name in bench.OWNERS_SETTINGS:
+        assert f'"{name}"' in source or f"{name}=%d" in source, f"the game does not log {name}"
     category, stat = bench.MEASURED.split("/")
     assert f"CSV_CUSTOM_STAT({category}, {stat}," in source

@@ -46,6 +46,16 @@ MAP = "/Game/Maps/L_Dungeon"
 #: The owner's main monitor. Stated rather than read, so every run draws the same number of pixels.
 WIDTH, HEIGHT = 2560, 1080
 
+#: What the owner plays with, read from the packaged game's settings file on 2026-12-21, and what a run must have drawn
+#: with. A resolution quality of 0 is the engine's "choose for me": the log's `render_percent` is what it chose.
+OWNERS_SETTINGS = {
+    "viewport": f"{WIDTH}x{HEIGHT}", "window_mode": "1", "dynamic_resolution": "0", "interface_size": "100",
+    "sg.ResolutionQuality": "0", "sg.ViewDistanceQuality": "3", "sg.AntiAliasingQuality": "3", "sg.ShadowQuality": "3",
+    "sg.GlobalIlluminationQuality": "3", "sg.ReflectionQuality": "3", "sg.PostProcessQuality": "3",
+    "sg.TextureQuality": "3", "sg.EffectsQuality": "3", "sg.FoliageQuality": "3", "sg.ShadingQuality": "3",
+    "sg.LandscapeQuality": "3", "r.VSync": "0", "t.MaxFPS": "0",
+}
+
 #: One frame at 60 a second.
 TARGET_MS = 1000.0 / 60.0
 
@@ -266,13 +276,23 @@ def command_for(exe: pathlib.Path, folder: pathlib.Path, settings: Sequence[str]
     return command
 
 
-def wrong_size(log: str) -> str | None:
-    """Why the picture was not the size asked for, or None when it was."""
-    found = re.search(r"FRAME BENCHMARK SETTINGS: viewport (\d+)x(\d+)", log)
+def same(one: str, other: str) -> bool:
+    """Alike as numbers when both are: a console variable prints 0 as "0", "0.0" or "0.000000"."""
+    try:
+        return float(one) == float(other)
+    except ValueError:
+        return one == other
+
+
+def wrong_settings(log: str) -> str | None:
+    """Which settings were not the owner's, or None when all of them were."""
+    found = re.search(r"FRAME BENCHMARK SETTINGS: (.*)", log)
     if not found:
         return "the log has no FRAME BENCHMARK SETTINGS line, so the scene was never built"
-    size = (int(found[1]), int(found[2]))
-    return None if size == (WIDTH, HEIGHT) else f"the game drew {size[0]}x{size[1]} and not {WIDTH}x{HEIGHT}"
+    drawn = dict(pair.split("=", 1) for pair in found[1].split() if "=" in pair)
+    differ = [f"{name} was {drawn.get(name, 'not logged')} and not {wanted}"
+              for name, wanted in OWNERS_SETTINGS.items() if not same(drawn.get(name, "not logged"), wanted)]
+    return "the picture was not drawn as the owner's is: " + "; ".join(differ) if differ else None
 
 
 def run_once(command: Sequence[str], folder: pathlib.Path, most_seconds: float = MOST_SECONDS_A_RUN) -> str | None:
@@ -293,7 +313,7 @@ def run_once(command: Sequence[str], folder: pathlib.Path, most_seconds: float =
         return f"the game exited with {code}"
     if "FRAME BENCHMARK DONE" not in log:
         return "the game exited with 0 and its log does not say the benchmark finished"
-    return wrong_size(log)
+    return wrong_settings(log)
 
 
 def run(args: argparse.Namespace) -> int:
