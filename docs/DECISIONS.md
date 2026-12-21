@@ -5,10 +5,9 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
 
 **SAID FIRST.**
-- **The design workbook is not written yet.** The rows are in `tools/reapply_every_point_pays_workbook.py` and in the
-  generated tables, which were made from a copy of the workbook with the batch applied. The workbook is written when it
-  is this batch's turn, after the Ritualist batch. Until then
-  `test_reapply_every_point_pays_workbook.py::test_the_committed_workbook_holds_the_batch` fails, as it should.
+- **The design workbook was written on 2026-12-21, after the Ritualist edit (#3479) merged**, by
+  `tools/reapply_every_point_pays_workbook.py` on the merged workbook. The Passive Effects sheet then held 1151 rows,
+  and the regenerated tables matched the ones made earlier from a copy.
 - **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
   steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
 - **SECTION C: FOUR CONDITIONS NO ROW NAMED ARE REMOVED**, with what only they used, by the owner's rule of 2026-12-20
