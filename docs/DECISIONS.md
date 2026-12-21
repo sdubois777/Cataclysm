@@ -2,6 +2,51 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — The Python suite runs in parts on several machines, cut by a standard library script rather than pytest-xdist, and no longer runs again after a merge into `development`
+
+**SAID FIRST.**
+- **The split has not run on GitHub's machines yet.** This entry is written before its first hosted run.
+- **`tools/run_test_suite.py run` has not been run whole on the desktop.** The coordinating session kept the machine for
+  other sessions. A fortieth of the suite and the three files that run alone were: 475 and 76 passed.
+- **The write check does not see child processes.** A test that starts another program which writes in the repository
+  is not caught by it. On 2026-12-21 three files wrote there in their own process, and those run alone.
+- **The repeated workbook work is grouped, not removed.** Two chains of about 45 workbook edits still take over a
+  minute each, once per run.
+
+**WHY.** The project owner asked on 2026-12-21 for continuous integration to be faster, because the process was
+tedious. A pull request has to be up to date with `development` to merge, so a check of about 30 minutes for each merge
+limits how much can land in a day.
+
+**WHAT WAS MEASURED, on `5ce232722`.**
+
+| Run | Result |
+|---|---|
+| Hosted, one process (run 50903433749) | 13097 passed, 39 skipped in 1497.14 s |
+| Desktop, seven processes at once, then three files alone | 13116 passed, 20 skipped in 10.5 minutes |
+| Hosted, three parts of four processes | not run yet |
+
+The desktop run used an audit hook to record every write inside the repository. Exactly three test files made one:
+`test_prove_guard.py`, `test_deleting_a_character.py` and `test_what_a_run_ending_costs.py`.
+
+**WHAT WAS DECIDED.**
+
+| Question | Decision | Why |
+|---|---|---|
+| pytest-xdist | Not added | Each of its workers collects the whole suite, which took 78 seconds here before any test ran. It has no way to run three files after all the others. The standard library does what is needed in one script |
+| What proves the split complete | The last job compares the tests that ran with pytest's own list, by name, and with the JUnit counts | A check of the plan alone would trust the code that makes the plan |
+| Files that share a workbook chain | One process runs them all (`SHARED_WORK`) | Every process that needs a chain walks it again: 115 and 155 seconds each in the measured run |
+| The name to read | `Simulation checks`, now the last job | It keeps the name the single job had |
+| The run on `development` after a merge | Removed. `main` keeps its own | The last 25 merges each have the same git tree as their pull request's head. `.github/workflows/unreal.yml` made the same change on 2026-11-27 |
+| Retrying a failed test | Not added | A test that fails only sometimes has to be seen |
+
+**WHAT THE LAST ROW BUT ONE RELIES ON.** `Game compiles` is the only required check, so a pull request can still be
+merged while `Simulation checks` is running or red. Until this change the run after the merge would have shown that.
+
+**Affects:** the new `tools/run_test_suite.py`, `tools/test_file_seconds.json` and `tools/tests/test_run_test_suite.py`;
+`.github/workflows/ci.yml`; `CLAUDE.md`; `.claude/skills/work-issue/SKILL.md`.
+
+---
+
 ## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
 
 **SAID FIRST.**
