@@ -5,8 +5,18 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-21 — The Bulwark tree as the owner approved it: Fervour soaks 15% of each hit above 50 and pays a killing hit's overflow, Last Resort spends Fervour to heal, Flesh Oath regenerates from mitigation, Blood Oath adds the retaliation dealt to the next attack, and five nodes take new rows
 
 **SAID FIRST.**
-- **NOT YET BUILT OR RUN IN UNREAL.** <TO FILL AFTER THE WINDOW: build line, DataTable regeneration, group counts, the
-  whole run's line, the saves line, and the three guard proofs with their named failures.>
+- **Built and run in Unreal on 2026-12-21.** The first build failed on one error (a call to a private Fervour
+  function), fixed before anything ran; then "Build: Succeeded - 21 actions, 17 files compiled". DT_PassiveEffects
+  and DT_PassiveNodes were rebuilt from their CSVs. Five tests then failed on set-up errors in this edit's own tests
+  and one on a War vows check that still expected Bloodied but Unbroken's old row; each was corrected. At ef8c3d659:
+  Cataclysm.BulwarkEdit. 5 of 5, Cataclysm.WarVowsV1. 3 of 3, Cataclysm.WarVowsV2b. 4 of 4, Cataclysm.StatExemption.
+  37 of 37. Three guard proofs, each PROVED and failing only its predicted test: Unbroken's share asking for no
+  Fervour failed `UnbrokenTakesFifteenPercentOfEachHitFromFervourAboveFifty`; Flesh Oath's record taking ticks and
+  aura pulses failed `FleshOathRegeneratesTwoPercentOfWhatArmourAndReductionRemovedFromHits`; a `retaliation_dealt`
+  event adding nothing failed `BloodOathAddsAllRetaliationDealtSinceTheLastAttackToTheNext`. The whole run at
+  ef8c3d659: "8108 tests performed, 8107 succeeded, 1 failed", "1470 written and deleted, 0 left behind", every
+  declared test reported. The one failure was a set-up error in Blood and Sweat's test, corrected in a222d9ae4
+  without changing what it expects; Cataclysm.WarFervour. there: 16 of 16, 0 saves left behind.
 - **The design workbook was written on 2026-12-21, after the hit-taken change (#3482) merged**, by
   `tools/reapply_bulwark_tree_edit_workbook.py` on the merged workbook. The Passive Effects sheet then held 1155 rows
   (1151 before), and the regenerated tables matched the ones made earlier from a copy byte for byte.
@@ -77,8 +87,10 @@ day that the `hit_taken` event and the `seconds_after_hit_taken` condition ignor
 | Titan's Blood | Path of Exile Gladiator, War of Attrition: 1% more damage a second against rare and unique enemies, up to 100%; the page's Ascendant version gives 1% every 2 seconds, up to 50% (poedb.tw/us/Gladiator) | a bonus that grows with time, capped | applied to Maximum HP; 10% each 10 seconds, up to 50% |
 | Hits only | Diablo IV Thorns: "Deals damage to attackers when hit by direct attacks", excluding attacks that are entirely damage over time (diablo4.wiki.fextralife.com/Thorns, image text) | completely, with the owner's ruling | none |
 
-**NOT PROVED.** <TO FILL AFTER THE WINDOW.> Two things no test reaches today: Blood and Sweat's test assumes a
-character without a `class_resource_generation` stat gains at the plain rate; and no test plays a whole fight.
+**NOT PROVED.** Nobody has played it, and no test plays a whole fight. Blood and Sweat's test assumes a character
+without a `class_resource_generation` stat gains at the plain rate. Last Resort's figures are the coordinating
+session's ruling, untested against play. The whole Unreal run was one commit before the branch's head; the commit
+after it changes one test's set-up, and only that test's group was run again.
 
 ---
 
