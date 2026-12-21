@@ -5,10 +5,12 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — Phylactery revives you once a dungeon at a full bar and halves your maxima for the rest of it, and Soul Haste becomes Spent Souls Rise, a husk for each 10 Fervour spent (the Soul Collector tree, slice 8)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal, and the rows are not yet written.** Slices 7, 5 and 8 land as one branch and one
-  pull request: `tools/reapply_soul_collector_vows_workbook.py` writes all three slices' rows in one write when the
-  coordinating session hands over the workbook, and one window builds them and runs every group they touch. This line
-  is replaced by that window's figures.
+- **Built and run in Unreal, with slices 7 and 5, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and this slice's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.ThirdVow.` 9 of 9. Proofs: Phylactery's once-a-dungeon check and its full-bar check, each PROVED.
 - Nothing here has been played.
 
 **WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), the Third Vow
@@ -112,8 +114,12 @@ down made rounding up, its taken-from-the-pool check removed, and the husk's 8 s
 ## 2026-12-20 — Soul Tide becomes Full Lantern, +10 to every attribute at a full Fervour bar with the reserve counted as held; Swift Reaper becomes Reap Again, 50 more Fervour to reset an Ultimate; and Unbroken Chain lengthens only the four chain nodes, by 0.25 seconds a point (the Soul Collector tree, slice 5)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal, and the rows are not yet written.** Slices 7, 5 and 8 land as one branch and one
-  pull request, with one workbook write and one window; this line is replaced by that window's figures.
+- **Built and run in Unreal, with slices 7 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.FirstVow.` 6 of 6. Proof: Reap Again's "if able" removed, PROVED.
 - **TROPHY OF THE STRONG WAS LENGTHENED BY UNBROKEN CHAIN BEFORE THIS SLICE, AND IS NO LONGER.** Its sentence, "20%
   more damage for 10 seconds" after an Elite kill, says nothing of a chain; the engine lengthened every passive stack a
   kill grants. Now only the rows marked `kill_chain_seconds` are lengthened.
@@ -181,9 +187,12 @@ added to every passive kill stack again. Their tests are in `Cataclysm.FirstVow.
 ## 2026-12-20 — Soul Barrage spends half the Fervour held on each use of a projectile skill and adds a projectile for every whole 10 spent (the Soul Collector tree, slice 7)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal, and the workbook row is not yet written.** Slices 7, 5 and 8 land as one branch
-  and one pull request: the row is written by `tools/reapply_soul_collector_vows_workbook.py` with slices 5 and 8's
-  in one write, and one window builds them and runs every group they touch. This line is replaced by its figures.
+- **Built and run in Unreal, with slices 5 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (this slice's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.SoulBarrage.` 4 of 4.
 - Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'
   now holds 1194 rows (was 1194)", then `--check` "every row of the Soul Barrage slice is already written; nothing
   written".
