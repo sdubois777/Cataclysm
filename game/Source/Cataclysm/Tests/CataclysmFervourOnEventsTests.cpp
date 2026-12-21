@@ -322,7 +322,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFervourOnEventsWalkTest,
  * A character of the players' side with a decay line of 10 carrying Vigil Over the Strong's row (5% increased decay
  * taken off while an Elite or stronger is within 15 metres) and Hunting Ground's (decay removed while no enemy is within
  * 20 metres). Alone: Hunting Ground holds, so 0. A Common creature at 10 metres: 10, neither row. The same creature made
- * Elite: 9.5, Vigil's row.
+ * Elite: 9.5, Vigil's row. THE ROWS ARE BUILT HERE, not read: Hunting Ground became Perfect Hunter in the owner's edit
+ * of the Shadow tree (slice S2, 2026-12-20), and no authored row reads `no_enemy_in_reach` since; the condition stays.
  */
 bool FCataclysmFervourOnEventsWalkTest::RunTest(const FString&)
 {
@@ -457,8 +458,9 @@ bool FCataclysmFervourOnEventsRealRowsTest::RunTest(const FString&)
 		{TEXT("SoulCollector_basic_b_b1"), 0, TEXT("health"), TEXT("target_rarity_at_least"), 1.0f, 0.0f, 1,
 		 TEXT("maximum")},
 		{TEXT("Shadow_basic_d_a0"), 0, TEXT("evasion"), TEXT("opponent_rarity_at_least"), 1.0f, 0.0f, 1},
-		{TEXT("Shadow_keystone_spine_002"), 0, TEXT("fervour_kill_decay_per_second"), TEXT("no_enemy_in_reach"), 1.0f,
-		 0.0f, 1},
+		// Perfect Hunter's "Your hits cannot be evaded", where Hunting Ground's no_enemy_in_reach row was until the owner's
+		// edit of the Shadow tree (slice S2, 2026-12-20). Its evasion stack is read in `CataclysmDeathTreesTests.cpp`.
+		{TEXT("Shadow_keystone_spine_002"), 0, TEXT("hit_evasion_suppressed"), TEXT(""), 1.0f, 0.0f, 1},
 		{TEXT("SoulCollector_basic_b_b2"), 0, TEXT("attack_speed"), TEXT("enemy_of_rarity_in_reach"), 1.0f, 0.0f, 1},
 	};
 	for (const FExpected& Want : Expected)

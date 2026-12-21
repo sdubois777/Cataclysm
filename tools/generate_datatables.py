@@ -19355,7 +19355,15 @@ MAX_SLOW_PERCENT = 80.0
 #: none. Everywhere else a cap is still required: a missing one is still a row
 #: written wrong. The item reads a cap of nought as
 #: `FCataclysmPoolAction::bOwnStacksLapseAlone`.
-OWN_STACKS_LAPSING_ALONE_EVENTS = ("trap_triggered",)
+#:
+#: AND `kill`, ruled 2026-12-20 by the coordinating session for the Shadow tree
+#: (J1 (a)): Perfect Hunter's "Each enemy you kill gives you +5% increased
+#: Evasion chance for 4 seconds" and Chain Execution's "Each kill gives you +10%
+#: increased Critical Strike Multiplier for 4 seconds" are one stack per kill,
+#: each lasting its 4 seconds alone, and no cap, since neither sentence names
+#: one. The game needed nothing: the item marks a row of no cap as lapsing
+#: alone on any event.
+OWN_STACKS_LAPSING_ALONE_EVENTS = ("trap_triggered", "kill")
 
 
 def _check_roll_skill_ailments_action(index: int, who: str, fraction_of: str,

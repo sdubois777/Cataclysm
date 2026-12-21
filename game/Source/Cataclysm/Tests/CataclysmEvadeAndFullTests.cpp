@@ -217,9 +217,11 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmEvadeAndFullSteppedTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The real tables: Find the Rhythm at 8 points copies two movement cooldown cuts, one named for its step at 4 and one
- * for its step at 8, each of 1 second, so they hold two keys and both act. At 5 points only the first. THE CONTROL: Brim's
- * damage, a stat row at every point, is not copied, and its action keeps the node's own name.
+ * The real tables: Picked Clean at 6 points copies two health restorations, one named for its step at 3 and one for its
+ * step at 6, each of 1%, so they hold two keys and both act. At 4 points only the first. THE CONTROL: Brim's damage, a
+ * stat row at every point, is not copied, and its action keeps the node's own name. THIS WAS FIND THE RHYTHM, whose two
+ * steps at 4 and 8 became one row a point in the owner's edit of the Shadow tree (slice S2, 2026-12-20); Picked Clean is
+ * a Necromancer node that still has steps.
  */
 bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 {
@@ -233,31 +235,31 @@ bool FCataclysmEvadeAndFullSteppedTest::RunTest(const FString&)
 	}
 	const TArray<FName> Death = {FName(TEXT("Death"))};
 
-	FCataclysmPassiveAllocation Eight;
-	Eight.Add(FName(TEXT("Shadow_basic_b_c0")), 8);
-	Eight.Add(FName(TEXT("Shadow_basic_spine_010")), 6);
-	const TArray<FCataclysmEnchantmentEffectRow> AtEight =
-		UCataclysmPassiveTree::EnchantmentRowsFor(Eight, Nodes, Effects, Death);
-	TestEqual(TEXT("at 8 points: the step at 4, under its own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_b_c0_From4")), 1);
-	TestEqual(TEXT("and the step at 8, under its own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_b_c0_From8")), 1);
-	for (const FCataclysmEnchantmentEffectRow& Row : AtEight)
+	FCataclysmPassiveAllocation Six;
+	Six.Add(FName(TEXT("Necromancer_basic_os_b1")), 6);
+	Six.Add(FName(TEXT("Shadow_basic_spine_010")), 6);
+	const TArray<FCataclysmEnchantmentEffectRow> AtSix =
+		UCataclysmPassiveTree::EnchantmentRowsFor(Six, Nodes, Effects, Death);
+	TestEqual(TEXT("at 6 points: the step at 3, under its own name"),
+			  CopiesNamed(AtSix, TEXT("Passive_Necromancer_basic_os_b1_From3")), 1);
+	TestEqual(TEXT("and the step at 6, under its own name"),
+			  CopiesNamed(AtSix, TEXT("Passive_Necromancer_basic_os_b1_From6")), 1);
+	for (const FCataclysmEnchantmentEffectRow& Row : AtSix)
 	{
-		if (Row.Enchantment.StartsWith(TEXT("Passive_Shadow_basic_b_c0")))
+		if (Row.Enchantment.StartsWith(TEXT("Passive_Necromancer_basic_os_b1")))
 		{
-			TestEqual(TEXT("each step takes 1 second"), Row.ValueLow, 1.0f, 0.001f);
+			TestEqual(TEXT("each step restores 1%"), Row.ValueLow, 1.0f, 0.001f);
 		}
 	}
 	TestEqual(TEXT("control: Brim's action keeps the node's own name"),
-			  CopiesNamed(AtEight, TEXT("Passive_Shadow_basic_spine_010")), 1);
+			  CopiesNamed(AtSix, TEXT("Passive_Shadow_basic_spine_010")), 1);
 
-	FCataclysmPassiveAllocation Five;
-	Five.Add(FName(TEXT("Shadow_basic_b_c0")), 5);
-	const TArray<FCataclysmEnchantmentEffectRow> AtFive =
-		UCataclysmPassiveTree::EnchantmentRowsFor(Five, Nodes, Effects, Death);
-	TestEqual(TEXT("at 5 points: the step at 4"), CopiesNamed(AtFive, TEXT("Passive_Shadow_basic_b_c0_From4")), 1);
-	TestEqual(TEXT("and not the step at 8"), CopiesNamed(AtFive, TEXT("Passive_Shadow_basic_b_c0_From8")), 0);
+	FCataclysmPassiveAllocation Four;
+	Four.Add(FName(TEXT("Necromancer_basic_os_b1")), 4);
+	const TArray<FCataclysmEnchantmentEffectRow> AtFour =
+		UCataclysmPassiveTree::EnchantmentRowsFor(Four, Nodes, Effects, Death);
+	TestEqual(TEXT("at 4 points: the step at 3"), CopiesNamed(AtFour, TEXT("Passive_Necromancer_basic_os_b1_From3")), 1);
+	TestEqual(TEXT("and not the step at 6"), CopiesNamed(AtFour, TEXT("Passive_Necromancer_basic_os_b1_From6")), 0);
 	return true;
 }
 
@@ -286,7 +288,8 @@ bool FCataclysmEvadeAndFullRealRowsTest::RunTest(const FString&)
 		{TEXT("Shadow_basic_spine_010"), 0, TEXT("next_hit_critical"), TEXT("resource_full"), 0.0f, 1},
 		{TEXT("Shadow_basic_spine_010"), 0, TEXT("attack_damage"), TEXT(""), 5.0f, 1},
 		{TEXT("Shadow_basic_d_stem0"), 0, TEXT("next_hit_critical"), TEXT("dodge"), 3.0f, 1},
-		{TEXT("Shadow_basic_b_c0"), 0, TEXT("cooldown_reduce_movement"), TEXT("critical_strike"), 1.0f, 2},
+		// One row a point at 0.25 s since the owner's edit of the Shadow tree (slice S2, 2026-12-20); it was 1 s at 4 and 8.
+		{TEXT("Shadow_basic_b_c0"), 0, TEXT("cooldown_reduce_movement"), TEXT("critical_strike"), 0.25f, 1},
 		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 2},
 		{TEXT("Shadow_basic_d_c1"), 0, TEXT("fervour_hold_extended"), TEXT("dodge"), 1.0f, 2},
 		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_count"), TEXT(""), 1.0f, 1},

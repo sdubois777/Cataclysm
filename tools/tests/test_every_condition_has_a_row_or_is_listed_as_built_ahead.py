@@ -80,6 +80,10 @@ BUILT_AHEAD_OF_THEIR_ROWS = {
     # either again.
     "seconds_after_foreign_damage",
     "while_bleeding",
+    # `no_enemy_in_reach` LEFT BEHIND ON 2026-12-20, as the coordinating session ruled that day: kept for a future row:
+    # the mechanism is built and tested, and Hunting Ground's row went with the owner's Shadow edit of 2026-12-20
+    # (Hunting Ground became Perfect Hunter, slice S2). The engine still judges it, and a row may name it again.
+    "no_enemy_in_reach",
     # `not_attacked_for_seconds` LEFT ON 2026-11-25 with Iron Aegis's row, the
     # Bulwark's Second Oath (slice D of `plan_death_and_war.md`).
     # TWO JOINED ON 2026-10-07, ruled that day and built ahead of their rows
