@@ -126,7 +126,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * `UCataclysmSkillEffects::CannotKillThePlayerDataName`, and `UCataclysmVitalAttributeSet::PostGameplayEffectExecute`
 	 * reads it as the first of its saves from a lethal blow, so a save that costs something (a cooldown, the Fervour
 	 * pool, the Demon King's reprieve) is never spent on a blow that could not have killed. A hit only: a damage over
-	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance.
+	 * time tick is not saved by it, which is why `StrikeBack` also carries no ailment chance. AND THE WHOLE BLOW LANDS AT
+	 * ONCE on the player: no share of it is delayed (`UCataclysmDelayedDamage`) and none becomes Bleeding
+	 * (`UCataclysmDamageConversion`), because either could kill afterwards. Ruled by the coordinating session that day.
 	 */
 	bool bCannotKillThePlayer = false;
 

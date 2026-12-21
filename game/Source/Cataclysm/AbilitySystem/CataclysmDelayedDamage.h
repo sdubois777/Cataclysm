@@ -76,6 +76,9 @@ public:
 	 *
 	 * A TICK OF DAMAGE OVER TIME IS NOT DELAYED, ruled: `bIsDamageOverTime` answers nought.
 	 *
+	 * NOR IS A BLOW THAT CANNOT KILL THE PLAYER, Thorns of Glass's strike-back, ruled 2026-12-21: the caller does not
+	 * ask this function for one. See `FCataclysmHitDelivery::bCannotKillThePlayer`.
+	 *
 	 * THE TWO STATS ARE ASKED WITH NO TAGS AND A FALLBACK OF NOUGHT. The share first, so a character with no such
 	 * row is asked for one stat and no more.
 	 *

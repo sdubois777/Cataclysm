@@ -310,7 +310,8 @@ public:
 	 * need to make it so it can't kill you." Marked `FCataclysmHitDelivery::bCannotKillThePlayer`, so a strike-back that
 	 * would empty the player's health leaves 1; a minion it lands on can still die. And it carries no ailment chance
 	 * (`bCarriesNoAilmentChance`), ruled by the coordinating session that day, so no bleed or burn it laid could kill
-	 * the player afterwards. No creature had an ailment chance on that day, so that half changed nothing in play.
+	 * the player afterwards. No creature had an ailment chance on that day, so that half changed nothing in play. Ruled
+	 * the same day for the same reason: on the player none of it is delayed and none is turned into Bleeding.
 	 *
 	 * CALLED BY `UCataclysmVitalAttributeSet` where it decides retaliation, under the same conditions: a hit that got
 	 * through, not a damage over time tick, not an aura's pulse, and not a blow that cannot be retaliated against. The

@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, and the strike-back carries no ailment chance
+## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
 
 **SAID FIRST.**
 - **Nobody has played it.** Its Unreal evidence is in the pull request; this entry records the ruling and the shape.
@@ -17,6 +17,13 @@ think we just need to make it so it can't kill you." The coordinating session ru
 - **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
 - **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
   player afterwards, which would contradict the description "It cannot kill you."
+- **On the player it is neither delayed nor turned into bleeding: it lands at once.** Ruled by the coordinating session
+  under the owner's delegation, 2026-12-21, after a review of this change found that either could still kill. The other two
+  options were to cover only a single delayed strike-back, and to record both as known exceptions; each left a death the
+  player could only find by testing.
+  - **Its cost:** "25%-50% of damage taken is dealt over 4-8 seconds" and the Masochist's The Breaking Point ("converts
+    all damage you take into Bleeding over 5 seconds") do not soften a strike-back. Neither sentence says so.
+  - A minion is unchanged, any delay or bleed of its own included.
 
 **WHAT IT CHANGES IN PLAY.**
 - A strike-back larger than the player's health now leaves 1 health rather than killing.
@@ -33,18 +40,26 @@ think we just need to make it so it can't kill you." The coordinating session ru
   judgement: it costs nothing, so no save after it (Final Onslaught's cooldown, the Berserker's Fervour, the Demon
   King's reprieve, Titanfall) is spent on a blow that could not have killed. It sets health to 1 the way every other
   save there does (`DealtToHealth = Health - 1`).
-- **The player only**: the save asks that the defending body is an `ACataclysmPlayerCharacter`.
+- **The player only**: `bCannotKillThisPlayer`, worked out once there, asks that the defending body is an
+  `ACataclysmPlayerCharacter`. The save, the conversion to bleeding and the delayed share all read it.
+- **The save does not subtract the delayed share**, as the saves after it do: none of this blow is delayed.
 - A hit only, as the other blow saves: a damage over time tick is never saved by it, which is why the ailment chance
   goes too.
 
-**EVIDENCE.** Five new tests in `Cataclysm.ThornsOfGlass.`:
+**KNOWN AND LEFT.** The drawback "You take 5%-15% damage done to nearby allies" can pass the player a share of a
+strike-back on a minion, and that share can kill. The coordinating session ruled to leave it: that damage comes from the
+drawback the player chose to wear.
+
+**EVIDENCE.** Seven new tests in `Cataclysm.ThornsOfGlass.`:
 - `AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne`
 - `AStrikeBackSmallerThanThePlayersHealthIsUnchanged`
 - `AMinionCanStillBeKilledByAStrikeBack`
 - `AnOrdinaryHitByTheSameCreatureCanStillKillThePlayer`
 - `AStrikeBackFromACreatureWithAnAilmentChanceAppliesNoAilment`
+- `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
+- `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
 
-Their run, and two guard proofs, are recorded in the pull request.
+Their run and the guard proofs are recorded in the pull request.
 
 ---
 

@@ -9,12 +9,14 @@
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmDelayedDamage.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmRetaliation.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStacks.h"
+#include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmTriggeredSkill.h"
@@ -101,6 +103,28 @@ namespace CataclysmThornsOfGlassTest
 		ThornsSet(Player, Vital::GetMaxHealthAttribute(), ThornsPlayerHealth);
 		ThornsSet(Player, Vital::GetHealthAttribute(), ThornsPlayerHealth);
 		ThornsSet(Player, Vital::GetEnergyShieldAttribute(), 0.0f);
+	}
+
+	/**
+	 * "25%-50% of damage taken is dealt over 4-8 seconds", its two stats written on a stat line as a gear refresh writes
+	 * them. It replaces the whole stat line, as `SetStatInputs` does; a player here holds none.
+	 */
+	void ThornsWearDelayedDamage(UCataclysmAbilitySystemComponent* Wearer, float SharePercent, float Seconds)
+	{
+		TMap<FName, FCataclysmStatInputs> Inputs;
+		const auto Add = [&Inputs](const TCHAR* Stat, float Value)
+		{
+			FCataclysmStatModifier Flat;
+			Flat.Bucket = ECataclysmStatBucket::Flat;
+			Flat.Source = ECataclysmModifierSource::Enchantment;
+			Flat.Value = Value;
+			FCataclysmStatInputs& Line = Inputs.FindOrAdd(FName(Stat));
+			Line.Base = 0.0f;
+			Line.Modifiers = {Flat};
+		};
+		Add(UCataclysmDelayedDamage::SharePercentStat, SharePercent);
+		Add(UCataclysmDelayedDamage::SecondsStat, Seconds);
+		Wearer->SetStatInputs(MoveTemp(Inputs));
 	}
 
 	/** A player pawn with its ability system on a player state, undefended, with an attack damage of 100. */
@@ -1565,6 +1589,143 @@ CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNoAilmentTest,
 	TestTrue(FString::Printf(TEXT("set-up: the strike-back landed (%.2f)"), Took), Took > 0.0f);
 	TestFalse(TEXT("**the strike-back lays no bleed**"),
 			  UCataclysmDebuffs::IsBleeding(UCataclysmTargeting::AbilitySystemOf(Player)));
+	return true;
+}
+
+/**
+ * NOR DAMAGE THAT ARRIVES LATER: the row "25%-50% of damage taken is dealt over 4-8 seconds" does not delay a strike-back
+ * on the player, ruled by the coordinating session on 2026-12-21 under the owner's delegation, because what is drained
+ * later can kill. The player wears the row at 50% over 8 seconds. THE CONTROL is the creature's ordinary blow on a second
+ * player wearing the same row: half lands and half is owed.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNotDelayedTest,
+	"Cataclysm.ThornsOfGlass.AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmPlayerCharacter* Other = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Thorned = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), true);
+	UCataclysmAbilitySystemComponent* PlayerSystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	UCataclysmAbilitySystemComponent* OtherSystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Other));
+	if (!TestNotNull(TEXT("set-up: a player's ability system"), PlayerSystem)
+		|| !TestNotNull(TEXT("set-up: a second player's ability system"), OtherSystem)
+		|| !TestNotNull(TEXT("set-up: a thorned creature"), Thorned))
+	{
+		return false;
+	}
+	ThornsWearDelayedDamage(PlayerSystem, 50.0f, 8.0f);
+	ThornsWearDelayedDamage(OtherSystem, 50.0f, 8.0f);
+
+	constexpr float Small = 1000.0f;
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), Small);
+	FCataclysmHitDelivery Ordinary;
+	Ordinary.bCarriesNoAilmentChance = true;
+	UCataclysmSkillEffects::ApplyHit(Thorned, Other, /*DamagePercent=*/100.0f, FGameplayTagContainer(), Ordinary);
+	if (!TestEqual(TEXT("control: half of the creature's ordinary blow lands at once"), ThornsPlayerHealth - ThornsHealthOf(Other),
+				   0.5f * Small, 0.05f)
+		|| !TestEqual(TEXT("control: and the other half is owed"), OtherSystem->DelayedDamageOwed(), 0.5f * Small, 0.05f))
+	{
+		return false;
+	}
+
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	TestEqual(TEXT("**the whole strike-back lands at once**"), ThornsPlayerHealth - ThornsHealthOf(Player), Small, 0.05f);
+	TestEqual(TEXT("**and nothing is owed**"), PlayerSystem->DelayedDamageOwed(), 0.0f, 0.0f);
+
+	// ONE AND A HALF TIMES THE PLAYER'S HEALTH, which the row would bring under the health held: 0.75 now and 0.75 later.
+	ThornsHeal(Player);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 1.5f * ThornsPlayerHealth);
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	TestEqual(TEXT("**a strike-back of 1.5 times the player's health leaves exactly 1**"), ThornsHealthOf(Player), 1.0f, 0.001f);
+	TestEqual(TEXT("and nothing is owed"), PlayerSystem->DelayedDamageOwed(), 0.0f, 0.0f);
+
+	// AND TWO THAT ONLY TOGETHER EXCEED IT.
+	ThornsHeal(Player);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 0.6f * ThornsPlayerHealth);
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	TestEqual(TEXT("**two strike-backs of 0.6 times the player's health leave exactly 1**"), ThornsHealthOf(Player), 1.0f,
+			  0.001f);
+
+	// PAST THE ROW'S 8 SECONDS, DRAINED AS THE REGENERATION STEP DRAINS IT.
+	World->TimeSeconds += 9.0f;
+	TestEqual(TEXT("nine seconds later nothing is drained"), UCataclysmDelayedDamage::DrainStep(Player), 0.0f, 0.0f);
+	TestFalse(TEXT("**and the player is alive**"), UCataclysmSkillEffects::IsDead(Player));
+	return true;
+}
+
+/**
+ * NOR AS A BLEED: while the Masochist's The Breaking Point turns damage into Bleeding, a strike-back on the player lands
+ * at once and lays none, ruled as the test above is. Converted blows are each a bleed of their own and add up, so two
+ * could kill. THE CONTROL is the creature's ordinary blow on a second player with the window open, which takes no health
+ * at once and leaves a bleed.
+ */
+CATACLYSM_THORNS_TEST(FCataclysmThornsOfGlassNotConvertedTest,
+	"Cataclysm.ThornsOfGlass.AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne")
+{
+	using namespace CataclysmThornsOfGlassTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+	ACataclysmPlayerCharacter* Player = SpawnThornsPlayer(World);
+	ACataclysmPlayerCharacter* Other = SpawnThornsPlayer(World);
+	ACataclysmEnemyCharacter* Thorned = SpawnThornsCreature(World, FVector(3.0f * ThornsMetre, 0.0f, 0.0f), true);
+	UCataclysmAbilitySystemComponent* PlayerSystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	UCataclysmAbilitySystemComponent* OtherSystem =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Other));
+	if (!TestNotNull(TEXT("set-up: a player's ability system"), PlayerSystem)
+		|| !TestNotNull(TEXT("set-up: a second player's ability system"), OtherSystem)
+		|| !TestNotNull(TEXT("set-up: a thorned creature"), Thorned))
+	{
+		return false;
+	}
+	PlayerSystem->NoteDamageConversionStarted(/*WindowSeconds=*/4.0f, /*CooldownSeconds=*/10.0f);
+	OtherSystem->NoteDamageConversionStarted(/*WindowSeconds=*/4.0f, /*CooldownSeconds=*/10.0f);
+	if (!TestTrue(TEXT("set-up: both players are turning damage into Bleeding"),
+				  PlayerSystem->IsConvertingDamageToBleeding() && OtherSystem->IsConvertingDamageToBleeding()))
+	{
+		return false;
+	}
+
+	constexpr float Small = 1000.0f;
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), Small);
+	FCataclysmHitDelivery Ordinary;
+	Ordinary.bCarriesNoAilmentChance = true;
+	UCataclysmSkillEffects::ApplyHit(Thorned, Other, /*DamagePercent=*/100.0f, FGameplayTagContainer(), Ordinary);
+	if (!TestEqual(TEXT("control: the creature's ordinary blow takes no health at once"), ThornsHealthOf(Other),
+				   ThornsPlayerHealth, 0.05f)
+		|| !TestTrue(TEXT("control: and leaves a bleed"), UCataclysmDebuffs::IsBleeding(OtherSystem)))
+	{
+		return false;
+	}
+
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	TestEqual(TEXT("**the whole strike-back lands at once**"), ThornsPlayerHealth - ThornsHealthOf(Player), Small, 0.05f);
+	TestFalse(TEXT("**and leaves no bleed**"), UCataclysmDebuffs::IsBleeding(PlayerSystem));
+
+	ThornsHeal(Player);
+	ThornsSet(Thorned, Combat::GetAttackDamageAttribute(), 5.0f * ThornsPlayerHealth);
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	UCataclysmRetaliation::StrikeBack(Thorned, Player);
+	TestEqual(TEXT("**two of five times the player's health leave exactly 1**"), ThornsHealthOf(Player), 1.0f, 0.001f);
+	TestFalse(TEXT("**with no bleed to take the last of it**"), UCataclysmDebuffs::IsBleeding(PlayerSystem));
+	TestFalse(TEXT("**and the player is alive**"), UCataclysmSkillEffects::IsDead(Player));
 	return true;
 }
 
