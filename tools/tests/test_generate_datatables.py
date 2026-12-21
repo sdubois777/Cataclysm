@@ -3615,17 +3615,14 @@ class TestDeathTreeC4d1Actions:
         with pytest.raises(gen.DataError, match="Only a kill, an evasion or a full bar grants it"):
             gen.enchantment_effects(self.row(tmp_path, gen.NEXT_HIT_CRITICAL_ACTION, event, 2))
 
-    @pytest.mark.parametrize("event", ["kill", "hit_dealt"])
-    def test_relentless_base_on_a_cooldown_reduction_is_carried_through(self, tmp_path, event):
-        out = gen.enchantment_effects(self.row(
-            tmp_path, "cooldown_reduce_all", event, 1, gen.FRACTION_OF_HUNDREDS_HELD))
-        assert (out[0]["Action"], out[0]["FractionOf"]) == (
-            "cooldown_reduce_all", "for_each_hundred_class_resource_held")
-
-    @pytest.mark.parametrize("action", ["class_resource", "cooldown_reset_movement"])
-    def test_relentless_base_anywhere_else_is_refused(self, tmp_path, action):
-        with pytest.raises(gen.DataError):
-            gen.enchantment_effects(self.row(tmp_path, action, "kill", 1, gen.FRACTION_OF_HUNDREDS_HELD))
+    # RELENTLESS'S OLD SIZING BY THE WHOLE HUNDREDS OF FERVOUR HELD was removed in the Shadow tree's C++ slices
+    # (2026-12-21): no row used it once slice S6 made Relentless a burst. It is refused now, on the cooldown reduction
+    # it was accepted on as on any other action.
+    @pytest.mark.parametrize("action", ["cooldown_reduce_all", "class_resource", "cooldown_reset_movement"])
+    def test_the_removed_relentless_sizing_is_refused(self, tmp_path, action):
+        assert not hasattr(gen, "FRACTION_OF_HUNDREDS_HELD")
+        with pytest.raises(gen.DataError, match="for_each_hundred_class_resource_held"):
+            gen.enchantment_effects(self.row(tmp_path, action, "kill", 1, "for_each_hundred_class_resource_held"))
 
 
 class TestDeathTreeC6aActions:

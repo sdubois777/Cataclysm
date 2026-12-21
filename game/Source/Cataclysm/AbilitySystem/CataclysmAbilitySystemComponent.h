@@ -1050,13 +1050,6 @@ public:
 	static float SecondsPoisonedByAsker(const UAbilitySystemComponent* Asker, const AActor* Carrier);
 
 	/**
-	 * How many times a row based on `ForEachHundredClassResourceHeld` acts: the whole hundreds of the class resource this
-	 * character holds now, as `class_resource_held` counts it, never below nought. Relentless, the Death trees' slice
-	 * C4d1 (2026-11-25).
-	 */
-	float TimesSizedByFervourHeld() const;
-
-	/**
 	 * Mark, around a hit whose skill counts every hit as from behind (`RearHits=1`), that this character is striking from
 	 * behind by that rule, so `target_struck_from_behind` holds for it whatever the geometry says. Set and cleared by
 	 * `UCataclysmSkillTemplate` around the strike. The Death trees' slice C6b1 (2026-11-25), From Behind's "hits a skill

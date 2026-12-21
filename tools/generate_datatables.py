@@ -11789,11 +11789,10 @@ def _check_cooldown_reset_action(index: int, who: str, action: str,
     # reset's chance may not: a chance multiplied is not a chance.
     if action in COOLDOWN_REDUCE_ACTIONS:
         fraction_of = _sized_by_the_amount(index, who, event, fraction_of)
-        # AND BY THE WHOLE HUNDREDS OF THE CLASS RESOURCE HELD, Relentless's
-        # "for every 100 Fervour held" (the Death trees' slice C4d1), on any
-        # event: it reads the character, not the event.
-        if fraction_of == FRACTION_OF_HUNDREDS_HELD:
-            fraction_of = ""
+        # "for_each_hundred_class_resource_held", Relentless's old sizing by the
+        # whole hundreds of Fervour held, was removed in the Shadow tree's C++
+        # slices (2026-12-21): slice S6 made Relentless a burst, and no row used
+        # it. It now reaches the refusal below as any other Fraction Of does.
     for column, written in (("Fraction Of", fraction_of),
                             ("Value Kind", kind),
                             ("Scale", clean(_cell(raw, headers, "Scale")))):
@@ -19697,11 +19696,6 @@ WORN_ENEMY_MODIFIERS = (
 )
 CONDITIONS["wearing_enemy_modifier"] = (
     1.0, float(len(WORN_ENEMY_MODIFIERS)), CONDITIONS["wearing_enemy_modifier"][2])
-
-#: A cooldown reduction's Fraction Of that acts once for each whole hundred of
-#: the class resource held when the row acts: Relentless, the Death trees'
-#: slice C4d1 (2026-11-25). Accepted on the cooldown reductions alone.
-FRACTION_OF_HUNDREDS_HELD = "for_each_hundred_class_resource_held"
 
 #: The most seconds the Bleed left may be dealt over. A bound for typing
 #: mistakes; the one sentence is 2.

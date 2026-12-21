@@ -152,8 +152,18 @@ breaks Thousand Cuts' mark check.
   sentence now says so.
 - **The Ritualist tree already has a node called Quick Ward.** The Shadow's has the same name, the owner's. Nothing in
   the game requires names to differ between trees; it is listed for the owner to see.
-- **Keep the Count's mechanism has no node now.** `fervour_hold_extended` stays in the game and its hand-built test
-  stays; What Doesn't Kill You took its node.
+- **TWO MECHANISMS LEFT WITH NO ROW ARE REMOVED, by the owner's rule of 2026-12-20 that unused code goes in the same
+  change.** Keep the Count's longer hold before Fervour decays after an evasion (`fervour_hold_extended`, with
+  `ExtendKillDecayHold`, `KillDecayHoldFullSeconds` and their test); What Doesn't Kill You took its node. And
+  Relentless's old sizing by the whole hundreds of Fervour held (`for_each_hundred_class_resource_held`, with
+  `ForEachHundredClassResourceHeld`, `TimesSizedByFervourHeld` and its test); slice S6 made Relentless a burst. The
+  generator now refuses both names. A sweep of every column of both effects tables, against `development`
+  `6a243aff6`, found no other name that lost its last row. The first sweep compared six columns and missed the
+  second; the coordinating session asked for every column.
+- **AN EMPTY PASSIVE NODE TABLE REFUNDS NOTHING ON LOAD.** The refund already did nothing with no table. A table that
+  loaded with no rows would have read every node as removed and refunded a player's whole allocation; the coordinating
+  session asked for the guard on 2026-12-21. The empire tree's refund has the same gap and is guarded in the "every
+  point pays" batch, not here.
 
 **WHAT THE OWNER DECIDED.** The owner's edit of the Shadow tree, 2026-12-20, as the coordinating session corrected it
 (`.claude/windows/shadow_owner_answers_2026-12-20.md`). Slice S2 left these nodes out because each needed C++.
@@ -197,7 +207,8 @@ is now left alone rather than counted as a change. Passive Effects goes from 119
 - `CataclysmShadowEditTests.cpp`, new, group `Cataclysm.ShadowEdit.`: Quick Ward against a character without the row
   and one never hurt; Slow Exhale's 40 health at 8 points against no row and a flat row on mana; What Doesn't Kill You's
   106 just after an evasion and 100 before it and 4.5 seconds after; the refund through the function on the real table,
-  with no table and with only live nodes; and the refund through `CharacterInto`, against a record of live nodes.
+  with no table, with an empty node table and with only live nodes; and the refund through `CharacterInto`, against a
+  record of live nodes.
 - `CataclysmKillMarksTests.cpp`: `BloodDebtDoublesTheBleedPassedToAnEnemyTheHolderMarked`, a marked Elite given 40
   against an unmarked one given 20.
 - `CataclysmEvadeAndFullTests.cpp`: the real-rows test reads Quick Ward, What Doesn't Kill You and Slow Exhale, and

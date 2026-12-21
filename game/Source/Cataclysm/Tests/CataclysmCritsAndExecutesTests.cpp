@@ -28,8 +28,10 @@
 /**
  * Critical strikes, executes and kills that speed the next one (the Death trees' slice C4d1, 2026-11-25): the Shadow's
  * "2 for each critical strike you land" and Telling Blows; the Soul Collector's Reaper's Edge; the Shadow's Relentless
- * and Chain Execution. Three tests give rows by hand; three go through a real player's hit and kill handlers, on the
- * scene `Cataclysm.Swarm.` builds; one reads the real rows. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
+ * and Chain Execution. One test gives rows by hand; three go through a real player's hit and kill handlers, on the
+ * scene `Cataclysm.Swarm.` builds; one reads the real rows. THE TEST OF RELENTLESS'S SIZING BY THE WHOLE HUNDREDS OF
+ * FERVOUR HELD WAS REMOVED with that sizing in the Shadow tree's C++ slices (2026-12-21): slice S6 made Relentless a
+ * burst, and no row used it any more. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
  * Execution is an own stack of critical strike multiplier on a kill, not the next-hit charge, and no row grants that
  * charge on a kill: the charge test below builds its row by hand and still proves the `kill` path the generator allows.
  */
@@ -329,55 +331,6 @@ bool FCataclysmCritsReapersEdgeTest::RunTest(const FString&)
 		return false;
 	}
 	TestEqual(TEXT("an execute's kill pays double: 20"), FervourOf(Scene.System), 20.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsRelentlessTest,
-	"Cataclysm.CritsAndExecutes.RelentlessIsSizedByTheWholeHundredsOfFervourHeld",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * As ruled, whole hundreds: `TimesSizedByFervourHeld` is 0 at 0 and at 99, 1 at 100 and at 199, 2 at 200. And through
- * the event loop, with a heal of 1% of maximum health on the same base as Relentless's cooldown cut, on `kill`: at 250
- * held the 500 of 1,000 left becomes 520. THE CONTROL: at 99 held the kill heals nothing.
- */
-bool FCataclysmCritsRelentlessTest::RunTest(const FString&)
-{
-	using namespace CataclysmCritsAndExecutesTest;
-
-	UWorld* World = MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-	UCataclysmAbilitySystemComponent* System = PoolHolderAt(World, FVector::ZeroVector, /*Maximum=*/300.0f);
-	if (!TestNotNull(TEXT("set-up: a holder"), System))
-	{
-		return false;
-	}
-	const FGameplayAttribute Pool = UCataclysmClassResourceAttributeSet::GetClassResourceAttribute();
-	const TPair<float, float> Expected[] = {{0.0f, 0.0f}, {99.0f, 0.0f}, {100.0f, 1.0f}, {199.0f, 1.0f}, {200.0f, 2.0f}};
-	for (const TPair<float, float>& Case : Expected)
-	{
-		System->SetNumericAttributeBase(Pool, Case.Key);
-		TestEqual(*FString::Printf(TEXT("%.0f held: %.0f whole hundreds"), Case.Key, Case.Value),
-				  System->TimesSizedByFervourHeld(), Case.Value, 0.001f);
-	}
-
-	FCataclysmPoolAction Heal;
-	Heal.Event = FName(TEXT("kill"));
-	Heal.Pool = FName(TEXT("health"));
-	Heal.Percent = 1.0f;
-	Heal.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;
-	Heal.TriggerKey = FName(TEXT("A_row:health"));
-	System->SetPoolActions({Heal});
-	const FGameplayAttribute Health = UCataclysmVitalAttributeSet::GetHealthAttribute();
-
-	System->SetNumericAttributeBase(Health, 500.0f);
-	System->SetNumericAttributeBase(Pool, 99.0f);
-	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	TestEqual(TEXT("control: at 99 held the kill heals nothing"), System->GetNumericAttribute(Health), 500.0f, 0.01f);
-
-	System->SetNumericAttributeBase(Pool, 250.0f);
-	System->ActOnEvent(FName(TEXT("kill")), nullptr, 0.0f, /*bLanded=*/true, nullptr);
-	TestEqual(TEXT("at 250 held: twice 1% of 1,000, so 520"), System->GetNumericAttribute(Health), 520.0f, 0.01f);
 	return true;
 }
 

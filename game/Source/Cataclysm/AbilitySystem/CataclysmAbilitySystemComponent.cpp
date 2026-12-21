@@ -5864,14 +5864,6 @@ float UCataclysmAbilitySystemComponent::SecondsPoisonedByAsker(const UAbilitySys
 	return Carried && Applier ? Carried->SecondsPoisonedBy(Applier) : -1.0f;
 }
 
-float UCataclysmAbilitySystemComponent::TimesSizedByFervourHeld() const
-{
-	// A TEN-THOUSANDTH ABOVE, as `TimesSizedByEventAmount` allows, so 199.99998 held is one hundred and not none.
-	constexpr float Allowance = 1.0e-4f;
-	const float Held = UCataclysmStatPipeline::FervourHeldCounted(CurrentConditions());
-	return FMath::Max(0.0f, FMath::FloorToFloat(Held / 100.0f + Allowance));
-}
-
 float UCataclysmAbilitySystemComponent::WidestReachOfCondition(ECataclysmStatCondition Condition) const
 {
 	float Widest = 0.0f;
@@ -10740,18 +10732,14 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// the event carried, and whose base is the maximum again, so everything below reads an ordinary row: Feast's
 		// heal, Spirit to Mana's mana, Soul Furnace's smite and Turn of the Wheel's seconds. The Death trees' slice C3b.
 		// NONE TO MULTIPLY IS NOTHING DONE, and starts no wait: a spend of 9 against "every 10".
-		// AND RELENTLESS'S, BY THE WHOLE HUNDREDS OF FERVOUR HELD when the row acts (the Death trees' slice C4d1).
-		const float Times = Listed.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld
-			? TimesSizedByFervourHeld()
-			: TimesSizedByEventAmount(Listed.Base, EventAmount);
+		const float Times = TimesSizedByEventAmount(Listed.Base, EventAmount);
 		if (Times <= 0.0f)
 		{
 			continue;
 		}
 		TOptional<FCataclysmPoolAction> Sized;
 		if (Listed.Base == ECataclysmPoolActionBase::ForEachOfEventAmount
-			|| Listed.Base == ECataclysmPoolActionBase::ForEachTenOfEventAmount
-			|| Listed.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld)
+			|| Listed.Base == ECataclysmPoolActionBase::ForEachTenOfEventAmount)
 		{
 			Sized.Emplace(Listed);
 			Sized->Percent *= Times;

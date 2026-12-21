@@ -1002,26 +1002,16 @@ def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
     assert re.search(r"case ECataclysmStatCondition::KillWasAnExecute:\s*return State\.bKillWasAnExecute;", pipeline)
 
 
-def test_relentless_is_sized_by_the_whole_hundreds_of_fervour_held() -> None:
-    """The Death trees' slice C4d1 (2026-11-25), as ruled (Q4): whole hundreds,
-    read when the row acts. The item maps the generator's Fraction Of to the new
-    base; the event loop multiplies a row on that base by the whole hundreds of
-    Fervour counted as held, as it does the two event-amount bases; and the
-    generator keeps the base off the pool rows' list. Read from the code with
-    comments taken out."""
-    assert gen.FRACTION_OF_HUNDREDS_HELD == "for_each_hundred_class_resource_held"
-    assert gen.FRACTION_OF_HUNDREDS_HELD not in gen.FRACTION_BASES
+def test_relentless_old_sizing_by_fervour_held_is_gone() -> None:
+    """Relentless's sizing by the whole hundreds of Fervour held (the Death trees' slice C4d1) was removed in the
+    Shadow tree's C++ slices (2026-12-21), when slice S6 made Relentless a burst and no row used it. Neither the
+    generator, the item nor the engine names it, read with comments taken out."""
+    assert not hasattr(gen, "FRACTION_OF_HUNDREDS_HELD")
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
-    assert re.search(r"Effect->FractionOf\.Equals\(TEXT\(\"for_each_hundred_class_resource_held\"\),\s*"
-                     r"ESearchCase::IgnoreCase\)\)\s*\{\s*"
-                     r"Action\.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;", item)
+    assert "for_each_hundred_class_resource_held" not in item
     engine = code_without_comments(SOURCE)
-    assert re.search(r"const float Times = Listed\.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld\s*"
-                     r"\? TimesSizedByFervourHeld\(\)\s*: TimesSizedByEventAmount\(Listed\.Base, EventAmount\);", engine)
-    assert re.search(r"\|\| Listed\.Base == ECataclysmPoolActionBase::ForEachHundredClassResourceHeld\)\s*\{\s*"
-                     r"Sized\.Emplace\(Listed\);", engine)
-    assert re.search(r"const float Held = UCataclysmStatPipeline::FervourHeldCounted\(CurrentConditions\(\)\);\s*"
-                     r"return FMath::Max\(0\.0f, FMath::FloorToFloat\(Held / 100\.0f \+ Allowance\)\);", engine)
+    assert "ForEachHundredClassResourceHeld" not in engine
+    assert "TimesSizedByFervourHeld" not in engine
 
 
 def test_chain_execution_raises_the_next_landed_hits_chance_to_the_ceiling_and_is_spent_by_it() -> None:

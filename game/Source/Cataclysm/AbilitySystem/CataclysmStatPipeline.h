@@ -5587,15 +5587,6 @@ enum class ECataclysmPoolActionBase : uint8
 	ForEachTenOfEventAmount UMETA(DisplayName = "For each ten of the event's amount"),
 
 	/**
-	 * THE VALUE ONCE FOR EACH WHOLE HUNDRED OF THE CLASS RESOURCE HELD, read when the row acts: the Shadow's Relentless,
-	 * "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held". The Death trees' slice C4d1
-	 * (2026-11-25), as ruled: whole hundreds, so 99 held takes nothing off. Held as `class_resource_held` counts it
-	 * (`UCataclysmStatPipeline::FervourHeldCounted`). Multiplied in `ActOnEvent` beside the two bases above, by
-	 * `UCataclysmAbilitySystemComponent::TimesSizedByFervourHeld`.
-	 */
-	ForEachHundredClassResourceHeld UMETA(DisplayName = "For each hundred of the class resource held"),
-
-	/**
 	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE AND ON HEALTH: Opening Found's "generates 1 Fervour per
 	 * point", Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25),
 	 * as ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every

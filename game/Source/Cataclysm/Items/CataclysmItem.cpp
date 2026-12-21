@@ -1974,12 +1974,6 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					{
 						Action.Base = ECataclysmPoolActionBase::ForEachTenOfEventAmount;
 					}
-					// AND FOR EACH WHOLE HUNDRED OF THE CLASS RESOURCE HELD: Relentless, the Death trees' slice C4d1.
-					else if (Effect->FractionOf.Equals(TEXT("for_each_hundred_class_resource_held"),
-													  ESearchCase::IgnoreCase))
-					{
-						Action.Base = ECataclysmPoolActionBase::ForEachHundredClassResourceHeld;
-					}
 					// AND A FLAT AMOUNT OF THE CLASS RESOURCE, with the row's chance: Opening Found, Reaper's Due and Tear
 					// Loose, the Death trees' slice C6b3 (2026-11-25).
 					else if (Effect->FractionOf.Equals(TEXT("points"), ESearchCase::IgnoreCase))
