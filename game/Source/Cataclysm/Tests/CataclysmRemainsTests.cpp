@@ -576,10 +576,11 @@ bool FCataclysmRemainsMantleTest::RunTest(const FString&)
 	ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, FVector(-8 * M, 8 * M, 0));
 	ACataclysmEnemyCharacter* Within = RemainsCreatureAt(World, FVector(10 * M, 2.5f * M, 0));
 	ACataclysmEnemyCharacter* Beyond = RemainsCreatureAt(World, FVector(10 * M, -4 * M, 0));
-	const float PerStep = RowValue(TEXT("Necromancer_basic_os_a0#2"));
+	// 0.5% A POINT SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), where it was 1% for every 2 points: 6% at 12 either way.
+	const float PerPoint = RowValue(TEXT("Necromancer_basic_os_a0#2"));
 	const float PerAilment = RowValue(TEXT("Necromancer_basic_os_c0#1")) * 8.0f;
 	if (!TestNotNull(TEXT("set-up: creatures"), Dead) || !TestNotNull(TEXT("set-up"), Within)
-		|| !TestNotNull(TEXT("set-up"), Beyond) || !TestTrue(TEXT("set-up: the rows"), PerStep > 0 && PerAilment > 0))
+		|| !TestNotNull(TEXT("set-up"), Beyond) || !TestTrue(TEXT("set-up: the rows"), PerPoint > 0 && PerAilment > 0))
 	{
 		return false;
 	}
@@ -598,7 +599,7 @@ bool FCataclysmRemainsMantleTest::RunTest(const FString&)
 	const int32 Plain = UCataclysmRemains::DetonateWhere(Player.Character, Everything);
 
 	Player.Hold({{MantleOfBone, 12}, {Festering, 8}});
-	const float Expected = Own->MaximumHealth * PerStep * 6.0f / 100.0f * (1.0f + PerAilment * 2.0f / 100.0f);
+	const float Expected = Own->MaximumHealth * PerPoint * 12.0f / 100.0f * (1.0f + PerAilment * 2.0f / 100.0f);
 	const float Stated = UCataclysmRemains::DetonationDamage(Player.Character, Own);
 	const float WithinBefore = RemainsHealthOf(Within);
 	const float BeyondBefore = RemainsHealthOf(Beyond);
@@ -622,8 +623,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsArmourTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Mantle of Bone's armour rows at 12 points, on the scale `remains_in_reach`: 1% increased armour for every 2 points
- * for each of the character's own remains within 6 m, up to 10. Three within 6 m add 18%; eleven add 60%, the cap.
+ * Mantle of Bone's armour row at 12 points, on the scale `remains_in_reach`: 0.5% increased armour a point for each of
+ * the character's own remains within 6 m, up to 10 -- since the "every point pays" batch (2026-12-20), where it was a
+ * row of 1% for every 2 points. Three within 6 m add 18%; eleven add 60%, the cap.
  * CONTROLS: none near adds nothing; remains 7 m off and another player's within 6 m add nothing.
  */
 bool FCataclysmRemainsArmourTest::RunTest(const FString&)
@@ -638,8 +640,8 @@ bool FCataclysmRemainsArmourTest::RunTest(const FString&)
 		return false;
 	}
 	ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, FVector(-20 * M, 20 * M, 0));
-	const float PerStep = RowValue(TEXT("Necromancer_basic_os_a0#8"));
-	if (!TestNotNull(TEXT("set-up: a creature"), Dead) || !TestTrue(TEXT("set-up: the armour row"), PerStep > 0.0f))
+	const float PerPoint = RowValue(TEXT("Necromancer_basic_os_a0#3"));
+	if (!TestNotNull(TEXT("set-up: a creature"), Dead) || !TestTrue(TEXT("set-up: the armour row"), PerPoint > 0.0f))
 	{
 		return false;
 	}
@@ -670,9 +672,9 @@ bool FCataclysmRemainsArmourTest::RunTest(const FString&)
 	const float Eleven = Armour();
 
 	TestEqual(TEXT("CONTROL: remains 7 m off and another player's add nothing"), NoneNear, None, 0.0001f);
-	TestEqual(TEXT("three own remains within 6 m add 6 steps of 1% each, 18%"), Three - None,
-			  PerStep * 6.0f * 3.0f / 100.0f, 0.0001f);
-	TestEqual(TEXT("eleven add only ten's worth, 60%"), Eleven - None, PerStep * 6.0f * 10.0f / 100.0f, 0.0001f);
+	TestEqual(TEXT("three own remains within 6 m add 12 points of 0.5% each, 18%"), Three - None,
+			  PerPoint * 12.0f * 3.0f / 100.0f, 0.0001f);
+	TestEqual(TEXT("eleven add only ten's worth, 60%"), Eleven - None, PerPoint * 12.0f * 10.0f / 100.0f, 0.0001f);
 	return true;
 }
 
@@ -1108,12 +1110,13 @@ bool FCataclysmRemainsPlaguePitShredTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmRemainsPickedCleanTest,
-	"Cataclysm.Remains.PickedCleanRestoresHealthForEveryThreePointsWhenRemainsAreConsumed",
+	"Cataclysm.Remains.PickedCleanRestoresHealthForEveryPointWhenRemainsAreConsumed",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Picked Clean's real rows at 6 points: consuming remains restores 1% of maximum health for every 3 points, 2%.
- * CONTROL: at 2 points it restores nothing.
+ * Picked Clean's real row: consuming remains restores 0.25% of maximum health a point, 0.5% at 2 points and 2% at its 8
+ * -- since the "every point pays" batch (2026-12-20), where it was 1% for every 3 points and 2 points restored nothing.
+ * CONTROL: without the node it restores nothing.
  */
 bool FCataclysmRemainsPickedCleanTest::RunTest(const FString&)
 {
@@ -1127,8 +1130,8 @@ bool FCataclysmRemainsPickedCleanTest::RunTest(const FString&)
 		return false;
 	}
 	ACataclysmEnemyCharacter* Dead = RemainsCreatureAt(World, FVector(8 * M, 8 * M, 0));
-	const float PerStep = RowValue(TEXT("Necromancer_basic_os_b1#1"));
-	if (!TestNotNull(TEXT("set-up: a creature"), Dead) || !TestTrue(TEXT("set-up: the row"), PerStep > 0.0f))
+	const float PerPoint = RowValue(TEXT("Necromancer_basic_os_b1#1"));
+	if (!TestNotNull(TEXT("set-up: a creature"), Dead) || !TestTrue(TEXT("set-up: the row"), PerPoint > 0.0f))
 	{
 		return false;
 	}
@@ -1142,14 +1145,18 @@ bool FCataclysmRemainsPickedCleanTest::RunTest(const FString&)
 		return Player.Health() - Before;
 	};
 
+	Player.Hold({});
+	const float Without = ConsumeOne();
 	Player.Hold({{PickedClean, 2}});
 	const float AtTwo = ConsumeOne();
-	Player.Hold({{PickedClean, 6}});
-	const float AtSix = ConsumeOne();
+	Player.Hold({{PickedClean, 8}});
+	const float AtEight = ConsumeOne();
 
-	TestEqual(TEXT("CONTROL: at 2 points consuming remains restores nothing"), AtTwo, 0.0f, 0.01f);
-	TestEqual(TEXT("at 6 points it restores 2% of maximum health"), AtSix,
-			  Player.MaximumHealth() * PerStep * 2.0f / 100.0f, 0.5f);
+	TestEqual(TEXT("CONTROL: without Picked Clean consuming remains restores nothing"), Without, 0.0f, 0.01f);
+	TestEqual(TEXT("at 2 points it restores 0.5% of maximum health"), AtTwo,
+			  Player.MaximumHealth() * PerPoint * 2.0f / 100.0f, 0.5f);
+	TestEqual(TEXT("at 8 points it restores 2% of maximum health"), AtEight,
+			  Player.MaximumHealth() * PerPoint * 8.0f / 100.0f, 0.5f);
 	return true;
 }
 

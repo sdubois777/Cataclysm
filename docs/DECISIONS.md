@@ -2,6 +2,71 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Thirteen passive nodes that paid only at a step of points pay from their first point, with the same total at full points (the "every point pays" batch, section B)
+
+**SAID FIRST.**
+- **The design workbook is not written yet.** The rows are in `tools/reapply_every_point_pays_workbook.py` and in the
+  generated tables, which were made from a copy of the workbook with the batch applied. The workbook is written when it
+  is this batch's turn, after the Ritualist batch. Until then
+  `test_reapply_every_point_pays_workbook.py::test_the_committed_workbook_holds_the_batch` fails, as it should.
+- **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
+  steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
+- **Sections A and C are not in this entry.** Section A, four nodes that need a per-point part added, waits for the
+  coordinating session's figures. Section C, removing the conditions kept for a future row, waits for its answer on
+  `kill_chain_within_seconds`, which Soul Tide's row uses.
+
+**WHAT THE OWNER DECIDED.** 2026-12-20, through the coordinating session: a passive node pays from its first point. No
+multi-point ladders: a "for every N points" sentence becomes one row a point, and a decimal is allowed. A threshold
+bonus is still welcome where every point also pays. The brief is `.claude/windows/every_point_pays_batch_2026-12-20.md`.
+
+**THE SHAPE IS THE OWNER'S RULING, NOT DERIVED FROM RESEARCH.** No genre research was done for this entry. The figures
+follow from one rule: the total at the node's full points stays what the ladder gave, divided evenly over the points.
+
+| Node | Points | Rows replaced | Row written | At full points |
+|---|---|---|---|---|
+| Bloodthirst | 8 | life leech 1 from 3 and from 6 | life leech 0.25 a point | 2 |
+| Crimson Tide | 8 | life leech 1 from 2, 4, 6, 8; heal per 10 Fervour 1 from 2, 4, 6, 8 | life leech 0.5 a point; heal per 10 Fervour 0.5 a point | 4; 4 |
+| Brutal Determination | 10 | life leech 1 from 2, 4, 6, 8, 10 | life leech 0.5 a point | 5 |
+| Deeper Cuts | 10 | added health cost 1 from 2, 4, 6, 8, 10 | added health cost 0.5 a point | 5 |
+| Battle-Scarred | 8 | life leech 1 from 2, 4, 6, 8, at or below half health | life leech 0.5 a point, at or below half health | 4 |
+| The Breaking Point | 8 | window 1 second from 2, 4, 6, 8 | window 0.5 seconds a point | 4, on a 3 second base |
+| Bloodletting | 8 | Fervour a second 1 from 2, 4, 6, 8, at or below half health | Fervour a second 0.5 a point, at or below half health | 4 |
+| Blood Coin | 12 | Fervour a cast 1 from 3, 6, 9, 12 | Fervour a cast 0.3333 a point | 3.9996 |
+| Rolling Debt | 6 | delay 1 second from 2, 4, 6 | delay 0.5 seconds a point | 3 |
+| Mending Dead | 6 | permanent minion regeneration 1% from 2, 4, 6 | 0.5% a point | 3% |
+| Lingering Rot | 8 | ground 1 second from 2, 4, 6, 8; its damage 10% from 2 | ground 4 seconds from the first point; its damage 1.25% a point | 4 seconds; 10% |
+| Mantle of Bone | 12 | detonation 1% of maximum health from 2 to 12; armour 1% a remains from 2 to 12 | detonation 0.5% a point; armour 0.5% a point a remains | 6%; 6% a remains |
+| Picked Clean | 8 | restore 1% of maximum health from 3 and from 6 | restore 0.25% a point | 2% |
+
+61 rows are replaced by 16. Three rows are kept as they were: Crimson Tide's instant leech at 5 points (a threshold the
+owner's rule allows, and the first point already pays), The Breaking Point's flag, and Mantle of Bone's detonation flag.
+The Passive Effects sheet goes from 1194 rows to 1149. Each sentence in the class tree files now says "per point".
+
+**JUDGEMENTS, LABELLED AS SUCH.** Both were put to the coordinating session on 2026-12-20; no answer had arrived when
+this was written.
+- **Lingering Rot's ground is a fixed 4 seconds from the first point, and its damage is what grows.** Half a second of
+  ground a point would give a first point that does nothing: a ground zone first deals damage one second after it
+  appears (`ACataclysmGroundZone`, the sweep timer's first delay is its tick of 1 second), so ground shorter than a
+  second never deals damage. `test_lingering_rot_ground_outlasts_the_first_damage_sweep` holds that reason.
+- **Blood Coin is 0.3333 a point**, which gives 3.9996 Fervour a cast at 12 points rather than 4. The sentence says
+  "0.3333". The alternative was 0.25 a point with a threshold, which changes the total.
+
+**HOW THE OLDER SCRIPTS STAY TRUE.** Six older scripts wrote these nodes' rows (the Demonic tree rework, the War data
+rows, the Riposte, Discharge and Tide rows, and the Death finish B, finish C and remains rows). They are not changed.
+The new script has a `take_out` that puts the ladders and the old sentences back, and
+`tools/tests/without_the_every_point_pays_batch.py` gives those scripts' tests a copy of the workbook and the tree files
+with the batch taken out. Their checks on the generated tables, which are not taken back, hold the batch's rows in
+place of the steps it replaced. `without_the_war_trees_rows.py` takes this batch out first, so every take-out helper
+that starts from it does too. This follows the Saboteur rework's `without_the_saboteur_rework.py`.
+
+**OTHER LADDERS NOT IN THIS BATCH.** The generated table still holds stepped action rows on three nodes the brief does
+not name: Open Wound (`Berserker_dw_006`, 3% from each of 2 to 6 points), Keep the Count (`Shadow_basic_d_c1`, from 3
+and 6) and the Shadow keystone `Shadow_keystone_d_kC` (from 5 and 10). Keep the Count is changed by the Shadow tree's
+own branch. `Cataclysm.EvadeAndFull.AStepAtEachThresholdIsItsOwnRowWithItsOwnName`, which needs a node with steps, now
+reads Open Wound in place of Picked Clean.
+
+---
+
 ## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
 
 **SAID FIRST.**

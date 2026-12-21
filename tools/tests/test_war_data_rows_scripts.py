@@ -30,8 +30,11 @@ import reapply_war_data_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import without_the_aura_reservation  # noqa: E402
+import without_the_every_point_pays_batch  # noqa: E402
 
-DOCS = REPO_ROOT / "docs"
+# THE TREE FILES WITH THE "EVERY POINT PAYS" BATCH (2026-12-20) TAKEN OUT: it rewrote Bloodthirst's sentence, which the
+# sentence script here wrote. `without_the_every_point_pays_batch.py` says why.
+DOCS = without_the_every_point_pays_batch.every_tree()
 # COMPARED WITH THE AURA RESERVATION OF 2026-11-27 TAKEN OUT: it came after this script and adds rows to its nodes.
 # `without_the_aura_reservation.py` says why.
 WORKBOOK = without_the_aura_reservation.workbook()
@@ -164,10 +167,14 @@ def test_the_generated_csv_holds_the_rows():
                     number(row["PerPointFrom"]))
                    for row in csv.DictReader(handle)]
     for node, _, row in _all_rows():
+        # A ROW THE "EVERY POINT PAYS" BATCH REPLACED IS GONE FROM THE TABLE, held rather than skipped.
+        held = 1
+        if node in without_the_every_point_pays_batch.REPLACED:
+            held = int(without_the_every_point_pays_batch.batch_still_writes(node, row))
         wanted = (node, row.stat, row.kind, float(row.value), row.tags or "", row.cond or "",
                   float(row.cond_value or 0), row.scale or "", float(row.step or 0), float(row.option or 0),
                   float(row.min_points or 0), float(row.cap or 0), float(row.per_point_from or 0))
-        assert written.count(wanted) == 1, wanted
+        assert written.count(wanted) == held, wanted
 
 
 def _values(sheet) -> list[tuple]:

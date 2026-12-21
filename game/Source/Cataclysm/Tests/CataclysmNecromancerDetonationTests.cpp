@@ -1128,8 +1128,8 @@ bool FCataclysmNecromancerDetonationRowsTest::RunTest(const FString&)
 		{TEXT("Necromancer_basic_ch_stem1"), 0, TEXT("minion_detonation_damage"), TEXT("increased"), 2.0f, 1, TEXT(""), 0, -1.0f, TEXT("")},
 		{TEXT("Necromancer_basic_ch_stem2"), 0, TEXT("minion_extra_raise_chance"), TEXT("flat"), 8.0f, 1, TEXT(""), 0, -1.0f, TEXT("")},
 		{TEXT("Necromancer_basic_ch_a0"), 0, TEXT("minion_detonation_damage"), TEXT("increased"), 1.0f, 1, TEXT("minions_near_the_minion"), 5, 3.0f, TEXT("")},
-		{TEXT("Necromancer_basic_ch_a1"), 0, TEXT("minion_detonation_rot_seconds"), TEXT("flat"), 1.0f, 4, TEXT(""), 0, -1.0f, TEXT("")},
-		{TEXT("Necromancer_basic_ch_a1"), 0, TEXT("minion_detonation_rot_percent"), TEXT("flat"), 10.0f, 1, TEXT(""), 0, -1.0f, TEXT("")},
+		{TEXT("Necromancer_basic_ch_a1"), 0, TEXT("minion_detonation_rot_seconds"), TEXT("flat"), 4.0f, 1, TEXT(""), 0, -1.0f, TEXT("")},
+		{TEXT("Necromancer_basic_ch_a1"), 0, TEXT("minion_detonation_rot_percent"), TEXT("flat"), 1.25f, 1, TEXT(""), 0, -1.0f, TEXT("")},
 		{TEXT("Necromancer_basic_ch_a2"), 0, TEXT("minion_detonation_damage"), TEXT("increased"), 1.0f, 1, TEXT("own_stacks"), 5, -1.0f, TEXT("minion_detonated")},
 		{TEXT("Necromancer_basic_ch_b1"), 0, TEXT("minion_detonation_damage"), TEXT("increased"), 1.0f, 1, TEXT("minion_seconds_active"), 5, -1.0f, TEXT("")},
 		{TEXT("Necromancer_basic_ch_b2"), 0, TEXT("minion_explodes_at_lifespan_end_chance"), TEXT("flat"), 10.0f, 1, TEXT(""), 0, -1.0f, TEXT("")},
@@ -1163,18 +1163,24 @@ bool FCataclysmNecromancerDetonationRowsTest::RunTest(const FString&)
 		TestEqual(*(Label + TEXT(": its rows")), Found, Want.Rows);
 	}
 
-	// LINGERING ROT'S SECONDS, ONE A STEP: from 2, 4, 6 and 8 points.
-	TArray<int32> From;
+	// LINGERING ROT, SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20): its 4 seconds fixed from the first point, and its
+	// damage 1.25% a point, so the first point lays ground that lasts past its first damage, a second in.
 	for (const FCataclysmPassiveEffectRow* Effect :
 		 UCataclysmPassiveTree::EffectsFor(Effects, FName(TEXT("Necromancer_basic_ch_a1"))))
 	{
 		if (Effect->Stat == TEXT("minion_detonation_rot_seconds"))
 		{
-			From.Add(Effect->MinPoints);
+			TestEqual(TEXT("Lingering Rot's seconds come whole from the first point"), Effect->MinPoints, 1);
+			TestEqual(TEXT("and are paid once at 1 point"), UCataclysmPassiveTree::PointsPaid(*Effect, 1), 1);
+		}
+		else if (Effect->Stat == TEXT("minion_detonation_rot_percent"))
+		{
+			TestEqual(TEXT("Lingering Rot's damage is paid every point"), Effect->MinPoints, 0);
+			TestEqual(TEXT("so 10% at its 8"),
+					  Effect->ValuePerPoint * static_cast<float>(UCataclysmPassiveTree::PointsPaid(*Effect, 8)), 10.0f,
+					  0.001f);
 		}
 	}
-	From.Sort();
-	TestTrue(TEXT("Lingering Rot's seconds come at 2, 4, 6 and 8 points"), From == TArray<int32>({2, 4, 6, 8}));
 	return true;
 }
 

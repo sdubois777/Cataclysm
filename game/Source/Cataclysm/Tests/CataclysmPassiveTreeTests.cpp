@@ -4367,9 +4367,10 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 	//
 	// BRUTAL DETERMINATION IS NOW THE SOURCE, and Undying Hunger increases what it
 	// supplies. It was a flat 0.4% a point; since the tree rework the project
-	// owner approved on 2026-11-24 it is "+1% Life Leech for every 2 points",
-	// five flat rows of 1 from 2, 4, 6, 8 and 10 points, so a whole 1% arrives
-	// every second point and ten points give 5%. This test is the end-to-end statement:
+	// owner approved on 2026-11-24 it was "+1% Life Leech for every 2 points",
+	// five flat rows of 1 from 2, 4, 6, 8 and 10 points; since the "every point
+	// pays" batch (2026-12-20) it is one flat row of 0.5% a point, so ten points
+	// still give 5% and the first point gives 0.5%. This test is the end-to-end statement:
 	// a point spent on a real character, through the real pipeline, reaching an
 	// attribute that was zero and could not have been anything else.
 	//
@@ -4426,12 +4427,11 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 	const FName Node(TEXT("Masochist_basic_spine_004"));
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("Brutal Determination grants five rows, one for every 2 points"),
-				   Effects.Num(), 5))
+	if (!TestEqual(TEXT("Brutal Determination grants one row, paid every point"),
+				   Effects.Num(), 1))
 	{
 		return false;
 	}
-	TArray<int32> FromPoints;
 	for (const FCataclysmPassiveEffectRow* Effect : Effects)
 	{
 		TestEqual(TEXT("each is life leech"), Effect->Stat, FString(TEXT("life_leech")));
@@ -4442,11 +4442,9 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 		// thing quietly.
 		TestEqual(TEXT("supplying a base rather than increasing one"),
 				  Effect->ValueKind, FString(TEXT("flat")));
-		TestEqual(TEXT("a whole 1%"), Effect->ValuePerPoint, 1.0f, 0.001f);
-		FromPoints.Add(Effect->MinPoints);
+		TestEqual(TEXT("0.5% a point"), Effect->ValuePerPoint, 0.5f, 0.001f);
+		TestEqual(TEXT("from the first point"), Effect->MinPoints, 0);
 	}
-	FromPoints.Sort();
-	TestEqual(TEXT("from 2, 4, 6, 8 and 10 points"), FromPoints, TArray<int32>({2, 4, 6, 8, 10}));
 
 	const FGameplayAttribute Leech = Vital::GetLifeLeechAttribute();
 
@@ -4457,12 +4455,12 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 	TestEqual(TEXT("a Masochist starts with no life leech at all"), Before, 0.0f,
 			  0.001f);
 
-	// FIVE POINTS FIRST: the rows from 2 and 4 points, and not the one from 6.
+	// ONE POINT FIRST: the first point pays.
 	FCataclysmPassiveAllocation Partway;
-	Partway.Add(Node, 5);
+	Partway.Add(Node, 1);
 	State->SetPassiveAllocation(Partway, TArray<FName>());
 	Equipment->RefreshAttributes(AbilitySystem);
-	TestEqual(TEXT("five points give two per cent"), AbilitySystem->GetNumericAttribute(Leech), 2.0f, 0.001f);
+	TestEqual(TEXT("one point gives half a per cent"), AbilitySystem->GetNumericAttribute(Leech), 0.5f, 0.001f);
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 10);
@@ -4475,7 +4473,7 @@ bool FCataclysmPassiveGivesTheMasochistLifeLeechTest::RunTest(const FString&)
 
 	const float After = AbilitySystem->GetNumericAttribute(Leech);
 
-	// FIVE PER CENT, FROM TEN POINTS: one for every two. Pinned as a figure
+	// FIVE PER CENT, FROM TEN POINTS: half of one a point. Pinned as a figure
 	// rather than as a relationship, unlike the armour test above, and the
 	// difference is the point: armour has a class base that tuning moves, and
 	// this stat has none, so the whole of what is here came from the node.
@@ -5715,13 +5713,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveBreakingPointOnARealCharacterT
  * The Breaking Point on a real character, hurt for real. Issue #1025.
  *
  * "Dropping below 50% health converts all damage you take into Bleeding over 5
- * seconds. The conversion lasts 3 seconds, and 1 second longer for every 2
- * points, and cannot happen more than once every 10 seconds."
+ * seconds. The conversion lasts 3 seconds, and 0.5 seconds longer per point,
+ * and cannot happen more than once every 10 seconds."
  *
  * THE SECOND SENTENCE READ "increased by 5% per point" UNTIL THE TREE REWORK THE
  * PROJECT OWNER APPROVED ON 2026-11-24, which made it 4.2 seconds at full points,
- * a decimal a player sees. It is now four flat rows of 1 second, from 2, 4, 6 and
- * 8 points, on the same 3 second base: 7 seconds at full points.
+ * a decimal a player sees. It was then four flat rows of 1 second, from 2, 4, 6
+ * and 8 points, and since the "every point pays" batch (2026-12-20) it is one
+ * flat row of half a second a point, on the same 3 second base: 7 seconds at full
+ * points either way, and the first point now lengthens it.
  *
  * WHAT IT CAUGHT, WHICH IS WHY IT IS WORTH THE SPAWN. The window resolved to
  * ZERO on every real character, so the node converted nothing at all, and
@@ -5798,24 +5798,26 @@ bool FCataclysmPassiveBreakingPointOnARealCharacterTest::RunTest(const FString&)
 	// window assertions below would then be measuring a base nobody lengthened.
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(EffectTable, Node);
-	if (!TestEqual(TEXT("The Breaking Point grants its flag and four window rows"),
-				   Effects.Num(), 5))
+	// ONE WINDOW ROW OF HALF A SECOND A POINT since the "every point pays" batch
+	// (2026-12-20), where there were four of a second each from 2, 4, 6 and 8.
+	if (!TestEqual(TEXT("The Breaking Point grants its flag and one window row"),
+				   Effects.Num(), 2))
 	{
 		return false;
 	}
 
-	TArray<int32> WindowFromPoints;
+	int32 WindowRows = 0;
 	for (const FCataclysmPassiveEffectRow* Row : Effects)
 	{
 		if (Row->Stat == FString(Conversion::WindowStat))
 		{
-			TestEqual(TEXT("each window row is flat"), Row->ValueKind, FString(TEXT("flat")));
-			TestEqual(TEXT("of one second"), Row->ValuePerPoint, 1.0f);
-			WindowFromPoints.Add(Row->MinPoints);
+			++WindowRows;
+			TestEqual(TEXT("the window row is flat"), Row->ValueKind, FString(TEXT("flat")));
+			TestEqual(TEXT("of half a second"), Row->ValuePerPoint, 0.5f);
+			TestEqual(TEXT("paid from the first point"), Row->MinPoints, 0);
 		}
 	}
-	WindowFromPoints.Sort();
-	TestEqual(TEXT("from 2, 4, 6 and 8 points"), WindowFromPoints, TArray<int32>({2, 4, 6, 8}));
+	TestEqual(TEXT("one of the two rows is the window's"), WindowRows, 1);
 
 	const FGameplayAttribute WindowAttribute =
 		Resource::GetDamageToBleedingWindowAttribute();
@@ -5835,17 +5837,17 @@ bool FCataclysmPassiveBreakingPointOnARealCharacterTest::RunTest(const FString&)
 				  Resource::GetDamageToBleedingOnLowHealthAttribute()),
 			  0.0f, 0.001f);
 
-	// THREE POINTS FIRST: the row from 2 points and not the one from 4.
+	// THREE POINTS FIRST: half a second for each.
 	FCataclysmPassiveAllocation Partway;
 	Partway.Add(Node, 3);
 	State->SetPassiveAllocation(Partway, TArray<FName>());
 	Equipment->RefreshAttributes(AbilitySystem);
-	TestEqual(TEXT("three points make the window 4 seconds"),
-			  AbilitySystem->GetNumericAttribute(WindowAttribute), 4.0f, 0.001f);
+	TestEqual(TEXT("three points make the window 4.5 seconds"),
+			  AbilitySystem->GetNumericAttribute(WindowAttribute), 4.5f, 0.001f);
 
 	// EIGHT POINTS, WHICH IS THE NODE'S OWN MAXIMUM, so the figure below is what
-	// a player who committed to it actually gets: 3 seconds and 1 for every 2
-	// points, 7.
+	// a player who committed to it actually gets: 3 seconds and half a second a
+	// point, 7.
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 8);
 	State->SetPassiveAllocation(Allocation, TArray<FName>());
@@ -6521,8 +6523,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveMutilationMasteryOnARealCharac
  * "+1% increased melee damage per point for every 2% of Life Leech you have."
  * Eight points, scaled by `life_leech` in steps of 2, scoped to `Type.Melee`.
  *
- * THE LEECH IS REAL TOO: Brutal Determination at ten points, "+1% Life Leech for
- * every 2 points", gives this Masochist 5%, which is two whole steps of 2. So
+ * THE LEECH IS REAL TOO: Brutal Determination at ten points, "+0.5% Life Leech
+ * per point" since the "every point pays" batch (2026-12-20), gives this Masochist 5%, which is two whole steps of 2. So
  * eight points of Ravenous add 16 to the melee increases, and nothing to a hit
  * that is not melee.
  *
@@ -18771,8 +18773,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBattleScarredTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** `Masochist_basic_fc_b0` Battle-Scarred: "While you are at or below 50% health,
- *  +1% Life Leech for every 2 points." Four flat rows of 1, from 2, 4, 6 and 8
- *  points, under `health_at_or_below` 50. It was "+2% increased Armor per point
+ *  +0.5% Life Leech per point." One flat row of 0.5 a point under
+ *  `health_at_or_below` 50, since the "every point pays" batch (2026-12-20); it
+ *  was four rows of 1 from 2, 4, 6 and 8 points, the same 4% at 8. It was "+2% increased Armor per point
  *  for each unique debuff on you" until the tree rework the project owner
  *  approved on 2026-11-24, and this test was
  *  `BattleScarredRaisesARealMasochistsArmourForEachUniqueDebuff`. Life leech is
@@ -18813,10 +18816,10 @@ bool FCataclysmBattleScarredTest::RunTest(const FString&)
 	AtHealthShare(0.5f);
 	TestEqual(TEXT("at half health, eight points give 4% life leech"), Leech() - Whole, 4.0f, 0.001f);
 
-	// ONE STEP SHORT: five points are the rows from 2 and 4.
-	Take(Player, TEXT("Masochist_basic_fc_b0"), 5);
+	// THE FIRST POINT PAYS.
+	Take(Player, TEXT("Masochist_basic_fc_b0"), 1);
 	AtHealthShare(0.5f);
-	TestEqual(TEXT("and five points give 2%"), Leech() - Whole, 2.0f, 0.001f);
+	TestEqual(TEXT("and one point gives 0.5%"), Leech() - Whole, 0.5f, 0.001f);
 
 	AtHealthShare(0.51f);
 	TestEqual(TEXT("and just above half health, nothing"), Leech(), Whole, 0.001f);

@@ -889,7 +889,11 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
-AUTHORED_ROWS = 1194
+#: AND TO 1149 ON 2026-12-20, THE "EVERY POINT PAYS" BATCH'S SECTION B
+#: (`tools/reapply_every_point_pays_workbook.py`): thirteen nodes' "for every N points" ladders. 61 rows are replaced
+#: by 16 -- one row a point for each ladder, Lingering Rot's 4 seconds fixed from the first point among them -- and 3
+#: are kept as they were (Crimson Tide's instant leech at 5, The Breaking Point's flag, Mantle of Bone's): 45 fewer.
+AUTHORED_ROWS = 1149
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3274,7 +3278,8 @@ VALUE_FORMS = {
     # one node each, told apart by the words after each number. Lingering Rot's "1 second for every 2 points" and "10% of
     # the detonation's damage"; Mass Grave's "within 3 metres" and "each for 40% damage"; Living Bombs' "a 50% chance to
     # raise a husk" and "lasts 8 seconds"; The Horde Ascendant's "within 10 metres" and "at 10% of its damage".
-    "minion_detonation_rot_seconds": ("{value:g} second for every",),
+    # AND, SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Lingering Rot's fixed "rotting ground for 4 seconds".
+    "minion_detonation_rot_seconds": ("{value:g} second for every", "rotting ground for {value:g} seconds"),
     "minion_detonation_rot_percent": ("{value:g}% of the detonation",),
     "minion_detonation_spreads_percent": ("each for {value:g}% damage",),
     "minion_detonation_spread_radius_metres": ("within {value:g} metres",),
@@ -3284,7 +3289,9 @@ VALUE_FORMS = {
     "minion_skill_copy_damage_percent": ("at {value:g}% of its damage",),
     # MANTLE OF BONE'S DETONATION, the Death finish's slice D (2026-11-26): "dealing 1% for every 2 points of the dead
     # creature's maximum health", a row at each step, beside its flag's 1.
-    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",),
+    # "PER POINT" SINCE THE "EVERY POINT PAYS" BATCH (2026-12-20), Mantle of Bone's 0.5% a point.
+    "remains_detonation_percent_of_maximum_health": ("{value:g}% for every 2 points of the dead creature's maximum",
+                                                     "{value:g}% per point of the dead creature's maximum"),
     # AND GRAVEFINDER'S REACH, the same slice: "within 1 metre per point of remains".
     "remains_raise_reach_metres": ("{value:g} metre per point",),
     # AND MANY MADE ONE, the same slice: "each point takes 2 off the percentage".
@@ -5597,6 +5604,9 @@ STATED_ONCE_BESIDE_A_PER_POINT_ROW = {
 ONE_ROW_FOR_EACH_POINT_COUNT = {"Berserker_dw_006": "Open Wound's wound lasts 2 seconds per point"}
 
 FIXED_FROM_THE_FIRST_POINT = frozenset({
+    # LINGERING ROT'S "rotting ground for 4 seconds" (the "every point pays" batch, 2026-12-20): one figure from the
+    # first point, because half a second of ground is gone before its first damage; its damage is the per-point part.
+    ("Necromancer_basic_ch_a1", "minion_detonation_rot_seconds"),
     # MADE ROOM'S DETONATION ON RELEASE (the finishing of the Death Cataclysm, slice C, 2026-11-26): "A minion of yours
     # that is released to make room for another detonates as it goes" is one switch whatever the points; the two
     # increases beside it are the per-point figures.

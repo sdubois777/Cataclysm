@@ -102,8 +102,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWarDataRowsThresholdsTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Bloodthirst, "+1% life leech on all melee attacks for every 3 points": two rows, from 3 and from 6, each paid once,
- * so 1 at 3 points and 2 at 8. Pain is Power's "At 5 points: This bonus also applies to retaliation damage": nothing at
+ * Bloodthirst, "+0.25% life leech on all melee attacks per point": one row paid every point, so 0.25 at 1 point and 2
+ * at its 8 -- the 2 its two rows from 3 and from 6 gave until the "every point pays" batch (2026-12-20), which also
+ * made its first point pay. Pain is Power's "At 5 points: This bonus also applies to retaliation damage": nothing at
  * 4, every point from 5. Aura of Pain's "Enemies within 3 meters": 3 metres at one point and at eight. Iron
  * Constitution's "At 5 points: Gain HP equal to 10% of your Armor value" and Walking Fortress's "At 6 points": nothing
  * below, one armour-scaled or health-scaled row from. THE CONTROLS are each node's per-point row, which grows with the
@@ -121,17 +122,15 @@ bool FCataclysmWarDataRowsThresholdsTest::RunTest(const FString&)
 
 	// BLOODTHIRST.
 	const TCHAR* Bloodthirst = TEXT("Berserker_trunk_002");
-	TestEqual(TEXT("Bloodthirst at 2 points grants no life leech"),
-			  OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 2), TEXT("life_leech"), ECataclysmStatBucket::Flat).Num(), 0);
-	TestEqual(TEXT("Bloodthirst at 3 points grants 1% life leech"),
+	TestEqual(TEXT("Bloodthirst at 1 point grants 0.25% life leech"),
+			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 1), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
+			  0.25f, 0.001f);
+	TestEqual(TEXT("Bloodthirst at 3 points grants 0.75%"),
 			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 3), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
-			  1.0f, 0.001f);
-	TestEqual(TEXT("Bloodthirst at 5 points still grants 1%"),
-			  Summed(OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 5), TEXT("life_leech"), ECataclysmStatBucket::Flat)),
-			  1.0f, 0.001f);
+			  0.75f, 0.001f);
 	const TArray<FCataclysmStatModifier> AtEight =
 		OnStat(GrantedBy(Nodes, Effects, Bloodthirst, 8), TEXT("life_leech"), ECataclysmStatBucket::Flat);
-	TestEqual(TEXT("Bloodthirst at 8 points grants 2%, not the 2.4 a 0.3 a point would"), Summed(AtEight), 2.0f, 0.001f);
+	TestEqual(TEXT("Bloodthirst at 8 points grants 2%, what its two steps gave"), Summed(AtEight), 2.0f, 0.001f);
 	const FGameplayTag Melee = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Melee")), /*ErrorIfNotFound=*/false);
 	for (const FCataclysmStatModifier& Each : AtEight)
 	{
