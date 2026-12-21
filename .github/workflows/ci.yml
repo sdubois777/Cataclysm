@@ -1,7 +1,7 @@
 name: CI
 
-# Runs on every pull request into development or main, and on those branches
-# themselves. `development` is the working branch; `main` is production and only
+# Runs on every pull request into development or main, and on main itself.
+# `development` is the working branch; `main` is production and only
 # receives release merges from development. The full balance sweep is a separate,
 # manually triggered job further down, because it is slow and gates nothing.
 #
@@ -15,7 +15,13 @@ on:
   pull_request:
     branches: [main, development]
   push:
-    branches: [main, development]
+    branches: [main]
+    # MAIN ONLY, NOT DEVELOPMENT, since 2026-12-21, for the reason unreal.yml
+    # gives for the compile. A pull request can merge into development only when
+    # it is up to date with it, so its own run has just tested that exact tree:
+    # the last 25 merges before this change each have the same git tree as the
+    # head of their pull request. The run after the merge repeated a finished
+    # check. To run it on development anyway, start this workflow by hand.
   workflow_dispatch:
 
 concurrency:
