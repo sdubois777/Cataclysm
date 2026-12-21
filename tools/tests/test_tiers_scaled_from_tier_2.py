@@ -6,9 +6,10 @@ good. Probably good to scale it through the rest of the tiers". Until then tiers
 The coordinating session accepted the figures the same day (`docs/DECISIONS.md`, 2026-12-21):
 
 - THE CARRIED RATIO. The owner's character grew 1.47 times in health (820 to 1,208) and about 1.35 times in damage a
-  blow (the median blow of its three main damage sources) from tier 1's boss win at level 18 to tier 2's middle floors
-  at level 26. Nobody has played past tier 2, so that growth is carried to every later tier, AN ASSUMPTION each tier
-  is to be re-fitted from the owner's play when the owner reaches it, as tier 2 was.
+  blow (the mean of Compel's x1.31 and the Skeletal Mage's x1.39, median blows; its Imps' x1.03 was not counted) from
+  tier 1's boss win at level 18 to tier 2's middle floors at level 26. Nobody has played past tier 2, so that growth
+  is carried to every later tier, AN ASSUMPTION each tier is to be re-fitted from the owner's play when the owner
+  reaches it, as tier 2 was.
 - THE RISE. Against it, each tier's enemies hit 5% harder and have 10% more health than the tier before's: hit x1.5435
   and health x1.485 a tier, for the median Common over twelve floor shapes and for the arena boss alike.
 - The Herald and Legendary half holds through tier 8.

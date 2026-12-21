@@ -2,6 +2,88 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — Tiers 3 to 8 are scaled from tier 2: each tier's enemies hit 1.54 times as hard and have 1.49 times the health of the tier before's, the owner's growth from tier 1 to tier 2 carried with 5% and 10% on top
+
+**SAID FIRST.**
+- **Nobody has played past tier 2.** Every figure for tiers 3 to 8 carries one measured step, tier 1's boss win to
+  tier 2's middle floors, forward five more times. **Each tier is to be re-fitted from the owner's play when the owner
+  reaches it**, as tier 2 was.
+- **Not yet built in Unreal when this was written.** The game's tables were edited and the Python suite reads them;
+  no automation test had run against them.
+- **The carried character loses more first floors each tier, by design of the rise.** Walked as
+  `tools/tests/test_tiers_scaled_from_tier_2.py` walks tier 3, the owner's tier 2 character grown by the carried ratio
+  lost 14 of 81 of tier 4's opening first floors, 22 of 82 at tier 5, 19 of 73 at tier 6, 42 of 85 at tier 7 and 47
+  of 80 at tier 8, the median lowest health on a won floor falling from 57% to 18%. The 5% and 10% rise compounds to
+  about twice the danger by tier 8 against a character that grows only by the carried ratio. No test pins these.
+- **The design's tier 8 table is a result now, not a target, and it moved a long way.** The reference character takes
+  about 13 times as many hits to die from a Common or an Elite (770 from an Imp where it was 60), about 25 times from
+  a Legendary or a Herald, and 1450 from the arena Gatekeeper where it was 2. The Elite Brute's slam (0.7% of its pool) and stomp (1.8%) no longer stun it at tier 8.
+- **The owner's energy shield, 290, is a lower bound**: the most any hit in the log broke.
+
+**The ruling.** The project owner, 2026-12-21, after playing tier 2 on the packaged game: "the t2 difficulty felt
+good. Probably good to scale it through the rest of the tiers". The coordinating session, the same day, under the
+owner's delegation, accepted the figures below: the carried ratio, health x1.47 and damage x1.35 a tier, and a rise
+of 5% in hit and 10% in health a tier against it; all of tiers 3 to 8 shipped at once; the Herald and Legendary half
+held through tier 8; the tier 8 hits-to-kill table, the Elite Brute and the Legendary Sentinel recomputed, with the
+design's reference character kept as the row label.
+
+**The measurement.** Copies of the packaged game's logs, `Cataclysm-backup-2026.12.21-18.40.00.log` for tier 2:
+floors 12 to 23 of a 38-floor dungeon, levels 25 to 26, on the package that carries tier 2's 11.7 times damage.
+- Twelve floors in 851 combat seconds, one death. Damage taken a floor as a share of the 1,208 health pool: median
+  95%, mean 90%, most 202%. Biggest hits 829 and 739. Minions landed 76% of the damage; 8.8 minion deaths a floor.
+- Health grew from 820 at tier 1's boss win (level 18) to 1,208: **x1.47**.
+- Median damage sent a blow, tier 1's boss win to tier 2: Compel 1,120 to 1,472 (x1.31), the Skeletal Mage 1,687 to
+  2,339 (x1.39), the Imps 1,007 to 1,033 (x1.03). **x1.35 is the mean of the first two**; the Imps' was not counted.
+  A judgement, labelled as one: the two that rose are the character's main damage, and the Imps' blow hardly moved.
+
+**The fit.** For each tier past 2, the Outpost damage scale is set so the median Common hit over twelve floor shapes
+(12, 25, 38 and 50 floors; first, middle and last floor) is (1.47 x 1.05) = 1.5435 times the tier before's, and the
+health scale so its health is (1.35 x 1.10) = 1.485 times. The other rings keep tier 1's ratios to the Outpost: x2.0,
+x2.4 and x1.4. The arena boss (the Gatekeeper, Cataclysm Boss rung, last floor of a 125-floor Cataclysm on the Pillar)
+takes the same two ratios from tier 2's 0.00807 and 1.89 through its arena multiples.
+
+| Tier | Outpost | Bulwark | Sanctuary | Pillar | Health scale | Arena health | Arena damage |
+| :-: | :-: | :-: | :-: | :-: | :-: | :-: | :-: |
+| 3 | 0.1121 | 0.2242 | 0.2690 | 0.1569 | 0.7266 | 2.32 | 0.00956 |
+| 4 | 0.0949 | 0.1898 | 0.2278 | 0.1329 | 0.6878 | 2.65 | 0.0105 |
+| 5 | 0.0847 | 0.1694 | 0.2033 | 0.1186 | 0.7194 | 2.83 | 0.0109 |
+| 6 | 0.0753 | 0.1506 | 0.1807 | 0.1054 | 0.7391 | 2.99 | 0.0112 |
+| 7 | 0.0837 | 0.1674 | 0.2009 | 0.1172 | 0.8519 | 3.16 | 0.0114 |
+| 8 | 0.0937 | 0.1874 | 0.2249 | 0.1312 | 1.0121 | 3.24 | 0.0114 |
+
+Realised in the simulation, the Common hit is 1.544, 2.381, 3.677, 5.672, 8.756 and 13.521 times tier 2's at tiers 3
+to 8, and the boss's 1.543 to 13.571. Until this entry tiers 3 to 8 stood on a line from 0.429 to 1.00, the same on
+every ring, with no health scale, no Herald and Legendary cut, and arena bosses at five times their rung's health and
+unmoved damage: tier 3's Common hit 5.9 times tier 2's, and its arena boss 441 times.
+
+**Where the health scale lives, and why.** In a new table, `enemy_stats.HEALTH_SCALE_BY_TIER` and
+`UCataclysmEnemyScore::HealthScaleByTier`, multiplying the creature the game builds (`strength_on_floor`,
+`UCataclysmEnemyStrength::StartingFiguresFor`), and not in `HEALTH_FACTOR_BY_TIER`. Every affix value is fitted to
+the design's creature (`affixes.damage_target` reads `stats_on_floor`), so moving the health factor would have moved
+the player's affix damage with it. Tiers 1 and 2 are 1.0.
+
+**The Corrupted Stalker is re-fitted by its existing rule**, "as dangerous as the Boss rung on the same floor"
+(`fight.fitted_to_the_game`): health multipliers 0.36, 0.37, 0.38, 0.46, 0.49 and 0.47 at tiers 3 to 8 (0.38 at each
+before), damage 0.58, 0.60, 0.66, 0.68, 0.93 and 1.26. Not in the brief; required by the rule, since the Boss rung it
+is measured against moved. Its damage on a ring follows the ring's damage scale over the Outpost's, as at tiers 1 and
+2. Tiers 1 and 2 reproduce their table.
+
+**No genre research.** This sets constants inside the existing shape: the damage scale by tier and ring, and the
+health a tier. The shape of the step, carry the player's measured growth and rise a little against it, is the
+coordinating session's judgement, labelled as one; it is the one tier 2 was fitted by, from play.
+
+**Tests.** `tools/tests/test_tiers_scaled_from_tier_2.py`: the game's tables equal the simulation's; the median
+Common and the arena boss each rise x1.5435 in hit and x1.485 in health a tier past 2, to 1%, and rise every tier;
+the owner's tier 2 character (level 26; x2.3778 health, 1,208 and 290 over the class's 630; x23.6548 damage, which
+removes 684 x 1.35 = 923 a second from tier 1's Cataclysm boss) loses at most 5 of tier 3's 75 opening first floors
+with a median lowest health of at least 65% (measured: 5, 70.2%); and tier 3's figures before this entry lose at
+least 60 (measured: all 75). Guard proof, `tools/prove_guard.py`: tier 5's Outpost figure lowered from 0.0847 to
+0.0747 in both the simulation and the game failed exactly
+`test_each_tier_hits_harder_and_lives_longer_than_the_last_by_the_ruled_step[the median Common]` and passed with it
+restored, 6 of 6.
+
+---
+
 ## 2026-12-20 — Seventeen passive nodes pay from their first point: thirteen ladders become one row a point with the same total, and four nodes gain a per-point part (the "every point pays" batch, sections A and B)
 
 **SAID FIRST.**
