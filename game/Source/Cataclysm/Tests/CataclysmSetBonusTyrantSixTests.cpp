@@ -421,9 +421,9 @@ bool FCataclysmTyrantSixOwnDeathTest::RunTest(const FString&)
 		TArray<ACataclysmMinion*> Left = {Made, Tyrants};
 		for (UCataclysmSummonSkill* Each : {ControlSkill, Skill})
 		{
-			for (const TObjectPtr<ACataclysmMinion>& Made : Each->Minions)
+			for (const TObjectPtr<ACataclysmMinion>& Held : Each->Minions)
 			{
-				Left.Add(Made.Get());
+				Left.Add(Held.Get());
 			}
 		}
 		Clear(Left);
