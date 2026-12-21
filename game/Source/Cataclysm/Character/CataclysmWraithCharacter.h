@@ -191,6 +191,15 @@ public:
 	/** What it is worth, as a percentage of an ordinary hit: the Special row of SkillSlots.csv, 150. */
 	static constexpr float SoulGrabDamagePercent = 150.0f;
 
+	/**
+	 * What Soul Grab IS, as gameplay tags: a ring at its own feet of the Strike shape, as the Brute's Stomp and the Abyssal
+	 * Warden's Molten Roar are, so its hit is a melee hit; and `Keyword.CC`, because it moves the player
+	 * (`ForcedMovement=Pull`) and the player skill tag rule gives forced movement `Keyword.CC`
+	 * (`tools/apply_skill_tags_2026_12_10.py`). No `Keyword.Stagger`: the design gives it no Stagger parameter. The
+	 * coordinating session's ruling of 2026-12-20, under the owner's rule of one ability, one kind of hit.
+	 */
+	static const TCHAR* SoulGrabTags;
+
 	/** How far from the Wraith's centre a pulled player is left, in centimetres: inside Reap's reach, so the next
 	 *  swing reaches them. A judgement. */
 	static constexpr float SoulGrabLeavesAtCm = 100.0f;

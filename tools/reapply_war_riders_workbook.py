@@ -25,9 +25,11 @@ which this script adds to the workbook as the `Condition 2` and `Condition Value
     30% (read after the blow is written, so "would reduce you below 30% HP" is the health it left).
   - Immovable: 2% damage reduction a point after 2 seconds without moving; from 5 points, the hit-taken Fervour doubled
     while standing still.
-  - Steeled Resolve: at 50 Fervour or more, 3% damage reduction a point and a drain of 5 Fervour a second (once); from 6
-    points 3 less, with no condition, which leaves 2 while the drain holds and nothing below 50 (a drain that sums to
-    nought or less takes nothing).
+  - Steeled Resolve: above 50 Fervour, 3% damage reduction a point and a drain of 5 Fervour a second (once); from 6
+    points 3 less, with no condition, which leaves 2 while the drain holds and nothing at 50 or below (a drain that sums
+    to nought or less takes nothing). WRITTEN AS "AT 50 OR MORE" until the Soul Collector tree's slice 3 (2026-12-20)
+    moved it to the strict `class_resource_points_above`, so "above N Fervour" means strictly above everywhere;
+    `tools/reapply_soul_collector_second_vow_workbook.py` wrote the change to the workbook.
 
 "+X% DAMAGE REDUCTION" WITHOUT "(MULTIPLICATIVE)" IS FLAT: the tree writes "(multiplicative)" where it means a More
 (Iron Wall, Dense Muscle), and the "Flat damage reduction" affix adds points of the same stat. A judgement.
@@ -49,7 +51,7 @@ R = base.Row
 MELEE = base.MELEE
 TWO_HANDED = {"cond2": "wielding_two_handed_weapon"}
 ABOVE_75 = {"cond": "class_resource_above", "cond_value": 75}
-AT_50 = {"cond": "class_resource_points_at_least", "cond_value": 50}
+ABOVE_50 = {"cond": "class_resource_points_above", "cond_value": 50}
 LABEL = "the War riders"
 
 #: (node, Node Name label, rows), in the shape `base.NODES` takes.
@@ -82,8 +84,8 @@ NODES: tuple[tuple[str, str, tuple[base.Row, ...]], ...] = (
         R("damage_reduction", "flat", 2, cond="stationary_for_seconds", cond_value=2),
         R("fervour_per_hit_taken", "more", 100, cond="while_stationary", min_points=5))),
     ("Bulwark_basic_trunk_009", "Steeled Resolve", (
-        R("damage_reduction", "flat", 3, **AT_50),
-        R("fervour_drain_per_second", "flat", 5, min_points=1, **AT_50),
+        R("damage_reduction", "flat", 3, **ABOVE_50),
+        R("fervour_drain_per_second", "flat", 5, min_points=1, **ABOVE_50),
         R("fervour_drain_per_second", "flat", -3, min_points=6))),
 )
 

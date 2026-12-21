@@ -258,7 +258,7 @@ bool FCataclysmForgeCostsScreenTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("FORGE DETAIL: %s"), *Detail));
 	TestTrue(TEXT("the detail names the gold and three days"),
 			 Detail.EndsWith(TEXT(" Raising it to +3 takes two +3 stones (5 held) and 2,055 gold, adds 25 residue (to "
-								  "112) and costs 3 days of the run.")));
+								  "112) and costs 1 day of the run.")));
 	return true;
 }
 

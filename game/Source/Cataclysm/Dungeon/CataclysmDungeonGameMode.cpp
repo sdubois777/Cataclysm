@@ -1648,6 +1648,8 @@ bool ACataclysmDungeonGameMode::EnterThePendingWalkIfReady()
 
 bool ACataclysmDungeonGameMode::ReturnToTheCapital()
 {
+	// AND A WALK ENDED HERE, if `LeaveEmpireDungeon` did not write the last floor's summary. Ruled 2026-12-20.
+	NoteTheFloorLeft();
 	UE_LOG(LogCataclysm, Log, TEXT("The walk is over: back to the capital."));
 	// THE MERCHANT RESTOCKS AFTER EVERY WALK, won or lost, one tier above this walk's (crafting slice 5, the owner's
 	// rulings of 2026-12-17). BEFORE THE TRIP, which writes the character record (`TravelTo` hands over), so the new
@@ -2642,6 +2644,7 @@ int32 ACataclysmDungeonGameMode::PopulateFloor()
 	FloorSecondsSincePlaced = 0.0f;
 	FloorClearedSeconds = -1.0f;
 	ForgetTheCombatSummary();
+	bCombatSummaryWritten = false;
 	TrialSeconds = 0.0f;
 
 	// AND THE PLAYER'S OWN FLOOR CLOCK, for "for every 15 seconds spent on the
@@ -3814,6 +3817,13 @@ void ACataclysmDungeonGameMode::BringTheNextWaveIn()
 	const int32 Finished = WavesArrived;
 	const int32 LeftStanding = WaveStillAlive();
 	const int32 ArrivedWith = WaveSpawned;
+
+	// **AND THE WAVE IS CLEARED, HERE, at its threshold**, before the next wave's floor forgets its clear time and its
+	// combat summary. A wave hands over with a tenth still alive, so the clear in `NoteTheFloorsClearTime`, which waits
+	// for none, never saw it: no COMBAT SUMMARY and no floor cleared this run, measured in the owner's play of
+	// 2026-12-20 (fourteen waves, no summary). Ruled by the coordinating session the same day: a wave thinned to its
+	// threshold counts as a floor cleared. The last wave, cleared to none, is cleared here too, once.
+	NoteTheFloorOrWaveCleared(LeftStanding);
 
 	// **THE LAST WAVE OF A DUNGEON FROM THE EMPIRE MAP OPENS A STAIRWELL IN THE ARENA'S MIDDLE, AND THE PLAYER STAYS.**
 	// Issue #3205, the owner, 2026-12-06: "Horde dungeons should get an exit stairwell in the middle and not
@@ -7915,6 +7925,16 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 		return;
 	}
 	// ONCE A FLOOR OR WAVE, THE FIRST TIME NONE OF ITS CREATURES IS ALIVE.
+	NoteTheFloorOrWaveCleared(0);
+}
+
+void ACataclysmDungeonGameMode::NoteTheFloorOrWaveCleared(int32 LeftStanding)
+{
+	// ONCE A FLOOR OR WAVE, whichever call comes first. See the header.
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || FloorClearedSeconds >= 0.0f)
+	{
+		return;
+	}
 	FloorClearedSeconds = FloorSecondsSincePlaced;
 
 	// AND THE PLAYER'S COUNT OF FLOORS CLEARED, once a floor, here where the
@@ -7923,27 +7943,59 @@ void ACataclysmDungeonGameMode::NoteTheFloorsClearTime()
 	{
 		Player->NoteFloorCleared();
 	}
+	const FString Ending = CombatSummaryEnding(FloorBrief.bWaveWalksIn, /*bCleared=*/true, LeftStanding);
 	UE_LOG(LogCataclysm, Log, TEXT("Floor %d cleared: %d floor cells, %.1f seconds after it was placed%s"),
-		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds,
-		   FloorBrief.bWaveWalksIn ? TEXT(" (a Horde wave)") : TEXT(""));
+		   FloorNumber, CurrentFloor->GetPlan().FloorCount(), FloorClearedSeconds, *Ending);
 
-	// AND THE COMBAT SUMMARY, at the same moment and once a floor or wave as the line above: see
-	// `CombatSummaryGapSeconds`. The gap from the last moment of combat to the clear counts, capped as every gap is.
+	// AND THE COMBAT SUMMARY, at the same moment as the line above, unless something wrote it first.
+	WriteTheCombatSummary(Ending);
+}
+
+void ACataclysmDungeonGameMode::NoteTheFloorLeft()
+{
+	// See the header. NO FLOOR IS COUNTED CLEARED HERE: the coordinating session's ruling of 2026-12-20.
+	if (!CurrentFloor || !CurrentFloor->IsBuilt() || bCombatSummaryWritten)
+	{
+		return;
+	}
+	WriteTheCombatSummary(CombatSummaryEnding(FloorBrief.bWaveWalksIn, /*bCleared=*/false, LivingFloorEnemies()));
+}
+
+void ACataclysmDungeonGameMode::WriteTheCombatSummary(const FString& Ending)
+{
+	if (bCombatSummaryWritten)
+	{
+		return;
+	}
+	bCombatSummaryWritten = true;
+	// THE GAP FROM THE LAST MOMENT OF COMBAT TO NOW COUNTS, capped as every gap is: see `CombatSummaryGapSeconds`. Now
+	// is the clear, the hand-over or the floor's end, read on the floor's own clock.
 	if (LastCombatMoment >= 0.0f)
 	{
-		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorClearedSeconds - LastCombatMoment), CombatSummaryGapSeconds);
+		CombatSeconds += FMath::Min(FMath::Max(0.0f, FloorSecondsSincePlaced - LastCombatMoment),
+									CombatSummaryGapSeconds);
 	}
 	const ACataclysmPlayerState* Leveled = DungeonFloorPlayerState(GetWorld());
 	UE_LOG(LogCataclysm, Log, TEXT("%s"),
 		   *CombatSummaryLine(FloorNumber, TotalFloors, DifficultyTierIn(this), Leveled ? Leveled->GetCharacterLevel() : 0,
 							  CombatSeconds, CombatLandedByPlayer, CombatLandedByMinions, CombatBlowsToHealth,
-							  CombatHealthLost, FloorBrief.bWaveWalksIn));
+							  CombatHealthLost, Ending));
 	ForgetTheCombatSummary();
+}
+
+FString ACataclysmDungeonGameMode::CombatSummaryEnding(bool bWave, bool bCleared, int32 Alive)
+{
+	if (bCleared)
+	{
+		return bWave ? FString::Printf(TEXT(" (a Horde wave, %d left standing)"), Alive) : FString();
+	}
+	return bWave ? FString::Printf(TEXT(" (a Horde wave, left with %d creatures alive)"), Alive)
+				 : FString::Printf(TEXT(" (left with %d creatures alive)"), Alive);
 }
 
 FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, int32 Tier, int32 Level, float Seconds,
 													  double LandedByPlayer, double LandedByMinions,
-													  double BlowsToHealth, double HealthLost, bool bWave)
+													  double BlowsToHealth, double HealthLost, const FString& Ending)
 {
 	// H MINUS THE BLOWS' SHARE TO HEALTH IS WHAT DAMAGE OVER TIME, AND ANY OTHER SOURCE, TOOK: a tick says no HIT OUT or
 	// MINION BLOW line, and the health write counts every loss. The coordinating session's request of 2026-12-20.
@@ -7951,7 +8003,7 @@ FString ACataclysmDungeonGameMode::CombatSummaryLine(int32 Floor, int32 Floors, 
 								"creature in combat, landed %.0f by the player's skills and %.0f by minions (%.0f of it "
 								"to health), creature health removed %.0f%s"),
 						   Floor, Floors, Tier, Level, Seconds, LandedByPlayer, LandedByMinions, BlowsToHealth,
-						   HealthLost, bWave ? TEXT(" (a Horde wave)") : TEXT(""));
+						   HealthLost, *Ending);
 }
 
 void ACataclysmDungeonGameMode::NoteCombatMoment()
@@ -20764,6 +20816,8 @@ void ACataclysmDungeonGameMode::ApplyRestoredWalkEffects()
 
 void ACataclysmDungeonGameMode::LeaveEmpireDungeon()
 {
+	// THE LAST FLOOR WALKED WRITES ITS COMBAT SUMMARY, if nothing has: the dungeon finished, or left for a death.
+	NoteTheFloorLeft();
 	if (UCataclysmEmpireRun* Run = EmpireRun())
 	{
 		// THE DAYS THE WALK SPENT RUN NOW, IN ORDER, the owner's decision of 2026-10-24: "all of the resolutions and
@@ -29742,6 +29796,9 @@ FString ACataclysmDungeonGameMode::DeathCostLine() const
 
 bool ACataclysmDungeonGameMode::GoToFloor(int32 NewFloorNumber, APawn* PawnToMove)
 {
+	// THE FLOOR BEING LEFT WRITES ITS COMBAT SUMMARY, if its clear or its wave's hand-over has not: first, while
+	// `FloorNumber` and the floor's creatures are still the old floor's. Ruled 2026-12-20; see `NoteTheFloorLeft`.
+	NoteTheFloorLeft();
 	FloorNumber = FMath::Max(1, NewFloorNumber);
 	DungeonGameModeFollowFloorAtTheConsole(FloorNumber);
 

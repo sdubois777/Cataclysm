@@ -4,6 +4,8 @@
 
 #if WITH_AUTOMATION_TESTS
 
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
@@ -18,6 +20,7 @@
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameplayTagsManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Misc/ScopeExit.h"
 #include "Tests/CataclysmTestSkip.h"
@@ -270,6 +273,99 @@ CATACLYSM_WRAITH_TEST(FCataclysmWraithReapTest, "Cataclysm.Wraith.ReapCatchesWha
 	TestTrue(TEXT("its target was struck"), WraithTestHealthOf(Ahead) < AheadBefore);
 	TestTrue(TEXT("and the one beside it in the arc"), WraithTestHealthOf(Beside) < BesideBefore);
 	TestEqual(TEXT("CONTROL: the one behind it was not"), WraithTestHealthOf(Behind), BehindBefore, 0.01f);
+	return true;
+}
+
+/**
+ * Every hit of Reap is a melee hit, its two arc targets as well as its own target, and Soul Grab's hit is a melee area
+ * hit, from a tag list carrying `Keyword.CC`. The coordinating session's ruling of 2026-12-20, under the owner's rule of one ability, one kind
+ * of hit: until then the arc targets and Soul Grab's ring passed no tags and were neither melee, ranged nor a spell.
+ * CONTROL: a hit from the same Wraith passed no tags, as those two were, is not melee, so the check reads the flag; and
+ * Reap's hits are not area hits, so the area check on Soul Grab reads that flag. `Keyword.CC` is read off Soul Grab's
+ * parsed tag list, not off the hit notice: a notice carries the tags of a blow that names no skill only when the blow is
+ * named (`UCataclysmSkillEffects::SkillTagsOfABlowWithNoSkill`), and a creature ability's hit is not, so the notice's
+ * skill tags are null for it. The first window of this change, 2026-12-20, read them there and failed for that reason.
+ */
+CATACLYSM_WRAITH_TEST(FCataclysmWraithBlowFlagsTest, "Cataclysm.Wraith.EveryReapHitAndSoulGrabIsAMeleeHit")
+{
+	using namespace CataclysmWraithTest;
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	ACataclysmWraithCharacter* Wraith = SpawnWraith(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Ahead = WraithTestTarget(World, FVector(120.0f, 0.0f, 0.0f));
+	ACataclysmEnemyCharacter* Left = WraithTestTarget(World, FVector(110.0f, 60.0f, 0.0f));
+	ACataclysmEnemyCharacter* Right = WraithTestTarget(World, FVector(110.0f, -60.0f, 0.0f));
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("a Wraith"), Wraith) || !TestNotNull(TEXT("a target ahead"), Ahead)
+		|| !TestNotNull(TEXT("one to its left"), Left) || !TestNotNull(TEXT("one to its right"), Right)
+		|| !TestNotNull(TEXT("the notices"), Events))
+	{
+		return false;
+	}
+	// A BLOW WORTH SOMETHING, set as the Hellhound's tests set theirs: a fresh creature's attack is not a design.
+	Wraith->SetAttackDamage(50.0f);
+	const FGameplayTag CrowdControl =
+		UGameplayTagsManager::Get().RequestGameplayTag(FName(TEXT("Keyword.CC")), false);
+
+	// EVERY HIT THE WRAITH LANDS: on whom, whether melee, and whether its tags held `Keyword.CC`.
+	struct FWraithHit
+	{
+		const AActor* Target;
+		bool bMelee;
+		bool bArea;
+	};
+	TArray<FWraithHit> Hits;
+	const FDelegateHandle Handle = Events->OnHit.AddLambda(
+		[&Hits, Wraith](const FCataclysmHitNotice& Notice)
+		{
+			if (Notice.Attacker == Wraith && !Notice.bDamageOverTime)
+			{
+				Hits.Add({Notice.Target, Notice.bIsMelee, Notice.bArea});
+			}
+		});
+	ON_SCOPE_EXIT { Events->OnHit.Remove(Handle); };
+
+	// CONTROL: a hit passed no tags, as Reap's arc targets and Soul Grab were, is not melee.
+	UCataclysmSkillEffects::ApplyHit(Wraith, Ahead, 100.0f);
+	if (TestEqual(TEXT("set-up: the untagged hit landed"), Hits.Num(), 1))
+	{
+		TestFalse(TEXT("**CONTROL: a hit passed no tags is not melee**"), Hits[0].bMelee);
+	}
+
+	// REAP: its target and both in the arc, each a melee hit.
+	Hits.Reset();
+	Wraith->AttackTarget(Ahead);
+	TestEqual(TEXT("set-up: Reap caught three"), Wraith->LastReapCaught, 3);
+	TestEqual(TEXT("set-up: three hits landed"), Hits.Num(), 3);
+	for (const ACataclysmEnemyCharacter* Struck : {Ahead, Left, Right})
+	{
+		const FWraithHit* On = Hits.FindByPredicate([Struck](const FWraithHit& Hit) { return Hit.Target == Struck; });
+		if (TestNotNull(*FString::Printf(TEXT("set-up: Reap struck %s"), *Struck->GetName()), On))
+		{
+			TestTrue(*FString::Printf(TEXT("**Reap's hit on %s is melee**"), *Struck->GetName()), On->bMelee);
+			TestFalse(*FString::Printf(TEXT("CONTROL: and not an area hit on %s"), *Struck->GetName()), On->bArea);
+		}
+	}
+
+	// SOUL GRAB: everything in its ring, each a melee area hit; and its tag list carries `Keyword.CC`.
+	TestTrue(TEXT("set-up: Keyword.CC is in the vocabulary"), CrowdControl.IsValid());
+	TestTrue(TEXT("**Soul Grab's tags carry Keyword.CC**"),
+		UCataclysmSkillShapes::TagsFromCell(Wraith_t::SoulGrabTags).HasTagExact(CrowdControl));
+	Hits.Reset();
+	Wraith->UseEnemyAbility(Wraith_t::SoulGrabAbility, Ahead, Ahead->GetActorLocation());
+	TestEqual(TEXT("set-up: Soul Grab caught three"), Wraith->LastSoulGrabCaught, 3);
+	if (TestEqual(TEXT("set-up: three hits landed"), Hits.Num(), 3))
+	{
+		for (const FWraithHit& Hit : Hits)
+		{
+			TestTrue(TEXT("**Soul Grab's hit is melee**"), Hit.bMelee);
+			TestTrue(TEXT("**and an area hit**"), Hit.bArea);
+		}
+	}
 	return true;
 }
 

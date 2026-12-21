@@ -203,7 +203,7 @@ bool FCataclysmForgeUpgradeRulesTest::RunTest(const FString&)
 
 	AddInfo(FString::Printf(TEXT("UPGRADE RULES: %s"), *UCataclysmForge::UpgradeQuestion(Plan)));
 	TestEqual(TEXT("the first press's question"), UCataclysmForge::UpgradeQuestion(Plan),
-			  FString(TEXT("Press again to upgrade to +3: two +3 stones, 2,055 gold, residue 87 to 112, 3 days of the run.")));
+			  FString(TEXT("Press again to upgrade to +3: two +3 stones, 2,055 gold, residue 87 to 112, 1 day of the run.")));
 	return true;
 }
 
@@ -300,8 +300,8 @@ bool FCataclysmForgeCarriedTest::RunTest(const FString&)
 	const int32 Heavy = Scene.Bag()->AddItem(PlainOf(BootsBase, 0, 150.0f));
 	const int32 DayHeavy = Scene.Run->Day();
 	UCataclysmForgeCraft::Upgrade(Scene.World, FCataclysmForgeTarget::Carried(Heavy), false, Done, Message);
-	TestEqual(TEXT("a piece carrying 150 residue costs two days"), Scene.Run->Day(), DayHeavy + 2);
-	TestEqual(TEXT("and says so"), Done.Days, 2);
+	TestEqual(TEXT("a piece carrying 150 residue costs two forge days, one day of the run"), Scene.Run->Day(), DayHeavy + 1);
+	TestEqual(TEXT("and says so"), Done.Days, 1);
 	return true;
 }
 
@@ -678,8 +678,8 @@ namespace CataclysmForgeTest
 
 /**
  * Issue #2857: the owner saw dungeons gone after days spent at the forge, with nothing saying why, because the forge ran
- * its days and threw their reports away. An upgrade whose three days run an ordinary dungeon's timer out now says so:
- * a PLAY LOOP line after the upgrade's own, "at the forge, days 0 to 3: dungeons resolved: 7 (the dungeon on ...);
+ * its days and threw their reports away. An upgrade whose day runs an ordinary dungeon's timer out now says so: a
+ * PLAY LOOP line after the upgrade's own, "at the forge, days 0 to 1: dungeons resolved: 7 (the dungeon on ...);
  * cities hit: ... lost ...", and the same account, after "Meanwhile", kept for the forge's screen. The dungeon, having
  * hit its city, is gone from the run. Prints "FORGE DAYS".
  */
@@ -702,7 +702,7 @@ bool FCataclysmForgeDaysReportedTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const int32 Due = ForgeDungeonDueIn(*Scene.Run, 3.0f);
+	const int32 Due = ForgeDungeonDueIn(*Scene.Run, 1.0f);
 	const FCataclysmDungeon* Dungeon = Due != INDEX_NONE ? Scene.Run->FindDungeon(Due) : nullptr;
 	const FCataclysmCity* City = Dungeon != nullptr ? Scene.Run->Map->Find(Dungeon->CityId) : nullptr;
 	if (!TestNotNull(TEXT("set-up: the opening wave stood an ordinary dungeon on a standing city"), City))
@@ -713,7 +713,8 @@ bool FCataclysmForgeDaysReportedTest::RunTest(const FString&)
 	const FString CityName = City->Name;
 	const int32 DayBefore = Scene.Run->Day();
 
-	// A +0 PIECE CARRYING 250 RESIDUE: a day for the level it reaches and two for the residue, the dungeon's three.
+	// A +0 PIECE CARRYING 250 RESIDUE: a forge day for the level it reaches and two for the residue, three forge days and
+	// one day of the run (2026-12-20), the dungeon's one.
 	const int32 Cell = Scene.Bag()->AddItem(PlainOf(GlovesBase, 0, 250.0f));
 	Scene.Bag()->AddMaterial(Stone(1), 2);
 
@@ -725,21 +726,21 @@ bool FCataclysmForgeDaysReportedTest::RunTest(const FString&)
 	const TArray<FString> Said = Capture.Said();
 	const FString Kept = UCataclysmGameInstance::CapitalDaysAccountIn(Scene.World);
 
-	const FString Lead = FString::Printf(TEXT("at the forge, days %d to %d: "), DayBefore, DayBefore + 3);
+	const FString Lead = FString::Printf(TEXT("at the forge, days %d to %d: "), DayBefore, DayBefore + 1);
 	// THE DUNGEON BY ITS NUMBER AND NAME, which only the resolved part says; ITS CITY AMONG THOSE HIT, not necessarily
 	// first: a Siege's daily share is a hit too.
 	const FString Resolved = FString::Printf(TEXT("%d (%s)"), Due, *DueName);
 	const FString Hit = FString::Printf(TEXT("%s lost "), *CityName);
 	const int32 UpgradeAt = Said.IndexOfByPredicate([](const FString& Line) { return Line.StartsWith(TEXT("upgraded ")); });
 	const int32 AccountAt = Said.IndexOfByPredicate([&Lead](const FString& Line) { return Line.StartsWith(Lead); });
-	AddInfo(FString::Printf(TEXT("FORGE DAYS: dungeon %d (%s) due in 3 on %s; result %d '%s', %d days, day %d to %d; said: "
+	AddInfo(FString::Printf(TEXT("FORGE DAYS: dungeon %d (%s) due in 1 on %s; result %d '%s', %d days, day %d to %d; said: "
 								 "%s; kept: \"%s\""),
 							Due, *DueName, *CityName, static_cast<int32>(Result), *Message, Done.Days, DayBefore,
 							Scene.Run->Day(), *FString::Join(Said, TEXT(" | ")), *Kept));
 
 	TestEqual(TEXT("the upgrade is done"), static_cast<int32>(Result), static_cast<int32>(ECataclysmForgeResult::Done));
-	TestEqual(TEXT("set-up: in three days"), Done.Days, 3);
-	TestEqual(TEXT("the run is three days on"), Scene.Run->Day(), DayBefore + 3);
+	TestEqual(TEXT("set-up: three forge days, one day of the run"), Done.Days, 1);
+	TestEqual(TEXT("the run is one day on"), Scene.Run->Day(), DayBefore + 1);
 	TestNull(TEXT("CONTROL: the dungeon is gone, as an ordinary dungeon that hit its city leaves"),
 			 Scene.Run->FindDungeon(Due));
 	if (TestTrue(TEXT("a PLAY LOOP line says what the forge's days did"), Said.IsValidIndex(AccountAt)))
@@ -751,7 +752,7 @@ bool FCataclysmForgeDaysReportedTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("said after the upgrade's own line"), UpgradeAt != INDEX_NONE && AccountAt > UpgradeAt);
 	TestTrue(TEXT("the same account is kept for the screen, after \"Meanwhile\""),
-			 Kept.StartsWith(FString::Printf(TEXT("Meanwhile, days %d to %d: "), DayBefore, DayBefore + 3))
+			 Kept.StartsWith(FString::Printf(TEXT("Meanwhile, days %d to %d: "), DayBefore, DayBefore + 1))
 				 && Kept.Contains(Resolved) && Kept.Contains(Hit) && Kept.EndsWith(TEXT(".")));
 	return true;
 }

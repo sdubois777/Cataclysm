@@ -312,7 +312,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { Scene.World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
-	const int32 Due = ScreenDungeonDueIn(*Scene.Run, 3.0f);
+	const int32 Due = ScreenDungeonDueIn(*Scene.Run, 2.0f);
 	const FCataclysmDungeon* Dungeon = Due != INDEX_NONE ? Scene.Run->FindDungeon(Due) : nullptr;
 	const FCataclysmCity* City = Dungeon != nullptr ? Scene.Run->Map->Find(Dungeon->CityId) : nullptr;
 	if (!TestNotNull(TEXT("set-up: the opening wave stood an ordinary dungeon on a standing city"), City))
@@ -325,7 +325,8 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 
 	UCataclysmInventoryComponent* Bag = Scene.Character->GetInventory();
 	const int32 Gloves = Bag->AddItem(PlainOf(TEXT("Gloves_Handwraps"), 0, 0.0f));
-	const int32 Boots = Bag->AddItem(PlainOf(TEXT("Boots_Treads"), 0, 250.0f));
+	// THE BOOTS AT 750 RESIDUE: a level day and seven penalty days, eight forge days, two days of the run (2026-12-20).
+	const int32 Boots = Bag->AddItem(PlainOf(TEXT("Boots_Treads"), 0, 750.0f));
 	Bag->AddMaterial(UCataclysmForge::StoneFor(1), 4);
 	UCataclysmForgeWidget* Screen = MakeScreen(Scene);
 	if (!TestNotNull(TEXT("set-up: the screen"), Screen))
@@ -339,7 +340,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	const FString Short = Screen->MessageText();
 	const FCataclysmForgeUpgrade ShortPlan = UCataclysmForgeCraft::PlanFor(Scene.World, FCataclysmForgeTarget::Carried(Gloves));
 
-	// AN UPGRADE WHOSE THREE DAYS RUN THE DUNGEON'S TIMER OUT: the question names it.
+	// AN UPGRADE WHOSE TWO DAYS RUN THE DUNGEON'S TIMER OUT: the question names it.
 	Screen->ClickPieceForTests(UCataclysmForgeLayout::ButtonNameFor(FCataclysmForgeTarget::Carried(Boots)));
 	Screen->ClickUpgradeForTests();
 	const FString Warned = Screen->MessageText();
@@ -349,9 +350,9 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	Screen->ClickUpgradeForTests();
 	const FString Done = Screen->MessageText();
 
-	const FString Warning = FString::Printf(TEXT(" Within 3 days, 1 dungeon's timer runs out: dungeon %d (%s) hits %s on day %d."),
-											Due, *DueName, *CityName, Today + 3);
-	AddInfo(FString::Printf(TEXT("FORGE TIMERS: dungeon %d (%s) due in 3 on %s; one day: '%s'; three days: '%s'; done: '%s'"),
+	const FString Warning = FString::Printf(TEXT(" Within 2 days, 1 dungeon's timer runs out: dungeon %d (%s) hits %s on day %d."),
+											Due, *DueName, *CityName, Today + 2);
+	AddInfo(FString::Printf(TEXT("FORGE TIMERS: dungeon %d (%s) due in 2 on %s; one day: '%s'; two days: '%s'; done: '%s'"),
 							Due, *DueName, *CityName, *Short, *Warned, *Done));
 
 	TestEqual(TEXT("set-up: the gloves' upgrade costs one day"), ShortPlan.Days, 1);
@@ -364,7 +365,7 @@ bool FCataclysmForgeScreenTimersTest::RunTest(const FString&)
 	TestEqual(TEXT("the second press raises the boots"), Bag->ItemAt(Boots)->GearLevel, 1);
 	TestTrue(TEXT("and says what it cost"), Done.StartsWith(TEXT("Raised to +1. It cost ")));
 	TestTrue(TEXT("then what the days did: the dungeon resolved, by its number and name, which only that part says"),
-			 Done.Contains(FString::Printf(TEXT(" Meanwhile, days %d to %d: dungeons resolved: "), Today, Today + 3))
+			 Done.Contains(FString::Printf(TEXT(" Meanwhile, days %d to %d: dungeons resolved: "), Today, Today + 2))
 				 && Done.Contains(FString::Printf(TEXT("%d (%s)"), Due, *DueName)));
 	TestTrue(TEXT("and the city it hit"), Done.Contains(FString::Printf(TEXT("%s lost "), *CityName)));
 	TestNull(TEXT("CONTROL: the dungeon is gone from the run"), Scene.Run->FindDungeon(Due));

@@ -1744,6 +1744,12 @@ int32 UCataclysmFervour::WearTheModifiersOf(UAbilitySystemComponent* AbilitySyst
 	{
 		return 0;
 	}
+	// "WHILE ABOVE 100 FERVOUR": the gate is on the kill, read from the vow's own row (the Soul Collector tree's slice 3,
+	// 2026-12-20). A modifier already worn keeps its 20 seconds.
+	if (!Wearer->HoldsTheFervourToWearModifiers())
+	{
+		return 0;
+	}
 	int32 Recorded = 0;
 	// AND THE MODIFIERS LENT AS THEMSELVES, to a character holding the vow at all (issue #2899, 2026-11-26). Asked once.
 	const bool bHoldsTheVow = Wearer->HoldsAnyRowWearing();

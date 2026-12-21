@@ -7576,6 +7576,13 @@ CONDITIONS = {
     # `class_resource_points_at_least`, and on the same Fervour counted as held
     # (Chained Souls' share included); the same wide bound, for its reason.
     "class_resource_points_below": (0.0, 1000.0, "a count of class resource points"),
+    # "while above 100 Fervour" is `class_resource_points_above` with 100: the
+    # Soul Collector's Death's Focus and Wearer of the Dead's gate, the Soul
+    # Collector tree's slice 3 (2026-12-20). STRICTLY ABOVE, as the owner ruled
+    # on 2026-12-19 ("over 100" is meant strictly), the third of the set with
+    # `class_resource_points_at_least` and `class_resource_points_below`, on the
+    # same Fervour counted as held; the same wide bound, for its reason.
+    "class_resource_points_above": (0.0, 1000.0, "a count of class resource points"),
 
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25, on the coordinating
     # session's rulings of that day.

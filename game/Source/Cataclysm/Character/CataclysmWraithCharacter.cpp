@@ -21,6 +21,8 @@
 // AND THE SCYTHE for every Wraith, as ruled on 2026-11-26; the other three helms are kept for The Reaper to choose from
 // later. The body mesh already carries the Skin1 materials, and so does the helm.
 const TCHAR* ACataclysmWraithCharacter::BodyMeshPath = TEXT("/Game/Wraith/Mesh/SK_Wraith.SK_Wraith");
+
+const TCHAR* ACataclysmWraithCharacter::SoulGrabTags = TEXT("Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.CC");
 const TCHAR* ACataclysmWraithCharacter::HelmMeshPath = TEXT("/Game/Wraith/Mesh/SK_Wraith_Helm1.SK_Wraith_Helm1");
 // THE REAPER'S HELM: one of the three the owner kept for The Reaper, so it reads as no ordinary Wraith.
 const TCHAR* ACataclysmWraithCharacter::ReaperHelmMeshPath = TEXT("/Game/Wraith/Mesh/SK_Wraith_Helm2.SK_Wraith_Helm2");
@@ -251,6 +253,8 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 		// reach. A marked ring, so anybody who walked out is not caught.
 		LastSoulGrabCaught = 0;
 		const FVector Here = GetActorLocation();
+		// WITH ITS TAGS, so its hit is a melee hit (ruled 2026-12-20). PARSED ONCE RATHER THAN PER TARGET.
+		const FGameplayTagContainer AbilityTags = UCataclysmSkillShapes::TagsFromCell(SoulGrabTags);
 		for (AActor* Caught : UCataclysmTargeting::FindEnemiesInSphere(World, this, Here, SoulGrabRadiusCm))
 		{
 			if (!Caught)
@@ -258,7 +262,7 @@ void ACataclysmWraithCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 				continue;
 			}
 			++LastSoulGrabCaught;
-			UCataclysmSkillEffects::ApplyHit(this, Caught, SoulGrabDamagePercent);
+			UCataclysmSkillEffects::ApplyHit(this, Caught, SoulGrabDamagePercent, AbilityTags);
 			const float Gap = FVector::Dist2D(Here, Caught->GetActorLocation());
 			if (Gap > SoulGrabLeavesAtCm)
 			{
@@ -292,6 +296,9 @@ void ACataclysmWraithCharacter::AttackTarget(AActor* Target)
 	{
 		return;
 	}
+	// WITH THE SWING'S OWN TAGS, so the two struck in its arc take a melee hit as its target does: one ability, one kind
+	// of hit (ruled 2026-12-20; before it they carried no tags and were neither melee, ranged nor a spell).
+	const FGameplayTagContainer SwingTags = UCataclysmSkillShapes::TagsFromCell(BasicAttackTags);
 	for (AActor* Other : UCataclysmTargeting::FindEnemiesInCone(World, this, GetActorLocation(),
 			GetActorForwardVector(), DesignedMeleeReachCm, ReapAngleDegrees, ReapMaxTargets))
 	{
@@ -300,7 +307,7 @@ void ACataclysmWraithCharacter::AttackTarget(AActor* Target)
 			continue;
 		}
 		++LastReapCaught;
-		UCataclysmSkillEffects::ApplyHit(this, Other, 100.0f);
+		UCataclysmSkillEffects::ApplyHit(this, Other, 100.0f, SwingTags);
 	}
 }
 

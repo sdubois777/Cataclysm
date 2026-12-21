@@ -33,7 +33,8 @@ def test_the_damage_scale_is_a_twentieth_at_tier_one_its_own_at_tier_two_and_on_
     on every ring, then later that day 0.0157 on an Outpost, rising by ring; it was the line's 0.314. Tiers 3 to 8 stay on the line rising evenly from 0.20 at tier 1 to one at tier 8. Typed rather
     than read from the constants, so a moved constant fails here."""
     assert es.damage_scale(1) == pytest.approx(0.05)
-    assert es.damage_scale(2) == pytest.approx(0.0157)
+    # 11.7 TIMES 0.0157 SINCE 2026-12-20, the owner's "Flat 11.7x now".
+    assert es.damage_scale(2) == pytest.approx(0.1842)
     assert [es.damage_scale(t) for t in range(3, 9)] == pytest.approx(
         [0.20 + 0.80 * (t - 1) / 7 for t in range(3, 9)])
     assert es.damage_scale(3) == pytest.approx(0.4285714)

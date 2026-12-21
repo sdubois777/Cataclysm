@@ -59,7 +59,10 @@ def test_a_reserve_counted_as_spent_is_not_returned():
     """Ruled by the coordinating session on 2026-11-25: Cinders Kept returns a share only of Fervour taken from the
     pool, so Bound Offering's share of a reserve, counted as spent and never taken, returns nothing."""
     spend = body_of(read(ASC), "void UCataclysmAbilitySystemComponent::NoteFervourSpent(")
-    assert re.search(r"bTakenFromThePool\s*\?\s*StatForSkill\(FName\(FervourSpentReturnedPercentStat\)", spend), (
+    # "bTakenFromThePool && !bRegained ?" since the Soul Collector tree's slice 3 (2026-12-20): a spend Unspent regains
+    # cost nothing, so Cinders Kept returns nothing of it either. Still asked only of Fervour taken from the pool.
+    assert re.search(r"bTakenFromThePool(\s*&&\s*!bRegained)?\s*\?\s*StatForSkill\(FName\(FervourSpentReturnedPercentStat\)",
+                     spend), (
         "Cinders Kept's share is asked whether or not the Fervour was taken from the pool")
     # IN THE ONE CALL BOTH HOLDS MAKE since the Saboteur rework's slice (b), 2026-12-03.
     hold = body_of(read("AbilitySystem/CataclysmCommand.cpp"), "void UCataclysmCommand::CountHeldBackAsSpent(")

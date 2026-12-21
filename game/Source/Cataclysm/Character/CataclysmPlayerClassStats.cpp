@@ -1982,6 +1982,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// MaySaveLethalBlowWithFervour; and Borrowed Step's Fervour for a movement skill on cooldown, read by
 		// UCataclysmGameplayAbility::FervourToUseOnCooldown, whose second row is negative. No attribute and no base.
 		TEXT("fervour_spent_returned_percent"),
+		// The Soul Collector tree's slice 3 (2026-12-20): Unspent's chance to regain a whole spend, read by
+		// UCataclysmAbilitySystemComponent::NoteFervourSpent, and Wearer of the Dead's Fervour gate, read by
+		// UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers. No attribute and no base.
+		TEXT("fervour_spent_regained_chance_percent"),
+		TEXT("wear_modifiers_above_fervour_points"),
 		TEXT("fervour_lethal_save_every_seconds"),
 		TEXT("movement_on_cooldown_fervour_cost"),
 		// The Death trees' slice C3d: Generous Count's reduction of every Fervour threshold, read with no reading while

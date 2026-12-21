@@ -6050,6 +6050,9 @@ float UCataclysmAbilitySystemComponent::StatAsIfAgainstRarity(FName Stat, int32 
 	return UCataclysmStatPipeline::Evaluate(Inputs->Base, Inputs->Modifiers, FGameplayTagContainer(), State).Final;
 }
 
+// DEFINED WITH THE OTHER CHANCE ROLLS BELOW; declared here for Unspent's roll in `NoteFervourSpent`.
+static bool ChancePercentComesUp(float ChancePercent, const AActor* HitOf);
+
 void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGameplayTagContainer* SpendingTags,
 														 bool bTakenFromThePool)
 {
@@ -6072,8 +6075,18 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 		// to return, and returning it would make every summon a source of Fervour, which no node says. Ruled by the
 		// coordinating session on 2026-11-25. Asked with the spending skill's tags, as a stat about a skill's use is.
 		const FGameplayTagContainer& Tags = SpendingTags ? *SpendingTags : FGameplayTagContainer::EmptyContainer;
-		const float Returned =
-			bTakenFromThePool ? StatForSkill(FName(FervourSpentReturnedPercentStat), Tags, 0.0f) : 0.0f;
+		// UNSPENT FIRST: a chance to regain the whole spend at once, of Fervour taken from the pool only, through
+		// `RaisePool` as Cinders Kept's return is (a gain, the Death trees' slice C4b1), and not multiplied by
+		// generation, as that return is not. A regained spend cost nothing, so Cinders Kept returns nothing of it.
+		const float RegainChance =
+			bTakenFromThePool ? StatForSkill(FName(FervourSpentRegainedChancePercentStat), Tags, 0.0f) : 0.0f;
+		const bool bRegained = RegainChance > 0.0f && ChancePercentComesUp(RegainChance, nullptr);
+		if (bRegained)
+		{
+			UCataclysmFervour::RaisePool(this, Amount);
+		}
+		const float Returned = bTakenFromThePool && !bRegained
+			? StatForSkill(FName(FervourSpentReturnedPercentStat), Tags, 0.0f) : 0.0f;
 		if (Returned > 0.0f)
 		{
 			FervourToReturn.Emplace(World->GetTimeSeconds() + FervourReturnedAfterSeconds,
@@ -6084,6 +6097,16 @@ void UCataclysmAbilitySystemComponent::NoteFervourSpent(float Amount, const FGam
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentReturnedPercentStat = TEXT("fervour_spent_returned_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::FervourSpentRegainedChancePercentStat =
+	TEXT("fervour_spent_regained_chance_percent");
+const TCHAR* UCataclysmAbilitySystemComponent::WearModifiersAboveFervourPointsStat =
+	TEXT("wear_modifiers_above_fervour_points");
+
+bool UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers() const
+{
+	const float Above = StatForSkill(FName(WearModifiersAboveFervourPointsStat), FGameplayTagContainer(), 0.0f);
+	return Above <= 0.0f || UCataclysmStatPipeline::FervourHeldCounted(CurrentConditions()) > Above;
+}
 const TCHAR* UCataclysmAbilitySystemComponent::FervourThresholdReductionStat = TEXT("fervour_threshold_reduction");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownsRecoverFasterPercentStat =
 	TEXT("cooldowns_recover_faster_percent");
