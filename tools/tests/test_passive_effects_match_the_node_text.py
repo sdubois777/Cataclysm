@@ -1978,6 +1978,8 @@ CONDITION_WORDS = {
     # PASSED ON, the Death trees' slice C4c1 (2026-11-25): "the damage your hit
     # deals beyond what killing an enemy needed".
     "killing_blow_was_a_hit": ("damage your hit deals", None),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "Enemies that die from your bleed or poisons".
+    "killing_blow_was_bleed_or_poison": ("die from your bleed or poisons", None),
     # THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Sentry Network's "while
     # within 15 meters of at least one active gadget"; Ambush's "enemies that
     # have not yet triggered one of your traps"; Overcautious's "while any of your
@@ -4504,6 +4506,8 @@ ACTION_VALUE_FORMS = {
     # THE FERRYMAN, the Death trees' slice C4c1 (2026-11-25): "bursts for 10% of
     # its maximum health".
     "burst_slain_for_share_of_maximum_health": ("bursts for {value:g}% of its maximum health",),
+    # RELENTLESS, the Shadow tree's slice S6 (2026-12-20): "explode for 50% of their total health".
+    "burst_slain_laying_bleed_and_poison": ("explode for {value:g}% of their total health",),
     # BLOOD DEBT, the Death trees' slice C4c2 (2026-11-25): "is dealt over 2
     # seconds to the strongest enemy within 10 metres". The value is the seconds.
     "pass_bleed_left_to_strongest": ("dealt over {value:g} seconds",),

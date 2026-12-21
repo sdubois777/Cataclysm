@@ -3,6 +3,7 @@
 #include "AbilitySystem/CataclysmFervour.h"
 #include "Cataclysm.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
+#include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatEvents.h"
 #include "AbilitySystem/CataclysmCommand.h"
@@ -78,7 +79,7 @@ FString UCataclysmFervour::SoulCollectorRowKeyPrefix()
 }
 
 void UCataclysmFervour::BurstTheSlain(AActor* Killer, const AActor* Slain, const FVector& At, float SlainMaximum,
-									  float SharePercent)
+									  float SharePercent, bool bLaysBleedAndPoison)
 {
 	if (!Killer || SlainMaximum <= 0.0f || SharePercent <= 0.0f)
 	{
@@ -86,12 +87,25 @@ void UCataclysmFervour::BurstTheSlain(AActor* Killer, const AActor* Slain, const
 	}
 	const TWeakObjectPtr<AActor> Burster(Killer);
 	const TWeakObjectPtr<const AActor> Body(Slain);
-	TFunction<void()> Burst = [Burster, Body, At, SlainMaximum, SharePercent]()
+	TFunction<void()> Burst = [Burster, Body, At, SlainMaximum, SharePercent, bLaysBleedAndPoison]()
 	{
 		if (Burster.IsValid())
 		{
+			TArray<FCataclysmBlowLanded> Struck;
 			UCataclysmSkillEffects::ExplodeForOverkill(Burster.Get(), Body.Get(), At, SlainMaximum, SharePercent,
-													   UCataclysmSkillEffects::SlainBurstRadiusCm);
+													   UCataclysmSkillEffects::SlainBurstRadiusCm,
+													   /*OncePerTarget=*/nullptr,
+													   bLaysBleedAndPoison ? &Struck : nullptr);
+			// RELENTLESS: "Enemies hit by the explosion are bleeding and poisoned" (the Shadow tree's slice S6,
+			// 2026-12-20). After the whole burst, on each enemy it landed on that still lives, by what it landed.
+			for (const FCataclysmBlowLanded& One : Struck)
+			{
+				if (One.Target.IsValid() && Burster.IsValid())
+				{
+					UCataclysmAilments::LayBleedAndPoisonCertainly(Burster.Get(), One.Target.Get(), One.DealtToHealth,
+																   One.Landed);
+				}
+			}
 		}
 	};
 	if (UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Killer->GetWorld()))
@@ -163,8 +177,9 @@ bool UCataclysmFervour::CreditAFollowersKill(UAbilitySystemComponent* AbilitySys
 		// AND THE FERRYMAN'S BURST, which a Soul Collector row on `kill` asked for: this kill is the character's for
 		// this tree, so the burst is the character's and its kills are too (the Death trees' slice C4c1). Passed On's
 		// explosion is not made: its row asks for the character's own hit, which this kill was not.
-		BurstTheSlain(Commander, Notice.Victim, Notice.Location, SlainMaximum,
-					  Cataclysm->TakePendingSlainBurstSharePercent());
+		bool bLaysBleedAndPoison = false;
+		const float Share = Cataclysm->TakePendingSlainBurstSharePercent(&bLaysBleedAndPoison);
+		BurstTheSlain(Commander, Notice.Victim, Notice.Location, SlainMaximum, Share, bLaysBleedAndPoison);
 	}
 
 	// AND LAST BREATH, the Soul Collector's health on a kill at no cost.

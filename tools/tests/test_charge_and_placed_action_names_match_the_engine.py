@@ -188,6 +188,7 @@ CONSTANTS = {
     # AND THE DEATH TREES' SLICE C4c1 (2026-11-25): an enemy killed bursts for a
     # share of its maximum health, The Ferryman.
     "BurstSlainForMaximumHealthAction": "burst_slain_for_share_of_maximum_health",
+    "BurstSlainLayingBleedAndPoisonAction": "burst_slain_laying_bleed_and_poison",
     # AND THE DEATH TREES' SLICE C4c2 (2026-11-25): the wearer's Bleed left on an
     # enemy that died passed to the strongest enemy near it, Blood Debt.
     "PassBleedLeftToStrongestAction": "pass_bleed_left_to_strongest",
@@ -803,6 +804,43 @@ def test_the_killing_blow_explosion_of_traps_layer_four_is_recorded_and_made_at_
     assert "Notice.KillingBlowDamage = Blow.KillingBlowDamage;" in events
 
 
+def test_relentless_bursts_on_a_bleed_or_poison_kill_and_lays_both_on_what_it_lands_on() -> None:
+    """The Shadow tree's slice S6 (2026-12-20). The generator's action and
+    condition are the engine's; the item maps the action to its flag; the event
+    loop records the share with The Ferryman's and marks that it lays the two
+    ailments; the kill mark reads the tick's ailment from the killing tags, exactly;
+    the burst lands, then lays both on each enemy it landed on; and the laying is
+    the certain roll, refused to a non-critical blow under D2-4 (J9). Read from
+    the code with comments taken out."""
+    names = engine_names()
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION == names["BurstSlainLayingBleedAndPoisonAction"]
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION in gen.SLAIN_BURST_ACTIONS
+    assert gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION not in gen.POOL_ACTIONS
+    assert "killing_blow_was_bleed_or_poison" in gen.CONDITIONS
+    item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
+    assert re.search(r"Action\.bBurstSlainLayingBleedAndPoison = Effect->Action\.Equals\(\s*"
+                     r"UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction,", item)
+    engine = code_without_comments(SOURCE)
+    assert re.search(r"if \(Action\.bBurstSlainForMaximumHealth \|\| Action\.bBurstSlainLayingBleedAndPoison\)", engine)
+    assert "bPendingSlainBurstLaysBleedAndPoison |= Action.bBurstSlainLayingBleedAndPoison;" in engine
+    assert "State.bKillingBlowWasBleedOrPoison = bActingOnAKillByBleedOrPoison;" in engine
+    assert re.search(r"return Notice\.bByDamageOverTime && Notice\.KillingTags\s*"
+                     r"&& \(\(Bleed\.IsValid\(\) && Notice\.KillingTags->HasTagExact\(Bleed\)\)\s*"
+                     r"\|\| \(Poison\.IsValid\(\) && Notice\.KillingTags->HasTagExact\(Poison\)\)\);", engine)
+    pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
+    assert re.search(r"\{ TEXT\(\"killing_blow_was_bleed_or_poison\"\), ECataclysmStatCondition::KillingBlowWasBleedOrPoison \}",
+                     pipeline)
+    assert re.search(r"case ECataclysmStatCondition::KillingBlowWasBleedOrPoison:\s*"
+                     r"return State\.bKillingBlowWasBleedOrPoison;", pipeline)
+    fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
+    assert re.search(r"bLaysBleedAndPoison \? &Struck : nullptr\);", fervour)
+    assert re.search(r"UCataclysmAilments::LayBleedAndPoisonCertainly\(Burster\.Get\(\), One\.Target\.Get\(\), "
+                     r"One\.DealtToHealth,\s*One\.Landed\);", fervour)
+    ailments = code_without_comments(SOURCE.parent / "CataclysmAilments.cpp")
+    assert re.search(r"!CataclysmChanceRolls::HitMayInflictAilments\(Applier, false\)\s*"
+                     r"\|\| !BlowCanCarryAnAilment\(Defender, Landed\)", ailments)
+
+
 def test_the_ferrymans_burst_is_recorded_and_made_at_the_kill_by_the_same_explosion() -> None:
     """The Death trees' slice C4c1 (2026-11-25). The generator's name is the
     engine's; the item recognises the row by its constant; the event loop
@@ -822,11 +860,13 @@ def test_the_ferrymans_burst_is_recorded_and_made_at_the_kill_by_the_same_explos
     assert re.search(r"PendingSlainBurstSharePercent = FMath::Max\(PendingSlainBurstSharePercent, Action\.Percent\);",
                      engine)
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
-    assert re.search(r"UCataclysmFervour::BurstTheSlain\(this, Notice\.Victim, Notice\.Location, SlainMaximum,\s*"
-                     r"Acting->TakePendingSlainBurstSharePercent\(\)\);", player)
+    # SINCE THE SHADOW TREE'S SLICE S6 (2026-12-20) the share is taken with whether it lays a Bleed and a Poison.
+    assert re.search(r"const float SlainBurstShare = Acting->TakePendingSlainBurstSharePercent\(&bBurstLaysBleedAndPoison\);"
+                     r"\s*UCataclysmFervour::BurstTheSlain\(this, Notice\.Victim, Notice\.Location, SlainMaximum, "
+                     r"SlainBurstShare,\s*bBurstLaysBleedAndPoison\);", player)
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
     assert re.search(r"UCataclysmSkillEffects::ExplodeForOverkill\(Burster\.Get\(\), Body\.Get\(\), At, SlainMaximum, "
-                     r"SharePercent,\s*UCataclysmSkillEffects::SlainBurstRadiusCm\);", fervour)
+                     r"SharePercent,\s*UCataclysmSkillEffects::SlainBurstRadiusCm,", fervour)
     assert re.search(r"Events->AfterThisDeathIsHeard\(MoveTemp\(Burst\)\);", fervour)
     assert re.search(r"UCataclysmSkillEffects::ExplodeForOverkill\(Killer\.Get\(\), SlainActor\.Get\(\), At, "
                      r"Overkill,", player)
@@ -840,10 +880,14 @@ def test_passed_on_reads_the_hit_mark_and_takes_the_largest_radius_any_row_gives
     radius, and keeps the largest; and the kill site hands that radius to the
     explosion. Read from the code with comments taken out."""
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
+    # AND, SINCE THE SHADOW TREE'S SLICE S6 (2026-12-20), Relentless's mark beside it.
     assert re.search(r"Acting->SetActingOnAKillByAHit\(!Notice\.bByDamageOverTime\);\s*"
+                     r"Acting->SetActingOnAKillByBleedOrPoison\(\s*"
+                     r"UCataclysmAbilitySystemComponent::KilledByBleedOrPoison\(Notice\)\);\s*"
                      r"Acting->ActOnEvent\(FName\(TEXT\(\"kill\"\)\), KillTags, SlainMaximum,\s*"
                      r"\s*true, Notice\.Victim\);\s*"
-                     r"Acting->SetActingOnAKillByAHit\(false\);", player)
+                     r"Acting->SetActingOnAKillByAHit\(false\);\s*"
+                     r"Acting->SetActingOnAKillByBleedOrPoison\(false\);", player)
     assert "const float OverkillRadiusCm = Acting->TakePendingOverkillExplosionRadiusCm();" in player
     assert re.search(r"Overkill,\s*OverkillShare, OverkillRadiusCm\);", player)
     engine = code_without_comments(SOURCE)
@@ -952,7 +996,7 @@ def test_reapers_edge_marks_an_executes_kill_for_its_payment_and_rows() -> None:
     player = code_without_comments(SOURCE.parents[1] / "Character" / "CataclysmPlayerCharacter.cpp")
     assert re.search(r"Acting->SetActingOnAKillByAnExecute\(Notice\.bByAnExecute\);\s*"
                      r"UCataclysmFervour::GainOnOwnKill\(Acting, Notice\.Victim\);", player)
-    assert re.search(r"Acting->SetActingOnAKillByAHit\(false\);\s*\}\s*"
+    assert re.search(r"Acting->SetActingOnAKillByBleedOrPoison\(false\);\s*\}\s*"
                      r"Acting->SetActingOnAKillByAnExecute\(false\);", player)
     pipeline = code_without_comments(SOURCE.parent / "CataclysmStatPipeline.cpp")
     assert re.search(r"case ECataclysmStatCondition::KillWasAnExecute:\s*return State\.bKillWasAnExecute;", pipeline)

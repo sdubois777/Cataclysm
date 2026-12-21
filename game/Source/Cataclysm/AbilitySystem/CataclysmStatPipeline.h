@@ -1897,6 +1897,20 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Killing Blow Was A Hit"),
 
 	/**
+	 * The kill being acted on was made by a tick of a Bleed or a Poison: the Shadow's Relentless, "Enemies that die
+	 * from your bleed or poisons explode". The Shadow tree's slice S6 (2026-12-20). The tick's ailment is in the death
+	 * notice's killing tags (`FCataclysmLastBlow::KillingTags`, which add a lethal tick's granted tags), not in the
+	 * killing skill's tags a row's Required Tags are matched against, so it is a condition and not a tag.
+	 *
+	 * READ FROM A MARK THE PLAYER'S KILL HANDLER SETS while its rows act on an own kill
+	 * (`UCataclysmAbilitySystemComponent::SetActingOnAKillByBleedOrPoison`), as `KillingBlowWasAHit` is.
+	 *
+	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
+	 */
+	KillingBlowWasBleedOrPoison
+		UMETA(DisplayName = "Killing Blow Was Bleed Or Poison"),
+
+	/**
 	 * The character struck stood within reach of an enemy the asker killed, at most `ConditionValue` seconds ago: the
 	 * Soul Collector's Grim Wake, "Enemies within 3 metres of an enemy you kill take 2% increased damage from you per
 	 * point for 3 seconds". The Death trees' slice C4c2 (2026-11-25), as ruled.
@@ -4593,6 +4607,13 @@ struct CATACLYSM_API FCataclysmStatConditions
 	bool bKillingBlowWasAHit = false;
 
 	/**
+	 * Whether the kill being acted on was made by a tick of a Bleed or a Poison. The Shadow tree's slice S6
+	 * (2026-12-20). Filled as `bKillingBlowWasAHit` is. See `ECataclysmStatCondition::KillingBlowWasBleedOrPoison`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bKillingBlowWasBleedOrPoison = false;
+
+	/**
 	 * How long ago the character struck stood near a kill of the asker's, in seconds; -1 for never, and for a target
 	 * nobody read. The Death trees' slice C4c2 (2026-11-25). See `ECataclysmStatCondition::TargetNearYourKillWithinSeconds`.
 	 */
@@ -6342,6 +6363,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bBurstSlainForMaximumHealth = false;
 
 	/**
+	 * The same burst, and every enemy it lands on is left carrying a Bleed and a Poison of the wearer's: the Shadow's
+	 * Relentless, "explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and
+	 * poisoned". The Shadow tree's slice S6 (2026-12-20). Recorded as `bBurstSlainForMaximumHealth` is, with the mark
+	 * that the burst lays them (`UCataclysmAilments::LayBleedAndPoisonCertainly`).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
+	bool bBurstSlainLayingBleedAndPoison = false;
+
+	/**
 	 * Set, this action passes the damage the wearer's Bleed on an enemy that just died had left to deal to the strongest
 	 * enemy near the body, over `Percent` seconds: the Shadow's Blood Debt. The Death trees' slice C4c2 (2026-11-25). On
 	 * `afflicted_death` and no other event, under the required tag `Keyword.DoT.Bleed`. See
@@ -6919,7 +6949,7 @@ public:
 	 *
 	 * FOR A TEST THAT HAS TO COVER ALL OF THEM RATHER THAN A LIST WRITTEN OUT
 	 * TWICE. A test naming the conditions by hand passes for ever after somebody
-	 * adds a hundred-and-thirtieth, which is the drift that put the passive tree eight
+	 * adds a hundred-and-thirty-first, which is the drift that put the passive tree eight
 	 * names behind this table in the first place.
 	 */
 	static void AllConditionNames(TArray<FString>& OutNames);
@@ -6936,7 +6966,7 @@ public:
 	 * Whether a condition compares `ConditionValue` against anything.
 	 * Issue #1581.
 	 *
-	 * SIXTY-FOUR OF THE HUNDRED-AND-TWENTY-NINE COMPARE NOTHING. They are the case labels
+	 * SIXTY-FIVE OF THE HUNDRED-AND-THIRTY COMPARE NOTHING. They are the case labels
 	 * before the first `return false;` in `ConditionTakesAValue`, and this
 	 * sentence no longer lists them by hand: the hand list rotted with the
 	 * count. Both numbers are read out of the code by

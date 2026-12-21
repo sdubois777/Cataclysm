@@ -576,6 +576,26 @@ void UCataclysmAilments::SetChanceOn(AActor* Defender, const UObject* By, const 
 	}
 }
 
+int32 UCataclysmAilments::LayBleedAndPoisonCertainly(AActor* Applier, AActor* Defender, float DealtToHealth,
+													float Landed)
+{
+	if (!IsValid(Applier) || !CataclysmChanceRolls::HitMayInflictAilments(Applier, /*bCritical=*/false)
+		|| !BlowCanCarryAnAilment(Defender, Landed))
+	{
+		return 0;
+	}
+	TMap<FName, float> Chances;
+	for (const TCHAR* Ailment : {TEXT("Bleed"), TEXT("Poison")})
+	{
+		if (const FCataclysmAilmentKind* Kind = KindNamed(Ailment))
+		{
+			Chances.Add(FName(Kind->DataName), 100.0f);
+		}
+	}
+	return RollChancesOn(Chances, Applier, Defender, DealtToHealth, /*bIsBlunt=*/false, /*bCritical=*/false,
+						 /*Skill=*/nullptr, /*LaidByAMinion=*/nullptr, /*RolledForAHitOf=*/Applier);
+}
+
 void UCataclysmAilments::SetChanceAtLeastOn(AActor* Defender, const UObject* By, const FString& Ailment,
 											float AtLeastPercent)
 {

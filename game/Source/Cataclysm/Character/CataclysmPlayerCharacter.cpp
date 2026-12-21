@@ -1755,9 +1755,14 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 				const FGameplayTagContainer* KillTags =
 					Notice.KillingSkillTags ? Notice.KillingSkillTags : bAFollowersKill ? &FollowerKillTags : nullptr;
 				Acting->SetActingOnAKillByAHit(!Notice.bByDamageOverTime);
+				// AND BY A TICK OF A BLEED OR A POISON: Relentless's `killing_blow_was_bleed_or_poison` (the Shadow
+				// tree's slice S6, 2026-12-20).
+				Acting->SetActingOnAKillByBleedOrPoison(
+					UCataclysmAbilitySystemComponent::KilledByBleedOrPoison(Notice));
 				Acting->ActOnEvent(FName(TEXT("kill")), KillTags, SlainMaximum,
 								   /*bLanded=*/true, Notice.Victim);
 				Acting->SetActingOnAKillByAHit(false);
+				Acting->SetActingOnAKillByBleedOrPoison(false);
 			}
 			Acting->SetActingOnAKillByAnExecute(false);
 
@@ -1815,8 +1820,12 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			// creature's maximum health and unscaled by the killer's increases (Q5), handed to the announcer so a
 			// creature the burst kills is a kill of its own, raises `kill`, and bursts in turn while the bar is full.
 			// THROUGH THE ONE FUNCTION A FOLLOWER'S KILL UNDER DEATH'S TOLL USES TOO (`UCataclysmFervour::BurstTheSlain`).
-			UCataclysmFervour::BurstTheSlain(this, Notice.Victim, Notice.Location, SlainMaximum,
-											 Acting->TakePendingSlainBurstSharePercent());
+			// AND RELENTLESS'S, the same burst laying a Bleed and a Poison on what it lands on (the Shadow tree's slice
+			// S6).
+			bool bBurstLaysBleedAndPoison = false;
+			const float SlainBurstShare = Acting->TakePendingSlainBurstSharePercent(&bBurstLaysBleedAndPoison);
+			UCataclysmFervour::BurstTheSlain(this, Notice.Victim, Notice.Location, SlainMaximum, SlainBurstShare,
+											 bBurstLaysBleedAndPoison);
 
 			// AND THE EXPLOSION OF AN ENEMY A TRAP KILLED. Ruled 2026-10-21 (traps layer 4, F10 to F12): "Enemies killed
 			// by traps explode, dealing 50%-100% of the trap's damage to all enemies within 4 meters". A row on `kill`

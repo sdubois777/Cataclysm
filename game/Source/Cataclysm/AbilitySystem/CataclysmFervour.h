@@ -898,9 +898,13 @@ public:
 	 * to the announcer (`UCataclysmCombatEvents::AfterThisDeathIsHeard`) so a creature it kills is `Killer`'s kill,
 	 * raises `kill`, and bursts in turn. The one place both the character's own kill and a follower's kill Death's Toll
 	 * makes its own make the burst. The Death trees' slice C4c1 (2026-11-25). Nothing for a share or a maximum of nought.
+	 *
+	 * @param bLaysBleedAndPoison  Relentless's: every enemy the burst lands on is left carrying a Bleed and a Poison of
+	 *                             `Killer`'s (`UCataclysmAilments::LayBleedAndPoisonCertainly`). The Shadow tree's
+	 *                             slice S6
 	 */
 	static void BurstTheSlain(AActor* Killer, const AActor* Slain, const FVector& At, float SlainMaximum,
-							  float SharePercent);
+							  float SharePercent, bool bLaysBleedAndPoison = false);
 
 	/**
 	 * Grim Wake: mark every enemy of the killer's within the widest `ReachMetres` of its rows under

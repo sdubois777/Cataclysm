@@ -1732,6 +1732,11 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					// C4c1 (2026-11-25). The value is the share, in per cent.
 					Action.bBurstSlainForMaximumHealth = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::BurstSlainForMaximumHealthAction, ESearchCase::IgnoreCase);
+					// AND THE SAME BURST LAYING A BLEED AND A POISON: Relentless, the Shadow tree's slice S6
+					// (2026-12-20).
+					Action.bBurstSlainLayingBleedAndPoison = Effect->Action.Equals(
+						UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction,
+						ESearchCase::IgnoreCase);
 					// AND WHETHER IT PASSES THE WEARER'S BLEED LEFT ON A DEAD ENEMY TO THE STRONGEST NEAR IT: Blood
 					// Debt, the Death trees' slice C4c2 (2026-11-25). The value is the seconds.
 					Action.bPassBleedLeftToStrongest = Effect->Action.Equals(

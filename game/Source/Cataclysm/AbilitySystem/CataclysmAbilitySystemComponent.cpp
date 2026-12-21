@@ -1485,6 +1485,9 @@ FCataclysmStatConditions UCataclysmAbilitySystemComponent::CurrentConditions(
 	// AND WHETHER THE KILL WHOSE ROWS ARE ACTING WAS MADE BY A HIT, for Passed On's `killing_blow_was_a_hit`. The Death
 	// trees' slice C4c1 (2026-11-25).
 	State.bKillingBlowWasAHit = bActingOnAKillByAHit;
+	// AND WHETHER IT WAS MADE BY A TICK OF A BLEED OR A POISON, for Relentless (the Shadow tree's slice S6,
+	// 2026-12-20).
+	State.bKillingBlowWasBleedOrPoison = bActingOnAKillByBleedOrPoison;
 
 	// AND WHETHER THAT KILL WAS AN EXECUTE, for Reaper's Edge's `kill_was_an_execute`. The Death trees' slice C4d1
 	// (2026-11-25).
@@ -7712,6 +7715,21 @@ const TCHAR* UCataclysmAbilitySystemComponent::ExplodeVictimForOverkillAction =
 	TEXT("explode_victim_for_overkill");
 const TCHAR* UCataclysmAbilitySystemComponent::BurstSlainForMaximumHealthAction =
 	TEXT("burst_slain_for_share_of_maximum_health");
+const TCHAR* UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction =
+	TEXT("burst_slain_laying_bleed_and_poison");
+
+bool UCataclysmAbilitySystemComponent::KilledByBleedOrPoison(const FCataclysmDeathNotice& Notice)
+{
+	// A TICK, WHOSE KILLING TAGS HOLD THE AILMENT IT GRANTS (`FCataclysmLastBlow::KillingTags`). Exact tags, so the
+	// bare `Keyword.DoT` parent every tick carries matches neither.
+	static const FGameplayTag Bleed =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Bleed")), /*ErrorIfNotFound=*/false);
+	static const FGameplayTag Poison =
+		FGameplayTag::RequestGameplayTag(FName(TEXT("Keyword.DoT.Poison")), /*ErrorIfNotFound=*/false);
+	return Notice.bByDamageOverTime && Notice.KillingTags
+		&& ((Bleed.IsValid() && Notice.KillingTags->HasTagExact(Bleed))
+			|| (Poison.IsValid() && Notice.KillingTags->HasTagExact(Poison)));
+}
 const TCHAR* UCataclysmAbilitySystemComponent::OverkillExplosionRadiusMetresStat =
 	TEXT("overkill_explosion_radius_metres");
 const TCHAR* UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction = TEXT("pass_bleed_left_to_strongest");
@@ -10672,6 +10690,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// AND THE OVERKILL EXPLOSION'S RADIUS AND THE FERRYMAN'S BURST, for the same reason (the Death trees' slice C4c1).
 		PendingOverkillExplosionRadiusCm = 0.0f;
 		PendingSlainBurstSharePercent = 0.0f;
+		bPendingSlainBurstLaysBleedAndPoison = false;
 	}
 
 	// A COPY, because applying one writes an attribute, and an attribute write
@@ -11717,12 +11736,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// (2026-11-25). ONLY RECORDED HERE, once per row per event, the largest share of the rows that asked, as the
 		// overkill explosion is above and for its reason; the kill handler takes it and makes the burst. See
 		// `TakePendingSlainBurstSharePercent`. No roll and no trigger cooldown: the sentence has neither.
-		if (Action.bBurstSlainForMaximumHealth)
+		// AND RELENTLESS'S, which lays a Bleed and a Poison on what it lands on (the Shadow tree's slice S6,
+		// 2026-12-20): one burst still, of the largest share, laying them if any row that asked lays them.
+		if (Action.bBurstSlainForMaximumHealth || Action.bBurstSlainLayingBleedAndPoison)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				PendingSlainBurstSharePercent = FMath::Max(PendingSlainBurstSharePercent, Action.Percent);
+				bPendingSlainBurstLaysBleedAndPoison |= Action.bBurstSlainLayingBleedAndPoison;
 			}
 			continue;
 		}

@@ -3557,6 +3557,17 @@ class TestDeathTreeActionBounds:
         with pytest.raises(gen.DataError, match="The share is above 0 and up to 100"):
             gen.enchantment_effects(self.row(tmp_path, gen.SLAIN_BURST_ACTION, "kill", value))
 
+    def test_relentless_share_at_its_bound_is_carried_through(self, tmp_path):
+        """The Shadow tree's slice S6 (2026-12-20): Relentless's burst has The Ferryman's bounds."""
+        out = gen.enchantment_effects(self.row(
+            tmp_path, gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION, "kill", gen.MAX_SLAIN_BURST_SHARE))
+        assert (out[0]["ValueLow"], out[0]["ValueHigh"]) == (100.0, 100.0)
+
+    @pytest.mark.parametrize("value", [0, 100.5])
+    def test_relentless_share_just_outside_is_refused(self, tmp_path, value):
+        with pytest.raises(gen.DataError, match="The share is above 0 and up to 100"):
+            gen.enchantment_effects(self.row(tmp_path, gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION, "kill", value))
+
     def test_blood_debts_seconds_at_their_bound_are_carried_through(self, tmp_path):
         out = gen.enchantment_effects(self.row(
             tmp_path, gen.BLEED_LEFT_TO_STRONGEST_ACTION, "afflicted_death", gen.MAX_BLEED_LEFT_SECONDS))
@@ -11559,6 +11570,21 @@ def test_a_slain_burst_row_is_refused_where_the_game_would_burst_nothing() -> No
         check(1, "a row", gen.SLAIN_BURST_ACTION, "kill", "maximum", "", (), {})
     with pytest.raises(gen.DataError, match="states Value Kind 'flat'"):
         check(1, "a row", gen.SLAIN_BURST_ACTION, "kill", "", "flat", (), {})
+
+
+def test_relentless_burst_row_is_refused_where_the_game_would_burst_nothing() -> None:
+    """The Shadow tree's slice S6 (2026-12-20), Relentless's action, checked as
+    The Ferryman's is: on `kill` only, and a fraction is refused. THE CONTROL:
+    the same row on `kill` passes. The bounds tests above reach the check
+    through the dispatch."""
+    action = gen.SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION
+    assert action in gen.SLAIN_BURST_ACTIONS
+    check = gen._check_slain_burst_action
+    check(1, "a row", action, "kill", "", "", (), {})
+    with pytest.raises(gen.DataError, match="Only a kill has a slain creature"):
+        check(1, "a row", action, "dodge", "", "", (), {})
+    with pytest.raises(gen.DataError, match="states Fraction Of 'maximum'"):
+        check(1, "a row", action, "kill", "maximum", "", (), {})
 
 
 def test_a_bleed_left_row_is_refused_where_the_game_would_pass_nothing() -> None:

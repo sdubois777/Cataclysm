@@ -924,14 +924,25 @@ public:
 	 * Ferryman. Read once and cleared; nought while the event loop runs. The Death trees' slice C4c1 (2026-11-25). See
 	 * `FCataclysmPoolAction::bBurstSlainForMaximumHealth`.
 	 */
-	float TakePendingSlainBurstSharePercent()
+	float TakePendingSlainBurstSharePercent(bool* OutLaysBleedAndPoison = nullptr)
 	{
+		// AND WHETHER A ROW THAT ASKED FOR IT LAYS A BLEED AND A POISON ON WHAT IT LANDS ON, Relentless (the Shadow
+		// tree's slice S6, 2026-12-20). Taken and cleared with the share, so every caller clears it.
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = false;
+		}
 		if (PoolActionDepth > 0)
 		{
 			return 0.0f;
 		}
 		const float Was = PendingSlainBurstSharePercent;
 		PendingSlainBurstSharePercent = 0.0f;
+		if (OutLaysBleedAndPoison)
+		{
+			*OutLaysBleedAndPoison = bPendingSlainBurstLaysBleedAndPoison;
+		}
+		bPendingSlainBurstLaysBleedAndPoison = false;
 		return Was;
 	}
 
@@ -942,6 +953,16 @@ public:
 	 */
 	void SetActingOnAKillByAHit(bool bByAHit) { bActingOnAKillByAHit = bByAHit; }
 	bool IsActingOnAKillByAHit() const { return bActingOnAKillByAHit; }
+
+	/**
+	 * Mark, around the rows a kill raises, whether that kill was made by a tick of a Bleed or a Poison: Relentless's
+	 * `ECataclysmStatCondition::KillingBlowWasBleedOrPoison` reads it. Set by the player's kill handler from the death
+	 * notice and cleared when the rows have acted. The Shadow tree's slice S6 (2026-12-20).
+	 */
+	void SetActingOnAKillByBleedOrPoison(bool bByBleedOrPoison) { bActingOnAKillByBleedOrPoison = bByBleedOrPoison; }
+
+	/** Whether this death notice's killing blow was a tick of a Bleed or a Poison: what the kill handler marks. */
+	static bool KilledByBleedOrPoison(const struct FCataclysmDeathNotice& Notice);
 
 	/**
 	 * Record, on THIS character, that it stood near an enemy `Killer` killed, now. Grim Wake's record, kept on the
@@ -2552,6 +2573,13 @@ public:
 	 * `FCataclysmPoolAction::bBurstSlainForMaximumHealth`.
 	 */
 	static const TCHAR* BurstSlainForMaximumHealthAction;
+
+	/**
+	 * The same burst, laying a Bleed and a Poison on every enemy it lands on: Relentless. The Shadow tree's slice S6
+	 * (2026-12-20). `SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION` in `tools/generate_datatables.py`. See
+	 * `FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`.
+	 */
+	static const TCHAR* BurstSlainLayingBleedAndPoisonAction;
 
 	/**
 	 * The radius, in metres, a passive node's overkill explosion reaches: Passed On's "within 3 metres of it". The Death
@@ -8886,8 +8914,14 @@ protected:
 	/** What The Ferryman's rows recorded for the kill in hand. See `TakePendingSlainBurstSharePercent`. */
 	float PendingSlainBurstSharePercent = 0.0f;
 
+	/** Whether a row that recorded that burst lays a Bleed and a Poison with it: Relentless. Taken with the share. */
+	bool bPendingSlainBurstLaysBleedAndPoison = false;
+
 	/** Whether the kill whose rows are acting was made by a hit. See `SetActingOnAKillByAHit`. */
 	bool bActingOnAKillByAHit = false;
+
+	/** Whether it was made by a tick of a Bleed or a Poison. See `SetActingOnAKillByBleedOrPoison`. */
+	bool bActingOnAKillByBleedOrPoison = false;
 
 	/** When this character last stood near each killer's kill, in world seconds. See `NoteNearKillBy`. */
 	TMap<TWeakObjectPtr<const UAbilitySystemComponent>, float> NearKillBy;

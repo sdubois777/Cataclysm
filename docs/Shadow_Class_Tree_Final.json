@@ -1349,7 +1349,7 @@
           },
           {
             "name": "Relentless",
-            "description": "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held."
+            "description": "Enemies that die from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and poisoned."
           }
         ],
         "selectedOption": null,

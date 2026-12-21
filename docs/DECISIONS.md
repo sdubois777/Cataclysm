@@ -2,6 +2,75 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Relentless: an enemy that dies of your Bleed or Poison bursts for 50% of its maximum health within 4 metres, and every enemy the burst lands on is left bleeding and poisoned (the owner's edit of the Shadow tree, slice S6)
+
+**SAID FIRST.**
+- **Not yet built or run in Unreal, and not yet written to the workbook.** The row was written to a copy of the
+  workbook and the tables generated from it; the real workbook is written on the branch's workbook step, and the
+  evidence goes below when it exists.
+- **Nobody has played it.**
+- **J6, how strong the Bleed and Poison are, was misstated in the plan and ruled again.** The plan's J6 (a), accepted,
+  said "sized from what the burst dealt each enemy, as apply_status sizes an ailment from its event's amount". The
+  second half is not true: `apply_status` lays an ailment at its row's size in `game/Data/StatusEffects.csv`, scaled by
+  the applier's damage over time stats (`UCataclysmAilments::Apply` at magnitude 1), as every Bleed and Poison a hit
+  lays is; nothing in it reads an event's amount. The plan's writer (this session) described it without reading it. So
+  the two halves named different sizes. THE COORDINATING SESSION RULED (a2), 2026-12-20: "Each struck enemy gets an
+  ordinary Bleed and Poison at the wearer's usual size, as if the burst rolled 100% for each, under the same rules as a
+  hit's, J9 included. It is literal to the owner's sentence and consistent with Blade Echo." The other reading, a Bleed
+  and a Poison each worth what the burst dealt, would roughly have tripled the burst.
+- **The trigger is one row with a condition, not the plan's two rows with tags** (accepted by the coordinating session,
+  2026-12-20). A kill row's Required Tags are
+  matched against the killing skill's tags, and a tick's ailment is not among them: it is in the death notice's killing
+  tags (`FCataclysmLastBlow::KillingTags`, to which a lethal tick's granted tags are added). So the plan's rows would
+  have burst for a hit from any skill tagged Bleed and never for the Bleed itself.
+
+**WHAT THE OWNER DECIDED.** The owner's capstones file of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`).
+
+| Option | Before | After |
+|---|---|---|
+| Relentless (The Third Cut, option 3) | "Each kill takes 1 second off all your skill cooldowns for every 100 Fervour held." | "Enemies that die from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are bleeding and poisoned." |
+
+**JUDGEMENTS, LABELLED AS SUCH, accepted by the coordinating session before the code.**
+- **J5, "total health" is maximum health**, as The Ferryman reads it. The burst is The Ferryman's: through
+  `UCataclysmSkillEffects::ExplodeForOverkill`, untyped, area damage so not evaded, never a critical strike, unscaled
+  by the killer's increases, met by the enemy's block, armour, damage reduction and shield, reaching 4 metres
+  (`SlainBurstRadiusCm`). The coordinating session accepted following The Ferryman's precedent.
+- **J8, a delayed chain only.** A creature the burst's blow kills was killed by a hit, so it does not burst at once. A
+  creature that later dies of the Bleed or Poison the burst laid does burst, because those are the wearer's.
+- **J9, the drawback "Non-critical hits cannot inflict ailments" applies to the burst**, which is never a critical
+  strike, so a holder of it lays neither.
+- **One burst, not two.** A kill that both The Ferryman and Relentless answer makes one burst, of the larger share,
+  laying the two ailments if Relentless asked. The pending share already took the larger; the mark that it lays them
+  is taken with it.
+- **A minion's Bleed or Poison under Conduit: expected to count, not tested here.** Conduit's rulings of 2026-12-20
+  make a minion's ailment the summoner's, applied in the summoner's name (`FCataclysmLaidByAMinion`), so its killing
+  tick should name the summoner and reach this kill handler. Nothing in this slice changes that path, and no test here
+  runs it.
+
+**WHERE IT IS.**
+- The condition `killing_blow_was_bleed_or_poison` (`ECataclysmStatCondition::KillingBlowWasBleedOrPoison`): the
+  player's kill handler marks its rows with `UCataclysmAbilitySystemComponent::KilledByBleedOrPoison`, true for a death
+  notice by a tick whose killing tags hold `Keyword.DoT.Bleed` or `Keyword.DoT.Poison` exactly, and clears the mark
+  after, as Passed On's `killing_blow_was_a_hit` is marked.
+- The action `burst_slain_laying_bleed_and_poison` (`FCataclysmPoolAction::bBurstSlainLayingBleedAndPoison`): recorded
+  with The Ferryman's share, with a mark that it lays the ailments; `TakePendingSlainBurstSharePercent` hands both over
+  and clears both, at both places that make a burst.
+- `UCataclysmFervour::BurstTheSlain` asks `ExplodeForOverkill` for what each blow landed (`FCataclysmBlowLanded`) and,
+  after the whole burst, calls `UCataclysmAilments::LayBleedAndPoisonCertainly` on each enemy it landed on: refused
+  under the drawback and on a dead enemy or a blow that landed nothing, and a Bleed only where health was reached, as
+  any of the wearer's Bleeds.
+- `tools/reapply_death_trees_workbook.py`'s `SHADOW_TREE_C_PLUS_PLUS_S6` rewrites `Shadow_capstone_100#1` from the
+  `cooldown_reduce_all` row and refuses anything else.
+
+**TESTS.** `Cataclysm.DeathBursts.RelentlessBurstsOnlyForABleedOrPoisonKillAndLeavesBothOnWhatItHits` (deaths by a
+Bleed and by a Poison burst; the struck enemy carries both; a creature the burst kills does not burst; deaths by a hit
+and by a Burn burst nothing) and Relentless's row in `Cataclysm.DeathBursts.TheTwoNodesRowsAreTheirSentences`. Python:
+`test_relentless_bursts_on_a_bleed_or_poison_kill_and_lays_both_on_what_it_lands_on`, the generator's bounds and event
+checks, and the node-text forms. Not yet run in Unreal; the guard proof planned for this slice makes the condition accept
+a kill by a hit.
+
+---
+
 ## 2026-12-20 — Blade Echo strikes the strongest enemy and is certain to Bleed a marked one, and Thousand Cuts moves to the strongest enemy on every kill and strikes it only if it is marked (the owner's edit of the Shadow tree, slice S5)
 
 **SAID FIRST.**

@@ -1263,6 +1263,24 @@ NODES = tuple(
     if (node.key, node.option) in _S5 else node
     for node in NODES)
 
+#: THE SHADOW TREE'S SLICE S6 (2026-12-20), the same branch: Relentless (the Third Cut's option 3), "Enemies that die
+#: from your bleed or poisons explode for 50% of their total health in a 4m area. Enemies hit by the explosion are
+#: bleeding and poisoned." One row: The Ferryman's burst (J5, maximum health; 4 m, `SlainBurstRadiusCm`) at 50, laying a
+#: Bleed and a Poison on what it lands on, on a kill made by a tick of the wearer's Bleed or Poison. It replaces the
+#: `cooldown_reduce_all` row, a second off every cooldown per 100 Fervour held on a kill.
+SHADOW_TREE_C_PLUS_PLUS_S6: tuple[Node, ...] = (
+    Node(SH + "capstone_100", "Relentless",
+         (A("burst_slain_laying_bleed_and_poison", 50, event="kill", cond="killing_blow_was_bleed_or_poison"),),
+         option=3,
+         before=((A("cooldown_reduce_all", 1, event="kill", fraction_of="for_each_hundred_class_resource_held"),),)),
+)
+_S6 = {(node.key, node.option): node for node in SHADOW_TREE_C_PLUS_PLUS_S6}
+NODES = tuple(
+    Node(node.key, _S6[(node.key, node.option)].label, _S6[(node.key, node.option)].rows, node.option,
+         before=_S6[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _S6 else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

@@ -7423,6 +7423,15 @@ CONDITIONS = {
     # else. IT TAKES NO VALUE. Read by `CurrentConditions` from that mark, so
     # not one of `CONDITIONS_OF_A_HIT_DEALT`.
     "killing_blow_was_a_hit": None,
+    # "Enemies that die from your bleed or poisons" is
+    # `killing_blow_was_bleed_or_poison`: the Shadow's Relentless, the Shadow
+    # tree's slice S6 (2026-12-20). True while the player's kill handler acts on
+    # an own kill made by a tick of a Bleed or a Poison
+    # (`UCataclysmAbilitySystemComponent::KilledByBleedOrPoison`), and nowhere
+    # else. A condition and not a Required Tag, because a kill row's tags are
+    # matched against the killing skill's and a tick's ailment is not among
+    # them. IT TAKES NO VALUE, and is read as the one above is.
+    "killing_blow_was_bleed_or_poison": None,
     # "Enemies within 3 metres of an enemy you kill ... for 3 seconds" is
     # `target_near_your_kill_within_seconds`: the Soul Collector's Grim Wake,
     # the Death trees' slice C4c2 (2026-11-25), as ruled. A record kept on the
@@ -10802,7 +10811,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         _check_killing_blow_explosion_action(index, who, action, event,
                                              fraction_of, kind, raw, headers)
         return
-    if action == SLAIN_BURST_ACTION:
+    if action in SLAIN_BURST_ACTIONS:
         _check_slain_burst_action(index, who, action, event, fraction_of,
                                   kind, raw, headers)
         return
@@ -10863,7 +10872,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
             f"or {END_BUFFS_ACTION}; "
             f"or {OVERKILL_EXPLOSION_ACTION}; "
             f"or {KILLING_BLOW_EXPLOSION_ACTION}; "
-            f"or {SLAIN_BURST_ACTION}; "
+            f"or {', '.join(SLAIN_BURST_ACTIONS)}; "
             f"or {BLEED_LEFT_TO_STRONGEST_ACTION}; "
             f"or {NEXT_HIT_CRITICAL_ACTION}; "
             f"or {FERVOUR_HOLD_EXTENDED_ACTION}; "
@@ -11974,7 +11983,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != END_BUFFS_ACTION \
                 and action != OVERKILL_EXPLOSION_ACTION \
                 and action != KILLING_BLOW_EXPLOSION_ACTION \
-                and action != SLAIN_BURST_ACTION \
+                and action not in SLAIN_BURST_ACTIONS \
                 and action != BLEED_LEFT_TO_STRONGEST_ACTION \
                 and action != NEXT_HIT_CRITICAL_ACTION \
                 and action != FERVOUR_HOLD_EXTENDED_ACTION \
@@ -12275,7 +12284,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
 
     # AND A SLAIN CREATURE'S BURST IS A SHARE OF ITS MAXIMUM HEALTH, the same
     # way. The Death trees' slice C4c1 (2026-11-25).
-    if action == SLAIN_BURST_ACTION:
+    if action in SLAIN_BURST_ACTIONS:
         if not (0 < low <= MAX_SLAIN_BURST_SHARE and 0 < high <= MAX_SLAIN_BURST_SHARE):
             raise DataError(
                 f"Enchantment Effects row {index}: {name} bursts a killed enemy "
@@ -19558,6 +19567,12 @@ KILLING_BLOW_EXPLOSION_EVENTS = ("kill",)
 #: records the share and the kill handler makes the burst.
 SLAIN_BURST_ACTION = "burst_slain_for_share_of_maximum_health"
 SLAIN_BURST_EVENTS = ("kill",)
+#: AND THE SAME BURST LAYING A BLEED AND A POISON on every enemy it lands on:
+#: the Shadow's Relentless, the Shadow tree's slice S6 (2026-12-20).
+#: `UCataclysmAbilitySystemComponent::BurstSlainLayingBleedAndPoisonAction`
+#: holds the same name. Checked as the one above is.
+SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION = "burst_slain_laying_bleed_and_poison"
+SLAIN_BURST_ACTIONS = (SLAIN_BURST_ACTION, SLAIN_BURST_LAYING_BLEED_AND_POISON_ACTION)
 
 #: The wearer's Bleed left on an enemy that died, passed to the strongest
 #: enemy within 10 metres of the body over the value's seconds: the Shadow's
