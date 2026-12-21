@@ -2,6 +2,113 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Follow Through's sentence says that a minion's kill repeats nothing, under the owner's Conduit ruling
+
+**SAID FIRST.** Text only. This branch changes no code, and nobody has played it.
+
+- **The owner's ruling of 2026-12-20, verbatim:** "It should just work. Remember, what the player expects is what we
+  should be building. So any on kill effects you have should be triggered by conduit."
+- **What Follow Through can do with a minion's kill.** Under the Ritualist keystone Conduit, a minion's kill is the
+  player's kill: `UCataclysmCombatEvents::AttackerOf` names the summoner. So Follow Through (`Ravager_keystone_b_kB`)
+  hears the kill. But it repeats the killing attack by finding that skill by name among the player's own skills
+  (`UCataclysmFollowThrough::NoteMeleeKill`), and a minion's blow is no skill of the player's. So it repeats nothing.
+  That is how the code reads on development; it was not run.
+- **The coordinating session ruled on 2026-12-20** that the sentence says so, rather than leaving the player to find it
+  out by testing. The sentence ends: "A minion's kill repeats nothing, having no attack of yours to repeat."
+- **The game's Conduit behaviour belongs to a separate branch built by another session.** This entry records the text
+  only.
+
+**Affects:** `docs/Ravager_Class_Tree_Final.json` (Follow Through's description) and `game/Data/PassiveNodes.csv`
+(regenerated). `DT_PassiveNodes.uasset` is rebuilt with this branch's other passive changes when its editor step runs.
+
+---
+
+## 2026-12-20 — The Shadow tree's new numbers: ten nodes take the owner's figures, every one that paid only at a step of points pays from its first point, and Hunting Ground becomes Perfect Hunter (the owner's edit of the tree, slice S2)
+
+**SAID FIRST.**
+- **Nobody has played it.** The rows are written to `docs/All_Things_Cataclysm.xlsx` on the merge of development
+  `0b76fbd9c`, after Soul Collector slice 3 and Shadow slice S1 merged; the evidence is below.
+- **Two nodes of the owner's edit are not here**: Slow Exhale ("Evading a hit restores 5 health per point") and What
+  Doesn't Kill You (more maximum energy shield for 4 seconds after an evade). The generator refused both on a dry run:
+  a flat amount of a pool other than Fervour pays nothing in the game, and nothing asks for maximum energy shield under
+  a condition. The coordinating session moved both to slice S3, which adds the C++; until then both keep their old
+  sentences and rows.
+- **Perfect Hunter's sentence is the coordinating session's rewording**, not the owner's text: the corrected copy said
+  "The stacks last 4 seconds, restarted by each new stack", a default the coordinating session had added, which
+  contradicts its ruling J1 (a) that each stack lapses alone. Chain Execution's sentence (slice S4) was reworded the same
+  way. Both are listed for the owner to see.
+
+**WHAT THE OWNER DECIDED.** The owner edited the Shadow tree file on 2026-12-20, the coordinating session corrected it
+(`.claude/windows/shadow_owner_answers_2026-12-20.md`), and the owner capped Deep Venom at 10 points ("For the shadow
+tree stuff, sure."). The owner's rule of 2026-12-20 applies: no node may need several points before it gives anything,
+so a "for every N points" ladder becomes one row a point. Slice S1 changed only sentences, positions and two edges.
+This slice changes the numbers behind ten nodes, on rows that already exist.
+
+| Node (maximum points) | Before | After | At full points, before → after |
+|---|---|---|---|
+| Deep Venom (12 → 10) | +2% increased Poison damage per point | a 10% chance per point that a hit applies Poison | 24% increased → a 100% chance |
+| Festering (10) | +1% increased Poison damage for every 2 points, per second poisoned, up to 10 s | +5% per point | 50% → 500% at 10 seconds |
+| Venomed Prey (8) | +2% increased damage per point against your Poison | +5% | 16% → 40% |
+| Bide (6) | against a Boss, a 3% chance per point to apply Poison | 10% | 18% → 60% |
+| Clean Kill (8) | 1% of maximum health for every 2 points, on a critical kill | 0.5% per point | 4%, unchanged |
+| Wearing Cut (8) | +1% increased damage for every 2 points, per hit in a row, up to 10 | +0.5% per point | 4% per hit, unchanged |
+| Find the Rhythm (8) | against a Boss, 1 s off the movement cooldown for every 4 points, per critical strike | 0.25 s per point | 2 s, unchanged |
+| Through and Through (8) | 1 Fervour for every 2 points, per enemy the movement skill hits | 0.5 per point | 4, unchanged |
+| Untouched (6) | +1% Evasion chance for every 2 points, per 20 Fervour held | +1% per point | 3% → 6% per 20 Fervour |
+| Hunting Ground → Perfect Hunter (1) | no Fervour drain while no enemy is within 20 metres | "Your hits cannot be evaded. Each enemy you kill gives you +5% increased Evasion chance for 4 seconds." | new |
+
+**JUDGEMENTS, LABELLED AS SUCH.**
+- **Perfect Hunter's stacks lapse alone, with no cap** (the coordinating session's ruling J1 (a)): one stack a kill,
+  each its own 4 seconds. The game already did this for any event on an own-stack row with no cap
+  (`CataclysmItem.cpp`, the traps ruling M4 (a) of 2026-10-21); the generator allowed it on `trap_triggered` only.
+  `OWN_STACKS_LAPSING_ALONE_EVENTS` in `tools/generate_datatables.py` now names `kill` too. Evasion's 60% cap still
+  applies to the total.
+- **"Your hits cannot be evaded" is `hit_evasion_suppressed`**, the stat behind the enchantment of those words, which
+  every hit reads; the Ravager's "Your melee hits cannot be evaded" is a different stat, `melee_evasion_suppressed`.
+- **Hunting Ground's condition stays in the game** (`no_enemy_in_reach`) though no authored row reads it now. The
+  coordinating session ruled on 2026-12-20 to list it as built ahead rather than remove it: "kept for a future row: the
+  mechanism is built and tested, and Hunting Ground's row went with the owner's Shadow edit of 2026-12-20". So it is in
+  `BUILT_AHEAD_OF_THEIR_ROWS` in `tools/tests/test_every_condition_has_a_row_or_is_listed_as_built_ahead.py`, and its
+  C++ is unchanged.
+
+**THE ROWS.** `SHADOW_TREE_EDIT` in `tools/reapply_death_trees_workbook.py` holds the ten nodes; each node's `before` is
+its rows on `development` 6222662be. `tools/reapply_shadow_tree_edit_workbook.py` writes only those ten, refuses a node
+holding anything else, and reads the workbook back to prove no other cell moved. 18 Passive Effects rows fewer (1214 to
+1196 on the merge of development `0b76fbd9c`; 1213 to 1195 before it): Festering 5 to 1, Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1,
+Untouched 3 to 1, and Perfect Hunter 1 to 2.
+
+**TESTS.**
+- `tools/tests/test_generate_datatables.py`: an own-stack row with no cap on `kill` is carried through; THE CONTROL, the
+  same row on `hit_dealt`, is still refused.
+- `CataclysmDeathTreesTests.cpp`: Perfect Hunter's real row, end to end through the port and the builder. Two kills 2
+  seconds apart, and 4.5 seconds after the first only the second stack stands; stacks that lapsed together would still
+  be two. THE CONTROL: the starting node alone grants nothing.
+- Old figures pinned elsewhere moved to the new ones: Clean Kill, Festering, Venomed Prey, Find the Rhythm and the
+  Hunting Ground row. The test of a stepped action row's own name now uses Picked Clean, a Necromancer node that still
+  has steps, since Find the Rhythm no longer has any.
+- `tools/tests/test_spinning_ultimates_and_the_wands_spell_damage.py`: the passive spell damage increases that are the
+  spell half of a pair go from 71 to 68, because Wearing Cut's four spell rows became one. Development and this branch
+  were compared node by node, and only `Shadow_basic_b_b1` changed, 4 to 1.
+
+**EVIDENCE.** On the merge of development `0b76fbd9c` (merge commit `9975ef021`), and its asset commit.
+
+| Check | Result |
+|---|---|
+| `python tools/reapply_shadow_tree_edit_workbook.py --check`, before writing | 10 changes to make, the ten nodes |
+| The write, then `--check` again | "every row of the Shadow tree edit is already written; nothing written" |
+| `python tools/generate_datatables.py --check` | exit 0; Passive Effects 1196 rows |
+| Whole Python suite, `python -u -m pytest` | 13047 passed, 11 skipped, 1 failed in 1254.77 s; JUnit 13059 tests, 1 failure, 0 errors, 11 skipped. The failure is the asset check, naming only `PassiveEffects.csv` and `PassiveNodes.csv`, before the editor step |
+| `ruff check .` | All checks passed |
+| `python tools/check_resolved_cpp.py --changed` | 40 files read, 0 with complaints |
+| Build | Succeeded, 120 actions, 110 files compiled |
+| `python tools/run_editor_python.py tools/generate_datatable_assets.py` | rebuilt 2 DataTable assets and left 33 already current, 5882 rows in total |
+| `tools/tests/test_datatable_assets_are_current.py` after the editor step | 18 passed |
+| Unreal tests, 107 groups in one editor start: every group in the 42 test files that read the passive tables or that this branch changes | 1792 performed, 1792 succeeded, 0 failed; 5 skipped part of what they check, because the art packs are absent from the worktree: four in `Cataclysm.Effects.` and `Cataclysm.FollowThrough.ABasicAttackKillRepeatsOnTheNextFrameAndKeepsTheSwingInterval` |
+| Unreal test saves | 12 written and deleted, 0 left behind |
+| C++ guard proof | none; no C++ source outside the tests changed |
+
+---
+
 ## 2026-12-20 — The Shadow tree's sentences, positions and two edges as the owner edited them: nine sentences lose a clause, Momentum is reworded, four nodes move, and Keen Edge and Light Feet hang off Fervour (the owner's edit of the tree, slice S1)
 
 **SAID FIRST.**
