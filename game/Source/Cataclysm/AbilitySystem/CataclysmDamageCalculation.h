@@ -265,6 +265,19 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bIsDamageOverTime = false;
 
 	/**
+	 * An aura's pulse: `UCataclysmSkillEffects::IsAnAurasPulse` on the blow's context, the test the owner's
+	 * "hits only" ruling for Thorns of Glass (2026-12-16) uses. With `bIsDamageOverTime` it says the blow is not a hit,
+	 * so nothing that answers being struck answers it.
+	 *
+	 * `Resolve` NEVER BLOCKS IT, nor a tick: "block chance has no cap. And doesn't stop dots" (the owner, 2026-12-21),
+	 * read under the same ruling, so a block answers hits only.
+	 *
+	 * FILLED BY `UCataclysmVitalAttributeSet` where it fills `bIsDamageOverTime`.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
+	bool bIsAnAurasPulse = false;
+
+	/**
 	 * A damage-over-time tick that is a bleed. Issue #2014.
 	 *
 	 * THE ONE KIND OF DAMAGE OVER TIME AN ENERGY SHIELD DOES NOT ABSORB, AND
