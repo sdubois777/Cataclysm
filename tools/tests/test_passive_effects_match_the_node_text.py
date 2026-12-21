@@ -886,7 +886,10 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: (`tools/reapply_shadow_tree_edit_workbook.py`): ten nodes rewritten in place, 18 rows fewer -- Festering 5 to 1,
 #: Clean Kill 4 to 1, Wearing Cut 8 to 2, Find the Rhythm 2 to 1, Through and Through 4 to 1 and Untouched 3 to 1, each
 #: ladder made one row a point, and Perfect Hunter 1 to 2.
-AUTHORED_ROWS = 1196
+#: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
+#: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
+#: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
+AUTHORED_ROWS = 1194
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -3545,9 +3548,6 @@ VALUE_FORMS = {
     "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
     "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
     "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
-    # SLICE C3d (2026-11-25): Generous Count's "reached 1 Fervour sooner per
-    # point".
-    "fervour_threshold_reduction": ("reached {value:g} Fervour sooner per point",),
     # CHAINED SOULS, slice C3e: "8% per point of the Fervour your minions ...".
     "reserved_fervour_counts_as_held_percent": ("{value:g}% per point of the Fervour your minions",),
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
@@ -5020,7 +5020,12 @@ MULTIPLIED_BY_THE_ENGINE = frozenset({("Necromancer_capstone_200", 1),
                                       # The War trees' engine slice E2 (2026-11-27): Spiteful's "your next retaliation
                                       # deals 50% more damage" (next_retaliation_more) and Flurry's "deals 50% more
                                       # damage" (nth_attack_more_damage), each a More the engine applies to the use.
-                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0)})
+                                      ("Bulwark_basic_tw_stem_003", 0), ("Berserker_dw_002", 0),
+                                      # The Soul Collector tree's slice 4 (2026-12-20): Generous Count's "10% less
+                                      # Fervour per point to reach each ... threshold", a flat percent the engine
+                                      # multiplies each threshold's figure by, 1 less the share
+                                      # (`FervourThresholdsReachedFor`).
+                                      ("SoulCollector_basic_a_c0", 0)})
 
 #: A more-bucket row whose sentence says it multiplies in a word rather than as
 #: "N% more", by node and capstone option, with that word. NOT ADDED TO
