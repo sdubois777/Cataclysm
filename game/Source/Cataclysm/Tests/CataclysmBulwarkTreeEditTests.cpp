@@ -74,7 +74,10 @@ namespace CataclysmBulwarkTreeEditTest
 	};
 
 	/**
-	 * The stat lines `Node`'s generated rows give, at `Option` when it is a capstone option, folded by the real path.
+	 * The stat lines `Node`'s generated rows give, at `Option` when it is a capstone option, folded by the real path:
+	 * the two calls `UCataclysmEquipmentComponent` makes, `UCataclysmPassiveTree::AccumulateInto` for the stat rows and
+	 * `EnchantmentRowsFor` with `AccumulateEnchantmentsInto` for the rows that act. (The first was missing until the
+	 * window of 2026-12-21, so no stat row reached a test.)
 	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> RowsOf(const TCHAR* Node, int32 Option,
 													   TArray<FCataclysmPoolAction>& OutActions)
@@ -85,10 +88,12 @@ namespace CataclysmBulwarkTreeEditTest
 		{
 			Allocation.SetChosenOption(FName(Node), Option);
 		}
+		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
+		UCataclysmPassiveTree::AccumulateInto(Totals, Allocation, UCataclysmPassiveTree::LoadNodeTable(),
+											  UCataclysmPassiveTree::LoadEffectTable(), {FName(TEXT("War"))});
 		const TArray<FCataclysmEnchantmentEffectRow> Rows = UCataclysmPassiveTree::EnchantmentRowsFor(
 			Allocation, UCataclysmPassiveTree::LoadNodeTable(), UCataclysmPassiveTree::LoadEffectTable(),
 			{FName(TEXT("War"))});
-		TMap<FName, TArray<FCataclysmStatModifier>> Totals;
 		TArray<FCataclysmSkillTagChange> TagChanges;
 		UCataclysmItemModifiers::AccumulateEnchantmentsInto(Totals, TArray<FCataclysmItem>(),
 			UCataclysmItemModifiers::LoadEnchantmentEffectTable(), UCataclysmDropRoll::LoadPositiveEnchantmentTable(),
@@ -321,6 +326,9 @@ bool FCataclysmBulwarkFleshOathTest::RunTest(const FString& Parameters)
 		Defender->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorAttribute(), 2000.0f);
 		Defender->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetDamageReductionAttribute(),
 														 20.0f);
+		// NO PLAIN REGENERATION, so a step restores Flesh Oath's rate alone: the vital set starts every character at 1
+		// a second (`InitHealthRegen`).
+		Defender->AbilitySystem->SetNumericAttributeBase(Vital::GetHealthRegenAttribute(), 0.0f);
 	}
 	Wear(Oathed, Lines);
 	FCataclysmDamageResult Hit;

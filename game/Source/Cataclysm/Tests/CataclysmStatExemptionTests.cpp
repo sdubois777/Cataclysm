@@ -22959,6 +22959,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("leech_overheal_absorb_percent_of_maximum_health"), &ProbeLeechOverhealAbsorbCap},
 			{TEXT("leech_overheal_absorb_decay_percent_per_second"), &ProbeLeechOverhealAbsorbDecay},
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
+			// UNBROKEN'S SOAK IS STATED UNDER A CONDITION, so its probe is the conditioned one, as Fervour per
+			// kill's is.
+			{TEXT("hit_share_taken_from_fervour"), &ProbeConditionedHitShareTakenFromFervour},
 			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
 			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
 			{TEXT("regeneration_of_mitigated_from_hits"), &ProbeRegenerationOfMitigatedFromHits},
