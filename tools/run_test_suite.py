@@ -13,7 +13,8 @@ Files that share a long piece of work are given to one process, which then does 
 HOW THE SPLIT IS PROVED COMPLETE. Not by trusting `plan`. `collect` asks pytest for every test with no paths given,
 which is what `python -m pytest` runs, and `total` compares that list with the tests the processes say they ran, by
 name. A test that ran nowhere, a test that ran twice, a test nobody collected, a process that left no result and a
-missing part each fail it.
+missing part each fail it. So does a different count in the JUnit files pytest writes, which is the second count
+CLAUDE.md asks for before a figure is quoted.
 
 FILES THAT CHANGE THE REPOSITORY RUN ALONE. Some tests break a real file on purpose and put it back, and hundreds of
 others read the same files. Those files are in `ALONE` and run after every other process of their part has finished.
@@ -35,6 +36,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import xml.etree.ElementTree as ElementTree
 
 import pytest
 
@@ -238,6 +240,9 @@ def run(part: int, parts: int, workers: int, out: pathlib.Path, whole: bool) -> 
             failed = failed or code != 0
             print(f"===== process {name}: exit {code} =====\n{log.read_text(encoding='utf-8', errors='replace')}",
                   flush=True)
+    # Before anything is added up: a file a test wrote must not be read as a result.
+    for folder in out.glob("tmp-*"):
+        shutil.rmtree(folder, ignore_errors=True)
     return total([out], parts) if whole else int(failed)
 
 
@@ -273,6 +278,13 @@ def total(folders: list[pathlib.Path], parts: int | None = None) -> int:
             files = collections.Counter(test.split("::")[0] for test in tests)
             problems.append(f"{len(tests)} test(s) {what}, in {len(files)} file(s):\n    " + "\n    ".join(tests[:40]))
     problems += [f"process {result['name']} exited {result['code']}" for result in results if result["code"]]
+    junit = collections.Counter()
+    for folder in folders:
+        for path in folder.rglob("junit-*.xml"):
+            counted = ElementTree.parse(path).getroot().find("testsuite")
+            junit.update({kind: int(counted.get(kind)) for kind in ("tests", "failures", "errors", "skipped")})
+    if junit["tests"] != sum(times.values()):
+        problems.append(f"the JUnit files count {junit['tests']} tests and the processes say {sum(times.values())} ran")
 
     for reason, count in sorted(collections.Counter(skip for result in results for skip in result["skips"]).items()):
         print(f"SKIPPED [{count}] {reason}")
@@ -282,6 +294,7 @@ def total(folders: list[pathlib.Path], parts: int | None = None) -> int:
     print(f"{len(collected)} tests in the suite; {sum(times.values())} ran in {len(results)} processes: "
           + ", ".join(f"{kinds[kind]} {kind}" for kind in ("passed", "skipped", "xfailed", "failed", "error")
                       if kinds[kind] or kind in ("passed", "skipped", "failed")))
+    print("JUnit: " + ", ".join(f"{junit[kind]} {kind}" for kind in ("tests", "failures", "errors", "skipped")))
     for problem in problems:
         print(f"PROBLEM: {problem}")
     print("NOT THE WHOLE SUITE, OR NOT PASSING" if problems else "THE WHOLE SUITE RAN, EACH TEST ONCE, AND PASSED")
@@ -333,10 +346,7 @@ def main(arguments: list[str] | None = None) -> int:
     if not 1 <= part <= parts:
         parser.error(f"--part {given.part}: the first number has to be between 1 and the second")
     print(f"results in {out}", flush=True)
-    code = run(part, parts, given.workers, out, whole=parts == 1)
-    for folder in out.glob("tmp-*"):
-        shutil.rmtree(folder, ignore_errors=True)
-    return code
+    return run(part, parts, given.workers, out, whole=parts == 1)
 
 
 if __name__ == "__main__":

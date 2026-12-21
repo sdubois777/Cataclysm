@@ -43,6 +43,8 @@ def write_result(folder: pathlib.Path, process: str, files: list[str], **changed
               "skips": [], "repository_writes": [], "seconds": {}} | changed
     (folder / f"files-{process}.json").write_text(json.dumps(files), encoding="utf-8")
     (folder / f"result-{process}.json").write_text(json.dumps(result), encoding="utf-8")
+    (folder / f"junit-{process}.xml").write_text(
+        f'<testsuites><testsuite tests="{len(ran)}" failures="0" errors="0" skipped="0"/></testsuites>', encoding="utf-8")
 
 
 @pytest.fixture
@@ -95,6 +97,11 @@ def process_failed_with_every_test_passing(results: pathlib.Path) -> None:
     write_result(results / "part-1", "1.1", ["sim/tests/test_a.py"], code=1)
 
 
+def junit_disagrees(results: pathlib.Path) -> None:
+    junit = results / "part-1" / "junit-1.1.xml"
+    junit.write_text(junit.read_text(encoding="utf-8").replace('tests="2"', 'tests="1"'), encoding="utf-8")
+
+
 def not_collected(results: pathlib.Path) -> None:
     listed = results / "list" / "collected.json"
     tests = json.loads(listed.read_text(encoding="utf-8"))["tests"]
@@ -115,6 +122,7 @@ def collecting_failed(results: pathlib.Path) -> None:
     (nobody_collected, "nobody collected the whole suite"),
     (test_failed, "1 test(s) failed, in 1 file(s):\n    sim/tests/test_a.py::test_two"),
     (process_failed_with_every_test_passing, "process 1.1 exited 1"),
+    (junit_disagrees, "the JUnit files count 3 tests and the processes say 4 ran"),
     (not_collected, "1 test(s) ran and not in the collected suite"),
     (collecting_failed, "collecting the whole suite exited 2, so its list may be short"),
 ], ids=lambda value: getattr(value, "__name__", ""))
