@@ -90,7 +90,17 @@ what makes a figure worth publishing.
 python tools/unreal_build.py build            # compile the editor target
 python tools/unreal_build.py tests            # compile, then run the automation tests
 python tools/unreal_build.py tests --prefix Cataclysm.Brute   # one group only
+python tools/unreal_build.py tests --processes 1   # the whole suite in one editor
 ```
+
+**The whole suite runs in several editors at once; a narrower `--prefix`, and every guard proof, runs in one.**
+`--processes N` sets the count for either, and fewer editors start when too little memory is free; the run says so.
+`tools/unreal_parallel.py` divides the tests by the times recorded in `tools/unreal_test_times.json` and gives each
+editor its own log and its own `game/Saved_Tests<n>` folder, which a clean run deletes. The logs are joined into
+`game/Saved/Logs/Cataclysm.log`, each under a line `==== The log of test process N`. **The run fails, and its last
+lines say why, when an editor crashes or never starts, and when a test that the source declares or the engine lists did
+not run exactly once.** If one process takes much longer than the others, record the times again from a passing whole
+run: `python tools/unreal_parallel.py record-times game/Saved/Logs/Cataclysm.log`.
 
 That wrapper exits non-zero when the build fails, when a test fails, and when no
 test results could be read at all. Until issue #436 it had no entry point, so
