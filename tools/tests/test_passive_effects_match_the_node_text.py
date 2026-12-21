@@ -3061,6 +3061,9 @@ OWN_STACK_EVENT_IN_OTHER_WORDS = {
     "Bulwark_basic_ic_t2_002": ("successive block",),
     # The Shadow tree's slice S2 (2026-12-20): Perfect Hunter's "Each enemy you kill", one stack a kill.
     "Shadow_keystone_spine_002": ("each enemy you kill",),
+    # And its slice S4 (2026-12-20): Chain Execution's "Each kill gives you", one stack a kill. The node is the Third
+    # Cut; its other two options have no own stack.
+    "Shadow_capstone_100": ("each kill",),
 }
 
 #: A stack whose window its sentence does not state, by node, with the judgement that chose it. The War trees' engine

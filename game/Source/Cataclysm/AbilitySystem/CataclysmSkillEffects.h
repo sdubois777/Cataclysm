@@ -294,8 +294,8 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * This blow is a critical strike whatever the roll, should it land, at the attacker's multiplier. ONE WRITER: an
 	 * `echo_hit_later` echo of a hit that was critical, Flaying Lash's second crack (WAR-WHP-H-4), ruled by the
 	 * coordinating session 2026-12-10 (J1c): the echo copies the first crack's critical outcome. Handed to the defender
-	 * as `CertainCriticalDataName`. It does not use up a Chain Execution charge, which only a hit that the charge made
-	 * critical spends. Ignored when `bCannotCriticallyStrike` is set.
+	 * as `CertainCriticalDataName`. It does not use up a next-hit critical strike charge, which only a hit that the
+	 * charge made critical spends. Ignored when `bCannotCriticallyStrike` is set.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	bool bCertainCritical = false;

@@ -1271,7 +1271,7 @@
           },
           {
             "name": "Quickening",
-            "description": "+3% increased Movement Speed for every 10 Fervour held."
+            "description": "+100% increased damage over time frequency."
           }
         ],
         "selectedOption": null,
@@ -1345,7 +1345,7 @@
           },
           {
             "name": "Chain Execution",
-            "description": "A kill makes your next hit within 2 seconds a critical strike."
+            "description": "Each kill gives you +10% increased Critical Strike Multiplier for 4 seconds."
           },
           {
             "name": "Relentless",

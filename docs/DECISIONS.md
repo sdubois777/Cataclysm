@@ -2,6 +2,93 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
+
+**SAID FIRST.**
+- **Written to the workbook after Soul Collector slice 4 merged, then built and run in Unreal; evidence at the end.**
+  The registered count of the Unreal tests was a static count, 182; the run performed 207, all passed. The difference is
+  the `Cataclysm.Passives.` group, 165 run against 140 counted by name literals.
+- **Quickening doubles every damage over time's total.** Frequency shortens the gap between ticks and leaves each tick
+  and the duration alone. The owner was told (J2 (a)).
+- **Both sentences are the coordinating session's wording, not the owner's text.** The owner's capstone file decides
+  what each option does; the tree's standard stat names decide how it is worded.
+
+**WHAT THE OWNER DECIDED.** The owner sent the four Shadow capstones' new options on 2026-12-20
+(`.claude/windows/shadow_owner_cuts_2026-12-20.json`). Two of them are rows on mechanisms that already exist, and this
+slice builds them. Blade Echo, Thousand Cuts (slice S5) and Relentless (slice S6) need C++ and come later. The rulings
+are the coordinating session's on its Shadow build plan, 2026-12-20 (`.claude/windows/shadow_owner_answers_2026-12-20.md`).
+
+| Option | Owner's file, verbatim | Sentence written | Before | Row |
+|---|---|---|---|---|
+| The First Cut, option 3: Quickening | "+100% increased dot tick rate" | "+100% increased damage over time frequency." | +3% increased Movement Speed for every 10 Fervour held | `dot_frequency` increased 100, no required tag |
+| The Third Cut, option 2: Chain Execution | "Each kill adds 10% crit multiplier for 4 seconds." | "Each kill gives you +10% increased Critical Strike Multiplier for 4 seconds." | A kill makes your next hit within 2 seconds a critical strike | `crit_multiplier` increased 10, scaled by `own_stacks` step 1, on `kill`, Stack Seconds 4, no cap |
+
+**WHY THE WORDING DIFFERS FROM THE OWNER'S FILE.** The coordinating session ruled on 2026-12-20: the owner's file
+decides WHAT each option does, and the tree's standard stat names decide HOW it is worded. "dot tick rate" beside
+Arterial's "damage over time frequency" would read as two different stats, which breaks the owner's rule that players
+should not have to find out by testing. The coordinating session tells the owner.
+
+**JUDGEMENTS, LABELLED AS SUCH.** All are the coordinating session's rulings of 2026-12-20.
+- **J1 (a), Chain Execution's stacks lapse alone, with no cap**: one stack a kill, each its own 4 seconds, as Perfect
+  Hunter's (slice S2). The generator already allows an uncapped own stack on `kill` since slice S2.
+- **J2 (a), Quickening is `dot_frequency` +100%**, which doubles each damage over time's total, rather than the same
+  total in half the time, which would need new C++.
+- **J3 (a), Quickening is unscoped**: it reaches every damage over time the character applies, not only Bleed and Poison.
+- **J4, "increased"**: the Shadow's other critical strike multiplier rows are increased (`basic_b_stem1` and
+  `basic_b_a0`).
+
+**A MINION'S KILL UNDER CONDUIT.** Once the Ritualist keystone Conduit merges, a minion's kill is the summoner's kill and
+grants a Chain Execution stack, by the owner's rule of 2026-12-20 that every on-kill effect is triggered under Conduit.
+This needs no special handling: Chain Execution's row is an ordinary own stack on `kill`.
+
+**THE NEXT-HIT CRITICAL STRIKE CHARGE STAYS.** Chain Execution was the only row that granted it on `kill`. Slip (on
+`dodge`) and Brim (on `resource_full`) still use it, and `kill` stays an allowed event. The C++ comments that called it
+Chain Execution's charge now name Slip and Brim, and say Chain Execution used it until this slice; dated history is left
+as it was. `CataclysmStatPipeline.h` also said "On `kill` and no other event", which has been false since slice C6a; it
+is corrected.
+
+**THE ROWS.** `SHADOW_CAPSTONE_DATA` in `tools/reapply_death_trees_workbook.py` holds the two options, folded by node and
+option as the Second Vow's are; each option's `before` is its row on `development` `f4dd97c15`.
+`tools/reapply_shadow_capstone_data_workbook.py` writes only those two, refuses an option holding anything else, and
+reads the workbook back to prove no other cell moved. Passive Effects stays at 1196 rows: each option's one row is
+replaced by one.
+
+**TESTS.**
+- `CataclysmDeathTreesTests.cpp`, new:
+  - `ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone`: the real row through the player's allocation. Three
+    kills a second apart hold three stacks; 4.5 seconds after the first, two; later, none. THE CONTROL: Shadow Step
+    chosen hands over no action under Chain Execution's key.
+  - `QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime`: against Opening Strike chosen, the gap between
+    ticks halves, the tick and the duration are unchanged, and the total doubles, both unscoped and for Poison.
+- `CataclysmCritsAndExecutesTests.cpp`: the real-rows test pins Chain Execution's new row. The hand-built charge test is
+  renamed `AKillsChargeMakesTheNextLandedHitCriticalAndOnlyThatOne`, since its row is no longer Chain Execution's.
+- `tools/tests/test_passive_effects_match_the_node_text.py`: Chain Execution's "each kill" is recorded as how its
+  sentence states the own stack's event, as Perfect Hunter's "each enemy you kill" is.
+
+**EVIDENCE.**
+
+| Check | Result |
+|---|---|
+| The new script, `--check` on the real workbook after merging `development` `fe0f7a709` | 2 changes planned, exactly the two options |
+| Passive Effects after the write | 1194 rows; the CSVs regenerated from it byte-identical to the committed ones |
+| Whole Python suite, at the workbook state | `1 failed, 13051 passed, 11 skipped in 1120.80s`; JUnit 13063 tests, 1 failure, 0 errors, 11 skipped. The failure was the asset check, before the editor step |
+| The 46 test files reading `CataclysmSkillEffects`, after a comment correction there | `2841 passed in 116.16s` |
+| `ruff check .` | All checks passed |
+| Unreal build | `Build: Succeeded - 121 actions, 111 files compiled` |
+| Editor step | rebuilt `DT_PassiveEffects` and `DT_PassiveNodes`; `test_datatable_assets_are_current.py` 18 passed |
+| Unreal tests, seven groups | `207 tests performed, 207 succeeded, 0 failed`: DeathTrees 10, CritsAndExecutes 6, ShadowVows 9, HitTargetFacts 5, BossFervour 5, CriticalCap 7, Passives 165. `Test saves: 0 written and deleted, 0 left behind` |
+
+Guard proofs (2), both with `test_prefix="Cataclysm.DeathTrees."`:
+
+| Break | With it in | Restored |
+|---|---|---|
+| `CataclysmSkillEffects.cpp`: `const float FrequencyScale = 1.0f + 0.0f * AsMultiplierForSkill(` (frequency ignores every row) | PROVED: 10 performed, 1 failed: `QuickeningHalvesTheGapBetweenTicksAndDoublesEveryDamageOverTime` | 10 performed, 10 succeeded |
+| `CataclysmItem.cpp`: `Effect->ScaleMaxSteps < 0` for `<= 0` (an uncapped own stack no longer lapses alone) | PROVED: 10 performed, 2 failed: `ChainExecutionsKillStacksOfCriticalMultiplierEachLapseAlone`, `PerfectHuntersKillStacksEachLapseAloneThroughThePortsBuilder` | 10 performed, 10 succeeded |
+
+Both failed tests were predicted; the second was predicted as "very likely".
+
+---
+
 ## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
 
 **SAID FIRST.**

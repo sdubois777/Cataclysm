@@ -1736,8 +1736,9 @@ int32 UCataclysmItemModifiers::AccumulateEnchantmentsInto(
 					// Debt, the Death trees' slice C4c2 (2026-11-25). The value is the seconds.
 					Action.bPassBleedLeftToStrongest = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::PassBleedLeftToStrongestAction, ESearchCase::IgnoreCase);
-					// AND WHETHER IT MAKES THE NEXT LANDED HIT A CRITICAL STRIKE: Chain Execution, the Death trees' slice
-					// C4d1 (2026-11-25). The value is the seconds.
+					// AND WHETHER IT MAKES THE NEXT LANDED HIT A CRITICAL STRIKE: Slip and Brim, and Chain Execution
+					// from the Death trees' slice C4d1 (2026-11-25) until the Shadow tree's slice S4 (2026-12-20). The
+					// value is the seconds.
 					Action.bNextHitCritical = Effect->Action.Equals(
 						UCataclysmAbilitySystemComponent::CriticalNextHitAction, ESearchCase::IgnoreCase);
 					// AND WHETHER IT LENGTHENS A RUNNING HOLD BEFORE THE FERVOUR DECAY: Keep the Count, the Death trees'
