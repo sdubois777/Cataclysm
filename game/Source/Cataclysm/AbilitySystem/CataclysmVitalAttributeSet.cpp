@@ -1263,19 +1263,6 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					// so that the spending, and not where the flag is set, is what refuses a blow that cannot crit.
 					// Ruled 2026-12-18; see `FCataclysmIncomingHit::bNextHitCriticalChargeHeld`.
 					Hit.bAbleToCriticallyStrike = bCanCriticallyStrike;
-					// A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, whether or not this blow could crit here, which a
-					// minion's never can: Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20).
-					// Reported at the multiplier it was priced at; `Resolve` does not multiply it again.
-					if (!Hit.bIsDamageOverTime)
-					{
-						const float Priced = Data.EffectSpec.GetSetByCallerMagnitude(
-							FName(UCataclysmSkillEffects::PricedCriticalDataName), /*WarnIfNotFound=*/false, 0.0f);
-						if (Priced > 0.0f)
-						{
-							Hit.bPricedCritical = true;
-							Hit.CritMultiplier = Priced;
-						}
-					}
 					if (const UCataclysmAbilitySystemComponent* Charged =
 							Cast<const UCataclysmAbilitySystemComponent>(Attacker))
 					{
@@ -1647,6 +1634,21 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			// `Cataclysm.CritRoll` exactly as before, -1 included, so `Resolve` draws as it always did and a pin keeps
 			// its meaning. The drawn value is compared inside `Resolve` with `Hit.CritChance`, which the critical strike
 			// cap above has already lowered. The new-code drawbacks' slice 5, 2026-12-18.
+			// A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, whether or not this blow could crit here, which a minion's
+			// never can: Master's Edge (`FCataclysmHitDelivery::PricedCriticalMultiplier`, 2026-12-20). Reported at the
+			// multiplier it was priced at; `Resolve` does not multiply it again. READ HERE, OUTSIDE THE ATTACKER'S
+			// COMBAT SET ABOVE: a minion, the one dealer of such a blow, has no combat attribute set, so a read inside
+			// that block never ran (found by `Cataclysm.ConduitEveryHit.AMastersEdgeCritical...` on 2026-12-21).
+			if (!Hit.bIsDamageOverTime)
+			{
+				const float Priced = Data.EffectSpec.GetSetByCallerMagnitude(
+					FName(UCataclysmSkillEffects::PricedCriticalDataName), /*WarnIfNotFound=*/false, 0.0f);
+				if (Priced > 0.0f)
+				{
+					Hit.bPricedCritical = true;
+					Hit.CritMultiplier = Priced;
+				}
+			}
 			const float CritPin = CVarCritRoll.GetValueOnAnyThread();
 			const AActor* CritRolledFor = HitOfItsInstigator(Data.EffectSpec, Hit.bIsDamageOverTime);
 			const float CritRoll = CataclysmChanceRolls::RollsTwiceWorseKept(CritRolledFor)
