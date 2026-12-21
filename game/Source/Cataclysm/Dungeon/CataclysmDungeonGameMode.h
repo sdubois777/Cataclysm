@@ -3997,6 +3997,50 @@ public:
 	int32 BloodPriceStacksHeld() const { return BloodPriceStacks; }
 
 	/**
+	 * Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While at maximum
+	 * fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum
+	 * health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. Asked by
+	 * `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero` for a player whose health has reached nought, after every
+	 * lethal save has had its turn, a hit and a tick alike. Answers whether the player was revived; false leaves the
+	 * death to go on.
+	 *
+	 * REVIVES WHEN the player holds `UCataclysmAbilitySystemComponent::PhylacteryStat`, its bar is full
+	 * (`FervourBarIsFull`, the reserve counted as that test counts it), and no revival has been spent in this dungeon.
+	 * THEN, in order: health is set to 1 so nothing below reads a death; the stat's figure is kept as the dungeon's
+	 * `PhylacteryMaximumsLessPercent` and the floor's effects are written again, which takes it off the three maxima;
+	 * health, energy shield and mana are filled to their new maxima (ruled 2026-12-20); and the player is moved by
+	 * `MovePhylacteryRevived`. NO FERVOUR IS SPENT: the sentence states no cost. The game mode is the dungeon, so a
+	 * level with another game mode never asks this (ruled 2026-12-20: nothing outside a dungeon). Leaving the dungeon
+	 * clears the figure, and with it the spent revival; a save keeps both.
+	 */
+	bool RevivePlayerThroughPhylactery(class ACataclysmPlayerCharacter* Player);
+
+	/** Phylactery's percent off the three maxima in this dungeon, nought before its revival. For tests and the panel. */
+	float PhylacteryMaximumsLessPercentNow() const { return PhylacteryMaximumsLessPercent; }
+
+	/** How far Phylactery moves the player it revives, in metres: "revived 6 meters in a random direction". */
+	static constexpr float PhylacteryMoveMetres = 6.0f;
+
+	/** How many directions, evenly spaced from a random first one, Phylactery tries for a point exactly that far. */
+	static constexpr int32 PhylacteryMoveDirections = 8;
+
+	/** How far from the exact point a navigation point may lie and still count as exactly that far, in centimetres. */
+	static constexpr float PhylacteryMoveExactToleranceCm = 50.0f;
+
+	/**
+	 * Move a player Phylactery revived (ruled 2026-12-20): to a reachable point exactly `PhylacteryMoveMetres` away,
+	 * trying `PhylacteryMoveDirections` directions evenly spaced from a random first one; failing every one, to the
+	 * reachable point within that distance nearest one of those exact points; failing that, it stands where it is.
+	 * "Reachable" means on the navigation mesh with a path from where the player stands. The point is then fitted to
+	 * the character's collision, and refused if that pushed it past the metres by more than
+	 * `PhylacteryMoveExactToleranceCm`. `Cataclysm.PhylacteryDegrees` pins the first direction for tests. With no
+	 * navigation data, as in a test world, the exact points are tried in order unchecked by navigation, fitted all the
+	 * same.
+	 * Answers whether the player moved.
+	 */
+	bool MovePhylacteryRevived(class ACataclysmPlayerCharacter* Player) const;
+
+	/**
 	 * Where a rule standing an altar at the floor's exit puts it: THE EXIT CELL FOR THE FIRST, and for each after it the
 	 * next walkable cell beside the exit, so two altars never share a cell. The first is the earliest in a fixed order
 	 * of such rows the floor carries: Blood Altar, then Forced Tithes, then Pact of Temptation, then Sanctioned
@@ -7689,6 +7733,13 @@ private:
 	 * carries the bleed keyword, and what the panel last showed. The dungeon's, cleared on leaving it. Issues #1820, #41.
 	 */
 	int32 BloodPriceStacks = 0;
+
+	/**
+	 * Phylactery: the percent off the player's three maxima since its revival in this dungeon, nought before it; above
+	 * nought also means the dungeon's one revival is spent. Kept from the stat at the revival. The dungeon's, cleared on
+	 * leaving it, and saved with the walk.
+	 */
+	float PhylacteryMaximumsLessPercent = 0.0f;
 	float BloodPriceSecondsSinceBleed = 0.0f;
 	bool bBloodPriceTagged = false;
 	int32 BloodPricePanelStacks = -1;

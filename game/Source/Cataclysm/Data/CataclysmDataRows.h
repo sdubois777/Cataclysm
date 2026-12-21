@@ -3210,6 +3210,18 @@ struct FCataclysmPassiveEffectRow : public FTableRowBase
 	 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passive Effect", meta = (DataTableImportOptional))
 	int32 MaxPoints = 0;
+
+	/**
+	 * The stat whose seconds lengthen this row's own stacks, or empty for none. The Soul Collector tree's slice 5
+	 * (2026-12-20), as the coordinating session ruled for Unbroken Chain, "Kills in a chain may be 0.25 seconds further
+	 * apart per point": `kill_chain_seconds` on the four chain nodes' kill-stack rows, so the selection is in the data.
+	 * `UCataclysmPassiveTree::EnchantmentRowsFor` hands the stack keys of these rows over, and a stack granted on a kill
+	 * under one of them lasts `UCataclysmAbilitySystemComponent::KillChainSecondsHeld` longer. A PASSIVE ROW ONLY: the
+	 * Enchantment Effects table has no such column. AN EMPTY CELL IS NONE, so a row written by a script that does not
+	 * know the column is not lengthened.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Passive Effect", meta = (DataTableImportOptional))
+	FString StackSecondsFrom;
 };
 
 /**

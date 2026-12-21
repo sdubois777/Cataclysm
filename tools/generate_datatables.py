@@ -8607,6 +8607,40 @@ def _max_points(raw, headers, index: int, node: str, min_points: int) -> int:
     return int(value)
 
 
+#: The stats whose seconds may lengthen a passive row's own stacks, by the Stack Seconds From column.
+#: `UCataclysmFervour::KillChainSecondsStat` names the one.
+STACK_SECONDS_FROM_STATS = frozenset({"kill_chain_seconds"})
+
+
+def _stack_seconds_from(raw, headers, index: int, node: str, shared: dict | None) -> str:
+    """The Stack Seconds From column: the stat whose seconds lengthen this row's own stacks, or empty for none.
+
+    THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20), as the coordinating session ruled for Unbroken Chain, "Kills in a
+    chain may be 0.25 seconds further apart per point": `kill_chain_seconds` on the four chain nodes' kill-stack rows,
+    so which stacks the node lengthens is in the data and not in the code. `UCataclysmPassiveTree::EnchantmentRowsFor`
+    hands these rows' stack keys over. AN EMPTY CELL IS NONE, and a sheet without the column reads as empty.
+
+    Refused for any other stat, and on a row with no stacks of its own granted by a kill (`shared` is None for a row
+    that is not built the action way): the game lengthens only a stack a kill grants, so the mark would do nothing.
+    """
+    if "Stack Seconds From" not in headers:
+        return ""
+    written = clean(_cell(raw, headers, "Stack Seconds From"))
+    if not written:
+        return ""
+    if written not in STACK_SECONDS_FROM_STATS:
+        raise DataError(
+            f"Passive Effects row {index}: {node} has a Stack Seconds From of {written!r}, and the stats whose "
+            f"seconds lengthen a row's own stacks are {sorted(STACK_SECONDS_FROM_STATS)}. Leave the column empty "
+            f"for none.")
+    if shared is None or shared["ActionEvent"] != "kill" or not shared["StackSeconds"]:
+        raise DataError(
+            f"Passive Effects row {index}: {node} has a Stack Seconds From of {written!r} on a row with no stacks of "
+            f"its own granted by a kill (Action Event 'kill' and Stack Seconds above 0). Only such a stack is "
+            f"lengthened, so the mark would do nothing.")
+    return written
+
+
 def passive_effects(book) -> list[dict]:
     """What a passive node grants, one stat effect per row.
 
@@ -8748,6 +8782,8 @@ def passive_effects(book) -> list[dict]:
                 # AND THE CHANCE, LAST. The Death trees' slice C6b3 (2026-11-25).
                 "ChancePercent": _chance_percent(raw, headers, index, node, shared["Action"]),
                 "MaxPoints": max_points,
+                # AND THE STAT WHOSE SECONDS LENGTHEN ITS OWN STACKS, LAST. The Soul Collector tree's slice 5.
+                "StackSecondsFrom": _stack_seconds_from(raw, headers, index, node, shared),
             })
             continue
 
@@ -8928,6 +8964,8 @@ def passive_effects(book) -> list[dict]:
             "ChancePercent": _chance_percent(raw, headers, index, node, ""),
             # AND THE UPPER LIMIT, since the Saboteur's rows of 2026-11-25.
             "MaxPoints": max_points,
+            # AND THE STAT WHOSE SECONDS LENGTHEN ITS OWN STACKS, which a stat row has none of: refused here.
+            "StackSecondsFrom": _stack_seconds_from(raw, headers, index, node, None),
         })
 
     # THE SAME NODE AND THE SAME STAT TWICE IS A MISTAKE RATHER THAN A DOUBLE
@@ -14290,7 +14328,9 @@ STATS_WITH_AN_ASKER = frozenset({
     # `ProbeScaledMinionAttackSpeed` measures it.
     "minion_attack_speed",
     # THE DEATH TREES' SLICE C6a (2026-11-25): extra projectiles scaled by the
-    # Fervour held, the Soul Collector's Soul Barrage. Asked through the
+    # Fervour held, built for the Soul Collector's Soul Barrage, which spends
+    # Fervour instead since that tree's slice 7 (2026-12-20); kept for any row
+    # that states the scale. Asked through the
     # pipeline with the character's state by
     # `UCataclysmProjectileSkill::ExtraProjectilesWithRows`;
     # `ProbeScaledProjectileCount` measures it.

@@ -1978,16 +1978,22 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// UCataclysmCommand::HoldReserve with the making skill's tags. No gameplay attribute and no base.
 		TEXT("reserved_fervour_spent_percent"),
 		// The Death trees' slice C3c: Cinders Kept's share of a spend returned later, read by
-		// UCataclysmAbilitySystemComponent::NoteFervourSpent; Phylactery's seconds between two saves, read by
-		// MaySaveLethalBlowWithFervour; and Borrowed Step's Fervour for a movement skill on cooldown, read by
-		// UCataclysmGameplayAbility::FervourToUseOnCooldown, whose second row is negative. No attribute and no base.
+		// UCataclysmAbilitySystemComponent::NoteFervourSpent; and Borrowed Step's Fervour for a movement skill on
+		// cooldown, read by UCataclysmGameplayAbility::FervourToUseOnCooldown, whose second row is negative. No attribute
+		// and no base.
 		TEXT("fervour_spent_returned_percent"),
 		// The Soul Collector tree's slice 3 (2026-12-20): Unspent's chance to regain a whole spend, read by
 		// UCataclysmAbilitySystemComponent::NoteFervourSpent, and Wearer of the Dead's Fervour gate, read by
 		// UCataclysmAbilitySystemComponent::HoldsTheFervourToWearModifiers. No attribute and no base.
 		TEXT("fervour_spent_regained_chance_percent"),
 		TEXT("wear_modifiers_above_fervour_points"),
-		TEXT("fervour_lethal_save_every_seconds"),
+		// The Soul Collector tree's slice 8a (2026-12-20): Phylactery's percent off the three maxima after its revival,
+		// read by ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery. It replaces slice C3c's
+		// fervour_lethal_save_every_seconds, deleted with that save. No attribute and no base.
+		TEXT("revive_at_full_fervour_maximums_less_percent"),
+		// The Soul Collector tree's slice 8b (2026-12-20): Spent Souls Rise's husks for each whole 10 Fervour spent,
+		// read by UCataclysmAbilitySystemComponent::NoteFervourSpent. No attribute and no base.
+		TEXT("husks_per_ten_fervour_spent"),
 		TEXT("movement_on_cooldown_fervour_cost"),
 		// The Death trees' slice C3d: Generous Count's reduction of every Fervour threshold, read with no reading while
 		// the conditions are filled, a share of each figure since the Soul Collector tree's slice 4; and the fourth vow's
@@ -1998,6 +2004,14 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// the regeneration step. No attribute and no base.
 		TEXT("health_restored_on_kill_of_current_percent"),
 		TEXT("fervour_threshold_spirit_weapon_percent"),
+		// The Soul Collector tree's slice 7 (2026-12-20): Soul Barrage's percent of the Fervour held a projectile skill's use
+		// spends, read by `UCataclysmSkillTemplate::SpendSoulBarrage`. No attribute and no base.
+		TEXT("projectile_skill_fervour_spend_percent"),
+		// The Soul Collector tree's slice 5 (2026-12-20): Full Lantern's amount added to each attribute while the
+		// Fervour bar is full, read where the stat line is built, and Reap Again's Fervour spent to reset an Ultimate's
+		// cooldown, read by `UCataclysmSkillTemplate::SpendReapAgain`. No attribute and no base.
+		TEXT("attributes_at_full_fervour"),
+		TEXT("ultimate_cooldown_reset_fervour_cost"),
 		TEXT("cooldowns_recover_faster_percent"),
 		// The Death trees' slice C3e: Chained Souls' share of what followers hold back counted as Fervour held, read with
 		// no reading while the conditions are filled. No attribute and no base.
@@ -3431,6 +3445,30 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	// attribute points. It increases the attribute the character already has",
 	// so the spent points arrive as the base through BaseOverrides and the
 	// affixes arrive as increases through Modifiers, exactly like any other stat.
+	//
+	// AND FULL LANTERN'S +10 TO EACH, WHILE THE FERVOUR BAR IS FULL: "+10 to all attributes when at maximum Fervour"
+	// (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20). A flat amount beside the spent
+	// points, so the character's increases to an attribute multiply it as they multiply the points, and it reaches
+	// everything that attribute reaches. Judged here because an attribute is worked out only here, with no conditions;
+	// `ACataclysmPlayerCharacter::OnClassResourceChanged` builds the line again when the bar fills or stops being full.
+	float FullLantern = 0.0f;
+	if (Modifiers)
+	{
+		if (const TArray<FCataclysmStatModifier>* Rows =
+				Modifiers->Find(FName(UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat)))
+		{
+			const UCataclysmAbilitySystemComponent* Cataclysm = Cast<UCataclysmAbilitySystemComponent>(AbilitySystem);
+			if (Cataclysm && Cataclysm->FervourBarIsFull())
+			{
+				FullLantern = FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(0.0f, *Rows, FGameplayTagContainer()).Final);
+			}
+		}
+	}
+	FCataclysmStatModifier FullLanternAdds;
+	FullLanternAdds.Bucket = ECataclysmStatBucket::Flat;
+	FullLanternAdds.Source = ECataclysmModifierSource::PassiveKeystone;
+	FullLanternAdds.Value = FullLantern;
+
 	FCataclysmAttributeValues Attributes;
 	const TArray<FString> AttributeNames = FCataclysmAttributePoints::Names();
 	for (const FString& Name : AttributeNames)
@@ -3442,7 +3480,11 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 		}
 
 		FCataclysmStatBreakdown Breakdown;
-		const float Value = Resolve(Name, {}, Breakdown);
+		const float Value = Resolve(Name,
+									FullLantern > 0.0f
+										? TConstArrayView<FCataclysmStatModifier>(&FullLanternAdds, 1)
+										: TConstArrayView<FCataclysmStatModifier>(),
+									Breakdown);
 		Attributes.SetIn(Name, Value);
 		AbilitySystem->SetNumericAttributeBase(*Attribute, Value);
 		++Written;

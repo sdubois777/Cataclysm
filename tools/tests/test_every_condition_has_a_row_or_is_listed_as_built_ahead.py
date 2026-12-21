@@ -84,6 +84,10 @@ BUILT_AHEAD_OF_THEIR_ROWS = {
     # the mechanism is built and tested, and Hunting Ground's row went with the owner's Shadow edit of 2026-12-20
     # (Hunting Ground became Perfect Hunter, slice S2). The engine still judges it, and a row may name it again.
     "no_enemy_in_reach",
+    # `kill_chain_within_seconds` LEFT BEHIND ON 2026-12-20, by the same precedent: the Soul Collector tree's slice 5
+    # rewrote Soul Tide, its only row, as Full Lantern (the owner's edit of 2026-12-19). The engine still judges it
+    # (`ECataclysmStatCondition::KillChainWithinSeconds`), and a row may name it again.
+    "kill_chain_within_seconds",
     # `not_attacked_for_seconds` LEFT ON 2026-11-25 with Iron Aegis's row, the
     # Bulwark's Second Oath (slice D of `plan_death_and_war.md`).
     # TWO JOINED ON 2026-10-07, ruled that day and built ahead of their rows

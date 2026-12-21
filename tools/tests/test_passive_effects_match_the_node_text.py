@@ -889,6 +889,9 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: AND TO 1194 ON 2026-12-20, THE SOUL COLLECTOR TREE'S SLICE 4, THE THRESHOLDS AND THE KILLS
 #: (`tools/reapply_soul_collector_thresholds_and_kills_workbook.py`): Last Breath's three stepped rows become one row a
 #: point, and Generous Count's and Tolling Count's one row each is rewritten in place.
+#: AND STILL 1194 AFTER THE SOUL COLLECTOR TREE'S SLICES 7, 5 AND 8, IN ONE WRITE
+#: (`tools/reapply_soul_collector_vows_workbook.py`): ten nodes and options rewritten in place, Full Lantern one row
+#: more and Unbroken Chain one fewer.
 AUTHORED_ROWS = 1194
 
 #: How many of the 441 nodes have an authored effect.
@@ -3297,8 +3300,10 @@ VALUE_FORMS = {
     # seconds of attack speed".
     "fervour_overflow_attack_speed_seconds": ("{value:g} seconds of attack speed",),
     # UNBROKEN CHAIN, the same slice: "allows 1 second more between kills for
-    # every 4 points", a row at each step.
-    "kill_chain_seconds": ("{value:g} second more between kills",),
+    # every 4 points", a row at each step. SINCE THE SOUL COLLECTOR TREE'S SLICE 5
+    # (2026-12-20), ruling C1: "Kills in a chain may be 0.25 seconds further apart
+    # per point", one row a point.
+    "kill_chain_seconds": ("{value:g} seconds further apart",),
     # THE DEATH LINE'S FINISHING SLICE E (2026-11-26): Shadow Clone's "fights for 5
     # seconds", Shadow Step's "any enemy within 15 metres", Flurry of the Dead's
     # "strike again once", one extra strike a step.
@@ -3550,10 +3555,14 @@ VALUE_FORMS = {
     # above 100 Fervour".
     "fervour_spent_regained_chance_percent": ("{value:g}% chance to regain the full amount",),
     "wear_modifiers_above_fervour_points": ("While above {value:g} Fervour",),
-    "fervour_lethal_save_every_seconds": ("Once every {value:g} seconds",),
     # CHAINED SOULS, slice C3e: "8% per point of the Fervour your minions ...".
     "reserved_fervour_counts_as_held_percent": ("{value:g}% per point of the Fervour your minions",),
     "movement_on_cooldown_fervour_cost": ("by spending {value:g} Fervour", "reduced by {value:g} per point"),
+    # THE SOUL COLLECTOR TREE'S SLICE 5 (2026-12-20): Full Lantern's "+10 to all attributes when at maximum Fervour",
+    # and Reap Again's "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown". The old
+    # Phylactery's "Once every 60 seconds" left with its stat, in slice 8.
+    "attributes_at_full_fervour": ("+{value:g} to all attributes",),
+    "ultimate_cooldown_reset_fervour_cost": ("spend {value:g} Fervour",),
     # THE DEATH FINISH SLICE A (2026-11-26): Soul Fuel's "spend up to 10 Fervour" and
     # Deeper Draw's "spend 1 more Fervour per point"; Soul Fuel's "+1% increased
     # damage for every 4 points for each Fervour they spend", one row a point since the owner's edit of 2026-12-19,
@@ -4384,6 +4393,13 @@ VALUE_IN_WORDS = {
     ("Ravager_keystone_a_kB", "movement_speed_reduction_suppressed",
      "class_resource_points_at_least"):
         ("no crowd control can be applied", 1.0),
+    # THE SOUL COLLECTOR TREE'S SLICES 5 AND 8 (2026-12-20). Full Lantern's second clause, "Fervour reserved counts as
+    # Fervour held", all of it, Chained Souls' stat at 100; and Spent Souls Rise's "Every 10 Fervour you spend creates
+    # a Risen minion", one husk for each 10, the 10 written in `UCataclysmAbilitySystemComponent::NoteFervourSpent`.
+    ("SoulCollector_capstone_25", "reserved_fervour_counts_as_held_percent"):
+        ("fervour reserved counts as fervour held", 100.0),
+    ("SoulCollector_capstone_100", "husks_per_ten_fervour_spent"):
+        ("every 10 fervour you spend creates a risen minion", 1.0),
 }
 
 

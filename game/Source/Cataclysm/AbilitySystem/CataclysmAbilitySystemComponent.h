@@ -2116,6 +2116,9 @@ public:
 	 */
 	mutable bool bCountingFervourReserve = false;
 
+	/** See `SetKillChainStackKeys`. */
+	TSet<FName> KillChainStackKeys;
+
 	/**
 	 * Move this character to a random reachable point within this many metres of where it stands, or leave it where
 	 * it stands. Ruled 2026-10-12, for "Teleport to a random location within 4 meters when hit".
@@ -5593,6 +5596,32 @@ public:
 	static const TCHAR* FervourSpentRegainedChancePercentStat;
 
 	/**
+	 * The stat holding how many husks rise for each whole 10 Fervour spent: the Soul Collector's Spent Souls Rise, "Every
+	 * 10 fervour you spend creates a Risen minion". The Soul Collector tree's slice 8b (2026-12-20); 1 in its row. Read
+	 * by `NoteFervourSpent` with the spending skill's tags, ONLY FOR FERVOUR TAKEN FROM THE POOL, as Unspent and Cinders
+	 * Kept are: a reserve is not a spend. A SPEND UNSPENT REGAINS STILL COUNTS: the Fervour was spent, and the husks
+	 * cost their reserves. EACH SPEND ON ITS OWN, THE REMAINDER DROPPED (ruled 2026-12-20, J5): 25 raises 2 and 9 none,
+	 * as the three "per 10 Fervour spent" rows count. Each husk is `UCataclysmDetonation::RaiseHuskAt`'s (owner answer
+	 * 3: reserves 3 Fervour, lasts `SpentSoulsRiseHuskSeconds`), stands within `SpentSoulsRiseWithinCm` of the player
+	 * (J6), and none rises when the pool has no room for its reserve. A HUSK'S OWN RESERVE NEVER RAISES ANOTHER: it is
+	 * noted as a spend only through Bound Offering's share and never as taken from the pool. No gameplay attribute and
+	 * no base.
+	 */
+	static const TCHAR* HusksPerTenFervourSpentStat;
+
+	/** How long a husk Spent Souls Rise raises lasts, in seconds: 8 (owner answer 3, 2026-12-19). */
+	static constexpr float SpentSoulsRiseHuskSeconds = 8.0f;
+
+	/** How far from the player a husk Spent Souls Rise raises stands, at most, in centimetres: 2 m (ruled J6). */
+	static constexpr float SpentSoulsRiseWithinCm = 200.0f;
+
+	/**
+	 * Raise `Count` of Spent Souls Rise's husks around the player, evenly spaced from a random first direction, each
+	 * 1.5 m out, or short of the first wall on the way there. Answers how many rose.
+	 */
+	int32 RaiseSpentSoulsHusks(int32 Count);
+
+	/**
 	 * The stat holding the Fervour Wearer of the Dead needs STRICTLY MORE THAN for a kill to lend its modifiers: "While
 	 * above 100 Fervour, killing an Elite or stronger creature gives you its modifiers for 20 seconds". The Soul Collector
 	 * tree's slice 3 (2026-12-20). A character holding no row under it is not gated, so the number lives in the data and
@@ -5622,15 +5651,15 @@ public:
 	float FervourWaitingToReturn() const;
 
 	/**
-	 * The stat holding the seconds between two lethal blows that Fervour saves: Phylactery, "A blow that would kill
-	 * you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every
-	 * 60 seconds." The Death trees' slice C3c (2026-11-25). Above nought means the save is held. No gameplay attribute
-	 * and no base.
+	 * The stat holding Phylactery, the Third Vow's first option (the Soul Collector tree's slice 8a, 2026-12-20): "While
+	 * at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your
+	 * maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." Once per dungeon. ITS
+	 * VALUE IS THE PERCENT TAKEN OFF THE THREE MAXIMA, 50, and above nought means it is held. Read by
+	 * `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery`. It replaces the Death trees' slice C3c save
+	 * (`fervour_lethal_save_every_seconds`: spend all Fervour, at least 50, once every 60 seconds), deleted here. No
+	 * gameplay attribute and no base.
 	 */
-	static const TCHAR* FervourLethalSaveEverySecondsStat;
-
-	/** The least Fervour Phylactery's save needs held: "(at least 50)". */
-	static constexpr float FervourLethalSaveLeast = 50.0f;
+	static const TCHAR* PhylacteryStat;
 
 	/**
 	 * The stat holding how much less Fervour every Fervour threshold needs, in per cent of its figure: Generous Count,
@@ -5653,13 +5682,36 @@ public:
 
 	/**
 	 * The stat holding the share, in per cent, of what this character's minions, gadgets and traps hold back that counts
-	 * as Fervour held: Chained Souls, "8% per point". The Death trees' slice C3e (2026-11-25). Read with no reading
+	 * as Fervour held: Chained Souls, "8% per point", and Full Lantern's 100 ("Fervour reserved counts as Fervour
+	 * held", the Soul Collector tree's slice 5). The Death trees' slice C3e (2026-11-25). Read with no reading
 	 * (`StatWithNoReading`), because it is asked while the conditions are filled. No attribute and no base.
 	 */
 	static const TCHAR* ReservedFervourCountsAsHeldPercentStat;
 
-	/** Chained Souls' share of `Reserved` Fervour held back, counted as held: nought without the node. */
+	/**
+	 * The share of `Reserved` Fervour held back that counts as held: `ReservedFervourCountsAsHeldPercentStat`, AT MOST
+	 * 100%, so Chained Souls beside Full Lantern counts the reserve once and not 148% of it (the Soul Collector tree's
+	 * slice 5, 2026-12-20). Nought without either node.
+	 */
 	float ReservedFervourCountedAsHeld(float Reserved) const;
+
+	/**
+	 * The stat holding what Full Lantern adds to each of the eight attributes while the Fervour bar is full: "+10 to all
+	 * attributes when at maximum Fervour" (the First Vow's first option, the Soul Collector tree's slice 5, 2026-12-20).
+	 * Flat, 10 from its one row. Read where the stat line is built (`UCataclysmPlayerClassStats::ApplyTo`), which adds
+	 * it to each attribute as a flat modifier when the bar is full by the `class_resource_at_maximum` test; the line is
+	 * built again when the bar becomes full or stops being full
+	 * (`ACataclysmPlayerCharacter::OnClassResourceChanged`). No attribute.
+	 */
+	static const TCHAR* AttributesAtFullFervourStat;
+
+	/**
+	 * Whether this character's Fervour bar is full by the test `class_resource_at_maximum` and the full-bar crossing in
+	 * `ACataclysmPlayerCharacter::OnClassResourceChanged` both make: held at least the maximum less what its minions,
+	 * gadgets and traps hold back, with a maximum above nought and something left to fill. False with no class resource
+	 * set. Read by Full Lantern where the stat line is built (the Soul Collector tree's slice 5, 2026-12-20).
+	 */
+	bool FervourBarIsFull() const;
 
 	/**
 	 * Which of the four Fervour thresholds are reached by a character holding `Held` Fervour with `PointsSpent` passive
@@ -5721,20 +5773,6 @@ public:
 	float StatWithNoReading(FName Stat) const;
 
 	/**
-	 * Whether a lethal blow is saved by spending Fervour now: the stat is held, its seconds have passed since the last
-	 * such save, and at least `FervourLethalSaveLeast` is held.
-	 */
-	bool MaySaveLethalBlowWithFervour() const;
-
-	/**
-	 * Take every Fervour held for Phylactery's save and start its wait, when `MaySaveLethalBlowWithFervour`; returns
-	 * what was taken, nought when nothing was. RAISES NOTHING: the caller sets health and then calls
-	 * `NoteFervourSpent`, so a row healing on the spend heals on top of the health the save leaves rather than being
-	 * written over by it. `UCataclysmVitalAttributeSet` is the caller.
-	 */
-	float TakeFervourForLethalSave();
-
-	/**
 	 * Whether the decay after the last kill is still held off: true until the time the last kill's grace ran to, and
 	 * false for a character that has never killed, whose Fervour came from somewhere else and decays at once.
 	 */
@@ -5746,6 +5784,16 @@ public:
 	 * 0 for a character without the node. The Death trees' slice C6c (2026-11-25).
 	 */
 	float KillChainSecondsHeld() const;
+
+	/**
+	 * The own-stack keys of the passive rows whose stacks Unbroken Chain lengthens: the rows marked `kill_chain_seconds`
+	 * in their Stack Seconds From column, handed over wholesale by the equipment refresh beside the pool actions. A stack
+	 * granted on a kill under one of these lasts `KillChainSecondsHeld` longer; any other stack keeps its window. The
+	 * Soul Collector tree's slice 5 (2026-12-20), ruled B. Before it every passive row's kill stack was lengthened,
+	 * Trophy of the Strong's included.
+	 */
+	void SetKillChainStackKeys(const TArray<FName>& Keys) { KillChainStackKeys = TSet<FName>(Keys); }
+	const TSet<FName>& GetKillChainStackKeys() const { return KillChainStackKeys; }
 
 	/**
 	 * Record that a gain could not fit `Overflow` Fervour above the full bar: one overflow stack for each whole Fervour,
@@ -8394,9 +8442,6 @@ protected:
 
 	/** What Frenzy's drain has taken toward the next `frenzy_drained`. The War trees' engine slice E2. */
 	float FrenzyDrainedTowardAnEvent = 0.0f;
-
-	/** When Phylactery's save may next be made, in world seconds. Negative means now. */
-	float FervourLethalSaveNextAllowedSeconds = -1.0f;
 
 	/**
 	 * The thresholds reached at the last `FervourThresholdStep`, as `FCataclysmStatConditions::FervourThresholdsReached`

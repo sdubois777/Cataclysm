@@ -1377,8 +1377,10 @@ def test_a_doubled_evasion_and_an_unbroken_poison_are_recorded_and_read() -> Non
 def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
     """The Death trees' slice C6c (2026-11-25), as ruled. The decay floor (Miser's Grip's before issue #2951): the kill
     decay stops at a share of the full bar after reserves. Overflow: RaisePool measures what did not fit and records
-    whole Fervour of it. Soulbound's loss was retired by issue #2951, and the Masochist's gain from damage stands alone. Unbroken Chain: a passive row's stack granted on a kill lasts the
-    chain's extra seconds, and Soul Tide's condition adds them. Read from the code with comments taken out."""
+    whole Fervour of it. Soulbound's loss was retired by issue #2951, and the Masochist's gain from damage stands alone. Unbroken Chain: a marked passive row's stack granted on a kill lasts the
+    chain's extra seconds (only the rows marked in Stack Seconds From since the Soul Collector tree's slice 5,
+    2026-12-20; before it every passive row's, Trophy of the Strong's included), and the kill-chain condition adds them.
+    Read from the code with comments taken out."""
     fervour = code_without_comments(SOURCE.parent / "CataclysmFervour.cpp")
     assert re.search(r"const float Floor = Resource->MaximumClassResourceAsked\(\) \* FloorPercent / 100\.0f;\s*"
                      r"if \(Before <= Floor\)\s*\{\s*return 0\.0f;\s*\}", fervour)
@@ -1392,8 +1394,8 @@ def test_how_fervour_is_lost_and_what_fills_past_the_bar_are_wired() -> None:
                      r"HealthLostToTheBlow \+ ShieldLostToTheBlow, AssetTags\);\s*\}", vitals)
     assert "LoseFromDamage" not in vitals
     engine = code_without_comments(SOURCE)
-    assert re.search(r'const float ChainSeconds = Event == FName\(TEXT\("kill"\)\)\s*'
-                     r'&& Action\.StackKey\.ToString\(\)\.StartsWith\(TEXT\("Passive_"\)\)\s*\? KillChainSecondsHeld\(\)\s*'
+    assert re.search(r'const float ChainSeconds =\s*Event == FName\(TEXT\("kill"\)\) '
+                     r'&& KillChainStackKeys\.Contains\(Action\.StackKey\)\s*\? KillChainSecondsHeld\(\)\s*'
                      r": 0\.0f;\s*GrantOwnStack\(Action\.StackKey, Action\.StackSeconds \+ ChainSeconds, Action\.StackCap\);",
                      engine)
     assert "State.KillChainSeconds = KillChainSecondsHeld();" in engine

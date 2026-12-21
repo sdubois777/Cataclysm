@@ -632,10 +632,15 @@ public:
 	 *
 	 * RETURNED RATHER THAN BUILT HERE, so the builder stays the only code that turns a row into an action, and a test
 	 * can read what the tree hands over.
+	 *
+	 * @param OutKillChainStackKeys  when given, receives the own-stack key (`UCataclysmItemModifiers::OwnStackKeyFor`)
+	 *        of each copied row whose `StackSecondsFrom` names `kill_chain_seconds`: the stacks Unbroken Chain
+	 *        lengthens (the Soul Collector tree's slice 5, 2026-12-20).
 	 */
 	static TArray<FCataclysmEnchantmentEffectRow> EnchantmentRowsFor(
 		const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
-		const UDataTable* EffectTable, const TArray<FName>& DamageTypes);
+		const UDataTable* EffectTable, const TArray<FName>& DamageTypes,
+		TArray<FName>* OutKillChainStackKeys = nullptr);
 
 	/**
 	 * The name of the node, or of the capstone option, whose counted stat row for `Stat` is the largest this

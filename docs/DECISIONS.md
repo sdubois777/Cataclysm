@@ -2,6 +2,250 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — Phylactery revives you once a dungeon at a full bar and halves your maxima for the rest of it, and Soul Haste becomes Spent Souls Rise, a husk for each 10 Fervour spent (the Soul Collector tree, slice 8)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 5, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and this slice's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.ThirdVow.` 9 of 9. Proofs: Phylactery's once-a-dungeon check and its full-bar check, each PROVED.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), the Third Vow
+(`SoulCollector_capstone_100`):
+
+| Option | Before | After |
+|---|---|---|
+| 1 | Phylactery: a blow that would kill you instead spends all your Fervour (at least 50), once every 60 seconds. `fervour_lethal_save_every_seconds` 60 | **Phylactery**: "While at maximum fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon." `revive_at_full_fervour_maximums_less_percent` 50 |
+| 3 | Soul Haste: 3% increased attack speed per 10 Fervour held | **Spent Souls Rise**: "Every 10 fervour you spend creates a Risen minion." (8b) |
+
+And the owner's answers: Phylactery is once per dungeon (answer 5); the Risen minion is a husk that reserves 3
+Fervour and lasts 8 seconds (answer 3).
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Each pool is full at its new, halved maximum** after the revival (J1). "Revived" restores them; the halving is
+  the price.
+- **Every death, hits and ticks alike** (J2 A). PHYLACTERY'S SENTENCE SAYS "IF YOU WOULD BE KILLED", WHILE THE FIVE
+  LETHAL SAVES IN `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` (a reprieve, War's Undying, the crossing
+  saves, a gadget's Jury Rig, Undying Will) ANSWER "A SINGLE HIT", AND A DAMAGE OVER TIME TICK IS NOT A SINGLE HIT
+  (ruled 2026-09-23). EACH DOES WHAT ITS OWN SENTENCE SAYS: theirs name a hit and answer only hits; this one names no
+  kind of damage and answers every death. So Phylactery is decided in
+  `UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero`, where every write of health at nought begins a death,
+  after Eternal Army and after every one of those saves has had its turn, so a cheaper save is used first.
+- **Exactly 6 metres** (J3 A): a reachable point exactly 6 m away, trying 8 directions evenly spaced from a random
+  first one; failing every one, the reachable point within 6 m nearest one of those exact points; failing that, where
+  the player stands. Reachable means on the navigation mesh with a path from where the player fell; the point is then
+  fitted to the character's collision. `TeleportTheWearerRandomly` was not reused: it takes any point within the
+  metres, which can be 1 m, and refuses during a movement skill.
+- **Nothing outside a dungeon** (J4): no dungeon to be once in or to last the remainder of. The revival is done by the
+  dungeon game mode, so the sandbox level, which has another game mode, never asks it.
+- **Spent Souls Rise counts each spend on its own and drops the remainder** (J5), as the three "per 10 Fervour
+  spent" nodes already do.
+- **The husk appears within 2 metres of the player** (J6). Every minion is drawn as a placeholder static mesh, so the
+  default's "takes the shape of the last enemy you killed" has nothing to build on and was dropped.
+- Recorded and accepted: the revival spends no Fervour (the sentence states no cost); no cap on husks beyond the
+  pool's room for their reserves; a revival inside a boss fight is allowed (it is not an exit, and the fight goes
+  on); the old Phylactery is deleted, not kept for any other row; the dungeon's figure is saved with the walk in
+  `FCataclysmSavedWalk` without a save version bump; the halving is a Less 50 on each maximum.
+
+**HOW IT IS BUILT (8a).**
+- `ACataclysmDungeonGameMode::RevivePlayerThroughPhylactery` revives when the player holds the stat, its bar is full
+  (`FervourBarIsFull`, which reads the pool alone, the reserve shortening the bar) and the dungeon has not revived it.
+  In order: health is set to 1, so nothing below reads a death again; the stat's figure is kept as the dungeon's
+  `PhylacteryMaximumsLessPercent` and the floor's effects are written again, which takes it off the three maxima;
+  health, energy shield and mana are filled to the new maxima; the player is moved; a `PHYLACTERY:` line is logged.
+- THE FIGURE IS THE STAT, 50, AND NOT A FLAG. The plan named `revive_at_full_fervour_once_per_dungeon` at a flat 1;
+  the row carries the 50 instead, so the figure is in the data. Above nought also means this dungeon's revival is
+  spent.
+- The halving is `FCataclysmPlayerFloorEffects::PhylacteryMaximumsLessPercent`, its own field, a Less multiplier on
+  `max_health`, `max_energy_shield` and `max_mana` multiplied with Starvation's and Wasting Sickness's. The game mode
+  writes it at every floor's start (`ApplyFloorRulesTo`) and on every beat (`ApplyChangingFloorEffects`), clears it in
+  `LeaveEmpireDungeon`, and saves it in `FCataclysmSavedWalk::PhylacteryMaximumsLessPercent`. The floor's panel says
+  "maximum health, energy shield and mana 50% less since Phylactery revived you".
+- THE DEATH POINT FINDS THE DUNGEON BY WALKING THE LEVEL, as `ACataclysmPlayerCharacter::Revive` does, rather than by
+  `GetAuthGameMode`: the same object in the running game, and the only one a test world, which has no authority game
+  mode, has.
+- `Cataclysm.PhylacteryDegrees` pins the first direction for tests.
+- DELETED: `fervour_lethal_save_every_seconds`, `MaySaveLethalBlowWithFervour`, `TakeFervourForLethalSave`,
+  `FervourLethalSaveLeast`, the wait and its clearing on death, and the save block in `PostGameplayEffectExecute`.
+  `Cataclysm.FervourPaid.PhylacterySavesALethalBlowBySpendingAllTheFervourHeld` and
+  `Cataclysm.FervourPaid.PhylacteryWaitsItsSecondsAndNeedsFiftyHeld` are deleted with it (two fewer tests);
+  `TheRealRowsGiveEighteenSixtyAndTwentyFour` keeps its name, cited above, and no longer checks Phylactery's row.
+  The exemption probe `ProbeFervourLethalSave` became `ProbePhylactery`. The Python checks moved:
+  `test_fervour_paid_where_the_engine_reads_it.py` (`test_a_death_forgets_the_shares`, renamed from
+  `..._and_the_save_wait`; `test_phylactery_is_decided_where_every_death_begins_after_the_hit_only_saves` and
+  `test_phylactery_asks_the_full_bar_once_per_dungeon_and_spends_no_fervour`, replacing
+  `test_phylactery_is_the_last_save_and_raises_its_spend_after_setting_health`);
+  `test_chained_souls_counts_as_held.py::test_the_full_bar_and_phylactery_read_the_pool_alone` keeps its name and
+  checks `FervourBarIsFull` in place of the deleted save; the inventories in
+  `test_every_gain_to_the_pool_goes_through_raise_pool.py` and `test_stat_lookups_hand_over_what_they_should.py`.
+  The C3c entry's proof table names the old tests as they were when those proofs ran.
+
+**HOW IT IS BUILT (8b).**
+- `husks_per_ten_fervour_spent` (1 in its row) is read in `UCataclysmAbilitySystemComponent::NoteFervourSpent` for
+  Fervour TAKEN FROM THE POOL only, as Unspent and Cinders Kept are; a reserve, which Bound Offering's share counts as
+  spent, raises none. That also means a husk's own reserve can never raise another. A SPEND UNSPENT REGAINS STILL
+  COUNTS: the Fervour was spent, and each husk costs its reserve (ruled by the coordinating session, 2026-12-20).
+- `floor(spent / 10)` husks per spend, each `UCataclysmDetonation::RaiseHuskAt`'s husk for 8 seconds, reserving 3;
+  none rises when the pool has no room for its reserve. `RaiseSpentSoulsHusks` stands each 1.5 m from the player,
+  evenly spaced from a random first direction, or half a metre short of the first wall on the way.
+- ONLY SPENDS `NoteFervourSpent` HEARS COUNT. Requiem's spend of every Fervour held and the other spends in
+  `UCataclysmFervour` do not note a spend, so Cinders Kept, Unspent and Spent Souls Rise all ignore them.
+
+**TESTS.** `Cataclysm.ThirdVow.` (nine): Spent Souls Rise's three -- 20 raises two husks of 8 seconds reserving 3 within
+2 m, 25 two more and 9 none (control: before the stat, none); Fervour not taken from the pool raises none (control:
+taken, two); a bar of 5 raises one of two (the control is the first). And Phylactery's six: a revival only at a full bar
+(control: one below full dies); a second killing blow in the same dungeon kills; the maxima halved and the pools full,
+kept by the next floor's start and whole after leaving; a tick answered like a hit (control: one below full dies); 6 m
+in the pinned direction and the figure kept by a save (control: a dungeon nobody was revived in saves nought); the real
+row, which passes after the workbook step.
+
+**PROOFS.** Three for slices 7, 5 and 8 together, the owner's cap for one change; two are this slice's, run in the
+window with `.claude/windows/sc_tree_slices_758_cpp_breaks.py`: Phylactery's once-per-dungeon check removed (the
+revival spends no Fervour, so the bar stays full and the player could not die), and its full-bar check removed. The
+third is slice 5's Reap Again. Written and not run: the halving not written on the beat, Spent Souls Rise's rounding
+down made rounding up, its taken-from-the-pool check removed, and the husk's 8 seconds not passed. Their tests are in
+`Cataclysm.ThirdVow.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Tide becomes Full Lantern, +10 to every attribute at a full Fervour bar with the reserve counted as held; Swift Reaper becomes Reap Again, 50 more Fervour to reset an Ultimate; and Unbroken Chain lengthens only the four chain nodes, by 0.25 seconds a point (the Soul Collector tree, slice 5)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 7 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (Soul Barrage's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.FirstVow.` 6 of 6. Proof: Reap Again's "if able" removed, PROVED.
+- **TROPHY OF THE STRONG WAS LENGTHENED BY UNBROKEN CHAIN BEFORE THIS SLICE, AND IS NO LONGER.** Its sentence, "20%
+  more damage for 10 seconds" after an Elite kill, says nothing of a chain; the engine lengthened every passive stack a
+  kill grants. Now only the rows marked `kill_chain_seconds` are lengthened.
+- Rehearsed on a copy of the workbook with slices 7 and 8: `--check` "11 change(s) to make", the write "'Passive
+  Effects' now holds 1194 rows (was 1194)", then `--check` "every row of slices 7, 5 and 8 is already written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19). The First Vow
+(`SoulCollector_capstone_25`) and Unbroken Chain (`SoulCollector_basic_b_a1`):
+
+| Node | Before | After |
+|---|---|---|
+| First Vow, option 1 | Soul Tide: +1 Fervour a kill when kills come within 2 seconds of each other. `fervour_per_kill` 1 under `kill_chain_within_seconds` 2 | **Full Lantern**: "+10 to all attributes when at maximum Fervour. Fervour reserved counts as Fervour held." `attributes_at_full_fervour` 10 and `reserved_fervour_counts_as_held_percent` 100 |
+| First Vow, option 3 | Swift Reaper: 2% increased movement speed per 10 Fervour held | **Reap Again**: "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown." `ultimate_cooldown_reset_fervour_cost` 50 |
+| Unbroken Chain | "allows 1 second more between kills for every 4 points": `kill_chain_seconds` 1 at 4 points and 1 at 8 | "Kills in a chain may be 0.25 seconds further apart per point." `kill_chain_seconds` 0.25, one row |
+
+Owner answer 6 (2026-12-19): Reap Again's cost is intended; most Ultimates cost 50, so a second cast needs 100 held.
+The row count stays 1194: Full Lantern one row more, Unbroken Chain one fewer.
+
+**RULED BY THE COORDINATING SESSION, 2026-12-20.**
+- **Unbroken Chain lengthens only the rows marked for it (ruling B).** A new column on the Passive Effects sheet,
+  `Stack Seconds From`, holds `kill_chain_seconds` on the seven kill-stack rows of the four chain nodes: Kill Chain
+  (`basic_b_a0`, two rows), Gathering Pace (`basic_b_c0`), Borrowed Time (`basic_b_c1`) and Reaper's Rhythm
+  (`keystone_b_kC`, three rows). The other two choices were the column through the enchantment table as well, which
+  would have put `DT_EnchantmentEffects` into the editor step, and a list of the four nodes in C++, which the C1 build
+  note advised against because the choice would then be in code rather than in the data.
+- Accepted as written: Full Lantern's +10 is flat on each attribute, so gear's increases to an attribute multiply it
+  and it reaches everything an attribute reaches, minion scaling included; the stat line is rebuilt each time the bar
+  becomes full or stops being full, for a holder only, and a reserve that changes without the pool or its maximum
+  moving is picked up at the next rebuild; the share of the reserve counted as held is capped at 100%, so Chained
+  Souls' 48% and Full Lantern's 100% count it once; Reap Again's "if able" is judged after the Ultimate's own cost is
+  paid, its 50 is a spend everywhere (`fervour_spent`, Cinders Kept, Unspent, the use's Fervour-spent mark), it runs
+  before Soul Barrage's spend, and a free start (Follow Through and the like) is not a use and resets nothing.
+
+**HOW IT IS BUILT.**
+- Full Lantern: `UCataclysmAbilitySystemComponent::FervourBarIsFull`; `UCataclysmPlayerClassStats::ApplyTo` adds the
+  stat to each of the eight attributes while the bar is full; `ACataclysmPlayerCharacter::OnClassResourceChanged`
+  rebuilds the stat line when a holder's bar fills or stops being full, guarded against re-entry.
+  `ReservedFervourCountedAsHeld` is capped at 100%. A cost: a holder rebuilds the whole stat line at each crossing.
+- Reap Again: `UCataclysmSkillTemplate::SpendReapAgain`, in `CommitAndBegin` after Soul Fuel's spend and before Soul
+  Barrage's, for a paid use of a skill made for the Ultimate slot. It spends the whole cost or nothing, records the
+  spend as Soul Fuel's is recorded, refills the Ultimate's charges and removes the effects granting its cooldown tag.
+- The chain marking: `FCataclysmPassiveEffectRow::StackSecondsFrom`; `UCataclysmPassiveTree::EnchantmentRowsFor`
+  records the stack key of each marked row; the equipment component hands the keys to the ability system with
+  `SetKillChainStackKeys`; `ActOnEvent`'s kill-stack grant lengthens only those keys, where before it lengthened every
+  key beginning "Passive_". `tools/generate_datatables.py` reads the column and refuses any other stat in it, and a
+  mark on a row with no stacks of its own granted by a kill.
+
+**TESTS.** `Cataclysm.FirstVow.` (six): +10 to each attribute while the bar is full (control: one below full adds
+nothing); the bonus comes and goes as a player's bar fills and empties; the reserve counts as held at most once; Reap
+Again spends 50 more and clears the cooldown at 100 held, and spends nothing with 40 left (control: without the stat
+the cooldown runs); a skill in another slot is left alone; the real rows, which pass once the rows are written.
+`Cataclysm.FervourLossAndChain.UnbrokenChainLengthensAPassiveKillStackAndNotAnEnchantments` gains the Trophy control,
+and `TheFourChainNodesRowsAreMarkedAndTrophyOfTheStrongsAreNot` reads the real rows. `Cataclysm.StatExemption.` probes
+both new stats. In Python, `tools/tests/test_passive_rows_carry_the_action_columns.py` holds the column's order and
+its refusals.
+
+**PROOFS.** One of the three for slices 7, 5 and 8 together: Reap Again's "if able" removed, so a use holding less than
+50 spends what it holds and still clears the cooldown. Not run: the reserve not counted as held, and the chain seconds
+added to every passive kill stack again. Their tests are in `Cataclysm.FirstVow.` and
+`Cataclysm.FervourLossAndChain.` and pass in the window.
+
+---
+
+## 2026-12-20 — Soul Barrage spends half the Fervour held on each use of a projectile skill and adds a projectile for every whole 10 spent (the Soul Collector tree, slice 7)
+
+**SAID FIRST.**
+- **Built and run in Unreal, with slices 5 and 8, on 2026-12-20.** The rows are written by
+  `tools/reapply_soul_collector_vows_workbook.py` in one write with the other two slices. The window: the whole suite
+  "8106 tests performed, 8104 succeeded, 2 failed", the two being expectations these slices left stale (this slice's
+  old row in `Cataclysm.EvadeAndFull.TheNineNodesRowsAreTheirSentences`, and slice 8's saved field missing from
+  `game/Tests/SaveFixtures/Run_v23.json`), fixed and rerun: "132 tests performed, 132 succeeded, 0 failed".
+- `Cataclysm.SoulBarrage.` 4 of 4.
+- Rehearsed on a copy of the workbook: `--check` "1 change(s) to make; nothing written", the write "'Passive Effects'
+  now holds 1194 rows (was 1194)", then `--check` "every row of the Soul Barrage slice is already written; nothing
+  written".
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** Answer 7 of 2026-12-19: "spend 50% of your current Fervour to add an additional projectile
+per 10 Fervour spent. This gives the Final Vow a spending choice." The coordinating session ruled on 2026-12-20 that it
+reaches projectile skills only, adds one projectile for every whole 10 spent, and that a melee skill spends nothing.
+
+| Option | Before | After |
+|---|---|---|
+| Soul Barrage (`SoulCollector_capstone_200`, the Final Vow's third option) | "+1 projectile for every 10 Fervour held." `projectile_count` flat 1, scaled by Fervour held, step 10; nothing spent | "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent." `projectile_skill_fervour_spend_percent` flat 50 |
+
+The sentence is the owner's words with "When you use a projectile skill, you" put in front, for the ruling that only
+projectile skills spend. The coordinating session accepted it on 2026-12-20: "per 10" already says only whole tens
+count, as the tree's other "per 10" sentences do. The row count stays 1194: one row out, one in.
+
+**HOW IT WORKS.** `UCataclysmSkillTemplate::SpendSoulBarrage` runs in `CommitAndBegin` straight after Soul Fuel's
+spend, so "current" Fervour is what is held once the skill's own cost and Soul Fuel are paid. It takes the share of
+the pool, records it as a spend (`fervour_spent` with the skill's tags, `resource_consumed`, the War count) and adds it
+to `FervourSpentByThisUse`, so the use is marked as one that spent Fervour.
+`UCataclysmProjectileSkill::ExtraProjectilesWithRows` then adds one projectile for every whole 10 spent
+(`FervourPerSoulBarrageProjectile`), to a single throw and to every throw of a rack.
+
+**JUDGEMENTS.** Judgement 1 was ruled by the coordinating session on 2026-12-20 (choice A); the others were accepted as
+written the same day.
+- **A use spends 50% even when that buys no projectile** (ruled A): holding 15, the use spends 7.5 and fires no extra
+  projectile. The owner's sentence names no exception, and the spend still counts for every node that reads one. The
+  coordinating session tells the owner, who can change it.
+- **Which uses spend**: a paid use of a projectile skill the added projectiles reach, one with a speed above nought or a
+  rack that scatters over an area (`UCataclysmProjectileSkill::SoulBarrageReaches`, the test `ProjectilesOfOneUse` and
+  `ProjectilesOfOneThrow` make). Grasping Dead, with no speed, spends nothing. A free repeat is not a use. A skill whose
+  own row holds or spends all Fervour is skipped, as Soul Fuel skips it. Heavy and Ultimate projectile skills spend.
+- **The share is of the pool**: Fervour counted as held but reserved (Chained Souls) cannot be spent.
+- **The spend is a spend everywhere**: Cinders Kept, Unspent, the War count, Soul Shatter, Final Rites and Pyre's area
+  per 5 spent all read it.
+- **A rack spends once a use**, and every throw carries the extra projectiles, by the ruling for issue #3098.
+- **Whole tens, rounded down**: 17.5 spent adds 1; 9.9 adds none.
+
+**TESTS.** `Cataclysm.SoulBarrage.`: holding 35, a projectile skill spends 17.5 and fires 2, and the use is marked;
+holding 40 it spends 20 and fires 3; holding 15 it spends 7.5 and fires 1; without the row it spends nothing and fires
+1. A melee skill and a projectile skill with no speed spend nothing, against one with a speed that spends 17.5. A rack
+holding 40 spends 20 once and puts 3 in the air with every throw. The real row, which passes only once this row is in
+the tables, has no `projectile_count` row left on the option. `Cataclysm.StatExemption.` probes the new stat.
+`tools/tests/test_passive_effects_match_the_node_text.py` names this slice's script beside its row count, still 1194.
+
+**PROOFS.** None of the three for slices 7, 5 and 8 together is this slice's; slice 8's Phylactery and slice 5's Reap
+Again guard larger changes to play. Written and not run (`.claude/windows/sc_tree_slice7_cpp_breaks.py`): the
+projectile-skill check removed, so a melee skill would spend half the Fervour held, and the rounding made rounding up.
+Their tests are in `Cataclysm.SoulBarrage.` and pass in the window.
+
+---
+
 ## 2026-12-20 — Quickening and Chain Execution become the owner's capstone rows: +100% increased damage over time frequency, and +10% increased Critical Strike Multiplier for 4 seconds a kill (the owner's edit of the Shadow tree, slice S4)
 
 **SAID FIRST.**

@@ -727,7 +727,7 @@
       "data": {
         "kind": "basic",
         "name": "Unbroken Chain",
-        "description": "A chain of kills allows 1 second more between kills for every 4 points. The same applies to Soul Tide.",
+        "description": "Kills in a chain may be 0.25 seconds further apart per point.",
         "currentPoints": 0,
         "color": "#94a3b8",
         "maxPoints": 8
@@ -1240,16 +1240,16 @@
         "isDecision": true,
         "options": [
           {
-            "name": "Soul Tide",
-            "description": "Kills within 2 seconds of each other give 1 extra Fervour each, so chains of kills fill the bar fast."
+            "name": "Full Lantern",
+            "description": "+10 to all attributes when at maximum Fervour. Fervour reserved counts as Fervour held."
           },
           {
             "name": "Reaper's Due",
             "description": "Each hit on a Boss gives 5 Fervour (at most twice a second), and Fervour does not decay while a Boss is within 15 metres."
           },
           {
-            "name": "Swift Reaper",
-            "description": "+2% increased Movement Speed for every 10 Fervour held."
+            "name": "Reap Again",
+            "description": "When you use an Ultimate, spend 50 Fervour, if able, to reset the cooldown."
           }
         ],
         "selectedOption": null,
@@ -1319,15 +1319,15 @@
         "options": [
           {
             "name": "Phylactery",
-            "description": "A blow that would kill you instead spends all your Fervour (at least 50) and leaves you at that many percent of your health. Once every 60 seconds."
+            "description": "While at maximum Fervour, if you would be killed you are immediately revived 6 meters in a random direction and your maximum health/energy shield/mana values are set to 50% for the remainder of the dungeon."
           },
           {
             "name": "Reaper's Edge",
             "description": "Your hits kill a non-Boss enemy below 15% health outright, and those kills give double Fervour."
           },
           {
-            "name": "Soul Haste",
-            "description": "+3% increased Attack Speed for every 10 Fervour held."
+            "name": "Spent Souls Rise",
+            "description": "Every 10 Fervour you spend creates a Risen minion."
           }
         ],
         "selectedOption": null,
@@ -1366,7 +1366,7 @@
           },
           {
             "name": "Soul Barrage",
-            "description": "+1 projectile for every 10 Fervour held."
+            "description": "When you use a projectile skill, you spend 50% of your current Fervour to add an additional projectile per 10 Fervour spent."
           }
         ],
         "selectedOption": null,

@@ -267,6 +267,17 @@ struct CATACLYSM_API FCataclysmPlayerFloorEffects
 	float SicknessMaxManaLessPercent = 0.0f;
 
 	/**
+	 * How much less maximum health, energy shield and mana a player revived by Phylactery has for the rest of the
+	 * dungeon, in percent: 50, "your maximum health/energy shield/mana values are set to 50% for the remainder of the
+	 * dungeon". The Soul Collector tree's slice 8a (2026-12-20). Nought until the revival. Written by
+	 * `ACataclysmDungeonGameMode` from the figure it kept at the revival, on every floor until the dungeon is left. ITS
+	 * OWN FIELD, for the reason `SicknessMaxHealthLessPercent` gives: a Less multiplier of its own on each of the three
+	 * stats, multiplied with Starvation's and Wasting Sickness's rather than summed with them.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Dungeon")
+	float PhylacteryMaximumsLessPercent = 0.0f;
+
+	/**
 	 * How much slower a grabbed character moves, in percent. Grasping Tentacles.
 	 * Issues #1786 and #41.
 	 *
@@ -724,6 +735,7 @@ struct CATACLYSM_API FCataclysmPlayerFloorEffects
 			&& RecoveryLessPercent <= 0.0f
 			&& SicknessMaxHealthLessPercent <= 0.0f
 			&& SicknessMaxManaLessPercent <= 0.0f
+			&& PhylacteryMaximumsLessPercent <= 0.0f
 			&& GraspMovementLessPercent <= 0.0f
 			&& CurseMovementLessPercent <= 0.0f
 			&& CurseMaxHealthLessPercent <= 0.0f

@@ -653,6 +653,7 @@
 		"BloodDebtPaid": 1,
 		"BloodPriceStacks": 2,
 		"InfernalBeaconStacks": 1,
+		"PhylacteryMaximumsLessPercent": 50.0,
 		"AbyssalRiftSuccesses": 1,
 		"RawSewageStacks": 3,
 		"PestilentBeaconsLeftStanding": 2,
