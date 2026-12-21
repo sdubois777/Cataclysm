@@ -1922,12 +1922,14 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					|| Guarded->IsImmuneToDamageType(Hit.DamageType) || bAbsorbed || bReflected || Rod
 					|| bIgnoredByAGadget || UCataclysmEnemyModifiers::IsPhasedOut(CataclysmDefendingBody(*this));
 				// AND UNBROKEN'S SOAK, BEFORE THE SAVES, the owner's Bulwark tree edit of 2026-12-21: "15% of the
-				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK,
-				// as the sentence says; not a blow emptied above, which deals nothing to take a share of. Before the
+				// damage of each hit you take is taken from your Fervour instead of your health". A HIT, NOT A TICK
+				// OR AN AURA'S PULSE, as the sentence says (the owner's ruling of 2026-12-16, hits only); not a blow
+				// emptied above, which deals nothing to take a share of. Before the
 				// saves, so a save is never spent on a blow the soak brings under the health held. The share is of
 				// the whole blow, what reached health and its overkill together, and both are worked out again from
 				// what is left.
-				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && GetHealth() > 0.0f && GetMaxHealth() > 0.0f)
+				if (!bEmptiedBeforeTheSaves && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse && GetHealth() > 0.0f
+					&& GetMaxHealth() > 0.0f)
 				{
 					const float Whole = Resolved.DealtToHealth + Resolved.Overkill;
 					const float Paid = FCataclysmWarFervour::SoakHitWithFervour(Guarded, Whole, GetMaxHealth());
@@ -2035,10 +2037,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 
 				// AND BLOODIED BUT UNBROKEN, the owner's Bulwark tree edit of 2026-12-21: "While you hold Fervour, a
 				// hit cannot take your health below 1. The damage it would have dealt past that is taken from your
-				// Fervour instead ... If your Fervour cannot pay all of it, the hit kills you." A HIT, NOT A TICK.
+				// Fervour instead ... If your Fervour cannot pay all of it, the hit kills you." A HIT, NOT A TICK OR AN
+				// AURA'S PULSE.
 				// AFTER THE SAVES THAT COST NOTHING and BEFORE UNDYING, which costs the whole pool: a judgement of
 				// the writing session, so the cheaper payment is asked first by a character holding both.
-				if (!bSavedFromALethalBlow && !Hit.bIsDamageOverTime && !Guarded->IsDamageImmune()
+				if (!bSavedFromALethalBlow && !Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse
+					&& !Guarded->IsDamageImmune()
 					&& !Guarded->IsImmuneToDamageType(Hit.DamageType)
 					&& GetHealth() > 0.0f && GetMaxHealth() > 0.0f && Resolved.DealtToHealth >= GetHealth()
 					&& EmptiesHealthLessTheDelayedShare())
@@ -3280,9 +3284,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// are not in either figure.
 				Cataclysm->NoteMitigatedDamage(
 					Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
-				// AND FOR FLESH OATH, "prevented from hits", so A HIT AND NOT A TICK. The owner's Bulwark tree edit,
-				// 2026-12-21.
-				if (!Hit.bIsDamageOverTime)
+				// AND FOR FLESH OATH, "prevented from hits", so A HIT AND NOT A TICK OR AN AURA'S PULSE. The owner's
+				// Bulwark tree edit, 2026-12-21.
+				if (!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse)
 				{
 					Cataclysm->NoteMitigatedFromHit(Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
 				}

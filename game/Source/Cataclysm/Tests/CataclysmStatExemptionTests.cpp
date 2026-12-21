@@ -9649,7 +9649,8 @@ namespace CataclysmStatExemptionTest
 		AtHealthShare(Fighter, 0.4f);
 		const float Below = FCataclysmWarFervour::SoakHitWithFervour(Fighter.AbilitySystem, 1000.0f, TargetHealthPool);
 		Test.TestEqual(TEXT("hit_share_taken_from_fervour at full health: nothing is soaked"), AtFull, 0.0f, 0.001f);
-		Test.TestEqual(TEXT("it is asked for, so below half health half the hit, 500, is soaked"), Below, 500.0f, 0.01f);
+		Test.TestEqual(TEXT("it is asked for, so below half health half the hit, 500, is soaked"), Below, 500.0f,
+					   0.01f);
 		Test.TestEqual(TEXT("and paid by 5 Fervour"),
 					   Fighter.AbilitySystem->GetNumericAttribute(
 						   UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()),
@@ -14785,9 +14786,9 @@ namespace CataclysmStatExemptionTest
 
 	/**
 	 * `lethal_hit_paid_from_fervour`, read by `FCataclysmWarFervour::PayLethalOverflowWithFervour` from
-	 * `UCataclysmVitalAttributeSet` at a killing hit. The owner's Bulwark tree edit (2026-12-21): Bloodied but Unbroken.
-	 * Two defenders at 600 of 1,000 health, each holding 100 Fervour, take a hit of 700. Only the second holds the flag:
-	 * it is left at 1 and pays 10.1 Fervour for the 101 past it, and the first is left at nothing.
+	 * `UCataclysmVitalAttributeSet` at a killing hit. The owner's Bulwark tree edit (2026-12-21): Bloodied but
+	 * Unbroken. Two defenders at 600 of 1,000 health, each holding 100 Fervour, take a hit of 700. Only the second
+	 * holds the flag: it is left at 1 and pays 10.1 Fervour for the 101 past it, and the first is left at nothing.
 	 */
 	void ProbeLethalHitPaidFromFervour(FAutomationTestBase& Test)
 	{

@@ -71,7 +71,9 @@ namespace CataclysmBulwarkTreeEditTest
 		UCataclysmAbilitySystemComponent* AbilitySystem = nullptr;
 	};
 
-	/** The stat lines `Node`'s generated rows give, at `Option` when it is a capstone option, folded by the real path. */
+	/**
+	 * The stat lines `Node`'s generated rows give, at `Option` when it is a capstone option, folded by the real path.
+	 */
 	TMap<FName, TArray<FCataclysmStatModifier>> RowsOf(const TCHAR* Node, int32 Option,
 													   TArray<FCataclysmPoolAction>& OutActions)
 	{

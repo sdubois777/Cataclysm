@@ -1034,11 +1034,11 @@ CATACLYSM_WAR_FERVOUR_TEST(FCataclysmWarFervourBloodAndSweatTest,
 	using namespace CataclysmWarFervourTest;
 	// THE REAL ROW OF BLOOD AND SWEAT (Bulwark_keystone_trunk_002#1) since the owner's Bulwark tree edit of 2026-12-21:
 	// "Every second, if you have been hit in the last 4 seconds, gain 3 Fervour", built as `fervour_per_second` 3 under
-	// `seconds_after_hit_taken` 4. (It was 1 Fervour a kill, at most once every fifth of a second, until then.) The row is
-	// read out of `DT_PassiveEffects` and folded by the path the equipment component takes (`EnchantmentRowsFor`, then
-	// `AccumulateEnchantmentsInto`), and the second's gain is `UCataclysmFervour::GainPerSecondStep`, the step the
-	// character's own job list runs. THE CONTROLS: before any hit a second pays nothing, and so does a second more than 4
-	// seconds after the last hit.
+	// `seconds_after_hit_taken` 4. (It was 1 Fervour a kill, at most once every fifth of a second, until then.) The row
+	// is read out of `DT_PassiveEffects` and folded by the path the equipment component takes (`EnchantmentRowsFor`,
+	// then `AccumulateEnchantmentsInto`), and the second's gain is `UCataclysmFervour::GainPerSecondStep`, the step the
+	// character's own job list runs. THE CONTROLS: before any hit a second pays nothing, and so does a second more than
+	// 4 seconds after the last hit.
 	UWorld* World = MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{

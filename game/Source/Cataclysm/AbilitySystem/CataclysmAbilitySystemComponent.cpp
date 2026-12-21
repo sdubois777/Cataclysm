@@ -11470,8 +11470,8 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A NEXT-ATTACK BONUS OF A SHARE OF ARMOUR, the larger of it and what is held. The same slice. (A share of maximum
-		// health was the other until the owner's Bulwark tree edit of 2026-12-21 removed Mountain's Wrath's.)
+		// A NEXT-ATTACK BONUS OF A SHARE OF ARMOUR, the larger of it and what is held. The same slice. (A share of
+		// maximum health was the other until the owner's Bulwark tree edit of 2026-12-21 removed Mountain's Wrath's.)
 		if (Action.NextAttackBonusOf > 0)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))

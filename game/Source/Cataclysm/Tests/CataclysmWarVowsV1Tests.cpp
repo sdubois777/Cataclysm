@@ -199,9 +199,9 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 	// A ROW WITH AN ACTION IS COPIED FOR THE ENCHANTMENT BUILDER, and a stat row is not. FLESH OATH COPIES NONE SINCE
 	// THE OWNER'S BULWARK TREE EDIT (2026-12-21): its regeneration of what armour and damage reduction removed from
 	// hits is one stat row, `regeneration_of_mitigated_from_hits` 2 (1% of current health every second until then). THE
-	// CONTROLS: the same capstones' third options grant and copy none. SHIELD OATH COPIES NONE SINCE THE OWNER'S BULWARK
-	// TREE EDIT (2026-12-21): "Your Block Chance is doubled. Each block removes half as much of the hit as it otherwise
-	// would" is two stat rows, a More of 100 on block chance and a More of -50 on what a block removes, which
+	// CONTROLS: the same capstones' third options grant and copy none. SHIELD OATH COPIES NONE SINCE THE OWNER'S
+	// BULWARK TREE EDIT (2026-12-21): "Your Block Chance is doubled. Each block removes half as much of the hit as it
+	// otherwise would" is two stat rows, a More of 100 on block chance and a More of -50 on what a block removes, which
 	// `ModifiersFor` makes into modifiers. It was 2% of maximum health on a block until then.
 	const UDataTable* Nodes = UCataclysmPassiveTree::LoadNodeTable();
 	const UDataTable* Effects = UCataclysmPassiveTree::LoadEffectTable();
