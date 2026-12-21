@@ -200,7 +200,7 @@ struct CATACLYSM_API FCataclysmIncomingHit
 
 	/**
 	 * Whether `bCertainCritical` was asked for by the blow itself (`FCataclysmHitDelivery::bCertainCritical`, an echo of
-	 * a critical hit, 2026-12-10) rather than by a held Chain Execution charge. Such a hit does not spend the charge.
+	 * a critical hit, 2026-12-10) rather than by a held next-hit charge. Such a hit does not spend the charge.
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Damage")
 	bool bCertainByItsDelivery = false;
@@ -223,7 +223,7 @@ struct CATACLYSM_API FCataclysmIncomingHit
 	bool bAbleToCriticallyStrike = false;
 
 	/**
-	 * Whether the attacker held a "next hit is a critical strike" charge (Chain Execution, Slip, Brim, Twice Answered)
+	 * Whether the attacker held a "next hit is a critical strike" charge (Slip, Brim, Twice Answered)
 	 * when this blow was priced, whatever the blow. Ruled 2026-12-18: a held charge raises the chance of a blow able to
 	 * crit to the attacker's critical strike ceiling, so under no cap it is certain as before, under a cap of C it is a
 	 * C% roll, and under a cap of 0 it is never critical; and the first such blow to land spends it, critical or not.

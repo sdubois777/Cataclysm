@@ -1941,9 +1941,9 @@ enum class ECataclysmStatCondition : uint8
 		UMETA(DisplayName = "Wearing Enemy Modifier"),
 
 	/**
-	 * The character holds a charge that makes its next landed hit a critical strike (Chain Execution's, Slip's or
-	 * Brim's): the Shadow's Brim, "your next hit is a critical strike and deals +5% increased damage per point". The
-	 * Death trees' slice C6a (2026-11-25). Read from the charge
+	 * The character holds a charge that makes its next landed hit a critical strike (Slip's or Brim's, and Chain
+	 * Execution's until the Shadow tree's slice S4, 2026-12-20): the Shadow's Brim, "your next hit is a critical strike
+	 * and deals +5% increased damage per point". The Death trees' slice C6a (2026-11-25). Read from the charge
 	 * (`UCataclysmAbilitySystemComponent::HoldsNextHitCritical`), which the hit it makes critical uses up.
 	 *
 	 * IT TAKES NO VALUE: it names a state rather than comparing a number.
@@ -6363,9 +6363,11 @@ struct CATACLYSM_API FCataclysmPoolAction
 
 	/**
 	 * Set, this action makes the wearer's next hit that lands within `Percent` seconds a critical strike: the Shadow's
-	 * Chain Execution, "A kill makes your next hit within 2 seconds a critical strike". The Death trees' slice C4d1
-	 * (2026-11-25), as ruled. On `kill` and no other event. A second grant inside the window refreshes it; it is never
-	 * two. See `UCataclysmAbilitySystemComponent::HoldsNextHitCritical`.
+	 * Slip on `dodge` and Brim on `resource_full`. The Death trees' slice C4d1 (2026-11-25), as ruled, made it for
+	 * Chain Execution, "A kill makes your next hit within 2 seconds a critical strike", on `kill`; slice C6a added the
+	 * other two events; the Shadow tree's slice S4, 2026-12-20 made Chain Execution an own stack, so no shipped row
+	 * uses `kill` now. A second grant inside the window refreshes it; it is never two. See
+	 * `UCataclysmAbilitySystemComponent::HoldsNextHitCritical`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bNextHitCritical = false;

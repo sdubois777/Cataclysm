@@ -1184,6 +1184,36 @@ NODES = tuple(
     if node.option == 0 and node.key in _THRESHOLDS_AND_KILLS else node
     for node in NODES)
 
+#: THE SHADOW TREE'S CAPSTONES MADE OF DATA, slice S4 (2026-12-20): two capstone options take the owner's capstone file
+#: of 2026-12-20 (`.claude/windows/shadow_owner_cuts_2026-12-20.json`), as the coordinating session ruled (J1 (a), J2 (a),
+#: J3 (a), J4) and worded with the tree's own stat names. Each holds its row on development `f4dd97c15` as `before`, so a
+#: workbook holding it is rewritten in place and anything else is refused.
+#:
+#: - The First Cut's option 3, QUICKENING: "+100% increased damage over time frequency." (owner: "+100% increased dot
+#:   tick rate"). `dot_frequency` increased 100, unscoped, so it reaches every damage over time the character applies
+#:   (J3 (a)). Frequency shortens the gap between ticks and leaves each tick and the duration alone, so it DOUBLES each
+#:   one's total (J2 (a)); Arterial's row is the same stat, scoped to Bleed.
+#: - The Third Cut's option 2, CHAIN EXECUTION: "Each kill gives you +10% increased Critical Strike Multiplier for 4
+#:   seconds." (owner: "Each kill adds 10% crit multiplier for 4 seconds."). An own stack on `kill`, 4 seconds, NO CAP,
+#:   so each stack lapses alone (J1 (a), as Perfect Hunter's). "increased", as the Shadow's other critical strike
+#:   multiplier rows are (J4). It was the `next_hit_critical` charge on `kill`; two other Shadow nodes still use that
+#:   charge, on `resource_full` and on `dodge`.
+SHADOW_CAPSTONE_DATA: tuple[Node, ...] = (
+    Node(SH + "capstone_25", "Quickening", (R("dot_frequency", "increased", 100),), option=3,
+         before=((R("movement_speed", "increased", 3, scale=HELD, step=10),),)),
+    Node(SH + "capstone_100", "Chain Execution",
+         (R("crit_multiplier", "increased", 10, scale=OWN, step=1, event="kill", stack_seconds=4),), option=2,
+         before=((A("next_hit_critical", 2, event="kill"),),)),
+)
+
+#: FOLDED BY NODE AND OPTION, as the Second Vow's are.
+_CAPSTONE_DATA = {(node.key, node.option): node for node in SHADOW_CAPSTONE_DATA}
+NODES = tuple(
+    Node(node.key, _CAPSTONE_DATA[(node.key, node.option)].label, _CAPSTONE_DATA[(node.key, node.option)].rows,
+         node.option, before=_CAPSTONE_DATA[(node.key, node.option)].before + node.before)
+    if (node.key, node.option) in _CAPSTONE_DATA else node
+    for node in NODES)
+
 #: The three Death class stat lines: (class, stat, level 1 base, gain per level).
 #: Everything a class does not name falls back to the `Default` line. See the
 #: 2026-11-24 entry in `docs/DECISIONS.md` for the reasoning and the sources.

@@ -3018,9 +3018,11 @@ FCataclysmDamageOverTimeNumbers UCataclysmSkillEffects::DamageOverTimeNumbers(
 	// whose third line asks would have left the next reader to work out whether
 	// the difference was deliberate. `dot_duration` has a row of its own since
 	// issue #1833, "Poison you apply lasts 30%-60% longer".
-	// No row exercises `dot_frequency`, so the unchanged-behaviour control in
-	// CataclysmPlayerClassStatsTests.cpp is still what stands behind it, and it
-	// lists all three.
+	// `dot_frequency` had no row then. Two passive rows have it now: Arterial
+	// (`Shadow_basic_a_b1`), and Quickening (`Shadow_capstone_25` option 3)
+	// since the Shadow tree's slice S4 (2026-12-20), tested by
+	// `Cataclysm.DeathTrees.QuickeningHalvesTheGap...`. The unchanged-behaviour
+	// control in CataclysmPlayerClassStatsTests.cpp still lists all three.
 	const float FrequencyScale = AsMultiplierForSkill(
 		Source, UCataclysmCombatAttributeSet::GetDotFrequencyAttribute(),
 		FName(TEXT("dot_frequency")), Tags);

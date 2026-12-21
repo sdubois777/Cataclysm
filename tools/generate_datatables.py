@@ -19541,13 +19541,16 @@ BLEED_LEFT_TO_STRONGEST_ACTION = "pass_bleed_left_to_strongest"
 BLEED_LEFT_TO_STRONGEST_EVENTS = ("afflicted_death",)
 
 #: The wearer's next hit that lands within the value's seconds is a critical
-#: strike: the Shadow's Chain Execution, the Death trees' slice C4d1
-#: (2026-11-25). `UCataclysmAbilitySystemComponent::CriticalNextHitAction`
-#: holds the same name. ON `kill` AND NO OTHER EVENT.
+#: strike: the Death trees' slice C4d1 (2026-11-25) made it for the Shadow's
+#: Chain Execution, on `kill`; the Shadow tree's slice S4 (2026-12-20) made
+#: Chain Execution an own stack, and Slip and Brim use it now.
+#: `UCataclysmAbilitySystemComponent::CriticalNextHitAction` holds the same name.
 NEXT_HIT_CRITICAL_ACTION = "next_hit_critical"
-#: ON A KILL, AN EVASION OR A FULL BAR: Chain Execution's `kill`, and since the
-#: Death trees' slice C6a (2026-11-25) Slip's `dodge` ("After you evade a hit")
-#: and Brim's `resource_full` ("Each time your Fervour reaches its maximum").
+#: ON A KILL, AN EVASION OR A FULL BAR: `kill` was Chain Execution's until the
+#: Shadow tree's slice S4 (2026-12-20) and no shipped row uses it now, though
+#: it stays allowed; since the Death trees' slice C6a (2026-11-25) Slip's
+#: `dodge` ("After you evade a hit") and Brim's `resource_full` ("Each time
+#: your Fervour reaches its maximum").
 NEXT_HIT_CRITICAL_EVENTS = ("kill", "dodge", "resource_full")
 
 #: The most seconds the charge may last. A bound for typing mistakes; the
@@ -19694,9 +19697,11 @@ def _check_bleed_left_to_strongest_action(index: int, who: str, action: str,
 def _check_next_hit_critical_action(index: int, who: str, action: str,
                                     event: str, fraction_of: str, kind: str,
                                     raw, headers: dict[str, int]) -> None:
-    """Everything a Chain Execution row must say, and everything it must not.
-    The Death trees' slice C4d1 (2026-11-25). ON `kill` ONLY; the seconds are
-    checked where the value is read. A fraction, a value kind and a scale each
+    """Everything a next-hit critical strike row must say, and everything it
+    must not: Slip's and Brim's, and Chain Execution's until the Shadow tree's
+    slice S4 (2026-12-20). The Death trees' slice C4d1 (2026-11-25). ON
+    `NEXT_HIT_CRITICAL_EVENTS` ONLY; the seconds are checked where the value is
+    read. A fraction, a value kind and a scale each
     mean nothing here, so each is refused rather than dropped.
     """
     if event not in NEXT_HIT_CRITICAL_EVENTS:
