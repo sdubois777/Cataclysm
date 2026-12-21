@@ -17,6 +17,7 @@
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
 #include "Character/CataclysmPassiveTree.h"
+#include "Data/CataclysmDataRows.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmItem.h"
 #include "Tests/CataclysmTestWorld.h"
