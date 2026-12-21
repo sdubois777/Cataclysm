@@ -8,12 +8,20 @@ and tree file copies those tests read have the edit taken out (`without_the_ever
 `without_the_war_trees_rows.docs()` call its `take_out` first), but the generated tables are not taken back, so a test
 reading one holds what the edit left: `replaced` says which of an older script's rows are gone, and `sentence_before`
 gives the sentence a test of the tree file's copy reads.
+
+AND A WORKBOOK WITHOUT THE EDIT. The War vows scripts' own checks (`test_war_vows_v1_scripts.py` and
+`test_war_vows_v2b_scripts.py`) run their scripts on the workbook, and the scripts refuse a capstone option holding rows
+they did not write. Since the edit was written into the real workbook (2026-12-21) they read `workbook()`, a copy with
+only this edit taken out, made once a run.
 """
 
 from __future__ import annotations
 
+import functools
 import pathlib
+import shutil
 import sys
+import tempfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -26,6 +34,20 @@ REPLACED = frozenset((node.key, node.option) for node in edit.NODES)
 
 #: Every node the edit rewrote rows on, whatever the option.
 REPLACED_NODES = frozenset(node.key for node in edit.NODES)
+
+
+
+@functools.lru_cache(maxsize=1)
+def workbook() -> pathlib.Path:
+    """A copy of the real workbook, with every class tree file beside it, this edit taken out. Made once a run."""
+    docs = REPO_ROOT / "docs"
+    folder = pathlib.Path(tempfile.mkdtemp(prefix="without_bulwark_tree_edit_"))
+    shutil.copyfile(docs / "All_Things_Cataclysm.xlsx", folder / "All_Things_Cataclysm.xlsx")
+    for tree in docs.glob("*_Class_Tree_*.json"):
+        shutil.copyfile(tree, folder / tree.name)
+    sentences.take_out(folder / "All_Things_Cataclysm.xlsx", folder)
+    return folder / "All_Things_Cataclysm.xlsx"
+
 
 _COMPARED = ("stat", "kind", "value", "cond", "cond_value", "scale", "step", "min_points", "cap", "action", "event")
 

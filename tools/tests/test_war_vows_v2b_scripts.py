@@ -29,7 +29,11 @@ import reapply_war_vows_v2b_workbook as rows  # noqa: E402
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import without_the_bulwark_tree_edit  # noqa: E402
 
-WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+#: THE REAL WORKBOOK WITH THE OWNER'S BULWARK TREE EDIT (2026-12-21) TAKEN OUT: the edit rewrote rows on capstone
+#: options this script wrote, and the script refuses an option holding rows it did not write
+#: (`without_the_bulwark_tree_edit.workbook` says why).
+def _workbook() -> pathlib.Path:
+    return without_the_bulwark_tree_edit.workbook()
 #: Every row the script lists, Ragnarok's two earlier ones included.
 ROW_COUNT = 7
 #: The rows this slice added.
@@ -83,7 +87,7 @@ def test_blood_oath_and_spiteful_guard():
 
 
 def test_the_workbook_holds_the_rows():
-    report = rows.apply(WORKBOOK, check_only=True)
+    report = rows.apply(_workbook(), check_only=True)
     assert report[-1] == "every row is already written; nothing written", report
 
 
@@ -114,7 +118,7 @@ def test_the_generated_csv_holds_the_rows():
 def _workbook_without(tmp_path, keep_the_earlier_rows: bool) -> pathlib.Path:
     """A copy of the workbook with this script's rows taken out: all seven, or only the five it added."""
     copy = tmp_path / "workbook.xlsx"
-    shutil.copy(WORKBOOK, copy)
+    shutil.copy(_workbook(), copy)
     book = openpyxl.load_workbook(copy)
     sheet = book[rows.base.SHEET]
     header = [cell.value for cell in sheet[1]]
