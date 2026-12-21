@@ -15,6 +15,8 @@ Decisions made outside the Google Drive documents, newest first.
   lost 14 of 81 of tier 4's opening first floors, 22 of 82 at tier 5, 19 of 73 at tier 6, 42 of 85 at tier 7 and 47
   of 80 at tier 8, the median lowest health on a won floor falling from 57% to 18%. The 5% and 10% rise compounds to
   about twice the danger by tier 8 against a character that grows only by the carried ratio. No test pins these.
+  **The project owner, asked the same day whether to keep that rise or drop it: "You can leave it for now".** The rise
+  stays as built, and is to be revisited after the owner plays tier 3 or 4.
 - **The design's tier 8 table is a result now, not a target, and it moved a long way.** The reference character takes
   about 13 times as many hits to die from a Common or an Elite (770 from an Imp where it was 60), about 25 times from
   a Legendary or a Herald, and 1450 from the arena Gatekeeper where it was 2. The Elite Brute's slam (0.7% of its pool) and stomp (1.8%) no longer stun it at tier 8.
