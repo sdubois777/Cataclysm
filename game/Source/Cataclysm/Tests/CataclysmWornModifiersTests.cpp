@@ -31,7 +31,7 @@
 /**
  * Wearer of the Dead (the Death trees' slice C4d3, 2026-11-25): killing an Elite or stronger creature lends its modifiers
  * for 20 seconds, for the five built ones that are a plain number on a player stat, as ruled. Three tests record by hand;
- * one goes through a real player's kill handler, on the scene `Cataclysm.Swarm.` builds; one reads the real rows.
+ * one goes through a real player's kill handler, on a real player and its player state; one reads the real rows.
  */
 
 namespace CataclysmWornModifiersTest
@@ -238,7 +238,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmWornModifiersHandlerTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, on the scene `Cataclysm.Swarm.` builds: a real player holding Overpowered's worn row kills an Elite
+ * The whole path, on a real player and its player state: a real player holding Overpowered's worn row kills an Elite
  * carrying Overpowered with a blow, and its crit chance of 5 reads 105. THE CONTROL: the same kill of a Common creature
  * carrying Overpowered leaves it at 5.
  */
