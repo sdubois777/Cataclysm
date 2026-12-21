@@ -5474,6 +5474,16 @@ enum class ECataclysmPoolActionBase : uint8
 	ForEachTenOfEventAmount UMETA(DisplayName = "For each ten of the event's amount"),
 
 	/**
+	 * THE MAXIMUM, ONCE FOR EACH FERVOUR HELD, AND EVERY FERVOUR HELD IS SPENT: Last Resort, "spend all your Fervour
+	 * and heal 0.25% of your Maximum HP for each Fervour spent, up to 30% of your Maximum HP" (the owner's Bulwark tree
+	 * edit, 2026-12-21). READ WHERE THE ACTION IS APPLIED, by `ApplyPoolAction`, which empties the pool through
+	 * `FCataclysmWarFervour::TakeFromPool` (a spend, as Undying's is) and holds the amount to
+	 * `FCataclysmWarFervour::FervourSpentHealCapStat`'s share of the maximum. Health only; the generator refuses
+	 * another pool.
+	 */
+	ForEachFervourHeldSpent UMETA(DisplayName = "For each Fervour held, all of it spent"),
+
+	/**
 	 * THE VALUE ITSELF, A FLAT AMOUNT, ON THE CLASS RESOURCE AND ON HEALTH: Opening Found's "generates 1 Fervour per
 	 * point", Reaper's Due's "gives 5 Fervour" and Tear Loose's "1 Fervour". The Death trees' slice C6b3 (2026-11-25),
 	 * as ruled by the coordinating session: an action row rather than War's per-event Fervour stats, paid as every
@@ -6350,14 +6360,16 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bStrikeTargetOfMaximumHealth = false;
 
 	/**
-	 * What a next-attack bonus is sized by: nought for none, 1 the wearer's maximum health, 2 its armour. The War trees'
-	 * engine slice E2 (2026-11-27): Mountain's Wrath's "your next attack deals bonus damage equal to 5% of your Maximum HP"
-	 * and Shield Slam's "equal to 5% of your Armor". `Percent` of the stat is stored for the next attack
-	 * (`UCataclysmAbilitySystemComponent::NextAttackBonusStore`), the larger of it and what was stored.
+	 * What a next-attack bonus is sized by: nought for none, 2 the wearer's armour. The War trees' engine slice E2
+	 * (2026-11-27): Shield Slam's "equal to 5% of your Armor". `Percent` of the stat is stored for the next attack
+	 * (`UCataclysmAbilitySystemComponent::NextAttackBonusStore`), the larger of it and what was stored. 1, the wearer's
+	 * maximum health, was Mountain's Wrath's until the owner's Bulwark tree edit of 2026-12-21 removed it; the other
+	 * numbers kept their meaning.
 	 */
 	int32 NextAttackBonusOf = 0;
 	// AND 3, THE BLOCKED DAMAGE THE `block` EVENT CARRIES, ADDED TO WHAT IS HELD rather than the larger kept: Unbreakable
-	// Will's "+2% of blocked damage is added to your next attack per point" (2026-11-27).
+	// Will's "+2% of blocked damage is added to your next attack per point" (2026-11-27). AND THE RETALIATION DEALT THE
+	// `retaliation_dealt` EVENT CARRIES, the same way: Blood Oath, the owner's Bulwark tree edit of 2026-12-21.
 
 	/**
 	 * Set, this action EXECUTES THE ENEMY A HIT OF ITS WEARER'S LEAVES BELOW A SHARE OF ITS HEALTH. `Percent` is the

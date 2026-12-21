@@ -648,6 +648,27 @@ INVENTORY = {
      'FName(OutOfCombatDecayPerSecondStat), FGameplayTagContainer(), 0.0f'):
         'the War decay, asked on a timer with no blow, target or skill in '
         'hand',
+    # THE OWNER'S BULWARK TREE EDIT, 2026-12-21.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(HitShareTakenFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Unbroken's share of a hit taken, asked at the hit with the wearer's "
+        'state only; its row is stated on the Fervour held, not on the blow',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmWarFervour.cpp',
+     'FName(LethalHitPaidFromFervourStat), FGameplayTagContainer(), 0.0f'):
+        "Bloodied but Unbroken's flag, asked at a killing hit; an "
+        'unconditioned flag, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f'):
+        "Last Resort's cap, asked when its heal is paid; an unconditioned "
+        'share, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked when a hit is recorded, only to keep no "
+        'record for a character without it',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked at each regeneration step as `RateOf` asks, "
+        'with no blow, target or skill in hand',
     # THE BERSERKER'S STATES, 2026-11-25.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp',
      'FName(WrathOnFullFervourStat), NoTags, 0.0f'):
@@ -1109,10 +1130,6 @@ INVENTORY = {
      'FName(UCataclysmRetaliation::BlockedDamageAddedStat), FGameplayTagContainer(), 0.0f'):
         "Spiteful Guard's flag (the War vow options' second slice, V2b, 2026-11-25), asked when a block is noted; "
         "whether it holds, not a modifier of a blow, so no blow and no target are handed over",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmRetaliation::PenetrationStat), FGameplayTagContainer(), 0.0f'):
-        "Blood Oath's retaliation-only penetration (V2b, 2026-11-25), asked of the attacker of a blow stamped as "
-        "retaliation; retaliation is not a skill and carries no tags, and the stat is stated under no condition",
     # ETERNAL HUNGER'S CAP AND DECAY ARE NO LONGER ASKED HERE: since the War trees' engine slice E3 (2026-11-27,
     # R14) each takes the largest of its rows (`LargestOfItsRows`), so Open Wounds' 30% beside Eternal Hunger's 100%
     # is 100%, not 130%.

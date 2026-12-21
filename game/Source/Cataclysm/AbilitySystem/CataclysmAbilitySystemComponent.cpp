@@ -4175,6 +4175,8 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND NOTHING WASTED'S STORE, which waits, like a charge, until a melee
 	// blow spends it or the character dies. Issue #1515.
 	StoredMitigatedDamage = 0.0f;
+	// AND FLESH OATH'S RECORD OF HITS, which a death ends as it ends the fight. 2026-12-21.
+	MitigatedFromHits.Reset();
 
 	// AND THE TWO STORES OF ABSORBED DAMAGE, which wait the same way for the
 	// next attack. Ruled 2026-10-07.
@@ -7801,8 +7803,6 @@ float UCataclysmAbilitySystemComponent::DamageTakenRecently() const
 }
 const TCHAR* UCataclysmAbilitySystemComponent::StrikeTargetOfMaximumHealthAction =
 	TEXT("strike_target_of_max_health");
-const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfMaximumHealthAction =
-	TEXT("next_attack_bonus_of_max_health");
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfArmourAction =
 	TEXT("next_attack_bonus_of_armor");
 const TCHAR* UCataclysmAbilitySystemComponent::CooldownReduceAllPercentAction =
@@ -8010,6 +8010,8 @@ bool UCataclysmAbilitySystemComponent::IsEmpowermentFree(const AActor* Gadget)
 }
 const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfBlockedDamageAction =
 	TEXT("next_attack_bonus_of_blocked_damage");
+const TCHAR* UCataclysmAbilitySystemComponent::NextAttackBonusOfRetaliationDealtAction =
+	TEXT("next_attack_bonus_of_retaliation_dealt");
 const TCHAR* UCataclysmAbilitySystemComponent::BloodForBloodReflectPercentStat = TEXT("blood_for_blood_reflect_percent");
 
 void UCataclysmAbilitySystemComponent::ReflectBloodForBlood(float Taken, AActor* Attacker)
@@ -8197,7 +8199,12 @@ bool UCataclysmAbilitySystemComponent::SavesLethalBlowByCrossing(
 			&& Action.PlacedKey.IsNone() && Action.NthKind == ECataclysmEveryNth::None
 			&& Action.CooldownReset == ECataclysmCooldownReset::None
 			&& Action.CooldownReduce == ECataclysmCooldownReset::None;
-		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f
+		// A HEAL SIZED BY FERVOUR SPENT RESTORES NOTHING WITHOUT FERVOUR, so it saves nothing then, for the reason
+		// above: Last Resort, the owner's Bulwark tree edit (2026-12-21).
+		const bool bHasSomethingToSpend = Action.Base != ECataclysmPoolActionBase::ForEachFervourHeldSpent
+			|| (GetSet<UCataclysmClassResourceAttributeSet>()
+				&& GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute()) > 0.0f);
+		if (Action.Event == HealthFallsBelowEvent && bHeals && Action.EventValue > 0.0f && bHasSomethingToSpend
 			&& HealthPercentBefore >= Action.EventValue && TriggerReady(Action)
 			&& PoolActionAllowed(Action, nullptr))
 		{
@@ -9021,14 +9028,14 @@ void UCataclysmAbilitySystemComponent::StepTimedGrants()
 				// slice E3, 2026-11-27).
 				ActOnNearby(Action, 0.0f);
 			}
-			// AND A NEXT-ATTACK BONUS ON ONE: Mountain's Wrath's "Once every 10 seconds, your next attack deals bonus
-			// damage equal to 5% of your Maximum HP" (the same slice). The larger of it and what is held.
-			else if (Action.NextAttackBonusOf > 0)
+			// AND A NEXT-ATTACK BONUS OF ARMOUR ON ONE (the same slice), the larger of it and what is held. Mountain's
+			// Wrath's share of maximum health was the row that used this until the owner's Bulwark tree edit of
+			// 2026-12-21, which removed that bonus; no row uses it now, and it is the event path's rule on a clock.
+			else if (Action.NextAttackBonusOf == 2)
 			{
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			// AND A ROW WITH A CHANCE PAYS ON ITS ROLL (the Death trees' slice C6b3).
@@ -9168,6 +9175,40 @@ float UCataclysmAbilitySystemComponent::SpendStoredMitigatedDamage(float HitDama
 	const float Added = FMath::Min(StoredMitigatedDamage, HitDamage * CapPercent / 100.0f);
 	StoredMitigatedDamage = 0.0f;
 	return Added;
+}
+
+void UCataclysmAbilitySystemComponent::NoteMitigatedFromHit(float Removed)
+{
+	const UWorld* World = GetWorld();
+	if (Removed <= 0.0f || !World
+		|| StatForSkill(FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(),
+						0.0f) <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const double Window = UCataclysmRegeneration::MitigatedFromHitsWindowSeconds;
+	MitigatedFromHits.RemoveAll([Now, Window](const TPair<double, float>& Each) { return Now - Each.Key > Window; });
+	MitigatedFromHits.Emplace(Now, Removed);
+}
+
+float UCataclysmAbilitySystemComponent::MitigatedFromHitsInWindow() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	const double Now = World->GetTimeSeconds();
+	float Sum = 0.0f;
+	for (const TPair<double, float>& Each : MitigatedFromHits)
+	{
+		if (Now - Each.Key <= UCataclysmRegeneration::MitigatedFromHitsWindowSeconds)
+		{
+			Sum += Each.Value;
+		}
+	}
+	return Sum;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::ShieldAbsorbedAddedCapStat =
@@ -9761,8 +9802,9 @@ float UCataclysmAbilitySystemComponent::SpendStoredAbsorbedDamage(float HitDamag
 		Added += TitanfallStore;
 		TitanfallStore = 0.0f;
 	}
-	// AND A NEXT-ATTACK BONUS SIZED BY MAXIMUM HEALTH OR ARMOUR, WHOLE AND WITH NO CAP, as Titanfall's is: Mountain's
-	// Wrath and Shield Slam (the War trees' engine slice E2, 2026-11-27).
+	// AND THE NEXT-ATTACK BONUS, WHOLE AND WITH NO CAP, as Titanfall's is: Shield Slam's share of armour (the War
+	// trees' engine slice E2, 2026-11-27), Unbreakable Will's blocked damage, and Blood Oath's retaliation dealt
+	// (2026-12-21). Mountain's Wrath's share of maximum health was here until that edit removed it.
 	if (NextAttackBonusStore > 0.0f)
 	{
 		Added += NextAttackBonusStore;
@@ -11435,23 +11477,24 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// A NEXT-ATTACK BONUS OF A SHARE OF MAXIMUM HEALTH OR ARMOUR, the larger of it and what is held. The same slice.
+		// A NEXT-ATTACK BONUS OF A SHARE OF ARMOUR, the larger of it and what is held. The same slice. (A share of
+		// maximum health was the other until the owner's Bulwark tree edit of 2026-12-21 removed Mountain's Wrath's.)
 		if (Action.NextAttackBonusOf > 0)
 		{
 			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				NoteTriggerFired(Action);
-				// THE BLOCKED DAMAGE IS ADDED TO WHAT IS HELD: Unbreakable Will (2026-11-27).
+				// THE EVENT'S AMOUNT IS ADDED TO WHAT IS HELD: the blocked damage, Unbreakable Will (2026-11-27), and
+				// the retaliation dealt, Blood Oath (the owner's Bulwark tree edit, 2026-12-21).
 				if (Action.NextAttackBonusOf == 3)
 				{
 					NextAttackBonusStore += FMath::Max(0.0f, EventAmount) * Action.Percent / 100.0f;
 					continue;
 				}
 				const UCataclysmCombatAttributeSet* Combat = GetSet<UCataclysmCombatAttributeSet>();
-				const float Of = Action.NextAttackBonusOf == 1
-					? MaximumHealthNow()
-					: StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
+				const float Of =
+					StatForSkill(FName(TEXT("armor")), FGameplayTagContainer(), Combat ? Combat->GetArmor() : 0.0f);
 				NextAttackBonusStore = FMath::Max(NextAttackBonusStore, Of * Action.Percent / 100.0f);
 			}
 			continue;
@@ -13751,6 +13794,15 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	case ECataclysmPoolActionBase::EventAmount:
 		Base = EventAmount;
 		break;
+	// LAST RESORT: every Fervour held is spent (a spend, through `FCataclysmWarFervour::SpendAllHeld`, as Undying's
+	// is) and the maximum is paid once for each. Health only. The owner's Bulwark tree edit, 2026-12-21.
+	case ECataclysmPoolActionBase::ForEachFervourHeldSpent:
+		if (Action.Pool != HealthPoolName || !GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			return;
+		}
+		Base = GetNumericAttribute(Maximum) * FCataclysmWarFervour::SpendAllHeld(this);
+		break;
 	case ECataclysmPoolActionBase::Maximum:
 	default:
 		Base = GetNumericAttribute(Maximum);
@@ -13758,6 +13810,16 @@ void UCataclysmAbilitySystemComponent::ApplyPoolAction(
 	}
 	(void)EventTags;
 	float Amount = Base * Action.Percent / 100.0f;
+	// "UP TO 30% OF YOUR MAXIMUM HP": the cap is a stat row, asked with no tags.
+	if (Action.Base == ECataclysmPoolActionBase::ForEachFervourHeldSpent)
+	{
+		const float CapPercent =
+			StatForSkill(FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f);
+		if (CapPercent > 0.0f)
+		{
+			Amount = FMath::Min(Amount, GetNumericAttribute(Maximum) * CapPercent / 100.0f);
+		}
+	}
 
 	// A FLAT AMOUNT, THE CLASS RESOURCE AND HEALTH ONLY: the value itself (the Death trees' slice C6b3, 2026-11-25),
 	// and health since the Shadow tree's slice S3 (2026-12-20) for Slow Exhale, "Evading a hit restores 5 health per

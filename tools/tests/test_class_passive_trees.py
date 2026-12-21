@@ -307,11 +307,16 @@ MAGNITUDE_WORDING = re.compile(r"\d+\s*%\s+(?:more|less)\b", re.IGNORECASE)
 # count falls.
 # 104 SINCE THE OWNER'S RITUALIST TREE EDIT (2026-12-20): Room for One More lost ", which is 30 more for your minions
 # to reserve", which held the word and was no magnitude, so only this count falls.
-STRINGS_CONTAINING_THE_WORD = 104
+# 105 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "Your HP regeneration is doubled" became "For
+# every 10 seconds in continuous combat, you have 10% more Maximum HP, up to 50% more", a magnitude, so this count and
+# NODES_RELYING_ON_THE_WIDENED_RULE rise by one.
+STRINGS_CONTAINING_THE_WORD = 105
 # 52 SINCE 2026-11-27: Flurry's and Spiteful's ruled sentences, as STRINGS_CONTAINING_THE_WORD says. 51 SINCE 2026-12-17:
 # Imperial Command's "40% less", as the line above says. 52 SINCE 2026-12-19: Claimed's "+1% more damage", likewise.
 # 53 SINCE 2026-12-20: Generous Count's "10% less Fervour", as STRINGS_CONTAINING_THE_WORD says.
-STRINGS_USING_IT_AS_A_MAGNITUDE = 53
+# 54 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): Titan's Blood's "10% more Maximum HP", as
+# STRINGS_CONTAINING_THE_WORD says.
+STRINGS_USING_IT_AS_A_MAGNITUDE = 54
 
 #: A node that uses BOTH magnitude words for one number, as in "increased by 50%
 #: more". Issue #582.
@@ -394,7 +399,10 @@ BOTH_MAGNITUDE_WORDS = re.compile(
 # 24 SINCE 2026-12-20: the Soul Collector's Generous Count, "You require 10% less Fervour per point to reach each of
 # your Fervour related thresholds", by the owner's edit of the tree (slice 4). Its "less" multiplies each threshold's
 # figure, by 1 less the share (`FervourThresholdsReachedFor`).
-NODES_RELYING_ON_THE_WIDENED_RULE = 24
+# 25 SINCE THE OWNER'S BULWARK TREE EDIT (2026-12-21): the Bulwark's Second Oath, for its option Titan's Blood, "you
+# have 10% more Maximum HP, up to 50% more" for every 10 seconds in combat. A separate multiplier: the approved sentence
+# says "more", and its row is a More of 10 on maximum health a step.
+NODES_RELYING_ON_THE_WIDENED_RULE = 25
 
 
 def tree_path(tree_name: str) -> pathlib.Path:
