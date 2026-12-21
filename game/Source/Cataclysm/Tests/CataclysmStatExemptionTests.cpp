@@ -18310,6 +18310,49 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `minion_death_takes_nearest_enemy`, read by `UCataclysmCommand::TakeTheNearestOnAFollowersDeath`. Dominion, the
+	 * owner's Ritualist tree edit of 2026-12-20. A commander on the players' side with a pool of 150 and a Common enemy
+	 * 3 m from where a follower died, reserving 10: nothing taken with nothing granted; granted 1, the enemy is taken.
+	 * Who is taken, and the reserve, the reach, the room and the chains are `Cataclysm.Dominion.`'s.
+	 */
+	void ProbeMinionDeathTakesNearestEnemy(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FActorSpawnParameters Spawn;
+		Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Commander = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), FVector(2300.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Spawn);
+		UAbilitySystemComponent* Pool = Commander ? Commander->GetAbilitySystemComponent() : nullptr;
+		if (!Test.TestTrue(TEXT("set-up: a commander and an enemy"), Pool && Enemy))
+		{
+			return;
+		}
+		Commander->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Players));
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(1000.0f);
+		if (!Pool->GetSet<UCataclysmClassResourceAttributeSet>())
+		{
+			Pool->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Commander));
+		}
+		Pool->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		const FVector Where(2000.0f, 0.0f, 0.0f);
+
+		Test.TestNull(TEXT("nothing granted: a follower's death takes nobody"),
+					  UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, 10.0f));
+		GrantFlats(Commander, {{FName(UCataclysmCommand::MinionDeathTakesNearestEnemyStat), 1.0f}});
+		Test.TestTrue(TEXT("minion_death_takes_nearest_enemy is read: 1 granted takes the enemy 3 m away"),
+					  UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, 10.0f) == Enemy);
+	}
+
+	/**
 	 * The three stats an aura's mana reserve is lowered by, each read by `UCataclysmCommand::ManaReserveFor`: ruled
 	 * 2026-11-27 under the owner's choice "Reserve, don't drain". ONE FIGHTER. THE CONTROL IS THE SAME FIGHTER BEFORE
 	 * THE STAT IS GRANTED: a stated 50 is reserved whole. Granted, `mana_reserve_reduction` flat 10 makes it 40,
@@ -22772,6 +22815,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_trigger_radius"), [](FAutomationTestBase& Test) { ProbeTrapIncrease(Test, /*bArming=*/false); }},
 			{TEXT("minion_reserve_percent_less"), &ProbeReservePercentLess},
 			{TEXT("minion_reserve_added"), &ProbeReserveAdded},
+			{TEXT("minion_death_takes_nearest_enemy"), &ProbeMinionDeathTakesNearestEnemy},
 			{TEXT("mana_reserve_reduction"), [](FAutomationTestBase& Test)
 			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 40.0f); }},
 			{TEXT("mana_reserve_percent_less"), [](FAutomationTestBase& Test)

@@ -554,23 +554,12 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		 TEXT("a base of 100 from EngineSuppliedBases, to be raised by the "
 			  "Ravager's Sapped node once that row is authored")},
 
-		// Issue #1718. Percentage points ADDED to the health threshold a blow
-		// must leave a target under for Subjugate to take it as a thrall.
-		//
-		// NO ENGINE-SUPPLIED BASE, UNLIKE THE TWO ABOVE, and that is the design
-		// rather than an omission. The Subjugate skill's own row states the
-		// threshold as 50 and is the only place it appears; a base here would
-		// state it a second time and win silently, so a re-tune of the row would
-		// do nothing. Zero is the right starting value for a bonus, which also
-		// means a row moving it takes `flat` and never `increased`.
-		{TEXT("possession_threshold_bonus"),
-		 TEXT("the Ritualist's Dominion keystone, as a flat modifier, added to "
-			  "the threshold the Subjugate skill row states")},
-
-		// Issue #1718. The same shape once more: a bonus of zero taken off a
-		// figure a skill's own row states, reaching only the subject its node
-		// names. It has no engine-supplied base, for the reason the entry above
-		// gives. Its sibling `minion_cap_bonus`, The Swarm's, went with the count
+		// Issue #1718. A bonus of zero taken off a figure a skill's own row
+		// states, reaching only the subject its node names. NO ENGINE-SUPPLIED
+		// BASE, UNLIKE THE TWO ABOVE: the skill's row is the only place the figure
+		// appears, so a base here would state it a second time and win silently.
+		// (`possession_threshold_bonus`, Dominion's, stood above this until the
+		// owner's Ritualist tree edit of 2026-12-20 removed it.) Its sibling `minion_cap_bonus`, The Swarm's, went with the count
 		// caps in issue #2787's branch B; The Swarm now writes
 		// `minion_reserve_percent_less`, which drives no attribute.
 		{TEXT("minion_reserve_reduction"),

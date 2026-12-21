@@ -573,7 +573,7 @@
       "data": {
         "kind": "keystone",
         "name": "Dominion",
-        "description": "A blow that leaves a target below 65% health can take it, rather than below half.",
+        "description": "When one of your minions dies, it possesses the nearest non boss enemy. The possessed enemy reserves the same amount of fervour as the original minion.",
         "currentPoints": 0,
         "color": "#cbd5e1",
         "maxPoints": 1

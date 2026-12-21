@@ -11155,26 +11155,28 @@ namespace CataclysmFourRowTest
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveDominionOnARealCharacterTest,
-	"Cataclysm.Passives.DominionRaisesARealRitualistsPossessionThreshold",
+	"Cataclysm.Passives.DominionTakesTheNearestEnemyWhenARealRitualistsMinionDies",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_keystone_a_kA` Dominion on a real character. Issue #1718.
+ * `Ritualist_keystone_a_kA` Dominion on a real character, the owner's Ritualist tree edit of 2026-12-20:
  *
- * "A blow that leaves a target below 65% health can take it, rather than below
- * half."
+ * "When one of your minions dies, it possesses the nearest non boss enemy. The possessed enemy reserves the same amount
+ * of fervour as the original minion."
  *
- * THE ROW HOLDS 15 AND NOT 65, AND THAT IS THE WHOLE SHAPE. Subjugate's own row
- * states `HealthThresholdPercent=50` and is the only place that figure is
- * written; this stat is ADDED to it. A stat holding 65 outright would state the
- * skill's number a second time and win, so re-tuning the skill row would
- * silently do nothing.
+ * IT RAISED SUBJUGATE'S HEALTH THRESHOLD until that edit, on `possession_threshold_bonus` flat 15 (issue #1718); the
+ * edit removed the stat and its attribute. THE ROW IS NOW A FLAG of 1 on `minion_death_takes_nearest_enemy`, read by
+ * `UCataclysmCommand::TakeTheNearestOnAFollowersDeath` from the death hook.
+ *
+ * READ FROM THE ROW AND SPENT THROUGH THE PLAYER STATE. An imp of the Ritualist's, reserving 10, dies 3 m from an
+ * enemy: with nothing spent the enemy is still an enemy; with Dominion it is the Ritualist's thrall, reserving 30, the
+ * larger of the imp's 10 and a Common's 30. The rest of the rule -- the boss passed over, the reach, the rarity, the
+ * room, the chains -- is `Cataclysm.Dominion.`'s.
  */
 bool FCataclysmPassiveDominionOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmFourRowTest;
-	using Combat = UCataclysmCombatAttributeSet;
 
 	FScopedPlayerClass AsRitualist(TEXT("Ritualist"));
 	if (!TestTrue(TEXT("the class console variable exists"),
@@ -11197,56 +11199,70 @@ bool FCataclysmPassiveDominionOnARealCharacterTest::RunTest(const FString&)
 	}
 
 	const FName Node(TEXT("Ritualist_keystone_a_kA"));
-
-	// WHAT THE ROW IS AUTHORED AS, CHECKED BEFORE ANYTHING IS SPENT. The stat
-	// starts at zero, so an `increased` row would multiply nothing and grant
-	// nothing, and the assertion below would read the same zero it started from
-	// without saying why.
 	const TArray<const FCataclysmPassiveEffectRow*> Effects =
 		UCataclysmPassiveTree::EffectsFor(Player.EffectTable, Node);
 	if (!TestEqual(TEXT("Dominion grants one stat"), Effects.Num(), 1))
 	{
 		return false;
 	}
-	TestEqual(TEXT("and it is the bonus to the possession threshold"),
-			  Effects[0]->Stat, FString(TEXT("possession_threshold_bonus")));
-	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind,
-			  FString(TEXT("flat")));
-	TestEqual(TEXT("of fifteen"), Effects[0]->ValuePerPoint, 15.0f);
-	TestEqual(TEXT("and carrying no condition, which is what lets the "
-				   "possession read the attribute directly"),
-			  Effects[0]->Condition, FString());
+	TestEqual(TEXT("and it is the flag that a follower's death takes the nearest enemy"),
+			  Effects[0]->Stat, FString(UCataclysmCommand::MinionDeathTakesNearestEnemyStat));
+	TestEqual(TEXT("stated as a flat amount"), Effects[0]->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of one"), Effects[0]->ValuePerPoint, 1.0f);
 
-	const FGameplayAttribute Bonus =
-		Combat::GetPossessionThresholdBonusAttribute();
+	// ONE LOSS BESIDE ONE ENEMY: an imp of the player's reserving 10 dies 3 m from a fresh enemy. Answers the enemy.
+	const auto EnemyBesideALoss = [&](float Across) -> ACataclysmEnemyCharacter*
+	{
+		const FVector Where = Player.Character->GetActorLocation() + FVector(Across, 20.0f * 100.0f, 0.0f);
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		ACataclysmEnemyCharacter* Enemy = World->SpawnActor<ACataclysmEnemyCharacter>(
+			ACataclysmEnemyCharacter::StaticClass(), Where + FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator, Params);
+		ACataclysmMinion* Imp =
+			ACataclysmMinion::Spawn(Player.Character, Where, /*Lifetime=*/60.0f, /*bBurns=*/false, TEXT("Imp"));
+		if (!Enemy || !Imp)
+		{
+			AddError(TEXT("Could not place the enemy or the imp."));
+			return nullptr;
+		}
+		Enemy->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Enemy->SetHealth(1000.0f);
+		UCataclysmCommand::HoldReserve(Player.Character, Imp, 10.0f);
+		if (UAbilitySystemComponent* ImpSystem = UCataclysmTargeting::AbilitySystemOf(Imp))
+		{
+			ImpSystem->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 0.0f);
+		}
+		return Enemy;
+	};
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("an unspent Ritualist gets no bonus to the threshold"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 0.0f, 0.001f);
+	// A POOL WITH ROOM FOR THE THRALL, so the room is not what decides: what a fresh Ritualist's pool holds is not this
+	// test's subject.
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+												  150.0f);
+	ACataclysmEnemyCharacter* Untaken = EnemyBesideALoss(0.0f);
+	if (!Untaken)
+	{
+		return false;
+	}
+	TestTrue(TEXT("with nothing spent the enemy beside the dead imp is still an enemy"),
+			 UCataclysmCommand::CommanderOf(Untaken) == nullptr);
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-
-	TestEqual(TEXT("taking Dominion is worth fifteen points of threshold"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 15.0f, 0.001f);
-
-	// AND FIFTEEN ON TOP OF SUBJUGATE'S OWN FIFTY IS THE SIXTY-FIVE THE NODE
-	// PROMISES. The fifty is written here rather than read from the skill row
-	// because this test has no skill; `test_every_value_appears_in_the_nodes_own_description`
-	// in tools/tests/ is what ties the workbook value to the skill's own figure,
-	// and it fails if either moves.
-	TestEqual(TEXT("which with Subjugate's own 50 is the 65% the node states"),
-			  50.0f + Player.AbilitySystem->GetNumericAttribute(Bonus),
-			  65.0f, 0.001f);
-
-	Player.State->SetPassiveAllocation(FCataclysmPassiveAllocation(),
-									   TArray<FName>());
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	TestEqual(TEXT("and giving the point back takes it away again"),
-			  Player.AbilitySystem->GetNumericAttribute(Bonus), 0.0f, 0.001f);
-
+	Player.AbilitySystem->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(),
+												  150.0f);
+	ACataclysmEnemyCharacter* Taken = EnemyBesideALoss(40.0f * 100.0f);
+	if (!Taken)
+	{
+		return false;
+	}
+	TestTrue(TEXT("WITH DOMINION THE ENEMY BESIDE THE DEAD IMP IS THE RITUALIST'S THRALL"),
+			 UCataclysmCommand::CommanderOf(Taken) == Player.Character);
+	TestEqual(TEXT("reserving 30, the larger of the imp's 10 and a Common's 30"), Taken->ReservedFervour, 30.0f,
+			  0.001f);
 	return true;
 }
 

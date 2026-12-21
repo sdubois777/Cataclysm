@@ -65,6 +65,13 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      '"name": "Hive Mind",\n'
      '        "description": "All of your minions reserve 10 more fervour than they normally would, but each one '
      'replicates your auras."'),
+    # DOMINION KEEPS ITS NAME AND TAKES THE OWNER'S NEW SENTENCE. The 10 m reach and the larger-of reserve were ruled by
+    # the coordinating session the same day and live in the code, not the sentence.
+    ('"name": "Dominion",\n'
+     '        "description": "A blow that leaves a target below 65% health can take it, rather than below half."',
+     '"name": "Dominion",\n'
+     '        "description": "When one of your minions dies, it possesses the nearest non boss enemy. The possessed '
+     'enemy reserves the same amount of fervour as the original minion."'),
 )
 
 #: The `Node Name` each node's rows carried before the edit, for putting the workbook back.

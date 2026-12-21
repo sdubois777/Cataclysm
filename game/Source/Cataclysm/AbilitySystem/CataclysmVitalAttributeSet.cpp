@@ -3898,6 +3898,8 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	// AND THE SUMMON SKILL THAT MADE IT, for the re-summon below, read now for
 	// the same reason. Null for a deployable, a risen imp and a thrall.
 	UCataclysmSummonSkill* MadeBy = AsMinion ? AsMinion->SummonedBy.Get() : nullptr;
+	// AND WHAT IT RESERVED, for Dominion below, read now because a dead follower stops holding its reserve.
+	const float LostReserve = Character->ReservedFervourInAll();
 	// AND WHETHER IT WAS A TYRANT'S MINION, for the summon and the re-summon below. Ruled 2026-10-18.
 	const bool bWasTyrantsMinion = AsMinion && AsMinion->bIsTyrantsMinion;
 	// AND WHETHER IT WAS A WARHOUND, for the re-summon below. Ruled 2026-10-18 (Warlord's Will's six-piece, Q3).
@@ -3942,6 +3944,14 @@ void UCataclysmVitalAttributeSet::NotifyIfHealthReachedZero() const
 	if (Commander && !bWasTyrantsMinion && !bWasWarhound)
 	{
 		UCataclysmSummonSkill::ScheduleResummon(Commander, MadeBy);
+	}
+
+	// AND DOMINION TAKES THE NEAREST ENEMY WHERE IT DIED, for every follower's death this hook answers, the re-summon
+	// above still starting too (the owner's Ritualist tree edit of 2026-12-20). See
+	// `UCataclysmCommand::TakeTheNearestOnAFollowersDeath`.
+	if (Commander)
+	{
+		UCataclysmCommand::TakeTheNearestOnAFollowersDeath(Commander, Where, LostReserve);
 	}
 
 	// AND A SOUL WHERE IT DIED, where the commander holds the flag: Reaper's Embrace's six-piece, ruled 2026-10-17 (#8)

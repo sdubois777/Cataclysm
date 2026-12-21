@@ -44,8 +44,7 @@
 // WHAT DOMINION GRANTS. Issue #1718: "A blow that leaves a target below 65%
 // health can take it, rather than below half." The 50 it is added to is on the
 // Subjugate skill's own row and is not restated here.
-const TCHAR* UCataclysmCommand::PossessionThresholdBonusStat =
-	TEXT("possession_threshold_bonus");
+const TCHAR* UCataclysmCommand::MinionDeathTakesNearestEnemyStat = TEXT("minion_death_takes_nearest_enemy");
 
 // WHAT CROWNED GRANTS. Issue #1718: "Each minion reserves 5 less Fervour, never
 // less than 1." What it is subtracted from is on each skill's own row -- 30 on
@@ -1356,6 +1355,60 @@ bool UCataclysmCommand::IsHeldAliveForATake(const AActor* Creature)
 {
 	const ACataclysmCharacterBase* Character = Cast<const ACataclysmCharacterBase>(Creature);
 	return Character && Character->bHeldAliveForATake;
+}
+
+AActor* UCataclysmCommand::TakeTheNearestOnAFollowersDeath(AActor* Commander, const FVector& Where, float LostReserve)
+{
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Commander));
+	UWorld* World = Commander ? Commander->GetWorld() : nullptr;
+	if (!Theirs || !World || UCataclysmSkillEffects::IsDead(Commander)
+		|| Theirs->StatForSkill(FName(MinionDeathTakesNearestEnemyStat), FGameplayTagContainer(), 0.0f) <= 0.0f)
+	{
+		return nullptr;
+	}
+
+	// NEAREST FIRST, AND THE FIRST NOTHING REFUSES: a boss, a creature that cannot be hurt and a dead one are passed
+	// over for the next nearest. "The nearest non boss enemy".
+	TArray<AActor*> Near = UCataclysmTargeting::FindEnemiesInSphere(World, Commander, Where, DominionReachCm);
+	Near.Sort([&Where](const AActor& A, const AActor& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Where) < FVector::DistSquared(B.GetActorLocation(), Where);
+	});
+	for (AActor* Enemy : Near)
+	{
+		if (WhySubjugateRefuses(Commander, Enemy) != ECataclysmSubjugateRefusal::None)
+		{
+			continue;
+		}
+
+		// THE LARGER OF THE TWO, ruled 2026-12-20: what the lost follower held, and a Common thrall's 30 scaled by the
+		// creature's rarity, so a rare creature is never taken for an imp's price. Neither is lowered again: the lost
+		// follower's figure was lowered when it was made, and the 30 is the ruled floor.
+		const float Reserve = FMath::Max(LostReserve, DominionThrallReserve * ThrallReserveScaleFor(Enemy));
+		int32 Released = 0;
+		if (!HasRoomForAnotherThrall(Commander, Reserve))
+		{
+			Released = ReleaseOldestForAThrall(Commander, Reserve);
+		}
+		if (!HasRoomForAnotherThrall(Commander, Reserve))
+		{
+			UE_LOG(LogCataclysm, Log, TEXT("DOMINION REFUSED: no room for '%s' reserving %.0f after releasing %d."),
+				   *GetNameSafe(Enemy), Reserve, Released);
+			return nullptr;
+		}
+		ACataclysmCharacterBase* Taken = Cast<ACataclysmCharacterBase>(Enemy);
+		if (!Taken || !Subjugate(Commander, Enemy))
+		{
+			return nullptr;
+		}
+		HoldReserve(Commander, Taken, Reserve);
+		ClampFervourToSpendable(Commander);
+		UE_LOG(LogCataclysm, Log, TEXT("DOMINION: '%s' took '%s' where a follower died, reserving %.0f, after releasing %d."),
+			   *Commander->GetName(), *Enemy->GetName(), Reserve, Released);
+		return Enemy;
+	}
+	return nullptr;
 }
 
 bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)

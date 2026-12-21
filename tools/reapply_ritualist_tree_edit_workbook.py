@@ -65,6 +65,12 @@ CHANGES: tuple[base.Change, ...] = (
               (R("minion_death_replaced_every_seconds", "flat", 10),),
               (R("minion_reserve_added", "flat", 10), R("minions_replicate_your_auras", "flat", 1)),
               label="Hive Mind"),
+    # DOMINION TAKES THE NEAREST NON-BOSS ENEMY WHEN A MINION DIES (a flag of 1), in place of the 15 points it added to
+    # Subjugate's health threshold. The stat and its attribute are removed from the game.
+    base.node(T + "keystone_a_kA",
+              (R("possession_threshold_bonus", "flat", 15),),
+              (R("minion_death_takes_nearest_enemy", "flat", 1),),
+              label="Dominion"),
 )
 
 

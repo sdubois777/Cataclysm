@@ -450,6 +450,11 @@ INVENTORY = {
         "Issue #2787, branch B. The call it replaced, the skill templates' "
         "PassiveStatFor for The Swarm's minion cap, went with the cap",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(MinionDeathTakesNearestEnemyStat), FGameplayTagContainer(), 0.0f'):
+        "Dominion's flag, asked when a follower has died and no blow is in "
+        'hand; no attribute, so nought is the fallback. The owner\'s '
+        'Ritualist tree edit of 2026-12-20',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(MinionReserveAddedStat), Tags, 0.0f'):
         "Hive Mind's Fervour added to what one follower reserves, after every "
         'reduction, asked with the same tags as the two beside it; no '
@@ -1289,10 +1294,6 @@ INVENTORY = {
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("added_health_cost_of_current")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplates.cpp',
-     'FName(UCataclysmCommand::PossessionThresholdBonusStat), SkillTags, Mine->GetNumericAttribute(Stat)'):
-        "an aura's upkeep and a skill's own numbers, asked with no blow "
-        'in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmStacks.cpp',
      'FName(CarnageFromDamageTakenStat), FGameplayTagContainer(), AbilitySystem->GetNumericAttribute(Flag)'):
         'how long a stack lasts and how many may be held, read off the '

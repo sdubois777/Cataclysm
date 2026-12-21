@@ -1857,6 +1857,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// AND THE FERVOUR ADDED AFTER IT, Hive Mind's "reserve 10 more fervour than they normally would" (the owner's
 		// Ritualist tree edit of 2026-12-20), read by UCataclysmCommand::ReserveFor after every reduction.
 		TEXT("minion_reserve_added"),
+		// Dominion's flag (the same edit): above nought, a follower's death takes the nearest enemy, read by
+		// UCataclysmCommand::TakeTheNearestOnAFollowersDeath from the death hook.
+		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
 		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
@@ -2974,10 +2977,6 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// read through this map like every other modifier.
 			{TEXT("cripple_magnitude"), Combat::GetCrippleMagnitudeAttribute()},
 			{TEXT("weaken_magnitude"), Combat::GetWeakenMagnitudeAttribute()},
-			// AND THE PERCENTAGE POINTS ADDED TO THE HEALTH THRESHOLD A BLOW
-			// MUST LEAVE A TARGET UNDER TO TAKE IT AS A THRALL. Issue #1718.
-			{UCataclysmCommand::PossessionThresholdBonusStat,
-			 Combat::GetPossessionThresholdBonusAttribute()},
 			// AND WHAT ONE MINION RESERVES. Issue #1718. Applied to a figure the
 			// skill's own row states. (How many minions may be active had a stat
 			// here too, until issue #2787 removed the count caps.)

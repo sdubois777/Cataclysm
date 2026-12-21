@@ -508,8 +508,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: nothing.
 #:
 #: THREE ARE `flat` AND ONE IS `increased`, for the reason the entry above
-#: gives. `possession_threshold_bonus`, `minion_reserve_reduction` and
-#: `minion_cap_bonus` all start at zero, so an increase against them would grant
+#: gives. `possession_threshold_bonus` (removed 2026-12-20), `minion_reserve_reduction`
+#: and `minion_cap_bonus` all start at zero, so an increase against them would grant
 #: nothing; `area_of_effect` starts at 100, so a flat row would add four
 #: percentage points instead of four per cent.
 #:
@@ -3759,6 +3759,8 @@ VALUE_IN_WORDS = {
     ("Ritualist_capstone_50", "class_resource"): ("equal to half the maximum energy shield", 0.5),
     # AND HIVE MIND'S "each one replicates your auras", a flag of 1, the same edit.
     ("Ritualist_keystone_a_kB", "minions_replicate_your_auras"): ("each one replicates your auras", 1.0),
+    ("Ritualist_keystone_a_kA", "minion_death_takes_nearest_enemy"):
+        ("it possesses the nearest non boss enemy", 1.0),
     ("Saboteur_basic_gadget_mid_007", "gadget_survives_lethal_once"): ("your gadgets cannot be destroyed", 1.0),
     ("Saboteur_basic_gadget_deep_002", "coordinated_strike_all_gadgets"):
         ("this effect triggers for all active gadgets simultaneously", 1.0),
@@ -4420,8 +4422,12 @@ def in_words(row: dict):
 #:
 #: A THIRD SHAPE, AND NOT AN EXEMPTION. The two above are about a value the
 #: sentence gives in words. This one gives it in digits -- but the digit in the
-#: sentence is the RESULT, not the change. Dominion says "below 65% health" while
-#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook holds 15.
+#: sentence is the RESULT, not the change. Dominion said "below 65% health" while
+#: Subjugate's row says `HealthThresholdPercent=50`, so the workbook held 15.
+#:
+#: NONE SINCE 2026-12-20, when the owner's Ritualist tree edit made Dominion take
+#: the nearest enemy when a minion dies and removed `possession_threshold_bonus`.
+#: The table and its check are kept for the next node worded by its result.
 #:
 #: THERE WERE THREE UNTIL 2026-09-16. Crowned said "reserves 25 Fervour" against
 #: `FervourReserve=30` and The Swarm "5 imps" against `MaxActive=3`. The owner
@@ -4440,10 +4446,7 @@ def in_words(row: dict):
 #:
 #: KEYED BY NODE AND STAT, naming the skill, the parameter in its `ShapeParams`,
 #: and the figure the node's own sentence states.
-VALUE_IS_A_DIFFERENCE = {
-    ("Ritualist_keystone_a_kA", "possession_threshold_bonus"):
-        ("Subjugate", "HealthThresholdPercent", 65.0),
-}
+VALUE_IS_A_DIFFERENCE: dict[tuple[str, str], tuple[str, str, float]] = {}
 
 
 #: THE SAME, WHEN THE FIGURE ADJUSTED IS ANOTHER NODE'S ROW RATHER THAN A SKILL'S. The owner's edit of the Shadow tree
