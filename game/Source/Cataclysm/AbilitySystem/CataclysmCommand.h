@@ -184,6 +184,27 @@ public:
 	static constexpr int32 MostLinksOfCommand = 8;
 
 	/**
+	 * Whose blow this follower's blow counts as: the top of its chain of command when that commander holds the Conduit
+	 * keystone, and null otherwise. The Ritualist node `Ritualist_keystone_spine_003`, stat `minion_hits_count_as_yours`.
+	 *
+	 * ANYTHING THAT FIGHTS FOR YOU, ruled by the coordinating session on 2026-12-20 from the project owner's rulings of
+	 * that day ("any on kill effects you have should be triggered by conduit"; "what the player expects is what we
+	 * should be building"): a summoned minion, a machine, an enemy taken by `Subjugate` (a summon skill's Possess, and a
+	 * floor rule's captured allies, which reserve no Fervour and count all the same), and a thrall's own creatures,
+	 * which is why the TOP of the chain is asked and not `CommanderOf`.
+	 *
+	 * NULL FOR ANYTHING THAT FOLLOWS NOBODY, which is every ordinary creature, and for a follower whose top commander
+	 * does not hold the keystone, which is every enemy's follower: an enemy has no stat line.
+	 *
+	 * `UCataclysmCombatEvents::AttackerOf` is the one reader that turns a blow into its credit; everything that asks
+	 * "was this hit mine" reads that answer. A FLAG, read above zero, as `minion_explodes_on_death` is.
+	 */
+	static AActor* CommanderCountedFor(const AActor* Follower);
+
+	/** Whether `CommanderCountedFor` names anybody: the question `ACataclysmMinion::HitsCountAsTheSummoners` asks. */
+	static bool BlowsCountAsTheCommanders(const AActor* Follower);
+
+	/**
 	 * How fast a commanded creature walks, in centimetres a second: its commander's walking speed now, times
 	 * `CommandedWalkSpeedShareOfCommander`. Nought when it has no commander, when it stays where it is put, or when
 	 * its commander is not a character that walks.

@@ -3045,6 +3045,13 @@ void ACataclysmEnemyCharacter::AttackTarget(AActor* Target)
 	// attack damage set deals nothing and says so once, which ApplyHit handles.
 	//
 	// AND IT CARRIES TAGS NOW, LIKE A PLAYER'S SKILL DOES. Issue #519.
+	//
+	// AND EACH SWING IS AN ATTACK, its blow the attack's first hit: read only when this creature is a thrall whose
+	// commander's Conduit credits it (`first_hit_of_an_attack`, ruled by the coordinating session 2026-12-20).
+	if (AbilitySystemComponent)
+	{
+		AbilitySystemComponent->SetAttacksFirstHitPending(true);
+	}
 	UCataclysmSkillEffects::ApplyHit(
 		this, Target, AttackPercentOfOwnDamage,
 		UCataclysmSkillShapes::TagsFromCell(BasicAttackTags));
