@@ -2,6 +2,59 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-20 — The Ritualist tree as the owner edited it: Hive Mind's minions carry the player's auras, Dominion takes the nearest enemy when a minion dies, For the Horde turns energy shield into Fervour, and Press-Ganged's replacement is gone
+
+**SAID FIRST.** Not yet built or run in Unreal: the build, the editor step, the whole Unreal suite and three guard proofs
+are a later window, and its figures are added here when they are printed. Nobody has played it. The design workbook,
+`docs/All_Things_Cataclysm.xlsx`, is not changed by this branch: `tools/reapply_ritualist_tree_edit_workbook.py` writes
+the four row changes into it after the Soul Collector and Shadow batches, and the CSVs here were generated from a scratch
+copy it was run on.
+
+- **Room for One More** says "+30 maximum Fervour." Wording only.
+- **The Swarm becomes The Maddening Swarm**: "Your minions have a 30% chance to inflict Madness on hit."
+  (`minion_madness_chance` 30, in place of the kill-summons flag.)
+- **Cast from Ward becomes For the Horde**, the Second Pact's third option, in the sentence the coordinating session
+  ruled from the owner's words: "You have no energy shield. Instead you gain maximum Fervour equal to half the maximum
+  Energy Shield you would otherwise have." Read off the shield as it would be without the removal
+  (`energy_shield_before_removal`), so removing it does not also remove the Fervour.
+- **Press-Ganged becomes Hive Mind**, in the owner's sentence: "All of your minions reserve 10 more fervour than they
+  normally would, but each one replicates your auras." The 10 is added after every reduction, as the coordinating
+  session ruled. **What "replicates" means, from the owner's three messages that day, in order:**
+  1. "the auras your minions carry stack on enemies otherwise there's no point"
+  2. "it can't be based on the number of minions with the aura, or else one aura would have the power of 20. Just start
+     by putting all of the player's auras that are on the active skill bar on their minions and see where we land. We
+     don't need to scale the effects like armor reduction and stuff"
+  3. "if I want to give all of my minions conflagration, I expect all of those auras to be doing damage"
+
+  **So each follower's copy is a separate aura source with the aura's own radius around that follower, under exactly
+  today's rules, and there is no exception to them.** Every copy's damage pulse hits, so an enemy inside three rings
+  takes three. A named effect or ailment is strongest-wins, as it already is between sources, so three Shred rings lay
+  one Shred at its normal strength. Blood and Iron's share is the larger, not the sum. The player instigates every
+  copy's blow. Pulls and knockbacks come once, from the player's own ring, and allies are helped once, from the player's
+  ring. Every pulsing aura the player has up counts as on the active skill bar; a timed aura is copied while it is
+  active.
+- **Dominion keeps its name and takes the owner's sentence**: "When one of your minions dies, it possesses the nearest
+  non boss enemy. The possessed enemy reserves the same amount of fervour as the original minion." **As the
+  coordinating session ruled that day:** the nearest enemy within 10 metres of where the follower died that Subjugate
+  would take (never a boss), on any weapon; chains are allowed, since a thrall it took is a follower; the thrall reserves
+  the larger of the lost follower's reserve and 30 times the creature's rarity scale (30, 45, 60, 90), so a rare creature
+  is never taken for an imp's price; with no room the oldest follower is released, as Subjugate releases one. The
+  re-summon still starts too. The old 15 points on Subjugate's health threshold, `possession_threshold_bonus`, and its
+  attribute are removed.
+- **The replacement on a minion's death is removed entirely** (Press-Ganged's flag, `minion_death_replaced_every_seconds`,
+  and the two stats beside it), as the coordinating session ruled.
+
+**Judgements to check.** The 10 more Fervour reaches whatever reserves through the minion reserve, which includes skill
+gadgets and traps, by the 2026-10-06 rule that `Type.Minion` means "your minions". A Hive Mind copy stands around every
+follower: minions, thralls, and any turret or trap that is a character. A Tyrant's Minion or Warhound that dies under
+Dominion also takes the nearest enemy.
+
+**Affects:** `docs/Ritualist_Class_Tree_Final.json`, `game/Data/PassiveEffects.csv` and `PassiveNodes.csv`
+(regenerated), the aura pulse (`UCataclysmAuraSkill::Pulse`), the death hook
+(`UCataclysmVitalAttributeSet`), `UCataclysmCommand`, `docs/Cataclysm_GDD_v2.md`, and the two scripts above.
+
+---
+
 ## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
 
 **SAID FIRST.**
