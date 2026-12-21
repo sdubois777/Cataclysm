@@ -8044,7 +8044,7 @@ private:
 	 * ALWAYS WHOLE DAYS, AND SOMETIMES NONE. A floor costs one day by default,
 	 * and city upgrades and the empire tree shorten a dungeon's walk WITHOUT
 	 * lowering its floor count -- a fifty floor dungeon may cost twenty-five
-	 * days, so every other floor costs a day and the rest none.
+	 * days, so every other floor is charged a day and the rest none.
 	 * `UCataclysmEmpireRun::WalkDaysForFloor` spreads the days, since the owner's
 	 * rule of 2026-12-21; until then each floor cost the same part of a day.
 	 *
