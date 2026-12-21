@@ -820,6 +820,39 @@ public:
 	float SoulFuelSpentThisUse = 0.0f;
 
 	/**
+	 * The Fervour Soul Barrage spent on this skill's last use: "spend 50% of your current Fervour to add an additional
+	 * projectile per 10 Fervour spent" (the Final Vow's third option, the owner's answer 7 of 2026-12-19). Nought for a
+	 * skill it does not reach (`SoulBarrageReaches`) and for a use that spent none. The Soul Collector tree's slice 7
+	 * (2026-12-20). Read by `UCataclysmProjectileSkill::ExtraProjectilesWithRows`.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float SoulBarrageSpentThisUse = 0.0f;
+
+	/**
+	 * The percent of the Fervour held that Soul Barrage spends on a use of a skill it reaches: 50 from its one row. Asked
+	 * with the skill's tags. No attribute.
+	 */
+	static const TCHAR* SoulBarrageSpendPercentStat;
+
+	/** How much Soul Barrage's spend buys one added projectile with: "per 10 Fervour spent", whole tens only. */
+	static constexpr float FervourPerSoulBarrageProjectile = 10.0f;
+
+	/**
+	 * The Fervour Reap Again spent on this skill's last use to reset its cooldown: "When you use an Ultimate, spend 50
+	 * Fervour, if able, to reset the cooldown" (the First Vow's third option). Nought for a use that spent none. The
+	 * Soul Collector tree's slice 5 (2026-12-20).
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill")
+	float ReapAgainSpentThisUse = 0.0f;
+
+	/**
+	 * The Fervour Reap Again spends to reset an Ultimate's cooldown: 50 from its one row. Above nought, a paid use of a
+	 * skill made for the Ultimate slot spends it when the pool holds that much, and clears the cooldown that use started.
+	 * Asked with the skill's tags. No attribute.
+	 */
+	static const TCHAR* UltimateCooldownResetFervourCostStat;
+
+	/**
 	 * The most Fervour Soul Fuel spends on one use: Soul Fuel's 10 (one row from its first point) and Deeper Draw's 1 a
 	 * point ("up to 20 Fervour a skill", which its tenth point reaches). Asked with the skill's tags. No attribute.
 	 */
@@ -876,6 +909,34 @@ public:
 	 * cost), and answer it. Nought for a skill it does not reach, a character without the node, or an empty pool.
 	 */
 	float SpendSoulFuel(UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Whether Soul Barrage reaches this skill: no skill here; a projectile skill that added projectiles reach says so
+	 * (`UCataclysmProjectileSkill::SoulBarrageReaches`). "A melee skill spends nothing", the coordinator's ruling of
+	 * 2026-12-20.
+	 */
+	virtual bool SoulBarrageReaches() const { return false; }
+
+	/**
+	 * Soul Barrage's spend for this use: `SoulBarrageSpendPercentStat` percent of the Fervour held, recorded as a spend
+	 * as Soul Fuel records its own (`fervour_spent` with this skill's tags, `resource_consumed`, the War count), and
+	 * answered. TAKEN AFTER THE SKILL'S COST AND SOUL FUEL'S SPEND, so "your current Fervour" is what is left once every
+	 * earlier charge is paid. THE WHOLE SHARE EVEN WHEN IT BUYS NO PROJECTILE (under 20 held), as the owner's sentence
+	 * states no exception. Only the pool: Fervour counted as held beside it cannot be spent. Nought for a skill it does
+	 * not reach, a character without the row, or an empty pool. The Soul Collector tree's slice 7 (2026-12-20).
+	 */
+	float SpendSoulBarrage(UCataclysmAbilitySystemComponent* AbilitySystem);
+
+	/**
+	 * Reap Again for this use: for a skill made for the Ultimate slot, when the pool holds at least
+	 * `UltimateCooldownResetFervourCostStat`, spend exactly that, record it as a spend as Soul Fuel records its own, and
+	 * clear the cooldown of the skills made for the Ultimate slot, refilling their charges. Called after the commit, so
+	 * the cooldown this use started is there to clear, and "if able" is judged once the Ultimate's own cost is paid: an
+	 * Ultimate costing 50 needs 100 held (owner answer 6, 2026-12-19). Answers the Fervour spent; nought for any other
+	 * skill, a character without the row, or a pool holding too little, which spends nothing. The Soul Collector tree's
+	 * slice 5 (2026-12-20).
+	 */
+	float SpendReapAgain(UCataclysmAbilitySystemComponent* AbilitySystem);
 
 	/**
 	 * The increased damage, in percent, a use buys with `Spent` Fervour of Soul Fuel's: `DamagePerSoulFuelFervourStat`,

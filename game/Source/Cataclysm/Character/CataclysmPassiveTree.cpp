@@ -8,6 +8,9 @@
 // through, rather than a chain of comparisons kept in this file. Issue #1581.
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "Data/CataclysmDataRows.h"
+// For the stat Unbroken Chain's marked rows name, and the stack key the builder gives a copied row.
+#include "AbilitySystem/CataclysmFervour.h"
+#include "Items/CataclysmItem.h"
 #include "Cataclysm.h"
 #include "Engine/DataTable.h"
 
@@ -1129,14 +1132,15 @@ FString UCataclysmPassiveTree::EnchantmentNameFor(FName Node, int32 Option)
 
 TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor(
 	const FCataclysmPassiveAllocation& Allocation, const UDataTable* NodeTable,
-	const UDataTable* EffectTable, const TArray<FName>& DamageTypes)
+	const UDataTable* EffectTable, const TArray<FName>& DamageTypes, TArray<FName>* OutKillChainStackKeys)
 {
 	TArray<FCataclysmEnchantmentEffectRow> Rows;
 	// HOW MANY ACTION ROWS OF ONE NODE, OPTION, ACTION, EVENT AND THRESHOLD HAVE BEEN COPIED, for the name below.
 	TMap<FString, int32> ActionRowsSeen;
 	ForEachCountedPassiveEffectRow(
 		Allocation, NodeTable, EffectTable, DamageTypes,
-		[&Rows, &ActionRowsSeen](const FCataclysmPassiveEffectRow& Effect, FName Node, int32 Paid)
+		[&Rows, &ActionRowsSeen, OutKillChainStackKeys](const FCataclysmPassiveEffectRow& Effect, FName Node,
+														 int32 Paid)
 		{
 			if (!UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow(Effect))
 			{
@@ -1204,6 +1208,14 @@ TArray<FCataclysmEnchantmentEffectRow> UCataclysmPassiveTree::EnchantmentRowsFor
 				Row.ChancePercent = FMath::Min(100.0f, Effect.ChancePercent * static_cast<float>(Paid));
 				Row.ValueLow = Effect.ValuePerPoint;
 				Row.ValueHigh = Row.ValueLow;
+			}
+
+			// AND THE STACK KEY OF A ROW MARKED AS LENGTHENED BY UNBROKEN CHAIN, as the builder will key its stacks:
+			// the Soul Collector tree's slice 5 (2026-12-20), ruled B. Read after the name is final.
+			if (OutKillChainStackKeys
+				&& Effect.StackSecondsFrom.Equals(UCataclysmFervour::KillChainSecondsStat, ESearchCase::IgnoreCase))
+			{
+				OutKillChainStackKeys->AddUnique(UCataclysmItemModifiers::OwnStackKeyFor(Row));
 			}
 		});
 	return Rows;

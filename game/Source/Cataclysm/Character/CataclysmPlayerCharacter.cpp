@@ -1161,6 +1161,20 @@ void ACataclysmPlayerCharacter::OnClassResourceChanged(const FOnAttributeChangeD
 		return Maximum > 0.0f && Fillable > 0.0f && Held >= Fillable;
 	};
 
+	// FULL LANTERN'S ATTRIBUTES COME AND GO WITH THE FULL BAR: "+10 to all attributes when at maximum Fervour" (the
+	// Soul Collector tree's slice 5, 2026-12-20). An attribute is worked out only where the stat line is built
+	// (`UCataclysmPlayerClassStats::ApplyTo`), so the line is built again, pools left where they are, each time the bar
+	// becomes full or stops being full, and only for a character holding the row.
+	if (IsFull(HeldBefore, MaximumBefore) != IsFull(HeldNow, MaximumNow) && !bRebuildingForFullLantern
+		&& Cataclysm->StatWithNoReading(FName(UCataclysmAbilitySystemComponent::AttributesAtFullFervourStat)) > 0.0f)
+	{
+		if (const ACataclysmPlayerState* Player = GetPlayerState<ACataclysmPlayerState>())
+		{
+			TGuardValue<bool> Rebuilding(bRebuildingForFullLantern, true);
+			Player->RefreshCharacterStats();
+		}
+	}
+
 	if (!IsFull(HeldBefore, MaximumBefore) && IsFull(HeldNow, MaximumNow))
 	{
 		Cataclysm->NoteClassResourceFull();

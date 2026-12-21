@@ -251,7 +251,9 @@ bool FCataclysmEvadeAndFullRealRowsTest::RunTest(const FString&)
 		{TEXT("Shadow_basic_d_c1"), 0, TEXT("max_energy_shield"), TEXT(""), 1.0f, 1},
 		{TEXT("Shadow_basic_spine_006"), 0, TEXT("health"), TEXT("dodge"), 5.0f, 1},
 		{TEXT("Shadow_keystone_d_kC"), 0, TEXT("cooldown_reduce_movement"), TEXT("dodge"), 1.0f, 0},
-		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_count"), TEXT(""), 1.0f, 1},
+		// Soul Barrage spends half the Fervour held since the Soul Collector tree's slice 7 (2026-12-20); it was one
+		// projectile for every 10 Fervour held.
+		{TEXT("SoulCollector_capstone_200"), 3, TEXT("projectile_skill_fervour_spend_percent"), TEXT(""), 50.0f, 1},
 		{TEXT("Shadow_basic_a_stem2"), 0, TEXT("dot_duration"), TEXT(""), 4.0f, 2},
 		{TEXT("Shadow_keystone_c_kC"), 0, TEXT("skill_charges_bonus"), TEXT(""), 1.0f, 1},
 		{TEXT("Shadow_keystone_d_kA"), 0, TEXT("strike_target"), TEXT("dodge"), 100.0f, 1},

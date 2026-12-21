@@ -565,6 +565,13 @@ struct CATACLYSM_API FCataclysmSavedWalk
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 InfernalBeaconStacks = 0;
 
+	/**
+	 * Phylactery: the percent off the player's three maxima since its revival in this dungeon, nought before it. Above
+	 * nought also means the revival is spent for this dungeon. The Soul Collector tree's slice 8a (2026-12-20).
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float PhylacteryMaximumsLessPercent = 0.0f;
+
 	/** Abyssal Rifts: rifts closed, which since issue #2864 is rifts destroyed. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	int32 AbyssalRiftSuccesses = 0;
