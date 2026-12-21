@@ -2062,6 +2062,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// And a borrowed Relentless's flag (2026-12-16), read by UCataclysmRegeneration::WornRelentlessRatePerSecond:
 		// the share of maximum health is the creature's constant, so the row holds no rate. No attribute and no base.
 		TEXT("relentless_regeneration_held"),
+		// And Flesh Oath's share (the owner's Bulwark tree edit, 2026-12-21), read by
+		// UCataclysmRegeneration::MitigationRegenerationRatePerSecond. No attribute and no base.
+		TEXT("regeneration_of_mitigated_from_hits"),
 		// And Rise Together's chance, rolled once for each permanent minion a summon raises, a stat of its own by the
 		// coordinating session's ruling of 2026-11-26 (Teeming Grave's, rolled once a use, is another).
 		TEXT("permanent_minion_raises_a_second_chance"),

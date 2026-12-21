@@ -661,6 +661,14 @@ INVENTORY = {
      'FName(FCataclysmWarFervour::FervourSpentHealCapStat), FGameplayTagContainer(), 0.0f'):
         "Last Resort's cap, asked when its heal is paid; an unconditioned "
         'share, so nothing more is handed over',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked when a hit is recorded, only to keep no "
+        'record for a character without it',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
+     'FName(RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(), 0.0f'):
+        "Flesh Oath's share, asked at each regeneration step as `RateOf` asks, "
+        'with no blow, target or skill in hand',
     # THE BERSERKER'S STATES, 2026-11-25.
     ('game/Source/Cataclysm/AbilitySystem/CataclysmBerserkerStates.cpp',
      'FName(WrathOnFullFervourStat), NoTags, 0.0f'):

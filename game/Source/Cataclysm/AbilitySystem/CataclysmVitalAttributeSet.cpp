@@ -3273,6 +3273,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// are not in either figure.
 				Cataclysm->NoteMitigatedDamage(
 					Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				// AND FOR FLESH OATH, "prevented from hits", so A HIT AND NOT A TICK. The owner's Bulwark tree edit,
+				// 2026-12-21.
+				if (!Hit.bIsDamageOverTime)
+				{
+					Cataclysm->NoteMitigatedFromHit(Outcome.RemovedByArmour + Outcome.RemovedByDamageReduction);
+				}
 
 				// AND WHAT THE ENERGY SHIELD ABSORBED IS STORED IN A STORE OF ITS
 				// OWN, for "Damage absorbed by your energy shield is converted to

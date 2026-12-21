@@ -154,6 +154,28 @@ public:
 	static float WornRelentlessRatePerSecond(const UAbilitySystemComponent* AbilitySystem);
 
 	/**
+	 * Flesh Oath (`Bulwark_capstone_25`, option 2), the owner's Bulwark tree edit of 2026-12-21: "Every second,
+	 * regenerate health equal to 2% of the damage your Armor and damage reduction prevented from hits in the last 10
+	 * seconds." The share, in per cent. No gameplay attribute. Read by `MitigationRegenerationRatePerSecond`, and by
+	 * `UCataclysmAbilitySystemComponent::NoteMitigatedFromHit`, which keeps no record for a character without it.
+	 */
+	static const TCHAR* RegenerationOfMitigatedFromHitsStat;
+
+	/** How far back Flesh Oath's record reaches: "in the last 10 seconds". Fixed by the sentence, not a stat. */
+	static constexpr float MitigatedFromHitsWindowSeconds = 10.0f;
+
+	/**
+	 * The health a second Flesh Oath adds to `AbilitySystem`'s regeneration: `RegenerationOfMitigatedFromHitsStat`'s
+	 * share of what armour and damage reduction removed from hits on it in the last `MitigatedFromHitsWindowSeconds`
+	 * (`UCataclysmAbilitySystemComponent::MitigatedFromHitsInWindow`), and nought without the stat.
+	 *
+	 * REAL REGENERATION, ruled by the coordinating session on 2026-12-21: ADDED TO THE HEALTH RATE IN `ApplyStep`, as
+	 * `WornRelentlessRatePerSecond` is, so Blood Pyre's doubling, the healing a character receives and a row that stops
+	 * regeneration act on it as on the rest, and the character sheet's health regeneration line counts it.
+	 */
+	static float MitigationRegenerationRatePerSecond(const UAbilitySystemComponent* AbilitySystem);
+
+	/**
 	 * What a row does to the HEALTH every heal restores, up or down, as its own
 	 * multiplier. Ruled 2026-10-06 for "Reaper's Embrace (2-Piece Bonus): You
 	 * gain 10% more life from all sources", read as healing by the set's own

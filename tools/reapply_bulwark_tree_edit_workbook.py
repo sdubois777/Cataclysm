@@ -70,6 +70,9 @@ TITANS_BLOOD_STEPS = 5
 LAST_RESORT_PERCENT_PER_FERVOUR = 0.25
 LAST_RESORT_CAP_PERCENT = 30
 
+#: Flesh Oath's "regenerate health equal to 2% of the damage your Armor and damage reduction prevented".
+FLESH_OATH_SHARE_PERCENT = 2
+
 #: Unbroken's "15% of the damage of each hit you take is taken from your Fervour instead of your health".
 UNBROKEN_SHARE_PERCENT = 15
 
@@ -122,6 +125,13 @@ NODES: tuple[Node, ...] = (
           R("fervour_spent_heal_cap_percent", "flat", LAST_RESORT_CAP_PERCENT)),
          before=((A("class_resource", 50, event="health_falls_below", event_value=20, fraction_of="points",
                     trigger_cooldown=60),),)),
+    # SLICE 4, FLESH OATH (THE FIRST OATH, OPTION 2): 1% of current health a second becomes regeneration of a share
+    # of what armour and damage reduction removed from hits in the last 10 seconds, added to the health regeneration
+    # rate (`UCataclysmRegeneration::MitigationRegenerationRatePerSecond`).
+    Node(B + "capstone_25", "First Oath",
+         (R("regeneration_of_mitigated_from_hits", "flat", FLESH_OATH_SHARE_PERCENT),),
+         option=2,
+         before=((A("health", 1, event="every_seconds", fraction_of="current", every_seconds=1),),)),
     # SLICE 2, THE FERVOUR SOAK. UNBROKEN keeps its stun immunity above 50 Fervour and gains the share of each hit
     # taken from Fervour, under the same condition (`FCataclysmWarFervour::SoakHitWithFervour`).
     Node(B + "keystone_trunk_001", "Unbroken",

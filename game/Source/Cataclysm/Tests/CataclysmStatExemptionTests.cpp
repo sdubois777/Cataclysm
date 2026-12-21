@@ -14865,6 +14865,35 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
+	 * `regeneration_of_mitigated_from_hits`, read by `UCataclysmRegeneration::MitigationRegenerationRatePerSecond`, and
+	 * by `UCataclysmAbilitySystemComponent::NoteMitigatedFromHit`, which records nothing without it. The owner's
+	 * Bulwark tree edit (2026-12-21): Flesh Oath. Two characters each have 1,000 noted as removed from a hit. Only the
+	 * second holds the stat at 2: it records the 1,000 and regenerates 20 a second, and the first regenerates nothing
+	 * from it.
+	 */
+	void ProbeRegenerationOfMitigatedFromHits(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		FScopedFighter Plain(World, /*AttackDamage=*/0.0f);
+		FScopedFighter Holding(World, /*AttackDamage=*/0.0f);
+		GrantFlats(Holding.Actor, {{FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), 2.0f}});
+		Plain.AbilitySystem->NoteMitigatedFromHit(1000.0f);
+		Holding.AbilitySystem->NoteMitigatedFromHit(1000.0f);
+
+		Test.TestEqual(TEXT("a character without regeneration_of_mitigated_from_hits regenerates nothing from it"),
+					   UCataclysmRegeneration::MitigationRegenerationRatePerSecond(Plain.AbilitySystem), 0.0f, 0.001f);
+		Test.TestEqual(TEXT("and one holding it at 2 regenerates 20 a second, so the rate really reads it"),
+					   UCataclysmRegeneration::MitigationRegenerationRatePerSecond(Holding.AbilitySystem), 20.0f,
+					   0.001f);
+	}
+
+	/**
 	 * `max_health_increases_count_twice`, read by `UCataclysmPlayerClassStats::ApplyTo` while it works out
 	 * `max_health`. The War vow options' third slice, second half, V3b, 2026-11-25: Colossus Eternal. Two characters on
 	 * the shared Default line at level 1, each with one 50% increase to maximum health. Only the second holds the flag:
@@ -22972,6 +23001,7 @@ namespace CataclysmStatExemptionTest
 			{TEXT("lethal_hit_survived_above_health"), &ProbeLethalHitSurvivedAboveHealth},
 			{TEXT("lethal_hit_paid_from_fervour"), &ProbeLethalHitPaidFromFervour},
 			{TEXT("fervour_spent_heal_cap_percent"), &ProbeFervourSpentHealCap},
+			{TEXT("regeneration_of_mitigated_from_hits"), &ProbeRegenerationOfMitigatedFromHits},
 			{TEXT("max_health_increases_count_twice"), &ProbeMaxHealthIncreasesCountTwice},
 			{TEXT("eldest_gadget_casts_every_skill"), &ProbeEldestGadgetCastsEverySkill},
 			{TEXT("trap_creep_metres_per_second"), &ProbeTrapCreepSpeed},

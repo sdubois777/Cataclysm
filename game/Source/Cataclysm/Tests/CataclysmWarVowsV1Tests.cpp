@@ -196,7 +196,9 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 	// 75% Fervour with two hands, and `EnchantmentRowsFor` does not copy: only a row with an action or an own-stack scale
 	// is an enchantment row (`UCataclysmPassiveTree::IsBuiltAsAnEnchantmentRow`). CORRECTED ON 2026-11-25 BEFORE ANY
 	// WINDOW RAN IT: this test was written looking for the flags among the copies, and would have failed.
-	// A ROW WITH AN ACTION IS COPIED FOR THE ENCHANTMENT BUILDER: Flesh Oath's 1% of current health every second. THE
+	// A ROW WITH AN ACTION IS COPIED FOR THE ENCHANTMENT BUILDER, and a stat row is not. FLESH OATH COPIES NONE SINCE
+	// THE OWNER'S BULWARK TREE EDIT (2026-12-21): its regeneration of what armour and damage reduction removed from
+	// hits is one stat row, `regeneration_of_mitigated_from_hits` 2 (1% of current health every second until then). THE
 	// CONTROLS: the same capstones' third options grant and copy none. SHIELD OATH COPIES NONE SINCE THE OWNER'S BULWARK
 	// TREE EDIT (2026-12-21): "Your Block Chance is doubled. Each block removes half as much of the hit as it otherwise
 	// would" is two stat rows, a More of 100 on block chance and a More of -50 on what a block removes, which
@@ -259,14 +261,16 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 	TestEqual(TEXT("control: Flesh Oath grants no block chance"), OathRows(2, TEXT("block_chance")).Num(), 0);
 	TestEqual(TEXT("control: nor anything on what a block removes"),
 			  OathRows(2, TEXT("block_damage_reduction")).Num(), 0);
-	const TArray<FCataclysmEnchantmentEffectRow> Flesh = Copies(TEXT("Bulwark_capstone_25"), 2, TEXT("health"));
-	if (TestEqual(TEXT("Flesh Oath copies one health action"), Flesh.Num(), 1))
+	TestEqual(TEXT("Flesh Oath copies no health action"),
+			  Copies(TEXT("Bulwark_capstone_25"), 2, TEXT("health")).Num(), 0);
+	const TArray<FCataclysmStatModifier> Flesh = OathRows(2, TEXT("regeneration_of_mitigated_from_hits"));
+	if (TestEqual(TEXT("Flesh Oath grants one regeneration row"), Flesh.Num(), 1))
 	{
-		TestEqual(TEXT("1%"), Flesh[0].ValueLow, 1.0f, 0.001f);
-		TestEqual(TEXT("on the clock"), Flesh[0].ActionEvent, FString(TEXT("every_seconds")));
-		TestEqual(TEXT("every second"), Flesh[0].EverySeconds, 1.0f, 0.001f);
-		TestEqual(TEXT("of current health"), Flesh[0].FractionOf, FString(TEXT("current")));
+		TestTrue(TEXT("a flat"), Flesh[0].Bucket == ECataclysmStatBucket::Flat);
+		TestEqual(TEXT("of 2%"), Flesh[0].Value, 2.0f, 0.001f);
 	}
+	TestEqual(TEXT("control: Shield Oath grants none"),
+			  OathRows(1, TEXT("regeneration_of_mitigated_from_hits")).Num(), 0);
 	TestEqual(TEXT("control: Blood Oath copies no health action"),
 			  Copies(TEXT("Bulwark_capstone_25"), 3, TEXT("health")).Num(), 0);
 	return true;
@@ -277,13 +281,15 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1CopiedRowsTest,
 // ---------------------------------------------------------------------------
 
 CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1PlayerTest,
-	"Cataclysm.WarVowsV1.AWarPlayerTakingAHealthOathIsHandedItsHealthAction")
+	"Cataclysm.WarVowsV1.AWarPlayerTakingAFirstOathIsHandedWhatItsRowsGive")
 {
 	using namespace CataclysmWarVowsV1Test;
 	// A LEVEL 10 WAR GREATAXE PLAYER, through `SetPassiveAllocation`, the way the game hands a build over. THE CONTROL:
-	// the First Oath's third option, Blood Oath, hands over no health action. Flesh Oath hands over 1% of current health
-	// every second. Shield Oath hands over none since the owner's Bulwark tree edit of 2026-12-21 (2% of maximum health on
-	// a block until then); its two stat rows are `FCataclysmWarVowsV1CopiedRowsTest`'s.
+	// the First Oath's third option, Blood Oath, hands over no health action. NO OPTION HANDS OVER ONE SINCE THE
+	// OWNER'S BULWARK TREE EDIT OF 2026-12-21: Shield Oath's 2% of maximum health on a block became two stat rows, and
+	// Flesh Oath's 1% of current health every second became regeneration of what armour and damage reduction removed
+	// from hits, a stat this test reads as the player is handed it. RENAMED THE SAME DAY from
+	// `AWarPlayerTakingAHealthOathIsHandedItsHealthAction`, which no option is any longer.
 	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 	if (!TestNotNull(TEXT("a world"), World))
 	{
@@ -330,14 +336,16 @@ CATACLYSM_WAR_VOWS_V1_TEST(FCataclysmWarVowsV1PlayerTest,
 			  WarVowsV1HealthActions(System, TEXT("block")).Num(), 0);
 	TestEqual(TEXT("and none on the clock"), WarVowsV1HealthActions(System, TEXT("every_seconds")).Num(), 0);
 
-	Take(2);
-	const TArray<FCataclysmPoolAction> Flesh = WarVowsV1HealthActions(System, TEXT("every_seconds"));
-	if (TestEqual(TEXT("Flesh Oath hands over one health action on the clock"), Flesh.Num(), 1))
+	const auto Regeneration = [System]()
 	{
-		TestEqual(TEXT("of 1%"), Flesh[0].Percent, 1.0f, 0.001f);
-		TestTrue(TEXT("of current health"), Flesh[0].Base == ECataclysmPoolActionBase::Current);
-		TestEqual(TEXT("every second"), Flesh[0].EverySeconds, 1.0f, 0.001f);
-	}
+		return System->StatForSkill(FName(TEXT("regeneration_of_mitigated_from_hits")), FGameplayTagContainer(), 0.0f);
+	};
+	TestEqual(TEXT("control: and no regeneration of what was removed from hits"), Regeneration(), 0.0f, 0.001f);
+
+	Take(2);
+	TestEqual(TEXT("Flesh Oath hands over its regeneration share of 2"), Regeneration(), 2.0f, 0.001f);
+	TestEqual(TEXT("and no health action on the clock"),
+			  WarVowsV1HealthActions(System, TEXT("every_seconds")).Num(), 0);
 	TestEqual(TEXT("and none on a block"), WarVowsV1HealthActions(System, TEXT("block")).Num(), 0);
 	return true;
 }

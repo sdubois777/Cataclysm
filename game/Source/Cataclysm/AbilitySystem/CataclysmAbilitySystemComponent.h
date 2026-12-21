@@ -3042,6 +3042,17 @@ public:
 	float StoredMitigatedDamageNow() const { return StoredMitigatedDamage; }
 
 	/**
+	 * Record what armour and damage reduction removed from a HIT on THIS character, for Flesh Oath (the owner's Bulwark
+	 * tree edit, 2026-12-21), if it holds `UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat`. Called for a
+	 * hit and never a tick: the sentence says "from hits". Entries older than
+	 * `UCataclysmRegeneration::MitigatedFromHitsWindowSeconds` are dropped. Death clears it.
+	 */
+	void NoteMitigatedFromHit(float Removed);
+
+	/** What armour and damage reduction removed from hits in the last `MitigatedFromHitsWindowSeconds`. */
+	float MitigatedFromHitsInWindow() const;
+
+	/**
 	 * Add what a block removed from a blow on THIS character to Spiteful Guard's store, if it holds
 	 * `UCataclysmRetaliation::BlockedDamageAddedStat`. The War vow options' second slice, V2b, 2026-11-25. Called by
 	 * `NoteBlocked`. No ceiling and no time limit, as the sentence states none; death clears it.
@@ -7898,6 +7909,9 @@ protected:
 
 	/** Nothing Wasted's store. Issue #1515. */
 	float StoredMitigatedDamage = 0.0f;
+
+	/** Flesh Oath's record: when each hit was taken, in world seconds, and what was removed from it. 2026-12-21. */
+	TArray<TPair<double, float>> MitigatedFromHits;
 
 	/** Spiteful Guard's store of blocked damage. V2b, 2026-11-25. */
 	float StoredBlockedDamage = 0.0f;

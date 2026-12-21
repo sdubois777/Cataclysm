@@ -518,7 +518,7 @@ Saboteur_basic_trunk_003#1,Saboteur_basic_trunk_003,class_resource,flat,5.0,,,0.
 Saboteur_basic_trunk_003#2,Saboteur_basic_trunk_003,class_resource,increased,10.0,,,0.0,,0.0,0,-1.0,6,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_25#1,Bulwark_capstone_25,block_chance,more,100.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_25#2,Bulwark_capstone_25,block_damage_reduction,more,-50.0,,,0.0,,0.0,1,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
-Bulwark_capstone_25#3,Bulwark_capstone_25,,,1.0,,,0.0,,0.0,2,-1.0,0,0,health,every_seconds,current,0.0,0.0,1.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
+Bulwark_capstone_25#3,Bulwark_capstone_25,regeneration_of_mitigated_from_hits,flat,2.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Bulwark_capstone_100#1,Bulwark_capstone_100,lethal_hit_paid_from_fervour,flat,1.0,,,0.0,,0.0,2,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Berserker_trunk_004#1,Berserker_trunk_004,class_resource,flat,10.0,,,0.0,,0.0,0,-1.0,0,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,
 Berserker_trunk_004#2,Berserker_trunk_004,damage_reduction,flat,1.0,,,0.0,max_class_resource,20.0,0,-1.0,5,0,,,,0.0,0.0,0.0,0,,0.0,0.0,0.0,,0.0,0,0.0,0,

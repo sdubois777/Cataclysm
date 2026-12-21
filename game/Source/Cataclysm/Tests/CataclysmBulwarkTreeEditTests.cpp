@@ -7,7 +7,9 @@
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
+#include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmRegeneration.h"
 #include "AbilitySystem/CataclysmResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
@@ -275,6 +277,78 @@ bool FCataclysmBulwarkLastResortTest::RunTest(const FString& Parameters)
 	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Falling.Actor, 9000.0f);
 	TestEqual(TEXT("control: a second fall 30 seconds later spends nothing"), Falling.Fervour(), 80.0f, 0.001f);
 	TestEqual(TEXT("control: and heals nothing"), Falling.Health(), 1000.0f, 0.5f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmBulwarkFleshOathTest,
+	"Cataclysm.BulwarkEdit.FleshOathRegeneratesTwoPercentOfWhatArmourAndReductionRemovedFromHits",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FCataclysmBulwarkFleshOathTest::RunTest(const FString& Parameters)
+{
+	using namespace CataclysmBulwarkTreeEditTest;
+	// FLESH OATH (Bulwark_capstone_25, option 2): "Every second, regenerate health equal to 2% of the damage your Armor
+	// and damage reduction prevented from hits in the last 10 seconds." A defender with 2,000 armour and 20 damage
+	// reduction takes a hit of 10,000, and its regeneration rate is 2% of what the two removed; a regeneration step of
+	// a second restores that much. THE CONTROLS: a defender without the row regenerates nothing from the same hit; a
+	// tick, which armour and damage reduction also reduce, adds nothing ("from hits"); and 10.5 seconds on, nothing.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+
+	TArray<FCataclysmPoolAction> Actions;
+	const TMap<FName, TArray<FCataclysmStatModifier>> Lines = RowsOf(TEXT("Bulwark_capstone_25"), 2, Actions);
+	const TArray<FCataclysmStatModifier>* Share =
+		Lines.Find(FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat));
+	if (!TestTrue(TEXT("set-up: Flesh Oath gives one share row"), Share && Share->Num() == 1)
+		|| !TestEqual(TEXT("set-up: of 2"), (*Share)[0].Value, 2.0f, 0.0001f)
+		|| !TestEqual(TEXT("set-up: and no action"), Actions.Num(), 0))
+	{
+		return false;
+	}
+
+	const FBulwarkFighter Attacker(World, 1000.0f, 1000.0f, 0.0f);
+	const FBulwarkFighter Oathed(World, 100000.0f, 50000.0f, 0.0f);
+	const FBulwarkFighter Plain(World, 100000.0f, 50000.0f, 0.0f);
+	for (const FBulwarkFighter* Defender : {&Oathed, &Plain})
+	{
+		Defender->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetArmorAttribute(), 2000.0f);
+		Defender->AbilitySystem->SetNumericAttributeBase(UCataclysmCombatAttributeSet::GetDamageReductionAttribute(),
+														 20.0f);
+	}
+	Wear(Oathed, Lines);
+	FCataclysmDamageResult Hit;
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Oathed.Actor, 10000.0f, FCataclysmHitDelivery(), &Hit);
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Plain.Actor, 10000.0f);
+	const float Removed = Hit.RemovedByArmour + Hit.RemovedByDamageReduction;
+	if (!TestTrue(TEXT("set-up: armour and damage reduction removed some of the hit"), Removed > 1.0f))
+	{
+		return false;
+	}
+	const auto Rate = [](const FBulwarkFighter& Who)
+	{
+		return UCataclysmRegeneration::MitigationRegenerationRatePerSecond(Who.AbilitySystem);
+	};
+	TestEqual(TEXT("**the rate is 2% of what was removed**"), Rate(Oathed), Removed * 0.02f, 0.01f);
+	TestEqual(TEXT("control: without the row the rate is nought"), Rate(Plain), 0.0f, 0.0001f);
+
+	FCataclysmHitDelivery AsATick;
+	AsATick.bIsDamageOverTime = true;
+	FCataclysmDamageResult Tick;
+	UCataclysmSkillEffects::ApplyDirectDamage(Attacker.Actor, Oathed.Actor, 10000.0f, AsATick, &Tick);
+	TestTrue(TEXT("set-up: armour and damage reduction removed some of the tick"),
+			 Tick.RemovedByArmour + Tick.RemovedByDamageReduction > 1.0f);
+	TestEqual(TEXT("**control: a tick adds nothing to the rate**"), Rate(Oathed), Removed * 0.02f, 0.01f);
+
+	const float Before = Oathed.Health();
+	UCataclysmRegeneration::ApplyStep(Oathed.Actor, /*SecondsInStep=*/1.0f, /*SecondsSinceLastDamage=*/100.0f);
+	TestEqual(TEXT("**a second's regeneration step restores the rate**"), Oathed.Health() - Before, Removed * 0.02f,
+			  0.05f);
+
+	World->TimeSeconds += 10.5;
+	TestEqual(TEXT("control: 10.5 seconds on, the hit is out of the record"), Rate(Oathed), 0.0f, 0.0001f);
 	return true;
 }
 

@@ -4175,6 +4175,8 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	// AND NOTHING WASTED'S STORE, which waits, like a charge, until a melee
 	// blow spends it or the character dies. Issue #1515.
 	StoredMitigatedDamage = 0.0f;
+	// AND FLESH OATH'S RECORD OF HITS, which a death ends as it ends the fight. 2026-12-21.
+	MitigatedFromHits.Reset();
 
 	// AND THE TWO STORES OF ABSORBED DAMAGE, which wait the same way for the
 	// next attack. Ruled 2026-10-07.
@@ -9165,6 +9167,40 @@ float UCataclysmAbilitySystemComponent::SpendStoredMitigatedDamage(float HitDama
 	const float Added = FMath::Min(StoredMitigatedDamage, HitDamage * CapPercent / 100.0f);
 	StoredMitigatedDamage = 0.0f;
 	return Added;
+}
+
+void UCataclysmAbilitySystemComponent::NoteMitigatedFromHit(float Removed)
+{
+	const UWorld* World = GetWorld();
+	if (Removed <= 0.0f || !World
+		|| StatForSkill(FName(UCataclysmRegeneration::RegenerationOfMitigatedFromHitsStat), FGameplayTagContainer(),
+						0.0f) <= 0.0f)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	const double Window = UCataclysmRegeneration::MitigatedFromHitsWindowSeconds;
+	MitigatedFromHits.RemoveAll([Now, Window](const TPair<double, float>& Each) { return Now - Each.Key > Window; });
+	MitigatedFromHits.Emplace(Now, Removed);
+}
+
+float UCataclysmAbilitySystemComponent::MitigatedFromHitsInWindow() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.0f;
+	}
+	const double Now = World->GetTimeSeconds();
+	float Sum = 0.0f;
+	for (const TPair<double, float>& Each : MitigatedFromHits)
+	{
+		if (Now - Each.Key <= UCataclysmRegeneration::MitigatedFromHitsWindowSeconds)
+		{
+			Sum += Each.Value;
+		}
+	}
+	return Sum;
 }
 
 const TCHAR* UCataclysmAbilitySystemComponent::ShieldAbsorbedAddedCapStat =

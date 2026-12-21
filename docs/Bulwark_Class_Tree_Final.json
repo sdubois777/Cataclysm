@@ -1579,7 +1579,7 @@
           {
             "name": "Flesh Oath",
             "identity": "Juggernaut/HP",
-            "description": "Regenerate 1% of your current HP per second."
+            "description": "Every second, regenerate health equal to 2% of the damage your Armor and damage reduction prevented from hits in the last 10 seconds."
           },
           {
             "name": "Blood Oath",

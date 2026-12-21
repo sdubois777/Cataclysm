@@ -109,6 +109,11 @@ SENTENCES: tuple[tuple[str, str], ...] = (
      'seconds."',
      '"description": "When you drop below 20% HP, spend all your Fervour and heal 0.25% of your Maximum HP for '
      'each Fervour spent, up to 30% of your Maximum HP. Can only trigger once every 60 seconds."'),
+    # SLICE 4.
+    # FLESH OATH (THE FIRST OATH, OPTION 2).
+    ('"description": "Regenerate 1% of your current HP per second."',
+     '"description": "Every second, regenerate health equal to 2% of the damage your Armor and damage reduction '
+     'prevented from hits in the last 10 seconds."'),
 )
 
 
