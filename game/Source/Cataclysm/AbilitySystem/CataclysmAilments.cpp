@@ -3,6 +3,8 @@
 #include "AbilitySystem/CataclysmAilments.h"
 #include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmChanceRolls.h"
+#include "AbilitySystem/CataclysmCombatEvents.h"
+#include "AbilitySystem/CataclysmCommand.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmDamageCalculation.h"
 #include "AbilitySystem/CataclysmGameplayAbility.h"
@@ -338,6 +340,73 @@ TMap<FName, float> UCataclysmAilments::MinionChancesFor(const AActor* Summoner, 
 	return Chances;
 }
 
+int32 UCataclysmAilments::RollForAFollowersBlow(AActor* Follower, AActor* Defender, float Landed, float DealtToHealth,
+												bool bCritical, bool bEvadedOrRefused, const AActor* MinionChancesOf,
+												const FGameplayTagContainer& MinionTags, bool bArea, float LevelFactor,
+												FName SkillRowToCredit, bool bAddChancesSetOnTheDefender,
+												bool bOnlyUnderConduit)
+{
+	if (!IsValid(Follower) || !IsValid(Defender) || bEvadedOrRefused || !BlowCanCarryAnAilment(Defender, Landed))
+	{
+		return 0;
+	}
+	AActor* const Yours = UCataclysmCommand::CommanderCountedFor(Follower);
+	if (bOnlyUnderConduit && !Yours)
+	{
+		return 0;
+	}
+	TMap<FName, float> Chances = MinionChancesOf ? MinionChancesFor(MinionChancesOf, MinionTags) : TMap<FName, float>();
+	if (Yours)
+	{
+		FGameplayTagContainer BlowTags = MinionTags;
+		BlowTags.AppendTags(UCataclysmCombatEvents::FollowerBlowTags(Follower, bArea, /*bIsMelee=*/false,
+																	  /*bIsRanged=*/false));
+		const TMap<FName, float> Theirs = ChancesFor(UCataclysmTargeting::AbilitySystemOf(Yours), BlowTags);
+		for (const FCataclysmAilmentKind& Kind : EveryKind)
+		{
+			const FName Key(Kind.DataName);
+			const float* Chance = Theirs.Find(Key);
+			if (!Chance)
+			{
+				continue;
+			}
+			if (Kind.MagnitudeStat)
+			{
+				// THE INCREASES ADD, NOT THE TWO WHOLE FIGURES: NormalMagnitude is 100, the figure of no investment.
+				const FName MagnitudeKey(MagnitudeDataNameFor(Kind));
+				const float TheirMagnitude = Theirs.Contains(MagnitudeKey) ? Theirs[MagnitudeKey] : NormalMagnitude;
+				if (float* Held = Chances.Find(MagnitudeKey))
+				{
+					*Held += TheirMagnitude - NormalMagnitude;
+				}
+				else
+				{
+					Chances.Add(MagnitudeKey, TheirMagnitude);
+				}
+			}
+			Chances.FindOrAdd(Key) += *Chance;
+		}
+	}
+	// HEMLOCK'S CHANCE ON THE DEFENDER ONLY FOR A MINION WITH DAMAGE OF ITS OWN: `RollOnLandedBlow` rolls it for every
+	// other blow, a thrall's and a thrall's burst included, and it must not be rolled twice.
+	const ACataclysmMinion* AsMinion = Cast<ACataclysmMinion>(Follower);
+	if (bAddChancesSetOnTheDefender && AsMinion && AsMinion->OwnDamagePerHit > 0.0f)
+	{
+		AddChancesSetOn(Defender, Chances);
+	}
+	if (Chances.IsEmpty() || (Yours && !CataclysmChanceRolls::HitMayInflictAilments(Yours, bCritical)))
+	{
+		return 0;
+	}
+	FCataclysmLaidByAMinion Pricing;
+	Pricing.LevelFactor = LevelFactor;
+	Pricing.SkillRowToCredit = SkillRowToCredit;
+	Pricing.PricedAsTheirs = Yours;
+	Pricing.DealtBy = Follower;
+	return RollChancesOn(Chances, Follower, Defender, DealtToHealth, /*bIsBlunt=*/false, bCritical, /*Skill=*/nullptr,
+						 &Pricing, /*RolledForAHitOf=*/Yours);
+}
+
 bool UCataclysmAilments::BlowCanCarryAnAilment(const AActor* Defender, float Landed)
 {
 	const UAbilitySystemComponent* Struck =
@@ -586,6 +655,8 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		return 0;
 	}
 
+	// UNDER CONDUIT A FOLLOWER'S AILMENTS ARE THE COMMANDER'S, applied in its name (`FCataclysmLaidByAMinion`).
+	AActor* const AppliedBy = LaidByAMinion && LaidByAMinion->PricedAsTheirs ? LaidByAMinion->PricedAsTheirs : Applier;
 	int32 Applied = 0;
 	for (const FCataclysmAilmentKind& Kind : EveryKind)
 	{
@@ -614,7 +685,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 			const bool bStunIsCertain =
 				Chance >= UCataclysmDamageCalculation::StunChanceCap;
 			if (Chance > 0.0f && (bStunIsCertain || AilmentRoll(RolledForAHitOf) < Chance)
-				&& UCataclysmSkillEffects::ApplyStun(Applier, Defender, Seconds,
+				&& UCataclysmSkillEffects::ApplyStun(AppliedBy, Defender, Seconds,
 					DealtToHealth, /*bStunIsDesigned=*/false))
 			{
 				++Applied;
@@ -662,7 +733,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		float Lent = 0.0f;
 		if (bCritical && (FCString::Strcmp(Kind.Ailment, TEXT("Poison")) == 0 || FCString::Strcmp(Kind.Ailment, TEXT("Bleed")) == 0))
 		{
-			Lender = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Applier));
+			Lender = Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(AppliedBy));
 			Lent = UCataclysmAbilitySystemComponent::LethalDoseLentBy(Lender);
 		}
 		float Unlent = 0.0f;
@@ -670,7 +741,7 @@ int32 UCataclysmAilments::RollChancesOn(const TMap<FName, float>& Chances, AActo
 		TGuardValue<float> LendsIt(LentSlot, Lent);
 		// AND HOW A MINION'S OWN CHANCE IS PRICED, when it is one (issue #3098, Part 6); null for every other roll.
 		if ((Chance >= ChanceCap || AilmentRoll(RolledForAHitOf) < Chance)
-			&& Apply(Applier, Defender, Kind, Magnitude, Skill, NAME_None, /*Seconds=*/0.0f,
+			&& Apply(AppliedBy, Defender, Kind, Magnitude, Skill, NAME_None, /*Seconds=*/0.0f,
 					 /*SkillTagsWithNoSkill=*/nullptr, /*SkillRowWithNoSkill=*/NAME_None, LaidByAMinion))
 		{
 			++Applied;
@@ -839,6 +910,17 @@ bool UCataclysmAilments::Apply(AActor* Instigator, AActor* Target,
 		// row's flat figure times the magnitude, not scaled by either side's damage over time stats
 		// (`bScalesWithInstigator` false), times the summoning skill's level factor on a creature, dealt by the minion and
 		// crediting the row that summoned it. See `FCataclysmLaidByAMinion`.
+		// UNDER CONDUIT, PRICED AS THE COMMANDER'S OWN, who is `Instigator` here: its three damage over time stats, its
+		// Withered Touch, and the summoning skill's level through the row credited, as a skill's own ailment is priced.
+		// Dealt by the follower. Ruled by the coordinating session 2026-12-20.
+		if (LaidByAMinion && LaidByAMinion->PricedAsTheirs)
+		{
+			return Row.bUsable
+				&& UCataclysmSkillEffects::ApplyDamageOverTime(Instigator, Target, Row.FlatDamagePerTick * Scale,
+					Row.DurationSeconds, Tag, /*bScalesWithInstigator=*/true, /*DealtBy=*/LaidByAMinion->DealtBy,
+					/*Skill=*/nullptr, NAME_None, /*bIsConvertedDamage=*/false, /*SkillTagsWithNoSkill=*/nullptr,
+					LaidByAMinion->SkillRowToCredit);
+		}
 		if (LaidByAMinion)
 		{
 			return Row.bUsable

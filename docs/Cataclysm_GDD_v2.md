@@ -2606,6 +2606,10 @@ The full weapon-and-damage-type matrix is 398 rows. Building each skill by hand 
 
   
 
+**The Ritualist's Conduit keystone does not open that list; it makes a minion's blow count as yours.** "Damage dealt by your minions counts as damage you dealt, for every effect of yours that asks." The project owner ruled on 2026-12-20 that every on-hit and on-kill effect you have fires for it ("any on kill effects you have should be triggered by conduit"), matched by what the blow is: an imp's swing is a melee hit, a turret's bolt a ranged one, an explosion an area one. Your chance to apply an ailment counts as on-hit, so under Conduit it is added to the minion's own roll on the blow, and an ailment that lands is yours, priced from your damage over time stats. Your leech counts as on-hit too, and "it shouldn't heal you, it should heal your minions": your life and energy shield leech are paid to the minion, and your mana leech to nothing. The minion's damage itself is still priced as the list above says.
+
+  
+
 **A minion's chance to apply an ailment is a stat that names minions, one per ailment.** `minion_bleed_chance`, `minion_poison_chance`, `minion_disease_chance`, `minion_void_splinter_chance`, `minion_necrosis_chance`, `minion_burn_chance`, `minion_madness_chance`, `minion_cripple_chance`, `minion_weaken_chance`, `minion_shred_chance` and `minion_stun_chance`, each the player's own chance stat with "minion_" in front (issue #3184). They are the summoner's stats, read with the minion's own tags, so one can be scoped to creatures, to machines or to one family. The summoner's own chances still do not reach a minion, as the paragraph above says.
 
   

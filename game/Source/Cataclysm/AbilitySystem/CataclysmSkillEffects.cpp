@@ -428,6 +428,7 @@ const TCHAR* UCataclysmSkillEffects::ConvertedDamageDataName = TEXT("Cataclysm.C
 const TCHAR* UCataclysmSkillEffects::DeniedHealingDataName = TEXT("Cataclysm.DeniedHealing");
 const TCHAR* UCataclysmSkillEffects::CertainCriticalDataName = TEXT("Cataclysm.CertainCritical");
 const TCHAR* UCataclysmSkillEffects::CarriedCritMultiplierDataName = TEXT("Cataclysm.CarriedCritMultiplier");
+const TCHAR* UCataclysmSkillEffects::PricedCriticalDataName = TEXT("Cataclysm.PricedCritical");
 const TCHAR* UCataclysmSkillEffects::ConsequenceOfADeathDataName = TEXT("Cataclysm.ConsequenceOfADeath");
 const TCHAR* UCataclysmSkillEffects::FirstHitDealsNoDamageStat = TEXT("first_hit_deals_no_damage");
 const TCHAR* UCataclysmSkillEffects::RetaliationDataName = TEXT("Cataclysm.Retaliation");
@@ -1663,20 +1664,14 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 				// becoming magnitude. Cold Hands and Grave Cold reach a thrall this way since the same day; they were
 				// `apply_status` rows on `minion_hit` until then, and no row lays an ailment on `minion_hit` now, so
 				// nothing is laid twice.
-				if (UCataclysmAilments::BlowCanCarryAnAilment(Target, Landed->Landed()))
-				{
-					const TMap<FName, float> Chances = UCataclysmAilments::MinionChancesFor(
-						UCataclysmCommand::CommanderOf(Instigator), UCataclysmCommand::ThrallMinionTags());
-					if (!Chances.IsEmpty())
-					{
-						FCataclysmLaidByAMinion Pricing;
-						Pricing.LevelFactor = CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target);
-						Pricing.SkillRowToCredit = Thrall->TakenBySkillRow;
-						UCataclysmAilments::RollChancesOn(Chances, Instigator, Target, Landed->DealtToHealth,
-														  /*bIsBlunt=*/false, Landed->bWasCritical, /*Skill=*/nullptr,
-														  &Pricing);
-					}
-				}
+				// AND UNDER CONDUIT THE COMMANDER'S OWN CHANCES IN THE SAME ROLL, priced as the commander's
+				// (`UCataclysmAilments::RollForAFollowersBlow`, ruled by the coordinating session 2026-12-20).
+				UCataclysmAilments::RollForAFollowersBlow(
+					Instigator, Target, Landed->Landed(), Landed->DealtToHealth, Landed->bWasCritical,
+					Landed->bEvaded || Landed->bRefusedByImmunityToAttacker, UCataclysmCommand::CommanderOf(Instigator),
+					UCataclysmCommand::ThrallMinionTags(), /*bArea=*/false,
+					CataclysmSkillEffectsLevels::ThrallsLevelFactor(Instigator, Target), Thrall->TakenBySkillRow,
+					/*bAddChancesSetOnTheDefender=*/false, /*bOnlyUnderConduit=*/false);
 			}
 		}
 		// AND A CRITICAL STRIKE THE INSTIGATOR LANDED IS TOLD TO ITS RUNNING BUFFS, ONCE THE BLOW IS WHOLLY RESOLVED. Issue
@@ -2553,6 +2548,12 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 	{
 		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::CarriedCritMultiplierDataName),
 									 Delivery.CarriedCritMultiplier);
+	}
+	// AND A CRITICAL STRIKE ALREADY PRICED INTO THE BLOW, at its multiplier: Master's Edge on a minion's (2026-12-20).
+	if (Delivery.PricedCriticalMultiplier > 0.0f)
+	{
+		Spec.SetSetByCallerMagnitude(FName(UCataclysmSkillEffects::PricedCriticalDataName),
+									 Delivery.PricedCriticalMultiplier);
 	}
 	if (Delivery.bCannotPenetrate)
 	{

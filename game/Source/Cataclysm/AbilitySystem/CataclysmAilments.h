@@ -162,6 +162,18 @@ struct FCataclysmLaidByAMinion
 
 	/** The row every tick credits: the skill that summoned the minion, or None (`ACataclysmMinion::SummoningSkillRow`). */
 	FName SkillRowToCredit;
+
+	/**
+	 * UNDER CONDUIT, THE COMMANDER WHOSE AILMENT THIS IS; null otherwise. Ruled by the coordinating session on 2026-12-20
+	 * under the project owner's rulings of that day: every ailment a follower's blow lays from a chance roll is priced as
+	 * the commander's own, scaled by the commander's damage over time stats ONLY (not `minion_damage`, which the blow
+	 * already took), and applied in the commander's name. `LevelFactor` is then not read: the summoning skill's level
+	 * comes through `SkillRowToCredit`, as a skill's own ailment's does. Every shape, not only damage over time.
+	 */
+	AActor* PricedAsTheirs = nullptr;
+
+	/** The follower that dealt the blow, named as what deals each tick when `PricedAsTheirs` is set. */
+	AActor* DealtBy = nullptr;
 };
 
 /**
@@ -277,13 +289,37 @@ public:
 	 * THE SUMMONER'S `minion_<ailment>_chance` STATS, AND NOT ITS OWN CHANCES. The design document: "Everything else is
 	 * blocked unless a modifier says "minion"", and its list names "chance to apply an ailment". So a summoner's own
 	 * `bleed_chance` never reaches here, and `ACataclysmMinion`'s blow still carries none of it
-	 * (`bCarriesNoAilmentChance`). A magnitude is added beside a chance above nought, as `ChancesFor` adds one, from
+	 * (`bCarriesNoAilmentChance`). WITHOUT CONDUIT; under Conduit `RollForAFollowersBlow` adds the summoner's own chances
+	 * to this map's roll (the project owner's rulings of 2026-12-20). A magnitude is added beside a chance above nought, as `ChancesFor` adds one, from
 	 * `minion_cripple_magnitude` or `minion_weaken_magnitude`, `NormalMagnitude` with none.
 	 *
 	 * ASKED WITH THE MINION'S TYPE TAGS, so a row can scope a chance to `Minion.Melee`, `Minion.Machine` or one family.
 	 * Empty for a summoner with no stat line, which every enemy summoner is.
 	 */
 	static TMap<FName, float> MinionChancesFor(const AActor* Summoner, const FGameplayTagContainer& MinionTags);
+
+	/**
+	 * The one roll a follower's landed blow makes, through `RollChancesOn`. Ruled by the coordinating session on
+	 * 2026-12-20, under the project owner's rulings that day ("ailment chance counts as on-hit"):
+	 * - `MinionChancesOf`'s `minion_<ailment>_chance` stats, asked with `MinionTags`, as before; none when it is null;
+	 * - AND, UNDER CONDUIT, the commander's own chances (`ChancesFor`), asked with `MinionTags` and the tags of what
+	 *   the blow physically is (`UCataclysmCombatEvents::FollowerBlowTags`), added key by key into the same map, so
+	 *   one roll is made. A magnitude's increases are added: two magnitudes A and B make A + B - 100, so two normal
+	 *   ones stay normal;
+	 * - under Conduit, held to the commander's "Non-critical hits cannot inflict ailments" and its two-rolls drawback,
+	 *   since the commander's chances ride on it; and priced as the commander's (`FCataclysmLaidByAMinion::PricedAsTheirs`).
+	 * Without Conduit, and with `bOnlyUnderConduit`, nothing is rolled: the Chorus repeat and the explosions roll
+	 * only under Conduit, as before they rolled nothing. Hemlock's chance set on the defender is added when
+	 * `bAddChancesSetOnTheDefender` and the follower is a minion with damage of its own; `RollOnLandedBlow` adds it for
+	 * every other blow. A blow that was evaded, refused, or landed nothing on a living target rolls nothing.
+	 *
+	 * @return how many ailments were applied
+	 */
+	static int32 RollForAFollowersBlow(AActor* Follower, AActor* Defender, float Landed, float DealtToHealth,
+									   bool bCritical, bool bEvadedOrRefused, const AActor* MinionChancesOf,
+									   const FGameplayTagContainer& MinionTags, bool bArea, float LevelFactor,
+									   FName SkillRowToCredit, bool bAddChancesSetOnTheDefender,
+									   bool bOnlyUnderConduit);
 
 	/**
 	 * The minion's stat beside one of the player's: "minion_" and the player's own name, so the two cannot drift

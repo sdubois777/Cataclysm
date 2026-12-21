@@ -1219,6 +1219,22 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 		return;
 	}
 
+	// A FOLLOWER'S BLOW CREDITED HERE IS A HIT OF THIS CHARACTER'S IN FULL: Conduit, under the project owner's rulings of
+	// 2026-12-20 ("any on kill effects you have should be triggered by conduit"; "what the player expects is what we
+	// should be building"), so nothing below leaves it out. A minion's, a machine's, a thrall's. Only two things that
+	// are not effects still ask, each through `IsACountedFollowersBlow`: the combat summary, which the minion already
+	// counted, and the drawbacks' "hit of the wearer", ruled R3 on 2026-12-18. Its rows are matched by what the blow
+	// physically is (`FollowerBlowTags`) when it names no skill, which a minion's never does.
+	const bool bAFollowersBlow = UCataclysmCombatEvents::IsACountedFollowersBlow(Notice.Attacker, Notice.DealtBy);
+	FGameplayTagContainer FollowerTags;
+	if (bAFollowersBlow && !Notice.SkillTags)
+	{
+		FollowerTags =
+			UCataclysmCombatEvents::FollowerBlowTags(Notice.DealtBy, Notice.bArea, Notice.bIsMelee, Notice.bIsRanged);
+	}
+	const FGameplayTagContainer* EventTags =
+		Notice.SkillTags ? Notice.SkillTags : bAFollowersBlow ? &FollowerTags : nullptr;
+
 	// AND EVERY BLOW CREDITED TO THIS CHARACTER THAT IS NOT DAMAGE OVER TIME GOES TO THE HIT LOG AS AN OUTGOING LINE,
 	// before the rules below refuse any: an evaded blow, one on itself, a returned one and the consequence of a death
 	// included. Issue #2749, ruled by the coordinating session on 2026-11-19. TICKS ARE LEFT OUT, because a burn on a
@@ -1228,8 +1244,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	{
 		SayHitLogLines(TArray<FString>{FCataclysmHitLog::OutgoingLine(Notice)});
 		// AND THE SAME BLOW, ON A CREATURE, FOR THE FLOOR'S COMBAT SUMMARY (`CataclysmCombatSummary`): what the line says
-		// landed and reached health.
-		if (Cast<ACataclysmEnemyCharacter>(Notice.Target))
+		// landed and reached health. NOT A FOLLOWER'S BLOW, which `ACataclysmMinion::DeliverBlowTo` already counted as a
+		// minion's: under Conduit it was counted twice until 2026-12-20.
+		if (Cast<ACataclysmEnemyCharacter>(Notice.Target) && !bAFollowersBlow)
 		{
 			CataclysmCombatSummary::NoteBlow(this, /*bByMinion=*/false, Notice.Landed, Notice.DealtToHealth);
 		}
@@ -1253,9 +1270,9 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// refused here carries `bCritical`. It is refused all the same, so that the
 	// rule does not rest on either of those staying true.
 	// A TICK OF THE CHARACTER'S OWN DAMAGE OVER TIME ON A BOSS PAYS A KILL'S FERVOUR, at most once every so many
-	// seconds: Patient Blade, the Death trees' slice C4d2 (2026-11-25). Here, before ticks are dropped below; a minion's
-	// tick is left out.
-	if (Notice.bDamageOverTime && !Notice.bEvaded && !Cast<ACataclysmMinion>(Notice.DealtBy))
+	// seconds: Patient Blade, the Death trees' slice C4d2 (2026-11-25). Here, before ticks are dropped below; a
+	// follower's tick credited here under Conduit pays it too (2026-12-20).
+	if (Notice.bDamageOverTime && !Notice.bEvaded)
 	{
 		UCataclysmFervour::PayForABossTick(GetAbilitySystemComponent(), Notice.Target);
 	}
@@ -1343,23 +1360,23 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	//
 	// AND, BEFORE IT, REAPER'S EMBRACE'S TEN-PIECE CULL IS ASKED FOR, ON EXACTLY THE HITS THAT RAISE IT. Ruled 2026-10-19
 	// (C2): a skill's, the basic attack's, a skill gadget's or a Tyrant's Minion's cast, each dealt by this character;
-	// NEVER A MINION'S OWN BLOW, which with Conduit is credited to this character and raises `hit_dealt`, but was dealt
-	// by the minion; and only a hit that took something from health, as an execute asks it. The request is left on the
-	// enemy and judged once the hit's damage is written: `UCataclysmAbilitySystemComponent::AskToCullOnHit`.
-	if (Notice.DealtToHealth > 0.0f && !Cast<ACataclysmMinion>(Notice.DealtBy))
+	// AND, SINCE 2026-12-20, A FOLLOWER'S BLOW CREDITED HERE UNDER CONDUIT, which until then was left out as "dealt by
+	// the minion": the project owner's ruling that every on-hit effect fires for it. Only a hit that took something from
+	// health, as an execute asks it. The request is left on the enemy and judged once the hit's damage is written:
+	// `UCataclysmAbilitySystemComponent::AskToCullOnHit`.
+	if (Notice.DealtToHealth > 0.0f)
 	{
 		Acting->AskToCullOnHit(Notice.Target);
 	}
 	// AND WHAT AN ATTACK SENT, HELD WHILE THE EVENT'S ROWS ACT, for Thousand Deaths' chain (V3b, 2026-11-25): "your
-	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT THIS
-	// CHARACTER'S ATTACK: a spell, a tick, a retaliation payment, and a minion's own blow. Put back afterwards.
-	const bool bAnAttackThatMayChain = !Notice.bIsSpell && !Notice.bDamageOverTime && !Notice.bRetaliation
-		&& !Cast<ACataclysmMinion>(Notice.DealtBy);
+	// attacks chain ... for 60% damage", ruled a share of what the hit sent before defences. NOUGHT FOR WHAT IS NOT AN
+	// ATTACK: a spell, a tick and a retaliation payment. A follower's blow credited here under Conduit is one (2026-12-20).
+	// Put back afterwards.
+	const bool bAnAttackThatMayChain = !Notice.bIsSpell && !Notice.bDamageOverTime && !Notice.bRetaliation;
 	const float WasSent = Acting->SetAttackBeingAnnouncedSent(bAnAttackThatMayChain ? Notice.Sent : 0.0f);
-	// AND WHAT ANY HIT OF THIS CHARACTER'S OWN SENT, SPELLS INCLUDED, for Crossfire's repeats (V5a, ruled X1): nought for
-	// a tick, a retaliation payment and a minion's own blow.
-	const bool bAHitThatMayBeRepeated =
-		!Notice.bDamageOverTime && !Notice.bRetaliation && !Cast<ACataclysmMinion>(Notice.DealtBy);
+	// AND WHAT ANY HIT CREDITED TO THIS CHARACTER SENT, SPELLS INCLUDED, for Crossfire's repeats (V5a, ruled X1) and
+	// Flaying Lash's echo: nought for a tick and a retaliation payment. A follower's blow under Conduit counts (2026-12-20).
+	const bool bAHitThatMayBeRepeated = !Notice.bDamageOverTime && !Notice.bRetaliation;
 	const float WasHitSent = Acting->SetHitBeingAnnouncedSent(bAHitThatMayBeRepeated ? Notice.Sent : 0.0f);
 	// AND EVERYTHING THE HIT LANDED, its shield's part included, for the rows that lay an ailment on it: the owner's
 	// ruling of 2026-11-26. Held across the three events below, which are all this hit's, and put back after them.
@@ -1368,10 +1385,11 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// critical (the War trees' engine slice E2, 2026-11-27). Put back straight after.
 	const int32 WasCriticalForHitDealt = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
 	// WHETHER THIS IS A HIT OF THE WEARER'S, held around every event this function raises for it, for the two drawbacks
-	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a minion's blow and not a blow returned
-	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5.
+	// that change the chance rolls made for a hit (`CataclysmChanceRolls`). Not a follower's blow and not a blow returned
+	// for a blow taken, as the coordinating session ruled on 2026-12-18 (R3). The new-code drawbacks' slice 5. ONE OF
+	// THE TWO THINGS HERE THAT STILL TELL A FOLLOWER'S BLOW APART: the drawbacks' own question, not an effect.
 	const int32 WasTheWearers = Acting->SetHitBeingAnnouncedAsTheWearers(
-		!Cast<ACataclysmMinion>(Notice.DealtBy) && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
+		!bAFollowersBlow && !Notice.bRetaliation ? (Notice.bCritical ? 1 : 0) : -1);
 	ON_SCOPE_EXIT { Acting->SetHitBeingAnnouncedAsTheWearers(WasTheWearers); };
 	// AND THE MULTIPLIER IT WAS DEALT AT, for an `echo_hit_later` echo struck at it (issue #3258, 2026-12-11).
 	const float WasCritMultiplier = Acting->SetHitBeingAnnouncedCritMultiplier(Notice.CritMultiplier);
@@ -1379,10 +1397,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// attack at max fervour". A row answering `hit_dealt` may deal a blow of its own, which comes back through here
 	// while that event is being acted on; taking the flag first means that blow finds it cleared, and cannot use the
 	// attack's one event up while the event it would raise is dropped (`ActOnEvent` acts at depth one). Never for a
-	// minion's blow or a retaliation, which are not the attack's own.
-	const bool bFirstOfTheAttack = !Notice.bRetaliation && !Cast<ACataclysmMinion>(Notice.DealtBy)
-		&& Acting->TakeAttacksFirstHit();
-	Acting->ActOnEvent(FName(TEXT("hit_dealt")), Notice.SkillTags,
+	// retaliation. A FOLLOWER'S BLOW TAKES ITS OWN ATTACK'S FLAG, from the follower's ability system: each swing or
+	// shot of a minion is an attack (`ACataclysmMinion::AttackTarget`), ruled by the coordinating session on
+	// 2026-12-20, so a minion never uses up this character's attack and its own attacks count.
+	UCataclysmAbilitySystemComponent* WhoseAttack =
+		bAFollowersBlow ? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Notice.DealtBy))
+						: Acting;
+	const bool bFirstOfTheAttack = !Notice.bRetaliation && WhoseAttack && WhoseAttack->TakeAttacksFirstHit();
+	Acting->ActOnEvent(FName(TEXT("hit_dealt")), EventTags,
 					   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 					   Notice.Target);
 	Acting->SetHitBeingAnnouncedCritMultiplier(WasCritMultiplier);
@@ -1390,15 +1412,14 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	Acting->SetHitBeingAnnouncedSent(WasHitSent);
 	Acting->SetAttackBeingAnnouncedSent(WasSent);
 
-	// AND FERVOUR FOR A BLOW THIS CHARACTER LANDED ITSELF: the Berserker's Frenzy, "all melee hits generate 2 additional
-	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's skill tags. NOT A MINION'S BLOW, for the
-	// reason the cull above gives: Conduit credits one here, and the minion dealt it. The Berserker's states, 2026-11-25.
-	if (!Cast<ACataclysmMinion>(Notice.DealtBy))
+	// AND FERVOUR FOR A BLOW CREDITED TO THIS CHARACTER: the Berserker's Frenzy, "all melee hits generate 2 additional
+	// Fervour", a row scoped to melee under `in_frenzy`, read with the blow's tags. The Berserker's states, 2026-11-25. A
+	// FOLLOWER'S BLOW UNDER CONDUIT PAYS IT TOO since 2026-12-20, read with the tags of what the blow physically is.
 	{
 		// WITH WHETHER THE BLOW WAS CRITICAL IN HAND, for Relentless' "every melee hit that does not crit" (the War
 		// trees' slice E1, 2026-11-27), put back after.
 		const int32 WasCritical = Acting->SetHitBeingAnnouncedCritical(Notice.bCritical ? 1 : 0);
-		FCataclysmWarFervour::GainOnHitDealt(Acting, Notice.SkillTags ? *Notice.SkillTags : FGameplayTagContainer());
+		FCataclysmWarFervour::GainOnHitDealt(Acting, EventTags ? *EventTags : FGameplayTagContainer());
 		Acting->SetHitBeingAnnouncedCritical(WasCritical);
 	}
 
@@ -1410,7 +1431,7 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// every hit by now. The answer was taken when the record was written.
 	if (Notice.bFirstFromAttacker)
 	{
-		Acting->ActOnEvent(FName(TEXT("first_hit_dealt")), Notice.SkillTags,
+		Acting->ActOnEvent(FName(TEXT("first_hit_dealt")), EventTags,
 						   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 						   Notice.Target);
 	}
@@ -1418,7 +1439,7 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	// enchantments' "the swing's first hit". With the same tags, amount and target as `first_hit_dealt`.
 	if (bFirstOfTheAttack)
 	{
-		Acting->ActOnEvent(FName(TEXT("first_hit_of_an_attack")), Notice.SkillTags,
+		Acting->ActOnEvent(FName(TEXT("first_hit_of_an_attack")), EventTags,
 						   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 						   Notice.Target);
 	}
@@ -1437,34 +1458,28 @@ void ACataclysmPlayerCharacter::OnSomethingWasHit(
 	if (Notice.bCritical)
 	{
 		// AND THE FERVOUR A CRITICAL STRIKE PAYS, the Shadow's starting node and Telling Blows (the Death trees' slice
-		// C4d1, 2026-11-25): "each critical strike you land", so a minion's is left out, as the cull above leaves it.
+		// C4d1, 2026-11-25): "each critical strike you land". A FOLLOWER'S REAL CRITICAL STRIKE UNDER CONDUIT PAYS IT
+		// since 2026-12-20; a summoned minion strikes critically only with Master's Edge, and that is reported now.
 		// THE BERSERKER'S TOO, "Gain 1 Fervour per critical strike", one stat and one payment since the bundle 3 merge
-		// (obligation 5): read with the blow's skill tags, so Battle Lust's "on every critical melee strike" adds to a
+		// (obligation 5): read with the blow's tags, so Battle Lust's "on every critical melee strike" adds to a
 		// melee one only. Before the critical_strike rows act, as ruled.
-		if (!Cast<ACataclysmMinion>(Notice.DealtBy))
-		{
-			UCataclysmFervour::GainOnCriticalStrike(Acting, Notice.Target,
-													Notice.SkillTags ? *Notice.SkillTags : FGameplayTagContainer());
-		}
-		Acting->ActOnEvent(FName(TEXT("critical_strike")), Notice.SkillTags,
+		UCataclysmFervour::GainOnCriticalStrike(Acting, Notice.Target, EventTags ? *EventTags : FGameplayTagContainer());
+		Acting->ActOnEvent(FName(TEXT("critical_strike")), EventTags,
 						   /*EventAmount=*/Notice.DealtToHealth, /*bLanded=*/true,
 						   Notice.Target);
 
 		// AND SKULL SPLITTER'S ARMOR REDUCTION AND DEATHMARK'S MARK ON THE CREATURE STRUCK, each paying its own cost, the
 		// first first. The Berserker's nodes of 2026-11-25. Nought for every character without them.
-		const FGameplayTagContainer CritTags = Notice.SkillTags ? *Notice.SkillTags : FGameplayTagContainer();
+		const FGameplayTagContainer CritTags = EventTags ? *EventTags : FGameplayTagContainer();
 		FCataclysmWarFervour::SkullSplitterOnCriticalStrike(Acting, Notice.Target, CritTags);
 		FCataclysmWarFervour::DeathmarkOnCriticalStrike(Acting, Notice.Target, CritTags);
 	}
 	Acting->SetHitBeingAnnouncedLanded(WasHitLanded);
 
 	// AND EVERY Nth LANDED HIT OF THE CHARACTER'S OWN ON A BOSS COUNTS AS A KILL OF IT: Death by Inches, the Death trees'
-	// slice C4d2 (2026-11-25). After the hit's own rows, so the kill's rows act on a hit already heard. A minion's hit is
-	// left out, as the cull leaves it.
-	if (!Cast<ACataclysmMinion>(Notice.DealtBy))
-	{
-		UCataclysmFervour::CountAHitOnABoss(Acting, Notice.Target);
-	}
+	// slice C4d2 (2026-11-25). After the hit's own rows, so the kill's rows act on a hit already heard. A follower's hit
+	// credited here under Conduit counts (2026-12-20).
+	UCataclysmFervour::CountAHitOnABoss(Acting, Notice.Target);
 }
 
 void ACataclysmPlayerCharacter::OnSkillWasUsed(
@@ -1724,8 +1739,23 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 			{
 				// MARKED WHILE THE ROWS ACT, as made by a hit or by a tick: Passed On's `killing_blow_was_a_hit` reads
 				// it. The Death trees' slice C4c1 (2026-11-25).
+				// A FOLLOWER'S KILL CREDITED HERE UNDER CONDUIT, naming no skill, is matched by what its killing blow
+				// physically was, as its hits are (`FollowerBlowTags`, ruled 2026-12-20): a melee kill of yours, a
+				// ranged one or an area one. Never a skill's tag.
+				FGameplayTagContainer FollowerKillTags;
+				const bool bAFollowersKill =
+					UCataclysmCombatEvents::IsACountedFollowersBlow(Notice.Killer, Notice.KillingCauser);
+				if (bAFollowersKill && !Notice.KillingSkillTags)
+				{
+					const bool bArea = Notice.KillingTags
+						&& Notice.KillingTags->HasTag(UCataclysmDamageCalculation::AreaDamageTag());
+					FollowerKillTags = UCataclysmCombatEvents::FollowerBlowTags(Notice.KillingCauser, bArea,
+																				Notice.bIsMelee, Notice.bIsRanged);
+				}
+				const FGameplayTagContainer* KillTags =
+					Notice.KillingSkillTags ? Notice.KillingSkillTags : bAFollowersKill ? &FollowerKillTags : nullptr;
 				Acting->SetActingOnAKillByAHit(!Notice.bByDamageOverTime);
-				Acting->ActOnEvent(FName(TEXT("kill")), Notice.KillingSkillTags, SlainMaximum,
+				Acting->ActOnEvent(FName(TEXT("kill")), KillTags, SlainMaximum,
 								   /*bLanded=*/true, Notice.Victim);
 				Acting->SetActingOnAKillByAHit(false);
 			}
@@ -1853,6 +1883,8 @@ void ACataclysmPlayerCharacter::OnSomethingDied(
 		}
 
 		// AND LONG HOLD, BEFORE WRUNG OUT BELOW CAN BUY ANYTHING. Issue #1515.
+		// AND THE SOUL COLLECTOR'S LAST BREATH, a share of current health, in the same call since the Soul Collector
+		// tree's slice 4 (2026-12-20).
 		// `Ravager_capstone_50`'s third option: "Killing an enemy restores 5% of
 		// your maximum health." A kill is this character's kill as above, its
 		// damage over time's included.

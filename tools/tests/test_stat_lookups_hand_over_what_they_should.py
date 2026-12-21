@@ -461,6 +461,17 @@ INVENTORY = {
         "the aura's tags as the flat reduction beside it is; no attribute, so "
         'a negative row survives and nought is the fallback; held to 75 by '
         'ReservedAfterReductions. Ruled 2026-11-27',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmMinion.cpp',
+     'FName(UCataclysmShadowImages::ExtraStrikesStat), AsTags, 0.0f'):
+        "under Conduit, the commander's hits_strike_again (Flurry of the Dead, Final Cut's third option), "
+        "asked with what the minion's blow physically is; a stat with no attribute, so nought is the "
+        'fallback (ruled by the coordinating session 2026-12-20)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
+     'FName(TEXT("minion_hits_count_as_yours")), FGameplayTagContainer(), 0.0f'):
+        "Conduit, asked of the top of a follower's chain of command for "
+        'every follower, thralls included; a keystone with no attribute, so '
+        'nought is the fallback, and no tags because it names no skill. '
+        'Moved here from the minion on 2026-12-20',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ReservedFervourSpentPercentStat), Tags, 0.0f'):
         "Bound Offering's share of a reserve held that counts as Fervour "
@@ -501,6 +512,18 @@ INVENTORY = {
         "the regeneration step with no tags because it reaches every skill's "
         "cooldown; no attribute, so nought is the fallback, and no blow is in "
         "hand. The Death trees' slice C3d",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(FervourThresholdSpiritWeaponPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Tolling Count's spirit, a percent of weapon damage, asked on the "
+        "regeneration step with no tags because the spirit is no skill's "
+        "hit; no attribute, so nought is the fallback, and no blow is in "
+        "hand. The Soul Collector tree's slice 4",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
+     'FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Last Breath's share of current health on a kill, asked with no tags "
+        "because the heal is no skill's; no attribute, so nought is the "
+        "fallback, and the blow that killed is not handed over: the heal "
+        "reads no blow's kind. The Soul Collector tree's slice 4",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(HealthRestoredOnCriticalKillStat), FGameplayTagContainer(), 0.0f'):
         "Clean Kill's share of maximum health on a kill by a critical strike, "
@@ -555,10 +578,19 @@ INVENTORY = {
         "(a thrall's are the thrall minion tags) as every minion stat is; no state and no blow, because no row "
         'on it carries a condition (minion gear step 2, 2026-12-19)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
-     'FName(MinionLifeLeechStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
+     'FName(MinionLifeLeechStat), ItsTags, 0.0f'):
         "the minion life leech affix on the dealer's commander, asked with the minion's own tags (a thrall's "
         "are the thrall minion tags); no state and no blow, because no row on it carries a condition "
         '(minion gear step 2, 2026-12-19)',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(TEXT("life_leech")), AsTags, TheirVitals ? TheirVitals->GetLifeLeech() : 0.0f'):
+        "under Conduit, the commander's own life leech, paid to the minion that dealt the blow; asked with the "
+        "minion's tags and what the blow physically is, the attribute as the fallback, as the commander's own "
+        'leech is asked. The project owner ruled on 2026-12-20 that it heals the minion and never the commander',
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmLeech.cpp',
+     'FName(TEXT("energy_shield_leech")), AsTags, TheirVitals ? TheirVitals->GetEnergyShieldLeech() : 0.0f'):
+        "under Conduit, the commander's own energy shield leech, paid into the dealing minion's energy shield "
+        'when it has one; asked as the life leech beside it is (2026-12-20)',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmDamageCalculation.cpp',
      'FName(MinionDamageTakenReductionStat), Minion ? Minion->TypeTags : UCataclysmCommand::ThrallMinionTags(), 0.0f'):
         "the minion damage taken reduction affix on the follower's commander, asked with the minion's own tags "

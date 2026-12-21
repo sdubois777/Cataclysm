@@ -257,8 +257,9 @@ bool FCataclysmSoulCollectorReworkRowsTest::RunTest(const FString&)
 		 TEXT(""), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_a_kB"), TEXT("spell_damage"), TEXT("more"), 0.5f, TEXT("class_resource_held"), 1.0f,
 		 TEXT(""), TEXT(""), 0.0f},
-		{TEXT("SoulCollector_keystone_a_kC"), TEXT("smite_nearby"), TEXT(""), 100.0f, TEXT(""), 0.0f,
-		 TEXT("fervour_threshold_reached"), TEXT(""), 0.0f},
+		// Tolling Count's spirits since the Soul Collector tree's slice 4 (2026-12-20); a blast on the threshold event before.
+		{TEXT("SoulCollector_keystone_a_kC"), TEXT("fervour_threshold_spirit_weapon_percent"), TEXT("flat"), 30.0f,
+		 TEXT(""), 0.0f, TEXT(""), TEXT(""), 0.0f},
 		{TEXT("SoulCollector_keystone_b_kB"), TEXT("attack_damage"), TEXT("more"), 20.0f, TEXT("own_stacks"), 1.0f,
 		 TEXT("kill"), TEXT("target_rarity_at_least"), 1.0f},
 		{TEXT("SoulCollector_keystone_b_kB"), TEXT("spell_damage"), TEXT("more"), 20.0f, TEXT("own_stacks"), 1.0f,
@@ -576,14 +577,15 @@ bool FCataclysmSoulCollectorReworkUnquietSoulsTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmSoulCollectorReworkTollingCountTest,
-	"Cataclysm.SoulCollectorRework.TollingCountBlastsOnRisingToAnOpenedThresholdOnceInFiveSeconds",
+	"Cataclysm.SoulCollectorRework.TheThresholdEventRisesOnReachingAnOpenedThresholdOnceInFiveSeconds",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * Tolling Count: "Each time your Fervour rises to a threshold you have opened, you release a blast dealing 100% of your
- * weapon damage to every enemy within 5 metres. Each threshold can do this once every 5 seconds." 30 points open the
- * first threshold, 20 Fervour. THE CONTROLS: the first step only records; a fall raises nothing; rising again within 5
- * seconds raises nothing; after 5 seconds it raises again.
+ * `fervour_threshold_reached`, the event raised on rising to a threshold opened, each threshold once in 5 seconds. Built
+ * for Tolling Count's old blast (issue #2951); since the Soul Collector tree's slice 4 (2026-12-20) Tolling Count sends
+ * spirits instead (`Cataclysm.ThresholdsAndKills.`) and no row hangs on the event, which is kept for one that may. 30
+ * points open the first threshold, 20 Fervour. THE CONTROLS: the first step only records; a fall raises nothing; rising
+ * again within 5 seconds raises nothing; after 5 seconds it raises again.
  */
 bool FCataclysmSoulCollectorReworkTollingCountTest::RunTest(const FString&)
 {
@@ -596,26 +598,17 @@ bool FCataclysmSoulCollectorReworkTollingCountTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Player.Wear({{TEXT("SoulCollector_keystone_a_kC"), 1}}, /*PointsBesides=*/28);
-	ACataclysmEnemyCharacter* Creature = ReworkCreature(World, FVector(3.0f * ReworkMetre, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("set-up: a creature 3 metres away"), Creature))
-	{
-		return false;
-	}
-	const float Full = CreatureHealth(Creature);
+	Player.Wear({}, /*PointsBesides=*/29);
 
 	Player.SetFervour(10.0f);
 	TestEqual(TEXT("control: the first step only records"), Player.System->RaiseFervourThresholdsReached(), 0);
 	Player.SetFervour(25.0f);
 	TestEqual(TEXT("rising to 20 raises the event once"), Player.System->RaiseFervourThresholdsReached(), 1);
-	const float AfterTheBlast = CreatureHealth(Creature);
-	TestTrue(TEXT("and the blast struck the creature 3 metres away"), AfterTheBlast < Full);
 	Player.SetFervour(10.0f);
 	TestEqual(TEXT("control: a fall raises nothing"), Player.System->RaiseFervourThresholdsReached(), 0);
 	Player.SetFervour(25.0f);
 	TestEqual(TEXT("control: rising again within 5 seconds raises nothing"),
 			  Player.System->RaiseFervourThresholdsReached(), 0);
-	TestEqual(TEXT("and strikes nothing"), CreatureHealth(Creature), AfterTheBlast, ReworkAllowance);
 	Player.SetFervour(10.0f);
 	Player.System->RaiseFervourThresholdsReached();
 	RunClock(World, 5.2f);

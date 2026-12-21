@@ -88,6 +88,7 @@
 #include "Character/CataclysmPlayerClassStats.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CataclysmPlayerState.h"
+#include "GameFramework/PlayerController.h"
 #include "Components/SphereComponent.h"
 #include "Engine/World.h"
 #include "GameplayEffect.h"
@@ -18653,14 +18654,15 @@ namespace CataclysmStatExemptionTest
 	}
 
 	/**
-	 * `fervour_threshold_reduction`, read with no reading by `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`
-	 * while the conditions are filled: Generous Count, the Death trees' slice C3d (2026-11-25). ONE FIGHTER. THE CONTROL
-	 * IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: 34 held reaches only the first threshold. Granted at a flat 6, the
-	 * second too.
+	 * `fervour_threshold_reduction_percent`, read with no reading by
+	 * `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor` while the conditions are filled: Generous Count, the
+	 * Soul Collector tree's slice 4 (2026-12-20), a share of each figure; a flat amount from the Death trees' slice C3d
+	 * until then. ONE FIGHTER. THE CONTROL IS THE SAME FIGHTER BEFORE THE STAT IS GRANTED: 34 held reaches only the first
+	 * threshold. Granted at 20%, the second too, at 40 less 8.
 	 *
 	 * WHAT THIS DOES NOT REACH. A row under a threshold being judged: `Cataclysm.FervourThreshold.`.
 	 */
-	void ProbeFervourThresholdReduction(FAutomationTestBase& Test)
+	void ProbeFervourThresholdReductionPercent(FAutomationTestBase& Test)
 	{
 		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
 		if (!Test.TestNotNull(TEXT("a world"), World))
@@ -18670,11 +18672,110 @@ namespace CataclysmStatExemptionTest
 		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
 
 		FScopedFighter Fighter(World, /*AttackDamage=*/0.0f);
-		Test.TestEqual(TEXT("control: with no fervour_threshold_reduction 34 reaches only the first"),
+		Test.TestEqual(TEXT("control: with no fervour_threshold_reduction_percent 34 reaches only the first"),
 					   Fighter.AbilitySystem->FervourThresholdsReachedFor(34.0f, 200), 1);
-		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourThresholdReductionStat, 6.0f);
-		Test.TestEqual(TEXT("with it at 6 the second too, so FervourThresholdsReachedFor really reads it"),
+		GrantFlat(Fighter.Actor, UCataclysmAbilitySystemComponent::FervourThresholdReductionPercentStat, 20.0f);
+		Test.TestEqual(TEXT("with it at 20% the second too, so FervourThresholdsReachedFor really reads it"),
 					   Fighter.AbilitySystem->FervourThresholdsReachedFor(34.0f, 200), 3);
+	}
+
+	/**
+	 * `health_restored_on_kill_of_current_percent`, read by `UCataclysmFervour::RestoreHealthOnKillAtNoCost`: Last
+	 * Breath, the Soul Collector tree's slice 4 (2026-12-20). ONE ACTOR with health and the class resource set, at 500
+	 * of 1000. THE CONTROL IS THE SAME ACTOR BEFORE THE STAT IS GRANTED: a kill restores nothing. Granted at 3, a kill
+	 * restores 15, 3% of the 500 held.
+	 *
+	 * WHAT THIS DOES NOT REACH. Long Hold beside it and a kill at full health: `Cataclysm.ThresholdsAndKills.`.
+	 */
+	void ProbeHealthRestoredOnKillOfCurrent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+
+		AActor* Actor = World->SpawnActor<AActor>();
+		UCataclysmAbilitySystemComponent* System = NewObject<UCataclysmAbilitySystemComponent>(Actor);
+		System->RegisterComponent();
+		System->AddAttributeSetSubobject(NewObject<UCataclysmVitalAttributeSet>(Actor));
+		System->AddAttributeSetSubobject(NewObject<UCataclysmClassResourceAttributeSet>(Actor));
+		System->InitAbilityActorInfo(Actor, Actor);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxHealthAttribute(), 1000.0f);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetHealthAttribute(), 500.0f);
+		Test.TestEqual(TEXT("control: with no health_restored_on_kill_of_current_percent a kill restores nothing"),
+					   UCataclysmFervour::RestoreHealthOnKillAtNoCost(System), 0.0f, 0.001f);
+		GrantFlat(Actor, UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat, 3.0f);
+		Test.TestEqual(TEXT("with it at 3 a kill at 500 restores 15, so RestoreHealthOnKillAtNoCost really reads it"),
+					   UCataclysmFervour::RestoreHealthOnKillAtNoCost(System), 15.0f, 0.001f);
+	}
+
+	/**
+	 * `fervour_threshold_spirit_weapon_percent`, read by `UCataclysmAbilitySystemComponent::SendFervourThresholdSpirits`
+	 * on the regeneration step: Tolling Count, the Soul Collector tree's slice 4 (2026-12-20). A POSSESSED DEATH PLAYER
+	 * with a Dagger and 30 passive points spent, which open the threshold at 20, holding 25 Fervour; a creature 3 metres
+	 * away. THE CONTROL IS THE SAME PLAYER BEFORE THE STAT IS GRANTED: 1.6 seconds pass and the creature is unhurt.
+	 * Granted at 30, 1.6 seconds more and a spirit has struck it.
+	 *
+	 * WHAT THIS DOES NOT REACH. Two thresholds' spirits, and the 10-metre reach: `Cataclysm.ThresholdsAndKills.`.
+	 */
+	void ProbeFervourThresholdSpiritWeaponPercent(FAutomationTestBase& Test)
+	{
+		UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+		if (!Test.TestNotNull(TEXT("a world"), World))
+		{
+			return;
+		}
+		ON_SCOPE_EXIT { World->DestroyWorld(/*bInformEngineOfWorld=*/false); };
+		const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+		ACataclysmPlayerState* SpawnedState = World->SpawnActor<ACataclysmPlayerState>();
+		APlayerController* Controller = World->SpawnActor<APlayerController>();
+		ACataclysmPlayerCharacter* Character =
+			World->SpawnActor<ACataclysmPlayerCharacter>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!Test.TestTrue(TEXT("set-up: a player"), SpawnedState && Controller && Character))
+		{
+			return;
+		}
+		SpawnedState->SetCreationChoice(FName(TEXT("Dagger")), FName(TEXT("Death")));
+		Controller->SetPlayerState(SpawnedState);
+		Controller->Possess(Character);
+		ACataclysmPlayerState* State = Character->GetPlayerState<ACataclysmPlayerState>();
+		UCataclysmEquipmentComponent* Equipment = Character->GetEquipment();
+		UCataclysmAbilitySystemComponent* System = State ? State->GetCataclysmAbilitySystemComponent() : nullptr;
+		if (!Test.TestTrue(TEXT("set-up: a possessed Death player"), State && Equipment && System))
+		{
+			return;
+		}
+		State->SetLevelAndExperience(30, 0);
+		FCataclysmPassiveAllocation Allocation;
+		Allocation.Add(FName(TEXT("Test_PointsSpentAndNothingElse")), 30);
+		State->SetPassiveAllocation(Allocation, TArray<FName>());
+		Equipment->RefreshAttributes(System);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute(), 150.0f);
+		System->SetNumericAttributeBase(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute(), 25.0f);
+
+		ACataclysmEnemyCharacter* Creature =
+			World->SpawnActor<ACataclysmEnemyCharacter>(FVector(300.0f, 0.0f, 0.0f), FRotator::ZeroRotator);
+		if (!Test.TestNotNull(TEXT("set-up: a creature 3 metres away"), Creature))
+		{
+			return;
+		}
+		Creature->SetGenericTeamId(UCataclysmTeams::IdFor(ECataclysmTeam::Monsters));
+		Creature->SetHealth(100000.0f);
+		const UAbilitySystemComponent* Its = Creature->GetAbilitySystemComponent();
+		const auto Health = [Its]()
+		{ return Its ? Its->GetNumericAttribute(UCataclysmVitalAttributeSet::GetHealthAttribute()) : -1.0f; };
+		const float Full = Health();
+
+		CataclysmTestWorld::RunClock(World, 1.6f);
+		Test.TestEqual(TEXT("control: with no fervour_threshold_spirit_weapon_percent the creature is unhurt"), Health(),
+					   Full, 0.01f);
+		GrantFlat(Character, UCataclysmAbilitySystemComponent::FervourThresholdSpiritWeaponPercentStat, 30.0f);
+		CataclysmTestWorld::RunClock(World, 1.6f);
+		Test.TestTrue(TEXT("with it at 30 a spirit struck it, so SendFervourThresholdSpirits really reads it"),
+					  Health() < Full);
 	}
 
 	/**
@@ -22840,7 +22941,9 @@ namespace CataclysmStatExemptionTest
 			{TEXT("wear_modifiers_above_fervour_points"), &ProbeWearModifiersAboveFervour},
 			{TEXT("fervour_lethal_save_every_seconds"), &ProbeFervourLethalSave},
 			{TEXT("movement_on_cooldown_fervour_cost"), &ProbeMovementOnCooldownFervourCost},
-			{TEXT("fervour_threshold_reduction"), &ProbeFervourThresholdReduction},
+			{TEXT("fervour_threshold_reduction_percent"), &ProbeFervourThresholdReductionPercent},
+			{TEXT("health_restored_on_kill_of_current_percent"), &ProbeHealthRestoredOnKillOfCurrent},
+			{TEXT("fervour_threshold_spirit_weapon_percent"), &ProbeFervourThresholdSpiritWeaponPercent},
 			{TEXT("cooldowns_recover_faster_percent"), &ProbeCooldownsRecoverFaster},
 			{TEXT("reserved_fervour_counts_as_held_percent"), &ProbeReservedFervourCountsAsHeld},
 			{TEXT("health_restored_on_critical_kill"), &ProbeHealthRestoredOnCriticalKill},

@@ -69,6 +69,68 @@ replaced by one.
 
 ---
 
+## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
+
+**SAID FIRST.**
+- **Built and run in Unreal on 2026-12-20, narrow groups and three guard proofs; no whole run.** Build "Succeeded -
+  120 actions, 110 files compiled". The editor step changed exactly `DT_PassiveEffects`, `DT_PassiveNodes` and
+  `datatable_asset_sources.json`, and `tools/tests/test_datatable_assets_are_current.py` then "18 passed". Eight
+  groups: "76 tests performed, 76 succeeded, 0 failed", none skipping part of what it checks, "Test saves: 0 written
+  and deleted, 0 left behind".
+- The workbook rows were written by `tools/reapply_soul_collector_thresholds_and_kills_workbook.py` after the Shadow
+  tree's slice S2 (#3473) merged, as the coordinating session ordered: on development `f4dd97c15`, `--check` "3
+  change(s) to make; nothing written", the write, then `--check` "every row of the thresholds and kills slice is
+  already written; nothing written". `game/Data/PassiveEffects.csv` holds 1194 rows, from 1196.
+- Nothing here has been played.
+
+**WHAT THE OWNER DECIDED.** The owner's edit of the Soul Collector tree file (2026-12-19), "fervour" written "Fervour"
+and trailing spaces dropped, as slice 3 did. Each node needed C++, because no data row can say it:
+
+| Node | Before | After |
+|---|---|---|
+| Generous Count (`SoulCollector_basic_a_c0`, 6 points) | each threshold reached 1 Fervour sooner a point | "You require 10% less Fervour per point to reach each of your Fervour related thresholds." `fervour_threshold_reduction_percent` flat 10 |
+| Tolling Count (`SoulCollector_keystone_a_kC`, 1 point) | a 100% weapon damage blast within 5 metres on rising to a threshold, each threshold once in 5 seconds | "Every second while you have reached a Fervour threshold, you send a spirit to attack the nearest enemy for 30% of your weapon damage. This happens for each unique threshold." `fervour_threshold_spirit_weapon_percent` flat 30 |
+| Last Breath (`SoulCollector_basic_spine_002`, 6 points) | 1% of maximum health a kill for every 2 points, three rows | "Each kill restores 0.5% of your current health per point." `health_restored_on_kill_of_current_percent` flat 0.5, one row |
+
+**JUDGEMENTS, ACCEPTED BY THE COORDINATING SESSION ON 2026-12-20.**
+- **Generous Count is a percent and replaces the flat stat.** Each threshold's figure is multiplied by 1 less the
+  share, held from 0 to 100, in `UCataclysmAbilitySystemComponent::FervourThresholdsReachedFor`: at 6 points, 60%, the
+  40 threshold is reached at 16. It reaches the four vow thresholds only, as the Death trees' slice C3d ruled; Steeled
+  Resolve's "above 50" and Held Close's "hold 50 or more" are conditions, not thresholds. The flat
+  `fervour_threshold_reduction` is removed, since no row uses it.
+- **Tolling Count keeps one clock per threshold** (`SendFervourThresholdSpirits`). A threshold reached starts its
+  clock; the first spirit goes 1 second later, then one a second while it stays reached; a threshold lost stops it.
+  "The nearest enemy" is the nearest living enemy within 10 metres, the reach `strike_nearest_near` uses; with none that
+  near the spirit strikes nothing. Each spirit is the character's own hit, typed Death, as Spirit Volley's are, so a
+  spirit's kill is the character's. The old blast's event `fervour_threshold_reached` stays in the code with no row.
+- **"Reached", not "above"**, in Tolling Count's sentence (ruled J2): the owner wrote "remain above a fervour
+  threshold", and since slice 3 "above" means strictly above. The test is the one every vow clause uses, at or past the
+  figure, so the sentence says "while you have reached a Fervour threshold".
+- **Last Breath is paid where Long Hold is**, by `UCataclysmFervour::RestoreHealthOnKillAtNoCost`, so every kill that
+  healed still heals: an own kill, a kill by a row's action, and a follower's kill that Death's Toll makes the
+  character's (and, under Conduit, a minion's kill, which names the character as killer). "Current health" is the
+  health at the kill, before Long Hold or Last Breath heals, paid through `TopUp`, so capped at maximum and reduced by
+  received-healing reductions like every heal. The Ravager's Long Hold keeps `health_restored_on_kill_at_no_cost`, of
+  maximum health; the two nodes no longer share a stat.
+
+**PROVED**, three guard proofs with `prove_cpp_guard`, each failing exactly the one test predicted and passing restored:
+
+| Break | Prefix | Failed with the break in |
+|---|---|---|
+| Generous Count's percent read as a flat amount | `Cataclysm.FervourThreshold.` | `GenerousCountReachesEachThresholdSooner` (5 performed, 1 failed; restored 5 of 5) |
+| Tolling Count's spirits sent once in total, not per threshold | `Cataclysm.ThresholdsAndKills.` | `TollingCountSendsOneSpiritASecondForEachThresholdHeld` (4 performed, 1 failed; restored 4 of 4) |
+| Last Breath's share read off maximum health | `Cataclysm.ThresholdsAndKills.` | `LastBreathRestoresAShareOfTheHealthHeldAtTheKill` (4 performed, 1 failed; restored 4 of 4) |
+
+**TESTS.** `Cataclysm.ThresholdsAndKills.`: Generous Count at 60% (the 40 threshold not reached at 15.9 and reached
+at 16, and 39.9 against 40 with no grant); Tolling Count with two thresholds held (two spirits after one second, four
+after two) and with one; Tolling Count striking nothing beyond 10 metres and the nearer of two enemies; Last Breath at
+3% healing 15 at 500 of 1000 health and nothing at full; and each node's real rows, which pass only once these rows
+are in the tables. `tools/tests/test_passive_effects_match_the_node_text.py` counts 1194 rows and lists Generous Count
+among the nodes whose "less" the engine multiplies; `tools/tests/test_class_passive_trees.py` counts its "10% less" as
+one more magnitude and one more non-keystone node relying on the widened rule.
+
+---
+
 ## 2026-12-20 — Follow Through's sentence says that a minion's kill repeats nothing, under the owner's Conduit ruling
 
 **SAID FIRST.** Text only. This branch changes no code, and nobody has played it.
@@ -223,6 +285,61 @@ position and edges. The numbers, Sidestep's removal, Quick Ward and the capstone
 | `test_datatable_assets_are_current.py` | 1 failed before the editor step, naming only `PassiveEdges.csv` and `PassiveNodes.csv`; 18 passed after it |
 | Unreal, one editor start | 191 of 191: `Cataclysm.Passives.` 165, `Cataclysm.ClassKillFervour.` 8, `Cataclysm.ShadowVows.` 9, `Cataclysm.StartingNodeDisplay.` 2, `Cataclysm.DeathTrees.` 7; test saves 0 written, 0 left behind |
 | C++ guard proof | none: no C++ behaviour changed; the one C++ line changed is a comment quoting Momentum's sentence |
+
+---
+
+## 2026-12-20 — Under Conduit a minion's blow is your hit for every on-hit and on-kill effect: your ailment chances ride its roll priced as yours, your leech heals the minion, and a Master's Edge critical is reported as a critical
+
+**SAID FIRST.**
+- **Written before any build.** When this entry was written nothing in it had been compiled, run in Unreal or proved.
+  The guard proofs and the Unreal run are recorded below only once they have run. **Nobody has played it.**
+- **One fault this change fixes is real without Conduit too.** A Master's Edge critical strike (a minion striking at a
+  share of its summoner's critical strike chance) was priced into the blow and then reported as a plain hit, so no
+  effect that listens for a critical strike heard it, with or without Conduit.
+
+**The rulings.** The project owner, 2026-12-20, verbatim:
+- "any on kill effects you have should be triggered by conduit"
+- "what the player expects is what we should be building"
+- ailment chance counts as on-hit, and a chance above 100% becomes magnitude, as it does for the player's own hits;
+- "Leech is also an on hit effect, but it shouldn't heal you, it should heal your minions."
+
+The coordinating session then ruled how each is built:
+- **Which rows a follower's blow matches.** It is matched by what the blow physically is
+  (`UCataclysmCombatEvents::FollowerBlowTags`): an area blow is area, a minion that fires bolts is ranged, a creature
+  minion's swing is melee, and anything else carries no delivery tag.
+- **Each swing of a minion is an attack of its own**, so `first_hit_of_an_attack` rows fire once per swing and never
+  use up the wearer's own attack.
+- **Ailments.** Under Conduit the summoner's own chances, asked with the minion's tags and the blow's delivery tag, are
+  added key by key into the minion's own chance map, and one roll is made. A magnitude's increases are added. Every
+  ailment that roll lays is the summoner's: applied in the summoner's name, dealt by the minion, and priced from **the
+  summoner's damage over time stats only**. `minion_damage` does not add, because the blow it came from already took
+  it. The ruling first said "the summoner's damage over time stats plus the minion-named ones"; there is no
+  minion-named damage over time stat to add, so the summoner's are the whole of it. The summoner's "Non-critical hits
+  cannot inflict ailments" and "Chance rolls on your hits are made twice and the worse result kept" apply to that roll.
+  Without Conduit nothing changes. The imp's designed burn and the ailments a minion type's own data lays stay the
+  minion's own.
+- **Where that roll is made:** a minion's own blow, a thrall's blow, the Chorus repeat, a minion's death explosion,
+  the death blast and a thrall's burst (`UCataclysmAilments::RollForAFollowersBlow`). The last four rolled nothing
+  before and still roll nothing without Conduit. Envenom's bleed on a critical melee blow reads the summoner's chance
+  for a follower's critical melee blow.
+- **Leech** (`UCataclysmLeech::NoteMinionHit`): the summoner's `life_leech` is paid to the minion's health, its
+  `energy_shield_leech` to the minion's energy shield when it has one, and its `mana_leech` to nothing, a minion having
+  no mana. The blow still carries the no-leech tag, so the summoner is never paid by it.
+- **Kept as they were:** Follow Through's text, which the coordinating session folds into a later slice of the Shadow
+  passive table; the strike-skill rows; and everything the design document's minion list blocks from the minion's own
+  damage.
+
+**What was built.** Three commits on `feat/conduit-covers-everything`:
+1. A follower's blow credited by Conduit raises every hit and kill event of the wearer's
+   (`ACataclysmPlayerCharacter::OnSomethingWasHit` and `OnSomethingDied` no longer leave minions out), each minion swing
+   sets the first-hit flag on the minion's own ability system, and a Master's Edge critical is carried to where the
+   blow lands as a critical (`FCataclysmHitDelivery::PricedCriticalMultiplier`), multiplied once.
+2. Strike again, crows and chain for a minion's blow; the shared ailment roll; Envenom; leech.
+3. Comments, the design document's paragraph on Conduit, and this entry.
+
+**Checks added.** `tools/tests/test_conduit_reaches_every_hit_and_kill.py` fails if a function that raises a hit or kill
+event casts its dealer to a minion. New Unreal tests in `CataclysmConduitEveryHitTests.cpp` and one in
+`CataclysmMinionAilmentChanceTests.cpp`.
 
 ---
 

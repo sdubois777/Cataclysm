@@ -312,6 +312,18 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	float CarriedCritMultiplier = 0.0f;
 
 	/**
+	 * This blow is a critical strike ALREADY PRICED at this multiplier, in per cent; nought, the default, for every other
+	 * blow. ONE WRITER: a raised minion's blow that Master's Edge made critical (`ACataclysmMinion::PriceBlowAgainst`),
+	 * whose figure already holds the multiplier. The defender reports the hit critical, should it land, at this
+	 * multiplier, and never rolls or multiplies it again. Until 2026-12-20 such a blow was dealt larger and reported as
+	 * a plain hit, so no on-critical effect heard it, with Conduit or without. Ruled by the coordinating session that
+	 * day. Handed to the defender as `PricedCriticalDataName`; it works with `bCannotCriticallyStrike` set, as a
+	 * minion's always is, because the blow does not crit here: it was critical when it was priced.
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
+	float PricedCriticalMultiplier = 0.0f;
+
+	/**
 	 * This blow ignores none of the target's armour or resistance.
 	 *
 	 * FOR A SUMMONED MINION, and for the same reason the flag above exists. A
@@ -407,6 +419,9 @@ struct CATACLYSM_API FCataclysmHitDelivery
 	 * summoner's name, so without this every imp would carry its summoner's
 	 * chance to bleed from gear. The design names it among what does not cross:
 	 * "A minion does not take the summoner's ... chance to apply an ailment".
+	 * That is the rule WITHOUT CONDUIT. Under Conduit the summoner's chances
+	 * still do not travel on the blow; they join the minion's own roll where it
+	 * lands (`UCataclysmAilments::RollForAFollowersBlow`, ruled 2026-12-20).
 	 */
 	UPROPERTY(BlueprintReadWrite, Category = "Cataclysm|Skill Effects")
 	bool bCarriesNoAilmentChance = false;
@@ -2451,6 +2466,12 @@ public:
 	 * #3258 (2026-12-11).
 	 */
 	static const TCHAR* CarriedCritMultiplierDataName;
+
+	/**
+	 * The name a blow's already-priced critical strike multiplier is stamped under:
+	 * `FCataclysmHitDelivery::PricedCriticalMultiplier`, read by `UCataclysmVitalAttributeSet`. Master's Edge, 2026-12-20.
+	 */
+	static const TCHAR* PricedCriticalDataName;
 
 	/**
 	 * The name an effect is stamped under when its blow is the consequence of a death, with any value above
