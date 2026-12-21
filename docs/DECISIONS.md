@@ -8,8 +8,15 @@ Decisions made outside the Google Drive documents, newest first.
 - **The design workbook was written on 2026-12-21, after the Ritualist edit (#3479) merged**, by
   `tools/reapply_every_point_pays_workbook.py` on the merged workbook. The Passive Effects sheet then held 1151 rows,
   and the regenerated tables matched the ones made earlier from a copy.
-- **Nothing here has been built or run in Unreal yet**, and nobody has played it. The C++ tests that pinned the old
-  steps are rewritten to the new rows; they compile and pass only once the batch's Unreal window runs.
+- **Nobody has played it.** Built and run in Unreal in one window on 2026-12-21 at 9025337ea: the build compiled 111
+  files; the DataTable assets were regenerated; nine groups passed at their predicted counts (EmpireTree. 26,
+  ShadowEdit. 5, StatPipeline. 49, ConditionalDamage. 37, FervourOnEvents. 7, FervourLossAndChain. 6, SkillPool. 13,
+  Death. 30, EvadeAndFull. 4); and the whole run printed "8096 tests performed, 8096 succeeded, 0 failed", 1470
+  saves written and deleted, 0 left behind, every declared test reported.
+- **TWO GUARD PROOFS, BOTH AS PREDICTED.** Each changed an empty-table guard's `Num() == 0` to `Num() < 0`. The passive
+  tree's (`CataclysmPassiveTree.cpp`) failed only `Cataclysm.ShadowEdit.ARemovedNodesPointsAreReturned` and passed all
+  5 restored; the empire tree's (`CataclysmEmpireTree.cpp`, section D) failed only
+  `Cataclysm.EmpireTree.ARetiredNodesPointsGoBackToTheBankFree` and passed all 26 restored.
 - **SECTION C: FOUR CONDITIONS NO ROW NAMED ARE REMOVED**, with what only they used, by the owner's rule of 2026-12-20
   that a mechanism kept for a future row is removed in the same change. The coordinating session accepted the list on
   2026-12-21. No row in either effects table named any of them, measured that day on the tables regenerated with this
