@@ -280,6 +280,12 @@ double UCataclysmEnemyScore::HealthFactor(int32 Tier)
 	return HealthFactorByTier[Held - LowestDifficultyTier];
 }
 
+double UCataclysmEnemyScore::HealthScale(int32 Tier)
+{
+	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
+	return HealthScaleByTier[Held - LowestDifficultyTier];
+}
+
 double UCataclysmEnemyScore::HeraldAndLegendaryCut(int32 Tier, int32 RarityStep)
 {
 	if (RarityStep < HeraldAndLegendaryCutLowestStep || RarityStep > HeraldAndLegendaryCutHighestStep)
@@ -309,8 +315,8 @@ double UCataclysmEnemyScore::DamageFactor(int32 Tier)
 double UCataclysmEnemyScore::DamageScale(int32 Tier, ECataclysmCityTier Ring)
 {
 	const int32 Held = FMath::Clamp(Tier, LowestDifficultyTier, HighestDifficultyTier);
-	// TIER 1 IS ITS OWN FIGURE ON EACH RING AND TIERS 3 TO 8 ARE ON THE LINE ON EVERY RING, since issue #2749 and its
-	// ring slice: see the constants.
+	// EVERY TIER IS ITS OWN FIGURE ON EACH RING: tier 1 since issue #2749's ring slice, tier 2 since 2026-12-19 and
+	// tiers 3 to 8 since 2026-12-21. See the constants.
 	if (Held == LowestDifficultyTier)
 	{
 		return FirstTierDamageScaleOn(Ring);
@@ -320,9 +326,19 @@ double UCataclysmEnemyScore::DamageScale(int32 Tier, ECataclysmCityTier Ring)
 	{
 		return SecondTierDamageScaleOn(Ring);
 	}
-	return DamageScaleLineAtFirstTier + (1.0 - DamageScaleLineAtFirstTier)
-		* static_cast<double>(Held - LowestDifficultyTier)
-		/ static_cast<double>(HighestDifficultyTier - LowestDifficultyTier);
+	int32 Row = 0;
+	switch (Ring)
+	{
+	case ECataclysmCityTier::Outpost: Row = 0; break;
+	case ECataclysmCityTier::Bulwark: Row = 1; break;
+	case ECataclysmCityTier::Sanctuary: Row = 2; break;
+	case ECataclysmCityTier::Pillar: Row = 3; break;
+	default:
+		// NO OTHER RING EXISTS. Read as an Outpost, as `FirstTierDamageScaleOn` reads it.
+		Row = 0;
+		break;
+	}
+	return DamageScaleFromThirdTier[Row][Held - LowestDifficultyTier - 2];
 }
 
 double UCataclysmEnemyScore::FirstTierDamageScaleOn(ECataclysmCityTier Ring)

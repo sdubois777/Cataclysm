@@ -3540,8 +3540,11 @@ namespace
 	// as the Boss on the same floor, which is an ordinary floor's Boss and rises with the ordinary scale. The arena boss
 	// is held at its old plain hit; the Stalker is not tied to it. The time for it to kill the reference player falls
 	// from 750 s to 64 s.
-	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.42f, 0.46f, 0.45f, 0.51f, 0.49f, 0.46f};
-	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 2.20f, 3.43f, 5.11f, 6.93f, 9.80f, 13.43f};
+	// TIERS 3 TO 8 RE-FITTED 2026-12-21 BY THE SAME RULE, when they were scaled from tier 2 (`UCataclysmEnemyScore::
+	// DamageScaleFromThirdTier` and `HealthScaleByTier`): health 0.42, 0.46, 0.45, 0.51, 0.49, 0.46 and damage 2.20,
+	// 3.43, 5.11, 6.93, 9.80, 13.43 until then. Tier 3's damage is 0.5750 before rounding.
+	constexpr float CorruptedStalkerHealthMultipliers[8] = {0.23f, 0.38f, 0.36f, 0.37f, 0.38f, 0.46f, 0.49f, 0.47f};
+	constexpr float CorruptedStalkerDamageMultipliers[8] = {0.05f, 0.58f, 0.58f, 0.60f, 0.66f, 0.68f, 0.93f, 1.26f};
 }
 
 float UCataclysmDungeonModifierEffects::CorruptedStalkerHealthMultiplier(int32 DifficultyTier)
