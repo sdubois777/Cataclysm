@@ -140,7 +140,6 @@ def test_the_game_mode_charges_the_runs_effective_walk() -> None:
     charge = body(code(GAME_MODE), "void ACataclysmDungeonGameMode::SpendFloorTimeInTheEmpire()")
     assert "Run->SpendFloorTime(static_cast<float>(Run->WalkDaysForFloor(*Dungeon, ChooseFloorNumber())))" in charge, (
         "the game mode no longer charges a floor whole days of the run's effective walk")
-    assert "Dungeon->WalkDaysPerFloor()" not in charge
     assert "WalkDaysPerFloorFor" not in charge
 
 

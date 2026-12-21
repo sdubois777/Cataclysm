@@ -1121,9 +1121,6 @@ bool FCataclysmSurgeWalkDaysTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("and the upgraded one costs four days fewer"),
 			  Quicker.WalkDays, Plain.WalkDays - 4.0f, 0.0001f);
 
-	TestTrue(TEXT("so each of its floors costs less than a day"),
-			 Quicker.WalkDaysPerFloor() < Plain.WalkDaysPerFloor());
-
 	// A DUNGEON NEVER COSTS LESS THAN A DAY IN TOTAL, which the sheet states.
 	// One that cost nothing would be free, and the empire layer's whole tension
 	// is that nothing is.
@@ -1138,16 +1135,6 @@ bool FCataclysmSurgeWalkDaysTest::RunTest(const FString& Parameters)
 			  1.0f, 0.0001f);
 	TestEqual(TEXT("and it is still as deep as it was"), Floored.Floors,
 			  Plain.Floors);
-
-	// A DUNGEON NOBODY SET A WALK COST ON COSTS THE ORDINARY DAY A FLOOR, which
-	// is what a hand-built dungeon in a test and a save from before this field
-	// existed both are.
-	FCataclysmDungeon ByHand;
-	ByHand.Floors = 12;
-
-	TestEqual(TEXT("an unset walk cost is one day a floor"),
-			  ByHand.WalkDaysPerFloor(), UCataclysmDayClock::DaysPerFloor,
-			  0.0001f);
 
 	return true;
 }
@@ -1900,9 +1887,6 @@ bool FCataclysmSurgeCowLevelWalkTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("a Cow Level costs two days a floor"), Plain.WalkDays,
 			  Plain.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f, 0.0001f);
 
-	TestEqual(TEXT("so each of its floors costs two days"),
-			  Plain.WalkDaysPerFloor(), 2.0f, 0.0001f);
-
 	// AND CANNOT BE REDUCED. The upgrade is worth four days on any other dungeon
 	// this city receives, and nothing here.
 	TestEqual(TEXT("four days off a Cow Level is no days off a Cow Level"),
@@ -2002,13 +1986,16 @@ bool FCataclysmSurgeWaveSubTypesTest::RunTest(const FString& Parameters)
 			if (Dungeon.SubType == ECataclysmDungeonSubType::CowLevel)
 			{
 				TestEqual(TEXT("a Cow Level in a wave costs two days a floor"),
-						  Dungeon.WalkDaysPerFloor(), 2.0f, 0.0001f);
+						  Dungeon.WalkDays,
+						  Dungeon.Floors * UCataclysmDayClock::DaysPerFloor * 2.0f,
+						  0.0001f);
 			}
 			else
 			{
 				TestEqual(TEXT("and anything else costs the ordinary one"),
-						  Dungeon.WalkDaysPerFloor(),
-						  UCataclysmDayClock::DaysPerFloor, 0.0001f);
+						  Dungeon.WalkDays,
+						  Dungeon.Floors * UCataclysmDayClock::DaysPerFloor,
+						  0.0001f);
 			}
 		}
 	}

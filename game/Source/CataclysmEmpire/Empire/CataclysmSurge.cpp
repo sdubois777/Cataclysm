@@ -186,21 +186,6 @@ int32 UCataclysmSurgeScheduler::HalvedByTacticalEntry(int32 Floors, int32 HalveF
 	return (HalveFloorsFrom > 0 && Floors >= HalveFloorsFrom) ? FMath::DivideAndRoundUp(Floors, 2) : Floors;
 }
 
-float FCataclysmDungeon::WalkDaysPerFloor() const
-{
-	const int32 Walked = FMath::Max(1, FloorsWalked());
-
-	// NOBODY SET IT, SO A FLOOR COSTS THE ORDINARY DAY. A dungeon built by hand
-	// in a test, or one from a save written before this field existed, behaves
-	// exactly as it did before.
-	if (WalkDays <= 0.0f)
-	{
-		return UCataclysmDayClock::DaysPerFloor;
-	}
-
-	return WalkDays / Walked;
-}
-
 // ---------------------------------------------------------------------------
 // What a dungeon does differently
 // ---------------------------------------------------------------------------

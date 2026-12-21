@@ -2087,6 +2087,17 @@ public:
 	TArray<int32> DungeonsOn(int32 CityId) const;
 
 	/**
+	 * Puts dungeons in the order they resolve, soonest first, and dungeons with
+	 * the same days left in the order they arrived on the map.
+	 *
+	 * THE CITY SCREEN AND THE TWO CITY UPGRADES THAT REMOVE DUNGEONS ALL READ
+	 * THIS ONE, so the first dungeon on the screen is the first an upgrade
+	 * removes, unless it is of a kind that upgrade leaves alone. Timers are whole
+	 * days since 2026-12-21, so ties are common.
+	 */
+	void SortSoonestFirst(TArray<int32>& DungeonIds) const;
+
+	/**
 	 * The Divine Edict this dungeon carries today because an Ascendant left it
 	 * on the dungeon's city, or none.
 	 *

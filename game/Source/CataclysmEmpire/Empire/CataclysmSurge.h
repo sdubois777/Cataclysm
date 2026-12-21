@@ -444,15 +444,6 @@ struct CATACLYSMEMPIRE_API FCataclysmDungeon
 	int32 FloorsWalked() const;
 
 	/**
-	 * The stored walk's average days a floor: the walk divided by the floors
-	 * walked (`FloorsWalked`), before the empire tree and any rounding.
-	 *
-	 * NOT WHAT A FLOOR IS CHARGED. That is `UCataclysmEmpireRun::WalkDaysForFloor`,
-	 * whole days since 2026-12-21. No game code reads this one; tests do.
-	 */
-	float WalkDaysPerFloor() const;
-
-	/**
 	 * The dungeon's base depth: the floors it was rolled with, after Tactical Entry's halving, before every floor
 	 * modifier. `Floors` less `UpgradeFloors`, never below one; the arenas walked for a Cataclysm boss dungeon.
 	 *
