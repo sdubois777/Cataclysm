@@ -29,7 +29,9 @@
  * Critical strikes, executes and kills that speed the next one (the Death trees' slice C4d1, 2026-11-25): the Shadow's
  * "2 for each critical strike you land" and Telling Blows; the Soul Collector's Reaper's Edge; the Shadow's Relentless
  * and Chain Execution. Three tests give rows by hand; three go through a real player's hit and kill handlers, on the
- * scene `Cataclysm.Swarm.` builds; one reads the real rows.
+ * scene `Cataclysm.Swarm.` builds; one reads the real rows. SINCE THE SHADOW TREE'S SLICE S4 (2026-12-20) Chain
+ * Execution is an own stack of critical strike multiplier on a kill, not the next-hit charge, and no row grants that
+ * charge on a kill: the charge test below builds its row by hand and still proves the `kill` path the generator allows.
  */
 
 namespace CataclysmCritsAndExecutesTest
@@ -380,14 +382,15 @@ bool FCataclysmCritsRelentlessTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsChainTest,
-	"Cataclysm.CritsAndExecutes.ChainExecutionMakesTheNextLandedHitCriticalAndOnlyThatOne",
+	"Cataclysm.CritsAndExecutes.AKillsChargeMakesTheNextLandedHitCriticalAndOnlyThatOne",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The whole path, with every roll pinned to miss a critical strike. A real player holding Chain Execution's row kills a
- * creature with a blow and holds the charge; its next blow takes more than one and a fifth of a plain blow, and the
- * charge is used; the blow after takes a plain blow. THE CONTROL: after another kill, at 2.5 seconds the charge has run
- * out and the blow is plain.
+ * The whole path, with every roll pinned to miss a critical strike. A real player holding a next-hit charge row on
+ * `kill`, built here (Chain Execution's row until the Shadow tree's slice S4, 2026-12-20; no shipped row grants it on a
+ * kill now), kills a creature with a blow and holds the charge; its next blow takes more than one and a fifth of a
+ * plain blow, and the charge is used; the blow after takes a plain blow. THE CONTROL: after another kill, at 2.5
+ * seconds the charge has run out and the blow is plain.
  */
 bool FCataclysmCritsChainTest::RunTest(const FString&)
 {
@@ -406,7 +409,7 @@ bool FCataclysmCritsChainTest::RunTest(const FString&)
 	Chain.Event = FName(TEXT("kill"));
 	Chain.Percent = 2.0f;
 	Chain.bNextHitCritical = true;
-	Chain.TriggerKey = FName(TEXT("Passive_Shadow_capstone_100_Option2:next_hit_critical:kill"));
+	Chain.TriggerKey = FName(TEXT("Test:next_hit_critical:kill"));
 	Scene.System->SetPoolActions({Chain});
 
 	const float M = CritMetre;
@@ -461,8 +464,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmCritsRealRowsTest,
 /**
  * The real rows, read from the passive effects table: the Shadow's starting node's 2 for a critical strike; Telling
  * Blows' 1 per point on an Elite or stronger; Reaper's Edge's execute below 15% on a hit and 100% more Fervour on an
- * execute's kill; Relentless's 1 second off every cooldown at a kill for each whole hundred held; Chain Execution's 2
- * seconds.
+ * execute's kill; Relentless's 1 second off every cooldown at a kill for each whole hundred held; Chain Execution's
+ * +10% increased critical strike multiplier, one own stack a kill for 4 seconds with no cap (the Shadow tree's slice
+ * S4, 2026-12-20; it was the next-hit charge for 2 seconds).
  */
 bool FCataclysmCritsRealRowsTest::RunTest(const FString&)
 {
@@ -540,9 +544,14 @@ bool FCataclysmCritsRealRowsTest::RunTest(const FString&)
 	const TArray<const FCataclysmPassiveEffectRow*> Chain = RowsOf(TEXT("Shadow_capstone_100"), 2);
 	if (TestEqual(TEXT("Chain Execution: one row"), Chain.Num(), 1))
 	{
-		TestEqual(TEXT("Chain Execution: the charge"), Chain[0]->Action, FString(TEXT("next_hit_critical")));
-		TestEqual(TEXT("Chain Execution: at a kill"), Chain[0]->ActionEvent, FString(TEXT("kill")));
-		TestEqual(TEXT("Chain Execution: 2 seconds"), Chain[0]->ValuePerPoint, 2.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: critical strike multiplier"), Chain[0]->Stat, FString(TEXT("crit_multiplier")));
+		TestEqual(TEXT("Chain Execution: increased"), Chain[0]->ValueKind, FString(TEXT("increased")));
+		TestEqual(TEXT("Chain Execution: 10%"), Chain[0]->ValuePerPoint, 10.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: an own stack"), Chain[0]->Scale, FString(TEXT("own_stacks")));
+		TestEqual(TEXT("Chain Execution: one a kill"), Chain[0]->ActionEvent, FString(TEXT("kill")));
+		TestEqual(TEXT("Chain Execution: 4 seconds"), Chain[0]->StackSeconds, 4.0f, 0.001f);
+		TestEqual(TEXT("Chain Execution: no cap"), Chain[0]->ScaleMaxSteps, 0);
+		TestTrue(TEXT("Chain Execution: no longer the next-hit charge"), Chain[0]->Action.IsEmpty());
 	}
 	return true;
 }

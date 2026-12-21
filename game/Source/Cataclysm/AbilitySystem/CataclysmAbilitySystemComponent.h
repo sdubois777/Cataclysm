@@ -984,9 +984,10 @@ public:
 	bool IsBeingExecuted() const { return bBeingExecuted; }
 
 	/**
-	 * Whether this character's next hit is to be a critical strike: a Chain Execution charge granted on a kill and not
-	 * yet run out or used. Read by the defender's attribute set when it builds the hit; a landed critical strike made
-	 * with it uses it (`SpendNextHitCritical`). The Death trees' slice C4d1 (2026-11-25).
+	 * Whether this character's next hit is to be a critical strike: a charge granted by an evasion (Slip) or a full bar
+	 * (Brim), on a kill by Chain Execution until the Shadow tree's slice S4, 2026-12-20, and not yet run out or used.
+	 * Read by the defender's attribute set when it builds the hit; a landed critical strike made with it uses it
+	 * (`SpendNextHitCritical`). The Death trees' slice C4d1 (2026-11-25).
 	 */
 	bool HoldsNextHitCritical() const;
 
@@ -2571,8 +2572,9 @@ public:
 	static const TCHAR* PassBleedLeftToStrongestAction;
 
 	/**
-	 * The action that makes the wearer's next landed hit within its seconds a critical strike: Chain Execution. The Death
-	 * trees' slice C4d1 (2026-11-25). `tools/generate_datatables.py` holds the same name as `NEXT_HIT_CRITICAL_ACTION`.
+	 * The action that makes the wearer's next landed hit within its seconds a critical strike: Slip and Brim, and Chain
+	 * Execution until the Shadow tree's slice S4, 2026-12-20. The Death trees' slice C4d1 (2026-11-25).
+	 * `tools/generate_datatables.py` holds the same name as `NEXT_HIT_CRITICAL_ACTION`.
 	 */
 	static const TCHAR* CriticalNextHitAction;
 
@@ -8920,7 +8922,7 @@ protected:
 	/** Set only while `ExecuteIfLeftBelow` kills this character. See `IsBeingExecuted`. */
 	bool bBeingExecuted = false;
 
-	/** When the Chain Execution charge runs out, in world seconds; -1 for none. See `HoldsNextHitCritical`. */
+	/** When the next-hit critical strike charge runs out, in world seconds; -1 for none. See `HoldsNextHitCritical`. */
 	float NextHitCriticalUntilSeconds = -1.0f;
 
 	/** How many critical strikes that charge holds: 1, or 2 after a doubled evasion. See `SpendNextHitCritical`. */
