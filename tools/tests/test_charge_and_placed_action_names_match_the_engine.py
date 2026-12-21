@@ -513,10 +513,11 @@ def test_the_generator_accepts_exactly_the_damage_immunity_name_the_engine_has()
 
 
 def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has() -> None:
-    """Ruled 2026-10-12. And the three lines of code the action needs are in the
-    engine as code and not only named in a comment: the item sets the flag from
-    the name, the row loop asks the flag and whether the blow was a tick, and
-    `NoteHitTaken` says whether it was for the length of its call."""
+    """Ruled 2026-10-12. And the code the action needs is in the engine as
+    code and not only named in a comment: the item sets the flag from the name,
+    the row loop asks the flag and whether the blow landed, and `NoteHitTaken`
+    returns before raising `hit_taken` for a blow that is not a hit -- a tick
+    or an aura's pulse, since 2026-12-21 -- which is how a tick moves nobody."""
     assert gen.TELEPORT_RANDOMLY_ACTION == engine_names()["TeleportRandomlyAction"]
     assert gen.TELEPORT_RANDOMLY_ACTION not in gen.POOL_ACTIONS
     source = SOURCE.read_text(encoding="utf-8")
@@ -524,9 +525,11 @@ def test_the_generator_accepts_exactly_the_teleport_randomly_name_the_engine_has
                      if not line.lstrip().startswith(("//", "*", "/*")))
     assert re.search(
         r"if \(Action\.bTeleportRandomly\)\s*\{\s*"
-        r"if \(bLanded && !bHitBeingAnnouncedIsATick && ", code)
-    assert ("TGuardValue<bool> SaysWhetherATick(bHitBeingAnnouncedIsATick, bDamageOverTime);"
-            in code)
+        r"if \(bLanded && !StackedThisEvent\.Contains\(Action\.TriggerKey\)", code)
+    note = code[code.index("void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor*"):]
+    assert re.search(r"if \(bNotAHit\)\s*\{\s*return;\s*\}", note)
+    assert (note.index("if (bNotAHit)")
+            < note.index('ActOnEvent(FName(TEXT("hit_taken"))'))
     item = (SOURCE.parents[1] / "Items" / "CataclysmItem.cpp").read_text(encoding="utf-8")
     assert re.search(
         r"Action\.bTeleportRandomly = Effect->Action\.Equals\(\s*"
@@ -1738,8 +1741,9 @@ def test_avenging_deads_condition_is_judged_at_the_grant_and_hit_taken_carries_t
     assert re.search(r"TGuardValue<float> SaysHowMuchItTook\(HitBeingAnnouncedPercentOfMaxHealth, "
                      r"PercentOfMaxHealthLost\);\s*ActOnEvent\(FName\(TEXT\(\"hit_taken\"\)\), nullptr, "
                      r"FMath::Max\(0\.0f, PercentOfMaxHealthLost\), bLanded,\s*"
-                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge.
-                     r"bDamageOverTime \|\| bOwnBlow \? nullptr : Attacker\);", engine)
+                     # AND WHO STRUCK, the War line's V3a, beside it since the bundle 3 merge. A tick never reaches
+                     # this call since 2026-12-21 ("yes, ignore dot"), so only the character's own blow names nobody.
+                     r"bOwnBlow \? nullptr : Attacker\);", engine)
     assert "State.HitTakenPercentOfMaxHealth = HitBeingAnnouncedPercentOfMaxHealth;" in engine
     item = code_without_comments(SOURCE.parents[1] / "Items" / "CataclysmItem.cpp")
     # THROUGH `IsJudgedWhereItsStackIsGranted` SINCE THE SOUL COLLECTOR KEYSTONE REWORK (issue #2951), which asks

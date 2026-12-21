@@ -4762,40 +4762,55 @@ const TCHAR* UCataclysmAbilitySystemComponent::HitTakenCancelsSkillsStat = TEXT(
 
 void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded)
 {
-	// NOBODY NAMED AND NOT A TICK. A blow nobody is named for interrupts as any
+	// NOBODY NAMED AND A HIT. A blow nobody is named for interrupts as any
 	// other landed blow does; see the form below.
-	NoteHitTaken(bLanded, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	NoteHitTaken(bLanded, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 }
 
-void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* Attacker, bool bDamageOverTime,
+void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* Attacker, bool bNotAHit,
 												float PercentOfMaxHealthLost, bool bBlocked)
 {
-	// WHETHER A LANDED HIT THAT IS NOT A TICK WAS BLOCKED, HELD WHILE THE ROWS ACT, for `hit_taken_was_unblocked`
-	// (Consecutive Blocks, the War trees' engine slice E2, 2026-11-27). -1 for anything else, which refuses.
-	TGuardValue<int32> SaysWhetherBlocked(HitTakenBlockedNow, bLanded && !bDamageOverTime ? (bBlocked ? 1 : 0) : -1);
-	if (const UWorld* World = GetWorld())
+	// THE LANDED BLOWS, TICKS INCLUDED, for Thin Air's "Taking damage" (2026-11-25): damage includes a tick, and an
+	// evaded blow is not damage. The one reading here that a tick still moves; left as it is on 2026-12-21, when the
+	// owner's "yes, ignore dot" was ruled for hits.
+	const UWorld* World = GetWorld();
+	if (World && bLanded)
+	{
+		LastLandedHitTakenAtSeconds = World->GetTimeSeconds();
+	}
+
+	// AND A BLOW TAKEN, TICK OR NOT, IS HALF OF WHAT "IN COMBAT" MEANS. Issue #1815.
+	NoteCombatEvent();
+
+	// A DAMAGE-OVER-TIME TICK OR AN AURA'S PULSE IS NOT A HIT, AND NOTHING BELOW ANSWERS IT. The owner, 2026-12-21:
+	// "yes, ignore dot", for the `hit_taken` event and the `seconds_after_hit_taken` condition, with an aura's pulse
+	// read as a tick is, as the owner's ruling of 2026-12-16 reads them for whatever answers being struck. Until then
+	// both counted a tick, and five readers below refused one each on their own.
+	if (bNotAHit)
+	{
+		return;
+	}
+
+	// WHETHER A LANDED HIT WAS BLOCKED, HELD WHILE THE ROWS ACT, for `hit_taken_was_unblocked` (Consecutive Blocks, the
+	// War trees' engine slice E2, 2026-11-27). -1 for an evaded blow, which refuses.
+	TGuardValue<int32> SaysWhetherBlocked(HitTakenBlockedNow, bLanded ? (bBlocked ? 1 : 0) : -1);
+	if (World)
 	{
 		LastHitTakenAtSeconds = World->GetTimeSeconds();
-		// AND THE GAP BETWEEN THE LAST TWO LANDED HITS THAT WERE NOT TICKS, for `two_hits_taken_within_seconds` (Counter
-		// Stance, the War trees' engine slice E2, 2026-11-27). Set before the rows below act, so the second hit counts.
-		if (bLanded && !bDamageOverTime)
+		// AND THE GAP BETWEEN THE LAST TWO LANDED HITS, for `two_hits_taken_within_seconds` (Counter Stance, the War
+		// trees' engine slice E2, 2026-11-27). Set before the rows below act, so the second hit counts.
+		if (bLanded)
 		{
 			SecondsBetweenLastTwoHitsTaken = LastNonTickHitTakenAtSeconds >= 0.0f
 				? LastHitTakenAtSeconds - LastNonTickHitTakenAtSeconds
 				: -1.0f;
 			LastNonTickHitTakenAtSeconds = LastHitTakenAtSeconds;
 		}
-		// AND THE LANDED BLOWS APART, for Thin Air's "Taking damage" (2026-11-25): an evaded blow is a hit and not damage.
-		if (bLanded)
-		{
-			LastLandedHitTakenAtSeconds = LastHitTakenAtSeconds;
-		}
 	}
 
-	// AND A GADGET'S LANDED BLOW IS ITS SUMMONER'S "UNDER ATTACK". The Saboteur's device conditions, 2026-11-25
-	// (Overcautious): a landed blow and not a tick, on a gadget (`ACataclysmMinion::IsGadget`), told to the summoner's
-	// ability system.
-	if (bLanded && !bDamageOverTime)
+	// AND A GADGET'S LANDED HIT IS ITS SUMMONER'S "UNDER ATTACK". The Saboteur's device conditions, 2026-11-25
+	// (Overcautious): a landed hit on a gadget (`ACataclysmMinion::IsGadget`), told to the summoner's ability system.
+	if (bLanded)
 	{
 		const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(GetAvatarActor());
 		if (Gadget && Gadget->IsGadget())
@@ -4808,17 +4823,14 @@ void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* 
 		}
 	}
 
-	// AND A HIT TAKEN IS HALF OF WHAT "IN COMBAT" MEANS. Issue #1815.
-	NoteCombatEvent();
-
 	// AND IT CUTS SHORT THE SKILLS THIS CHARACTER IS USING, IF A ROW SAYS SO.
-	// Ruled 2026-10-08. A LANDED HIT, NOT A TICK, AND NOT THE CHARACTER'S OWN.
+	// Ruled 2026-10-08. A LANDED HIT, AND NOT THE CHARACTER'S OWN.
 	//
 	// THE CHARACTER'S OWN IS ITS BODY OR ITS OWNER. A player's ability system is
 	// owned by the player state and worn by the pawn, and a blow may name
 	// either as its instigator.
 	const bool bOwnBlow = Attacker && (Attacker == GetAvatarActor() || Attacker == GetOwnerActor());
-	if (bLanded && !bDamageOverTime && !bOwnBlow)
+	if (bLanded && !bOwnBlow)
 	{
 		// ASKED FOR EACH RUNNING SKILL WITH ITS OWN TAGS, so a row requiring
 		// `Type.Channel` reaches a channelled skill and no other, and a row with
@@ -4856,31 +4868,25 @@ void UCataclysmAbilitySystemComponent::NoteHitTaken(bool bLanded, const AActor* 
 	// AFTER THE CANCEL, AND THE ORDER IS DELIBERATE. A row that answers a hit by
 	// starting something was not running when the hit landed, so what it starts
 	// here is not among the skills collected above.
-	//
-	// AND WHETHER THE BLOW WAS A TICK IS HELD WHILE THE ROWS ACT, for the one action ruled to act on a hit and not
-	// on a tick: `TeleportRandomlyAction`, 2026-10-12. The event itself carries no such fact. Put back when this
-	// call returns, so it reads false at every other time.
-	TGuardValue<bool> SaysWhetherATick(bHitBeingAnnouncedIsATick, bDamageOverTime);
 	// AND HOW MUCH OF MAXIMUM HEALTH IT TOOK, for Avenging Dead (the Death trees' slice C6d2), as ruled (Q2): held while
 	// announced, for the condition, and carried as the event's amount, nought when unknown. No row on `hit_taken` read
 	// the amount before (it was nought): its pool actions take a share of the maximum, its own stacks count, and its
 	// status lands on the wearer, none of them sized by the amount.
 	TGuardValue<float> SaysHowMuchItTook(HitBeingAnnouncedPercentOfMaxHealth, PercentOfMaxHealthLost);
 	// AND WHO STRUCK, since the War vow options' third slice, V3a (2026-11-25), ruled "any hit: pass the attacker on
-	// hit taken" for Thornwall's stack. NOT FOR A TICK, which is not a hit (ruled the same day: "a landed hit only"),
-	// and not for the character's own blow, which has no other character to place anything on. A row that places a
+	// hit taken" for Thornwall's stack. Not for the character's own blow, which has no other character to place
+	// anything on (a tick never reaches here: see the return above). A row that places a
 	// stack acts only on a landed event naming a character, so an evaded blow places nothing either. NO SHIPPED ROW
 	// ON `hit_taken` READ A TARGET BEFORE THIS: its three action rows (`health`, `apply_status_to_self`,
 	// `teleport_randomly`) and Feasting's own-stack row all act on the wearer, and none carries a target condition.
 	ActOnEvent(FName(TEXT("hit_taken")), nullptr, FMath::Max(0.0f, PercentOfMaxHealthLost), bLanded,
-			   bDamageOverTime || bOwnBlow ? nullptr : Attacker);
+			   bOwnBlow ? nullptr : Attacker);
 
-	// AND A LANDED BLOW THAT IS NOT A TICK MAY SUMMON A WARHOUND, Warlord's Will's six-piece. Ruled 2026-10-18 (Q4):
-	// "10% per blow taken through hit_taken with its 0.25 s trigger cooldown; damage-over-time ticks do not count". The
-	// blows that raise `hit_taken` above as landed, less the ticks, as `TeleportRandomlyAction` reads them. The roll,
-	// the quarter second and the summon are `ACataclysmMinion::RollForWarhoundOnHitTaken`'s; a character with no such
-	// row stops at its first stat.
-	if (bLanded && !bDamageOverTime)
+	// AND A LANDED HIT MAY SUMMON A WARHOUND, Warlord's Will's six-piece. Ruled 2026-10-18 (Q4): "10% per blow taken
+	// through hit_taken with its 0.25 s trigger cooldown; damage-over-time ticks do not count". The blows that raise
+	// `hit_taken` above as landed. The roll, the quarter second and the summon are
+	// `ACataclysmMinion::RollForWarhoundOnHitTaken`'s; a character with no such row stops at its first stat.
+	if (bLanded)
 	{
 		ACataclysmMinion::RollForWarhoundOnHitTaken(GetAvatarActor());
 	}
@@ -10844,11 +10850,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			// AND A COOLDOWN, WHEN THE ROW'S SENTENCE STATES ONE. Issue #1833
 			// group D part 2, ruled 2026-09-30: an own stack takes none by
 			// default, and an explicit one starts when the stack is granted.
-			// AND NO STACK FOR A TICK TAKEN, on `hit_taken` only. Ruled 2026-10-26 for Feasting's random buff (issue
-			// #2538, batch 3): "Only a landed blow counts; damage-over-time ticks and evaded blows do not." No authored
-			// own-stack row was on `hit_taken` that day, and every other event is left as it was.
-			if (bLanded && !(bHitBeingAnnouncedIsATick && Event == FName(TEXT("hit_taken")))
-				&& !StackedThisEvent.Contains(Action.StackKey)
+			// A TICK TAKEN GRANTS NO STACK ON `hit_taken` (Feasting's random buff, ruled 2026-10-26, issue #2538 batch
+			// 3) because `NoteHitTaken` no longer raises the event for a tick, since 2026-12-21.
+			if (bLanded && !StackedThisEvent.Contains(Action.StackKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.StackKey);
@@ -11857,9 +11861,9 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			continue;
 		}
 		// THE WEARER IS MOVED TO A RANDOM REACHABLE POINT NEARBY. Ruled 2026-10-12 under the owner's delegation, for
-		// "Teleport to a random location within 4 meters when hit". Landed only, once per row per event, and NOT ON A
-		// TICK of damage over time, which reaches `hit_taken` as every blow does and is said by
-		// `bHitBeingAnnouncedIsATick`. The row's value is the furthest it may be moved, in metres.
+		// "Teleport to a random location within 4 meters when hit". Landed only, once per row per event. Not on a tick
+		// of damage over time, which since 2026-12-21 does not raise `hit_taken` at all. The row's value is the furthest
+		// it may be moved, in metres.
 		//
 		// ITS COOLDOWN STARTS ONLY WHEN THE WEARER WAS MOVED. A hit that finds no point starts no wait.
 		//
@@ -11867,7 +11871,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// health, so the hit that moves the wearer is taken in full where the wearer stood.
 		if (Action.bTeleportRandomly)
 		{
-			if (bLanded && !bHitBeingAnnouncedIsATick && !StackedThisEvent.Contains(Action.TriggerKey)
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
@@ -11887,13 +11891,10 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 		// seconds form and the times form always apply.
 		if (Action.ApplyStatus != ECataclysmApplyStatus::None && Action.bStatusOnTheWearer)
 		{
-			// AND NO DRAW FOR A TICK TAKEN, for Chaotic Barrier's `RandomBuffStatus` on `hit_taken` only. Ruled 2026-10-26
-			// (issue #2538, batch 4): "a landed blow taken. Damage-over-time ticks and evaded blows do not trigger it", as
-			// batch 3's own-stack clause reads a tick. Scoped to the status, so the authored "Random Debuff" row on
-			// `hit_taken` (`Negative_Taking_a_hit_has_a_15_25_chance_to_trigger_a_r#1`) is left as it was.
-			const bool bATickDrawsNoBuff = bHitBeingAnnouncedIsATick && Event == FName(TEXT("hit_taken"))
-				&& Action.StatusName.Equals(RandomBuffStatus, ESearchCase::IgnoreCase);
-			if (bLanded && !bATickDrawsNoBuff && !StackedThisEvent.Contains(Action.TriggerKey)
+			// A TICK TAKEN DRAWS NO STATUS ON `hit_taken` (Chaotic Barrier's random buff, ruled 2026-10-26, issue #2538
+			// batch 4, and since 2026-12-21 the "Random Debuff" row too), because `NoteHitTaken` no longer raises the
+			// event for a tick.
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey)
 				&& TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);

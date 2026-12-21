@@ -14224,8 +14224,8 @@ namespace CataclysmStatExemptionTest
 			return;
 		}
 
-		Plain.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
-		Carrier.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+		Plain.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
+		Carrier.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 
 		Test.TestTrue(TEXT("control: a character with no row goes on spinning after a landed hit"),
 					  PlainSpin->IsActive());

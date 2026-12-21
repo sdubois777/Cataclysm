@@ -95,7 +95,7 @@
       "asset": "DT_EnchantmentsPositive",
       "csv": "EnchantmentsPositive.csv",
       "rows": 596,
-      "csv_sha256": "f59b4e775050433ffb459d2c7620159e6e899c7e3fc94e8e6a5c09d8615f1fb4"
+      "csv_sha256": "2e2c367892e674133805dd9c4401f1efd62fa281b1ebcf179ce8726696bbcb41"
     },
     {
       "asset": "DT_EnemyArchetypes",

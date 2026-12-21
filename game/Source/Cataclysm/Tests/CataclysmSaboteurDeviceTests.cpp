@@ -393,9 +393,9 @@ CATACLYSM_SABOTEUR_DEVICE_TEST(FCataclysmSaboteurDeviceOvercautiousTest,
 	}
 	const float Before = Player.Evasion();
 	TestEqual(TEXT("control: a gadget standing and not struck gives nothing"), Player.Evasion() - Before, 0.0f, 0.001f);
-	Its->NoteHitTaken(/*bLanded=*/true, Attacker, /*bDamageOverTime=*/true);
+	Its->NoteHitTaken(/*bLanded=*/true, Attacker, /*bNotAHit=*/true);
 	TestEqual(TEXT("control: a tick on the gadget is not an attack"), Player.Evasion() - Before, 0.0f, 0.001f);
-	Its->NoteHitTaken(/*bLanded=*/true, Attacker, /*bDamageOverTime=*/false);
+	Its->NoteHitTaken(/*bLanded=*/true, Attacker, /*bNotAHit=*/false);
 	TestEqual(TEXT("a landed blow on the gadget: 4% more evasion"), Player.Evasion() - Before, 4.0f, 0.001f);
 	Scope.World->TimeSeconds += 1.9f;
 	TestEqual(TEXT("still held 1.9 seconds on"), Player.Evasion() - Before, 4.0f, 0.001f);

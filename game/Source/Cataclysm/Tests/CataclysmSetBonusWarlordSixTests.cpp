@@ -753,13 +753,13 @@ bool FCataclysmWarlordSixWhatRollsTest::RunTest(const FString&)
 		Clear(Made);
 	};
 
-	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/true);
+	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/true);
 	TestEqual(TEXT("a tick of damage over time summons no Warhound"), WarhoundsStanding(Wearer.Actor), 0);
 
-	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/false, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/false, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 	TestEqual(TEXT("an evaded blow summons none"), WarhoundsStanding(Wearer.Actor), 0);
 
-	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 	ACataclysmMinion* Warhound = ACataclysmMinion::WarhoundOf(Wearer.Actor);
 	if (!TestNotNull(TEXT("control: a landed blow summons one"), Warhound))
 	{
@@ -768,14 +768,14 @@ bool FCataclysmWarlordSixWhatRollsTest::RunTest(const FString&)
 	const double SummonedAt = World->GetTimeSeconds();
 
 	CataclysmTestWorld::RunClock(World, 0.2f);
-	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 	TestEqual(TEXT("a landed blow 0.2 s later, inside the quarter second, summons no second Warhound"),
 			  WarhoundsStanding(Wearer.Actor), 1);
 	TestEqual(TEXT("and the first's time runs on"), Warhound->GetLifeSpan(), WarhoundSeconds - 0.2f,
 			  ClockAllowanceSeconds);
 
 	CataclysmTestWorld::RunClock(World, 0.1f);
-	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bDamageOverTime=*/false);
+	Wearer.AbilitySystem->NoteHitTaken(/*bLanded=*/true, /*Attacker=*/nullptr, /*bNotAHit=*/false);
 	TestEqual(TEXT("and one 0.3 s after the summon summons a second"), WarhoundsStanding(Wearer.Actor), 2);
 	// THE ELAPSED TIME IS THE WORLD'S, NOT THE 0.3 ASKED FOR: window nocaps-b-w1 read the first's life span at 9.75,
 	// a quarter second gone by the world's clock, and 10 - 0.3 would pass only by the allowance's last hundredth.

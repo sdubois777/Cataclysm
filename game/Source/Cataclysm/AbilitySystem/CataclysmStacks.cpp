@@ -334,7 +334,7 @@ bool UCataclysmStacks::NegatesTheNextBuff(UCataclysmAbilitySystemComponent* Abil
 }
 
 bool UCataclysmStacks::NoteDamageTaken(
-	UCataclysmAbilitySystemComponent* AbilitySystem)
+	UCataclysmAbilitySystemComponent* AbilitySystem, bool bAHit)
 {
 	if (!AbilitySystem)
 	{
@@ -362,7 +362,12 @@ bool UCataclysmStacks::NoteDamageTaken(
 	//
 	// AND FOR AS MUCH LONGER AS CARNIVORE'S FERVOUR CLAUSE SAYS, decided now.
 	// See `CarnageExtraSeconds`.
-	if (CarnageFromDamageTaken(AbilitySystem))
+	//
+	// A HIT ONLY, NOT A DAMAGE-OVER-TIME TICK OR AN AURA'S PULSE: the sentence
+	// says "hit", and the owner ruled on 2026-12-21 "yes, ignore dot". Until
+	// then any damage taken granted one. Bloodlust above stays on any damage,
+	// as its "Taking damage" says.
+	if (bAHit && CarnageFromDamageTaken(AbilitySystem))
 	{
 		AbilitySystem->GrantStack(
 			ECataclysmStackKind::Carnage,
@@ -387,9 +392,13 @@ bool UCataclysmStacks::NoteDamageTaken(
 	// nothing rather than inherit a count from the blows it took before it
 	// was feasting. Refusing the grant while the buff is off is the only
 	// place that can be arranged: `Held` cannot tell when a stack arrived.
+	//
+	// A HIT ONLY, as Carnage above: "every time it is hit", and the owner's
+	// "yes, ignore dot" (2026-12-21). Until then a player's burn tick and aura
+	// pulse each granted one.
 	const FGameplayTag Feasting =
 		UCataclysmSkillShapes::StatusTagFor(TEXT("Feasting"));
-	if (Feasting.IsValid() && AbilitySystem->HasMatchingGameplayTag(Feasting))
+	if (bAHit && Feasting.IsValid() && AbilitySystem->HasMatchingGameplayTag(Feasting))
 	{
 		AbilitySystem->GrantStack(
 			ECataclysmStackKind::Feast,

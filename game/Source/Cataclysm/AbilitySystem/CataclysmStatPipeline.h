@@ -6060,8 +6060,8 @@ struct CATACLYSM_API FCataclysmPoolAction
 	 * `hit_taken` and no other.
 	 *
 	 * A LANDED HIT ONLY. Not an evaded blow and not a tick of damage over time. A blocked blow landed, and so did one
-	 * the energy shield took whole. The row loop asks `bLanded` for the first and
-	 * `UCataclysmAbilitySystemComponent::bHitBeingAnnouncedIsATick` for the second.
+	 * the energy shield took whole. The row loop asks `bLanded` for the first; the second never raises `hit_taken`
+	 * (`UCataclysmAbilitySystemComponent::NoteHitTaken`, since 2026-12-21).
 	 *
 	 * THE ROW'S TRIGGER COOLDOWN STARTS ONLY WHEN THE WEARER WAS MOVED. A hit that finds no point to move to starts
 	 * no wait, so the next hit asks again. See `UCataclysmAbilitySystemComponent::TeleportTheWearerRandomly`.
