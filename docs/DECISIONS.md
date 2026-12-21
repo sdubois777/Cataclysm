@@ -5,8 +5,11 @@ Decisions made outside the Google Drive documents, newest first.
 ## 2026-12-20 — Generous Count takes a share of each threshold, Tolling Count sends a spirit a second for each threshold reached, and Last Breath heals a share of current health (the Soul Collector tree, slice 4)
 
 **SAID FIRST.**
-- **Not yet built or run in Unreal.** The build, the editor step and the tests are registered for a window after this
-  entry; this line is replaced by their figures when they run.
+- **Built and run in Unreal on 2026-12-20, narrow groups and three guard proofs; no whole run.** Build "Succeeded -
+  120 actions, 110 files compiled". The editor step changed exactly `DT_PassiveEffects`, `DT_PassiveNodes` and
+  `datatable_asset_sources.json`, and `tools/tests/test_datatable_assets_are_current.py` then "18 passed". Eight
+  groups: "76 tests performed, 76 succeeded, 0 failed", none skipping part of what it checks, "Test saves: 0 written
+  and deleted, 0 left behind".
 - The workbook rows were written by `tools/reapply_soul_collector_thresholds_and_kills_workbook.py` after the Shadow
   tree's slice S2 (#3473) merged, as the coordinating session ordered: on development `f4dd97c15`, `--check` "3
   change(s) to make; nothing written", the write, then `--check` "every row of the thresholds and kills slice is
@@ -42,6 +45,14 @@ and trailing spaces dropped, as slice 3 did. Each node needed C++, because no da
   health at the kill, before Long Hold or Last Breath heals, paid through `TopUp`, so capped at maximum and reduced by
   received-healing reductions like every heal. The Ravager's Long Hold keeps `health_restored_on_kill_at_no_cost`, of
   maximum health; the two nodes no longer share a stat.
+
+**PROVED**, three guard proofs with `prove_cpp_guard`, each failing exactly the one test predicted and passing restored:
+
+| Break | Prefix | Failed with the break in |
+|---|---|---|
+| Generous Count's percent read as a flat amount | `Cataclysm.FervourThreshold.` | `GenerousCountReachesEachThresholdSooner` (5 performed, 1 failed; restored 5 of 5) |
+| Tolling Count's spirits sent once in total, not per threshold | `Cataclysm.ThresholdsAndKills.` | `TollingCountSendsOneSpiritASecondForEachThresholdHeld` (4 performed, 1 failed; restored 4 of 4) |
+| Last Breath's share read off maximum health | `Cataclysm.ThresholdsAndKills.` | `LastBreathRestoresAShareOfTheHealthHeldAtTheKill` (4 performed, 1 failed; restored 4 of 4) |
 
 **TESTS.** `Cataclysm.ThresholdsAndKills.`: Generous Count at 60% (the 40 threshold not reached at 15.9 and reached
 at 16, and 39.9 against 40 with no grant); Tolling Count with two thresholds held (two spirits after one second, four
