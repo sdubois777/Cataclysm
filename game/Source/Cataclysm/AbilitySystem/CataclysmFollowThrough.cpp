@@ -82,7 +82,12 @@ bool UCataclysmFollowThrough::NoteMeleeKill(AActor* Character, FName KillingSkil
 
 	FGameplayAbilitySpecHandle Handle;
 	const UCataclysmSkillTemplate* Skill = SkillNamed(System, KillingSkillName, Handle);
-	if (!Skill || Skill->GetDesignedSlot() == ECataclysmAbilitySlot::Movement)
+	// NOR A MOVEMENT SKILL, WHATEVER KEY IT IS ON, NOR AN ATTACK THAT HOLDS ITS USER IN PLACE. The owner's Ravager tree
+	// edit, 2026-12-21: "Kills by a minion, a Movement skill or an attack that holds you in place repeat nothing." Three
+	// Ultimates move their user (Everywhere at Once, Danse Macabre, Pale Rider); a row with a `ChargeTime` draws its swing
+	// back and stands still (Backswing, The Whole Weight, Warlord's Decree, Skull Splitter). A spin (Pyroclasm) holds
+	// nobody: its user walks while it runs, so its kill still repeats.
+	if (!Skill || Skill->IsAMovementSkill() || Skill->Params.ChargeTime > 0.0f)
 	{
 		return false;
 	}
