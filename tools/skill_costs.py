@@ -26,8 +26,9 @@ entry, the research and every judgement; the short form:
 - DEBUFF: mana 3 a second of EffectDuration, x 1.5 over an area; cooldown EffectDuration.
 - SUMMON or DEPLOYABLE: mana 20 + 4 a minion, cooldown Duration.
 - ULTIMATE: mana 150 x V / 800, cooldown 20 x V / 800 held to 12 to 40 s, against the slot's reference of a 400% hit
-  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. Many Arms, which strikes
-  nine times, is priced as ONE hit of the slot's 400% over its reach (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
+  over a 6 m area; an Ultimate with no damage of its own takes the slot's 150 mana and 20 s. The eleven that keep their
+  user from attacking are priced as ONE hit of the slot's 400% over their reach, plus half their ground
+  (`PRICED_AS_ONE_HIT`, the owner, 2026-12-21).
 - EVERY ROW: mana a whole number, at least 1; cooldown to 0.1 s, at least 0.5 s. A Heavy priced by the HEAVY rule
   has a cooldown of 0, which is no cooldown and not one under the floor.
 - TRAPS: the five trap rows take the War session's figures, a ruled exception (`TRAP_FIGURES`), but for the two Heavy
@@ -104,13 +105,16 @@ TRAP_FIGURES: dict[str, tuple[int, float]] = {
     "Snare Line": (10, 2.0),
 }
 
-#: THE ULTIMATES PRICED AS ONE HIT HOWEVER OFTEN THEY STRIKE: the slot's 400% over the row's own reach. The owner's
-#: ruling of 2026-12-21 ("Yes, all four", to the page on Ultimates with many hits): an Ultimate that strikes many times
-#: and keeps its user from attacking deals 450% for every second it lasts, and costs as much as one hit of 400% that
-#: reaches as many enemies at once. MANY ARMS ALONE (`Void_Whip_Ultimate`), the first row written under that ruling. The
-#: older Ultimates it changes join this set together with their new damage; until then each of their strikes counts, as
-#: for every other row.
-PRICED_AS_ONE_HIT = frozenset({"Many Arms"})
+#: THE ULTIMATES PRICED AS ONE HIT HOWEVER OFTEN THEY STRIKE: the slot's 400% over the row's own reach, plus half its
+#: ground. The owner's ruling of 2026-12-21 ("Yes, all four", to the page on Ultimates with many hits): an Ultimate that
+#: keeps its user from attacking deals 450% for every second it lasts, and costs as much as one hit of 400% that reaches
+#: as many enemies at once. A flicker states no Radius, so it is priced as reaching one enemy. Many Arms was written under
+#: the ruling and the other ten since 2026-12-22 (`tools/apply_many_hit_ultimates_2026_12_22.py`); the last three strike
+#: once, and their seconds are a wind-up or a ride. `price(..., each_strike_counted=True)` is the way before it.
+PRICED_AS_ONE_HIT = frozenset({
+    "Many Arms", "Everywhere at Once", "Danse Macabre", "Bladestorm", "Annihilator", "Pyroclasm", "Pandemic",
+    "Whirlwind of Steel", "The Whole Weight", "Worldbreaker", "Pale Rider",
+})
 
 #: The shapes that place or grant something rather than hit, which count one hit only when the row states a damage
 #: percent of its own.
@@ -266,7 +270,8 @@ def round_cooldown(seconds: float) -> float:
 
 def price(name: str, slot: str, shape: str, damage_percent: float | None, params_text: str | None,
           slot_damage: dict[str, float], as_ruled_by_3081: bool = False, use_time: float | None = None,
-          attacks_per_second: float | None = None, trap_figures: bool = True) -> Price | None:
+          attacks_per_second: float | None = None, trap_figures: bool = True,
+          each_strike_counted: bool = False) -> Price | None:
     """The method's figures for one Weapon Skills row, or None for the Aura slot, which is not priced.
 
     `as_ruled_by_3081=True` prices it as the method did before the per-skill damage ruling: the whole of a ground's
@@ -278,13 +283,17 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
 
     `trap_figures=False` prices a trap row by its rule as if it were not a trap: the cooldown the per-skill damage method
     scales a Heavy trap's figure from (`skill_damage.use_time_factor`), as Mercy Stroke's priced cooldown and not its
-    ruled 4 s is."""
+    ruled 4 s is.
+
+    `each_strike_counted=True` prices a row of `PRICED_AS_ONE_HIT` by its own damage and all its strikes, as before
+    2026-12-22: the figures the scripts written earlier hold."""
     if slot == "Aura":
         return None
     params = shape_params(params_text)
     value = value_of(slot, shape, damage_percent, params, slot_damage,
                      ground_occupancy=1.0 if as_ruled_by_3081 else GROUND_OCCUPANCY,
-                     as_one_hit=name in PRICED_AS_ONE_HIT and not as_ruled_by_3081)
+                     as_one_hit=(name in PRICED_AS_ONE_HIT and not as_ruled_by_3081
+                                 and not each_strike_counted))
 
     heavy_by_use = slot == "Heavy" and use_time is not None and not as_ruled_by_3081
     if name in TRAP_FIGURES and trap_figures and not heavy_by_use:
