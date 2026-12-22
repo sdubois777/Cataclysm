@@ -528,6 +528,21 @@ bool FCataclysmBloodFrenzyBleedsAroundTest::RunTest(const FString&)
 	}
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedAilmentRoll Pinned(99.0f);
+	// A CREATURE'S USE REACHES NO ROW BY ITSELF: only the player character hands its uses to its rows
+	// (`ACataclysmPlayerCharacter::OnSkillWasUsed`), so each use's notice is handed on here, inside the use, as that does.
+	UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(World);
+	if (!TestNotNull(TEXT("set-up: the world's announcer"), Events))
+	{
+		return false;
+	}
+	Events->OnSkillUsed.AddLambda([](const FCataclysmSkillUsedNotice& Notice)
+	{
+		if (UCataclysmAbilitySystemComponent* Acting = SystemOf(Notice.User))
+		{
+			Acting->ActOnSkillUse(Notice.SkillName, Notice.SkillTags, Notice.Aim,
+								  Notice.Slot == ECataclysmAbilitySlot::BasicAttack, Notice.bHasCooldown);
+		}
+	});
 
 	for (int32 Lane = 0; Lane < 2; ++Lane)
 	{

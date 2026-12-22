@@ -3837,10 +3837,13 @@ bool FCataclysmBossFloorRisenSavedTest::RunTest(const FString& Parameters)
 }
 
 /**
- * A SAVE KEEPS THE IMPS A GATEKEEPER CALLED, AND THE LOADED GATEKEEPER COUNTS THEM. Issue #3051. A Demonic arena's
- * Gatekeeper calls three; the floor is saved as a save gathers it, the arena built again, and the creatures put back as a
- * load puts them back. The three come back on the floor's list, paying nothing. Then the loaded Gatekeeper casts twice:
- * six stand and not nine, because the three that came back count toward its six.
+ * A SAVE KEEPS THE IMPS A GATEKEEPER CALLED, AND THE LOADED GATEKEEPER COUNTS THEM. Issue #3051. The Gatekeeper on the
+ * first floor of an Elite dungeon Demonic sent calls three; the floor is saved as a save gathers it, built again, and the
+ * creatures put back as a load puts them back. The three come back on the floor's list, paying nothing. Then the loaded
+ * Gatekeeper casts twice: six stand and not nine, because the three that came back count toward its six.
+ *
+ * NOT A CATACLYSM ARENA: Demonic's, Death's and War's have bosses of their own (`CataclysmBossClassFor`), and the
+ * Psyker of Demonic's calls no Imps.
  *
  * WHY. A creature a rule raised is left out of a save unless something knows it again (`RaisedByOf`), so giving called
  * Imps the raised mark alone would have removed them from every save. And until this no loaded Imp was on its caller's
@@ -3869,14 +3872,18 @@ bool FCataclysmBossFloorCalledImpsSavedTest::RunTest(const FString& Parameters)
 	{
 		return false;
 	}
-	const int32 DungeonId = EnterArenaDungeon(*this, Scene, ECataclysmType::Demonic);
+	ACataclysmDungeonGameMode* Mode = Scene.Mode;
+	Mode->StartPlay();
+	const int32 DungeonId = EnterBossFloorDungeon(*this, Mode, Scene.Run, 3, ECataclysmDungeonType::Basic,
+												  ECataclysmDungeonSubType::Elite, /*bWakeTheBoss=*/true,
+												  ECataclysmType::Demonic);
 	if (DungeonId == INDEX_NONE)
 	{
 		return false;
 	}
-	ACataclysmDungeonGameMode* Mode = Scene.Mode;
 	Gatekeeper_t* Boss = Cast<Gatekeeper_t>(BossFloorGatekeeper(Mode));
-	if (!TestNotNull(TEXT("set-up: the arena holds its Gatekeeper"), Boss))
+	if (!TestNotNull(TEXT("set-up: the floor holds its Gatekeeper"), Boss)
+		|| !TestTrue(TEXT("set-up: and a plain one, which calls Imps"), Boss->GetClass() == Gatekeeper_t::StaticClass()))
 	{
 		return false;
 	}
@@ -3913,9 +3920,9 @@ bool FCataclysmBossFloorCalledImpsSavedTest::RunTest(const FString& Parameters)
 	}
 	TestEqual(TEXT("**the save holds every one, tagged as called**"), Records, CalledBefore);
 
-	// THE LOAD: THE ARENA BUILT AGAIN, THEN THE FLOOR'S CREATURES AND THEIR ROLES, IN THE LOAD'S ORDER.
-	if (!TestTrue(TEXT("set-up: the arena was entered again"), Mode->EnterEmpireDungeon(DungeonId))
-		|| !TestEqual(TEXT("set-up: the rebuilt arena has no called Imp"), CalledStanding(), 0))
+	// THE LOAD: THE FLOOR BUILT AGAIN, THEN ITS CREATURES AND THEIR ROLES, IN THE LOAD'S ORDER.
+	if (!TestTrue(TEXT("set-up: the dungeon was entered again"), Mode->EnterEmpireDungeon(DungeonId))
+		|| !TestEqual(TEXT("set-up: the rebuilt floor has no called Imp"), CalledStanding(), 0))
 	{
 		return false;
 	}

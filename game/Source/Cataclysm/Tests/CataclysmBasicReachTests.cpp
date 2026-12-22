@@ -103,8 +103,12 @@ namespace CataclysmBasicReachTest
 	{
 		FReachRig(UWorld* World, const FVector& Where, const TCHAR* WeaponType)
 		{
-			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>();
+			// THE PLAYER STATE IS OWNED BY ITS CONTROLLER, as the game spawns it: a skill finds the controller, and with it
+			// the cursor it aims at, only through that owner. `FWhipAimRig` in CataclysmWhipAimTests.cpp says the same.
 			Controller = World->SpawnActor<ACataclysmPlayerController>();
+			FActorSpawnParameters OwnedByTheController;
+			OwnedByTheController.Owner = Controller;
+			ACataclysmPlayerState* State = World->SpawnActor<ACataclysmPlayerState>(OwnedByTheController);
 			Player = World->SpawnActor<ACataclysmPlayerCharacter>(Where, FRotator::ZeroRotator);
 			if (!State || !Controller || !Player)
 			{
@@ -1065,6 +1069,9 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachStandStillTest,
 	}
 
 	Rig.Controller->HoldStandStillForTest(false);
+	// THE BOLT LANDED, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	TSet<const ACataclysmProjectile*> Done;
+	ReachLandEveryProjectile(World, Done);
 	CataclysmTestWorld::RunClock(World, UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System) + 0.1f);
 	Rig.Controller->UpdatePendingAttackForTest();
 	TestTrue(TEXT("the key let go and the button still held, it swings again"),
@@ -1175,9 +1182,12 @@ CATACLYSM_BASIC_REACH_TEST(FCataclysmBasicReachHeldAttackEndsTest,
 	constexpr float FrameSeconds = 1.0f / 60.0f;
 	const float Interval = UCataclysmBasicAttack::SecondsBetweenSwingsFor(Rig.System);
 	const auto LastSwing = [&Rig] { return Rig.Controller->LastSwingSecondsForTest(); };
-	const auto WaitForTheWeapon = [World, Basic, Interval]
+	// THE BOLT LANDED TOO, because a swing's use lasts until its bolt has, and nothing here ticks one.
+	TSet<const ACataclysmProjectile*> Done;
+	const auto WaitForTheWeapon = [World, Basic, Interval, &Done]
 	{
 		ReachFinishTheSwing(World, Basic);
+		ReachLandEveryProjectile(World, Done);
 		CataclysmTestWorld::RunClock(World, Interval + 0.1f);
 	};
 
