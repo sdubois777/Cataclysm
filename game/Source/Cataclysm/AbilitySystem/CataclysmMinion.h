@@ -352,7 +352,8 @@ public:
 	 * "more" for each earlier trigger (`trap_reuse_fervour_cost`, `trap_reuse_fervour_cost_less`,
 	 * `trap_reuse_more_percent`, at most `TrapReuseMostMorePercent`); Precision Placement's limit (`trap_most_active`);
 	 * Concealed's stun (`trap_first_trigger_stun_seconds`, R20); and Calculated Chaos's drain for a trap placed with no room
-	 * (`trap_unreserved_drain_per_second`).
+	 * (`trap_unreserved_drain_per_second`). AND SINCE 2026-12-21 Overwhelming Presence's "more" for a trap the oldest ones
+	 * made room for, which also says that they do (`trap_replaces_oldest_more_percent`). See `RoomForTraps`.
 	 */
 	static const TCHAR* TrapCopyOnPlaceChanceStat;
 	static const TCHAR* TrapReuseFervourCostStat;
@@ -361,6 +362,7 @@ public:
 	static const TCHAR* TrapMostActiveStat;
 	static const TCHAR* TrapFirstTriggerStunSecondsStat;
 	static const TCHAR* TrapUnreservedDrainPerSecondStat;
+	static const TCHAR* TrapReplacesOldestMorePercentStat;
 
 	/**
 	 * REINFORCED HOUSING, "Each earlier trigger gives it 20% more damage, up to 100% more" (the owner's approval of the
@@ -376,6 +378,17 @@ public:
 	/** Placed by Calculated Chaos with no room: it reserves nothing, drains its player, and goes off at 0 Fervour. */
 	bool bSkillTrapUnreserved = false;
 
+	/**
+	 * The per cent more this trap deals because the oldest traps made room for it as it was placed: Overwhelming Presence,
+	 * "the new trap deals 50% more damage". Fixed at the placing (`FTrapRoom::MorePercent`), on every blow of its cast and
+	 * the ground it leaves (`UCataclysmAbilitySystemComponent::TrapDamageNamingTrap`), a late one included, and on a spike
+	 * trap's own blow (`BlowFiguresNow`). Nought for every other trap, a copy included.
+	 */
+	float MadeRoomMorePercent = 0.0f;
+
+	/** Whether this trap is a copy (`PlaceSkillTrapCopy`), which its player did not place. */
+	bool bIsATrapCopy = false;
+
 	/** Calculated Chaos's drain for this trap's step, and, at 0 Fervour, every such trap of its player set off. */
 	void StepUnreservedSkillTrap(float StepSeconds);
 
@@ -383,8 +396,10 @@ public:
 	 * THE READERS OF WINDOW 2'S PLAYER STATS, each asked where the behaviour runs and each measured by its probe in
 	 * `CataclysmStatExemptionTests.cpp`: Precision Placement's limit, Scattershot's chance, Concealed's stun, Calculated
 	 * Chaos's drain, Reinforced Housing's cost for a later triggering (-1 when not held, else the cost less the cut,
-	 * never below nought), Coordinated Strike's every-gadget switch and Power Surge's switch.
+	 * never below nought), Coordinated Strike's every-gadget switch and Power Surge's switch. And Overwhelming Presence's
+	 * "more" for a trap the oldest made room for, nought when it is not held (2026-12-21).
 	 */
+	static float TrapReplacesOldestMorePercentFor(const AActor* Player);
 	static float TrapsMostActiveFor(const AActor* Player);
 	static float ScattershotChanceFor(const AActor* Player);
 	static float ConcealedStunSecondsFor(const AActor* Player);
@@ -1698,29 +1713,105 @@ public:
 											 float BaseCm = SkillTrapTriggerRadiusCm);
 
 	/**
-	 * Place a skill trap for `Player`'s `Slot` at `Location`, or null with the reason logged. NULL, AND NOTHING LEFT
-	 * STANDING AND NOTHING DESTROYED, WHEN THE TYPE ROW IS MISSING OR THE POOL CANNOT HOLD ITS RESERVE, as
-	 * `PlaceSkillGadget` refuses. No count cap: T6's five went in issue #2787. Raises `trap_placed` on the player with
-	 * the trap's type tags. Free: the press that calls this is what pays.
+	 * THE ROOM THE RESERVE OF A NEW TRAP NEEDS, and which standing traps go so that it fits. Worked out by `RoomForTraps`
+	 * and carried out by `ClearTheWay`, so whether a trap can be placed and the placing itself ask one question.
 	 */
-	static ACataclysmMinion* PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location);
+	struct FTrapRoom
+	{
+		/** Whether the reserve fits the pool once every trap in `Going` is gone. */
+		bool bFits = false;
+
+		/** The per cent more the new trap deals because the oldest made room for it; nought when none had to. */
+		float MorePercent = 0.0f;
+
+		/** The standing traps that go as the new one is placed, the oldest first. */
+		TArray<ACataclysmMinion*> Going;
+
+		/** Take them away. NOT A DEATH, NOT A TRIGGER AND NOT AN EXPIRY, so nothing answers it. */
+		void ClearTheWay() const;
+	};
 
 	/**
-	 * A skill trap placed as a copy, not by the player: Where They Fall's (the War vow options' fifth slice, first half,
-	 * V5a, 2026-11-25, ruled W3). The ordinary placement with three differences: it reserves `Reserve` Fervour (refused
-	 * when the pool cannot hold that), it lasts exactly `LifetimeSeconds` (neither stretched by `minion_duration` nor
-	 * made permanent by "Traps do not expire"), and it raises no `trap_placed` or `device_placed`, earns no placement
-	 * Fervour and is not recorded as the last trap placed. Armed at its ordinary time; the caller arms it at once.
+	 * The room for `TrapsPlaced` traps that reserve `Reserve` in all, with the gadgets of their set where a set holds some.
+	 * Two rules of the Saboteur's, as the owner approved them on 2026-12-21:
+	 * - PRECISION PLACEMENT (`trap_most_active`), "Only one trap you placed can stand at a time; placing another removes
+	 *   it": the oldest PLACED traps past the limit go, whether or not there is room. A spike trap was placed; a copy and
+	 *   the trap Scrap Mines leaves were not, and stay. Until then a copy and a scrap trap went and a spike trap stayed.
+	 * - OVERWHELMING PRESENCE (`trap_replaces_oldest_more_percent`), "When your Fervour has no room for a trap you place,
+	 *   your oldest traps that reserve Fervour disappear until it fits, and the new trap deals 50% more damage. If that
+	 *   would not make enough room, none of them disappears": strictly by age, copies and worn traps included (a
+	 *   judgement). Asked only where the room is still missing after the first rule.
+	 *
+	 * @param TrapsPlaced  how many traps the set holds. Nought for gadgets alone, for which no trap goes
+	 * @param Beside       the trap Scattershot's second one is placed beside, or none. It never goes for its second
 	 */
-	static ACataclysmMinion* PlaceSkillTrapCopy(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+	static FTrapRoom RoomForTraps(const AActor* Player, float Reserve, int32 TrapsPlaced = 1,
+								  const ACataclysmMinion* Beside = nullptr);
+
+	/** Every living trap `Player` commands, a spike trap and a scrap trap included, the oldest first by `SpawnOrder`. */
+	static TArray<ACataclysmMinion*> TrapsStandingOf(const AActor* Player);
+
+	/**
+	 * Place a skill trap for `Player`'s `Slot` at `Location`, or null with the reason logged. NULL, AND NOTHING LEFT
+	 * STANDING AND NOTHING DESTROYED, WHEN THE POOL CANNOT HOLD ITS RESERVE (`RoomForTraps`), as `PlaceSkillGadget`
+	 * refuses, or when the type row is missing. No count cap: T6's five went in issue #2787. Raises `trap_placed` on the
+	 * player with the trap's type tags. Free: the press that calls this is what pays.
+	 *
+	 * @param Beside  the trap this one is Scattershot's second to, or none for the first. A second brings no third
+	 */
+	static ACataclysmMinion* PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+											const ACataclysmMinion* Beside = nullptr);
+
+	/**
+	 * A COPY OF A TRAP, not placed by the player: what Saturation, Trail of Wire and Where They Fall leave of "the last
+	 * trap you placed" (`UCataclysmAbilitySystemComponent::QueueLastTrapCopy`; V5a, 2026-11-25, ruled W3, and the owner's
+	 * approval of 2026-12-21, by which a trap that holds its own row is copied too). Armed at once. It reserves `Reserve`
+	 * Fervour and is refused when the pool cannot hold that, also while Calculated Chaos is held; it lasts exactly
+	 * `LifetimeSeconds` (neither stretched by `minion_duration` nor made permanent by "Traps do not expire"); it takes no
+	 * older trap away; and it raises no `trap_placed` or `device_placed`, earns no placement Fervour and is not
+	 * recorded as the last trap placed. Null too for a trap whose skill does not count (`CountsForScattershotAndCopies`). A
+	 * COPY OF A WORN TRAP STANDS ON THE GROUND (a judgement).
+	 */
+	static ACataclysmMinion* PlaceSkillTrapCopy(AActor* Player, const FCataclysmPlacedTrap& Of, const FVector& Location,
 												float Reserve, float LifetimeSeconds);
+
+	/** What this skill trap casts, as `PlaceSkillTrapCopy` needs it to lay another of it. */
+	FCataclysmPlacedTrap WhatItCasts() const;
+
+	/** Make this trap cast that: its slot, and the row it holds, with `PlacesTrap` taken off. */
+	void CastAs(const FCataclysmPlacedTrap& Trap);
+
+	/**
+	 * Whether Scattershot brings `Trap` a second one, and whether it is one the copies are made of: "Traps from Ultimates
+	 * and Movement skills do not count" (the owner's approval of 2026-12-21, lines 1, 6, 7 and 8). BY THE SLOT ITS SKILL
+	 * WAS MADE FOR, wherever the player has put it; for a trap of a converted slot, whose skill is what the slot holds
+	 * now, asked again each time a copy is laid, so a slot given an Ultimate since leaves none (a judgement). By the slot
+	 * itself where no skill is found.
+	 */
+	static bool CountsForScattershotAndCopies(const AActor* Player, const FCataclysmPlacedTrap& Trap);
+
+	/**
+	 * Scattershot, "When you place a trap, you have a 10% chance per point to place a second one nearby, which reserves
+	 * Fervour as any trap does. Traps from Ultimates and Movement skills do not count": whether the trap `Placed` brings one
+	 * now, and where. Rolled once for each trap placed. None while Precision Placement's limit is held: the limit wins (a
+	 * judgement of window 2, kept by the approved text). ON THE GROUND beside a worn trap too (a judgement).
+	 */
+	static bool ScattershotBringsASecondTrap(const AActor* Player, const ACataclysmMinion* Placed, FVector& OutWhere);
+
+	/**
+	 * What follows every placing of a skill trap, once it stands and holds its reserve: Precision Placement's reading, for
+	 * a trap reserving `ReserveOfOne`; "the last trap you placed", where it counts; `trap_placed` and `device_placed`; and
+	 * the Saboteur's Fervour for it.
+	 */
+	static void TellOfATrapPlaced(AActor* Player, const ACataclysmMinion* Placed, float ReserveOfOne);
 
 	/**
 	 * W8, A TRAP THAT CASTS ITS OWN ROW (the War weapon skills, issue #2972, slice WS3; the plan's "reuses the skill-trap
 	 * machinery, but casts the row instead of the slot"). A use of a row stating `PlacesTrap=1` calls this
 	 * (`UCataclysmSkillTemplate::PlaceItsTrapInstead`), and the trap it places is an ordinary skill trap of
 	 * `SkillTrapTypeName` -- so `IsSkillTrap`, `SkillTrapsOf`, the step, the trigger, the trap rows' pricing and events,
-	 * and every set-off of the trap tree reach it -- with four differences:
+	 * every set-off of the trap tree and, since 2026-12-21, Scattershot and the copies of "the last trap you placed" reach
+	 * it -- with three differences:
 	 * - IT HOLDS `Row` WHOLE (`SkillTrapOwnRow`) and casts that, with `PlacesTrap` taken off, whatever its slot holds
 	 *   later, and whether or not that slot is converted into a trap (`SkillTrapStillCasts`);
 	 * - ITS ARMING TIME AND TRIGGER RADIUS ARE THE ROW'S `ArmingSeconds` and `TriggerRadius` when it states them, in place
@@ -1731,23 +1822,19 @@ public:
 	 *   so the reserve is now the limit. With no room it is placed reserving nothing under Calculated Chaos, as
 	 *   `PlaceSkillTrap`'s is, and otherwise nothing is placed (`RowTrapCanBePlaced` refuses the press first). A LEFT TRAP
 	 *   (`UCataclysmSkillTemplate::LeaveTrapAt`: Vanishing Trap, Grapple, Artillery Barrage) passes false and reserves
-	 *   nothing, after the ruled "Mines from this ability reserve no Fervour";
-	 * - Scattershot makes no copy of it and Trail of Wire's "the last trap you placed" is not told of it, because both
-	 *   copy a trap by its slot, and a copy of an unconverted slot would never go off.
-	 * Precision Placement's one-trap limit holds for it, as for any skill trap. Raises `trap_placed` and `device_placed`
-	 * and earns the placement Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with
-	 * no slot or no `PlacesTrap`, a missing type row, or a reserve that does not fit.
+	 *   nothing, after the ruled "Mines from this ability reserve no Fervour".
+	 * `RoomForTraps` holds for it, as for any skill trap. Raises `trap_placed` and `device_placed` and earns the placement
+	 * Fervour, as `PlaceSkillTrap` does. Null, with nothing placed, for a player gone, a row with no slot or no
+	 * `PlacesTrap`, a missing type row, or a reserve that does not fit. `Beside` as `PlaceSkillTrap`'s.
 	 */
 	static ACataclysmMinion* PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row, const FVector& Location,
-										  bool bReservesFervour = true);
+										  bool bReservesFervour = true, const ACataclysmMinion* Beside = nullptr);
 
 	/**
 	 * Whether a trap skill's trap for `Player`'s `Slot` can be placed now: its reserve (`SkillTrapReserveFor`) fits the
-	 * pool, or Precision Placement will take a standing trap away to make room, or Calculated Chaos places it reserving
-	 * nothing. Asked by `UCataclysmSkillTemplate::CanActivateAbility` so a press that would place nothing is refused
-	 * before it is paid for. The Saboteur rework's slice (a), approved 2026-12-02. A JUDGEMENT: with Precision Placement
-	 * this answers yes without measuring what the trap taken away gives back, since the one taken away is a skill trap
-	 * reserving what this one will.
+	 * pool, by itself or once the traps `RoomForTraps` names are gone, or Calculated Chaos places it reserving nothing.
+	 * Asked by `UCataclysmSkillTemplate::CanActivateAbility` so a press that would place nothing is refused before it is
+	 * paid for. The Saboteur rework's slice (a), approved 2026-12-02.
 	 */
 	static bool RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilitySlot Slot);
 
@@ -2102,7 +2189,8 @@ public:
 	/**
 	 * Whether `SkillTrapOwnRow` is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`) and
 	 * not the trap skill's own row (`RowForItsTrap`). Set by `PlaceRowTrap`, whose only caller placing a left trap
-	 * reserves no Fervour. Read by a save, which rebuilds the row from the held skill at the load (2026-12-04).
+	 * reserves no Fervour, and carried to a copy. Read by a save, which rebuilds the row from the held skill at the load
+	 * (2026-12-04).
 	 */
 	bool bSkillTrapOwnRowIsALeftTrap = false;
 

@@ -8,25 +8,31 @@
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
 #include "AbilitySystem/CataclysmCommand.h"
+#include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmMinion.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
+#include "AbilitySystem/CataclysmSkillTemplate.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmStatPipeline.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
+#include "AbilitySystem/CataclysmWarFervour.h"
 #include "AbilitySystem/CataclysmWeaponSkills.h"
 #include "AbilitySystemComponent.h"
 #include "Character/CataclysmEnemyCharacter.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "Items/CataclysmWeaponSlotsComponent.h"
 #include "Player/CataclysmPlayerState.h"
 #include "Save/CataclysmSaveApply.h"
 #include "Save/CataclysmSaveGather.h"
 #include "Save/CataclysmSaveRecords.h"
 #include "Tests/CataclysmTestWorld.h"
+#include "TimerManager.h"
 
 /**
  * THE CHANGES TO THE SABOTEUR'S PASSIVE TREE THE OWNER APPROVED ON 2026-12-21 ("saboteur changes look good to me."),
@@ -53,6 +59,14 @@ namespace CataclysmSaboteurTreeEditTest
 	/** The rows of the War dagger's two trap skills in the generated weapon-skills table. */
 	const TCHAR* const TreeEditGutWire = TEXT("War_Dagger_Heavy");
 	const TCHAR* const TreeEditProximityMine = TEXT("War_Dagger_Special");
+
+	/** And of the crossbow's two skills that leave a trap: Grapple, a Movement skill, and Artillery Barrage, an Ultimate. */
+	const TCHAR* const TreeEditGrapple = TEXT("War_Crossbow_Movement");
+	const TCHAR* const TreeEditArtilleryBarrage = TEXT("War_Crossbow_Ultimate");
+
+	/** Iron Fortress's set and its reserves, 55 in all, as its row states them. */
+	const TCHAR* const TreeEditFortress =
+		TEXT("Duration=600; Minions=Ballista:2, SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5");
 
 	/** A world for one test, destroyed when the test ends. */
 	struct FTreeEditWorld
@@ -129,6 +143,12 @@ namespace CataclysmSaboteurTreeEditTest
 		/** What every trap and gadget of this player reserves now, extra reserves counted. */
 		float Reserved() const { return UCataclysmCommand::ReservedFervourOf(Character); }
 
+		/** The Fervour in the pool now. */
+		float Fervour() const
+		{
+			return System->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetClassResourceAttribute());
+		}
+
 		/** REPLACES THE WHOLE STAT LINE with these rows. */
 		void Holds(const TArray<FTreeEditRow>& Rows) const
 		{
@@ -194,17 +214,36 @@ namespace CataclysmSaboteurTreeEditTest
 		return Row;
 	}
 
+	/**
+	 * The trap row of the skill `RowName` of the generated table: its own where it places a trap, and otherwise the blast of
+	 * the trap it leaves. False with the reason reported.
+	 */
+	bool TreeEditTrapRow(FAutomationTestBase& Test, const TCHAR* RowName, FCataclysmWeaponSkill& Row)
+	{
+		if (UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(RowName), Row))
+		{
+			if (!Row.Params.bPlacesTrap && Row.Params.LeavesATrap())
+			{
+				Row = UCataclysmSkillTemplate::LeftTrapRowFrom(Row);
+			}
+			if (Row.Params.bPlacesTrap)
+			{
+				return true;
+			}
+		}
+		Test.AddError(FString::Printf(TEXT("set-up: %s is no trap skill of DT_WeaponSkills. It may be older than "
+										   "game/Data/WeaponSkills.csv: run tools/generate_datatable_assets.py"),
+									  RowName));
+		return false;
+	}
+
 	/** The trap of the trap skill `RowName` of the generated table, placed at `Where`, or null with the reason reported. */
 	ACataclysmMinion* TreeEditTrap(FAutomationTestBase& Test, const FTreeEditPlayer& Player, const TCHAR* RowName,
 								   const FVector& Where)
 	{
 		FCataclysmWeaponSkill Row;
-		if (!UCataclysmWeaponSkills::SkillOfRow(UCataclysmWeaponSkills::LoadGeneratedTable(), FName(RowName), Row)
-			|| !Row.Params.bPlacesTrap)
+		if (!TreeEditTrapRow(Test, RowName, Row))
 		{
-			Test.AddError(FString::Printf(TEXT("set-up: %s is no trap skill of DT_WeaponSkills. It may be older than "
-											   "game/Data/WeaponSkills.csv: run tools/generate_datatable_assets.py"),
-										  RowName));
 			return nullptr;
 		}
 		ACataclysmMinion* Made = ACataclysmMinion::PlaceRowTrap(Player.Character, Row, Where);
@@ -315,6 +354,62 @@ namespace CataclysmSaboteurTreeEditTest
 	bool TreeEditGone(const TWeakObjectPtr<ACataclysmMinion>& Device)
 	{
 		return !Device.IsValid() || Device->IsActorBeingDestroyed();
+	}
+
+	/**
+	 * The row Saturation, Trail of Wire and Where They Fall share: a copy of the last trap placed, for 4 seconds, on `Event`,
+	 * no more than once in `Seconds`, near a device within `Metres` or, for nought, where the player stands.
+	 */
+	FCataclysmPoolAction TreeEditCopyRow(const TCHAR* Event, float Seconds, float Metres)
+	{
+		FCataclysmPoolAction Row;
+		Row.Event = FName(Event);
+		Row.TriggerKey = FName(*FString::Printf(TEXT("SaboteurTreeEditTest:copy on %s"), Event));
+		Row.Percent = 4.0f;
+		Row.EventValue = Metres;
+		Row.TriggerCooldownSeconds = Seconds;
+		Row.bCopyLastTrap = true;
+		return Row;
+	}
+
+	/** Run what was put off to the next tick, as a copy of a trap is. */
+	void TreeEditNextTick(UWorld* World)
+	{
+		++GFrameCounter;  // a hand-made tick in a new frame
+		World->GetTimerManager().Tick(0.01f);
+	}
+
+	/** `Player`'s standing traps that are copies (`bCopies`) or that are none, the oldest first. */
+	TArray<ACataclysmMinion*> TreeEditTraps(const FTreeEditPlayer& Player, bool bCopies)
+	{
+		return ACataclysmMinion::TrapsStandingOf(Player.Character).FilterByPredicate(
+			[bCopies](const ACataclysmMinion* Each) { return Each->bIsATrapCopy == bCopies; });
+	}
+
+	/** Holds Scattershot's roll at one value for a test, and puts it back. */
+	struct FTreeEditScattershotRoll
+	{
+		explicit FTreeEditScattershotRoll(float Roll)
+			: Variable(IConsoleManager::Get().FindConsoleVariable(TEXT("Cataclysm.ScattershotRoll")))
+		{
+			Set(Roll);
+		}
+		~FTreeEditScattershotRoll() { Set(-1.0f); }
+		void Set(float Roll) const
+		{
+			if (Variable)
+			{
+				Variable->Set(Roll, ECVF_SetByConsole);
+			}
+		}
+		IConsoleVariable* Variable = nullptr;
+	};
+
+	/** What `Trap`, set off by `Measure`, takes from it. */
+	float TreeEditTrapBlowOf(ACataclysmMinion* Trap, ACataclysmEnemyCharacter* Measure)
+	{
+		const float Before = TreeEditTakenFrom(Measure);
+		return Trap && Trap->TriggerSkillTrap(Measure) ? TreeEditTakenFrom(Measure) - Before : 0.0f;
 	}
 }
 
@@ -1060,6 +1155,601 @@ CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTurretsMoveTest,
 	Player.System->CutNextGadgetMoveCooldown(4.0f);
 	TestEqual(TEXT("and one more ends it"), TreeEditSpecialCooldownLeft(Player), 0.0f, 0.001f);
 	TestEqual(TEXT("with nothing held for the next"), Player.System->PendingGadgetMoveCooldownCut, 0.0f, 0.001f);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Line 5, the trap half, with lines 1, 6, 7, 8, 9 and 2: a trap that a skill places or leaves
+// ---------------------------------------------------------------------------
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditSaturationTest,
+	"Cataclysm.SaboteurTreeEdit.AnEvadedHitLeavesAnArmedCopyOfASkillsTrapAtThePlayersFeetNoMoreThanOnceASecond")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// SATURATION'S ROW, and a Proximity Mine 30 metres north, which reserves 5 and arms in half a second. Evading a hit
+	// leaves a copy of it where the player stands: armed, holding the mine's row, lasting 4 seconds, reserving 1. It was not
+	// placed: no Fervour for it, and the last trap placed is still the mine. A second hit evaded at once leaves none. With
+	// the pool full none appears, under Calculated Chaos either, and the second's wait does not begin, so with room for one
+	// more the next evaded hit leaves it at once. THE CONTROL: before any trap was placed nothing appeared.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Attacker = TreeEditCreature(In.World, FVector(TreeEditMetre, 0.0f, 0.0f));
+	if (!TestTrue(TEXT("set-up: a possessed player and an attacker"), Player.IsUsable() && Attacker))
+	{
+		return false;
+	}
+	const FTreeEditRow ForPlacing{FCataclysmWarFervour::PerTrapPlacedStat, 1.0f};
+	Player.Holds({ForPlacing});
+	Player.Acts({TreeEditCopyRow(TEXT("dodge"), /*Seconds=*/1.0f, /*Metres=*/0.0f)});
+	const auto Evades = [&]()
+	{
+		Player.System->NoteEvaded(Attacker, /*bMelee=*/true);
+		TreeEditNextTick(In.World);
+	};
+
+	Evades();
+	TestEqual(TEXT("control: before any trap was placed nothing appears"),
+			  ACataclysmMinion::TrapsStandingOf(Player.Character).Num(), 0);
+	const ACataclysmMinion* Mine =
+		TreeEditTrap(*this, Player, TreeEditProximityMine, FVector(0.0f, 30.0f * TreeEditMetre, 0.0f));
+	if (!Mine || !TestFalse(TEXT("set-up: the mine is not armed yet"), Mine->bSkillTrapArmed))
+	{
+		return false;
+	}
+	const float AfterPlacing = Player.Fervour();
+	TestEqual(TEXT("control: placing the mine gave its Fervour"), AfterPlacing, 1.0f, 0.001f);
+
+	Evades();
+	const TArray<ACataclysmMinion*> Copies = TreeEditTraps(Player, /*bCopies=*/true);
+	if (!TestEqual(TEXT("an evaded hit leaves one copy"), Copies.Num(), 1))
+	{
+		return false;
+	}
+	ACataclysmMinion* Copy = Copies[0];
+	TestTrue(TEXT("at the player's feet"),
+			 FVector::Dist2D(Copy->GetActorLocation(), Player.Character->GetActorLocation()) < 1.0f);
+	TestTrue(TEXT("armed"), Copy->bSkillTrapArmed);
+	TestEqual(TEXT("holding the mine's own row"), Copy->WhatItCasts().OwnRow.Name, Mine->WhatItCasts().OwnRow.Name);
+	TestEqual(TEXT("lasting 4 seconds"), Copy->GetLifeSpan(), 4.0f, 0.05f);
+	TestEqual(TEXT("reserving 1 beside the mine's 5"), Player.Reserved(), 6.0f, 0.001f);
+	TestEqual(TEXT("it was not placed, so it gives no Fervour"), Player.Fervour(), AfterPlacing, 0.001f);
+	TestTrue(TEXT("and its blast strikes the enemy that sets it off"), TreeEditTrapBlowOf(Copy, Attacker) > 1.0f);
+	TestEqual(TEXT("after which it is used up"), TreeEditTraps(Player, /*bCopies=*/true).Num(), 0);
+
+	Evades();
+	TestEqual(TEXT("a second hit evaded at once leaves none"), TreeEditTraps(Player, /*bCopies=*/true).Num(), 0);
+	TreeEditPass(In.World, 1.05f);
+	Player.Pool(5.0f, 0.0f);
+	Evades();
+	TestEqual(TEXT("a second later, with the pool full, none"), TreeEditTraps(Player, /*bCopies=*/true).Num(), 0);
+	Player.Holds({{ACataclysmMinion::TrapUnreservedDrainPerSecondStat, 5.0f}});
+	Evades();
+	TestEqual(TEXT("nor with Calculated Chaos, which places a trap without room"),
+			  TreeEditTraps(Player, /*bCopies=*/true).Num(), 0);
+	Player.Pool(6.0f, 0.0f);
+	Evades();
+	TestEqual(TEXT("and none of that began the second's wait: with room for one more it appears"),
+			  TreeEditTraps(Player, /*bCopies=*/true).Num(), 1);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditNotCopiedTest,
+	"Cataclysm.SaboteurTreeEdit.TheTrapOfAnUltimateOrAMovementSkillIsNotCopiedAndTheOnePlacedBeforeItIs")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// "Traps from Ultimates and Movement skills do not count." A Gut Wire, then the mine Grapple leaves, then one of
+	// Artillery Barrage's, then Grapple's with the skill moved to the Special key: after each a movement leaves a copy, and
+	// every copy is the Gut Wire's. THE CONTROL: a Proximity Mine placed after them is copied.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	FCataclysmWeaponSkill Wire;
+	FCataclysmWeaponSkill Grapple;
+	FCataclysmWeaponSkill Barrage;
+	FCataclysmWeaponSkill Mine;
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TreeEditTrapRow(*this, TreeEditGutWire, Wire)
+		|| !TreeEditTrapRow(*this, TreeEditGrapple, Grapple) || !TreeEditTrapRow(*this, TreeEditArtilleryBarrage, Barrage)
+		|| !TreeEditTrapRow(*this, TreeEditProximityMine, Mine))
+	{
+		return false;
+	}
+	FCataclysmWeaponSkill Moved = Grapple;
+	Moved.DesignedSlot = ECataclysmAbilitySlot::Movement;
+	Moved.Slot = ECataclysmAbilitySlot::Special;
+	Player.Acts({TreeEditCopyRow(TEXT("movement_skill"), /*Seconds=*/0.0f, /*Metres=*/0.0f)});
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	const auto CopiedAfter = [&](const FCataclysmWeaponSkill& Row, bool bReserves) -> FString
+	{
+		if (!ACataclysmMinion::PlaceRowTrap(Player.Character, Row, North, bReserves))
+		{
+			return TEXT("no trap was placed");
+		}
+		Player.System->NoteMovementSkillUsed();
+		TreeEditNextTick(In.World);
+		const TArray<ACataclysmMinion*> Copies = TreeEditTraps(Player, /*bCopies=*/true);
+		if (Copies.Num() != 1)
+		{
+			return FString::Printf(TEXT("%d copies"), Copies.Num());
+		}
+		const FString Name = Copies[0]->WhatItCasts().OwnRow.Name;
+		Copies[0]->Destroy();
+		return Name;
+	};
+	TestEqual(TEXT("a Gut Wire is copied"), CopiedAfter(Wire, /*bReserves=*/true), Wire.Name);
+	TestEqual(TEXT("after the mine Grapple leaves, still the Gut Wire"), CopiedAfter(Grapple, /*bReserves=*/false), Wire.Name);
+	TestEqual(TEXT("after one of Artillery Barrage's too"), CopiedAfter(Barrage, /*bReserves=*/false), Wire.Name);
+	TestEqual(TEXT("and after Grapple's from another key"), CopiedAfter(Moved, /*bReserves=*/false), Wire.Name);
+	TestEqual(TEXT("control: a Proximity Mine placed after them is copied"), CopiedAfter(Mine, /*bReserves=*/true), Mine.Name);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditScattershotTest,
+	"Cataclysm.SaboteurTreeEdit.ScattershotsSecondTrapIsPlacedAsTheFirstWasAndBringsNoThird")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// SCATTERSHOT AT ONE POINT, 10%. With the roll at 0 a Gut Wire brings a second one between 1.5 and 3 metres away, which
+	// is a placed trap in every way: it reserves its 5, gives its Fervour, and is the last trap placed. It brings no third,
+	// though the roll would let it. The same for a trap of a converted slot. THE CONTROLS: a roll of 10 brings none; the
+	// traps that Grapple and Artillery Barrage leave bring none, nor does a converted Ultimate slot's; with room for one
+	// trap the second is not placed; and Precision Placement's limit brings none.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FTreeEditScattershotRoll Roll(0.0f);
+	FCataclysmWeaponSkill Wire;
+	FCataclysmWeaponSkill Grapple;
+	FCataclysmWeaponSkill Barrage;
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable())
+		|| !TestNotNull(TEXT("set-up: Scattershot's roll can be held"), Roll.Variable)
+		|| !TreeEditTrapRow(*this, TreeEditGutWire, Wire) || !TreeEditTrapRow(*this, TreeEditGrapple, Grapple)
+		|| !TreeEditTrapRow(*this, TreeEditArtilleryBarrage, Barrage))
+	{
+		return false;
+	}
+	const FTreeEditRow Chance{ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f};
+	const FTreeEditRow ForPlacing{FCataclysmWarFervour::PerTrapPlacedStat, 1.0f};
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	// WHAT ONE PLACING LEAVES STANDING, and then the field is cleared.
+	const auto Placed = [&](TFunctionRef<ACataclysmMinion*()> Place)
+	{
+		Place();
+		const TArray<ACataclysmMinion*> Standing = ACataclysmMinion::TrapsStandingOf(Player.Character);
+		for (ACataclysmMinion* Each : Standing)
+		{
+			Each->Destroy();
+		}
+		return Standing.Num();
+	};
+	const auto PlacedOf = [&](const FCataclysmWeaponSkill& Row, bool bReserves)
+	{
+		return Placed([&]() { return ACataclysmMinion::PlaceRowTrap(Player.Character, Row, North, bReserves); });
+	};
+
+	Player.Holds({Chance, ForPlacing});
+	const ACataclysmMinion* First = ACataclysmMinion::PlaceRowTrap(Player.Character, Wire, North);
+	const TArray<ACataclysmMinion*> Both = ACataclysmMinion::TrapsStandingOf(Player.Character);
+	if (!TestNotNull(TEXT("set-up: a Gut Wire is placed"), First) || !TestEqual(TEXT("it brings a second"), Both.Num(), 2))
+	{
+		return false;
+	}
+	const ACataclysmMinion* Second = Both[1];
+	const float Apart = static_cast<float>(FVector::Dist2D(First->GetActorLocation(), Second->GetActorLocation()));
+	TestTrue(*FString::Printf(TEXT("between 1.5 and 3 metres away: %.0f cm"), Apart), Apart >= 149.0f && Apart <= 301.0f);
+	TestEqual(TEXT("a Gut Wire too"), Second->WhatItCasts().OwnRow.Name, Wire.Name);
+	TestTrue(TEXT("armed as the first is"), First->bSkillTrapArmed && Second->bSkillTrapArmed);
+	TestFalse(TEXT("no copy"), Second->bIsATrapCopy);
+	TestEqual(TEXT("each reserves 5"), Player.Reserved(), 10.0f, 0.001f);
+	TestEqual(TEXT("and each gives the Fervour of a trap placed"), Player.Fervour(), 2.0f, 0.001f);
+	for (ACataclysmMinion* Each : Both)
+	{
+		Each->Destroy();
+	}
+
+	TestEqual(TEXT("control: the trap Grapple leaves brings none"), PlacedOf(Grapple, /*bReserves=*/false), 1);
+	TestEqual(TEXT("control: nor does Artillery Barrage's"), PlacedOf(Barrage, /*bReserves=*/false), 1);
+	const auto OfTheSlot = [&](ECataclysmAbilitySlot Slot)
+	{
+		return Placed([&]() { return ACataclysmMinion::PlaceSkillTrap(Player.Character, Slot, North); });
+	};
+	TestEqual(TEXT("a converted Heavy slot's trap brings one"), OfTheSlot(ECataclysmAbilitySlot::Heavy), 2);
+	TestEqual(TEXT("control: a converted Ultimate slot's brings none"), OfTheSlot(ECataclysmAbilitySlot::Ultimate), 1);
+	Player.Pool(9.0f, 0.0f);
+	TestEqual(TEXT("control: with room for one trap, one is placed"), PlacedOf(Wire, /*bReserves=*/true), 1);
+	Player.Pool(200.0f, 0.0f);
+	Roll.Set(10.0f);
+	TestEqual(TEXT("control: a roll of 10 against 10% brings none"), PlacedOf(Wire, /*bReserves=*/true), 1);
+	Roll.Set(0.0f);
+	Player.Holds({Chance, {ACataclysmMinion::TrapMostActiveStat, 1.0f}});
+	TestEqual(TEXT("control: nor does any trap under Precision Placement"), PlacedOf(Wire, /*bReserves=*/true), 1);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditPrecisionPlacementTest,
+	"Cataclysm.SaboteurTreeEdit.UnderPrecisionPlacementOnePlacedTrapStandsWithItsCopiesAndASpikeTrapIsOneOfThem")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// "Only one trap you placed can stand at a time; placing another removes it. That trap and any copies gain +10% damage
+	// ... for every 4 traps your maximum Fervour could hold": 200 Fervour holds 40 traps of 5, ten times 10%, so every blow
+	// is twice what it is without the node. A Gut Wire, a copy of it, and a second Gut Wire: the first goes and the copy
+	// stays. Three spike traps of a skill placing machines, Iron Fortress's: the wire goes, and the last of the three
+	// stands. WITH GADGETS HOLDING TOO MUCH, a new trap is refused and the one standing stays.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	const FVector East(TreeEditMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Measure = TreeEditCreature(In.World, North + East);
+	FCataclysmWeaponSkill WireRow;
+	if (!TestTrue(TEXT("set-up: a player and a creature"), Player.IsUsable() && Measure)
+		|| !TreeEditTrapRow(*this, TreeEditGutWire, WireRow))
+	{
+		return false;
+	}
+
+	// THE MEASURE: a Gut Wire's blow and a spike trap's, with no row held.
+	const auto SpikeTraps = [&]() -> TArray<ACataclysmMinion*>
+	{
+		return ACataclysmMinion::TrapsStandingOf(Player.Character)
+			.FilterByPredicate([](const ACataclysmMinion* Each) { return !Each->IsSkillTrap(); });
+	};
+	UCataclysmDeployableSkill* ThreeSpikes = TreeEditDeployable(
+		Player, TEXT("Duration=600; Minions=SpikeTrap:3; FervourReserve=20; TrapFervourReserve=5"));
+	const float OneWire = TreeEditTrapBlowOf(TreeEditTrap(*this, Player, TreeEditGutWire, North), Measure);
+	if (!TestNotNull(TEXT("set-up: a skill placing three spike traps"), ThreeSpikes))
+	{
+		return false;
+	}
+	Player.System->TryActivateAbility(ThreeSpikes->GetCurrentAbilitySpecHandle(), false);
+	TArray<ACataclysmMinion*> Spikes = SpikeTraps();
+	if (!TestEqual(TEXT("control: without the node the three stand"), Spikes.Num(), 3))
+	{
+		return false;
+	}
+	const float OneSpike = TreeEditBlowOf(Spikes[0], Measure);
+	for (ACataclysmMinion* Each : Spikes)
+	{
+		Each->Destroy();
+	}
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a wire's blow of %.2f and a spike trap's of %.2f"), OneWire, OneSpike),
+				  OneWire > 1.0f && OneSpike > 1.0f))
+	{
+		return false;
+	}
+
+	FTreeEditRow Bonus{TEXT("minion_damage"), 10.0f, ECataclysmStatBucket::Increased, TEXT("Type.Trap")};
+	Bonus.Scale = ECataclysmStatScale::PerTrapMaximumFervourCouldHold;
+	Bonus.ScaleStep = 4.0f;
+	Player.Holds({{ACataclysmMinion::TrapMostActiveStat, 1.0f}, Bonus});
+	const TWeakObjectPtr<ACataclysmMinion> First = TreeEditTrap(*this, Player, TreeEditGutWire, North);
+	if (!First.IsValid())
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmMinion> Copy = ACataclysmMinion::PlaceSkillTrapCopy(
+		Player.Character, First->WhatItCasts(), -North, /*Reserve=*/1.0f, /*LifetimeSeconds=*/4.0f);
+	TestFalse(TEXT("a copy takes no trap away"), TreeEditGone(First));
+	const TWeakObjectPtr<ACataclysmMinion> Second = TreeEditTrap(*this, Player, TreeEditGutWire, North);
+	TestTrue(TEXT("placing a second wire takes the first away"), TreeEditGone(First));
+	TestFalse(TEXT("and leaves the copy"), TreeEditGone(Copy));
+	TestEqual(TEXT("so 6 are reserved"), Player.Reserved(), 6.0f, 0.001f);
+	TestEqual(TEXT("the wire's blow is twice one without the node"), TreeEditTrapBlowOf(Second.Get(), Measure),
+			  2.0f * OneWire, 0.5f);
+	TestEqual(TEXT("and so is the copy's"), TreeEditTrapBlowOf(Copy.Get(), Measure), 2.0f * OneWire, 0.5f);
+
+	const TWeakObjectPtr<ACataclysmMinion> Third = TreeEditTrap(*this, Player, TreeEditGutWire, North);
+	Player.System->TryActivateAbility(ThreeSpikes->GetCurrentAbilitySpecHandle(), false);
+	Spikes = SpikeTraps();
+	TestTrue(TEXT("placing spike traps takes the wire away"), TreeEditGone(Third));
+	if (!TestEqual(TEXT("and one spike trap is left of the three"), Spikes.Num(), 1))
+	{
+		return false;
+	}
+	TestEqual(TEXT("reserving its 5"), Player.Reserved(), 5.0f, 0.001f);
+	TestEqual(TEXT("with twice the blow"), TreeEditBlowOf(Spikes[0], Measure), 2.0f * OneSpike, 0.5f);
+
+	// REFUSED: the gadgets hold 8 of 12, and taking the spike trap's 5 away leaves 4 for a trap of 5.
+	const TWeakObjectPtr<ACataclysmMinion> Spike(Spikes[0]);
+	ACataclysmMinion* Turret = TreeEditTurret(Player, East * 10.0f);
+	if (!TestNotNull(TEXT("set-up: a turret"), Turret))
+	{
+		return false;
+	}
+	UCataclysmCommand::HoldReserve(Player.Character, Turret, 8.0f);
+	Player.Pool(12.0f, 0.0f);
+	TestFalse(TEXT("with gadgets holding too much a wire's press is refused"),
+			  ACataclysmMinion::RowTrapCanBePlaced(Player.Character, ECataclysmAbilitySlot::Heavy));
+	TestNull(TEXT("no wire is placed"), ACataclysmMinion::PlaceRowTrap(Player.Character, WireRow, North));
+	TestFalse(TEXT("and the spike trap still stands"), TreeEditGone(Spike));
+	Player.Pool(13.0f, 0.0f);
+	TestTrue(TEXT("control: with 1 more it is allowed"),
+			 ACataclysmMinion::RowTrapCanBePlaced(Player.Character, ECataclysmAbilitySlot::Heavy));
+	TestNotNull(TEXT("control: the wire is placed"), ACataclysmMinion::PlaceRowTrap(Player.Character, WireRow, North));
+	TestTrue(TEXT("control: and takes the spike trap away"), TreeEditGone(Spike));
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditOldestMakeRoomTest,
+	"Cataclysm.SaboteurTreeEdit.WithNoRoomTheOldestTrapsDisappearWithoutGoingOffAndTheNewOneDealsHalfAgain")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// OVERWHELMING PRESENCE'S ROW AND A POOL OF 11, full: a Gut Wire, a copy of it reserving 1, a second Gut Wire. A third
+	// needs 5: the oldest wire alone makes that room, so it disappears, without going off though an enemy stands in it, and
+	// the third takes 1.5 times a wire's blow. A fourth finds the copy the oldest, whose 1 is not enough, so the second wire
+	// goes too. WITH GADGETS HOLDING TOO MUCH no trap goes and none is placed. CALCULATED CHAOS BESIDE IT: the oldest goes
+	// first, and only where the traps cannot make the room is one placed that reserves nothing, for no more damage. THE
+	// CONTROL: with room nothing goes, and the new trap deals a wire's blow.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	const FVector East(TreeEditMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Measure = TreeEditCreature(In.World, North + East);
+	ACataclysmEnemyCharacter* InTheOldest = TreeEditCreature(In.World, East - North);
+	FCataclysmWeaponSkill WireRow;
+	if (!TestTrue(TEXT("set-up: a player and two creatures"), Player.IsUsable() && Measure && InTheOldest)
+		|| !TreeEditTrapRow(*this, TreeEditGutWire, WireRow))
+	{
+		return false;
+	}
+	const float OneWire = TreeEditTrapBlowOf(TreeEditTrap(*this, Player, TreeEditGutWire, North), Measure);
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a wire's blow of %.2f"), OneWire), OneWire > 1.0f))
+	{
+		return false;
+	}
+	const FTreeEditRow OldestGo{ACataclysmMinion::TrapReplacesOldestMorePercentStat, 50.0f};
+	Player.Holds({OldestGo});
+
+	const TWeakObjectPtr<ACataclysmMinion> Oldest = TreeEditTrap(*this, Player, TreeEditGutWire, -North);
+	if (!Oldest.IsValid())
+	{
+		return false;
+	}
+	const TWeakObjectPtr<ACataclysmMinion> Copy = ACataclysmMinion::PlaceSkillTrapCopy(
+		Player.Character, Oldest->WhatItCasts(), East * 20.0f, /*Reserve=*/1.0f, /*LifetimeSeconds=*/4.0f);
+	const TWeakObjectPtr<ACataclysmMinion> Younger = TreeEditTrap(*this, Player, TreeEditGutWire, East * 25.0f);
+	TestEqual(TEXT("control: with room nothing goes"), Player.Reserved(), 11.0f, 0.001f);
+	TestEqual(TEXT("control: and the new trap deals no more"), Younger.IsValid() ? Younger->MadeRoomMorePercent : -1.0f, 0.0f);
+	const int32 UsedUpBefore = Player.System->SpentSkillTraps.Num();
+	Player.Pool(11.0f, 0.0f);
+
+	TestTrue(TEXT("with the pool full a wire's press is allowed"),
+			 ACataclysmMinion::RowTrapCanBePlaced(Player.Character, ECataclysmAbilitySlot::Heavy));
+	ACataclysmMinion* Third = TreeEditTrap(*this, Player, TreeEditGutWire, North);
+	if (!Third)
+	{
+		return false;
+	}
+	TestTrue(TEXT("the oldest trap is gone"), TreeEditGone(Oldest));
+	TestTrue(TEXT("and no other"), !TreeEditGone(Copy) && !TreeEditGone(Younger));
+	TestEqual(TEXT("the enemy standing in it lost nothing"), TreeEditTakenFrom(InTheOldest), 0.0f, 0.001f);
+	TestEqual(TEXT("and it was not used up"), Player.System->SpentSkillTraps.Num(), UsedUpBefore);
+	TestEqual(TEXT("so 11 are reserved again"), Player.Reserved(), 11.0f, 0.001f);
+	const TWeakObjectPtr<AActor> ThirdWatched(Third);
+	TestEqual(TEXT("the new trap takes half again"), TreeEditTrapBlowOf(Third, Measure), 1.5f * OneWire, 0.5f);
+	UCataclysmAbilitySystemComponent::FSpentSkillTrap Spent;
+	TestTrue(TEXT("used up, it is kept for its late blows"), Player.System->SpentSkillTrapNamed(ThirdWatched, Spent));
+	TestEqual(TEXT("with its half again"), Spent.MadeRoomMorePercent, 50.0f, 0.001f);
+
+	// THE COPY IS THE OLDEST NOW, 1 IS NOT ENOUGH, AND THE NEXT OLDEST GOES WITH IT.
+	Player.Pool(6.0f, 0.0f);
+	const TWeakObjectPtr<ACataclysmMinion> Fourth = TreeEditTrap(*this, Player, TreeEditGutWire, North);
+	TestTrue(TEXT("a fourth wire takes the copy and the younger wire away"), TreeEditGone(Copy) && TreeEditGone(Younger));
+	TestEqual(TEXT("and stands alone"), Player.Reserved(), 5.0f, 0.001f);
+
+	// A SAVE KEEPS WHAT IT DEALS MORE, AND THAT A COPY IS ONE.
+	if (!TestFalse(TEXT("set-up: the fourth wire stands"), TreeEditGone(Fourth)))
+	{
+		return false;
+	}
+	ACataclysmMinion* AnotherCopy = ACataclysmMinion::PlaceSkillTrapCopy(
+		Player.Character, Fourth->WhatItCasts(), East * 20.0f, /*Reserve=*/1.0f, /*LifetimeSeconds=*/4.0f);
+	if (!TestNotNull(TEXT("set-up: a copy of it"), AnotherCopy))
+	{
+		return false;
+	}
+	const FCataclysmSavedMinion Saved = FCataclysmSaveGather::MinionFrom(*Fourth);
+	const FCataclysmSavedMinion SavedCopy = FCataclysmSaveGather::MinionFrom(*AnotherCopy);
+	Fourth->Destroy();
+	AnotherCopy->Destroy();
+	const TWeakObjectPtr<ACataclysmMinion> Back = FCataclysmSaveApply::MinionInto(*In.World, Saved, *Player.Character);
+	const TWeakObjectPtr<ACataclysmMinion> CopyBack =
+		FCataclysmSaveApply::MinionInto(*In.World, SavedCopy, *Player.Character);
+	if (!TestTrue(TEXT("both come back from a save"), Back.IsValid() && CopyBack.IsValid()))
+	{
+		return false;
+	}
+	TestEqual(TEXT("the wire with its half again"), Back->MadeRoomMorePercent, 50.0f, 0.001f);
+	TestFalse(TEXT("and as a placed trap"), Back->bIsATrapCopy);
+	TestTrue(TEXT("and the copy as a copy"), CopyBack->bIsATrapCopy);
+
+	// THE GADGETS HOLD TOO MUCH: 8 of 12, and the two traps' 6 taken away leave 4 for a trap of 5.
+	ACataclysmMinion* Turret = TreeEditTurret(Player, East * 10.0f);
+	if (!TestNotNull(TEXT("set-up: a turret"), Turret))
+	{
+		return false;
+	}
+	UCataclysmCommand::HoldReserve(Player.Character, Turret, 8.0f);
+	Player.Pool(12.0f, 0.0f);
+	TestNull(TEXT("with gadgets holding too much no wire is placed"),
+			 ACataclysmMinion::PlaceRowTrap(Player.Character, WireRow, North));
+	TestTrue(TEXT("and no trap goes"), !TreeEditGone(Back) && !TreeEditGone(CopyBack));
+
+	// AND WITH CALCULATED CHAOS: there, a trap reserving nothing and dealing no more; with room to be made, the oldest go.
+	Player.Holds({OldestGo, {ACataclysmMinion::TrapUnreservedDrainPerSecondStat, 5.0f}});
+	const ACataclysmMinion* Unreserved = ACataclysmMinion::PlaceRowTrap(Player.Character, WireRow, North);
+	if (!TestNotNull(TEXT("with Calculated Chaos it is placed"), Unreserved))
+	{
+		return false;
+	}
+	TestTrue(TEXT("reserving nothing"), Unreserved->bSkillTrapUnreserved);
+	TestEqual(TEXT("and dealing no more"), Unreserved->MadeRoomMorePercent, 0.0f);
+	TestTrue(TEXT("and no trap went"), !TreeEditGone(Back) && !TreeEditGone(CopyBack));
+	Player.Pool(14.0f, 0.0f);
+	const ACataclysmMinion* Reserving = ACataclysmMinion::PlaceRowTrap(Player.Character, WireRow, North);
+	if (!TestNotNull(TEXT("with 14 the traps can make the room, and one is placed"), Reserving))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the oldest going for it"), TreeEditGone(Back));
+	TestFalse(TEXT("so it reserves"), Reserving->bSkillTrapUnreserved);
+	TestEqual(TEXT("and deals half again"), Reserving->MadeRoomMorePercent, 50.0f, 0.001f);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditFortressMakesRoomTest,
+	"Cataclysm.SaboteurTreeEdit.TheOldestTrapsMakeRoomForIronFortresssWholeSetAndOnlyThenDoItsGadgetsMove")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// OVERWHELMING PRESENCE'S ROW, TWO GUT WIRES AND IRON FORTRESS'S SET OF 55. In a pool of 60 the older wire makes the
+	// room for the whole set: the younger stays, two Ballistas and three spike traps are placed, and every spike trap's blow
+	// is half again what it is without the row, while a Ballista's is its own. In a pool of 54 all the traps together
+	// cannot make the room: the two Ballistas move instead and no trap goes.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const CataclysmTestWorld::FScopedCritRoll NeverCritical(100.0f);
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FVector East(TreeEditMetre, 0.0f, 0.0f);
+	ACataclysmEnemyCharacter* Measure = TreeEditCreature(In.World, East * 40.0f);
+	UCataclysmDeployableSkill* Fortress = Player.IsUsable() ? TreeEditDeployable(Player, TreeEditFortress) : nullptr;
+	if (!TestTrue(TEXT("set-up: a creature and Iron Fortress's set"), Measure && Fortress))
+	{
+		return false;
+	}
+	const auto Uses = [&]() { return Player.System->TryActivateAbility(Fortress->GetCurrentAbilitySpecHandle(), false); };
+	const auto MachinesOf = [&](const TCHAR* Type)
+	{
+		return ACataclysmMinion::DevicesOf(Player.Character).FilterByPredicate(
+			[Type](const ACataclysmMinion* Each) { return Each->TypeName == Type; });
+	};
+	Uses();
+	TArray<ACataclysmMinion*> Spikes = MachinesOf(TEXT("SpikeTrap"));
+	TArray<ACataclysmMinion*> Ballistas = MachinesOf(TEXT("Ballista"));
+	if (!TestTrue(TEXT("set-up: with room the set stands"), Spikes.Num() == 3 && Ballistas.Num() == 2))
+	{
+		return false;
+	}
+	const float OneSpike = TreeEditBlowOf(Spikes[0], Measure);
+	const float OneBallista = TreeEditBlowOf(Ballistas[0], Measure);
+	for (ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Player.Character))
+	{
+		Each->Destroy();
+	}
+	if (!TestTrue(*FString::Printf(TEXT("set-up: a spike trap's blow of %.2f and a Ballista's of %.2f"), OneSpike,
+								   OneBallista), OneSpike > 1.0f && OneBallista > 1.0f))
+	{
+		return false;
+	}
+
+	Player.Holds({{ACataclysmMinion::TrapReplacesOldestMorePercentStat, 50.0f}});
+	const TWeakObjectPtr<ACataclysmMinion> Older = TreeEditTrap(*this, Player, TreeEditGutWire, East * -20.0f);
+	const TWeakObjectPtr<ACataclysmMinion> Younger = TreeEditTrap(*this, Player, TreeEditGutWire, East * -25.0f);
+	Player.Pool(60.0f, 0.0f);
+	Uses();
+	Spikes = MachinesOf(TEXT("SpikeTrap"));
+	Ballistas = MachinesOf(TEXT("Ballista"));
+	if (!TestTrue(*FString::Printf(TEXT("the set is placed: %d spike traps and %d Ballistas"), Spikes.Num(), Ballistas.Num()),
+				  Spikes.Num() == 3 && Ballistas.Num() == 2))
+	{
+		return false;
+	}
+	TestTrue(TEXT("the older wire made the room"), TreeEditGone(Older));
+	TestFalse(TEXT("and the younger stays"), TreeEditGone(Younger));
+	TestEqual(TEXT("the pool is full"), Player.Reserved(), 60.0f, 0.001f);
+	for (ACataclysmMinion* Each : Spikes)
+	{
+		TestEqual(TEXT("each spike trap's blow is half again"), TreeEditBlowOf(Each, Measure), 1.5f * OneSpike, 0.1f);
+	}
+	TestEqual(TEXT("a Ballista's is its own"), TreeEditBlowOf(Ballistas[0], Measure), OneBallista, 0.1f);
+
+	Player.Pool(94.0f, 0.0f);
+	Uses();
+	TestEqual(TEXT("where the traps cannot make the room, the two Ballistas move"), Fortress->GadgetsMovedForWantOfRoom, 2);
+	TestEqual(TEXT("and no trap goes"), ACataclysmMinion::TrapsStandingOf(Player.Character).Num(), 4);
+	return true;
+}
+
+CATACLYSM_SABOTEUR_TREE_EDIT_TEST(FCataclysmSaboteurTreeEditTrapsGroundTest,
+	"Cataclysm.SaboteurTreeEdit.TheGroundATrapLeavesDealsMoreForEachEarlierTriggerAndForTheTrapsThatMadeRoom")
+{
+	using namespace CataclysmSaboteurTreeEditTest;
+	// A GUT WIRE THAT ALSO LEAVES GROUND (its row given 2 metres of it for 2 seconds at 10%), kept by Reinforced Housing with
+	// its 20%: the ground of its second trigger deals 1.2 times what its first's does. And a wire for which old traps made
+	// room, 50% more, leaves ground dealing 1.5 times. THE CONTROL is the first trigger's ground.
+	const FTreeEditWorld In;
+	if (!TestNotNull(TEXT("a world"), In.World))
+	{
+		return false;
+	}
+	const FTreeEditPlayer Player(In.World, FVector::ZeroVector);
+	const FVector North(0.0f, 30.0f * TreeEditMetre, 0.0f);
+	ACataclysmEnemyCharacter* Enemy = TreeEditCreature(In.World, North + FVector(TreeEditMetre, 0.0f, 0.0f));
+	FCataclysmWeaponSkill Row;
+	if (!TestTrue(TEXT("set-up: a player and a creature"), Player.IsUsable() && Enemy)
+		|| !TreeEditTrapRow(*this, TreeEditGutWire, Row))
+	{
+		return false;
+	}
+	Row.Params.GroundRadiusCm = 2.0f * TreeEditMetre;
+	Row.Params.GroundDuration = 2.0f;
+	Row.Params.GroundPercent = 10.0f;
+	TArray<FTreeEditRow> Rows = TreeEditReinforcedHousing();
+	Rows.Add({ACataclysmMinion::TrapReuseMorePercentStat, 20.0f});
+	Player.Holds(Rows);
+
+	// WHAT ONE TRIGGER'S GROUND DEALS A SWEEP, and the ground is taken away, so the next is not merged into it.
+	const auto GroundOf = [&](ACataclysmMinion* Trap)
+	{
+		float Tick = -1.0f;
+		if (Trap && Trap->TriggerSkillTrap(Enemy))
+		{
+			for (TActorIterator<ACataclysmGroundZone> It(In.World); It; ++It)
+			{
+				if (IsValid(*It) && It->GetOwner() == Player.Character)
+				{
+					Tick = It->DamagePerTick;
+					It->Destroy();
+				}
+			}
+		}
+		return Tick;
+	};
+	ACataclysmMinion* Wire = ACataclysmMinion::PlaceRowTrap(Player.Character, Row, North);
+	const float First = GroundOf(Wire);
+	if (!TestTrue(*FString::Printf(TEXT("control: the first trigger's ground deals %.2f a sweep"), First), First > 0.0f))
+	{
+		return false;
+	}
+	TreeEditPass(In.World, ACataclysmMinion::SkillTrapKeptSeconds);
+	TestEqual(TEXT("the second trigger's deals 1.2 times that"), GroundOf(Wire), 1.2f * First, 0.01f * First);
+
+	ACataclysmMinion* Roomy = ACataclysmMinion::PlaceRowTrap(Player.Character, Row, -North);
+	if (!TestNotNull(TEXT("set-up: a second wire"), Roomy))
+	{
+		return false;
+	}
+	Roomy->MadeRoomMorePercent = 50.0f;
+	TestEqual(TEXT("and that of a trap old traps made room for 1.5 times"), GroundOf(Roomy), 1.5f * First, 0.01f * First);
 	return true;
 }
 

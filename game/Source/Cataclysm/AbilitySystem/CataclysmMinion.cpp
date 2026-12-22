@@ -585,6 +585,7 @@ const TCHAR* ACataclysmMinion::TrapCopyOnPlaceChanceStat = TEXT("trap_copy_on_pl
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostStat = TEXT("trap_reuse_fervour_cost");
 const TCHAR* ACataclysmMinion::TrapReuseFervourCostLessStat = TEXT("trap_reuse_fervour_cost_less");
 const TCHAR* ACataclysmMinion::TrapReuseMorePercentStat = TEXT("trap_reuse_more_percent");
+const TCHAR* ACataclysmMinion::TrapReplacesOldestMorePercentStat = TEXT("trap_replaces_oldest_more_percent");
 const TCHAR* ACataclysmMinion::TrapMostActiveStat = TEXT("trap_most_active");
 const TCHAR* ACataclysmMinion::TrapFirstTriggerStunSecondsStat = TEXT("trap_first_trigger_stun_seconds");
 const TCHAR* ACataclysmMinion::TrapUnreservedDrainPerSecondStat = TEXT("trap_unreserved_drain_per_second");
@@ -603,6 +604,11 @@ namespace CataclysmWarTreesW2
 		const UCataclysmAbilitySystemComponent* Cataclysm = Cast<const UCataclysmAbilitySystemComponent>(Theirs);
 		return Cataclysm ? FMath::Max(0.0f, Cataclysm->StatForSkill(FName(Stat), FGameplayTagContainer(), 0.0f)) : 0.0f;
 	}
+}
+
+float ACataclysmMinion::TrapReplacesOldestMorePercentFor(const AActor* Player)
+{
+	return CataclysmWarTreesW2::TrapStat(UCataclysmTargeting::AbilitySystemOf(Player), TrapReplacesOldestMorePercentStat);
 }
 
 float ACataclysmMinion::TrapsMostActiveFor(const AActor* Player)
@@ -2873,11 +2879,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 {
 	// THE PART OF A BLOW FIXED WHEN IT IS FIRED (ruled by the coordinating session 2026-12-10): the own blow, with a scrap
-	// trap's multiplier, Bolted Together's "more" and that of a shot a row asked for as they stand now, and Master's
-	// Edge's critical strike figures.
+	// trap's multiplier, Bolted Together's "more", that of a shot a row asked for as they stand now, and a spike trap's for
+	// which old traps made room (Overwhelming Presence, 2026-12-21), and Master's Edge's critical strike figures.
 	FCataclysmMinionBlowFigures Figures;
 	Figures.OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
-		* BoltedMoreMultiplier() * AskedShotMultiplier;
+		* BoltedMoreMultiplier() * AskedShotMultiplier * (1.0f + MadeRoomMorePercent / 100.0f);
 	UCataclysmNecromancerArmy::CriticalFiguresFor(this, Figures.CritChancePercent, Figures.CritMultiplierPercent);
 	return Figures;
 }
@@ -4818,10 +4824,180 @@ TArray<ACataclysmMinion*> ACataclysmMinion::DevicesOf(const AActor* Player)
 	return Devices;
 }
 
-ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, ECataclysmAbilitySlot Slot,
+namespace
+{
+	/** The skill `Player` holds on `Slot` now, or null for none. */
+	const FCataclysmWeaponSkill* SkillHeldOn(const AActor* Player, ECataclysmAbilitySlot Slot)
+	{
+		const UCataclysmWeaponSlotsComponent* Slots =
+			IsValid(Player) ? Player->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
+		return Slots && Slot != ECataclysmAbilitySlot::None
+			? Slots->GetAvailableSkills().FindByPredicate(
+				  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
+			: nullptr;
+	}
+}
+
+TArray<ACataclysmMinion*> ACataclysmMinion::TrapsStandingOf(const AActor* Player)
+{
+	TArray<ACataclysmMinion*> Traps =
+		DevicesOf(Player).FilterByPredicate([](const ACataclysmMinion* Each) { return Each->IsTrap(); });
+	Traps.Sort([](const ACataclysmMinion& Left, const ACataclysmMinion& Right) { return Left.SpawnOrder < Right.SpawnOrder; });
+	return Traps;
+}
+
+void ACataclysmMinion::FTrapRoom::ClearTheWay() const
+{
+	for (ACataclysmMinion* Each : Going)
+	{
+		if (IsValid(Each))
+		{
+			Each->Destroy();
+		}
+	}
+}
+
+ACataclysmMinion::FTrapRoom ACataclysmMinion::RoomForTraps(const AActor* Player, float Reserve, int32 TrapsPlaced,
+														   const ACataclysmMinion* Beside)
+{
+	FTrapRoom Room;
+	const TArray<ACataclysmMinion*> Standing = TrapsPlaced > 0 ? TrapsStandingOf(Player) : TArray<ACataclysmMinion*>();
+	float Freed = 0.0f;
+
+	// PRECISION PLACEMENT'S LIMIT FIRST, room or none: the oldest placed traps past what the new ones leave of it.
+	const int32 MostActive = TrapsPlaced > 0 ? FMath::FloorToInt(TrapsMostActiveFor(Player)) : 0;
+	if (MostActive > 0)
+	{
+		const TArray<ACataclysmMinion*> Placed = Standing.FilterByPredicate(
+			[](const ACataclysmMinion* Each) { return !Each->bIsATrapCopy && !Each->IsScrapTrap(); });
+		const int32 Kept = FMath::Max(0, MostActive - TrapsPlaced);
+		for (int32 Index = 0; Index < Placed.Num() - Kept; ++Index)
+		{
+			Room.Going.Add(Placed[Index]);
+			Freed += Placed[Index]->ReservedFervourInAll();
+		}
+	}
+	Room.bFits = UCataclysmCommand::HasRoomToReserve(Player, Reserve, Freed);
+
+	// THEN OVERWHELMING PRESENCE'S OLDEST, only for room still missing, and only if they make enough of it. PLANNED BEFORE
+	// ANY OF THEM GOES, so a trap that cannot be placed takes nothing away.
+	const float MorePercent = Room.bFits || TrapsPlaced <= 0 ? 0.0f : TrapReplacesOldestMorePercentFor(Player);
+	if (MorePercent > 0.0f)
+	{
+		TArray<ACataclysmMinion*> Oldest;
+		for (ACataclysmMinion* Each : Standing)
+		{
+			if (Each == Beside || Room.Going.Contains(Each) || Each->ReservedFervourInAll() <= 0.0f)
+			{
+				continue;
+			}
+			Oldest.Add(Each);
+			Freed += Each->ReservedFervourInAll();
+			if (UCataclysmCommand::HasRoomToReserve(Player, Reserve, Freed))
+			{
+				Room.Going.Append(Oldest);
+				Room.MorePercent = MorePercent;
+				Room.bFits = true;
+				break;
+			}
+		}
+	}
+	return Room;
+}
+
+FCataclysmPlacedTrap ACataclysmMinion::WhatItCasts() const
+{
+	FCataclysmPlacedTrap Trap;
+	Trap.Slot = SkillTrapSlot;
+	Trap.bCastsItsOwnRow = bSkillTrapCastsItsOwnRow;
+	Trap.bOwnRowIsALeftTrap = bSkillTrapOwnRowIsALeftTrap;
+	Trap.OwnRow = SkillTrapOwnRow;
+	return Trap;
+}
+
+void ACataclysmMinion::CastAs(const FCataclysmPlacedTrap& Trap)
+{
+	SkillTrapSlot = Trap.Slot;
+	bSkillTrapCastsItsOwnRow = Trap.bCastsItsOwnRow;
+	bSkillTrapOwnRowIsALeftTrap = Trap.bOwnRowIsALeftTrap;
+	if (Trap.bCastsItsOwnRow)
+	{
+		// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN.
+		SkillTrapOwnRow = Trap.OwnRow;
+		SkillTrapOwnRow.Slot = Trap.Slot;
+		SkillTrapOwnRow.Params.bPlacesTrap = false;
+	}
+}
+
+bool ACataclysmMinion::CountsForScattershotAndCopies(const AActor* Player, const FCataclysmPlacedTrap& Trap)
+{
+	ECataclysmAbilitySlot MadeFor = Trap.Slot;
+	if (Trap.bCastsItsOwnRow)
+	{
+		MadeFor = UCataclysmWeaponSkills::DesignedSlotOf(Trap.OwnRow);
+	}
+	else if (const FCataclysmWeaponSkill* Held = SkillHeldOn(Player, Trap.Slot))
+	{
+		MadeFor = UCataclysmWeaponSkills::DesignedSlotOf(*Held);
+	}
+	return MadeFor != ECataclysmAbilitySlot::None && MadeFor != ECataclysmAbilitySlot::Ultimate
+		&& MadeFor != ECataclysmAbilitySlot::Movement;
+}
+
+bool ACataclysmMinion::ScattershotBringsASecondTrap(const AActor* Player, const ACataclysmMinion* Placed, FVector& OutWhere)
+{
+	const float Chance = ScattershotChanceFor(Player);
+	if (Chance <= 0.0f || !IsValid(Placed) || TrapsMostActiveFor(Player) >= 1.0f
+		|| !CountsForScattershotAndCopies(Player, Placed->WhatItCasts()))
+	{
+		return false;
+	}
+	const float Pinned = CVarScattershotRoll.GetValueOnAnyThread();
+	if ((Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) >= Chance)
+	{
+		return false;
+	}
+	const float Radians = FMath::FRandRange(0.0f, 2.0f * UE_PI);
+	const float Distance = FMath::FRandRange(ScattershotNearestCm, ScattershotFarthestCm);
+	OutWhere = Placed->GetActorLocation() + FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * Distance;
+	return true;
+}
+
+void ACataclysmMinion::TellOfATrapPlaced(AActor* Player, const ACataclysmMinion* Placed, float ReserveOfOne)
+{
+	UCataclysmAbilitySystemComponent* const Theirs =
+		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
+	if (!Theirs || !Placed)
+	{
+		return;
+	}
+	Theirs->NoteTrapsMaximumFervourCouldHold(ReserveOfOne);
+
+	// AND WHICH TRAP IT WAS, for the copies of "the last trap you placed" (V4a, 2026-11-25). ONE THAT DOES NOT COUNT LEAVES
+	// THE ONE BEFORE IT RECORDED (the owner's approval of 2026-12-21): it is that one a copy is made of.
+	const FCataclysmPlacedTrap Trap = Placed->WhatItCasts();
+	if (CountsForScattershotAndCopies(Player, Trap))
+	{
+		Theirs->NoteTrapPlaced(Trap);
+	}
+
+	// AND THE PLAYER IS TOLD, with the trap's tags, for a row on placing a trap (M2).
+	const FGameplayTagContainer TrapTags = Placed->TypeTags;
+	Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+	// AND `device_placed`, BESIDE IT: placing a trap or a gadget, one event for either. The Saboteur's device
+	// conditions, 2026-11-25 (the coordinating session's ruling), for Razor Instincts, "+3% evasion chance per point
+	// for 3 seconds after placing a trap or gadget": one row on one event, so one placing grants one stack.
+	Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
+
+	// AND THE SABOTEUR'S FERVOUR FOR IT, after its reserve is held. Nought for every character without
+	// `fervour_per_trap_placed`. Slice C, 2026-11-24.
+	FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
+}
+
+ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, const FCataclysmPlacedTrap& Of,
 													   const FVector& Location, float Reserve, float LifetimeSeconds)
 {
-	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None || LifetimeSeconds <= 0.0f
+	if (!IsValid(Player) || LifetimeSeconds <= 0.0f || !CountsForScattershotAndCopies(Player, Of)
 		|| !UCataclysmCommand::HasRoomToReserve(Player, Reserve))
 	{
 		return nullptr;
@@ -4839,13 +5015,16 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrapCopy(AActor* Player, ECataclys
 	}
 	// EXACTLY ITS SECONDS, whatever `Spawn` made of them (ruled W3).
 	Placed->SetLifeSpan(LifetimeSeconds);
-	Placed->SkillTrapSlot = Slot;
-	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
+	Placed->bIsATrapCopy = true;
+	Placed->CastAs(Of);
 	UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
+	// ARMED AT ONCE, "an armed copy": an arming time of nought arms it now and says so.
+	Placed->BeginSkillTrapArming(0.0f);
 	return Placed;
 }
 
-ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location)
+ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbilitySlot Slot, const FVector& Location,
+												   const ACataclysmMinion* Beside)
 {
 	if (!IsValid(Player) || Slot == ECataclysmAbilitySlot::None)
 	{
@@ -4855,36 +5034,21 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 	// THE POOL MUST HOLD ITS RESERVE, issue #2787, AND THAT IS THE ONLY LIMIT ON HOW MANY STAND: the owner's ruling of
 	// 2026-11-20 removed every count cap on what reserves the class resource, which replaced T6's five. When the pool
 	// cannot hold it, nothing is placed, and the press pays nothing: `PressOfASkillTrapSlot` pays only for a trap placed.
-	UAbilitySystemComponent* const PlayersOwn = UCataclysmTargeting::AbilitySystemOf(Player);
-
-	// PRECISION PLACEMENT'S "You may only have one active trap at a time" (window 2, 2026-11-28): the oldest standing
-	// trap goes to make room, as a trap limit does in the genre (a judgement), so the press always places one.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	if (MostActive > 0)
-	{
-		TArray<ACataclysmMinion*> Standing = SkillTrapsOf(Player);
-		Standing.Sort([](const ACataclysmMinion& A, const ACataclysmMinion& B) { return A.SpawnOrder < B.SpawnOrder; });
-		for (int32 Index = 0; Index <= Standing.Num() - MostActive; ++Index)
-		{
-			Standing[Index]->Destroy();
-		}
-	}
-
+	// PRECISION PLACEMENT AND OVERWHELMING PRESENCE take older traps away for it, as `RoomForTraps` says.
 	const float Reserve = SkillTrapReserveFor(Player, Slot);
-	bool bUnreserved = false;
-	if (!UCataclysmCommand::HasRoomToReserve(Player, Reserve))
+	const FTrapRoom Room = RoomForTraps(Player, Reserve, /*TrapsPlaced=*/1, Beside);
+	// OR CALCULATED CHAOS: "Your traps can be placed even when your Fervour has no room to reserve them. Each trap
+	// placed that way reserves nothing and drains 5 Fervour per second instead" (window 2, 2026-11-28). ONLY WHERE NO OLD
+	// TRAP MAKES THE ROOM: the oldest go first (the owner's approval of 2026-12-21, line 2).
+	const bool bUnreserved = !Room.bFits;
+	if (bUnreserved && UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
 	{
-		// OR CALCULATED CHAOS: "Your traps can be placed even when your Fervour has no room to reserve them. Each trap
-		// placed that way reserves nothing and drains 5 Fervour per second instead" (window 2, 2026-11-28).
-		if (UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
-		{
-			UE_LOG(LogCataclysm, Verbose,
-				TEXT("%s has no room in its pool for a skill trap reserving %.0f Fervour, so none was placed."),
-				*Player->GetName(), Reserve);
-			return nullptr;
-		}
-		bUnreserved = true;
+		UE_LOG(LogCataclysm, Verbose,
+			TEXT("%s has no room in its pool for a skill trap reserving %.0f Fervour, so none was placed."),
+			*Player->GetName(), Reserve);
+		return nullptr;
 	}
+	Room.ClearTheWay();
 
 	// ITS 20 S (T4), lengthened by `Spawn` with the summoner's `minion_duration` rows naming its tags: "Traps last
 	// 50%-100% longer before expiring". THE LIFESPAN IS THE EXPIRY: the engine destroys the actor, and no trigger runs.
@@ -4915,61 +5079,19 @@ ACataclysmMinion* ACataclysmMinion::PlaceSkillTrap(AActor* Player, ECataclysmAbi
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 	// ITS RESERVE, and the spendable Fervour cut to what is left. NONE FOR A TRAP CALCULATED CHAOS PLACED.
 	Placed->bSkillTrapUnreserved = bUnreserved;
+	Placed->MadeRoomMorePercent = Room.MorePercent;
 	if (!bUnreserved)
 	{
 		UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
 	}
+	TellOfATrapPlaced(Player, Placed, Reserve);
 
-	// AND PRECISION PLACEMENT'S READING, "for every 4 traps your maximum Fervour could hold", read at placing (ruled
-	// 2026-11-28): the maximum over this trap's reserve, whole traps, after every reduction of the reserve.
-	if (UCataclysmAbilitySystemComponent* Reading = Cast<UCataclysmAbilitySystemComponent>(PlayersOwn))
+	// AND SCATTERSHOT'S SECOND, PLACED AS THE FIRST WAS since 2026-12-21: it takes its room, raises its events, earns its
+	// Fervour and is the last trap placed. Until then it was laid as a copy and none of that held for it.
+	FVector Near = FVector::ZeroVector;
+	if (!Beside && ScattershotBringsASecondTrap(Player, Placed, Near))
 	{
-		const float Maximum = Reading->GetSet<UCataclysmClassResourceAttributeSet>()
-			? Reading->GetNumericAttribute(UCataclysmClassResourceAttributeSet::GetMaxClassResourceAttribute())
-			: 0.0f;
-		Reading->TrapsMaximumFervourCouldHoldAtPlacing =
-			Reserve > 0.0f ? FMath::FloorToFloat(Maximum / Reserve) : -1.0f;
-	}
-
-	// AND THE PLAYER IS TOLD, with the trap's tags, for a row on placing a trap (M2).
-	if (UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)))
-	{
-		const FGameplayTagContainer TrapTags = Placed->TypeTags;
-		// AND WHICH SLOT IT CAME FROM, for Trail of Wire's "the last trap you placed" (V4a, 2026-11-25).
-		Theirs->NoteSkillTrapPlaced(Slot);
-		Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		// AND `device_placed`, BESIDE IT: placing a trap or a gadget, one event for either. The Saboteur's device
-		// conditions, 2026-11-25 (the coordinating session's ruling), for Razor Instincts, "+3% evasion chance per point
-		// for 3 seconds after placing a trap or gadget": one row on one event, so one placing grants one stack.
-		Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-
-		// AND THE SABOTEUR'S FERVOUR FOR IT, after the reserve above is held. Nought for every character without
-		// `fervour_per_trap_placed`. Slice C, 2026-11-24.
-		FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
-
-		// AND SCATTERSHOT: "a 10% chance per point ... to deploy an additional trap at a random nearby location",
-		// reserving as normal (ruled 2026-11-27), placed as a copy so it raises no placing of its own and no second
-		// copy. Not while Precision Placement's limit is held: the limit wins (a judgement of window 2).
-		const float Chance = ScattershotChanceFor(Player);
-		const float Pinned = CVarScattershotRoll.GetValueOnAnyThread();
-		if (Chance > 0.0f && MostActive <= 0 && IsValid(Placed)
-			&& (Pinned >= 0.0f ? Pinned : FMath::FRandRange(0.0f, 100.0f)) < Chance)
-		{
-			const float Radians = FMath::FRandRange(0.0f, 2.0f * UE_PI);
-			const float Distance = FMath::FRandRange(ScattershotNearestCm, ScattershotFarthestCm);
-			const FVector Near = Placed->GetActorLocation()
-				+ FVector(FMath::Cos(Radians), FMath::Sin(Radians), 0.0f) * Distance;
-			const float Left = Placed->GetLifeSpan();
-			if (ACataclysmMinion* Copy = PlaceSkillTrapCopy(Player, Slot, Near, Reserve,
-															Left > 0.0f ? Left : SkillTrapSeconds))
-			{
-				if (Left <= 0.0f)
-				{
-					Copy->SetLifeSpan(0.0f);
-				}
-			}
-		}
+		PlaceSkillTrap(Player, Slot, Near, /*Beside=*/Placed);
 	}
 	return Placed;
 }
@@ -4980,19 +5102,13 @@ bool ACataclysmMinion::RowTrapCanBePlaced(const AActor* Player, ECataclysmAbilit
 	{
 		return false;
 	}
-	if (UCataclysmCommand::HasRoomToReserve(Player, SkillTrapReserveFor(Player, Slot)))
-	{
-		return true;
-	}
-	// PRECISION PLACEMENT TAKES THE OLDEST AWAY FIRST, and Calculated Chaos places one reserving nothing. The header
-	// says why the first is not measured.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	return (MostActive > 0 && SkillTrapsOf(Player).Num() >= MostActive)
-		|| UnreservedTrapDrainPerSecondFor(Player) > 0.0f;
+	// THE SAME QUESTION THE PLACING ASKS, and Calculated Chaos places one reserving nothing.
+	return RoomForTraps(Player, SkillTrapReserveFor(Player, Slot)).bFits || UnreservedTrapDrainPerSecondFor(Player) > 0.0f;
 }
 
 ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclysmWeaponSkill& Row,
-												 const FVector& Location, bool bReservesFervour)
+												 const FVector& Location, bool bReservesFervour,
+												 const ACataclysmMinion* Beside)
 {
 	// THE SLOT IS THE KEY THE ROW SITS ON, or the one it was made for when it sits on none: `IsSkillTrap` asks for one,
 	// and the skill levels read a trap's slot.
@@ -5003,23 +5119,14 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		return nullptr;
 	}
 
-	// PRECISION PLACEMENT'S "You may only have one active trap at a time", as `PlaceSkillTrap` holds it: the oldest
-	// standing trap goes to make room.
-	const int32 MostActive = FMath::FloorToInt(TrapsMostActiveFor(Player));
-	if (MostActive > 0)
-	{
-		TArray<ACataclysmMinion*> Standing = SkillTrapsOf(Player);
-		for (int32 Index = 0; Index <= Standing.Num() - MostActive; ++Index)
-		{
-			Standing[Index]->Destroy();
-		}
-	}
-
 	// A TRAP SKILL'S TRAP RESERVES WHAT A SKILL TRAP OF ITS SLOT DOES, the Saboteur rework's slice (a) (approved
-	// 2026-12-02), and is placed reserving nothing under Calculated Chaos when the pool has no room, as `PlaceSkillTrap`
-	// places one. Asked after Precision Placement has taken the oldest away, as there. A left trap reserves nothing.
-	const float Reserve = bReservesFervour ? SkillTrapReserveFor(Player, Slot) : 0.0f;
-	const bool bNoRoom = bReservesFervour && !UCataclysmCommand::HasRoomToReserve(Player, Reserve);
+	// 2026-12-02), and is placed reserving nothing under Calculated Chaos when no old trap makes the room, as
+	// `PlaceSkillTrap` places one. A LEFT TRAP RESERVES NOTHING, so it always fits, and only Precision Placement takes an
+	// older one away for it.
+	const float ReserveOfOne = SkillTrapReserveFor(Player, Slot);
+	const float Reserve = bReservesFervour ? ReserveOfOne : 0.0f;
+	const FTrapRoom Room = RoomForTraps(Player, Reserve, /*TrapsPlaced=*/1, Beside);
+	const bool bNoRoom = !Room.bFits;
 	if (bNoRoom && UnreservedTrapDrainPerSecondFor(Player) <= 0.0f)
 	{
 		UE_LOG(LogCataclysm, Log,
@@ -5027,6 +5134,7 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 			*Row.Name, Reserve, *UCataclysmSkillTemplate::ReservedFervourByKindText(Player));
 		return nullptr;
 	}
+	Room.ClearTheWay();
 
 	// THE MACHINERY'S OWN TYPE ROW AND LIFE SPAN (T4), lengthened by the player's `minion_duration` rows naming its tags
 	// as every skill trap's is, and none at all under "Traps do not expire" (M2 (a)).
@@ -5052,32 +5160,33 @@ ACataclysmMinion* ACataclysmMinion::PlaceRowTrap(AActor* Player, const FCataclys
 		Placed->SetLifeSpan(0.0f);
 	}
 
-	// THE ROW, HELD WHOLE AND NEVER A TRAP AGAIN, before the arming below reads its `ArmingSeconds`.
-	Placed->SkillTrapSlot = Slot;
-	Placed->bSkillTrapCastsItsOwnRow = true;
-	Placed->SkillTrapOwnRow = Row;
-	Placed->SkillTrapOwnRow.Slot = Slot;
-	Placed->SkillTrapOwnRow.Params.bPlacesTrap = false;
-	Placed->bSkillTrapOwnRowIsALeftTrap = !bReservesFervour;
+	// THE ROW, before the arming below reads its `ArmingSeconds`.
+	FCataclysmPlacedTrap Trap;
+	Trap.Slot = Slot;
+	Trap.bCastsItsOwnRow = true;
+	Trap.bOwnRowIsALeftTrap = !bReservesFervour;
+	Trap.OwnRow = Row;
+	Placed->CastAs(Trap);
 	Placed->BeginSkillTrapArming(SkillTrapArmingSecondsFor(Player, Placed->TypeTags, Placed));
 
 	// ITS RESERVE, and the spendable Fervour cut to what is left; NONE FOR ONE CALCULATED CHAOS PLACED, which is marked
 	// so its drain finds it, AND NONE FOR A LEFT TRAP, which is not so marked and drains nothing.
 	Placed->bSkillTrapUnreserved = bNoRoom;
+	Placed->MadeRoomMorePercent = Room.MorePercent;
 	if (bReservesFervour && !bNoRoom)
 	{
 		UCataclysmCommand::HoldReserve(Player, Placed, Reserve);
 	}
+	// PRECISION PLACEMENT'S READING IS OF WHAT A TRAP OF ITS SLOT RESERVES, a left trap's too: the bonus is for "every 4
+	// traps your maximum Fervour could hold", and a trap that reserves nothing has no such number of its own (a judgement).
+	TellOfATrapPlaced(Player, Placed, ReserveOfOne);
 
-	// AND THE PLAYER IS TOLD, as `PlaceSkillTrap` tells it, with the trap's tags: `trap_placed`, `device_placed` and the
-	// placement Fervour. Not `NoteSkillTrapPlaced`: Trail of Wire copies "the last trap you placed" by its slot.
-	if (UCataclysmAbilitySystemComponent* Theirs =
-			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player)))
+	// AND SCATTERSHOT'S SECOND, as `PlaceSkillTrap` places its own. ON THE GROUND WHERE THE FIRST IS WORN: the first is put
+	// on its player after this returns.
+	FVector Near = FVector::ZeroVector;
+	if (!Beside && ScattershotBringsASecondTrap(Player, Placed, Near))
 	{
-		const FGameplayTagContainer TrapTags = Placed->TypeTags;
-		Theirs->ActOnEvent(FName(TEXT("trap_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		Theirs->ActOnEvent(FName(TEXT("device_placed")), &TrapTags, /*EventAmount=*/0.0f, /*bLanded=*/true, Placed);
-		FCataclysmWarFervour::GainOnTrapPlaced(Theirs, TrapTags);
+		PlaceRowTrap(Player, Row, Near, bReservesFervour, /*Beside=*/Placed);
 	}
 	return Placed;
 }
@@ -5102,13 +5211,7 @@ bool ACataclysmMinion::SkillTrapsSkill(FCataclysmWeaponSkill& Out) const
 		Out = SkillTrapOwnRow;
 		return true;
 	}
-	const UCataclysmWeaponSlotsComponent* Slots =
-		IsValid(Summoner) ? Summoner->FindComponentByClass<UCataclysmWeaponSlotsComponent>() : nullptr;
-	const ECataclysmAbilitySlot Slot = SkillTrapSlot;
-	const FCataclysmWeaponSkill* Held = Slots && Slot != ECataclysmAbilitySlot::None
-		? Slots->GetAvailableSkills().FindByPredicate(
-			  [Slot](const FCataclysmWeaponSkill& Skill) { return Skill.Slot == Slot; })
-		: nullptr;
+	const FCataclysmWeaponSkill* Held = SkillHeldOn(Summoner, SkillTrapSlot);
 	if (!Held)
 	{
 		return false;

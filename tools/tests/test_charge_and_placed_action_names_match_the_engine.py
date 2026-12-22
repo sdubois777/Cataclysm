@@ -101,13 +101,14 @@ CONSTANTS = {
     "RetaliationPulseAction": "retaliation_pulse",
     # AND THOUSAND DEATHS' CHAIN, V3b, 2026-11-25.
     "FrenzyChainAction": "frenzy_chain",
-    # AND BAITED'S TAUNT AND TRAIL OF WIRE, V4a, 2026-11-25.
+    # AND BAITED'S TAUNT, V4a, 2026-11-25.
     "TauntEnemiesNearTrapAction": "taunt_enemies_near_trap",
-    "PlaceLastTrapAgainAction": "place_last_trap_again",
     # AND COUNTERFIRE, V4b, 2026-11-25.
     "CounterfireAction": "counterfire",
-    # AND WHERE THEY FALL AND CROSSFIRE, V5a, 2026-11-25.
-    "CopyLastTrapAtKillAction": "copy_last_trap_at_kill",
+    # AND CROSSFIRE, V5a, 2026-11-25, and the copy of the last trap that Saturation, Trail of Wire and Where They Fall share
+    # since the owner's approval of the Saboteur's changes, 2026-12-21. Until then Trail of Wire and Where They Fall had
+    # one name each.
+    "CopyLastTrapAction": "copy_last_trap",
     "CrossfireAction": "crossfire",
     # AND SCRAP MINES, V5b1, 2026-11-25.
     "ScrapMineAction": "scrap_mine",
@@ -282,9 +283,8 @@ def test_the_generator_accepts_exactly_the_frenzy_chain_name_the_engine_has() ->
 
 
 def test_the_generator_accepts_exactly_the_v4a_names_the_engine_has() -> None:
-    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited and Trail of Wire."""
+    """The War vow options' fourth slice, first half, V4a, 2026-11-25: Baited."""
     assert gen.TAUNT_NEAR_TRAP_ACTION == engine_names()["TauntEnemiesNearTrapAction"]
-    assert gen.PLACE_LAST_TRAP_AGAIN_ACTION == engine_names()["PlaceLastTrapAgainAction"]
 
 
 def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> None:
@@ -293,8 +293,9 @@ def test_the_generator_accepts_exactly_the_counterfire_name_the_engine_has() -> 
 
 
 def test_the_generator_accepts_exactly_the_v5a_names_the_engine_has() -> None:
-    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Where They Fall and Crossfire."""
-    assert gen.COPY_LAST_TRAP_AT_KILL_ACTION == engine_names()["CopyLastTrapAtKillAction"]
+    """The War vow options' fifth slice, first half, V5a, 2026-11-25: Crossfire. And the copy of the last trap, which
+    Saturation, Trail of Wire and Where They Fall share since the Saboteur tree edit of 2026-12-21."""
+    assert gen.COPY_LAST_TRAP_ACTION == engine_names()["CopyLastTrapAction"]
     assert gen.CROSSFIRE_ACTION == engine_names()["CrossfireAction"]
 
 

@@ -10209,6 +10209,9 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             or action == COUNTERFIRE_ACTION
             # AND TITANFALL'S "once every 30 seconds" IS ITS OWN (2026-11-25).
             or action == TITANFALL_ACTION
+            # AND A COPY OF THE LAST TRAP: Saturation's "no more than once a
+            # second" (the Saboteur tree edit, 2026-12-21).
+            or action == COPY_LAST_TRAP_ACTION
             # AND THE THREE THE FOUR ROWS OF ISSUE #3201 USE, moved from the
             # player's death to a health line, which can be crossed again: each
             # states 60 seconds (2026-12-09). None takes one by default, since
@@ -10424,6 +10427,23 @@ COPY_LAST_TRAP_AT_KILL_ACTION = "copy_last_trap_at_kill"
 COPY_LAST_TRAP_AT_KILL_EVENTS = ("kill",)
 MAX_COPY_LAST_TRAP_AT_KILL_METRES = 20.0
 MAX_COPY_LAST_TRAP_AT_KILL_SECONDS = 30.0
+
+#: The action that LEAVES A COPY OF THE LAST TRAP PLACED, armed at once,
+#: reserving 1 Fervour and lasting the row's value in seconds. The owner's
+#: approval of the Saboteur's changes, 2026-12-21, one action for three nodes:
+#: - `dodge`, at the wearer's feet: Saturation, "Each hit you evade leaves at
+#:   your feet an armed copy of the last trap you placed, no more than once a
+#:   second", the second the row's Trigger Cooldown;
+#: - `movement_skill`, where the movement began: Trail of Wire;
+#: - `kill`, where an enemy the wearer killed fell, within the row's Event Value
+#:   in metres of a device of the wearer's: Where They Fall. The metres are
+#:   stated on this event and on no other.
+#: `UCataclysmAbilitySystemComponent::CopyLastTrapAction` holds the name.
+COPY_LAST_TRAP_ACTION = "copy_last_trap"
+COPY_LAST_TRAP_EVENTS = ("dodge", "movement_skill", "kill")
+COPY_LAST_TRAP_EVENTS_WITH_METRES = ("kill",)
+MAX_COPY_LAST_TRAP_METRES = 20.0
+MAX_COPY_LAST_TRAP_SECONDS = 30.0
 
 #: The action that REPEATS THE HIT DEALT from each of the wearer's devices
 #: within its Event Value in metres of the enemy struck, the nearest 15, at the
@@ -10922,6 +10942,7 @@ def _check_pool_action(index: int, who: str, action: str, event: str,
         return
     if action in (TAUNT_NEAR_TRAP_ACTION, PLACE_LAST_TRAP_AGAIN_ACTION,
                   COUNTERFIRE_ACTION, COPY_LAST_TRAP_AT_KILL_ACTION,
+                  COPY_LAST_TRAP_ACTION,
                   CROSSFIRE_ACTION, SCRAP_MINE_ACTION, TITANFALL_ACTION):
         _check_v4a_action(index, who, action, event, fraction_of, kind, raw,
                           headers)
@@ -11487,6 +11508,8 @@ def _check_v4a_action(index: int, who: str, action: str, event: str,
               # AND WHERE THEY FALL'S AND CROSSFIRE'S, V5a, the same day.
               COPY_LAST_TRAP_AT_KILL_ACTION: COPY_LAST_TRAP_AT_KILL_EVENTS,
               CROSSFIRE_ACTION: CROSSFIRE_EVENTS,
+              # AND THE COPY THE SABOTEUR'S THREE NODES SHARE, 2026-12-21.
+              COPY_LAST_TRAP_ACTION: COPY_LAST_TRAP_EVENTS,
               # AND SCRAP MINES', V5b1, the same day.
               SCRAP_MINE_ACTION: SCRAP_MINE_EVENTS,
               # AND TITANFALL'S, the same day.
@@ -12173,6 +12196,7 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 and action != PLACE_LAST_TRAP_AGAIN_ACTION \
                 and action != COUNTERFIRE_ACTION \
                 and action != COPY_LAST_TRAP_AT_KILL_ACTION \
+                and action != COPY_LAST_TRAP_ACTION \
                 and action != CROSSFIRE_ACTION \
                 and action != SCRAP_MINE_ACTION \
                 and action != TITANFALL_ACTION \
@@ -12647,6 +12671,13 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} leaves a scrap trap "
                 f"firing at {low:g} to {high:g} per cent. It is above 0 and up "
                 f"to {MAX_SCRAP_MINE_PERCENT:g}.")
+    if action == COPY_LAST_TRAP_ACTION:
+        if not (0 < low <= MAX_COPY_LAST_TRAP_SECONDS
+                and 0 < high <= MAX_COPY_LAST_TRAP_SECONDS):
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} leaves a copy of a "
+                f"trap lasting {low:g} to {high:g} seconds. It is above 0 and "
+                f"up to {MAX_COPY_LAST_TRAP_SECONDS:g}.")
     if action in (COPY_LAST_TRAP_AT_KILL_ACTION, CROSSFIRE_ACTION):
         bound = (MAX_COPY_LAST_TRAP_AT_KILL_SECONDS
                  if action == COPY_LAST_TRAP_AT_KILL_ACTION
@@ -13500,6 +13531,23 @@ def _effect_row(raw, headers: dict[str, int], index: int, name: str,
                 f"Enchantment Effects row {index}: {name} leaves a scrap trap "
                 f"with a radius of {event_value:g} metres. It is above 0 and up "
                 f"to {MAX_SCRAP_MINE_METRES:g}.")
+    elif action == COPY_LAST_TRAP_ACTION \
+            and action_event in COPY_LAST_TRAP_EVENTS_WITH_METRES:
+        # OR THE METRES FROM A DEVICE TO THE ONE KILLED, required on `kill`.
+        # On the action's other events the copy appears where the wearer
+        # stands, so a figure there falls through to the refusal below. The
+        # Saboteur tree edit, 2026-12-21.
+        if not event_value_text:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} leaves a copy of the "
+                f"last trap on {action_event} and states no Event Value. It is "
+                f"the metres from a device.")
+        event_value = number(event_value_text, "Event Value", index)
+        if not 0 < event_value <= MAX_COPY_LAST_TRAP_METRES:
+            raise DataError(
+                f"Enchantment Effects row {index}: {name} reaches "
+                f"{event_value:g} metres from a device. It is above 0 and up "
+                f"to {MAX_COPY_LAST_TRAP_METRES:g}.")
     elif action in (COPY_LAST_TRAP_AT_KILL_ACTION, CROSSFIRE_ACTION):
         # OR THE METRES FROM A DEVICE, required: Where They Fall's to the one
         # killed, Crossfire's to the enemy struck. V5a, 2026-11-25.

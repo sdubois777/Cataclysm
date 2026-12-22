@@ -624,6 +624,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->MadeRoomMorePercent = Saved.MadeRoomMorePercent;
+	Minion->bIsATrapCopy = Saved.bIsATrapCopy;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
 	if (bOwnRowFound)
 	{

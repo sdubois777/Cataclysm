@@ -512,10 +512,13 @@ public:
 	 * Whether a new follower reserving `NewReserve` fits in this character's
 	 * pool. Issue #1934, ruling R1, and since issue #2787 the only limit on how
 	 * many of a kind stand: the owner's ruling of 2026-11-20 removed every count
-	 * cap on what reserves the class resource. (A `Freed` figure, what a cap was
-	 * about to evict, went with the caps.)
+	 * cap on what reserves the class resource.
+	 *
+	 * @param FreedFirst  what followers about to go hold now, taken off what is
+	 *                    held before asking: the old traps that go when a new one
+	 *                    is placed (`ACataclysmMinion::RoomForTraps`, 2026-12-21)
 	 */
-	static bool HasRoomToReserve(const AActor* Commander, float NewReserve);
+	static bool HasRoomToReserve(const AActor* Commander, float NewReserve, float FreedFirst = 0.0f);
 
 	/**
 	 * Take current Fervour down to what the reserve leaves spendable. Issue

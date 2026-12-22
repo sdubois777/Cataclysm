@@ -6432,11 +6432,19 @@ ACataclysmGroundZone* UCataclysmSkillTemplate::LeaveZoneAlong(
 	UCataclysmAbilitySystemComponent::FSpentSkillTrap SpentTrap;
 	float TrapIncreases = 0.0f;
 	float TrapsPartOfTheTick = 1.0f;
+	const ACataclysmMinion* const LayingTrap = ACataclysmMinion::SkillTrapCasting(this);
 	if (LaysForATrap && !ACataclysmMinion::SkillGadgetCasting(this)
-		&& (ACataclysmMinion::SkillTrapCasting(this) || LaysForATrap->SpentSkillTrapNamed(FreeRepeatCastBy, SpentTrap)))
+		&& (LayingTrap || LaysForATrap->SpentSkillTrapNamed(FreeRepeatCastBy, SpentTrap)))
 	{
+		// AND WHAT THE TRAP ITSELF CARRIES SINCE 2026-12-21, as its blows do: Reinforced Housing's "Each earlier trigger gives
+		// it 20% more damage" and Overwhelming Presence's "the new trap deals 50% more damage". Until then a kept trap's
+		// ground was priced as its first trigger's.
 		float TrapMore = 1.0f;
-		LaysForATrap->TrapDamageNamingTrap(SkillTags, /*Target=*/nullptr, TrapIncreases, TrapMore);
+		LaysForATrap->TrapDamageNamingTrap(
+			SkillTags, /*Target=*/nullptr, TrapIncreases, TrapMore,
+			LayingTrap ? TWeakObjectPtr<const AActor>(LayingTrap) : TWeakObjectPtr<const AActor>(FreeRepeatCastBy),
+			LayingTrap ? LayingTrap->SkillTrapTriggersMade : SpentTrap.Triggering,
+			LayingTrap ? LayingTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 		TrapsPartOfTheTick = TrapMore;
 	}
 

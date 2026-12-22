@@ -23060,6 +23060,13 @@ namespace CataclysmStatExemptionTest
 			[](const AActor* Who) { return ACataclysmMinion::TrapsMostActiveFor(Who); }, TEXT("TrapsMostActiveFor"));
 	}
 
+	void ProbeTrapReplacesOldestMorePercent(FAutomationTestBase& Test)
+	{
+		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapReplacesOldestMorePercentStat, 50.0f, 50.0f,
+			[](const AActor* Who) { return ACataclysmMinion::TrapReplacesOldestMorePercentFor(Who); },
+			TEXT("TrapReplacesOldestMorePercentFor"));
+	}
+
 	void ProbeTrapCopyOnPlaceChance(FAutomationTestBase& Test)
 	{
 		ProbeWindowTwoReader(Test, ACataclysmMinion::TrapCopyOnPlaceChanceStat, 10.0f, 10.0f,
@@ -23806,6 +23813,8 @@ namespace CataclysmStatExemptionTest
 			{TEXT("trap_reuse_fervour_cost_less"), &ProbeTrapReuseFervourCostLess},
 			{TEXT("trap_reuse_more_percent"), &ProbeTrapReuseMorePercent},
 			{TEXT("trap_most_active"), &ProbeTrapMostActive},
+			// AND OVERWHELMING PRESENCE'S, the Saboteur tree edit, 2026-12-21.
+			{TEXT("trap_replaces_oldest_more_percent"), &ProbeTrapReplacesOldestMorePercent},
 			{TEXT("trap_first_trigger_stun_seconds"), &ProbeTrapFirstTriggerStunSeconds},
 			{TEXT("trap_last_surprise"), &ProbeTrapLastSurprise},
 			{TEXT("trap_unreserved_drain_per_second"), &ProbeTrapUnreservedDrainPerSecond},

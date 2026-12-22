@@ -6450,22 +6450,19 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bTauntNearTrap = false;
 
 	/**
-	 * Set, this action PLACES THE LAST TRAP AGAIN where the movement began, armed at once: Trail of Wire, V4a,
-	 * 2026-11-25. On `movement_skill` only. See `UCataclysmAbilitySystemComponent::QueueLastTrapPlacedAgain`.
-	 */
-	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bPlaceLastTrapAgain = false;
-
-	/**
 	 * Set, this action ANSWERS AN EVADED BLOW with the wearer's traps and gadgets: Counterfire, V4b, 2026-11-25. On
 	 * `dodge` only. See `UCataclysmAbilitySystemComponent::QueueCounterfire`.
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
 	bool bCounterfire = false;
 
-	/** Set, Where They Fall's copy on a kill (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopyAt`. */
+	/**
+	 * Set, a copy of the last trap placed, lasting `Percent` seconds: Saturation on `dodge`, Trail of Wire on
+	 * `movement_skill` and Where They Fall on `kill`, within `EventValue` metres of a device (V5a, 2026-11-25; one action
+	 * for the three since 2026-12-21). See `UCataclysmAbilitySystemComponent::QueueLastTrapCopy`.
+	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")
-	bool bCopyLastTrapAtKill = false;
+	bool bCopyLastTrap = false;
 
 	/** Set, Crossfire's repeats of a hit (V5a, 2026-11-25). See `UCataclysmAbilitySystemComponent::RepeatFromDevices`. */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Stats")

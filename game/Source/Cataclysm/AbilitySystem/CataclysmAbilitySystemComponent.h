@@ -2468,12 +2468,6 @@ public:
 	static const TCHAR* TauntEnemiesNearTrapAction;
 
 	/**
-	 * Trail of Wire. V4a, 2026-11-25: "Each time you use your movement skill, the last trap you placed is placed again
-	 * where the movement began, armed at once." On `movement_skill` only. See `QueueLastTrapPlacedAgain`.
-	 */
-	static const TCHAR* PlaceLastTrapAgainAction;
-
-	/**
 	 * Counterfire. The War vow options' fourth slice, second half, V4b, 2026-11-25: "Each hit you evade is answered by
 	 * one of your traps or gadgets for every 2 you have on the battlefield, nearest the attacker first: a gadget fires
 	 * at it, a trap goes off. No more than once a second." On `dodge` only. The row's Event Value is the devices for each
@@ -2483,15 +2477,20 @@ public:
 	static const TCHAR* CounterfireAction;
 
 	/**
-	 * Where They Fall. The War vow options' fifth slice, first half, V5a, 2026-11-25: "An enemy killed within 10 metres
-	 * of one of your traps or gadgets leaves an armed copy of the last trap you placed where it fell. The copy reserves 1
-	 * Fervour and lasts 4 seconds." On `kill` only, the player's own kills (ruled W1). The row's value is the copy's
-	 * seconds and its Event Value the metres from a device. See `QueueLastTrapCopyAt`.
+	 * THE COPIES OF "THE LAST TRAP YOU PLACED", one action for three nodes of the Saboteur's since the owner's approval of
+	 * 2026-12-21 (lines 1, 6 and 7), the row's value the copy's seconds:
+	 * - Saturation, on `dodge`: "Each hit you evade leaves at your feet an armed copy of the last trap you placed, no more
+	 *   than once a second", the second its Trigger Cooldown;
+	 * - Trail of Wire, on `movement_skill`: "an armed copy of the last trap you placed appears where the movement began";
+	 * - Where They Fall, on `kill`, the player's own kills (ruled W1): "An enemy killed within 10 metres of your traps or
+	 *   gadgets leaves an armed copy of the last trap you placed", the metres its Event Value.
+	 * "The copy reserves 1 Fervour and lasts 4 seconds; with no room, none appears." Until then Trail of Wire placed the
+	 * trap again for its whole reserve (V4a, 2026-11-25). See `QueueLastTrapCopy`.
 	 */
-	static const TCHAR* CopyLastTrapAtKillAction;
+	static const TCHAR* CopyLastTrapAction;
 
-	/** The Fervour Where They Fall's copy reserves: "The copy reserves 1 Fervour". */
-	static constexpr float WhereTheyFallReserve = 1.0f;
+	/** The Fervour a copy reserves: "The copy reserves 1 Fervour". */
+	static constexpr float TrapCopyReserve = 1.0f;
 
 	/**
 	 * Crossfire. V5a, 2026-11-25: "Every hit you land is repeated from each of your traps and gadgets within 15 metres
@@ -5360,20 +5359,20 @@ public:
 	 */
 	int32 TauntEnemiesNearTrap(const FCataclysmPoolAction& Action, AActor* Trap);
 
-	/** The skill-trap slot this character last placed a skill trap from, for Trail of Wire. Called at each placing. */
-	void NoteSkillTrapPlaced(ECataclysmAbilitySlot Slot) { LastSkillTrapSlotPlaced = Slot; }
+	/**
+	 * `Trap` is the last trap this character placed. Called at each placing of one that counts, by a converted slot's press
+	 * or by a skill (`ACataclysmMinion::TellOfATrapPlaced`), never for a copy, a spike trap or a trap Scrap Mines leaves.
+	 */
+	void NoteTrapPlaced(const FCataclysmPlacedTrap& Trap) { LastTrap = Trap; }
 
-	/** The skill-trap slot last placed from, or `None` before any and after a death. */
-	ECataclysmAbilitySlot LastSkillTrapSlotPlacedFrom() const { return LastSkillTrapSlotPlaced; }
+	/** The last trap placed that counts, or one not set before any and after a death. Not saved (as until 2026-12-21). */
+	const FCataclysmPlacedTrap& LastTrapPlaced() const { return LastTrap; }
 
 	/**
-	 * Trail of Wire: place a trap from the last slot placed from again where the avatar stands now, which is where the
-	 * movement begins (`movement_skill` is raised before the dash moves it), armed at once. ON THE NEXT TICK, through the
-	 * ordinary placement (`ACataclysmMinion::PlaceSkillTrap`): it reserves its Fervour and is refused when the pool
-	 * cannot hold it, and it raises `trap_placed` and `device_placed`, which a row's action could not raise at depth
-	 * one (ruled 2026-11-25). Returns whether a placing was queued: false before any trap was placed.
+	 * Precision Placement's reading, "for every 4 traps your maximum Fervour could hold, counting everything that lowers
+	 * what a trap reserves": whole traps that reserve `ReserveOfOne` each, as one is placed (ruled 2026-11-28).
 	 */
-	bool QueueLastTrapPlacedAgain();
+	void NoteTrapsMaximumFervourCouldHold(float ReserveOfOne);
 
 	/**
 	 * Counterfire's answers to an evaded blow from `Attacker`. Of every living trap and gadget this character commands,
@@ -5390,12 +5389,16 @@ public:
 	int32 QueueCounterfire(const FCataclysmPoolAction& Action, const AActor* Attacker);
 
 	/**
-	 * Where They Fall's copy for a kill of `Victim`: when a device of this character's stands within `Action.EventValue`
-	 * metres of it, the last skill-trap slot placed from (V4a's record; skill traps only) is placed as a copy where it
-	 * fell, ON THE NEXT TICK, reserving `WhereTheyFallReserve`, lasting `Action.Percent` seconds, armed at once
-	 * (`ACataclysmMinion::PlaceSkillTrapCopy`). Returns whether a copy was queued.
+	 * `CopyLastTrapAction`: a copy of the last trap placed (`ACataclysmMinion::PlaceSkillTrapCopy`), lasting
+	 * `Action.Percent` seconds and reserving `TrapCopyReserve`, laid ON THE NEXT TICK, since a row's action raises no
+	 * event and an armed trap announces itself. WHERE: for an `Action.EventValue` above nought, where `Struck` fell, when a
+	 * device of this character's stands within that many metres of it; otherwise where the avatar stands now, which for
+	 * `movement_skill` is where the movement begins, as the event is raised before the dash moves it.
+	 *
+	 * Returns whether a copy was queued. NOT BEFORE ANY TRAP WAS PLACED, AND NOT WITH NO ROOM FOR IT NOW, so the row's own
+	 * wait does not begin for a copy that does not appear (a judgement).
 	 */
-	bool QueueLastTrapCopyAt(const FCataclysmPoolAction& Action, const AActor* Victim);
+	bool QueueLastTrapCopy(const FCataclysmPoolAction& Action, const AActor* Struck);
 
 	/**
 	 * Crossfire's repeats of the hit being announced on `Struck`: a blow of `Action.Percent` per cent of what the hit sent
@@ -7353,11 +7356,16 @@ public:
 	 * `UCataclysmSkillEffects::ApplyHit` adds for a skill trap's cast: the increases join the blow's increases bucket and
 	 * the "more" multiplies it, so the built rows "Traps deal 20%-40% increased damage", the two per trap and per gadget
 	 * and "doubles" reach it as written. A FRACTION, 0.3 for 30%, and a multiplier of 1 with no such row.
+	 *
+	 * AND WHAT THE TRAP ITSELF CARRIES, a "more" of its own whatever rows name it: Reinforced Housing's for each earlier
+	 * trigger, by `BlowsTriggering`, and Overwhelming Presence's for a trap the oldest made room for, by
+	 * `BlowsMadeRoomMorePercent` (`ACataclysmMinion::MadeRoomMorePercent`, 2026-12-21). Handed over for a blow and, since
+	 * 2026-12-21, for the ground the trap leaves (`UCataclysmSkillTemplate::LeaveZoneAlong`).
 	 */
 	void TrapDamageNamingTrap(const FGameplayTagContainer& Tags, const AActor* Target, float& OutIncreases,
 							  float& OutMore,
 							  TWeakObjectPtr<const AActor> BlowsTrap = TWeakObjectPtr<const AActor>(),
-							  int32 BlowsTriggering = 0) const;
+							  int32 BlowsTriggering = 0, float BlowsMadeRoomMorePercent = 0.0f) const;
 
 	/**
 	 * Whether this character's Fervour has no room to reserve another skill trap: at least one slot is converted into a
@@ -7516,6 +7524,9 @@ public:
 		 * 2026-11-25.
 		 */
 		int32 Triggering = 0;
+
+		/** AND ITS `ACataclysmMinion::MadeRoomMorePercent`, so a late blow of its cast deals it too. 2026-12-21. */
+		float MadeRoomMorePercent = 0.0f;
 	};
 	TArray<FSpentSkillTrap> SpentSkillTraps;
 
@@ -8140,8 +8151,8 @@ protected:
 	/** See `SetAttackBeingAnnouncedSent`. V3b, 2026-11-25. */
 	float AttackBeingAnnouncedSent = 0.0f;
 
-	/** See `LastSkillTrapSlotPlacedFrom`. V4a, 2026-11-25. */
-	ECataclysmAbilitySlot LastSkillTrapSlotPlaced = ECataclysmAbilitySlot::None;
+	/** See `LastTrapPlaced`. V4a, 2026-11-25; the whole trap and not its slot alone since 2026-12-21. */
+	FCataclysmPlacedTrap LastTrap;
 
 	/** See `SetHitBeingAnnouncedSent`. V5a, 2026-11-25. */
 	float HitBeingAnnouncedSent = 0.0f;

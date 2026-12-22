@@ -1082,7 +1082,7 @@ float UCataclysmCommand::ReservedFervourAmong(const AActor* Commander, const TAr
 	return Reserved;
 }
 
-bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve)
+bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve, float FreedFirst)
 {
 	if (NewReserve <= 0.0f)
 	{
@@ -1099,7 +1099,7 @@ bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReser
 	// AGAINST THE WHOLE MAXIMUM, NOT WHAT IS IN THE POOL RIGHT NOW. A reservation
 	// is a standing claim rather than a payment, so spending Fervour does not
 	// cost a thrall or an imp.
-	return ReservedFervourOf(Commander) + NewReserve
+	return ReservedFervourOf(Commander) - FreedFirst + NewReserve
 		<= Cataclysm->MaximumClassResource();
 }
 

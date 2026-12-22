@@ -4239,8 +4239,8 @@ FCataclysmWhatDeathEnded UCataclysmAbilitySystemComponent::ClearWhatDeathEnds()
 	LastCriticalStrikeBarrierAtSeconds = -1.0f;
 	// AND THE ATTACKS UNSTOPPABLE STILL COUNTED, earned in the life that ended (the Berserker tree edit, 2026-12-21).
 	AttacksCountedAtFullFervour = 0;
-	// AND TRAIL OF WIRE'S LAST TRAP, ruled 2026-11-25: the record clears at death (V4a).
-	LastSkillTrapSlotPlaced = ECataclysmAbilitySlot::None;
+	// AND THE LAST TRAP PLACED, ruled 2026-11-25: the record clears at death (V4a).
+	LastTrap = FCataclysmPlacedTrap();
 
 	// AND THE RESISTANCE A ROW WAS HOLDING AT NOUGHT. Ruled 2026-10-12. A judgement by the writing session: the hold
 	// is a temporary thing laid on the character, and this function removes what is temporary. The revived
@@ -8176,12 +8176,10 @@ const TCHAR* UCataclysmAbilitySystemComponent::FrenzyChainAction =
 	TEXT("frenzy_chain");
 const TCHAR* UCataclysmAbilitySystemComponent::TauntEnemiesNearTrapAction =
 	TEXT("taunt_enemies_near_trap");
-const TCHAR* UCataclysmAbilitySystemComponent::PlaceLastTrapAgainAction =
-	TEXT("place_last_trap_again");
 const TCHAR* UCataclysmAbilitySystemComponent::CounterfireAction =
 	TEXT("counterfire");
-const TCHAR* UCataclysmAbilitySystemComponent::CopyLastTrapAtKillAction =
-	TEXT("copy_last_trap_at_kill");
+const TCHAR* UCataclysmAbilitySystemComponent::CopyLastTrapAction =
+	TEXT("copy_last_trap");
 const TCHAR* UCataclysmAbilitySystemComponent::CrossfireAction =
 	TEXT("crossfire");
 const TCHAR* UCataclysmAbilitySystemComponent::ScrapMineAction =
@@ -9727,43 +9725,59 @@ int32 UCataclysmAbilitySystemComponent::StepCatsCradle()
 	return Caught;
 }
 
-bool UCataclysmAbilitySystemComponent::QueueLastTrapCopyAt(const FCataclysmPoolAction& Action, const AActor* Victim)
+void UCataclysmAbilitySystemComponent::NoteTrapsMaximumFervourCouldHold(float ReserveOfOne)
+{
+	TrapsMaximumFervourCouldHoldAtPlacing =
+		ReserveOfOne > 0.0f ? FMath::FloorToFloat(MaximumClassResource() / ReserveOfOne) : -1.0f;
+}
+
+bool UCataclysmAbilitySystemComponent::QueueLastTrapCopy(const FCataclysmPoolAction& Action, const AActor* Struck)
 {
 	AActor* const Avatar = GetAvatarActor();
 	UWorld* const World = GetWorld();
-	const ECataclysmAbilitySlot Slot = LastSkillTrapSlotPlaced;
-	if (!Avatar || !World || !IsValid(Victim) || Slot == ECataclysmAbilitySlot::None || Action.Percent <= 0.0f
-		|| Action.EventValue <= 0.0f)
+	if (!Avatar || !World || !LastTrap.IsSet() || Action.Percent <= 0.0f)
 	{
 		return false;
 	}
-	// KILLED WITHIN THE ROW'S METRES OF ONE OF THE PLAYER'S DEVICES, measured along the floor.
-	const FVector Fell = Victim->GetActorLocation();
-	const float Within = Action.EventValue * 100.0f;
-	const bool bNearADevice = ACataclysmMinion::DevicesOf(Avatar).ContainsByPredicate(
-		[&Fell, Within](const ACataclysmMinion* Each) { return FVector::Dist2D(Each->GetActorLocation(), Fell) <= Within; });
-	if (!bNearADevice)
+
+	// WHERE THE AVATAR STANDS, taken now, before a dash has moved it.
+	FVector Where = Avatar->GetActorLocation();
+	if (Action.EventValue > 0.0f)
+	{
+		if (!IsValid(Struck))
+		{
+			return false;
+		}
+		// KILLED WITHIN THE ROW'S METRES OF ONE OF THE PLAYER'S DEVICES, measured along the floor.
+		Where = Struck->GetActorLocation();
+		const float Within = Action.EventValue * 100.0f;
+		const bool bNearADevice = ACataclysmMinion::DevicesOf(Avatar).ContainsByPredicate(
+			[&Where, Within](const ACataclysmMinion* Each)
+			{
+				return FVector::Dist2D(Each->GetActorLocation(), Where) <= Within;
+			});
+		if (!bNearADevice)
+		{
+			return false;
+		}
+	}
+
+	// "WITH NO ROOM, NONE APPEARS": asked here, for the row's wait, and again as the copy is laid.
+	if (!UCataclysmCommand::HasRoomToReserve(Avatar, TrapCopyReserve)
+		|| !ACataclysmMinion::CountsForScattershotAndCopies(Avatar, LastTrap))
 	{
 		return false;
 	}
 	const TWeakObjectPtr<AActor> Placer(Avatar);
-	const float Seconds = Action.Percent;
-	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [Placer, Slot, Fell, Seconds]()
-	{
-		AActor* const Player = Placer.Get();
-		if (!Player || UCataclysmSkillEffects::IsDead(Player))
+	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(
+		this, [Placer, Trap = LastTrap, Where, Seconds = Action.Percent]()
 		{
-			return;
-		}
-		if (ACataclysmMinion* Copy = ACataclysmMinion::PlaceSkillTrapCopy(Player, Slot, Fell, WhereTheyFallReserve,
-																		  Seconds))
-		{
-			if (!Copy->bSkillTrapArmed)
+			AActor* const Player = Placer.Get();
+			if (Player && !UCataclysmSkillEffects::IsDead(Player))
 			{
-				Copy->BeginSkillTrapArming(0.0f);
+				ACataclysmMinion::PlaceSkillTrapCopy(Player, Trap, Where, TrapCopyReserve, Seconds);
 			}
-		}
-	}));
+		}));
 	return true;
 }
 
@@ -9878,38 +9892,6 @@ void UCataclysmAbilitySystemComponent::SendBlowToDevice(ACataclysmMinion* Device
 	{
 		Device->AttackTarget(Attacker);
 	}
-}
-
-bool UCataclysmAbilitySystemComponent::QueueLastTrapPlacedAgain()
-{
-	AActor* const Avatar = GetAvatarActor();
-	UWorld* const World = GetWorld();
-	const ECataclysmAbilitySlot Slot = LastSkillTrapSlotPlaced;
-	if (!Avatar || !World || Slot == ECataclysmAbilitySlot::None)
-	{
-		return false;
-	}
-	// WHERE THE MOVEMENT BEGAN, taken now, before the dash has moved the avatar.
-	const FVector Where = Avatar->GetActorLocation();
-	const TWeakObjectPtr<AActor> Placer(Avatar);
-	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [Placer, Slot, Where]()
-	{
-		AActor* const Player = Placer.Get();
-		if (!Player || UCataclysmSkillEffects::IsDead(Player))
-		{
-			return;
-		}
-		// THE ORDINARY PLACEMENT, AND THEN ARMED AT ONCE: an arming time of nought arms it now and says so. A trap the
-		// placement armed already (Hair Trigger) is left as it is, so it is not announced twice.
-		if (ACataclysmMinion* Placed = ACataclysmMinion::PlaceSkillTrap(Player, Slot, Where))
-		{
-			if (!Placed->bSkillTrapArmed)
-			{
-				Placed->BeginSkillTrapArming(0.0f);
-			}
-		}
-	}));
-	return true;
 }
 
 int32 UCataclysmAbilitySystemComponent::ChainFromStruck(const FCataclysmPoolAction& Action, const AActor* Struck)
@@ -12384,10 +12366,11 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// WHERE THEY FALL, V5a (2026-11-25): landed only, on an event naming the one killed.
-		if (Action.bCopyLastTrapAtKill)
+		// SATURATION, TRAIL OF WIRE AND WHERE THEY FALL (V5a, 2026-11-25, and the owner's approval of 2026-12-21): a copy of
+		// the last trap placed, queued for the next tick.
+		if (Action.bCopyLastTrap)
 		{
-			if (bLanded && EventTarget && TriggerReady(Action) && QueueLastTrapCopyAt(Action, EventTarget))
+			if (bLanded && TriggerReady(Action) && QueueLastTrapCopy(Action, EventTarget))
 			{
 				NoteTriggerFired(Action);
 			}
@@ -12420,15 +12403,6 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					NoteTriggerFired(Action);
 				}
-			}
-			continue;
-		}
-		// TRAIL OF WIRE, V4a (2026-11-25): the last trap placed again, queued for the next tick.
-		if (Action.bPlaceLastTrapAgain)
-		{
-			if (bLanded && TriggerReady(Action) && QueueLastTrapPlacedAgain())
-			{
-				NoteTriggerFired(Action);
 			}
 			continue;
 		}
@@ -14763,7 +14737,8 @@ void UCataclysmAbilitySystemComponent::ReleaseOfASkillTrapSlot(const FGameplayTa
 void UCataclysmAbilitySystemComponent::TrapDamageNamingTrap(const FGameplayTagContainer& Tags, const AActor* Target,
 															 float& OutIncreases, float& OutMore,
 															 TWeakObjectPtr<const AActor> BlowsTrap,
-															 int32 BlowsTriggering) const
+															 int32 BlowsTriggering,
+															 float BlowsMadeRoomMorePercent) const
 {
 	OutIncreases = 0.0f;
 	OutMore = 1.0f;
@@ -14779,7 +14754,10 @@ void UCataclysmAbilitySystemComponent::TrapDamageNamingTrap(const FGameplayTagCo
 		? 1.0f + FMath::Min(ACataclysmMinion::TrapReuseMostMorePercent,
 							MorePerTrigger * static_cast<float>(BlowsTriggering - 1)) / 100.0f
 		: 1.0f;
-	OutMore = Escalation;
+	// AND OVERWHELMING PRESENCE'S, a "more" beside it: "the new trap deals 50% more damage", fixed on the trap as the oldest
+	// made room for it (the same approval, line 2).
+	const float TheTrapsOwn = Escalation * (1.0f + FMath::Max(0.0f, BlowsMadeRoomMorePercent) / 100.0f);
+	OutMore = TheTrapsOwn;
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(FName(TEXT("minion_damage")));
 	const FGameplayTag Trap = FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false);
 	if (!Inputs || !Trap.IsValid())
@@ -14805,7 +14783,7 @@ void UCataclysmAbilitySystemComponent::TrapDamageNamingTrap(const FGameplayTagCo
 		WithEnemiesInReach(Naming, WithTargetState(Naming, Target, CurrentConditions()));
 	const FCataclysmStatBreakdown Result = UCataclysmStatPipeline::Evaluate(0.0f, Naming, Tags, State);
 	OutIncreases = Result.SumOfIncreases / 100.0f;
-	OutMore = FMath::Max(0.0f, Result.MoreMultiplier) * Escalation;
+	OutMore = FMath::Max(0.0f, Result.MoreMultiplier) * TheTrapsOwn;
 }
 
 // ==========================================================================
@@ -14926,6 +14904,7 @@ void UCataclysmAbilitySystemComponent::NoteSkillTrapSpent(AActor* Trap, const FG
 		Kept.TriggeringEnemy = AsTrap->SkillTrapTriggeringEnemy;
 		Kept.bGaveItsEnemysHealthShare = AsTrap->bSkillTrapGaveItsEnemysHealthShare;
 		Kept.Triggering = AsTrap->SkillTrapTriggersMade;
+		Kept.MadeRoomMorePercent = AsTrap->MadeRoomMorePercent;
 	}
 }
 

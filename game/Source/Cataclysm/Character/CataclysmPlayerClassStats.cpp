@@ -2294,6 +2294,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("trap_reuse_fervour_cost_less"),
 		TEXT("trap_reuse_more_percent"),
 		TEXT("trap_most_active"),
+		// AND OVERWHELMING PRESENCE'S, read by ACataclysmMinion::RoomForTraps (the Saboteur tree edit, 2026-12-21).
+		TEXT("trap_replaces_oldest_more_percent"),
 		TEXT("trap_first_trigger_stun_seconds"),
 		TEXT("trap_last_surprise"),
 		TEXT("trap_unreserved_drain_per_second"),

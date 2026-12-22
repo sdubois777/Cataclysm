@@ -602,6 +602,8 @@
 				"SkillTrapTriggersMade": 2,
 				"bReinforcedHousingHeld": true,
 				"bSkillTrapUnreserved": true,
+				"MadeRoomMorePercent": 50,
+				"bIsATrapCopy": true,
 				"bSkillTrapCastsItsOwnRow": true,
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,

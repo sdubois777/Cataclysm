@@ -1301,6 +1301,17 @@ struct CATACLYSM_API FCataclysmSavedMinion
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapUnreserved = false;
 
+	/**
+	 * What it deals more because the oldest traps made room for it, and whether it is a copy its player did not place:
+	 * `ACataclysmMinion::MadeRoomMorePercent` and `bIsATrapCopy`, since 2026-12-21. NO VERSION RAISED: a trap saved before
+	 * reads as one that made no old trap go and was placed.
+	 */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	float MadeRoomMorePercent = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
+	bool bIsATrapCopy = false;
+
 	/** A trap that casts its skill's own row: the row, and whether it is the blast a move or a volley leaves (`UCataclysmSkillTemplate::RowForALeftTrap`). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Cataclysm|Save")
 	bool bSkillTrapCastsItsOwnRow = false;
