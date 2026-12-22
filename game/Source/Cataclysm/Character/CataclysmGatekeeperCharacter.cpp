@@ -657,6 +657,19 @@ void ACataclysmGatekeeperCharacter::UseEnemyAbility(
 			Imp->SetHealth(CalledHealth);
 			Imp->SetAttackDamage(CalledAttackDamage);
 
+			// ITS DEATH PAYS NOTHING: no experience and no loot. Issue #3051, ruled by the coordinating session 2026-12-21.
+			// A Gatekeeper calls three every ten seconds for as long as it lives, so paid Imps would pay a player for
+			// leaving it alive. A TAKEN Gatekeeper's too: a death pays whoever struck the blow, so its Imps' would have.
+			Imp->bDiesUnpaid = true;
+
+			// AND A FREE GATEKEEPER'S IS ONE OF THE FLOOR'S CREATURES, as a Plague Convergence's arrivals are, so the
+			// rules that read the floor's list reach it. Nothing in the sandbox, which has no floor. NOT A TAKEN ONE'S,
+			// which fights for the player: a creature taken leaves that list (`ForgetACreatureTaken`).
+			if (ACataclysmDungeonGameMode* Floor = CallersCommander ? nullptr : ACataclysmDungeonGameMode::InWorld(World))
+			{
+				Floor->NoteACalledCreature(*Imp);
+			}
+
 			CalledImps.Add(Imp);
 		}
 

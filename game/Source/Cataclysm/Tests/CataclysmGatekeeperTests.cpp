@@ -2540,4 +2540,115 @@ bool FCataclysmGatekeeperCalledImpsTakeTheFloorsHealth::RunTest(const FString&)
 	return true;
 }
 
+/**
+ * AN IMP THE GATEKEEPER CALLS ON A DUNGEON FLOOR IS ONE OF THE FLOOR'S CREATURES, PAYS NOTHING, AND HOLDS NOTHING SHUT.
+ * Issue #3051, ruled by the coordinating session 2026-12-21: called Imps join the floor's creature list, count as Plague
+ * Convergence's arrivals do, and pay no experience and no loot.
+ *
+ * WHY IT EXISTS. Until it they were on no list, so every rule that reads the floor's list missed them, and each paid as
+ * a creature of the floor does, three every ten seconds for as long as the Gatekeeper lived.
+ *
+ * A RULE THAT READS THE LIST IS ASKED TOO: the count of the floor's own creatures standing, which a called Imp on the
+ * list without the raised mark would raise, holding the floor uncleared. THE CONTROL: one Imp the floor built, on the
+ * list, which pays and is counted.
+ *
+ * AND A TAKEN GATEKEEPER'S IMPS pay nothing and are not on the list: they fight for its commander.
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FCataclysmGatekeeperCalledImpsJoinTheFloor,
+	"Cataclysm.Gatekeeper.ACalledImpJoinsTheFloorsCreaturesPaysNothingAndDoesNotHoldTheFloorUncleared",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmGatekeeperCalledImpsJoinTheFloor::RunTest(const FString&)
+{
+	using namespace CataclysmGatekeeperTest;
+	using Gatekeeper_t = ACataclysmGatekeeperCharacter;
+	constexpr float Metre = 100.0f;
+
+	UWorld* World = MakeWorldThatHasBegunPlay();
+	if (!World)
+	{
+		AddError(TEXT("could not make a world"));
+		return false;
+	}
+	ON_SCOPE_EXIT { TearDown(World); };
+
+	ACataclysmDungeonGameMode* Floor = World->SpawnActor<ACataclysmDungeonGameMode>();
+	if (!TestNotNull(TEXT("set-up: a dungeon game mode"), Floor))
+	{
+		return false;
+	}
+	const auto OnTheFloorsList = [Floor](const ACataclysmEnemyCharacter* Creature)
+	{
+		return Floor->FloorEnemies.ContainsByPredicate([Creature](const TObjectPtr<ACataclysmEnemyCharacter>& Enemy)
+		{
+			return Enemy.Get() == Creature;
+		});
+	};
+
+	// --- THE CONTROL: AN IMP OF THE FLOOR'S OWN -----------------------------------------------------------------------
+	FActorSpawnParameters Spawn;
+	Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACataclysmEnemyCharacter* FloorImp = World->SpawnActor<ACataclysmEnemyCharacter>(
+		ACataclysmDungeonGameMode::ClassFor(ECataclysmDungeonCreature::Imp), FVector(0.0f, -100.0f * Metre, 0.0f),
+		FRotator::ZeroRotator, Spawn);
+	if (!TestNotNull(TEXT("set-up: an Imp of the floor's own"), FloorImp))
+	{
+		return false;
+	}
+	Floor->FloorEnemies.Add(FloorImp);
+	TestTrue(TEXT("CONTROL: the floor's own Imp pays for its death"), FloorImp->PaysForItsDeath());
+	if (!TestEqual(TEXT("CONTROL: and is the one creature the floor counts"), Floor->LivingFloorEnemies(), 1))
+	{
+		return false;
+	}
+
+	// --- A FREE GATEKEEPER'S ------------------------------------------------------------------------------------------
+	Gatekeeper_t* Free = SpawnGatekeeper(World, FVector(0.0f, 100.0f * Metre, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a free Gatekeeper"), Free))
+	{
+		return false;
+	}
+	Free->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Free->GetActorLocation());
+	int32 Called = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Free->CalledImps)
+	{
+		const ACataclysmImpCharacter* Imp = Weak.Get();
+		if (!Imp)
+		{
+			continue;
+		}
+		++Called;
+		TestTrue(TEXT("**a called Imp is on the floor's list**"), OnTheFloorsList(Imp));
+		TestFalse(TEXT("**and its death pays nothing**"), Imp->PaysForItsDeath());
+	}
+	TestEqual(TEXT("set-up: one cast called its designed number of Imps"), Called, Gatekeeper_t::CallTheDamnedCount);
+	TestEqual(TEXT("**and the floor still counts its own one creature alone**"), Floor->LivingFloorEnemies(), 1);
+
+	// --- A TAKEN GATEKEEPER'S -----------------------------------------------------------------------------------------
+	Gatekeeper_t* Taken = SpawnGatekeeper(World, FVector::ZeroVector);
+	ACataclysmEnemyCharacter* Commander = SpawnOn(World, ECataclysmTeam::Players, FVector(5.0f * Metre, 0.0f, 0.0f));
+	if (!TestNotNull(TEXT("set-up: a Gatekeeper to take"), Taken) || !TestNotNull(TEXT("set-up: a commander"), Commander)
+		|| !TestTrue(TEXT("set-up: the commander takes the Gatekeeper"), UCataclysmCommand::Subjugate(Commander, Taken)))
+	{
+		return false;
+	}
+	Taken->UseEnemyAbility(Gatekeeper_t::CallTheDamnedAbility, nullptr, Taken->GetActorLocation());
+	int32 TakenCalled = 0;
+	for (const TWeakObjectPtr<ACataclysmImpCharacter>& Weak : Taken->CalledImps)
+	{
+		const ACataclysmImpCharacter* Imp = Weak.Get();
+		if (!Imp)
+		{
+			continue;
+		}
+		++TakenCalled;
+		TestFalse(TEXT("**a taken Gatekeeper's Imp is not on the floor's list**"), OnTheFloorsList(Imp));
+		TestFalse(TEXT("**and its death pays nothing either**"), Imp->PaysForItsDeath());
+	}
+	TestEqual(TEXT("set-up: the taken Gatekeeper called its designed number of Imps"), TakenCalled,
+			  Gatekeeper_t::CallTheDamnedCount);
+	return true;
+}
+
 #endif // WITH_AUTOMATION_TESTS

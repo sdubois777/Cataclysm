@@ -1719,6 +1719,17 @@ public:
 	virtual float CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const override;
 
 	/**
+	 * A creature another creature called during its fight joins the floor: on `FloorEnemies`, so every rule that reads the
+	 * floor's list reaches it, and marked as raised, so it never holds a floor uncleared or its stairs shut, as a Plague
+	 * Convergence's arrivals do not. Issue #3051, ruled by the coordinating session 2026-12-21. Its death's pay is the
+	 * caller's to take away (`ACataclysmEnemyCharacter::bDiesUnpaid`). Asked by the Gatekeeper's Call the Damned.
+	 *
+	 * NOT WHAT PLACING A CREATURE DOES (`SpawnPlacedCreature`): no illusion, no modifier every creature of the floor
+	 * holds, no raised rung and no floor section is given to it.
+	 */
+	void NoteACalledCreature(ACataclysmEnemyCharacter& Called);
+
+	/**
 	 * Makes one creature belong to the Cataclysm that sent the dungeon being walked: its `DamageType` becomes
 	 * `FCataclysmDungeonFloorRules::CreatureDamageTypeFor(DungeonCataclysm)`, so its blows meet that Cataclysm's
 	 * resistance, a player's "damage against" that Cataclysm reads it, and a draw of its modifiers made after this pools
@@ -3925,6 +3936,8 @@ public:
 	static constexpr const TCHAR* RaisedAbyssalRiftHunter = TEXT("AbyssalRiftHunter");
 	/** A Risen of the Death arena: its group is the headstone it climbed from. Slice 2b of the Death boss. */
 	static constexpr const TCHAR* RaisedGraveRisen = TEXT("GraveRisen");
+	/** A creature another creature called onto the floor, the Gatekeeper's Imps (`bCalledOntoTheFloor`). Issue #3051. */
+	static constexpr const TCHAR* RaisedCalledOntoTheFloor = TEXT("CalledOntoTheFloor");
 
 	/** Trick or Treat, for tests: the pair a trick raised that still stands. Issue #753, Group 3d-4a. */
 	TArray<ACataclysmEnemyCharacter*> TrickOrTreatPairStanding() const;

@@ -2501,6 +2501,15 @@ float ACataclysmDungeonGameMode::CalledImpAttackDamage(const ACataclysmEnemyChar
 	return ImpAttackDamage;
 }
 
+void ACataclysmDungeonGameMode::NoteACalledCreature(ACataclysmEnemyCharacter& Called)
+{
+	// THE MARKS AND THE LISTS `StepPlagueConvergence` GIVES ITS ARRIVALS, and the mark a save knows this kind by.
+	Called.bCalledOntoTheFloor = true;
+	Called.bRaisedByARule = true;
+	CreaturesRaisedByARule.Add(&Called);
+	FloorEnemies.AddUnique(&Called);
+}
+
 float ACataclysmDungeonGameMode::CalledImpHealth(const ACataclysmEnemyCharacter& Imp) const
 {
 	// THE SAME FLOOR AND FIGURES AS `CalledImpAttackDamage` ABOVE, and its health rather than its damage. Issue #3040;
@@ -19972,6 +19981,26 @@ void ACataclysmDungeonGameMode::RestoreCreatureRoles(ACataclysmEnemyCharacter& C
 			}
 			FloorEnemies.Remove(&Creature); // A load's: a hunter off the floor's list.
 		}
+		// ISSUE #3051: an Imp the Gatekeeper called, paying nothing, on the floor's list, where the load put it. AND ITS
+		// CALLER COUNTS IT AGAIN, or a Gatekeeper loaded beside six Imps would call six more. The first living free
+		// Gatekeeper on the list: a floor holding two is not told apart. Every creature is on the list before any role is
+		// given back, so the order of the records does not matter.
+		else if (Saved.RaisedBy == FName(RaisedCalledOntoTheFloor))
+		{
+			Creature.bDiesUnpaid = true; // A load's: a called Imp pays nothing.
+			Creature.bCalledOntoTheFloor = true; // A load's: a called Imp.
+			ACataclysmImpCharacter* Imp = Cast<ACataclysmImpCharacter>(&Creature);
+			for (const TObjectPtr<ACataclysmEnemyCharacter>& Enemy : FloorEnemies)
+			{
+				ACataclysmGatekeeperCharacter* Caller = Cast<ACataclysmGatekeeperCharacter>(Enemy.Get());
+				if (Imp && !UCataclysmCommand::CommanderOf(Imp) && IsValid(Caller)
+					&& !UCataclysmSkillEffects::IsDead(Caller) && !UCataclysmCommand::CommanderOf(Caller))
+				{
+					Caller->CalledImps.AddUnique(Imp); // A load's: counted by its caller again.
+					break;
+				}
+			}
+		}
 		// SLICE 2b OF THE DEATH BOSS: a Risen, paying nothing and not on the floor's list, from which the load is taken
 		// off again; its health and maximum are its record's, and its hit is the boss's share again, since the record
 		// holds no attack damage. A Risen put back before the boss is given its hit on the next beat.
@@ -20119,6 +20148,12 @@ bool ACataclysmDungeonGameMode::RaisedByOf(const ACataclysmEnemyCharacter& Creat
 			OutTag = FName(RaisedGraveRisen);
 			return true;
 		}
+	}
+	// AN IMP THE GATEKEEPER CALLED, by its own mark and no list, since no rule keeps one of them. Issue #3051.
+	if (Creature.bCalledOntoTheFloor)
+	{
+		OutTag = FName(RaisedCalledOntoTheFloor);
+		return true;
 	}
 	OutTag = NAME_None;
 	return false;
