@@ -60,7 +60,6 @@ namespace CataclysmSkillFilm
 	constexpr int32 FramesPerPicture = 2;
 	/** Between two takes, so that the last one's burning ground has gone and its skill is ready again. */
 	constexpr float RestSeconds = 13.0f;
-	/** Slipstream needs the movement skill to be still recovering when it is struck from behind, and the take uses it itself. */
 	constexpr float PressSeconds = 0.3f;
 	constexpr float HeldSeconds = 0.1f;
 	constexpr double MostSecondsToAFloor = 900.0;
@@ -115,6 +114,7 @@ namespace CataclysmSkillFilm
 			{TEXT("everywhere_at_once"), 5.2f, {0.0, 0.0},
 			 {{{250.0, -350.0}, 0.0f}, {{-220.0, -250.0}, 0.0f}, {{230.0, 300.0}, 180.0f}, {{-200.0, 380.0}, 180.0f}},
 			 {{PressSeconds, ESlot::Ultimate, {250.0, -350.0}}}, {0.0, 0.0}},
+			// THE BLINK PUTS THE USER BEHIND THE ENEMY and leaves the movement skill recovering, which is what the strike gives back.
 			{TEXT("slipstream"), 4.6f, {0.0, -300.0}, {{{0.0, 150.0}, -90.0f}},
 			 {{PressSeconds, ESlot::Support, {0.0, 0.0}},
 			  {1.2f, ESlot::Movement, {0.0, 290.0}},
