@@ -814,8 +814,9 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 	bWasBelowQuarter = bBelowQuarter;
 
 	// POWER SURGE: a charge every 5 s, and at 5 a discharge, a shot at 40% at each enemy within the gadget's own reach
-	// (ruled 2026-11-28), and the charges begin again. A skill gadget only: what it fires is its skill.
-	if (IsSkillGadget() && PowerSurgeFor(Summoner))
+	// (ruled 2026-11-28), and the charges begin again. EVERY GADGET since 2026-12-21: a skill gadget casts its skill at
+	// each, and a machine strikes each with its own blow. A full gadget that cannot fire now keeps its charges until it can.
+	if (IsGadget() && PowerSurgeFor(Summoner))
 	{
 		PowerSurgeSeconds += StepSeconds;
 		while (PowerSurgeSeconds >= PowerSurgeStackSeconds)
@@ -826,11 +827,14 @@ void ACataclysmMinion::StepGadgetReadings(float StepSeconds)
 		FCataclysmWeaponSkill Skill;
 		UCataclysmAbilitySystemComponent* Theirs = IsValid(Summoner)
 			? Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner)) : nullptr;
-		if (PowerSurgeStacks >= PowerSurgeMostStacks && Theirs && SkillGadgetsSkill(Skill))
+		if (PowerSurgeStacks >= PowerSurgeMostStacks && Theirs && CanFireAShot()
+			&& (!IsSkillGadget() || SkillGadgetsSkill(Skill)))
 		{
 			PowerSurgeStacks = 0;
-			for (AActor* Enemy : UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, GetActorLocation(),
-																		   SkillGadgetReachCm(Skill)))
+			const TArray<AActor*> InItsReach = IsSkillGadget()
+				? UCataclysmTargeting::FindEnemiesInSphere(World, Summoner, GetActorLocation(), SkillGadgetReachCm(Skill))
+				: HostilesWithinReach();
+			for (AActor* Enemy : InItsReach)
 			{
 				Theirs->QueueGadgetShot(this, Enemy, PowerSurgeDischargeShare);
 			}
@@ -2626,6 +2630,8 @@ void ACataclysmMinion::DeliverBlowTo(AActor* Target, float DamageFactor, const F
 			if (!WithinReach.IsEmpty())
 			{
 				++BurstsFired;
+				// AN ORDINARY BLOW, whatever a row asked of the one that killed.
+				TGuardValue<float> Ordinary(AskedShotMultiplier, 1.0f);
 				AttackTarget(WithinReach[0]);
 			}
 		}
@@ -2867,10 +2873,11 @@ int32 ACataclysmMinion::FireShotOfBolts(AActor* Target, const TArray<FCataclysmM
 FCataclysmMinionBlowFigures ACataclysmMinion::BlowFiguresNow() const
 {
 	// THE PART OF A BLOW FIXED WHEN IT IS FIRED (ruled by the coordinating session 2026-12-10): the own blow, with a scrap
-	// trap's multiplier and Bolted Together's "more" as they stand now, and Master's Edge's critical strike figures.
+	// trap's multiplier, Bolted Together's "more" and that of a shot a row asked for as they stand now, and Master's
+	// Edge's critical strike figures.
 	FCataclysmMinionBlowFigures Figures;
 	Figures.OwnBlow = (bIsWarhound ? WarhoundBlow() : OwnDamagePerHit) * (bIsScrapTrap ? ScrapShotMultiplier : 1.0f)
-		* BoltedMoreMultiplier();
+		* BoltedMoreMultiplier() * AskedShotMultiplier;
 	UCataclysmNecromancerArmy::CriticalFiguresFor(this, Figures.CritChancePercent, Figures.CritMultiplierPercent);
 	return Figures;
 }
@@ -2937,9 +2944,11 @@ float ACataclysmMinion::PriceBlowAgainst(AActor* Target, const FCataclysmMinionB
 			// #1833, deployable Part 2.
 			// THE ROWS NAMING `Type.Deployable` OR, SINCE 2026-11-25, `Type.Gadget`: a row naming the second still
 			// requires it, so it reaches this blow only when this machine's tags carry it, which a trap's do not.
+			// AND NAMING THIS MACHINE SINCE 2026-12-21, so what is held on it and its health are judged: the damage of
+			// Overcharge, Last Stand Protocol and Jury Rigged then reaches a Bolt Turret and a Ballista.
 			Own = Theirs->StatNamingTagAppliedTo(
 				FName(TEXT("attack_damage")), TagsNamingMachines(), Own, TypeTags, Target,
-				GetGameTimeSinceCreation());
+				GetGameTimeSinceCreation(), /*AskingMinion=*/this);
 		}
 	}
 	// AND THE MINION'S OWN BUFFS, SINCE ISSUE #1771, ruled 2026-09-30. A
@@ -4591,7 +4600,7 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
 		return 0;
 	}
 	TGuardValue<bool> Firing(bFiringBoltedAttacks, true);
-	const float More = BoltedMoreMultiplier();
+	const float More = BoltedMoreMultiplier() * AskedShotMultiplier;
 	const TArray<FBoltedAttack> Held = BoltedAttacks;
 	int32 Fired = 0;
 	for (const FBoltedAttack& Each : Held)
@@ -4607,7 +4616,7 @@ int32 ACataclysmMinion::FireBoltedAttacksAt(AActor* Target)
 		else if (Each.BlowFigure > 0.0f)
 		{
 			// THE BRAIN ATTACK, PRICED AS THIS GADGET'S OWN BLOW IS, WITH THE ABSORBED ONE'S FIGURE. `AttackTarget` applies
-			// `BoltedMoreMultiplier` itself.
+			// `BoltedMoreMultiplier` and `AskedShotMultiplier` itself (`BlowFiguresNow`).
 			TGuardValue<float> Blow(OwnDamagePerHit, Each.BlowFigure);
 			TGuardValue<bool> NotAHound(bIsWarhound, false);
 			AttackTarget(Target);
@@ -5681,33 +5690,40 @@ AActor* ACataclysmMinion::SkillTrapEnemyForAForcedTrigger() const
 }
 
 // ==========================================================================
-// Traps, layer 6: a nearby skill gadget fires at a trap's enemy, and a trap pulls enemies into its blast. Ruled
-// 2026-10-22 (J1 to J10, J2 changed: skill gadgets only); the header carries the rulings.
+// Traps, layer 6: a nearby gadget fires at a trap's enemy, and a trap pulls enemies into its blast. Ruled 2026-10-22 (J1
+// to J10), every gadget since 2026-12-21; the header carries the rulings.
 // ==========================================================================
 
 const TCHAR* ACataclysmMinion::TrapPullRadiusStat = TEXT("trap_pull_radius");
 
-ACataclysmMinion* ACataclysmMinion::SkillGadgetNearestTo(const AActor* Player, const FVector& Place, float RadiusCm)
+bool ACataclysmMinion::CanFireAShot() const
 {
-	const UCataclysmAbilitySystemComponent* Theirs =
-		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Player));
-	if (!Theirs)
+	// A TRAP, AN IMP AND A MOTE ARE NO GADGET. STANDING AND ABLE TO ACT, for either kind.
+	if (!IsGadget() || IsActorBeingDestroyed() || UCataclysmSkillEffects::IsDead(this)
+		|| UCataclysmSkillEffects::CannotAct(this))
 	{
-		return nullptr;
+		return false;
 	}
+	if (!IsSkillGadget())
+	{
+		return OwnDamagePerHit > 0.0f || !BoltedAttacks.IsEmpty();
+	}
+	// OF A SLOT STILL CONVERTED, as a gadget that could cast nothing is no active gadget.
+	const UCataclysmAbilitySystemComponent* Theirs =
+		Cast<const UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Summoner));
+	return Theirs && Theirs->SlotIsASkillGadget(SkillGadgetSlot);
+}
 
-	// SKILL GADGETS ONLY (J2): a War gadget, a trap, an imp and a mote are passed over. STANDING, ABLE TO ACT AND OF A SLOT
-	// STILL CONVERTED, as a gadget that could cast nothing is no active gadget. ALONG THE FLOOR, the oldest first, so a
-	// later gadget at the same distance does not displace an earlier one.
+ACataclysmMinion* ACataclysmMinion::GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm)
+{
+	// ALONG THE FLOOR, the oldest first, so a later gadget at the same distance does not displace an earlier one.
 	ACataclysmMinion* Nearest = nullptr;
 	double NearestSquared = 0.0;
 	TArray<ACataclysmMinion*> Standing;
 	for (AActor* Follower : UCataclysmCommand::ThingsCommandedBy(Player))
 	{
 		ACataclysmMinion* AsGadget = Cast<ACataclysmMinion>(Follower);
-		if (IsValid(AsGadget) && !AsGadget->IsActorBeingDestroyed() && AsGadget->IsSkillGadget()
-			&& !UCataclysmSkillEffects::IsDead(AsGadget) && !UCataclysmSkillEffects::CannotAct(AsGadget)
-			&& Theirs->SlotIsASkillGadget(AsGadget->SkillGadgetSlot))
+		if (IsValid(AsGadget) && AsGadget->CanFireAShot())
 		{
 			Standing.Add(AsGadget);
 		}
@@ -5733,9 +5749,22 @@ ACataclysmMinion* ACataclysmMinion::SkillGadgetNearestTo(const AActor* Player, c
 	return Nearest;
 }
 
+bool ACataclysmMinion::AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier)
+{
+	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || UCataclysmSkillEffects::IsDead(this)
+		|| UCataclysmSkillEffects::CannotAct(this))
+	{
+		return false;
+	}
+	TGuardValue<float> Asked(AskedShotMultiplier, FMath::Max(0.0f, DamageMultiplier));
+	AttackTarget(Enemy);
+	return true;
+}
+
 bool ACataclysmMinion::FireSkillGadgetAtTrapEnemy(AActor* Enemy, float ShotDamageMultiplier)
 {
-	// AT THAT ENEMY OR NOT AT ALL (J3): none, dead or gone, no shot. A SKILL GADGET ONLY (J2).
+	// AT THAT ENEMY OR NOT AT ALL (J3): none, dead or gone, no shot. A SKILL GADGET ONLY: a machine answers with its own
+	// blow, `AnswerWithItsOwnBlow`.
 	if (!IsValid(Enemy) || UCataclysmSkillEffects::IsDead(Enemy) || !IsSkillGadget() || UCataclysmSkillEffects::IsDead(this)
 		|| UCataclysmSkillEffects::CannotAct(this))
 	{
@@ -5743,6 +5772,8 @@ bool ACataclysmMinion::FireSkillGadgetAtTrapEnemy(AActor* Enemy, float ShotDamag
 	}
 
 	// ITS SKILL ONCE BY ITS CLOCK'S OWN PATH, AIMED AT THE ENEMY, AT THE ROW'S "MORE" (J2, J6), THE CLOCK LEFT AS IT WAS.
+	// AND WHAT IS BOLTED ONTO IT AT THE SAME "MORE".
+	TGuardValue<float> Asked(AskedShotMultiplier, FMath::Max(0.0f, ShotDamageMultiplier));
 	if (!CastPlayersSkillFromHere(/*bEvenForADeadPlayer=*/false, Enemy, ShotDamageMultiplier))
 	{
 		return false;

@@ -6593,13 +6593,18 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Cataclysm|Skill")
 	ACataclysmMinion* DeployOne(const FString& InTypeName);
 
-	/** What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. */
+	/**
+	 * What one machine of this skill reserves for the caster now: the row's figure, levelled and reduced. Issue #2802. One
+	 * GADGET of the set, and one of the set's first kind where it holds none: the figure the skill's pop-up names.
+	 */
 	float FervourReserveOfOne() const;
 
 	/**
 	 * What one machine of the minion type `TypeName` reserves for `Self` now: the row's `TrapFervourReserve` for a
-	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced as `FervourReserveOfOne`
-	 * is. The Saboteur rework's slice (a), approved 2026-12-02, for Iron Fortress's two kinds.
+	 * trap when the row states one, and its `FervourReserve` otherwise, levelled and reduced. The Saboteur rework's slice
+	 * (a), approved 2026-12-02, for Iron Fortress's two kinds. REDUCED BY THE ROWS THAT NAME THE MACHINE since 2026-12-21:
+	 * asked with the skill's tags and `ACataclysmMinion::TagsOfType` of the kind, so a row naming `Type.Gadget` reaches a
+	 * Bolt Turret as it reaches a gadget an enchantment makes, and one naming `Type.Trap` reaches a trap alone.
 	 */
 	float FervourReserveOfKind(const AActor* Self, const FString& TypeName) const;
 

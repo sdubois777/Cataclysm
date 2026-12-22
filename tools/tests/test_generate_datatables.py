@@ -12184,8 +12184,8 @@ class TestTheTwoActionsOnTheWearersOtherTraps(GadgetRowsOnAMadeUpSheet):
 
 
 class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
-    """Traps layer 6, ruled 2026-10-22 by the coordinating session (J1 to J10,
-    J2 changed: skill gadgets only), built ahead of its rows: the action
+    """Traps layer 6, ruled 2026-10-22 by the coordinating session (J1 to J10;
+    every gadget since 2026-12-21), built ahead of its rows: the action
     `gadget_fires_at_trap_enemy` on `trap_triggered`, its value a "more" in per
     cent on the one shot, its Event Value the metres from the trap (nought any
     distance) and its Every Nth the count of triggered traps; and the stat
@@ -12242,9 +12242,11 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
             assert gen.refuse_a_trap_pull_row_the_game_cannot_read(
                 "EnchantmentEffects", out) == [], design
 
-    def test_the_names_are_the_engines_and_the_action_is_no_pool_and_takes_no_cooldown(self):
+    def test_the_names_are_the_engines_and_the_action_is_no_pool_and_may_state_a_cooldown(self):
         """Read out of the C++ that defines them. THE CONTROL: a pool, an
-        action that takes a cooldown and a made-up stat answer the other way."""
+        action that never waits and a made-up stat answer the other way. IT
+        MAY STATE A TRIGGER COOLDOWN SINCE 2026-12-21, "no more than once a
+        second", and its event gives it none by default."""
         import re
         engine = (gen.PLAYER_CLASS_STATS_CPP.parents[1] / "AbilitySystem"
                   / "CataclysmAbilitySystemComponent.cpp").read_text(encoding="utf-8")
@@ -12253,13 +12255,22 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
         assert defined["GadgetFiresAtTrapEnemyAction"] == gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION
         action = gen.GADGET_FIRES_AT_TRAP_ENEMY_ACTION
         assert action not in gen.POOL_ACTIONS
-        assert not gen.takes_a_trigger_cooldown(action)
+        assert gen.takes_a_trigger_cooldown(action)
+        assert not set(gen.GADGET_FIRES_AT_TRAP_ENEMY_EVENTS) & set(gen.HIT_FIRED_EVENTS)
         assert set(gen.GADGET_FIRES_AT_TRAP_ENEMY_EVENTS) <= gen.action_events()
         assert "health" in gen.POOL_ACTIONS
-        assert gen.takes_a_trigger_cooldown(gen.SLOW_FOR_SECONDS_ACTION)
+        assert not gen.takes_a_trigger_cooldown(gen.ARM_TRAPS_NEARBY_ACTION)
         assert self.names_in_the_engine()["TrapPullRadiusStat"] == gen.TRAP_PULL_RADIUS_STAT
         assert gen.TRAP_PULL_RADIUS_STAT in gen.stats_with_no_attribute()
         assert "trap_pull_radii" not in gen.stats_with_no_attribute()
+
+    def test_a_stated_wait_is_carried_and_an_empty_cell_is_none(self, tmp_path):
+        """"No more than once a second", the owner's approval of 2026-12-21.
+        THE CONTROL: the row without the cell waits for nothing."""
+        words, cells = self.row("P064")
+        assert self.out(tmp_path, words, [cells])[0]["TriggerCooldown"] == 0.0
+        waiting = self.out(tmp_path, words, [dict(cells, **{"Trigger Cooldown": 1})])
+        assert waiting[0]["TriggerCooldown"] == 1.0
 
     def test_every_wrong_shape_of_the_action_is_refused_by_name(self, tmp_path):
         """THE CONTROL is each row above, carried through."""
@@ -12269,7 +12280,6 @@ class TestAGadgetsShotAtATrapsEnemyAndATrapsPull(GadgetRowsOnAMadeUpSheet):
                 ("P064", {"Action Event": "deployable_hit"}, "on the event 'deployable_hit'"),
                 ("P064", {"Fraction Of": "maximum"}, "states Fraction Of 'maximum'"),
                 ("P064", {"Value Kind": "flat"}, "states Value Kind 'flat'"),
-                ("P064", {"Trigger Cooldown": 1}, "states a Trigger Cooldown"),
                 ("P064", {"Event Value": 60}, "up to 50"),
                 ("P064", {"Value Low": 0}, "The figure is above 0"),
                 ("P022", {"Every Nth": 1}, "N is a whole number from 2"),

@@ -5832,7 +5832,7 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bGadgetExplodes = false;
 
 	/**
-	 * The wearer's nearest skill gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
+	 * The wearer's nearest gadget, or every one while `coordinated_strike_all_gadgets` is held, fires once at the
 	 * enemy the wearer's own hit struck, at 1 + `Percent`/100 of its shot: `gadgets_attack_hit_enemy`, on `hit_dealt`.
 	 * Coordinated Strike, window 2. Never for a device's or a minion's blow.
 	 */
@@ -6584,14 +6584,15 @@ struct CATACLYSM_API FCataclysmPoolAction
 	bool bNearestTrapOnly = false;
 
 	/**
-	 * Set, this action MAKES THE WEARER'S NEAREST STANDING SKILL GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
-	 * moving a pool: on `trap_triggered` and no other, the gadget casting its skill once, free, at that enemy, priced and
-	 * announced as its clock's cast, its clock unchanged. `Percent` is a "more" in per cent on that one shot, 100 for none;
+	 * Set, this action MAKES THE WEARER'S NEAREST STANDING GADGET FIRE ONCE AT THE ENEMY THAT SET A TRAP OFF instead of
+	 * moving a pool: on `trap_triggered` and no other, a skill gadget casting its skill once, free, at that enemy, priced and
+	 * announced as its clock's cast, and a machine striking it with its own blow (since 2026-12-21), its clock unchanged.
+	 * `Percent` is a "more" in per cent on that one shot, 100 for none;
 	 * `EventValue` the metres from the trap the gadget must stand within, nought for any distance; `EveryNth`, when above
 	 * one, the count of the wearer's triggered traps it fires on, with no window (`CountWindowSeconds` nought). Ruled
 	 * 2026-10-22 (traps layer 6, J1 to J10), for "When a trap is triggered near an active gadget, the gadget fires an
 	 * immediate bonus shot at the triggering enemy" and "For every 3 traps triggered, your nearest gadget fires a massive
-	 * overcharged shot dealing 200%-400% of its normal damage". SKILL GADGETS ONLY (J2). See
+	 * overcharged shot dealing 200%-400% of its normal damage". See
 	 * `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`.
 	 */
 	bool bGadgetFiresAtTrapEnemy = false;

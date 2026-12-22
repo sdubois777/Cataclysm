@@ -1107,7 +1107,7 @@ float UCataclysmAbilitySystemComponent::AttackDamageIncreasesForSkill(
 }
 
 float UCataclysmAbilitySystemComponent::IncreasesForStat(
-	FName Stat, const FGameplayTagContainer& Tags) const
+	FName Stat, const FGameplayTagContainer& Tags, const AActor* AskingMinion) const
 {
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs)
@@ -1126,10 +1126,13 @@ float UCataclysmAbilitySystemComponent::IncreasesForStat(
 	// THE BASE IS NOT READ AND MUST NOT BE. A stat reaching this function has no
 	// base by definition, so `Evaluate(...).Final` would be zero. Only the
 	// increases are asked for.
-	return UCataclysmStatPipeline::Evaluate(
-			   Inputs->Base, Inputs->Modifiers, Tags,
-			   WithEnemiesInReach(Inputs->Modifiers, CurrentConditions()))
-			   .SumOfIncreases / 100.0f;
+	FCataclysmStatConditions State = WithEnemiesInReach(Inputs->Modifiers, CurrentConditions());
+	// AND A GADGET ASKING, ITS OWN READINGS, as `MultiplierForStatAgainst` fills them. The Saboteur tree edit, 2026-12-21.
+	if (const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(AskingMinion))
+	{
+		Gadget->FillGadgetReadings(State);
+	}
+	return UCataclysmStatPipeline::Evaluate(Inputs->Base, Inputs->Modifiers, Tags, State).SumOfIncreases / 100.0f;
 }
 
 bool UCataclysmAbilitySystemComponent::RaisesAWholeSpellHit(const FCataclysmStatModifier& Row)
@@ -1281,17 +1284,18 @@ float UCataclysmAbilitySystemComponent::MultiplierForStatAgainst(
 float UCataclysmAbilitySystemComponent::StatNamingTagAppliedTo(
 	FName Stat, const FGameplayTag& Named, float Figure,
 	const FGameplayTagContainer& Tags, const AActor* Target,
-	float MinionSecondsActive) const
+	float MinionSecondsActive, const AActor* AskingMinion) const
 {
 	return Named.IsValid()
-		? StatNamingTagAppliedTo(Stat, FGameplayTagContainer(Named), Figure, Tags, Target, MinionSecondsActive)
+		? StatNamingTagAppliedTo(Stat, FGameplayTagContainer(Named), Figure, Tags, Target, MinionSecondsActive,
+								 AskingMinion)
 		: Figure;
 }
 
 float UCataclysmAbilitySystemComponent::StatNamingTagAppliedTo(
 	FName Stat, const FGameplayTagContainer& Named, float Figure,
 	const FGameplayTagContainer& Tags, const AActor* Target,
-	float MinionSecondsActive) const
+	float MinionSecondsActive, const AActor* AskingMinion) const
 {
 	const FCataclysmStatInputs* Inputs = StatInputs.Find(Stat);
 	if (!Inputs || Named.IsEmpty())
@@ -1316,6 +1320,12 @@ float UCataclysmAbilitySystemComponent::StatNamingTagAppliedTo(
 	FCataclysmStatConditions State =
 		WithEnemiesInReach(Naming, WithTargetState(Naming, Target, CurrentConditions()));
 	State.MinionSecondsActive = MinionSecondsActive;
+	// AND A GADGET STRIKING, ITS OWN READINGS (the Saboteur tree edit, 2026-12-21): what Overcharge holds on it, its
+	// health and its fall below a quarter, which its summoner's rows naming `Type.Gadget` ask about.
+	if (const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(AskingMinion))
+	{
+		Gadget->FillGadgetReadings(State);
+	}
 	return FMath::Max(0.0f, UCataclysmStatPipeline::Evaluate(
 		Figure, Naming, Tags, State).Final);
 }
@@ -8002,11 +8012,35 @@ void UCataclysmAbilitySystemComponent::CutNextGadgetMoveCooldown(float Seconds)
 			bCut = true;
 		}
 	}
+	// AND A MOVE MADE WITH A SKILL THAT PLACES MACHINES, whose cooldown is the skill's own (2026-12-21). The keys are read
+	// first and shortened after, because one that ends changes the record read here.
+	FGameplayTagContainer Moving;
+	for (const TPair<ECataclysmAbilitySlot, FSkillCharges>& Each : SkillCharges)
+	{
+		if (Each.Value.bBegunByAGadgetMove)
+		{
+			Moving.AddTag(UCataclysmSkillSlots::CooldownTag(Each.Key));
+		}
+	}
+	bCut |= ShortenRunningCooldowns(Moving, Seconds, /*bShare=*/false) > 0;
 	// NONE RUNS: THE NEXT MOVE'S IS CUT, as "your next gadget move" reads (a judgement of window 2).
 	if (!bCut)
 	{
 		PendingGadgetMoveCooldownCut += Seconds;
 	}
+}
+
+void UCataclysmAbilitySystemComponent::NoteGadgetMoveBeganCooldown(ECataclysmAbilitySlot Slot)
+{
+	const FGameplayTag Tag = UCataclysmSkillSlots::CooldownTag(Slot);
+	if (!Tag.IsValid() || !HasMatchingGameplayTag(Tag))
+	{
+		return;
+	}
+	SkillCharges.FindOrAdd(Slot).bBegunByAGadgetMove = true;
+	const float Held = PendingGadgetMoveCooldownCut;
+	PendingGadgetMoveCooldownCut = 0.0f;
+	ShortenRunningCooldowns(FGameplayTagContainer(Tag), Held, /*bShare=*/false);
 }
 
 void UCataclysmAbilitySystemComponent::QueueGadgetShot(ACataclysmMinion* Gadget, AActor* Enemy, float DamageMultiplier)
@@ -8334,7 +8368,14 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 		// AND THE KEPT COOLDOWN OF EVERY SKILL OFF THE KEYS, none of which spent it. Issue #2528.
 		ShortenCooldownsOffTheKeys(Action.Percent);
 	}
-	if (Reducing.IsEmpty())
+	return ShortenRunningCooldowns(Reducing, Action.Percent, Action.bCooldownReduceShare);
+}
+
+int32 UCataclysmAbilitySystemComponent::ShortenRunningCooldowns(const FGameplayTagContainer& Keys, float Taken,
+																bool bShare)
+{
+	const UWorld* World = GetWorld();
+	if (!World || Keys.IsEmpty() || Taken <= 0.0f)
 	{
 		return 0;
 	}
@@ -8344,7 +8385,7 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 	const float Now = World->GetTimeSeconds();
 	int32 Changed = 0;
 	for (const FActiveGameplayEffectHandle& Handle : GetActiveEffects(
-			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Reducing)))
+			 FGameplayEffectQuery::MakeQuery_MatchAnyOwningTags(Keys)))
 	{
 		const FActiveGameplayEffect* Running = GetActiveGameplayEffect(Handle);
 		if (!Running)
@@ -8354,16 +8395,14 @@ int32 UCataclysmAbilitySystemComponent::ReduceCooldowns(const FCataclysmPoolActi
 		// SECONDS, OR A SHARE OF WHAT IS LEFT for `cooldown_reduce_all_percent` (the War trees' engine slice E2). A share
 		// of 100 or more ends it.
 		const float Remaining = Running->GetTimeRemaining(Now);
-		const float Taken = Action.bCooldownReduceShare
-			? (Action.Percent >= 100.0f ? Remaining : Remaining * Action.Percent / 100.0f)
-			: Action.Percent;
-		if (Remaining <= Taken)
+		const float Less = bShare ? (Taken >= 100.0f ? Remaining : Remaining * Taken / 100.0f) : Taken;
+		if (Remaining <= Less)
 		{
 			RemoveActiveGameplayEffect(Handle);
 		}
 		else
 		{
-			ModifyActiveEffectStartTime(Handle, -Taken);
+			ModifyActiveEffectStartTime(Handle, -Less);
 		}
 		++Changed;
 	}
@@ -8763,6 +8802,11 @@ void UCataclysmAbilitySystemComponent::OnSkillRechargeTagChanged(
 		return;
 	}
 	FSkillCharges* Charges = SkillCharges.Find(Slot);
+	if (Charges)
+	{
+		// THE COOLDOWN THAT ENDED IS NO GADGET MOVE'S ANY MORE, whatever begins the next one.
+		Charges->bBegunByAGadgetMove = false;
+	}
 	if (!Charges || Charges->Spent <= 0)
 	{
 		return;
@@ -8901,6 +8945,7 @@ void UCataclysmAbilitySystemComponent::CarryCooldownsToNewKeys(const TMap<ECatac
 			FSkillCharges& Charges = SkillCharges.FindOrAdd(Move.Key);
 			Charges.Spent = FMath::Max(Move.Value.Value.Spent, 1);
 			Charges.RechargeSeconds = Move.Value.Value.RechargeSeconds;
+			Charges.bBegunByAGadgetMove = Move.Value.Value.bBegunByAGadgetMove;
 		}
 	}
 }
@@ -11503,7 +11548,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 				{
 					for (ACataclysmMinion* Each : ACataclysmMinion::DevicesOf(Self))
 					{
-						if (Each && Each->IsSkillGadget())
+						if (Each && Each->CanFireAShot())
 						{
 							QueueGadgetShot(Each, Enemy, Multiplier);
 							bAny = true;
@@ -11511,7 +11556,7 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 					}
 				}
 				else if (ACataclysmMinion* Nearest =
-							 ACataclysmMinion::SkillGadgetNearestTo(Self, Self->GetActorLocation(), 0.0f))
+							 ACataclysmMinion::GadgetThatCanFireNearestTo(Self, Self->GetActorLocation(), 0.0f))
 				{
 					QueueGadgetShot(Nearest, Enemy, Multiplier);
 					bAny = true;
@@ -12300,14 +12345,15 @@ void UCataclysmAbilitySystemComponent::ActOnEvent(
 			}
 			continue;
 		}
-		// THE WEARER'S NEAREST SKILL GADGET FIRES AT THE ENEMY THAT SET THE TRAP OFF. Ruled 2026-10-22 (traps layer 6, J1 to
-		// J10). Landed only, once per row per event; NO TRIGGER COOLDOWN (J9). FOR A ROW THAT COUNTS, ONLY ON THE Nth TRAP
+		// THE WEARER'S NEAREST GADGET FIRES AT THE ENEMY THAT SET THE TRAP OFF. Ruled 2026-10-22 (traps layer 6, J1 to
+		// J10). Landed only, once per row per event; NO MORE OFTEN THAN ITS OWN TRIGGER COOLDOWN SAYS, for a row that states
+		// one (2026-12-21). FOR A ROW THAT COUNTS, ONLY ON THE Nth TRAP
 		// TRIGGERED, with no window (J4), counted before the gadget and the enemy are asked, so a third trigger with no enemy
 		// or no gadget still starts the count again (J5). RECORDED HERE AND FIRED AT DEPTH NOUGHT, by the drain above.
 		if (Action.bGadgetFiresAtTrapEnemy)
 		{
 			// THE KEY TAKEN BEFORE THE COUNT, so two copies of the row count one trap once: one count per player (J4).
-			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey))
+			if (bLanded && !StackedThisEvent.Contains(Action.TriggerKey) && TriggerReady(Action))
 			{
 				StackedThisEvent.Add(Action.TriggerKey);
 				if (CountedToNth(Action) && QueueGadgetShotAtTrapEnemy(Action, EventTarget))
@@ -15060,8 +15106,8 @@ int32 UCataclysmAbilitySystemComponent::ActOnSkillTrapsNearby(const FCataclysmPo
 }
 
 // ==========================================================================
-// Traps, layer 6: the wearer's nearest skill gadget fires at a trap's enemy, recorded by the row and fired at depth
-// nought. Ruled 2026-10-22 (J1 to J10, J2 changed). The header carries the rulings.
+// Traps, layer 6: the wearer's nearest gadget fires at a trap's enemy, recorded by the row and fired at depth nought.
+// Ruled 2026-10-22 (J1 to J10), every gadget since 2026-12-21. The header carries the rulings.
 // ==========================================================================
 
 const TCHAR* UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction = TEXT("gadget_fires_at_trap_enemy");
@@ -15077,9 +15123,9 @@ bool UCataclysmAbilitySystemComponent::QueueGadgetShotAtTrapEnemy(const FCatacly
 		return false;
 	}
 
-	// THE NEAREST SKILL GADGET TO THAT TRAP, within the row's metres or at any distance for nought (J1, J5).
-	ACataclysmMinion* Gadget = ACataclysmMinion::SkillGadgetNearestTo(Wearer, TrapThatTriggered->GetActorLocation(),
-																	   Action.EventValue * 100.0f);
+	// THE NEAREST GADGET TO THAT TRAP THAT CAN FIRE, within the row's metres or at any distance for nought (J1, J5).
+	ACataclysmMinion* Gadget = ACataclysmMinion::GadgetThatCanFireNearestTo(
+		Wearer, TrapThatTriggered->GetActorLocation(), Action.EventValue * 100.0f);
 	if (!Gadget)
 	{
 		return false;
@@ -15125,8 +15171,9 @@ void UCataclysmAbilitySystemComponent::DrainQueuedGadgetShotsAtTrapEnemies()
 		{
 			continue;
 		}
-		// A WAR MACHINE, a gadget or a trap, ANSWERS WITH ITS OWN ORDINARY BLOW AT THE ENEMY: Counterfire's answer (V4b,
-		// ruled 2026-11-25, Q8). Nothing else queues one. A skill gadget fires its shot, as every shot here did before.
+		// A MACHINE, a gadget or a trap, ANSWERS WITH ITS OWN BLOW AT THE ENEMY, at the row's share of it: Counterfire's
+		// answer (V4b, ruled 2026-11-25, Q8) and Cat's Cradle's at the whole of it, and every other shot queued here since
+		// 2026-12-21. A skill gadget fires its shot, as every shot here did before.
 		// A SCRAP TRAP ANSWERS WITH ITS ONE SHOT AND IS USED UP (V5b1): "a trap goes off".
 		if (Shooter->IsScrapTrap())
 		{
@@ -15135,12 +15182,7 @@ void UCataclysmAbilitySystemComponent::DrainQueuedGadgetShotsAtTrapEnemies()
 		}
 		if (!Shooter->IsSkillGadget())
 		{
-			AActor* Enemy = Next.Enemy.Get();
-			if (IsValid(Enemy) && !UCataclysmSkillEffects::IsDead(Enemy) && !UCataclysmSkillEffects::IsDead(Shooter)
-				&& !UCataclysmSkillEffects::CannotAct(Shooter))
-			{
-				Shooter->AttackTarget(Enemy);
-			}
+			Shooter->AnswerWithItsOwnBlow(Next.Enemy.Get(), Next.DamageMultiplier);
 			continue;
 		}
 		Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);

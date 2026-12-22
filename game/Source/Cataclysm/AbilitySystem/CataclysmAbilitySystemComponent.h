@@ -521,8 +521,15 @@ public:
 	 * @param Tags  what to test a scoped modifier against. A minion passes its
 	 *              own tags, so a modifier naming minions applies and one naming
 	 *              a skill does not
+	 * @param AskingMinion  the minion the figure is for, or none. A GADGET'S OWN
+	 *              READINGS ARE JUDGED WITH IT (`ACataclysmMinion::FillGadgetReadings`:
+	 *              the Fervour Overclock holds on it, its health, the fall below a
+	 *              quarter), so Overclock, Last Stand Protocol and Jury Rigged reach
+	 *              the firing time of a Bolt Turret and a Ballista. Until 2026-12-21
+	 *              nobody named the machine here, and those rows gave it nothing.
 	 */
-	float IncreasesForStat(FName Stat, const FGameplayTagContainer& Tags) const;
+	float IncreasesForStat(FName Stat, const FGameplayTagContainer& Tags,
+						   const AActor* AskingMinion = nullptr) const;
 
 	/**
 	 * Spell damage for one spell's blow, in the two parts `UCataclysmSkillEffects::ApplyHit` prices a spell from.
@@ -610,11 +617,16 @@ public:
 	 * The figure is the base: the answer is (figure + flat) x (1 + increases) x
 	 * more, over the naming modifiers alone, floored at nothing. With none, the
 	 * figure comes back unchanged.
+	 *
+	 * `AskingMinion`, WHEN GIVEN, IS THE MACHINE STRIKING, and a gadget's own readings are judged with it, as
+	 * `IncreasesForStat` says: the Saboteur's Overcharge, Last Stand Protocol and Jury Rigged on a Bolt Turret's blow
+	 * (2026-12-21).
 	 */
 	float StatNamingTagAppliedTo(FName Stat, const FGameplayTag& Named, float Figure,
 								 const FGameplayTagContainer& Tags,
 								 const AActor* Target,
-								 float MinionSecondsActive = -1.0f) const;
+								 float MinionSecondsActive = -1.0f,
+								 const AActor* AskingMinion = nullptr) const;
 
 	/**
 	 * `StatNamingTagAppliedTo` over the rows that name ANY of `Named`, each row once. For a machine's own blow, which
@@ -624,7 +636,8 @@ public:
 	float StatNamingTagAppliedTo(FName Stat, const FGameplayTagContainer& Named, float Figure,
 								 const FGameplayTagContainer& Tags,
 								 const AActor* Target,
-								 float MinionSecondsActive = -1.0f) const;
+								 float MinionSecondsActive = -1.0f,
+								 const AActor* AskingMinion = nullptr) const;
 
 	/**
 	 * Whether a removal reaches this stat, for these tags, right now. Issue #1791.
@@ -2333,12 +2346,22 @@ public:
 
 	/**
 	 * Cut the gadget move cooldown that runs by `Seconds`, or, with none running, the next one the same amount. Scrap and
-	 * Rebuild's "your next gadget move is ready 2 seconds sooner per point" (ruled 2026-11-28).
+	 * Rebuild's "your next gadget move is ready 2 seconds sooner per point" (ruled 2026-11-28). A MOVE MADE WITH A SKILL
+	 * THAT PLACES MACHINES (a Bolt Turret's, a Ballista's, Iron Fortress's) runs on that skill's own cooldown, and since
+	 * 2026-12-21 it is cut too, while it is one that a move began (`NoteGadgetMoveBeganCooldown`). A cooldown that placing
+	 * a gadget began is not a move's and is not shortened, a judgement.
 	 */
 	void CutNextGadgetMoveCooldown(float Seconds);
 
 	/** What `CutNextGadgetMoveCooldown` holds for the next move's cooldown, taken by that move. */
 	float PendingGadgetMoveCooldownCut = 0.0f;
+
+	/**
+	 * A gadget move has just begun the cooldown that runs on `Slot`'s key: remember it as one, and take off it what
+	 * `CutNextGadgetMoveCooldown` held for the next move. Nothing with no cooldown running there, so a move whose cooldown
+	 * was skipped leaves the cut held. Called by `UCataclysmDeployableSkill::ActivateAbility`. 2026-12-21.
+	 */
+	void NoteGadgetMoveBeganCooldown(ECataclysmAbilitySlot Slot);
 
 	/**
 	 * Whether this placing's empowerment of `Gadget` is free (Rapid Deployment, window 2), deciding it on the first ask
@@ -5359,7 +5382,8 @@ public:
 	 * is counted among them and does not answer:
 	 * - a skill trap goes off through the forced set-off (`QueueSkillTrapSetOff`), at its own forced enemy (Q9);
 	 * - a skill gadget fires its shot at `Attacker` (`ACataclysmMinion::FireSkillGadgetAtTrapEnemy`), at the row's share;
-	 * - a War gadget or a War trap deals its own ordinary blow at `Attacker` (`ACataclysmMinion::AttackTarget`, Q8).
+	 * - a machine, gadget or trap, deals its own blow at `Attacker`, at the row's share
+	 *   (`ACataclysmMinion::AnswerWithItsOwnBlow`, Q8).
 	 * All are queued and made at depth nought, after the event, as the gadget shots at a trap's enemy are. Returns how
 	 * many answers were queued.
 	 */
@@ -5574,7 +5598,7 @@ public:
 	/**
 	 * How a device of this character's answers `Enemy`, queued and made at depth nought as Counterfire's answers are: a
 	 * skill trap goes off through the forced set-off; a skill gadget fires its shot at `Enemy` at `DamageMultiplier`; a
-	 * War gadget, a War trap or a scrap trap deals its own blow at `Enemy` (the scrap trap its one shot). Counterfire's
+	 * machine deals its own blow at `Enemy` at `DamageMultiplier`, and a scrap trap its one shot. Counterfire's
 	 * answer, out of `QueueCounterfire` for Cat's Cradle (V5b2, ruled C1: "through Counterfire's path").
 	 */
 	void QueueDeviceAnswer(ACataclysmMinion* Device, AActor* Enemy, float DamageMultiplier);
@@ -7602,17 +7626,18 @@ public:
 	int32 ActOnSkillTrapsNearby(const FCataclysmPoolAction& Action, FName Event, const AActor* EventTarget);
 
 	/**
-	 * TRAPS LAYER 6, a nearby gadget fires at a trap's enemy. Ruled 2026-10-22 by the coordinating session (J1 to J10), J2
-	 * CHANGED: "SKILL GADGETS ONLY. "Every kind of gadget the player can have" without War is the skill gadget; a branch for
-	 * a machine gadget's ordinary blow would be code for War's Bolt Turret and Ballista alone". So War's gadgets do not
-	 * fire.
+	 * TRAPS LAYER 6, a nearby gadget fires at a trap's enemy. Ruled 2026-10-22 by the coordinating session (J1 to J10).
+	 * EVERY GADGET THAT HAS AN ATTACK SINCE 2026-12-21 (`ACataclysmMinion::CanFireAShot`): the owner's approval of the
+	 * Saboteur's changes, line 5, "They work for every trap and every gadget, whatever skill or enchantment makes it".
+	 * Until then J2 left War's Bolt Turret and Ballista out.
 	 *
 	 * ONE ACTION on `trap_triggered` (J10), for "When a trap is triggered near an active gadget, the gadget fires an
-	 * immediate bonus shot at the triggering enemy" (value 100, Event Value 10: the nearest skill gadget within 10 m of
-	 * the trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
+	 * immediate bonus shot at the triggering enemy" (value 100, Event Value 10: the nearest gadget within 10 m of the
+	 * trap, J1) and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing
 	 * 200%-400% of its normal damage" (value 200 to 400, a "more" on that one shot, J6; Event Value nought, any distance,
 	 * J5; Every Nth 3 with no window, one count per player, forced triggers included, emptied at death, J4). AT THE
-	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. NO TRIGGER COOLDOWN (J9).
+	 * TRIGGER'S TRIGGERING ENEMY (J3): none, dead or gone, no shot. A TRIGGER COOLDOWN ONLY WHERE THE ROW STATES ONE (until
+	 * 2026-12-21 none could, J9): Synchronized's and the first enchantment's say "no more than once a second".
 	 * `tools/generate_datatables.py` holds the same name as `GADGET_FIRES_AT_TRAP_ENEMY_ACTION`.
 	 */
 	static const TCHAR* GadgetFiresAtTrapEnemyAction;
@@ -8022,8 +8047,18 @@ protected:
 
 		/** Whether the cooldown tag's removal is being listened for. */
 		bool bWatching = false;
+
+		/** Whether the cooldown running now was begun by a gadget move. Off when it ends. See `CutNextGadgetMoveCooldown`. */
+		bool bBegunByAGadgetMove = false;
 	};
 	TMap<ECataclysmAbilitySlot, FSkillCharges> SkillCharges;
+
+	/**
+	 * Take `Taken` off every cooldown running under any tag of `Keys`: seconds, or per cent of what each has left for
+	 * `bShare`. One with no more left than that ends. Returns how many were running. `ReduceCooldowns` and
+	 * `CutNextGadgetMoveCooldown` shorten through this.
+	 */
+	int32 ShortenRunningCooldowns(const FGameplayTagContainer& Keys, float Taken, bool bShare);
 
 	/** When each slot's last spaced use was made, by the world's clock. See `NoteSkillChargeUsed`. */
 	TMap<ECataclysmAbilitySlot, float> SkillChargeUsedAtSeconds;

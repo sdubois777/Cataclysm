@@ -25,7 +25,7 @@
 
 /**
  * Skill traps, layer 6: a nearby gadget fires at a trap's enemy, every third trap an overcharged shot, and a trap pulls
- * enemies into its blast. Ruled 2026-10-22 by the coordinating session (J1 to J10, J2 changed: SKILL GADGETS ONLY), for
+ * enemies into its blast. Ruled 2026-10-22 by the coordinating session (J1 to J10; every gadget since 2026-12-21), for
  * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy",
  * "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its normal
  * damage" and "When a trap triggers, all enemies within 4-6 meters are pulled toward the blast center". In layer 1's

@@ -336,7 +336,10 @@ public:
 	 */
 	bool RollToIgnoreAHit();
 
-	/** Power Surge (window 2): a charge every `PowerSurgeStackSeconds`, and at `PowerSurgeMostStacks` a discharge. */
+	/**
+	 * Power Surge (window 2): a charge every `PowerSurgeStackSeconds`, and at `PowerSurgeMostStacks` a discharge, on every
+	 * gadget that has an attack (a Bolt Turret and a Ballista since 2026-12-21).
+	 */
 	static constexpr float PowerSurgeStackSeconds = 5.0f;
 	static constexpr int32 PowerSurgeMostStacks = 5;
 	static constexpr float PowerSurgeDischargeShare = 0.4f;
@@ -1884,9 +1887,10 @@ public:
 	static int32 BoltAfterMove(AActor* Player, const TArray<ACataclysmMinion*>& Moved);
 
 	/**
-	 * Every attack this gadget holds from bolting, fired at `Target` (ruled BT3), each at `BoltedMoreMultiplier`: a slot
-	 * cast through `CastSlotSkillFromHere`, a brain attack through `AttackTarget` with its own blow figure. Nothing while
-	 * already firing them, so none of them fires the list again. Returns how many fired.
+	 * Every attack this gadget holds from bolting, fired at `Target` (ruled BT3), each at `BoltedMoreMultiplier`, and at
+	 * `AskedShotMultiplier` while a row's shot is made: a slot cast through `CastSlotSkillFromHere`, a brain attack through
+	 * `AttackTarget` with its own blow figure. Nothing while already firing them, so none of them fires the list again.
+	 * Returns how many fired.
 	 */
 	int32 FireBoltedAttacksAt(AActor* Target);
 
@@ -2369,14 +2373,40 @@ public:
 	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy"
 	 * and "For every 3 traps triggered, your nearest gadget fires a massive overcharged shot dealing 200%-400% of its
 	 * normal damage" are the row action `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`, which chooses
-	 * the gadget by `SkillGadgetNearestTo` and has it fire by `FireSkillGadgetAtTrapEnemy` once the acting row has
-	 * finished. SKILL GADGETS ONLY (J2): War's gadgets do not fire, by the no-War mandate.
+	 * the gadget by `GadgetThatCanFireNearestTo` and has it fire, once the acting row has finished, by
+	 * `FireSkillGadgetAtTrapEnemy` or, for a machine, by `AnswerWithItsOwnBlow`. EVERY GADGET SINCE 2026-12-21, by the
+	 * owner's approval of the Saboteur's changes (line 5): a Bolt Turret and a Ballista fire too. Until then only a gadget
+	 * an enchantment makes did (J2, under a mandate that kept War's gadgets out and no longer holds).
 	 *
-	 * The wearer's standing skill gadget nearest `Place` along the floor, within `RadiusCm` of it, or at any distance
-	 * for a radius of nought (J1, J5): one able to act whose slot is still converted, as a gadget that could not cast is
-	 * no active gadget; the older of two at one distance (the lower `SpawnOrder`). Null for none.
+	 * WHETHER THIS GADGET CAN FIRE A SHOT A ROW ASKS OF IT: a gadget standing and able to act, with an attack to make. A
+	 * skill gadget's is its skill, while its slot is still converted. A machine's is its own blow, or one bolted onto it,
+	 * so an Effigy, which has none, is passed over for the next nearest (a judgement of 2026-12-21).
 	 */
-	static ACataclysmMinion* SkillGadgetNearestTo(const AActor* Player, const FVector& Place, float RadiusCm);
+	bool CanFireAShot() const;
+
+	/**
+	 * The wearer's gadget nearest `Place` along the floor that can fire a shot (`CanFireAShot`), within `RadiusCm` of it,
+	 * or at any distance for a radius of nought (J1, J5); the older of two at one distance (the lower `SpawnOrder`). Null
+	 * for none.
+	 */
+	static ACataclysmMinion* GadgetThatCanFireNearestTo(const AActor* Player, const FVector& Place, float RadiusCm);
+
+	/**
+	 * This machine's own blow at `Enemy`, now, for a row that asks it to answer: Counterfire's and Cat's Cradle's at the
+	 * whole of it, and since 2026-12-21 Coordinated Strike's, Synchronized's, Power Surge's and the two enchantments' shots
+	 * at `DamageMultiplier` of it. AT ONCE AND NOT AS A BOLT, as ruled 2026-12-10 for every blow its brain does not
+	 * choose, so neither a wall nor its reach stops it. ITS CLOCK IS LEFT AS IT WAS. Nothing for an enemy gone or dead, or
+	 * a machine dead or unable to act. Whether it struck.
+	 */
+	bool AnswerWithItsOwnBlow(AActor* Enemy, float DamageMultiplier);
+
+	/**
+	 * The "more" on the shot a row asks of this gadget, 1 for every attack of its own choosing. On its own blow
+	 * (`BlowFiguresNow`) and on every attack bolted onto it (`FireBoltedAttacksAt`), so a shot of a gadget made of several
+	 * is at the row's damage as a whole: Power Surge's discharge at 40% strikes with each bolted attack at 40% too (a
+	 * judgement of 2026-12-21; until then the bolted ones struck whole).
+	 */
+	float AskedShotMultiplier = 1.0f;
 
 	/**
 	 * This skill gadget fires once, now, at `Enemy` (J2, J3): it casts its player's skill by the path its clock casts by,

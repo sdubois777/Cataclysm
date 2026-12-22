@@ -88,6 +88,8 @@
 // For drawing the area a self buff's taunt searched, Warcry's cone or circle (WAR-HAM-P-2, 2026-12-12).
 #include "AbilitySystem/CataclysmTelegraphMarker.h"
 #include "AbilitySystem/CataclysmElementVisuals.h"
+// For the tag of a key's cooldown, asked before a gadget move begins one (Scrap and Rebuild, 2026-12-21).
+#include "AbilitySystem/CataclysmSkillSlots.h"
 // For the Saboteur's Fervour on placing a War machine, and the gadget-placed event. Slice C of
 // plan_death_and_war.md, 2026-11-24.
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -125,11 +127,9 @@ namespace
 	 * at 30, Summon Imp at 10, and three deployables at 5 -- so the keystone
 	 * takes a thrall's to 25, an imp's to 5, and a deployable's to the floor.
 	 *
-	 * A THRALL'S AND AN IMP'S RESERVES ARE READ TODAY, A WAR DEPLOYABLE'S IS
-	 * NOT. Subjugate's check for room and Summon Imp's -- the imp's since issue
-	 * #2172 -- are the callers. Nothing reads what a War deployable reserves,
-	 * which is issue #1934's remaining half, so for those the reduction changes
-	 * nothing until something does, and no test can show it.
+	 * A WAR DEPLOYABLE'S IS READ TOO SINCE ISSUE #1934 (2026-11-25), through
+	 * `UCataclysmDeployableSkill::FervourReserveOfKind`, which asks with the
+	 * placed machine's own tags as well as the skill's.
 	 *
 	 * THE ARITHMETIC IS `UCataclysmCommand::ReserveFor` SINCE ISSUE #2787, which
 	 * every kind of minion now asks, the ones no skill makes included; this
@@ -13846,8 +13846,15 @@ void UCataclysmMovementSkill::FinishFlicker()
 
 float UCataclysmDeployableSkill::FervourReserveOfOne() const
 {
-	const AActor* Self = Avatar();
-	return Self ? FervourReserveFor(Self, Params, SkillTags, this) : 0.0f;
+	// THE MACHINE THE POP-UP NAMES, "Each gadget reserves N Fervour": one gadget of the set, and one of the set's first
+	// kind where the set holds no gadget.
+	const FCataclysmMinionSpawn* Named = Params.Minions.FindByPredicate(
+		[](const FCataclysmMinionSpawn& Kind) { return Kind.Count > 0 && ACataclysmMinion::TypeIsAGadget(Kind.Type); });
+	if (!Named)
+	{
+		Named = Params.Minions.FindByPredicate([](const FCataclysmMinionSpawn& Kind) { return Kind.Count > 0; });
+	}
+	return FervourReserveOfKind(Avatar(), Named ? Named->Type : FString());
 }
 
 float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const FString& TypeName) const
@@ -13856,6 +13863,16 @@ float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const 
 	{
 		return 0.0f;
 	}
+	// ASKED AS THE MACHINE IT PLACES: the skill's tags and the machine's own type row's, and `Type.Trap` only for a kind
+	// that is a trap. The Saboteur tree edit, 2026-12-21. Until then this asked with the skill's tags alone, which name no
+	// `Type.Gadget`, so Bag of Tricks, Efficient Design and "Your gadgets reserve 15%-30% reduced Fervour" lowered the
+	// reserve of a gadget an enchantment makes and not a Bolt Turret's or a Ballista's. Those two rows and an enchantment's
+	// are the whole of what names `Type.Gadget` here. IRON FORTRESS'S SKILL IS TAGGED `Type.Trap` because it places traps
+	// too, so its ballistas took what lowers a trap's reserve; each machine is asked as what it is now (a judgement).
+	FGameplayTagContainer Asked = SkillTags;
+	Asked.RemoveTag(FGameplayTag::RequestGameplayTag(FName(TEXT("Type.Trap")), /*ErrorIfNotFound=*/false));
+	Asked.AppendTags(ACataclysmMinion::TagsOfType(TypeName));
+
 	// A TRAP TAKES THE ROW'S TRAP FIGURE WHEN IT STATES ONE. The Saboteur rework's slice (a), approved 2026-12-02:
 	// Iron Fortress's ballistas stand until destroyed and reserve 20 each, its spike traps keep a trap's life and
 	// reserve 5 each. Levelled and reduced as the gadget figure is, through the same helper.
@@ -13863,9 +13880,9 @@ float UCataclysmDeployableSkill::FervourReserveOfKind(const AActor* Self, const 
 	{
 		FCataclysmSkillShapeParams ForATrap = Params;
 		ForATrap.FervourReserve = Params.TrapFervourReserve;
-		return FervourReserveFor(Self, ForATrap, SkillTags, this);
+		return FervourReserveFor(Self, ForATrap, Asked, this);
 	}
-	return FervourReserveFor(Self, Params, SkillTags, this);
+	return FervourReserveFor(Self, Params, Asked, this);
 }
 
 float UCataclysmDeployableSkill::FervourReserveOfSet(const AActor* Self) const
@@ -14082,7 +14099,16 @@ void UCataclysmDeployableSkill::ActivateAbility(
 	if (MovesInsteadOfPlacing(Handle, ActorInfo))
 	{
 		bRefusedForRoom = true;
+		// AND THE COOLDOWN IT STARTS IS A GADGET MOVE'S, which Scrap and Rebuild shortens (2026-12-21). One that ran
+		// already, for a skill with a use to spare, was not started by this move and is not.
+		UCataclysmAbilitySystemComponent* const Theirs =
+			Cast<UCataclysmAbilitySystemComponent>(ActorInfo->AbilitySystemComponent.Get());
+		const bool bRanAlready = Theirs && Theirs->HasMatchingGameplayTag(UCataclysmSkillSlots::CooldownTag(Slot));
 		CommitAbilityCooldown(Handle, ActorInfo, ActivationInfo, /*ForceCooldown=*/false);
+		if (Theirs && !bRanAlready)
+		{
+			Theirs->NoteGadgetMoveBeganCooldown(Slot);
+		}
 		if (AActor* Mover = Avatar())
 		{
 			const FVector Aim = AimPoint();

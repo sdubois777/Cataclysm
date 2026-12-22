@@ -10215,6 +10215,11 @@ def takes_a_trigger_cooldown(action: str) -> bool:
             # none hangs on a hit-fired event.
             or action == GADGETS_CAST_NOW_ACTION or action == END_BUFFS_ACTION
             or action == TRIGGER_TRAPS_NEARBY_ACTION
+            # A GADGET'S SHOT AT A TRAP'S ENEMY MAY STATE ONE: "no more than
+            # once a second", the owner's approval of the Saboteur's changes,
+            # 2026-12-21. It takes none by default: no hit fires
+            # `trap_triggered`.
+            or action == GADGET_FIRES_AT_TRAP_ENEMY_ACTION
             # AN EXECUTE MAY STATE ONE, AND TAKES NONE BY DEFAULT: see
             # `ACTIONS_WITH_NO_DEFAULT_TRIGGER_COOLDOWN`. The engine starts a
             # stated wait when an enemy is executed, and not when the roll
@@ -20240,22 +20245,24 @@ def _check_traps_nearby_action(index: int, who: str, action: str, event: str,
 
 
 #: The action of traps layer 6, ruled 2026-10-22 by the coordinating session
-#: (J1 to J10, J2 changed: skill gadgets only): THE WEARER'S NEAREST STANDING
-#: SKILL GADGET FIRES ONCE AT THE ENEMY THAT SET A TRAP OFF, casting its skill
-#: once, free, at that enemy, priced and announced as its clock's cast, its
-#: clock unchanged: "When a trap is triggered near an active gadget, the gadget
+#: (J1 to J10) and widened on 2026-12-21: THE WEARER'S NEAREST STANDING GADGET
+#: THAT CAN FIRE DOES SO ONCE AT THE ENEMY THAT SET A TRAP OFF. A skill gadget
+#: casts its skill once, free, at that enemy, priced and announced as its
+#: clock's cast, its clock unchanged; a Bolt Turret or a Ballista deals its
+#: own blow. "When a trap is triggered near an active gadget, the gadget
 #: fires an immediate bonus shot at the triggering enemy" and "For every 3 traps
 #: triggered, your nearest gadget fires a massive overcharged shot dealing
-#: 200%-400% of its normal damage". War's gadgets do not fire, by the no-War
-#: mandate. `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction`
-#: holds the same name.
+#: 200%-400% of its normal damage". Until 2026-12-21 a War machine did not fire
+#: (J2). `UCataclysmAbilitySystemComponent::GadgetFiresAtTrapEnemyAction` holds
+#: the same name.
 #:
 #: THE VALUE IS A "MORE" IN PER CENT ON THAT ONE SHOT (J6): 100 the gadget's
 #: normal blow, 200 to 400 the overcharged shot. EVENT VALUE IS THE METRES FROM
 #: THE TRAP the gadget must stand within, 10 for "near" (J1), empty or nought for
 #: any distance (J5). EVERY NTH, when stated, is the count of the wearer's
-#: triggered traps it fires on, with no window (J4). NO TRIGGER COOLDOWN (J9),
-#: which `takes_a_trigger_cooldown` refuses for it.
+#: triggered traps it fires on, with no window (J4). A TRIGGER COOLDOWN ONLY
+#: WHERE THE ROW STATES ONE, "no more than once a second" (2026-12-21; J9 had
+#: refused one); an empty cell is none.
 GADGET_FIRES_AT_TRAP_ENEMY_ACTION = "gadget_fires_at_trap_enemy"
 
 #: The event it may hang on: a trap's triggering, which names the trap and the

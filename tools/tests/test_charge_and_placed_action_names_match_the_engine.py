@@ -1559,13 +1559,13 @@ def test_the_two_trap_actions_of_traps_layer_five_set_off_a_recorded_trap_whole_
 
 
 def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_and_the_pull_comes_first() -> None:
-    """Ruled 2026-10-22 (traps layer 6, J1 to J10, J2 changed: skill gadgets
-    only). The generator's name is the engine's; the item recognises the row by
+    """Ruled 2026-10-22 (traps layer 6, J1 to J10) and, since 2026-12-21, for
+    every gadget that can fire. The generator's name is the engine's; the item recognises the row by
     its constant; the event loop COUNTS, then RECORDS the shot, and fires
     nothing itself; a drain of its own, in an `ON_SCOPE_EXIT` declared before
     the queued deaths' so it runs after them, fires each recorded shot by
-    `FireSkillGadgetAtTrapEnemy` at its "more", so the shot's blows are at
-    depth nought; the shot casts by the clock's own path, aimed at the enemy;
+    `FireSkillGadgetAtTrapEnemy` at its "more", or by `AnswerWithItsOwnBlow`
+    for a machine, so the shot's blows are at depth nought; the shot casts by the clock's own path, aimed at the enemy;
     and a trap's pull is made in `TriggerSkillTrap` BEFORE its cast starts.
     Read from the code with comments taken out by tracking `/* ... */` and
     `//` (R-c). THE CONTROL: the same reading finds layer 5's drain of set-off
@@ -1583,6 +1583,7 @@ def test_a_gadgets_shot_at_a_traps_enemy_is_recorded_and_fired_at_depth_nought_a
                      r"ON_SCOPE_EXIT\s*\{\s*DrainQueuedAfflictedDeaths\(\);", engine)
     assert re.search(r"if \(CountedToNth\(Action\) && QueueGadgetShotAtTrapEnemy\(Action, EventTarget\)\)", engine)
     assert "Shooter->FireSkillGadgetAtTrapEnemy(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
+    assert "Shooter->AnswerWithItsOwnBlow(Next.Enemy.Get(), Next.DamageMultiplier);" in engine
     # AND NOT WHILE AN ABILITY IS ACTIVATING (traps layer 6b, #2471): a grant under the engine's ability-list lock is
     # deferred and refused, and the shot would be lost.
     assert re.search(r"if \(PoolActionDepth > 0 \|\| bDrainingQueuedGadgetShotsAtTrapEnemies "
