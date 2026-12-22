@@ -1285,6 +1285,16 @@ private:
 	/** Soul Lash's move: the user toward the farthest of `Landed`, `PulledShortOfCm` short. See `StrikePullsYouToFarthestStat`. */
 	void PullTheUserToTheFarthestOf(const TArray<AActor*>& Landed);
 
+	/**
+	 * The drag of a row stating `PullsToFarthest=1` (the Void Whip's Crack Together, 2026-12-21): every living enemy of
+	 * `Landed` but the farthest from the swing is pulled to where that one stood, by `StoodAt`, which holds each
+	 * enemy's place BEFORE the blow, so a farthest enemy the blow killed still says where the others go. The nearest to
+	 * that place goes first, so none is stopped by the body of one that has yet to go the same way. A pull like any
+	 * other (`UCataclysmSkillEffects::ApplyPullFrom`): a boss is drawn, and one immune to being moved is not.
+	 * @return how many moved
+	 */
+	int32 DragToTheFarthestOf(const TArray<AActor*>& Landed, const TMap<AActor*, FVector>& StoodAt);
+
 	/** Pyroclasm's move: the user `Cm` toward the nearest enemy within `CarriedTowardReachCm`. See `StrikeTurnsCarryYouMetresStat`. */
 	void CarryTheUserTowardTheNearest(float Cm);
 
@@ -4978,6 +4988,9 @@ public:
 	 */
 	static constexpr float CarriedDropCm = 200.0f;
 
+	/** How many spots round the mark `CarryEnemiesTo` tries for one enemy before it leaves it where it stands. */
+	static constexpr int32 CarriedSpotsTried = 8;
+
 	/** The enemies the last return carried, in the order they were put down. Read by tests. */
 	TArray<TWeakObjectPtr<AActor>> EnemiesCarried;
 
@@ -5564,8 +5577,11 @@ private:
 	void LeaveMarkAt(const FVector& At);
 
 	/**
-	 * Grave Return's carry (`MovementReturnCarriesMetresStat`): every enemy within the row's reach of `From` that may be
-	 * relocated is put `CarriedDropCm` from `To`, where a spot is free. Records them in `EnemiesCarried`.
+	 * Grave Return's carry (`MovementReturnCarriesMetresStat`), Soul Herd's (`MovementLeapCarriesMetresStat`) and,
+	 * since 2026-12-21, the Void Whip's Dragged Under's own (`TakesEnemiesAlong=1`, within its Radius): every enemy
+	 * within that reach of `From` that may be relocated is put `CarriedDropCm` from `To`, where a spot is free THAT
+	 * `To` CAN SEE. Until that day the spot could be behind a wall `To` stood beside, and so outside the room. An enemy
+	 * with no such spot stays where it is. Records those moved in `EnemiesCarried`.
 	 */
 	void CarryEnemiesTo(const FVector& From, const FVector& To);
 

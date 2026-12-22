@@ -2370,8 +2370,9 @@ protected:
 
 	/**
 	 * Set while a blow's `Pull` and `Drag` must move nothing, because a row moves the user instead: Soul Lash's skill
-	 * enchantment (`UCataclysmStrikeSkill::StrikePullsYouToFarthestStat`, DTH-WHP-H-2, 2026-12-14). Read by
-	 * `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
+	 * enchantment (`UCataclysmStrikeSkill::StrikePullsYouToFarthestStat`, DTH-WHP-H-2, 2026-12-14); or because the
+	 * swing drags them itself once it has struck them all, for a row stating `PullsToFarthest=1` (the Void Whip's Crack
+	 * Together, 2026-12-21). Read by `ApplyForcedMovementTo`; the holds and a `Launch` are unaffected.
 	 */
 	bool bLeavesItsPullOut = false;
 

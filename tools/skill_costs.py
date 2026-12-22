@@ -297,7 +297,8 @@ def price(name: str, slot: str, shape: str, damage_percent: float | None, params
     # Judgement: a strike or projectile with no damage is a debuff in all but its shape.
     if shape == "Debuff" or (shape in ("Strike", "Projectile") and value <= 0.0):
         lasts = (number(params, "EffectDuration") or number(params, "Duration")
-                 or number(params, "ForcedMovementDuration") or number(params, "GroundDuration"))
+                 or number(params, "ForcedMovementDuration") or number(params, "GroundDuration")
+                 or number(params, "FearSeconds"))
         over_an_area = number(params, "Radius") > 0.0 and number(params, "MaxTargets") != 1.0
         share = DEBUFF_AREA_SHARE if over_an_area else 1.0
         return Price("debuff", value, round_mana(MANA_PER_SECOND_OF_EFFECT * lasts * share), round_cooldown(lasts))

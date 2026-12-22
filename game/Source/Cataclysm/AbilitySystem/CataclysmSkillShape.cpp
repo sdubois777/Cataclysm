@@ -1524,6 +1524,50 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.LifeLeechPercent = Number;
 		}
+		else if (Key.Equals(TEXT("SilenceSeconds"), ESearchCase::IgnoreCase))
+		{
+			// How long what the blow lands on is left its basic attack alone. Refused at nought or less, which silences
+			// nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("SilenceSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.SilenceSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("FearSeconds"), ESearchCase::IgnoreCase))
+		{
+			// How long what the curse's blow lands on runs from its user. Refused at nought or less, which frightens
+			// nobody.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("FearSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.FearSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("PullsToFarthest"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the Pull draws to the farthest enemy hit. What it needs beside it is asked after the
+			// loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("PullsToFarthest=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bPullsToFarthest = true;
+		}
+		else if (Key.Equals(TEXT("TakesEnemiesAlong"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the enemies beside the point left come along. What it needs beside it is asked after
+			// the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("TakesEnemiesAlong=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bTakesEnemiesAlong = true;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1827,6 +1871,16 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no shot flies through "
 				  "an enemy it could count"));
+	}
+	if (Params.bPullsToFarthest && (!bNamesPull || Params.MaxTargets == 1))
+	{
+		Fail(TEXT("PullsToFarthest needs a ForcedMovement naming Pull and more than one target, or there is nobody to "
+				  "drag to the farthest"));
+	}
+	if (Params.bTakesEnemiesAlong && (Params.MovementMode != ECataclysmMovementMode::Blink || Params.RadiusCm <= 0.0f))
+	{
+		Fail(TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough to be "
+				  "taken"));
 	}
 
 	if (!Params.bValid && OutError)

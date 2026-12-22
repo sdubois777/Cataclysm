@@ -955,7 +955,15 @@ SHAPE_PARAMS = {
                # THE VOID FIST'S RIP AWAY, 2026-12-21: this percent of what the
                # row's own blows deal comes back to their striker as health, as
                # life leech does (`check_void_skill_keys`).
-               "LifeLeech"},
+               "LifeLeech",
+               # THE VOID WAND'S SILENCE, 2026-12-21: what each blow lands on
+               # can use nothing but its basic attack for this many seconds,
+               # bosses too (`check_void_skill_keys`).
+               "SilenceSeconds",
+               # THE VOID WHIP'S CRACK TOGETHER, the same day: the Pull draws
+               # what the swing hit to the farthest enemy it hit, and not to
+               # its user (`check_void_skill_keys`).
+               "PullsToFarthest"},
     # A PROJECTILE MAY NOW REPEAT. Butcher's Bill throws thirty axes over ten
     # seconds, which needs the same Count, Duration and Interval a Summon has
     # always had; before this it could only be written as prose. `TargetMode`
@@ -1151,7 +1159,14 @@ SHAPE_PARAMS = {
                  # THE VOID SPEAR'S VANISHING POINT, 2026-12-21: a blink whose
                  # Pull draws what it struck to the place it LEFT, and not to
                  # where its user now stands (`check_void_skill_keys`).
-                 "PullsToStart"},
+                 "PullsToStart",
+                 # THE VOID WAND'S STEP BETWEEN, 2026-12-21, as on Strike.
+                 "SilenceSeconds",
+                 # THE VOID WHIP'S DRAGGED UNDER, the same day: a blink that
+                 # takes the enemies within its Radius of the place it left
+                 # along, and puts them round its user where it arrives
+                 # (`check_void_skill_keys`).
+                 "TakesEnemiesAlong"},
     # Subjugate takes ONE enemy, which is what MaxTargets says everywhere else.
     #
     # `Taunts` JOINED ON 2026-11-24 WITH THE DEATH SKILLS, issue #2885: the
@@ -1220,8 +1235,12 @@ SHAPE_PARAMS = {
     # `OnDeath=SpreadDebuff` beside it. `RisesAs` JOINED THE SAME DAY, N5: the
     # kind that rises from a creature dying under the curse, beside
     # `OnDeath=Rise` (Death Rattle's husk).
+    #
+    # `FearSeconds` JOINED ON 2026-12-21, the Void Wand's Dread Whisper: each
+    # enemy the curse lands on runs from its user for this many seconds
+    # (`check_void_skill_keys`).
     "Debuff": {"Range", "Radius", "MaxTargets", "Duration",
-               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs"},
+               "SpreadWhen", "SpreadRadius", "KillFervour", "RisesAs", "FearSeconds"},
 }
 
 #: The movement modes, and what each one is.
@@ -1526,6 +1545,13 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
     enemies, a `Speed` and a `Pierce` above nought: nothing else counts what it
     has passed.
 
+    AND FOUR WITH THE WAND AND THE WHIP. `SilenceSeconds` (Silence, Step
+    Between) and `FearSeconds` (Dread Whisper) are above nought.
+    `PullsToFarthest` (Crack Together) is a switch written 1 beside a
+    `ForcedMovement` naming Pull, on a strike that can hit more than one enemy.
+    `TakesEnemiesAlong` (Dragged Under) is a switch written 1 on a blink with a
+    `Radius` above nought: that is how near an enemy must stand to be taken.
+
     The engine's `UCataclysmSkillShapes::ParseParams` refuses the same rows, a
     self buff's `KillsBelowPercent` excepted, which it cannot tell from a
     strike's; which shapes may state each key is `SHAPE_PARAMS` and
@@ -1536,10 +1562,10 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
 
     pulls = "Pull" in [each.strip() for each in params.get("ForcedMovement", "").split(",")]
 
-    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart"):
+    for key in ("PullsToLandingPoint", "PullsAtDelayStart", "PullsToStart", "PullsToFarthest", "TakesEnemiesAlong"):
         if key in params and number(key) != 1.0:
             raise DataError(f"{where}: {key}={params[key]} must be 1")
-    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed"):
+    for key in ("PullsNeighboursWithin", "StrikesAgainAfter", "GroundPullSpeed", "SilenceSeconds", "FearSeconds"):
         if key in params and number(key) <= 0.0:
             raise DataError(f"{where}: {key}={params[key]} must be above nought")
 
@@ -1576,6 +1602,12 @@ def check_void_skill_keys(params: dict[str, str], shape: str, where: str) -> Non
             number("MoreDamagePer") > 0.0 and number("Speed") > 0.0 and number("Pierce") > 0.0):
         raise DataError(f"{where}: ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought, or no "
                         f"shot flies through an enemy it could count")
+    if "PullsToFarthest" in params and (not pulls or number("MaxTargets") == 1.0):
+        raise DataError(f"{where}: PullsToFarthest needs a ForcedMovement naming Pull and more than one target, or there "
+                        f"is nobody to drag to the farthest")
+    if "TakesEnemiesAlong" in params and not (params.get("Mode") == "Blink" and number("Radius") > 0.0):
+        raise DataError(f"{where}: TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough "
+                        f"to be taken")
 
 
 def check_war_skill_keys_ws4a(params: dict[str, str], where: str) -> None:

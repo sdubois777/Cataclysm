@@ -1551,6 +1551,44 @@ void UCataclysmStrikeSkill::PullTheUserToTheFarthestOf(const TArray<AActor*>& La
 		   *GetNameSafe(Farthest));
 }
 
+int32 UCataclysmStrikeSkill::DragToTheFarthestOf(const TArray<AActor*>& Landed, const TMap<AActor*, FVector>& StoodAt)
+{
+	AActor* Self = Avatar();
+	const FVector From = CastOrigin();
+	const AActor* Farthest = nullptr;
+	FVector There = FVector::ZeroVector;
+	double FarthestCm = -1.0;
+	for (const AActor* Struck : Landed)
+	{
+		const FVector* Stood = StoodAt.Find(Struck);
+		const double Apart = Stood ? FVector::Dist2D(From, *Stood) : -1.0;
+		if (Apart > FarthestCm)
+		{
+			FarthestCm = Apart;
+			Farthest = Struck;
+			There = *Stood;
+		}
+	}
+	if (!Self || !Farthest)
+	{
+		return 0;
+	}
+
+	TArray<AActor*> Others = Landed;
+	Others.RemoveAll([Farthest](const AActor* Each)
+	{
+		return Each == Farthest || !IsValid(Each) || UCataclysmSkillEffects::IsDead(Each);
+	});
+	const auto Away = [&There](const AActor& Each) { return FVector::DistSquared2D(Each.GetActorLocation(), There); };
+	Others.Sort([&Away](const AActor& A, const AActor& B) { return Away(A) < Away(B); });
+	int32 Dragged = 0;
+	for (AActor* Each : Others)
+	{
+		Dragged += UCataclysmSkillEffects::ApplyPullFrom(Self, Each, There, Params.ForcedMovementDistanceCm) ? 1 : 0;
+	}
+	return Dragged;
+}
+
 const TCHAR* UCataclysmStrikeSkill::StrikeTurnsCarryYouMetresStat = TEXT("strike_turns_carry_you_metres");
 
 float UCataclysmStrikeSkill::TurnCarriesYouCm() const
@@ -2323,8 +2361,22 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	StruckTogether.Append(Rear);
 	// AND A ROW THAT MOVES THE USER TOWARD WHAT WAS STRUCK LEAVES THE BLOW'S OWN PULL OUT, for this swing's blows (Soul
 	// Lash's skill enchantment, DTH-WHP-H-2, 2026-12-14). See `StrikePullsYouToFarthestStat`.
+	//
+	// SO DOES ONE THAT DRAGS WHAT IT HITS TO THE FARTHEST OF THEM (`PullsToFarthest=1`, the Void Whip's Crack Together,
+	// 2026-12-21): who is farthest is known only when all are struck. Where each stands is noted now, before the blow.
 	const bool bPullsTheUser = PullsYouToTheFarthest();
-	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser);
+	TGuardValue<bool> LeavePullOut(bLeavesItsPullOut, bLeavesItsPullOut || bPullsTheUser || Params.bPullsToFarthest);
+	TMap<AActor*, FVector> StoodAt;
+	if (Params.bPullsToFarthest)
+	{
+		for (AActor* Target : Targets)
+		{
+			if (IsValid(Target))
+			{
+				StoodAt.Add(Target, Target->GetActorLocation());
+			}
+		}
+	}
 	// THE ATTACK IS BEGUN HERE FOR TOUCH OFF'S BURSTS TOO, on the enemies struck each once, so a shotgun's second burst
 	// on an enemy is not counted as a second enemy struck together.
 	const bool bBeganForTheUser = (WearerStruck || !Rear.IsEmpty() || bBursts) && BeginAttackOn(StruckTogether);
@@ -2411,6 +2463,13 @@ int32 UCataclysmStrikeSkill::SwingOnce(float DamagePercent)
 	if (bPullsTheUser)
 	{
 		PullTheUserToTheFarthestOf(Landed);
+	}
+
+	// AND THE OTHERS GO TO THE FARTHEST OF THEM, WHEN THE ROW SAYS SO: "Everything it hits is dragged to the farthest
+	// enemy it hit" (the Void Whip's Crack Together, 2026-12-21).
+	if (Params.bPullsToFarthest)
+	{
+		DragToTheFarthestOf(Landed, StoodAt);
 	}
 
 	// AND IN THE SAME INSTANT THE CASTER'S OWN POISON, BLEED AND NECROSIS AROUND IT DEAL ALL THEY HAD LEFT, AND END, WHEN
@@ -10704,8 +10763,10 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 	EnemiesCarried.Reset();
 	AActor* Self = Avatar();
 	UWorld* World = GetWorld();
-	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode.
-	const float ReachCm = FMath::Max(ReturnCarriesCm(), LeapCarriesCm());
+	// A RETURN'S ROW OR A LEAP'S: each answers nought for the other mode. OR THE SKILL'S OWN RADIUS, for a blink
+	// stating `TakesEnemiesAlong=1` (the Void Whip's Dragged Under, 2026-12-21).
+	const float ReachCm = FMath::Max3(ReturnCarriesCm(), LeapCarriesCm(),
+									  Params.bTakesEnemiesAlong ? ScaledRadiusCm() : 0.0f);
 	if (!Self || !World || ReachCm <= 0.0f)
 	{
 		return;
@@ -10733,9 +10794,24 @@ void UCataclysmMovementSkill::CarryEnemiesTo(const FVector& From, const FVector&
 		const double EnemyHalf = EnemyBody ? EnemyBody->GetCollisionShape().GetExtent().Z : 0.0;
 
 		// ITS FEET AT THE MARK'S FLOOR, as a trade puts each body's feet where the other's were (`FitInEachOthersPlaces`).
-		FVector Spot = To + Away.RotateAngleAxis(Step * Index, FVector::UpVector) * CarriedDropCm;
-		Spot.Z = To.Z - SelfHalf + EnemyHalf;
-		if (!World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation()))
+		//
+		// AND ON THE MARK'S SIDE OF EVERY WALL, since 2026-12-21: a blink often ends against one, and a spot behind it
+		// can be outside the room, where nobody reaches the enemy again. The next spot round the mark is tried, an
+		// eighth of a turn further each time, and an enemy for whom none will do stays where it stood.
+		FCollisionQueryParams Sight(SCENE_QUERY_STAT(CataclysmCarriedInSight), /*bInTraceComplex=*/false, Self);
+		Sight.AddIgnoredActor(Enemy);
+		FVector Spot = To;
+		bool bFound = false;
+		for (int32 Turn = 0; Turn < CarriedSpotsTried && !bFound; ++Turn)
+		{
+			const float Angle = Step * Index + 360.0f / CarriedSpotsTried * Turn;
+			Spot = To + Away.RotateAngleAxis(Angle, FVector::UpVector) * CarriedDropCm;
+			Spot.Z = To.Z - SelfHalf + EnemyHalf;
+			FHitResult Wall;
+			bFound = World->FindTeleportSpot(Enemy, Spot, Enemy->GetActorRotation())
+				&& !World->LineTraceSingleByChannel(Wall, To, Spot, ECC_Visibility, Sight);
+		}
+		if (!bFound)
 		{
 			continue;
 		}
@@ -11567,6 +11643,15 @@ void UCataclysmMovementSkill::ActivateAbility(
 		|| SwappedTarget)
 	{
 		UCataclysmMovement::NoteRelocatedInstantly(Self, SelfWas);
+	}
+
+	// AND THE ENEMIES BESIDE THE POINT IT LEFT COME WITH IT, FOR A BLINK STATING `TakesEnemiesAlong=1` (the Void Whip's
+	// Dragged Under, 2026-12-21): "Enemies beside you are taken with you." ROUND WHERE IT ARRIVED and not where it
+	// aimed, so a move a wall stopped short still brings them to its user; and before the blow, which strikes them
+	// there.
+	if (Params.bTakesEnemiesAlong)
+	{
+		CarryEnemiesTo(Start, ArrivedAt);
 	}
 
 	// AND A TRAP AT THE POINT IT LEFT, WHEN THE ROW SAYS SO: the War weapon skills' shared piece A (issue #2972, slice

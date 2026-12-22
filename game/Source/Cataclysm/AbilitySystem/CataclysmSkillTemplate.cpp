@@ -57,6 +57,7 @@
 // how long a plant has been growing hotter and which skills are refused while it
 // stands. Issue #1141.
 #include "AbilitySystem/CataclysmPlantedWeapon.h"
+#include "AbilitySystem/CataclysmSilence.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillSlots.h"
 #include "AbilitySystem/CataclysmShapeParamRows.h"
@@ -5288,6 +5289,22 @@ void UCataclysmSkillTemplate::ApplyStatedHitMarksTo(AActor* Self, AActor* Target
 		{
 			UCataclysmSkillEffects::ApplyStagger(Self, Target, Params.StaggerSeconds);
 		}
+	}
+
+	// AND THE SILENCE A ROW STATES (`SilenceSeconds`, the Void Wand's Silence and Step Between, 2026-12-21): "cannot
+	// use any ability but its basic attack. Bosses too." Crowd-control resistance shortens it and a second one
+	// refreshes it, as for every silence.
+	if (Params.SilenceSeconds > 0.0f)
+	{
+		UCataclysmSilence::ApplySilence(Self, Target, Params.SilenceSeconds);
+	}
+
+	// AND THE FEAR (`FearSeconds`, the Void Wand's Dread Whisper, the same day): away from where the use is cast, which
+	// is its user's own place unless a gadget's copy has another, as a pull draws there. `ApplyFear` refuses a boss and
+	// an enemy inside the 5 seconds that stun, knockdown and fear share.
+	if (Params.FearSeconds > 0.0f)
+	{
+		UCataclysmFear::ApplyFear(Self, Target, Params.FearSeconds, CastOrigin());
 	}
 
 	// AND THE EXECUTE, JUDGED ON WHAT THE BLOW LEFT (slice WS4a, `KillsBelowPercent`): the War Greatsword's Executioner's

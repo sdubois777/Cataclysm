@@ -22,8 +22,16 @@ The ten of the Fist and the Spear, the same evening, brought two and gave three 
 - `ScalingSource=Pierced` beside `MoreDamagePer`: each contact counts the enemies its shot has landed on (Lance of
   Nothing). No row stated it until then, and nothing in the game counted it.
 
-EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal groups `Cataclysm.VoidSkillCode`
-and `Cataclysm.VoidFistAndSpear`.
+The ten of the Wand and the Whip, the same evening, brought four:
+
+- `SilenceSeconds=<seconds>` on a Strike or a move: what the blow lands on is left its basic attack alone (Silence, Step
+  Between).
+- `FearSeconds=<seconds>` on a curse: what it lands on runs from its user (Dread Whisper).
+- `PullsToFarthest=1` on a Strike: the row's Pull draws toward the farthest enemy the swing hit (Crack Together).
+- `TakesEnemiesAlong=1` on a blink: the enemies beside the point it left come along (Dragged Under).
+
+EACH KEY IS SHOWN BOTH WAYS, accepted and refused. What each does in play is the Unreal groups `Cataclysm.VoidSkillCode`,
+`Cataclysm.VoidFistAndSpear` and `Cataclysm.VoidWandWhipDagger`.
 """
 
 from __future__ import annotations
@@ -72,6 +80,12 @@ LANCE_OF_NOTHING = "Range=14; Radius=1; Pierce=99; Speed=2600; MoreDamagePer=20;
 FIST_AND_SPEAR_CELLS = {"Vanishing Point": VANISHING_POINT, "Rip Away": RIP_AWAY, "Anchor": ANCHOR,
                         "Appetite": APPETITE, "Lance of Nothing": LANCE_OF_NOTHING}
 
+SILENCE = "Radius=12; Angle=360; SilenceSeconds=4"
+STEP_BETWEEN = "Mode=Blink; Range=10; Radius=3; SilenceSeconds=1.5"
+DREAD_WHISPER = "Range=14; Radius=4; MaxTargets=4; FearSeconds=3"
+CRACK_TOGETHER = "Radius=5; Angle=45; Ailment=VoidSplinter; ForcedMovement=Pull; PullsToFarthest=1"
+DRAGGED_UNDER = "Mode=Blink; Range=12; Radius=3; TakesEnemiesAlong=1"
+
 #: The keys these changes added, and the shapes allowed to state each. None for a rider, which every shape may state.
 NEW_KEYS = {
     "PullsToLandingPoint": {"Projectile"},
@@ -81,14 +95,21 @@ NEW_KEYS = {
     "GroundPullSpeed": None,
     "PullsToStart": {"Movement"},
     "LifeLeech": {"Strike"},
+    "SilenceSeconds": {"Strike", "Movement"},
+    "FearSeconds": {"Debuff"},
+    "PullsToFarthest": {"Strike"},
+    "TakesEnemiesAlong": {"Movement"},
 }
 
 PULLED = "Range=14; Radius=10; Speed=0; ForcedMovement=Pull"
 GROUND = "Radius=5; GroundRadius=5; GroundDuration=6; GroundPercent=16.7"
 BLINK = "Mode=Blink; Range=10; Radius=5"
+CURSE = "Range=14; Radius=4; MaxTargets=4"
 SHOT = "Range=14; Radius=1; Speed=2600"
 
 NEIGHBOURS_NEED = "PullsNeighboursWithin needs a ForcedMovement naming Pull, and EveryBlow=1 or a Speed above nought"
+FARTHEST_NEEDS = "PullsToFarthest needs a ForcedMovement naming Pull and more than one target"
+ALONG_NEEDS = "TakesEnemiesAlong needs Mode=Blink and a Radius above nought"
 
 
 def parse(text: str, shape: str) -> dict[str, str]:
@@ -118,6 +139,11 @@ def refused(text: str, shape: str) -> str:
     (ANCHOR, "Projectile", "PullsNeighboursWithin", "4"),
     (APPETITE, "SelfBuff", "KillsBelowPercent", "10"),
     (LANCE_OF_NOTHING, "Projectile", "ScalingSource", "Pierced"),
+    (SILENCE, "Strike", "SilenceSeconds", "4"),
+    (STEP_BETWEEN, "Movement", "SilenceSeconds", "1.5"),
+    (DREAD_WHISPER, "Debuff", "FearSeconds", "3"),
+    (CRACK_TOGETHER, "Strike", "PullsToFarthest", "1"),
+    (DRAGGED_UNDER, "Movement", "TakesEnemiesAlong", "1"),
 ])
 def test_the_cells_the_rows_state_are_accepted(text, shape, key, value):
     assert parse(text, shape)[key] == value
@@ -180,6 +206,17 @@ def test_the_five_cells_of_the_fist_and_the_spear_here_are_the_rows_own():
     (f"{SHOT}; Pierce=99; ScalingSource=Pierced", "Projectile", "ScalingSource=Pierced needs a MoreDamagePer"),
     ("Range=14; Radius=1; Speed=0; Pierce=99; MoreDamagePer=20; ScalingSource=Pierced", "Projectile",
      "ScalingSource=Pierced needs a MoreDamagePer"),
+    # The Wand's and the Whip's.
+    ("Radius=12; SilenceSeconds=0", "Strike", "SilenceSeconds=0 must be above nought"),
+    (f"{BLINK}; SilenceSeconds=-1", "Movement", "SilenceSeconds=-1 must be above nought"),
+    (f"{CURSE}; FearSeconds=0", "Debuff", "FearSeconds=0 must be above nought"),
+    ("Radius=5; ForcedMovement=Pull; PullsToFarthest=2", "Strike", "PullsToFarthest=2 must be 1"),
+    ("Radius=5; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    ("Radius=5; ForcedMovement=Knockdown; ForcedMovementDuration=2; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    ("Radius=5; MaxTargets=1; ForcedMovement=Pull; PullsToFarthest=1", "Strike", FARTHEST_NEEDS),
+    (f"{BLINK}; TakesEnemiesAlong=0", "Movement", "TakesEnemiesAlong=0 must be 1"),
+    ("Mode=Leap; Range=10; Radius=5; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
+    ("Mode=Blink; Range=10; TakesEnemiesAlong=1", "Movement", ALONG_NEEDS),
 ])
 def test_a_bad_value_or_a_missing_partner_is_refused_with_the_reason(text, shape, says):
     assert says in refused(text, shape)
@@ -192,7 +229,9 @@ def test_the_controls_of_the_refusals_are_accepted_without_the_new_keys():
                         ("Duration=8; EveryBlow=1; ForcedMovement=Pull", "SelfBuff"),
                         (f"{BLINK}; ForcedMovement=Pull", "Movement"), ("Radius=2.5", "Strike"),
                         ("Duration=8", "SelfBuff"), (f"{SHOT}; Pierce=99", "Projectile"),
-                        ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile")):
+                        ("Radius=4; Duration=3; Interval=0.5", "Strike"), (GROUND, "Projectile"),
+                        (CURSE, "Debuff"), ("Radius=5; MaxTargets=1; ForcedMovement=Pull", "Strike"),
+                        ("Mode=Leap; Range=10; Radius=5", "Movement"), ("Mode=Blink; Range=10", "Movement")):
         assert not NEW_KEYS.keys() & parse(text, shape).keys()
 
 
@@ -230,9 +269,18 @@ def test_the_cpp_reader_reads_each_key_in_the_second_half_and_refuses_what_the_g
                     NEIGHBOURS_NEED, "PullsToStart=%s must be 1", "LifeLeech=%s must be above nought and at most 100",
                     "PullsToStart needs Mode=Blink and a ForcedMovement naming Pull, or nothing is pulled to where the move",
                     "ScalingSource=Pierced needs a MoreDamagePer, a Speed and a Pierce above nought",
+                    "SilenceSeconds=%s must be above nought", "FearSeconds=%s must be above nought",
+                    "PullsToFarthest=%s must be 1", "TakesEnemiesAlong=%s must be 1", FARTHEST_NEEDS, ALONG_NEEDS,
                     "StrikesAgainAfter repeats one blow",
                     "GroundPullSpeed needs a GroundRadius, a GroundDuration and a GroundPercent above nought"):
         assert refusal in source, f"{PARSER.name} no longer refuses with '{refusal}'"
+
+
+def test_a_curse_that_frightens_is_priced_by_how_long_its_fear_lasts():
+    """Dread Whisper states no `EffectDuration`, so its cooldown and its mana are those of its 3 seconds of fear, over an
+    area: 3 seconds and 3 x 3 x 1.5 = 13.5 mana, which rounds up."""
+    price = sc.price("Dread Whisper", "Special", "Debuff", 150.0, DREAD_WHISPER, {"Special": 150.0})
+    assert (price.rule, price.mana, price.cooldown) == ("debuff", 14, 3.0)
 
 
 def test_a_strike_that_lands_again_is_priced_as_two_blows():

@@ -149,6 +149,7 @@ NO_DAMAGE_VALUE: dict[str, str] = {
     "PullsToStart": "read with ForcedMovement", "PullsNeighboursWithin": "read with ForcedMovement",
     "GroundPullSpeed": "moves enemies; the ground's damage is read with GroundPercent (judgement)",
     "LifeLeech": "health for its user, not damage (judgement)",
+    "PullsToFarthest": "read with ForcedMovement",
     "Range": "reach, not damage", "Speed": "travel, not damage",
     "Returns": "the return is how the weapon comes back; it is not counted as a hit (judgement)",
     "PlacesTrap": "how it is delivered", "ArmingSeconds": "how it is delivered", "TriggerRadius": "how it is delivered",

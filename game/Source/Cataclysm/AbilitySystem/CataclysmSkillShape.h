@@ -2034,6 +2034,43 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	float LifeLeechPercent = 0.0f;
 
 	/**
+	 * THE VOID WAND'S AND THE VOID WHIP'S (2026-12-21), four keys. `SilenceSeconds=<seconds>` on a Strike or a Movement
+	 * skill: each enemy its blow lands on is silenced for this long, its basic attack left to it, a boss too
+	 * (`UCataclysmSilence::ApplySilence`, laid by `UCataclysmSkillTemplate::ApplyStatedHitMarksTo`). The Void Wand's
+	 * Silence and Step Between. Nought for every row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float SilenceSeconds = 0.0f;
+
+	/**
+	 * `FearSeconds=<seconds>` on a Debuff: each enemy its blow lands on runs from the skill's user for this long
+	 * (`UCataclysmFear::ApplyFear`, laid by the same function). Refused as every other fear is: by a boss, and by an
+	 * enemy stunned, knocked down or frightened in the last 5 seconds. The Void Wand's Dread Whisper. Nought for every
+	 * row that states none; the parser refuses nought or less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float FearSeconds = 0.0f;
+
+	/**
+	 * `PullsToFarthest=1` on a Strike, beside a `ForcedMovement` naming Pull: every enemy the swing landed on is drawn
+	 * to where the farthest of them stood as the swing struck, and that one stays
+	 * (`UCataclysmStrikeSkill::DragToTheFarthestOf`), in place of the blow's own Pull toward its user. The Void Whip's
+	 * Crack Together. The parser refuses any figure but 1, and the key with no Pull or with one target alone.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bPullsToFarthest = false;
+
+	/**
+	 * `TakesEnemiesAlong=1` on a Movement skill of `Mode=Blink`: every enemy within the row's `Radius` of the point the
+	 * blink left goes with its user and is put down round where the user arrived
+	 * (`UCataclysmMovementSkill::CarryEnemiesTo`), before the blow, which strikes them there. Never a boss, nor an
+	 * enemy immune to being moved: the blow strikes those where they stand. The Void Whip's Dragged Under. The parser
+	 * refuses any figure but 1, and the key with another mode or with no Radius.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bTakesEnemiesAlong = false;
+
+	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or
 	 * in a ring round a self buff's caster (slice WS4c).
 	 */
