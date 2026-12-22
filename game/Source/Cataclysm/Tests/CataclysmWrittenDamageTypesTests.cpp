@@ -276,7 +276,7 @@ bool FCataclysmWrittenDamageTypesForgeTest::RunTest(const FString&)
 	};
 
 	// THE ONE THAT DROPPED WITH ALL THREE.
-	const FCataclysmItem AllThree = Shield({War, Celestial, Chaos});
+	const FCataclysmItem AllThree = Shield({War, Celestial, CataclysmWrittenDamageTypesTest::Chaos});
 	TestEqual(TEXT("the Shield with three: its most is the three it has"),
 			  UCataclysmForge::MaxDamageTypesOf(AllThree, WarAlone, Bases), 3);
 	TestEqual(TEXT("nothing more is open to it"), UCataclysmForge::DamageTypesOpenTo(AllThree, WarAlone, Bases).Num(), 0);
@@ -296,7 +296,8 @@ bool FCataclysmWrittenDamageTypesForgeTest::RunTest(const FString&)
 			 Work(CelestialAlone, ECataclysmForgeDamageTypeCraft::InfuseRandom, NAME_None).bPossible
 				 && Work(CelestialAlone, ECataclysmForgeDamageTypeCraft::InfuseRandom, NAME_None).ToType == War);
 	TestFalse(TEXT("Chaos, which has no skill for it, cannot be chosen"),
-			  Work(CelestialAlone, ECataclysmForgeDamageTypeCraft::InfuseSpecific, Chaos).bPossible);
+			  Work(CelestialAlone, ECataclysmForgeDamageTypeCraft::InfuseSpecific,
+				   CataclysmWrittenDamageTypesTest::Chaos).bPossible);
 	const FCataclysmItemBaseRow* ShieldRow = Bases->FindRow<FCataclysmItemBaseRow>(ShieldBase, TEXT("WT3"), false);
 	if (!TestNotNull(TEXT("set-up: a Shield base"), ShieldRow))
 	{

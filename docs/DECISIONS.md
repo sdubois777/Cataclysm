@@ -1403,7 +1403,7 @@ radius against both limits.
 5. **The well is stopped by what stops any pull except the halving.** An enemy immune to displacement is not moved, crowd
    control resistance slows the pull by its share, and a drawback that forbids crowd control on healthy enemies forbids it.
    An enemy inside two wells is drawn by the one whose centre is nearer. It staggers nobody.
-6. **Bosses are pulled by all four pulls and knocked down by none**, by the rules already written for both.
+6. **Bosses are pulled by all four pulls and knocked down by none**, by the rules already written for both. The Void Nexus is the one exception: nothing pushes or pulls it (the entry on its room, the same day).
 7. **A gadget's copy of No Way Out or Fallen Moon drags to where the copy lands**, not to the gadget. A gadget's copy of a
    skill that pulls to its user still drags to the gadget, the ruling of 2026-10-14.
 8. **Both pricing tools count Fault as two blows.** They give a pull the value they give any skill that moves its target,

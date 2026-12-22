@@ -2563,7 +2563,8 @@ private:
 	 * within the row's radius of the marked point to it, by the row's `ForcedMovementDistance` or the whole way when it
 	 * states none, and answer how many moved. IT STRIKES NOBODY: no damage, no hit event and no rider, so it is not
 	 * counted by a row about hits. Every pull rule applies (`UCataclysmSkillEffects::ApplyPullFrom`): the halving inside
-	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is.
+	 * 5 seconds, crowd control resistance, displacement immunity. Bosses are pulled as any enemy is, all but the Void Nexus,
+	 * which nothing moves.
 	 */
 	int32 PullToTheMarkedPoint();
 
