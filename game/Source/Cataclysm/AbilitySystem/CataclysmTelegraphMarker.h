@@ -204,6 +204,8 @@ public:
 	 *   drawn inside it
 	 * @param RadiusCm  the ability's own radius
 	 * @param Seconds   the ability's wind-up
+	 * @param bWarnsOfAnAttack  false for a circle that shows something else, the Psyker's window of extra damage for
+	 *   example: it is drawn the same and announces no warning, so it makes no warning sound
 	 * @return the marker, or null if it was refused. It is refused for a radius
 	 *   below SmallestUsefulRadiusCm, for a wind-up that is not positive, and
 	 *   for no caster or no world -- all of which mean there is nothing useful
@@ -211,7 +213,8 @@ public:
 	 */
 	static ACataclysmTelegraphMarker* ShowCircle(AActor* Caster,
 												 const FVector& Centre,
-												 float RadiusCm, float Seconds);
+												 float RadiusCm, float Seconds,
+												 bool bWarnsOfAnAttack = true);
 
 	/**
 	 * Draw the lane from Start to End and take it away after Seconds.
@@ -224,11 +227,13 @@ public:
 	 *
 	 * @param HalfWidthCm  the projectile's own radius, so the lane is exactly as
 	 *   wide as the thing that will travel down it
+	 * @param bWarnsOfAnAttack  as `ShowCircle`'s
 	 */
 	static ACataclysmTelegraphMarker* ShowLine(AActor* Caster,
 											   const FVector& Start,
 											   const FVector& End,
-											   float HalfWidthCm, float Seconds);
+											   float HalfWidthCm, float Seconds,
+											   bool bWarnsOfAnAttack = true);
 
 	/**
 	 * Draw a cone: the ground a sweep of `AngleDegrees` and `RadiusCm` covers, from `Apex` toward `Facing`, and take it

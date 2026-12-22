@@ -2440,7 +2440,15 @@ ECataclysmBrainAction ACataclysmEnemyController::UseAbilitiesOn(
 		UCataclysmEnemyModifiers::RevealForShadowStep(Driven);
 		// AND HEARD BY THE MINION THREAT TABLE, an attack begun at the player or at one of its minions (2026-12-09).
 		UCataclysmMinionThreat::NoteAttackBegun(Driven, Target);
+		// ONE WARNING FOR ONE ATTACK. A creature that marks its own attack does it here, and the marker announces itself;
+		// the cast is announced only for an attack that marked nothing. 2026-12-21.
+		const UCataclysmCombatEvents* Events = UCataclysmCombatEvents::In(Driven->GetWorld());
+		const uint32 MarkedBefore = Events ? Events->GroundWarningsSent() : 0;
 		Driven->BeginEnemyAbilityWindUp(Chosen, Target);
+		if (Events && Abilities[Chosen].bDrawsNoMarker && Events->GroundWarningsSent() == MarkedBefore)
+		{
+			UCataclysmCombatEvents::NoteWarning(Driven, /*bOnTheGround=*/false);
+		}
 		// SAID AS IT BEGINS, 2026-12-05: the owner's Psyker fight could not say which attacks it began, or at whom.
 		UE_LOG(LogCataclysm, Log, TEXT("%s"),
 			   *FCataclysmHitLog::AbilityStartLine(Driven, Abilities[Chosen].Name, Target,

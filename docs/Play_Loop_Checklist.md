@@ -840,6 +840,9 @@ The project owner, 2026-11-24: "Offline and online, pause is a must". Anywhere i
 - **Press Esc with no screen open.** The game dims, and a panel says "Paused", with a Resume button and "Esc resumes
   as well". Everything stops: creatures, their attacks, projectiles, a burn's ticks, the cooldown sweeps on the skill
   bar. The log says `The game is paused. Esc, or the pause screen's Resume, lets it run again.`
+- **Press Quieter and Louder on the three volume rows,** Master, Combat and Voices. Each line moves by 10% and stops at
+  0% and 100%. In the console, `Cataclysm.PlaySound Combat_Hit` is quieter with Master or Combat turned down, and
+  `Cataclysm.PlaySound Voice_Brute_Attack` with Master or Voices. Both play while the game is paused.
 - **Press Esc again,** or click Resume. Everything goes on from where it stopped, and the log says
   `The game runs again.`
 - **Open a screen (I, C, P, K, L or M) and press Esc.** The screen closes and the game does **not** pause. A second Esc
