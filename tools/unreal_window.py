@@ -20,6 +20,10 @@ and leaves out the parts that are done. `--groups A+B` runs those groups in plac
 first when the window begins at the proofs or at the whole run. `--older` adds the tests that `--check` found the branches
 change and no registration names, so that a fault in them shows before the guard proofs and not in the whole run.
 
+`--whole-first` runs the whole suite where the groups would run. It is for MANY JOINED BRANCHES: their groups run in one
+editor and the whole suite in four, so it costs little more time, and it shows every fault at once. It is not repeated at the
+end when it passed and nothing was committed since.
+
 ## The registration: a Python file of plain values, `<tag>_window.py`
 
     COMMIT = "<the full id of the branch's last commit>"
@@ -557,6 +561,8 @@ class Plan:
     only: tuple[str, ...] = ()
     #: Older tests to run with the groups.
     older: tuple[str, ...] = ()
+    #: The whole suite runs in the place of the groups' first run.
+    whole_first: bool = False
 
     @property
     def registered(self) -> list[str]:
@@ -945,7 +951,7 @@ class Window:
         quoted = [line for line in text.splitlines() if QUOTED.match(line)]
         for line in quoted:
             # NOT EVERY LINE OF A RUN OF THE GROUPS: a line for each group, and one with thousands of tests outside them.
-            if run == "whole" or not line.startswith(("Group ", "Declared: ")):
+            if not filters or not line.startswith(("Group ", "Declared: ")):
                 self.say(line[:700])
         patterns = [re.compile(one) for registration in self.plan.registrations for one in registration.prints if run != "whole"]
         printed = sorted({found[0] for line in log_text.splitlines() for one in patterns if (found := one.search(line))}
@@ -980,7 +986,7 @@ class Window:
         if code and not failed:
             wrong.append(f"the command ended with exit code {code}")
         self.say_why(failed, errors)
-        self.end(began, "tests", run=run, performed=int(performed[1]) if performed else None,
+        self.end(began, "tests", run=run, whole=not filters, performed=int(performed[1]) if performed else None,
                  failed=sorted(failed), predicted=sorted(must), quoted=[line[:2000] for line in quoted], printed=printed,
                  not_as_registered=wrong)
         if wrong:
@@ -1002,6 +1008,8 @@ class Window:
         declared = unreal_build.declared_tests()
         must = self.plan.failures(declared) if predicted else {}
         may = self.plan.failures(declared, allowed=True) if predicted else {}
+        if self.plan.whole_first and run == "first":
+            return self.tests(run, "THE WHOLE SUITE IN PLACE OF THE GROUPS", (), declared, must, may)
         whose = "GIVEN" if self.plan.given else f"OF {several(len(self.plan.registrations), 'registration').upper()}"
         return self.tests(run, f"THE GROUPS {whose}, {run} run", self.plan.filters, self.plan.in_the_groups(declared), must, may)
 
@@ -1072,7 +1080,10 @@ class Window:
                 self.groups("second", predicted=False)
         self.proofs()
         self.at = "whole"
-        self.tests("whole", "THE WHOLE RUN", (), unreal_build.declared_tests(), {}, {})
+        if any(one.get("whole") and not one["failed"] and one["tested"] == self.results["tested"] for one in self.results["steps"]):
+            self.say("The whole suite passed at this commit before the proofs, and does not run again")
+        else:
+            self.tests("whole", "THE WHOLE RUN", (), unreal_build.declared_tests(), {}, {})
         for command in plan.afterwards:
             self.afterwards(command)
 
@@ -1093,20 +1104,24 @@ class Window:
         self.end(began, "afterwards", command=pathlib.PurePath(command[0]).name, ended=ended, changed=changed)
 
     def how_to_go_on(self) -> str:
-        """The options of a start after this stop. From the proofs on, a test that failed is given, so that it runs first."""
-        late = STAGES.index(self.at) >= STAGES.index("proofs")
-        groups = sorted({test.rsplit(".", 1)[0] + "." for test in self.failed}) if late else []
-        return f"--from {self.at}" + (f" --groups {'+'.join(groups)}" if 0 < len(groups) <= 10 else "")
+        """The options of a start after this stop. A test that failed in a whole run, or in a proof, is given, so that it runs
+        first; the registered groups do not run again for it."""
+        early = STAGES.index(self.at) < STAGES.index("proofs")
+        groups = [] if early and not self.plan.whole_first else sorted({test.rsplit(".", 1)[0] + "." for test in self.failed})
+        if 0 < len(groups) <= 10:
+            return f"--from {self.at} --groups {'+'.join(groups)}"
+        return f"--from {self.at}" + (" --whole-first" if early and self.plan.whole_first else "")
 
 
 def evidence(results: Mapping) -> str:
     """The lines a pull request's text quotes, from what the window kept."""
     lines = [f"**Unreal, at `{results['tested']}`**" + ("" if results["outcome"] == "passed" else
                                                        f" (THE WINDOW DID NOT PASS: {results['outcome']})")]
-    names = {"first": "The changed parts' own test groups, first run", "second": "The same groups, second run",
-             "whole": "The whole run"}
+    first = any(one.get("whole") and one["run"] == "first" for one in results["steps"])
+    names = {"first": "The whole run, before the guard proofs" if first else "The changed parts' own test groups, first run",
+             "second": "The changed parts' own test groups" if first else "The same groups, second run", "whole": "The whole run"}
     if given := results["given"]:
-        names |= dict.fromkeys(("first", "second"), ", ".join(f"`{one}`" for one in given[:5])
+        names |= dict.fromkeys(("second",) if first else ("first", "second"), ", ".join(f"`{one}`" for one in given[:5])
                                + (f" and {several(len(given) - 5, 'more filter')}" if len(given) > 5 else ""))
     for one in results["steps"]:
         if one["kind"] == "build":
@@ -1122,7 +1137,7 @@ def evidence(results: Mapping) -> str:
                 line += f". NOT AS REGISTERED: {'; '.join(one['not_as_registered'])}"
             elif one["failed"]:
                 line += ", as predicted"
-            if one["run"] == "whole":
+            if one["whole"]:
                 line += "".join(f". {said[0]}" for said in map(re.compile(r"\d+ skipped part of what they check").search,
                                                                one["quoted"]) if said)
                 line += "".join(f". {said.rstrip('.')}" for said in one["quoted"] if said.startswith("Test saves:"))
@@ -1161,8 +1176,9 @@ def what_it_will_do(plan: Plan, declared: Sequence[str]) -> Iterator[str]:
     for _, step in plan.first_steps:
         yield f"Editor step: {step.commit.splitlines()[0]}: {', '.join(sorted(step.changes))}"
     if plan.filters:
-        line = (f"Groups, in one editor: {several(len(plan.in_the_groups(declared)), 'test')}, "
-                f"{several(len(plan.filters), 'filter')}")
+        groups = f"{several(len(plan.in_the_groups(declared)), 'test')}, {several(len(plan.filters), 'filter')}"
+        line = f"Whole run, in place of the groups ({groups}): {several(len(declared), 'test')}" if plan.whole_first else (
+            f"Groups, in one editor: {groups}")
         if first_run:
             must, may = plan.failures(declared), plan.failures(declared, allowed=True)
             line += f". Must fail in the first run: {', '.join(map(last_part, sorted(must))) or 'none'}"
@@ -1177,7 +1193,8 @@ def what_it_will_do(plan: Plan, declared: Sequence[str]) -> Iterator[str]:
                f"{len(one.fails(declared))} of {several(len(tests), 'test')} must fail")
         for registration, proof in one.parts:
             yield f"    {registration.tag}: {proof.name}: {', '.join(sorted(proof.fails))}"
-    yield f"Whole run: {several(len(declared), 'test')}"
+    yield f"Whole run: {several(len(declared), 'test')}" + (
+        ", only if something is committed after the first one" if plan.whole_first else "")
     for command in plan.afterwards:
         yield f"Afterwards: {' '.join(command)}"
 
@@ -1196,8 +1213,12 @@ def parse_arguments(argv: Sequence[str]) -> argparse.Namespace:
     parser.add_argument("--groups", default="", help="run only these filters, joined with +, as the groups")
     parser.add_argument("--older", action="store_true",
                         help="run the older tests that --check names with the groups")
+    parser.add_argument("--whole-first", action="store_true",
+                        help="run the whole suite in place of the groups, for many joined branches")
     parser.add_argument("--base", default="origin/development", help="what the branches were made from")
     asked = parser.parse_args(argv)
+    if asked.whole_first and (asked.groups or STAGES.index(asked.begin) > STAGES.index("first-run")):
+        parser.error("--whole-first is for a start that runs the registered groups for the first time")
     if not asked.check and not (asked.name and asked.commit):
         parser.error("a window needs --name and --commit")
     return asked
@@ -1215,7 +1236,8 @@ def main(argv: Sequence[str] | None = None, programs: Programs | None = None) ->
     if len({one.tag for one in registrations}) != len(registrations):
         print("NOT STARTED: two registrations have the same name")
         return 1
-    plan = Plan(registrations, asked.base, asked.begin, tuple(unreal_build.split_prefixes(asked.groups)))
+    plan = Plan(registrations, asked.base, asked.begin, tuple(unreal_build.split_prefixes(asked.groups)),
+                whole_first=asked.whole_first)
     commit = asked.commit or head()
 
     declared = unreal_build.declared_tests()

@@ -496,6 +496,44 @@ def test_a_fault_shown_in_the_first_run_is_corrected_and_the_groups_run_again(tr
     assert "first run:** 3 tests, 1 passed, 2 failed (`ItReachesTwoAndAHalfMetres`, `ItStrikesThreeTimes`), as predicted" in evidence
 
 
+def test_the_whole_suite_may_run_where_the_groups_would_and_then_not_again(tree: Tree, capsys: pytest.CaptureFixture[str]) -> None:
+    """For many joined branches: one run in several editors says of every test what the groups say of their own."""
+    tree.beta["PRINTS"] = [r"MEASURED: \d+ frames"]
+    assert tree.ask("--check", "--whole-first") == 0
+    printed = capsys.readouterr().out
+    assert "Whole run, in place of the groups (3 tests, 2 filters): 6 tests. Must fail in the first run: none" in printed
+    assert "Whole run: 6 tests, only if something is committed after the first one" in printed
+
+    assert tree.window("--whole-first") == 0, capsys.readouterr().out
+    assert tree.desktop.did == ["unreal_build build", "rebuild", "first tests --no-build",
+                                "proof Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.", "proof Cataclysm.AlphaReach."]
+    assert "The whole suite passed at this commit before the proofs, and does not run again" in capsys.readouterr().out
+    assert ("- **The whole run, before the guard proofs:** 6 tests, 6 passed, 0 failed. Test saves: 5 written and deleted, 0 left "
+            "behind. Every test the source declares ran.\n  - `MEASURED: 226 frames`\n") in (
+                tree.kept / "evidence.md").read_text(encoding="utf-8")
+
+
+def test_a_whole_suite_that_ran_first_runs_again_when_something_was_committed_after_it(tree: Tree) -> None:
+    and_(predicted, fails("first", REACH, error="Expected 'the drawn pairs' to be as recorded."))(tree)
+    assert tree.window("--whole-first") == 0
+    assert tree.ran == ["unreal_build", "rebuild", "first", "record", "unreal_build", "second", "proof", "proof", "whole"]
+    assert tree.desktop.did[5].endswith("--prefix Cataclysm.AlphaReach.+Cataclysm.BetaSpeed.")
+    evidence = (tree.kept / "evidence.md").read_text(encoding="utf-8")
+    assert "- **The changed parts' own test groups:** 3 tests, 3 passed, 0 failed.\n" in evidence
+    assert "- **The whole run:** 6 tests, 6 passed, 0 failed." in evidence
+
+
+def test_a_fault_the_whole_suite_shows_first_is_run_alone_after_its_correction(tree: Tree,
+                                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    fails("first", GAMMA)(tree)
+    assert tree.window("--whole-first") == 1
+    printed = capsys.readouterr().out
+    assert f"{GAMMA} failed (in no registration):" in printed
+    assert "To go on after a correction: --from first-run --groups Cataclysm.Gamma.\n" in printed
+    with pytest.raises(SystemExit):
+        tree.window("--whole-first", "--from", "first-run", "--groups", "Cataclysm.Gamma.")
+
+
 def fails(run: str, *tests: str, error: str = "Expected 'x' to be true."):
     def change(tree: Tree) -> None:
         tree.desktop.failing = {run: dict.fromkeys(tests, [error])}
