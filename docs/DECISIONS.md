@@ -2,6 +2,38 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-22 — The Avatar of Madness' tree, the second of four steps: what follows a mad enemy's blow and whom a mad enemy attacks, and 65 of its 82 lines work
+
+**SAID FIRST.** Nobody has played it. Every number is a first guess of the page the owner approved on 2026-12-22. Seventeen
+lines still do nothing: nine keystones and eight choices.
+
+**WHAT WORKS NOW**, by the page's numbers: Every Hand (4), Sweet Relief (5), Mob Rule (6), Not You (13), Catching (18), Point the
+Finger (20), Flailing (21) and Turned Inward (24). Each is one row, asked by `UCataclysmMadness`.
+
+**WHOM AN ENEMY ATTACKS**, the first of these that applies:
+1. Turned Inward: a mad enemy stands and strikes itself. One whose ordinary attack is a shot takes what that shot deals.
+2. Whoever taunts it. **Not You stands above a taunt by the character itself**: "mad enemies do not attack you" has no exception.
+3. Point the Finger for a mad enemy, Mob Rule for one that is not mad.
+4. The nearest, as before. With Not You a mad enemy passes over the character, and stands still when nobody else is near.
+
+**DECIDED ON THE WAY:**
+- **An attack already begun still lands** where it was aimed, as every attack of an enemy does whose target changes.
+- **Mob Rule: the first mad enemy keeps the group it drew** until its madness is over. Two mad enemies side by side would
+  otherwise pull the same group from one to the other with each blow.
+- **Flailing: one attack counts as one blow**, though it hits several at the same moment, so those near the mad enemy are struck
+  once for it. They take 60% of what the blow was worth before the armour of the one it was meant for. A blow of a mad enemy on
+  the character or on a minion strikes those near it too, because the sentence says "each blow".
+- **What Flailing strikes is itself a blow between enemies:** it pays Fervour, counts for Sweet Relief and draws for Mob Rule.
+- **Sweet Relief takes its half past armour and resistance**, because the sentence names an amount and not a hit. It is no blow
+  between enemies, so it pays no Fervour. It counts for the skill that caused the madness, and with Whose Kill as the character's
+  kill.
+- **Damage that says "this is not a hit" is no blow between enemies.** The first step's text left that open.
+- **An enemy Catching maddens is maddened by the character**, so it pays as any other, and by the skill that maddened the first.
+
+**HOW THE ROWS REACHED THE WORKBOOK:** `tools/reapply_avatar_tree_workbook.py`, eight rows more.
+
+---
+
 ## 2026-12-22 — The Avatar of Madness' passive tree as the owner approved it, the first of four steps: enemies that strike each other are counted and paid for, a Boss gains stacks of madness, and 57 of the tree's 82 lines work
 
 **SAID FIRST.** Nobody has played it. Every number of the tree is a first guess of the page the owner approved on 2026-12-22.

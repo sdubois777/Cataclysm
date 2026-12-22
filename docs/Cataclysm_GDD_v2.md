@@ -3076,6 +3076,14 @@ one is your kill only with Whose Kill, and it is then a kill without a skill: no
 
   
 
+**Four things decide whom an enemy attacks when madness is about, in this order.** With the Avatar of Madness' Turned Inward a
+mad enemy strikes itself and nobody else. Else it attacks whoever taunts it. Else a mad enemy attacks whom Point the Finger names,
+and an enemy that is not mad attacks the mad one Mob Rule draws it to. Else it attacks the nearest. With Not You a mad enemy never
+chooses the character, not even one that taunts it, and it stands still when nobody else is near. An attack already begun still
+lands where it was aimed.
+
+  
+
 **A madness lasts 3 seconds, or the seconds a skill states, and nothing makes it longer:** not a chance above 100%, and no
 "increased duration". Only a choice of the Avatar of Madness' tree that says so does. The project owner, 2026-12-22. **The
 Reaper cannot be maddened**: it attacks the player and nobody else, so a madness would change nothing about it.

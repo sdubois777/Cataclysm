@@ -942,7 +942,8 @@ MULTIPLIES = re.compile(r"multiplicative|\b(?:is|are) doubled\b|\d+\s*%\s+(?:mor
 #: ask nothing of the belly, one on Reaper's Edge for the Fervour of an enemy eaten, and one for hunger, the fifth kind of
 #: Fervour decay, on each of the four nodes of other classes that speak of decay in general.
 #: 1452 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22, `tools/reapply_avatar_tree_workbook.py`): 83 rows on 57 nodes.
-AUTHORED_ROWS = 1452
+#: 1460 SINCE THAT TREE'S STEP 2 (2026-12-22): one row for each of four keystones and four choices.
+AUTHORED_ROWS = 1460
 
 #: How many of the 441 nodes have an authored effect.
 #:
@@ -1490,7 +1491,8 @@ AUTHORED_ROWS = 1452
 #: AND 735 WITH THE STAGE'S LAST FOUR KEYSTONES: all 74 nodes of the tree.
 #: AND 780 SINCE THE MAW'S TREE, STEP 1 (2026-12-22): 45 of its 74 nodes; `test_maw_tree_workbook_script.py` lists the rest.
 #: AND 837 SINCE THE AVATAR OF MADNESS' STEP 1 (2026-12-22): 57 of its 74 nodes.
-AUTHORED_NODES = 837
+#: AND 844 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): four keystones and three capstones.
+AUTHORED_NODES = 844
 
 #: How many of the capstone options that are NAMED actually grant something.
 #:
@@ -1660,7 +1662,8 @@ AUTHORED_NODES = 837
 #: AND TO 115 WITH HOW AN AREA SKILL STRIKES, ITS STAGE 3 (2026-12-22): Lasting Pull, Binary, Fixed Star, Black Star and
 #: Satellite.
 #: AND TO 120 WITH THE LAST FIVE: Pressed Too Close, Freefall, Quick in the Press, Slow Crush and One Body.
-AUTHORED_OPTIONS = 120
+#: 124 SINCE THE AVATAR OF MADNESS' STEP 2 (2026-12-22): Catching, Point the Finger, Flailing and Turned Inward.
+AUTHORED_OPTIONS = 124
 
 #: How many capstone options are named at all, across every tree.
 #:
