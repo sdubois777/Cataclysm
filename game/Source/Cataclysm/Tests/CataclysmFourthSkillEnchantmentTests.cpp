@@ -54,7 +54,7 @@ namespace CataclysmFourthSkillEnchantmentTest
 	constexpr float Health = 100000.0f;
 	constexpr float LaneApart = 80.0f * M;
 
-	/** Sundering Arc, the War Greataxe's heavy, verbatim, and its 307%. */
+	/** Sundering Arc, the War Greataxe's heavy, verbatim, and its 309%. */
 	constexpr const TCHAR* SunderingArcCell = TEXT("Radius=4; Angle=120; Ailment=Bleed; MoreAgainstHeavilyArmoured=20");
 	constexpr const TCHAR* SunderingArcTags =
 		TEXT("Item.Weapon.Greataxe, Element.War, Type.AOE.PointBlank, Type.Strike, Type.Melee, Keyword.DoT.Bleed, "
@@ -557,7 +557,7 @@ bool FCataclysmSunderingArcOntoOneTest::RunTest(const FString&)
 			Wear(User, {{UCataclysmStrikeSkill::StrikeOntoOneArmouredPercentPerOtherStat, 25.0f, SunderingArcRowTags}});
 		}
 		UCataclysmStrikeSkill* Arc = Grant<UCataclysmStrikeSkill>(User, ECataclysmAbilitySlot::Heavy, SunderingArcCell,
-																  SunderingArcTags, TEXT("Sundering Arc"), 307.0f);
+																  SunderingArcTags, TEXT("Sundering Arc"), 309.0f);
 		if (!TestTrue(TEXT("set-up: Sundering Arc is used"), UseAfresh(User, Arc, ECataclysmAbilitySlot::Heavy)))
 		{
 			return false;

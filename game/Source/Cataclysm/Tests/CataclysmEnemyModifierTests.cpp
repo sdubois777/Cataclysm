@@ -453,6 +453,16 @@ CATACLYSM_MODIFIER_TEST(FCataclysmModifierEffectsExistTest,
 		UCataclysmEnemyModifiers::BattleScarredRow,
 		UCataclysmEnemyModifiers::PhalanxRow,
 		UCataclysmEnemyModifiers::OneOnOneRow,
+		// AND VOID'S NINE: Touch of Nothing, and the eight of 2026-12-22.
+		UCataclysmEnemyModifiers::TouchOfNothingRow,
+		FCataclysmVoidModifiers::VoidTwinRow,
+		FCataclysmVoidModifiers::VoidRiftRow,
+		FCataclysmVoidModifiers::NullificationFieldRow,
+		FCataclysmVoidModifiers::CrawlingInsanityRow,
+		FCataclysmVoidModifiers::EchoesOfTheVoidRow,
+		FCataclysmVoidModifiers::AllConsumingRow,
+		FCataclysmVoidModifiers::CorruptedRow,
+		FCataclysmVoidModifiers::EventHorizonRow,
 	};
 
 	for (const TCHAR* Key : Built)

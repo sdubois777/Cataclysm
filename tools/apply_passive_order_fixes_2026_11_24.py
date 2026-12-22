@@ -303,6 +303,11 @@ SABOTEUR_CAPS = (
                 "trigger radius is doubled."),
         after=("While your Fervour has no room to reserve another trap, you deal 50% more "
                "trap damage and trap trigger radius is doubled."),
+        # THE OWNER'S SABOTEUR TREE EDIT OF 2026-12-21, here and on Precision Placement and
+        # Mechanical Familiar below (`tools/apply_saboteur_tree_edit_2026_12_21.py`).
+        later=("When your Fervour has no room for a trap you place, your oldest traps that "
+               "reserve Fervour disappear until it fits, and the new trap deals 50% more "
+               "damage. If that would not make enough room, none of them disappears.",),
     ),
     Reword(
         node="Precision Placement",
@@ -313,6 +318,10 @@ SABOTEUR_CAPS = (
                "and +25% area of effect for every 4 traps your maximum Fervour could "
                "hold. Anything that lowers what your traps reserve, or raises your maximum "
                "Fervour, still counts toward it."),
+        later=("Only one trap you placed can stand at a time; placing another removes it. "
+               "That trap and any copies gain +10% damage and +25% area of effect for every "
+               "4 traps your maximum Fervour could hold, counting everything that lowers "
+               "what a trap reserves.",),
     ),
     Reword(
         node="Calculated Chaos",
@@ -331,6 +340,8 @@ SABOTEUR_CAPS = (
                 "bonus damage and +5% bonus HP per 10 Fervour."),
         after=("Your gadgets reserve 15% reduced Fervour. Your gadgets gain +1% bonus "
                "damage and +5% bonus HP per 10 Fervour."),
+        later=("Your gadgets evade hits with your own evasion chance. A hit that one of them "
+               "evades counts as one you evaded, no more than once a second.",),
     ),
 )
 

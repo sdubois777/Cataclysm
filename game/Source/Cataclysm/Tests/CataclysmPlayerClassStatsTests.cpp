@@ -404,11 +404,7 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 		{TEXT("fervour_per_enemy_hit"),
 		 TEXT("the Ravager's starting node, as a flat count of Fervour for each "
 			  "enemy an attack lands on")},
-		// Issue #1515. The two death rules that cost nothing. Zero for every
-		// class; one capstone option supplies each.
-		{TEXT("health_restored_on_kill_at_no_cost"),
-		 TEXT("the Ravager's Long Hold capstone option, as a flat percentage of "
-			  "maximum health a kill restores without spending Fervour")},
+		// Issue #1515. A death rule that costs nothing. Zero for every class.
 		{TEXT("fervour_on_enemy_death_nearby"),
 		 TEXT("the Masochist's Gorge and the Ravager's Swing Through since the "
 			  "demonic tree rework of 2026-11-24 (the Ritualist's Fed by the Fallen "
@@ -423,12 +419,13 @@ CATACLYSM_TEST(FCataclysmEveryClassStatDrivesAnAttribute,
 
 		// Issue #1518. Both halves of the Ritualist's generator. Zero for every
 		// class, and that tree's starting node is the only source of either:
-		// "1 per second for each minion you have, and 5 when one of them dies".
+		// "1 per second for each minion you have, not counting traps and gadgets,
+		// and 5 when a minion, trap or gadget of yours dies".
 		//
 		// THE RATE'S ATTRIBUTE STAYS AT ZERO EVEN FOR A CHARACTER HOLDING THE
 		// NODE, like `fervour_per_second` above but for a different reason. That
 		// one carries a health CONDITION; this one carries the SCALE
-		// `minions_held`, and a scaled bonus is worked out against the minions
+		// `minions_held_besides_devices`, and a scaled bonus is worked out against the minions
 		// actually out at the moment it is asked for -- it would be stale the
 		// moment one was summoned or died. `GainPerSecondStep` asks for it.
 		//

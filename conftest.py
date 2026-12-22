@@ -131,7 +131,7 @@ if _pytests_own_notin_text is not None:
 # subject is the draw itself marks itself `real_built_list` and meets the config's real list.
 #
 # THE CONFIG'S LIST DIFFERS FROM THE ONE HELD SINCE 2026-12-03, when War was counted as built again: the config names
-# Demonic, Death and War, and the tests hold Demonic and Death. Each place the draw is reached goes through
+# Demonic, Death, War and, since 2026-12-22, the Void, and the tests hold Demonic and Death. Each place the draw is reached goes through
 # `engine.cataclysm_order_for`, which this replaces on the module, so `Simulation` and a direct call of
 # `engine.active_cataclysms_for` see the same held list.
 #

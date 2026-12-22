@@ -1152,16 +1152,20 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// not from where the striker stands. 2026-12-21. Put back after, because one hit can set off another.
 	UCataclysmAbilitySystemComponent* const Pricing = Cast<UCataclysmAbilitySystemComponent>(Source);
 	const TOptional<FVector> StrikingFromBefore = Pricing ? Pricing->StrikingFrom() : TOptional<FVector>();
+	const TOptional<FCataclysmStruckArea> StrikingAreaBefore =
+		Pricing ? Pricing->StrikingArea() : TOptional<FCataclysmStruckArea>();
 	if (Pricing)
 	{
 		Pricing->SetStrikingFrom(Delivery.bStruckFromAPoint ? TOptional<FVector>(Delivery.StruckFromPoint)
 															: TOptional<FVector>());
+		Pricing->SetStrikingArea(Delivery.StruckArea);
 	}
 	ON_SCOPE_EXIT
 	{
 		if (Pricing)
 		{
 			Pricing->SetStrikingFrom(StrikingFromBefore);
+			Pricing->SetStrikingArea(StrikingAreaBefore);
 		}
 	};
 
@@ -1507,8 +1511,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 			? TWeakObjectPtr<const AActor>(SkillTrap)
 			: TWeakObjectPtr<const AActor>(NamedCastBy);
 		const int32 BlowsTriggering = SkillTrap ? SkillTrap->SkillTrapTriggersMade : SpentTrap.Triggering;
-		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap,
-										  BlowsTriggering);
+		// AND WHAT IT CARRIES FOR THE OLD TRAPS THAT MADE ROOM FOR IT (Overwhelming Presence, 2026-12-21).
+		TrapsPlayer->TrapDamageNamingTrap(SkillTags, AilmentTarget, TrapIncreases, TrapMore, BlowsTrap, BlowsTriggering,
+										  SkillTrap ? SkillTrap->MadeRoomMorePercent : SpentTrap.MadeRoomMorePercent);
 	}
 	// AND A BLOW OF A TRAP'S CAST ON THE ENEMY THAT SET THAT TRIGGER OFF (traps layer 4, ruled 2026-10-21, F4 to F7), of a
 	// trap standing or used up, a late blow included, and no other enemy the cast strikes: "Traps deal 100%-200%
@@ -1597,6 +1602,9 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	// question by different routes and neither should be able to cancel the other.
 	FCataclysmHitDelivery Arrived = Delivery;
 	Arrived.bIsArea = Arrived.bIsArea || IsAreaDamage(SkillTags);
+
+	// AND THE SKILL'S TAGS THEMSELVES, for the critical strike roll. See the field.
+	Arrived.SkillTagsOfTheHit = SkillTags;
 
 	// AND WHETHER IT WAS STRUCK IN MELEE, read the same way and combined the
 	// same way. Issue #1032. `Type.Melee` is on both sides' skills already: six
@@ -1964,6 +1972,12 @@ float UCataclysmSkillEffects::ApplyHit(AActor* Instigator, AActor* Target,
 	if (!Result->bEvaded && !Result->bRefusedByImmunityToAttacker)
 	{
 		FCataclysmWarFervour::GainOnDeviceHit(MachinesPlayer, GadgetsTags);
+		// AND THE PLAYER STRIKES WITH THEIR GADGET, for the Army of One (2026-12-21), as a machine's own blow has them do in
+		// `ACataclysmMinion::DeliverBlowTo`. Not for a trap's blow.
+		if (GadgetsPlayer && SkillGadget)
+		{
+			SkillGadget->StrikeWithItsPlayer(Result->Struck);
+		}
 	}
 	return bDealt ? Sent : 0.0f;
 }
@@ -2682,6 +2696,9 @@ void UCataclysmSkillEffects::ApplyTypedSpec(UGameplayEffect* Effect,
 			Spec.AddDynamicAssetTag(ColourOnly);
 		}
 	}
+
+	// AND THE SKILL'S OWN TAGS, WHICH ONLY THE CRITICAL STRIKE ROLL READS. See `FCataclysmHitDelivery::SkillTagsOfTheHit`.
+	Spec.CapturedSourceTags.GetSpecTags().AppendTags(Delivery.SkillTagsOfTheHit);
 
 	// HOW THE HIT ARRIVED, as two more tags on the same spec. Added only when
 	// true, so an ordinary direct blow carries nothing extra.
@@ -4878,6 +4895,17 @@ bool UCataclysmSkillEffects::IsBehindFrom(const FVector& AttackerAt,
 
 namespace
 {
+	/** How one move of a target ended. */
+	struct FCataclysmDisplaced
+	{
+		/** Something solid stopped it before the distance it was asked to cover. */
+		bool bStoppedShort = false;
+		/** How far it went along the floor. */
+		float WentCm = 0.0f;
+		/** Whose body or wall stopped it, when `bStoppedShort`; null for a wall with no actor. */
+		TWeakObjectPtr<AActor> StoppedBy;
+	};
+
 	/**
 	 * Move a target by an offset, under the design's diminishing-returns rule.
 	 *
@@ -4905,15 +4933,14 @@ namespace
 	 * and a launch under a ceiling stops at the ceiling.
 	 *
 	 * @param Offset  the full move, before the halving rule
+	 * @param Out     how it ended, for the caller that asks
+	 * @param bOutsideTheHalving  neither take the target's share nor count for it (`FCataclysmPullRules`)
 	 * @return whether the target was moved
 	 */
-	bool CataclysmDisplace(AActor* Instigator, AActor* Target,
-						   const FVector& Offset, bool* bOutStoppedShort = nullptr)
+	bool CataclysmDisplace(AActor* Instigator, AActor* Target, const FVector& Offset, FCataclysmDisplaced& Out,
+						   bool bOutsideTheHalving = false)
 	{
-		if (bOutStoppedShort)
-		{
-			*bOutStoppedShort = false;
-		}
+		Out = FCataclysmDisplaced();
 		if (!IsValid(Target) || Offset.IsNearlyZero())
 		{
 			return false;
@@ -4971,9 +4998,10 @@ namespace
 		const FVector Resisted = Offset.GetSafeNormal() * Reach;
 
 		float Share = 1.0f;
-		if (UCataclysmAbilitySystemComponent* TargetAbilities =
-				Cast<UCataclysmAbilitySystemComponent>(
-					UCataclysmTargeting::AbilitySystemOf(Target)))
+		UCataclysmAbilitySystemComponent* TargetAbilities = bOutsideTheHalving
+			? nullptr
+			: Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Target));
+		if (TargetAbilities)
 		{
 			Share = TargetAbilities->TakeNextDisplacementShare();
 		}
@@ -4981,7 +5009,8 @@ namespace
 		// SWEPT AND NOT REFUSED FOR STARTING ON THE FLOOR. Issue #2203.
 		const FVector Asked = Resisted * Share;
 		const FVector Before = Target->GetActorLocation();
-		UCataclysmMovement::MoveWithoutSticking(Target, Asked);
+		FHitResult RanAgainst;
+		UCataclysmMovement::MoveWithoutSticking(Target, Asked, &RanAgainst);
 
 		// AND WHETHER SOMETHING SOLID STOPPED IT SHORT, for the War Fist's Haymaker (issue #2972): "If the target hits a
 		// wall or obstacle they take an additional 100% weapon damage from the impact." THE NARROWEST HONEST POINT, and
@@ -4991,12 +5020,13 @@ namespace
 		// too steeply -- so a shortfall of more than `StoppedShortToleranceCm` along the floor is that hit. Measured
 		// along the floor because `MoveWithoutSticking` may lift a character out of the floor by a little first.
 		// EXCEPT A TARGET NOTHING CAN MOVE, the Void Nexus: it covered no ground and hit no wall. Ruled 2026-12-21.
-		if (bOutStoppedShort)
+		const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+		Out.WentCm = static_cast<float>(FVector::Dist2D(Before, Target->GetActorLocation()));
+		Out.bStoppedShort = !(Fixed && Fixed->NothingMovesIt())
+			&& Out.WentCm < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
+		if (Out.bStoppedShort)
 		{
-			const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
-			const double Covered = FVector::Dist2D(Before, Target->GetActorLocation());
-			*bOutStoppedShort = !(Fixed && Fixed->NothingMovesIt())
-				&& Covered < Asked.Size2D() - UCataclysmSkillEffects::StoppedShortToleranceCm;
+			Out.StoppedBy = RanAgainst.GetActor();
 		}
 
 		// DISPLACEMENT DONE TO A CREATURE IS NOT ITS OWN MOVEMENT, so Nowhere to
@@ -5257,17 +5287,62 @@ namespace
 	}
 }
 
+namespace
+{
+	/** The ability system `Target`'s move by `Instigator` is told to, or null when it is no move of an enemy. */
+	UCataclysmAbilitySystemComponent* CataclysmSkillEffectsMoverOf(AActor* Instigator, const AActor* Target)
+	{
+		const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
+		if (!IsValid(Target) || (Fixed && Fixed->NothingMovesIt()))
+		{
+			return nullptr;
+		}
+		AActor* Owner = UCataclysmCombatEvents::AttackerOf(Instigator);
+		UCataclysmAbilitySystemComponent* Mover =
+			Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Owner));
+		return Mover && UCataclysmTeams::AttitudeBetween(Owner, Target) == ETeamAttitude::Hostile ? Mover : nullptr;
+	}
+
+	/** Whether what stopped a move of `Target` is a wall or another enemy of `Instigator`'s, and not a friend's body. */
+	bool CataclysmSkillEffectsIsAWallOrAnEnemy(AActor* Instigator, const AActor* StoppedBy)
+	{
+		return !Cast<ACataclysmCharacterBase>(StoppedBy)
+			|| UCataclysmTeams::AttitudeBetween(UCataclysmCombatEvents::AttackerOf(Instigator), StoppedBy)
+				== ETeamAttitude::Hostile;
+	}
+
+	/**
+	 * WHAT EVERY PULL AND EVERY PUSH OF ONE ENEMY ENDS WITH, in one place: it staggers, it is crowd control, and the mover
+	 * is told that it moved the enemy and how far. `FullCm` is the distance before the target's share and its resistance.
+	 */
+	void CataclysmSkillEffectsEndAMove(AActor* Instigator, AActor* Target, float FullCm, bool bPush,
+									   const FCataclysmDisplaced& Moved, bool bStoodAsTheHeaviest = false)
+	{
+		UCataclysmSkillEffects::ApplyStagger(Instigator, Target);
+		CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
+		UCataclysmSkillEffects::NoteEnemyMoved(Instigator, Target);
+
+		FCataclysmEnemyMove Move;
+		Move.Enemy = Target;
+		Move.FullCm = FullCm;
+		Move.WentCm = Moved.WentCm;
+		Move.bPush = bPush;
+		Move.bStoodAsTheHeaviest = bStoodAsTheHeaviest;
+		Move.bAgainstAWallOrAnEnemy =
+			Moved.bStoppedShort && CataclysmSkillEffectsIsAWallOrAnEnemy(Instigator, Moved.StoppedBy.Get());
+		UCataclysmEnemyMoves::NoteMove(CataclysmSkillEffectsMoverOf(Instigator, Target), Move);
+	}
+
+	/** How far apart along the floor the middles of two bodies are when they touch. */
+	float CataclysmSkillEffectsTouchingCm(const AActor* One, const AActor* Other)
+	{
+		return One && Other ? One->GetSimpleCollisionRadius() + Other->GetSimpleCollisionRadius() : 0.0f;
+	}
+}
+
 void UCataclysmSkillEffects::NoteEnemyMoved(AActor* Instigator, AActor* Target)
 {
-	const ACataclysmCharacterBase* Fixed = Cast<ACataclysmCharacterBase>(Target);
-	if (!IsValid(Target) || (Fixed && Fixed->NothingMovesIt()))
-	{
-		return;
-	}
-	AActor* Owner = UCataclysmCombatEvents::AttackerOf(Instigator);
-	UCataclysmAbilitySystemComponent* Mover =
-		Cast<UCataclysmAbilitySystemComponent>(UCataclysmTargeting::AbilitySystemOf(Owner));
-	if (Mover && UCataclysmTeams::AttitudeBetween(Owner, Target) == ETeamAttitude::Hostile)
+	if (UCataclysmAbilitySystemComponent* Mover = CataclysmSkillEffectsMoverOf(Instigator, Target))
 	{
 		Mover->NoteEnemyMoved(Target);
 	}
@@ -5278,7 +5353,22 @@ void UCataclysmSkillEffects::NoteEnemyAlreadyThere(AActor* Instigator, AActor* T
 	if (!RefusesToBeMoved(Instigator, Target))
 	{
 		NoteEnemyMoved(Instigator, Target);
+		// AND IT IS A PULL OF NO LENGTH, which reached its end: Crushed Together counts the enemies near it all the same.
+		FCataclysmEnemyMove Move;
+		Move.Enemy = Target;
+		UCataclysmEnemyMoves::NoteMove(CataclysmSkillEffectsMoverOf(Instigator, Target), Move);
 	}
+}
+
+void UCataclysmSkillEffects::NoteSteadyMove(AActor* Instigator, AActor* Target, bool bPush, bool bAgainstAWallOrAnEnemy)
+{
+	NoteEnemyMoved(Instigator, Target);
+	FCataclysmEnemyMove Move;
+	Move.Enemy = Target;
+	Move.bSteady = true;
+	Move.bPush = bPush;
+	Move.bAgainstAWallOrAnEnemy = bAgainstAWallOrAnEnemy;
+	UCataclysmEnemyMoves::NoteMove(CataclysmSkillEffectsMoverOf(Instigator, Target), Move);
 }
 
 bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AActor* Target)
@@ -5287,6 +5377,43 @@ bool UCataclysmSkillEffects::RefusesToBeMoved(const AActor* Instigator, const AA
 	return (Fixed && Fixed->NothingMovesIt())
 		|| CrowdControlRefusedByHealthCeiling(Instigator, Target)
 		|| UCataclysmSkillTemplate::IsImmuneTo(Target, TEXT("Displacement"));
+}
+
+bool UCataclysmSkillEffects::DrawSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm)
+{
+	bool bAgainstAWallOrAnEnemy = false;
+	return MoveSteadily(Puller, Target, Centre, StepCm, /*bAway=*/false, bAgainstAWallOrAnEnemy);
+}
+
+bool UCataclysmSkillEffects::MoveSteadily(const AActor* Puller, AActor* Target, const FVector& Centre, float StepCm,
+										  bool bAway, bool& bOutAgainstAWallOrAnEnemy)
+{
+	bOutAgainstAWallOrAnEnemy = false;
+	if (!IsValid(Target) || RefusesToBeMoved(Puller, Target))
+	{
+		return false;
+	}
+	FVector Toward = Centre - Target->GetActorLocation();
+	Toward.Z = 0.0;
+	const float Away = static_cast<float>(Toward.Size());
+
+	// WITHIN A CENTIMETRE IS AT THE CENTRE, or rounding would have it moved on every frame. THE STEP IS SHORTENED BY
+	// RESISTANCE AND THEN HELD TO THE GAP, so nobody is drawn past the centre and out of the far side.
+	// ONE PUSHED AWAY HAS NO GAP TO BE HELD TO, and one that stands on the centre has no direction to be pushed in.
+	if (Away > 1.0f)
+	{
+		const float Resisted = ShoveAfterCrowdControlResistance(Target, StepCm);
+		const float Step = bAway ? Resisted : FMath::Min(Away, Resisted);
+		const FVector Before = Target->GetActorLocation();
+		FHitResult RanAgainst;
+		UCataclysmMovement::MoveWithoutSticking(Target, Toward / Away * (bAway ? -Step : Step), &RanAgainst);
+		// A STEP IS A FEW CENTIMETRES, so the centimetre a single push is judged by would miss a wall: less than half of it
+		// covered is a step that something stopped.
+		bOutAgainstAWallOrAnEnemy = RanAgainst.bBlockingHit
+			&& FVector::Dist2D(Before, Target->GetActorLocation()) < Step * 0.5f
+			&& CataclysmSkillEffectsIsAWallOrAnEnemy(const_cast<AActor*>(Puller), RanAgainst.GetActor());
+	}
+	return true;
 }
 
 bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
@@ -5309,7 +5436,7 @@ bool UCataclysmSkillEffects::ApplyKnockback(AActor* Instigator, AActor* Target,
 
 bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Target,
 												const FVector& From, float DistanceCm,
-												bool* bOutStoppedShort)
+												bool* bOutStoppedShort, bool bOutsideTheHalving)
 {
 	if (bOutStoppedShort)
 	{
@@ -5348,18 +5475,20 @@ bool UCataclysmSkillEffects::ApplyKnockbackFrom(AActor* Instigator, AActor* Targ
 		}
 	}
 
-	if (!CataclysmDisplace(Instigator, Target,
-						   Away.GetSafeNormal() * DistanceCm, bOutStoppedShort))
+	FCataclysmDisplaced Moved;
+	if (!CataclysmDisplace(Instigator, Target, Away.GetSafeNormal() * DistanceCm, Moved, bOutsideTheHalving))
 	{
 		return false;
+	}
+	if (bOutStoppedShort)
+	{
+		*bOutStoppedShort = Moved.bStoppedShort;
 	}
 
 	// AND A SHOVE THAT LANDED LEAVES THE TARGET STAGGERED, which is the owner's
 	// answer of 2026-09-11. A shove an immunity refused, or one crowd control
 	// resistance took to nothing, returned above and staggers nothing.
-	ApplyStagger(Instigator, Target);
-	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
-	NoteEnemyMoved(Instigator, Target);
+	CataclysmSkillEffectsEndAMove(Instigator, Target, DistanceCm, /*bPush=*/true, Moved);
 	return true;
 }
 
@@ -5396,14 +5525,12 @@ bool UCataclysmSkillEffects::ApplyPushAside(AActor* Instigator, AActor* Target,
 
 	// THE SAME DISPLACEMENT AND THE SAME STAGGER AS A KNOCKBACK, which is what
 	// ruling it displacement means. Only the direction differs.
-	if (!CataclysmDisplace(Instigator, Target,
-						   Along.GetSafeNormal() * DistanceCm))
+	FCataclysmDisplaced Moved;
+	if (!CataclysmDisplace(Instigator, Target, Along.GetSafeNormal() * DistanceCm, Moved))
 	{
 		return false;
 	}
-	ApplyStagger(Instigator, Target);
-	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
-	NoteEnemyMoved(Instigator, Target);
+	CataclysmSkillEffectsEndAMove(Instigator, Target, DistanceCm, /*bPush=*/true, Moved);
 	return true;
 }
 
@@ -5422,11 +5549,37 @@ bool UCataclysmSkillEffects::ApplyPull(AActor* Instigator, AActor* Target,
 }
 
 bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
-										   const FVector& From, float DistanceCm)
+										   const FVector& Centre, float DistanceCm, const FCataclysmPullRules& Rules)
 {
 	if (!IsValid(Instigator) || !IsValid(Target))
 	{
 		return false;
+	}
+
+	// TWO CHOICES OF THE SINGULARITY'S TREE CHANGE WHERE A PULL GOES (2026-12-22), and here is the one place every single
+	// pull is made. INVERSION: "your pulls push enemies away instead, just as far". HEAVIEST BODY: "your pulls go toward the
+	// strongest enemy within 6 metres of their centre instead", for the pulls that Inversion leaves pulls.
+	const bool bTurnedRound =
+		!Rules.bStaysAPull && !Rules.bCarriedAlong && UCataclysmEnemyMoves::TurnsPullsRound(Instigator);
+	FVector From = Centre;
+	const AActor* EndsAgainst = Rules.EndsAgainst;
+	AActor* const Heaviest =
+		bTurnedRound || Rules.bCarriedAlong ? nullptr : UCataclysmEnemyMoves::HeaviestNear(Instigator, Centre);
+	if (Heaviest && Heaviest != Target)
+	{
+		From = Heaviest->GetActorLocation();
+		EndsAgainst = Heaviest;
+	}
+	else if (Heaviest && Rules.bCatchesOthers)
+	{
+		// "THAT ENEMY COUNTS AS PULLED BUT STAYS WHERE IT IS", unless it refuses every pull. It spends none of its share.
+		if (RefusesToBeMoved(Instigator, Target))
+		{
+			return false;
+		}
+		CataclysmSkillEffectsEndAMove(Instigator, Target, 0.0f, /*bPush=*/false, FCataclysmDisplaced(),
+									  /*bStoodAsTheHeaviest=*/true);
+		return true;
 	}
 
 	// Toward whatever hauled it, along the ground. The opposite of a knockback's
@@ -5454,17 +5607,35 @@ bool UCataclysmSkillEffects::ApplyPullFrom(AActor* Instigator, AActor* Target,
 	const float Gap = Toward.Size();
 	const float Move = DistanceCm > 0.0f ? FMath::Min(DistanceCm, Gap) : Gap;
 
-	if (!CataclysmDisplace(Instigator, Target, Toward.GetSafeNormal() * Move))
+	// A PUSH IN EVERYTHING ELSE ONCE IT IS TURNED: what refuses a push refuses this one.
+	if (bTurnedRound)
+	{
+		return ApplyKnockbackFrom(Instigator, Target, From, Move, /*bOutStoppedShort=*/nullptr, Rules.bOutsideTheHalving);
+	}
+
+	FCataclysmDisplaced Moved;
+	if (!CataclysmDisplace(Instigator, Target, Toward.GetSafeNormal() * Move, Moved, Rules.bOutsideTheHalving))
 	{
 		return false;
 	}
 
+	// ITS FULL DISTANCE ENDS AGAINST THE BODY THAT STANDS AT ITS END, the puller's or that of the enemy pulled toward: "a pull
+	// that reaches the point it goes toward has gone its full distance", and no body can stand inside another.
+	if (!EndsAgainst && FVector::Dist2D(Instigator->GetActorLocation(), From) <= Instigator->GetSimpleCollisionRadius())
+	{
+		EndsAgainst = Instigator;
+	}
+	// THE BODY THAT STOPPED IT SAYS SO, because a sweep ends a little before it: more than
+	// the one centimetre `StoppedShortToleranceCm` allows, on a pull of 4 metres (measured 2026-12-22).
+	const bool bReachedIt = EndsAgainst && Moved.StoppedBy.Get() == EndsAgainst;
+	const float FullCm = bReachedIt
+		? Moved.WentCm
+		: FMath::Min(Move, FMath::Max(0.0f, Gap - CataclysmSkillEffectsTouchingCm(EndsAgainst, Target)));
+
 	// AND A PULL THAT LANDED LEAVES THE TARGET STAGGERED, the second of the
 	// three verbs the owner named. A drag is this function applied after the
 	// caster has moved, so it staggers too.
-	ApplyStagger(Instigator, Target);
-	CataclysmSkillEffectsNoteCrowdControl(Instigator, Target);
-	NoteEnemyMoved(Instigator, Target);
+	CataclysmSkillEffectsEndAMove(Instigator, Target, FullCm, /*bPush=*/false, Moved);
 	return true;
 }
 
@@ -5481,8 +5652,9 @@ bool UCataclysmSkillEffects::ApplyLaunch(AActor* Instigator, AActor* Target,
 	// into the air, so the direction is the world's up and not a line between two
 	// actors. The instigator is still required, so that a launch with no source
 	// is refused the same way every other displacement here is.
+	FCataclysmDisplaced Moved;
 	if (!CataclysmDisplace(Instigator, Target,
-						   FVector(0.0f, 0.0f, DistanceCm)))
+						   FVector(0.0f, 0.0f, DistanceCm), Moved))
 	{
 		return false;
 	}

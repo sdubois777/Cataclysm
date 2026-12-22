@@ -21,6 +21,7 @@ import reapply_war_saboteur_rows_workbook as rows  # noqa: E402
 
 sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
 import without_the_saboteur_rework  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
 
 #: WITH THE SABOTEUR REWORK OF 2026-12-02 TAKEN OUT, which rewrote cells this script wrote.
 #: `without_the_saboteur_rework.py` says why.
@@ -101,6 +102,8 @@ def test_the_generated_csv_holds_the_rows():
             # A ROW THE SABOTEUR REWORK OF 2026-12-02 REWROTE IS GONE FROM THE TABLE, and that is held rather than
             # skipped: Tinkerer's `minion_duration`.
             replaced = (node, row.stat or "", "") in without_the_saboteur_rework.REPLACED
+            # AND ONE THE OWNER'S SABOTEUR TREE EDIT (2026-12-21) REPLACED.
+            replaced = replaced or without_the_saboteur_tree_edit.replaced(node, 0, row)
             assert written.count(key) == (0 if replaced else 1), key
 
 

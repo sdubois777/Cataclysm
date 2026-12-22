@@ -464,6 +464,17 @@ ACataclysmProjectile* ACataclysmProjectile::Fire(
 
 		// AND WHETHER ITS END BURST MAY STRIKE AGAIN WHAT IT PIERCED, the shotgun stat asked of the firing skill now.
 		Projectile->bEndBurstStrikesAgain = Firing->CanShotgun();
+
+		// AND WHETHER THE GADGET THAT CASTS THIS USE SHOOTS THROUGH WALLS (Combat Engineer, 2026-12-21). HERE AND NOT WHERE
+		// EACH SKILL FIRES, so every shot a cast makes is one, a thrown weapon's and a blade's included.
+		const ACataclysmMinion* const CastByAGadget = Cast<const ACataclysmMinion>(Firing->FreeRepeatCastBy.Get());
+		Projectile->bPassesThroughWalls = CastByAGadget && CastByAGadget->ShotsPassThroughWalls();
+	}
+
+	// AND A MACHINE'S OWN BOLT, WHICH THE MACHINE FIRES WITH NO SKILL.
+	if (const ACataclysmMinion* const Machine = Cast<const ACataclysmMinion>(Instigator))
+	{
+		Projectile->bPassesThroughWalls = Machine->ShotsPassThroughWalls();
 	}
 
 	// AND ITS END BURST, asked of the firer with the tags it was fired with, now while the use is live, as the figures
@@ -836,6 +847,7 @@ void ACataclysmProjectile::CarriesWhatWasFiredWith(const ACataclysmProjectile& P
 	StrikesFromPoint = Parent.StrikesFromPoint;
 	StartedFrom = Parent.StartedFrom;
 	CastBy = Parent.CastBy;
+	bPassesThroughWalls = Parent.bPassesThroughWalls;
 	// AND OF THE SAME USE, for "one enemy per use" (D1-1) and for the cast of a gadget's volley its parent was: `Fire` gave it
 	// the number of the skill's use now, which for a basic attack is often the next one (2026-12-21).
 	UseNumber = Parent.UseNumber;
@@ -947,8 +959,9 @@ float ACataclysmProjectile::ArcHeightAfter(float HorizontalTravelledCm) const
 
 FVector ACataclysmProjectile::TraceStep(const FVector& From, const FVector& To)
 {
+	// NOR FOR A SHOT THAT PASSES THROUGH WALLS, which meets none (`bPassesThroughWalls`).
 	UWorld* World = GetWorld();
-	if (!World)
+	if (!World || bPassesThroughWalls)
 	{
 		return To;
 	}
@@ -1317,6 +1330,7 @@ void ACataclysmProjectile::HitOne(AActor* Target)
 	// AND WHERE ITS USE WAS CAST FROM, for the distance to the target. Ruled 2026-10-14: a gadget's copy.
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
+	Delivery.StruckArea = BurstArea;
 
 	// AND WHETHER ITS BLOWS APPLY ITS FIRER'S ON-HIT MODIFIERS: not for the Psyker's pillar shots. 2026-12-05. ABOVE
 	// THE TWO SPENT FIGURES, which `TestADeployablesBlastStrikesItsWearer` reads as the last fields of this list.
@@ -1603,6 +1617,7 @@ void ACataclysmProjectile::StrikeTheWearerInItsBlast(AActor* Wearer, int32 Conta
 	Delivery.SkillTagsWithNoSkill = FiringSkill.IsStale() ? &SkillTags : nullptr;
 	Delivery.bStruckFromAPoint = bStrikesFromAPoint;
 	Delivery.StruckFromPoint = StrikesFromPoint;
+	Delivery.StruckArea = BurstArea;
 	Delivery.bAppliesNoOnHitModifiers = bAppliesNoOnHitModifiers;
 	Delivery.IncreasedDamageSpentPercent = SpentIncreasePercent;
 	Delivery.DamageMultiplierSpent = SpentMoreMultiplier;
@@ -2316,6 +2331,8 @@ void ACataclysmProjectile::Finish()
 			// the count moves by one afterwards if any of them was landed on.
 			const int32 LandedBefore = LandedContacts;
 			bool bAnyLanded = false;
+			TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
+				BurstArea, FCataclysmStruckArea(GetActorLocation(), RadiusCm));
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 					GetWorld(), Firer, GetActorLocation(), RadiusCm))
 			{
@@ -2386,6 +2403,8 @@ void ACataclysmProjectile::Finish()
 			const float ShotPercent = DamagePercent;
 			DamagePercent = ShotPercent * EndBurstDamagePercent / 100.0f;
 			bool bAnyLanded = false;
+			TGuardValue<TOptional<FCataclysmStruckArea>> Bursting(
+				BurstArea, FCataclysmStruckArea(GetActorLocation(), EndBurstRadiusCm));
 			for (AActor* Target : UCataclysmTargeting::FindEnemiesInSphere(
 					GetWorld(), Firer, GetActorLocation(), EndBurstRadiusCm))
 			{

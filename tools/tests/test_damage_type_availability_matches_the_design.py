@@ -46,6 +46,9 @@ EVERY_WEAPON = "All weapon types"
 #: Not a weapon type, and counting it would give every weapon every damage type.
 WEAPON_INDEPENDENT = "All"
 
+#: The weapon type of a skill only a Corrupted Stalker has. Not a weapon either.
+STALKERS_OWN = "Stalker"
+
 #: What a base's MaxDamageTypes must be, by how many hands it takes. Stated in
 #: `docs/Cataclysm_GDD_v2.md`: "A one-handed weapon can hold at most four damage
 #: types; a two-handed weapon at most eight."
@@ -115,7 +118,7 @@ def in_the_data(skills: list[dict]) -> dict[str, set[str]]:
     for row in skills:
         weapon = row["WeaponType"].strip()
         damage = row["DamageType"].strip()
-        if not weapon or not damage or weapon == WEAPON_INDEPENDENT:
+        if not weapon or not damage or weapon in (WEAPON_INDEPENDENT, STALKERS_OWN):
             continue
         found.setdefault(damage, set()).add(weapon)
     return found

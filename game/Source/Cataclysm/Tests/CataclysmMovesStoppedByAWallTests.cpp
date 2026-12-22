@@ -415,8 +415,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNotReachedBehindAWallTest,
  * Three moves that strike the enemy they go to whether or not their circle reaches it, each with that enemy behind the
  * wall, 9.2 to 9.8 m along. A VAULT (Pale Vault's row, 3 m past the enemy) goes over nobody and strikes who stands
  * beside where it stopped. A LEAP THAT GOES ON (Savage Leap's rows) and A CHARGE THAT GOES ON (Flashpoint's cell and
- * rows) each make their second move, stop at the wall and do not strike that enemy; the charge strikes who stands by
- * the way it covered. CONTROL, the same with no wall: each strikes that enemy.
+ * rows) do not go on to that enemy at all: the game chooses it, and it passes over one behind a wall (2026-12-22; for a
+ * day before that each made its second move and stopped at the wall). CONTROL, the same with no wall: each strikes that
+ * enemy, and the charge strikes who stands by the way it covered.
  *
  * AND A VAULT AT AN ENEMY RIGHT BEHIND THE WALL, 7 m along, inside the circle where the vault stops. A circle asks for
  * no wall, so that enemy is struck, by the landing's own blow and without the vault's 50% more: it was not gone over.
@@ -515,14 +516,15 @@ bool FCataclysmNotReachedBehindAWallTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("a leap that goes on, %s: %d leaps on; the user ends %.1f cm along; the next "
 										 "enemy lost %.1f"),
 									Which, Skill->LeapsChained, AlongCm, LostBy(Next)));
-			TestEqual(TEXT("set-up: it goes on once, wall or none"), Skill->LeapsChained, 1);
 			if (bWall)
 			{
-				TestTrue(TEXT("set-up: the second leap stops on the near side of the wall"), StoppedAtTheWall(AlongCm));
-				TestEqual(TEXT("THE SECOND LEAP DOES NOT STRIKE THE ENEMY BEHIND THE WALL"), LostBy(Next), 0.0f);
+				TestEqual(TEXT("IT DOES NOT GO ON TO THE ENEMY BEHIND THE WALL"), Skill->LeapsChained, 0);
+				TestEqual(TEXT("and stays where it landed"), AlongCm, 2.0f * M, 5.0f);
+				TestEqual(TEXT("THE ENEMY BEHIND THE WALL IS NOT STRUCK"), LostBy(Next), 0.0f);
 			}
 			else
 			{
+				TestEqual(TEXT("control: with no wall it goes on once"), Skill->LeapsChained, 1);
 				TestTrue(TEXT("control: with no wall the second leap strikes the enemy it goes to"),
 						 LostBy(Next) > 0.0f);
 			}
@@ -563,20 +565,145 @@ bool FCataclysmNotReachedBehindAWallTest::RunTest(const FString&)
 			AddInfo(FString::Printf(TEXT("a charge that goes on, %s: %d more; the user ends %.1f cm along; the enemy "
 										 "by the way lost %.1f, the next one %.1f"),
 									Which, Skill->LeapsChained, AlongCm, LostBy(ByTheWay), LostBy(Next)));
-			TestEqual(TEXT("set-up: the charge goes on once, wall or none"), Skill->LeapsChained, 1);
-			TestTrue(TEXT("the charge's second burst strikes who stands by the way it covered, wall or none"),
-					 LostBy(ByTheWay) > 0.0f);
 			if (bWall)
 			{
-				TestTrue(TEXT("set-up: the second charge stops on the near side of the wall"),
-						 StoppedAtTheWall(AlongCm));
-				TestEqual(TEXT("THE SECOND CHARGE DOES NOT STRIKE THE ENEMY BEHIND THE WALL"), LostBy(Next), 0.0f);
+				TestEqual(TEXT("THE CHARGE DOES NOT GO ON TO THE ENEMY BEHIND THE WALL"), Skill->LeapsChained, 0);
+				TestEqual(TEXT("so nobody by the way is struck"), LostBy(ByTheWay), 0.0f);
+				TestEqual(TEXT("NOR THE ENEMY BEHIND THE WALL"), LostBy(Next), 0.0f);
 			}
 			else
 			{
+				TestEqual(TEXT("control: with no wall the charge goes on once"), Skill->LeapsChained, 1);
+				TestTrue(TEXT("control: its second burst strikes who stands by the way it covered"),
+						 LostBy(ByTheWay) > 0.0f);
 				TestTrue(TEXT("control: with no wall the second charge strikes the enemy it goes to"),
 						 LostBy(Next) > 0.0f);
 			}
+		}
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmGameChoosesInSightTest,
+	"Cataclysm.ChosenInSight.AMoveThatPicksItsOwnEnemyPassesOverOneBehindAWall",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+/**
+ * WHEN THE GAME CHOOSES THE ENEMY A MOVE GOES TO, ONE BEHIND A WALL IS PASSED OVER (the coordinating session,
+ * 2026-12-21). The nearest enemy stands 7 m along +X, right behind the wall, and another 9 m the other way.
+ *
+ * TWO CELLS: Pale Stride's, Emberhaul's and Nail Down's `Requires=Target`, and Flashpoint's `Requires=Burning`, both
+ * enemies burning. With the wall each goes to the other enemy and strikes it. WITH NOBODY ELSE IN REACH the use is refused
+ * and moves nobody. AND A FLICKER THAT GOES FROM ENEMY TO ENEMY (Veilstep's enchantment) starts at an enemy 3 m along
+ * and steps to the one it can see, 5 m to the side, not to the nearer one behind the wall. CONTROL, the same with no
+ * wall: each goes to the nearest.
+ */
+bool FCataclysmGameChoosesInSightTest::RunTest(const FString&)
+{
+	using namespace CataclysmMovesAtAWallTest;
+
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
+
+	struct FCell
+	{
+		const TCHAR* Cell;
+		const TCHAR* Name;
+		bool bBurning;
+	};
+	const FCell Cells[] = {
+		{TEXT("Mode=Charge; Range=12; Radius=1.5; MaxTargets=1; Requires=Target"), TEXT("a lunge at the first enemy"), false},
+		{TEXT("Mode=Charge; Range=14; Radius=1.5; Requires=Burning"), TEXT("a dart to a burning enemy"), true}};
+
+	int32 Lane = 0;
+	for (const bool bWall : {true, false})
+	{
+		const TCHAR* Which = bWall ? TEXT("with the wall") : TEXT("with no wall");
+		for (const FCell& Each : Cells)
+		{
+			for (const bool bAnother : {true, false})
+			{
+				const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+				ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+				ACataclysmEnemyCharacter* Near = EnemyAt(World, Origin + FVector(7.0f * M, 0.0f, 0.0f));
+				ACataclysmEnemyCharacter* Other =
+					bAnother ? EnemyAt(World, Origin + FVector(-9.0f * M, 0.0f, 0.0f)) : nullptr;
+				if (!TestTrue(TEXT("set-up: a user and its enemies"), User && Near && (Other || !bAnother))
+					|| (bWall && !TestNotNull(TEXT("set-up: the wall"), WallIn(World, Origin))))
+				{
+					return false;
+				}
+				for (ACataclysmEnemyCharacter* One : {Near, Other})
+				{
+					if (One && Each.bBurning
+						&& !TestTrue(TEXT("set-up: it burns"),
+									 UCataclysmSkillEffects::ApplyBurn(User, One, 100.0f, /*bScalesWithInstigator=*/true,
+																	   /*bBurnIsDesigned=*/true)))
+					{
+						return false;
+					}
+				}
+				UCataclysmMovementSkill* Skill = Grant(User, Each.Cell, Each.Name);
+				const bool bUsed = UseAimedAt(User, Skill, Near->GetActorLocation());
+				const float AlongCm = Along(User, Origin);
+				const FString What = FString::Printf(TEXT("%s, %s, %s: "), Each.Name, Which,
+													 bAnother ? TEXT("another in reach") : TEXT("nobody else in reach"));
+				AddInfo(FString::Printf(TEXT("%sused %d, the user ends %.1f cm along; the near enemy lost %.1f, the "
+											 "other %.1f"),
+										*What, bUsed ? 1 : 0, AlongCm, LostBy(Near), Other ? LostBy(Other) : 0.0f));
+				if (bWall && !bAnother)
+				{
+					TestFalse(*(What + TEXT("THE USE IS REFUSED")), bUsed);
+					TestEqual(*(What + TEXT("and nobody moves")), AlongCm, 0.0f, 0.1f);
+					TestEqual(*(What + TEXT("and the enemy behind the wall loses nothing")), LostBy(Near), 0.0f);
+				}
+				else if (bWall)
+				{
+					TestTrue(*(What + TEXT("IT GOES TO THE ENEMY IT CAN SEE")), AlongCm < -7.0f * M);
+					TestTrue(*(What + TEXT("and strikes it")), LostBy(Other) > 0.0f);
+					TestEqual(*(What + TEXT("and not the one behind the wall")), LostBy(Near), 0.0f);
+				}
+				else
+				{
+					TestTrue(*(What + TEXT("control: it goes to the nearest")), AlongCm > 5.0f * M);
+					TestTrue(*(What + TEXT("control: and strikes it")), LostBy(Near) > 0.0f);
+				}
+			}
+		}
+
+		// THE FLICKER FROM ENEMY TO ENEMY. The next is looked for within 6 m of the one just struck.
+		{
+			const FVector Origin(0.0f, LaneApart * Lane++, 0.0f);
+			ACataclysmEnemyCharacter* User = UserAt(World, Origin);
+			ACataclysmEnemyCharacter* First = EnemyAt(World, Origin + FVector(3.0f * M, 0.0f, 0.0f));
+			ACataclysmEnemyCharacter* Behind = EnemyAt(World, Origin + FVector(7.0f * M, 0.0f, 0.0f));
+			ACataclysmEnemyCharacter* Seen = EnemyAt(World, Origin + FVector(3.0f * M, 5.0f * M, 0.0f));
+			if (!TestTrue(TEXT("set-up: the flicker's user and three enemies"), User && First && Behind && Seen)
+				|| (bWall && !TestNotNull(TEXT("set-up: the flicker's wall"), WallIn(World, Origin))))
+			{
+				return false;
+			}
+			Carry(User, {{UCataclysmMovementSkill::FlickerChainReachMetresStat, 6.0f},
+						 {UCataclysmMovementSkill::FlickerChainStepsStat, 2.0f}});
+			UCataclysmMovementSkill* Skill = Grant(User, TEXT("Mode=Flicker; Range=12; Radius=2"),
+												   TEXT("a flicker from enemy to enemy"));
+			if (!TestTrue(TEXT("set-up: the flicker is used"), UseAimedAt(User, Skill, First->GetActorLocation())))
+			{
+				return false;
+			}
+			CataclysmTestWorld::RunClock(World, 1.0f);
+			AddInfo(FString::Printf(TEXT("a flicker, %s: the first lost %.1f, the one behind the wall %.1f, the one to "
+										 "the side %.1f"),
+									Which, LostBy(First), LostBy(Behind), LostBy(Seen)));
+			TestTrue(TEXT("the flicker strikes the first enemy, wall or none"), LostBy(First) > 0.0f);
+			TestEqual(TEXT("THE FLICKER STEPS TO THE ENEMY BEHIND THE WALL ONLY WHEN THERE IS NO WALL"),
+					  LostBy(Behind) > 0.0f, !bWall);
+			TestEqual(TEXT("and with the wall to the one it can see"), LostBy(Seen) > 0.0f, bWall);
 		}
 	}
 	return true;

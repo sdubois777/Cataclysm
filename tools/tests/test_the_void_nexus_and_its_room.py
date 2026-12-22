@@ -10,8 +10,8 @@ golem Prime Helix "larger, black and purple", which "stands in the middle and ne
 - the ground is dark enough to be ground, by the design document's rule, its lines are in the Void's own colour, and a seal,
   which is safe, is drawn far brighter than that colour, which burning ground is drawn in;
 - nothing pushes or pulls the Nexus;
-- a campaign that faces the Void still fights the plain Gatekeeper, because the Nexus's voidlings are not built yet: only
-  a practice fight stands the Nexus;
+- the Void's arena has the Nexus in a campaign as in a practice fight, a save keeps its clock and its dark seals, and its
+  loot is moved off the way out it dies on;
 - a practice fight writes the campaign before it changes anything, and a walk ended while a campaign is kept gives it back
   before anything of the walk's end is recorded.
 
@@ -42,6 +42,8 @@ SEAL_H = DUNGEON / "CataclysmNexusSeal.h"
 SEAL_CPP = DUNGEON / "CataclysmNexusSeal.cpp"
 MODE_CPP = DUNGEON / "CataclysmDungeonGameMode.cpp"
 NEXUS_H = GAME / "Character" / "CataclysmVoidNexusCharacter.h"
+NEXUS_CPP = GAME / "Character" / "CataclysmVoidNexusCharacter.cpp"
+RECORDS_H = GAME / "Save" / "CataclysmSaveRecords.h"
 MOVEMENT_CPP = GAME / "AbilitySystem" / "CataclysmMovement.cpp"
 KEPT_CPP = GAME / "Save" / "CataclysmKeptCampaign.cpp"
 PLAYER_CPP = GAME / "Character" / "CataclysmPlayerCharacter.cpp"
@@ -164,14 +166,32 @@ def test_nothing_moves_the_nexus() -> None:
     assert refused.start() < move.index("SafeMoveUpdatedComponent("), "it is asked after the creature has moved"
 
 
-def test_a_campaign_keeps_the_gatekeeper_until_the_nexuss_fight_is_whole() -> None:
-    """THE VOID CAN COME UP IN A CAMPAIGN FROM TIER 4, so its boss there must be one whose fight is whole."""
+def test_the_voids_arena_has_the_nexus_in_a_campaign_too() -> None:
     mode = code(MODE_CPP)
     by_cataclysm = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassFor(")
-    assert "ACataclysmVoidNexusCharacter" not in by_cataclysm, "a campaign would stand a boss whose fight is not whole"
-    here = body(mode, "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::CataclysmBossClassHere(")
-    assert re.search(r"Cataclysm == ECataclysmType::Void && UCataclysmKeptCampaign::IsKeptIn\(this\)", here), (
-        "the Nexus is no longer stood only while a campaign is kept")
+    cases = re.findall(r"case ECataclysmType::(\w+):\s*return (\w+)::StaticClass\(\);", by_cataclysm)
+    assert [case for case in cases if case[1] == "ACataclysmVoidNexusCharacter"] == [("Void", "ACataclysmVoidNexusCharacter")]
+    for asks in ("ACataclysmEnemyCharacter* ACataclysmDungeonGameMode::SpawnPlacedCreature(",
+                 "TSubclassOf<ACataclysmEnemyCharacter> ACataclysmDungeonGameMode::ClassToRestore("):
+        assert "CataclysmBossClassFor(CataclysmTheBossBelongsTo())" in body(mode, asks), (
+            f"{asks} no longer asks which boss the arena's Cataclysm has")
+
+
+def test_a_save_keeps_the_nexuss_fight() -> None:
+    record = body(code(RECORDS_H), "struct CATACLYSM_API FCataclysmSavedFloorRuleState")
+    for field in ("float VoidNexusFightSeconds = -1.0f;", "TArray<int32> VoidNexusDarkSeals;"):
+        assert re.search(r"UPROPERTY\([^)]*SaveGame[^)]*\)\s*" + re.escape(field), record), f"no longer saves {field!r}"
+    mode = code(MODE_CPP)
+    assert "Nexus->FightToSave(Out.VoidNexusFightSeconds, Out.VoidNexusDarkSeals);" in body(
+        mode, "FCataclysmSavedFloorRuleState ACataclysmDungeonGameMode::FloorRuleStateNow(")
+    back = body(mode, "void ACataclysmDungeonGameMode::RestoreFloorRuleState(")
+    in_order(back, "Nexus->GoOnFromASave(State.VoidNexusFightSeconds, State.VoidNexusDarkSeals);",
+             "StandTheStairsClearOfTheVoidNexus();")
+
+
+def test_its_loot_is_moved_off_the_way_out_once_all_of_it_has_fallen() -> None:
+    in_order(body(code(NEXUS_CPP), "void ACataclysmVoidNexusCharacter::HandleDeath("), "Super::HandleDeath();",
+             "Mode->MoveDropsOutOfTheStairsReach();")
 
 
 def test_a_practice_fight_writes_the_campaign_first_and_its_end_gives_it_back() -> None:
@@ -205,7 +225,7 @@ def test_its_tests_are_registered() -> None:
             "ItWearsTheGolemInBlackAndPurple"},
         GAME / "Tests" / "CataclysmPracticeBossTests.cpp": {
             "APracticeFightFromAWalkWritesTheCampaignAndStandsTheNexusInItsRoom",
-            "ACampaignsVoidArenaIsTheNexusRoomWithTheGatekeeper",
+            "ACampaignsVoidArenaIsTheNexusRoomWithTheNexus",
             "EveryCataclysmsBossCanBeFoughtAtItsTierOneAfterAnother",
             "AFightIsRefusedWhenTheCampaignCannotBeSaved",
             "APracticeFightFromTheCapitalBeginsInTheDungeonLevelAndEndsInTheCapital",

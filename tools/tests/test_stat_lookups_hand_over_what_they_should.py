@@ -805,10 +805,6 @@ INVENTORY = {
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
-     'FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(), Resource->GetHealthRestoredOnKillAtNoCost()'):
-        'class resource generation, asked on a timer with no blow, '
-        'target or skill in hand',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmFervour.cpp',
      'FName(IncreasedDamageBoughtPerExtraEnemyHitStat), SkillTags, 0.0f'):
         'class resource generation, asked on a timer with no blow, '
         'target or skill in hand',
@@ -859,7 +855,7 @@ INVENTORY = {
         'target is needed; nought is the fallback because the stat has no '
         'attribute.',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), AssetTags, 0.0f'):
+     'FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), CriticalTags, 0.0f'):
         'the flag by which a critical strike deals no extra damage, the Edict '
         'of Humility (G7c), asked of the attacker with the blow\'s tags beside '
         'the critical multiplier; its only row carries no condition, so no '
@@ -1071,6 +1067,22 @@ INVENTORY = {
         "the commander's share of its minion's damage leeched as health (the "
         "Death trees' slice C6d2, Shared Leech), asked of the commander with its "
         "own state; the blow is the minion's, not the commander's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(Stat), FGameplayTagContainer(), 0.0f'):
+        "what a move of an enemy does (the Singularity's tree, stage 2, "
+        "2026-12-22): each of its nodes' own figures or switches, asked of the "
+        "character that moved it when the move has ended, which is no blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), HitTags, 0.0f'):
+        "how far a hit pulls the enemy it struck (the Singularity's starting node, 2026-12-22), asked once the hit has "
+        "landed, with the hit's tags, which say whether it is the basic attack's; no row states a condition",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmEnemyMoves.cpp',
+     'FName(HitPullsTheStruckMetresStat), BasicAttack, 0.0f'):
+        "the same distance, asked a frame later when the pull is made, as the basic attack's",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeighbours.cpp',
+     'FName(CrowdOfOneStat), FGameplayTagContainer(), 0.0f'):
+        "the Singularity's keystone A Crowd of One (2026-12-22), a switch of the "
+        "character's own; which enemy it is asked about is judged beside it",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmNecromancerArmy.cpp',
      'FName(Stat), Tags, 0.0f'):
         "one of the Necromancer's army stats (the Death line's finishing slice "
@@ -1179,7 +1191,7 @@ INVENTORY = {
      'FName(BerserkingSpendsHalfStat), SkillTags, 0.0f'):
         "Berserker's Rage's flag, the same ask; its condition (a two-handed weapon) is the character's own state",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_chance_past_cap_to_multiplier")), AssetTags, 0.0f'):
+     'FName(TEXT("crit_chance_past_cap_to_multiplier")), CriticalTags, 0.0f'):
         "Hair Trigger's flag, asked where a hit is priced with the skill's tags; it is stated under no condition",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(UCataclysmDamageCalculation::CriticalPenetrationStat), AssetTags, 0.0f, -1.0f, FCataclysmBlowContext(), '
@@ -1226,7 +1238,7 @@ INVENTORY = {
         "Unbreaking's limit on one hit (the owner's Ravager tree edit, 2026-12-21), asked of the character struck, who has "
         "no skill in hand; whether the striker is a Boss is asked beside it",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), AssetTags, 0.0f'):
+     'FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat), CriticalTags, 0.0f'):
         "Vital Strikes' flag (the owner's Berserker tree edit, 2026-12-21), asked of the dealer as each blow's critical "
         "chance is set, with the blow's own tags as its critical chance is asked",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
@@ -1253,6 +1265,10 @@ INVENTORY = {
      'FName(TEXT("immune_to_crowd_control")), NoTags, 0.0f'):
         "whether the character is immune to all crowd control (Immovable Object), asked in IsImmuneTo with the "
         "character's own state; a flag of the character's, so no tags",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
+     'FName(UCataclysmEnemyMoves::CannotBeMovedStat), NoTags, 0.0f'):
+        "whether the character cannot be pulled, pushed or knocked down (Dense Matter, 2026-12-22), asked in IsImmuneTo; a "
+        "flag of the character's, so no tags",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(TEXT("immune_to_stun")), NoTags, 0.0f'):
         "whether the character cannot be stunned (Unbroken, Juggernaut), asked in IsImmuneTo for Stun; no tags",
@@ -1347,8 +1363,8 @@ INVENTORY = {
      'FName(TEXT("added_health_cost")), SkillTags, FromAttribute'):
         "a skill's own cost and shape, asked before any blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
-     'FName(MeleeReachMetresStat), SkillTags, 0.0f'):
-        "a strike's own reach, asked with the skill's tags before any blow "
+     'FName(MeleeReachMetresStat), SkillTags, 0.0f, -1.0f, FCataclysmBlowContext(), MovedOnFoot'):
+        "a strike's own reach, asked with the skill's tags and the metres moved on foot before it (Headlong), before any blow "
         'exists',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(MeleeReachCentimetresStat), SkillTags, 0.0f'):
@@ -1395,10 +1411,6 @@ INVENTORY = {
         'ask whether the enemy has been struck. This entry said "a defender '
         'reading with no blow in hand" until then, which was never so: it '
         'is the attacker\'s reading, made while the blow resolves',
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'SurvivedEveryStat, FGameplayTagContainer(), 0.0f'):
-        "Nothing Stops It's interval, a flag read off the defender when a hit "
-        'would kill, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmRegeneration.cpp',
      'FName(SharedBloodStat), FGameplayTagContainer(), 0.0f'):
         "Shared Blood's share, asked of a minion's summoner in the minion's "
@@ -1613,7 +1625,7 @@ INVENTORY = {
         "Sacrificial Ward's interval, a flag read off the defender when a blow "
         'would break its energy shield, with no skill of its own in hand',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'ImmuneForStat, FGameplayTagContainer(), 0.0f'):
+     'FName(UGuarded::ImmuneAfterLethalHitSecondsStat), FGameplayTagContainer(), 0.0f'):
         "Nothing Stops It's no-damage seconds, read off the defender once a "
         'lethal hit is survived',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
@@ -1630,17 +1642,17 @@ INVENTORY = {
         "a share of the maximum mana added to a skill's cost, issue #1833, "
         "with the skill's tags and no blow, as the cost it is added to",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_chance")), AssetTags, Offence->GetCritChance(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
+     'FName(TEXT("crit_chance")), CriticalTags, Offence->GetCritChance(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
         'a critical strike stat, handed the whole blow since issue '
         '#1992: the character struck (issue #1982), the distance to '
         'it and its stagger',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(TEXT("crit_multiplier")), AssetTags, Offence->GetCritMultiplier(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
+     'FName(TEXT("crit_multiplier")), CriticalTags, Offence->GetCritMultiplier(), -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered( GetOwningActor()), GetOwningActor()'):
         'a critical strike stat, handed the whole blow since issue '
         '#1992: the character struck (issue #1982), the distance to '
         'it and its stagger',
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
-     'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), AssetTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
+     'FName(UCataclysmDamageCalculation::NonCriticalDamageStat), CriticalTags, UCataclysmDamageCalculation::NormalNonCriticalDamage, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(GetOwningActor()), GetOwningActor()'):
         'the share a hit keeps when its critical roll fails, asked on '
         'the same terms as the critical multiplier beside it (issue #1686)',
     ('game/Source/Cataclysm/Character/CataclysmPlayerCharacter.cpp',
@@ -1689,6 +1701,12 @@ INVENTORY = {
         "whether a thrown weapon that embeds stays in the hand (Sundering "
         "Throw's skill enchantment, WAR-GS-S-3, 2026-12-14), asked with the "
         "skill's tags where the throw ends; no blow exists",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(GadgetSkillsNeverWaitStat), Skill->SkillTags, 0.0f'):
+        "whether a skill that places a gadget may begin while another skill is "
+        "in use (Field Engineer at 4 points, the Saboteur tree edit, "
+        "2026-12-21), asked with the pressed skill's tags as its key is "
+        "pressed; no blow exists",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmSkillTemplate.cpp',
      'FName(CastDelayDoesNotHoldStat), SkillTags, 0.0f'):
         "whether a cast that holds its caster through its delay frees the "
@@ -2565,13 +2583,36 @@ INVENTORY = {
         "Ravager tree edit, 2026-12-21); its row is scaled by the enemies "
         "within 4 metres, which the character's own state counts, so no "
         "blow, no target and no skill",
-    ('game/Source/Cataclysm/AbilitySystem/CataclysmGameplayAbility.cpp',
-     'FName(UltimateFervourCostReductionStat), SkillTagsForStats(), 0.0f'):
-        "Thronged's Fervour off the Ultimate's cost (the Ravager tree "
-        "rework, 2026-11-24), asked in FervourCostFor with the skill's tags; "
-        "its row is scaled by the enemies within 4 metres, which the "
-        "character's own state counts; a cost is read before any blow, so "
-        "no blow and no target",
+    # THE RAVAGER'S CAPSTONE OPTIONS OF 2026-12-22.
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownStandsStillStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's flag, asked of the character in its step; a cooldown, so no blow, target or skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(UltimateCooldownTakenOffPerSecondStat), FGameplayTagContainer(), 0.0f'):
+        "Thronged's seconds taken off a second, the same step; its row is scaled by the enemies within 4 metres, which "
+        "the character's own state counts",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWhileEnemiesNearPercentStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's share, asked of the character a hit takes health from; what is done with the damage, not a "
+        "modifier of the blow",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldWithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Long Hold's radius, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldMostHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "the most Long Hold holds back, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldReleasedSecondsStat), FGameplayTagContainer(), 0.0f'):
+        "the seconds Long Hold gives the rest back over, the same ask",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmAbilitySystemComponent.cpp',
+     'FName(DamageHeldRemovedOnKillHealthPercentStat), FGameplayTagContainer(), 0.0f'):
+        "what a kill takes off Long Hold's damage, asked of the killer once the kill is settled; no blow is priced",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmNeverLetsGo.cpp',
+     'FName(WithinMetresStat), FGameplayTagContainer(), 0.0f'):
+        "Never Lets Go's radius, asked of the walking character each frame; no blow and no skill in hand",
+    ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
+     'FName(UGuarded::LethalHitUsesUltimateStat), FGameplayTagContainer(), 0.0f'):
+        "Nothing Stops It's flag, read off the defender when a hit would kill, with no skill of its own in hand",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmVitalAttributeSet.cpp',
      'FName(TEXT("dot_damage")), TickTags, 100.0f, -1.0f, FCataclysmBlowContext(), -1.0f, Hit.OpponentDistanceMetres, UCataclysmSkillEffects::IsStaggered(Ticked), Ticked'):
         "the applier's dot_damage on each tick its stats priced, with the "

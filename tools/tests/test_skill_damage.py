@@ -42,6 +42,13 @@ def ruled_rows(rows) -> list[sd.Row]:
     return [row for row in rows if written_then(row.slot, row.name)]
 
 
+@pytest.fixture
+def the_share_of_that_day(monkeypatch) -> None:
+    """The share of heavily armoured creatures on 2026-12-16, 5 of 14, for a test that replays that day's edit: the pin
+    and the workbook's older cells were made with it. The Void's two creatures made it 5 of 16 on 2026-12-22."""
+    monkeypatch.setattr(sd, "HEAVILY_ARMOURED", 5.0 / 14.0)
+
+
 @pytest.fixture(scope="module")
 def heavy(rows) -> dict[str, sd.Figure]:
     return sd.figures(rows, "Heavy")
@@ -98,7 +105,7 @@ def test_the_written_check_reports_a_row_one_off_its_figure(heavy, csv_by_name):
 def test_the_batch_is_every_heavy_strike_and_projectile(heavy, rows):
     expected = {row.name for row in rows if row.slot == "Heavy" and row.shape in ("Strike", "Projectile")}
     assert set(heavy) == expected
-    assert len(heavy) == 44
+    assert len(heavy) == 45
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -151,7 +158,7 @@ def test_rows_that_do_the_same_thing_may_share_a_figure_and_the_check_reports_ro
         f"{figures['Quench'].damage}: Quench, Hollow Cut, Quench's Twin"]
 
 
-def test_the_slots_middle_skill_keeps_the_slots_figure(ruled_rows):
+def test_the_slots_middle_skill_keeps_the_slots_figure(ruled_rows, the_share_of_that_day):
     """Ruled Q1: one scale per slot, set so the method moves damage between skills and does not cut the slot.
 
     ASKED OF THE HEAVY'S ROWS WITHOUT THEIR USE TIMES since 2026-12-16. Its scale is pinned at what this solve gives
@@ -326,7 +333,7 @@ def test_a_batch_rows_cost_does_not_depend_on_its_damage():
 openpyxl = pytest.importorskip("openpyxl")
 
 
-def test_the_committed_workbook_holds_the_edit(tmp_path):
+def test_the_committed_workbook_holds_the_edit(tmp_path, the_share_of_that_day):
     """Against the workbook with `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out, which rewrote every Heavy's
     damage after this script (ruling B of 2026-12-16, `before_heavy_no_cooldown.py`)."""
     import reapply_skill_damage_workbook as script
@@ -358,7 +365,7 @@ def cell_of(book, sheet: str, key: str, column: str):
 
 
 @pytest.fixture
-def put_back(tmp_path) -> pathlib.Path:
+def put_back(tmp_path, the_share_of_that_day) -> pathlib.Path:
     """A copy of the workbook as this script found it: `tools/apply_heavy_no_cooldown_2026_12_16.py` taken out (ruling B
     of 2026-12-16), then the cells in `PUT_BACK` put back."""
     from before_heavy_no_cooldown import workbook

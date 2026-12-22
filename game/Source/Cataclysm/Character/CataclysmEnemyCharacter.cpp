@@ -41,12 +41,14 @@
 #include "Character/CataclysmHitLog.h"
 #include "Character/CataclysmEnemyModifiers.h"
 #include "Character/CataclysmEnemyRarity.h"
+#include "Character/CataclysmGatekeeperCharacter.h"
 // For what a kill drops. The rules live in the item module; this file
 // only says when they run and where the result lands.
 #include "Dungeon/CataclysmDungeonGameMode.h"
 #include "Character/CataclysmPlayerCharacter.h"
 #include "Dungeon/CataclysmDungeonModifierEffects.h"
 #include "Dungeon/CataclysmEnemyScore.h"
+#include "Dungeon/CataclysmGraveyardHeadstones.h"
 #include "Items/CataclysmDropRoll.h"
 #include "Player/CataclysmGameMode.h"
 #include "Items/CataclysmDroppedItem.h"
@@ -831,6 +833,62 @@ void ACataclysmEnemyCharacter::Tick(float DeltaSeconds)
 	{
 		Brain->LandWindUpIfDue();
 	}
+	StepTheClimb(DeltaSeconds);
+}
+
+void ACataclysmEnemyCharacter::BeginTheClimb(double StandingZ)
+{
+	bClimbing = true;
+	ClimbSeconds = 0.0f;
+	ClimbStandingZ = StandingZ;
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		Movement->StopMovementImmediately();
+		Movement->DisableMovement();
+	}
+	// SET, NOT SWEPT: a swept move would stop at the floor it has to start under. Teleported, so no velocity is derived.
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, StandingZ - FCataclysmOpenGrave::ClimbDepthAt(0.0f)), /*bSweep=*/false,
+					 nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::StepTheClimb(float Seconds)
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	ClimbSeconds += FMath::Max(0.0f, Seconds);
+	if (ClimbSeconds >= FCataclysmOpenGrave::ClimbSeconds)
+	{
+		EndTheClimb();
+		return;
+	}
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ - FCataclysmOpenGrave::ClimbDepthAt(ClimbSeconds)),
+					 /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACataclysmEnemyCharacter::EndTheClimb()
+{
+	if (!bClimbing)
+	{
+		return;
+	}
+	bClimbing = false;
+	const FVector Here = GetActorLocation();
+	SetActorLocation(FVector(Here.X, Here.Y, ClimbStandingZ), /*bSweep=*/false, nullptr, ETeleportType::TeleportPhysics);
+	UCharacterMovementComponent* Movement = GetCharacterMovement();
+	if (Movement && !UCataclysmSkillEffects::IsDead(this))
+	{
+		Movement->SetMovementMode(MOVE_Walking);
+	}
+}
+
+FVector ACataclysmEnemyCharacter::LocationToSave() const
+{
+	const FVector Here = GetActorLocation();
+	return bClimbing ? FVector(Here.X, Here.Y, ClimbStandingZ) : Here;
 }
 
 void ACataclysmEnemyCharacter::NoteHeldBy(const AActor* Holder, float UntilSeconds,
@@ -866,8 +924,27 @@ void ACataclysmEnemyCharacter::NoteDisplaced()
 	HeldChargeStartCm = -1.0f;
 }
 
+void ACataclysmEnemyCharacter::KeepFromMovingItself(float Seconds)
+{
+	if (const UWorld* World = GetWorld())
+	{
+		KeptFromMovingItselfUntilSeconds =
+			FMath::Max(KeptFromMovingItselfUntilSeconds, static_cast<float>(World->GetTimeSeconds()) + Seconds);
+	}
+}
+
+bool ACataclysmEnemyCharacter::IsKeptFromMovingItself() const
+{
+	const UWorld* World = GetWorld();
+	return World && World->GetTimeSeconds() < KeptFromMovingItselfUntilSeconds && !IsBoss();
+}
+
 bool ACataclysmEnemyCharacter::MayMoveItselfTo(const FVector& Landing) const
 {
+	if (IsKeptFromMovingItself())
+	{
+		return false;
+	}
 	if (!IsHeld())
 	{
 		return true;
@@ -1507,6 +1584,23 @@ float ACataclysmEnemyCharacter::FeastingMultiplier() const
 	return 1.0f + Stacks * PerStack / 100.0f;
 }
 
+int32 ACataclysmEnemyCharacter::NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent)
+{
+	if (bLostInside)
+	{
+		UnpaidForFeedingDarkPercent += FMath::Max(0.0f, LowestHealthNotedForFeedingDark - HealthPercentNow);
+	}
+	LowestHealthNotedForFeedingDark = FMath::Min(LowestHealthNotedForFeedingDark, HealthPercentNow);
+	if (StepPercent <= 0.0f)
+	{
+		return 0;
+	}
+	// A HUNDREDTH OF A PERCENT OF ROOM, so shares that sum to a whole step are not a rounding short of it.
+	const int32 Steps = FMath::FloorToInt32((UnpaidForFeedingDarkPercent + 0.01f) / StepPercent);
+	UnpaidForFeedingDarkPercent = FMath::Max(0.0f, UnpaidForFeedingDarkPercent - Steps * StepPercent);
+	return Steps;
+}
+
 float ACataclysmEnemyCharacter::GroundDownPercentNow() const
 {
 	const UWorld* World = GetWorld();
@@ -1760,6 +1854,12 @@ void ACataclysmEnemyCharacter::BeginCharge(const FVector& ToPoint,
 		return;
 	}
 
+	// NOR ONE THAT A HOLDER OF LONG HORIZON HAS JUST MOVED. See `KeepFromMovingItself`.
+	if (IsKeptFromMovingItself())
+	{
+		return;
+	}
+
 	// ON THE CREATURE'S OWN HEIGHT, NOT THE POINT'S. The lane is a floor-plane
 	// thing and ToPoint arrives flattened onto the ground -- the controller
 	// captures it through FloorUnder for the same reason issue #471 flattened
@@ -1832,7 +1932,8 @@ void ACataclysmEnemyCharacter::AdvanceCharge(float DeltaSeconds)
 	// and this runs every frame. A charge covers metres inside one thinking pass,
 	// so a creature pinned mid-lane would otherwise keep going for a quarter of a
 	// second after it was held.
-	if (UCataclysmSkillEffects::IsPinned(this))
+	// AND SO DOES A MOVE BY A HOLDER OF LONG HORIZON, whose enemy "cannot charge" while it lasts.
+	if (UCataclysmSkillEffects::IsPinned(this) || IsKeptFromMovingItself())
 	{
 		CancelCharge();
 		return;
@@ -2491,6 +2592,13 @@ void ACataclysmEnemyCharacter::DrawModifiersForRarity(int32 FromTheFloor)
 	const UDataTable* ModifierTable = UCataclysmEnemyModifiers::LoadEnemyModifierTable();
 	TArray<FName> NotToDraw = ModifierRows;
 	NotToDraw.Append(UCataclysmEnemyModifiers::ClosedByInnateEffects(ModifierTable, DamageType, InnateEffectNames()));
+
+	// AND NO GATEKEEPER DRAWS VOID TWIN, which would stand a second one beside it: a floor's boss or a Cataclysm's own is
+	// one creature, and its floor knows it by this class. So its panel never names a modifier that does nothing. 2026-12-22.
+	if (IsA<ACataclysmGatekeeperCharacter>())
+	{
+		NotToDraw.Add(FName(FCataclysmVoidModifiers::VoidTwinRow));
+	}
 	const TArray<FName> Drawn = UCataclysmEnemyModifiers::Draw(
 		ModifierTable, DamageType, Shortfall, Stream, NotToDraw);
 
@@ -2668,7 +2776,9 @@ void ACataclysmEnemyCharacter::ApplyStartingAttributes(const TCHAR* Caller, bool
 		const float ScaledHealth = StartingMaxHealth * HealthScale
 			* UCataclysmEnemyModifiers::MaxHealthMultiplier(ModifierRows)
 			* CommanderHealthMultiplier
-			+ OneOnOneAddedMaxHealth;
+			+ OneOnOneAddedMaxHealth
+			// AND WHAT THE SECOND HALF OF A SPLIT CREATURE NEEDS TO HOLD ITS SHARE, for the same reason. 2026-12-22.
+			+ VoidModifierState.AddedMaxHealth;
 
 		// MAXIMUM FIRST, THEN CURRENT, and the order is not incidental. The vital
 		// attribute set clamps health to the maximum in PreAttributeChange, so
@@ -3147,6 +3257,8 @@ void ACataclysmEnemyCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (EndPlayReason == EEndPlayReason::Destroyed)
 	{
 		UCataclysmEnemyModifiers::EndOneOnOne(this);
+		// AND SO DOES WHAT THE VOID'S MODIFIERS PUT DOWN. After a death there is none: its ground is the floor's. 2026-12-22.
+		FCataclysmVoidModifiers::EndWhatItPutDown(this);
 	}
 	Super::EndPlay(EndPlayReason);
 }

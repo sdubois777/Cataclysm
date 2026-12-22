@@ -1735,6 +1735,15 @@ FCataclysmFloorShape FCataclysmFloorGenerator::RollShape(
 	Shape.CavernSolidNeighboursToFill = Stream.RandRange(
 		LeastCavernFillThreshold, MostCavernFillThreshold);
 
+	// AND THE WIDE KIND STARTS WITH LESS GROUND, at the same place in its own range. NO DRAW OF ITS OWN, so every other
+	// number here is the one it was for its seed.
+	if (Shape.CavernSolidNeighboursToFill == MostCavernFillThreshold)
+	{
+		Shape.CavernInitialFloorChance = FMath::GetMappedRangeValueClamped(
+			FVector2f(LeastCavernFloorChance, MostCavernFloorChance),
+			FVector2f(LeastWideCavernFloorChance, MostWideCavernFloorChance), Shape.CavernInitialFloorChance);
+	}
+
 	// HOW LONG AN ARENA IS. Separately per axis, so an arena can be a corridor
 	// of a room rather than always a circle.
 	Shape.ArenaScaleX = Stream.FRandRange(LeastArenaScale, MostArenaScale);
@@ -2313,13 +2322,17 @@ FCataclysmFloorPlan FCataclysmFloorGenerator::Generate(const FCataclysmFloorRequ
 			? GenPlaceEndsFarApart(Plan)
 			: GenPlaceEnds(Plan, Stream, Rooms, Request.bExitAlongTheWalk, Request.bBossRoom);
 
-		if (bEnds && Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor)
+		// A CAVERN THAT IS NEARLY ALL OPEN IS NOT A CAVE. See `MostCavernOpenShare`.
+		const bool bTooOpen = Request.Layout == ECataclysmFloorLayout::Caverns
+			&& Plan.FloorCount() > MostCavernOpenShare * (Shape.Width - 2) * (Shape.Height - 2);
+
+		if (bEnds && Plan.IsBuilt() && Plan.FloorCount() >= EnoughFloor && !bTooOpen)
 		{
 			return Plan;
 		}
 	}
 
-	// Every attempt was too small or produced nothing to stand on. The plan is
+	// Every attempt was too small, too open for a cavern, or produced nothing to stand on. The plan is
 	// returned as it stands rather than faked, so the caller and the tests see
 	// the truth: `IsBuilt` is false or `OpenFraction` is below MinOpenFraction,
 	// and `Attempts` says the re-rolls were used up.

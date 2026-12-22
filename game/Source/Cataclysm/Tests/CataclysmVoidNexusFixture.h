@@ -170,6 +170,12 @@ namespace CataclysmVoidNexusTest
 			Player->SetActorLocation(Standing(*Player, Room.At(Bearing, Along, 0.0)));
 		}
 
+		/** What a steady pull of `Cm` moves the player: their class's crowd control resistance shortens it. */
+		double Pulled(double Cm) const
+		{
+			return UCataclysmSkillEffects::ShoveAfterCrowdControlResistance(Player, static_cast<float>(Cm));
+		}
+
 		/** How far the player is from the middle, along the floor. */
 		double PlayersDistance() const
 		{
@@ -230,6 +236,16 @@ namespace CataclysmVoidNexusTest
 		return Boss;
 	}
 
+	/** `Boss`'s fight until its clock says `Seconds`. */
+	inline void PassUntil(const FNexusFight& Fight, ACataclysmVoidNexusCharacter* Boss, float Seconds,
+						  TFunctionRef<void()> EachStep = [] {})
+	{
+		for (int32 Steps = 0; Steps < 6000 && Boss->FightSeconds() < Seconds - 0.01f; ++Steps)
+		{
+			Fight.Pass(Boss, 0.05f, EachStep);
+		}
+	}
+
 	/** What `Do` takes from the player's health, with nothing healing them meanwhile. */
 	inline float LostTo(const FNexusFight& Fight, TFunctionRef<void()> Do)
 	{
@@ -267,6 +283,20 @@ namespace CataclysmVoidNexusTest
 		System->SetNumericAttributeBase(Vital::GetHealthAttribute(),
 										System->GetNumericAttribute(Vital::GetMaxHealthAttribute()) * Fraction);
 		Boss->RefreshPhase();
+	}
+
+	/**
+	 * A dungeon game mode in the fight's world whose floor is the room, so voidlings can be raised in it and cling: its beat
+	 * is `Mode->Tick(ACataclysmDungeonGameMode::SecondsBetweenWaveChecks)`. It builds no floor of its own.
+	 */
+	inline ACataclysmDungeonGameMode* GiveTheRoomADungeon(FAutomationTestBase& Test, const FNexusFight& Fight)
+	{
+		ACataclysmDungeonGameMode* Mode = Fight.Room.World->SpawnActor<ACataclysmDungeonGameMode>();
+		if (Test.TestNotNull(TEXT("set-up: a dungeon game mode"), Mode))
+		{
+			Mode->CurrentFloor = Fight.Room.Floor;
+		}
+		return Mode;
 	}
 
 	/** One blow no health survives. */

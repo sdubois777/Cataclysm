@@ -239,7 +239,7 @@ def hold_and_floor_problems(vital: str, template: str) -> list[str]:
     if not re.search(r"Hit\.CritMultiplier = FMath::Min\(Hit\.CritMultiplier,\s*"
                      r"UCataclysmDamageCalculation::NoExtraCriticalMultiplier\);", code):
         problems.append("Humility does not hold the critical multiplier at 100 with FMath::Min")
-    if not re.search(r"FName\(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat\), AssetTags,\s*"
+    if not re.search(r"FName\(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat\), CriticalTags,\s*"
                      r"0\.0f\) > 0\.0f", code):
         problems.append("Humility's flag is not asked with the blow's tags and read as above nought")
     pay = function_code(code_lines(template), "void UCataclysmSkillTemplate::PayHealthCost()")

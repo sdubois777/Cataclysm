@@ -1310,6 +1310,9 @@ public:
 	TWeakObjectPtr<class ACataclysmOneOnOneArena> OneOnOneArena;
 	float OneOnOneAddedMaxHealth = 0.0f;
 
+	/** What the Void's enemy modifiers keep on the creature that carries them. 2026-12-22. NOT SAVED. */
+	FCataclysmVoidModifierState VoidModifierState;
+
 	/**
 	 * Writes the attribute changes this creature's modifiers ask for.
 	 *
@@ -1550,10 +1553,33 @@ public:
 
 	/**
 	 * Where a save records this creature as standing (`FCataclysmSaveGather::CreatureFrom`): where it is, unless it is
-	 * part-way into a movement a load does not resume. A Risen climbing out of its grave is saved where it will stand, so
-	 * it loads standing (slice 3c of the Death boss, G7).
+	 * part-way into a movement a load does not resume. One climbing out of the ground is saved where it will stand, so it
+	 * loads standing (slice 3c of the Death boss, G7).
 	 */
-	virtual FVector LocationToSave() const { return GetActorLocation(); }
+	FVector LocationToSave() const;
+
+	/**
+	 * CLIMB OUT OF THE GROUND: put it `FCataclysmOpenGrave::ClimbDepthCm` below `StandingZ` with its walking switched off,
+	 * to rise to `StandingZ` over `FCataclysmOpenGrave::ClimbSeconds`. It does nothing hostile meanwhile and can be struck
+	 * throughout. THE DEATH ARENA'S RISEN DO, from their graves (slice 3c of the Death boss, G6), and since 2026-12-22 THE
+	 * VOID NEXUS'S VOIDLINGS, from its dark seals: one climb, so a player reads both the same way.
+	 */
+	void BeginTheClimb(double StandingZ);
+
+	/** Steps the climb by `Seconds`: raised to its depth at that point, and ended when it is done. Its `Tick` calls it. */
+	void StepTheClimb(float Seconds);
+
+	/**
+	 * Ends the climb now: at its standing height, walking again unless it is dead. The Death boss's Harvest calls it when
+	 * it draws a climbing Risen (G9), and a test may.
+	 */
+	void EndTheClimb();
+
+	/** Whether it is still climbing out of the ground. */
+	bool IsClimbing() const { return bClimbing; }
+
+	/** Seconds since its climb began. */
+	float ClimbedSeconds() const { return ClimbSeconds; }
 
 	/**
 	 * A creature the floor made its medic starts nothing hostile.
@@ -1577,8 +1603,9 @@ public:
 		// long as the player stays away, so a modifier aura or charge of its own would be a second attack. Issue #2740.
 		// AND A CATACLYSM ARENA'S BOSS THAT IS STILL WAITING FOR THE PLAYER'S FIRST ACTION, which also pauses its modifier
 		// rows (`bWaitsForThePlayersFirstAction`).
+		// AND ONE CLIMBING OUT OF THE GROUND (`BeginTheClimb`), until it stands.
 		return bHealsAlliesForTheFloorRule || bGuidesThePlayerForTheFloorRule || bIsPlaguebearer || bIsAnEchoOfThePast
-			|| bWaitsForThePlayersFirstAction;
+			|| bWaitsForThePlayersFirstAction || bClimbing;
 	}
 
 	/**
@@ -1934,6 +1961,21 @@ public:
 	 */
 	void NoteBothSpeedsSlowed(float Percent, float UntilSeconds);
 
+	/**
+	 * The Void aura Feeding Dark, 2026-12-22: "The same happens each time a Boss within it has lost 2% of its maximum
+	 * health." How many whole steps of `StepPercent` this Boss has now lost and nothing has been paid for.
+	 *
+	 * `HealthPercentNow` is its share of health now, and `bLostInside` whether what it lost since the last call was
+	 * lost inside the aura; when it was not, the loss is noted and pays nothing. NEVER TWICE FOR THE SAME SHARE: only
+	 * health below the lowest share noted yet counts, so a Boss that heals pays again only once it is below that.
+	 * What is less than a step is kept for the next one. KEPT ON THE CREATURE, so switching the aura off and on
+	 * changes nothing.
+	 */
+	int32 NoteHealthForFeedingDark(float HealthPercentNow, bool bLostInside, float StepPercent);
+
+	/** The lowest share of its health a Feeding Dark has noted, in percent; 100 before any has. Saved. */
+	float LowestHealthNotedForFeedingDark = 100.0f;
+
 	/** The share Ground Down or the Siphon takes off both speeds right now, the
 	 *  larger of the two, 0 to 100. */
 	float GroundDownPercentNow() const;
@@ -1960,6 +2002,15 @@ public:
 	 * document separates displacement from what the target does.
 	 */
 	void NoteDisplaced();
+
+	/**
+	 * Long Horizon of the Singularity's tree (2026-12-22): an enemy its holder moved "cannot charge, leap, dash or blink"
+	 * for 3 seconds. Each later move starts them again. A BOSS KEEPS ITS OWN MOVES, so `IsKeptFromMovingItself` answers no
+	 * for one. It still walks. Asked where a charge begins and at each step of one, by `MayMoveItselfTo` for a blink, and
+	 * by the brain, which then chooses another ability.
+	 */
+	void KeepFromMovingItself(float Seconds);
+	bool IsKeptFromMovingItself() const;
 
 	/**
 	 * Whether this creature may move itself to `Landing`: always when it is not
@@ -2453,6 +2504,9 @@ public:
 	float GroundDownUntil = -1.0f;
 	float GroundDownPercent = 0.0f;
 
+	/** Percent of its maximum health lost inside a Feeding Dark and not paid for yet, less than one step. Not saved. */
+	float UnpaidForFeedingDarkPercent = 0.0f;
+
 	/** The Siphon's slow of both speeds and when it ends, in world seconds. */
 	float BothSpeedsSlowedPercent = 0.0f;
 	float BothSpeedsSlowedUntil = -1.0f;
@@ -2465,6 +2519,9 @@ public:
 	TWeakObjectPtr<const AActor> HeldBy;
 	float HeldUntil = -1.0f;
 	float HeldRadiusCm = 0.0f;
+
+	/** When `KeepFromMovingItself` ends, in world seconds; negative means never set. */
+	float KeptFromMovingItselfUntilSeconds = -1.0f;
 	FVector HeldLastLocation = FVector::ZeroVector;
 	float HeldChargeStartCm = -1.0f;
 
@@ -3401,4 +3458,9 @@ private:
 	 */
 	bool SetChargeStepHeight(const FVector& From, float RemainingCm,
 							 float StepCm, FVector& Step) const;
+
+	/** The climb out of the ground (`BeginTheClimb`): whether one is under way, for how long, and where it will stand. */
+	bool bClimbing = false;
+	float ClimbSeconds = 0.0f;
+	double ClimbStandingZ = 0.0;
 };

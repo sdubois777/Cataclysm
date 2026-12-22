@@ -43,13 +43,16 @@ from apply_skill_enchantments_2026_12_04 import (  # noqa: E402
     _Plan,
     take_out_rows,
 )
+from apply_code_built_rows_batch2_2026_12_14 import _more  # noqa: E402
 from apply_war_skill_enchantments_batch1_2026_12_09 import _flat  # noqa: E402
 
 SKILL_ENCHANTMENTS = (
     SkillEnchantment(
         "WAR-WHP-U-6",
-        'Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile', 2,
-        "Item.Weapon.Whip, Element.War, Slot.Ultimate", (_flat("strike_spin_left_where_cast", 1),)),
+        # "78% LESS DAMAGE" SINCE 2026-12-22, written by `apply_many_hit_ultimates_2026_12_22.py`.
+        'Your Whirlwind of Steel is left as a 7 meter storm where you cast it for 4 seconds, and you act freely meanwhile, but its lashes deal 78% less damage', 2,
+        "Item.Weapon.Whip, Element.War, Slot.Ultimate",
+        (_flat("strike_spin_left_where_cast", 1), _more("attack_damage", -78))),
     SkillEnchantment(
         "WAR-FST-U-1",
         'During Unchained Fury every punch also hits the nearest other enemy within 4 metres for 50% damage', 2,

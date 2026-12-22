@@ -100,6 +100,8 @@ CREDITS_NOTHING_BY_RULE: dict[tuple[str, str, str, int], str] = {
         _CREATURE + "; a creature modifier's aura",
     ("Character/CataclysmEnemyModifiers.cpp", "UCataclysmEnemyModifiers::TetherOnHealthLost", "ApplyDamageOverTime", 0):
         _CREATURE + "; Death's Soul Tether, a share of the health a creature lost laid on whoever struck it",
+    ("Character/CataclysmVoidModifiers.cpp", "FCataclysmVoidModifiers::OnHit", "UCataclysmAilments::Apply", 0):
+        _CREATURE + "; the Void's All Consuming, Void Splinter laid by a creature's hit",
     ("Dungeon/CataclysmDungeonGameMode.cpp", "ACataclysmDungeonGameMode::NoteDeathForPlagueHarbingers",
      "UCataclysmAilments::Apply", 0): _CREATURE + "; a dungeon modifier at a creature's death",
     ("Dungeon/CataclysmDungeonGameMode.cpp", "ACataclysmDungeonGameMode::NoteDeathForSporeClouds",

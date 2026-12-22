@@ -49,8 +49,6 @@ const TCHAR* UCataclysmFervour::HealthRestoredOnKillStat =
 const TCHAR* UCataclysmFervour::IncreasedDamageBoughtPerExtraEnemyHitStat =
 	TEXT("increased_damage_bought_per_extra_enemy_hit");
 const TCHAR* UCataclysmFervour::PerEnemyHitStat = TEXT("fervour_per_enemy_hit");
-const TCHAR* UCataclysmFervour::HealthRestoredOnKillAtNoCostStat =
-	TEXT("health_restored_on_kill_at_no_cost");
 const TCHAR* UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat =
 	TEXT("health_restored_on_kill_of_current_percent");
 const TCHAR* UCataclysmFervour::DecayGraceSecondsStat =
@@ -564,7 +562,8 @@ float UCataclysmFervour::GainPerSecondStep(
 		FName(PerSecondStat), FGameplayTagContainer(), 0.0f);
 
 	// AND THE RITUALIST'S RATE, WHICH IS PER MINION RATHER THAN FLAT.
-	// Issue #1518: "1 per second for each minion you have".
+	// Issue #1518: "1 per second for each minion you have, not counting traps
+	// and gadgets".
 	//
 	// A SECOND STAT RATHER THAN A SECOND VALUE OF THE ONE ABOVE, so the
 	// Ritualist's `Binding Sigils` node -- "+2% increased Fervour gained from
@@ -573,9 +572,10 @@ float UCataclysmFervour::GainPerSecondStep(
 	// trees, so a character holding both nodes is ordinary.
 	//
 	// THE MINION COUNT IS NOT MULTIPLIED IN HERE. The row carries the scale
-	// `minions_held`, so `StatForSkill` has already multiplied the rate by how
-	// many minions the character is commanding, counted from the world at the
-	// moment of this call. A Ritualist commanding nothing gets zero out of this
+	// `minions_held_besides_devices`, so `StatForSkill` has already multiplied
+	// the rate by how many minions the character is commanding, counted from the
+	// world at the moment of this call, with its traps and gadgets left out
+	// (since 2026-12-21). A Ritualist commanding nothing gets zero out of this
 	// line and no special case is needed to make that true.
 	//
 	// ASKED FOR RATHER THAN READ OFF THE ATTRIBUTE, and the fallback is zero
@@ -1044,26 +1044,18 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 		return 0.0f;
 	}
 
-	const UCataclysmClassResourceAttributeSet* Resource =
-		AbilitySystem->GetSet<UCataclysmClassResourceAttributeSet>();
 	const UCataclysmAbilitySystemComponent* Cataclysm =
 		Cast<const UCataclysmAbilitySystemComponent>(AbilitySystem);
-	if (!Resource || !Cataclysm)
+	if (!Cataclysm)
 	{
-		// No class resource set means no attribute to hold the option, which is
-		// every enemy.
 		return 0.0f;
 	}
 
-	// THE OPTIONS FIRST, BECAUSE THEY REFUSE ALMOST EVERYONE. Zero for every
-	// character without Long Hold or Last Breath, so nobody else reads their
-	// health on a kill.
-	const float OfMaximum = FMath::Max(0.0f, Cataclysm->StatForSkill(
-		FName(HealthRestoredOnKillAtNoCostStat), FGameplayTagContainer(),
-		Resource->GetHealthRestoredOnKillAtNoCost()));
+	// THE NODE FIRST, BECAUSE IT REFUSES ALMOST EVERYONE. Zero for every
+	// character without Last Breath, so nobody else reads their health on a kill.
 	const float OfCurrent = FMath::Max(0.0f, Cataclysm->StatForSkill(
 		FName(HealthRestoredOnKillOfCurrentPercentStat), FGameplayTagContainer(), 0.0f));
-	if (OfMaximum <= 0.0f && OfCurrent <= 0.0f)
+	if (OfCurrent <= 0.0f)
 	{
 		return 0.0f;
 	}
@@ -1079,11 +1071,9 @@ float UCataclysmFervour::RestoreHealthOnKillAtNoCost(
 	}
 
 	// `TopUp`, FOR THE REASON `RestoreHealthOnKill` GIVES: the same ceiling and
-	// the same received-healing reductions as every other restoration. Long
-	// Hold's share of maximum and Last Breath's of the health held at the kill,
-	// as one restoration.
-	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth,
-								  Maximum * OfMaximum / 100.0f + Before * OfCurrent / 100.0f);
+	// the same received-healing reductions as every other restoration. A share
+	// of the health held at the kill.
+	UCataclysmRegeneration::TopUp(*AbilitySystem, Health, MaxHealth, Before * OfCurrent / 100.0f);
 
 	return AbilitySystem->GetNumericAttribute(Health) - Before;
 }
@@ -1939,6 +1929,12 @@ float UCataclysmFervour::GainOnEnemyMoved(UAbilitySystemComponent* AbilitySystem
 	// SUMMED IN THE FERVOUR LOG AS A PER-SECOND SOURCE, since a steady pull pays for each of a pack every second.
 	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on an enemy moved"), /*bPerSecond=*/true);
 	return GainStated(AbilitySystem, PerMove);
+}
+
+float UCataclysmFervour::GainOnAMoveFallingShort(UAbilitySystemComponent* AbilitySystem, float Stated)
+{
+	const FCataclysmFervourSource FervourLogSource(AbilitySystem, TEXT("gain on a move falling short"), /*bPerSecond=*/true);
+	return GainStated(AbilitySystem, Stated);
 }
 
 float UCataclysmFervour::MoveDecayStep(UAbilitySystemComponent* AbilitySystem, float SecondsInStep)

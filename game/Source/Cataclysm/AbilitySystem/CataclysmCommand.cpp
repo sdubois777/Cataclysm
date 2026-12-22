@@ -678,10 +678,14 @@ namespace
 		// WITH THE MINION'S OWN TYPE TAGS, since issue #1833's deployable Part 1,
 		// so "Gadgets fire 20%-40% faster" reaches a machine and not an imp. A
 		// thrall is no minion actor and carries none.
+		// AND NAMING THE MINION SINCE 2026-12-21, so a gadget's own readings are
+		// judged: the attack speed of Overclock, Last Stand Protocol and Jury
+		// Rigged then reaches a Bolt Turret and a Ballista.
 		const ACataclysmMinion* Minion = Cast<ACataclysmMinion>(Follower);
 		return FMath::Max(0.0f, Theirs->IncreasesForStat(
 			FName(TEXT("minion_attack_speed")),
-			Minion ? Minion->TypeTags : FGameplayTagContainer()));
+			Minion ? Minion->TypeTags : FGameplayTagContainer(),
+			/*AskingMinion=*/Follower));
 	}
 }
 
@@ -1136,7 +1140,7 @@ float UCataclysmCommand::ReservedFervourAmong(const AActor* Commander, const TAr
 	return Reserved;
 }
 
-bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve)
+bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReserve, float FreedFirst)
 {
 	if (NewReserve <= 0.0f)
 	{
@@ -1153,7 +1157,7 @@ bool UCataclysmCommand::HasRoomToReserve(const AActor* Commander, float NewReser
 	// AGAINST THE WHOLE MAXIMUM, NOT WHAT IS IN THE POOL RIGHT NOW. A reservation
 	// is a standing claim rather than a payment, so spending Fervour does not
 	// cost a thrall or an imp.
-	return ReservedFervourOf(Commander) + Cataclysm->FervourKeptForAComingFollower + NewReserve
+	return ReservedFervourOf(Commander) - FreedFirst + Cataclysm->FervourKeptForAComingFollower + NewReserve
 		<= Cataclysm->MaximumClassResource();
 }
 
@@ -1540,6 +1544,9 @@ bool UCataclysmCommand::Subjugate(AActor* Commander, AActor* Enemy)
 		// that stood on every later floor. A thrall never calls 1 On 1 again: the row is once a carrier's life, and a
 		// thrall calls it only on a player who is its enemy.
 		UCataclysmEnemyModifiers::EndOneOnOne(Creature);
+		// AND ITS VOID MODIFIERS LET GO, as at its death: a rift or a patch it left stays the floor's. A thrall puts none
+		// down again. 2026-12-22.
+		FCataclysmVoidModifiers::LetGoOfWhatItPutDown(Creature);
 	}
 
 	// WHEN IT CAME UNDER COMMAND, for A Second Self's "held longest", and not

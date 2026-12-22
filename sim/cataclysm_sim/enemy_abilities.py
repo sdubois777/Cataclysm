@@ -222,7 +222,11 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # The Void Fist's Appetite, whose holder's blows kill what they
                  # leave below a share of its health, joined the same day. No
                  # enemy ability uses it.
-                 "KillsBelowPercent"),
+                 "KillsBelowPercent",
+                 # The Void Dagger's Hollow Edge, whose holder's hits come again
+                 # a moment later, joined on 2026-12-22. No enemy ability uses
+                 # either.
+                 "HitsAgainPercent", "HitsAgainAfter"),
     # `MaxTargets` JOINED ON 2026-09-01, and the engine had always read it: all
     # three movement modes that hit anything hand it straight to the targeting
     # search. The Spear's Nail Down impales "the first enemy you reach" where the
@@ -258,7 +262,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                  # The Void Wand's Step Between, a blink that silences, and the
                  # Void Whip's Dragged Under, one that takes the enemies near it
                  # along, joined the same day. No enemy ability uses either.
-                 "SilenceSeconds", "TakesEnemiesAlong"),
+                 "SilenceSeconds", "TakesEnemiesAlong",
+                 # The Void Dagger's Trade Places, a swap with an enemy, joined
+                 # on 2026-12-22. No enemy ability uses it.
+                 "SwapsWithEnemy"),
     # `Taunts` joined on 2026-11-24 with the Death skills (issue #2885, the
     # Crossbow draft's C3) on Summon and Deployable: what a row raises or places
     # taunts the enemies within the row's Radius of it. No enemy ability uses it.
@@ -285,7 +292,10 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
                    "TrapFervourReserve", "Taunts", "SiphonsAround"),
     # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
     # caster's hits count as from behind for that long. No enemy ability uses it.
-    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds"),
+    # The last three joined on 2026-12-22 (Feeding Dark): what a death inside pays,
+    # and how much a Boss loses for the same. No enemy ability uses them.
+    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds", "DeathHealthPercent", "DeathCooldownSeconds",
+             "BossHealthStepPercent"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's
@@ -415,7 +425,7 @@ LONGEST_DESIGNED_STUN = 1.5
 #: position with a minion's, `Recall` returns to a mark left earlier rather than
 #: departing, and `Flicker` repeats, arriving at one enemy after another. No
 #: enemy ability uses any of the three.
-MOVEMENT_MODES = ("Leap", "Charge", "Blink", "Swap", "Recall", "Flicker")
+MOVEMENT_MODES = ("Leap", "Charge", "Blink", "Swap", "Recall", "Flicker", "Inside")
 
 #: The seven slots in `game/Data/SkillSlots.csv`. An enemy ability declares one
 #: for the same reason a player skill does: the slot says what kind of thing it

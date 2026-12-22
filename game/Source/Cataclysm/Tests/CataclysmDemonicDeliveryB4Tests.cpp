@@ -68,13 +68,13 @@ namespace CataclysmDemonicDeliveryB4Test
 	constexpr const TCHAR* EmberpierceRowTags = TEXT("Item.Weapon.Dagger, Element.Demonic, Slot.Heavy");
 	constexpr float EmberpiercePercent = 261.0f;
 
-	/** Everywhere at Once, the Demonic Dagger's ultimate, verbatim, and its 30%. */
+	/** Everywhere at Once, the Demonic Dagger's ultimate, verbatim, and its 140%. */
 	constexpr const TCHAR* FlickerCell =
 		TEXT("Mode=Flicker; Range=10; Duration=4; Interval=0.33; Burn=1; RearHits=1; Untargetable=1");
 	constexpr const TCHAR* FlickerTags = TEXT("Item.Weapon.Dagger, Element.Demonic, Type.Strike, Type.Melee, "
 											  "Stat.Defense.Evasion, Keyword.DoT.Burn, Slot.Ultimate");
 	constexpr const TCHAR* FlickerRowTags = TEXT("Item.Weapon.Dagger, Element.Demonic, Slot.Ultimate");
-	constexpr float FlickerPercent = 30.0f;
+	constexpr float FlickerPercent = 140.0f;
 
 	/** Burning Wrath, the Demonic Greataxe's support, verbatim. */
 	constexpr const TCHAR* WrathCell =

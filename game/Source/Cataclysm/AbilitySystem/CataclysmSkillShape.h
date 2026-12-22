@@ -94,12 +94,8 @@ enum class ECataclysmMovementMode : uint8
 	 * only a destination; this needs a creature standing somewhere useful, so
 	 * the Staff's minions become a mobility resource as well as a damage one.
 	 *
-	 * **NOT BUILT. IT RUNS AS A LEAP.** The Movement template has no branch for
-	 * it, so Vesselstep moves the caster to the aimed point and leaves the minion
-	 * where it was. Issue #1139, which named three modes in this state;
-	 * `Recall` and `Flicker` below were built on 2026-09-02 and this is the one
-	 * left. The paragraph above describes what it is meant to do, not what it
-	 * does.
+	 * WITH `SwapsWithEnemy=1` IT IS AN ENEMY INSTEAD of a minion (`bSwapsWithEnemy` below): the Void Dagger's Trade
+	 * Places, 2026-12-22.
 	 */
 	Swap			UMETA(DisplayName = "Swap"),
 
@@ -121,6 +117,12 @@ enum class ECataclysmMovementMode : uint8
 	 * and Deployable did.
 	 */
 	Flicker			UMETA(DisplayName = "Flicker"),
+
+	/**
+	 * Into an enemy's body, where nothing can touch the caster, and out through its back when the key is let go or the
+	 * row's `Duration` is up. Under Its Skin, 2026-12-22 (`UCataclysmMovementSkill::StepInside`).
+	 */
+	Inside			UMETA(DisplayName = "Inside"),
 };
 
 /**
@@ -818,10 +820,11 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 * Percentage points of INCREASED damage an aura grants everyone on the
 	 * caster's side who is standing inside it.
 	 *
-	 * FIVE ROWS STATE ONE, each 8: Exposing Light, Miasma, Undertow, Unreason and
-	 * Gnawing Want. Conflagration stated it from issue #1182 until 2026-11-25,
-	 * when the owner replaced its ally half ("Go with A") and Pall of Ending's
-	 * became `AllyMoreDamage`; War's Blood and Iron never stated it.
+	 * FIVE ROWS STATE ONE, each 8: Exposing Light, Miasma, Unreason, Gnawing Want
+	 * and Undertow, which is a Corrupted Stalker's own since 2026-12-22.
+	 * Conflagration stated it from issue #1182 until 2026-11-25, when the owner
+	 * replaced its ally half ("Go with A") and Pall of Ending's became `AllyMoreDamage`; War's Blood and Iron never
+	 * stated it.
 	 *
 	 * THE ADDITIVE BUCKET, BECAUSE THE ROW SAYS `increased`. That word is not
 	 * decoration in this project: section VI of the design document reserves it
@@ -2069,6 +2072,47 @@ struct CATACLYSM_API FCataclysmSkillShapeParams
 	 */
 	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
 	bool bTakesEnemiesAlong = false;
+
+	/**
+	 * THE VOID DAGGER'S (2026-12-22), three keys. `HitsAgainPercent=<percent>` and `HitsAgainAfter=<seconds>` on a
+	 * SelfBuff, stated together: while the buff runs, every hit its holder lands is dealt to the same enemy again this
+	 * many seconds later, at this share of what it sent (`UCataclysmAbilitySystemComponent::RepeatThisHitLater`). The
+	 * second hit is not repeated. Hollow Edge. Nought for every row that states none; the parser refuses nought or
+	 * less.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float HitsAgainPercent = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float HitsAgainAfterSeconds = 0.0f;
+
+	/**
+	 * THE VOID'S FEEDING DARK (2026-12-22), three keys of an aura, stated together. "When an enemy dies within it, you
+	 * recover 2% of your maximum health and the remaining cooldowns of your skills become 0.5 seconds shorter. The same
+	 * happens each time a Boss within it has lost 2% of its maximum health."
+	 *
+	 * `DeathHealthPercent=<percent>` of the caster's maximum health and `DeathCooldownSeconds=<seconds>` off every
+	 * running cooldown are what one death pays. `BossHealthStepPercent=<percent>` is how much of its maximum health a
+	 * Boss loses for each further payment. A row making the caster's auras more effective raises the first two and not
+	 * the third. `UCataclysmAuraSkill::Feed`. The parser refuses nought or less, and one of the three without the rest.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float DeathHealthPercent = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float DeathCooldownSeconds = 0.0f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	float BossHealthStepPercent = 0.0f;
+
+	/**
+	 * `SwapsWithEnemy=1` on a Movement skill of `Mode=Swap`: the caster changes places with the enemy nearest the aim
+	 * that it can see within `Range`, and not with a minion, and the move's blow strikes that enemy alone. Never a
+	 * boss, nor an enemy immune to being moved. Trade Places. The parser refuses any figure but 1, and the key with
+	 * another mode.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Cataclysm|Skill Shape")
+	bool bSwapsWithEnemy = false;
 
 	/**
 	 * Whether this row leaves a trap of its own blast: at a move's departure point, where each scattered shot lands, or

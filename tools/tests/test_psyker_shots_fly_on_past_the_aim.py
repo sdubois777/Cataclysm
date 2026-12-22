@@ -122,12 +122,15 @@ def test_each_pillar_shot_is_sent_on_past_where_the_player_stood() -> None:
 
 
 def test_psychic_bolt_is_sent_on_past_where_its_target_stood() -> None:
-    """Psychic Bolt's `ACataclysmProjectile::Fire` passes `OnPastTheAim(GetActorLocation(), AimedAt)` as its aim."""
+    """Psychic Bolt's `ACataclysmProjectile::Fire` passes `OnPastTheAim(From, AimedAt)` as its aim,
+    `From` being a metre above the floor under the boss since 2026-12-22."""
     body = body_of(read_code(PSYKER), "void ACataclysmPsykerCharacter::UseEnemyAbility")
     arguments = arguments_of_call(body, "LastBoltFired = ACataclysmProjectile::Fire(")
-    assert arguments[:3] == ["this", "GetActorLocation()", "OnPastTheAim(GetActorLocation(), AimedAt)"], (
+    assert arguments[:3] == ["this", "From", "OnPastTheAim(From, AimedAt)"], (
         "Psychic Bolt must be sent on past where its target stood, as a pillar shot is (ruled 2026-12-06); it fires "
         f"with {arguments[:3]}")
+    assert "FloorUnder(this,GetActorLocation())" in squeezed(body), (
+        "Psychic Bolt must start from the floor under the boss and not from its middle, which is above the player's head")
 
 
 def test_the_reader_finds_a_call_only_outside_a_comment() -> None:

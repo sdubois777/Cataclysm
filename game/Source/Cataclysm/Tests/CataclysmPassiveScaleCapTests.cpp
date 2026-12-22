@@ -11,8 +11,9 @@
 
 /**
  * A passive row's cap on its scale, the `ScaleMaxSteps` column of `game/Data/PassiveEffects.csv`. The demonic tree
- * rework of 2026-11-24: the Ritualist's Wall of Servants reads "You take 1% less damage for each minion you have, up
- * to 20% less", and the owner answered that the per-minion damage reduction is capped at 20%. Until then the column
+ * rework of 2026-11-24: the Ritualist's Wall of Servants reads "You take 1% less damage for each minion you have", with
+ * traps and gadgets left out since 2026-12-21, "up to 20% less", and the owner answered that the per-minion damage
+ * reduction is capped at 20%. Until then the column
  * was an enchantment's alone (issue #1815) and a passive modifier carried no cap.
  *
  * MADE-UP TABLES, READ THROUGH THE REAL IMPORT AND THE REAL `UCataclysmPassiveTree::ModifiersFor`, so what is measured

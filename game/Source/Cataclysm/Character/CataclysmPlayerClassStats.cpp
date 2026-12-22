@@ -306,11 +306,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// creature's maximum health dealt, and the radius in metres. Issue #1515.
 		TEXT("minion_death_blast_percent_of_maximum_health"),
 		TEXT("minion_death_blast_radius_metres"),
-		// Nothing Stops It's two figures, read in
+		// Nothing Stops It's two, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a hit
-		// would kill: the seconds between saves, above zero meaning the option
-		// is held, and the seconds of no damage after one. Issue #1515.
-		TEXT("lethal_hit_survived_every_seconds"),
+		// would kill: the flag that a ready Ultimate is used instead, and the
+		// seconds of no damage after it. 2026-12-22.
+		TEXT("lethal_hit_uses_ultimate"),
 		TEXT("damage_immunity_after_lethal_hit_seconds"),
 		// Sacrificial Ward's seconds between wards, read in
 		// UCataclysmVitalAttributeSet::PostGameplayEffectExecute when a blow
@@ -1969,14 +1969,11 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// ACataclysmMinion::SkillTrapsDoNotExpireFor. No gameplay attribute and no
 		// base. (M1's trap cap bonus went with the cap, issue #2787.)
 		TEXT("traps_do_not_expire"),
-		// THE SABOTEUR'S TRAP TIMING, ruled by the coordinating session on 2026-11-25 (the C1 plan): Hair Trigger's
-		// instant arming, Delayed Fuse's extra second and Volatile Casing's seconds less for each other trap, read
-		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and Delayed
-		// Fuse's flag sparing a trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear.
-		// No gameplay attribute and no base.
-		TEXT("traps_arm_instantly"),
+		// DELAYED FUSE'S TWO, ruled by the coordinating session on 2026-11-25 (the C1 plan): its extra arming second, read
+		// off the player with the trap's type tags by ACataclysmMinion::SkillTrapArmingSecondsFor; and its flag sparing a
+		// trap still arming, read with Type.Trap by ACataclysmMinion::SetOffSkillTrapsNear. No gameplay attribute and no
+		// base.
 		TEXT("trap_arming_seconds_added"),
-		TEXT("trap_arming_seconds_less_per_other_trap"),
 		TEXT("traps_not_set_off_while_arming"),
 		// How far a use of a row that places a trap throws it toward the aim, in metres, read by
 		// UCataclysmSkillTemplate::TrapThrownCm with the skill's tags where UCataclysmSkillTemplate::PlaceItsTrapInstead
@@ -2014,7 +2011,8 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
 		// Traps layer 4, ruled 2026-10-21 (F1 to F9), for "Triggered traps have a
-		// 25%-50% chance to reset and rearm instead of being consumed", "Traps deal
+		// 25%-50% chance to reset and rearm after 3 seconds instead of being
+		// consumed", "Traps deal
 		// 100%-200% increased damage to the first enemy that triggers them",
 		// "Traps deal bonus damage equal to 5%-10% of the triggering enemy's
 		// maximum HP" and "Traps deal 30%-50% of their damage as a DoT over 3
@@ -2066,10 +2064,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		// of UCataclysmDamageCalculation::Resolve: Overwhelm takes half as much
 		// from its armour.
 		TEXT("armor_overwhelm_halved"),
-		// Thronged, Fervour off the Ultimate's cost, read in
-		// UCataclysmGameplayAbility::FervourCostFor with the skill's tags; its
-		// row is scaled by the enemies within 4 metres.
-		TEXT("ultimate_fervour_cost_reduction"),
+		// Thronged, 2026-12-22: the flag that the Ultimate's cooldown stands still,
+		// and the seconds taken off it each second, whose row is scaled by the
+		// enemies within 4 metres. Both read in
+		// UCataclysmAbilitySystemComponent::StepUltimateCooldown.
+		TEXT("ultimate_cooldown_stands_still"),
+		TEXT("ultimate_cooldown_taken_off_per_second"),
+		// Never Lets Go, how near an enemy with the character's Cripple is
+		// dragged from, read in UCataclysmNeverLetsGo::Step.
+		TEXT("enemies_with_your_cripple_dragged_within_metres"),
+		// Long Hold, 2026-12-22: the share of a hit held back, how near an enemy
+		// must be, the most that is held, the seconds the rest is taken over and
+		// what a kill removes. All read in UCataclysmAbilitySystemComponent, from
+		// DamageThatWouldBeHeldBack on.
+		TEXT("damage_held_while_enemies_near_percent"),
+		TEXT("damage_held_within_metres"),
+		TEXT("damage_held_most_health_percent"),
+		TEXT("damage_held_released_seconds"),
+		TEXT("damage_held_removed_on_kill_health_percent"),
 		// Stoked, seconds added to the grace before Fervour decays, read in
 		// UCataclysmFervour::DecayStep.
 		TEXT("fervour_decay_grace_seconds"),
@@ -2101,6 +2113,27 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("fervour_per_enemy_moved"),
 		TEXT("fervour_move_decay_per_second"),
 		TEXT("fervour_move_decay_grace_seconds"),
+		// ITS KEYSTONE A CROWD OF ONE, a switch: a Boss, and an enemy with nobody within 4 metres, counts as having four
+		// other enemies near it. Asked by UCataclysmNeighbours::CountsAsACrowd. No attribute and no base.
+		TEXT("lone_enemy_counts_as_a_crowd"),
+		// AND WHAT A MOVE OF AN ENEMY DOES, 2026-12-22, all of them asked by UCataclysmEnemyMoves: Pulled Short's Fervour,
+		// Spent Distance's and Crushed Together's percent of weapon damage, Heavy Landing's seconds, Mutual Attraction's and
+		// Infall's metres, Long Horizon's percent, Dense Matter's switch, Inversion's switch and percent, and Heaviest
+		// Body's switch. No attribute and no base.
+		TEXT("fervour_on_a_move_falling_short"),
+		TEXT("weapon_damage_per_metre_a_move_falls_short"),
+		TEXT("weapon_damage_per_neighbour_of_a_moved_enemy"),
+		TEXT("long_moves_knock_down_seconds"),
+		TEXT("hit_pulls_neighbours_metres"),
+		TEXT("kill_pulls_enemies_within_metres"),
+		TEXT("moved_enemies_slowed_percent"),
+		TEXT("cannot_be_moved"),
+		TEXT("pulls_push_away"),
+		TEXT("weapon_damage_when_pushed_into_a_wall_or_an_enemy"),
+		TEXT("pulls_go_to_the_strongest"),
+		// AND ITS STARTING NODE'S PULL of each enemy the basic attack hits, in metres (2026-12-22), asked there too with the
+		// hit's tags. No attribute and no base.
+		TEXT("hit_pulls_the_struck_metres"),
 		// THE SOUL COLLECTOR'S SIPHON, the Death trees' slice C2 (2026-11-25):
 		// its radius, the cut to what a member deals, its slow, the linger after
 		// leaving, and the three paid once a second (Drain's damage, Necrotic
@@ -2355,11 +2388,24 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("gadget_ignore_hit_chance"),
 		TEXT("coordinated_strike_all_gadgets"),
 		TEXT("gadget_power_surge"),
+		// AND MECHANICAL FAMILIAR'S AND THE ARMY OF ONE'S, read off the summoner by ACataclysmMinion too (the Saboteur tree
+		// edit, 2026-12-21).
+		TEXT("gadgets_evade_with_your_evasion"),
+		TEXT("strike_with_gadgets_percent"),
+		// AND COMBAT ENGINEER'S FLAG, read there as well, and FIELD ENGINEER'S, read by
+		// UCataclysmAbilitySystemComponent::MayBeginBesideAnother as a gadget skill's key is pressed.
+		TEXT("gadget_shots_pass_through_walls"),
+		TEXT("gadget_skills_never_wait"),
+		// AND HOW LONG THE BURNING PATCH OF A TRAP THAT WENT OFF STAYS, read with the cast's tags by
+		// UCataclysmSkillTemplate::LeaveTheTrapsBurningPatch (Volatile Mixture, the same edit).
+		TEXT("trap_burning_patch_seconds"),
 		TEXT("trap_copy_on_place_chance"),
 		TEXT("trap_reuse_fervour_cost"),
 		TEXT("trap_reuse_fervour_cost_less"),
 		TEXT("trap_reuse_more_percent"),
 		TEXT("trap_most_active"),
+		// AND OVERWHELMING PRESENCE'S, read by ACataclysmMinion::RoomForTraps (the Saboteur tree edit, 2026-12-21).
+		TEXT("trap_replaces_oldest_more_percent"),
 		TEXT("trap_first_trigger_stun_seconds"),
 		TEXT("trap_last_surprise"),
 		TEXT("trap_unreserved_drain_per_second"),
@@ -2682,7 +2728,8 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// AND BOTH HALVES OF THE RITUALIST'S GENERATOR. Issue #1518. Zero
 			// for every class, and the Ritualist tree's starting node is the
 			// only source of either: "1 per second for each minion you have,
-			// and 5 when one of them dies".
+			// not counting traps and gadgets, and 5 when a minion, trap or
+			// gadget of yours dies".
 			//
 			// THE RATE IS A SEPARATE STAT FROM `fervour_per_second` ABOVE, so
 			// that tree's `Binding Sigils` node -- "+2% increased Fervour
@@ -2692,9 +2739,10 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			// ordinary.
 			//
 			// THE RATE'S ATTRIBUTE STAYS AT ZERO even for a Ritualist holding
-			// the node, because its row carries the scale `minions_held` and a
-			// scaled bonus is worked out when it is asked for rather than
-			// folded in. The entry is still needed for the reason the two
+			// the node, because its row carries the scale
+			// `minions_held_besides_devices` and a scaled bonus is worked out
+			// when it is asked for rather than folded in. The entry is still
+			// needed for the reason the two
 			// below give: `ApplyTo` loops over THIS map, and a stat missing
 			// from it is dropped before `StatForSkill` could be asked.
 			{FString(UCataclysmFervour::FromMinionsStat),
@@ -2753,13 +2801,11 @@ UCataclysmPlayerClassStats::StatToAttribute()
 			{FString(UCataclysmFervour::PerEnemyHitStat),
 			 Resource::GetFervourPerEnemyHitAttribute()},
 
-			// AND THE TWO DEATH RULES THAT COST NOTHING. Issue #1515. Zero for every
-			// class; the Ravager's Long Hold and the Ritualist's Fed by the Fallen
-			// are their only sources. Without these entries the rows would be
-			// dropped by `ApplyTo` before `StatForSkill` could be asked, and a kill
-			// or a death nearby would pay nothing while the options looked built.
-			{FString(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat),
-			 Resource::GetHealthRestoredOnKillAtNoCostAttribute()},
+			// AND THE DEATH RULE THAT COSTS NOTHING. Issue #1515. Zero for every
+			// class; the Ritualist's Fed by the Fallen is its only source. Without
+			// this entry the row would be dropped by `ApplyTo` before
+			// `StatForSkill` could be asked, and a death nearby would pay nothing
+			// while the option looked built.
 			{FString(UCataclysmFervour::OnEnemyDeathNearbyStat),
 			 Resource::GetFervourOnEnemyDeathNearbyAttribute()},
 			{FString(UCataclysmFervour::OnMinionDeathStat),

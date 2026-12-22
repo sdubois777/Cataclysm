@@ -33,6 +33,7 @@
 #include "AbilitySystem/CataclysmDamageConversion.h"
 // For the debuffs the five new nodes read. Issue #962.
 #include "AbilitySystem/CataclysmDebuffs.h"
+#include "AbilitySystem/CataclysmNeverLetsGo.h"
 // For the three Fervour rate stat names and the function that reads one back
 // through the stat pipeline. Issue #978.
 #include "AbilitySystem/CataclysmFervour.h"
@@ -3532,6 +3533,9 @@ namespace CataclysmPassiveConditionTest
 			// running. A state too, so no value. `channelling_for_under_seconds`
 			// compares its seconds and is deliberately absent.
 			|| Name == TEXT("while_channelling")
+			// THE SINGULARITY'S TREE, STAGE 2 (2026-12-22): two states of the character struck.
+			|| Name == TEXT("target_stands_alone")
+			|| Name == TEXT("target_in_inner_half_of_area")
 			|| Name == TEXT("class_resource_at_maximum")
 			|| Name == TEXT("hit_is_melee_attack")
 			|| Name == TEXT("hit_is_ranged_attack")
@@ -3655,10 +3659,9 @@ namespace CataclysmPassiveConditionTest
 			|| Name == TEXT("dual_wielding")
 			|| Name == TEXT("in_wrath")
 			|| Name == TEXT("in_frenzy")
-			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the two that name a state. `own_gadget_within_metres` and
+			// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25: the one that names a state. `own_gadget_within_metres` and
 			// `seconds_after_gadget_struck` compare their metres and seconds and are deliberately absent.
 			|| Name == TEXT("target_not_yet_triggered_your_trap")
-			|| Name == TEXT("no_room_for_a_trap")
 			// THE WAR TREES' SLICE E1 (2026-11-27): an ailment the target carries, and whether a Shield is held.
 			|| Name == TEXT("target_carries_bleed")
 			|| Name == TEXT("holding_shield")
@@ -9396,9 +9399,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmFinalPactPerMinionTest,
 /**
  * `Ritualist_capstone_200` option 2, and the fault no count can see.
  *
- * THE OPTION: "Each minion you have grants you 4% more damage and 4% increased
- * Maximum Energy Shield." Three rows -- "damage" unqualified is attack damage
- * and spell damage in this project, so the damage half is two rows.
+ * THE OPTION: "Each minion you have, not counting traps and gadgets, grants you
+ * 4% more damage and 4% increased Maximum Energy Shield." Three rows --
+ * "damage" unqualified is attack damage and spell damage in this project, so
+ * the damage half is two rows.
  *
  * WHY THIS TEST EXISTS RATHER THAN THE ROW COUNTS. `AUTHORED_OPTIONS` in
  * `tools/tests/test_passive_effects_match_the_node_text.py` counts capstone
@@ -9521,9 +9525,10 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 										   "says \"more damage\""), Stat),
 					  static_cast<int32>(Row->Bucket),
 					  static_cast<int32>(ECataclysmStatBucket::More));
-			TestEqual(*FString::Printf(TEXT("%s scales per minion held"), Stat),
+			TestEqual(*FString::Printf(TEXT("%s scales per minion held, traps and "
+										   "gadgets left out"), Stat),
 					  static_cast<int32>(Row->Scale),
-					  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+					  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 		}
 	}
 
@@ -9534,9 +9539,9 @@ bool FCataclysmFinalPactPerMinionTest::RunTest(const FString&)
 					   "\"increased Maximum Energy Shield\" and not \"more\""),
 				  static_cast<int32>(Shield->Bucket),
 				  static_cast<int32>(ECataclysmStatBucket::Increased));
-		TestEqual(TEXT("and scales per minion held"),
+		TestEqual(TEXT("and scales per minion held, traps and gadgets left out"),
 				  static_cast<int32>(Shield->Scale),
-				  static_cast<int32>(ECataclysmStatScale::PerMinionHeld));
+				  static_cast<int32>(ECataclysmStatScale::PerMinionHeldBesidesDevices));
 	}
 
 	return true;
@@ -9726,11 +9731,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHollowCrownShieldTest,
 /**
  * `Ritualist_capstone_200` Hollow Crown on a real character. Issue #1973.
  *
- * "Each minion you have grants you 4% more damage and 4% increased Maximum
- * Energy Shield."
+ * "Each minion you have, not counting traps and gadgets, grants you 4% more
+ * damage and 4% increased Maximum Energy Shield."
  *
  * THIS ROW GRANTED NOTHING AT ALL UNTIL THIS CHANGE, and its two siblings
- * always worked. All three scale by `minions_held`, and a scaled row is never
+ * always worked. All three scale by the minions held
+ * (`minions_held_besides_devices` since 2026-12-21), and a scaled row is never
  * folded into its gameplay attribute -- it is worked out when something asks.
  * Attack damage and spell damage are asked for by their own per-skill lookups;
  * the maximum energy shield was read straight off the attribute by every reader
@@ -9795,8 +9801,8 @@ bool FCataclysmPassiveHollowCrownShieldTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Shield->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of four a point"), Shield->ValuePerPoint, 4.0f);
-	TestEqual(TEXT("scaled by how many minions are held"), Shield->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by how many minions are held, traps and gadgets left out"),
+			  Shield->Scale, FString(TEXT("minions_held_besides_devices")));
 
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 	const float Bare = Player.AbilitySystem->MaximumEnergyShield();
@@ -11175,8 +11181,9 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveAttendantOnARealCharacterTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /** `Ritualist_basic_spine_010` Attendant: "+1% increased Spell Damage per point
- *  for each minion you have." Six points, 6% a minion. One minion against three
- *  is what separates "for each" from "while you have one". */
+ *  for each minion you have, not counting traps and gadgets." Six points, 6% a
+ *  minion. One minion against three is what separates "for each" from "while you
+ *  have one". */
 bool FCataclysmPassiveAttendantOnARealCharacterTest::RunTest(const FString&)
 {
 	using namespace CataclysmRitualistRowTest;
@@ -11941,7 +11948,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveRitualistGeneratorOnARealChara
 
 /**
  * `Ritualist_basic_spine_000` Fervour: "Your minions generate Fervour: 1 per
- * second for each minion you have, and 5 when one of them dies."
+ * second for each minion you have, not counting traps and gadgets, and 5 when a
+ * minion, trap or gadget of yours dies."
  *
  * THE SAME CHECKS `Cataclysm.Fervour.MinionsHeldGenerateFervourEverySecond` AND
  * `AMinionDyingGrantsFervour` MAKE, ON THE REAL ROWS. Those give the two rates
@@ -13824,7 +13832,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassivePressTheAdvantageRowTest,
  * `Ritualist_basic_a_b2` Press the Advantage, read out of the tables the game
  * loads. Issue #1515.
  *
- * "+2% increased Spell Damage per point for each minion you have."
+ * "+2% increased Spell Damage per point for each minion you have, not counting
+ * traps and gadgets."
  *
  * THROUGH THE TREE'S OWN ACCUMULATION AND THE STAT PIPELINE, the way the test of
  * The Final Pact's second option reads its rows, with the number of minions
@@ -13856,8 +13865,8 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as an increase"), Effects[0]->ValueKind,
 			  FString(TEXT("increased")));
 	TestEqual(TEXT("of two a point"), Effects[0]->ValuePerPoint, 2.0f);
-	TestEqual(TEXT("for each minion held"), Effects[0]->Scale,
-			  FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"),
+			  Effects[0]->Scale, FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion at a time"), Effects[0]->ScaleStep, 1.0f);
 
 	FCataclysmPassiveAllocation Allocation;
@@ -13875,7 +13884,7 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	const auto IncreasesWith = [SpellDamage](int32 Minions)
 	{
 		FCataclysmStatConditions State;
-		State.MinionsHeld = Minions;
+		State.MinionsHeldBesidesDevices = Minions;
 		return UCataclysmStatPipeline::Evaluate(
 			100.0f, *SpellDamage, FGameplayTagContainer(), State).SumOfIncreases;
 	};
@@ -13889,25 +13898,22 @@ bool FCataclysmPassivePressTheAdvantageRowTest::RunTest(const FString&)
 	return true;
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHeadlongSecondClauseRowTest,
-	"Cataclysm.Passives.HeadlongsFirstMeleeAttackAfterMovingFiveMetresDealsFiftyPercentMore",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveHeadlongRowTest,
+	"Cataclysm.Passives.HeadlongGrantsAMetreOfMeleeReachForEveryTwoMetresMovedUpToFive",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The First Onslaught's third option, Headlong, read out of the tables the game
- * loads: its second clause. Issue #1515.
+ * loads. Issue #1515, and the owner's text of 2026-12-21.
  *
- * "+25% increased Movement Speed, and your first melee attack after moving 5
- * metres deals 50% more damage." "50% increased" until the Ravager tree rework
- * of 2026-11-24, which moved the vows' damage clauses to "more".
+ * "Each melee attack reaches 1 metre further for every 2 metres you have moved on
+ * foot since your last one, up to 5 metres. Movement skills get no extra reach."
  *
- * THE CONDITION IS HOW FAR THE ATTACKER MOVED BEFORE THE ATTACK, measured when
- * the skill is paid for and reset at each attack, which is what makes it the
- * first attack after moving. It holds at five metres or more and refuses a blow
- * that carries no distance. Read through the tree's own accumulation and the
- * stat pipeline, as The Final Pact's test reads its option.
+ * Read through the tree's own accumulation and the stat pipeline, with the metres
+ * stated in the conditions. What an attack does with the reach is
+ * `Cataclysm.RavagerCapstones.`.
  */
-bool FCataclysmPassiveHeadlongSecondClauseRowTest::RunTest(const FString&)
+bool FCataclysmPassiveHeadlongRowTest::RunTest(const FString&)
 {
 	const UDataTable* NodeTable = UCataclysmPassiveTree::LoadNodeTable();
 	const UDataTable* EffectTable = UCataclysmPassiveTree::LoadEffectTable();
@@ -13921,27 +13927,30 @@ bool FCataclysmPassiveHeadlongSecondClauseRowTest::RunTest(const FString&)
 
 	const FName Capstone(TEXT("Ravager_capstone_25"));
 
-	const FCataclysmPassiveEffectRow* Clause = nullptr;
+	const FCataclysmPassiveEffectRow* Reach = nullptr;
+	int32 Rows = 0;
 	for (const FCataclysmPassiveEffectRow* Row :
 		 UCataclysmPassiveTree::EffectsFor(EffectTable, Capstone))
 	{
-		if (Row && Row->Option == 3 && Row->Stat == TEXT("attack_damage"))
+		if (Row && Row->Option == 3)
 		{
-			Clause = Row;
+			++Rows;
+			Reach = Row->Stat == UCataclysmSkillTemplate::MeleeReachMetresStat ? Row : Reach;
 		}
 	}
-	if (!TestNotNull(TEXT("Headlong has an attack damage row"), Clause))
+	if (!TestNotNull(TEXT("Headlong has a row of melee reach"), Reach))
 	{
 		return false;
 	}
-	TestEqual(TEXT("stated as a multiplier, the rework of 2026-11-24: 50% more"), Clause->ValueKind,
-			  FString(TEXT("more")));
-	TestEqual(TEXT("of fifty"), Clause->ValuePerPoint, 50.0f);
-	TestEqual(TEXT("for melee attacks only"), Clause->RequiredTags,
+	TestEqual(TEXT("and no other row"), Rows, 1);
+	TestEqual(TEXT("stated flat"), Reach->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of one metre"), Reach->ValuePerPoint, 1.0f);
+	TestEqual(TEXT("for melee attacks only"), Reach->RequiredTags,
 			  FString(TEXT("Type.Melee")));
-	TestEqual(TEXT("after moving at least"), Clause->Condition,
-			  FString(TEXT("metres_moved_before_attack")));
-	TestEqual(TEXT("five metres"), Clause->ConditionValue, 5.0f);
+	TestEqual(TEXT("scaled by the metres moved on foot"), Reach->Scale,
+			  FString(TEXT("metres_moved_since_melee_attack")));
+	TestEqual(TEXT("two metres a step"), Reach->ScaleStep, 2.0f);
+	TestEqual(TEXT("five steps at most"), Reach->ScaleMaxSteps, 5);
 
 	FCataclysmPassiveAllocation Picked;
 	Picked.Add(Capstone, 1);
@@ -13949,9 +13958,9 @@ bool FCataclysmPassiveHeadlongSecondClauseRowTest::RunTest(const FString&)
 	const TMap<FName, TArray<FCataclysmStatModifier>> Granted =
 		UCataclysmPassiveTree::ModifiersFor(Picked, NodeTable, EffectTable,
 											{FName(TEXT("Demonic"))});
-	const TArray<FCataclysmStatModifier>* AttackDamage =
-		Granted.Find(FName(TEXT("attack_damage")));
-	if (!TestNotNull(TEXT("choosing Headlong grants attack damage"), AttackDamage))
+	const TArray<FCataclysmStatModifier>* Granting =
+		Granted.Find(FName(UCataclysmSkillTemplate::MeleeReachMetresStat));
+	if (!TestNotNull(TEXT("choosing Headlong grants melee reach"), Granting))
 	{
 		return false;
 	}
@@ -13967,32 +13976,28 @@ bool FCataclysmPassiveHeadlongSecondClauseRowTest::RunTest(const FString&)
 		return false;
 	}
 
-	// THE "MORE" MULTIPLIER, since the rework of 2026-11-24 moved the vows'
-	// damage clauses to "more" (the owner's ruling that day). One means nothing.
-	const auto MoreAfter = [AttackDamage](float Metres,
-										  const FGameplayTagContainer& Tags)
+	const auto MetresFurtherAfter = [Granting](float Metres, const FGameplayTagContainer& Tags)
 	{
 		FCataclysmStatConditions State;
 		State.MetresMovedBeforeBlow = Metres;
-		return UCataclysmStatPipeline::Evaluate(100.0f, *AttackDamage, Tags, State)
-			.MoreMultiplier;
+		return UCataclysmStatPipeline::Evaluate(0.0f, *Granting, Tags, State).Final;
 	};
 
-	TestEqual(TEXT("a melee attack after moving six metres deals 50% more"),
-			  MoreAfter(6.0f, Melee), 1.5f, 0.001f);
-	TestEqual(TEXT("and after exactly five, because the condition is at least"),
-			  MoreAfter(5.0f, Melee), 1.5f, 0.001f);
-	TestEqual(TEXT("after four it gains nothing"), MoreAfter(4.0f, Melee),
-			  1.0f, 0.001f);
+	TestEqual(TEXT("after six metres a melee attack reaches three further"),
+			  MetresFurtherAfter(6.0f, Melee), 3.0f, 0.001f);
+	TestEqual(TEXT("after three and a half, one: whole steps"),
+			  MetresFurtherAfter(3.5f, Melee), 1.0f, 0.001f);
+	TestEqual(TEXT("after thirty, five, the most"), MetresFurtherAfter(30.0f, Melee),
+			  5.0f, 0.001f);
 	TestEqual(TEXT("an attack that is not melee gains nothing after six"),
-			  MoreAfter(6.0f, FGameplayTagContainer()), 1.0f, 0.001f);
-	TestEqual(TEXT("and a blow that carries no distance gains nothing"),
-			  MoreAfter(-1.0f, Melee), 1.0f, 0.001f);
+			  MetresFurtherAfter(6.0f, FGameplayTagContainer()), 0.0f, 0.001f);
+	TestEqual(TEXT("and a skill that says no distance gains nothing"),
+			  MetresFurtherAfter(-1.0f, Melee), 0.0f, 0.001f);
 
 	return true;
 }
 
-// ---- Two death rules that cost nothing: Long Hold and Fed by the Fallen -----
+// ---- Death rules that cost nothing: Last Breath before Wrung Out, and Fed by the Fallen -----
 
 namespace CataclysmDeathRewardsTest
 {
@@ -14051,99 +14056,25 @@ namespace CataclysmDeathRewardsTest
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLongHoldRestoresOnAKillTest,
-	"Cataclysm.DeathRewards.LongHoldRestoresHealthOnAKillAndNothingOnADeathItDidNotCause",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLastBreathBeforeWrungOutTest,
+	"Cataclysm.DeathRewards.LastBreathHealsBeforeWrungOutBuysAnything",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * The Ravager's Long Hold capstone option on a real character. Issue #1515.
- *
- * "Killing an enemy restores 5% of your maximum health."
- *
- * THE BREAK THIS IS FOR: paying the restoration on a death this character did
- * not cause. The kill comes first, so a version that restores on no death at
- * all fails as well, and the kill at full health holds the ceiling.
- *
- * EVERY READING IS A SHARE OF THE MAXIMUM, so no assertion depends on how much
- * health a Ravager has at the level the test world gives it.
- */
-bool FCataclysmLongHoldRestoresOnAKillTest::RunTest(const FString&)
-{
-	using namespace CataclysmPassiveTest;
-	using namespace CataclysmSpenderTest;
-	using namespace CataclysmRavagerFervourTest;
-	using namespace CataclysmDeathRewardsTest;
-
-	FScopedPlayerClass AsRavager(TEXT("Ravager"));
-	if (!TestTrue(TEXT("the class console variable exists"),
-				  AsRavager.IsUsable()))
-	{
-		return false;
-	}
-	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
-
-	FRealCharacter Player = CataclysmFourRowTest::Spawn(World);
-	if (!TestTrue(TEXT("a possessed Ravager"), Player.IsComplete()))
-	{
-		return false;
-	}
-
-	ACataclysmEnemyCharacter* Killed = CataclysmApplierDeathTest::SpawnEnemy(
-		World, FVector(3.0f * Metre, 0.0f, 0.0f));
-	ACataclysmEnemyCharacter* DiedAnyway = CataclysmApplierDeathTest::SpawnEnemy(
-		World, FVector(0.0f, 3.0f * Metre, 0.0f));
-	ACataclysmEnemyCharacter* KilledAtFull = CataclysmApplierDeathTest::SpawnEnemy(
-		World, FVector(-3.0f * Metre, 0.0f, 0.0f));
-	if (!TestNotNull(TEXT("an enemy to kill"), Killed)
-		|| !TestNotNull(TEXT("an enemy that dies to nobody"), DiedAnyway)
-		|| !TestNotNull(TEXT("an enemy to kill at full health"), KilledAtFull))
-	{
-		return false;
-	}
-
-	Record(Player, {{FName(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat), 5.0f}});
-	HalfHealth(Player);
-	GiveFervour(Player, 50.0f);
-
-	const float BeforeKill = HealthOf(Player);
-	CataclysmApplierDeathTest::KilledByThePlayer(Player, Killed);
-	TestEqual(TEXT("a kill restores five per cent of maximum health"),
-			  ShareOfMaximum(Player, HealthOf(Player) - BeforeKill), 0.05f, 0.001f);
-	TestEqual(TEXT("and spends no Fervour"), FervourOf(Player), 50.0f, 0.001f);
-
-	const float BeforeOtherDeath = HealthOf(Player);
-	UCataclysmCombatEvents::NoteDeath(DiedAnyway);
-	TestEqual(TEXT("a death this Ravager did not cause restores nothing"),
-			  ShareOfMaximum(Player, HealthOf(Player) - BeforeOtherDeath), 0.0f,
-			  0.001f);
-
-	Player.AbilitySystem->SetNumericAttributeBase(
-		UCataclysmVitalAttributeSet::GetHealthAttribute(), MaxHealthOf(Player));
-	CataclysmApplierDeathTest::KilledByThePlayer(Player, KilledAtFull);
-	TestEqual(TEXT("and a kill at full health leaves it at full"),
-			  ShareOfMaximum(Player, HealthOf(Player)), 1.0f, 0.001f);
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmLongHoldBeforeWrungOutTest,
-	"Cataclysm.DeathRewards.LongHoldHealsBeforeWrungOutBuysAnything",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-/**
- * Long Hold and Wrung Out held together. Issue #1515.
+ * Last Breath and Wrung Out held together. Issue #1515.
  *
  * RULED 2026-09-17 under the project owner's delegation: the restoration that
- * costs nothing runs first. A Ravager three per cent below full is healed to
- * full by Long Hold's five, and Wrung Out, finding full health, spends nothing.
+ * costs nothing runs first. A character three per cent below full is healed to
+ * full by Last Breath's five of the health it holds, and Wrung Out, finding full
+ * health, spends nothing.
  * In the other order Wrung Out would spend five Fervour to restore the same
  * three per cent.
  *
- * THE FIRST KILL IS THE CONTROL. From half health both run: five per cent at no
- * cost and six bought with five Fervour. Without it, "no Fervour was spent"
+ * THE FIRST KILL IS THE CONTROL. From half health both run: two and a half per
+ * cent at no cost, five of the half held, and six bought with five Fervour. Without it, "no Fervour was spent"
  * could pass because Wrung Out never ran at all.
  */
-bool FCataclysmLongHoldBeforeWrungOutTest::RunTest(const FString&)
+bool FCataclysmLastBreathBeforeWrungOutTest::RunTest(const FString&)
 {
 	using namespace CataclysmPassiveTest;
 	using namespace CataclysmSpenderTest;
@@ -14176,7 +14107,7 @@ bool FCataclysmLongHoldBeforeWrungOutTest::RunTest(const FString&)
 	}
 
 	Record(Player, {
-		{FName(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat), 5.0f},
+		{FName(UCataclysmFervour::HealthRestoredOnKillOfCurrentPercentStat), 5.0f},
 		{FName(UCataclysmFervour::HealthRestoredOnKillStat),
 		 static_cast<float>(WrungOutPoints)}});
 	GiveFervour(Player, 50.0f);
@@ -14184,8 +14115,8 @@ bool FCataclysmLongHoldBeforeWrungOutTest::RunTest(const FString&)
 	HalfHealth(Player);
 	const float BeforeFirst = HealthOf(Player);
 	CataclysmApplierDeathTest::KilledByThePlayer(Player, First);
-	TestEqual(TEXT("from half health both run: five per cent free and six bought"),
-			  ShareOfMaximum(Player, HealthOf(Player) - BeforeFirst), 0.11f, 0.001f);
+	TestEqual(TEXT("from half health both run: two and a half per cent free and six bought"),
+			  ShareOfMaximum(Player, HealthOf(Player) - BeforeFirst), 0.085f, 0.001f);
 	TestEqual(TEXT("and the six cost five Fervour"), FervourOf(Player), 45.0f, 0.001f);
 
 	Player.AbilitySystem->SetNumericAttributeBase(
@@ -14451,25 +14382,23 @@ namespace CataclysmFourRowsReadTest
 	}
 }
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveWeightAgainstThemRowTest,
-	"Cataclysm.Passives.ThrongedTakesFiveFervourOffTheUltimateForEachEnemyWithinFourMetres",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveThrongedRowTest,
+	"Cataclysm.Passives.ThrongedStopsTheUltimatesCooldownAndGrantsHalfASecondForEachEnemyUpToSix",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The Third Onslaught's second option, Thronged, read out of the tables the game
- * loads. The Ravager tree rework of 2026-11-24, which replaced Weight Against
- * Them ("+1% increased Attack Damage for every 2% of Damage Reduction you have")
- * in this place; the class name is kept so the test keeps its slot.
+ * loads. The owner's text of 2026-12-21.
  *
- * "Your Ultimate costs 5 less Fervour for each enemy within 4 metres of you when
- * you use it."
+ * "Your Ultimate's cooldown no longer runs down by itself. Once the Ultimate has
+ * ended, every enemy within 4 metres of you takes half a second off it each
+ * second, up to 3 seconds for six enemies or more."
  *
- * Through the tree's own accumulation and the stat pipeline, as Headlong's test
- * reads its clause, with the enemies' distances stated in the conditions. What
- * the cost does with the figure, and the count a real world gives, is
- * `Cataclysm.Thronged.`.
+ * Through the tree's own accumulation and the stat pipeline, with the enemies'
+ * distances stated in the conditions. What the cooldown does with the figures is
+ * `Cataclysm.RavagerCapstones.`.
  */
-bool FCataclysmPassiveWeightAgainstThemRowTest::RunTest(const FString&)
+bool FCataclysmPassiveThrongedRowTest::RunTest(const FString&)
 {
 	using namespace CataclysmFourRowsReadTest;
 
@@ -14483,39 +14412,48 @@ bool FCataclysmPassiveWeightAgainstThemRowTest::RunTest(const FString&)
 		return false;
 	}
 
+	using FHolder = UCataclysmAbilitySystemComponent;
+	const FCataclysmPassiveEffectRow* Still = RowFor(
+		EffectTable, TEXT("Ravager_capstone_100"), 2, FHolder::UltimateCooldownStandsStillStat);
 	const FCataclysmPassiveEffectRow* Row = RowFor(
-		EffectTable, TEXT("Ravager_capstone_100"), 2, TEXT("ultimate_fervour_cost_reduction"));
-	if (!TestNotNull(TEXT("Thronged has a row taking Fervour off the Ultimate"), Row))
+		EffectTable, TEXT("Ravager_capstone_100"), 2, FHolder::UltimateCooldownTakenOffPerSecondStat);
+	if (!TestNotNull(TEXT("Thronged has a row that stops the cooldown"), Still)
+		|| !TestNotNull(TEXT("and one that takes seconds off it"), Row))
 	{
 		return false;
 	}
-	TestEqual(TEXT("stated flat"), Row->ValueKind, FString(TEXT("flat")));
-	TestEqual(TEXT("of five"), Row->ValuePerPoint, 5.0f);
+	TestEqual(TEXT("the first a flag"), Still->ValuePerPoint, 1.0f);
+	TestEqual(TEXT("with no scale"), Still->Scale, FString());
+	TestEqual(TEXT("the second stated flat"), Row->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("of half a second"), Row->ValuePerPoint, 0.5f);
 	TestEqual(TEXT("under no condition"), Row->Condition, FString());
 	TestEqual(TEXT("scaled by the enemies in reach"), Row->Scale,
 			  FString(TEXT("enemies_in_reach")));
 	TestEqual(TEXT("one enemy a step"), Row->ScaleStep, 1.0f);
 	TestEqual(TEXT("within four metres"), Row->ReachMetres, 4.0f);
+	TestEqual(TEXT("six enemies at most"), Row->ScaleMaxSteps, 6);
 
 	TMap<FName, TArray<FCataclysmStatModifier>> Out;
-	const TArray<FCataclysmStatModifier>* Less = Granted(
+	const TArray<FCataclysmStatModifier>* Off = Granted(
 		Out, NodeTable, EffectTable, TEXT("Ravager_capstone_100"), 1, 2,
-		TEXT("ultimate_fervour_cost_reduction"));
-	if (!TestNotNull(TEXT("choosing Thronged grants the stat"), Less))
+		FHolder::UltimateCooldownTakenOffPerSecondStat);
+	if (!TestNotNull(TEXT("choosing Thronged grants the stat"), Off))
 	{
 		return false;
 	}
 
-	const auto FervourOffWith = [Less](const TArray<float>& Distances)
+	const auto SecondsOffWith = [Off](const TArray<float>& Distances)
 	{
 		FCataclysmStatConditions State;
 		State.HostileDistancesMetres = Distances;
-		return UCataclysmStatPipeline::Evaluate(0.0f, *Less, FGameplayTagContainer(), State).Final;
+		return UCataclysmStatPipeline::Evaluate(0.0f, *Off, FGameplayTagContainer(), State).Final;
 	};
 
-	TestEqual(TEXT("nobody near takes nothing off"), FervourOffWith({}), 0.0f, 0.001f);
-	TestEqual(TEXT("two within four metres and one at five take ten off"),
-			  FervourOffWith({2.0f, 3.5f, 5.0f}), 10.0f, 0.001f);
+	TestEqual(TEXT("nobody near takes nothing off"), SecondsOffWith({}), 0.0f, 0.001f);
+	TestEqual(TEXT("two within four metres and one at five take one second off"),
+			  SecondsOffWith({2.0f, 3.5f, 5.0f}), 1.0f, 0.001f);
+	TestEqual(TEXT("and seven take three, as six do"),
+			  SecondsOffWith({1.0f, 1.0f, 1.0f, 2.0f, 2.0f, 2.0f, 3.0f}), 3.0f, 0.001f);
 	return true;
 }
 
@@ -14589,24 +14527,20 @@ bool FCataclysmPassiveDrawnDeepRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveLongHoldRowTest,
-	"Cataclysm.Passives.LongHoldGrantsOnePercentOfMaximumHealthOnAKillForEachEnemyNear",
+	"Cataclysm.Passives.LongHoldGrantsTheFiveFiguresOfItsSentence",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The Second Onslaught's third option, Long Hold, read out of the tables the game
- * loads. Issue #1515, and the Ravager tree rework of 2026-11-24.
+ * loads. Issue #1515, and the owner's text of 2026-12-21.
  *
- * "Killing an enemy restores 1% of your maximum health for each enemy within 4
- * metres of you." Until the rework a flat 5%, which this test measured; now the
- * tier's option that scales with the Ravager's core count, the enemies within
- * 4 metres (the owner's ruling that day).
+ * "While an enemy is within 4 metres of you, half of what each hit would take from
+ * your health is held back, up to half your maximum health. Each kill removes
+ * held-back damage worth 2% of your maximum health for every enemy within 4
+ * metres. Once no enemy is that close, the rest is taken from you over 4 seconds,
+ * and that can kill you."
  *
- * A SCALED ROW IS NEVER FOLDED INTO THE ATTRIBUTE, so the count is stated in the
- * conditions here, and `UCataclysmFervour::RestoreHealthOnKillAtNoCost` asks the
- * stat through `StatForSkill` with the character's state, which
- * `Cataclysm.StatExemption.EveryStatTheDataScalesIsAskedForThroughThePipeline`
- * measures. What a kill does with the stat is
- * `Cataclysm.DeathRewards.LongHoldRestoresHealthOnAKillAndNothingOnADeathItDidNotCause`.
+ * What a hit and a kill do with the figures is `Cataclysm.RavagerCapstones.`.
  */
 bool FCataclysmPassiveLongHoldRowTest::RunTest(const FString&)
 {
@@ -14622,41 +14556,26 @@ bool FCataclysmPassiveLongHoldRowTest::RunTest(const FString&)
 		return false;
 	}
 
-	const FCataclysmPassiveEffectRow* Row = RowFor(
-		EffectTable, TEXT("Ravager_capstone_50"), 3,
-		UCataclysmFervour::HealthRestoredOnKillAtNoCostStat);
-	if (!TestNotNull(TEXT("Long Hold has a row"), Row))
+	using FHolder = UCataclysmAbilitySystemComponent;
+	const TPair<const TCHAR*, float> Figures[] = {
+		{FHolder::DamageHeldWhileEnemiesNearPercentStat, 50.0f},
+		{FHolder::DamageHeldWithinMetresStat, 4.0f},
+		{FHolder::DamageHeldMostHealthPercentStat, 50.0f},
+		{FHolder::DamageHeldReleasedSecondsStat, 4.0f},
+		{FHolder::DamageHeldRemovedOnKillHealthPercentStat, 2.0f}};
+	for (const TPair<const TCHAR*, float>& Figure : Figures)
 	{
-		return false;
+		TMap<FName, TArray<FCataclysmStatModifier>> Out;
+		const TArray<FCataclysmStatModifier>* Held = Granted(
+			Out, NodeTable, EffectTable, TEXT("Ravager_capstone_50"), 1, 3, Figure.Key);
+		if (TestNotNull(*FString::Printf(TEXT("choosing Long Hold grants %s"), Figure.Key), Held))
+		{
+			TestEqual(*FString::Printf(TEXT("and its figure, with nobody stated near: %s"), Figure.Key),
+					  UCataclysmStatPipeline::Evaluate(0.0f, *Held, FGameplayTagContainer(),
+													   FCataclysmStatConditions()).Final,
+					  Figure.Value, 0.001f);
+		}
 	}
-	TestEqual(TEXT("stated flat"), Row->ValueKind, FString(TEXT("flat")));
-	TestEqual(TEXT("of one"), Row->ValuePerPoint, 1.0f);
-	TestEqual(TEXT("under no condition"), Row->Condition, FString());
-	TestEqual(TEXT("scaled by the enemies in reach"), Row->Scale,
-			  FString(TEXT("enemies_in_reach")));
-	TestEqual(TEXT("one enemy a step"), Row->ScaleStep, 1.0f);
-	TestEqual(TEXT("within four metres"), Row->ReachMetres, 4.0f);
-
-	TMap<FName, TArray<FCataclysmStatModifier>> Out;
-	const TArray<FCataclysmStatModifier>* Restored = Granted(
-		Out, NodeTable, EffectTable, TEXT("Ravager_capstone_50"), 1, 3,
-		UCataclysmFervour::HealthRestoredOnKillAtNoCostStat);
-	if (!TestNotNull(TEXT("choosing Long Hold grants the stat"), Restored))
-	{
-		return false;
-	}
-	const auto PercentWith = [Restored](const TArray<float>& Distances)
-	{
-		FCataclysmStatConditions State;
-		State.HostileDistancesMetres = Distances;
-		return UCataclysmStatPipeline::Evaluate(0.0f, *Restored, FGameplayTagContainer(), State).Final;
-	};
-	TestEqual(TEXT("alone, nothing"), PercentWith({}), 0.0f, 0.001f);
-	TestEqual(TEXT("three within four metres and one at six, three per cent"),
-			  PercentWith({1.0f, 2.0f, 3.9f, 6.0f}), 3.0f, 0.001f);
-	TestNotNull(TEXT("and the stat has an attribute for ApplyTo to write"),
-				UCataclysmPlayerClassStats::StatToAttribute().Find(
-					FString(UCataclysmFervour::HealthRestoredOnKillAtNoCostStat)));
 	return true;
 }
 
@@ -14670,7 +14589,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveFedByTheFallenRowTest,
  * issue #1515) with the tier's option that scales with the minions held, and the owner's answer that day that the
  * per-minion damage reduction is capped at 20%.
  *
- * "You take 1% less damage for each minion you have, up to 20% less."
+ * "You take 1% less damage for each minion you have, not counting traps and gadgets, up to 20% less."
  *
  * The row, its cap in the `ScaleMaxSteps` column, and the modifier it becomes: worth 1% less a minion and stopping at
  * 20 minions. Fed by the Fallen's stat, `fervour_on_enemy_death_nearby`, is still read and still tested by hand in
@@ -14699,7 +14618,8 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 	TestEqual(TEXT("stated as more"), Row->ValueKind, FString(TEXT("more")));
 	TestEqual(TEXT("of minus one"), Row->ValuePerPoint, -1.0f);
 	TestEqual(TEXT("under no condition"), Row->Condition, FString());
-	TestEqual(TEXT("scaled by the minions held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("scaled by the minions held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	TestEqual(TEXT("one minion a step"), Row->ScaleStep, 1.0f);
 	TestEqual(TEXT("and capped at twenty steps"), Row->ScaleMaxSteps, 20);
 
@@ -14712,9 +14632,9 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 		return false;
 	}
 	FCataclysmStatConditions Ten;
-	Ten.MinionsHeld = 10;
+	Ten.MinionsHeldBesidesDevices = 10;
 	FCataclysmStatConditions ThirtyMinions;
-	ThirtyMinions.MinionsHeld = 30;
+	ThirtyMinions.MinionsHeldBesidesDevices = 30;
 	TestEqual(TEXT("ten minions make 10% less"),
 			  UCataclysmStatPipeline::ScaledValue((*Gained)[0], Ten), -10.0f, 0.001f);
 	TestEqual(TEXT("and thirty make 20% less, the ceiling"),
@@ -14723,23 +14643,23 @@ bool FCataclysmPassiveFedByTheFallenRowTest::RunTest(const FString&)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveNeverLetsGoRowTest,
-	"Cataclysm.Passives.NeverLetsGoAlwaysCripplesAndAddsDamageAgainstCrippledEnemies",
+	"Cataclysm.Passives.NeverLetsGoAlwaysCripplesAndDragsWithinFourMetres",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
  * The First Onslaught's second option, Never Lets Go, read out of the tables the
  * game loads. Issue #1515.
  *
- * "Enemies you hit are Crippled for 4 seconds, and your attacks deal 20% more
- * damage to Crippled enemies." "20% increased" until the Ravager tree rework of
- * 2026-11-24, which moved the vows' damage clauses to "more".
+ * "Enemies you hit are Crippled for 4 seconds. When you walk away from an enemy
+ * within 4 metres that carries your Cripple, it is dragged along at the same
+ * distance, unless it is preparing an attack marked on the ground. A Movement
+ * skill leaves it behind." The owner's text of 2026-12-21.
  *
- * ITS TWO ROWS ARE DELIVERED BY DIFFERENT ROUTES, which is why both are asserted
- * here. The Cripple chance carries no condition, so it folds into the gameplay
- * attribute that the ailment roll reads -- `UCataclysmAilments` asks
- * `GetCrippleChanceAttribute`, and a conditioned row would never reach it. The
- * attack damage row does carry a condition, so it is resolved at the blow with
- * the target's debuffs in hand and never touches an attribute at all.
+ * The Cripple chance carries no condition, so it folds into the gameplay
+ * attribute that the ailment roll reads: `UCataclysmAilments` asks
+ * `GetCrippleChanceAttribute`. The metres are asked by
+ * `UCataclysmNeverLetsGo::Step`, and what it does with them is
+ * `Cataclysm.RavagerCapstones.`.
  *
  * FOUR SECONDS IS NOT A ROW. Cripple already lasts four seconds in
  * `game/Data/StatusEffects.csv`, so the sentence's figure is true without a row
@@ -14771,19 +14691,15 @@ bool FCataclysmPassiveNeverLetsGoRowTest::RunTest(const FString&)
 			  Chance->Condition, FString());
 	TestEqual(TEXT("and on no scale"), Chance->Scale, FString());
 
-	const FCataclysmPassiveEffectRow* Damage = RowFor(
-		EffectTable, TEXT("Ravager_capstone_25"), 2, TEXT("attack_damage"));
-	if (!TestNotNull(TEXT("and an attack damage row"), Damage))
+	const FCataclysmPassiveEffectRow* Metres = RowFor(
+		EffectTable, TEXT("Ravager_capstone_25"), 2, UCataclysmNeverLetsGo::WithinMetresStat);
+	if (!TestNotNull(TEXT("and a row of how near an enemy is dragged from"), Metres))
 	{
 		return false;
 	}
-	TestEqual(TEXT("stated as a multiplier, the rework of 2026-11-24: 20% more"), Damage->ValueKind,
-			  FString(TEXT("more")));
-	TestEqual(TEXT("of twenty"), Damage->ValuePerPoint, 20.0f);
-	TestEqual(TEXT("only against a crippled target"), Damage->Condition,
-			  FString(TEXT("target_carries_cripple")));
-	TestEqual(TEXT("for every attack rather than melee alone"),
-			  Damage->RequiredTags, FString());
+	TestEqual(TEXT("stated flat"), Metres->ValueKind, FString(TEXT("flat")));
+	TestEqual(TEXT("four metres"), Metres->ValuePerPoint, 4.0f);
+	TestEqual(TEXT("under no condition"), Metres->Condition, FString());
 
 	TMap<FName, TArray<FCataclysmStatModifier>> Out;
 	const TArray<FCataclysmStatModifier>* Chances = Granted(
@@ -14802,38 +14718,10 @@ bool FCataclysmPassiveNeverLetsGoRowTest::RunTest(const FString&)
 				UCataclysmPlayerClassStats::StatToAttribute().Find(
 					FString(TEXT("cripple_chance"))));
 
-	const TArray<FCataclysmStatModifier>* AttackDamage =
-		Out.Find(FName(TEXT("attack_damage")));
-	if (!TestNotNull(TEXT("and the attack damage"), AttackDamage))
-	{
-		return false;
-	}
-	// ONE ROW AND NOT THE OTHER OPTIONS' TWO. The First Onslaught's first and
-	// third options both grant attack damage as well, so a chosen option that
-	// was not honoured would show up here as three modifiers.
-	TestEqual(TEXT("one attack damage row, the chosen option's"),
-			  AttackDamage->Num(), 1);
-
-	const FGameplayTag Cripple = UCataclysmDebuffs::CrippleTag();
-	if (!TestTrue(TEXT("the Cripple tag exists in the vocabulary"),
-				  Cripple.IsValid()))
-	{
-		return false;
-	}
-
-	FCataclysmStatConditions Crippled;
-	Crippled.TargetDebuffs.AddTag(Cripple);
-	TestEqual(TEXT("20% more against a crippled target"),
-			  UCataclysmStatPipeline::Evaluate(100.0f, *AttackDamage,
-											   FGameplayTagContainer(), Crippled)
-				  .MoreMultiplier,
-			  1.2f, 0.001f);
-	TestEqual(TEXT("and nothing against a target that is not"),
-			  UCataclysmStatPipeline::Evaluate(100.0f, *AttackDamage,
-											   FGameplayTagContainer(),
-											   FCataclysmStatConditions())
-				  .MoreMultiplier,
-			  1.0f, 0.001f);
+	// THE OTHER TWO OPTIONS' ROWS ARE NOT GRANTED WITH IT, and the damage against
+	// Crippled enemies went with the text of 2026-12-21.
+	TestNotNull(TEXT("and the metres"), Out.Find(FName(UCataclysmNeverLetsGo::WithinMetresStat)));
+	TestEqual(TEXT("and nothing else"), Out.Num(), 2);
 	return true;
 }
 
@@ -17994,7 +17882,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveSetThePackOnRowTest,
 /**
  * `Ritualist_capstone_100` option 1, Set the Pack On, from its row, on a real
  * Ritualist. Issue #1515. "Enemies you have damaged in the last 2 seconds take
- * 3% more damage from your minions for each minion you have", since the demonic
+ * 3% more damage from your minions for each minion you have, not counting traps
+ * and gadgets", since the demonic
  * tree rework of 2026-11-24 made it the tier's option that scales with the
  * minions held; it was a flat 25% more until then. TWO IMPS ARE HELD when the
  * multiplier is read, so the struck reading is the unstruck one times 1 + 2 x 3%.
@@ -18055,7 +17944,8 @@ bool FCataclysmPassiveSetThePackOnRowTest::RunTest(const FString&)
 	TestEqual(TEXT("against enemies you damaged"), Row->Condition,
 			  FString(TEXT("target_damaged_by_you_within_seconds")));
 	TestEqual(TEXT("in the last 2 seconds"), Row->ConditionValue, 2.0f, 0.001f);
-	TestEqual(TEXT("for each minion held"), Row->Scale, FString(TEXT("minions_held")));
+	TestEqual(TEXT("for each minion held, traps and gadgets left out"), Row->Scale,
+			  FString(TEXT("minions_held_besides_devices")));
 	if (!TestTrue(*FString::Printf(TEXT("of a figure above nothing: %.1f"),
 								   Row->ValuePerPoint),
 				  Row->ValuePerPoint > 0.0f))
@@ -19959,8 +19849,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmHollowCrownDamageTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have grants
- * you 4% more damage". The tree filled to 200, the option chosen against no
+ * `Ritualist_capstone_200` option 2, Hollow Crown: "Each minion you have, not
+ * counting traps and gadgets, grants you 4% more damage". The tree filled to 200, the option chosen against no
  * option, with the same minions, so only the option's rows differ. More, so a
  * multiplier: three minions, 1.12, on attack damage and on spell damage.
  */
@@ -20027,15 +19917,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsNothingStopsItTest,
 	"Cataclysm.DemonicRows.NothingStopsItReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_200` option 3, Nothing Stops It: "You cannot be brought
- *  below 1 health by a single hit. When a hit would have done so you take no
- *  damage for 2 seconds, no more than once every 20 seconds." */
+/** `Ravager_capstone_200` option 3, Nothing Stops It: "If your Ultimate is ready
+ *  and you can pay for it, a single hit that would kill you uses it at once
+ *  instead: you are left at 1 health and take no damage for 3 seconds." */
 bool FCataclysmDemonicRowsNothingStopsItTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_200")), 3,
-		{{UCataclysmAbilitySystemComponent::LethalHitSurvivedEverySecondsStat, 20.0f},
-		 {UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat, 2.0f}});
+		{{UCataclysmAbilitySystemComponent::LethalHitUsesUltimateStat, 1.0f},
+		 {UCataclysmAbilitySystemComponent::ImmuneAfterLethalHitSecondsStat, 3.0f}});
 }
 
 // ---------------------------------------------------------------------------
@@ -21225,14 +21115,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsRenderingBlowsTest,
 	"Cataclysm.DemonicRows.RenderingBlowsReachesARealRavagerFromItsRows",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** `Ravager_capstone_50` option 1, Rendering Blows: "Every third melee attack
- *  against the same enemy removes 20% of its Armor for 6 seconds." */
+/** `Ravager_capstone_50` option 1, Rendering Blows: "Every third melee hit on
+ *  the same enemy removes half its Armor for 6 seconds, and for those 6 seconds
+ *  you have that Armor yourself." */
 bool FCataclysmDemonicRowsRenderingBlowsTest::RunTest(const FString&)
 {
 	return CataclysmDemonicRowsTest::WearsTheRows(
 		*this, TEXT("Ravager"), FName(TEXT("Ravager_capstone_50")), 1,
-		{{UCataclysmAbilitySystemComponent::RendPercentStat, 20.0f},
-		 {UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f}});
+		{{UCataclysmAbilitySystemComponent::RendPercentStat, 50.0f},
+		 {UCataclysmAbilitySystemComponent::RendSecondsStat, 6.0f}},
+		/*OtherRows=*/1); // The Armor row, which is nought until some is taken.
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmDemonicRowsGroundDownTest,

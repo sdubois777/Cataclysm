@@ -64,9 +64,14 @@ AURAS: dict[str, tuple[str, float | None, str]] = {
         "Miasma", None,
         "'poisoned continuously' and an ally bonus; the poison is the effect"),
     "Void_All_Aura": (
+        "Feeding Dark", None,
+        "each death inside gives its holder health and shorter cooldowns; no "
+        "damage named. Undertow's successor, the owner's choice of 2026-12-21"),
+    "Void_Stalker_Aura": (
         "Undertow", None,
-        "a pull every 6 seconds and an ally bonus; no damage named. Not one of "
-        "the five the ruling names, and inside the rule it states"),
+        "a pull every 6 seconds and an ally bonus; no damage named. Only the "
+        "Void's Corrupted Stalker has it since 2026-12-22. Not one of the five "
+        "the ruling names, and inside the rule it states"),
     "Death_All_Aura": (
         "Pall of Ending", None,
         "enemies deal 15% less damage, and 10% more for the caster, minions "
@@ -191,13 +196,13 @@ def test_an_aura_stating_damage_names_it_in_its_sentence() -> None:
 def test_what_each_aura_deals_a_second() -> None:
     """The figures the rulings leave: Conflagration 10, Living Pyre 66.67 (the
     Ultimate's 400% over its six pulses, 400.02% in all), and nought for the
-    other ten."""
+    seven named below."""
     found = aura_rows()
     by_name = {row["SkillName"]: deals(row) for row in found.values()}
     assert by_name["Conflagration"] == 10.0
     assert by_name["Living Pyre"] == 66.67
     assert abs(6 * by_name["Living Pyre"] - 400.0) < 0.1
-    for name in ("Exposing Light", "Miasma", "Undertow", "Pall of Ending",
+    for name in ("Exposing Light", "Miasma", "Feeding Dark", "Undertow", "Pall of Ending",
                  "Unreason", "Gnawing Want"):
         assert by_name[name] == 0.0, name
 

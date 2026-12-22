@@ -174,8 +174,8 @@ struct CATACLYSM_API FCataclysmFloorShape
 	 * solid, when a cavern is smoothed.
 	 *
 	 * A LOWER NUMBER FILLS MORE IN, so four gives tight chambers joined by necks
-	 * and six gives wide open caves. It was fixed at five, which is why every
-	 * cavern came out about equally open.
+	 * and six gives wide open caves, which start with less ground. It was fixed
+	 * at five, which is why every cavern came out about equally open.
 	 */
 	int32 CavernSolidNeighboursToFill = 5;
 

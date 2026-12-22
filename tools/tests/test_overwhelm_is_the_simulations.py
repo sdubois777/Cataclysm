@@ -88,7 +88,8 @@ def test_resolve_takes_it_beside_penetration_before_the_cap():
     # EVASION TAKES IT OFF ITS CHANCE THROUGH `EvasionChanceMet` SINCE 2026-12-16, when the owner ruled evasion's 60% cap
     # hard: the blow's whole Overwhelm is passed in, and the cap is applied to what is left, so it comes AFTER the
     # Overwhelm, as resistance's does. Until then this asserted `- Hit.OverwhelmPoints))` in `Resolve` itself.
-    assert len(re.findall(r"EvasionChanceMet\(DefenderStat\(Defender, TEXT\(\"evasion\"\), Combat->GetEvasion\(\), "
+    # THE EVADER IS THE DEFENDER, or since 2026-12-21 the Saboteur whose trap or gadget is struck (the owner's tree edit).
+    assert len(re.findall(r"EvasionChanceMet\(DefenderStat\(Evader, TEXT\(\"evasion\"\), EvadersCombat->GetEvasion\(\), "
                           r"BlowOf\(Hit\)\),\s*Hit\.OverwhelmPoints\)\)", text)) == 1, "evasion takes the whole of it"
     assert text.count("return FMath::Min(UCataclysmCombatAttributeSet::EvasionCap, "
                       "FMath::Max(0.0f, EvasionHeld - Overwhelm));") == 1, "and its cap comes after it"

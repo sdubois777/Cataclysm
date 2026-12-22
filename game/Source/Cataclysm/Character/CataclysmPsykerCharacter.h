@@ -298,6 +298,11 @@ public:
 	static constexpr float PsychicBoltRadiusCm = 50.0f;
 	static constexpr float PsychicBoltSpeedCmPerSecond = 1400.0f;
 
+	/** How far above the floor under it the bolt starts: a metre, as the Void Nexus's Black Shot. FROM THE FLOOR AND NOT FROM
+	 *  ITS MIDDLE: at a Cataclysm Boss's size, 2.48832 times, its middle is 3.55 m up and a flat bolt keeps its height, so every
+	 *  bolt passed about 1.1 m over the head of a player, who is 1.92 m tall. Ruled 2026-12-21. */
+	static constexpr float PsychicBoltHeightCm = 100.0f;
+
 	/** Beyond Mind Lash's reach, so a target within it is lashed and one beyond it is shot. */
 	static constexpr float PsychicBoltMinimumRangeCm = MindLashRadiusCm;
 

@@ -58,6 +58,15 @@ TOO_GENERAL_TO_READ_BACKWARDS = {
 
 #: (node, option, condition): how a sentence that says the condition's words carries it without that condition.
 EXPRESSED_ANOTHER_WAY = {
+    ("Singularity_keystone_c_kB", "0", "target_neighbours_at_least"):
+        "A Crowd of One says what counts as a neighbour; its stat, lone_enemy_counts_as_a_crowd, raises the count the "
+        "condition reads (UCataclysmNeighbours::Count, 2026-12-22)",
+    ("Singularity_keystone_a_kA", "0", "target_neighbours_at_least"):
+        "Crushed Together's 'for each other enemy within 2 metres of it' is a count that sizes its damage once the enemy "
+        "has stopped (UCataclysmEnemyMoves::Settle, 2026-12-22), not a condition on a stat",
+    ("Singularity_keystone_c_kB", "0", "target_stands_alone"):
+        "A Crowd of One's 'any enemy with no other enemy within 4 metres of it' is asked by the same function, "
+        "UCataclysmNeighbours::CountsAsACrowd (2026-12-22)",
     ("Berserker_dw_005", "0", "dual_wielding"):
         "Relentless' 'Dual wield only' is carried by its row's 'in_frenzy': Frenzy begins only for a character the "
         "dual_wielding condition holds for (Berserker_dw_001's frenzy_on_full_fervour), so a row under in_frenzy "
@@ -155,8 +164,6 @@ EXPRESSED_ANOTHER_WAY = {
     ("Masochist_keystone_fc_kA", "0", "class_resource_points_above"):
         "the same, and already strictly above, as this condition is: flagged since the Soul Collector tree's slice 3 "
         "added the condition (2026-12-20)",
-    ("Saboteur_basic_trap_stem_001", "0", "while_moving"):
-        "Trapsmith at 4, 'placed while moving', is true with no row: the War line's C1/C5 entry says so",
     ("Saboteur_basic_trunk_004", "0", "seconds_after_dodge"):
         "Slippery's 'After successfully evading, gain 3 Fervour' is a class_resource row on the dodge event itself "
         "(tools/reapply_saboteur_slippery_workbook.py), found missing by this check and built in window death3-w1's "

@@ -271,7 +271,7 @@ public:
 	 * A character died somewhere. Issue #1515. What this character's own kills
 	 * count, pay and set off happens here: the worn and passive rows on `kill`,
 	 * the Death classes' Fervour, the explosions, Follow Through's repeat, and the
-	 * health Long Hold and Wrung Out restore. So does what any enemy's death near
+	 * health Last Breath and Wrung Out restore. So does what any enemy's death near
 	 * it does: the rows on `nearby_death`, Fed by the Fallen, and the
 	 * Necromancer's remains.
 	 */

@@ -53,6 +53,7 @@ namespace
 		{ ECataclysmMovementMode::Swap,   TEXT("Swap")   },
 		{ ECataclysmMovementMode::Recall, TEXT("Recall") },
 		{ ECataclysmMovementMode::Flicker, TEXT("Flicker") },
+		{ ECataclysmMovementMode::Inside, TEXT("Inside") },
 	};
 }
 
@@ -1606,6 +1607,62 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 			}
 			Params.bTakesEnemiesAlong = true;
 		}
+		else if (Key.Equals(TEXT("HitsAgainPercent"), ESearchCase::IgnoreCase))
+		{
+			// The share of each hit that comes again. What it needs beside it is asked after the loop.
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("HitsAgainPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.HitsAgainPercent = Number;
+		}
+		else if (Key.Equals(TEXT("HitsAgainAfter"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("HitsAgainAfter=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.HitsAgainAfterSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("DeathHealthPercent"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("DeathHealthPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.DeathHealthPercent = Number;
+		}
+		else if (Key.Equals(TEXT("DeathCooldownSeconds"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("DeathCooldownSeconds=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.DeathCooldownSeconds = Number;
+		}
+		else if (Key.Equals(TEXT("BossHealthStepPercent"), ESearchCase::IgnoreCase))
+		{
+			if (Number <= 0.0f)
+			{
+				Fail(FString::Printf(TEXT("BossHealthStepPercent=%s must be above nought"), *Value));
+				continue;
+			}
+			Params.BossHealthStepPercent = Number;
+		}
+		else if (Key.Equals(TEXT("SwapsWithEnemy"), ESearchCase::IgnoreCase))
+		{
+			// A switch written 1: the swap is with an enemy. What it needs beside it is asked after the loop.
+			if (Number != 1.0f)
+			{
+				Fail(FString::Printf(TEXT("SwapsWithEnemy=%s must be 1"), *Value));
+				continue;
+			}
+			Params.bSwapsWithEnemy = true;
+		}
 		else if (Key.Equals(TEXT("RearHits"), ESearchCase::IgnoreCase))
 		{
 			Params.bRearHits = Number != 0.0f;
@@ -1929,6 +1986,34 @@ FCataclysmSkillShapeParams UCataclysmSkillShapes::ParseParams(
 	{
 		Fail(TEXT("TakesEnemiesAlong needs Mode=Blink and a Radius above nought, or nobody is near enough to be "
 				  "taken"));
+	}
+
+	// THE VOID DAGGER'S (2026-12-22), refused by the same function of the generator.
+	if ((Params.HitsAgainPercent > 0.0f) != (Params.HitsAgainAfterSeconds > 0.0f))
+	{
+		Fail(TEXT("HitsAgainPercent and HitsAgainAfter are stated together: a share of each hit and when it comes "
+				  "again"));
+	}
+	if (Params.bSwapsWithEnemy && (Params.MovementMode != ECataclysmMovementMode::Swap || Params.RangeCm <= 0.0f))
+	{
+		Fail(TEXT("SwapsWithEnemy needs Mode=Swap and a Range above nought, or there is no enemy to change places "
+				  "with"));
+	}
+	if (Params.MovementMode == ECataclysmMovementMode::Inside
+		&& (Params.RangeCm <= 0.0f || Params.RadiusCm <= 0.0f || Params.Duration <= 0.0f
+			|| Params.MinDamagePercent <= 0.0f || Params.MaxDamagePercent < Params.MinDamagePercent))
+	{
+		Fail(TEXT("Mode=Inside needs a Range, a Radius, a Duration and a MinDamagePercent above nought, and a "
+				  "MaxDamagePercent no lower than that"));
+	}
+
+	// THE VOID AURA'S (2026-12-22), refused by the same function of the generator.
+	const int32 FeedingKeys = (Params.DeathHealthPercent > 0.0f ? 1 : 0) + (Params.DeathCooldownSeconds > 0.0f ? 1 : 0)
+		+ (Params.BossHealthStepPercent > 0.0f ? 1 : 0);
+	if (FeedingKeys != 0 && FeedingKeys != 3)
+	{
+		Fail(TEXT("DeathHealthPercent, DeathCooldownSeconds and BossHealthStepPercent are stated together: what a "
+				  "death pays and how much a Boss loses for the same"));
 	}
 
 	if (!Params.bValid && OutError)

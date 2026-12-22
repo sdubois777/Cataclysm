@@ -12,6 +12,7 @@
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmPotions.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
+#include "Dungeon/CataclysmDungeonFloor.h"
 #include "AbilitySystem/CataclysmTargeting.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
@@ -301,8 +302,20 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// said until then that neither scaled the other.
 	Creature->SetRarityStep(Saved.RarityStep);
 	Creature->ModifierRows = Saved.ModifierRows;
+	// VOID TWIN WAS CALLED VOIDLINGS until 2026-12-22. A row's key is made from its name, so an older save holds the old one.
+	for (FName& Row : Creature->ModifierRows)
+	{
+		if (Row == FName(TEXT("Void_Voidlings")))
+		{
+			Row = FName(FCataclysmVoidModifiers::VoidTwinRow);
+		}
+	}
 	// A RISEN CREATURE STILL PAYS NOTHING WHEN IT DIES AGAIN, the owner's decision of 2026-09-17.
 	Creature->bRisenFromTheDead = Saved.bRisenFromTheDead;
+	// AND ONE THAT SPLIT IN TWO DOES NOT SPLIT AGAIN. 2026-12-22.
+	Creature->VoidModifierState.bHasSplit = Saved.bHasSplit;
+	Creature->VoidModifierState.bIsASplitHalf = Saved.bIsASplitHalf;
+	Creature->VoidModifierState.AddedMaxHealth = Saved.SplitHalfHealthAdded;
 
 	// ITS ATTACK DAMAGE, which nothing put back until #753's Group 2. BEFORE THE MAXIMUMS AND VITALS: `SetAttackDamage`
 	// runs `ApplyStartingAttributes`, which rewrites the maximum and the health from the creature's figures, and the
@@ -326,6 +339,8 @@ ACataclysmEnemyCharacter* FCataclysmSaveApply::CreatureInto(
 	// AND HOW FAR IT SEES AND WHICH OF ITS ROWS THE FLOOR GAVE, each its own default when not saved. Issue #753, Group 3a.
 	Creature->SightRadiusMultiplier = Saved.SightRadiusMultiplier;
 	Creature->FloorRealityRow = Saved.FloorRealityRow;
+	// AND WHAT FEEDING DARK HAS PAID FOR, so a load pays nothing twice. 2026-12-22.
+	Creature->LowestHealthNotedForFeedingDark = Saved.LowestHealthNotedForFeedingDark;
 
 	// AND THE VITALS LAST, AFTER THE CREATURE HAS APPLIED ITS OWN STAT BLOCK.
 	// `ApplyStartingAttributes` runs from BeginPlay and writes the archetype's
@@ -418,6 +433,46 @@ bool FCataclysmSaveApply::PlacementInto(
 	}
 
 	return VitalsInto(Character, Saved.Health, Saved.Mana, Saved.EnergyShield);
+}
+
+int32 FCataclysmSaveApply::PlacesOutOfTheRock(const ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved)
+{
+	int32 Moved = 0;
+	const auto Out = [&Floor, &Moved](FVector& Where)
+	{
+		const FVector To = Floor.OutOfTheRock(Where);
+		Moved += To.Equals(Where) ? 0 : 1;
+		Where = To;
+	};
+	for (FCataclysmSavedCreature& Creature : Saved.Creatures)
+	{
+		Out(Creature.Location);
+	}
+	for (FCataclysmSavedMinion& Minion : Saved.Minions)
+	{
+		Out(Minion.Location);
+	}
+	for (FCataclysmSavedGroundItem& Drop : Saved.GroundItems)
+	{
+		Out(Drop.Location);
+	}
+	for (FVector& Carcass : Saved.RuleState.CarrionCarcasses)
+	{
+		Out(Carcass);
+	}
+	for (FCataclysmSavedPandoraWaves& Waves : Saved.RuleState.PandoraWaves)
+	{
+		Out(Waves.At);
+	}
+	if (Saved.RuleState.bCorruptedStalkerStanding)
+	{
+		Out(Saved.RuleState.CorruptedStalkerLocation);
+	}
+	if (Saved.RuleState.bConsumptionDoubleStanding)
+	{
+		Out(Saved.RuleState.ConsumptionDoubleLocation);
+	}
+	return Moved;
 }
 
 FCataclysmFloorRestored FCataclysmSaveApply::DungeonFloorInto(
@@ -667,6 +722,8 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	}
 
 	Minion->bSkillTrapUnreserved = Saved.bSkillTrapUnreserved;
+	Minion->MadeRoomMorePercent = Saved.MadeRoomMorePercent;
+	Minion->bIsATrapCopy = Saved.bIsATrapCopy;
 	Minion->bSkillTrapCastsItsOwnRow = Saved.bSkillTrapCastsItsOwnRow;
 	if (bOwnRowFound)
 	{
@@ -686,6 +743,10 @@ ACataclysmMinion* FCataclysmSaveApply::MinionInto(UWorld& World, const FCataclys
 	Minion->SkillTrapSlot = Saved.SkillTrapSlot;
 	if (Saved.SkillTrapSlot != ECataclysmAbilitySlot::None)
 	{
+		// HOW OFTEN IT HAS GONE OFF BEFORE ITS ARMING BELOW, so one saved in its 3 seconds after a trigger still waits them
+		// out, and what Reinforced Housing holds on it, whose Fervour is in the extra reserve put back with every minion's.
+		Minion->SkillTrapTriggersMade = Saved.SkillTrapTriggersMade;
+		Minion->bReinforcedHousingHeld = Saved.bReinforcedHousingHeld;
 		if (Saved.bSkillTrapArmed)
 		{
 			// ARMED ALREADY, WITH NOTHING ANNOUNCED: `trap_armed` was raised when it armed, before the save.

@@ -116,7 +116,6 @@ namespace
 		{ TEXT("while_stationary"),             ECataclysmStatCondition::WhileStationary },
 		{ TEXT("stationary_for_seconds"),       ECataclysmStatCondition::StationaryForSeconds },
 		{ TEXT("player_stationary_for_seconds"), ECataclysmStatCondition::PlayerStationaryForSeconds },
-		{ TEXT("metres_moved_before_attack"),   ECataclysmStatCondition::MetresMovedBeforeAttack },
 		{ TEXT("not_attacked_for_seconds"),     ECataclysmStatCondition::NotAttackedForSeconds },
 		{ TEXT("attacker_beyond_metres"),       ECataclysmStatCondition::OpponentBeyondMetres },
 		{ TEXT("target_within_metres"),         ECataclysmStatCondition::TargetWithinMetres },
@@ -204,11 +203,14 @@ namespace
 		{ TEXT("own_gadget_within_metres"),     ECataclysmStatCondition::OwnGadgetWithinMetres },
 		{ TEXT("target_not_yet_triggered_your_trap"), ECataclysmStatCondition::TargetNotYetTriggeredYourTrap },
 		{ TEXT("seconds_after_gadget_struck"),  ECataclysmStatCondition::WithinSecondsOfGadgetStruck },
-		{ TEXT("no_room_for_a_trap"),           ECataclysmStatCondition::NoRoomForATrap },
 		// THE SABOTEUR'S ROWS, 2026-11-25: Durable Modifications' 3% a point at or below half the pool.
 		{ TEXT("class_resource_at_or_below"),   ECataclysmStatCondition::ClassResourceAtOrBelowPercent },
 		// THE SINGULARITY'S CLOCK, 2026-12-21.
 		{ TEXT("seconds_after_enemy_moved"),    ECataclysmStatCondition::WithinSecondsOfEnemyMoved },
+		// AND WHO STANDS NEAR THE ENEMY STRUCK, AND WHERE IN THE AREA IT STANDS, its tree's stage 2.
+		{ TEXT("target_neighbours_at_least"),   ECataclysmStatCondition::TargetNeighboursAtLeast },
+		{ TEXT("target_stands_alone"),          ECataclysmStatCondition::TargetStandsAlone },
+		{ TEXT("target_in_inner_half_of_area"), ECataclysmStatCondition::TargetInInnerHalfOfArea },
 	};
 
 	struct FNamedStatScale
@@ -227,6 +229,8 @@ namespace
 		{ TEXT("carnage_stacks"),      ECataclysmStatScale::PerStackOfCarnage },
 		{ TEXT("debuffs_carried"),     ECataclysmStatScale::PerDebuffCarried },
 		{ TEXT("minions_held"),        ECataclysmStatScale::PerMinionHeld },
+		{ TEXT("minions_held_besides_devices"), ECataclysmStatScale::PerMinionHeldBesidesDevices },
+		{ TEXT("target_neighbours"),   ECataclysmStatScale::PerTargetNeighbour },
 		{ TEXT("minion_kinds_beyond_the_first"), ECataclysmStatScale::PerMinionKindBeyondTheFirst },
 		{ TEXT("enemies_in_siphon"),   ECataclysmStatScale::PerEnemyInSiphon },
 		{ TEXT("enemies_in_reach"),    ECataclysmStatScale::PerEnemyInReach },
@@ -290,6 +294,10 @@ namespace
 		{ TEXT("block_chance"),        ECataclysmStatScale::PerPercentOfBlockChance },
 		{ TEXT("current_health"),      ECataclysmStatScale::PerPointOfCurrentHealth },
 		{ TEXT("minions_near_the_minion"), ECataclysmStatScale::PerOtherMinionNearTheMinion },
+		// THE RAVAGER'S CAPSTONES, 2026-12-22: Headlong.
+		{ TEXT("metres_moved_since_melee_attack"), ECataclysmStatScale::PerMetreMovedSinceMeleeAttack },
+		// AND RENDERING BLOWS'.
+		{ TEXT("armour_taken_from_enemies"), ECataclysmStatScale::PerPointOfArmourTaken },
 	};
 
 	/**
@@ -496,7 +504,6 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::InWrath:
 	case ECataclysmStatCondition::InFrenzy:
 	case ECataclysmStatCondition::TargetNotYetTriggeredYourTrap:
-	case ECataclysmStatCondition::NoRoomForATrap:
 	// AND THE WAR TREES' SLICE E1'S THREE (2026-11-27): an ailment the target carries, and whether a Shield is held.
 	case ECataclysmStatCondition::TargetCarriesBleed:
 	case ECataclysmStatCondition::HoldingShield:
@@ -510,8 +517,10 @@ bool UCataclysmStatPipeline::ConditionTakesAValue(
 	case ECataclysmStatCondition::HitTakenWasUnblocked:
 	case ECataclysmStatCondition::GadgetReprievedBelowFullHealth:
 	case ECataclysmStatCondition::LeechingLife:
+	case ECataclysmStatCondition::TargetStandsAlone:
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
 		// NAMES A STATE OR A KIND OF BLOW RATHER THAN A THRESHOLD, so there is
-		// nothing for a number to be compared against. Each of the sixty-four says
+		// nothing for a number to be compared against. Each of the sixty-five says
 		// so in its own comment in the header, and
 		// `tools/tests/test_the_condition_count_sentences_agree_with_the_code.py`
 		// holds this count and the header's to the case labels (issue #1640).
@@ -638,11 +647,8 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::DualWieldingOutsideFrenzy:
 		return EOn::ClassResource;
 
-	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. Whether the pool has room for another trap moves with the pool and
-	// with the reserves, which a trap placed or ended changes in the pool's own maximum; the nearest gadget's distance
-	// moves as the character walks, which nothing announces; and a gadget's hit is a window that closes on time.
-	case C::NoRoomForATrap:
-		return EOn::ClassResource;
+	// THE SABOTEUR'S DEVICE CONDITIONS, 2026-11-25. The nearest gadget's distance moves as the character walks, which
+	// nothing announces; and a gadget's hit is a window that closes on time.
 	case C::OwnGadgetWithinMetres:
 		return EOn::Surroundings;
 	case C::WithinSecondsOfGadgetStruck:
@@ -731,7 +737,6 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsSpell:
 	case C::OpponentIsBoss:
 	case C::OpponentRarityAtLeast:
-	case C::MetresMovedBeforeAttack:
 	case C::OpponentBeyondMetres:
 	case C::TargetWithinMetres:
 	case C::TargetBeyondMetres:
@@ -800,6 +805,9 @@ ECataclysmConditionDependsOn UCataclysmStatPipeline::WhatConditionDependsOn(
 	case C::HitIsCritical:
 	case C::HitIsNotCritical:
 	case C::HitTakenWasUnblocked:
+	case C::TargetNeighboursAtLeast:
+	case C::TargetStandsAlone:
+	case C::TargetInInnerHalfOfArea:
 		return EOn::TheBlowOrSkill;
 
 	// WHETHER THE CHARACTER IS HELD BY CROWD CONTROL, which ends on a timer nothing tells a cached stat about. The War
@@ -1345,9 +1353,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 	case ECataclysmStatCondition::WithinSecondsOfGadgetStruck:
 		return State.SecondsSinceGadgetStruck >= 0.0f && State.SecondsSinceGadgetStruck <= Value;
 
-	case ECataclysmStatCondition::NoRoomForATrap:
-		return State.bNoRoomForATrap;
-
 	case ECataclysmStatCondition::TargetDamagedByYouWithinSeconds:
 		// Issue #1515. Known first, as above, then the two rules of every
 		// clock: never reads -1 and refuses, and the window is inclusive.
@@ -1359,6 +1364,17 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 		// THE DEATH TREES' SLICE C4c2 (2026-11-25), GRIM WAKE: the target stood within reach of a kill of the asker's
 		// at most `Value` seconds ago. Never read, -1, refuses; the window is inclusive, as every clock's is.
 		return State.SecondsSinceNearYourKill >= 0.0f && State.SecondsSinceNearYourKill <= Value;
+
+	case ECataclysmStatCondition::TargetNeighboursAtLeast:
+		// THE SINGULARITY'S TREE, STAGE 2 (2026-12-21). NOUGHT NEVER HOLDS, so a target nobody read refuses whatever the
+		// row's figure is.
+		return State.TargetNeighbours > 0 && static_cast<float>(State.TargetNeighbours) >= Value;
+
+	case ECataclysmStatCondition::TargetStandsAlone:
+		return State.bTargetStandsAlone;
+
+	case ECataclysmStatCondition::TargetInInnerHalfOfArea:
+		return State.bTargetInInnerHalfOfArea;
 
 	case ECataclysmStatCondition::TargetCarriesCripple:
 		// THE EXPLICIT TAG AND NOT AN IMPLIED PARENT. Issue #1515.
@@ -1478,12 +1494,6 @@ bool UCataclysmStatPipeline::ConditionHolds(ECataclysmStatCondition Condition,
 	case ECataclysmStatCondition::PlayerStationaryForSeconds:
 		// THE SAME, ON THE CHARACTER'S OWN CLOCK. The War trees' window 2 (Siege Mode).
 		return State.PlayerSecondsSinceMoved >= 0.0f && State.PlayerSecondsSinceMoved >= Value;
-
-	case ECataclysmStatCondition::MetresMovedBeforeAttack:
-		// AT LEAST THAT FAR, measured before the blow in hand. Negative means no
-		// blow in hand, the way the skill's cost does, and refuses.
-		return State.MetresMovedBeforeBlow >= 0.0f
-			&& State.MetresMovedBeforeBlow >= Value;
 
 	case ECataclysmStatCondition::NotAttackedForSeconds:
 		// AT LEAST THAT LONG SINCE THE CHARACTER'S OWN ATTACK. Negative is no
@@ -2177,6 +2187,28 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 		return Modifier.Value * FMath::Max(0.0f, Steps);
 	}
 
+	// THE ARMOUR TAKEN FROM ENEMIES, Rendering Blows (2026-12-22). None taken is worth nothing by the arithmetic.
+	case ECataclysmStatScale::PerPointOfArmourTaken:
+	{
+		if (Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		return Modifier.Value * FMath::Max(0.0f, CataclysmWholeSteps(State.ArmourTaken, Modifier.ScaleStep));
+	}
+
+	case ECataclysmStatScale::PerMetreMovedSinceMeleeAttack:
+	{
+		// WHOLE STEPS UP TO THE ROW'S CAP. Headlong, 2026-12-22. -1 is a lookup with no attack in hand, which is what
+		// keeps the walk to a clicked enemy at the ordinary reach.
+		if (State.MetresMovedBeforeBlow < 0.0f || Modifier.ScaleStep <= 0.0f)
+		{
+			return 0.0f;
+		}
+		const float Steps = CataclysmWholeSteps(State.MetresMovedBeforeBlow, Modifier.ScaleStep);
+		return Modifier.Value * FMath::Max(0.0f, Steps);
+	}
+
 	case ECataclysmStatScale::PerSecondStationary:
 	{
 		// THE SAME TWO REFUSALS. Issue #1981. Negative means no movement sample
@@ -2261,6 +2293,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// stack arithmetic. An unread target's container is empty and counts none.
 	case ECataclysmStatScale::PerTargetDebuff:
 		return StackedValue(Modifier, State.TargetDebuffs.Num());
+
+	// AND THE OTHER ENEMIES STANDING CLOSE TO THE TARGET, whole things again (the Singularity's tree, 2026-12-21).
+	case ECataclysmStatScale::PerTargetNeighbour:
+		return StackedValue(Modifier, State.TargetNeighbours);
 
 	case ECataclysmStatScale::PerBuffHeld:
 		return StackedValue(Modifier, State.BuffsHeld);
@@ -2450,6 +2486,10 @@ float UCataclysmStatPipeline::UncappedScaledValue(const FCataclysmStatModifier& 
 	// a Ritualist standing alone.
 	case ECataclysmStatScale::PerMinionHeld:
 		return StackedValue(Modifier, State.MinionsHeld);
+
+	// AND WITHOUT THE TRAPS AND GADGETS AMONG THEM, for the Ritualist's rows (2026-12-21).
+	case ECataclysmStatScale::PerMinionHeldBesidesDevices:
+		return StackedValue(Modifier, State.MinionsHeldBesidesDevices);
 
 	// MOTLEY HOST'S KINDS BEYOND THE FIRST, the Death line's finishing slice B (2026-11-26): a count, as minions held is.
 	case ECataclysmStatScale::PerMinionKindBeyondTheFirst:
@@ -2889,16 +2929,14 @@ FString UCataclysmStatPipeline::ValidateModifier(const FCataclysmStatModifier& M
 			Modifier.ConditionValue);
 	}
 
-	// AND THE THREE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
+	// AND THE MOVEMENT THRESHOLDS ARE THE SAME SHAPE. Issue #41, slice 2.
 	// Each compares at least, so a threshold of nothing or less is met by every
 	// character at every moment: standing still for at least no time is standing
 	// still. The node would read as conditional and be unconditional, which is
 	// the silent failure the checks above exist for.
 	if ((Modifier.Condition == ECataclysmStatCondition::StationaryForSeconds
 			|| Modifier.Condition == ECataclysmStatCondition::PlayerStationaryForSeconds
-			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds
-			|| Modifier.Condition
-				== ECataclysmStatCondition::MetresMovedBeforeAttack)
+			|| Modifier.Condition == ECataclysmStatCondition::NotAttackedForSeconds)
 		&& Modifier.ConditionValue <= 0.0f)
 	{
 		return FString::Printf(

@@ -7,6 +7,7 @@
 #include "AbilitySystem/CataclysmElementVisuals.h"
 #include "AbilitySystem/CataclysmGroundZone.h"
 #include "AbilitySystem/CataclysmProjectile.h"
+#include "AbilitySystem/CataclysmAbilitySystemComponent.h"
 #include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillShape.h"
 #include "AbilitySystem/CataclysmTargeting.h"
@@ -263,8 +264,8 @@ bool FCataclysmNexusPullTest::RunTest(const FString&)
 	Boss->bWaitsForThePlayersFirstAction = false;
 	const float Now = static_cast<float>(Fight.Room.World->GetTimeSeconds());
 	const double Open = Drawn(180.0, 1600.0, 3.0f);
-	TestTrue(FString::Printf(TEXT("**then the player slides a metre a second (%.1f cm in 3 s)**"), Open),
-			 FMath::Abs(Open - 300.0) <= 3.0);
+	TestTrue(FString::Printf(TEXT("**then the player slides a metre a second, less their resistance's share (%.1f cm in 3 s)**"), Open),
+			 FMath::Abs(Open - Fight.Pulled(300.0)) <= 3.0);
 	TestTrue(TEXT("**and its fight began with it**"), FMath::IsNearlyEqual(Boss->FightBeganAt, Now, 0.06f));
 
 	const double Bearing = ACataclysmDungeonFloor::NexusSealBearingDegrees(1);
@@ -274,7 +275,7 @@ bool FCataclysmNexusPullTest::RunTest(const FString&)
 			 FMath::Abs(OnASeal) <= 0.5);
 	const double BesideIt = Drawn(Bearing, Middle - ACataclysmNexusSeal::RadiusCm - 5.0, 1.0f);
 	TestTrue(FString::Printf(TEXT("**5 cm off it they slide again (%.1f cm in 1 s)**"), BesideIt),
-			 FMath::Abs(BesideIt - 100.0) <= 3.0);
+			 FMath::Abs(BesideIt - Fight.Pulled(100.0)) <= 3.0);
 
 	Fight.PutThePlayer(180.0, 400.0);
 	Fight.Pass(Boss, 6.0f);
@@ -287,6 +288,64 @@ bool FCataclysmNexusPullTest::RunTest(const FString&)
 	AddInfo(FString::Printf(TEXT("NEXUS PULL: waiting %.1f cm, open floor %.1f in 3 s, on a seal %.1f in 2 s, beside it "
 								 "%.1f in 1 s, stopped %.1f from the middle"),
 							Waiting, Open, OnASeal, BesideIt, AtItsBody));
+	return true;
+}
+
+/**
+ * A player immune to crowd control is moved neither by the Nexus's steady pull nor by the drag before a Devour's hit. The
+ * project owner, 2026-12-22: "Immunity stops them". CONTROLS: without the immunity each of the two moves them. Prints
+ * "NEXUS PULL IMMUNE".
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmNexusPullImmuneTest,
+	"Cataclysm.SteadyPull.AnImmunePlayerIsNeitherPulledNorDraggedByTheVoidNexus",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FCataclysmNexusPullImmuneTest::RunTest(const FString&)
+{
+	using namespace CataclysmVoidNexusFightTest;
+
+	FNexusFight Fight(*this);
+	FNexus* Boss = StandTheNexus(*this, Fight, /*bWithItsBrain=*/false);
+	UCataclysmAbilitySystemComponent* System =
+		Boss ? Cast<UCataclysmAbilitySystemComponent>(Fight.Player->GetAbilitySystemComponent()) : nullptr;
+	if (!TestNotNull(TEXT("set-up: the player's ability system"), System))
+	{
+		return false;
+	}
+	/** How much nearer the middle the player is after half a second, from 16 m out on open floor. */
+	const auto Drawn = [&Fight, Boss](bool bImmune, UCataclysmAbilitySystemComponent* Theirs)
+	{
+		Theirs->RevokeImmunitiesFrom(Boss);
+		if (bImmune)
+		{
+			Theirs->GrantImmunity(FName(TEXT("CrowdControl")), Boss, 600.0f);
+		}
+		Fight.PutThePlayer(180.0, 1600.0);
+		Fight.Pass(Boss, 0.5f);
+		return 1600.0 - Fight.PlayersDistance();
+	};
+
+	const double Pull = Drawn(false, System);
+	const double PullImmune = Drawn(true, System);
+	TestTrue(FString::Printf(TEXT("CONTROL: an ordinary player is pulled (%.1f cm)"), Pull),
+			 FMath::Abs(Pull - Fight.Pulled(50.0)) <= 3.0);
+	TestTrue(FString::Printf(TEXT("**an immune one is not (%.1f cm)**"), PullImmune), FMath::Abs(PullImmune) <= 0.5);
+
+	PassUntil(Fight, Boss, 28.1f);
+	if (!TestTrue(TEXT("set-up: a Devour drags"), Boss->DevourNow() == FCataclysmVoidNexusFight::EDevour::Drag))
+	{
+		return false;
+	}
+	const double DragImmune = Drawn(true, System);
+	const double Drag = Drawn(false, System);
+	TestTrue(TEXT("set-up: and still does"), Boss->DevourNow() == FCataclysmVoidNexusFight::EDevour::Drag);
+	TestTrue(FString::Printf(TEXT("**an immune player is not dragged (%.1f cm)**"), DragImmune),
+			 FMath::Abs(DragImmune) <= 0.5);
+	TestTrue(FString::Printf(TEXT("CONTROL: an ordinary one is (%.1f cm)"), Drag),
+			 FMath::Abs(Drag - Fight.Pulled(175.0)) <= 5.0);
+	AddInfo(FString::Printf(TEXT("NEXUS PULL IMMUNE: pull %.1f cm and immune %.1f; drag %.1f and immune %.1f, each in half a "
+								 "second"),
+							Pull, PullImmune, Drag, DragImmune));
 	return true;
 }
 

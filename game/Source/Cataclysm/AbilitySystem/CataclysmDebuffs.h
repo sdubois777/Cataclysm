@@ -358,6 +358,10 @@ public:
 	static TArray<AActor*> EnemiesNearStrongestFirst(const AActor* Of, const AActor* Asker, float RadiusCm,
 													 const TArray<const AActor*>& Excluding = TArray<const AActor*>());
 
+	/** The same round a place, for a question no body stands at the middle of (Heaviest Body, 2026-12-22). */
+	static TArray<AActor*> EnemiesStrongestFirstAt(const FVector& Where, const AActor* Asker, float RadiusCm,
+												   const TArray<const AActor*>& Excluding = TArray<const AActor*>());
+
 	/** How far Blood Debt looks from the body: "the strongest enemy within 10 metres". */
 	static constexpr float BloodDebtReachCm = 1000.0f;
 

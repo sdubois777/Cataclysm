@@ -80,12 +80,16 @@ FCataclysmSavedCreature FCataclysmSaveGather::CreatureFrom(
 	Saved.RarityStep = Creature.RarityStep;
 	Saved.ModifierRows = Creature.ModifierRows;
 	Saved.bRisenFromTheDead = Creature.bRisenFromTheDead;
+	Saved.bHasSplit = Creature.VoidModifierState.bHasSplit;
+	Saved.bIsASplitHalf = Creature.VoidModifierState.bIsASplitHalf;
+	Saved.SplitHalfHealthAdded = Creature.VoidModifierState.AddedMaxHealth;
 	Saved.AttackDamage = Creature.GetStartingAttackDamage();
 	Saved.StartingHealth = Creature.GetStartingMaxHealth();
 	Saved.Armour = Creature.GetStartingArmour();
 	Saved.PlacedDamageMultiplier = Creature.GetPlacedDamageMultiplier();
 	Saved.SightRadiusMultiplier = Creature.SightRadiusMultiplier;
 	Saved.FloorRealityRow = Creature.FloorRealityRow;
+	Saved.LowestHealthNotedForFeedingDark = Creature.LowestHealthNotedForFeedingDark;
 	// WHERE IT STANDS, which is where it is unless it is part-way into a movement a load does not resume (slice 3c).
 	Saved.Location = Creature.LocationToSave();
 
@@ -174,7 +178,11 @@ FCataclysmSavedMinion FCataclysmSaveGather::MinionFrom(const ACataclysmMinion& M
 	Saved.bSkillTrapArmed = Minion.bSkillTrapArmed;
 	Saved.SkillTrapSecondsToArm =
 		Minion.bSkillTrapArmed ? 0.0f : FMath::Max(0.0f, Minion.SkillTrapArmsAtAgeSeconds - Minion.GetGameTimeSinceCreation());
+	Saved.SkillTrapTriggersMade = Minion.SkillTrapTriggersMade;
+	Saved.bReinforcedHousingHeld = Minion.bReinforcedHousingHeld;
 	Saved.bSkillTrapUnreserved = Minion.bSkillTrapUnreserved;
+	Saved.MadeRoomMorePercent = Minion.MadeRoomMorePercent;
+	Saved.bIsATrapCopy = Minion.bIsATrapCopy;
 	Saved.bSkillTrapCastsItsOwnRow = Minion.bSkillTrapCastsItsOwnRow;
 	if (Minion.bSkillTrapCastsItsOwnRow)
 	{

@@ -186,8 +186,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveRowPortPointsPaidTest,
 /**
  * `UCataclysmPassiveTree::PointsPaid`, with no table: no threshold pays every point; a threshold pays nothing below
  * it and once from it (issue #1755); a threshold with `PerPointFrom` pays every point from that one on. Tempered
- * Steel's "At 6 points: These bonuses are doubled" is the third with 1, and Tinkerer's "per point invested beyond
- * 6" with 7 and a threshold of 7.
+ * Steel's "At 6 points: These bonuses are doubled" is the third with 1, and "per point invested beyond 6" with 7 and a
+ * threshold of 7, as Tinkerer's was until the owner's edit of 2026-12-21, which counts the sixth point too.
  */
 bool FCataclysmPassiveRowPortPointsPaidTest::RunTest(const FString&)
 {

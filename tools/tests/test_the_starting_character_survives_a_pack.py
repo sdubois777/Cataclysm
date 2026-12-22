@@ -1977,7 +1977,7 @@ def test_evasion_takes_a_share_of_the_blows_an_imp_may_evade_and_none_of_the_are
 def test_a_potion_is_drunk_once_below_half_health_and_heals(constants, class_lines, slots, weapon) -> None:
     """A pack that wears the character down without killing it quickly: with "potion" the character ends with more
     health than without, by no more than one drink's share of its maximum."""
-    pack = a_long_fight(constants, imp_count=10, imp_health=float(constants["imp_health"]) * 6.0,
+    pack = a_long_fight(constants, imp_count=10, imp_health=float(constants["imp_health"]) * 9.0,
                         imp_damage=float(constants["imp_damage"]))
 
     def health_left(rules) -> float:

@@ -1355,11 +1355,19 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// same physical distance read from the other end; the stagger
 						// is the struck character's own, where `Hit.bFromStaggered`
 						// above is the attacker's.
+						//
+						// AND WITH THE TAGS OF THE SKILL THAT STRUCK, beside the effect's own, for everything a critical
+						// strike asks below. The effect says melee, ranged, spell, area and no more, so until 2026-12-22 a
+						// row scoped to any other tag of the skill gave nothing on a hit: Blade on Arrival
+						// (`Slot.Movement`) and Soul Shatter (`Use.SpentFervour`).
+						FGameplayTagContainer CriticalTags = AssetTags;
+						CriticalTags.AppendTags(Data.EffectSpec.CapturedSourceTags.GetSpecTags());
+
 						const UCataclysmAbilitySystemComponent* Asking =
 							Cast<const UCataclysmAbilitySystemComponent>(Attacker);
 						const float OwnCritChance = Asking
 							? Asking->StatForSkill(FName(TEXT("crit_chance")),
-												   AssetTags,
+												   CriticalTags,
 												   Offence->GetCritChance(),
 												   /*SkillHealthCostPercent=*/-1.0f,
 												   FCataclysmBlowContext(),
@@ -1386,7 +1394,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						const float Ceiling = Asking
 							? FMath::Clamp(Asking->StatAppliedTo(
 											  FName(UCataclysmCombatAttributeSet::MaxCritChanceStat),
-											  AssetTags, Offence->GetMaxCritChance()),
+											  CriticalTags, Offence->GetMaxCritChance()),
 										  0.0f, Offence->GetMaxCritChance())
 							: Offence->GetMaxCritChance();
 						// AND THE NAILS THE ATTACKER HAS DRIVEN INTO WHAT IT STRIKES, ADDED TO WHICHEVER CHANCE THE BLOW
@@ -1415,7 +1423,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// Kept on the hit, so the spending below leaves a held charge for a blow that needs it.
 						Hit.bCriticalByARowOfTheAttack = Asking
 							&& Asking->StatForSkill(FName(UCataclysmAbilitySystemComponent::EveryBlowIsCriticalStat),
-													AssetTags, 0.0f) > 0.0f;
+													CriticalTags, 0.0f) > 0.0f;
 						const bool bRaisedToTheCeiling =
 							Hit.bNextHitCriticalChargeHeld || Hit.bCriticalByARowOfTheAttack;
 						const bool bChargeIsCertain =
@@ -1442,7 +1450,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// row saying "Spell critical strikes deal 50%-100%
 						// increased damage" would be dropped in silence.
 						//
-						// THE SAME `Asking` AND THE SAME `AssetTags`, so the two
+						// THE SAME `Asking` AND THE SAME `CriticalTags`, so the two
 						// halves of one critical strike are read on identical
 						// terms. A tag that scopes the chance and not the
 						// multiplier would be the worse outcome of the two.
@@ -1454,7 +1462,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// is never given a character stat line.
 						Hit.CritMultiplier = Asking
 							? Asking->StatForSkill(FName(TEXT("crit_multiplier")),
-												   AssetTags,
+												   CriticalTags,
 												   Offence->GetCritMultiplier(),
 												   /*SkillHealthCostPercent=*/-1.0f,
 												   FCataclysmBlowContext(),
@@ -1469,7 +1477,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// a 2:1 ratio": every 2% of chance above 100, before the ceiling, adds 1% to the multiplier (the War
 						// trees' engine slice E3, 2026-11-27). The chance the blow keeps is still held to the ceiling above.
 						if (Asking
-							&& Asking->StatForSkill(FName(TEXT("crit_chance_past_cap_to_multiplier")), AssetTags, 0.0f)
+							&& Asking->StatForSkill(FName(TEXT("crit_chance_past_cap_to_multiplier")), CriticalTags, 0.0f)
 								   > 0.0f)
 						{
 							const float Past = (Stated >= 0.0f ? Stated : OwnCritChance) + FromNails - 100.0f;
@@ -1481,11 +1489,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// `UCataclysmDamageCalculation::Resolve` above nought, so a critical strike is still rolled,
 						// reported and heard by every on-crit row, ruled 2026-10-23 on Path of Exile's Elemental
 						// Overload. A MULTIPLIER ALREADY BELOW 100 STAYS BELOW IT: the Edict takes extra damage away
-						// and adds none. With the same `Asking` and `AssetTags` as the multiplier; a creature has no
+						// and adds none. With the same `Asking` and `CriticalTags` as the multiplier; a creature has no
 						// stat line and reads the fallback, nought, so no creature is held.
 						if (Asking
 							&& Asking->StatForSkill(
-								   FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), AssetTags,
+								   FName(UCataclysmDamageCalculation::CriticalStrikesDealNoExtraDamageStat), CriticalTags,
 								   0.0f) > 0.0f)
 						{
 							Hit.CritMultiplier = FMath::Min(Hit.CritMultiplier,
@@ -1513,7 +1521,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Hit.NonCriticalDamagePercent = Asking
 							? Asking->StatForSkill(
 								FName(UCataclysmDamageCalculation::NonCriticalDamageStat),
-								AssetTags,
+								CriticalTags,
 								UCataclysmDamageCalculation::NormalNonCriticalDamage,
 								-1.0f, FCataclysmBlowContext(), -1.0f,
 								Hit.OpponentDistanceMetres,
@@ -1823,13 +1831,12 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				}
 			}
 
-			// AND NOTHING STOPS IT, ON WHAT CAME OUT AS WELL. Issue #1515: "You
-			// cannot be brought below 1 health by a single hit. When a hit would
-			// have done so you take no damage for 2 seconds, no more than once
-			// every 20 seconds." Ruled on 2026-09-23 under the owner's
-			// delegation: a damage over time tick is not "a single hit", so only
-			// a hit is saved; the window after it stops ALL damage, ticks
-			// included, because the sentence says "no damage".
+			// AND NOTHING STOPS IT, ON WHAT CAME OUT AS WELL (2026-12-22): "a
+			// single hit that would kill you uses it at once instead: you are left
+			// at 1 health and take no damage for 3 seconds." Ruled on 2026-09-23
+			// under the owner's delegation: a damage over time tick is not "a
+			// single hit", so only a hit is saved; the window after it stops ALL
+			// damage, ticks included, because the sentence says "no damage".
 			//
 			// THE WHOLE RESULT IS EMPTIED IN THE WINDOW, NOT ONLY THE HEALTH, so
 			// nothing downstream hears of a blow that did nothing: no shield
@@ -1887,7 +1894,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					const float DelayedLater = Guarded->IsConvertingDamageToBleeding()
 						? 0.0f
 						: UCataclysmDelayedDamage::ShareThatWouldBeDelayed(
-							Guarded, WholeToHealth, Hit.bIsDamageOverTime);
+							Guarded, WholeToHealth, Hit.bIsDamageOverTime, Hit.bIsAnAurasPulse);
 					return DelayedLater <= 0.0f || WholeToHealth - DelayedLater >= GetHealth();
 				};
 
@@ -2033,13 +2040,9 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					&& Resolved.DealtToHealth >= GetHealth())
 				{
 					using UGuarded = UCataclysmAbilitySystemComponent;
-					const FName SurvivedEveryStat(UGuarded::LethalHitSurvivedEverySecondsStat);
-					const FName ImmuneForStat(UGuarded::ImmuneAfterLethalHitSecondsStat);
-					const float Every = Guarded->StatForSkill(
-						SurvivedEveryStat, FGameplayTagContainer(), 0.0f);
 					// COLOSSUS ETERNAL'S SAVE FIRST, V3b (2026-11-25): health above the stat's share of maximum health
 					// BEFORE THE BLOW, which is what this attribute set holds here. No cooldown and no window, ruled
-					// that day, and judged before the Final Onslaught's so it never spends that save's cooldown.
+					// that day, and judged before Nothing Stops It so it never spends the Ultimate.
 					const float SavedAbove = Guarded->StatForSkill(
 						FName(UGuarded::LethalHitSurvivedAboveHealthStat), FGameplayTagContainer(), 0.0f);
 					if (SavedAbove > 0.0f && GetMaxHealth() > 0.0f
@@ -2050,9 +2053,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
 					}
 					// TITANFALL'S WINDOW, OR TITANFALL FIRED BY THIS BLOW (ruled T2, 2026-11-25): after Colossus Eternal's
-					// save, which costs nothing, and before the Final Onslaught's, so this does not spend that save's
-					// cooldown. FIRED WITH THE WHOLE BLOW, its overkill included, because the cut below shrinks the
-					// figure `big_hit_taken` later carries; `TryTitanfall`'s own clock stops that event firing it twice.
+					// save, which costs nothing, and before Nothing Stops It, so this does not spend the Ultimate. FIRED WITH
+					// THE WHOLE BLOW, its overkill included, because the cut below shrinks the figure `big_hit_taken` later carries; `TryTitanfall`'s own clock stops that event firing it twice.
 					// LAST OF ITS CONDITIONS, because firing has effects.
 					else if (EmptiesHealthLessTheDelayedShare()
 						&& (Guarded->IsTitanfallUnkillable()
@@ -2063,7 +2065,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
 					}
 					// THE LAST BASTION'S BLOCKED SAVE (the War trees' engine slice E3, 2026-11-27): a blocked blow only, with
-					// its own clock, before the Final Onslaught's so that save's cooldown is not spent on a blow this takes.
+					// its own clock, before Nothing Stops It so the Ultimate is not spent on a blow this takes.
 					else if (Resolved.bBlocked && EmptiesHealthLessTheDelayedShare() && Guarded->MaySurviveBlockedLethalHit()
 						&& Guarded->StatForSkill(FName(UGuarded::BlockedLethalHitSurvivedEverySecondsStat),
 												 FGameplayTagContainer(), 0.0f)
@@ -2080,12 +2082,23 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 							Guarded, Guarded->StatForSkill(FName(UGuarded::FervourOnBlockedLethalHitSurvivedStat),
 														   FGameplayTagContainer(), 0.0f));
 					}
-					else if (Every > 0.0f && Guarded->MaySurviveLethalHit() && EmptiesHealthLessTheDelayedShare())
+					// NOTHING STOPS IT, THE RAVAGER'S THIRD CHOICE AT 200 POINTS (2026-12-22): an Ultimate that is ready
+					// is used instead. The one point and the seconds of no damage are given here, the use comes at the
+					// start of the next frame. LAST OF ITS CONDITIONS, because it asks most.
+					else if (Guarded->StatForSkill(FName(UGuarded::LethalHitUsesUltimateStat), FGameplayTagContainer(),
+												   0.0f)
+								 > 0.0f
+							 && EmptiesHealthLessTheDelayedShare())
 					{
-						bSavedFromALethalBlow = true;
-						Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
-						Guarded->NoteLethalHitSurvived(Every, Guarded->StatForSkill(
-							ImmuneForStat, FGameplayTagContainer(), 0.0f));
+						const ECataclysmAbilitySlot Key = Guarded->UltimateReadyForALethalHit();
+						if (Key != ECataclysmAbilitySlot::None)
+						{
+							bSavedFromALethalBlow = true;
+							Resolved.DealtToHealth = FMath::Max(0.0f, GetHealth() - 1.0f);
+							Guarded->NoteLethalHitStoppedByUltimate(
+								Key, Guarded->StatForSkill(FName(UGuarded::ImmuneAfterLethalHitSecondsStat),
+														   FGameplayTagContainer(), 0.0f));
+						}
 					}
 				}
 
@@ -2104,7 +2117,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// NOT SAVE. Ruled 2026-10-17 and 2026-10-18 for the Demon King's Regalia's ten-piece: the same one
 				// point left, its own figures and clock (Q6), and the sentence and the critical strike rows begun by
 				// `NoteLethalHitReprieved`. Judgements of the writing session: AFTER NOTHING STOPS IT, because that
-				// save costs nothing, so the sentence is risked only when it is not ready; and A TICK TOO, because
+				// save risks no death, so the sentence is risked only when it is not ready; and A TICK TOO, because
 				// "if you would be killed" is about dying and not about a hit, as Archon's Aegis's save below reads
 				// its sentence. Only a blow that lands while the Rage's stack is already held is reprieved (Q7): a
 				// blow that itself takes health below 25% grants that stack in the write below, after this is asked.
@@ -2873,7 +2886,7 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 			const float WholeBeforeDelay = Arriving + Outcome.Overkill;
 			const float Delayed = Arriving > 0.0f && !bSavedFromALethalBlow && !bCannotKillThisPlayer
 				? UCataclysmDelayedDamage::DelayShare(
-					GetOwningAbilitySystemComponent(), WholeBeforeDelay, Hit.bIsDamageOverTime)
+					GetOwningAbilitySystemComponent(), WholeBeforeDelay, Hit.bIsDamageOverTime, Hit.bIsAnAurasPulse)
 				: 0.0f;
 
 			// THE BOND DIVIDES WHAT IS LEFT ONCE THE SHARE IS TAKEN. No character holds both today: a creature
@@ -3232,6 +3245,17 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 					Cataclysm->NoteEvaded(
 						UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()),
 						Hit.bIsMelee);
+
+					// AND WHEN A GADGET EVADED IT WITH ITS PLAYER'S EVASION, THE PLAYER EVADED IT TOO: Mechanical Familiar, "A
+					// hit that one of them evades counts as one you evaded, no more than once a second" (2026-12-21).
+					if (const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(CataclysmDefendingBody(*this)))
+					{
+						if (UCataclysmAbilitySystemComponent* Players = Gadget->PlayerItEvadesAs())
+						{
+							Players->NoteEvadedByAGadget(
+								UCataclysmCombatEvents::AttackerOf(Data.EffectSpec.GetContext()), Hit.bIsMelee);
+						}
+					}
 				}
 
 				// AND WHETHER IT LANDED, which only a row's own stack asks. Issue
@@ -3532,6 +3556,8 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 						// the hit left; and a Haunting copy's resistance cut.
 						UCataclysmEnemyModifiers::MortalReminderOnHit(Striker, GetOwningActor());
 						UCataclysmEnemyModifiers::HauntOnHit(Striker, GetOwningActor());
+						// AND VOID'S CRAWLING INSANITY AND ALL CONSUMING, by the same rule. 2026-12-22.
+						FCataclysmVoidModifiers::OnHit(Striker, CataclysmDefendingBody(*this));
 					}
 					// AND DEATH'S FUNERAL PYRE, by the same rule, 2026-11-24, which is the other way round: THIS character
 					// was hit, so it is asked whether this character raises a pyre at whoever struck.
@@ -3551,6 +3577,11 @@ void UCataclysmVitalAttributeSet::PostGameplayEffectExecute(
 				// write above really took from this character's health, measured across it, so an overkill, a
 				// sigil's hold and a delayed share are all left out. 2026-11-24, ahead of its window.
 				UCataclysmEnemyModifiers::TetherOnHealthLost(CataclysmDefendingBody(*this), Striker, TakenFromHealth);
+
+				// AND VOID'S ECHOES OF THE VOID, on the same figure and for the same reason, "the health you take from
+				// it"; and Void's Voidlings, on a hit only, "one hit takes more than 10%". 2026-12-22.
+				FCataclysmVoidModifiers::OnHealthLost(CataclysmDefendingBody(*this), Striker, TakenFromHealth,
+													  /*bAHit=*/!Hit.bIsDamageOverTime && !Hit.bIsAnAurasPulse);
 			}
 
 			// EVERY CHANCE TO APPLY AN AILMENT THE BLOW CARRIED IS ROLLED HERE,

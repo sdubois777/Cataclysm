@@ -725,6 +725,24 @@ void ACataclysmTelegraphMarker::ShapeAsLane(float InLengthCm, float HalfWidthCm)
 	BuildOutlineStrips(MarkerThicknessCm * 0.5f);
 }
 
+bool ACataclysmTelegraphMarker::AnAttackOfIsMarked(const AActor* Creature)
+{
+	if (!Creature)
+	{
+		return false;
+	}
+	// EVERY MARKER IS OWNED BY WHOSE ATTACK IT WARNS OF (`SpawnTelegraphMarker`), so its owner's list holds it.
+	for (const AActor* Owned : Creature->Children)
+	{
+		const ACataclysmTelegraphMarker* Marker = Cast<ACataclysmTelegraphMarker>(Owned);
+		if (IsValid(Marker) && Marker->bIsAnAttacksWarning)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 	AActor* Caster, const FVector& Centre, float RadiusCm, float Seconds, const bool bWarnsOfAnAttack)
 {
@@ -751,6 +769,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCircle(
 		TEXT("A telegraph circle of %.0f cm was drawn for %s for %.2f s."),
 		RadiusCm, *GetNameSafe(Caster), Seconds);
 
+	Marker->bIsAnAttacksWarning = bWarnsOfAnAttack;
 	if (bWarnsOfAnAttack)
 	{
 		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
@@ -888,6 +907,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowLine(
 			 "for %.2f s."),
 		Length, HalfWidthCm * 2.0f, *GetNameSafe(Caster), Seconds);
 
+	Marker->bIsAnAttacksWarning = bWarnsOfAnAttack;
 	if (bWarnsOfAnAttack)
 	{
 		UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
@@ -924,6 +944,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowCone(AActor* Caster, c
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A telegraph cone of %.0f cm and %.0f degrees was drawn for %s for %.2f s."),
 		   RadiusCm, AngleDegrees, *GetNameSafe(Caster), Seconds);
+	Marker->bIsAnAttacksWarning = true;
 	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }
@@ -941,6 +962,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowWedgeHazard(AActor* Ow
 	}
 	Marker->SetLifeSpan(0.0f);
 	Marker->WindUpSeconds = 0.0f;
+	Marker->bIsAnAttacksWarning = false;
 	Marker->bIsGroundHazard = true;
 	Marker->HazardColour = Colour;
 	Marker->ApplyColours();
@@ -976,6 +998,7 @@ ACataclysmTelegraphMarker* ACataclysmTelegraphMarker::ShowReach(AActor* Caster, 
 
 	UE_LOG(LogCataclysm, Verbose, TEXT("A reach area of %d rays, the longest %.0f cm, was drawn for %s for %.2f s."),
 		   ReachCm.Num(), Furthest, *GetNameSafe(Caster), Seconds);
+	Marker->bIsAnAttacksWarning = true;
 	UCataclysmCombatEvents::NoteWarning(Caster, /*bOnTheGround=*/true);
 	return Marker;
 }

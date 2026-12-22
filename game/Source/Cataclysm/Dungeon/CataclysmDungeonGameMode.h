@@ -1499,9 +1499,19 @@ public:
 	/**
 	 * The way out and the Void Nexus have one cell, the middle of its room, and it stands there for its whole fight. So the
 	 * steps are neither drawn nor solid until it is dead, and drawn but still not solid afterwards. On every other floor
-	 * they are both. Asked when they are placed and when a Cataclysm's boss dies.
+	 * they are both. Asked when they are placed, when a Cataclysm's boss dies, and once a load has put the floor back.
 	 */
 	void StandTheStairsClearOfTheVoidNexus();
+
+	/**
+	 * Moves every drop within `StairwellDropClearanceCm` of the stairs straight out to `StairwellDropMovedToCm`, onto a
+	 * floor cell, because the stairs take the player on contact: walking to pick it up would take them out of the dungeon
+	 * with the loot still on the floor. For a cleared Horde arena's stairwell and for the Void Nexus, which dies on the way
+	 * out. Issue #3205.
+	 *
+	 * @return how many were moved
+	 */
+	int32 MoveDropsOutOfTheStairsReach();
 
 	/**
 	 * The cell a cleared Horde arena's stairwell stands on: the floor cell nearest the plan's middle that
@@ -1516,7 +1526,7 @@ public:
 	 * the middle and not automatically kick you out when the waves are killed so you can loot".
 	 *
 	 * BECAUSE THE STAIRS TAKE THE PLAYER ON CONTACT: a player already within their reach must step off first, and
-	 * every drop within `StairwellDropClearanceCm` is moved out to `StairwellDropMovedToCm`, onto a floor cell.
+	 * every drop near them is moved out (`MoveDropsOutOfTheStairsReach`).
 	 * Taking them is `HandleStairsTaken`, so the clear, its rewards and its days come then, by the same call as before.
 	 *
 	 * @param Standing the player's pawn; the first player controller's when null, which is how play calls it. A
@@ -1533,10 +1543,10 @@ public:
 	 */
 	bool bHordeArenaCleared = false;
 
-	/** A drop this close to a cleared arena's stairwell, along the floor, is moved: the stairs' reach and a margin. */
+	/** A drop this close to the stairs, along the floor, is moved: the stairs' reach and a margin. */
 	static constexpr float StairwellDropClearanceCm = 250.0f;
 
-	/** How far from the stairwell a moved drop is put: a metre past the stairs' reach. */
+	/** How far from the stairs a moved drop is put: a metre past the stairs' reach. */
 	static constexpr float StairwellDropMovedToCm = 300.0f;
 
 	/** The way down, once `PlaceStairs` has run. */
@@ -3204,7 +3214,7 @@ public:
 	/**
 	 * EVERY ARENA BOSS OF THE CATACLYSM BOSS DUNGEON HOLDS A MULTIPLE OF THE HEALTH ITS RUNG GIVES, before its
 	 * contributions: 1.75 at tier 1, 1.89 at tier 2, then 2.32, 2.65, 2.83, 2.99, 3.16 and 3.24 at tiers 3 to 8 since
-	 * 2026-12-21 (five from tier 3 until then). Every arena of all three Cataclysms, at both rungs.
+	 * 2026-12-21 (five from tier 3 until then). Every arena of every Cataclysm, at both rungs.
 	 *
 	 * FIVE was ruled by the coordinating session on 2026-12-05 under the owner's delegation, after the owner's play of
 	 * the Psyker: "I did the boss fight, and it was extremely easy. That guy needs a lot more health", and their answer
@@ -3238,7 +3248,7 @@ public:
 	/**
 	 * AND EVERY ARENA BOSS'S ATTACK DAMAGE IS MULTIPLIED BY THIS: 0.053 at tier 1, 0.00807 at tier 2, then 0.00956,
 	 * 0.0105, 0.0109, 0.0112, 0.0114 and 0.0114 at tiers 3 to 8 since 2026-12-21 (nothing from tier 3 until then). Every arena of
-	 * all three Cataclysms, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
+	 * every Cataclysm, at both rungs. The owner's ruling of 2026-12-18: "Size the big attacks so a fresh tier 1
 	 * end-game character survives one hit from full, but not two", then, for the bosses' critical strikes, "Keep crits,
 	 * and lower damage so even a critical big hit lands about 85%".
 	 *
@@ -3294,18 +3304,12 @@ public:
 	static class ACataclysmEnemyCharacter* CataclysmBossIn(const UObject* WorldContext);
 
 	/**
-	 * The class the Cataclysm Boss of `Cataclysm` is: the Psyker for the Demonic Cataclysm, and the Gatekeeper for every
-	 * other, whose own boss is not built yet. Judgement of 2026-12-04: `None` takes the Gatekeeper, so a boss floor
-	 * built with no empire behind it is the floor it always was.
+	 * The class the Cataclysm Boss of `Cataclysm` is: the Psyker for the Demonic Cataclysm, the Gatekeeper of the graveyard
+	 * for Death, the Warlord for War, the Void Nexus for the Void, and the plain Gatekeeper for every other, whose own boss
+	 * is not built yet. Judgement of 2026-12-04: `None` takes the Gatekeeper, so a boss floor built with no empire behind it
+	 * is the floor it always was.
 	 */
 	static TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassFor(ECataclysmType Cataclysm);
-
-	/**
-	 * The class of the boss this arena is given: `CataclysmBossClassFor`'s, except that THE VOID NEXUS STANDS ONLY WHILE
-	 * THE CAMPAIGN IS KEPT, as in a practice fight. A campaign can face the Void from tier 4, and the Nexus's fight is not
-	 * whole yet: its voidlings are missing. This function goes when `CataclysmBossClassFor` names the Nexus.
-	 */
-	TSubclassOf<class ACataclysmEnemyCharacter> CataclysmBossClassHere() const;
 
 	/**
 	 * The class a saved creature comes back as in place of its archetype's, or null for its archetype's: the Cataclysm
@@ -3947,10 +3951,17 @@ public:
 
 	/**
 	 * One voidling raised by a rule where the point falls: a Common that sees as far as a Vengeful Wraith, so it comes for
-	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and a boss's room
-	 * may. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
+	 * the player from anywhere on the floor, and that pays nothing. Void Parasite's kills ask for one, and the Void Nexus
+	 * for one out of each dark seal. Null when none could be placed. Step 5b of the Void plan, 2026-12-21.
 	 */
 	ACataclysmEnemyCharacter* RaiseAVoidling(const FVector& Where);
+
+	/**
+	 * A Common of `Living`'s kind on the nearest cell beside it, on the floor's list: the second half of a creature that
+	 * the enemy modifier Void Twin splits. Beside it and not on its cell, because `Living` still stands there. Null for a
+	 * kind this dungeon does not place, and with no floor. 2026-12-22.
+	 */
+	ACataclysmEnemyCharacter* PlaceACommonBeside(const ACataclysmEnemyCharacter& Living);
 
 	/**
 	 * Every voidling that clings to the player taken off, as standing in light takes them. For a room whose light is not
@@ -3958,6 +3969,12 @@ public:
 	 * the player's stats comes back on the next beat. `Why` is for the log: "a light".
 	 */
 	int32 TakeTheVoidlingsOff(const TCHAR* Why);
+
+	/**
+	 * Every voidling a rule raised dies where it stands, by nobody's blow and paying nothing, and every one that clings
+	 * comes off the player. For the end of the fight they belong to. The coordinating session, 2026-12-22.
+	 */
+	void EndTheVoidlings(const TCHAR* Why);
 
 	/**
 	 * Whether a light zone of this floor covers the point, measured flat: a zone voidlings are taken off in or one of

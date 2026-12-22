@@ -51,20 +51,12 @@ namespace CataclysmVoidNexusDevourTest
 	using CataclysmVoidNexusTest::IsSameLoss;
 	using CataclysmVoidNexusTest::KillTheNexus;
 	using CataclysmVoidNexusTest::LostTo;
+	using CataclysmVoidNexusTest::PassUntil;
 	using CataclysmVoidNexusTest::StandTheNexus;
 	using CataclysmVoidNexusTest::Warnings;
 	using CataclysmVoidNexusTest::WoundTo;
 
 	const TCHAR* const NameOf[] = {TEXT("nothing"), TEXT("held"), TEXT("flash"), TEXT("drag"), TEXT("rest")};
-
-	/** `Boss`'s fight until its clock says `Seconds`. */
-	void PassUntil(const FNexusFight& Fight, FNexus* Boss, float Seconds, TFunctionRef<void()> EachStep = [] {})
-	{
-		for (int32 Steps = 0; Steps < 6000 && Boss->FightSeconds() < Seconds - 0.01f; ++Steps)
-		{
-			Fight.Pass(Boss, 0.05f, EachStep);
-		}
-	}
 
 	/** What a hit of Devour's share and kind takes from the player, which has to be something: the control for its own. */
 	float OneDevoursHit(FAutomationTestBase& Test, const FNexusFight& Fight, FNexus* Boss)
@@ -471,7 +463,7 @@ bool FCataclysmNexusDevourTest::RunTest(const FString&)
 	});
 	const FVector2D Flashing = Drawn(1.0f);
 	TestTrue(FString::Printf(TEXT("**meanwhile the player slides a metre a second (%.1f cm)**"), Flashing.X),
-			 FMath::Abs(Flashing.X - 100.0) <= 3.0);
+			 FMath::Abs(Flashing.X - Fight.Pulled(100.0)) <= 3.0);
 	TestTrue(FString::Printf(TEXT("**and nothing else does (%.1f cm)**"), Flashing.Y), FMath::Abs(Flashing.Y) <= 0.5);
 
 	const float Warned = LostTo(Fight, [&]() { PassUntil(Fight, Boss, 28.05f); });
@@ -495,7 +487,7 @@ bool FCataclysmNexusDevourTest::RunTest(const FString&)
 	FVector2D Dragged;
 	const float InTheDrag = LostTo(Fight, [&]() { Dragged = Drawn(1.0f); });
 	TestTrue(FString::Printf(TEXT("**and it drags the player 3.5 m a second (%.1f cm)**"), Dragged.X),
-			 FMath::Abs(Dragged.X - 350.0) <= 10.0);
+			 FMath::Abs(Dragged.X - Fight.Pulled(350.0)) <= 10.0);
 	TestTrue(FString::Printf(TEXT("**and every other creature (%.1f cm)**"), Dragged.Y),
 			 FMath::Abs(Dragged.Y - 350.0) <= 10.0);
 	TestTrue(FString::Printf(TEXT("**nobody is hurt before it ends (%.1f)**"), Before + Warned + InTheDrag),
@@ -560,7 +552,7 @@ bool FCataclysmNexusOnASealTest::RunTest(const FString&)
 	Fight.Pass(Boss, 1.0f);
 	const double Slid = Rim - Fight.PlayersDistance();
 	TestTrue(FString::Printf(TEXT("**dark, it does not stop the pull (%.1f cm in 1 s)**"), Slid),
-			 FMath::Abs(Slid - 100.0) <= 3.0);
+			 FMath::Abs(Slid - Fight.Pulled(100.0)) <= 3.0);
 	PassUntil(Fight, Boss, 59.9f);
 	Fight.PutThePlayer(Bearing, Rim + 100.0);
 	const float Hit = LostTo(Fight, [&]() { PassUntil(Fight, Boss, 60.05f); });

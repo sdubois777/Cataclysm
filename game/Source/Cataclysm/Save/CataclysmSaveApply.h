@@ -138,6 +138,16 @@ public:
 											 const FCataclysmSavedFloor& Saved);
 
 	/**
+	 * Move every saved place that lies in the rebuilt floor's rock to the nearest walkable cell
+	 * (`ACataclysmDungeonFloor::OutOfTheRock`): the creatures, the minions, the drops, and the carcasses, waves,
+	 * Stalker and double the floor's rules put back. The loader moves the characters. A burning patch in rock harms nobody and
+	 * stays. 2026-12-22, when Caverns floors were carved anew.
+	 *
+	 * @return how many places were moved
+	 */
+	static int32 PlacesOutOfTheRock(const class ACataclysmDungeonFloor& Floor, FCataclysmSavedFloor& Saved);
+
+	/**
 	 * Put a saved floor's creatures and drops back onto a dungeon floor the dungeon has just rebuilt. Issue #753, the
 	 * dungeon step, ruled 2026-10-30.
 	 *

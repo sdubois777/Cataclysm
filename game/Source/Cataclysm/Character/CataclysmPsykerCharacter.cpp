@@ -1694,9 +1694,12 @@ void ACataclysmPsykerCharacter::UseEnemyAbility(int32 Index, AActor* /*Target*/,
 	if (Index == PsychicBoltAbility)
 	{
 		// FLAT, AT WHERE ITS TARGET STOOD WHEN THE CAST BEGAN, as the Siege Bolt is fired, AND ON PAST IT to the room's
-		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play.
+		// width (`OnPastTheAim`), as a pillar shot is since the owner's seventh play. LOW ENOUGH TO STRIKE A PLAYER, whatever
+		// size it stands at (`PsychicBoltHeightCm`).
+		const FVector From = ACataclysmEnemyController::FloorUnder(this, GetActorLocation())
+			+ FVector(0.0, 0.0, PsychicBoltHeightCm);
 		LastBoltFired = ACataclysmProjectile::Fire(
-			this, GetActorLocation(), OnPastTheAim(GetActorLocation(), AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
+			this, From, OnPastTheAim(From, AimedAt), PsychicBoltRadiusCm, PsychicBoltSpeedCmPerSecond, /*InPierce=*/0,
 			/*bInReturns=*/false, PsychicBoltDamagePercent, UCataclysmSkillShapes::TagsFromCell(PsychicBoltTags),
 			/*bInBurns=*/false, /*InBodyMesh=*/nullptr, /*InFlightSeconds=*/0.0f, /*InCritChancePercent=*/-1.0f,
 			/*InSkillHealthCostPercent=*/-1.0f, /*InFiringSkill=*/nullptr, /*bInQuickCast=*/true);

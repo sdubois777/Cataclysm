@@ -25,7 +25,7 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 
 import apply_aura_sentences_2026_12_05 as script  # noqa: E402
 
-UNBUILT_AURAS = ("Exposing Light", "Miasma", "Undertow", "Unreason", "Gnawing Want")
+UNBUILT_AURAS = ("Exposing Light", "Miasma", "Unreason", "Gnawing Want")
 
 
 def _description(path: pathlib.Path, name: str) -> str:
@@ -45,6 +45,6 @@ def test_only_the_last_sentence_differs():
         assert before.removesuffix(script.OLD_SENTENCE) == after.removesuffix(script.NEW_SENTENCE)
 
 
-def test_the_five_unbuilt_auras_still_say_they_drain():
+def test_the_four_unbuilt_auras_still_say_they_drain():
     for name in UNBUILT_AURAS:
         assert _description(script.WORKBOOK, name).endswith(script.OLD_SENTENCE), name

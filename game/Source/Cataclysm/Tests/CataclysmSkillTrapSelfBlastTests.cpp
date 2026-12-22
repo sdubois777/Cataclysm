@@ -156,7 +156,7 @@ namespace CataclysmTrapSelfBlastTest
 		return {FName(UCataclysmDeployableSelfBlast::FlagStat), 1.0f, ECataclysmStatBucket::Flat, nullptr};
 	}
 
-	/** "Triggered traps have a 25%-50% chance to reset and rearm instead of being consumed" at 100, layer 4's row. */
+	/** "Triggered traps have a 25%-50% chance to reset and rearm after 3 seconds instead of being consumed" at 100. */
 	FTrapSelfBlastStat TrapSelfBlastRearmsAlways()
 	{
 		return {FName(ACataclysmMinion::TrapRearmChanceStat), 100.0f, ECataclysmStatBucket::Flat, TEXT("Type.Trap")};
@@ -406,7 +406,8 @@ namespace CataclysmTrapSelfBlastTest
 
 	/**
 	 * "When a trap is triggered near an active gadget, the gadget fires an immediate bonus shot at the triggering enemy"
-	 * at its normal blow within 10 m, layer 6's row, with no count and no window.
+	 * at its normal blow within 10 m, layer 6's row, with no count and no window, and without the wait of a second it has had
+	 * since 2026-12-21.
 	 */
 	FCataclysmPoolAction TrapSelfBlastGadgetShotRow()
 	{
@@ -652,8 +653,8 @@ CATACLYSM_TEST(FCataclysmTrapSelfBlastRearmedTest,
 	TestEqual(TEXT("set-up: it is not among the used-up traps, so the standing test is what finds it"),
 		Wearer.System->SpentSkillTraps.Num(), 0);
 
-	// ARMED AGAIN, EACH TRIGGERS A SECOND TIME.
-	TrapSelfBlastPass(World, 1.25f);
+	// ARMED AGAIN 3 SECONDS AFTER ITS TRIGGER, EACH TRIGGERS A SECOND TIME.
+	TrapSelfBlastPass(World, ACataclysmMinion::SkillTrapKeptSeconds + 0.25f);
 	TrapSelfBlastStep(PlainTrap);
 	TrapSelfBlastStep(WearerTrap);
 	TestEqual(TEXT("control: the control's rearmed trap triggered a second time"), PlainTrap->SkillTrapTriggersMade, 2);

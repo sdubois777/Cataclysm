@@ -204,7 +204,11 @@
 				"bIsVengefulWraith": true,
 				"bIsADemonPrince": false,
 				"bIsAVampireLord": true,
-				"bInCurrentWave": true
+				"bInCurrentWave": true,
+				"bHasSplit": true,
+				"bIsASplitHalf": true,
+				"SplitHalfHealthAdded": 37.5,
+				"LowestHealthNotedForFeedingDark": 62.5
 			},
 			{
 				"ArchetypeRow": "AbyssalWarden",
@@ -266,7 +270,11 @@
 				"bIsVengefulWraith": false,
 				"bIsADemonPrince": true,
 				"bIsAVampireLord": false,
-				"bInCurrentWave": false
+				"bInCurrentWave": false,
+				"bHasSplit": false,
+				"bIsASplitHalf": false,
+				"SplitHalfHealthAdded": 0,
+				"LowestHealthNotedForFeedingDark": 100
 			}
 		],
 		"GroundItems": [
@@ -539,7 +547,9 @@
 			"HeadstoneActivations": 1,
 			"HeadstoneStreamSeed": 987654321,
 			"HeadstoneRaiseSecondsLeft": [-1, 2.5, -1],
-			"GraveGatekeeperSouls": 3
+			"GraveGatekeeperSouls": 3,
+			"VoidNexusFightSeconds": 72.5,
+			"VoidNexusDarkSeals": [3, 1]
 		},
 		"Characters": [
 			{
@@ -603,7 +613,11 @@
 				"SkillTrapSlot": "Special",
 				"bSkillTrapArmed": true,
 				"SkillTrapSecondsToArm": 0.5,
+				"SkillTrapTriggersMade": 2,
+				"bReinforcedHousingHeld": true,
 				"bSkillTrapUnreserved": true,
+				"MadeRoomMorePercent": 50,
+				"bIsATrapCopy": true,
 				"bSkillTrapCastsItsOwnRow": true,
 				"SkillTrapOwnRow": "War_Dagger_Special",
 				"bSkillTrapOwnRowIsALeftTrap": true,

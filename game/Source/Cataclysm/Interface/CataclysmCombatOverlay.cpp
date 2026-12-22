@@ -866,6 +866,19 @@ FString UCataclysmCombatOverlay::OwedTextFor(const AActor* Actor)
 	return Owed > 0.0f ? FString::Printf(TEXT("Owed %d"), FMath::CeilToInt(Owed)) : FString();
 }
 
+FString UCataclysmCombatOverlay::HeldBackTextFor(const AActor* Actor)
+{
+	const UCataclysmAbilitySystemComponent* AbilitySystem =
+		Cast<UCataclysmAbilitySystemComponent>(
+			UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Actor));
+	if (!AbilitySystem || UCataclysmSkillEffects::IsDead(Actor))
+	{
+		return FString();
+	}
+	const float Held = AbilitySystem->DamageHeldBack();
+	return Held > 0.0f ? FString::Printf(TEXT("Held back %d"), FMath::CeilToInt(Held)) : FString();
+}
+
 FString UCataclysmCombatOverlay::BoltedTextFor(const AActor* Actor)
 {
 	const ACataclysmMinion* Gadget = Cast<ACataclysmMinion>(Actor);
@@ -1270,6 +1283,25 @@ FString UCataclysmCombatOverlay::WarModifierTextFor(const AActor* Actor)
 	return FString::Join(WarWords, TEXT("  "));
 }
 
+FString UCataclysmCombatOverlay::VoidModifierTextFor(const AActor* Actor)
+{
+	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
+	if (!Enemy || UCataclysmSkillEffects::IsDead(Enemy))
+	{
+		return FString();
+	}
+	TArray<FString> VoidWords;
+	if (Enemy->VoidModifierState.bIsASplitHalf)
+	{
+		VoidWords.Add(TEXT("Split"));
+	}
+	if (Enemy->VoidModifierState.bFieldStands)
+	{
+		VoidWords.Add(TEXT("Nullification Field"));
+	}
+	return FString::Join(VoidWords, TEXT("  "));
+}
+
 FString UCataclysmCombatOverlay::PlaguebearerTextFor(const AActor* Actor)
 {
 	const ACataclysmEnemyCharacter* Enemy = Cast<ACataclysmEnemyCharacter>(Actor);
@@ -1305,6 +1337,8 @@ FString UCataclysmCombatOverlay::StatusLineFor(const AActor* Actor)
 		  DeathModifierTextFor(Actor),
 		  // AND WHAT WAR'S DO, beside them. 2026-11-25.
 		  WarModifierTextFor(Actor),
+		  // AND WHAT THE VOID'S DO, beside them. 2026-12-22.
+		  VoidModifierTextFor(Actor),
 		  ArmourRemovedTextFor(Actor), MarkedTextFor(Actor), SlowedTextFor(Actor), HeldTextFor(Actor), FearedTextFor(Actor),
 		  MaddenedTextFor(Actor),
 		  // THE FOUR TAGGED DEBUFFS, by name only, beside Madness. Issue #2379.

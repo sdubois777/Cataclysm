@@ -28,8 +28,17 @@ sys.path.insert(0, str(REPO_ROOT / "tools"))
 import apply_war_fervour_sources_2026_11_24 as sentences  # noqa: E402
 import reapply_war_fervour_sources_workbook as rows  # noqa: E402
 
-DOCS = REPO_ROOT / "docs"
-WORKBOOK = DOCS / "All_Things_Cataclysm.xlsx"
+sys.path.insert(0, str(REPO_ROOT / "tools" / "tests"))
+import without_the_bulwark_tree_edit  # noqa: E402
+import without_the_saboteur_tree_edit  # noqa: E402
+
+WORKBOOK = REPO_ROOT / "docs" / "All_Things_Cataclysm.xlsx"
+
+
+def _trees() -> pathlib.Path:
+    """The tree files with the owner's tree edits of 2026-12-21 taken out: the Saboteur's rewrote the last sentence of the
+    starting node, which this script wrote. `without_the_saboteur_tree_edit.py` says why."""
+    return without_the_bulwark_tree_edit.workbook().parent
 
 
 def _node_sentence(path: pathlib.Path, name: str) -> str:
@@ -45,20 +54,22 @@ def _node_sentence(path: pathlib.Path, name: str) -> str:
 
 @pytest.mark.parametrize("tree", sorted(sentences.FIXES))
 def test_the_tree_files_state_the_rates(tree):
-    path = DOCS / f"{tree}_Class_Tree_Final.json"
+    name = f"{tree}_Class_Tree_Final.json"
     (fix,) = sentences.FIXES[tree]
-    assert _node_sentence(path, fix.node) == fix.after
+    assert _node_sentence(_trees() / name, fix.node) == fix.after
+    # AND THE REPOSITORY'S FILE HOLDS WHAT THE OWNER'S EDIT MADE OF IT.
+    assert _node_sentence(REPO_ROOT / "docs" / name, fix.node) == without_the_saboteur_tree_edit.sentence_now(fix.after)
 
 
 def test_the_sentence_script_has_nothing_left_to_do():
     result = subprocess.run([sys.executable, str(REPO_ROOT / "tools" / "apply_war_fervour_sources_2026_11_24.py"),
-                             "--check", str(DOCS)], capture_output=True, text=True, cwd=REPO_ROOT)
+                             "--check", str(_trees())], capture_output=True, text=True, cwd=REPO_ROOT)
     assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_the_sentence_script_rewrites_the_old_sentence_once(tmp_path):
     """From the sentence it was approved against, to the new one, and then nothing."""
-    original = DOCS / "Saboteur_Class_Tree_Final.json"
+    original = _trees() / "Saboteur_Class_Tree_Final.json"
     copy = tmp_path / original.name
     (fix,) = sentences.FIXES["Saboteur"]
     copy.write_bytes(original.read_bytes().replace(
@@ -69,12 +80,12 @@ def test_the_sentence_script_rewrites_the_old_sentence_once(tmp_path):
     assert outcome.new_bytes is not None and outcome.changes
     copy.write_bytes(outcome.new_bytes)
     assert _node_sentence(copy, fix.node) == fix.after
-    assert copy.read_bytes() == original.read_bytes(), "the rewrite reproduces the repository's file byte for byte"
+    assert copy.read_bytes() == original.read_bytes(), "the rewrite reproduces the file byte for byte"
     assert sentences.plan_file(copy).new_bytes is None
 
 
 def test_the_sentence_script_refuses_a_sentence_changed_since(tmp_path):
-    original = DOCS / "Saboteur_Class_Tree_Final.json"
+    original = _trees() / "Saboteur_Class_Tree_Final.json"
     copy = tmp_path / original.name
     (fix,) = sentences.FIXES["Saboteur"]
     copy.write_bytes(original.read_bytes().replace(

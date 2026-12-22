@@ -40,12 +40,14 @@ def _without(text: str, part: str) -> str:
     return text.replace(part, "")
 
 
+#: Both sentences state the seconds of 2026-12-22 (`tools/apply_minion_attack_intervals_2026_12_22.py`), which this script never
+#: changed, so that it goes on reading the repository's workbook.
 _TURRET_TEXT = ("Fire a specially designed bolt into the ground that deploys into a stationary bolt turret. The turret "
-                "automatically fires at the nearest enemy within 10 meters every 1.5 seconds, dealing physical damage "
+                "automatically fires at the nearest enemy within 10 meters every 1.6 seconds, dealing physical damage "
                 "and applying bleed on each hit. The turret has 200 HP, lasts 5 seconds, and reserves 5 Fervour while "
                 "it stands. One turret may stand at a time.")
 _BALLISTA_TEXT = ("Hammer a ballista into the ground at your location. The ballista automatically fires massive bolts at "
-                  "the furthest enemy within 15 meters every 2 seconds, dealing enormous physical damage and pinning "
+                  "the furthest enemy within 15 meters every 2.1 seconds, dealing enormous physical damage and pinning "
                   "struck enemies in place for 1 second. The ballista has 500 HP, lasts 8 seconds, and reserves 5 "
                   "Fervour while it stands. Up to 2 ballistas may stand at once.")
 _FORTRESS_TEXT = ("Slam your spear into the ground to instantly deploy 2 ballista turrets and 3 ground spike traps "

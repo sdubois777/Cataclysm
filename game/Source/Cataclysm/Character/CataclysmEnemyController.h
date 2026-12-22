@@ -1426,8 +1426,29 @@ private:
 
 	FTimerHandle ThinkTimer;
 
-	/** World seconds at the last attack, so the interval can be honoured. */
+	/**
+	 * World seconds at the last attack, so the interval can be honoured. As of when that attack was due, if it was made
+	 * at the first thought since; see `LateByAThought`.
+	 */
 	float LastAttackTime = 0.0f;
+
+	/**
+	 * How long before `Now` something due at `DueAt` could have been done, when this is the first thought since; nought
+	 * when it was due earlier than that, or is not due yet.
+	 *
+	 * WHY. The brain thinks each `ThinkIntervalSeconds`, so an attack is made at the first thought after it is due. Until
+	 * 2026-12-22 the next interval was counted from that thought, which rounded every attack interval and every cooldown up
+	 * to a whole number of thoughts: a Mote with 0.80 s between attacks made one a second. Counted from when the attack was
+	 * due, the average is the stated interval, as the player's held attack has it (`ACataclysmPlayerController::TrySwing`).
+	 * ONE DUE EARLIER THAN THE LAST THOUGHT waited for something else, its target's distance or its own turning, and is
+	 * counted from now, so no attack is ever owed. A frame is allowed on top, because a thought runs with the first frame
+	 * after its time.
+	 */
+	float LateByAThought(float DueAt, float Now) const;
+
+	/** How late the wind-up under way began, by the attack interval and by its ability's cooldown. */
+	float WindUpIntervalLateSeconds = 0.0f;
+	float WindUpCooldownLateSeconds = 0.0f;
 
 	/** False until the first attack, so the first one is never made to wait. */
 	bool bHasAttacked = false;
