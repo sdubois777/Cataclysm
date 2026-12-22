@@ -178,6 +178,66 @@ the page are worked out from the tables and not from play.
 
 ---
 
+## 2026-12-21 — A character's body parts go to the physics scene once a frame, in the pose of that frame, and a jump takes them along at once
+
+**SAID FIRST.**
+- **Nobody has played it.**
+- **How much time it saves is not measured yet.** The figures under WHY are from before the change.
+
+**WHY.** The body parts are the arms, legs and tail that a model's physics asset gives it, about 15 for each creature of
+the frame benchmark's scene. A round area hits a character that it touches at the capsule or at one of them. In the
+scene, recorded once on 2026-12-21 without a window, with about 220 creatures standing, handing the parts to the physics
+scene took 2.6 ms of the game thread in a frame of 21.8 ms: 2.1 ms for 211 new poses and 0.5 ms for 49 moves. Issue #3032
+asks for a steady 60 frames a second, which is 16.67 ms a frame.
+
+**WHAT CHANGED.** The parts of all characters now wait for the physics step of the frame and are handed over there
+together. It is the engine's own switch, `bDeferKinematicBoneUpdate`, set in `ACataclysmCharacterBase::BeginPlay` for the
+player, the minions and the creatures alike. It is set only in a world that steps its physics. The automation tests' worlds
+do not, except the new tests', so the other tests run without it.
+
+**THE POSE HAS TO BE FINISHED FIRST.** As the engine ships, a pose may be finished after the physics step, and its parts
+then wait for the step of the next frame. This change first left that as it was, and its own test failed: in a world with one
+creature, arms and legs stood in the pose of the frame before in 29 of 30 frames, up to 47.5 cm away. One line in
+`game/Config/DefaultEngine.ini`, `tick.AnimationDelaysEndGroup=0`, tells the engine to finish every pose before the step. It
+reaches every animated model of the game. The game thread waits for a pose that is not finished yet. In 121 frames recorded
+before the change, with about 220 creatures, it would not have waited at all: every one of the 26,677 poses was finished at
+least 0.97 ms before the step. With few creatures it may wait. The coordinating session's decision: a pose that is one frame
+late is not accepted for a saving of at most 2.6 ms, so without this line the change is not made.
+
+**A JUMP IS HANDED OVER AT ONCE.** `ACataclysmCharacterBase::BringBodyPartsAlong` looks after every move how far the parts
+are behind, and brings them along when it is more than half a metre (`BodyPartsMayLagCm`). Half a metre is a judgement:
+more than one step of the fastest designed walk at 20 frames a second (the Hellhound's 750 cm a second make 37.5 cm). A
+jump shorter than that waits like a step. The rule goes by the distance because a blink and several bosses move a character
+far without telling the engine that it is a teleport.
+
+**WHAT IT DOES IN PLAY.** Between a step and the physics step of the same frame, a round area can find an arm or a leg
+where it was before the step. That is the part of the frame in which the player's key presses are read and projectiles
+fly. The difference is one step: at 60 frames a second 12.5 cm for the fastest designed walk, 33 cm for the Warlord's
+charge, and never more than half a metre. A turn on the spot and a new pose wait as well, whatever their size, so in that
+part of the frame a hand or a tail can be found where it was before them. What runs on a timer comes after the physics step
+and finds every part where the body is. The capsule, by which lines, cones and walking go, is not touched.
+
+**FOR ONE MEASURING RUN ONLY**, the console variable `Cataclysm.BodyPartsOnceAFrame` (1 unless it is set) lets the same
+package be played without this change. It goes out of the code when the gain is measured, and the change with it, the line
+in the settings file included, if it gains nothing.
+
+**IF THE GAME EVER HAS RAGDOLLS**, this has to be looked at again. The public project ALS-Refactored
+(`Source/ALS/Private/AlsCharacter.cpp`, read 2026-12-21) leaves the same switch off, because a body that becomes a ragdoll
+then does not take over the character's speed. This game has none.
+
+**TESTS**, in a world whose physics steps every frame, with the game's own search and a sphere of 3 cm at the part that
+stands out farthest:
+- `Cataclysm.BodyParts.AStepWaitsForThePhysicsStepOfTheFrame`
+- `Cataclysm.BodyParts.AfterEveryFrameASearchFindsThePartWhereTheBodyIs`: thirty frames, falling and swinging its arms, with
+  another clip from the middle on. This is the one that failed.
+- `Cataclysm.BodyParts.AJumpTakesThePartsAlongAtOnce`: a plain move and a teleport of 5 m, and steps that add up.
+
+`tools/tests/test_a_pose_is_finished_before_the_physics_step.py` reads the settings file, because GitHub runs no Unreal test.
+
+**Affects:** `game/Source/Cataclysm/Character/CataclysmCharacterBase.*`, `game/Config/DefaultEngine.ini`.
+
+---
+
 ## 2026-12-21 — Creatures' blows fall when their animations show them: six moments that were taken as half a clip are measured, The Eleven is warned of for 0.80 seconds, and the Hellhound's charge keeps its 0.83
 
 **SAID FIRST.**
