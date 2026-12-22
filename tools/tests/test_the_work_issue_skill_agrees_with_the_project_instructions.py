@@ -230,7 +230,7 @@ def test_the_skill_says_to_claim_the_editor_before_driving_it() -> None:
 
     `CLAUDE.md` says one session at a time may drive the editor and that nothing
     enforces it. The interactive editor, the automation tests and the DataTable
-    regeneration all drive one editor on one machine, so two sessions following a
+    regeneration all start the editor on one machine, so two sessions following a
     skill that never mentions the lock will drive it at once.
 
     `release` is checked as well as `acquire` because a session that takes the
