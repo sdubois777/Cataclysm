@@ -12975,10 +12975,12 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmPassiveUnstoppableOnARealCharacterTes
 
 /**
  * `Ravager_keystone_spine_003` Unstoppable, and it is the only one of the eight
- * with TWO rows: "You cannot be stunned, slowed, knocked back or knocked down
- * while an enemy is within 4 metres of you."
+ * with TWO rows: "While an enemy is within 4 metres of you, nothing lowers your
+ * Movement Speed and no crowd control can be applied to you." The owner's Ravager
+ * tree edit of 2026-12-21 made the second an immunity, `immune_to_crowd_control`;
+ * it was 100 crowd control resistance.
  *
- * THE ATTRIBUTES DO NOT MOVE AND THAT IS THE POINT RATHER THAN A MISS. Both rows
+ * NO ATTRIBUTE MOVES AND THAT IS THE POINT RATHER THAN A MISS. Both rows
  * carry a condition, and a conditioned row is never folded into a gameplay
  * attribute, so this reads through `StatForSkill` instead.
  *
@@ -13012,7 +13014,7 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	}
 
 	const FName Node(TEXT("Ravager_keystone_spine_003"));
-	const FName Resistance(UCataclysmSkillEffects::CrowdControlResistanceStat);
+	const FName Immunity(TEXT("immune_to_crowd_control"));
 	const FName SpeedFlag(
 		ACataclysmPlayerCharacter::MovementSpeedReductionSuppressedStat);
 
@@ -13031,40 +13033,28 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 		TestEqual(TEXT("within four metres"), Row->ReachMetres, 4.0f);
 		TestEqual(TEXT("and stated flat"), Row->ValueKind,
 				  FString(TEXT("flat")));
+		TestTrue(*FString::Printf(TEXT("one is the immunity and one the movement flag (%s)"), *Row->Stat),
+				 Row->Stat == Immunity.ToString() || Row->Stat == SpeedFlag.ToString());
 	}
-
-	// WHAT THE CHARACTER CARRIES BEFORE A POINT IS SPENT, READ RATHER THAN
-	// ASSUMED TO BE ZERO. The first version of this test assumed zero and
-	// failed at 7.85: game/Data/ClassStats.csv grants a Ravager
-	// crowd_control_resistance 5 plus 0.15 a level. Every reading below is a
-	// difference from this, so the test survives that line being retuned.
-	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
-	const float Carried = Player.AbilitySystem->GetNumericAttribute(
-		Combat::GetCrowdControlResistanceAttribute());
 
 	FCataclysmPassiveAllocation Allocation;
 	Allocation.Add(Node, 1);
 	Player.State->SetPassiveAllocation(Allocation, TArray<FName>());
 	Player.Equipment->RefreshAttributes(Player.AbilitySystem);
 
-	// NEITHER ATTRIBUTE MOVES, because a conditioned row is never folded in.
-	TestEqual(TEXT("the crowd control resistance attribute does not move"),
-			  Player.AbilitySystem->GetNumericAttribute(
-				  Combat::GetCrowdControlResistanceAttribute()),
-			  Carried, 0.001f);
-	TestEqual(TEXT("and neither does the movement flag"),
+	// THE MOVEMENT FLAG'S ATTRIBUTE DOES NOT MOVE, because a conditioned row is
+	// never folded in. The immunity has no attribute at all.
+	TestEqual(TEXT("the movement flag's attribute does not move"),
 			  Player.AbilitySystem->GetNumericAttribute(
 				  Combat::GetMovementSpeedReductionSuppressedAttribute()),
 			  0.0f, 0.001f);
 
 	// ALONE, THE CONDITION IS FALSE AND BOTH ROWS GRANT NOTHING, so each stat
-	// answers the fallback it was given -- which for the resistance is what the
-	// class line already put on the attribute, exactly as the real read site
-	// passes it.
-	TestEqual(TEXT("alone, the resistance is what the class line grants"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+	// answers the fallback it was given.
+	TestEqual(TEXT("alone, the immunity is the fallback"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
 	TestEqual(TEXT("alone, the movement flag is the fallback"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
@@ -13074,27 +13064,28 @@ bool FCataclysmPassiveUnstoppableOnARealCharacterTest::RunTest(const FString&)
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(10.0f * M, 0.0f, 0.0f));
 	TestEqual(TEXT("a body ten metres away does not satisfy the condition"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried, 0.001f);
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  0.0f, 0.001f);
+	TestFalse(TEXT("control: and a stun would take hold"),
+			  UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 
 	// AND TWO METRES AWAY, ON A DIFFERENT AXIS so a spawn refused for
 	// overlapping cannot quietly move a body somewhere else.
 	SpawnHostile(World, Player.Character->GetActorLocation()
 						+ FVector(0.0f, 2.0f * M, 0.0f));
-	TestEqual(TEXT("one within four metres adds the whole hundred to it"),
-			  Player.AbilitySystem->StatForSkill(Resistance,
-												 FGameplayTagContainer(), Carried),
-			  Carried + 100.0f, 0.001f);
+	TestEqual(TEXT("one within four metres turns the immunity on"),
+			  Player.AbilitySystem->StatForSkill(Immunity,
+												 FGameplayTagContainer(), 0.0f),
+			  1.0f, 0.001f);
 	TestEqual(TEXT("and turns the movement flag on"),
 			  Player.AbilitySystem->StatForSkill(SpeedFlag,
 												 FGameplayTagContainer(), 0.0f),
 			  1.0f, 0.001f);
 
-	// AND A HUNDRED IS IMMUNITY, read through the function that scales it.
-	TestEqual(TEXT("which refuses a three second stun outright"),
-			  UCataclysmSkillEffects::AfterCrowdControlResistance(
-				  Player.Character, 3.0f), 0.0f, 0.01f);
+	// AND IT IS THE STAT EVERY KIND OF CROWD CONTROL ASKS.
+	TestTrue(TEXT("which refuses a stun outright"),
+			 UCataclysmSkillTemplate::IsImmuneTo(Player.Character, TEXT("Stun")));
 	return true;
 }
 
@@ -21608,7 +21599,7 @@ bool FCataclysmDemonicRowsSharedRuinTest::RunTest(const FString&)
 // The clauses a real-row test left out. Issue #1755, its fifth batch.
 //
 // EACH NODE BELOW ALREADY HAS A TEST THROUGH ITS REAL ROW, AND EACH OF THOSE
-// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the stun half and not the
+// SHOWS PART OF ITS SENTENCE. Unstoppable's shows the immunity and not the
 // slow; Never Lets Go's reads the Cripple chance off the attribute and never
 // lands a blow; Rekindled's shows a minion kept and not "no more than once every
 // N seconds" (Press-Ganged's was here too, until the owner's Ritualist tree edit
@@ -21666,8 +21657,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmUnstoppableSlowClauseTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * `Ravager_keystone_spine_003` Unstoppable: "You cannot be ... slowed ... while an
- * enemy is within 4 metres of you." The slow is a real one worn on a helm,
+ * `Ravager_keystone_spine_003` Unstoppable: "While an enemy is within 4 metres of
+ * you, nothing lowers your Movement Speed". The slow is a real one worn on a helm,
  * "You are permanently slowed by 10%-20%" at a roll of 1, so 20% less. Read off
  * the movement component, which is what the character walks at.
  */

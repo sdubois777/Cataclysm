@@ -17,28 +17,17 @@
 #include "Tests/CataclysmTestWorld.h"
 
 /**
- * `Ravager_keystone_spine_003` Unstoppable. Issue #1515.
+ * A row of 100 `crowd_control_resistance` that holds only while an enemy is within 4 metres. Issue #1515.
  *
- * "You cannot be stunned, slowed, knocked back or knocked down while an enemy
- * is within 4 metres of you."
+ * THE RAVAGER'S UNSTOPPABLE HELD THIS ROW until the owner's Ravager tree edit of 2026-12-21, and these tests keep its
+ * name. It holds `immune_to_crowd_control` instead now, which a drawback on the resistance cannot take below immunity;
+ * `CataclysmRavagerTreeEditTests.cpp` measures that. Rows of 100 resistance under a condition still ship: Ringed in Bone
+ * (`Necromancer_keystone_gr_kC`), Unyielding (`SoulCollector_capstone_200`, option 1) and "While below 30% HP you are
+ * immune to crowd control".
  *
- * THREE OF THE FOUR CLAUSES ARE BUILDABLE AND THE FOURTH IS NOT. Stuns, shoves
- * and knockdowns all pass through
- * `UCataclysmSkillEffects::AfterCrowdControlResistance`, so a hundred crowd
- * control resistance is what "cannot be stunned, knocked back or knocked down"
- * means. THE KNOCKDOWN JOINED THEM ON 2026-09-17, issue #1815: until then it
- * asked the stat nothing, and the sentence did not name it. **"Slowed" HAS NO MECHANIC AT ALL**: `game/Data/StatusEffects.csv` has
- * no slow row, its `EffectKind` column only ever holds Buff, Debuff or DoT, and
- * movement reductions come from dungeon rules rather than from anything a
- * character can resist. So there is nothing for the third clause to forbid, and
- * nothing here pretends otherwise.
- *
- * THE NODE NEEDS NO NEW STAT. `crowd_control_resistance` already exists, is
- * already in the stat-name map, and already means "shorten this by that
- * percentage, and at 100 refuse it". The whole of this change is that
- * `AfterCrowdControlResistance` now ASKS THE STAT PIPELINE instead of reading
- * the gameplay attribute, because a CONDITIONED row is never folded into an
- * attribute and this node's row carries a condition.
+ * WHAT THESE SHOW is that `UCataclysmSkillEffects::AfterCrowdControlResistance` ASKS THE STAT PIPELINE instead of
+ * reading the gameplay attribute, because a CONDITIONED row is never folded into an attribute. The stat means "shorten
+ * this by that percentage, and at 100 refuse it", and a stun and a shove both ask it.
  *
  * NOTHING HERE STATES A COUNT OR A DISTANCE TO THE PIPELINE, which is the rule
  * `CataclysmEnemiesInReachTests.cpp` records: every case spawns characters and
@@ -56,7 +45,7 @@ namespace CataclysmUnstoppableTest
 	/** The reach the row names. */
 	constexpr float FourMetres = 4.0f;
 
-	/** What the node grants: enough to refuse a crowd control effect outright. */
+	/** What the row grants: enough to refuse a crowd control effect outright. */
 	constexpr float WholeResistance = 100.0f;
 
 	/** A stun long enough that a shortened one would still be a stun. */
@@ -98,8 +87,8 @@ namespace CataclysmUnstoppableTest
 	}
 
 	/**
-	 * The node's row: the whole resistance, while at least one enemy stands
-	 * within four metres.
+	 * The row: the whole resistance, while at least one enemy stands within
+	 * four metres.
 	 *
 	 * FLAT RATHER THAN INCREASED, because the stat has no base to increase. A
 	 * character starts at zero crowd control resistance, and "increased" would

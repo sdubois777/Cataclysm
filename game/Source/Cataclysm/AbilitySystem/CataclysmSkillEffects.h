@@ -2901,7 +2901,7 @@ public:
 	 *
 	 * KNOCKBACK ONLY, NOT A PULL, A DRAG OR A LAUNCH. Ruled 2026-09-25 under the
 	 * owner's delegation: the sentence names knockback, and Unstoppable's wider
-	 * sentence covers the rest through crowd control resistance. So it is read
+	 * sentence covers the rest through `immune_to_crowd_control`. So it is read
 	 * in `ApplyKnockback` and not in the displacement body the four share.
 	 *
 	 * ASKED THROUGH `StatForSkill`, NOT READ OFF AN ATTRIBUTE, because the row

@@ -746,10 +746,9 @@ public:
 	 * TWO NODES GRANT IT AND THEY DIFFER ONLY IN THEIR ROW'S CONDITION.
 	 * `Ravager_keystone_d_kA` Relentless grants it always: "Your Movement Speed
 	 * cannot be reduced by any effect." `Ravager_keystone_spine_003`
-	 * Unstoppable grants the same stat while an enemy is within four metres,
-	 * which is the clause about being slowed in "You cannot be stunned,
-	 * slowed, knocked back or knocked down while an enemy is within 4 metres
-	 * of you."
+	 * Unstoppable grants the same stat while an enemy is within four metres:
+	 * "While an enemy is within 4 metres of you, nothing lowers your Movement
+	 * Speed and no crowd control can be applied to you."
 	 *
 	 * IT DROPS THE REDUCING MODIFIERS RATHER THAN FLOORING THE ANSWER, and the
 	 * difference is not academic. A character with a node worth +20% standing

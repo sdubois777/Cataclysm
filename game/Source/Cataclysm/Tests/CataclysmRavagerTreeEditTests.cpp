@@ -8,10 +8,13 @@
 #include "AbilitySystem/CataclysmAllResistanceAttributeSet.h"
 #include "AbilitySystem/CataclysmClassResourceAttributeSet.h"
 #include "AbilitySystem/CataclysmCombatAttributeSet.h"
+#include "AbilitySystem/CataclysmFear.h"
 #include "AbilitySystem/CataclysmFervour.h"
 #include "AbilitySystem/CataclysmFollowThrough.h"
+#include "AbilitySystem/CataclysmSkillEffects.h"
 #include "AbilitySystem/CataclysmSkillTemplates.h"
 #include "AbilitySystem/CataclysmTargeting.h"
+#include "AbilitySystem/CataclysmTaunt.h"
 #include "AbilitySystem/CataclysmTeams.h"
 #include "AbilitySystem/CataclysmVitalAttributeSet.h"
 #include "AbilitySystem/CataclysmWarFervour.h"
@@ -84,6 +87,38 @@ namespace CataclysmRavagerTreeEditTest
 								 Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
 		}
 
+		/** Put on boots carrying this drawback at its worst roll. */
+		bool WearBootsWith(FAutomationTestBase& Test, const TCHAR* Drawback) const
+		{
+			FCataclysmItem Item;
+			Item.Base = FName(TEXT("Boots_Sabatons"));
+			FCataclysmRolledEnchantment Rolled;
+			Rolled.Positive = FName(TEXT("Positive_Ultimate_has_1_3_additional_charges"));
+			Rolled.Negative = FName(Drawback);
+			Rolled.NegativeRoll = 1.0f;
+			Item.Enchantments.Add(Rolled);
+			Item.EnchantmentCount = 1;
+			FCataclysmItem Removed;
+			FCataclysmItem AlsoRemoved;
+			const ECataclysmEquipResult Result =
+				Equipment->EquipInto(Item, ECataclysmGearSlot::Boots, Removed, AlsoRemoved);
+			return Test.TestTrue(TEXT("set-up: the boots go on"),
+								 Result == ECataclysmEquipResult::Equipped || Result == ECataclysmEquipResult::Swapped);
+		}
+
+		/** Every hold off, the 5 second window of a stun with them, and back to the origin. */
+		void Release() const
+		{
+			using Effects = UCataclysmSkillEffects;
+			const TArray<FGameplayTag> Held = {Effects::StunnedTag(), Effects::KnockedDownTag(), Effects::StaggeredTag(),
+											   Effects::PinnedTag(), UCataclysmFear::FearedTag(), Effects::StunImmuneTag()};
+			for (const FGameplayTag& Each : Held)
+			{
+				Effects::RemoveEffectsGranting(Character, Each);
+			}
+			Character->SetActorLocation(FVector::ZeroVector);
+		}
+
 		/** Hold exactly these nodes, at full health and no Fervour, with no defence of its own against a blow. */
 		void Take(const TArray<FRavagerEditPick>& Picks) const
 		{
@@ -145,6 +180,33 @@ namespace CataclysmRavagerTreeEditTest
 			Its->SetNumericAttributeBase(UCataclysmAllResistanceAttributeSet::GetAllResistanceAttribute(), 0.0f);
 		}
 		return Made;
+	}
+
+	/** One kind of crowd control: its name, and whether `By` applying it to `To` took hold. */
+	struct FRavagerEditHold
+	{
+		const TCHAR* Kind;
+		TFunction<bool(AActor* By, AActor* To)> TakesHold;
+	};
+	/** The kinds an attack applies. Each is the call the skills and the creatures make. */
+	TArray<FRavagerEditHold> RavagerEditHolds()
+	{
+		using Effects = UCataclysmSkillEffects;
+		return {
+			{TEXT("a stun"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyStun(By, To, 2.0f, /*DamageDealt=*/0.0f, /*bStunIsDesigned=*/true); }},
+			{TEXT("a knockdown"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyKnockdown(By, To, 2.0f, /*DamageDealt=*/0.0f, /*bKnockdownIsDesigned=*/true); }},
+			{TEXT("a stagger"), [](AActor* By, AActor* To) { return Effects::ApplyStagger(By, To); }},
+			{TEXT("a knockback"), [](AActor* By, AActor* To) { return Effects::ApplyKnockback(By, To, 200.0f); }},
+			{TEXT("a push aside"), [](AActor* By, AActor* To)
+			 { return Effects::ApplyPushAside(By, To, FVector(0.0f, 1.0f, 0.0f), 200.0f); }},
+			{TEXT("a pull"), [](AActor* By, AActor* To) { return Effects::ApplyPull(By, To, 100.0f); }},
+			{TEXT("a launch"), [](AActor* By, AActor* To) { return Effects::ApplyLaunch(By, To, 100.0f); }},
+			{TEXT("a pin"), [](AActor* By, AActor* To) { return Effects::ApplyPin(By, To, 2.0f); }},
+			{TEXT("a fear"), [](AActor* By, AActor* To)
+			 { return UCataclysmFear::ApplyFear(By, To, 2.0f, By->GetActorLocation()); }},
+			{TEXT("a taunt"), [](AActor* By, AActor* To) { return UCataclysmTaunt::ApplyTaunt(By, To, 2.0f); }}};
 	}
 
 	/** What one second of each class's Fervour decay takes from a player holding 50. */
@@ -256,6 +318,57 @@ CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerFollowThroughTest,
 	TestFalse(TEXT("**nor Skull Splitter's**"), KillRepeats(TEXT("War_Axe_Ultimate"), TEXT("Skull Splitter")));
 
 	TestTrue(TEXT("none of them spent the 3 seconds"), Player.System->MayFollowThrough());
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Unstoppable
+// ---------------------------------------------------------------------------
+
+CATACLYSM_RAVAGER_EDIT_TEST(FCataclysmRavagerUnstoppableTest,
+	"Cataclysm.RavagerTreeEdit.UnstoppableStopsEveryCrowdControlWithAnEnemyNearWhateverLengthensIt")
+{
+	using namespace CataclysmRavagerTreeEditTest;
+	// UNSTOPPABLE (Ravager_keystone_spine_003): "While an enemy is within 4 metres of you, nothing lowers your Movement
+	// Speed and no crowd control can be applied to you." The player wears boots with "CC effects applied to you last
+	// 40%-70% longer" at 70, which is 70 crowd control resistance less: with the 100 resistance this node gave until
+	// 2026-12-21 a stun landed. THE CONTROLS: the same enemy without the node, and with it at 9 metres. The movement half is
+	// measured by `Cataclysm.PartialClauses.UnstoppableDropsARealRavagersWornSlowOnlyWithAnEnemyNear`.
+	UWorld* World = CataclysmTestWorld::MakeWorldThatHasBegunPlay();
+	if (!TestNotNull(TEXT("a world"), World))
+	{
+		return false;
+	}
+	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	const FRavagerEditPlayer Player(World);
+	ACataclysmEnemyCharacter* Enemy = RavagerEditCreatureAt(World, 3.0f, 0.0f, 100000.0f);
+	if (!TestTrue(TEXT("set-up: a possessed player"), Player.IsUsable()) || !TestNotNull(TEXT("set-up: an enemy"), Enemy)
+		|| !Player.WearBootsWith(*this, TEXT("Negative_CC_effects_applied_to_you_last_40_70_longer")))
+	{
+		return false;
+	}
+
+	const auto Expect = [this, &Player, Enemy](const TCHAR* Case, float Metres, bool bTakesHold)
+	{
+		for (const FRavagerEditHold& Each : RavagerEditHolds())
+		{
+			Player.Release();
+			Enemy->SetActorLocation(FVector(Metres * 100.0f, 0.0f, 0.0f));
+			TestEqual(*FString::Printf(TEXT("%s: whether %s takes hold"), Case, Each.Kind),
+					  Each.TakesHold(Enemy, Player.Character), bTakesHold);
+		}
+		Player.Release();
+		UCataclysmTaunt::EndTauntsBy(Enemy);
+	};
+
+	Player.Take({});
+	Expect(TEXT("control, without the node and the enemy at 3 metres"), 3.0f, true);
+
+	Player.Take({{TEXT("Ravager_keystone_spine_003"), 1, 0}});
+	TestTrue(TEXT("set-up: the boots make a second of crowd control longer than a second"),
+			 UCataclysmSkillEffects::AfterCrowdControlResistance(Player.Character, 1.0f) > 1.0f);
+	Expect(TEXT("**Unstoppable, the enemy at 3 metres**"), 3.0f, false);
+	Expect(TEXT("control, Unstoppable, the enemy at 9 metres"), 9.0f, true);
 	return true;
 }
 
