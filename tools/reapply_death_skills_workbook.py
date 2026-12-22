@@ -696,20 +696,22 @@ MINION_COLUMNS = ("Minion Type", "Family", "Base Health", "Health Per Level", "B
 #: Crossbow draft's Effigy with its row (2026-11-26), as drafted but for one judgement: `Type.Gadget` after
 #: `Type.Deployable`, by the coordinating session's ruling of 2026-11-25 that every machine that is not a trap carries
 #: it, which the draft predates.
+#: SIX OF THE SEVEN HOLD THEIR SECONDS BETWEEN ATTACKS OF 2026-12-22 (`tools/apply_minion_attack_intervals_2026_12_22.py`),
+#: because a test holds the repository's workbook to these rows. The Effigy keeps its 1.
 MINION_ROWS: dict[str, tuple[object, ...]] = {
-    "Shade": ("Shade", "Creature", 100, 45, 5.25, 4.725, 0.8, 5.5, 0, 350, 1500, "Nearest",
+    "Shade": ("Shade", "Creature", 100, 45, 5.25, 4.725, 1.0, 5.5, 0, 350, 1500, "Nearest",
               "Type.Minion, Type.Summon, Minion.Creature, Minion.Spell", 300),
-    "Husk": ("Husk", "Creature", 160, 72, 10.5, 10.5, 1.5, 4.4, 150, 200, 1500, "Nearest",
+    "Husk": ("Husk", "Creature", 160, 72, 10.5, 10.5, 1.6, 4.4, 150, 200, 1500, "Nearest",
              "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee", 300),
     # SLICE DS2, 2026-11-24: the three permanent raises' kinds, the draft's figures unchanged.
-    "BarrowGuard": ("BarrowGuard", "Creature", 400, 180, 15.75, 15.75, 1.0, 4.4, 150, 200, 1500, "Nearest",
+    "BarrowGuard": ("BarrowGuard", "Creature", 400, 180, 15.75, 15.75, 1.1, 4.4, 150, 200, 1500, "Nearest",
                     "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee", 300),
-    "BoneReaper": ("BoneReaper", "Creature", 300, 135, 42, 42, 2.0, 4.4, 60, 250, 1500, "Nearest",
+    "BoneReaper": ("BoneReaper", "Creature", 300, 135, 42, 42, 2.1, 4.4, 60, 250, 1500, "Nearest",
                    "Type.Minion, Type.Summon, Minion.Creature, Minion.Melee", 300),
-    "SkeletalMage": ("SkeletalMage", "Creature", 150, 67.5, 15.75, 15.75, 1.5, 4.4, 40, 900, 1500, "Nearest",
+    "SkeletalMage": ("SkeletalMage", "Creature", 150, 67.5, 15.75, 15.75, 1.6, 4.4, 40, 900, 1500, "Nearest",
                      "Type.Minion, Type.Summon, Minion.Creature, Minion.Spell", 300),
     # SLICE DS4, 2026-11-24: Grave Mouth's wisp, which Soul Snare's dying rise as; the draft's figures unchanged.
-    "Wisp": ("Wisp", "Creature", 60, 27, 3.5, 3.15, 0.8, 5.5, 10, 300, 1500, "Nearest",
+    "Wisp": ("Wisp", "Creature", 60, 27, 3.5, 3.15, 1.0, 5.5, 10, 300, 1500, "Nearest",
              "Type.Minion, Type.Summon, Minion.Creature, Minion.Spell", 300),
     # THE DEATH FINISH SLICE A, 2026-11-26: the Effigy, the Crossbow draft's machine row. Health one and a half times a
     # Ballista's, because its job is to be hit; no damage; a threat above nought so the nearest search still seeks it.

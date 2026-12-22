@@ -2044,7 +2044,7 @@ Built: yes (`PlacesTrap`, `PlaceItsTrapInstead` ST.cpp:3040; slice WS3).
 | WAR-SPR-H-7 | Your Impaler has +200% bleed chance, so its bleed lands at twice its strength or more | The trap becomes a damage over time source. | Bleed builds. | EXISTS: `apply_status` Bleed on `hit_dealt`. Chance: above 100% the excess raises magnitude (`UCataclysmAilments::Application`, `CataclysmAilments.cpp:209-214`). BUILT in batch 2 of skill enchantments (#2882, 2026-12-09) with this sentence, as a flat row on `bleed_chance` rather than an `apply_status` action, so the chance is the ailment's own, read with the skill's tags | S | 4 | Original | - |
 
 #### War_Spear_Special -- Ballista (Special, Deployable)
-What it does now: places a ballista that every 2 s strikes the furthest enemy within 15 m; it stands until destroyed and reserves 20 Fervour.
+What it does now: places a ballista that every 2.1 s strikes the furthest enemy within 15 m; it stands until destroyed and reserves 20 Fervour.
 Built: yes, with caveat (the sentence's "pinning struck enemies in place for 1 second" is not acted: the row states no `Effect` and no `ForcedMovement`; the deployable path teaches a machine only the row's `Effect` (`TeachTheRowsEffectsTo`, STs.cpp about 6085; ST.cpp:2025-2040); a machine lays only Status Effects rows (Minion.cpp:2508-2523), and Pin is a `ForcedMovement` verb, not a Status Effects row. `docs/DECISIONS.md` 2026-08-15 "The ballista's one-second pin" recorded the gap and nothing has filled it since. No test asserts a ballista pin.)
 
 All rows below need N3 (machine scoping) and work against N4 (the shot is a direct blow).

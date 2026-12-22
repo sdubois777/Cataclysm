@@ -101,7 +101,7 @@ public:
 	 * design "states one attack per second for every minion in the game". Issue
 	 * #209 reversed that: `docs/Cataclysm_GDD_v2.md` now states "Every minion
 	 * type has its own stats. A minion is not a percentage of its summoner." The
-	 * table gives five different intervals, from 0.8 s for a mote to 3.0 s for a
+	 * table gives five different intervals, from 1.0 s for a mote to 3.1 s for a
 	 * spike trap, and `Spawn` applies them.
 	 */
 	static constexpr float DefaultAttackIntervalSeconds = 1.0f;
