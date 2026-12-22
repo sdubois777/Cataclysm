@@ -4558,7 +4558,7 @@ This is deliberate. Party play scales enemy health and damage with the number of
 Whether anyone is actually consumed is decided by the party rule in section VIII: if at least one player leaves the dungeon alive, nobody is consumed. Leaving alive is a reprieve rather than a solution — residue is unchanged and the doubles return on the next dungeon. Only killing the double clears residue.
 
   - **If the player kills the double**, residue is set to zero on every equipped item. The character keeps its equipment and the run continues.
-  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run. The mark is taken off; the residue on the worn items stays, because only killing the double clears it. While the character is still past the threshold, the next item or craft that adds residue asks the question again, and a yes marks it again.
+  - **If the double kills the player**, the character is consumed. The run ends, exactly as dying in the Last Stand ends a run. The mark is taken off; the residue on the worn items stays, because only killing the double clears it. While the character is still past the threshold, the next item or craft that raises its residue asks the question again, and a yes marks it again; the empire map says so after the loss.
 
   
 

@@ -527,6 +527,12 @@ float UCataclysmWearing::CountedWornResidue(const UObject* WorldContext, float W
 	return CountedWornResidueOf(WornResidue, IgnoredWornResidueShare(WorldContext));
 }
 
+bool UCataclysmWearing::StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment)
+{
+	const FCataclysmThresholdCrossing AsItIs = CrossingFor(nullptr, Equipment, INDEX_NONE);
+	return AsItIs.bUnmarked && AsItIs.Now >= AsItIs.Threshold;
+}
+
 FString UCataclysmWearing::ThresholdQuestion(const FString& ItemName,
 											 const FCataclysmThresholdCrossing& Crossing)
 {

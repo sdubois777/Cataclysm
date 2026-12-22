@@ -316,6 +316,13 @@ public:
 			 "double kills the player, the run is lost.");
 
 	/**
+	 * Whether the character wearing this stands at or past its tier's threshold with no mark, as one its double killed
+	 * does: the next thing that raises its residue asks the question (`FCataclysmThresholdCrossing::Crosses`). False for
+	 * equipment no character wears. Issue #2693.
+	 */
+	static bool StandsPastTheThresholdUnmarked(UCataclysmEquipmentComponent* Equipment);
+
+	/**
 	 * The question asked before an equip crosses the threshold, in one line.
 	 *
 	 * IT STATES THE TOTAL, THE THRESHOLD AND THE CONSEQUENCE, AND PROMISES NOTHING ELSE. Ruled 2026-11-01 that it

@@ -880,4 +880,14 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "Cataclysm|Empire")
 	static FString LastRunLostLine(const UCataclysmEmpireRun* Run);
+
+	/**
+	 * After a run lost to the corrupted double, while the character playing is still past the Consumption Threshold with
+	 * no mark: "Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it brings
+	 * the double back." Ruled by the coordinating session on 2026-12-21 (issue #2693), so that nobody learns it by trying.
+	 *
+	 * READ FROM THE CHARACTER AS IT IS NOW, not as it was at the loss, so it goes once the residue is under the threshold
+	 * or the character is marked again. Empty otherwise.
+	 */
+	static FString StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run);
 };

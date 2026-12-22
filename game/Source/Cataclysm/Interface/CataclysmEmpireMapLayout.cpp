@@ -10,8 +10,12 @@
 #include "Items/CataclysmDropRoll.h"
 #include "Items/CataclysmDroppedItem.h"
 #include "Items/CataclysmHoard.h"
+#include "Items/CataclysmWearing.h"
 #include "Character/CataclysmEnemyCharacter.h"
+#include "GameFramework/PlayerController.h"
+#include "Engine/World.h"
 #include "Character/CataclysmGraveGatekeeperCharacter.h"
+#include "Character/CataclysmPlayerCharacter.h"
 #include "Character/CataclysmWarlordCharacter.h"
 #include "Dungeon/CataclysmArenaBossStrength.h"
 #include "Dungeon/CataclysmDungeonGameMode.h"
@@ -1294,6 +1298,22 @@ FString UCataclysmEmpireMapLayout::LastRunLostLine(const UCataclysmEmpireRun* Ru
 						   Run->LastRunLostDay, Run->LastRunLostTier,
 						   Run->bLastRunLostToTheDouble ? TEXT("killed by your corrupted double") : TEXT("died"), *Where,
 						   Run->LastRunLostTier, *Against);
+}
+
+FString UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(const UObject* WorldContext, const UCataclysmEmpireRun* Run)
+{
+	if (Run == nullptr || !Run->bLastRunLostToTheDouble)
+	{
+		return FString();
+	}
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const APlayerController* Controller = World ? World->GetFirstPlayerController() : nullptr;
+	const ACataclysmPlayerCharacter* Player =
+		Controller ? Cast<ACataclysmPlayerCharacter>(Controller->GetPawn()) : nullptr;
+	return Player && UCataclysmWearing::StandsPastTheThresholdUnmarked(Player->GetEquipment())
+		? FString(TEXT("Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it "
+					   "brings the double back."))
+		: FString();
 }
 
 FString UCataclysmEmpireMapLayout::ScoreText(int32 Score)

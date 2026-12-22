@@ -208,12 +208,12 @@ namespace CataclysmDoubleEndsTheRunTest
 		return FMath::CeilToInt(Seconds / ACataclysmDungeonGameMode::SecondsBetweenWaveChecks);
 	}
 
-	/** The mark, as a crossing leaves it: a helm of 1000 residue worn, the character marked and its build captured. */
-	void Mark(FDoubleRunScene& Scene)
+	/** The mark, as a crossing leaves it: a helm of `Residue` worn, the character marked and its build captured. */
+	void Mark(FDoubleRunScene& Scene, float Residue = 1000.0f)
 	{
 		FCataclysmItem Helm;
 		Helm.Base = FName(TEXT("Head_Helm"));
-		Helm.Residue = 1000.0f;
+		Helm.Residue = Residue;
 		FCataclysmItem First;
 		FCataclysmItem Second;
 		ECataclysmGearSlot Went = ECataclysmGearSlot::Count;
@@ -349,7 +349,8 @@ namespace CataclysmDoubleEndsTheRunTest
  * On floor 3 of an ordinary dungeon, first another creature kills the marked player while the double stands, in a scene
  * of its own: the run goes on and the mark stays. Then the double does: the run is lost, a new one begins at the same
  * tier, its map says who killed the player and where, the mark and the captured build are off, and the worn residue and
- * the level are kept. The character record on disk is unmarked. Prints "CONSUMED".
+ * the level are kept. The character record on disk is unmarked. AND THE MAP SAYS THE RESIDUE IS STILL PAST THE
+ * THRESHOLD, for as long as it is and the character is unmarked. Prints "CONSUMED".
  */
 CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillLosesTheRunTest,
 	"Cataclysm.DoubleEndsTheRun.AKillByTheDoubleLosesTheRunAndTheSameTierBeginsAgain")
@@ -374,7 +375,7 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillLosesTheRunTest,
 			return false;
 		}
 		const FString DungeonsName = Run->NameOfDungeon(Dungeon);
-		Mark(Scene);
+		Mark(Scene, 3000.0f); // Past tier 2's threshold of 2400.
 		ACataclysmConsumptionDoubleCharacter* Double = nullptr;
 		if (!TestTrue(TEXT("set-up: the dungeon was entered"), Scene.Mode->EnterEmpireDungeon(Dungeon))
 			|| !TestNotNull(TEXT("set-up: the double came on floor 3"), Double = TheDoubleOnFloor(Scene, 3)))
@@ -430,6 +431,19 @@ CATACLYSM_DOUBLE_ENDS_THE_RUN_TEST(FCataclysmDoubleKillLosesTheRunTest,
 													"run replays tier 2 against "), *DungeonsName)));
 		TestEqual(TEXT("and the player stands up to the same words"), Notice, Line);
 		TestFalse(TEXT("the kill is answered for once"), Scene.Mode->ThePlayerWasKilledByTheDouble());
+
+		const auto StillPast = [&]()
+			{ return UCataclysmEmpireMapLayout::StillPastTheThresholdLineIn(Scene.World, Next); };
+		TestEqual(TEXT("the map says the residue is still past the threshold"), StillPast(),
+				  FString(TEXT("Your Worn Residue is still past the Consumption Threshold. The next item or craft that "
+							   "raises it brings the double back.")));
+		Scene.State->MarkByConsumption();
+		TestEqual(TEXT("and no longer once the character is marked again"), StillPast(), FString());
+		Scene.State->ClearConsumptionMark();
+		TestFalse(TEXT("CONTROL: unmarked it says so again"), StillPast().IsEmpty());
+		Mark(Scene, 1000.0f);
+		Scene.State->ClearConsumptionMark();
+		TestEqual(TEXT("nor once the residue is under it"), StillPast(), FString());
 	}
 	return true;
 }

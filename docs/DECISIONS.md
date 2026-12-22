@@ -34,8 +34,10 @@ Residue from below the threshold to at or past it. A consumed character keeps it
 already: it could have worn any amount more and never been asked, marked or hunted again. Now a character past the
 threshold with no mark is asked at the next item or craft that raises its residue, and a yes marks it and captures its
 build as it is then. One that lowers the residue, or leaves it as it was, asks nothing, and a marked character is asked
-nothing more. A judgement of this session, sent to the coordinating session with the other way (the mark stays), which
-goes against O1. **What stays true:** a consumed character that changes no gear is not hunted in its new run.
+nothing more. Proposed by this session with the other way (the mark stays), which goes against O1, and accepted by the
+coordinating session on 2026-12-21, with one sentence more on the empire map after such a loss, for as long as it is
+true: "Your Worn Residue is still past the Consumption Threshold. The next item or craft that raises it brings the double
+back." **What stays true:** a consumed character that changes no gear is not hunted in its new run.
 
 **WHAT COUNTS AS THE DOUBLE'S KILL.** Accepted by the coordinating session on 2026-12-21, so that no case is left for a
 player to find by testing. The double killed the player when its damage took the last of their health:
