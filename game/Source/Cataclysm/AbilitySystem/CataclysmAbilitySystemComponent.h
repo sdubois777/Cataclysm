@@ -702,8 +702,15 @@ public:
 		return StatInputs.Find(Stat);
 	}
 
-	/** Written by UCataclysmPlayerClassStats::ApplyTo, once for every refresh. */
-	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs)
+	/**
+	 * Written by UCataclysmPlayerClassStats::ApplyTo, once for every refresh.
+	 *
+	 * @param bRepriceAuras  false only for `ApplyTo`, which stores the line BEFORE it writes the last of the maxima and
+	 *        asks the auras again itself afterwards. An aura reserves a percentage of a maximum (issue #3021), so asked
+	 *        in between, one held from health under Water to Blood read a maximum without the mana that option adds,
+	 *        and `HoldHealthToUnreserved` cut current health to it on every refresh.
+	 */
+	void SetStatInputs(TMap<FName, FCataclysmStatInputs>&& Inputs, bool bRepriceAuras = true)
 	{
 		StatInputs = MoveTemp(Inputs);
 		// AND EVERY MINION OF ITS RE-READS ITS FIGURES AT ITS NEXT STEP (the minions-update-live slice, step 3).
@@ -712,8 +719,11 @@ public:
 		// trees' slice E1 (2026-11-27).
 		NoteWhatTheRowsAsk();
 		// AND A HELD AURA'S RESERVATION FOLLOWS THE NEW LINE AT ONCE, ruled 2026-11-27 ("reprice auras LIVE"). Nothing
-		// for a component holding no aura. `UCataclysmPlayerClassStats::ApplyTo` asks again once both maxima are written.
-		RepriceAuraReservations();
+		// for a component holding no aura.
+		if (bRepriceAuras)
+		{
+			RepriceAuraReservations();
+		}
 	}
 
 	/**
@@ -3575,9 +3585,10 @@ public:
 	void HoldManaToUnreserved();
 
 	/**
-	 * When the held auras reserve more than the maximum now holds -- a passive point taken back, a buff ending --
+	 * When the held auras reserve more than the maximum now holds -- a reduction taken off, an increase put on --
 	 * cancel the most recently switched on until the rest fit. The design's draft, section 3 item 5, accepted
-	 * 2026-11-27. Called by the regeneration step each second. Answers how many it cancelled.
+	 * 2026-11-27. NOT WHEN THE MAXIMUM FALLS, since 2026-12-21: each hold is a percentage of it and falls with it.
+	 * Called by `RepriceAuraReservations` only, once every hold is asked again. Answers how many it cancelled.
 	 */
 	int32 ReleaseAurasThatNoLongerFit();
 
@@ -3585,9 +3596,10 @@ public:
 	 * Ask every held aura its reservation again (`UCataclysmGameplayAbility::ManaReservationFor`), then let go of any
 	 * that no longer fit the whole maximum (`ReleaseAurasThatNoLongerFit`), then hold mana and health to what is left
 	 * unreserved. Ruled 2026-11-27 by the coordinating session: "reprice auras LIVE, as Fervour reserves are". A skill
-	 * level gained and a change to the reduction stats, up or down, move a held aura's reservation at once. An aura stays
-	 * on while its reservation fits the whole maximum, with current mana held to the new ceiling; one that would exceed
-	 * it switches off, with a log line. A hold whose holder is no ability keeps its amount. Answers how many were let go.
+	 * level gained and a change to the reduction stats, up or down, move a held aura's reservation at once, and so does
+	 * a change to the maximum it is a percentage of (issue #3021), within the second the regeneration step takes. An
+	 * aura stays on while its reservation fits the whole maximum, with current mana held to the new ceiling; one that
+	 * would exceed it switches off, with a log line. A hold whose holder is no ability keeps its amount. Answers how many were let go.
 	 */
 	int32 RepriceAuraReservations();
 

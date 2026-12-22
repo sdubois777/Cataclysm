@@ -640,13 +640,14 @@ void UCataclysmRegeneration::ApplyStep(AActor* Character, float SecondsInStep,
 		// live maximum above, so every step asks. Here rather than inside
 		// `RefreshLiveMaximumHealth`, which runs only for a character whose
 		// maximum moves with its state and would miss one whose reservation does.
-		Cataclysm->HoldHealthToUnreserved();
-
-		// AND THE AURAS' MANA HOLD, ruled 2026-11-27: each held aura's reservation is asked again (a row whose figure
-		// moves with the character's state moves it), an aura that no longer fits the whole maximum is let go, newest
-		// first, and mana above the unreserved maximum comes down to it, as health's does above. Nothing changes for a
-		// character holding no aura.
+		//
+		// THE AURAS FIRST, ruled 2026-11-27: each held aura's reservation is asked again (a row whose figure moves with
+		// the character's state moves it, and since issue #3021 so does the maximum it is a percentage of), an aura that
+		// no longer fits the whole maximum is let go, newest first, and mana above the unreserved maximum comes down to
+		// it, as health's does below. Nothing changes for a character holding no aura. BEFORE THE HEALTH HOLD, which
+		// counts what auras hold under Water to Blood and would otherwise count the share of the maximum before.
 		Cataclysm->RepriceAuraReservations();
+		Cataclysm->HoldHealthToUnreserved();
 
 		// AND ETERNAL HUNGER'S PART OF THE ABSORB DECAYS while its wearer is not leeching (V3a, 2026-11-25). Nothing
 		// for a character holding none of it.

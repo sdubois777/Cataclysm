@@ -221,6 +221,11 @@ const TMap<FName, FName>& FCataclysmEnchantmentRenames::Aliases()
 		 TEXT("Positive_Your_auras_reserve_30_50_less_mana")},
 		{TEXT("Negative_Your_auras_cost_100_200_increased_mana_per_sec"),
 		 TEXT("Negative_Your_auras_reserve_50_100_increased_mana")},
+		// AND ONE ON 2026-12-21 (issue #3021), when an aura began to reserve a percentage of maximum mana: "Each aura you
+		// hold reserves 5-15 less mana" became "Each aura you hold reserves 2.5%-7.5% less of your maximum mana". An item
+		// stores its roll as a position in the range, so a saved item keeps its place in the new one.
+		{TEXT("Positive_Each_aura_you_hold_reserves_5_15_less_mana"),
+		 TEXT("Positive_Each_aura_you_hold_reserves_2_5_7_5_less_of_yo")},
 		//
 		// AND ONE ON 2026-12-02, the Saboteur rework approved by the coordinating
 		// session that day under the owner's ruling that gadgets stand until

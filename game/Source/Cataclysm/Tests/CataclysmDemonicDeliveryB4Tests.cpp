@@ -455,7 +455,7 @@ namespace CataclysmDemonicDeliveryB4Test
 	// Burning Wrath
 	// ----------------------------------------------------------------------
 
-	/** A user at `Origin` with `MaxMana`, and Burning Wrath granted, with the row or without. */
+	/** A user at `Origin` with 1,000 mana, and Burning Wrath granted, with the row or without. */
 	struct FWrath
 	{
 		ACataclysmEnemyCharacter* User = nullptr;
@@ -464,7 +464,7 @@ namespace CataclysmDemonicDeliveryB4Test
 		bool IsReady() const { return User && Skill && System; }
 	};
 
-	FWrath WrathAt(UWorld* World, const FVector& Origin, bool bRow, float MaxMana = 1000.0f)
+	FWrath WrathAt(UWorld* World, const FVector& Origin, bool bRow)
 	{
 		FWrath Made;
 		Made.User = UserAt(World, Origin);
@@ -473,8 +473,8 @@ namespace CataclysmDemonicDeliveryB4Test
 		{
 			return Made;
 		}
-		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), MaxMana);
-		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), MaxMana);
+		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Made.System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetManaAttribute(), 1000.0f);
 		if (bRow)
 		{
 			Carry(Made.User, {{UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, WrathRowTags}});
@@ -1071,8 +1071,8 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathHeldTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 /**
- * With the row, a press turns Burning Wrath on: it reserves the Aura slot's 50 mana, starts no cooldown, and is still on
- * 11 seconds later, past its row's 10.
+ * With the row, a press turns Burning Wrath on: it reserves the Aura slot's 25% of 1,000 mana, starts no cooldown, and is
+ * still on 11 seconds later, past its row's 10.
  */
 bool FCataclysmB4WrathHeldTest::RunTest(const FString&)
 {
@@ -1093,11 +1093,11 @@ bool FCataclysmB4WrathHeldTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("IT IS ON AS AN AURA"), Scene.Skill->IsHeldAsAura());
-	TestEqual(TEXT("RESERVING THE AURA SLOT'S 50 MANA"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("RESERVING THE AURA SLOT'S 25% OF 1,000 MANA"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	TestFalse(TEXT("AND STARTING NO COOLDOWN"), CoolingDown(Scene));
 	CataclysmTestWorld::RunClock(World, 11.0f);
 	TestTrue(TEXT("AND IT IS STILL ON 11 SECONDS LATER"), Scene.Skill->IsActive() && Scene.Skill->IsHeldAsAura());
-	TestEqual(TEXT("still reserving 50"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("still reserving 250"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 
@@ -1161,7 +1161,7 @@ bool FCataclysmB4WrathAgainTest::RunTest(const FString&)
 		return false;
 	}
 	TestTrue(TEXT("IT TURNS ON AGAIN AT ONCE"), Use(Scene.User, Scene.Skill));
-	TestEqual(TEXT("reserving 50 again"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("reserving 250 again"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 
@@ -1206,7 +1206,10 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathNoRoomTest,
 	"Cataclysm.DemonicDeliveryB4.WithNoRoomForTheReservationBurningWrathIsRefused",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** With the row and 40 mana at most, less than the 50 it would reserve, it is refused and reserves nothing. */
+/**
+ * With the row and 800 of 1,000 mana already held, too little is left for the 250 it would reserve: it is refused and
+ * reserves nothing.
+ */
 bool FCataclysmB4WrathNoRoomTest::RunTest(const FString&)
 {
 	using namespace CataclysmDemonicDeliveryB4Test;
@@ -1219,14 +1222,15 @@ bool FCataclysmB4WrathNoRoomTest::RunTest(const FString&)
 	ON_SCOPE_EXIT { World->DestroyWorld(false); };
 	const CataclysmTestWorld::FScopedCritRoll NeverCrits(100.0f);
 
-	const FWrath Scene = WrathAt(World, FVector::ZeroVector, /*bRow=*/true, /*MaxMana=*/40.0f);
+	const FWrath Scene = WrathAt(World, FVector::ZeroVector, /*bRow=*/true);
 	if (!TestTrue(TEXT("set-up: a user and Burning Wrath"), Scene.IsReady()))
 	{
 		return false;
 	}
+	Scene.System->HoldAuraReservation(Scene.User, FGameplayAbilitySpecHandle(), 800.0f, /*bFromHealth=*/false);
 	TestFalse(TEXT("WITH NO ROOM IT IS REFUSED"), Use(Scene.User, Scene.Skill));
 	TestFalse(TEXT("it is not on"), Scene.Skill->IsActive());
-	TestEqual(TEXT("and nothing is reserved"), Scene.System->ManaReserved(), 0.0f, 0.01f);
+	TestEqual(TEXT("and it reserves nothing of its own"), Scene.System->ManaReserved(), 800.0f, 0.01f);
 	return true;
 }
 
@@ -1234,7 +1238,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FCataclysmB4WrathRepriceTest,
 	"Cataclysm.DemonicDeliveryB4.ARepriceKeepsBurningWrathsAuraFigure",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
-/** With the row, on: the stat inputs set again, which reprices every reservation, leave it reserving 50. */
+/** With the row, on: the stat inputs set again, which reprices every reservation, leave it reserving 250 of 1,000. */
 bool FCataclysmB4WrathRepriceTest::RunTest(const FString&)
 {
 	using namespace CataclysmDemonicDeliveryB4Test;
@@ -1255,7 +1259,7 @@ bool FCataclysmB4WrathRepriceTest::RunTest(const FString&)
 	}
 	Carry(Scene.User, {{UCataclysmSelfBuffSkill::BuffHeldAsAuraStat, 1.0f, WrathRowTags}});
 	TestTrue(TEXT("set-up: it is still on"), Scene.Skill->IsActive());
-	TestEqual(TEXT("A REPRICE KEEPS THE AURA SLOT'S 50"), Scene.System->AuraReservationOf(Scene.Skill), 50.0f, 0.01f);
+	TestEqual(TEXT("A REPRICE KEEPS THE AURA SLOT'S 25%, 250"), Scene.System->AuraReservationOf(Scene.Skill), 250.0f, 0.01f);
 	return true;
 }
 

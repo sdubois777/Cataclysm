@@ -782,8 +782,8 @@ float UCataclysmAbilitySystemComponent::HealthReserved() const
 	// AT LEAST ONE POINT STAYS UNRESERVED, so "99% reserved" on a small maximum,
 	// or four minions at 500 each, never leaves a character that cannot hold any
 	// health at all. A judgement under the owner's delegation, 2026-09-30.
-	// AND WHAT AURAS HOLD UNDER WATER TO BLOOD, ruled 2026-11-27: with no mana pool an aura reserves health, the same
-	// number, as every cost converts (`UCataclysmGameplayAbility::CostPool`).
+	// AND WHAT AURAS HOLD UNDER WATER TO BLOOD, ruled 2026-11-27: with no mana pool an aura reserves health, as every
+	// cost converts (`UCataclysmGameplayAbility::CostPool`). The same PERCENTAGE of maximum health since 2026-12-21.
 	return FMath::Clamp(Points + Whole * Share / 100.0f + HealthReservedByAuras(), 0.0f,
 						FMath::Max(0.0f, Whole - 1.0f));
 }
@@ -833,8 +833,8 @@ int32 UCataclysmAbilitySystemComponent::RepriceAuraReservations()
 		return 0;
 	}
 	// EACH HOLD ASKED AGAIN, by the ability that holds it, the way it was asked at switch-on: its designed slot's
-	// figure, its skill's level now, the reduction rows now. AND THE POOL AGAIN, so Water to Blood taken or given up
-	// moves the hold to the pool every cost of the character now comes from.
+	// figure, its skill's level now, the reduction rows now, the maximum now. AND THE POOL AGAIN, so Water to Blood
+	// taken or given up moves the hold to the pool every cost of the character now comes from.
 	const bool bHealthPool = UCataclysmSkillTemplate::ManaPoolBecomesHealth(this);
 	for (FAuraReservation& Held : AuraReservations)
 	{

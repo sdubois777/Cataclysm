@@ -462,7 +462,7 @@ INVENTORY = {
         "owner's Ritualist tree edit of 2026-12-20",
     ('game/Source/Cataclysm/AbilitySystem/CataclysmCommand.cpp',
      'FName(ManaReserveReductionStat), Tags, 0.0f'):
-        'the mana points taken off what one held aura reserves, asked with '
+        'the points of percentage taken off what one held aura reserves, asked with '
         "the aura's tags so a row requiring Slot.Aura reaches only auras; no "
         'attribute, so nought is the fallback, and no blow is in hand. Ruled '
         "2026-11-27 under the owner's choice to reserve rather than drain",

@@ -478,7 +478,8 @@ TArray<FCataclysmEnemyAbility> ACataclysmCorruptedStalkerCharacter::EnemyAbiliti
 		{
 		case ECataclysmAbilitySlot::Aura:
 			// WHEN ITS AURA FITS, AS THE PLAYER'S DOES, since 2026-11-27: the reserve, after this creature's own rows,
-			// against what its auras leave unreserved. Until then it waited for 30% of its mana, a rule removed with the
+			// against what its auras leave unreserved. A percentage of its own maximum mana since 2026-12-21, as the
+			// player's is (issue #3021). Until 2026-11-27 it waited for 30% of its mana, a rule removed with the
 			// drain ("Its aura reserves like the player's").
 			bMay = bMay && MaxMana > 0.0f
 				&& UnreservedMana() >= UCataclysmCommand::ManaReserveFor(Abilities, Numbers.ManaReserved, Skill->Tags);

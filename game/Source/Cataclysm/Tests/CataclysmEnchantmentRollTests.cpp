@@ -59,8 +59,9 @@ namespace CataclysmEnchantmentRollTest
 	// you" to "DoTs on you have 100%-300% more duration" states one more.
 	// 394 SINCE 2026-11-27: the auras' mana reservation added three
 	// enchantments stating one range each ("Your auras reserve 15%-30% reduced
-	// mana", "Each aura you hold reserves 5-15 less mana", "Your gadgets
-	// reserve 15%-30% reduced Fervour").
+	// mana", "Each aura you hold reserves 5-15 less mana", "2.5%-7.5% less of
+	// your maximum mana" since 2026-12-21, "Your gadgets reserve 15%-30%
+	// reduced Fervour").
 	// 395 SINCE 2026-12-04: the first skill-specific enchantments (issue
 	// #2882); Skull Splitter's "25%-50% chance to reset its cooldown" states one
 	// range and the other four none.

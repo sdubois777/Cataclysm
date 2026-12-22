@@ -1867,8 +1867,9 @@ const TArray<FString>& UCataclysmPlayerClassStats::StatsWithNoAttribute()
 		TEXT("minion_death_takes_nearest_enemy"),
 		// AND AN AURA'S MANA RESERVE, ruled 2026-11-27 under the owner's choice "Reserve, don't drain": the flat mana
 		// off each aura, the summed percent LESS (a negative row being that many percent more), and the "more" bucket,
-		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor. No gameplay attribute and no base, so a
-		// negative figure survives, as minion_reserve_percent_less's does.
+		// each read with the aura's tags by UCataclysmCommand::ManaReserveFor, all three on a PERCENTAGE of maximum mana
+		// since 2026-12-21 (issue #3021). No gameplay attribute and no base, so a negative figure survives, as
+		// minion_reserve_percent_less's does.
 		TEXT("mana_reserve_reduction"),
 		TEXT("mana_reserve_percent_less"),
 		TEXT("mana_reserve"),
@@ -3626,7 +3627,9 @@ int32 UCataclysmPlayerClassStats::ApplyTo(
 	if (UCataclysmAbilitySystemComponent* Cataclysm =
 			Cast<UCataclysmAbilitySystemComponent>(AbilitySystem))
 	{
-		Cataclysm->SetStatInputs(MoveTemp(Inputs));
+		// THE AURAS ARE NOT ASKED YET: their reservation is a percentage of a maximum (issue #3021), and Water to Blood
+		// and the live maximum health below still move both. `RepriceAuraReservations` is called after them.
+		Cataclysm->SetStatInputs(MoveTemp(Inputs), /*bRepriceAuras=*/false);
 	}
 
 	// AND A PLAYER'S WALKING SPEED IS WORKED OUT AGAIN, FROM THE LINE JUST STORED. Issue #2359.

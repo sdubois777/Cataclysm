@@ -18462,8 +18462,9 @@ namespace CataclysmStatExemptionTest
 	/**
 	 * The three stats an aura's mana reserve is lowered by, each read by `UCataclysmCommand::ManaReserveFor`: ruled
 	 * 2026-11-27 under the owner's choice "Reserve, don't drain". ONE FIGHTER. THE CONTROL IS THE SAME FIGHTER BEFORE
-	 * THE STAT IS GRANTED: a stated 50 is reserved whole. Granted, `mana_reserve_reduction` flat 10 makes it 40,
-	 * `mana_reserve_percent_less` flat 50 makes it 25, and `mana_reserve` More -50 makes it 25.
+	 * THE STAT IS GRANTED: a stated 50 PERCENT of a maximum of 1,000 mana (a percentage since 2026-12-21, issue #3021)
+	 * is 500 mana. Granted, `mana_reserve_reduction` flat 10 makes it 40 percent and 400,
+	 * `mana_reserve_percent_less` flat 50 makes it 250, and `mana_reserve` More -50 makes it 250.
 	 *
 	 * WHAT THIS DOES NOT REACH. An aura switched on under them, the 75% cap and the floor: `Cataclysm.AuraReservation.`.
 	 */
@@ -18484,12 +18485,13 @@ namespace CataclysmStatExemptionTest
 		{
 			return;
 		}
-		Test.TestEqual(*FString::Printf(TEXT("control: with no %s a stated 50 is reserved whole"), Stat),
-					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), 50.0f, 0.0001f);
+		System->SetNumericAttributeBase(UCataclysmVitalAttributeSet::GetMaxManaAttribute(), 1000.0f);
+		Test.TestEqual(*FString::Printf(TEXT("control: with no %s a stated 50 percent of 1,000 is 500"), Stat),
+					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), 500.0f, 0.001f);
 		GrantOne(System, Stat, Bucket, Value);
 		Test.TestEqual(*FString::Printf(TEXT("with %s at %.0f it is %.0f, so ManaReserveFor really reads it"), Stat,
 										Value, Expected),
-					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), Expected, 0.0001f);
+					   UCataclysmCommand::ManaReserveFor(System, 50.0f, FGameplayTagContainer()), Expected, 0.001f);
 	}
 
 	/**
@@ -23094,11 +23096,11 @@ namespace CataclysmStatExemptionTest
 			{TEXT("minion_reserve_added"), &ProbeReserveAdded},
 			{TEXT("minion_death_takes_nearest_enemy"), &ProbeMinionDeathTakesNearestEnemy},
 			{TEXT("mana_reserve_reduction"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 40.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveReductionStat, ECataclysmStatBucket::Flat, 10.0f, 400.0f); }},
 			{TEXT("mana_reserve_percent_less"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f, 25.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReservePercentLessStat, ECataclysmStatBucket::Flat, 50.0f, 250.0f); }},
 			{TEXT("mana_reserve"), [](FAutomationTestBase& Test)
-			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveStat, ECataclysmStatBucket::More, -50.0f, 25.0f); }},
+			 { ProbeManaReserve(Test, UCataclysmCommand::ManaReserveStat, ECataclysmStatBucket::More, -50.0f, 250.0f); }},
 			{TEXT("traps_do_not_expire"), &ProbeTrapExpiry},
 			{TEXT("trap_rearm_chance"),
 			 [](FAutomationTestBase& Test) { ProbeTrapBlowHook(Test, ACataclysmMinion::TrapRearmChanceStat); }},

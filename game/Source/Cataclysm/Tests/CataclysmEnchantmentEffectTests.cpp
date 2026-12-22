@@ -4666,9 +4666,8 @@ bool FCataclysmAuraRowTest::RunTest(const FString&)
 		ASC->StatAppliedTo(Taken, FGameplayTagContainer(), 100.0f), 100.0f, 0.01f);
 
 	// A REAL AURA, GRANTED AND SWITCHED ON, and free so the wearer's mana is not
-	// what this test measures. AND ROOM FOR ITS RESERVATION, since auras began to
-	// reserve 50 maximum mana on 2026-11-27: this wearer's pool is the vital set's
-	// default 50, exactly the reservation, so a pool of 1,000 is written first.
+	// what this test measures. A pool of 1,000 is written first; the aura reserves
+	// a quarter of it, so there is room.
 	const FGameplayAbilitySpecHandle Handle = ASC->GiveAbilityInSlot(
 		UCataclysmAuraSkill::StaticClass(), ECataclysmAbilitySlot::Aura,
 		/*Level=*/100, Wearer.Actor);
