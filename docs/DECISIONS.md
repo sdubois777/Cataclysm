@@ -2,6 +2,85 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
+## 2026-12-21 — A Thorns of Glass strike-back cannot kill the player: a blow that would empty the player's health leaves 1, the whole of it lands at once, and it carries no ailment chance
+
+**SAID FIRST.**
+- **Nobody has played it.** What was run is under EVIDENCE.
+- **The description says so.** The design workbook's Enemy Modifiers sheet, Thorns of Glass, now ends
+  "It cannot kill you, and its damage to you is never delayed or turned into Bleeding."
+  (`tools/apply_thorns_cannot_kill_2026_12_21.py`), and `game/Data/EnemyModifiers.csv` carries it.
+
+**THE RULING.** The owner, 2026-12-21, relayed by the coordinating session: "thorns of glass is still ridiculous. I
+think we just need to make it so it can't kill you." The coordinating session ruled the rest that day:
+- A strike-back that would take the player to 0 health leaves the player at 1 health instead.
+- Everything else stays: its damage (the creature's own attack damage), at most once per the creature's own attack
+  interval, and hits only.
+- **Minions can still die to it.** The owner said "you"; the coordinating session told the owner so.
+- **The strike-back also carries no ailment chance**, so no bleed, burn or poison it laid can tick on and kill the
+  player afterwards, which would contradict a description that says it cannot kill you.
+- **On the player it is neither delayed nor turned into bleeding: it lands at once.** Ruled by the coordinating session
+  under the owner's delegation, 2026-12-21, after a review of this change found that either could still kill. The other two
+  options were to cover only a single delayed strike-back, and to record both as known exceptions; each left a death the
+  player could only find by testing.
+  - **Its cost:** "25%-50% of damage taken is dealt over 4-8 seconds" and the Masochist's The Breaking Point ("converts
+    all damage you take into Bleeding over 5 seconds") do not soften a strike-back.
+  - **Thorns of Glass's description names the exception, and those two keep their text.** The coordinating session's
+    ruling: a player must not have to test to find an exception, and one modifier naming its own is better than two
+    player effects each naming it.
+  - A minion is unchanged, any delay or bleed of its own included.
+
+**WHAT IT CHANGES IN PLAY.**
+- A strike-back larger than the player's health now leaves 1 health rather than killing.
+- The ailment half changes nothing today: no creature has an ailment chance. Every creature's eleven ailment-chance
+  attributes start at 0 (`UCataclysmCombatAttributeSet`), and only the player's class stats write them
+  (`CataclysmPlayerClassStats.cpp`). It is there so a future creature with a chance cannot break the description.
+
+**THE SHAPE, AND WHY.**
+- A new flag on the blow, `FCataclysmHitDelivery::bCannotKillThePlayer`, stamped on the effect as
+  `Cataclysm.CannotKillThePlayer`. `UCataclysmRetaliation::StrikeBack` is the only place that sets it.
+- **Not `bIsRetaliation`**, which the strike-back already carries: that mark is also on the player's own retaliation,
+  War Fervour's bursts and reflected blows, so reading it would have changed blows the ruling does not name.
+- `UCataclysmVitalAttributeSet::PostGameplayEffectExecute` reads it as **the first of its saves from a lethal blow**, a
+  judgement: it costs nothing, so no save after it (Final Onslaught's cooldown, the Berserker's Fervour, the Demon
+  King's reprieve, Titanfall) is spent on a blow that could not have killed. It sets health to 1 the way every other
+  save there does (`DealtToHealth = Health - 1`).
+- **The player only**: `bCannotKillThisPlayer`, worked out once there, asks that the defending body is an
+  `ACataclysmPlayerCharacter`. The save, the conversion to bleeding and the delayed share all read it.
+- **The save does not subtract the delayed share**, as the saves after it do: none of this blow is delayed.
+- A hit only, as the other blow saves: a damage over time tick is never saved by it, which is why the ailment chance
+  goes too.
+
+**KNOWN AND LEFT.** The drawback "You take 5%-15% damage done to nearby allies" can pass the player a share of a
+strike-back on a minion, and that share can kill. The coordinating session ruled to leave it: that damage comes from the
+drawback the player chose to wear.
+
+**EVIDENCE.** Seven new tests in `Cataclysm.ThornsOfGlass.`:
+- `AStrikeBackLargerThanThePlayersHealthLeavesExactlyOne`
+- `AStrikeBackSmallerThanThePlayersHealthIsUnchanged`
+- `AMinionCanStillBeKilledByAStrikeBack`
+- `AnOrdinaryHitByTheSameCreatureCanStillKillThePlayer`
+- `AStrikeBackFromACreatureWithAnAilmentChanceAppliesNoAilment`
+- `AStrikeBackOnAPlayerWhoseDamageIsDelayedLandsAtOnceAndLeavesOne`
+- `AStrikeBackOnAPlayerTurningDamageIntoBleedingLandsAtOnceAndLeavesOne`
+
+Measured on 2026-12-21 at `983e97499`, the commit that holds the rebuilt `DT_EnemyModifiers`:
+- `Cataclysm.ThornsOfGlass.`: "19 tests performed, 19 succeeded, 0 failed". `Cataclysm.AnswersHitsOnly.`: "10 tests
+  performed, 10 succeeded, 0 failed".
+- The whole suite, in four editors: "8123 tests performed, 8123 succeeded, 0 failed", of which 104 skipped part of what
+  they check, none of them in those two groups; "8123 performed, gap 0".
+- Three guard proofs. In each, exactly the tests predicted failed with the break in, and all 19 passed with it out:
+
+| What was broken | Tests that failed |
+|---|---|
+| The strike-back is not marked `bCannotKillThePlayer` | 5: the first, third, fourth, sixth and seventh above |
+| The save asks for any body rather than the player | 1: `AMinionCanStillBeKilledByAStrikeBack` |
+| The blow is turned into bleeding and delayed like any other | 2: the sixth and seventh above |
+
+**NOT PROVED.** No guard proof covers the ailment half; its test's control is an ordinary blow by the same creature, which
+does lay a bleed. No test covers the drawback under KNOWN AND LEFT.
+
+---
+
 ## 2026-12-21 — Dungeons with the same days left are listed, and removed by city upgrades, in the order they arrived
 
 **SAID FIRST.**
