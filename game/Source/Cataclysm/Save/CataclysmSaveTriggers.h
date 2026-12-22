@@ -24,7 +24,7 @@ enum class ECataclysmSaveTrigger : uint8
 	/** The interval elapsed. Nothing in particular happened. */
 	Clock = 0,
 
-	/** A creature noticed somebody and started fighting. */
+	/** Somebody was noticed and nobody else was fighting: `ACataclysmEnemyController::StartsAFight`. */
 	FightStarted = 1,
 
 	/** A creature died. */

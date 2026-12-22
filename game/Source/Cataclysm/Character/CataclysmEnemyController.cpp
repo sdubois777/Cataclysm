@@ -789,6 +789,32 @@ AActor* ACataclysmEnemyController::ChooseByThreat(const ACataclysmCharacterBase*
 	return Best;
 }
 
+bool ACataclysmEnemyController::StartsAFight(const AActor* Target) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !Target)
+	{
+		return false;
+	}
+
+	const bool bThePlayers = Target->IsA<ACataclysmPlayerCharacter>();
+	for (TActorIterator<ACataclysmEnemyController> It(World); It; ++It)
+	{
+		const AActor* Fought = It->CurrentTarget;
+		const APawn* Fighter = It->GetPawn();
+		if (*It == this || !IsValid(Fought) || !Fighter || UCataclysmSkillEffects::IsDead(Fighter)
+			|| UCataclysmSkillEffects::IsDead(Fought))
+		{
+			continue;
+		}
+		if (!bThePlayers || Fought == Target)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 ECataclysmBrainAction ACataclysmEnemyController::Think()
 {
 	// EVERY PASS IN A FRAME, TOGETHER, in a CSV profile capture, as
@@ -1192,16 +1218,20 @@ ECataclysmBrainAction ACataclysmEnemyController::Think()
 		}
 	}
 
-	// A FIGHT STARTS WHEN A CREATURE NOTICES SOMEBODY IT COULD NOT SEE BEFORE.
-	// That is the first of the five events section 6 writes on, and this is
-	// the only moment in the game that answers to the description. Losing a
-	// target and finding it again counts as a second fight starting, which is
-	// right: the player walked away and came back.
+	// A FIGHT STARTS WHEN SOMEBODY IT COULD NOT SEE BEFORE IS NOTICED AND NOBODY
+	// ELSE WAS FIGHTING. That is the first of the five events section 6 writes
+	// on, and this is the only moment in the game that answers to the
+	// description. Losing a target and finding it again counts as a second fight
+	// starting, which is right: the player walked away and came back.
+	//
+	// UNTIL 2026-12-21 EVERY CREATURE THAT NOTICED SOMEBODY RAISED IT, so a pack
+	// wrote the whole run record once for each of its members. `StartsAFight` has
+	// the rule.
 	const bool bJustNoticedSomebody = Target != nullptr && CurrentTarget == nullptr;
 
 	CurrentTarget = Target;
 
-	if (bJustNoticedSomebody)
+	if (bJustNoticedSomebody && StartsAFight(Target))
 	{
 		UCataclysmSaveWriter::NoteTriggerIn(GetWorld(),
 											ECataclysmSaveTrigger::FightStarted);

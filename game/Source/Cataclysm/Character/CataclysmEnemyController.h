@@ -670,6 +670,19 @@ public:
 	ECataclysmBrainAction Think();
 
 	/**
+	 * Whether noticing `Target` starts a fight, which is one of the moments the run is saved at.
+	 *
+	 * A PLAYER'S FIGHT STARTS when nobody else was fighting that player. ANY OTHER FIGHT -- a creature and a minion --
+	 * starts when nobody at all was fighting. So a pack that notices the player saves once and not once a creature, and
+	 * a player drawn into a fight their minions had already started is still saved at that moment. Ruled by the
+	 * coordinating session on 2026-12-21; `docs/Save_System_Design.md` section 6 has the rule and why.
+	 *
+	 * EVERY BRAIN IN THE WORLD IS ASKED, the player's minions' included, because they are driven by this class too. One
+	 * whose body or target is dead is not fighting: it holds its target only until its next pass.
+	 */
+	bool StartsAFight(const AActor* Target) const;
+
+	/**
 	 * Where to wander to next, or false if this character cannot pick a point.
 	 *
 	 * SEPARATE FROM THE STATE MACHINE ON PURPOSE, the same split

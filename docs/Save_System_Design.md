@@ -450,7 +450,7 @@ threshold are tuning constants and only playing settles them.**
 | Trigger | What raises it |
 | :-- | :-- |
 | The clock | `UCataclysmSaveWriter::Tick`, every 15 seconds. **A starting figure, not a measured one** |
-| A fight starting | `ACataclysmEnemyController` the moment a creature notices somebody it could not see before |
+| A fight starting | `ACataclysmEnemyController` the moment a creature notices somebody it could not see before, **when nobody else was fighting** (`StartsAFight`), since 2026-12-21. A player's fight starts when no other living creature has that player as its target; any other fight, a creature and a minion, starts when no living creature or minion has a living target at all. Until then every creature raised it, and so did every minion of the player's that found a target, so one pack wrote the whole run record once for each of its members |
 | A creature dying | `ACataclysmEnemyCharacter::HandleDeath` |
 | Health falling through the threshold | `UCataclysmSaveWriter::Tick`, sampling once a frame at half of maximum health. **Also a starting figure** |
 | Changing floor | `ACataclysmDungeonGameMode::GoToFloor` calls `UCataclysmSaveWriter::SetFloor`, while the writer is writing, with the dungeon's name, the floor number, whether the floor is the dark floor a fall leads to, and the floor fallen from. `ACataclysmDungeonGameMode::LeaveEmpireDungeon` calls it as well when the dungeon is left from the dark floor. `SetFloor` raises the trigger when any of the four differs from what the writer holds. **And a walk begun on arriving from the capital** raises it once the dungeon is entered, since 2026-11-17 (#2733 slice 3), because floor 1 of the dungeon is the floor the level already held and `SetFloor` would not |
@@ -553,10 +553,22 @@ frame. Decided 2026-10-30 (#753).
 `UGameplayStatics::AsyncSaveGameToSlot` takes a `USaveGame` object and serialises
 it with the engine's binary archive, which would throw away the readable file
 section 4 chose JSON for. The route that keeps both, and it is the engine's own:
-gather the state and build the JSON on the game thread, then hand the bytes to
-`ISaveGameSystem::SaveGameAsync`. That is the same call `AsyncSaveGameToSlot`
-makes once it has finished serialising, and its callback returns on the game
-thread.
+gather the state on the game thread, then do the rest away from it.
+
+**Since 2026-12-21 the JSON is built away from the game thread too.** The game
+thread gathers the record and copies its persisted fields; the save's own task
+turns the copy into text and writes it, and its callback returns on the game
+thread. The copy is what makes that safe: the next frame gathers into the same
+record. **So no persisted field may point at an object**, because a copy does not
+keep the object alive; `Cataclysm.SaveCost.NoRecordPersistsAPointerToAnObject`
+checks every one. The two synchronous writes, a death and the hand-over, still do
+all of it on the game thread before they return.
+
+**How long a fight can go unsaved did not change on 2026-12-21.** The longest is
+the clock's 15 seconds, in a fight where nothing dies, nothing is picked up and the
+character's health crosses no threshold. That was already so for a fight against one
+creature, which raises "a fight starting" once. What went is the repeated write as
+each further creature of a pack noticed the player.
 
 ### The three records already pay for this
 
