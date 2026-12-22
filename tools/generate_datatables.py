@@ -1191,7 +1191,10 @@ SHAPE_PARAMS = {
     "Deployable": {"Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"},
-    "Aura": {"Radius", "Duration", "Interval"},
+    # `RearHitsSeconds` JOINED ON 2026-12-21 (issue #2885): for that many seconds
+    # from its start, every hit the caster lands counts as from behind. Grave
+    # Shroud. A movement's `RearHits` is about that skill's own blows.
+    "Aura": {"Radius", "Duration", "Interval", "RearHitsSeconds"},
     # `KillFervour` JOINED ON 2026-11-24, slice DS3, N6: the Sword's Death
     # Warrant, "if it dies while the warrant holds, you gain 10 Fervour". A
     # curse pays for a death it marks, so `check_death_skill_keys` asks for

@@ -258,7 +258,9 @@ SHAPE_PARAMS: dict[str, tuple[str, ...]] = {
     "Deployable": ("Range", "Radius", "Count", "MaxActive", "Duration",
                    "Interval", "Minions", "HealthPercent", "FervourReserve",
                    "TrapFervourReserve", "Taunts", "SiphonsAround"),
-    "Aura": ("Radius", "Duration", "Interval"),
+    # `RearHitsSeconds` joined on 2026-12-21 (issue #2885, Grave Shroud): the
+    # caster's hits count as from behind for that long. No enemy ability uses it.
+    "Aura": ("Radius", "Duration", "Interval", "RearHitsSeconds"),
     # `SpreadWhen` and `SpreadRadius` joined on 2026-09-02 with the
     # Wand's Hex of Cinders. No enemy ability states either yet.
     # `KillFervour` joined on 2026-11-24 with slice DS3 (N6), for the Sword's
