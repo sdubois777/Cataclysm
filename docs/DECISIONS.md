@@ -2,7 +2,7 @@
 
 Decisions made outside the Google Drive documents, newest first.
 
-## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 223 skills with a shape draw what they drew
+## 2026-12-22 — The Demonic Dagger's five skills draw effects of their own, as a sample: a bought pack played unchanged together with three effects of ours; the other 229 skills with a shape draw what they drew
 
 **SAID FIRST.**
 - **Nobody has played it, and the owner has not judged it.** It is the sample they asked for ("Make the sample",
@@ -31,7 +31,7 @@ learned from open sources (`docs/Niagara_Conventions.md`, section 5A).
 - **The effect every blow draws on what it struck is not drawn for these skills' blows.** Its wide pale rings lay over the new
   flames. A basic attack and every other skill still draw it.
 - **The pack's effects keep their own colours.** Their colour setting changes nothing from outside. So the pack can only serve
-  damage types near its red and its violet: by a judgement from pictures, 37 of the 228 skills that have a shape.
+  damage types near its red and its violet: by a judgement from pictures, 37 of the 228 skills that had a shape when they were counted.
 - **No marker and no ring stays on the floor for a player's skill** (the owner's ruling of 2026-12-14). Our line leaves embers
   and a thin dark trail until about 1.2 seconds.
 - **An enemy's warning on the ground is drawn over all of these effects.**
