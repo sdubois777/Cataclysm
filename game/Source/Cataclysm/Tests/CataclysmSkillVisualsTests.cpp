@@ -175,6 +175,7 @@ bool FCataclysmSkillVisualsWithoutThePackTest::RunTest(const FString&)
 		}
 		const int32 BurstsBefore = UCataclysmCastEffect::TimesAsked;
 		const int32 ArcsBefore = UCataclysmStrikeEffect::TimesAsked;
+		const int32 HitsBefore = UCataclysmImpactEffect::TimesAsked;
 		TestTrue(TEXT("Emberpierce is used"), UseAimedAt(User, Stab, Enemy->GetActorLocation()));
 		CataclysmTestWorld::RunClock(World, 2.0f);
 
@@ -183,15 +184,17 @@ bool FCataclysmSkillVisualsWithoutThePackTest::RunTest(const FString&)
 		TestEqual(*FString::Printf(TEXT("%s: bursts at the user"), Which),
 				  UCataclysmCastEffect::TimesAsked - BurstsBefore, Before);
 		TestEqual(*FString::Printf(TEXT("%s: swings"), Which), UCataclysmStrikeEffect::TimesAsked - ArcsBefore, Before);
-		TestEqual(*FString::Printf(TEXT("%s: effects of its own"), Which), Answer.Asked.Num(), bLoads ? 3 : 0);
+		TestEqual(*FString::Printf(TEXT("%s: effects of its own"), Which), Answer.Asked.Num(), bLoads ? 2 : 0);
+		TestEqual(*FString::Printf(TEXT("%s: what every blow draws on the enemy"), Which),
+				  UCataclysmImpactEffect::TimesAsked - HitsBefore, Before);
 	}
 	return true;
 }
 
 CATACLYSM_SKILL_VISUALS_TEST(FCataclysmSkillVisualsEmberpierceTest,
-							 "Cataclysm.SkillVisuals.EmberpierceCutsAndThrustsAtTheEnemyItStrikesAndBurnsIt")
+							 "Cataclysm.SkillVisuals.EmberpierceThrustsAtTheEnemyItStrikesAndBurnsIt")
 
-/** Aimed along +X, at an enemy a little to the side of that: the cut and the thrust go to the enemy, as far and as wide as the stab reaches. */
+/** Aimed along +X, at an enemy a little to the side of that: the thrust goes to the enemy, as far as the stab reaches. */
 bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 {
 	using namespace CataclysmSkillVisualsTest;
@@ -206,10 +209,8 @@ bool FCataclysmSkillVisualsEmberpierceTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	const int32 SharedBefore = UCataclysmImpactEffect::TimesAsked;
 	TestTrue(TEXT("Emberpierce is used"), UseAimedAt(User, Stab, FVector(2.0f * M, 0.0f, 0.0f)));
 	CataclysmTestWorld::RunClock(World, 2.0f);
-	TestEqual(TEXT("the effect every other skill's blow draws is not drawn"), UCataclysmImpactEffect::TimesAsked, SharedBefore);
 
 	const TArray<FCataclysmSkillVisuals::FAsked> Thrusts = At(Answer, EMoment::Way);
 	const TArray<FCataclysmSkillVisuals::FAsked> Fires = At(Answer, EMoment::Hit);
